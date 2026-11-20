@@ -91,12 +91,38 @@ regen dump_dir="":
 
     Write-Host "==> Display-имена локализации из VPK (warn+skip без VPK)" -ForegroundColor Cyan
     python tools/gen_localization.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    Write-Host "==> Game events из VPK (warn+skip без VPK)" -ForegroundColor Cyan
+    python tools/gen_game_events.py
     exit $LASTEXITCODE
 
 # Оффлайн display-имена локализации из VPK (host-only generated заголовок).
 # just loc / just loc --vpk <dir>
 loc *args="":
     @python tools/gen_localization.py {{args}}
+
+# Game events из VPK (host-only generated заголовок, без ABI-изменений).
+# just gameevents / just gameevents --vpk <dir>
+gameevents *args="":
+    @python tools/gen_game_events.py {{args}}
+
+# Netprops metadata из дампа: class -> field -> metadata flags.
+# just netprops / just netprops --dump-dir <schema-dump/<игра>>
+netprops *args="":
+    @python tools/import_schema.py --only netprops {{args}}
+
+# Схема-манифест из дампа (patch fingerprint, генерирует заголовок).
+schema-manifest *args="":
+    @python tools/schema_manifest.py {{args}}
+
+# Проверка дрейфа патча: текущий дамп vs зафиксированный манифест.
+schema-check *args="":
+    @python tools/check_schema_manifest.py {{args}}
+
+# Проверка соответствия паттернов сгенерированным заголовкам.
+patterns-check *args="":
+    @python tools/check_patterns.py {{args}}
 
 # Скачать dota2dumped с GitHub и заново сгенерировать типы.
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
