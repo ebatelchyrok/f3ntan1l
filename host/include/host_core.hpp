@@ -1,5 +1,6 @@
 #pragma once
 
+#include "coff_env.hpp"
 #include "dota/fentanyl.hpp"
 #include "manual_map.hpp"
 #include <Windows.h>
@@ -142,6 +143,18 @@ void MockSetConVarFloat(uint32_t cvar_hash, float val);
 size_t MockPopOrders(dota::OrderEvent *out_orders, size_t max_count);
 void MockUpdateUnit(uint64_t handle_raw, const dota::HeroInfo *info);
 void MockSetActionCooldown(uint64_t action_raw, float cd_rem, float cd_max);
+void CancelJobsByOwner(uint64_t owner_token) noexcept;
+// Quota/ownership primitives shared with the COFF controlled loader.
+// CoffEnvironment is fully defined via coff_env.hpp (included above).
+void *QuotaAllocForEnv(CoffEnvironment *env, size_t size,
+                       size_t align) noexcept;
+void QuotaFreeForEnv(CoffEnvironment *env_hint, void *ptr, size_t size,
+                     size_t align) noexcept;
+size_t QuotaAllocSize(const void *ptr) noexcept;
+void SweepQuotaForModule(CoffEnvironment *env) noexcept;
+void ClearMenuWidgetsForModule(uint64_t module_id,
+                               const std::vector<uint64_t> &ids) noexcept;
+void UninterceptNetForModule(const std::vector<uint64_t> &ids) noexcept;
 void SetDllDetachState(bool in_detach, bool process_terminating) noexcept;
 uint64_t GetRenderCallCount() noexcept;
 void ResetRenderTelemetry() noexcept;
@@ -245,11 +258,47 @@ public:
     size_t image_size = 0;
     dota::PluginCallbacks callbacks{};
     std::string path;
+    // OS-registered unwind table for the mapped image (RtlAddFunctionTable).
+    // Null when the object carried no usable .pdata.
+    void *func_table = nullptr;
+    uint32_t func_table_count = 0;
+  };
+
+  // Machine-checkable audit outcome for AuditBuffer().
+  enum class AuditCode : int {
+    Ok = 0,
+    Truncated = 1,
+    BadMachine = 2,
+    TlsSection = 3,
+    XcuPayload = 4,
+    BannedExternal = 5,
+    DeniedExternal = 6,
+    BadReloc = 7,
+    UnresolvedReloc = 8,
+    MissingEntry = 9,
+    OverflowRelocs = 10,
   };
 
   static bool Load(const std::wstring &path,
                    const dota::detail::CoreApiTable *api, LoadedCoff &out);
   static void Unload(LoadedCoff &mod);
+
+  // Parse + audit raw .obj bytes without mapping. Returns Ok when the image
+  // would be accepted by Load; otherwise fills *err with a human-readable
+  // reason (also when err is null the code alone is reported).
+  static AuditCode AuditBuffer(const void *data, size_t size, std::string *err);
+
+  // Last Load/AuditBuffer failure reason for the calling thread.
+  static const char *LastError() noexcept;
+
+  // Category id (dota::coff::ExternalCategory) for FentanylCoffCheckExternal.
+  static bool CheckExternal(const char *name, uint32_t *out_category) noexcept;
+};
+
+struct CoffModule {
+  CoffEnvironment env;
+  CoffLoader::LoadedCoff image;
+  bool loaded = false;
 };
 
 class ModuleManager {
@@ -260,19 +309,54 @@ class ModuleManager {
     std::wstring shadow_path;
   };
 
-  std::mutex mtx_;
-  std::vector<CoffLoader::LoadedCoff> coff_modules_;
+  std::recursive_mutex mtx_;
+  std::vector<CoffModule> coff_modules_;
   std::vector<LoadedDll> dll_modules_;
   std::vector<ManualMapModule> manual_modules_;
+  bool hot_reload_enabled_ = false;
+  uint64_t last_poll_ms_ = 0;
 
 public:
   bool LoadPlugin(const std::wstring &path);
+  // Explicit capability + quota control for COFF modules. caps is a
+  // dota::coff:: capability bitmask (kCapAll = legacy behavior);
+  // quota_limit_bytes caps the module's Crt/malloc/new heap.
+  bool LoadPluginEx(const std::wstring &path, uint64_t caps,
+                    size_t quota_limit_bytes);
   bool LoadPluginManual(const std::wstring &path);
   void UnloadAll();
   size_t PluginCount();
 
+  // Hot reload: watch loaded modules and re-resolve them on change.
+  void EnableHotReload(bool enable);
+  // Force-reload one module now (also used for DLLs via unload+load).
+  // Returns false when plugin code is on the stack (caller retries later)
+  // or when the reload fails (old generation already unloaded).
+  bool ReloadPlugin(const std::wstring &path);
+  // Reload every watched module whose file changed. Returns reload count.
+  // Debounced: re-stats at most every 200 ms.
+  int PollHotReload();
+
+  // Registry for return-address owner attribution. Null when addr belongs
+  // to no loaded COFF image.
+  CoffEnvironment *FindEnvByAddress(const void *addr) noexcept;
+  CoffEnvironment *FindEnvByPath(const std::wstring &path) noexcept;
+  const void *ModuleApiProc(const std::wstring &path,
+                            const char *proc_name) noexcept;
+  bool ModuleStats(const std::wstring &path, uint64_t *out_generation,
+                   uint64_t *out_module_id, size_t *out_widgets,
+                   size_t *out_hooks, size_t *out_quota_used,
+                   size_t *out_quota_limit) noexcept;
+  bool SetModuleQuota(const std::wstring &path, size_t max_bytes);
+  // True when a different loaded COFF module still tracks the widget
+  // (shared by path-hash dedup). Used to avoid erasing shared widgets.
+  bool IsMenuWidgetTrackedElsewhere(uint64_t self_module_id,
+                                    uint64_t widget_id) noexcept;
+
 private:
   void UnloadManualLocked();
+  bool ReloadCoffAt(size_t index);
+  void UnloadCoffAt(size_t index);
 };
 
 class SchemaBridge {
@@ -380,8 +464,26 @@ extern "C" {
 
 FENTANYL_HOST_API const dota::detail::CoreApiTable *FentanylGetApiTable();
 FENTANYL_HOST_API bool FentanylLoadPlugin(const wchar_t *path);
+FENTANYL_HOST_API bool FentanylLoadPluginEx(const wchar_t *path, uint64_t caps,
+                                            size_t quota_limit_bytes);
 FENTANYL_HOST_API bool FentanylLoadPluginManual(const wchar_t *path);
 FENTANYL_HOST_API void FentanylUnloadAll();
+FENTANYL_HOST_API void FentanylSetHotReload(bool enable);
+FENTANYL_HOST_API int FentanylPollHotReload();
+FENTANYL_HOST_API bool FentanylReloadPlugin(const wchar_t *path);
+FENTANYL_HOST_API bool FentanylCoffCheckExternal(const char *name,
+                                                 uint32_t *out_category);
+FENTANYL_HOST_API int FentanylCoffAuditBuffer(const void *data, size_t size,
+                                              char *err_buf, size_t err_cap);
+FENTANYL_HOST_API const void *FentanylCoffGetApiProc(const wchar_t *path,
+                                                     const char *proc_name);
+FENTANYL_HOST_API bool
+FentanylCoffModuleStats(const wchar_t *path, uint64_t *out_generation,
+                        uint64_t *out_module_id, size_t *out_widgets,
+                        size_t *out_hooks, size_t *out_quota_used,
+                        size_t *out_quota_limit);
+FENTANYL_HOST_API bool FentanylCoffSetModuleQuota(const wchar_t *path,
+                                                  size_t max_bytes);
 FENTANYL_HOST_API void FentanylShutdownHost();
 FENTANYL_HOST_API void FentanylTick(uint32_t tick_count, float dt);
 FENTANYL_HOST_API void FentanylDraw();

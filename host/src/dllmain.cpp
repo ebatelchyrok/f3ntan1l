@@ -1,5 +1,7 @@
 #include "host_core.hpp"
 
+#include <cstring>
+
 extern "C" {
 
 FENTANYL_HOST_API const dota::detail::CoreApiTable *FentanylGetApiTable() {
@@ -10,12 +12,71 @@ FENTANYL_HOST_API bool FentanylLoadPlugin(const wchar_t *path) {
   return path ? host::GetModuleManager().LoadPlugin(path) : false;
 }
 
+FENTANYL_HOST_API bool FentanylLoadPluginEx(const wchar_t *path, uint64_t caps,
+                                            size_t quota_limit_bytes) {
+  return path ? host::GetModuleManager().LoadPluginEx(path, caps,
+                                                      quota_limit_bytes)
+              : false;
+}
+
 FENTANYL_HOST_API bool FentanylLoadPluginManual(const wchar_t *path) {
   return path ? host::GetModuleManager().LoadPluginManual(path) : false;
 }
 
 FENTANYL_HOST_API void FentanylUnloadAll() {
   host::GetModuleManager().UnloadAll();
+}
+
+FENTANYL_HOST_API void FentanylSetHotReload(bool enable) {
+  host::GetModuleManager().EnableHotReload(enable);
+}
+
+FENTANYL_HOST_API int FentanylPollHotReload() {
+  return host::GetModuleManager().PollHotReload();
+}
+
+FENTANYL_HOST_API bool FentanylReloadPlugin(const wchar_t *path) {
+  return path ? host::GetModuleManager().ReloadPlugin(path) : false;
+}
+
+FENTANYL_HOST_API bool FentanylCoffCheckExternal(const char *name,
+                                                 uint32_t *out_category) {
+  return name ? host::CoffLoader::CheckExternal(name, out_category) : false;
+}
+
+FENTANYL_HOST_API int FentanylCoffAuditBuffer(const void *data, size_t size,
+                                              char *err_buf, size_t err_cap) {
+  std::string err;
+  auto code = host::CoffLoader::AuditBuffer(data, size, &err);
+  if (err_buf && err_cap > 0) {
+    std::strncpy(err_buf, err.c_str(), err_cap - 1);
+    err_buf[err_cap - 1] = '\0';
+  }
+  return static_cast<int>(code);
+}
+
+FENTANYL_HOST_API const void *FentanylCoffGetApiProc(const wchar_t *path,
+                                                     const char *proc_name) {
+  if (!path || !proc_name)
+    return nullptr;
+  return host::GetModuleManager().ModuleApiProc(path, proc_name);
+}
+
+FENTANYL_HOST_API bool
+FentanylCoffModuleStats(const wchar_t *path, uint64_t *out_generation,
+                        uint64_t *out_module_id, size_t *out_widgets,
+                        size_t *out_hooks, size_t *out_quota_used,
+                        size_t *out_quota_limit) {
+  return path ? host::GetModuleManager().ModuleStats(
+                    path, out_generation, out_module_id, out_widgets, out_hooks,
+                    out_quota_used, out_quota_limit)
+              : false;
+}
+
+FENTANYL_HOST_API bool FentanylCoffSetModuleQuota(const wchar_t *path,
+                                                  size_t max_bytes) {
+  return path ? host::GetModuleManager().SetModuleQuota(path, max_bytes)
+              : false;
 }
 
 FENTANYL_HOST_API void FentanylShutdownHost() {
@@ -27,6 +88,7 @@ FENTANYL_HOST_API void FentanylShutdownHost() {
 
 FENTANYL_HOST_API void FentanylTick(uint32_t tick_count, float dt) {
   host::GetSchemaBridge().BeginTick(tick_count, dt);
+  host::GetModuleManager().PollHotReload();
   host::GetEventBus().Publish(dota::Hash64Str("OnUpdate"), &dt, sizeof(dt));
   host::GetEventBus().Publish(dota::Hash64Str("OnFrame"), nullptr, 0);
 }

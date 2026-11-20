@@ -212,18 +212,21 @@ def pick_output(
 
 def load_safe_coff_externals(coff_loader_path: Path) -> set[str]:
     text = coff_loader_path.read_text(encoding="utf-8", errors="replace")
+    allowed: set[str] = set()
+    # Legacy format: explicit std::strcmp(name, "...") chain inside
+    # LookupSafeCoffExternal.
     m = re.search(
         r"void\*\s+LookupSafeCoffExternal\s*\([^)]*\)[^{]*\{(.*?)\n\}",
         text,
         re.DOTALL,
     )
-    if not m:
-        raise RuntimeError(
-            f"Could not find LookupSafeCoffExternal in {coff_loader_path}"
+    if m:
+        allowed |= set(
+            re.findall(r'std::strcmp\s*\(\s*name\s*,\s*"([^"]+)"\s*\)', m.group(1))
         )
-    allowed = set(
-        re.findall(r'std::strcmp\s*\(\s*name\s*,\s*"([^"]+)"\s*\)', m.group(1))
-    )
+    # Current format: COFF_EXT("name", Category, ...) table rows driving
+    # the lookup. Accept both so either representation verifies.
+    allowed |= set(re.findall(r"COFF_EXT\(\s*\"([^\"]+)\"", text))
     if not allowed:
         raise RuntimeError(
             f"Extracted empty safe external list from {coff_loader_path}"
