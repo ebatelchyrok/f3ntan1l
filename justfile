@@ -99,6 +99,9 @@ regen dump_dir="":
 
     Write-Host "==> Проверка кодоген-бейзлайнов (не ниже baseline)" -ForegroundColor Cyan
     python tools/check_codegen_baseline.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host "==> Map data из VPK (warn+skip без VPK)" -ForegroundColor Cyan
+    python tools/gen_map_data.py
     exit $LASTEXITCODE
 
 # Оффлайн display-имена локализации из VPK (host-only generated заголовок).
@@ -110,6 +113,11 @@ loc *args="":
 # just gameevents / just gameevents --vpk <dir>
 gameevents *args="":
     @python tools/gen_game_events.py {{args}}
+
+# Map data из VPK (warn+skip без VPK).
+# just mapdata / just mapdata --vpk <dir> --dump <report> --out <header>
+mapdata *args="":
+    @python tools/gen_map_data.py {{args}}
 
 # Netprops metadata из дампа: class -> field -> metadata flags.
 # just netprops / just netprops --dump-dir <schema-dump/<игра>>
@@ -218,11 +226,13 @@ test:
 # Проверка кодоген-бейзлайнов (не ниже зафиксированных счётчиков).
 codegen-baseline:
     @python tools/check_codegen_baseline.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 # Обновить кодоген-бейзлайны после осознанного изменения генератора/дампа.
 codegen-baseline-update:
     @python tools/gen_domain_sdk.py --update-baseline
     @python tools/check_codegen_baseline.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 # Полная проверка: бейзлайны, гигиена, сборка, COFF, тесты.
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]

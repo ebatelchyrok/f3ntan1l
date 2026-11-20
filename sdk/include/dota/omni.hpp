@@ -6,6 +6,7 @@
 #include "dota/awareness.hpp"
 #include "dota/build.hpp"
 #include "dota/channel_state.hpp"
+#include "dota/map_data.hpp"
 #include "dota/clash.hpp"
 #include "dota/combat.hpp"
 #include "dota/combo.hpp"
