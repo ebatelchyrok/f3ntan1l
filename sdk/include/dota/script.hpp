@@ -142,7 +142,8 @@
 //              spell.CanCast(target)   fn::Result<bool, CastError>: Ready vs
 //                NotLearned/OnCooldown/NoMana/Silenced/Stunned/OutOfRange/...
 //              spell.Cost()  CooldownRemaining()  Range()   thin ABI aliases
-//              item.Name()  Description()  Cost()  IconId() (None: no ABI data)
+//              item.Name()  Description()  Cost()  IconId() (generated loc
+//              table)
 //              damage::DamageInstance{amount,type,flags,attacker,victim,ability}
 //              damage::MakeDamageInstance(me, spell, target)
 //              damage::EvalDamageInstance(inst)     complements DamageReport
@@ -152,6 +153,7 @@
 //   Path       GridNav::IsTraversable(pos)  GridNav::BuildPath(a, b)
 //              dota::nav:: blockers and danger polygons
 //   Names      GameLocalizer::FindAbilityName(id)  FindItemName  FindNpcName
+//              loc::Name(loc::Kind::Name, Hash("item_blink")) (table-driven)
 //   Particle   Particle::Create(...)  SetControlPoint  Destroy(index)
 //   Draw       Render::Image(kind, id, pos, size)  Dim  Triangle
 //              MiniMap::Line(a, b, color)

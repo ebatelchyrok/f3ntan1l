@@ -1187,6 +1187,25 @@ std::string_view Localizer_FindNpcName(dota::Hash32 unit_hash) {
             !loc.empty()) {
             return loc;
         }
+        // Valve key shape without shipped entries yet:
+        // DOTA_Tooltip_npc_dota_hero_<bare>. Tried last; the :n entries
+        // above win whenever present.
+        {
+            std::string_view bare{internal};
+            constexpr std::string_view kHeroPrefix{"npc_dota_hero_"};
+            if (bare.size() > kHeroPrefix.size() &&
+                bare.substr(0, kHeroPrefix.size()) == kHeroPrefix) {
+                bare.remove_prefix(kHeroPrefix.size());
+            }
+            if (!bare.empty()) {
+                std::string tkey{"DOTA_Tooltip_npc_dota_hero_"};
+                tkey.append(bare);
+                if (std::string_view loc = ::host::loc::Find(dota::Hash(tkey));
+                    !loc.empty()) {
+                    return loc;
+                }
+            }
+        }
     }
 #endif
     return Localizer_FindToken(unit_hash);

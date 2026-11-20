@@ -23,6 +23,9 @@
 #include "dota/generated/engine_interfaces.gen.hpp"
 #include "dota/generated/heroes/all_heroes.gen.hpp"
 #include "dota/generated/items.gen.hpp"
+#if __has_include("dota/generated/loc_tokens.gen.hpp")
+#include "dota/generated/loc_tokens.gen.hpp"
+#endif
 #include "dota/generated/protobuf_fields.gen.hpp"
 #include "dota/generated/units_buildings.gen.hpp"
 #include "dota/hud_ui.hpp"
