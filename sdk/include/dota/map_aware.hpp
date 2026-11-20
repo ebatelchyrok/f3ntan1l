@@ -73,7 +73,7 @@ inline float SampleDanger(Vector p, Enum::TeamNum local_team,
   }
 
   // Visible enemies + last-seen reach of dormant ones.
-  for (const CHero &e : Heroes::GetAll()) {
+  for (const CHero &e : Heroes::All()) {
     if (!e || !e.IsAlive()) {
       continue;
     }
@@ -127,13 +127,8 @@ inline DangerField PathDanger(Vector a, Vector b) noexcept {
       local ? local.GetTeamNum() : Enum::TeamNum::None;
 
   std::array<monitors::TeleportInfo, 16> tps{};
-  size_t tp_n = 0;
-  for (const monitors::TeleportInfo &tp : monitors::GetActiveTeleports()) {
-    if (tp_n >= tps.size()) {
-      break;
-    }
-    tps[tp_n++] = tp;
-  }
+  const size_t tp_n = monitors::GetActiveTeleportsInto(
+      std::span<monitors::TeleportInfo>(tps.data(), tps.size()));
 
   float sum = 0.0f;
   float best = 0.0f;

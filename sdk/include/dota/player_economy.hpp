@@ -146,18 +146,39 @@ public:
         detail::kDefaultOrderTtlMs);
   }
 
-  std::span<const ItemId> QuickBuyItems() const noexcept {
-    DOTA_SCRATCH_TLS std::array<ItemId, 16> s_qb{};
-    if (!IsValid() || !detail::g_Api || !detail::g_Api->Player_GetQuickBuy)
-      return {};
+  // COFF-safe core: writes into caller-provided storage, returns count.
+  size_t QuickBuyItemsInto(std::span<ItemId> out) const noexcept {
+    if (!IsValid() || !detail::g_Api || !detail::g_Api->Player_GetQuickBuy ||
+        out.empty())
+      return 0;
     Hash32 raw[16]{};
     size_t n =
-        detail::g_Api->Player_GetQuickBuy(econ_.player_id, raw, s_qb.size());
-    if (n > s_qb.size())
-      n = s_qb.size();
+        detail::g_Api->Player_GetQuickBuy(econ_.player_id, raw, 16);
+    if (n > 16)
+      n = 16;
+    if (n > out.size())
+      n = out.size();
     for (size_t i = 0; i < n; ++i) {
-      s_qb[i] = static_cast<ItemId>(raw[i]);
+      out[i] = static_cast<ItemId>(raw[i]);
     }
+    return n;
+  }
+  // Value variant: fully caller-owned, no aliasing across calls.
+  fn::Vec<ItemId, 16> QuickBuyItemsValue() const noexcept {
+    fn::Vec<ItemId, 16> s;
+    ItemId buf[16]{};
+    const size_t n = QuickBuyItemsInto(std::span<ItemId>(buf, 16));
+    for (size_t i = 0; i < n; ++i)
+      s.Push(buf[i]);
+    return s;
+  }
+  [[deprecated("Use QuickBuyItemsInto(out) or QuickBuyItemsValue(): shared "
+               "static buffer is racy under fn::par")]]
+  std::span<const ItemId> QuickBuyItems() const noexcept {
+    // legacy: shared static buffer, kept for source compatibility only.
+    DOTA_SCRATCH_TLS std::array<ItemId, 16> s_qb{};
+    const size_t n =
+        QuickBuyItemsInto(std::span<ItemId>(s_qb.data(), s_qb.size()));
     return {s_qb.data(), n};
   }
 
@@ -169,56 +190,135 @@ public:
     return out;
   }
 
-  std::span<const ItemId> NeutralTrinkets() const noexcept {
-    DOTA_SCRATCH_TLS std::array<ItemId, 5> s_trinkets{};
+  // COFF-safe cores: write into caller-provided storage, return count.
+  size_t NeutralTrinketsInto(std::span<ItemId> out) const noexcept {
     static_assert(sizeof(ItemId) == sizeof(Hash32));
     static_assert(alignof(ItemId) == alignof(Hash32));
+    if (out.empty())
+      return 0;
     PlayerNeutralInfoAbi info = NeutralInfo();
     const ItemId *view =
         reinterpret_cast<const ItemId *>(info.selected_trinkets.data());
-    for (size_t i = 0; i < s_trinkets.size(); ++i)
-      s_trinkets[i] = view[i];
-    return {s_trinkets.data(), s_trinkets.size()};
+    size_t n = info.selected_trinkets.size();
+    if (n > out.size())
+      n = out.size();
+    for (size_t i = 0; i < n; ++i)
+      out[i] = view[i];
+    return n;
   }
-
-  std::span<const ItemId> NeutralEnhancements() const noexcept {
-    DOTA_SCRATCH_TLS std::array<ItemId, 5> s_enhancements{};
+  size_t NeutralEnhancementsInto(std::span<ItemId> out) const noexcept {
     static_assert(sizeof(ItemId) == sizeof(Hash32));
     static_assert(alignof(ItemId) == alignof(Hash32));
+    if (out.empty())
+      return 0;
     PlayerNeutralInfoAbi info = NeutralInfo();
     const ItemId *view =
         reinterpret_cast<const ItemId *>(info.selected_enhancements.data());
-    for (size_t i = 0; i < s_enhancements.size(); ++i)
-      s_enhancements[i] = view[i];
-    return {s_enhancements.data(), s_enhancements.size()};
+    size_t n = info.selected_enhancements.size();
+    if (n > out.size())
+      n = out.size();
+    for (size_t i = 0; i < n; ++i)
+      out[i] = view[i];
+    return n;
   }
-
-  std::span<const ItemId> NeutralTierChoices() const noexcept {
-    DOTA_SCRATCH_TLS std::array<ItemId, 4> s_choices{};
+  size_t NeutralTierChoicesInto(std::span<ItemId> out) const noexcept {
     static_assert(sizeof(ItemId) == sizeof(Hash32));
     static_assert(alignof(ItemId) == alignof(Hash32));
+    if (out.empty())
+      return 0;
     PlayerNeutralInfoAbi info = NeutralInfo();
     const ItemId *view =
         reinterpret_cast<const ItemId *>(info.current_tier_choices.data());
-    for (size_t i = 0; i < s_choices.size(); ++i)
-      s_choices[i] = view[i];
-    return {s_choices.data(), s_choices.size()};
+    size_t n = info.current_tier_choices.size();
+    if (n > out.size())
+      n = out.size();
+    for (size_t i = 0; i < n; ++i)
+      out[i] = view[i];
+    return n;
+  }
+  // Value variants: fully caller-owned, no aliasing across calls.
+  fn::Vec<ItemId, 5> NeutralTrinketsValue() const noexcept {
+    fn::Vec<ItemId, 5> s;
+    ItemId buf[5]{};
+    const size_t n = NeutralTrinketsInto(std::span<ItemId>(buf, 5));
+    for (size_t i = 0; i < n; ++i)
+      s.Push(buf[i]);
+    return s;
+  }
+  fn::Vec<ItemId, 5> NeutralEnhancementsValue() const noexcept {
+    fn::Vec<ItemId, 5> s;
+    ItemId buf[5]{};
+    const size_t n = NeutralEnhancementsInto(std::span<ItemId>(buf, 5));
+    for (size_t i = 0; i < n; ++i)
+      s.Push(buf[i]);
+    return s;
+  }
+  fn::Vec<ItemId, 4> NeutralTierChoicesValue() const noexcept {
+    fn::Vec<ItemId, 4> s;
+    ItemId buf[4]{};
+    const size_t n = NeutralTierChoicesInto(std::span<ItemId>(buf, 4));
+    for (size_t i = 0; i < n; ++i)
+      s.Push(buf[i]);
+    return s;
+  }
+  [[deprecated("Use NeutralTrinketsInto(out) or NeutralTrinketsValue(): "
+               "shared static buffer is racy under fn::par")]]
+  std::span<const ItemId> NeutralTrinkets() const noexcept {
+    // legacy: shared static buffer, kept for source compatibility only.
+    DOTA_SCRATCH_TLS std::array<ItemId, 5> s_trinkets{};
+    const size_t n =
+        NeutralTrinketsInto(std::span<ItemId>(s_trinkets.data(), 5));
+    return {s_trinkets.data(), n};
+  }
+  [[deprecated("Use NeutralEnhancementsInto(out) or "
+               "NeutralEnhancementsValue(): shared static buffer is racy "
+               "under fn::par")]]
+  std::span<const ItemId> NeutralEnhancements() const noexcept {
+    // legacy: shared static buffer, kept for source compatibility only.
+    DOTA_SCRATCH_TLS std::array<ItemId, 5> s_enhancements{};
+    const size_t n =
+        NeutralEnhancementsInto(std::span<ItemId>(s_enhancements.data(), 5));
+    return {s_enhancements.data(), n};
+  }
+  [[deprecated("Use NeutralTierChoicesInto(out) or "
+               "NeutralTierChoicesValue(): shared static buffer is racy "
+               "under fn::par")]]
+  std::span<const ItemId> NeutralTierChoices() const noexcept {
+    // legacy: shared static buffer, kept for source compatibility only.
+    DOTA_SCRATCH_TLS std::array<ItemId, 4> s_choices{};
+    const size_t n =
+        NeutralTierChoicesInto(std::span<ItemId>(s_choices.data(), 4));
+    return {s_choices.data(), n};
   }
 
   uint8_t HighestNeutralTier() const noexcept {
     return NeutralInfo().highest_unlocked_tier;
   }
 
-  std::span<const CNPC> SelectedUnits() const noexcept {
-    DOTA_SCRATCH_TLS std::array<CNPC, 64> s_sel{};
-    if (!detail::g_Api || !detail::g_Api->Player_GetSelectedUnits)
-      return {};
+  // COFF-safe core: writes into caller-provided storage, returns count.
+  size_t SelectedUnitsInto(std::span<CNPC> out) const noexcept {
+    if (!detail::g_Api || !detail::g_Api->Player_GetSelectedUnits ||
+        out.empty())
+      return 0;
     Handle raw[64]{};
-    size_t n = detail::g_Api->Player_GetSelectedUnits(raw, s_sel.size());
-    if (n > s_sel.size())
-      n = s_sel.size();
+    size_t n = detail::g_Api->Player_GetSelectedUnits(raw, 64);
+    if (n > 64)
+      n = 64;
+    if (n > out.size())
+      n = out.size();
     for (size_t i = 0; i < n; ++i)
-      s_sel[i] = CNPC(raw[i]);
+      out[i] = CNPC(raw[i]);
+    return n;
+  }
+  // Value variant: fully caller-owned, no aliasing across calls.
+  UnitStream<CNPC, 64> SelectedUnitsStream() const noexcept;
+  [[deprecated("Use SelectedUnitsInto(out) or SelectedUnitsStream(): shared "
+               "static buffer is racy under fn::par")]]
+  std::span<const CNPC> SelectedUnits() const noexcept {
+    // legacy: shared static buffer, kept for source compatibility only.
+    DOTA_SCRATCH_TLS std::array<CNPC, 64> s_sel{};
+    const size_t n =
+        SelectedUnitsInto(std::span<CNPC>(s_sel.data(), s_sel.size()));
     return {s_sel.data(), n};
   }
 
@@ -296,47 +396,111 @@ inline CPlayer Local() noexcept {
   return CPlayer(fallback);
 }
 
-inline std::span<const CPlayer> All() noexcept {
-  DOTA_SCRATCH_TLS std::array<CPlayer, 24> s_players{};
-  if (!detail::g_Api || !detail::g_Api->Player_GetAllEconomies)
-    return {};
+// COFF-safe core: writes into caller-provided storage, returns count.
+inline size_t AllInto(std::span<CPlayer> out) noexcept {
+  if (!detail::g_Api || !detail::g_Api->Player_GetAllEconomies || out.empty())
+    return 0;
   PlayerEconomyAbi raw[24]{};
-  size_t n = detail::g_Api->Player_GetAllEconomies(raw, s_players.size());
-  if (n > s_players.size())
-    n = s_players.size();
+  size_t n = detail::g_Api->Player_GetAllEconomies(raw, 24);
+  if (n > 24)
+    n = 24;
+  if (n > out.size())
+    n = out.size();
   for (size_t i = 0; i < n; ++i) {
-    s_players[i] = CPlayer(raw[i]);
+    out[i] = CPlayer(raw[i]);
   }
+  return n;
+}
+
+// Value variants: fully caller-owned, no aliasing across calls.
+inline fn::Vec<CPlayer, 24> AllStream() noexcept {
+  fn::Vec<CPlayer, 24> s;
+  CPlayer buf[24]{};
+  const size_t n = AllInto(std::span<CPlayer>(buf, 24));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+inline size_t AlliesInto(std::span<CPlayer> out) noexcept {
+  Enum::TeamNum my_team = detail_econ::ResolveTeam(Enum::TeamNum::None);
+  if (my_team == Enum::TeamNum::None || out.empty())
+    return 0;
+  CPlayer buf[24]{};
+  const size_t n = AllInto(std::span<CPlayer>(buf, 24));
+  size_t out_n = 0;
+  for (size_t i = 0; i < n && out_n < out.size(); ++i) {
+    if (buf[i].IsValid() && buf[i].Team() == my_team) {
+      out[out_n++] = buf[i];
+    }
+  }
+  return out_n;
+}
+
+inline fn::Vec<CPlayer, 24> AlliesStream() noexcept {
+  fn::Vec<CPlayer, 24> s;
+  CPlayer buf[24]{};
+  const size_t n = AlliesInto(std::span<CPlayer>(buf, 24));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+inline size_t EnemiesInto(std::span<CPlayer> out) noexcept {
+  Enum::TeamNum my_team = detail_econ::ResolveTeam(Enum::TeamNum::None);
+  if (my_team == Enum::TeamNum::None || out.empty())
+    return 0;
+  CPlayer buf[24]{};
+  const size_t n = AllInto(std::span<CPlayer>(buf, 24));
+  size_t out_n = 0;
+  for (size_t i = 0; i < n && out_n < out.size(); ++i) {
+    if (buf[i].IsValid() && buf[i].Team() != Enum::TeamNum::None &&
+        buf[i].Team() != my_team) {
+      out[out_n++] = buf[i];
+    }
+  }
+  return out_n;
+}
+
+inline fn::Vec<CPlayer, 24> EnemiesStream() noexcept {
+  fn::Vec<CPlayer, 24> s;
+  CPlayer buf[24]{};
+  const size_t n = EnemiesInto(std::span<CPlayer>(buf, 24));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+[[deprecated("Use Players::AllInto(out) or Players::AllStream(): shared "
+             "static buffer is racy under fn::par")]]
+inline std::span<const CPlayer> All() noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
+  DOTA_SCRATCH_TLS std::array<CPlayer, 24> s_players{};
+  CPlayer buf[24]{};
+  const size_t n = AllInto(std::span<CPlayer>(buf, 24));
+  for (size_t i = 0; i < n; ++i)
+    s_players[i] = buf[i];
   return {s_players.data(), n};
 }
 
+[[deprecated("Use Players::AlliesInto(out) or Players::AlliesStream(): shared "
+             "static buffer is racy under fn::par")]]
 inline std::span<const CPlayer> Allies() noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
   DOTA_SCRATCH_TLS std::array<CPlayer, 24> s_allies{};
-  Enum::TeamNum my_team = detail_econ::ResolveTeam(Enum::TeamNum::None);
-  if (my_team == Enum::TeamNum::None)
-    return {};
-  size_t out_n = 0;
-  for (const CPlayer &p : All()) {
-    if (p.IsValid() && p.Team() == my_team && out_n < s_allies.size()) {
-      s_allies[out_n++] = p;
-    }
-  }
-  return {s_allies.data(), out_n};
+  const size_t n =
+      AlliesInto(std::span<CPlayer>(s_allies.data(), s_allies.size()));
+  return {s_allies.data(), n};
 }
 
+[[deprecated("Use Players::EnemiesInto(out) or Players::EnemiesStream(): "
+             "shared static buffer is racy under fn::par")]]
 inline std::span<const CPlayer> Enemies() noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
   DOTA_SCRATCH_TLS std::array<CPlayer, 24> s_enemies{};
-  Enum::TeamNum my_team = detail_econ::ResolveTeam(Enum::TeamNum::None);
-  if (my_team == Enum::TeamNum::None)
-    return {};
-  size_t out_n = 0;
-  for (const CPlayer &p : All()) {
-    if (p.IsValid() && p.Team() != Enum::TeamNum::None && p.Team() != my_team &&
-        out_n < s_enemies.size()) {
-      s_enemies[out_n++] = p;
-    }
-  }
-  return {s_enemies.data(), out_n};
+  const size_t n =
+      EnemiesInto(std::span<CPlayer>(s_enemies.data(), s_enemies.size()));
+  return {s_enemies.data(), n};
 }
 
 } // namespace Players
@@ -390,7 +554,10 @@ inline bool PurchaseQuickBuy() noexcept {
   CNPC buyer = local.AssignedHero();
   if (!buyer)
     buyer = CNPC(detail_econ::ResolveLocalHeroHandle());
-  for (ItemId id : local.QuickBuyItems()) {
+  ItemId qb_buf[16]{};
+  const size_t qb_n = local.QuickBuyItemsInto(std::span<ItemId>(qb_buf, 16));
+  for (size_t qb_i = 0; qb_i < qb_n; ++qb_i) {
+    const ItemId id = qb_buf[qb_i];
     if (id == ItemId{})
       continue;
     if (CanPurchase(id, buyer)) {
@@ -486,31 +653,71 @@ public:
 
 namespace Couriers {
 
-inline std::span<const CCourier> All() noexcept {
-  DOTA_SCRATCH_TLS std::array<CCourier, 32> s_all{};
-  if (!detail::g_Api || !detail::g_Api->World_GetCouriers)
-    return {};
+// COFF-safe core: writes into caller-provided storage, returns count.
+inline size_t AllInto(std::span<CCourier> out) noexcept {
+  if (!detail::g_Api || !detail::g_Api->World_GetCouriers || out.empty())
+    return 0;
   Handle buf[32]{};
-  size_t n = detail::g_Api->World_GetCouriers(buf, s_all.size());
-  if (n > s_all.size())
-    n = s_all.size();
+  size_t n = detail::g_Api->World_GetCouriers(buf, 32);
+  if (n > 32)
+    n = 32;
+  if (n > out.size())
+    n = out.size();
   for (size_t i = 0; i < n; ++i)
-    s_all[i] = CCourier(buf[i]);
+    out[i] = CCourier(buf[i]);
+  return n;
+}
+
+inline fn::Vec<CCourier, 32> AllStream() noexcept {
+  fn::Vec<CCourier, 32> s;
+  CCourier buf[32]{};
+  const size_t n = AllInto(std::span<CCourier>(buf, 32));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+inline size_t AlliedInto(std::span<CCourier> out) noexcept {
+  Enum::TeamNum my_team = detail_econ::ResolveTeam(Enum::TeamNum::None);
+  if (my_team == Enum::TeamNum::None || out.empty())
+    return 0;
+  CCourier buf[32]{};
+  const size_t n = AllInto(std::span<CCourier>(buf, 32));
+  size_t out_n = 0;
+  for (size_t i = 0; i < n && out_n < out.size(); ++i) {
+    if (buf[i] && buf[i].GetTeamNum() == my_team) {
+      out[out_n++] = buf[i];
+    }
+  }
+  return out_n;
+}
+
+inline fn::Vec<CCourier, 32> AlliedStream() noexcept {
+  fn::Vec<CCourier, 32> s;
+  CCourier buf[32]{};
+  const size_t n = AlliedInto(std::span<CCourier>(buf, 32));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+[[deprecated("Use Couriers::AllInto(out) or Couriers::AllStream(): shared "
+             "static buffer is racy under fn::par")]]
+inline std::span<const CCourier> All() noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
+  DOTA_SCRATCH_TLS std::array<CCourier, 32> s_all{};
+  const size_t n = AllInto(std::span<CCourier>(s_all.data(), s_all.size()));
   return {s_all.data(), n};
 }
 
+[[deprecated("Use Couriers::AlliedInto(out) or Couriers::AlliedStream(): "
+             "shared static buffer is racy under fn::par")]]
 inline std::span<const CCourier> Allied() noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
   DOTA_SCRATCH_TLS std::array<CCourier, 32> s_allied{};
-  Enum::TeamNum my_team = detail_econ::ResolveTeam(Enum::TeamNum::None);
-  if (my_team == Enum::TeamNum::None)
-    return {};
-  size_t out_n = 0;
-  for (const CCourier &c : All()) {
-    if (c && c.GetTeamNum() == my_team && out_n < s_allied.size()) {
-      s_allied[out_n++] = c;
-    }
-  }
-  return {s_allied.data(), out_n};
+  const size_t n =
+      AlliedInto(std::span<CCourier>(s_allied.data(), s_allied.size()));
+  return {s_allied.data(), n};
 }
 
 inline CCourier Local() noexcept {
@@ -522,15 +729,17 @@ inline CCourier Local() noexcept {
   }
   Handle lh = detail_econ::ResolveLocalHeroHandle();
   if (lh.IsValid()) {
-    for (const CCourier &c : All()) {
-      if (c && c.GetOwner().Id() == lh)
-        return c;
+    CCourier buf[32]{};
+    const size_t n = AllInto(std::span<CCourier>(buf, 32));
+    for (size_t i = 0; i < n; ++i) {
+      if (buf[i] && buf[i].GetOwner().Id() == lh)
+        return buf[i];
     }
     Enum::TeamNum my_team = CEntity(lh).GetTeamNum();
     if (my_team != Enum::TeamNum::None) {
-      for (const CCourier &c : All()) {
-        if (c && c.GetTeamNum() == my_team)
-          return c;
+      for (size_t i = 0; i < n; ++i) {
+        if (buf[i] && buf[i].GetTeamNum() == my_team)
+          return buf[i];
       }
     }
   }

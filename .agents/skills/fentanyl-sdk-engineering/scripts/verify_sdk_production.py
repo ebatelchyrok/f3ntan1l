@@ -35,6 +35,71 @@ REQUIRED_TARGETS: tuple[tuple[str, str], ...] = (
     ("//plugins:safe_auto_farmer_obj", ".obj"),
 )
 
+
+# Shared scratch buffers are racy in COFF (DOTA_SCRATCH_TLS degrades to plain
+# `static`) and alias across re-entrant calls. Public query APIs must write
+# into caller-provided std::span (XxxInto) or return caller-owned values
+# (XxxStream / UnitStream / fn::Vec). What remains is legacy-only:
+# every DOTA_SCRATCH_TLS / function-local `static std::array|span` in
+# sdk/include/dota/** must carry a justification marker ("legacy",
+# "deprecated", or "intentional singleton") on the same line or within the 4
+# lines above it (covers [[deprecated]] attributes + `// legacy:` comments).
+# New unjustified uses fail the gate.
+SCRATCH_STATIC_RE: re.Pattern[str] = re.compile(
+    r"\bDOTA_SCRATCH_TLS\b|\bstatic\s+std::(?:array|span)\b"
+)
+SCRATCH_EXCUSE_MARKERS: tuple[str, ...] = (
+    "legacy",
+    "deprecated",
+    "intentional singleton",
+)
+SCRATCH_EXCUSE_WINDOW = 4
+
+
+def _scratch_has_excuse(lines: list[str], lineno: int) -> bool:
+    start = max(0, lineno - 1 - SCRATCH_EXCUSE_WINDOW)
+    window = "\n".join(lines[start:lineno])
+    lowered = window.lower()
+    return any(m in lowered for m in SCRATCH_EXCUSE_MARKERS)
+
+
+def run_scratch_checks(
+    sdk_include_dir: Path,
+) -> tuple[list[str], int]:
+    """Fail on new unjustified shared scratch buffers. Returns (errors, allowed)."""
+    violations: list[str] = []
+    allowed = 0
+    dota_dir = sdk_include_dir / "dota"
+    if not dota_dir.is_dir():
+        return [f"missing sdk dota directory: {dota_dir}"], 0
+
+    for path in sorted(dota_dir.rglob("*.hpp")):
+        rel = path.relative_to(sdk_include_dir.parent.parent).as_posix()
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        for lineno, line in enumerate(lines, start=1):
+            stripped = line.lstrip()
+            if stripped.startswith(("//", "*", "/*")):
+                continue
+            if stripped.startswith("#"):
+                # Macro definition site (types.hpp), not a use.
+                continue
+            if not SCRATCH_STATIC_RE.search(line):
+                continue
+            if re.search(r"\bstatic\s+constexpr\b", line):
+                # Read-only tables: no race.
+                continue
+            if re.search(
+                r"\bstatic\s+std::(?:array|span)\s*<[^;()]*>\s*\w+\s*\(",
+                line,
+            ):
+                # Static member function returning span/array, not a buffer.
+                continue
+            if _scratch_has_excuse(lines, lineno):
+                allowed += 1
+                continue
+            violations.append(f"{rel}:{lineno} [shared-scratch] {line.strip()}")
+    return violations, allowed
+
 HYGIENE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("throw", re.compile(r"\bthrow\b")),
     ("dynamic_cast", re.compile(r"\bdynamic_cast\b")),
@@ -330,6 +395,20 @@ def main() -> int:
             print(f"  - {v}", file=sys.stderr)
         return 1
     print("[verify] SDK hygiene check PASSED (0 violations in sdk/include/)")
+
+    scratch_errors, scratch_allowed = run_scratch_checks(
+        repo_root / "sdk" / "include"
+    )
+    if scratch_errors:
+        print("[verify] SDK scratch-buffer check FAILED:", file=sys.stderr)
+        for v in scratch_errors:
+            print(f"  - {v}", file=sys.stderr)
+        return 1
+    print(
+        f"[verify] SDK scratch-buffer check PASSED "
+        f"({scratch_allowed} legacy/intentional uses documented in "
+        f"sdk/include/dota/**, 0 new shared buffers)"
+    )
 
     build_proc = run_step(
         [find_buck2(), "build", "//...", "--show-output"],

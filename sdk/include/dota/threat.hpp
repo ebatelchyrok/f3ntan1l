@@ -61,19 +61,19 @@ inline ThreatReport EvalThreat(CNPC me,
     }
     seen[n++] = src.Id();
   };
-  for (const TrackingProjectile &proj : Projectiles::IncomingTo(me)) {
+  for (const TrackingProjectile &proj : Projectiles::IncomingToStream(me)) {
     if (proj.IsEvaded()) {
       continue;
     }
     push_unique(proj.Source());
   }
-  for (const AttackRecord &atk : AttackTracker::IncomingAttacksOn(me)) {
+  for (const AttackRecord &atk : AttackTracker::IncomingAttacksOnStream(me)) {
     push_unique(atk.Source());
   }
   rep.attackers = n;
 
   rep.save_available =
-      !me.QueryCapabilities<traits::IShieldOrSave>(true).empty();
+      !me.QueryCapabilitiesVec<traits::IShieldOrSave>(true).Empty();
   return rep;
 }
 
@@ -98,8 +98,8 @@ inline RetreatVerdict ShouldRetreat(CHero me) noexcept {
   const bool under_tower = World::IsUnderEnemyTower(me.GetAbsOrigin(), me);
 
   // First castable shield/save item, if any.
-  for (const traits::IShieldOrSave &sv :
-       me.QueryCapabilities<traits::IShieldOrSave>(true)) {
+  const auto threat_saves = me.QueryCapabilitiesVec<traits::IShieldOrSave>(true);
+  for (const traits::IShieldOrSave &sv : threat_saves) {
     CItem it(sv.ability.Id());
     if (it && it.IsReady()) {
       out.save = it;

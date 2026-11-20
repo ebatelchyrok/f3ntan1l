@@ -89,7 +89,7 @@ inline fn::Option<Vector> SafeFarmSpot(CHero me, Distance radius = Distance{
   bool have = false;
   Vector best{};
   float best_d = 0.0f;
-  for (const CCampBox &box : Camps::All()) {
+  for (const CCampBox &box : Camps::AllStream()) {
     if (box.IsKnownClear()) {
       continue;
     }

@@ -61,8 +61,8 @@ inline fn::Option<CItem> BestSaveFor(CHero me, CNPC ally,
   CItem best{};
   float best_score = 0.0f;
   bool have = false;
-  for (const traits::IShieldOrSave &sv :
-       me.QueryCapabilities<traits::IShieldOrSave>(true)) {
+  const auto shield_saves = me.QueryCapabilitiesVec<traits::IShieldOrSave>(true);
+  for (const traits::IShieldOrSave &sv : shield_saves) {
     CItem it(sv.ability.Id());
     if (!it || !it.IsReady() || !it.InActiveSlot()) {
       continue;
@@ -97,8 +97,8 @@ inline fn::Option<CItem> BestDispel(CHero me, bool need_strong) noexcept {
   CItem best{};
   float best_score = 0.0f;
   bool have = false;
-  for (const traits::IShieldOrSave &sv :
-       me.QueryCapabilities<traits::IShieldOrSave>(true)) {
+  const auto shield_saves = me.QueryCapabilitiesVec<traits::IShieldOrSave>(true);
+  for (const traits::IShieldOrSave &sv : shield_saves) {
     if (need_strong && !sv.dispels_strong) {
       continue;
     }

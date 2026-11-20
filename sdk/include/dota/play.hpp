@@ -214,9 +214,9 @@ inline fn::Option<CAbility> BestSpell(const CNPC &caster, const CNPC &target,
       best = spell;
     }
   };
-  for (const CAbility &spell : caster.Abilities())
+  for (const CAbility &spell : caster.AbilitiesStream())
     consider(spell);
-  for (const CItem &item : caster.Items())
+  for (const CItem &item : caster.ItemsStream())
     consider(item);
   if (!best)
     return {};

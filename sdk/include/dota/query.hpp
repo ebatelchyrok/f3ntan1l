@@ -294,6 +294,19 @@ public:
   std::span<const TUnit> Collect() const noexcept {
     return {items_.data(), count_};
   }
+  // Caller-provided-buffer friendly accessors (COFF-safe, race-free):
+  // value semantics, no shared static storage.
+  const TUnit &operator[](size_t i) const noexcept { return items_[i]; }
+  TUnit &operator[](size_t i) noexcept { return items_[i]; }
+  const TUnit *Data() const noexcept { return items_.data(); }
+  TUnit *Data() noexcept { return items_.data(); }
+  std::span<const TUnit> AsSpan() const noexcept {
+    return {items_.data(), count_};
+  }
+  std::span<TUnit> AsMutSpan() noexcept { return {items_.data(), count_}; }
+  operator std::span<const TUnit>() const noexcept {
+    return {items_.data(), count_};
+  }
   auto begin() const noexcept { return items_.begin(); }
   auto end() const noexcept { return items_.begin() + count_; }
   size_t Size() const noexcept { return count_; }
@@ -390,11 +403,96 @@ public:
   std::span<const T> Collect() const noexcept {
     return {items_.data(), count_};
   }
+  // Caller-provided-buffer friendly accessors (COFF-safe, race-free):
+  // value semantics, no shared static storage.
+  const T &operator[](size_t i) const noexcept { return items_[i]; }
+  T &operator[](size_t i) noexcept { return items_[i]; }
+  const T *Data() const noexcept { return items_.data(); }
+  T *Data() noexcept { return items_.data(); }
+  std::span<const T> AsSpan() const noexcept { return {items_.data(), count_}; }
+  std::span<T> AsMutSpan() noexcept { return {items_.data(), count_}; }
+  operator std::span<const T>() const noexcept {
+    return {items_.data(), count_};
+  }
   auto begin() const noexcept { return items_.begin(); }
   auto end() const noexcept { return items_.begin() + count_; }
   size_t Size() const noexcept { return count_; }
   bool Empty() const noexcept { return count_ == 0; }
 };
+
+namespace detail {
+
+// Value variant of entities.hpp FetchNpcHandlesInto (UnitStream lives here).
+// Fully caller-owned, no aliasing across calls.
+template <typename WrapT, size_t Cap = 64, typename FnT>
+inline UnitStream<WrapT, Cap> FetchNpcHandlesStream(Handle h, FnT fn) noexcept {
+  UnitStream<WrapT, Cap> s;
+  WrapT buf[Cap]{};
+  size_t n =
+      FetchNpcHandlesInto<WrapT, Cap>(h, fn, std::span<WrapT>(buf, Cap));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+} // namespace detail
+
+inline UnitStream<CAbility, 64> CNPC::AbilitiesStream() const noexcept {
+  UnitStream<CAbility, 64> s;
+  CAbility buf[64]{};
+  const size_t n = AbilitiesInto(std::span<CAbility>(buf, 64));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+inline UnitStream<CItem, 64> CNPC::ItemsStream() const noexcept {
+  UnitStream<CItem, 64> s;
+  CItem buf[64]{};
+  const size_t n = ItemsInto(std::span<CItem>(buf, 64));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+inline UnitStream<CModifier, 64> CNPC::ModifiersStream() const noexcept {
+  UnitStream<CModifier, 64> s;
+  CModifier buf[64]{};
+  const size_t n = ModifiersInto(std::span<CModifier>(buf, 64));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+inline UnitStream<CHero, 64>
+CEntity::GetHeroesInRadiusStream(float radius, Enum::TeamType type,
+                                 bool omit_illusions,
+                                 bool omit_dormant) const noexcept {
+  UnitStream<CHero, 64> s;
+  CHero buf[64]{};
+  const size_t n = GetHeroesInRadiusInto(std::span<CHero>(buf, 64), radius,
+                                         type, omit_illusions, omit_dormant);
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+inline UnitStream<CHero, 64>
+CEntity::GetHeroesInRadiusStream(Distance radius, Enum::TeamType type,
+                                 bool omit_illusions,
+                                 bool omit_dormant) const noexcept {
+  return GetHeroesInRadiusStream(radius.units, type, omit_illusions,
+                                 omit_dormant);
+}
+
+inline UnitStream<CNPC, 64> CPlayer::SelectedUnitsStream() const noexcept {
+  UnitStream<CNPC, 64> s;
+  CNPC buf[64]{};
+  const size_t n = SelectedUnitsInto(std::span<CNPC>(buf, 64));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
 
 namespace Heroes {
 
@@ -407,7 +505,32 @@ inline CHero GetTempestDouble() noexcept {
                        : CHero{};
 }
 
+// COFF-safe core: writes into caller-provided storage, returns count.
+// No shared static buffer — safe under fn::par and re-entrant calls.
+inline size_t GetAllInto(std::span<CHero> out) noexcept {
+  if (!detail::g_Api || !detail::g_Api->Heroes_GetAll || out.empty())
+    return 0;
+  auto raw = detail::g_Api->Heroes_GetAll();
+  size_t n = raw.size() < out.size() ? raw.size() : out.size();
+  for (size_t i = 0; i < n; ++i)
+    out[i] = CHero(raw[i]);
+  return n;
+}
+
+// Value variant: fully caller-owned, no aliasing across calls.
+inline UnitStream<CHero, 32> All() noexcept {
+  UnitStream<CHero, 32> s;
+  CHero buf[32]{};
+  size_t n = GetAllInto(std::span<CHero>(buf, 32));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+[[deprecated("Use Heroes::GetAllInto(out) or Heroes::All() — shared static "
+             "buffer is racy under fn::par")]]
 inline std::span<const CHero> GetAll() noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
   DOTA_SCRATCH_TLS std::array<CHero, 32> s_buf{};
   if (!detail::g_Api || !detail::g_Api->Heroes_GetAll)
     return {};
@@ -418,28 +541,81 @@ inline std::span<const CHero> GetAll() noexcept {
   return {s_buf.data(), n};
 }
 
-inline std::span<const CHero> InRadius(Vector pos, float radius,
-                                       Enum::TeamNum team, Enum::TeamType type,
-                                       bool omit_illusions = false,
-                                       bool omit_dormant = true) noexcept {
-  DOTA_SCRATCH_TLS std::array<CHero, 32> s_buf{};
-  if (!detail::g_Api || !detail::g_Api->Heroes_InRadius)
-    return {};
+// COFF-safe core for radius queries.
+inline size_t InRadiusInto(Vector pos, float radius, Enum::TeamNum team,
+                           Enum::TeamType type, std::span<CHero> out,
+                           bool omit_illusions = false,
+                           bool omit_dormant = true) noexcept {
+  if (!detail::g_Api || !detail::g_Api->Heroes_InRadius || out.empty())
+    return 0;
   Handle raw[32]{};
   size_t n = detail::g_Api->Heroes_InRadius(
       pos, radius, team, type, omit_illusions, omit_dormant, raw, 32);
   if (n > 32)
     n = 32;
+  if (n > out.size())
+    n = out.size();
   for (size_t i = 0; i < n; ++i)
-    s_buf[i] = CHero(raw[i]);
+    out[i] = CHero(raw[i]);
+  return n;
+}
+
+inline size_t InRadiusInto(Vector pos, Distance radius, Enum::TeamNum team,
+                           Enum::TeamType type, std::span<CHero> out,
+                           bool omit_illusions = false,
+                           bool omit_dormant = true) noexcept {
+  return InRadiusInto(pos, radius.units, team, type, out, omit_illusions,
+                      omit_dormant);
+}
+
+// Value variant: fully caller-owned, no aliasing across calls.
+inline UnitStream<CHero, 32> InRadiusStream(Vector pos, float radius,
+                                            Enum::TeamNum team,
+                                            Enum::TeamType type,
+                                            bool omit_illusions = false,
+                                            bool omit_dormant = true) noexcept {
+  UnitStream<CHero, 32> s;
+  CHero buf[32]{};
+  size_t n = InRadiusInto(pos, radius, team, type, std::span<CHero>(buf, 32),
+                          omit_illusions, omit_dormant);
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+inline UnitStream<CHero, 32> InRadiusStream(Vector pos, Distance radius,
+                                            Enum::TeamNum team,
+                                            Enum::TeamType type,
+                                            bool omit_illusions = false,
+                                            bool omit_dormant = true) noexcept {
+  return InRadiusStream(pos, radius.units, team, type, omit_illusions,
+                        omit_dormant);
+}
+
+[[deprecated("Use Heroes::InRadiusInto(...) or Heroes::InRadiusStream(...) — "
+             "shared static buffer is racy under fn::par")]]
+inline std::span<const CHero>
+InRadius(Vector pos, float radius, Enum::TeamNum team, Enum::TeamType type,
+         bool omit_illusions = false, bool omit_dormant = true) noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
+  DOTA_SCRATCH_TLS std::array<CHero, 32> s_buf{};
+  size_t n = InRadiusInto(pos, radius, team, type,
+                          std::span<CHero>(s_buf.data(), s_buf.size()),
+                          omit_illusions, omit_dormant);
   return {s_buf.data(), n};
 }
 
-inline std::span<const CHero> InRadius(Vector pos, Distance radius,
-                                       Enum::TeamNum team, Enum::TeamType type,
-                                       bool omit_illusions = false,
-                                       bool omit_dormant = true) noexcept {
-  return InRadius(pos, radius.units, team, type, omit_illusions, omit_dormant);
+[[deprecated("Use Heroes::InRadiusInto(...) or Heroes::InRadiusStream(...) — "
+             "shared static buffer is racy under fn::par")]]
+inline std::span<const CHero>
+InRadius(Vector pos, Distance radius, Enum::TeamNum team, Enum::TeamType type,
+         bool omit_illusions = false, bool omit_dormant = true) noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
+  DOTA_SCRATCH_TLS std::array<CHero, 32> s_buf{};
+  size_t n = InRadiusInto(pos, radius.units, team, type,
+                          std::span<CHero>(s_buf.data(), s_buf.size()),
+                          omit_illusions, omit_dormant);
+  return {s_buf.data(), n};
 }
 
 } // namespace Heroes
@@ -507,12 +683,7 @@ inline void AppendUniqueByClassId(UnitStream<CNPC, 64> &dst,
 
 } // namespace detail_ent
 
-inline UnitStream<CHero, 32> Heroes() noexcept {
-  UnitStream<CHero, 32> s;
-  for (CHero h : ::dota::Heroes::GetAll())
-    s.Push(h);
-  return s;
-}
+inline UnitStream<CHero, 32> Heroes() noexcept { return ::dota::Heroes::All(); }
 
 inline UnitStream<CNPC, 64> ByClassId(UnitClassId class_id) noexcept {
   UnitStream<CNPC, 64> s;
@@ -1019,7 +1190,8 @@ inline size_t EnemyHeroesNearCount(Vector pos, CEntity me,
 
 inline bool HasIncomingEnemyTeleportNear(Vector pos, CEntity me,
                                          Distance danger_radius) noexcept {
-  for (const auto &tp : monitors::GetActiveTeleports()) {
+  auto tps = monitors::GetActiveTeleportsStream();
+  for (const auto &tp : tps) {
     if (!tp.hero || !me.IsEnemy(tp.hero))
       continue;
     if (tp.end_pos.IsInRange2D(pos, danger_radius.units))

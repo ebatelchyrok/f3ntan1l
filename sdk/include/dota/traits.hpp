@@ -156,9 +156,10 @@ bool TryConvertDescriptor(CAbility ab, const TraitDescriptor& d, TraitT& out) no
 namespace dota {
 
 template <typename TraitT>
-inline std::span<const TraitT> CNPC::QueryCapabilities(bool only_castable) const noexcept {
-    DOTA_SCRATCH_TLS std::array<TraitT, 32> s_out{};
-    if (!detail::g_Api || !detail::g_Api->Traits_ClassifyAbility || !h_.IsValid()) return {};
+// COFF-safe core: writes into caller-provided storage, returns count.
+// No shared static buffer: safe under fn::par and re-entrant calls.
+inline size_t CNPC::QueryCapabilitiesInto(std::span<TraitT> out, bool only_castable) const noexcept {
+    if (!detail::g_Api || !detail::g_Api->Traits_ClassifyAbility || !h_.IsValid() || out.empty()) return 0;
 
     Handle ab_handles[64]{};
     size_t count = 0;
@@ -169,10 +170,11 @@ inline std::span<const TraitT> CNPC::QueryCapabilities(bool only_castable) const
     if (detail::g_Api->NPC_GetItems && count < 64) {
         count += detail::g_Api->NPC_GetItems(h_, ab_handles + count, 64 - count);
     }
+    if (count > 64) count = 64;
 
     float mana = GetMana();
     size_t out_n = 0;
-    for (size_t i = 0; i < count && out_n < s_out.size(); ++i) {
+    for (size_t i = 0; i < count && out_n < out.size(); ++i) {
         CAbility ab(ab_handles[i]);
         if (!ab) continue;
         if (only_castable && !ab.IsCastable(mana)) continue;
@@ -182,10 +184,30 @@ inline std::span<const TraitT> CNPC::QueryCapabilities(bool only_castable) const
 
         TraitT item{};
         if (traits::detail_traits::TryConvertDescriptor(ab, desc, item)) {
-            s_out[out_n++] = item;
+            out[out_n++] = item;
         }
     }
-    return {s_out.data(), out_n};
+    return out_n;
+}
+
+template <typename TraitT>
+// Value variant: fully caller-owned, no aliasing across calls.
+inline fn::Vec<TraitT, 32> CNPC::QueryCapabilitiesVec(bool only_castable) const noexcept {
+    fn::Vec<TraitT, 32> s;
+    TraitT buf[32]{};
+    const size_t n = QueryCapabilitiesInto(std::span<TraitT>(buf, 32), only_castable);
+    for (size_t i = 0; i < n; ++i) s.Push(buf[i]);
+    return s;
+}
+
+template <typename TraitT>
+[[deprecated("Use QueryCapabilitiesInto(out, ...) or QueryCapabilitiesVec(...): "
+             "shared static buffer is racy under fn::par")]]
+inline std::span<const TraitT> CNPC::QueryCapabilities(bool only_castable) const noexcept {
+    // legacy: shared static buffer, kept for source compatibility only.
+    DOTA_SCRATCH_TLS std::array<TraitT, 32> s_out{};
+    const size_t n = QueryCapabilitiesInto(std::span<TraitT>(s_out.data(), s_out.size()), only_castable);
+    return {s_out.data(), n};
 }
 
 } // namespace dota

@@ -80,26 +80,74 @@ inline RoshanStatus GetRoshanStatus() noexcept {
     return st;
 }
 
-inline std::span<const TeleportInfo> GetActiveTeleports() noexcept {
-    DOTA_SCRATCH_TLS std::array<TeleportInfo, 16> s_tp{};
-    if (!detail::g_Api || !detail::g_Api->Monitors_GetActiveTeleports) return {};
+// COFF-safe core: writes into caller-provided storage, returns count.
+// No shared static buffer: safe under fn::par and re-entrant calls.
+// The host-reported count is clamped to the caller buffer before writing.
+inline size_t GetActiveTeleportsInto(std::span<TeleportInfo> out) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Monitors_GetActiveTeleports || out.empty()) return 0;
     TeleportInfoAbi raw[16]{};
     size_t n = detail::g_Api->Monitors_GetActiveTeleports(raw, 16);
+    if (n > 16) n = 16;
+    if (n > out.size()) n = out.size();
     for (size_t i = 0; i < n; ++i) {
-        s_tp[i] = TeleportInfo{
+        out[i] = TeleportInfo{
             CHero(raw[i].hero), raw[i].start_pos, raw[i].end_pos, raw[i].player_color, raw[i].end_game_time};
     }
+    return n;
+}
+
+// Value variant: fully caller-owned, no aliasing across calls.
+inline fn::Vec<TeleportInfo, 16> GetActiveTeleportsStream() noexcept {
+    fn::Vec<TeleportInfo, 16> s;
+    TeleportInfo buf[16]{};
+    const size_t n = GetActiveTeleportsInto(std::span<TeleportInfo>(buf, 16));
+    for (size_t i = 0; i < n; ++i) s.Push(buf[i]);
+    return s;
+}
+
+[[deprecated("Use GetActiveTeleportsInto(out) or GetActiveTeleportsStream(): "
+             "shared static buffer is racy under fn::par")]]
+inline std::span<const TeleportInfo> GetActiveTeleports() noexcept {
+    // legacy: shared static buffer, kept for source compatibility only.
+    DOTA_SCRATCH_TLS std::array<TeleportInfo, 16> s_tp{};
+    TeleportInfo buf[16]{};
+    const size_t n = GetActiveTeleportsInto(std::span<TeleportInfo>(buf, 16));
+    for (size_t i = 0; i < n; ++i) s_tp[i] = buf[i];
     return {s_tp.data(), n};
 }
 
-inline std::span<const CCamp> GetNeutralCamps() noexcept {
-    DOTA_SCRATCH_TLS std::array<CCamp, 32> s_camps{};
-    if (!detail::g_Api || !detail::g_Api->Monitors_GetNeutralCamps) return {};
+// COFF-safe core: writes into caller-provided storage, returns count.
+// No shared static buffer: safe under fn::par and re-entrant calls.
+// The host-reported count is clamped to the caller buffer before writing.
+inline size_t GetNeutralCampsInto(std::span<CCamp> out) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Monitors_GetNeutralCamps || out.empty()) return 0;
     CampInfoAbi raw[32]{};
     size_t n = detail::g_Api->Monitors_GetNeutralCamps(raw, 32);
+    if (n > 32) n = 32;
+    if (n > out.size()) n = out.size();
     for (size_t i = 0; i < n; ++i) {
-        s_camps[i] = CCamp{raw[i].id, raw[i].tier, raw[i].pos, raw[i].is_stacked};
+        out[i] = CCamp{raw[i].id, raw[i].tier, raw[i].pos, raw[i].is_stacked};
     }
+    return n;
+}
+
+// Value variant: fully caller-owned, no aliasing across calls.
+inline fn::Vec<CCamp, 32> GetNeutralCampsStream() noexcept {
+    fn::Vec<CCamp, 32> s;
+    CCamp buf[32]{};
+    const size_t n = GetNeutralCampsInto(std::span<CCamp>(buf, 32));
+    for (size_t i = 0; i < n; ++i) s.Push(buf[i]);
+    return s;
+}
+
+[[deprecated("Use GetNeutralCampsInto(out) or GetNeutralCampsStream(): "
+             "shared static buffer is racy under fn::par")]]
+inline std::span<const CCamp> GetNeutralCamps() noexcept {
+    // legacy: shared static buffer, kept for source compatibility only.
+    DOTA_SCRATCH_TLS std::array<CCamp, 32> s_camps{};
+    CCamp buf[32]{};
+    const size_t n = GetNeutralCampsInto(std::span<CCamp>(buf, 32));
+    for (size_t i = 0; i < n; ++i) s_camps[i] = buf[i];
     return {s_camps.data(), n};
 }
 

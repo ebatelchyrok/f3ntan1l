@@ -78,10 +78,31 @@ public:
         Record(e);
     }
 
+    // COFF-safe core: writes into caller-provided storage, returns count.
+    static size_t RecentEntriesInto(std::span<FlightRecordEntry> out) noexcept {
+        if (!detail::g_Api || !detail::g_Api->Recorder_GetRecent || out.empty()) return 0;
+        size_t n = detail::g_Api->Recorder_GetRecent(out.data(), out.size());
+        if (n > out.size()) n = out.size();
+        return n;
+    }
+
+    // Value variant: fully caller-owned, no aliasing across calls.
+    static fn::Vec<FlightRecordEntry, 128> RecentEntriesStream() noexcept {
+        fn::Vec<FlightRecordEntry, 128> s;
+        FlightRecordEntry buf[128]{};
+        const size_t n = RecentEntriesInto(std::span<FlightRecordEntry>(buf, 128));
+        for (size_t i = 0; i < n; ++i) s.Push(buf[i]);
+        return s;
+    }
+
+    [[deprecated("Use RecentEntriesInto(out) or RecentEntriesStream(): "
+                 "shared static buffer is racy under fn::par")]]
     static std::span<const FlightRecordEntry> RecentEntries() noexcept {
+        // legacy: shared static buffer, kept for source compatibility only.
         DOTA_SCRATCH_TLS std::array<FlightRecordEntry, 128> s_entries{};
-        if (!detail::g_Api || !detail::g_Api->Recorder_GetRecent) return {};
-        size_t n = detail::g_Api->Recorder_GetRecent(s_entries.data(), s_entries.size());
+        const size_t n = RecentEntriesInto(
+            std::span<FlightRecordEntry>(s_entries.data(), s_entries.size()));
+        if (n > s_entries.size()) return {s_entries.data(), s_entries.size()};
         return {s_entries.data(), n};
     }
 

@@ -77,6 +77,8 @@ inline AoESolution MakeAoESolution(
     if constexpr (std::is_same_v<std::remove_cvref_t<RangeT>, std::span<const CNPC>>) {
         return {r.cast_pos, r.end_pos, r.hit_count, candidates.first(n)};
     } else {
+        // legacy: shared static buffer, kept for source compatibility only.
+        // Prefer BestCircleAoEInto/BestRectAoEInto with caller storage.
         DOTA_SCRATCH_TLS std::array<CNPC, 64> s_targets{};
         for (size_t i = 0; i < n; ++i) s_targets[i] = CNPC(buf[i]);
         return {r.cast_pos, r.end_pos, r.hit_count, {s_targets.data(), n}};
@@ -109,7 +111,37 @@ inline AoESolution BestCircleAoE(
     return BestCircleAoE<UnitT>(origin, cast_range.units, radius.units, candidates);
 }
 
+// COFF-safe core: targets are written into caller-provided storage; the
+// returned AoESolution::targets view points into out_targets.
 template <detail_spatial::EntityRange RangeT>
+inline AoESolution BestCircleAoEInto(
+    Vector origin,
+    float cast_range,
+    float radius,
+    const RangeT& candidates,
+    std::span<CNPC> out_targets) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Spatial_BestCircleAoE || out_targets.empty()) return {};
+    Handle buf[64]{};
+    size_t n = detail_spatial::PackCandidateHandles(candidates, buf);
+    auto r = detail::g_Api->Spatial_BestCircleAoE(origin, cast_range, radius, {buf, n});
+    size_t m = n < out_targets.size() ? n : out_targets.size();
+    for (size_t i = 0; i < m; ++i) out_targets[i] = CNPC(buf[i]);
+    return {r.cast_pos, r.end_pos, r.hit_count, {out_targets.data(), m}};
+}
+
+template <detail_spatial::EntityRange RangeT>
+inline AoESolution BestCircleAoEInto(
+    Vector origin,
+    Distance cast_range,
+    Distance radius,
+    const RangeT& candidates,
+    std::span<CNPC> out_targets) noexcept {
+    return BestCircleAoEInto(origin, cast_range.units, radius.units, candidates, out_targets);
+}
+
+template <detail_spatial::EntityRange RangeT>
+[[deprecated("Use BestCircleAoEInto(origin, range, radius, candidates, "
+             "out_targets): shared static buffer is racy under fn::par")]]
 inline AoESolution BestCircleAoE(
     Vector origin,
     float cast_range,
@@ -123,6 +155,8 @@ inline AoESolution BestCircleAoE(
 }
 
 template <detail_spatial::EntityRange RangeT>
+[[deprecated("Use BestCircleAoEInto(origin, range, radius, candidates, "
+             "out_targets): shared static buffer is racy under fn::par")]]
 inline AoESolution BestCircleAoE(
     Vector origin,
     Distance cast_range,
@@ -157,7 +191,39 @@ inline AoESolution BestRectAoE(
     return BestRectAoE<UnitT>(origin, cast_range.units, length.units, width.units, candidates);
 }
 
+// COFF-safe core: targets are written into caller-provided storage; the
+// returned AoESolution::targets view points into out_targets.
 template <detail_spatial::EntityRange RangeT>
+inline AoESolution BestRectAoEInto(
+    Vector origin,
+    float cast_range,
+    float length,
+    float width,
+    const RangeT& candidates,
+    std::span<CNPC> out_targets) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Spatial_BestRectAoE || out_targets.empty()) return {};
+    Handle buf[64]{};
+    size_t n = detail_spatial::PackCandidateHandles(candidates, buf);
+    auto r = detail::g_Api->Spatial_BestRectAoE(origin, cast_range, length, width, {buf, n});
+    size_t m = n < out_targets.size() ? n : out_targets.size();
+    for (size_t i = 0; i < m; ++i) out_targets[i] = CNPC(buf[i]);
+    return {r.cast_pos, r.end_pos, r.hit_count, {out_targets.data(), m}};
+}
+
+template <detail_spatial::EntityRange RangeT>
+inline AoESolution BestRectAoEInto(
+    Vector origin,
+    Distance cast_range,
+    Distance length,
+    Distance width,
+    const RangeT& candidates,
+    std::span<CNPC> out_targets) noexcept {
+    return BestRectAoEInto(origin, cast_range.units, length.units, width.units, candidates, out_targets);
+}
+
+template <detail_spatial::EntityRange RangeT>
+[[deprecated("Use BestRectAoEInto(origin, range, len, width, candidates, "
+             "out_targets): shared static buffer is racy under fn::par")]]
 inline AoESolution BestRectAoE(
     Vector origin,
     float cast_range,
@@ -172,6 +238,8 @@ inline AoESolution BestRectAoE(
 }
 
 template <detail_spatial::EntityRange RangeT>
+[[deprecated("Use BestRectAoEInto(origin, range, len, width, candidates, "
+             "out_targets): shared static buffer is racy under fn::par")]]
 inline AoESolution BestRectAoE(
     Vector origin,
     Distance cast_range,

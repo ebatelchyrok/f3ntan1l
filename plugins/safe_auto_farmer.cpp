@@ -173,7 +173,7 @@ class SafeAutoFarmer {
         FarmMode mode,
         float& out_penalty) const noexcept {
         out_penalty = 0.0f;
-        for (CHero enemy : Heroes::GetAll()) {
+        for (CHero enemy : Heroes::All()) {
             if (!enemy || !enemy.IsAlive() || !me.IsEnemy(enemy)) continue;
             if (dota::awareness::IsSuspectedIllusion(enemy)) continue;
 
@@ -390,7 +390,7 @@ class SafeAutoFarmer {
     bool TryStackWindowPull(const CHero& me) noexcept {
         if (!allow_stack_.Get() || !GameRules::IsInStackPullWindow()) return false;
         const Vector my_pos = me.Pos();
-        for (const auto& camp : monitors::GetNeutralCamps()) {
+        for (const auto& camp : monitors::GetNeutralCampsStream()) {
             if (camp.DistanceTo(my_pos) <= FarmTuning::kCampStackSearch) {
                 phase_          = FarmPhase::StackPull;
                 active_camp_id_ = camp.id;
@@ -414,13 +414,16 @@ class SafeAutoFarmer {
                           .InRadiusOf(me, scan_r);
         if (static_cast<int32_t>(creeps.Size()) < FarmTuning::kMinAoENukeCreeps) return false;
 
-        for (const auto& nuke : me.QueryCapabilities<traits::INuke>(true)) {
+        const auto farmer_nukes = me.QueryCapabilitiesVec<traits::INuke>(true);
+        for (const auto& nuke : farmer_nukes) {
             if (nuke.raw_damage_override < FarmTuning::kMinNukeHpThreshold && !nuke.ability.IsReady()) {
                 continue;
             }
             float raw_r = nuke.ability.GetCastRange();
             Distance cast_r{raw_r > 0.0f ? raw_r : FarmTuning::kDefaultNukeRange.units};
-            auto sol = Spatial::BestCircleAoE(me.Pos(), cast_r, FarmTuning::kDefaultNukeAoERadius, creeps);
+            CNPC nuke_targets[64]{};
+            auto sol = Spatial::BestCircleAoEInto(me.Pos(), cast_r, FarmTuning::kDefaultNukeAoERadius, creeps,
+                                                  std::span<CNPC>(nuke_targets, 64));
             if (sol.hit_count >= FarmTuning::kMinAoENukeCreeps) {
                 phase_ = World::NeutralCreeps().InRadiusOf(me, scan_r).Empty()
                              ? FarmPhase::LaneWaveClear
@@ -477,7 +480,7 @@ class SafeAutoFarmer {
         const monitors::CCamp* best_camp = nullptr;
         float best_score = -1e9f;
 
-        for (const auto& camp : monitors::GetNeutralCamps()) {
+        for (const auto& camp : monitors::GetNeutralCampsStream()) {
             if (camp.IsAncient() && lvl < FarmTuning::kMinAncientHeroLevel) continue;
             if (IsCampTainted(camp.id, now)) continue;
             if (!World::IsPositionSafeForFarming(
