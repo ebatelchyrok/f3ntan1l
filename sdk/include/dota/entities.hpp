@@ -352,6 +352,9 @@ public:
   // ---- String-typed fields ----------------------------------------------
   // Inline char[N] arrays copy out NUL-terminated text (no CRT, no heap).
   // Pointer-backed engine strings must use StringPointer<Id>() instead.
+  // For inline fields kCapacity is the authored char[N] byte size (the stack
+  // scratch below); for pointer-backed carriers it is only a dump-reported
+  // blob size and is never used as storage here.
 
   template <auto Id>
   size_t ReadStringInto(char *out, size_t cap) const noexcept {
@@ -363,6 +366,7 @@ public:
       return 0;
     if (!detail::g_Api || !detail::g_Api->Schema_ReadField)
       return 0;
+    // kInline implies the dump authored char[N]; kCapacity is that exact N.
     char raw[Tr::kCapacity ? Tr::kCapacity : 1];
     const Hash32 path[1] = {Tr::kHash};
     if (!detail::g_Api->Schema_ReadField(h_, mod_, path, raw, sizeof(raw)))

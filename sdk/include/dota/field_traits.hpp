@@ -119,6 +119,20 @@ template <uint32_t Name> struct BlobBytes {
 // schema path. Pointer-backed engine strings (CUtlSymbolLarge, CUtlString,
 // KeyValues, ...) keep their uintptr_t fallback: the facade carries identity
 // and kind, while the raw pointer stays readable via Field<Id>().
+//
+// kCapacity has two distinct meanings, selected by kInline:
+//   kInline == true  -> byte size of the inline char[N] storage as authored
+//                       in the dump (including the terminating NUL).
+//                       ReadStringInto() uses it as both the stack scratch
+//                       size and the copy bound.
+//   kInline == false -> largest blob byte size the dump reported for this
+//                       field's carrier. Informational only: it is neither a
+//                       string length nor a promised storage size, and the
+//                       characters themselves live in engine memory behind
+//                       StringPointer(). Never size a copy from it.
+//   0 means "the dump reported no size"; inline buffers are always emitted
+//   with their real N, so 0 only ever appears on pointer-backed carriers
+//   (or an unknown trait).
 // ---------------------------------------------------------------------------
 enum class StringKind : uint8_t {
   Unknown = 0,
@@ -144,6 +158,8 @@ static_assert(sizeof(UtlVectorHeader) == 24, "CUtlVector header layout");
 template <uint32_t Name> struct StringFieldTrait {
   static constexpr bool kKnown = false;
   static constexpr StringKind kKind = StringKind::Unknown;
+  // Inline: authored char[N] byte size. Pointer-backed: largest dump blob
+  // size (informational). See the kCapacity contract above.
   static constexpr uint32_t kCapacity = 0;
   static constexpr uint32_t kHash = 0;
   static constexpr bool kInline = false;

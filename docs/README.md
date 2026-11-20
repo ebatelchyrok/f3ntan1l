@@ -12,3 +12,16 @@
 - `.obj` / `.coff` — CRT-free модуль, загружаемый `CoffLoader` (свой `fn::` mini-STL).
 
 Инварианты проекта: без захардкоженных RVA/смещений/магических строк, только `SchemaSystem_001` + PE-паттерны + compile-time FNV-1a ID; generated-заголовки не правятся руками.
+
+Раскладка generated-заголовков (compile-time, не unity):
+
+- `dota/generated/heroes/<hero>.gen.hpp` — один герой на файл, тянет только
+  свои ability-заголовки; `heroes/all_heroes.gen.hpp` — umbrella только из
+  `#include` (полная поверхность для того, кому нужны все герои);
+- `dota/generated/abilities/<group>.gen.hpp` — способности по hero-папке
+  (крупные группы шардируются по бюджету строк), `abilities.gen.hpp` — umbrella;
+- `dota/generated/schema_enums_<module>.gen.hpp` — по модулю движка.
+
+Раскладку проверяет `just header-structure` (входит в `just verify`):
+umbrella-заголовки не содержат определений классов, split-файлы не растут в
+мега-хедеры, число hero-файлов совпадает с `HeroId`.

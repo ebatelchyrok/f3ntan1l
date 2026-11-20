@@ -1911,15 +1911,17 @@ def _extract_kv_special_keys(block: dict) -> list[str]:
 
 def parse_vpk_npc_scripts(
     vpk_dir: Path | None,
-) -> tuple[dict[str, dict], dict[str, dict], dict[str, dict], dict[str, str]]:
+) -> tuple[
+    dict[str, dict], dict[str, dict], dict[str, dict], dict[str, dict], dict[str, str]
+]:
     if not vpk_dir or not (vpk_dir / "pak01_dir.vpk").exists():
-        return {}, {}, {}, {}
+        return {}, {}, {}, {}, {}
     data = (vpk_dir / "pak01_dir.vpk").read_bytes()
     if len(data) < 12:
-        return {}, {}, {}, {}
+        return {}, {}, {}, {}, {}
     sig, ver, tree_size = struct.unpack_from("<III", data, 0)
     if sig != 0x55AA1234:
-        return {}, {}, {}, {}
+        return {}, {}, {}, {}, {}
     p = 12 + (16 if ver == 2 else 0)
     tree_end = min(len(data), p + tree_size)
 
@@ -1951,6 +1953,8 @@ def parse_vpk_npc_scripts(
                     full == "scripts/npc/items.txt"
                     or full == "scripts/npc/npc_abilities.txt"
                     or full == "scripts/npc/npc_ability_ids.txt"
+                    or full == "scripts/npc/npc_units.txt"
+                    or full == "scripts/npc/npc_heroes.txt"
                     or (path == "scripts/npc/heroes" and ext == "txt")
                 ):
                     entries[full] = (arch, off, length, pre)
@@ -1987,6 +1991,31 @@ def parse_vpk_npc_scripts(
                     if isinstance(block, dict):
                         heroes_raw[hero_name] = block
 
+    # Older/alternate VPK layout: one monolithic scripts/npc/npc_heroes.txt.
+    # Per-hero split files (above) win; the monolithic file only fills gaps.
+    if "scripts/npc/npc_heroes.txt" in entries:
+        mono_kv = _parse_kv_text(read_entry_text("scripts/npc/npc_heroes.txt"))
+        _collect_ability_blocks(mono_kv, abs_kv)
+        mono_root = mono_kv.get("DOTAHeroes", mono_kv)
+        if isinstance(mono_root, dict):
+            for hero_name, block in mono_root.items():
+                if isinstance(block, dict):
+                    heroes_raw.setdefault(hero_name, block)
+
+    # Hero-class units outside the hero roster (summons, boss forms). Their
+    # Ability/Role/Complexity/Talents/Facets keys share the hero block shape,
+    # so resolve_hero_data_block() can use them without inventing data.
+    units_raw: dict[str, dict] = {}
+    if "scripts/npc/npc_units.txt" in entries:
+        units_kv = _parse_kv_text(read_entry_text("scripts/npc/npc_units.txt"))
+        units_root = units_kv.get("DOTAUnits", units_kv)
+        if isinstance(units_root, dict):
+            for unit_name, block in units_root.items():
+                if isinstance(block, dict) and (
+                    block.get("BaseClass") or str(unit_name).startswith("npc_dota_")
+                ):
+                    units_raw[unit_name] = block
+
     # npc_ability_ids.txt enumerates every ability iname (incl. talents that
     # have no dedicated definition block). Used to complete the AbilityId enum.
     ability_ids: dict[str, str] = {}
@@ -2003,7 +2032,7 @@ def parse_vpk_npc_scripts(
         root_ids = ids_kv.get("DOTAAbilityIDs", ids_kv)
         if isinstance(root_ids, dict):
             _flatten_ids(root_ids)
-    return items_kv, abs_kv, heroes_raw, ability_ids
+    return items_kv, abs_kv, heroes_raw, units_raw, ability_ids
 
 
 @dataclass
@@ -2032,6 +2061,13 @@ class DiscoveryResult:
     # Raw VPK hero block keyed by engine name (e.g. "npc_dota_hero_abaddon"),
     # used for talent (Ability10..17) and facet discovery.
     hero_raw: dict[str, dict] = field(default_factory=dict)
+    # Raw VPK unit block keyed by engine name (scripts/npc/npc_units.txt).
+    # Hero-class units that live outside the hero roster (Beastmaster's
+    # summons: C_DOTA_Unit_Hero_Beastmaster_Boar/Hawk/Thunderhide) have no
+    # npc_heroes block, but their unit block still carries Ability slots and
+    # (when authored) Role/Complexity/Talents/Facets. Used as a data-source
+    # fallback, never as a fabricated hero block.
+    unit_raw: dict[str, dict] = field(default_factory=dict)
 
     extra_abilities: list[tuple[str, str]] = field(default_factory=list)
     # special_bonus_* talent abilities: enum-only (no wrapper class emitted).
@@ -2487,8 +2523,11 @@ def discover_sources(
                         merge_fields(unit_by_key[k_low].schema_fields, fields)
 
     # 3. Dota 2 VPK (scripts/npc/items.txt, npc_abilities.txt, heroes/*.txt)
-    items_kv, abs_kv, heroes_raw, ability_ids = parse_vpk_npc_scripts(vpk_dir)
+    items_kv, abs_kv, heroes_raw, units_raw, ability_ids = parse_vpk_npc_scripts(
+        vpk_dir
+    )
     res.hero_raw = heroes_raw
+    res.unit_raw = units_raw
     res.ability_numeric_ids = ability_ids
 
     def norm_key(s: str) -> str:
@@ -2733,6 +2772,27 @@ def _read_prev_special_members(out_dir: Path) -> set[str] | None:
     return set(re.findall(r"^\s*([A-Za-z_][\w]*)\s*=", m.group(1), re.M))
 
 
+def _read_prev_enum_rows(fp: Path, enum_name: str) -> list[str]:
+    """Verbatim member rows of a previously generated enum (empty when absent).
+
+    Used to keep optional-input ABI enums (InterfaceId) stable in checkouts
+    that lack the dota2dumped submodule instead of silently dropping members.
+    """
+    if not fp.is_file():
+        return []
+    txt = fp.read_text(encoding="utf-8", errors="ignore")
+    m = re.search(
+        rf"enum class {re.escape(enum_name)}\s*:\s*uint32_t\s*\{{(.*?)\}};", txt, re.S
+    )
+    if not m:
+        return []
+    return [
+        line
+        for line in m.group(1).splitlines()
+        if line.strip() and not line.strip().startswith("//")
+    ]
+
+
 def _load_loc_texts(repo_root: Path) -> dict[int, str]:
     """Hash -> display text from the host localization table (warn+skip if absent)."""
     fp = repo_root / "host" / "include" / "generated" / "localization.gen.hpp"
@@ -2785,7 +2845,10 @@ def _entity_doc(loc: dict[int, str], kind: str, raw_name: str) -> str | None:
 
 
 def write_domain_ids(
-    out_dir: Path, disc: DiscoveryResult, dump_dir: Path | None = None
+    out_dir: Path,
+    disc: DiscoveryResult,
+    lua_db: LuaGameDatabase | None = None,
+    dump_dir: Path | None = None,
 ) -> dict[str, object]:
     repo_root = Path(__file__).resolve().parent.parent
     loc = _load_loc_texts(repo_root)
@@ -2903,6 +2966,19 @@ def write_domain_ids(
                 continue
             seen_if_enum.add(member.lower())
             lines.append(f"    {member} = 0x{fnv1a_32(f'{sub_ns}::{k}'):08X}u,")
+    if not disc.engine_interfaces:
+        # dota2dumped-main is an optional submodule. A checkout without it must
+        # not silently delete the ABI enum members (engine_interfaces.gen.hpp
+        # is kept untouched for the same reason): reuse the previous rows.
+        prev_if_rows = _read_prev_enum_rows(
+            out_dir / "domain_ids.gen.hpp", "InterfaceId"
+        )
+        if prev_if_rows:
+            print(
+                f"  [domain_ids] WARN: no dota2dumped input; keeping "
+                f"{len(prev_if_rows)} InterfaceId members from the previous header"
+            )
+            lines.extend(prev_if_rows)
     lines.extend(["};", "", "enum class EngineGlobalId : uint32_t {"])
 
     seen_gl_enum: set[str] = set()
@@ -2913,6 +2989,18 @@ def write_domain_ids(
                 continue
             seen_gl_enum.add(member.lower())
             lines.append(f"    {member} = 0x{fnv1a_32(f'{sub_ns}::{k}'):08X}u,")
+    if not disc.engine_offsets:
+        # Same optional-input rule as InterfaceId: offsets.hpp comes from the
+        # dota2dumped submodule, so keep the pinned rows instead of deleting.
+        prev_gl_rows = _read_prev_enum_rows(
+            out_dir / "domain_ids.gen.hpp", "EngineGlobalId"
+        )
+        if prev_gl_rows:
+            print(
+                f"  [domain_ids] WARN: no dota2dumped input; keeping "
+                f"{len(prev_gl_rows)} EngineGlobalId members from the previous header"
+            )
+            lines.extend(prev_gl_rows)
     lines.extend(["};", "", "enum class InButtonId : uint32_t {"])
 
     seen_btn_enum: set[str] = set()
@@ -2921,19 +3009,33 @@ def write_domain_ids(
             continue
         seen_btn_enum.add(k.lower())
         lines.append(f"    {k} = 0x{fnv1a_32(k):08X}u,")
+    if not disc.engine_buttons:
+        prev_btn_rows = _read_prev_enum_rows(
+            out_dir / "domain_ids.gen.hpp", "InButtonId"
+        )
+        if prev_btn_rows:
+            print(
+                f"  [domain_ids] WARN: no dota2dumped input; keeping "
+                f"{len(prev_btn_rows)} InButtonId members from the previous header"
+            )
+            lines.extend(prev_btn_rows)
     lines.extend(["};", ""])
 
-    # ---- FacetId: every selectable hero facet from VPK heroes (Facets blocks).
+    # ---- FacetId: every selectable hero facet from VPK hero/unit blocks
+    # (Facets) with the Lua gameplay spec as a secondary source.
     # Value = FNV-1a32(facet_name), matching db::HeroFacetSpec::name_hash.
-    facet_names = sorted(
-        {
-            f
-            for hb in disc.hero_raw.values()
-            if isinstance(hb.get("Facets"), dict)
-            for f in hb["Facets"]
-            if isinstance(f, str)
-        }
-    )
+    facet_name_set: set[str] = set()
+    for block in (*disc.hero_raw.values(), *disc.unit_raw.values()):
+        facets = block.get("Facets")
+        if isinstance(facets, dict):
+            facet_name_set.update(f for f in facets if isinstance(f, str))
+    if lua_db is not None:
+        for _hname in hero_class_engine_names(disc):
+            spec = lua_hero_spec(lua_db, _hname)
+            facets = spec.get("facets")
+            if isinstance(facets, list):
+                facet_name_set.update(f for f in facets if isinstance(f, str))
+    facet_names = sorted(facet_name_set)
     lines.extend(["enum class FacetId : uint32_t {"])
     seen_facet: set[str] = set()
     for fn in facet_names:
@@ -2951,13 +3053,25 @@ def write_domain_ids(
     # ---- TalentSlot: Ability10..Ability17 slots in hero blocks (level 10/15/
     # 20/25 picks, two per level). The dump only guarantees the ordered list,
     # so slots stay positional — no left/right claims are fabricated.
-    talent_heroes = sum(
-        1
-        for hb in disc.hero_raw.values()
-        if any(
-            isinstance(hb.get(f"Ability{i}"), str)
-            and hb.get(f"Ability{i}") != "generic_hidden"
-            for i in range(10, 18)
+    talent_heroes = len(
+        {
+            hname
+            for hname, block, _src in iter_hero_data_blocks(disc)
+            if any(
+                isinstance(block.get(f"Ability{i}"), str)
+                and block.get(f"Ability{i}") != "generic_hidden"
+                for i in range(10, 18)
+            )
+        }
+        | (
+            {
+                hname
+                for hname in hero_class_engine_names(disc)
+                if isinstance(lua_hero_spec(lua_db, hname).get("talents"), list)
+                and lua_hero_spec(lua_db, hname)["talents"]
+            }
+            if lua_db is not None
+            else set()
         )
     )
     lines.extend(
@@ -3356,38 +3470,119 @@ def write_items_header(out_dir: Path, disc: DiscoveryResult) -> Counter:
     return base_counts
 
 
-def write_abilities_header(out_dir: Path, disc: DiscoveryResult) -> tuple[int, Counter]:
-    lines = [
-        "#pragma once",
-        "",
-        "// Auto-generated by tools/gen_domain_sdk.py — ALL abilities with behavioral bases, roles, schema fields & SpecialKeys",
-        "",
-        '#include "dota/core_entities.hpp"',
-        "",
-        "namespace dota::abilities {",
-        "",
-    ]
+def ability_group_key(meta: AbilityMeta) -> str:
+    """Group file stem for an ability: wrapper hero folder, else ``_shared``.
+
+    Per-hero ability headers keep a plugin that includes one hero header from
+    parsing all ~1900 ability classes (the umbrella still includes every group
+    for code that wants the full surface).
+    """
+    folder = (meta.hero_folder or "").strip()
+    if not folder:
+        return "_shared"
+    return sanitize_ident(to_snake(folder)).lower() or "_shared"
+
+
+def hero_ability_groups(
+    disc: DiscoveryResult,
+    abs_list: list[AbilityMeta],
+    extra_classes: tuple[str, ...] = (),
+    class_stems: dict[str, str] | None = None,
+) -> list[str]:
+    """Shard/group header stems whose includes a hero header needs."""
+    by_cls = {m.cpp_cls.lower(): m for m in disc.ability_map.values()}
+    groups: set[str] = set()
+    for meta in abs_list:
+        hit = by_cls.get(meta.cpp_cls.lower(), meta)
+        stem = (class_stems or {}).get(hit.cpp_cls.lower()) or ability_group_key(hit)
+        groups.add(stem)
+    for cls in extra_classes:
+        hit = by_cls.get(cls.lower())
+        if hit is not None:
+            stem = (class_stems or {}).get(hit.cpp_cls.lower()) or ability_group_key(
+                hit
+            )
+            groups.add(stem)
+    return sorted(groups)
+
+
+def group_include_lines(groups: list[str]) -> list[str]:
+    return [f'#include "dota/generated/abilities/{g}.gen.hpp"' for g in sorted(groups)]
+
+
+def prune_generated_dir(directory: Path, keep: set[str]) -> list[str]:
+    """Delete stale ``*.gen.hpp`` from a generated split dir; return removed."""
+    removed: list[str] = []
+    if not directory.is_dir():
+        return removed
+    for path in sorted(directory.glob("*.gen.hpp")):
+        if path.name not in keep:
+            path.unlink()
+            removed.append(path.name)
+    return removed
+
+
+ABILITY_SHARD_LINES = 2000
+
+
+def pack_ability_shards(
+    groups: dict[str, list[tuple[str, list[str]]]],
+) -> dict[str, list[tuple[str, list[str]]]]:
+    """Split oversized ability groups into ``<group>__N`` shards by line budget.
+
+    ``_shared`` (abilities with no wrapper hero folder) is large, so a fixed
+    per-group file would still be a compile-time brick. Sharding keeps every
+    generated header near ABILITY_SHARD_LINES while preserving the per-hero
+    grouping for playable heroes.
+    """
+    packed: dict[str, list[tuple[str, list[str]]]] = {}
+    for gkey in sorted(groups):
+        entries = groups[gkey]
+        shard: list[tuple[str, list[str]]] = []
+        shard_lines = 0
+        shard_idx = 1
+        for cls_name, body in entries:
+            cost = len(body) + 2
+            if shard and shard_lines + cost > ABILITY_SHARD_LINES:
+                name = gkey if shard_idx == 1 else f"{gkey}__{shard_idx}"
+                packed[name] = shard
+                shard = []
+                shard_lines = 0
+                shard_idx += 1
+            shard.append((cls_name, body))
+            shard_lines += cost
+        if shard:
+            name = gkey if shard_idx == 1 else f"{gkey}__{shard_idx}"
+            packed[name] = shard
+    return packed
+
+
+def write_abilities_header(
+    out_dir: Path, disc: DiscoveryResult
+) -> tuple[int, Counter, dict[str, str]]:
+    ability_dir = out_dir / "abilities"
+    ability_dir.mkdir(parents=True, exist_ok=True)
 
     emitted = 0
     base_counts: Counter = Counter()
+    groups: dict[str, list[tuple[str, list[str]]]] = {}
     for k_low in sorted(disc.ability_map):
         meta = disc.ability_map[k_low]
         used: set[str] = {meta.cpp_cls}
         base_cls = meta.base_cls or "CAbilityBase"
         base_counts[base_cls] += 1
-        lines.extend(
-            [
-                f"class {meta.cpp_cls} : public {base_cls} {{",
-                "public:",
-                f"    static constexpr AbilityId kId = AbilityId::{meta.enum_ident};",
-                f"    static constexpr bool kIsNuke = {'true' if meta.is_nuke else 'false'};",
-                f"    static constexpr bool kIsDisable = {'true' if meta.is_disable else 'false'};",
-                f"    static constexpr bool kIsShield = {'true' if meta.is_shield else 'false'};",
-                f"    static constexpr bool kIsHealthRestore = {'true' if meta.is_health_restore else 'false'};",
-                f"    static constexpr bool kIsManaRestore = {'true' if meta.is_mana_restore else 'false'};",
-                f"    using {base_cls}::{base_cls};",
-            ]
-        )
+        gkey = ability_group_key(meta)
+        lines: list[str] = [
+            f"class {meta.cpp_cls} : public {base_cls} {{",
+            "public:",
+            f"    static constexpr AbilityId kId = AbilityId::{meta.enum_ident};",
+            f"    static constexpr bool kIsNuke = {'true' if meta.is_nuke else 'false'};",
+            f"    static constexpr bool kIsDisable = {'true' if meta.is_disable else 'false'};",
+            f"    static constexpr bool kIsShield = {'true' if meta.is_shield else 'false'};",
+            f"    static constexpr bool kIsHealthRestore = {'true' if meta.is_health_restore else 'false'};",
+            f"    static constexpr bool kIsManaRestore = {'true' if meta.is_mana_restore else 'false'};",
+            f"    using {base_cls}::{base_cls};",
+        ]
         if meta.schema_fields:
             lines.extend(
                 emit_schema_methods(meta.schema_fields, ABILITY_BASE_RESERVED, used)
@@ -3397,11 +3592,49 @@ def write_abilities_header(out_dir: Path, disc: DiscoveryResult) -> tuple[int, C
                 emit_special_methods(meta.specials, disc.special_str_to_enum, used)
             )
         lines.append("};")
+        groups.setdefault(gkey, []).append((meta.cpp_cls, lines))
         emitted += 1
 
-    lines.extend(["", "} // namespace dota::abilities", ""])
-    (out_dir / "abilities.gen.hpp").write_text("\n".join(lines), encoding="utf-8")
-    return emitted, base_counts
+    shards = pack_ability_shards(groups)
+    class_stem: dict[str, str] = {}
+    for stem in sorted(shards):
+        body: list[str] = []
+        for cls_name, class_lines in shards[stem]:
+            class_stem[cls_name.lower()] = stem
+            body.extend(class_lines)
+        text = "\n".join(
+            [
+                "#pragma once",
+                "",
+                f"// Auto-generated by tools/gen_domain_sdk.py — ability group "
+                f"'{stem}' (per-hero split; umbrella: abilities.gen.hpp)",
+                "",
+                '#include "dota/core_entities.hpp"',
+                "",
+                "namespace dota::abilities {",
+                "",
+                *body,
+                "",
+                "} // namespace dota::abilities",
+                "",
+            ]
+        )
+        (ability_dir / f"{stem}.gen.hpp").write_text(text, encoding="utf-8")
+    prune_generated_dir(ability_dir, {f"{s}.gen.hpp" for s in shards})
+
+    umbrella = [
+        "#pragma once",
+        "",
+        "// Auto-generated by tools/gen_domain_sdk.py — ALL abilities with behavioral bases, roles, schema fields & SpecialKeys",
+        "//",
+        "// Per-hero split: each class lives in abilities/<group>.gen.hpp; this",
+        "// umbrella keeps the full surface for code that includes it directly.",
+        "",
+        *group_include_lines(sorted(shards)),
+        "",
+    ]
+    (out_dir / "abilities.gen.hpp").write_text("\n".join(umbrella), encoding="utf-8")
+    return emitted, base_counts, class_stem
 
 
 def write_buffs_header(out_dir: Path, disc: DiscoveryResult) -> int:
@@ -3480,6 +3713,62 @@ RICH_HERO_NONPLAYABLE = {
 }
 
 
+def hero_class_engine_names(disc: DiscoveryResult) -> list[str]:
+    """Every generated hero class engine name (canonical roster + schema extras)."""
+    names = [h[2] for h in CANONICAL_HEROES]
+    names.extend(h[1] for h in disc.extra_heroes)
+    return names
+
+
+def resolve_hero_data_block(
+    hero_engine_name: str, disc: DiscoveryResult
+) -> tuple[dict | None, str]:
+    """Resolve the VPK data block backing a generated hero class.
+
+    Resolution order (first hit wins, no data is ever fabricated):
+      1. npc_heroes block for the exact engine name (playable heroes);
+      2. npc_units block for the same engine name;
+      3. npc_units block after dropping the synthetic ``hero_`` infix
+         (schema hero-units such as C_DOTA_Unit_Hero_Beastmaster_Boar map
+         to npc_dota_beastmaster_boar in scripts/npc/npc_units.txt);
+      4. none -- the class keeps the rich API shape with empty fallbacks.
+
+    Returns (block, source) where source is "hero", "unit" or "".
+    """
+    block = disc.hero_raw.get(hero_engine_name)
+    if isinstance(block, dict):
+        return block, "hero"
+    block = disc.unit_raw.get(hero_engine_name)
+    if isinstance(block, dict):
+        return block, "unit"
+    if hero_engine_name.startswith("npc_dota_hero_"):
+        unit_name = "npc_dota_" + hero_engine_name[len("npc_dota_hero_") :]
+        block = disc.unit_raw.get(unit_name)
+        if isinstance(block, dict):
+            return block, "unit"
+    return None, ""
+
+
+def iter_hero_data_blocks(disc: DiscoveryResult) -> list[tuple[str, dict, str]]:
+    """(hero engine name, data block, source) for every data-backed hero class."""
+    out: list[tuple[str, dict, str]] = []
+    seen: set[str] = set()
+    for hname in hero_class_engine_names(disc):
+        if hname in seen:
+            continue
+        seen.add(hname)
+        block, source = resolve_hero_data_block(hname, disc)
+        if block is not None:
+            out.append((hname, block, source))
+    return out
+
+
+def lua_hero_spec(lua_db: LuaGameDatabase, hero_engine_name: str) -> dict:
+    """Gameplay hero spec (role/complexity/talents/facets) from the Lua dump."""
+    spec = lua_db.heroes.get(hero_engine_name)
+    return spec if isinstance(spec, dict) else {}
+
+
 def _norm_ability_key(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", s.lower())
 
@@ -3499,68 +3788,98 @@ def build_rich_ability_index(disc: DiscoveryResult) -> dict[str, str]:
 
 def rich_hero_ultimate_iname(
     hero_engine_name: str,
-    disc: DiscoveryResult,
+    hero_block: dict | None,
     lua_db: LuaGameDatabase,
 ) -> str | None:
     """Ultimate ability iname for a hero from VPK slots + lua type.
 
     Slot 6 wins when marked ultimate (release/stop/cancel helpers live in
     slot 7 for several heroes); otherwise the lowest-slot ultimate; Ogre
-    Multicast (slot 7) is covered by the same rule. None when no slot is
-    marked ultimate (fallback: CHero::Ultimate runtime heuristic).
+    Multicast (slot 7) is covered by the same rule. When the block carries no
+    ultimate-marked slot, fall back to the Lua gameplay hero spec (authoritative
+    ability list, same type field) before giving up.
+    Returns None when neither source marks an ultimate (fallback:
+    CHero::Ultimate runtime heuristic).
     """
-    hb = disc.hero_raw.get(hero_engine_name)
-    if not isinstance(hb, dict):
-        return None
-    slots: dict[int, str] = {}
-    for slot in range(1, 9):
-        aname = hb.get(f"Ability{slot}")
-        if isinstance(aname, str) and aname and aname != "generic_hidden":
-            slots[slot] = aname
-    ults = [
-        (slot, aname)
-        for slot, aname in sorted(slots.items())
-        if lua_db.abilities.get(aname, {}).get("type") == "ultimate"
-    ]
-    if not ults:
-        return None
-    for slot, aname in ults:
-        if slot == 6:
-            return aname
-    return ults[0][1]
+    if isinstance(hero_block, dict):
+        slots: dict[int, str] = {}
+        for slot in range(1, 9):
+            aname = hero_block.get(f"Ability{slot}")
+            if isinstance(aname, str) and aname and aname != "generic_hidden":
+                slots[slot] = aname
+        ults = [
+            (slot, aname)
+            for slot, aname in sorted(slots.items())
+            if lua_db.abilities.get(aname, {}).get("type") == "ultimate"
+        ]
+        if ults:
+            for slot, aname in ults:
+                if slot == 6:
+                    return aname
+            return ults[0][1]
+    spec = lua_hero_spec(lua_db, hero_engine_name)
+    abilities = spec.get("abilities")
+    if isinstance(abilities, list):
+        for aname in abilities:
+            if (
+                isinstance(aname, str)
+                and lua_db.abilities.get(aname, {}).get("type") == "ultimate"
+            ):
+                return aname
+    return None
 
 
 def rich_hero_role_data(
-    hero_engine_name: str, disc: DiscoveryResult
+    hero_engine_name: str,
+    hero_block: dict | None,
+    lua_db: LuaGameDatabase,
 ) -> tuple[list[str], int]:
-    """(roles, complexity) from the VPK hero block; ([], 0) when absent."""
-    hb = disc.hero_raw.get(hero_engine_name)
+    """(roles, complexity) from the VPK hero/unit block, Lua spec fallback.
+
+    ([], 0) only when neither source carries the field.
+    """
     roles: list[str] = []
     complexity = 0
-    if not isinstance(hb, dict):
-        return roles, complexity
-    raw_role = hb.get("Role")
-    if isinstance(raw_role, str) and raw_role.strip():
-        for part in raw_role.split(","):
-            name = part.strip()
-            if name and name not in roles:
-                roles.append(name)
-            if len(roles) >= 8:
+    if isinstance(hero_block, dict):
+        raw_role = hero_block.get("Role")
+        if isinstance(raw_role, str) and raw_role.strip():
+            for part in raw_role.split(","):
+                name = part.strip()
+                if name and name not in roles:
+                    roles.append(name)
+                if len(roles) >= 8:
+                    print(
+                        f"  [heroes] WARN: {hero_engine_name} has >8 roles, "
+                        "truncating Roles() to 8"
+                    )
+                    break
+        raw_cx = hero_block.get("Complexity")
+        if raw_cx is not None and (isinstance(raw_cx, (str, int))):
+            try:
+                complexity = int(str(raw_cx).strip())
+            except (TypeError, ValueError):
                 print(
-                    f"  [heroes] WARN: {hero_engine_name} has >8 roles, "
-                    "truncating Roles() to 8"
+                    f"  [heroes] WARN: {hero_engine_name} bad Complexity="
+                    f"{raw_cx!r}, using 0"
                 )
-                break
-    raw_cx = hb.get("Complexity")
-    if raw_cx is not None and (isinstance(raw_cx, (str, int))):
-        try:
-            complexity = int(str(raw_cx).strip())
-        except (TypeError, ValueError):
-            print(
-                f"  [heroes] WARN: {hero_engine_name} bad Complexity="
-                f"{raw_cx!r}, using 0"
-            )
-            complexity = 0
+                complexity = 0
+    spec = lua_hero_spec(lua_db, hero_engine_name)
+    if not roles:
+        raw_role = spec.get("role")
+        if isinstance(raw_role, str) and raw_role.strip():
+            for part in raw_role.split(","):
+                name = part.strip()
+                if name and name not in roles:
+                    roles.append(name)
+                if len(roles) >= 8:
+                    break
+    if complexity == 0:
+        raw_cx = spec.get("complexity")
+        if isinstance(raw_cx, (int, str)):
+            try:
+                complexity = int(str(raw_cx).strip())
+            except (TypeError, ValueError):
+                complexity = 0
     return roles, complexity
 
 
@@ -3698,13 +4017,18 @@ def emit_extra_hero_abilities(
 
 
 def write_hero_headers(
-    out_dir: Path, disc: DiscoveryResult, lua_db: LuaGameDatabase
-) -> tuple[int, int, int]:
-    """Emit tinker/arc_warden/all hero headers with rich per-hero API.
+    out_dir: Path,
+    disc: DiscoveryResult,
+    lua_db: LuaGameDatabase,
+    ability_stems: dict[str, str] | None = None,
+) -> tuple[int, int, int, Counter]:
+    """Emit per-hero headers with the rich data-driven API.
 
-    Returns (hero->ability getter count, rich heroes, thin heroes) where
-    rich = hero has a VPK hero block backing the data-driven API, thin =
-    same API shape with empty fallbacks (warn+skip, regen never breaks).
+    Returns (hero->ability getter count, rich heroes, thin heroes, source
+    counter) where rich = a VPK hero or hero-unit block backs the data-driven
+    API (Role / Complexity / Ultimate / Talents / Facets, with the Lua gameplay
+    spec as a secondary source), thin = same API shape with empty fallbacks
+    because no source carries the hero at all (warn+skip, regen never breaks).
     """
     heroes_dir = out_dir / "heroes"
     heroes_dir.mkdir(parents=True, exist_ok=True)
@@ -3712,18 +4036,19 @@ def write_hero_headers(
     rich = 0
     thin = 0
     thin_names: list[str] = []
+    rich_sources: dict[str, str] = {}
 
-    def rich_api_for(hname: str, used: set[str]) -> tuple[list[str], bool]:
-        ult_iname = rich_hero_ultimate_iname(hname, disc, lua_db)
+    def rich_api_for(hname: str, used: set[str]) -> tuple[list[str], str, str | None]:
+        block, source = resolve_hero_data_block(hname, disc)
+        ult_iname = rich_hero_ultimate_iname(hname, block, lua_db)
         ult_cls = ab_idx.get(_norm_ability_key(ult_iname)) if ult_iname else None
         if ult_iname and not ult_cls:
             print(
                 f"  [heroes] WARN: {hname} ultimate {ult_iname} has no "
                 "ability class, Ultimate() falls back to CHero::Ultimate()"
             )
-        roles, complexity = rich_hero_role_data(hname, disc)
-        has_raw = isinstance(disc.hero_raw.get(hname), dict)
-        return emit_rich_hero_api(roles, complexity, ult_cls, used), has_raw
+        roles, complexity = rich_hero_role_data(hname, block, lua_db)
+        return emit_rich_hero_api(roles, complexity, ult_cls, used), source, ult_cls
 
     def canon_ab_base(cls_name: str, fallback: str) -> str:
         meta = disc.canonical_ability_meta.get(cls_name)
@@ -3844,14 +4169,19 @@ def write_hero_headers(
         )
     )
 
-    tinker_rich_api, tinker_has_raw = rich_api_for(
+    def count_source(hname: str, source: str) -> None:
+        nonlocal rich, thin
+        if source:
+            rich += 1
+            rich_sources[hname] = source
+        else:
+            thin += 1
+            thin_names.append(hname)
+
+    tinker_rich_api, tinker_source, tinker_ult = rich_api_for(
         "npc_dota_hero_tinker", tinker_hero_used
     )
-    if tinker_has_raw:
-        rich += 1
-    else:
-        thin += 1
-        thin_names.append("npc_dota_hero_tinker")
+    count_source("npc_dota_hero_tinker", tinker_source)
 
     tl_base = canon_ab_base("TinkerLaser", "CTargetedUnitAbility")
     tm_base = canon_ab_base("TinkerMarch", "CTargetedPointAbility")
@@ -3864,7 +4194,15 @@ def write_hero_headers(
             "",
             "// Auto-generated by tools/gen_domain_sdk.py",
             "",
-            '#include "dota/generated/abilities.gen.hpp"',
+            '#include "dota/core_entities.hpp"',
+            *group_include_lines(
+                hero_ability_groups(
+                    disc,
+                    disc.hero_abilities.get("tinker", []),
+                    tuple(c for c in ("TinkerRearm", tinker_ult) if c),
+                    ability_stems,
+                )
+            ),
             "",
             "namespace dota::abilities {",
             "",
@@ -4053,12 +4391,10 @@ def write_hero_headers(
         )
     )
 
-    arc_rich_api, arc_has_raw = rich_api_for("npc_dota_hero_arc_warden", arc_hero_used)
-    if arc_has_raw:
-        rich += 1
-    else:
-        thin += 1
-        thin_names.append("npc_dota_hero_arc_warden")
+    arc_rich_api, arc_source, arc_ult = rich_api_for(
+        "npc_dota_hero_arc_warden", arc_hero_used
+    )
+    count_source("npc_dota_hero_arc_warden", arc_source)
 
     af_base = canon_ab_base("ArcWardenFlux", "CTargetedUnitAbility")
     am_base = canon_ab_base("ArcWardenMagneticField", "CTargetedPointAbility")
@@ -4071,7 +4407,15 @@ def write_hero_headers(
             "",
             "// Auto-generated by tools/gen_domain_sdk.py",
             "",
-            '#include "dota/generated/abilities.gen.hpp"',
+            '#include "dota/core_entities.hpp"',
+            *group_include_lines(
+                hero_ability_groups(
+                    disc,
+                    disc.hero_abilities.get("arcwarden", []),
+                    tuple(c for c in ("ArcWardenTempestDouble", arc_ult) if c),
+                    ability_stems,
+                )
+            ),
             "",
             "namespace dota::abilities {",
             "",
@@ -4147,22 +4491,14 @@ def write_hero_headers(
     )
     (heroes_dir / "arc_warden.gen.hpp").write_text(arc_hpp, encoding="utf-8")
 
-    # ---- All Heroes ----
-    all_lines = [
-        "#pragma once",
-        "",
-        "// Auto-generated by tools/gen_domain_sdk.py — all 130 heroes with ability & schema getters",
-        "",
-        '#include "dota/generated/abilities.gen.hpp"',
-        '#include "dota/generated/heroes/tinker.gen.hpp"',
-        '#include "dota/generated/heroes/arc_warden.gen.hpp"',
-        "",
-        "namespace dota::heroes {",
-        "",
-    ]
+    # ---- Remaining heroes: one header per hero class (per-hero split). ----
+    # Each file includes only the ability groups its getters reference, so a
+    # plugin that includes one hero header does not parse every ability class.
     seen_hero_cls = {"tinker", "arcwarden"}
     emitted_idents: set[str] = {"Tinker", "ArcWarden"}
     hero_ability_links = 0
+    hero_stems: list[str] = ["arc_warden", "tinker"]
+    used_stems: set[str] = set(hero_stems)
     for cls, hname in disc.extra_heroes:
         ident = sanitize_ident(cls)
         if ident.lower() in seen_hero_cls:
@@ -4187,47 +4523,93 @@ def write_hero_headers(
             else to_snake(ident)
         )
         h_abs = disc.hero_abilities.get(ident.lower(), [])
-        hero_rich_api, hero_has_raw = rich_api_for(hname, used)
-        if hero_has_raw:
-            rich += 1
-        else:
-            thin += 1
-            thin_names.append(hname)
-        all_lines.extend(
-            [
-                f"class {ident} : public CHero {{",
-                "public:",
-                f"    static constexpr HeroId kHeroId = HeroId::{ident};",
-                "    using CHero::CHero;",
-            ]
-        )
+        hero_rich_api, hero_source, hero_ult = rich_api_for(hname, used)
+        count_source(hname, hero_source)
+        body: list[str] = [
+            "#pragma once",
+            "",
+            f"// Auto-generated by tools/gen_domain_sdk.py — hero {ident} "
+            "(per-hero split; umbrella: all_heroes.gen.hpp)",
+            "",
+            '#include "dota/core_entities.hpp"',
+            *group_include_lines(
+                hero_ability_groups(
+                    disc,
+                    h_abs,
+                    tuple(c for c in (hero_ult,) if c),
+                    ability_stems,
+                )
+            ),
+            "",
+            "namespace dota::heroes {",
+            "",
+            f"class {ident} : public CHero {{",
+            "public:",
+            f"    static constexpr HeroId kHeroId = HeroId::{ident};",
+            "    using CHero::CHero;",
+        ]
         if hfields:
-            all_lines.extend(emit_schema_methods(hfields, HERO_BASE_RESERVED, used))
+            body.extend(emit_schema_methods(hfields, HERO_BASE_RESERVED, used))
         if h_abs:
             ab_methods = emit_extra_hero_abilities(ident, h_snake, h_abs, used, set())
             hero_ability_links += len(ab_methods)
-            all_lines.extend(ab_methods)
-        all_lines.extend(hero_rich_api)
-        all_lines.append("};")
+            body.extend(ab_methods)
+        body.extend(hero_rich_api)
+        body.extend(["};", "", "} // namespace dota::heroes", ""])
+        stem = h_snake or to_snake(ident)
+        if stem in used_stems:
+            suffix = 2
+            while f"{stem}_{suffix}" in used_stems:
+                suffix += 1
+            stem = f"{stem}_{suffix}"
+        used_stems.add(stem)
+        hero_stems.append(stem)
+        (heroes_dir / f"{stem}.gen.hpp").write_text("\n".join(body), encoding="utf-8")
 
+    umbrella: list[str] = [
+        "#pragma once",
+        "",
+        "// Auto-generated by tools/gen_domain_sdk.py — every hero class",
+        "//",
+        "// Per-hero split: each class lives in heroes/<hero>.gen.hpp; this",
+        "// umbrella keeps the full surface for code that includes it directly.",
+        "",
+        *[
+            f'#include "dota/generated/heroes/{stem}.gen.hpp"'
+            for stem in sorted(hero_stems)
+        ],
+        "",
+        "namespace dota::heroes {",
+        "",
+    ]
     for alias, target in (
         ("AntiMage", "Antimage"),
         ("QueenOfPain", "Queenofpain"),
         ("VengefulSpirit", "Vengefulspirit"),
     ):
         if target in emitted_idents and alias not in emitted_idents:
-            all_lines.append(f"using {alias} = {target};")
-
-    all_lines.extend(["", "} // namespace dota::heroes", ""])
+            umbrella.append(f"using {alias} = {target};")
+    umbrella.extend(["", "} // namespace dota::heroes", ""])
     (heroes_dir / "all_heroes.gen.hpp").write_text(
-        "\n".join(all_lines), encoding="utf-8"
+        "\n".join(umbrella), encoding="utf-8"
+    )
+    prune_generated_dir(
+        heroes_dir, {f"{stem}.gen.hpp" for stem in hero_stems} | {"all_heroes.gen.hpp"}
     )
     if thin_names:
         print(
-            f"  [heroes] WARN: {len(thin_names)} heroes without a VPK block "
-            f"(thin, empty rich fallbacks): {', '.join(sorted(thin_names))}"
+            f"  [heroes] WARN: {len(thin_names)} hero classes without any VPK "
+            "hero/unit block (thin, empty rich fallbacks): "
+            f"{', '.join(sorted(thin_names))}"
         )
-    return hero_ability_links, rich, thin
+    unit_backed = sorted(n for n, s in rich_sources.items() if s == "unit")
+    if unit_backed:
+        print(
+            f"  [heroes] INFO: {len(unit_backed)} hero classes backed by an "
+            "npc_units block (no npc_heroes block): "
+            f"{', '.join(unit_backed)}"
+        )
+    return hero_ability_links, rich, thin, Counter(rich_sources.values())
 
 
 def write_units_buildings_header(
@@ -6368,6 +6750,9 @@ def write_schema_strings_header(
     entries: dict[int, tuple[str, str, int, bool, str]] = {}
 
     def _add(hval: int, kind: str, cap: int, inline: bool, name: str) -> None:
+        # `cap` is overloaded on purpose, mirroring StringFieldTrait::kCapacity:
+        # inline -> authored char[N] byte size; pointer-backed -> largest blob
+        # byte size seen in the dump (informational), 0 when unknown.
         if hval in entries:
             prev = entries[hval][4]
             if prev != name:
@@ -6413,6 +6798,20 @@ def write_schema_strings_header(
         "// strings (CUtlSymbolLarge, CUtlString, KeyValues, ...) keep the",
         "// uintptr_t fallback: StringPointer() returns the raw pointer, the",
         "// engine-side dereference stays outside this header-only facade.",
+        "//",
+        "// kCapacity semantics (two distinct meanings, see field_traits.hpp):",
+        "//   kInline == true  -> byte size of the inline char[N] buffer as",
+        "//                       authored in the dump (includes the NUL byte).",
+        "//                       ReadStringInto() allocates exactly this many",
+        "//                       bytes on its stack scratch and bounds the copy.",
+        "//   kInline == false -> largest blob byte size the dump observed for",
+        "//                       this field's carrier (CUtlString/CUtlSymbolLarge/",
+        "//                       KeyValues/...). Informational only: it is NOT a",
+        "//                       string length and NOT a storage guarantee; the",
+        "//                       dereferenced string lives in engine memory.",
+        "//   0 means the dump reported no size (either kind); never treat 0 as",
+        '//   "unbounded string" - inline buffers always carry a non-zero N or',
+        "//   they would not be emitted as CharArray.",
         "",
         '#include "dota/field_traits.hpp"',
         "#include <cstdint>",
@@ -6921,7 +7320,7 @@ def write_game_database_header(
     # Hero talents (Ability10..17) and facets from raw VPK hero blocks.
     talent_rows: list[tuple[int, tuple[str, ...]]] = []
     facet_rows: list[tuple[int, str]] = []
-    for hname, hblock in disc.hero_raw.items():
+    for hname, hblock, _source in iter_hero_data_blocks(disc):
         hh = fnv1a_32(hname)
         if hh not in hero_enum_map:
             continue
@@ -6933,13 +7332,29 @@ def write_game_database_header(
             enum_name = ab_enum_map.get(fnv1a_32(ab_raw))
             if enum_name:
                 talents_found.append(enum_name)
-        if talents_found:
-            talent_rows.append((hh, tuple(talents_found)))
         facets_block = hblock.get("Facets")
+        facets_found: list[str] = []
         if isinstance(facets_block, dict):
             for facet_name in facets_block.keys():
                 if isinstance(facet_name, str) and facet_name:
-                    facet_rows.append((hh, facet_name))
+                    facets_found.append(facet_name)
+        # Lua gameplay spec fills gaps only (VPK block order wins).
+        spec = lua_hero_spec(lua_db, hname)
+        if not talents_found:
+            for ab_raw in spec.get("talents") or []:
+                if not isinstance(ab_raw, str):
+                    continue
+                enum_name = ab_enum_map.get(fnv1a_32(ab_raw))
+                if enum_name:
+                    talents_found.append(enum_name)
+        if not facets_found:
+            for facet_name in spec.get("facets") or []:
+                if isinstance(facet_name, str) and facet_name:
+                    facets_found.append(facet_name)
+        if talents_found:
+            talent_rows.append((hh, tuple(talents_found)))
+        for facet_name in facets_found:
+            facet_rows.append((hh, facet_name))
     talent_rows.sort(key=lambda row: row[0])
     facet_rows.sort(key=lambda row: (row[0], fnv1a_32(row[1])))
 
@@ -8007,7 +8422,14 @@ def collect_baseline_counts(
     hero_rich: int,
     hero_thin: int,
     enum_stats: dict[str, int],
+    hero_sources: Counter | None = None,
 ) -> dict[str, int]:
+    sources = hero_sources or Counter()
+    alias_per_alias = {
+        k: v
+        for k, v in CODEGEN_STATS.items()
+        if k.startswith("field_alias_type_mismatch:")
+    }
     return {
         "schema_enum_emitted": enum_stats.get("emitted", 0),
         "schema_enum_denied": enum_stats.get("denied", 0),
@@ -8027,6 +8449,14 @@ def collect_baseline_counts(
         "schema_fields_total": sch_cnt,
         "hero_rich": hero_rich,
         "hero_thin": hero_thin,
+        # Rich-data provenance: VPK npc_heroes block vs npc_units block
+        # (hero-class units outside the playable roster).
+        "hero_hero_backed": sources.get("hero", 0),
+        "hero_unit_backed": sources.get("unit", 0),
+        # Curated scalar-alias fields whose dump wire width changed. Total +
+        # per-alias rows; 0 means every curated alias still matches the dump.
+        "field_alias_type_mismatch": sum(alias_per_alias.values()),
+        **alias_per_alias,
     }
 
 
@@ -8140,16 +8570,18 @@ def main() -> None:
     lua_lib_dir = resolve_lua_lib_dir(repo_root, args.lua_lib_dir)
     lua_db = parse_lua_game_dumps(lua_lib_dir)
     augment_discovery_from_lua(disc, lua_db)
-    ids_stats = write_domain_ids(out_dir, disc, dump_dir)
+    ids_stats = write_domain_ids(out_dir, disc, lua_db, dump_dir)
     kinds_count = write_special_kinds_header(out_dir, disc)
     enum_stats = write_schema_enums(out_dir, repo_root)
     sch_cnt, field_bound = write_schema_fields_header(out_dir, repo_root, dump_dir)
     enrich_schema_enum_aliases(repo_root, field_bound)
     db_summary = write_game_database_header(out_dir, disc, lua_db)
     item_bases = write_items_header(out_dir, disc)
-    ab_cls_cnt, ab_bases = write_abilities_header(out_dir, disc)
+    ab_cls_cnt, ab_bases, ability_stems = write_abilities_header(out_dir, disc)
     buff_cnt = write_buffs_header(out_dir, disc)
-    hero_ab_cnt, hero_rich, hero_thin = write_hero_headers(out_dir, disc, lua_db)
+    hero_ab_cnt, hero_rich, hero_thin, hero_sources = write_hero_headers(
+        out_dir, disc, lua_db, ability_stems
+    )
     u_cnt, b_cnt = write_units_buildings_header(out_dir, disc)
     if_cnt, off_cnt, btn_cnt = write_engine_interfaces_header(out_dir, disc)
     pb_msgs, pb_consts = write_protobuf_fields_header(out_dir, dump_dir)
@@ -8166,7 +8598,9 @@ def main() -> None:
             f"({hero_rich}+{hero_thin}) != class count ({len(hero_engine_names)})"
         )
 
-    counts = collect_baseline_counts(disc, sch_cnt, hero_rich, hero_thin, enum_stats)
+    counts = collect_baseline_counts(
+        disc, sch_cnt, hero_rich, hero_thin, enum_stats, hero_sources
+    )
     write_baseline_files(
         repo_root, counts, enum_stats.get("fqns", []), args.update_baseline
     )
@@ -8197,6 +8631,7 @@ def main() -> None:
         f"  Items:          {len(CANONICAL_ITEMS) + len(disc.extra_items)} ({dict(item_bases)})\n"
         f"  Abilities:      {len(CANONICAL_ABILITIES) + len(disc.extra_abilities)} IDs, {ab_cls_cnt + 8} C++ classes ({dict(ab_bases)})\n"
         f"  Heroes:         {len(CANONICAL_HEROES) + len(disc.extra_heroes)} classes (+{hero_ab_cnt} hero->ability getters, rich={hero_rich} thin={hero_thin})\n"
+        f"  HeroData:       hero_block={hero_sources.get('hero', 0)} unit_block={hero_sources.get('unit', 0)} no_data={hero_thin}\n"
         f"  Buffs/Modifiers:{buff_cnt} structs / {len(CANONICAL_BUFFS) + len(disc.extra_buffs)} BuffIds\n"
         f"  Units/Buildings:{u_cnt} units + {b_cnt} buildings\n"
         f"  Engine/Dumped:  {if_cnt} interfaces, {off_cnt} offsets, {btn_cnt} buttons\n"

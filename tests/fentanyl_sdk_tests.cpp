@@ -7645,7 +7645,8 @@ bool RunSuite30(const HostBindings &host,
   static_assert(heroes::Lion::kSpec != nullptr);
   static_assert(heroes::BeastmasterBeasts::kSpec == nullptr);
   static_assert(db::FindHero(HeroId::Lina) == heroes::Lina::kSpec);
-  // 129 VPK hero blocks x Ability10..17 / Facets (verified by regen).
+  // 128 npc_heroes blocks + 3 npc_units blocks x Ability10..17 / Facets
+  // (verified by regen); 1 class with no data source stays on empty fallbacks.
   static_assert(db::TalentsFor(HeroId::Lina).size() == 8);
   static_assert(db::FacetsFor(HeroId::Lina).size() == 2);
 
@@ -7696,6 +7697,24 @@ bool RunSuite30(const HostBindings &host,
     CHECK(thin.Roles().Empty());
     CHECK(thin.Complexity() == 0);
     CHECK(!static_cast<bool>(thin.Ultimate()));
+
+    // Unit-block parity: schema hero-class units outside the hero roster
+    // resolve their Ability slots from scripts/npc/npc_units.txt (no
+    // npc_heroes block). The Lua gameplay hero table only covers playable
+    // heroes, so kSpec stays null and gameplay-only fields stay empty --
+    // no data is fabricated, but the class is no longer "no VPK block".
+    static_assert(heroes::BeastmasterBoar::kHeroId == HeroId::BeastmasterBoar);
+    static_assert(heroes::BeastmasterBoar::kSpec == nullptr);
+    {
+      heroes::BeastmasterBoar boar{};
+      CHECK(boar.Talents().Empty());
+      CHECK(boar.Facets().Empty());
+      CHECK(!boar.Role().HasValue());
+      CHECK(boar.Roles().Empty());
+      CHECK(boar.Complexity() == 0);
+      // beastmaster_boar_poison is not an ultimate: runtime fallback only.
+      CHECK(!static_cast<bool>(boar.Ultimate()));
+    }
     // No learned abilities anywhere -> runtime fallback is also empty.
     CHECK(!static_cast<bool>(heroes::Lion{}.Ultimate()));
     CHECK(!static_cast<bool>(heroes::TargetDummy{}.Ultimate()));

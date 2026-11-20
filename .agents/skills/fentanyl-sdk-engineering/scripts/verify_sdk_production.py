@@ -100,6 +100,7 @@ def run_scratch_checks(
             violations.append(f"{rel}:{lineno} [shared-scratch] {line.strip()}")
     return violations, allowed
 
+
 HYGIENE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("throw", re.compile(r"\bthrow\b")),
     ("dynamic_cast", re.compile(r"\bdynamic_cast\b")),
@@ -399,9 +400,15 @@ def main() -> int:
         return 1
     print("[verify] SDK hygiene check PASSED (0 violations in sdk/include/)")
 
-    scratch_errors, scratch_allowed = run_scratch_checks(
-        repo_root / "sdk" / "include"
+    structure_proc = run_step(
+        [sys.executable, str(repo_root / "tools" / "check_header_structure.py")],
+        cwd=repo_root,
+        label="Generated header structure (per-module/per-hero split)",
     )
+    if structure_proc.stdout:
+        print(structure_proc.stdout.rstrip())
+
+    scratch_errors, scratch_allowed = run_scratch_checks(repo_root / "sdk" / "include")
     if scratch_errors:
         print("[verify] SDK scratch-buffer check FAILED:", file=sys.stderr)
         for v in scratch_errors:

@@ -200,6 +200,12 @@ obj.ReadStringInto<schema::FieldArrayId::m_iszPlayerName>(name, sizeof(name));
 // uintptr_t-указатель, дереференс остаётся на стороне движка.
 auto ptr = obj.StringPointer<schema::FieldId::m_iszPrivateVScripts>();
 
+// kCapacity у StringFieldTrait:
+//   kInline == true  -> размер authored char[N] (включая NUL): это и scratch,
+//                       и граница копирования в ReadStringInto().
+//   kInline == false -> максимальный blob-размер носителя из дампа; только
+//                       информация, НЕ длина строки и НЕ гарантия хранения.
+
 // BLOB > 8 байт: точный размер из дампа + грубый kind.
 auto blob = obj.ReadBlob<schema::blob::m_hAuraUnits>();
 if (auto vec = obj.UtlVector<schema::blob::m_hAuraUnits>())

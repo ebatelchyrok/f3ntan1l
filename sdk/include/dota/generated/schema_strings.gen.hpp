@@ -9,6 +9,20 @@
 // strings (CUtlSymbolLarge, CUtlString, KeyValues, ...) keep the
 // uintptr_t fallback: StringPointer() returns the raw pointer, the
 // engine-side dereference stays outside this header-only facade.
+//
+// kCapacity semantics (two distinct meanings, see field_traits.hpp):
+//   kInline == true  -> byte size of the inline char[N] buffer as
+//                       authored in the dump (includes the NUL byte).
+//                       ReadStringInto() allocates exactly this many
+//                       bytes on its stack scratch and bounds the copy.
+//   kInline == false -> largest blob byte size the dump observed for
+//                       this field's carrier (CUtlString/CUtlSymbolLarge/
+//                       KeyValues/...). Informational only: it is NOT a
+//                       string length and NOT a storage guarantee; the
+//                       dereferenced string lives in engine memory.
+//   0 means the dump reported no size (either kind); never treat 0 as
+//   "unbounded string" - inline buffers always carry a non-zero N or
+//   they would not be emitted as CharArray.
 
 #include "dota/field_traits.hpp"
 #include <cstdint>

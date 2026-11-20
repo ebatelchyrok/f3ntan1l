@@ -234,12 +234,20 @@ codegen-baseline-update:
     @python tools/check_codegen_baseline.py
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-# Полная проверка: бейзлайны, гигиена, сборка, COFF, тесты.
+# Проверка раскладки generated-заголовков (per-module/per-hero, не unity).
+header-structure:
+    @python tools/check_header_structure.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+# Полная проверка: бейзлайны, раскладка заголовков, гигиена, сборка, COFF, тесты.
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 verify:
     $ErrorActionPreference = 'Stop'
     Write-Host "==> Кодоген-бейзлайны" -ForegroundColor Cyan
     python tools/check_codegen_baseline.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host "==> Раскладка generated-заголовков" -ForegroundColor Cyan
+    python tools/check_header_structure.py
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     python .agents/skills/fentanyl-sdk-engineering/scripts/verify_sdk_production.py
     exit $LASTEXITCODE

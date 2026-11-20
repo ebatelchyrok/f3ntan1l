@@ -8,9 +8,12 @@ tools/gen_domain_sdk.py run) against tools/codegen_baseline.json:
   field_enum_linked, field_scalar_alias_linked, field_array_emitted,
   blob_trait_emitted, string_field_emitted, special_canonical,
   special_deprecated_alias, special_keys_total, schema_fields_total,
-  hero_rich. Any drop fails.
+  hero_rich, hero_unit_backed. Any drop fails.
 * report-only keys: schema_enum_denied, field_enum_unlinked,
-  special_canonical_noop/name_skipped, hero_thin.
+  special_canonical_noop/name_skipped, hero_thin, hero_hero_backed,
+  field_alias_type_mismatch (+ per-alias `field_alias_type_mismatch:<Alias>`
+  rows). A non-zero mismatch means a curated scalar alias changed wire width
+  in the dump; the count is persisted so drift is visible instead of silent.
 
 Also enforces the schema-enum baseline: every FQN in
 tools/schema_enum_baseline.txt must still be emitted (checked against
@@ -45,6 +48,7 @@ LOWER_KEYS: tuple[str, ...] = (
     "special_keys_total",
     "schema_fields_total",
     "hero_rich",
+    "hero_unit_backed",
 )
 
 
@@ -102,6 +106,13 @@ def main() -> int:
             failures.append(f"{key} regressed: baseline={old} last={new}")
     for key in sorted(set(last) - set(LOWER_KEYS)):
         print(f"  [info] {key}: {last[key]} (baseline={baseline.get(key)})")
+    mismatch = last.get("field_alias_type_mismatch")
+    if isinstance(mismatch, int) and mismatch > 0:
+        print(
+            f"  [WARN] field_alias_type_mismatch: {mismatch} curated scalar "
+            "alias(es) changed wire width in this dump; review the "
+            "field_alias_type_mismatch:* rows above (report-only)"
+        )
 
     enum_base = _load_fqns(REPO_ROOT / "tools" / "schema_enum_baseline.txt")
     enum_now = _load_fqns(REPO_ROOT / "tools" / "schema_enum_aliases.suggested.txt")
