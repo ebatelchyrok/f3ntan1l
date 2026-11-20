@@ -5,7 +5,10 @@ Reads ``resource/game.gameevents`` from ``pak01_dir.vpk`` and emits
 ``host/include/generated/game_events.gen.hpp``: a sorted, host-only lookup
 table ``host::game_events`` of game events with their key names/types
 (``GameEventId`` hash + per-key hashes). No ABI change, no host wiring --
-generation only.
+generation only. Also emits the plugin-side typed header
+``sdk/include/dota/generated/game_events.gen.hpp`` (``dota::game_events``)
+from the same table: ``GameEventId`` / ``GameEventKey`` / ``GameEventKeyType``
+enums, sorted ``kGameEventKeys`` spec table and constexpr lookups.
 
 The VPK directory walk and the KeyValues parser are copied from
 ``tools/gen_localization.py`` (same file layout, same warn+skip policy)
@@ -14,8 +17,12 @@ so this generator stays self-contained.
 CLI:
   python tools/gen_game_events.py [--vpk <dir-with-pak01_dir.vpk>]
                                   [--out <header-path>]
+                                  [--sdk-out <sdk-header-path>]
 
-Missing VPK / missing archive / missing gameevents file: warn to stderr and
+If no VPK is available, the table is reconstructed from the existing host
+header (bootstrap mode) so the SDK header is still refreshed.
+Missing VPK / missing archive / missing gameevents file with no host header
+to bootstrap from: warn to stderr and
 exit 0 without touching the output, so `just regen` never breaks on machines
 without Dota installed.
 """
@@ -329,56 +336,347 @@ def _render_header(events: dict[str, list[tuple[str, str]]]) -> str:
     return "\n".join(lines)
 
 
+# ---------------------------------------------------------------------------
+# Plugin-side typed header (sdk/include/dota/generated/game_events.gen.hpp)
+# ---------------------------------------------------------------------------
+
+SDK_OUT_DEFAULT = (
+    REPO_ROOT / "sdk" / "include" / "dota" / "generated" / "game_events.gen.hpp"
+)
+
+# gameevents value-type string -> GameEventKeyType enumerator.
+# `int` (32-bit Source field) shares `Long`; `player_controller` shares
+# `Player`. Anything else maps to `None` and is reported, never silent.
+TYPE_MAP: dict[str, str] = {
+    "string": "String",
+    "bool": "Bool",
+    "byte": "Byte",
+    "short": "Short",
+    "long": "Long",
+    "float": "Float",
+    "uint64": "UInt64",
+    "player": "Player",
+    "int": "Long",
+    "player_controller": "Player",
+}
+
+CPP_KEYWORDS = frozenset(
+    """
+    alignas alignof and and_eq asm auto bitand bitor bool break case catch char
+    char8_t char16_t char32_t class compl concept const consteval constexpr
+    constinit const_cast continue co_await co_return co_yield decltype default
+    delete do double dynamic_cast else enum explicit export extern false float
+    for friend goto if inline int long mutable namespace new noexcept not
+    not_eq nullptr operator or or_eq private protected public register
+    reinterpret_cast requires return short signed sizeof static static_assert
+    static_cast struct switch template this thread_local throw true try typedef
+    typeid typename union unsigned using virtual void volatile wchar_t while
+    xor xor_eq
+    """.split()
+)
+
+
+def _pascal_case(name: str) -> str:
+    parts = re.split(r"[^0-9A-Za-z]+", name)
+    out = "".join(p[:1].upper() + p[1:] for p in parts if p)
+    return out or "_"
+
+
+def _dedup_idents(want: dict[str, str]) -> dict[str, str]:
+    # want: original name -> desired identifier. Returns original -> unique
+    # identifier, deterministic: originals processed in sorted order.
+    used: set[str] = set()
+    result: dict[str, str] = {}
+    for original in sorted(want):
+        base = want[original] or "_"
+        if base[:1].isdigit():
+            base = "_" + base
+        if base in CPP_KEYWORDS:
+            base += "_"
+        ident = base
+        suffix = 2
+        while ident in used:
+            ident = "%s_%d" % (base, suffix)
+            suffix += 1
+        used.add(ident)
+        result[original] = ident
+    return result
+
+
+def _render_sdk_header(events: dict[str, list[tuple[str, str]]]) -> str:
+    # events: name -> sorted [(key, type)].
+    by_id = sorted((fnv1a_32(name), name) for name in events)
+    key_names = sorted({key for pairs in events.values() for key, _ in pairs})
+    event_idents = _dedup_idents({name: _pascal_case(name) for name in events})
+    key_idents = _dedup_idents({key: _pascal_case(key) for key in key_names})
+
+    # Deterministic collision guards: FNV-1a must stay injective here.
+    seen_event_hashes: dict[int, str] = {}
+    for eid, name in by_id:
+        if eid in seen_event_hashes:
+            raise ValueError(
+                "FNV-1a collision: %r and %r share 0x%08x"
+                % (seen_event_hashes[eid], name, eid)
+            )
+        seen_event_hashes[eid] = name
+    seen_key_hashes: dict[int, str] = {}
+    for key in key_names:
+        h = fnv1a_32(key)
+        if h in seen_key_hashes:
+            raise ValueError(
+                "FNV-1a collision: %r and %r share 0x%08x"
+                % (seen_key_hashes[h], key, h)
+            )
+        seen_key_hashes[h] = key
+
+    unknown_types = sorted(
+        {typ for pairs in events.values() for _, typ in pairs if typ not in TYPE_MAP}
+    )
+    for typ in unknown_types:
+        print("WARN: unmapped gameevents type %r -> GameEventKeyType::None" % typ,
+              file=sys.stderr)
+
+    specs: list[tuple[int, int, str, str, str]] = []  # (eid, khash, type, ev, key)
+    for eid, name in by_id:
+        for key, typ in events[name]:
+            specs.append(
+                (eid, fnv1a_32(key), TYPE_MAP.get(typ, "None"), name, key)
+            )
+    specs.sort(key=lambda s: (s[0], s[1]))
+
+    lines: list[str] = []
+    lines.append("// Auto-generated by tools/gen_game_events.py. Do not edit.")
+    lines.append("// Typed game-event ids/keys parsed from the Dota 2 VPK")
+    lines.append("// (%s)." % WANTED_FILE)
+    lines.append("// Plugin ABI surface: all constexpr, no dynamic init, COFF-safe.")
+    lines.append("#pragma once")
+    lines.append("")
+    lines.append("#include <array>")
+    lines.append("#include <cstdint>")
+    lines.append("#include <string_view>")
+    lines.append("")
+    lines.append("namespace dota::game_events {")
+    lines.append("")
+    lines.append("enum class GameEventId : uint32_t {")
+    for eid, name in by_id:
+        lines.append("    %s = 0x%08xu,  // \"%s\"" % (event_idents[name], eid, name))
+    lines.append("};")
+    lines.append("")
+    lines.append("enum class GameEventKey : uint32_t {")
+    for key in key_names:
+        lines.append(
+            "    %s = 0x%08xu,  // \"%s\"" % (key_idents[key], fnv1a_32(key), key)
+        )
+    lines.append("};")
+    lines.append("")
+    lines.append("enum class GameEventKeyType : uint8_t {")
+    lines.append("    None = 0,")
+    lines.append("    String = 1,")
+    lines.append("    Bool = 2,")
+    lines.append("    Byte = 3,")
+    lines.append("    Short = 4,")
+    lines.append("    Long = 5,")
+    lines.append("    Float = 6,")
+    lines.append("    UInt64 = 7,")
+    lines.append("    Player = 8,")
+    lines.append("};")
+    lines.append("")
+    lines.append("struct GameEventKeySpec {")
+    lines.append("    uint32_t event_id;")
+    lines.append("    uint32_t key_hash;")
+    lines.append("    GameEventKeyType type;")
+    lines.append("};")
+    lines.append("")
+    lines.append(
+        "inline constexpr std::array<GameEventKeySpec, %d> kGameEventKeys = {" % len(specs)
+    )
+    if not specs:
+        lines[-1] += "};"
+    else:
+        lines.append("{")
+        for eid, khash, typ, ev_name, key_name in specs:
+            lines.append(
+                "    {0x%08xu, 0x%08xu, GameEventKeyType::%s},  // %s / %s"
+                % (eid, khash, typ, ev_name, key_name)
+            )
+        lines.append("}};")
+    lines.append("")
+    lines.append("struct GameEventNameEntry {")
+    lines.append("    GameEventId id;")
+    lines.append("    const char* name;")
+    lines.append("};")
+    lines.append("")
+    lines.append(
+        "inline constexpr std::array<GameEventNameEntry, %d> kGameEventNames = {"
+        % len(by_id)
+    )
+    if not by_id:
+        lines[-1] += "};"
+    else:
+        lines.append("{")
+        for eid, name in by_id:
+            lines.append(
+                '    {GameEventId::%s, "%s"},' % (event_idents[name], _cpp_escape(name))
+            )
+        lines.append("}};")
+    lines.append("")
+    lines.append("struct GameEventKeyNameEntry {")
+    lines.append("    GameEventKey key;")
+    lines.append("    const char* name;")
+    lines.append("};")
+    lines.append("")
+    lines.append(
+        "inline constexpr std::array<GameEventKeyNameEntry, %d> kGameEventKeyNames = {"
+        % len(key_names)
+    )
+    if not key_names:
+        lines[-1] += "};"
+    else:
+        lines.append("{")
+        for key in key_names:
+            lines.append(
+                '    {GameEventKey::%s, "%s"},' % (key_idents[key], _cpp_escape(key))
+            )
+        lines.append("}};")
+    lines.append("")
+    lines.append(
+        "constexpr const GameEventKeySpec* FindGameEventKey(GameEventId event,"
+    )
+    lines.append("                                                 GameEventKey key) noexcept {")
+    lines.append("    const uint32_t want_event = static_cast<uint32_t>(event);")
+    lines.append("    const uint32_t want_key = static_cast<uint32_t>(key);")
+    lines.append("    for (const auto& spec : kGameEventKeys) {")
+    lines.append("        if (spec.event_id == want_event && spec.key_hash == want_key)")
+    lines.append("            return &spec;")
+    lines.append("    }")
+    lines.append("    return nullptr;")
+    lines.append("}")
+    lines.append("")
+    lines.append("constexpr std::string_view GameEventName(GameEventId event) noexcept {")
+    lines.append("    for (const auto& entry : kGameEventNames) {")
+    lines.append("        if (entry.id == event)")
+    lines.append('            return std::string_view(entry.name);')
+    lines.append("    }")
+    lines.append('    return std::string_view{};')
+    lines.append("}")
+    lines.append("")
+    lines.append(
+        "constexpr std::string_view GameEventKeyName(GameEventKey key) noexcept {"
+    )
+    lines.append("    for (const auto& entry : kGameEventKeyNames) {")
+    lines.append("        if (entry.key == key)")
+    lines.append('            return std::string_view(entry.name);')
+    lines.append("    }")
+    lines.append('    return std::string_view{};')
+    lines.append("}")
+    lines.append("")
+    lines.append("}  // namespace dota::game_events")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def _parse_host_header(path: Path) -> dict[str, list[tuple[str, str]]]:
+    # Bootstrap: reconstruct the events table from an existing host header.
+    text = path.read_text(encoding="utf-8")
+    key_rows = re.findall(
+        r'\{0x[0-9a-fA-F]+u,\s*0x[0-9a-fA-F]+u,\s*"((?:[^"\\]|\\.)*)",\s*"((?:[^"\\]|\\.)*)"\}',
+        text,
+    )
+    event_rows = re.findall(
+        r'\{0x([0-9a-fA-F]+)u,\s*"((?:[^"\\]|\\.)*)",\s*(\d+)u,\s*(\d+)u\}',
+        text,
+    )
+    if not event_rows or not key_rows:
+        raise ValueError("no gameevents tables found in %s" % path)
+    events: dict[str, list[tuple[str, str]]] = {}
+    for _eid_hex, _name, begin_s, count_s in event_rows:
+        begin, count = int(begin_s), int(count_s)
+        name = _name
+        pairs = [(k, t) for k, t in key_rows[begin : begin + count]]
+        events[name] = sorted(pairs)
+    return events
+
+
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Generate host game-events header from VPK")
+    ap = argparse.ArgumentParser(description="Generate game-events headers from VPK")
     ap.add_argument("--vpk", default="", help="dir containing pak01_dir.vpk")
     ap.add_argument(
         "--out",
         default=str(REPO_ROOT / "host" / "include" / "generated" / "game_events.gen.hpp"),
-        help="output header path",
+        help="host output header path",
+    )
+    ap.add_argument(
+        "--sdk-out",
+        default=str(SDK_OUT_DEFAULT),
+        help="plugin-side typed output header path",
     )
     args = ap.parse_args()
 
+    out_path = Path(args.out)
+    sdk_out_path = Path(args.sdk_out)
+
     explicit = Path(args.vpk).expanduser() if args.vpk else None
     vpk_dir = resolve_vpk_dir(explicit)
-    if vpk_dir is None:
-        print(
-            "WARN: pak01_dir.vpk not found (--vpk, $FENTANYL_VPK_DIR, Steam); "
-            "leaving existing header untouched",
-            file=sys.stderr,
-        )
-        return 0
-
-    text = _read_vpk_file(vpk_dir, WANTED_FILE)
-    if not text:
-        print("WARN: gameevents file not readable; output untouched", file=sys.stderr)
-        return 0
-
-    root = _parse_kv_text(text)
-    section = root.get("gameevents")
-    if not isinstance(section, dict) or not section:
-        print(
-            "WARN: no 'gameevents' section in %s; output untouched" % WANTED_FILE,
-            file=sys.stderr,
-        )
-        return 0
 
     events: dict[str, list[tuple[str, str]]] = {}
     skipped = 0
-    for name, keys in section.items():
-        if not isinstance(keys, dict):
-            skipped += 1
-            continue
-        pairs = sorted(
-            (str(k), str(v)) for k, v in keys.items() if isinstance(v, str)
-        )
-        events[str(name)] = pairs
+    from_bootstrap = False
+    if vpk_dir is None:
+        # Bootstrap mode: reuse the committed host header as the table.
+        if out_path.is_file():
+            try:
+                events = _parse_host_header(out_path)
+                from_bootstrap = True
+                print(
+                    "WARN: pak01_dir.vpk not found (--vpk, $FENTANYL_VPK_DIR, Steam); "
+                    "reconstructing table from %s" % out_path,
+                    file=sys.stderr,
+                )
+            except ValueError as exc:
+                print("WARN: %s; output untouched" % exc, file=sys.stderr)
+                return 0
+        else:
+            print(
+                "WARN: pak01_dir.vpk not found (--vpk, $FENTANYL_VPK_DIR, Steam); "
+                "leaving existing headers untouched",
+                file=sys.stderr,
+            )
+            return 0
+    else:
+        text = _read_vpk_file(vpk_dir, WANTED_FILE)
+        if not text:
+            print("WARN: gameevents file not readable; output untouched", file=sys.stderr)
+            return 0
 
-    out_path = Path(args.out)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(_render_header(events), encoding="utf-8", newline="\n")
+        root = _parse_kv_text(text)
+        section = root.get("gameevents")
+        if not isinstance(section, dict) or not section:
+            print(
+                "WARN: no 'gameevents' section in %s; output untouched" % WANTED_FILE,
+                file=sys.stderr,
+            )
+            return 0
 
-    print("vpk=%s" % vpk_dir)
+        skipped = 0
+        skipped = 0
+        for name, keys in section.items():
+            if not isinstance(keys, dict):
+                skipped += 1
+                continue
+            pairs = sorted(
+                (str(k), str(v)) for k, v in keys.items() if isinstance(v, str)
+            )
+            events[str(name)] = pairs
+
+    if not from_bootstrap:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(_render_header(events), encoding="utf-8", newline="\n")
+    sdk_out_path.parent.mkdir(parents=True, exist_ok=True)
+    sdk_out_path.write_text(
+        _render_sdk_header(events), encoding="utf-8", newline="\n"
+    )
+
+    print("vpk=%s" % (vpk_dir if vpk_dir is not None else "(bootstrap)"))
     print(
         "events=%d keys=%d skipped_non_dict=%d"
         % (len(events), sum(len(v) for v in events.values()), skipped)
@@ -388,7 +686,9 @@ def main() -> int:
             "event %-28s id=0x%08x present=%s"
             % (tok, fnv1a_32(tok), tok in events)
         )
-    print("wrote %s (%d bytes)" % (out_path, out_path.stat().st_size))
+    if not from_bootstrap:
+        print("wrote %s (%d bytes)" % (out_path, out_path.stat().st_size))
+    print("wrote %s (%d bytes)" % (sdk_out_path, sdk_out_path.stat().st_size))
     return 0
 
 

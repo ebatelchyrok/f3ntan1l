@@ -277,6 +277,7 @@ inline constexpr TopicId OnChat = Hash64Str("OnChat");
 inline constexpr TopicId OnOverhead = Hash64Str("OnOverhead");
 inline constexpr TopicId OnTextInput = Hash64Str("OnTextInput");
 inline constexpr TopicId OnGameEvent = Hash64Str("OnGameEvent");
+inline constexpr TopicId OnGameEventEx = Hash64Str("OnGameEventEx");
 
 } // namespace Topic
 
@@ -1546,6 +1547,20 @@ void AutoWireCallbacks(ScriptT *instance, int32_t priority = 500) noexcept {
           if (payload && sz >= sizeof(GameEventAbi))
             static_cast<ScriptT *>(p)->OnGameEvent(
                 *static_cast<const GameEventAbi *>(payload));
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(const GameEventExAbi &ev) {
+                  instance->OnGameEventEx(ev);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnGameEventEx,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(GameEventExAbi))
+            static_cast<ScriptT *>(p)->OnGameEventEx(
+                *static_cast<const GameEventExAbi *>(payload));
           return Enum::Flow::Continue;
         },
         instance, priority);

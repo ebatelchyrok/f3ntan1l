@@ -676,6 +676,7 @@
   X(void, Events_PostText, (uint32_t codepoint, uint16_t vk))                  \
   X(void, Events_PostGame,                                                     \
     (dota::Hash32 name, dota::Handle entity, int32_t n, float f))              \
+  X(void, Events_PostGameEx, (const dota::GameEventExAbi *ev))                 \
   X(void, Events_PostGesture,                                                  \
     (dota::Handle unit, int32_t activity, float rate))                         \
   X(size_t, Events_CopyChat, (dota::ChatLineEvent * out, size_t max_count))    \
@@ -683,6 +684,7 @@
     (dota::OverheadEvent * out, size_t max_count))                             \
   X(size_t, Events_CopyText, (dota::TextInputEvent * out, size_t max_count))   \
   X(size_t, Events_CopyGame, (dota::GameEventAbi * out, size_t max_count))     \
+  X(size_t, Events_CopyGameEx, (dota::GameEventExAbi * out, size_t max_count)) \
   X(size_t, Events_CopyGesture, (dota::GestureEvent * out, size_t max_count))  \
   X(size_t, Events_CopySpawned, (dota::Handle * out, size_t max_count))        \
   X(size_t, Events_CopyDying, (dota::Handle * out, size_t max_count))

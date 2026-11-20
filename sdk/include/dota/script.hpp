@@ -53,6 +53,9 @@
 //   void OnOverhead(const OverheadEvent&)
 //   void OnTextInput(const TextInputEvent&)
 //   void OnGameEvent(const GameEventAbi&)
+//   void OnGameEventEx(const GameEventExAbi&)   typed game events (Ex ring);
+//              see dota/events.hpp: GameEventView, CopyRecent, FindRecent,
+//              ForEachRecent, BoundGameEventKey<GetInt/GetFloat/GetStringHash>
 //
 // Hero-only entry, when the plugin is registered with DOTA_HERO_SCRIPT:
 //   void OnUpdate(const heroes::YourHero& me)
@@ -135,6 +138,10 @@
 //   Shop       Shop::CanPurchase(ItemId::Blink)  Shop::Purchase(ItemId::Blink)
 //              Players::Local().TotalGold()
 //   Team       TeamActions::UseGlyph()  GameRules::NextBountyRuneIn()
+//   Events     GameEventView view(&ex); view.Id() / view.Entity() /
+//              view.Int(key) / view.Float(key) / view.StringHash(key) /
+//              view.TypeOf(key); events::CopyRecent / FindRecent /
+//              ForEachRecent over the last 64 typed events
 //   Draw       Render::Circle3D(pos, 1200_u, color)
 //              Render::Line3D  Text  WorldToScreen  ScreenSize
 //   Log        Log::Info(msg)   fn::StrBuf<128> msg; msg << "n=" << n;
@@ -147,6 +154,7 @@
 //   Feed       Chat::Say("all", "glhf") writes the same line OnChat reads
 //              feed::Overhead  Text  Game  Gesture
 //              feed::RecentChat / RecentSpawned / RecentDying poll the last 32
+//              events::CopyRecent polls the last 64 typed game events
 //   Config     Config::Save("profile")  Config::Load("profile")
 //   Numbers    1200_u  0.5_s  80_ms  200_hp   (dota::literals)
 //

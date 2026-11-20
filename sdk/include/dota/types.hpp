@@ -1661,6 +1661,50 @@ struct GameEventAbi {
   float f = 0.0f;
 };
 
+// Typed game-event payload (GameEventExAbi): up to kMaxGameEventValues
+// key/value pairs. Covers the largest known event (dota_combatlog, 19 keys)
+// with headroom; see sdk/include/dota/generated/game_events.gen.hpp and
+// host/include/generated/game_events.gen.hpp (276 events / 481 keys).
+// Layout rules: String carries the FNV-1a Hash32 of the text in `i` (never a
+// pointer); Bool/Byte/Short/Long/Player carry their value in `i`; Float
+// carries its value in `f`; UInt64 is transported as static_cast<int64_t>.
+inline constexpr uint8_t kMaxGameEventValues = 24;
+// Capacity of the host Ex ring (newest events kept; see
+// host::FeedPushGameEx). Shared so plugin-side traversal buffers match it.
+inline constexpr size_t kGameEventExRingCap = 64;
+
+struct GameEventValueAbi {
+  uint32_t key_hash = 0; // FNV-1a of the key name (GameEventKey code)
+  uint8_t type = 0;      // dota::game_events::GameEventKeyType code
+  uint8_t _pad0[3]{};
+  int64_t i = 0;
+  float f = 0.0f;
+};
+
+struct GameEventExAbi {
+  Hash32 name = 0; // FNV-1a of the event name (GameEventId code)
+  Handle entity{};
+  uint8_t value_count = 0; // clamped to kMaxGameEventValues by the host
+  uint8_t _pad0[7]{};
+  GameEventValueAbi values[kMaxGameEventValues]{};
+};
+
+static_assert(std::is_trivially_copyable_v<GameEventValueAbi>);
+static_assert(std::is_trivially_copyable_v<GameEventExAbi>);
+static_assert(std::is_trivially_copyable_v<GameEventAbi>);
+static_assert(sizeof(GameEventValueAbi) == 24);
+static_assert(alignof(GameEventValueAbi) == 8);
+static_assert(offsetof(GameEventValueAbi, key_hash) == 0);
+static_assert(offsetof(GameEventValueAbi, type) == 4);
+static_assert(offsetof(GameEventValueAbi, i) == 8);
+static_assert(offsetof(GameEventValueAbi, f) == 16);
+static_assert(sizeof(GameEventExAbi) ==
+              24 + kMaxGameEventValues * sizeof(GameEventValueAbi));
+static_assert(offsetof(GameEventExAbi, name) == 0);
+static_assert(offsetof(GameEventExAbi, entity) == 8);
+static_assert(offsetof(GameEventExAbi, value_count) == 16);
+static_assert(offsetof(GameEventExAbi, values) == 24);
+
 using Enum::AttachmentId;
 using Enum::ConVarId;
 using Enum::DispellableType;

@@ -4405,6 +4405,279 @@ bool RunSuite16(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE 17: Typed game events (GameEventEx)
+// ==================== Covers the Ex ring: typed post/copy, GameEventView
+// getters, generated spec lookups, compile-time BoundGameEventKey checks,
+// legacy GameEventAbi compatibility (both directions), topic publication, clamp
+// and mock reset.
+
+namespace suite17 {
+
+struct ExCapture {
+  bool seen = false;
+  Hash32 name = 0;
+  uint8_t count = 0;
+};
+
+Enum::Flow OnExCapture(void *ctx, const void *payload, size_t sz) {
+  auto *out = static_cast<ExCapture *>(ctx);
+  if (payload && sz >= sizeof(GameEventExAbi)) {
+    const auto *ev = static_cast<const GameEventExAbi *>(payload);
+    out->seen = true;
+    out->name = ev->name;
+    out->count = ev->value_count;
+  }
+  return Enum::Flow::Continue;
+}
+
+Enum::Flow OnLegacyCapture(void *ctx, const void *payload, size_t sz) {
+  auto *out = static_cast<ExCapture *>(ctx);
+  if (payload && sz >= sizeof(GameEventAbi)) {
+    const auto *ev = static_cast<const GameEventAbi *>(payload);
+    out->seen = true;
+    out->name = ev->name;
+  }
+  return Enum::Flow::Continue;
+}
+
+} // namespace suite17
+
+bool RunSuite17(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 17] Typed game events (GameEventExAbi, 24 slots)...\n");
+  CHECK(api->Events_PostGameEx != nullptr);
+  CHECK(api->Events_CopyGameEx != nullptr);
+  host.MockReset();
+
+  // 0. Empty ring: copy/find/visit agree on empty.
+  {
+    GameEventExAbi buf[4]{};
+    CHECK(dota::events::CopyRecent(std::span<GameEventExAbi>(buf, 4)) == 0);
+    GameEventExAbi missed{};
+    CHECK(
+        !dota::events::FindRecent(events::GameEventId::DotaCombatlog, &missed));
+    CHECK(
+        !dota::events::FindRecent(events::GameEventId::DotaCombatlog, nullptr));
+    size_t visited = 0;
+    dota::events::ForEachRecent([&](events::GameEventView) { ++visited; });
+    CHECK(visited == 0);
+    const fn::Fn<void(events::GameEventView)> empty;
+    dota::events::ForEachRecent(empty);
+  }
+
+  // 1. Post a typed combatlog event: two int-like slots + one float slot.
+  GameEventExAbi combat{};
+  combat.name = static_cast<Hash32>(events::GameEventId::DotaCombatlog);
+  combat.entity = Handle{0x42ULL};
+  combat.value_count = 3;
+  combat.values[0].key_hash =
+      static_cast<uint32_t>(events::GameEventKey::Value);
+  combat.values[0].type = static_cast<uint8_t>(events::GameEventKeyType::Short);
+  combat.values[0].i = 250;
+  combat.values[1].key_hash =
+      static_cast<uint32_t>(events::GameEventKey::Timestamp);
+  combat.values[1].type = static_cast<uint8_t>(events::GameEventKeyType::Float);
+  combat.values[1].f = 123.5f;
+  combat.values[2].key_hash =
+      static_cast<uint32_t>(events::GameEventKey::Targetname);
+  combat.values[2].type = static_cast<uint8_t>(events::GameEventKeyType::Short);
+  combat.values[2].i = 7;
+  api->Events_PostGameEx(&combat);
+
+  // 1b. Post a string-carrying player_connect (Hash32 in `i`, never a ptr).
+  GameEventExAbi connect{};
+  connect.name = static_cast<Hash32>(events::GameEventId::PlayerConnect);
+  connect.entity = Handle{0x77ULL};
+  connect.value_count = 3;
+  connect.values[0].key_hash =
+      static_cast<uint32_t>(events::GameEventKey::Name);
+  connect.values[0].type =
+      static_cast<uint8_t>(events::GameEventKeyType::String);
+  connect.values[0].i = static_cast<int64_t>(Hash("TestPlayer"));
+  connect.values[1].key_hash =
+      static_cast<uint32_t>(events::GameEventKey::Networkid);
+  connect.values[1].type =
+      static_cast<uint8_t>(events::GameEventKeyType::String);
+  connect.values[1].i = static_cast<int64_t>(Hash("STEAM_1:0:123"));
+  connect.values[2].key_hash =
+      static_cast<uint32_t>(events::GameEventKey::Userid);
+  connect.values[2].type =
+      static_cast<uint8_t>(events::GameEventKeyType::Player);
+  connect.values[2].i = 5;
+  api->Events_PostGameEx(&connect);
+
+  // 2. Typed reads through GameEventView.
+  {
+    GameEventExAbi found{};
+    CHECK(dota::events::FindRecent(events::GameEventId::DotaCombatlog, &found));
+    CHECK(found.value_count == 3);
+    CHECK(found.entity.raw == 0x42ULL);
+    events::GameEventView view(&found);
+    CHECK(view.Id() == events::GameEventId::DotaCombatlog);
+    CHECK(view.Entity().raw == 0x42ULL);
+    CHECK(view.Count() == 3);
+    CHECK(!view.Empty());
+    CHECK(view.Has(events::GameEventKey::Value));
+    CHECK(!view.Has(events::GameEventKey::Name)); // not a combatlog key
+    const auto iv = view.Int(events::GameEventKey::Value);
+    CHECK(iv.HasValue() && iv.Value() == 250);
+    const auto fv = view.Float(events::GameEventKey::Timestamp);
+    CHECK(fv.HasValue());
+    CHECK_NEAR(fv.Value(), 123.5f, 1e-4f);
+    CHECK(!view.Float(events::GameEventKey::Value).HasValue());
+    CHECK(!view.Int(events::GameEventKey::Timestamp).HasValue());
+    CHECK(!view.StringHash(events::GameEventKey::Value).HasValue());
+    const auto tv = view.TypeOf(events::GameEventKey::Value);
+    CHECK(tv.HasValue() && tv.Value() == events::GameEventKeyType::Short);
+    const auto tg = view.TypeOf(events::GameEventKey::Timestamp);
+    CHECK(tg.HasValue() && tg.Value() == events::GameEventKeyType::Float);
+    CHECK(!view.TypeOf(events::GameEventKey::Name).HasValue());
+    events::GameEventView empty(nullptr);
+    CHECK(empty.Count() == 0 && empty.Empty() &&
+          !empty.Has(events::GameEventKey::Value));
+    CHECK(!empty.Int(events::GameEventKey::Value).HasValue());
+    CHECK(!empty.TypeOf(events::GameEventKey::Value).HasValue());
+  }
+
+  // 2b. String payloads round-trip as Hash32.
+  {
+    GameEventExAbi found{};
+    CHECK(dota::events::FindRecent(events::GameEventId::PlayerConnect, &found));
+    events::GameEventView view(&found);
+    const auto sh = view.StringHash(events::GameEventKey::Name);
+    CHECK(sh.HasValue() && sh.Value() == Hash("TestPlayer"));
+    const auto nh = view.StringHash(events::GameEventKey::Networkid);
+    CHECK(nh.HasValue() && nh.Value() == Hash("STEAM_1:0:123"));
+    CHECK(!view.Float(events::GameEventKey::Name).HasValue());
+    const auto uid = view.Int(events::GameEventKey::Userid);
+    CHECK(uid.HasValue() && uid.Value() == 5);
+    const auto tu = view.TypeOf(events::GameEventKey::Userid);
+    CHECK(tu.HasValue() && tu.Value() == events::GameEventKeyType::Player);
+  }
+
+  // 3. Generated spec lookups + compile-time bound keys.
+  {
+    CHECK(events::GameEventName(events::GameEventId::DotaCombatlog) ==
+          "dota_combatlog");
+    CHECK(events::GameEventKeyName(events::GameEventKey::Value) == "value");
+    CHECK(events::GameEventName(static_cast<events::GameEventId>(0xDEADBEEFu))
+              .empty());
+    CHECK(
+        events::GameEventKeyName(static_cast<events::GameEventKey>(0xDEADBEEFu))
+            .empty());
+    const events::GameEventKeySpec *spec = events::FindGameEventKey(
+        events::GameEventId::DotaCombatlog, events::GameEventKey::Value);
+    CHECK(spec != nullptr && spec->type == events::GameEventKeyType::Short);
+    CHECK(events::FindGameEventKey(events::GameEventId::DotaCombatlog,
+                                   events::GameEventKey::Name) == nullptr);
+    static_assert(
+        events::BoundGameEventKey<events::GameEventId::DotaCombatlog,
+                                  events::GameEventKey::Value>::kType ==
+        events::GameEventKeyType::Short);
+    static_assert(
+        events::BoundGameEventKey<events::GameEventId::PlayerConnect,
+                                  events::GameEventKey::Userid>::kType ==
+        events::GameEventKeyType::Player);
+    GameEventExAbi found{};
+    CHECK(dota::events::FindRecent(events::GameEventId::DotaCombatlog, &found));
+    events::GameEventView view(&found);
+    const auto ci = events::GetInt<events::GameEventId::DotaCombatlog,
+                                   events::GameEventKey::Value>(view);
+    CHECK(ci.HasValue() && ci.Value() == 250);
+    const auto cf = events::GetFloat<events::GameEventId::DotaCombatlog,
+                                     events::GameEventKey::Timestamp>(view);
+    CHECK(cf.HasValue());
+    CHECK_NEAR(cf.Value(), 123.5f, 1e-4f);
+  }
+
+  // 4. ForEachRecent visits both posts oldest-first with a caller snapshot.
+  {
+    size_t visited = 0;
+    events::GameEventId order[8]{};
+    dota::events::ForEachRecent([&](events::GameEventView v) {
+      if (visited < 8)
+        order[visited] = v.Id();
+      ++visited;
+    });
+    CHECK(visited == 2);
+    CHECK(order[0] == events::GameEventId::DotaCombatlog);
+    CHECK(order[1] == events::GameEventId::PlayerConnect);
+  }
+
+  // 5. Old Events_PostGame still feeds the legacy ring AND the Ex ring.
+  {
+    api->Events_PostGame(Hash("dota_item_purchased"), Handle{0x99ULL}, 7, 1.5f);
+    GameEventAbi legacy[4]{};
+    const size_t ln = feed::RecentGame(legacy, 4);
+    CHECK(ln >= 1);
+    CHECK(legacy[ln - 1].name == Hash("dota_item_purchased"));
+    CHECK(legacy[ln - 1].entity.raw == 0x99ULL);
+    CHECK(legacy[ln - 1].n == 7);
+    CHECK_NEAR(legacy[ln - 1].f, 1.5f, 1e-5f);
+    GameEventExAbi found{};
+    CHECK(dota::events::FindRecent(events::GameEventId::DotaItemPurchased,
+                                   &found));
+    CHECK(found.value_count == 2);
+    CHECK(found.values[0].i == 7);
+    CHECK_NEAR(found.values[1].f, 1.5f, 1e-5f);
+  }
+
+  // 5b. Ex posts also fold into the legacy ring (first int-like -> n, first
+  // float -> f) and publish both topics.
+  {
+    suite17::ExCapture ex_cap{};
+    suite17::ExCapture leg_cap{};
+    const uint64_t ex_sub = api->Hook_Subscribe(
+        Topic::OnGameEventEx, &suite17::OnExCapture, &ex_cap, 500);
+    const uint64_t leg_sub = api->Hook_Subscribe(
+        Topic::OnGameEvent, &suite17::OnLegacyCapture, &leg_cap, 500);
+    CHECK(ex_sub != 0 && leg_sub != 0);
+    api->Events_PostGameEx(&combat);
+    CHECK(ex_cap.seen && ex_cap.name == combat.name && ex_cap.count == 3);
+    CHECK(leg_cap.seen && leg_cap.name == combat.name);
+    GameEventAbi legacy[4]{};
+    const size_t ln = feed::RecentGame(legacy, 4);
+    CHECK(ln >= 1);
+    CHECK(legacy[ln - 1].name == combat.name);
+    CHECK(legacy[ln - 1].n == 250);
+    CHECK_NEAR(legacy[ln - 1].f, 123.5f, 1e-4f);
+    api->Hook_Unsubscribe(ex_sub);
+    api->Hook_Unsubscribe(leg_sub);
+  }
+
+  // 6. value_count clamps to kMaxGameEventValues, never overruns.
+  {
+    GameEventExAbi big{};
+    big.name = static_cast<Hash32>(events::GameEventId::DotaCombatlog);
+    big.value_count = 200;
+    for (uint8_t k = 0; k < kMaxGameEventValues; ++k) {
+      big.values[k].key_hash = 0x1000u + static_cast<uint32_t>(k);
+      big.values[k].type =
+          static_cast<uint8_t>(events::GameEventKeyType::Short);
+      big.values[k].i = static_cast<int64_t>(k);
+    }
+    api->Events_PostGameEx(&big);
+    GameEventExAbi found{};
+    CHECK(dota::events::FindRecent(events::GameEventId::DotaCombatlog, &found));
+    CHECK(found.value_count == kMaxGameEventValues);
+    CHECK(found.values[kMaxGameEventValues - 1].i ==
+          static_cast<int64_t>(kMaxGameEventValues - 1));
+  }
+
+  // 7. Mock reset clears the Ex ring alongside the legacy ring.
+  {
+    GameEventExAbi probe[8]{};
+    CHECK(dota::events::CopyRecent(std::span<GameEventExAbi>(probe, 8)) > 0);
+    host.MockReset();
+    CHECK(dota::events::CopyRecent(std::span<GameEventExAbi>(probe, 8)) == 0);
+    GameEventAbi legacy[4]{};
+    CHECK(feed::RecentGame(legacy, 4) == 0);
+  }
+
+  std::printf("[Suite 17] PASSED\n");
+  return true;
+}
+
 } // namespace
 
 
@@ -4458,6 +4731,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite14(host, api);
   ok = ok && RunSuite15(host, api);
   ok = ok && RunSuite16(host, api);
+  ok = ok && RunSuite17(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

@@ -1,4 +1,5 @@
 #include "dota/generated/game_database.gen.hpp"
+#include "dota/generated/game_events.gen.hpp"
 #if __has_include("generated/localization.gen.hpp")
 #include "generated/localization.gen.hpp"
 #define FENTANYL_HAS_LOCALIZATION_GEN 1
@@ -2868,8 +2869,8 @@ bool InvokeSubscriberSEH(dota::EventCallback cb, void *ctx, const void *payload,
 
 constexpr size_t kFeedCap = 32;
 
-template <typename T> struct FeedRing {
-  std::array<T, kFeedCap> items{};
+template <typename T, size_t Cap = kFeedCap> struct FeedRing {
+  std::array<T, Cap> items{};
   size_t count = 0;
 
   void Push(const T &value) {
@@ -2898,6 +2899,7 @@ FeedRing<dota::ChatLineEvent> g_FeedChat;
 FeedRing<dota::OverheadEvent> g_FeedOverhead;
 FeedRing<dota::TextInputEvent> g_FeedText;
 FeedRing<dota::GameEventAbi> g_FeedGame;
+FeedRing<dota::GameEventExAbi, dota::kGameEventExRingCap> g_FeedGameEx;
 FeedRing<dota::GestureEvent> g_FeedGesture;
 FeedRing<dota::Handle> g_FeedSpawned;
 FeedRing<dota::Handle> g_FeedDying;
@@ -2919,6 +2921,7 @@ void FeedReset() {
   g_FeedOverhead = {};
   g_FeedText = {};
   g_FeedGame = {};
+  g_FeedGameEx = {};
   g_FeedGesture = {};
   g_FeedSpawned = {};
   g_FeedDying = {};
@@ -2962,6 +2965,40 @@ void FeedPushGame(dota::Hash32 name, dota::Handle entity, int32_t n, float f) {
     g_FeedGame.Push(ev);
   }
   g_EventBus.Publish(dota::Hash64Str("OnGameEvent"), &ev, sizeof(ev));
+}
+
+void FeedPushGameEx(const dota::GameEventExAbi &in) {
+  using dota::game_events::GameEventKeyType;
+  dota::GameEventExAbi ev = in;
+  if (ev.value_count > dota::kMaxGameEventValues)
+    ev.value_count = dota::kMaxGameEventValues;
+  {
+    std::lock_guard<std::mutex> lock(g_FeedMtx);
+    g_FeedGameEx.Push(ev);
+  }
+  // Legacy compatibility: fold the Ex payload into the old GameEventAbi
+  // (name/entity + first int-like `i` as `n`, first Float `f` as `f`) and
+  // reuse the established legacy push (ring + OnGameEvent publish).
+  static constexpr uint8_t kFloat =
+      static_cast<uint8_t>(GameEventKeyType::Float);
+  int32_t n = 0;
+  float f = 0.0f;
+  bool has_n = false;
+  bool has_f = false;
+  for (uint8_t k = 0; k < ev.value_count; ++k) {
+    if (!has_n && ev.values[k].type != kFloat) {
+      n = static_cast<int32_t>(ev.values[k].i);
+      has_n = true;
+    }
+    if (!has_f && ev.values[k].type == kFloat) {
+      f = ev.values[k].f;
+      has_f = true;
+    }
+    if (has_n && has_f)
+      break;
+  }
+  FeedPushGame(ev.name, ev.entity, n, f);
+  g_EventBus.Publish(dota::Hash64Str("OnGameEventEx"), &ev, sizeof(ev));
 }
 
 void FeedPushGesture(dota::Handle unit, int32_t activity, float rate) {
@@ -7838,7 +7875,26 @@ void Events_PostText(uint32_t codepoint, uint16_t vk) {
 
 void Events_PostGame(dota::Hash32 name, dota::Handle entity, int32_t n,
                      float f) {
-  host::FeedPushGame(name, entity, n, f);
+  // Legacy entry point: wrap n/f as two synthetic typed values so the Ex
+  // ring, the legacy ring and both topics observe the same event.
+  using dota::game_events::GameEventKeyType;
+  dota::GameEventExAbi ev{};
+  ev.name = name;
+  ev.entity = entity;
+  ev.value_count = 2;
+  ev.values[0].key_hash = dota::Hash("n");
+  ev.values[0].type = static_cast<uint8_t>(GameEventKeyType::Long);
+  ev.values[0].i = static_cast<int64_t>(n);
+  ev.values[1].key_hash = dota::Hash("f");
+  ev.values[1].type = static_cast<uint8_t>(GameEventKeyType::Float);
+  ev.values[1].f = f;
+  host::FeedPushGameEx(ev);
+}
+
+void Events_PostGameEx(const dota::GameEventExAbi *ev) {
+  if (!ev)
+    return;
+  host::FeedPushGameEx(*ev);
 }
 
 void Events_PostGesture(dota::Handle unit, int32_t activity, float rate) {
@@ -7863,6 +7919,11 @@ size_t Events_CopyText(dota::TextInputEvent *out, size_t max_count) {
 size_t Events_CopyGame(dota::GameEventAbi *out, size_t max_count) {
   std::lock_guard<std::mutex> lock(host::g_FeedMtx);
   return host::g_FeedGame.Copy(out, max_count);
+}
+
+size_t Events_CopyGameEx(dota::GameEventExAbi *out, size_t max_count) {
+  std::lock_guard<std::mutex> lock(host::g_FeedMtx);
+  return host::g_FeedGameEx.Copy(out, max_count);
 }
 
 size_t Events_CopyGesture(dota::GestureEvent *out, size_t max_count) {
