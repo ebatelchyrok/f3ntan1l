@@ -23,11 +23,17 @@
 #define DOTA_EXPORT_ATTR extern "C"
 #endif
 
-#if defined(DOTA_BUILD_COFF) || defined(DOTA_TARGET_COFF)
+// Legacy scratch storage for the deprecated shared-buffer helpers below.
+//
+// Deliberately NOT `thread_local`: implicit TLS is unavailable to manually
+// mapped plugins (host/src/manual_map.cpp), because ntdll hands the implicit
+// TLS index of a module it loads out from its own counter and can therefore
+// take over the `TlsAlloc` index a mapped image was given. Every
+// `__declspec(thread)` access in that image would then read and write another
+// module's TLS block (a 24-byte loader block in practice) and corrupt the
+// process heap. COFF modules never had TLS either. These helpers are
+// deprecated: use the caller-owned `*Into` / `*Stream` facades instead.
 #define DOTA_SCRATCH_TLS static
-#else
-#define DOTA_SCRATCH_TLS static thread_local
-#endif
 
 // Prevent internal-sdk/types.hpp from redefining
 // Vec2/Vec3/Vec4/QAngle/Color/CHandle/ViewMatrix

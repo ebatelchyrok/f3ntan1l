@@ -327,6 +327,11 @@ public:
   void UnloadAll();
   size_t PluginCount();
 
+  // Re-assert the emulated implicit-TLS block of manually mapped modules for
+  // the calling thread (see manual_map.hpp: ntdll can reassign our TlsAlloc
+  // index to a module it loads). Cheap: one TlsGetValue per indexed module.
+  void EnsureManualMapTls() noexcept;
+
   // Hot reload: watch loaded modules and re-resolve them on change.
   void EnableHotReload(bool enable);
   // Force-reload one module now (also used for DLLs via unload+load).

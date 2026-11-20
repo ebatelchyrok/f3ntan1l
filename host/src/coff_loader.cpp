@@ -635,8 +635,15 @@ CoffEnvironment *ResolveCallerCoffEnv() noexcept {
 }
 
 PluginDispatchGuard::PluginDispatchGuard() noexcept {
-  g_DispatchDepth.fetch_add(1, std::memory_order_acq_rel);
+  const int depth = g_DispatchDepth.fetch_add(1, std::memory_order_acq_rel);
   active_ = true;
+  if (depth == 0) {
+    // Outermost host->plugin transition. Manually mapped modules emulate their
+    // implicit TLS with a TlsAlloc index that ntdll may have handed to a module
+    // it loaded later, so re-assert ownership before any mapped code runs
+    // (see host/include/manual_map.hpp). Cheap: one TlsGetValue per module.
+    GetModuleManager().EnsureManualMapTls();
+  }
 }
 
 PluginDispatchGuard::PluginDispatchGuard(const CoffEnvironment *env) noexcept
