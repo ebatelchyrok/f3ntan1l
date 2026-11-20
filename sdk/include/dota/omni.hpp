@@ -41,3 +41,4 @@
 #include "dota/farm.hpp"
 #include "dota/build.hpp"
 #include "dota/combo.hpp"
+#include "fn/ext.hpp"
