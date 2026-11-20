@@ -2970,7 +2970,8 @@ bool TB_FindTreeHideSpot(dota::Vec3 hero_pos, float blink_max,
 }
 dota::Vec3 TB_SnapWalkable(dota::Vec3 desired, dota::Vec3) { return desired; }
 dota::Vec3 TB_FriendlyFountainPos() {
-  return dota::Vec3{-7000.0f, -6600.0f, 384.0f};
+  // Canonical geometry (dota::map) instead of a second hardcoded copy.
+  return dota::map::kRadiantFountain;
 }
 dota::Vec3 TB_ProtectedWaitSpot(dota::Vec3 stand) { return stand; }
 bool TB_EvaluateScheduleAndRoute(float, float, float, bool, bool, bool, bool,

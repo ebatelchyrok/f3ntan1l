@@ -1154,23 +1154,22 @@ inline UnitStream<CTormentor, 16> Tormentors() noexcept {
 }
 
 inline Vector AlliedFountainPos(CEntity me) noexcept {
-  static constexpr Vector kRadiantFountain{-7000.0f, -6600.0f, 384.0f};
-  static constexpr Vector kDireFountain{7000.0f, 6400.0f, 384.0f};
-  return (me.GetTeamNum() == Enum::TeamNum::Dire) ? kDireFountain
-                                                  : kRadiantFountain;
+  // Canonical map geometry lives in dota::map (types.hpp): no local copies.
+  return (me.GetTeamNum() == Enum::TeamNum::Dire)
+             ? ::dota::map::kDireFountain
+             : ::dota::map::kRadiantFountain;
 }
 
 inline bool IsUnderEnemyTower(Vector pos, CEntity me,
                               Distance safety_buffer = Distance{
                                   150.0f}) noexcept {
-  static constexpr float kDefaultTowerRange = 750.0f;
   return !Towers()
               .EnemiesOf(me)
               .Alive()
               .Where([pos, safety_buffer](const CNPC &t) {
                 float tr = static_cast<float>(t.GetAttackRange());
                 if (tr <= 0.0f)
-                  tr = kDefaultTowerRange;
+                  tr = ::dota::map::kTowerAttackRange;
                 return t.GetAbsOrigin().IsInRange2D(pos,
                                                     tr + safety_buffer.units);
               })

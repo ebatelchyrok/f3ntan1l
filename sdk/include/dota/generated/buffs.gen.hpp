@@ -232,7 +232,6 @@ struct Modifier_AghsfortAssaultCaptainSunRay : CModifier {
     bool MovingForward() const noexcept { return ReadField<bool>(schema::FieldId::m_bMovingForward); } // m_bMovingForward
     bool TurningFast() const noexcept { return ReadField<bool>(schema::FieldId::m_bTurningFast); } // m_bTurningFast
     float FacingTarget() const noexcept { return ReadField<float>(schema::FieldId::m_flFacingTarget); } // m_flFacingTarget
-    Handle VisionThinkers() const noexcept { return ReadField<Handle>(schema::FieldId::m_hVisionThinkers); } // m_hVisionThinkers
     Handle BeamEnd() const noexcept { return ReadField<Handle>(schema::FieldId::m_hBeamEnd); } // m_hBeamEnd
     bool CreatedVisionThinkers() const noexcept { return ReadField<bool>(schema::FieldId::m_bCreatedVisionThinkers); } // m_bCreatedVisionThinkers
     Handle BeamEndSound() const noexcept { return ReadField<Handle>(schema::FieldId::m_hBeamEndSound); } // m_hBeamEndSound
@@ -6716,7 +6715,6 @@ struct Modifier_PhoenixSunRay : CModifier {
     bool MovingForward() const noexcept { return ReadField<bool>(schema::FieldId::m_bMovingForward); } // m_bMovingForward
     bool TurningFast() const noexcept { return ReadField<bool>(schema::FieldId::m_bTurningFast); } // m_bTurningFast
     float FacingTarget() const noexcept { return ReadField<float>(schema::FieldId::m_flFacingTarget); } // m_flFacingTarget
-    Handle VisionThinkers() const noexcept { return ReadField<Handle>(schema::FieldId::m_hVisionThinkers); } // m_hVisionThinkers
     Handle BeamEnd() const noexcept { return ReadField<Handle>(schema::FieldId::m_hBeamEnd); } // m_hBeamEnd
     bool CreatedVisionThinkers() const noexcept { return ReadField<bool>(schema::FieldId::m_bCreatedVisionThinkers); } // m_bCreatedVisionThinkers
     Handle BeamEndSound() const noexcept { return ReadField<Handle>(schema::FieldId::m_hBeamEndSound); } // m_hBeamEndSound

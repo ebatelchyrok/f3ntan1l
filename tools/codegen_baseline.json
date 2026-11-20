@@ -1,7 +1,7 @@
 {
   "blob_trait_emitted": 1977,
   "field_alias_type_mismatch": 0,
-  "field_array_emitted": 413,
+  "field_array_emitted": 432,
   "field_enum_linked": 252,
   "field_enum_unlinked": 0,
   "field_scalar_alias_linked": 419,
@@ -11,7 +11,7 @@
   "hero_unit_backed": 3,
   "schema_enum_denied": 20,
   "schema_enum_emitted": 848,
-  "schema_fields_total": 14085,
+  "schema_fields_total": 14067,
   "special_canonical": 9958,
   "special_canonical_name_skipped": 0,
   "special_canonical_noop": 0,

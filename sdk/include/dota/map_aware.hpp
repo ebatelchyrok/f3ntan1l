@@ -64,7 +64,8 @@ inline float SampleDanger(Vector p, Enum::TeamNum local_team,
       }
       float range = static_cast<float>(t.GetAttackRange());
       if (range <= 0.0f) {
-        range = 750.0f;
+        // Canonical fallback (dota::map); a live attack-range read wins.
+        range = ::dota::map::kTowerAttackRange;
       }
       if (p.IsInRange2D(t.GetAbsOrigin(), range + kTowerPad)) {
         danger += 3.0f;

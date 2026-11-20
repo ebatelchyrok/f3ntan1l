@@ -7966,6 +7966,191 @@ bool RunSuite31(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE 32: Handle wire conversion + map geometry ======
+// Covers P0-2 (4-byte CHandle -> 8-byte Handle on every read/write path,
+// CHandle[N] at a 4-byte stride) and P0-3 (single canonical fountain/tower
+// geometry).
+bool RunSuite32(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf(
+      "[Suite 32] Handle wire conversion + canonical map geometry...\n");
+  host.MockReset();
+  host.MockSetTime(200.0f, 170.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo radiant_info{};
+  radiant_info.kind = EntityKind::Hero;
+  radiant_info.team = Enum::TeamNum::Radiant;
+  radiant_info.pos = {0.0f, 0.0f, 128.0f};
+  radiant_info.hp = 1000.0f;
+  radiant_info.max_hp = 1000.0f;
+  radiant_info.mana = 500.0f;
+  radiant_info.max_mana = 500.0f;
+  radiant_info.is_alive = true;
+  radiant_info.is_dormant = false;
+  const uint64_t radiant_raw = host.MockSpawnUnit(
+      &radiant_info, "npc_dota_hero_lina", "C_DOTA_BaseNPC_Hero", true);
+
+  HeroInfo dire_info{};
+  dire_info.kind = EntityKind::Hero;
+  dire_info.team = Enum::TeamNum::Dire;
+  dire_info.pos = {800.0f, 0.0f, 128.0f};
+  dire_info.hp = 1000.0f;
+  dire_info.max_hp = 1000.0f;
+  dire_info.is_alive = true;
+  dire_info.is_dormant = false;
+  const uint64_t dire_raw = host.MockSpawnUnit(&dire_info, "npc_dota_hero_lion",
+                                               "C_DOTA_BaseNPC_Hero", false);
+
+  host.Tick(1, 0.033f);
+
+  CHero me(Handle{radiant_raw});
+
+  // ---- P0-2a: single Handle field -------------------------------------
+  // A Handle is 8 bytes in the SDK but 4 bytes (CHandle) on the wire. The
+  // serial must survive the round trip; the old sizeof(T) copy dropped it.
+  {
+    static_assert(sizeof(CHandle) == 4 && sizeof(Handle) == 8);
+    const uint64_t raw = (uint64_t{7} << 32) | 1234u;
+    Handle expect{raw};
+    SetSchema(host, radiant_raw, "m_hOwnerEntity", ToCHandle(raw));
+
+    CHECK(me.Read<schema::FieldId::m_hOwnerEntity>() == expect);
+    auto opt = me.TryRead<schema::FieldId::m_hOwnerEntity>();
+    CHECK(opt.has_value() && *opt == expect);
+    CHECK(me.ReadField<Handle>(schema::FieldId::m_hOwnerEntity) == expect);
+
+    // SchemaFieldRef (Prop<T>) and FieldProxy (obj["field"]) readers.
+    // NOTE: CEntity/CNPC define Field<Id>(), which hides
+    // CObject::Field<T>(name); the string-path accessor is Prop<T>.
+    auto ref = me.Prop<Handle>("m_hOwnerEntity");
+    CHECK(ref.Get() == expect);
+    CHECK(static_cast<Handle>(me["m_hOwnerEntity"]) == expect);
+
+    // A missing field falls back instead of returning truncated bytes.
+    CHECK(me.Prop<Handle>("m_hFentanylMissingField").Get().raw == 0u);
+    CHECK(me.Get<Handle>(Hash("m_hFentanylMissingField")) == std::nullopt);
+
+    // Writers emit the 4-byte wire CHandle and round-trip through the reader.
+    const uint64_t raw2 = (uint64_t{3} << 32) | 77u;
+    CHECK(ref.Set(Handle{raw2}));
+    CHECK(me.Read<schema::FieldId::m_hOwnerEntity>() == Handle{raw2});
+    CHECK(me.WriteClientField<schema::FieldId::m_hOwnerEntity>(expect));
+    CHECK(me.Read<schema::FieldId::m_hOwnerEntity>() == expect);
+  }
+
+  // ---- P0-2b: CHandle[64] fixed array ---------------------------------
+  // 64 wire elements of 4 bytes = 256-byte dump field, widened one by one.
+  {
+    constexpr schema::FieldArrayId Arr = schema::FieldArrayId::m_playerIDToPawn;
+    using Tr = schema::FieldArrayTrait<Arr>;
+    static_assert(Tr::kKnown && Tr::kHandleWire);
+    static_assert(Tr::kCount == 64 && Tr::kStride == 4 && Tr::kBytes == 256);
+    static_assert(Tr::kDumpBytes == 256);
+    static_assert(sizeof(Tr::Element) == sizeof(Handle));
+
+    auto expected = [](uint32_t i) noexcept {
+      return Handle{(uint64_t{i + 1u} << 32) | (i * 3u + 1u)};
+    };
+
+    std::array<uint32_t, 64> wire{};
+    for (uint32_t i = 0; i < 64; ++i)
+      wire[i] = ToCHandle(expected(i).raw).value;
+    SetSchema(host, radiant_raw, "m_playerIDToPawn", wire);
+
+    std::array<Handle, 64> out{};
+    CHECK(me.ReadArrayInto<Arr>(out) == 64u);
+    bool all_match = true;
+    for (uint32_t i = 0; i < 64; ++i)
+      all_match = all_match && (out[i] == expected(i));
+    CHECK(all_match);
+
+    auto first = me.ArrayAt<Arr>(0);
+    auto last = me.ArrayAt<Arr>(63);
+    CHECK(first.HasValue() && *first == expected(0));
+    CHECK(last.HasValue() && *last == expected(63));
+    CHECK(!me.ArrayAt<Arr>(64).HasValue());
+
+    auto owned = me.ReadArray<Arr>();
+    CHECK(owned.Size() == 64u);
+    CHECK(owned[63] == expected(63));
+
+    // Partial reads still widen correctly (prefix of the wire array).
+    std::array<Handle, 8> prefix{};
+    CHECK(me.ReadArrayInto<Arr>(prefix) == 8u);
+    CHECK(prefix[7] == expected(7));
+  }
+
+  // ---- P0-3: canonical map geometry -----------------------------------
+  {
+    static_assert(dota::map::kTowerAttackRange == 900.0f);
+    static_assert(dota::detail_pred::Config::kDefaultTowerRange ==
+                  dota::map::kTowerAttackRange);
+    static_assert(dota::TinkerTuning::kTowerAttackRange ==
+                  dota::map::kTowerAttackRange);
+
+    CHECK(World::AlliedFountainPos(me) == dota::map::kRadiantFountain);
+    CHECK(World::AlliedFountainPos(CNPC(Handle{dire_raw})) ==
+          dota::map::kDireFountain);
+    CHECK(dota::map::kRadiantFountain.x < 0.0f &&
+          dota::map::kDireFountain.x > 0.0f);
+
+    // Enemy tower with no readable attack range -> canonical fallback (900).
+    HeroInfo tower_info{};
+    tower_info.kind = EntityKind::Tower;
+    tower_info.name_hash = static_cast<Hash32>(UnitClassId::Tower);
+    tower_info.team = Enum::TeamNum::Dire;
+    tower_info.pos = {2000.0f, 2000.0f, 128.0f};
+    tower_info.hp = 1800.0f;
+    tower_info.max_hp = 1800.0f;
+    tower_info.is_alive = true;
+    tower_info.is_dormant = false;
+    tower_info.attack_range = 0.0f;
+    const uint64_t fallback_tower = host.MockSpawnUnit(
+        &tower_info, "C_DOTA_BaseNPC_Tower", "C_DOTA_BaseNPC_Tower", false);
+
+    // Enemy tower with a live range: the engine value wins over the fallback.
+    HeroInfo live_tower_info = tower_info;
+    live_tower_info.attack_range = 700.0f;
+    live_tower_info.pos = {-2000.0f, -2000.0f, 128.0f};
+    const uint64_t live_tower =
+        host.MockSpawnUnit(&live_tower_info, "C_DOTA_BaseNPC_Tower",
+                           "C_DOTA_BaseNPC_Tower", false);
+
+    host.Tick(1, 0.033f);
+
+    // IsUnderEnemyTower adds its default 150-unit safety buffer, so the
+    // fallback branch (900 + 150 = 1050) and the live branch (700 + 150 =
+    // 850) must both use the canonical radius.
+    const Vector fallback_pos = CNPC(Handle{fallback_tower}).GetAbsOrigin();
+    CHECK(World::IsUnderEnemyTower(fallback_pos + Vector{1000.0f, 0.0f, 0.0f},
+                                   me));
+    CHECK(!World::IsUnderEnemyTower(fallback_pos + Vector{1100.0f, 0.0f, 0.0f},
+                                    me));
+    CHECK(World::IsUnderEnemyTower(fallback_pos + Vector{0.0f, 880.0f, 0.0f},
+                                   me, Distance{0.0f}));
+    CHECK(!World::IsUnderEnemyTower(fallback_pos + Vector{0.0f, 950.0f, 0.0f},
+                                    me, Distance{0.0f}));
+
+    const Vector live_pos = CNPC(Handle{live_tower}).GetAbsOrigin();
+    CHECK(World::IsUnderEnemyTower(live_pos + Vector{800.0f, 0.0f, 0.0f}, me));
+    CHECK(!World::IsUnderEnemyTower(live_pos + Vector{900.0f, 0.0f, 0.0f}, me));
+
+    // Allied towers never count as danger.
+    HeroInfo ally_tower_info = tower_info;
+    ally_tower_info.team = Enum::TeamNum::Radiant;
+    ally_tower_info.pos = {0.0f, 3000.0f, 128.0f};
+    host.MockSpawnUnit(&ally_tower_info, "C_DOTA_BaseNPC_Tower",
+                       "C_DOTA_BaseNPC_Tower", false);
+    host.Tick(1, 0.033f);
+    CHECK(!World::IsUnderEnemyTower(Vector{0.0f, 3000.0f, 128.0f}, me));
+  }
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 32] PASSED\n");
+  return true;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -8032,6 +8217,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite21(host, api, paths);
   ok = ok && RunSuite30(host, api);
   ok = ok && RunSuite31(host, api);
+  ok = ok && RunSuite32(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

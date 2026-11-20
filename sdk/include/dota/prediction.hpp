@@ -16,7 +16,8 @@ namespace detail_pred {
 struct Config {
   static constexpr float kDefaultMinSpeed = 1.0f;
   static constexpr float kDefaultRangedSpeed = 1100.0f;
-  static constexpr float kDefaultTowerRange = 900.0f;
+  // Canonical fallback tower range (dota::map); live reads win.
+  static constexpr float kDefaultTowerRange = ::dota::map::kTowerAttackRange;
   static constexpr float kPostHitEpsilonSec = 0.033f;
   static constexpr float kLookaheadWindowSec = 4.0f;
   static constexpr float kNoWindowSentinelSec = -1.0f;

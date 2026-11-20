@@ -189,13 +189,14 @@ public:
 
   template <typename T, size_t N>
   std::optional<T> Get(const Hash32 (&path)[N]) const noexcept {
-    if (!detail::g_Api || !detail::g_Api->Schema_ReadField)
-      return std::nullopt;
-    T result{};
-    if (detail::g_Api->Schema_ReadField(
-            h_, mod_, std::span<const Hash32>(path, N), &result, sizeof(T))) {
-      return result;
-    }
+    // Wire-size conversion (4-byte CHandle -> 8-byte Handle, Vec3 ->
+    // WorldPos) is owned by detail::ReadSchemaFieldByChain; copying sizeof(T)
+    // bytes straight into the result truncated Handle fields before.
+    bool ok = false;
+    const T value = detail::ReadSchemaFieldByChain<T>(
+        h_, mod_, std::span<const Hash32>(path, N), T{}, &ok);
+    if (ok)
+      return value;
     return std::nullopt;
   }
 
@@ -207,11 +208,11 @@ public:
 
   template <typename T>
   bool SetClient(Hash32 single_field, const T &val) const noexcept {
-    if (!detail::g_Api || !detail::g_Api->Schema_WriteClientField)
-      return false;
     const Hash32 path[1] = {single_field};
-    return detail::g_Api->Schema_WriteClientField(h_, mod_, path, &val,
-                                                  sizeof(T));
+    // Handle fields are 4-byte CHandles on the wire; write through the same
+    // conversion the readers use.
+    return detail::WriteSchemaFieldByChain<T>(
+        h_, mod_, std::span<const Hash32>(path, 1), val);
   }
 
   template <schema::FieldId Id,
@@ -270,6 +271,7 @@ public:
   ReadArrayInto(std::span<typename schema::FieldArrayTrait<Id>::Element> out)
       const noexcept {
     using Tr = schema::FieldArrayTrait<Id>;
+    using Elem = typename Tr::Element;
     static_assert(Tr::kKnown, "unknown FieldArrayId");
     if (out.empty() || !detail::g_Api || !detail::g_Api->Schema_ReadField)
       return 0;
@@ -277,10 +279,35 @@ public:
                            ? static_cast<uint32_t>(out.size())
                            : Tr::kCount;
     const Hash32 path[1] = {Tr::kHash};
-    if (!detail::g_Api->Schema_ReadField(h_, mod_, path, out.data(),
-                                         size_t(n) * Tr::kStride))
-      return 0;
-    return n;
+    if constexpr (Tr::kHandleWire) {
+      // Wire elements are 4-byte CHandles while Elem is the 8-byte Handle:
+      // stage the raw wire bytes, then widen every element. kBytes/kStride are
+      // dump-pinned by generated static_asserts.
+      static_assert(Tr::kStride == sizeof(CHandle),
+                    "handle array wire stride must be sizeof(CHandle)");
+      static_assert(Tr::kBytes <= schema::kFieldArrayProbeBytes,
+                    "handle array exceeds the generated probe budget");
+      uint8_t raw[schema::kFieldArrayProbeBytes];
+      if (!detail::g_Api->Schema_ReadField(h_, mod_, path, raw,
+                                           size_t(n) * Tr::kStride))
+        return 0;
+      for (uint32_t i = 0; i < n; ++i) {
+        CHandle ch{};
+        const uint8_t *src = raw + size_t(i) * Tr::kStride;
+        uint8_t *dst = reinterpret_cast<uint8_t *>(&ch);
+        for (size_t b = 0; b < sizeof(CHandle); ++b)
+          dst[b] = src[b];
+        out[i] = ch.to_handle();
+      }
+      return n;
+    } else {
+      static_assert(sizeof(Elem) == Tr::kStride,
+                    "array element size and dump stride diverged");
+      if (!detail::g_Api->Schema_ReadField(h_, mod_, path, out.data(),
+                                           size_t(n) * Tr::kStride))
+        return 0;
+      return n;
+    }
   }
 
   template <schema::FieldArrayId Id>
@@ -296,15 +323,28 @@ public:
     const size_t need = (size_t(index) + 1) * Tr::kStride;
     if (need > schema::kFieldArrayProbeBytes)
       return {};
-    uint8_t probe[schema::kFieldArrayProbeBytes];
     const Hash32 path[1] = {Tr::kHash};
-    if (!detail::g_Api->Schema_ReadField(h_, mod_, path, probe, need))
-      return {};
-    Elem out{};
-    uint8_t *dst = reinterpret_cast<uint8_t *>(&out);
-    for (size_t i = 0; i < Tr::kStride; ++i)
-      dst[i] = probe[size_t(index) * Tr::kStride + i];
-    return fn::Option<Elem>{out};
+    if constexpr (Tr::kHandleWire) {
+      // Read the prefix up to this element, then widen its 4 wire bytes.
+      uint8_t probe[schema::kFieldArrayProbeBytes];
+      if (!detail::g_Api->Schema_ReadField(h_, mod_, path, probe, need))
+        return {};
+      CHandle ch{};
+      const uint8_t *src = probe + size_t(index) * Tr::kStride;
+      uint8_t *dst = reinterpret_cast<uint8_t *>(&ch);
+      for (size_t b = 0; b < sizeof(CHandle); ++b)
+        dst[b] = src[b];
+      return fn::Option<Elem>{ch.to_handle()};
+    } else {
+      uint8_t probe[schema::kFieldArrayProbeBytes];
+      if (!detail::g_Api->Schema_ReadField(h_, mod_, path, probe, need))
+        return {};
+      Elem out{};
+      uint8_t *dst = reinterpret_cast<uint8_t *>(&out);
+      for (size_t i = 0; i < Tr::kStride; ++i)
+        dst[i] = probe[size_t(index) * Tr::kStride + i];
+      return fn::Option<Elem>{out};
+    }
   }
 
   template <schema::FieldArrayId Id>

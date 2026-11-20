@@ -671,7 +671,9 @@ BLOB_CPP_TYPE_BY_SIZE: dict[int, str] = {
 
 # FIELD_ARRAY element spellings -> SDK element types. Unlike scalar FIELDs,
 # `Vec3` stays Vec3 (arrays hold raw vectors: bone bounds, directions), and
-# `char` is a real element type for inline string buffers.
+# `char` is a real element type for inline string buffers. `CHandle` maps to
+# the 8-byte SDK Handle but keeps its 4-byte wire stride (see
+# FIELD_ARRAY_WIRE_SIZES), so handle arrays widen element-by-element.
 FIELD_ARRAY_ELEMENT_TYPES: dict[str, str] = {
     "bool": "bool",
     "char": "char",
@@ -691,6 +693,7 @@ FIELD_ARRAY_ELEMENT_TYPES: dict[str, str] = {
     "QAngle": "QAngle",
     "Color": "Color",
     "void*": "uintptr_t",
+    "CHandle": "Handle",
 }
 
 # Dump comment spellings for engine string/KV carriers -> StringKind.
@@ -724,12 +727,21 @@ def parse_schema_fields(hpp_path: Path) -> list[SchemaFieldDef]:
     txt = hpp_path.read_text(encoding="utf-8", errors="ignore")
     out: list[SchemaFieldDef] = []
     seen_names: set[str] = set()
-    for fname, ftype in re.findall(r"\bFIELD\((m_\w+),\s*([^)]+)\)", txt):
+    for fname, ftype, comment in re.findall(
+        r"\bFIELD\((m_\w+),\s*([^)]+)\)[ \t]*;[ \t]*(?://[ \t]*([^\n]*))?", txt
+    ):
         mapped = SCHEMA_TYPE_MAP.get(ftype.strip())
         if fname in seen_names:
             continue
+        if _comment_array_shape(comment) is not None:
+            # Fixed inline arrays (CHandle[N], ...) are owned by the
+            # FieldArrayId registry: a scalar getter would read only the first
+            # element (and, for CHandle, at the wrong width).
+            seen_names.add(fname)
+            CODEGEN_STATS["skip_field_array_scalar"] += 1
+            continue
         if not mapped:
-            # No scalar mapping (arrays use FIELD_ARRAY, not FIELD) — count it.
+            # No scalar mapping (arrays use FIELD_ARRAY, not FIELD) - count it.
             CODEGEN_STATS[f"skip_field_unknown_type:{ftype.strip()}"] += 1
             continue
         seen_names.add(fname)
@@ -6302,13 +6314,16 @@ def write_schema_fields_header(
     # Trailing-comment engine types per field (e.g. DOTATeam_t on an
     # int32_t FIELD): name -> {comment -> count}. Drives enum binding.
     field_comment_hints: dict[str, Counter] = {}
+    # Dump-declared scalar widths per (field, chosen SDK type), from the
+    # trailing ` (N)` of the FIELD comment. Pins FieldTrait at compile time.
+    field_dump_sizes: dict[tuple[str, str], Counter] = {}
     # Opaque BLOB fields without a scalar mapping: name -> {size -> count}.
     blob_size_by_name: dict[str, dict[int, int]] = {}
     # Dump-annotated type per BLOB name (e.g. CUtlVector< ... >), used to
     # classify overlays as vector/string/KV instead of raw bytes only.
     blob_comment_by_name: dict[str, Counter] = {}
-    # Fixed inline arrays: name -> {(tier, element, count): occurrences}.
-    field_array_candidates: dict[str, dict[tuple[int, str, int], int]] = {}
+    # Fixed inline arrays: name -> {(tier, element, count, dump bytes): count}.
+    field_array_candidates: dict[str, dict[tuple[int, str, int, int], int]] = {}
     field_array_first_seen: dict[str, int] = {}
     order_seq = 0
     array_seq = 0
@@ -6331,7 +6346,10 @@ def write_schema_fields_header(
             txt = p.read_text(encoding="utf-8", errors="ignore")
 
             def _record_field(
-                fname: str, cpp_ty: str, comment: str | None = None
+                fname: str,
+                cpp_ty: str,
+                comment: str | None = None,
+                dump_size: int | None = None,
             ) -> None:
                 nonlocal order_seq
                 counts = field_candidates.setdefault(fname, {})
@@ -6342,10 +6360,44 @@ def write_schema_fields_header(
                     order_seq += 1
                 if comment:
                     field_comment_hints.setdefault(fname, Counter())[comment] += 1
+                if dump_size is not None:
+                    field_dump_sizes.setdefault((fname, cpp_ty), Counter())[
+                        dump_size
+                    ] += 1
+
+            # Fixed CHandle[N] arrays are dumped as a scalar FIELD plus an
+            # array-shaped comment (`FIELD(m_hControlPointEnts, CHandle);
+            # // CHandle< CBaseEntity >[64] (256)`). Register them as
+            # 4-byte-stride handle arrays and keep them out of the scalar
+            # registry: an 8-byte Handle read would truncate the wire value.
+            handle_array_names: set[str] = set()
+            for m in re.finditer(
+                r"\bFIELD\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*,\s*CHandle\s*\)\s*;"
+                r"[ \t]*(?://[ \t]*([^\n]*))?",
+                txt,
+            ):
+                fname = m.group(1)
+                shape = _comment_array_shape(m.group(2))
+                if shape is None:
+                    continue
+                count, dump_bytes = shape
+                wire = FIELD_ARRAY_WIRE_SIZES["Handle"]
+                if count * wire != dump_bytes:
+                    raise SystemExit(
+                        f"{p.name}: CHandle array {fname} declares {count} "
+                        f"elements x {wire} bytes but a {dump_bytes}-byte field"
+                    )
+                handle_array_names.add(fname)
+                counts = field_array_candidates.setdefault(fname, {})
+                key = (tier, "Handle", count, dump_bytes)
+                counts[key] = counts.get(key, 0) + 1
+                if fname not in field_array_first_seen:
+                    field_array_first_seen[fname] = array_seq
+                    array_seq += 1
 
             for m in re.finditer(
                 r"\bFIELD(?:_PTR)?\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*,\s*([^)]+?)\s*\)\s*;"
-                r"\s*(?://\s*([A-Za-z_][\w:]*))?",
+                r"[ \t]*(?://[ \t]*([^\n]*))?",
                 txt,
             ):
                 raw_ty = m.group(2).strip()
@@ -6353,7 +6405,12 @@ def write_schema_fields_header(
                 if not cpp_ty:
                     CODEGEN_STATS[f"skip_registry_unknown_type:{raw_ty}"] += 1
                     continue
-                _record_field(m.group(1), cpp_ty, m.group(3))
+                if m.group(1) in handle_array_names:
+                    CODEGEN_STATS["field_handle_array"] += 1
+                    continue
+                comment = (m.group(3) or "").strip()
+                head = _comment_head(comment) if comment else None
+                _record_field(m.group(1), cpp_ty, head or None, _comment_size(comment))
 
             # Opaque fixed-size fields (newer dumps) must also reach the typed
             # registry, otherwise generated getters would emit a bare FNV
@@ -6374,7 +6431,7 @@ def write_schema_fields_header(
                     blob_sizes = blob_size_by_name.setdefault(m.group(1), {})
                     blob_sizes[int(m.group(2))] = blob_sizes.get(int(m.group(2)), 0) + 1
                     continue
-                _record_field(m.group(1), cpp_ty)
+                _record_field(m.group(1), cpp_ty, None, int(m.group(2)))
 
             # Fixed inline arrays: typed as their own registry so indexed and
             # span reads never collide with scalar Field<Id>() accessors.
@@ -6391,25 +6448,35 @@ def write_schema_fields_header(
                 if elem is None or count <= 0:
                     CODEGEN_STATS[f"skip_registry_field_array_elem:{raw_elem}"] += 1
                     continue
-                key = (tier, elem, count)
+                wire = FIELD_ARRAY_WIRE_SIZES[elem]
+                dump_bytes = _comment_size(m.group(4))
+                if dump_bytes is None:
+                    CODEGEN_STATS["field_array_size_unknown"] += 1
+                    dump_bytes = count * wire
+                elif dump_bytes != count * wire:
+                    raise SystemExit(
+                        f"{p.name}: FIELD_ARRAY {fname} declares {count} x "
+                        f"{elem} ({wire} bytes) but a {dump_bytes}-byte field"
+                    )
+                key = (tier, elem, count, dump_bytes)
                 counts = field_array_candidates.setdefault(fname, {})
                 counts[key] = counts.get(key, 0) + 1
                 if fname not in field_array_first_seen:
                     field_array_first_seen[fname] = array_seq
                     array_seq += 1
 
-    array_resolved: list[tuple[str, str, int, int]] = []
+    array_resolved: list[tuple[str, str, int, int, int]] = []
     used_array_names: set[str] = set()
     for fname in sorted(field_array_candidates):
         counts = field_array_candidates[fname]
-        min_tier = min(t for (t, _, _) in counts)
+        min_tier = min(t for (t, _, _, _) in counts)
         choices = [
-            (cnt, -field_array_first_seen[fname], elem, count)
-            for (t, elem, count), cnt in counts.items()
+            (cnt, -field_array_first_seen[fname], elem, count, dump_bytes)
+            for (t, elem, count, dump_bytes), cnt in counts.items()
             if t == min_tier
         ]
         choices.sort(reverse=True)
-        _, _, elem, count = choices[0]
+        _, _, elem, count, dump_bytes = choices[0]
         base = schema_field_ident(fname)
         ident = base
         suffix = 2
@@ -6417,10 +6484,16 @@ def write_schema_fields_header(
             ident = f"{base}_{suffix}"
             suffix += 1
         used_array_names.add(ident)
-        array_resolved.append((ident, elem, count, fnv1a_32(fname)))
+        array_resolved.append((ident, elem, count, fnv1a_32(fname), dump_bytes))
 
     resolved: list[tuple[str, int, str, str, str | None]] = []
     alias_bound: list[tuple[str, int, str]] = []  # (ident, alias hash, alias name)
+    # ident -> (dump-declared width, assertable). Widths that disagree with
+    # sizeof(ValueType) are still documented on the trait but never asserted:
+    # they are dump/alias drift (e.g. a *_t alias declared uint16_t with a
+    # 4-byte field) and must stay visible in the codegen stats instead of
+    # breaking the build.
+    dump_size_by_ident: dict[str, tuple[int, bool]] = {}
     used_enum_names: set[str] = set()
     for fname in sorted(field_candidates):
         counts = field_candidates[fname]
@@ -6452,6 +6525,26 @@ def write_schema_fields_header(
                 CODEGEN_STATS[f"field_alias_type_mismatch:{comment}"] += 1
             CODEGEN_STATS["field_enum_unlinked"] += 1
         resolved.append((enum_ident, fnv1a_32(fname), chosen_ty, fname, fqn))
+        sizes = field_dump_sizes.get((fname, chosen_ty))
+        if not sizes:
+            CODEGEN_STATS["field_dump_size_unknown"] += 1
+            continue
+        dump_size = sizes.most_common(1)[0][0]
+        if len(sizes) > 1:
+            # Same field name dumped with two widths: pin nothing, stay loud.
+            CODEGEN_STATS[f"field_dump_size_ambiguous:{chosen_ty}"] += 1
+            dump_size_by_ident[enum_ident] = (dump_size, False)
+        elif chosen_ty == "Handle":
+            if dump_size == FIELD_ARRAY_WIRE_SIZES["Handle"]:
+                dump_size_by_ident[enum_ident] = (dump_size, True)
+            else:
+                CODEGEN_STATS["field_dump_width_mismatch:Handle"] += 1
+                dump_size_by_ident[enum_ident] = (dump_size, False)
+        elif dump_size == _CANONICAL_CPP_SIZES[chosen_ty]:
+            dump_size_by_ident[enum_ident] = (dump_size, True)
+        else:
+            CODEGEN_STATS[f"field_dump_width_mismatch:{chosen_ty}"] += 1
+            dump_size_by_ident[enum_ident] = (dump_size, False)
 
     lines = [
         "#pragma once",
@@ -6507,12 +6600,36 @@ def write_schema_fields_header(
             raw_ty, is_enum = fqn, "true"
         else:
             raw_ty, is_enum = cpp_ty, "false"
+        dump = dump_size_by_ident.get(ident)
+        dump_field = (
+            f" static constexpr uint32_t kDumpSize = {dump[0]};" if dump else ""
+        )
+        # Dump-width pin. Emitted inside the trait body (one line per field) so
+        # the FieldId registry stays within the header-structure budget, and
+        # only where the wire width can actually differ from the SDK type:
+        # Handle is 4 bytes on the wire but 8 in the SDK. Every other type is
+        # dump-derived and its width drift is reported by the
+        # field_dump_width_mismatch counters (MSVC runs out of heap if 14k
+        # extra in-class static_asserts are emitted in this header).
+        check = ""
+        note = ""
+        if dump and dump[1] and cpp_ty == "Handle":
+            check = (
+                " static_assert(kDumpSize == sizeof(CHandle),"
+                ' "Handle field wire size drifted from the 4-byte CHandle");'
+            )
+        elif dump and not dump[1]:
+            note = (
+                f" // dump width {dump[0]} != sizeof({cpp_ty}): counted as"
+                " field_dump_width_mismatch, not asserted"
+            )
         lines.append(
             f"template <> struct FieldTrait<FieldId::{ident}> {{ "
             f"using ValueType = {cpp_ty}; using Raw = {raw_ty}; "
-            f"static constexpr Hash32 kHash = 0x{hval:08X}u; "
+            f"static constexpr Hash32 kHash = 0x{hval:08X}u;"
+            f"{dump_field} "
             f"static constexpr bool kKnown = true; "
-            f"static constexpr bool kIsEnum = {is_enum}; }};"
+            f"static constexpr bool kIsEnum = {is_enum};{check} }};{note}"
         )
     if alias_bound:
         lines.extend(
@@ -6604,13 +6721,69 @@ FIELD_ARRAY_ELEMENT_SIZES: dict[str, int] = {
     "uintptr_t": 8,
 }
 
+# Wire (dump) element stride. Identical to the SDK element size except for
+# Handle: the element is the 8-byte SDK Handle while the dump field stores
+# 4-byte CHandles, so arrays must be read/widened at a 4-byte stride.
+FIELD_ARRAY_WIRE_SIZES: dict[str, int] = {
+    **FIELD_ARRAY_ELEMENT_SIZES,
+    "Handle": 4,
+}
+
+# sizeof() of every canonical scalar SDK type, used to pin FieldTrait dump
+# widths at compile time (see write_schema_fields_header).
+_CANONICAL_CPP_SIZES: dict[str, int] = {
+    "bool": 1,
+    "int8_t": 1,
+    "uint8_t": 1,
+    "int16_t": 2,
+    "uint16_t": 2,
+    "int32_t": 4,
+    "uint32_t": 4,
+    "int64_t": 8,
+    "uint64_t": 8,
+    "float": 4,
+    "double": 8,
+    "Vec2": 8,
+    "WorldPos": 12,
+    "Vec4": 16,
+    "QAngle": 12,
+    "Color": 4,
+    "uintptr_t": 8,
+    "Handle": 8,
+}
+
+
+def _comment_size(comment: str | None) -> int | None:
+    """Dump-declared field size: the trailing ` (N)` of a FIELD comment."""
+    if not comment:
+        return None
+    m = re.search(r"\((\d+)\)\s*$", comment)
+    return int(m.group(1)) if m else None
+
+
+def _comment_array_shape(comment: str | None) -> tuple[int, int] | None:
+    """Inline-array comment shape -> (element count, dump total bytes).
+
+    The dump spells fixed arrays as a scalar FIELD plus an array-shaped
+    comment, e.g. `// CHandle< CBaseEntity >[8][4] (128)`: dimensions multiply
+    to the element count and the trailing size is the whole field.
+    """
+    size = _comment_size(comment)
+    dims = re.search(r"((?:\[\d+\])+)\s*\(\d+\)\s*$", comment or "")
+    if size is None or not dims:
+        return None
+    count = 1
+    for dim in re.findall(r"\[(\d+)\]", dims.group(1)):
+        count *= int(dim)
+    return count, size
+
 
 def write_schema_arrays_header(
-    out_dir: Path, arrays: list[tuple[str, str, int, int]]
+    out_dir: Path, arrays: list[tuple[str, str, int, int, int]]
 ) -> int:
     """Emit FieldArrayId + FieldArrayTrait for every fixed inline array."""
     probe = max(
-        (count * FIELD_ARRAY_ELEMENT_SIZES[elem] for _, elem, count, _ in arrays),
+        (count * FIELD_ARRAY_WIRE_SIZES[elem] for _, elem, count, _, _ in arrays),
         default=0,
     )
     probe = max(probe, FIELD_ARRAY_PROBE_FLOOR)
@@ -6631,7 +6804,7 @@ def write_schema_arrays_header(
         "enum class FieldArrayId : uint32_t {",
     ]
     seen_array_hashes: dict[int, str] = {}
-    for ident, _, _, hval in arrays:
+    for ident, _, _, hval, _ in arrays:
         if hval in seen_array_hashes:
             raise SystemExit(
                 "FieldArrayId FNV-1a collision: "
@@ -6647,23 +6820,48 @@ def write_schema_arrays_header(
             "",
         ]
     )
-    for ident, elem, count, hval in arrays:
-        stride = FIELD_ARRAY_ELEMENT_SIZES[elem]
+    for ident, elem, count, hval, dump_bytes in arrays:
+        stride = FIELD_ARRAY_WIRE_SIZES[elem]
         is_char = "true" if elem == "char" else "false"
+        is_handle = "true" if elem == "Handle" else "false"
+        if count * stride != dump_bytes:
+            raise SystemExit(
+                f"field array {ident}: {count} x {stride} bytes != dump-declared "
+                f"{dump_bytes} bytes"
+            )
         lines.append(
             f"template <> struct FieldArrayTrait<FieldArrayId::{ident}> {{ "
             f"using Element = {elem}; "
             f"static constexpr uint32_t kCount = {count}; "
             f"static constexpr uint32_t kStride = {stride}; "
             f"static constexpr uint32_t kBytes = {count * stride}; "
+            f"static constexpr uint32_t kDumpBytes = {dump_bytes}; "
             f"static constexpr uint32_t kHash = 0x{hval:08X}u; "
             f"static constexpr bool kKnown = true; "
-            f"static constexpr bool kIsCharArray = {is_char}; }};"
+            f"static constexpr bool kIsCharArray = {is_char}; "
+            f"static constexpr bool kHandleWire = {is_handle}; }};"
         )
+        # Dump size pin: a stride/count drift (or a changed wire size table)
+        # breaks the build instead of silently reading the wrong element.
         lines.append(
-            f"static_assert(sizeof(FieldArrayTrait<FieldArrayId::{ident}>::Element)"
-            f" == FieldArrayTrait<FieldArrayId::{ident}>::kStride);"
+            f"static_assert(FieldArrayTrait<FieldArrayId::{ident}>::kCount * "
+            f"FieldArrayTrait<FieldArrayId::{ident}>::kStride == "
+            f"FieldArrayTrait<FieldArrayId::{ident}>::kDumpBytes,"
+            f' "field array size drifted from the dump");'
         )
+        if elem == "Handle":
+            lines.append(
+                f"static_assert(FieldArrayTrait<FieldArrayId::{ident}>::kStride == "
+                f"sizeof(CHandle) && "
+                f"sizeof(FieldArrayTrait<FieldArrayId::{ident}>::Element) == "
+                f"sizeof(Handle),"
+                f' "CHandle[N] must keep a 4-byte wire stride");'
+            )
+        else:
+            lines.append(
+                f"static_assert(sizeof(FieldArrayTrait<FieldArrayId::{ident}>::Element)"
+                f" == FieldArrayTrait<FieldArrayId::{ident}>::kStride);"
+            )
     lines.extend(["", "} // namespace dota::schema", ""])
     (out_dir / "schema_arrays.gen.hpp").write_text("\n".join(lines), encoding="utf-8")
     CODEGEN_STATS["field_array_emitted"] = len(arrays)
@@ -6740,7 +6938,7 @@ def write_schema_blobs_header(
 
 def write_schema_strings_header(
     out_dir: Path,
-    arrays: list[tuple[str, str, int, int]],
+    arrays: list[tuple[str, str, int, int, int]],
     resolved: list[tuple[str, int, str, str, str | None]],
     field_comment_hints: dict[str, Counter],
     blob_size_by_name: dict[str, dict[int, int]],
@@ -6762,7 +6960,7 @@ def write_schema_strings_header(
             return
         entries[hval] = (kind, "true" if inline else "false", cap, inline, name)
 
-    for ident, elem, count, hval in arrays:
+    for ident, elem, count, hval, _dump_bytes in arrays:
         if elem == "char":
             _add(hval, "CharArray", count, True, ident)
 
@@ -8638,9 +8836,9 @@ def main() -> None:
         f"  Protobufs:      {pb_msgs} messages ({pb_consts} field constants)"
     )
     if CODEGEN_STATS:
-        print("  Skipped schema inputs (no silent drops — counted here):")
+        print("  Skipped schema inputs (no silent drops - counted here):")
         for key in sorted(CODEGEN_STATS):
-            if key.startswith("skip_") or key.startswith("recipe_"):
+            if key.startswith(("skip_", "recipe_", "field_dump")):
                 print(f"    {key}: {CODEGEN_STATS[key]}")
 
 

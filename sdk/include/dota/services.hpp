@@ -807,7 +807,7 @@ namespace TinkerTuning {
     inline constexpr float kBlinkClamp          = 960.0f;
     inline constexpr float kBlinkTravelMin      = 400.0f;
 
-    inline constexpr float kTowerAttackRange    = 900.0f;
+    inline constexpr float kTowerAttackRange    = ::dota::map::kTowerAttackRange;
     inline constexpr float kTowerSafeMargin     = 100.0f;
     inline constexpr float kWalkDepthMax        = 1100.0f;
     inline constexpr float kT1DownLeash         = 3000.0f;

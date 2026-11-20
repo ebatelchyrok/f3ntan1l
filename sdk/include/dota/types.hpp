@@ -300,6 +300,26 @@ struct Vec3 {
 
 using Vector = Vec3;
 
+// ---------------------------------------------------------------------------
+// Canonical map geometry (single source of truth).
+//
+// Facades (query/prediction/map_aware/services) must not re-declare these
+// values: a live CNPC::GetAttackRange() always wins, and the constants below
+// are the documented fallback for reads that return 0 / are unavailable
+// (headless or mock paths). Changing a number here changes every consumer.
+// ---------------------------------------------------------------------------
+namespace map {
+
+// Team fountains (2D-extent reference points used for retreat/safe-spot math).
+inline constexpr Vector kRadiantFountain{-7000.0f, -6600.0f, 384.0f};
+inline constexpr Vector kDireFountain{7000.0f, 6400.0f, 384.0f};
+
+// Fallback tower attack range. Matches the radius the last-hit/aggro
+// prediction already assumes, so tower-relative decisions agree everywhere.
+inline constexpr float kTowerAttackRange = 900.0f;
+
+} // namespace map
+
 struct Vec4 {
   float x = 0.0f, y = 0.0f, z = 0.0f, w = 0.0f;
 };
@@ -369,6 +389,10 @@ struct Color {
   static constexpr Color AccentPink() noexcept { return {255, 85, 110, 230}; }
 };
 
+// Wire CHandle is 4 bytes (index:15 | serial:17); the SDK-facing Handle is
+// 8 bytes (index:15 | serial:32). Every schema read/write of a Handle field
+// must therefore go through CHandle, never through a raw sizeof(Handle) copy:
+// the engine only owns 4 bytes on the wire.
 struct CHandle {
   uint32_t value = 0xFFFFFFFFu;
   constexpr bool is_valid() const noexcept {
@@ -383,7 +407,19 @@ struct CHandle {
     return {(static_cast<uint64_t>(serial()) << 32) |
             static_cast<uint64_t>(index())};
   }
+  // Inverse of to_handle(). The wire keeps 17 serial bits, so a Handle whose
+  // serial exceeds that width is truncated to its low bits (real engine
+  // serials stay far below it); an invalid Handle maps to the null CHandle.
+  static constexpr CHandle FromHandle(Handle h) noexcept {
+    if (!h.IsValid())
+      return {};
+    return CHandle{static_cast<uint32_t>((h.Serial() & 0x1FFFFu) << 15) |
+                   (h.Index() & 0x7FFFu)};
+  }
 };
+
+static_assert(sizeof(CHandle) == 4, "wire CHandle must stay 4 bytes");
+static_assert(sizeof(Handle) == 8, "SDK Handle must stay 8 bytes");
 
 struct ViewMatrix {
   float m[4][4]{};

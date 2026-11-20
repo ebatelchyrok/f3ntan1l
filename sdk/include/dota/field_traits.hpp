@@ -80,6 +80,10 @@ template <FieldArrayId Id> struct FieldArrayTrait {
   static constexpr uint32_t kHash = 0;
   static constexpr bool kKnown = false;
   static constexpr bool kIsCharArray = false;
+  // True when Element is the 8-byte SDK Handle but the wire element is the
+  // 4-byte CHandle (CHandle[N] fixed arrays). Accessors then widen each wire
+  // element instead of copying sizeof(Element) bytes.
+  static constexpr bool kHandleWire = false;
 };
 
 template <FieldArrayId Id>

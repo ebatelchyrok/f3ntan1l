@@ -11,6 +11,7 @@
   "aliases": {
     "m_fAbilityChargeRestoreTimeRemaining": "ChargeRestoreRemaining",
     "m_iDayTimeVisionRange": "DayVision",
+    "night_vision": "ModifierNightVision",
     "m_iNightTimeVisionRange": "NightVision",
     "m_iProjectileSpeed": "ProjectileSpeedInt",
     "m_bIsWaitingToSpawn": "WaitingToSpawn",
