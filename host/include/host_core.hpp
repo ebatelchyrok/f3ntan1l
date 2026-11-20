@@ -159,6 +159,42 @@ bool ImGui_IsReady() noexcept;
 bool IsImGuiFrameActive() noexcept;
 bool IsImGuiThread() noexcept;
 bool IsImGuiMenuVisible() noexcept;
+void ImGui_SetMenuVisible(bool visible);
+void ImGui_ToggleMenuVisible();
+uint32_t ImGui_ToggleVk() noexcept;
+void ImGui_SetToggleVk(uint32_t vk);
+void ImGui_OnResize(int w, int h);
+void ImGui_OnDeviceLost();
+void ImGui_OnDeviceRestored();
+// Host-side notification queue (fixed cap, mutex-guarded). `level` matches
+// dota::UiNotifyLevel (0=info,1=ok,2=warn,3=error); toasts auto-expire after
+// ~5s and are drawn by RenderMenuImGui. Safe to call from any thread.
+void ImGui_Notify(uint8_t level, std::string_view text);
+struct ImGuiToast {
+  uint8_t level = 0;
+  float age_sec = 0.0f;
+  char text[192]{};
+};
+size_t ImGui_PullToasts(ImGuiToast *out, size_t max_count);
+void ImGui_DismissToasts();
+// Persistent menu layout (position/size/visible/tab/profile/toggle key).
+// POD blob; Storage-backed when a game root exists, in-memory otherwise, so
+// headless runs never touch the disk and never fail.
+struct ImGuiLayoutPod {
+  uint32_t magic = 0;
+  uint32_t version = 0;
+  float pos_x = 0.0f;
+  float pos_y = 0.0f;
+  float size_x = 0.0f;
+  float size_y = 0.0f;
+  int32_t tab = 0;
+  uint32_t toggle_vk = 0;
+  uint8_t visible = 1;
+  uint8_t reserved[3]{};
+  char profile[64]{};
+};
+void ImGuiLayout_Save(const ImGuiLayoutPod &pod);
+bool ImGuiLayout_Load(ImGuiLayoutPod &out);
 void ImGui_NewFrame();
 void ImGui_Render();
 // Returns 1 when the message was consumed by the menu, 0 otherwise.
@@ -288,6 +324,35 @@ void Ui_EndTable();
 void Ui_TableNextRow();
 void Ui_TableNextColumn();
 void Ui_TableSetupColumn(std::string_view label, uint32_t flags, float width);
+bool Ui_BeginMenuBar();
+void Ui_EndMenuBar();
+bool Ui_BeginMenu(std::string_view label, bool enabled);
+void Ui_EndMenu();
+dota::UiResponse Ui_MenuItem(std::string_view label, std::string_view shortcut,
+                             bool selected, bool enabled);
+dota::UiResponse Ui_Selectable(std::string_view label, bool *selected);
+dota::UiResponse Ui_RadioButton(std::string_view label, bool active);
+dota::UiResponse Ui_DragInt(std::string_view label, int32_t *value, float speed,
+                            int32_t min_v, int32_t max_v);
+dota::UiResponse Ui_DragFloat(std::string_view label, float *value, float speed,
+                              float min_v, float max_v);
+dota::UiResponse Ui_InputInt(std::string_view label, int32_t *value);
+dota::UiResponse Ui_InputFloat(std::string_view label, float *value);
+bool Ui_BeginListBox(std::string_view label, dota::Vec2 size);
+void Ui_EndListBox();
+bool Ui_BeginTabBar(std::string_view id);
+void Ui_EndTabBar();
+bool Ui_BeginTabItem(std::string_view label, bool *p_open);
+void Ui_EndTabItem();
+void Ui_TextWrapped(std::string_view text);
+void Ui_BulletText(std::string_view text);
+void Ui_LabelText(std::string_view label, std::string_view value);
+bool Ui_BeginTooltip();
+void Ui_EndTooltip();
+void Ui_SetTooltip(std::string_view text);
+dota::UiResponse Ui_InputTextMultiline(std::string_view label, char *out,
+                                       size_t cap, size_t *out_used);
+void Ui_SeparatorText(std::string_view label);
 
 } // namespace host_impl
 
@@ -320,6 +385,13 @@ FENTANYL_HOST_API int FentanylImGui_WndProc(void *hwnd, unsigned msg, size_t w,
                                             size_t l);
 FENTANYL_HOST_API void
 FentanylImGui_GetDrawStats(uint32_t *verts, uint32_t *idx, uint32_t *cmds);
+FENTANYL_HOST_API void FentanylImGui_SetVisible(bool visible);
+FENTANYL_HOST_API bool FentanylImGui_IsVisible();
+FENTANYL_HOST_API void FentanylImGui_Toggle();
+FENTANYL_HOST_API void FentanylImGui_OnResize(int w, int h);
+FENTANYL_HOST_API void FentanylImGui_OnDeviceLost();
+FENTANYL_HOST_API void FentanylImGui_OnDeviceRestored();
+FENTANYL_HOST_API void FentanylImGui_Notify(uint8_t level, const char *text);
 
 FENTANYL_HOST_API void FentanylMockReset();
 FENTANYL_HOST_API void FentanylMockSetTime(float game_time, float dota_time,

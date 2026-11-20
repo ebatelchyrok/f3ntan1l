@@ -732,6 +732,38 @@
   X(bool, Ui_WantCaptureKeyboard, ())                                          \
   X(void, Ui_PushId, (std::string_view id))                                    \
   X(void, Ui_PopId, ())                                                        \
+  X(bool, Ui_BeginMenuBar, ())                                                 \
+  X(void, Ui_EndMenuBar, ())                                                   \
+  X(bool, Ui_BeginMenu, (std::string_view label, bool enabled))                \
+  X(void, Ui_EndMenu, ())                                                      \
+  X(dota::UiResponse, Ui_MenuItem,                                             \
+    (std::string_view label, std::string_view shortcut, bool selected,         \
+     bool enabled))                                                            \
+  X(dota::UiResponse, Ui_Selectable, (std::string_view label, bool *selected)) \
+  X(dota::UiResponse, Ui_RadioButton, (std::string_view label, bool active))   \
+  X(dota::UiResponse, Ui_DragInt,                                              \
+    (std::string_view label, int32_t *value, float speed, int32_t min_v,       \
+     int32_t max_v))                                                           \
+  X(dota::UiResponse, Ui_DragFloat,                                            \
+    (std::string_view label, float *value, float speed, float min_v,           \
+     float max_v))                                                             \
+  X(dota::UiResponse, Ui_InputInt, (std::string_view label, int32_t *value))   \
+  X(dota::UiResponse, Ui_InputFloat, (std::string_view label, float *value))   \
+  X(bool, Ui_BeginListBox, (std::string_view label, dota::Vec2 size))          \
+  X(void, Ui_EndListBox, ())                                                   \
+  X(bool, Ui_BeginTabBar, (std::string_view id))                               \
+  X(void, Ui_EndTabBar, ())                                                    \
+  X(bool, Ui_BeginTabItem, (std::string_view label, bool *p_open))             \
+  X(void, Ui_EndTabItem, ())                                                   \
+  X(void, Ui_TextWrapped, (std::string_view text))                             \
+  X(void, Ui_BulletText, (std::string_view text))                              \
+  X(void, Ui_LabelText, (std::string_view label, std::string_view value))      \
+  X(bool, Ui_BeginTooltip, ())                                                 \
+  X(void, Ui_EndTooltip, ())                                                   \
+  X(void, Ui_SetTooltip, (std::string_view text))                              \
+  X(dota::UiResponse, Ui_InputTextMultiline,                                   \
+    (std::string_view label, char *out, size_t cap, size_t *out_used))         \
+  X(void, Ui_SeparatorText, (std::string_view label))                          \
   X(bool, Ui_BeginTable,                                                       \
     (std::string_view label, int32_t columns, uint32_t flags))                 \
   X(void, Ui_EndTable, ())                                                     \

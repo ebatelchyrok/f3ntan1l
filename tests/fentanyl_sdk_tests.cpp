@@ -76,6 +76,13 @@ struct HostBindings {
   int (*ImGuiWndProc)(void *hwnd, unsigned msg, size_t w, size_t l) = nullptr;
   void (*ImGuiGetDrawStats)(uint32_t *verts, uint32_t *idx,
                             uint32_t *cmds) = nullptr;
+  void (*ImGuiSetVisible)(bool visible) = nullptr;
+  bool (*ImGuiIsVisible)() = nullptr;
+  void (*ImGuiToggle)() = nullptr;
+  void (*ImGuiOnResize)(int w, int h) = nullptr;
+  void (*ImGuiOnDeviceLost)() = nullptr;
+  void (*ImGuiOnDeviceRestored)() = nullptr;
+  void (*ImGuiNotify)(uint8_t level, const char *text) = nullptr;
 };
 
 bool ContainsCi(std::string_view haystack, std::string_view needle) {
@@ -186,7 +193,17 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
          BindProc(h.module, "FentanylImGui_NewFrame", h.ImGuiNewFrame) &&
          BindProc(h.module, "FentanylImGui_Render", h.ImGuiRender) &&
          BindProc(h.module, "FentanylImGui_WndProc", h.ImGuiWndProc) &&
-         BindProc(h.module, "FentanylImGui_GetDrawStats", h.ImGuiGetDrawStats);
+         BindProc(h.module, "FentanylImGui_GetDrawStats",
+                  h.ImGuiGetDrawStats) &&
+         BindProc(h.module, "FentanylImGui_SetVisible", h.ImGuiSetVisible) &&
+         BindProc(h.module, "FentanylImGui_IsVisible", h.ImGuiIsVisible) &&
+         BindProc(h.module, "FentanylImGui_Toggle", h.ImGuiToggle) &&
+         BindProc(h.module, "FentanylImGui_OnResize", h.ImGuiOnResize) &&
+         BindProc(h.module, "FentanylImGui_OnDeviceLost",
+                  h.ImGuiOnDeviceLost) &&
+         BindProc(h.module, "FentanylImGui_OnDeviceRestored",
+                  h.ImGuiOnDeviceRestored) &&
+         BindProc(h.module, "FentanylImGui_Notify", h.ImGuiNotify);
 }
 
 struct TestPaths {
@@ -5166,6 +5183,285 @@ bool RunSuite20(const HostBindings &host,
   return true;
 }
 
+bool RunSuite24(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 24] ImGui persistent layout + extended widgets...\n");
+  CHECK(host.ImGuiInit && host.ImGuiShutdown && host.ImGuiIsReady &&
+        host.ImGuiNewFrame && host.ImGuiRender && host.ImGuiWndProc &&
+        host.ImGuiGetDrawStats && host.ImGuiSetVisible && host.ImGuiIsVisible &&
+        host.ImGuiToggle && host.ImGuiOnResize && host.ImGuiOnDeviceLost &&
+        host.ImGuiOnDeviceRestored && host.ImGuiNotify);
+  CHECK(api->Ui_BeginMenuBar && api->Ui_EndMenuBar && api->Ui_BeginMenu &&
+        api->Ui_EndMenu && api->Ui_MenuItem && api->Ui_Selectable &&
+        api->Ui_RadioButton && api->Ui_DragInt && api->Ui_DragFloat &&
+        api->Ui_InputInt && api->Ui_InputFloat && api->Ui_BeginListBox &&
+        api->Ui_EndListBox && api->Ui_BeginTabBar && api->Ui_EndTabBar &&
+        api->Ui_BeginTabItem && api->Ui_EndTabItem && api->Ui_TextWrapped &&
+        api->Ui_BulletText && api->Ui_LabelText && api->Ui_BeginTooltip &&
+        api->Ui_EndTooltip && api->Ui_SetTooltip &&
+        api->Ui_InputTextMultiline && api->Ui_SeparatorText);
+  CHECK(api->version == dota::detail::kCurrentApiVersion);
+  host.MockReset();
+
+  // Pre-Init: safe no-ops, exports decline gracefully.
+  CHECK(!host.ImGuiIsReady());
+  host.ImGuiSetVisible(true);
+  host.ImGuiToggle();
+  host.ImGuiOnResize(2560, 1440);
+  host.ImGuiOnResize(0, -1);
+  host.ImGuiOnDeviceLost();
+  host.ImGuiOnDeviceRestored();
+  host.ImGuiNotify(1, "pre-init");
+  host.ImGuiNotify(3, nullptr);
+  host.ImGuiNewFrame();
+  host.ImGuiRender();
+
+  // Init: default visible, toggle works both ways via API + WndProc.
+  CHECK(host.ImGuiInit(nullptr, nullptr));
+  CHECK(host.ImGuiIsReady());
+  CHECK(host.ImGuiIsVisible());
+  host.ImGuiSetVisible(false);
+  CHECK(!host.ImGuiIsVisible());
+  // Hidden menu never captures game input...
+  CHECK(!api->Ui_WantCaptureMouse());
+  CHECK(!api->Ui_WantCaptureKeyboard());
+  CHECK(host.ImGuiWndProc(nullptr, 0x0200, 0, 0) == 0);
+  // ...except the toggle key itself (default INSERT = 0x2D).
+  CHECK(host.ImGuiWndProc(nullptr, 0x0100, 0x2D, 0) == 1);
+  CHECK(host.ImGuiIsVisible());
+  host.ImGuiToggle();
+  CHECK(!host.ImGuiIsVisible());
+  host.ImGuiToggle();
+  CHECK(host.ImGuiIsVisible());
+
+  // Layout save/restore through the mock Storage layer (headless: in-memory,
+  // never touches the disk, never fails).
+  host.ImGuiSetVisible(false);
+  host.ImGuiShutdown(); // persists visible=false
+  CHECK(!host.ImGuiIsReady());
+  CHECK(host.ImGuiInit(nullptr, nullptr));
+  CHECK(!host.ImGuiIsVisible()); // restored
+  host.ImGuiSetVisible(true);
+
+  // Resize + device-lost/restore are headless no-ops that keep frames valid.
+  host.ImGuiOnResize(2560, 1440);
+  host.ImGuiOnDeviceLost();
+  host.ImGuiOnDeviceRestored();
+
+  // Outside a frame: new widgets are strict no-ops with default responses.
+  CHECK(!api->Ui_BeginMenuBar());
+  api->Ui_EndMenuBar();
+  CHECK(!api->Ui_BeginMenu("M", true));
+  api->Ui_EndMenu();
+  {
+    const UiResponse r = api->Ui_MenuItem("I", "Ctrl+I", false, true);
+    CHECK(!r.changed && !r.pressed);
+  }
+  {
+    const UiResponse r = api->Ui_Selectable("S", nullptr);
+    CHECK(!r.changed);
+    bool sel = true;
+    CHECK(!api->Ui_Selectable("S", &sel).changed);
+    CHECK(sel);
+  }
+  CHECK(!api->Ui_RadioButton("R", false).changed);
+  {
+    int32_t di = 5;
+    CHECK(!api->Ui_DragInt("D", nullptr, 1.0f, 0, 10).changed);
+    CHECK(!api->Ui_DragInt("D", &di, 1.0f, 0, 10).changed);
+    CHECK(di == 5);
+    float df = 0.5f;
+    CHECK(!api->Ui_DragFloat("D", nullptr, 0.1f, 0.0f, 1.0f).changed);
+    CHECK(!api->Ui_DragFloat("D", &df, 0.1f, 0.0f, 1.0f).changed);
+    int32_t ii = 7;
+    CHECK(!api->Ui_InputInt("I", nullptr).changed);
+    CHECK(!api->Ui_InputInt("I", &ii).changed);
+    CHECK(ii == 7);
+    float fi = 1.5f;
+    CHECK(!api->Ui_InputFloat("I", nullptr).changed);
+    CHECK(!api->Ui_InputFloat("I", &fi).changed);
+  }
+  CHECK(!api->Ui_BeginListBox("LB", Vec2{}));
+  api->Ui_EndListBox();
+  CHECK(!api->Ui_BeginTabBar("TB"));
+  api->Ui_EndTabBar();
+  {
+    bool open = true;
+    CHECK(!api->Ui_BeginTabItem("TI", &open));
+    CHECK(open);
+    CHECK(!api->Ui_BeginTabItem("TI", nullptr));
+  }
+  api->Ui_EndTabItem();
+  api->Ui_TextWrapped("");
+  api->Ui_TextWrapped("wrapped");
+  api->Ui_BulletText("bullet");
+  api->Ui_LabelText("k", "v");
+  CHECK(!api->Ui_BeginTooltip());
+  api->Ui_EndTooltip();
+  api->Ui_SetTooltip("tip");
+  {
+    char mbuf[32]{};
+    size_t used = 0;
+    CHECK(!api->Ui_InputTextMultiline("M", nullptr, 0, nullptr).changed);
+    CHECK(!api->Ui_InputTextMultiline("M", mbuf, sizeof(mbuf), &used).changed);
+  }
+  api->Ui_SeparatorText("sep");
+  // Facade RAII guards degrade to no-ops outside a frame.
+  {
+    dota::ui::MenuBar mb;
+    dota::ui::Menu mn{"M"};
+    dota::ui::TabBar tb{"TB"};
+    dota::ui::TabItem ti{"TI"};
+    dota::ui::ListBox lb{"LB"};
+    dota::ui::Tooltip tt;
+    (void)static_cast<bool>(mb);
+    (void)static_cast<bool>(mn);
+    (void)static_cast<bool>(tb);
+    (void)static_cast<bool>(ti);
+    (void)static_cast<bool>(lb);
+    (void)static_cast<bool>(tt);
+  }
+
+  // Menu tree with icon/tip meta for the renderer polish path.
+  const uint64_t tab = api->Menu_CreateTab("P24", "ImGui", "Main");
+  CHECK(tab != 0);
+  const uint64_t grp = api->Menu_CreateGroup(tab, "Controls");
+  CHECK(grp != 0);
+  bool bdef = false;
+  const uint64_t sw = api->Menu_CreateWidget(grp, 0, "Enable", &bdef);
+  CHECK(sw != 0);
+  api->Menu_SetWidgetMeta(sw, 0, "icon-glyph", true);
+  api->Menu_SetWidgetMeta(sw, 1, "author tip", true);
+  api->Menu_SetWidgetMeta(sw, 2, "", false);
+
+  // Notifications: queue, render toasts (cap 16, ring-overwrite, no block).
+  host.ImGuiNotify(0, "info toast");
+  host.ImGuiNotify(1, "ok toast");
+  host.ImGuiNotify(2, "warn toast");
+  host.ImGuiNotify(3, "error toast");
+  host.ImGuiNotify(9, "clamped level"); // >3 clamps to error
+  for (int i = 0; i < 20; ++i) {
+    char msg[32]{};
+    std::snprintf(msg, sizeof(msg), "overflow-%d", i);
+    host.ImGuiNotify(0, msg);
+  }
+
+  // In-frame: full new-widget walk + RAII pairing, then draw stats > 0.
+  host.ImGuiNewFrame();
+  {
+    bool open = true;
+    CHECK(api->Ui_BeginWindow("UiTest24", &open,
+                              static_cast<uint32_t>(UiWindowFlags::MenuBar)));
+    if (api->Ui_BeginMenuBar()) {
+      if (api->Ui_BeginMenu("File", true)) {
+        (void)api->Ui_MenuItem("Save", "Ctrl+S", false, true);
+        (void)api->Ui_MenuItem("Disabled", nullptr, false, false);
+        api->Ui_EndMenu();
+      }
+      if (api->Ui_BeginMenu("Empty", false)) {
+        api->Ui_EndMenu(); // unreachable, balanced by construction
+      }
+      api->Ui_EndMenuBar();
+    }
+    api->Ui_TextWrapped("wrapped body text for suite 24");
+    api->Ui_BulletText("bullet row");
+    api->Ui_LabelText("key", "value");
+    api->Ui_SeparatorText("section");
+    {
+      bool sel = false;
+      (void)api->Ui_Selectable("opt", &sel);
+      (void)api->Ui_Selectable("opt-null", nullptr);
+      (void)api->Ui_RadioButton("radio", true);
+      int32_t di = 3;
+      (void)api->Ui_DragInt("di", &di, 1.0f, 0, 10);
+      float df = 0.25f;
+      (void)api->Ui_DragFloat("df", &df, 0.05f, 0.0f, 1.0f);
+      int32_t ii = 9;
+      (void)api->Ui_InputInt("ii", &ii);
+      float fi = 2.0f;
+      (void)api->Ui_InputFloat("fi", &fi);
+      char mbuf[64]{};
+      size_t used = 0;
+      (void)api->Ui_InputTextMultiline("multi", mbuf, sizeof(mbuf), &used);
+    }
+    if (api->Ui_BeginListBox("lb", Vec2{0.0f, 40.0f})) {
+      for (int i = 0; i < 3; ++i) {
+        bool s = (i == 0);
+        (void)api->Ui_Selectable("row", &s);
+      }
+      api->Ui_EndListBox();
+    }
+    if (api->Ui_BeginTabBar("tabs24")) {
+      bool t1open = true;
+      if (api->Ui_BeginTabItem("T1", &t1open)) {
+        api->Ui_Text("t1 body");
+        api->Ui_EndTabItem();
+      }
+      if (api->Ui_BeginTabItem("T2", nullptr)) {
+        api->Ui_Text("t2 body");
+        api->Ui_EndTabItem();
+      }
+      api->Ui_EndTabBar();
+    }
+    if (api->Ui_BeginTooltip()) {
+      api->Ui_Text("tip body");
+      api->Ui_EndTooltip();
+    }
+    api->Ui_SetTooltip("hover tip");
+    // Facade RAII pairing on top of the ABI (nested, balanced).
+    {
+      dota::ui::Window w{"UiFacade24"};
+      CHECK(static_cast<bool>(w));
+      if (dota::ui::TabBar tb{"facade_tabs"}) {
+        if (dota::ui::TabItem ti{"ft1"}) {
+          dota::ui::TextWrapped("facade wrapped");
+          dota::ui::BulletText("facade bullet");
+          dota::ui::LabelText("fk", "fv");
+          dota::ui::SeparatorText("facade sep");
+          if (dota::ui::ListBox lb{"facade_lb"}) {
+            bool s = true;
+            (void)dota::ui::Selectable("r", s);
+          }
+          if (dota::ui::Tooltip tt{}) {
+            dota::ui::Text("tt body");
+          }
+        }
+      }
+      if (dota::ui::MenuBar mb{}) {
+        if (dota::ui::Menu m{"M"}) {
+          (void)dota::ui::MenuItem("I");
+        }
+      }
+    }
+    api->Ui_EndWindow();
+  }
+  host.Draw();
+  host.ImGuiRender();
+  {
+    uint32_t v = 0, i = 0, c = 0;
+    host.ImGuiGetDrawStats(&v, &i, &c);
+    CHECK(v > 0 && i > 0 && c > 0);
+  }
+  // Visible frame: capture queries must not crash.
+  (void)api->Ui_WantCaptureMouse();
+  (void)api->Ui_WantCaptureKeyboard();
+
+  host.ImGuiShutdown();
+  CHECK(!host.ImGuiIsReady());
+  host.ImGuiShutdown(); // double shutdown is a no-op
+
+  // Re-init keeps working and never drops an imgui.ini next to the test.
+  CHECK(host.ImGuiInit(nullptr, nullptr));
+  host.ImGuiNewFrame();
+  host.ImGuiRender();
+  host.ImGuiShutdown();
+  CHECK(!std::filesystem::exists("imgui.ini"));
+
+  dota::detail::CleanupMenuCallbacks();
+  std::printf("[Suite 24] PASSED\n");
+  return true;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -5222,6 +5518,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite18(host, api, paths.test_dll);
   ok = ok && RunSuite19(host, api);
   ok = ok && RunSuite20(host, api);
+  ok = ok && RunSuite24(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);
