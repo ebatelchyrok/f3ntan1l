@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <limits>
 #include <optional>
 #include <span>
@@ -24,6 +25,7 @@ struct HostBindings {
 
   const dota::detail::CoreApiTable *(*GetApiTable)() = nullptr;
   bool (*LoadPlugin)(const wchar_t *path) = nullptr;
+  bool (*LoadPluginManual)(const wchar_t *path) = nullptr;
   void (*UnloadAll)() = nullptr;
   void (*ShutdownHost)() = nullptr;
   void (*Tick)(uint32_t tick_count, float dt) = nullptr;
@@ -131,6 +133,7 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
 
   return BindProc(h.module, "FentanylGetApiTable", h.GetApiTable) &&
          BindProc(h.module, "FentanylLoadPlugin", h.LoadPlugin) &&
+         BindProc(h.module, "FentanylLoadPluginManual", h.LoadPluginManual) &&
          BindProc(h.module, "FentanylUnloadAll", h.UnloadAll) &&
          BindProc(h.module, "FentanylShutdownHost", h.ShutdownHost) &&
          BindProc(h.module, "FentanylTick", h.Tick) &&
@@ -1236,6 +1239,81 @@ bool RunSafeAutoFarmerLifecycle(const HostBindings &host,
   std::printf("[%s] PASSED (last-hit + rune pickup + tower de-aggro verified, "
               "quota=0 after unload)\n",
               label);
+  return true;
+}
+
+// ==================== SUITE 18: Manual-Map DLL Loader ====================
+// Same observable behavior as Suite 3 (Direct DLL) but through
+// FentanylLoadPluginManual: no LoadLibrary, no shadow copy. The CRT-linked
+// plugin runs on its own CRT heap, so the quota heap stays at zero.
+
+bool RunSuite18(const HostBindings &host,
+                const dota::detail::CoreApiTable *api,
+                const std::filesystem::path &plugin_path) {
+  std::printf("[Suite 18] Manual-map DLL loader...\n");
+  CHECK(host.LoadPluginManual != nullptr);
+
+  // First load: full lifecycle with behavior verification.
+  PopulateOmniMockWorld(host, 200.0f);
+  (void)PopAllOrders(host);
+  CHECK(host.LoadPluginManual(plugin_path.c_str()));
+
+  host.Tick(10, 0.033f);
+  host.Draw();
+
+  auto orders = PopAllOrders(host);
+  CHECK(HasOrder(orders, Enum::UnitOrder::PickUpRune));
+  CHECK(HasOrder(orders, Enum::UnitOrder::CastPosition));
+  CHECK(HasOrder(orders, Enum::UnitOrder::AttackTarget));
+
+  host.UnloadAll();
+  host.Tick(11, 0.033f);
+  host.Draw();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+
+  // Reload after unload: entry/OnLoad must work again on a fresh mapping.
+  PopulateOmniMockWorld(host, 200.0f);
+  (void)PopAllOrders(host);
+  CHECK(host.LoadPluginManual(plugin_path.c_str()));
+  host.Tick(12, 0.033f);
+  host.Draw();
+  auto orders2 = PopAllOrders(host);
+  CHECK(!orders2.empty());
+  host.UnloadAll();
+  host.Tick(13, 0.033f);
+  host.Draw();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+
+  // Negatives: bad path and truncated/MZ-garbage files must fail cleanly.
+  CHECK(!host.LoadPluginManual(L"Z:\\definitely\\not\\here\\nope.dll"));
+  std::filesystem::path bad =
+      std::filesystem::temp_directory_path() / "fentanyl_manualmap_bad.dll";
+  {
+    std::ofstream f(bad, std::ios::binary | std::ios::trunc);
+    CHECK(static_cast<bool>(f));
+    // Valid MZ + e_lfanew pointing past EOF: truncated PE.
+    std::vector<char> garbage(64, 0);
+    garbage[0] = 'M';
+    garbage[1] = 'Z';
+    garbage[0x3C] = 0x40; // e_lfanew = 0x40, NT headers out of bounds
+    f.write(garbage.data(), static_cast<std::streamsize>(garbage.size()));
+  }
+  CHECK(!host.LoadPluginManual(bad.c_str()));
+  std::error_code ec;
+  std::filesystem::remove(bad, ec);
+
+  // Host must still be fully functional after the failed loads.
+  PopulateOmniMockWorld(host, 200.0f);
+  (void)PopAllOrders(host);
+  CHECK(host.LoadPluginManual(plugin_path.c_str()));
+  host.Tick(14, 0.033f);
+  host.Draw();
+  CHECK(!PopAllOrders(host).empty());
+  host.UnloadAll();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+
+  std::printf("[Suite 18] PASSED (manual-map lifecycle + reload + negatives, "
+              "quota=0 after unload)\n");
   return true;
 }
 
@@ -4732,6 +4810,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite15(host, api);
   ok = ok && RunSuite16(host, api);
   ok = ok && RunSuite17(host, api);
+  ok = ok && RunSuite18(host, api, paths.test_dll);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

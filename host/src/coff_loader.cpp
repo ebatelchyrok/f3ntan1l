@@ -426,6 +426,7 @@ bool ModuleManager::LoadPlugin(const std::wstring& path) {
 
 void ModuleManager::UnloadAll() {
     std::lock_guard<std::mutex> lock(mtx_);
+    UnloadManualLocked();
     for (auto& m : coff_modules_) {
         CoffLoader::Unload(m);
     }
