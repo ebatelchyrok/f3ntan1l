@@ -24,6 +24,7 @@
 #include "dota/world_objects.hpp"
 #include "dota/prediction.hpp"
 #include "dota/engine_io.hpp"
+#include "dota/events.hpp"
 #include "dota/menu_and_callbacks.hpp"
 #include "fn/parallel.hpp"
 #include "fn/exec.hpp"
