@@ -2,6 +2,7 @@
 
 #include "dota/entities.hpp"
 #include "dota/generated/domain_ids.gen.hpp"
+#include "dota/generated/special_kinds.gen.hpp"
 #include "dota/units.hpp"
 
 namespace dota {
@@ -315,6 +316,19 @@ public:
       return static_cast<T>(raw);
   }
 };
+
+// Key-generic typed special-value read: exactly one canonical typed accessor
+// per SpecialKey is generated into every ability/item class, and this helper
+// reaches the same value without naming the class. The C++ type comes from
+// SpecialType<Key> (tools/gen_domain_sdk.py), so a stale dump fails at
+// compile time instead of silently returning float.
+namespace special {
+template <SpecialKey Key, typename ObjT>
+inline typename SpecialType<Key>::Type get(const ObjT &obj,
+                                           int32_t lvl = -1) noexcept {
+  return obj.template ReadSpecial<typename SpecialType<Key>::Type>(Key, lvl);
+}
+} // namespace special
 
 // ==================== Compile-time Safe Ability Cast Mixins
 // ====================

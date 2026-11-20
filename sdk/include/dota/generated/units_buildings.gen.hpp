@@ -127,6 +127,7 @@ class CreepNeutral : public CNPC {
 public:
     static constexpr UnitClassId kClassId = UnitClassId::CreepNeutral;
     using CNPC::CNPC;
+    uintptr_t DisplayName() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_sDisplayName); } // m_sDisplayName
 };
 class CreepSiege : public CNPC {
 public:
@@ -563,6 +564,8 @@ public:
     int32_t EncounterType() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nEncounterType); } // m_nEncounterType
     bool IsEliteEncounter() const noexcept { return ReadField<bool>(schema::FieldId::m_bIsEliteEncounter); } // m_bIsEliteEncounter
     bool IsAscensionLevelPicker() const noexcept { return ReadField<bool>(schema::FieldId::m_bIsAscensionLevelPicker); } // m_bIsAscensionLevelPicker
+    uintptr_t EncounterName() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_strEncounterName); } // m_strEncounterName
+    uintptr_t AscensionAbilities() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_strAscensionAbilities); } // m_strAscensionAbilities
     Handle Effigy() const noexcept { return ReadField<Handle>(schema::FieldId::m_hEffigy); } // m_hEffigy
     float Yaw() const noexcept { return ReadField<float>(schema::FieldId::m_flYaw); } // m_flYaw
     float StartTime() const noexcept { return ReadField<float>(schema::FieldId::m_flStartTime); } // m_flStartTime
@@ -594,6 +597,7 @@ public:
     int32_t HeroStatueStatusEffectIndex() const noexcept { return ReadField<int32_t>(schema::FieldId::m_iHeroStatueStatusEffectIndex); } // m_iHeroStatueStatusEffectIndex
     bool HeroStatue() const noexcept { return ReadField<bool>(schema::FieldId::m_bHeroStatue); } // m_bHeroStatue
     bool BattleCup() const noexcept { return ReadField<bool>(schema::FieldId::m_bBattleCup); } // m_bBattleCup
+    Color ParticleTintColor() const noexcept { return ReadField<Color>(schema::FieldId::m_ParticleTintColor); } // m_ParticleTintColor
     int32_t FoWTeam() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nFoWTeam); } // m_nFoWTeam
     int32_t AmbientFXIndex() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nAmbientFXIndex); } // m_nAmbientFXIndex
     int32_t TPFXIndex() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nTPFXIndex); } // m_nTPFXIndex
@@ -640,6 +644,7 @@ class Lantern : public CNPC {
 public:
     static constexpr UnitClassId kClassId = UnitClassId::Lantern;
     using CNPC::CNPC;
+    uintptr_t InteractAbilityName() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_szInteractAbilityName); } // m_szInteractAbilityName
     int32_t PreviewViewer() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nPreviewViewer); } // m_nPreviewViewer
     int32_t CurrentOwningTeam() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nCurrentOwningTeam); } // m_nCurrentOwningTeam
     int32_t CurrentActivity() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nCurrentActivity); } // m_nCurrentActivity
@@ -694,6 +699,7 @@ public:
     float TowerAggroDangerAmount() const noexcept { return ReadField<float>(schema::FieldId::m_fTowerAggroDangerAmount); } // m_fTowerAggroDangerAmount
     float ControlledUnitInRangeAmount() const noexcept { return ReadField<float>(schema::FieldId::m_flControlledUnitInRangeAmount); } // m_flControlledUnitInRangeAmount
     float ControlledUnitTargettedAmount() const noexcept { return ReadField<float>(schema::FieldId::m_flControlledUnitTargettedAmount); } // m_flControlledUnitTargettedAmount
+    uintptr_t AnticipationFXName() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_szAnticipationFXName); } // m_szAnticipationFXName
     Handle PrevTowerAttackTarget() const noexcept { return ReadField<Handle>(schema::FieldId::m_hPrevTowerAttackTarget); } // m_hPrevTowerAttackTarget
     Handle TowerAttackTarget() const noexcept { return ReadField<Handle>(schema::FieldId::m_hTowerAttackTarget); } // m_hTowerAttackTarget
     Handle TowerHighFiveTarget() const noexcept { return ReadField<Handle>(schema::FieldId::m_hTowerHighFiveTarget); } // m_hTowerHighFiveTarget
@@ -722,6 +728,8 @@ class WatchTower : public CNPC {
 public:
     static constexpr UnitClassId kClassId = UnitClassId::WatchTower;
     using CNPC::CNPC;
+    uintptr_t OutpostName() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_szOutpostName); } // m_szOutpostName
+    uintptr_t InteractAbilityName() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_szInteractAbilityName); } // m_szInteractAbilityName
     int32_t RangeFX() const noexcept { return ReadField<int32_t>(schema::FieldId::m_iRangeFX); } // m_iRangeFX
 };
 class XPFountain : public CNPC {

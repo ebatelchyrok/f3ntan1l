@@ -1000,6 +1000,25 @@ public:
   inline CTierToken AsTierToken() const noexcept;
 };
 
+// Snapshot of C_DOTA_BaseNPC::m_CurrentQueuedOrder (FIELD_BLOB, 64 bytes).
+// Field order mirrors server/CUnitOrders.hpp: opaque unit list, move
+// destination, issuer/sequence, order type, target/ability indices, flags.
+// Layout is verified by static_assert below and by the regen-time blob
+// surface check (tools/gen_domain_sdk.py BLOB_SURFACE_FIELDS).
+struct QueuedOrder {
+  uint8_t units_blob[24]{};          // m_nUnits (opaque engine unit list)
+  Vec3 target_pos{};                 // m_vPosition
+  int32_t issuer_player = -1;        // m_nIssuerPlayerIndex
+  int32_t sequence = 0;              // m_nOrderSequenceNumber
+  OrderType order = OrderType::None; // m_nOrderType
+  int32_t target_index = -1;  // m_nTargetIndex (entity index, not a Handle)
+  int32_t ability_index = -1; // m_nAbilityIndex (entity index, not a Handle)
+  uint32_t flags = 0;         // m_nFlags
+  uint32_t reserved_ = 0;
+};
+static_assert(sizeof(QueuedOrder) == 64,
+              "QueuedOrder must match the 64-byte m_CurrentQueuedOrder BLOB");
+
 class CNPC : public CEntity {
 public:
   using CEntity::CEntity;
@@ -1548,6 +1567,22 @@ public:
                     bool execute_fast = false) const noexcept {
     SubmitUnitOrder(OrderType::AttackTarget, target.Id(), {}, queue,
                     execute_fast, prio);
+  }
+
+  // Current attack target (C_DOTA_BaseNPC::m_hAttackTarget, typed FieldId).
+  // Server-only field: returns an empty Handle on client builds and whenever
+  // the host cannot serve it — never a stale target.
+  Handle AttackTarget() const noexcept {
+    static constexpr Hash32 kHash =
+        schema::FieldTrait<schema::FieldId::m_hAttackTarget>::kHash;
+    return ReadSchemaField<Handle>(kHash, Handle{});
+  }
+
+  // Current queued order overlay (m_CurrentQueuedOrder, 64-byte BLOB read
+  // into QueuedOrder). Server-only: zeroed overlay when unavailable.
+  QueuedOrder CurrentOrder() const noexcept {
+    return ReadSchemaField<QueuedOrder>(schema::blob::m_CurrentQueuedOrder,
+                                        QueuedOrder{});
   }
 
   void HoldPosition(bool queue = false) const noexcept {

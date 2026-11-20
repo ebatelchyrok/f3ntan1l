@@ -812,7 +812,7 @@ bool RunSuite2(const HostBindings &host,
   lsa.CastAt(WorldPos{420.0f, 0.0f, 128.0f});
 
   auto laguna = lina->LagunaBlade();
-  CHECK(laguna && laguna.Special_Damage() == 500_dmg);
+  CHECK(laguna && laguna.DamageValue() == 500_dmg);
   CHECK(laguna.DamageDelay() == 0.25_s);
   CNPC enemy_hero(Handle{s.enemy_hero});
   CHECK(laguna.CanCastOn(enemy_hero));

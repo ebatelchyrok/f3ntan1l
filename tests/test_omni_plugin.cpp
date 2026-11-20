@@ -220,7 +220,7 @@ public:
                                                     ? lina->LagunaBlade()
                                                     : me.GetAbility<abilities::LinaLagunaBlade>();
             if (laguna) {
-                Damage   ldmg = laguna.Special_Damage();
+                Damage   ldmg = laguna.DamageValue();
                 Duration dly  = laguna.DamageDelay();
                 (void)dly;
                 if (ldmg.IsPositive() && laguna.CanCastOn(*target_opt)) {

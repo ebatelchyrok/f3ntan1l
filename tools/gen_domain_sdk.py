@@ -136,7 +136,15 @@ def _vpk_candidates() -> tuple[Path, ...]:
     return tuple(candidates)
 
 
-SCHEMA_TYPE_MAP: dict[str, str] = {
+# Canonical Source 2 schema scalar -> SDK C++ type map. SINGLE source of truth:
+# both the per-class getters (parse_schema_fields) and the FieldTrait<ValueType>
+# registry (write_schema_fields_header, SCHEMA_FIELD_CPP_TYPES) resolve through
+# this table, so FieldTrait<Id>::ValueType and the generated getter return type
+# can never diverge again. Vec3 canonicalizes to WorldPos (layout-identical,
+# gameplay-facing); void* (strings, KV blobs, opaque pointers) reads as the
+# pointer value via uintptr_t. Anything not listed here is NOT silently
+# dropped: parse paths record it in the codegen skip counters (see main()).
+_CANONICAL_SCHEMA_CPP_TYPES: dict[str, str] = {
     "bool": "bool",
     "int8_t": "int8_t",
     "uint8_t": "uint8_t",
@@ -150,9 +158,17 @@ SCHEMA_TYPE_MAP: dict[str, str] = {
     "double": "double",
     "Vec2": "Vec2",
     "Vec3": "WorldPos",
+    "Vec4": "Vec4",
     "QAngle": "QAngle",
+    "Color": "Color",
     "CHandle": "Handle",
+    "void*": "uintptr_t",
 }
+
+# Legacy aliases kept for the two former divergent tables. Do not extend;
+# add new scalar types to _CANONICAL_SCHEMA_CPP_TYPES instead.
+SCHEMA_TYPE_MAP: dict[str, str] = _CANONICAL_SCHEMA_CPP_TYPES
+SCHEMA_FIELD_CPP_TYPES: dict[str, str] = _CANONICAL_SCHEMA_CPP_TYPES
 
 FIELD_PREFIXES: tuple[str, ...] = (
     "m_fl",
@@ -642,13 +658,23 @@ BLOB_CPP_TYPE_BY_SIZE: dict[int, str] = {
 }
 
 
+# Codegen skip accounting. Every schema input that does NOT become a typed
+# accessor is counted here instead of being silently dropped; main() prints
+# the totals so the report shows exactly what was skipped and why.
+CODEGEN_STATS: Counter = Counter()
+
+
 def parse_schema_fields(hpp_path: Path) -> list[SchemaFieldDef]:
     txt = hpp_path.read_text(encoding="utf-8", errors="ignore")
     out: list[SchemaFieldDef] = []
     seen_names: set[str] = set()
     for fname, ftype in re.findall(r"\bFIELD\((m_\w+),\s*([^)]+)\)", txt):
         mapped = SCHEMA_TYPE_MAP.get(ftype.strip())
-        if not mapped or fname in seen_names:
+        if fname in seen_names:
+            continue
+        if not mapped:
+            # No scalar mapping (arrays use FIELD_ARRAY, not FIELD) — count it.
+            CODEGEN_STATS[f"skip_field_unknown_type:{ftype.strip()}"] += 1
             continue
         seen_names.add(fname)
         out.append(SchemaFieldDef(raw_name=fname, cpp_type=mapped))
@@ -659,9 +685,15 @@ def parse_schema_fields(hpp_path: Path) -> list[SchemaFieldDef]:
             continue
         mapped = BLOB_CPP_TYPE_BY_SIZE.get(int(size))
         if not mapped:
+            # Genuinely irreducible without a field-specific overlay struct
+            # (e.g. 24-byte vectors-of-handles, 64-byte order blobs) — count it.
+            CODEGEN_STATS[f"skip_blob_size:{size}"] += 1
             continue
         seen_names.add(fname)
         out.append(SchemaFieldDef(raw_name=fname, cpp_type=mapped))
+    # Fixed arrays (FIELD_ARRAY) have no per-element typed reader yet — count it.
+    for _ in re.findall(r"\bFIELD_ARRAY\((m_\w+),\s*([^,)]+),", txt):
+        CODEGEN_STATS["skip_field_array"] += 1
     return out
 
 
@@ -841,19 +873,43 @@ SPECIAL_QUALIFIERS: set[str] = {
 }
 
 
+SPECIAL_BOOL_PREFIXES: set[str] = {
+    "has",
+    "is",
+    "applies",
+    "does",
+    "affects",
+    "can",
+}
+
+# Raw special keys pinned to float even though a generic rule would retype
+# them. Populate only with build-breaking or semantically disputed keys;
+# every entry must name the reason in a comment.
+SPECIAL_FORCE_FLOAT: set[str] = set()
+
+
 def infer_special_type(key_name: str) -> str:
     s = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", key_name)
     toks = [t for t in re.split(r"[^A-Za-z0-9]+", s.lower()) if t]
     if not toks:
         return "float"
     tset = set(toks)
-    if tset & SPECIAL_GENERIC_EXCLUDES:
+    if key_name in SPECIAL_FORCE_FLOAT:
         return "float"
+
+    # Predicate prefixes (has_/is_/applies_/does_/affects_/can_) are 0/1
+    # flags in npc data; ReadSpecial<bool> maps them without precision loss.
+    if toks[0] in SPECIAL_BOOL_PREFIXES:
+        return "bool"
 
     qual_tail = [t for t in toks if t not in SPECIAL_QUALIFIERS]
     qlast = qual_tail[-1] if qual_tail else toks[-1]
     qpair = tuple(qual_tail[-2:]) if len(qual_tail) >= 2 else ()
 
+    # Duration-headed keys are times even when they also mention armor,
+    # speed, count, chance, reduction, ... (those blanket excludes only
+    # apply to non-time-headed keys below). Checked BEFORE the generic
+    # excludes so e.g. armor_duration / movespeed_duration keep Duration.
     if qlast in SPECIAL_DURATION_NOUNS or qpair in SPECIAL_DURATION_PAIRS:
         if "regen" not in tset or qlast == "duration":
             return "Duration"
@@ -877,6 +933,9 @@ def infer_special_type(key_name: str) -> str:
         }
     ):
         return "Duration"
+
+    if tset & SPECIAL_GENERIC_EXCLUDES:
+        return "float"
 
     if qlast in SPECIAL_DISTANCE_NOUNS or key_name.lower() == "area_of_effect":
         return "Distance"
@@ -1035,19 +1094,63 @@ def emit_special_methods(
     used: set[str],
     indent: str = "    ",
     base_reserved: set[str] = ABILITY_BASE_RESERVED,
+    canonical_by_key: dict[str, tuple[str, str]] | None = None,
 ) -> list[str]:
+    """Emit exactly one canonical typed accessor per SpecialKey in the class.
+
+    canonical_by_key maps SpecialKey enum member -> (name, rtype) for
+    hand-written canonicals (CANONICAL_ITEMS / hero headers). Generated
+    duplicates of an already-canonical key, and every legacy Special_*
+    fallback name, are emitted as [[deprecated]] aliases with the legacy
+    name, type and body so existing call sites keep compiling and behaving
+    identically. Use special::get<Key>(obj, lvl) for the key-generic path.
+    """
     lines: list[str] = []
+    key_to_canon: dict[str, tuple[str, str]] = dict(canonical_by_key or {})
+    # Shadow set reproducing the legacy naming 1:1 so each historical
+    # Special_* name survives as a deprecated alias.
+    old_used: set[str] = set(used)
     for sp in sp_keys:
         enum_member = sp_str_to_enum.get(sp)
         if not enum_member:
             continue
-        cand = to_pascal(sp) or ("Special_" + sanitize_ident(sp))
-        mname = pick_unique_method(cand, "Special_", base_reserved, used, sp)
         rtype = infer_special_type(sp)
+        cand = to_pascal(sp) or ("Special_" + sanitize_ident(sp))
+        old_name = pick_unique_method(cand, "Special_", base_reserved, old_used, sp)
+        if enum_member in key_to_canon:
+            canon_name, _ = key_to_canon[enum_member]
+            if old_name != canon_name:
+                lines.append(
+                    f"{indent}[[deprecated(\"Use {canon_name}()\")]] {rtype} {old_name}(int32_t lvl = -1) const noexcept "
+                    f"{{ return ReadSpecial<{rtype}>(SpecialKey::{enum_member}, lvl); }}"
+                )
+                CODEGEN_STATS["special_deprecated_alias"] += 1
+            else:
+                CODEGEN_STATS["special_canonical_unchanged"] += 1
+            continue
+        # Canonical name: deterministic Value-suffix on collision, never the
+        # ad-hoc Special_ prefix (no random/positional suffixes anywhere).
+        new_cand = cand
+        if (
+            new_cand in base_reserved
+            or new_cand in CPP_KEYWORDS_AND_MACROS
+            or new_cand in used
+            or (new_cand and new_cand[0].isdigit())
+        ):
+            new_cand = new_cand + "Value"
+        new_name = pick_unique_method(new_cand, "Special_", base_reserved, used, sp)
+        key_to_canon[enum_member] = (new_name, rtype)
         lines.append(
-            f"{indent}{rtype} {mname}(int32_t lvl = -1) const noexcept "
+            f"{indent}{rtype} {new_name}(int32_t lvl = -1) const noexcept "
             f"{{ return ReadSpecial<{rtype}>(SpecialKey::{enum_member}, lvl); }}"
         )
+        CODEGEN_STATS["special_canonical"] += 1
+        if old_name != new_name:
+            lines.append(
+                f"{indent}[[deprecated(\"Use {new_name}()\")]] {rtype} {old_name}(int32_t lvl = -1) const noexcept "
+                f"{{ return ReadSpecial<{rtype}>(SpecialKey::{enum_member}, lvl); }}"
+            )
+            CODEGEN_STATS["special_deprecated_alias"] += 1
     return lines
 
 
@@ -1322,14 +1425,21 @@ def resolve_dir(
 
 
 def _dota2dumped_candidates(repo_root: Path) -> tuple[Path, ...]:
-    return tuple(
-        p
-        for p in (
-            _env_path("FENTANYL_DOTA2DUMPED_DIR"),
-            repo_root / "dota2dumped-main" / "hpp",
-        )
-        if p is not None
-    )
+    cands: list[Path] = []
+    env_dir = _env_path("FENTANYL_DOTA2DUMPED_DIR")
+    if env_dir is not None:
+        # Accept both the repo root (hpp/interfaces.hpp inside) and the hpp
+        # directory itself as FENTANYL_DOTA2DUMPED_DIR.
+        if (env_dir / "interfaces.hpp").is_file():
+            cands.append(env_dir)
+        elif (env_dir / "hpp" / "interfaces.hpp").is_file():
+            cands.append(env_dir / "hpp")
+        else:
+            cands.append(env_dir)
+    local_hpp = repo_root / "dota2dumped-main" / "hpp"
+    if local_hpp not in cands:
+        cands.append(local_hpp)
+    return tuple(cands)
 
 
 def resolve_dump_dir(repo_root: Path, explicit: Path | None) -> Path | None:
@@ -1571,7 +1681,15 @@ class DiscoveryResult:
     item_specials: dict[str, list[str]] = field(default_factory=dict)
     item_behaviors: dict[str, set[str]] = field(default_factory=dict)
     # (result item iname) -> list of alternative component-name tuples.
-    item_recipes: list[tuple[str, list[tuple[str, ...]]]] = field(default_factory=list)
+    # Each alternative is (components, consumed_mask, recipe_cost): bit i of
+    # consumed_mask is set when components[i] carried the '*' suffix in
+    # ItemRequirements (consumed on combine); recipe_cost is the ItemCost of
+    # the item_recipe_* block itself (gold paid to the recipe, 0 when absent).
+    item_recipes: list[tuple[str, list[tuple[tuple[str, ...], int]], int]] = field(
+        default_factory=list
+    )
+    # Neutral tiers observed in VPK items.txt (item_tierN_token TokenTier).
+    neutral_tiers: set[int] = field(default_factory=set)
 
     extra_heroes: list[tuple[str, str]] = field(default_factory=list)
     hero_fields: dict[str, list[SchemaFieldDef]] = field(default_factory=dict)
@@ -2073,8 +2191,9 @@ def discover_sources(
             register_special(sp)
 
         # Build recipe (component) graph from ItemRequirements. Each key under
-        # ItemRequirements is an alternative build path; components prefixed
-        # with '*' are consumed on combine.
+        # ItemRequirements is an alternative build path; components suffixed
+        # with '*' are consumed on combine. The block itself is the
+        # item_recipe_* item, so its ItemCost is the recipe price.
         req = block.get("ItemRequirements")
         result_iname = block.get("ItemResult")
         if (
@@ -2083,17 +2202,28 @@ def discover_sources(
             and result_iname.startswith("item_")
             and not result_iname.startswith("item_recipe_")
         ):
-            alts: list[tuple[str, ...]] = []
+            try:
+                recipe_cost = int(str(block.get("ItemCost", 0)))
+            except (TypeError, ValueError):
+                recipe_cost = 0
+            alts: list[tuple[tuple[str, ...], int]] = []
             for _, alt in sorted(req.items()):
                 if not isinstance(alt, str) or not alt.strip():
                     continue
-                comps = tuple(
-                    p.strip().rstrip("*") for p in alt.split(";") if p.strip()
-                )
+                comps: list[str] = []
+                mask = 0
+                for p in (part.strip() for part in alt.split(";")):
+                    if not p:
+                        continue
+                    if p.endswith("*"):
+                        mask |= 1 << len(comps)
+                        p = p[:-1].strip()
+                    if p:
+                        comps.append(p)
                 if comps:
-                    alts.append(comps)
+                    alts.append((tuple(comps), mask))
             if alts:
-                res.item_recipes.append((result_iname, alts))
+                res.item_recipes.append((result_iname, alts, recipe_cost))
 
         target_keys = {cls.lower(), short, iname.lower()}
         if short in canon_item_aliases:
@@ -2115,6 +2245,16 @@ def discover_sources(
             known_item_names.add(iname)
             known_item_cls_lower.add(cls.lower())
             res.extra_items.append((cls, iname))
+
+        # Neutral-tier tokens carry the only VPK-side tier signal (TokenTier).
+        if iname.startswith("item_tier") and iname.endswith("_token"):
+            tok = block.get("TokenTier")
+            try:
+                tier_val = int(str(tok))
+            except (TypeError, ValueError):
+                tier_val = -1
+            if 0 <= tier_val <= 5:
+                res.neutral_tiers.add(tier_val)
 
     for aname, block in sorted(abs_kv.items()):
         if aname in ("ability_base", "Version"):
@@ -2195,7 +2335,48 @@ def discover_sources(
     return res
 
 
-def write_domain_ids(out_dir: Path, disc: DiscoveryResult) -> None:
+def parse_dotadamage_flags(dump_dir: Path | None) -> list[tuple[str, int]]:
+    """Damage flag constants from the dump (server/_enums.hpp DOTADamageFlag_t).
+
+    Returns [(FLAG_SUFFIX, value)] with explicit values; empty when the dump
+    has no such enum — callers must not fabricate flags in that case.
+    """
+    if not dump_dir:
+        return []
+    base = (
+        (dump_dir / "internal-sdk")
+        if (dump_dir / "internal-sdk").is_dir()
+        else dump_dir
+    )
+    out: list[tuple[str, int]] = []
+    for sub in ("server", "client"):
+        fp = base / sub / "_enums.hpp"
+        if not fp.is_file():
+            continue
+        txt = fp.read_text(encoding="utf-8", errors="ignore")
+        m = re.search(
+            r"enum class DOTADamageFlag_t\s*:[^{]*\{(.*?)\};", txt, re.S
+        )
+        if not m:
+            continue
+        for name, val in re.findall(
+            r"DOTA_DAMAGE_FLAG_([A-Za-z0-9_]+)\s*=\s*(-?\d+)", m.group(1)
+        ):
+            out.append((name, int(val)))
+        if out:
+            break
+    seen: set[tuple[str, int]] = set()
+    uniq: list[tuple[str, int]] = []
+    for n, v in out:
+        if (n, v) not in seen:
+            seen.add((n, v))
+            uniq.append((n, v))
+    return uniq
+
+
+def write_domain_ids(
+    out_dir: Path, disc: DiscoveryResult, dump_dir: Path | None = None
+) -> dict[str, object]:
     lines = [
         "#pragma once",
         "",
@@ -2306,10 +2487,232 @@ def write_domain_ids(out_dir: Path, disc: DiscoveryResult) -> None:
             continue
         seen_btn_enum.add(k.lower())
         lines.append(f"    {k} = 0x{fnv1a_32(k):08X}u,")
-    lines.extend(["};", "", "} // namespace dota", ""])
+    lines.extend(["};", ""])
+
+    # ---- FacetId: every selectable hero facet from VPK heroes (Facets blocks).
+    # Value = FNV-1a32(facet_name), matching db::HeroFacetSpec::name_hash.
+    facet_names = sorted(
+        {
+            f
+            for hb in disc.hero_raw.values()
+            if isinstance(hb.get("Facets"), dict)
+            for f in hb["Facets"]
+            if isinstance(f, str)
+        }
+    )
+    lines.extend(["enum class FacetId : uint32_t {"])
+    seen_facet: set[str] = set()
+    for fn in facet_names:
+        ident = sanitize_ident(to_pascal(fn)) or "Facet"
+        if ident in CPP_KEYWORDS_AND_MACROS:
+            ident += "_"
+        base, idx = ident, 2
+        while ident.lower() in seen_facet:
+            ident = f"{base}_{idx}"
+            idx += 1
+        seen_facet.add(ident.lower())
+        lines.append(f"    {ident} = 0x{fnv1a_32(fn):08X}u,")
+    lines.extend(["};", ""])
+
+    # ---- TalentSlot: Ability10..Ability17 slots in hero blocks (level 10/15/
+    # 20/25 picks, two per level). The dump only guarantees the ordered list,
+    # so slots stay positional — no left/right claims are fabricated.
+    talent_heroes = sum(
+        1
+        for hb in disc.hero_raw.values()
+        if any(
+            isinstance(hb.get(f"Ability{i}"), str)
+            and hb.get(f"Ability{i}") != "generic_hidden"
+            for i in range(10, 18)
+        )
+    )
+    lines.extend(
+        [
+            "enum class TalentSlot : uint8_t {",
+            *[
+                f"    Slot{i} = {i},  // hero block Ability{10 + i}"
+                for i in range(8)
+            ],
+            "};",
+            "",
+        ]
+    )
+
+    # ---- NeutralTier: TokenTier values from VPK item_tierN_token blocks.
+    # None=0 plus every tier actually observed (expected 1..5).
+    lines.extend(
+        [
+            "enum class NeutralTier : uint8_t {",
+            "    None = 0,",
+            *[
+                f"    Tier{t} = {t},"
+                for t in sorted(disc.neutral_tiers)
+                if 1 <= t <= 5
+            ],
+            "};",
+            "",
+        ]
+    )
+
+    # ---- DamageFlags: explicit values from the dump (DOTADamageFlag_t).
+    # Omitted entirely when the dump has no such enum — never fabricated.
+    dmg_flags = parse_dotadamage_flags(dump_dir)
+    if dmg_flags:
+        lines.extend(["enum class DamageFlags : int32_t {"])
+        seen_dmg: set[str] = set()
+        for suffix, val in dmg_flags:
+            ident = sanitize_ident(to_pascal(suffix.lower())) or "Flag"
+            if ident in CPP_KEYWORDS_AND_MACROS:
+                ident += "_"
+            base, idx = ident, 2
+            while ident.lower() in seen_dmg:
+                ident = f"{base}_{idx}"
+                idx += 1
+            seen_dmg.add(ident.lower())
+            lines.append(f"    {ident} = {val},")
+        lines.extend(
+            [
+                "};",
+                "",
+                "constexpr DamageFlags operator|(DamageFlags a, DamageFlags b) noexcept {",
+                "    using U = int32_t;",
+                "    return static_cast<DamageFlags>(static_cast<U>(a) | static_cast<U>(b));",
+                "}",
+                "constexpr DamageFlags operator&(DamageFlags a, DamageFlags b) noexcept {",
+                "    using U = int32_t;",
+                "    return static_cast<DamageFlags>(static_cast<U>(a) & static_cast<U>(b));",
+                "}",
+                "constexpr bool HasDamageFlag(DamageFlags v, DamageFlags f) noexcept {",
+                "    using U = int32_t;",
+                "    return (static_cast<U>(v) & static_cast<U>(f)) != 0;",
+                "}",
+                "",
+            ]
+        )
+
+    # ---- SingletonId: engine singletons resolved via GameRules_GetSingleton.
+    # Numeric hashes only (generated, no runtime strings in COFF modules).
+    lines.extend(
+        [
+            "namespace SingletonId {",
+            *[
+                f"inline constexpr uint32_t {label} = 0x{fnv1a_32(name):08X}u; // \"{name}\""
+                for label, name in (
+                    ("GameRules", "C_DOTAGamerules"),
+                    ("PlayerResource", "C_DOTA_PlayerResource"),
+                    ("LocalPlayerController", "C_DOTAPlayerController"),
+                    ("LocalHero", "LocalHero"),
+                    ("TempestDouble", "TempestDouble"),
+                )
+            ],
+            "} // namespace SingletonId",
+            "",
+        ]
+    )
+
+    # ---- SpecialKind table + SpecialType alias live in their own generated
+    # header (write_special_kinds_header): they need the strong value types
+    # from dota/units.hpp, while this file must stay dependency-free.
+    lines.extend(["", "} // namespace dota", ""])
 
     (out_dir / "domain_ids.gen.hpp").write_text("\n".join(lines), encoding="utf-8")
+    return {
+        "facets": len(facet_names),
+        "talent_heroes": talent_heroes,
+        "neutral_tiers": sorted(disc.neutral_tiers),
+        "damage_flags": len(dmg_flags),
+    }
 
+
+def write_special_kinds_header(out_dir: Path, disc: DiscoveryResult) -> int:
+    """Compile-time SpecialKey -> C++ value type used by special::get<Key>.
+
+    SpecialKey contains intentional aliases sharing one hash, so the trait is
+    a sorted (hash, kind) data table with one tiny kind->type mapper instead
+    of one explicit specialization per key. Keeps per-TU parse cost flat.
+    """
+    kind_member = {
+        "float": "Float",
+        "bool": "Bool",
+        "Duration": "Duration",
+        "Distance": "Distance",
+        "Damage": "Damage",
+        "Mana": "Mana",
+        "Health": "Health",
+    }
+    kind_rows: dict[int, str] = {}
+    for _, kstr in disc.special_keys:
+        kind_rows.setdefault(
+            fnv1a_32(kstr),
+            f"SpecialValueKind::{kind_member[infer_special_type(kstr)]}",
+        )
+    lines = [
+        "#pragma once",
+        "",
+        "// Auto-generated by tools/gen_domain_sdk.py - SpecialKey value-type table.",
+        "",
+        '#include "dota/generated/domain_ids.gen.hpp"',
+        '#include "dota/units.hpp"',
+        "#include <cstddef>",
+        "#include <cstdint>",
+        "",
+        "namespace dota {",
+        "",
+        "enum class SpecialValueKind : uint8_t {",
+        "    Float = 0,",
+        "    Bool,",
+        "    Duration,",
+        "    Distance,",
+        "    Damage,",
+        "    Mana,",
+        "    Health,",
+        "};",
+        "",
+        "struct SpecialKindEntry {",
+        "    uint32_t hash;",
+        "    SpecialValueKind kind;",
+        "};",
+        "",
+        "inline constexpr SpecialKindEntry kSpecialKinds[] = {",
+    ]
+    for hval in sorted(kind_rows):
+        lines.append(f"    {{0x{hval:08X}u, {kind_rows[hval]}}},")
+    lines.extend(
+        [
+            "};",
+            "",
+            "constexpr SpecialValueKind FindSpecialKind(uint32_t h) noexcept {",
+            "    size_t lo = 0;",
+            "    size_t hi = sizeof(kSpecialKinds) / sizeof(kSpecialKinds[0]);",
+            "    while (lo < hi) {",
+            "        size_t mid = lo + ((hi - lo) >> 1);",
+            "        uint32_t k = kSpecialKinds[mid].hash;",
+            "        if (k < h) lo = mid + 1;",
+            "        else if (k > h) hi = mid;",
+            "        else return kSpecialKinds[mid].kind;",
+            "    }",
+            "    return SpecialValueKind::Float;",
+            "}",
+            "",
+            "template <SpecialValueKind K>",
+            "struct SpecialKindType {};",
+            "template <> struct SpecialKindType<SpecialValueKind::Float> { using Type = float; };",
+            "template <> struct SpecialKindType<SpecialValueKind::Bool> { using Type = bool; };",
+            "template <> struct SpecialKindType<SpecialValueKind::Duration> { using Type = Duration; };",
+            "template <> struct SpecialKindType<SpecialValueKind::Distance> { using Type = Distance; };",
+            "template <> struct SpecialKindType<SpecialValueKind::Damage> { using Type = Damage; };",
+            "template <> struct SpecialKindType<SpecialValueKind::Mana> { using Type = Mana; };",
+            "template <> struct SpecialKindType<SpecialValueKind::Health> { using Type = Health; };",
+            "",
+            "template <SpecialKey Key>",
+            "using SpecialType = typename SpecialKindType<FindSpecialKind(static_cast<uint32_t>(Key))>::Type;",
+            "",
+            "} // namespace dota",
+            "",
+        ]
+    )
+    (out_dir / "special_kinds.gen.hpp").write_text("\n".join(lines), encoding="utf-8")
+    return len(kind_rows)
 
 def write_items_header(out_dir: Path, disc: DiscoveryResult) -> Counter:
     lines = [
@@ -2431,12 +2834,16 @@ def write_items_header(out_dir: Path, disc: DiscoveryResult) -> Counter:
                     seen_sp.add(sp)
                     sp_keys.append(sp)
         if sp_keys:
+            canon_seed: dict[str, tuple[str, str]] = {
+                sp_enum: (mname, rtype) for mname, rtype, sp_enum in specials
+            }
             lines.extend(
                 emit_special_methods(
                     sp_keys,
                     disc.special_str_to_enum,
                     used_names,
                     base_reserved=ITEM_BASE_RESERVED,
+                    canonical_by_key=canon_seed,
                 )
             )
 
@@ -2659,7 +3066,14 @@ def write_hero_headers(out_dir: Path, disc: DiscoveryResult) -> int:
         )
         tinker_laser_extra.extend(
             emit_special_methods(
-                m.specials, disc.special_str_to_enum, tinker_laser_used
+                m.specials,
+                disc.special_str_to_enum,
+                tinker_laser_used,
+                canonical_by_key={
+                    "LaserDamage": ("LaserDamage", "float"),
+                    "DurationHero": ("BlindDuration", "Duration"),
+                    "RadiusExplosion": ("AoERadius", "Distance"),
+                },
             )
         )
 
@@ -2679,7 +3093,15 @@ def write_hero_headers(out_dir: Path, disc: DiscoveryResult) -> int:
         )
         tinker_march_extra.extend(
             emit_special_methods(
-                m.specials, disc.special_str_to_enum, tinker_march_used
+                m.specials,
+                disc.special_str_to_enum,
+                tinker_march_used,
+                canonical_by_key={
+                    "Radius": ("Radius", "Distance"),
+                    "SplashRadius": ("SplashRadius", "Distance"),
+                    "Damage": ("DamagePerRobot", "float"),
+                    "Duration": ("DurationTime", "Duration"),
+                },
             )
         )
 
@@ -2704,7 +3126,12 @@ def write_hero_headers(out_dir: Path, disc: DiscoveryResult) -> int:
             emit_schema_methods(m.schema_fields, ABILITY_BASE_RESERVED, tinker_tp_used)
         )
         tinker_tp_extra.extend(
-            emit_special_methods(m.specials, disc.special_str_to_enum, tinker_tp_used)
+            emit_special_methods(
+                m.specials,
+                disc.special_str_to_enum,
+                tinker_tp_used,
+                canonical_by_key={"OutpostRadius": ("OutpostRadius", "Distance")},
+            )
         )
 
     tinker_hero_used = {
@@ -2821,7 +3248,16 @@ def write_hero_headers(out_dir: Path, disc: DiscoveryResult) -> int:
             emit_schema_methods(m.schema_fields, ABILITY_BASE_RESERVED, arc_flux_used)
         )
         arc_flux_extra.extend(
-            emit_special_methods(m.specials, disc.special_str_to_enum, arc_flux_used)
+            emit_special_methods(
+                m.specials,
+                disc.special_str_to_enum,
+                arc_flux_used,
+                canonical_by_key={
+                    "FluxDuration": ("FluxDuration", "Duration"),
+                    "FluxDamagePerSecond": ("DamagePerSecond", "Damage"),
+                    "FluxSearchRadius": ("SearchRadius", "Distance"),
+                },
+            )
         )
 
     arc_field_used = {
@@ -2836,7 +3272,16 @@ def write_hero_headers(out_dir: Path, disc: DiscoveryResult) -> int:
             emit_schema_methods(m.schema_fields, ABILITY_BASE_RESERVED, arc_field_used)
         )
         arc_field_extra.extend(
-            emit_special_methods(m.specials, disc.special_str_to_enum, arc_field_used)
+            emit_special_methods(
+                m.specials,
+                disc.special_str_to_enum,
+                arc_field_used,
+                canonical_by_key={
+                    "Radius": ("Radius", "Distance"),
+                    "Duration": ("FieldDuration", "Duration"),
+                    "MagneticAttackSpeed": ("AttackSpeedBonus", "float"),
+                },
+            )
         )
 
     arc_spark_used = {
@@ -2851,7 +3296,16 @@ def write_hero_headers(out_dir: Path, disc: DiscoveryResult) -> int:
             emit_schema_methods(m.schema_fields, ABILITY_BASE_RESERVED, arc_spark_used)
         )
         arc_spark_extra.extend(
-            emit_special_methods(m.specials, disc.special_str_to_enum, arc_spark_used)
+            emit_special_methods(
+                m.specials,
+                disc.special_str_to_enum,
+                arc_spark_used,
+                canonical_by_key={
+                    "SparkDamage": ("SparkDamage", "Damage"),
+                    "SparkRadius": ("SearchRadius", "Distance"),
+                    "SparkActivationDelay": ("ActivationDelay", "Duration"),
+                },
+            )
         )
 
     arc_tempest_used = {"ArcWardenTempestDouble", "CloneDuration"}
@@ -2863,7 +3317,12 @@ def write_hero_headers(out_dir: Path, disc: DiscoveryResult) -> int:
             )
         )
         arc_tempest_extra.extend(
-            emit_special_methods(m.specials, disc.special_str_to_enum, arc_tempest_used)
+            emit_special_methods(
+                m.specials,
+                disc.special_str_to_enum,
+                arc_tempest_used,
+                canonical_by_key={"TempestDuration": ("CloneDuration", "Duration")},
+            )
         )
 
     arc_hero_used = {
@@ -3134,26 +3593,9 @@ CORE_SCHEMA_STRUCT_STEMS: set[str] = {
     "C_DOTA_BaseNPC_Tower",
 }
 
-SCHEMA_FIELD_CPP_TYPES: dict[str, str] = {
-    "bool": "bool",
-    "int8_t": "int8_t",
-    "uint8_t": "uint8_t",
-    "int16_t": "int16_t",
-    "uint16_t": "uint16_t",
-    "int32_t": "int32_t",
-    "uint32_t": "uint32_t",
-    "int64_t": "int64_t",
-    "uint64_t": "uint64_t",
-    "float": "float",
-    "double": "double",
-    "Vec2": "Vec2",
-    "Vec3": "Vec3",
-    "Vec4": "Vec4",
-    "QAngle": "QAngle",
-    "Color": "Color",
-    "CHandle": "Handle",
-    "void*": "uintptr_t",
-}
+SCHEMA_FIELD_CPP_TYPES: dict[str, str] = _CANONICAL_SCHEMA_CPP_TYPES
+# NOTE: the second historical copy of this table (near
+# CORE_SCHEMA_STRUCT_STEMS) was removed; there is exactly one definition now.
 
 CPP_KEYWORDS_AND_WIN_MACROS: set[str] = {
     "alignas",
@@ -4672,12 +5114,24 @@ def write_schema_fields_header(
 
     field_candidates: dict[str, dict[tuple[int, str], int]] = {}
     first_seen_order: dict[str, dict[str, int]] = {}
+    # Opaque BLOB fields without a scalar mapping: name -> {size -> count}.
+    blob_size_by_name: dict[str, dict[int, int]] = {}
     order_seq = 0
 
     for root in roots:
-        for p in sorted(
+        struct_files = sorted(
             root.glob("*/structs/*.hpp"), key=lambda x: (_schema_struct_tier(x), str(x))
-        ):
+        )
+        # Root-level headers (client/*.hpp, server/*.hpp) carry server-only
+        # fields (e.g. C_DOTA_BaseNPC::m_hAttackTarget, m_CurrentQueuedOrder)
+        # absent from structs/. Tiered below structs, so same-name conflicts
+        # keep resolving to the structs copy; only genuinely new names are
+        # added. Additive by construction.
+        root_files = sorted(
+            [p for sub in ("client", "server") for p in (root / sub).glob("*.hpp")],
+            key=lambda x: (_schema_struct_tier(x), str(x)),
+        )
+        for p in struct_files + root_files:
             tier = _schema_struct_tier(p)
             txt = p.read_text(encoding="utf-8", errors="ignore")
 
@@ -4697,6 +5151,7 @@ def write_schema_fields_header(
                 raw_ty = m.group(2).strip()
                 cpp_ty = SCHEMA_FIELD_CPP_TYPES.get(raw_ty)
                 if not cpp_ty:
+                    CODEGEN_STATS[f"skip_registry_unknown_type:{raw_ty}"] += 1
                     continue
                 _record_field(m.group(1), cpp_ty)
 
@@ -4709,8 +5164,19 @@ def write_schema_fields_header(
             ):
                 cpp_ty = BLOB_CPP_TYPE_BY_SIZE.get(int(m.group(2)))
                 if not cpp_ty:
+                    CODEGEN_STATS[f"skip_registry_blob_size:{m.group(2)}"] += 1
+                    blob_sizes = blob_size_by_name.setdefault(m.group(1), {})
+                    blob_sizes[int(m.group(2))] = (
+                        blob_sizes.get(int(m.group(2)), 0) + 1
+                    )
                     continue
                 _record_field(m.group(1), cpp_ty)
+
+            for _ in re.finditer(
+                r"\bFIELD_ARRAY\s*\(\s*[A-Za-z_][A-Za-z0-9_]*\s*,",
+                txt,
+            ):
+                CODEGEN_STATS["skip_registry_field_array"] += 1
 
     resolved: list[tuple[str, int, str]] = []
     used_enum_names: set[str] = set()
@@ -4762,8 +5228,36 @@ def write_schema_fields_header(
         )
     lines.extend(["", "} // namespace dota::schema", ""])
 
+    # Opaque fixed-size fields without a scalar FieldTrait: typed hash
+    # constants for explicit overlay-struct reads (e.g. QueuedOrder over
+    # m_CurrentQueuedOrder). Names already covered by FieldId are skipped.
+    resolved_names = {ident for ident, _, _ in resolved}
+    blob_entries: list[tuple[str, int, int]] = []
+    for fname in sorted(blob_size_by_name):
+        ident = schema_field_ident(fname)
+        if ident in resolved_names:
+            continue
+        size = max(blob_size_by_name[fname], key=lambda s: blob_size_by_name[fname][s])
+        blob_entries.append((ident, fnv1a_32(fname), size))
+    if blob_entries:
+        lines.extend(
+            [
+                "",
+                "namespace dota::schema::blob {",
+                "",
+                "// Opaque BLOB field hashes (no scalar FieldTrait). Read with an",
+                "// explicit overlay struct sized as annotated.",
+            ]
+        )
+        for ident, hval, size in blob_entries:
+            lines.append(
+                f"inline constexpr Hash32 {ident} = 0x{hval:08X}u; // BLOB size {size}"
+            )
+        lines.extend(["", "} // namespace dota::schema::blob", ""])
+
     (out_dir / "schema_fields.gen.hpp").write_text("\n".join(lines), encoding="utf-8")
     write_script_surface(out_dir, {ident for ident, _, _ in resolved})
+    write_blob_surface(out_dir, blob_size_by_name)
     return len(resolved)
 
 
@@ -4831,6 +5325,46 @@ def write_script_surface(out_dir: Path, field_names: set[str]) -> None:
         lines.append(f"static_assert(schema::FieldTrait<{alias}>::kKnown);")
     lines.extend(["", "} // namespace dota::fields", ""])
     (out_dir / "script_surface.gen.hpp").write_text("\n".join(lines), encoding="utf-8")
+
+
+# Opaque BLOB fields the static SDK surface reads via overlay structs.
+# A patch that renames one of these, or changes its size, fails regen here
+# instead of silently reading garbage at runtime. (alias, raw name, bytes)
+BLOB_SURFACE_FIELDS: list[tuple[str, str, int]] = [
+    ("CurrentQueuedOrder", "m_CurrentQueuedOrder", 64),
+]
+
+
+def write_blob_surface(
+    out_dir: Path, blob_size_by_name: dict[str, dict[int, int]]
+) -> None:
+    missing = [
+        f"{alias} ({raw}, {size}B)"
+        for alias, raw, size in BLOB_SURFACE_FIELDS
+        if size not in blob_size_by_name.get(raw, {})
+    ]
+    if missing:
+        raise SystemExit(
+            "blob surface lost schema fields after this dump: "
+            + ", ".join(missing)
+        )
+    lines = [
+        "#pragma once",
+        "",
+        "// Auto-generated by tools/gen_domain_sdk.py — opaque BLOB fields the static surface reads.",
+        "",
+        '#include "dota/generated/schema_fields.gen.hpp"',
+        "",
+        "namespace dota::blobs {",
+        "",
+    ]
+    for alias, raw, size in BLOB_SURFACE_FIELDS:
+        lines.append(f"// {size}B overlay struct (see CNPC::CurrentOrder).")
+        lines.append(
+            f"inline constexpr Hash32 k{alias} = schema::blob::{raw};"
+        )
+    lines.extend(["", "} // namespace dota::blobs", ""])
+    (out_dir / "blob_surface.gen.hpp").write_text("\n".join(lines), encoding="utf-8")
 
 
 def _num_first(v, default: float = 0.0) -> float:
@@ -4998,14 +5532,14 @@ def write_game_database_header(
 
     # Recipe graph: one row per alternative component set, sorted by result
     # hash so RecipesFor() can return a contiguous span.
-    recipe_rows: list[tuple[int, tuple[str, ...], str]] = []
+    recipe_rows: list[tuple[int, tuple[str, ...], str, int, int]] = []
     recipe_max_components = 4
-    for result_iname, alts in disc.item_recipes:
+    for result_iname, alts, recipe_cost in disc.item_recipes:
         rh = fnv1a_32(result_iname)
         result_enum = item_enum_map.get(rh)
         if not result_enum:
             continue
-        for comps in alts:
+        for comps, mask in alts:
             names: list[str] = []
             valid = True
             for comp in comps:
@@ -5017,8 +5551,11 @@ def write_game_database_header(
                 names.append(cname)
             if not valid or not names:
                 continue
+            if mask >= 1 << 16:
+                CODEGEN_STATS["recipe_consumed_mask_truncated"] += 1
+                mask &= 0xFFFF
             recipe_max_components = max(recipe_max_components, len(names))
-            recipe_rows.append((rh, tuple(names), result_enum))
+            recipe_rows.append((rh, tuple(names), result_enum, mask, recipe_cost))
     recipe_rows.sort(key=lambda row: (row[0], row[1]))
 
     # Hero talents (Ability10..17) and facets from raw VPK hero blocks.
@@ -5113,6 +5650,11 @@ def write_game_database_header(
         "    ItemId result{};",
         f"    ItemId components[{recipe_max_components}]{{}};",
         "    uint8_t component_count = 0;",
+        "    // Bit i set => components[i] carried '*' in ItemRequirements",
+        "    // (consumed on combine, e.g. the boots in Arcane Boots).",
+        "    uint16_t consumed_mask = 0;",
+        "    // ItemCost of the item_recipe_* item itself (gold paid upfront).",
+        "    uint16_t recipe_cost = 0;",
         "};",
         "",
         "// Level 10..25 talent choices (Ability10..17) for a hero.",
@@ -5251,11 +5793,11 @@ def write_game_database_header(
     lines.append(
         f"inline constexpr std::array<RecipeSpec, {len(recipe_rows)}> kRecipes = {{{{"
     )
-    for _, names, result_enum in recipe_rows:
+    for _, names, result_enum, mask, cost in recipe_rows:
         padded = [f"ItemId::{n}" for n in names]
         padded += ["ItemId{}"] * (recipe_max_components - len(names))
         comp_expr = ", ".join(padded)
-        lines.append(f"    {{ItemId::{result_enum}, {{{comp_expr}}}, {len(names)}}},")
+        lines.append(f"    {{ItemId::{result_enum}, {{{comp_expr}}}, {len(names)}, 0x{mask:04X}u, {cost}u}},")
     lines.extend(["}};", ""])
 
     # Emit kHeroTalents
@@ -5546,6 +6088,34 @@ def write_game_database_header(
             "    return s ? static_cast<int32_t>(s->cost) : 0;",
             "}",
             "",
+            "// Recipe gold paid upfront (ItemCost of the item_recipe_* item).",
+            "constexpr uint16_t RecipeCost(ItemId result) noexcept {",
+            "    for (const RecipeSpec& r : kRecipes)",
+            "        if (r.result == result) return r.recipe_cost;",
+            "    return 0;",
+            "}",
+            "",
+            "// Components of the first recipe alternative (lexicographically",
+            "// smallest); use RecipesFor() to enumerate all alternatives.",
+            "constexpr std::span<const ItemId> ComponentsOf(ItemId result) noexcept {",
+            "    for (const RecipeSpec& r : kRecipes)",
+            "        if (r.result == result) return {r.components, r.component_count};",
+            "    return {};",
+            "}",
+            "",
+            "// Cheapest full build price: recipe gold + cheapest alternative.",
+            "constexpr int32_t BuildCost(ItemId result) noexcept {",
+            "    int32_t best = -1;",
+            "    for (const RecipeSpec& r : kRecipes) {",
+            "        if (r.result != result) continue;",
+            "        int32_t total = static_cast<int32_t>(r.recipe_cost);",
+            "        for (uint8_t i = 0; i < r.component_count; ++i)",
+            "            total += ItemCost(r.components[i]);",
+            "        if (best < 0 || total < best) best = total;",
+            "    }",
+            "    return best < 0 ? 0 : best;",
+            "}",
+            "",
             "constexpr Enum::SaveKind ItemSaveKinds(ItemId id) noexcept {",
             "    const ItemSpec* s = FindItem(id);",
             "    return s ? s->save_kinds : Enum::SaveKind::None;",
@@ -5789,7 +6359,8 @@ def main() -> None:
     lua_lib_dir = resolve_lua_lib_dir(repo_root, args.lua_lib_dir)
     lua_db = parse_lua_game_dumps(lua_lib_dir)
     augment_discovery_from_lua(disc, lua_db)
-    write_domain_ids(out_dir, disc)
+    ids_stats = write_domain_ids(out_dir, disc, dump_dir)
+    kinds_count = write_special_kinds_header(out_dir, disc)
     sch_cnt = write_schema_fields_header(out_dir, repo_root, dump_dir)
     db_summary = write_game_database_header(out_dir, disc, lua_db)
     item_bases = write_items_header(out_dir, disc)
@@ -5805,7 +6376,15 @@ def main() -> None:
 
     print(
         f"Generated full-game Fentanyl domain SDK in {out_dir}:\n"
-        f"  SpecialKeys:    {len(disc.special_keys)}\n"
+        f"  SpecialKeys:    {len(disc.special_keys)} "
+        f"(canonical={CODEGEN_STATS['special_canonical']}, "
+        f"deprecated_aliases={CODEGEN_STATS['special_deprecated_alias']}, "
+        f"unchanged={CODEGEN_STATS['special_canonical_unchanged']})\n"
+        f"  SpecialKinds:   {kinds_count} hashed rows\n"
+        f"  New enums:      FacetId={ids_stats['facets']} "
+        f"(talent_heroes={ids_stats['talent_heroes']}), "
+        f"TalentSlot=8, NeutralTier={ids_stats['neutral_tiers']}, "
+        f"DamageFlags={ids_stats['damage_flags']}\n"
         f"  Items:          {len(CANONICAL_ITEMS) + len(disc.extra_items)} ({dict(item_bases)})\n"
         f"  Abilities:      {len(CANONICAL_ABILITIES) + len(disc.extra_abilities)} IDs, {ab_cls_cnt + 8} C++ classes ({dict(ab_bases)})\n"
         f"  Heroes:         {len(CANONICAL_HEROES) + len(disc.extra_heroes)} classes (+{hero_ab_cnt} hero->ability getters)\n"
@@ -5814,6 +6393,11 @@ def main() -> None:
         f"  Engine/Dumped:  {if_cnt} interfaces, {off_cnt} offsets, {btn_cnt} buttons\n"
         f"  Protobufs:      {pb_msgs} messages ({pb_consts} field constants)"
     )
+    if CODEGEN_STATS:
+        print("  Skipped schema inputs (no silent drops — counted here):")
+        for key in sorted(CODEGEN_STATS):
+            if key.startswith("skip_") or key.startswith("recipe_"):
+                print(f"    {key}: {CODEGEN_STATS[key]}")
 
 
 if __name__ == "__main__":

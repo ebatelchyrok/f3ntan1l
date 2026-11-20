@@ -1450,6 +1450,7 @@ class Terrorblade : public CHero {
 public:
     static constexpr HeroId kHeroId = HeroId::Terrorblade;
     using CHero::CHero;
+    uintptr_t ResponseCriteria() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_szResponseCriteria); } // m_szResponseCriteria
     uint32_t ArcanaColor() const noexcept { return ReadField<uint32_t>(schema::FieldId::m_nArcanaColor); } // m_nArcanaColor
     int32_t FXDeath() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nFXDeath); } // m_nFXDeath
     abilities::TerrorbladeConjureImage ConjureImage() const noexcept { return GetAbility<abilities::TerrorbladeConjureImage>(); }

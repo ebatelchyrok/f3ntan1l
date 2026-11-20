@@ -33,9 +33,9 @@ public:
         CastAt(dest);
         return true;
     }
-    Distance BlinkRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::BlinkRange, lvl); }
-    Duration BlinkDamageCooldown(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::BlinkDamageCooldown, lvl); }
-    Distance BlinkRangeClamp(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::BlinkRangeClamp, lvl); }
+    [[deprecated("Use MaxBlinkRange()")]] Distance BlinkRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::BlinkRange, lvl); }
+    [[deprecated("Use DamageCooldown()")]] Duration BlinkDamageCooldown(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::BlinkDamageCooldown, lvl); }
+    [[deprecated("Use ClampRange()")]] Distance BlinkRangeClamp(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::BlinkRangeClamp, lvl); }
 };
 
 class Sheepstick : public CTargetedUnitItem {
@@ -46,8 +46,8 @@ public:
     float TargetMoveSpeed() const noexcept { return ReadSpecial<float>(SpecialKey::SheepMovementSpeed); }
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
     float BonusManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusManaRegen, lvl); }
-    Duration SheepDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::SheepDuration, lvl); }
-    float SheepMovementSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SheepMovementSpeed, lvl); }
+    [[deprecated("Use HexDuration()")]] Duration SheepDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::SheepDuration, lvl); }
+    [[deprecated("Use TargetMoveSpeed()")]] float SheepMovementSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SheepMovementSpeed, lvl); }
     Distance UpgradeRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::UpgradeRadius, lvl); }
 };
 
@@ -65,10 +65,10 @@ public:
     bool HasRune() const noexcept { return StoredRune() != Enum::RuneType::Invalid; }
     int32_t StoredRuneType() const noexcept { return ReadField<int32_t>(schema::FieldId::m_iStoredRuneType); } // m_iStoredRuneType
     float StoredRuneTime() const noexcept { return ReadField<float>(schema::FieldId::m_fStoredRuneTime); } // m_fStoredRuneTime
-    Health HealthRestore(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::HealthRestore, lvl); }
+    [[deprecated("Use HealthPerCharge()")]] Health HealthRestore(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::HealthRestore, lvl); }
     Duration RuneExpireTime(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::RuneExpireTime, lvl); }
     Duration RestoreTime(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::RestoreTime, lvl); }
-    Mana ManaRestore(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::ManaRestore, lvl); }
+    [[deprecated("Use ManaPerCharge()")]] Mana ManaRestore(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::ManaRestore, lvl); }
     float HealthRestorePct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HealthRestorePct, lvl); }
     float ManaRestorePct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ManaRestorePct, lvl); }
     float MaxCharges(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MaxCharges, lvl); }
@@ -106,7 +106,8 @@ public:
     Mana ManaGain(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::ManaGain, lvl); }
     float BonusStrength(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusStrength, lvl); }
     float BonusArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusArmor, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 
 class ArcaneBoots : public CNoTargetItem {
@@ -142,7 +143,7 @@ public:
     static constexpr ItemId kId = ItemId::BlackKingBar;
     using CNoTargetItem::CNoTargetItem;
     Duration AvatarDuration() const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use AvatarDuration()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float BonusStrength(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusStrength, lvl); }
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
     float MaxLevel(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MaxLevel, lvl); }
@@ -155,7 +156,7 @@ public:
     static constexpr ItemId kId = ItemId::ForceStaff;
     using CTargetedUnitItem::CTargetedUnitItem;
     Distance PushDistance() const noexcept { return ReadSpecial<Distance>(SpecialKey::PushLength); }
-    Distance PushLength(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::PushLength, lvl); }
+    [[deprecated("Use PushDistance()")]] Distance PushLength(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::PushLength, lvl); }
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
     Health BonusHealth(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::BonusHealth, lvl); }
     Distance EnemyCastRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::EnemyCastRange, lvl); }
@@ -167,7 +168,7 @@ public:
     static constexpr ItemId kId = ItemId::HurricanePike;
     using CTargetedUnitItem::CTargetedUnitItem;
     Distance PushDistance() const noexcept { return ReadSpecial<Distance>(SpecialKey::PushLength); }
-    Distance PushLength(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::PushLength, lvl); }
+    [[deprecated("Use PushDistance()")]] Distance PushLength(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::PushLength, lvl); }
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
     Health BonusHealth(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::BonusHealth, lvl); }
     float BonusAgility(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAgility, lvl); }
@@ -188,7 +189,8 @@ public:
     static constexpr ItemId kId = ItemId::EulsScepter;
     using CTargetedUnitItem::CTargetedUnitItem;
     Duration CycloneDuration() const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration); }
-    Duration Special_CycloneDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::CycloneDuration, lvl); }
+    Duration CycloneDurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::CycloneDuration, lvl); }
+    [[deprecated("Use CycloneDurationValue()")]] Duration Special_CycloneDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::CycloneDuration, lvl); }
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
     float BonusManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusManaRegen, lvl); }
     float BonusMovementSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusMovementSpeed, lvl); }
@@ -203,7 +205,8 @@ public:
     float BonusMovementSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusMovementSpeed, lvl); }
     float BonusManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusManaRegen, lvl); }
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
-    Duration Special_CycloneDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::CycloneDuration, lvl); }
+    Duration CycloneDurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::CycloneDuration, lvl); }
+    [[deprecated("Use CycloneDurationValue()")]] Duration Special_CycloneDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::CycloneDuration, lvl); }
     float TooltipDropDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::TooltipDropDamage, lvl); }
     float TornadoSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::TornadoSpeed, lvl); }
 };
@@ -230,7 +233,8 @@ public:
     float BonusManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusManaRegen, lvl); }
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
     float SilenceDamagePercent(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SilenceDamagePercent, lvl); }
-    Duration Special_SilenceDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::SilenceDuration, lvl); }
+    Duration SilenceDurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::SilenceDuration, lvl); }
+    [[deprecated("Use SilenceDurationValue()")]] Duration Special_SilenceDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::SilenceDuration, lvl); }
 };
 
 class Bloodthorn : public CTargetedUnitItem {
@@ -241,10 +245,11 @@ public:
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
     float BonusAttackSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAttackSpeed, lvl); }
     float BonusManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusManaRegen, lvl); }
-    Duration Special_SilenceDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::SilenceDuration, lvl); }
+    Duration SilenceDurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::SilenceDuration, lvl); }
+    [[deprecated("Use SilenceDurationValue()")]] Duration Special_SilenceDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::SilenceDuration, lvl); }
     float SilenceDamagePercent(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SilenceDamagePercent, lvl); }
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use SilenceDuration()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float SpellAmpDebuff(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SpellAmpDebuff, lvl); }
     Damage ProcDamageHeroes(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::ProcDamageHeroes, lvl); }
     Damage ProcDamageCreeps(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::ProcDamageCreeps, lvl); }
@@ -272,7 +277,8 @@ public:
     using CNoTargetItem::CNoTargetItem;
     Distance BlastRadius() const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius); }
     Damage BlastDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BlastDamage, lvl); }
-    Distance Special_BlastRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::BlastRadius, lvl); }
+    Distance BlastRadiusValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::BlastRadius, lvl); }
+    [[deprecated("Use BlastRadiusValue()")]] Distance Special_BlastRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::BlastRadius, lvl); }
     float BlastSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BlastSpeed, lvl); }
     float BonusHpRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusHpRegen, lvl); }
     float BonusArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusArmor, lvl); }
@@ -288,7 +294,7 @@ public:
     static constexpr ItemId kId = ItemId::Dagon;
     using CTargetedUnitItem::CTargetedUnitItem;
     Damage BurstDamage() const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage); }
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use BurstDamage()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     float BonusAllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAllStats, lvl); }
     Health BonusHealth(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::BonusHealth, lvl); }
     Mana BonusMana(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::BonusMana, lvl); }
@@ -305,7 +311,7 @@ public:
     float BonusAllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAllStats, lvl); }
     Health BonusHealth(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::BonusHealth, lvl); }
     Mana BonusMana(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::BonusMana, lvl); }
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use BurstDamage()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     Duration DamageDelay(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::DamageDelay, lvl); }
     float ManaCostTooltip(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ManaCostTooltip, lvl); }
     Distance CastRangeBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::CastRangeBonus, lvl); }
@@ -322,7 +328,7 @@ public:
     float BonusStrength(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusStrength, lvl); }
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
     float BlastMovementSlow(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BlastMovementSlow, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use EtherDuration()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float BlastStatMultiplier(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BlastStatMultiplier, lvl); }
     Duration DurationAlly(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::DurationAlly, lvl); }
     Damage EtherealDamageBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::EtherealDamageBonus, lvl); }
@@ -336,7 +342,8 @@ public:
     Duration InitialFadeDelay(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::InitialFadeDelay, lvl); }
     Duration SecondaryFadeDelay(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::SecondaryFadeDelay, lvl); }
     float ActiveMovementSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ActiveMovementSpeed, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float BonusMagicalArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusMagicalArmor, lvl); }
     float BarrierBlock(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BarrierBlock, lvl); }
 };
@@ -421,7 +428,8 @@ public:
     float BlockDamageMelee(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BlockDamageMelee, lvl); }
     float BlockDamageRanged(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BlockDamageRanged, lvl); }
     float BlockChance(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BlockChance, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     Distance BonusAoeRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::BonusAoeRadius, lvl); }
     float BlockDamageActive(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BlockDamageActive, lvl); }
     float BlockChanceActive(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BlockChanceActive, lvl); }
@@ -468,7 +476,8 @@ public:
     using CTargetedUnitItem::CTargetedUnitItem;
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
     Health BonusHp(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::BonusHp, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 
 class Gleipnir : public CTargetedPointItem {
@@ -481,9 +490,10 @@ public:
     Mana BonusMana(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::BonusMana, lvl); }
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
     Distance BonusAoe(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::BonusAoe, lvl); }
-    Distance Radius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius, lvl); }
+    [[deprecated("Use RootRadius()")]] Distance Radius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius, lvl); }
     float RadiusTooltip(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::RadiusTooltip, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 
 class Nullifier : public CTargetedUnitItem {
@@ -597,14 +607,16 @@ public:
     float BonusInt(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusInt, lvl); }
     float BonusAttackSpeedPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAttackSpeedPct, lvl); }
     float BonusMovementSpeedPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusMovementSpeedPct, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float ChargesTooltip(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ChargesTooltip, lvl); }
 };
 class AncientPerseverance : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::AncientPerseverance;
     using CPassiveItem::CPassiveItem;
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
 };
 class AngelsDemise : public CPassiveItem {
 public:
@@ -637,7 +649,8 @@ public:
     Distance BlinkRangeClamp(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::BlinkRangeClamp, lvl); }
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
     float DebuffAmp(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::DebuffAmp, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 class ArcaneRing : public CNoTargetItem {
 public:
@@ -683,7 +696,8 @@ public:
     float Slow(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Slow, lvl); }
     float BlockAmount(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BlockAmount, lvl); }
     Distance BlockRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::BlockRadius, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 class AssassinsDagger : public CPassiveItem {
 public:
@@ -769,7 +783,8 @@ public:
     static constexpr ItemId kId = ItemId::BlackPowderBag;
     using CPassiveItem::CPassiveItem;
     Distance Radius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius, lvl); }
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     float BonusArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusArmor, lvl); }
     Duration BlindDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::BlindDuration, lvl); }
     float BlindPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BlindPct, lvl); }
@@ -781,7 +796,8 @@ public:
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
     float BonusArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusArmor, lvl); }
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float PassiveReflectionConstant(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::PassiveReflectionConstant, lvl); }
     float PassiveReflectionPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::PassiveReflectionPct, lvl); }
     float ActiveReflectionPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ActiveReflectionPct, lvl); }
@@ -859,7 +875,8 @@ public:
     using CTargetedUnitItem::CTargetedUnitItem;
     float BonusAllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAllStats, lvl); }
     float NightVision(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::NightVision, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 class Boots : public CPassiveItem {
 public:
@@ -878,7 +895,8 @@ public:
     float BonusInt(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusInt, lvl); }
     float BonusAttackSpeedPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAttackSpeedPct, lvl); }
     float BonusMovementSpeedPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusMovementSpeedPct, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float BonusMovementSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusMovementSpeed, lvl); }
     float BonusHealthRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusHealthRegen, lvl); }
     Duration BonusMsDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::BonusMsDuration, lvl); }
@@ -895,10 +913,13 @@ public:
     using CNoTargetItem::CNoTargetItem;
     int32_t StoredRuneType() const noexcept { return ReadField<int32_t>(schema::FieldId::m_iStoredRuneType); } // m_iStoredRuneType
     float StoredRuneTime() const noexcept { return ReadField<float>(schema::FieldId::m_fStoredRuneTime); } // m_fStoredRuneTime
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     Duration StoredRuneDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::StoredRuneDuration, lvl); }
-    float Special_Health(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Health, lvl); }
-    float Special_Mana(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Mana, lvl); }
+    float HealthValue(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Health, lvl); }
+    [[deprecated("Use HealthValue()")]] float Special_Health(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Health, lvl); }
+    float ManaValue(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Mana, lvl); }
+    [[deprecated("Use ManaValue()")]] float Special_Mana(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Mana, lvl); }
     float MaxChargesPerKill(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MaxChargesPerKill, lvl); }
     float RechargeTime(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::RechargeTime, lvl); }
     float MovementSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MovementSpeed, lvl); }
@@ -951,7 +972,8 @@ public:
     float Speed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Speed, lvl); }
     float BonusHealthRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusHealthRegen, lvl); }
     float BonusManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusManaRegen, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     Duration BullwhipDelayTime(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::BullwhipDelayTime, lvl); }
 };
 class Butterfly : public CPassiveItem {
@@ -1039,7 +1061,8 @@ public:
     static constexpr ItemId kId = ItemId::CloakOfFlames;
     using CPassiveItem::CPassiveItem;
     Distance Radius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius, lvl); }
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     float Armor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Armor, lvl); }
     float MagicResistance(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MagicResistance, lvl); }
     Damage DamageIllusions(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::DamageIllusions, lvl); }
@@ -1048,7 +1071,8 @@ class ClumsyNet : public CTargetedUnitItem {
 public:
     static constexpr ItemId kId = ItemId::ClumsyNet;
     using CTargetedUnitItem::CTargetedUnitItem;
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float AllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AllStats, lvl); }
     float ManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ManaRegen, lvl); }
 };
@@ -1067,7 +1091,8 @@ public:
     Health BonusHealth(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::BonusHealth, lvl); }
     float MovementSpeedPctOnStackGain(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MovementSpeedPctOnStackGain, lvl); }
     float StackThresholdDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::StackThresholdDamage, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float BarrierPerStack(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BarrierPerStack, lvl); }
     float MaxBarrierTooltip(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MaxBarrierTooltip, lvl); }
     Damage DamageMustBePlayerOwnedOrRoshan(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::DamageMustBePlayerOwnedOrRoshan, lvl); }
@@ -1102,7 +1127,8 @@ public:
     float BonusAllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAllStats, lvl); }
     Health BonusHealth(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::BonusHealth, lvl); }
     Mana BonusMana(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::BonusMana, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float ExtraSpellDamagePercent(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ExtraSpellDamagePercent, lvl); }
     Distance Radius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius, lvl); }
     float HealthSteal(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HealthSteal, lvl); }
@@ -1110,17 +1136,19 @@ public:
     Distance ActiveRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::ActiveRadius, lvl); }
     float MovespeedStealPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MovespeedStealPct, lvl); }
     float ActiveHealthSteal(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ActiveHealthSteal, lvl); }
-    float StackDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::StackDuration, lvl); }
+    Duration StackDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::StackDuration, lvl); }
 };
 class CripplingCrossbow : public CTargetedUnitItem {
 public:
     static constexpr ItemId kId = ItemId::CripplingCrossbow;
     using CTargetedUnitItem::CTargetedUnitItem;
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     float ProjectileSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ProjectileSpeed, lvl); }
     float SlowPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SlowPct, lvl); }
     float HealReduce(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HealReduce, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 class Crown : public CPassiveItem {
 public:
@@ -1144,14 +1172,16 @@ public:
     using CNoTargetItem::CNoTargetItem;
     float Aspd(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Aspd, lvl); }
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     Health HealthSacrifice(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::HealthSacrifice, lvl); }
 };
 class Dagon2 : public CTargetedUnitItem {
 public:
     static constexpr ItemId kId = ItemId::Dagon2;
     using CTargetedUnitItem::CTargetedUnitItem;
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     float BonusAllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAllStats, lvl); }
     Health BonusHealth(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::BonusHealth, lvl); }
     Mana BonusMana(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::BonusMana, lvl); }
@@ -1166,7 +1196,8 @@ public:
     float BonusAllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAllStats, lvl); }
     Health BonusHealth(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::BonusHealth, lvl); }
     Mana BonusMana(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::BonusMana, lvl); }
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     Duration DamageDelay(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::DamageDelay, lvl); }
     float ManaCostTooltip(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ManaCostTooltip, lvl); }
     Distance CastRangeBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::CastRangeBonus, lvl); }
@@ -1178,7 +1209,8 @@ public:
     float BonusAllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAllStats, lvl); }
     Health BonusHealth(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::BonusHealth, lvl); }
     Mana BonusMana(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::BonusMana, lvl); }
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     Duration DamageDelay(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::DamageDelay, lvl); }
     float ManaCostTooltip(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ManaCostTooltip, lvl); }
     Distance CastRangeBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::CastRangeBonus, lvl); }
@@ -1188,7 +1220,8 @@ public:
     static constexpr ItemId kId = ItemId::DandelionAmulet;
     using CPassiveItem::CPassiveItem;
     float MoveSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MoveSpeed, lvl); }
-    float Special_Mana(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Mana, lvl); }
+    float ManaValue(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Mana, lvl); }
+    [[deprecated("Use ManaValue()")]] float Special_Mana(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Mana, lvl); }
     float MagicBlock(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MagicBlock, lvl); }
     Damage MinDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::MinDamage, lvl); }
 };
@@ -1241,7 +1274,7 @@ public:
     float Slow(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Slow, lvl); }
     Duration SlowDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::SlowDuration, lvl); }
     float ActiveMresReduction(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ActiveMresReduction, lvl); }
-    float ReductionDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ReductionDuration, lvl); }
+    Duration ReductionDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::ReductionDuration, lvl); }
     Duration PassiveCooldown(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::PassiveCooldown, lvl); }
     float BuildingEffectivenessPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BuildingEffectivenessPct, lvl); }
 };
@@ -1332,7 +1365,8 @@ public:
     static constexpr ItemId kId = ItemId::DragonScale;
     using CPassiveItem::CPassiveItem;
     float DamagePerSec(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::DamagePerSec, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 class DuelistGloves : public CPassiveItem {
 public:
@@ -1347,8 +1381,10 @@ public:
     static constexpr ItemId kId = ItemId::Dust;
     using CNoTargetItem::CNoTargetItem;
     Distance Radius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius, lvl); }
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float Movespeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Movespeed_2, lvl); }
     Duration LingerDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::LingerDuration, lvl); }
 };
@@ -1372,9 +1408,12 @@ class Elixer : public CTargetedUnitItem {
 public:
     static constexpr ItemId kId = ItemId::Elixer;
     using CTargetedUnitItem::CTargetedUnitItem;
-    float Special_Health(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Health, lvl); }
-    float Special_Mana(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Mana, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    float HealthValue(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Health, lvl); }
+    [[deprecated("Use HealthValue()")]] float Special_Health(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Health, lvl); }
+    float ManaValue(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Mana, lvl); }
+    [[deprecated("Use ManaValue()")]] float Special_Mana(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Mana, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 class ElvenTunic : public CPassiveItem {
 public:
@@ -1449,7 +1488,7 @@ class EnhancementFeverish : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::EnhancementFeverish;
     using CPassiveItem::CPassiveItem;
-    float CooldownReduction(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::CooldownReduction, lvl); }
+    Duration CooldownReduction(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::CooldownReduction, lvl); }
     float MaxMana(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MaxMana, lvl); }
 };
 class EnhancementFleetfooted : public CPassiveItem {
@@ -1541,7 +1580,8 @@ public:
     float SoulAdditionalCharges(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SoulAdditionalCharges, lvl); }
     Health SoulHealAmount(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::SoulHealAmount, lvl); }
     Damage SoulDamageAmount(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::SoulDamageAmount, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     Duration GroundDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::GroundDuration, lvl); }
     Distance LatchRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::LatchRange, lvl); }
     float LatchVision(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::LatchVision, lvl); }
@@ -1564,7 +1604,7 @@ public:
     float BonusStrength(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusStrength, lvl); }
     Health BonusHealth(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::BonusHealth, lvl); }
     float StackThreshold(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::StackThreshold, lvl); }
-    float StackDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::StackDuration, lvl); }
+    Duration StackDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::StackDuration, lvl); }
     float StackResist(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::StackResist, lvl); }
     float ManaRestorePct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ManaRestorePct, lvl); }
     float MaxStacks(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MaxStacks, lvl); }
@@ -1643,7 +1683,8 @@ class FlayersBota : public CNoTargetItem {
 public:
     static constexpr ItemId kId = ItemId::FlayersBota;
     using CNoTargetItem::CNoTargetItem;
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     Damage BaseDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BaseDamage, lvl); }
     float AttackSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AttackSpeed, lvl); }
     Distance DeathRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::DeathRadius, lvl); }
@@ -1721,7 +1762,8 @@ class FusionRune : public CTargetedUnitItem {
 public:
     static constexpr ItemId kId = ItemId::FusionRune;
     using CTargetedUnitItem::CTargetedUnitItem;
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 class GaleGuard : public CNoTargetItem {
 public:
@@ -1744,14 +1786,16 @@ public:
     using CTargetedPointItem::CTargetedPointItem;
     Distance Radius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius, lvl); }
     Distance ActiveRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::ActiveRadius, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 class Ghost : public CNoTargetItem {
 public:
     static constexpr ItemId kId = ItemId::Ghost;
     using CNoTargetItem::CNoTargetItem;
     float BonusAllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAllStats, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float ExtraSpellDamagePercent(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ExtraSpellDamagePercent, lvl); }
 };
 class GiantMaul : public CPassiveItem {
@@ -1778,7 +1822,8 @@ class GladiatorHelm : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::GladiatorHelm;
     using CPassiveItem::CPassiveItem;
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
 };
 class Gloves : public CPassiveItem {
 public:
@@ -1839,7 +1884,7 @@ public:
     static constexpr ItemId kId = ItemId::Grisgris;
     using CPassiveItem::CPassiveItem;
     float DeathGoldLostReductionPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::DeathGoldLostReductionPct, lvl); }
-    float GoldTickInterval(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::GoldTickInterval, lvl); }
+    Duration GoldTickInterval(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::GoldTickInterval, lvl); }
 };
 class GroveBow : public CPassiveItem {
 public:
@@ -1861,7 +1906,8 @@ public:
     Distance BonusAoe(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::BonusAoe, lvl); }
     Distance Radius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius, lvl); }
     float RadiusTooltip(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::RadiusTooltip, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 class GunpowderGauntlets : public CPassiveItem {
 public:
@@ -1944,7 +1990,8 @@ public:
     static constexpr ItemId kId = ItemId::HeavyBlade;
     using CTargetedPointItem::CTargetedPointItem;
     Distance Radius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius, lvl); }
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     float AttackSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AttackSpeed, lvl); }
 };
 class HelmOfIronWill : public CPassiveItem {
@@ -1996,7 +2043,7 @@ public:
     float ModelScale(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ModelScale, lvl); }
     float CountLimit(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::CountLimit, lvl); }
     float CreepAbilityLevelIncrease(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::CreepAbilityLevelIncrease, lvl); }
-    float IsOverlord(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::IsOverlord, lvl); }
+    bool IsOverlord(int32_t lvl = -1) const noexcept { return ReadSpecial<bool>(SpecialKey::IsOverlord, lvl); }
     Duration CreepDamageTakenCooldown(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::CreepDamageTakenCooldown, lvl); }
     float BountyPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BountyPct, lvl); }
 };
@@ -2004,7 +2051,8 @@ class HelmOfTheUndying : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::HelmOfTheUndying;
     using CPassiveItem::CPassiveItem;
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     Duration BonusKillDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::BonusKillDuration, lvl); }
     Distance KillRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::KillRadius, lvl); }
 };
@@ -2058,7 +2106,8 @@ public:
     using CPassiveItem::CPassiveItem;
     float Strength(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Strength, lvl); }
     float Agility(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Agility, lvl); }
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     float BaseCount(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BaseCount, lvl); }
     float Count(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Count, lvl); }
     Distance SecondaryTargetRangeBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::SecondaryTargetRangeBonus, lvl); }
@@ -2087,7 +2136,8 @@ class IdolOfScreeauk : public CNoTargetItem {
 public:
     static constexpr ItemId kId = ItemId::IdolOfScreeauk;
     using CNoTargetItem::CNoTargetItem;
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float SlowResist(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SlowResist, lvl); }
     float Evasion(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Evasion, lvl); }
 };
@@ -2239,7 +2289,8 @@ public:
     float MovespeedPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MovespeedPct, lvl); }
     Distance TreeDestructionRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::TreeDestructionRadius, lvl); }
     float MissRate(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MissRate, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 class LightRobes : public CPassiveItem {
 public:
@@ -2274,7 +2325,8 @@ public:
     float BonusHealthRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusHealthRegen, lvl); }
     float BonusManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusManaRegen, lvl); }
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float Dps(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Dps, lvl); }
 };
 class MagnifyingMonocle : public CPassiveItem {
@@ -2337,7 +2389,8 @@ class MartyrsPlate : public CNoTargetItem {
 public:
     static constexpr ItemId kId = ItemId::MartyrsPlate;
     using CNoTargetItem::CNoTargetItem;
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float MagicResist(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MagicResist, lvl); }
     Damage DamageRedirection(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::DamageRedirection, lvl); }
     Distance AuraRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::AuraRadius, lvl); }
@@ -2372,13 +2425,15 @@ public:
     using CTargetedUnitItem::CTargetedUnitItem;
     float AllyArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AllyArmor, lvl); }
     float EnemyArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::EnemyArmor, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 class MetamorphicMandible : public CNoTargetItem {
 public:
     static constexpr ItemId kId = ItemId::MetamorphicMandible;
     using CNoTargetItem::CNoTargetItem;
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float BonusMagicResistance(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusMagicResistance, lvl); }
     float BonusMovespeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusMovespeed_2, lvl); }
     float SizeDecrease(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SizeDecrease, lvl); }
@@ -2415,13 +2470,15 @@ public:
     using CPassiveItem::CPassiveItem;
     Damage MagicDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::MagicDamage, lvl); }
     float AttackSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AttackSpeed, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 class MinotaurHorn : public CNoTargetItem {
 public:
     static constexpr ItemId kId = ItemId::MinotaurHorn;
     using CNoTargetItem::CNoTargetItem;
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float MagicResist(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MagicResist, lvl); }
     float ModelScale(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ModelScale, lvl); }
 };
@@ -2437,7 +2494,8 @@ class Misericorde : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::Misericorde;
     using CPassiveItem::CPassiveItem;
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
     float MissingHp(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MissingHp, lvl); }
     float Aspd(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Aspd, lvl); }
@@ -2495,7 +2553,8 @@ public:
     static constexpr ItemId kId = ItemId::MuertasGun;
     using CVectorTargetItem::CVectorTargetItem;
     Distance Radius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius, lvl); }
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     float Speed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Speed, lvl); }
     Distance AbilityCastRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::AbilityCastRange, lvl); }
     Distance RicochetRadiusStart(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::RicochetRadiusStart, lvl); }
@@ -2611,7 +2670,8 @@ public:
     float BonusAgility(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAgility, lvl); }
     float PassiveMovementBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::PassiveMovementBonus, lvl); }
     Distance VisibilityRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::VisibilityRadius, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float BonusMovementSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusMovementSpeed, lvl); }
     Distance SecondaryApplicationRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::SecondaryApplicationRadius, lvl); }
 };
@@ -2645,7 +2705,7 @@ public:
     float BonusAllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAllStats, lvl); }
     float ManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ManaRegen, lvl); }
     float StackLimit(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::StackLimit, lvl); }
-    float StackDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::StackDuration, lvl); }
+    Duration StackDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::StackDuration, lvl); }
     float MagicResistance(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MagicResistance, lvl); }
 };
 class OceanHeart : public CPassiveItem {
@@ -2709,12 +2769,14 @@ class OrbOfCorrosion : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::OrbOfCorrosion;
     using CPassiveItem::CPassiveItem;
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     float CorruptionArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::CorruptionArmor, lvl); }
     float SlowMelee(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SlowMelee, lvl); }
     float SlowRanged(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SlowRanged, lvl); }
     float HealReduction(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HealReduction, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float BonusAgility(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAgility, lvl); }
 };
 class OrbOfDestruction : public CPassiveItem {
@@ -2724,7 +2786,8 @@ public:
     float ArmorReduction(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ArmorReduction, lvl); }
     float SlowMelee(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SlowMelee, lvl); }
     Distance SlowRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::SlowRange, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 class OrbOfFrost : public CPassiveItem {
 public:
@@ -2732,14 +2795,16 @@ public:
     using CPassiveItem::CPassiveItem;
     float SlowMelee(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SlowMelee, lvl); }
     float SlowRanged(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SlowRanged, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float HealReduction(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HealReduction, lvl); }
 };
 class OrbOfVenom : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::OrbOfVenom;
     using CPassiveItem::CPassiveItem;
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     Duration TickInterval(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::TickInterval, lvl); }
     Duration PoisonDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::PoisonDuration, lvl); }
 };
@@ -2760,7 +2825,8 @@ public:
     static constexpr ItemId kId = ItemId::OverwhelmingBlink;
     using CTargetedPointItem::CTargetedPointItem;
     Distance Radius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     Damage DamageBase(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::DamageBase, lvl); }
     float DamagePctInstant(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::DamagePctInstant, lvl); }
     Distance BlinkRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::BlinkRange, lvl); }
@@ -2777,7 +2843,8 @@ public:
     using CTargetedUnitItem::CTargetedUnitItem;
     float Movespeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Movespeed_2, lvl); }
     float Dps(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Dps, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 class PaladinSword : public CPassiveItem {
 public:
@@ -2804,14 +2871,16 @@ public:
     float BonusArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusArmor, lvl); }
     Mana BonusMana(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::BonusMana, lvl); }
     Health BonusHealth(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::BonusHealth, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float AbsorbAmount(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AbsorbAmount, lvl); }
 };
 class PentaEdgedSword : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::PentaEdgedSword;
     using CPassiveItem::CPassiveItem;
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     Distance MeleeAttackRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::MeleeAttackRange, lvl); }
     float MaimChance(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MaimChance, lvl); }
     float MaimSlowMovement(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MaimSlowMovement, lvl); }
@@ -2904,7 +2973,8 @@ public:
     using CTargetedUnitItem::CTargetedUnitItem;
     float RegenBoost(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::RegenBoost, lvl); }
     float WaterMovespeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::WaterMovespeed, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 class PoorMansShield : public CPassiveItem {
 public:
@@ -2927,7 +2997,8 @@ class PrincesKnife : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::PrincesKnife;
     using CPassiveItem::CPassiveItem;
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float Movespeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Movespeed_2, lvl); }
     float ProjectileBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ProjectileBonus, lvl); }
 };
@@ -2937,7 +3008,8 @@ public:
     using CTargetedUnitItem::CTargetedUnitItem;
     Distance PushLength(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::PushLength, lvl); }
     float IntelligencePct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::IntelligencePct, lvl); }
-    Distance Special_CastRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::CastRange, lvl); }
+    Distance CastRangeValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::CastRange, lvl); }
+    [[deprecated("Use CastRangeValue()")]] Distance Special_CastRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::CastRange, lvl); }
     Duration PushDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::PushDuration, lvl); }
 };
 class PupilsGift : public CPassiveItem {
@@ -3058,7 +3130,8 @@ class RepairKit : public CTargetedUnitItem {
 public:
     static constexpr ItemId kId = ItemId::RepairKit;
     using CTargetedUnitItem::CTargetedUnitItem;
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float HealPercent(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HealPercent, lvl); }
     float ArmorBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ArmorBonus, lvl); }
     float HpRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HpRegen, lvl); }
@@ -3121,7 +3194,8 @@ public:
     float ThornArea(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ThornArea, lvl); }
     Damage BonusDamageHero(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamageHero, lvl); }
     Damage BonusDamageCreep(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamageCreep, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 class RiverPainter : public CTargetedPointItem {
 public:
@@ -3177,8 +3251,10 @@ public:
     static constexpr ItemId kId = ItemId::RoshansBanner;
     using CTargetedPointItem::CTargetedPointItem;
     Distance Radius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
-    float Special_Health(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Health, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    float HealthValue(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Health, lvl); }
+    [[deprecated("Use HealthValue()")]] float Special_Health(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Health, lvl); }
     float HealthTooltip(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HealthTooltip, lvl); }
     Health HpBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::HpBonus, lvl); }
     Damage DamageBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::DamageBonus, lvl); }
@@ -3207,7 +3283,8 @@ public:
     float Shield(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Shield, lvl); }
     float Regen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Regen, lvl); }
     float Idle(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Idle, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 class SafetyBubble : public CPassiveItem {
 public:
@@ -3285,7 +3362,8 @@ public:
     float BonusHealthRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusHealthRegen, lvl); }
     float AuraHealthRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AuraHealthRegen, lvl); }
     float AuraHealthRegenPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AuraHealthRegenPct, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 class SeerStone : public CTargetedPointItem {
 public:
@@ -3295,7 +3373,8 @@ public:
     Distance CastRangeBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::CastRangeBonus, lvl); }
     float VisionBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::VisionBonus, lvl); }
     float ManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ManaRegen, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 class SerratedShiv : public CPassiveItem {
 public:
@@ -3361,7 +3440,8 @@ public:
     Distance ApplicationRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::ApplicationRadius, lvl); }
     Distance VisibilityRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::VisibilityRadius, lvl); }
     float BonusMovementSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusMovementSpeed, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     Duration SecondCastCooldown(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::SecondCastCooldown, lvl); }
     Distance SecondaryApplicationRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::SecondaryApplicationRadius, lvl); }
 };
@@ -3384,7 +3464,8 @@ public:
     float TargetAttackSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::TargetAttackSpeed, lvl); }
     float TargetArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::TargetArmor, lvl); }
     float SelfEfficacy(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SelfEfficacy, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float AbsorbAmount(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AbsorbAmount, lvl); }
 };
 class SoulBooster : public CPassiveItem {
@@ -3398,7 +3479,8 @@ class SparkOfCourage : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::SparkOfCourage;
     using CPassiveItem::CPassiveItem;
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     float Armor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Armor, lvl); }
     float HealthPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HealthPct, lvl); }
 };
@@ -3408,7 +3490,8 @@ public:
     using CPassiveItem::CPassiveItem;
     float AllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AllStats, lvl); }
     float Agility(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Agility, lvl); }
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     float Count(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Count, lvl); }
     Distance SecondaryTargetRangeBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::SecondaryTargetRangeBonus, lvl); }
     float SecondaryTargetAngle(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SecondaryTargetAngle, lvl); }
@@ -3442,7 +3525,8 @@ public:
     using CNoTargetItem::CNoTargetItem;
     float TurnRate(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::TurnRate, lvl); }
     float BonusMovementSpeedActive(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusMovementSpeedActive, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 class SpiritVessel : public CTargetedUnitItem {
 public:
@@ -3457,7 +3541,8 @@ public:
     float SoulAdditionalCharges(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SoulAdditionalCharges, lvl); }
     Health SoulHealAmount(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::SoulHealAmount, lvl); }
     Damage SoulDamageAmount(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::SoulDamageAmount, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float RestorationReductionEnemy(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::RestorationReductionEnemy, lvl); }
     float EnemyHpDrain(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::EnemyHpDrain, lvl); }
     float EnemySlowPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::EnemySlowPct, lvl); }
@@ -3472,9 +3557,10 @@ class SpyGadget : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::SpyGadget;
     using CPassiveItem::CPassiveItem;
-    float ScanCooldownReduction(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ScanCooldownReduction, lvl); }
+    Duration ScanCooldownReduction(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::ScanCooldownReduction, lvl); }
     Distance AttackRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::AttackRange, lvl); }
-    Distance Special_CastRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::CastRange, lvl); }
+    Distance CastRangeValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::CastRange, lvl); }
+    [[deprecated("Use CastRangeValue()")]] Distance Special_CastRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::CastRange, lvl); }
     Distance AuraRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::AuraRange, lvl); }
 };
 class StaffOfWizardry : public CPassiveItem {
@@ -3501,7 +3587,8 @@ class Stormcrafter : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::Stormcrafter;
     using CPassiveItem::CPassiveItem;
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     Distance Range(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Range, lvl); }
     float Slow(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Slow, lvl); }
     Duration SlowDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::SlowDuration, lvl); }
@@ -3534,7 +3621,8 @@ public:
     float BonusAgility(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAgility, lvl); }
     float BonusMovement(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusMovement, lvl); }
     float BonusAgiActive(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAgiActive, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 class TalismanOfEvasion : public CPassiveItem {
 public:
@@ -3556,7 +3644,7 @@ public:
     using CTargetedUnitItem::CTargetedUnitItem;
     float HealthRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HealthRegen, lvl); }
     Duration BuffDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::ShieldDuration, lvl); }
-    float DurationToUse(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::DurationToUse, lvl); }
+    Duration DurationToUse(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::DurationToUse, lvl); }
 };
 class TheLeveller : public CPassiveItem {
 public:
@@ -3644,7 +3732,7 @@ public:
     Distance MinimumDistance(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::MinimumDistance, lvl); }
     Distance MaximumDistance(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::MaximumDistance, lvl); }
     Distance VisionRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::VisionRadius, lvl); }
-    float TooltipChannelTime(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::TooltipChannelTime, lvl); }
+    Duration TooltipChannelTime(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::TooltipChannelTime, lvl); }
 };
 class TranquilBoots : public CPassiveItem {
 public:
@@ -3687,7 +3775,8 @@ public:
     using CNoTargetItem::CNoTargetItem;
     float Evasion(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Evasion, lvl); }
     float MagicResistance(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MagicResistance, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 class Trident : public CPassiveItem {
 public:
@@ -3758,7 +3847,8 @@ class UnstableWand : public CNoTargetItem {
 public:
     static constexpr ItemId kId = ItemId::UnstableWand;
     using CNoTargetItem::CNoTargetItem;
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float AllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AllStats, lvl); }
     float ActiveMovespeedPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ActiveMovespeedPct, lvl); }
 };
@@ -3774,7 +3864,8 @@ public:
     static constexpr ItemId kId = ItemId::UrnOfShadows;
     using CTargetedUnitItem::CTargetedUnitItem;
     Health SoulHealAmount(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::SoulHealAmount, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float ManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ManaRegen, lvl); }
     float BonusAllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAllStats, lvl); }
     float BonusArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusArmor, lvl); }
@@ -3822,7 +3913,7 @@ public:
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
     float SpellLifesteal(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SpellLifesteal, lvl); }
     float SpellAmp(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SpellAmp, lvl); }
-    float ResistDebuffDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ResistDebuffDuration, lvl); }
+    Duration ResistDebuffDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::ResistDebuffDuration, lvl); }
 };
 class VengeancesShadow : public CPassiveItem {
 public:
@@ -3833,7 +3924,8 @@ class VenomGland : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::VenomGland;
     using CPassiveItem::CPassiveItem;
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
 };
 class VindicatorsAxe : public CPassiveItem {
 public:
@@ -3896,8 +3988,8 @@ public:
     Duration LifetimeObserver(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::LifetimeObserver, lvl); }
     Duration LifetimeSentry(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::LifetimeSentry, lvl); }
     float ObserverVisionRangeTooltip(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ObserverVisionRangeTooltip, lvl); }
-    float ObserverDurationMinutesTooltip(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ObserverDurationMinutesTooltip, lvl); }
-    float SentryDurationMinutesTooltip(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SentryDurationMinutesTooltip, lvl); }
+    Duration ObserverDurationMinutesTooltip(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::ObserverDurationMinutesTooltip, lvl); }
+    Duration SentryDurationMinutesTooltip(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::SentryDurationMinutesTooltip, lvl); }
     Distance TrueSightRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::TrueSightRange, lvl); }
     Distance CastRangeObserver(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::CastRangeObserver, lvl); }
     Distance CastRangeSentry(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::CastRangeSentry, lvl); }
@@ -3908,8 +4000,9 @@ public:
     using CTargetedPointItem::CTargetedPointItem;
     Duration Lifetime(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Lifetime, lvl); }
     float VisionRangeTooltip(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::VisionRangeTooltip, lvl); }
-    float Special_Health(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Health, lvl); }
-    float DurationMinutesTooltip(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::DurationMinutesTooltip, lvl); }
+    float HealthValue(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Health, lvl); }
+    [[deprecated("Use HealthValue()")]] float Special_Health(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Health, lvl); }
+    Duration DurationMinutesTooltip(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::DurationMinutesTooltip, lvl); }
 };
 class WardSentry : public CTargetedPointItem {
 public:
@@ -3918,14 +4011,16 @@ public:
     Duration Lifetime(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Lifetime, lvl); }
     Distance VisionRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::VisionRange, lvl); }
     Distance TrueSightRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::TrueSightRange, lvl); }
-    float Special_Health(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Health, lvl); }
-    float DurationMinutesTooltip(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::DurationMinutesTooltip, lvl); }
+    float HealthValue(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Health, lvl); }
+    [[deprecated("Use HealthValue()")]] float Special_Health(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Health, lvl); }
+    Duration DurationMinutesTooltip(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::DurationMinutesTooltip, lvl); }
 };
 class Warhammer : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::Warhammer;
     using CPassiveItem::CPassiveItem;
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
 };
 class WeightedDice : public CPassiveItem {
 public:
@@ -3978,7 +4073,8 @@ public:
     static constexpr ItemId kId = ItemId::WizardGlass;
     using CPassiveItem::CPassiveItem;
     Distance Radius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius, lvl); }
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
 };
 class WizardHat : public CPassiveItem {
 public:
@@ -4109,7 +4205,8 @@ public:
     float DecayToZeroSeconds(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::DecayToZeroSeconds, lvl); }
     Duration DamageCooldown(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::DamageCooldown, lvl); }
     float DamageReflectionPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::DamageReflectionPct, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
 };
 class OrbOfRevelations : public CPassiveItem {
 public:
@@ -4282,7 +4379,8 @@ class BerserkersHood : public CNoTargetItem {
 public:
     static constexpr ItemId kId = ItemId::BerserkersHood;
     using CNoTargetItem::CNoTargetItem;
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float ViewAngleRestriction(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ViewAngleRestriction, lvl); }
     float StatusResistance(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::StatusResistance, lvl); }
     float BonusAttackSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAttackSpeed, lvl); }
@@ -4340,8 +4438,8 @@ public:
     static constexpr ItemId kId = ItemId::ClaszianTimepiece;
     using CPassiveItem::CPassiveItem;
     float CastSpeedPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::CastSpeedPct, lvl); }
-    float CooldownSlowPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::CooldownSlowPct, lvl); }
-    float StackDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::StackDuration, lvl); }
+    Duration CooldownSlowPct(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::CooldownSlowPct, lvl); }
+    Duration StackDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::StackDuration, lvl); }
 };
 class CraniumBasher : public CPassiveItem {
 public:
@@ -5341,7 +5439,7 @@ public:
     float BonusEvasion(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusEvasion, lvl); }
     Duration DisarmDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::DisarmDuration, lvl); }
     Distance CloseRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::CloseRadius, lvl); }
-    float BuffCooldownAccelerationPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BuffCooldownAccelerationPct, lvl); }
+    Duration BuffCooldownAccelerationPct(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::BuffCooldownAccelerationPct, lvl); }
 };
 class SorcerersStaff : public CPassiveItem {
 public:
@@ -5352,7 +5450,8 @@ class StoneOfRecall : public CTargetedPointItem {
 public:
     static constexpr ItemId kId = ItemId::StoneOfRecall;
     using CTargetedPointItem::CTargetedPointItem;
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float HitsToKill(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HitsToKill, lvl); }
     float RadiusTooltip(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::RadiusTooltip, lvl); }
 };
@@ -5486,19 +5585,23 @@ public:
     static constexpr ItemId kId = ItemId::Brick;
     using CTargetedUnitItem::CTargetedUnitItem;
     Damage BarrierDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BarrierDamage, lvl); }
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     float ProjectileSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ProjectileSpeed, lvl); }
 };
 class ConjurersCatalyst : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::ConjurersCatalyst;
     using CPassiveItem::CPassiveItem;
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float DamageThreshold(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::DamageThreshold, lvl); }
     Distance DamageAoe(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::DamageAoe, lvl); }
-    Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
+    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     Damage DamageCreep(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::DamageCreep, lvl); }
-    Duration Special_Cooldown(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Cooldown, lvl); }
+    Duration CooldownValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Cooldown, lvl); }
+    [[deprecated("Use CooldownValue()")]] Duration Special_Cooldown(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Cooldown, lvl); }
 };
 class EnchantersBauble : public CPassiveItem {
 public:
@@ -5535,7 +5638,7 @@ class FurionGoldBag : public CNoTargetItem {
 public:
     static constexpr ItemId kId = ItemId::FurionGoldBag;
     using CNoTargetItem::CNoTargetItem;
-    float GoldBagDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::GoldBagDuration, lvl); }
+    Duration GoldBagDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::GoldBagDuration, lvl); }
 };
 class GuardianShell : public CPassiveItem {
 public:
@@ -5554,7 +5657,8 @@ public:
     static constexpr ItemId kId = ItemId::HelmOfTheHivemind;
     using CPassiveItem::CPassiveItem;
     Distance BonusCastRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::BonusCastRange, lvl); }
-    Distance Special_CastRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::CastRange, lvl); }
+    Distance CastRangeValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::CastRange, lvl); }
+    [[deprecated("Use CastRangeValue()")]] Distance Special_CastRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::CastRange, lvl); }
     float HpLossPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HpLossPct, lvl); }
 };
 class MaskCritLifesteal : public CPassiveItem {
@@ -5582,7 +5686,7 @@ class ProphetsPendulum : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::ProphetsPendulum;
     using CPassiveItem::CPassiveItem;
-    float DelayPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::DelayPct, lvl); }
+    Duration DelayPct(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::DelayPct, lvl); }
     Duration DelayTime(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::DelayTime, lvl); }
     Duration DamageInterval(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::DamageInterval, lvl); }
 };
@@ -5937,7 +6041,8 @@ public:
     using CNoTargetItem::CNoTargetItem;
     Damage OutgoingDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::OutgoingDamage, lvl); }
     float IncomingDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::IncomingDamage, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     Health HealthCost(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::HealthCost, lvl); }
     float IllusionEffectiveness(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::IllusionEffectiveness, lvl); }
 };
@@ -5951,7 +6056,8 @@ public:
     static constexpr ItemId kId = ItemId::Spellslinger;
     using CPassiveItem::CPassiveItem;
     float ManaPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ManaPct, lvl); }
-    Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float RestoreTickrate(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::RestoreTickrate, lvl); }
 };
 class SuperArcaneBlink : public CPassiveItem {
