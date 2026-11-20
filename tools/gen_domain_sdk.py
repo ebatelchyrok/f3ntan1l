@@ -504,6 +504,18 @@ HERO_BASE_RESERVED: set[str] = SDK_TYPE_NAMES | {
     "GetFacetID",
     "PlayerID",
     "kHeroId",
+    # Rich per-hero API emitted by write_hero_headers (Ultimate/Talents/
+    # TalentAt/Facets/Facet/Role/Roles/Complexity + kSpec). Schema-derived
+    # and ability getters must never claim these names; on a hypothetical
+    # collision they are renamed, never the rich API.
+    "Ultimate",
+    "Talents",
+    "TalentAt",
+    "Facets",
+    "Facet",
+    "Role",
+    "Roles",
+    "Complexity",
 }
 
 UNIT_BASE_RESERVED: set[str] = set(HERO_BASE_RESERVED) | {"kClassId"}
@@ -3419,6 +3431,206 @@ def write_buffs_header(out_dir: Path, disc: DiscoveryResult) -> int:
     return count
 
 
+# Rich per-hero API (write_hero_headers): every hero class exposes a uniform
+# data-driven surface generated from the VPK hero block + game DB, without
+# hardcoding any hero/ability/facet/role name in the generator:
+#   kHeroId / kSpec, Ultimate(), Talents(), TalentAt(level), Facets(),
+#   Facet(), Role()/Roles(), Complexity().
+# Heroes without a VPK block keep the same API with empty fallbacks
+# (roles/facets None, Complexity 0, Ultimate -> CHero::Ultimate heuristic).
+# VPK hero blocks behind these engine names are not playable heroes;
+# they still get a compiling thin class with empty rich fallbacks.
+RICH_HERO_NONPLAYABLE = {
+    "npc_dota_hero_base",
+    "npc_dota_hero_target_dummy",
+}
+
+
+def _norm_ability_key(s: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", s.lower())
+
+
+def build_rich_ability_index(disc: DiscoveryResult) -> dict[str, str]:
+    """Normalized ability iname -> generated C++ ability class (ret_cls)."""
+    idx: dict[str, str] = {}
+    metas: list[AbilityMeta] = list(disc.ability_map.values()) + list(
+        disc.canonical_ability_meta.values()
+    )
+    for meta in metas:
+        ret = CANONICAL_ABILITY_CLASS_MAP.get(meta.cpp_cls.lower(), meta.cpp_cls)
+        idx.setdefault(_norm_ability_key(meta.raw_name), ret)
+        idx.setdefault(meta.cpp_cls.lower(), ret)
+    return idx
+
+
+def rich_hero_ultimate_iname(
+    hero_engine_name: str,
+    disc: DiscoveryResult,
+    lua_db: LuaGameDatabase,
+) -> str | None:
+    """Ultimate ability iname for a hero from VPK slots + lua type.
+
+    Slot 6 wins when marked ultimate (release/stop/cancel helpers live in
+    slot 7 for several heroes); otherwise the lowest-slot ultimate; Ogre
+    Multicast (slot 7) is covered by the same rule. None when no slot is
+    marked ultimate (fallback: CHero::Ultimate runtime heuristic).
+    """
+    hb = disc.hero_raw.get(hero_engine_name)
+    if not isinstance(hb, dict):
+        return None
+    slots: dict[int, str] = {}
+    for slot in range(1, 9):
+        aname = hb.get(f"Ability{slot}")
+        if isinstance(aname, str) and aname and aname != "generic_hidden":
+            slots[slot] = aname
+    ults = [
+        (slot, aname)
+        for slot, aname in sorted(slots.items())
+        if lua_db.abilities.get(aname, {}).get("type") == "ultimate"
+    ]
+    if not ults:
+        return None
+    for slot, aname in ults:
+        if slot == 6:
+            return aname
+    return ults[0][1]
+
+
+def rich_hero_role_data(
+    hero_engine_name: str, disc: DiscoveryResult
+) -> tuple[list[str], int]:
+    """(roles, complexity) from the VPK hero block; ([], 0) when absent."""
+    hb = disc.hero_raw.get(hero_engine_name)
+    roles: list[str] = []
+    complexity = 0
+    if not isinstance(hb, dict):
+        return roles, complexity
+    raw_role = hb.get("Role")
+    if isinstance(raw_role, str) and raw_role.strip():
+        for part in raw_role.split(","):
+            name = part.strip()
+            if name and name not in roles:
+                roles.append(name)
+            if len(roles) >= 8:
+                print(
+                    f"  [heroes] WARN: {hero_engine_name} has >8 roles, "
+                    "truncating Roles() to 8"
+                )
+                break
+    raw_cx = hb.get("Complexity")
+    if raw_cx is not None and (isinstance(raw_cx, (str, int))):
+        try:
+            complexity = int(str(raw_cx).strip())
+        except (TypeError, ValueError):
+            print(
+                f"  [heroes] WARN: {hero_engine_name} bad Complexity="
+                f"{raw_cx!r}, using 0"
+            )
+            complexity = 0
+    return roles, complexity
+
+
+def _cpp_str_literal(s: str) -> str:
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def emit_rich_hero_api(
+    roles: list[str],
+    complexity: int,
+    ult_cls: str | None,
+    used: set[str],
+) -> list[str]:
+    """Rich per-hero method bodies. `used` seeding is done by the caller."""
+    for name in (
+        "Ultimate",
+        "Talents",
+        "TalentAt",
+        "Facets",
+        "Facet",
+        "Role",
+        "Roles",
+        "Complexity",
+    ):
+        used.add(name)
+    lines = [
+        "    // ---- Rich hero API (code-generated from the VPK hero block +",
+        "    // game DB; same shape on every hero, empty fallbacks when the",
+        "    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/",
+        "    // Facets with per-hero data-driven versions.",
+        "    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);",
+    ]
+    if ult_cls:
+        lines.append(
+            f"    CAbility Ultimate() const noexcept {{ return CAbility(GetAbility<abilities::{ult_cls}>().Id()); }}"
+        )
+    else:
+        lines.append(
+            "    CAbility Ultimate() const noexcept { return CHero::Ultimate(); }"
+        )
+    lines.extend(
+        [
+            "    fn::SmallVec<AbilityId, 8> Talents() const noexcept {",
+            "        fn::SmallVec<AbilityId, 8> out;",
+            "        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);",
+            "        return out;",
+            "    }",
+            "    fn::Option<AbilityId> TalentAt(int level) const noexcept {",
+            "        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};",
+            "        const size_t tier = static_cast<size_t>(level - 10) / 5;",
+            "        std::span<const AbilityId> list = db::TalentsFor(kHeroId);",
+            "        if (list.size() < tier * 2 + 2) return {};",
+            "        const AbilityId a = list[tier * 2];",
+            "        const AbilityId b = list[tier * 2 + 1];",
+            "        if (TalentIsLearned(a)) return a;",
+            "        if (TalentIsLearned(b)) return b;",
+            "        return {};",
+            "    }",
+            "    fn::SmallVec<FacetId, 8> Facets() const noexcept {",
+            "        fn::SmallVec<FacetId, 8> out;",
+            "        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))",
+            "            out.Push(static_cast<FacetId>(f.name_hash));",
+            "        return out;",
+            "    }",
+            "    fn::Option<FacetId> Facet() const noexcept {",
+            "        const int32_t id = GetFacetID();",
+            "        if (id == 0) return {};",
+            "        const uint32_t as_hash = static_cast<uint32_t>(id);",
+            "        if (db::FindFacet(kHeroId, as_hash))",
+            "            return static_cast<FacetId>(as_hash);",
+            "        // Live games report a 1-based facet slot; map it positionally.",
+            "        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);",
+            "        if (id > 0 && static_cast<size_t>(id) <= list.size())",
+            "            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);",
+            "        return {};",
+            "    }",
+        ]
+    )
+    if roles:
+        primary = _cpp_str_literal(roles[0])
+        lines.append(
+            f"    fn::Option<std::string_view> Role() const noexcept {{ return std::string_view{{{primary}}}; }}"
+        )
+        lines.append("    fn::SmallVec<std::string_view, 8> Roles() const noexcept {")
+        lines.append("        fn::SmallVec<std::string_view, 8> out;")
+        for role in roles:
+            lines.append(
+                f"        out.Push(std::string_view{{{_cpp_str_literal(role)}}});"
+            )
+        lines.append("        return out;")
+        lines.append("    }")
+    else:
+        lines.extend(
+            [
+                "    fn::Option<std::string_view> Role() const noexcept { return {}; }",
+                "    fn::SmallVec<std::string_view, 8> Roles() const noexcept {",
+                "        return {}; ",
+                "    }",
+            ]
+        )
+    lines.append(f"    int Complexity() const noexcept {{ return {complexity}; }}")
+    return lines
+
+
 def hero_ability_method_name(
     hero_cls: str, hero_raw_snake: str, ab_raw: str, used: set[str]
 ) -> str:
@@ -3451,9 +3663,33 @@ def emit_extra_hero_abilities(
     return out
 
 
-def write_hero_headers(out_dir: Path, disc: DiscoveryResult) -> int:
+def write_hero_headers(
+    out_dir: Path, disc: DiscoveryResult, lua_db: LuaGameDatabase
+) -> tuple[int, int, int]:
+    """Emit tinker/arc_warden/all hero headers with rich per-hero API.
+
+    Returns (hero->ability getter count, rich heroes, thin heroes) where
+    rich = hero has a VPK hero block backing the data-driven API, thin =
+    same API shape with empty fallbacks (warn+skip, regen never breaks).
+    """
     heroes_dir = out_dir / "heroes"
     heroes_dir.mkdir(parents=True, exist_ok=True)
+    ab_idx = build_rich_ability_index(disc)
+    rich = 0
+    thin = 0
+    thin_names: list[str] = []
+
+    def rich_api_for(hname: str, used: set[str]) -> tuple[list[str], bool]:
+        ult_iname = rich_hero_ultimate_iname(hname, disc, lua_db)
+        ult_cls = ab_idx.get(_norm_ability_key(ult_iname)) if ult_iname else None
+        if ult_iname and not ult_cls:
+            print(
+                f"  [heroes] WARN: {hname} ultimate {ult_iname} has no "
+                "ability class, Ultimate() falls back to CHero::Ultimate()"
+            )
+        roles, complexity = rich_hero_role_data(hname, disc)
+        has_raw = isinstance(disc.hero_raw.get(hname), dict)
+        return emit_rich_hero_api(roles, complexity, ult_cls, used), has_raw
 
     def canon_ab_base(cls_name: str, fallback: str) -> str:
         meta = disc.canonical_ability_meta.get(cls_name)
@@ -3547,6 +3783,14 @@ def write_hero_headers(out_dir: Path, disc: DiscoveryResult) -> int:
         "MarchOfTheMachines",
         "Rearm",
         "KeenConveyance",
+        "Ultimate",
+        "Talents",
+        "TalentAt",
+        "Facets",
+        "Facet",
+        "Role",
+        "Roles",
+        "Complexity",
     }
     tinker_hero_extra = emit_schema_methods(
         disc.hero_fields.get("tinker", []), HERO_BASE_RESERVED, tinker_hero_used
@@ -3565,6 +3809,15 @@ def write_hero_headers(out_dir: Path, disc: DiscoveryResult) -> int:
             },
         )
     )
+
+    tinker_rich_api, tinker_has_raw = rich_api_for(
+        "npc_dota_hero_tinker", tinker_hero_used
+    )
+    if tinker_has_raw:
+        rich += 1
+    else:
+        thin += 1
+        thin_names.append("npc_dota_hero_tinker")
 
     tl_base = canon_ab_base("TinkerLaser", "CTargetedUnitAbility")
     tm_base = canon_ab_base("TinkerMarch", "CTargetedPointAbility")
@@ -3638,6 +3891,7 @@ def write_hero_headers(out_dir: Path, disc: DiscoveryResult) -> int:
             "    abilities::TinkerRearm        Rearm()              const noexcept { return GetAbility<abilities::TinkerRearm>(); }",
             "    abilities::TinkerKeenTeleport KeenConveyance()     const noexcept { return GetAbility<abilities::TinkerKeenTeleport>(); }",
             *tinker_hero_extra,
+            *tinker_rich_api,
             "};",
             "",
             "} // namespace dota::heroes",
@@ -3738,6 +3992,14 @@ def write_hero_headers(out_dir: Path, disc: DiscoveryResult) -> int:
         "SparkWraith",
         "TempestDouble",
         "ActiveClone",
+        "Ultimate",
+        "Talents",
+        "TalentAt",
+        "Facets",
+        "Facet",
+        "Role",
+        "Roles",
+        "Complexity",
     }
     arc_hero_extra = emit_schema_methods(
         disc.hero_fields.get("arcwarden", []), HERO_BASE_RESERVED, arc_hero_used
@@ -3756,6 +4018,15 @@ def write_hero_headers(out_dir: Path, disc: DiscoveryResult) -> int:
             },
         )
     )
+
+    arc_rich_api, arc_has_raw = rich_api_for(
+        "npc_dota_hero_arc_warden", arc_hero_used
+    )
+    if arc_has_raw:
+        rich += 1
+    else:
+        thin += 1
+        thin_names.append("npc_dota_hero_arc_warden")
 
     af_base = canon_ab_base("ArcWardenFlux", "CTargetedUnitAbility")
     am_base = canon_ab_base("ArcWardenMagneticField", "CTargetedPointAbility")
@@ -3835,6 +4106,7 @@ def write_hero_headers(out_dir: Path, disc: DiscoveryResult) -> int:
             "        return ArcWarden(td);",
             "    }",
             *arc_hero_extra,
+            *arc_rich_api,
             "};",
             "",
             "} // namespace dota::heroes",
@@ -3865,7 +4137,17 @@ def write_hero_headers(out_dir: Path, disc: DiscoveryResult) -> int:
             continue
         seen_hero_cls.add(ident.lower())
         emitted_idents.add(ident)
-        used: set[str] = {ident}
+        used: set[str] = {
+            ident,
+            "Ultimate",
+            "Talents",
+            "TalentAt",
+            "Facets",
+            "Facet",
+            "Role",
+            "Roles",
+            "Complexity",
+        }
         hfields = disc.hero_fields.get(ident.lower(), [])
         h_snake = (
             hname[len("npc_dota_hero_") :]
@@ -3873,6 +4155,12 @@ def write_hero_headers(out_dir: Path, disc: DiscoveryResult) -> int:
             else to_snake(ident)
         )
         h_abs = disc.hero_abilities.get(ident.lower(), [])
+        hero_rich_api, hero_has_raw = rich_api_for(hname, used)
+        if hero_has_raw:
+            rich += 1
+        else:
+            thin += 1
+            thin_names.append(hname)
         all_lines.extend(
             [
                 f"class {ident} : public CHero {{",
@@ -3887,6 +4175,7 @@ def write_hero_headers(out_dir: Path, disc: DiscoveryResult) -> int:
             ab_methods = emit_extra_hero_abilities(ident, h_snake, h_abs, used, set())
             hero_ability_links += len(ab_methods)
             all_lines.extend(ab_methods)
+        all_lines.extend(hero_rich_api)
         all_lines.append("};")
 
     for alias, target in (
@@ -3901,7 +4190,12 @@ def write_hero_headers(out_dir: Path, disc: DiscoveryResult) -> int:
     (heroes_dir / "all_heroes.gen.hpp").write_text(
         "\n".join(all_lines), encoding="utf-8"
     )
-    return hero_ability_links
+    if thin_names:
+        print(
+            f"  [heroes] WARN: {len(thin_names)} heroes without a VPK block "
+            f"(thin, empty rich fallbacks): {', '.join(sorted(thin_names))}"
+        )
+    return hero_ability_links, rich, thin
 
 
 def write_units_buildings_header(
@@ -6771,6 +7065,19 @@ def write_engine_interfaces_header(
 def write_protobuf_fields_header(
     out_dir: Path, dump_dir: Path | None
 ) -> tuple[int, int]:
+    pb_dirs: list[Path] = []
+    if dump_dir:
+        for sub in ("sdk/client/_protobuf", "sdk/server/_protobuf"):
+            p = dump_dir / sub
+            if p.exists():
+                pb_dirs.append(p)
+    # Missing dump input (fresh worktree without schema-dump/<game>) is
+    # warn+skip: never clobber the committed descriptors with an empty file.
+    if not pb_dirs:
+        fp = out_dir / "protobuf_fields.gen.hpp"
+        if fp.is_file():
+            print("  [protobuf] WARN: no _protobuf input, leaving existing header untouched")
+            return 0, 0
     lines = [
         "#pragma once",
         "",
@@ -6779,13 +7086,6 @@ def write_protobuf_fields_header(
         "namespace dota::proto {",
         "",
     ]
-
-    pb_dirs: list[Path] = []
-    if dump_dir:
-        for sub in ("sdk/client/_protobuf", "sdk/server/_protobuf"):
-            p = dump_dir / sub
-            if p.exists():
-                pb_dirs.append(p)
 
     target_files: dict[str, Path] = {}
     for d in pb_dirs:
@@ -7254,7 +7554,7 @@ def main() -> None:
     item_bases = write_items_header(out_dir, disc)
     ab_cls_cnt, ab_bases = write_abilities_header(out_dir, disc)
     buff_cnt = write_buffs_header(out_dir, disc)
-    hero_ab_cnt = write_hero_headers(out_dir, disc)
+    hero_ab_cnt, hero_rich, hero_thin = write_hero_headers(out_dir, disc, lua_db)
     u_cnt, b_cnt = write_units_buildings_header(out_dir, disc)
     if_cnt, off_cnt, btn_cnt = write_engine_interfaces_header(out_dir, disc)
     pb_msgs, pb_consts = write_protobuf_fields_header(out_dir, dump_dir)
@@ -7265,18 +7565,11 @@ def main() -> None:
     hero_engine_names = [h[2] for h in CANONICAL_HEROES] + [
         h[1] for h in disc.extra_heroes
     ]
-    hero_rich = 0
-    for hname in hero_engine_names:
-        folder = (
-            hname[len("npc_dota_hero_") :]
-            if hname.startswith("npc_dota_hero_")
-            else hname
+    if len(hero_engine_names) != hero_rich + hero_thin:
+        print(
+            "  [heroes] WARN: rich+thin "
+            f"({hero_rich}+{hero_thin}) != class count ({len(hero_engine_names)})"
         )
-        if disc.hero_abilities.get(folder.lower()):
-            hero_rich += 1
-        elif hname in ("npc_dota_hero_tinker", "npc_dota_hero_arc_warden"):
-            hero_rich += 1
-    hero_thin = len(hero_engine_names) - hero_rich
 
     counts = collect_baseline_counts(
         disc, sch_cnt, hero_rich, hero_thin, enum_stats

@@ -6426,6 +6426,188 @@ bool RunSuite25(const HostBindings &host,
   return true;
 }
 
+bool RunSuite30(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf(
+      "[Suite 30] Rich per-hero API (Ultimate/Talents/Facets/Roles)...\n");
+  (void)api;
+
+  // Compile-time identity + DB linkage (all FNV-1a derived, no runtime).
+  static_assert(heroes::Lina::kHeroId == HeroId::Lina);
+  static_assert(heroes::Lion::kHeroId == HeroId::Lion);
+  static_assert(heroes::Abaddon::kHeroId == HeroId::Abaddon);
+  static_assert(heroes::AbyssalUnderlord::kHeroId == HeroId::AbyssalUnderlord);
+  static_assert(heroes::TargetDummy::kHeroId == HeroId::TargetDummy);
+  static_assert(heroes::BeastmasterBeasts::kHeroId ==
+                HeroId::BeastmasterBeasts);
+  static_assert(heroes::Lina::kSpec != nullptr);
+  static_assert(heroes::Lion::kSpec != nullptr);
+  static_assert(heroes::BeastmasterBeasts::kSpec == nullptr);
+  static_assert(db::FindHero(HeroId::Lina) == heroes::Lina::kSpec);
+  // 129 VPK hero blocks x Ability10..17 / Facets (verified by regen).
+  static_assert(db::TalentsFor(HeroId::Lina).size() == 8);
+  static_assert(db::FacetsFor(HeroId::Lina).size() == 2);
+
+  // Handle-independent static surface (kHeroId-keyed, works on {} too).
+  {
+    heroes::Lina lina_static{};
+    auto talents = lina_static.Talents();
+    CHECK(talents.Size() == 8);
+    CHECK(talents[0] == AbilityId::SpecialBonusUniqueLina4);
+    for (AbilityId t : talents)
+      CHECK(t != AbilityId{});
+    CHECK(!lina_static.TalentAt(9).HasValue());
+    CHECK(!lina_static.TalentAt(12).HasValue());
+    CHECK(!lina_static.TalentAt(30).HasValue());
+    CHECK(!lina_static.TalentAt(-1).HasValue());
+    CHECK(!lina_static.TalentAt(15).HasValue()); // nothing learned, no handle
+    auto facets = lina_static.Facets();
+    CHECK(facets.Size() == 2);
+    CHECK(!lina_static.Facet().HasValue()); // GetFacetID == 0
+    CHECK(lina_static.Role().HasValue() && *lina_static.Role() == "Support");
+    auto roles = lina_static.Roles();
+    CHECK(roles.Size() == 4);
+    CHECK(roles[0] == "Support" && roles[1] == "Carry" && roles[2] == "Nuker" &&
+          roles[3] == "Disabler");
+    CHECK(lina_static.Complexity() == 1);
+
+    heroes::Abaddon abaddon_static{};
+    CHECK(abaddon_static.Talents().Size() == 8);
+    for (AbilityId t : abaddon_static.Talents())
+      CHECK(t != AbilityId{});
+    CHECK(abaddon_static.Facets().Size() == 3);
+    CHECK(abaddon_static.Role().HasValue() &&
+          *abaddon_static.Role() == "Support");
+    CHECK(abaddon_static.Complexity() == 1);
+
+    heroes::AbyssalUnderlord underlord_static{};
+    CHECK(underlord_static.Talents().Size() == 8);
+    CHECK(underlord_static.Facets().Size() == 2);
+    CHECK(underlord_static.Complexity() == 2);
+
+    // Thin fallback: no VPK block -> same API shape, empty fallbacks.
+    heroes::BeastmasterBeasts thin{};
+    CHECK(thin.Talents().Empty());
+    CHECK(!thin.TalentAt(10).HasValue());
+    CHECK(thin.Facets().Empty());
+    CHECK(!thin.Facet().HasValue());
+    CHECK(!thin.Role().HasValue());
+    CHECK(thin.Roles().Empty());
+    CHECK(thin.Complexity() == 0);
+    CHECK(!static_cast<bool>(thin.Ultimate()));
+    // No learned abilities anywhere -> runtime fallback is also empty.
+    CHECK(!static_cast<bool>(heroes::Lion{}.Ultimate()));
+    CHECK(!static_cast<bool>(heroes::TargetDummy{}.Ultimate()));
+  }
+
+  // Global DB tables backing the rich API.
+  {
+    CHECK(db::kHeroes.size() >= 120);
+    CHECK(db::kHeroTalents.size() >= 120);
+    CHECK(db::kHeroFacets.size() >= 300);
+  }
+
+  // Runtime behavior against the mock world.
+  host.MockReset();
+  host.MockSetTime(600.0f, 570.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo lina_info{};
+  lina_info.kind = EntityKind::Hero;
+  lina_info.team = Team::Radiant;
+  lina_info.is_alive = true;
+  lina_info.is_dormant = false;
+  lina_info.pos = {0.0f, 0.0f, 128.0f};
+  lina_info.hp = 1000.0f;
+  lina_info.max_hp = 1000.0f;
+  lina_info.mana = 600.0f;
+  lina_info.max_mana = 700.0f;
+  lina_info.move_speed = 300.0f;
+  lina_info.attack_range = 670;
+  lina_info.level = 25;
+  const uint64_t lina_raw = host.MockSpawnUnit(&lina_info, "npc_dota_hero_lina",
+                                               "C_DOTA_BaseNPC_Hero", true);
+  heroes::Lina lina(Handle{lina_raw});
+
+  ActionInfo laguna_info{};
+  laguna_info.slot = 3;
+  laguna_info.level = 3;
+  laguna_info.is_learned = true;
+  laguna_info.is_ready = true;
+  laguna_info.mana_cost = 450.0f;
+  laguna_info.cast_range = 750.0f;
+  laguna_info.cast_point = 0.3f;
+  laguna_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  const uint64_t laguna_raw =
+      host.MockAddAction(lina_raw, &laguna_info, "lina_laguna_blade", 0, 0);
+
+  ActionInfo slave_info{};
+  slave_info.slot = 0;
+  slave_info.level = 0;
+  slave_info.is_learned = false;
+  slave_info.is_ready = false;
+  slave_info.mana_cost = 100.0f;
+  slave_info.cast_range = 700.0f;
+  slave_info.cast_point = 0.4f;
+  slave_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  host.MockAddAction(lina_raw, &slave_info, "lina_dragon_slave", 0, 0);
+
+  ActionInfo talent_info{};
+  talent_info.slot = 10;
+  talent_info.level = 1;
+  talent_info.is_learned = true;
+  talent_info.is_ready = true;
+  const uint64_t talent_raw = host.MockAddAction(
+      lina_raw, &talent_info, "special_bonus_unique_lina_4", 0, 0);
+  (void)talent_raw;
+
+  host.Tick(1, 0.033f);
+
+  // Ultimate() resolves to the same ability instance as the typed getter
+  // (no duplicate getter: LagunaBlade() is reused, not shadowed).
+  {
+    CAbility ult = lina.Ultimate();
+    CHECK(static_cast<bool>(ult) && ult.Id() == Handle{laguna_raw});
+    CHECK(ult.Id() == lina.LagunaBlade().Id());
+  }
+
+  // TalentAt: learned tier-10 talent; other tiers unlearned; bad levels empty.
+  {
+    auto t10 = lina.TalentAt(10);
+    CHECK(t10.HasValue() && *t10 == AbilityId::SpecialBonusUniqueLina4);
+    CHECK(!lina.TalentAt(15).HasValue());
+    CHECK(!lina.TalentAt(20).HasValue());
+    CHECK(!lina.TalentAt(25).HasValue());
+    CHECK(!lina.TalentAt(11).HasValue());
+  }
+
+  // Facet(): empty with key 0, hash-mapped with a name hash, positional
+  // with the live-game 1-based slot convention.
+  {
+    CHECK(!lina.Facet().HasValue());
+    const uint32_t dot_hash = static_cast<uint32_t>(Hash("lina_dot"));
+    SetSchema(host, lina_raw, "m_iHeroFacetKey",
+              static_cast<int32_t>(dot_hash));
+    host.Tick(1, 0.033f);
+    auto f = lina.Facet();
+    CHECK(f.HasValue() && *f == static_cast<FacetId>(dot_hash));
+    CHECK(lina.Facets()[0] == *f || lina.Facets()[1] == *f);
+
+    SetSchema(host, lina_raw, "m_iHeroFacetKey", int32_t{1});
+    host.Tick(1, 0.033f);
+    std::span<const db::HeroFacetSpec> db_facets = db::FacetsFor(HeroId::Lina);
+    auto f1 = lina.Facet();
+    CHECK(f1.HasValue() && *f1 == static_cast<FacetId>(db_facets[0].name_hash));
+
+    SetSchema(host, lina_raw, "m_iHeroFacetKey", int32_t{0});
+    host.Tick(1, 0.033f);
+    CHECK(!lina.Facet().HasValue());
+  }
+
+  std::printf("[Suite 30] PASSED\n");
+  return true;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -6486,6 +6668,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite22(host, api);
   ok = ok && RunSuite24(host, api);
   ok = ok && RunSuite25(host, api);
+  ok = ok && RunSuite30(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);
