@@ -1,9 +1,11 @@
+#include <dota/coff_caps.hpp>
 #include <dota/dota.hpp>
 
 #include <Windows.h>
 #include <array>
 #include <atomic>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -13,6 +15,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -76,6 +79,22 @@ struct HostBindings {
   int (*ImGuiWndProc)(void *hwnd, unsigned msg, size_t w, size_t l) = nullptr;
   void (*ImGuiGetDrawStats)(uint32_t *verts, uint32_t *idx,
                             uint32_t *cmds) = nullptr;
+  // Suite 21: COFF controlled environment + hot reload (host-only exports).
+  bool (*LoadPluginEx)(const wchar_t *path, uint64_t caps,
+                       size_t quota_limit_bytes) = nullptr;
+  void (*SetHotReload)(bool enable) = nullptr;
+  int (*PollHotReload)() = nullptr;
+  bool (*ReloadPlugin)(const wchar_t *path) = nullptr;
+  bool (*CoffCheckExternal)(const char *name, uint32_t *out_category) = nullptr;
+  int (*CoffAuditBuffer)(const void *data, size_t size, char *err_buf,
+                         size_t err_cap) = nullptr;
+  const void *(*CoffGetApiProc)(const wchar_t *path,
+                                const char *proc_name) = nullptr;
+  bool (*CoffModuleStats)(const wchar_t *path, uint64_t *out_generation,
+                          uint64_t *out_module_id, size_t *out_widgets,
+                          size_t *out_hooks, size_t *out_quota_used,
+                          size_t *out_quota_limit) = nullptr;
+  bool (*CoffSetModuleQuota)(const wchar_t *path, size_t max_bytes) = nullptr;
 };
 
 bool ContainsCi(std::string_view haystack, std::string_view needle) {
@@ -186,7 +205,17 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
          BindProc(h.module, "FentanylImGui_NewFrame", h.ImGuiNewFrame) &&
          BindProc(h.module, "FentanylImGui_Render", h.ImGuiRender) &&
          BindProc(h.module, "FentanylImGui_WndProc", h.ImGuiWndProc) &&
-         BindProc(h.module, "FentanylImGui_GetDrawStats", h.ImGuiGetDrawStats);
+         BindProc(h.module, "FentanylImGui_GetDrawStats",
+                  h.ImGuiGetDrawStats) &&
+         BindProc(h.module, "FentanylLoadPluginEx", h.LoadPluginEx) &&
+         BindProc(h.module, "FentanylSetHotReload", h.SetHotReload) &&
+         BindProc(h.module, "FentanylPollHotReload", h.PollHotReload) &&
+         BindProc(h.module, "FentanylReloadPlugin", h.ReloadPlugin) &&
+         BindProc(h.module, "FentanylCoffCheckExternal", h.CoffCheckExternal) &&
+         BindProc(h.module, "FentanylCoffAuditBuffer", h.CoffAuditBuffer) &&
+         BindProc(h.module, "FentanylCoffGetApiProc", h.CoffGetApiProc) &&
+         BindProc(h.module, "FentanylCoffModuleStats", h.CoffModuleStats) &&
+         BindProc(h.module, "FentanylCoffSetModuleQuota", h.CoffSetModuleQuota);
 }
 
 struct TestPaths {
@@ -5166,6 +5195,515 @@ bool RunSuite20(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE 21: COFF Controlled Environment + Hot Reload ===
+//
+// Covers: per-module API capability filtering, quota enforcement, the safe
+// external whitelist (categories), object audit rules, and hot-reload
+// lifecycle with HotState/config/menu persistence and no dangling callbacks.
+
+namespace coff21 {
+
+// AuditCode mirror of host::CoffLoader::AuditCode (host/include/host_core.hpp).
+enum : int {
+  kAuditOk = 0,
+  kAuditTruncated = 1,
+  kAuditBadMachine = 2,
+  kAuditTls = 3,
+  kAuditXcu = 4,
+  kAuditBanned = 5,
+  kAuditDenied = 6,
+  kAuditBadReloc = 7,
+};
+
+void AppendU16(std::vector<uint8_t> &out, uint16_t v) {
+  out.push_back(static_cast<uint8_t>(v & 0xFF));
+  out.push_back(static_cast<uint8_t>((v >> 8) & 0xFF));
+}
+
+void AppendU32(std::vector<uint8_t> &out, uint32_t v) {
+  for (int i = 0; i < 4; ++i)
+    out.push_back(static_cast<uint8_t>((v >> (8 * i)) & 0xFF));
+}
+
+// Minimal AMD64 .obj: header | section headers | raw+relocs | symbols | strtab.
+std::vector<uint8_t> CraftObj(
+    const std::vector<std::tuple<std::string, uint32_t, std::vector<uint8_t>>>
+        &sections,
+    const std::vector<std::tuple<size_t, uint32_t, uint32_t, uint16_t>>
+        &relocs, // (section_idx, vaddr, sym_idx, type)
+    const std::vector<std::tuple<std::string, uint32_t, uint16_t>>
+        &symbols) // (name, value, section; 0 = undefined external)
+{
+  std::vector<uint8_t> out;
+  const uint16_t nsec = static_cast<uint16_t>(sections.size());
+  // Header (20 bytes).
+  AppendU16(out, 0x8664); // Machine = AMD64
+  AppendU16(out, nsec);
+  AppendU32(out, 0); // TimeDateStamp
+  const size_t sym_ptr_pos = out.size();
+  AppendU32(out, 0); // PointerToSymbolTable (patched later)
+  AppendU32(out, static_cast<uint32_t>(symbols.size()));
+  AppendU16(out, 0); // SizeOfOptionalHeader
+  AppendU16(out, 0); // Characteristics
+
+  // Section headers (40 bytes each).
+  size_t raw_base =
+      out.size() + sections.size() * 40; // raw blobs packed after headers
+  std::vector<size_t> raw_off;
+  std::vector<size_t> reloc_off(sections.size(), 0);
+  std::vector<uint16_t> reloc_count(sections.size(), 0);
+  for (const auto &r : relocs)
+    reloc_count[std::get<0>(r)]++;
+  size_t cursor = raw_base;
+  for (size_t i = 0; i < sections.size(); ++i) {
+    const auto &sec = sections[i];
+    const auto &raw = std::get<2>(sec);
+    raw_off.push_back(cursor);
+    cursor += raw.size();
+    if (reloc_count[i] > 0) {
+      reloc_off[i] = cursor;
+      cursor += reloc_count[i] * 10;
+    }
+  }
+  for (size_t i = 0; i < sections.size(); ++i) {
+    const auto &sec = sections[i];
+    char name[8] = {};
+    std::memcpy(name, std::get<0>(sec).c_str(),
+                (std::min)(std::get<0>(sec).size(), size_t{8}));
+    out.insert(out.end(), name, name + 8);
+    AppendU32(out, 0); // VirtualSize
+    AppendU32(out, 0); // VirtualAddress
+    AppendU32(out, static_cast<uint32_t>(std::get<2>(sec).size()));
+    AppendU32(out, static_cast<uint32_t>(raw_off[i]));
+    AppendU32(out, static_cast<uint32_t>(reloc_off[i]));
+    AppendU32(out, 0); // PointerToLinenumbers
+    AppendU16(out, reloc_count[i]);
+    AppendU16(out, 0); // NumberOfLinenumbers
+    AppendU32(out, std::get<1>(sec));
+  }
+  // Raw data + reloc blobs.
+  std::vector<uint16_t> reloc_written(sections.size(), 0);
+  for (size_t i = 0; i < sections.size(); ++i) {
+    const auto &raw = std::get<2>(sections[i]);
+    out.insert(out.end(), raw.begin(), raw.end());
+    for (const auto &r : relocs) {
+      if (std::get<0>(r) != i)
+        continue;
+      AppendU32(out, std::get<1>(r));
+      AppendU32(out, std::get<2>(r));
+      AppendU16(out, std::get<3>(r));
+      reloc_written[i]++;
+    }
+  }
+  // Symbol table (18 bytes each) + string table.
+  const size_t sym_ptr = out.size();
+  std::vector<uint8_t> strtab;
+  strtab.insert(strtab.end(), {0, 0, 0, 0}); // size placeholder
+  for (const auto &s : symbols) {
+    const std::string &nm = std::get<0>(s);
+    if (nm.size() <= 8) {
+      char buf[8] = {};
+      std::memcpy(buf, nm.c_str(), nm.size());
+      out.insert(out.end(), buf, buf + 8);
+    } else {
+      AppendU32(out, 0);
+      AppendU32(out, static_cast<uint32_t>(strtab.size()));
+      strtab.insert(strtab.end(), nm.begin(), nm.end());
+      strtab.push_back(0);
+    }
+    AppendU32(out, std::get<1>(s)); // Value
+    AppendU16(out, std::get<2>(s)); // SectionNumber
+    AppendU16(out, 0x20);           // Type (function)
+    out.push_back(2);               // StorageClass = EXTERNAL
+    out.push_back(0);               // NumberOfAuxSymbols
+  }
+  const uint32_t str_size = static_cast<uint32_t>(strtab.size());
+  strtab[0] = static_cast<uint8_t>(str_size & 0xFF);
+  strtab[1] = static_cast<uint8_t>((str_size >> 8) & 0xFF);
+  strtab[2] = static_cast<uint8_t>((str_size >> 16) & 0xFF);
+  strtab[3] = static_cast<uint8_t>((str_size >> 24) & 0xFF);
+  out.insert(out.end(), strtab.begin(), strtab.end());
+  // Patch PointerToSymbolTable.
+  const uint32_t sp = static_cast<uint32_t>(sym_ptr);
+  out[sym_ptr_pos + 0] = static_cast<uint8_t>(sp & 0xFF);
+  out[sym_ptr_pos + 1] = static_cast<uint8_t>((sp >> 8) & 0xFF);
+  out[sym_ptr_pos + 2] = static_cast<uint8_t>((sp >> 16) & 0xFF);
+  out[sym_ptr_pos + 3] = static_cast<uint8_t>((sp >> 24) & 0xFF);
+  return out;
+}
+
+constexpr uint32_t kCodeChars = 0x60301020; // CNT_CODE|EXECUTE|READ
+constexpr uint32_t kDataChars = 0xC0501040; // INIT_DATA|READ|WRITE
+
+std::vector<uint8_t> GoodObj() {
+  return CraftObj({{".text", kCodeChars, {0xC3}},
+                   {".rdata", 0x40401040, {0x01, 0x02, 0x03, 0x04}}},
+                  {}, {{"DotaPluginEntry", 0, 1}, {"memcpy", 0, 0}});
+}
+
+} // namespace coff21
+
+bool RunSuite21a_ExternTable(const HostBindings &host) {
+  std::printf("[Suite 21a] Safe-external whitelist + categories...\n");
+  using Cat = dota::coff::ExternalCategory;
+  uint32_t cat = 0xFFFFFFFFu;
+  CHECK(host.CoffCheckExternal("memcpy", &cat) &&
+        cat == static_cast<uint32_t>(Cat::Memory));
+  CHECK(host.CoffCheckExternal("memmove", &cat) &&
+        cat == static_cast<uint32_t>(Cat::Memory));
+  CHECK(host.CoffCheckExternal("strlen", &cat) &&
+        cat == static_cast<uint32_t>(Cat::String));
+  CHECK(host.CoffCheckExternal("strcmp", &cat) &&
+        cat == static_cast<uint32_t>(Cat::String));
+  CHECK(host.CoffCheckExternal("hypotf", &cat) &&
+        cat == static_cast<uint32_t>(Cat::Math));
+  CHECK(host.CoffCheckExternal("sqrtf", &cat) &&
+        cat == static_cast<uint32_t>(Cat::Math));
+  CHECK(host.CoffCheckExternal("snprintf", &cat) &&
+        cat == static_cast<uint32_t>(Cat::Format));
+  CHECK(host.CoffCheckExternal("vsnprintf", &cat) &&
+        cat == static_cast<uint32_t>(Cat::Format));
+  CHECK(host.CoffCheckExternal("_fltused", &cat) &&
+        cat == static_cast<uint32_t>(Cat::Sentinel));
+  CHECK(host.CoffCheckExternal("__std_terminate", &cat) &&
+        cat == static_cast<uint32_t>(Cat::Sentinel));
+  CHECK(host.CoffCheckExternal("malloc", &cat) &&
+        cat == static_cast<uint32_t>(Cat::CAlloc));
+  CHECK(host.CoffCheckExternal("calloc", &cat) &&
+        cat == static_cast<uint32_t>(Cat::CAlloc));
+  CHECK(host.CoffCheckExternal("realloc", &cat) &&
+        cat == static_cast<uint32_t>(Cat::CAlloc));
+  CHECK(host.CoffCheckExternal("free", &cat) &&
+        cat == static_cast<uint32_t>(Cat::CAlloc));
+  CHECK(host.CoffCheckExternal("??2@YAPEAX_K@Z", &cat) &&
+        cat == static_cast<uint32_t>(Cat::CAlloc));
+  CHECK(host.CoffCheckExternal("??3@YAXPEAX@Z", &cat) &&
+        cat == static_cast<uint32_t>(Cat::CAlloc));
+  CHECK(!host.CoffCheckExternal("LoadLibraryA", nullptr));
+  CHECK(!host.CoffCheckExternal("CreateFileW", nullptr));
+  CHECK(!host.CoffCheckExternal("fopen", nullptr));
+  CHECK(!host.CoffCheckExternal("system", nullptr));
+  CHECK(!host.CoffCheckExternal("__CxxFrameHandler4", nullptr));
+  CHECK(!host.CoffCheckExternal("_CxxThrowException", nullptr));
+  CHECK(!host.CoffCheckExternal("_tls_index", nullptr));
+  CHECK(!host.CoffCheckExternal(nullptr, nullptr));
+  std::printf("[Suite 21a] PASSED\n");
+  return true;
+}
+
+bool RunSuite21b_AuditBuffer(const HostBindings &host) {
+  std::printf("[Suite 21b] Object audit rules...\n");
+  char err[256]{};
+  const auto good = coff21::GoodObj();
+  CHECK(host.CoffAuditBuffer(good.data(), good.size(), err, sizeof(err)) ==
+        coff21::kAuditOk);
+
+  auto bad_ext =
+      coff21::CraftObj({{".text", coff21::kCodeChars, {0xC3}}}, {},
+                       {{"DotaPluginEntry", 0, 1}, {"LoadLibraryA", 0, 0}});
+  CHECK(host.CoffAuditBuffer(bad_ext.data(), bad_ext.size(), err,
+                             sizeof(err)) == coff21::kAuditDenied);
+  CHECK(err[0] != '\0');
+
+  auto banned = coff21::CraftObj(
+      {{".text", coff21::kCodeChars, {0xC3}}}, {},
+      {{"DotaPluginEntry", 0, 1}, {"__CxxFrameHandler4", 0, 0}});
+  CHECK(host.CoffAuditBuffer(banned.data(), banned.size(), err, sizeof(err)) ==
+        coff21::kAuditBanned);
+
+  auto tls =
+      coff21::CraftObj({{".text", coff21::kCodeChars, {0xC3}},
+                        {".tls", 0xC0301040, std::vector<uint8_t>(8, 0)}},
+                       {}, {{"DotaPluginEntry", 0, 1}, {"memcpy", 0, 0}});
+  CHECK(host.CoffAuditBuffer(tls.data(), tls.size(), err, sizeof(err)) ==
+        coff21::kAuditTls);
+
+  auto xcu =
+      coff21::CraftObj({{".text", coff21::kCodeChars, {0xC3}},
+                        {".CRT$XCU", 0x40401040, {0x01, 0, 0, 0, 0, 0, 0, 0}}},
+                       {}, {{"DotaPluginEntry", 0, 1}, {"memcpy", 0, 0}});
+  CHECK(host.CoffAuditBuffer(xcu.data(), xcu.size(), err, sizeof(err)) ==
+        coff21::kAuditXcu);
+
+  // Reloc type 2 (ADDR32) is not handled by the loader -> deny.
+  auto bad_reloc = coff21::CraftObj(
+      {{".text", coff21::kCodeChars, {0xC3, 0xC3, 0xC3, 0xC3}}}, {{0, 0, 1, 2}},
+      {{"DotaPluginEntry", 0, 1}, {"memcpy", 0, 0}});
+  CHECK(host.CoffAuditBuffer(bad_reloc.data(), bad_reloc.size(), err,
+                             sizeof(err)) == coff21::kAuditBadReloc);
+
+  CHECK(host.CoffAuditBuffer(nullptr, 0, err, sizeof(err)) ==
+        coff21::kAuditTruncated);
+  const std::vector<uint8_t> tiny{0x4D, 0x5A, 0x00};
+  CHECK(host.CoffAuditBuffer(tiny.data(), tiny.size(), err, sizeof(err)) ==
+        coff21::kAuditTruncated);
+  std::printf("[Suite 21b] PASSED\n");
+  return true;
+}
+
+bool RunSuite21c_Capabilities(const HostBindings &host,
+                              const dota::detail::CoreApiTable *api,
+                              const std::filesystem::path &test_obj) {
+  std::printf("[Suite 21c] Per-module API capability filtering...\n");
+  host.UnloadAll();
+  host.MockReset();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+
+  // Full caps minus Panorama: loads, ticks, and the Panorama group reads null
+  // while every other group stays live.
+  const uint64_t kNoPano = dota::coff::kCapAll & ~dota::coff::kCapPanorama;
+  CHECK(host.LoadPluginEx(test_obj.c_str(), kNoPano, 0));
+  CHECK(host.CoffGetApiProc(test_obj.c_str(), "Panorama_Find") == nullptr);
+  CHECK(host.CoffGetApiProc(test_obj.c_str(), "Panorama_IsPanelVisible") ==
+        nullptr);
+  CHECK(host.CoffGetApiProc(test_obj.c_str(), "Panorama_PanelVisible") ==
+        nullptr);
+  CHECK(host.CoffGetApiProc(test_obj.c_str(), "Net_SendPacket") != nullptr);
+  CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_EnqueueAsync") != nullptr);
+  CHECK(host.CoffGetApiProc(test_obj.c_str(), "Config_SaveProfile") != nullptr);
+  CHECK(host.CoffGetApiProc(test_obj.c_str(), "Ui_BeginWindow") != nullptr);
+  CHECK(host.CoffGetApiProc(test_obj.c_str(), "Hook_Subscribe") != nullptr);
+  CHECK(host.CoffGetApiProc(test_obj.c_str(), "Crt_QuotaAlloc") != nullptr);
+  CHECK(host.CoffGetApiProc(test_obj.c_str(), "HotState_GetOrCreate") !=
+        nullptr);
+  CHECK(host.CoffGetApiProc(test_obj.c_str(), "NoSuchProc") == nullptr);
+
+  PopulateOmniMockWorld(host, 200.0f);
+  (void)PopAllOrders(host);
+  host.Tick(610, 0.033f);
+  host.Draw();
+  (void)PopAllOrders(host);
+  host.UnloadAll();
+  host.Tick(611, 0.033f);
+  host.Draw();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+
+  // Net denied: the plugin entry still runs (hooks are Core), but OnLoad
+  // fails because the packet intercept resolves to null. The load must fail
+  // gracefully with no quota left behind.
+  const uint64_t kNoNet = dota::coff::kCapAll & ~dota::coff::kCapNet;
+  CHECK(!host.LoadPluginEx(test_obj.c_str(), kNoNet, 0));
+  host.Tick(612, 0.033f);
+  host.Draw();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 21c] PASSED\n");
+  return true;
+}
+
+bool RunSuite21d_Quota(const HostBindings &host,
+                       const dota::detail::CoreApiTable *api,
+                       const std::filesystem::path &test_obj) {
+  std::printf("[Suite 21d] Per-module quota enforcement...\n");
+  host.UnloadAll();
+  host.MockReset();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+
+  // A 1-byte quota cannot even construct the plugin instance: entry fails
+  // cleanly and the load is rejected.
+  CHECK(!host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll, 1));
+  host.Tick(620, 0.033f);
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+
+  // Default quota: module attributes usage, limit matches the default.
+  CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll, 0));
+  uint64_t gen = 0, mid = 0;
+  size_t widgets = 0, hooks = 0, used = 0, limit = 0;
+  CHECK(host.CoffModuleStats(test_obj.c_str(), &gen, &mid, &widgets, &hooks,
+                             &used, &limit));
+  CHECK(gen == 1 && mid != 0 && used > 0);
+  CHECK(limit == dota::coff::kDefaultModuleQuotaBytes);
+
+  // The module's own table stays functional: Crt entry points resolve.
+  CHECK(host.CoffGetApiProc(test_obj.c_str(), "Crt_QuotaAlloc") != nullptr);
+  CHECK(host.CoffGetApiProc(test_obj.c_str(), "Crt_QuotaFree") != nullptr);
+
+  PopulateOmniMockWorld(host, 200.0f);
+  (void)PopAllOrders(host);
+  host.Tick(621, 0.033f);
+  host.Draw();
+  (void)PopAllOrders(host);
+  host.UnloadAll();
+  host.Tick(622, 0.033f);
+  // Quota sweep: nothing leaks into the global aggregate.
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 21d] PASSED\n");
+  return true;
+}
+
+bool RunSuite21e_HotReload(const HostBindings &host,
+                           const dota::detail::CoreApiTable *api,
+                           const std::filesystem::path &test_obj,
+                           const std::filesystem::path &farmer_obj) {
+  std::printf("[Suite 21e] Hot reload lifecycle...\n");
+  namespace fs = std::filesystem;
+  std::error_code ec;
+  const fs::path dir = fs::temp_directory_path(ec) / "fentanyl_hr21";
+  fs::create_directories(dir, ec);
+  const fs::path mod = dir / "hr_plugin.obj";
+  fs::remove(mod, ec);
+
+  host.UnloadAll();
+  host.MockReset();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  host.SetHotReload(true);
+
+  struct GenStats {
+    uint64_t gen = 0, mid = 0;
+    size_t widgets = 0, hooks = 0, used = 0, limit = 0;
+  };
+  auto stats_of = [&](GenStats &s) {
+    return host.CoffModuleStats(mod.c_str(), &s.gen, &s.mid, &s.widgets,
+                                &s.hooks, &s.used, &s.limit);
+  };
+
+  // --- Generation 1: farmer ---
+  CHECK(
+      fs::copy_file(farmer_obj, mod, fs::copy_options::overwrite_existing, ec));
+  CHECK(host.LoadPlugin(mod.c_str()));
+  GenStats g1{};
+  CHECK(stats_of(g1));
+  CHECK(g1.gen == 1 && g1.mid != 0 && g1.widgets > 0 && g1.hooks > 0);
+
+  // Farmer-owned tab (dedup resolves the plugin-created widget by path):
+  // captures the generation-1 id so the reload can prove recreation.
+  const uint64_t tabid =
+      api->Menu_CreateTab("General", "Farming", "Safe Auto-Farmer");
+  CHECK(tabid != 0);
+
+  // KeyBind widget (group 0) is addressable by path: set + persist.
+  struct KbInit {
+    int32_t vk;
+    uint8_t mode;
+  };
+  KbInit kb{static_cast<int32_t>(Enum::KeyCode::F2), 1};
+  const uint64_t kbid =
+      api->Menu_CreateWidget(0, 4, "SafeAutoFarmer/ToggleKey", &kb);
+  CHECK(kbid != 0);
+  api->Menu_SetBool(kbid, true);
+  CHECK(api->Menu_GetBool(kbid));
+  CHECK(Config::Save("hr21"));
+
+  // Test-owned probe widget + callback must survive foreign reloads.
+  const bool kFalse = false;
+  const uint64_t probe = api->Menu_CreateWidget(0, 0, "Suite21/Probe", &kFalse);
+  CHECK(probe != 0);
+  int probe_hits = 0;
+  api->Menu_SetWidgetCallback(
+      probe, [](void *p) { ++*static_cast<int *>(p); }, &probe_hits, false);
+  api->Menu_SetBool(probe, true);
+  CHECK(probe_hits == 1);
+
+  // --- Generation 2: swap file to test_obj, poll reloads ---
+  CHECK(fs::copy_file(test_obj, mod, fs::copy_options::overwrite_existing, ec));
+  std::this_thread::sleep_for(std::chrono::milliseconds(350));
+  CHECK(host.PollHotReload() == 1);
+  GenStats g2{};
+  CHECK(stats_of(g2));
+  CHECK(g2.gen == 2 && g2.mid == g1.mid);
+
+  // TestOmni HotState persists process-wide (HotState map outlives modules
+  // by design): the key already exists from earlier suites. The reload must
+  // run OnLoad exactly once more on the SAME state, and ticks must advance
+  // the persisted counters.
+  struct OmniReloadMirror {
+    uint32_t reload_count = 0;
+    uint32_t total_ticks = 0;
+    size_t last_nearby = 0;
+  };
+  constexpr uint32_t kTag = static_cast<uint32_t>(
+      (sizeof(OmniReloadMirror) * 2654435761ULL) ^ alignof(OmniReloadMirror));
+  const Hash64 kStatsKey = Hash64Str("TestOmniPlugin/ReloadStats");
+  bool existed = false;
+  void *raw_state =
+      api->HotState_GetOrCreate(kStatsKey, sizeof(OmniReloadMirror),
+                                alignof(OmniReloadMirror), kTag, &existed);
+  CHECK(raw_state != nullptr && existed);
+  auto *mirror = static_cast<OmniReloadMirror *>(raw_state);
+  const uint32_t rc_gen2 = mirror->reload_count;
+  const uint32_t ticks_before = mirror->total_ticks;
+
+  PopulateOmniMockWorld(host, 200.0f);
+  (void)PopAllOrders(host);
+  host.Tick(630, 0.033f);
+  host.Draw();
+  (void)PopAllOrders(host);
+  CHECK(mirror->total_ticks > ticks_before);
+
+  // --- Generation 3: back to farmer, config values restore ---
+  CHECK(
+      fs::copy_file(farmer_obj, mod, fs::copy_options::overwrite_existing, ec));
+  std::this_thread::sleep_for(std::chrono::milliseconds(350));
+  CHECK(host.PollHotReload() == 1);
+  GenStats g3{};
+  CHECK(stats_of(g3));
+  CHECK(g3.gen == 3 && g3.mid == g1.mid);
+  // A tick recreates the farmer's lazily-initialized KeyBind widget.
+  host.Tick(631, 0.033f);
+  host.Draw();
+  // The farmer-owned tab was erased on unload and recreated: new id.
+  const uint64_t tabid2 =
+      api->Menu_CreateTab("General", "Farming", "Safe Auto-Farmer");
+  CHECK(tabid2 != 0 && tabid2 != tabid);
+  // The shared group-0 KeyBind widget persists across the reload instead.
+  const uint64_t kbid2 =
+      api->Menu_CreateWidget(0, 4, "SafeAutoFarmer/ToggleKey", &kb);
+  CHECK(kbid2 == kbid);
+  CHECK(Config::Load("hr21"));
+  CHECK(api->Menu_GetBool(kbid2));
+  // The erased generation-1 tab id is a safe no-op now (no dangling data).
+  api->Menu_SetBool(tabid, false);
+  host.Tick(632, 0.033f);
+  host.Draw();
+  // Unrelated probe callback still fires exactly once per Set.
+  api->Menu_SetBool(probe, false);
+  CHECK(probe_hits == 2);
+
+  // --- Generation 4: test_obj again, HotState persisted ---
+  CHECK(fs::copy_file(test_obj, mod, fs::copy_options::overwrite_existing, ec));
+  std::this_thread::sleep_for(std::chrono::milliseconds(350));
+  CHECK(host.PollHotReload() == 1);
+  GenStats g4{};
+  CHECK(stats_of(g4));
+  CHECK(g4.gen == 4 && g4.mid == g1.mid);
+  bool existed4 = false;
+  void *raw4 =
+      api->HotState_GetOrCreate(kStatsKey, sizeof(OmniReloadMirror),
+                                alignof(OmniReloadMirror), kTag, &existed4);
+  CHECK(raw4 != nullptr && existed4);
+  // Exactly one more OnLoad since generation 2, ticks preserved and grown.
+  CHECK(static_cast<OmniReloadMirror *>(raw4)->reload_count == rc_gen2 + 1u);
+  CHECK(static_cast<OmniReloadMirror *>(raw4)->total_ticks > ticks_before);
+  api->HotState_Remove(kStatsKey);
+
+  host.SetHotReload(false);
+  host.UnloadAll();
+  host.Tick(633, 0.033f);
+  host.Draw();
+  fs::remove(mod, ec);
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 21e] PASSED\n");
+  return true;
+}
+
+bool RunSuite21(const HostBindings &host, const dota::detail::CoreApiTable *api,
+                const TestPaths &paths) {
+  std::printf("[Suite 21] COFF controlled environment + hot reload...\n");
+  CHECK(host.LoadPluginEx && host.SetHotReload && host.PollHotReload &&
+        host.ReloadPlugin);
+  CHECK(host.CoffCheckExternal && host.CoffAuditBuffer && host.CoffGetApiProc);
+  CHECK(host.CoffModuleStats && host.CoffSetModuleQuota);
+  CHECK(!paths.test_obj.empty() && !paths.farmer_obj.empty());
+  bool ok = true;
+  ok = ok && RunSuite21a_ExternTable(host);
+  ok = ok && RunSuite21b_AuditBuffer(host);
+  ok = ok && RunSuite21c_Capabilities(host, api, paths.test_obj);
+  ok = ok && RunSuite21d_Quota(host, api, paths.test_obj);
+  ok = ok && RunSuite21e_HotReload(host, api, paths.test_obj, paths.farmer_obj);
+  if (ok)
+    std::printf("[Suite 21] PASSED\n");
+  return ok;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -5222,6 +5760,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite18(host, api, paths.test_dll);
   ok = ok && RunSuite19(host, api);
   ok = ok && RunSuite20(host, api);
+  ok = ok && RunSuite21(host, api, paths);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

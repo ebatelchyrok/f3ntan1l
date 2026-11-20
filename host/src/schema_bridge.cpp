@@ -480,6 +480,10 @@ struct MenuWidgetState {
   bool visible = true;
   void (*cb)(void *) = nullptr;
   void *cb_ctx = nullptr;
+  // Host-side cleanup attribution: module that created the widget. First
+  // creator wins; shared group-0 widgets (UI::Var/KeyBind paths) are
+  // last-writer-wins by design, see ClearMenuWidgetsForModule.
+  uint64_t owner_module = 0;
   std::vector<std::string> combo_items;
   std::vector<dota::Hash32> multi_ids;
   uint64_t multi_mask = 0;
@@ -626,6 +630,7 @@ struct PacketInterceptEntry {
   uint8_t (*cb)(void *, void *, size_t) = nullptr;
   void *ctx = nullptr;
   int32_t priority = 0;
+  uint64_t owner_module = 0; // CoffEnvironment::module_id of the creator
 };
 
 struct OmniRuntimeState {
@@ -760,7 +765,11 @@ struct IndustrialState {
 
   size_t quota_limit_bytes = 16 * 1024 * 1024;
   size_t quota_used_bytes = 0;
-  std::unordered_map<uintptr_t, size_t> quota_alloc_sizes;
+  struct QuotaAllocRecord {
+    size_t size = 0;
+    CoffEnvironment *env = nullptr; // owning module, null = host/test caller
+  };
+  std::unordered_map<uintptr_t, QuotaAllocRecord> quota_alloc_sizes;
 
   std::vector<dota::Handle> soa_handles;
   std::vector<dota::Vec3> soa_positions;
@@ -795,15 +804,28 @@ thread_local bool tl_InWorkerThread = false;
 std::atomic<bool> g_InDllDetach{false};
 std::atomic<bool> g_HostProcessTerminating{false};
 
-void InvokeJobVoidSEH(void (*fn)(void *), void *ctx) noexcept {
+void InvokeJobVoidInner(void (*fn)(void *), void *ctx) noexcept {
   __try {
     fn(ctx);
   } __except (EXCEPTION_EXECUTE_HANDLER) {
   }
 }
 
+void InvokeJobVoidSEH(void (*fn)(void *), void *ctx) noexcept {
+  PluginDispatchGuard guard(
+      CoffEnvForAddress(reinterpret_cast<const void *>(fn)));
+  InvokeJobVoidInner(fn, ctx);
+}
+
+void InvokeJobParItemInner(void (*fn)(void *, uint32_t), void *,
+                           uint32_t) noexcept;
 void InvokeJobParItemSEH(void (*fn)(void *, uint32_t), void *ctx,
                          uint32_t idx) noexcept {
+  InvokeJobParItemInner(fn, ctx, idx);
+}
+
+void InvokeJobParItemInner(void (*fn)(void *, uint32_t), void *ctx,
+                           uint32_t idx) noexcept {
   __try {
     fn(ctx, idx);
   } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -3110,6 +3132,8 @@ dota::Enum::Flow EventBus::Publish(dota::TopicId topic, const void *payload,
     }
   }
   for (const auto &s : snapshot) {
+    PluginDispatchGuard guard(
+        CoffEnvForAddress(reinterpret_cast<const void *>(s.cb)));
     dota::Enum::Flow flow = dota::Enum::Flow::Continue;
     DWORD exc_code = 0;
     if (!InvokeSubscriberSEH(s.cb, s.ctx, payload, payload_size, &flow,
@@ -4318,6 +4342,183 @@ EventBus &GetEventBus() { return g_EventBus; }
 ModuleManager &GetModuleManager() { return g_ModuleManager; }
 SchemaBridge &GetSchemaBridge() { return g_SchemaBridge; }
 
+// --- Controlled-environment quota dispatch (host side) ---
+// Per-module quotas ride on top of the historical global aggregate:
+// every module-attributed byte is charged to the module AND to the global
+// counters, so Crt_GetQuotaUsedBytes() keeps its legacy meaning while
+// FentanylCoffModuleStats() exposes the per-module split.
+
+void *QuotaAllocForEnv(CoffEnvironment *env, size_t size,
+                       size_t align) noexcept {
+  size_t sz = size ? size : 1;
+  size_t al = align > sizeof(void *) ? align : sizeof(void *);
+  // Reserve module quota first (lock-free CAS; exact under contention).
+  if (env) {
+    size_t used = env->quota_used.load(std::memory_order_relaxed);
+    for (;;) {
+      size_t limit = env->quota_limit.load(std::memory_order_relaxed);
+      if (used + sz > limit)
+        return nullptr;
+      if (env->quota_used.compare_exchange_weak(used, used + sz,
+                                                std::memory_order_relaxed,
+                                                std::memory_order_relaxed))
+        break;
+    }
+  }
+  {
+    std::lock_guard<std::mutex> lock(g_Ind.mtx);
+    if (g_Ind.quota_used_bytes + sz > g_Ind.quota_limit_bytes) {
+      if (env)
+        env->quota_used.fetch_sub(sz, std::memory_order_relaxed);
+      return nullptr;
+    }
+    g_Ind.quota_used_bytes += sz;
+  }
+  void *ptr = _aligned_malloc(sz, al);
+  if (!ptr) {
+    std::lock_guard<std::mutex> lock(g_Ind.mtx);
+    g_Ind.quota_used_bytes -= sz;
+    if (env)
+      env->quota_used.fetch_sub(sz, std::memory_order_relaxed);
+    return nullptr;
+  }
+  {
+    std::lock_guard<std::mutex> lock(g_Ind.mtx);
+    g_Ind.quota_alloc_sizes[reinterpret_cast<uintptr_t>(ptr)] = {sz, env};
+  }
+  return ptr;
+}
+
+void QuotaFreeForEnv(CoffEnvironment *env_hint, void *ptr, size_t size,
+                     size_t /*align*/) noexcept {
+  if (!ptr)
+    return;
+  IndustrialState::QuotaAllocRecord rec{};
+  bool found = false;
+  {
+    std::lock_guard<std::mutex> lock(g_Ind.mtx);
+    auto it = g_Ind.quota_alloc_sizes.find(reinterpret_cast<uintptr_t>(ptr));
+    if (it != g_Ind.quota_alloc_sizes.end()) {
+      rec = it->second;
+      found = true;
+      g_Ind.quota_used_bytes = (g_Ind.quota_used_bytes >= rec.size)
+                                   ? (g_Ind.quota_used_bytes - rec.size)
+                                   : 0;
+      g_Ind.quota_alloc_sizes.erase(it);
+    } else if (size > 0 && g_Ind.quota_used_bytes >= size) {
+      g_Ind.quota_used_bytes -= size;
+    }
+  }
+  CoffEnvironment *owner = found ? rec.env : env_hint;
+  size_t charged = found ? rec.size : size;
+  if (owner && charged > 0) {
+    size_t prev = owner->quota_used.load(std::memory_order_relaxed);
+    while (prev < charged && !owner->quota_used.compare_exchange_weak(
+                                 prev, size_t{0}, std::memory_order_relaxed,
+                                 std::memory_order_relaxed)) {
+    }
+    if (prev >= charged)
+      owner->quota_used.fetch_sub(charged, std::memory_order_relaxed);
+  }
+  _aligned_free(ptr);
+}
+
+size_t QuotaAllocSize(const void *ptr) noexcept {
+  if (!ptr)
+    return 0;
+  std::lock_guard<std::mutex> lock(g_Ind.mtx);
+  auto it = g_Ind.quota_alloc_sizes.find(reinterpret_cast<uintptr_t>(ptr));
+  return it != g_Ind.quota_alloc_sizes.end() ? it->second.size : 0;
+}
+
+// Free every outstanding allocation owned by env (leak sweep on unload so
+// one generation can never pollute the next or the global aggregate).
+void SweepQuotaForModule(CoffEnvironment *env) noexcept {
+  if (!env)
+    return;
+  std::vector<void *> dead;
+  {
+    std::lock_guard<std::mutex> lock(g_Ind.mtx);
+    for (const auto &[key, rec] : g_Ind.quota_alloc_sizes) {
+      if (rec.env == env)
+        dead.push_back(reinterpret_cast<void *>(key));
+    }
+    for (void *p : dead) {
+      auto it = g_Ind.quota_alloc_sizes.find(reinterpret_cast<uintptr_t>(p));
+      if (it != g_Ind.quota_alloc_sizes.end()) {
+        g_Ind.quota_used_bytes =
+            (g_Ind.quota_used_bytes >= it->second.size)
+                ? (g_Ind.quota_used_bytes - it->second.size)
+                : 0;
+        g_Ind.quota_alloc_sizes.erase(it);
+      }
+    }
+    env->quota_used.store(0, std::memory_order_relaxed);
+  }
+  for (void *p : dead)
+    _aligned_free(p);
+}
+
+void CancelJobsByOwner(uint64_t owner_token) noexcept {
+  if (owner_token != 0)
+    g_JobSystem.CancelByOwner(owner_token);
+}
+
+// Erase every widget created by module_id in ids (callbacks cleared first
+// so no dangling host->freed-image call can fire afterwards).
+void ClearMenuWidgetsForModule(uint64_t module_id,
+                               const std::vector<uint64_t> &ids) noexcept {
+  if (module_id == 0 || ids.empty())
+    return;
+  // Menu widgets are shared by path-hash dedup across modules (DLLs, the
+  // test harness and successive hot-reload generations resolve the same
+  // paths). Erase a widget only when no other LOADED module still tracks
+  // it; otherwise just detach callbacks that point into the unloading
+  // image so no dangling host->plugin call can fire afterwards.
+  std::lock_guard<std::mutex> lock(g_MenuMtx);
+  for (uint64_t id : ids) {
+    auto it = g_MenuWidgets.find(id);
+    if (it == g_MenuWidgets.end())
+      continue;
+    const bool shared =
+        GetModuleManager().IsMenuWidgetTrackedElsewhere(module_id, id);
+    if (!shared) {
+      // Clear first, then erase: any concurrent Menu_Set* finds nothing.
+      it->second.cb = nullptr;
+      it->second.cb_ctx = nullptr;
+      g_MenuWidgets.erase(it);
+      for (auto pit = g_MenuPathIndex.begin(); pit != g_MenuPathIndex.end();) {
+        if (pit->second == id)
+          pit = g_MenuPathIndex.erase(pit);
+        else
+          ++pit;
+      }
+      g_MenuSearch.erase(id);
+    } else {
+      auto *cb_env =
+          CoffEnvForAddress(reinterpret_cast<const void *>(it->second.cb));
+      auto *ctx_env = CoffEnvForAddress(it->second.cb_ctx);
+      if ((it->second.cb && cb_env && cb_env->module_id == module_id) ||
+          (it->second.cb_ctx && ctx_env && ctx_env->module_id == module_id)) {
+        it->second.cb = nullptr;
+        it->second.cb_ctx = nullptr;
+      }
+    }
+  }
+}
+
+void UninterceptNetForModule(const std::vector<uint64_t> &ids) noexcept {
+  if (ids.empty())
+    return;
+  std::lock_guard<std::mutex> lock(g_Omni.mtx);
+  auto &v = g_Omni.net_interceptors;
+  v.erase(std::remove_if(v.begin(), v.end(),
+                         [&ids](const PacketInterceptEntry &e) {
+                           return std::find(ids.begin(), ids.end(), e.id) !=
+                                  ids.end();
+                         }),
+          v.end());
+}
 } // namespace host
 
 // ==================== host_impl::* ABI Implementation ====================
@@ -6097,11 +6298,19 @@ void Jobs_ParallelFor(uint32_t count, void (*fn)(void *ctx, uint32_t idx),
 }
 
 void Jobs_EnqueueAsync(void (*fn)(void *ctx), void *ctx, uint64_t owner_token) {
+  if (owner_token != 0) {
+    if (auto *env = host::ResolveCallerCoffEnv())
+      env->owner_token.store(owner_token, std::memory_order_relaxed);
+  }
   host::g_JobSystem.EnqueueAsync(fn, ctx, owner_token);
 }
 
 void Jobs_EnqueueMainTick(void (*fn)(void *ctx), void *ctx,
                           uint64_t owner_token) {
+  if (owner_token != 0) {
+    if (auto *env = host::ResolveCallerCoffEnv())
+      env->owner_token.store(owner_token, std::memory_order_relaxed);
+  }
   host::g_JobSystem.EnqueueMainTick(fn, ctx, owner_token);
 }
 
@@ -6410,11 +6619,14 @@ void Particle_Destroy(int32_t index) {
 uint64_t Menu_CreateTab(std::string_view first, std::string_view section,
                         std::string_view second) {
   std::lock_guard<std::mutex> lock(host::g_MenuMtx);
+  host::CoffEnvironment *coff_env = host::ResolveCallerCoffEnv();
   std::string full_name = std::string(first) + "/" + std::string(section) +
                           "/" + std::string(second);
   dota::Hash64 key = dota::Hash64Str(full_name) ^ 0x5441425F50415448ULL;
   if (auto it = host::g_MenuPathIndex.find(key);
       it != host::g_MenuPathIndex.end()) {
+    if (coff_env)
+      host::TrackMenuWidget(coff_env, it->second);
     return it->second;
   }
   uint64_t id = host::g_NextMenuId++;
@@ -6425,16 +6637,23 @@ uint64_t Menu_CreateTab(std::string_view first, std::string_view section,
   st.name = std::move(full_name);
   host::g_MenuWidgets[id] = std::move(st);
   host::g_MenuPathIndex[key] = id;
+  if (coff_env) {
+    host::g_MenuWidgets[id].owner_module = coff_env->module_id;
+    host::TrackMenuWidget(coff_env, id);
+  }
   return id;
 }
 
 uint64_t Menu_CreateSubTab(uint64_t parent_tab, std::string_view sub_tab) {
   std::lock_guard<std::mutex> lock(host::g_MenuMtx);
+  host::CoffEnvironment *coff_env = host::ResolveCallerCoffEnv();
   dota::Hash64 key =
       (dota::Hash64Str(sub_tab) ^ (parent_tab * 1099511628211ULL)) ^
       0x5355425F544142ULL;
   if (auto it = host::g_MenuPathIndex.find(key);
       it != host::g_MenuPathIndex.end()) {
+    if (coff_env)
+      host::TrackMenuWidget(coff_env, it->second);
     return it->second;
   }
   uint64_t id = host::g_NextMenuId++;
@@ -6446,16 +6665,23 @@ uint64_t Menu_CreateSubTab(uint64_t parent_tab, std::string_view sub_tab) {
   st.name = std::to_string(parent_tab) + "/" + std::string(sub_tab);
   host::g_MenuWidgets[id] = std::move(st);
   host::g_MenuPathIndex[key] = id;
+  if (coff_env) {
+    host::g_MenuWidgets[id].owner_module = coff_env->module_id;
+    host::TrackMenuWidget(coff_env, id);
+  }
   return id;
 }
 
 uint64_t Menu_CreateGroup(uint64_t tab_id, std::string_view group_name) {
   std::lock_guard<std::mutex> lock(host::g_MenuMtx);
+  host::CoffEnvironment *coff_env = host::ResolveCallerCoffEnv();
   dota::Hash64 key =
       (dota::Hash64Str(group_name) ^ (tab_id * 1099511628211ULL)) ^
       0x47524F55505FULL;
   if (auto it = host::g_MenuPathIndex.find(key);
       it != host::g_MenuPathIndex.end()) {
+    if (coff_env)
+      host::TrackMenuWidget(coff_env, it->second);
     return it->second;
   }
   uint64_t id = host::g_NextMenuId++;
@@ -6467,15 +6693,22 @@ uint64_t Menu_CreateGroup(uint64_t tab_id, std::string_view group_name) {
   st.name = std::to_string(tab_id) + "/" + std::string(group_name);
   host::g_MenuWidgets[id] = std::move(st);
   host::g_MenuPathIndex[key] = id;
+  if (coff_env) {
+    host::g_MenuWidgets[id].owner_module = coff_env->module_id;
+    host::TrackMenuWidget(coff_env, id);
+  }
   return id;
 }
 
 uint64_t Menu_CreateWidget(uint64_t group_id, uint8_t kind,
                            std::string_view name, const void *init_data) {
   std::lock_guard<std::mutex> lock(host::g_MenuMtx);
+  host::CoffEnvironment *coff_env = host::ResolveCallerCoffEnv();
   dota::Hash64 key = dota::Hash64Str(name) ^ (group_id * 1099511628211ULL);
   if (auto it = host::g_MenuPathIndex.find(key);
       it != host::g_MenuPathIndex.end()) {
+    if (coff_env)
+      host::TrackMenuWidget(coff_env, it->second);
     return it->second;
   }
 
@@ -6507,6 +6740,10 @@ uint64_t Menu_CreateWidget(uint64_t group_id, uint8_t kind,
   }
   host::g_MenuWidgets[id] = std::move(st);
   host::g_MenuPathIndex[key] = id;
+  if (coff_env) {
+    host::g_MenuWidgets[id].owner_module = coff_env->module_id;
+    host::TrackMenuWidget(coff_env, id);
+  }
   return id;
 }
 
@@ -6514,6 +6751,7 @@ uint64_t Menu_CreateCombo(uint64_t group_id, std::string_view name,
                           std::span<const std::string_view> items,
                           int32_t default_idx) {
   std::lock_guard<std::mutex> lock(host::g_MenuMtx);
+  host::CoffEnvironment *coff_env = host::ResolveCallerCoffEnv();
   dota::Hash64 key = dota::Hash64Str(name) ^ (group_id * 1099511628211ULL);
   if (auto it = host::g_MenuPathIndex.find(key);
       it != host::g_MenuPathIndex.end()) {
@@ -6524,6 +6762,8 @@ uint64_t Menu_CreateCombo(uint64_t group_id, std::string_view name,
           wit->second.combo_items.emplace_back(item);
       }
     }
+    if (coff_env)
+      host::TrackMenuWidget(coff_env, it->second);
     return it->second;
   }
 
@@ -6545,6 +6785,10 @@ uint64_t Menu_CreateCombo(uint64_t group_id, std::string_view name,
   }
   host::g_MenuWidgets[id] = std::move(st);
   host::g_MenuPathIndex[key] = id;
+  if (coff_env) {
+    host::g_MenuWidgets[id].owner_module = coff_env->module_id;
+    host::TrackMenuWidget(coff_env, id);
+  }
   return id;
 }
 
@@ -6552,6 +6796,7 @@ uint64_t Menu_CreateMultiSelect(uint64_t group_id, std::string_view name,
                                 std::span<const dota::Hash32> item_ids,
                                 uint64_t default_mask) {
   std::lock_guard<std::mutex> lock(host::g_MenuMtx);
+  host::CoffEnvironment *coff_env = host::ResolveCallerCoffEnv();
   dota::Hash64 key = dota::Hash64Str(name) ^ (group_id * 1099511628211ULL);
   if (auto it = host::g_MenuPathIndex.find(key);
       it != host::g_MenuPathIndex.end()) {
@@ -6561,6 +6806,8 @@ uint64_t Menu_CreateMultiSelect(uint64_t group_id, std::string_view name,
         wit->second.multi_ids.assign(item_ids.begin(), item_ids.end());
       }
     }
+    if (coff_env)
+      host::TrackMenuWidget(coff_env, it->second);
     return it->second;
   }
 
@@ -6575,6 +6822,10 @@ uint64_t Menu_CreateMultiSelect(uint64_t group_id, std::string_view name,
   st.multi_mask = default_mask;
   host::g_MenuWidgets[id] = std::move(st);
   host::g_MenuPathIndex[key] = id;
+  if (coff_env) {
+    host::g_MenuWidgets[id].owner_module = coff_env->module_id;
+    host::TrackMenuWidget(coff_env, id);
+  }
   return id;
 }
 
@@ -6596,16 +6847,22 @@ void Menu_SetMultiSelectMask(uint64_t widget_id, uint64_t mask) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  if (cb)
+  if (cb) {
+    host::PluginDispatchGuard guard(
+        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
     cb(ctx);
+  }
 }
 
 uint64_t Menu_CreatePriorityList(uint64_t group_id, std::string_view name,
                                  std::span<const dota::Hash32> default_order) {
   std::lock_guard<std::mutex> lock(host::g_MenuMtx);
+  host::CoffEnvironment *coff_env = host::ResolveCallerCoffEnv();
   dota::Hash64 key = dota::Hash64Str(name) ^ (group_id * 1099511628211ULL);
   if (auto it = host::g_MenuPathIndex.find(key);
       it != host::g_MenuPathIndex.end()) {
+    if (coff_env)
+      host::TrackMenuWidget(coff_env, it->second);
     return it->second;
   }
 
@@ -6619,6 +6876,10 @@ uint64_t Menu_CreatePriorityList(uint64_t group_id, std::string_view name,
   st.priority_order.assign(default_order.begin(), default_order.end());
   host::g_MenuWidgets[id] = std::move(st);
   host::g_MenuPathIndex[key] = id;
+  if (coff_env) {
+    host::g_MenuWidgets[id].owner_module = coff_env->module_id;
+    host::TrackMenuWidget(coff_env, id);
+  }
   return id;
 }
 
@@ -6650,15 +6911,21 @@ void Menu_SetPriorityOrder(uint64_t widget_id,
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  if (cb)
+  if (cb) {
+    host::PluginDispatchGuard guard(
+        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
     cb(ctx);
+  }
 }
 
 uint64_t Menu_CreateButton(uint64_t group_id, std::string_view name) {
   std::lock_guard<std::mutex> lock(host::g_MenuMtx);
+  host::CoffEnvironment *coff_env = host::ResolveCallerCoffEnv();
   dota::Hash64 key = dota::Hash64Str(name) ^ (group_id * 1099511628211ULL);
   if (auto it = host::g_MenuPathIndex.find(key);
       it != host::g_MenuPathIndex.end()) {
+    if (coff_env)
+      host::TrackMenuWidget(coff_env, it->second);
     return it->second;
   }
 
@@ -6671,6 +6938,10 @@ uint64_t Menu_CreateButton(uint64_t group_id, std::string_view name) {
   st.name = std::string(name);
   host::g_MenuWidgets[id] = std::move(st);
   host::g_MenuPathIndex[key] = id;
+  if (coff_env) {
+    host::g_MenuWidgets[id].owner_module = coff_env->module_id;
+    host::TrackMenuWidget(coff_env, id);
+  }
   return id;
 }
 
@@ -6859,6 +7130,8 @@ bool Config_LoadProfile(std::string_view profile_name) {
     }
   }
   for (auto &[cb, ctx] : pending_cbs) {
+    host::PluginDispatchGuard guard(
+        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
     cb(ctx);
   }
   return true;
@@ -6882,8 +7155,11 @@ void Menu_SetBool(uint64_t widget_id, bool v) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  if (cb)
+  if (cb) {
+    host::PluginDispatchGuard guard(
+        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
     cb(ctx);
+  }
 }
 
 int32_t Menu_GetInt(uint64_t widget_id) {
@@ -6908,8 +7184,11 @@ void Menu_SetInt(uint64_t widget_id, int32_t v) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  if (cb)
+  if (cb) {
+    host::PluginDispatchGuard guard(
+        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
     cb(ctx);
+  }
 }
 
 float Menu_GetFloat(uint64_t widget_id) {
@@ -6930,8 +7209,11 @@ void Menu_SetFloat(uint64_t widget_id, float v) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  if (cb)
+  if (cb) {
+    host::PluginDispatchGuard guard(
+        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
     cb(ctx);
+  }
 }
 
 dota::Color Menu_GetColor(uint64_t widget_id) {
@@ -6952,8 +7234,11 @@ void Menu_SetColor(uint64_t widget_id, dota::Color v) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  if (cb)
+  if (cb) {
+    host::PluginDispatchGuard guard(
+        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
     cb(ctx);
+  }
 }
 
 void Menu_SetWidgetMeta(uint64_t widget_or_tab_id, uint8_t meta_kind,
@@ -6978,15 +7263,23 @@ void Menu_SetWidgetCallback(uint64_t widget_id, void (*cb)(void *), void *ctx,
     it->second.cb = cb;
     it->second.cb_ctx = ctx;
   }
-  if (force_call && cb)
+  if (force_call && cb) {
+    host::PluginDispatchGuard guard(
+        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
     cb(ctx);
+  }
 }
 
 uint64_t Hook_Subscribe(dota::TopicId topic,
                         dota::Enum::Flow (*cb)(void *ctx, const void *payload,
                                                size_t size),
                         void *ctx, int32_t priority) {
-  return host::GetEventBus().Subscribe(topic, cb, ctx, priority);
+  uint64_t id = host::GetEventBus().Subscribe(topic, cb, ctx, priority);
+  if (id != 0) {
+    if (auto *env = host::ResolveCallerCoffEnv())
+      host::TrackHookSub(env, id);
+  }
+  return id;
 }
 
 void Hook_Unsubscribe(uint64_t sub_id) {
@@ -7335,42 +7628,11 @@ bool Recorder_DumpToFile(std::string_view file_path) {
 // ====================
 
 void *Crt_QuotaAlloc(size_t size, size_t align) {
-  size_t sz = size ? size : 1;
-  size_t al = align > sizeof(void *) ? align : sizeof(void *);
-  {
-    std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
-    if (host::g_Ind.quota_used_bytes + sz > host::g_Ind.quota_limit_bytes) {
-      return nullptr;
-    }
-  }
-  void *ptr = _aligned_malloc(sz, al);
-  if (!ptr)
-    return nullptr;
-  std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
-  host::g_Ind.quota_alloc_sizes[reinterpret_cast<uintptr_t>(ptr)] = sz;
-  host::g_Ind.quota_used_bytes += sz;
-  return ptr;
+  return host::QuotaAllocForEnv(host::ResolveCallerCoffEnv(), size, align);
 }
 
-void Crt_QuotaFree(void *ptr, size_t size, size_t /*align*/) {
-  if (!ptr)
-    return;
-  {
-    std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
-    auto it =
-        host::g_Ind.quota_alloc_sizes.find(reinterpret_cast<uintptr_t>(ptr));
-    if (it != host::g_Ind.quota_alloc_sizes.end()) {
-      size_t rec_sz = it->second;
-      host::g_Ind.quota_used_bytes =
-          (host::g_Ind.quota_used_bytes >= rec_sz)
-              ? (host::g_Ind.quota_used_bytes - rec_sz)
-              : 0;
-      host::g_Ind.quota_alloc_sizes.erase(it);
-    } else if (size > 0 && host::g_Ind.quota_used_bytes >= size) {
-      host::g_Ind.quota_used_bytes -= size;
-    }
-  }
-  _aligned_free(ptr);
+void Crt_QuotaFree(void *ptr, size_t size, size_t align) {
+  host::QuotaFreeForEnv(host::ResolveCallerCoffEnv(), ptr, size, align);
 }
 
 size_t Crt_GetQuotaUsedBytes() {
@@ -7798,10 +8060,14 @@ void Panorama_SetText(uint64_t panel, std::string_view text) {
 uint64_t Menu_CreateText(uint64_t group_id, std::string_view name,
                          std::string_view initial) {
   std::lock_guard<std::mutex> lock(host::g_MenuMtx);
+  host::CoffEnvironment *coff_env = host::ResolveCallerCoffEnv();
   dota::Hash64 key = dota::Hash64Str(name) ^ (group_id * 1099511628211ULL);
   if (auto it = host::g_MenuPathIndex.find(key);
-      it != host::g_MenuPathIndex.end())
+      it != host::g_MenuPathIndex.end()) {
+    if (coff_env)
+      host::TrackMenuWidget(coff_env, it->second);
     return it->second;
+  }
   uint64_t id = host::g_NextMenuId++;
   host::MenuWidgetState st{};
   st.id = id;
@@ -7812,6 +8078,10 @@ uint64_t Menu_CreateText(uint64_t group_id, std::string_view name,
   st.text.assign(initial.data(), initial.size());
   host::g_MenuWidgets[id] = std::move(st);
   host::g_MenuPathIndex[key] = id;
+  if (coff_env) {
+    host::g_MenuWidgets[id].owner_module = coff_env->module_id;
+    host::TrackMenuWidget(coff_env, id);
+  }
   return id;
 }
 

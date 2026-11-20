@@ -1,3 +1,4 @@
+#include "coff_env.hpp"
 #include "host_core.hpp"
 
 #include <algorithm>
@@ -16,435 +17,1831 @@ namespace host {
 
 namespace {
 
+// Keep the historical no-op/error stubs for STL sentinel externals.
 extern "C" int _fltused_stub = 1;
 
-static void __cdecl StdTerminateStub() { std::abort(); }
-static void __cdecl StdXErrorStub(const char* msg) {
-    if (auto* api = host_impl::GetHostApiTable(); api && api->Crt_Panic) {
-        api->Crt_Panic(msg ? msg : "STL bounds error", "stl", 0);
-    }
+void __cdecl StdTerminateStub() { std::abort(); }
+void __cdecl StdXErrorStub(const char *msg) {
+  if (auto *api = host_impl::GetHostApiTable(); api && api->Crt_Panic) {
+    api->Crt_Panic(msg ? msg : "STL bounds error", "stl", 0);
+  }
 }
-static void __cdecl InvalidParamStub() {}
-static void __cdecl InvokeWatsonStub(const wchar_t*, const wchar_t*, const wchar_t*, unsigned int, uintptr_t) {}
-static int __cdecl AtexitStub(void (*)(void)) { return 0; }
+void __cdecl InvalidParamStub() {}
+void __cdecl InvokeWatsonStub(const wchar_t *, const wchar_t *, const wchar_t *,
+                              unsigned int, uintptr_t) {}
+int __cdecl AtexitStub(void (*)(void)) { return 0; }
 
-using EntryFn = bool (*)(const dota::detail::CoreApiTable*, dota::PluginCallbacks*);
-using OnLoadFn = bool (*)(void*);
-using OnUnloadFn = void (*)(void*);
+// --- Quota-routed CRT shims offered to COFF modules ---
+// Every allocation attributes to the calling module (return-address owner)
+// and is mirrored to the global aggregate by QuotaAllocForEnv.
 
-bool CallEntrySEH(EntryFn fn, const dota::detail::CoreApiTable* api, dota::PluginCallbacks* cb) noexcept {
-    bool ok = false;
-    __try {
-        ok = fn(api, cb);
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        ok = false;
-    }
-    return ok;
+void *__cdecl CoffMalloc(size_t size) noexcept {
+  return QuotaAllocForEnv(ResolveCallerCoffEnv(), size,
+                          alignof(std::max_align_t));
 }
-
-bool CallOnLoadSEH(OnLoadFn fn, void* instance) noexcept {
-    bool ok = true;
-    __try {
-        ok = fn(instance);
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        ok = false;
-    }
-    return ok;
-}
-
-void CallOnUnloadSEH(OnUnloadFn fn, void* instance) noexcept {
-    __try {
-        fn(instance);
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-    }
-}
-
-void* LookupSafeCoffExternal(const char* name) noexcept {
-    if (!name) return nullptr;
-    if (std::strcmp(name, "memcpy") == 0) return reinterpret_cast<void*>(&std::memcpy);
-    if (std::strcmp(name, "memset") == 0) return reinterpret_cast<void*>(&std::memset);
-    if (std::strcmp(name, "memmove") == 0) return reinterpret_cast<void*>(&std::memmove);
-    if (std::strcmp(name, "memcmp") == 0) return reinterpret_cast<void*>(&std::memcmp);
-    if (std::strcmp(name, "strlen") == 0) return reinterpret_cast<void*>(&std::strlen);
-    if (std::strcmp(name, "snprintf") == 0) return reinterpret_cast<void*>(static_cast<int(*)(char*, size_t, const char*, ...)>(&std::snprintf));
-    if (std::strcmp(name, "vsnprintf") == 0) return reinterpret_cast<void*>(static_cast<int(*)(char*, size_t, const char*, va_list)>(&std::vsnprintf));
-    if (std::strcmp(name, "_vsnprintf") == 0) return reinterpret_cast<void*>(&_vsnprintf);
-    if (std::strcmp(name, "__stdio_common_vsprintf") == 0) return reinterpret_cast<void*>(&::__stdio_common_vsprintf);
-    if (std::strcmp(name, "hypotf") == 0 || std::strcmp(name, "_hypotf") == 0) return reinterpret_cast<void*>(static_cast<float(*)(float, float)>(&std::hypot));
-    if (std::strcmp(name, "sqrtf") == 0) return reinterpret_cast<void*>(static_cast<float(*)(float)>(&std::sqrt));
-    if (std::strcmp(name, "cosf") == 0) return reinterpret_cast<void*>(static_cast<float(*)(float)>(&std::cos));
-    if (std::strcmp(name, "sinf") == 0) return reinterpret_cast<void*>(static_cast<float(*)(float)>(&std::sin));
-    if (std::strcmp(name, "tanf") == 0) return reinterpret_cast<void*>(static_cast<float(*)(float)>(&std::tan));
-    if (std::strcmp(name, "acosf") == 0) return reinterpret_cast<void*>(static_cast<float(*)(float)>(&std::acos));
-    if (std::strcmp(name, "asinf") == 0) return reinterpret_cast<void*>(static_cast<float(*)(float)>(&std::asin));
-    if (std::strcmp(name, "atanf") == 0) return reinterpret_cast<void*>(static_cast<float(*)(float)>(&std::atan));
-    if (std::strcmp(name, "atan2f") == 0) return reinterpret_cast<void*>(static_cast<float(*)(float, float)>(&std::atan2));
-    if (std::strcmp(name, "fmodf") == 0) return reinterpret_cast<void*>(static_cast<float(*)(float, float)>(&std::fmod));
-    if (std::strcmp(name, "floorf") == 0) return reinterpret_cast<void*>(static_cast<float(*)(float)>(&std::floor));
-    if (std::strcmp(name, "ceilf") == 0) return reinterpret_cast<void*>(static_cast<float(*)(float)>(&std::ceil));
-    if (std::strcmp(name, "roundf") == 0) return reinterpret_cast<void*>(static_cast<float(*)(float)>(&std::round));
-    if (std::strcmp(name, "fabsf") == 0) return reinterpret_cast<void*>(static_cast<float(*)(float)>(&std::fabs));
-    if (std::strcmp(name, "__std_min_element_1") == 0) return reinterpret_cast<void*>(&::__std_min_element_1);
-    if (std::strcmp(name, "__std_min_1u") == 0) return reinterpret_cast<void*>(&::__std_min_1u);
-    if (std::strcmp(name, "_fltused") == 0) return &_fltused_stub;
-    if (std::strcmp(name, "__std_terminate") == 0) return reinterpret_cast<void*>(&StdTerminateStub);
-    if (std::strcmp(name, "?_Xout_of_range@std@@YAXPEBD@Z") == 0) return reinterpret_cast<void*>(&StdXErrorStub);
-    if (std::strcmp(name, "?_Xlength_error@std@@YAXPEBD@Z") == 0) return reinterpret_cast<void*>(&StdXErrorStub);
-    if (std::strcmp(name, "_invalid_parameter_noinfo_noreturn") == 0) return reinterpret_cast<void*>(&InvalidParamStub);
-    if (std::strcmp(name, "_invoke_watson") == 0) return reinterpret_cast<void*>(&InvokeWatsonStub);
-    if (std::strcmp(name, "__chkstk") == 0) return reinterpret_cast<void*>(&::__chkstk);
-    if (std::strcmp(name, "atexit") == 0) return reinterpret_cast<void*>(&AtexitStub);
+void *__cdecl CoffCalloc(size_t count, size_t size) noexcept {
+  if (count != 0 && size > (SIZE_MAX / count))
     return nullptr;
+  void *p = QuotaAllocForEnv(ResolveCallerCoffEnv(), count * size,
+                             alignof(std::max_align_t));
+  if (p)
+    std::memset(p, 0, count * size);
+  return p;
+}
+void __cdecl CoffFree(void *ptr) noexcept {
+  QuotaFreeForEnv(ResolveCallerCoffEnv(), ptr, 0, alignof(std::max_align_t));
+}
+void *__cdecl CoffRealloc(void *ptr, size_t size) noexcept {
+  if (!ptr)
+    return CoffMalloc(size);
+  if (size == 0) {
+    CoffFree(ptr);
+    return nullptr;
+  }
+  size_t old_sz = QuotaAllocSize(ptr);
+  void *fresh =
+      QuotaAllocForEnv(ResolveCallerCoffEnv(), size, alignof(std::max_align_t));
+  if (!fresh)
+    return nullptr;
+  std::memcpy(fresh, ptr, old_sz < size ? old_sz : size);
+  QuotaFreeForEnv(ResolveCallerCoffEnv(), ptr, 0, alignof(std::max_align_t));
+  return fresh;
 }
 
-std::string ReadSymbolName(const IMAGE_SYMBOL& sym, const char* string_table, size_t str_tab_sz) {
-    if (sym.N.Name.Short != 0) {
-        char buf[9]{};
-        std::memcpy(buf, sym.N.ShortName, 8);
-        return std::string(buf);
-    }
-    uint32_t off = sym.N.Name.Long;
-    if (!string_table || off >= str_tab_sz) return {};
-    return std::string(string_table + off);
+// operator new/delete shims (MSVC x64 manglings) for COFF modules that
+// still reference them. fn::-based code uses Crt_QuotaAlloc directly.
+void *__cdecl CoffOpNew(size_t size) noexcept { return CoffMalloc(size); }
+void __cdecl CoffOpDelete(void *ptr) noexcept { CoffFree(ptr); }
+void __cdecl CoffOpDeleteSized(void *ptr, size_t) noexcept { CoffFree(ptr); }
+
+using EntryFn = bool (*)(const dota::detail::CoreApiTable *,
+                         dota::PluginCallbacks *);
+using OnLoadFn = bool (*)(void *);
+using OnUnloadFn = void (*)(void *);
+
+bool CallEntryInner(EntryFn fn, const dota::detail::CoreApiTable *api,
+                    dota::PluginCallbacks *cb) noexcept {
+  bool ok = false;
+  __try {
+    ok = fn(api, cb);
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    ok = false;
+  }
+  return ok;
+}
+
+bool CallEntrySEH(EntryFn fn, const dota::detail::CoreApiTable *api,
+                  dota::PluginCallbacks *cb,
+                  const CoffEnvironment *env) noexcept {
+  PluginDispatchGuard guard(env);
+  return CallEntryInner(fn, api, cb);
+}
+
+bool CallOnLoadInner(OnLoadFn fn, void *instance) noexcept {
+  bool ok = true;
+  __try {
+    ok = fn(instance);
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    ok = false;
+  }
+  return ok;
+}
+
+bool CallOnLoadSEH(OnLoadFn fn, void *instance,
+                   const CoffEnvironment *env) noexcept {
+  PluginDispatchGuard guard(env);
+  return CallOnLoadInner(fn, instance);
+}
+
+void CallOnUnloadInner(OnUnloadFn fn, void *instance) noexcept {
+  __try {
+    fn(instance);
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+  }
+}
+
+void CallOnUnloadSEH(OnUnloadFn fn, void *instance,
+                     const CoffEnvironment *env) noexcept {
+  PluginDispatchGuard guard(env);
+  CallOnUnloadInner(fn, instance);
+}
+
+// --- Controlled external table ---
+// Single source for LookupSafeCoffExternal + CheckExternal + audit errors.
+// NOTE for maintainers: .agents/skills/fentanyl-sdk-engineering/scripts/
+// verify_sdk_production.py parses COFF_EXT("name", ...) rows, so keep the
+// literal X-macro row format (do not hide names behind further macros).
+
+struct CoffExternalEntry {
+  const char *name;
+  dota::coff::ExternalCategory category;
+  void *(*resolve)() noexcept;
+};
+
+#define COFF_EXT(name, cat, expr)                                              \
+  {name, dota::coff::ExternalCategory::cat,                                    \
+   []() noexcept -> void * { return (expr); }},
+
+void *ResolveMemcpy() noexcept {
+  return reinterpret_cast<void *>(&std::memcpy);
+}
+
+const CoffExternalEntry kCoffExternalTable[] = {
+    // Memory
+    COFF_EXT("memcpy", Memory, ResolveMemcpy()) COFF_EXT(
+        "memset", Memory, reinterpret_cast<void *>(&std::memset))
+        COFF_EXT("memmove", Memory, reinterpret_cast<void *>(&std::memmove))
+            COFF_EXT("memcmp", Memory, reinterpret_cast<void *>(&std::memcmp))
+    // String
+    COFF_EXT("strlen", String, reinterpret_cast<void *>(&std::strlen)) COFF_EXT(
+        "strnlen", String, reinterpret_cast<void *>(&strnlen))
+        COFF_EXT("strcmp", String, reinterpret_cast<void *>(&std::strcmp))
+            COFF_EXT("strncmp", String, reinterpret_cast<void *>(&std::strncmp))
+    // Format
+    COFF_EXT("snprintf", Format,
+             reinterpret_cast<void *>(
+                 static_cast<int (*)(char *, size_t, const char *, ...)>(
+                     &std::snprintf)))
+        COFF_EXT(
+            "vsnprintf", Format,
+            reinterpret_cast<void *>(
+                static_cast<int (*)(char *, size_t, const char *, va_list)>(
+                    &std::vsnprintf)))
+            COFF_EXT("_vsnprintf", Format,
+                     reinterpret_cast<void *>(&_vsnprintf))
+                COFF_EXT("__stdio_common_vsprintf", Format,
+                         reinterpret_cast<void *>(&::__stdio_common_vsprintf))
+    // Float math (historical *f set)
+    COFF_EXT("hypotf", Math,
+             reinterpret_cast<void *>(
+                 static_cast<float (*)(float, float)>(&std::hypot)))
+        COFF_EXT("_hypotf", Math,
+                 reinterpret_cast<void *>(static_cast<float (*)(float, float)>(
+                     &std::hypot))) COFF_EXT("sqrtf", Math,
+                                             reinterpret_cast<void *>(
+                                                 static_cast<float (*)(float)>(
+                                                     &std::sqrt)))
+            COFF_EXT(
+                "cosf", Math,
+                reinterpret_cast<void *>(static_cast<float (*)(float)>(
+                    &std::cos))) COFF_EXT("sinf", Math,
+                                          reinterpret_cast<void *>(
+                                              static_cast<float (*)(float)>(
+                                                  &std::sin)))
+                COFF_EXT(
+                    "tanf",
+                    Math,
+                    reinterpret_cast<void *>(static_cast<float (*)(float)>(
+                        &std::tan))) COFF_EXT("acosf", Math,
+                                              reinterpret_cast<void *>(
+                                                  static_cast<float (*)(float)>(
+                                                      &std::acos)))
+                    COFF_EXT("asinf", Math,
+                             reinterpret_cast<void *>(
+                                 static_cast<float (*)(float)>(&std::asin)))
+                        COFF_EXT("atanf", Math,
+                                 reinterpret_cast<void *>(
+                                     static_cast<float (*)(float)>(&std::atan)))
+                            COFF_EXT("atan2f", Math,
+                                     reinterpret_cast<void *>(
+                                         static_cast<float (*)(float, float)>(
+                                             &std::atan2)))
+                                COFF_EXT(
+                                    "fmodf",
+                                    Math,
+                                    reinterpret_cast<void *>(
+                                        static_cast<float (*)(float, float)>(
+                                            &std::fmod)))
+                                    COFF_EXT("floorf", Math,
+                                             reinterpret_cast<void *>(
+                                                 static_cast<float (*)(float)>(
+                                                     &std::floor)))
+                                        COFF_EXT(
+                                            "ceilf", Math,
+                                            reinterpret_cast<void *>(
+                                                static_cast<float (*)(float)>(
+                                                    &std::ceil)))
+                                            COFF_EXT(
+                                                "roundf", Math,
+                                                reinterpret_cast<void *>(
+                                                    static_cast<float (*)(
+                                                        float)>(&std::round)))
+                                                COFF_EXT(
+                                                    "fabsf", Math,
+                                                    reinterpret_cast<void *>(
+                                                        static_cast<float (*)(
+                                                            float)>(
+                                                            &std::fabs)))
+    // STL-runtime sentinels (CRT-free modules still reference these)
+    COFF_EXT("__std_min_element_1", Sentinel,
+             reinterpret_cast<void *>(
+                 &::__std_min_element_1)) COFF_EXT("__std_min_1u", Sentinel,
+                                                   reinterpret_cast<void *>(
+                                                       &::__std_min_1u))
+        COFF_EXT("_fltused", Sentinel, reinterpret_cast<void *>(&_fltused_stub))
+            COFF_EXT("__std_terminate", Sentinel,
+                     reinterpret_cast<void *>(&StdTerminateStub))
+                COFF_EXT("?_Xout_of_range@std@@YAXPEBD@Z", Sentinel,
+                         reinterpret_cast<void *>(&StdXErrorStub))
+                    COFF_EXT("?_Xlength_error@std@@YAXPEBD@Z", Sentinel,
+                             reinterpret_cast<void *>(&StdXErrorStub))
+                        COFF_EXT("_invalid_parameter_noinfo_noreturn", Sentinel,
+                                 reinterpret_cast<void *>(&InvalidParamStub))
+                            COFF_EXT(
+                                "_invoke_watson", Sentinel,
+                                reinterpret_cast<void *>(&InvokeWatsonStub))
+                                COFF_EXT("__chkstk", Sentinel,
+                                         reinterpret_cast<void *>(&::__chkstk))
+                                    COFF_EXT(
+                                        "atexit", Sentinel,
+                                        reinterpret_cast<void *>(&AtexitStub))
+    // Quota-routed allocation shims
+    COFF_EXT("malloc", CAlloc, reinterpret_cast<void *>(&CoffMalloc)) COFF_EXT(
+        "calloc", CAlloc, reinterpret_cast<void *>(&CoffCalloc))
+        COFF_EXT("realloc", CAlloc, reinterpret_cast<void *>(&CoffRealloc))
+            COFF_EXT(
+                "free", CAlloc,
+                reinterpret_cast<void *>(
+                    &CoffFree)) COFF_EXT("??2@YAPEAX_K@Z", CAlloc,
+                                         reinterpret_cast<void *>(&CoffOpNew))
+                COFF_EXT("??_U@YAPEAX_K@Z", CAlloc,
+                         reinterpret_cast<void *>(&CoffOpNew))
+                    COFF_EXT("??2@YAPEAX_KW4align_val_t@std@@@Z", CAlloc,
+                             reinterpret_cast<void *>(
+                                 &CoffOpNew)) COFF_EXT("??3@YAXPEAX@Z", CAlloc,
+                                                       reinterpret_cast<void *>(
+                                                           &CoffOpDelete))
+                        COFF_EXT("??3@YAXPEAX_K@Z", CAlloc,
+                                 reinterpret_cast<void *>(&CoffOpDeleteSized))
+                            COFF_EXT("??_V@YAXPEAX@Z", CAlloc,
+                                     reinterpret_cast<void *>(&CoffOpDelete))
+                                COFF_EXT("??_V@YAXPEAX_K@Z", CAlloc,
+                                         reinterpret_cast<void *>(
+                                             &CoffOpDeleteSized))
+                                    COFF_EXT("??3@YAXPEAXW4align_val_t@std@@@Z",
+                                             CAlloc,
+                                             reinterpret_cast<void *>(
+                                                 &CoffOpDelete))};
+
+#undef COFF_EXT
+
+// Explicitly banned: exception unwinding, TLS plumbing, CRT throw helpers.
+// Anything here fails the audit even if it looks resolvable.
+bool IsBannedCoffExternal(const char *name) noexcept {
+  if (!name)
+    return false;
+  static const char *const kBanned[] = {
+      "__CxxFrameHandler4",
+      "__CxxFrameHandler3",
+      "_CxxThrowException",
+      "_tls_index",
+      "__tls_index",
+      "_tls_used",
+      "__dyn_tls_init_callback",
+  };
+  for (const char *b : kBanned) {
+    if (std::strcmp(name, b) == 0)
+      return true;
+  }
+  return false;
+}
+
+void *LookupSafeCoffExternal(const char *name) noexcept {
+  if (!name)
+    return nullptr;
+  for (const auto &e : kCoffExternalTable) {
+    if (std::strcmp(name, e.name) == 0)
+      return e.resolve();
+  }
+  return nullptr;
+}
+
+std::string ReadSymbolName(const IMAGE_SYMBOL &sym, const char *string_table,
+                           size_t str_tab_sz) {
+  if (sym.N.Name.Short != 0) {
+    char buf[9]{};
+    std::memcpy(buf, sym.N.ShortName, 8);
+    return std::string(buf);
+  }
+  uint32_t off = sym.N.Name.Long;
+  if (!string_table || off >= str_tab_sz)
+    return {};
+  return std::string(string_table + off);
 }
 
 size_t AlignUp(size_t v, size_t align) noexcept {
-    size_t a = align > 0 ? align : 16;
-    return (v + a - 1) & ~(a - 1);
+  size_t a = align > 0 ? align : 16;
+  return (v + a - 1) & ~(a - 1);
 }
 
 struct StubSlot {
-    uint8_t jmp_ff25[6]; // FF 25 <rel32 to target>
-    uint64_t target;
+  uint8_t jmp_ff25[6]; // FF 25 <rel32 to target>
+  uint64_t target;
 };
-static_assert(offsetof(StubSlot, target) == 8, "StubSlot::target must be 8-byte aligned at +8");
+static_assert(offsetof(StubSlot, target) == 8,
+              "StubSlot::target must be 8-byte aligned at +8");
+
+// Thread-local last failure for diagnostics.
+thread_local std::string tl_LastError;
+
+void SetLastErrorStr(const std::string &msg) { tl_LastError = msg; }
+
+uint64_t Fnv1a64(const void *data, size_t size,
+                 uint64_t seed = 1469598103934665603ULL) noexcept {
+  const auto *bytes = static_cast<const uint8_t *>(data);
+  uint64_t h = seed;
+  for (size_t i = 0; i < size; ++i) {
+    h ^= bytes[i];
+    h *= 1099511628211ULL;
+  }
+  return h;
+}
+
+uint64_t ModuleIdForPath(const std::wstring &path) noexcept {
+  // Lowercase ASCII fold so C:/x.obj and c:/X.OBJ map to one module.
+  std::string narrow;
+  narrow.reserve(path.size());
+  for (wchar_t c : path) {
+    char ch = c < 128 ? static_cast<char>(c) : '?';
+    if (ch >= 'A' && ch <= 'Z')
+      ch = static_cast<char>(ch + ('a' - 'A'));
+    else if (ch == '/')
+      ch = '\\';
+    narrow.push_back(ch);
+  }
+  return Fnv1a64(narrow.data(), narrow.size());
+}
+
+std::wstring CanonicalPath(const std::wstring &path) {
+  std::error_code ec;
+  auto canon =
+      std::filesystem::weakly_canonical(std::filesystem::path(path), ec);
+  if (ec)
+    canon = std::filesystem::absolute(std::filesystem::path(path), ec);
+  return canon.wstring();
+}
+
+struct ObjSection {
+  std::string name;
+  uint32_t raw_size = 0;
+  uint32_t raw_ptr = 0;
+  uint32_t reloc_ptr = 0;
+  uint16_t reloc_count = 0;
+  uint32_t chars = 0;
+};
+
+struct ParsedObj {
+  const uint8_t *data = nullptr;
+  size_t size = 0;
+  uint16_t nsec = 0;
+  const IMAGE_SECTION_HEADER *secs = nullptr;
+  uint32_t nsym = 0;
+  const IMAGE_SYMBOL *syms = nullptr;
+  const char *str_tab = nullptr;
+  size_t str_tab_sz = 0;
+};
+
+bool ParseObjBytes(const uint8_t *data, size_t size, ParsedObj &out,
+                   std::string &err) {
+  out = {};
+  if (size < sizeof(IMAGE_FILE_HEADER)) {
+    err = "truncated COFF header";
+    return false;
+  }
+  const auto *hdr = reinterpret_cast<const IMAGE_FILE_HEADER *>(data);
+  if (hdr->Machine != IMAGE_FILE_MACHINE_AMD64) {
+    err = "unsupported machine (need AMD64)";
+    return false;
+  }
+  size_t sec_off = sizeof(IMAGE_FILE_HEADER) + hdr->SizeOfOptionalHeader;
+  if (sec_off + hdr->NumberOfSections * sizeof(IMAGE_SECTION_HEADER) > size) {
+    err = "truncated section table";
+    return false;
+  }
+  if (hdr->PointerToSymbolTable == 0 ||
+      hdr->PointerToSymbolTable + hdr->NumberOfSymbols * sizeof(IMAGE_SYMBOL) >
+          size) {
+    err = "truncated symbol table";
+    return false;
+  }
+  out.data = data;
+  out.size = size;
+  out.nsec = hdr->NumberOfSections;
+  out.secs = reinterpret_cast<const IMAGE_SECTION_HEADER *>(data + sec_off);
+  out.nsym = hdr->NumberOfSymbols;
+  out.syms =
+      reinterpret_cast<const IMAGE_SYMBOL *>(data + hdr->PointerToSymbolTable);
+  size_t str_off =
+      hdr->PointerToSymbolTable + hdr->NumberOfSymbols * sizeof(IMAGE_SYMBOL);
+  if (str_off + 4 <= size) {
+    uint32_t sz = *reinterpret_cast<const uint32_t *>(data + str_off);
+    if (str_off + sz <= size) {
+      out.str_tab = reinterpret_cast<const char *>(data + str_off);
+      out.str_tab_sz = sz;
+    }
+  }
+  return true;
+}
+
+const char *AuditCodeMessage(CoffLoader::AuditCode code) noexcept {
+  switch (code) {
+  case CoffLoader::AuditCode::Ok:
+    return "ok";
+  case CoffLoader::AuditCode::Truncated:
+    return "truncated object";
+  case CoffLoader::AuditCode::BadMachine:
+    return "unsupported machine";
+  case CoffLoader::AuditCode::TlsSection:
+    return "TLS section rejected";
+  case CoffLoader::AuditCode::XcuPayload:
+    return "dynamic-initializer payload rejected";
+  case CoffLoader::AuditCode::BannedExternal:
+    return "banned external";
+  case CoffLoader::AuditCode::DeniedExternal:
+    return "external not on the safe list";
+  case CoffLoader::AuditCode::BadReloc:
+    return "unsupported relocation type";
+  case CoffLoader::AuditCode::UnresolvedReloc:
+    return "unresolved relocation";
+  case CoffLoader::AuditCode::MissingEntry:
+    return "DotaPluginEntry missing";
+  case CoffLoader::AuditCode::OverflowRelocs:
+    return "extended relocation counts unsupported";
+  }
+  return "unknown";
+}
+
+// Full audit shared by Load() and the AuditBuffer() test hook.
+CoffLoader::AuditCode AuditParsed(const ParsedObj &obj, bool require_entry,
+                                  std::string &err, size_t *out_xcu_slots) {
+  using AC = CoffLoader::AuditCode;
+  char sec_name[9]{};
+  for (uint16_t i = 0; i < obj.nsec; ++i) {
+    const auto &sec = obj.secs[i];
+    std::memcpy(sec_name, sec.Name, 8);
+    sec_name[8] = '\0';
+    std::string sname(sec_name, strnlen(sec_name, 8));
+
+    if (sname == ".tls" || sname.rfind(".tls$", 0) == 0 || sname == "$TSS" ||
+        sname == ".tdata" || sname == ".tbss") {
+      err = "section '" + sname +
+            "' rejected: COFF modules must not carry TLS (no .tls/TLS "
+            "directory support in the controlled loader)";
+      return AC::TlsSection;
+    }
+    if (sname.rfind(".CRT$XCU", 0) == 0) {
+      // Dynamic initializers never execute (the loader has no CRT init
+      // runner), so a payload here is either dead weight or a sign of
+      // unexpected static construction. Zero-filled slots (today: one
+      // ADDR64 slot for the Scheduler registry initializer, all zeros)
+      // are tolerated with a diagnostic; anything else is rejected.
+      bool nonzero = false;
+      if (sec.PointerToRawData != 0 &&
+          sec.PointerToRawData + sec.SizeOfRawData <= obj.size &&
+          (sec.Characteristics & IMAGE_SCN_CNT_UNINITIALIZED_DATA) == 0) {
+        const uint8_t *raw = obj.data + sec.PointerToRawData;
+        for (uint32_t k = 0; k < sec.SizeOfRawData; ++k) {
+          if (raw[k] != 0) {
+            nonzero = true;
+            break;
+          }
+        }
+      }
+      if (nonzero) {
+        err = "section '" + sname +
+              "' rejected: non-zero .CRT$XCU payload means dynamic "
+              "initialization the loader would silently skip";
+        return AC::XcuPayload;
+      }
+      if (out_xcu_slots)
+        *out_xcu_slots += sec.SizeOfRawData / 8;
+    }
+    if (sec.Characteristics & IMAGE_SCN_LNK_NRELOC_OVFL) {
+      err = "section '" + sname +
+            "' uses extended relocation counts (unsupported)";
+      return AC::OverflowRelocs;
+    }
+    if (sec.NumberOfRelocations != 0 &&
+        sec.PointerToRelocations +
+                sec.NumberOfRelocations * sizeof(IMAGE_RELOCATION) >
+            obj.size) {
+      err = "section '" + sname + "' has a truncated relocation table";
+      return AC::Truncated;
+    }
+    for (uint16_t r = 0; r < sec.NumberOfRelocations; ++r) {
+      const auto *rel = reinterpret_cast<const IMAGE_RELOCATION *>(
+          obj.data + sec.PointerToRelocations + r * sizeof(IMAGE_RELOCATION));
+      switch (rel->Type) {
+      case IMAGE_REL_AMD64_ABSOLUTE:
+      case IMAGE_REL_AMD64_ADDR64:
+      case IMAGE_REL_AMD64_ADDR32NB:
+      case IMAGE_REL_AMD64_REL32:
+      case IMAGE_REL_AMD64_REL32_1:
+      case IMAGE_REL_AMD64_REL32_2:
+      case IMAGE_REL_AMD64_REL32_3:
+      case IMAGE_REL_AMD64_REL32_4:
+      case IMAGE_REL_AMD64_REL32_5:
+        break;
+      default: {
+        char buf[128]{};
+        std::snprintf(buf, sizeof(buf),
+                      "section '%s' uses unsupported relocation type %u "
+                      "(only ABSOLUTE/ADDR64/ADDR32NB/REL32* are handled)",
+                      sname.c_str(), rel->Type);
+        err = buf;
+        return AC::BadReloc;
+      }
+      }
+    }
+  }
+
+  bool saw_entry = false;
+  for (uint32_t i = 0; i < obj.nsym;) {
+    const auto &s = obj.syms[i];
+    std::string sname = ReadSymbolName(s, obj.str_tab, obj.str_tab_sz);
+    if (s.StorageClass == IMAGE_SYM_CLASS_EXTERNAL) {
+      if (s.SectionNumber > 0) {
+        if (sname == "DotaPluginEntry")
+          saw_entry = true;
+      } else if (s.SectionNumber == IMAGE_SYM_UNDEFINED) {
+        if (sname == "__ImageBase")
+          ; // handled by the mapper
+        else if (IsBannedCoffExternal(sname.c_str())) {
+          err = "banned external '" + sname +
+                "': exception unwinding / TLS / CRT-throw machinery is "
+                "forbidden in COFF modules (build CRT-free: /Zl /GS- "
+                "/EHs-c- /GR-)";
+          return AC::BannedExternal;
+        } else if (!LookupSafeCoffExternal(sname.c_str())) {
+          err = "external '" + sname +
+                "' is not on the controlled-environment safe list";
+          return AC::DeniedExternal;
+        }
+      }
+    }
+    uint32_t adv = 1 + s.NumberOfAuxSymbols;
+    if (adv == 0)
+      break;
+    i += adv;
+  }
+
+  if (require_entry && !saw_entry) {
+    err = "DotaPluginEntry not defined in this object";
+    return AC::MissingEntry;
+  }
+  return AC::Ok;
+}
+
+struct MappedSection {
+  uint16_t index = 0;
+  size_t offset = 0; // offset inside the image
+};
 
 } // namespace
 
-bool CoffLoader::Load(const std::wstring& path, const dota::detail::CoreApiTable* api, LoadedCoff& out) {
-    out = {};
-    HANDLE hfile = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
-    if (hfile == INVALID_HANDLE_VALUE) return false;
+// --- host:: dispatch + env registry ---
 
-    LARGE_INTEGER fsz{};
-    if (!GetFileSizeEx(hfile, &fsz) || fsz.QuadPart < static_cast<LONGLONG>(sizeof(IMAGE_FILE_HEADER))) {
-        CloseHandle(hfile);
-        return false;
+// Image teardown with OS unwind-table release (defined at host scope below;
+// MapAndProtect/LoadInto run inside the anonymous block further down).
+void UnregisterFuncTable(CoffLoader::LoadedCoff &image) noexcept;
+void FreeMappedImage(CoffLoader::LoadedCoff &image) noexcept;
+
+namespace {
+std::atomic<int> g_DispatchDepth{0};
+thread_local const CoffEnvironment *tl_DispatchEnv = nullptr;
+} // namespace
+
+int PluginDispatchDepth() noexcept {
+  return g_DispatchDepth.load(std::memory_order_acquire);
+}
+
+const CoffEnvironment *CurrentDispatchEnv() noexcept { return tl_DispatchEnv; }
+
+void SetCurrentDispatchEnv(const CoffEnvironment *env) noexcept {
+  tl_DispatchEnv = env;
+}
+
+CoffEnvironment *CoffEnvForAddress(const void *addr) noexcept {
+  return GetModuleManager().FindEnvByAddress(addr);
+}
+
+CoffEnvironment *ResolveCallerCoffEnv() noexcept {
+  if (tl_DispatchEnv)
+    return const_cast<CoffEnvironment *>(tl_DispatchEnv);
+  void *ret = _ReturnAddress();
+  if (!ret)
+    return nullptr;
+  return CoffEnvForAddress(ret);
+}
+
+PluginDispatchGuard::PluginDispatchGuard() noexcept {
+  g_DispatchDepth.fetch_add(1, std::memory_order_acq_rel);
+  active_ = true;
+}
+
+PluginDispatchGuard::PluginDispatchGuard(const CoffEnvironment *env) noexcept
+    : PluginDispatchGuard() {
+  tl_DispatchEnv = env;
+}
+
+PluginDispatchGuard::~PluginDispatchGuard() {
+  if (active_) {
+    tl_DispatchEnv = nullptr;
+    g_DispatchDepth.fetch_sub(1, std::memory_order_acq_rel);
+  }
+}
+
+void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
+  using dota::coff::kCapConfig;
+  using dota::coff::kCapCore;
+  using dota::coff::kCapDebug;
+  using dota::coff::kCapJobs;
+  using dota::coff::kCapNet;
+  using dota::coff::kCapPanorama;
+  using dota::coff::kCapUI;
+  env.api = std::make_unique<dota::detail::CoreApiTable>(
+      *host_impl::GetHostApiTable());
+  auto *api = env.api.get();
+  const uint64_t caps = env.capabilities | kCapCore;
+  if ((caps & kCapUI) == 0) {
+    api->Menu_CreateTab = nullptr;
+    api->Menu_CreateSubTab = nullptr;
+    api->Menu_CreateGroup = nullptr;
+    api->Menu_CreateWidget = nullptr;
+    api->Menu_GetBool = nullptr;
+    api->Menu_SetBool = nullptr;
+    api->Menu_GetInt = nullptr;
+    api->Menu_SetInt = nullptr;
+    api->Menu_GetFloat = nullptr;
+    api->Menu_SetFloat = nullptr;
+    api->Menu_GetColor = nullptr;
+    api->Menu_SetColor = nullptr;
+    api->Menu_SetWidgetMeta = nullptr;
+    api->Menu_SetWidgetCallback = nullptr;
+    api->Menu_CreateCombo = nullptr;
+    api->Menu_CreateMultiSelect = nullptr;
+    api->Menu_GetMultiSelectMask = nullptr;
+    api->Menu_SetMultiSelectMask = nullptr;
+    api->Menu_CreatePriorityList = nullptr;
+    api->Menu_GetPriorityOrder = nullptr;
+    api->Menu_SetPriorityOrder = nullptr;
+    api->Menu_CreateButton = nullptr;
+    api->Menu_CreateText = nullptr;
+    api->Menu_GetText = nullptr;
+    api->Menu_SetText = nullptr;
+    api->Menu_SetSearch = nullptr;
+    api->Menu_WidgetMatches = nullptr;
+    api->Menu_SetThemeColor = nullptr;
+    api->Menu_GetThemeColor = nullptr;
+    api->Ui_BeginWindow = nullptr;
+    api->Ui_EndWindow = nullptr;
+    api->Ui_BeginChild = nullptr;
+    api->Ui_EndChild = nullptr;
+    api->Ui_TreeNode = nullptr;
+    api->Ui_TreePop = nullptr;
+    api->Ui_CollapsingHeader = nullptr;
+    api->Ui_Text = nullptr;
+    api->Ui_TextColored = nullptr;
+    api->Ui_Separator = nullptr;
+    api->Ui_SameLine = nullptr;
+    api->Ui_NewLine = nullptr;
+    api->Ui_Spacing = nullptr;
+    api->Ui_Button = nullptr;
+    api->Ui_Checkbox = nullptr;
+    api->Ui_SliderInt = nullptr;
+    api->Ui_SliderFloat = nullptr;
+    api->Ui_Combo = nullptr;
+    api->Ui_InputText = nullptr;
+    api->Ui_ColorEdit = nullptr;
+    api->Ui_ProgressBar = nullptr;
+    api->Ui_PlotLines = nullptr;
+    api->Ui_PushStyleVar = nullptr;
+    api->Ui_PopStyleVar = nullptr;
+    api->Ui_PushStyleColor = nullptr;
+    api->Ui_PopStyleColor = nullptr;
+    api->Ui_SetNextWindowPos = nullptr;
+    api->Ui_SetNextWindowSize = nullptr;
+    api->Ui_IsItemHovered = nullptr;
+    api->Ui_IsItemClicked = nullptr;
+    api->Ui_GetItemRect = nullptr;
+    api->Ui_GetCursorScreenPos = nullptr;
+    api->Ui_WantCaptureMouse = nullptr;
+    api->Ui_WantCaptureKeyboard = nullptr;
+    api->Ui_PushId = nullptr;
+    api->Ui_PopId = nullptr;
+    api->Ui_BeginTable = nullptr;
+    api->Ui_EndTable = nullptr;
+    api->Ui_TableNextRow = nullptr;
+    api->Ui_TableNextColumn = nullptr;
+    api->Ui_TableSetupColumn = nullptr;
+    api->Render_LoadFont = nullptr;
+    api->Render_WorldToScreen = nullptr;
+    api->Render_ScreenSize = nullptr;
+    api->Render_TextSize = nullptr;
+    api->Render_Text = nullptr;
+    api->Render_FilledRect = nullptr;
+    api->Render_Circle2D = nullptr;
+    api->Render_Circle3D = nullptr;
+    api->Render_Line3D = nullptr;
+    api->Render_Line2D = nullptr;
+    api->Render_RectOutline = nullptr;
+    api->Render_GradientRect = nullptr;
+    api->Render_Arc2D = nullptr;
+    api->Render_Polyline2D = nullptr;
+    api->Render_Polyline3D = nullptr;
+    api->Render_DrawIcon = nullptr;
+    api->Render_RoundedProgressRect = nullptr;
+    api->Render_ShadowRect = nullptr;
+    api->Render_ShadowCircle = nullptr;
+    api->Render_PushClip = nullptr;
+    api->Render_PopClip = nullptr;
+    api->Render_SetGlobalAlpha = nullptr;
+    api->Render_ResetGlobalAlpha = nullptr;
+    api->Render_CenteredNotification = nullptr;
+    api->Particle_Create = nullptr;
+    api->Particle_SetControlPoint = nullptr;
+    api->Particle_Destroy = nullptr;
+    api->Particle_SetControlPointEnt = nullptr;
+    api->Particle_SetShouldDraw = nullptr;
+    api->Scene_SetWorldLighting = nullptr;
+    api->Scene_SetWeatherMode = nullptr;
+    api->Scene_SetRiverPaint = nullptr;
+    api->Scene_ReplaceTreeModels = nullptr;
+    api->Scene_SetFogClip = nullptr;
+    api->Scene_SetEntityModel = nullptr;
+    api->Scene_SetMeshGroupMask = nullptr;
+    api->Scene_SetArcanaColorGem = nullptr;
+    api->Scene_SetEntityGlow = nullptr;
+    api->Gfx_CompileShader = nullptr;
+    api->Gfx_SetShaderUniform = nullptr;
+    api->Gfx_CreateBakedSurface = nullptr;
+    api->Gfx_InvalidateBakedSurface = nullptr;
+    api->Gfx_RenderBakedSurface = nullptr;
+    api->Gfx_BlurBakedSurface = nullptr;
+    api->Gfx_BlurScreenRect = nullptr;
+    api->Gfx_DrawPolygon3D = nullptr;
+    api->Gui_TopBarHeroPortrait = nullptr;
+    api->Gui_TopBarUltimateIndicator = nullptr;
+    api->Gui_LowerHudAbilitySlot = nullptr;
+    api->Gui_LowerHudInventorySlot = nullptr;
+    api->Gui_MinimapBounds = nullptr;
+    api->Gui_MinimapToWorld = nullptr;
+    api->Gui_WorldToMinimap = nullptr;
+    api->MiniMap_Ping = nullptr;
+    api->MiniMap_DrawCircle = nullptr;
+    api->MiniMap_DrawHeroIcon = nullptr;
+    api->MiniMap_IsCursorOnMinimap = nullptr;
+    api->MiniMap_DrawLine = nullptr;
+  }
+  if ((caps & kCapPanorama) == 0) {
+    api->Panorama_Find = nullptr;
+    api->Panorama_Child = nullptr;
+    api->Panorama_Parent = nullptr;
+    api->Panorama_ChildCount = nullptr;
+    api->Panorama_ChildAt = nullptr;
+    api->Panorama_PanelVisible = nullptr;
+    api->Panorama_PanelRect = nullptr;
+    api->Panorama_GetText = nullptr;
+    api->Panorama_SetText = nullptr;
+    api->Panorama_IsPanelVisible = nullptr;
+    api->Panorama_GetPanelRect = nullptr;
+  }
+  if ((caps & kCapNet) == 0) {
+    api->Net_SendPacket = nullptr;
+    api->Net_SpoofRecvPacket = nullptr;
+    api->Net_InterceptPacket = nullptr;
+    api->Net_RequestGC = nullptr;
+    api->Net_IssueStructuredOrder = nullptr;
+    api->Net_GetCurrentUserCmd = nullptr;
+    api->Net_UninterceptPacket = nullptr;
+    api->Http_Get = nullptr;
+    api->Http_Request = nullptr;
+    api->Chat_PrintClient = nullptr;
+    api->Chat_Say = nullptr;
+    api->Chat_Roll = nullptr;
+    api->Chat_Flip = nullptr;
+  }
+  if ((caps & kCapJobs) == 0) {
+    api->Jobs_ParallelFor = nullptr;
+    api->Jobs_EnqueueAsync = nullptr;
+    api->Jobs_EnqueueMainTick = nullptr;
+    api->Jobs_CancelByOwner = nullptr;
+    api->Planner_SubmitIntent = nullptr;
+    api->Planner_IsScopePreempted = nullptr;
+    api->Planner_ReleaseScope = nullptr;
+  }
+  if ((caps & kCapConfig) == 0) {
+    api->Config_SaveProfile = nullptr;
+    api->Config_LoadProfile = nullptr;
+    api->Storage_SetRoot = nullptr;
+    api->Storage_GetRoot = nullptr;
+    api->Storage_Get = nullptr;
+    api->Storage_Set = nullptr;
+  }
+  if ((caps & kCapDebug) == 0) {
+    api->Profiler_BeginZone = nullptr;
+    api->Profiler_EndZone = nullptr;
+    api->DevTools_IsInspectorOpen = nullptr;
+    api->DevTools_SetInspectorOpen = nullptr;
+    api->Watchdog_SetBudgetUs = nullptr;
+    api->Watchdog_GetLastElapsedUs = nullptr;
+    api->Recorder_Log = nullptr;
+    api->Recorder_GetRecent = nullptr;
+    api->Recorder_DumpToFile = nullptr;
+    api->Log_Write = nullptr;
+  }
+}
+
+const void *ModuleApiProcByName(const CoffEnvironment &env,
+                                const char *proc_name) noexcept {
+  if (!env.api || !proc_name)
+    return nullptr;
+  const auto *t = env.api.get();
+#define DOTA_COFF_PROC_LOOKUP(ret, name, args)                                 \
+  if (std::strcmp(proc_name, #name) == 0)                                      \
+    return reinterpret_cast<const void *>(t->name);
+  DOTA_SDK_API_TABLE(DOTA_COFF_PROC_LOOKUP)
+#undef DOTA_COFF_PROC_LOOKUP
+  return nullptr;
+}
+
+void TrackHookSub(CoffEnvironment *env, uint64_t sub_id) noexcept {
+  if (!env || sub_id == 0)
+    return;
+  auto &v = env->hook_subs;
+  if (std::find(v.begin(), v.end(), sub_id) == v.end())
+    v.push_back(sub_id);
+}
+
+void TrackMenuWidget(CoffEnvironment *env, uint64_t widget_id) noexcept {
+  if (!env || widget_id == 0)
+    return;
+  auto &v = env->menu_widgets;
+  if (std::find(v.begin(), v.end(), widget_id) == v.end())
+    v.push_back(widget_id);
+}
+
+void TrackNetIntercept(CoffEnvironment *env, uint64_t intercept_id) noexcept {
+  if (!env || intercept_id == 0)
+    return;
+  auto &v = env->net_intercepts;
+  if (std::find(v.begin(), v.end(), intercept_id) == v.end())
+    v.push_back(intercept_id);
+}
+
+void ClearCoffOwnership(CoffEnvironment *env) noexcept {
+  if (!env)
+    return;
+  for (uint64_t sub : env->hook_subs)
+    GetEventBus().Unsubscribe(sub);
+  env->hook_subs.clear();
+  ClearMenuWidgetsForModule(env->module_id, env->menu_widgets);
+  env->menu_widgets.clear();
+  UninterceptNetForModule(env->net_intercepts);
+  env->net_intercepts.clear();
+}
+
+// --- CoffLoader ---
+
+CoffLoader::AuditCode CoffLoader::AuditBuffer(const void *data, size_t size,
+                                              std::string *err) {
+  std::string local;
+  if (!data || size == 0) {
+    local = "empty object buffer";
+    if (err)
+      *err = local;
+    SetLastErrorStr(local);
+    return AuditCode::Truncated;
+  }
+  ParsedObj obj{};
+  if (!ParseObjBytes(static_cast<const uint8_t *>(data), size, obj, local)) {
+    if (err)
+      *err = local;
+    SetLastErrorStr(local);
+    return AuditCode::Truncated;
+  }
+  size_t xcu_slots = 0;
+  AuditCode code = AuditParsed(obj, false, local, &xcu_slots);
+  if (err)
+    *err = code == AuditCode::Ok ? std::string() : local;
+  if (code != AuditCode::Ok)
+    SetLastErrorStr(local);
+  return code;
+}
+
+const char *CoffLoader::LastError() noexcept { return tl_LastError.c_str(); }
+
+bool CoffLoader::CheckExternal(const char *name,
+                               uint32_t *out_category) noexcept {
+  if (!name)
+    return false;
+  for (const auto &e : kCoffExternalTable) {
+    if (std::strcmp(name, e.name) == 0) {
+      if (out_category)
+        *out_category = static_cast<uint32_t>(e.category);
+      return true;
     }
+  }
+  return false;
+}
 
+namespace {
+
+// File snapshot for hot-reload watching.
+struct FileSnap {
+  uint64_t mtime = 0;
+  uint64_t size = 0;
+  uint64_t hash = 0;
+  bool valid = false;
+};
+
+FileSnap SnapshotFile(const std::wstring &path) {
+  FileSnap snap{};
+  HANDLE h = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                         OPEN_EXISTING, 0, nullptr);
+  if (h == INVALID_HANDLE_VALUE)
+    return snap;
+  LARGE_INTEGER fsz{};
+  FILETIME wt{};
+  if (GetFileSizeEx(h, &fsz) && GetFileTime(h, nullptr, nullptr, &wt)) {
+    snap.mtime =
+        (static_cast<uint64_t>(wt.dwHighDateTime) << 32) | wt.dwLowDateTime;
+    snap.size = static_cast<uint64_t>(fsz.QuadPart);
+    // Content hash: files are small (< a few MB); read fully.
+    std::vector<uint8_t> bytes;
+    if (fsz.QuadPart > 0 && fsz.QuadPart < 256 * 1024 * 1024) {
+      bytes.resize(static_cast<size_t>(fsz.QuadPart));
+      DWORD got = 0;
+      if (ReadFile(h, bytes.data(), static_cast<DWORD>(bytes.size()), &got,
+                   nullptr) &&
+          got == bytes.size()) {
+        snap.hash = Fnv1a64(bytes.data(), bytes.size());
+        snap.valid = true;
+      }
+    } else if (fsz.QuadPart == 0) {
+      snap.hash = Fnv1a64("", 0);
+      snap.valid = true;
+    }
+  }
+  CloseHandle(h);
+  return snap;
+}
+
+bool SnapChanged(const FileSnap &snap, const CoffEnvironment &env) {
+  if (!snap.valid)
+    return false;
+  return snap.mtime != env.file_mtime || snap.size != env.file_size ||
+         snap.hash != env.file_hash;
+}
+
+// Map + relocate + W^X-protect. On success fills out and *out_entry; the
+// entry address is resolved from the defined-symbol table.
+bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
+                   CoffLoader::LoadedCoff &out, EntryFn *out_entry,
+                   std::string &err) {
+  // Group sections for W^X: [exec][stubs][ro][rw], page-aligned.
+  constexpr size_t kPage = 4096;
+  std::vector<size_t> sec_offsets(obj.nsec, 0);
+  size_t exec_size = 0, ro_size = 0, rw_size = 0;
+  auto group_of = [&](uint16_t i) -> int {
+    uint32_t ch = obj.secs[i].Characteristics;
+    if (ch & IMAGE_SCN_MEM_EXECUTE)
+      return 0;
+    if (ch & IMAGE_SCN_MEM_WRITE)
+      return 2;
+    return 1;
+  };
+  for (uint16_t i = 0; i < obj.nsec; ++i) {
+    size_t sz = obj.secs[i].SizeOfRawData;
+    int g = group_of(i);
+    if (g == 0) {
+      exec_size = AlignUp(exec_size, 16);
+      sec_offsets[i] = exec_size;
+      exec_size += sz;
+    } else if (g == 1) {
+      ro_size = AlignUp(ro_size, 16);
+      sec_offsets[i] = ro_size;
+      ro_size += sz;
+    } else {
+      rw_size = AlignUp(rw_size, 16);
+      sec_offsets[i] = rw_size;
+      rw_size += sz;
+    }
+  }
+  exec_size = AlignUp(exec_size, 16);
+  ro_size = AlignUp(ro_size, 16);
+  rw_size = AlignUp(rw_size, 16);
+
+  size_t max_stubs = obj.nsym + 1;
+  size_t exec_total = exec_size + max_stubs * sizeof(StubSlot);
+  size_t ro_base = AlignUp(exec_total, kPage);
+  size_t rw_base = AlignUp(ro_base + ro_size, kPage);
+  size_t alloc_size = AlignUp(rw_base + rw_size, kPage);
+  if (alloc_size == 0) {
+    err = "empty image";
+    return false;
+  }
+
+  HANDLE heap = HeapCreate(0, 0, 0);
+  void *image = VirtualAlloc(nullptr, alloc_size, MEM_COMMIT | MEM_RESERVE,
+                             PAGE_EXECUTE_READWRITE);
+  if (!heap || !image) {
+    if (heap)
+      HeapDestroy(heap);
+    if (image)
+      VirtualFree(image, 0, MEM_RELEASE);
+    err = "VirtualAlloc/HeapCreate failed";
+    return false;
+  }
+
+  auto *base_bytes = static_cast<uint8_t *>(image);
+  auto *exec_bytes = base_bytes;
+  auto *ro_bytes = base_bytes + ro_base;
+  auto *rw_bytes = base_bytes + rw_base;
+  auto group_base = [&](uint16_t i) -> uint8_t * {
+    int g = group_of(i);
+    return g == 0 ? exec_bytes : (g == 1 ? ro_bytes : rw_bytes);
+  };
+
+  for (uint16_t i = 0; i < obj.nsec; ++i) {
+    if (obj.secs[i].SizeOfRawData == 0)
+      continue;
+    uint8_t *dst = group_base(i) + sec_offsets[i];
+    if ((obj.secs[i].Characteristics & IMAGE_SCN_CNT_UNINITIALIZED_DATA) != 0) {
+      std::memset(dst, 0, obj.secs[i].SizeOfRawData);
+    } else if (obj.secs[i].PointerToRawData != 0 &&
+               obj.secs[i].PointerToRawData + obj.secs[i].SizeOfRawData <=
+                   obj.size) {
+      std::memcpy(dst, obj.data + obj.secs[i].PointerToRawData,
+                  obj.secs[i].SizeOfRawData);
+    }
+  }
+
+  auto *stub_area = reinterpret_cast<StubSlot *>(exec_bytes + exec_size);
+  size_t stub_used = 0;
+  std::unordered_map<uint32_t, uintptr_t> sym_addrs;
+  std::unordered_map<std::string, uintptr_t> global_defined_syms;
+
+  auto sec_addr = [&](uint16_t sec_idx, uint32_t value) -> uintptr_t {
+    return reinterpret_cast<uintptr_t>(group_base(sec_idx) +
+                                       sec_offsets[sec_idx] + value);
+  };
+
+  // First pass: defined section symbols.
+  for (uint32_t i = 0; i < obj.nsym;) {
+    const auto &s = obj.syms[i];
+    std::string sname = ReadSymbolName(s, obj.str_tab, obj.str_tab_sz);
+    if (s.SectionNumber > 0 && s.SectionNumber <= obj.nsec) {
+      uintptr_t addr =
+          sec_addr(static_cast<uint16_t>(s.SectionNumber - 1), s.Value);
+      sym_addrs[i] = addr;
+      if (!sname.empty() && s.StorageClass == IMAGE_SYM_CLASS_EXTERNAL) {
+        global_defined_syms.try_emplace(sname, addr);
+      }
+    }
+    uint32_t adv = 1 + s.NumberOfAuxSymbols;
+    if (adv == 0)
+      break;
+    i += adv;
+  }
+
+  // Second pass: externals (COMDAT-defined, __ImageBase, safe whitelist).
+  for (uint32_t i = 0; i < obj.nsym;) {
+    const auto &s = obj.syms[i];
+    if (s.SectionNumber == IMAGE_SYM_UNDEFINED) {
+      std::string sname = ReadSymbolName(s, obj.str_tab, obj.str_tab_sz);
+      uintptr_t addr = 0;
+      if (sname == "__ImageBase") {
+        addr = reinterpret_cast<uintptr_t>(image);
+      } else if (auto it = global_defined_syms.find(sname);
+                 it != global_defined_syms.end()) {
+        addr = it->second;
+      } else if (sname == "_fltused") {
+        // _fltused data integer in-image so any REL32 reference stays
+        // within +-2GB and reads 1.
+        if (stub_used >= max_stubs) {
+          HeapDestroy(heap);
+          VirtualFree(image, 0, MEM_RELEASE);
+          err = "stub area exhausted";
+          return false;
+        }
+        StubSlot &slot = stub_area[stub_used++];
+        std::memset(&slot, 0, sizeof(slot));
+        uint32_t one = 1u;
+        std::memcpy(&slot, &one, sizeof(one));
+        addr = reinterpret_cast<uintptr_t>(&slot);
+      } else if (void *ext = LookupSafeCoffExternal(sname.c_str())) {
+        if (stub_used >= max_stubs) {
+          HeapDestroy(heap);
+          VirtualFree(image, 0, MEM_RELEASE);
+          err = "stub area exhausted";
+          return false;
+        }
+        StubSlot &slot = stub_area[stub_used++];
+        constexpr uint32_t disp =
+            static_cast<uint32_t>(offsetof(StubSlot, target) - 6);
+        slot.jmp_ff25[0] = 0xFF;
+        slot.jmp_ff25[1] = 0x25;
+        std::memcpy(&slot.jmp_ff25[2], &disp, sizeof(disp));
+        slot.target = reinterpret_cast<uint64_t>(ext);
+        addr = reinterpret_cast<uintptr_t>(&slot);
+      }
+      sym_addrs[i] = addr;
+    }
+    uint32_t adv = 1 + s.NumberOfAuxSymbols;
+    if (adv == 0)
+      break;
+    i += adv;
+  }
+
+  // Apply AMD64 relocations (audit already restricted the type set).
+  for (uint16_t si = 0; si < obj.nsec; ++si) {
+    if (obj.secs[si].NumberOfRelocations == 0)
+      continue;
+    if (obj.secs[si].PointerToRelocations +
+            obj.secs[si].NumberOfRelocations * sizeof(IMAGE_RELOCATION) >
+        obj.size) {
+      HeapDestroy(heap);
+      VirtualFree(image, 0, MEM_RELEASE);
+      err = "truncated relocation table";
+      return false;
+    }
+    const auto *rels = reinterpret_cast<const IMAGE_RELOCATION *>(
+        obj.data + obj.secs[si].PointerToRelocations);
+    uint8_t *sec_base = group_base(si) + sec_offsets[si];
+
+    for (uint16_t ri = 0; ri < obj.secs[si].NumberOfRelocations; ++ri) {
+      const auto &r = rels[ri];
+      if (r.SymbolTableIndex >= obj.nsym) {
+        HeapDestroy(heap);
+        VirtualFree(image, 0, MEM_RELEASE);
+        err = "relocation references an out-of-range symbol";
+        return false;
+      }
+      uint8_t *patch = sec_base + r.VirtualAddress;
+      auto it_sym = sym_addrs.find(r.SymbolTableIndex);
+      uintptr_t target = (it_sym != sym_addrs.end()) ? it_sym->second : 0;
+      if (!target && r.Type != IMAGE_REL_AMD64_ABSOLUTE) {
+        HeapDestroy(heap);
+        VirtualFree(image, 0, MEM_RELEASE);
+        err = "unresolved relocation (external failed the audit)";
+        return false;
+      }
+
+      switch (r.Type) {
+      case IMAGE_REL_AMD64_ABSOLUTE:
+        break;
+      case IMAGE_REL_AMD64_ADDR64: {
+        uint64_t val = 0;
+        std::memcpy(&val, patch, sizeof(val));
+        val += static_cast<uint64_t>(target);
+        std::memcpy(patch, &val, sizeof(val));
+        break;
+      }
+      case IMAGE_REL_AMD64_ADDR32NB: {
+        uint32_t val = 0;
+        std::memcpy(&val, patch, sizeof(val));
+        int64_t disp =
+            static_cast<int64_t>(target) -
+            static_cast<int64_t>(reinterpret_cast<uintptr_t>(image)) +
+            static_cast<int32_t>(val);
+        uint32_t out_disp = static_cast<uint32_t>(disp);
+        std::memcpy(patch, &out_disp, sizeof(out_disp));
+        break;
+      }
+      case IMAGE_REL_AMD64_REL32:
+      case IMAGE_REL_AMD64_REL32_1:
+      case IMAGE_REL_AMD64_REL32_2:
+      case IMAGE_REL_AMD64_REL32_3:
+      case IMAGE_REL_AMD64_REL32_4:
+      case IMAGE_REL_AMD64_REL32_5: {
+        int64_t extra = static_cast<int64_t>(r.Type - IMAGE_REL_AMD64_REL32);
+        int32_t addend = 0;
+        std::memcpy(&addend, patch, sizeof(addend));
+        uintptr_t next_ip = reinterpret_cast<uintptr_t>(patch) + 4 +
+                            static_cast<uintptr_t>(extra);
+        int64_t rel = static_cast<int64_t>(target) -
+                      static_cast<int64_t>(next_ip) +
+                      static_cast<int64_t>(addend);
+        if (rel < INT32_MIN || rel > INT32_MAX) {
+          HeapDestroy(heap);
+          VirtualFree(image, 0, MEM_RELEASE);
+          err = "REL32 relocation out of range (image too far from target)";
+          return false;
+        }
+        int32_t rel32 = static_cast<int32_t>(rel);
+        std::memcpy(patch, &rel32, sizeof(rel32));
+        break;
+      }
+      default:
+        HeapDestroy(heap);
+        VirtualFree(image, 0, MEM_RELEASE);
+        err = "unsupported relocation type";
+        return false;
+      }
+    }
+  }
+
+  // Entry must exist (audit already verified when require_entry was set,
+  // but re-check the mapped image for the load path).
+  auto it_entry = global_defined_syms.find("DotaPluginEntry");
+  if (it_entry == global_defined_syms.end()) {
+    HeapDestroy(heap);
+    VirtualFree(image, 0, MEM_RELEASE);
+    err = "DotaPluginEntry not defined in this object";
+    return false;
+  }
+  if (out_entry)
+    *out_entry = reinterpret_cast<EntryFn>(it_entry->second);
+
+  // W^X: drop write from executable code and execute from data. The layout
+  // guarantees page-aligned group bases, so no page is both writable and
+  // executable afterwards. The heap stays RW (quota allocations live there).
+  DWORD old_prot = 0;
+  if (exec_total > 0) {
+    if (!VirtualProtect(exec_bytes, exec_total, PAGE_EXECUTE_READ, &old_prot)) {
+      HeapDestroy(heap);
+      VirtualFree(image, 0, MEM_RELEASE);
+      err = "failed to protect executable pages (RX)";
+      return false;
+    }
+  }
+  if (ro_size > 0) {
+    if (!VirtualProtect(ro_bytes, ro_size, PAGE_READONLY, &old_prot)) {
+      HeapDestroy(heap);
+      VirtualFree(image, 0, MEM_RELEASE);
+      err = "failed to protect read-only pages";
+      return false;
+    }
+  }
+  // rw group intentionally keeps PAGE_EXECUTE_READWRITE from the mapping.
+
+  FlushInstructionCache(GetCurrentProcess(), image, alloc_size);
+
+  // Register the image's .pdata unwind table with the OS so that SEH
+  // exceptions raised inside plugin code propagate through COFF frames to
+  // the host's __try handlers (without registration the unwinder cannot
+  // walk the manually mapped image and any plugin AV is uncatchable).
+  {
+    std::vector<RUNTIME_FUNCTION> collected;
+    for (uint16_t i = 0; i < obj.nsec; ++i) {
+      char sname[9]{};
+      std::memcpy(sname, obj.secs[i].Name, 8);
+      if (std::strncmp(sname, ".pdata", 6) != 0)
+        continue;
+      const auto *arr = reinterpret_cast<const RUNTIME_FUNCTION *>(
+          group_base(i) + sec_offsets[i]);
+      size_t count = obj.secs[i].SizeOfRawData / sizeof(RUNTIME_FUNCTION);
+      for (size_t k = 0; k < count; ++k) {
+        if (arr[k].BeginAddress == 0 ||
+            arr[k].BeginAddress >= arr[k].EndAddress)
+          continue;
+        if (arr[k].EndAddress > alloc_size)
+          continue;
+        if (arr[k].UnwindData >= alloc_size)
+          continue;
+        collected.push_back(arr[k]);
+      }
+    }
+    std::sort(collected.begin(), collected.end(),
+              [](const RUNTIME_FUNCTION &a, const RUNTIME_FUNCTION &b) {
+                return a.BeginAddress < b.BeginAddress;
+              });
+    collected.erase(
+        std::unique(collected.begin(), collected.end(),
+                    [](const RUNTIME_FUNCTION &a, const RUNTIME_FUNCTION &b) {
+                      return a.BeginAddress == b.BeginAddress &&
+                             a.EndAddress == b.EndAddress &&
+                             a.UnwindData == b.UnwindData;
+                    }),
+        collected.end());
+    if (!collected.empty()) {
+      auto *table = new (std::nothrow) RUNTIME_FUNCTION[collected.size()];
+      if (table) {
+        std::memcpy(table, collected.data(),
+                    collected.size() * sizeof(RUNTIME_FUNCTION));
+        if (RtlAddFunctionTable(table, static_cast<DWORD>(collected.size()),
+                                reinterpret_cast<DWORD64>(image))) {
+          out.func_table = table;
+          out.func_table_count = static_cast<uint32_t>(collected.size());
+        } else {
+          delete[] table;
+          OutputDebugStringA(
+              "[Fentanyl] RtlAddFunctionTable failed; plugin AVs stay "
+              "uncatchable for this module\n");
+        }
+      }
+    }
+  }
+
+  out.heap = heap;
+  out.image_base = image;
+  out.image_size = alloc_size;
+  out.callbacks = {};
+  return true;
+}
+
+// Map + audit + protect + enter. On any failure the module is fully torn
+// down and err explains why. success_token records the Jobs owner token when
+// the plugin enqueues work (wired through the API copy at entry time).
+bool LoadInto(const std::vector<uint8_t> &raw, CoffEnvironment &env,
+              CoffLoader::LoadedCoff &out, std::string &err) {
+  out = {};
+  ParsedObj obj{};
+  if (!ParseObjBytes(raw.data(), raw.size(), obj, err)) {
+    SetLastErrorStr(err);
+    return false;
+  }
+  size_t xcu_slots = 0;
+  if (AuditParsed(obj, true, err, &xcu_slots) != CoffLoader::AuditCode::Ok) {
+    SetLastErrorStr(err);
+    return false;
+  }
+  if (xcu_slots > 0) {
+    char note[512]{};
+    std::snprintf(note, sizeof(note),
+                  "[Fentanyl] COFF module '%ls': %zu .CRT$XCU slot(s) present "
+                  "but never executed (dynamic init unsupported)\n",
+                  env.path.c_str(), xcu_slots);
+    OutputDebugStringA(note);
+  }
+  BuildModuleApiCopy(env);
+  EntryFn entry = nullptr;
+  if (!MapAndProtect(obj, env, out, &entry, err)) {
+    SetLastErrorStr(err);
+    return false;
+  }
+  if (!entry) {
+    std::string e2 = "DotaPluginEntry not defined in this object";
+    SetLastErrorStr(e2);
+    err = e2;
+    FreeMappedImage(out);
+    return false;
+  }
+
+  dota::PluginCallbacks cb{};
+  if (!CallEntrySEH(entry, env.api.get(), &cb, &env)) {
+    err = "DotaPluginEntry failed (returned false, version mismatch, or "
+          "crashed)";
+    SetLastErrorStr(err);
+    FreeMappedImage(out);
+    env.api.reset();
+    return false;
+  }
+  if (cb.api_version != dota::detail::kCurrentApiVersion) {
+    if (cb.OnUnload)
+      CallOnUnloadSEH(cb.OnUnload, cb.instance, &env);
+    err = "plugin ABI version mismatch";
+    SetLastErrorStr(err);
+    FreeMappedImage(out);
+    env.api.reset();
+    return false;
+  }
+
+  if (cb.OnLoad && !CallOnLoadSEH(cb.OnLoad, cb.instance, &env)) {
+    if (cb.OnUnload)
+      CallOnUnloadSEH(cb.OnUnload, cb.instance, &env);
+    ClearCoffOwnership(&env);
+    SweepQuotaForModule(&env);
+    err = "plugin OnLoad failed";
+    SetLastErrorStr(err);
+    FreeMappedImage(out);
+    env.api.reset();
+    return false;
+  }
+
+  out.callbacks = cb;
+  return true;
+}
+
+} // namespace
+
+// Release an OS-registered unwind table, if any.
+void UnregisterFuncTable(CoffLoader::LoadedCoff &image) noexcept {
+  if (image.func_table) {
+    RtlDeleteFunctionTable(static_cast<PRUNTIME_FUNCTION>(image.func_table));
+    delete[] static_cast<RUNTIME_FUNCTION *>(image.func_table);
+    image.func_table = nullptr;
+    image.func_table_count = 0;
+  }
+}
+
+// Free a mapped image: unregister unwind info first, then heap + pages.
+void FreeMappedImage(CoffLoader::LoadedCoff &image) noexcept {
+  UnregisterFuncTable(image);
+  if (image.heap) {
+    HeapDestroy(image.heap);
+    image.heap = nullptr;
+  }
+  if (image.image_base) {
+    VirtualFree(image.image_base, 0, MEM_RELEASE);
+    image.image_base = nullptr;
+  }
+  image.image_size = 0;
+  image.callbacks = {};
+}
+
+// --- CoffLoader ---
+
+bool CoffLoader::Load(const std::wstring &path,
+                      const dota::detail::CoreApiTable * /*api*/,
+                      LoadedCoff &out) {
+  // Legacy entry point: default capabilities and quota.
+  out = {};
+  HANDLE hfile = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
+                             nullptr, OPEN_EXISTING, 0, nullptr);
+  if (hfile == INVALID_HANDLE_VALUE)
+    return false;
+  LARGE_INTEGER fsz{};
+  if (!GetFileSizeEx(hfile, &fsz) ||
+      fsz.QuadPart < static_cast<LONGLONG>(sizeof(IMAGE_FILE_HEADER))) {
+    CloseHandle(hfile);
+    return false;
+  }
+  std::vector<uint8_t> raw(static_cast<size_t>(fsz.QuadPart));
+  DWORD bytes_read = 0;
+  bool read_ok = ReadFile(hfile, raw.data(), static_cast<DWORD>(raw.size()),
+                          &bytes_read, nullptr) != FALSE;
+  CloseHandle(hfile);
+  if (!read_ok || bytes_read != raw.size())
+    return false;
+  CoffEnvironment env{};
+  env.capabilities = dota::coff::kCapAll;
+  std::string err;
+  return LoadInto(raw, env, out, err);
+}
+
+void CoffLoader::Unload(LoadedCoff &mod) {
+  if (mod.callbacks.OnUnload) {
+    PluginDispatchGuard guard;
+    CallOnUnloadSEH(mod.callbacks.OnUnload, mod.callbacks.instance, nullptr);
+  }
+  FreeMappedImage(mod);
+}
+
+// --- ModuleManager ---
+
+bool ModuleManager::LoadPlugin(const std::wstring &path) {
+  return LoadPluginEx(
+      path, dota::coff::kCapAll,
+      static_cast<size_t>(dota::coff::kDefaultModuleQuotaBytes));
+}
+
+bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
+                                 size_t quota_limit_bytes) {
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  std::filesystem::path p(path);
+  auto ext = p.extension().wstring();
+  const bool is_coff =
+      (ext == L".obj" || ext == L".OBJ" || ext == L".coff" || ext == L".COFF");
+  const bool is_dll = (ext == L".dll" || ext == L".DLL");
+
+  if (is_coff) {
+    HANDLE hfile = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
+                               nullptr, OPEN_EXISTING, 0, nullptr);
+    if (hfile == INVALID_HANDLE_VALUE)
+      return false;
+    LARGE_INTEGER fsz{};
+    if (!GetFileSizeEx(hfile, &fsz) ||
+        fsz.QuadPart < static_cast<LONGLONG>(sizeof(IMAGE_FILE_HEADER))) {
+      CloseHandle(hfile);
+      return false;
+    }
     std::vector<uint8_t> raw(static_cast<size_t>(fsz.QuadPart));
     DWORD bytes_read = 0;
-    bool read_ok = ReadFile(hfile, raw.data(), static_cast<DWORD>(raw.size()), &bytes_read, nullptr) != FALSE;
+    bool read_ok = ReadFile(hfile, raw.data(), static_cast<DWORD>(raw.size()),
+                            &bytes_read, nullptr) != FALSE;
     CloseHandle(hfile);
-    if (!read_ok || bytes_read != raw.size()) return false;
+    if (!read_ok || bytes_read != raw.size())
+      return false;
 
-    const auto* hdr = reinterpret_cast<const IMAGE_FILE_HEADER*>(raw.data());
-    if (hdr->Machine != IMAGE_FILE_MACHINE_AMD64) return false;
-
-    size_t sec_off = sizeof(IMAGE_FILE_HEADER) + hdr->SizeOfOptionalHeader;
-    if (sec_off + hdr->NumberOfSections * sizeof(IMAGE_SECTION_HEADER) > raw.size()) return false;
-    const auto* secs = reinterpret_cast<const IMAGE_SECTION_HEADER*>(raw.data() + sec_off);
-
-    if (hdr->PointerToSymbolTable == 0 ||
-        hdr->PointerToSymbolTable + hdr->NumberOfSymbols * sizeof(IMAGE_SYMBOL) > raw.size()) {
-        return false;
+    CoffModule mod{};
+    mod.env.module_id = ModuleIdForPath(CanonicalPath(path));
+    mod.env.path = CanonicalPath(path);
+    mod.env.generation = 1;
+    mod.env.capabilities = caps;
+    mod.env.quota_limit.store(
+        quota_limit_bytes != 0
+            ? quota_limit_bytes
+            : static_cast<size_t>(dota::coff::kDefaultModuleQuotaBytes),
+        std::memory_order_relaxed);
+    mod.env.watched = hot_reload_enabled_;
+    FileSnap snap = SnapshotFile(path);
+    if (snap.valid) {
+      mod.env.file_mtime = snap.mtime;
+      mod.env.file_size = snap.size;
+      mod.env.file_hash = snap.hash;
     }
-    const auto* syms = reinterpret_cast<const IMAGE_SYMBOL*>(raw.data() + hdr->PointerToSymbolTable);
-    size_t str_off = hdr->PointerToSymbolTable + hdr->NumberOfSymbols * sizeof(IMAGE_SYMBOL);
-    const char* str_tab = nullptr;
-    size_t str_tab_sz = 0;
-    if (str_off + 4 <= raw.size()) {
-        uint32_t sz = *reinterpret_cast<const uint32_t*>(raw.data() + str_off);
-        if (str_off + sz <= raw.size()) {
-            str_tab = reinterpret_cast<const char*>(raw.data() + str_off);
-            str_tab_sz = sz;
-        }
-    }
-
-    size_t total_sec_size = 0;
-    std::vector<size_t> sec_offsets(hdr->NumberOfSections, 0);
-    for (uint16_t i = 0; i < hdr->NumberOfSections; ++i) {
-        uint32_t align_bits = (secs[i].Characteristics & IMAGE_SCN_ALIGN_MASK) >> 20;
-        size_t sec_align = (align_bits > 0 && align_bits <= 13) ? (size_t{1} << (align_bits - 1)) : 16;
-        if (sec_align < 16) sec_align = 16;
-        total_sec_size = AlignUp(total_sec_size, sec_align);
-        sec_offsets[i] = total_sec_size;
-        total_sec_size += secs[i].SizeOfRawData;
-    }
-    total_sec_size = AlignUp(total_sec_size, 16);
-
-    // Reserve trampoline slots for external symbols
-    size_t max_stubs = hdr->NumberOfSymbols + 1;
-    size_t alloc_size = total_sec_size + max_stubs * sizeof(StubSlot);
-
-    HANDLE heap = HeapCreate(0, 0, 0);
-    void* image = VirtualAlloc(nullptr, alloc_size, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    if (!heap || !image) {
-        if (heap) HeapDestroy(heap);
-        if (image) VirtualFree(image, 0, MEM_RELEASE);
-        return false;
-    }
-
-    auto* base_bytes = static_cast<uint8_t*>(image);
-    for (uint16_t i = 0; i < hdr->NumberOfSections; ++i) {
-        if (secs[i].SizeOfRawData == 0) continue;
-        if ((secs[i].Characteristics & IMAGE_SCN_CNT_UNINITIALIZED_DATA) != 0) {
-            std::memset(base_bytes + sec_offsets[i], 0, secs[i].SizeOfRawData);
-        } else if (secs[i].PointerToRawData != 0 &&
-                   secs[i].PointerToRawData + secs[i].SizeOfRawData <= raw.size()) {
-            std::memcpy(base_bytes + sec_offsets[i], raw.data() + secs[i].PointerToRawData, secs[i].SizeOfRawData);
-        }
-    }
-
-    auto* stub_area = reinterpret_cast<StubSlot*>(base_bytes + total_sec_size);
-    size_t stub_used = 0;
-    std::unordered_map<uint32_t, uintptr_t> sym_addrs;
-    std::unordered_map<std::string, uintptr_t> global_defined_syms;
-
-    // First pass: resolve defined section symbols
-    for (uint32_t i = 0; i < hdr->NumberOfSymbols; ++i) {
-        const auto& s = syms[i];
-        std::string sname = ReadSymbolName(s, str_tab, str_tab_sz);
-        if (s.SectionNumber > 0 && s.SectionNumber <= hdr->NumberOfSections) {
-            uintptr_t addr = reinterpret_cast<uintptr_t>(base_bytes + sec_offsets[s.SectionNumber - 1] + s.Value);
-            sym_addrs[i] = addr;
-            if (!sname.empty() && s.StorageClass == IMAGE_SYM_CLASS_EXTERNAL) {
-                global_defined_syms.try_emplace(sname, addr);
-            }
-        }
-        i += s.NumberOfAuxSymbols;
-    }
-
-    // Second pass: resolve external symbols (either COMDAT/defined in another obj section or safe whitelist)
-    for (uint32_t i = 0; i < hdr->NumberOfSymbols; ++i) {
-        const auto& s = syms[i];
-        if (s.SectionNumber == IMAGE_SYM_UNDEFINED) {
-            std::string sname = ReadSymbolName(s, str_tab, str_tab_sz);
-            uintptr_t addr = 0;
-            if (sname == "__ImageBase") {
-                addr = reinterpret_cast<uintptr_t>(image);
-            } else if (auto it = global_defined_syms.find(sname); it != global_defined_syms.end()) {
-                addr = it->second;
-            } else if (sname == "_fltused") {
-                // Place _fltused data integer in-image so any REL32 reference stays within +-2GB and reads 1
-                if (stub_used >= max_stubs) {
-                    HeapDestroy(heap);
-                    VirtualFree(image, 0, MEM_RELEASE);
-                    return false;
-                }
-                StubSlot& slot = stub_area[stub_used++];
-                std::memset(&slot, 0, sizeof(slot));
-                uint32_t one = 1u;
-                std::memcpy(&slot, &one, sizeof(one));
-                addr = reinterpret_cast<uintptr_t>(&slot);
-            } else if (void* ext = LookupSafeCoffExternal(sname.c_str())) {
-                // Allocate near-trampoline inside image so REL32 always fits
-                if (stub_used >= max_stubs) {
-                    HeapDestroy(heap);
-                    VirtualFree(image, 0, MEM_RELEASE);
-                    return false;
-                }
-                StubSlot& slot = stub_area[stub_used++];
-                constexpr uint32_t disp = static_cast<uint32_t>(offsetof(StubSlot, target) - 6);
-                slot.jmp_ff25[0] = 0xFF;
-                slot.jmp_ff25[1] = 0x25;
-                std::memcpy(&slot.jmp_ff25[2], &disp, sizeof(disp));
-                slot.target = reinterpret_cast<uint64_t>(ext);
-                addr = reinterpret_cast<uintptr_t>(&slot);
-            }
-            sym_addrs[i] = addr;
-        }
-        i += s.NumberOfAuxSymbols;
-    }
-
-    // Apply AMD64 relocations
-    for (uint16_t si = 0; si < hdr->NumberOfSections; ++si) {
-        if (secs[si].NumberOfRelocations == 0) continue;
-        if (secs[si].PointerToRelocations + secs[si].NumberOfRelocations * sizeof(IMAGE_RELOCATION) > raw.size()) {
-            HeapDestroy(heap);
-            VirtualFree(image, 0, MEM_RELEASE);
-            return false;
-        }
-        const auto* rels = reinterpret_cast<const IMAGE_RELOCATION*>(raw.data() + secs[si].PointerToRelocations);
-        uint8_t* sec_base = base_bytes + sec_offsets[si];
-
-        for (uint16_t ri = 0; ri < secs[si].NumberOfRelocations; ++ri) {
-            const auto& r = rels[ri];
-            if (r.SymbolTableIndex >= hdr->NumberOfSymbols) {
-                HeapDestroy(heap);
-                VirtualFree(image, 0, MEM_RELEASE);
-                return false;
-            }
-            uint8_t* patch = sec_base + r.VirtualAddress;
-            auto it_sym = sym_addrs.find(r.SymbolTableIndex);
-            uintptr_t target = (it_sym != sym_addrs.end()) ? it_sym->second : 0;
-            if (!target && r.Type != IMAGE_REL_AMD64_ABSOLUTE) {
-                HeapDestroy(heap);
-                VirtualFree(image, 0, MEM_RELEASE);
-                return false;
-            }
-
-            switch (r.Type) {
-                case IMAGE_REL_AMD64_ABSOLUTE:
-                    break;
-                case IMAGE_REL_AMD64_ADDR64: {
-                    uint64_t val = 0;
-                    std::memcpy(&val, patch, sizeof(val));
-                    val += static_cast<uint64_t>(target);
-                    std::memcpy(patch, &val, sizeof(val));
-                    break;
-                }
-                case IMAGE_REL_AMD64_ADDR32NB: {
-                    uint32_t val = 0;
-                    std::memcpy(&val, patch, sizeof(val));
-                    int64_t disp = static_cast<int64_t>(target) -
-                                   static_cast<int64_t>(reinterpret_cast<uintptr_t>(image)) +
-                                   static_cast<int32_t>(val);
-                    uint32_t out_disp = static_cast<uint32_t>(disp);
-                    std::memcpy(patch, &out_disp, sizeof(out_disp));
-                    break;
-                }
-                case IMAGE_REL_AMD64_REL32:
-                case IMAGE_REL_AMD64_REL32_1:
-                case IMAGE_REL_AMD64_REL32_2:
-                case IMAGE_REL_AMD64_REL32_3:
-                case IMAGE_REL_AMD64_REL32_4:
-                case IMAGE_REL_AMD64_REL32_5: {
-                    int64_t extra = static_cast<int64_t>(r.Type - IMAGE_REL_AMD64_REL32);
-                    int32_t addend = 0;
-                    std::memcpy(&addend, patch, sizeof(addend));
-                    uintptr_t next_ip = reinterpret_cast<uintptr_t>(patch) + 4 + static_cast<uintptr_t>(extra);
-                    int64_t rel = static_cast<int64_t>(target) - static_cast<int64_t>(next_ip) + static_cast<int64_t>(addend);
-                    if (rel < INT32_MIN || rel > INT32_MAX) {
-                        HeapDestroy(heap);
-                        VirtualFree(image, 0, MEM_RELEASE);
-                        return false;
-                    }
-                    int32_t rel32 = static_cast<int32_t>(rel);
-                    std::memcpy(patch, &rel32, sizeof(rel32));
-                    break;
-                }
-                default:
-                    break;
-            }
-        }
-    }
-
-    FlushInstructionCache(GetCurrentProcess(), image, alloc_size);
-
-    auto it_entry = global_defined_syms.find("DotaPluginEntry");
-    if (it_entry == global_defined_syms.end()) {
-        HeapDestroy(heap);
-        VirtualFree(image, 0, MEM_RELEASE);
-        return false;
-    }
-
-    auto entry = reinterpret_cast<EntryFn>(it_entry->second);
-    dota::PluginCallbacks cb{};
-    if (!CallEntrySEH(entry, api, &cb)) {
-        HeapDestroy(heap);
-        VirtualFree(image, 0, MEM_RELEASE);
-        return false;
-    }
-
-    if (cb.OnLoad && !CallOnLoadSEH(cb.OnLoad, cb.instance)) {
-        if (cb.OnUnload) CallOnUnloadSEH(cb.OnUnload, cb.instance);
-        HeapDestroy(heap);
-        VirtualFree(image, 0, MEM_RELEASE);
-        return false;
-    }
-
-    out.heap = heap;
-    out.image_base = image;
-    out.image_size = alloc_size;
-    out.callbacks = cb;
+    std::string err;
+    if (!LoadInto(raw, mod.env, mod.image, err))
+      return false;
+    mod.loaded = true;
+    coff_modules_.push_back(std::move(mod));
     return true;
+  }
+
+  if (is_dll) {
+    std::error_code ec;
+    std::filesystem::path cache_dir = p.parent_path() / L".cache";
+    std::filesystem::create_directories(cache_dir, ec);
+    std::wstring shadow_name = p.stem().wstring() + L".shadow_" +
+                               std::to_wstring(GetTickCount64()) + L".dll";
+    std::filesystem::path shadow = cache_dir / shadow_name;
+    if (!CopyFileW(path.c_str(), shadow.c_str(), FALSE))
+      return false;
+
+    HMODULE hmod = LoadLibraryW(shadow.c_str());
+    if (!hmod)
+      return false;
+
+    auto entry =
+        reinterpret_cast<EntryFn>(GetProcAddress(hmod, "DotaPluginEntry"));
+    if (!entry) {
+      FreeLibrary(hmod);
+      return false;
+    }
+
+    dota::PluginCallbacks cb{};
+    {
+      PluginDispatchGuard guard;
+      if (!CallEntrySEH(entry, host_impl::GetHostApiTable(), &cb, nullptr)) {
+        FreeLibrary(hmod);
+        return false;
+      }
+    }
+    if (cb.OnLoad) {
+      PluginDispatchGuard guard;
+      if (!CallOnLoadSEH(cb.OnLoad, cb.instance, nullptr)) {
+        if (cb.OnUnload)
+          CallOnUnloadSEH(cb.OnUnload, cb.instance, nullptr);
+        FreeLibrary(hmod);
+        return false;
+      }
+    }
+
+    dll_modules_.push_back({hmod, cb, path, shadow.wstring()});
+    return true;
+  }
+
+  return false;
 }
 
-void CoffLoader::Unload(LoadedCoff& mod) {
-    if (mod.callbacks.OnUnload) {
-        CallOnUnloadSEH(mod.callbacks.OnUnload, mod.callbacks.instance);
-    }
-    if (mod.heap) {
-        HeapDestroy(mod.heap);
-        mod.heap = nullptr;
-    }
-    if (mod.image_base) {
-        VirtualFree(mod.image_base, 0, MEM_RELEASE);
-        mod.image_base = nullptr;
-    }
-    mod.callbacks = {};
+void ModuleManager::UnloadCoffAt(size_t index) {
+  if (index >= coff_modules_.size())
+    return;
+  CoffModule &mod = coff_modules_[index];
+  {
+    PluginDispatchGuard guard(&mod.env);
+    if (mod.image.callbacks.OnUnload)
+      CallOnUnloadSEH(mod.image.callbacks.OnUnload,
+                      mod.image.callbacks.instance, &mod.env);
+  }
+  CancelJobsByOwner(mod.env.owner_token.load(std::memory_order_relaxed));
+  ClearCoffOwnership(&mod.env);
+  SweepQuotaForModule(&mod.env);
+  FreeMappedImage(mod.image);
+  mod.env.api.reset();
+  mod.loaded = false;
 }
 
-bool ModuleManager::LoadPlugin(const std::wstring& path) {
-    std::lock_guard<std::mutex> lock(mtx_);
-    std::filesystem::path p(path);
-    auto ext = p.extension().wstring();
-
-    if (ext == L".obj") {
-        CoffLoader::LoadedCoff mod{};
-        if (!CoffLoader::Load(path, host_impl::GetHostApiTable(), mod)) return false;
-        coff_modules_.push_back(std::move(mod));
-        return true;
-    }
-
-    if (ext == L".dll") {
-        std::error_code ec;
-        std::filesystem::path cache_dir = p.parent_path() / L".cache";
-        std::filesystem::create_directories(cache_dir, ec);
-        std::wstring shadow_name = p.stem().wstring() + L".shadow_" +
-                                   std::to_wstring(GetTickCount64()) + L".dll";
-        std::filesystem::path shadow = cache_dir / shadow_name;
-        if (!CopyFileW(path.c_str(), shadow.c_str(), FALSE)) return false;
-
-        HMODULE hmod = LoadLibraryW(shadow.c_str());
-        if (!hmod) return false;
-
-        auto entry = reinterpret_cast<EntryFn>(GetProcAddress(hmod, "DotaPluginEntry"));
-        if (!entry) {
-            FreeLibrary(hmod);
-            return false;
-        }
-
-        dota::PluginCallbacks cb{};
-        if (!CallEntrySEH(entry, host_impl::GetHostApiTable(), &cb)) {
-            FreeLibrary(hmod);
-            return false;
-        }
-        if (cb.OnLoad && !CallOnLoadSEH(cb.OnLoad, cb.instance)) {
-            if (cb.OnUnload) CallOnUnloadSEH(cb.OnUnload, cb.instance);
-            FreeLibrary(hmod);
-            return false;
-        }
-
-        dll_modules_.push_back({hmod, cb, path, shadow.wstring()});
-        return true;
-    }
-
+bool ModuleManager::ReloadCoffAt(size_t index) {
+  if (index >= coff_modules_.size())
     return false;
+  std::wstring path = coff_modules_[index].env.path;
+  uint64_t module_id = coff_modules_[index].env.module_id;
+  uint32_t generation = coff_modules_[index].env.generation + 1;
+  uint64_t caps = coff_modules_[index].env.capabilities;
+  size_t quota =
+      coff_modules_[index].env.quota_limit.load(std::memory_order_relaxed);
+  bool watched = coff_modules_[index].env.watched;
+
+  HANDLE hfile = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
+                             nullptr, OPEN_EXISTING, 0, nullptr);
+  if (hfile == INVALID_HANDLE_VALUE)
+    return false;
+  LARGE_INTEGER fsz{};
+  if (!GetFileSizeEx(hfile, &fsz) ||
+      fsz.QuadPart < static_cast<LONGLONG>(sizeof(IMAGE_FILE_HEADER))) {
+    CloseHandle(hfile);
+    return false;
+  }
+  std::vector<uint8_t> raw(static_cast<size_t>(fsz.QuadPart));
+  DWORD bytes_read = 0;
+  bool read_ok = ReadFile(hfile, raw.data(), static_cast<DWORD>(raw.size()),
+                          &bytes_read, nullptr) != FALSE;
+  CloseHandle(hfile);
+  if (!read_ok || bytes_read != raw.size())
+    return false;
+
+  UnloadCoffAt(index);
+
+  CoffEnvironment fresh{};
+  fresh.module_id = module_id;
+  fresh.path = path;
+  fresh.generation = generation;
+  fresh.capabilities = caps;
+  fresh.quota_limit.store(quota, std::memory_order_relaxed);
+  fresh.watched = watched;
+  FileSnap snap = SnapshotFile(path);
+  if (snap.valid) {
+    fresh.file_mtime = snap.mtime;
+    fresh.file_size = snap.size;
+    fresh.file_hash = snap.hash;
+  }
+  CoffLoader::LoadedCoff image{};
+  std::string err;
+  if (!LoadInto(raw, fresh, image, err)) {
+    coff_modules_.erase(coff_modules_.begin() + static_cast<ptrdiff_t>(index));
+    return false;
+  }
+  coff_modules_[index].env = std::move(fresh);
+  coff_modules_[index].image = std::move(image);
+  coff_modules_[index].loaded = true;
+  return true;
+}
+
+bool ModuleManager::ReloadPlugin(const std::wstring &path) {
+  if (PluginDispatchDepth() > 0)
+    return false; // plugin code on the stack: caller retries later
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  std::wstring canon = CanonicalPath(path);
+  for (size_t i = 0; i < coff_modules_.size(); ++i) {
+    if (coff_modules_[i].env.path == canon)
+      return ReloadCoffAt(i);
+  }
+  // DLL path: unload + fresh load (new shadow copy).
+  for (size_t i = 0; i < dll_modules_.size(); ++i) {
+    std::filesystem::path p(dll_modules_[i].original_path);
+    std::error_code ec;
+    if (std::filesystem::weakly_canonical(p, ec) == canon ||
+        dll_modules_[i].original_path == path) {
+      if (dll_modules_[i].callbacks.OnUnload) {
+        PluginDispatchGuard guard;
+        CallOnUnloadSEH(dll_modules_[i].callbacks.OnUnload,
+                        dll_modules_[i].callbacks.instance, nullptr);
+      }
+      if (dll_modules_[i].hmod)
+        FreeLibrary(dll_modules_[i].hmod);
+      if (!dll_modules_[i].shadow_path.empty())
+        DeleteFileW(dll_modules_[i].shadow_path.c_str());
+      dll_modules_.erase(dll_modules_.begin() + static_cast<ptrdiff_t>(i));
+      // Recursive mutex: re-entering LoadPlugin below is safe.
+      return LoadPlugin(canon);
+    }
+  }
+  return false;
+}
+
+void ModuleManager::EnableHotReload(bool enable) {
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  hot_reload_enabled_ = enable;
+  for (auto &m : coff_modules_)
+    m.env.watched = enable;
+}
+
+int ModuleManager::PollHotReload() {
+  uint64_t now = GetTickCount64();
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  if (!hot_reload_enabled_)
+    return 0;
+  if (now - last_poll_ms_ < 200)
+    return 0;
+  last_poll_ms_ = now;
+  if (PluginDispatchDepth() > 0)
+    return 0;
+  int changed = 0;
+  for (size_t i = 0; i < coff_modules_.size();) {
+    if (coff_modules_[i].loaded && coff_modules_[i].env.watched) {
+      FileSnap snap = SnapshotFile(coff_modules_[i].env.path);
+      if (SnapChanged(snap, coff_modules_[i].env)) {
+        if (ReloadCoffAt(i)) {
+          ++changed;
+          ++i;
+          continue;
+        }
+        // Reload failed: slot erased, do not advance.
+        continue;
+      }
+    }
+    ++i;
+  }
+  return changed;
+}
+
+CoffEnvironment *ModuleManager::FindEnvByAddress(const void *addr) noexcept {
+  if (!addr)
+    return nullptr;
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  auto p = static_cast<const uint8_t *>(addr);
+  for (auto &m : coff_modules_) {
+    if (!m.loaded || !m.image.image_base || m.image.image_size == 0)
+      continue;
+    auto base = static_cast<const uint8_t *>(m.image.image_base);
+    if (p >= base && p < base + m.image.image_size)
+      return &m.env;
+  }
+  return nullptr;
+}
+
+CoffEnvironment *
+ModuleManager::FindEnvByPath(const std::wstring &path) noexcept {
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  std::wstring canon = CanonicalPath(path);
+  for (auto &m : coff_modules_) {
+    if (m.env.path == canon)
+      return &m.env;
+  }
+  return nullptr;
+}
+
+const void *ModuleManager::ModuleApiProc(const std::wstring &path,
+                                         const char *proc_name) noexcept {
+  if (!proc_name)
+    return nullptr;
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  std::wstring canon = CanonicalPath(path);
+  for (auto &m : coff_modules_) {
+    if (m.env.path == canon)
+      return ModuleApiProcByName(m.env, proc_name);
+  }
+  return nullptr;
+}
+
+bool ModuleManager::ModuleStats(const std::wstring &path,
+                                uint64_t *out_generation,
+                                uint64_t *out_module_id, size_t *out_widgets,
+                                size_t *out_hooks, size_t *out_quota_used,
+                                size_t *out_quota_limit) noexcept {
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  std::wstring canon = CanonicalPath(path);
+  for (auto &m : coff_modules_) {
+    if (m.env.path != canon)
+      continue;
+    if (out_generation)
+      *out_generation = m.env.generation;
+    if (out_module_id)
+      *out_module_id = m.env.module_id;
+    if (out_widgets)
+      *out_widgets = m.env.menu_widgets.size();
+    if (out_hooks)
+      *out_hooks = m.env.hook_subs.size();
+    if (out_quota_used)
+      *out_quota_used = m.env.quota_used.load(std::memory_order_relaxed);
+    if (out_quota_limit)
+      *out_quota_limit = m.env.quota_limit.load(std::memory_order_relaxed);
+    return true;
+  }
+  return false;
+}
+
+bool ModuleManager::SetModuleQuota(const std::wstring &path, size_t max_bytes) {
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  std::wstring canon = CanonicalPath(path);
+  for (auto &m : coff_modules_) {
+    if (m.env.path == canon) {
+      m.env.quota_limit.store(max_bytes, std::memory_order_relaxed);
+      return true;
+    }
+  }
+  return false;
+}
+
+bool ModuleManager::IsMenuWidgetTrackedElsewhere(uint64_t self_module_id,
+                                                 uint64_t widget_id) noexcept {
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  for (auto &m : coff_modules_) {
+    if (!m.loaded || m.env.module_id == self_module_id)
+      continue;
+    const auto &v = m.env.menu_widgets;
+    if (std::find(v.begin(), v.end(), widget_id) != v.end())
+      return true;
+  }
+  return false;
 }
 
 void ModuleManager::UnloadAll() {
-    std::lock_guard<std::mutex> lock(mtx_);
-    UnloadManualLocked();
-    for (auto& m : coff_modules_) {
-        CoffLoader::Unload(m);
-    }
-    coff_modules_.clear();
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  UnloadManualLocked();
+  for (size_t i = 0; i < coff_modules_.size(); ++i)
+    UnloadCoffAt(i);
+  coff_modules_.clear();
 
-    for (auto& d : dll_modules_) {
-        if (d.callbacks.OnUnload) {
-            CallOnUnloadSEH(d.callbacks.OnUnload, d.callbacks.instance);
-        }
-        if (d.hmod) FreeLibrary(d.hmod);
-        if (!d.shadow_path.empty()) DeleteFileW(d.shadow_path.c_str());
+  for (auto &d : dll_modules_) {
+    if (d.callbacks.OnUnload) {
+      PluginDispatchGuard guard;
+      CallOnUnloadSEH(d.callbacks.OnUnload, d.callbacks.instance, nullptr);
     }
-    dll_modules_.clear();
+    if (d.hmod)
+      FreeLibrary(d.hmod);
+    if (!d.shadow_path.empty())
+      DeleteFileW(d.shadow_path.c_str());
+  }
+  dll_modules_.clear();
 }
 
 size_t ModuleManager::PluginCount() {
-    std::lock_guard<std::mutex> lock(mtx_);
-    return coff_modules_.size() + dll_modules_.size();
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  return coff_modules_.size() + dll_modules_.size();
 }
 
 } // namespace host

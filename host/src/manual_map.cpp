@@ -832,7 +832,8 @@ void ManualMapUnload(ManualMapModule &mod) {
                      DLL_PROCESS_DETACH, nullptr, result);
     }
     if (mod.func_table) {
-      RtlDeleteFunctionTable(reinterpret_cast<PRUNTIME_FUNCTION>(mod.func_table));
+      RtlDeleteFunctionTable(
+          reinterpret_cast<PRUNTIME_FUNCTION>(mod.func_table));
     }
   }
   if (mod.tls_index_allocated) {
@@ -855,7 +856,7 @@ void ManualMapUnload(ManualMapModule &mod) {
 // --- ModuleManager integration -----------------------------------------------
 
 bool ModuleManager::LoadPluginManual(const std::wstring &path) {
-  std::lock_guard<std::mutex> lock(mtx_);
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
   ManualMapModule mod{};
   if (!ManualMapLoad(path, host_impl::GetHostApiTable(), mod, nullptr))
     return false;

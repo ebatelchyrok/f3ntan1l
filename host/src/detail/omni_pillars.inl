@@ -287,7 +287,12 @@ uint64_t Net_InterceptPacket(bool is_recv, uint32_t msg_id, uint8_t (*cb)(void* 
     if (!cb) return 0;
     std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
     uint64_t id = host::g_Omni.next_id++;
-    host::g_Omni.net_interceptors.push_back({id, is_recv, msg_id, cb, ctx, priority});
+    uint64_t owner = 0;
+    if (auto* env = host::ResolveCallerCoffEnv()) {
+        owner = env->module_id;
+        host::TrackNetIntercept(env, id);
+    }
+    host::g_Omni.net_interceptors.push_back({id, is_recv, msg_id, cb, ctx, priority, owner});
     std::stable_sort(host::g_Omni.net_interceptors.begin(), host::g_Omni.net_interceptors.end(),
                      [](const host::PacketInterceptEntry& a, const host::PacketInterceptEntry& b) {
                          return a.priority > b.priority;
