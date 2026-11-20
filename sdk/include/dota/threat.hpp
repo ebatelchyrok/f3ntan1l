@@ -1,0 +1,116 @@
+#pragma once
+
+// Threat evaluation facades over existing ABI data.
+//
+// Uses only already-exposed surfaces: HealthPrediction::IncomingDamage,
+// trackers::RecentDamage (Trackers_GetRecentDamage), Projectiles::IncomingTo,
+// AttackTracker::IncomingAttacksOn, CNPC::QueryCapabilities<IShieldOrSave>,
+// World::{EnemyHeroesNearCount, IsUnderEnemyTower}. No new ABI.
+
+#include "dota/entities.hpp"
+#include "dota/prediction.hpp"
+#include "dota/query.hpp"
+#include "dota/traits.hpp"
+#include "dota/umbrella_parity.hpp"
+
+namespace dota::threat {
+
+struct ThreatReport {
+  Damage incoming_1s{};
+  Damage recent_dps{};
+  uint8_t attackers = 0;
+  bool save_available = false;
+  float hp_pct = 1.0f;
+
+  constexpr bool operator==(const ThreatReport &) const noexcept = default;
+};
+
+inline ThreatReport EvalThreat(CNPC me,
+                               Duration window = Duration{1.0f}) noexcept {
+  ThreatReport rep{};
+  if (!me || !me.IsAlive()) {
+    return rep;
+  }
+  rep.hp_pct = me.HealthPct();
+  rep.incoming_1s = HealthPrediction::IncomingDamage(me, Duration{1.0f});
+
+  const float win = window.seconds > 0.05f ? window.seconds : 1.0f;
+  const float recent = trackers::RecentDamage(me, Duration{win});
+  rep.recent_dps = Damage{recent / win};
+
+  // Unique hostile damage sources from projectiles + active attacks.
+  // Fixed-size stack array, hard cap 16, no allocations.
+  Handle seen[16]{};
+  uint8_t n = 0;
+  auto push_unique = [&](CNPC src) noexcept {
+    if (!src || n >= 16) {
+      return;
+    }
+    if (src.Id() == me.Id()) {
+      return;
+    }
+    Enum::TeamNum a = me.GetTeamNum();
+    Enum::TeamNum b = src.GetTeamNum();
+    if (a != Enum::TeamNum::None && b != Enum::TeamNum::None && a == b) {
+      return;
+    }
+    for (uint8_t i = 0; i < n; ++i) {
+      if (seen[i] == src.Id()) {
+        return;
+      }
+    }
+    seen[n++] = src.Id();
+  };
+  for (const TrackingProjectile &proj : Projectiles::IncomingTo(me)) {
+    if (proj.IsEvaded()) {
+      continue;
+    }
+    push_unique(proj.Source());
+  }
+  for (const AttackRecord &atk : AttackTracker::IncomingAttacksOn(me)) {
+    push_unique(atk.Source());
+  }
+  rep.attackers = n;
+
+  rep.save_available =
+      !me.QueryCapabilities<traits::IShieldOrSave>(true).empty();
+  return rep;
+}
+
+struct RetreatVerdict {
+  bool retreat = false;
+  Duration window{1.0f};
+  fn::Option<CItem> save{};
+
+  constexpr bool operator==(const RetreatVerdict &) const noexcept = default;
+};
+
+inline RetreatVerdict ShouldRetreat(CHero me) noexcept {
+  RetreatVerdict out{};
+  if (!me || !me.IsAlive()) {
+    return out;
+  }
+  const float hp_pct = me.HealthPct();
+  const float hp = static_cast<float>(me.GetHealth());
+  const Damage incoming = HealthPrediction::IncomingDamage(me, Duration{1.0f});
+  const size_t enemies_near =
+      World::EnemyHeroesNearCount(me.GetAbsOrigin(), me, Distance{1200.0f});
+  const bool under_tower = World::IsUnderEnemyTower(me.GetAbsOrigin(), me);
+
+  // First castable shield/save item, if any.
+  for (const traits::IShieldOrSave &sv :
+       me.QueryCapabilities<traits::IShieldOrSave>(true)) {
+    CItem it(sv.ability.Id());
+    if (it && it.IsReady()) {
+      out.save = it;
+      break;
+    }
+  }
+
+  out.retreat = (hp_pct < 0.35f && enemies_near > 0) ||
+                (hp > 0.0f && incoming.value >= hp * 0.6f) ||
+                (hp_pct < 0.5f && under_tower) || (hp_pct < 0.25f);
+  return out;
+}
+
+} // namespace dota::threat

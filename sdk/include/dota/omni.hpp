@@ -36,3 +36,8 @@
 #include "dota/umbrella_parity.hpp"
 #include "dota/tactical_intelligence.hpp"
 #include "dota/context.hpp"
+#include "dota/damage.hpp"
+#include "dota/threat.hpp"
+#include "dota/farm.hpp"
+#include "dota/build.hpp"
+#include "dota/combo.hpp"
