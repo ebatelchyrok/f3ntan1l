@@ -1,0 +1,88 @@
+[2026-11-20T11:27:38.752+02:00] Build ID: 8ce0d869-c18e-4191-b7b9-5598890d72e9
+[2026-11-20T11:27:38.753+02:00] File changed (since mergebase): dota2/fenv/2B95B66C.bin
+[2026-11-20T11:27:38.753+02:00] Directory changed (since mergebase): dota2/fenv/2B95B66C.bin
+[2026-11-20T11:27:38.753+02:00] File changed (since mergebase): verify_loc.txt
+[2026-11-20T11:27:38.753+02:00] 56 additional file change events (since mergebase)
+[2026-11-20T11:27:38.753+02:00] File Watcher fresh instance: cleared graph state
+[2026-11-20T11:27:45.833+02:00] Waiting on buck2 daemon 8ce0d869-c18e-4191-b7b9-5598890d72e9...
+[2026-11-20T11:27:45.833+02:00] Resource usage: RSS: 314MiB CPU: 12%
+[2026-11-20T11:27:45.833+02:00] IO: Rename: 1
+[2026-11-20T11:27:52.932+02:00] Waiting on prelude//toolchains/msvc:msvc_tools (prelude//platforms:default#cae640478f89db73) -- write lib.bat, and 150 other actions
+[2026-11-20T11:27:59.933+02:00] Waiting on root//third_party/imgui:imgui (prelude//platforms:default#8ac9189f11b14f0e) -- write libimgui.lib.cxx_archive_argsfile, and 5 other actions
+[2026-11-20T11:28:07.033+02:00] Waiting on buck2 daemon 8ce0d869-c18e-4191-b7b9-5598890d72e9...
+[2026-11-20T11:28:07.033+02:00] Resource usage: RSS: 519MiB CPU: 22%
+[2026-11-20T11:28:07.033+02:00] IO: Stat: 2 Read: 99
+[2026-11-20T11:28:14.132+02:00] Waiting on buck2 daemon 8ce0d869-c18e-4191-b7b9-5598890d72e9...
+[2026-11-20T11:28:14.132+02:00] Resource usage: RSS: 515MiB CPU: 7%
+[2026-11-20T11:28:14.132+02:00] IO: Read: 100
+[2026-11-20T11:28:21.133+02:00] Waiting on buck2 daemon 8ce0d869-c18e-4191-b7b9-5598890d72e9...
+[2026-11-20T11:28:21.133+02:00] Resource usage: RSS: 507MiB CPU: 14%
+[2026-11-20T11:28:21.133+02:00] IO: Read: 100
+[2026-11-20T11:28:28.133+02:00] Waiting on buck2 daemon 8ce0d869-c18e-4191-b7b9-5598890d72e9...
+[2026-11-20T11:28:28.133+02:00] Resource usage: RSS: 503MiB CPU: 10%
+[2026-11-20T11:28:28.133+02:00] IO: Read: 100
+[2026-11-20T11:28:35.233+02:00] Waiting on root//plugins:tinker_brain_coff (prelude//platforms:default#8ac9189f11b14f0e) -- cxx_compile tinker_brain.cpp [dep_files(full,local)], and 18 other actions
+[2026-11-20T11:28:42.333+02:00] Waiting on root//host:fentanyl_host (prelude//platforms:default#8ac9189f11b14f0e) -- cxx_compile src/dllmain.cpp (pic) [local_execute], and 6 other actions
+[2026-11-20T11:28:49.432+02:00] Waiting on root//host:fentanyl_host (prelude//platforms:default#8ac9189f11b14f0e) -- cxx_compile src/dllmain.cpp (pic) [local_execute], and 6 other actions
+[2026-11-20T11:28:56.533+02:00] Waiting on root//host:fentanyl_host (prelude//platforms:default#8ac9189f11b14f0e) -- cxx_compile src/schema_bridge.cpp (pic) [local_execute], and 3 other actions
+[2026-11-20T11:29:03.632+02:00] Waiting on root//host:fentanyl_host (prelude//platforms:default#8ac9189f11b14f0e) -- cxx_compile src/schema_bridge.cpp (pic) [local_execute], and 2 other actions
+[2026-11-20T11:29:10.732+02:00] Waiting on root//host:fentanyl_host (prelude//platforms:default#8ac9189f11b14f0e) -- cxx_compile src/schema_bridge.cpp (pic) [local_execute], and 1 other actions
+[2026-11-20T11:29:17.839+02:00] Waiting on root//host:fentanyl_host (prelude//platforms:default#8ac9189f11b14f0e) -- cxx_compile src/schema_bridge.cpp (pic) [local_execute], and 1 other actions
+[2026-11-20T11:29:24.934+02:00] Waiting on root//host:fentanyl_host (prelude//platforms:default#8ac9189f11b14f0e) -- cxx_compile src/schema_bridge.cpp (pic) [local_execute], and 1 other actions
+[2026-11-20T11:29:31.947+02:00] Waiting on root//host:fentanyl_host (prelude//platforms:default#8ac9189f11b14f0e) -- cxx_compile src/schema_bridge.cpp (pic) [local_execute], and 1 other actions
+[2026-11-20T11:29:39.042+02:00] Waiting on root//tests:fentanyl_sdk_tests (prelude//platforms:default#8ac9189f11b14f0e) -- cxx_link_executable [local_execute]
+[2026-11-20T11:29:40.908+02:00] Cache hits: 0%
+[2026-11-20T11:29:40.908+02:00] Commands: 9 (cached: 0, remote: 0, local: 9)
+BUILD SUCCEEDED
+root//:all_plugins_coff buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__all_plugins_coff__\all_plugins_coff
+root//:all_plugins_dll buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__all_plugins_dll__\all_plugins_dll
+root//:host buck-out\v2\art\root\8ac9189f11b14f0e\host\__fentanyl_host__\host_fentanyl_host.dll
+root//:tests buck-out\v2\art\root\8ac9189f11b14f0e\tests\__fentanyl_sdk_tests__\fentanyl_sdk_tests.exe
+root//host:fentanyl_host buck-out\v2\art\root\8ac9189f11b14f0e\host\__fentanyl_host__\host_fentanyl_host.dll
+root//plugins:all_plugins_coff buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__all_plugins_coff__\all_plugins_coff
+root//plugins:all_plugins_dll buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__all_plugins_dll__\all_plugins_dll
+root//plugins:arc_warden_micro_coff buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__arc_warden_micro_coff__\libarc_warden_micro_coff.lib
+root//plugins:arc_warden_micro_dll buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__arc_warden_micro_dll__\plugins_arc_warden_micro_dll.dll
+root//plugins:arc_warden_micro_obj buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__arc_warden_micro_coff__\__objects__\arc_warden_micro.cpp.obj
+root//plugins:clean_mod_example_coff buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__clean_mod_example_coff__\libclean_mod_example_coff.lib
+root//plugins:clean_mod_example_dll buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__clean_mod_example_dll__\plugins_clean_mod_example_dll.dll
+root//plugins:clean_mod_example_obj buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__clean_mod_example_coff__\__objects__\clean_mod_example.cpp.obj
+root//plugins:example_umbrella_coff buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__example_umbrella_coff__\libexample_umbrella_coff.lib
+root//plugins:example_umbrella_dll buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__example_umbrella_dll__\plugins_example_umbrella_dll.dll
+root//plugins:example_umbrella_obj buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__example_umbrella_coff__\__objects__\example_umbrella.cpp.obj
+root//plugins:first_script_coff buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__first_script_coff__\libfirst_script_coff.lib
+root//plugins:first_script_dll buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__first_script_dll__\plugins_first_script_dll.dll
+root//plugins:first_script_obj buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__first_script_coff__\__objects__\first_script.cpp.obj
+root//plugins:hud_augmenter_coff buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__hud_augmenter_coff__\libhud_augmenter_coff.lib
+root//plugins:hud_augmenter_dll buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__hud_augmenter_dll__\plugins_hud_augmenter_dll.dll
+root//plugins:hud_augmenter_obj buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__hud_augmenter_coff__\__objects__\hud_augmenter.cpp.obj
+root//plugins:imgui_showcase_coff buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__imgui_showcase_coff__\libimgui_showcase_coff.lib
+root//plugins:imgui_showcase_dll buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__imgui_showcase_dll__\plugins_imgui_showcase_dll.dll
+root//plugins:imgui_showcase_obj buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__imgui_showcase_coff__\__objects__\imgui_showcase.cpp.obj
+root//plugins:industrial_showcase_coff buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__industrial_showcase_coff__\libindustrial_showcase_coff.lib
+root//plugins:industrial_showcase_dll buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__industrial_showcase_dll__\plugins_industrial_showcase_dll.dll
+root//plugins:industrial_showcase_obj buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__industrial_showcase_coff__\__objects__\industrial_showcase.cpp.obj
+root//plugins:safe_auto_farmer_coff buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__safe_auto_farmer_coff__\libsafe_auto_farmer_coff.lib
+root//plugins:safe_auto_farmer_dll buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__safe_auto_farmer_dll__\plugins_safe_auto_farmer_dll.dll
+root//plugins:safe_auto_farmer_obj buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__safe_auto_farmer_coff__\__objects__\safe_auto_farmer.cpp.obj
+root//plugins:smart_evade_pathing_coff buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__smart_evade_pathing_coff__\libsmart_evade_pathing_coff.lib
+root//plugins:smart_evade_pathing_dll buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__smart_evade_pathing_dll__\plugins_smart_evade_pathing_dll.dll
+root//plugins:smart_evade_pathing_obj buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__smart_evade_pathing_coff__\__objects__\smart_evade_pathing.cpp.obj
+root//plugins:tinker_brain_coff buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__tinker_brain_coff__\libtinker_brain_coff.lib
+root//plugins:tinker_brain_dll buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__tinker_brain_dll__\plugins_tinker_brain_dll.dll
+root//plugins:tinker_brain_obj buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__tinker_brain_coff__\__objects__\tinker_brain.cpp.obj
+root//plugins:tinker_typed_controller_coff buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__tinker_typed_controller_coff__\libtinker_typed_controller_coff.lib
+root//plugins:tinker_typed_controller_dll buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__tinker_typed_controller_dll__\plugins_tinker_typed_controller_dll.dll
+root//plugins:tinker_typed_controller_obj buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__tinker_typed_controller_coff__\__objects__\tinker_typed_controller.cpp.obj
+root//plugins:universal_guardian_coff buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__universal_guardian_coff__\libuniversal_guardian_coff.lib
+root//plugins:universal_guardian_dll buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__universal_guardian_dll__\plugins_universal_guardian_dll.dll
+root//plugins:universal_guardian_obj buck-out\v2\art\root\8ac9189f11b14f0e\plugins\__universal_guardian_coff__\__objects__\universal_guardian.cpp.obj
+root//tests:fentanyl_sdk_tests buck-out\v2\art\root\8ac9189f11b14f0e\tests\__fentanyl_sdk_tests__\fentanyl_sdk_tests.exe
+root//tests:test_omni_plugin_coff buck-out\v2\art\root\8ac9189f11b14f0e\tests\__test_omni_plugin_coff__\libtest_omni_plugin_coff.lib
+root//tests:test_omni_plugin_dll buck-out\v2\art\root\8ac9189f11b14f0e\tests\__test_omni_plugin_dll__\tests_test_omni_plugin_dll.dll
+root//tests:test_omni_plugin_obj buck-out\v2\art\root\8ac9189f11b14f0e\tests\__test_omni_plugin_coff__\__objects__\test_omni_plugin.cpp.obj
+root//third_party/imgui:imgui buck-out\v2\art\root\8ac9189f11b14f0e\third_party\imgui\__imgui__\libimgui.lib
+root//tools:gen_domain_sdk buck-out\v2\art\root\8ac9189f11b14f0e\tools\__gen_domain_sdk__\gen_domain_sdk
+root//tools:generate_omni_types buck-out\v2\art\root\8ac9189f11b14f0e\tools\__generate_omni_types__\generate_omni_types
+root//tools:python_tools buck-out\v2\art\root\8ac9189f11b14f0e\tools\__python_tools__\python_tools
+build_exit=0

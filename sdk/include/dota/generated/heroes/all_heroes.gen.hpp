@@ -20,6 +20,55 @@ public:
     abilities::AbaddonSoulSuck SoulSuck() const noexcept { return GetAbility<abilities::AbaddonSoulSuck>(); }
     abilities::AbaddonTheQuickening TheQuickening() const noexcept { return GetAbility<abilities::AbaddonTheQuickening>(); }
     abilities::AbaddonWitheringMist WitheringMist() const noexcept { return GetAbility<abilities::AbaddonWitheringMist>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::AbaddonBorrowedTime>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Durable"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class AbyssalUnderlord : public CHero {
 public:
@@ -34,6 +83,57 @@ public:
     abilities::AbyssalUnderlordFirestorm Firestorm() const noexcept { return GetAbility<abilities::AbyssalUnderlordFirestorm>(); }
     abilities::AbyssalUnderlordPitOfMalice PitOfMalice() const noexcept { return GetAbility<abilities::AbyssalUnderlordPitOfMalice>(); }
     abilities::AbyssalUnderlordRaidBoss RaidBoss() const noexcept { return GetAbility<abilities::AbyssalUnderlordRaidBoss>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::AbyssalUnderlordDarkPortal>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Escape"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Alchemist : public CHero {
 public:
@@ -46,6 +146,58 @@ public:
     abilities::AlchemistGoblinsGreed GoblinsGreed() const noexcept { return GetAbility<abilities::AlchemistGoblinsGreed>(); }
     abilities::AlchemistUnstableConcoction UnstableConcoction() const noexcept { return GetAbility<abilities::AlchemistUnstableConcoction>(); }
     abilities::AlchemistUnstableConcoctionThrow UnstableConcoctionThrow() const noexcept { return GetAbility<abilities::AlchemistUnstableConcoctionThrow>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::AlchemistChemicalRage>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class AncientApparition : public CHero {
 public:
@@ -58,6 +210,55 @@ public:
     abilities::AncientApparitionIceBlast IceBlast() const noexcept { return GetAbility<abilities::AncientApparitionIceBlast>(); }
     abilities::AncientApparitionIceBlastRelease IceBlastRelease() const noexcept { return GetAbility<abilities::AncientApparitionIceBlastRelease>(); }
     abilities::AncientApparitionIceVortex IceVortex() const noexcept { return GetAbility<abilities::AncientApparitionIceVortex>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::AncientApparitionIceBlast>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Antimage : public CHero {
 public:
@@ -71,6 +272,55 @@ public:
     abilities::AntimageManaVoid ManaVoid() const noexcept { return GetAbility<abilities::AntimageManaVoid>(); }
     abilities::AntimagePersectur Persectur() const noexcept { return GetAbility<abilities::AntimagePersectur>(); }
     abilities::AntimageSpellShield SpellShield() const noexcept { return GetAbility<abilities::AntimageSpellShield>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::AntimageManaVoid>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Axe : public CHero {
 public:
@@ -82,6 +332,56 @@ public:
     abilities::AxeCounterHelix CounterHelix() const noexcept { return GetAbility<abilities::AxeCounterHelix>(); }
     abilities::AxeCullingBlade CullingBlade() const noexcept { return GetAbility<abilities::AxeCullingBlade>(); }
     abilities::AxeOneManArmy OneManArmy() const noexcept { return GetAbility<abilities::AxeOneManArmy>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::AxeCullingBlade>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Initiator"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Carry"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Bane : public CHero {
 public:
@@ -93,6 +393,56 @@ public:
     abilities::BaneIchorOfNyctasha IchorOfNyctasha() const noexcept { return GetAbility<abilities::BaneIchorOfNyctasha>(); }
     abilities::BaneNightmare Nightmare() const noexcept { return GetAbility<abilities::BaneNightmare>(); }
     abilities::BaneNightmareEnd NightmareEnd() const noexcept { return GetAbility<abilities::BaneNightmareEnd>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::BaneFiendsGrip>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Durable"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Batrider : public CHero {
 public:
@@ -105,6 +455,55 @@ public:
     abilities::BatriderStickyNapalm StickyNapalm() const noexcept { return GetAbility<abilities::BatriderStickyNapalm>(); }
     abilities::BatriderStickyNapalmApplicationDamage StickyNapalmApplicationDamage() const noexcept { return GetAbility<abilities::BatriderStickyNapalmApplicationDamage>(); }
     abilities::BatriderStoked Stoked() const noexcept { return GetAbility<abilities::BatriderStoked>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::BatriderFlamingLasso>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Initiator"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Escape"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Beastmaster : public CHero {
 public:
@@ -120,6 +519,56 @@ public:
     abilities::BeastmasterPrimalRoar PrimalRoar() const noexcept { return GetAbility<abilities::BeastmasterPrimalRoar>(); }
     abilities::BeastmasterRugged Rugged() const noexcept { return GetAbility<abilities::BeastmasterRugged>(); }
     abilities::BeastmasterWildAxes WildAxes() const noexcept { return GetAbility<abilities::BeastmasterWildAxes>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::BeastmasterPrimalRoar>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Initiator"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Bloodseeker : public CHero {
 public:
@@ -131,6 +580,56 @@ public:
     abilities::BloodseekerRupture Rupture() const noexcept { return GetAbility<abilities::BloodseekerRupture>(); }
     abilities::BloodseekerSanguivore Sanguivore() const noexcept { return GetAbility<abilities::BloodseekerSanguivore>(); }
     abilities::BloodseekerThirst Thirst() const noexcept { return GetAbility<abilities::BloodseekerThirst>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::BloodseekerRupture>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Initiator"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class BountyHunter : public CHero {
 public:
@@ -144,6 +643,54 @@ public:
     abilities::BountyHunterTrack Track() const noexcept { return GetAbility<abilities::BountyHunterTrack>(); }
     abilities::BountyHunterWindWalk WindWalk() const noexcept { return GetAbility<abilities::BountyHunterWindWalk>(); }
     abilities::BountyHunterWindWalkAlly WindWalkAlly() const noexcept { return GetAbility<abilities::BountyHunterWindWalkAlly>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::BountyHunterTrack>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Escape"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Brewmaster : public CHero {
 public:
@@ -167,6 +714,57 @@ public:
     abilities::BrewmasterThunderClap ThunderClap() const noexcept { return GetAbility<abilities::BrewmasterThunderClap>(); }
     abilities::BrewmasterVoidAstralPull VoidAstralPull() const noexcept { return GetAbility<abilities::BrewmasterVoidAstralPull>(); }
     abilities::BrewmasterVoidAstralPulse VoidAstralPulse() const noexcept { return GetAbility<abilities::BrewmasterVoidAstralPulse>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::BrewmasterPrimalSplit>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 3; }
 };
 class Bristleback : public CHero {
 public:
@@ -177,6 +775,56 @@ public:
     abilities::BristlebackQuillSpray QuillSpray() const noexcept { return GetAbility<abilities::BristlebackQuillSpray>(); }
     abilities::BristlebackViscousNasalGoo ViscousNasalGoo() const noexcept { return GetAbility<abilities::BristlebackViscousNasalGoo>(); }
     abilities::BristlebackWarpath Warpath() const noexcept { return GetAbility<abilities::BristlebackWarpath>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::BristlebackWarpath>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Broodmother : public CHero {
 public:
@@ -192,6 +840,56 @@ public:
     abilities::BroodmotherSpinWeb SpinWeb() const noexcept { return GetAbility<abilities::BroodmotherSpinWeb>(); }
     abilities::BroodmotherSpinWebDestroy SpinWebDestroy() const noexcept { return GetAbility<abilities::BroodmotherSpinWebDestroy>(); }
     abilities::BroodmotherStickySnare StickySnare() const noexcept { return GetAbility<abilities::BroodmotherStickySnare>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::BroodmotherSpawnSpiderlings>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Pusher"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Centaur : public CHero {
 public:
@@ -206,6 +904,57 @@ public:
     abilities::CentaurReturn Return() const noexcept { return GetAbility<abilities::CentaurReturn>(); }
     abilities::CentaurStampede Stampede() const noexcept { return GetAbility<abilities::CentaurStampede>(); }
     abilities::CentaurWorkHorse WorkHorse() const noexcept { return GetAbility<abilities::CentaurWorkHorse>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::CentaurStampede>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Durable"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Escape"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class ChaosKnight : public CHero {
 public:
@@ -218,6 +967,57 @@ public:
     abilities::ChaosKnightPhantasmagoria Phantasmagoria() const noexcept { return GetAbility<abilities::ChaosKnightPhantasmagoria>(); }
     abilities::ChaosKnightRealityRift RealityRift() const noexcept { return GetAbility<abilities::ChaosKnightRealityRift>(); }
     abilities::ChaosKnightReinsOfChaos ReinsOfChaos() const noexcept { return GetAbility<abilities::ChaosKnightReinsOfChaos>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::ChaosKnightPhantasm>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Pusher"});
+        out.Push(std::string_view{"Initiator"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Chen : public CHero {
 public:
@@ -232,6 +1032,54 @@ public:
     abilities::ChenSummonConvert SummonConvert() const noexcept { return GetAbility<abilities::ChenSummonConvert>(); }
     abilities::ChenTestOfFaith TestOfFaith() const noexcept { return GetAbility<abilities::ChenTestOfFaith>(); }
     abilities::ChenTestOfFaithTeleport TestOfFaithTeleport() const noexcept { return GetAbility<abilities::ChenTestOfFaithTeleport>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::ChenHandOfGod>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Pusher"});
+        return out;
+    }
+    int Complexity() const noexcept { return 3; }
 };
 class Clinkz : public CHero {
 public:
@@ -248,6 +1096,55 @@ public:
     abilities::ClinkzStrafe Strafe() const noexcept { return GetAbility<abilities::ClinkzStrafe>(); }
     abilities::ClinkzTarBomb TarBomb() const noexcept { return GetAbility<abilities::ClinkzTarBomb>(); }
     abilities::ClinkzWindWalk WindWalk() const noexcept { return GetAbility<abilities::ClinkzWindWalk>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::ClinkzWindWalk>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Pusher"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class CrystalMaiden : public CHero {
 public:
@@ -263,6 +1160,55 @@ public:
     abilities::CrystalMaidenFreezingFieldStop FreezingFieldStop() const noexcept { return GetAbility<abilities::CrystalMaidenFreezingFieldStop>(); }
     abilities::CrystalMaidenFrostbite Frostbite() const noexcept { return GetAbility<abilities::CrystalMaidenFrostbite>(); }
     abilities::CrystalMaidenLetItGo LetItGo() const noexcept { return GetAbility<abilities::CrystalMaidenLetItGo>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::CrystalMaidenFreezingField>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class DarkSeer : public CHero {
 public:
@@ -278,6 +1224,55 @@ public:
     abilities::DarkSeerSurge Surge() const noexcept { return GetAbility<abilities::DarkSeerSurge>(); }
     abilities::DarkSeerVacuum Vacuum() const noexcept { return GetAbility<abilities::DarkSeerVacuum>(); }
     abilities::DarkSeerWallOfReplica WallOfReplica() const noexcept { return GetAbility<abilities::DarkSeerWallOfReplica>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::DarkSeerWallOfReplica>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Initiator"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class DarkWillow : public CHero {
 public:
@@ -289,6 +1284,56 @@ public:
     abilities::DarkWillowPixieDust PixieDust() const noexcept { return GetAbility<abilities::DarkWillowPixieDust>(); }
     abilities::DarkWillowShadowRealm ShadowRealm() const noexcept { return GetAbility<abilities::DarkWillowShadowRealm>(); }
     abilities::DarkWillowTerrorize Terrorize() const noexcept { return GetAbility<abilities::DarkWillowTerrorize>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::DarkWillowTerrorize>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Escape"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Dawnbreaker : public CHero {
 public:
@@ -304,6 +1349,54 @@ public:
     abilities::DawnbreakerLuminosity Luminosity() const noexcept { return GetAbility<abilities::DawnbreakerLuminosity>(); }
     abilities::DawnbreakerSolarGuardian SolarGuardian() const noexcept { return GetAbility<abilities::DawnbreakerSolarGuardian>(); }
     abilities::DawnbreakerUnbreakable Unbreakable() const noexcept { return GetAbility<abilities::DawnbreakerUnbreakable>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::DawnbreakerSolarGuardian>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Durable"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Dazzle : public CHero {
 public:
@@ -318,6 +1411,55 @@ public:
     abilities::DazzleShadowWave ShadowWave() const noexcept { return GetAbility<abilities::DazzleShadowWave>(); }
     abilities::DazzleShallowGrave ShallowGrave() const noexcept { return GetAbility<abilities::DazzleShallowGrave>(); }
     abilities::DazzleWeave Weave() const noexcept { return GetAbility<abilities::DazzleWeave>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::DazzleNothlprojection>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class DeathProphet : public CHero {
 public:
@@ -330,6 +1472,56 @@ public:
     abilities::DeathProphetSpiritCollector SpiritCollector() const noexcept { return GetAbility<abilities::DeathProphetSpiritCollector>(); }
     abilities::DeathProphetSpiritSiphon SpiritSiphon() const noexcept { return GetAbility<abilities::DeathProphetSpiritSiphon>(); }
     abilities::DeathProphetWitchcraft Witchcraft() const noexcept { return GetAbility<abilities::DeathProphetWitchcraft>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::DeathProphetExorcism>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Pusher"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Disruptor : public CHero {
 public:
@@ -342,6 +1534,56 @@ public:
     abilities::DisruptorKineticField KineticField() const noexcept { return GetAbility<abilities::DisruptorKineticField>(); }
     abilities::DisruptorStaticStorm StaticStorm() const noexcept { return GetAbility<abilities::DisruptorStaticStorm>(); }
     abilities::DisruptorThunderStrike ThunderStrike() const noexcept { return GetAbility<abilities::DisruptorThunderStrike>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::DisruptorStaticStorm>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Initiator"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class DoomBringer : public CHero {
 public:
@@ -355,6 +1597,57 @@ public:
     abilities::DoomBringerInfernalBlade InfernalBlade() const noexcept { return GetAbility<abilities::DoomBringerInfernalBlade>(); }
     abilities::DoomBringerLvlPain LvlPain() const noexcept { return GetAbility<abilities::DoomBringerLvlPain>(); }
     abilities::DoomBringerScorchedEarth ScorchedEarth() const noexcept { return GetAbility<abilities::DoomBringerScorchedEarth>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::DoomBringerDoom>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class DragonKnight : public CHero {
 public:
@@ -368,6 +1661,58 @@ public:
     abilities::DragonKnightFrostBreath FrostBreath() const noexcept { return GetAbility<abilities::DragonKnightFrostBreath>(); }
     abilities::DragonKnightInheritedVigor InheritedVigor() const noexcept { return GetAbility<abilities::DragonKnightInheritedVigor>(); }
     abilities::DragonKnightWyrmsWrath WyrmsWrath() const noexcept { return GetAbility<abilities::DragonKnightWyrmsWrath>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::DragonKnightElderDragonForm>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Pusher"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class DrowRanger : public CHero {
 public:
@@ -382,6 +1727,55 @@ public:
     abilities::DrowRangerTrueshot Trueshot() const noexcept { return GetAbility<abilities::DrowRangerTrueshot>(); }
     abilities::DrowRangerVantagePoint VantagePoint() const noexcept { return GetAbility<abilities::DrowRangerVantagePoint>(); }
     abilities::DrowRangerWaveOfSilence WaveOfSilence() const noexcept { return GetAbility<abilities::DrowRangerWaveOfSilence>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::DrowRangerMarksmanship>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Pusher"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class EarthSpirit : public CHero {
 public:
@@ -392,6 +1786,57 @@ public:
     abilities::EarthSpiritMagnetize Magnetize() const noexcept { return GetAbility<abilities::EarthSpiritMagnetize>(); }
     abilities::EarthSpiritPetrify Petrify() const noexcept { return GetAbility<abilities::EarthSpiritPetrify>(); }
     abilities::EarthSpiritRollingBoulder RollingBoulder() const noexcept { return GetAbility<abilities::EarthSpiritRollingBoulder>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::EarthSpiritMagnetize>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Nuker"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Durable"});
+        return out;
+    }
+    int Complexity() const noexcept { return 3; }
 };
 class Earthshaker : public CHero {
 public:
@@ -403,6 +1848,56 @@ public:
     abilities::EarthshakerEnchantTotem EnchantTotem() const noexcept { return GetAbility<abilities::EarthshakerEnchantTotem>(); }
     abilities::EarthshakerFissure Fissure() const noexcept { return GetAbility<abilities::EarthshakerFissure>(); }
     abilities::EarthshakerSlugger Slugger() const noexcept { return GetAbility<abilities::EarthshakerSlugger>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::EarthshakerEchoSlam>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class ElderTitan : public CHero {
 public:
@@ -417,6 +1912,56 @@ public:
     abilities::ElderTitanNaturalOrder NaturalOrder() const noexcept { return GetAbility<abilities::ElderTitanNaturalOrder>(); }
     abilities::ElderTitanNaturalOrderSpirit NaturalOrderSpirit() const noexcept { return GetAbility<abilities::ElderTitanNaturalOrderSpirit>(); }
     abilities::ElderTitanReturnSpirit ReturnSpirit() const noexcept { return GetAbility<abilities::ElderTitanReturnSpirit>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::ElderTitanEarthSplitter>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Initiator"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Durable"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class EmberSpirit : public CHero {
 public:
@@ -427,6 +1972,57 @@ public:
     abilities::EmberSpiritFlameGuard FlameGuard() const noexcept { return GetAbility<abilities::EmberSpiritFlameGuard>(); }
     abilities::EmberSpiritSearingChains SearingChains() const noexcept { return GetAbility<abilities::EmberSpiritSearingChains>(); }
     abilities::EmberSpiritSleightOfFist SleightOfFist() const noexcept { return GetAbility<abilities::EmberSpiritSleightOfFist>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::EmberSpiritFireRemnant>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Initiator"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Enchantress : public CHero {
 public:
@@ -439,6 +2035,56 @@ public:
     abilities::EnchantressLittleFriends LittleFriends() const noexcept { return GetAbility<abilities::EnchantressLittleFriends>(); }
     abilities::EnchantressNaturesAttendants NaturesAttendants() const noexcept { return GetAbility<abilities::EnchantressNaturesAttendants>(); }
     abilities::EnchantressUntouchable Untouchable() const noexcept { return GetAbility<abilities::EnchantressUntouchable>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::EnchantressUntouchable>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Pusher"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Enigma : public CHero {
 public:
@@ -451,6 +2097,55 @@ public:
     abilities::EnigmaMalefice Malefice() const noexcept { return GetAbility<abilities::EnigmaMalefice>(); }
     abilities::EnigmaMidnightPulse MidnightPulse() const noexcept { return GetAbility<abilities::EnigmaMidnightPulse>(); }
     abilities::EnigmaSplittingImage SplittingImage() const noexcept { return GetAbility<abilities::EnigmaSplittingImage>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::EnigmaBlackHole>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Disabler"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Pusher"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class FacelessVoid : public CHero {
 public:
@@ -464,6 +2159,57 @@ public:
     abilities::FacelessVoidTimeWalk TimeWalk() const noexcept { return GetAbility<abilities::FacelessVoidTimeWalk>(); }
     abilities::FacelessVoidTimeWalkReverse TimeWalkReverse() const noexcept { return GetAbility<abilities::FacelessVoidTimeWalkReverse>(); }
     abilities::FacelessVoidTimeZone TimeZone() const noexcept { return GetAbility<abilities::FacelessVoidTimeZone>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::FacelessVoidChronosphere>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Durable"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Furion : public CHero {
 public:
@@ -479,6 +2225,56 @@ public:
     abilities::FurionSprout Sprout() const noexcept { return GetAbility<abilities::FurionSprout>(); }
     abilities::FurionTeleportation Teleportation() const noexcept { return GetAbility<abilities::FurionTeleportation>(); }
     abilities::FurionWrathOfNature WrathOfNature() const noexcept { return GetAbility<abilities::FurionWrathOfNature>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::FurionWrathOfNature>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Pusher"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Grimstroke : public CHero {
 public:
@@ -493,6 +2289,56 @@ public:
     abilities::GrimstrokeReturn Return() const noexcept { return GetAbility<abilities::GrimstrokeReturn>(); }
     abilities::GrimstrokeSoulChain SoulChain() const noexcept { return GetAbility<abilities::GrimstrokeSoulChain>(); }
     abilities::GrimstrokeSpiritWalk SpiritWalk() const noexcept { return GetAbility<abilities::GrimstrokeSpiritWalk>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::GrimstrokeSoulChain>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Escape"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Gyrocopter : public CHero {
 public:
@@ -504,6 +2350,55 @@ public:
     abilities::GyrocopterHomingMissile HomingMissile() const noexcept { return GetAbility<abilities::GyrocopterHomingMissile>(); }
     abilities::GyrocopterLockOn LockOn() const noexcept { return GetAbility<abilities::GyrocopterLockOn>(); }
     abilities::GyrocopterRocketBarrage RocketBarrage() const noexcept { return GetAbility<abilities::GyrocopterRocketBarrage>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::GyrocopterCallDown>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Hoodwink : public CHero {
 public:
@@ -517,6 +2412,56 @@ public:
     abilities::HoodwinkScurry Scurry() const noexcept { return GetAbility<abilities::HoodwinkScurry>(); }
     abilities::HoodwinkSharpshooter Sharpshooter() const noexcept { return GetAbility<abilities::HoodwinkSharpshooter>(); }
     abilities::HoodwinkSharpshooterRelease SharpshooterRelease() const noexcept { return GetAbility<abilities::HoodwinkSharpshooterRelease>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::HoodwinkSharpshooter>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Huskar : public CHero {
 public:
@@ -528,6 +2473,55 @@ public:
     abilities::HuskarInnerFire InnerFire() const noexcept { return GetAbility<abilities::HuskarInnerFire>(); }
     abilities::HuskarInnerVitality InnerVitality() const noexcept { return GetAbility<abilities::HuskarInnerVitality>(); }
     abilities::HuskarLifeBreak LifeBreak() const noexcept { return GetAbility<abilities::HuskarLifeBreak>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::HuskarLifeBreak>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Initiator"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Invoker : public CHero {
 public:
@@ -562,6 +2556,57 @@ public:
     abilities::InvokerTornado Tornado() const noexcept { return GetAbility<abilities::InvokerTornado>(); }
     abilities::InvokerTornadoAd TornadoAd() const noexcept { return GetAbility<abilities::InvokerTornadoAd>(); }
     abilities::InvokerWex Wex() const noexcept { return GetAbility<abilities::InvokerWex>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::InvokerInvoke>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Pusher"});
+        return out;
+    }
+    int Complexity() const noexcept { return 3; }
 };
 class Jakiro : public CHero {
 public:
@@ -573,6 +2618,56 @@ public:
     abilities::JakiroLiquidFire LiquidFire() const noexcept { return GetAbility<abilities::JakiroLiquidFire>(); }
     abilities::JakiroLiquidIce LiquidIce() const noexcept { return GetAbility<abilities::JakiroLiquidIce>(); }
     abilities::JakiroMacropyre Macropyre() const noexcept { return GetAbility<abilities::JakiroMacropyre>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::JakiroMacropyre>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Pusher"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Juggernaut : public CHero {
 public:
@@ -588,6 +2683,55 @@ public:
     abilities::JuggernautInnateMaskSpinCrit InnateMaskSpinCrit() const noexcept { return GetAbility<abilities::JuggernautInnateMaskSpinCrit>(); }
     abilities::JuggernautOmniSlash OmniSlash() const noexcept { return GetAbility<abilities::JuggernautOmniSlash>(); }
     abilities::JuggernautSwiftSlash SwiftSlash() const noexcept { return GetAbility<abilities::JuggernautSwiftSlash>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::JuggernautOmniSlash>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Pusher"});
+        out.Push(std::string_view{"Escape"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class KeeperOfTheLight : public CHero {
 public:
@@ -609,6 +2753,55 @@ public:
     abilities::KeeperOfTheLightSpiritFormIlluminate SpiritFormIlluminate() const noexcept { return GetAbility<abilities::KeeperOfTheLightSpiritFormIlluminate>(); }
     abilities::KeeperOfTheLightSpiritFormIlluminateEnd SpiritFormIlluminateEnd() const noexcept { return GetAbility<abilities::KeeperOfTheLightSpiritFormIlluminateEnd>(); }
     abilities::KeeperOfTheLightWillOWisp WillOWisp() const noexcept { return GetAbility<abilities::KeeperOfTheLightWillOWisp>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::KeeperOfTheLightSpiritForm>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Kez : public CHero {
 public:
@@ -625,6 +2818,55 @@ public:
     abilities::KezShodoSaiParryCancel ShodoSaiParryCancel() const noexcept { return GetAbility<abilities::KezShodoSaiParryCancel>(); }
     abilities::KezSwitchWeapons SwitchWeapons() const noexcept { return GetAbility<abilities::KezSwitchWeapons>(); }
     abilities::KezTalonToss TalonToss() const noexcept { return GetAbility<abilities::KezTalonToss>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::KezRaptorDance>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 3; }
 };
 class Kunkka : public CHero {
 public:
@@ -642,6 +2884,58 @@ public:
     abilities::KunkkaTorrent Torrent() const noexcept { return GetAbility<abilities::KunkkaTorrent>(); }
     abilities::KunkkaTorrentStorm TorrentStorm() const noexcept { return GetAbility<abilities::KunkkaTorrentStorm>(); }
     abilities::KunkkaXMarksTheSpot XMarksTheSpot() const noexcept { return GetAbility<abilities::KunkkaXMarksTheSpot>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::KunkkaGhostship>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Largo : public CHero {
 public:
@@ -655,6 +2949,55 @@ public:
     abilities::LargoSongDoubleTime SongDoubleTime() const noexcept { return GetAbility<abilities::LargoSongDoubleTime>(); }
     abilities::LargoSongFightSong SongFightSong() const noexcept { return GetAbility<abilities::LargoSongFightSong>(); }
     abilities::LargoSongGoodVibrations SongGoodVibrations() const noexcept { return GetAbility<abilities::LargoSongGoodVibrations>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::LargoAmphibianRhapsody>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Durable"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Support"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class LegionCommander : public CHero {
 public:
@@ -666,6 +3009,57 @@ public:
     abilities::LegionCommanderOutfightThem OutfightThem() const noexcept { return GetAbility<abilities::LegionCommanderOutfightThem>(); }
     abilities::LegionCommanderOverwhelmingOdds OverwhelmingOdds() const noexcept { return GetAbility<abilities::LegionCommanderOverwhelmingOdds>(); }
     abilities::LegionCommanderPressTheAttack PressTheAttack() const noexcept { return GetAbility<abilities::LegionCommanderPressTheAttack>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::LegionCommanderDuel>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Leshrac : public CHero {
 public:
@@ -678,6 +3072,57 @@ public:
     abilities::LeshracLightningStorm LightningStorm() const noexcept { return GetAbility<abilities::LeshracLightningStorm>(); }
     abilities::LeshracPulseNova PulseNova() const noexcept { return GetAbility<abilities::LeshracPulseNova>(); }
     abilities::LeshracSplitEarth SplitEarth() const noexcept { return GetAbility<abilities::LeshracSplitEarth>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::LeshracPulseNova>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Pusher"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Lich : public CHero {
 public:
@@ -695,6 +3140,54 @@ public:
     abilities::LichInnateChainFrostProjectileSpeed InnateChainFrostProjectileSpeed() const noexcept { return GetAbility<abilities::LichInnateChainFrostProjectileSpeed>(); }
     abilities::LichSinisterGaze SinisterGaze() const noexcept { return GetAbility<abilities::LichSinisterGaze>(); }
     abilities::LichVariantIceRite VariantIceRite() const noexcept { return GetAbility<abilities::LichVariantIceRite>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::LichChainFrost>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class LifeStealer : public CHero {
 public:
@@ -715,6 +3208,56 @@ public:
     abilities::LifeStealerOpenWounds OpenWounds() const noexcept { return GetAbility<abilities::LifeStealerOpenWounds>(); }
     abilities::LifeStealerRage Rage() const noexcept { return GetAbility<abilities::LifeStealerRage>(); }
     abilities::LifeStealerUnfettered Unfettered() const noexcept { return GetAbility<abilities::LifeStealerUnfettered>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::LifeStealerInfest>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Lina : public CHero {
 public:
@@ -726,6 +3269,56 @@ public:
     abilities::LinaLagunaBlade LagunaBlade() const noexcept { return GetAbility<abilities::LinaLagunaBlade>(); }
     abilities::LinaLightStrikeArray LightStrikeArray() const noexcept { return GetAbility<abilities::LinaLightStrikeArray>(); }
     abilities::LinaSlowBurn SlowBurn() const noexcept { return GetAbility<abilities::LinaSlowBurn>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::LinaLagunaBlade>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Lion : public CHero {
 public:
@@ -737,6 +3330,56 @@ public:
     abilities::LionManaDrain ManaDrain() const noexcept { return GetAbility<abilities::LionManaDrain>(); }
     abilities::LionToHellAndBack ToHellAndBack() const noexcept { return GetAbility<abilities::LionToHellAndBack>(); }
     abilities::LionVoodoo Voodoo() const noexcept { return GetAbility<abilities::LionVoodoo>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::LionFingerOfDeath>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Initiator"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class LoneDruid : public CHero {
 public:
@@ -757,6 +3400,55 @@ public:
     abilities::LoneDruidTrueForm TrueForm() const noexcept { return GetAbility<abilities::LoneDruidTrueForm>(); }
     abilities::LoneDruidTrueFormBattleCry TrueFormBattleCry() const noexcept { return GetAbility<abilities::LoneDruidTrueFormBattleCry>(); }
     abilities::LoneDruidTrueFormDruid TrueFormDruid() const noexcept { return GetAbility<abilities::LoneDruidTrueFormDruid>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::LoneDruidTrueForm>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Pusher"});
+        out.Push(std::string_view{"Durable"});
+        return out;
+    }
+    int Complexity() const noexcept { return 3; }
 };
 class Luna : public CHero {
 public:
@@ -769,6 +3461,55 @@ public:
     abilities::LunaLunarOrbit LunarOrbit() const noexcept { return GetAbility<abilities::LunaLunarOrbit>(); }
     abilities::LunaMoonGlaive MoonGlaive() const noexcept { return GetAbility<abilities::LunaMoonGlaive>(); }
     abilities::LunaSelemenesFavor SelemenesFavor() const noexcept { return GetAbility<abilities::LunaSelemenesFavor>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::LunaEclipse>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Pusher"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Lycan : public CHero {
 public:
@@ -784,6 +3525,56 @@ public:
     abilities::LycanSummonWolvesHightail SummonWolvesHightail() const noexcept { return GetAbility<abilities::LycanSummonWolvesHightail>(); }
     abilities::LycanSummonWolvesInvisibility SummonWolvesInvisibility() const noexcept { return GetAbility<abilities::LycanSummonWolvesInvisibility>(); }
     abilities::LycanWolfBite WolfBite() const noexcept { return GetAbility<abilities::LycanWolfBite>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::LycanShapeshift>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Pusher"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Escape"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Magnataur : public CHero {
 public:
@@ -798,6 +3589,56 @@ public:
     abilities::MagnataurSolidCore SolidCore() const noexcept { return GetAbility<abilities::MagnataurSolidCore>(); }
     abilities::MagnusMagneticHorn MagnusMagneticHorn() const noexcept { return GetAbility<abilities::MagnusMagneticHorn>(); }
     abilities::MagnusStrengthOfJoelrak MagnusStrengthOfJoelrak() const noexcept { return GetAbility<abilities::MagnusStrengthOfJoelrak>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::MagnataurReversePolarity>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Initiator"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Escape"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Marci : public CHero {
 public:
@@ -809,6 +3650,57 @@ public:
     abilities::MarciGuardian Guardian() const noexcept { return GetAbility<abilities::MarciGuardian>(); }
     abilities::MarciSpecialDelivery SpecialDelivery() const noexcept { return GetAbility<abilities::MarciSpecialDelivery>(); }
     abilities::MarciUnleash Unleash() const noexcept { return GetAbility<abilities::MarciUnleash>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::MarciUnleash>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Escape"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Mars : public CHero {
 public:
@@ -819,6 +3711,56 @@ public:
     abilities::MarsDauntless Dauntless() const noexcept { return GetAbility<abilities::MarsDauntless>(); }
     abilities::MarsGodsRebuke GodsRebuke() const noexcept { return GetAbility<abilities::MarsGodsRebuke>(); }
     abilities::MarsSpear Spear() const noexcept { return GetAbility<abilities::MarsSpear>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::MarsArenaOfBlood>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Durable"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Medusa : public CHero {
 public:
@@ -831,6 +3773,55 @@ public:
     abilities::MedusaSplitShot SplitShot() const noexcept { return GetAbility<abilities::MedusaSplitShot>(); }
     abilities::MedusaStoneGaze StoneGaze() const noexcept { return GetAbility<abilities::MedusaStoneGaze>(); }
     abilities::MedusaVenomedVolley VenomedVolley() const noexcept { return GetAbility<abilities::MedusaVenomedVolley>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::MedusaStoneGaze>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Durable"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Meepo : public CHero {
 public:
@@ -847,6 +3838,58 @@ public:
     abilities::MeepoPoof Poof() const noexcept { return GetAbility<abilities::MeepoPoof>(); }
     abilities::MeepoRansack Ransack() const noexcept { return GetAbility<abilities::MeepoRansack>(); }
     abilities::MeepoStickyFingers StickyFingers() const noexcept { return GetAbility<abilities::MeepoStickyFingers>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::MeepoDividedWeStand>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Pusher"});
+        return out;
+    }
+    int Complexity() const noexcept { return 3; }
 };
 class Mirana : public CHero {
 public:
@@ -858,6 +3901,57 @@ public:
     abilities::MiranaSelemenesFaithful SelemenesFaithful() const noexcept { return GetAbility<abilities::MiranaSelemenesFaithful>(); }
     abilities::MiranaSolarFlare SolarFlare() const noexcept { return GetAbility<abilities::MiranaSolarFlare>(); }
     abilities::MiranaStarfall Starfall() const noexcept { return GetAbility<abilities::MiranaStarfall>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::MiranaInvis>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class MonkeyKing : public CHero {
 public:
@@ -874,6 +3968,56 @@ public:
     abilities::MonkeyKingTreeDance TreeDance() const noexcept { return GetAbility<abilities::MonkeyKingTreeDance>(); }
     abilities::MonkeyKingUntransform Untransform() const noexcept { return GetAbility<abilities::MonkeyKingUntransform>(); }
     abilities::MonkeyKingWukongsCommand WukongsCommand() const noexcept { return GetAbility<abilities::MonkeyKingWukongsCommand>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::MonkeyKingWukongsCommand>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Initiator"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Morphling : public CHero {
 public:
@@ -891,6 +4035,57 @@ public:
     abilities::MorphlingMorphStr MorphStr() const noexcept { return GetAbility<abilities::MorphlingMorphStr>(); }
     abilities::MorphlingReplicate Replicate() const noexcept { return GetAbility<abilities::MorphlingReplicate>(); }
     abilities::MorphlingWaveform Waveform() const noexcept { return GetAbility<abilities::MorphlingWaveform>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::MorphlingReplicate>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 3; }
 };
 class Muerta : public CHero {
 public:
@@ -909,6 +4104,55 @@ public:
     abilities::MuertaSpectralSlug SpectralSlug() const noexcept { return GetAbility<abilities::MuertaSpectralSlug>(); }
     abilities::MuertaSupernatural Supernatural() const noexcept { return GetAbility<abilities::MuertaSupernatural>(); }
     abilities::MuertaTheCalling TheCalling() const noexcept { return GetAbility<abilities::MuertaTheCalling>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::MuertaPierceTheVeil>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class NagaSiren : public CHero {
 public:
@@ -923,6 +4167,58 @@ public:
     abilities::NagaSirenRipTide RipTide() const noexcept { return GetAbility<abilities::NagaSirenRipTide>(); }
     abilities::NagaSirenSongOfTheSiren SongOfTheSiren() const noexcept { return GetAbility<abilities::NagaSirenSongOfTheSiren>(); }
     abilities::NagaSirenSongOfTheSirenCancel SongOfTheSirenCancel() const noexcept { return GetAbility<abilities::NagaSirenSongOfTheSirenCancel>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::NagaSirenSongOfTheSiren>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Pusher"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Escape"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Necrolyte : public CHero {
 public:
@@ -935,6 +4231,56 @@ public:
     abilities::NecrolyteReapersScythe ReapersScythe() const noexcept { return GetAbility<abilities::NecrolyteReapersScythe>(); }
     abilities::NecrolyteSadist Sadist() const noexcept { return GetAbility<abilities::NecrolyteSadist>(); }
     abilities::NecrolyteSadistStop SadistStop() const noexcept { return GetAbility<abilities::NecrolyteSadistStop>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::NecrolyteReapersScythe>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Nevermore : public CHero {
 public:
@@ -948,6 +4294,54 @@ public:
     abilities::NevermoreShadowraze1 Shadowraze1() const noexcept { return GetAbility<abilities::NevermoreShadowraze1>(); }
     abilities::NevermoreShadowraze2 Shadowraze2() const noexcept { return GetAbility<abilities::NevermoreShadowraze2>(); }
     abilities::NevermoreShadowraze3 Shadowraze3() const noexcept { return GetAbility<abilities::NevermoreShadowraze3>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::NevermoreRequiem>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class NightStalker : public CHero {
 public:
@@ -959,6 +4353,57 @@ public:
     abilities::NightStalkerHunterInTheNight HunterInTheNight() const noexcept { return GetAbility<abilities::NightStalkerHunterInTheNight>(); }
     abilities::NightStalkerNightReign NightReign() const noexcept { return GetAbility<abilities::NightStalkerNightReign>(); }
     abilities::NightStalkerVoid Void() const noexcept { return GetAbility<abilities::NightStalkerVoid>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::NightStalkerDarkness>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class NyxAssassin : public CHero {
 public:
@@ -973,6 +4418,56 @@ public:
     abilities::NyxAssassinSpikedCarapace SpikedCarapace() const noexcept { return GetAbility<abilities::NyxAssassinSpikedCarapace>(); }
     abilities::NyxAssassinUnburrow Unburrow() const noexcept { return GetAbility<abilities::NyxAssassinUnburrow>(); }
     abilities::NyxAssassinVendetta Vendetta() const noexcept { return GetAbility<abilities::NyxAssassinVendetta>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::NyxAssassinVendetta>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Disabler"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Escape"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class ObsidianDestroyer : public CHero {
 public:
@@ -985,6 +4480,55 @@ public:
     abilities::ObsidianDestroyerEssenceAura EssenceAura() const noexcept { return GetAbility<abilities::ObsidianDestroyerEssenceAura>(); }
     abilities::ObsidianDestroyerOminousDiscernment OminousDiscernment() const noexcept { return GetAbility<abilities::ObsidianDestroyerOminousDiscernment>(); }
     abilities::ObsidianDestroyerSanityEclipse SanityEclipse() const noexcept { return GetAbility<abilities::ObsidianDestroyerSanityEclipse>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::ObsidianDestroyerSanityEclipse>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class OgreMagi : public CHero {
 public:
@@ -998,6 +4542,57 @@ public:
     abilities::OgreMagiMulticast Multicast() const noexcept { return GetAbility<abilities::OgreMagiMulticast>(); }
     abilities::OgreMagiSmash Smash() const noexcept { return GetAbility<abilities::OgreMagiSmash>(); }
     abilities::OgreMagiUnrefinedFireblast UnrefinedFireblast() const noexcept { return GetAbility<abilities::OgreMagiUnrefinedFireblast>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::OgreMagiMulticast>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Initiator"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Omniknight : public CHero {
 public:
@@ -1012,6 +4607,55 @@ public:
     abilities::OmniknightPacify Pacify() const noexcept { return GetAbility<abilities::OmniknightPacify>(); }
     abilities::OmniknightPurification Purification() const noexcept { return GetAbility<abilities::OmniknightPurification>(); }
     abilities::OmniknightRepel Repel() const noexcept { return GetAbility<abilities::OmniknightRepel>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::OmniknightGuardianAngel>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Oracle : public CHero {
 public:
@@ -1026,6 +4670,56 @@ public:
     abilities::OraclePrognosticate Prognosticate() const noexcept { return GetAbility<abilities::OraclePrognosticate>(); }
     abilities::OraclePurifyingFlames PurifyingFlames() const noexcept { return GetAbility<abilities::OraclePurifyingFlames>(); }
     abilities::OracleRainOfDestiny RainOfDestiny() const noexcept { return GetAbility<abilities::OracleRainOfDestiny>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::OracleFalsePromise>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Escape"});
+        return out;
+    }
+    int Complexity() const noexcept { return 3; }
 };
 class Pangolier : public CHero {
 public:
@@ -1040,6 +4734,58 @@ public:
     abilities::PangolierRollupStop RollupStop() const noexcept { return GetAbility<abilities::PangolierRollupStop>(); }
     abilities::PangolierShieldCrash ShieldCrash() const noexcept { return GetAbility<abilities::PangolierShieldCrash>(); }
     abilities::PangolierSwashbuckle Swashbuckle() const noexcept { return GetAbility<abilities::PangolierSwashbuckle>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::PangolierGyroshell>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Initiator"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class PhantomAssassin : public CHero {
 public:
@@ -1052,6 +4798,54 @@ public:
     abilities::PhantomAssassinImmaterial Immaterial() const noexcept { return GetAbility<abilities::PhantomAssassinImmaterial>(); }
     abilities::PhantomAssassinPhantomStrike PhantomStrike() const noexcept { return GetAbility<abilities::PhantomAssassinPhantomStrike>(); }
     abilities::PhantomAssassinStiflingDagger StiflingDagger() const noexcept { return GetAbility<abilities::PhantomAssassinStiflingDagger>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::PhantomAssassinCoupDeGrace>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Escape"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class PhantomLancer : public CHero {
 public:
@@ -1062,6 +4856,56 @@ public:
     abilities::PhantomLancerJuxtapose Juxtapose() const noexcept { return GetAbility<abilities::PhantomLancerJuxtapose>(); }
     abilities::PhantomLancerPhantomEdge PhantomEdge() const noexcept { return GetAbility<abilities::PhantomLancerPhantomEdge>(); }
     abilities::PhantomLancerSpiritLance SpiritLance() const noexcept { return GetAbility<abilities::PhantomLancerSpiritLance>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::PhantomLancerJuxtapose>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Pusher"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Phoenix : public CHero {
 public:
@@ -1079,6 +4923,57 @@ public:
     abilities::PhoenixSunRayStop SunRayStop() const noexcept { return GetAbility<abilities::PhoenixSunRayStop>(); }
     abilities::PhoenixSunRayToggleMove SunRayToggleMove() const noexcept { return GetAbility<abilities::PhoenixSunRayToggleMove>(); }
     abilities::PhoenixSupernova Supernova() const noexcept { return GetAbility<abilities::PhoenixSupernova>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::PhoenixSupernova>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class PrimalBeast : public CHero {
 public:
@@ -1093,6 +4988,55 @@ public:
     abilities::PrimalBeastRockThrow RockThrow() const noexcept { return GetAbility<abilities::PrimalBeastRockThrow>(); }
     abilities::PrimalBeastTrample Trample() const noexcept { return GetAbility<abilities::PrimalBeastTrample>(); }
     abilities::PrimalBeastUproar Uproar() const noexcept { return GetAbility<abilities::PrimalBeastUproar>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::PrimalBeastPulverize>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Initiator"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Puck : public CHero {
 public:
@@ -1104,6 +5048,56 @@ public:
     abilities::PuckPhaseShift PhaseShift() const noexcept { return GetAbility<abilities::PuckPhaseShift>(); }
     abilities::PuckPuckish Puckish() const noexcept { return GetAbility<abilities::PuckPuckish>(); }
     abilities::PuckWaningRift WaningRift() const noexcept { return GetAbility<abilities::PuckWaningRift>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::PuckDreamCoil>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Initiator"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Pudge : public CHero {
 public:
@@ -1115,6 +5109,56 @@ public:
     abilities::PudgeInnateGraftFlesh InnateGraftFlesh() const noexcept { return GetAbility<abilities::PudgeInnateGraftFlesh>(); }
     abilities::PudgeMeatHook MeatHook() const noexcept { return GetAbility<abilities::PudgeMeatHook>(); }
     abilities::PudgeRot Rot() const noexcept { return GetAbility<abilities::PudgeRot>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::PudgeDismember>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Disabler"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Pugna : public CHero {
 public:
@@ -1127,6 +5171,54 @@ public:
     abilities::PugnaNetherBlast NetherBlast() const noexcept { return GetAbility<abilities::PugnaNetherBlast>(); }
     abilities::PugnaNetherWard NetherWard() const noexcept { return GetAbility<abilities::PugnaNetherWard>(); }
     abilities::PugnaOblivionSavant OblivionSavant() const noexcept { return GetAbility<abilities::PugnaOblivionSavant>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::PugnaLifeDrain>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Nuker"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Pusher"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Queenofpain : public CHero {
 public:
@@ -1139,6 +5231,55 @@ public:
     abilities::QueenofpainShadowStrike ShadowStrike() const noexcept { return GetAbility<abilities::QueenofpainShadowStrike>(); }
     abilities::QueenofpainSonicWave SonicWave() const noexcept { return GetAbility<abilities::QueenofpainSonicWave>(); }
     abilities::QueenofpainSuccubus Succubus() const noexcept { return GetAbility<abilities::QueenofpainSuccubus>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::QueenofpainSonicWave>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Escape"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Rattletrap : public CHero {
 public:
@@ -1151,6 +5292,56 @@ public:
     abilities::RattletrapOverclocking Overclocking() const noexcept { return GetAbility<abilities::RattletrapOverclocking>(); }
     abilities::RattletrapPowerCogs PowerCogs() const noexcept { return GetAbility<abilities::RattletrapPowerCogs>(); }
     abilities::RattletrapRocketFlare RocketFlare() const noexcept { return GetAbility<abilities::RattletrapRocketFlare>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::RattletrapHookshot>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Initiator"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Razor : public CHero {
 public:
@@ -1166,6 +5357,56 @@ public:
     abilities::RazorStaticLink StaticLink() const noexcept { return GetAbility<abilities::RazorStaticLink>(); }
     abilities::RazorStormSurge StormSurge() const noexcept { return GetAbility<abilities::RazorStormSurge>(); }
     abilities::RazorUnstableCurrent UnstableCurrent() const noexcept { return GetAbility<abilities::RazorUnstableCurrent>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::RazorEyeOfTheStorm>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Pusher"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Riki : public CHero {
 public:
@@ -1178,6 +5419,55 @@ public:
     abilities::RikiPoisonDart PoisonDart() const noexcept { return GetAbility<abilities::RikiPoisonDart>(); }
     abilities::RikiSmokeScreen SmokeScreen() const noexcept { return GetAbility<abilities::RikiSmokeScreen>(); }
     abilities::RikiTricksOfTheTrade TricksOfTheTrade() const noexcept { return GetAbility<abilities::RikiTricksOfTheTrade>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::RikiBackstab>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Ringmaster : public CHero {
 public:
@@ -1197,6 +5487,56 @@ public:
     abilities::RingmasterWeightedPie WeightedPie() const noexcept { return GetAbility<abilities::RingmasterWeightedPie>(); }
     abilities::RingmasterWheel Wheel() const noexcept { return GetAbility<abilities::RingmasterWheel>(); }
     abilities::RingmasterWhoopeeCushion WhoopeeCushion() const noexcept { return GetAbility<abilities::RingmasterWhoopeeCushion>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::RingmasterWheel>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Rubick : public CHero {
 public:
@@ -1226,6 +5566,55 @@ public:
     abilities::RubickTelekinesis Telekinesis() const noexcept { return GetAbility<abilities::RubickTelekinesis>(); }
     abilities::RubickTelekinesisLand TelekinesisLand() const noexcept { return GetAbility<abilities::RubickTelekinesisLand>(); }
     abilities::RubickTelekinesisLandSelf TelekinesisLandSelf() const noexcept { return GetAbility<abilities::RubickTelekinesisLandSelf>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::RubickSpellSteal>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 3; }
 };
 class SandKing : public CHero {
 public:
@@ -1238,6 +5627,57 @@ public:
     abilities::SandkingInnateCausticVolatility InnateCausticVolatility() const noexcept { return GetAbility<abilities::SandkingInnateCausticVolatility>(); }
     abilities::SandkingSandStorm SandStorm() const noexcept { return GetAbility<abilities::SandkingSandStorm>(); }
     abilities::SandkingScorpionStrike ScorpionStrike() const noexcept { return GetAbility<abilities::SandkingScorpionStrike>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::SandkingEpicenter>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Initiator"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Escape"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class ShadowDemon : public CHero {
 public:
@@ -1252,6 +5692,56 @@ public:
     abilities::ShadowDemonShadowPoisonRelease ShadowPoisonRelease() const noexcept { return GetAbility<abilities::ShadowDemonShadowPoisonRelease>(); }
     abilities::ShadowDemonShadowServant ShadowServant() const noexcept { return GetAbility<abilities::ShadowDemonShadowServant>(); }
     abilities::ShadowDemonSoulCatcher SoulCatcher() const noexcept { return GetAbility<abilities::ShadowDemonSoulCatcher>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::ShadowDemonDemonicPurge>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class ShadowShaman : public CHero {
 public:
@@ -1265,6 +5755,57 @@ public:
     abilities::ShadowShamanSerpentine Serpentine() const noexcept { return GetAbility<abilities::ShadowShamanSerpentine>(); }
     abilities::ShadowShamanShackles Shackles() const noexcept { return GetAbility<abilities::ShadowShamanShackles>(); }
     abilities::ShadowShamanVoodoo Voodoo() const noexcept { return GetAbility<abilities::ShadowShamanVoodoo>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::ShadowShamanMassSerpentWard>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Pusher"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Initiator"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Shredder : public CHero {
 public:
@@ -1280,6 +5821,55 @@ public:
     abilities::ShredderTimberChain TimberChain() const noexcept { return GetAbility<abilities::ShredderTimberChain>(); }
     abilities::ShredderTwistedChakram TwistedChakram() const noexcept { return GetAbility<abilities::ShredderTwistedChakram>(); }
     abilities::ShredderWhirlingDeath WhirlingDeath() const noexcept { return GetAbility<abilities::ShredderWhirlingDeath>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::ShredderChakram>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Nuker"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Escape"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Silencer : public CHero {
 public:
@@ -1291,6 +5881,57 @@ public:
     abilities::SilencerGlobalSilence GlobalSilence() const noexcept { return GetAbility<abilities::SilencerGlobalSilence>(); }
     abilities::SilencerIrrepressible Irrepressible() const noexcept { return GetAbility<abilities::SilencerIrrepressible>(); }
     abilities::SilencerLastWord LastWord() const noexcept { return GetAbility<abilities::SilencerLastWord>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::SilencerGlobalSilence>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class SkeletonKing : public CHero {
 public:
@@ -1304,6 +5945,57 @@ public:
     abilities::SkeletonKingSpectralBlade SpectralBlade() const noexcept { return GetAbility<abilities::SkeletonKingSpectralBlade>(); }
     abilities::SkeletonKingVampiricAura VampiricAura() const noexcept { return GetAbility<abilities::SkeletonKingVampiricAura>(); }
     abilities::SkeletonKingVampiricSpirit VampiricSpirit() const noexcept { return GetAbility<abilities::SkeletonKingVampiricSpirit>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::SkeletonKingReincarnation>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Initiator"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class SkywrathMage : public CHero {
 public:
@@ -1316,6 +6008,55 @@ public:
     abilities::SkywrathMageRuinAndRestoration RuinAndRestoration() const noexcept { return GetAbility<abilities::SkywrathMageRuinAndRestoration>(); }
     abilities::SkywrathMageShieldOfTheScion ShieldOfTheScion() const noexcept { return GetAbility<abilities::SkywrathMageShieldOfTheScion>(); }
     abilities::SkywrathMageStaffOfTheScion StaffOfTheScion() const noexcept { return GetAbility<abilities::SkywrathMageStaffOfTheScion>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::SkywrathMageMysticFlare>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Slardar : public CHero {
 public:
@@ -1327,6 +6068,57 @@ public:
     abilities::SlardarSeabornSentinel SeabornSentinel() const noexcept { return GetAbility<abilities::SlardarSeabornSentinel>(); }
     abilities::SlardarSlithereenCrush SlithereenCrush() const noexcept { return GetAbility<abilities::SlardarSlithereenCrush>(); }
     abilities::SlardarSprint Sprint() const noexcept { return GetAbility<abilities::SlardarSprint>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::SlardarAmplifyDamage>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Escape"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Slark : public CHero {
 public:
@@ -1340,6 +6132,56 @@ public:
     abilities::SlarkPounce Pounce() const noexcept { return GetAbility<abilities::SlarkPounce>(); }
     abilities::SlarkSaltwaterShiv SaltwaterShiv() const noexcept { return GetAbility<abilities::SlarkSaltwaterShiv>(); }
     abilities::SlarkShadowDance ShadowDance() const noexcept { return GetAbility<abilities::SlarkShadowDance>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::SlarkShadowDance>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Snapfire : public CHero {
 public:
@@ -1353,6 +6195,56 @@ public:
     abilities::SnapfireMortimerKisses MortimerKisses() const noexcept { return GetAbility<abilities::SnapfireMortimerKisses>(); }
     abilities::SnapfireScatterblast Scatterblast() const noexcept { return GetAbility<abilities::SnapfireScatterblast>(); }
     abilities::SnapfireSpitCreep SpitCreep() const noexcept { return GetAbility<abilities::SnapfireSpitCreep>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::SnapfireMortimerKisses>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Escape"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Sniper : public CHero {
 public:
@@ -1364,6 +6256,54 @@ public:
     abilities::SniperKeenScope KeenScope() const noexcept { return GetAbility<abilities::SniperKeenScope>(); }
     abilities::SniperShrapnel Shrapnel() const noexcept { return GetAbility<abilities::SniperShrapnel>(); }
     abilities::SniperTakeAim TakeAim() const noexcept { return GetAbility<abilities::SniperTakeAim>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::SniperAssassinate>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Spectre : public CHero {
 public:
@@ -1380,6 +6320,55 @@ public:
     abilities::SpectreReality Reality() const noexcept { return GetAbility<abilities::SpectreReality>(); }
     abilities::SpectreSpectral Spectral() const noexcept { return GetAbility<abilities::SpectreSpectral>(); }
     abilities::SpectreSpectralDagger SpectralDagger() const noexcept { return GetAbility<abilities::SpectreSpectralDagger>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::SpectreHaunt>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Escape"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class SpiritBreaker : public CHero {
 public:
@@ -1393,6 +6382,57 @@ public:
     abilities::SpiritBreakerKnockbackAmp KnockbackAmp() const noexcept { return GetAbility<abilities::SpiritBreakerKnockbackAmp>(); }
     abilities::SpiritBreakerNetherStrike NetherStrike() const noexcept { return GetAbility<abilities::SpiritBreakerNetherStrike>(); }
     abilities::SpiritBreakerPlanarPocket PlanarPocket() const noexcept { return GetAbility<abilities::SpiritBreakerPlanarPocket>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::SpiritBreakerNetherStrike>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Escape"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class StormSpirit : public CHero {
 public:
@@ -1404,6 +6444,57 @@ public:
     abilities::StormSpiritGalvanized Galvanized() const noexcept { return GetAbility<abilities::StormSpiritGalvanized>(); }
     abilities::StormSpiritOverload Overload() const noexcept { return GetAbility<abilities::StormSpiritOverload>(); }
     abilities::StormSpiritStaticRemnant StaticRemnant() const noexcept { return GetAbility<abilities::StormSpiritStaticRemnant>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::StormSpiritBallLightning>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Sven : public CHero {
 public:
@@ -1415,6 +6506,57 @@ public:
     abilities::SvenVanquisher Vanquisher() const noexcept { return GetAbility<abilities::SvenVanquisher>(); }
     abilities::SvenWarcry Warcry() const noexcept { return GetAbility<abilities::SvenWarcry>(); }
     abilities::SvenWrathOfGod WrathOfGod() const noexcept { return GetAbility<abilities::SvenWrathOfGod>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::SvenGodsStrength>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Techies : public CHero {
 public:
@@ -1433,6 +6575,54 @@ public:
     abilities::TechiesStasisTrap StasisTrap() const noexcept { return GetAbility<abilities::TechiesStasisTrap>(); }
     abilities::TechiesStickyBomb StickyBomb() const noexcept { return GetAbility<abilities::TechiesStickyBomb>(); }
     abilities::TechiesSuicide Suicide() const noexcept { return GetAbility<abilities::TechiesSuicide>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::TechiesLandMines>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Nuker"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class TemplarAssassin : public CHero {
 public:
@@ -1445,6 +6635,54 @@ public:
     abilities::TemplarAssassinSelfTrap SelfTrap() const noexcept { return GetAbility<abilities::TemplarAssassinSelfTrap>(); }
     abilities::TemplarAssassinTrap Trap() const noexcept { return GetAbility<abilities::TemplarAssassinTrap>(); }
     abilities::TemplarAssassinTrapTeleport TrapTeleport() const noexcept { return GetAbility<abilities::TemplarAssassinTrapTeleport>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::TemplarAssassinPsionicTrap>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Escape"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Terrorblade : public CHero {
 public:
@@ -1460,6 +6698,55 @@ public:
     abilities::TerrorbladeReflection Reflection() const noexcept { return GetAbility<abilities::TerrorbladeReflection>(); }
     abilities::TerrorbladeSunder Sunder() const noexcept { return GetAbility<abilities::TerrorbladeSunder>(); }
     abilities::TerrorbladeTerrorWave TerrorWave() const noexcept { return GetAbility<abilities::TerrorbladeTerrorWave>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::TerrorbladeSunder>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Pusher"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Tidehunter : public CHero {
 public:
@@ -1473,6 +6760,57 @@ public:
     abilities::TidehunterKrakenShell KrakenShell() const noexcept { return GetAbility<abilities::TidehunterKrakenShell>(); }
     abilities::TidehunterKrillEater KrillEater() const noexcept { return GetAbility<abilities::TidehunterKrillEater>(); }
     abilities::TidehunterRavage Ravage() const noexcept { return GetAbility<abilities::TidehunterRavage>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::TidehunterRavage>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Initiator"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Carry"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Tiny : public CHero {
 public:
@@ -1491,6 +6829,58 @@ public:
     abilities::TinyTossTree TossTree() const noexcept { return GetAbility<abilities::TinyTossTree>(); }
     abilities::TinyTreeChannel TreeChannel() const noexcept { return GetAbility<abilities::TinyTreeChannel>(); }
     abilities::TinyTreeGrab TreeGrab() const noexcept { return GetAbility<abilities::TinyTreeGrab>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::TinyGrow>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Pusher"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Treant : public CHero {
 public:
@@ -1504,6 +6894,57 @@ public:
     abilities::TreantNaturesGrasp NaturesGrasp() const noexcept { return GetAbility<abilities::TreantNaturesGrasp>(); }
     abilities::TreantNaturesGuise NaturesGuise() const noexcept { return GetAbility<abilities::TreantNaturesGuise>(); }
     abilities::TreantOvergrowth Overgrowth() const noexcept { return GetAbility<abilities::TreantOvergrowth>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::TreantOvergrowth>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Escape"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class TrollWarlord : public CHero {
 public:
@@ -1519,6 +6960,56 @@ public:
     abilities::TrollWarlordSwitchStance SwitchStance() const noexcept { return GetAbility<abilities::TrollWarlordSwitchStance>(); }
     abilities::TrollWarlordWhirlingAxesMelee WhirlingAxesMelee() const noexcept { return GetAbility<abilities::TrollWarlordWhirlingAxesMelee>(); }
     abilities::TrollWarlordWhirlingAxesRanged WhirlingAxesRanged() const noexcept { return GetAbility<abilities::TrollWarlordWhirlingAxesRanged>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::TrollWarlordBattleTrance>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Pusher"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Durable"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Tusk : public CHero {
 public:
@@ -1534,6 +7025,55 @@ public:
     abilities::TuskTagTeam TagTeam() const noexcept { return GetAbility<abilities::TuskTagTeam>(); }
     abilities::TuskWalrusKick WalrusKick() const noexcept { return GetAbility<abilities::TuskWalrusKick>(); }
     abilities::TuskWalrusPunch WalrusPunch() const noexcept { return GetAbility<abilities::TuskWalrusPunch>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::TuskWalrusPunch>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Initiator"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Undying : public CHero {
 public:
@@ -1549,6 +7089,56 @@ public:
     abilities::UndyingTombstoneZombieAura TombstoneZombieAura() const noexcept { return GetAbility<abilities::UndyingTombstoneZombieAura>(); }
     abilities::UndyingTombstoneZombieDeathstrike TombstoneZombieDeathstrike() const noexcept { return GetAbility<abilities::UndyingTombstoneZombieDeathstrike>(); }
     abilities::UndyingZombieMaster ZombieMaster() const noexcept { return GetAbility<abilities::UndyingZombieMaster>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::UndyingFleshGolem>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Ursa : public CHero {
 public:
@@ -1560,6 +7150,55 @@ public:
     abilities::UrsaFurySwipes FurySwipes() const noexcept { return GetAbility<abilities::UrsaFurySwipes>(); }
     abilities::UrsaMaul Maul() const noexcept { return GetAbility<abilities::UrsaMaul>(); }
     abilities::UrsaOverpower Overpower() const noexcept { return GetAbility<abilities::UrsaOverpower>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::UrsaEnrage>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Vengefulspirit : public CHero {
 public:
@@ -1572,6 +7211,57 @@ public:
     abilities::VengefulspiritRetribution Retribution() const noexcept { return GetAbility<abilities::VengefulspiritRetribution>(); }
     abilities::VengefulspiritSoulStrike SoulStrike() const noexcept { return GetAbility<abilities::VengefulspiritSoulStrike>(); }
     abilities::VengefulspiritWaveOfTerror WaveOfTerror() const noexcept { return GetAbility<abilities::VengefulspiritWaveOfTerror>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::VengefulspiritNetherSwap>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Escape"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Venomancer : public CHero {
 public:
@@ -1585,6 +7275,57 @@ public:
     abilities::VenomancerPoisonSting PoisonSting() const noexcept { return GetAbility<abilities::VenomancerPoisonSting>(); }
     abilities::VenomancerSepsis Sepsis() const noexcept { return GetAbility<abilities::VenomancerSepsis>(); }
     abilities::VenomancerVenomousGale VenomousGale() const noexcept { return GetAbility<abilities::VenomancerVenomousGale>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::VenomancerNoxiousPlague>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Pusher"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Viper : public CHero {
 public:
@@ -1598,6 +7339,56 @@ public:
     abilities::ViperPoisonAttack PoisonAttack() const noexcept { return GetAbility<abilities::ViperPoisonAttack>(); }
     abilities::ViperPredator Predator() const noexcept { return GetAbility<abilities::ViperPredator>(); }
     abilities::ViperViperStrike ViperStrike() const noexcept { return GetAbility<abilities::ViperViperStrike>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::ViperViperStrike>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Visage : public CHero {
 public:
@@ -1611,6 +7402,57 @@ public:
     abilities::VisageStoneFormSelfCast StoneFormSelfCast() const noexcept { return GetAbility<abilities::VisageStoneFormSelfCast>(); }
     abilities::VisageSummonFamiliars SummonFamiliars() const noexcept { return GetAbility<abilities::VisageSummonFamiliars>(); }
     abilities::VisageSummonFamiliarsStoneForm SummonFamiliarsStoneForm() const noexcept { return GetAbility<abilities::VisageSummonFamiliarsStoneForm>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::VisageSummonFamiliars>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Durable"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Pusher"});
+        return out;
+    }
+    int Complexity() const noexcept { return 3; }
 };
 class VoidSpirit : public CHero {
 public:
@@ -1622,6 +7464,56 @@ public:
     abilities::VoidSpiritIntrinsicEdge IntrinsicEdge() const noexcept { return GetAbility<abilities::VoidSpiritIntrinsicEdge>(); }
     abilities::VoidSpiritResonantPulse ResonantPulse() const noexcept { return GetAbility<abilities::VoidSpiritResonantPulse>(); }
     abilities::VoidSpiritSymmetry Symmetry() const noexcept { return GetAbility<abilities::VoidSpiritSymmetry>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::VoidSpiritAstralStep>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Warlock : public CHero {
 public:
@@ -1637,6 +7529,55 @@ public:
     abilities::WarlockRainOfChaos RainOfChaos() const noexcept { return GetAbility<abilities::WarlockRainOfChaos>(); }
     abilities::WarlockShadowWord ShadowWord() const noexcept { return GetAbility<abilities::WarlockShadowWord>(); }
     abilities::WarlockUpheaval Upheaval() const noexcept { return GetAbility<abilities::WarlockUpheaval>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::WarlockRainOfChaos>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Initiator"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Weaver : public CHero {
 public:
@@ -1647,6 +7588,54 @@ public:
     abilities::WeaverShukuchi Shukuchi() const noexcept { return GetAbility<abilities::WeaverShukuchi>(); }
     abilities::WeaverTheSwarm TheSwarm() const noexcept { return GetAbility<abilities::WeaverTheSwarm>(); }
     abilities::WeaverTimeLapse TimeLapse() const noexcept { return GetAbility<abilities::WeaverTimeLapse>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::WeaverTimeLapse>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Escape"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Windrunner : public CHero {
 public:
@@ -1662,6 +7651,57 @@ public:
     abilities::WindrunnerPowershot Powershot() const noexcept { return GetAbility<abilities::WindrunnerPowershot>(); }
     abilities::WindrunnerShackleshot Shackleshot() const noexcept { return GetAbility<abilities::WindrunnerShackleshot>(); }
     abilities::WindrunnerWindrun Windrun() const noexcept { return GetAbility<abilities::WindrunnerWindrun>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::WindrunnerFocusfire>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Carry"});
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class WinterWyvern : public CHero {
 public:
@@ -1675,6 +7715,55 @@ public:
     abilities::WinterWyvernEssenceOfTheBlueheart EssenceOfTheBlueheart() const noexcept { return GetAbility<abilities::WinterWyvernEssenceOfTheBlueheart>(); }
     abilities::WinterWyvernSplinterBlast SplinterBlast() const noexcept { return GetAbility<abilities::WinterWyvernSplinterBlast>(); }
     abilities::WinterWyvernWintersCurse WintersCurse() const noexcept { return GetAbility<abilities::WinterWyvernWintersCurse>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::WinterWyvernWintersCurse>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Disabler"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 2; }
 };
 class Wisp : public CHero {
 public:
@@ -1697,6 +7786,55 @@ public:
     abilities::WispSpiritsOut SpiritsOut() const noexcept { return GetAbility<abilities::WispSpiritsOut>(); }
     abilities::WispTether Tether() const noexcept { return GetAbility<abilities::WispTether>(); }
     abilities::WispTetherBreak TetherBreak() const noexcept { return GetAbility<abilities::WispTetherBreak>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::WispRelocate>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Escape"});
+        out.Push(std::string_view{"Nuker"});
+        return out;
+    }
+    int Complexity() const noexcept { return 3; }
 };
 class WitchDoctor : public CHero {
 public:
@@ -1709,6 +7847,55 @@ public:
     abilities::WitchDoctorParalyzingCask ParalyzingCask() const noexcept { return GetAbility<abilities::WitchDoctorParalyzingCask>(); }
     abilities::WitchDoctorVoodooRestoration VoodooRestoration() const noexcept { return GetAbility<abilities::WitchDoctorVoodooRestoration>(); }
     abilities::WitchDoctorVoodooSwitcheroo VoodooSwitcheroo() const noexcept { return GetAbility<abilities::WitchDoctorVoodooSwitcheroo>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::WitchDoctorDeathWard>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Support"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Support"});
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class Zuus : public CHero {
 public:
@@ -1721,17 +7908,155 @@ public:
     abilities::ZuusLightningHands LightningHands() const noexcept { return GetAbility<abilities::ZuusLightningHands>(); }
     abilities::ZuusStaticField StaticField() const noexcept { return GetAbility<abilities::ZuusStaticField>(); }
     abilities::ZuusThundergodsWrath ThundergodsWrath() const noexcept { return GetAbility<abilities::ZuusThundergodsWrath>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::ZuusThundergodsWrath>().Id()); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Nuker"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Carry"});
+        return out;
+    }
+    int Complexity() const noexcept { return 1; }
 };
 class BeastmasterBeasts : public CHero {
 public:
     static constexpr HeroId kHeroId = HeroId::BeastmasterBeasts;
     using CHero::CHero;
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CHero::Ultimate(); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return {}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        return {}; 
+    }
+    int Complexity() const noexcept { return 0; }
 };
 class BeastmasterBoar : public CHero {
 public:
     static constexpr HeroId kHeroId = HeroId::BeastmasterBoar;
     using CHero::CHero;
     abilities::BeastmasterBoarPoison Poison() const noexcept { return GetAbility<abilities::BeastmasterBoarPoison>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CHero::Ultimate(); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return {}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        return {}; 
+    }
+    int Complexity() const noexcept { return 0; }
 };
 class BeastmasterHawk : public CHero {
 public:
@@ -1740,16 +8065,154 @@ public:
     abilities::BeastmasterHawkDive Dive() const noexcept { return GetAbility<abilities::BeastmasterHawkDive>(); }
     abilities::BeastmasterHawkInvisibility Invisibility() const noexcept { return GetAbility<abilities::BeastmasterHawkInvisibility>(); }
     abilities::BeastmasterHawkPerch Perch() const noexcept { return GetAbility<abilities::BeastmasterHawkPerch>(); }
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CHero::Ultimate(); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return {}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        return {}; 
+    }
+    int Complexity() const noexcept { return 0; }
 };
 class BeastmasterThunderhide : public CHero {
 public:
     static constexpr HeroId kHeroId = HeroId::BeastmasterThunderhide;
     using CHero::CHero;
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CHero::Ultimate(); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return {}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        return {}; 
+    }
+    int Complexity() const noexcept { return 0; }
 };
 class TargetDummy : public CHero {
 public:
     static constexpr HeroId kHeroId = HeroId::TargetDummy;
     using CHero::CHero;
+    // ---- Rich hero API (code-generated from the VPK hero block +
+    // game DB; same shape on every hero, empty fallbacks when the
+    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
+    // Facets with per-hero data-driven versions.
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
+    CAbility Ultimate() const noexcept { return CHero::Ultimate(); }
+    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
+        fn::SmallVec<AbilityId, 8> out;
+        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
+        return out;
+    }
+    fn::Option<AbilityId> TalentAt(int level) const noexcept {
+        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
+        const size_t tier = static_cast<size_t>(level - 10) / 5;
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        if (list.size() < tier * 2 + 2) return {};
+        const AbilityId a = list[tier * 2];
+        const AbilityId b = list[tier * 2 + 1];
+        if (TalentIsLearned(a)) return a;
+        if (TalentIsLearned(b)) return b;
+        return {};
+    }
+    fn::SmallVec<FacetId, 8> Facets() const noexcept {
+        fn::SmallVec<FacetId, 8> out;
+        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
+            out.Push(static_cast<FacetId>(f.name_hash));
+        return out;
+    }
+    fn::Option<FacetId> Facet() const noexcept {
+        const int32_t id = GetFacetID();
+        if (id == 0) return {};
+        const uint32_t as_hash = static_cast<uint32_t>(id);
+        if (db::FindFacet(kHeroId, as_hash))
+            return static_cast<FacetId>(as_hash);
+        // Live games report a 1-based facet slot; map it positionally.
+        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
+        if (id > 0 && static_cast<size_t>(id) <= list.size())
+            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
+        return {};
+    }
+    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Nuker"}; }
+    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
+        fn::SmallVec<std::string_view, 8> out;
+        out.Push(std::string_view{"Nuker"});
+        out.Push(std::string_view{"Disabler"});
+        return out;
+    }
+    int Complexity() const noexcept { return 0; }
 };
 using AntiMage = Antimage;
 using QueenOfPain = Queenofpain;

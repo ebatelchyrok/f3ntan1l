@@ -1,8 +1,8 @@
 {
   "field_enum_linked": 233,
   "field_enum_unlinked": 438,
-  "hero_rich": 87,
-  "hero_thin": 45,
+  "hero_rich": 128,
+  "hero_thin": 4,
   "schema_enum_denied": 24,
   "schema_enum_emitted": 844,
   "schema_fields_total": 14085,
