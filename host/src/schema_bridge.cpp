@@ -791,6 +791,11 @@ inline constexpr size_t kWorkerScratchCap = 262144;
 thread_local uint8_t *tl_WorkerScratchPtr = nullptr;
 thread_local size_t tl_WorkerOffset = 0;
 thread_local bool tl_InWorkerThread = false;
+// Owner attribution for work spawned without an explicit owner token.
+// Set around Single / main-tick job execution; ParallelFor snapshots it
+// into the batch so CancelByOwner can wait for attributable slices.
+// 0 = unattributed (direct ParallelFor call from an unowned thread).
+thread_local uint64_t tl_CurrentOwner = 0;
 
 std::atomic<bool> g_InDllDetach{false};
 std::atomic<bool> g_HostProcessTerminating{false};
@@ -818,6 +823,9 @@ struct ParallelBatch {
   std::atomic<uint32_t> next_idx{0};
   uint32_t active_or_pending_workers = 0;
   std::condition_variable done_cv;
+  // Owner snapshot taken from tl_CurrentOwner at ParallelFor entry.
+  // 0 = unattributed: CancelByOwner waits for such slices conservatively.
+  uint64_t owner_token = 0;
 };
 
 struct AsyncJobItem {
@@ -839,6 +847,8 @@ struct MainTickJobItem {
 struct ActiveJobExec {
   std::thread::id tid{};
   uint64_t owner_token = 0;
+  // True for ParallelFor slices (owner may be 0 = unattributed).
+  bool parallel_slice = false;
 };
 
 class HostJobSystem {
@@ -851,6 +861,11 @@ class HostJobSystem {
   std::vector<ActiveJobExec> active_execs_;
   uint64_t next_main_seq_ = 1;
   std::atomic<uint64_t> main_tick_drained_count_{0};
+  // Latch of the thread that drives DrainMainTickJobs (the game/main
+  // thread). Refreshed on every drain; also latched by the first thread
+  // that starts the pool so Jobs_IsMainThread works before the first tick.
+  std::thread::id main_tid_;
+  bool main_tid_set_ = false;
   bool started_ = false;
   std::atomic<bool> stopping_{false};
   HMODULE self_module_ = nullptr;
@@ -860,6 +875,10 @@ class HostJobSystem {
   };
 
   void EnsureStartedLocked() {
+    if (!main_tid_set_) {
+      main_tid_ = std::this_thread::get_id();
+      main_tid_set_ = true;
+    }
     if (started_ || stopping_.load(std::memory_order_acquire) ||
         g_InDllDetach.load(std::memory_order_acquire)) {
       return;
@@ -878,10 +897,12 @@ class HostJobSystem {
     }
   }
 
-  void EraseActiveExecLocked(std::thread::id tid, uint64_t owner_token) {
+  void EraseActiveExecLocked(std::thread::id tid, uint64_t owner_token,
+                             bool parallel_slice) {
     for (size_t i = active_execs_.size(); i > 0; --i) {
       if (active_execs_[i - 1].tid == tid &&
-          active_execs_[i - 1].owner_token == owner_token) {
+          active_execs_[i - 1].owner_token == owner_token &&
+          active_execs_[i - 1].parallel_slice == parallel_slice) {
         active_execs_.erase(active_execs_.begin() +
                             static_cast<ptrdiff_t>(i - 1));
         break;
@@ -910,19 +931,29 @@ class HostJobSystem {
         async_queue_.pop_front();
         if (item.kind == AsyncJobItem::Kind::Single) {
           active_execs_.push_back(
-              {std::this_thread::get_id(), item.owner_token});
+              {std::this_thread::get_id(), item.owner_token, false});
+        } else if (item.kind == AsyncJobItem::Kind::ParallelSlice &&
+                   item.batch) {
+          // Track parallel slices like Single jobs so CancelByOwner waits
+          // for them. The batch outlives this entry: the ParallelFor caller
+          // stays blocked until active_or_pending_workers reaches zero.
+          active_execs_.push_back(
+              {std::this_thread::get_id(), item.batch->owner_token, true});
         }
       }
 
       tl_WorkerOffset = 0;
       if (item.kind == AsyncJobItem::Kind::Single) {
         if (item.fn) {
+          tl_CurrentOwner = item.owner_token;
           InvokeJobVoidSEH(item.fn, item.ctx);
+          tl_CurrentOwner = 0;
         }
         tl_WorkerOffset = 0;
         {
           std::lock_guard<std::mutex> lock(mtx_);
-          EraseActiveExecLocked(std::this_thread::get_id(), item.owner_token);
+          EraseActiveExecLocked(std::this_thread::get_id(), item.owner_token,
+                                false);
           cancel_cv_.notify_all();
         }
       } else if (item.kind == AsyncJobItem::Kind::ParallelSlice && item.batch) {
@@ -941,12 +972,15 @@ class HostJobSystem {
         tl_WorkerOffset = 0;
         {
           std::lock_guard<std::mutex> lock(mtx_);
+          EraseActiveExecLocked(std::this_thread::get_id(), batch->owner_token,
+                                true);
           if (batch->active_or_pending_workers > 0) {
             --batch->active_or_pending_workers;
           }
           if (batch->active_or_pending_workers == 0) {
             batch->done_cv.notify_all();
           }
+          cancel_cv_.notify_all();
         }
       }
     }
@@ -980,6 +1014,11 @@ public:
     batch.fn = fn;
     batch.ctx = ctx;
     batch.count = count;
+    // Attribute slices to the owner on whose behalf this call runs:
+    // a Single/main-tick job sets tl_CurrentOwner around its body, so
+    // plugin ParallelFor calls from inside a job are attributable.
+    // Direct calls from unowned threads stay 0 (unattributed).
+    batch.owner_token = tl_CurrentOwner;
     uint32_t queued_helpers = 0;
     {
       std::lock_guard<std::mutex> lock(mtx_);
@@ -994,6 +1033,7 @@ public:
         for (uint32_t w = 0; w < queued_helpers; ++w) {
           AsyncJobItem item{};
           item.kind = AsyncJobItem::Kind::ParallelSlice;
+          item.owner_token = batch.owner_token;
           item.batch = &batch;
           async_queue_.push_front(item);
         }
@@ -1035,23 +1075,33 @@ public:
   void EnqueueAsync(void (*fn)(void *ctx), void *ctx, uint64_t owner_token) {
     if (!fn || g_InDllDetach.load(std::memory_order_acquire))
       return;
+    // Decide under the lock, invoke outside it: running plugin code while
+    // holding mtx_ would serialize the pool and risk lock-order inversion
+    // with jobs that re-enter the job system.
+    bool run_inline = false;
     {
       std::lock_guard<std::mutex> lock(mtx_);
       if (stopping_.load(std::memory_order_acquire))
         return;
       EnsureStartedLocked();
       if (workers_.empty()) {
-        InvokeJobVoidSEH(fn, ctx);
-        return;
+        run_inline = true;
+      } else {
+        AsyncJobItem item{};
+        item.kind = AsyncJobItem::Kind::Single;
+        item.owner_token = owner_token;
+        item.fn = fn;
+        item.ctx = ctx;
+        async_queue_.push_back(item);
       }
-      AsyncJobItem item{};
-      item.kind = AsyncJobItem::Kind::Single;
-      item.owner_token = owner_token;
-      item.fn = fn;
-      item.ctx = ctx;
-      async_queue_.push_back(item);
     }
-    work_cv_.notify_one();
+    if (run_inline) {
+      tl_CurrentOwner = owner_token;
+      InvokeJobVoidSEH(fn, ctx);
+      tl_CurrentOwner = 0;
+    } else {
+      work_cv_.notify_one();
+    }
   }
 
   void EnqueueMainTick(void (*fn)(void *ctx), void *ctx, uint64_t owner_token) {
@@ -1068,42 +1118,128 @@ public:
     main_tick_queue_.push_back(item);
   }
 
-  void CancelByOwner(uint64_t owner_token) {
-    std::unique_lock<std::mutex> lock(mtx_);
-    async_queue_.erase(std::remove_if(async_queue_.begin(), async_queue_.end(),
-                                      [owner_token](const AsyncJobItem &j) {
-                                        return j.kind ==
-                                                   AsyncJobItem::Kind::Single &&
-                                               j.owner_token == owner_token;
-                                      }),
-                       async_queue_.end());
-    main_tick_queue_.erase(
+  // Evicts queued work owned by owner_token. Erasing a queued
+  // ParallelSlice also retires its pending-worker slot so the owning
+  // ParallelFor's done_cv accounting stays exact. Returns evicted count.
+  size_t EraseQueuedOwnedLocked(uint64_t owner_token) {
+    size_t erased = 0;
+    for (auto it = async_queue_.begin(); it != async_queue_.end();) {
+      const bool owned_single = it->kind == AsyncJobItem::Kind::Single &&
+                                it->owner_token == owner_token;
+      const bool owned_slice = it->kind == AsyncJobItem::Kind::ParallelSlice &&
+                               it->batch &&
+                               it->batch->owner_token == owner_token;
+      if (owned_single || owned_slice) {
+        if (owned_slice) {
+          if (it->batch->active_or_pending_workers > 0) {
+            --it->batch->active_or_pending_workers;
+          }
+          if (it->batch->active_or_pending_workers == 0) {
+            it->batch->done_cv.notify_all();
+          }
+        }
+        it = async_queue_.erase(it);
+        ++erased;
+      } else {
+        ++it;
+      }
+    }
+    auto mt_new_end =
         std::remove_if(main_tick_queue_.begin(), main_tick_queue_.end(),
                        [owner_token](const MainTickJobItem &j) {
                          return j.owner_token == owner_token;
-                       }),
-        main_tick_queue_.end());
+                       });
+    erased +=
+        static_cast<size_t>(std::distance(mt_new_end, main_tick_queue_.end()));
+    main_tick_queue_.erase(mt_new_end, main_tick_queue_.end());
+    return erased;
+  }
 
-    if (g_HostProcessTerminating.load(std::memory_order_acquire)) {
-      return;
-    }
-    const auto self_tid = std::this_thread::get_id();
-    cancel_cv_.wait(lock, [&]() {
-      if (g_HostProcessTerminating.load(std::memory_order_acquire))
+  // True while owner_token still has in-flight work visible to a thread
+  // other than self_tid: active Singles of the owner, active slices
+  // attributed to the owner, or unattributed (owner 0) active slices.
+  // Unattributed slices are stack-bound synchronous ParallelFor work that
+  // must finish before any module unload, so they are waited on
+  // conservatively.
+  bool HasOwnedInflightLocked(uint64_t owner_token,
+                              const std::thread::id &self_tid) const {
+    for (const auto &act : active_execs_) {
+      if (act.tid == self_tid)
+        continue;
+      if (!act.parallel_slice) {
+        if (act.owner_token == owner_token)
+          return true;
+      } else if (act.owner_token == owner_token || act.owner_token == 0) {
         return true;
-      for (const auto &act : active_execs_) {
-        if (act.owner_token == owner_token && act.tid != self_tid) {
-          return false;
-        }
       }
-      return true;
-    });
+    }
+    return false;
+  }
+
+  bool HasOwnedQueuedLocked(uint64_t owner_token) const {
+    for (const auto &j : async_queue_) {
+      if (j.kind == AsyncJobItem::Kind::Single && j.owner_token == owner_token)
+        return true;
+      if (j.kind == AsyncJobItem::Kind::ParallelSlice && j.batch &&
+          j.batch->owner_token == owner_token)
+        return true;
+    }
+    for (const auto &j : main_tick_queue_) {
+      if (j.owner_token == owner_token)
+        return true;
+    }
+    return false;
+  }
+
+  void CancelByOwner(uint64_t owner_token) {
+    // Run-to-completion by design: evict queued work, then wait for active
+    // work. The loop closes the enqueue-after-cancel race: a job that
+    // enqueues follow-up work for the same owner while we wait is picked up
+    // by the next pass instead of leaking past OnUnload. No timeout return:
+    // callers must not unload a module with live jobs.
+    const auto self_tid = std::this_thread::get_id();
+    uint64_t erased_total = 0;
+    uint32_t passes = 0;
+    for (;;) {
+      ++passes;
+      size_t erased = 0;
+      {
+        std::lock_guard<std::mutex> lock(mtx_);
+        erased = EraseQueuedOwnedLocked(owner_token);
+        erased_total += erased;
+      }
+      {
+        std::unique_lock<std::mutex> lock(mtx_);
+        cancel_cv_.wait(lock, [&]() {
+          if (g_HostProcessTerminating.load(std::memory_order_acquire))
+            return true;
+          return !HasOwnedInflightLocked(owner_token, self_tid);
+        });
+      }
+      if (g_HostProcessTerminating.load(std::memory_order_acquire))
+        break;
+      {
+        std::lock_guard<std::mutex> lock(mtx_);
+        if (erased == 0 && !HasOwnedQueuedLocked(owner_token) &&
+            !HasOwnedInflightLocked(owner_token, self_tid))
+          break;
+      }
+    }
+  }
+
+  bool IsMainThread() {
+    std::lock_guard<std::mutex> lock(mtx_);
+    return main_tid_set_ && std::this_thread::get_id() == main_tid_;
   }
 
   void DrainMainTickJobs() {
     uint64_t limit_seq = 0;
     {
       std::lock_guard<std::mutex> lock(mtx_);
+      // The drain always runs on the game/main thread: refresh the latch
+      // so Jobs_IsMainThread stays correct across host restarts.
+      main_tid_ = std::this_thread::get_id();
+      main_tid_set_ = true;
       if (main_tick_queue_.empty())
         return;
       limit_seq = next_main_seq_;
@@ -1118,17 +1254,21 @@ public:
         }
         job = main_tick_queue_.front();
         main_tick_queue_.pop_front();
-        active_execs_.push_back({std::this_thread::get_id(), job.owner_token});
+        active_execs_.push_back(
+            {std::this_thread::get_id(), job.owner_token, false});
       }
 
       if (job.fn) {
+        tl_CurrentOwner = job.owner_token;
         InvokeJobVoidSEH(job.fn, job.ctx);
+        tl_CurrentOwner = 0;
       }
       main_tick_drained_count_.fetch_add(1, std::memory_order_relaxed);
 
       {
         std::lock_guard<std::mutex> lock(mtx_);
-        EraseActiveExecLocked(std::this_thread::get_id(), job.owner_token);
+        EraseActiveExecLocked(std::this_thread::get_id(), job.owner_token,
+                              false);
         cancel_cv_.notify_all();
       }
     }
@@ -4324,6 +4464,31 @@ SchemaBridge &GetSchemaBridge() { return g_SchemaBridge; }
 
 namespace host_impl {
 
+namespace {
+
+// Orders/menus/renders mutate retained host state owned by the main thread.
+// A worker-thread call is a plugin bug: log on the debug channel + flight
+// recorder and continue. Trapping would hang the pool; dropping the call
+// would silently change plugin behavior, so the guard observes only.
+inline void NoteWorkerThreadMutation(const char *op) noexcept {
+  if (!host::tl_InWorkerThread)
+    return;
+  char msg[128]{};
+  std::snprintf(msg, sizeof(msg),
+                "[Fentanyl] %s from worker thread: mutation guard tripped\n",
+                op ? op : "?");
+  OutputDebugStringA(msg);
+  dota::FlightRecordEntry rec{};
+  rec.tick = host::g_Runtime.tick_count;
+  rec.game_time = host::g_Runtime.game_time;
+  rec.category = 3; // Anomaly
+  rec.tag_hash = 0xBADC0DE1u;
+  std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+  host::RecordInternalLocked(rec);
+}
+
+} // namespace
+
 void *Mem_Alloc(size_t size, size_t align) {
   return _aligned_malloc(size ? size : 1,
                          align > sizeof(void *) ? align : sizeof(void *));
@@ -5924,6 +6089,7 @@ dota::Handle Modifier_GetAuraOwner(dota::Handle mod) {
 
 void Order_Submit(const dota::OrderEvent &order, int32_t /*priority*/,
                   uint32_t /*ttl_ms*/) {
+  NoteWorkerThreadMutation("Order_Submit");
   {
     std::lock_guard<std::recursive_mutex> rlock(host::g_Runtime.mtx);
     if (!order.is_from_script && order.issuer.IsValid()) {
@@ -6106,8 +6272,34 @@ void Jobs_EnqueueMainTick(void (*fn)(void *ctx), void *ctx,
 }
 
 void Jobs_CancelByOwner(uint64_t owner_token) {
-  host::g_JobSystem.CancelByOwner(owner_token);
+    LARGE_INTEGER qpf{}, t0{};
+    QueryPerformanceFrequency(&qpf);
+    QueryPerformanceCounter(&t0);
+    host::g_JobSystem.CancelByOwner(owner_token);
+    LARGE_INTEGER t1{};
+    QueryPerformanceCounter(&t1);
+    const uint64_t elapsed_us =
+        (qpf.QuadPart > 0)
+            ? (static_cast<uint64_t>(t1.QuadPart - t0.QuadPart) * 1'000'000ULL /
+               static_cast<uint64_t>(qpf.QuadPart))
+            : 0ULL;
+    char msg[192]{};
+    std::snprintf(msg, sizeof(msg),
+                  "[Fentanyl] CancelByOwner owner=0x%llX elapsed_us=%llu\n",
+                  static_cast<unsigned long long>(owner_token),
+                  static_cast<unsigned long long>(elapsed_us));
+    OutputDebugStringA(msg);
+    dota::FlightRecordEntry rec{};
+    rec.tick = host::g_Runtime.tick_count;
+    rec.game_time = host::g_Runtime.game_time;
+    rec.category = 2; // Preempt: owner-scoped drain on the unload path
+    rec.tag_hash =
+        static_cast<uint32_t>(owner_token ^ (owner_token >> 32));
+    std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+    host::RecordInternalLocked(rec);
 }
+
+bool Jobs_IsMainThread() { return host::g_JobSystem.IsMainThread(); }
 
 int32_t Render_LoadFont(std::string_view /*name*/, uint32_t /*flags*/,
                         int32_t /*weight*/) {
@@ -6164,6 +6356,7 @@ dota::Vec2 Render_TextSize(int32_t /*font*/, float size,
 
 void Render_Text(int32_t /*font*/, float size, std::string_view /*text*/,
                  dota::Vec2 pos, dota::Color col) {
+  NoteWorkerThreadMutation("Render_Text");
   host::RenderCommandRecord rec{};
   rec.kind = 1;
   rec.p1 = pos;
@@ -6174,6 +6367,7 @@ void Render_Text(int32_t /*font*/, float size, std::string_view /*text*/,
 
 void Render_FilledRect(dota::Vec2 start, dota::Vec2 end, dota::Color col,
                        float rounding) {
+  NoteWorkerThreadMutation("Render_FilledRect");
   host::RenderCommandRecord rec{};
   rec.kind = 2;
   rec.p1 = start;
@@ -6218,6 +6412,7 @@ void Render_Line3D(dota::Vec3 p1, dota::Vec3 p2, dota::Color col,
 
 void Render_Line2D(dota::Vec2 p1, dota::Vec2 p2, dota::Color col,
                    float thickness) {
+  NoteWorkerThreadMutation("Render_Line2D");
   host::g_RenderTelemetry.line2d_calls.fetch_add(1, std::memory_order_relaxed);
   host::RenderCommandRecord rec{};
   rec.kind = 6;
@@ -6871,6 +7066,7 @@ bool Menu_GetBool(uint64_t widget_id) {
 }
 
 void Menu_SetBool(uint64_t widget_id, bool v) {
+  NoteWorkerThreadMutation("Menu_SetBool");
   void (*cb)(void *) = nullptr;
   void *ctx = nullptr;
   {
@@ -6893,6 +7089,7 @@ int32_t Menu_GetInt(uint64_t widget_id) {
 }
 
 void Menu_SetInt(uint64_t widget_id, int32_t v) {
+  NoteWorkerThreadMutation("Menu_SetInt");
   void (*cb)(void *) = nullptr;
   void *ctx = nullptr;
   {
@@ -6919,6 +7116,7 @@ float Menu_GetFloat(uint64_t widget_id) {
 }
 
 void Menu_SetFloat(uint64_t widget_id, float v) {
+  NoteWorkerThreadMutation("Menu_SetFloat");
   void (*cb)(void *) = nullptr;
   void *ctx = nullptr;
   {
@@ -7144,10 +7342,33 @@ size_t Arena_SaveWatermark() {
 }
 
 void Arena_RestoreWatermark(size_t watermark) {
+  // Debug check: an out-of-range watermark is a caller bug (stale save or
+  // cross-thread/cross-arena restore: workers use a thread-local scratch
+  // offset, the main thread the global arena). Log and ignore instead of
+  // corrupting the allocator.
+  auto note_bad_watermark = [](size_t wm, size_t cur) noexcept {
+    char msg[160]{};
+    std::snprintf(msg, sizeof(msg),
+                  "[Fentanyl] Arena_RestoreWatermark bad wm=%llu cur=%llu "
+                  "tid=%lu worker=%d\n",
+                  static_cast<unsigned long long>(wm),
+                  static_cast<unsigned long long>(cur), GetCurrentThreadId(),
+                  host::tl_InWorkerThread ? 1 : 0);
+    OutputDebugStringA(msg);
+    dota::FlightRecordEntry rec{};
+    rec.tick = host::g_Runtime.tick_count;
+    rec.game_time = host::g_Runtime.game_time;
+    rec.category = 3; // Anomaly
+    rec.tag_hash = 0xBAD4A7E4u;
+    std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+    host::RecordInternalLocked(rec);
+  };
   if (host::tl_InWorkerThread) {
     if (watermark <= host::tl_WorkerOffset &&
         watermark <= host::kWorkerScratchCap) {
       host::tl_WorkerOffset = watermark;
+    } else {
+      note_bad_watermark(watermark, host::tl_WorkerOffset);
     }
     return;
   }
@@ -7155,6 +7376,8 @@ void Arena_RestoreWatermark(size_t watermark) {
   if (watermark <= host::g_Ind.arena_offset &&
       watermark <= host::IndustrialState::kArenaCap) {
     host::g_Ind.arena_offset = watermark;
+  } else {
+    note_bad_watermark(watermark, host::g_Ind.arena_offset);
   }
 }
 

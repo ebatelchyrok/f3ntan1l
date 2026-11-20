@@ -406,6 +406,148 @@ inline auto Join(FnA&& a, FnB&& b) noexcept {
     }
 }
 
+// ==================== Rayon-lite: par_for / par_map / par_reduce /
+// par_find / par_any ====================
+// Thin deterministic aliases over ForIndex/MapReduce. Ordered, min-index
+// stable, sequential fallback when the host pool is unavailable. No heap,
+// no new ABI: output buffers are caller-provided spans.
+
+template <typename BodyFn>
+requires std::invocable<BodyFn&, size_t>
+inline void par_for(size_t count, BodyFn&& body) noexcept {
+    ForIndex(count, std::forward<BodyFn>(body));
+}
+
+template <typename BodyFn>
+requires std::invocable<BodyFn&, size_t>
+inline void par_for(size_t count, size_t min_batch, BodyFn&& body) noexcept {
+    ForIndex(count, min_batch, std::forward<BodyFn>(body));
+}
+
+template <typename T, size_t Extent, typename BodyFn>
+requires std::invocable<BodyFn&, T&>
+inline void par_for(std::span<T, Extent> items, BodyFn&& body,
+                    size_t min_batch = kDefaultMinBatch) noexcept {
+    ForEach(items, std::forward<BodyFn>(body), min_batch);
+}
+
+template <typename T, typename U, typename MapFn>
+requires std::invocable<MapFn&, const T&>
+inline void par_map(std::span<const T> in, std::span<U> out, MapFn&& map_fn,
+                    size_t min_batch = kDefaultMinBatch) noexcept {
+    const size_t n = in.size() < out.size() ? in.size() : out.size();
+    if (n == 0)
+        return;
+    ForIndex(n, min_batch,
+             [in_ptr = in.data(), out_ptr = out.data(),
+              &map_fn](size_t i) noexcept { out_ptr[i] = map_fn(in_ptr[i]); });
+}
+
+template <typename T, typename IdentityT, typename MapFn, typename ReduceFn>
+requires (std::invocable<MapFn&, const T&> &&
+          std::invocable<ReduceFn&, IdentityT&,
+                         std::invoke_result_t<MapFn&, const T&>> &&
+          std::invocable<ReduceFn&, IdentityT&, IdentityT&>)
+inline IdentityT par_reduce(std::span<const T> items, IdentityT init,
+                            MapFn&& map_fn, ReduceFn&& reduce_fn,
+                            size_t min_batch = kDefaultMinBatch) noexcept {
+    return MapReduce(items, std::move(init), std::forward<MapFn>(map_fn),
+                     std::forward<ReduceFn>(reduce_fn), min_batch);
+}
+
+template <typename T, typename ReduceFn>
+requires (std::invocable<ReduceFn&, T&, T> &&
+          std::invocable<ReduceFn&, T&, T&>)
+inline T par_reduce(std::span<const T> items, T init, ReduceFn&& reduce_fn,
+                    size_t min_batch = kDefaultMinBatch) noexcept {
+    return MapReduce(items, std::move(init),
+                     [](const T& v) noexcept { return v; },
+                     std::forward<ReduceFn>(reduce_fn), min_batch);
+}
+
+namespace detail {
+
+struct ParFindBest {
+    bool valid = false;
+    size_t index = 0;
+};
+
+template <typename T, typename PredFn>
+struct ParFindCtx {
+    const T* items;
+    size_t count;
+    size_t chunk;
+    ParFindBest* partials;
+    PredFn& pred_fn;
+
+    static void Run(void* raw_ctx, uint32_t batch_idx) noexcept {
+        auto* self = static_cast<ParFindCtx*>(raw_ctx);
+        const size_t beg = static_cast<size_t>(batch_idx) * self->chunk;
+        if (beg >= self->count)
+            return;
+        const size_t rem = self->count - beg;
+        const size_t end = beg + (rem < self->chunk ? rem : self->chunk);
+        ParFindBest local{};
+        for (size_t i = beg; i < end; ++i) {
+            if (self->pred_fn(self->items[i])) {
+                local.valid = true;
+                local.index = i;
+                break;
+            }
+        }
+        self->partials[batch_idx] = local;
+    }
+};
+
+} // namespace detail
+
+// Deterministic first-match search: returns the minimum index whose element
+// satisfies pred, or {} when nothing matches. Each batch scans ascending
+// and keeps its local minimum; the combine pass takes the global minimum,
+// so the result is independent of thread scheduling and batch count.
+template <typename T, typename PredFn>
+requires std::invocable<PredFn&, const T&>
+inline Option<size_t> par_find(std::span<const T> items, PredFn&& pred_fn,
+                               size_t min_batch = kDefaultMinBatch) noexcept {
+    const size_t count = items.size();
+    if (count == 0)
+        return {};
+
+    const size_t eff_min = min_batch > 0 ? min_batch : 1;
+    if (count <= eff_min || count <= 1 ||
+        !::dota::detail::g_Api || !::dota::detail::g_Api->Jobs_ParallelFor) {
+        for (size_t i = 0; i < count; ++i) {
+            if (pred_fn(items[i]))
+                return Option<size_t>(i);
+        }
+        return {};
+    }
+
+    const size_t batches = detail::ComputeBatches(count, eff_min);
+    const size_t chunk = (count + batches - 1) / batches;
+    detail::ParFindBest partials[kMaxBatches]{};
+    using CtxT = detail::ParFindCtx<T, std::remove_reference_t<PredFn>>;
+    CtxT ctx{items.data(), count, chunk, partials, pred_fn};
+    void (*thunk)(void*, uint32_t) = &CtxT::Run;
+    ::dota::detail::g_Api->Jobs_ParallelFor(static_cast<uint32_t>(batches),
+                                            thunk, &ctx);
+
+    for (size_t b = 0; b < batches; ++b) {
+        if (partials[b].valid)
+            return Option<size_t>(partials[b].index);
+    }
+    return {};
+}
+
+// Deterministic existence check over par_find: the same result regardless
+// of scheduling (no early exit across batches, so worst case is a full scan).
+template <typename T, typename PredFn>
+requires std::invocable<PredFn&, const T&>
+inline bool par_any(std::span<const T> items, PredFn&& pred_fn,
+                    size_t min_batch = kDefaultMinBatch) noexcept {
+    return par_find(items, std::forward<PredFn>(pred_fn), min_batch).HasValue();
+}
+
 } // namespace fn::par
 
 namespace dota {
