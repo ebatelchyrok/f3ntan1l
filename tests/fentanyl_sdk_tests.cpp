@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <limits>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -3631,6 +3632,247 @@ bool RunSuite13(const HostBindings &host,
   return true;
 }
 
+bool RunSuite14(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 14] fn:: ext (algo/str/hash/bits/rand/fixed/bitset/"
+              "scratch/SmallVec)...\n");
+  (void)host;
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+
+  // 1. fn::algo scalars
+  {
+    CHECK(fn::Min(3, 7) == 3);
+    CHECK(fn::Max(3, 7) == 7);
+    CHECK(fn::Clamp(9, 0, 5) == 5);
+    CHECK(fn::Clamp(-2, 0, 5) == 0);
+    CHECK(fn::ClampTo<int>(9.5f, 0.0f, 5.0f) == 5);
+    CHECK_NEAR(fn::Lerp(0.0f, 10.0f, 0.25f), 2.5f, 1e-6f);
+    CHECK(fn::Abs(-4) == 4);
+  }
+
+  // 2. fn::algo spans: sort (incl. stability), unique, find, fold, transform
+  {
+    struct KeyOrd {
+      int key = 0;
+      int ord = 0;
+    };
+    fn::Vec<KeyOrd, 4> v;
+    for (int i = 0; i < 40; ++i)
+      v.Push(KeyOrd{i % 5, i});
+    v.Sort([](const KeyOrd &a, const KeyOrd &b) noexcept {
+      return a.key < b.key;
+    });
+    CHECK(v.Size() == 40u);
+    for (size_t i = 1; i < v.Size(); ++i) {
+      CHECK(v[i - 1].key <= v[i].key);
+      if (v[i - 1].key == v[i].key)
+        CHECK(v[i - 1].ord < v[i].ord);
+    }
+
+    int a[9] = {5, 2, 8, 2, 9, 1, 5, 0, 3};
+    fn::StableSort(std::span<int>(a));
+    for (int i = 1; i < 9; ++i)
+      CHECK(a[i - 1] <= a[i]);
+    CHECK(fn::Unique(std::span<int>(a)) == 7u);
+
+    int b[6] = {1, 2, 3, 4, 5, 6};
+    int *found = fn::Find(std::span<int>(b), 4);
+    CHECK(found != nullptr && *found == 4);
+    CHECK(fn::Find(std::span<int>(b), 99) == nullptr);
+    CHECK(fn::CountIf(std::span<int>(b),
+                      [](int x) noexcept { return x % 2 == 0; }) == 3u);
+    const int total =
+        fn::Accumulate(std::span<const int>(b), 0,
+                       [](int s, int x) noexcept { return s + x; });
+    CHECK(total == 21);
+    int doubled[6] = {};
+    CHECK(fn::Transform(std::span<const int>(b), std::span<int>(doubled),
+                        [](int x) noexcept { return x * 2; }) == 6u);
+    CHECK(doubled[5] == 12);
+    CHECK(fn::All(std::span<int>(b), [](int x) noexcept { return x > 0; }));
+    CHECK(fn::Any(std::span<int>(b), [](int x) noexcept { return x == 3; }));
+    CHECK(fn::None(std::span<int>(b), [](int x) noexcept { return x < 0; }));
+    CHECK(*fn::MinElement(std::span<int>(b)) == 1);
+    CHECK(*fn::MaxElement(std::span<int>(b)) == 6);
+    fn::Reverse(std::span<int>(b));
+    CHECK(b[0] == 6 && b[5] == 1);
+  }
+
+  // 3. fn::str: parse / trim / split / case
+  {
+    auto pi = fn::ParseInt("42");
+    CHECK(pi.IsOk() && pi.Value() == 42);
+    auto pin = fn::ParseInt("-7");
+    CHECK(pin.IsOk() && pin.Value() == -7);
+    CHECK(fn::ParseInt("").IsErr());
+    CHECK(fn::ParseInt("12x").IsErr());
+    CHECK(fn::ParseInt("9999999999").IsErr());
+    auto pu = fn::ParseUInt("4294967295");
+    CHECK(pu.IsOk() && pu.Value() == 4294967295u);
+    CHECK(fn::ParseUInt("-1").IsErr());
+    auto pf = fn::ParseFloat("1.25");
+    CHECK(pf.IsOk());
+    CHECK_NEAR(pf.Value(), 1.25f, 1e-6f);
+    CHECK(fn::ParseFloat("abc").IsErr());
+
+    CHECK(fn::Trim("  ab  ") == "ab");
+    CHECK(fn::StartsWith("abcdef", "abc"));
+    CHECK(fn::EndsWith("abcdef", "def"));
+
+    int segs = 0;
+    fn::Split("a,b,,c", ',', [&](std::string_view sv) noexcept {
+      ++segs;
+      (void)sv;
+    });
+    CHECK(segs == 3);
+    int segs_keep = 0;
+    fn::Split(
+        "a,b,,c", ',',
+        [&](std::string_view sv) noexcept {
+          ++segs_keep;
+          (void)sv;
+        },
+        true);
+    CHECK(segs_keep == 4);
+
+    char lower[5] = {'H', 'e', 'L', 'L', 'o'};
+    fn::ToLower(std::span<char>(lower, 5));
+    CHECK(std::string_view(lower, 5) == "hello");
+    char upper_dst[5] = {};
+    CHECK(fn::ToUpperCopy("hello", std::span<char>(upper_dst, 5)) == 5u);
+    CHECK(std::string_view(upper_dst, 5) == "HELLO");
+  }
+
+  // 4. fn::hash + fn::bits
+  {
+    CHECK(fn::Fnv1a32("") == 2166136261u);
+    CHECK(fn::Fnv1a64("") == 14695981039346656037ULL);
+    CHECK(fn::PopCount(0b1011u) == 3);
+    CHECK(fn::CLZ(uint8_t{0x01}) == 7);
+    CHECK(fn::CTZ(uint8_t{0x08}) == 3);
+    CHECK(fn::Rotl(uint8_t{0x81}, 1) == uint8_t{0x03});
+    CHECK(fn::ByteSwap(0x12345678u) == 0x78563412u);
+    CHECK(fn::IsPow2(8u) && !fn::IsPow2(6u));
+    CHECK(fn::NextPow2(5u) == 8u);
+  }
+
+  // 5. fn::Pcg32 determinism
+  {
+    fn::Pcg32 ra(42u, 54u), rb(42u, 54u);
+    for (int i = 0; i < 8; ++i)
+      CHECK(ra.NextU32() == rb.NextU32());
+    fn::Pcg32 ref(42u, 54u);
+    CHECK(ref.NextU32() == 0xA15C02B7u);
+    fn::Pcg32 rr(7u, 1u);
+    for (int i = 0; i < 32; ++i) {
+      const uint32_t v = rr.Range(5u, 10u);
+      CHECK(v >= 5u && v < 10u);
+    }
+    int p[8] = {0, 1, 2, 3, 4, 5, 6, 7};
+    int q[8] = {0, 1, 2, 3, 4, 5, 6, 7};
+    fn::Pcg32 s1(99u, 3u), s2(99u, 3u);
+    s1.Shuffle(std::span<int>(p));
+    s2.Shuffle(std::span<int>(q));
+    bool seen[8] = {};
+    for (int i = 0; i < 8; ++i) {
+      CHECK(p[i] == q[i]);
+      CHECK(p[i] >= 0 && p[i] < 8);
+      seen[p[i]] = true;
+    }
+    for (int i = 0; i < 8; ++i)
+      CHECK(seen[i]);
+  }
+
+  // 6. fn:: fixed containers
+  {
+    fn::FixedMap<int, int, 16> m;
+    CHECK(m.InsertOrAssign(1, 10) != nullptr);
+    CHECK(m.InsertOrAssign(2, 20) != nullptr);
+    CHECK(m.InsertOrAssign(1, 15) != nullptr);
+    CHECK(m.Find(1) != nullptr && *m.Find(1) == 15);
+    CHECK(m.Size() == 2u);
+    CHECK(m.Remove(1) && !m.Contains(1));
+
+    fn::FixedMap<int, int, 4> tiny;
+    CHECK(tiny.InsertOrAssign(1, 1) != nullptr);
+    CHECK(tiny.InsertOrAssign(2, 2) != nullptr);
+    CHECK(tiny.InsertOrAssign(3, 3) != nullptr);
+    CHECK(tiny.InsertOrAssign(4, 4) != nullptr);
+    CHECK(tiny.InsertOrAssign(5, 5) == nullptr);
+
+    fn::FixedSet<int, 8> st;
+    CHECK(st.Insert(5) && !st.Insert(5) && st.Contains(5));
+    CHECK(st.Remove(5) && !st.Contains(5));
+
+    fn::FixedStack<int, 4> sk;
+    CHECK(sk.Push(1) && sk.Push(2));
+    CHECK(sk.Top() != nullptr && *sk.Top() == 2);
+    CHECK(sk.Pop() && sk.Top() != nullptr && *sk.Top() == 1);
+
+    fn::FixedQueue<int, 4> qu;
+    CHECK(qu.PushBack(1) && qu.PushBack(2) && qu.PushBack(3));
+    CHECK(qu.PopFront() && qu.Front() != nullptr && *qu.Front() == 2);
+    CHECK(qu.Back() != nullptr && *qu.Back() == 3);
+    CHECK(qu[0] == 2 && qu[1] == 3);
+  }
+
+  // 7. fn::FixedBitset
+  {
+    fn::FixedBitset<130> bs;
+    bs.Set(0);
+    bs.Set(64);
+    bs.Set(129);
+    CHECK(bs.Test(0) && bs.Test(64) && bs.Test(129));
+    CHECK(!bs.Test(1) && bs.Count() == 3u);
+    CHECK(bs.Any() && !bs.None());
+    fn::FixedBitset<130> o;
+    o.Set(64);
+    CHECK((bs & o).Count() == 1u);
+    CHECK((bs | o).Count() == 3u);
+    CHECK((bs ^ o).Count() == 2u);
+    CHECK((~o).Count() == 129u);
+  }
+
+  // 8. fn:: scratch arena: span + vector, watermark restored
+  {
+    const size_t entry_used = dota::FrameArena::UsedBytes();
+    {
+      dota::ScratchScope scope;
+      auto sp = fn::ScratchAllocSpan<int>(16);
+      CHECK(sp.IsOk() && sp.Value().size() == 16u);
+      sp.Value()[0] = 123;
+
+      fn::ScratchVec<int> vec(8);
+      CHECK(vec.IsActive());
+      CHECK(vec.Capacity() >= 8u);
+      for (int i = 0; i < 20; ++i)
+        CHECK(vec.Push(i));
+      CHECK(vec.Size() == 20u && vec[19] == 19);
+      for (size_t i = 0; i < vec.Size(); ++i)
+        CHECK(vec[i] == static_cast<int>(i));
+
+      fn::ScratchVec<int> moved(std::move(vec));
+      CHECK(moved.Size() == 20u && vec.Size() == 0u);
+      CHECK(sp.Value()[0] == 123);
+    }
+    CHECK(dota::FrameArena::UsedBytes() == entry_used);
+  }
+
+  // 9. fn::SmallVec alias over Vec<T, N, QuotaPolicy>
+  {
+    fn::SmallVec<int, 4> sv;
+    sv.Push(3);
+    sv.Push(1);
+    sv.Push(2);
+    sv.SortBy([](int x) noexcept { return x; });
+    CHECK(sv[0] == 1 && sv[1] == 2 && sv[2] == 3);
+  }
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 14] PASSED\n");
+  return true;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -3680,6 +3922,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite11(host, api);
   ok = ok && RunSuite12(host, api);
   ok = ok && RunSuite13(host, api);
+  ok = ok && RunSuite14(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

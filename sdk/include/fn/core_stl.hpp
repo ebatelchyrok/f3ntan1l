@@ -1994,21 +1994,79 @@ public:
     }
 
     template <typename CompareFn>
+    static void InplaceMerge(T* a, uint32_t lo, uint32_t mid, uint32_t hi, CompareFn& cmp) noexcept(
+        std::is_nothrow_invocable_v<CompareFn, const T&, const T&> &&
+        std::is_nothrow_move_constructible_v<T> &&
+        noexcept(MoveSlot(a[0], a[0]))) {
+        // Stable in-place merge of [lo, mid) and [mid, hi) by single-element
+        // rotation. Ties resolve left-first, so equal elements keep order.
+        // Allocation-free by design; intended for script-sized ranges.
+        uint32_t i = lo;
+        uint32_t j = mid;
+        while (i < j && j < hi) {
+            if (cmp(a[j], a[i])) {
+                T tmp = std::move(a[j]);
+                for (uint32_t k = j; k > i; --k) MoveSlot(a[k], a[k - 1]);
+                MoveSlot(a[i], tmp);
+                ++i;
+                ++j;
+            } else {
+                ++i;
+            }
+        }
+    }
+
+    template <typename CompareFn>
+    Vec& StableMergeSort(CompareFn&& cmp) noexcept(
+        std::is_nothrow_invocable_v<CompareFn, const T&, const T&> &&
+        std::is_nothrow_move_constructible_v<T> &&
+        noexcept(MoveSlot(data_[0], data_[0]))) {
+        // Insertion runs of 32, then bottom-up in-place stable merges.
+        constexpr uint32_t kRun = 32;
+        for (uint32_t base = 0; base < size_; base += kRun) {
+            uint32_t run_end = base + kRun < size_ ? base + kRun : size_;
+            for (uint32_t i = base + 1; i < run_end; ++i) {
+                if (!cmp(data_[i], data_[i - 1])) continue;
+                T key = std::move(data_[i]);
+                uint32_t j = i;
+                do {
+                    MoveSlot(data_[j], data_[j - 1]);
+                    --j;
+                } while (j > base && cmp(key, data_[j - 1]));
+                MoveSlot(data_[j], key);
+            }
+        }
+        for (uint32_t width = kRun; width < size_;) {
+            for (uint32_t lo = 0; lo < size_; lo += 2 * width) {
+                uint32_t mid = lo + width < size_ ? lo + width : size_;
+                uint32_t hi = lo + 2 * width < size_ ? lo + 2 * width : size_;
+                if (mid < hi) InplaceMerge(data_, lo, mid, hi, cmp);
+            }
+            if (width > size_ / 2) break;
+            width *= 2;
+        }
+        return *this;
+    }
+
+    template <typename CompareFn>
     Vec& Sort(CompareFn&& cmp) noexcept(
         std::is_nothrow_invocable_v<CompareFn, const T&, const T&> &&
         std::is_nothrow_move_constructible_v<T> &&
         noexcept(MoveSlot(data_[0], data_[0]))) {
-        for (uint32_t i = 1; i < size_; ++i) {
-            if (!cmp(data_[i], data_[i - 1])) continue;
-            T key = std::move(data_[i]);
-            uint32_t j = i;
-            do {
-                MoveSlot(data_[j], data_[j - 1]);
-                --j;
-            } while (j > 0 && cmp(key, data_[j - 1]));
-            MoveSlot(data_[j], key);
+        if (size_ <= 32) {
+            for (uint32_t i = 1; i < size_; ++i) {
+                if (!cmp(data_[i], data_[i - 1])) continue;
+                T key = std::move(data_[i]);
+                uint32_t j = i;
+                do {
+                    MoveSlot(data_[j], data_[j - 1]);
+                    --j;
+                } while (j > 0 && cmp(key, data_[j - 1]));
+                MoveSlot(data_[j], key);
+            }
+            return *this;
         }
-        return *this;
+        return StableMergeSort(std::forward<CompareFn>(cmp));
     }
 
     template <typename KeyFn>
@@ -2096,6 +2154,12 @@ public:
 
 template <typename T, size_t InlineN = 32>
 using TempVec = Vec<T, InlineN, ScratchPolicy>;
+
+// AGENTS.md section 3: canonical small-buffer vector alias. Semantically
+// identical to Vec<T, N> (which already defaults to QuotaPolicy); the name
+// documents the inline-first intent for COFF/.obj scripts.
+template <typename T, size_t N>
+using SmallVec = Vec<T, N, QuotaPolicy>;
 
 // ==================== 6. L1-FRIENDLY OPEN-ADDRESSING FLATMAP ====================
 template <typename K, typename V, typename MemPolicy = QuotaPolicy>
