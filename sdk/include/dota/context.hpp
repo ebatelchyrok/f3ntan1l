@@ -1,0 +1,234 @@
+#pragma once
+
+// Unified high-level dota::ctx API facade for rapid, ergonomic plugin development.
+// Zero CRT dependencies, CRT-free COFF .obj compatible, powered by dota::db & dota::schema.
+
+#include "dota/awareness.hpp"
+#include "dota/combat.hpp"
+#include "dota/generated/game_database.gen.hpp"
+#include "dota/player_economy.hpp"
+#include "dota/prediction.hpp"
+#include "dota/query.hpp"
+#include "dota/tactical_intelligence.hpp"
+#include "dota/umbrella_parity.hpp"
+#include "dota/world_objects.hpp"
+
+namespace dota::ctx {
+
+namespace Db        = ::dota::db;
+namespace Aim       = ::dota::aim;
+namespace Defense   = ::dota::defense;
+namespace Saves     = ::dota::saves;
+namespace Timing    = ::dota::timing;
+namespace Channel   = ::dota::ChannelGate;
+namespace World     = ::dota::World;
+namespace Shop      = ::dota::Shop;
+namespace Team      = ::dota::TeamActions;
+namespace Awareness = ::dota::awareness;
+namespace Game      = ::dota::GameRules;
+
+inline CHero Me() noexcept {
+    return ::dota::Heroes::GetLocal();
+}
+
+inline CHero TempestDouble() noexcept {
+    return ::dota::Heroes::GetTempestDouble();
+}
+
+inline CPlayer Player() noexcept {
+    return ::dota::Players::Local();
+}
+
+inline CCourier Courier() noexcept {
+    return ::dota::Couriers::Local();
+}
+
+inline bool InGame() noexcept {
+    return ::dota::Engine::IsInGame();
+}
+
+inline float Time() noexcept {
+    return ::dota::GameRules::GetGameTime();
+}
+
+inline float DotaTime(bool pregame = false, bool negative = false) noexcept {
+    return ::dota::GameRules::GetDOTATime(pregame, negative);
+}
+
+inline float Ping() noexcept {
+    return ::dota::GameRules::GetPing();
+}
+
+inline float HalfPing() noexcept {
+    float p = Ping();
+    return p > 0.0f ? p * 0.5f : 0.0f;
+}
+
+inline bool IsDaytime() noexcept {
+    return ::dota::GameRules::IsDaytime();
+}
+
+inline UnitStream<CHero, 32> Enemies() noexcept {
+    return ::dota::Entities::Heroes()
+        .Enemies()
+        .Alive()
+        .ExcludeIllusions()
+        .NotDormant();
+}
+
+inline UnitStream<CHero, 32> EnemiesAll() noexcept {
+    return ::dota::Entities::Heroes()
+        .Enemies()
+        .Alive()
+        .ExcludeIllusions();
+}
+
+inline UnitStream<CHero, 32> EnemiesInRadius(Distance radius, Vector center) noexcept {
+    return Enemies().InRadius(center, radius);
+}
+
+inline UnitStream<CHero, 32> EnemiesInRadius(Distance radius) noexcept {
+    return Enemies().InRadiusOf(Me(), radius);
+}
+
+inline UnitStream<CHero, 32> Allies() noexcept {
+    return ::dota::Entities::Heroes()
+        .Allies()
+        .Alive()
+        .ExcludeIllusions();
+}
+
+inline UnitStream<CHero, 32> AlliesInRadius(Distance radius, Vector center) noexcept {
+    return Allies().InRadius(center, radius);
+}
+
+inline UnitStream<CHero, 32> AlliesInRadius(Distance radius) noexcept {
+    return Allies().InRadiusOf(Me(), radius);
+}
+
+inline UnitStream<CNPC, 64> CreepsInRadius(Distance radius, Vector center) noexcept {
+    return ::dota::Entities::Creeps().Alive().InRadius(center, radius);
+}
+
+inline UnitStream<CNPC, 64> CreepsInRadius(Distance radius) noexcept {
+    return ::dota::Entities::Creeps().Alive().InRadiusOf(Me(), radius);
+}
+
+inline UnitStream<CNPC, 64> EnemyCreepsInRadius(Distance radius) noexcept {
+    return CreepsInRadius(radius).Enemies();
+}
+
+inline UnitStream<CNPC, 64> AllyCreepsInRadius(Distance radius) noexcept {
+    return CreepsInRadius(radius).Allies();
+}
+
+inline fn::Option<CHero> SelectTarget(
+    Distance range,
+    combat::TargetPriority prio = combat::TargetPriority::LowestEffectiveHp) noexcept {
+    return ::dota::combat::SelectTarget(Me(), range, prio);
+}
+
+namespace Orders {
+
+inline bool Submit(
+    const OrderEvent& ev,
+    Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
+    uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Order_Submit) return false;
+    detail::g_Api->Order_Submit(ev, static_cast<int32_t>(prio), ttl_ms);
+    return true;
+}
+
+inline bool MoveTo(
+    Vector pos,
+    Enum::OrderPriority prio = Enum::OrderPriority::Move,
+    bool queue = false) noexcept {
+    CHero me = Me();
+    if (!me || !me.IsAlive()) return false;
+    me.MoveTo(pos, prio, queue);
+    return true;
+}
+
+inline bool AttackMove(Vector pos, bool queue = false) noexcept {
+    CHero me = Me();
+    if (!me || !me.IsAlive()) return false;
+    me.AttackMoveTo(WorldPos{pos.x, pos.y, pos.z}, queue);
+    return true;
+}
+
+inline bool Attack(
+    const CNPC& target,
+    Enum::OrderPriority prio = Enum::OrderPriority::Patrol,
+    bool queue = false) noexcept {
+    CHero me = Me();
+    if (!me || !me.IsAlive() || !target || !target.IsAlive()) return false;
+    me.Attack(target, prio, queue);
+    return true;
+}
+
+inline bool Hold(Enum::OrderPriority prio = Enum::OrderPriority::Hold, bool queue = false) noexcept {
+    CHero me = Me();
+    if (!me || !me.IsAlive()) return false;
+    me.HoldPosition(prio, queue);
+    return true;
+}
+
+inline bool CastNoTarget(
+    const CAbility& ab,
+    Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
+    bool queue = false) noexcept {
+    if (!ab || !ab.IsReady()) return false;
+    ab.CastNoTarget(prio, queue);
+    return true;
+}
+
+inline bool CastPosition(
+    const CAbility& ab,
+    Vector pos,
+    Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
+    bool queue = false) noexcept {
+    if (!ab || !ab.IsReady()) return false;
+    ab.CastPosition(pos, prio, queue);
+    return true;
+}
+
+inline bool CastTarget(
+    const CAbility& ab,
+    const CNPC& target,
+    Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
+    bool queue = false) noexcept {
+    if (!ab || !ab.IsReady() || !target) return false;
+    ab.CastTarget(target, prio, queue);
+    return true;
+}
+
+inline bool CastSmart(
+    const CAbility& ab,
+    const CNPC& target,
+    Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
+    bool queue = false) noexcept {
+    if (!ab || !ab.IsReady()) return false;
+    Enum::AbilityBehavior beh = ab.Behavior();
+    if (beh == Enum::AbilityBehavior::None) {
+        if (const auto* spec = db::FindAbility(static_cast<AbilityId>(ab.NameHash()))) {
+            beh = spec->behavior;
+        }
+    }
+    if (Enum::HasFlag(beh, Enum::AbilityBehavior::UnitTarget) && target) {
+        ab.CastTarget(target, prio, queue);
+        return true;
+    }
+    if (Enum::HasFlag(beh, Enum::AbilityBehavior::Point) && target) {
+        ab.CastPosition(target.GetAbsOrigin(), prio, queue);
+        return true;
+    }
+    if (Enum::HasFlag(beh, Enum::AbilityBehavior::NoTarget)) {
+        ab.CastNoTarget(prio, queue);
+        return true;
+    }
+    return false;
+}
+
+} // namespace Orders
+
+} // namespace dota::ctx

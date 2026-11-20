@@ -1,0 +1,13 @@
+# third_party/internal-sdk/BUCK
+
+# Every header under this package is exported. A fresh dump synced by
+# `just regen` is picked up on the next build without editing this file.
+cxx_library(
+    name = "headers",
+    exported_headers = {
+        "internal-sdk/" + rel: rel
+        for rel in glob(["**/*.hpp"])
+    },
+    header_namespace = "",
+    visibility = ["PUBLIC"],
+)

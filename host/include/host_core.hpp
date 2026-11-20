@@ -1,0 +1,284 @@
+#pragma once
+
+#include "dota/fentanyl.hpp"
+#include <Windows.h>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <mutex>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace host {
+
+struct MockUnit {
+  dota::HeroInfo info{};
+  std::string unit_name;
+  std::string class_name;
+  dota::Hash32 class_hash = 0;
+  bool is_local_hero = false;
+  std::vector<dota::Handle> abilities;
+  std::vector<dota::Handle> items;
+  std::vector<dota::Handle> buffs;
+};
+
+struct MockAction {
+  dota::ActionInfo info{};
+  std::string name;
+  std::string class_name;
+  int32_t charges = 0;
+  int32_t cost = 0;
+  bool is_item = false;
+  std::unordered_map<dota::Hash32, float> special_values;
+};
+
+struct MockBuff {
+  dota::Handle id{};
+  dota::Handle parent{};
+  std::string name;
+  dota::Hash32 name_hash = 0;
+  float duration = 0.0f;
+  float die_time = 0.0f;
+  int32_t stacks = 0;
+  bool is_debuff = false;
+  dota::Handle caster{};
+  dota::Handle ability{};
+};
+
+struct MockInputState {
+  dota::Vec2 cursor_screen{};
+  dota::Vec3 cursor_world{};
+  dota::Handle under_cursor{};
+  std::unordered_map<uint32_t, bool> keys_down;
+  std::unordered_map<uint32_t, bool> prev_keys_down;
+  std::unordered_map<uint32_t, bool> pressed_this_tick;
+};
+
+struct MockWorldState {
+  std::mutex mtx;
+  bool enabled = false;
+  bool in_game = false;
+  float game_time = 0.0f;
+  float dota_time = 0.0f;
+  int32_t game_state = 0;
+  int32_t game_mode = 0;
+  bool is_daytime = true;
+  bool game_paused = false;
+  bool input_captured = false;
+  bool is_nightstalker_night = false;
+  float time_of_day = 0.5f;
+  std::array<float, 15> glyph_cooldown_until{};
+  std::array<float, 15> scan_cooldown_until{};
+  std::array<int32_t, 15> scan_charges{};
+  uint64_t next_handle_seq = 1;
+  dota::Handle local_hero{};
+  int32_t local_player_id = 0;
+
+  std::unordered_map<uint64_t, MockUnit> units;
+  std::vector<uint64_t> unit_order;
+  std::unordered_map<uint64_t, MockAction> actions;
+  std::unordered_map<uint64_t, MockBuff> buffs;
+  std::unordered_map<uint64_t,
+                     std::unordered_map<dota::Hash32, std::vector<uint8_t>>>
+      schema_fields;
+
+  std::vector<dota::TreeInfoAbi> trees;
+  std::vector<dota::RuneInfoAbi> runes;
+  std::vector<dota::PhysicalItemInfoAbi> physical_items;
+  std::vector<dota::ThinkerInfoAbi> thinkers;
+  std::vector<dota::WardInfoAbi> wards;
+  std::vector<dota::TrackingProjectileAbi> tracking_projectiles;
+  std::vector<dota::LinearProjectileEventAbi> linear_projectiles;
+  std::vector<dota::AttackEventAbi> attacks;
+  std::vector<dota::TrackingProjectileAbi> pending_tracking_events;
+  std::vector<dota::AttackEventAbi> pending_attack_events;
+
+  std::unordered_map<int32_t, dota::PlayerEconomyAbi> economies;
+  std::unordered_map<int32_t, std::vector<dota::Hash32>> quick_buy;
+  std::unordered_map<dota::Hash32, int32_t> item_costs;
+  std::unordered_map<dota::Hash32, std::array<int32_t, 15>> item_stock;
+
+  MockInputState input{};
+  dota::CameraStateAbi camera{};
+  std::unordered_map<dota::Hash32, float> cvar_floats;
+  std::unordered_map<dota::Hash32, int32_t> cvar_ints;
+  std::unordered_map<dota::Hash32, std::string> cvar_strings;
+  std::unordered_map<dota::Hash32, dota::Rect> panorama_panels;
+  std::unordered_map<dota::Hash32, bool> panorama_visible;
+  std::vector<dota::OrderEvent> recorded_orders;
+};
+
+extern MockWorldState g_Mock;
+
+void MockReset();
+void MockSetTime(float game_time, float dota_time, int32_t game_state,
+                 bool is_daytime);
+uint64_t MockSpawnUnit(const dota::HeroInfo *info, const char *unit_name,
+                       const char *class_name, bool is_local_hero);
+void MockDestroyEntity(uint64_t handle_raw);
+uint64_t MockAddAction(uint64_t owner_raw, const dota::ActionInfo *info,
+                       const char *ability_name, int32_t charges, int32_t cost);
+void MockSetSpecialValue(uint64_t action_raw, uint32_t key_hash, float value);
+void MockSetSchemaField(uint64_t target_raw, uint32_t field_hash,
+                        const void *bytes, size_t size);
+uint64_t MockAddBuff(uint64_t parent_raw, const char *buff_name, float duration,
+                     float die_time, int32_t stacks, bool is_debuff,
+                     uint64_t caster_raw, uint64_t ability_raw);
+void MockAddTree(const dota::TreeInfoAbi *info);
+void MockAddRune(const dota::RuneInfoAbi *info);
+void MockAddPhysicalItem(const dota::PhysicalItemInfoAbi *info);
+void MockAddThinker(const dota::ThinkerInfoAbi *info);
+void MockAddWard(const dota::WardInfoAbi *info);
+void MockAddTrackingProjectile(const dota::TrackingProjectileAbi *info);
+void MockAddAttack(const dota::AttackEventAbi *info);
+void MockSetPlayerEconomy(const dota::PlayerEconomyAbi *info);
+void MockSetInput(dota::Vec2 screen_pos, dota::Vec3 world_pos,
+                  uint64_t under_cursor_raw, uint32_t down_vk);
+void MockSetConVarFloat(uint32_t cvar_hash, float val);
+size_t MockPopOrders(dota::OrderEvent *out_orders, size_t max_count);
+void MockUpdateUnit(uint64_t handle_raw, const dota::HeroInfo *info);
+void MockSetActionCooldown(uint64_t action_raw, float cd_rem, float cd_max);
+void SetDllDetachState(bool in_detach, bool process_terminating) noexcept;
+uint64_t GetRenderCallCount() noexcept;
+void ResetRenderTelemetry() noexcept;
+uint64_t GetMainTickJobDrainCount() noexcept;
+
+struct EventSubscription {
+  uint64_t id = 0;
+  dota::TopicId topic = 0;
+  dota::EventCallback cb = nullptr;
+  void *ctx = nullptr;
+  int32_t priority = 0;
+};
+
+class EventBus {
+  std::mutex mtx_;
+  uint64_t next_id_ = 1;
+  std::vector<EventSubscription> subs_;
+
+public:
+  uint64_t Subscribe(dota::TopicId topic, dota::EventCallback cb, void *ctx,
+                     int32_t priority);
+  void Unsubscribe(uint64_t sub_id);
+  dota::Enum::Flow Publish(dota::TopicId topic, const void *payload,
+                           size_t payload_size);
+  void Clear();
+};
+
+class CoffLoader {
+public:
+  struct LoadedCoff {
+    HANDLE heap = nullptr;
+    void *image_base = nullptr;
+    size_t image_size = 0;
+    dota::PluginCallbacks callbacks{};
+    std::string path;
+  };
+
+  static bool Load(const std::wstring &path,
+                   const dota::detail::CoreApiTable *api, LoadedCoff &out);
+  static void Unload(LoadedCoff &mod);
+};
+
+class ModuleManager {
+  struct LoadedDll {
+    HMODULE hmod = nullptr;
+    dota::PluginCallbacks callbacks{};
+    std::wstring original_path;
+    std::wstring shadow_path;
+  };
+
+  std::mutex mtx_;
+  std::vector<CoffLoader::LoadedCoff> coff_modules_;
+  std::vector<LoadedDll> dll_modules_;
+
+public:
+  bool LoadPlugin(const std::wstring &path);
+  void UnloadAll();
+};
+
+class SchemaBridge {
+public:
+  void Initialize();
+  void Shutdown();
+  void BeginTick(uint32_t tick_count, float frame_dt = 0.0f);
+};
+
+EventBus &GetEventBus();
+ModuleManager &GetModuleManager();
+SchemaBridge &GetSchemaBridge();
+
+} // namespace host
+
+namespace host_impl {
+
+const dota::detail::CoreApiTable *GetHostApiTable() noexcept;
+
+} // namespace host_impl
+
+#ifdef DOTA_HOST_BUILD
+#define FENTANYL_HOST_API __declspec(dllexport)
+#else
+#define FENTANYL_HOST_API __declspec(dllimport)
+#endif
+
+extern "C" {
+
+FENTANYL_HOST_API const dota::detail::CoreApiTable *FentanylGetApiTable();
+FENTANYL_HOST_API bool FentanylLoadPlugin(const wchar_t *path);
+FENTANYL_HOST_API void FentanylUnloadAll();
+FENTANYL_HOST_API void FentanylShutdownHost();
+FENTANYL_HOST_API void FentanylTick(uint32_t tick_count, float dt);
+FENTANYL_HOST_API void FentanylDraw();
+FENTANYL_HOST_API uint64_t FentanylGetRenderCallCount();
+FENTANYL_HOST_API void FentanylResetRenderTelemetry();
+FENTANYL_HOST_API uint64_t FentanylGetMainTickJobDrainCount();
+
+FENTANYL_HOST_API void FentanylMockReset();
+FENTANYL_HOST_API void FentanylMockSetTime(float game_time, float dota_time,
+                                           int32_t game_state, bool is_daytime);
+FENTANYL_HOST_API uint64_t FentanylMockSpawnUnit(const dota::HeroInfo *info,
+                                                 const char *unit_name,
+                                                 const char *class_name,
+                                                 bool is_local_hero);
+FENTANYL_HOST_API void FentanylMockDestroyEntity(uint64_t handle_raw);
+FENTANYL_HOST_API uint64_t FentanylMockAddAction(uint64_t owner_raw,
+                                                 const dota::ActionInfo *info,
+                                                 const char *ability_name,
+                                                 int32_t charges, int32_t cost);
+FENTANYL_HOST_API void FentanylMockSetSpecialValue(uint64_t action_raw,
+                                                   uint32_t key_hash,
+                                                   float value);
+FENTANYL_HOST_API void FentanylMockSetSchemaField(uint64_t target_raw,
+                                                  uint32_t field_hash,
+                                                  const void *bytes,
+                                                  size_t size);
+FENTANYL_HOST_API uint64_t FentanylMockAddBuff(
+    uint64_t parent_raw, const char *buff_name, float duration, float die_time,
+    int32_t stacks, bool is_debuff, uint64_t caster_raw, uint64_t ability_raw);
+FENTANYL_HOST_API void FentanylMockAddTree(const dota::TreeInfoAbi *info);
+FENTANYL_HOST_API void FentanylMockAddRune(const dota::RuneInfoAbi *info);
+FENTANYL_HOST_API void
+FentanylMockAddPhysicalItem(const dota::PhysicalItemInfoAbi *info);
+FENTANYL_HOST_API void FentanylMockAddThinker(const dota::ThinkerInfoAbi *info);
+FENTANYL_HOST_API void FentanylMockAddWard(const dota::WardInfoAbi *info);
+FENTANYL_HOST_API void
+FentanylMockAddTrackingProjectile(const dota::TrackingProjectileAbi *info);
+FENTANYL_HOST_API void FentanylMockAddAttack(const dota::AttackEventAbi *info);
+FENTANYL_HOST_API void
+FentanylMockSetPlayerEconomy(const dota::PlayerEconomyAbi *info);
+FENTANYL_HOST_API void FentanylMockSetInput(dota::Vec2 screen_pos,
+                                            dota::Vec3 world_pos,
+                                            uint64_t under_cursor_raw,
+                                            uint32_t down_vk);
+FENTANYL_HOST_API void FentanylMockSetConVarFloat(uint32_t cvar_hash,
+                                                  float val);
+FENTANYL_HOST_API size_t FentanylMockPopOrders(dota::OrderEvent *out_orders,
+                                               size_t max_count);
+FENTANYL_HOST_API void FentanylMockUpdateUnit(uint64_t handle_raw,
+                                              const dota::HeroInfo *info);
+FENTANYL_HOST_API void
+FentanylMockSetActionCooldown(uint64_t action_raw, float cd_rem, float cd_max);
+
+} // extern "C"

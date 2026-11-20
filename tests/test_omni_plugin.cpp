@@ -1,0 +1,266 @@
+#include <dota/dota.hpp>
+
+using namespace dota;
+using namespace dota::literals;
+
+namespace {
+
+struct DummyClientPacket {
+    static constexpr uint32_t kMsgId = 0x54455354u;
+    uint32_t seq   = 0;
+    int32_t  value = 0;
+};
+
+struct TestPluginTuning {
+    static constexpr Distance kScanRadius     = 1400_u;
+    static constexpr Distance kRingRadius     = 220_u;
+    static constexpr Vec2     kHudPos         = {20.0f, 40.0f};
+    static constexpr Vec2     kRingHudPos     = {32.0f, 72.0f};
+    static constexpr float    kHudFontSize    = 14.0f;
+    static constexpr float    kRingHudRadius  = 10.0f;
+    static constexpr float    kArcHudRadius   = 14.0f;
+};
+
+struct OmniReloadStats {
+    uint32_t reload_count = 0;
+    uint32_t total_ticks  = 0;
+    size_t   last_nearby  = 0;
+};
+
+using TargetAdvice = fn::Variant<CNPC, WorldPos, int32_t>;
+
+inline fn::Result<TargetAdvice, const char*> EvaluatePhase2Target(
+    CHero me,
+    fn::Option<CNPC> target_opt,
+    size_t nearby_count) noexcept {
+    CNPC tgt = co_await target_opt;
+    if (nearby_count == 0u) {
+        co_return TargetAdvice{int32_t{-1}};
+    }
+    if (tgt.HasLinkensProtected()) {
+        if (auto popper = me.BestLinkensPopper(tgt); popper.HasValue()) {
+            co_return TargetAdvice{tgt};
+        }
+    }
+    if (tgt.IsInRange(me, me.AttackRange())) {
+        co_return TargetAdvice{tgt};
+    }
+    co_return TargetAdvice{WorldPos{tgt.Pos()}};
+}
+
+} // namespace
+
+class TestOmniPlugin {
+    CMenuTab    tab_      = Menu::Create("General", "Testing", "Omni Verification").Icon(ui::Icon::Cog);
+    CMenuGroup  grp_      = tab_.Create("Core").CreateGroup("Controls");
+    CMenuSwitch enabled_  = grp_.Switch("Enable Test Omni", true, ui::Icon::Check);
+
+    dota::HotState<OmniReloadStats> reload_stats_{"TestOmniPlugin/ReloadStats"};
+    fn::Vec<uint64_t, 2> observed_entities_{};
+    uint32_t             menu_cb_hits_       = 0;
+    uint32_t             projectile_hits_    = 0;
+    uint32_t             intercept_hits_     = 0;
+    uint32_t             ticks_executed_     = 0;
+    uint64_t             net_intercept_id_   = 0;
+    float                last_pred_hp_       = 0.0f;
+    bool                 last_los_           = false;
+    bool                 last_tower_aggro_   = false;
+    bool                 last_can_purchase_  = false;
+    bool                 last_courier_fly_   = false;
+    Vec3                 last_hero_pos_{};
+    Handle               last_combat_target_{};
+    WorldPos             last_advice_pos_{};
+    int32_t              last_advice_code_   = 0;
+
+public:
+    bool OnLoad() {
+        ++reload_stats_->reload_count;
+        enabled_.SetCallback([this]() noexcept { ++menu_cb_hits_; }, true);
+        net_intercept_id_ = dota::net::InterceptSend<DummyClientPacket>(
+            [this](DummyClientPacket& pkt) noexcept -> dota::net::PacketAction {
+                ++intercept_hits_;
+                pkt.value += 1;
+                return dota::net::PacketAction::Pass;
+            });
+        return net_intercept_id_ != 0ULL;
+    }
+
+    void OnUnload() {
+        observed_entities_.Clear();
+    }
+
+    void OnEntityCreate(CEntity ent) {
+        if (ent && observed_entities_.Size() < 16u) {
+            observed_entities_.Push(ent.HandleRaw());
+        }
+    }
+
+    void OnTrackingProjectile(const dota::TrackingProjectile& proj) {
+        if (proj.IsValid()) {
+            ++projectile_hits_;
+            (void)proj.EstimatedDamage();
+        }
+    }
+
+    void OnUpdate() {
+        if (!enabled_.Get()) return;
+
+        CHero me = World::LocalHero();
+        if (!me || !me.IsAlive()) return;
+        ++ticks_executed_;
+
+        fn::Defer tick_guard([this, me]() noexcept {
+            ++reload_stats_->total_ticks;
+            last_hero_pos_ = me.Pos();
+        });
+
+        dota::ScratchScope tick_scratch;
+        const size_t nearby_count = dota::simd::CountInRadius2D(
+            World::SoA(), me.Pos(), TestPluginTuning::kScanRadius);
+        reload_stats_->last_nearby = nearby_count;
+        auto* scratch_probe = tick_scratch.Alloc<uint32_t>(4);
+        if (scratch_probe) {
+            scratch_probe[0] = static_cast<uint32_t>(nearby_count);
+        }
+
+        if (auto self_seen = dota::awareness::LastSeen(me); self_seen.HasValue()) {
+            (void)self_seen->TimeSinceSeen();
+        }
+
+        // Exercise tiny local fn::Vec on QuotaHeap to verify clean scope-exit free
+        {
+            fn::Vec<float, 2> scratch_scores;
+            scratch_scores.Push(30.0f);
+            scratch_scores.Push(10.0f);
+            scratch_scores.Push(20.0f);
+            scratch_scores.SortBy([](float x) noexcept { return x; });
+            (void)scratch_scores.SumBy([](float x) noexcept { return x; });
+        }
+
+        // Player economy, buyback, shop, courier, and team actions
+        CPlayer local_player = Players::Local();
+        if (local_player.IsValid()) {
+            (void)local_player.TotalGold();
+            (void)local_player.BuybackSurplus();
+            (void)local_player.CanBuyback();
+        }
+        last_can_purchase_ = Shop::CanPurchase(ItemId::Bottle, me);
+
+        if (CCourier courier = Couriers::Local(); courier) {
+            (void)courier.State();
+            last_courier_fly_ = courier.IsFlying();
+        }
+
+        (void)TeamActions::GlyphCooldown();
+        (void)TeamActions::CanUseGlyph();
+        (void)TeamActions::ScanCharges();
+
+        // World runes & trees + input & line of sight
+        auto closest_rune = World::Runes().InRadiusOf(me, TestPluginTuning::kScanRadius).ClosestTo(me);
+        auto closest_tree = World::Trees().InRadiusOf(me, TestPluginTuning::kScanRadius).ClosestTo(me);
+        if (closest_tree) {
+            (void)closest_tree->IsStanding();
+            (void)closest_tree->DistanceTo(me);
+        }
+
+        WorldPos cursor_pos = Input::CursorWorldPos();
+        last_los_           = Trace::HasLineOfSight(me.Pos(), cursor_pos, false);
+        last_tower_aggro_   = Aggro::IsTargetedByTower(me);
+
+        // Pick enemy target (dota::combat preferred, fallback creep)
+        fn::Option<CNPC> target_opt{};
+        if (auto enemy_hero = dota::combat::SelectTarget(me, TestPluginTuning::kScanRadius)) {
+            target_opt = CNPC(enemy_hero->Id());
+            if (auto popper = me.BestLinkensPopper(*enemy_hero); popper.HasValue() && enemy_hero->HasLinkensProtected()) {
+                (void)dota::combat::TryPopLinkens(me, *enemy_hero);
+            }
+        } else if (auto enemy_creep = World::Creeps().EnemiesOf(me).Alive().InRadiusOf(me, TestPluginTuning::kScanRadius).ClosestTo(me)) {
+            target_opt = *enemy_creep;
+        }
+
+        if (auto eval = EvaluatePhase2Target(me, target_opt, nearby_count); eval.IsOk()) {
+            fn::Match(
+                eval.Value(),
+                [this](const CNPC& u) noexcept { last_combat_target_ = u.Id(); },
+                [this](const WorldPos& wp) noexcept { last_advice_pos_ = wp; },
+                [this](int32_t code) noexcept { last_advice_code_ = code; });
+        }
+
+        if (target_opt) {
+            last_pred_hp_ = HealthPrediction::PredictHP(*target_opt, me.AttackLandingTime(*target_opt));
+        }
+
+        // Deterministic Order 1: PickUpRune
+        if (closest_rune) {
+            closest_rune->PickUp(me);
+        }
+
+        // Deterministic Order 2: BlinkTowards
+        if (auto blink = me.Item<items::BlinkDagger>(); blink && blink->CanCast()) {
+            WorldPos blink_dest = target_opt ? WorldPos(target_opt->Pos()) : cursor_pos;
+            blink->BlinkTowards(blink_dest);
+        }
+
+        // Typed abilities + SpecialKey strong-unit getters + behavioral cast
+        if (target_opt) {
+            auto lina = me.As<heroes::Lina>();
+            abilities::LinaLightStrikeArray lsa = lina
+                                                      ? lina->LightStrikeArray()
+                                                      : me.GetAbility<abilities::LinaLightStrikeArray>();
+            if (lsa) {
+                Distance aoe = lsa.LightStrikeArrayAoe();
+                Damage   dmg = lsa.LightStrikeArrayDamage();
+                Duration stn = lsa.LightStrikeArrayStunDuration();
+                if (aoe.IsPositive() && dmg.IsPositive() && stn.IsPositive() && lsa.CanCastAt(target_opt->Pos())) {
+                    lsa.CastAt(target_opt->Pos());
+                }
+            }
+
+            abilities::LinaLagunaBlade laguna = lina
+                                                    ? lina->LagunaBlade()
+                                                    : me.GetAbility<abilities::LinaLagunaBlade>();
+            if (laguna) {
+                Damage   ldmg = laguna.Special_Damage();
+                Duration dly  = laguna.DamageDelay();
+                (void)dly;
+                if (ldmg.IsPositive() && laguna.CanCastOn(*target_opt)) {
+                    laguna.CastOn(*target_opt);
+                }
+            }
+
+            // Deterministic Order 3: AttackTarget
+            if (me.CanAttack() && last_pred_hp_ >= 0.0f) {
+                me.AttackTarget(*target_opt, Enum::OrderPriority::ComboCast);
+            }
+        }
+    }
+
+    void OnDraw() {
+        if (!enabled_.Get()) return;
+        CHero me = World::LocalHero();
+        if (!me || !me.IsAlive()) return;
+
+        Draw::Circle3D(me.Pos(), TestPluginTuning::kRingRadius, Color::Cyan(), 2.0f);
+        Render::ProgressRing(
+            TestPluginTuning::kRingHudPos,
+            TestPluginTuning::kRingHudRadius,
+            me.HealthPct(),
+            Color::Green());
+        Render::Arc2D(
+            TestPluginTuning::kRingHudPos,
+            TestPluginTuning::kArcHudRadius,
+            0.0f,
+            180.0f,
+            Color::Cyan(),
+            2.0f);
+        fn::StrBuf<128> hud;
+        hud << "TestOmni ticks=" << ticks_executed_
+            << " ents=" << observed_entities_.Size()
+            << " proj=" << projectile_hits_
+            << " cb=" << menu_cb_hits_
+            << " rel=" << reload_stats_->reload_count;
+        Draw::Text(TestPluginTuning::kHudPos, hud.View(), Color::White(), TestPluginTuning::kHudFontSize);
+    }
+};
+
+DOTA_SCRIPT(TestOmniPlugin)

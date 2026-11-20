@@ -1,0 +1,1673 @@
+#pragma once
+
+#include "dota/async.hpp"
+#include "dota/detail/runtime_bind.hpp"
+#include "dota/monitors.hpp"
+#include "dota/net.hpp"
+#include "dota/prediction.hpp"
+#include "dota/services.hpp"
+
+#include <initializer_list>
+#include <ranges>
+#include <type_traits>
+
+namespace dota::ui::Icon {
+
+inline constexpr std::string_view Cog = "\uf6b6";
+inline constexpr std::string_view Check = "\uf00c";
+inline constexpr std::string_view RadiusRing = "\uf1ce";
+inline constexpr std::string_view Palette = "\uf53f";
+inline constexpr std::string_view Eye = "\uf06e";
+inline constexpr std::string_view Bell = "\uf0f3";
+inline constexpr std::string_view PhaseBoots =
+    "panorama/images/items/phase_boots_png.vtex_c";
+
+} // namespace dota::ui::Icon
+
+namespace dota {
+
+namespace detail {
+
+struct MenuCallbackNode {
+  uint64_t widget_id = 0;
+  MenuCallbackNode *next = nullptr;
+  void (*destroy)(MenuCallbackNode *) noexcept = nullptr;
+};
+
+template <typename DecayFn> struct MenuCallbackHolder : MenuCallbackNode {
+  DecayFn fn;
+
+  template <typename Fn>
+  MenuCallbackHolder(uint64_t wid, Fn &&f) noexcept(
+      std::is_nothrow_constructible_v<DecayFn, Fn &&>)
+      : MenuCallbackNode{wid, nullptr, &Destroy}, fn(std::forward<Fn>(f)) {}
+
+  static void Thunk(void *p) { static_cast<MenuCallbackHolder *>(p)->fn(); }
+  static void Destroy(MenuCallbackNode *n) noexcept {
+    delete static_cast<MenuCallbackHolder *>(n);
+  }
+};
+
+inline MenuCallbackNode *g_MenuCallbacks = nullptr;
+
+struct PluginSubscriptionRegistry {
+  static constexpr size_t kMaxHookSubscriptions = 128;
+  static constexpr size_t kMaxStatelessMenuWidgets = 256;
+
+  std::array<uint64_t, kMaxHookSubscriptions> hook_ids{};
+  size_t hook_count = 0;
+  std::array<uint64_t, kMaxStatelessMenuWidgets> stateless_widget_ids{};
+  size_t stateless_widget_count = 0;
+
+  void TrackHook(uint64_t sub_id) noexcept {
+    if (sub_id == 0ULL)
+      return;
+    for (size_t i = 0; i < hook_count; ++i) {
+      if (hook_ids[i] == sub_id)
+        return;
+    }
+    if (hook_count < kMaxHookSubscriptions) {
+      hook_ids[hook_count++] = sub_id;
+    }
+  }
+
+  void TrackStatelessWidget(uint64_t widget_id) noexcept {
+    if (widget_id == 0ULL)
+      return;
+    for (size_t i = 0; i < stateless_widget_count; ++i) {
+      if (stateless_widget_ids[i] == widget_id)
+        return;
+    }
+    if (stateless_widget_count < kMaxStatelessMenuWidgets) {
+      stateless_widget_ids[stateless_widget_count++] = widget_id;
+    }
+  }
+
+  void UntrackStatelessWidget(uint64_t widget_id) noexcept {
+    for (size_t i = 0; i < stateless_widget_count; ++i) {
+      if (stateless_widget_ids[i] == widget_id) {
+        stateless_widget_ids[i] =
+            stateless_widget_ids[--stateless_widget_count];
+        stateless_widget_ids[stateless_widget_count] = 0ULL;
+        return;
+      }
+    }
+  }
+};
+
+inline PluginSubscriptionRegistry g_PluginSubscriptions{};
+
+inline uint64_t SubscribeTrackedHook(TopicId topic, EventCallback cb, void *ctx,
+                                     int32_t priority) noexcept {
+  if (!g_Api || !g_Api->Hook_Subscribe)
+    return 0ULL;
+  const uint64_t id = g_Api->Hook_Subscribe(topic, cb, ctx, priority);
+  g_PluginSubscriptions.TrackHook(id);
+  return id;
+}
+
+inline void CleanupPluginHooks() noexcept {
+  for (size_t i = 0; i < g_PluginSubscriptions.hook_count; ++i) {
+    const uint64_t id = g_PluginSubscriptions.hook_ids[i];
+    if (id != 0ULL && g_Api && g_Api->Hook_Unsubscribe) {
+      g_Api->Hook_Unsubscribe(id);
+    }
+    g_PluginSubscriptions.hook_ids[i] = 0ULL;
+  }
+  g_PluginSubscriptions.hook_count = 0;
+}
+
+inline void UnlinkMenuCallback(uint64_t widget_id) noexcept {
+  MenuCallbackNode **cur = &g_MenuCallbacks;
+  while (*cur) {
+    if ((*cur)->widget_id == widget_id) {
+      MenuCallbackNode *dead = *cur;
+      *cur = dead->next;
+      if (dead->destroy)
+        dead->destroy(dead);
+      return;
+    }
+    cur = &((*cur)->next);
+  }
+}
+
+inline void CleanupMenuCallbacks() noexcept {
+  while (g_MenuCallbacks) {
+    MenuCallbackNode *node = g_MenuCallbacks;
+    g_MenuCallbacks = node->next;
+    if (g_Api && g_Api->Menu_SetWidgetCallback && node->widget_id) {
+      g_Api->Menu_SetWidgetCallback(node->widget_id, nullptr, nullptr, false);
+    }
+    if (node->destroy)
+      node->destroy(node);
+  }
+  for (size_t i = 0; i < g_PluginSubscriptions.stateless_widget_count; ++i) {
+    const uint64_t wid = g_PluginSubscriptions.stateless_widget_ids[i];
+    if (wid != 0ULL && g_Api && g_Api->Menu_SetWidgetCallback) {
+      g_Api->Menu_SetWidgetCallback(wid, nullptr, nullptr, false);
+    }
+    g_PluginSubscriptions.stateless_widget_ids[i] = 0ULL;
+  }
+  g_PluginSubscriptions.stateless_widget_count = 0;
+}
+
+template <typename T> struct IsConstSpan : std::false_type {};
+template <typename T, size_t E>
+struct IsConstSpan<std::span<const T, E>> : std::true_type {};
+
+template <typename Fn>
+inline void SetTrackedMenuCallback(uint64_t widget_id, Fn &&cb,
+                                   bool force_call) noexcept {
+  if (!g_Api || !g_Api->Menu_SetWidgetCallback || !widget_id)
+    return;
+  using DecayFn = std::decay_t<Fn>;
+  UnlinkMenuCallback(widget_id);
+  if constexpr (std::is_empty_v<DecayFn> &&
+                std::is_default_constructible_v<DecayFn>) {
+    g_PluginSubscriptions.TrackStatelessWidget(widget_id);
+    g_Api->Menu_SetWidgetCallback(
+        widget_id, [](void *) { DecayFn{}(); }, nullptr, force_call);
+  } else {
+    g_PluginSubscriptions.UntrackStatelessWidget(widget_id);
+    using Holder = MenuCallbackHolder<DecayFn>;
+    auto *h = new Holder(widget_id, std::forward<Fn>(cb));
+    h->next = g_MenuCallbacks;
+    g_MenuCallbacks = h;
+    g_Api->Menu_SetWidgetCallback(widget_id, &Holder::Thunk, h, force_call);
+  }
+}
+
+template <typename IdT, size_t Cap = 64>
+inline size_t PackMenuHashes(std::span<const IdT> ids,
+                             Hash32 (&out_buf)[Cap]) noexcept {
+  const size_t n = ids.size() < Cap ? ids.size() : Cap;
+  for (size_t i = 0; i < n; ++i) {
+    out_buf[i] = static_cast<Hash32>(ids[i]);
+  }
+  return n;
+}
+
+template <typename Derived> class MenuWidgetCommon {
+protected:
+  uint64_t widget_id_ = 0;
+
+public:
+  constexpr MenuWidgetCommon(uint64_t id = 0) noexcept : widget_id_(id) {}
+
+  constexpr uint64_t Id() const noexcept { return widget_id_; }
+
+  Derived &Icon(std::string_view unicode_or_path) noexcept {
+    if (g_Api && g_Api->Menu_SetWidgetMeta && widget_id_) {
+      g_Api->Menu_SetWidgetMeta(widget_id_, 0, unicode_or_path, true);
+    }
+    return static_cast<Derived &>(*this);
+  }
+
+  Derived &ToolTip(std::string_view tip) noexcept {
+    if (g_Api && g_Api->Menu_SetWidgetMeta && widget_id_) {
+      g_Api->Menu_SetWidgetMeta(widget_id_, 1, tip, true);
+    }
+    return static_cast<Derived &>(*this);
+  }
+
+  void Disabled(bool state) noexcept {
+    if (g_Api && g_Api->Menu_SetWidgetMeta && widget_id_) {
+      g_Api->Menu_SetWidgetMeta(widget_id_, 2, {}, state);
+    }
+  }
+
+  void Visible(bool state) noexcept {
+    if (g_Api && g_Api->Menu_SetWidgetMeta && widget_id_) {
+      g_Api->Menu_SetWidgetMeta(widget_id_, 3, {}, state);
+    }
+  }
+
+  template <typename Fn>
+  void SetCallback(Fn &&cb, bool force_call = false) noexcept {
+    SetTrackedMenuCallback(widget_id_, std::forward<Fn>(cb), force_call);
+  }
+};
+
+} // namespace detail
+
+namespace Topic {
+
+inline constexpr TopicId OnUpdate = Hash64Str("OnUpdate");
+inline constexpr TopicId OnDraw = Hash64Str("OnDraw");
+inline constexpr TopicId OnModifierCreate = Hash64Str("OnModifierCreate");
+inline constexpr TopicId OnModifierDestroy = Hash64Str("OnModifierDestroy");
+inline constexpr TopicId OnParticleCreate = Hash64Str("OnParticleCreate");
+inline constexpr TopicId OnPrepareUnitOrders = Hash64Str("OnPrepareUnitOrders");
+inline constexpr TopicId OnOrderIntercept = Hash64Str("OnOrderIntercept");
+inline constexpr TopicId OnPrepareStructuredOrder =
+    Hash64Str("OnPrepareStructuredOrder");
+inline constexpr TopicId OnTeleportChanged = Hash64Str("OnTeleportChanged");
+inline constexpr TopicId OnRoshanChanged = Hash64Str("OnRoshanChanged");
+inline constexpr TopicId OnFocusFire = Hash64Str("OnFocusFire");
+inline constexpr TopicId OnFoWCampActivity = Hash64Str("OnFoWCampActivity");
+inline constexpr TopicId OnLinearProjectileCreate =
+    Hash64Str("OnLinearProjectileCreate");
+inline constexpr TopicId OnLinearProjectileDestroy =
+    Hash64Str("OnLinearProjectileDestroy");
+inline constexpr TopicId OnTrackingProjectile =
+    Hash64Str("OnTrackingProjectile");
+inline constexpr TopicId OnAttackStart = Hash64Str("OnAttackStart");
+inline constexpr TopicId OnEntityCreate = Hash64Str("OnEntityCreate");
+inline constexpr TopicId OnEntityDestroy = Hash64Str("OnEntityDestroy");
+inline constexpr TopicId OnGameSound = Hash64Str("OnGameSound");
+inline constexpr TopicId OnGameStateChange = Hash64Str("OnGameStateChange");
+inline constexpr TopicId OnFrame = Hash64Str("OnFrame");
+inline constexpr TopicId OnUpdateEx = Hash64Str("OnUpdateEx");
+inline constexpr TopicId OnNpcSpawned = Hash64Str("OnNpcSpawned");
+inline constexpr TopicId OnNpcDying = Hash64Str("OnNpcDying");
+inline constexpr TopicId OnSetDormant = Hash64Str("OnSetDormant");
+inline constexpr TopicId OnUnitAnimation = Hash64Str("OnUnitAnimation");
+inline constexpr TopicId OnUnitAnimationEnd = Hash64Str("OnUnitAnimationEnd");
+inline constexpr TopicId OnUnitAddGesture = Hash64Str("OnUnitAddGesture");
+inline constexpr TopicId OnModifierUpdate = Hash64Str("OnModifierUpdate");
+inline constexpr TopicId OnEntityHurt = Hash64Str("OnEntityHurt");
+inline constexpr TopicId OnEntityKilled = Hash64Str("OnEntityKilled");
+inline constexpr TopicId OnParticleUpdate = Hash64Str("OnParticleUpdate");
+inline constexpr TopicId OnParticleDestroy = Hash64Str("OnParticleDestroy");
+inline constexpr TopicId OnKeyEvent = Hash64Str("OnKeyEvent");
+inline constexpr TopicId OnGameEnd = Hash64Str("OnGameEnd");
+inline constexpr TopicId OnUnitInventoryUpdated =
+    Hash64Str("OnUnitInventoryUpdated");
+inline constexpr TopicId OnChat = Hash64Str("OnChat");
+inline constexpr TopicId OnOverhead = Hash64Str("OnOverhead");
+inline constexpr TopicId OnTextInput = Hash64Str("OnTextInput");
+inline constexpr TopicId OnGameEvent = Hash64Str("OnGameEvent");
+
+} // namespace Topic
+
+// ==================== FLUENT MENU WIDGETS ====================
+
+template <typename ValT>
+class CMenuWidget : public detail::MenuWidgetCommon<CMenuWidget<ValT>> {
+  using Base = detail::MenuWidgetCommon<CMenuWidget<ValT>>;
+  using Base::widget_id_;
+
+public:
+  constexpr CMenuWidget(uint64_t id = 0) noexcept : Base(id) {}
+
+  ValT Get() const noexcept {
+    if (!detail::g_Api || !widget_id_)
+      return ValT{};
+    if constexpr (std::is_same_v<ValT, bool>) {
+      return detail::g_Api->Menu_GetBool(widget_id_);
+    } else if constexpr (std::is_same_v<ValT, int32_t>) {
+      return detail::g_Api->Menu_GetInt(widget_id_);
+    } else if constexpr (std::is_same_v<ValT, float>) {
+      return detail::g_Api->Menu_GetFloat(widget_id_);
+    } else if constexpr (std::is_same_v<ValT, Color>) {
+      return detail::g_Api->Menu_GetColor(widget_id_);
+    } else {
+      return ValT{};
+    }
+  }
+
+  void Set(ValT v) noexcept {
+    if (!detail::g_Api || !widget_id_)
+      return;
+    if constexpr (std::is_same_v<ValT, bool>) {
+      detail::g_Api->Menu_SetBool(widget_id_, v);
+    } else if constexpr (std::is_same_v<ValT, int32_t>) {
+      detail::g_Api->Menu_SetInt(widget_id_, v);
+    } else if constexpr (std::is_same_v<ValT, float>) {
+      detail::g_Api->Menu_SetFloat(widget_id_, v);
+    } else if constexpr (std::is_same_v<ValT, Color>) {
+      detail::g_Api->Menu_SetColor(widget_id_, v);
+    }
+  }
+
+  operator ValT() const noexcept { return Get(); }
+};
+
+using CMenuSwitch = CMenuWidget<bool>;
+using CMenuSliderInt = CMenuWidget<int32_t>;
+using CMenuSliderFloat = CMenuWidget<float>;
+using CMenuColorPicker = CMenuWidget<Color>;
+
+template <typename EnumT = int32_t>
+class CMenuCombo : public detail::MenuWidgetCommon<CMenuCombo<EnumT>> {
+  static_assert(std::is_enum_v<EnumT> || std::is_integral_v<EnumT>,
+                "CMenuCombo requires enum or integral type");
+  using Base = detail::MenuWidgetCommon<CMenuCombo<EnumT>>;
+  using Base::widget_id_;
+
+public:
+  constexpr CMenuCombo(uint64_t id = 0) noexcept : Base(id) {}
+
+  EnumT Get() const noexcept {
+    if (!detail::g_Api || !detail::g_Api->Menu_GetInt || !widget_id_)
+      return EnumT{};
+    return static_cast<EnumT>(detail::g_Api->Menu_GetInt(widget_id_));
+  }
+
+  void Set(EnumT v) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Menu_SetInt || !widget_id_)
+      return;
+    detail::g_Api->Menu_SetInt(widget_id_, static_cast<int32_t>(v));
+  }
+
+  operator EnumT() const noexcept { return Get(); }
+};
+
+template <typename IdT = uint32_t>
+class CMenuMultiSelect
+    : public detail::MenuWidgetCommon<CMenuMultiSelect<IdT>> {
+  using Base = detail::MenuWidgetCommon<CMenuMultiSelect<IdT>>;
+  using Base::widget_id_;
+
+  std::array<IdT, 64> item_ids_{};
+  size_t count_ = 0;
+
+public:
+  constexpr CMenuMultiSelect(uint64_t id = 0,
+                             std::span<const IdT> item_ids = {}) noexcept
+      : Base(id) {
+    const size_t n = item_ids.size() < 64 ? item_ids.size() : 64;
+    for (size_t i = 0; i < n; ++i) {
+      item_ids_[i] = item_ids[i];
+    }
+    count_ = n;
+  }
+
+  uint64_t Mask() const noexcept {
+    if (!detail::g_Api || !detail::g_Api->Menu_GetMultiSelectMask ||
+        !widget_id_)
+      return 0ULL;
+    return detail::g_Api->Menu_GetMultiSelectMask(widget_id_);
+  }
+
+  void SetMask(uint64_t mask) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Menu_SetMultiSelectMask ||
+        !widget_id_)
+      return;
+    detail::g_Api->Menu_SetMultiSelectMask(widget_id_, mask);
+  }
+
+  bool IsSelectedIndex(size_t idx) const noexcept {
+    if (idx >= count_ || idx >= 64)
+      return false;
+    return (Mask() & (uint64_t{1} << idx)) != 0ULL;
+  }
+
+  bool IsSelected(IdT id) const noexcept {
+    for (size_t i = 0; i < count_; ++i) {
+      if (item_ids_[i] == id) {
+        return (Mask() & (uint64_t{1} << i)) != 0ULL;
+      }
+    }
+    return false;
+  }
+
+  void SetSelectedIndex(size_t idx, bool on) noexcept {
+    if (idx >= count_ || idx >= 64)
+      return;
+    uint64_t m = Mask();
+    const uint64_t bit = uint64_t{1} << idx;
+    m = on ? (m | bit) : (m & ~bit);
+    SetMask(m);
+  }
+
+  void SetSelected(IdT id, bool on) noexcept {
+    for (size_t i = 0; i < count_; ++i) {
+      if (item_ids_[i] == id) {
+        SetSelectedIndex(i, on);
+        return;
+      }
+    }
+  }
+
+  constexpr size_t Count() const noexcept { return count_; }
+  constexpr std::span<const IdT> Items() const noexcept {
+    return {item_ids_.data(), count_};
+  }
+};
+
+template <typename IdT = uint32_t>
+class CMenuPriorityList
+    : public detail::MenuWidgetCommon<CMenuPriorityList<IdT>> {
+  using Base = detail::MenuWidgetCommon<CMenuPriorityList<IdT>>;
+  using Base::widget_id_;
+
+public:
+  constexpr CMenuPriorityList(uint64_t id = 0) noexcept : Base(id) {}
+
+  size_t GetOrder(IdT *out_ids, size_t max_count) const noexcept {
+    if (!out_ids || max_count == 0 || !detail::g_Api ||
+        !detail::g_Api->Menu_GetPriorityOrder || !widget_id_) {
+      return 0;
+    }
+    constexpr size_t kMaxItems = 64;
+    Hash32 raw_buf[kMaxItems]{};
+    const size_t cap = max_count < kMaxItems ? max_count : kMaxItems;
+    size_t n = detail::g_Api->Menu_GetPriorityOrder(widget_id_, raw_buf, cap);
+    if (n > cap)
+      n = cap;
+    for (size_t i = 0; i < n; ++i) {
+      out_ids[i] = static_cast<IdT>(raw_buf[i]);
+    }
+    return n;
+  }
+
+  fn::Vec<IdT, 64> Order() const noexcept {
+    fn::Vec<IdT, 64> out;
+    IdT buf[64]{};
+    const size_t n = GetOrder(buf, 64);
+    for (size_t i = 0; i < n; ++i) {
+      out.Push(buf[i]);
+    }
+    return out;
+  }
+
+  void SetOrder(std::span<const IdT> order) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Menu_SetPriorityOrder || !widget_id_)
+      return;
+    Hash32 raw_buf[64]{};
+    const size_t n = detail::PackMenuHashes<IdT>(order, raw_buf);
+    detail::g_Api->Menu_SetPriorityOrder(widget_id_,
+                                         std::span<const Hash32>(raw_buf, n));
+  }
+
+  void SetOrder(std::initializer_list<IdT> order) noexcept {
+    SetOrder(std::span<const IdT>(order.begin(), order.size()));
+  }
+};
+
+class CMenuText : public detail::MenuWidgetCommon<CMenuText> {
+  using Base = detail::MenuWidgetCommon<CMenuText>;
+
+public:
+  constexpr CMenuText(uint64_t id = 0) noexcept : Base(id) {}
+
+  fn::StrBuf<96> Get() const noexcept {
+    fn::StrBuf<96> out;
+    if (!detail::g_Api || !detail::g_Api->Menu_GetText || !this->Id())
+      return out;
+    char buf[96]{};
+    detail::g_Api->Menu_GetText(this->Id(), buf, sizeof(buf));
+    out.Append(buf);
+    return out;
+  }
+
+  void Set(std::string_view text) noexcept {
+    if (detail::g_Api && detail::g_Api->Menu_SetText && this->Id())
+      detail::g_Api->Menu_SetText(this->Id(), text);
+  }
+
+  bool Matches() const noexcept {
+    return detail::g_Api && detail::g_Api->Menu_WidgetMatches && this->Id() &&
+           detail::g_Api->Menu_WidgetMatches(this->Id());
+  }
+};
+
+class CMenuButton : public detail::MenuWidgetCommon<CMenuButton> {
+  using Base = detail::MenuWidgetCommon<CMenuButton>;
+
+public:
+  constexpr CMenuButton(uint64_t id = 0) noexcept : Base(id) {}
+
+  template <typename Fn> CMenuButton &OnClick(Fn &&cb) noexcept {
+    this->SetCallback(std::forward<Fn>(cb), false);
+    return *this;
+  }
+};
+
+class CMenuGroup {
+  uint64_t group_id_ = 0;
+
+public:
+  constexpr CMenuGroup() noexcept = default;
+  constexpr explicit CMenuGroup(uint64_t id) noexcept : group_id_(id) {}
+
+  CMenuSwitch Switch(std::string_view name, bool def = false,
+                     std::string_view icon = "") noexcept {
+    if (!detail::g_Api || !detail::g_Api->Menu_CreateWidget)
+      return {};
+    uint64_t id = detail::g_Api->Menu_CreateWidget(group_id_, 0, name, &def);
+    CMenuSwitch w(id);
+    if (!icon.empty())
+      w.Icon(icon);
+    return w;
+  }
+
+  CMenuSliderInt Slider(std::string_view name, int32_t min_v, int32_t max_v,
+                        int32_t def) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Menu_CreateWidget)
+      return {};
+    struct {
+      int32_t min_v, max_v, def;
+    } init{min_v, max_v, def};
+    return CMenuSliderInt(
+        detail::g_Api->Menu_CreateWidget(group_id_, 1, name, &init));
+  }
+
+  CMenuSliderFloat Slider(std::string_view name, float min_v, float max_v,
+                          float def) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Menu_CreateWidget)
+      return {};
+    struct {
+      float min_v, max_v, def;
+    } init{min_v, max_v, def};
+    return CMenuSliderFloat(
+        detail::g_Api->Menu_CreateWidget(group_id_, 2, name, &init));
+  }
+
+  CMenuSliderFloat SliderDistance(std::string_view name, Distance min_v,
+                                  Distance max_v, Distance def) noexcept {
+    return Slider(name, min_v.units, max_v.units, def.units);
+  }
+
+  CMenuSliderFloat SliderDuration(std::string_view name, Duration min_v,
+                                  Duration max_v, Duration def) noexcept {
+    return Slider(name, min_v.seconds, max_v.seconds, def.seconds);
+  }
+
+  CMenuColorPicker ColorPicker(std::string_view name, Color def,
+                               std::string_view icon = "") noexcept {
+    if (!detail::g_Api || !detail::g_Api->Menu_CreateWidget)
+      return {};
+    uint64_t id = detail::g_Api->Menu_CreateWidget(group_id_, 3, name, &def);
+    CMenuColorPicker w(id);
+    if (!icon.empty())
+      w.Icon(icon);
+    return w;
+  }
+
+  template <typename EnumT = int32_t>
+  CMenuCombo<EnumT> Combo(std::string_view name,
+                          std::span<const std::string_view> items,
+                          EnumT def = EnumT{}) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Menu_CreateCombo)
+      return {};
+    return CMenuCombo<EnumT>(detail::g_Api->Menu_CreateCombo(
+        group_id_, name, items, static_cast<int32_t>(def)));
+  }
+
+  template <typename EnumT = int32_t>
+  CMenuCombo<EnumT> Combo(std::string_view name,
+                          std::initializer_list<std::string_view> items,
+                          EnumT def = EnumT{}) noexcept {
+    return Combo<EnumT>(
+        name, std::span<const std::string_view>(items.begin(), items.size()),
+        def);
+  }
+
+  template <typename IdT = uint32_t>
+  CMenuMultiSelect<IdT> MultiSelect(std::string_view name,
+                                    std::span<const IdT> item_ids,
+                                    uint64_t default_mask = 0) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Menu_CreateMultiSelect)
+      return {0, item_ids};
+    Hash32 raw_buf[64]{};
+    const size_t n = detail::PackMenuHashes<IdT>(item_ids, raw_buf);
+    const uint64_t id = detail::g_Api->Menu_CreateMultiSelect(
+        group_id_, name, std::span<const Hash32>(raw_buf, n), default_mask);
+    return CMenuMultiSelect<IdT>(id, item_ids);
+  }
+
+  template <typename IdT = uint32_t>
+  CMenuMultiSelect<IdT> MultiSelect(std::string_view name,
+                                    std::initializer_list<IdT> item_ids,
+                                    uint64_t default_mask = 0) noexcept {
+    return MultiSelect<IdT>(
+        name, std::span<const IdT>(item_ids.begin(), item_ids.size()),
+        default_mask);
+  }
+
+  template <typename RangeT>
+    requires(!detail::IsConstSpan<std::remove_cvref_t<RangeT>>::value &&
+             std::ranges::contiguous_range<const RangeT &> &&
+             std::ranges::sized_range<const RangeT &>)
+  auto MultiSelect(std::string_view name, const RangeT &item_ids,
+                   uint64_t default_mask = 0) noexcept {
+    using IdT = std::remove_cv_t<std::ranges::range_value_t<const RangeT &>>;
+    return MultiSelect<IdT>(name,
+                            std::span<const IdT>(std::ranges::data(item_ids),
+                                                 std::ranges::size(item_ids)),
+                            default_mask);
+  }
+
+  template <typename IdT = uint32_t>
+  CMenuPriorityList<IdT>
+  PriorityList(std::string_view name,
+               std::span<const IdT> default_order) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Menu_CreatePriorityList)
+      return {};
+    Hash32 raw_buf[64]{};
+    const size_t n = detail::PackMenuHashes<IdT>(default_order, raw_buf);
+    return CMenuPriorityList<IdT>(detail::g_Api->Menu_CreatePriorityList(
+        group_id_, name, std::span<const Hash32>(raw_buf, n)));
+  }
+
+  template <typename IdT = uint32_t>
+  CMenuPriorityList<IdT>
+  PriorityList(std::string_view name,
+               std::initializer_list<IdT> default_order) noexcept {
+    return PriorityList<IdT>(name, std::span<const IdT>(default_order.begin(),
+                                                        default_order.size()));
+  }
+
+  template <typename RangeT>
+    requires(!detail::IsConstSpan<std::remove_cvref_t<RangeT>>::value &&
+             std::ranges::contiguous_range<const RangeT &> &&
+             std::ranges::sized_range<const RangeT &>)
+  auto PriorityList(std::string_view name,
+                    const RangeT &default_order) noexcept {
+    using IdT = std::remove_cv_t<std::ranges::range_value_t<const RangeT &>>;
+    return PriorityList<IdT>(
+        name, std::span<const IdT>(std::ranges::data(default_order),
+                                   std::ranges::size(default_order)));
+  }
+
+  CMenuText Text(std::string_view name, std::string_view initial = {}) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Menu_CreateText)
+      return {};
+    return CMenuText(detail::g_Api->Menu_CreateText(group_id_, name, initial));
+  }
+
+  void Filter(std::string_view query) noexcept {
+    if (detail::g_Api && detail::g_Api->Menu_SetSearch)
+      detail::g_Api->Menu_SetSearch(group_id_, query);
+  }
+
+  CMenuButton Button(std::string_view name) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Menu_CreateButton)
+      return {};
+    return CMenuButton(detail::g_Api->Menu_CreateButton(group_id_, name));
+  }
+};
+
+class CMenuTab {
+  uint64_t tab_id_ = 0;
+
+public:
+  constexpr CMenuTab() noexcept = default;
+  constexpr explicit CMenuTab(uint64_t id) noexcept : tab_id_(id) {}
+
+  CMenuTab &Icon(std::string_view icon) noexcept {
+    if (detail::g_Api && detail::g_Api->Menu_SetWidgetMeta && tab_id_) {
+      detail::g_Api->Menu_SetWidgetMeta(tab_id_, 0, icon, true);
+    }
+    return *this;
+  }
+
+  CMenuTab Create(std::string_view sub_tab) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Menu_CreateSubTab)
+      return {};
+    return CMenuTab(detail::g_Api->Menu_CreateSubTab(tab_id_, sub_tab));
+  }
+
+  CMenuGroup CreateGroup(std::string_view group_name) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Menu_CreateGroup)
+      return {};
+    return CMenuGroup(detail::g_Api->Menu_CreateGroup(tab_id_, group_name));
+  }
+};
+
+namespace Menu {
+
+inline CMenuTab Create(std::string_view first_tab, std::string_view section,
+                       std::string_view second_tab) noexcept {
+  if (!detail::g_Api || !detail::g_Api->Menu_CreateTab)
+    return {};
+  return CMenuTab(
+      detail::g_Api->Menu_CreateTab(first_tab, section, second_tab));
+}
+
+inline void SetTheme(ThemeSlot slot, Color color) noexcept {
+  if (detail::g_Api && detail::g_Api->Menu_SetThemeColor)
+    detail::g_Api->Menu_SetThemeColor(static_cast<uint8_t>(slot), color);
+}
+
+inline Color Theme(ThemeSlot slot) noexcept {
+  if (!detail::g_Api || !detail::g_Api->Menu_GetThemeColor)
+    return {};
+  return detail::g_Api->Menu_GetThemeColor(static_cast<uint8_t>(slot));
+}
+
+} // namespace Menu
+
+namespace Config {
+
+// Storage key namespace for persisted profiles:
+//   key = Hash(profile) ^ kConfigProfileStorageSalt
+// Keeps the on-disk layout stable and collision-separated from plugin keys.
+inline constexpr Hash32 kConfigProfileStorageSalt = Hash("fenv.config.profile");
+
+constexpr Hash32 StorageKey(std::string_view profile) noexcept {
+  return Hash(profile) ^ kConfigProfileStorageSalt;
+}
+
+inline bool Save(std::string_view profile = "default") noexcept {
+  return (detail::g_Api && detail::g_Api->Config_SaveProfile)
+             ? detail::g_Api->Config_SaveProfile(profile)
+             : false;
+}
+
+inline bool Load(std::string_view profile = "default") noexcept {
+  return (detail::g_Api && detail::g_Api->Config_LoadProfile)
+             ? detail::g_Api->Config_LoadProfile(profile)
+             : false;
+}
+
+inline constexpr Hash32 kConfigKeySalt = Hash("fenv.config.key");
+
+template <typename T>
+inline bool Read(Hash32 key, T &out) noexcept {
+  static_assert(std::is_trivially_copyable_v<T>);
+  return Storage::GetT(key ^ kConfigKeySalt, out);
+}
+
+template <typename T>
+inline bool Write(Hash32 key, const T &value) noexcept {
+  static_assert(std::is_trivially_copyable_v<T>);
+  return Storage::SetT(key ^ kConfigKeySalt, value);
+}
+
+} // namespace Config
+
+namespace UI {
+
+enum class KeyMode : uint8_t { Hold = 0, Toggle = 1 };
+
+template <typename T> class Var {
+  std::string_view path_{};
+  T def_{};
+  T min_{};
+  T max_{};
+  mutable uint64_t id_ = 0;
+
+  void EnsureInit() const noexcept {
+    if (id_ != 0 || !detail::g_Api || !detail::g_Api->Menu_CreateWidget)
+      return;
+    if constexpr (std::is_same_v<T, bool>) {
+      id_ = detail::g_Api->Menu_CreateWidget(0, 0, path_, &def_);
+    } else if constexpr (std::is_same_v<T, int32_t>) {
+      struct {
+        int32_t a, b, c;
+      } init{min_, max_, def_};
+      id_ = detail::g_Api->Menu_CreateWidget(0, 1, path_, &init);
+    } else if constexpr (std::is_same_v<T, float>) {
+      struct {
+        float a, b, c;
+      } init{min_, max_, def_};
+      id_ = detail::g_Api->Menu_CreateWidget(0, 2, path_, &init);
+    }
+  }
+
+public:
+  constexpr Var(std::string_view path, T def, T min_v = T{},
+                T max_v = T{}) noexcept
+      : path_(path), def_(def), min_(min_v), max_(max_v) {}
+
+  T Get() const noexcept {
+    EnsureInit();
+    if (!detail::g_Api || !id_)
+      return def_;
+    if constexpr (std::is_same_v<T, bool>)
+      return detail::g_Api->Menu_GetBool(id_);
+    else if constexpr (std::is_same_v<T, int32_t>)
+      return detail::g_Api->Menu_GetInt(id_);
+    else if constexpr (std::is_same_v<T, float>)
+      return detail::g_Api->Menu_GetFloat(id_);
+    else
+      return def_;
+  }
+
+  operator T() const noexcept { return Get(); }
+};
+
+class KeyBind {
+  std::string_view path_{};
+  int32_t vk_ = 0;
+  KeyMode mode_ = KeyMode::Hold;
+  mutable uint64_t id_ = 0;
+
+  void EnsureInit() const noexcept {
+    if (id_ != 0 || !detail::g_Api || !detail::g_Api->Menu_CreateWidget)
+      return;
+    struct {
+      int32_t vk;
+      uint8_t mode;
+    } init{vk_, static_cast<uint8_t>(mode_)};
+    id_ = detail::g_Api->Menu_CreateWidget(0, 4, path_, &init);
+  }
+
+public:
+  constexpr KeyBind(std::string_view path, int32_t vk = 0,
+                    KeyMode mode = KeyMode::Hold) noexcept
+      : path_(path), vk_(vk), mode_(mode) {}
+  constexpr KeyBind(std::string_view path, Enum::KeyCode kc,
+                    KeyMode mode = KeyMode::Hold) noexcept
+      : path_(path), vk_(static_cast<int32_t>(kc)), mode_(mode) {}
+
+  bool IsActive() const noexcept {
+    EnsureInit();
+    if (!detail::g_Api || !id_)
+      return false;
+    return detail::g_Api->Menu_GetBool(id_);
+  }
+
+  operator bool() const noexcept { return IsActive(); }
+};
+
+} // namespace UI
+
+// ==================== STRICT EVENT PAYLOADS & AUTO-WIRING ====================
+
+struct ParticleCreateEvent {
+  int32_t index = -1;
+  CEntity entity{};
+  CNPC entityForModifiers{};
+  Enum::ParticleAttachment attachType = Enum::ParticleAttachment::AbsOrigin;
+  std::string_view fullName{};
+  std::string_view name{};
+  uint32_t hash = 0;
+};
+
+struct PrepareOrderEvent {
+  Enum::UnitOrder order = Enum::UnitOrder::None;
+  CEntity target{};
+  Vector position{};
+  CAbility ability{};
+  CNPC npc{};
+  bool queue = false;
+  bool showEffects = true;
+};
+
+struct OrderPayload {
+  OrderType type = OrderType::None;
+  CNPC issuer{};
+  CNPC target{};
+  Vector target_pos{};
+  CAbility ability{};
+  bool queue = false;
+};
+
+struct ModifierEventPayload {
+  CNPC parent{};
+  CModifier modifier{};
+};
+
+struct TeleportChangedAbi {
+  TeleportInfoAbi info{};
+  bool started = false;
+};
+
+struct FoWCampActivityAbi {
+  CampInfoAbi camp{};
+  Handle suspected_enemy{};
+  Vec3 last_particle_pos{};
+};
+
+struct PluginCallbacks {
+  uint32_t api_version = detail::kCurrentApiVersion;
+  const char *name = nullptr;
+  void *instance = nullptr;
+  bool (*OnLoad)(void *instance) = nullptr;
+  void (*OnUnload)(void *instance) = nullptr;
+};
+
+class PluginBase {
+public:
+  bool OnLoad() { return true; }
+  void OnUnload() {}
+};
+
+namespace detail {
+
+template <typename ScriptT>
+void AutoWireCallbacks(ScriptT *instance, int32_t priority = 500) noexcept {
+  if (!g_Api || !g_Api->Hook_Subscribe)
+    return;
+
+  if constexpr (requires { instance->OnUpdate(); }) {
+    SubscribeTrackedHook(
+        Topic::OnUpdate,
+        [](void *p, const void *, size_t) -> Enum::Flow {
+          static_cast<ScriptT *>(p)->OnUpdate();
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  } else if constexpr (requires(float dt) { instance->OnUpdate(dt); }) {
+    SubscribeTrackedHook(
+        Topic::OnUpdate,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          float dt = (payload && sz >= sizeof(float))
+                         ? *static_cast<const float *>(payload)
+                         : 0.033f;
+          static_cast<ScriptT *>(p)->OnUpdate(dt);
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires { instance->OnDraw(); }) {
+    SubscribeTrackedHook(
+        Topic::OnDraw,
+        [](void *p, const void *, size_t) -> Enum::Flow {
+          static_cast<ScriptT *>(p)->OnDraw();
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(CEntity e) { instance->OnEntityCreate(e); }) {
+    SubscribeTrackedHook(
+        Topic::OnEntityCreate,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(CEntity)) {
+            static_cast<ScriptT *>(p)->OnEntityCreate(
+                *static_cast<const CEntity *>(payload));
+          } else if (payload && sz >= sizeof(Handle)) {
+            static_cast<ScriptT *>(p)->OnEntityCreate(
+                CEntity(*static_cast<const Handle *>(payload)));
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(CEntity e) { instance->OnEntityDestroy(e); }) {
+    SubscribeTrackedHook(
+        Topic::OnEntityDestroy,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(CEntity)) {
+            static_cast<ScriptT *>(p)->OnEntityDestroy(
+                *static_cast<const CEntity *>(payload));
+          } else if (payload && sz >= sizeof(Handle)) {
+            static_cast<ScriptT *>(p)->OnEntityDestroy(
+                CEntity(*static_cast<const Handle *>(payload)));
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(CNPC e, CModifier m) {
+                  instance->OnModifierCreate(e, m);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnModifierCreate,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(ModifierEventPayload)) {
+            const auto *ev = static_cast<const ModifierEventPayload *>(payload);
+            static_cast<ScriptT *>(p)->OnModifierCreate(ev->parent,
+                                                        ev->modifier);
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(CNPC e, CModifier m) {
+                  instance->OnModifierDestroy(e, m);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnModifierDestroy,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(ModifierEventPayload)) {
+            const auto *ev = static_cast<const ModifierEventPayload *>(payload);
+            static_cast<ScriptT *>(p)->OnModifierDestroy(ev->parent,
+                                                         ev->modifier);
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(const ParticleCreateEvent &d) {
+                  instance->OnParticleCreate(d);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnParticleCreate,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(ParticleCreateEvent)) {
+            static_cast<ScriptT *>(p)->OnParticleCreate(
+                *static_cast<const ParticleCreateEvent *>(payload));
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(PrepareOrderEvent &o) {
+                  { instance->OnPrepareUnitOrders(o) } -> std::same_as<bool>;
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnPrepareUnitOrders,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(PrepareOrderEvent)) {
+            auto *ev = const_cast<PrepareOrderEvent *>(
+                static_cast<const PrepareOrderEvent *>(payload));
+            if (!static_cast<ScriptT *>(p)->OnPrepareUnitOrders(*ev)) {
+              return Enum::Flow::Consume;
+            }
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(InterceptContext<OrderPayload> &ctx) {
+                  instance->OnOrderIntercept(ctx);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnOrderIntercept,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(OrderPayload)) {
+            auto *ev = const_cast<OrderPayload *>(
+                static_cast<const OrderPayload *>(payload));
+            InterceptContext<OrderPayload> ctx(*ev);
+            static_cast<ScriptT *>(p)->OnOrderIntercept(ctx);
+            if (ctx.State() == InterceptFlow::Block)
+              return Enum::Flow::Consume;
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(InterceptContext<net::StructuredOrder> &ctx) {
+                  instance->OnPrepareUnitOrders(ctx);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnPrepareStructuredOrder,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(StructuredOrderAbi)) {
+            auto *abi = const_cast<StructuredOrderAbi *>(
+                static_cast<const StructuredOrderAbi *>(payload));
+            std::array<CNPC, 16> issuer_objs{};
+            size_t icount = abi->issuer_count <= 16 ? abi->issuer_count : 16;
+            for (size_t i = 0; i < icount; ++i)
+              issuer_objs[i] = CNPC(abi->issuers[i]);
+
+            net::StructuredOrder ord{};
+            ord.order = abi->order;
+            ord.issuers = {issuer_objs.data(), icount};
+            ord.target = CEntity(abi->target);
+            ord.position = abi->position;
+            ord.vector_direction = abi->vector_direction;
+            ord.ability = CAbility(abi->ability);
+            ord.forced_input = abi->forced_input;
+            ord.queue = abi->queue;
+            ord.bypass_humanizer = abi->bypass_humanizer;
+
+            InterceptContext<net::StructuredOrder> ctx(ord);
+            using RetT =
+                decltype(static_cast<ScriptT *>(p)->OnPrepareUnitOrders(ctx));
+            InterceptFlow flow = InterceptFlow::Pass;
+            if constexpr (std::is_same_v<RetT, InterceptFlow>) {
+              flow = static_cast<ScriptT *>(p)->OnPrepareUnitOrders(ctx);
+            } else {
+              static_cast<ScriptT *>(p)->OnPrepareUnitOrders(ctx);
+              flow = ctx.State();
+            }
+            if (flow == InterceptFlow::Mutated ||
+                ctx.State() == InterceptFlow::Mutated) {
+              abi->order = ord.order;
+              abi->target = ord.target.Id();
+              abi->position = ord.position;
+              abi->vector_direction = ord.vector_direction;
+              abi->ability = ord.ability.Id();
+              abi->forced_input = ord.forced_input;
+              abi->queue = ord.queue;
+              abi->bypass_humanizer = ord.bypass_humanizer;
+            }
+            if (flow == InterceptFlow::Block ||
+                ctx.State() == InterceptFlow::Block) {
+              return Enum::Flow::Consume;
+            }
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(const monitors::TeleportInfo &tp, bool started) {
+                  instance->OnTeleportChanged(tp, started);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnTeleportChanged,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(TeleportChangedAbi)) {
+            const auto *raw = static_cast<const TeleportChangedAbi *>(payload);
+            monitors::TeleportInfo tp{
+                CHero(raw->info.hero), raw->info.start_pos, raw->info.end_pos,
+                raw->info.player_color, raw->info.end_game_time};
+            static_cast<ScriptT *>(p)->OnTeleportChanged(tp, raw->started);
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(const monitors::RoshanStatus &rosh) {
+                  instance->OnRoshanChanged(rosh);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnRoshanChanged,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(RoshanStatusAbi)) {
+            const auto *raw = static_cast<const RoshanStatusAbi *>(payload);
+            monitors::RoshanStatus rosh{
+                raw->is_alive, raw->estimated_hp,     raw->current_pit_pos,
+                raw->location, raw->min_respawn_time, raw->max_respawn_time};
+            static_cast<ScriptT *>(p)->OnRoshanChanged(rosh);
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(const monitors::FocusFireAlert &alert) {
+                  instance->OnFocusFire(alert);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnFocusFire,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(FocusFireAlertAbi)) {
+            const auto *raw = static_cast<const FocusFireAlertAbi *>(payload);
+            std::array<CNPC, 16> atk{};
+            size_t n = raw->attacker_count <= 16 ? raw->attacker_count : 16;
+            for (size_t i = 0; i < n; ++i)
+              atk[i] = CNPC(raw->attackers[i]);
+            monitors::FocusFireAlert alert{CNPC(raw->victim),
+                                           {atk.data(), n},
+                                           raw->incoming_lethal_damage_in_1s};
+            static_cast<ScriptT *>(p)->OnFocusFire(alert);
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(monitors::CCamp camp, CHero enemy, Vector pos) {
+                  instance->OnFoWCampActivity(camp, enemy, pos);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnFoWCampActivity,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(FoWCampActivityAbi)) {
+            const auto *raw = static_cast<const FoWCampActivityAbi *>(payload);
+            monitors::CCamp camp{raw->camp.id, raw->camp.tier, raw->camp.pos,
+                                 raw->camp.is_stacked};
+            static_cast<ScriptT *>(p)->OnFoWCampActivity(
+                camp, CHero(raw->suspected_enemy), raw->last_particle_pos);
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(const monitors::LinearProjectileEvent &proj) {
+                  instance->OnLinearProjectileCreate(proj);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnLinearProjectileCreate,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(LinearProjectileEventAbi)) {
+            const auto *raw =
+                static_cast<const LinearProjectileEventAbi *>(payload);
+            monitors::LinearProjectileEvent proj{
+                CNPC(raw->source), CAbility(raw->ability), raw->origin,
+                raw->velocity,     raw->max_dist,          raw->max_speed,
+                raw->fow_radius,   raw->handle_id};
+            static_cast<ScriptT *>(p)->OnLinearProjectileCreate(proj);
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(uint32_t handle_id) {
+                  instance->OnLinearProjectileDestroy(handle_id);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnLinearProjectileDestroy,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(uint32_t)) {
+            static_cast<ScriptT *>(p)->OnLinearProjectileDestroy(
+                *static_cast<const uint32_t *>(payload));
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(const TrackingProjectile &proj) {
+                  instance->OnTrackingProjectile(proj);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnTrackingProjectile,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(TrackingProjectileAbi)) {
+            TrackingProjectile proj(
+                *static_cast<const TrackingProjectileAbi *>(payload));
+            static_cast<ScriptT *>(p)->OnTrackingProjectile(proj);
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(const AttackRecord &atk) {
+                  instance->OnAttackStart(atk);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnAttackStart,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(AttackEventAbi)) {
+            AttackRecord atk(*static_cast<const AttackEventAbi *>(payload));
+            static_cast<ScriptT *>(p)->OnAttackStart(atk);
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(const SoundEventAbi &snd) {
+                  instance->OnGameSound(snd);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnGameSound,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(SoundEventAbi)) {
+            static_cast<ScriptT *>(p)->OnGameSound(
+                *static_cast<const SoundEventAbi *>(payload));
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(Enum::GameState old_st, Enum::GameState new_st) {
+                  instance->OnGameStateChange(old_st, new_st);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnGameStateChange,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(GameStateChangeAbi)) {
+            const auto *ev = static_cast<const GameStateChangeAbi *>(payload);
+            static_cast<ScriptT *>(p)->OnGameStateChange(ev->old_state,
+                                                         ev->new_state);
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires { instance->OnFrame(); }) {
+    SubscribeTrackedHook(
+        Topic::OnFrame,
+        [](void *p, const void *, size_t) -> Enum::Flow {
+          static_cast<ScriptT *>(p)->OnFrame();
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires { instance->OnGameEnd(); }) {
+    SubscribeTrackedHook(
+        Topic::OnGameEnd,
+        [](void *p, const void *, size_t) -> Enum::Flow {
+          static_cast<ScriptT *>(p)->OnGameEnd();
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(const EntityHurtEventAbi &ev) {
+                  instance->OnEntityHurt(ev);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnEntityHurt,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(EntityHurtEventAbi)) {
+            static_cast<ScriptT *>(p)->OnEntityHurt(
+                *static_cast<const EntityHurtEventAbi *>(payload));
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(const EntityKilledEventAbi &ev) {
+                  instance->OnEntityKilled(ev);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnEntityKilled,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(EntityKilledEventAbi)) {
+            static_cast<ScriptT *>(p)->OnEntityKilled(
+                *static_cast<const EntityKilledEventAbi *>(payload));
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(const UnitAnimationStateAbi &st) {
+                  instance->OnUnitAnimation(st);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnUnitAnimation,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(UnitAnimationStateAbi)) {
+            static_cast<ScriptT *>(p)->OnUnitAnimation(
+                *static_cast<const UnitAnimationStateAbi *>(payload));
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(const UnitAnimationStateAbi &st) {
+                  instance->OnUnitAnimationEnd(st);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnUnitAnimationEnd,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(UnitAnimationStateAbi)) {
+            static_cast<ScriptT *>(p)->OnUnitAnimationEnd(
+                *static_cast<const UnitAnimationStateAbi *>(payload));
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(const TrackedParticleAbi &tp) {
+                  instance->OnParticleUpdate(tp);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnParticleUpdate,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(TrackedParticleAbi)) {
+            static_cast<ScriptT *>(p)->OnParticleUpdate(
+                *static_cast<const TrackedParticleAbi *>(payload));
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(const TrackedParticleAbi &tp) {
+                  instance->OnParticleDestroy(tp);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnParticleDestroy,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(TrackedParticleAbi)) {
+            static_cast<ScriptT *>(p)->OnParticleDestroy(
+                *static_cast<const TrackedParticleAbi *>(payload));
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(float dt) { instance->OnUpdateEx(dt); }) {
+    SubscribeTrackedHook(
+        Topic::OnUpdateEx,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          float dt = (payload && sz >= sizeof(float))
+                         ? *static_cast<const float *>(payload)
+                         : 0.0f;
+          static_cast<ScriptT *>(p)->OnUpdateEx(dt);
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(CNPC unit) { instance->OnNpcSpawned(unit); }) {
+    SubscribeTrackedHook(
+        Topic::OnNpcSpawned,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(Handle))
+            static_cast<ScriptT *>(p)->OnNpcSpawned(
+                CNPC(*static_cast<const Handle *>(payload)));
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(CNPC unit) { instance->OnNpcDying(unit); }) {
+    SubscribeTrackedHook(
+        Topic::OnNpcDying,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(Handle))
+            static_cast<ScriptT *>(p)->OnNpcDying(
+                CNPC(*static_cast<const Handle *>(payload)));
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(CNPC unit, bool dormant) {
+                  instance->OnSetDormant(unit, dormant);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnSetDormant,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(DormantEvent)) {
+            const auto *ev = static_cast<const DormantEvent *>(payload);
+            static_cast<ScriptT *>(p)->OnSetDormant(CNPC(ev->unit), ev->dormant);
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(CNPC parent, CModifier mod) {
+                  instance->OnModifierUpdate(parent, mod);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnModifierUpdate,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(ModifierEventPayload)) {
+            const auto *ev = static_cast<const ModifierEventPayload *>(payload);
+            static_cast<ScriptT *>(p)->OnModifierUpdate(ev->parent, ev->modifier);
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(const GestureEvent &ev) {
+                  instance->OnUnitAddGesture(ev);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnUnitAddGesture,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(GestureEvent))
+            static_cast<ScriptT *>(p)->OnUnitAddGesture(
+                *static_cast<const GestureEvent *>(payload));
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(CNPC unit) { instance->OnUnitInventoryUpdated(unit); }) {
+    SubscribeTrackedHook(
+        Topic::OnUnitInventoryUpdated,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(Handle))
+            static_cast<ScriptT *>(p)->OnUnitInventoryUpdated(
+                CNPC(*static_cast<const Handle *>(payload)));
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(const ChatLineEvent &ev) { instance->OnChat(ev); }) {
+    SubscribeTrackedHook(
+        Topic::OnChat,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(ChatLineEvent))
+            static_cast<ScriptT *>(p)->OnChat(
+                *static_cast<const ChatLineEvent *>(payload));
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(const OverheadEvent &ev) { instance->OnOverhead(ev); }) {
+    SubscribeTrackedHook(
+        Topic::OnOverhead,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(OverheadEvent))
+            static_cast<ScriptT *>(p)->OnOverhead(
+                *static_cast<const OverheadEvent *>(payload));
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(const TextInputEvent &ev) { instance->OnTextInput(ev); }) {
+    SubscribeTrackedHook(
+        Topic::OnTextInput,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(TextInputEvent))
+            static_cast<ScriptT *>(p)->OnTextInput(
+                *static_cast<const TextInputEvent *>(payload));
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(const GameEventAbi &ev) { instance->OnGameEvent(ev); }) {
+    SubscribeTrackedHook(
+        Topic::OnGameEvent,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(GameEventAbi))
+            static_cast<ScriptT *>(p)->OnGameEvent(
+                *static_cast<const GameEventAbi *>(payload));
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(const KeyEventAbi &kev) {
+                  instance->OnKeyEvent(kev);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnKeyEvent,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(KeyEventAbi)) {
+            static_cast<ScriptT *>(p)->OnKeyEvent(
+                *static_cast<const KeyEventAbi *>(payload));
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+}
+
+template <typename ScriptT, typename HeroT>
+void AutoWireHeroCallbacks(ScriptT *instance, int32_t priority = 500) noexcept {
+  AutoWireCallbacks(instance, priority);
+  if (!g_Api || !g_Api->Hook_Subscribe)
+    return;
+
+  if constexpr (requires(HeroT me) { instance->OnUpdate(me); }) {
+    SubscribeTrackedHook(
+        Topic::OnUpdate,
+        [](void *p, const void *, size_t) -> Enum::Flow {
+          if (auto me = ::dota::Heroes::GetLocal().As<HeroT>()) {
+            static_cast<ScriptT *>(p)->OnUpdate(*me);
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  if constexpr (requires(HeroT me) { instance->OnDraw(me); }) {
+    SubscribeTrackedHook(
+        Topic::OnDraw,
+        [](void *p, const void *, size_t) -> Enum::Flow {
+          if (auto me = ::dota::Heroes::GetLocal().As<HeroT>()) {
+            static_cast<ScriptT *>(p)->OnDraw(*me);
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+}
+
+template <typename ScriptClass, typename WireFn>
+bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
+                        const char *name, int32_t priority,
+                        WireFn &&wire_fn) noexcept {
+  if (!api || api->version != kCurrentApiVersion)
+    return false;
+  InitCompatHost(api);
+  InitControlledRuntimes(api);
+  auto *inst = new ScriptClass();
+  wire_fn(inst, priority);
+  if (out_cb) {
+    out_cb->api_version = kCurrentApiVersion;
+    out_cb->name = name;
+    out_cb->instance = inst;
+    out_cb->OnLoad = [](void *p) -> bool {
+      if constexpr (requires(ScriptClass *s) { s->OnLoad(); })
+        return static_cast<ScriptClass *>(p)->OnLoad();
+      else {
+        (void)p;
+        return true;
+      }
+    };
+    out_cb->OnUnload = [](void *p) {
+      auto *obj = static_cast<ScriptClass *>(p);
+      if constexpr (requires(ScriptClass *s) { s->OnUnload(); })
+        obj->OnUnload();
+      if (g_Api && g_Api->Jobs_CancelByOwner && g_PluginOwnerToken) {
+        g_Api->Jobs_CancelByOwner(g_PluginOwnerToken);
+      }
+      delete obj;
+      CleanupPluginHooks();
+      CleanupMenuCallbacks();
+      ::dota::net::detail_net::CleanupPluginNetInterceptors();
+    };
+  }
+  return true;
+}
+
+} // namespace detail
+
+} // namespace dota
+
+#define DOTA_SCRIPT(ScriptClass)                                               \
+  DOTA_EXPORT_ATTR bool DotaPluginEntry(                                       \
+      const ::dota::detail::CoreApiTable *api,                                 \
+      ::dota::PluginCallbacks *out_cb) {                                       \
+    return ::dota::detail::RegisterPluginImpl<ScriptClass>(                    \
+        api, out_cb, #ScriptClass, 500, [](ScriptClass *inst, int32_t prio) {  \
+          ::dota::detail::AutoWireCallbacks(inst, prio);                       \
+        });                                                                    \
+  }
+
+#define DOTA_DECLARE_PLUGIN(PluginClass, PluginNameStr, PriorityVal)           \
+  DOTA_EXPORT_ATTR bool DotaPluginEntry(                                       \
+      const ::dota::detail::CoreApiTable *api,                                 \
+      ::dota::PluginCallbacks *out_cb) {                                       \
+    return ::dota::detail::RegisterPluginImpl<PluginClass>(                    \
+        api, out_cb, PluginNameStr, PriorityVal,                               \
+        [](PluginClass *inst, int32_t prio) {                                  \
+          ::dota::detail::AutoWireCallbacks(inst, prio);                       \
+        });                                                                    \
+  }
+
+#define DOTA_HERO_SCRIPT(ScriptClass, HeroType)                                \
+  DOTA_EXPORT_ATTR bool DotaPluginEntry(                                       \
+      const ::dota::detail::CoreApiTable *api,                                 \
+      ::dota::PluginCallbacks *out_cb) {                                       \
+    return ::dota::detail::RegisterPluginImpl<ScriptClass>(                    \
+        api, out_cb, #ScriptClass, 500, [](ScriptClass *inst, int32_t prio) {  \
+          ::dota::detail::AutoWireHeroCallbacks<ScriptClass, HeroType>(inst,   \
+                                                                       prio);  \
+        });                                                                    \
+  }

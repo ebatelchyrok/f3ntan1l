@@ -1,0 +1,214 @@
+#pragma once
+
+// Front door for a Dota 2 plugin.
+//
+//   #include <dota/script.hpp>
+//
+// One class, methods below, then DOTA_SCRIPT(YourClass) in the .cpp.
+// The host calls whatever methods you declared. There is no registration list.
+// Plugins are COFF: use fn:: containers (fn::StrBuf, fn::Vec, fn::FlatMap,
+// fn::RingBuffer, fn::Option, fn::Defer, fn::Sleeper). nx:: is the same library.
+// No std::vector, std::string, exceptions, or new/delete of your own.
+//
+// Lifecycle
+//   bool OnLoad()
+//   void OnUnload()
+//   void OnUpdate()                 also OnUpdate(float dt)
+//   void OnDraw()
+//   void OnFrame()
+//   void OnGameEnd()
+//
+// World events. The argument types are the ones AutoWire already binds.
+//   void OnEntityCreate(CEntity)
+//   void OnEntityDestroy(CEntity)
+//   void OnEntityHurt(const EntityHurtEventAbi&)
+//   void OnEntityKilled(const EntityKilledEventAbi&)
+//   void OnModifierCreate(CNPC parent, CModifier)
+//   void OnModifierDestroy(CNPC parent, CModifier)
+//   void OnParticleCreate(const ParticleCreateEvent&)
+//   void OnParticleUpdate(const TrackedParticleAbi&)
+//   void OnParticleDestroy(const TrackedParticleAbi&)
+//   void OnLinearProjectileCreate(const monitors::LinearProjectileEvent&)
+//   void OnLinearProjectileDestroy(uint32_t handle_id)
+//   void OnTrackingProjectile(const TrackingProjectile&)
+//   void OnAttackStart(const AttackRecord&)
+//   void OnUnitAnimation(const UnitAnimationStateAbi&)
+//   void OnUnitAnimationEnd(const UnitAnimationStateAbi&)
+//   bool OnPrepareUnitOrders(PrepareOrderEvent&)     return false to swallow
+//   void OnOrderIntercept(InterceptContext<OrderPayload>&)
+//   void OnTeleportChanged(const monitors::TeleportInfo&, bool started)
+//   void OnRoshanChanged(const monitors::RoshanStatus&)
+//   void OnFocusFire(const monitors::FocusFireAlert&)
+//   void OnFoWCampActivity(monitors::CCamp camp, CHero enemy, Vector pos)
+//   void OnGameSound(const SoundEventAbi&)
+//   void OnGameStateChange(Enum::GameState old_st, Enum::GameState new_st)
+//   void OnKeyEvent(const KeyEventAbi&)
+//   void OnUpdateEx(float dt)
+//   void OnNpcSpawned(CNPC)  OnNpcDying(CNPC)
+//   void OnSetDormant(CNPC, bool dormant)
+//   void OnModifierUpdate(CNPC parent, CModifier)
+//   void OnUnitAddGesture(const GestureEvent&)
+//   void OnUnitInventoryUpdated(CNPC)
+//   void OnChat(const ChatLineEvent&)
+//   void OnOverhead(const OverheadEvent&)
+//   void OnTextInput(const TextInputEvent&)
+//   void OnGameEvent(const GameEventAbi&)
+//
+// Hero-only entry, when the plugin is registered with DOTA_HERO_SCRIPT:
+//   void OnUpdate(const heroes::YourHero& me)
+//   void OnDraw(const heroes::YourHero& me)
+//
+// Where the rest of the vocabulary lives. All of it is already in this include.
+//
+//   Who        script::Me()                         CHero
+//   When       script::Time()  Ping()  Tick()       seconds / Duration / tick
+//   Match      script::Playing()                    false in menu and strategy
+//   Clock      script::Every period{2.0_s}; if (period.Due())
+//   Heroes     World::Heroes().EnemiesOf(me).Alive().NotDormant()
+//                .ExcludeIllusions().InRadiusOf(me, 1200_u)
+//   Creeps     World::Creeps()  LaneCreeps()  NeutralCreeps()
+//   Buildings  World::Towers()  Buildings()
+//   Map        World::Trees()  Runes()  Wards()  DroppedItems()  Thinkers()
+//              World::Couriers()  LotusPools()  WisdomShrines()  TwinGates()
+//              World::Tormentors()  Watchers()
+//   Safety     World::IsPositionSafeForFarming(pos, me)
+//              World::IsUnderEnemyTower(pos, me)
+//   Spell      me.GetAbility<abilities::LionFingerOfDeath>()
+//   Item       if (auto hex = me.Item<items::Sheepstick>())
+//   Buff       me.Has<buffs::Modifier_Stunned>()
+//              me.GetBuff<buffs::Modifier_Stunned>()
+//   Cast       script::CastIfReady(*hex, target)
+//              script::CastAtIfReady(spell, pos)     point spells
+//              script::TriggerIfReady(spell)         no-target
+//              spell.CastAtPredicted(target)         lead the target
+//              spell.JudgeOn(me, target)             CastReport, why it cannot be cast
+//              spell.WillKill(me, target)            raw special, amp, resist, barrier
+//              play::BestSpell(me, target, play::SpellRole::Damage)
+//              play::Commit(spell, me, target)       cast, or break Linken first
+//              play::Fight(me, target)               hits and time to kill or die
+//              play::When(spell, me, target)         cast point, travel, aim point
+//              play::LaneOf(pos)  InConeOf(me, target, 30_deg, 1200_u)
+//              kit::Pick(me, query)  kit::FirstReady(me, target, list)
+//              kit::StandPoint  SpawnPoint  BothInside  AllyBelow  EnemiesAround
+//              me.FindItem / FindAbility             first match, typed predicate
+//              spell.AoeRadius()  DamageTypeOf()  TargetTeamOf()
+//   Attack     me.MeasureAttack(target)              point, projectile, turn, true damage
+//              me.SecondsPerAttack()  AttackPoint()  TimeToFace(pos)
+//              me.TrueDamage(target)  ArmorDamageMultiplier()
+//              me.Shields()                          linken, lotus, mirror, counterspell
+//              me.PredictPos(0.4_s)  Velocity()
+//   Hero       me.Sheet()                            level, xp, primary attr, base and total
+//              me.RespawnRemaining()  awareness::LastSeen(me)
+//   World      World::GroundZ(pos)  IsPointVisible(pos)  HasLineOfSight(a, b)
+//              World::TreesInRadius(pos, 400_u)      standing trees only
+//              World::FacingHero(me)  NearestHeroToCursor()
+//              GameRules::IsPaused()  FrameTime()
+//   Input      Input::IsCaptured()  IsCursorInRect(rect)  IsKeyDownOnce(key)
+//              Camera::Position()  Angles()  Distance()  SetDistance(1200_u)
+//   Path       GridNav::IsTraversable(pos)  GridNav::BuildPath(a, b)
+//              dota::nav:: blockers and danger polygons
+//   Names      GameLocalizer::FindAbilityName(id)  FindItemName  FindNpcName
+//   Particle   Particle::Create(...)  SetControlPoint  Destroy(index)
+//   Draw       Render::Image(kind, id, pos, size)  Dim  Triangle
+//              MiniMap::Line(a, b, color)
+//   Config     Config::Read(key, out)  Config::Write(key, value)
+//   Http       Http::Request(HttpMethod::Get, url, nullptr, buf, n, &used)
+//   Orders     me.MoveTo(pos)  Attack(unit)  Stop()  HoldPosition()
+//              me.PickUpRune(rune)  PickUpItem(item)  TrainAbility(spell)
+//   Shop       Shop::CanPurchase(ItemId::Blink)  Shop::Purchase(ItemId::Blink)
+//              Players::Local().TotalGold()
+//   Team       TeamActions::UseGlyph()  GameRules::NextBountyRuneIn()
+//   Draw       Render::Circle3D(pos, 1200_u, color)
+//              Render::Line3D  Text  WorldToScreen  ScreenSize
+//   Log        Log::Info(msg)   fn::StrBuf<128> msg; msg << "n=" << n;
+//   Menu       Menu::Create("tab", "section", "page")
+//              group.Text("note", "hi")  group.Filter("note")  field.Matches()
+//              Menu::SetTheme(ThemeSlot::Accent, color)  Menu::Theme(slot)
+//              UI::Var<bool> / UI::Var<float> bound to that page
+//   Panels     Panorama::Find(Panorama::HudPanel::Hud).Child(id)
+//              panel.Visible()  Bounds()  Text()  SetText("buy")  ChildAt(i)
+//   Feed       Chat::Say("all", "glhf") writes the same line OnChat reads
+//              feed::Overhead  Text  Game  Gesture
+//              feed::RecentChat / RecentSpawned / RecentDying poll the last 32
+//   Config     Config::Save("profile")  Config::Load("profile")
+//   Numbers    1200_u  0.5_s  80_ms  200_hp   (dota::literals)
+//
+// Typed ids live in dota::abilities, dota::items, dota::buffs, dota::heroes.
+// Schema fields on a generated class are methods: hero.Mana(), modifier.StackCount().
+//
+// Hand-written files. Generated headers under dota/generated/ are rewritten by just regen.
+//   script.hpp               this list, plus script::Me / Every / CastIfReady
+//   entities.hpp             unit, ability, item, cast verdict
+//   query.hpp                World:: lists, fog, trees, towers
+//   play.hpp                 Fight, When, Commit, lanes
+//   automation.hpp           kit:: queries; they do not issue orders
+//   combat.hpp               Orbwalker
+//   engine_io.hpp            Input, Camera, ConVar, shop-open
+//   services.hpp             Render, GridNav, Http, Log
+//   menu_and_callbacks.hpp   menu widgets and which On* the host actually calls
+//   umbrella_parity.hpp      MiniMap, Particle, GameLocalizer
+//   detail/bridge_def.hpp    ABI. A new X() needs a host function and a version bump.
+
+#include "dota/omni.hpp"
+
+namespace dota::script {
+
+inline bool Playing() noexcept { return Engine::IsInGame(); }
+
+inline CHero Me() noexcept { return World::LocalHero(); }
+
+inline float Time() noexcept { return GameRules::GetDOTATime(false, true); }
+
+inline Duration Ping() noexcept { return Duration{GameRules::GetPing()}; }
+
+inline uint32_t Tick() noexcept { return GameRules::GetTick(); }
+
+inline size_t EnemyHeroesNear(const CEntity &me, Distance radius) noexcept {
+  return World::EnemyHeroesNearCount(me.GetAbsOrigin(), me, radius);
+}
+
+// Fires once per period. Keep it as a member, not a temporary.
+struct Every {
+  Duration period{};
+  float next_ = 0.0f;
+
+  explicit Every(Duration every) noexcept : period(every) {}
+
+  bool Due() noexcept {
+    const float now = GameRules::GetGameTime();
+    if (now < next_)
+      return false;
+    next_ = now + period.seconds;
+    return true;
+  }
+};
+
+template <class Spell, class Target>
+bool CastIfReady(
+    const Spell &spell, const Target &target,
+    Enum::OrderPriority prio = Enum::OrderPriority::ComboCast) noexcept {
+  if (!static_cast<bool>(spell) || !spell.CanCastOn(target))
+    return false;
+  spell.CastOn(target, prio);
+  return true;
+}
+
+template <class Spell>
+bool CastAtIfReady(
+    const Spell &spell, WorldPos pos,
+    Enum::OrderPriority prio = Enum::OrderPriority::ComboCast) noexcept {
+  if (!static_cast<bool>(spell) || !spell.CanCastAt(pos))
+    return false;
+  spell.CastAt(pos, prio);
+  return true;
+}
+
+template <class Spell>
+bool TriggerIfReady(const Spell &spell) noexcept {
+  if (!static_cast<bool>(spell) || !spell.CanTrigger())
+    return false;
+  spell.Trigger();
+  return true;
+}
+
+} // namespace dota::script

@@ -1,0 +1,32 @@
+# host/BUCK
+
+load(
+    "//bzl:dota_rules.bzl",
+    "DOTA_DLL_COMPILER_FLAGS",
+    "DOTA_DLL_LINKER_FLAGS",
+    "DOTA_WINDOWS_PREPROCESSOR_FLAGS",
+)
+
+cxx_library(
+    name = "fentanyl_host",
+    srcs = glob(["src/**/*.cpp"]),
+    # *.inl implementation fragments are #included by the .cpp files. They must
+    # be declared as inputs, otherwise editing them does not invalidate the
+    # cached objects and the linker keeps seeing stale symbols.
+    headers = glob(["include/**/*.hpp"]) + glob(["src/**/*.inl"]),
+    header_namespace = "",
+    include_directories = ["include"],
+    preferred_linkage = "shared",
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS + [
+        "-DDOTA_HOST_BUILD=1",
+        "-DDOTA_BUILD_DLL=1",
+        "-DDOTA_BACKEND_DIRECT=1",
+    ],
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    linker_flags = DOTA_DLL_LINKER_FLAGS,
+    deps = [
+        "//sdk:fentanyl_sdk",
+        "//third_party/internal-sdk:headers",
+    ],
+    visibility = ["PUBLIC"],
+)

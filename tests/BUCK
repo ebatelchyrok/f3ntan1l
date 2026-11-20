@@ -1,0 +1,25 @@
+# tests/BUCK
+
+load(
+    "//bzl:dota_rules.bzl",
+    "DOTA_DLL_COMPILER_FLAGS",
+    "DOTA_DLL_LINKER_FLAGS",
+    "DOTA_WINDOWS_PREPROCESSOR_FLAGS",
+    "dota_plugin",
+)
+
+# Builds test_omni_plugin_dll / test_omni_plugin_obj from one source.
+dota_plugin(
+    name = "test_omni_plugin",
+    src = "test_omni_plugin.cpp",
+)
+
+cxx_binary(
+    name = "fentanyl_sdk_tests",
+    srcs = ["fentanyl_sdk_tests.cpp"],
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    linker_flags = DOTA_DLL_LINKER_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)

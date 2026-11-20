@@ -1,0 +1,1100 @@
+#pragma once
+
+#include "dota/engine_io.hpp"
+#include "dota/entities.hpp"
+#include "dota/monitors.hpp"
+#include "dota/player_economy.hpp"
+#include "dota/world_objects.hpp"
+#include <cmath>
+
+namespace dota {
+
+template <typename TUnit = CNPC, size_t MaxCap = 64> class UnitStream {
+  std::array<TUnit, MaxCap> items_{};
+  size_t count_ = 0;
+
+  template <typename ScoreFn>
+  nx::Option<TUnit> MinOptionBy(ScoreFn &&score_fn) const noexcept {
+    if (count_ == 0)
+      return {};
+    size_t best_i = 0;
+    float best_s = static_cast<float>(score_fn(items_[0]));
+    for (size_t i = 1; i < count_; ++i) {
+      float s = static_cast<float>(score_fn(items_[i]));
+      if (s < best_s) {
+        best_s = s;
+        best_i = i;
+      }
+    }
+    return items_[best_i];
+  }
+
+public:
+  constexpr UnitStream() noexcept = default;
+
+  void Push(TUnit u) noexcept {
+    if (count_ < MaxCap && static_cast<bool>(u))
+      items_[count_++] = u;
+  }
+
+  UnitStream &EnemiesOf(CEntity me) noexcept {
+    auto my_team = me.GetTeamNum();
+    if (my_team == Enum::TeamNum::None) {
+      count_ = 0;
+      return *this;
+    }
+    return Where([my_team](const TUnit &u) {
+      auto t = u.GetTeamNum();
+      return t != my_team && t != Enum::TeamNum::None;
+    });
+  }
+
+  UnitStream &AlliesOf(CEntity me) noexcept {
+    auto my_team = me.GetTeamNum();
+    if (my_team == Enum::TeamNum::None) {
+      count_ = 0;
+      return *this;
+    }
+    return Where(
+        [my_team](const TUnit &u) { return u.GetTeamNum() == my_team; });
+  }
+
+  inline UnitStream &Enemies() noexcept;
+  inline UnitStream &Allies() noexcept;
+
+  UnitStream &InRadius(Vector center, float radius) noexcept {
+    if (radius < 0.0f) {
+      count_ = 0;
+      return *this;
+    }
+    float r2 = radius * radius;
+    return Where([center, r2](const TUnit &u) {
+      return u.GetAbsOrigin().DistanceSqr2D(center) <= r2;
+    });
+  }
+
+  UnitStream &InRadius(Vector center, Distance radius) noexcept {
+    return InRadius(center, radius.units);
+  }
+
+  UnitStream &InRadiusOf(CEntity center_ent, Distance radius) noexcept {
+    if (!center_ent) {
+      count_ = 0;
+      return *this;
+    }
+    return InRadius(center_ent.GetAbsOrigin(), radius.units);
+  }
+
+  UnitStream &ExcludeIllusions() noexcept {
+    return Where([](const TUnit &u) {
+      if constexpr (requires { u.IsIllusion(); }) {
+        return !u.IsIllusion();
+      } else {
+        return true;
+      }
+    });
+  }
+
+  UnitStream &Exclude(CEntity other) noexcept {
+    return Where([other](const TUnit &u) { return u.Id() != other.Id(); });
+  }
+
+  UnitStream &Alive() noexcept {
+    return Where([](const TUnit &u) { return u.IsAlive(); });
+  }
+
+  UnitStream &NotDormant() noexcept {
+    return Where([](const TUnit &u) { return !u.IsDormant(); });
+  }
+
+  UnitStream &VisibleToEnemies() noexcept {
+    return Where([](const TUnit &u) {
+      if constexpr (requires { u.IsVisibleToEnemies(); }) {
+        return u.IsVisibleToEnemies();
+      } else {
+        return !u.IsDormant();
+      }
+    });
+  }
+
+  UnitStream &CanBeAttacked() noexcept {
+    return Where([](const TUnit &u) {
+      if (!u.IsAlive() || u.IsDormant())
+        return false;
+      if constexpr (requires {
+                      u.IsInvulnerable();
+                      u.IsAttackImmune();
+                    }) {
+        return !u.IsInvulnerable() && !u.IsAttackImmune();
+      } else {
+        return true;
+      }
+    });
+  }
+
+  UnitStream &Stunned() noexcept {
+    return Where([](const TUnit &u) {
+      if constexpr (requires { u.IsStunned(); }) {
+        return u.IsStunned();
+      } else {
+        return false;
+      }
+    });
+  }
+
+  UnitStream &Channeling() noexcept {
+    return Where([](const TUnit &u) {
+      if constexpr (requires { u.IsChanneling(); }) {
+        return u.IsChanneling();
+      } else {
+        return false;
+      }
+    });
+  }
+
+  UnitStream &BelowHealthPct(float pct_0_to_1) noexcept {
+    return Where([pct_0_to_1](const TUnit &u) {
+      return u.GetMaxHealth() > 0 && u.HealthPct() < pct_0_to_1;
+    });
+  }
+
+  UnitStream &LastHittableBy(const CNPC &attacker,
+                             Damage safety_margin = Damage{0.0f}) noexcept {
+    return Where([&attacker, safety_margin](const TUnit &u) {
+      if constexpr (std::is_base_of_v<CNPC, TUnit>) {
+        return attacker.CanOneShotByAttack(u, safety_margin);
+      } else {
+        return attacker.CanOneShotByAttack(CNPC(u.Id()), safety_margin);
+      }
+    });
+  }
+
+  UnitStream &DenyableBy(const CNPC &attacker,
+                         Damage safety_margin = Damage{0.0f}) noexcept {
+    return Where([&attacker, safety_margin](const TUnit &u) {
+      CNPC target = [&]() noexcept {
+        if constexpr (std::is_base_of_v<CNPC, TUnit>)
+          return u;
+        else
+          return CNPC(u.Id());
+      }();
+      return target.IsDenyable() &&
+             attacker.CanOneShotByAttack(target, safety_margin);
+    });
+  }
+
+  template <typename BuffT> UnitStream &WithBuff() noexcept {
+    return Where([](const TUnit &u) {
+      if constexpr (requires { u.template HasBuff<BuffT>(); }) {
+        return u.template HasBuff<BuffT>();
+      } else {
+        return false;
+      }
+    });
+  }
+
+  template <typename BuffT> UnitStream &WithoutBuff() noexcept {
+    return Where([](const TUnit &u) {
+      if constexpr (requires { u.template HasBuff<BuffT>(); }) {
+        return !u.template HasBuff<BuffT>();
+      } else {
+        return true;
+      }
+    });
+  }
+
+  template <typename Pred> UnitStream &Where(Pred &&pred) noexcept {
+    size_t write_idx = 0;
+    for (size_t i = 0; i < count_; ++i) {
+      if (pred(items_[i]))
+        items_[write_idx++] = items_[i];
+    }
+    count_ = write_idx;
+    return *this;
+  }
+
+  nx::Option<TUnit> First() const noexcept {
+    if (count_ == 0)
+      return {};
+    return items_[0];
+  }
+
+  nx::Option<TUnit> ClosestTo(Vector pt) const noexcept {
+    return MinOptionBy([pt](const TUnit &u) noexcept {
+      return u.GetAbsOrigin().DistanceSqr2D(pt);
+    });
+  }
+
+  nx::Option<TUnit> ClosestTo(CEntity ref) const noexcept {
+    if (!ref)
+      return {};
+    return ClosestTo(ref.GetAbsOrigin());
+  }
+
+  nx::Option<TUnit> LowestHP() const noexcept {
+    return MinOptionBy([](const TUnit &u) noexcept {
+      return static_cast<float>(u.GetHealth());
+    });
+  }
+
+  nx::Option<TUnit> LowestEffectiveHP(
+      Enum::DamageType dmg_type = Enum::DamageType::Magical) const noexcept {
+    return MinOptionBy([dmg_type](const TUnit &u) noexcept {
+      if constexpr (requires { u.EffectiveHP(dmg_type); }) {
+        return u.EffectiveHP(dmg_type);
+      } else {
+        return static_cast<float>(u.GetHealth());
+      }
+    });
+  }
+
+  nx::Option<TUnit> HighestBounty() const noexcept {
+    if (count_ == 0)
+      return {};
+    size_t best_i = 0;
+    int32_t best_b = items_[0].GoldBountyAvg();
+    for (size_t i = 1; i < count_; ++i) {
+      int32_t b = items_[i].GoldBountyAvg();
+      if (b > best_b) {
+        best_b = b;
+        best_i = i;
+      }
+    }
+    return items_[best_i];
+  }
+
+  template <typename ScoreFn>
+  std::optional<TUnit> BestBy(ScoreFn &&score_fn) const noexcept {
+    if (count_ == 0)
+      return std::nullopt;
+    size_t best_i = 0;
+    float best_s = static_cast<float>(score_fn(items_[0]));
+    for (size_t i = 1; i < count_; ++i) {
+      float s = static_cast<float>(score_fn(items_[i]));
+      if (s > best_s) {
+        best_s = s;
+        best_i = i;
+      }
+    }
+    return items_[best_i];
+  }
+
+  template <typename ScoreFn> TUnit MinBy(ScoreFn &&score_fn) const noexcept {
+    return MinOptionBy(std::forward<ScoreFn>(score_fn)).ValueOr(TUnit{});
+  }
+
+  nx::TempVec<TUnit> ToVec() const {
+    nx::TempVec<TUnit> out;
+    out.Reserve(static_cast<uint32_t>(count_));
+    for (size_t i = 0; i < count_; ++i)
+      out.Push(items_[i]);
+    return out;
+  }
+
+  std::span<const TUnit> Collect() const noexcept {
+    return {items_.data(), count_};
+  }
+  auto begin() const noexcept { return items_.begin(); }
+  auto end() const noexcept { return items_.begin() + count_; }
+  size_t Size() const noexcept { return count_; }
+  bool Empty() const noexcept { return count_ == 0; }
+};
+
+template <typename T, size_t MaxCap = 128> class ObjectStream {
+  std::array<T, MaxCap> items_{};
+  size_t count_ = 0;
+
+  static Vector ExtractPos(const T &obj) noexcept {
+    if constexpr (requires { obj.Pos(); }) {
+      return Vector(obj.Pos());
+    } else {
+      return obj.GetAbsOrigin();
+    }
+  }
+
+  template <typename ScoreFn>
+  nx::Option<T> MinOptionBy(ScoreFn &&score_fn) const noexcept {
+    if (count_ == 0)
+      return {};
+    size_t best_i = 0;
+    float best_s = static_cast<float>(score_fn(items_[0]));
+    for (size_t i = 1; i < count_; ++i) {
+      float s = static_cast<float>(score_fn(items_[i]));
+      if (s < best_s) {
+        best_s = s;
+        best_i = i;
+      }
+    }
+    return items_[best_i];
+  }
+
+public:
+  constexpr ObjectStream() noexcept = default;
+
+  void Push(const T &obj) noexcept {
+    if (count_ < MaxCap && static_cast<bool>(obj))
+      items_[count_++] = obj;
+  }
+
+  template <typename Pred> ObjectStream &Where(Pred &&pred) noexcept {
+    size_t write_idx = 0;
+    for (size_t i = 0; i < count_; ++i) {
+      if (pred(items_[i]))
+        items_[write_idx++] = items_[i];
+    }
+    count_ = write_idx;
+    return *this;
+  }
+
+  ObjectStream &InRadius(Vector center, float radius) noexcept {
+    if (radius < 0.0f) {
+      count_ = 0;
+      return *this;
+    }
+    float r2 = radius * radius;
+    return Where([center, r2](const T &obj) noexcept {
+      return ExtractPos(obj).DistanceSqr2D(center) <= r2;
+    });
+  }
+
+  ObjectStream &InRadius(Vector center, Distance radius) noexcept {
+    return InRadius(center, radius.units);
+  }
+
+  ObjectStream &InRadiusOf(CEntity center_ent, Distance radius) noexcept {
+    if (!center_ent) {
+      count_ = 0;
+      return *this;
+    }
+    return InRadius(center_ent.GetAbsOrigin(), radius.units);
+  }
+
+  nx::Option<T> ClosestTo(Vector pt) const noexcept {
+    return MinOptionBy([pt](const T &obj) noexcept {
+      return ExtractPos(obj).DistanceSqr2D(pt);
+    });
+  }
+
+  nx::Option<T> ClosestTo(CEntity ref) const noexcept {
+    if (!ref)
+      return {};
+    return ClosestTo(ref.GetAbsOrigin());
+  }
+
+  nx::Option<T> First() const noexcept {
+    if (count_ == 0)
+      return {};
+    return items_[0];
+  }
+
+  std::span<const T> Collect() const noexcept {
+    return {items_.data(), count_};
+  }
+  auto begin() const noexcept { return items_.begin(); }
+  auto end() const noexcept { return items_.begin() + count_; }
+  size_t Size() const noexcept { return count_; }
+  bool Empty() const noexcept { return count_ == 0; }
+};
+
+namespace Heroes {
+
+inline CHero GetLocal() noexcept {
+  return detail::g_Api ? CHero(detail::g_Api->Heroes_GetLocal()) : CHero{};
+}
+
+inline CHero GetTempestDouble() noexcept {
+  return detail::g_Api ? CHero(detail::g_Api->Heroes_GetTempestDouble())
+                       : CHero{};
+}
+
+inline std::span<const CHero> GetAll() noexcept {
+  DOTA_SCRATCH_TLS std::array<CHero, 32> s_buf{};
+  if (!detail::g_Api || !detail::g_Api->Heroes_GetAll)
+    return {};
+  auto raw = detail::g_Api->Heroes_GetAll();
+  size_t n = raw.size() < 32 ? raw.size() : 32;
+  for (size_t i = 0; i < n; ++i)
+    s_buf[i] = CHero(raw[i]);
+  return {s_buf.data(), n};
+}
+
+inline std::span<const CHero> InRadius(Vector pos, float radius,
+                                       Enum::TeamNum team, Enum::TeamType type,
+                                       bool omit_illusions = false,
+                                       bool omit_dormant = true) noexcept {
+  DOTA_SCRATCH_TLS std::array<CHero, 32> s_buf{};
+  if (!detail::g_Api || !detail::g_Api->Heroes_InRadius)
+    return {};
+  Handle raw[32]{};
+  size_t n = detail::g_Api->Heroes_InRadius(
+      pos, radius, team, type, omit_illusions, omit_dormant, raw, 32);
+  if (n > 32)
+    n = 32;
+  for (size_t i = 0; i < n; ++i)
+    s_buf[i] = CHero(raw[i]);
+  return {s_buf.data(), n};
+}
+
+inline std::span<const CHero> InRadius(Vector pos, Distance radius,
+                                       Enum::TeamNum team, Enum::TeamType type,
+                                       bool omit_illusions = false,
+                                       bool omit_dormant = true) noexcept {
+  return InRadius(pos, radius.units, team, type, omit_illusions, omit_dormant);
+}
+
+} // namespace Heroes
+
+namespace CustomEntities {
+
+inline CHero GetTempestDouble(CAbility /*tempest_ability*/) noexcept {
+  return Heroes::GetTempestDouble();
+}
+
+inline CNPC GetSpiritBear(CAbility /*bear_ability*/) noexcept {
+  if (!detail::g_Api || !detail::g_Api->Control_GetUnits)
+    return CNPC{};
+  Handle buf[16]{};
+  size_t n =
+      detail::g_Api->Control_GetUnits(Enum::UnitRole::CreepHero, buf, 16);
+  return n > 0 ? CNPC(buf[0]) : CNPC{};
+}
+
+} // namespace CustomEntities
+
+namespace Entities {
+
+namespace detail_ent {
+
+template <typename UnitT, size_t Cap, typename FnT>
+inline UnitStream<UnitT, Cap> FetchHandleStream(FnT fn) noexcept {
+  UnitStream<UnitT, Cap> s;
+  if (!fn)
+    return s;
+  Handle buf[Cap]{};
+  size_t n = fn(buf, Cap);
+  if (n > Cap)
+    n = Cap;
+  for (size_t i = 0; i < n; ++i)
+    s.Push(UnitT(buf[i]));
+  return s;
+}
+
+inline void AppendUniqueByClassId(UnitStream<CNPC, 64> &dst,
+                                  UnitClassId class_id) noexcept {
+  if (!detail::g_Api || !detail::g_Api->Schema_FindEntitiesByClass)
+    return;
+  static constexpr Hash32 kClientMod = Hash("client");
+  Handle buf[64]{};
+  size_t n = detail::g_Api->Schema_FindEntitiesByClass(
+      kClientMod, static_cast<Hash32>(class_id), std::span<Handle>(buf, 64));
+  if (n > 64)
+    n = 64;
+  for (size_t i = 0; i < n; ++i) {
+    Handle h = buf[i];
+    if (!h.IsValid())
+      continue;
+    bool seen = false;
+    for (const CNPC &cur : dst) {
+      if (cur.Id() == h) {
+        seen = true;
+        break;
+      }
+    }
+    if (!seen)
+      dst.Push(CNPC(h));
+  }
+}
+
+} // namespace detail_ent
+
+inline UnitStream<CHero, 32> Heroes() noexcept {
+  UnitStream<CHero, 32> s;
+  for (CHero h : ::dota::Heroes::GetAll())
+    s.Push(h);
+  return s;
+}
+
+inline UnitStream<CNPC, 64> ByClassId(UnitClassId class_id) noexcept {
+  UnitStream<CNPC, 64> s;
+  detail_ent::AppendUniqueByClassId(s, class_id);
+  return s;
+}
+
+template <typename UnitT, size_t Cap = 64>
+inline UnitStream<UnitT, Cap> OfClass() noexcept {
+  UnitStream<UnitT, Cap> s;
+  if (!detail::g_Api || !detail::g_Api->Schema_FindEntitiesByClass)
+    return s;
+  static constexpr Hash32 kClientMod = Hash("client");
+  Handle buf[Cap]{};
+  size_t n = detail::g_Api->Schema_FindEntitiesByClass(
+      kClientMod, static_cast<Hash32>(UnitT::kClassId),
+      std::span<Handle>(buf, Cap));
+  if (n > Cap)
+    n = Cap;
+  for (size_t i = 0; i < n; ++i) {
+    UnitT u(buf[i]);
+    if (u.NameHash() == static_cast<Hash32>(UnitT::kClassId)) {
+      s.Push(u);
+    }
+  }
+  return s;
+}
+
+inline UnitStream<CNPC, 64> Creeps() noexcept {
+  if (detail::g_Api && detail::g_Api->World_GetCreeps) {
+    return detail_ent::FetchHandleStream<CNPC, 64>(
+        detail::g_Api->World_GetCreeps);
+  }
+  UnitStream<CNPC, 64> s;
+  detail_ent::AppendUniqueByClassId(s, UnitClassId::CreepLane);
+  detail_ent::AppendUniqueByClassId(s, UnitClassId::CreepSiege);
+  detail_ent::AppendUniqueByClassId(s, UnitClassId::CreepNeutral);
+  detail_ent::AppendUniqueByClassId(s, UnitClassId::Creep);
+  return s.Where([](const CNPC &u) { return u.IsCreep(); });
+}
+
+inline UnitStream<CNPC, 64> LaneCreeps() noexcept {
+  if (detail::g_Api && detail::g_Api->World_GetCreeps) {
+    return Creeps().Where([](const CNPC &u) { return !u.IsNeutralCreep(); });
+  }
+  UnitStream<CNPC, 64> s;
+  detail_ent::AppendUniqueByClassId(s, UnitClassId::CreepLane);
+  detail_ent::AppendUniqueByClassId(s, UnitClassId::CreepSiege);
+  detail_ent::AppendUniqueByClassId(s, UnitClassId::Creep);
+  return s.Where([](const CNPC &u) { return u.IsLaneCreep(); });
+}
+
+inline UnitStream<CNPC, 64> NeutralCreeps() noexcept {
+  if (detail::g_Api && detail::g_Api->World_GetCreeps) {
+    return Creeps().Where([](const CNPC &u) {
+      return u.IsNeutralCreep() ||
+             u.NameHash() == static_cast<Hash32>(UnitClassId::CreepNeutral);
+    });
+  }
+  UnitStream<CNPC, 64> s;
+  detail_ent::AppendUniqueByClassId(s, UnitClassId::CreepNeutral);
+  detail_ent::AppendUniqueByClassId(s, UnitClassId::Creep);
+  return s.Where([](const CNPC &u) { return u.IsNeutralCreep(); });
+}
+
+inline UnitStream<CNPC, 64> Towers() noexcept {
+  if (detail::g_Api && detail::g_Api->World_GetTowers) {
+    return detail_ent::FetchHandleStream<CNPC, 64>(
+        detail::g_Api->World_GetTowers);
+  }
+  return ByClassId(UnitClassId::Tower).Where([](const CNPC &u) {
+    return u.IsTower();
+  });
+}
+
+inline UnitStream<CNPC, 64> Buildings() noexcept {
+  if (detail::g_Api && detail::g_Api->World_GetBuildings) {
+    return detail_ent::FetchHandleStream<CNPC, 64>(
+        detail::g_Api->World_GetBuildings);
+  }
+  UnitStream<CNPC, 64> s;
+  detail_ent::AppendUniqueByClassId(s, UnitClassId::Tower);
+  detail_ent::AppendUniqueByClassId(s, UnitClassId::Barracks);
+  detail_ent::AppendUniqueByClassId(s, UnitClassId::Fort);
+  detail_ent::AppendUniqueByClassId(s, UnitClassId::Building);
+  return s.Where([](const CNPC &u) {
+    Hash32 nh = u.NameHash();
+    return nh == static_cast<Hash32>(UnitClassId::Tower) ||
+           nh == static_cast<Hash32>(UnitClassId::Barracks) ||
+           nh == static_cast<Hash32>(UnitClassId::Fort) ||
+           nh == static_cast<Hash32>(UnitClassId::Building);
+  });
+}
+
+inline UnitStream<CCourier, 32> Couriers() noexcept {
+  if (detail::g_Api && detail::g_Api->World_GetCouriers) {
+    return detail_ent::FetchHandleStream<CCourier, 32>(
+        detail::g_Api->World_GetCouriers);
+  }
+  UnitStream<CCourier, 32> s;
+  if (!detail::g_Api || !detail::g_Api->Schema_FindEntitiesByClass)
+    return s;
+  static constexpr Hash32 kClientMod = Hash("client");
+  Handle buf[32]{};
+  size_t n = detail::g_Api->Schema_FindEntitiesByClass(
+      kClientMod, static_cast<Hash32>(UnitClassId::Courier),
+      std::span<Handle>(buf, 32));
+  if (n > 32)
+    n = 32;
+  for (size_t i = 0; i < n; ++i)
+    s.Push(CCourier(buf[i]));
+  return s;
+}
+
+inline UnitStream<CNPC, 64>
+ControllableUnits(Enum::UnitRole role_mask = Enum::kAllUnitRoles) noexcept {
+  UnitStream<CNPC, 64> s;
+  if (!detail::g_Api || !detail::g_Api->Control_GetUnits)
+    return s;
+  Handle buf[64]{};
+  size_t n = detail::g_Api->Control_GetUnits(role_mask, buf, 64);
+  if (n > 64)
+    n = 64;
+  for (size_t i = 0; i < n; ++i)
+    s.Push(CNPC(buf[i]));
+  return s;
+}
+
+} // namespace Entities
+
+namespace Engine {
+
+inline bool IsInGame() noexcept {
+  return detail::g_Api ? detail::g_Api->Engine_IsInGame() : false;
+}
+
+inline void ExecuteCommand(std::string_view cmd) noexcept {
+  if (detail::g_Api && detail::g_Api->Engine_ExecuteCommand) {
+    detail::g_Api->Engine_ExecuteCommand(cmd);
+  }
+}
+
+} // namespace Engine
+
+namespace GameRules {
+
+inline float GetGameTime() noexcept {
+  return detail::g_Api ? detail::g_Api->GameRules_GetGameTime() : 0.0f;
+}
+
+inline float GetDOTATime(bool pregame = false, bool negative = false) noexcept {
+  return detail::g_Api ? detail::g_Api->GameRules_GetDOTATime(pregame, negative)
+                       : 0.0f;
+}
+
+inline float GetPing() noexcept {
+  return detail::g_Api ? detail::g_Api->GameRules_GetPing() : 0.0f;
+}
+
+inline uint32_t GetTick() noexcept {
+  return detail::g_Api ? detail::g_Api->GameRules_GetTick() : 0u;
+}
+
+inline Duration MinutePhase() noexcept {
+  float t = GetDOTATime(false, false);
+  if (t <= 0.0f)
+    return Duration{0.0f};
+  float p = std::fmod(t, 60.0f);
+  return Duration{p >= 0.0f ? p : 0.0f};
+}
+
+inline bool IsInStackPullWindow(Duration pull_start = Duration{53.0f},
+                                Duration pull_end = Duration{55.5f}) noexcept {
+  if (GetDOTATime(false, false) < 60.0f)
+    return false;
+  Duration ph = MinutePhase();
+  return ph >= pull_start && ph <= pull_end;
+}
+
+inline Enum::GameState State() noexcept {
+  return (detail::g_Api && detail::g_Api->GameRules_GetState)
+             ? detail::g_Api->GameRules_GetState()
+             : Enum::GameState::Init;
+}
+
+inline bool IsGameInProgress() noexcept {
+  return State() == Enum::GameState::GameInProgress;
+}
+
+inline Enum::GameMode Mode() noexcept {
+  return (detail::g_Api && detail::g_Api->GameRules_GetGameMode)
+             ? detail::g_Api->GameRules_GetGameMode()
+             : Enum::GameMode::None;
+}
+inline Enum::GameMode GetGameMode() noexcept { return Mode(); }
+
+inline bool IsDaytime() noexcept {
+  return (detail::g_Api && detail::g_Api->GameRules_IsDaytime)
+             ? detail::g_Api->GameRules_IsDaytime()
+             : false;
+}
+
+inline bool IsNightstalkerNight() noexcept {
+  return (detail::g_Api && detail::g_Api->GameRules_IsNightstalkerNight)
+             ? detail::g_Api->GameRules_IsNightstalkerNight()
+             : false;
+}
+
+inline bool IsNighttime() noexcept {
+  if (!detail::g_Api || !detail::g_Api->GameRules_IsDaytime)
+    return false;
+  return !IsDaytime() || IsNightstalkerNight();
+}
+
+inline float TimeOfDay() noexcept {
+  return (detail::g_Api && detail::g_Api->GameRules_GetTimeOfDay)
+             ? detail::g_Api->GameRules_GetTimeOfDay()
+             : 0.0f;
+}
+
+namespace detail_rules {
+
+inline Duration NextIntervalCountdown(float first_spawn_sec,
+                                      float period_sec) noexcept {
+  if (!detail::g_Api || !detail::g_Api->GameRules_GetDOTATime ||
+      period_sec <= 0.0f) {
+    return Duration{0.0f};
+  }
+  float t = GetDOTATime(false, true);
+  if (t < first_spawn_sec) {
+    return Duration{first_spawn_sec - t};
+  }
+  float mod = std::fmod(t - first_spawn_sec, period_sec);
+  float rem = period_sec - mod;
+  if (rem <= 0.0f || rem > period_sec)
+    rem = period_sec;
+  return Duration{rem};
+}
+
+} // namespace detail_rules
+
+inline Duration NextBountyRuneIn() noexcept {
+  static constexpr float kBountyPeriodSec = 240.0f;
+  return detail_rules::NextIntervalCountdown(0.0f, kBountyPeriodSec);
+}
+
+inline Duration NextPowerRuneIn() noexcept {
+  static constexpr float kPowerFirstSec = 360.0f;
+  static constexpr float kPowerPeriodSec = 120.0f;
+  return detail_rules::NextIntervalCountdown(kPowerFirstSec, kPowerPeriodSec);
+}
+
+inline Duration NextLotusIn() noexcept {
+  static constexpr float kLotusPeriodSec = 180.0f;
+  return detail_rules::NextIntervalCountdown(kLotusPeriodSec, kLotusPeriodSec);
+}
+
+inline Duration NextWisdomIn() noexcept {
+  static constexpr float kWisdomPeriodSec = 420.0f;
+  return detail_rules::NextIntervalCountdown(kWisdomPeriodSec,
+                                             kWisdomPeriodSec);
+}
+
+inline Duration
+GlyphCooldown(Enum::TeamNum team = Enum::TeamNum::None) noexcept {
+  return ::dota::TeamActions::GlyphCooldown(team);
+}
+
+inline Duration
+ScanCooldown(Enum::TeamNum team = Enum::TeamNum::None) noexcept {
+  return ::dota::TeamActions::ScanCooldown(team);
+}
+
+inline int32_t ScanCharges(Enum::TeamNum team = Enum::TeamNum::None) noexcept {
+  return ::dota::TeamActions::ScanCharges(team);
+}
+
+inline bool IsPaused() noexcept {
+  if (detail::g_Api && detail::g_Api->GameRules_IsPaused)
+    return detail::g_Api->GameRules_IsPaused();
+  return false;
+}
+
+inline Duration FrameTime() noexcept {
+  float dt = (detail::g_Api && detail::g_Api->GameRules_GetFrameTime)
+                 ? detail::g_Api->GameRules_GetFrameTime()
+                 : 0.0f;
+  return Duration{dt > 0.0f ? dt : (1.0f / 30.0f)};
+}
+
+} // namespace GameRules
+
+template <typename TUnit, size_t MaxCap>
+inline UnitStream<TUnit, MaxCap> &
+UnitStream<TUnit, MaxCap>::Enemies() noexcept {
+  return EnemiesOf(::dota::Heroes::GetLocal());
+}
+
+template <typename TUnit, size_t MaxCap>
+inline UnitStream<TUnit, MaxCap> &UnitStream<TUnit, MaxCap>::Allies() noexcept {
+  return AlliesOf(::dota::Heroes::GetLocal());
+}
+
+namespace World {
+
+inline CHero LocalHero() noexcept { return ::dota::Heroes::GetLocal(); }
+
+inline UnitStream<CHero, 32> Heroes() noexcept {
+  return ::dota::Entities::Heroes();
+}
+
+inline UnitStream<CNPC, 64> Creeps() noexcept {
+  return ::dota::Entities::Creeps();
+}
+
+inline UnitStream<CNPC, 64> LaneCreeps() noexcept {
+  return ::dota::Entities::LaneCreeps();
+}
+
+inline UnitStream<CNPC, 64> NeutralCreeps() noexcept {
+  return ::dota::Entities::NeutralCreeps();
+}
+
+inline UnitStream<CNPC, 64> Towers() noexcept {
+  return ::dota::Entities::Towers();
+}
+
+inline UnitStream<CNPC, 64> Buildings() noexcept {
+  return ::dota::Entities::Buildings();
+}
+
+template <typename UnitT, size_t Cap = 64>
+inline UnitStream<UnitT, Cap> OfClass() noexcept {
+  return ::dota::Entities::OfClass<UnitT, Cap>();
+}
+
+inline UnitStream<CNPC, 64>
+ControllableUnits(Enum::UnitRole role_mask = Enum::kAllUnitRoles) noexcept {
+  return ::dota::Entities::ControllableUnits(role_mask);
+}
+
+namespace detail_q {
+
+template <typename WrapT, typename AbiT, size_t Cap, typename FnT>
+inline ObjectStream<WrapT, Cap> FetchAbiObjects(FnT fn) noexcept {
+  ObjectStream<WrapT, Cap> s;
+  if (!fn)
+    return s;
+  AbiT raw[Cap]{};
+  size_t n = fn(raw, Cap);
+  if (n > Cap)
+    n = Cap;
+  for (size_t i = 0; i < n; ++i)
+    s.Push(WrapT(raw[i]));
+  return s;
+}
+
+template <typename ObjT, size_t Cap>
+inline UnitStream<ObjT, Cap> FetchMapObjectives(UnitClassId class_id) noexcept {
+  UnitStream<ObjT, Cap> s;
+  if (!detail::g_Api)
+    return s;
+  Handle buf[Cap]{};
+  size_t n = 0;
+  if (detail::g_Api->World_GetMapObjectives) {
+    n = detail::g_Api->World_GetMapObjectives(static_cast<Hash32>(class_id),
+                                              buf, Cap);
+  } else if (detail::g_Api->Schema_FindEntitiesByClass) {
+    static constexpr Hash32 kClientMod = Hash("client");
+    n = detail::g_Api->Schema_FindEntitiesByClass(
+        kClientMod, static_cast<Hash32>(class_id), std::span<Handle>(buf, Cap));
+  }
+  if (n > Cap)
+    n = Cap;
+  for (size_t i = 0; i < n; ++i)
+    s.Push(ObjT(buf[i]));
+  return s;
+}
+
+} // namespace detail_q
+
+inline ObjectStream<CTree, 128> Trees() noexcept {
+  return detail_q::FetchAbiObjects<CTree, TreeInfoAbi, 128>(
+      detail::g_Api ? detail::g_Api->World_GetTrees : nullptr);
+}
+
+inline ObjectStream<CTree, 128> TempTrees() noexcept {
+  ObjectStream<CTree, 128> s = Trees();
+  s.Where([](const CTree &t) noexcept { return t.IsTemporary(); });
+  return s;
+}
+
+inline ObjectStream<CRune, 32> Runes() noexcept {
+  return detail_q::FetchAbiObjects<CRune, RuneInfoAbi, 32>(
+      detail::g_Api ? detail::g_Api->World_GetRunes : nullptr);
+}
+
+inline ObjectStream<CPhysicalItem, 64> DroppedItems() noexcept {
+  return detail_q::FetchAbiObjects<CPhysicalItem, PhysicalItemInfoAbi, 64>(
+      detail::g_Api ? detail::g_Api->World_GetPhysicalItems : nullptr);
+}
+
+inline ObjectStream<CThinker, 64> Thinkers() noexcept {
+  return detail_q::FetchAbiObjects<CThinker, ThinkerInfoAbi, 64>(
+      detail::g_Api ? detail::g_Api->World_GetThinkers : nullptr);
+}
+
+inline ObjectStream<CWard, 64> Wards() noexcept {
+  return detail_q::FetchAbiObjects<CWard, WardInfoAbi, 64>(
+      detail::g_Api ? detail::g_Api->World_GetWards : nullptr);
+}
+
+inline UnitStream<CCourier, 32> Couriers() noexcept {
+  return ::dota::Entities::Couriers();
+}
+
+inline UnitStream<CWatcher, 32> Watchers() noexcept {
+  return detail_q::FetchMapObjectives<CWatcher, 32>(UnitClassId::Lantern);
+}
+
+inline UnitStream<CLotusPool, 16> LotusPools() noexcept {
+  return detail_q::FetchMapObjectives<CLotusPool, 16>(UnitClassId::LotusPool);
+}
+
+inline UnitStream<CWisdomShrine, 16> WisdomShrines() noexcept {
+  return detail_q::FetchMapObjectives<CWisdomShrine, 16>(
+      UnitClassId::XPFountain);
+}
+
+inline UnitStream<CTwinGate, 16> TwinGates() noexcept {
+  return detail_q::FetchMapObjectives<CTwinGate, 16>(UnitClassId::TwinGate);
+}
+
+inline UnitStream<CTormentor, 16> Tormentors() noexcept {
+  return detail_q::FetchMapObjectives<CTormentor, 16>(UnitClassId::Miniboss);
+}
+
+inline Vector AlliedFountainPos(CEntity me) noexcept {
+  static constexpr Vector kRadiantFountain{-7000.0f, -6600.0f, 384.0f};
+  static constexpr Vector kDireFountain{7000.0f, 6400.0f, 384.0f};
+  return (me.GetTeamNum() == Enum::TeamNum::Dire) ? kDireFountain
+                                                  : kRadiantFountain;
+}
+
+inline bool IsUnderEnemyTower(Vector pos, CEntity me,
+                              Distance safety_buffer = Distance{
+                                  150.0f}) noexcept {
+  static constexpr float kDefaultTowerRange = 750.0f;
+  return !Towers()
+              .EnemiesOf(me)
+              .Alive()
+              .Where([pos, safety_buffer](const CNPC &t) {
+                float tr = static_cast<float>(t.GetAttackRange());
+                if (tr <= 0.0f)
+                  tr = kDefaultTowerRange;
+                return t.GetAbsOrigin().IsInRange2D(pos,
+                                                    tr + safety_buffer.units);
+              })
+              .Empty();
+}
+
+inline size_t EnemyHeroesNearCount(Vector pos, CEntity me,
+                                   Distance danger_radius) noexcept {
+  return Heroes()
+      .EnemiesOf(me)
+      .Alive()
+      .NotDormant()
+      .ExcludeIllusions()
+      .InRadius(pos, danger_radius)
+      .Size();
+}
+
+inline bool HasIncomingEnemyTeleportNear(Vector pos, CEntity me,
+                                         Distance danger_radius) noexcept {
+  for (const auto &tp : monitors::GetActiveTeleports()) {
+    if (!tp.hero || !me.IsEnemy(tp.hero))
+      continue;
+    if (tp.end_pos.IsInRange2D(pos, danger_radius.units))
+      return true;
+  }
+  return false;
+}
+
+inline float GroundZ(Vector pos) noexcept {
+  if (detail::g_Api && detail::g_Api->World_GroundZ)
+    return detail::g_Api->World_GroundZ(pos);
+  return pos.z;
+}
+
+inline bool HasLineOfSight(Vector from, Vector to) noexcept {
+  if (detail::g_Api && detail::g_Api->World_HasLineOfSight)
+    return detail::g_Api->World_HasLineOfSight(from, to);
+  return true;
+}
+
+inline ObjectStream<CTree, 128> TreesInRadius(Vector pos,
+                                              Distance radius) noexcept {
+  auto trees = Trees();
+  trees.InRadius(pos, radius).Where([](const CTree &tree) noexcept {
+    return tree.IsStanding();
+  });
+  return trees;
+}
+
+inline int32_t VisionRangeOf(const CNPC &unit) noexcept {
+  if (!unit)
+    return 0;
+  int32_t range = GameRules::IsNighttime() ? unit.Field<fields::NightVision>()
+                                           : unit.Field<fields::DayVision>();
+  if (range > 0)
+    return range;
+  if (const auto *spec = db::FindHero(static_cast<HeroId>(unit.NameHash()))) {
+    return GameRules::IsNighttime() ? static_cast<int32_t>(spec->vision_night)
+                                    : static_cast<int32_t>(spec->vision_day);
+  }
+  return GameRules::IsNighttime() ? 800 : 1800;
+}
+
+inline bool IsPointVisible(Vector pos,
+                           Enum::TeamNum team = Enum::TeamNum::None) noexcept {
+  CHero local = LocalHero();
+  if (team == Enum::TeamNum::None && local)
+    team = local.GetTeamNum();
+  auto heroes = Heroes();
+  heroes.Alive().NotDormant().Where([team](const CHero &hero) noexcept {
+    return team == Enum::TeamNum::None || hero.GetTeamNum() == team;
+  });
+  for (const CHero &hero : heroes) {
+    float range = static_cast<float>(VisionRangeOf(hero));
+    if (hero.GetAbsOrigin().IsInRange2D(pos, range) &&
+        HasLineOfSight(hero.GetAbsOrigin(), pos))
+      return true;
+  }
+  return false;
+}
+
+inline CHero
+NearestHeroToCursor(Enum::TeamType side = Enum::TeamType::Enemy) noexcept {
+  Vector cursor = Input::CursorWorldPos();
+  auto heroes = Heroes();
+  if (side == Enum::TeamType::Enemy)
+    heroes.EnemiesOf(LocalHero());
+  else if (side == Enum::TeamType::Friend)
+    heroes.AlliesOf(LocalHero());
+  heroes.Alive().NotDormant().ExcludeIllusions();
+  if (auto nearest = heroes.ClosestTo(cursor))
+    return CHero(nearest->Id());
+  return {};
+}
+
+inline CHero FacingHero(const CNPC &from,
+                        AngleDeg half = AngleDeg{30.0f}) noexcept {
+  CHero best{};
+  float best_d = 1.0e18f;
+  auto heroes = Heroes();
+  heroes.EnemiesOf(from).Alive().NotDormant().ExcludeIllusions();
+  for (const CHero &hero : heroes) {
+    if (!from.IsFacing(hero, half))
+      continue;
+    float dist = from.DistanceTo(hero).units;
+    if (dist < best_d) {
+      best_d = dist;
+      best = hero;
+    }
+  }
+  return best;
+}
+
+inline bool
+IsPositionSafeForFarming(Vector pos, CEntity me,
+                         Distance hero_danger_radius = Distance{1400.0f},
+                         Distance tp_danger_radius = Distance{1800.0f},
+                         Distance tower_buffer = Distance{150.0f}) noexcept {
+  if (IsUnderEnemyTower(pos, me, tower_buffer))
+    return false;
+  if (EnemyHeroesNearCount(pos, me, hero_danger_radius) > 0)
+    return false;
+  if (HasIncomingEnemyTeleportNear(pos, me, tp_danger_radius))
+    return false;
+  return true;
+}
+
+} // namespace World
+
+} // namespace dota

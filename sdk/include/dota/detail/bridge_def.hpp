@@ -1,0 +1,688 @@
+#pragma once
+
+// Single-Source X-Macro IDL declaring the unified ABI between Host DLL and
+// plugins (.dll / .obj COFF).
+
+#define DOTA_SDK_API_TABLE(X)                                                  \
+  /* Memory (COFF isolated heap + safe copy) */                                \
+  X(void *, Mem_Alloc, (size_t size, size_t align))                            \
+  X(void, Mem_Free, (void *ptr))                                               \
+  X(void *, Mem_Cpy,                                                           \
+    (void *dst, size_t dst_sz, const void *src, size_t count))                 \
+  X(void *, Mem_Set, (void *dst, int val, size_t count))                       \
+                                                                               \
+  /* Engine & GameRules */                                                     \
+  X(bool, Engine_IsInGame, ())                                                 \
+  X(void, Engine_ExecuteCommand, (std::string_view cmd))                       \
+  X(float, GameRules_GetGameTime, ())                                          \
+  X(float, GameRules_GetDOTATime, (bool pregame, bool negative))               \
+  X(float, GameRules_GetPing, ())                                              \
+  X(uint32_t, GameRules_GetTick, ())                                           \
+  X(dota::Handle, GameRules_GetSingleton, (dota::Hash32 singleton_name_hash))  \
+                                                                               \
+  /* Schema & Reflection */                                                    \
+  X(int32_t, Schema_ResolveOffset,                                             \
+    (const char *module_name, const char *class_name, const char *field_name)) \
+  X(bool, Schema_ReadField,                                                    \
+    (dota::Handle target, dota::Hash32 mod_hash,                               \
+     std::span<const dota::Hash32> field_chain, void *out_bytes,               \
+     size_t expected_size))                                                    \
+  X(bool, Schema_WriteClientField,                                             \
+    (dota::Handle target, dota::Hash32 mod_hash,                               \
+     std::span<const dota::Hash32> field_chain, const void *src_bytes,         \
+     size_t size))                                                             \
+  X(size_t, Schema_GetContainerSize,                                           \
+    (dota::Handle target, dota::Hash32 mod_hash,                               \
+     std::span<const dota::Hash32> field_chain))                               \
+  X(bool, Schema_ReadContainerElem,                                            \
+    (dota::Handle target, dota::Hash32 mod_hash,                               \
+     std::span<const dota::Hash32> field_chain, size_t index, void *out_bytes, \
+     size_t elem_size))                                                        \
+  X(bool, Schema_IsA,                                                          \
+    (dota::Handle target, dota::Hash32 mod_hash, dota::Hash32 class_hash))     \
+  X(std::string_view, Schema_GetClassName, (dota::Handle target))              \
+  X(void *, Schema_ResolveRawPtr, (dota::Handle target))                       \
+  X(dota::Handle, Schema_HandleFromRawPtr, (const void *raw_ptr))              \
+  X(size_t, Schema_FindEntitiesByClass,                                        \
+    (dota::Hash32 mod_hash, dota::Hash32 class_hash,                           \
+     std::span<dota::Handle> out_handles))                                     \
+                                                                               \
+  /* VData & AbilitySpecial */                                                 \
+  X(const dota::AbilityVData *, Data_FindAbilityVData,                         \
+    (std::string_view ability_name))                                           \
+  X(float, Data_EvalAbilitySpecial,                                            \
+    (dota::Handle ability, dota::Hash32 key_hash, int32_t level_override))     \
+  X(dota::Hash32, Data_GetRuntimeNameHash, (dota::Handle obj))                 \
+                                                                               \
+  /* Entity / NPC / Hero */                                                    \
+  X(dota::Handle, Heroes_GetLocal, ())                                         \
+  X(dota::Handle, Heroes_GetTempestDouble, ())                                 \
+  X(std::span<const dota::Handle>, Heroes_GetAll, ())                          \
+  X(size_t, Heroes_InRadius,                                                   \
+    (dota::Vec3 center, float radius, dota::Enum::TeamNum team,                \
+     dota::Enum::TeamType type, bool omit_illusions, bool omit_dormant,        \
+     dota::Handle *out_buf, size_t max_count))                                 \
+  X(size_t, Control_GetUnits,                                                  \
+    (dota::Enum::UnitRole role_mask, dota::Handle * out_buf,                   \
+     size_t max_count))                                                        \
+  X(const dota::HeroInfo *, Entity_GetSnapshot, (dota::Handle ent))            \
+  X(int32_t, Entity_GetIndex, (dota::Handle ent))                              \
+  X(dota::EntityKind, Entity_GetKind, (dota::Handle ent))                      \
+  X(dota::Handle, Entity_FromIndex, (int32_t index))                           \
+  X(std::string_view, Entity_GetClassName, (dota::Handle ent))                 \
+  X(std::string_view, Entity_GetUnitName, (dota::Handle ent))                  \
+  X(dota::Enum::TeamNum, Entity_GetTeamNum, (dota::Handle ent))                \
+  X(bool, Entity_IsAlive, (dota::Handle ent))                                  \
+  X(bool, Entity_IsDormant, (dota::Handle ent))                                \
+  X(int32_t, Entity_GetHealth, (dota::Handle ent))                             \
+  X(int32_t, Entity_GetMaxHealth, (dota::Handle ent))                          \
+  X(dota::Vec3, Entity_GetAbsOrigin, (dota::Handle ent))                       \
+  X(dota::Handle, Entity_GetOwner, (dota::Handle ent))                         \
+  X(float, NPC_GetMana, (dota::Handle npc))                                    \
+  X(float, NPC_GetMaxMana, (dota::Handle npc))                                 \
+  X(float, NPC_GetManaRegen, (dota::Handle npc))                               \
+  X(float, NPC_GetHealthRegen, (dota::Handle npc))                             \
+  X(float, NPC_GetMoveSpeed, (dota::Handle npc))                               \
+  X(int32_t, NPC_GetAttackRange, (dota::Handle npc))                           \
+  X(float, NPC_GetHullRadius, (dota::Handle npc))                              \
+  X(int32_t, NPC_GetHealthBarOffset, (dota::Handle npc, bool check_override))  \
+  X(bool, NPC_HasState, (dota::Handle npc, dota::Enum::ModifierState state))   \
+  X(bool, NPC_IsRunning, (dota::Handle npc))                                   \
+  X(bool, NPC_IsChannelling, (dota::Handle npc))                               \
+  X(bool, NPC_IsVisibleToEnemies, (dota::Handle npc))                          \
+  X(bool, NPC_IsIllusion, (dota::Handle npc))                                  \
+  X(bool, NPC_IsClone, (dota::Handle npc))                                     \
+  X(dota::Handle, NPC_GetOriginalHero, (dota::Handle npc))                     \
+  X(dota::Vec3, NPC_PredictPos,                                                \
+    (dota::Handle npc, float time_ahead, bool clamp_path))                     \
+  X(dota::Vec3, NPC_GetBonePos,                                                \
+    (dota::Handle npc, std::string_view bone_name))                            \
+  X(dota::Handle, NPC_GetItem,                                                 \
+    (dota::Handle npc, std::string_view name, bool only_active_slots))         \
+  X(dota::Handle, NPC_GetItemByIndex, (dota::Handle npc, int32_t slot))        \
+  X(dota::Handle, NPC_GetAbility, (dota::Handle npc, std::string_view name))   \
+  X(dota::Handle, NPC_GetAbilityByIndex, (dota::Handle npc, int32_t index))    \
+  X(dota::Handle, NPC_GetModifier, (dota::Handle npc, std::string_view name))  \
+  X(std::span<const dota::ActionInfo>, NPC_GetAllActions, (dota::Handle npc))  \
+  X(size_t, NPC_GetAbilities,                                                  \
+    (dota::Handle npc, dota::Handle * out_buf, size_t max_count))              \
+  X(size_t, NPC_GetItems,                                                      \
+    (dota::Handle npc, dota::Handle * out_buf, size_t max_count))              \
+  X(size_t, NPC_GetModifiers,                                                  \
+    (dota::Handle npc, dota::Handle * out_buf, size_t max_count))              \
+  X(int32_t, Hero_GetCurrentLevel, (dota::Handle hero))                        \
+  X(int32_t, Hero_GetAbilityPoints, (dota::Handle hero))                       \
+  X(float, Hero_GetStrengthTotal, (dota::Handle hero))                         \
+  X(float, Hero_GetAgilityTotal, (dota::Handle hero))                          \
+  X(float, Hero_GetIntellectTotal, (dota::Handle hero))                        \
+  X(int32_t, Hero_GetRecentDamage, (dota::Handle hero))                        \
+  X(int32_t, Hero_GetFacetID, (dota::Handle hero))                             \
+                                                                               \
+  /* Ability / Item / Modifier / Orders */                                     \
+  X(const dota::ActionInfo *, Ability_GetSnapshot, (dota::Handle ab))          \
+  X(std::string_view, Ability_GetName, (dota::Handle ab))                      \
+  X(int32_t, Ability_GetLevel, (dota::Handle ab))                              \
+  X(bool, Ability_IsReady, (dota::Handle ab))                                  \
+  X(bool, Ability_IsCastable, (dota::Handle ab, float owner_mana))             \
+  X(bool, Ability_IsChannelling, (dota::Handle ab))                            \
+  X(bool, Ability_IsInAbilityPhase, (dota::Handle ab))                         \
+  X(bool, Ability_IsHidden, (dota::Handle ab))                                 \
+  X(float, Ability_GetCooldown, (dota::Handle ab))                             \
+  X(float, Ability_GetCooldownTotal, (dota::Handle ab))                        \
+  X(int32_t, Ability_GetCurrentCharges, (dota::Handle ab))                     \
+  X(int32_t, Ability_GetMaxCharges, (dota::Handle ab))                         \
+  X(float, Ability_GetManaCost, (dota::Handle ab))                             \
+  X(float, Ability_GetCastRange, (dota::Handle ab))                            \
+  X(float, Ability_GetCastPoint, (dota::Handle ab))                            \
+  X(uint64_t, Ability_GetBehavior, (dota::Handle ab))                          \
+  X(dota::Handle, Ability_GetOwnerNPC, (dota::Handle ab))                      \
+  X(int32_t, Item_GetCurrentCharges, (dota::Handle it))                        \
+  X(int32_t, Item_GetSecondaryCharges, (dota::Handle it))                      \
+  X(int32_t, Item_GetCost, (dota::Handle it))                                  \
+  X(int32_t, Item_GetSlot, (dota::Handle it))                                  \
+  X(bool, Item_IsCombineLocked, (dota::Handle it))                             \
+  X(bool, Item_IsDisassemblable, (dota::Handle it))                            \
+  X(bool, Item_IsItemEnabled, (dota::Handle it))                               \
+  X(std::string_view, Modifier_GetName, (dota::Handle mod))                    \
+  X(float, Modifier_GetDuration, (dota::Handle mod))                           \
+  X(float, Modifier_GetDieTime, (dota::Handle mod))                            \
+  X(float, Modifier_GetRemainingTime, (dota::Handle mod))                      \
+  X(int32_t, Modifier_GetStackCount, (dota::Handle mod))                       \
+  X(bool, Modifier_IsDebuff, (dota::Handle mod))                               \
+  X(dota::Handle, Modifier_GetAbility, (dota::Handle mod))                     \
+  X(dota::Handle, Modifier_GetCaster, (dota::Handle mod))                      \
+  X(dota::Handle, Modifier_GetParent, (dota::Handle mod))                      \
+  X(dota::Handle, Modifier_GetAuraOwner, (dota::Handle mod))                   \
+  X(void, Order_Submit,                                                        \
+    (const dota::OrderEvent &order, int32_t priority, uint32_t ttl_ms))        \
+  X(void, Order_SetHumanizerMode, (dota::HumanizerMode mode))                  \
+                                                                               \
+  /* Spatial, SimWorld, GridNav, Jobs */                                       \
+  X(dota::SpatialAoEResult, Spatial_BestCircleAoE,                             \
+    (dota::Vec3 origin, float cast_range, float radius,                        \
+     std::span<const dota::Handle> candidates))                                \
+  X(dota::SpatialAoEResult, Spatial_BestRectAoE,                               \
+    (dota::Vec3 origin, float cast_range, float length, float width,           \
+     std::span<const dota::Handle> candidates))                                \
+  X(dota::SpatialAoEResult, Spatial_BestVectorAoE,                             \
+    (dota::Vec3 origin, float cast_range, float length, float width,           \
+     std::span<const dota::Handle> candidates))                                \
+  X(uint64_t, GridNav_CreateNpcMap,                                            \
+    (std::span<const dota::Handle> excluded, bool include_temp_trees))         \
+  X(void, GridNav_ReleaseNpcMap, (uint64_t map_handle))                        \
+  X(bool, GridNav_IsTraversable, (dota::Vec3 pos))                             \
+  X(std::span<const dota::Vec3>, GridNav_BuildPath,                            \
+    (dota::Vec3 start, dota::Vec3 end, bool ignore_trees,                      \
+     uint64_t map_handle))                                                     \
+  X(bool, Sim_Capture, (dota::Handle center, float radius, void *buf_8kb))     \
+  X(void, Sim_InjectAction,                                                    \
+    (void *buf_8kb, dota::Handle act, dota::Handle target, dota::Vec3 pos))    \
+  X(void, Sim_Step, (void *buf_8kb, float duration, uint8_t adversary_lvl))    \
+  X(dota::EvalMetrics, Sim_Evaluate,                                           \
+    (const void *buf_8kb, dota::Handle target, const dota::RiskProfile &prof)) \
+  X(void, Jobs_ParallelFor,                                                    \
+    (uint32_t count, void (*fn)(void *ctx, uint32_t idx), void *ctx))          \
+                                                                               \
+  /* Render, Particles, Menu, Hooks, Services */                               \
+  X(int32_t, Render_LoadFont,                                                  \
+    (std::string_view name, uint32_t flags, int32_t weight))                   \
+  X(dota::ScreenPoint, Render_WorldToScreen, (dota::Vec3 pos))                 \
+  X(dota::Vec2, Render_ScreenSize, ())                                         \
+  X(dota::Vec2, Render_TextSize,                                               \
+    (int32_t font, float size, std::string_view text))                         \
+  X(void, Render_Text,                                                         \
+    (int32_t font, float size, std::string_view text, dota::Vec2 pos,          \
+     dota::Color col))                                                         \
+  X(void, Render_FilledRect,                                                   \
+    (dota::Vec2 start, dota::Vec2 end, dota::Color col, float rounding))       \
+  X(void, Render_Circle2D,                                                     \
+    (dota::Vec2 center, float radius, dota::Color col, float thickness))       \
+  X(void, Render_Circle3D,                                                     \
+    (dota::Vec3 center, float radius, dota::Color col, float thickness))       \
+  X(void, Render_Line3D,                                                       \
+    (dota::Vec3 p1, dota::Vec3 p2, dota::Color col, float thickness))          \
+  X(int32_t, Particle_Create,                                                  \
+    (std::string_view path, dota::Enum::ParticleAttachment attach,             \
+     dota::Handle ent))                                                        \
+  X(void, Particle_SetControlPoint,                                            \
+    (int32_t index, int32_t cp, dota::Vec3 val))                               \
+  X(void, Particle_Destroy, (int32_t index))                                   \
+  X(uint64_t, Menu_CreateTab,                                                  \
+    (std::string_view first, std::string_view section,                         \
+     std::string_view second))                                                 \
+  X(uint64_t, Menu_CreateSubTab,                                               \
+    (uint64_t parent_tab, std::string_view sub_tab))                           \
+  X(uint64_t, Menu_CreateGroup,                                                \
+    (uint64_t tab_id, std::string_view group_name))                            \
+  X(uint64_t, Menu_CreateWidget,                                               \
+    (uint64_t group_id, uint8_t kind, std::string_view name,                   \
+     const void *init_data))                                                   \
+  X(bool, Menu_GetBool, (uint64_t widget_id))                                  \
+  X(void, Menu_SetBool, (uint64_t widget_id, bool v))                          \
+  X(int32_t, Menu_GetInt, (uint64_t widget_id))                                \
+  X(void, Menu_SetInt, (uint64_t widget_id, int32_t v))                        \
+  X(float, Menu_GetFloat, (uint64_t widget_id))                                \
+  X(void, Menu_SetFloat, (uint64_t widget_id, float v))                        \
+  X(dota::Color, Menu_GetColor, (uint64_t widget_id))                          \
+  X(void, Menu_SetColor, (uint64_t widget_id, dota::Color v))                  \
+  X(void, Menu_SetWidgetMeta,                                                  \
+    (uint64_t widget_or_tab_id, uint8_t meta_kind, std::string_view str,       \
+     bool flag))                                                               \
+  X(void, Menu_SetWidgetCallback,                                              \
+    (uint64_t widget_id, void (*cb)(void *), void *ctx, bool force_call))      \
+  X(uint64_t, Hook_Subscribe,                                                  \
+    (dota::TopicId topic,                                                      \
+     dota::Enum::Flow(*cb)(void *ctx, const void *payload, size_t size),       \
+     void *ctx, int32_t priority))                                             \
+  X(void, Hook_Unsubscribe, (uint64_t sub_id))                                 \
+  X(dota::Enum::Flow, Hook_Publish,                                            \
+    (dota::TopicId topic, const void *payload, size_t size))                   \
+  X(bool, Service_Register, (dota::Hash64 service_id, const void *api_table))  \
+  X(const void *, Service_Query, (dota::Hash64 service_id))                    \
+  X(void, Log_Write, (uint8_t level, std::string_view msg))                    \
+                                                                               \
+  /* Omni-SDK Pillar 1 & Extended Unit Stats (dota::traits) */                 \
+  X(int32_t, Hero_GetPlayerID, (dota::Handle hero))                            \
+  X(float, NPC_GetPhysicalArmor, (dota::Handle npc))                           \
+  X(float, NPC_GetMagicalResistance, (dota::Handle npc))                       \
+  X(float, NPC_GetStatusResistance, (dota::Handle npc))                        \
+  X(float, NPC_GetBarrier,                                                     \
+    (dota::Handle npc, dota::Enum::DamageType dmg_type))                       \
+  X(float, NPC_GetModifierProperty,                                            \
+    (dota::Handle npc, dota::Enum::ModifierFunction fn))                       \
+  X(float, NPC_GetModifierPropertyHighest,                                     \
+    (dota::Handle npc, dota::Enum::ModifierFunction fn))                       \
+  X(bool, Traits_ClassifyAbility,                                              \
+    (dota::Handle ability, dota::TraitDescriptor * out_desc))                  \
+  X(float, Traits_CalcEffectiveDamage,                                         \
+    (dota::Handle ability, dota::Handle target))                               \
+  X(float, Traits_CalcEffectiveDuration,                                       \
+    (dota::Handle ability, dota::Handle target))                               \
+                                                                               \
+  /* Omni-SDK Pillar 2: Monitors & Spatial Escape (dota::monitors) */          \
+  X(bool, Monitors_GetRoshanStatus, (dota::RoshanStatusAbi * out_status))      \
+  X(size_t, Monitors_GetActiveTeleports,                                       \
+    (dota::TeleportInfoAbi * out_buf, size_t max_count))                       \
+  X(size_t, Monitors_GetNeutralCamps,                                          \
+    (dota::CampInfoAbi * out_buf, size_t max_count))                           \
+  X(dota::Vec3, Spatial_FindSafestPointInDisc,                                 \
+    (dota::Vec3 center, float radius))                                         \
+                                                                               \
+  /* Omni-SDK Pillar 3: Bidirectional Net, GC, UserCmd & Orders (dota::net) */ \
+  X(void, Net_SendPacket,                                                      \
+    (uint32_t msg_id, const void *payload, size_t size, bool reliable))        \
+  X(void, Net_SpoofRecvPacket,                                                 \
+    (uint32_t msg_id, const void *payload, size_t size))                       \
+  X(uint64_t, Net_InterceptPacket,                                             \
+    (bool is_recv, uint32_t msg_id,                                            \
+     uint8_t (*cb)(void *ctx, void *payload, size_t size), void *ctx,          \
+     int32_t priority))                                                        \
+  X(bool, Net_RequestGC,                                                       \
+    (uint32_t emsg_id, const void *req, size_t req_size, void *resp,           \
+     size_t *resp_size))                                                       \
+  X(void, Net_IssueStructuredOrder,                                            \
+    (const dota::StructuredOrderAbi &ord, int32_t priority))                   \
+  X(dota::CUserCmd *, Net_GetCurrentUserCmd, ())                               \
+                                                                               \
+  /* Omni-SDK Pillar 4: Scene, Shaders, BakedSurface, WorldPolygon, GUI        \
+   * (dota::scene / gfx / gui) */                                              \
+  X(void, Scene_SetWorldLighting,                                              \
+    (dota::Color ambient, dota::Color shadow, float specular_power))           \
+  X(void, Scene_SetWeatherMode, (int32_t weather_id))                          \
+  X(void, Scene_SetRiverPaint, (int32_t river_type))                           \
+  X(void, Scene_ReplaceTreeModels, (std::string_view vmdl_path, float scale))  \
+  X(void, Scene_SetFogClip,                                                    \
+    (bool disable_white_fog, bool render_particles_in_fow, float far_z))       \
+  X(void, Scene_SetEntityModel,                                                \
+    (dota::Handle ent, std::string_view vmdl_path))                            \
+  X(void, Scene_SetMeshGroupMask, (dota::Handle ent, uint64_t mask))           \
+  X(void, Scene_SetArcanaColorGem, (dota::Handle ent, dota::Color gem_color))  \
+  X(void, Scene_SetEntityGlow,                                                 \
+    (dota::Handle ent, bool enable, dota::Color glow_color))                   \
+  X(uint64_t, Gfx_CompileShader, (uint8_t stage, std::string_view hlsl_code))  \
+  X(void, Gfx_SetShaderUniform,                                                \
+    (uint64_t shader_id, std::string_view name, const void *data,              \
+     size_t bytes))                                                            \
+  X(uint64_t, Gfx_CreateBakedSurface, (std::string_view id, dota::Vec2 size))  \
+  X(void, Gfx_InvalidateBakedSurface, (uint64_t surf_id))                      \
+  X(void, Gfx_RenderBakedSurface,                                              \
+    (uint64_t surf_id, dota::Vec2 pos, bool (*bake_cb)(void *ctx), void *ctx,  \
+     float opacity))                                                           \
+  X(void, Gfx_BlurBakedSurface, (uint64_t surf_id, float radius))              \
+  X(void, Gfx_BlurScreenRect,                                                  \
+    (dota::Vec2 min_pt, dota::Vec2 max_pt, float strength))                    \
+  X(void, Gfx_DrawPolygon3D,                                                   \
+    (std::span<const dota::Vec3> pts, dota::Color border, dota::Color fill,    \
+     float thickness))                                                         \
+  X(dota::Rect, Gui_TopBarHeroPortrait, (int32_t player_id))                   \
+  X(dota::Rect, Gui_TopBarUltimateIndicator, (int32_t player_id))              \
+  X(dota::Rect, Gui_LowerHudAbilitySlot, (uint32_t slot_idx))                  \
+  X(dota::Rect, Gui_LowerHudInventorySlot, (uint32_t slot_idx))                \
+  X(dota::Rect, Gui_MinimapBounds, ())                                         \
+  X(dota::Vec3, Gui_MinimapToWorld, (dota::Vec2 screen_pt))                    \
+  X(dota::Vec2, Gui_WorldToMinimap, (dota::Vec3 world_pt))                     \
+                                                                               \
+  /* Omni-SDK Pillar 5: Dynamic NavMesh & Subtick Attachment Emulation         \
+   * (dota::nav / dota::anim) */                                               \
+  X(uint64_t, Nav_AddCircleBlocker,                                            \
+    (dota::Vec3 center, float radius, float duration_sec))                     \
+  X(uint64_t, Nav_AddSegmentBlocker,                                           \
+    (dota::Vec3 p1, dota::Vec3 p2, float thickness, float duration_sec))       \
+  X(uint64_t, Nav_AddDangerPolygon,                                            \
+    (std::span<const dota::Vec3> pts, float traversal_cost_multiplier,         \
+     float duration_sec))                                                      \
+  X(void, Nav_RemoveObstacle, (uint64_t obstacle_id))                          \
+  X(std::span<const dota::Vec3>, Nav_FindSafePath,                             \
+    (dota::Handle mover, dota::Vec3 goal, bool ignore_trees))                  \
+  X(dota::Vec3, Anim_EmulateAttachment,                                        \
+    (dota::Handle unit, std::string_view attach_name,                          \
+     dota::Enum::GameActivity activity, float cycle_0_to_1, int32_t variant))  \
+                                                                               \
+  /* Omni-SDK Pillar 6 & 7: CustomNetTables, Profiler, DevTools Inspector */   \
+  X(std::string_view, Schema_ReadNetTableString,                               \
+    (std::string_view table_name, std::string_view key_name))                  \
+  X(float, Schema_ReadNetTableFloat,                                           \
+    (std::string_view table_name, std::string_view key_name, float fallback))  \
+  X(int64_t, Schema_ReadNetTableInt,                                           \
+    (std::string_view table_name, std::string_view key_name,                   \
+     int64_t fallback))                                                        \
+  X(uint64_t, Profiler_BeginZone, (std::string_view zone_name))                \
+  X(void, Profiler_EndZone, (uint64_t zone_token))                             \
+  X(bool, DevTools_IsInspectorOpen, ())                                        \
+  X(void, DevTools_SetInspectorOpen, (bool open))                              \
+                                                                               \
+  /* Industrial C++20/23 Architecture: Clocks, FrameArena, SoA, ActionPlanner, \
+   * SemVer, FlightRecorder */                                                 \
+  X(float, Clock_GetEngineTime, ())                                            \
+  X(float, Clock_GetRealTime, ())                                              \
+  X(void *, Arena_Alloc, (size_t bytes, size_t align))                         \
+  X(void, Arena_Reset, ())                                                     \
+  X(size_t, Arena_GetUsedBytes, ())                                            \
+  X(dota::SoAEntityView, World_GetSoAView, ())                                 \
+  X(bool, Planner_SubmitIntent,                                                \
+    (dota::Handle unit, uint8_t channel_mask, int32_t priority,                \
+     uint64_t scope_id, const dota::OrderEvent &order))                        \
+  X(bool, Planner_IsScopePreempted, (uint64_t scope_id))                       \
+  X(void, Planner_ReleaseScope, (uint64_t scope_id))                           \
+  X(bool, Service_RegisterVersioned,                                           \
+    (dota::Hash64 service_id, dota::SemVer ver, const void *api_table))        \
+  X(const void *, Service_QueryVersioned,                                      \
+    (dota::Hash64 service_id, dota::SemVer min_ver,                            \
+     dota::SemVer * out_actual_ver))                                           \
+  X(void, Watchdog_SetBudgetUs, (uint32_t max_microseconds))                   \
+  X(uint32_t, Watchdog_GetLastElapsedUs, ())                                   \
+  X(void, Recorder_Log, (const dota::FlightRecordEntry &entry))                \
+  X(size_t, Recorder_GetRecent,                                                \
+    (dota::FlightRecordEntry * out_buf, size_t max_count))                     \
+  X(bool, Recorder_DumpToFile, (std::string_view file_path))                   \
+                                                                               \
+  /* Controlled Micro-CRT & Quota Heap (sdk/foundation.hpp & fn/nx core STL)   \
+   */                                                                          \
+  X(void *, Crt_QuotaAlloc, (size_t size, size_t align))                       \
+  X(void, Crt_QuotaFree, (void *ptr, size_t size, size_t align))               \
+  X(size_t, Crt_GetQuotaUsedBytes, ())                                         \
+  X(void, Crt_SetQuotaLimitBytes, (size_t max_bytes))                          \
+  X(int32_t, Crt_FormatStr,                                                    \
+    (char *out_buf, size_t buf_cap, const char *fmt, ...))                     \
+  X(int32_t, Crt_VFormat,                                                      \
+    (char *dst, size_t cap, const char *fmt, void *va_list_ptr))               \
+  X(float, Crt_Sin, (float x))                                                 \
+  X(float, Crt_Cos, (float x))                                                 \
+  X(float, Crt_Sqrt, (float x))                                                \
+  X(float, Crt_Atan2, (float y, float x))                                      \
+  X(void, Crt_Panic, (const char *reason, const char *file, int32_t line))     \
+                                                                               \
+  /* Domain-Typed Hash32 Lookup (0 strings in COFF modules) */                 \
+  X(dota::Handle, NPC_GetItemById,                                             \
+    (dota::Handle npc, dota::Hash32 item_id_hash, bool only_active_slots))     \
+  X(dota::Handle, NPC_GetAbilityById,                                          \
+    (dota::Handle npc, dota::Hash32 ability_id_hash))                          \
+  X(bool, NPC_HasModifierById, (dota::Handle npc, dota::Hash32 buff_id_hash))  \
+  X(dota::Handle, NPC_GetModifierById,                                         \
+    (dota::Handle npc, dota::Hash32 buff_id_hash))                             \
+                                                                               \
+  /* Extended GameRules & Map State */                                         \
+  X(dota::Enum::GameState, GameRules_GetState, ())                             \
+  X(dota::Enum::GameMode, GameRules_GetGameMode, ())                           \
+  X(bool, GameRules_IsDaytime, ())                                             \
+  X(bool, GameRules_IsNightstalkerNight, ())                                   \
+  X(float, GameRules_GetTimeOfDay, ())                                         \
+  X(float, GameRules_GetGlyphCooldown, (dota::Enum::TeamNum team))             \
+  X(float, GameRules_GetScanCooldown, (dota::Enum::TeamNum team))              \
+  X(int32_t, GameRules_GetScanCharges, (dota::Enum::TeamNum team))             \
+                                                                               \
+  /* World Queries */                                                          \
+  X(size_t, World_GetCreeps, (dota::Handle * out_buf, size_t max_count))       \
+  X(size_t, World_GetTowers, (dota::Handle * out_buf, size_t max_count))       \
+  X(size_t, World_GetBuildings, (dota::Handle * out_buf, size_t max_count))    \
+  X(size_t, World_GetCouriers, (dota::Handle * out_buf, size_t max_count))     \
+  X(size_t, World_GetTrees, (dota::TreeInfoAbi * out_buf, size_t max_count))   \
+  X(size_t, World_GetRunes, (dota::RuneInfoAbi * out_buf, size_t max_count))   \
+  X(size_t, World_GetPhysicalItems,                                            \
+    (dota::PhysicalItemInfoAbi * out_buf, size_t max_count))                   \
+  X(size_t, World_GetThinkers,                                                 \
+    (dota::ThinkerInfoAbi * out_buf, size_t max_count))                        \
+  X(size_t, World_GetWards, (dota::WardInfoAbi * out_buf, size_t max_count))   \
+  X(size_t, World_GetMapObjectives,                                            \
+    (dota::Hash32 kind_hash, dota::Handle * out_buf, size_t max_count))        \
+                                                                               \
+  /* Player Economy, Shop & Courier */                                         \
+  X(int32_t, Player_GetLocalID, ())                                            \
+  X(size_t, Player_GetAllEconomies,                                            \
+    (dota::PlayerEconomyAbi * out_buf, size_t max_count))                      \
+  X(bool, Player_GetEconomy,                                                   \
+    (int32_t player_id, dota::PlayerEconomyAbi *out_econ))                     \
+  X(size_t, Player_GetQuickBuy,                                                \
+    (int32_t player_id, dota::Hash32 *out_item_ids, size_t max_count))         \
+  X(int32_t, Shop_GetItemCostById, (dota::Hash32 item_id_hash))                \
+  X(bool, Shop_CanPurchase, (dota::Hash32 item_id_hash, dota::Handle buyer))   \
+  X(int32_t, Shop_GetStockCount,                                               \
+    (dota::Hash32 item_id_hash, dota::Enum::TeamNum team))                     \
+  X(dota::Enum::CourierState, Courier_GetState, (dota::Handle courier))        \
+  X(bool, Courier_IsFlying, (dota::Handle courier))                            \
+  X(float, Courier_GetRespawnTime, (dota::Handle courier))                     \
+                                                                               \
+  /* Projectiles, Attacks & Health Prediction */                               \
+  X(size_t, Projectiles_GetTracking,                                           \
+    (dota::TrackingProjectileAbi * out_buf, size_t max_count))                 \
+  X(size_t, Projectiles_GetLinear,                                             \
+    (dota::LinearProjectileEventAbi * out_buf, size_t max_count))              \
+  X(size_t, Attacks_GetActive,                                                 \
+    (dota::AttackEventAbi * out_buf, size_t max_count))                        \
+  X(float, HealthPred_IncomingDamage, (dota::Handle target, float ahead_sec))  \
+  X(float, HealthPred_PredictHP, (dota::Handle target, float ahead_sec))       \
+                                                                               \
+  /* Input, Camera, ConVar, Panorama, Trace & Net */                           \
+  X(dota::Vec2, Input_GetCursorScreenPos, ())                                  \
+  X(dota::Vec3, Input_GetCursorWorldPos, ())                                   \
+  X(dota::Handle, Input_GetEntityUnderCursor, ())                              \
+  X(bool, Input_IsKeyDown, (uint32_t vk))                                      \
+  X(bool, Input_WasKeyPressed, (uint32_t vk))                                  \
+  X(dota::CameraStateAbi, Camera_GetState, ())                                 \
+  X(void, Camera_SetDistance, (float dist))                                    \
+  X(float, ConVar_GetFloat, (dota::Hash32 name_hash, float fallback))          \
+  X(int32_t, ConVar_GetInt, (dota::Hash32 name_hash, int32_t fallback))        \
+  X(std::string_view, ConVar_GetString, (dota::Hash32 name_hash))              \
+  X(bool, Panorama_IsPanelVisible, (dota::Hash32 panel_hash))                  \
+  X(dota::Rect, Panorama_GetPanelRect, (dota::Hash32 panel_hash))              \
+  X(float, Trace_GroundHeight, (dota::Vec2 xy))                                \
+  X(bool, Trace_HasLineOfSight,                                                \
+    (dota::Vec3 from, dota::Vec3 to, bool ignore_trees))                       \
+  X(dota::RayCastResultAbi, Trace_RayCastWorld,                                \
+    (dota::Vec3 start, dota::Vec3 end, float max_dist))                        \
+  X(void, Net_UninterceptPacket, (uint64_t intercept_id))                      \
+                                                                               \
+  /* Arena Watermarks, Async/Main-Tick Jobs, Extended Menu/Config, Render      \
+   * Primitives, Awareness & HotState */                                       \
+  X(size_t, Arena_SaveWatermark, ())                                           \
+  X(void, Arena_RestoreWatermark, (size_t watermark))                          \
+  X(void, Jobs_EnqueueAsync,                                                   \
+    (void (*fn)(void *ctx), void *ctx, uint64_t owner_token))                  \
+  X(void, Jobs_EnqueueMainTick,                                                \
+    (void (*fn)(void *ctx), void *ctx, uint64_t owner_token))                  \
+  X(void, Jobs_CancelByOwner, (uint64_t owner_token))                          \
+  X(uint64_t, Menu_CreateCombo,                                                \
+    (uint64_t group_id, std::string_view name,                                 \
+     std::span<const std::string_view> items, int32_t default_idx))            \
+  X(uint64_t, Menu_CreateMultiSelect,                                          \
+    (uint64_t group_id, std::string_view name,                                 \
+     std::span<const dota::Hash32> item_ids, uint64_t default_mask))           \
+  X(uint64_t, Menu_GetMultiSelectMask, (uint64_t widget_id))                   \
+  X(void, Menu_SetMultiSelectMask, (uint64_t widget_id, uint64_t mask))        \
+  X(uint64_t, Menu_CreatePriorityList,                                         \
+    (uint64_t group_id, std::string_view name,                                 \
+     std::span<const dota::Hash32> default_order))                             \
+  X(size_t, Menu_GetPriorityOrder,                                             \
+    (uint64_t widget_id, dota::Hash32 *out_ids, size_t max_count))             \
+  X(void, Menu_SetPriorityOrder,                                               \
+    (uint64_t widget_id, std::span<const dota::Hash32> order))                 \
+  X(uint64_t, Menu_CreateButton, (uint64_t group_id, std::string_view name))   \
+  X(bool, Config_SaveProfile, (std::string_view profile_name))                 \
+  X(bool, Config_LoadProfile, (std::string_view profile_name))                 \
+  X(void, Render_Line2D,                                                       \
+    (dota::Vec2 p1, dota::Vec2 p2, dota::Color col, float thickness))          \
+  X(void, Render_RectOutline,                                                  \
+    (dota::Vec2 min_pt, dota::Vec2 max_pt, dota::Color col, float rounding,    \
+     float thickness))                                                         \
+  X(void, Render_GradientRect,                                                 \
+    (dota::Vec2 min_pt, dota::Vec2 max_pt, dota::Color c_tl, dota::Color c_tr, \
+     dota::Color c_br, dota::Color c_bl))                                      \
+  X(void, Render_Arc2D,                                                        \
+    (dota::Vec2 center, float radius, float start_deg, float sweep_deg,        \
+     dota::Color col, float thickness))                                        \
+  X(void, Render_Polyline2D,                                                   \
+    (std::span<const dota::Vec2> pts, dota::Color col, float thickness,        \
+     bool closed))                                                             \
+  X(void, Render_Polyline3D,                                                   \
+    (std::span<const dota::Vec3> pts, dota::Color col, float thickness,        \
+     bool closed))                                                             \
+  X(void, Render_DrawIcon,                                                     \
+    (dota::Enum::IconKind kind, dota::Hash32 id_hash, dota::Rect bounds,       \
+     float rounding, float opacity))                                           \
+  X(bool, Awareness_GetLastSeen,                                               \
+    (dota::Handle hero, dota::LastSeenInfoAbi * out_info))                     \
+  X(float, Awareness_GetEstimatedCooldown, (dota::Handle ability))             \
+  X(bool, Awareness_IsConfirmedRealHero, (dota::Handle hero))                  \
+  X(void *, HotState_GetOrCreate,                                              \
+    (dota::Hash64 key_hash, size_t size, size_t align, uint32_t type_tag,      \
+     bool *out_existed))                                                       \
+  X(void, HotState_Remove, (dota::Hash64 key_hash))                            \
+                                                                               \
+  /* Phase 3: Stateful Trackers, Order Arbitration, Camp/Lane Intelligence,    \
+   * Umbrella 100% Parity */                                                   \
+  X(size_t, Trackers_GetParticles,                                             \
+    (dota::TrackedParticleAbi * out_buf, size_t max_count))                    \
+  X(bool, Trackers_GetParticleByIndex,                                         \
+    (int32_t particle_index, dota::TrackedParticleAbi *out_info))              \
+  X(float, Trackers_GetRecentDamage,                                           \
+    (dota::Handle target, float window_sec, dota::Handle attacker_filter))     \
+  X(bool, Trackers_GetUnitAnimation,                                           \
+    (dota::Handle unit, dota::UnitAnimationStateAbi * out_state))              \
+  X(bool, Orders_SubmitTagged, (const dota::TaggedOrderAbi &ord))              \
+  X(bool, Orders_IsUnderManualOverride, (dota::Handle unit, float window_sec)) \
+  X(bool, Orders_ClaimUnit,                                                    \
+    (dota::Handle unit, uint64_t owner_token, int32_t priority,                \
+     float duration_sec))                                                      \
+  X(void, Orders_ReleaseUnit, (dota::Handle unit, uint64_t owner_token))       \
+  X(bool, Orders_IsUnitClaimedByOther,                                         \
+    (dota::Handle unit, uint64_t owner_token))                                 \
+  X(bool, Humanizer_IsInServerCameraBounds, (dota::Vec3 pos))                  \
+  X(dota::Vec3, Humanizer_GetServerCameraPos, ())                              \
+  X(dota::Vec3, Humanizer_GetServerCursorPos, ())                              \
+  X(bool, Humanizer_IsSafeTarget, (dota::Handle entity))                       \
+  X(bool, Humanizer_IsSafeToCastOrder, ())                                     \
+  X(int32_t, Humanizer_OrdersCanBeCastedThisTick, ())                          \
+  X(size_t, Camp_GetBoxes, (dota::CampBoxInfoAbi * out_buf, size_t max_count)) \
+  X(dota::Handle, CustomEntities_GetSpiritBear, (dota::Handle hero))           \
+  X(dota::Handle, CustomEntities_GetTempestDouble, (dota::Handle hero))        \
+  X(dota::Handle, CustomEntities_GetVengeIllusion, (dota::Handle hero))        \
+  X(dota::Handle, CustomEntities_GetTetheredUnit, (dota::Handle hero))         \
+  X(int32_t, CustomEntities_GetMeepoIndex, (dota::Handle hero))                \
+  X(size_t, Lane_GetWaves,                                                     \
+    (dota::LaneWaveInfoAbi * out_buf, size_t max_count))                       \
+  X(dota::LaneClashPredictionAbi, Lane_PredictClash,                           \
+    (dota::Enum::LaneId lane))                                                 \
+  X(dota::Enum::RuneType, Item_GetBottleRuneType, (dota::Handle bottle))       \
+  X(dota::Enum::Attribute, Item_GetPowerTreadsStat,                            \
+    (dota::Handle power_treads))                                               \
+  X(dota::Enum::Attribute, Item_GetVambraceStat, (dota::Handle vambrace))      \
+  X(size_t, Item_GetTierTokenChoices,                                          \
+    (dota::Handle tier_token, dota::Hash32 * out_ids, size_t max_count))       \
+  X(dota::Enum::DrunkenBrawlerState, Ability_GetDrunkenBrawlerState,           \
+    (dota::Handle ability))                                                    \
+  X(bool, Player_GetNeutralInfo,                                               \
+    (int32_t player_id, dota::PlayerNeutralInfoAbi *out_info))                 \
+  X(size_t, Player_GetSelectedUnits,                                           \
+    (dota::Handle * out_buf, size_t max_count))                                \
+  X(void, Player_AddSelectedUnit, (dota::Handle unit))                         \
+  X(void, Player_ClearSelectedUnits, ())                                       \
+  X(dota::Handle, Player_GetQueryUnit, ())                                     \
+  X(void, Player_SetQueryUnit, (dota::Handle unit))                            \
+  X(void, Engine_SetQuickBuy, (dota::Hash32 item_id_hash, bool reset))         \
+  X(dota::Enum::UnitTypeFlags, NPC_GetUnitTypeFlags, (dota::Handle npc))       \
+  X(float, NPC_GetStateDuration,                                               \
+    (dota::Handle npc, dota::Enum::ModifierState state))                       \
+  X(dota::Vec3, NPC_GetAttachmentPosById,                                      \
+    (dota::Handle npc, dota::Hash32 attach_hash))                              \
+  X(bool, NPC_HasScepter, (dota::Handle npc))                                  \
+  X(bool, NPC_HasShard, (dota::Handle npc))                                    \
+  X(bool, NPC_IsInRangeOfShop,                                                 \
+    (dota::Handle npc, dota::Enum::ShopType shop, bool specific))              \
+  X(dota::Handle, Tower_GetAttackTarget, (dota::Handle tower))                 \
+  X(bool, Hero_TalentIsLearned, (dota::Handle hero, int32_t talent_idx))       \
+  X(void, Render_RoundedProgressRect,                                          \
+    (dota::Vec2 start, dota::Vec2 end, dota::Color col, float pct,             \
+     float rounding, float thickness))                                         \
+  X(void, Render_ShadowRect,                                                   \
+    (dota::Vec2 start, dota::Vec2 end, dota::Color col, float thickness,       \
+     float rounding))                                                          \
+  X(void, Render_ShadowCircle,                                                 \
+    (dota::Vec2 center, float radius, dota::Color col, float thickness))       \
+  X(void, Render_PushClip, (dota::Vec2 start, dota::Vec2 end, bool intersect)) \
+  X(void, Render_PopClip, ())                                                  \
+  X(void, Render_SetGlobalAlpha, (float alpha))                                \
+  X(void, Render_ResetGlobalAlpha, ())                                         \
+  X(void, Render_CenteredNotification,                                         \
+    (std::string_view text, float duration))                                   \
+  X(void, MiniMap_Ping, (dota::Vec3 world_pos, dota::Enum::PingType type))     \
+  X(void, MiniMap_DrawCircle,                                                  \
+    (dota::Vec3 world_pos, dota::Color col, float size))                       \
+  X(void, MiniMap_DrawHeroIcon,                                                \
+    (dota::Hash32 hero_id_hash, dota::Vec3 world_pos, dota::Color col,         \
+     float size))                                                              \
+  X(bool, MiniMap_IsCursorOnMinimap, ())                                       \
+  X(void, Particle_SetControlPointEnt,                                         \
+    (int32_t index, int32_t cp, dota::Handle ent,                              \
+     dota::Enum::ParticleAttachment attach, dota::Hash32 attach_hash,          \
+     dota::Vec3 offset, bool lock_orient))                                     \
+  X(void, Particle_SetShouldDraw, (int32_t index, bool should_draw))           \
+  X(std::string_view, Localizer_FindToken, (dota::Hash32 token_hash))          \
+  X(std::string_view, Localizer_FindAbilityName, (dota::Hash32 ability_hash))  \
+  X(std::string_view, Localizer_FindItemName, (dota::Hash32 item_hash))        \
+  X(std::string_view, Localizer_FindNpcName, (dota::Hash32 unit_hash))         \
+  X(void, Chat_PrintClient, (std::string_view channel, std::string_view text)) \
+  X(void, Chat_Say, (std::string_view channel, std::string_view text))         \
+  X(void, Chat_Roll, (int32_t min_val, int32_t max_val))                       \
+  X(void, Chat_Flip, ())                                                       \
+  X(bool, Storage_SetRoot, (const char *root))                                 \
+  X(const char *, Storage_GetRoot, ())                                         \
+  X(bool, Storage_Get,                                                         \
+    (uint32_t key, void *out, size_t size, size_t *out_size))                  \
+  X(bool, Storage_Set, (uint32_t key, const void *data, size_t size))          \
+  X(bool, Http_Get,                                                            \
+    (const char *url, char *out, size_t out_len, size_t *out_used))            \
+  X(bool, Http_Request,                                                        \
+    (uint32_t method, const char *url, const char *body, char *out,            \
+     size_t out_len, size_t *out_used))                                        \
+  X(float, World_GroundZ, (dota::Vec3 pos))                                    \
+  X(bool, World_HasLineOfSight, (dota::Vec3 from, dota::Vec3 to))              \
+  X(bool, GameRules_IsPaused, ())                                              \
+  X(float, GameRules_GetFrameTime, ())                                         \
+  X(bool, Input_IsCaptured, ())                                                \
+  X(void, MiniMap_DrawLine,                                                    \
+    (dota::Vec3 from, dota::Vec3 to, dota::Color col, float thickness))        \
+  X(bool, ConVar_FindVar, (dota::Hash32 name_hash))                            \
+  X(bool, ConVar_SetVarFloat, (dota::Hash32 name_hash, float value))           \
+  X(bool, ConVar_SetVarInt, (dota::Hash32 name_hash, int32_t value))           \
+  X(bool, ConVar_SetVarString,                                                 \
+    (dota::Hash32 name_hash, std::string_view value))                          \
+  X(bool, ConVar_FindChildCommand,                                             \
+    (dota::Hash32 parent_hash, dota::Hash32 child_hash))                       \
+  X(uint8_t, Permission_GetTier, ())                                           \
+  X(bool, Permission_SetTier, (uint8_t tier))                                  \
+  X(bool, Permission_IsSvCheatsEnabled, ())                                    \
+  X(bool, Permission_CanWriteConVars, ())                                      \
+  X(uint64_t, Panorama_Find, (dota::Hash32 id_hash))                           \
+  X(uint64_t, Panorama_Child, (uint64_t parent, dota::Hash32 id_hash))         \
+  X(uint64_t, Panorama_Parent, (uint64_t panel))                               \
+  X(size_t, Panorama_ChildCount, (uint64_t panel))                             \
+  X(uint64_t, Panorama_ChildAt, (uint64_t panel, size_t index))                \
+  X(bool, Panorama_PanelVisible, (uint64_t panel))                             \
+  X(dota::Rect, Panorama_PanelRect, (uint64_t panel))                          \
+  X(size_t, Panorama_GetText, (uint64_t panel, char *out, size_t out_len))     \
+  X(void, Panorama_SetText, (uint64_t panel, std::string_view text))           \
+  X(uint64_t, Menu_CreateText,                                                 \
+    (uint64_t group_id, std::string_view name, std::string_view initial))      \
+  X(size_t, Menu_GetText, (uint64_t widget_id, char *out, size_t out_len))     \
+  X(void, Menu_SetText, (uint64_t widget_id, std::string_view text))           \
+  X(void, Menu_SetSearch, (uint64_t scope_id, std::string_view query))         \
+  X(bool, Menu_WidgetMatches, (uint64_t widget_id))                            \
+  X(void, Menu_SetThemeColor, (uint8_t slot, dota::Color color))               \
+  X(dota::Color, Menu_GetThemeColor, (uint8_t slot))                           \
+  X(void, Events_PostChat,                                                     \
+    (dota::Hash32 channel, dota::Handle sender, std::string_view text))        \
+  X(void, Events_PostOverhead,                                                 \
+    (dota::Handle unit, dota::Hash32 alert, int32_t value))                    \
+  X(void, Events_PostText, (uint32_t codepoint, uint16_t vk))                  \
+  X(void, Events_PostGame,                                                     \
+    (dota::Hash32 name, dota::Handle entity, int32_t n, float f))              \
+  X(void, Events_PostGesture,                                                  \
+    (dota::Handle unit, int32_t activity, float rate))                         \
+  X(size_t, Events_CopyChat, (dota::ChatLineEvent * out, size_t max_count))    \
+  X(size_t, Events_CopyOverhead,                                               \
+    (dota::OverheadEvent * out, size_t max_count))                             \
+  X(size_t, Events_CopyText, (dota::TextInputEvent * out, size_t max_count))   \
+  X(size_t, Events_CopyGame, (dota::GameEventAbi * out, size_t max_count))     \
+  X(size_t, Events_CopyGesture, (dota::GestureEvent * out, size_t max_count))  \
+  X(size_t, Events_CopySpawned, (dota::Handle * out, size_t max_count))        \
+  X(size_t, Events_CopyDying, (dota::Handle * out, size_t max_count))

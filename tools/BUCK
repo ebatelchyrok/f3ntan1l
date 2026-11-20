@@ -1,0 +1,24 @@
+# tools/BUCK
+#
+# SDK generation is a developer/CI step that needs the 6+ GB schema dump,
+# Steam client files and the wrapper archive. Those inputs deliberately stay
+# outside the Buck sandbox, so the generators are exported (not run as
+# genrules) and driven by the justfile.
+
+filegroup(
+    name = "python_tools",
+    srcs = glob(["*.py"]),
+    visibility = ["PUBLIC"],
+)
+
+export_file(
+    name = "generate_omni_types",
+    src = "generate_omni_types.py",
+    visibility = ["PUBLIC"],
+)
+
+export_file(
+    name = "gen_domain_sdk",
+    src = "gen_domain_sdk.py",
+    visibility = ["PUBLIC"],
+)

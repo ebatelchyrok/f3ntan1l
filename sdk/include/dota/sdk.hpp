@@ -1,0 +1,15 @@
+#pragma once
+
+#include "dota/types.hpp"
+#include "dota/detail/bridge_def.hpp"
+#include "dota/detail/abi_autogen.hpp"
+#include "dota/schema_proxy.hpp"
+#include "dota/entities.hpp"
+#include "dota/query.hpp"
+#include "dota/services.hpp"
+#include "dota/traits.hpp"
+#include "dota/monitors.hpp"
+#include "dota/net.hpp"
+#include "dota/scene_gfx_gui.hpp"
+#include "dota/nav_anim.hpp"
+#include "dota/profiler.hpp"

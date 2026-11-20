@@ -1,0 +1,7 @@
+# Полная справка: все generated *.gen.hpp (кроме schema/protobuf). Долго (10–30 мин).
+# Run: just docs-full
+
+@INCLUDE = Doxyfile
+
+EXCLUDE_PATTERNS       = */protobuf_fields.gen.hpp \
+                         */schema_fields.gen.hpp

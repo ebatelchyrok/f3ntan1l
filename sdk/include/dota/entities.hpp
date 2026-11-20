@@ -1,0 +1,2375 @@
+#pragma once
+
+#include "dota/cast_types.hpp"
+#include "dota/generated/domain_ids.gen.hpp"
+#include "dota/generated/game_database.gen.hpp"
+#include "dota/generated/schema_fields.gen.hpp"
+#include "dota/generated/script_surface.gen.hpp"
+#include "dota/schema_proxy.hpp"
+#include "dota/units.hpp"
+#include "fn/core_stl.hpp"
+
+#if defined(DOTA_BACKEND_DIRECT)
+#include "internal-sdk/client/structs/CDOTA_Buff.hpp"
+#include "internal-sdk/client/structs/CGameSceneNode.hpp"
+#include "internal-sdk/client/structs/C_BaseEntity.hpp"
+#include "internal-sdk/client/structs/C_DOTABaseAbility.hpp"
+#include "internal-sdk/client/structs/C_DOTA_BaseNPC.hpp"
+#include "internal-sdk/client/structs/C_DOTA_BaseNPC_Hero.hpp"
+#include "internal-sdk/client/structs/C_DOTA_Item.hpp"
+#endif
+
+namespace dota {
+
+namespace detail {
+
+inline constexpr uint32_t kDefaultOrderTtlMs = 250u;
+
+template <typename WrapT, size_t Cap = 64, typename FnT>
+inline std::span<const WrapT> FetchNpcHandles(Handle h, FnT fn) noexcept {
+  DOTA_SCRATCH_TLS std::array<WrapT, Cap> s_buf{};
+  if (!h.IsValid() || !fn)
+    return {};
+  Handle raw[Cap]{};
+  size_t n = fn(h, raw, Cap);
+  if (n > Cap)
+    n = Cap;
+  for (size_t i = 0; i < n; ++i)
+    s_buf[i] = WrapT(raw[i]);
+  return {s_buf.data(), n};
+}
+
+inline float PhysicalDamageMultiplier(float armor) noexcept {
+  float mult = 1.0f - (0.06f * armor) / (1.0f + 0.06f * std::fabs(armor));
+  return mult < 0.05f ? 0.05f : mult;
+}
+
+inline float MagicalDamageMultiplier(float resistance) noexcept {
+  float mult = 1.0f - resistance;
+  return mult < 0.05f ? 0.05f : mult;
+}
+
+} // namespace detail
+
+class CNPC;
+class CHero;
+class CAbility;
+class CItem;
+class CModifier;
+class CBottle;
+class CPowerTreads;
+class CVambrace;
+class CTierToken;
+class CDrunkenBrawler;
+class CTower;
+struct VerifiedCastAwaitable;
+
+class CObject {
+protected:
+  Handle h_{};
+  Hash32 mod_ = Hash("client");
+
+public:
+  constexpr CObject(Handle h = {},
+                    Hash32 module_scope = Hash("client")) noexcept
+      : h_(h), mod_(module_scope) {}
+
+#if defined(DOTA_BACKEND_DIRECT)
+  explicit CObject(const void *raw_engine_ptr) noexcept
+      : h_(detail::g_Api && detail::g_Api->Schema_HandleFromRawPtr
+               ? detail::g_Api->Schema_HandleFromRawPtr(raw_engine_ptr)
+               : Handle{}) {}
+#endif
+
+  constexpr Handle Id() const noexcept { return h_; }
+  constexpr Handle GetHandle() const noexcept { return h_; }
+  constexpr uint64_t HandleRaw() const noexcept { return h_.raw; }
+  constexpr bool IsValid() const noexcept { return h_.IsValid(); }
+  constexpr explicit operator bool() const noexcept { return h_.IsValid(); }
+  constexpr bool operator==(const CObject &o) const noexcept {
+    return h_ == o.h_;
+  }
+
+  bool IsA(std::string_view schema_class) const noexcept {
+    if (!detail::g_Api || !detail::g_Api->Schema_IsA)
+      return false;
+    return detail::g_Api->Schema_IsA(h_, mod_, Hash(schema_class));
+  }
+
+  std::string_view ClassName() const noexcept {
+    if (!detail::g_Api || !detail::g_Api->Schema_GetClassName)
+      return {};
+    return detail::g_Api->Schema_GetClassName(h_);
+  }
+
+#if defined(DOTA_BACKEND_DIRECT)
+  template <typename RawSdkType = ::sdk::C_BaseEntity>
+  RawSdkType *Raw() const noexcept {
+    if (!detail::g_Api || !detail::g_Api->Schema_ResolveRawPtr || !h_.IsValid())
+      return nullptr;
+    return static_cast<RawSdkType *>(detail::g_Api->Schema_ResolveRawPtr(h_));
+  }
+
+  template <typename SchemaClass> const SchemaClass *Schema() const noexcept {
+    return Raw<const SchemaClass>();
+  }
+
+  template <typename RawSchemaClass>
+  RawSchemaClass *RawSchema() const noexcept {
+    return Raw<RawSchemaClass>();
+  }
+
+  template <typename Ret, typename... Args>
+  Ret VCall(uint32_t vmt_idx, Args &&...args) const noexcept {
+    void *inst = Raw<void>();
+    if (!inst)
+      return Ret{};
+    auto vtable = *static_cast<void ***>(inst);
+    using Fn = Ret(__fastcall *)(void *, Args...);
+    return reinterpret_cast<Fn>(vtable[vmt_idx])(inst,
+                                                 std::forward<Args>(args)...);
+  }
+
+  template <typename Ret, typename... Args>
+  Ret CallVFunc(size_t vtable_index, Args... args) const noexcept {
+    return VCall<Ret>(static_cast<uint32_t>(vtable_index),
+                      std::forward<Args>(args)...);
+  }
+#endif
+
+  FieldProxy operator[](std::string_view field_name) const noexcept {
+    return FieldProxy(h_, mod_, Hash(field_name));
+  }
+
+  template <typename T, typename... PathStr>
+  SchemaFieldRef<T> Prop(std::string_view first_field,
+                         PathStr... nested_fields) const noexcept {
+    const std::array<Hash32, 1 + sizeof...(PathStr)> chain{
+        Hash(first_field), Hash(std::string_view(nested_fields))...};
+    return SchemaFieldRef<T>(h_, mod_, chain);
+  }
+
+  template <typename T, typename... PathStr>
+  SchemaFieldRef<T> Field(std::string_view first_field,
+                          PathStr... nested_fields) const noexcept {
+    return Prop<T>(first_field, nested_fields...);
+  }
+
+  template <typename T, size_t N>
+  std::optional<T> Get(const Hash32 (&path)[N]) const noexcept {
+    if (!detail::g_Api || !detail::g_Api->Schema_ReadField)
+      return std::nullopt;
+    T result{};
+    if (detail::g_Api->Schema_ReadField(
+            h_, mod_, std::span<const Hash32>(path, N), &result, sizeof(T))) {
+      return result;
+    }
+    return std::nullopt;
+  }
+
+  template <typename T>
+  std::optional<T> Get(Hash32 single_field) const noexcept {
+    const Hash32 path[1] = {single_field};
+    return Get<T>(path);
+  }
+
+  template <typename T>
+  bool SetClient(Hash32 single_field, const T &val) const noexcept {
+    if (!detail::g_Api || !detail::g_Api->Schema_WriteClientField)
+      return false;
+    const Hash32 path[1] = {single_field};
+    return detail::g_Api->Schema_WriteClientField(h_, mod_, path, &val,
+                                                  sizeof(T));
+  }
+
+  template <schema::FieldId Id,
+            typename T = typename schema::FieldTrait<Id>::ValueType>
+  std::optional<T> TryRead() const noexcept {
+    return Get<T>(static_cast<Hash32>(Id));
+  }
+
+  template <schema::FieldId Id,
+            typename T = typename schema::FieldTrait<Id>::ValueType>
+  T Read(T fallback = T{}) const noexcept {
+    auto v = Get<T>(static_cast<Hash32>(Id));
+    return v.has_value() ? *v : fallback;
+  }
+
+  template <typename T>
+  T ReadField(schema::FieldId id, T fallback = T{}) const noexcept {
+    auto v = Get<T>(static_cast<Hash32>(id));
+    return v.has_value() ? *v : fallback;
+  }
+
+  template <schema::FieldId Id,
+            typename T = typename schema::FieldTrait<Id>::ValueType>
+  bool WriteClientField(const T &val) const noexcept {
+    return SetClient<T>(static_cast<Hash32>(Id), val);
+  }
+
+  template <typename T>
+  bool WriteClientField(schema::FieldId id, const T &val) const noexcept {
+    return SetClient<T>(static_cast<Hash32>(id), val);
+  }
+
+  template <typename TraitT> std::optional<TraitT> AsTrait() const noexcept {
+    if (TraitT::IsSupported(*this))
+      return TraitT(h_, mod_);
+    return std::nullopt;
+  }
+};
+
+using Object = CObject;
+
+class CEntity : public CObject {
+public:
+  using CObject::CObject;
+
+  int32_t Index() const noexcept { return GetIndex(); }
+  int32_t GetIndex() const noexcept {
+    return detail::g_Api ? detail::g_Api->Entity_GetIndex(h_) : -1;
+  }
+
+  EntityKind Kind() const noexcept { return GetKind(); }
+  EntityKind GetKind() const noexcept {
+    return (detail::g_Api && detail::g_Api->Entity_GetKind)
+               ? detail::g_Api->Entity_GetKind(h_)
+               : EntityKind::Unknown;
+  }
+  bool IsHero() const noexcept { return GetKind() == EntityKind::Hero; }
+  bool IsCreep() const noexcept { return GetKind() == EntityKind::Creep; }
+  bool IsTower() const noexcept { return GetKind() == EntityKind::Tower; }
+  bool IsBuilding() const noexcept { return GetKind() == EntityKind::Building; }
+  bool IsWard() const noexcept { return GetKind() == EntityKind::Ward; }
+  bool IsCourier() const noexcept { return GetKind() == EntityKind::Courier; }
+  bool IsRune() const noexcept { return GetKind() == EntityKind::Rune; }
+  bool IsTree() const noexcept { return GetKind() == EntityKind::Tree; }
+  bool IsOther() const noexcept { return GetKind() == EntityKind::Unknown; }
+
+  std::string_view Name() const noexcept { return GetUnitName(); }
+  std::string_view GetClassName() const noexcept { return ClassName(); }
+  std::string_view GetUnitName() const noexcept {
+    return detail::g_Api ? detail::g_Api->Entity_GetUnitName(h_)
+                         : std::string_view{};
+  }
+  Hash32 NameHash() const noexcept {
+    return (h_.IsValid() && detail::g_Api &&
+            detail::g_Api->Data_GetRuntimeNameHash)
+               ? detail::g_Api->Data_GetRuntimeNameHash(h_)
+               : 0u;
+  }
+
+  const HeroInfo *Snapshot() const noexcept {
+    if (!h_.IsValid() || !detail::g_Api || !detail::g_Api->Entity_GetSnapshot)
+      return nullptr;
+    return detail::g_Api->Entity_GetSnapshot(h_);
+  }
+
+  Enum::TeamNum Team() const noexcept { return GetTeamNum(); }
+  Enum::TeamNum GetTeamNum() const noexcept {
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_BaseEntity>()) {
+      return static_cast<Enum::TeamNum>(p->m_iTeamNum());
+    }
+#endif
+    return detail::g_Api ? detail::g_Api->Entity_GetTeamNum(h_)
+                         : Enum::TeamNum::None;
+  }
+
+  bool IsSameTeam(CEntity other) const noexcept {
+    return GetTeamNum() == other.GetTeamNum();
+  }
+  bool IsEnemy(CEntity other) const noexcept {
+    Enum::TeamNum my_team = GetTeamNum();
+    Enum::TeamNum other_team = other.GetTeamNum();
+    return my_team != Enum::TeamNum::None &&
+           other_team != Enum::TeamNum::None && my_team != other_team;
+  }
+  bool IsAlly(CEntity other) const noexcept {
+    Enum::TeamNum my_team = GetTeamNum();
+    Enum::TeamNum other_team = other.GetTeamNum();
+    return my_team != Enum::TeamNum::None && my_team == other_team;
+  }
+
+  bool IsAlive() const noexcept {
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_BaseEntity>()) {
+      return p->m_lifeState() == 0 && p->m_iHealth() > 0;
+    }
+#endif
+    return detail::g_Api ? detail::g_Api->Entity_IsAlive(h_) : false;
+  }
+
+  bool IsDormant() const noexcept {
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_BaseEntity>()) {
+      if (auto *sn =
+              static_cast<::sdk::CGameSceneNode *>(p->m_pGameSceneNode())) {
+        return sn->m_bDormant();
+      }
+    }
+#endif
+    return detail::g_Api ? detail::g_Api->Entity_IsDormant(h_) : true;
+  }
+
+  int32_t Health() const noexcept { return GetHealth(); }
+  int32_t GetHealth() const noexcept {
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_BaseEntity>())
+      return p->m_iHealth();
+#endif
+    return detail::g_Api ? detail::g_Api->Entity_GetHealth(h_) : 0;
+  }
+
+  int32_t MaxHealth() const noexcept { return GetMaxHealth(); }
+  int32_t GetMaxHealth() const noexcept {
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_BaseEntity>())
+      return p->m_iMaxHealth();
+#endif
+    return detail::g_Api ? detail::g_Api->Entity_GetMaxHealth(h_) : 0;
+  }
+  float HealthPct() const noexcept {
+    int32_t max_hp = GetMaxHealth();
+    if (max_hp <= 0)
+      return 0.0f;
+    float pct = static_cast<float>(GetHealth()) / static_cast<float>(max_hp);
+    return pct < 0.0f ? 0.0f : (pct > 1.0f ? 1.0f : pct);
+  }
+  int32_t MissingHealth() const noexcept {
+    int32_t diff = GetMaxHealth() - GetHealth();
+    return diff > 0 ? diff : 0;
+  }
+  ::dota::Health CurrentHealth() const noexcept {
+    return ::dota::Health{GetHealth()};
+  }
+  ::dota::Health MissingHealthTyped() const noexcept {
+    return ::dota::Health{MissingHealth()};
+  }
+
+  Vector Pos() const noexcept { return GetAbsOrigin(); }
+  Vector GetAbsOrigin() const noexcept {
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_BaseEntity>()) {
+      if (auto *sn =
+              static_cast<::sdk::CGameSceneNode *>(p->m_pGameSceneNode())) {
+        return sn->m_vecAbsOrigin();
+      }
+    }
+#endif
+    return detail::g_Api ? detail::g_Api->Entity_GetAbsOrigin(h_) : Vector{};
+  }
+
+  float Dist2D(CEntity other) const noexcept {
+    return GetAbsOrigin().Dist2D(other.GetAbsOrigin());
+  }
+  Distance DistanceTo(CEntity other) const noexcept {
+    return Distance{Dist2D(other)};
+  }
+  Distance DistanceTo(Vector pos) const noexcept {
+    return Distance{GetAbsOrigin().Dist2D(pos)};
+  }
+  bool IsInRange(Vector pos, float r) const noexcept {
+    return h_.IsValid() && r >= 0.0f && GetAbsOrigin().IsInRange2D(pos, r);
+  }
+  bool IsInRange(Vector pos, Distance r) const noexcept {
+    return IsInRange(pos, r.units);
+  }
+  bool IsInRange(CEntity other, float r) const noexcept {
+    return other.h_.IsValid() && IsInRange(other.GetAbsOrigin(), r);
+  }
+  bool IsInRange(CEntity other, Distance r) const noexcept {
+    return IsInRange(other, r.units);
+  }
+
+  CEntity GetOwner() const noexcept {
+    return detail::g_Api ? CEntity(detail::g_Api->Entity_GetOwner(h_))
+                         : CEntity{};
+  }
+
+  void SetModel(std::string_view vmdl_path) const noexcept {
+    if (detail::g_Api && detail::g_Api->Scene_SetEntityModel) {
+      detail::g_Api->Scene_SetEntityModel(h_, vmdl_path);
+    }
+  }
+  void SetMeshGroupMask(uint64_t mask) const noexcept {
+    if (detail::g_Api && detail::g_Api->Scene_SetMeshGroupMask) {
+      detail::g_Api->Scene_SetMeshGroupMask(h_, mask);
+    }
+  }
+  void SetArcanaColorGem(Color gem_color) const noexcept {
+    if (detail::g_Api && detail::g_Api->Scene_SetArcanaColorGem) {
+      detail::g_Api->Scene_SetArcanaColorGem(h_, gem_color);
+    }
+  }
+  void SetGlow(bool enable,
+               Color glow_color = Color(255, 60, 80)) const noexcept {
+    if (detail::g_Api && detail::g_Api->Scene_SetEntityGlow) {
+      detail::g_Api->Scene_SetEntityGlow(h_, enable, glow_color);
+    }
+  }
+
+  inline std::span<const CHero>
+  GetHeroesInRadius(float radius, Enum::TeamType type = Enum::TeamType::Enemy,
+                    bool omit_illusions = true,
+                    bool omit_dormant = true) const noexcept;
+  inline std::span<const CHero> GetHeroesInRadius(
+      Distance radius, Enum::TeamType type = Enum::TeamType::Enemy,
+      bool omit_illusions = true, bool omit_dormant = true) const noexcept;
+
+  template <typename T>
+  T ReadSchemaField(Hash32 field_hash, T fallback = T{}) const noexcept {
+    return detail::ReadSchemaFieldByHash<T>(h_, mod_, field_hash, fallback);
+  }
+
+  template <schema::FieldId Id>
+  typename schema::FieldTrait<Id>::ValueType Field() const noexcept {
+    using T = typename schema::FieldTrait<Id>::ValueType;
+    static_assert(schema::FieldTrait<Id>::kKnown);
+    return ReadSchemaField<T>(schema::FieldTrait<Id>::kHash, T{});
+  }
+};
+
+class CModifier {
+protected:
+  Handle h_{};
+
+public:
+  constexpr CModifier(Handle h = {}) noexcept : h_(h) {}
+  constexpr Handle Id() const noexcept { return h_; }
+  constexpr explicit operator bool() const noexcept { return h_.IsValid(); }
+  constexpr bool operator==(const CModifier &) const noexcept = default;
+
+  template <typename T>
+  T ReadSchemaField(Hash32 field_hash, T fallback = T{}) const noexcept {
+    return detail::ReadSchemaFieldByHash<T>(h_, Hash("client"), field_hash,
+                                            fallback);
+  }
+
+  template <typename T>
+  T ReadField(schema::FieldId id, T fallback = T{}) const noexcept {
+    return ReadSchemaField<T>(static_cast<Hash32>(id), fallback);
+  }
+
+  template <schema::FieldId Id>
+  typename schema::FieldTrait<Id>::ValueType Field() const noexcept {
+    using T = typename schema::FieldTrait<Id>::ValueType;
+    static_assert(schema::FieldTrait<Id>::kKnown);
+    return ReadSchemaField<T>(schema::FieldTrait<Id>::kHash, T{});
+  }
+
+  std::string_view GetName() const noexcept {
+    return detail::g_Api ? detail::g_Api->Modifier_GetName(h_)
+                         : std::string_view{};
+  }
+  Hash32 NameHash() const noexcept {
+    return (h_.IsValid() && detail::g_Api &&
+            detail::g_Api->Data_GetRuntimeNameHash)
+               ? detail::g_Api->Data_GetRuntimeNameHash(h_)
+               : 0u;
+  }
+  bool Is(BuffId id) const noexcept {
+    return h_.IsValid() && NameHash() == static_cast<Hash32>(id);
+  }
+  template <typename BuffT> nx::Option<BuffT> As() const noexcept {
+    if (Is(BuffT::kId))
+      return BuffT(h_);
+    return {};
+  }
+  float GetDuration() const noexcept {
+    return detail::g_Api ? detail::g_Api->Modifier_GetDuration(h_) : 0.0f;
+  }
+  float GetDieTime() const noexcept {
+    return detail::g_Api ? detail::g_Api->Modifier_GetDieTime(h_) : 0.0f;
+  }
+  float GetRemainingTime() const noexcept {
+    return detail::g_Api ? detail::g_Api->Modifier_GetRemainingTime(h_) : 0.0f;
+  }
+  Duration Remaining() const noexcept { return Duration{GetRemainingTime()}; }
+  Duration FullDuration() const noexcept { return Duration{GetDuration()}; }
+  int32_t GetStackCount() const noexcept {
+    return detail::g_Api ? detail::g_Api->Modifier_GetStackCount(h_) : 0;
+  }
+  bool IsDebuff() const noexcept {
+    return detail::g_Api ? detail::g_Api->Modifier_IsDebuff(h_) : false;
+  }
+  inline CNPC GetAuraOwner() const noexcept;
+  inline CNPC AuraOwner() const noexcept;
+  float CreationTime() const noexcept { return Field<fields::CreationTime>(); }
+  bool IsAura() const noexcept {
+    return Field<fields::AuraApplyToCaster>() ||
+           Field<fields::AuraApplyToParent>();
+  }
+  const db::ThreatSpec *Threat() const noexcept {
+    return db::FindThreat(static_cast<BuffId>(NameHash()));
+  }
+  bool IsThreat() const noexcept { return Threat() != nullptr; }
+  inline CAbility GetAbility() const noexcept;
+  inline CNPC GetCaster() const noexcept;
+  inline CNPC GetParent() const noexcept;
+};
+
+class CAbility : public CEntity {
+  static constexpr uint32_t kDefaultOrderTtlMs = 250u;
+
+  void SubmitAbilityOrder(OrderType ord, Handle target_unit, Vector target_pos,
+                          bool queue, bool show_effects, bool execute_fast,
+                          int32_t prio) const noexcept {
+    if (!detail::g_Api || !detail::g_Api->Order_Submit)
+      return;
+    OrderEvent ev{};
+    ev.order = ord;
+    ev.issuer = detail::g_Api->Ability_GetOwnerNPC
+                    ? detail::g_Api->Ability_GetOwnerNPC(h_)
+                    : Handle{};
+    ev.ability = h_;
+    ev.target_unit = target_unit;
+    ev.target_pos = target_pos;
+    ev.queue = queue;
+    ev.show_effects = show_effects;
+    ev.execute_fast = execute_fast;
+    detail::g_Api->Order_Submit(ev, prio, kDefaultOrderTtlMs);
+  }
+
+public:
+  using CEntity::CEntity;
+
+  const ActionInfo *Snapshot() const noexcept {
+    return (h_.IsValid() && detail::g_Api && detail::g_Api->Ability_GetSnapshot)
+               ? detail::g_Api->Ability_GetSnapshot(h_)
+               : nullptr;
+  }
+  Hash32 NameHash() const noexcept {
+    if (const auto *snap = Snapshot(); snap && snap->name_hash != 0)
+      return snap->name_hash;
+    return (h_.IsValid() && detail::g_Api &&
+            detail::g_Api->Data_GetRuntimeNameHash)
+               ? detail::g_Api->Data_GetRuntimeNameHash(h_)
+               : 0u;
+  }
+  bool Is(AbilityId id) const noexcept {
+    return h_.IsValid() && NameHash() == static_cast<Hash32>(id);
+  }
+  bool IsItem(ItemId id) const noexcept {
+    return h_.IsValid() && NameHash() == static_cast<Hash32>(id);
+  }
+  template <typename T> nx::Option<T> As() const noexcept {
+    if (!h_.IsValid())
+      return {};
+    if constexpr (requires { T::kId; }) {
+      using IdT = std::remove_cv_t<decltype(T::kId)>;
+      if constexpr (std::is_same_v<IdT, AbilityId>) {
+        if (Is(T::kId))
+          return T(h_);
+      } else if constexpr (std::is_same_v<IdT, ItemId>) {
+        if (IsItem(T::kId))
+          return T(h_);
+      }
+    }
+    return {};
+  }
+
+  std::string_view GetName() const noexcept {
+    return detail::g_Api ? detail::g_Api->Ability_GetName(h_)
+                         : std::string_view{};
+  }
+  Enum::AbilityBehavior Behavior() const noexcept {
+    if (!h_.IsValid() || !detail::g_Api)
+      return Enum::AbilityBehavior::None;
+    if (detail::g_Api->Ability_GetBehavior) {
+      return static_cast<Enum::AbilityBehavior>(
+          detail::g_Api->Ability_GetBehavior(h_));
+    }
+    if (const auto *snap = Snapshot())
+      return snap->behavior;
+    return Enum::AbilityBehavior::None;
+  }
+  bool HasBehavior(Enum::AbilityBehavior flag) const noexcept {
+    return HasFlag(Behavior(), flag);
+  }
+  bool IsUnitTarget() const noexcept {
+    return HasBehavior(Enum::AbilityBehavior::UnitTarget);
+  }
+  bool IsPointTarget() const noexcept {
+    return HasBehavior(Enum::AbilityBehavior::Point);
+  }
+  bool IsNoTarget() const noexcept {
+    return HasBehavior(Enum::AbilityBehavior::NoTarget);
+  }
+  bool IsToggle() const noexcept {
+    return HasBehavior(Enum::AbilityBehavior::Toggle);
+  }
+  bool IsPassive() const noexcept {
+    return HasBehavior(Enum::AbilityBehavior::Passive);
+  }
+  bool IsItemAbility() const noexcept {
+    return HasBehavior(Enum::AbilityBehavior::Item);
+  }
+  int32_t Level() const noexcept { return GetLevel(); }
+  int32_t GetLevel() const noexcept {
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_DOTABaseAbility>())
+      return p->m_iLevel();
+#endif
+    return detail::g_Api ? detail::g_Api->Ability_GetLevel(h_) : 0;
+  }
+
+  bool IsReady() const noexcept {
+    return detail::g_Api ? detail::g_Api->Ability_IsReady(h_) : false;
+  }
+  bool IsCastable(float owner_mana = -1.0f) const noexcept {
+    return detail::g_Api ? detail::g_Api->Ability_IsCastable(h_, owner_mana)
+                         : false;
+  }
+  bool IsChannelling() const noexcept {
+    return detail::g_Api ? detail::g_Api->Ability_IsChannelling(h_) : false;
+  }
+  bool IsInAbilityPhase() const noexcept {
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_DOTABaseAbility>())
+      return p->m_bInAbilityPhase();
+#endif
+    return detail::g_Api ? detail::g_Api->Ability_IsInAbilityPhase(h_) : false;
+  }
+  bool IsHidden() const noexcept {
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_DOTABaseAbility>())
+      return p->m_bHidden();
+#endif
+    return detail::g_Api ? detail::g_Api->Ability_IsHidden(h_) : false;
+  }
+  float Cooldown() const noexcept { return GetCooldown(); }
+  float GetCooldown() const noexcept {
+    return detail::g_Api ? detail::g_Api->Ability_GetCooldown(h_) : 0.0f;
+  }
+  float CooldownTotal() const noexcept {
+    return detail::g_Api ? detail::g_Api->Ability_GetCooldownTotal(h_) : 0.0f;
+  }
+  int32_t Charges() const noexcept { return GetCurrentCharges(); }
+  int32_t GetCurrentCharges() const noexcept {
+    return detail::g_Api ? detail::g_Api->Ability_GetCurrentCharges(h_) : 0;
+  }
+  int32_t MaxCharges() const noexcept {
+    return detail::g_Api ? detail::g_Api->Ability_GetMaxCharges(h_) : 0;
+  }
+  bool HasCharge() const noexcept {
+    const int32_t max_c = MaxCharges();
+    return max_c <= 0 || GetCurrentCharges() > 0;
+  }
+  float ManaCost() const noexcept { return GetManaCost(); }
+  float GetManaCost() const noexcept {
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_DOTABaseAbility>())
+      return static_cast<float>(p->m_iManaCost());
+#endif
+    return detail::g_Api ? detail::g_Api->Ability_GetManaCost(h_) : 0.0f;
+  }
+  float CastRange() const noexcept { return GetCastRange(); }
+  float GetCastRange() const noexcept {
+    return detail::g_Api ? detail::g_Api->Ability_GetCastRange(h_) : 0.0f;
+  }
+  float CastPoint() const noexcept { return GetCastPoint(); }
+  float GetCastPoint() const noexcept {
+    return detail::g_Api ? detail::g_Api->Ability_GetCastPoint(h_) : 0.0f;
+  }
+  bool ToggleState() const noexcept { return Field<fields::ToggleState>(); }
+  bool AutoCastState() const noexcept { return Field<fields::AutoCastState>(); }
+  Duration ChargeRestoreRemaining() const noexcept {
+    return Duration{Field<fields::ChargeRestoreRemaining>()};
+  }
+  Duration SecondsSinceLastUse() const noexcept {
+    float last = Field<fields::LastCastClickTime>();
+    if (last <= 0.0f || !detail::g_Api || !detail::g_Api->GameRules_GetGameTime)
+      return Duration{0.0f};
+    float dt = detail::g_Api->GameRules_GetGameTime() - last;
+    return Duration{dt > 0.0f ? dt : 0.0f};
+  }
+  float HealthCost() const noexcept { return Special(SpecialKey::HealthCost); }
+  float AoeRadius() const noexcept {
+    float radius = Special(SpecialKey::Radius);
+    if (radius <= 0.0f)
+      radius = Special(SpecialKey::AoeRadius);
+    if (radius <= 0.0f) {
+      if (const auto *spec =
+              db::FindAbility(static_cast<AbilityId>(NameHash())))
+        radius = spec->radius;
+    }
+    return radius > 0.0f ? radius : 0.0f;
+  }
+  Enum::DamageType DamageTypeOf() const noexcept {
+    if (const auto *spec =
+            db::FindAbility(static_cast<AbilityId>(NameHash()))) {
+      if (spec->damage_type != static_cast<Enum::DamageType>(0))
+        return spec->damage_type;
+    }
+    uint32_t raw = Field<fields::DamageType>();
+    if (raw == static_cast<uint32_t>(Enum::DamageType::Physical) ||
+        raw == static_cast<uint32_t>(Enum::DamageType::Magical) ||
+        raw == static_cast<uint32_t>(Enum::DamageType::Pure))
+      return static_cast<Enum::DamageType>(raw);
+    return Enum::DamageType::Magical;
+  }
+  Enum::TargetTeam TargetTeamOf() const noexcept {
+    if (const auto *spec =
+            db::FindAbility(static_cast<AbilityId>(NameHash()))) {
+      if (spec->is_heal || spec->is_shield || spec->is_mana_restore)
+        return Enum::TargetTeam::Friendly;
+    }
+    if (IsUnitTarget() || IsPointTarget())
+      return Enum::TargetTeam::Enemy;
+    return Enum::TargetTeam::None;
+  }
+  Damage RawSpellDamage() const noexcept {
+    float amount = Special(SpecialKey::Damage);
+    if (amount <= 0.0f) {
+      if (const auto *spec =
+              db::FindAbility(static_cast<AbilityId>(NameHash())))
+        amount = spec->damage;
+    }
+    return Damage{amount > 0.0f ? amount : 0.0f};
+  }
+  CastReport Judge(const CNPC &caster) const noexcept;
+  CastReport JudgeOn(const CNPC &caster, const CNPC &target,
+                     Distance buffer = Distance{250.0f}) const noexcept;
+  DamagePacket DealtTo(const CNPC &caster, const CNPC &target) const noexcept;
+  bool WillKill(const CNPC &caster, const CNPC &target) const noexcept;
+  float Special(SpecialKey key, int32_t lvl = -1) const noexcept {
+    return (h_.IsValid() && detail::g_Api &&
+            detail::g_Api->Data_EvalAbilitySpecial)
+               ? detail::g_Api->Data_EvalAbilitySpecial(
+                     h_, static_cast<Hash32>(key), lvl)
+               : 0.0f;
+  }
+  [[deprecated("Use typed ItemId/AbilityId/BuffId/SpecialKey or generated "
+               "dota:: classes instead of magic strings")]]
+  float Special(std::string_view key, int32_t lvl = -1) const noexcept {
+    return (h_.IsValid() && detail::g_Api &&
+            detail::g_Api->Data_EvalAbilitySpecial)
+               ? detail::g_Api->Data_EvalAbilitySpecial(h_, Hash(key), lvl)
+               : 0.0f;
+  }
+  [[deprecated("Use typed ItemId/AbilityId/BuffId/SpecialKey or generated "
+               "dota:: classes instead of magic strings")]]
+  float GetSpecialValueFor(std::string_view key,
+                           int32_t lvl = -1) const noexcept {
+    return (h_.IsValid() && detail::g_Api &&
+            detail::g_Api->Data_EvalAbilitySpecial)
+               ? detail::g_Api->Data_EvalAbilitySpecial(h_, Hash(key), lvl)
+               : 0.0f;
+  }
+  const AbilityVData *VData() const noexcept {
+    return detail::g_Api ? detail::g_Api->Data_FindAbilityVData(GetName())
+                         : nullptr;
+  }
+
+  inline CNPC GetOwnerNPC() const noexcept;
+
+  void Cast(bool queue = false) const noexcept {
+    CastNoTarget(queue, false, false);
+  }
+  void Cast(Enum::OrderPriority prio, bool queue = false) const noexcept {
+    CastNoTarget(prio, queue, false, false);
+  }
+  void Cast(Vector pos, bool queue = false) const noexcept {
+    CastPosition(pos, queue, false, false);
+  }
+  void Cast(Vector pos, Enum::OrderPriority prio,
+            bool queue = false) const noexcept {
+    CastPosition(pos, prio, queue, false, false);
+  }
+  inline void Cast(const CNPC &target, bool queue = false) const noexcept;
+  inline void Cast(const CNPC &target, Enum::OrderPriority prio,
+                   bool queue = false) const noexcept;
+
+  void CastVector(Vector start, Vector direction,
+                  bool queue = false) const noexcept {
+    CastVector(start, direction, Enum::OrderPriority::StandardCast, queue);
+  }
+  void CastVector(Vector start, Vector direction, Enum::OrderPriority prio,
+                  bool queue = false) const noexcept {
+    SubmitAbilityOrder(OrderType::CastPosition, {}, start + direction, queue,
+                       false, false, static_cast<int32_t>(prio));
+  }
+  void CastVector(Vector start, Vector direction, bool queue,
+                  Enum::OrderPriority prio) const noexcept {
+    CastVector(start, direction, prio, queue);
+  }
+
+  void CastNoTarget(bool queue = false, bool push = false,
+                    bool execute_fast = false,
+                    int32_t prio = static_cast<int32_t>(
+                        Enum::OrderPriority::StandardCast)) const noexcept {
+    SubmitAbilityOrder(OrderType::CastNoTarget, {}, {}, queue, !push,
+                       execute_fast, prio);
+  }
+  void CastNoTarget(Enum::OrderPriority prio, bool queue = false,
+                    bool push = false,
+                    bool execute_fast = false) const noexcept {
+    CastNoTarget(queue, push, execute_fast, static_cast<int32_t>(prio));
+  }
+  void CastNoTarget(bool queue, bool push, bool execute_fast,
+                    Enum::OrderPriority prio) const noexcept {
+    CastNoTarget(queue, push, execute_fast, static_cast<int32_t>(prio));
+  }
+
+  void CastPosition(Vector pos, bool queue = false, bool push = false,
+                    bool execute_fast = false,
+                    int32_t prio = static_cast<int32_t>(
+                        Enum::OrderPriority::StandardCast)) const noexcept {
+    SubmitAbilityOrder(OrderType::CastPosition, {}, pos, queue, !push,
+                       execute_fast, prio);
+  }
+  void CastPosition(Vector pos, Enum::OrderPriority prio, bool queue = false,
+                    bool push = false,
+                    bool execute_fast = false) const noexcept {
+    CastPosition(pos, queue, push, execute_fast, static_cast<int32_t>(prio));
+  }
+  void CastPosition(Vector pos, bool queue, bool push, bool execute_fast,
+                    Enum::OrderPriority prio) const noexcept {
+    CastPosition(pos, queue, push, execute_fast, static_cast<int32_t>(prio));
+  }
+
+  inline void CastTarget(const CNPC &target, bool queue = false,
+                         bool push = false, bool execute_fast = false,
+                         int32_t prio = static_cast<int32_t>(
+                             Enum::OrderPriority::StandardCast)) const noexcept;
+  inline void CastTarget(const CNPC &target, Enum::OrderPriority prio,
+                         bool queue = false, bool push = false,
+                         bool execute_fast = false) const noexcept;
+  inline void CastTarget(const CNPC &target, bool queue, bool push,
+                         bool execute_fast,
+                         Enum::OrderPriority prio) const noexcept;
+  inline bool CastSmart(const CNPC &target,
+                        Enum::OrderPriority prio =
+                            Enum::OrderPriority::StandardCast) const noexcept;
+
+  void Toggle(bool queue = false) const noexcept {
+    Toggle(Enum::OrderPriority::StandardCast, queue);
+  }
+  void Toggle(Enum::OrderPriority prio, bool queue = false) const noexcept {
+    SubmitAbilityOrder(OrderType::CastToggle, {}, {}, queue, false, false,
+                       static_cast<int32_t>(prio));
+  }
+
+  void ToggleAutoCast(bool queue = false) const noexcept { Toggle(queue); }
+
+  inline VerifiedCastAwaitable CastVerified(Vector pos = {}) const noexcept;
+  inline VerifiedCastAwaitable CastVerified(const CNPC &target) const noexcept;
+  inline CDrunkenBrawler AsDrunkenBrawler() const noexcept;
+};
+
+class CItem : public CAbility {
+  void SubmitItemOrder(OrderType ord, Handle target_unit, Vector target_pos,
+                       bool queue, int32_t int_param,
+                       Enum::OrderPriority prio =
+                           Enum::OrderPriority::StandardCast) const noexcept {
+    if (!h_.IsValid() || !detail::g_Api || !detail::g_Api->Order_Submit)
+      return;
+    OrderEvent ev{};
+    ev.order = ord;
+    Handle owner = detail::g_Api->Ability_GetOwnerNPC
+                       ? detail::g_Api->Ability_GetOwnerNPC(h_)
+                       : Handle{};
+    if (!owner.IsValid() && detail::g_Api->Entity_GetOwner) {
+      owner = detail::g_Api->Entity_GetOwner(h_);
+    }
+    ev.issuer = owner;
+    ev.ability = h_;
+    ev.target_unit = target_unit;
+    ev.target_pos = target_pos;
+    ev.queue = queue;
+    ev.int_param = int_param;
+    detail::g_Api->Order_Submit(ev, static_cast<int32_t>(prio),
+                                detail::kDefaultOrderTtlMs);
+  }
+
+public:
+  using CAbility::CAbility;
+
+  int32_t Charges() const noexcept { return GetCurrentCharges(); }
+  int32_t GetCurrentCharges() const noexcept {
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_DOTA_Item>())
+      return p->m_iCurrentCharges();
+#endif
+    return detail::g_Api ? detail::g_Api->Item_GetCurrentCharges(h_) : 0;
+  }
+  int32_t GetSecondaryCharges() const noexcept {
+    return detail::g_Api ? detail::g_Api->Item_GetSecondaryCharges(h_) : 0;
+  }
+  int32_t GetCost() const noexcept {
+    return detail::g_Api ? detail::g_Api->Item_GetCost(h_) : 0;
+  }
+  Gold ItemCost() const noexcept {
+    if (!h_.IsValid() || !detail::g_Api)
+      return Gold{0};
+    int32_t cost =
+        detail::g_Api->Item_GetCost ? detail::g_Api->Item_GetCost(h_) : 0;
+    if (cost <= 0 && detail::g_Api->Shop_GetItemCostById) {
+      Hash32 id_hash = NameHash();
+      if (id_hash != 0u) {
+        cost = detail::g_Api->Shop_GetItemCostById(id_hash);
+      }
+    }
+    return Gold{cost > 0 ? cost : 0};
+  }
+  int32_t Slot() const noexcept {
+    return detail::g_Api ? detail::g_Api->Item_GetSlot(h_) : -1;
+  }
+  bool InActiveSlot() const noexcept {
+    int32_t s = Slot();
+    return s >= static_cast<int32_t>(Enum::InventorySlot::Slot1) &&
+           s <= static_cast<int32_t>(Enum::InventorySlot::Slot6);
+  }
+  bool InBackpack() const noexcept {
+    int32_t s = Slot();
+    return s >= static_cast<int32_t>(Enum::InventorySlot::Backpack1) &&
+           s <= static_cast<int32_t>(Enum::InventorySlot::Backpack3);
+  }
+  bool InStash() const noexcept {
+    int32_t s = Slot();
+    return s >= static_cast<int32_t>(Enum::InventorySlot::Stash1) &&
+           s <= static_cast<int32_t>(Enum::InventorySlot::Stash6);
+  }
+  bool IsTPScrollSlot() const noexcept {
+    return Slot() == static_cast<int32_t>(Enum::InventorySlot::TeleportScroll);
+  }
+  bool IsNeutralSlot() const noexcept {
+    return Slot() == static_cast<int32_t>(Enum::InventorySlot::NeutralItem);
+  }
+  bool IsCombineLocked() const noexcept {
+    return detail::g_Api ? detail::g_Api->Item_IsCombineLocked(h_) : false;
+  }
+  bool IsDisassemblable() const noexcept {
+    return detail::g_Api ? detail::g_Api->Item_IsDisassemblable(h_) : false;
+  }
+  bool IsRecipe() const noexcept { return Field<fields::Recipe>(); }
+  // Alternative ingredient sets that combine into this item.
+  std::span<const db::RecipeSpec> Recipes() const noexcept {
+    return db::RecipesFor(static_cast<ItemId>(NameHash()));
+  }
+  bool HasRecipe() const noexcept { return !Recipes().empty(); }
+  bool IsComponentOf(ItemId result) const noexcept {
+    const ItemId self = static_cast<ItemId>(NameHash());
+    for (const db::RecipeSpec &r : db::RecipesFor(result)) {
+      for (uint8_t i = 0; i < r.component_count; ++i) {
+        if (r.components[i] == self)
+          return true;
+      }
+    }
+    return false;
+  }
+  bool IsSellable() const noexcept { return Field<fields::Sellable>(); }
+  float AssembledTime() const noexcept {
+    return Field<fields::AssembledTime>();
+  }
+  bool IsItemEnabled() const noexcept {
+    return detail::g_Api ? detail::g_Api->Item_IsItemEnabled(h_) : false;
+  }
+
+  void Sell() const noexcept {
+    SubmitItemOrder(OrderType::SellItem, {}, {}, false, 0);
+  }
+  void Disassemble() const noexcept {
+    SubmitItemOrder(OrderType::DisassembleItem, {}, {}, false, 0);
+  }
+  void SetCombineLock(bool locked) const noexcept {
+    SubmitItemOrder(OrderType::SetItemCombineLock, {}, {}, false,
+                    locked ? 1 : 0);
+  }
+  void MoveToSlot(Enum::InventorySlot slot) const noexcept {
+    SubmitItemOrder(OrderType::MoveItem, {}, {}, false,
+                    static_cast<int32_t>(slot));
+  }
+  void DropAt(WorldPos pos, bool queue = false) const noexcept {
+    SubmitItemOrder(OrderType::DropItem, {}, Vec3{pos.x, pos.y, pos.z}, queue,
+                    0);
+  }
+  void DropAtFountain(bool queue = false) const noexcept {
+    SubmitItemOrder(OrderType::DropItemAtFountain, {}, {}, queue, 0);
+  }
+  inline void GiveTo(const CNPC &ally, bool queue = false) const noexcept;
+  void EjectFromStash() const noexcept {
+    SubmitItemOrder(OrderType::EjectItemFromStash, {}, {}, false, 0);
+  }
+
+  inline CBottle AsBottle() const noexcept;
+  inline CPowerTreads AsPowerTreads() const noexcept;
+  inline CVambrace AsVambrace() const noexcept;
+  inline CTierToken AsTierToken() const noexcept;
+};
+
+class CNPC : public CEntity {
+public:
+  using CEntity::CEntity;
+
+  float Mana() const noexcept { return GetMana(); }
+  float GetMana() const noexcept {
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
+      return p->m_flMana();
+#endif
+    return detail::g_Api ? detail::g_Api->NPC_GetMana(h_) : 0.0f;
+  }
+  float MaxMana() const noexcept { return GetMaxMana(); }
+  float GetMaxMana() const noexcept {
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
+      return p->m_flMaxMana();
+#endif
+    return detail::g_Api ? detail::g_Api->NPC_GetMaxMana(h_) : 0.0f;
+  }
+  float ManaPct() const noexcept {
+    float max_m = GetMaxMana();
+    if (max_m <= 0.0f)
+      return 0.0f;
+    float pct = GetMana() / max_m;
+    return pct < 0.0f ? 0.0f : (pct > 1.0f ? 1.0f : pct);
+  }
+  float MissingMana() const noexcept {
+    float diff = GetMaxMana() - GetMana();
+    return diff > 0.0f ? diff : 0.0f;
+  }
+  ::dota::Mana CurrentMana() const noexcept { return ::dota::Mana{GetMana()}; }
+  ::dota::Mana MissingManaTyped() const noexcept {
+    return ::dota::Mana{MissingMana()};
+  }
+  float GetManaRegen() const noexcept {
+    return detail::g_Api ? detail::g_Api->NPC_GetManaRegen(h_) : 0.0f;
+  }
+  float GetHealthRegen() const noexcept {
+    return detail::g_Api ? detail::g_Api->NPC_GetHealthRegen(h_) : 0.0f;
+  }
+  float GetPhysicalArmor() const noexcept {
+    return detail::g_Api ? detail::g_Api->NPC_GetPhysicalArmor(h_) : 0.0f;
+  }
+  float GetMagicalResistance() const noexcept {
+    return detail::g_Api ? detail::g_Api->NPC_GetMagicalResistance(h_) : 0.25f;
+  }
+  float GetStatusResistance() const noexcept {
+    return detail::g_Api ? detail::g_Api->NPC_GetStatusResistance(h_) : 0.0f;
+  }
+  float GetBarrier(Enum::DamageType dmg_type) const noexcept {
+    return detail::g_Api ? detail::g_Api->NPC_GetBarrier(h_, dmg_type) : 0.0f;
+  }
+  float GetModifierProperty(Enum::ModifierFunction fn) const noexcept {
+    return detail::g_Api ? detail::g_Api->NPC_GetModifierProperty(h_, fn)
+                         : 0.0f;
+  }
+  float GetModifierPropertyHighest(Enum::ModifierFunction fn) const noexcept {
+    return detail::g_Api ? detail::g_Api->NPC_GetModifierPropertyHighest(h_, fn)
+                         : 0.0f;
+  }
+
+  float EffectiveHP(
+      Enum::DamageType dmg_type = Enum::DamageType::Physical) const noexcept {
+    float hp = static_cast<float>(GetHealth());
+    if (hp <= 0.0f)
+      return 0.0f;
+    float barrier = GetBarrier(dmg_type);
+    if (dmg_type == Enum::DamageType::Physical) {
+      float armor = GetPhysicalArmor();
+      float mult = 1.0f - (0.06f * armor) / (1.0f + 0.06f * std::fabs(armor));
+      if (mult < 0.05f)
+        mult = 0.05f;
+      return (hp + barrier) / mult;
+    }
+    if (dmg_type == Enum::DamageType::Magical) {
+      float mr = GetMagicalResistance();
+      float mult = 1.0f - mr;
+      if (mult < 0.05f)
+        mult = 0.05f;
+      return (hp + barrier) / mult;
+    }
+    return hp + barrier;
+  }
+
+  template <typename TraitT>
+  std::span<const TraitT>
+  QueryCapabilities(bool only_castable = true) const noexcept;
+
+  float MoveSpeed() const noexcept { return GetMoveSpeed(); }
+  float GetMoveSpeed() const noexcept {
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
+      return static_cast<float>(p->m_iMoveSpeed());
+#endif
+    return detail::g_Api ? detail::g_Api->NPC_GetMoveSpeed(h_) : 0.0f;
+  }
+  int32_t GetAttackRange() const noexcept {
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
+      return p->m_iAttackRange();
+#endif
+    return detail::g_Api ? detail::g_Api->NPC_GetAttackRange(h_) : 0;
+  }
+  Distance AttackRange() const noexcept {
+    return Distance{static_cast<float>(GetAttackRange())};
+  }
+  bool IsInAttackRange(CEntity target,
+                       Distance extra_buffer = Distance{0.0f}) const noexcept {
+    return IsInRange(target, AttackRange() + extra_buffer);
+  }
+  AngleDeg Yaw() const noexcept {
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_BaseEntity>()) {
+      if (auto *sn =
+              static_cast<::sdk::CGameSceneNode *>(p->m_pGameSceneNode())) {
+        return AngleDeg{sn->m_angAbsRotation().yaw};
+      }
+    }
+#endif
+    if (const auto *snap = Snapshot())
+      return AngleDeg{snap->yaw};
+    return AngleDeg{0.0f};
+  }
+  Vector Forward2D() const noexcept {
+    float rad = Yaw().ToRadians();
+    return Vector{std::cos(rad), std::sin(rad), 0.0f};
+  }
+  Vector PosInFront(Distance dist) const noexcept {
+    return GetAbsOrigin() + Forward2D() * dist.units;
+  }
+  bool IsFacing(CEntity target,
+                AngleDeg max_half_angle = AngleDeg{45.0f}) const noexcept {
+    if (!h_.IsValid() || !target.Id().IsValid())
+      return false;
+    Vector my_pos = GetAbsOrigin();
+    Vector tgt_pos = target.GetAbsOrigin();
+    if (my_pos.DistanceSqr2D(tgt_pos) <= 1e-6f)
+      return true;
+    AngleDeg to_target{my_pos.AngleTo2D(tgt_pos)};
+    return std::fabs(Yaw().DeltaTo(to_target).degrees) <=
+           max_half_angle.degrees;
+  }
+  int32_t GetHealthBarOffset(bool check_override = true) const noexcept {
+    return detail::g_Api
+               ? detail::g_Api->NPC_GetHealthBarOffset(h_, check_override)
+               : 0;
+  }
+
+  bool HasState(Enum::ModifierState state) const noexcept {
+    return detail::g_Api ? detail::g_Api->NPC_HasState(h_, state) : false;
+  }
+  bool IsRooted() const noexcept {
+    return HasState(Enum::ModifierState::Rooted);
+  }
+  bool IsDisarmed() const noexcept {
+    return HasState(Enum::ModifierState::Disarmed);
+  }
+  bool IsMuted() const noexcept { return HasState(Enum::ModifierState::Muted); }
+  bool IsInvisible() const noexcept {
+    return HasState(Enum::ModifierState::Invisible);
+  }
+  bool IsMagicImmune() const noexcept {
+    return HasState(Enum::ModifierState::MagicImmune);
+  }
+  bool IsStunned() const noexcept {
+    return HasState(Enum::ModifierState::Stunned);
+  }
+  bool IsSilenced() const noexcept {
+    return HasState(Enum::ModifierState::Silenced);
+  }
+  bool IsHexed() const noexcept { return HasState(Enum::ModifierState::Hexed); }
+  bool IsInvulnerable() const noexcept {
+    return HasState(Enum::ModifierState::Invulnerable);
+  }
+  bool IsAttackImmune() const noexcept {
+    return HasState(Enum::ModifierState::AttackImmune);
+  }
+  bool IsDebuffImmune() const noexcept {
+    return HasState(Enum::ModifierState::DebuffImmune);
+  }
+  bool CanAct() const noexcept {
+    return IsAlive() && !IsStunned() && !IsHexed();
+  }
+  bool CanCastSpells() const noexcept { return CanAct() && !IsSilenced(); }
+  bool CanUseItems() const noexcept { return CanAct() && !IsMuted(); }
+  bool CanAttack() const noexcept { return CanAct() && !IsDisarmed(); }
+
+  bool IsRunning() const noexcept {
+    return detail::g_Api ? detail::g_Api->NPC_IsRunning(h_) : false;
+  }
+  bool IsChannellingAbility() const noexcept {
+    return detail::g_Api ? detail::g_Api->NPC_IsChannelling(h_) : false;
+  }
+  bool IsChanneling() const noexcept { return IsChannellingAbility(); }
+  bool IsDisabled() const noexcept {
+    return IsStunned() || IsHexed() || IsSilenced();
+  }
+  bool IsVisibleToEnemies() const noexcept {
+    return detail::g_Api ? detail::g_Api->NPC_IsVisibleToEnemies(h_) : false;
+  }
+  bool IsIllusion() const noexcept {
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
+      return p->m_bIsIllusion();
+#endif
+    return detail::g_Api ? detail::g_Api->NPC_IsIllusion(h_) : false;
+  }
+  bool IsClone() const noexcept {
+    return detail::g_Api ? detail::g_Api->NPC_IsClone(h_) : false;
+  }
+
+  Vector BonePos(std::string_view bone_or_attachment) const noexcept {
+    return detail::g_Api ? detail::g_Api->NPC_GetBonePos(h_, bone_or_attachment)
+                         : GetAbsOrigin();
+  }
+
+  [[deprecated("Use typed ItemId/AbilityId/BuffId/SpecialKey or generated "
+               "dota:: classes instead of magic strings")]]
+  CItem Item(std::string_view name,
+             bool include_backpack = false) const noexcept {
+    return (h_.IsValid() && detail::g_Api && detail::g_Api->NPC_GetItem)
+               ? CItem(detail::g_Api->NPC_GetItem(h_, name, !include_backpack))
+               : CItem{};
+  }
+  [[deprecated("Use typed ItemId/AbilityId/BuffId/SpecialKey or generated "
+               "dota:: classes instead of magic strings")]]
+  CItem GetItem(std::string_view name,
+                bool only_active_slots = true) const noexcept {
+    return (h_.IsValid() && detail::g_Api && detail::g_Api->NPC_GetItem)
+               ? CItem(detail::g_Api->NPC_GetItem(h_, name, only_active_slots))
+               : CItem{};
+  }
+  CItem GetItemById(Hash32 item_id_hash,
+                    bool only_active_slots = true) const noexcept {
+    return detail::g_Api ? CItem(detail::g_Api->NPC_GetItemById(
+                               h_, item_id_hash, only_active_slots))
+                         : CItem{};
+  }
+  CAbility GetAbilityById(Hash32 ability_id_hash) const noexcept {
+    return detail::g_Api ? CAbility(detail::g_Api->NPC_GetAbilityById(
+                               h_, ability_id_hash))
+                         : CAbility{};
+  }
+  bool HasModifierById(Hash32 buff_id_hash) const noexcept {
+    return detail::g_Api ? detail::g_Api->NPC_HasModifierById(h_, buff_id_hash)
+                         : false;
+  }
+  CModifier GetModifierById(Hash32 buff_id_hash) const noexcept {
+    return detail::g_Api
+               ? CModifier(detail::g_Api->NPC_GetModifierById(h_, buff_id_hash))
+               : CModifier{};
+  }
+
+  template <typename BuffT> bool HasBuff() const noexcept {
+    return HasModifierById(static_cast<Hash32>(BuffT::kId));
+  }
+  template <typename BuffT> bool Has() const noexcept {
+    return HasBuff<BuffT>();
+  }
+
+  template <typename BuffT> nx::Option<BuffT> GetBuff() const noexcept {
+    CModifier m = GetModifierById(static_cast<Hash32>(BuffT::kId));
+    if (!m)
+      return {};
+    return BuffT(m.Id());
+  }
+
+  template <typename ItemT>
+  nx::Option<ItemT> Item(bool include_backpack = false) const noexcept {
+    CItem it = GetItemById(static_cast<Hash32>(ItemT::kId), !include_backpack);
+    if (!it)
+      return {};
+    return ItemT(it.Id());
+  }
+  bool HasItemById(Hash32 item_id_hash,
+                   bool only_active_slots = true) const noexcept {
+    return static_cast<bool>(GetItemById(item_id_hash, only_active_slots));
+  }
+  template <typename ItemT>
+  bool HasItem(bool include_backpack = false) const noexcept {
+    return HasItemById(static_cast<Hash32>(ItemT::kId), !include_backpack);
+  }
+
+  template <typename AbilityT> AbilityT GetAbility() const noexcept {
+    return AbilityT(GetAbilityById(static_cast<Hash32>(AbilityT::kId)).Id());
+  }
+
+  template <typename TargetT> nx::Option<TargetT> As() const noexcept {
+    if (!h_.IsValid() || !detail::g_Api ||
+        !detail::g_Api->Data_GetRuntimeNameHash)
+      return {};
+    Hash32 target_hash = 0;
+    if constexpr (requires { TargetT::kHeroId; }) {
+      target_hash = static_cast<Hash32>(TargetT::kHeroId);
+    } else if constexpr (requires { TargetT::kClassId; }) {
+      target_hash = static_cast<Hash32>(TargetT::kClassId);
+    } else {
+      static_assert(
+          requires { TargetT::kHeroId; } || requires { TargetT::kClassId; },
+          "TargetT must define kHeroId or kClassId");
+    }
+    if (detail::g_Api->Data_GetRuntimeNameHash(h_) == target_hash) {
+      return TargetT(h_);
+    }
+    return {};
+  }
+  CItem GetItemByIndex(int32_t slot) const noexcept {
+    return detail::g_Api ? CItem(detail::g_Api->NPC_GetItemByIndex(h_, slot))
+                         : CItem{};
+  }
+  void SwapItems(Enum::InventorySlot from,
+                 Enum::InventorySlot to) const noexcept {
+    CItem it = GetItemInSlot(from);
+    if (it)
+      it.MoveToSlot(to);
+  }
+  CItem GetItemInSlot(Enum::InventorySlot slot) const noexcept {
+    if (!h_.IsValid() || !detail::g_Api)
+      return {};
+    const int32_t target_slot = static_cast<int32_t>(slot);
+    if (detail::g_Api->NPC_GetItems) {
+      Handle buf[64]{};
+      size_t n = detail::g_Api->NPC_GetItems(h_, buf, 64);
+      if (n > 64)
+        n = 64;
+      for (size_t i = 0; i < n; ++i) {
+        CItem it(buf[i]);
+        if (it && it.Slot() == target_slot)
+          return it;
+      }
+      return {};
+    }
+    return GetItemByIndex(target_slot);
+  }
+  std::span<const CAbility> Abilities() const noexcept {
+    return detail::FetchNpcHandles<CAbility, 64>(
+        h_, detail::g_Api ? detail::g_Api->NPC_GetAbilities : nullptr);
+  }
+  std::span<const CItem> Items() const noexcept {
+    return detail::FetchNpcHandles<CItem, 64>(
+        h_, detail::g_Api ? detail::g_Api->NPC_GetItems : nullptr);
+  }
+  std::span<const CModifier> Modifiers() const noexcept {
+    return detail::FetchNpcHandles<CModifier, 64>(
+        h_, detail::g_Api ? detail::g_Api->NPC_GetModifiers : nullptr);
+  }
+
+  template <typename Pred>
+  fn::Option<CAbility> FindAbility(Pred pred) const noexcept {
+    for (const CAbility &ability : Abilities()) {
+      if (ability && pred(ability))
+        return ability;
+    }
+    return {};
+  }
+
+  template <typename Pred>
+  fn::Option<CItem> FindItem(Pred pred) const noexcept {
+    for (const CItem &item : Items()) {
+      if (item && pred(item))
+        return item;
+    }
+    return {};
+  }
+  [[deprecated("Use typed ItemId/AbilityId/BuffId/SpecialKey or generated "
+               "dota:: classes instead of magic strings")]]
+  CAbility Ability(std::string_view name) const noexcept {
+    return (h_.IsValid() && detail::g_Api && detail::g_Api->NPC_GetAbility)
+               ? CAbility(detail::g_Api->NPC_GetAbility(h_, name))
+               : CAbility{};
+  }
+  [[deprecated("Use typed ItemId/AbilityId/BuffId/SpecialKey or generated "
+               "dota:: classes instead of magic strings")]]
+  CAbility GetAbility(std::string_view name) const noexcept {
+    return (h_.IsValid() && detail::g_Api && detail::g_Api->NPC_GetAbility)
+               ? CAbility(detail::g_Api->NPC_GetAbility(h_, name))
+               : CAbility{};
+  }
+  CAbility GetAbilityByIndex(int32_t index) const noexcept {
+    return detail::g_Api
+               ? CAbility(detail::g_Api->NPC_GetAbilityByIndex(h_, index))
+               : CAbility{};
+  }
+  CAbility GetAbilityInSlot(Enum::AbilitySlot slot) const noexcept {
+    return GetAbilityByIndex(static_cast<int32_t>(slot));
+  }
+  float SpellAmplification() const noexcept {
+    return GetModifierProperty(Enum::ModifierFunction::SpellAmplifyPercentage) *
+           0.01f;
+  }
+  Distance HullRadius() const noexcept {
+    return Distance{(detail::g_Api && detail::g_Api->NPC_GetHullRadius)
+                        ? detail::g_Api->NPC_GetHullRadius(h_)
+                        : 32.0f};
+  }
+  Vec3 PredictPos(Duration ahead, bool clamp_path = false) const noexcept {
+    return PredictPos(ahead.seconds, clamp_path);
+  }
+  Vec3 PredictPos(float time_ahead, bool clamp_path = false) const noexcept {
+    return (detail::g_Api && detail::g_Api->NPC_PredictPos)
+               ? detail::g_Api->NPC_PredictPos(h_, time_ahead, clamp_path)
+               : GetAbsOrigin();
+  }
+  std::span<const ActionInfo> AllActions() const noexcept {
+    return (detail::g_Api && detail::g_Api->NPC_GetAllActions)
+               ? detail::g_Api->NPC_GetAllActions(h_)
+               : std::span<const ActionInfo>{};
+  }
+  [[deprecated("Use typed ItemId/AbilityId/BuffId/SpecialKey or generated "
+               "dota:: classes instead of magic strings")]]
+  CModifier Buff(std::string_view name) const noexcept {
+    return (h_.IsValid() && detail::g_Api && detail::g_Api->NPC_GetModifier)
+               ? CModifier(detail::g_Api->NPC_GetModifier(h_, name))
+               : CModifier{};
+  }
+  [[deprecated("Use typed ItemId/AbilityId/BuffId/SpecialKey or generated "
+               "dota:: classes instead of magic strings")]]
+  CModifier GetModifier(std::string_view name) const noexcept {
+    return (h_.IsValid() && detail::g_Api && detail::g_Api->NPC_GetModifier)
+               ? CModifier(detail::g_Api->NPC_GetModifier(h_, name))
+               : CModifier{};
+  }
+  [[deprecated("Use typed ItemId/AbilityId/BuffId/SpecialKey or generated "
+               "dota:: classes instead of magic strings")]]
+  bool HasModifier(std::string_view name) const noexcept {
+    return h_.IsValid() && detail::g_Api && detail::g_Api->NPC_GetModifier &&
+           detail::g_Api->NPC_GetModifier(h_, name).IsValid();
+  }
+
+private:
+  CAbility ResolveTreeCutter() const noexcept {
+    static constexpr std::array<ItemId, 4> kCutterItems = {
+        ItemId::QuellingBlade,
+        ItemId::Bfury,
+        ItemId::Tango,
+        ItemId::TangoSingle,
+    };
+    CAbility fallback{};
+    for (ItemId id : kCutterItems) {
+      CItem it = GetItemById(static_cast<Hash32>(id), true);
+      if (!it)
+        continue;
+      if (it.IsReady())
+        return it;
+      if (!fallback)
+        fallback = it;
+    }
+    return fallback;
+  }
+
+  void SubmitUnitOrder(OrderType ord, Handle target_unit, Vector target_pos,
+                       bool queue, bool execute_fast, Enum::OrderPriority prio,
+                       Handle ability = {},
+                       int32_t int_param = 0) const noexcept {
+    if (!h_.IsValid() || !detail::g_Api || !detail::g_Api->Order_Submit)
+      return;
+    OrderEvent ev{};
+    ev.order = ord;
+    ev.issuer = h_;
+    ev.target_unit = target_unit;
+    ev.target_pos = target_pos;
+    ev.ability = ability;
+    ev.queue = queue;
+    ev.execute_fast = execute_fast;
+    ev.int_param = int_param;
+    detail::g_Api->Order_Submit(ev, static_cast<int32_t>(prio),
+                                detail::kDefaultOrderTtlMs);
+  }
+
+public:
+  void MoveTo(Vector pos, bool queue = false,
+              bool execute_fast = false) const noexcept {
+    MoveTo(pos, Enum::OrderPriority::Move, queue, execute_fast);
+  }
+  void MoveTo(Vector pos, Enum::OrderPriority prio, bool queue = false,
+              bool execute_fast = false) const noexcept {
+    SubmitUnitOrder(OrderType::MoveToPosition, {}, pos, queue, execute_fast,
+                    prio);
+  }
+  void AttackMoveTo(WorldPos pos, bool queue = false) const noexcept {
+    SubmitUnitOrder(OrderType::AttackMove, {}, Vec3{pos.x, pos.y, pos.z}, queue,
+                    false, Enum::OrderPriority::Move);
+  }
+  void PatrolTo(WorldPos pos, bool queue = false) const noexcept {
+    SubmitUnitOrder(OrderType::Patrol, {}, Vec3{pos.x, pos.y, pos.z}, queue,
+                    false, Enum::OrderPriority::Patrol);
+  }
+  void MoveToDirection(WorldPos pos, bool queue = false) const noexcept {
+    SubmitUnitOrder(OrderType::MoveToDirection, {}, Vec3{pos.x, pos.y, pos.z},
+                    queue, false, Enum::OrderPriority::Move);
+  }
+  void PickUpItem(CEntity physical_item, bool queue = false) const noexcept {
+    if (!physical_item)
+      return;
+    SubmitUnitOrder(OrderType::PickUpItem, physical_item.Id(),
+                    physical_item.GetAbsOrigin(), queue, false,
+                    Enum::OrderPriority::Move);
+  }
+  void PickUpRune(CEntity rune, bool queue = false) const noexcept {
+    if (!rune)
+      return;
+    SubmitUnitOrder(OrderType::PickUpRune, rune.Id(), rune.GetAbsOrigin(),
+                    queue, false, Enum::OrderPriority::Move);
+  }
+  void CutTree(uint32_t tree_id, CAbility cutter = {},
+               bool queue = false) const noexcept {
+    if (!cutter)
+      cutter = ResolveTreeCutter();
+    SubmitUnitOrder(OrderType::CastTargetTree, {}, {}, queue, false,
+                    Enum::OrderPriority::StandardCast, cutter.Id(),
+                    static_cast<int32_t>(tree_id));
+  }
+  void CutTree(CEntity temp_tree, CAbility cutter = {},
+               bool queue = false) const noexcept {
+    if (!temp_tree)
+      return;
+    if (!cutter)
+      cutter = ResolveTreeCutter();
+    int32_t idx = temp_tree.GetIndex();
+    SubmitUnitOrder(OrderType::CastTargetTree, temp_tree.Id(),
+                    temp_tree.GetAbsOrigin(), queue, false,
+                    Enum::OrderPriority::StandardCast, cutter.Id(),
+                    idx > 0 ? idx : 0);
+  }
+  void TrainAbility(CAbility ab, bool queue = false) const noexcept {
+    if (!ab)
+      return;
+    SubmitUnitOrder(OrderType::TrainAbility, {}, {}, queue, false,
+                    Enum::OrderPriority::StandardCast, ab.Id());
+  }
+
+  void Attack(const CNPC &target, bool queue = false) const noexcept {
+    AttackTarget(target, Enum::OrderPriority::Patrol, queue, false);
+  }
+  void Attack(const CNPC &target, Enum::OrderPriority prio,
+              bool queue = false) const noexcept {
+    AttackTarget(target, prio, queue, false);
+  }
+  void AttackTarget(const CNPC &target, bool queue = false,
+                    bool execute_fast = false) const noexcept {
+    AttackTarget(target, Enum::OrderPriority::Patrol, queue, execute_fast);
+  }
+  void AttackTarget(const CNPC &target, Enum::OrderPriority prio,
+                    bool queue = false,
+                    bool execute_fast = false) const noexcept {
+    SubmitUnitOrder(OrderType::AttackTarget, target.Id(), {}, queue,
+                    execute_fast, prio);
+  }
+
+  void HoldPosition(bool queue = false) const noexcept {
+    HoldPosition(Enum::OrderPriority::Hold, queue);
+  }
+  void HoldPosition(Enum::OrderPriority prio,
+                    bool queue = false) const noexcept {
+    SubmitUnitOrder(OrderType::HoldPosition, {}, {}, queue, false, prio);
+  }
+
+  template <typename TargetT> bool Is() const noexcept {
+    return static_cast<bool>(As<TargetT>());
+  }
+
+#if defined(DOTA_BACKEND_DIRECT)
+#define DOTA_NPC_SCHEMA_READ(T, MemberCall, FieldNameStr, Fallback)            \
+  if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())                                  \
+    return static_cast<T>(p->MemberCall);                                      \
+  static constexpr Hash32 kFieldHash = Hash(FieldNameStr);                     \
+  return ReadSchemaField<T>(kFieldHash, Fallback);
+#else
+#define DOTA_NPC_SCHEMA_READ(T, MemberCall, FieldNameStr, Fallback)            \
+  static constexpr Hash32 kFieldHash = Hash(FieldNameStr);                     \
+  return ReadSchemaField<T>(kFieldHash, Fallback);
+#endif
+
+  Enum::AttackCapability AttackCapability() const noexcept {
+    DOTA_NPC_SCHEMA_READ(Enum::AttackCapability, m_iAttackCapabilities(),
+                         "m_iAttackCapabilities",
+                         Enum::AttackCapability::Melee);
+  }
+  bool IsRanged() const noexcept {
+    return AttackCapability() == Enum::AttackCapability::Ranged ||
+           GetAttackRange() > 200;
+  }
+  bool IsMelee() const noexcept { return !IsRanged(); }
+  bool IsAncient() const noexcept {
+    DOTA_NPC_SCHEMA_READ(bool, m_bIsAncient(), "m_bIsAncient", false);
+  }
+  bool IsNeutralCreep() const noexcept {
+    if (GetTeamNum() == Enum::TeamNum::Neutral)
+      return true;
+    DOTA_NPC_SCHEMA_READ(bool, m_bIsNeutralUnitType(), "m_bIsNeutralUnitType",
+                         false);
+  }
+  bool IsSummoned() const noexcept {
+    DOTA_NPC_SCHEMA_READ(bool, m_bIsSummoned(), "m_bIsSummoned", false);
+  }
+  bool IsBoss() const noexcept {
+    DOTA_NPC_SCHEMA_READ(bool, m_bIsBossCreature(), "m_bIsBossCreature", false);
+  }
+  bool IsLaneCreep() const noexcept {
+    if (IsNeutralCreep())
+      return false;
+    Hash32 nh = NameHash();
+    return nh == static_cast<Hash32>(UnitClassId::CreepLane) ||
+           nh == static_cast<Hash32>(UnitClassId::CreepSiege) ||
+           nh == static_cast<Hash32>(UnitClassId::Creep);
+  }
+  bool IsCreep() const noexcept { return IsLaneCreep() || IsNeutralCreep(); }
+  bool IsTower() const noexcept {
+    return NameHash() == static_cast<Hash32>(UnitClassId::Tower);
+  }
+
+  Damage BaseAttackDamageMin() const noexcept {
+    static constexpr Hash32 kHash = Hash("m_iDamageMin");
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
+      return Damage{static_cast<float>(p->m_iDamageMin())};
+#endif
+    return Damage{static_cast<float>(ReadSchemaField<int32_t>(kHash, 0))};
+  }
+  Damage BaseAttackDamageMax() const noexcept {
+    static constexpr Hash32 kHash = Hash("m_iDamageMax");
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
+      return Damage{static_cast<float>(p->m_iDamageMax())};
+#endif
+    return Damage{static_cast<float>(ReadSchemaField<int32_t>(kHash, 0))};
+  }
+  Damage BonusAttackDamage() const noexcept {
+    static constexpr Hash32 kHash = Hash("m_iDamageBonus");
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
+      return Damage{static_cast<float>(p->m_iDamageBonus())};
+#endif
+    return Damage{static_cast<float>(ReadSchemaField<int32_t>(kHash, 0))};
+  }
+  Damage AttackDamageMin() const noexcept {
+    return BaseAttackDamageMin() + BonusAttackDamage();
+  }
+  Damage AttackDamageMax() const noexcept {
+    return BaseAttackDamageMax() + BonusAttackDamage();
+  }
+  Damage AttackDamageAvg() const noexcept {
+    return (AttackDamageMin() + AttackDamageMax()) * 0.5f;
+  }
+  Duration BaseAttackTime() const noexcept {
+    static constexpr float kDefaultBat = 1.7f;
+    static constexpr Hash32 kHash = Hash("m_flBaseAttackTime");
+    float bat = 0.0f;
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
+      bat = p->m_flBaseAttackTime();
+    else
+#endif
+      bat = ReadSchemaField<float>(kHash, kDefaultBat);
+    return Duration{bat > 0.05f ? bat : kDefaultBat};
+  }
+  int32_t BaseAttackSpeed() const noexcept {
+    static constexpr int32_t kDefaultBaseAttackSpeed = 100;
+    static constexpr Hash32 kHash = Hash("m_iBaseAttackSpeed");
+    int32_t bas = 0;
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
+      bas = p->m_iBaseAttackSpeed();
+    else
+#endif
+      bas = ReadSchemaField<int32_t>(kHash, kDefaultBaseAttackSpeed);
+    return bas > 0 ? bas : kDefaultBaseAttackSpeed;
+  }
+  float AttackSpeed() const noexcept {
+    float raw = (static_cast<float>(BaseAttackSpeed()) +
+                 GetModifierProperty(
+                     Enum::ModifierFunction::AttackSpeedBonusConstant)) *
+                0.01f;
+    if (raw < 0.2f)
+      return 0.2f;
+    if (raw > 7.0f)
+      return 7.0f;
+    return raw;
+  }
+  float TurnRate() const noexcept {
+    static constexpr float kDefaultTurnRate = 0.6f;
+    static constexpr Hash32 kHash = Hash("m_flTurnRate");
+    float tr = ReadSchemaField<float>(kHash, 0.0f);
+    if (tr > 0.0f)
+      return tr;
+    if (const auto *hspec = db::FindHero(static_cast<HeroId>(NameHash()))) {
+      if (hspec->turn_rate > 0.0f)
+        return hspec->turn_rate;
+    }
+    return kDefaultTurnRate;
+  }
+  Duration TurnTime(WorldPos target) const noexcept {
+    if (!h_.IsValid())
+      return Duration{0.0f};
+    Vector my_pos = GetAbsOrigin();
+    Vector tgt_pos{target.x, target.y, target.z};
+    if (my_pos.DistanceSqr2D(tgt_pos) <= 1e-6f)
+      return Duration{0.0f};
+    AngleDeg to_target{my_pos.AngleTo2D(tgt_pos)};
+    float delta_deg = std::fabs(Yaw().DeltaTo(to_target).degrees);
+    float angle_rad = delta_deg * (3.14159265358979323846f / 180.0f);
+    float tr = TurnRate();
+    return Duration{angle_rad * 0.03f / (tr > 0.1f ? tr : 0.1f)};
+  }
+  bool HasLinkensProtected() const noexcept {
+    if (!h_.IsValid())
+      return false;
+    if (HasModifierById(static_cast<Hash32>(BuffId::Modifier_ItemSphereTarget)))
+      return true;
+    CItem sphere = GetItemById(static_cast<Hash32>(ItemId::Sphere), true);
+    return sphere && sphere.InActiveSlot() && sphere.IsReady();
+  }
+  bool HasSpellReflect() const noexcept {
+    if (!h_.IsValid())
+      return false;
+    return HasModifierById(
+               static_cast<Hash32>(BuffId::Modifier_ItemLotusOrbActive)) ||
+           HasModifierById(
+               static_cast<Hash32>(BuffId::Modifier_AntimageCounterspell));
+  }
+  bool HasBladeMail() const noexcept {
+    return h_.IsValid() && HasModifierById(static_cast<Hash32>(
+                               BuffId::Modifier_ItemBladeMailReflect));
+  }
+  bool IsUnkillable() const noexcept {
+    if (!h_.IsValid())
+      return false;
+    static constexpr std::array<BuffId, 5> kUnkillableBuffs = {
+        BuffId::Modifier_DazzleShallowGrave,
+        BuffId::Modifier_OracleFalsePromiseTimer,
+        BuffId::Modifier_AbaddonBorrowedTime,
+        BuffId::Modifier_TrollWarlordBattleTrance,
+        BuffId::Modifier_SkeletonKingReincarnationScepterActive,
+    };
+    for (BuffId bid : kUnkillableBuffs) {
+      if (HasModifierById(static_cast<Hash32>(bid)))
+        return true;
+    }
+    return false;
+  }
+  Duration AttackPoint() const noexcept {
+    float point = Field<fields::AttackPoint>();
+    if (point > 0.01f && point < 2.0f)
+      return Duration{point};
+    if (const auto *spec = db::FindHero(static_cast<HeroId>(NameHash()))) {
+      if (spec->attack_point > 0.01f)
+        return Duration{spec->attack_point};
+    }
+    return Duration{0.3f};
+  }
+  float ProjectileSpeed() const noexcept {
+    if (!IsRanged())
+      return 0.0f;
+    float speed = Field<fields::ProjectileSpeed>();
+    if (speed > 1.0f)
+      return speed;
+    int32_t as_int = Field<fields::ProjectileSpeedInt>();
+    if (as_int > 1)
+      return static_cast<float>(as_int);
+    if (const auto *spec = db::FindHero(static_cast<HeroId>(NameHash()))) {
+      if (spec->projectile_speed > 1)
+        return static_cast<float>(spec->projectile_speed);
+    }
+    return 900.0f;
+  }
+  Duration SecondsPerAttack() const noexcept {
+    float factor = AttackSpeed();
+    if (factor < 0.01f)
+      factor = 0.01f;
+    return Duration{BaseAttackTime().seconds / factor};
+  }
+  Duration TimeToFace(WorldPos target) const noexcept {
+    return TurnTime(target);
+  }
+  bool IsTurning(WorldPos target,
+                 Duration epsilon = Duration{0.03f}) const noexcept {
+    return TurnTime(target).seconds > epsilon.seconds;
+  }
+  bool IsWaitingToSpawn() const noexcept {
+    return Field<fields::WaitingToSpawn>();
+  }
+  bool IsLinkensProtected() const noexcept { return HasLinkensProtected(); }
+  float ArmorDamageMultiplier() const noexcept {
+    return detail::PhysicalDamageMultiplier(GetPhysicalArmor());
+  }
+  float MagicalDamageMultiplier() const noexcept {
+    return detail::MagicalDamageMultiplier(GetMagicalResistance());
+  }
+  float AttackRangeBonus() const noexcept {
+    return GetModifierProperty(
+               Enum::ModifierFunction::MODIFIER_PROPERTY_ATTACK_RANGE_BONUS) +
+           GetModifierProperty(Enum::ModifierFunction::
+                                   MODIFIER_PROPERTY_ATTACK_RANGE_BONUS_UNIQUE);
+  }
+  float CastRangeBonus() const noexcept {
+    return GetModifierProperty(
+               Enum::ModifierFunction::MODIFIER_PROPERTY_CAST_RANGE_BONUS) +
+           GetModifierProperty(Enum::ModifierFunction::
+                                   MODIFIER_PROPERTY_CAST_RANGE_BONUS_STACKING);
+  }
+  float SpellAmp() const noexcept {
+    return GetModifierProperty(Enum::ModifierFunction::SpellAmplifyPercentage) +
+           GetModifierProperty(
+               Enum::ModifierFunction::
+                   MODIFIER_PROPERTY_SPELL_AMPLIFY_PERCENTAGE_UNIQUE) +
+           GetModifierProperty(
+               Enum::ModifierFunction::
+                   MODIFIER_PROPERTY_SPELL_AMPLIFY_PERCENTAGE_UNIQUE_2);
+  }
+  Vec3 Velocity() const noexcept { return Field<fields::Velocity>(); }
+  SpellShield Shields() const noexcept {
+    SpellShield shield{};
+    shield.linken = HasLinkensProtected();
+    shield.lotus = HasSpellReflect();
+    shield.counterspell = HasModifierById(
+        static_cast<Hash32>(BuffId::Modifier_AntimageCounterspell));
+    shield.mirror =
+        HasModifierById(static_cast<Hash32>(BuffId::Modifier_ItemMirrorShield));
+    shield.blade_mail = HasBladeMail();
+    return shield;
+  }
+  Damage TrueDamage(const CNPC &target, bool maximum = false) const noexcept;
+  AttackClock MeasureAttack(const CEntity &target) const noexcept;
+  DamagePacket ApplyDamage(const CNPC &target, Damage raw,
+                           Enum::DamageType type) const noexcept;
+  Duration AttackLandingTime(CEntity target) const noexcept {
+    float spd = ProjectileSpeed();
+    if (!IsRanged() || spd <= 1.0f || !target)
+      return AttackPoint();
+    return AttackPoint() + Duration{DistanceTo(target).units / spd};
+  }
+  Damage EstimatedAttackDamageTo(const CNPC &target,
+                                 bool use_min_damage = true) const noexcept {
+    static constexpr float kQuellingMeleeBonus = 12.0f;
+    static constexpr float kQuellingRangedBonus = 8.0f;
+    Damage raw = use_min_damage ? AttackDamageMin() : AttackDamageAvg();
+    if (target.IsCreep() &&
+        (HasItemById(static_cast<Hash32>(ItemId::QuellingBlade)) ||
+         HasItemById(static_cast<Hash32>(ItemId::Bfury)))) {
+      raw.value += IsRanged() ? kQuellingRangedBonus : kQuellingMeleeBonus;
+    }
+    float armor = target.GetPhysicalArmor();
+    float mult = 1.0f - (0.06f * armor) / (1.0f + 0.06f * std::fabs(armor));
+    if (mult < 0.05f)
+      mult = 0.05f;
+    float final_dmg = raw.value * mult;
+    return Damage{final_dmg > 0.0f ? final_dmg : 0.0f};
+  }
+  bool CanOneShotByAttack(const CNPC &target,
+                          Damage safety_margin = Damage{0.0f}) const noexcept {
+    if (!target.IsAlive() || target.IsDormant() || target.IsInvulnerable() ||
+        target.IsAttackImmune()) {
+      return false;
+    }
+    float eff_dmg =
+        (EstimatedAttackDamageTo(target, true) - safety_margin).value;
+    return static_cast<float>(target.GetHealth()) <= eff_dmg;
+  }
+  bool IsDenyable() const noexcept { return IsAlive() && HealthPct() < 0.5f; }
+  int32_t GoldBountyMin() const noexcept {
+    DOTA_NPC_SCHEMA_READ(int32_t, m_iGoldBountyMin(), "m_iGoldBountyMin", 0);
+  }
+  int32_t GoldBountyMax() const noexcept {
+    DOTA_NPC_SCHEMA_READ(int32_t, m_iGoldBountyMax(), "m_iGoldBountyMax", 0);
+  }
+  int32_t GoldBountyAvg() const noexcept {
+    return (GoldBountyMin() + GoldBountyMax()) / 2;
+  }
+  int32_t XPBounty() const noexcept {
+    DOTA_NPC_SCHEMA_READ(int32_t, m_iXPBounty(), "m_iXPBounty", 0);
+  }
+#undef DOTA_NPC_SCHEMA_READ
+
+  void Stop(bool queue = false) const noexcept {
+    Stop(Enum::OrderPriority::Hold, queue);
+  }
+  void Stop(Enum::OrderPriority prio, bool queue = false) const noexcept {
+    SubmitUnitOrder(OrderType::Stop, {}, {}, queue, false, prio);
+  }
+
+  Enum::UnitTypeFlags UnitTypeFlags() const noexcept {
+    return (h_.IsValid() && detail::g_Api &&
+            detail::g_Api->NPC_GetUnitTypeFlags)
+               ? detail::g_Api->NPC_GetUnitTypeFlags(h_)
+               : Enum::UnitTypeFlags::None;
+  }
+  bool IsStructure() const noexcept {
+    return Enum::HasFlag(UnitTypeFlags(), Enum::UnitTypeFlags::Structure);
+  }
+  bool IsFort() const noexcept {
+    return Enum::HasFlag(UnitTypeFlags(), Enum::UnitTypeFlags::Fort);
+  }
+  bool IsBarracks() const noexcept {
+    return Enum::HasFlag(UnitTypeFlags(), Enum::UnitTypeFlags::Barracks);
+  }
+  Duration StateDuration(Enum::ModifierState state) const noexcept {
+    return Duration{
+        (h_.IsValid() && detail::g_Api && detail::g_Api->NPC_GetStateDuration)
+            ? detail::g_Api->NPC_GetStateDuration(h_, state)
+            : 0.0f};
+  }
+  Vector AttachmentPos(Enum::AttachmentId attach) const noexcept {
+    return (h_.IsValid() && detail::g_Api &&
+            detail::g_Api->NPC_GetAttachmentPosById)
+               ? detail::g_Api->NPC_GetAttachmentPosById(
+                     h_, static_cast<Hash32>(attach))
+               : GetAbsOrigin();
+  }
+  bool HasScepter() const noexcept {
+    return (h_.IsValid() && detail::g_Api && detail::g_Api->NPC_HasScepter)
+               ? detail::g_Api->NPC_HasScepter(h_)
+               : false;
+  }
+  bool HasShard() const noexcept {
+    return (h_.IsValid() && detail::g_Api && detail::g_Api->NPC_HasShard)
+               ? detail::g_Api->NPC_HasShard(h_)
+               : false;
+  }
+  bool IsInRangeOfShop(Enum::ShopType shop = Enum::ShopType::None,
+                       bool specific = false) const noexcept {
+    return (h_.IsValid() && detail::g_Api && detail::g_Api->NPC_IsInRangeOfShop)
+               ? detail::g_Api->NPC_IsInRangeOfShop(h_, shop, specific)
+               : false;
+  }
+  inline CTower AsTower() const noexcept;
+};
+
+class CHero : public CNPC {
+public:
+  using CNPC::CNPC;
+
+  int32_t GetCurrentLevel() const noexcept {
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC_Hero>())
+      return p->m_iCurrentLevel();
+#endif
+    return detail::g_Api ? detail::g_Api->Hero_GetCurrentLevel(h_) : 0;
+  }
+  int32_t GetAbilityPoints() const noexcept {
+    return detail::g_Api ? detail::g_Api->Hero_GetAbilityPoints(h_) : 0;
+  }
+  float GetStrengthTotal() const noexcept {
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC_Hero>())
+      return p->m_flStrengthTotal();
+#endif
+    return detail::g_Api ? detail::g_Api->Hero_GetStrengthTotal(h_) : 0.0f;
+  }
+  float GetAgilityTotal() const noexcept {
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC_Hero>())
+      return p->m_flAgilityTotal();
+#endif
+    return detail::g_Api ? detail::g_Api->Hero_GetAgilityTotal(h_) : 0.0f;
+  }
+  float GetIntellectTotal() const noexcept {
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC_Hero>())
+      return p->m_flIntellectTotal();
+#endif
+    return detail::g_Api ? detail::g_Api->Hero_GetIntellectTotal(h_) : 0.0f;
+  }
+  int32_t GetRecentDamage() const noexcept {
+    return detail::g_Api ? detail::g_Api->Hero_GetRecentDamage(h_) : 0;
+  }
+  bool IsClone() const noexcept {
+    return detail::g_Api ? detail::g_Api->NPC_IsClone(h_) : false;
+  }
+  CHero OriginalHero() const noexcept { return GetReplicatingOtherHeroModel(); }
+  CHero GetReplicatingOtherHeroModel() const noexcept {
+    return detail::g_Api ? CHero(detail::g_Api->NPC_GetOriginalHero(h_))
+                         : CHero{};
+  }
+  int32_t GetFacetID() const noexcept {
+    return detail::g_Api ? detail::g_Api->Hero_GetFacetID(h_) : 0;
+  }
+  // Static level 10..25 talent choices for this hero (by HeroId).
+  std::span<const AbilityId> Talents() const noexcept {
+    return db::TalentsFor(static_cast<HeroId>(NameHash()));
+  }
+  bool HasTalent(AbilityId talent) const noexcept {
+    return db::HasTalent(static_cast<HeroId>(NameHash()), talent);
+  }
+  // Selectable facets declared for this hero (name only).
+  std::span<const db::HeroFacetSpec> Facets() const noexcept {
+    return db::FacetsFor(static_cast<HeroId>(NameHash()));
+  }
+  int32_t PlayerID() const noexcept {
+    return detail::g_Api ? detail::g_Api->Hero_GetPlayerID(h_) : -1;
+  }
+  int32_t CurrentXP() const noexcept { return Field<fields::CurrentXP>(); }
+  float BaseStrength() const noexcept { return Field<fields::Strength>(); }
+  float BaseAgility() const noexcept { return Field<fields::Agility>(); }
+  float BaseIntellect() const noexcept { return Field<fields::Intellect>(); }
+  db::HeroAttr PrimaryAttribute() const noexcept {
+    int32_t raw = Field<fields::PrimaryAttribute>();
+    if (raw >= static_cast<int32_t>(db::HeroAttr::Strength) &&
+        raw <= static_cast<int32_t>(db::HeroAttr::Universal))
+      return static_cast<db::HeroAttr>(raw);
+    if (const auto *spec = db::FindHero(static_cast<HeroId>(NameHash())))
+      return spec->primary_attr;
+    return db::HeroAttr::Unknown;
+  }
+  Duration RespawnRemaining() const noexcept {
+    float at = Field<fields::RespawnTime>();
+    if (at <= 0.0f || !detail::g_Api || !detail::g_Api->GameRules_GetGameTime)
+      return Duration{0.0f};
+    float now = detail::g_Api->GameRules_GetGameTime();
+    if (at > now + 0.05f)
+      return Duration{at - now};
+    return Duration{0.0f};
+  }
+  HeroSheet Sheet() const noexcept {
+    HeroSheet sheet{};
+    sheet.level = GetCurrentLevel();
+    sheet.xp = CurrentXP();
+    sheet.ability_points = GetAbilityPoints();
+    sheet.primary = PrimaryAttribute();
+    sheet.strength_base = BaseStrength();
+    sheet.agility_base = BaseAgility();
+    sheet.intellect_base = BaseIntellect();
+    sheet.strength_total = GetStrengthTotal();
+    sheet.agility_total = GetAgilityTotal();
+    sheet.intellect_total = GetIntellectTotal();
+    sheet.respawn_remaining = RespawnRemaining();
+    return sheet;
+  }
+
+  fn::Option<CItem> BestLinkensPopper(const CNPC &target) const noexcept {
+    if (!CanUseItems() || !target || !target.IsAlive() ||
+        target.IsInvulnerable())
+      return {};
+    const float mana = GetMana();
+    for (ItemId id : db::LinkensPoppers()) {
+      CItem it = GetItemById(static_cast<Hash32>(id), true);
+      if (!it || !it.InActiveSlot() || !it.IsReady())
+        continue;
+      if (it.GetManaCost() > mana)
+        continue;
+      float cr = it.GetCastRange();
+      if (cr <= 0.0f) {
+        if (const auto *ispec = db::FindItem(id);
+            ispec && ispec->cast_range > 0.0f) {
+          cr = ispec->cast_range;
+        } else {
+          cr = 600.0f;
+        }
+      }
+      const Distance eff_range = Distance{cr} + target.HullRadius();
+      if (IsInRange(target, eff_range)) {
+        return it;
+      }
+    }
+    return {};
+  }
+
+  bool TalentIsLearned(int32_t talent_idx) const noexcept {
+    return (h_.IsValid() && detail::g_Api &&
+            detail::g_Api->Hero_TalentIsLearned)
+               ? detail::g_Api->Hero_TalentIsLearned(h_, talent_idx)
+               : false;
+  }
+};
+
+inline CAbility CModifier::GetAbility() const noexcept {
+  return detail::g_Api ? CAbility(detail::g_Api->Modifier_GetAbility(h_))
+                       : CAbility{};
+}
+inline CNPC CModifier::GetCaster() const noexcept {
+  return detail::g_Api ? CNPC(detail::g_Api->Modifier_GetCaster(h_)) : CNPC{};
+}
+inline CNPC CModifier::GetParent() const noexcept {
+  return detail::g_Api ? CNPC(detail::g_Api->Modifier_GetParent(h_)) : CNPC{};
+}
+inline CNPC CModifier::GetAuraOwner() const noexcept {
+  return (detail::g_Api && detail::g_Api->Modifier_GetAuraOwner)
+             ? CNPC(detail::g_Api->Modifier_GetAuraOwner(h_))
+             : CNPC{};
+}
+inline CNPC CModifier::AuraOwner() const noexcept { return GetAuraOwner(); }
+inline CNPC CAbility::GetOwnerNPC() const noexcept {
+  return detail::g_Api ? CNPC(detail::g_Api->Ability_GetOwnerNPC(h_)) : CNPC{};
+}
+inline void CItem::GiveTo(const CNPC &ally, bool queue) const noexcept {
+  if (!ally.Id().IsValid())
+    return;
+  SubmitItemOrder(OrderType::GiveItem, ally.Id(), {}, queue, 0);
+}
+inline void CAbility::Cast(const CNPC &target, bool queue) const noexcept {
+  CastTarget(target, queue, false, false);
+}
+inline void CAbility::Cast(const CNPC &target, Enum::OrderPriority prio,
+                           bool queue) const noexcept {
+  CastTarget(target, prio, queue, false, false);
+}
+inline void CAbility::CastTarget(const CNPC &target, bool queue, bool push,
+                                 bool execute_fast,
+                                 int32_t prio) const noexcept {
+  SubmitAbilityOrder(OrderType::CastTarget, target.Id(), {}, queue, !push,
+                     execute_fast, prio);
+}
+inline void CAbility::CastTarget(const CNPC &target, Enum::OrderPriority prio,
+                                 bool queue, bool push,
+                                 bool execute_fast) const noexcept {
+  CastTarget(target, queue, push, execute_fast, static_cast<int32_t>(prio));
+}
+inline void CAbility::CastTarget(const CNPC &target, bool queue, bool push,
+                                 bool execute_fast,
+                                 Enum::OrderPriority prio) const noexcept {
+  CastTarget(target, queue, push, execute_fast, static_cast<int32_t>(prio));
+}
+inline bool CAbility::CastSmart(const CNPC &target,
+                                Enum::OrderPriority prio) const noexcept {
+  if (!detail::g_Api || !detail::g_Api->Ability_GetSnapshot)
+    return false;
+  const auto *inf = detail::g_Api->Ability_GetSnapshot(h_);
+  if (!inf || !inf->is_ready)
+    return false;
+  const int32_t p = static_cast<int32_t>(prio);
+  if (HasFlag(inf->behavior, AbilityBehavior::UnitTarget)) {
+    CastTarget(target, false, false, false, p);
+    return true;
+  }
+  if (HasFlag(inf->behavior, AbilityBehavior::Point)) {
+    CastPosition(target.PredictPos(inf->cast_point + inf->delay, true), false,
+                 false, false, p);
+    return true;
+  }
+  CastNoTarget(false, false, false, p);
+  return true;
+}
+
+inline std::span<const CHero>
+CEntity::GetHeroesInRadius(float radius, Enum::TeamType type,
+                           bool omit_illusions,
+                           bool omit_dormant) const noexcept {
+  DOTA_SCRATCH_TLS std::array<CHero, 64> s_buf{};
+  if (!detail::g_Api || !detail::g_Api->Heroes_InRadius)
+    return {};
+  Handle raw_buf[64]{};
+  size_t n =
+      detail::g_Api->Heroes_InRadius(GetAbsOrigin(), radius, GetTeamNum(), type,
+                                     omit_illusions, omit_dormant, raw_buf, 64);
+  if (n > 64)
+    n = 64;
+  for (size_t i = 0; i < n; ++i)
+    s_buf[i] = CHero(raw_buf[i]);
+  return {s_buf.data(), n};
+}
+
+inline std::span<const CHero>
+CEntity::GetHeroesInRadius(Distance radius, Enum::TeamType type,
+                           bool omit_illusions,
+                           bool omit_dormant) const noexcept {
+  return GetHeroesInRadius(radius.units, type, omit_illusions, omit_dormant);
+}
+
+namespace Log {
+
+inline void Debug(std::string_view msg) noexcept {
+  if (detail::g_Api && detail::g_Api->Log_Write)
+    detail::g_Api->Log_Write(0, msg);
+}
+inline void Info(std::string_view msg) noexcept {
+  if (detail::g_Api && detail::g_Api->Log_Write)
+    detail::g_Api->Log_Write(1, msg);
+}
+inline void Warn(std::string_view msg) noexcept {
+  if (detail::g_Api && detail::g_Api->Log_Write)
+    detail::g_Api->Log_Write(2, msg);
+}
+inline void Error(std::string_view msg) noexcept {
+  if (detail::g_Api && detail::g_Api->Log_Write)
+    detail::g_Api->Log_Write(3, msg);
+}
+inline void Fatal(std::string_view msg) noexcept {
+  if (detail::g_Api && detail::g_Api->Log_Write)
+    detail::g_Api->Log_Write(3, msg);
+}
+inline void Assert(bool ok, std::string_view msg = {}) noexcept {
+  if (!ok)
+    Fatal(msg);
+}
+
+} // namespace Log
+
+inline Damage CNPC::TrueDamage(const CNPC &target,
+                               bool maximum) const noexcept {
+  if (!maximum)
+    return EstimatedAttackDamageTo(target, true);
+  Damage raw = AttackDamageMax();
+  if (target.IsCreep() &&
+      (HasItemById(static_cast<Hash32>(ItemId::QuellingBlade)) ||
+       HasItemById(static_cast<Hash32>(ItemId::Bfury)))) {
+    raw.value += IsRanged() ? 8.0f : 12.0f;
+  }
+  float dealt = raw.value * target.ArmorDamageMultiplier();
+  return Damage{dealt > 0.0f ? dealt : 0.0f};
+}
+
+inline AttackClock CNPC::MeasureAttack(const CEntity &target) const noexcept {
+  AttackClock clock{};
+  clock.base_attack_time = BaseAttackTime();
+  clock.seconds_per_attack = SecondsPerAttack();
+  clock.point = AttackPoint();
+  clock.projectile_speed = ProjectileSpeed();
+  clock.turn = target ? TurnTime(target.GetAbsOrigin()) : Duration{0.0f};
+  if (IsRanged() && clock.projectile_speed > 1.0f && target) {
+    clock.projectile =
+        Duration{DistanceTo(target).units / clock.projectile_speed};
+  }
+  clock.landing = clock.point + clock.projectile + clock.turn;
+  clock.min_damage = AttackDamageMin();
+  clock.max_damage = AttackDamageMax();
+  if (target) {
+    CNPC as_npc(target.Id());
+    if (as_npc) {
+      clock.true_min = TrueDamage(as_npc, false);
+      clock.true_max = TrueDamage(as_npc, true);
+    }
+  }
+  return clock;
+}
+
+inline DamagePacket CNPC::ApplyDamage(const CNPC &target, Damage raw,
+                                      Enum::DamageType type) const noexcept {
+  DamagePacket packet{};
+  packet.raw = raw;
+  packet.type = type;
+  float amplified = raw.value;
+  if (type == Enum::DamageType::Magical) {
+    float amp = SpellAmp();
+    if (amp > 0.0f)
+      amplified *= 1.0f + amp / 100.0f;
+  }
+  packet.amplified = Damage{amplified > 0.0f ? amplified : 0.0f};
+  float mult = 1.0f;
+  if (type == Enum::DamageType::Physical)
+    mult = target.ArmorDamageMultiplier();
+  else if (type == Enum::DamageType::Magical)
+    mult = target.MagicalDamageMultiplier();
+  packet.resist_multiplier = mult;
+  float after = amplified * mult;
+  float barrier = target.GetBarrier(type);
+  if (barrier > 0.0f)
+    after -= barrier;
+  packet.dealt = Damage{after > 0.0f ? after : 0.0f};
+  return packet;
+}
+
+inline CastReport CAbility::Judge(const CNPC &caster) const noexcept {
+  if (!h_.IsValid())
+    return CastReport{CastFail::NoAbility};
+  if (!caster)
+    return CastReport{CastFail::NoAbility};
+  if (IsPassive())
+    return CastReport{CastFail::Passive};
+  if (IsHidden())
+    return CastReport{CastFail::Hidden};
+  if (GetLevel() <= 0 && !IsItemAbility())
+    return CastReport{CastFail::NotLearned};
+  if (caster.IsStunned() || caster.IsHexed())
+    return CastReport{CastFail::Stunned};
+  if (IsItemAbility() ? !caster.CanUseItems() : caster.IsSilenced())
+    return CastReport{IsItemAbility() ? CastFail::Muted : CastFail::Silenced};
+  if (GetCooldown() > 0.05f)
+    return CastReport{CastFail::Cooldown};
+  if (GetManaCost() > caster.GetMana() + 0.01f)
+    return CastReport{CastFail::NoMana};
+  float hp_cost = HealthCost();
+  if (hp_cost > 0.0f && hp_cost >= static_cast<float>(caster.GetHealth()))
+    return CastReport{CastFail::NoHealth};
+  if (caster.IsChannellingAbility() && !IsChannelling())
+    return CastReport{CastFail::Channeling};
+  if (IsUnitTarget())
+    return CastReport{CastFail::NeedTarget};
+  return CastReport{CastFail::Ready};
+}
+
+inline CastReport CAbility::JudgeOn(const CNPC &caster, const CNPC &target,
+                                    Distance buffer) const noexcept {
+  CastReport self = Judge(caster);
+  if (!self && self.fail != CastFail::NeedTarget)
+    return self;
+  if (!target || !target.IsAlive())
+    return CastReport{CastFail::NeedTarget};
+  if (target.IsWaitingToSpawn())
+    return CastReport{CastFail::WaitingToSpawn};
+  if (target.IsInvulnerable())
+    return CastReport{CastFail::Invulnerable};
+  Enum::DamageType dtype = DamageTypeOf();
+  bool pierces = false;
+  if (const auto *spec = db::FindAbility(static_cast<AbilityId>(NameHash())))
+    pierces = spec->pierces_immunity;
+  if (dtype == Enum::DamageType::Magical && target.IsMagicImmune() && !pierces)
+    return CastReport{CastFail::MagicImmune};
+  SpellShield shield = target.Shields();
+  if (IsUnitTarget() && shield.linken)
+    return CastReport{CastFail::Linken};
+  if (IsUnitTarget() && (shield.lotus || shield.counterspell))
+    return CastReport{CastFail::Lotus};
+  float range = GetCastRange();
+  if (range > 0.0f && caster.DistanceTo(target).units > range + buffer.units)
+    return CastReport{CastFail::OutOfRange};
+  return CastReport{CastFail::Ready};
+}
+
+inline DamagePacket CAbility::DealtTo(const CNPC &caster,
+                                      const CNPC &target) const noexcept {
+  return caster.ApplyDamage(target, RawSpellDamage(), DamageTypeOf());
+}
+
+inline bool CAbility::WillKill(const CNPC &caster,
+                               const CNPC &target) const noexcept {
+  if (!target.IsAlive() || target.IsUnkillable() || target.IsInvulnerable())
+    return false;
+  return DealtTo(caster, target).dealt.value + 0.5f >=
+         static_cast<float>(target.GetHealth());
+}
+
+class Storage {
+public:
+  static void SetRoot(const char *root) noexcept {
+    if (detail::g_Api && detail::g_Api->Storage_SetRoot)
+      detail::g_Api->Storage_SetRoot(root);
+  }
+  static const char *GetRoot() noexcept {
+    return detail::g_Api && detail::g_Api->Storage_GetRoot
+               ? detail::g_Api->Storage_GetRoot()
+               : "";
+  }
+  static bool Get(uint32_t key, void *out, size_t size,
+                  size_t *out_size = nullptr) noexcept {
+    return detail::g_Api && detail::g_Api->Storage_Get
+               ? detail::g_Api->Storage_Get(key, out, size, out_size)
+               : false;
+  }
+  static bool Set(uint32_t key, const void *data, size_t size) noexcept {
+    return detail::g_Api && detail::g_Api->Storage_Set
+               ? detail::g_Api->Storage_Set(key, data, size)
+               : false;
+  }
+  template <typename T> static bool GetT(uint32_t key, T &out) noexcept {
+    return Get(key, &out, sizeof(T));
+  }
+  template <typename T>
+  static bool SetT(uint32_t key, const T &value) noexcept {
+    return Set(key, &value, sizeof(T));
+  }
+};
+
+class Http {
+public:
+  static bool Get(const char *url, char *out, size_t out_len,
+                  size_t *out_used = nullptr) noexcept {
+    return detail::g_Api && detail::g_Api->Http_Get
+               ? detail::g_Api->Http_Get(url, out, out_len, out_used)
+               : false;
+  }
+  static bool Request(HttpMethod method, const char *url, const char *body,
+                      char *out, size_t out_len,
+                      size_t *out_used = nullptr) noexcept {
+    if (detail::g_Api && detail::g_Api->Http_Request) {
+      return detail::g_Api->Http_Request(static_cast<uint32_t>(method), url,
+                                         body, out, out_len, out_used);
+    }
+    if (method == HttpMethod::Get)
+      return Get(url, out, out_len, out_used);
+    return false;
+  }
+};
+
+} // namespace dota

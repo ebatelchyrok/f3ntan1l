@@ -1,0 +1,10 @@
+# plugins/BUCK
+#
+# Every *.cpp in this package becomes two targets automatically:
+#   <name>_dll  - DirectBackend shared library
+#   <name>_obj  - CRT-free COFF object for the in-process loader
+# Add a plugin file and it is registered on the next Buck evaluation.
+
+load("//bzl:dota_rules.bzl", "dota_plugins")
+
+dota_plugins(glob(["*.cpp"]))

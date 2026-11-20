@@ -1,0 +1,399 @@
+#!/usr/bin/env python3
+"""
+Production verification gate for the Fentanyl C++20/23 Dual-Backend SDK.
+
+Stages:
+  1. Optional (--regen): regenerate typed domain headers via tools/gen_domain_sdk.py.
+  2. Static regex hygiene scan across sdk/include/ (no exceptions, RTTI, CRT STL, or hardcoded offsets).
+  3. Full Buck2 build: `buck2 build //... --show-output`.
+  4. COFF .obj audit on every `*_obj` target against host/src/coff_loader.cpp LookupSafeCoffExternal.
+  5. Headless test execution via //tests:fentanyl_sdk_tests with host/test/farmer .dll and .obj paths.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+IMAGE_FILE_MACHINE_AMD64 = 0x8664
+IMAGE_SYM_UNDEFINED = 0
+IMAGE_SYM_CLASS_EXTERNAL = 2
+IMAGE_SCN_LNK_NRELOC_OVFL = 0x01000000
+VALID_AMD64_RELOCS = {0, 1, 3, 4, 5, 6, 7, 8, 9}
+
+REQUIRED_TARGETS: tuple[tuple[str, str], ...] = (
+    ("//host:fentanyl_host", ".dll"),
+    ("//tests:fentanyl_sdk_tests", ".exe"),
+    ("//tests:test_omni_plugin_dll", ".dll"),
+    ("//tests:test_omni_plugin_obj", ".obj"),
+    ("//plugins:safe_auto_farmer_dll", ".dll"),
+    ("//plugins:safe_auto_farmer_obj", ".obj"),
+)
+
+HYGIENE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("throw", re.compile(r"\bthrow\b")),
+    ("dynamic_cast", re.compile(r"\bdynamic_cast\b")),
+    (
+        "crt_stl",
+        re.compile(r"\b(?:std::vector|std::string|std::unordered_map|std::function)\b"),
+    ),
+    ("hardcoded_ptrdiff", re.compile(r"\bptrdiff_t\b[^;\n]*=\s*0x")),
+    # Schema reads must go through the typed schema::FieldId registry so that
+    # a lost/renamed field fails at compile time instead of silently falling
+    # back at runtime.
+    (
+        "raw_schema_hash",
+        re.compile(r"ReadSchemaField\s*<[^>]*>\s*\(\s*0x[0-9A-Fa-f]"),
+    ),
+)
+
+
+def find_buck2() -> str:
+    """Resolve buck2 from PATH, $BUCK2, $FENTANYL_TOOLCHAIN_ROOT, or tools/buck2.exe."""
+    for root in os.environ.get("PATH", "").split(os.pathsep):
+        p = Path(root) / "buck2.exe"
+        if p.is_file():
+            return str(p)
+    explicit = os.environ.get("BUCK2")
+    if explicit and Path(explicit).is_file():
+        return explicit
+    toolchain = os.environ.get("FENTANYL_TOOLCHAIN_ROOT")
+    if toolchain:
+        for p in Path(toolchain).rglob("buck2*"):
+            if p.is_file():
+                return str(p)
+    local = find_repo_root() / "tools" / "buck2.exe"
+    if local.is_file():
+        return str(local)
+    return "buck2"
+
+
+def find_repo_root() -> Path:
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        if (parent / ".buckroot").is_file() or (
+            (parent / "host" / "src" / "coff_loader.cpp").is_file()
+            and (parent / "sdk" / "include").is_dir()
+        ):
+            return parent
+    raise RuntimeError(f"Unable to locate Fentanyl repository root from {here}")
+
+
+def run_step(cmd: list[str], cwd: Path, label: str) -> subprocess.CompletedProcess[str]:
+    print(f"[verify] {label}: {' '.join(cmd)}")
+    proc = subprocess.run(
+        cmd,
+        cwd=str(cwd),
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        capture_output=True,
+    )
+    if proc.stdout:
+        print(proc.stdout.rstrip())
+    if proc.stderr:
+        print(proc.stderr.rstrip(), file=sys.stderr)
+    if proc.returncode != 0:
+        raise RuntimeError(f"{label} failed with exit code {proc.returncode}")
+    return proc
+
+
+def normalize_target(raw_target: str) -> str:
+    t = raw_target.strip()
+    if t.startswith("root//"):
+        return t[len("root") :]
+    return t
+
+
+def parse_show_output(stdout: str, repo_root: Path) -> dict[str, list[Path]]:
+    outputs: dict[str, list[Path]] = {}
+    for line in stdout.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        if not (s.startswith("//") or s.startswith("root//")):
+            continue
+        parts = s.split(None, 1)
+        if len(parts) != 2:
+            continue
+        target = normalize_target(parts[0])
+        raw_path = parts[1].strip().strip('"')
+        p = Path(raw_path)
+        if not p.is_absolute():
+            p = (repo_root / p).resolve()
+        outputs.setdefault(target, []).append(p)
+    return outputs
+
+
+def pick_output(
+    outputs: dict[str, list[Path]], target: str, preferred_ext: str
+) -> Path:
+    candidates = outputs.get(target)
+    if not candidates:
+        raise RuntimeError(f"Missing Buck2 output for required target {target}")
+    for c in candidates:
+        if c.suffix.lower() == preferred_ext.lower() and c.exists():
+            return c
+    for c in candidates:
+        if c.suffix.lower() == preferred_ext.lower():
+            return c
+    return candidates[0]
+
+
+def load_safe_coff_externals(coff_loader_path: Path) -> set[str]:
+    text = coff_loader_path.read_text(encoding="utf-8", errors="replace")
+    m = re.search(
+        r"void\*\s+LookupSafeCoffExternal\s*\([^)]*\)[^{]*\{(.*?)\n\}",
+        text,
+        re.DOTALL,
+    )
+    if not m:
+        raise RuntimeError(
+            f"Could not find LookupSafeCoffExternal in {coff_loader_path}"
+        )
+    allowed = set(
+        re.findall(r'std::strcmp\s*\(\s*name\s*,\s*"([^"]+)"\s*\)', m.group(1))
+    )
+    if not allowed:
+        raise RuntimeError(
+            f"Extracted empty safe external list from {coff_loader_path}"
+        )
+    allowed.add("__ImageBase")
+    return allowed
+
+
+def read_coff_symbol_name(sym_bytes: bytes, str_tab: bytes) -> str:
+    short_tag = struct.unpack_from("<I", sym_bytes, 0)[0]
+    if short_tag != 0:
+        return sym_bytes[:8].split(b"\x00", 1)[0].decode("utf-8", errors="replace")
+    str_off = struct.unpack_from("<I", sym_bytes, 4)[0]
+    if str_off >= len(str_tab):
+        return ""
+    return str_tab[str_off:].split(b"\x00", 1)[0].decode("utf-8", errors="replace")
+
+
+def audit_coff_obj(obj_path: Path, safe_externals: set[str]) -> list[str]:
+    errors: list[str] = []
+    if not obj_path.is_file():
+        return [f"missing .obj file: {obj_path}"]
+
+    data = obj_path.read_bytes()
+    if len(data) < 20:
+        return [f"truncated COFF header ({len(data)} bytes)"]
+
+    machine, nsec, _ts, ptr_sym, nsym, opt_hdr_sz, _chars = struct.unpack_from(
+        "<HHIIIHH", data, 0
+    )
+    if machine != IMAGE_FILE_MACHINE_AMD64:
+        errors.append(
+            f"unexpected COFF machine 0x{machine:04X} (expected 0x{IMAGE_FILE_MACHINE_AMD64:04X})"
+        )
+        return errors
+
+    sec_off = 20 + opt_hdr_sz
+    if sec_off + nsec * 40 > len(data):
+        errors.append("section header table extends past EOF")
+        return errors
+
+    if ptr_sym == 0 or ptr_sym + nsym * 18 > len(data):
+        errors.append("invalid or missing COFF symbol table")
+        return errors
+
+    str_off = ptr_sym + nsym * 18
+    str_tab = b""
+    if str_off + 4 <= len(data):
+        str_sz = struct.unpack_from("<I", data, str_off)[0]
+        if str_off + str_sz <= len(data):
+            str_tab = data[str_off : str_off + str_sz]
+
+    defined_externals: set[str] = set()
+    undefined_syms: list[str] = []
+    has_cxx_frame_handler4 = False
+
+    i = 0
+    while i < nsym:
+        sym_off = ptr_sym + i * 18
+        sym = data[sym_off : sym_off + 18]
+        _val, sec_num, _typ, storage_class, num_aux = struct.unpack_from(
+            "<IhHBB", sym, 8
+        )
+        name = read_coff_symbol_name(sym, str_tab)
+        if "__CxxFrameHandler4" in name:
+            has_cxx_frame_handler4 = True
+        if 1 <= sec_num <= nsec and storage_class == IMAGE_SYM_CLASS_EXTERNAL and name:
+            defined_externals.add(name)
+        elif sec_num == IMAGE_SYM_UNDEFINED and name:
+            undefined_syms.append(name)
+        i += 1 + num_aux
+
+    if "DotaPluginEntry" not in defined_externals:
+        errors.append("missing defined external symbol DotaPluginEntry")
+    if has_cxx_frame_handler4:
+        errors.append("forbidden unwind symbol __CxxFrameHandler4 present")
+
+    bad_undef = sorted(
+        {
+            s
+            for s in undefined_syms
+            if s not in safe_externals and s not in defined_externals
+        }
+    )
+    if bad_undef:
+        errors.append(f"disallowed undefined externals: {bad_undef}")
+
+    bad_relocs: set[int] = set()
+    for si in range(nsec):
+        hdr = data[sec_off + si * 40 : sec_off + (si + 1) * 40]
+        _sname, _vsz, _va, _rawsz, _praw, ptr_rel, _plin, nrel, _nlin, sec_chars = (
+            struct.unpack_from("<8sIIIIIIHHI", hdr, 0)
+        )
+        if nrel == 0 or ptr_rel == 0:
+            continue
+        rel_count = nrel
+        rel_start = 0
+        if nrel == 0xFFFF and (sec_chars & IMAGE_SCN_LNK_NRELOC_OVFL) != 0:
+            if ptr_rel + 10 > len(data):
+                errors.append(f"section {si} overflow relocation header out of bounds")
+                continue
+            rel_count = struct.unpack_from("<I", data, ptr_rel)[0]
+            rel_start = 1
+        if ptr_rel + rel_count * 10 > len(data):
+            errors.append(f"section {si} relocation table out of bounds")
+            continue
+        for ri in range(rel_start, rel_count):
+            _rva, _rsym, rtype = struct.unpack_from("<IIH", data, ptr_rel + ri * 10)
+            if rtype not in VALID_AMD64_RELOCS:
+                bad_relocs.add(rtype)
+
+    if bad_relocs:
+        errors.append(f"unsupported AMD64 relocation types: {sorted(bad_relocs)}")
+
+    return errors
+
+
+def run_hygiene_checks(sdk_include_dir: Path) -> list[str]:
+    violations: list[str] = []
+    if not sdk_include_dir.is_dir():
+        return [f"missing sdk include directory: {sdk_include_dir}"]
+
+    for path in sorted(sdk_include_dir.rglob("*")):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(sdk_include_dir.parent.parent).as_posix()
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for lineno, line in enumerate(text.splitlines(), start=1):
+            stripped = line.lstrip()
+            if stripped.startswith(("//", "*", "/*")):
+                # Rule names/patterns are about code, not prose in comments.
+                continue
+            for rule_name, regex in HYGIENE_PATTERNS:
+                if regex.search(line):
+                    violations.append(f"{rel}:{lineno} [{rule_name}] {line.strip()}")
+    return violations
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Verify Fentanyl SDK codegen, Buck2 build, COFF .obj purity, tests, and header hygiene."
+    )
+    parser.add_argument(
+        "--regen",
+        action="store_true",
+        help="Import the newest dump and regenerate SDK headers before building.",
+    )
+    args = parser.parse_args()
+
+    repo_root = find_repo_root()
+    print(f"[verify] Repository root: {repo_root}")
+
+    if args.regen:
+        for script, label in (
+            ("import_schema.py", "Import schema dump"),
+            ("gen_domain_sdk.py", "Regenerate domain SDK"),
+            ("generate_omni_types.py", "Regenerate enums"),
+        ):
+            run_step(
+                [sys.executable, str(repo_root / "tools" / script)],
+                cwd=repo_root,
+                label=label,
+            )
+
+    hygiene_errors = run_hygiene_checks(repo_root / "sdk" / "include")
+    if hygiene_errors:
+        print("[verify] SDK hygiene check FAILED:", file=sys.stderr)
+        for v in hygiene_errors:
+            print(f"  - {v}", file=sys.stderr)
+        return 1
+    print("[verify] SDK hygiene check PASSED (0 violations in sdk/include/)")
+
+    build_proc = run_step(
+        [find_buck2(), "build", "//...", "--show-output"],
+        cwd=repo_root,
+        label="Buck2 build all targets",
+    )
+    outputs = parse_show_output(build_proc.stdout, repo_root)
+
+    resolved: dict[str, Path] = {}
+    for target, ext in REQUIRED_TARGETS:
+        p = pick_output(outputs, target, ext)
+        if not p.exists():
+            raise RuntimeError(f"Output path for {target} does not exist: {p}")
+        resolved[target] = p
+        print(f"[verify] Output {target} -> {p}")
+
+    obj_targets = sorted(
+        t for t in outputs if ":" in t and t.split(":", 1)[1].endswith("_obj")
+    )
+    if not obj_targets:
+        raise RuntimeError("No *_obj targets found in buck2 build --show-output")
+
+    safe_externals = load_safe_coff_externals(
+        repo_root / "host" / "src" / "coff_loader.cpp"
+    )
+    coff_failures: list[tuple[str, Path, list[str]]] = []
+    for t in obj_targets:
+        obj_path = pick_output(outputs, t, ".obj")
+        errs = audit_coff_obj(obj_path, safe_externals)
+        if errs:
+            coff_failures.append((t, obj_path, errs))
+        else:
+            print(f"[verify] COFF audit OK: {t} ({obj_path.name})")
+
+    if coff_failures:
+        print("[verify] COFF .obj audit FAILED:", file=sys.stderr)
+        for t, p, errs in coff_failures:
+            print(f"  - {t} ({p}): {'; '.join(errs)}", file=sys.stderr)
+        return 1
+
+    test_cmd = [
+        str(resolved["//tests:fentanyl_sdk_tests"]),
+        "--host-dll",
+        str(resolved["//host:fentanyl_host"]),
+        "--test-dll",
+        str(resolved["//tests:test_omni_plugin_dll"]),
+        "--test-obj",
+        str(resolved["//tests:test_omni_plugin_obj"]),
+        "--farmer-dll",
+        str(resolved["//plugins:safe_auto_farmer_dll"]),
+        "--farmer-obj",
+        str(resolved["//plugins:safe_auto_farmer_obj"]),
+    ]
+    run_step(test_cmd, cwd=repo_root, label="Run fentanyl_sdk_tests")
+
+    print(
+        f"[verify] ALL CHECKS PASSED ({len(obj_targets)} COFF .obj audited, tests green, hygiene clean)"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as exc:
+        print(f"[verify] ERROR: {exc}", file=sys.stderr)
+        sys.exit(1)

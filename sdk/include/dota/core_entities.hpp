@@ -1,0 +1,535 @@
+#pragma once
+
+#include "dota/entities.hpp"
+#include "dota/generated/domain_ids.gen.hpp"
+#include "dota/units.hpp"
+
+namespace dota {
+
+// Strongly-typed ability & item base keeping pure 8-byte Handle footprint (0
+// vtables, 0 heap allocs)
+class CAbilityBase {
+protected:
+  Handle h_{};
+
+  void SubmitOrder(
+      OrderType ord, Handle target_unit, Vec3 target_pos, bool queue,
+      int32_t prio = static_cast<int32_t>(Enum::OrderPriority::StandardCast),
+      Vec3 vector_dir = {}) const noexcept {
+    if (!detail::g_Api || !detail::g_Api->Order_Submit || !h_.IsValid())
+      return;
+    OrderEvent ev{};
+    ev.order = ord;
+    ev.issuer = detail::g_Api->Ability_GetOwnerNPC
+                    ? detail::g_Api->Ability_GetOwnerNPC(h_)
+                    : Handle{};
+    ev.ability = h_;
+    ev.target_unit = target_unit;
+    if constexpr (requires { ev.vector_direction = vector_dir; }) {
+      ev.target_pos = target_pos;
+      ev.vector_direction = vector_dir;
+    } else {
+      ev.target_pos = target_pos + vector_dir;
+    }
+    ev.queue = queue;
+    ev.show_effects = true;
+    detail::g_Api->Order_Submit(ev, prio, detail::kDefaultOrderTtlMs);
+  }
+
+  bool CanCastAtPos(WorldPos pos, Distance buffer) const noexcept {
+    if (!IsCastable())
+      return false;
+    Distance rng = CastRange();
+    if (rng.units > 0.0f) {
+      CNPC own = Owner();
+      if (own && own.Pos().Dist2D(pos) > rng.units + buffer.units)
+        return false;
+    }
+    return true;
+  }
+
+  bool CanCastOnUnit(const CNPC &target, Distance buffer) const noexcept {
+    if (!target || !target.IsAlive())
+      return false;
+    return CanCastAtPos(target.Pos(), buffer);
+  }
+
+  bool CastAtPredictedImpl(const CNPC &target, Enum::OrderPriority prio,
+                           bool queue) const noexcept {
+    if (!target || !target.IsAlive() || !IsCastable())
+      return false;
+    float lead_sec = CastPoint().seconds;
+    if (const auto *snap = RawAbility().Snapshot()) {
+      float snap_lead = snap->cast_point + snap->delay;
+      if (snap_lead > 0.0f)
+        lead_sec = snap_lead;
+    }
+    WorldPos pred_pos = target.PredictPos(Duration{lead_sec}, true);
+    if (!CanCastAtPos(pred_pos, kDefaultCastBuffer))
+      return false;
+    SubmitOrder(OrderType::CastPosition, {},
+                Vec3{pred_pos.x, pred_pos.y, pred_pos.z}, queue,
+                static_cast<int32_t>(prio));
+    return true;
+  }
+
+public:
+  static constexpr Distance kDefaultCastBuffer{250.0f};
+
+  constexpr explicit CAbilityBase(Handle h = {}) noexcept : h_(h) {}
+
+  constexpr Handle Id() const noexcept { return h_; }
+  constexpr explicit operator bool() const noexcept { return h_.IsValid(); }
+  constexpr bool operator==(const CAbilityBase &) const noexcept = default;
+  CAbility RawAbility() const noexcept { return CAbility(h_); }
+
+  Enum::AbilityBehavior Behavior() const noexcept {
+    return RawAbility().Behavior();
+  }
+  bool HasBehavior(Enum::AbilityBehavior flag) const noexcept {
+    return HasFlag(Behavior(), flag);
+  }
+
+  Damage EffectiveDamage(const CNPC &target) const noexcept {
+    if (!h_.IsValid() || !target.Id().IsValid() || !detail::g_Api ||
+        !detail::g_Api->Traits_CalcEffectiveDamage) {
+      return Damage{0.0f};
+    }
+    return Damage{detail::g_Api->Traits_CalcEffectiveDamage(h_, target.Id())};
+  }
+
+  Duration EffectiveDisable(const CNPC &target) const noexcept {
+    if (!h_.IsValid() || !target.Id().IsValid() || !detail::g_Api ||
+        !detail::g_Api->Traits_CalcEffectiveDuration) {
+      return Duration{0.0f};
+    }
+    return Duration{
+        detail::g_Api->Traits_CalcEffectiveDuration(h_, target.Id())};
+  }
+
+  int32_t Level() const noexcept {
+    return (detail::g_Api && detail::g_Api->Ability_GetLevel)
+               ? detail::g_Api->Ability_GetLevel(h_)
+               : 0;
+  }
+  bool IsReady() const noexcept {
+    return (detail::g_Api && detail::g_Api->Ability_IsReady)
+               ? detail::g_Api->Ability_IsReady(h_)
+               : false;
+  }
+  bool IsCastable(float owner_mana = -1.0f) const noexcept {
+    return (detail::g_Api && detail::g_Api->Ability_IsCastable)
+               ? detail::g_Api->Ability_IsCastable(h_, owner_mana)
+               : false;
+  }
+  bool IsChannelling() const noexcept {
+    return (detail::g_Api && detail::g_Api->Ability_IsChannelling)
+               ? detail::g_Api->Ability_IsChannelling(h_)
+               : false;
+  }
+  bool IsInAbilityPhase() const noexcept {
+    return (detail::g_Api && detail::g_Api->Ability_IsInAbilityPhase)
+               ? detail::g_Api->Ability_IsInAbilityPhase(h_)
+               : false;
+  }
+  bool IsHidden() const noexcept {
+    return (detail::g_Api && detail::g_Api->Ability_IsHidden)
+               ? detail::g_Api->Ability_IsHidden(h_)
+               : false;
+  }
+  bool IsToggled() const noexcept {
+    if (const auto *snap = RawAbility().Snapshot())
+      return snap->is_toggled;
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = RawAbility().Raw<::sdk::C_DOTABaseAbility>())
+      return p->m_bToggleState();
+#endif
+    return ReadSchemaField<bool>(schema::FieldTrait<fields::ToggleState>::kHash,
+                                 false);
+  }
+  bool IsAutoCastEnabled() const noexcept {
+    if (const auto *snap = RawAbility().Snapshot())
+      return snap->is_autocast;
+#if defined(DOTA_BACKEND_DIRECT)
+    if (auto *p = RawAbility().Raw<::sdk::C_DOTABaseAbility>())
+      return p->m_bAutoCastState();
+#endif
+    return ReadSchemaField<bool>(
+        schema::FieldTrait<fields::AutoCastState>::kHash, false);
+  }
+  bool CanUpgrade() const noexcept {
+    if (!h_.IsValid() || !detail::g_Api)
+      return false;
+    if (!detail::g_Api->Hero_GetCurrentLevel ||
+        !detail::g_Api->Hero_GetAbilityPoints)
+      return false;
+    CNPC own = Owner();
+    if (!own)
+      return false;
+    CHero hero(own.Id());
+    return hero.GetCurrentLevel() > 0 && hero.GetAbilityPoints() > 0 &&
+           Level() < 4;
+  }
+  void Upgrade(bool queue = false) const noexcept {
+    SubmitOrder(static_cast<OrderType>(11), {}, {}, queue);
+  }
+
+  Duration Cooldown() const noexcept {
+    return Duration{(detail::g_Api && detail::g_Api->Ability_GetCooldown)
+                        ? detail::g_Api->Ability_GetCooldown(h_)
+                        : 0.0f};
+  }
+  Duration CooldownTotal() const noexcept {
+    return Duration{(detail::g_Api && detail::g_Api->Ability_GetCooldownTotal)
+                        ? detail::g_Api->Ability_GetCooldownTotal(h_)
+                        : 0.0f};
+  }
+  int32_t Charges() const noexcept { return GetCurrentCharges(); }
+  int32_t GetCurrentCharges() const noexcept {
+    return (detail::g_Api && detail::g_Api->Ability_GetCurrentCharges)
+               ? detail::g_Api->Ability_GetCurrentCharges(h_)
+               : 0;
+  }
+  int32_t MaxCharges() const noexcept {
+    return (detail::g_Api && detail::g_Api->Ability_GetMaxCharges)
+               ? detail::g_Api->Ability_GetMaxCharges(h_)
+               : 0;
+  }
+  bool HasCharge() const noexcept {
+    const int32_t max_c = MaxCharges();
+    return max_c <= 0 || GetCurrentCharges() > 0;
+  }
+  Mana ManaCost() const noexcept {
+    return Mana{(detail::g_Api && detail::g_Api->Ability_GetManaCost)
+                    ? detail::g_Api->Ability_GetManaCost(h_)
+                    : 0.0f};
+  }
+  Distance CastRange() const noexcept {
+    return Distance{(detail::g_Api && detail::g_Api->Ability_GetCastRange)
+                        ? detail::g_Api->Ability_GetCastRange(h_)
+                        : 0.0f};
+  }
+  Duration CastPoint() const noexcept {
+    return Duration{(detail::g_Api && detail::g_Api->Ability_GetCastPoint)
+                        ? detail::g_Api->Ability_GetCastPoint(h_)
+                        : 0.0f};
+  }
+  Duration ChannelTime() const noexcept {
+    return Duration{ReadSpecial<float>(SpecialKey::Duration)};
+  }
+  CNPC Owner() const noexcept {
+    return (detail::g_Api && detail::g_Api->Ability_GetOwnerNPC)
+               ? CNPC(detail::g_Api->Ability_GetOwnerNPC(h_))
+               : CNPC{};
+  }
+
+  void Cast(bool queue = false) const noexcept {
+    SubmitOrder(OrderType::CastNoTarget, {}, {}, queue);
+  }
+  void Cast(Enum::OrderPriority prio, bool queue = false) const noexcept {
+    SubmitOrder(OrderType::CastNoTarget, {}, {}, queue,
+                static_cast<int32_t>(prio));
+  }
+  void Cast(WorldPos pos, bool queue = false) const noexcept {
+    SubmitOrder(OrderType::CastPosition, {}, Vec3{pos.x, pos.y, pos.z}, queue);
+  }
+  void Cast(WorldPos pos, Enum::OrderPriority prio,
+            bool queue = false) const noexcept {
+    SubmitOrder(OrderType::CastPosition, {}, Vec3{pos.x, pos.y, pos.z}, queue,
+                static_cast<int32_t>(prio));
+  }
+  void Cast(const CNPC &target, bool queue = false) const noexcept {
+    SubmitOrder(OrderType::CastTarget, target.Id(), target.GetAbsOrigin(),
+                queue);
+  }
+  void Cast(const CNPC &target, Enum::OrderPriority prio,
+            bool queue = false) const noexcept {
+    SubmitOrder(OrderType::CastTarget, target.Id(), target.GetAbsOrigin(),
+                queue, static_cast<int32_t>(prio));
+  }
+  bool CastSmart(const CNPC &target,
+                 Enum::OrderPriority prio =
+                     Enum::OrderPriority::StandardCast) const noexcept {
+    return RawAbility().CastSmart(target, prio);
+  }
+  CastReport Judge(const CNPC &caster) const noexcept {
+    return RawAbility().Judge(caster);
+  }
+  CastReport JudgeOn(const CNPC &caster, const CNPC &target,
+                     Distance buffer = kDefaultCastBuffer) const noexcept {
+    return RawAbility().JudgeOn(caster, target, buffer);
+  }
+  DamagePacket DealtTo(const CNPC &caster, const CNPC &target) const noexcept {
+    return RawAbility().DealtTo(caster, target);
+  }
+  bool WillKill(const CNPC &caster, const CNPC &target) const noexcept {
+    return RawAbility().WillKill(caster, target);
+  }
+  float AoeRadius() const noexcept { return RawAbility().AoeRadius(); }
+  Enum::DamageType DamageTypeOf() const noexcept {
+    return RawAbility().DamageTypeOf();
+  }
+  Enum::TargetTeam TargetTeamOf() const noexcept {
+    return RawAbility().TargetTeamOf();
+  }
+  Damage RawSpellDamage() const noexcept {
+    return RawAbility().RawSpellDamage();
+  }
+
+  template <typename T>
+  T ReadSchemaField(Hash32 field_hash, T fallback = T{}) const noexcept {
+    return detail::ReadSchemaFieldByHash<T>(h_, Hash("client"), field_hash,
+                                            fallback);
+  }
+
+  template <typename T>
+  T ReadField(schema::FieldId id, T fallback = T{}) const noexcept {
+    return ReadSchemaField<T>(static_cast<Hash32>(id), fallback);
+  }
+
+  template <typename T>
+  T ReadSpecial(SpecialKey key, int32_t lvl = -1) const noexcept {
+    float raw = detail::g_Api ? detail::g_Api->Data_EvalAbilitySpecial(
+                                    h_, static_cast<Hash32>(key), lvl)
+                              : 0.0f;
+    if constexpr (std::is_same_v<T, Distance>)
+      return Distance{raw};
+    else if constexpr (std::is_same_v<T, Duration>)
+      return Duration{raw};
+    else if constexpr (std::is_same_v<T, Damage>)
+      return Damage{raw};
+    else if constexpr (std::is_same_v<T, Mana>)
+      return Mana{raw};
+    else if constexpr (std::is_same_v<T, Health>)
+      return Health{static_cast<int32_t>(raw)};
+    else
+      return static_cast<T>(raw);
+  }
+};
+
+// ==================== Compile-time Safe Ability Cast Mixins
+// ====================
+
+class CNoTargetAbility : public CAbilityBase {
+public:
+  using CAbilityBase::CAbilityBase;
+
+  bool CanTrigger() const noexcept { return IsCastable(); }
+  void Trigger(bool queue = false) const noexcept {
+    SubmitOrder(OrderType::CastNoTarget, {}, {}, queue);
+  }
+  void Trigger(Enum::OrderPriority prio, bool queue = false) const noexcept {
+    SubmitOrder(OrderType::CastNoTarget, {}, {}, queue,
+                static_cast<int32_t>(prio));
+  }
+};
+
+class CTargetedUnitAbility : public CAbilityBase {
+public:
+  using CAbilityBase::CAbilityBase;
+
+  bool CanCastOn(const CNPC &target,
+                 Distance buffer = kDefaultCastBuffer) const noexcept {
+    return CanCastOnUnit(target, buffer);
+  }
+
+  void CastOn(const CNPC &target, bool queue = false) const noexcept {
+    SubmitOrder(OrderType::CastTarget, target.Id(), target.GetAbsOrigin(),
+                queue);
+  }
+  void CastOn(const CNPC &target, Enum::OrderPriority prio,
+              bool queue = false) const noexcept {
+    SubmitOrder(OrderType::CastTarget, target.Id(), target.GetAbsOrigin(),
+                queue, static_cast<int32_t>(prio));
+  }
+};
+
+class CTargetedPointAbility : public CAbilityBase {
+public:
+  using CAbilityBase::CAbilityBase;
+
+  bool CanCast() const noexcept { return IsCastable(); }
+  bool CanCastAt(WorldPos pos,
+                 Distance buffer = kDefaultCastBuffer) const noexcept {
+    return CanCastAtPos(pos, buffer);
+  }
+
+  void CastAt(WorldPos pos, bool queue = false) const noexcept {
+    SubmitOrder(OrderType::CastPosition, {}, Vec3{pos.x, pos.y, pos.z}, queue);
+  }
+  void CastAt(WorldPos pos, Enum::OrderPriority prio,
+              bool queue = false) const noexcept {
+    SubmitOrder(OrderType::CastPosition, {}, Vec3{pos.x, pos.y, pos.z}, queue,
+                static_cast<int32_t>(prio));
+  }
+  bool
+  CastAtPredicted(const CNPC &target,
+                  Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
+                  bool queue = false) const noexcept {
+    return CastAtPredictedImpl(target, prio, queue);
+  }
+};
+
+class CTargetedPointOrUnitAbility : public CAbilityBase {
+public:
+  using CAbilityBase::CAbilityBase;
+
+  bool CanCast() const noexcept { return IsCastable(); }
+  bool CanCastAt(WorldPos pos,
+                 Distance buffer = kDefaultCastBuffer) const noexcept {
+    return CanCastAtPos(pos, buffer);
+  }
+  bool CanCastOn(const CNPC &target,
+                 Distance buffer = kDefaultCastBuffer) const noexcept {
+    return CanCastOnUnit(target, buffer);
+  }
+
+  void CastAt(WorldPos pos, bool queue = false) const noexcept {
+    SubmitOrder(OrderType::CastPosition, {}, Vec3{pos.x, pos.y, pos.z}, queue);
+  }
+  void CastAt(WorldPos pos, Enum::OrderPriority prio,
+              bool queue = false) const noexcept {
+    SubmitOrder(OrderType::CastPosition, {}, Vec3{pos.x, pos.y, pos.z}, queue,
+                static_cast<int32_t>(prio));
+  }
+  bool
+  CastAtPredicted(const CNPC &target,
+                  Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
+                  bool queue = false) const noexcept {
+    return CastAtPredictedImpl(target, prio, queue);
+  }
+  void CastOn(const CNPC &target, bool queue = false) const noexcept {
+    SubmitOrder(OrderType::CastTarget, target.Id(), target.GetAbsOrigin(),
+                queue);
+  }
+  void CastOn(const CNPC &target, Enum::OrderPriority prio,
+              bool queue = false) const noexcept {
+    SubmitOrder(OrderType::CastTarget, target.Id(), target.GetAbsOrigin(),
+                queue, static_cast<int32_t>(prio));
+  }
+};
+
+class CToggleAbility : public CAbilityBase {
+public:
+  using CAbilityBase::CAbilityBase;
+
+  bool CanToggle() const noexcept { return IsCastable(); }
+  void Toggle(bool queue = false) const noexcept {
+    Toggle(Enum::OrderPriority::StandardCast, queue);
+  }
+  void Toggle(Enum::OrderPriority prio, bool queue = false) const noexcept {
+    SubmitOrder(OrderType::CastToggle, {}, {}, queue,
+                static_cast<int32_t>(prio));
+  }
+};
+
+class CVectorTargetAbility : public CAbilityBase {
+public:
+  using CAbilityBase::CAbilityBase;
+
+  bool CanCastVector(WorldPos start,
+                     Distance buffer = kDefaultCastBuffer) const noexcept {
+    return CanCastAtPos(start, buffer);
+  }
+  void CastVector(WorldPos start, Vec3 direction,
+                  bool queue = false) const noexcept {
+    CastVector(start, direction, Enum::OrderPriority::StandardCast, queue);
+  }
+  void CastVector(WorldPos start, Vec3 direction, Enum::OrderPriority prio,
+                  bool queue = false) const noexcept {
+    SubmitOrder(static_cast<OrderType>(30), {}, Vec3{start.x, start.y, start.z},
+                queue, static_cast<int32_t>(prio), direction);
+  }
+};
+
+class CAutoCastAbility : public CTargetedUnitAbility {
+public:
+  using CTargetedUnitAbility::CTargetedUnitAbility;
+
+  void ToggleAutoCast(bool queue = false) const noexcept {
+    ToggleAutoCast(Enum::OrderPriority::StandardCast, queue);
+  }
+  void ToggleAutoCast(Enum::OrderPriority prio,
+                      bool queue = false) const noexcept {
+    SubmitOrder(static_cast<OrderType>(20), {}, {}, queue,
+                static_cast<int32_t>(prio));
+  }
+};
+
+// ==================== Compile-time Safe Item Bases (zero extra size)
+// ====================
+
+#define DOTA_ITEM_COMMON_METHODS()                                             \
+  int32_t Charges() const noexcept {                                           \
+    return (detail::g_Api && detail::g_Api->Item_GetCurrentCharges)            \
+               ? detail::g_Api->Item_GetCurrentCharges(h_)                     \
+               : 0;                                                            \
+  }                                                                            \
+  int32_t SecondaryCharges() const noexcept {                                  \
+    return (detail::g_Api && detail::g_Api->Item_GetSecondaryCharges)          \
+               ? detail::g_Api->Item_GetSecondaryCharges(h_)                   \
+               : 0;                                                            \
+  }                                                                            \
+  int32_t Slot() const noexcept {                                              \
+    return (detail::g_Api && detail::g_Api->Item_GetSlot)                      \
+               ? detail::g_Api->Item_GetSlot(h_)                               \
+               : -1;                                                           \
+  }                                                                            \
+  bool InActiveSlot() const noexcept { return CItem(h_).InActiveSlot(); }      \
+  bool InBackpack() const noexcept { return CItem(h_).InBackpack(); }          \
+  bool InStash() const noexcept { return CItem(h_).InStash(); }                \
+  bool IsTPScrollSlot() const noexcept { return CItem(h_).IsTPScrollSlot(); }  \
+  bool IsNeutralSlot() const noexcept { return CItem(h_).IsNeutralSlot(); }    \
+  bool IsItemEnabled() const noexcept {                                        \
+    return (detail::g_Api && detail::g_Api->Item_IsItemEnabled)                \
+               ? detail::g_Api->Item_IsItemEnabled(h_)                         \
+               : false;                                                        \
+  }
+
+class CNoTargetItem : public CNoTargetAbility {
+public:
+  using CNoTargetAbility::CNoTargetAbility;
+  DOTA_ITEM_COMMON_METHODS()
+};
+
+class CTargetedUnitItem : public CTargetedUnitAbility {
+public:
+  using CTargetedUnitAbility::CTargetedUnitAbility;
+  DOTA_ITEM_COMMON_METHODS()
+
+  bool CanCast() const noexcept { return IsCastable(); }
+};
+
+class CTargetedPointItem : public CTargetedPointAbility {
+public:
+  using CTargetedPointAbility::CTargetedPointAbility;
+  DOTA_ITEM_COMMON_METHODS()
+};
+
+class CTargetedPointOrUnitItem : public CTargetedPointOrUnitAbility {
+public:
+  using CTargetedPointOrUnitAbility::CTargetedPointOrUnitAbility;
+  DOTA_ITEM_COMMON_METHODS()
+};
+
+class CToggleItem : public CToggleAbility {
+public:
+  using CToggleAbility::CToggleAbility;
+  DOTA_ITEM_COMMON_METHODS()
+};
+
+class CVectorTargetItem : public CVectorTargetAbility {
+public:
+  using CVectorTargetAbility::CVectorTargetAbility;
+  DOTA_ITEM_COMMON_METHODS()
+};
+
+class CPassiveItem : public CAbilityBase {
+public:
+  using CAbilityBase::CAbilityBase;
+  DOTA_ITEM_COMMON_METHODS()
+};
+
+#undef DOTA_ITEM_COMMON_METHODS
+
+} // namespace dota

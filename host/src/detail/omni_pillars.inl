@@ -1,0 +1,629 @@
+// Included directly inside namespace host / host_impl from schema_bridge.cpp
+
+// ==================== Omni-SDK Pillar 1-7 ABI Implementations ====================
+
+int32_t Hero_GetPlayerID(dota::Handle hero) {
+    {
+        std::lock_guard<std::recursive_mutex> lock(host::g_Runtime.mtx);
+        if (auto it = host::g_Runtime.unit_cache.find(hero.raw); it != host::g_Runtime.unit_cache.end()) {
+            if (it->second.player_id >= 0) return it->second.player_id;
+        }
+        for (const auto& ec : host::g_Runtime.economies) {
+            if (ec.hero == hero) return ec.player_id;
+        }
+    }
+    if (host::g_Mock.enabled) return -1;
+    void* raw = host::ResolveEntityFromHandleRaw(hero);
+    return raw ? seh::ReadNpcPlayerOwnerId(raw) : -1;
+}
+
+float NPC_GetPhysicalArmor(dota::Handle npc) {
+    const auto* info = Entity_GetSnapshot(npc);
+    return info ? info->armor : 0.0f;
+}
+
+float NPC_GetMagicalResistance(dota::Handle npc) {
+    const auto* info = Entity_GetSnapshot(npc);
+    return info ? info->magic_resist : 0.25f;
+}
+
+float NPC_GetModifierProperty(dota::Handle npc, dota::Enum::ModifierFunction fn) {
+    if (!npc.IsValid()) return 0.0f;
+    if (fn == dota::Enum::ModifierFunction::PhysicalArmorBonus) return NPC_GetPhysicalArmor(npc);
+    if (fn == dota::Enum::ModifierFunction::MagicalResistanceBonus) return NPC_GetMagicalResistance(npc) * 100.0f;
+    if (fn == dota::Enum::ModifierFunction::MovespeedBonusConstant) return NPC_GetMoveSpeed(npc);
+    return 0.0f;
+}
+
+float NPC_GetModifierPropertyHighest(dota::Handle npc, dota::Enum::ModifierFunction fn) {
+    return NPC_GetModifierProperty(npc, fn);
+}
+
+float NPC_GetStatusResistance(dota::Handle npc) {
+    return NPC_GetModifierProperty(npc, dota::Enum::ModifierFunction::StatusResistanceStacking) * 0.01f;
+}
+
+float NPC_GetBarrier(dota::Handle npc, dota::Enum::DamageType dmg_type) {
+    if (dmg_type == dota::Enum::DamageType::Physical) {
+        return NPC_GetModifierProperty(npc, dota::Enum::ModifierFunction::PhysicalConstantBlock);
+    }
+    if (dmg_type == dota::Enum::DamageType::Magical) {
+        return NPC_GetModifierProperty(npc, dota::Enum::ModifierFunction::MagicalConstantBlock);
+    }
+    return NPC_GetModifierProperty(npc, dota::Enum::ModifierFunction::TotalConstantBlock);
+}
+
+bool Traits_ClassifyAbility(dota::Handle ability, dota::TraitDescriptor* out_desc) {
+    if (!ability.IsValid() || !out_desc) return false;
+    *out_desc = {};
+
+    const auto* snap = Ability_GetSnapshot(ability);
+    dota::Hash32 nh = snap ? snap->name_hash : Data_GetRuntimeNameHash(ability);
+    const auto* ab_spec = dota::db::FindAbility(static_cast<dota::AbilityId>(nh));
+    const auto* it_spec = dota::db::FindItem(static_cast<dota::ItemId>(nh));
+
+    float dmg = Data_EvalAbilitySpecial(ability, dota::Hash("damage"), -1);
+    if (dmg <= 0.0f) dmg = Data_EvalAbilitySpecial(ability, dota::Hash("abilitydamage"), -1);
+    if (dmg <= 0.0f && ab_spec && ab_spec->damage > 0.0f) dmg = ab_spec->damage;
+
+    float cast_pt = snap ? snap->cast_point : Ability_GetCastPoint(ability);
+    if (cast_pt <= 0.0f) {
+        if (ab_spec) cast_pt = ab_spec->cast_point;
+        else if (it_spec) cast_pt = it_spec->cast_point;
+    }
+
+    out_desc->cast_delay = cast_pt;
+    out_desc->raw_damage = dmg;
+    out_desc->damage_type = ab_spec ? ab_spec->damage_type : dota::Enum::DamageType::Magical;
+
+    if (ab_spec) {
+        if (ab_spec->is_shield) out_desc->is_shield_or_save = true;
+        if (ab_spec->is_heal) {
+            out_desc->is_heal = true;
+            out_desc->heal_amount = 300.0f;
+        }
+        if (ab_spec->is_mana_restore) {
+            out_desc->is_mana_restore = true;
+            out_desc->mana_restore_amount = 175.0f;
+        }
+        if (ab_spec->is_nuke) out_desc->is_nuke = true;
+        if (ab_spec->is_stun_or_disable) {
+            out_desc->is_disable = true;
+            out_desc->disable_duration = ab_spec->stun_duration > 0.0f ? ab_spec->stun_duration : 2.5f;
+            out_desc->pierces_debuff_immunity = ab_spec->pierces_immunity;
+            out_desc->breaks_channel = true;
+        }
+    }
+    if (it_spec) {
+        if (it_spec->save_kinds != dota::Enum::SaveKind::None) {
+            out_desc->is_shield_or_save = true;
+            out_desc->grants_invulnerability = dota::Enum::HasFlag(it_spec->save_kinds, dota::Enum::SaveKind::Invuln);
+            out_desc->dispels_basic = dota::Enum::HasFlag(it_spec->save_kinds, dota::Enum::SaveKind::DispelBasic);
+            out_desc->dispels_strong = dota::Enum::HasFlag(it_spec->save_kinds, dota::Enum::SaveKind::DispelStrong);
+            if (it_spec->self_push_distance > 0.0f) {
+                out_desc->is_displacement = true;
+                out_desc->max_reach = it_spec->self_push_distance;
+            }
+        }
+    }
+
+    auto match_any = [nh](std::initializer_list<dota::Hash32> list) {
+        for (dota::Hash32 h : list) {
+            if (h == nh) return true;
+        }
+        return false;
+    };
+
+    using dota::Hash;
+    if (match_any({Hash("item_glimmer_cape"), Hash("item_cyclone"), Hash("item_wind_waker"),
+                   Hash("item_lotus_orb"), Hash("item_crimson_guard"), Hash("item_pipe"),
+                   Hash("item_solar_crest"), Hash("item_pavise"), Hash("item_black_king_bar"),
+                   Hash("abaddon_aphotic_shield"), Hash("dazzle_shallow_grave"),
+                   Hash("oracle_false_promise"), Hash("oracle_fates_edict"),
+                   Hash("obsidian_destroyer_astral_imprisonment"), Hash("shadow_demon_disruption"),
+                   Hash("omniknight_repel")})) {
+        out_desc->is_shield_or_save = true;
+        out_desc->grants_invulnerability = out_desc->grants_invulnerability || match_any({
+            Hash("item_cyclone"), Hash("item_wind_waker"),
+            Hash("obsidian_destroyer_astral_imprisonment"), Hash("shadow_demon_disruption"),
+            Hash("dazzle_shallow_grave"), Hash("oracle_false_promise")});
+        out_desc->dispels_basic = out_desc->dispels_basic || match_any({Hash("item_cyclone"), Hash("item_wind_waker"), Hash("item_lotus_orb")});
+        out_desc->dispels_strong = out_desc->dispels_strong || match_any({Hash("abaddon_aphotic_shield"), Hash("oracle_false_promise")});
+        out_desc->absorb_capacity = match_any({Hash("item_glimmer_cape"), Hash("item_pipe"), Hash("item_pavise")})
+                                        ? 300.0f
+                                        : (match_any({Hash("abaddon_aphotic_shield"), Hash("item_solar_crest")}) ? 250.0f : 0.0f);
+    }
+
+    if (match_any({Hash("item_blink"), Hash("item_overwhelming_blink"), Hash("item_swift_blink"),
+                   Hash("item_arcane_blink"), Hash("item_force_staff"), Hash("item_hurricane_pike"),
+                   Hash("antimage_blink"), Hash("queenofpain_blink"), Hash("morphling_waveform"),
+                   Hash("shredder_timber_chain"), Hash("faceless_void_time_walk"),
+                   Hash("puck_phase_shift"), Hash("marci_grapple"), Hash("void_spirit_astral_step")})) {
+        out_desc->is_displacement = true;
+        if (out_desc->max_reach <= 0.0f) {
+            out_desc->max_reach = match_any({Hash("item_force_staff"), Hash("item_hurricane_pike")}) ? 600.0f : 1200.0f;
+        }
+        out_desc->dodges_projectiles = match_any({
+            Hash("item_blink"), Hash("item_swift_blink"), Hash("item_arcane_blink"),
+            Hash("antimage_blink"), Hash("queenofpain_blink"), Hash("morphling_waveform"),
+            Hash("puck_phase_shift")});
+    }
+
+    float stun_dur = snap ? snap->stun_duration : Data_EvalAbilitySpecial(ability, Hash("stun_duration"), -1);
+    if (stun_dur <= 0.0f && ab_spec) stun_dur = ab_spec->stun_duration;
+    if (stun_dur > 0.0f || out_desc->is_disable ||
+        match_any({Hash("item_sheepstick"), Hash("item_orchid"), Hash("item_bloodthorn"),
+                   Hash("item_abyssal_blade"), Hash("item_rod_of_atos"), Hash("item_gungir"),
+                   Hash("lion_impale"), Hash("lion_voodoo"), Hash("shadow_shaman_voodoo"),
+                   Hash("shadow_shaman_shackles"), Hash("rubick_telekinesis"), Hash("bane_fiends_grip")})) {
+        out_desc->is_disable = true;
+        out_desc->disable_duration = stun_dur > 0.0f ? stun_dur : 2.5f;
+        out_desc->is_instant_hex_or_silence = match_any({
+            Hash("item_sheepstick"), Hash("item_orchid"), Hash("item_bloodthorn"),
+            Hash("lion_voodoo"), Hash("shadow_shaman_voodoo"), Hash("rubick_telekinesis")});
+        out_desc->breaks_channel = !match_any({Hash("item_rod_of_atos"), Hash("item_gungir")});
+        out_desc->pierces_debuff_immunity = out_desc->pierces_debuff_immunity || match_any({Hash("item_abyssal_blade"), Hash("bane_fiends_grip")});
+    }
+
+    if (match_any({Hash("item_mekansm"), Hash("item_guardian_greaves"), Hash("item_faerie_fire"),
+                   Hash("item_cheese"), Hash("dazzle_shadow_wave"), Hash("omniknight_purification"),
+                   Hash("chen_hand_of_god"), Hash("oracle_purifying_flames")})) {
+        out_desc->is_heal = true;
+        out_desc->heal_amount = 300.0f;
+    }
+    if (match_any({Hash("item_arcane_boots"), Hash("item_guardian_greaves"), Hash("item_soul_ring"),
+                   Hash("keeper_of_the_light_chakra_magic")})) {
+        out_desc->is_mana_restore = true;
+        out_desc->mana_restore_amount = 175.0f;
+    }
+
+    if (dmg > 0.0f || out_desc->is_nuke || match_any({Hash("item_dagon"), Hash("item_dagon_5"), Hash("item_ethereal_blade"),
+                                 Hash("item_shivas_guard"), Hash("tinker_laser"), Hash("lion_finger_of_death"),
+                                 Hash("lina_laguna_blade")})) {
+        out_desc->is_nuke = true;
+        if (out_desc->raw_damage <= 0.0f) out_desc->raw_damage = 400.0f;
+    }
+
+    return true;
+}
+
+float Traits_CalcEffectiveDamage(dota::Handle ability, dota::Handle target) {
+    dota::TraitDescriptor desc{};
+    if (!Traits_ClassifyAbility(ability, &desc) || desc.raw_damage <= 0.0f) return 0.0f;
+
+    float dmg = desc.raw_damage;
+    if (desc.damage_type == dota::Enum::DamageType::Physical) {
+        float armor = NPC_GetPhysicalArmor(target);
+        float mult = 1.0f - (0.06f * armor) / (1.0f + 0.06f * std::fabs(armor));
+        dmg *= (std::max)(0.05f, mult);
+    } else if (desc.damage_type == dota::Enum::DamageType::Magical) {
+        float mr = NPC_GetMagicalResistance(target);
+        if (mr < 0.0f || mr > 0.99f) mr = 0.25f;
+        dmg *= (1.0f - mr);
+    }
+    float barrier = NPC_GetBarrier(target, desc.damage_type);
+    return (std::max)(0.0f, dmg - barrier);
+}
+
+float Traits_CalcEffectiveDuration(dota::Handle ability, dota::Handle target) {
+    dota::TraitDescriptor desc{};
+    if (!Traits_ClassifyAbility(ability, &desc)) return 0.0f;
+    float sr = NPC_GetStatusResistance(target);
+    if (sr < 0.0f) sr = 0.0f;
+    if (sr > 0.95f) sr = 0.95f;
+    return desc.disable_duration * (1.0f - sr);
+}
+
+bool Monitors_GetRoshanStatus(dota::RoshanStatusAbi* out_status) {
+    if (!out_status) return false;
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    *out_status = host::g_Omni.roshan;
+    return true;
+}
+
+size_t Monitors_GetActiveTeleports(dota::TeleportInfoAbi* out_buf, size_t max_count) {
+    if (!out_buf || max_count == 0) return 0;
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    size_t n = (std::min)(max_count, host::g_Omni.active_tps.size());
+    for (size_t i = 0; i < n; ++i) out_buf[i] = host::g_Omni.active_tps[i];
+    return n;
+}
+
+size_t Monitors_GetNeutralCamps(dota::CampInfoAbi* out_buf, size_t max_count) {
+    if (!out_buf || max_count == 0) return 0;
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    size_t n = (std::min)(max_count, host::g_Omni.neutral_camps.size());
+    for (size_t i = 0; i < n; ++i) out_buf[i] = host::g_Omni.neutral_camps[i];
+    return n;
+}
+
+dota::Vec3 Spatial_FindSafestPointInDisc(dota::Vec3 center, float radius) {
+    std::vector<dota::Vec3> enemies;
+    {
+        std::lock_guard<std::recursive_mutex> rlock(host::g_Runtime.mtx);
+        auto my_team = Entity_GetTeamNum(host::g_Runtime.local_hero);
+        for (dota::Handle h : host::g_Runtime.all_heroes) {
+            auto* b = host::GetOrBuildUnitBundle(h);
+            if (b && b->info.is_alive && !b->info.is_dormant && b->info.team != my_team) {
+                enemies.push_back(b->info.pos);
+            }
+        }
+    }
+
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    host::PruneExpiredObstaclesLocked();
+
+    dota::Vec3 best = center;
+    float best_score = -1e9f;
+    constexpr float kTwoPi = 6.283185307179586f;
+
+    for (float ring_frac : {0.4f, 0.75f, 1.0f}) {
+        float r = radius * ring_frac;
+        for (int a = 0; a < 16; ++a) {
+            float ang = kTwoPi * static_cast<float>(a) / 16.0f;
+            dota::Vec3 cand{center.x + std::cos(ang) * r, center.y + std::sin(ang) * r, center.z};
+            if (!GridNav_IsTraversable(cand)) continue;
+
+            float min_enemy_dist = 5000.0f;
+            for (const auto& ep : enemies) {
+                min_enemy_dist = (std::min)(min_enemy_dist, cand.Dist2D(ep));
+            }
+            float score = min_enemy_dist - host::ObstaclePenaltyAt(cand);
+            if (score > best_score) {
+                best_score = score;
+                best = cand;
+            }
+        }
+    }
+    return best;
+}
+
+void Net_SendPacket(uint32_t /*msg_id*/, const void* /*payload*/, size_t /*size*/, bool /*reliable*/) {}
+
+void Net_SpoofRecvPacket(uint32_t /*msg_id*/, const void* /*payload*/, size_t /*size*/) {}
+
+uint64_t Net_InterceptPacket(bool is_recv, uint32_t msg_id, uint8_t (*cb)(void* ctx, void* payload, size_t size),
+                             void* ctx, int32_t priority) {
+    if (!cb) return 0;
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    uint64_t id = host::g_Omni.next_id++;
+    host::g_Omni.net_interceptors.push_back({id, is_recv, msg_id, cb, ctx, priority});
+    std::stable_sort(host::g_Omni.net_interceptors.begin(), host::g_Omni.net_interceptors.end(),
+                     [](const host::PacketInterceptEntry& a, const host::PacketInterceptEntry& b) {
+                         return a.priority > b.priority;
+                     });
+    return id;
+}
+
+void Net_UninterceptPacket(uint64_t intercept_id) {
+    if (intercept_id == 0) return;
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    auto& v = host::g_Omni.net_interceptors;
+    v.erase(std::remove_if(v.begin(), v.end(),
+                           [intercept_id](const host::PacketInterceptEntry& e) { return e.id == intercept_id; }),
+            v.end());
+}
+
+bool Net_RequestGC(uint32_t /*emsg_id*/, const void* /*req*/, size_t /*req_size*/, void* /*resp*/, size_t* resp_size) {
+    if (resp_size) *resp_size = 0;
+    return false;
+}
+
+void Net_IssueStructuredOrder(const dota::StructuredOrderAbi& ord, int32_t priority) {
+    dota::StructuredOrderAbi mutable_ord = ord;
+    if (host::GetEventBus().Publish(dota::Hash64Str("OnPrepareStructuredOrder"), &mutable_ord, sizeof(mutable_ord)) ==
+        dota::Enum::Flow::Consume) {
+        return;
+    }
+
+    uint32_t count = mutable_ord.issuer_count <= 16 ? mutable_ord.issuer_count : 16;
+    for (uint32_t i = 0; i < count; ++i) {
+        dota::OrderEvent ev{};
+        ev.order        = mutable_ord.order;
+        ev.issuer       = mutable_ord.issuers[i];
+        ev.target_unit  = mutable_ord.target;
+        ev.target_pos   = mutable_ord.position;
+        ev.ability      = mutable_ord.ability;
+        ev.queue        = mutable_ord.queue;
+        ev.execute_fast = mutable_ord.bypass_humanizer;
+        Order_Submit(ev, priority, 250);
+    }
+}
+
+dota::CUserCmd* Net_GetCurrentUserCmd() {
+    return &host::g_Omni.current_cmd;
+}
+
+void Scene_SetWorldLighting(dota::Color /*ambient*/, dota::Color /*shadow*/, float /*specular_power*/) {}
+void Scene_SetWeatherMode(int32_t /*weather_id*/) {}
+void Scene_SetRiverPaint(int32_t /*river_type*/) {}
+void Scene_ReplaceTreeModels(std::string_view /*vmdl_path*/, float /*scale*/) {}
+void Scene_SetFogClip(bool /*disable_white_fog*/, bool /*render_particles_in_fow*/, float /*far_z*/) {}
+
+void Scene_SetEntityModel(dota::Handle /*ent*/, std::string_view /*vmdl_path*/) {}
+void Scene_SetMeshGroupMask(dota::Handle /*ent*/, uint64_t /*mask*/) {}
+void Scene_SetArcanaColorGem(dota::Handle /*ent*/, dota::Color /*gem_color*/) {}
+
+void Scene_SetEntityGlow(dota::Handle ent, bool enable, dota::Color glow_color) {
+    void* raw = host::ResolveEntityFromHandleRaw(ent);
+    if (!raw) return;
+    __try {
+        auto* npc = static_cast<sdk::C_DOTA_BaseNPC*>(raw);
+        npc->m_bSuppressGlow() = !enable;
+        npc->m_colorHeroGlow() = glow_color;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
+
+uint64_t Gfx_CompileShader(uint8_t /*stage*/, std::string_view hlsl_code) {
+    if (hlsl_code.empty()) return 0;
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    return host::g_Omni.next_id++;
+}
+
+void Gfx_SetShaderUniform(uint64_t /*shader_id*/, std::string_view /*name*/, const void* /*data*/, size_t /*bytes*/) {}
+
+uint64_t Gfx_CreateBakedSurface(std::string_view id, dota::Vec2 size) {
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    dota::Hash64 kh = dota::Hash64Str(id);
+    if (auto it = host::g_Omni.baked_key_index.find(kh); it != host::g_Omni.baked_key_index.end()) {
+        return it->second;
+    }
+    uint64_t sid = host::g_Omni.next_id++;
+    host::g_Omni.baked_surfaces[sid] = {sid, std::string(id), size, true};
+    host::g_Omni.baked_key_index[kh] = sid;
+    return sid;
+}
+
+void Gfx_InvalidateBakedSurface(uint64_t surf_id) {
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    if (auto it = host::g_Omni.baked_surfaces.find(surf_id); it != host::g_Omni.baked_surfaces.end()) {
+        it->second.dirty = true;
+    }
+}
+
+void Gfx_RenderBakedSurface(uint64_t surf_id, dota::Vec2 /*pos*/, bool (*bake_cb)(void* ctx), void* ctx,
+                            float /*opacity*/) {
+    bool should_bake = false;
+    {
+        std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+        auto it = host::g_Omni.baked_surfaces.find(surf_id);
+        if (it == host::g_Omni.baked_surfaces.end()) return;
+        should_bake = it->second.dirty;
+    }
+    if (should_bake && bake_cb) {
+        bool keep_dirty = bake_cb(ctx);
+        std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+        if (auto it = host::g_Omni.baked_surfaces.find(surf_id); it != host::g_Omni.baked_surfaces.end()) {
+            it->second.dirty = keep_dirty;
+        }
+    }
+}
+
+void Gfx_BlurBakedSurface(uint64_t /*surf_id*/, float /*radius*/) {}
+void Gfx_BlurScreenRect(dota::Vec2 /*min_pt*/, dota::Vec2 /*max_pt*/, float /*strength*/) {}
+
+void Gfx_DrawPolygon3D(std::span<const dota::Vec3> pts, dota::Color border, dota::Color /*fill*/, float thickness) {
+    if (pts.size() < 2) return;
+    for (size_t i = 0; i < pts.size(); ++i) {
+        size_t next = (i + 1) % pts.size();
+        Render_Line3D(pts[i], pts[next], border, thickness);
+    }
+}
+
+namespace {
+float ScaleHud(float ref_px, float scr_h) noexcept { return ref_px * (scr_h / 1080.0f); }
+}
+
+dota::Rect Gui_TopBarHeroPortrait(int32_t player_id) {
+    dota::Vec2 scr = Render_ScreenSize();
+    float h = scr.y > 0.0f ? scr.y : 1080.0f;
+    float w = scr.x > 0.0f ? scr.x : 1920.0f;
+
+    float slot_w = ScaleHud(62.0f, h);
+    float slot_h = ScaleHud(36.0f, h);
+    float top_y  = ScaleHud(4.0f, h);
+    float center_gap = ScaleHud(150.0f, h);
+    float half_w = w * 0.5f;
+
+    int32_t idx = (player_id >= 0 && player_id < 10) ? player_id : 0;
+    float x = 0.0f;
+    if (idx < 5) {
+        x = half_w - center_gap * 0.5f - static_cast<float>(5 - idx) * slot_w;
+    } else {
+        x = half_w + center_gap * 0.5f + static_cast<float>(idx - 5) * slot_w;
+    }
+    return {x, top_y, slot_w - 2.0f, slot_h};
+}
+
+dota::Rect Gui_TopBarUltimateIndicator(int32_t player_id) {
+    dota::Rect p = Gui_TopBarHeroPortrait(player_id);
+    dota::Vec2 scr = Render_ScreenSize();
+    float sz = ScaleHud(12.0f, scr.y > 0.0f ? scr.y : 1080.0f);
+    return {p.Center().x - sz * 0.5f, p.BottomLeft().y + 2.0f, sz, sz};
+}
+
+dota::Rect Gui_LowerHudAbilitySlot(uint32_t slot_idx) {
+    dota::Vec2 scr = Render_ScreenSize();
+    float h = scr.y > 0.0f ? scr.y : 1080.0f;
+    float w = scr.x > 0.0f ? scr.x : 1920.0f;
+    float box = ScaleHud(58.0f, h);
+    float start_x = w * 0.5f - ScaleHud(180.0f, h) + static_cast<float>(slot_idx) * (box + ScaleHud(4.0f, h));
+    float start_y = h - ScaleHud(96.0f, h);
+    return {start_x, start_y, box, box};
+}
+
+dota::Rect Gui_LowerHudInventorySlot(uint32_t slot_idx) {
+    dota::Vec2 scr = Render_ScreenSize();
+    float h = scr.y > 0.0f ? scr.y : 1080.0f;
+    float w = scr.x > 0.0f ? scr.x : 1920.0f;
+    uint32_t col = slot_idx % 3u;
+    uint32_t row = slot_idx / 3u;
+    float bw = ScaleHud(56.0f, h);
+    float bh = ScaleHud(42.0f, h);
+    float start_x = w * 0.5f + ScaleHud(210.0f, h) + static_cast<float>(col) * (bw + ScaleHud(4.0f, h));
+    float start_y = h - ScaleHud(110.0f, h) + static_cast<float>(row) * (bh + ScaleHud(4.0f, h));
+    return {start_x, start_y, bw, bh};
+}
+
+dota::Rect Gui_MinimapBounds() {
+    dota::Vec2 scr = Render_ScreenSize();
+    float h = scr.y > 0.0f ? scr.y : 1080.0f;
+    float size = ScaleHud(244.0f, h);
+    return {0.0f, h - size, size, size};
+}
+
+dota::Vec3 Gui_MinimapToWorld(dota::Vec2 screen_pt) {
+    dota::Rect mm = Gui_MinimapBounds();
+    constexpr float kWorldHalf = 8200.0f;
+    float nx = mm.Width() > 0.0f ? (screen_pt.x - mm.min.x) / mm.Width() : 0.5f;
+    float ny = mm.Height() > 0.0f ? 1.0f - (screen_pt.y - mm.min.y) / mm.Height() : 0.5f;
+    return {(nx * 2.0f - 1.0f) * kWorldHalf, (ny * 2.0f - 1.0f) * kWorldHalf, 128.0f};
+}
+
+dota::Vec2 Gui_WorldToMinimap(dota::Vec3 world_pt) {
+    dota::Rect mm = Gui_MinimapBounds();
+    constexpr float kWorldHalf = 8200.0f;
+    float nx = (world_pt.x / kWorldHalf + 1.0f) * 0.5f;
+    float ny = 1.0f - (world_pt.y / kWorldHalf + 1.0f) * 0.5f;
+    return {mm.min.x + nx * mm.Width(), mm.min.y + ny * mm.Height()};
+}
+
+uint64_t Nav_AddCircleBlocker(dota::Vec3 center, float radius, float duration_sec) {
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    uint64_t id = host::g_Omni.next_id++;
+    uint64_t exp = duration_sec > 0.0f ? GetTickCount64() + static_cast<uint64_t>(duration_sec * 1000.0f) : 0ULL;
+    host::g_Omni.obstacles.push_back({id, 0, center, {}, radius, 10.0f, {}, exp});
+    return id;
+}
+
+uint64_t Nav_AddSegmentBlocker(dota::Vec3 p1, dota::Vec3 p2, float thickness, float duration_sec) {
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    uint64_t id = host::g_Omni.next_id++;
+    uint64_t exp = duration_sec > 0.0f ? GetTickCount64() + static_cast<uint64_t>(duration_sec * 1000.0f) : 0ULL;
+    host::g_Omni.obstacles.push_back({id, 1, p1, p2, thickness, 10.0f, {}, exp});
+    return id;
+}
+
+uint64_t Nav_AddDangerPolygon(std::span<const dota::Vec3> pts, float traversal_cost_multiplier, float duration_sec) {
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    uint64_t id = host::g_Omni.next_id++;
+    uint64_t exp = duration_sec > 0.0f ? GetTickCount64() + static_cast<uint64_t>(duration_sec * 1000.0f) : 0ULL;
+    host::NavObstacleEntry e{id, 2, {}, {}, 0.0f, traversal_cost_multiplier, {pts.begin(), pts.end()}, exp};
+    host::g_Omni.obstacles.push_back(std::move(e));
+    return id;
+}
+
+void Nav_RemoveObstacle(uint64_t obstacle_id) {
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    host::g_Omni.obstacles.erase(
+        std::remove_if(host::g_Omni.obstacles.begin(), host::g_Omni.obstacles.end(),
+                       [obstacle_id](const host::NavObstacleEntry& o) { return o.id == obstacle_id; }),
+        host::g_Omni.obstacles.end());
+}
+
+std::span<const dota::Vec3> Nav_FindSafePath(dota::Handle mover, dota::Vec3 goal, bool /*ignore_trees*/) {
+    static thread_local std::array<dota::Vec3, 8> s_path{};
+    dota::Vec3 start = Entity_GetAbsOrigin(mover);
+
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    host::PruneExpiredObstaclesLocked();
+
+    dota::Vec3 detour{};
+    bool need_detour = false;
+
+    for (const auto& obs : host::g_Omni.obstacles) {
+        if (obs.kind == 0) {
+            dota::Vec3 closest{};
+            if (host::PointToSegmentDist2D(obs.p1, start, goal, &closest) < obs.radius + 48.0f) {
+                float dx = closest.x - obs.p1.x, dy = closest.y - obs.p1.y;
+                float len = std::hypot(dx, dy);
+                if (len < 1e-3f) { dx = -(goal.y - start.y); dy = goal.x - start.x; len = (std::max)(1.0f, std::hypot(dx, dy)); }
+                detour = {obs.p1.x + dx / len * (obs.radius + 72.0f),
+                          obs.p1.y + dy / len * (obs.radius + 72.0f),
+                          start.z};
+                need_detour = true;
+                break;
+            }
+        } else if (obs.kind == 1) {
+            dota::Vec3 mid = (obs.p1 + obs.p2) * 0.5f;
+            dota::Vec3 closest{};
+            if (host::PointToSegmentDist2D(mid, start, goal, &closest) < obs.radius + 64.0f) {
+                float sx = obs.p2.x - obs.p1.x, sy = obs.p2.y - obs.p1.y;
+                float slen = (std::max)(1.0f, std::hypot(sx, sy));
+                dota::Vec3 nx{-sy / slen, sx / slen, 0.0f};
+                dota::Vec3 opt_a = closest + nx * (obs.radius + 72.0f);
+                dota::Vec3 opt_b = closest - nx * (obs.radius + 72.0f);
+                detour = (start.Dist2D(opt_a) < start.Dist2D(opt_b)) ? opt_a : opt_b;
+                need_detour = true;
+                break;
+            }
+        }
+    }
+
+    if (need_detour) {
+        s_path[0] = detour;
+        s_path[1] = goal;
+        return {s_path.data(), 2};
+    }
+
+    s_path[0] = goal;
+    return {s_path.data(), 1};
+}
+
+dota::Vec3 Anim_EmulateAttachment(dota::Handle unit, std::string_view /*attach_name*/,
+                                  dota::Enum::GameActivity /*activity*/, float cycle_0_to_1, int32_t /*variant*/) {
+    dota::Vec3 pos = Entity_GetAbsOrigin(unit);
+    const auto* info = Entity_GetSnapshot(unit);
+    float yaw_rad = (info ? info->yaw : 0.0f) * (3.14159265358979323846f / 180.0f);
+    float reach = 35.0f + 45.0f * cycle_0_to_1;
+    return {pos.x + std::cos(yaw_rad) * reach, pos.y + std::sin(yaw_rad) * reach, pos.z + 96.0f};
+}
+
+std::string_view Schema_ReadNetTableString(std::string_view table_name, std::string_view key_name) {
+    dota::Hash64 h = dota::Hash64Str(table_name) ^ (dota::Hash64Str(key_name) * 1099511628211ULL);
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    auto it = host::g_Omni.net_tables.find(h);
+    return it != host::g_Omni.net_tables.end() ? host::InternString(it->second) : std::string_view{};
+}
+
+float Schema_ReadNetTableFloat(std::string_view table_name, std::string_view key_name, float fallback) {
+    auto sv = Schema_ReadNetTableString(table_name, key_name);
+    if (sv.empty()) return fallback;
+    char* end = nullptr;
+    float v = std::strtof(std::string(sv).c_str(), &end);
+    return (end != nullptr) ? v : fallback;
+}
+
+int64_t Schema_ReadNetTableInt(std::string_view table_name, std::string_view key_name, int64_t fallback) {
+    auto sv = Schema_ReadNetTableString(table_name, key_name);
+    if (sv.empty()) return fallback;
+    char* end = nullptr;
+    long long v = std::strtoll(std::string(sv).c_str(), &end, 10);
+    return (end != nullptr) ? static_cast<int64_t>(v) : fallback;
+}
+
+uint64_t Profiler_BeginZone(std::string_view zone_name) {
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    uint64_t tok = host::g_Omni.next_id++;
+    LARGE_INTEGER qpc{};
+    QueryPerformanceCounter(&qpc);
+    host::g_Omni.active_zones[tok] = {std::string(zone_name), static_cast<uint64_t>(qpc.QuadPart)};
+    ++host::g_Omni.zone_depth;
+    return tok;
+}
+
+void Profiler_EndZone(uint64_t zone_token) {
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    host::g_Omni.active_zones.erase(zone_token);
+    if (host::g_Omni.zone_depth > 0) --host::g_Omni.zone_depth;
+}
+
+bool DevTools_IsInspectorOpen() {
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    return host::g_Omni.inspector_open;
+}
+
+void DevTools_SetInspectorOpen(bool open) {
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    host::g_Omni.inspector_open = open;
+}

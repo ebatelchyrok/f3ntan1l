@@ -1,0 +1,4 @@
+[submodule "dota2dumped-main"]
+	path = dota2dumped-main
+	url = https://github.com/ikhsanprasetyo/dota2dumped
+	branch = main

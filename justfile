@@ -1,0 +1,217 @@
+# Fentanyl — короткие команды из корня репозитория.
+#
+# Откуда берутся данные (ничего не прописано путём к чужой машине):
+#   свежий каталог source2-dump/schema-dump/<игра>/
+#   source2-dump/patterns.json          сигнатуры, без RVA
+#   dota2dumped-main/                   субмодуль GitHub, интерфейсы
+#   Steam (реестр + libraryfolders.vdf) скрипты npc из VPK
+#
+# С чего начать:
+#   just                список команд
+#   just doctor         что видно инструментам
+#   just regen          дамп -> схемы, паттерны и типы SDK
+#   just update-offsets скачать dota2dumped с GitHub и пересобрать типы
+#   just dump           снять схему с запущенной Dota 2
+#   just verify         проверка сборки
+
+set shell := ["pwsh", "-NoLogo", "-NoProfile", "-Command"]
+set windows-shell := ["pwsh", "-NoLogo", "-NoProfile", "-Command"]
+
+alias b := build
+alias t := test
+alias v := verify
+
+# Список команд.
+default:
+    @just --list
+
+# Инструменты и входные данные генераторов.
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+doctor:
+    . ./tools/dev.ps1
+    $ErrorActionPreference = 'Continue'
+    function Show($label, $value) { Write-Host ("{0,-16}{1}" -f $label, $value) }
+
+    Write-Host "Toolchain" -ForegroundColor Cyan
+    Show "python" (python --version)
+    Show "just" (just --version)
+    $buck = Find-Buck2
+    Show "buck2" ($(if ($buck) { $buck } else { 'MISSING (PATH, tools/buck2.exe или $env:BUCK2)' }))
+    Show "pwsh" ($PSVersionTable.PSVersion.ToString())
+    $cl = Get-Command cl.exe -ErrorAction SilentlyContinue
+    Show "cl.exe" ($(if ($cl) { $cl.Source } else { 'не в PATH, его подставит тулчейн Buck' }))
+    Show "dezlock" ('source2-dump\dezlock-dump.exe: ' + $(if (Test-Path 'source2-dump\dezlock-dump.exe') { 'есть' } else { 'нет' }))
+    $doxy = Find-Doxygen
+    if ($doxy) {
+        $ver = & $doxy --version 2>&1 | Select-Object -First 1
+        Show "doxygen" "$doxy ($ver)"
+    } else {
+        Show "doxygen" "нет (choco install doxygen.graphviz для just docs)"
+    }
+
+    Write-Host "`nВходы генерации" -ForegroundColor Cyan
+    Show "wrapper" $(if (Test-Path 'third_party/wrapper-master.zip') { 'third_party/wrapper-master.zip' } else { 'нет' })
+    Show "dota2dumped" $(if (Test-Path 'dota2dumped-main/hpp') { 'dota2dumped-main/hpp' } else { 'нет' })
+    Show "patterns.json" $(if (Test-Path 'source2-dump/patterns.json') { 'source2-dump/patterns.json' } else { 'нет' })
+    $dumps = Get-ChildItem 'source2-dump/schema-dump' -Directory -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending
+    if ($dumps) {
+        Show "свежий дамп" ("{0}  ({1:yyyy-MM-dd HH:mm})" -f $dumps[0].Name, $dumps[0].LastWriteTime)
+        $dumps | Select-Object -Skip 1 | ForEach-Object {
+            Show "" ("{0}  ({1:yyyy-MM-dd HH:mm})" -f $_.Name, $_.LastWriteTime)
+        }
+    } else {
+        Show "свежий дамп" "нет source2-dump/schema-dump/*  (just dump)"
+    }
+    foreach ($envName in 'FENTANYL_DUMP_DIR','FENTANYL_DOTA2DUMPED_DIR','FENTANYL_VPK_DIR','FENTANYL_WRAPPER_ZIP','BUCK2') {
+        $val = [Environment]::GetEnvironmentVariable($envName)
+        if ($val) { Show $envName $val }
+    }
+
+# just regen [source2-dump/schema-dump/dota2]
+# Дамп -> схемы, паттерны без RVA и доменные типы.
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+regen dump_dir="":
+    $ErrorActionPreference = 'Stop'
+    $dump = '{{dump_dir}}'
+    $dumpArgs = @()
+    if ($dump) { $dumpArgs = @('--dump-dir', $dump) }
+
+    Write-Host "==> Схемы и паттерны из дампа" -ForegroundColor Cyan
+    python tools/import_schema.py @dumpArgs
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    Write-Host "==> Предметы, способности, герои, баффы" -ForegroundColor Cyan
+    python tools/gen_domain_sdk.py @dumpArgs
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    Write-Host "==> Энумы модификаторов и активности" -ForegroundColor Cyan
+    python tools/generate_omni_types.py @dumpArgs
+    exit $LASTEXITCODE
+
+# Скачать dota2dumped с GitHub и заново сгенерировать типы.
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+update-offsets:
+    $ErrorActionPreference = 'Stop'
+    Write-Host "==> dota2dumped: fetch с GitHub" -ForegroundColor Cyan
+    python tools/fetch_dota2dumped.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host "==> Схемы и паттерны из дампа" -ForegroundColor Cyan
+    python tools/import_schema.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host "==> Предметы, способности, герои, баффы" -ForegroundColor Cyan
+    python tools/gen_domain_sdk.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host "==> Энумы модификаторов и активности" -ForegroundColor Cyan
+    python tools/generate_omni_types.py
+    exit $LASTEXITCODE
+
+# Снять схему с запущенной Dota 2. Нужны права администратора. Игру не меняет.
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+dump:
+    $exe = 'source2-dump\dezlock-dump.exe'
+    if (-not (Test-Path $exe)) {
+        Write-Error "нет $exe"
+        exit 1
+    }
+    Write-Host "==> $exe  (после дампа: just regen)" -ForegroundColor Cyan
+    & $exe
+    exit $LASTEXITCODE
+
+# Собрать все цели, которые Buck сам находит в репозитории.
+build:
+    @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck build //... --show-output
+
+# Только host DLL.
+build-host:
+    @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck build //host:fentanyl_host --show-output
+
+# Все плагины. Список берётся из plugins/*.cpp, руками его не вести.
+build-plugins:
+    @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck build //plugins:all_plugins_dll //plugins:all_plugins_coff --show-output
+
+# Тесты.
+build-tests:
+    @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck build //tests/... --show-output
+
+# Какие цели плагинов видит Buck.
+plugins:
+    @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck targets //plugins/...
+
+# Собрать и прогнать headless-тесты SDK.
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+test:
+    . ./tools/dev.ps1
+    $ErrorActionPreference = 'Stop'
+    $buck = Find-Buck2
+    if (-not $buck) { Write-Error "buck2 не найден"; exit 1 }
+
+    $targets = @(
+        '//host:fentanyl_host',
+        '//tests:fentanyl_sdk_tests',
+        '//tests:test_omni_plugin_dll',
+        '//tests:test_omni_plugin_obj',
+        '//plugins:safe_auto_farmer_dll',
+        '//plugins:safe_auto_farmer_obj'
+    )
+    $lines = & $buck build @targets --show-output
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    $paths = @{}
+    foreach ($line in $lines) {
+        if ($line -match '^(root//\S+|//\S+)\s+(.+)$') {
+            $paths[$Matches[1] -replace '^root', ''] = $Matches[2].Trim('"')
+        }
+    }
+    function Output([string]$target) {
+        if (-not $paths.ContainsKey($target)) { throw "Buck не отдал путь для $target" }
+        return (Resolve-Path $paths[$target]).Path
+    }
+
+    & (Output '//tests:fentanyl_sdk_tests') `
+        --host-dll   (Output '//host:fentanyl_host') `
+        --test-dll   (Output '//tests:test_omni_plugin_dll') `
+        --test-obj   (Output '//tests:test_omni_plugin_obj') `
+        --farmer-dll (Output '//plugins:safe_auto_farmer_dll') `
+        --farmer-obj (Output '//plugins:safe_auto_farmer_obj')
+    exit $LASTEXITCODE
+
+# Полная проверка: гигиена, сборка, COFF, тесты.
+verify:
+    @python .agents/skills/fentanyl-sdk-engineering/scripts/verify_sdk_production.py
+
+# То же самое, но сначала перегенерировать заголовки.
+verify-regen:
+    @python .agents/skills/fentanyl-sdk-engineering/scripts/verify_sdk_production.py --regen
+
+# HTML-справочник API (Doxygen). Результат: docs/build/doxygen/html/index.html
+docs:
+    @python tools/gen_api_docs.py
+
+# То же и открыть в браузере.
+docs-open:
+    @python tools/gen_api_docs.py --open
+
+# Полная справка по всем generated-типам (медленно).
+docs-full:
+    @python tools/gen_api_docs.py --full
+
+# Карта: какие файлы руками, какие переписывает генератор.
+map:
+    @python tools/map_sdk.py
+
+# just find JudgeOn
+# Файл и строка. Сгенерированные попадания помечены.
+find name:
+    @python tools/map_sdk.py find {{name}}
+
+# Удалить артефакты Buck и кэш Python.
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+clean:
+    . ./tools/dev.ps1
+    $buck = Find-Buck2
+    if (-not $buck) { Write-Error "buck2 не найден"; exit 1 }
+    & $buck clean
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    if (Test-Path 'tools/__pycache__') { Remove-Item -Recurse -Force 'tools/__pycache__' }
+    if (Test-Path '.ruff_cache') { Remove-Item -Recurse -Force '.ruff_cache' }

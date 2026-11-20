@@ -1,0 +1,17 @@
+# Buck2 build output
+buck-out/
+
+# Generated dumps (regenerate with `just dump`); multi-GB, never committed
+source2-dump/schema-dump/
+
+# Python / tooling caches
+__pycache__/
+*.pyc
+.ruff_cache/
+
+# Local logs and temporary artifacts
+*.log
+*.tmp
+
+# Doxygen output (just docs)
+docs/build/

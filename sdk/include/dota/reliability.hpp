@@ -1,0 +1,95 @@
+#pragma once
+
+#include "dota/entities.hpp"
+#include "dota/spaces.hpp"
+
+#include <array>
+#include <span>
+#include <string_view>
+
+namespace dota {
+
+namespace SDK {
+
+template <typename T>
+inline bool ExposeVersioned(const T* impl, SemVer version) noexcept {
+    return detail::g_Api && detail::g_Api->Service_RegisterVersioned
+               ? detail::g_Api->Service_RegisterVersioned(T::kServiceId, version, impl)
+               : false;
+}
+
+template <typename T>
+inline const T* UseVersioned(SemVer min_version, SemVer* out_actual_ver = nullptr) noexcept {
+    return detail::g_Api && detail::g_Api->Service_QueryVersioned
+               ? static_cast<const T*>(
+                     detail::g_Api->Service_QueryVersioned(T::kServiceId, min_version, out_actual_ver))
+               : nullptr;
+}
+
+} // namespace SDK
+
+namespace Watchdog {
+
+inline void SetBudgetUs(uint32_t max_microseconds) noexcept {
+    if (detail::g_Api && detail::g_Api->Watchdog_SetBudgetUs) {
+        detail::g_Api->Watchdog_SetBudgetUs(max_microseconds);
+    }
+}
+
+inline uint32_t LastElapsedUs() noexcept {
+    return detail::g_Api && detail::g_Api->Watchdog_GetLastElapsedUs
+               ? detail::g_Api->Watchdog_GetLastElapsedUs()
+               : 0u;
+}
+
+} // namespace Watchdog
+
+class FlightRecorder {
+public:
+    enum Category : uint8_t {
+        Decision = 0,
+        Cast     = 1,
+        Preempt  = 2,
+        Anomaly  = 3,
+    };
+
+    static void Record(const FlightRecordEntry& entry) noexcept {
+        if (detail::g_Api && detail::g_Api->Recorder_Log) {
+            detail::g_Api->Recorder_Log(entry);
+        }
+    }
+
+    static void RecordDecision(
+        std::string_view tag,
+        const CNPC& actor,
+        WorldPos pos,
+        uint8_t channel_mask = 0,
+        uint16_t priority = 100,
+        Category cat = Decision) noexcept {
+        FlightRecordEntry e{};
+        e.tick         = detail::g_Api && detail::g_Api->GameRules_GetTick ? detail::g_Api->GameRules_GetTick() : 0u;
+        e.game_time    = static_cast<float>(Clocks::Game());
+        e.category     = static_cast<uint8_t>(cat);
+        e.channel_mask = channel_mask;
+        e.priority     = priority;
+        e.tag_hash     = Hash(tag);
+        e.actor        = actor.Id();
+        e.pos          = Vec3{pos.x, pos.y, pos.z};
+        Record(e);
+    }
+
+    static std::span<const FlightRecordEntry> RecentEntries() noexcept {
+        DOTA_SCRATCH_TLS std::array<FlightRecordEntry, 128> s_entries{};
+        if (!detail::g_Api || !detail::g_Api->Recorder_GetRecent) return {};
+        size_t n = detail::g_Api->Recorder_GetRecent(s_entries.data(), s_entries.size());
+        return {s_entries.data(), n};
+    }
+
+    static bool DumpToFile(std::string_view file_path) noexcept {
+        return detail::g_Api && detail::g_Api->Recorder_DumpToFile
+                   ? detail::g_Api->Recorder_DumpToFile(file_path)
+                   : false;
+    }
+};
+
+} // namespace dota

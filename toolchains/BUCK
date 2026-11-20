@@ -1,0 +1,31 @@
+load("@prelude//toolchains:cxx.bzl", "cxx_tools_info_toolchain")
+load("@prelude//toolchains:genrule.bzl", "system_genrule_toolchain")
+load("@prelude//toolchains:python.bzl", "system_python_bootstrap_toolchain")
+load(":msvc_utf8.bzl", "msvc_utf8_tools")
+
+python_bootstrap_binary(
+    name = "run_msvc_utf8",
+    main = "run_msvc_utf8.py",
+    visibility = ["PUBLIC"],
+)
+
+msvc_utf8_tools(
+    name = "msvc_utf8_tools",
+    visibility = ["PUBLIC"],
+)
+
+cxx_tools_info_toolchain(
+    name = "cxx",
+    cxx_tools_info = ":msvc_utf8_tools",
+    visibility = ["PUBLIC"],
+)
+
+system_genrule_toolchain(
+    name = "genrule",
+    visibility = ["PUBLIC"],
+)
+
+system_python_bootstrap_toolchain(
+    name = "python_bootstrap",
+    visibility = ["PUBLIC"],
+)

@@ -1,0 +1,176 @@
+#pragma once
+
+#include "dota/detail/bridge_def.hpp"
+#include "dota/types.hpp"
+#include <new>
+
+namespace dota::detail {
+
+inline constexpr uint32_t kCurrentApiVersion = 0x0008'0005u;
+
+struct CoreApiTable {
+  uint32_t version = kCurrentApiVersion;
+#define DOTA_GEN_API_FIELD(ret, name, args) ret(*name) args = nullptr;
+  DOTA_SDK_API_TABLE(DOTA_GEN_API_FIELD)
+#undef DOTA_GEN_API_FIELD
+};
+
+inline const CoreApiTable *g_Api = nullptr;
+inline uint64_t g_PluginOwnerToken = 0;
+
+} // namespace dota::detail
+
+namespace dota {
+
+inline ScreenPoint Vec3::ToScreen() const noexcept {
+  if (!detail::g_Api || !detail::g_Api->Render_WorldToScreen)
+    return {};
+  return detail::g_Api->Render_WorldToScreen(*this);
+}
+
+// Compatibility reflection/data/event interfaces built directly over
+// CoreApiTable
+struct IReflectionApi {
+  bool (*IsA)(Handle obj, Hash32 module_hash, Hash32 class_hash) = nullptr;
+  bool (*ReadPath)(Handle root, Hash32 module_hash,
+                   std::span<const Hash32> field_chain, void *out_bytes,
+                   size_t expected_size) = nullptr;
+  bool (*WriteClientPath)(Handle root, Hash32 module_hash,
+                          std::span<const Hash32> field_chain,
+                          const void *src_bytes, size_t size) = nullptr;
+  size_t (*GetContainerSize)(Handle root, Hash32 module_hash,
+                             std::span<const Hash32> field_chain) = nullptr;
+  bool (*ReadContainerElement)(Handle root, Hash32 module_hash,
+                               std::span<const Hash32> field_chain,
+                               size_t index, void *out_bytes,
+                               size_t elem_size) = nullptr;
+};
+
+struct IDataDrivenApi {
+  float (*EvalAbilitySpecial)(Handle ability_or_item, Hash32 key_hash,
+                              int32_t level_override) = nullptr;
+  Hash32 (*GetRuntimeNameHash)(Handle obj) = nullptr;
+  std::string_view (*GetRuntimeName)(Handle obj) = nullptr;
+};
+
+using EventCallback = Enum::Flow (*)(void *user_ctx, const void *event_payload,
+                                     size_t payload_size);
+
+struct IEventBusApi {
+  uint64_t (*Subscribe)(TopicId topic, EventCallback cb, void *user_ctx,
+                        int32_t priority) = nullptr;
+  void (*Unsubscribe)(uint64_t sub_id) = nullptr;
+  Enum::Flow (*Publish)(TopicId topic, const void *payload,
+                        size_t payload_size) = nullptr;
+};
+
+struct HostContext {
+  uint32_t abi_version = detail::kCurrentApiVersion;
+  const IReflectionApi *reflect = nullptr;
+  const IDataDrivenApi *data = nullptr;
+  const IEventBusApi *events = nullptr;
+
+  Handle (*GetSingleton)(Hash32 singleton_name_hash) = nullptr;
+  size_t (*FindEntitiesByClass)(Hash32 module_hash, Hash32 base_class_hash,
+                                std::span<Handle> out_handles) = nullptr;
+  bool (*RegisterService)(Hash64 service_id, const void *api_table) = nullptr;
+  const void *(*QueryService)(Hash64 service_id) = nullptr;
+};
+
+inline const HostContext *g_Host = nullptr;
+
+namespace detail {
+
+inline IReflectionApi g_CompatReflect{};
+inline IDataDrivenApi g_CompatData{};
+inline IEventBusApi g_CompatEvents{};
+inline HostContext g_CompatHost{};
+
+inline void InitCompatHost(const CoreApiTable *api) noexcept {
+  g_Api = api;
+  g_PluginOwnerToken =
+      api ? reinterpret_cast<uint64_t>(&g_PluginOwnerToken) : 0ULL;
+  if (!api) {
+    g_Host = nullptr;
+    return;
+  }
+  g_CompatReflect.IsA = api->Schema_IsA;
+  g_CompatReflect.ReadPath = api->Schema_ReadField;
+  g_CompatReflect.WriteClientPath = api->Schema_WriteClientField;
+  g_CompatReflect.GetContainerSize = api->Schema_GetContainerSize;
+  g_CompatReflect.ReadContainerElement = api->Schema_ReadContainerElem;
+
+  g_CompatData.EvalAbilitySpecial = api->Data_EvalAbilitySpecial;
+  g_CompatData.GetRuntimeNameHash = api->Data_GetRuntimeNameHash;
+  g_CompatData.GetRuntimeName = api->Entity_GetUnitName;
+
+  g_CompatEvents.Subscribe = api->Hook_Subscribe;
+  g_CompatEvents.Unsubscribe = api->Hook_Unsubscribe;
+  g_CompatEvents.Publish = api->Hook_Publish;
+
+  g_CompatHost.abi_version = api->version;
+  g_CompatHost.reflect = &g_CompatReflect;
+  g_CompatHost.data = &g_CompatData;
+  g_CompatHost.events = &g_CompatEvents;
+  g_CompatHost.GetSingleton = api->GameRules_GetSingleton;
+  g_CompatHost.FindEntitiesByClass = api->Schema_FindEntitiesByClass;
+  g_CompatHost.RegisterService = api->Service_Register;
+  g_CompatHost.QueryService = api->Service_Query;
+
+  g_Host = &g_CompatHost;
+}
+
+} // namespace detail
+} // namespace dota
+
+#if defined(DOTA_BUILD_COFF) || defined(DOTA_TARGET_COFF)
+
+inline void *CoffAllocImpl(std::size_t sz, std::size_t al) noexcept {
+  if (::dota::detail::g_Api && ::dota::detail::g_Api->Crt_QuotaAlloc) {
+    return ::dota::detail::g_Api->Crt_QuotaAlloc(sz, al);
+  }
+  return ::dota::detail::g_Api ? ::dota::detail::g_Api->Mem_Alloc(sz, al)
+                               : nullptr;
+}
+inline void CoffFreeImpl(void *p, std::size_t sz, std::size_t al) noexcept {
+  if (!p || !::dota::detail::g_Api)
+    return;
+  if (::dota::detail::g_Api->Crt_QuotaFree) {
+    ::dota::detail::g_Api->Crt_QuotaFree(p, sz, al);
+  } else if (::dota::detail::g_Api->Mem_Free) {
+    ::dota::detail::g_Api->Mem_Free(p);
+  }
+}
+
+inline void *operator new(std::size_t sz) {
+  return CoffAllocImpl(sz, alignof(std::max_align_t));
+}
+inline void *operator new(std::size_t sz, std::align_val_t al) {
+  return CoffAllocImpl(sz, static_cast<std::size_t>(al));
+}
+inline void *operator new[](std::size_t sz) {
+  return CoffAllocImpl(sz, alignof(std::max_align_t));
+}
+inline void *operator new[](std::size_t sz, std::align_val_t al) {
+  return CoffAllocImpl(sz, static_cast<std::size_t>(al));
+}
+inline void operator delete(void *p) noexcept {
+  CoffFreeImpl(p, 0, alignof(std::max_align_t));
+}
+inline void operator delete(void *p, std::size_t sz) noexcept {
+  CoffFreeImpl(p, sz, alignof(std::max_align_t));
+}
+inline void operator delete(void *p, std::align_val_t al) noexcept {
+  CoffFreeImpl(p, 0, static_cast<std::size_t>(al));
+}
+inline void operator delete[](void *p) noexcept {
+  CoffFreeImpl(p, 0, alignof(std::max_align_t));
+}
+inline void operator delete[](void *p, std::size_t sz) noexcept {
+  CoffFreeImpl(p, sz, alignof(std::max_align_t));
+}
+inline void operator delete[](void *p, std::align_val_t al) noexcept {
+  CoffFreeImpl(p, 0, static_cast<std::size_t>(al));
+}
+
+#endif
