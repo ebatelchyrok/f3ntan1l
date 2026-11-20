@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dota/fentanyl.hpp"
+#include "manual_map.hpp"
 #include <Windows.h>
 #include <array>
 #include <cstddef>
@@ -192,10 +193,15 @@ class ModuleManager {
   std::mutex mtx_;
   std::vector<CoffLoader::LoadedCoff> coff_modules_;
   std::vector<LoadedDll> dll_modules_;
+  std::vector<ManualMapModule> manual_modules_;
 
 public:
   bool LoadPlugin(const std::wstring &path);
+  bool LoadPluginManual(const std::wstring &path);
   void UnloadAll();
+
+private:
+  void UnloadManualLocked();
 };
 
 class SchemaBridge {
@@ -227,6 +233,7 @@ extern "C" {
 
 FENTANYL_HOST_API const dota::detail::CoreApiTable *FentanylGetApiTable();
 FENTANYL_HOST_API bool FentanylLoadPlugin(const wchar_t *path);
+FENTANYL_HOST_API bool FentanylLoadPluginManual(const wchar_t *path);
 FENTANYL_HOST_API void FentanylUnloadAll();
 FENTANYL_HOST_API void FentanylShutdownHost();
 FENTANYL_HOST_API void FentanylTick(uint32_t tick_count, float dt);

@@ -10,6 +10,10 @@ FENTANYL_HOST_API bool FentanylLoadPlugin(const wchar_t *path) {
   return path ? host::GetModuleManager().LoadPlugin(path) : false;
 }
 
+FENTANYL_HOST_API bool FentanylLoadPluginManual(const wchar_t *path) {
+  return path ? host::GetModuleManager().LoadPluginManual(path) : false;
+}
+
 FENTANYL_HOST_API void FentanylUnloadAll() {
   host::GetModuleManager().UnloadAll();
 }
