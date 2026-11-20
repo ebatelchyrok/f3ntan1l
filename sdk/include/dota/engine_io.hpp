@@ -231,6 +231,21 @@ inline bool HasChildCommand(Enum::ConVarId parent,
                          static_cast<Hash32>(child));
 }
 
+// Read-only enumeration over the compile-time registry (+ session overrides).
+// No Permission gate: enumeration never writes. Live engine-backed values
+// stay UNVERIFIED (see host ConVar_Get*); names resolve via FindConVarSpec.
+inline size_t Count() noexcept {
+  return (detail::g_Api && detail::g_Api->ConVar_Count)
+             ? detail::g_Api->ConVar_Count()
+             : 0;
+}
+
+inline size_t EnumerateInto(std::span<ConVarInfoAbi> out) noexcept {
+  if (!detail::g_Api || !detail::g_Api->ConVar_Enumerate || out.empty())
+    return 0;
+  return detail::g_Api->ConVar_Enumerate(out.data(), out.size());
+}
+
 } // namespace ConVar
 
 // --- Permission tiers ("sys_maxed" model) ---
@@ -399,7 +414,8 @@ inline Panel Find(HudPanel panel) noexcept { return Find(HudPanelId(panel)); }
 
 namespace feed {
 
-inline void Chat(Hash32 channel, Handle sender, std::string_view text) noexcept {
+inline void Chat(Hash32 channel, Handle sender,
+                 std::string_view text) noexcept {
   if (detail::g_Api && detail::g_Api->Events_PostChat)
     detail::g_Api->Events_PostChat(channel, sender, text);
 }
@@ -414,7 +430,8 @@ inline void Text(uint32_t codepoint, uint16_t vk = 0) noexcept {
     detail::g_Api->Events_PostText(codepoint, vk);
 }
 
-inline void Game(Hash32 name, Handle entity, int32_t n = 0, float f = 0.0f) noexcept {
+inline void Game(Hash32 name, Handle entity, int32_t n = 0,
+                 float f = 0.0f) noexcept {
   if (detail::g_Api && detail::g_Api->Events_PostGame)
     detail::g_Api->Events_PostGame(name, entity, n, f);
 }

@@ -406,6 +406,12 @@ struct RuntimeState {
   std::unordered_map<uint64_t, UnitLeaseEntry> unit_leases;
   std::vector<RecentOrderTagEntry> recent_tagged_orders;
   std::vector<dota::CampBoxInfoAbi> camp_boxes;
+
+  // Live monitors: focus-fire (victim raw -> last published signature, so
+  // OnFocusFire fires on change/threshold only) and FoW camp activity
+  // (camp id -> last fire game_time, 5s debounce).
+  std::unordered_map<uint64_t, uint64_t> focusfire_sigs;
+  std::unordered_map<uint32_t, float> fow_camp_last_fire;
   std::vector<dota::Handle> selected_units;
   bool selection_cleared = false;
   dota::Handle query_unit{};
@@ -3839,6 +3845,46 @@ void UpdateFoWAwarenessLocked() {
 
 } // namespace
 
+// Lock-free replica of host_impl::HealthPred_IncomingDamage scoped for
+// BeginTick, where g_Runtime.mtx (+ g_Mock.mtx in mock mode) is already held:
+// reads only g_Runtime (caller must hold g_Runtime.mtx) and never touches
+// Schema/Data/mock maps, so it cannot double-lock the non-recursive
+// g_Mock.mtx (that double-lock threw across the ABI boundary). Scope is
+// deliberately attack-only (right-click focus fire): attack-projectile damage
+// uses the 55.0 fallback (no m_iDamageMin schema read) and ability
+// projectiles contribute 0 (no Data_EvalAbilitySpecial, which locks
+// g_Mock.mtx). Live-engine parity for ability nukes is UNVERIFIED.
+float ComputeMonitorIncomingLocked(dota::Handle target, float now) {
+  if (!target.IsValid())
+    return 0.0f;
+  auto tit = g_Runtime.unit_cache.find(target.raw);
+  if (tit == g_Runtime.unit_cache.end() || !tit->second.info.is_alive)
+    return 0.0f;
+  const float armor = tit->second.info.armor;
+  const float phys_mult =
+      (std::max)(0.05f,
+                 1.0f - (0.06f * armor) / (1.0f + 0.06f * std::fabs(armor)));
+  float total = 0.0f;
+  for (const auto &atk : g_Runtime.attacks) {
+    if (atk.target != target)
+      continue;
+    const float rem = atk.impact_time - now;
+    if (rem >= 0.0f && rem <= 1.0f) {
+      const float raw_dmg = atk.damage > 0.0f ? atk.damage : 50.0f;
+      total += raw_dmg * phys_mult;
+    }
+  }
+  for (const auto &proj : g_Runtime.tracking_projectiles) {
+    if (proj.target != target || !proj.is_attack)
+      continue;
+    const float dist = proj.pos.Dist2D(tit->second.info.pos);
+    const float rem = (proj.speed > 1.0f) ? (dist / proj.speed) : 0.0f;
+    if (rem <= 1.0f)
+      total += 55.0f * phys_mult;
+  }
+  return (std::max)(0.0f, total);
+}
+
 // ==================== SchemaBridge ====================
 
 void SchemaBridge::Initialize() {
@@ -3880,6 +3926,8 @@ void SchemaBridge::Shutdown() {
     g_Runtime.last_seen_heroes.clear();
     g_Runtime.last_known_hero_speed.clear();
     g_Runtime.ability_cd_end_time.clear();
+    g_Runtime.focusfire_sigs.clear();
+    g_Runtime.fow_camp_last_fire.clear();
   }
   {
     std::lock_guard<std::mutex> mlock(g_MenuMtx);
@@ -3934,6 +3982,8 @@ void SchemaBridge::BeginTick(uint32_t tick_count, float frame_dt) {
   std::vector<uint32_t> ev_lin_destroy;
   std::vector<dota::EntityKilledEventAbi> ev_killed;
   std::vector<uint32_t> ev_keys;
+  std::vector<dota::FocusFireAlertAbi> ev_focusfire;
+  std::vector<dota::FoWCampActivityAbi> ev_fowcamp;
   bool ev_gameend = false;
 
   {
@@ -4247,6 +4297,157 @@ void SchemaBridge::BeginTick(uint32_t tick_count, float frame_dt) {
       }
     }
 
+    // --- Focus-fire + FoW camp activity monitors (mock + live share caches).
+    // Victims: local hero/allies with low HP; attackers: unique hostile
+    // sources from active attacks, tracking projectiles and recent damage
+    // (cap 16); incoming attack damage via ComputeMonitorIncomingLocked
+    // (1s window; HealthPred itself cannot run here — it takes g_Mock.mtx).
+    // Events fire on change/threshold only (per-victim signature dedupe).
+    {
+      dota::Enum::TeamNum local_team = dota::Enum::TeamNum::None;
+      if (g_Runtime.local_hero.IsValid()) {
+        if (auto lit = g_Runtime.unit_cache.find(g_Runtime.local_hero.raw);
+            lit != g_Runtime.unit_cache.end()) {
+          local_team = lit->second.info.team;
+        }
+      }
+      if (local_team != dota::Enum::TeamNum::None) {
+        const float now = g_Runtime.game_time;
+        std::unordered_set<uint64_t> seen_victims;
+        for (dota::Handle vh : g_Runtime.all_heroes) {
+          auto vit = g_Runtime.unit_cache.find(vh.raw);
+          if (vit == g_Runtime.unit_cache.end())
+            continue;
+          const CachedUnitBundle &vb = vit->second;
+          if (vb.info.team != local_team)
+            continue;
+          if (!vb.info.is_alive || vb.info.is_dormant)
+            continue;
+          if (vb.info.max_hp <= 0.0f)
+            continue;
+          if (vb.info.hp / vb.info.max_hp > 0.65f)
+            continue; // low-HP victims only
+          const float incoming = ComputeMonitorIncomingLocked(vh, now);
+          if (incoming <= 0.0f)
+            continue;
+          dota::Handle seen[16]{};
+          uint32_t n = 0;
+          auto push_unique = [&](dota::Handle src) {
+            if (!src.IsValid() || src == vh || n >= 16)
+              return;
+            dota::Enum::TeamNum st = dota::Enum::TeamNum::None;
+            if (auto sit = g_Runtime.unit_cache.find(src.raw);
+                sit != g_Runtime.unit_cache.end()) {
+              st = sit->second.info.team;
+            }
+            if (st != dota::Enum::TeamNum::None && st == local_team)
+              return; // own-team sources are not focus fire
+            for (uint32_t i = 0; i < n; ++i) {
+              if (seen[i] == src)
+                return;
+            }
+            seen[n++] = src;
+          };
+          for (const auto &atk : g_Runtime.attacks) {
+            if (atk.target != vh)
+              continue;
+            const float rem = atk.impact_time - now;
+            if (rem >= 0.0f && rem <= 1.0f)
+              push_unique(atk.source);
+          }
+          for (const auto &proj : g_Runtime.tracking_projectiles) {
+            if (proj.target != vh)
+              continue;
+            push_unique(proj.source);
+          }
+          for (const auto &dh : g_Runtime.damage_history) {
+            if (dh.target != vh)
+              continue;
+            const float dt = now - dh.game_time;
+            if (dt >= 0.0f && dt <= 1.0f)
+              push_unique(dh.source);
+          }
+          if (n == 0)
+            continue;
+          dota::FocusFireAlertAbi alert{};
+          alert.victim = vh;
+          for (uint32_t i = 0; i < n; ++i)
+            alert.attackers[i] = seen[i];
+          alert.attacker_count = n;
+          alert.incoming_lethal_damage_in_1s = incoming;
+          uint64_t sig = 14695981039346656037ull;
+          sig = (sig ^ vh.raw) * 1099511628211ull;
+          for (uint32_t i = 0; i < n; ++i)
+            sig = (sig ^ seen[i].raw) * 1099511628211ull;
+          sig = (sig ^ static_cast<uint64_t>(incoming * 10.0f)) *
+                1099511628211ull;
+          seen_victims.insert(vh.raw);
+          auto fit = g_Runtime.focusfire_sigs.find(vh.raw);
+          if (fit == g_Runtime.focusfire_sigs.end() || fit->second != sig) {
+            ev_focusfire.push_back(alert);
+            g_Runtime.focusfire_sigs[vh.raw] = sig;
+          }
+        }
+        for (auto it = g_Runtime.focusfire_sigs.begin();
+             it != g_Runtime.focusfire_sigs.end();) {
+          if (seen_victims.find(it->first) == seen_victims.end())
+            it = g_Runtime.focusfire_sigs.erase(it);
+          else
+            ++it;
+        }
+
+        // FoW camp activity: an enemy hero inside the fog (dormant or last
+        // seen in FoW) lurking near a neutral camp. Per-camp 5s debounce.
+        std::vector<dota::CampInfoAbi> camps;
+        {
+          std::lock_guard<std::mutex> olock(g_Omni.mtx);
+          camps = g_Omni.neutral_camps;
+        }
+        for (const auto &camp : camps) {
+          auto cfit = g_Runtime.fow_camp_last_fire.find(camp.id);
+          if (cfit != g_Runtime.fow_camp_last_fire.end() &&
+              (now - cfit->second) < 5.0f)
+            continue;
+          dota::Handle suspect{};
+          dota::Vec3 suspect_pos{};
+          for (dota::Handle eh : g_Runtime.all_heroes) {
+            auto eit = g_Runtime.unit_cache.find(eh.raw);
+            if (eit == g_Runtime.unit_cache.end())
+              continue;
+            const CachedUnitBundle &eb = eit->second;
+            if (eb.info.team == dota::Enum::TeamNum::None ||
+                eb.info.team == local_team)
+              continue;
+            if (!eb.info.is_alive)
+              continue;
+            if (eb.info.pos.Dist2D(camp.pos) > 700.0f)
+              continue;
+            bool in_fow = eb.info.is_dormant;
+            if (!in_fow) {
+              if (auto lsit = g_Runtime.last_seen_heroes.find(eh.raw);
+                  lsit != g_Runtime.last_seen_heroes.end() &&
+                  lsit->second.is_valid && lsit->second.is_in_fow) {
+                in_fow = true;
+              }
+            }
+            if (!in_fow)
+              continue;
+            suspect = eh;
+            suspect_pos = eb.info.pos;
+            break;
+          }
+          if (!suspect.IsValid())
+            continue;
+          dota::FoWCampActivityAbi activity{};
+          activity.camp = camp;
+          activity.suspected_enemy = suspect;
+          activity.last_particle_pos = suspect_pos;
+          ev_fowcamp.push_back(activity);
+          g_Runtime.fow_camp_last_fire[camp.id] = now;
+        }
+      }
+    }
+
     // Compute Entity Create/Destroy Deltas
     std::unordered_set<uint64_t> curr_entities;
     curr_entities.reserve(g_Runtime.all_live_entities.size());
@@ -4407,6 +4608,13 @@ void SchemaBridge::BeginTick(uint32_t tick_count, float frame_dt) {
   }
   for (const auto &atk : ev_attacks) {
     g_EventBus.Publish(dota::Hash64Str("OnAttackStart"), &atk, sizeof(atk));
+  }
+  for (const auto &alert : ev_focusfire) {
+    g_EventBus.Publish(dota::Hash64Str("OnFocusFire"), &alert, sizeof(alert));
+  }
+  for (const auto &activity : ev_fowcamp) {
+    g_EventBus.Publish(dota::Hash64Str("OnFoWCampActivity"), &activity,
+                       sizeof(activity));
   }
   g_EventBus.Publish(dota::Hash64Str("OnUpdateEx"), &ev_dt, sizeof(ev_dt));
   for (dota::Handle h : ev_spawned)
@@ -6274,31 +6482,29 @@ void Jobs_EnqueueMainTick(void (*fn)(void *ctx), void *ctx,
 }
 
 void Jobs_CancelByOwner(uint64_t owner_token) {
-    LARGE_INTEGER qpf{}, t0{};
-    QueryPerformanceFrequency(&qpf);
-    QueryPerformanceCounter(&t0);
-    host::g_JobSystem.CancelByOwner(owner_token);
-    LARGE_INTEGER t1{};
-    QueryPerformanceCounter(&t1);
-    const uint64_t elapsed_us =
-        (qpf.QuadPart > 0)
-            ? (static_cast<uint64_t>(t1.QuadPart - t0.QuadPart) * 1'000'000ULL /
-               static_cast<uint64_t>(qpf.QuadPart))
-            : 0ULL;
-    char msg[192]{};
-    std::snprintf(msg, sizeof(msg),
-                  "[Fentanyl] CancelByOwner owner=0x%llX elapsed_us=%llu\n",
-                  static_cast<unsigned long long>(owner_token),
-                  static_cast<unsigned long long>(elapsed_us));
-    OutputDebugStringA(msg);
-    dota::FlightRecordEntry rec{};
-    rec.tick = host::g_Runtime.tick_count;
-    rec.game_time = host::g_Runtime.game_time;
-    rec.category = 2; // Preempt: owner-scoped drain on the unload path
-    rec.tag_hash =
-        static_cast<uint32_t>(owner_token ^ (owner_token >> 32));
-    std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
-    host::RecordInternalLocked(rec);
+  LARGE_INTEGER qpf{}, t0{};
+  QueryPerformanceFrequency(&qpf);
+  QueryPerformanceCounter(&t0);
+  host::g_JobSystem.CancelByOwner(owner_token);
+  LARGE_INTEGER t1{};
+  QueryPerformanceCounter(&t1);
+  const uint64_t elapsed_us =
+      (qpf.QuadPart > 0) ? (static_cast<uint64_t>(t1.QuadPart - t0.QuadPart) *
+                            1'000'000ULL / static_cast<uint64_t>(qpf.QuadPart))
+                         : 0ULL;
+  char msg[192]{};
+  std::snprintf(msg, sizeof(msg),
+                "[Fentanyl] CancelByOwner owner=0x%llX elapsed_us=%llu\n",
+                static_cast<unsigned long long>(owner_token),
+                static_cast<unsigned long long>(elapsed_us));
+  OutputDebugStringA(msg);
+  dota::FlightRecordEntry rec{};
+  rec.tick = host::g_Runtime.tick_count;
+  rec.game_time = host::g_Runtime.game_time;
+  rec.category = 2; // Preempt: owner-scoped drain on the unload path
+  rec.tag_hash = static_cast<uint32_t>(owner_token ^ (owner_token >> 32));
+  std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+  host::RecordInternalLocked(rec);
 }
 
 bool Jobs_IsMainThread() { return host::g_JobSystem.IsMainThread(); }

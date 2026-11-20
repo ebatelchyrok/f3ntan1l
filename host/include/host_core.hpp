@@ -201,6 +201,20 @@ void ImGui_Render();
 int ImGui_WndProc(void *hwnd, unsigned msg, size_t w, size_t l);
 void ImGui_GetDrawStats(uint32_t *verts, uint32_t *idx, uint32_t *cmds);
 
+// --- DX11 Present / WndProc hook (live-only, optional, single instance) ---
+// InstallHooks patches IDXGISwapChain vtable slots 8 (Present) and 13
+// (ResizeBuffers) and optionally subclasses `hwnd`. The hook frame is:
+// ImGui_NewFrame() -> OnDraw publish (FentanylDraw equivalent) ->
+// ImGui_Render() -> original Present/ResizeBuffers. All frame entry points
+// are thread-guarded no-ops when ImGui is not ready, so installed hooks are
+// harmless headless. Returns false when already installed, when `swapchain`
+// is null/unreadable, or when the slots already point at our hooks
+// (external hook present: never double-patch). Uninstall restores only slots
+// that still point at our hooks and the WndProc only when it is still ours.
+// Thread-safe; safe to call twice.
+bool ImGui_InstallHooks(void *swapchain, void *hwnd);
+void ImGui_UninstallHooks();
+
 struct EventSubscription {
   uint64_t id = 0;
   dota::TopicId topic = 0;
@@ -383,6 +397,8 @@ FENTANYL_HOST_API void FentanylImGui_NewFrame();
 FENTANYL_HOST_API void FentanylImGui_Render();
 FENTANYL_HOST_API int FentanylImGui_WndProc(void *hwnd, unsigned msg, size_t w,
                                             size_t l);
+FENTANYL_HOST_API bool FentanylImGui_InstallHooks(void *swapchain, void *hwnd);
+FENTANYL_HOST_API void FentanylImGui_UninstallHooks();
 FENTANYL_HOST_API void
 FentanylImGui_GetDrawStats(uint32_t *verts, uint32_t *idx, uint32_t *cmds);
 FENTANYL_HOST_API void FentanylImGui_SetVisible(bool visible);

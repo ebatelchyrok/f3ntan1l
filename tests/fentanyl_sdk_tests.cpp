@@ -84,6 +84,8 @@ struct HostBindings {
   void (*ImGuiOnDeviceLost)() = nullptr;
   void (*ImGuiOnDeviceRestored)() = nullptr;
   void (*ImGuiNotify)(uint8_t level, const char *text) = nullptr;
+  bool (*ImGuiInstallHooks)(void *swapchain, void *hwnd) = nullptr;
+  void (*ImGuiUninstallHooks)() = nullptr;
 };
 
 bool ContainsCi(std::string_view haystack, std::string_view needle) {
@@ -222,7 +224,11 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
                   h.ImGuiOnDeviceLost) &&
          BindProc(h.module, "FentanylImGui_OnDeviceRestored",
                   h.ImGuiOnDeviceRestored) &&
-         BindProc(h.module, "FentanylImGui_Notify", h.ImGuiNotify);
+         BindProc(h.module, "FentanylImGui_Notify", h.ImGuiNotify) &&
+         BindProc(h.module, "FentanylImGui_InstallHooks",
+                  h.ImGuiInstallHooks) &&
+         BindProc(h.module, "FentanylImGui_UninstallHooks",
+                  h.ImGuiUninstallHooks);
 }
 
 struct TestPaths {
@@ -5842,6 +5848,291 @@ bool RunSuite22(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE 28: FocusFire / FoW-camp live monitors, DX11
+// hook patch/restore (dummy vtable), ConVar read-only enumerate ===========
+// Live DXGI Present path is UNVERIFIED here (no real swapchain headless);
+// the dummy-vtable test covers patch/restore/single-instance semantics.
+
+struct Suite28Counts {
+  int focus = 0;
+  FocusFireAlertAbi last_focus{};
+  int fow = 0;
+  FoWCampActivityAbi last_fow{};
+};
+
+Enum::Flow Suite28OnFocus(void *ctx, const void *p, size_t n) {
+  auto *c = static_cast<Suite28Counts *>(ctx);
+  if (p && n >= sizeof(FocusFireAlertAbi)) {
+    c->last_focus = *static_cast<const FocusFireAlertAbi *>(p);
+    ++c->focus;
+  }
+  return Enum::Flow::Continue;
+}
+
+Enum::Flow Suite28OnFow(void *ctx, const void *p, size_t n) {
+  auto *c = static_cast<Suite28Counts *>(ctx);
+  if (p && n >= sizeof(FoWCampActivityAbi)) {
+    c->last_fow = *static_cast<const FoWCampActivityAbi *>(p);
+    ++c->fow;
+  }
+  return Enum::Flow::Continue;
+}
+
+int s28_present_calls = 0;
+
+HRESULT STDMETHODCALLTYPE S28DummyPresent(void *, UINT, UINT) {
+  ++s28_present_calls;
+  return S_OK;
+}
+
+HRESULT STDMETHODCALLTYPE S28DummyResize(void *, UINT, UINT, UINT, UINT, UINT) {
+  return S_OK;
+}
+
+bool RunSuite28(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 28] FocusFire/FoWCamp monitors, hook patch/restore, "
+              "ConVar enumerate (live DXGI UNVERIFIED)...\n");
+  CHECK(host.ImGuiInstallHooks && host.ImGuiUninstallHooks);
+  CHECK(api->ConVar_Count && api->ConVar_Enumerate);
+  host.MockReset();
+
+  Suite28Counts c{};
+  const uint64_t sub_focus =
+      api->Hook_Subscribe(Topic::OnFocusFire, Suite28OnFocus, &c, 0);
+  const uint64_t sub_fow =
+      api->Hook_Subscribe(Topic::OnFoWCampActivity, Suite28OnFow, &c, 0);
+  CHECK(sub_focus != 0 && sub_fow != 0);
+
+  float t = 700.0f;
+  host.MockSetTime(t, t - 30.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  // Local hero at low HP (30%) + two visible enemies dealing damage.
+  HeroInfo me_info{};
+  me_info.kind = EntityKind::Hero;
+  me_info.team = Team::Radiant;
+  me_info.is_alive = true;
+  me_info.is_dormant = false;
+  me_info.pos = {0.0f, 0.0f, 128.0f};
+  me_info.hp = 300.0f;
+  me_info.max_hp = 1000.0f;
+  me_info.mana = 400.0f;
+  me_info.max_mana = 500.0f;
+  me_info.armor = 0.0f;
+  me_info.magic_resist = 0.0f;
+  const uint64_t me_raw = host.MockSpawnUnit(&me_info, "npc_dota_hero_lina",
+                                             "C_DOTA_BaseNPC_Hero", true);
+
+  HeroInfo e1_info{};
+  e1_info.kind = EntityKind::Hero;
+  e1_info.team = Team::Dire;
+  e1_info.is_alive = true;
+  e1_info.is_dormant = false;
+  e1_info.pos = {600.0f, 0.0f, 128.0f};
+  e1_info.hp = 900.0f;
+  e1_info.max_hp = 900.0f;
+  const uint64_t e1_raw = host.MockSpawnUnit(&e1_info, "npc_dota_hero_axe",
+                                             "C_DOTA_BaseNPC_Hero", false);
+
+  HeroInfo e2_info = e1_info;
+  e2_info.pos = {-600.0f, 0.0f, 128.0f};
+  const uint64_t e2_raw = host.MockSpawnUnit(&e2_info, "npc_dota_hero_sven",
+                                             "C_DOTA_BaseNPC_Hero", false);
+
+  AttackEventAbi atk{};
+  atk.source = Handle{e1_raw};
+  atk.target = Handle{me_raw};
+  atk.source_pos = e1_info.pos;
+  atk.target_pos = me_info.pos;
+  atk.start_time = t - 0.1f;
+  atk.attack_point = 0.25f;
+  atk.impact_time = t + 0.3f;
+  atk.damage = 120.0f;
+  atk.is_ranged = false;
+  host.MockAddAttack(&atk);
+
+  TrackingProjectileAbi proj{};
+  proj.source = Handle{e2_raw};
+  proj.target = Handle{me_raw};
+  proj.pos = {500.0f, 0.0f, 140.0f};
+  proj.target_pos = me_info.pos;
+  proj.speed = 1000.0f;
+  proj.is_attack = true;
+  proj.handle_id = 4242;
+  host.MockAddTrackingProjectile(&proj);
+
+  // Recent-damage history path (same source as the attack: stays 2 unique).
+  EntityHurtEventAbi hurt{};
+  hurt.source = Handle{e1_raw};
+  hurt.target = Handle{me_raw};
+  hurt.damage = 40.0f;
+  hurt.game_time = t;
+  api->Hook_Publish(Topic::OnEntityHurt, &hurt, sizeof(hurt));
+
+  host.Tick(11, 0.033f);
+  CHECK(c.focus == 1);
+  CHECK(c.last_focus.victim.raw == me_raw);
+  CHECK(c.last_focus.attacker_count == 2);
+  CHECK(c.last_focus.incoming_lethal_damage_in_1s > 100.0f);
+  {
+    bool saw_e1 = false, saw_e2 = false;
+    for (uint32_t i = 0; i < c.last_focus.attacker_count; ++i) {
+      if (c.last_focus.attackers[i].raw == e1_raw)
+        saw_e1 = true;
+      if (c.last_focus.attackers[i].raw == e2_raw)
+        saw_e2 = true;
+    }
+    CHECK(saw_e1 && saw_e2);
+  }
+
+  // Steady state: no re-publish without change.
+  host.Tick(12, 0.033f);
+  CHECK(c.focus == 1);
+
+  // New attacker joins -> change fires again.
+  HeroInfo e3_info = e1_info;
+  e3_info.pos = {0.0f, 600.0f, 128.0f};
+  const uint64_t e3_raw = host.MockSpawnUnit(&e3_info, "npc_dota_hero_tiny",
+                                             "C_DOTA_BaseNPC_Hero", false);
+  TrackingProjectileAbi proj3 = proj;
+  proj3.source = Handle{e3_raw};
+  proj3.handle_id = 4243;
+  host.MockAddTrackingProjectile(&proj3);
+  host.Tick(13, 0.033f);
+  CHECK(c.focus == 2);
+  CHECK(c.last_focus.attacker_count == 3);
+
+  // Victim healed above the low-HP threshold -> silence (sig slot cleared).
+  HeroInfo healed = me_info;
+  healed.hp = healed.max_hp;
+  host.MockUpdateUnit(me_raw, &healed);
+  host.Tick(14, 0.033f);
+  CHECK(c.focus == 2);
+
+  // FoW camp activity: dormant Dire hero lurking at fallback camp #1
+  // (center 3200,-4500). Visible enemies elsewhere must not fire.
+  HeroInfo lurker_info{};
+  lurker_info.kind = EntityKind::Hero;
+  lurker_info.team = Team::Dire;
+  lurker_info.is_alive = true;
+  lurker_info.is_dormant = true; // in fog
+  lurker_info.pos = {3250.0f, -4450.0f, 128.0f};
+  lurker_info.hp = 800.0f;
+  lurker_info.max_hp = 800.0f;
+  const uint64_t lurker_raw = host.MockSpawnUnit(
+      &lurker_info, "npc_dota_hero_riki", "C_DOTA_BaseNPC_Hero", false);
+  host.Tick(15, 0.033f);
+  CHECK(c.fow == 1);
+  CHECK(c.last_fow.camp.id == 1);
+  CHECK(c.last_fow.suspected_enemy.raw == lurker_raw);
+  CHECK(c.fow == 1 && c.focus == 2); // focus stays silent (victim healed)
+
+  // Debounce: same game_time tick fires nothing new.
+  host.Tick(16, 0.033f);
+  CHECK(c.fow == 1);
+
+  // Cooldown expiry (+6s) re-fires while the lurker stays.
+  t += 6.0f;
+  host.MockSetTime(t, t - 30.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+  host.Tick(17, 0.033f);
+  CHECK(c.fow == 2);
+
+  api->Hook_Unsubscribe(sub_focus);
+  api->Hook_Unsubscribe(sub_fow);
+
+  // --- DX11 hook: dummy vtable patch / restore (no real DXGI) ---
+  CHECK(!host.ImGuiInstallHooks(nullptr, nullptr)); // swapchain required
+  static void *fake_vt[16]{};
+  for (size_t i = 0; i < 16; ++i)
+    fake_vt[i] = reinterpret_cast<void *>(&S28DummyPresent);
+  fake_vt[13] = reinterpret_cast<void *>(&S28DummyResize);
+  struct FakeSwapchain {
+    void **vt;
+  };
+  FakeSwapchain fake{fake_vt};
+  void *const saved_present = fake_vt[8];
+  void *const saved_resize = fake_vt[13];
+
+  CHECK(host.ImGuiInstallHooks(&fake, nullptr)); // hwnd optional
+  CHECK(fake_vt[8] != saved_present && fake_vt[13] != saved_resize);
+  CHECK(!host.ImGuiInstallHooks(&fake, nullptr)); // no duplicates
+  {
+    using PresentFn = HRESULT(STDMETHODCALLTYPE *)(void *, UINT, UINT);
+    s28_present_calls = 0;
+    CHECK(reinterpret_cast<PresentFn>(fake_vt[8])(&fake, 0, 0) == S_OK);
+    CHECK(s28_present_calls == 1); // trampoline reached the original
+  }
+  host.ImGuiUninstallHooks();
+  CHECK(fake_vt[8] == saved_present && fake_vt[13] == saved_resize);
+  host.ImGuiUninstallHooks(); // double uninstall is a no-op
+  CHECK(fake_vt[8] == saved_present && fake_vt[13] == saved_resize);
+
+  // Re-install lifecycle + Init never auto-hooks.
+  CHECK(host.ImGuiInstallHooks(&fake, nullptr));
+  CHECK(host.ImGuiInit(nullptr, nullptr));
+  CHECK(fake_vt[8] != saved_present); // still ours, Init touched nothing
+  host.ImGuiShutdown();               // Shutdown restores hooks
+  CHECK(fake_vt[8] == saved_present && fake_vt[13] == saved_resize);
+  CHECK(!host.ImGuiIsReady());
+
+  // --- ConVar read-only enumerate (host-only, no writes) ---
+  CHECK(api->ConVar_Count() >= 8);
+  const size_t base_count = ConVar::Count();
+  CHECK(base_count >= 8);
+  ConVarInfoAbi infos[16]{};
+  CHECK(ConVar::EnumerateInto(std::span<ConVarInfoAbi>(infos, 16)) ==
+        base_count);
+  bool saw_cam = false, saw_cheats = false;
+  for (size_t i = 0; i < base_count && i < 16; ++i) {
+    if (infos[i].name_hash ==
+        static_cast<Hash32>(Enum::ConVarId::CameraDistance)) {
+      saw_cam = true;
+      CHECK(!infos[i].has_override && !infos[i].cheat_protected);
+    }
+    if (infos[i].name_hash == static_cast<Hash32>(Enum::ConVarId::SvCheats)) {
+      saw_cheats = true;
+      CHECK(infos[i].cheat_protected);
+    }
+  }
+  CHECK(saw_cam && saw_cheats);
+  CHECK(ConVar::EnumerateInto(std::span<ConVarInfoAbi>(infos, 2)) == 2);
+  CHECK(ConVar::EnumerateInto(std::span<ConVarInfoAbi>()) == 0);
+
+  host.MockSetConVarFloat(Hash("dota_camera_distance"), 1400.0f);
+  CHECK(ConVar::Count() == base_count); // registry size unchanged
+  CHECK(ConVar::EnumerateInto(std::span<ConVarInfoAbi>(infos, 16)) ==
+        base_count);
+  {
+    bool cam_override = false;
+    for (size_t i = 0; i < base_count && i < 16; ++i) {
+      if (infos[i].name_hash ==
+          static_cast<Hash32>(Enum::ConVarId::CameraDistance))
+        cam_override = infos[i].has_override;
+    }
+    CHECK(cam_override);
+  }
+  host.MockSetConVarFloat(0x5EEDC0DEu, 1.0f); // session-local extra
+  CHECK(ConVar::Count() == base_count + 1);
+  CHECK(ConVar::EnumerateInto(std::span<ConVarInfoAbi>(infos, 16)) ==
+        base_count + 1);
+  {
+    bool saw_extra = false;
+    for (size_t i = 0; i < base_count + 1 && i < 16; ++i) {
+      if (infos[i].name_hash == static_cast<Hash32>(0x5EEDC0DEu)) {
+        saw_extra = true;
+        CHECK(infos[i].has_override && !infos[i].cheat_protected);
+      }
+    }
+    CHECK(saw_extra);
+  }
+
+  std::printf("[Suite 28] PASSED (live Present/WndProc against real DXGI "
+              "remains UNVERIFIED)\n");
+  return true;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -5900,6 +6191,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite20(host, api);
   ok = ok && RunSuite22(host, api);
   ok = ok && RunSuite24(host, api);
+  ok = ok && RunSuite28(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);
