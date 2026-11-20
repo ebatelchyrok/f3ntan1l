@@ -442,4 +442,9 @@ void ModuleManager::UnloadAll() {
     dll_modules_.clear();
 }
 
+size_t ModuleManager::PluginCount() {
+    std::lock_guard<std::mutex> lock(mtx_);
+    return coff_modules_.size() + dll_modules_.size();
+}
+
 } // namespace host

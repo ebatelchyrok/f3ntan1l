@@ -7953,3 +7953,8 @@ const dota::detail::CoreApiTable *GetHostApiTable() noexcept {
 }
 
 } // namespace host_impl
+
+// Dear ImGui menu renderer (host-only). Included last: it calls the
+// host_impl::Menu_*/Render_* setters declared above and reads the retained
+// host:: menu/runtime state directly.
+#include "detail/menu_imgui_render.inl"

@@ -46,6 +46,28 @@ FENTANYL_HOST_API uint64_t FentanylGetMainTickJobDrainCount() {
   return host::GetMainTickJobDrainCount();
 }
 
+FENTANYL_HOST_API bool FentanylImGui_Init(void *swapchain, void *hwnd) {
+  return host::ImGui_Init(swapchain, hwnd);
+}
+
+FENTANYL_HOST_API void FentanylImGui_Shutdown() { host::ImGui_Shutdown(); }
+
+FENTANYL_HOST_API bool FentanylImGui_IsReady() { return host::ImGui_IsReady(); }
+
+FENTANYL_HOST_API void FentanylImGui_NewFrame() { host::ImGui_NewFrame(); }
+
+FENTANYL_HOST_API void FentanylImGui_Render() { host::ImGui_Render(); }
+
+FENTANYL_HOST_API int FentanylImGui_WndProc(void *hwnd, unsigned msg, size_t w,
+                                            size_t l) {
+  return host::ImGui_WndProc(hwnd, msg, w, l);
+}
+
+FENTANYL_HOST_API void
+FentanylImGui_GetDrawStats(uint32_t *verts, uint32_t *idx, uint32_t *cmds) {
+  host::ImGui_GetDrawStats(verts, idx, cmds);
+}
+
 FENTANYL_HOST_API void FentanylMockReset() { host::MockReset(); }
 
 FENTANYL_HOST_API void FentanylMockSetTime(float game_time, float dota_time,

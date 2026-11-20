@@ -145,6 +145,21 @@ uint64_t GetRenderCallCount() noexcept;
 void ResetRenderTelemetry() noexcept;
 uint64_t GetMainTickJobDrainCount() noexcept;
 
+// --- Dear ImGui runtime (host-DLL only; never exposed to COFF plugins) ---
+// RenderMenuImGui draws the retained Menu_* tree with ImGui. Safe to call
+// only between ImGui::NewFrame() and ImGui::Render().
+void RenderMenuImGui();
+// ApplyImGuiTheme copies the retained g_Theme slots onto the ImGui style.
+void ApplyImGuiTheme();
+bool ImGui_Init(void *swapchain, void *hwnd);
+void ImGui_Shutdown();
+bool ImGui_IsReady() noexcept;
+void ImGui_NewFrame();
+void ImGui_Render();
+// Returns 1 when the message was consumed by the menu, 0 otherwise.
+int ImGui_WndProc(void *hwnd, unsigned msg, size_t w, size_t l);
+void ImGui_GetDrawStats(uint32_t *verts, uint32_t *idx, uint32_t *cmds);
+
 struct EventSubscription {
   uint64_t id = 0;
   dota::TopicId topic = 0;
@@ -199,6 +214,7 @@ public:
   bool LoadPlugin(const std::wstring &path);
   bool LoadPluginManual(const std::wstring &path);
   void UnloadAll();
+  size_t PluginCount();
 
 private:
   void UnloadManualLocked();
@@ -241,6 +257,17 @@ FENTANYL_HOST_API void FentanylDraw();
 FENTANYL_HOST_API uint64_t FentanylGetRenderCallCount();
 FENTANYL_HOST_API void FentanylResetRenderTelemetry();
 FENTANYL_HOST_API uint64_t FentanylGetMainTickJobDrainCount();
+
+// --- Dear ImGui overlay (host-DLL only, no ABI-table change) ---
+FENTANYL_HOST_API bool FentanylImGui_Init(void *swapchain, void *hwnd);
+FENTANYL_HOST_API void FentanylImGui_Shutdown();
+FENTANYL_HOST_API bool FentanylImGui_IsReady();
+FENTANYL_HOST_API void FentanylImGui_NewFrame();
+FENTANYL_HOST_API void FentanylImGui_Render();
+FENTANYL_HOST_API int FentanylImGui_WndProc(void *hwnd, unsigned msg, size_t w,
+                                            size_t l);
+FENTANYL_HOST_API void
+FentanylImGui_GetDrawStats(uint32_t *verts, uint32_t *idx, uint32_t *cmds);
 
 FENTANYL_HOST_API void FentanylMockReset();
 FENTANYL_HOST_API void FentanylMockSetTime(float game_time, float dota_time,
