@@ -19,6 +19,17 @@
 // `TlsAlloc`/`TlsSetValue` for the *calling thread only*. Threads created
 // later do not receive the implicit-TLS block. Prefer explicit TLS or
 // thread-local state keyed by thread id in manually mapped plugins.
+//
+// Implicit TLS index ownership: ntdll assigns implicit-TLS indices to the
+// modules *it* loads from its own monotonic counter, independently of the
+// `TlsAlloc` bitmap. A module loaded (or whose TLS snap work completes) after
+// the manual map can therefore receive the same index and overwrite
+// `ThreadLocalStoragePointer[index]` with its own block. If the mapped image
+// kept that index, every `__declspec(thread)` variable in it would resolve
+// into a foreign module's TLS block (small writes past that block corrupt the
+// process heap). `ManualMapEnsureTls` detects the theft on the dispatch thread
+// and migrates the image's `_tls_index` slot to a freshly allocated index
+// instead of reusing a slot another module owns.
 
 #include "dota/fentanyl.hpp"
 
@@ -46,6 +57,7 @@ struct ManualMapModule {
   std::vector<void *> tls_callbacks;
   bool tls_index_allocated = false;
   DWORD tls_index = 0;
+  uint32_t tls_index_rva = 0; // image slot holding `_tls_index`
   void *tls_block = nullptr;
   // Internal bookkeeping (set by ManualMapLoad, consumed by ManualMapUnload).
   DllMainFn dll_main = nullptr;
@@ -66,5 +78,12 @@ bool ManualMapLoad(const std::wstring &path,
 // Detaches (TLS `DLL_PROCESS_DETACH`, `DllMain(DLL_PROCESS_DETACH)`,
 // `RtlDeleteFunctionTable`) and frees everything. Safe on empty modules.
 void ManualMapUnload(ManualMapModule &mod);
+
+// Re-asserts this thread's implicit-TLS block for a mapped module and repairs
+// the image's `_tls_index` slot if ntdll handed the emulated index to another
+// module (see the header comment). Must run on the thread that is about to
+// execute mapped code; cheap when the slot is still owned (one TlsGetValue).
+// Returns false only when a repair was needed and could not be completed.
+bool ManualMapEnsureTls(ManualMapModule &mod) noexcept;
 
 } // namespace host

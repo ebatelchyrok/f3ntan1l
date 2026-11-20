@@ -627,6 +627,7 @@ bool ManualMapLoad(const std::wstring &path,
           return fail(L"manualmap: TlsAlloc failed");
         mod.tls_index = index;
         mod.tls_index_allocated = true;
+        mod.tls_index_rva = static_cast<uint32_t>(index_rva);
         void *block = VirtualAlloc(nullptr, static_cast<SIZE_T>(total),
                                    MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
         if (!block)
@@ -837,8 +838,13 @@ void ManualMapUnload(ManualMapModule &mod) {
     }
   }
   if (mod.tls_index_allocated) {
-    TlsSetValue(mod.tls_index, nullptr);
-    TlsFree(mod.tls_index);
+    // Only release the index while this thread still owns the emulated block.
+    // If ntdll handed the same index to a module it loaded, the slot (and the
+    // index) belong to that module now: touching them would corrupt its TLS.
+    if (TlsGetValue(mod.tls_index) == mod.tls_block) {
+      TlsSetValue(mod.tls_index, nullptr);
+      TlsFree(mod.tls_index);
+    }
   }
   if (mod.tls_block) {
     VirtualFree(mod.tls_block, 0, MEM_RELEASE);
@@ -853,6 +859,35 @@ void ManualMapUnload(ManualMapModule &mod) {
   mod = ManualMapModule{};
 }
 
+bool ManualMapEnsureTls(ManualMapModule &mod) noexcept {
+  if (!mod.tls_index_allocated || !mod.tls_block || !mod.base ||
+      mod.tls_index_rva == 0)
+    return true; // module carries no implicit TLS
+  if (TlsGetValue(mod.tls_index) == mod.tls_block)
+    return true; // this thread still owns the emulated block
+
+  // ntdll handed the very index we took to a module it loaded (its
+  // implicit-TLS index space is independent of the TlsAlloc bitmap), so
+  // ThreadLocalStoragePointer[index] now holds that module's block. Reusing the
+  // index would make every __declspec(thread) access inside the mapped image
+  // resolve into foreign TLS and write past it. Leave that slot to its owner
+  // and migrate the image to a freshly allocated index.
+  DWORD fresh = TlsAlloc();
+  if (fresh == TLS_OUT_OF_INDEXES)
+    return false;
+  if (!TlsSetValue(fresh, mod.tls_block)) {
+    TlsFree(fresh);
+    return false;
+  }
+  std::memcpy(static_cast<uint8_t *>(mod.base) + mod.tls_index_rva, &fresh,
+              sizeof(fresh));
+  mod.tls_index = fresh;
+  OutputDebugStringA(
+      "[Fentanyl] manualmap: implicit-TLS index reused by the loader; "
+      "migrated the mapped image to a fresh slot\n");
+  return true;
+}
+
 // --- ModuleManager integration -----------------------------------------------
 
 bool ModuleManager::LoadPluginManual(const std::wstring &path) {
@@ -861,6 +896,7 @@ bool ModuleManager::LoadPluginManual(const std::wstring &path) {
   if (!ManualMapLoad(path, host_impl::GetHostApiTable(), mod, nullptr))
     return false;
   dota::PluginCallbacks cb{};
+  ManualMapEnsureTls(mod);
   if (!CallEntrySEH(mod.entry, host_impl::GetHostApiTable(), &cb)) {
     ManualMapUnload(mod);
     return false;
@@ -880,11 +916,22 @@ bool ModuleManager::LoadPluginManual(const std::wstring &path) {
 void ModuleManager::UnloadManualLocked() {
   for (auto &m : manual_modules_) {
     if (m.callbacks.OnUnload) {
+      ManualMapEnsureTls(m);
       CallOnUnloadSEH(m.callbacks.OnUnload, m.callbacks.instance);
     }
     ManualMapUnload(m);
   }
   manual_modules_.clear();
+}
+
+// Re-assert the emulated implicit-TLS block of every manually mapped module for
+// the calling thread. Called from the outermost host->plugin dispatch guard,
+// i.e. right before mapped code can run, so a loader-assigned index collision
+// is repaired before the plugin touches its __declspec(thread) variables.
+void ModuleManager::EnsureManualMapTls() noexcept {
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  for (auto &m : manual_modules_)
+    (void)ManualMapEnsureTls(m);
 }
 
 } // namespace host
