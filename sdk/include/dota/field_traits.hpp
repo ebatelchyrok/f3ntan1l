@@ -43,4 +43,110 @@ template <FieldId Id> using FieldRaw = typename FieldTrait<Id>::Raw;
 template <FieldId Id>
 inline constexpr bool kIsEnumField = FieldTrait<Id>::kIsEnum;
 
+// ---------------------------------------------------------------------------
+// Scalar-alias identity.
+//
+// Dump FIELD comments name engine typedefs that look enum-ish (`GameTime_t`,
+// `HeroID_t`, `AttachmentHandle_t`, ...) but are plain scalar typedefs. They
+// must never be cast to a schema enum; the generated FieldAliasTrait<Id>
+// specializations keep the dump spelling as a compile-time FNV-1a hash so a
+// renamed/removed alias fails regen instead of silently changing meaning.
+// ---------------------------------------------------------------------------
+template <FieldId Id> struct FieldAliasTrait {
+  static constexpr uint32_t kAliasHash = 0;
+  static constexpr bool kIsScalarAlias = false;
+};
+
+template <FieldId Id>
+inline constexpr bool kIsScalarAliasField = FieldAliasTrait<Id>::kIsScalarAlias;
+template <FieldId Id>
+inline constexpr uint32_t kFieldAliasHash = FieldAliasTrait<Id>::kAliasHash;
+
+// ---------------------------------------------------------------------------
+// Fixed inline FIELD_ARRAY registry (generated: schema_arrays.gen.hpp).
+//
+// Arrays live inside the owning schema object, so they are read through the
+// same Schema_ReadField path with the element stride/count from the dump.
+// FieldArrayId is a distinct registry from FieldId: ArrayAt/ReadArrayInto
+// never collide with scalar Field<Id>() reads.
+// ---------------------------------------------------------------------------
+enum class FieldArrayId : uint32_t;
+
+template <FieldArrayId Id> struct FieldArrayTrait {
+  using Element = void;
+  static constexpr uint32_t kCount = 0;
+  static constexpr uint32_t kStride = 0;
+  static constexpr uint32_t kBytes = 0;
+  static constexpr uint32_t kHash = 0;
+  static constexpr bool kKnown = false;
+  static constexpr bool kIsCharArray = false;
+};
+
+template <FieldArrayId Id>
+inline constexpr bool kIsKnownFieldArray = FieldArrayTrait<Id>::kKnown;
+template <FieldArrayId Id>
+inline constexpr uint32_t kFieldArrayCount = FieldArrayTrait<Id>::kCount;
+
+// ---------------------------------------------------------------------------
+// Opaque FIELD_BLOB overlays (generated: schema_blobs.gen.hpp).
+// Blob names are the existing dota::schema::blob::<name> hash constants; the
+// trait binds each name to its exact dump size and a coarse kind so plugins
+// never hardcode a byte count again.
+// ---------------------------------------------------------------------------
+enum class BlobKind : uint8_t {
+  Opaque = 0,
+  UtlVector = 1, // CUtlVector<T> / CNetworkUtlVectorBase<T> (24 bytes)
+  String = 2,    // CBufferString / CUtlString / CUtlSymbolLarge / ...
+  KeyValues = 3, // KeyValues3 / KeyValues*
+};
+
+template <uint32_t Name> struct BlobTrait {
+  static constexpr uint32_t kSize = 0;
+  static constexpr bool kKnown = false;
+  static constexpr BlobKind kKind = BlobKind::Opaque;
+};
+
+// Exact-size byte overlay; use BlobTrait<Name>::kSize instead of a literal.
+template <uint32_t Name> struct BlobBytes {
+  static_assert(BlobTrait<Name>::kKnown, "unknown BLOB name");
+  uint8_t data[BlobTrait<Name>::kSize];
+};
+
+// ---------------------------------------------------------------------------
+// String-typed fields (generated: schema_strings.gen.hpp).
+//
+// Inline char arrays are readable as NUL-terminated text through the same
+// schema path. Pointer-backed engine strings (CUtlSymbolLarge, CUtlString,
+// KeyValues, ...) keep their uintptr_t fallback: the facade carries identity
+// and kind, while the raw pointer stays readable via Field<Id>().
+// ---------------------------------------------------------------------------
+enum class StringKind : uint8_t {
+  Unknown = 0,
+  CharArray = 1,      // inline char[N], readable
+  UtlString = 2,      // CUtlString / CBufferString / CGameSoundEventName
+  UtlSymbolLarge = 3, // CUtlSymbolLarge / CGlobalSymbol
+  UtlSymbolSmall = 4, // CUtlSymbol (16-bit index, not a pointer)
+  KeyValues = 5,      // KeyValues3 / KeyValues*
+  Token = 6,          // CUtlStringToken (32-bit hash, not a pointer)
+};
+
+// Valve CUtlVector<T> header layout (x64): CUtlMemory<T>{T* p, int alloc,
+// int grow} + int size -> 8+4+4+4 bytes, 8-byte aligned = 24. The dump
+// annotates every CUtlVector BLOB as 24 bytes; the static_assert pins it.
+struct UtlVectorHeader {
+  const void *data = nullptr;
+  int32_t allocation_count = 0;
+  int32_t grow_size = 0;
+  int32_t size = 0;
+};
+static_assert(sizeof(UtlVectorHeader) == 24, "CUtlVector header layout");
+
+template <uint32_t Name> struct StringFieldTrait {
+  static constexpr bool kKnown = false;
+  static constexpr StringKind kKind = StringKind::Unknown;
+  static constexpr uint32_t kCapacity = 0;
+  static constexpr uint32_t kHash = 0;
+  static constexpr bool kInline = false;
+};
+
 } // namespace dota::schema

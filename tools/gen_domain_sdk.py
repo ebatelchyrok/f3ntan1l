@@ -669,6 +669,50 @@ BLOB_CPP_TYPE_BY_SIZE: dict[int, str] = {
     8: "uint64_t",
 }
 
+# FIELD_ARRAY element spellings -> SDK element types. Unlike scalar FIELDs,
+# `Vec3` stays Vec3 (arrays hold raw vectors: bone bounds, directions), and
+# `char` is a real element type for inline string buffers.
+FIELD_ARRAY_ELEMENT_TYPES: dict[str, str] = {
+    "bool": "bool",
+    "char": "char",
+    "int8_t": "int8_t",
+    "uint8_t": "uint8_t",
+    "int16_t": "int16_t",
+    "uint16_t": "uint16_t",
+    "int32_t": "int32_t",
+    "uint32_t": "uint32_t",
+    "int64_t": "int64_t",
+    "uint64_t": "uint64_t",
+    "float": "float",
+    "double": "double",
+    "Vec2": "Vec2",
+    "Vec3": "Vec3",
+    "Vec4": "Vec4",
+    "QAngle": "QAngle",
+    "Color": "Color",
+    "void*": "uintptr_t",
+}
+
+# Dump comment spellings for engine string/KV carriers -> StringKind.
+# `CUtlStringToken` is a 4-byte hash token, not a pointer or inline buffer.
+STRING_COMMENT_KINDS: dict[str, str] = {
+    "CUtlString": "UtlString",
+    "CBufferString": "UtlString",
+    "CGameSoundEventName": "UtlString",
+    "CPanoramaImageName": "UtlString",
+    "CUtlSymbolLarge": "UtlSymbolLarge",
+    "CGlobalSymbol": "UtlSymbolLarge",
+    "CUtlSymbol": "UtlSymbolSmall",
+    "CUtlStringToken": "Token",
+    "KeyValues": "KeyValues",
+    "KeyValues3": "KeyValues",
+}
+
+# Maximum FIELD_ARRAY byte size, used by the generated indexed accessor to
+# size its probe buffer. Overwritten during regen; the literal is only a
+# conservative floor (largest current array is uint64[256] == 2048).
+FIELD_ARRAY_PROBE_FLOOR = 2048
+
 
 # Codegen skip accounting. Every schema input that does NOT become a typed
 # accessor is counted here instead of being silently dropped; main() prints
@@ -1175,7 +1219,7 @@ def emit_special_methods(
             canon_name, _ = key_to_canon[enum_member]
             if old_name != canon_name:
                 lines.append(
-                    f"{indent}[[deprecated(\"Use {canon_name}()\")]] {rtype} {old_name}(int32_t lvl = -1) const noexcept "
+                    f'{indent}[[deprecated("Use {canon_name}()")]] {rtype} {old_name}(int32_t lvl = -1) const noexcept '
                     f"{{ return ReadSpecial<{rtype}>(SpecialKey::{enum_member}, lvl); }}"
                 )
                 CODEGEN_STATS["special_deprecated_alias"] += 1
@@ -1201,7 +1245,7 @@ def emit_special_methods(
         CODEGEN_STATS["special_canonical"] += 1
         if old_name != new_name:
             lines.append(
-                f"{indent}[[deprecated(\"Use {new_name}()\")]] {rtype} {old_name}(int32_t lvl = -1) const noexcept "
+                f'{indent}[[deprecated("Use {new_name}()")]] {rtype} {old_name}(int32_t lvl = -1) const noexcept '
                 f"{{ return ReadSpecial<{rtype}>(SpecialKey::{enum_member}, lvl); }}"
             )
             CODEGEN_STATS["special_deprecated_alias"] += 1
@@ -2659,9 +2703,7 @@ def parse_dotadamage_flags(dump_dir: Path | None) -> list[tuple[str, int]]:
         if not fp.is_file():
             continue
         txt = fp.read_text(encoding="utf-8", errors="ignore")
-        m = re.search(
-            r"enum class DOTADamageFlag_t\s*:[^{]*\{(.*?)\};", txt, re.S
-        )
+        m = re.search(r"enum class DOTADamageFlag_t\s*:[^{]*\{(.*?)\};", txt, re.S)
         if not m:
             continue
         for name, val in re.findall(
@@ -2719,9 +2761,7 @@ def _loc_doc_comment(text: str | None) -> str | None:
     return f"/// {line}" if line else None
 
 
-def _entity_doc(
-    loc: dict[int, str], kind: str, raw_name: str
-) -> str | None:
+def _entity_doc(loc: dict[int, str], kind: str, raw_name: str) -> str | None:
     """Doc comment for one domain id from localization (None = fallback: bare name)."""
     cands: list[str] = []
     if kind == "item":
@@ -2729,9 +2769,11 @@ def _entity_doc(
     elif kind == "ability":
         cands = [f"DOTA_Tooltip_ability_{raw_name}", f"DOTA_Tooltip_Ability_{raw_name}"]
     elif kind == "hero":
-        short = raw_name[len("npc_dota_hero_") :] if raw_name.startswith(
-            "npc_dota_hero_"
-        ) else raw_name
+        short = (
+            raw_name[len("npc_dota_hero_") :]
+            if raw_name.startswith("npc_dota_hero_")
+            else raw_name
+        )
         cands = [f"npc_dota_hero_{short}", f"npc_dota_hero_{short}:n"]
     for cand in cands:
         if cand in (None, ""):
@@ -2921,10 +2963,7 @@ def write_domain_ids(
     lines.extend(
         [
             "enum class TalentSlot : uint8_t {",
-            *[
-                f"    Slot{i} = {i},  // hero block Ability{10 + i}"
-                for i in range(8)
-            ],
+            *[f"    Slot{i} = {i},  // hero block Ability{10 + i}" for i in range(8)],
             "};",
             "",
         ]
@@ -2936,11 +2975,7 @@ def write_domain_ids(
         [
             "enum class NeutralTier : uint8_t {",
             "    None = 0,",
-            *[
-                f"    Tier{t} = {t},"
-                for t in sorted(disc.neutral_tiers)
-                if 1 <= t <= 5
-            ],
+            *[f"    Tier{t} = {t}," for t in sorted(disc.neutral_tiers) if 1 <= t <= 5],
             "};",
             "",
         ]
@@ -2988,7 +3023,7 @@ def write_domain_ids(
         [
             "namespace SingletonId {",
             *[
-                f"inline constexpr uint32_t {label} = 0x{fnv1a_32(name):08X}u; // \"{name}\""
+                f'inline constexpr uint32_t {label} = 0x{fnv1a_32(name):08X}u; // "{name}"'
                 for label, name in (
                     ("GameRules", "C_DOTAGamerules"),
                     ("PlayerResource", "C_DOTA_PlayerResource"),
@@ -3024,9 +3059,7 @@ def write_domain_ids(
         diff_lines.append("# no new SpecialKey members")
     else:
         for kname, kstr in sorted(new_special):
-            diff_lines.append(
-                f"+{kname} = 0x{fnv1a_32(kstr):08X}u // \"{kstr}\""
-            )
+            diff_lines.append(f'+{kname} = 0x{fnv1a_32(kstr):08X}u // "{kstr}"')
     (repo_root / "tools" / "special_key_diff.txt").write_text(
         "\n".join(diff_lines) + "\n", encoding="utf-8"
     )
@@ -3131,6 +3164,7 @@ def write_special_kinds_header(out_dir: Path, disc: DiscoveryResult) -> int:
     )
     (out_dir / "special_kinds.gen.hpp").write_text("\n".join(lines), encoding="utf-8")
     return len(kind_rows)
+
 
 def write_items_header(out_dir: Path, disc: DiscoveryResult) -> Counter:
     lines = [
@@ -4019,9 +4053,7 @@ def write_hero_headers(
         )
     )
 
-    arc_rich_api, arc_has_raw = rich_api_for(
-        "npc_dota_hero_arc_warden", arc_hero_used
-    )
+    arc_rich_api, arc_has_raw = rich_api_for("npc_dota_hero_arc_warden", arc_hero_used)
     if arc_has_raw:
         rich += 1
     else:
@@ -5814,9 +5846,44 @@ def _looks_like_enum_alias(comment: str, cpp_ty: str) -> bool:
     return comment.endswith(("_t", "_T"))
 
 
-def _bind_field_enum(
-    comment: str | None, cpp_ty: str
-) -> str | None:
+# Engine type aliases whose `_t` suffix looks enum-ish but which are plain
+# scalar typedefs in the dumps (verified against every FIELD that names them:
+# the observed wire type is listed here and mismatch keeps the field
+# unlinked, never silently re-typed). Binding them as engine enums would be
+# wrong; they get FieldAliasTrait<Id> identity instead so the alias survives
+# compile-time checks without pretending to be an enum.
+SCHEMA_SCALAR_ALIAS_TYPES: dict[str, str] = {
+    "GameTime_t": "float",  # engine time in seconds (float)
+    "GameTick_t": "int32_t",  # tick counter
+    "HeroID_t": "int32_t",  # hero id, not a dump enum
+    "AttachmentHandle_t": "uint8_t",  # attachment index handle
+    "WorldGroupId_t": "int32_t",  # world group id
+    "ModelConfigHandle_t": "uint16_t",  # model config handle
+    "PulseDocNodeID_t": "int32_t",  # pulse graph node id
+    "PulseRuntimeChunkIndex_t": "int32_t",  # pulse runtime chunk index
+    # Opaque pointer aliases: FIELD_PTR targets, stored as uintptr_t.
+    "DOTALevelingAbilityBonus_t": "uintptr_t",
+    "DOTASpecialAbilityBonus_t": "uintptr_t",
+    "DOTASpecialAbility_t": "uintptr_t",
+    "DebugSnapshotBaseStructuredData_t": "uintptr_t",
+}
+
+
+def _bind_scalar_alias(comment: str | None, cpp_ty: str) -> int | None:
+    """FNV-1a of a curated scalar alias named by the FIELD comment, else None.
+
+    Returns None when the comment is unknown or its annotated wire type drifts
+    from the observed field type (drift is counted by the caller).
+    """
+    if not comment:
+        return None
+    want = SCHEMA_SCALAR_ALIAS_TYPES.get(comment)
+    if want is None or want != cpp_ty:
+        return None
+    return fnv1a_32(comment)
+
+
+def _bind_field_enum(comment: str | None, cpp_ty: str) -> str | None:
     """Map a FIELD trailing-comment type to a dota::schema_enum FQN.
 
     Only 32-bit scalar fields bind (generated schema enums normalize to
@@ -5855,7 +5922,14 @@ def write_schema_fields_header(
     field_comment_hints: dict[str, Counter] = {}
     # Opaque BLOB fields without a scalar mapping: name -> {size -> count}.
     blob_size_by_name: dict[str, dict[int, int]] = {}
+    # Dump-annotated type per BLOB name (e.g. CUtlVector< ... >), used to
+    # classify overlays as vector/string/KV instead of raw bytes only.
+    blob_comment_by_name: dict[str, Counter] = {}
+    # Fixed inline arrays: name -> {(tier, element, count): occurrences}.
+    field_array_candidates: dict[str, dict[tuple[int, str, int], int]] = {}
+    field_array_first_seen: dict[str, int] = {}
     order_seq = 0
+    array_seq = 0
 
     for root in roots:
         struct_files = sorted(
@@ -5903,26 +5977,68 @@ def write_schema_fields_header(
             # registry, otherwise generated getters would emit a bare FNV
             # literal with no compile-time verification.
             for m in re.finditer(
-                r"\bFIELD_BLOB\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*,\s*(\d+)\s*\)",
+                r"\bFIELD_BLOB\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*,\s*(\d+)\s*\)"
+                r"\s*;\s*(?://\s*(.*))?$",
                 txt,
+                re.M,
             ):
+                if m.group(3):
+                    blob_comment_by_name.setdefault(m.group(1), Counter())[
+                        m.group(3).strip()
+                    ] += 1
                 cpp_ty = BLOB_CPP_TYPE_BY_SIZE.get(int(m.group(2)))
                 if not cpp_ty:
                     CODEGEN_STATS[f"skip_registry_blob_size:{m.group(2)}"] += 1
                     blob_sizes = blob_size_by_name.setdefault(m.group(1), {})
-                    blob_sizes[int(m.group(2))] = (
-                        blob_sizes.get(int(m.group(2)), 0) + 1
-                    )
+                    blob_sizes[int(m.group(2))] = blob_sizes.get(int(m.group(2)), 0) + 1
                     continue
                 _record_field(m.group(1), cpp_ty)
 
-            for _ in re.finditer(
-                r"\bFIELD_ARRAY\s*\(\s*[A-Za-z_][A-Za-z0-9_]*\s*,",
+            # Fixed inline arrays: typed as their own registry so indexed and
+            # span reads never collide with scalar Field<Id>() accessors.
+            for m in re.finditer(
+                r"\bFIELD_ARRAY\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*,\s*([^,]+?)\s*,"
+                r"\s*(\d+)\s*\)\s*;\s*(?://\s*(.*))?$",
                 txt,
+                re.M,
             ):
-                CODEGEN_STATS["skip_registry_field_array"] += 1
+                fname = m.group(1)
+                raw_elem = m.group(2).strip()
+                count = int(m.group(3))
+                elem = FIELD_ARRAY_ELEMENT_TYPES.get(raw_elem)
+                if elem is None or count <= 0:
+                    CODEGEN_STATS[f"skip_registry_field_array_elem:{raw_elem}"] += 1
+                    continue
+                key = (tier, elem, count)
+                counts = field_array_candidates.setdefault(fname, {})
+                counts[key] = counts.get(key, 0) + 1
+                if fname not in field_array_first_seen:
+                    field_array_first_seen[fname] = array_seq
+                    array_seq += 1
+
+    array_resolved: list[tuple[str, str, int, int]] = []
+    used_array_names: set[str] = set()
+    for fname in sorted(field_array_candidates):
+        counts = field_array_candidates[fname]
+        min_tier = min(t for (t, _, _) in counts)
+        choices = [
+            (cnt, -field_array_first_seen[fname], elem, count)
+            for (t, elem, count), cnt in counts.items()
+            if t == min_tier
+        ]
+        choices.sort(reverse=True)
+        _, _, elem, count = choices[0]
+        base = schema_field_ident(fname)
+        ident = base
+        suffix = 2
+        while ident in used_array_names:
+            ident = f"{base}_{suffix}"
+            suffix += 1
+        used_array_names.add(ident)
+        array_resolved.append((ident, elem, count, fnv1a_32(fname)))
 
     resolved: list[tuple[str, int, str, str, str | None]] = []
+    alias_bound: list[tuple[str, int, str]] = []  # (ident, alias hash, alias name)
     used_enum_names: set[str] = set()
     for fname in sorted(field_candidates):
         counts = field_candidates[fname]
@@ -5942,9 +6058,16 @@ def write_schema_fields_header(
         if hints := field_comment_hints.get(fname):
             comment = hints.most_common(1)[0][0]
         fqn = _bind_field_enum(comment, chosen_ty)
+        alias_hash = None
         if fqn is not None:
             CODEGEN_STATS["field_enum_linked"] += 1
+        elif (alias_hash := _bind_scalar_alias(comment, chosen_ty)) is not None:
+            CODEGEN_STATS["field_scalar_alias_linked"] += 1
+            alias_bound.append((enum_ident, alias_hash, comment))
         elif comment is not None and _looks_like_enum_alias(comment, chosen_ty):
+            if comment in SCHEMA_SCALAR_ALIAS_TYPES:
+                # Curated alias, but the dump changed its wire width: loud.
+                CODEGEN_STATS[f"field_alias_type_mismatch:{comment}"] += 1
             CODEGEN_STATS["field_enum_unlinked"] += 1
         resolved.append((enum_ident, fnv1a_32(fname), chosen_ty, fname, fqn))
 
@@ -6009,6 +6132,21 @@ def write_schema_fields_header(
             f"static constexpr bool kKnown = true; "
             f"static constexpr bool kIsEnum = {is_enum}; }};"
         )
+    if alias_bound:
+        lines.extend(
+            [
+                "",
+                "// Engine aliases that look like enums (`*_t`) but are scalar",
+                "// typedefs: identity only, never a schema_enum cast. kAliasHash is",
+                "// FNV-1a 32 of the dump spelling (e.g. GameTime_t).",
+            ]
+        )
+        for ident, ahash, aname in alias_bound:
+            lines.append(
+                f"template <> struct FieldAliasTrait<FieldId::{ident}> {{ "
+                f"static constexpr Hash32 kAliasHash = 0x{ahash:08X}u; "
+                f"static constexpr bool kIsScalarAlias = true; }}; // {aname}"
+            )
     lines.extend(["", "} // namespace dota::schema", ""])
 
     # Opaque fixed-size fields without a scalar FieldTrait: typed hash
@@ -6041,11 +6179,261 @@ def write_schema_fields_header(
     (out_dir / "schema_fields.gen.hpp").write_text("\n".join(lines), encoding="utf-8")
     write_script_surface(out_dir, {ident for ident, _, _, _, _ in resolved})
     write_blob_surface(out_dir, blob_size_by_name)
+    write_schema_arrays_header(out_dir, array_resolved)
+    write_schema_blobs_header(
+        out_dir,
+        blob_size_by_name,
+        blob_comment_by_name,
+        {ident for ident, _, _, _, _ in resolved},
+    )
+    write_schema_strings_header(
+        out_dir,
+        array_resolved,
+        resolved,
+        field_comment_hints,
+        blob_size_by_name,
+        blob_comment_by_name,
+    )
     bound: dict[str, list[str]] = {}
     for _, _, _, fname, fqn in resolved:
         if fqn is not None:
             bound.setdefault(fqn, []).append(fname)
     return len(resolved), bound
+
+
+FIELD_ARRAY_ELEMENT_SIZES: dict[str, int] = {
+    "bool": 1,
+    "char": 1,
+    "int8_t": 1,
+    "uint8_t": 1,
+    "int16_t": 2,
+    "uint16_t": 2,
+    "int32_t": 4,
+    "uint32_t": 4,
+    "int64_t": 8,
+    "uint64_t": 8,
+    "float": 4,
+    "double": 8,
+    "Vec2": 8,
+    "Vec3": 12,
+    "Vec4": 16,
+    "QAngle": 12,
+    "Color": 4,
+    "uintptr_t": 8,
+}
+
+
+def write_schema_arrays_header(
+    out_dir: Path, arrays: list[tuple[str, str, int, int]]
+) -> int:
+    """Emit FieldArrayId + FieldArrayTrait for every fixed inline array."""
+    probe = max(
+        (count * FIELD_ARRAY_ELEMENT_SIZES[elem] for _, elem, count, _ in arrays),
+        default=0,
+    )
+    probe = max(probe, FIELD_ARRAY_PROBE_FLOOR)
+    lines = [
+        "#pragma once",
+        "",
+        "// Auto-generated by tools/gen_domain_sdk.py — fixed inline FIELD_ARRAY",
+        "// registry (element type + dump count + FNV-1a 32 field hash).",
+        "// Read with CObject::ReadArrayInto / ArrayAt / ReadArray; sizes are",
+        "// pinned by static_asserts so a dump drift breaks the build.",
+        "",
+        '#include "dota/field_traits.hpp"',
+        '#include "dota/types.hpp"',
+        "#include <cstdint>",
+        "",
+        "namespace dota::schema {",
+        "",
+        "enum class FieldArrayId : uint32_t {",
+    ]
+    seen_array_hashes: dict[int, str] = {}
+    for ident, _, _, hval in arrays:
+        if hval in seen_array_hashes:
+            raise SystemExit(
+                "FieldArrayId FNV-1a collision: "
+                f"{seen_array_hashes[hval]} and {ident} share 0x{hval:08x}"
+            )
+        seen_array_hashes[hval] = ident
+        lines.append(f"    {ident} = 0x{hval:08X}u,")
+    lines.extend(
+        [
+            "};",
+            "",
+            f"inline constexpr uint32_t kFieldArrayProbeBytes = {probe}u;",
+            "",
+        ]
+    )
+    for ident, elem, count, hval in arrays:
+        stride = FIELD_ARRAY_ELEMENT_SIZES[elem]
+        is_char = "true" if elem == "char" else "false"
+        lines.append(
+            f"template <> struct FieldArrayTrait<FieldArrayId::{ident}> {{ "
+            f"using Element = {elem}; "
+            f"static constexpr uint32_t kCount = {count}; "
+            f"static constexpr uint32_t kStride = {stride}; "
+            f"static constexpr uint32_t kBytes = {count * stride}; "
+            f"static constexpr uint32_t kHash = 0x{hval:08X}u; "
+            f"static constexpr bool kKnown = true; "
+            f"static constexpr bool kIsCharArray = {is_char}; }};"
+        )
+        lines.append(
+            f"static_assert(sizeof(FieldArrayTrait<FieldArrayId::{ident}>::Element)"
+            f" == FieldArrayTrait<FieldArrayId::{ident}>::kStride);"
+        )
+    lines.extend(["", "} // namespace dota::schema", ""])
+    (out_dir / "schema_arrays.gen.hpp").write_text("\n".join(lines), encoding="utf-8")
+    CODEGEN_STATS["field_array_emitted"] = len(arrays)
+    return len(arrays)
+
+
+def _comment_head(comment: str) -> str:
+    """First token of a dump trailing comment (strips `*` and ` (size)`)."""
+    return re.split(r"[\s(<]", comment.strip(), 1)[0].rstrip("*")
+
+
+def _blob_kind(comment: str) -> str:
+    head = _comment_head(comment)
+    if head in ("CUtlVector", "CNetworkUtlVectorBase"):
+        return "UtlVector"
+    if head in STRING_COMMENT_KINDS:
+        return "String"
+    if head.startswith("KeyValues"):
+        return "KeyValues"
+    return "Opaque"
+
+
+def write_schema_blobs_header(
+    out_dir: Path,
+    blob_size_by_name: dict[str, dict[int, int]],
+    blob_comment_by_name: dict[str, Counter],
+    scalar_idents: set[str],
+) -> int:
+    """Emit BlobTrait (exact size + kind) for every opaque BLOB > 8 bytes.
+
+    Only names that also got a `dota::schema::blob::<name>` constant are
+    emitted (a name can appear as an 8-byte scalar FIELD elsewhere; that one
+    is already covered by FieldId and has no blob constant).
+    """
+    entries: list[tuple[str, int, str]] = []
+    for fname in sorted(blob_size_by_name):
+        ident = schema_field_ident(fname)
+        if ident in scalar_idents:
+            continue
+        sizes = blob_size_by_name[fname]
+        size = max(sizes, key=lambda s: sizes[s])
+        comment = ""
+        if hints := blob_comment_by_name.get(fname):
+            comment = hints.most_common(1)[0][0]
+        entries.append((ident, size, _blob_kind(comment)))
+    lines = [
+        "#pragma once",
+        "",
+        "// Auto-generated by tools/gen_domain_sdk.py — opaque FIELD_BLOB overlays.",
+        "// Every BLOB > 8 bytes gets an exact-size byte overlay (BlobBytes<Name>)",
+        "// and a coarse kind (vector / string / KeyValues / opaque) so plugins",
+        "// never hardcode a byte count. CUtlVector headers decode to",
+        "// schema::UtlVectorHeader (data pointer + counts).",
+        "",
+        '#include "dota/field_traits.hpp"',
+        '#include "dota/generated/schema_fields.gen.hpp"',
+        "#include <cstdint>",
+        "",
+        "namespace dota::schema {",
+        "",
+    ]
+    for ident, size, kind in entries:
+        lines.append(
+            f"template <> struct BlobTrait<blob::{ident}> {{ "
+            f"static constexpr uint32_t kSize = {size}; "
+            f"static constexpr bool kKnown = true; "
+            f"static constexpr BlobKind kKind = BlobKind::{kind}; }};"
+        )
+    lines.extend(["", "} // namespace dota::schema", ""])
+    (out_dir / "schema_blobs.gen.hpp").write_text("\n".join(lines), encoding="utf-8")
+    CODEGEN_STATS["blob_trait_emitted"] = len(entries)
+    return len(entries)
+
+
+def write_schema_strings_header(
+    out_dir: Path,
+    arrays: list[tuple[str, str, int, int]],
+    resolved: list[tuple[str, int, str, str, str | None]],
+    field_comment_hints: dict[str, Counter],
+    blob_size_by_name: dict[str, dict[int, int]],
+    blob_comment_by_name: dict[str, Counter],
+) -> int:
+    """Emit StringFieldTrait for inline char arrays and pointer-backed strings."""
+    entries: dict[int, tuple[str, str, int, bool, str]] = {}
+
+    def _add(hval: int, kind: str, cap: int, inline: bool, name: str) -> None:
+        if hval in entries:
+            prev = entries[hval][4]
+            if prev != name:
+                raise SystemExit(
+                    f"string-field hash collision: {prev} and {name} share 0x{hval:08x}"
+                )
+            return
+        entries[hval] = (kind, "true" if inline else "false", cap, inline, name)
+
+    for ident, elem, count, hval in arrays:
+        if elem == "char":
+            _add(hval, "CharArray", count, True, ident)
+
+    for fname in sorted(blob_size_by_name):
+        hints = blob_comment_by_name.get(fname)
+        if not hints:
+            continue
+        kind = STRING_COMMENT_KINDS.get(_comment_head(hints.most_common(1)[0][0]))
+        if kind is None:
+            continue
+        sizes = blob_size_by_name[fname]
+        _add(fnv1a_32(fname), kind, max(sizes), False, schema_field_ident(fname))
+
+    for _ident, hval, _cpp_ty, fname, _fqn in resolved:
+        hints = field_comment_hints.get(fname)
+        if not hints:
+            continue
+        kind = STRING_COMMENT_KINDS.get(_comment_head(hints.most_common(1)[0][0]))
+        if kind is None:
+            continue
+        sizes = blob_size_by_name.get(fname, {})
+        _add(hval, kind, max(sizes) if sizes else 0, False, schema_field_ident(fname))
+
+    lines = [
+        "#pragma once",
+        "",
+        "// Auto-generated by tools/gen_domain_sdk.py — engine string/KV field",
+        "// identity. Keyed by schema field hash (uint32_t), so it works for",
+        "// FieldId, FieldArrayId and blob::* names alike.",
+        "//",
+        "// Inline `char[N]` arrays (m_sz/m_isz/m_str) are readable through",
+        "// CObject::ReadStringInto / ReadStringArrayInto. Pointer-backed engine",
+        "// strings (CUtlSymbolLarge, CUtlString, KeyValues, ...) keep the",
+        "// uintptr_t fallback: StringPointer() returns the raw pointer, the",
+        "// engine-side dereference stays outside this header-only facade.",
+        "",
+        '#include "dota/field_traits.hpp"',
+        "#include <cstdint>",
+        "",
+        "namespace dota::schema {",
+        "",
+    ]
+    for hval in sorted(entries):
+        kind, inline_s, cap, _inline, name = entries[hval]
+        lines.append(
+            f"template <> struct StringFieldTrait<0x{hval:08X}u> {{ "
+            f"static constexpr bool kKnown = true; "
+            f"static constexpr StringKind kKind = StringKind::{kind}; "
+            f"static constexpr uint32_t kCapacity = {cap}; "
+            f"static constexpr uint32_t kHash = 0x{hval:08X}u; "
+            f"static constexpr bool kInline = {inline_s}; }}; // {name}"
+        )
+    lines.extend(["", "} // namespace dota::schema", ""])
+    (out_dir / "schema_strings.gen.hpp").write_text("\n".join(lines), encoding="utf-8")
+    CODEGEN_STATS["string_field_emitted"] = len(entries)
+    return len(entries)
 
 
 # Fields the static script surface reads by generated FieldId. A patch that
@@ -6132,8 +6520,7 @@ def write_blob_surface(
     ]
     if missing:
         raise SystemExit(
-            "blob surface lost schema fields after this dump: "
-            + ", ".join(missing)
+            "blob surface lost schema fields after this dump: " + ", ".join(missing)
         )
     lines = [
         "#pragma once",
@@ -6147,9 +6534,7 @@ def write_blob_surface(
     ]
     for alias, raw, size in BLOB_SURFACE_FIELDS:
         lines.append(f"// {size}B overlay struct (see CNPC::CurrentOrder).")
-        lines.append(
-            f"inline constexpr Hash32 k{alias} = schema::blob::{raw};"
-        )
+        lines.append(f"inline constexpr Hash32 k{alias} = schema::blob::{raw};")
     lines.extend(["", "} // namespace dota::blobs", ""])
     (out_dir / "blob_surface.gen.hpp").write_text("\n".join(lines), encoding="utf-8")
 
@@ -6584,7 +6969,9 @@ def write_game_database_header(
         padded = [f"ItemId::{n}" for n in names]
         padded += ["ItemId{}"] * (recipe_max_components - len(names))
         comp_expr = ", ".join(padded)
-        lines.append(f"    {{ItemId::{result_enum}, {{{comp_expr}}}, {len(names)}, 0x{mask:04X}u, {cost}u}},")
+        lines.append(
+            f"    {{ItemId::{result_enum}, {{{comp_expr}}}, {len(names)}, 0x{mask:04X}u, {cost}u}},"
+        )
     lines.extend(["}};", ""])
 
     # Emit kHeroTalents
@@ -6983,7 +7370,9 @@ def write_engine_interfaces_header(
     ):
         fp = out_dir / "engine_interfaces.gen.hpp"
         if fp.is_file():
-            print("  [engine_interfaces] WARN: no dota2dumped input, leaving existing header untouched")
+            print(
+                "  [engine_interfaces] WARN: no dota2dumped input, leaving existing header untouched"
+            )
             return 0, 0, 0
     lines = [
         "#pragma once",
@@ -7076,7 +7465,9 @@ def write_protobuf_fields_header(
     if not pb_dirs:
         fp = out_dir / "protobuf_fields.gen.hpp"
         if fp.is_file():
-            print("  [protobuf] WARN: no _protobuf input, leaving existing header untouched")
+            print(
+                "  [protobuf] WARN: no _protobuf input, leaving existing header untouched"
+            )
             return 0, 0
     lines = [
         "#pragma once",
@@ -7138,11 +7529,15 @@ def write_protobuf_fields_header(
 # ---------------------------------------------------------------------------
 
 # Exact sanitized enum names that must never be emitted, with rationale.
+#
+# Triage note (codegen increment B1): the engine net-message id enums
+# (CLC_Messages / NET_Messages / SVC_Messages / SVC_Messages_LowFrequency)
+# were previously denied as "no gameplay use". They are now emitted because
+# Net_InterceptPacket / Net_SpoofRecvPacket expose the raw packet stream, so
+# plugins need the typed message ids to decode it. They still never
+# auto-alias into dota::Enum, so engine naming cannot leak into gameplay code.
+# The rows below stay denied with an explicit reason.
 SCHEMA_ENUM_DENY_EXACT: dict[str, str] = {
-    "CLC_Messages": "engine net message ids, no gameplay use",
-    "NET_Messages": "engine net message ids, no gameplay use",
-    "SVC_Messages": "engine net message ids, no gameplay use",
-    "SVC_Messages_LowFrequency": "engine net message ids, no gameplay use",
     "PulseTestEnumColor_t": "pulse test fixture, no gameplay meaning",
     "PulseTestEnumFlags_t": "pulse test fixture, no gameplay meaning",
     "PulseTestEnumFlagsAlt_t": "pulse test fixture, no gameplay meaning",
@@ -7153,7 +7548,7 @@ SCHEMA_ENUM_DENY_EXACT: dict[str, str] = {
 
 # Sanitized-name prefixes that are never emitted, with rationale.
 SCHEMA_ENUM_DENY_PREFIXES: dict[str, str] = {
-    "CMsg": "protobuf GC message ids (field tables live in protobuf_fields.gen.hpp)",
+    "CMsg": "protobuf GC message ids/values (field tables live in protobuf_fields.gen.hpp)",
     "DOTAVisualNovel": "visual-novel presentation glue, no gameplay binding",
 }
 
@@ -7218,16 +7613,22 @@ def _schema_enum_width(members: list[tuple[str, int]], original: str) -> str:
 
 
 # Normalized lookup variants for FieldId -> enum binding (strip _t,
-# E-prefix, :: separators; case-insensitive).
+# E-prefix, :: / _ separators; case-insensitive).
+#
+# Separators must normalize identically on both sides: dump comments spell
+# nested enums as `CFuncMover::Move_t` while sanitized emission names them
+# `CFuncMover_Move_t`. Removing every non-alphanumeric character makes the
+# two spellings collide by construction (and keeps plain names stable).
 def _schema_enum_norm_variants(name: str) -> list[str]:
-    base = name.replace("::", "").lower()
+    raw = name.replace("::", "_").lower()
+    base = re.sub(r"[^a-z0-9]", "", raw)
     out = [base]
-    if base.endswith("_t"):
-        out.append(base[:-2])
+    if raw.endswith("_t") and base.endswith("t"):
+        out.append(base[:-1])
     if base.startswith("e") and len(base) > 2:
         out.append(base[1:])
-        if base.endswith("_t"):
-            out.append(base[1:-2])
+        if raw.endswith("_t") and base.endswith("t"):
+            out.append(base[1:-1])
     return out
 
 
@@ -7304,7 +7705,9 @@ def write_schema_enums(out_dir: Path, repo_root: Path) -> dict[str, int]:
     for mod, enums in per_module.items():
         seen_names: set[str] = set()
         for emit_name, _, _ in enums:
-            assert emit_name not in seen_names, f"duplicate schema enum {mod}::{emit_name}"
+            assert emit_name not in seen_names, (
+                f"duplicate schema enum {mod}::{emit_name}"
+            )
             seen_names.add(emit_name)
 
     emitted = 0
@@ -7422,6 +7825,10 @@ def collect_baseline_counts(
         "schema_enum_denied": enum_stats.get("denied", 0),
         "field_enum_linked": CODEGEN_STATS.get("field_enum_linked", 0),
         "field_enum_unlinked": CODEGEN_STATS.get("field_enum_unlinked", 0),
+        "field_scalar_alias_linked": CODEGEN_STATS.get("field_scalar_alias_linked", 0),
+        "field_array_emitted": CODEGEN_STATS.get("field_array_emitted", 0),
+        "blob_trait_emitted": CODEGEN_STATS.get("blob_trait_emitted", 0),
+        "string_field_emitted": CODEGEN_STATS.get("string_field_emitted", 0),
         "special_canonical": CODEGEN_STATS.get("special_canonical", 0),
         "special_canonical_noop": CODEGEN_STATS.get("special_canonical_noop", 0),
         "special_canonical_name_skipped": CODEGEN_STATS.get(
@@ -7571,9 +7978,7 @@ def main() -> None:
             f"({hero_rich}+{hero_thin}) != class count ({len(hero_engine_names)})"
         )
 
-    counts = collect_baseline_counts(
-        disc, sch_cnt, hero_rich, hero_thin, enum_stats
-    )
+    counts = collect_baseline_counts(disc, sch_cnt, hero_rich, hero_thin, enum_stats)
     write_baseline_files(
         repo_root, counts, enum_stats.get("fqns", []), args.update_baseline
     )
@@ -7590,7 +7995,13 @@ def main() -> None:
         f"  SchemaEnums:    {enum_stats.get('emitted', 0)} emitted, "
         f"{enum_stats.get('denied', 0)} denied\n"
         f"  FieldEnumLink:  {counts['field_enum_linked']} linked, "
-        f"{counts['field_enum_unlinked']} unlinked\n"
+        f"{counts['field_enum_unlinked']} unlinked, "
+        f"{counts['field_scalar_alias_linked']} scalar-alias\n"
+        f"  FieldArrays:    {counts['field_array_emitted']} typed "
+        f"(indexed/span accessors)\n"
+        f"  BlobOverlays:   {counts['blob_trait_emitted']} traits "
+        f"(>8B byte overlays)\n"
+        f"  StringFields:   {counts['string_field_emitted']} classified\n"
         f"  New enums:      FacetId={ids_stats['facets']} "
         f"(talent_heroes={ids_stats['talent_heroes']}), "
         f"TalentSlot=8, NeutralTier={ids_stats['neutral_tiers']}, "

@@ -1353,6 +1353,25 @@ enum class CInfoChoreoLocatorShapeType_t : uint32_t {
 inline constexpr size_t kCInfoChoreoLocatorShapeType_tMemberCount = 5;
 static_assert(sizeof(CInfoChoreoLocatorShapeType_t) == sizeof(uint32_t), "CInfoChoreoLocatorShapeType_t width");
 
+enum class CLC_Messages : uint32_t {
+    clc_ClientInfo = 20,
+    clc_Move = 21,
+    clc_VoiceData = 22,
+    clc_BaselineAck = 23,
+    clc_RespondCvarValue = 25,
+    clc_LoadingProgress = 27,
+    clc_SplitPlayerConnect = 28,
+    clc_SplitPlayerDisconnect = 30,
+    clc_ServerStatus = 31,
+    clc_RequestPause = 33,
+    clc_CmdKeyValues = 34,
+    clc_RconServerDetails = 35,
+    clc_HltvReplay = 36,
+    clc_Diagnostic = 37,
+};
+inline constexpr size_t kCLC_MessagesMemberCount = 14;
+static_assert(sizeof(CLC_Messages) == sizeof(uint32_t), "CLC_Messages width");
+
 enum class CLICK_BEHAVIORS : uint32_t {
     DOTA_CLICK_BEHAVIOR_NONE = 0,
     DOTA_CLICK_BEHAVIOR_MOVE = 1,
@@ -7976,6 +7995,24 @@ enum class MoveType_t : uint32_t {
 inline constexpr size_t kMoveType_tMemberCount = 13;
 static_assert(sizeof(MoveType_t) == sizeof(uint32_t), "MoveType_t width");
 
+enum class NET_Messages : uint32_t {
+    net_NOP = 0,
+    net_Disconnect_Legacy = 1,
+    net_SplitScreenUser = 3,
+    net_Tick = 4,
+    net_StringCmd = 5,
+    net_SetConVar = 6,
+    net_SignonState = 7,
+    net_SpawnGroup_Load = 8,
+    net_SpawnGroup_ManifestUpdate = 9,
+    net_SpawnGroup_SetCreationTick = 11,
+    net_SpawnGroup_Unload = 12,
+    net_SpawnGroup_LoadCompleted = 13,
+    net_DebugOverlay = 15,
+};
+inline constexpr size_t kNET_MessagesMemberCount = 13;
+static_assert(sizeof(NET_Messages) == sizeof(uint32_t), "NET_Messages width");
+
 enum class NavAttributeDynamicType : uint32_t {
     NAV_AREA_NONE = 0,
     NAV_AREA_UNDER_WATER = 1,
@@ -8410,6 +8447,50 @@ enum class SPELL_IMMUNITY_TYPES : uint32_t {
 };
 inline constexpr size_t kSPELL_IMMUNITY_TYPESMemberCount = 6;
 static_assert(sizeof(SPELL_IMMUNITY_TYPES) == sizeof(uint32_t), "SPELL_IMMUNITY_TYPES width");
+
+enum class SVC_Messages : uint32_t {
+    svc_ServerInfo = 40,
+    svc_FlattenedSerializer = 41,
+    svc_ClassInfo = 42,
+    svc_SetPause = 43,
+    svc_CreateStringTable = 44,
+    svc_UpdateStringTable = 45,
+    svc_VoiceInit = 46,
+    svc_VoiceData = 47,
+    svc_Print = 48,
+    svc_Sounds = 49,
+    svc_SetView = 50,
+    svc_ClearAllStringTables = 51,
+    svc_CmdKeyValues = 52,
+    svc_BSPDecal = 53,
+    svc_SplitScreen = 54,
+    svc_PacketEntities = 55,
+    svc_Prefetch = 56,
+    svc_Menu = 57,
+    svc_GetCvarValue = 58,
+    svc_StopSound = 59,
+    svc_PeerList = 60,
+    svc_PacketReliable = 61,
+    svc_HLTVStatus = 62,
+    svc_ServerSteamID = 63,
+    svc_FullFrameSplit = 70,
+    svc_RconServerDetails = 71,
+    svc_UserMessage = 72,
+    svc_Broadcast_Command = 74,
+    svc_HltvFixupOperatorStatus = 75,
+    svc_UserCmds = 76,
+    svc_NextMsgPredicted = 77,
+    svc_EncryptedData = 78,
+    svc_UserCmdKeyframe = 79,
+};
+inline constexpr size_t kSVC_MessagesMemberCount = 33;
+static_assert(sizeof(SVC_Messages) == sizeof(uint32_t), "SVC_Messages width");
+
+enum class SVC_Messages_LowFrequency : uint32_t {
+    svc_dummy = 600,
+};
+inline constexpr size_t kSVC_Messages_LowFrequencyMemberCount = 1;
+static_assert(sizeof(SVC_Messages_LowFrequency) == sizeof(uint32_t), "SVC_Messages_LowFrequency width");
 
 enum class SaveRestoreTableFlags_t : uint32_t {
     FENTTABLE_NONE = 0,

@@ -176,7 +176,40 @@ void OnGameEvent(const GameEventExAbi& ev) {
 }
 ```
 
-## 8. Параллельный скоринг
+## 8. Схемные поля: enum-ы, массивы, строки, blob-оверлеи
+
+```cpp
+// Enum-поле: значение приходит как typed schema_enum (nested engine enums тоже).
+if (auto move = npc.ReadEnum<schema::FieldId::m_eMoveType>())
+  Log::Info("mover strategy");
+
+// Скалярный typedef (GameTime_t/HeroID_t/...): identity без ложного enum-каста.
+static_assert(schema::FieldAliasTrait<schema::FieldId::m_flCreateTime>::kIsScalarAlias);
+
+// Inline FIELD_ARRAY: индекс, префикс в span и владеющий SmallVec.
+float cd[15]{};
+obj.ReadArrayInto<schema::FieldArrayId::m_flGlyphCooldowns>(cd);
+if (auto one = obj.ArrayAt<schema::FieldArrayId::m_flGlyphCooldowns>(3)) { /* ... */ }
+auto all = obj.ReadArray<schema::FieldArrayId::m_flGlyphCooldowns>();
+
+// Inline char[N] строка (m_sz/m_isz/...): копия NUL-terminated, без CRT/heap.
+char name[64]{};
+obj.ReadStringInto<schema::FieldArrayId::m_iszPlayerName>(name, sizeof(name));
+
+// Указательные engine-строки (CUtlSymbolLarge/CUtlString/KeyValues): только
+// uintptr_t-указатель, дереференс остаётся на стороне движка.
+auto ptr = obj.StringPointer<schema::FieldId::m_iszPrivateVScripts>();
+
+// BLOB > 8 байт: точный размер из дампа + грубый kind.
+auto blob = obj.ReadBlob<schema::blob::m_hAuraUnits>();
+if (auto vec = obj.UtlVector<schema::blob::m_hAuraUnits>())
+  (void)vec->size;  // число элементов CUtlVector
+```
+
+Тип и число элементов каждого массива пиннятся `static_assert`, поэтому дрейф дампа
+ломает сборку, а не тихо читает мусор.
+
+## 9. Параллельный скоринг
 
 ```cpp
 fn::SmallVec<CHero, 16> enemies;
@@ -198,7 +231,7 @@ if (enemies.Size() && score[best] >= enemies[best].GetHealth())
 
 В worker-коде только чтение; `CastOn`/`Order_Submit` — после `par_for` на main.
 
-## 9. Hot reload state
+## 10. Hot reload state
 
 ```cpp
 struct FarmState {
@@ -216,7 +249,7 @@ bool OnLoad() {
 
 `HotState<T>` требует trivially copyable `T` без указателей/хуков.
 
-## 10. Безопасный OnUnload
+## 11. Безопасный OnUnload
 
 ```cpp
 void OnUnload() {
@@ -231,7 +264,7 @@ void OnUnload() {
 
 SDK сам отписывает `Hook_Subscribe`, menu-callbacks, net-перехваты и отменяет jobs по owner-token; но собственные указатели/состояния нужно обнулить.
 
-## 11. Проверка перед релизом
+## 12. Проверка перед релизом
 
 ```powershell
 just build

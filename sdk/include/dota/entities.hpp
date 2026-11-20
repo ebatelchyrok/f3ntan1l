@@ -3,7 +3,10 @@
 #include "dota/cast_types.hpp"
 #include "dota/generated/domain_ids.gen.hpp"
 #include "dota/generated/game_database.gen.hpp"
+#include "dota/generated/schema_arrays.gen.hpp"
+#include "dota/generated/schema_blobs.gen.hpp"
 #include "dota/generated/schema_fields.gen.hpp"
+#include "dota/generated/schema_strings.gen.hpp"
 #include "dota/generated/script_surface.gen.hpp"
 #include "dota/schema_proxy.hpp"
 #include "dota/units.hpp"
@@ -254,6 +257,138 @@ public:
   template <typename T>
   bool WriteClientField(schema::FieldId id, const T &val) const noexcept {
     return SetClient<T>(static_cast<Hash32>(id), val);
+  }
+
+  // ---- Fixed inline FIELD_ARRAY accessors -------------------------------
+  // Arrays live inside the owning schema object. All reads go through the
+  // existing Schema_ReadField path with the generated element stride/count;
+  // no new ABI, no heap, no shared scratch.
+
+  template <schema::FieldArrayId Id>
+  size_t
+  ReadArrayInto(std::span<typename schema::FieldArrayTrait<Id>::Element> out)
+      const noexcept {
+    using Tr = schema::FieldArrayTrait<Id>;
+    static_assert(Tr::kKnown, "unknown FieldArrayId");
+    if (out.empty() || !detail::g_Api || !detail::g_Api->Schema_ReadField)
+      return 0;
+    const uint32_t n = out.size() < Tr::kCount
+                           ? static_cast<uint32_t>(out.size())
+                           : Tr::kCount;
+    const Hash32 path[1] = {Tr::kHash};
+    if (!detail::g_Api->Schema_ReadField(h_, mod_, path, out.data(),
+                                         size_t(n) * Tr::kStride))
+      return 0;
+    return n;
+  }
+
+  template <schema::FieldArrayId Id>
+  fn::Option<typename schema::FieldArrayTrait<Id>::Element>
+  ArrayAt(uint32_t index) const noexcept {
+    using Tr = schema::FieldArrayTrait<Id>;
+    using Elem = typename Tr::Element;
+    static_assert(Tr::kKnown, "unknown FieldArrayId");
+    if (!detail::g_Api || !detail::g_Api->Schema_ReadField)
+      return {};
+    if (index >= Tr::kCount)
+      return {};
+    const size_t need = (size_t(index) + 1) * Tr::kStride;
+    if (need > schema::kFieldArrayProbeBytes)
+      return {};
+    uint8_t probe[schema::kFieldArrayProbeBytes];
+    const Hash32 path[1] = {Tr::kHash};
+    if (!detail::g_Api->Schema_ReadField(h_, mod_, path, probe, need))
+      return {};
+    Elem out{};
+    uint8_t *dst = reinterpret_cast<uint8_t *>(&out);
+    for (size_t i = 0; i < Tr::kStride; ++i)
+      dst[i] = probe[size_t(index) * Tr::kStride + i];
+    return fn::Option<Elem>{out};
+  }
+
+  template <schema::FieldArrayId Id>
+  fn::SmallVec<typename schema::FieldArrayTrait<Id>::Element,
+               schema::FieldArrayTrait<Id>::kCount>
+  ReadArray() const noexcept {
+    using Tr = schema::FieldArrayTrait<Id>;
+    using Elem = typename Tr::Element;
+    static_assert(Tr::kKnown, "unknown FieldArrayId");
+    fn::SmallVec<Elem, Tr::kCount> out;
+    Elem tmp[Tr::kCount ? Tr::kCount : 1];
+    const size_t n = ReadArrayInto<Id>(std::span<Elem>(tmp, Tr::kCount));
+    for (size_t i = 0; i < n; ++i)
+      out.Push(tmp[i]);
+    return out;
+  }
+
+  // ---- Opaque FIELD_BLOB overlays ---------------------------------------
+
+  template <uint32_t Name> schema::BlobBytes<Name> ReadBlob() const noexcept {
+    schema::BlobBytes<Name> out{};
+    if (!detail::g_Api || !detail::g_Api->Schema_ReadField)
+      return out;
+    const Hash32 path[1] = {Name};
+    detail::g_Api->Schema_ReadField(h_, mod_, path, out.data, sizeof(out.data));
+    return out;
+  }
+
+  // Decode the CUtlVector header (data pointer + counts) of a vector blob.
+  // Element bytes still live in engine memory; only the header is copied.
+  template <uint32_t Name>
+  fn::Option<schema::UtlVectorHeader> UtlVector() const noexcept {
+    static_assert(schema::BlobTrait<Name>::kKnown, "unknown BLOB name");
+    static_assert(schema::BlobTrait<Name>::kKind == schema::BlobKind::UtlVector,
+                  "BLOB is not a CUtlVector overlay");
+    auto bytes = ReadBlob<Name>();
+    static_assert(sizeof(bytes.data) >= sizeof(schema::UtlVectorHeader));
+    schema::UtlVectorHeader hdr{};
+    uint8_t *dst = reinterpret_cast<uint8_t *>(&hdr);
+    for (size_t i = 0; i < sizeof(hdr); ++i)
+      dst[i] = bytes.data[i];
+    return fn::Option<schema::UtlVectorHeader>{hdr};
+  }
+
+  // ---- String-typed fields ----------------------------------------------
+  // Inline char[N] arrays copy out NUL-terminated text (no CRT, no heap).
+  // Pointer-backed engine strings must use StringPointer<Id>() instead.
+
+  template <auto Id>
+  size_t ReadStringInto(char *out, size_t cap) const noexcept {
+    using Tr = schema::StringFieldTrait<static_cast<uint32_t>(Id)>;
+    static_assert(Tr::kKnown, "not a classified string field");
+    static_assert(Tr::kInline,
+                  "pointer-backed string: use StringPointer<Id>()");
+    if (out == nullptr || cap == 0)
+      return 0;
+    if (!detail::g_Api || !detail::g_Api->Schema_ReadField)
+      return 0;
+    char raw[Tr::kCapacity ? Tr::kCapacity : 1];
+    const Hash32 path[1] = {Tr::kHash};
+    if (!detail::g_Api->Schema_ReadField(h_, mod_, path, raw, sizeof(raw)))
+      return 0;
+    size_t len = 0;
+    while (len < sizeof(raw) && raw[len] != '\0')
+      ++len;
+    const size_t n = len < cap - 1 ? len : cap - 1;
+    for (size_t i = 0; i < n; ++i)
+      out[i] = raw[i];
+    out[n] = '\0';
+    return n;
+  }
+
+  // Raw pointer fallback for engine-interned strings (CUtlSymbolLarge,
+  // CUtlString, KeyValues, ...). For 16-byte carriers this is the first
+  // pointer word; CUtlStringToken returns its 32-bit hash in the low bytes.
+  template <auto Id> uintptr_t StringPointer() const noexcept {
+    using Tr = schema::StringFieldTrait<static_cast<uint32_t>(Id)>;
+    static_assert(Tr::kKnown, "not a classified string field");
+    static_assert(!Tr::kInline, "inline char array: use ReadStringInto()");
+    uintptr_t ptr = 0;
+    if (!detail::g_Api || !detail::g_Api->Schema_ReadField)
+      return 0;
+    const Hash32 path[1] = {Tr::kHash};
+    detail::g_Api->Schema_ReadField(h_, mod_, path, &ptr, sizeof(ptr));
+    return ptr;
   }
 
   template <typename TraitT> std::optional<TraitT> AsTrait() const noexcept {

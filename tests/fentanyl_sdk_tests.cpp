@@ -3297,6 +3297,98 @@ bool RunSuite10(const HostBindings &host,
   CHECK_NEAR(me.Read<schema::FieldId::m_flTurnRate>(), 0.85f, 1e-4f);
   CHECK_NEAR(me.TurnRate(), 0.85f, 1e-4f);
 
+  // B1 codegen: every enum-ish FIELD comment is now resolved. Nested engine
+  // enums bind to their emitted schema enum; scalar typedef aliases carry a
+  // compile-time alias hash instead of pretending to be enums.
+  static_assert(schema::FieldTrait<schema::FieldId::m_eMoveType>::kIsEnum);
+  static_assert(std::is_same_v<schema::FieldRaw<schema::FieldId::m_eMoveType>,
+                               dota::schema_enum::server::CFuncMover_Move_t>);
+  static_assert(schema::FieldTrait<schema::FieldId::m_nExitDirection>::kIsEnum);
+  static_assert(
+      schema::FieldAliasTrait<schema::FieldId::m_flCreateTime>::kIsScalarAlias);
+  static_assert(
+      schema::FieldAliasTrait<schema::FieldId::m_flCreateTime>::kAliasHash ==
+      Hash("GameTime_t"));
+  static_assert(
+      schema::FieldAliasTrait<schema::FieldId::m_iHealth>::kAliasHash == 0u);
+  static_assert(!schema::FieldTrait<schema::FieldId::m_iHealth>::kIsEnum);
+
+  // B2 codegen: fixed inline arrays + string/vector blob facades.
+  static_assert(schema::FieldArrayTrait<
+                    schema::FieldArrayId::m_flGlyphCooldowns>::kCount == 15);
+  static_assert(schema::FieldArrayTrait<
+                    schema::FieldArrayId::m_flGlyphCooldowns>::kStride == 4);
+  static_assert(schema::FieldArrayTrait<
+                schema::FieldArrayId::m_iszPlayerName>::kIsCharArray);
+  static_assert(schema::StringFieldTrait<static_cast<uint32_t>(
+                    schema::FieldArrayId::m_iszPlayerName)>::kKind ==
+                schema::StringKind::CharArray);
+  static_assert(schema::BlobTrait<schema::blob::m_hAuraUnits>::kKnown);
+  static_assert(schema::BlobTrait<schema::blob::m_hAuraUnits>::kSize == 24);
+  static_assert(schema::BlobTrait<schema::blob::m_hAuraUnits>::kKind ==
+                schema::BlobKind::UtlVector);
+
+  {
+    struct GlyphCooldowns {
+      float v[15];
+    };
+    GlyphCooldowns glyphs{};
+    for (int i = 0; i < 15; ++i)
+      glyphs.v[i] = static_cast<float>(i) * 1.5f;
+    SetSchema(host, me_raw, "m_flGlyphCooldowns", glyphs);
+
+    std::array<float, 15> span_out{};
+    CHECK(me.ReadArrayInto<schema::FieldArrayId::m_flGlyphCooldowns>(
+              span_out) == 15);
+    CHECK_NEAR(span_out[7], 10.5f, 1e-4f);
+
+    auto at3 = me.ArrayAt<schema::FieldArrayId::m_flGlyphCooldowns>(3);
+    CHECK(at3.HasValue());
+    CHECK_NEAR(at3.Value(), 4.5f, 1e-4f);
+    auto oob = me.ArrayAt<schema::FieldArrayId::m_flGlyphCooldowns>(15);
+    CHECK(!oob.HasValue());
+
+    auto own = me.ReadArray<schema::FieldArrayId::m_flGlyphCooldowns>();
+    CHECK(own.Size() == 15);
+    CHECK_NEAR(own[7], 10.5f, 1e-4f);
+
+    std::array<float, 4> prefix{};
+    CHECK(me.ReadArrayInto<schema::FieldArrayId::m_flGlyphCooldowns>(prefix) ==
+          4);
+    CHECK_NEAR(prefix[3], 4.5f, 1e-4f);
+  }
+
+  {
+    char name[128] = "Fentanyl";
+    SetSchema(host, me_raw, "m_iszPlayerName", name);
+    char out[16]{};
+    CHECK(me.ReadStringInto<schema::FieldArrayId::m_iszPlayerName>(
+              out, sizeof(out)) == 8);
+    CHECK(out[0] == 'F' && out[7] == 'l' && out[8] == '\0');
+
+    char small[4]{};
+    CHECK(me.ReadStringInto<schema::FieldArrayId::m_iszPlayerName>(
+              small, sizeof(small)) == 3);
+    CHECK(small[3] == '\0');
+  }
+
+  {
+    struct AuraUnitsBlob {
+      void *data;
+      int32_t allocation_count;
+      int32_t grow_size;
+      int32_t size;
+    };
+    AuraUnitsBlob blob{nullptr, 4, 4, 3};
+    SetSchema(host, me_raw, "m_hAuraUnits", blob);
+    const auto bytes = me.ReadBlob<schema::blob::m_hAuraUnits>();
+    CHECK(sizeof(bytes.data) == 24);
+    const auto header = me.UtlVector<schema::blob::m_hAuraUnits>();
+    CHECK(header.HasValue());
+    CHECK(header.Value().size == 3);
+    CHECK(header.Value().allocation_count == 4);
+  }
+
   // Unified dota::ctx facade
   CHECK(ctx::InGame());
   CHECK_NEAR(ctx::Time(), t, 1e-2f);
@@ -4842,7 +4934,7 @@ bool RunSuite17(const HostBindings &host,
 
 bool RunSuite27(const HostBindings &host,
                 const dota::detail::CoreApiTable *api) {
-  std::printf("[Suite 27] Typed game-event payload views (top-40)...\n");
+  std::printf("[Suite 27] Typed game-event payload views (all events)...\n");
   CHECK(api->Events_PostGameEx != nullptr);
   CHECK(api->Events_CopyGameEx != nullptr);
   host.MockReset();
@@ -5034,6 +5126,37 @@ bool RunSuite27(const HostBindings &host,
     const auto bits = hv.Damagebits();
     CHECK(bits.HasValue() && bits.Value() == 2);
     CHECK(!hv.EntindexAttacker().HasValue());
+  }
+
+  // 7. B3 codegen: every event has a typed payload view, not just the old
+  // top-40. tree_cut is intentionally outside the curated subset.
+  static_assert(events::payload::kPayloadEventCount >= 276);
+  static_assert(std::is_same_v<
+                events::payload::ViewFor<events::GameEventId::TreeCut>::Type,
+                events::payload::TreeCut::View>);
+  static_assert(events::payload::TreeCut::kKeyCount == 2);
+  static_assert(events::payload::TeamDataUpdated::kKeyCount == 0);
+  {
+    GameEventExAbi tc{};
+    tc.name = static_cast<Hash32>(events::GameEventId::TreeCut);
+    tc.value_count = 2;
+    tc.values[0].key_hash = static_cast<uint32_t>(events::GameEventKey::TreeX);
+    tc.values[0].type = static_cast<uint8_t>(events::GameEventKeyType::Float);
+    tc.values[0].f = 12.5f;
+    tc.values[1].key_hash = static_cast<uint32_t>(events::GameEventKey::TreeY);
+    tc.values[1].type = static_cast<uint8_t>(events::GameEventKeyType::Float);
+    tc.values[1].f = -4.0f;
+    api->Events_PostGameEx(&tc);
+
+    GameEventExAbi found_tree{};
+    CHECK(dota::events::FindRecent(events::GameEventId::TreeCut, &found_tree));
+    auto tv = events::payload::ViewOf<events::GameEventId::TreeCut>::From(
+        &found_tree);
+    CHECK(tv.Valid());
+    CHECK(tv.TreeX().HasValue());
+    CHECK_NEAR(tv.TreeX().Value(), 12.5f, 1e-4f);
+    CHECK(tv.TreeY().HasValue());
+    CHECK_NEAR(tv.TreeY().Value(), -4.0f, 1e-4f);
   }
 
   std::printf("[Suite 27] PASSED\n");
@@ -7502,7 +7625,6 @@ bool RunSuite21(const HostBindings &host, const dota::detail::CoreApiTable *api,
     std::printf("[Suite 21] PASSED\n");
   return ok;
 }
-
 
 bool RunSuite30(const HostBindings &host,
                 const dota::detail::CoreApiTable *api) {

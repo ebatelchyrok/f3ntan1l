@@ -14106,6 +14106,7 @@ enum class AnimParamButton_t : uint32_t;
 enum class AnimParamType_t : uint32_t;
 enum class AnimParamVectorType_t : uint32_t;
 enum class AnimationType_t : uint32_t;
+enum class CNmClothEvent_Type_t : uint32_t;
 enum class CNmEventRelevance_t : uint32_t;
 enum class CNmEventTargetEntity_t : uint32_t;
 enum class FootFallTagFoot_t : uint32_t;
@@ -14139,6 +14140,7 @@ enum class SharedMovementGait_t : int32_t;
 enum class TargetSelectorAngleMode_t : uint32_t;
 } // namespace dota::schema_enum::animationsystem
 namespace dota::schema_enum::client {
+enum class C_BaseCombatCharacter_WaterWakeMode_t : uint32_t;
 enum class StartupBehavior_t : uint32_t;
 enum class SurvivorsAttackIndicatorShape_t : uint32_t;
 } // namespace dota::schema_enum::client
@@ -14209,7 +14211,20 @@ enum class AnimLoopMode_t : int32_t;
 enum class AnimationAlgorithm_t : int32_t;
 enum class BeamType_t : uint32_t;
 enum class BreakableContentsType_t : uint32_t;
+enum class CFuncMover_FindFollowMoverStrategy_t : uint32_t;
+enum class CFuncMover_FollowConstraint_t : uint32_t;
+enum class CFuncMover_FollowEntityDirection_t : uint32_t;
+enum class CFuncMover_Move_t : uint32_t;
+enum class CFuncMover_OrientationUpdate_t : uint32_t;
+enum class CFuncMover_PathRebuildStrategy_t : uint32_t;
+enum class CFuncMover_TransitionToPathNodeAction_t : uint32_t;
+enum class CFuncRotator_Rotate_t : uint32_t;
+enum class CFuncRotator_RotationAxis_t : uint32_t;
+enum class CHeadLookParams_HeadLookPriority_t : uint32_t;
 enum class CInfoChoreoLocatorShapeType_t : uint32_t;
+enum class CLogicBranchList_LogicBranchListenerLastState_t : uint32_t;
+enum class CPathMoverEntitySpawner_TemplateChoiceStrategy_t : uint32_t;
+enum class CPhysicsProp_CrateType_t : uint32_t;
 enum class CavernCrawlItemType_t : uint32_t;
 enum class ChatIgnoreType_t : uint32_t;
 enum class ChoreoLocatorArrivalOptionFlags_t : uint32_t;
@@ -14241,6 +14256,9 @@ enum class GameActivity_t : uint32_t;
 enum class HitGroup_t : int32_t;
 enum class HoverPoseFlags_t : uint32_t;
 enum class Hull_t : uint32_t;
+enum class IChoreoServices_ChoreoState_t : uint32_t;
+enum class IChoreoServices_ScriptState_t : uint32_t;
+enum class INavObstacle_NavObstacleType_t : int32_t;
 enum class ItemFlagTypes_t : uint32_t;
 enum class ItemQuality_t : uint32_t;
 enum class MoveCollide_t : uint32_t;
@@ -14290,6 +14308,7 @@ enum class subquest_player_stat_types_t : uint32_t;
 enum class unacknowledged_item_inventory_positions_t : uint32_t;
 } // namespace dota::schema_enum::server
 namespace dota::schema_enum::shared {
+enum class CDOTA_BaseNPC_AghsFort_Watch_Tower_ExitDirection_t : uint32_t;
 enum class PulseBestOutflowRules_t : uint32_t;
 enum class PulseCursorCancelPriority_t : uint32_t;
 enum class PulseMethodCallMode_t : uint32_t;
@@ -16444,7 +16463,7 @@ template <> struct FieldTrait<FieldId::m_ConflictResponse> { using ValueType = i
 template <> struct FieldTrait<FieldId::m_ConstantColor> { using ValueType = Color; using Raw = Color; static constexpr Hash32 kHash = 0x9FC64C18u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_ConstantNormal> { using ValueType = WorldPos; using Raw = WorldPos; static constexpr Hash32 kHash = 0x7C056212u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_ControlPoint> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xD5EDF730u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
-template <> struct FieldTrait<FieldId::m_CrateType> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x5B05CA48u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
+template <> struct FieldTrait<FieldId::m_CrateType> { using ValueType = int32_t; using Raw = dota::schema_enum::server::CPhysicsProp_CrateType_t; static constexpr Hash32 kHash = 0x5B05CA48u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
 template <> struct FieldTrait<FieldId::m_CurrentLane> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x7395D370u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_CustomHealthLabelColor> { using ValueType = Color; using Raw = Color; static constexpr Hash32 kHash = 0xC5BC500Du; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_CustomHealthbarColor> { using ValueType = Color; using Raw = Color; static constexpr Hash32 kHash = 0x7BCC72BCu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
@@ -16579,7 +16598,7 @@ template <> struct FieldTrait<FieldId::m_LightZeroDist4> { using ValueType = flo
 template <> struct FieldTrait<FieldId::m_LinksTouchingSomething> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xE627DDE1u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_LiteralColor> { using ValueType = Color; using Raw = Color; static constexpr Hash32 kHash = 0x75AE86ABu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_LocalAttachmentOffsetName> { using ValueType = uintptr_t; using Raw = uintptr_t; static constexpr Hash32 kHash = 0x34391DC1u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
-template <> struct FieldTrait<FieldId::m_LookPriority> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x3B9114BAu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
+template <> struct FieldTrait<FieldId::m_LookPriority> { using ValueType = int32_t; using Raw = dota::schema_enum::server::CHeadLookParams_HeadLookPriority_t; static constexpr Hash32 kHash = 0x3B9114BAu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
 template <> struct FieldTrait<FieldId::m_MainSoundscapeName> { using ValueType = uintptr_t; using Raw = uintptr_t; static constexpr Hash32 kHash = 0x72404420u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_MapDefaultWeatherEffect> { using ValueType = uintptr_t; using Raw = uintptr_t; static constexpr Hash32 kHash = 0x003CCE8Fu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_Master> { using ValueType = uintptr_t; using Raw = uintptr_t; static constexpr Hash32 kHash = 0x392E77B3u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
@@ -19122,7 +19141,7 @@ template <> struct FieldTrait<FieldId::m_cellZ> { using ValueType = uint16_t; us
 template <> struct FieldTrait<FieldId::m_choiceChangeMethod> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x265F1E7Fu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_choiceMethod> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x4E106F5Bu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_choiceName> { using ValueType = uintptr_t; using Raw = uintptr_t; static constexpr Hash32 kHash = 0x06409935u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
-template <> struct FieldTrait<FieldId::m_choreoState> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x51730DD8u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
+template <> struct FieldTrait<FieldId::m_choreoState> { using ValueType = int32_t; using Raw = dota::schema_enum::server::IChoreoServices_ChoreoState_t; static constexpr Hash32 kHash = 0x51730DD8u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
 template <> struct FieldTrait<FieldId::m_clientOnlyEntityBehavior> { using ValueType = int32_t; using Raw = dota::schema_enum::server::PointTemplateClientOnlyEntityBehavior_t; static constexpr Hash32 kHash = 0xF26096D5u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
 template <> struct FieldTrait<FieldId::m_clipName> { using ValueType = uintptr_t; using Raw = uintptr_t; static constexpr Hash32 kHash = 0x77D84420u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_closedAngles> { using ValueType = QAngle; using Raw = QAngle; static constexpr Hash32 kHash = 0x53D26DF1u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
@@ -19202,9 +19221,9 @@ template <> struct FieldTrait<FieldId::m_eEventType> { using ValueType = int32_t
 template <> struct FieldTrait<FieldId::m_eExpireEvent> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x4155CD5Du; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eFSMShop> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x34494316u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eFSMState> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xA293E66Fu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
-template <> struct FieldTrait<FieldId::m_eFindFollowMoverStrategy> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x634FF43Eu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
-template <> struct FieldTrait<FieldId::m_eFollowConstraint> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x97B1D7F2u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
-template <> struct FieldTrait<FieldId::m_eFollowEntityDirection> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xE14C9BB7u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
+template <> struct FieldTrait<FieldId::m_eFindFollowMoverStrategy> { using ValueType = int32_t; using Raw = dota::schema_enum::server::CFuncMover_FindFollowMoverStrategy_t; static constexpr Hash32 kHash = 0x634FF43Eu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
+template <> struct FieldTrait<FieldId::m_eFollowConstraint> { using ValueType = int32_t; using Raw = dota::schema_enum::server::CFuncMover_FollowConstraint_t; static constexpr Hash32 kHash = 0x97B1D7F2u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
+template <> struct FieldTrait<FieldId::m_eFollowEntityDirection> { using ValueType = int32_t; using Raw = dota::schema_enum::server::CFuncMover_FollowEntityDirection_t; static constexpr Hash32 kHash = 0xE14C9BB7u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
 template <> struct FieldTrait<FieldId::m_eFormat> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x781850C3u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eFortuneModifier> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x8DF704ECu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eFortuneRequirement> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x626BEB2Cu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
@@ -19221,7 +19240,7 @@ template <> struct FieldTrait<FieldId::m_eHull> { using ValueType = int32_t; usi
 template <> struct FieldTrait<FieldId::m_eIndicatorShape> { using ValueType = int32_t; using Raw = dota::schema_enum::client::SurvivorsAttackIndicatorShape_t; static constexpr Hash32 kHash = 0x215E4F72u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
 template <> struct FieldTrait<FieldId::m_eKnownRoshanPhase> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xE05B838Fu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eLaneSelectionFlags> { using ValueType = uint8_t; using Raw = uint8_t; static constexpr Hash32 kHash = 0xBED40697u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
-template <> struct FieldTrait<FieldId::m_eLastState> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x9A391AC5u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
+template <> struct FieldTrait<FieldId::m_eLastState> { using ValueType = int32_t; using Raw = dota::schema_enum::server::CLogicBranchList_LogicBranchListenerLastState_t; static constexpr Hash32 kHash = 0x9A391AC5u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
 template <> struct FieldTrait<FieldId::m_eLastTarget> { using ValueType = Handle; using Raw = Handle; static constexpr Hash32 kHash = 0xB58BAA59u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eLayer> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x7D3F95E5u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eLevelFlags> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x9BFF10C1u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
@@ -19230,7 +19249,7 @@ template <> struct FieldTrait<FieldId::m_eLiveSpectatorTeam> { using ValueType =
 template <> struct FieldTrait<FieldId::m_eMaterialSource> { using ValueType = int32_t; using Raw = dota::schema_enum::server::EMonsterHunterMaterialsSource_t; static constexpr Hash32 kHash = 0xC68BC3C4u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
 template <> struct FieldTrait<FieldId::m_eMmrBoostType> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x9D874557u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eMode> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x1050A633u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
-template <> struct FieldTrait<FieldId::m_eMoveType> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xE635C185u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
+template <> struct FieldTrait<FieldId::m_eMoveType> { using ValueType = int32_t; using Raw = dota::schema_enum::server::CFuncMover_Move_t; static constexpr Hash32 kHash = 0xE635C185u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
 template <> struct FieldTrait<FieldId::m_eMovementBehavior> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x62918ED7u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eMovementCapability> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x24DF73B7u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eNetworkSetting> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xEEBF9DD2u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
@@ -19240,10 +19259,10 @@ template <> struct FieldTrait<FieldId::m_eNotificationType> { using ValueType = 
 template <> struct FieldTrait<FieldId::m_eOperation> { using ValueType = uint8_t; using Raw = uint8_t; static constexpr Hash32 kHash = 0x8FFC7DB9u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eOptionType> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xBBC409D1u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eOrientationType> { using ValueType = int32_t; using Raw = dota::schema_enum::server::TrainOrientationType_t; static constexpr Hash32 kHash = 0x468ECE0Au; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
-template <> struct FieldTrait<FieldId::m_eOrientationUpdate> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xD0D215E3u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
+template <> struct FieldTrait<FieldId::m_eOrientationUpdate> { using ValueType = int32_t; using Raw = dota::schema_enum::server::CFuncMover_OrientationUpdate_t; static constexpr Hash32 kHash = 0xD0D215E3u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
 template <> struct FieldTrait<FieldId::m_eOrigin> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xB01320E2u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eParamType> { using ValueType = uint8_t; using Raw = dota::schema_enum::animationsystem::AnimParamType_t; static constexpr Hash32 kHash = 0xF05DFDD9u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
-template <> struct FieldTrait<FieldId::m_ePathRebuildStrategy> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x89C0A69Fu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
+template <> struct FieldTrait<FieldId::m_ePathRebuildStrategy> { using ValueType = int32_t; using Raw = dota::schema_enum::server::CFuncMover_PathRebuildStrategy_t; static constexpr Hash32 kHash = 0x89C0A69Fu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
 template <> struct FieldTrait<FieldId::m_ePersonaAuthor> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x50B77B27u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_ePlayerDraftState> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xF37B47A1u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_ePlayerStatType> { using ValueType = int32_t; using Raw = dota::schema_enum::server::subquest_player_stat_types_t; static constexpr Hash32 kHash = 0x74606C5Fu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
@@ -19263,8 +19282,8 @@ template <> struct FieldTrait<FieldId::m_eRewardStyle> { using ValueType = int32
 template <> struct FieldTrait<FieldId::m_eRole> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xE4B810F0u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eRootMotionSource> { using ValueType = int32_t; using Raw = dota::schema_enum::animationsystem::OrientationWarpRootMotionSource_t; static constexpr Hash32 kHash = 0x98FEE9D7u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
 template <> struct FieldTrait<FieldId::m_eRoshanPhase> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x6361C0D2u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
-template <> struct FieldTrait<FieldId::m_eRotateType> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x4BD69967u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
-template <> struct FieldTrait<FieldId::m_eRotationAxis> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xF36480FBu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
+template <> struct FieldTrait<FieldId::m_eRotateType> { using ValueType = int32_t; using Raw = dota::schema_enum::server::CFuncRotator_Rotate_t; static constexpr Hash32 kHash = 0x4BD69967u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
+template <> struct FieldTrait<FieldId::m_eRotationAxis> { using ValueType = int32_t; using Raw = dota::schema_enum::server::CFuncRotator_RotationAxis_t; static constexpr Hash32 kHash = 0xF36480FBu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
 template <> struct FieldTrait<FieldId::m_eScoreMode> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x0E8E74B9u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eSeparationLayer> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x803BE8C1u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eShapeBehavior> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xA16C47B7u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
@@ -19281,14 +19300,14 @@ template <> struct FieldTrait<FieldId::m_eTargetWarpTimingMethod> { using ValueT
 template <> struct FieldTrait<FieldId::m_eTargeting> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x7EDAFE37u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eTeam> { using ValueType = uint8_t; using Raw = uint8_t; static constexpr Hash32 kHash = 0x7FDF21D9u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eTeamDefenseLane> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xFCD93A75u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
-template <> struct FieldTrait<FieldId::m_eTemplateChoiceStrategy> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xB04862F8u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
+template <> struct FieldTrait<FieldId::m_eTemplateChoiceStrategy> { using ValueType = int32_t; using Raw = dota::schema_enum::server::CPathMoverEntitySpawner_TemplateChoiceStrategy_t; static constexpr Hash32 kHash = 0xB04862F8u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
 template <> struct FieldTrait<FieldId::m_eTier> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xE3FD2B84u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eTimingSource> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x4D5A2DD7u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eTokenType> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x481CBE7Du; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eTormentorLocation> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xC5BA6967u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eTormentorSpawnPhase> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x4CBF59CAu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eTradeConversion> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x9718870Eu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
-template <> struct FieldTrait<FieldId::m_eTransitionedToPathNodeAction> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x6FEE6BBEu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
+template <> struct FieldTrait<FieldId::m_eTransitionedToPathNodeAction> { using ValueType = int32_t; using Raw = dota::schema_enum::server::CFuncMover_TransitionToPathNodeAction_t; static constexpr Hash32 kHash = 0x6FEE6BBEu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
 template <> struct FieldTrait<FieldId::m_eType> { using ValueType = uint8_t; using Raw = uint8_t; static constexpr Hash32 kHash = 0x21B39888u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eUpgrade> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xB4BC934Cu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_eVelocityType> { using ValueType = int32_t; using Raw = dota::schema_enum::server::TrainVelocityType_t; static constexpr Hash32 kHash = 0xA952DF0Bu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
@@ -23773,7 +23792,7 @@ template <> struct FieldTrait<FieldId::m_nEstimatedDamageUpdatedTick> { using Va
 template <> struct FieldTrait<FieldId::m_nEventNPCReplaced> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x91A5B1F6u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_nEventPlayerInfo> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xE3C1F5A2u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_nEventType> { using ValueType = int32_t; using Raw = dota::schema_enum::particles::EventTypeSelection_t; static constexpr Hash32 kHash = 0xE1F9AA93u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
-template <> struct FieldTrait<FieldId::m_nExitDirection> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x454222E6u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
+template <> struct FieldTrait<FieldId::m_nExitDirection> { using ValueType = int32_t; using Raw = dota::schema_enum::shared::CDOTA_BaseNPC_AghsFort_Watch_Tower_ExitDirection_t; static constexpr Hash32 kHash = 0x454222E6u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
 template <> struct FieldTrait<FieldId::m_nExortInstances> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x72BDCADDu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_nExortLevel> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xA5249CBFu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_nExpectedPlayers> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xC0D2E6C1u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
@@ -24294,7 +24313,7 @@ template <> struct FieldTrait<FieldId::m_nNPCState_2> { using ValueType = int32_
 template <> struct FieldTrait<FieldId::m_nNPCState_3> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x57CDE81Bu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_nNPCType> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xF7C81384u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_nNavHullIdx> { using ValueType = uint32_t; using Raw = uint32_t; static constexpr Hash32 kHash = 0x90C08DF0u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
-template <> struct FieldTrait<FieldId::m_nNavObstacleType> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x81B09A2Fu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
+template <> struct FieldTrait<FieldId::m_nNavObstacleType> { using ValueType = int32_t; using Raw = dota::schema_enum::server::INavObstacle_NavObstacleType_t; static constexpr Hash32 kHash = 0x81B09A2Fu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
 template <> struct FieldTrait<FieldId::m_nNavPosX> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x4DAF87CCu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_nNavPosY> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x4EAF895Fu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_nNearbyEnemyCreeps> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x631DB65Cu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
@@ -24979,7 +24998,7 @@ template <> struct FieldTrait<FieldId::m_nWarningFX> { using ValueType = int32_t
 template <> struct FieldTrait<FieldId::m_nWaterSpeed> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xCED804D7u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_nWaterTouch> { using ValueType = uint8_t; using Raw = uint8_t; static constexpr Hash32 kHash = 0x6FDAC663u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_nWaterType> { using ValueType = uint8_t; using Raw = uint8_t; static constexpr Hash32 kHash = 0x1053FF74u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
-template <> struct FieldTrait<FieldId::m_nWaterWakeMode> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x0C4B93EFu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
+template <> struct FieldTrait<FieldId::m_nWaterWakeMode> { using ValueType = int32_t; using Raw = dota::schema_enum::client::C_BaseCombatCharacter_WaterWakeMode_t; static constexpr Hash32 kHash = 0x0C4B93EFu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
 template <> struct FieldTrait<FieldId::m_nWaveCount> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x0F468337u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_nWeaponPoints> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xD313A11Eu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_nWearableDefIndex> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x9093116Bu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
@@ -25581,7 +25600,7 @@ template <> struct FieldTrait<FieldId::m_savedFlags> { using ValueType = int32_t
 template <> struct FieldTrait<FieldId::m_saved_effects> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x1E53C9F1u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_scriptClassName> { using ValueType = uintptr_t; using Raw = uintptr_t; static constexpr Hash32 kHash = 0x4F9B6681u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_scriptManager> { using ValueType = uint64_t; using Raw = uint64_t; static constexpr Hash32 kHash = 0xF4257D31u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
-template <> struct FieldTrait<FieldId::m_scriptState> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xE4CD331Fu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
+template <> struct FieldTrait<FieldId::m_scriptState> { using ValueType = int32_t; using Raw = dota::schema_enum::server::IChoreoServices_ScriptState_t; static constexpr Hash32 kHash = 0xE4CD331Fu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
 template <> struct FieldTrait<FieldId::m_secondaryID> { using ValueType = uint64_t; using Raw = uint64_t; static constexpr Hash32 kHash = 0x9B39DB84u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_separationDuration> { using ValueType = float; using Raw = float; static constexpr Hash32 kHash = 0x202FE0BDu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_sequenceName> { using ValueType = uintptr_t; using Raw = uintptr_t; static constexpr Hash32 kHash = 0x2B4A24CBu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
@@ -25869,7 +25888,7 @@ template <> struct FieldTrait<FieldId::m_triggerParam> { using ValueType = uint1
 template <> struct FieldTrait<FieldId::m_triggermode> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x845DF22Cu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_turnDuration> { using ValueType = float; using Raw = float; static constexpr Hash32 kHash = 0x879BD946u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_turnStartTimeOffset> { using ValueType = float; using Raw = float; static constexpr Hash32 kHash = 0x9A7910D0u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
-template <> struct FieldTrait<FieldId::m_type> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x0F04B4EDu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
+template <> struct FieldTrait<FieldId::m_type> { using ValueType = int32_t; using Raw = dota::schema_enum::animationsystem::CNmClothEvent_Type_t; static constexpr Hash32 kHash = 0x0F04B4EDu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = true; };
 template <> struct FieldTrait<FieldId::m_uChoice> { using ValueType = uint16_t; using Raw = uint16_t; static constexpr Hash32 kHash = 0x07C3192Bu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_uFoWVisibilityMask> { using ValueType = uint32_t; using Raw = uint32_t; static constexpr Hash32 kHash = 0xE3484F2Cu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_uRefCount> { using ValueType = uint16_t; using Raw = uint16_t; static constexpr Hash32 kHash = 0x07EF0FACu; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
@@ -28393,6 +28412,429 @@ template <> struct FieldTrait<FieldId::zombie_damage_reduction> { using ValueTyp
 template <> struct FieldTrait<FieldId::zombie_health> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x1C2E2706u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::zombie_interval> { using ValueType = float; using Raw = float; static constexpr Hash32 kHash = 0x3BA5B239u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::zombie_slow> { using ValueType = float; using Raw = float; static constexpr Hash32 kHash = 0xA7323BC5u; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
+
+// Engine aliases that look like enums (`*_t`) but are scalar
+// typedefs: identity only, never a schema_enum cast. kAliasHash is
+// FNV-1a 32 of the dump spelling (e.g. GameTime_t).
+template <> struct FieldAliasTrait<FieldId::apply_activity_modifier_until> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::die> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::disable_activity_modifier_until> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::fStockTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::fTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::flCooldown> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::flEndTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::flLastGameTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::flMaxAspdGameTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::flMaxDamageGameTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::flStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::flTimeSinceLastPulse> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::flwaitSound> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::last_attack_time> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::lerptime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_ActiveExplodeTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_EntryChunk> { static constexpr Hash32 kAliasHash = 0xBC20E682u; static constexpr bool kIsScalarAlias = true; }; // PulseRuntimeChunkIndex_t
+template <> struct FieldAliasTrait<FieldId::m_ExpireTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_FlyAvailableTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_ForageTimer> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_Handle> { static constexpr Hash32 kAliasHash = 0x5DC9B751u; static constexpr bool kIsScalarAlias = true; }; // ModelConfigHandle_t
+template <> struct FieldAliasTrait<FieldId::m_HitByCreepTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_HitByTowerTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_LastEnterTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_LastExitTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_LastExpTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_NextAttack> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_NextAttackTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_NextBackwardStrikeTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_NextDPSTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_NextForageTreeTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_NextPoisonStackTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_NextProcTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_NextRootTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_NextStrikeTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_PassiveExplodeTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_SpeedToggleTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_StartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_StartTransitionTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_StunTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_cachedWearablesHeroID> { static constexpr Hash32 kAliasHash = 0x102DFBD7u; static constexpr bool kIsScalarAlias = true; }; // HeroID_t
+template <> struct FieldAliasTrait<FieldId::m_cancelTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fAppliedTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fAttackPhaseEndTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fBadGlyphActiveEndTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fBadGlyphCooldown> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fBadRadarCooldown> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fBuybackCooldown> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fBuybackGoldLimit> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fChannelEnd> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fCongratulateHeroFlavorTextTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fCreationTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fCyclone_CooldownTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fDeathTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fEndTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fEquipTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fEstablishTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fExpirationTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fExpireTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fGoodGlyphActiveEndTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fGoodGlyphCooldown> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fGoodLuckFlavorTextTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fGoodRadarCooldown> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fHDispelMagic_CooldownTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fHurlBoulder_CooldownTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fLastAlertTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fLastAliveHeroHistorySnapshotTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fLastAttackTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fLastBumpTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fLastCreate> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fLastEffectsTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fLastReincarnationTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fLastSeen> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fLastSpeechTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fLastSpeedStepTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fLastStackChange> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fLastSuggestionTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fLastThink> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fLastThinkTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fLastTick> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fLastUpdateTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fModelScaleMultiplierChangeTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fMostRecentDamageTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fNextAttackTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fNextCheckDisableMotionContactsTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fNextDamageTick> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fNextSlowTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fNextSuicideTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fOrderLockDone> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fOriginalStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fPendingActionExecuteTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fPendingStateChangeTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fPlayerDraftChooseTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fPrevSampleTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fRequestedBlinkExpire> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fRequestedBlinkStart> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fRoshanKillTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fSpawnTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fStartAttackTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fStartChannelTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fStoredRuneSpawnTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fStoredRuneTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fTargetLastSeen> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fTeamfightFlavorTextTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fTimeLastHurt> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fTimeThinkerCreated> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fTorrentStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fWardExpireTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_fWindWalk_CooldownTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flAbortedPlaybackAt> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flActivatedTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flAllowResponsesEndTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flAssembledTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flAttackRegulator> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flAutoChannelCompleteTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flAwakeTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flAxeDieTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flBlinkDaggerTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flBlockedTalkTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flBoomerangDieTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flBreakAfterTimeStartTimeX> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flBreakAfterTimeStartTimeY> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flBreakAfterTimeStartTimeZ> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flBrightnessTimeStart> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flBubbleExpirationTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flBuffDieTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flBuybackCooldownTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flBuybackGoldLimitTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flCancelTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flCastStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flCenterTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flChannelEndTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flChannelStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flCreateTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flCreationTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flCreepSpawntime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flCritBashFailUntil> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flCurrentAnimTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flCursorEnterTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flDamageTick> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flDeathTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flDestroyTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flDieTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flDissolveStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flDynamicWeatherNextSwitchTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flDynamicWeatherScaleFinishedTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flEffectTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flEffectiveCaptureStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flElapsedTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flEnableTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flEndTimeMin> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flEnterTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flExpectedTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flExpireTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flFadeOutStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flFanfareTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flFierySoulDieTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flFinishedTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flFireTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flFormationStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flGGEndsAtTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flGameEndTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flGameStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flGloblLastTipSendTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flGroundDelayEndTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flHealMessageTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flHeroDeathTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flHeroPickStateTransitionTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flHitEndTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flInvisUntil> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flJumpEndTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flKillStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flKnockbackEndTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flKnockbackStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flKnownRoshanPhaseEndTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flKnownRoshanPhaseStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastActionTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastActivateTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastActive> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastActiveTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastAppliedTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastApplyTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastAttack> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastAttackAnimAdvanceTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastAttackTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastBurn> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastBuybackTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastCameraSetupTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastCaptureTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastChangeTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastChannelThinkTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastChantTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastChargeUseTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastCombatTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastCounterTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastDamageTick> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastDamageTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastDeactivateTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastDealtDamageTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastDeathTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastDebugTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastDispellTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastDispersionPulseEffectTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastDmgTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastDrumHitTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastEnemyHeroDamageTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastEnemyHeroVisibleTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastEventAnimTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastFierySoulFullStackTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastFocusFireAttackTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastGameTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastHealTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastHeroAttackTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastHit> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastHurtTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastIdleChangeTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastInWater> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastInterrupted> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastLeavingFountainToastTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastLingerDecayTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastMissileFiredTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastMoveTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastOriginChangeTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastParryTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastPhysicsInfluenceTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastPickupCheck> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastReconnectTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastRotTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastSeen> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastSmoothTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastSonicWaveCast> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastSpineTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastStackChangeTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastStackTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastStationaryTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastTargetDummyDamageTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastTeleportTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastTerrainObstructionHitTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastThinkTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastTick> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastTickTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastTimeAcceptedSpeak> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastTimeCast> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastTimeInsideRing> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLastTreeShakeTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLayerSuppressChangeTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLightStyleStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLingerUntil> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flLookTimeLast> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flManaMessageTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flMaxStackStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNavIgnoreUntilTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNext> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNextAllDraftGoldThink> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNextAttack> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNextAttackTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNextBlockTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNextConsumeChargeTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNextCreationTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNextDamageInterval> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNextHit> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNextMPSoundTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNextMoveSoundTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNextPossibleTriggerTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNextPreGameThink> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNextRandAnim> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNextReadyTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNextShardProcTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNextShockTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNextSparkTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNextSuckTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNextTeleportTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNextTimeOn> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNextXpActivationTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNotifyForceLastTimeX> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNotifyForceLastTimeY> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flNotifyForceLastTimeZ> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flObserverChaseDistanceCalcTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flPinStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flPlaceTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flPlannerStateExpiration> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flPositionUpdateTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flPreGameStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flPredictionErrorTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flPrevAnimTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flPreventDamageBeforeTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flPreventNonPlayerDamageBeforeTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flPreventNonPlayerDamageWhileHeldBeforeTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flPreviousTick> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flPreviousUpdateTickTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flPurchaseTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flQueryInhibitingActionTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flQueuedSpeechTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flReclaimTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flReflectionStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flRefresherUseTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flRenderFxStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flRespawnTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flRevealTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flRoshanPhaseEndTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flRoshanPhaseStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flRoshanRespawnPhaseEndTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flRuneTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flScaleTimeStart> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flScepterTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flSeqStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flShowPopupTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flSpawnTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flSpawnedAt> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flSpeedChangeTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flStackDieTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flStartAnimTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flStartAnisoTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flStartDamageTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flStartDrawDistanceTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flStartRecordingTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flStartScatterTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flStartingTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flStateTransitionTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flStopTalkTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flStopTalkTimeWithoutDelay> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flTargetTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flTaskReconsiderTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flTauntCooldown> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flTauntCooldown2> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flTeamDefenseStarted> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flTimeBuffer> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flTimeDuelStart> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flTimeMovementStart> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flTimeMovementStop> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flTimeOfDeath> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flTimeOfLastSaluteSent> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flTimeRotationStart> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flTimeRotationStop> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flTimeSinceLastAbilityNag> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flTimeStartFadeIn> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flTimeStartFadeOut> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flTimeStartOrientationChange> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flTimeStartedState> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flTimeTransitionOrientationCorrectionStart> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flTotalEarnedGoldEndTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flTotalEarnedGoldStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flTouchDelta> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flTransitionTimestamp> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flWagerEndTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flWallStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flWhirlDieTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_gibDespawnTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_hLerpTargetAttachment> { static constexpr Hash32 kAliasHash = 0x7F31E925u; static constexpr bool kIsScalarAlias = true; }; // AttachmentHandle_t
+template <> struct FieldAliasTrait<FieldId::m_iEndAttachment> { static constexpr Hash32 kAliasHash = 0x7F31E925u; static constexpr bool kIsScalarAlias = true; }; // AttachmentHandle_t
+template <> struct FieldAliasTrait<FieldId::m_iEyeAttachment> { static constexpr Hash32 kAliasHash = 0x7F31E925u; static constexpr bool kIsScalarAlias = true; }; // AttachmentHandle_t
+template <> struct FieldAliasTrait<FieldId::m_iHeroID> { static constexpr Hash32 kAliasHash = 0x102DFBD7u; static constexpr bool kIsScalarAlias = true; }; // HeroID_t
+template <> struct FieldAliasTrait<FieldId::m_iStartAttachment> { static constexpr Hash32 kAliasHash = 0x7F31E925u; static constexpr bool kIsScalarAlias = true; }; // AttachmentHandle_t
+template <> struct FieldAliasTrait<FieldId::m_lastUpdateTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_leftFootAttachment> { static constexpr Hash32 kAliasHash = 0x7F31E925u; static constexpr bool kIsScalarAlias = true; }; // AttachmentHandle_t
+template <> struct FieldAliasTrait<FieldId::m_nAegisHolderHeroID> { static constexpr Hash32 kAliasHash = 0x102DFBD7u; static constexpr bool kIsScalarAlias = true; }; // HeroID_t
+template <> struct FieldAliasTrait<FieldId::m_nApplierHeroID> { static constexpr Hash32 kAliasHash = 0x102DFBD7u; static constexpr bool kIsScalarAlias = true; }; // HeroID_t
+template <> struct FieldAliasTrait<FieldId::m_nAssetModifiersLastUpdatedTick> { static constexpr Hash32 kAliasHash = 0x89A0CF8Du; static constexpr bool kIsScalarAlias = true; }; // GameTick_t
+template <> struct FieldAliasTrait<FieldId::m_nAttachment> { static constexpr Hash32 kAliasHash = 0x7F31E925u; static constexpr bool kIsScalarAlias = true; }; // AttachmentHandle_t
+template <> struct FieldAliasTrait<FieldId::m_nAttachmentIndex> { static constexpr Hash32 kAliasHash = 0x7F31E925u; static constexpr bool kIsScalarAlias = true; }; // AttachmentHandle_t
+template <> struct FieldAliasTrait<FieldId::m_nCaptainInspectedHeroID> { static constexpr Hash32 kAliasHash = 0x102DFBD7u; static constexpr bool kIsScalarAlias = true; }; // HeroID_t
+template <> struct FieldAliasTrait<FieldId::m_nCopiedHeroID> { static constexpr Hash32 kAliasHash = 0x102DFBD7u; static constexpr bool kIsScalarAlias = true; }; // HeroID_t
+template <> struct FieldAliasTrait<FieldId::m_nCustomGameForceHeroSelectionId> { static constexpr Hash32 kAliasHash = 0x102DFBD7u; static constexpr bool kIsScalarAlias = true; }; // HeroID_t
+template <> struct FieldAliasTrait<FieldId::m_nDOTAHeroID> { static constexpr Hash32 kAliasHash = 0x102DFBD7u; static constexpr bool kIsScalarAlias = true; }; // HeroID_t
+template <> struct FieldAliasTrait<FieldId::m_nEditorNodeID> { static constexpr Hash32 kAliasHash = 0xAD1381DAu; static constexpr bool kIsScalarAlias = true; }; // PulseDocNodeID_t
+template <> struct FieldAliasTrait<FieldId::m_nEstimatedDamageUpdatedTick> { static constexpr Hash32 kAliasHash = 0x89A0CF8Du; static constexpr bool kIsScalarAlias = true; }; // GameTick_t
+template <> struct FieldAliasTrait<FieldId::m_nFlowNodeID> { static constexpr Hash32 kAliasHash = 0xAD1381DAu; static constexpr bool kIsScalarAlias = true; }; // PulseDocNodeID_t
+template <> struct FieldAliasTrait<FieldId::m_nHeroID> { static constexpr Hash32 kAliasHash = 0x102DFBD7u; static constexpr bool kIsScalarAlias = true; }; // HeroID_t
+template <> struct FieldAliasTrait<FieldId::m_nLastThinkTick> { static constexpr Hash32 kAliasHash = 0x89A0CF8Du; static constexpr bool kIsScalarAlias = true; }; // GameTick_t
+template <> struct FieldAliasTrait<FieldId::m_nLastTickCount> { static constexpr Hash32 kAliasHash = 0x89A0CF8Du; static constexpr bool kIsScalarAlias = true; }; // GameTick_t
+template <> struct FieldAliasTrait<FieldId::m_nLastUnitsCollectTick> { static constexpr Hash32 kAliasHash = 0x89A0CF8Du; static constexpr bool kIsScalarAlias = true; }; // GameTick_t
+template <> struct FieldAliasTrait<FieldId::m_nLastUpdatedTick> { static constexpr Hash32 kAliasHash = 0x89A0CF8Du; static constexpr bool kIsScalarAlias = true; }; // GameTick_t
+template <> struct FieldAliasTrait<FieldId::m_nMostRecentTickWeAwokeFromDormancy> { static constexpr Hash32 kAliasHash = 0x89A0CF8Du; static constexpr bool kIsScalarAlias = true; }; // GameTick_t
+template <> struct FieldAliasTrait<FieldId::m_nNearbyTreesUpdatedTick> { static constexpr Hash32 kAliasHash = 0x89A0CF8Du; static constexpr bool kIsScalarAlias = true; }; // GameTick_t
+template <> struct FieldAliasTrait<FieldId::m_nNearbyUnitsUpdatedTick> { static constexpr Hash32 kAliasHash = 0x89A0CF8Du; static constexpr bool kIsScalarAlias = true; }; // GameTick_t
+template <> struct FieldAliasTrait<FieldId::m_nNextModelScaleThink> { static constexpr Hash32 kAliasHash = 0x89A0CF8Du; static constexpr bool kIsScalarAlias = true; }; // GameTick_t
+template <> struct FieldAliasTrait<FieldId::m_nNextModifierThink> { static constexpr Hash32 kAliasHash = 0x89A0CF8Du; static constexpr bool kIsScalarAlias = true; }; // GameTick_t
+template <> struct FieldAliasTrait<FieldId::m_nNextPrimaryAttackTick> { static constexpr Hash32 kAliasHash = 0x89A0CF8Du; static constexpr bool kIsScalarAlias = true; }; // GameTick_t
+template <> struct FieldAliasTrait<FieldId::m_nNextRegenThink> { static constexpr Hash32 kAliasHash = 0x89A0CF8Du; static constexpr bool kIsScalarAlias = true; }; // GameTick_t
+template <> struct FieldAliasTrait<FieldId::m_nNextSecondaryAttackTick> { static constexpr Hash32 kAliasHash = 0x89A0CF8Du; static constexpr bool kIsScalarAlias = true; }; // GameTick_t
+template <> struct FieldAliasTrait<FieldId::m_nNextThinkTick> { static constexpr Hash32 kAliasHash = 0x89A0CF8Du; static constexpr bool kIsScalarAlias = true; }; // GameTick_t
+template <> struct FieldAliasTrait<FieldId::m_nNextUnitThink> { static constexpr Hash32 kAliasHash = 0x89A0CF8Du; static constexpr bool kIsScalarAlias = true; }; // GameTick_t
+template <> struct FieldAliasTrait<FieldId::m_nPossibleHeroSelection> { static constexpr Hash32 kAliasHash = 0x102DFBD7u; static constexpr bool kIsScalarAlias = true; }; // HeroID_t
+template <> struct FieldAliasTrait<FieldId::m_nPrevAnimUpdateTick> { static constexpr Hash32 kAliasHash = 0x89A0CF8Du; static constexpr bool kIsScalarAlias = true; }; // GameTick_t
+template <> struct FieldAliasTrait<FieldId::m_nPreviewHeroID> { static constexpr Hash32 kAliasHash = 0x102DFBD7u; static constexpr bool kIsScalarAlias = true; }; // HeroID_t
+template <> struct FieldAliasTrait<FieldId::m_nRandomedHeroID> { static constexpr Hash32 kAliasHash = 0x102DFBD7u; static constexpr bool kIsScalarAlias = true; }; // HeroID_t
+template <> struct FieldAliasTrait<FieldId::m_nScriptPathAvoidanceUpdateTick> { static constexpr Hash32 kAliasHash = 0x89A0CF8Du; static constexpr bool kIsScalarAlias = true; }; // GameTick_t
+template <> struct FieldAliasTrait<FieldId::m_nSelectedHeroID> { static constexpr Hash32 kAliasHash = 0x102DFBD7u; static constexpr bool kIsScalarAlias = true; }; // HeroID_t
+template <> struct FieldAliasTrait<FieldId::m_nTemporaryDayNightSource> { static constexpr Hash32 kAliasHash = 0x102DFBD7u; static constexpr bool kIsScalarAlias = true; }; // HeroID_t
+template <> struct FieldAliasTrait<FieldId::m_nTickDependenciesResolved> { static constexpr Hash32 kAliasHash = 0x89A0CF8Du; static constexpr bool kIsScalarAlias = true; }; // GameTick_t
+template <> struct FieldAliasTrait<FieldId::m_nTickMovementRan> { static constexpr Hash32 kAliasHash = 0x89A0CF8Du; static constexpr bool kIsScalarAlias = true; }; // GameTick_t
+template <> struct FieldAliasTrait<FieldId::m_nTickRotateRan> { static constexpr Hash32 kAliasHash = 0x89A0CF8Du; static constexpr bool kIsScalarAlias = true; }; // GameTick_t
+template <> struct FieldAliasTrait<FieldId::m_nWorldGroupID> { static constexpr Hash32 kAliasHash = 0xFD1FDCF4u; static constexpr bool kIsScalarAlias = true; }; // WorldGroupId_t
+template <> struct FieldAliasTrait<FieldId::m_nWorldGroupId> { static constexpr Hash32 kAliasHash = 0xFD1FDCF4u; static constexpr bool kIsScalarAlias = true; }; // WorldGroupId_t
+template <> struct FieldAliasTrait<FieldId::m_nextShake> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_pScepterBonus> { static constexpr Hash32 kAliasHash = 0xA32409EBu; static constexpr bool kIsScalarAlias = true; }; // DOTALevelingAbilityBonus_t
+template <> struct FieldAliasTrait<FieldId::m_pShardBonus> { static constexpr Hash32 kAliasHash = 0xA32409EBu; static constexpr bool kIsScalarAlias = true; }; // DOTALevelingAbilityBonus_t
+template <> struct FieldAliasTrait<FieldId::m_pSpecialAbilities> { static constexpr Hash32 kAliasHash = 0xB262C9BBu; static constexpr bool kIsScalarAlias = true; }; // DOTASpecialAbility_t
+template <> struct FieldAliasTrait<FieldId::m_pSpecialBonuses> { static constexpr Hash32 kAliasHash = 0x0ED71B44u; static constexpr bool kIsScalarAlias = true; }; // DOTASpecialAbilityBonus_t
+template <> struct FieldAliasTrait<FieldId::m_pStructuredData> { static constexpr Hash32 kAliasHash = 0x9D2FD851u; static constexpr bool kIsScalarAlias = true; }; // DebugSnapshotBaseStructuredData_t
+template <> struct FieldAliasTrait<FieldId::m_prevRegenChangeTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_rightFootAttachment> { static constexpr Hash32 kAliasHash = 0x7F31E925u; static constexpr bool kIsScalarAlias = true; }; // AttachmentHandle_t
+template <> struct FieldAliasTrait<FieldId::m_rtLastTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_startDecayTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_startTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_stopTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_timeLastDamage> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_timeLastGoldBagSpawn> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_timeLastTick> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_timestamp> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_unHeroID> { static constexpr Hash32 kAliasHash = 0x102DFBD7u; static constexpr bool kIsScalarAlias = true; }; // HeroID_t
+template <> struct FieldAliasTrait<FieldId::m_worldGroupId> { static constexpr Hash32 kAliasHash = 0xFD1FDCF4u; static constexpr bool kIsScalarAlias = true; }; // WorldGroupId_t
+template <> struct FieldAliasTrait<FieldId::nHeroID> { static constexpr Hash32 kAliasHash = 0x102DFBD7u; static constexpr bool kIsScalarAlias = true; }; // HeroID_t
+template <> struct FieldAliasTrait<FieldId::nRedirectTick> { static constexpr Hash32 kAliasHash = 0x89A0CF8Du; static constexpr bool kIsScalarAlias = true; }; // GameTick_t
+template <> struct FieldAliasTrait<FieldId::nRequiredHero> { static constexpr Hash32 kAliasHash = 0x102DFBD7u; static constexpr bool kIsScalarAlias = true; }; // HeroID_t
+template <> struct FieldAliasTrait<FieldId::nTick> { static constexpr Hash32 kAliasHash = 0x89A0CF8Du; static constexpr bool kIsScalarAlias = true; }; // GameTick_t
+template <> struct FieldAliasTrait<FieldId::nVictimHeroID> { static constexpr Hash32 kAliasHash = 0x102DFBD7u; static constexpr bool kIsScalarAlias = true; }; // HeroID_t
 
 } // namespace dota::schema
 

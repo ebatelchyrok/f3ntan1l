@@ -410,6 +410,7 @@ dota::schema_enum::server::CFuncRotator_Rotate_t
 dota::schema_enum::server::CFuncRotator_RotationAxis_t
 dota::schema_enum::server::CHeadLookParams_HeadLookPriority_t
 dota::schema_enum::server::CInfoChoreoLocatorShapeType_t
+dota::schema_enum::server::CLC_Messages
 dota::schema_enum::server::CLICK_BEHAVIORS
 dota::schema_enum::server::CLogicBranchList_LogicBranchListenerLastState_t
 dota::schema_enum::server::CPathMoverEntitySpawner_TemplateChoiceStrategy_t
@@ -706,6 +707,7 @@ dota::schema_enum::server::ModifyDamageReturn_t
 dota::schema_enum::server::MoveCollide_t
 dota::schema_enum::server::MoveLinearAuthoredPos_t
 dota::schema_enum::server::MoveType_t
+dota::schema_enum::server::NET_Messages
 dota::schema_enum::server::NavAttributeDynamicType
 dota::schema_enum::server::NavAttributeEnum
 dota::schema_enum::server::NavDirType
@@ -742,6 +744,8 @@ dota::schema_enum::server::RequestPause_t
 dota::schema_enum::server::RumbleEffect_t
 dota::schema_enum::server::SPELL_DISPELLABLE_TYPES
 dota::schema_enum::server::SPELL_IMMUNITY_TYPES
+dota::schema_enum::server::SVC_Messages
+dota::schema_enum::server::SVC_Messages_LowFrequency
 dota::schema_enum::server::SaveRestoreTableFlags_t
 dota::schema_enum::server::SceneOnPlayerDeath_t
 dota::schema_enum::server::ScoutState_t

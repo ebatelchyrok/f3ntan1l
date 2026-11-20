@@ -5,8 +5,10 @@ Compares tools/codegen_last_run.json (written by every
 tools/gen_domain_sdk.py run) against tools/codegen_baseline.json:
 
 * lower-bound keys (counts that must not shrink): schema_enum_emitted,
-  field_enum_linked, special_canonical, special_deprecated_alias,
-  special_keys_total, schema_fields_total, hero_rich. Any drop fails.
+  field_enum_linked, field_scalar_alias_linked, field_array_emitted,
+  blob_trait_emitted, string_field_emitted, special_canonical,
+  special_deprecated_alias, special_keys_total, schema_fields_total,
+  hero_rich. Any drop fails.
 * report-only keys: schema_enum_denied, field_enum_unlinked,
   special_canonical_noop/name_skipped, hero_thin.
 
@@ -34,6 +36,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 LOWER_KEYS: tuple[str, ...] = (
     "schema_enum_emitted",
     "field_enum_linked",
+    "field_scalar_alias_linked",
+    "field_array_emitted",
+    "blob_trait_emitted",
+    "string_field_emitted",
     "special_canonical",
     "special_deprecated_alias",
     "special_keys_total",

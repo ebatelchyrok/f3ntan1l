@@ -22,7 +22,7 @@ dota::schema_enum::animationsystem::BlendKeyType  # engine module enum, no Field
 dota::schema_enum::animationsystem::BoneMaskBlendSpace  # engine module enum, no FieldId bound yet
 dota::schema_enum::animationsystem::BoneTransformSpace_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::animationsystem::CAnimationGraphVisualizerPrimitiveType  # engine module enum, no FieldId bound yet
-dota::schema_enum::animationsystem::CNmClothEvent_Type_t  # engine module enum, no FieldId bound yet
+dota::schema_enum::animationsystem::CNmClothEvent_Type_t  # bound by 1 FieldIds (m_type)
 dota::schema_enum::animationsystem::CNmCurrentSyncEventNode_InfoType_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::animationsystem::CNmEventRelevance_t  # bound by 1 FieldIds (m_relevance)
 dota::schema_enum::animationsystem::CNmEventTargetEntity_t  # bound by 1 FieldIds (m_target)
@@ -149,7 +149,7 @@ dota::schema_enum::animationsystem::VPhysXConstraintParams_t_EnumFlags0_t  # eng
 dota::schema_enum::animationsystem::VPhysXJoint_t_Flags_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::animationsystem::VelocityMetricMode  # engine module enum, no FieldId bound yet
 dota::schema_enum::animationsystem::VertexAlbedoFormat_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::client::C_BaseCombatCharacter_WaterWakeMode_t  # engine module enum, no FieldId bound yet
+dota::schema_enum::client::C_BaseCombatCharacter_WaterWakeMode_t  # bound by 1 FieldIds (m_nWaterWakeMode)
 dota::schema_enum::client::DOTAKeybindCommand_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::client::DOTAKeybindTemplate_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::client::DOTA_WatchReplayType  # engine module enum, no FieldId bound yet
@@ -400,21 +400,22 @@ dota::schema_enum::server::BrushSolidities_e  # engine module enum, no FieldId b
 dota::schema_enum::server::CDebugOverlayCombinedTypes_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::server::CDebugOverlayFilterTextType_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::server::CDebugOverlayFilterType_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::server::CFuncMover_FindFollowMoverStrategy_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::server::CFuncMover_FollowConstraint_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::server::CFuncMover_FollowEntityDirection_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::server::CFuncMover_Move_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::server::CFuncMover_OrientationUpdate_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::server::CFuncMover_PathRebuildStrategy_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::server::CFuncMover_TransitionToPathNodeAction_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::server::CFuncRotator_Rotate_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::server::CFuncRotator_RotationAxis_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::server::CHeadLookParams_HeadLookPriority_t  # engine module enum, no FieldId bound yet
+dota::schema_enum::server::CFuncMover_FindFollowMoverStrategy_t  # bound by 1 FieldIds (m_eFindFollowMoverStrategy)
+dota::schema_enum::server::CFuncMover_FollowConstraint_t  # bound by 1 FieldIds (m_eFollowConstraint)
+dota::schema_enum::server::CFuncMover_FollowEntityDirection_t  # bound by 1 FieldIds (m_eFollowEntityDirection)
+dota::schema_enum::server::CFuncMover_Move_t  # bound by 1 FieldIds (m_eMoveType)
+dota::schema_enum::server::CFuncMover_OrientationUpdate_t  # bound by 1 FieldIds (m_eOrientationUpdate)
+dota::schema_enum::server::CFuncMover_PathRebuildStrategy_t  # bound by 1 FieldIds (m_ePathRebuildStrategy)
+dota::schema_enum::server::CFuncMover_TransitionToPathNodeAction_t  # bound by 1 FieldIds (m_eTransitionedToPathNodeAction)
+dota::schema_enum::server::CFuncRotator_Rotate_t  # bound by 1 FieldIds (m_eRotateType)
+dota::schema_enum::server::CFuncRotator_RotationAxis_t  # bound by 1 FieldIds (m_eRotationAxis)
+dota::schema_enum::server::CHeadLookParams_HeadLookPriority_t  # bound by 1 FieldIds (m_LookPriority)
 dota::schema_enum::server::CInfoChoreoLocatorShapeType_t  # bound by 1 FieldIds (m_nShapeType)
+dota::schema_enum::server::CLC_Messages  # engine module enum, no FieldId bound yet
 dota::schema_enum::server::CLICK_BEHAVIORS  # engine module enum, no FieldId bound yet
-dota::schema_enum::server::CLogicBranchList_LogicBranchListenerLastState_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::server::CPathMoverEntitySpawner_TemplateChoiceStrategy_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::server::CPhysicsProp_CrateType_t  # engine module enum, no FieldId bound yet
+dota::schema_enum::server::CLogicBranchList_LogicBranchListenerLastState_t  # bound by 1 FieldIds (m_eLastState)
+dota::schema_enum::server::CPathMoverEntitySpawner_TemplateChoiceStrategy_t  # bound by 1 FieldIds (m_eTemplateChoiceStrategy)
+dota::schema_enum::server::CPhysicsProp_CrateType_t  # bound by 1 FieldIds (m_CrateType)
 dota::schema_enum::server::CRR_Response_ResponseEnum_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::server::CanPlaySequence_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::server::CavernCrawlChallengeType_t  # engine module enum, no FieldId bound yet
@@ -687,9 +688,9 @@ dota::schema_enum::server::HierarchyType_t  # engine module enum, no FieldId bou
 dota::schema_enum::server::HitGroup_t  # bound by 9 FieldIds (m_iHitGroupId, m_nDestructiblePartInitialStateDestructed0, m_nDestructiblePartInitialStateDestructed1, m_nDestructiblePartInitialStateDestructed2, m_nDestructiblePartInitialStateDestructed3 +4 more)
 dota::schema_enum::server::HoverPoseFlags_t  # bound by 1 FieldIds (m_nHoverPoseFlags)
 dota::schema_enum::server::Hull_t  # bound by 1 FieldIds (m_eHull)
-dota::schema_enum::server::IChoreoServices_ChoreoState_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::server::IChoreoServices_ScriptState_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::server::INavObstacle_NavObstacleType_t  # engine module enum, no FieldId bound yet
+dota::schema_enum::server::IChoreoServices_ChoreoState_t  # bound by 1 FieldIds (m_choreoState)
+dota::schema_enum::server::IChoreoServices_ScriptState_t  # bound by 1 FieldIds (m_scriptState)
+dota::schema_enum::server::INavObstacle_NavObstacleType_t  # bound by 1 FieldIds (m_nNavObstacleType)
 dota::schema_enum::server::INextBotBody_PostureType  # engine module enum, no FieldId bound yet
 dota::schema_enum::server::InputBitMask_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::server::ItemFlagTypes_t  # bound by 1 FieldIds (m_iFlags)
@@ -707,6 +708,7 @@ dota::schema_enum::server::ModifyDamageReturn_t  # engine module enum, no FieldI
 dota::schema_enum::server::MoveCollide_t  # bound by 1 FieldIds (m_MoveCollide)
 dota::schema_enum::server::MoveLinearAuthoredPos_t  # bound by 1 FieldIds (m_authoredPosition)
 dota::schema_enum::server::MoveType_t  # bound by 4 FieldIds (m_MoveType, m_MoveTypeOverride, m_nActualMoveType, m_nPreviouslySetMoveType)
+dota::schema_enum::server::NET_Messages  # engine module enum, no FieldId bound yet
 dota::schema_enum::server::NavAttributeDynamicType  # engine module enum, no FieldId bound yet
 dota::schema_enum::server::NavAttributeEnum  # engine module enum, no FieldId bound yet
 dota::schema_enum::server::NavDirType  # engine module enum, no FieldId bound yet
@@ -743,6 +745,8 @@ dota::schema_enum::server::RequestPause_t  # engine module enum, no FieldId boun
 dota::schema_enum::server::RumbleEffect_t  # bound by 1 FieldIds (m_iRumbleEffect)
 dota::schema_enum::server::SPELL_DISPELLABLE_TYPES  # engine module enum, no FieldId bound yet
 dota::schema_enum::server::SPELL_IMMUNITY_TYPES  # engine module enum, no FieldId bound yet
+dota::schema_enum::server::SVC_Messages  # engine module enum, no FieldId bound yet
+dota::schema_enum::server::SVC_Messages_LowFrequency  # engine module enum, no FieldId bound yet
 dota::schema_enum::server::SaveRestoreTableFlags_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::server::SceneOnPlayerDeath_t  # bound by 1 FieldIds (m_iPlayerDeathBehavior)
 dota::schema_enum::server::ScoutState_t  # bound by 1 FieldIds (m_nScoutState)
@@ -800,7 +804,7 @@ dota::schema_enum::server::subquest_player_stat_types_t  # bound by 1 FieldIds (
 dota::schema_enum::server::subquest_text_replace_values_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::server::unacknowledged_item_inventory_positions_t  # bound by 1 FieldIds (m_eAckPos)
 dota::schema_enum::server::vote_create_failed_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::shared::CDOTA_BaseNPC_AghsFort_Watch_Tower_ExitDirection_t  # engine module enum, no FieldId bound yet
+dota::schema_enum::shared::CDOTA_BaseNPC_AghsFort_Watch_Tower_ExitDirection_t  # bound by 1 FieldIds (m_nExitDirection)
 dota::schema_enum::shared::PulseBestOutflowRules_t  # bound by 1 FieldIds (m_nCheckType)
 dota::schema_enum::shared::PulseCursorCancelPriority_t  # bound by 1 FieldIds (m_nDesiredKillPriority)
 dota::schema_enum::shared::PulseCursorWakePriority_t  # engine module enum, no FieldId bound yet
