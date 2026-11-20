@@ -222,6 +222,22 @@ public:
     return v.has_value() ? *v : fallback;
   }
 
+  // Enum-typed schema field read. Only enum-bound ids compile
+  // (FieldTrait<Id>::kIsEnum, see dota/field_traits.hpp); reads exactly
+  // sizeof(ValueType) wire bytes and wraps the engine enum value, so 8/16-bit
+  // engine enums keep their wire width.
+  template <schema::FieldId Id>
+  fn::Option<typename schema::FieldTrait<Id>::Raw> ReadEnum() const noexcept {
+    using Raw = typename schema::FieldTrait<Id>::Raw;
+    static_assert(schema::FieldTrait<Id>::kIsEnum,
+                  "ReadEnum requires an enum-bound FieldId");
+    using Val = typename schema::FieldTrait<Id>::ValueType;
+    auto v = Get<Val>(static_cast<Hash32>(Id));
+    if (!v.has_value())
+      return fn::Option<Raw>{};
+    return fn::Option<Raw>{static_cast<Raw>(*v)};
+  }
+
   template <schema::FieldId Id,
             typename T = typename schema::FieldTrait<Id>::ValueType>
   bool WriteClientField(const T &val) const noexcept {
@@ -440,16 +456,12 @@ public:
                                bool omit_illusions = true,
                                bool omit_dormant = true) const noexcept;
   // Value variants (defined in dota/query.hpp): fully caller-owned.
-  UnitStream<CHero, 64>
-  GetHeroesInRadiusStream(float radius,
-                          Enum::TeamType type = Enum::TeamType::Enemy,
-                          bool omit_illusions = true,
-                          bool omit_dormant = true) const noexcept;
-  UnitStream<CHero, 64>
-  GetHeroesInRadiusStream(Distance radius,
-                          Enum::TeamType type = Enum::TeamType::Enemy,
-                          bool omit_illusions = true,
-                          bool omit_dormant = true) const noexcept;
+  UnitStream<CHero, 64> GetHeroesInRadiusStream(
+      float radius, Enum::TeamType type = Enum::TeamType::Enemy,
+      bool omit_illusions = true, bool omit_dormant = true) const noexcept;
+  UnitStream<CHero, 64> GetHeroesInRadiusStream(
+      Distance radius, Enum::TeamType type = Enum::TeamType::Enemy,
+      bool omit_illusions = true, bool omit_dormant = true) const noexcept;
   [[deprecated("Use GetHeroesInRadiusInto(out, ...) or "
                "GetHeroesInRadiusStream(...): shared static buffer is racy "
                "under fn::par")]]
@@ -1446,8 +1458,7 @@ public:
   std::span<const CModifier> Modifiers() const noexcept {
     // legacy: shared static buffer, kept for source compatibility only.
     DOTA_SCRATCH_TLS std::array<CModifier, 64> s_buf{};
-    size_t n =
-        ModifiersInto(std::span<CModifier>(s_buf.data(), s_buf.size()));
+    size_t n = ModifiersInto(std::span<CModifier>(s_buf.data(), s_buf.size()));
     return {s_buf.data(), n};
   }
 
@@ -2302,10 +2313,10 @@ inline bool CAbility::CastSmart(const CNPC &target,
   return true;
 }
 
-inline size_t
-CEntity::GetHeroesInRadiusInto(std::span<CHero> out, float radius,
-                               Enum::TeamType type, bool omit_illusions,
-                               bool omit_dormant) const noexcept {
+inline size_t CEntity::GetHeroesInRadiusInto(std::span<CHero> out, float radius,
+                                             Enum::TeamType type,
+                                             bool omit_illusions,
+                                             bool omit_dormant) const noexcept {
   if (!detail::g_Api || !detail::g_Api->Heroes_InRadius || out.empty())
     return 0;
   Handle raw_buf[64]{};
@@ -2321,10 +2332,11 @@ CEntity::GetHeroesInRadiusInto(std::span<CHero> out, float radius,
   return n;
 }
 
-inline size_t
-CEntity::GetHeroesInRadiusInto(std::span<CHero> out, Distance radius,
-                               Enum::TeamType type, bool omit_illusions,
-                               bool omit_dormant) const noexcept {
+inline size_t CEntity::GetHeroesInRadiusInto(std::span<CHero> out,
+                                             Distance radius,
+                                             Enum::TeamType type,
+                                             bool omit_illusions,
+                                             bool omit_dormant) const noexcept {
   return GetHeroesInRadiusInto(out, radius.units, type, omit_illusions,
                                omit_dormant);
 }

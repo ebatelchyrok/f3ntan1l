@@ -888,7 +888,49 @@ SPECIAL_BOOL_PREFIXES: set[str] = {
 SPECIAL_FORCE_FLOAT: set[str] = set()
 
 
+# Previously generated kSpecialKinds table (hash -> rtype string), loaded from
+# the existing special_kinds.gen.hpp before codegen. infer_special_type()
+# consults it after the canonical pins, so a deliberate type survives
+# heuristic refactors: the generated table is authoritative across runs.
+_PREV_SPECIAL_KINDS: dict[int, str] = {}
+
+_PREV_KIND_TO_RTYPE: dict[str, str] = {
+    "Float": "float",
+    "Bool": "bool",
+    "Duration": "Duration",
+    "Distance": "Distance",
+    "Damage": "Damage",
+    "Mana": "Mana",
+    "Health": "Health",
+}
+
+
+def load_prev_special_kinds(out_dir: Path) -> int:
+    """Load hash->rtype from the previously generated header, if present."""
+    _PREV_SPECIAL_KINDS.clear()
+    fp = out_dir / "special_kinds.gen.hpp"
+    if not fp.is_file():
+        return 0
+    txt = fp.read_text(encoding="utf-8", errors="ignore")
+    for hval, kind in re.findall(
+        r"\{0x([0-9A-Fa-f]{8})u,\s*SpecialValueKind::(\w+)\}", txt
+    ):
+        rtype = _PREV_KIND_TO_RTYPE.get(kind)
+        if rtype:
+            _PREV_SPECIAL_KINDS.setdefault(int(hval, 16), rtype)
+    return len(_PREV_SPECIAL_KINDS)
+
+
 def infer_special_type(key_name: str) -> str:
+    # 1. Hand-curated canonical pins (CANONICAL_SPECIAL_TYPE_BY_STR).
+    pinned = CANONICAL_SPECIAL_TYPE_BY_STR.get(key_name)
+    if pinned is not None:
+        return pinned
+    # 2. Previously generated table: authoritative across runs.
+    prev = _PREV_SPECIAL_KINDS.get(fnv1a_32(key_name))
+    if prev is not None:
+        return prev
+    # 3. Naming heuristic for never-seen keys.
     s = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", key_name)
     toks = [t for t in re.split(r"[^A-Za-z0-9]+", s.lower()) if t]
     if not toks:
@@ -1181,7 +1223,244 @@ CANONICAL_SPECIAL_KEYS: list[tuple[str, str]] = [
     ("PushLength", "push_length"),
     ("DamageAbsorb", "damage_absorb"),
     ("ShieldDuration", "buff_duration"),
+    # ---- Frequency-pinned extension (top special_str by use count).
+    # Each entry reuses the already-emitted Pascal member name, so the
+    # SpecialKey enum is byte-identical; the entry only marks the key
+    # canonical and pins its value type via CANONICAL_SPECIAL_TYPE_BY_STR.
+    # Two high-frequency keys ("movespeed", "bonus_movespeed") own a _2
+    # member today (case-collision losers) and are therefore pin-only:
+    # they appear in the type map below but NOT here, so no member is
+    # ever renamed and no new _2 suffix is created.
+    ("AbilityCooldown", "AbilityCooldown"),
+    ("BonusDamage", "bonus_damage"),
+    ("BonusArmor", "bonus_armor"),
+    ("BonusAttackSpeed", "bonus_attack_speed"),
+    ("BonusHealth", "bonus_health"),
+    ("Speed", "speed"),
+    ("BonusIntellect", "bonus_intellect"),
+    ("BonusStrength", "bonus_strength"),
+    ("BonusManaRegen", "bonus_mana_regen"),
+    ("SlowDuration", "slow_duration"),
+    ("AbilityCastRange", "AbilityCastRange"),
+    ("ProjectileSpeed", "projectile_speed"),
+    ("BonusMana", "bonus_mana"),
+    ("StunDuration", "stun_duration"),
+    ("BonusAllStats", "bonus_all_stats"),
+    ("BonusAgility", "bonus_agility"),
+    ("AuraRadius", "aura_radius"),
+    ("Slow", "slow"),
+    ("BonusMovementSpeed", "bonus_movement_speed"),
+    ("DebuffDuration", "debuff_duration"),
+    ("MovementSlow", "movement_slow"),
+    ("AbilityManaCost", "AbilityManaCost"),
+    ("MovementSpeed", "movement_speed"),
+    ("ManaRegen", "mana_regen"),
+    ("VisionRadius", "vision_radius"),
+    ("AttackSpeed", "attack_speed"),
+    ("AbilityCharges", "AbilityCharges"),
+    ("TickInterval", "tick_interval"),
+    ("TickRate", "tick_rate"),
+    ("KnockbackDuration", "knockback_duration"),
+    ("Range", "range"),
+    ("NeutralChanceToCast", "neutral_chance_to_cast"),
+    ("NeutralCastAttemptCooldown", "neutral_cast_attempt_cooldown"),
+    ("SpellAmp", "spell_amp"),
+    ("HealthRegen", "health_regen"),
+    ("AbilityChargeRestoreTime", "AbilityChargeRestoreTime"),
+    ("StatusResistance", "status_resistance"),
+    ("HpRegen", "hp_regen"),
+    ("BaseDamage", "base_damage"),
+    ("KnockbackDistance", "knockback_distance"),
+    ("MaxStacks", "max_stacks"),
+    ("CastRangeBonus", "cast_range_bonus"),
+    ("ModelScale", "model_scale"),
+    ("MagicResistance", "magic_resistance"),
+    ("LingerDuration", "linger_duration"),
+    ("MaxLevel", "max_level"),
+    ("MaxCharges", "max_charges"),
+    ("MagicResist", "magic_resist"),
+    ("BonusAttackRange", "bonus_attack_range"),
+    ("Armor", "armor"),
+    ("VisionDuration", "vision_duration"),
+    ("AttackRangeBonus", "attack_range_bonus"),
+    ("MovespeedSlow", "movespeed_slow"),
+    ("Delay", "delay"),
+    ("DamagePct", "damage_pct"),
+    ("IllusionDuration", "illusion_duration"),
+    ("DamageInterval", "damage_interval"),
+    ("Evasion", "evasion"),
+    ("DamageReduction", "damage_reduction"),
+    ("FadeTime", "fade_time"),
+    ("DamageThreshold", "damage_threshold"),
+    ("MaxDistance", "max_distance"),
+    ("ImpactRadius", "impact_radius"),
+    ("BurnDuration", "burn_duration"),
+    ("MoveSpeed", "move_speed"),
+    ("CastRange", "cast_range"),
+    ("StackDuration", "stack_duration"),
+    ("ImpactDamage", "impact_damage"),
+    ("CastAnimation", "cast_animation"),
+    ("SpellLifesteal", "spell_lifesteal"),
+    ("AnimationRate", "animation_rate"),
+    ("DamageDelay", "damage_delay"),
+    ("MaxDuration", "max_duration"),
+    ("ThinkInterval", "think_interval"),
+    ("AuraHealthRegen", "aura_health_regen"),
+    ("PaintDuration", "paint_duration"),
+    ("BurnInterval", "burn_interval"),
+    ("CritMultiplier", "crit_multiplier"),
+    ("Value", "value"),
+    ("BonusSpellAmp", "bonus_spell_amp"),
+    ("ArmorReduction", "armor_reduction"),
+    ("MaxDamage", "max_damage"),
+    ("AreaOfEffect", "area_of_effect"),
+    ("TurnRate", "turn_rate"),
+    ("SilenceDuration", "silence_duration"),
+    ("AttackDamage", "attack_damage"),
+    ("DamageBonus", "damage_bonus"),
+    ("Count", "count"),
+    ("IllusionEffectiveness", "illusion_effectiveness"),
+    ("AbilityDuration", "AbilityDuration"),
+    ("AttackSlow", "attack_slow"),
+    ("HpRegenAmp", "hp_regen_amp"),
+    ("SlowPct", "slow_pct"),
+    ("Health", "health"),
+    ("SlowResistance", "slow_resistance"),
 ]
+
+# Authoritative SpecialKey value types, keyed by raw special string.
+# infer_special_type() consults this map FIRST, then the previously
+# generated kSpecialKinds table (cross-run stability), then the
+# naming heuristic. Positive task rules (damage/cooldown/range/mana/
+# health/duration/...) apply; generic-exclude tokens (pct, regen, pool,
+# tooltip, chance, count, reduction, ...) keep float, and conflicting
+# quantity tokens (e.g. damage_delay) keep the heuristic float instead
+# of a wrong strong type. Entries whose type equals the heuristic are
+# pure stability pins; the deliberate upgrades are marked UPGRADE.
+CANONICAL_SPECIAL_TYPE_BY_STR: dict[str, str] = {
+    "blink_range": "Distance",
+    "blink_range_clamp": "Distance",
+    "blink_damage_cooldown": "Duration",
+    "sheep_duration": "Duration",
+    "sheep_movement_speed": "float",
+    "mana_restore": "Mana",
+    "health_restore": "Health",
+    "laser_damage": "Damage",
+    "duration_hero": "Duration",
+    "radius_explosion": "Distance",
+    "radius": "Distance",
+    "splash_radius": "Distance",
+    "damage": "Damage",
+    "duration": "Duration",
+    "outpost_radius": "Distance",
+    "damage_per_second": "Damage",
+    "search_radius_scepter": "Distance",
+    "spark_damage": "Damage",
+    "activation_delay": "Duration",
+    "buff_duration": "Duration",
+    "attack_speed_bonus": "float",
+    "push_length": "Distance",
+    "damage_absorb": "Damage",
+    "AbilityCooldown": "Duration",
+    "bonus_damage": "Damage",
+    "bonus_armor": "float",
+    "bonus_attack_speed": "float",
+    "bonus_health": "Health",
+    "speed": "float",
+    "bonus_intellect": "float",
+    "bonus_strength": "float",
+    "bonus_mana_regen": "float",
+    "slow_duration": "Duration",
+    "AbilityCastRange": "Distance",
+    "projectile_speed": "Distance",  # UPGRADE (was heuristic float)
+    "bonus_mana": "Mana",
+    "stun_duration": "Duration",
+    "bonus_all_stats": "float",
+    "bonus_agility": "float",
+    "aura_radius": "Distance",
+    "slow": "float",
+    "bonus_movement_speed": "float",
+    "debuff_duration": "Duration",
+    "movement_slow": "float",
+    "AbilityManaCost": "Mana",  # UPGRADE (was heuristic float)
+    "movement_speed": "float",
+    "mana_regen": "float",
+    "vision_radius": "Distance",
+    "attack_speed": "float",
+    "AbilityCharges": "float",
+    "tick_interval": "Duration",
+    "tick_rate": "float",
+    "knockback_duration": "Duration",
+    "range": "Distance",
+    "neutral_chance_to_cast": "float",
+    "neutral_cast_attempt_cooldown": "Duration",
+    "spell_amp": "float",
+    "health_regen": "float",
+    "AbilityChargeRestoreTime": "Duration",
+    "status_resistance": "float",
+    "hp_regen": "float",
+    "base_damage": "Damage",
+    "knockback_distance": "Distance",
+    "max_stacks": "float",
+    "cast_range_bonus": "Distance",
+    "model_scale": "float",
+    "magic_resistance": "float",
+    "linger_duration": "Duration",
+    "max_level": "float",
+    "max_charges": "float",
+    "movespeed": "float",
+    "magic_resist": "float",
+    "bonus_attack_range": "Distance",
+    "armor": "float",
+    "vision_duration": "Duration",
+    "attack_range_bonus": "Distance",
+    "movespeed_slow": "float",
+    "delay": "Duration",
+    "damage_pct": "float",
+    "illusion_duration": "Duration",
+    "damage_interval": "Duration",
+    "evasion": "float",
+    "damage_reduction": "float",
+    "fade_time": "Duration",
+    "damage_threshold": "float",
+    "max_distance": "Distance",
+    "impact_radius": "Distance",
+    "burn_duration": "Duration",
+    "move_speed": "float",
+    "cast_range": "Distance",
+    "stack_duration": "Duration",
+    "impact_damage": "Damage",
+    "cast_animation": "float",
+    "spell_lifesteal": "float",
+    "animation_rate": "float",
+    "damage_delay": "Duration",
+    "max_duration": "Duration",
+    "think_interval": "Duration",
+    "aura_health_regen": "float",
+    "paint_duration": "Duration",
+    "burn_interval": "Duration",
+    "crit_multiplier": "float",
+    "value": "float",
+    "bonus_spell_amp": "float",
+    "armor_reduction": "float",
+    "bonus_movespeed": "float",
+    "max_damage": "Damage",
+    "area_of_effect": "Distance",
+    "turn_rate": "float",
+    "silence_duration": "Duration",
+    "attack_damage": "Damage",
+    "damage_bonus": "Damage",
+    "count": "float",
+    "illusion_effectiveness": "float",
+    "AbilityDuration": "Duration",
+    "attack_slow": "float",
+    "hp_regen_amp": "float",
+    "slow_pct": "float",
+    "health": "Health",  # UPGRADE (was heuristic float)
+    "slow_resistance": "float",
+    "heal": "Health",  # UPGRADE (was heuristic float)
+    "mana": "Mana",  # UPGRADE (was heuristic float)
+}
 
 CANONICAL_ITEMS: list[tuple[str, str, str, str, list[tuple[str, str, str]]]] = [
     (
@@ -1767,9 +2046,23 @@ def discover_sources(
 
     seen_sp_enum: set[str] = set()
     for kname, kstr in CANONICAL_SPECIAL_KEYS:
-        res.special_keys.append((kname, kstr))
+        if kstr in res.special_str_to_enum:
+            # Same raw string already canonical (intentional same-hash
+            # aliases such as Duration/FluxDuration/TempestDuration).
+            if res.special_str_to_enum[kstr] != kname:
+                res.special_keys.append((kname, kstr))
+            else:
+                CODEGEN_STATS["special_canonical_noop"] += 1
+            seen_sp_enum.add(kname.lower())
+            continue
+        if kname.lower() in seen_sp_enum:
+            # Name taken by another raw string: keep the type pin only,
+            # never invent a positional _2 suffix or rename a member.
+            CODEGEN_STATS["special_canonical_name_skipped"] += 1
+            continue
         seen_sp_enum.add(kname.lower())
-        res.special_str_to_enum.setdefault(kstr, kname)
+        res.special_keys.append((kname, kstr))
+        res.special_str_to_enum[kstr] = kname
 
     def register_special(sp: str) -> None:
         if sp in res.special_str_to_enum:
@@ -2374,9 +2667,80 @@ def parse_dotadamage_flags(dump_dir: Path | None) -> list[tuple[str, int]]:
     return uniq
 
 
+def _read_prev_special_members(out_dir: Path) -> set[str] | None:
+    """SpecialKey member names from the previously generated header (None if absent)."""
+    fp = out_dir / "domain_ids.gen.hpp"
+    if not fp.is_file():
+        return None
+    txt = fp.read_text(encoding="utf-8", errors="ignore")
+    m = re.search(r"enum class SpecialKey\s*:\s*uint32_t\s*\{(.*?)\};", txt, re.S)
+    if not m:
+        return None
+    return set(re.findall(r"^\s*([A-Za-z_][\w]*)\s*=", m.group(1), re.M))
+
+
+def _load_loc_texts(repo_root: Path) -> dict[int, str]:
+    """Hash -> display text from the host localization table (warn+skip if absent)."""
+    fp = repo_root / "host" / "include" / "generated" / "localization.gen.hpp"
+    out: dict[int, str] = {}
+    if not fp.is_file():
+        return out
+    txt = fp.read_text(encoding="utf-8", errors="ignore")
+    for m in re.finditer(r"\{0x([0-9A-Fa-f]{8})u,\s*\"((?:[^\"\\]|\\.)*)\"\}", txt):
+        raw = m.group(2).replace('\\"', '"').replace("\\\\", "\\")
+        out.setdefault(int(m.group(1), 16), raw)
+    return out
+
+
+def _loc_doc_comment(text: str | None) -> str | None:
+    """Render `/// display - first sentence` (ASCII only, single line, <160 chars)."""
+    if not text:
+        return None
+    t = " ".join(text.split())
+    if not t or any(ord(c) >= 128 for c in t):
+        return None
+    first = re.split(r"[.!?;]\s+", t, maxsplit=1)[0].strip(" -")
+    line = first if 0 < len(first) < len(t) else t
+    if len(line) > 150:
+        line = line[:147].rstrip() + "..."
+    line = line.replace("*/", "* /")
+    return f"/// {line}" if line else None
+
+
+def _entity_doc(
+    loc: dict[int, str], kind: str, raw_name: str
+) -> str | None:
+    """Doc comment for one domain id from localization (None = fallback: bare name)."""
+    cands: list[str] = []
+    if kind == "item":
+        cands = [f"DOTA_Tooltip_Ability_{raw_name}", f"DOTA_Tooltip_ability_{raw_name}"]
+    elif kind == "ability":
+        cands = [f"DOTA_Tooltip_ability_{raw_name}", f"DOTA_Tooltip_Ability_{raw_name}"]
+    elif kind == "hero":
+        short = raw_name[len("npc_dota_hero_") :] if raw_name.startswith(
+            "npc_dota_hero_"
+        ) else raw_name
+        cands = [f"npc_dota_hero_{short}", f"npc_dota_hero_{short}:n"]
+    for cand in cands:
+        if cand in (None, ""):
+            continue
+        hit = loc.get(fnv1a_32(cand))
+        if hit:
+            return _loc_doc_comment(hit)
+    return None
+
+
 def write_domain_ids(
     out_dir: Path, disc: DiscoveryResult, dump_dir: Path | None = None
 ) -> dict[str, object]:
+    repo_root = Path(__file__).resolve().parent.parent
+    loc = _load_loc_texts(repo_root)
+    if loc:
+        print(f"  [domain_ids] localization texts: {len(loc)}")
+    else:
+        print("  [domain_ids] WARN: no localization.gen.hpp, doc comments skipped")
+    prev_special = _read_prev_special_members(out_dir)
+    new_special: list[tuple[str, str]] = []
     lines = [
         "#pragma once",
         "",
@@ -2389,30 +2753,42 @@ def write_domain_ids(
         "enum class SpecialKey : uint32_t {",
     ]
     for kname, kstr in disc.special_keys:
-        lines.append(f"    {kname} = 0x{fnv1a_32(kstr):08X}u,")
+        marker = ""
+        if prev_special is not None and kname not in prev_special:
+            marker = " // NEW: needs canonical review"
+            new_special.append((kname, kstr))
+        lines.append(f"    {kname} = 0x{fnv1a_32(kstr):08X}u,{marker}")
     lines.extend(["};", "", "enum class ItemId : uint32_t {"])
 
     seen_item_enum: set[str] = set()
     for _, enum_m, iname, _, _ in CANONICAL_ITEMS:
         seen_item_enum.add(enum_m.lower())
+        if (doc := _entity_doc(loc, "item", iname)) is not None:
+            lines.append(f"    {doc}")
         lines.append(f"    {enum_m} = 0x{fnv1a_32(iname):08X}u,")
     for cls, iname in disc.extra_items:
         ident = sanitize_ident(cls)
         if ident.lower() in seen_item_enum:
             continue
         seen_item_enum.add(ident.lower())
+        if (doc := _entity_doc(loc, "item", iname)) is not None:
+            lines.append(f"    {doc}")
         lines.append(f"    {ident} = 0x{fnv1a_32(iname):08X}u,")
     lines.extend(["};", "", "enum class AbilityId : uint32_t {"])
 
     seen_ab_enum: set[str] = set()
     for enum_m, aname in CANONICAL_ABILITIES:
         seen_ab_enum.add(enum_m.lower())
+        if (doc := _entity_doc(loc, "ability", aname)) is not None:
+            lines.append(f"    {doc}")
         lines.append(f"    {enum_m} = 0x{fnv1a_32(aname):08X}u,")
     for enum_m, aname in disc.extra_abilities:
         ident = sanitize_ident(enum_m)
         if ident.lower() in seen_ab_enum:
             continue
         seen_ab_enum.add(ident.lower())
+        if (doc := _entity_doc(loc, "ability", aname)) is not None:
+            lines.append(f"    {doc}")
         lines.append(f"    {ident} = 0x{fnv1a_32(aname):08X}u,")
     seen_ab_hashes = {fnv1a_32(a) for _, a in CANONICAL_ABILITIES} | {
         fnv1a_32(a) for _, a in disc.extra_abilities
@@ -2432,12 +2808,16 @@ def write_domain_ids(
     seen_hero_enum: set[str] = set()
     for _, enum_m, hname in CANONICAL_HEROES:
         seen_hero_enum.add(enum_m.lower())
+        if (doc := _entity_doc(loc, "hero", hname)) is not None:
+            lines.append(f"    {doc}")
         lines.append(f"    {enum_m} = 0x{fnv1a_32(hname):08X}u,")
     for cls, hname in disc.extra_heroes:
         ident = sanitize_ident(cls)
         if ident.lower() in seen_hero_enum:
             continue
         seen_hero_enum.add(ident.lower())
+        if (doc := _entity_doc(loc, "hero", hname)) is not None:
+            lines.append(f"    {doc}")
         lines.append(f"    {ident} = 0x{fnv1a_32(hname):08X}u,")
     lines.extend(["};", "", "enum class BuffId : uint32_t {"])
 
@@ -2616,6 +2996,28 @@ def write_domain_ids(
     lines.extend(["", "} // namespace dota", ""])
 
     (out_dir / "domain_ids.gen.hpp").write_text("\n".join(lines), encoding="utf-8")
+
+    # SpecialKey diff report: new members vs the previous header. New keys
+    # default to float until they get a canonical review + type pin.
+    diff_lines = [
+        "# SpecialKey diff vs previous domain_ids.gen.hpp (generated).",
+        "# Lines marked NEW need canonical review + CANONICAL_SPECIAL_TYPE_BY_STR pin.",
+        f"# previous_members={len(prev_special) if prev_special is not None else -1} "
+        f"current_members={len(disc.special_keys)} new={len(new_special)}",
+        "",
+    ]
+    if prev_special is None:
+        diff_lines.append("# no previous header: everything is new, review skipped")
+    elif not new_special:
+        diff_lines.append("# no new SpecialKey members")
+    else:
+        for kname, kstr in sorted(new_special):
+            diff_lines.append(
+                f"+{kname} = 0x{fnv1a_32(kstr):08X}u // \"{kstr}\""
+            )
+    (repo_root / "tools" / "special_key_diff.txt").write_text(
+        "\n".join(diff_lines) + "\n", encoding="utf-8"
+    )
     return {
         "facets": len(facet_names),
         "talent_heroes": talent_heroes,
@@ -2640,6 +3042,10 @@ def write_special_kinds_header(out_dir: Path, disc: DiscoveryResult) -> int:
         "Mana": "Mana",
         "Health": "Health",
     }
+    # Seed cross-run authority before infer_special_type() runs below.
+    prev_kinds = load_prev_special_kinds(out_dir)
+    if prev_kinds:
+        print(f"  [special_kinds] loaded {prev_kinds} pinned rows from previous header")
     kind_rows: dict[int, str] = {}
     for _, kstr in disc.special_keys:
         kind_rows.setdefault(
@@ -5096,6 +5502,42 @@ def _schema_struct_tier(p: Path) -> int:
     return 3
 
 
+def _cpp_scalar_norm(cpp_ty: str) -> str:
+    """Normalize a scalar C++ type for comparison with dump comment types."""
+    return re.sub(r"\d+$", "", cpp_ty.lower().removesuffix("_t"))
+
+
+def _looks_like_enum_alias(comment: str, cpp_ty: str) -> bool:
+    """True when a FIELD comment names a type alias that is not the scalar itself.
+
+    Engine convention is a _t-suffixed alias (DOTATeam_t, HeroID_t, ...);
+    scalar spellings (int32, float32, Vector, CUtlString, ...) return False.
+    """
+    if not re.fullmatch(r"[A-Za-z_]\w*(?:::\w+)?", comment):
+        return False
+    if _cpp_scalar_norm(comment) == _cpp_scalar_norm(cpp_ty):
+        return False
+    return comment.endswith(("_t", "_T"))
+
+
+def _bind_field_enum(
+    comment: str | None, cpp_ty: str
+) -> str | None:
+    """Map a FIELD trailing-comment type to a dota::schema_enum FQN.
+
+    Only 32-bit scalar fields bind (generated schema enums normalize to
+    uint32_t/int32_t); other widths never bind. Returns None when the dump
+    names no known schema enum.
+    """
+    if not comment or not _looks_like_enum_alias(comment, cpp_ty):
+        return None
+    for variant in _schema_enum_norm_variants(comment):
+        hit = SCHEMA_ENUM_INDEX.get(variant)
+        if hit is not None:
+            return hit[0]
+    return None
+
+
 def write_schema_fields_header(
     out_dir: Path, repo_root: Path, dump_dir: Path | None
 ) -> int:
@@ -5114,6 +5556,9 @@ def write_schema_fields_header(
 
     field_candidates: dict[str, dict[tuple[int, str], int]] = {}
     first_seen_order: dict[str, dict[str, int]] = {}
+    # Trailing-comment engine types per field (e.g. DOTATeam_t on an
+    # int32_t FIELD): name -> {comment -> count}. Drives enum binding.
+    field_comment_hints: dict[str, Counter] = {}
     # Opaque BLOB fields without a scalar mapping: name -> {size -> count}.
     blob_size_by_name: dict[str, dict[int, int]] = {}
     order_seq = 0
@@ -5135,7 +5580,9 @@ def write_schema_fields_header(
             tier = _schema_struct_tier(p)
             txt = p.read_text(encoding="utf-8", errors="ignore")
 
-            def _record_field(fname: str, cpp_ty: str) -> None:
+            def _record_field(
+                fname: str, cpp_ty: str, comment: str | None = None
+            ) -> None:
                 nonlocal order_seq
                 counts = field_candidates.setdefault(fname, {})
                 counts[(tier, cpp_ty)] = counts.get((tier, cpp_ty), 0) + 1
@@ -5143,9 +5590,12 @@ def write_schema_fields_header(
                 if cpp_ty not in seen_map:
                     seen_map[cpp_ty] = order_seq
                     order_seq += 1
+                if comment:
+                    field_comment_hints.setdefault(fname, Counter())[comment] += 1
 
             for m in re.finditer(
-                r"\bFIELD(?:_PTR)?\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*,\s*([^)]+?)\s*\)",
+                r"\bFIELD(?:_PTR)?\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*,\s*([^)]+?)\s*\)\s*;"
+                r"\s*(?://\s*([A-Za-z_][\w:]*))?",
                 txt,
             ):
                 raw_ty = m.group(2).strip()
@@ -5153,7 +5603,7 @@ def write_schema_fields_header(
                 if not cpp_ty:
                     CODEGEN_STATS[f"skip_registry_unknown_type:{raw_ty}"] += 1
                     continue
-                _record_field(m.group(1), cpp_ty)
+                _record_field(m.group(1), cpp_ty, m.group(3))
 
             # Opaque fixed-size fields (newer dumps) must also reach the typed
             # registry, otherwise generated getters would emit a bare FNV
@@ -5178,7 +5628,7 @@ def write_schema_fields_header(
             ):
                 CODEGEN_STATS["skip_registry_field_array"] += 1
 
-    resolved: list[tuple[str, int, str]] = []
+    resolved: list[tuple[str, int, str, str, str | None]] = []
     used_enum_names: set[str] = set()
     for fname in sorted(field_candidates):
         counts = field_candidates[fname]
@@ -5194,13 +5644,24 @@ def write_schema_fields_header(
         if enum_ident in used_enum_names:
             continue
         used_enum_names.add(enum_ident)
-        resolved.append((enum_ident, fnv1a_32(fname), chosen_ty))
+        comment = None
+        if hints := field_comment_hints.get(fname):
+            comment = hints.most_common(1)[0][0]
+        fqn = _bind_field_enum(comment, chosen_ty)
+        if fqn is not None:
+            CODEGEN_STATS["field_enum_linked"] += 1
+        elif comment is not None and _looks_like_enum_alias(comment, chosen_ty):
+            CODEGEN_STATS["field_enum_unlinked"] += 1
+        resolved.append((enum_ident, fnv1a_32(fname), chosen_ty, fname, fqn))
 
     lines = [
         "#pragma once",
         "",
         "// Auto-generated by tools/gen_domain_sdk.py — typed Source 2 schema field registry",
+        "// FieldTrait primary lives in dota/field_traits.hpp; Raw/kIsEnum bind",
+        "// enum-typed fields to dota::schema_enum::* (see field_traits.hpp).",
         "",
+        '#include "dota/field_traits.hpp"',
         '#include "dota/types.hpp"',
         "#include <cstdint>",
         "",
@@ -5208,30 +5669,58 @@ def write_schema_fields_header(
         "",
         "enum class FieldId : uint32_t {",
     ]
-    for ident, hval, _ in resolved:
+    for ident, hval, _, _, _ in resolved:
         lines.append(f"    {ident} = 0x{hval:08X}u,")
     lines.extend(
         [
             "};",
             "",
-            "template <FieldId Id>",
-            "struct FieldTrait {",
-            "    static constexpr bool kKnown = false;",
-            "};",
-            "",
         ]
     )
-    for ident, hval, cpp_ty in resolved:
+
+    # Forward declarations of enum-bound value types. Complete definitions
+    # live in dota/generated/schema_enums.gen.hpp (opt-in include): enough
+    # for `using Raw` aliases below, while ReadEnum<Id>() callers include
+    # the umbrella for the complete type.
+    fwd_by_mod: dict[str, list[tuple[str, str]]] = {}
+    for _, _, _, _, fqn in resolved:
+        if fqn is None:
+            continue
+        mod, name = fqn.split("::")[2], fqn.rsplit("::", 1)[-1]
+        width = SCHEMA_ENUM_WIDTHS.get(fqn, "uint32_t")
+        bucket = fwd_by_mod.setdefault(mod, [])
+        if (name, width) not in bucket:
+            bucket.append((name, width))
+    if fwd_by_mod:
+        lines.append("} // namespace dota::schema")
+        lines.append("")
+        lines.append("// Enum-bound Raw types (forward-declared; see above).")
+        for mod in sorted(fwd_by_mod):
+            lines.append(f"namespace dota::schema_enum::{mod} {{")
+            for name, width in sorted(fwd_by_mod[mod]):
+                lines.append(f"enum class {name} : {width};")
+            lines.append(f"}} // namespace dota::schema_enum::{mod}")
+        lines.append("")
+        lines.append("namespace dota::schema {")
+        lines.append("")
+    for ident, hval, cpp_ty, _, fqn in resolved:
+        if fqn is not None:
+            raw_ty, is_enum = fqn, "true"
+        else:
+            raw_ty, is_enum = cpp_ty, "false"
         lines.append(
             f"template <> struct FieldTrait<FieldId::{ident}> {{ "
-            f"using ValueType = {cpp_ty}; static constexpr Hash32 kHash = 0x{hval:08X}u; static constexpr bool kKnown = true; }};"
+            f"using ValueType = {cpp_ty}; using Raw = {raw_ty}; "
+            f"static constexpr Hash32 kHash = 0x{hval:08X}u; "
+            f"static constexpr bool kKnown = true; "
+            f"static constexpr bool kIsEnum = {is_enum}; }};"
         )
     lines.extend(["", "} // namespace dota::schema", ""])
 
     # Opaque fixed-size fields without a scalar FieldTrait: typed hash
     # constants for explicit overlay-struct reads (e.g. QueuedOrder over
     # m_CurrentQueuedOrder). Names already covered by FieldId are skipped.
-    resolved_names = {ident for ident, _, _ in resolved}
+    resolved_names = {ident for ident, _, _, _, _ in resolved}
     blob_entries: list[tuple[str, int, int]] = []
     for fname in sorted(blob_size_by_name):
         ident = schema_field_ident(fname)
@@ -5256,9 +5745,13 @@ def write_schema_fields_header(
         lines.extend(["", "} // namespace dota::schema::blob", ""])
 
     (out_dir / "schema_fields.gen.hpp").write_text("\n".join(lines), encoding="utf-8")
-    write_script_surface(out_dir, {ident for ident, _, _ in resolved})
+    write_script_surface(out_dir, {ident for ident, _, _, _, _ in resolved})
     write_blob_surface(out_dir, blob_size_by_name)
-    return len(resolved)
+    bound: dict[str, list[str]] = {}
+    for _, _, _, fname, fqn in resolved:
+        if fqn is not None:
+            bound.setdefault(fqn, []).append(fname)
+    return len(resolved), bound
 
 
 # Fields the static script surface reads by generated FieldId. A patch that
@@ -6187,6 +6680,17 @@ def write_game_database_header(
 def write_engine_interfaces_header(
     out_dir: Path, disc: DiscoveryResult
 ) -> tuple[int, int, int]:
+    # Missing dota2dumped input (uninitialized submodule) is warn+skip:
+    # never clobber the committed descriptors with an empty file.
+    if (
+        not disc.engine_interfaces
+        and not disc.engine_offsets
+        and not disc.engine_buttons
+    ):
+        fp = out_dir / "engine_interfaces.gen.hpp"
+        if fp.is_file():
+            print("  [engine_interfaces] WARN: no dota2dumped input, leaving existing header untouched")
+            return 0, 0, 0
     lines = [
         "#pragma once",
         "",
@@ -6321,6 +6825,383 @@ def write_protobuf_fields_header(
     return msg_count, const_count
 
 
+# ---------------------------------------------------------------------------
+# Schema enum codegen (P0: all domain-useful engine enums, no bloat).
+#
+# Parses third_party/internal-sdk/**/_enums.jsx (874-875 enums) and emits
+# dota::schema_enum::<module>::<Enum> plus a shared:: namespace for enums
+# that are member-identical on client and server (suffixed _Client/_Server
+# when they differ -- never positional _2). No automatic `using` into
+# dota::Enum is generated; tools/schema_enum_aliases.suggested.txt lists
+# every FQN with its binding reason for manual curation into
+# sdk/include/dota/enum_aliases.hpp.
+# ---------------------------------------------------------------------------
+
+# Exact sanitized enum names that must never be emitted, with rationale.
+SCHEMA_ENUM_DENY_EXACT: dict[str, str] = {
+    "CLC_Messages": "engine net message ids, no gameplay use",
+    "NET_Messages": "engine net message ids, no gameplay use",
+    "SVC_Messages": "engine net message ids, no gameplay use",
+    "SVC_Messages_LowFrequency": "engine net message ids, no gameplay use",
+    "PulseTestEnumColor_t": "pulse test fixture, no gameplay meaning",
+    "PulseTestEnumFlags_t": "pulse test fixture, no gameplay meaning",
+    "PulseTestEnumFlagsAlt_t": "pulse test fixture, no gameplay meaning",
+    "PulseTestEnumShape_t": "pulse test fixture, no gameplay meaning",
+    "TestInputOutputCombinationsEnum_t": "particles test fixture",
+    "DOTA_2013PassportSelectionIndices": "historical event junk, single use",
+}
+
+# Sanitized-name prefixes that are never emitted, with rationale.
+SCHEMA_ENUM_DENY_PREFIXES: dict[str, str] = {
+    "CMsg": "protobuf GC message ids (field tables live in protobuf_fields.gen.hpp)",
+    "DOTAVisualNovel": "visual-novel presentation glue, no gameplay binding",
+}
+
+
+def sanitize_schema_enum_name(name: str) -> str:
+    out = name.replace("::", "_")
+    out = re.sub(r"[^A-Za-z0-9_]", "_", out)
+    if out and out[0].isdigit():
+        out = "_" + out
+    if out in CPP_KEYWORDS_AND_MACROS:
+        out = out + "_"
+    return out
+
+
+def _parse_schema_enums_file(fp: Path) -> list[tuple[str, str, list[tuple[str, int]]]]:
+    """Parse one _enums.hpp. Returns [(name, underlying, [(member, value)])]."""
+    txt = fp.read_text(encoding="utf-8", errors="ignore")
+    out: list[tuple[str, str, list[tuple[str, int]]]] = []
+    for m in re.finditer(
+        r"enum\s+(?:class\s+)?([\w:]+)\s*:\s*(\w+)\s*\{(.*?)\};", txt, re.S
+    ):
+        raw_name, underlying, body = m.group(1), m.group(2), m.group(3)
+        members: list[tuple[str, int]] = []
+        cur = -1
+        seen: set[str] = set()
+        for line in body.splitlines():
+            line = re.sub(r"//.*$", "", line).strip().rstrip(",").strip()
+            if not line:
+                continue
+            mm = re.match(
+                r"^([A-Za-z_]\w*)\s*(?:=\s*(-?(?:0x[0-9A-Fa-f]+|\d+)))?$", line
+            )
+            if not mm:
+                CODEGEN_STATS["skip_schema_enum_member_line"] += 1
+                continue
+            mname = mm.group(1)
+            if mname in seen:
+                continue
+            seen.add(mname)
+            if mm.group(2) is not None:
+                cur = int(mm.group(2), 0)
+            else:
+                cur += 1  # C++ implicit increment (first defaults to 0)
+            members.append((mname, cur))
+        out.append((raw_name, underlying, members))
+    return out
+
+
+# Normalized emission width: uint32_t when every value fits, else int32_t.
+# Falls back to the dump's original width for out-of-32-bit values.
+def _schema_enum_width(members: list[tuple[str, int]], original: str) -> str:
+    if not members:
+        return "uint32_t"
+    vals = [v for _, v in members]
+    if min(vals) < 0:
+        if min(vals) >= -(2**31):
+            return "int32_t"
+        return original
+    if max(vals) <= 0xFFFFFFFF:
+        return "uint32_t"
+    return original
+
+
+# Normalized lookup variants for FieldId -> enum binding (strip _t,
+# E-prefix, :: separators; case-insensitive).
+def _schema_enum_norm_variants(name: str) -> list[str]:
+    base = name.replace("::", "").lower()
+    out = [base]
+    if base.endswith("_t"):
+        out.append(base[:-2])
+    if base.startswith("e") and len(base) > 2:
+        out.append(base[1:])
+        if base.endswith("_t"):
+            out.append(base[1:-2])
+    return out
+
+
+# FQN index for FieldId -> enum binding, built by write_schema_enums().
+# norm name -> (FQN, emit_width). Module priority: server, client, shared,
+# then the rest alphabetically, so gameplay comments bind gameplay enums.
+SCHEMA_ENUM_INDEX: dict[str, tuple[str, str]] = {}
+# FQN -> emission width, filled by write_schema_enums() for forward
+# declarations in schema_fields.gen.hpp (keeps the umbrella opt-in).
+SCHEMA_ENUM_WIDTHS: dict[str, str] = {}
+
+
+def parse_all_schema_enums(
+    repo_root: Path,
+) -> tuple[dict[str, list[tuple[str, str, list[tuple[str, int]]]]], Counter]:
+    """Parse every third_party/internal-sdk/**/_enums.jsx. Returns module -> enums."""
+    modules: dict[str, list[tuple[str, str, list[tuple[str, int]]]]] = {}
+    reasons: Counter = Counter()
+    for fp in sorted((repo_root / "third_party" / "internal-sdk").glob("*/_enums.hpp")):
+        mod = sanitize_ident(fp.parent.name)
+        for raw_name, underlying, members in _parse_schema_enums_file(fp):
+            name = sanitize_schema_enum_name(raw_name)
+            if not members:
+                CODEGEN_STATS["schema_enum_denied:empty"] += 1
+                reasons["empty"] += 1
+                continue
+            if name in SCHEMA_ENUM_DENY_EXACT:
+                CODEGEN_STATS["schema_enum_denied:exact"] += 1
+                reasons["exact:" + name] += 1
+                continue
+            if any(name.startswith(p) for p in SCHEMA_ENUM_DENY_PREFIXES):
+                CODEGEN_STATS["schema_enum_denied:prefix"] += 1
+                reasons["prefix"] += 1
+                continue
+            modules.setdefault(mod, []).append((name, underlying, members))
+    return modules, reasons
+
+
+def write_schema_enums(out_dir: Path, repo_root: Path) -> dict[str, int]:
+    """Emit schema_enums_<module>.gen.hpp + umbrella + suggested aliases."""
+    global SCHEMA_ENUM_INDEX
+    SCHEMA_ENUM_INDEX = {}
+    modules, _ = parse_all_schema_enums(repo_root)
+
+    client = {n: (u, m) for n, u, m in modules.get("client", [])}
+    server = {n: (u, m) for n, u, m in modules.get("server", [])}
+    shared: dict[str, tuple[str, list[tuple[str, int]]]] = {}
+    for name in sorted(set(client) & set(server)):
+        _, cm = client[name]
+        _, sm = server[name]
+        if cm == sm:
+            shared[name] = (client[name][0], cm)
+
+    per_module: dict[str, list[tuple[str, str, list[tuple[str, int]]]]] = {}
+    for mod, enums in modules.items():
+        for name, underlying, members in enums:
+            if mod == "client" and name in shared:
+                continue
+            if mod == "server" and name in shared:
+                continue
+            emit_name = name
+            if mod in ("client", "server") and name in client and name in server:
+                emit_name = name + ("_Client" if mod == "client" else "_Server")
+            width = _schema_enum_width(members, underlying)
+            per_module.setdefault(mod, []).append((emit_name, width, members))
+    for name in sorted(shared):
+        underlying, members = shared[name]
+        per_module.setdefault("shared", []).append(
+            (name, _schema_enum_width(members, underlying), members)
+        )
+
+    # FQN uniqueness is structural (namespace per module); fail loudly on
+    # any same-namespace collision instead of emitting broken headers.
+    for mod, enums in per_module.items():
+        seen_names: set[str] = set()
+        for emit_name, _, _ in enums:
+            assert emit_name not in seen_names, f"duplicate schema enum {mod}::{emit_name}"
+            seen_names.add(emit_name)
+
+    emitted = 0
+    umbrella: list[str] = [
+        "#pragma once",
+        "",
+        "// Auto-generated by tools/gen_domain_sdk.py - domain-useful engine schema enums.",
+        "// No automatic `using` into dota::Enum: curate aliases by hand in",
+        "// sdk/include/dota/enum_aliases.hpp (see tools/schema_enum_aliases.suggested.txt).",
+        "",
+    ]
+    for mod in sorted(per_module):
+        enums = per_module[mod]
+        lines = [
+            "#pragma once",
+            "",
+            f"// Auto-generated by tools/gen_domain_sdk.py - schema enums ({mod}).",
+            "",
+            "#include <cstdint>",
+            "",
+            f"namespace dota::schema_enum::{mod} {{",
+            "",
+        ]
+        for emit_name, width, members in sorted(enums):
+            lines.append(f"enum class {emit_name} : {width} {{")
+            for mname, mval in members:
+                lines.append(f"    {mname} = {mval},")
+            lines.append("};")
+            lines.append(
+                f"inline constexpr size_t k{emit_name}MemberCount = {len(members)};"
+            )
+            lines.append(
+                f'static_assert(sizeof({emit_name}) == sizeof({width}), "{emit_name} width");'
+            )
+            lines.append("")
+            emitted += 1
+        lines.append(f"}} // namespace dota::schema_enum::{mod}")
+        lines.append("")
+        (out_dir / f"schema_enums_{mod}.gen.hpp").write_text(
+            "\n".join(lines), encoding="utf-8"
+        )
+        umbrella.append(f'#include "dota/generated/schema_enums_{mod}.gen.hpp"')
+    umbrella.extend(["", ""])
+    (out_dir / "schema_enums.gen.hpp").write_text("\n".join(umbrella), encoding="utf-8")
+
+    # Binding index (priority order) for write_schema_fields_header().
+    ordered_fqns: list[tuple[str, str, str]] = []
+    for mod in ["server", "client", "shared"] + sorted(
+        m for m in per_module if m not in ("server", "client", "shared")
+    ):
+        for emit_name, width, _ in sorted(per_module.get(mod, [])):
+            ordered_fqns.append((mod, emit_name, width))
+    global SCHEMA_ENUM_WIDTHS
+    SCHEMA_ENUM_WIDTHS = {}
+    for mod, emit_name, width in ordered_fqns:
+        fqn = f"dota::schema_enum::{mod}::{emit_name}"
+        SCHEMA_ENUM_WIDTHS.setdefault(fqn, width)
+        for variant in _schema_enum_norm_variants(emit_name):
+            SCHEMA_ENUM_INDEX.setdefault(variant, (fqn, width))
+
+    CODEGEN_STATS["schema_enum_emitted"] = emitted
+    denied = sum(
+        v for k, v in CODEGEN_STATS.items() if k.startswith("schema_enum_denied")
+    )
+    CODEGEN_STATS["schema_enum_denied"] = denied
+
+    # Suggested aliases for manual curation (FQN + reason, never auto-used).
+    alias_lines = [
+        "# Suggested dota::Enum aliases for manual curation into",
+        "# sdk/include/dota/enum_aliases.hpp. This file is NEVER included",
+        "# by codegen output; promote a line only after human review.",
+        "# Format: <FQN>  # <reason>",
+        "",
+    ]
+    for mod in sorted(per_module):
+        for emit_name, width, members in sorted(per_module[mod]):
+            fqn = f"dota::schema_enum::{mod}::{emit_name}"
+            if mod in ("server", "client", "shared"):
+                reason = f"gameplay schema enum, {len(members)} members"
+            else:
+                reason = f"{mod} module enum, {len(members)} members"
+            alias_lines.append(f"{fqn}  # {reason}")
+    (repo_root / "tools" / "schema_enum_aliases.suggested.txt").write_text(
+        "\n".join(alias_lines) + "\n", encoding="utf-8"
+    )
+    fqns = [
+        f"dota::schema_enum::{mod}::{emit_name}"
+        for mod in sorted(per_module)
+        for emit_name, _, _ in sorted(per_module[mod])
+    ]
+    return {"emitted": emitted, "denied": denied, "fqns": fqns}
+
+
+# Keys that must never regress below the committed baseline.
+BASELINE_LOWER_KEYS: tuple[str, ...] = (
+    "schema_enum_emitted",
+    "field_enum_linked",
+    "special_canonical",
+    "special_deprecated_alias",
+    "special_keys_total",
+    "schema_fields_total",
+    "hero_rich",
+)
+
+
+def collect_baseline_counts(
+    disc: DiscoveryResult,
+    sch_cnt: int,
+    hero_rich: int,
+    hero_thin: int,
+    enum_stats: dict[str, int],
+) -> dict[str, int]:
+    return {
+        "schema_enum_emitted": enum_stats.get("emitted", 0),
+        "schema_enum_denied": enum_stats.get("denied", 0),
+        "field_enum_linked": CODEGEN_STATS.get("field_enum_linked", 0),
+        "field_enum_unlinked": CODEGEN_STATS.get("field_enum_unlinked", 0),
+        "special_canonical": CODEGEN_STATS.get("special_canonical", 0),
+        "special_canonical_noop": CODEGEN_STATS.get("special_canonical_noop", 0),
+        "special_canonical_name_skipped": CODEGEN_STATS.get(
+            "special_canonical_name_skipped", 0
+        ),
+        "special_deprecated_alias": CODEGEN_STATS.get("special_deprecated_alias", 0),
+        "special_keys_total": len(disc.special_keys),
+        "schema_fields_total": sch_cnt,
+        "hero_rich": hero_rich,
+        "hero_thin": hero_thin,
+    }
+
+
+def enrich_schema_enum_aliases(repo_root: Path, bound: dict[str, list[str]]) -> int:
+    """Rewrite suggested-alias reasons with FieldId binding info (FQN + reason)."""
+    fp = repo_root / "tools" / "schema_enum_aliases.suggested.txt"
+    if not fp.is_file():
+        return 0
+    header = [
+        "# Suggested dota::Enum aliases for manual curation into",
+        "# sdk/include/dota/enum_aliases.hpp. This file is NEVER included",
+        "# by codegen output; promote a line only after human review.",
+        "# Format: <FQN>  # <reason>",
+        "",
+    ]
+    fqns: list[str] = []
+    for ln in fp.read_text(encoding="utf-8", errors="ignore").splitlines():
+        s = ln.strip()
+        if s and not s.startswith("#"):
+            fqns.append(s.split("#")[0].strip())
+    lines = list(header)
+    for fqn in sorted(set(fqns)):
+        fields = sorted(bound.get(fqn, []))
+        if fields:
+            shown = ", ".join(fields[:5])
+            extra = f" +{len(fields) - 5} more" if len(fields) > 5 else ""
+            reason = f"bound by {len(fields)} FieldIds ({shown}{extra})"
+        elif ".schema_enum::server::" in fqn or ".schema_enum::shared::" in fqn:
+            reason = "gameplay schema enum, no FieldId bound yet"
+        elif ".schema_enum::client::" in fqn:
+            reason = "client schema enum, no FieldId bound yet"
+        else:
+            reason = "engine module enum, no FieldId bound yet"
+        lines.append(f"{fqn}  # {reason}")
+    fp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return len(fqns)
+
+
+def write_baseline_files(
+    repo_root: Path,
+    counts: dict[str, int],
+    schema_fqns: list[str],
+    update: bool,
+) -> None:
+    """Seed or refresh codegen baselines; always snapshot the last run."""
+    baseline_fp = repo_root / "tools" / "codegen_baseline.json"
+    if update or not baseline_fp.is_file():
+        baseline_fp.write_text(
+            json.dumps(counts, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        print(
+            f"  [baseline] {'updated' if update else 'seeded'} "
+            f"{baseline_fp.name} ({len(counts)} keys)"
+        )
+    (repo_root / "tools" / "codegen_last_run.json").write_text(
+        json.dumps(counts, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    enum_fp = repo_root / "tools" / "schema_enum_baseline.txt"
+    if update or not enum_fp.is_file():
+        lines = [
+            "# Schema enum baseline: every FQN below must keep being emitted.",
+            "# New FQNs are reported (not fatal); missing FQNs fail the check.",
+            "# Regenerate deliberately with: python tools/gen_domain_sdk.py --update-baseline",
+            "",
+            *[f for f in sorted(schema_fqns)],
+        ]
+        enum_fp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        print(f"  [baseline] {'updated' if update else 'seeded'} {enum_fp.name}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Generate typed domain classes for Fentanyl SDK."
@@ -6331,6 +7212,11 @@ def main() -> None:
     parser.add_argument("--dota2dumped-dir", type=Path, default=None)
     parser.add_argument("--vpk-dir", type=Path, default=None)
     parser.add_argument("--lua-lib-dir", type=Path, default=None)
+    parser.add_argument(
+        "--update-baseline",
+        action="store_true",
+        help="refresh tools/codegen_baseline.json and tools/schema_enum_baseline.txt",
+    )
     args = parser.parse_args()
 
     repo_root = Path(__file__).resolve().parent.parent
@@ -6361,7 +7247,9 @@ def main() -> None:
     augment_discovery_from_lua(disc, lua_db)
     ids_stats = write_domain_ids(out_dir, disc, dump_dir)
     kinds_count = write_special_kinds_header(out_dir, disc)
-    sch_cnt = write_schema_fields_header(out_dir, repo_root, dump_dir)
+    enum_stats = write_schema_enums(out_dir, repo_root)
+    sch_cnt, field_bound = write_schema_fields_header(out_dir, repo_root, dump_dir)
+    enrich_schema_enum_aliases(repo_root, field_bound)
     db_summary = write_game_database_header(out_dir, disc, lua_db)
     item_bases = write_items_header(out_dir, disc)
     ab_cls_cnt, ab_bases = write_abilities_header(out_dir, disc)
@@ -6374,20 +7262,49 @@ def main() -> None:
         f"  + lua_lib={lua_lib_dir or 'fallback'}, schema_fields={sch_cnt}, game_db=({db_summary})"
     )
 
+    hero_engine_names = [h[2] for h in CANONICAL_HEROES] + [
+        h[1] for h in disc.extra_heroes
+    ]
+    hero_rich = 0
+    for hname in hero_engine_names:
+        folder = (
+            hname[len("npc_dota_hero_") :]
+            if hname.startswith("npc_dota_hero_")
+            else hname
+        )
+        if disc.hero_abilities.get(folder.lower()):
+            hero_rich += 1
+        elif hname in ("npc_dota_hero_tinker", "npc_dota_hero_arc_warden"):
+            hero_rich += 1
+    hero_thin = len(hero_engine_names) - hero_rich
+
+    counts = collect_baseline_counts(
+        disc, sch_cnt, hero_rich, hero_thin, enum_stats
+    )
+    write_baseline_files(
+        repo_root, counts, enum_stats.get("fqns", []), args.update_baseline
+    )
+
     print(
         f"Generated full-game Fentanyl domain SDK in {out_dir}:\n"
         f"  SpecialKeys:    {len(disc.special_keys)} "
         f"(canonical={CODEGEN_STATS['special_canonical']}, "
         f"deprecated_aliases={CODEGEN_STATS['special_deprecated_alias']}, "
-        f"unchanged={CODEGEN_STATS['special_canonical_unchanged']})\n"
+        f"unchanged={CODEGEN_STATS['special_canonical_unchanged']}, "
+        f"noop={CODEGEN_STATS.get('special_canonical_noop', 0)}, "
+        f"name_skipped={CODEGEN_STATS.get('special_canonical_name_skipped', 0)})\n"
         f"  SpecialKinds:   {kinds_count} hashed rows\n"
+        f"  SchemaEnums:    {enum_stats.get('emitted', 0)} emitted, "
+        f"{enum_stats.get('denied', 0)} denied\n"
+        f"  FieldEnumLink:  {counts['field_enum_linked']} linked, "
+        f"{counts['field_enum_unlinked']} unlinked\n"
         f"  New enums:      FacetId={ids_stats['facets']} "
         f"(talent_heroes={ids_stats['talent_heroes']}), "
         f"TalentSlot=8, NeutralTier={ids_stats['neutral_tiers']}, "
         f"DamageFlags={ids_stats['damage_flags']}\n"
         f"  Items:          {len(CANONICAL_ITEMS) + len(disc.extra_items)} ({dict(item_bases)})\n"
         f"  Abilities:      {len(CANONICAL_ABILITIES) + len(disc.extra_abilities)} IDs, {ab_cls_cnt + 8} C++ classes ({dict(ab_bases)})\n"
-        f"  Heroes:         {len(CANONICAL_HEROES) + len(disc.extra_heroes)} classes (+{hero_ab_cnt} hero->ability getters)\n"
+        f"  Heroes:         {len(CANONICAL_HEROES) + len(disc.extra_heroes)} classes (+{hero_ab_cnt} hero->ability getters, rich={hero_rich} thin={hero_thin})\n"
         f"  Buffs/Modifiers:{buff_cnt} structs / {len(CANONICAL_BUFFS) + len(disc.extra_buffs)} BuffIds\n"
         f"  Units/Buildings:{u_cnt} units + {b_cnt} buildings\n"
         f"  Engine/Dumped:  {if_cnt} interfaces, {off_cnt} offsets, {btn_cnt} buttons\n"

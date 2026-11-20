@@ -1,0 +1,14 @@
+{
+  "field_enum_linked": 233,
+  "field_enum_unlinked": 438,
+  "hero_rich": 87,
+  "hero_thin": 45,
+  "schema_enum_denied": 24,
+  "schema_enum_emitted": 844,
+  "schema_fields_total": 14085,
+  "special_canonical": 9958,
+  "special_canonical_name_skipped": 0,
+  "special_canonical_noop": 0,
+  "special_deprecated_alias": 722,
+  "special_keys_total": 4407
+}
