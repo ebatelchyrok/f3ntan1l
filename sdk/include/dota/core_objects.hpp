@@ -1,0 +1,476 @@
+#pragma once
+
+// Typed core gameplay objects built on the generated schema::FieldId registry
+// and the existing CoreApiTable ABI:
+//
+//   CGameRules        -> C_DOTAGamerules
+//   CPlayerResource   -> C_DOTA_PlayerResource
+//   CPlayerController -> C_DOTAPlayerController
+//   CInventory        -> C_DOTA_BaseNPC item slots / charges
+//
+// Invariants (see AGENTS.md):
+//   * every wrapper is a trivially copyable 8-byte Handle value type;
+//   * every field read goes through schema::FieldId (compile-time checked),
+//     never a hardcoded offset or field-name string;
+//   * singleton handles come from CoreApiTable::GameRules_GetSingleton, which
+//     already resolves C_DOTAGamerules / C_DOTA_PlayerResource /
+//     C_DOTAPlayerController, so no ABI version bump is required.
+//
+// Note on 4-byte engine handle fields: the dump stores CHandle<...> as a
+// 32-bit value. Read those explicitly as dota::CHandle (ReadField<CHandle>),
+// then call .to_handle(); dota::Handle itself is the 8-byte SDK handle.
+
+#include "dota/entities.hpp"
+#include "dota/player_economy.hpp"
+
+namespace dota {
+
+// Dota 2 player-slot count, taken from the generated per-player array
+// registry (C_DOTA_PlayerResource::m_bSwapWillingness[24]) instead of a
+// literal, so a dump change fails at compile time.
+inline constexpr uint32_t kPlayerSlotCount =
+    schema::FieldArrayTrait<schema::FieldArrayId::m_bSwapWillingness>::kCount;
+static_assert(kPlayerSlotCount > 0u, "player slot registry missing");
+
+// ---------------------------------------------------------------------------
+// C_DOTA_BaseNPC inventory: items in slots, charges and value.
+// ---------------------------------------------------------------------------
+class CInventory {
+public:
+  // Highest InventorySlot value + 1 (Slot1..6, Backpack1..3, Stash1..6,
+  // TeleportScroll, NeutralItem).
+  static constexpr uint32_t kSlotCount =
+      static_cast<uint32_t>(Enum::InventorySlot::NeutralItem) + 1u;
+  // NPC_GetItems capacity used by the SDK facades.
+  static constexpr uint32_t kMaxItems = 32u;
+
+  constexpr CInventory() noexcept = default;
+  constexpr explicit CInventory(Handle owner) noexcept : owner_(owner) {}
+
+  [[nodiscard]] constexpr Handle Owner() const noexcept { return owner_; }
+  [[nodiscard]] constexpr bool IsValid() const noexcept {
+    return owner_.IsValid();
+  }
+  [[nodiscard]] constexpr explicit operator bool() const noexcept {
+    return IsValid();
+  }
+  constexpr bool operator==(const CInventory &) const noexcept = default;
+
+  // COFF-safe core: caller-owned storage, returns item count.
+  size_t ItemsInto(std::span<CItem> out) const noexcept {
+    return detail::FetchNpcHandlesInto<CItem, kMaxItems>(
+        owner_, detail::g_Api ? detail::g_Api->NPC_GetItems : nullptr, out);
+  }
+
+  // Item in an explicit inventory slot (empty CItem when absent).
+  [[nodiscard]] CItem InSlot(Enum::InventorySlot slot) const noexcept {
+    CItem items[kMaxItems]{};
+    const size_t n = ItemsInto(std::span<CItem>(items, kMaxItems));
+    const int32_t target = static_cast<int32_t>(slot);
+    for (size_t i = 0; i < n; ++i) {
+      if (items[i] && items[i].Slot() == target)
+        return items[i];
+    }
+    return {};
+  }
+
+  // Item in one of the six active slots (0..5).
+  [[nodiscard]] CItem InActiveSlot(uint32_t index) const noexcept {
+    if (index >= Enum::kActiveInventorySlots.size())
+      return {};
+    return InSlot(Enum::kActiveInventorySlots[index]);
+  }
+
+  [[nodiscard]] bool HasSlot(Enum::InventorySlot slot) const noexcept {
+    return static_cast<bool>(InSlot(slot));
+  }
+
+  // Number of carried items (active slots + backpack by default).
+  [[nodiscard]] uint32_t Count(bool include_backpack = true) const noexcept {
+    CItem items[kMaxItems]{};
+    const size_t n = ItemsInto(std::span<CItem>(items, kMaxItems));
+    uint32_t count = 0;
+    for (size_t i = 0; i < n; ++i) {
+      if (items[i] && (include_backpack || items[i].InActiveSlot()))
+        ++count;
+    }
+    return count;
+  }
+
+  [[nodiscard]] int32_t Charges(Enum::InventorySlot slot) const noexcept {
+    return InSlot(slot).GetCurrentCharges();
+  }
+  [[nodiscard]] int32_t
+  SecondaryCharges(Enum::InventorySlot slot) const noexcept {
+    return InSlot(slot).GetSecondaryCharges();
+  }
+
+  // First item matching ItemId (typed enum, never a string).
+  [[nodiscard]] fn::Option<CItem>
+  ById(ItemId id, bool include_backpack = true) const noexcept {
+    const Hash32 wanted = static_cast<Hash32>(id);
+    CItem items[kMaxItems]{};
+    const size_t n = ItemsInto(std::span<CItem>(items, kMaxItems));
+    for (size_t i = 0; i < n; ++i) {
+      if (!items[i] || items[i].NameHash() != wanted)
+        continue;
+      if (!include_backpack && !items[i].InActiveSlot())
+        continue;
+      return items[i];
+    }
+    return {};
+  }
+  [[nodiscard]] bool Has(ItemId id,
+                         bool include_backpack = true) const noexcept {
+    return ById(id, include_backpack).HasValue();
+  }
+  template <typename ItemT>
+  [[nodiscard]] fn::Option<ItemT>
+  Get(bool include_backpack = true) const noexcept {
+    CItem it = ById(static_cast<ItemId>(ItemT::kId), include_backpack)
+                   .ValueOr(CItem{});
+    if (!it)
+      return {};
+    return ItemT(it.Id());
+  }
+
+  // Summed charges of every copy of ItemId (e.g. stacked consumables).
+  [[nodiscard]] int32_t
+  TotalCharges(ItemId id, bool include_backpack = true) const noexcept {
+    const Hash32 wanted = static_cast<Hash32>(id);
+    CItem items[kMaxItems]{};
+    const size_t n = ItemsInto(std::span<CItem>(items, kMaxItems));
+    int32_t total = 0;
+    for (size_t i = 0; i < n; ++i) {
+      if (!items[i] || items[i].NameHash() != wanted)
+        continue;
+      if (!include_backpack && !items[i].InActiveSlot())
+        continue;
+      total += items[i].GetCurrentCharges();
+    }
+    return total;
+  }
+
+  [[nodiscard]] Gold Value(bool include_backpack = true) const noexcept {
+    CItem items[kMaxItems]{};
+    const size_t n = ItemsInto(std::span<CItem>(items, kMaxItems));
+    int32_t total = 0;
+    for (size_t i = 0; i < n; ++i) {
+      if (!items[i] || (!include_backpack && !items[i].InActiveSlot()))
+        continue;
+      total += items[i].GetCost();
+    }
+    return Gold{total > 0 ? total : 0};
+  }
+
+  template <typename Pred>
+  [[nodiscard]] fn::Option<CItem> Find(Pred pred) const noexcept {
+    CItem items[kMaxItems]{};
+    const size_t n = ItemsInto(std::span<CItem>(items, kMaxItems));
+    for (size_t i = 0; i < n; ++i) {
+      if (items[i] && pred(items[i]))
+        return items[i];
+    }
+    return {};
+  }
+
+private:
+  Handle owner_{};
+};
+
+static_assert(sizeof(CInventory) == sizeof(Handle),
+              "CInventory must stay an 8-byte Handle value type");
+static_assert(std::is_trivially_copyable_v<CInventory>,
+              "CInventory must be trivially copyable (COFF-safe)");
+
+// ---------------------------------------------------------------------------
+// C_DOTAGamerules
+// ---------------------------------------------------------------------------
+class CGameRules : public CObject {
+public:
+  using CObject::CObject;
+
+  [[nodiscard]] static Handle Resolve() noexcept {
+    return (detail::g_Api && detail::g_Api->GameRules_GetSingleton)
+               ? detail::g_Api->GameRules_GetSingleton(SingletonId::GameRules)
+               : Handle{};
+  }
+  [[nodiscard]] static CGameRules Get() noexcept {
+    return CGameRules(Resolve());
+  }
+
+  [[nodiscard]] constexpr explicit operator bool() const noexcept {
+    return h_.IsValid();
+  }
+
+  // ABI clock/state: usable even when the live singleton handle is stale.
+  [[nodiscard]] float GameTime() const noexcept {
+    return ::dota::GameRules::GetGameTime();
+  }
+  [[nodiscard]] float DotaTime(bool pregame = false,
+                               bool negative = false) const noexcept {
+    return ::dota::GameRules::GetDOTATime(pregame, negative);
+  }
+  [[nodiscard]] float Ping() const noexcept {
+    return ::dota::GameRules::GetPing();
+  }
+  [[nodiscard]] uint32_t Tick() const noexcept {
+    return ::dota::GameRules::GetTick();
+  }
+  [[nodiscard]] Enum::GameState State() const noexcept {
+    return ::dota::GameRules::State();
+  }
+  [[nodiscard]] Enum::GameMode Mode() const noexcept {
+    return ::dota::GameRules::Mode();
+  }
+  [[nodiscard]] bool IsDaytime() const noexcept {
+    return ::dota::GameRules::IsDaytime();
+  }
+  [[nodiscard]] bool IsNight() const noexcept {
+    return ::dota::GameRules::IsNighttime();
+  }
+  [[nodiscard]] float TimeOfDay() const noexcept {
+    return ::dota::GameRules::TimeOfDay();
+  }
+  [[nodiscard]] bool Paused() const noexcept {
+    return ::dota::GameRules::IsPaused();
+  }
+  [[nodiscard]] Duration FrameTime() const noexcept {
+    return ::dota::GameRules::FrameTime();
+  }
+  [[nodiscard]] Duration NextBountyRuneIn() const noexcept {
+    return ::dota::GameRules::NextBountyRuneIn();
+  }
+  [[nodiscard]] Duration NextPowerRuneIn() const noexcept {
+    return ::dota::GameRules::NextPowerRuneIn();
+  }
+  [[nodiscard]] Duration NextLotusIn() const noexcept {
+    return ::dota::GameRules::NextLotusIn();
+  }
+  [[nodiscard]] Duration NextWisdomIn() const noexcept {
+    return ::dota::GameRules::NextWisdomIn();
+  }
+
+  // Schema-backed state (compile-time FieldId, 0/false when the handle is
+  // dead).
+  [[nodiscard]] uint64_t MatchId() const noexcept {
+    return ReadField<uint64_t>(schema::FieldId::m_unMatchID64, 0u);
+  }
+  [[nodiscard]] int32_t RuneCycle() const noexcept {
+    return ReadField<int32_t>(schema::FieldId::m_nRuneCycle, 0);
+  }
+  [[nodiscard]] int32_t StartingGold() const noexcept {
+    return ReadField<int32_t>(schema::FieldId::m_nStartingGold, 0);
+  }
+  [[nodiscard]] int32_t GoldPerTick() const noexcept {
+    return ReadField<int32_t>(schema::FieldId::m_nGoldPerTick, 0);
+  }
+  [[nodiscard]] float GoldTickTime() const noexcept {
+    return ReadField<float>(schema::FieldId::m_flGoldTickTime, 0.0f);
+  }
+  [[nodiscard]] float GameStartTime() const noexcept {
+    return ReadField<float>(schema::FieldId::m_flGameStartTime, 0.0f);
+  }
+  [[nodiscard]] int32_t ActiveTeam() const noexcept {
+    return ReadField<int32_t>(schema::FieldId::m_iActiveTeam, 0);
+  }
+  [[nodiscard]] int32_t HeroPickState() const noexcept {
+    return ReadField<int32_t>(schema::FieldId::m_nHeroPickState, 0);
+  }
+  [[nodiscard]] int32_t ServerHeroPickState() const noexcept {
+    return ReadField<int32_t>(schema::FieldId::m_nServerHeroPickState, 0);
+  }
+  [[nodiscard]] int32_t ServerGameState() const noexcept {
+    return ReadField<int32_t>(schema::FieldId::m_nServerGameState, 0);
+  }
+  [[nodiscard]] bool CreepsEnabled() const noexcept {
+    return ReadField<bool>(schema::FieldId::m_bCreepSpawningEnabled, false);
+  }
+  [[nodiscard]] bool InCinematicMode() const noexcept {
+    return ReadField<bool>(schema::FieldId::m_bIsInCinematicMode, false);
+  }
+  [[nodiscard]] bool FreeCourierMode() const noexcept {
+    return ReadField<bool>(schema::FieldId::m_bFreeCourierMode, false);
+  }
+};
+
+static_assert(std::is_trivially_copyable_v<CGameRules>,
+              "CGameRules must be trivially copyable (COFF-safe)");
+
+// ---------------------------------------------------------------------------
+// C_DOTA_PlayerResource
+// ---------------------------------------------------------------------------
+class CPlayerResource : public CObject {
+public:
+  using CObject::CObject;
+
+  [[nodiscard]] static Handle Resolve() noexcept {
+    return (detail::g_Api && detail::g_Api->GameRules_GetSingleton)
+               ? detail::g_Api->GameRules_GetSingleton(
+                     SingletonId::PlayerResource)
+               : Handle{};
+  }
+  [[nodiscard]] static CPlayerResource Get() noexcept {
+    return CPlayerResource(Resolve());
+  }
+
+  [[nodiscard]] constexpr explicit operator bool() const noexcept {
+    return h_.IsValid();
+  }
+
+  // Player economy/identity comes from the host ABI (Player_*), which reads
+  // the live PlayerResource. Works even if the raw singleton handle is stale.
+  [[nodiscard]] CPlayer Player(int32_t player_id) const noexcept {
+    return Players::ById(player_id);
+  }
+  [[nodiscard]] CPlayer LocalPlayer() const noexcept {
+    return Players::Local();
+  }
+  [[nodiscard]] size_t PlayersInto(std::span<CPlayer> out) const noexcept {
+    return Players::AllInto(out);
+  }
+  [[nodiscard]] uint32_t PlayerCount() const noexcept {
+    if (!detail::g_Api || !detail::g_Api->Player_GetAllEconomies)
+      return 0u;
+    PlayerEconomyAbi economies[kPlayerSlotCount]{};
+    const size_t n =
+        detail::g_Api->Player_GetAllEconomies(economies, kPlayerSlotCount);
+    return n > kPlayerSlotCount ? kPlayerSlotCount : static_cast<uint32_t>(n);
+  }
+  [[nodiscard]] Handle Hero(int32_t player_id) const noexcept {
+    return Players::ById(player_id).Abi().hero;
+  }
+  [[nodiscard]] int32_t LocalPlayerID() const noexcept {
+    return (detail::g_Api && detail::g_Api->Player_GetLocalID)
+               ? detail::g_Api->Player_GetLocalID()
+               : -1;
+  }
+
+  // Typed per-player arrays (generated FieldArrayId, no magic stride/count).
+  [[nodiscard]] fn::Option<bool>
+  SwapWillingness(uint32_t player_id) const noexcept {
+    return ArrayAt<schema::FieldArrayId::m_bSwapWillingness>(player_id);
+  }
+  [[nodiscard]] fn::Option<uintptr_t>
+  NameSymbol(uint32_t player_id) const noexcept {
+    return ArrayAt<schema::FieldArrayId::m_iszName>(player_id);
+  }
+
+  // Schema-backed broadcast/event counters.
+  [[nodiscard]] int32_t PrimaryEventIndex() const noexcept {
+    return ReadField<int32_t>(schema::FieldId::m_nPrimaryEventIndex, 0);
+  }
+  [[nodiscard]] int32_t InventoryUpdated() const noexcept {
+    return ReadField<int32_t>(schema::FieldId::m_nInventoryUpdated, 0);
+  }
+  [[nodiscard]] int32_t EventPlayerInfo() const noexcept {
+    return ReadField<int32_t>(schema::FieldId::m_nEventPlayerInfo, 0);
+  }
+  [[nodiscard]] int32_t EventNpcReplaced() const noexcept {
+    return ReadField<int32_t>(schema::FieldId::m_nEventNPCReplaced, 0);
+  }
+  [[nodiscard]] bool WasDataUpdateCreated() const noexcept {
+    return ReadField<bool>(schema::FieldId::m_bWasDataUpdateCreated, false);
+  }
+};
+
+static_assert(std::is_trivially_copyable_v<CPlayerResource>,
+              "CPlayerResource must be trivially copyable (COFF-safe)");
+
+// ---------------------------------------------------------------------------
+// C_DOTAPlayerController
+// ---------------------------------------------------------------------------
+class CPlayerController : public CObject {
+public:
+  using CObject::CObject;
+
+  [[nodiscard]] static Handle Resolve() noexcept {
+    return (detail::g_Api && detail::g_Api->GameRules_GetSingleton)
+               ? detail::g_Api->GameRules_GetSingleton(
+                     SingletonId::LocalPlayerController)
+               : Handle{};
+  }
+  [[nodiscard]] static CPlayerController Local() noexcept {
+    return CPlayerController(Resolve());
+  }
+
+  [[nodiscard]] constexpr explicit operator bool() const noexcept {
+    return h_.IsValid();
+  }
+
+  // m_nPlayerID is a 4-byte engine PlayerID_t blob; -1 when unavailable.
+  [[nodiscard]] int32_t PlayerID() const noexcept {
+    return ReadField<int32_t>(schema::FieldId::m_nPlayerID, -1);
+  }
+
+  // m_hAssignedHero is a 4-byte CHandle; convert through dota::CHandle.
+  [[nodiscard]] Handle AssignedHero() const noexcept {
+    return ReadField<CHandle>(schema::FieldId::m_hAssignedHero, CHandle{})
+        .to_handle();
+  }
+  [[nodiscard]] CHero AssignedHeroEntity() const noexcept {
+    return CHero(AssignedHero());
+  }
+  [[nodiscard]] bool HeroAssigned() const noexcept {
+    return ReadField<bool>(schema::FieldId::m_bHeroAssigned, false);
+  }
+
+  [[nodiscard]] int32_t MinimapMove() const noexcept {
+    return ReadField<int32_t>(schema::FieldId::m_iMinimapMove, 0);
+  }
+  [[nodiscard]] float CenterTime() const noexcept {
+    return ReadField<float>(schema::FieldId::m_flCenterTime, 0.0f);
+  }
+  [[nodiscard]] bool AutoPurchaseItems() const noexcept {
+    return ReadField<bool>(schema::FieldId::m_bAutoPurchaseItems, false);
+  }
+  [[nodiscard]] int32_t SelectedControlGroup() const noexcept {
+    return ReadField<int32_t>(schema::FieldId::m_nSelectedControlGroup, 0);
+  }
+  [[nodiscard]] int32_t Actions() const noexcept {
+    return ReadField<int32_t>(schema::FieldId::m_iActions, 0);
+  }
+  [[nodiscard]] float PingAllowance() const noexcept {
+    return ReadField<float>(schema::FieldId::m_flPingAllowance, 0.0f);
+  }
+  [[nodiscard]] float LastPingTime() const noexcept {
+    return ReadField<float>(schema::FieldId::m_flLastPingTime, 0.0f);
+  }
+  [[nodiscard]] bool TeleportRequiresHalt() const noexcept {
+    return ReadField<bool>(schema::FieldId::m_bTeleportRequiresHalt, false);
+  }
+  [[nodiscard]] bool ChannelRequiresHalt() const noexcept {
+    return ReadField<bool>(schema::FieldId::m_bChannelRequiresHalt, false);
+  }
+  [[nodiscard]] bool UsingCameraMan() const noexcept {
+    return ReadField<bool>(schema::FieldId::m_bUsingCameraMan, false);
+  }
+  [[nodiscard]] int32_t WeatherType() const noexcept {
+    return ReadField<int32_t>(schema::FieldId::m_nWeatherType, 0);
+  }
+
+  // Local player's currently selected units (ABI Player_GetSelectedUnits,
+  // which is local-player scoped and takes no npc handle).
+  size_t SelectedUnitsInto(std::span<CNPC> out) const noexcept {
+    if (!detail::g_Api || !detail::g_Api->Player_GetSelectedUnits ||
+        out.empty())
+      return 0;
+    Handle raw[kPlayerSlotCount]{};
+    size_t n = detail::g_Api->Player_GetSelectedUnits(raw, kPlayerSlotCount);
+    if (n > kPlayerSlotCount)
+      n = kPlayerSlotCount;
+    if (n > out.size())
+      n = out.size();
+    for (size_t i = 0; i < n; ++i)
+      out[i] = CNPC(raw[i]);
+    return n;
+  }
+};
+
+static_assert(std::is_trivially_copyable_v<CPlayerController>,
+              "CPlayerController must be trivially copyable (COFF-safe)");
+
+// CNPC inventory facade (declared in dota/entities.hpp).
+inline CInventory CNPC::Inventory() const noexcept { return CInventory(h_); }
+
+} // namespace dota

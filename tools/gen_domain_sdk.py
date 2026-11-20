@@ -6177,7 +6177,7 @@ def write_schema_fields_header(
         lines.extend(["", "} // namespace dota::schema::blob", ""])
 
     (out_dir / "schema_fields.gen.hpp").write_text("\n".join(lines), encoding="utf-8")
-    write_script_surface(out_dir, {ident for ident, _, _, _, _ in resolved})
+    write_script_surface(out_dir, repo_root, resolved)
     write_blob_surface(out_dir, blob_size_by_name)
     write_schema_arrays_header(out_dir, array_resolved)
     write_schema_blobs_header(
@@ -6436,70 +6436,258 @@ def write_schema_strings_header(
     return len(entries)
 
 
-# Fields the static script surface reads by generated FieldId. A patch that
-# renames one of these fails regen here instead of silently returning 0.
-SCRIPT_SURFACE_FIELDS: list[tuple[str, str]] = [
-    ("AttackPoint", "m_flAttackPoint"),
-    ("ProjectileSpeed", "m_flProjectileSpeed"),
-    ("ProjectileSpeedInt", "m_iProjectileSpeed"),
-    ("WaitingToSpawn", "m_bIsWaitingToSpawn"),
-    ("CreationTime", "m_flCreationTime"),
-    ("GamePaused", "m_bGamePaused"),
-    ("Recipe", "m_bRecipe"),
-    ("Sellable", "m_bSellable"),
-    ("AssembledTime", "m_flAssembledTime"),
-    ("CurrentXP", "m_iCurrentXP"),
-    ("RespawnTime", "m_flRespawnTime"),
-    ("Strength", "m_flStrength"),
-    ("Agility", "m_flAgility"),
-    ("Intellect", "m_flIntellect"),
-    ("StrengthTotal", "m_flStrengthTotal"),
-    ("AgilityTotal", "m_flAgilityTotal"),
-    ("IntellectTotal", "m_flIntellectTotal"),
-    ("PrimaryAttribute", "m_iPrimaryAttribute"),
-    ("ToggleState", "m_bToggleState"),
-    ("AutoCastState", "m_bAutoCastState"),
-    ("ChargeRestoreRemaining", "m_fAbilityChargeRestoreTimeRemaining"),
-    ("LastCastClickTime", "m_flLastCastClickTime"),
-    ("DamageMin", "m_iDamageMin"),
-    ("DamageMax", "m_iDamageMax"),
-    ("DamageBonus", "m_iDamageBonus"),
-    ("BaseAttackTime", "m_flBaseAttackTime"),
-    ("BaseAttackSpeed", "m_iBaseAttackSpeed"),
-    ("TurnRate", "m_flTurnRate"),
-    ("AttackRange", "m_iAttackRange"),
-    ("DayVision", "m_iDayTimeVisionRange"),
-    ("NightVision", "m_iNightTimeVisionRange"),
-    ("Velocity", "m_vVelocity"),
-    ("DamageType", "m_nDamageType"),
-    ("AuraApplyToCaster", "m_bAuraApplyToCaster"),
-    ("AuraApplyToParent", "m_bAuraApplyToParent"),
-]
+# ---------------------------------------------------------------------------
+# Data-driven script-visible field surface (dota::fields).
+#
+# No alias list lives here any more. The generator:
+#   1. scans hand-written SDK / host / plugin / test sources for
+#      `fields::<Alias>` references;
+#   2. derives the default alias for every schema field from its dump name
+#      with the same prefix-stripping rules generated entity accessors use
+#      (m_flAttackPoint -> AttackPoint);
+#   3. applies the ergonomic/disambiguating overrides in
+#      tools/script_surface_aliases.json (data, not code);
+#   4. fails regen when a referenced alias has no backing schema field.
+#
+# A removed/renamed dump field therefore breaks generation instead of
+# silently reading 0 at runtime, and the surface cannot drift from the code
+# that actually uses it.
+SCRIPT_SURFACE_OVERRIDES = Path("tools") / "script_surface_aliases.json"
+SCRIPT_SURFACE_SCAN_ROOTS: tuple[str, ...] = (
+    "sdk/include",
+    "host/src",
+    "plugins",
+    "tests",
+)
+SCRIPT_SURFACE_SOURCE_SUFFIXES: tuple[str, ...] = (".hpp", ".h", ".cpp", ".inl")
+SCRIPT_SURFACE_REF_RE = re.compile(r"\bfields::([A-Za-z_][A-Za-z0-9_]*)")
+# The generated header itself exposes this API inside dota::fields; references
+# to it are not schema-field aliases and must not be resolved as such.
+SCRIPT_SURFACE_API_SYMBOLS: frozenset[str] = frozenset(
+    {
+        "Read",
+        "TryRead",
+        "Write",
+        "FindSurfaceField",
+        "IsScriptVisible",
+        "SurfaceFieldInfo",
+        "kSurfaceFields",
+        "kSurfaceFieldCount",
+    }
+)
 
 
-def write_script_surface(out_dir: Path, field_names: set[str]) -> None:
-    missing = [name for _, name in SCRIPT_SURFACE_FIELDS if name not in field_names]
-    if missing:
+def load_script_surface_overrides(repo_root: Path) -> dict[str, str]:
+    """Raw dump field name -> preferred alias. Empty when no deviations."""
+    path = repo_root / SCRIPT_SURFACE_OVERRIDES
+    if not path.is_file():
+        raise SystemExit(f"missing script surface alias data: {path}")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    aliases = data.get("aliases", {})
+    if not isinstance(aliases, dict):
+        raise SystemExit(f"{path}: 'aliases' must be a JSON object")
+    out: dict[str, str] = {}
+    for raw, alias in aliases.items():
+        if not isinstance(raw, str) or not isinstance(alias, str):
+            raise SystemExit(f"{path}: aliases must map strings to strings")
+        out[raw] = alias
+    return out
+
+
+def iter_script_surface_sources(repo_root: Path):
+    for root_name in SCRIPT_SURFACE_SCAN_ROOTS:
+        root = repo_root / root_name
+        if not root.is_dir():
+            continue
+        for path in sorted(root.rglob("*")):
+            if not path.is_file() or path.suffix not in SCRIPT_SURFACE_SOURCE_SUFFIXES:
+                continue
+            if "generated" in path.parts:
+                continue
+            yield path
+
+
+def collect_script_surface_aliases(
+    repo_root: Path,
+    resolved: list[tuple[str, int, str, str, str | None]],
+) -> list[tuple[str, str, str]]:
+    """Return [(alias, field_ident, raw_name)] for every referenced alias."""
+    ident_by_raw = {fname: ident for ident, _, _, fname, _ in resolved}
+    overrides = load_script_surface_overrides(repo_root)
+    lost = sorted(raw for raw in overrides if raw not in ident_by_raw)
+    if lost:
         raise SystemExit(
-            "script surface lost schema fields after this dump: " + ", ".join(missing)
+            f"{SCRIPT_SURFACE_OVERRIDES} references fields missing from this dump: "
+            + ", ".join(lost)
         )
+
+    derived: dict[str, list[str]] = {}
+    for raw in ident_by_raw:
+        alias = field_to_method_name(raw, set(), set())
+        derived.setdefault(alias, []).append(raw)
+
+    alias_to_raw: dict[str, str] = {
+        alias: raws[0] for alias, raws in derived.items() if len(raws) == 1
+    }
+    for raw, alias in overrides.items():
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", alias):
+            raise SystemExit(
+                f"{SCRIPT_SURFACE_OVERRIDES}: alias is not a C++ identifier: {alias}"
+            )
+        if alias in SCRIPT_SURFACE_API_SYMBOLS:
+            raise SystemExit(
+                f"{SCRIPT_SURFACE_OVERRIDES}: alias collides with generated API: {alias}"
+            )
+        occupied = alias_to_raw.get(alias)
+        if occupied is not None and occupied != raw:
+            raise SystemExit(
+                f"{SCRIPT_SURFACE_OVERRIDES}: alias {alias} already names {occupied}"
+            )
+        for derived_alias, raws in derived.items():
+            if raw in raws:
+                alias_to_raw.pop(derived_alias, None)
+        alias_to_raw[alias] = raw
+
+    used: set[str] = set()
+    for path in iter_script_surface_sources(repo_root):
+        used.update(
+            SCRIPT_SURFACE_REF_RE.findall(
+                path.read_text(encoding="utf-8", errors="ignore")
+            )
+        )
+    used.difference_update(SCRIPT_SURFACE_API_SYMBOLS)
+    unresolved = sorted(alias for alias in used if alias not in alias_to_raw)
+    if unresolved:
+        raise SystemExit(
+            "script surface aliases have no backing schema field: "
+            + ", ".join(unresolved)
+        )
+
+    entries: list[tuple[str, str, str]] = []
+    raw_owner: dict[str, str] = {}
+    for alias in sorted(used):
+        raw = alias_to_raw[alias]
+        if raw in raw_owner:
+            raise SystemExit(
+                "script surface aliases share one schema field: "
+                f"{raw_owner[raw]} and {alias} -> {raw}"
+            )
+        raw_owner[raw] = alias
+        entries.append((alias, ident_by_raw[raw], raw))
+    return entries
+
+
+def write_script_surface(
+    out_dir: Path,
+    repo_root: Path,
+    resolved: list[tuple[str, int, str, str, str | None]],
+) -> int:
+    entries = collect_script_surface_aliases(repo_root, resolved)
     lines = [
         "#pragma once",
         "",
-        "// Auto-generated by tools/gen_domain_sdk.py — field ids the script surface is allowed to read.",
+        "// Auto-generated by tools/gen_domain_sdk.py — script-visible schema fields.",
+        "//",
+        "// The alias set is data-driven: names are derived from the dump field",
+        "// names with the ergonomic overrides in tools/script_surface_aliases.json,",
+        "// and only aliases referenced by hand-written sources are emitted. A",
+        "// dump that drops a referenced field fails regen instead of silently",
+        "// reading 0 at runtime.",
         "",
         '#include "dota/generated/schema_fields.gen.hpp"',
+        '#include "dota/field_traits.hpp"',
+        "#include <optional>",
         "",
         "namespace dota::fields {",
         "",
     ]
-    for alias, name in SCRIPT_SURFACE_FIELDS:
+    for alias, ident, _raw in entries:
         lines.append(
-            f"inline constexpr schema::FieldId {alias} = schema::FieldId::{name};"
+            f"inline constexpr schema::FieldId {alias} = schema::FieldId::{ident};"
         )
         lines.append(f"static_assert(schema::FieldTrait<{alias}>::kKnown);")
-    lines.extend(["", "} // namespace dota::fields", ""])
+
+    lines.extend(
+        [
+            "",
+            "// ---- compile-time registry -------------------------------------------",
+            "// Every script-visible alias with its field hash, id, enum flag and",
+            "// dump spelling. Intended for menus, debug HUDs and tooling that must",
+            "// enumerate the typed surface without re-hardcoding names.",
+            "struct SurfaceFieldInfo {",
+            "  Hash32 hash;",
+            "  schema::FieldId id;",
+            "  bool is_enum;",
+            "  const char *raw_name;",
+            "};",
+            "",
+            "inline constexpr SurfaceFieldInfo kSurfaceFields[] = {",
+        ]
+    )
+    for alias, _ident, raw in entries:
+        lines.append(
+            f"    {{schema::FieldTrait<{alias}>::kHash, {alias}, "
+            f'schema::FieldTrait<{alias}>::kIsEnum, "{raw}"}},'
+        )
+    lines.extend(
+        [
+            "};",
+            "inline constexpr uint32_t kSurfaceFieldCount =",
+            "    static_cast<uint32_t>(sizeof(kSurfaceFields) / sizeof(kSurfaceFields[0]));",
+            "",
+            "[[nodiscard]] inline constexpr const SurfaceFieldInfo *",
+            "FindSurfaceField(Hash32 name_hash) noexcept {",
+            "  for (uint32_t i = 0; i < kSurfaceFieldCount; ++i) {",
+            "    if (kSurfaceFields[i].hash == name_hash)",
+            "      return kSurfaceFields + i;",
+            "  }",
+            "  return nullptr;",
+            "}",
+            "",
+            "// True when Id is part of the generated script surface. Compile-time",
+            "// friendly: usable in static_assert and if constexpr.",
+            "template <schema::FieldId Id>",
+            "[[nodiscard]] inline constexpr bool IsScriptVisible() noexcept {",
+            "  for (uint32_t i = 0; i < kSurfaceFieldCount; ++i) {",
+            "    if (kSurfaceFields[i].id == Id)",
+            "      return true;",
+            "  }",
+            "  return false;",
+            "}",
+            "",
+            "// ---- ergonomic typed accessors ---------------------------------------",
+            "// Compile-time safe: FieldTrait<Id> fixes the return type and rejects",
+            "// stale ids. ObjectT is normally CEntity/CNPC/CHero or any CObject.",
+            "",
+            "template <schema::FieldId Id, typename ObjectT>",
+            "[[nodiscard]] inline typename schema::FieldTrait<Id>::ValueType",
+            "Read(const ObjectT &object) noexcept {",
+            '  static_assert(schema::FieldTrait<Id>::kKnown, "unknown schema FieldId");',
+            "  return object.template Read<Id>();",
+            "}",
+            "",
+            "template <schema::FieldId Id, typename ObjectT>",
+            "[[nodiscard]] inline std::optional<typename schema::FieldTrait<Id>::ValueType>",
+            "TryRead(const ObjectT &object) noexcept {",
+            '  static_assert(schema::FieldTrait<Id>::kKnown, "unknown schema FieldId");',
+            "  return object.template TryRead<Id>();",
+            "}",
+            "",
+            "template <schema::FieldId Id, typename ObjectT>",
+            "[[nodiscard]] inline bool",
+            "Write(const ObjectT &object,",
+            "      const typename schema::FieldTrait<Id>::ValueType &value) noexcept {",
+            '  static_assert(schema::FieldTrait<Id>::kKnown, "unknown schema FieldId");',
+            "  return object.template WriteClientField<Id>(value);",
+            "}",
+            "",
+            "} // namespace dota::fields",
+            "",
+        ]
+    )
     (out_dir / "script_surface.gen.hpp").write_text("\n".join(lines), encoding="utf-8")
+    CODEGEN_STATS["script_surface_emitted"] = len(entries)
+    return len(entries)
 
 
 # Opaque BLOB fields the static SDK surface reads via overlay structs.

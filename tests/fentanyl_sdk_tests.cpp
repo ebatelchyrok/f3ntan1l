@@ -16,6 +16,7 @@
 #include <span>
 #include <string>
 #include <thread>
+#include <type_traits>
 #include <vector>
 
 namespace {
@@ -7808,6 +7809,144 @@ bool RunSuite30(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE 31: Core gameplay objects + script surface =====
+bool RunSuite31(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf(
+      "[Suite 31] Core gameplay objects + data-driven script surface...\n");
+  (void)api;
+
+  // Compile-time contract: 8-byte Handle wrappers, generated registry.
+  static_assert(std::is_trivially_copyable_v<dota::CInventory>);
+  static_assert(sizeof(dota::CInventory) == sizeof(dota::Handle));
+  static_assert(std::is_trivially_copyable_v<dota::CGameRules>);
+  static_assert(std::is_trivially_copyable_v<dota::CPlayerResource>);
+  static_assert(std::is_trivially_copyable_v<dota::CPlayerController>);
+  static_assert(dota::fields::kSurfaceFieldCount >= 20u);
+  static_assert(dota::fields::IsScriptVisible<dota::fields::AttackPoint>());
+  static_assert(dota::fields::IsScriptVisible<dota::fields::GamePaused>());
+  static_assert(!dota::fields::IsScriptVisible<
+                dota::schema::FieldId::m_iEntityQuality>());
+  static_assert(dota::fields::FindSurfaceField(
+                    dota::schema::FieldTrait<dota::fields::AttackPoint>::kHash)
+                    ->id == dota::fields::AttackPoint);
+
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 120.0f);
+  const Handle hero_handle{s.hero};
+  CNPC unit(hero_handle);
+  CHero me(hero_handle);
+
+  // Registry lookup + ergonomic typed read.
+  {
+    const auto *entry = dota::fields::FindSurfaceField(
+        dota::schema::FieldTrait<dota::fields::CurrentXP>::kHash);
+    CHECK(entry != nullptr && entry->id == dota::fields::CurrentXP);
+    CHECK(entry != nullptr && entry->raw_name != nullptr &&
+          std::strcmp(entry->raw_name, "m_iCurrentXP") == 0);
+    CHECK(entry != nullptr && !entry->is_enum);
+    CHECK(dota::fields::FindSurfaceField(0u) == nullptr);
+
+    SetSchema(host, s.hero, "m_iCurrentXP", int32_t{42});
+    CHECK(dota::fields::Read<dota::fields::CurrentXP>(unit) == 42);
+    CHECK(dota::fields::TryRead<dota::fields::CurrentXP>(unit).has_value());
+  }
+
+  // Inventory facade: slots, charges, typed item lookup, total value.
+  {
+    CInventory inv = unit.Inventory();
+    CHECK(inv.IsValid());
+    CHECK(inv.Owner() == me.Id());
+
+    CItem items[8]{};
+    const size_t n = inv.ItemsInto(std::span<CItem>(items, 8));
+    CHECK(n == 2u);
+    CHECK(inv.Count() == 2u);
+    CHECK(inv.Count(false) == 2u);
+    CHECK(inv.HasSlot(Enum::InventorySlot::Slot1));
+    CHECK(inv.HasSlot(Enum::InventorySlot::Slot2));
+    CHECK(!inv.HasSlot(Enum::InventorySlot::NeutralItem));
+
+    CItem slot1 = inv.InSlot(Enum::InventorySlot::Slot1);
+    CHECK(static_cast<bool>(slot1));
+    CHECK(slot1.NameHash() == static_cast<Hash32>(ItemId::Blink));
+    CHECK(static_cast<bool>(inv.InActiveSlot(0)));
+
+    CItem bottle = inv.InSlot(Enum::InventorySlot::Slot2);
+    CHECK(static_cast<bool>(bottle));
+    CHECK(bottle.GetCurrentCharges() == 3);
+    CHECK(inv.Charges(Enum::InventorySlot::Slot2) == 3);
+    CHECK(inv.Has(ItemId::Bottle));
+    CHECK(!inv.Has(ItemId::Sheepstick));
+    CHECK(inv.TotalCharges(ItemId::Bottle) == 3);
+    CHECK(inv.Get<dota::items::Bottle>().HasValue());
+    CHECK(!inv.Get<dota::items::Sheepstick>().HasValue());
+    CHECK(inv.Value().amount >= 2250 + 675);
+
+    // Empty handle: no crash, zero results.
+    CInventory empty{};
+    CHECK(!empty.IsValid());
+    CHECK(empty.Count() == 0u);
+    CHECK(!empty.InSlot(Enum::InventorySlot::Slot1));
+  }
+
+  // C_DOTAGamerules: ABI clock works without a live singleton handle.
+  {
+    CGameRules rules = CGameRules::Get();
+    CHECK(!rules.IsValid());
+    CHECK_NEAR(rules.GameTime(), 120.0f, 1e-3f);
+    CHECK(rules.State() == Enum::GameState::GameInProgress);
+    CHECK(!rules.Paused());
+    CHECK(rules.NextBountyRuneIn().seconds > 0.0f);
+    CHECK(rules.MatchId() == 0u);
+    CHECK(!rules.CreepsEnabled());
+  }
+
+  // C_DOTA_PlayerResource: ABI-backed players + typed per-player arrays.
+  {
+    PlayerEconomyAbi econ{};
+    econ.player_id = 0;
+    econ.team = Enum::TeamNum::Radiant;
+    econ.hero = me.Id();
+    econ.total_gold = 2500;
+    host.MockSetPlayerEconomy(&econ);
+
+    CPlayerResource pr = CPlayerResource::Get();
+    CHECK(!pr.IsValid());
+    CHECK(pr.PlayerCount() == 1u);
+    CHECK(pr.Player(0).IsValid());
+    CHECK(pr.Player(0).Team() == Enum::TeamNum::Radiant);
+    CHECK(pr.Hero(0) == me.Id());
+    CHECK(pr.Player(-1).IsValid() == false);
+    CPlayer players[4]{};
+    CHECK(pr.PlayersInto(std::span<CPlayer>(players, 4)) == 1u);
+    CHECK(!pr.SwapWillingness(0).HasValue());
+    CHECK(!pr.NameSymbol(0).HasValue());
+    CHECK(pr.PrimaryEventIndex() == 0);
+  }
+
+  // C_DOTAPlayerController: schema fields, no live handle in mock.
+  {
+    CPlayerController ctrl = CPlayerController::Local();
+    CHECK(!ctrl.IsValid());
+    CHECK(ctrl.PlayerID() == -1);
+    CHECK(!ctrl.AssignedHero());
+    CHECK(!ctrl.HeroAssigned());
+    CHECK(ctrl.Actions() == 0);
+    CHECK(!ctrl.AutoPurchaseItems());
+    // Selection is local-player scoped in the ABI, so it is populated even
+    // when the controller handle itself is unavailable.
+    CNPC selected[4]{};
+    const size_t selected_n =
+        ctrl.SelectedUnitsInto(std::span<CNPC>(selected, 4));
+    CHECK(selected_n <= 4u);
+    for (size_t i = 0; i < selected_n; ++i)
+      CHECK(selected[i].IsValid());
+  }
+
+  std::printf("[Suite 31] PASSED\n");
+  return true;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -7873,6 +8012,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite29(host, api);
   ok = ok && RunSuite21(host, api, paths);
   ok = ok && RunSuite30(host, api);
+  ok = ok && RunSuite31(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

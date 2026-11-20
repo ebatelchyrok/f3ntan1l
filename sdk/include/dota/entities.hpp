@@ -93,6 +93,7 @@ class CVambrace;
 class CTierToken;
 class CDrunkenBrawler;
 class CTower;
+class CInventory;
 struct VerifiedCastAwaitable;
 
 class CObject {
@@ -1740,6 +1741,8 @@ public:
     return detail::FetchNpcHandlesInto<CItem, 64>(
         h_, detail::g_Api ? detail::g_Api->NPC_GetItems : nullptr, out);
   }
+  // Typed slot/charge/value facade (defined in dota/core_objects.hpp).
+  CInventory Inventory() const noexcept;
   size_t ModifiersInto(std::span<CModifier> out) const noexcept {
     return detail::FetchNpcHandlesInto<CModifier, 64>(
         h_, detail::g_Api ? detail::g_Api->NPC_GetModifiers : nullptr, out);

@@ -1,0 +1,27 @@
+{
+  "_comment": [
+    "Data-driven dota::fields aliases for tools/gen_domain_sdk.py.",
+    "Default aliases are derived from the dump field name with the same",
+    "prefix-stripping rules generated entity accessors use",
+    "(m_flAttackPoint -> AttackPoint). Only ergonomic or disambiguating",
+    "deviations belong here. The generator scans hand-written sources for",
+    "fields::<Alias> references and fails regen when an alias has no schema",
+    "field, so a removed/renamed field can never silently read 0 at runtime."
+  ],
+  "aliases": {
+    "m_fAbilityChargeRestoreTimeRemaining": "ChargeRestoreRemaining",
+    "m_iDayTimeVisionRange": "DayVision",
+    "m_iNightTimeVisionRange": "NightVision",
+    "m_iProjectileSpeed": "ProjectileSpeedInt",
+    "m_bIsWaitingToSpawn": "WaitingToSpawn",
+    "m_bToggleState": "ToggleState",
+    "m_flAgility": "Agility",
+    "m_flAttackPoint": "AttackPoint",
+    "m_flCreationTime": "CreationTime",
+    "m_flProjectileSpeed": "ProjectileSpeed",
+    "m_flStrength": "Strength",
+    "m_iPrimaryAttribute": "PrimaryAttribute",
+    "m_nDamageType": "DamageType",
+    "m_vVelocity": "Velocity"
+  }
+}

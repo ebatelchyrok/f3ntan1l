@@ -12,6 +12,7 @@
 #include "dota/combo.hpp"
 #include "dota/context.hpp"
 #include "dota/core_entities.hpp"
+#include "dota/core_objects.hpp"
 #include "dota/damage.hpp"
 #include "dota/detail/runtime_bind.hpp"
 #include "dota/engine_io.hpp"
