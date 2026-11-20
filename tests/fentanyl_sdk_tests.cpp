@@ -3873,6 +3873,274 @@ bool RunSuite14(const HostBindings &host,
   return true;
 }
 
+bool RunSuite15(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 15] Smart-algorithm facades P2 "
+              "(targeting/save_select/channel/map_aware/clash)...\n");
+  host.MockReset();
+
+  float t = 300.0f;
+  host.MockSetTime(t, t - 30.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo lina_info{};
+  lina_info.kind = EntityKind::Hero;
+  lina_info.team = Team::Radiant;
+  lina_info.is_alive = true;
+  lina_info.is_dormant = false;
+  lina_info.pos = {0.0f, 0.0f, 128.0f};
+  lina_info.hp = 1000.0f;
+  lina_info.max_hp = 1000.0f;
+  lina_info.mana = 800.0f;
+  lina_info.max_mana = 800.0f;
+  lina_info.move_speed = 300.0f;
+  lina_info.attack_range = 670;
+  lina_info.level = 6;
+  const uint64_t lina_raw = host.MockSpawnUnit(&lina_info, "npc_dota_hero_lina",
+                                               "C_DOTA_BaseNPC_Hero", true);
+  CHero lina(Handle{lina_raw});
+
+  ActionInfo laguna_info{};
+  laguna_info.slot = 3;
+  laguna_info.level = 1;
+  laguna_info.is_learned = true;
+  laguna_info.is_ready = true;
+  laguna_info.mana_cost = 250.0f;
+  laguna_info.cast_range = 600.0f;
+  laguna_info.cast_point = 0.45f;
+  laguna_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  const uint64_t laguna_raw =
+      host.MockAddAction(lina_raw, &laguna_info, "lina_laguna_blade", 0, 0);
+  host.MockSetSpecialValue(laguna_raw,
+                           static_cast<uint32_t>(SpecialKey::Damage), 500.0f);
+  CAbility laguna(Handle{laguna_raw});
+
+  ActionInfo lsa_info{};
+  lsa_info.slot = 1;
+  lsa_info.level = 2;
+  lsa_info.is_learned = true;
+  lsa_info.is_ready = true;
+  lsa_info.mana_cost = 100.0f;
+  lsa_info.cast_range = 625.0f;
+  lsa_info.cast_point = 0.45f;
+  lsa_info.behavior = Enum::AbilityBehavior::Point | Enum::AbilityBehavior::AoE;
+  const uint64_t lsa_raw =
+      host.MockAddAction(lina_raw, &lsa_info, "lina_light_strike_array", 0, 0);
+  host.MockSetSpecialValue(lsa_raw, static_cast<uint32_t>(SpecialKey::Damage),
+                           180.0f);
+  CAbility lsa(Handle{lsa_raw});
+
+  HeroInfo e1_info{};
+  e1_info.kind = EntityKind::Hero;
+  e1_info.team = Team::Dire;
+  e1_info.is_alive = true;
+  e1_info.is_dormant = false;
+  e1_info.pos = {420.0f, 0.0f, 128.0f};
+  e1_info.hp = 700.0f;
+  e1_info.max_hp = 1000.0f;
+  e1_info.armor = 0.0f;
+  e1_info.magic_resist = 0.25f;
+  e1_info.move_speed = 310.0f;
+  e1_info.level = 6;
+  const uint64_t e1_raw = host.MockSpawnUnit(&e1_info, "npc_dota_hero_axe",
+                                             "C_DOTA_BaseNPC_Hero", false);
+  CHero e1(Handle{e1_raw});
+
+  HeroInfo e2_info = e1_info;
+  e2_info.pos = {500.0f, 100.0f, 128.0f};
+  e2_info.hp = 300.0f;
+  const uint64_t e2_raw = host.MockSpawnUnit(&e2_info, "npc_dota_hero_sven",
+                                             "C_DOTA_BaseNPC_Hero", false);
+  CHero e2(Handle{e2_raw});
+
+  HeroInfo ally_info = lina_info;
+  ally_info.pos = {100.0f, 50.0f, 128.0f};
+  ally_info.hp = 500.0f;
+  const uint64_t ally_raw = host.MockSpawnUnit(
+      &ally_info, "npc_dota_hero_crystal_maiden", "C_DOTA_BaseNPC_Hero", false);
+  CNPC ally(Handle{ally_raw});
+
+  // 1. targeting::BestTarget sticky + hysteresis (Damage role).
+  {
+    targeting::TargetLock lock{};
+    auto pick1 = targeting::BestTarget(lina, targeting::HuntRole::Damage, lock);
+    CHECK(pick1.HasValue());
+    CHECK(pick1->target.Id() == e2.Id()); // 300 HP < 700 HP
+    CHECK(!pick1->switched);
+
+    // Wound e1 far below e2 but stay inside the 0.35s sticky window.
+    e1_info.hp = 100.0f;
+    host.MockUpdateUnit(e1_raw, &e1_info);
+    t += 0.10f;
+    host.MockSetTime(t, t - 30.0f,
+                     static_cast<int32_t>(Enum::GameState::GameInProgress),
+                     true);
+    auto pick2 = targeting::BestTarget(lina, targeting::HuntRole::Damage, lock);
+    CHECK(pick2.HasValue());
+    CHECK(pick2->target.Id() == e2.Id());
+    CHECK(!pick2->switched);
+
+    // Outside the window the 20%-better target wins.
+    t += 0.50f;
+    host.MockSetTime(t, t - 30.0f,
+                     static_cast<int32_t>(Enum::GameState::GameInProgress),
+                     true);
+    auto pick3 = targeting::BestTarget(lina, targeting::HuntRole::Damage, lock);
+    CHECK(pick3.HasValue());
+    CHECK(pick3->target.Id() == e1.Id());
+    CHECK(pick3->switched);
+
+    // Other roles: smoke (must pick someone, no crash).
+    for (auto role : {targeting::HuntRole::Disable, targeting::HuntRole::Save,
+                      targeting::HuntRole::SplitPush}) {
+      targeting::TargetLock rl{};
+      auto pr = targeting::BestTarget(lina, role, rl);
+      CHECK(pr.HasValue());
+    }
+
+    targeting::Reset(lock);
+    CHECK(!lock.current.IsValid());
+  }
+
+  // 2. save_select: cyclone counters BaneNightmare; disperser is the strong
+  // dispel; neutral query is a smoke call in the mock.
+  {
+    ActionInfo it_act{};
+    it_act.slot = 2;
+    it_act.level = 1;
+    it_act.is_learned = true;
+    it_act.is_ready = true;
+    it_act.mana_cost = 150.0f;
+    it_act.cast_range = 550.0f;
+    it_act.behavior =
+        Enum::AbilityBehavior::UnitTarget | Enum::AbilityBehavior::Item;
+    host.MockAddAction(lina_raw, &it_act, "item_cyclone", 0, 0);
+
+    it_act.slot = 3;
+    it_act.mana_cost = 75.0f;
+    it_act.cast_range = 600.0f;
+    host.MockAddAction(lina_raw, &it_act, "item_disperser", 0, 0);
+
+    auto save =
+        save_select::BestSaveFor(lina, ally, BuffId::Modifier_BaneNightmare);
+    CHECK(save.HasValue());
+    CHECK(save->IsItem(ItemId::Cyclone));
+
+    auto basic = save_select::BestDispel(lina, false);
+    CHECK(basic.HasValue());
+    CHECK(basic->IsItem(ItemId::Cyclone));
+
+    auto strong = save_select::BestDispel(lina, true);
+    CHECK(strong.HasValue());
+    CHECK(strong->IsItem(ItemId::Disperser));
+
+    auto neu = save_select::BestNeutralFor(lina, 1);
+    (void)neu; // mock has no neutral token: smoke only
+  }
+
+  // 3. channel_state: safe channel casts, breaker cancels, toggle/autocast
+  // setters do not spam orders when the state already matches.
+  {
+    ActionInfo ch_info{};
+    ch_info.slot = 4;
+    ch_info.level = 1;
+    ch_info.is_learned = true;
+    ch_info.is_ready = true;
+    ch_info.is_in_phase = true;
+    ch_info.behavior = Enum::AbilityBehavior::NoTarget |
+                       Enum::AbilityBehavior::Channelled |
+                       Enum::AbilityBehavior::Item;
+    const uint64_t ch_raw =
+        host.MockAddAction(lina_raw, &ch_info, "item_trusty_shovel", 0, 0);
+    CAbility ch(Handle{ch_raw});
+    CHECK(ch.IsChannelling());
+
+    CHECK(channel::GateChannel(lina, ch) == channel::ChannelVerdict::Cast);
+
+    ActionInfo hex_info{};
+    hex_info.slot = 0;
+    hex_info.level = 1;
+    hex_info.is_learned = true;
+    hex_info.is_ready = true;
+    hex_info.cast_range = 575.0f;
+    hex_info.behavior = Enum::AbilityBehavior::UnitTarget;
+    const uint64_t hex_raw =
+        host.MockAddAction(e1_raw, &hex_info, "lion_voodoo", 0, 0);
+    host.MockSetSpecialValue(
+        hex_raw, static_cast<uint32_t>(SpecialKey::StunDuration), 2.5f);
+    CHECK(channel::GateChannel(lina, ch) == channel::ChannelVerdict::Cancel);
+
+    // Breaker on cooldown => safe again; an idle ability reports Free.
+    host.MockSetActionCooldown(hex_raw, 10.0f, 12.0f);
+    CHECK(ChannelGate::IsSafeToChannel(lina));
+    CHECK(channel::GateChannel(lina, ch) == channel::ChannelVerdict::Cast);
+    CHECK(channel::GateChannel(lina, CAbility{}) ==
+          channel::ChannelVerdict::Free);
+  }
+
+  // Toggle / autocast setters: matching state is a no-op (true, no order).
+  {
+    ActionInfo tog_info{};
+    tog_info.slot = 5;
+    tog_info.level = 1;
+    tog_info.is_learned = true;
+    tog_info.is_ready = true;
+    tog_info.behavior = Enum::AbilityBehavior::NoTarget |
+                        Enum::AbilityBehavior::Toggle |
+                        Enum::AbilityBehavior::Item;
+    const uint64_t tog_raw =
+        host.MockAddAction(lina_raw, &tog_info, "item_rapier", 0, 0);
+    CAbility tog(Handle{tog_raw});
+    OrderEvent drain[16]{};
+    while (host.MockPopOrders(drain, 16) > 0) {
+    }
+    const bool cur = tog.ToggleState();
+    CHECK(channel::EnsureToggle(tog, cur));
+    OrderEvent after[16]{};
+    CHECK(host.MockPopOrders(after, 16) == 0); // no spam on match
+    CHECK(channel::EnsureAutoCast(laguna, laguna.AutoCastState()));
+  }
+
+  // 4. map_aware: danger along a contested path, ward spot, next objective.
+  {
+    RuneInfoAbi rune{};
+    rune.type = Enum::RuneType::Bounty;
+    rune.pos = {180.0f, -30.0f, 128.0f};
+    rune.spawn_time = t - 5.0f;
+    host.MockAddRune(&rune);
+
+    const map_aware::DangerField field = map_aware::PathDanger(
+        Vector{0.0f, 0.0f, 128.0f}, Vector{800.0f, 0.0f, 128.0f});
+    CHECK(field.score > 0.0f); // e1/e2 sit on the segment
+
+    auto obs = map_aware::WardSpot(Vector{0.0f, 0.0f, 128.0f}, false);
+    CHECK(obs.HasValue());
+    auto sen = map_aware::WardSpot(Vector{0.0f, 0.0f, 128.0f}, true);
+    CHECK(sen.HasValue());
+
+    auto obj = map_aware::NextObjective(lina);
+    CHECK(obj.HasValue());
+    CHECK(obj->rune == Enum::RuneType::Bounty);
+    CHECK(obj->in.seconds <= 0.05f);
+  }
+
+  // 5. clash: empty pool cannot commit; two injected nukes can.
+  {
+    std::span<const CAbility> empty{};
+    const clash::ClashVerdict cold = clash::EvalClash(e1, empty);
+    CHECK(!cold.commit);
+
+    const CAbility pool[2] = {laguna, lsa};
+    const clash::ClashVerdict hot = clash::EvalClash(e1, pool);
+    CHECK(hot.commit);
+    CHECK(hot.kill_p >= 0.5f && hot.survive_p >= 0.4f && hot.ev > 0.0f);
+  }
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 15] PASSED\n");
+  return true;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -3923,6 +4191,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite12(host, api);
   ok = ok && RunSuite13(host, api);
   ok = ok && RunSuite14(host, api);
+  ok = ok && RunSuite15(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

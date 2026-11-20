@@ -103,6 +103,12 @@
 //              kit::StandPoint  SpawnPoint  BothInside  AllyBelow  EnemiesAround
 //              me.FindItem / FindAbility             first match, typed predicate
 //              spell.AoeRadius()  DamageTypeOf()  TargetTeamOf()
+//   Target    targeting::BestTarget(me, role, lock)   sticky pick + hysteresis
+//              targeting::Reset(lock)
+//   Saves     save_select::BestSaveFor(me, ally, threat)  BestDispel  BestNeutralFor
+//   Channel   channel::GateChannel(me, ch)  EnsureToggle  EnsureAutoCast
+//   Map       map_aware::PathDanger  WardSpot  NextObjective
+//   Sim       clash::EvalClash(center, allies)            Sim-backed verdict
 //   Attack     me.MeasureAttack(target)              point, projectile, turn, true damage
 //              me.SecondsPerAttack()  AttackPoint()  TimeToFace(pos)
 //              me.TrueDamage(target)  ArmorDamageMultiplier()
