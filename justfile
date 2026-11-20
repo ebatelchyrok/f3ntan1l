@@ -167,7 +167,7 @@ dump:
 
 # Собрать все цели, которые Buck сам находит в репозитории.
 build:
-    @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck build //... --show-output
+    @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck build -j 4 //... --show-output
 
 # Только host DLL.
 build-host:

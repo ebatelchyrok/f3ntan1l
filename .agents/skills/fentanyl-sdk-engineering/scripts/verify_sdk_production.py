@@ -414,7 +414,7 @@ def main() -> int:
     )
 
     build_proc = run_step(
-        [find_buck2(), "build", "//...", "--show-output"],
+        [find_buck2(), "build", "-j", "4", "//...", "--show-output"],
         cwd=repo_root,
         label="Buck2 build all targets",
     )
