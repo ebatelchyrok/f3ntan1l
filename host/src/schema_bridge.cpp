@@ -3269,6 +3269,19 @@ void EventBus::Unsubscribe(uint64_t sub_id) {
               subs_.end());
 }
 
+void EventBus::UnsubscribeInRange(uintptr_t begin, uintptr_t end) {
+  if (begin >= end)
+    return;
+  std::lock_guard<std::mutex> lock(mtx_);
+  subs_.erase(std::remove_if(subs_.begin(), subs_.end(),
+                             [begin, end](const EventSubscription &s) {
+                               const auto addr =
+                                   reinterpret_cast<uintptr_t>(s.cb);
+                               return addr >= begin && addr < end;
+                             }),
+              subs_.end());
+}
+
 dota::Enum::Flow EventBus::Publish(dota::TopicId topic, const void *payload,
                                    size_t payload_size) {
   std::vector<EventSubscription> snapshot;
@@ -3280,6 +3293,12 @@ dota::Enum::Flow EventBus::Publish(dota::TopicId topic, const void *payload,
     }
   }
   for (const auto &s : snapshot) {
+    if (!GetModuleManager().IsLiveCodeAddress(
+            reinterpret_cast<const void *>(s.cb))) {
+      // Stale subscriber from an unloaded/failed plugin image. Dropping it is
+      // safer than invoking code that may already be unmapped.
+      continue;
+    }
     PluginDispatchGuard guard(
         CoffEnvForAddress(reinterpret_cast<const void *>(s.cb)));
     dota::Enum::Flow flow = dota::Enum::Flow::Continue;

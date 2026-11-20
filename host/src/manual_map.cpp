@@ -836,6 +836,10 @@ void ManualMapUnload(ManualMapModule &mod) {
       RtlDeleteFunctionTable(
           reinterpret_cast<PRUNTIME_FUNCTION>(mod.func_table));
     }
+    if (mod.image_size != 0) {
+      const auto base = reinterpret_cast<uintptr_t>(mod.base);
+      host::GetEventBus().UnsubscribeInRange(base, base + mod.image_size);
+    }
   }
   if (mod.tls_index_allocated) {
     // Only release the index while this thread still owns the emulated block.

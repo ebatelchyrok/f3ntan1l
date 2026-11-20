@@ -1376,6 +1376,7 @@ bool LoadInto(const std::vector<uint8_t> &raw, CoffEnvironment &env,
   EntryFn entry = nullptr;
   if (!MapAndProtect(obj, env, out, &entry, err)) {
     SetLastErrorStr(err);
+    SweepQuotaForModule(&env);
     return false;
   }
   if (!entry) {
@@ -1383,6 +1384,7 @@ bool LoadInto(const std::vector<uint8_t> &raw, CoffEnvironment &env,
     SetLastErrorStr(e2);
     err = e2;
     FreeMappedImage(out);
+    SweepQuotaForModule(&env);
     return false;
   }
 
@@ -1392,6 +1394,18 @@ bool LoadInto(const std::vector<uint8_t> &raw, CoffEnvironment &env,
           "crashed)";
     SetLastErrorStr(err);
     FreeMappedImage(out);
+    SweepQuotaForModule(&env);
+    env.api.reset();
+    return false;
+  }
+  if (!cb.instance) {
+    // Entry may return true after a failed instance allocation (e.g. a
+    // 1-byte module quota). Calling OnLoad/OnUnload with a null instance
+    // dereferences null inside plugin code; reject before any callback.
+    err = "plugin instance allocation failed (module quota exhausted)";
+    SetLastErrorStr(err);
+    FreeMappedImage(out);
+    SweepQuotaForModule(&env);
     env.api.reset();
     return false;
   }
@@ -1401,6 +1415,7 @@ bool LoadInto(const std::vector<uint8_t> &raw, CoffEnvironment &env,
     err = "plugin ABI version mismatch";
     SetLastErrorStr(err);
     FreeMappedImage(out);
+    SweepQuotaForModule(&env);
     env.api.reset();
     return false;
   }
@@ -1441,6 +1456,10 @@ void FreeMappedImage(CoffLoader::LoadedCoff &image) noexcept {
     image.heap = nullptr;
   }
   if (image.image_base) {
+    if (image.image_size != 0) {
+      const auto base = reinterpret_cast<uintptr_t>(image.image_base);
+      host::GetEventBus().UnsubscribeInRange(base, base + image.image_size);
+    }
     VirtualFree(image.image_base, 0, MEM_RELEASE);
     image.image_base = nullptr;
   }
@@ -1522,27 +1541,32 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
     if (!read_ok || bytes_read != raw.size())
       return false;
 
-    CoffModule mod{};
-    mod.env.module_id = ModuleIdForPath(CanonicalPath(path));
-    mod.env.path = CanonicalPath(path);
-    mod.env.generation = 1;
-    mod.env.capabilities = caps;
-    mod.env.quota_limit.store(
+    // Allocate the final stable CoffModule before LoadInto: quota records and
+    // the private API copy capture &env, so moving it afterwards would leave
+    // dangling owner pointers and leak/free the wrong heap.
+    auto mod = std::make_unique<CoffModule>();
+    mod->env.module_id = ModuleIdForPath(CanonicalPath(path));
+    mod->env.path = CanonicalPath(path);
+    mod->env.generation = 1;
+    mod->env.capabilities = caps;
+    mod->env.quota_limit.store(
         quota_limit_bytes != 0
             ? quota_limit_bytes
             : static_cast<size_t>(dota::coff::kDefaultModuleQuotaBytes),
         std::memory_order_relaxed);
-    mod.env.watched = hot_reload_enabled_;
+    mod->env.watched = hot_reload_enabled_;
     FileSnap snap = SnapshotFile(path);
     if (snap.valid) {
-      mod.env.file_mtime = snap.mtime;
-      mod.env.file_size = snap.size;
-      mod.env.file_hash = snap.hash;
+      mod->env.file_mtime = snap.mtime;
+      mod->env.file_size = snap.size;
+      mod->env.file_hash = snap.hash;
     }
     std::string err;
-    if (!LoadInto(raw, mod.env, mod.image, err))
+    if (!LoadInto(raw, mod->env, mod->image, err)) {
+      SweepQuotaForModule(&mod->env);
       return false;
-    mod.loaded = true;
+    }
+    mod->loaded = true;
     coff_modules_.push_back(std::move(mod));
     return true;
   }
@@ -1596,7 +1620,7 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
 void ModuleManager::UnloadCoffAt(size_t index) {
   if (index >= coff_modules_.size())
     return;
-  CoffModule &mod = coff_modules_[index];
+  CoffModule &mod = *coff_modules_[index];
   {
     PluginDispatchGuard guard(&mod.env);
     if (mod.image.callbacks.OnUnload)
@@ -1614,13 +1638,13 @@ void ModuleManager::UnloadCoffAt(size_t index) {
 bool ModuleManager::ReloadCoffAt(size_t index) {
   if (index >= coff_modules_.size())
     return false;
-  std::wstring path = coff_modules_[index].env.path;
-  uint64_t module_id = coff_modules_[index].env.module_id;
-  uint32_t generation = coff_modules_[index].env.generation + 1;
-  uint64_t caps = coff_modules_[index].env.capabilities;
+  std::wstring path = coff_modules_[index]->env.path;
+  uint64_t module_id = coff_modules_[index]->env.module_id;
+  uint32_t generation = coff_modules_[index]->env.generation + 1;
+  uint64_t caps = coff_modules_[index]->env.capabilities;
   size_t quota =
-      coff_modules_[index].env.quota_limit.load(std::memory_order_relaxed);
-  bool watched = coff_modules_[index].env.watched;
+      coff_modules_[index]->env.quota_limit.load(std::memory_order_relaxed);
+  bool watched = coff_modules_[index]->env.watched;
 
   HANDLE hfile = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
                              nullptr, OPEN_EXISTING, 0, nullptr);
@@ -1642,28 +1666,26 @@ bool ModuleManager::ReloadCoffAt(size_t index) {
 
   UnloadCoffAt(index);
 
-  CoffEnvironment fresh{};
-  fresh.module_id = module_id;
-  fresh.path = path;
-  fresh.generation = generation;
-  fresh.capabilities = caps;
-  fresh.quota_limit.store(quota, std::memory_order_relaxed);
-  fresh.watched = watched;
+  // Reload in place into the already-stable CoffModule: quota records and the
+  // private API copy must keep pointing at this exact CoffEnvironment.
+  CoffModule &slot = *coff_modules_[index];
+  slot.env.generation = generation;
+  slot.env.capabilities = caps;
+  slot.env.quota_limit.store(quota, std::memory_order_relaxed);
+  slot.env.watched = watched;
   FileSnap snap = SnapshotFile(path);
   if (snap.valid) {
-    fresh.file_mtime = snap.mtime;
-    fresh.file_size = snap.size;
-    fresh.file_hash = snap.hash;
+    slot.env.file_mtime = snap.mtime;
+    slot.env.file_size = snap.size;
+    slot.env.file_hash = snap.hash;
   }
-  CoffLoader::LoadedCoff image{};
   std::string err;
-  if (!LoadInto(raw, fresh, image, err)) {
+  if (!LoadInto(raw, slot.env, slot.image, err)) {
+    SweepQuotaForModule(&slot.env);
     coff_modules_.erase(coff_modules_.begin() + static_cast<ptrdiff_t>(index));
     return false;
   }
-  coff_modules_[index].env = std::move(fresh);
-  coff_modules_[index].image = std::move(image);
-  coff_modules_[index].loaded = true;
+  slot.loaded = true;
   return true;
 }
 
@@ -1673,7 +1695,7 @@ bool ModuleManager::ReloadPlugin(const std::wstring &path) {
   std::lock_guard<std::recursive_mutex> lock(mtx_);
   std::wstring canon = CanonicalPath(path);
   for (size_t i = 0; i < coff_modules_.size(); ++i) {
-    if (coff_modules_[i].env.path == canon)
+    if (coff_modules_[i]->env.path == canon)
       return ReloadCoffAt(i);
   }
   // DLL path: unload + fresh load (new shadow copy).
@@ -1703,7 +1725,7 @@ void ModuleManager::EnableHotReload(bool enable) {
   std::lock_guard<std::recursive_mutex> lock(mtx_);
   hot_reload_enabled_ = enable;
   for (auto &m : coff_modules_)
-    m.env.watched = enable;
+    m->env.watched = enable;
 }
 
 int ModuleManager::PollHotReload() {
@@ -1718,9 +1740,9 @@ int ModuleManager::PollHotReload() {
     return 0;
   int changed = 0;
   for (size_t i = 0; i < coff_modules_.size();) {
-    if (coff_modules_[i].loaded && coff_modules_[i].env.watched) {
-      FileSnap snap = SnapshotFile(coff_modules_[i].env.path);
-      if (SnapChanged(snap, coff_modules_[i].env)) {
+    if (coff_modules_[i]->loaded && coff_modules_[i]->env.watched) {
+      FileSnap snap = SnapshotFile(coff_modules_[i]->env.path);
+      if (SnapChanged(snap, coff_modules_[i]->env)) {
         if (ReloadCoffAt(i)) {
           ++changed;
           ++i;
@@ -1741,13 +1763,42 @@ CoffEnvironment *ModuleManager::FindEnvByAddress(const void *addr) noexcept {
   std::lock_guard<std::recursive_mutex> lock(mtx_);
   auto p = static_cast<const uint8_t *>(addr);
   for (auto &m : coff_modules_) {
-    if (!m.loaded || !m.image.image_base || m.image.image_size == 0)
+    if (!m->loaded || !m->image.image_base || m->image.image_size == 0)
       continue;
-    auto base = static_cast<const uint8_t *>(m.image.image_base);
-    if (p >= base && p < base + m.image.image_size)
-      return &m.env;
+    auto base = static_cast<const uint8_t *>(m->image.image_base);
+    if (p >= base && p < base + m->image.image_size)
+      return &m->env;
   }
   return nullptr;
+}
+
+bool ModuleManager::IsLiveCodeAddress(const void *addr) noexcept {
+  if (!addr)
+    return false;
+  HMODULE mod = nullptr;
+  if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                         reinterpret_cast<LPCWSTR>(addr), &mod) &&
+      mod) {
+    return true;
+  }
+  const auto a = reinterpret_cast<uintptr_t>(addr);
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  for (const auto &m : coff_modules_) {
+    if (m->loaded && m->image.image_base && m->image.image_size != 0) {
+      const auto base = reinterpret_cast<uintptr_t>(m->image.image_base);
+      if (a >= base && a < base + m->image.image_size)
+        return true;
+    }
+  }
+  for (const auto &m : manual_modules_) {
+    if (m.base && m.image_size != 0) {
+      const auto base = reinterpret_cast<uintptr_t>(m.base);
+      if (a >= base && a < base + m.image_size)
+        return true;
+    }
+  }
+  return false;
 }
 
 CoffEnvironment *
@@ -1755,8 +1806,8 @@ ModuleManager::FindEnvByPath(const std::wstring &path) noexcept {
   std::lock_guard<std::recursive_mutex> lock(mtx_);
   std::wstring canon = CanonicalPath(path);
   for (auto &m : coff_modules_) {
-    if (m.env.path == canon)
-      return &m.env;
+    if (m->env.path == canon)
+      return &m->env;
   }
   return nullptr;
 }
@@ -1768,8 +1819,8 @@ const void *ModuleManager::ModuleApiProc(const std::wstring &path,
   std::lock_guard<std::recursive_mutex> lock(mtx_);
   std::wstring canon = CanonicalPath(path);
   for (auto &m : coff_modules_) {
-    if (m.env.path == canon)
-      return ModuleApiProcByName(m.env, proc_name);
+    if (m->env.path == canon)
+      return ModuleApiProcByName(m->env, proc_name);
   }
   return nullptr;
 }
@@ -1782,20 +1833,20 @@ bool ModuleManager::ModuleStats(const std::wstring &path,
   std::lock_guard<std::recursive_mutex> lock(mtx_);
   std::wstring canon = CanonicalPath(path);
   for (auto &m : coff_modules_) {
-    if (m.env.path != canon)
+    if (m->env.path != canon)
       continue;
     if (out_generation)
-      *out_generation = m.env.generation;
+      *out_generation = m->env.generation;
     if (out_module_id)
-      *out_module_id = m.env.module_id;
+      *out_module_id = m->env.module_id;
     if (out_widgets)
-      *out_widgets = m.env.menu_widgets.size();
+      *out_widgets = m->env.menu_widgets.size();
     if (out_hooks)
-      *out_hooks = m.env.hook_subs.size();
+      *out_hooks = m->env.hook_subs.size();
     if (out_quota_used)
-      *out_quota_used = m.env.quota_used.load(std::memory_order_relaxed);
+      *out_quota_used = m->env.quota_used.load(std::memory_order_relaxed);
     if (out_quota_limit)
-      *out_quota_limit = m.env.quota_limit.load(std::memory_order_relaxed);
+      *out_quota_limit = m->env.quota_limit.load(std::memory_order_relaxed);
     return true;
   }
   return false;
@@ -1805,8 +1856,8 @@ bool ModuleManager::SetModuleQuota(const std::wstring &path, size_t max_bytes) {
   std::lock_guard<std::recursive_mutex> lock(mtx_);
   std::wstring canon = CanonicalPath(path);
   for (auto &m : coff_modules_) {
-    if (m.env.path == canon) {
-      m.env.quota_limit.store(max_bytes, std::memory_order_relaxed);
+    if (m->env.path == canon) {
+      m->env.quota_limit.store(max_bytes, std::memory_order_relaxed);
       return true;
     }
   }
@@ -1817,9 +1868,9 @@ bool ModuleManager::IsMenuWidgetTrackedElsewhere(uint64_t self_module_id,
                                                  uint64_t widget_id) noexcept {
   std::lock_guard<std::recursive_mutex> lock(mtx_);
   for (auto &m : coff_modules_) {
-    if (!m.loaded || m.env.module_id == self_module_id)
+    if (!m->loaded || m->env.module_id == self_module_id)
       continue;
-    const auto &v = m.env.menu_widgets;
+    const auto &v = m->env.menu_widgets;
     if (std::find(v.begin(), v.end(), widget_id) != v.end())
       return true;
   }

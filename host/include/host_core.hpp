@@ -7,6 +7,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <span>
 #include <string>
@@ -245,6 +246,10 @@ public:
   uint64_t Subscribe(dota::TopicId topic, dota::EventCallback cb, void *ctx,
                      int32_t priority);
   void Unsubscribe(uint64_t sub_id);
+  // Drop every subscriber whose callback lives inside [begin,end). Used on
+  // plugin unload so an untracked/failed-unsubscribe hook cannot fire into a
+  // freed image.
+  void UnsubscribeInRange(uintptr_t begin, uintptr_t end);
   dota::Enum::Flow Publish(dota::TopicId topic, const void *payload,
                            size_t payload_size);
   void Clear();
@@ -310,7 +315,7 @@ class ModuleManager {
   };
 
   std::recursive_mutex mtx_;
-  std::vector<CoffModule> coff_modules_;
+  std::vector<std::unique_ptr<CoffModule>> coff_modules_;
   std::vector<LoadedDll> dll_modules_;
   std::vector<ManualMapModule> manual_modules_;
   bool hot_reload_enabled_ = false;
@@ -326,6 +331,10 @@ public:
   bool LoadPluginManual(const std::wstring &path);
   void UnloadAll();
   size_t PluginCount();
+  // True when addr points into a currently live module image (host, COFF or
+  // manually mapped DLL). Used to drop stale EventBus subscribers before they
+  // can be invoked after unload.
+  bool IsLiveCodeAddress(const void *addr) noexcept;
 
   // Re-assert the emulated implicit-TLS block of manually mapped modules for
   // the calling thread (see manual_map.hpp: ntdll can reassign our TlsAlloc
