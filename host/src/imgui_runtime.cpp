@@ -47,6 +47,7 @@ struct ImGuiRuntimeState {
   std::thread::id init_thread;
   bool init_thread_set = false;
   bool visible = true;
+  bool frame_active = false;
   std::chrono::steady_clock::time_point last_frame{};
   uint32_t stat_verts = 0;
   uint32_t stat_idx = 0;
@@ -176,6 +177,7 @@ void ImGui_Shutdown() {
   s.ready = false;
   s.init_thread_set = false;
   s.visible = true;
+  s.frame_active = false;
   s.stat_verts = s.stat_idx = s.stat_cmds = 0;
 }
 
@@ -183,6 +185,24 @@ bool ImGui_IsReady() noexcept {
   ImGuiRuntimeState &s = Rt();
   std::lock_guard<std::mutex> lock(s.mtx);
   return s.ready;
+}
+
+bool IsImGuiFrameActive() noexcept {
+  ImGuiRuntimeState &s = Rt();
+  std::lock_guard<std::mutex> lock(s.mtx);
+  return s.ready && s.frame_active;
+}
+
+bool IsImGuiThread() noexcept {
+  ImGuiRuntimeState &s = Rt();
+  std::lock_guard<std::mutex> lock(s.mtx);
+  return s.init_thread_set && std::this_thread::get_id() == s.init_thread;
+}
+
+bool IsImGuiMenuVisible() noexcept {
+  ImGuiRuntimeState &s = Rt();
+  std::lock_guard<std::mutex> lock(s.mtx);
+  return s.visible;
 }
 
 void ImGui_NewFrame() {
@@ -214,6 +234,7 @@ void ImGui_NewFrame() {
   }
   ApplyImGuiTheme();
   ImGui::NewFrame();
+  s.frame_active = true;
   if (s.visible)
     RenderMenuImGui();
 }
@@ -226,6 +247,7 @@ void ImGui_Render() {
     return; // wrong thread: no-op guard
   ImGui::SetCurrentContext(s.ctx);
   ImGui::Render();
+  s.frame_active = false;
   if (s.live)
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
   StoreDrawStatsLocked(s);

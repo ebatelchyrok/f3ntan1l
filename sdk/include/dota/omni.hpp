@@ -48,3 +48,4 @@
 #include "dota/channel_state.hpp"
 #include "dota/map_aware.hpp"
 #include "dota/clash.hpp"
+#include "dota/ui_overlay.hpp"
