@@ -42,3 +42,8 @@
 #include "dota/build.hpp"
 #include "dota/combo.hpp"
 #include "fn/ext.hpp"
+#include "dota/targeting.hpp"
+#include "dota/save_select.hpp"
+#include "dota/channel_state.hpp"
+#include "dota/map_aware.hpp"
+#include "dota/clash.hpp"
