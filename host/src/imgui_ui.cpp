@@ -73,6 +73,8 @@ ImGuiWindowFlags MapWindowFlags(uint32_t f) {
     out |= ImGuiWindowFlags_AlwaysAutoResize;
   if (f & static_cast<uint32_t>(dota::UiWindowFlags::NoBackground))
     out |= ImGuiWindowFlags_NoBackground;
+  if (f & static_cast<uint32_t>(dota::UiWindowFlags::MenuBar))
+    out |= ImGuiWindowFlags_MenuBar;
   return out;
 }
 
@@ -476,6 +478,214 @@ void Ui_TableSetupColumn(std::string_view label, uint32_t flags, float width) {
                        ? static_cast<uint32_t>(ImGuiTableColumnFlags_WidthFixed)
                        : 0u)),
       width);
+}
+
+bool Ui_BeginMenuBar() {
+  if (!UiFrameOk())
+    return false;
+  return ImGui::BeginMenuBar();
+}
+
+void Ui_EndMenuBar() {
+  if (!UiFrameOk())
+    return;
+  ImGui::EndMenuBar();
+}
+
+bool Ui_BeginMenu(std::string_view label, bool enabled) {
+  if (!UiFrameOk())
+    return false;
+  char buf[kUiLabelCap];
+  CopyLabel(label, buf);
+  return ImGui::BeginMenu(buf, enabled);
+}
+
+void Ui_EndMenu() {
+  if (!UiFrameOk())
+    return;
+  ImGui::EndMenu();
+}
+
+dota::UiResponse Ui_MenuItem(std::string_view label, std::string_view shortcut,
+                             bool selected, bool enabled) {
+  if (!UiFrameOk())
+    return {};
+  char lbuf[kUiLabelCap];
+  CopyLabel(label, lbuf);
+  char sbuf[kUiLabelCap];
+  const char *sh = nullptr;
+  if (!shortcut.empty()) {
+    CopyLabel(shortcut, sbuf);
+    sh = sbuf;
+  }
+  const bool pressed = ImGui::MenuItem(lbuf, sh, selected, enabled);
+  return MakeResponse(pressed, pressed);
+}
+
+dota::UiResponse Ui_Selectable(std::string_view label, bool *selected) {
+  if (!UiFrameOk())
+    return {};
+  char buf[kUiLabelCap];
+  CopyLabel(label, buf);
+  if (selected == nullptr) {
+    // This Dear ImGui build dereferences p_selected unconditionally, so the
+    // null guard must use the by-value overload (button-like, no state).
+    const bool pressed = ImGui::Selectable(buf, false);
+    return MakeResponse(pressed, pressed);
+  }
+  bool sel = *selected;
+  const bool pressed = ImGui::Selectable(buf, &sel);
+  *selected = sel;
+  return MakeResponse(pressed, pressed);
+}
+
+dota::UiResponse Ui_RadioButton(std::string_view label, bool active) {
+  if (!UiFrameOk())
+    return {};
+  char buf[kUiLabelCap];
+  CopyLabel(label, buf);
+  const bool pressed = ImGui::RadioButton(buf, active);
+  return MakeResponse(pressed, pressed);
+}
+
+dota::UiResponse Ui_DragInt(std::string_view label, int32_t *value, float speed,
+                            int32_t min_v, int32_t max_v) {
+  if (!UiFrameOk() || value == nullptr)
+    return {};
+  char buf[kUiLabelCap];
+  CopyLabel(label, buf);
+  const bool changed = ImGui::DragInt(buf, value, speed, min_v, max_v);
+  return MakeResponse(changed, changed);
+}
+
+dota::UiResponse Ui_DragFloat(std::string_view label, float *value, float speed,
+                              float min_v, float max_v) {
+  if (!UiFrameOk() || value == nullptr)
+    return {};
+  char buf[kUiLabelCap];
+  CopyLabel(label, buf);
+  const bool changed = ImGui::DragFloat(buf, value, speed, min_v, max_v);
+  return MakeResponse(changed, changed);
+}
+
+dota::UiResponse Ui_InputInt(std::string_view label, int32_t *value) {
+  if (!UiFrameOk() || value == nullptr)
+    return {};
+  char buf[kUiLabelCap];
+  CopyLabel(label, buf);
+  const bool changed = ImGui::InputInt(buf, value);
+  return MakeResponse(changed, changed);
+}
+
+dota::UiResponse Ui_InputFloat(std::string_view label, float *value) {
+  if (!UiFrameOk() || value == nullptr)
+    return {};
+  char buf[kUiLabelCap];
+  CopyLabel(label, buf);
+  const bool changed = ImGui::InputFloat(buf, value);
+  return MakeResponse(changed, changed);
+}
+
+bool Ui_BeginListBox(std::string_view label, dota::Vec2 size) {
+  if (!UiFrameOk())
+    return false;
+  char buf[kUiLabelCap];
+  CopyLabel(label, buf);
+  return ImGui::BeginListBox(buf, ImVec2(size.x, size.y));
+}
+
+void Ui_EndListBox() {
+  if (!UiFrameOk())
+    return;
+  ImGui::EndListBox();
+}
+
+bool Ui_BeginTabBar(std::string_view id) {
+  if (!UiFrameOk())
+    return false;
+  char buf[kUiLabelCap];
+  CopyLabel(id, buf);
+  return ImGui::BeginTabBar(buf);
+}
+
+void Ui_EndTabBar() {
+  if (!UiFrameOk())
+    return;
+  ImGui::EndTabBar();
+}
+
+bool Ui_BeginTabItem(std::string_view label, bool *p_open) {
+  if (!UiFrameOk())
+    return false;
+  char buf[kUiLabelCap];
+  CopyLabel(label, buf);
+  return ImGui::BeginTabItem(buf, p_open);
+}
+
+void Ui_EndTabItem() {
+  if (!UiFrameOk())
+    return;
+  ImGui::EndTabItem();
+}
+
+void Ui_TextWrapped(std::string_view text) {
+  if (!UiFrameOk() || text.empty())
+    return;
+  ImGui::TextWrapped("%.*s", static_cast<int>(text.size()), text.data());
+}
+
+void Ui_BulletText(std::string_view text) {
+  if (!UiFrameOk() || text.empty())
+    return;
+  ImGui::BulletText("%.*s", static_cast<int>(text.size()), text.data());
+}
+
+void Ui_LabelText(std::string_view label, std::string_view value) {
+  if (!UiFrameOk())
+    return;
+  char lbuf[kUiLabelCap];
+  CopyLabel(label, lbuf);
+  char vbuf[kUiLabelCap];
+  CopyLabel(value, vbuf);
+  ImGui::LabelText(lbuf, "%s", vbuf);
+}
+
+bool Ui_BeginTooltip() {
+  if (!UiFrameOk())
+    return false;
+  return ImGui::BeginTooltip();
+}
+
+void Ui_EndTooltip() {
+  if (!UiFrameOk())
+    return;
+  ImGui::EndTooltip();
+}
+
+void Ui_SetTooltip(std::string_view text) {
+  if (!UiFrameOk() || text.empty())
+    return;
+  ImGui::SetTooltip("%.*s", static_cast<int>(text.size()), text.data());
+}
+
+dota::UiResponse Ui_InputTextMultiline(std::string_view label, char *out,
+                                       size_t cap, size_t *out_used) {
+  if (!UiFrameOk() || out == nullptr || cap == 0)
+    return {};
+  char buf[kUiLabelCap];
+  CopyLabel(label, buf);
+  const bool changed = ImGui::InputTextMultiline(buf, out, cap);
+  if (out_used != nullptr)
+    *out_used = strnlen(out, cap);
+  return MakeResponse(changed, changed);
+}
+
+void Ui_SeparatorText(std::string_view label) {
+  if (!UiFrameOk())
+    return;
+  char buf[kUiLabelCap];
+  CopyLabel(label, buf);
+  ImGui::SeparatorText(buf);
 }
 
 } // namespace host_impl

@@ -20,6 +20,7 @@ enum class UiWindowFlags : uint32_t {
   NoMove = 1u << 2,
   AutoResize = 1u << 3,
   NoBackground = 1u << 4,
+  MenuBar = 1u << 5,
 };
 
 constexpr UiWindowFlags operator|(UiWindowFlags a, UiWindowFlags b) noexcept {
@@ -70,6 +71,13 @@ enum class UiStyleColor : uint8_t {
   Border,
 };
 
+enum class UiNotifyLevel : uint8_t {
+  Info = 0,
+  Ok = 1,
+  Warn = 2,
+  Error = 3,
+};
+
 struct UiResponse {
   bool changed = false;
   bool pressed = false;
@@ -116,6 +124,7 @@ static_assert(std::is_trivially_copyable_v<UiWindowFlags>);
 static_assert(std::is_trivially_copyable_v<UiStyleVar>);
 static_assert(std::is_trivially_copyable_v<UiStyleColor>);
 static_assert(std::is_trivially_copyable_v<UiTableFlags>);
+static_assert(std::is_trivially_copyable_v<UiNotifyLevel>);
 static_assert(sizeof(UiResponse) == 4);
 
 } // namespace dota

@@ -324,6 +324,181 @@ inline void TableSetupColumn(std::string_view label, uint32_t flags = 0,
     detail::g_Api->Ui_TableSetupColumn(label, flags, width);
 }
 
+inline bool BeginMenuBar() noexcept {
+  return detail::g_Api && detail::g_Api->Ui_BeginMenuBar
+             ? detail::g_Api->Ui_BeginMenuBar()
+             : false;
+}
+
+inline void EndMenuBar() noexcept {
+  if (detail::g_Api && detail::g_Api->Ui_EndMenuBar)
+    detail::g_Api->Ui_EndMenuBar();
+}
+
+inline bool BeginMenu(std::string_view label, bool enabled = true) noexcept {
+  return detail::g_Api && detail::g_Api->Ui_BeginMenu
+             ? detail::g_Api->Ui_BeginMenu(label, enabled)
+             : false;
+}
+
+inline void EndMenu() noexcept {
+  if (detail::g_Api && detail::g_Api->Ui_EndMenu)
+    detail::g_Api->Ui_EndMenu();
+}
+
+inline UiResponse MenuItem(std::string_view label,
+                           std::string_view shortcut = {},
+                           bool selected = false,
+                           bool enabled = true) noexcept {
+  return detail::g_Api && detail::g_Api->Ui_MenuItem
+             ? detail::g_Api->Ui_MenuItem(label, shortcut, selected, enabled)
+             : UiResponse{};
+}
+
+inline UiResponse Selectable(std::string_view label, bool *selected) noexcept {
+  return detail::g_Api && detail::g_Api->Ui_Selectable
+             ? detail::g_Api->Ui_Selectable(label, selected)
+             : UiResponse{};
+}
+
+inline UiResponse Selectable(std::string_view label, bool &selected) noexcept {
+  return Selectable(label, &selected);
+}
+
+inline UiResponse RadioButton(std::string_view label, bool active) noexcept {
+  return detail::g_Api && detail::g_Api->Ui_RadioButton
+             ? detail::g_Api->Ui_RadioButton(label, active)
+             : UiResponse{};
+}
+
+inline UiResponse DragInt(std::string_view label, int32_t *value, float speed,
+                          int32_t min_v, int32_t max_v) noexcept {
+  return detail::g_Api && detail::g_Api->Ui_DragInt
+             ? detail::g_Api->Ui_DragInt(label, value, speed, min_v, max_v)
+             : UiResponse{};
+}
+
+inline UiResponse DragInt(std::string_view label, int32_t &value, float speed,
+                          int32_t min_v, int32_t max_v) noexcept {
+  return DragInt(label, &value, speed, min_v, max_v);
+}
+
+inline UiResponse DragFloat(std::string_view label, float *value, float speed,
+                            float min_v, float max_v) noexcept {
+  return detail::g_Api && detail::g_Api->Ui_DragFloat
+             ? detail::g_Api->Ui_DragFloat(label, value, speed, min_v, max_v)
+             : UiResponse{};
+}
+
+inline UiResponse DragFloat(std::string_view label, float &value, float speed,
+                            float min_v, float max_v) noexcept {
+  return DragFloat(label, &value, speed, min_v, max_v);
+}
+
+inline UiResponse InputInt(std::string_view label, int32_t *value) noexcept {
+  return detail::g_Api && detail::g_Api->Ui_InputInt
+             ? detail::g_Api->Ui_InputInt(label, value)
+             : UiResponse{};
+}
+
+inline UiResponse InputInt(std::string_view label, int32_t &value) noexcept {
+  return InputInt(label, &value);
+}
+
+inline UiResponse InputFloat(std::string_view label, float *value) noexcept {
+  return detail::g_Api && detail::g_Api->Ui_InputFloat
+             ? detail::g_Api->Ui_InputFloat(label, value)
+             : UiResponse{};
+}
+
+inline UiResponse InputFloat(std::string_view label, float &value) noexcept {
+  return InputFloat(label, &value);
+}
+
+inline bool BeginListBox(std::string_view label, Vec2 size = {}) noexcept {
+  return detail::g_Api && detail::g_Api->Ui_BeginListBox
+             ? detail::g_Api->Ui_BeginListBox(label, size)
+             : false;
+}
+
+inline void EndListBox() noexcept {
+  if (detail::g_Api && detail::g_Api->Ui_EndListBox)
+    detail::g_Api->Ui_EndListBox();
+}
+
+inline bool BeginTabBar(std::string_view id) noexcept {
+  return detail::g_Api && detail::g_Api->Ui_BeginTabBar
+             ? detail::g_Api->Ui_BeginTabBar(id)
+             : false;
+}
+
+inline void EndTabBar() noexcept {
+  if (detail::g_Api && detail::g_Api->Ui_EndTabBar)
+    detail::g_Api->Ui_EndTabBar();
+}
+
+inline bool BeginTabItem(std::string_view label,
+                         bool *p_open = nullptr) noexcept {
+  return detail::g_Api && detail::g_Api->Ui_BeginTabItem
+             ? detail::g_Api->Ui_BeginTabItem(label, p_open)
+             : false;
+}
+
+inline void EndTabItem() noexcept {
+  if (detail::g_Api && detail::g_Api->Ui_EndTabItem)
+    detail::g_Api->Ui_EndTabItem();
+}
+
+inline void TextWrapped(std::string_view text) noexcept {
+  if (detail::g_Api && detail::g_Api->Ui_TextWrapped)
+    detail::g_Api->Ui_TextWrapped(text);
+}
+
+inline void BulletText(std::string_view text) noexcept {
+  if (detail::g_Api && detail::g_Api->Ui_BulletText)
+    detail::g_Api->Ui_BulletText(text);
+}
+
+inline void LabelText(std::string_view label, std::string_view value) noexcept {
+  if (detail::g_Api && detail::g_Api->Ui_LabelText)
+    detail::g_Api->Ui_LabelText(label, value);
+}
+
+inline bool BeginTooltip() noexcept {
+  return detail::g_Api && detail::g_Api->Ui_BeginTooltip
+             ? detail::g_Api->Ui_BeginTooltip()
+             : false;
+}
+
+inline void EndTooltip() noexcept {
+  if (detail::g_Api && detail::g_Api->Ui_EndTooltip)
+    detail::g_Api->Ui_EndTooltip();
+}
+
+inline void SetTooltip(std::string_view text) noexcept {
+  if (detail::g_Api && detail::g_Api->Ui_SetTooltip)
+    detail::g_Api->Ui_SetTooltip(text);
+}
+
+inline UiResponse InputTextMultiline(std::string_view label, char *out,
+                                     size_t cap,
+                                     size_t *out_used = nullptr) noexcept {
+  return detail::g_Api && detail::g_Api->Ui_InputTextMultiline
+             ? detail::g_Api->Ui_InputTextMultiline(label, out, cap, out_used)
+             : UiResponse{};
+}
+
+template <size_t N>
+inline UiResponse InputTextMultiline(std::string_view label, char (&out)[N],
+                                     size_t *out_used = nullptr) noexcept {
+  return InputTextMultiline(label, out, N, out_used);
+}
+
+inline void SeparatorText(std::string_view label) noexcept {
+  if (detail::g_Api && detail::g_Api->Ui_SeparatorText)
+    detail::g_Api->Ui_SeparatorText(label);
+}
+
 // RAII guards. Each guard pairs exactly one Begin/Push with its End/Pop,
 // safe to construct outside a frame (host calls degrade to no-ops and the
 // matching release skips ImGui the same way).
@@ -430,6 +605,117 @@ public:
 
   Table(const Table &) = delete;
   Table &operator=(const Table &) = delete;
+
+  explicit operator bool() const noexcept { return opened_; }
+
+private:
+  bool opened_ = false;
+};
+
+class MenuBar {
+public:
+  MenuBar() noexcept : opened_(BeginMenuBar()) {}
+
+  ~MenuBar() noexcept {
+    if (opened_)
+      EndMenuBar();
+  }
+
+  MenuBar(const MenuBar &) = delete;
+  MenuBar &operator=(const MenuBar &) = delete;
+
+  explicit operator bool() const noexcept { return opened_; }
+
+private:
+  bool opened_ = false;
+};
+
+class Menu {
+public:
+  explicit Menu(std::string_view label, bool enabled = true) noexcept
+      : opened_(BeginMenu(label, enabled)) {}
+
+  ~Menu() noexcept {
+    if (opened_)
+      EndMenu();
+  }
+
+  Menu(const Menu &) = delete;
+  Menu &operator=(const Menu &) = delete;
+
+  explicit operator bool() const noexcept { return opened_; }
+
+private:
+  bool opened_ = false;
+};
+
+class TabBar {
+public:
+  explicit TabBar(std::string_view id) noexcept : opened_(BeginTabBar(id)) {}
+
+  ~TabBar() noexcept {
+    if (opened_)
+      EndTabBar();
+  }
+
+  TabBar(const TabBar &) = delete;
+  TabBar &operator=(const TabBar &) = delete;
+
+  explicit operator bool() const noexcept { return opened_; }
+
+private:
+  bool opened_ = false;
+};
+
+class TabItem {
+public:
+  explicit TabItem(std::string_view label, bool *p_open = nullptr) noexcept
+      : opened_(BeginTabItem(label, p_open)) {}
+
+  ~TabItem() noexcept {
+    if (opened_)
+      EndTabItem();
+  }
+
+  TabItem(const TabItem &) = delete;
+  TabItem &operator=(const TabItem &) = delete;
+
+  explicit operator bool() const noexcept { return opened_; }
+
+private:
+  bool opened_ = false;
+};
+
+class ListBox {
+public:
+  explicit ListBox(std::string_view label, Vec2 size = {}) noexcept
+      : opened_(BeginListBox(label, size)) {}
+
+  ~ListBox() noexcept {
+    if (opened_)
+      EndListBox();
+  }
+
+  ListBox(const ListBox &) = delete;
+  ListBox &operator=(const ListBox &) = delete;
+
+  explicit operator bool() const noexcept { return opened_; }
+
+private:
+  bool opened_ = false;
+};
+
+class Tooltip {
+public:
+  Tooltip() noexcept : opened_(BeginTooltip()) {}
+
+  ~Tooltip() noexcept {
+    if (opened_)
+      EndTooltip();
+  }
+
+  Tooltip(const Tooltip &) = delete;
+  Tooltip &operator=(const Tooltip &) = delete;
 
   explicit operator bool() const noexcept { return opened_; }
 

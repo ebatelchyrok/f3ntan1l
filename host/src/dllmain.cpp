@@ -68,6 +68,34 @@ FentanylImGui_GetDrawStats(uint32_t *verts, uint32_t *idx, uint32_t *cmds) {
   host::ImGui_GetDrawStats(verts, idx, cmds);
 }
 
+FENTANYL_HOST_API void FentanylImGui_SetVisible(bool visible) {
+  host::ImGui_SetMenuVisible(visible);
+}
+
+FENTANYL_HOST_API bool FentanylImGui_IsVisible() {
+  return host::IsImGuiMenuVisible();
+}
+
+FENTANYL_HOST_API void FentanylImGui_Toggle() {
+  host::ImGui_ToggleMenuVisible();
+}
+
+FENTANYL_HOST_API void FentanylImGui_OnResize(int w, int h) {
+  host::ImGui_OnResize(w, h);
+}
+
+FENTANYL_HOST_API void FentanylImGui_OnDeviceLost() {
+  host::ImGui_OnDeviceLost();
+}
+
+FENTANYL_HOST_API void FentanylImGui_OnDeviceRestored() {
+  host::ImGui_OnDeviceRestored();
+}
+
+FENTANYL_HOST_API void FentanylImGui_Notify(uint8_t level, const char *text) {
+  host::ImGui_Notify(level, text ? std::string_view(text) : std::string_view{});
+}
+
 FENTANYL_HOST_API void FentanylMockReset() { host::MockReset(); }
 
 FENTANYL_HOST_API void FentanylMockSetTime(float game_time, float dota_time,

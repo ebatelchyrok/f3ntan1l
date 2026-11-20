@@ -27,6 +27,19 @@ public:
     ui::SetNextWindowPos(Vec2{40.0f, 40.0f});
     ui::SetNextWindowSize(Vec2{460.0f, 420.0f});
     if (ui::Window win{"ImGui Showcase", &open_}) {
+      if (ui::MenuBar bar{}) {
+        if (ui::Menu file{"File"}) {
+          if (ui::MenuItem("Reset demo", "Ctrl+R").pressed) {
+            speed_ = 0.5f;
+            level_ = 3;
+            mode_ = 0;
+            progress_ = 0.35f;
+          }
+        }
+        if (ui::Menu tools{"Tools", false}) {
+          ui::Text("disabled menu body");
+        }
+      }
       ui::Text("Fentanyl Ui_* overlay (host ImGui, POD ABI only)");
       ui::TextColored(Color{120, 255, 150, 255},
                       "facade: dota::ui, no imgui.h");
@@ -89,6 +102,36 @@ public:
       ui::PopId();
       (void)ui::WantCaptureMouse();
       (void)ui::WantCaptureKeyboard();
+
+      if (ui::TabBar tabs{"showcase_tabs"}) {
+        if (ui::TabItem tab0{"Widgets"}) {
+          ui::TextWrapped("Wrapped: sliders, drags, inputs and selects share "
+                          "one POD UiResponse path.");
+          ui::BulletText("drag + input row below");
+          ui::DragFloat("DragSpeed", speed_, 0.01f, 0.0f, 2.0f);
+          ui::DragInt("DragLevel", level_, 1.0f, 1, 30);
+          ui::InputInt("InputLevel", level_);
+          ui::InputFloat("InputSpeed", speed_);
+          ui::LabelText("Mode", mode_ == 0 ? "Alpha" : "Beta");
+          ui::SeparatorText("pickers");
+          bool sel = (mode_ == 1);
+          if (ui::Selectable("Beta option", sel).pressed)
+            mode_ = sel ? 1 : 0;
+          if (ui::RadioButton("Alpha radio", mode_ == 0).pressed)
+            mode_ = 0;
+          if (ui::Button("Hover me").hovered)
+            ui::SetTooltip("showcase tooltip");
+        }
+        if (ui::TabItem tab1{"List"}) {
+          if (ui::ListBox box{"history", Vec2{0.0f, 60.0f}}) {
+            for (int i = 0; i < 4; ++i) {
+              bool s = (i == (tick_ % 4));
+              (void)ui::Selectable("entry", s);
+            }
+          }
+          ui::InputTextMultiline("Notes", name_);
+        }
+      }
     }
   }
 };

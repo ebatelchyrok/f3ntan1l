@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cinttypes>
 #include <cstdio>
 #include <cstring>
@@ -160,6 +161,169 @@ struct MenuFrameSnapshot {
   size_t projectile_count = 0;
 };
 
+// ---- Persistent menu-shell state (restored from ImGuiLayoutPod) ----
+struct MenuShellState {
+  bool restored = false;
+  bool has_geom = false;
+  float pos_x = 0.0f, pos_y = 0.0f;
+  float size_x = 920.0f, size_y = 660.0f;
+  int tab = 0;
+  bool tab_select_pending = false;
+  char profile[64] = "default";
+  std::chrono::steady_clock::time_point last_save{};
+  bool dirty = false;
+  // Keybind capture: widget id currently listening for the next key, or
+  // kCaptureMenuHotkey for the menu toggle hotkey.
+  uint64_t capturing = 0;
+};
+
+constexpr uint64_t kCaptureMenuHotkey = 0xFFFFFFFFFFFFFFFEULL;
+
+MenuShellState &Shell() {
+  static MenuShellState s;
+  return s;
+}
+
+void ShellRestoreOnce() {
+  MenuShellState &sh = Shell();
+  if (sh.restored)
+    return;
+  sh.restored = true;
+  ImGuiLayoutPod pod{};
+  if (!ImGuiLayout_Load(pod))
+    return;
+  if (pod.size_x > 0.0f && pod.size_y > 0.0f) {
+    sh.has_geom = true;
+    sh.pos_x = pod.pos_x;
+    sh.pos_y = pod.pos_y;
+    sh.size_x = pod.size_x;
+    sh.size_y = pod.size_y;
+  }
+  if (pod.tab >= 0 && pod.tab < 6)
+    sh.tab = pod.tab;
+  if (pod.profile[0] != '\0') {
+    std::strncpy(sh.profile, pod.profile, sizeof(sh.profile) - 1);
+    sh.profile[sizeof(sh.profile) - 1] = '\0';
+  }
+  if (pod.toggle_vk != 0)
+    ImGui_SetToggleVk(pod.toggle_vk);
+  sh.tab_select_pending = true;
+}
+
+void ShellMarkDirty() { Shell().dirty = true; }
+
+// Throttled save: at most ~2Hz, only when something changed. Never fails:
+// ImGuiLayout_Save is in-memory + best-effort disk.
+void ShellMaybeSave(float win_x, float win_y, float win_w, float win_h) {
+  MenuShellState &sh = Shell();
+  const bool geom_changed = win_w > 0.0f && win_h > 0.0f &&
+                            (sh.pos_x != win_x || sh.pos_y != win_y ||
+                             sh.size_x != win_w || sh.size_y != win_h);
+  if (!sh.dirty && !geom_changed)
+    return;
+  const auto now = std::chrono::steady_clock::now();
+  if (now - sh.last_save < std::chrono::milliseconds(500))
+    return;
+  sh.last_save = now;
+  sh.pos_x = win_x;
+  sh.pos_y = win_y;
+  sh.size_x = win_w;
+  sh.size_y = win_h;
+  sh.dirty = false;
+  ImGuiLayoutPod pod{};
+  pod.pos_x = win_x;
+  pod.pos_y = win_y;
+  pod.size_x = win_w;
+  pod.size_y = win_h;
+  pod.tab = sh.tab;
+  pod.toggle_vk = ImGui_ToggleVk();
+  pod.visible = IsImGuiMenuVisible() ? 1 : 0;
+  std::strncpy(pod.profile, sh.profile, sizeof(pod.profile) - 1);
+  ImGuiLayout_Save(pod);
+}
+
+void ShellSaveNow() {
+  MenuShellState &sh = Shell();
+  sh.last_save = std::chrono::steady_clock::time_point{};
+  const float w = sh.size_x > 0.0f ? sh.size_x : 920.0f;
+  const float h = sh.size_y > 0.0f ? sh.size_y : 660.0f;
+  ShellMaybeSave(sh.pos_x, sh.pos_y, w, h);
+  sh.dirty = false;
+}
+
+// Maps a freshly pressed ImGuiKey/mouse button to a Win32 VK. Returns 0 when
+// nothing new was pressed. Esc never maps (callers treat it as cancel).
+int32_t ScanPressedVk() {
+  ImGuiIO &io = ImGui::GetIO();
+  for (int b = 0; b < 5; ++b) {
+    if (ImGui::IsMouseClicked(b)) {
+      constexpr int32_t kMouseVk[5] = {0x01, 0x02, 0x04, 0x05, 0x06};
+      return kMouseVk[b];
+    }
+  }
+  struct KeyMap {
+    ImGuiKey key;
+    int32_t vk;
+  };
+  static constexpr KeyMap kMap[] = {
+      {ImGuiKey_Tab, 0x09},        {ImGuiKey_Enter, 0x0D},
+      {ImGuiKey_Backspace, 0x08},  {ImGuiKey_Space, 0x20},
+      {ImGuiKey_Delete, 0x2E},     {ImGuiKey_Insert, 0x2D},
+      {ImGuiKey_Home, 0x24},       {ImGuiKey_End, 0x23},
+      {ImGuiKey_LeftArrow, 0x25},  {ImGuiKey_UpArrow, 0x26},
+      {ImGuiKey_RightArrow, 0x27}, {ImGuiKey_DownArrow, 0x28},
+      {ImGuiKey_LeftShift, 0x10},  {ImGuiKey_LeftCtrl, 0x11},
+      {ImGuiKey_LeftAlt, 0x12},
+  };
+  for (const KeyMap &m : kMap) {
+    if (ImGui::IsKeyPressed(m.key, false))
+      return m.vk;
+  }
+  for (int k = ImGuiKey_F1; k <= ImGuiKey_F12; ++k) {
+    if (ImGui::IsKeyPressed(static_cast<ImGuiKey>(k), false))
+      return 0x6F + (k - ImGuiKey_F1);
+  }
+  for (int k = ImGuiKey_0; k <= ImGuiKey_9; ++k) {
+    if (ImGui::IsKeyPressed(static_cast<ImGuiKey>(k), false))
+      return 0x30 + (k - ImGuiKey_0);
+  }
+  for (int k = ImGuiKey_A; k <= ImGuiKey_Z; ++k) {
+    if (ImGui::IsKeyPressed(static_cast<ImGuiKey>(k), false))
+      return 0x41 + (k - ImGuiKey_A);
+  }
+  (void)io;
+  return 0;
+}
+
+// Frame-time ring for the FPS/frame-ms graphs.
+struct FrameGraph {
+  static constexpr size_t kCap = 120;
+  float ms[kCap]{};
+  size_t head = 0;
+  size_t count = 0;
+
+  void Push(float dt) {
+    ms[head] = dt * 1000.0f;
+    head = (head + 1) % kCap;
+    if (count < kCap)
+      ++count;
+  }
+
+  size_t CopyOrdered(float *out, size_t max_n) const {
+    const size_t n = count < max_n ? count : max_n;
+    for (size_t i = 0; i < n; ++i) {
+      const size_t idx = (head + kCap - n + i) % kCap;
+      out[i] = ms[idx];
+    }
+    return n;
+  }
+};
+
+FrameGraph &Graph() {
+  static FrameGraph g;
+  return g;
+}
+
 MenuFrameSnapshot SnapMenuFrame() {
   MenuFrameSnapshot snap{};
   {
@@ -290,6 +454,11 @@ void RenderMenuWidget(const MenuWidgetState &w) {
   if (!w.visible)
     return;
   const bool disabled = w.disabled;
+  // Optional icon prefix (unicode glyph or short tag set via meta kind 0).
+  if (!w.icon.empty()) {
+    ImGui::TextUnformatted(w.icon.c_str());
+    ImGui::SameLine();
+  }
   if (disabled)
     ImGui::BeginDisabled(true);
   const std::string label = WidgetLabel(w);
@@ -329,11 +498,26 @@ void RenderMenuWidget(const MenuWidgetState &w) {
   }
   case 4: {
     // Keybind: button shows the bound key, combo edits the trigger mode.
-    // No ABI setter exists for binds, so mode edits go straight through
-    // g_MenuMtx (same lock the setters use).
-    std::string btn =
-        std::string(VkName(w.vk)) + "###kbbind" + std::to_string(w.id);
-    ImGui::Button(btn.c_str());
+    // Click the button to capture the next key/mouse button (Esc cancels).
+    // No ABI setter exists for binds, so edits go straight through
+    // g_MenuMtx (same lock the setters use); no callbacks fire under it.
+    MenuShellState &sh = Shell();
+    const bool capturing = (sh.capturing == w.id);
+    std::string btn = std::string(capturing ? "press key..." : VkName(w.vk)) +
+                      "###kbbind" + std::to_string(w.id);
+    if (ImGui::Button(btn.c_str()))
+      sh.capturing = capturing ? 0 : w.id;
+    if (capturing) {
+      if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+        sh.capturing = 0; // cancel
+      } else if (const int32_t vk = ScanPressedVk()) {
+        std::lock_guard<std::mutex> lock(g_MenuMtx);
+        if (auto it = g_MenuWidgets.find(w.id);
+            it != g_MenuWidgets.end() && it->second.kind == 4)
+          it->second.vk = vk;
+        sh.capturing = 0;
+      }
+    }
     if (!w.name.empty()) {
       ImGui::SameLine();
       ImGui::TextUnformatted(w.name.c_str());
@@ -445,20 +629,37 @@ void RenderMenuWidget(const MenuWidgetState &w) {
     ImGui::TextDisabled("%s: <kind %u>", w.name.c_str(), w.kind);
     break;
   }
-  if (!disabled && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) {
-    char tip[96]{};
-    std::snprintf(tip, sizeof(tip), "id=%llu kind=%u",
-                  static_cast<unsigned long long>(w.id), w.kind);
-    ImGui::SetTooltip("%s", tip);
+  // Tooltip: author tip (meta kind 1) first, then the id/kind line so every
+  // widget stays identifiable. Works while disabled too.
+  if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal |
+                           ImGuiHoveredFlags_AllowWhenDisabled)) {
+    if (!w.tip.empty())
+      ImGui::SetTooltip("%s", w.tip.c_str());
+    else {
+      char tip[96]{};
+      std::snprintf(tip, sizeof(tip), "id=%llu kind=%u",
+                    static_cast<unsigned long long>(w.id), w.kind);
+      ImGui::SetTooltip("%s", tip);
+    }
   }
   if (disabled)
     ImGui::EndDisabled();
+}
+
+void RenderFrameGraph(const char *id = "##framegraph") {
+  float ordered[FrameGraph::kCap]{};
+  const size_t n = Graph().CopyOrdered(ordered, FrameGraph::kCap);
+  if (n != 0)
+    ImGui::PlotLines(id, ordered, static_cast<int>(n), 0, nullptr, 0.0f, 50.0f,
+                     ImVec2(0.0f, 40.0f));
 }
 
 void RenderStatusPage(const MenuFrameSnapshot &snap) {
   const ImGuiIO &io = ImGui::GetIO();
   ImGui::Text("FPS: %.1f (%.2f ms)", io.Framerate,
               io.Framerate > 0.0f ? 1000.0f / io.Framerate : 0.0f);
+  ImGui::SameLine();
+  RenderFrameGraph();
   ImGui::Text("Game state: %d  time: %.1f  dota: %.1f  tick: %u",
               snap.game_state, snap.game_time, snap.dota_time, snap.tick_count);
   if (snap.local_hero_raw != 0) {
@@ -543,27 +744,205 @@ void RenderPluginsPage(const MenuTree &tree,
 void RenderConfigPage() {
   static char profile[64] = "default";
   static char status[128]{};
+  MenuShellState &sh = Shell();
+
   ImGui::InputText("Profile", profile, sizeof(profile));
+  ImGui::SameLine();
   if (ImGui::Button("Save")) {
     const bool ok = host_impl::Config_SaveProfile(profile);
     std::snprintf(status, sizeof(status), "Save '%s': %s", profile,
                   ok ? "ok" : "failed");
+    if (ok) {
+      std::strncpy(sh.profile, profile, sizeof(sh.profile) - 1);
+      ShellMarkDirty();
+      ImGui_Notify(1, "Config profile saved");
+    } else {
+      ImGui_Notify(3, "Config profile save failed");
+    }
   }
   ImGui::SameLine();
   if (ImGui::Button("Load")) {
+    // Auto-save the currently active profile before switching, so a reload
+    // never loses in-session edits.
+    if (sh.profile[0] != '\0')
+      host_impl::Config_SaveProfile(sh.profile);
     const bool ok = host_impl::Config_LoadProfile(profile);
     std::snprintf(status, sizeof(status), "Load '%s': %s", profile,
                   ok ? "ok" : "failed");
+    if (ok) {
+      std::strncpy(sh.profile, profile, sizeof(sh.profile) - 1);
+      ShellMarkDirty();
+      ImGui_Notify(1, "Config profile loaded");
+    } else {
+      ImGui_Notify(2, "Config profile not found");
+    }
   }
   if (status[0])
     ImGui::TextUnformatted(status);
   ImGui::Separator();
+  ImGui::Text("Active profile: %s", sh.profile);
   ImGui::TextWrapped("Profiles persist under the Storage layer "
                      "(Config::StorageKey) when a game root is available; "
                      "otherwise they live for the session only.");
+
+  // Menu toggle hotkey (default INSERT), persisted with the layout.
+  ImGui::Separator();
+  ImGui::Text("Menu hotkey: %s",
+              VkName(static_cast<int32_t>(ImGui_ToggleVk())));
+  ImGui::SameLine();
+  const bool capturing = (sh.capturing == kCaptureMenuHotkey);
+  if (ImGui::Button(capturing ? "press key..." : "Change")) {
+    sh.capturing = capturing ? 0 : kCaptureMenuHotkey;
+  }
+  if (capturing) {
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+      sh.capturing = 0;
+    } else if (const int32_t vk = ScanPressedVk()) {
+      ImGui_SetToggleVk(static_cast<uint32_t>(vk));
+      sh.capturing = 0;
+      ShellMarkDirty();
+    }
+  }
+
+  // Known profiles with Load/Delete.
+  ImGui::Separator();
+  ImGui::Text("Saved profiles:");
+  std::vector<std::string> names;
+  {
+    std::lock_guard<std::mutex> lock(g_MenuMtx);
+    names.reserve(g_ConfigProfiles.size());
+    for (const auto &[name, snap] : g_ConfigProfiles) {
+      (void)snap;
+      names.push_back(name);
+    }
+  }
+  std::sort(names.begin(), names.end());
+  if (names.empty()) {
+    ImGui::TextDisabled("<none yet>");
+  }
+  for (const std::string &name : names) {
+    const bool active = (name == sh.profile);
+    if (active)
+      ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.4f, 1.0f, 0.5f, 1.0f));
+    ImGui::BulletText("%s%s", name.c_str(), active ? "  (active)" : "");
+    if (active)
+      ImGui::PopStyleColor();
+    ImGui::SameLine();
+    std::string load_id = "Load##cfg" + name;
+    if (ImGui::SmallButton(load_id.c_str())) {
+      if (sh.profile[0] != '\0')
+        host_impl::Config_SaveProfile(sh.profile);
+      if (host_impl::Config_LoadProfile(name.c_str())) {
+        std::strncpy(sh.profile, name.c_str(), sizeof(sh.profile) - 1);
+        ShellMarkDirty();
+        ImGui_Notify(1, "Config profile loaded");
+      }
+    }
+    ImGui::SameLine();
+    std::string del_id = "Delete##cfg" + name;
+    if (ImGui::SmallButton(del_id.c_str())) {
+      {
+        std::lock_guard<std::mutex> lock(g_MenuMtx);
+        g_ConfigProfiles.erase(name);
+      }
+      // Overwrite the disk blob with an empty one so a later Load keeps
+      // reporting "not found" instead of resurrecting the profile.
+      host_impl::Storage_Set(
+          static_cast<uint32_t>(dota::Config::StorageKey(name)), nullptr, 0);
+      if (active)
+        sh.profile[0] = '\0';
+      ShellMarkDirty();
+      ImGui_Notify(1, "Config profile deleted");
+    }
+  }
+}
+
+void ApplyThemePreset(int preset) {
+  // 0 = Dark (defaults), 1 = Light, 2 = HighContrast.
+  static constexpr dota::Color kDark[8] = {
+      {18, 18, 22, 255},    {230, 230, 235, 255}, {90, 160, 255, 255},
+      {220, 70, 70, 255},   {70, 190, 120, 255},  {140, 140, 150, 255},
+      {255, 255, 255, 255}, {0, 0, 0, 0},
+  };
+  static constexpr dota::Color kLight[8] = {
+      {235, 235, 238, 255}, {30, 30, 34, 255},  {40, 110, 220, 255},
+      {190, 40, 40, 255},   {30, 140, 70, 255}, {120, 120, 130, 255},
+      {255, 255, 255, 255}, {0, 0, 0, 0},
+  };
+  static constexpr dota::Color kHighContrast[8] = {
+      {0, 0, 0, 255},       {255, 255, 255, 255}, {255, 220, 0, 255},
+      {255, 60, 60, 255},   {60, 255, 120, 255},  {160, 160, 160, 255},
+      {255, 255, 255, 255}, {0, 0, 0, 0},
+  };
+  const dota::Color *src = kDark;
+  if (preset == 1)
+    src = kLight;
+  else if (preset == 2)
+    src = kHighContrast;
+  for (size_t slot = 0; slot < 8; ++slot)
+    host_impl::Menu_SetThemeColor(static_cast<uint8_t>(slot), src[slot]);
+}
+
+constexpr dota::Hash32 kThemeProfileSalt = dota::Hash("fenv.imgui.theme");
+
+dota::Hash32 ThemeStorageKey(std::string_view profile) {
+  return dota::Config::StorageKey(profile) ^ kThemeProfileSalt;
 }
 
 void RenderThemePage(const std::array<dota::Color, 8> &theme) {
+  static std::unordered_map<std::string, std::array<dota::Color, 8>>
+      s_theme_profiles;
+  static char theme_status[128]{};
+  MenuShellState &sh = Shell();
+
+  if (ImGui::Button("Dark"))
+    ApplyThemePreset(0);
+  ImGui::SameLine();
+  if (ImGui::Button("Light"))
+    ApplyThemePreset(1);
+  ImGui::SameLine();
+  if (ImGui::Button("HighContrast"))
+    ApplyThemePreset(2);
+  ImGui::SameLine();
+  if (ImGui::Button("Export to profile")) {
+    std::array<dota::Color, 8> cur{};
+    for (size_t i = 0; i < 8; ++i)
+      cur[i] = host_impl::Menu_GetThemeColor(static_cast<uint8_t>(i));
+    s_theme_profiles[sh.profile] = cur;
+    host_impl::Storage_Set(static_cast<uint32_t>(ThemeStorageKey(sh.profile)),
+                           cur.data(), sizeof(cur));
+    std::snprintf(theme_status, sizeof(theme_status), "Exported to '%s'",
+                  sh.profile);
+    ImGui_Notify(1, "Theme exported to profile");
+  }
+  ImGui::SameLine();
+  if (ImGui::Button("Import from profile")) {
+    bool ok = false;
+    if (auto it = s_theme_profiles.find(sh.profile);
+        it != s_theme_profiles.end()) {
+      for (size_t i = 0; i < 8; ++i)
+        host_impl::Menu_SetThemeColor(static_cast<uint8_t>(i), it->second[i]);
+      ok = true;
+    } else {
+      std::array<dota::Color, 8> disk{};
+      size_t used = 0;
+      if (host_impl::Storage_Get(
+              static_cast<uint32_t>(ThemeStorageKey(sh.profile)), disk.data(),
+              sizeof(disk), &used) &&
+          used == sizeof(disk)) {
+        s_theme_profiles[sh.profile] = disk;
+        for (size_t i = 0; i < 8; ++i)
+          host_impl::Menu_SetThemeColor(static_cast<uint8_t>(i), disk[i]);
+        ok = true;
+      }
+    }
+    std::snprintf(theme_status, sizeof(theme_status), "Import '%s': %s",
+                  sh.profile, ok ? "ok" : "missing");
+    ImGui_Notify(ok ? 1 : 2, ok ? "Theme imported" : "No exported theme");
+  }
+  if (theme_status[0])
+    ImGui::TextUnformatted(theme_status);
+  ImGui::Separator();
   for (size_t slot = 0; slot < theme.size(); ++slot) {
     float col[4];
     const ImVec4 cur = ToImVec4(theme[slot]);
@@ -579,18 +958,12 @@ void RenderThemePage(const std::array<dota::Color, 8> &theme) {
           static_cast<uint8_t>(slot),
           ToDotaColor({col[0], col[1], col[2], col[3]}));
   }
-  if (ImGui::Button("Reset to defaults")) {
-    const dota::Color defaults[8] = {
-        {18, 18, 22, 255},    {230, 230, 235, 255}, {90, 160, 255, 255},
-        {220, 70, 70, 255},   {70, 190, 120, 255},  {140, 140, 150, 255},
-        {255, 255, 255, 255}, {0, 0, 0, 0},
-    };
-    for (size_t slot = 0; slot < 8; ++slot)
-      host_impl::Menu_SetThemeColor(static_cast<uint8_t>(slot), defaults[slot]);
-  }
+  if (ImGui::Button("Reset to defaults"))
+    ApplyThemePreset(0);
 }
 
 void RenderPerfPage() {
+  RenderFrameGraph("##perfgraph");
   ImGui::Text("Render calls (telemetry): %llu",
               static_cast<unsigned long long>(GetRenderCallCount()));
   ImGui::Text(
@@ -646,8 +1019,10 @@ void RenderAboutPage() {
               io.BackendPlatformName ? io.BackendPlatformName : "<none>");
   ImGui::Text("Renderer backend: %s",
               io.BackendRendererName ? io.BackendRendererName : "<none>");
+  ImGui::Text("Menu hotkey: %s (configurable in Config)",
+              VkName(static_cast<int32_t>(ImGui_ToggleVk())));
   ImGui::Separator();
-  ImGui::TextWrapped("Toggle this menu with INSERT. "
+  ImGui::TextWrapped("Toggle this menu with the configured hotkey. "
                      "Live swapchain rendering is UNVERIFIED in headless CI; "
                      "headless mode draws with the default font atlas only.");
 }
@@ -692,59 +1067,223 @@ void ApplyImGuiTheme() {
   st.FramePadding = {4.0f * s, 3.0f * s};
   st.ItemSpacing = {8.0f * s, 4.0f * s};
   st.WindowPadding = {8.0f * s, 8.0f * s};
+  ImGui::GetIO().FontGlobalScale = s;
+}
+
+const char *TabName(int tab) {
+  switch (tab) {
+  case 0:
+    return "Status";
+  case 1:
+    return "Plugins";
+  case 2:
+    return "Config";
+  case 3:
+    return "Theme";
+  case 4:
+    return "Perf";
+  default:
+    return "About";
+  }
 }
 
 void RenderMenuImGui() {
   if (ImGui::GetCurrentContext() == nullptr)
     return;
+  ShellRestoreOnce();
+  MenuShellState &sh = Shell();
+  Graph().Push(ImGui::GetIO().DeltaTime);
+
   const MenuFrameSnapshot snap = SnapMenuFrame();
   const MenuTree tree = BuildMenuTree(snap.widgets);
-  // Window position/size persistence is intentionally not implemented (P0):
-  // ImGui manages placement; FirstUseEver gives a sane default.
-  ImGui::SetNextWindowSize(ImVec2(920, 660), ImGuiCond_FirstUseEver);
-  if (!ImGui::Begin("Fentanyl")) {
+
+  // Pull (but do not consume) the current toasts for the bell + overlay.
+  ImGuiToast toasts[16]{};
+  const size_t toast_count = ImGui_PullToasts(toasts, 16);
+
+  // Window placement: restored geometry wins; otherwise FirstUseEver.
+  if (sh.has_geom) {
+    ImGui::SetNextWindowPos(ImVec2(sh.pos_x, sh.pos_y), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(sh.size_x, sh.size_y),
+                             ImGuiCond_FirstUseEver);
+  } else {
+    ImGui::SetNextWindowSize(ImVec2(920, 660), ImGuiCond_FirstUseEver);
+  }
+  if (!ImGui::Begin("Fentanyl", nullptr, ImGuiWindowFlags_MenuBar)) {
     ImGui::End();
     return;
   }
+
+  // ---- Menu bar: File / View / Help ----
+  if (ImGui::BeginMenuBar()) {
+    if (ImGui::BeginMenu("File")) {
+      if (ImGui::MenuItem("Save layout now")) {
+        ShellSaveNow();
+        ImGui_Notify(1, "Layout saved");
+      }
+      if (ImGui::MenuItem("Reset layout")) {
+        sh.has_geom = false;
+        sh.tab = 0;
+        sh.tab_select_pending = true;
+        ShellMarkDirty();
+      }
+      if (ImGui::MenuItem("Hide menu")) {
+        ImGui_SetMenuVisible(false);
+        ShellMarkDirty();
+      }
+      ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("View")) {
+      for (int t = 0; t < 6; ++t) {
+        if (ImGui::MenuItem(TabName(t), nullptr, sh.tab == t)) {
+          sh.tab = t;
+          sh.tab_select_pending = true;
+          ShellMarkDirty();
+        }
+      }
+      ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Help")) {
+      if (ImGui::MenuItem("About")) {
+        sh.tab = 5;
+        sh.tab_select_pending = true;
+        ShellMarkDirty();
+      }
+      ImGui::EndMenu();
+    }
+    ImGui::EndMenuBar();
+  }
+
+  // ---- Top bar: FPS + frame graph, game state, search, bell ----
   const ImGuiIO &io = ImGui::GetIO();
   ImGui::Text("FPS %.1f | game %.1fs | tick %u | render %llu | plugins %zu",
               io.Framerate, snap.game_time, snap.tick_count,
               static_cast<unsigned long long>(GetRenderCallCount()),
               GetModuleManager().PluginCount());
+  {
+    float ordered[FrameGraph::kCap]{};
+    const size_t n = Graph().CopyOrdered(ordered, FrameGraph::kCap);
+    if (n != 0) {
+      ImGui::SameLine();
+      ImGui::PlotLines("##topfps", ordered, static_cast<int>(n), 0, nullptr,
+                       0.0f, 50.0f, ImVec2(120.0f, 0.0f));
+    }
+  }
+  // Search: Ctrl+F focuses, Esc clears + releases capture.
+  if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_F, false))
+    ImGui::SetKeyboardFocusHere(-1);
+  ImGui::SetNextItemWidth(180.0f);
   static char search[128]{};
-  ImGui::SameLine();
-  ImGui::SetNextItemWidth(220.0f);
-  ImGui::InputTextWithHint("##menusearch", "Search menu...", search,
+  ImGui::InputTextWithHint("##menusearch", "Search menu... (Ctrl+F)", search,
                            sizeof(search));
+  if (ImGui::IsItemFocused() && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+    search[0] = '\0';
+    ImGui::SetWindowFocus(nullptr); // release keyboard capture
+  }
+  // Notifications bell with popup listing; clicking a toast dismisses all.
+  ImGui::SameLine();
+  char bell[32]{};
+  std::snprintf(bell, sizeof(bell), "Bell (%zu)###bell", toast_count);
+  if (ImGui::Button(bell))
+    ImGui::OpenPopup("Notifications");
+  if (ImGui::BeginPopup("Notifications")) {
+    if (toast_count == 0) {
+      ImGui::TextDisabled("No notifications.");
+    }
+    for (size_t i = 0; i < toast_count; ++i) {
+      const char *lvl = toasts[i].level == 1   ? "[ok] "
+                        : toasts[i].level == 2 ? "[warn] "
+                        : toasts[i].level == 3 ? "[ERR] "
+                                               : "[info] ";
+      if (ImGui::Selectable((std::string(lvl) + toasts[i].text).c_str()))
+        ImGui_DismissToasts();
+    }
+    ImGui::EndPopup();
+  }
   ImGui::Separator();
+
   if (ImGui::BeginTabBar("FentanylTabs")) {
-    if (ImGui::BeginTabItem("Status")) {
-      RenderStatusPage(snap);
-      ImGui::EndTabItem();
-    }
-    if (ImGui::BeginTabItem("Plugins")) {
-      RenderPluginsPage(tree, snap.widgets, search);
-      ImGui::EndTabItem();
-    }
-    if (ImGui::BeginTabItem("Config")) {
-      RenderConfigPage();
-      ImGui::EndTabItem();
-    }
-    if (ImGui::BeginTabItem("Theme")) {
-      RenderThemePage(snap.theme);
-      ImGui::EndTabItem();
-    }
-    if (ImGui::BeginTabItem("Perf")) {
-      RenderPerfPage();
-      ImGui::EndTabItem();
-    }
-    if (ImGui::BeginTabItem("About")) {
-      RenderAboutPage();
-      ImGui::EndTabItem();
+    for (int t = 0; t < 6; ++t) {
+      ImGuiTabItemFlags flags = ImGuiTabItemFlags_None;
+      if (sh.tab_select_pending && sh.tab == t)
+        flags |= ImGuiTabItemFlags_SetSelected;
+      if (ImGui::BeginTabItem(TabName(t), nullptr, flags)) {
+        if (sh.tab != t) {
+          sh.tab = t;
+          ShellMarkDirty();
+        }
+        switch (t) {
+        case 0:
+          RenderStatusPage(snap);
+          break;
+        case 1:
+          RenderPluginsPage(tree, snap.widgets, search);
+          break;
+        case 2:
+          RenderConfigPage();
+          break;
+        case 3:
+          RenderThemePage(snap.theme);
+          break;
+        case 4:
+          RenderPerfPage();
+          break;
+        default:
+          RenderAboutPage();
+          break;
+        }
+        ImGui::EndTabItem();
+      }
     }
     ImGui::EndTabBar();
   }
-  ImGui::End();
+  sh.tab_select_pending = false;
+
+  // ---- Toasts: top-right overlay, click any to dismiss ----
+  if (toast_count != 0) {
+    const ImVec2 vp = ImGui::GetMainViewport()->WorkPos;
+    const ImVec2 vsz = ImGui::GetMainViewport()->WorkSize;
+    ImGui::SetNextWindowPos(ImVec2(vp.x + vsz.x - 330.0f, vp.y + 30.0f),
+                            ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(310.0f, 0.0f), ImGuiCond_Always);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.08f, 0.08f, 0.1f, 0.92f));
+    if (ImGui::Begin("##toasts", nullptr,
+                     ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+                         ImGuiWindowFlags_NoMove |
+                         ImGuiWindowFlags_NoSavedSettings |
+                         ImGuiWindowFlags_AlwaysAutoResize)) {
+      for (size_t i = 0; i < toast_count; ++i) {
+        ImVec4 col(0.7f, 0.7f, 0.7f, 1.0f);
+        const char *lvl = "info";
+        if (toasts[i].level == 1) {
+          col = ImVec4(0.4f, 1.0f, 0.5f, 1.0f);
+          lvl = "ok";
+        } else if (toasts[i].level == 2) {
+          col = ImVec4(1.0f, 0.85f, 0.3f, 1.0f);
+          lvl = "warn";
+        } else if (toasts[i].level == 3) {
+          col = ImVec4(1.0f, 0.4f, 0.4f, 1.0f);
+          lvl = "error";
+        }
+        ImGui::PushStyleColor(ImGuiCol_Text, col);
+        ImGui::BulletText("[%s] %s", lvl, toasts[i].text);
+        ImGui::PopStyleColor();
+      }
+      if (ImGui::IsWindowHovered() &&
+          ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+        ImGui_DismissToasts();
+    }
+    ImGui::End();
+    ImGui::PopStyleColor();
+  }
+
+  // Persist geometry/tab when they moved (throttled inside).
+  {
+    const ImVec2 wp = ImGui::GetWindowPos();
+    const ImVec2 wsz = ImGui::GetWindowSize();
+    ImGui::End();
+    ShellMaybeSave(wp.x, wp.y, wsz.x, wsz.y);
+  }
 }
 
 } // namespace host

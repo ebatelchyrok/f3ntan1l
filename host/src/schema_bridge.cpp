@@ -478,6 +478,8 @@ struct MenuWidgetState {
   bool prev_key_down = false;
   bool disabled = false;
   bool visible = true;
+  std::string icon;
+  std::string tip;
   void (*cb)(void *) = nullptr;
   void *cb_ctx = nullptr;
   std::vector<std::string> combo_items;
@@ -6957,12 +6959,16 @@ void Menu_SetColor(uint64_t widget_id, dota::Color v) {
 }
 
 void Menu_SetWidgetMeta(uint64_t widget_or_tab_id, uint8_t meta_kind,
-                        std::string_view /*str*/, bool flag) {
+                        std::string_view str, bool flag) {
   std::lock_guard<std::mutex> lock(host::g_MenuMtx);
   auto it = host::g_MenuWidgets.find(widget_or_tab_id);
   if (it == host::g_MenuWidgets.end())
     return;
-  if (meta_kind == 2)
+  if (meta_kind == 0)
+    it->second.icon.assign(str.data(), str.size());
+  else if (meta_kind == 1)
+    it->second.tip.assign(str.data(), str.size());
+  else if (meta_kind == 2)
     it->second.disabled = flag;
   else if (meta_kind == 3)
     it->second.visible = flag;
