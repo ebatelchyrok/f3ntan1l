@@ -66,6 +66,14 @@ struct HostBindings {
   void (*MockUpdateUnit)(uint64_t handle_raw, const HeroInfo *info) = nullptr;
   void (*MockSetActionCooldown)(uint64_t action_raw, float cd_rem,
                                 float cd_max) = nullptr;
+  bool (*ImGuiInit)(void *swapchain, void *hwnd) = nullptr;
+  void (*ImGuiShutdown)() = nullptr;
+  bool (*ImGuiIsReady)() = nullptr;
+  void (*ImGuiNewFrame)() = nullptr;
+  void (*ImGuiRender)() = nullptr;
+  int (*ImGuiWndProc)(void *hwnd, unsigned msg, size_t w, size_t l) = nullptr;
+  void (*ImGuiGetDrawStats)(uint32_t *verts, uint32_t *idx,
+                            uint32_t *cmds) = nullptr;
 };
 
 bool ContainsCi(std::string_view haystack, std::string_view needle) {
@@ -168,7 +176,14 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
          BindProc(h.module, "FentanylMockPopOrders", h.MockPopOrders) &&
          BindProc(h.module, "FentanylMockUpdateUnit", h.MockUpdateUnit) &&
          BindProc(h.module, "FentanylMockSetActionCooldown",
-                  h.MockSetActionCooldown);
+                  h.MockSetActionCooldown) &&
+         BindProc(h.module, "FentanylImGui_Init", h.ImGuiInit) &&
+         BindProc(h.module, "FentanylImGui_Shutdown", h.ImGuiShutdown) &&
+         BindProc(h.module, "FentanylImGui_IsReady", h.ImGuiIsReady) &&
+         BindProc(h.module, "FentanylImGui_NewFrame", h.ImGuiNewFrame) &&
+         BindProc(h.module, "FentanylImGui_Render", h.ImGuiRender) &&
+         BindProc(h.module, "FentanylImGui_WndProc", h.ImGuiWndProc) &&
+         BindProc(h.module, "FentanylImGui_GetDrawStats", h.ImGuiGetDrawStats);
 }
 
 struct TestPaths {
@@ -4222,9 +4237,8 @@ bool RunSuite16(const HostBindings &host,
   const size_t n_h = Heroes::InRadiusInto(
       lina.Pos(), 2000.0f, Team::Radiant, Enum::TeamType::Both,
       std::span<CHero>(hbuf, 32), true, true);
-  const auto hstream =
-      Heroes::InRadiusStream(lina.Pos(), 2000.0f, Team::Radiant,
-                             Enum::TeamType::Both, true, true);
+  const auto hstream = Heroes::InRadiusStream(
+      lina.Pos(), 2000.0f, Team::Radiant, Enum::TeamType::Both, true, true);
   CHECK(hstream.Size() == n_h);
 
   // 2. fn::par workers: disjoint caller buffers, no shared static.
@@ -4232,8 +4246,8 @@ bool RunSuite16(const HostBindings &host,
   CHero wbuf[kWorkers][8]{};
   uint32_t wcount[kWorkers]{};
   fn::par::ForIndex(kWorkers, size_t{1}, [&](size_t i) noexcept {
-    wcount[i] = static_cast<uint32_t>(
-        Heroes::GetAllInto(std::span<CHero>(wbuf[i], 8)));
+    wcount[i] =
+        static_cast<uint32_t>(Heroes::GetAllInto(std::span<CHero>(wbuf[i], 8)));
   });
   for (size_t i = 0; i < kWorkers; ++i) {
     CHECK(wcount[i] == n_a);
@@ -4288,16 +4302,16 @@ bool RunSuite16(const HostBindings &host,
   CHECK(n_tp <= 2);
   CHECK(monitors::GetActiveTeleportsStream().Size() >= n_tp);
   monitors::CCamp campbuf[4]{};
-  const size_t n_camps = monitors::GetNeutralCampsInto(
-      std::span<monitors::CCamp>(campbuf, 4));
+  const size_t n_camps =
+      monitors::GetNeutralCampsInto(std::span<monitors::CCamp>(campbuf, 4));
   CHECK(n_camps <= 4);
   const auto campstream = monitors::GetNeutralCampsStream();
   CHECK(campstream.Size() >= n_camps);
 
   // 6. Umbrella value APIs: Into/Stream agreement.
   TrackedParticleAbi pbuf[8]{};
-  const size_t n_p = trackers::ActiveParticlesInto(
-      std::span<TrackedParticleAbi>(pbuf, 8));
+  const size_t n_p =
+      trackers::ActiveParticlesInto(std::span<TrackedParticleAbi>(pbuf, 8));
   CHECK(trackers::ActiveParticlesStream().Size() >= n_p);
   TrackedParticleAbi fpbuf[8]{};
   const size_t n_fp = trackers::FindParticlesForInto(
@@ -4307,39 +4321,38 @@ bool RunSuite16(const HostBindings &host,
   const size_t n_cb = Camps::AllInto(std::span<CCampBox>(cbuf, 8));
   CHECK(Camps::AllStream().Size() >= n_cb);
   CCampBox crbuf[8]{};
-  const size_t n_cr = Camps::InRadiusInto(
-      lina.Pos(), Distance{4000.0f}, std::span<CCampBox>(crbuf, 8));
+  const size_t n_cr = Camps::InRadiusInto(lina.Pos(), Distance{4000.0f},
+                                          std::span<CCampBox>(crbuf, 8));
   CHECK(Camps::InRadiusStream(lina.Pos(), Distance{4000.0f}).Size() == n_cr);
   LaneWaveInfoAbi wvbuf[8]{};
-  const size_t n_w =
-      lane::WavesInto(std::span<LaneWaveInfoAbi>(wvbuf, 8));
+  const size_t n_w = lane::WavesInto(std::span<LaneWaveInfoAbi>(wvbuf, 8));
   CHECK(lane::WavesStream().Size() >= n_w);
   LaneWaveInfoAbi wfbuf[8]{};
-  const size_t n_wf = lane::WavesInto(
-      Enum::LaneId::Mid, std::span<LaneWaveInfoAbi>(wfbuf, 8));
+  const size_t n_wf =
+      lane::WavesInto(Enum::LaneId::Mid, std::span<LaneWaveInfoAbi>(wfbuf, 8));
   CHECK(lane::WavesStream(Enum::LaneId::Mid).Size() == n_wf);
   if (n_cb > 0) {
     Camps::CampPairGroup pgbuf[8]{};
-    const size_t n_pg = Camps::PairAdjacentInto(
-        std::span<const CCampBox>(cbuf, n_cb),
-        std::span<Camps::CampPairGroup>(pgbuf, 8));
-    CHECK(Camps::PairAdjacentStream(
-              std::span<const CCampBox>(cbuf, n_cb)).Size() == n_pg);
+    const size_t n_pg =
+        Camps::PairAdjacentInto(std::span<const CCampBox>(cbuf, n_cb),
+                                std::span<Camps::CampPairGroup>(pgbuf, 8));
+    CHECK(Camps::PairAdjacentStream(std::span<const CCampBox>(cbuf, n_cb))
+              .Size() == n_pg);
     (void)pgbuf;
   }
 
   // 7. Prediction/attack value APIs: Into/Stream agreement.
   TrackingProjectile trbuf[8]{};
-  const size_t n_tr = Projectiles::TrackingInto(
-      std::span<TrackingProjectile>(trbuf, 8));
+  const size_t n_tr =
+      Projectiles::TrackingInto(std::span<TrackingProjectile>(trbuf, 8));
   CHECK(Projectiles::TrackingStream().Size() >= n_tr);
   LinearProjectile libuf[8]{};
   const size_t n_li =
       Projectiles::LinearInto(std::span<LinearProjectile>(libuf, 8));
   CHECK(Projectiles::LinearStream().Size() >= n_li);
   TrackingProjectile inbuf[8]{};
-  const size_t n_in = Projectiles::IncomingToInto(
-      axe, std::span<TrackingProjectile>(inbuf, 8));
+  const size_t n_in =
+      Projectiles::IncomingToInto(axe, std::span<TrackingProjectile>(inbuf, 8));
   CHECK(Projectiles::IncomingToStream(axe).Size() == n_in);
   AttackRecord atbuf[8]{};
   const size_t n_at =
@@ -4350,19 +4363,16 @@ bool RunSuite16(const HostBindings &host,
       axe, std::span<AttackRecord>(iabuf, 8));
   CHECK(AttackTracker::IncomingAttacksOnStream(axe).Size() == n_ia);
   CNPC ubuf[8]{};
-  const size_t n_u =
-      Aggro::UnitsTargetingInto(axe, std::span<CNPC>(ubuf, 8));
+  const size_t n_u = Aggro::UnitsTargetingInto(axe, std::span<CNPC>(ubuf, 8));
   CHECK(Aggro::UnitsTargetingStream(axe).Size() == n_u);
 
   // 8. Player/courier value APIs (fresh mock: zero counts, shapes hold).
   CPlayer lp = Players::Local();
   ItemId qbbuf[4]{};
-  const size_t n_qb =
-      lp.QuickBuyItemsInto(std::span<ItemId>(qbbuf, 4));
+  const size_t n_qb = lp.QuickBuyItemsInto(std::span<ItemId>(qbbuf, 4));
   CHECK(lp.QuickBuyItemsValue().Size() >= n_qb);
   CNPC selbuf[4]{};
-  const size_t n_sel =
-      lp.SelectedUnitsInto(std::span<CNPC>(selbuf, 4));
+  const size_t n_sel = lp.SelectedUnitsInto(std::span<CNPC>(selbuf, 4));
   CHECK(lp.SelectedUnitsStream().Size() >= n_sel);
   CPlayer plbuf[4]{};
   const size_t n_pl = Players::AllInto(std::span<CPlayer>(plbuf, 4));
@@ -4678,8 +4688,188 @@ bool RunSuite17(const HostBindings &host,
   return true;
 }
 
-} // namespace
+void ImGuiSuite18ButtonCb(void *ctx) { ++*static_cast<int *>(ctx); }
 
+bool RunSuite18(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 18] ImGui headless overlay (menu renderer)...\n");
+  CHECK(host.ImGuiInit && host.ImGuiShutdown && host.ImGuiIsReady &&
+        host.ImGuiNewFrame && host.ImGuiRender && host.ImGuiWndProc &&
+        host.ImGuiGetDrawStats);
+  host.MockReset();
+
+  // Pre-Init: safe no-ops, zero stats, WndProc declines everything.
+  CHECK(!host.ImGuiIsReady());
+  host.ImGuiNewFrame();
+  host.ImGuiRender();
+  {
+    uint32_t v = 0xFFFFFFFFu, i = 0xFFFFFFFFu, c = 0xFFFFFFFFu;
+    host.ImGuiGetDrawStats(&v, &i, &c);
+    CHECK(v == 0 && i == 0 && c == 0);
+  }
+  host.ImGuiGetDrawStats(nullptr, nullptr, nullptr);
+  CHECK(host.ImGuiWndProc(nullptr, 0x0100, 0x2D, 0) == 0);
+  host.ImGuiShutdown(); // safe without Init
+
+  // Headless init: no swapchain, no window, no GPU required.
+  CHECK(host.ImGuiInit(nullptr, nullptr));
+  CHECK(host.ImGuiIsReady());
+  CHECK(host.ImGuiInit(nullptr, nullptr)); // double Init is a no-op
+  CHECK(host.ImGuiIsReady());
+
+  // Menu tree covering every widget kind + Theme/Search/Config surface.
+  const uint64_t tab = api->Menu_CreateTab("P0", "ImGui", "Main");
+  CHECK(tab != 0);
+  const uint64_t sub = api->Menu_CreateSubTab(tab, "Sub");
+  CHECK(sub != 0);
+  const uint64_t grp = api->Menu_CreateGroup(sub, "Controls");
+  CHECK(grp != 0);
+
+  bool bdef = false;
+  const uint64_t sw = api->Menu_CreateWidget(grp, 0, "Enable", &bdef);
+  CHECK(sw != 0);
+  struct Suite18IInit {
+    int32_t a, b, c;
+  };
+  const Suite18IInit idef{0, 100, 42};
+  const uint64_t sl = api->Menu_CreateWidget(grp, 1, "Amount", &idef);
+  CHECK(sl != 0);
+  struct Suite18FInit {
+    float a, b, c;
+  };
+  const Suite18FInit fdef{0.0f, 1.0f, 0.5f};
+  const uint64_t fl = api->Menu_CreateWidget(grp, 2, "Rate", &fdef);
+  CHECK(fl != 0);
+  const Color cdef{255, 128, 64, 255};
+  const uint64_t col = api->Menu_CreateWidget(grp, 3, "Tint", &cdef);
+  CHECK(col != 0);
+  struct Suite18KbInit {
+    int32_t vk;
+    uint8_t mode;
+  };
+  const Suite18KbInit kb{0x41, 0};
+  const uint64_t key = api->Menu_CreateWidget(grp, 4, "Hotkey", &kb);
+  CHECK(key != 0);
+
+  const std::string_view combo_items[] = {"Alpha", "Beta", "Gamma"};
+  const uint64_t combo = api->Menu_CreateCombo(
+      grp, "Mode", std::span<const std::string_view>(combo_items, 3), 1);
+  CHECK(combo != 0);
+  CHECK(api->Menu_GetInt(combo) == 1);
+  const Hash32 ms_ids[] = {static_cast<Hash32>(ItemId::ForceStaff),
+                           static_cast<Hash32>(ItemId::Cyclone),
+                           static_cast<Hash32>(ItemId::Sheepstick)};
+  const uint64_t multi = api->Menu_CreateMultiSelect(
+      grp, "Poppers", std::span<const Hash32>(ms_ids, 3), 0b101ULL);
+  CHECK(multi != 0);
+  const uint64_t prio = api->Menu_CreatePriorityList(
+      grp, "Order", std::span<const Hash32>(ms_ids, 3));
+  CHECK(prio != 0);
+  const uint64_t btn = api->Menu_CreateButton(grp, "Apply");
+  CHECK(btn != 0);
+  int clicks = 0;
+  api->Menu_SetWidgetCallback(btn, ImGuiSuite18ButtonCb, &clicks, false);
+  const uint64_t txt = api->Menu_CreateText(grp, "Note", "hi");
+  CHECK(txt != 0);
+
+  // Disabled + hidden widgets must not break the frame.
+  api->Menu_SetWidgetMeta(sl, 2, "", true);
+  api->Menu_SetWidgetMeta(fl, 3, "", false);
+
+  // Drive state through the setters (button fires its callback too).
+  api->Menu_SetBool(sw, true);
+  CHECK(api->Menu_GetBool(sw));
+  api->Menu_SetInt(sl, 77);
+  CHECK(api->Menu_GetInt(sl) == 77);
+  api->Menu_SetFloat(fl, 0.75f);
+  CHECK_NEAR(api->Menu_GetFloat(fl), 0.75f, 1e-6f);
+  const Color tint{10, 20, 30, 255};
+  api->Menu_SetColor(col, tint);
+  CHECK(api->Menu_GetColor(col) == tint);
+  api->Menu_SetBool(btn, true);
+  CHECK(clicks == 1);
+  api->Menu_SetText(txt, "rune");
+  char tbuf[32]{};
+  CHECK(api->Menu_GetText(txt, tbuf, sizeof(tbuf)) > 0);
+  CHECK(std::string_view(tbuf) == "rune");
+  const Color theme_expect{1, 2, 3, 255};
+  api->Menu_SetThemeColor(2, theme_expect);
+  CHECK(api->Menu_GetThemeColor(2) == theme_expect);
+  api->Menu_SetSearch(grp, "zzz");
+  CHECK(!api->Menu_WidgetMatches(sw));
+  api->Menu_SetSearch(grp, "ena");
+  CHECK(api->Menu_WidgetMatches(sw));
+  api->Menu_SetSearch(grp, "");
+  CHECK(api->Menu_WidgetMatches(sw));
+
+  api->Menu_SetMultiSelectMask(multi, 0b010ULL);
+  CHECK(api->Menu_GetMultiSelectMask(multi) == 0b010ULL);
+  const Hash32 order[] = {ms_ids[2], ms_ids[0], ms_ids[1]};
+  api->Menu_SetPriorityOrder(prio, std::span<const Hash32>(order, 3));
+  Hash32 got[3]{};
+  CHECK(api->Menu_GetPriorityOrder(prio, got, 3) == 3);
+  CHECK(got[0] == ms_ids[2] && got[1] == ms_ids[0] && got[2] == ms_ids[1]);
+  CHECK(api->Menu_GetPriorityOrder(prio, nullptr, 0) == 0);
+
+  CHECK(api->Config_SaveProfile("imgui_prof"));
+  api->Menu_SetBool(sw, false);
+  CHECK(!api->Menu_GetBool(sw));
+  CHECK(api->Config_LoadProfile("imgui_prof"));
+  CHECK(api->Menu_GetBool(sw));
+  CHECK(!api->Config_LoadProfile("profile_that_was_never_saved"));
+
+  // Frame with disabled + hidden widgets: must still draw the rest.
+  // Injector order: NewFrame -> FentanylDraw (OnDraw) -> Render.
+  host.ImGuiNewFrame();
+  const uint64_t rc_before = host.GetRenderCallCount();
+  host.Draw();
+  CHECK(host.GetRenderCallCount() == rc_before);
+  host.ImGuiRender();
+  uint32_t v = 0, i = 0, c = 0;
+  host.ImGuiGetDrawStats(&v, &i, &c);
+  CHECK(v > 0 && i > 0 && c > 0);
+
+  // INSERT toggles visibility; hidden frames produce empty draw data.
+  CHECK(host.ImGuiWndProc(nullptr, 0x0100, 0x2D, 0) == 1);
+  // Hidden menu never captures input (except the INSERT toggle itself).
+  CHECK(host.ImGuiWndProc(nullptr, 0x0200, 0, 0) == 0);
+  host.ImGuiNewFrame();
+  host.ImGuiRender();
+  host.ImGuiGetDrawStats(&v, &i, &c);
+  CHECK(v == 0 && i == 0 && c == 0);
+  CHECK(host.ImGuiWndProc(nullptr, 0x0100, 0x2D, 0) == 1);
+  // Re-enable the disabled/hidden widgets, then confirm a full frame.
+  api->Menu_SetWidgetMeta(sl, 2, "", false);
+  api->Menu_SetWidgetMeta(fl, 3, "", true);
+  host.ImGuiNewFrame();
+  host.Draw();
+  host.ImGuiRender();
+  host.ImGuiGetDrawStats(&v, &i, &c);
+  CHECK(v > 0 && i > 0 && c > 0);
+
+  // Shutdown cycle: double shutdown, post-shutdown no-ops, re-init.
+  host.ImGuiShutdown();
+  CHECK(!host.ImGuiIsReady());
+  host.ImGuiShutdown();
+  host.ImGuiNewFrame();
+  host.ImGuiRender();
+  host.ImGuiGetDrawStats(&v, &i, &c);
+  CHECK(v == 0 && i == 0 && c == 0);
+  CHECK(host.ImGuiInit(nullptr, nullptr));
+  CHECK(host.ImGuiIsReady());
+  host.ImGuiNewFrame();
+  host.ImGuiRender();
+  host.ImGuiGetDrawStats(&v, &i, &c);
+  CHECK(v > 0 && i > 0 && c > 0);
+  host.ImGuiShutdown();
+  CHECK(!host.ImGuiIsReady());
+
+  dota::detail::CleanupMenuCallbacks();
+  std::printf("[Suite 18] PASSED\n");
+  return true;
+}
+
+} // namespace
 
 int main(int argc, char **argv) {
   TestPaths paths{};
@@ -4732,6 +4922,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite15(host, api);
   ok = ok && RunSuite16(host, api);
   ok = ok && RunSuite17(host, api);
+  ok = ok && RunSuite18(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

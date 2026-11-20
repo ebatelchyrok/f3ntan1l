@@ -23,7 +23,11 @@ cxx_library(
         "-DDOTA_BACKEND_DIRECT=1",
     ],
     compiler_flags = DOTA_DLL_COMPILER_FLAGS,
-    linker_flags = DOTA_DLL_LINKER_FLAGS,
+    linker_flags = DOTA_DLL_LINKER_FLAGS + [
+        "d3d11.lib",
+        "dxgi.lib",
+        "d3dcompiler.lib",
+    ],
     deps = [
         "//sdk:fentanyl_sdk",
         "//third_party/internal-sdk:headers",
