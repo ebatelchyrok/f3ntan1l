@@ -87,6 +87,17 @@
 //              play::Commit(spell, me, target)       cast, or break Linken first
 //              play::Fight(me, target)               hits and time to kill or die
 //              play::When(spell, me, target)         cast point, travel, aim point
+//   Combo      combo::PlanCombo(me, target, pool)    greedy 8-step plan, no allocs
+//              combo::CommitCombo(me, plan)          cast steps, pops Linken first
+//              damage::EvalDamage(me, spell, target) raw, dealt, hp_after, ttk
+//              damage::EvalAttackDamage(me, target)  armor-aware attack damage
+//              damage::TimeToKill(me, target, spells) spells + attacks estimate
+//              threat::EvalThreat(me)                incoming, dps, attackers, save
+//              threat::ShouldRetreat(me)             hp/enemies/tower verdict + save
+//              farm::BestLastHit(me)                 creep, wait, after-tower flag
+//              farm::SafeFarmSpot(me)                 nearest safe camp center
+//              build::NextBuy(me, build)             buy_now/next_component/missing
+//              build::BuildCost(ItemId::Blink)       recursive recipe cost, depth<=4
 //              play::LaneOf(pos)  InConeOf(me, target, 30_deg, 1200_u)
 //              kit::Pick(me, query)  kit::FirstReady(me, target, list)
 //              kit::StandPoint  SpawnPoint  BothInside  AllyBelow  EnemiesAround

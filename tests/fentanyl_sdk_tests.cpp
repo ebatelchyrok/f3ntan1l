@@ -3455,6 +3455,182 @@ bool RunSuite12(const HostBindings &, const dota::detail::CoreApiTable *api) {
   return true;
 }
 
+bool RunSuite13(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  (void)api;
+  std::printf("[Suite 13] Smart-algorithm facades "
+              "(damage/threat/farm/build/combo)...\n");
+  host.MockReset();
+
+  float t = 200.0f;
+  host.MockSetTime(t, t - 30.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  // Lina (local hero, low HP for the retreat check) + Laguna Blade + LSA.
+  HeroInfo lina_info{};
+  lina_info.kind = EntityKind::Hero;
+  lina_info.team = Team::Radiant;
+  lina_info.is_alive = true;
+  lina_info.is_dormant = false;
+  lina_info.pos = {0.0f, 0.0f, 128.0f};
+  lina_info.hp = 200.0f;
+  lina_info.max_hp = 1000.0f;
+  lina_info.mana = 600.0f;
+  lina_info.max_mana = 700.0f;
+  lina_info.move_speed = 300.0f;
+  lina_info.attack_range = 670;
+  lina_info.level = 6;
+  const uint64_t lina_raw = host.MockSpawnUnit(&lina_info, "npc_dota_hero_lina",
+                                               "C_DOTA_BaseNPC_Hero", true);
+  CHero lina(Handle{lina_raw});
+  SetSchema(host, lina_raw, "m_iDamageMin", int32_t{55});
+  SetSchema(host, lina_raw, "m_iDamageMax", int32_t{65});
+  SetSchema(host, lina_raw, "m_iDamageBonus", int32_t{5});
+
+  ActionInfo laguna_info{};
+  laguna_info.slot = 3;
+  laguna_info.level = 1;
+  laguna_info.is_learned = true;
+  laguna_info.is_ready = true;
+  laguna_info.mana_cost = 250.0f;
+  laguna_info.cast_range = 600.0f;
+  laguna_info.cast_point = 0.45f;
+  laguna_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  const uint64_t laguna_raw =
+      host.MockAddAction(lina_raw, &laguna_info, "lina_laguna_blade", 0, 0);
+  host.MockSetSpecialValue(laguna_raw,
+                           static_cast<uint32_t>(SpecialKey::Damage), 500.0f);
+  CAbility laguna(Handle{laguna_raw});
+
+  ActionInfo lsa_info{};
+  lsa_info.slot = 1;
+  lsa_info.level = 2;
+  lsa_info.is_learned = true;
+  lsa_info.is_ready = true;
+  lsa_info.mana_cost = 100.0f;
+  lsa_info.cast_range = 625.0f;
+  lsa_info.cast_point = 0.45f;
+  lsa_info.behavior = Enum::AbilityBehavior::Point | Enum::AbilityBehavior::AoE;
+  const uint64_t lsa_raw =
+      host.MockAddAction(lina_raw, &lsa_info, "lina_light_strike_array", 0, 0);
+  host.MockSetSpecialValue(lsa_raw, static_cast<uint32_t>(SpecialKey::Damage),
+                           180.0f);
+  CAbility lsa(Handle{lsa_raw});
+
+  // Axe-like enemy inside Laguna range; lane creep in deny/last-hit range.
+  HeroInfo axe_info{};
+  axe_info.kind = EntityKind::Hero;
+  axe_info.team = Team::Dire;
+  axe_info.is_alive = true;
+  axe_info.is_dormant = false;
+  axe_info.pos = {420.0f, 0.0f, 128.0f};
+  axe_info.hp = 700.0f;
+  axe_info.max_hp = 1000.0f;
+  axe_info.armor = 2.0f;
+  axe_info.magic_resist = 0.25f;
+  axe_info.move_speed = 310.0f;
+  axe_info.attack_range = 150;
+  axe_info.level = 6;
+  const uint64_t axe_raw = host.MockSpawnUnit(&axe_info, "npc_dota_hero_axe",
+                                              "C_DOTA_BaseNPC_Hero", false);
+  CNPC axe(Handle{axe_raw});
+
+  HeroInfo creep_info{};
+  creep_info.kind = EntityKind::Creep;
+  creep_info.name_hash = static_cast<Hash32>(UnitClassId::CreepLane);
+  creep_info.team = Team::Dire;
+  creep_info.is_alive = true;
+  creep_info.is_dormant = false;
+  creep_info.pos = {340.0f, 80.0f, 128.0f};
+  creep_info.hp = 40.0f;
+  creep_info.max_hp = 550.0f;
+  creep_info.armor = 0.0f;
+  creep_info.move_speed = 325.0f;
+  creep_info.attack_range = 100;
+  const uint64_t creep_raw =
+      host.MockSpawnUnit(&creep_info, "C_DOTA_BaseNPC_Creep_Lane",
+                         "C_DOTA_BaseNPC_Creep_Lane", false);
+  CNPC creep(Handle{creep_raw});
+
+  PlayerEconomyAbi econ{};
+  econ.player_id = 0;
+  econ.team = Team::Radiant;
+  econ.hero = Handle{lina_raw};
+  econ.reliable_gold = 1200;
+  econ.unreliable_gold = 1500;
+  econ.total_gold = 2700;
+  econ.net_worth = 4500;
+  host.MockSetPlayerEconomy(&econ);
+
+  // 1. damage::EvalDamage (Lina Laguna -> Axe) + TimeToKill.
+  {
+    const damage::DamageReport rep = damage::EvalDamage(lina, laguna, axe);
+    CHECK(rep.valid);
+    CHECK_NEAR(rep.raw.value, 500.0f, 1e-3f);
+    CHECK_NEAR(rep.dealt.value, 375.0f, 1.0f); // 500 * (1 - 0.25 MR)
+    CHECK(rep.hp_after.value > 0 && rep.hp_after.value < 700);
+    CHECK(!rep.blocked_by_immunity && !rep.blocked_by_barrier &&
+          !rep.blocked_by_linkens);
+    CHECK(rep.ttk.seconds < 0.0f); // 375 < 700: single cast does not kill
+
+    const CAbility pool[2] = {laguna, lsa};
+    const Duration ttk = damage::TimeToKill(lina, axe, pool);
+    CHECK(ttk.seconds > 0.0f); // 510 spell damage + attacks finish 700 HP
+  }
+
+  // 2. threat::EvalThreat + ShouldRetreat (low HP + enemy nearby -> retreat).
+  {
+    const threat::ThreatReport tr = threat::EvalThreat(lina);
+    CHECK_NEAR(tr.hp_pct, 0.2f, 1e-4f);
+    (void)tr.incoming_1s;
+    (void)tr.recent_dps;
+    (void)tr.attackers; // mock-dependent, smoke only
+
+    const threat::RetreatVerdict v = threat::ShouldRetreat(lina);
+    CHECK(v.retreat);
+  }
+
+  // 3. farm::BestLastHit (smoke + immediate kill) / SafeFarmSpot (smoke).
+  {
+    const fn::Option<farm::LastHitPlan> plan = farm::BestLastHit(lina);
+    CHECK(plan.HasValue());
+    CHECK(plan->creep.Id() == creep.Id());
+    CHECK(!plan->after_tower);
+    CHECK_NEAR(plan->wait.seconds, 0.0f, 1e-3f);
+    CHECK(plan->expected.value > 0.0f);
+
+    const fn::Option<Vector> spot = farm::SafeFarmSpot(lina);
+    (void)spot; // smoke: no camps in mock, must only not crash
+  }
+
+  // 4. build::BuildCost + NextBuy (Blink: no recipe, 2250, affordable).
+  {
+    CHECK(build::BuildCost(ItemId::Blink).amount == 2250);
+    const ItemId build_list[2] = {ItemId::Blink, ItemId::Bottle};
+    const build::BuyStep step = build::NextBuy(lina, build_list);
+    CHECK(step.next_component == ItemId::Blink);
+    CHECK(step.buy_now == ItemId::Blink);
+    CHECK(step.missing.amount == 0);
+    CHECK(step.can_purchase);
+    CHECK(!step.in_shop_range); // (0,0): no shop entity, far from bases
+  }
+
+  // 5. combo::PlanCombo + CommitCombo (Laguna + LSA, non-lethal).
+  {
+    const CAbility pool[2] = {laguna, lsa};
+    const fn::Option<combo::ComboPlan> plan =
+        combo::PlanCombo(CHero(lina.Id()), axe, pool);
+    CHECK(plan.HasValue());
+    CHECK(plan->n == 2);
+    CHECK_NEAR(plan->total_dealt.value, 510.0f, 2.0f); // 375 + 135
+    CHECK(!plan->kills);                               // 510 < 700
+    CHECK(combo::CommitCombo(lina, *plan));
+  }
+
+  std::printf("[Suite 13] PASSED\n");
+  return true;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -3503,6 +3679,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite10(host, api);
   ok = ok && RunSuite11(host, api);
   ok = ok && RunSuite12(host, api);
+  ok = ok && RunSuite13(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);
