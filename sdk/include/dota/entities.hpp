@@ -440,16 +440,12 @@ public:
                                bool omit_illusions = true,
                                bool omit_dormant = true) const noexcept;
   // Value variants (defined in dota/query.hpp): fully caller-owned.
-  UnitStream<CHero, 64>
-  GetHeroesInRadiusStream(float radius,
-                          Enum::TeamType type = Enum::TeamType::Enemy,
-                          bool omit_illusions = true,
-                          bool omit_dormant = true) const noexcept;
-  UnitStream<CHero, 64>
-  GetHeroesInRadiusStream(Distance radius,
-                          Enum::TeamType type = Enum::TeamType::Enemy,
-                          bool omit_illusions = true,
-                          bool omit_dormant = true) const noexcept;
+  UnitStream<CHero, 64> GetHeroesInRadiusStream(
+      float radius, Enum::TeamType type = Enum::TeamType::Enemy,
+      bool omit_illusions = true, bool omit_dormant = true) const noexcept;
+  UnitStream<CHero, 64> GetHeroesInRadiusStream(
+      Distance radius, Enum::TeamType type = Enum::TeamType::Enemy,
+      bool omit_illusions = true, bool omit_dormant = true) const noexcept;
   [[deprecated("Use GetHeroesInRadiusInto(out, ...) or "
                "GetHeroesInRadiusStream(...): shared static buffer is racy "
                "under fn::par")]]
@@ -781,6 +777,19 @@ public:
                      Distance buffer = Distance{250.0f}) const noexcept;
   DamagePacket DealtTo(const CNPC &caster, const CNPC &target) const noexcept;
   bool WillKill(const CNPC &caster, const CNPC &target) const noexcept;
+  // ---- Human-friendly thin aliases over the above (no new ABI) ----
+  Mana Cost() const noexcept { return Mana{GetManaCost()}; }
+  Duration CooldownRemaining() const noexcept {
+    return Duration{GetCooldown()};
+  }
+  Distance Range() const noexcept { return Distance{GetCastRange()}; }
+  // Typed readiness verdict over Judge/JudgeOn (owner = caster overloads).
+  // Defined out-of-line below (needs complete CNPC).
+  CastError CheckCast(const CNPC &caster, const CNPC &target) const noexcept;
+  CastError CheckCast(const CNPC &target) const noexcept;
+  fn::Result<bool, CastError> CanCast(const CNPC &caster,
+                                      const CNPC &target) const noexcept;
+  fn::Result<bool, CastError> CanCast(const CNPC &target) const noexcept;
   float Special(SpecialKey key, int32_t lvl = -1) const noexcept {
     return (h_.IsValid() && detail::g_Api &&
             detail::g_Api->Data_EvalAbilitySpecial)
@@ -1015,6 +1024,75 @@ public:
     return detail::g_Api ? detail::g_Api->Item_IsItemEnabled(h_) : false;
   }
 
+  // ---- Human-friendly shop/localization aliases (no new ABI) ----
+  // One-call alias of ItemCost() for symmetry with CAbility::Cost().
+  Gold Cost() const noexcept { return ItemCost(); }
+  // Localized display name (Localizer_FindItemName), falling back to the
+  // internal name (e.g. "item_blink"). None when the handle is invalid or
+  // neither source has a name.
+  fn::Option<std::string_view> Name() const noexcept {
+    if (!h_.IsValid())
+      return {};
+    if (detail::g_Api && detail::g_Api->Localizer_FindItemName) {
+      std::string_view loc = detail::g_Api->Localizer_FindItemName(NameHash());
+      if (!loc.empty())
+        return loc;
+    }
+    std::string_view internal = GetName();
+    if (!internal.empty())
+      return internal;
+    return {};
+  }
+  // Localized tooltip description via the conventional
+  // "DOTA_Tooltip_ability_<internal>_Description" token (verified against the
+  // shipped VPK table for items, e.g. item_blink -> 0x7cbb2620; capitalized
+  // "DOTA_Tooltip_Ability_..." tried as a second prefix). None when neither
+  // token resolves or the host only has a "#token_0x..." missing-entry
+  // placeholder.
+  fn::Option<std::string_view> Description() const noexcept {
+    if (!h_.IsValid() || !detail::g_Api || !detail::g_Api->Localizer_FindToken)
+      return {};
+    std::string_view internal = GetName();
+    if (internal.empty() || internal.size() > 96)
+      return {};
+    char buf[160]{};
+    size_t len = 0;
+    auto append = [&](std::string_view s) noexcept {
+      if (s.size() > sizeof(buf) - len)
+        return false;
+      for (size_t i = 0; i < s.size(); ++i)
+        buf[len++] = s[i];
+      return true;
+    };
+    auto try_token =
+        [&](std::string_view prefix) noexcept -> fn::Option<std::string_view> {
+      len = 0;
+      if (!append(prefix))
+        return {};
+      if (!append(internal))
+        return {};
+      if (!append("_Description"))
+        return {};
+      buf[len] = '\0';
+      std::string_view loc =
+          detail::g_Api->Localizer_FindToken(Hash(std::string_view(buf, len)));
+      if (loc.empty())
+        return {};
+      // Host placeholder for "no entry" (mock + live share the helper).
+      constexpr std::string_view kMissing = "#token_0x";
+      if (loc.size() >= kMissing.size() &&
+          loc.substr(0, kMissing.size()) == kMissing)
+        return {};
+      return loc;
+    };
+    if (auto d = try_token("DOTA_Tooltip_ability_"); d.HasValue())
+      return d;
+    return try_token("DOTA_Tooltip_Ability_");
+  }
+  // UNVERIFIED: no ABI source exposes icon-atlas ids, so this always
+  // returns None. Kept as a typed placeholder so call sites do not invent
+  // their own icon-id plumbing.
+  fn::Option<Hash32> IconId() const noexcept { return {}; }
   void Sell() const noexcept {
     SubmitItemOrder(OrderType::SellItem, {}, {}, false, 0);
   }
@@ -1446,8 +1524,7 @@ public:
   std::span<const CModifier> Modifiers() const noexcept {
     // legacy: shared static buffer, kept for source compatibility only.
     DOTA_SCRATCH_TLS std::array<CModifier, 64> s_buf{};
-    size_t n =
-        ModifiersInto(std::span<CModifier>(s_buf.data(), s_buf.size()));
+    size_t n = ModifiersInto(std::span<CModifier>(s_buf.data(), s_buf.size()));
     return {s_buf.data(), n};
   }
 
@@ -2232,6 +2309,69 @@ public:
       return;
     TrainAbility(ab, queue);
   }
+  // ---- Human-friendly hero shortcuts (no new ABI) ----
+  // Level 10..25 talent pair for one tier. Valid levels: 10/15/20/25.
+  struct TalentBranch {
+    AbilityId left{};
+    AbilityId right{};
+  };
+  // Talents() (level 10..25 static choices) already exists; this picks one
+  // tier. None for invalid levels or short DB rows.
+  fn::Option<TalentBranch> TalentAt(int32_t level) const noexcept {
+    if (level < 10 || level > 25 || ((level - 10) % 5) != 0)
+      return {};
+    const size_t tier = static_cast<size_t>(level - 10) / 5;
+    std::span<const AbilityId> list = Talents();
+    if (list.size() < tier * 2 + 2)
+      return {};
+    return TalentBranch{list[tier * 2], list[tier * 2 + 1]};
+  }
+  // Ultimate ability: DB-marked is_ultimate first (preferring a learned one,
+  // tie-broken by higher ability slot), falling back to the highest-slot
+  // learned ability when no DB row is marked (documented heuristic for
+  // custom modes). Invalid when the hero has no abilities at all.
+  CAbility Ultimate() const noexcept {
+    if (!h_.IsValid())
+      return {};
+    CAbility buf[64]{};
+    const size_t n = AbilitiesInto(std::span<CAbility>(buf, 64));
+    auto slot_of = [](const CAbility &ab) noexcept -> int32_t {
+      if (const auto *snap = ab.Snapshot())
+        return static_cast<int32_t>(snap->slot);
+      return -1;
+    };
+    CAbility best{};
+    int32_t best_slot = -2;
+    bool best_learned = false;
+    for (size_t i = 0; i < n; ++i) {
+      if (!buf[i])
+        continue;
+      const auto *spec =
+          db::FindAbility(static_cast<AbilityId>(buf[i].NameHash()));
+      if (spec == nullptr || !spec->is_ultimate)
+        continue;
+      const bool learned = buf[i].IsLearned();
+      const int32_t slot = slot_of(buf[i]);
+      if (!best || (learned && !best_learned) ||
+          (learned == best_learned && slot > best_slot)) {
+        best = buf[i];
+        best_slot = slot;
+        best_learned = learned;
+      }
+    }
+    if (best)
+      return best;
+    for (size_t i = 0; i < n; ++i) {
+      if (!buf[i] || !buf[i].IsLearned())
+        continue;
+      const int32_t slot = slot_of(buf[i]);
+      if (!best || slot > best_slot) {
+        best = buf[i];
+        best_slot = slot;
+      }
+    }
+    return best;
+  }
 };
 
 inline CAbility CModifier::GetAbility() const noexcept {
@@ -2302,10 +2442,10 @@ inline bool CAbility::CastSmart(const CNPC &target,
   return true;
 }
 
-inline size_t
-CEntity::GetHeroesInRadiusInto(std::span<CHero> out, float radius,
-                               Enum::TeamType type, bool omit_illusions,
-                               bool omit_dormant) const noexcept {
+inline size_t CEntity::GetHeroesInRadiusInto(std::span<CHero> out, float radius,
+                                             Enum::TeamType type,
+                                             bool omit_illusions,
+                                             bool omit_dormant) const noexcept {
   if (!detail::g_Api || !detail::g_Api->Heroes_InRadius || out.empty())
     return 0;
   Handle raw_buf[64]{};
@@ -2321,10 +2461,11 @@ CEntity::GetHeroesInRadiusInto(std::span<CHero> out, float radius,
   return n;
 }
 
-inline size_t
-CEntity::GetHeroesInRadiusInto(std::span<CHero> out, Distance radius,
-                               Enum::TeamType type, bool omit_illusions,
-                               bool omit_dormant) const noexcept {
+inline size_t CEntity::GetHeroesInRadiusInto(std::span<CHero> out,
+                                             Distance radius,
+                                             Enum::TeamType type,
+                                             bool omit_illusions,
+                                             bool omit_dormant) const noexcept {
   return GetHeroesInRadiusInto(out, radius.units, type, omit_illusions,
                                omit_dormant);
 }
@@ -2512,6 +2653,28 @@ inline bool CAbility::WillKill(const CNPC &caster,
     return false;
   return DealtTo(caster, target).dealt.value + 0.5f >=
          static_cast<float>(target.GetHealth());
+}
+
+inline CastError CAbility::CheckCast(const CNPC &caster,
+                                     const CNPC &target) const noexcept {
+  return ToCastError(JudgeOn(caster, target).fail);
+}
+
+inline CastError CAbility::CheckCast(const CNPC &target) const noexcept {
+  return CheckCast(GetOwnerNPC(), target);
+}
+
+inline fn::Result<bool, CastError>
+CAbility::CanCast(const CNPC &caster, const CNPC &target) const noexcept {
+  const CastError err = CheckCast(caster, target);
+  if (err == CastError::Ready)
+    return fn::Ok(true);
+  return fn::Err(err);
+}
+
+inline fn::Result<bool, CastError>
+CAbility::CanCast(const CNPC &target) const noexcept {
+  return CanCast(GetOwnerNPC(), target);
 }
 
 class Storage {

@@ -38,6 +38,41 @@ struct DamageReport {
   constexpr bool operator==(const DamageReport &) const noexcept = default;
 };
 
+// Input view for one damage event. Complements DamageReport (which stays the
+// evaluated output): fill an instance from an attacker/victim pair plus an
+// optional ability, then run EvalDamageInstance. `flags` carries
+// caller-visible traits (e.g. db::AbilitySpec::pierces_immunity, echoed by
+// MakeDamageInstance); EvalDamageInstance honors PiercesImmunity in the
+// magic-immunity gate and otherwise uses the established CNPC::ApplyDamage
+// math — no new damage formulas, no new ABI.
+struct DamageInstance {
+  Damage amount{};
+  Enum::DamageType type = Enum::DamageType::Magical;
+  DamageFlags flags = DamageFlags::None;
+  CNPC attacker{};
+  CNPC victim{};
+  CAbility ability{};
+
+  constexpr bool operator==(const DamageInstance &) const noexcept = default;
+};
+
+// Build an instance from a live ability (amount/type from the spell's
+// RawSpellDamage/DamageTypeOf). Flags stay caller-provided (default None);
+// the ability path below re-derives spell-immunity piercing from the DB spec
+// exactly like EvalDamage does.
+inline DamageInstance MakeDamageInstance(CNPC attacker, CAbility ability,
+                                         CNPC victim) noexcept {
+  DamageInstance in{};
+  in.attacker = attacker;
+  in.victim = victim;
+  in.ability = ability;
+  if (!ability)
+    return in;
+  in.amount = ability.RawSpellDamage();
+  in.type = ability.DamageTypeOf();
+  return in;
+}
+
 inline DamageReport EvalDamage(CNPC src, CAbility spell, CNPC dst) noexcept {
   DamageReport rep{};
   if (!src || !spell || !dst) {
@@ -163,6 +198,46 @@ inline Duration TimeToKill(CNPC src, CNPC dst,
   const float interval = src.SecondsPerAttack().seconds;
   return Duration{cast_time + src.AttackPoint().seconds +
                   interval * static_cast<float>(hits - 1)};
+}
+
+// Evaluate one DamageInstance without duplicating DamageReport: ability-backed
+// instances delegate to EvalDamage; ability-less instances run the same gates
+// (invulnerable / magic-immune, the latter bypassed only by the caller's
+// DamageFlags::BypassesInvulnerability trait) and the same CNPC::ApplyDamage
+// math. `ttk` is the {-1} single-cast sentinel (no cast point is known here).
+inline DamageReport EvalDamageInstance(const DamageInstance &in) noexcept {
+  DamageReport rep{};
+  if (!in.attacker || !in.victim)
+    return rep;
+  if (in.ability)
+    return EvalDamage(in.attacker, in.ability, in.victim);
+  rep.type = in.type;
+  const bool bypasses =
+      HasDamageFlag(in.flags, DamageFlags::BypassesInvulnerability);
+  if (!in.victim.IsAlive() || in.victim.IsUnkillable() ||
+      (in.victim.IsInvulnerable() && !bypasses)) {
+    rep.blocked_by_immunity = true;
+    return rep;
+  }
+  if (rep.type == Enum::DamageType::Magical && in.victim.IsMagicImmune() &&
+      !bypasses) {
+    rep.blocked_by_immunity = true;
+    return rep;
+  }
+  if (!(in.amount.value > 0.0f))
+    return rep;
+  rep.raw = in.amount;
+  const DamagePacket pkt =
+      in.attacker.ApplyDamage(in.victim, in.amount, in.type);
+  rep.dealt = pkt.dealt;
+  const int32_t hp = in.victim.GetHealth();
+  const float rest = static_cast<float>(hp) - pkt.dealt.value;
+  rep.hp_after = Health{rest > 0.0f ? static_cast<int32_t>(rest) : 0};
+  rep.blocked_by_barrier = in.victim.GetBarrier(in.type) > 0.0f &&
+                           pkt.dealt.value < pkt.amplified.value;
+  rep.valid = true;
+  rep.ttk = Duration{-1.0f};
+  return rep;
 }
 
 } // namespace dota::damage

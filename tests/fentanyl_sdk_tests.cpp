@@ -5166,6 +5166,384 @@ bool RunSuite20(const HostBindings &host,
   return true;
 }
 
+bool RunSuite25(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 25] Human-friendly match API (human::, ArrayView, "
+              "CanCast, Ultimate)...\n");
+  (void)api;
+
+  // fn::ArrayView: empty default, indexing, iteration, span interop.
+  {
+    fn::ArrayView<int> empty;
+    CHECK(empty.empty() && empty.size() == 0 && empty.data() == nullptr);
+    CHECK(empty.begin() == empty.end());
+    CHECK(empty == fn::ArrayView<int>());
+    int vals[4] = {3, 1, 4, 1};
+    fn::ArrayView<int> v(vals, 4);
+    CHECK(!v.empty() && v.size() == 4);
+    CHECK(v[0] == 3 && v[2] == 4 && v.front() == 3 && v.back() == 1);
+    CHECK(static_cast<bool>(v));
+    int sum = 0;
+    for (int x : v)
+      sum += x;
+    CHECK(sum == 9);
+    std::span<const int> sp = v;
+    CHECK(sp.size() == 4 && sp[1] == 1);
+    CHECK(v.span().size() == 4);
+    CHECK(v.first(2).size() == 2 && v.first(2)[1] == 1);
+    CHECK(v.first(99).size() == 4);
+    CHECK(v == v);
+    int same[4] = {3, 1, 4, 1};
+    CHECK(!(v == fn::ArrayView<int>(same, 4)));
+  }
+
+  host.MockReset();
+  const float game_time = 600.0f;
+  const float dota_time = 570.0f;
+  host.MockSetTime(game_time, dota_time,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo lina_info{};
+  lina_info.kind = EntityKind::Hero;
+  lina_info.team = Team::Radiant;
+  lina_info.is_alive = true;
+  lina_info.is_dormant = false;
+  lina_info.pos = {0.0f, 0.0f, 128.0f};
+  lina_info.hp = 1000.0f;
+  lina_info.max_hp = 1000.0f;
+  lina_info.mana = 600.0f;
+  lina_info.max_mana = 700.0f;
+  lina_info.armor = 4.0f;
+  lina_info.magic_resist = 0.25f;
+  lina_info.move_speed = 300.0f;
+  lina_info.attack_range = 670;
+  lina_info.level = 6;
+  const uint64_t lina_raw = host.MockSpawnUnit(&lina_info, "npc_dota_hero_lina",
+                                               "C_DOTA_BaseNPC_Hero", true);
+  CHero lina(Handle{lina_raw});
+
+  ActionInfo laguna_info{};
+  laguna_info.slot = 3;
+  laguna_info.level = 1;
+  laguna_info.is_learned = true;
+  laguna_info.is_ready = true;
+  laguna_info.mana_cost = 250.0f;
+  laguna_info.cast_range = 600.0f;
+  laguna_info.cast_point = 0.45f;
+  laguna_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  const uint64_t laguna_raw =
+      host.MockAddAction(lina_raw, &laguna_info, "lina_laguna_blade", 0, 0);
+  host.MockSetSpecialValue(laguna_raw,
+                           static_cast<uint32_t>(SpecialKey::Damage), 500.0f);
+  CAbility laguna(Handle{laguna_raw});
+
+  ActionInfo slave_info{};
+  slave_info.slot = 0;
+  slave_info.level = 0;
+  slave_info.is_learned = false;
+  slave_info.is_ready = false;
+  slave_info.mana_cost = 100.0f;
+  slave_info.cast_range = 700.0f;
+  slave_info.cast_point = 0.4f;
+  slave_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  host.MockAddAction(lina_raw, &slave_info, "lina_dragon_slave", 0, 0);
+
+  ActionInfo blink_info{};
+  blink_info.slot = 0;
+  blink_info.level = 1;
+  blink_info.is_learned = true;
+  blink_info.is_ready = true;
+  blink_info.mana_cost = 0.0f;
+  blink_info.cast_range = 1200.0f;
+  blink_info.behavior =
+      Enum::AbilityBehavior::Item | Enum::AbilityBehavior::Point;
+  const uint64_t blink_raw =
+      host.MockAddAction(lina_raw, &blink_info, "item_blink", 0, 2250);
+  CItem blink(Handle{blink_raw});
+
+  HeroInfo axe_info{};
+  axe_info.kind = EntityKind::Hero;
+  axe_info.team = Team::Dire;
+  axe_info.is_alive = true;
+  axe_info.is_dormant = false;
+  axe_info.pos = {420.0f, 0.0f, 128.0f};
+  axe_info.hp = 700.0f;
+  axe_info.max_hp = 1000.0f;
+  axe_info.armor = 2.0f;
+  axe_info.magic_resist = 0.25f;
+  axe_info.move_speed = 310.0f;
+  axe_info.attack_range = 150;
+  axe_info.level = 6;
+  const uint64_t axe_raw = host.MockSpawnUnit(&axe_info, "npc_dota_hero_axe",
+                                              "C_DOTA_BaseNPC_Hero", false);
+  CNPC axe(Handle{axe_raw});
+
+  PlayerEconomyAbi econ{};
+  econ.player_id = 0;
+  econ.team = Enum::TeamNum::Radiant;
+  econ.hero = Handle{lina_raw};
+  econ.reliable_gold = 1200;
+  econ.unreliable_gold = 1500;
+  econ.total_gold = 2700;
+  econ.net_worth = 4500;
+  econ.kills = 5;
+  econ.deaths = 1;
+  econ.assists = 6;
+  econ.last_hits = 25;
+  econ.denies = 4;
+  econ.gpm = 450.0f;
+  econ.xpm = 520.0f;
+  econ.buyback_cost = 1200;
+  econ.buyback_cooldown = 0.0f;
+  econ.can_buyback = true;
+  host.MockSetPlayerEconomy(&econ);
+
+  PlayerEconomyAbi de{};
+  de.player_id = 5;
+  de.team = Enum::TeamNum::Dire;
+  de.hero = Handle{axe_raw};
+  de.total_gold = 1800;
+  de.net_worth = 3200;
+  de.kills = 7;
+  de.deaths = 2;
+  de.assists = 3;
+  host.MockSetPlayerEconomy(&de);
+
+  // Match: id/time/state/sides/day + rune timers without a visible rune.
+  {
+    CHECK(human::Match::Id() == dota::GameRules::MatchId());
+    CHECK_NEAR(human::Match::Time().seconds, game_time, 1e-3f);
+    CHECK(human::Match::State() == Enum::GameState::GameInProgress);
+    CHECK(human::Match::Radiant().IsRadiant());
+    CHECK(!human::Match::Radiant().IsDire());
+    CHECK(human::Match::Dire().IsDire());
+    CHECK(human::Match::OfTeam(Enum::TeamNum::None).IsValid() == false);
+    CHECK(human::Match::IsDay());
+    auto early = human::Match::NextRune();
+    CHECK(early.HasValue() && early->in.seconds > 0.0f);
+  }
+
+  // Team: fallback scoreboard aggregation + player views.
+  {
+    const human::Team radiant(Enum::TeamNum::Radiant);
+    const human::Team dire(Enum::TeamNum::Dire);
+    CHECK(radiant.IsValid() && radiant.IsRadiant());
+    CHECK(dire.IsDire());
+    CHECK(radiant.Score() == 5 && radiant.HeroKills() == 5);
+    CHECK(dire.Score() == 7 && dire.HeroKills() == 7);
+    CHECK(radiant.TowerKills() == 0 && radiant.BarracksKills() == 0);
+    CHECK(!human::Team::FromHandle(Handle{}).IsValid());
+
+    dota::CPlayer buf[8]{};
+    const size_t n = radiant.PlayersInto(std::span<dota::CPlayer>(buf, 8));
+    CHECK(n == 1 && buf[0].PlayerID() == 0 && buf[0].Kills() == 5);
+    auto owned = radiant.PlayersValue();
+    CHECK(owned.Size() == 1 && owned[0].PlayerID() == 0);
+    dota::CPlayer vbuf[8]{};
+    auto view = radiant.Players(std::span<dota::CPlayer>(vbuf, 8));
+    CHECK(view.size() == 1 && view[0].Kills() == 5);
+    int kills = 0;
+    for (const dota::CPlayer &p : view)
+      kills += p.Kills();
+    CHECK(kills == 5);
+    const human::Team none(Enum::TeamNum::None);
+    CHECK(!none.IsValid() && none.Score() == 0);
+    CHECK(none.PlayersInto(std::span<dota::CPlayer>(buf, 8)) == 0);
+  }
+
+  // Player: KDA/gold/hero/team/respawn/buyback over CPlayer.
+  {
+    human::Player pl(dota::Players::ById(0));
+    CHECK(pl.IsValid() && static_cast<bool>(pl));
+    CHECK(pl.PlayerID() == 0);
+    CHECK(pl.Kills() == 5 && pl.Deaths() == 1 && pl.Assists() == 6);
+    CHECK(pl.Gold() == 2700_gold);
+    CHECK(pl.ReliableGold() == 1200_gold);
+    CHECK(pl.UnreliableGold() == 1500_gold);
+    CHECK(pl.NetWorth() == 4500_gold);
+    CHECK_NEAR(pl.GPM(), 450.0f, 1e-3f);
+    CHECK_NEAR(pl.XPM(), 520.0f, 1e-3f);
+    CHECK(pl.LastHits() == 25 && pl.Denies() == 4);
+    CHECK(pl.Hero().Id() == lina.Id());
+    CHECK(pl.Team().IsRadiant());
+    CHECK(pl.RespawnRemaining().seconds == 0.0f);
+    CHECK(pl.BuybackCost() == 1200_gold);
+    CHECK(pl.BuybackCooldown().seconds == 0.0f);
+    CHECK(pl.CanBuyback());
+    human::Player local = human::Player::Local();
+    CHECK(local.IsValid() && local.Hero().Id() == lina.Id());
+    CHECK(human::Player::OfHero(lina).PlayerID() == 0);
+    CHECK(!human::Player().IsValid());
+  }
+
+  // CHero::Ultimate / TalentAt.
+  {
+    CAbility ult = lina.Ultimate();
+    CHECK(static_cast<bool>(ult) && ult.Id() == laguna.Id());
+    CHero axe_hero(Handle{axe_raw});
+    CHECK(!static_cast<bool>(axe_hero.Ultimate()));
+    auto t15 = lina.TalentAt(15);
+    CHECK(t15.HasValue() && t15->left != AbilityId{} &&
+          t15->right != AbilityId{});
+    CHECK(!lina.TalentAt(9).HasValue());
+    CHECK(!lina.TalentAt(12).HasValue());
+    CHECK(!lina.TalentAt(30).HasValue());
+    CHECK(!lina.TalentAt(-1).HasValue());
+  }
+
+  // CAbility thin aliases + typed CanCast matrix.
+  {
+    CHECK_NEAR(laguna.Cost().value, 250.0f, 1e-3f);
+    CHECK(laguna.CooldownRemaining().seconds == 0.0f);
+    CHECK_NEAR(laguna.Range().units, 600.0f, 1e-3f);
+    CHECK(laguna.CheckCast(lina, axe) == CastError::Ready);
+    auto ok = laguna.CanCast(lina, axe);
+    CHECK(ok.IsOk() && ok.Value());
+    auto ok_owner = laguna.CanCast(axe);
+    CHECK(ok_owner.IsOk());
+
+    host.MockSetActionCooldown(laguna_raw, 5.0f, 70.0f);
+    CHECK(laguna.CheckCast(lina, axe) == CastError::OnCooldown);
+    auto cd = laguna.CanCast(lina, axe);
+    CHECK(cd.IsErr() && cd.Error() == CastError::OnCooldown);
+    host.MockSetActionCooldown(laguna_raw, 0.0f, 70.0f);
+
+    lina_info.mana = 100.0f;
+    host.MockUpdateUnit(lina_raw, &lina_info);
+    CHECK(laguna.CheckCast(lina, axe) == CastError::NoMana);
+    CHECK(laguna.CanCast(lina, axe).Error() == CastError::NoMana);
+    lina_info.mana = 600.0f;
+    host.MockUpdateUnit(lina_raw, &lina_info);
+
+    axe_info.pos = {5000.0f, 0.0f, 128.0f};
+    host.MockUpdateUnit(axe_raw, &axe_info);
+    CHECK(laguna.CheckCast(lina, axe) == CastError::OutOfRange);
+    axe_info.pos = {420.0f, 0.0f, 128.0f};
+    host.MockUpdateUnit(axe_raw, &axe_info);
+
+    lina_info.states = UnitState::Stunned;
+    host.MockUpdateUnit(lina_raw, &lina_info);
+    CHECK(laguna.CheckCast(lina, axe) == CastError::Stunned);
+    lina_info.states = UnitState::None;
+    host.MockUpdateUnit(lina_raw, &lina_info);
+
+    axe_info.states = UnitState::MagicImmune;
+    host.MockUpdateUnit(axe_raw, &axe_info);
+    CHECK(laguna.CheckCast(lina, axe) == CastError::Immune);
+    axe_info.states = UnitState::None;
+    host.MockUpdateUnit(axe_raw, &axe_info);
+
+    auto slave = lina.FindAbility([](const CAbility &a) noexcept {
+      return a.GetName() == "lina_dragon_slave";
+    });
+    CHECK(slave.HasValue());
+    CHECK(slave->CheckCast(lina, axe) == CastError::NotLearned);
+
+    HeroInfo dead_info{};
+    dead_info.kind = EntityKind::Hero;
+    dead_info.team = Team::Dire;
+    dead_info.is_alive = false;
+    dead_info.is_dormant = false;
+    dead_info.pos = {420.0f, 0.0f, 128.0f};
+    dead_info.hp = 0.0f;
+    dead_info.max_hp = 1000.0f;
+    const uint64_t dead_raw = host.MockSpawnUnit(
+        &dead_info, "npc_dota_hero_pudge", "C_DOTA_BaseNPC_Hero", false);
+    CNPC dead(Handle{dead_raw});
+    CHECK(laguna.CheckCast(lina, dead) == CastError::InvalidTarget);
+
+    CHECK(laguna.CheckCast(lina, axe) == CastError::Ready);
+  }
+
+  // CItem: localized name/description + cost; IconId has no ABI source.
+  {
+    auto nm = blink.Name();
+    CHECK(nm.HasValue());
+    CHECK(ContainsCi(*nm, "blink"));
+    CHECK(blink.Cost() == 2250_gold);
+    auto ds = blink.Description();
+    CHECK(ds.HasValue());
+    CHECK(ContainsCi(*ds, "blink"));
+    CHECK(!blink.IconId().HasValue());
+    CHECK(!CItem{}.Name().HasValue());
+    CHECK(!CItem{}.Description().HasValue());
+  }
+
+  // DamageInstance: ability-backed delegates to EvalDamage; raw path uses
+  // ApplyDamage math with the BypassesInvulnerability gate.
+  {
+    auto inst = damage::MakeDamageInstance(lina, laguna, axe);
+    CHECK(inst.amount.value > 0.0f);
+    CHECK(inst.type == Enum::DamageType::Magical);
+    CHECK(inst.attacker.Id() == lina.Id());
+    CHECK(inst.victim.Id() == axe.Id());
+    CHECK(inst.ability.Id() == laguna.Id());
+    const damage::DamageReport rep = damage::EvalDamageInstance(inst);
+    CHECK(rep.valid && rep.dealt.value > 0.0f);
+
+    damage::DamageInstance raw{dota::Damage{100.0f},
+                               Enum::DamageType::Physical,
+                               dota::DamageFlags::None,
+                               lina,
+                               axe,
+                               CAbility{}};
+    const damage::DamageReport rrep = damage::EvalDamageInstance(raw);
+    CHECK(rrep.valid && rrep.dealt.value > 80.0f && rrep.dealt.value < 100.0f);
+
+    axe_info.states = UnitState::Invulnerable;
+    host.MockUpdateUnit(axe_raw, &axe_info);
+    const damage::DamageReport blocked = damage::EvalDamageInstance(raw);
+    CHECK(!blocked.valid && blocked.blocked_by_immunity);
+    damage::DamageInstance bypass = raw;
+    bypass.flags = dota::DamageFlags::BypassesInvulnerability;
+    const damage::DamageReport through = damage::EvalDamageInstance(bypass);
+    CHECK(through.valid);
+    axe_info.states = UnitState::None;
+    host.MockUpdateUnit(axe_raw, &axe_info);
+
+    damage::DamageInstance empty{};
+    CHECK(!damage::EvalDamageInstance(empty).valid);
+  }
+
+  // Camera smoke + mock round-trip; GameRules/Objective thin checks.
+  {
+    human::Camera::SetDistance(1200.0f);
+    CHECK_NEAR(human::Camera::Distance(), 1200.0f, 1e-3f);
+    human::Camera::SetDistance(1300_u);
+    CHECK_NEAR(human::Camera::Distance(), 1300.0f, 1e-3f);
+    (void)human::Camera::Position();
+    (void)human::Camera::Angles();
+    CHECK(human::GameRules::IsDay());
+    CHECK(human::GameRules::State() == Enum::GameState::GameInProgress);
+    CHECK(human::GameRules::FrameTime().seconds > 0.0f);
+    CHECK_NEAR(human::GameRules::Time().seconds, game_time, 1e-3f);
+    (void)human::GameRules::Mode();
+    (void)human::GameRules::IsPaused();
+    (void)human::GameRules::MatchId();
+  }
+
+  // Visible rune wins over timers; Objective mirrors Match::NextRune.
+  {
+    RuneInfoAbi rune{};
+    rune.type = Enum::RuneType::Bounty;
+    rune.pos = {180.0f, -30.0f, 128.0f};
+    rune.spawn_time = game_time - 5.0f;
+    host.MockAddRune(&rune);
+    auto nxt = human::Match::NextRune();
+    CHECK(nxt.HasValue());
+    CHECK(nxt->in.seconds == 0.0f);
+    CHECK_NEAR(nxt->pos.x, 180.0f, 1e-3f);
+    CHECK_NEAR(nxt->pos.y, -30.0f, 1e-3f);
+    auto obj = human::Objective::Next();
+    CHECK(obj.HasValue() && obj->in.seconds == 0.0f);
+    CHECK(human::Objective::TimeUntil().seconds == 0.0f);
+    CHECK(human::Objective::RoshanAlive());
+  }
+
+  std::printf("[Suite 25] PASSED\n");
+  return true;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -5222,6 +5600,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite18(host, api, paths.test_dll);
   ok = ok && RunSuite19(host, api);
   ok = ok && RunSuite20(host, api);
+  ok = ok && RunSuite25(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);
