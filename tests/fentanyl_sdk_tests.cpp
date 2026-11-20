@@ -4801,6 +4801,212 @@ bool RunSuite17(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE 27: Typed event payload views ====================
+// Covers dota::events::payload Views for kill/purchase/rune/last_hit/hurt:
+// typed getters, absent keys -> None, string hashes, Valid/Entity,
+// compile-time key constants, GameEventView::As and events::From adapters.
+// Suites 1-24 are untouched.
+
+bool RunSuite27(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 27] Typed game-event payload views (top-40)...\n");
+  CHECK(api->Events_PostGameEx != nullptr);
+  CHECK(api->Events_CopyGameEx != nullptr);
+  host.MockReset();
+
+  // 0. Compile-time key constants match the generated key enum.
+  static_assert(events::payload::DotaPlayerKill::kEvent ==
+                events::GameEventId::DotaPlayerKill);
+  static_assert(events::payload::DotaPlayerKill::kVictimUserid ==
+                events::GameEventKey::VictimUserid);
+  static_assert(events::payload::DotaPlayerKill::kBounty ==
+                events::GameEventKey::Bounty);
+  static_assert(events::payload::DotaItemPurchased::kItemname ==
+                events::GameEventKey::Itemname);
+  static_assert(events::payload::DotaRunePickup::kRune ==
+                events::GameEventKey::Rune);
+  static_assert(events::payload::LastHit::kTowerKill ==
+                events::GameEventKey::TowerKill);
+  static_assert(events::payload::EntityHurt::kDamage ==
+                events::GameEventKey::Damage);
+
+  // 1. Post kill/purchase/rune/last_hit/hurt events with partial key sets.
+  GameEventExAbi kill{};
+  kill.name = static_cast<Hash32>(events::GameEventId::DotaPlayerKill);
+  kill.entity = Handle{0xBEEFULL};
+  kill.value_count = 4;
+  kill.values[0].key_hash =
+      static_cast<uint32_t>(events::GameEventKey::VictimUserid);
+  kill.values[0].type = static_cast<uint8_t>(events::GameEventKeyType::Short);
+  kill.values[0].i = 3;
+  kill.values[1].key_hash =
+      static_cast<uint32_t>(events::GameEventKey::Killer1Userid);
+  kill.values[1].type = static_cast<uint8_t>(events::GameEventKeyType::Short);
+  kill.values[1].i = 1;
+  kill.values[2].key_hash = static_cast<uint32_t>(events::GameEventKey::Bounty);
+  kill.values[2].type = static_cast<uint8_t>(events::GameEventKeyType::Short);
+  kill.values[2].i = 300;
+  kill.values[3].key_hash =
+      static_cast<uint32_t>(events::GameEventKey::Greevil);
+  kill.values[3].type = static_cast<uint8_t>(events::GameEventKeyType::Short);
+  kill.values[3].i = 0;
+  api->Events_PostGameEx(&kill);
+
+  GameEventExAbi buy{};
+  buy.name = static_cast<Hash32>(events::GameEventId::DotaItemPurchased);
+  buy.entity = Handle{0xB07ULL};
+  buy.value_count = 3;
+  buy.values[0].key_hash =
+      static_cast<uint32_t>(events::GameEventKey::Itemcost);
+  buy.values[0].type = static_cast<uint8_t>(events::GameEventKeyType::Short);
+  buy.values[0].i = 2200;
+  buy.values[1].key_hash =
+      static_cast<uint32_t>(events::GameEventKey::Itemname);
+  buy.values[1].type = static_cast<uint8_t>(events::GameEventKeyType::String);
+  buy.values[1].i = static_cast<int64_t>(Hash("item_blink"));
+  buy.values[2].key_hash =
+      static_cast<uint32_t>(events::GameEventKey::PlayerID);
+  buy.values[2].type = static_cast<uint8_t>(events::GameEventKeyType::Short);
+  buy.values[2].i = 2;
+  api->Events_PostGameEx(&buy);
+
+  GameEventExAbi rune{};
+  rune.name = static_cast<Hash32>(events::GameEventId::DotaRunePickup);
+  rune.entity = Handle{0x2ULL};
+  rune.value_count = 3;
+  rune.values[0].key_hash = static_cast<uint32_t>(events::GameEventKey::Rune);
+  rune.values[0].type = static_cast<uint8_t>(events::GameEventKeyType::Short);
+  rune.values[0].i = 5;
+  rune.values[1].key_hash = static_cast<uint32_t>(events::GameEventKey::Userid);
+  rune.values[1].type = static_cast<uint8_t>(events::GameEventKeyType::Short);
+  rune.values[1].i = 4;
+  rune.values[2].key_hash = static_cast<uint32_t>(events::GameEventKey::Type);
+  rune.values[2].type = static_cast<uint8_t>(events::GameEventKeyType::Short);
+  rune.values[2].i = 0;
+  api->Events_PostGameEx(&rune);
+
+  GameEventExAbi lh{};
+  lh.name = static_cast<Hash32>(events::GameEventId::LastHit);
+  lh.value_count = 2;
+  lh.values[0].key_hash =
+      static_cast<uint32_t>(events::GameEventKey::TowerKill);
+  lh.values[0].type = static_cast<uint8_t>(events::GameEventKeyType::Bool);
+  lh.values[0].i = 1;
+  lh.values[1].key_hash = static_cast<uint32_t>(events::GameEventKey::PlayerID);
+  lh.values[1].type = static_cast<uint8_t>(events::GameEventKeyType::Short);
+  lh.values[1].i = 0;
+  api->Events_PostGameEx(&lh);
+
+  GameEventExAbi hurt{};
+  hurt.name = static_cast<Hash32>(events::GameEventId::EntityHurt);
+  hurt.value_count = 2;
+  hurt.values[0].key_hash = static_cast<uint32_t>(events::GameEventKey::Damage);
+  hurt.values[0].type = static_cast<uint8_t>(events::GameEventKeyType::Float);
+  hurt.values[0].f = 175.5f;
+  hurt.values[1].key_hash =
+      static_cast<uint32_t>(events::GameEventKey::Damagebits);
+  hurt.values[1].type = static_cast<uint8_t>(events::GameEventKeyType::Long);
+  hurt.values[1].i = 2;
+  api->Events_PostGameEx(&hurt);
+
+  // 2. Kill view: int getters, Entity, absent keys -> None.
+  {
+    GameEventExAbi found{};
+    CHECK(
+        dota::events::FindRecent(events::GameEventId::DotaPlayerKill, &found));
+    events::GameEventView base(&found);
+    CHECK(base.Id() == events::GameEventId::DotaPlayerKill);
+    auto kv = events::payload::DotaPlayerKill::View::From(&found);
+    CHECK(kv.Valid());
+    CHECK(kv.Entity().raw == 0xBEEFULL);
+    const auto victim = kv.VictimUserid();
+    CHECK(victim.HasValue() && victim.Value() == 3);
+    const auto k1 = kv.Killer1Userid();
+    CHECK(k1.HasValue() && k1.Value() == 1);
+    const auto bounty = kv.Bounty();
+    CHECK(bounty.HasValue() && bounty.Value() == 300);
+    CHECK(!kv.Killer3Userid().HasValue());
+    CHECK(!kv.Killer5Userid().HasValue());
+
+    // 2b. Adapters: GameEventView::As and events::From.
+    const auto via_as = base.As<events::payload::DotaPlayerKill::View>();
+    CHECK(via_as.Valid());
+    CHECK(via_as.VictimUserid().HasValue() &&
+          via_as.VictimUserid().Value() == 3);
+    const auto via_from =
+        events::From<events::payload::DotaPlayerKill::View>(base);
+    CHECK(via_from.Valid());
+    CHECK(via_from.Bounty().HasValue() && via_from.Bounty().Value() == 300);
+  }
+
+  // 3. Valid() rejects wrong events, null and default views.
+  {
+    GameEventExAbi found_rune{};
+    CHECK(dota::events::FindRecent(events::GameEventId::DotaRunePickup,
+                                   &found_rune));
+    CHECK(!events::payload::DotaPlayerKill::View::From(&found_rune).Valid());
+    CHECK(!events::payload::DotaPlayerKill::View::From(nullptr).Valid());
+    CHECK(!events::payload::DotaPlayerKill::View{}.Valid());
+    CHECK(!events::payload::DotaPlayerKill::View{}.Entity());
+  }
+
+  // 4. Purchase view: string hash + int getters.
+  {
+    GameEventExAbi found{};
+    CHECK(dota::events::FindRecent(events::GameEventId::DotaItemPurchased,
+                                   &found));
+    auto bv = events::payload::DotaItemPurchased::View::From(&found);
+    CHECK(bv.Valid());
+    CHECK(bv.Entity().raw == 0xB07ULL);
+    const auto iname = bv.Itemname();
+    CHECK(iname.HasValue() && iname.Value() == Hash("item_blink"));
+    const auto icost = bv.Itemcost();
+    CHECK(icost.HasValue() && icost.Value() == 2200);
+    const auto pid = bv.PlayerID();
+    CHECK(pid.HasValue() && pid.Value() == 2);
+  }
+
+  // 5. Rune view: short getters.
+  {
+    GameEventExAbi found{};
+    CHECK(
+        dota::events::FindRecent(events::GameEventId::DotaRunePickup, &found));
+    auto rv = events::payload::DotaRunePickup::View::From(&found);
+    CHECK(rv.Valid());
+    CHECK(rv.Rune().HasValue() && rv.Rune().Value() == 5);
+    CHECK(rv.Userid().HasValue() && rv.Userid().Value() == 4);
+    CHECK(rv.Type().HasValue() && rv.Type().Value() == 0);
+    CHECK(!rv.BountyAmount().HasValue());
+  }
+
+  // 6. Bool getter (last_hit) and float getter (entity_hurt).
+  {
+    GameEventExAbi found{};
+    CHECK(dota::events::FindRecent(events::GameEventId::LastHit, &found));
+    auto lv = events::payload::LastHit::View::From(&found);
+    CHECK(lv.Valid());
+    const auto tw = lv.TowerKill();
+    CHECK(tw.HasValue() && tw.Value() == true);
+    CHECK(!lv.FirstBlood().HasValue());
+    CHECK(!lv.HeroKill().HasValue());
+
+    GameEventExAbi found_hurt{};
+    CHECK(
+        dota::events::FindRecent(events::GameEventId::EntityHurt, &found_hurt));
+    auto hv = events::payload::EntityHurt::View::From(&found_hurt);
+    CHECK(hv.Valid());
+    const auto dmg = hv.Damage();
+    CHECK(dmg.HasValue());
+    CHECK_NEAR(dmg.Value(), 175.5f, 1e-4f);
+    const auto bits = hv.Damagebits();
+    CHECK(bits.HasValue() && bits.Value() == 2);
+    CHECK(!hv.EntindexAttacker().HasValue());
+  }
+
+  std::printf("[Suite 27] PASSED\n");
+  return true;
+}
+
 void ImGuiSuite18ButtonCb(void *ctx) { ++*static_cast<int *>(ctx); }
 
 bool RunSuite19(const HostBindings &host,
@@ -5895,6 +6101,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite15(host, api);
   ok = ok && RunSuite16(host, api);
   ok = ok && RunSuite17(host, api);
+  ok = ok && RunSuite27(host, api);
   ok = ok && RunSuite18(host, api, paths.test_dll);
   ok = ok && RunSuite19(host, api);
   ok = ok && RunSuite20(host, api);
