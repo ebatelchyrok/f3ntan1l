@@ -2,6 +2,7 @@
 
 #include "dota/detail/spaces_types.hpp"
 #include "dota/generated/omni_enums.hpp"
+#include "dota/ui_types.hpp"
 
 #include <array>
 #include <cmath>

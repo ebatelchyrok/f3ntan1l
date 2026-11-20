@@ -687,4 +687,55 @@
   X(size_t, Events_CopyGameEx, (dota::GameEventExAbi * out, size_t max_count)) \
   X(size_t, Events_CopyGesture, (dota::GestureEvent * out, size_t max_count))  \
   X(size_t, Events_CopySpawned, (dota::Handle * out, size_t max_count))        \
-  X(size_t, Events_CopyDying, (dota::Handle * out, size_t max_count))
+  X(size_t, Events_CopyDying, (dota::Handle * out, size_t max_count))          \
+  X(bool, Ui_BeginWindow,                                                      \
+    (std::string_view label, bool *p_open, uint32_t flags))                    \
+  X(void, Ui_EndWindow, ())                                                    \
+  X(bool, Ui_BeginChild, (std::string_view id, dota::Vec2 size))               \
+  X(void, Ui_EndChild, ())                                                     \
+  X(bool, Ui_TreeNode, (std::string_view label))                               \
+  X(void, Ui_TreePop, ())                                                      \
+  X(bool, Ui_CollapsingHeader, (std::string_view label))                       \
+  X(void, Ui_Text, (std::string_view text))                                    \
+  X(void, Ui_TextColored, (dota::Color color, std::string_view text))          \
+  X(void, Ui_Separator, ())                                                    \
+  X(void, Ui_SameLine, (float offset_x))                                       \
+  X(void, Ui_NewLine, ())                                                      \
+  X(void, Ui_Spacing, ())                                                      \
+  X(dota::UiResponse, Ui_Button, (std::string_view label, dota::Vec2 size))    \
+  X(dota::UiResponse, Ui_Checkbox, (std::string_view label, bool *value))      \
+  X(dota::UiResponse, Ui_SliderInt,                                            \
+    (std::string_view label, int32_t *value, int32_t min_v, int32_t max_v))    \
+  X(dota::UiResponse, Ui_SliderFloat,                                          \
+    (std::string_view label, float *value, float min_v, float max_v))          \
+  X(dota::UiResponse, Ui_Combo,                                                \
+    (std::string_view label, int32_t *current,                                 \
+     std::span<const std::string_view> items))                                 \
+  X(dota::UiResponse, Ui_InputText,                                            \
+    (std::string_view label, char *out, size_t cap, size_t *out_used))         \
+  X(dota::UiResponse, Ui_ColorEdit,                                            \
+    (std::string_view label, dota::Color * color))                             \
+  X(void, Ui_ProgressBar, (float fraction, dota::Vec2 size))                   \
+  X(void, Ui_PlotLines,                                                        \
+    (std::string_view label, std::span<const float> values))                   \
+  X(void, Ui_PushStyleVar, (uint8_t kind, float value))                        \
+  X(void, Ui_PopStyleVar, ())                                                  \
+  X(void, Ui_PushStyleColor, (uint8_t kind, dota::Color color))                \
+  X(void, Ui_PopStyleColor, ())                                                \
+  X(void, Ui_SetNextWindowPos, (dota::Vec2 pos))                               \
+  X(void, Ui_SetNextWindowSize, (dota::Vec2 size))                             \
+  X(bool, Ui_IsItemHovered, ())                                                \
+  X(bool, Ui_IsItemClicked, ())                                                \
+  X(dota::Rect, Ui_GetItemRect, ())                                            \
+  X(dota::Vec2, Ui_GetCursorScreenPos, ())                                     \
+  X(bool, Ui_WantCaptureMouse, ())                                             \
+  X(bool, Ui_WantCaptureKeyboard, ())                                          \
+  X(void, Ui_PushId, (std::string_view id))                                    \
+  X(void, Ui_PopId, ())                                                        \
+  X(bool, Ui_BeginTable,                                                       \
+    (std::string_view label, int32_t columns, uint32_t flags))                 \
+  X(void, Ui_EndTable, ())                                                     \
+  X(void, Ui_TableNextRow, ())                                                 \
+  X(void, Ui_TableNextColumn, ())                                              \
+  X(void, Ui_TableSetupColumn,                                                 \
+    (std::string_view label, uint32_t flags, float width))

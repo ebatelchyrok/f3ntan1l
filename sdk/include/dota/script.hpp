@@ -144,6 +144,10 @@
 //              ForEachRecent over the last 64 typed events
 //   Draw       Render::Circle3D(pos, 1200_u, color)
 //              Render::Line3D  Text  WorldToScreen  ScreenSize
+//   Overlay    ui::Window win{"Panel", &open}; ui::Text("hi")
+//              ui::Checkbox("on", on)  ui::SliderFloat("k", k, 0, 1)
+//              ui::Combo("mode", idx, {"a", "b"})  ui::ColorEdit("c", col)
+//              ui::Table t{"stats", 2}; ui::Tree n{"node"}
 //   Log        Log::Info(msg)   fn::StrBuf<128> msg; msg << "n=" << n;
 //   Menu       Menu::Create("tab", "section", "page")
 //              group.Text("note", "hi")  group.Filter("note")  field.Matches()

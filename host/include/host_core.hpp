@@ -7,7 +7,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
+#include <span>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -154,6 +156,9 @@ void ApplyImGuiTheme();
 bool ImGui_Init(void *swapchain, void *hwnd);
 void ImGui_Shutdown();
 bool ImGui_IsReady() noexcept;
+bool IsImGuiFrameActive() noexcept;
+bool IsImGuiThread() noexcept;
+bool IsImGuiMenuVisible() noexcept;
 void ImGui_NewFrame();
 void ImGui_Render();
 // Returns 1 when the message was consumed by the menu, 0 otherwise.
@@ -236,6 +241,53 @@ SchemaBridge &GetSchemaBridge();
 namespace host_impl {
 
 const dota::detail::CoreApiTable *GetHostApiTable() noexcept;
+
+// Immediate-mode Ui_* overlay (implemented in host/src/imgui_ui.cpp).
+bool Ui_BeginWindow(std::string_view label, bool *p_open, uint32_t flags);
+void Ui_EndWindow();
+bool Ui_BeginChild(std::string_view id, dota::Vec2 size);
+void Ui_EndChild();
+bool Ui_TreeNode(std::string_view label);
+void Ui_TreePop();
+bool Ui_CollapsingHeader(std::string_view label);
+void Ui_Text(std::string_view text);
+void Ui_TextColored(dota::Color color, std::string_view text);
+void Ui_Separator();
+void Ui_SameLine(float offset_x);
+void Ui_NewLine();
+void Ui_Spacing();
+dota::UiResponse Ui_Button(std::string_view label, dota::Vec2 size);
+dota::UiResponse Ui_Checkbox(std::string_view label, bool *value);
+dota::UiResponse Ui_SliderInt(std::string_view label, int32_t *value,
+                              int32_t min_v, int32_t max_v);
+dota::UiResponse Ui_SliderFloat(std::string_view label, float *value,
+                                float min_v, float max_v);
+dota::UiResponse Ui_Combo(std::string_view label, int32_t *current,
+                          std::span<const std::string_view> items);
+dota::UiResponse Ui_InputText(std::string_view label, char *out, size_t cap,
+                              size_t *out_used);
+dota::UiResponse Ui_ColorEdit(std::string_view label, dota::Color *color);
+void Ui_ProgressBar(float fraction, dota::Vec2 size);
+void Ui_PlotLines(std::string_view label, std::span<const float> values);
+void Ui_PushStyleVar(uint8_t kind, float value);
+void Ui_PopStyleVar();
+void Ui_PushStyleColor(uint8_t kind, dota::Color color);
+void Ui_PopStyleColor();
+void Ui_SetNextWindowPos(dota::Vec2 pos);
+void Ui_SetNextWindowSize(dota::Vec2 size);
+bool Ui_IsItemHovered();
+bool Ui_IsItemClicked();
+dota::Rect Ui_GetItemRect();
+dota::Vec2 Ui_GetCursorScreenPos();
+bool Ui_WantCaptureMouse();
+bool Ui_WantCaptureKeyboard();
+void Ui_PushId(std::string_view id);
+void Ui_PopId();
+bool Ui_BeginTable(std::string_view label, int32_t columns, uint32_t flags);
+void Ui_EndTable();
+void Ui_TableNextRow();
+void Ui_TableNextColumn();
+void Ui_TableSetupColumn(std::string_view label, uint32_t flags, float width);
 
 } // namespace host_impl
 

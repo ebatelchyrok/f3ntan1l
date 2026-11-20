@@ -4946,6 +4946,226 @@ bool RunSuite19(const HostBindings &host,
   return true;
 }
 
+bool RunSuite20(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 20] Ui_* immediate-mode overlay ABI...\n");
+  CHECK(host.ImGuiInit && host.ImGuiShutdown && host.ImGuiIsReady &&
+        host.ImGuiNewFrame && host.ImGuiRender && host.ImGuiGetDrawStats);
+  CHECK(api->Ui_BeginWindow && api->Ui_EndWindow && api->Ui_BeginChild &&
+        api->Ui_EndChild && api->Ui_TreeNode && api->Ui_TreePop &&
+        api->Ui_CollapsingHeader && api->Ui_Text && api->Ui_TextColored &&
+        api->Ui_Button && api->Ui_Checkbox && api->Ui_SliderInt &&
+        api->Ui_SliderFloat && api->Ui_Combo && api->Ui_InputText &&
+        api->Ui_ColorEdit && api->Ui_ProgressBar && api->Ui_PlotLines &&
+        api->Ui_PushStyleVar && api->Ui_PopStyleVar && api->Ui_PushStyleColor &&
+        api->Ui_PopStyleColor && api->Ui_IsItemHovered && api->Ui_GetItemRect &&
+        api->Ui_WantCaptureMouse && api->Ui_WantCaptureKeyboard &&
+        api->Ui_BeginTable && api->Ui_EndTable && api->Ui_TableNextRow &&
+        api->Ui_TableNextColumn && api->Ui_TableSetupColumn);
+  host.MockReset();
+
+  // Outside a frame: strict no-ops, default responses, no crashes.
+  CHECK(!api->Ui_BeginWindow("NoFrame", nullptr, 0));
+  api->Ui_Text("noop");
+  api->Ui_TextColored(Color{255, 0, 0, 255}, "noop");
+  api->Ui_Separator();
+  api->Ui_SameLine(0.0f);
+  api->Ui_NewLine();
+  api->Ui_Spacing();
+  api->Ui_EndWindow();
+  CHECK(!api->Ui_BeginChild("x", Vec2{}));
+  api->Ui_EndChild();
+  CHECK(!api->Ui_TreeNode("x"));
+  api->Ui_TreePop();
+  CHECK(!api->Ui_CollapsingHeader("x"));
+  {
+    const UiResponse rb = api->Ui_Button("x", Vec2{});
+    CHECK(!rb.changed && !rb.pressed && !rb.hovered && !rb.active);
+  }
+  {
+    const UiResponse rc = api->Ui_Checkbox("x", nullptr);
+    CHECK(!rc.changed);
+    bool b = true;
+    CHECK(!api->Ui_Checkbox("x", &b).changed);
+    CHECK(b);
+  }
+  {
+    int32_t si = 3;
+    CHECK(!api->Ui_SliderInt("x", nullptr, 0, 10).changed);
+    CHECK(!api->Ui_SliderInt("x", &si, 0, 10).changed);
+    CHECK(si == 3);
+    float sf = 0.5f;
+    CHECK(!api->Ui_SliderFloat("x", nullptr, 0.0f, 1.0f).changed);
+    CHECK(!api->Ui_SliderFloat("x", &sf, 0.0f, 1.0f).changed);
+    CHECK(sf == 0.5f);
+  }
+  {
+    char ibuf[16]{};
+    size_t used = 0;
+    CHECK(!api->Ui_InputText("x", nullptr, 0, nullptr).changed);
+    CHECK(!api->Ui_InputText("x", ibuf, sizeof(ibuf), &used).changed);
+    int32_t cur = 1;
+    const std::string_view items[] = {"A", "B", "C"};
+    CHECK(!api->Ui_Combo("x", nullptr, {items, 3}).changed);
+    CHECK(!api->Ui_Combo("x", &cur, {items, 3}).changed);
+    CHECK(cur == 1);
+    CHECK(!api->Ui_ColorEdit("x", nullptr).changed);
+  }
+  api->Ui_ProgressBar(0.5f, Vec2{});
+  {
+    const float vals[] = {0.1f, 0.2f};
+    api->Ui_PlotLines("x", {vals, 2});
+    api->Ui_PlotLines("empty", {});
+  }
+  api->Ui_PushStyleVar(static_cast<uint8_t>(UiStyleVar::Alpha), 0.9f);
+  api->Ui_PushStyleVar(255, 1.0f); // invalid kind: no-op, must not corrupt
+  api->Ui_PopStyleVar();
+  api->Ui_PopStyleVar();
+  api->Ui_PushStyleColor(static_cast<uint8_t>(UiStyleColor::Text),
+                         Color{255, 255, 255, 255});
+  api->Ui_PushStyleColor(255, Color{}); // invalid kind: no-op
+  api->Ui_PopStyleColor();
+  api->Ui_PopStyleColor();
+  api->Ui_SetNextWindowPos(Vec2{1.0f, 1.0f});
+  api->Ui_SetNextWindowSize(Vec2{2.0f, 2.0f});
+  CHECK(!api->Ui_IsItemHovered());
+  CHECK(!api->Ui_IsItemClicked());
+  {
+    const Rect rc = api->Ui_GetItemRect();
+    CHECK(rc.min.x == 0.0f && rc.min.y == 0.0f && rc.max.x == 0.0f &&
+          rc.max.y == 0.0f);
+  }
+  {
+    const Vec2 cp = api->Ui_GetCursorScreenPos();
+    CHECK(cp.x == 0.0f && cp.y == 0.0f);
+  }
+  CHECK(!api->Ui_WantCaptureMouse());
+  CHECK(!api->Ui_WantCaptureKeyboard());
+  api->Ui_PushId("x");
+  api->Ui_PopId();
+  CHECK(!api->Ui_BeginTable("x", 1, 0));
+  CHECK(!api->Ui_BeginTable("x", 0, 0));
+  api->Ui_TableNextRow();
+  api->Ui_TableNextColumn();
+  api->Ui_TableSetupColumn("x", 0, 0.0f);
+  api->Ui_EndTable();
+
+  // In-frame: full widget walk, then draw stats must be non-zero.
+  CHECK(host.ImGuiInit(nullptr, nullptr));
+  CHECK(host.ImGuiIsReady());
+  host.ImGuiNewFrame();
+  api->Ui_SetNextWindowPos(Vec2{40.0f, 40.0f});
+  api->Ui_SetNextWindowSize(Vec2{480.0f, 360.0f});
+  bool open = true;
+  CHECK(api->Ui_BeginWindow("UiTest", &open, 0));
+  CHECK(open);
+  api->Ui_Text("hello");
+  api->Ui_TextColored(Color{255, 0, 0, 255}, "red");
+  api->Ui_Separator();
+  api->Ui_SameLine(0.0f);
+  api->Ui_NewLine();
+  api->Ui_Spacing();
+  {
+    bool cb = true;
+    (void)api->Ui_Checkbox("Check", &cb);
+    float f = 0.5f;
+    (void)api->Ui_SliderFloat("Flt", &f, 0.0f, 1.0f);
+    int32_t iv = 3;
+    (void)api->Ui_SliderInt("Int", &iv, 0, 10);
+    char name[64]{};
+    size_t used = 0;
+    (void)api->Ui_InputText("Name", name, sizeof(name), &used);
+    int32_t cur = 1;
+    const std::string_view items[] = {"A", "B", "C"};
+    (void)api->Ui_Combo("Mode", &cur, {items, 3});
+    Color col{255, 255, 255, 255};
+    (void)api->Ui_ColorEdit("Tint", &col);
+    (void)api->Ui_Button("Go", Vec2{120.0f, 0.0f});
+    // Null guards must not crash inside a frame either.
+    (void)api->Ui_Checkbox("Null", nullptr);
+    (void)api->Ui_SliderFloat("Null", nullptr, 0.0f, 1.0f);
+    (void)api->Ui_InputText("Null", nullptr, 0, nullptr);
+    (void)api->Ui_Combo("Null", nullptr, {});
+    (void)api->Ui_ColorEdit("Null", nullptr);
+  }
+  api->Ui_ProgressBar(0.42f, Vec2{});
+  {
+    const float vals[] = {0.1f, 0.5f, 0.3f, 0.9f, 0.6f};
+    api->Ui_PlotLines("plot", {vals, 5});
+  }
+  api->Ui_PushStyleVar(static_cast<uint8_t>(UiStyleVar::Alpha), 0.9f);
+  api->Ui_PushStyleColor(static_cast<uint8_t>(UiStyleColor::Text),
+                         Color{255, 255, 255, 255});
+  api->Ui_PopStyleColor();
+  api->Ui_PopStyleVar();
+  if (api->Ui_BeginChild("ch", Vec2{})) {
+    api->Ui_Text("child");
+  }
+  api->Ui_EndChild();
+  if (api->Ui_TreeNode("node")) {
+    api->Ui_Text("leaf");
+    api->Ui_TreePop();
+  }
+  if (api->Ui_CollapsingHeader("hdr")) {
+    api->Ui_Text("body");
+  }
+  if (api->Ui_BeginTable("tbl", 2,
+                         static_cast<uint32_t>(UiTableFlags::Borders) |
+                             static_cast<uint32_t>(UiTableFlags::RowBg))) {
+    api->Ui_TableSetupColumn("A", 0, 0.0f);
+    api->Ui_TableSetupColumn("B", 0, 0.0f);
+    api->Ui_TableNextRow();
+    api->Ui_TableNextColumn();
+    api->Ui_Text("a1");
+    api->Ui_TableNextColumn();
+    api->Ui_Text("b1");
+    api->Ui_EndTable();
+  }
+  api->Ui_PushId("suite20");
+  api->Ui_PopId();
+  (void)api->Ui_IsItemHovered();
+  (void)api->Ui_IsItemClicked();
+  (void)api->Ui_GetItemRect();
+  (void)api->Ui_GetCursorScreenPos();
+  (void)api->Ui_WantCaptureMouse();
+  (void)api->Ui_WantCaptureKeyboard();
+  api->Ui_EndWindow();
+
+  // Facade RAII pairing on top of the ABI: second window after the first
+  // ended (Begin calls cannot nest without an End).
+  {
+    dota::ui::Window w{"UiFacade"};
+    CHECK(static_cast<bool>(w));
+    dota::ui::Text("facade");
+    dota::ui::StyleColor sc{UiStyleColor::Text, Color{255, 255, 255, 255}};
+    dota::ui::StyleVar sv{UiStyleVar::Alpha, 1.0f};
+    if (dota::ui::Table t{"facade_tbl", 1}) {
+      dota::ui::TableSetupColumn("K");
+      dota::ui::TableNextRow();
+      dota::ui::TableNextColumn();
+      dota::ui::Text("v");
+    }
+    if (dota::ui::Tree n{"facade_node"}) {
+      dota::ui::Text("leaf");
+    }
+    if (dota::ui::Child c{"facade_child"}) {
+      dota::ui::Text("c");
+    }
+  }
+
+  host.ImGuiRender();
+  {
+    uint32_t v = 0, i = 0, c = 0;
+    host.ImGuiGetDrawStats(&v, &i, &c);
+    CHECK(v > 0 && i > 0 && c > 0);
+  }
+  host.ImGuiShutdown();
+  CHECK(!host.ImGuiIsReady());
+
+  std::printf("[Suite 20] PASSED\n");
+  return true;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -5001,6 +5221,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite17(host, api);
   ok = ok && RunSuite18(host, api, paths.test_dll);
   ok = ok && RunSuite19(host, api);
+  ok = ok && RunSuite20(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);
