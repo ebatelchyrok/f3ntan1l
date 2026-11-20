@@ -1,0 +1,442 @@
+# Fentanyl SDK — руководство автора плагинов
+
+Цель: писать плагины Dota 2 на C++20, не зная внутренних `m_fl...`-полей, RVA и устройства Source 2. SDK даёт типизированные доменные объекты, кодогенерируемые ID и безопасные обёртки. Всё, что нужно, уже в `#include <dota/script.hpp>`.
+
+> Статус: SDK активно развивается. Часть live-функций (DX11 overlay, engine-backed ConVar, `.vents_c` map payload) помечена как UNVERIFIED/BLOCKED — см. раздел «Ограничения».
+
+## 1. Быстрый старт
+
+```cpp
+#include <dota/script.hpp>
+
+class MyPlugin {
+public:
+  bool OnLoad() {
+    // вызвано при загрузке модуля
+    return true;
+  }
+
+  void OnUnload() {
+    // отписки/меню/jobs освобождаются автоматически, но свои ресурсы — здесь
+  }
+
+  void OnUpdate(float dt) {
+    // главный тик; здесь безопасно читать мир и отдавать приказы
+  }
+
+  void OnDraw() {
+    // 2D/3D отрисовка и UI
+  }
+};
+
+DOTA_SCRIPT(MyPlugin)
+```
+
+Сборка: положите `.cpp` в `plugins/`, затем `just build` (собирает все плагины) или `just build-plugins`.
+В примерах ниже предполагается `using namespace dota;` (или явные `dota::`/`fn::`/`human::`).
+Для каждого файла Buck генерирует два таргета:
+
+- `my_plugin_dll` — Direct DLL;
+- `my_plugin_obj` — CRT-free COFF `.obj`.
+
+Для hero-only скрипта:
+
+```cpp
+class MyHeroScript {
+public:
+  void OnUpdate(const heroes::Lina& me);
+};
+DOTA_HERO_SCRIPT(MyHeroScript, heroes::Lina)
+```
+
+## 2. Модель мира
+
+Все сущности — **8-байтовые value-типы** (`Handle`) без vtable:
+
+| Тип | Что это |
+|---|---|
+| `CEntity` | базовая сущность: index, kind, team, health, position, owner |
+| `CNPC` | юнит: мана, броня, резисты, способности, предметы, модификаторы |
+| `CHero` | герой: уровень, ульт, таланты, фасеты, респаун, `human::` API |
+| `CAbility` | способность/активная часть предмета |
+| `CItem` | предмет: слот, цена, рецепт, заряды, sell/drop |
+| `CModifier` | бафф/дебафф: длительность, стаки, кастер, аура |
+| `CTree`, `CRune`, `CWard`, `CPhysicalItem`, `CThinker`, `CCourier` | объекты мира |
+
+Проверка валидности — `if (unit)`. Копирование дешёвое; сохранять обёртки между тиками можно, но сама сущность может исчезнуть (`!unit`).
+
+### Типизированные ID
+
+```cpp
+ItemId::Blink
+AbilityId::LionFingerOfDeath
+BuffId::Modifier_Stunned
+HeroId::Lina
+UnitClassId::CDOTA_Unit_Hero_Lina
+special::FieldId::...
+```
+
+Все значения — compile-time FNV-1a; строковых доменных вызовов нет.
+
+### Единицы
+
+`Distance`, `Duration`, `Damage`, `Mana`, `Health`, `Gold`, `AngleDeg` + литералы:
+
+```cpp
+1200_u   // Distance
+0.5_s    // Duration
+80_ms
+200_hp
+```
+
+## 3. Жизненный цикл и события
+
+Хост вызывает только те методы, которые вы объявили (AutoWire):
+
+```cpp
+bool OnLoad();
+void OnUnload();
+void OnUpdate();            // или OnUpdate(float dt)
+void OnUpdateEx(float dt);
+void OnFrame();
+void OnDraw();
+void OnGameEnd();
+
+void OnEntityCreate(CEntity);
+void OnEntityDestroy(CEntity);
+void OnEntityHurt(const EntityHurtEventAbi&);
+void OnEntityKilled(const EntityKilledEventAbi&);
+void OnNpcSpawned(CNPC);
+void OnNpcDying(CNPC);
+void OnModifierCreate(CNPC, CModifier);
+void OnModifierDestroy(CNPC, CModifier);
+void OnModifierUpdate(CNPC, CModifier);
+void OnUnitInventoryUpdated(CNPC);
+void OnTeleportChanged(const monitors::TeleportInfo&, bool started);
+void OnRoshanChanged(const monitors::RoshanStatus&);
+void OnFocusFire(const FocusFireAlertAbi&);
+void OnFoWCampActivity(monitors::CCamp, CHero, Vector);
+void OnLinearProjectileCreate(const monitors::LinearProjectileEvent&);
+void OnLinearProjectileDestroy(uint32_t handle_id);
+void OnTrackingProjectile(const TrackingProjectile&);
+void OnAttackStart(const AttackRecord&);
+void OnUnitAnimation(const UnitAnimationStateAbi&);
+void OnParticleCreate(const ParticleCreateEvent&);
+void OnGameStateChange(Enum::GameState old_st, Enum::GameState new_st);
+void OnGameEvent(const GameEventExAbi&); // typed payload views — см. §7
+void OnChat(const ChatLineEvent&);
+void OnKeyEvent(const KeyEventAbi&);
+```
+
+Правила:
+
+- `OnUpdate`/`OnDraw`/`OnFrame` — **main/render thread**; здесь можно `Order_Submit`, `Menu_*`, `Ui_*`, `Render_*`.
+- Worker-задачи (`fn::par`, `fn::spawn`) **не должны** трогать orders/UI/menu/render; только собирать данные, commit — на main tick.
+- `OnUnload` обязан быть безопасным: SDK отписывает hooks/menu/net, отменяет jobs по owner-token, но ваши `HotState`-указатели не должны ссылаться на код модуля.
+
+## 4. Запросы к миру
+
+```cpp
+CHero me = script::Me();
+if (!me) return;
+
+for (CHero enemy : World::Heroes().EnemiesOf(me).Alive().NotDormant()) {
+  // ...
+}
+
+for (CNPC creep : World::LaneCreeps().InRadiusOf(me, 900_u)) {
+  // ...
+}
+
+auto towers  = World::Towers();
+auto runes   = World::Runes();
+auto wards   = World::Wards();
+auto camps   = Camps::All();
+auto trees   = World::TreesInRadius(me.GetAbsOrigin(), 400_u);
+```
+
+Доступны `World::Heroes/Creeps/LaneCreeps/NeutralCreeps/Towers/Buildings/Couriers/Wards/Runes/DroppedItems/Thinkers/LotusPools/WisdomShrines/TwinGates/Tormentors/Watchers`.
+
+`UnitStream` поддерживает range-for, `Size/Empty`, `EnemiesOf/Allies/Alive/NotDormant/ExcludeIllusions/InRadiusOf`.
+Для больших выборок используйте **caller-buffer** варианты (`*Into`, `*Stream`, `ArrayView`) — они не используют общий `static`-буфер.
+
+### Позиция, видимость, путь
+
+```cpp
+Distance d = me.DistanceTo(target);
+bool visible = World::IsPointVisible(target.GetAbsOrigin(), me.GetTeamNum());
+bool los     = World::HasLineOfSight(me.GetAbsOrigin(), target.GetAbsOrigin());
+auto path    = GridNav::BuildPath(me.GetAbsOrigin(), target.GetAbsOrigin());
+```
+
+## 5. Способности, предметы, модификаторы
+
+```cpp
+// Типизированная способность (класс сгенерирован)
+auto finger = me.GetAbility<abilities::LionFingerOfDeath>();
+if (finger) {
+  auto can = finger.CanCast(target);
+  if (can.IsOk() && can.Value())
+    finger.CastOn(target);
+}
+
+// Ультимейт любого героя
+if (auto ult = me.Ultimate()) {
+  auto can = ult.CanCast(target);
+  if (can.IsOk() && can.Value())
+    ult.CastOn(target);
+}
+
+// Предмет
+if (auto hex = me.Item<items::Sheepstick>()) {
+  auto can = hex.CanCast(target);
+  if (can.IsOk() && can.Value())
+    hex.CastOn(target);
+}
+
+// Модификатор
+if (me.Has<buffs::Modifier_Stunned>()) {
+  // ...
+}
+```
+
+Типизированные special-значения:
+
+```cpp
+Damage dmg = finger.Damage();          // или Special_Damage() как deprecated alias
+Duration cd = finger.Cooldown();
+Distance range = finger.CastRange();
+float splash = finger.SplashRadius();
+```
+
+`CAbility::CanCast(target)` возвращает `fn::Result<bool, CastError>`; проверяйте `IsOk()`/`Value()`.
+Для оценки урона/убийства используйте `damage::EvalDamage`, `damage::TimeToKill`, `play::Fight`.
+
+### Таланты, фасеты, роли
+
+```cpp
+auto talents = me.Talents();           // AbilityId[8]
+auto t10     = me.TalentAt(10);        // fn::Option<AbilityId>
+auto facets  = me.Facets();            // FacetId[]
+auto role    = me.Role();              // string_view из VPK
+int  complexity = me.Complexity();
+```
+
+### Предметы и рецепты
+
+```cpp
+if (auto blink = me.Item<items::BlinkDagger>()) {
+  Gold cost = blink.Cost();
+  auto recipes = blink.Recipes();      // db::RecipeSpec: components[], consumed_mask, recipe_cost
+}
+```
+
+## 6. Человеческий API (Match/Team/Player)
+
+```cpp
+auto match = human::Match();
+uint64_t id = match.Id();
+Duration t  = match.Time();
+
+human::Team radiant = match.Radiant();
+int score = radiant.Score();
+for (human::Player p : radiant.Players()) {
+  int kills = p.Kills();
+  int deaths = p.Deaths();
+  Gold gold = p.Gold();
+  CHero hero = p.Hero();
+}
+
+auto r = human::Objective::Next();  // руна/Рошан/Торментор и т.п.
+if (r) { Duration in = r->in; }
+```
+
+`CItem::Name()/Description()/IconId()`, `CHero::Name()/Description()`, `CAbility::Name()/Description()` возвращают `fn::Option<std::string_view>`/`fn::Option<Hash32>` с fallback на internal-имя.
+
+## 7. Типизированные game events
+
+```cpp
+void OnGameEvent(const GameEventExAbi& ev) {
+  if (ev.name == static_cast<uint32_t>(GameEventId::DotaPlayerKill)) {
+    auto v = events::payload::DotaPlayerKill::View::From(&ev);
+    if (auto victim = v.VictimUserid())
+      Log::Info("victim userid");
+    if (auto killer = v.Killer1Userid())
+      Log::Info("killer userid");
+  }
+}
+```
+
+Для polling: `events::CopyRecent(span)`, `events::ForEachRecent(fn::Fn<void(GameEventView)>)`.
+Типы ключей: String→`Hash32`, Bool/Byte/Short/Long/Player→int, Float→float.
+Если ключа нет — `fn::Option` пуст; не полагайтесь на конкретное событие в каждом патче.
+
+## 8. UI
+
+### Retained menu (работает и в COFF)
+
+```cpp
+bool OnLoad() {
+  auto tab = Menu::Create("MyPlugin", "Main", "General");
+  auto enabled = tab.Switch("Enabled", true);
+  auto radius  = tab.SliderDistance("Radius", 900_u, 1200_u, 1200_u);
+  return true;
+}
+
+void OnUpdate(float) {
+  if (enabled.Get()) { /* ... */ }
+}
+```
+
+Поддерживаются `Switch`, `Slider`, `SliderFloat`, `Combo`, `MultiSelect`, `PriorityList`, `ColorPicker`, `KeyBind`, `Text`, `Button`.
+Настройки сохраняются через `Config::Save("default")` / `Config::Load("default")`.
+
+### Immediate `dota::ui` (COFF-safe)
+
+```cpp
+void OnDraw() {
+  if (auto w = ui::Window("My Plugin")) {
+    ui::Text("Hello");
+    if (ui::Button("Go").pressed) { /* ... */ }
+    ui::Checkbox("Enabled", enabled_);
+    ui::SliderFloat("Radius", &radius_, 100.0f, 2000.0f);
+    if (ui::TreeNode("Advanced")) {
+      ui::Text("...");
+      ui::TreePop();
+    }
+  }
+}
+```
+
+`ui::Window/Child/Tree/StyleColor/StyleVar/Table` — RAII. Не вызывайте `Ui_*` вне `OnDraw`/`OnFrame`; вне кадра это no-op.
+
+### Host ImGui
+
+Host-DLL владеет ImGui v1.93.0 и DX11/headless backend. Внешний loader может вызвать:
+
+```cpp
+FentanylImGui_Init(swapchain, hwnd);
+FentanylImGui_NewFrame();
+FentanylDraw();          // публикует OnDraw
+FentanylImGui_Render();
+FentanylImGui_WndProc(hwnd, msg, w, l);
+FentanylImGui_Shutdown();
+```
+
+Live DXGI Present/WndProc путь в репозитории не проверялся end-to-end — см. ограничения.
+
+## 9. Async / parallel
+
+### Data-parallel
+
+```cpp
+std::array<float, 64> scores{};
+fn::par::par_for(enemies.Size(), [&](size_t i) {
+  scores[i] = Evaluate(enemies[i]); // только чтение, disjoint slots
+});
+```
+
+`par_map`, `par_reduce` (ordered, deterministic), `par_find` (min index), `par_any`.
+Не мутируйте общие объекты из worker-потока; результат применяйте на main tick.
+
+### Structured async
+
+```cpp
+auto h = fn::spawn([] { /* background */ return 42; });
+// ... позже, НЕ на main thread:
+auto r = h.Join(50_ms);
+```
+
+`fn::JoinHandle`, `fn::Scope`, `fn::spawn`, `fn::StopSource/StopToken`.
+`Join/JoinAll` нельзя на main thread; `GameTick`-sender требует работающий tick pump.
+При unload `OnUnload`/owner-token отменяет задачи; не держите в `HotState` указатели на код/задачи.
+
+### Ошибки и таймауты
+
+`fn::Result<T, E>`, `fn::Option<T>`; `SyncWaitTimeout(sender, Duration)`; `ExecError::Timeout`.
+Старый `SyncWait` ограничен и deprecated.
+
+## 10. COFF: что можно и нельзя
+
+`.obj`/`.coff` — **без CRT/STL**:
+
+- Разрешено: `fn::Vec`, `SmallVec`, `StrBuf`, `FlatMap`, `RingBuffer`, `Option`, `Result`, `Variant`, `Defer`, `ArrayView`, `fn::par`, `dota::`/`sdk::` заголовки, `std::span/array/string_view` (header-only).
+- Запрещено: `std::vector/string/function/unordered_map`, `new/delete` без shim, исключения, RTTI, `dynamic_cast`, `typeid`, `thread_local`, `static` с нетривиальным конструктором, `__CxxFrameHandler4`.
+- Нет TLS: не используйте `thread_local`; SDK-хелперы, возвращающие `span`, используют caller-buffer варианты.
+- Плагин получает **свой** `CoreApiTable` с capability-маской и quota; `kCurrentApiVersion` проверяется.
+- `.CRT$XCU` не исполняется: никакой динамической инициализации.
+- Строки/имена — только `Hash32`/`FNV`, не держите `const char*` из чужих таблиц.
+
+Если COFF-модуль не загружается: проверьте `verify`/`CoffAuditBuffer`, whitelist внешних символов, TLS/exception-секции, quota.
+
+## 11. Hot reload, config, storage
+
+```cpp
+struct MyState { int counter = 0; };
+fn::HotState<MyState> state{"myplugin.state"};
+
+bool OnLoad() { state->counter++; return true; }
+```
+
+`HotState<T>` переживает reload, если `T` trivially copyable и не содержит указателей/хуков.
+`Config::Save/Load(profile)` сохраняет menu-виджеты; `Storage::Set/Get` — произвольные бинарные данные.
+`OnUnload` должен очистить всё, что не RAII: jobs, menu-колбэки, net-перехваты, панорамы.
+
+Hot reload: `FentanylSetHotReload(true)`, `FentanylPollHotReload()`, `FentanylReloadPlugin(path)`.
+При изменении `.obj`/`.coff` host делает unload → cleanup → load → OnLoad, сохраняя `HotState`/Config.
+
+## 12. Диагностика и проверка
+
+- `Log::Info/Warn/Error` (host-only строки в лог).
+- `Recorder_Log`/`Recorder_GetRecent` — flight recorder.
+- `Profiler`/`ScopedZone`.
+- `just build`, `just test`, `just verify` (COFF audit + hygiene + tests).
+- `python .agents/skills/fentanyl-sdk-engineering/scripts/verify_sdk_production.py`.
+- `just schema-check`, `just patterns-check`, `just codegen-baseline`.
+
+## 13. Анти-паттерны
+
+1. **Не** хардкодьте RVA/смещения/имена полей — только `schema::FieldId`, `Schema_ReadField`, `Hash`.
+2. **Не** тащите `std::`-контейнеры в COFF; используйте `fn::`.
+3. **Не** вызывайте `Order_Submit`/`Ui_*`/`Menu_*` из worker-потока.
+4. **Не** храните `std::span`/`const char*` после вызова query — используйте `Into`/value.
+5. **Не** джойните задачи на main thread; `Join` — только вне main.
+6. **Не** используйте `thread_local` в COFF/плагинах.
+7. **Не** полагайтесь на live DXGI/ConVar/`.vents_c` данные без проверки: часть помечена UNVERIFIED/BLOCKED.
+
+## 14. Шпаргалка
+
+| Задача | API |
+|---|---|
+| локальный герой | `script::Me()` |
+| враги рядом | `World::Heroes().EnemiesOf(me).InRadiusOf(me, r)` |
+| крипы/башни | `World::LaneCreeps()`, `World::Towers()` |
+| руны/варды/деревья | `World::Runes()`, `World::Wards()`, `World::TreesInRadius()` |
+| способность | `me.GetAbility<abilities::X>()`, `me.Ultimate()` |
+| предмет | `me.Item<items::X>()`, `CItem::Cost()` |
+| каст | `ability.CanCast(t)`, `ability.CastOn(t)` |
+| урон/убийство | `damage::EvalDamage`, `damage::TimeToKill`, `play::Fight` |
+| ластхит/фарм | `farm::BestLastHit`, `farm::SafeFarmSpot` |
+| комбо | `combo::PlanCombo`, `combo::CommitCombo` |
+| угроза/ретрит | `threat::EvalThreat`, `threat::ShouldRetreat` |
+| таргетинг | `targeting::BestTarget` |
+| сейв/диспел | `saves::BestSaveFor`, `saves::BestDispel` |
+| канал | `channel::GateChannel` |
+| карта | `map_aware::PathDanger`, `map_aware::WardSpot`, `map_aware::NextObjective` |
+| команды | `me.MoveTo`, `me.Attack`, `me.Stop` |
+| магазин | `Shop::CanPurchase`, `Shop::Purchase`, `human::Player::Buyback` |
+| меню | `Menu::Create`, `Config::Save/Load` |
+| UI | `dota::ui::Window/Text/Button/...` |
+| события | `On*`, `events::payload::<Event>::View` |
+| параллельно | `fn::par::par_for/par_reduce/par_find` |
+| hot reload | `fn::HotState<T>`, `FentanylSetHotReload` |
+
+## 15. Ограничения (важно)
+
+- **Live DX11 Present/WndProc** и реальный ввод/device-loss не проверялись в CI (headless).
+- **Engine-backed ConVar** (`ICvar`) — нет паттернов/layout; read-only registry/override, live значения — fallback.
+- **`.vents_c` entity payload** зашифрован/сжат неизвестной схемой: rune/camp/lane/objective данные пусты; ward spots — из `ward_locations.txt`.
+- **Live GameEventEx** — внешний bridge должен вызывать `Events_PostGameEx`; mock-путь покрыт.
+- **Manual-map implicit TLS** — индекс мигрируется на dispatch-границах; сторонние `thread_local` в плагинах — ограниченно.
+- Legacy `DOTA_SCRATCH_TLS` API и старый `SyncWait` — deprecated, могут быть удалены.
+- C1060 на холодной сборке обходится `-j 4` (уже дефолт в `just build`/`verify`).
