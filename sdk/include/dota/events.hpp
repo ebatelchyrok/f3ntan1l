@@ -28,6 +28,7 @@
 // GameLocalizer, never by storing pointers.
 
 #include "dota/entities.hpp"
+#include "dota/generated/game_event_payloads.gen.hpp"
 #include "dota/generated/game_events.gen.hpp"
 
 #include <cstddef>
@@ -63,6 +64,13 @@ public:
                                                    : kMaxGameEventValues;
   }
   constexpr bool Empty() const noexcept { return Count() == 0; }
+  constexpr const GameEventExAbi *Raw() const noexcept { return ev_; }
+
+  // Typed payload view for this event, e.g.
+  // view.As<payload::DotaPlayerKill::View>().VictimUserid().
+  template <typename PayloadView> PayloadView As() const noexcept {
+    return PayloadView::From(ev_);
+  }
 
   constexpr bool Has(GameEventKey key) const noexcept {
     return FindSlot(key) != nullptr;
@@ -149,6 +157,14 @@ fn::Option<Hash32> GetStringHash(GameEventView view) noexcept {
   static_assert(BoundGameEventKey<E, K>::kType == GameEventKeyType::String,
                 "dota::events::GetStringHash: not a String slot");
   return view.StringHash(K);
+}
+
+// Typed payload view over a GameEventView, e.g.
+// events::From<payload::DotaPlayerKill::View>(view).VictimUserid().
+// Equivalent to view.As<...>(); the payload View validates the event id via
+// Valid() and yields None for absent keys.
+template <typename PayloadView> PayloadView From(GameEventView view) noexcept {
+  return PayloadView::From(view.Raw());
 }
 
 // Copies the newest Ex events into the caller buffer (newest last). Returns

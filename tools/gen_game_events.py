@@ -8,7 +8,10 @@ table ``host::game_events`` of game events with their key names/types
 generation only. Also emits the plugin-side typed header
 ``sdk/include/dota/generated/game_events.gen.hpp`` (``dota::game_events``)
 from the same table: ``GameEventId`` / ``GameEventKey`` / ``GameEventKeyType``
-enums, sorted ``kGameEventKeys`` spec table and constexpr lookups.
+enums, sorted ``kGameEventKeys`` spec table and constexpr lookups; plus
+``sdk/include/dota/generated/game_event_payloads.gen.hpp``
+(``dota::events::payload``) with typed ``View`` wrappers for PAYLOAD_EVENTS
+(top-40 events by frequency/usefulness).
 
 The VPK directory walk and the KeyValues parser are copied from
 ``tools/gen_localization.py`` (same file layout, same warn+skip policy)
@@ -344,6 +347,66 @@ SDK_OUT_DEFAULT = (
     REPO_ROOT / "sdk" / "include" / "dota" / "generated" / "game_events.gen.hpp"
 )
 
+PAYLOAD_OUT_DEFAULT = (
+    REPO_ROOT
+    / "sdk"
+    / "include"
+    / "dota"
+    / "generated"
+    / "game_event_payloads.gen.hpp"
+)
+
+# Top-40 Dota game events with stable typed payload views, ordered by
+# in-match frequency / plugin usefulness (kills, deaths, level-ups, items,
+# runes, objectives, chat/economy signals, casts).
+# Names must match resource/game.gameevents exactly; unknown names are skipped
+# with a warning so a gameevents drift can never break codegen.
+# Real-name notes: dota_player_killed covers "player death",
+# dota_courier_lost covers "courier killed", dota_chat_event covers "chat",
+# item_purchased is the legacy non-dota purchase variant.
+PAYLOAD_EVENTS: tuple[str, ...] = (
+    "dota_player_kill",
+    "dota_player_killed",
+    "dota_player_gained_level",
+    "dota_player_learned_ability",
+    "dota_item_purchased",
+    "item_purchased",
+    "dota_rune_pickup",
+    "dota_rune_activated_server",
+    "dota_rune_spotted",
+    "dota_rune_deny",
+    "dota_roshan_kill",
+    "dota_barracks_kill",
+    "dota_tower_kill",
+    "dota_tower_deny",
+    "dota_courier_lost",
+    "dota_courier_respawned",
+    "dota_chat_event",
+    "dota_chat_kill_streak",
+    "dota_chat_first_blood",
+    "dota_bounty",
+    "dota_combatlog",
+    "entity_hurt",
+    "last_hit",
+    "dota_player_deny",
+    "dota_team_kill_credit",
+    "dota_assist_earned",
+    "dota_glyph_used",
+    "dota_item_used",
+    "dota_item_picked_up",
+    "dota_item_combined",
+    "dota_item_purchase",
+    "dota_buyback",
+    "bought_back",
+    "dota_player_pick_hero",
+    "dota_player_used_ability",
+    "dota_player_begin_cast",
+    "dota_non_player_used_ability",
+    "dota_ability_channel_finished",
+    "dota_ward_killed",
+    "dota_miniboss_kill",
+)
+
 # gameevents value-type string -> GameEventKeyType enumerator.
 # `int` (32-bit Source field) shares `Long`; `player_controller` shares
 # `Player`. Anything else maps to `None` and is reported, never silent.
@@ -403,12 +466,26 @@ def _dedup_idents(want: dict[str, str]) -> dict[str, str]:
     return result
 
 
-def _render_sdk_header(events: dict[str, list[tuple[str, str]]]) -> str:
-    # events: name -> sorted [(key, type)].
+def _sdk_idents(
+    events: dict[str, list[tuple[str, str]]],
+) -> tuple[
+    list[tuple[int, str]],
+    list[str],
+    dict[str, str],
+    dict[str, str],
+]:
+    # Shared identifier assignment for the plugin-side headers so
+    # game_events.gen.hpp and game_event_payloads.gen.hpp always agree.
     by_id = sorted((fnv1a_32(name), name) for name in events)
     key_names = sorted({key for pairs in events.values() for key, _ in pairs})
     event_idents = _dedup_idents({name: _pascal_case(name) for name in events})
     key_idents = _dedup_idents({key: _pascal_case(key) for key in key_names})
+    return by_id, key_names, event_idents, key_idents
+
+
+def _render_sdk_header(events: dict[str, list[tuple[str, str]]]) -> str:
+    # events: name -> sorted [(key, type)].
+    by_id, key_names, event_idents, key_idents = _sdk_idents(events)
 
     # Deterministic collision guards: FNV-1a must stay injective here.
     seen_event_hashes: dict[int, str] = {}
@@ -575,6 +652,171 @@ def _render_sdk_header(events: dict[str, list[tuple[str, str]]]) -> str:
     return "\n".join(lines)
 
 
+# ---------------------------------------------------------------------------
+# Typed payload views (sdk/include/dota/generated/game_event_payloads.gen.hpp)
+# ---------------------------------------------------------------------------
+
+# Method names that would collide with View members get a trailing underscore.
+_PAYLOAD_MEMBER_GUARD = frozenset({"Valid", "Entity", "From", "View", "Raw"})
+
+
+def _payload_method_ident(key_ident: str) -> str:
+    if key_ident in _PAYLOAD_MEMBER_GUARD:
+        return key_ident + "_"
+    return key_ident
+
+
+def _render_payload_header(events: dict[str, list[tuple[str, str]]]) -> str:
+    # Emits dota::events::payload::<EventPascal>::View for PAYLOAD_EVENTS.
+    # Events absent from the table are skipped with a warning (never fatal).
+    _, _, event_idents, key_idents = _sdk_idents(events)
+    selected: list[str] = []
+    for name in PAYLOAD_EVENTS:
+        if name not in events:
+            print("WARN: payload event %r not in gameevents table; skipping" % name,
+                  file=sys.stderr)
+            continue
+        if not events[name]:
+            print("WARN: payload event %r has no keys; skipping" % name,
+                  file=sys.stderr)
+            continue
+        selected.append(name)
+
+    lines: list[str] = []
+    lines.append("// Auto-generated by tools/gen_game_events.py. Do not edit.")
+    lines.append("// Typed payload views over GameEventExAbi for the top-%d Dota" % len(PAYLOAD_EVENTS))
+    lines.append("// game events (see PAYLOAD_EVENTS in tools/gen_game_events.py).")
+    lines.append("// Plugin ABI surface: all constexpr/inline, no dynamic init,")
+    lines.append("// no strings, no CRT, COFF-safe. No new ABI: views only read")
+    lines.append("// GameEventExAbi payloads posted through the existing Ex ring.")
+    lines.append("#pragma once")
+    lines.append("")
+    lines.append("#include <cstdint>")
+    lines.append("#include <type_traits>")
+    lines.append("")
+    lines.append('#include "dota/generated/game_events.gen.hpp"')
+    lines.append('#include "dota/types.hpp"')
+    lines.append('#include "fn/core_stl.hpp"')
+    lines.append("")
+    lines.append("namespace dota::events::payload {")
+    lines.append("")
+    lines.append("// game_events enums live in dota::game_events; events.hpp only")
+    lines.append("// re-exports them after this header, so import them here.")
+    lines.append("using game_events::GameEventId;")
+    lines.append("using game_events::GameEventKey;")
+    lines.append("using game_events::GameEventKeyType;")
+    lines.append("")
+    lines.append("namespace detail {")
+    lines.append("")
+    lines.append("constexpr const GameEventValueAbi* FindPayloadSlot(")
+    lines.append("    const GameEventExAbi* ev, GameEventKey key) noexcept {")
+    lines.append("    if (ev == nullptr)")
+    lines.append("        return nullptr;")
+    lines.append("    const uint32_t want = static_cast<uint32_t>(key);")
+    lines.append("    uint8_t n = ev->value_count;")
+    lines.append("    if (n > kMaxGameEventValues)")
+    lines.append("        n = kMaxGameEventValues;")
+    lines.append("    for (uint8_t k = 0; k < n; ++k) {")
+    lines.append("        if (ev->values[k].key_hash == want)")
+    lines.append("            return &ev->values[k];")
+    lines.append("    }")
+    lines.append("    return nullptr;")
+    lines.append("}")
+    lines.append("")
+    lines.append("}  // namespace detail")
+    lines.append("")
+
+    for name in selected:
+        ns = event_idents[name]
+        lines.append("namespace %s {" % ns)
+        lines.append("inline constexpr GameEventId kEvent = GameEventId::%s;"
+                     % event_idents[name])
+        for key, _typ in events[name]:
+            lines.append("inline constexpr GameEventKey k%s = GameEventKey::%s;"
+                         % (key_idents[key], key_idents[key]))
+        lines.append("")
+        lines.append("struct View {")
+        lines.append("    const GameEventExAbi* raw_ = nullptr;")
+        lines.append("    constexpr View() noexcept = default;")
+        lines.append("    constexpr explicit View(const GameEventExAbi* raw) noexcept")
+        lines.append("        : raw_(raw) {}")
+        lines.append("    static constexpr View From(const GameEventExAbi* raw) noexcept {")
+        lines.append("        return View(raw);")
+        lines.append("    }")
+        lines.append("    constexpr bool Valid() const noexcept {")
+        lines.append("        return raw_ != nullptr &&")
+        lines.append("               raw_->name == static_cast<uint32_t>(kEvent);")
+        lines.append("    }")
+        lines.append("    constexpr Handle Entity() const noexcept {")
+        lines.append("        return raw_ != nullptr ? raw_->entity : Handle{};")
+        lines.append("    }")
+        for key, typ in events[name]:
+            ident = key_idents[key]
+            method = _payload_method_ident(ident)
+            if typ == "string":
+                lines.append("    fn::Option<Hash32> %s() const noexcept {" % method)
+                lines.append("        const GameEventValueAbi* slot =")
+                lines.append("            detail::FindPayloadSlot(raw_, k%s);" % ident)
+                lines.append("        if (slot == nullptr ||")
+                lines.append("            slot->type != static_cast<uint8_t>(GameEventKeyType::String))")
+                lines.append("            return fn::Option<Hash32>{};")
+                lines.append("        return fn::Option<Hash32>{static_cast<Hash32>(slot->i)};")
+                lines.append("    }")
+            elif typ == "float":
+                lines.append("    fn::Option<float> %s() const noexcept {" % method)
+                lines.append("        const GameEventValueAbi* slot =")
+                lines.append("            detail::FindPayloadSlot(raw_, k%s);" % ident)
+                lines.append("        if (slot == nullptr ||")
+                lines.append("            slot->type != static_cast<uint8_t>(GameEventKeyType::Float))")
+                lines.append("            return fn::Option<float>{};")
+                lines.append("        return fn::Option<float>{slot->f};")
+                lines.append("    }")
+            elif typ == "bool":
+                lines.append("    fn::Option<bool> %s() const noexcept {" % method)
+                lines.append("        const GameEventValueAbi* slot =")
+                lines.append("            detail::FindPayloadSlot(raw_, k%s);" % ident)
+                lines.append("        if (slot == nullptr ||")
+                lines.append("            slot->type != static_cast<uint8_t>(GameEventKeyType::Bool))")
+                lines.append("            return fn::Option<bool>{};")
+                lines.append("        return fn::Option<bool>{slot->i != 0};")
+                lines.append("    }")
+            elif typ == "byte":
+                lines.append("    fn::Option<uint8_t> %s() const noexcept {" % method)
+                lines.append("        const GameEventValueAbi* slot =")
+                lines.append("            detail::FindPayloadSlot(raw_, k%s);" % ident)
+                lines.append("        if (slot == nullptr ||")
+                lines.append("            slot->type != static_cast<uint8_t>(GameEventKeyType::Byte))")
+                lines.append("            return fn::Option<uint8_t>{};")
+                lines.append("        return fn::Option<uint8_t>{static_cast<uint8_t>(slot->i)};")
+                lines.append("    }")
+            else:
+                # short/long/int/uint64/player/player_controller (and any
+                # future int-carried type): accept the int-like type codes,
+                # reject Float/String/None slots.
+                lines.append("    fn::Option<int64_t> %s() const noexcept {" % method)
+                lines.append("        const GameEventValueAbi* slot =")
+                lines.append("            detail::FindPayloadSlot(raw_, k%s);" % ident)
+                lines.append("        if (slot == nullptr)")
+                lines.append("            return fn::Option<int64_t>{};")
+                lines.append("        const uint8_t t = slot->type;")
+                lines.append("        if (t == static_cast<uint8_t>(GameEventKeyType::Float) ||")
+                lines.append("            t == static_cast<uint8_t>(GameEventKeyType::String) ||")
+                lines.append("            t == static_cast<uint8_t>(GameEventKeyType::None))")
+                lines.append("            return fn::Option<int64_t>{};")
+                lines.append("        return fn::Option<int64_t>{slot->i};")
+                lines.append("    }")
+        lines.append("};")
+        lines.append("")
+        lines.append("static_assert(std::is_trivially_copyable_v<View>);")
+        lines.append("")
+        lines.append("}  // namespace %s" % ns)
+        lines.append("")
+
+    lines.append("}  // namespace dota::events::payload")
+    lines.append("")
+    return "\n".join(lines)
+
+
 def _parse_host_header(path: Path) -> dict[str, list[tuple[str, str]]]:
     # Bootstrap: reconstruct the events table from an existing host header.
     text = path.read_text(encoding="utf-8")
@@ -610,10 +852,16 @@ def main() -> int:
         default=str(SDK_OUT_DEFAULT),
         help="plugin-side typed output header path",
     )
+    ap.add_argument(
+        "--payload-out",
+        default=str(PAYLOAD_OUT_DEFAULT),
+        help="typed payload views output header path",
+    )
     args = ap.parse_args()
 
     out_path = Path(args.out)
     sdk_out_path = Path(args.sdk_out)
+    payload_out_path = Path(args.payload_out)
 
     explicit = Path(args.vpk).expanduser() if args.vpk else None
     vpk_dir = resolve_vpk_dir(explicit)
@@ -675,6 +923,10 @@ def main() -> int:
     sdk_out_path.write_text(
         _render_sdk_header(events), encoding="utf-8", newline="\n"
     )
+    payload_out_path.parent.mkdir(parents=True, exist_ok=True)
+    payload_out_path.write_text(
+        _render_payload_header(events), encoding="utf-8", newline="\n"
+    )
 
     print("vpk=%s" % (vpk_dir if vpk_dir is not None else "(bootstrap)"))
     print(
@@ -689,6 +941,10 @@ def main() -> int:
     if not from_bootstrap:
         print("wrote %s (%d bytes)" % (out_path, out_path.stat().st_size))
     print("wrote %s (%d bytes)" % (sdk_out_path, sdk_out_path.stat().st_size))
+    print(
+        "wrote %s (%d bytes)"
+        % (payload_out_path, payload_out_path.stat().st_size)
+    )
     return 0
 
 
