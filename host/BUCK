@@ -27,6 +27,7 @@ cxx_library(
     deps = [
         "//sdk:fentanyl_sdk",
         "//third_party/internal-sdk:headers",
+        "//third_party/imgui:imgui",
     ],
     visibility = ["PUBLIC"],
 )

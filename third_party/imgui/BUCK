@@ -1,0 +1,46 @@
+# third_party/imgui/BUCK
+#
+# Vendored Dear ImGui — HOST-ONLY (CRT/STL permitted).
+# Must never be added to COFF (.obj) plugin targets: ImGui uses CRT, STL,
+# RTTI and exceptions, all of which violate the CoffLoader purity audit
+# (LookupSafeCoffExternal whitelist, no __CxxFrameHandler4 unwind tables).
+# See README.fentanyl.md in this directory.
+
+load(
+    "//bzl:dota_rules.bzl",
+    "DOTA_BASE_COMPILER_FLAGS",
+    "DOTA_WINDOWS_PREPROCESSOR_FLAGS",
+)
+
+cxx_library(
+    name = "imgui",
+    srcs = [
+        "imgui.cpp",
+        "imgui_draw.cpp",
+        "imgui_tables.cpp",
+        "imgui_widgets.cpp",
+        "backends/imgui_impl_win32.cpp",
+        "backends/imgui_impl_dx11.cpp",
+    ],
+    # imgui_demo.cpp is vendored for reference but intentionally NOT built.
+    exported_headers = glob(["*.h"]) + glob(["backends/*.h"]),
+    header_namespace = "",
+    include_directories = ["."],
+    # Static archive linked into the host DLL. (Shared/default linkage would
+    # ask the linker for a DLL with no dllexport symbols and fail.)
+    preferred_linkage = "static",
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    # Host-compatible flags: C++20 + CRT allowed. No COFF purity flags
+    # (/Zl /GS- /EHs-c- /GR-) — those would break ImGui's STL/exception use.
+    compiler_flags = DOTA_BASE_COMPILER_FLAGS + [
+        "/O2",
+        "/Z7",
+        "/EHsc",
+    ],
+    linker_flags = [
+        "d3d11.lib",
+        "dxgi.lib",
+        "d3dcompiler.lib",
+    ],
+    visibility = ["PUBLIC"],
+)
