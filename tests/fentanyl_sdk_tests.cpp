@@ -3,6 +3,7 @@
 #include <Windows.h>
 #include <array>
 #include <atomic>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -65,6 +66,27 @@ struct HostBindings {
   void (*MockSetActionCooldown)(uint64_t action_raw, float cd_rem,
                                 float cd_max) = nullptr;
 };
+
+bool ContainsCi(std::string_view haystack, std::string_view needle) {
+  if (needle.empty())
+    return true;
+  if (haystack.size() < needle.size())
+    return false;
+  for (size_t i = 0; i + needle.size() <= haystack.size(); ++i) {
+    bool eq = true;
+    for (size_t j = 0; j < needle.size(); ++j) {
+      unsigned char ca = static_cast<unsigned char>(haystack[i + j]);
+      unsigned char cb = static_cast<unsigned char>(needle[j]);
+      if (std::tolower(ca) != std::tolower(cb)) {
+        eq = false;
+        break;
+      }
+    }
+    if (eq)
+      return true;
+  }
+  return false;
+}
 
 int g_Failures = 0;
 
@@ -2720,7 +2742,12 @@ bool RunSuite8(const HostBindings &host,
   }
   CHECK(host.GetRenderCallCount() >= 11);
 
-  CHECK(GameLocalizer::FindItemName(ItemId::Bottle) == "item_bottle");
+  {
+    // Offline VPK display name when the localization table is baked in,
+    // otherwise the internal mock name. Both mean the lookup path works.
+    std::string_view bottle = GameLocalizer::FindItemName(ItemId::Bottle);
+    CHECK(bottle == "item_bottle" || ContainsCi(bottle, "Bottle"));
+  }
   Chat::PrintClient("all", "Fentanyl SDK parity ready");
   Chat::Say("team", "glhf");
   Chat::Roll(1, 100);
@@ -3409,6 +3436,25 @@ bool RunSuite11(const HostBindings &host,
   return true;
 }
 
+bool RunSuite12(const HostBindings &, const dota::detail::CoreApiTable *api) {
+  std::printf(
+      "[Suite 12] Offline VPK localization (Localizer_* display names)...\n");
+  // Case-insensitive contains: exact English strings may shift between patches.
+  std::string_view finger = api->Localizer_FindToken(
+      Hash("DOTA_Tooltip_ability_lion_finger_of_death"));
+  CHECK(ContainsCi(finger, "Finger"));
+  std::string_view blink =
+      api->Localizer_FindToken(Hash("DOTA_Tooltip_Ability_item_blink"));
+  CHECK(ContainsCi(blink, "Blink"));
+  std::string_view lina =
+      api->Localizer_FindToken(Hash("npc_dota_hero_lina:n"));
+  CHECK(ContainsCi(lina, "Lina"));
+  std::string_view unknown = api->Localizer_FindToken(0xDEADBEEFu);
+  CHECK(ContainsCi(unknown, "#token_0x"));
+  std::printf("[Suite 12] PASSED\n");
+  return true;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -3456,6 +3502,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite9(host, api);
   ok = ok && RunSuite10(host, api);
   ok = ok && RunSuite11(host, api);
+  ok = ok && RunSuite12(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

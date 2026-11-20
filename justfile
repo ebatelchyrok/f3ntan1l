@@ -87,7 +87,16 @@ regen dump_dir="":
 
     Write-Host "==> Энумы модификаторов и активности" -ForegroundColor Cyan
     python tools/generate_omni_types.py @dumpArgs
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    Write-Host "==> Display-имена локализации из VPK (warn+skip без VPK)" -ForegroundColor Cyan
+    python tools/gen_localization.py
     exit $LASTEXITCODE
+
+# Оффлайн display-имена локализации из VPK (host-only generated заголовок).
+# just loc / just loc --vpk <dir>
+loc *args="":
+    @python tools/gen_localization.py {{args}}
 
 # Скачать dota2dumped с GitHub и заново сгенерировать типы.
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]

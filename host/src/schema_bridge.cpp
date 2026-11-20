@@ -1,4 +1,10 @@
 #include "dota/generated/game_database.gen.hpp"
+#if __has_include("generated/localization.gen.hpp")
+#include "generated/localization.gen.hpp"
+#define FENTANYL_HAS_LOCALIZATION_GEN 1
+#else
+#define FENTANYL_HAS_LOCALIZATION_GEN 0
+#endif
 #include "host_core.hpp"
 #include "internal-sdk/_globals.hpp"
 #include "internal-sdk/_patterns.hpp"

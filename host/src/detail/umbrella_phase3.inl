@@ -1072,7 +1072,7 @@ void Particle_SetShouldDraw(int32_t index, bool should_draw) {
     host::g_Runtime.particle_should_draw[index] = should_draw;
 }
 
-std::string_view Localizer_FindToken(dota::Hash32 token_hash) {
+std::string_view FindInternalName(dota::Hash32 token_hash) {
     if (token_hash == 0u) return {};
     std::string found;
     {
@@ -1100,20 +1100,95 @@ std::string_view Localizer_FindToken(dota::Hash32 token_hash) {
     if (!found.empty()) {
         return ReturnBufferedLocalizerString(std::move(found));
     }
+    return {};
+}
+
+std::string_view Localizer_FindToken(dota::Hash32 token_hash) {
+    if (token_hash == 0u) return {};
+#if FENTANYL_HAS_LOCALIZATION_GEN
+    if (std::string_view loc = ::host::loc::Find(token_hash); !loc.empty()) {
+        return loc;
+    }
+#endif
+    if (std::string_view internal = FindInternalName(token_hash);
+        !internal.empty()) {
+        return internal;
+    }
     char buf[32]{};
     std::snprintf(buf, sizeof(buf), "#token_0x%08X", static_cast<unsigned>(token_hash));
     return ReturnBufferedLocalizerString(buf);
 }
 
+#if FENTANYL_HAS_LOCALIZATION_GEN
+std::string_view FindLocalizedDisplayName(std::string_view internal,
+                                          std::string_view prefix_a,
+                                          std::string_view prefix_b) {
+    if (internal.empty()) return {};
+    std::string key;
+    key.reserve(prefix_a.size() + internal.size());
+    key.append(prefix_a);
+    key.append(internal);
+    if (std::string_view loc = ::host::loc::Find(dota::Hash(key));
+        !loc.empty()) {
+        return loc;
+    }
+    key.clear();
+    key.append(prefix_b);
+    key.append(internal);
+    if (std::string_view loc = ::host::loc::Find(dota::Hash(key));
+        !loc.empty()) {
+        return loc;
+    }
+    return {};
+}
+#endif
+
 std::string_view Localizer_FindAbilityName(dota::Hash32 ability_hash) {
+#if FENTANYL_HAS_LOCALIZATION_GEN
+    std::string internal{FindInternalName(ability_hash)};
+    if (std::string_view loc = FindLocalizedDisplayName(internal, "DOTA_Tooltip_ability_",
+                                                        "DOTA_Tooltip_Ability_");
+        !loc.empty()) {
+        return loc;
+    }
+#endif
     return Localizer_FindToken(ability_hash);
 }
 
 std::string_view Localizer_FindItemName(dota::Hash32 item_hash) {
+#if FENTANYL_HAS_LOCALIZATION_GEN
+    std::string internal{FindInternalName(item_hash)};
+    if (std::string_view loc = FindLocalizedDisplayName(internal, "DOTA_Tooltip_Ability_",
+                                                        "DOTA_Tooltip_ability_");
+        !loc.empty()) {
+        return loc;
+    }
+#endif
     return Localizer_FindToken(item_hash);
 }
 
 std::string_view Localizer_FindNpcName(dota::Hash32 unit_hash) {
+#if FENTANYL_HAS_LOCALIZATION_GEN
+    std::string internal{FindInternalName(unit_hash)};
+    if (!internal.empty()) {
+        std::string key = internal;
+        key.append(":n");
+        if (std::string_view loc = ::host::loc::Find(dota::Hash(key));
+            !loc.empty()) {
+            return loc;
+        }
+        key = internal;
+        key.append("__en:n");
+        if (std::string_view loc = ::host::loc::Find(dota::Hash(key));
+            !loc.empty()) {
+            return loc;
+        }
+        if (std::string_view loc = ::host::loc::Find(dota::Hash(internal));
+            !loc.empty()) {
+            return loc;
+        }
+    }
+#endif
     return Localizer_FindToken(unit_hash);
 }
 
