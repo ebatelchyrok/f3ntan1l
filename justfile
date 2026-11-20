@@ -95,6 +95,10 @@ regen dump_dir="":
 
     Write-Host "==> Game events из VPK (warn+skip без VPK)" -ForegroundColor Cyan
     python tools/gen_game_events.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    Write-Host "==> Проверка кодоген-бейзлайнов (не ниже baseline)" -ForegroundColor Cyan
+    python tools/check_codegen_baseline.py
     exit $LASTEXITCODE
 
 # Оффлайн display-имена локализации из VPK (host-only generated заголовок).
@@ -211,9 +215,24 @@ test:
         --farmer-obj (Output '//plugins:safe_auto_farmer_obj')
     exit $LASTEXITCODE
 
-# Полная проверка: гигиена, сборка, COFF, тесты.
+# Проверка кодоген-бейзлайнов (не ниже зафиксированных счётчиков).
+codegen-baseline:
+    @python tools/check_codegen_baseline.py
+
+# Обновить кодоген-бейзлайны после осознанного изменения генератора/дампа.
+codegen-baseline-update:
+    @python tools/gen_domain_sdk.py --update-baseline
+    @python tools/check_codegen_baseline.py
+
+# Полная проверка: бейзлайны, гигиена, сборка, COFF, тесты.
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 verify:
-    @python .agents/skills/fentanyl-sdk-engineering/scripts/verify_sdk_production.py
+    $ErrorActionPreference = 'Stop'
+    Write-Host "==> Кодоген-бейзлайны" -ForegroundColor Cyan
+    python tools/check_codegen_baseline.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python .agents/skills/fentanyl-sdk-engineering/scripts/verify_sdk_production.py
+    exit $LASTEXITCODE
 
 # То же самое, но сначала перегенерировать заголовки.
 verify-regen:

@@ -33,6 +33,101 @@ enum class SpecialKey : uint32_t {
     PushLength = 0xA5C4F3B2u,
     DamageAbsorb = 0x94A12F50u,
     ShieldDuration = 0xEA2CC6A9u,
+    AbilityCooldown = 0xEFE7B95Cu,
+    BonusDamage = 0x72CE596Cu,
+    BonusArmor = 0xE9E773A8u,
+    BonusAttackSpeed = 0x0D1C77E5u,
+    BonusHealth = 0xA3869F33u,
+    Speed = 0x7B80C780u,
+    BonusIntellect = 0x41160197u,
+    BonusStrength = 0x4CF3EAC4u,
+    BonusManaRegen = 0x21834028u,
+    SlowDuration = 0x2DA615EDu,
+    AbilityCastRange = 0xDB898C9Fu,
+    ProjectileSpeed = 0x5DD8707Au,
+    BonusMana = 0x089E2706u,
+    StunDuration = 0x7FC5BE66u,
+    BonusAllStats = 0xB1F37C2Cu,
+    BonusAgility = 0x4600CE84u,
+    AuraRadius = 0x0E005581u,
+    Slow = 0x6D9542B8u,
+    BonusMovementSpeed = 0x8687002Cu,
+    DebuffDuration = 0xD61DFD08u,
+    MovementSlow = 0x2B8132F8u,
+    AbilityManaCost = 0x382DB5E7u,
+    MovementSpeed = 0x1F1A79C0u,
+    ManaRegen = 0xE7080024u,
+    VisionRadius = 0xFB1F2C30u,
+    AttackSpeed = 0x0ABFA3B9u,
+    AbilityCharges = 0x3A56CDAAu,
+    TickInterval = 0x1B25AAACu,
+    TickRate = 0xAB20B273u,
+    KnockbackDuration = 0xAA31E3EDu,
+    Range = 0xFADC0CD2u,
+    NeutralChanceToCast = 0xAD9980CFu,
+    NeutralCastAttemptCooldown = 0xCBBEA230u,
+    SpellAmp = 0x70D53AE4u,
+    HealthRegen = 0x1CBFCB59u,
+    AbilityChargeRestoreTime = 0x1AB3B4E0u,
+    StatusResistance = 0xD14EF6F5u,
+    HpRegen = 0xF9C6885Fu,
+    BaseDamage = 0x0AC5F700u,
+    KnockbackDistance = 0x4E115542u,
+    MaxStacks = 0xAC040483u,
+    CastRangeBonus = 0xC6E269C4u,
+    ModelScale = 0x2180145Fu,
+    MagicResistance = 0x8ECB9A34u,
+    LingerDuration = 0x3C250C27u,
+    MaxLevel = 0x82DC2AE0u,
+    MaxCharges = 0x51CA0323u,
+    MagicResist = 0x7D84C53Bu,
+    BonusAttackRange = 0x7457FB7Fu,
+    Armor = 0xF84984D4u,
+    VisionDuration = 0xA7AB91FEu,
+    AttackRangeBonus = 0xBB9F2F0Bu,
+    MovespeedSlow = 0xD4750E85u,
+    Delay = 0x4ED1F1D8u,
+    DamagePct = 0xB4086E48u,
+    IllusionDuration = 0xA4262D97u,
+    DamageInterval = 0xEC1DC0F0u,
+    Evasion = 0x51009780u,
+    DamageReduction = 0x0082059Au,
+    FadeTime = 0xA989B025u,
+    DamageThreshold = 0x9C00B610u,
+    MaxDistance = 0xF7C1B7D9u,
+    ImpactRadius = 0xD3B518EEu,
+    BurnDuration = 0x8EB7B88Du,
+    MoveSpeed = 0xFA93E32Cu,
+    CastRange = 0x5B11AA98u,
+    StackDuration = 0x9C937840u,
+    ImpactDamage = 0xAB1AFCF9u,
+    CastAnimation = 0xFB65E91Bu,
+    SpellLifesteal = 0xADFEBF43u,
+    AnimationRate = 0x7A748E64u,
+    DamageDelay = 0x56CBE070u,
+    MaxDuration = 0xDD212BCEu,
+    ThinkInterval = 0x8C82739Du,
+    AuraHealthRegen = 0x9A07839Fu,
+    PaintDuration = 0xEB4BE72Cu,
+    BurnInterval = 0x2DF440F8u,
+    CritMultiplier = 0x7C90F209u,
+    Value = 0x425ED3CAu,
+    BonusSpellAmp = 0x7C9E6470u,
+    ArmorReduction = 0x9B545FE6u,
+    MaxDamage = 0x930C5D7Fu,
+    AreaOfEffect = 0x4B0EE358u,
+    TurnRate = 0xC4CB6145u,
+    SilenceDuration = 0xDA532669u,
+    AttackDamage = 0x55FFD763u,
+    DamageBonus = 0xB909007Cu,
+    Count = 0x39B1DDF4u,
+    IllusionEffectiveness = 0x3427A567u,
+    AbilityDuration = 0x8A37A601u,
+    AttackSlow = 0x722EE54Fu,
+    HpRegenAmp = 0x997AD6BEu,
+    SlowPct = 0x36FF0C90u,
+    Health = 0x6B98ED8Fu,
+    SlowResistance = 0xC9C052E0u,
     SelfDamage = 0xA975D719u,
     HealAmount = 0x420C7F20u,
     MissileSpeed = 0x20845DDFu,
@@ -45,11 +140,8 @@ enum class SpecialKey : uint32_t {
     ShardWaveIntervalReduction = 0x16F66D65u,
     PitDamage = 0x9D125396u,
     PitDuration = 0xA59D9803u,
-    ProjectileSpeed = 0x5DD8707Au,
     MidairExplosionRadius = 0x6A7F3666u,
-    AreaOfEffect = 0x4B0EE358u,
     PathRadius = 0x73ADD3C9u,
-    Speed = 0x7B80C780u,
     ManaVoidAoeRadius = 0x4A58D6B4u,
     ManaVoidDamagePerMana = 0xCA28907Fu,
     SearchRadius = 0x08DF67B0u,
@@ -63,9 +155,7 @@ enum class SpecialKey : uint32_t {
     ExplosionRadius = 0x47447B6Bu,
     GrabRadiusScepter = 0x6DB96257u,
     AxeDamage = 0x9018192Du,
-    Delay = 0x4ED1F1D8u,
     HpPct = 0xE11BCA1Du,
-    BonusDamage = 0x72CE596Cu,
     BarrelImpactDamage = 0x17AD59D8u,
     DrinkDuration = 0xB5DB8CB6u,
     QuillBaseDamage = 0xB0D0FF8Au,
@@ -76,7 +166,6 @@ enum class SpecialKey : uint32_t {
     ChaosBoltSpeed = 0x1851B4BFu,
     DamageMin = 0x4828BA1Fu,
     PiercesImmunity = 0xAAC8EC5Du,
-    AuraRadius = 0x0E005581u,
     CurrentHpPct = 0xA1F6F4E7u,
     BaseValue = 0xC255368Au,
     SummonCentaurs = 0xB3A66FB4u,
@@ -85,11 +174,8 @@ enum class SpecialKey : uint32_t {
     SummonTrolls = 0xECBB36B3u,
     SummonSatyrs = 0xF40F9EB7u,
     SummonFrogs = 0xDD8A2526u,
-    DamagePct = 0xB4086E48u,
     ProjectileWidth = 0x57D4B6F1u,
-    ImpactDamage = 0xAB1AFCF9u,
     NovaDamage = 0x739DE7F1u,
-    Value = 0x425ED3CAu,
     Width = 0x95876E1Fu,
     ScepterLengthMultiplier = 0xD1A688D8u,
     NetSpeed = 0x642AC4C0u,
@@ -101,7 +187,6 @@ enum class SpecialKey : uint32_t {
     StunRadius = 0x23F8F818u,
     DestinationRadius = 0x65A93206u,
     DestinationTravelSpeed = 0x0854F1DCu,
-    Range = 0xFADC0CD2u,
     HammerDamage = 0x7171B229u,
     HammerAoeRadius = 0x052FB682u,
     ShardCastPoint = 0x624F499Au,
@@ -163,9 +248,7 @@ enum class SpecialKey : uint32_t {
     TrapRadius = 0x80530ED5u,
     TotalDamage = 0x5D0B9563u,
     BasePower = 0x8E923B06u,
-    MaxDamage = 0x930C5D7Fu,
     HealthCost = 0x7BC01225u,
-    CastRangeBonus = 0xC6E269C4u,
     ChargeSpeed = 0x6B6D106Du,
     HealthDamage = 0x8C9918A1u,
     TravelSpeed = 0xDD383D45u,
@@ -175,7 +258,6 @@ enum class SpecialKey : uint32_t {
     RadialCount = 0xE82F7202u,
     RadiusStart = 0x530B6008u,
     ManaBurned = 0x0B79F2F7u,
-    BaseDamage = 0x0AC5F700u,
     WexDamage = 0x5E7D93C5u,
     PathDuration = 0xEBBE22EFu,
     PiercesMagicImmunity = 0x8B7E6F7Du,
@@ -194,7 +276,6 @@ enum class SpecialKey : uint32_t {
     BlastRadius = 0x5D427A60u,
     GhostshipWidth = 0x0C075701u,
     GhostshipSpeed = 0x191FD90Au,
-    DamageBonus = 0xB909007Cu,
     CleaveDistance = 0x2D392B49u,
     TorrentDamage = 0x0CF37E7Bu,
     TorrentDuration = 0xBEDDE1A2u,
@@ -202,7 +283,6 @@ enum class SpecialKey : uint32_t {
     DuelRadiusBonus = 0xA9D35DFAu,
     DamagePerHero = 0xCA700FDDu,
     DamagePerUnit = 0x39D95853u,
-    HpRegen = 0xF9C6885Fu,
     ShardMaxCount = 0xC0111A26u,
     ShardRadiusIncrease = 0x4BCB2557u,
     ShardSecondaryDelay = 0x3D8AFFDAu,
@@ -231,7 +311,6 @@ enum class SpecialKey : uint32_t {
     SkewerSpeed = 0xBD7B8FE4u,
     SkewerRadius = 0xABFDA807u,
     SkewerDamage = 0xC0421514u,
-    MoveSpeed = 0xFA93E32Cu,
     LandingRadius = 0x5D49AE27u,
     PulseRadius = 0xD0FB0D01u,
     CritMult = 0xBD372CCCu,
@@ -252,11 +331,9 @@ enum class SpecialKey : uint32_t {
     StrikeRadius = 0xD1D49A36u,
     StrikeFlatDamage = 0x3C2E29F1u,
     StrikeCritMult = 0x91F1FCABu,
-    ImpactRadius = 0xD3B518EEu,
     SpringLeapSpeed = 0x04CE8F13u,
     GroundJumpDistance = 0xBE26692Bu,
     SecondRadius = 0xB2EBE144u,
-    CastRange = 0x5B11AA98u,
     DamageBase = 0x863F1BC0u,
     DamageMax = 0x56154871u,
     MorphRate = 0x8EAEFA6Cu,
@@ -291,17 +368,14 @@ enum class SpecialKey : uint32_t {
     BurnDamage = 0xB9BFBBC0u,
     ScepterMana = 0x349F3605u,
     StrMultiplier = 0x7045748Eu,
-    AttackRangeBonus = 0xBB9F2F0Bu,
     BoltSpeed = 0x0D57E546u,
     ChannelTime = 0xDEA0FF58u,
     HealPerSecond = 0xDF9D5D00u,
-    TurnRate = 0xC4CB6145u,
     HitRadius = 0x875605CDu,
     ForwardMoveSpeed = 0x7A6509D6u,
     DashRange = 0xAF1FACEBu,
     DashSpeed = 0xE3569FC1u,
     Strikes = 0x976FDB74u,
-    AttackDamage = 0x55FFD763u,
     PctHealthDamageInitial = 0xDDEB7FBEu,
     DaggerSpeed = 0x2AEE31C7u,
     AttackFactor = 0x385BC911u,
@@ -309,7 +383,6 @@ enum class SpecialKey : uint32_t {
     LanceDamage = 0x45ED192Cu,
     DiveDuration = 0x8C2A1768u,
     DashLength = 0x8726B27Au,
-    MaxDistance = 0xF7C1B7D9u,
     KnockbackDamage = 0x4BE11B20u,
     KnockbackRadius = 0x2C29B493u,
     FragmentImpactRadius = 0x55575217u,
@@ -348,7 +421,6 @@ enum class SpecialKey : uint32_t {
     BurnAmount = 0x575C3DC9u,
     IntMultiplier = 0xFB52B768u,
     CandyDeliveryInterval = 0xBB4D209Du,
-    MaxCharges = 0x51CA0323u,
     ChargeRestoreTime = 0x7E7CCF1Cu,
     HealthLost = 0xF4E92CC6u,
     PassDamage = 0x9F814F40u,
@@ -374,7 +446,6 @@ enum class SpecialKey : uint32_t {
     PointBlankDmgBonusPct = 0x1AD8B61Fu,
     ScepterCastPoint = 0xD866AF24u,
     ShrapnelDamage = 0x7E98F060u,
-    DamageDelay = 0x56CBE070u,
     DaggerRadius = 0xF6A8DBB2u,
     BashRadius = 0xB8231D26u,
     BallLightningTravelCostBase = 0xEAC8CB4Au,
@@ -392,7 +463,6 @@ enum class SpecialKey : uint32_t {
     Lifetime = 0x5212ABEEu,
     ShardDamage = 0xA699225Du,
     HpDmg = 0x4BFE492Au,
-    BonusArmor = 0xE9E773A8u,
     ScepterSpeed = 0x41404BADu,
     AdditionalRange = 0x6B38A046u,
     GushDamage = 0x101960F6u,
@@ -415,7 +485,6 @@ enum class SpecialKey : uint32_t {
     SnowballRadius = 0x51F91D4Au,
     SnowballDamage = 0x935C0CC5u,
     SnowballDamageBonus = 0x699A1BA1u,
-    CritMultiplier = 0x7C90F209u,
     DecayDamage = 0x488BCE83u,
     MaxUnits = 0xCD74FA45u,
     ShockRadius = 0xDEE14E88u,
@@ -446,21 +515,18 @@ enum class SpecialKey : uint32_t {
     CloudDuration = 0xB2D04B67u,
     SpreadAoe = 0xF731C4EAu,
     ReincarnateTime = 0x02B3E0CBu,
-    MaxLevel = 0x82DC2AE0u,
     ManaAmount = 0x2A256B7Bu,
     ReplenishAmount = 0x1CDC8E8Eu,
     ReplenishRadius = 0xC8D92790u,
     ToggleCooldown = 0xF3260C47u,
     RuneExpireTime = 0x543F1E13u,
     RestoreTime = 0x67DEC2EBu,
-    ManaRegen = 0xE7080024u,
     CycloneDuration = 0xC567D6FFu,
     HealthGain = 0xA8ED4A73u,
     BlastDamageBase = 0xBE660EC5u,
     HpRestore = 0x15FB3C1Cu,
     ImpactDamageUnits = 0x1B73C1E5u,
     ImpactDamageBuildings = 0xE0E7003Fu,
-    HealthRegen = 0x1CBFCB59u,
     ReplenishMana = 0x345DEF1Du,
     ReplenishHealth = 0x8D8FF948u,
     ChainRadius = 0xFC604A29u,
@@ -475,47 +541,34 @@ enum class SpecialKey : uint32_t {
     HealthSacrifice = 0x31462D69u,
     ManaGain = 0x2B891308u,
     SoulHealAmount = 0xB09F1B16u,
-    BonusStrength = 0x4CF3EAC4u,
-    BonusAgility = 0x4600CE84u,
     BaseAttackRangeMelee = 0x813496B0u,
     BashChanceMelee = 0x71B43E3Fu,
     BashChanceRanged = 0x3FE68C16u,
     BashDuration = 0x69816020u,
     BashCooldown = 0xD3C4FD11u,
     BonusChanceDamage = 0x0A0A1563u,
-    StunDuration = 0x7FC5BE66u,
     DisappearTime = 0x8CD327CEu,
     DisappearTimeMinutesTooltip = 0x0FAF9EB0u,
     DisappearTimeTurbo = 0x55CB0009u,
-    BonusHealth = 0xA3869F33u,
-    BonusMana = 0x089E2706u,
     HealthThresholdPct = 0xD6A127ABu,
-    StatusResistance = 0xD14EF6F5u,
     CooldownDuration = 0x82B8507Du,
     InitialCooldown = 0xDA89079Du,
-    BonusManaRegen = 0x21834028u,
     ExtraBonusDamage = 0xFEFE60FBu,
     AuraMovementSpeed = 0x3EE1892Au,
-    AuraHealthRegen = 0x9A07839Fu,
     BonusStr = 0xB52088BCu,
     BonusInt = 0x738697A2u,
     BonusAttackSpeedPct = 0x54D2479Du,
     BonusMovementSpeedPct = 0xF1D05BF4u,
     ChargesTooltip = 0x65AAE9FAu,
-    BonusAllStats = 0xB1F37C2Cu,
     BonusHealthRegen = 0xCB817FB5u,
-    Slow = 0x6D9542B8u,
-    SlowDuration = 0x2DA615EDu,
     BonusSpellDamage = 0x5C53430Bu,
     PrimaryStat = 0xC8B367E8u,
     PrimaryStatUniversal = 0xEF3B931Au,
-    BonusIntellect = 0x41160197u,
     DebuffAmp = 0x26923BB6u,
     BonusMovement = 0x72904514u,
     AuraManaRegen = 0x2A63AF5Eu,
     BonusIntelligence = 0xEEB54EF6u,
     ManaRestorePct = 0xE914312Fu,
-    BonusAttackSpeed = 0x0D1C77E5u,
     UnholyBonusDamage = 0x4E75C428u,
     UnholyBonusStrength = 0x0B242AC8u,
     UnholyBonusArmor = 0x432BBC7Cu,
@@ -526,10 +579,7 @@ enum class SpecialKey : uint32_t {
     AuraAttackSpeed = 0x21838B37u,
     AuraPositiveArmor = 0x98241798u,
     AuraNegativeArmor = 0x9CAB3E90u,
-    Evasion = 0x51009780u,
     FlightThreshold = 0x2B8969E7u,
-    KnockbackDistance = 0x4E115542u,
-    KnockbackDuration = 0xAA31E3EDu,
     ViewAngleRestriction = 0xBB0EF78Du,
     BonusMovementSpeedRanged = 0x3959CCB6u,
     BonusMovementSpeedMelee = 0x9926DF5Fu,
@@ -545,7 +595,6 @@ enum class SpecialKey : uint32_t {
     UpgradedCleaveBonus = 0x0BB9496Eu,
     UpgradedDamageBonus = 0xB7CB9747u,
     XpPerCharge = 0x1C457196u,
-    ModelScale = 0x2180145Fu,
     SpellReduce = 0x42237FC8u,
     BlindDuration = 0xCD0AF3E1u,
     BlindPct = 0x504C59ACu,
@@ -554,38 +603,29 @@ enum class SpecialKey : uint32_t {
     ActiveReflectionPct = 0x7914AD35u,
     CorruptionArmor = 0x91F88DC0u,
     CorruptionDuration = 0xF80E5109u,
-    MovespeedSlow = 0xD4750E85u,
     DamageOverTime = 0x3463B721u,
-    TickRate = 0xAB20B273u,
-    DebuffDuration = 0xD61DFD08u,
     MovespeedSlowMin = 0x57CE6AFAu,
     MovespeedSlowMax = 0x41E1D010u,
     BonusMpRegen = 0x98354686u,
     BonusHpRegen = 0x49954543u,
-    SpellLifesteal = 0xADFEBF43u,
     SpellLifestealWhileActive = 0xDE4FF804u,
     HpCost = 0xC2CCB0EFu,
     AuraSpellVulnerability = 0xD82F7512u,
-    SilenceDuration = 0xDA532669u,
     SilenceDamagePercent = 0xA80E810Eu,
     SpellAmpDebuff = 0xEE856D7Bu,
     ProcDamageHeroes = 0x97FF513Cu,
     ProcDamageCreeps = 0xF22C4C7Eu,
     NightVision = 0xE5454F5Au,
-    BonusMovementSpeed = 0x8687002Cu,
     BonusMsDuration = 0x578638D2u,
     HealthRestorePct = 0x96854FB2u,
     BreakOnHeroDamage = 0x0D663747u,
     StoredRuneDuration = 0x5BCBA41Cu,
-    Health = 0x6B98ED8Fu,
     Mana = 0xD997830Au,
     MaxChargesPerKill = 0x2A6B553Cu,
     RechargeTime = 0x207D3B30u,
-    MovementSpeed = 0x1F1A79C0u,
     TreeDuration = 0x04C122D2u,
     BarrierDamage = 0x9F9F8C18u,
     MeleeAttackRange = 0x495FB062u,
-    Armor = 0xF84984D4u,
     BonusAoeArmor = 0x01F9D5C4u,
     BonusAoeRadius = 0x8503A563u,
     BullwhipDelayTime = 0x6D57C61Eu,
@@ -597,21 +637,17 @@ enum class SpecialKey : uint32_t {
     AllyProcCooldown = 0xFDC80350u,
     PushTime = 0x3E278EFFu,
     EnemyCastRange = 0xA85AC309u,
-    BonusSpellAmp = 0x7C9E6470u,
     CastRangeLimit = 0x58D225B4u,
     BackstabDuration = 0x7746A73Bu,
-    MagicResistance = 0x8ECB9A34u,
     AoeBonus = 0x087C33E0u,
     DamageReturnHero = 0xAF523398u,
     DamageReturnCreep = 0x215A6F59u,
     CastSpeedPct = 0x071E6B4Eu,
     CooldownSlowPct = 0xE24E3940u,
-    StackDuration = 0x9C937840u,
     BonusMagicalArmor = 0x684FBC75u,
     TooltipResist = 0x1FF8B2BFu,
     DamageIllusions = 0xA06A7B9Fu,
     AllStats = 0x76060370u,
-    DamageThreshold = 0x9C00B610u,
     DamageAoe = 0x7892D53Cu,
     DamageCreep = 0x09898E32u,
     Cooldown = 0x85D8A7E8u,
@@ -637,7 +673,6 @@ enum class SpecialKey : uint32_t {
     BlockPenaltyRanged = 0x8BB8B2DAu,
     MaxHpPct = 0x5ADA26AAu,
     AddNostackDebuff = 0x328FA909u,
-    SlowPct = 0x36FF0C90u,
     HealReduce = 0xF047021Au,
     TooltipDropDamage = 0xB59C4F7Cu,
     Aspd = 0xFAECE119u,
@@ -671,12 +706,8 @@ enum class SpecialKey : uint32_t {
     BaseAttackRange = 0x94DC13F3u,
     DamagePerSec = 0xB682D846u,
     Movespeed_2 = 0x9F49799Fu,
-    LingerDuration = 0x3C250C27u,
-    MovementSlow = 0x2B8132F8u,
     IntellectPct = 0x4DFF39E3u,
-    AttackSpeed = 0x0ABFA3B9u,
     Movment = 0xAC070381u,
-    BonusAttackRange = 0x7457FB7Fu,
     ActiveBonusAttackRange = 0xCA07B9DEu,
     EnchantmentBonusBase = 0xA9CDF752u,
     EnchantmentBonusGrowth = 0xEC278C50u,
@@ -691,7 +722,6 @@ enum class SpecialKey : uint32_t {
     HealthRestoration = 0x2A406298u,
     BatReduce = 0xC64297B7u,
     IntelligencePct = 0xF1A6BC62u,
-    MagicResist = 0x7D84C53Bu,
     BonusPotency = 0x7890586Bu,
     CooldownReduction = 0x993A4A22u,
     MaxMana = 0x4A25BC2Du,
@@ -706,7 +736,6 @@ enum class SpecialKey : uint32_t {
     MovespeedPct = 0xCE622E47u,
     HpRegenReduce = 0xD815CB0Eu,
     HealAmp = 0x3220271Au,
-    SpellAmp = 0x70D53AE4u,
     BaseAttackDamage = 0x19D0A123u,
     KnockbackResist = 0x24E0E977u,
     AttackLifesteal = 0x196D6A0Fu,
@@ -724,16 +753,12 @@ enum class SpecialKey : uint32_t {
     HealthGainDuration = 0x4CC9016Cu,
     StackThreshold = 0x90036F93u,
     StackResist = 0xE0295962u,
-    MaxStacks = 0xAC040483u,
     BlastMovementSlow = 0x7F944FD1u,
     BlastStatMultiplier = 0x31B0F996u,
     DurationAlly = 0xD92DBAE4u,
     EtherealDamageBonus = 0x470707C5u,
     BurnDpsBuildings = 0x75AF70BCu,
     BurnDpsUnits = 0x00A1274Eu,
-    BurnDuration = 0x8EB7B88Du,
-    BurnInterval = 0x2DF440F8u,
-    MaxDuration = 0xDD212BCEu,
     DeathRadius = 0xD318E694u,
     HealthRegenPct = 0x4219CEF1u,
     GoldAmount = 0xDCD2CDA8u,
@@ -753,7 +778,6 @@ enum class SpecialKey : uint32_t {
     BarrierDuration = 0x4A45A125u,
     BarrierAmount = 0x3E634F21u,
     BarrierPct = 0xBCC18168u,
-    AttackSlow = 0x722EE54Fu,
     CastSlow = 0x2A233E02u,
     PctStrDamagePerSecond = 0xADEE98E1u,
     InitialFadeDelay = 0x7F617E06u,
@@ -811,7 +835,6 @@ enum class SpecialKey : uint32_t {
     Strength = 0xE07A18B0u,
     Agility = 0xBB90B938u,
     BaseCount = 0xD2F688B4u,
-    Count = 0x39B1DDF4u,
     SecondaryTargetRangeBonus = 0xEA35C38Du,
     SecondaryTargetAngle = 0x511D8127u,
     ProcChance = 0xD0C88BA2u,
@@ -822,7 +845,6 @@ enum class SpecialKey : uint32_t {
     PoisonBaseDamage = 0x822BC969u,
     PoisonDamagePerSecond = 0x9D5DFEFCu,
     AttackDamageAura = 0x46C8ECCFu,
-    IllusionDuration = 0xA4262D97u,
     OutgoingDamageTooltip = 0xFCFABBCDu,
     TooltipIncomingDamageTotalPct = 0x0B4D7282u,
     BonusAgi = 0x05679B44u,
@@ -838,10 +860,7 @@ enum class SpecialKey : uint32_t {
     BonusChance = 0x068412FDu,
     HealthRegenLoss = 0x40F0C585u,
     HpDamage = 0x5CAB531Bu,
-    DamageInterval = 0xEC1DC0F0u,
     ManaRegenMultiplier = 0xD6895E72u,
-    SlowResistance = 0xC9C052E0u,
-    HpRegenAmp = 0x997AD6BEu,
     BuffRadius = 0x607CB0B7u,
     BackstabDamage = 0x02FD016Eu,
     BackstabAngle = 0x158481D6u,
@@ -868,14 +887,12 @@ enum class SpecialKey : uint32_t {
     WaterAcceleration = 0x64D0C8D5u,
     Seconds = 0x66B6CDEAu,
     ImagesCount = 0xCDE790A3u,
-    IllusionEffectiveness = 0x3427A567u,
     ImagesDoDamagePercentMelee = 0x110E5A66u,
     TooltipDamageOutgoingMelee = 0xCABBA998u,
     ImagesTakeDamagePercent = 0xA163424Bu,
     TooltipDamageIncomingTotalPct = 0x28781FE4u,
     ImagesDoDamagePercentRanged = 0xD416F05Du,
     TooltipDamageOutgoingRanged = 0xAB59DA9Fu,
-    VisionRadius = 0xFB1F2C30u,
     DamageRedirection = 0xED4E3B89u,
     BerserkBonusAttackSpeed = 0xB0BF908Eu,
     BerserkBonusMovementSpeedMelee = 0x525C538Cu,
@@ -916,7 +933,6 @@ enum class SpecialKey : uint32_t {
     BonusChanceDamageIllu = 0x41291BB6u,
     ConsumedBonus = 0x8CEFC8D7u,
     ConsumedBonusNightVision = 0x44A8E797u,
-    AbilityCastRange = 0xDB898C9Fu,
     RicochetRadiusEnd = 0x7552C105u,
     RicochetStunDuration = 0xF2F5E082u,
     RicochetDistanceMultiplier = 0xB60DECC8u,
@@ -956,9 +972,7 @@ enum class SpecialKey : uint32_t {
     SlowMelee = 0xC8D911DBu,
     SlowRanged = 0xC82BC862u,
     HealReduction = 0xC265C085u,
-    ArmorReduction = 0x9B545FE6u,
     SlowRange = 0x39745B32u,
-    TickInterval = 0x1B25AAACu,
     SelfDmgPct = 0x352F50CCu,
     DamagePctOverTime = 0x157AB319u,
     BonusLifesteal = 0x0F77B056u,
@@ -1023,7 +1037,6 @@ enum class SpecialKey : uint32_t {
     SpellLifestealAura = 0x2A46276Fu,
     DamageAura = 0x85A9B946u,
     LifestealCreepsTooltip = 0x758E18C1u,
-    PaintDuration = 0xEB4BE72Cu,
     HealthTooltip = 0x6E10111Bu,
     HpBonus = 0x5541A801u,
     BuffLingerDuration = 0x020A7E83u,
@@ -1040,7 +1053,6 @@ enum class SpecialKey : uint32_t {
     AuraHealthRegenPct = 0xF176D847u,
     VisionBonus = 0x322A04C5u,
     HpDmgRosh = 0x5D8858DBu,
-    FadeTime = 0xA989B025u,
     MovementSpeedReduction = 0x06185F1Au,
     FadeDuration = 0x1F792DCCu,
     UpgradeRadius = 0xCB1E020Eu,
@@ -1137,11 +1149,8 @@ enum class SpecialKey : uint32_t {
     PactAuraRadius = 0x79E7748Cu,
     DamagePenaltyAura = 0x53E2D0B0u,
     AuraDps = 0x0E8D62E4u,
-    AbilityCooldown = 0xEFE7B95Cu,
     AbsorbToDamage = 0xBBD3B2ECu,
     AbsorbDamageAoe = 0xF600DC9Cu,
-    AbilityCharges = 0x3A56CDAAu,
-    AbilityChargeRestoreTime = 0x1AB3B4E0u,
     ImmolateDamage = 0xA373CF1Du,
     ImmolateAoe = 0x8B8209C7u,
     ImmolateTick = 0xCDD8E1B1u,
@@ -1168,7 +1177,6 @@ enum class SpecialKey : uint32_t {
     MovespeedBonusSlow = 0xE9A54CDDu,
     MovespeedBonusModerate = 0x94DDEB91u,
     MovespeedBonusFast = 0x369B7A66u,
-    ThinkInterval = 0x8C82739Du,
     FirstLotusPickupTime = 0x09A35ADEu,
     PickupTimeReductionPct = 0xC82FBCB1u,
     MinLotusPickupTime = 0xCFC61230u,
@@ -1221,7 +1229,6 @@ enum class SpecialKey : uint32_t {
     PitInterval = 0xAA9E3E26u,
     EnsnareDuration = 0x1FE14728u,
     SpeedBonus = 0x006742BCu,
-    AnimationRate = 0x7A748E64u,
     StopDistance = 0x6FD4B5B5u,
     BarrierMaxHealthPct = 0x43654488u,
     BonusMs = 0x908746D5u,
@@ -1250,7 +1257,6 @@ enum class SpecialKey : uint32_t {
     TooltipScepterBonus = 0x005D4015u,
     StrReductionDuration = 0x8AA341EBu,
     MovementSlowPct = 0x268E90D0u,
-    AbilityManaCost = 0x382DB5E7u,
     AttacksAsMagic = 0xF8AFEB27u,
     BreakDistance = 0x7107E302u,
     Leash = 0x63670C6Au,
@@ -1330,7 +1336,6 @@ enum class SpecialKey : uint32_t {
     ShouldStack = 0x85CF4CE1u,
     AppliesBattleHunger = 0x409DE7A8u,
     TriggerAttacks = 0x1CA601A9u,
-    DamageReduction = 0x0082059Au,
     AttacksIncreaseCounter = 0xA3658684u,
     HelixLifesteal = 0xA97BEAD5u,
     SpeedDuration = 0x28BF39C5u,
@@ -1442,8 +1447,6 @@ enum class SpecialKey : uint32_t {
     FireballSpacing = 0x542DC85Eu,
     FireballForwardOffset = 0xBA605504u,
     PlayerCastPoint = 0x7C19D933u,
-    NeutralChanceToCast = 0xAD9980CFu,
-    NeutralCastAttemptCooldown = 0xCBBEA230u,
     DamagePercent = 0xAF85D3C2u,
     StrongDispelCount = 0x3E628FF6u,
     DelayPlusCastpointTooltip = 0x3FB36B51u,
@@ -1691,11 +1694,9 @@ enum class SpecialKey : uint32_t {
     AnimDelay = 0xEE299FC0u,
     CloneHealth = 0xC49EA611u,
     AttackspeedSlow_2 = 0x6D301B68u,
-    VisionDuration = 0xA7AB91FEu,
     PhysicalBarrierAmount = 0xD22CB539u,
     PhysicalBarrierSelfAmount = 0x7D5FC1F4u,
     PhysicalBarrierDuration = 0x245E931Du,
-    AbilityDuration = 0x8A37A601u,
     ExplosionIntervalTooltip = 0x3BAA91F8u,
     NumExplosions = 0x6C4FD7C8u,
     ExplosionMinDist = 0xE9EF2570u,
@@ -2190,7 +2191,6 @@ enum class SpecialKey : uint32_t {
     MagicMissileStun = 0x50165EF0u,
     BonusDamageThreshold = 0x8696936Cu,
     Ticks = 0x9FAEE275u,
-    CastAnimation = 0xFB65E91Bu,
     DamageCount = 0x21F932ACu,
     DamageBlock = 0xF0606C8Au,
     LightStrikeArrayStunDuration = 0x0707AA2Au,
@@ -4417,436 +4417,767 @@ enum class SpecialKey : uint32_t {
 };
 
 enum class ItemId : uint32_t {
+    /// Blink Dagger
     Blink = 0x8D18B05Fu,
+    /// Scythe of Vyse
     Sheepstick = 0xC6FA3B72u,
+    /// Bottle
     Bottle = 0x25DAFB87u,
+    /// Power Treads
     PowerTreads = 0x0E8A0448u,
+    /// Soul Ring
     SoulRing = 0x6DFE03F7u,
+    /// Arcane Boots
     ArcaneBoots = 0xD6C3358Fu,
+    /// Phase Boots
     PhaseBoots = 0xE5C9F8DCu,
+    /// Black King Bar
     BlackKingBar = 0x1ABA5DCEu,
+    /// Force Staff
     ForceStaff = 0xBCB2D567u,
+    /// Hurricane Pike
     HurricanePike = 0x26907E4Cu,
+    /// Eul's Scepter of Divinity
     EulsScepter = 0x19781D78u,
+    /// Wind Waker
     WindWaker = 0x6634533Cu,
+    /// Lotus Orb
     LotusOrb = 0xBA774B08u,
+    /// Orchid Malevolence
     Orchid = 0x427AF89Cu,
+    /// Bloodthorn
     Bloodthorn = 0xFD4333F2u,
+    /// Abyssal Blade
     AbyssalBlade = 0x8AEAC3E1u,
+    /// Shiva's Guard
     ShivasGuard = 0x5A105499u,
+    /// Dagon
     Dagon = 0x9F36C004u,
+    /// Dagon
     Dagon5 = 0x9AD6939Cu,
+    /// Ethereal Blade
     EtherealBlade = 0x98D33E94u,
+    /// Glimmer Cape
     GlimmerCape = 0x65FB1DECu,
+    /// Manta Style
     MantaStyle = 0x982218F6u,
+    /// Linken's Sphere
     LinkensSphere = 0xD4509446u,
+    /// Magic Wand
     MagicWand = 0xD3BBBFCDu,
+    /// Magic Stick
     MagicStick = 0xD793249Du,
+    /// Pipe of Insight
     Pipe = 0x87A65DD7u,
+    /// Crimson Guard
     CrimsonGuard = 0x63E8F742u,
+    /// Mekansm
     Mekansm = 0xBBA8FC75u,
+    /// Guardian Greaves
     GuardianGreaves = 0x2F07F12Cu,
+    /// Rod of Atos
     RodOfAtos = 0x78346FD2u,
+    /// Gleipnir
     Gleipnir = 0xBC51DDFBu,
+    /// Nullifier
     Nullifier = 0xEEDBFD17u,
+    /// Shadow Blade
     ShadowBlade = 0x9AE70DA0u,
+    /// Silver Edge
     SilverEdge = 0x5B5D142Au,
+    /// Aegis of the Immortal
     Aegis = 0x7B0F7B66u,
+    /// Aeon Disk
     AeonDisk = 0x2161E9B0u,
+    /// Aether Lens
     AetherLens = 0xFB3B07EBu,
     AetherialHalo = 0xB90691CFu,
+    /// Aghanim's Shard
     AghanimsShard = 0xAAE89932u,
+    /// Aghanim's Shard - Consumable
     AghanimsShardRoshan = 0x5F4AB4B8u,
+    /// Ancient Guardian
     AncientGuardian = 0x86A8B6BDu,
+    /// Drum of Endurance
     AncientJanggo = 0xD023FE72u,
     AncientPerseverance = 0x5FD73C4Du,
+    /// Khanda
     AngelsDemise = 0xBC890C5Bu,
+    /// Apex
     Apex = 0x17924CEFu,
+    /// Arcane Blink
     ArcaneBlink = 0x7428D750u,
+    /// Arcane Ring
     ArcaneRing = 0xFBE90278u,
     ArcaneScout = 0xA4689CC4u,
+    /// Armlet of Mordiggian
     Armlet = 0xD12CE80Cu,
+    /// Ascetic's Cap
     AsceticCap = 0x18DF967Eu,
     AshLegionShield = 0xB0B9104Cu,
     AssassinsDagger = 0x2A06C0A6u,
+    /// Assault Cuirass
     Assault = 0x06B9080Eu,
+    /// Aviana's Feather
     AvianasFeather = 0x72A7C6F8u,
+    /// Ballista
     Ballista = 0xC8C5CB49u,
     Barricade = 0x0E864982u,
+    /// Skull Basher
     Basher = 0xA9D90ACEu,
+    /// Belt of Strength
     BeltOfStrength = 0x24BF754Au,
+    /// Battle Fury
     Bfury = 0xACBFFD2Fu,
+    /// Black Grimoiren(Warlock)
     BlackGrimoire = 0xB6A10BCDu,
+    /// Blast Rig
     BlackPowderBag = 0x271C4B43u,
+    /// Blade Mail
     BladeMail = 0xC1A391CFu,
+    /// Blade of Alacrity
     BladeOfAlacrity = 0xDF4B432Du,
+    /// Blades of Attack
     BladesOfAttack = 0xA17E0F61u,
+    /// Orb of Blight
     BlightStone = 0x99658DC3u,
     BlightedSpirit = 0x3A376C04u,
+    /// Blitz Knuckles
     BlitzKnuckles = 0x73281E69u,
+    /// Blood Grenade
     BloodGrenade = 0xAC876364u,
+    /// Bloodstone
     Bloodstone = 0x56B5F64Au,
+    /// Book of Shadows
     BookOfShadows = 0x70173660u,
+    /// Boots of Speed
     Boots = 0x0D816BDCu,
+    /// Boots of Bearing
     BootsOfBearing = 0x5582DBC9u,
+    /// Band of Elvenskin
     BootsOfElves = 0x260E9FEAu,
     BottomlessChalice = 0x7CC19327u,
+    /// Bracer
     Bracer = 0x19B6829Cu,
+    /// Iron Branch
     Branches = 0x23220183u,
+    /// Broadsword
     Broadsword = 0xD78488CAu,
+    /// Broom Handle
     BroomHandle = 0x8AE96B57u,
+    /// Buckler
     Buckler = 0x93672353u,
+    /// Bullwhip
     Bullwhip = 0xACDFCD54u,
+    /// Butterfly
     Butterfly = 0x6AD7D58Au,
     CasterRapier = 0x30F62FA1u,
     CeremonialRobe = 0x0D5662D1u,
+    /// Chainmail
     Chainmail = 0xBFED4DC7u,
     ChasmStone = 0x87BC7E0Du,
+    /// Cheese
     Cheese = 0x36D5A706u,
     ChippedVest = 0x1AA2C265u,
+    /// Circlet
     Circlet = 0x09CD9555u,
+    /// Clarity
     Clarity = 0xFF7EF661u,
+    /// Claymore
     Claymore = 0x59AD4993u,
+    /// Cloak
     Cloak = 0x59867159u,
+    /// Cloak of Flames
     CloakOfFlames = 0x17D02A44u,
+    /// Clumsy Net
     ClumsyNet = 0xF82E2CC6u,
     ComboBreaker = 0xEE109F00u,
+    /// Consecrated Wraps
     ConsecratedWraps = 0xC9B8A902u,
+    /// Cornucopia
     Cornucopia = 0x2B086310u,
+    /// Animal Courier
     Courier = 0xF2C928AEu,
+    /// Craggy Coat
     CraggyCoat = 0x7EA4E2B8u,
+    /// Crella's Crozier
     CrellasCrozier = 0x72A941E2u,
     CripplingCrossbow = 0x4F7034C2u,
+    /// Crown
     Crown = 0x559CCE46u,
+    /// Eul's Scepter of Divinity
     Cyclone = 0x19781D78u,
     DaggerOfRistul = 0x29C63F7Bu,
+    /// Dagon
     Dagon2 = 0x99D69209u,
+    /// Dagon
     Dagon3 = 0x98D69076u,
+    /// Dagon
     Dagon4 = 0x9BD6952Fu,
+    /// Dandelion Amulet
     DandelionAmulet = 0x0237054Eu,
     DefiantShell = 0x3F06F4FBu,
+    /// Demon Edge
     DemonEdge = 0x92980B6Au,
     Demonicon = 0xDF2E1F27u,
+    /// Desolator
     Desolator = 0x3618E3AEu,
     Desolator2 = 0x88B83B83u,
+    /// Parasma
     Devastator = 0x72BFD6D2u,
     DezunBloodrite = 0x4963ACB4u,
+    /// Diadem
     Diadem = 0x119DFCABu,
+    /// Diffusal Blade
     DiffusalBlade = 0x8A2AA634u,
     DimensionalDoorway = 0xCBFE0238u,
+    /// Disperser
     Disperser = 0x101E28CEu,
     DivineRegalia = 0x9A27F862u,
     DivineRegaliaBroken = 0x84ECA9AEu,
     DormantCurio = 0x54D8FF95u,
+    /// Doubloon
     Doubloon = 0x9F22DA61u,
+    /// Dragon Lance
     DragonLance = 0xBD84ECE0u,
+    /// Dragon Scale
     DragonScale = 0x0323D8D5u,
     DuelistGloves = 0x762BE6C6u,
+    /// Dust of Appearance
     Dust = 0xC7BE68AFu,
+    /// Eaglesong
     Eagle = 0x07826CADu,
+    /// Echo Sabre
     EchoSabre = 0xE56B81E6u,
+    /// Elixir
     Elixer = 0xCBA26DC8u,
+    /// Elven Tunic
     ElvenTunic = 0xEF288903u,
+    /// Enchanted Mango
     EnchantedMango = 0x38AA693Cu,
+    /// Enchanted Quiver
     EnchantedQuiver = 0x5C9D5690u,
+    /// Energy Booster
     EnergyBooster = 0xBFFC3050u,
+    /// Alert
     EnhancementAlert = 0x21863E3Au,
+    /// Audacious
     EnhancementAudacious = 0xA288DB8Au,
+    /// Boundless
     EnhancementBoundless = 0x172FB9D5u,
+    /// Brawny
     EnhancementBrawny = 0x5C5AA345u,
+    /// Crude
     EnhancementCrude = 0x452530F3u,
+    /// Feverish
     EnhancementFeverish = 0xE53B4036u,
+    /// Fleetfooted
     EnhancementFleetfooted = 0x100C13B5u,
+    /// Greedy
     EnhancementGreedy = 0xF96214A4u,
+    /// Keen-eyed
     EnhancementKeenEyed = 0x53F3723Fu,
+    /// Mystical
     EnhancementMystical = 0xA449BCECu,
+    /// Quickened
     EnhancementQuickened = 0x8DF067C5u,
+    /// Timeless
     EnhancementTimeless = 0x2815F800u,
+    /// Titanic
     EnhancementTitanic = 0x7ED235CAu,
+    /// Vampiric
     EnhancementVampiric = 0x0840097Fu,
+    /// Vast
     EnhancementVast = 0xC84DCBAAu,
+    /// Wise
     EnhancementWise = 0x994F28ECu,
+    /// Essence Distiller
     EssenceDistiller = 0xB32D8700u,
     EssenceRing = 0x4A1BDBB2u,
+    /// Eternal Shroud
     EternalShroud = 0x9CD70F84u,
+    /// Ex Machina
     ExMachina = 0xFA760B54u,
+    /// Eye of the Vizier
     EyeOfTheVizier = 0xF44020FEu,
+    /// Faded Broach
     FadedBroach = 0x8407CEA7u,
+    /// Faerie Fire
     FaerieFire = 0x220B7F28u,
+    /// Falcon Blade
     FalconBlade = 0xF8D73327u,
     FallenSky = 0xCB5F0ECBu,
+    /// Healing Lotus
     Famango = 0x00CEFBFCu,
+    /// Healing Salve
     Flask = 0x026001B6u,
     FlayersBota = 0xD1FB6726u,
+    /// Flicker
     Flicker = 0xB1367FB9u,
+    /// Fluffy Hat
     FluffyHat = 0x6E093301u,
+    /// Flying Courier
     FlyingCourier = 0x30F8445Cu,
+    /// Vital Toadstool
     ForagersHealth = 0xC6354835u,
+    /// Tomo'kan Ringcap
     ForagersMana = 0xE811BD64u,
+    /// Ironwood Nut
     ForagersStats = 0xFC963E3Eu,
+    /// Force Boots
     ForceBoots = 0xFB00527Cu,
+    /// Arcanist's Armor
     ForceField = 0x29C94AC5u,
     FortitudeRing = 0x8495C504u,
+    /// Fusion Rune
     FusionRune = 0xF471CA24u,
     GaleGuard = 0x1C945B0Au,
+    /// Gauntlets of Strength
     Gauntlets = 0xA080BE76u,
+    /// Gem of True Sight
     Gem = 0x2FA89A4Au,
+    /// Ghost Scepter
     Ghost = 0x6C4C2126u,
     GiantMaul = 0xCEBED75Au,
+    /// Giant's Ring
     GiantsRing = 0x2DF9EE18u,
     GladiatorHelm = 0x8D447831u,
+    /// Gloves of Haste
     Gloves = 0xC9C26595u,
     GlovesOfTravel = 0x190D0E64u,
     GossamerCape = 0xE26F008Cu,
     GrandmastersGlaive = 0x9605CB0Fu,
+    /// Great Healing Lotus
     GreatFamango = 0xAE41A82Au,
+    /// Daedalus
     GreaterCrit = 0x55A96124u,
+    /// Greater Faerie Fire
     GreaterFaerieFire = 0xD913F91Du,
+    /// Greater Healing Lotus
     GreaterFamango = 0x21B49051u,
     GreaterMango = 0xE4874BD2u,
+    /// Gris-Gris
     Grisgris = 0xA8180757u,
+    /// Grove Bow
     GroveBow = 0xD8179655u,
+    /// Gleipnir
     Gungir = 0xBC51DDFBu,
     GunpowderGauntlets = 0xB3CD575Eu,
+    /// Hand of Midas
     HandOfMidas = 0x9BE980A7u,
+    /// Harpoon
     Harpoon = 0x98D5689Au,
+    /// Havoc Hammer
     HavocHammer = 0x7A5728EBu,
+    /// Headdress
     Headdress = 0xD9F8DFC4u,
+    /// Heart of Tarrasque
     Heart = 0xF23907D9u,
+    /// Heaven's Halberd
     HeavensHalberd = 0xB56274C0u,
+    /// Witchbane
     HeavyBlade = 0xDA884C67u,
+    /// Helm of Iron Will
     HelmOfIronWill = 0xE705F859u,
+    /// Helm of the Dominator
     HelmOfTheDominator = 0xAA37DB61u,
     HelmOfTheDominator2 = 0x67E08E78u,
+    /// Helm of the Overlord
     HelmOfTheOverlord = 0xA043C7B7u,
     HelmOfTheUndying = 0x83B52E4Eu,
     HermesSandals = 0x93763386u,
+    /// Holy Locket
     HolyLocket = 0x9107BB94u,
+    /// Hood of Defiance
     HoodOfDefiance = 0x8E6E7079u,
     Horizon = 0x2186AB3Eu,
     HorizonsEquilibrium = 0x7C6B1E94u,
+    /// Hydra's Breath
     HydrasBreath = 0xD5192D35u,
+    /// Hyperstone
     Hyperstone = 0xB81BEFBCu,
     IcarusWings = 0x7AE2D67Fu,
     IdolOfScreeauk = 0xD54281BDu,
+    /// Illusionist's Cape
     IllusionstsCape = 0x9E4697C6u,
+    /// Imp Claw
     ImpClaw = 0x590981DBu,
+    /// Infused Raindrops
     InfusedRaindrop = 0x48E9E5E7u,
+    /// Shadow Blade
     InvisSword = 0x9AE70DA0u,
     IronTalon = 0x72C3F86Eu,
+    /// Ironwood Tree
     IronwoodTree = 0x346D7E75u,
+    /// Javelin
     Javelin = 0x62DD20FAu,
     JidiPollenBag = 0xF97F9679u,
+    /// Kaya
     Kaya = 0xF8C4D9FDu,
+    /// Kaya and Sange
     KayaAndSange = 0x784B755Eu,
+    /// Keen Optic
     KeenOptic = 0x60363186u,
     KoboldCup = 0xF4D9211Du,
+    /// Lance of Pursuit
     LanceOfPursuit = 0xB8D08257u,
+    /// Crystalys
     LesserCrit = 0x0C9D646Eu,
+    /// Morbid Mask
     Lifesteal = 0xAF8DF8B4u,
+    /// Light Collector
     LightCollector = 0xB40F953Du,
     LightRobes = 0xEF612FA5u,
     LunarCrest = 0x235888E5u,
+    /// Maelstrom
     Maelstrom = 0x228118EFu,
+    /// Mage Slayer
     MageSlayer = 0xA69555F0u,
     MagnifyingMonocle = 0x788114BEu,
     ManaDraught = 0x89A60422u,
     ManaclesOfPower = 0x71DF3A5Fu,
+    /// Mango Tree
     MangoTree = 0xA5B7C6BCu,
+    /// Manta Style
     Manta = 0x982218F6u,
+    /// Mantle of Intelligence
     Mantle = 0xFCCCE398u,
+    /// Martyr's Plate
     MartyrsPlate = 0xA0E8F04Au,
+    /// Mask of Madness
     MaskOfMadness = 0xC7D6EBC3u,
     MechanicalArm = 0x90E3BC49u,
     MedallionOfCourage = 0xD5DCC8CFu,
     MetamorphicMandible = 0xA5F83B39u,
+    /// Meteor Hammer
     MeteorHammer = 0xE810B29Eu,
     MindBreaker = 0x0125EA38u,
     MinotaurHorn = 0x7E8DF6FAu,
+    /// Mirror Shield
     MirrorShield = 0xC6CBCFF0u,
     Misericorde = 0x268CE3C3u,
+    /// Mithril Hammer
     MithrilHammer = 0x143ED327u,
+    /// Mjollnir
     Mjollnir = 0x0FC496FEu,
+    /// Monkey King Bar
     MonkeyKingBar = 0xCB61FAFEu,
+    /// Moon Shard
     MoonShard = 0xFBC188A1u,
+    /// Mercy & Grace
     MuertasGun = 0xC4472763u,
+    /// Tombstone
     MutationTombstone = 0x87C56538u,
+    /// Fairy's Trinket
     MysteriousHat = 0x56ED204Bu,
+    /// Mystic Staff
     MysticStaff = 0x359EED7Bu,
+    /// Necronomicon
     Necronomicon = 0x289D89A3u,
+    /// Necronomicon
     Necronomicon2 = 0x0A5767F2u,
+    /// Necronomicon
     Necronomicon3 = 0x0B576985u,
     NemesisCurse = 0xB93530E8u,
+    /// Nether Shawl
     NetherShawl = 0x81C6F05Fu,
     NinjaGear = 0xF2127B15u,
+    /// Null Talisman
     NullTalisman = 0x4C0A19FCu,
     Oakheart = 0xE504D1A8u,
+    /// Oblivion Staff
     OblivionStaff = 0xB9DC744Cu,
     OccultBracelet = 0x4D3652B6u,
+    /// Ocean Heart
     OceanHeart = 0x4881000Cu,
+    /// Octarine Core
     OctarineCore = 0x1BD92674u,
+    /// Beloved Memory
     Ofrenda = 0x3313B9D8u,
+    /// Forebearer's Fortune
     OfrendaPledge = 0x3B1CA450u,
+    /// Scrying Shovel
     OfrendaShovel = 0x1E0935B6u,
+    /// Ogre Axe
     OgreAxe = 0x8B6F8997u,
     OgreSealTotem = 0xF622CE6Au,
+    /// Orb of Corrosion
     OrbOfCorrosion = 0xFA416581u,
     OrbOfDestruction = 0xEBF286B3u,
+    /// Orb of Frost
     OrbOfFrost = 0x37B7EA3Du,
+    /// Orb of Venom
     OrbOfVenom = 0xB33DB03Au,
     OutworldStaff = 0xD5BA9D2Au,
     OverflowingElixir = 0xB7C82DEBu,
+    /// Overwhelming Blink
     OverwhelmingBlink = 0x2CEF09BBu,
+    /// Fae Grenade
     Paintball = 0x58467380u,
+    /// Paladin Sword
     PaladinSword = 0xA2C268E4u,
     PanicButton = 0x1A18FE1Bu,
+    /// Pavise
     Pavise = 0x60D0E149u,
+    /// Penta-Edged Sword
     PentaEdgedSword = 0xF0D40E6Fu,
+    /// Perseverance
     Pers = 0xE39D7B9Bu,
+    /// Philosopher's Stone
     PhilosophersStone = 0x849BF08Du,
+    /// Phoenix Ash
     PhoenixAsh = 0xA4B1BBB5u,
+    /// Phylactery
     Phylactery = 0xFB978EFCu,
     PirateHat = 0x9E704348u,
+    /// Platemail
     Platemail = 0x69F249BEu,
+    /// Pocket Roshan
     PocketRoshan = 0xF65A78C9u,
+    /// Pocket Tower
     PocketTower = 0xB86C3BCFu,
     PogoStick = 0x2ABF50A7u,
+    /// Point Booster
     PointBooster = 0xD75F28A4u,
     PolliwogCharm = 0x7ED79F80u,
     PoorMansShield = 0x3879F04Bu,
+    /// Possessed Mask
     PossessedMask = 0x7A4347EDu,
+    /// Prince's Knife
     PrincesKnife = 0x495E15ADu,
     PsychicHeadband = 0x09E64EA6u,
+    /// Pupil's Gift
     PupilsGift = 0x96A54CC5u,
     PyrrhicCloak = 0x6747FFEFu,
+    /// Quarterstaff
     Quarterstaff = 0x15D4522Du,
+    /// Quelling Blade
     QuellingBlade = 0x138F007Du,
+    /// Quickening Charm
     QuickeningCharm = 0xE5B83B87u,
+    /// Quicksilver Amulet
     QuicksilverAmulet = 0x8F3FE8E6u,
+    /// Radiance
     Radiance = 0xFB129DCEu,
+    /// Divine Rapier
     Rapier = 0x4903A4B2u,
     Rattlecage = 0xFCC13B81u,
+    /// Reaver
     Reaver = 0x3B2C2A96u,
+    /// Refresher Orb
     Refresher = 0x78625809u,
+    /// Refresher Shard
     RefresherShard = 0x7D3C9066u,
+    /// Sacred Relic
     Relic = 0x6FFEA966u,
+    /// Repair Kit
     RepairKit = 0xE5491CB1u,
     RevenantsBrooch = 0x1D04BCCFu,
+    /// Ring of Aquila
     RingOfAquila = 0x8CF48747u,
+    /// Ring of Basilius
     RingOfBasilius = 0xC24D41D2u,
+    /// Ring of Health
     RingOfHealth = 0x65E9E21Eu,
+    /// Ring of Protection
     RingOfProtection = 0x9D9F3713u,
+    /// Ring of Regen
     RingOfRegen = 0x20B4B9B1u,
+    /// Ring of Tarrasque
     RingOfTarrasque = 0x086F745Cu,
     RippersLash = 0xFF737C7Fu,
+    /// River Vial: Chrome
     RiverPainter = 0xC44AC393u,
+    /// River Vial: Dry
     RiverPainter2 = 0xA2B1F673u,
+    /// River Vial: Slime
     RiverPainter3 = 0xA1B1F4E0u,
+    /// River Vial: Oil
     RiverPainter4 = 0xA8B1FFE5u,
+    /// River Vial: Electrified
     RiverPainter5 = 0xA7B1FE52u,
+    /// River Vial: Potion
     RiverPainter6 = 0xA6B1FCBFu,
+    /// River Vial: Blood
     RiverPainter7 = 0xA5B1FB2Cu,
+    /// Robe of the Magi
     Robe = 0x76251D1Du,
+    /// Roshan's Banner
     RoshansBanner = 0x62B5D9A4u,
+    /// Royal Jelly
     RoyalJelly = 0xEE72ADFDu,
+    /// Block of Cheese
     RoyaleWithCheese = 0xA22C2B42u,
+    /// Safety Bubble
     SafetyBubble = 0x6DD68550u,
     SamplePicker = 0x88D7C218u,
     SamuraiTabi = 0x28435522u,
+    /// Sange
     Sange = 0x7F2ED027u,
+    /// Sange and Yasha
     SangeAndYasha = 0x90F3C49Eu,
+    /// Satanic
     Satanic = 0x71B9CD92u,
     Satchel = 0xA183A95Fu,
     SearingSignet = 0x3BEEEC35u,
+    /// Seeds of Serenity
     SeedsOfSerenity = 0x6164A85Du,
+    /// Seer Stone
     SeerStone = 0xEE92D7F6u,
     SerratedShiv = 0xB9DED1A4u,
+    /// Shadow Amulet
     ShadowAmulet = 0xF85E2DF6u,
+    /// Shawl
     Shawl = 0x1E391730u,
     SistersShroud = 0xD46D7BB8u,
+    /// Eye of Skadi
     Skadi = 0x0477E047u,
     SlimeVial = 0xB7E76002u,
+    /// Slippers of Agility
     Slippers = 0x0ACE4E7Du,
+    /// Smoke of Deceit
     SmokeOfDeceit = 0x06656533u,
+    /// Sage's Mask
     SobiMask = 0xA171496Du,
+    /// Solar Crest
     SolarCrest = 0x8EE39D14u,
+    /// Soul Booster
     SoulBooster = 0x4E6C855Fu,
     SparkOfCourage = 0xF9839AD7u,
+    /// Specialist's Array
     SpecialistsArray = 0x4F8E4E7Du,
+    /// Spell Prism
     SpellPrism = 0x94B9B6BDu,
+    /// Linken's Sphere
     Sphere = 0xD4509446u,
     SpiderLegs = 0x3C72A3A2u,
+    /// Spirit Vessel
     SpiritVessel = 0x616DB6F5u,
+    /// Splintmail
     Splintmail = 0xBAE09C2Eu,
+    /// Telescope
     SpyGadget = 0x2FD2EDC0u,
+    /// Staff of Wizardry
     StaffOfWizardry = 0xF5F8F07Cu,
     StarMace = 0x1FB355CAu,
     StonefeatherSatchel = 0x2BBBC82Eu,
+    /// Stormcrafter
     Stormcrafter = 0x37B634E1u,
+    /// Stout Shield
     StoutShield = 0x422366E0u,
     SuperBlink = 0x86F778CFu,
+    /// Swift Blink
     SwiftBlink = 0x01E60057u,
+    /// Talisman of Evasion
     TalismanOfEvasion = 0x68AC1444u,
+    /// Tango
     Tango = 0x8C471B8Cu,
+    /// Tango (Shared)
     TangoSingle = 0x429B8B3Du,
+    /// The Leveller
     TheLeveller = 0x39BAE3CEu,
+    /// Third Eye
     ThirdEye = 0xE77D8646u,
+    /// Tiara of Selemene
     TiaraOfSelemene = 0x0ED37937u,
+    /// Tier 1 Token
     Tier1Token = 0xE431AFA0u,
+    /// Tier 2 Token
     Tier2Token = 0x85928D49u,
+    /// Tier 3 Token
     Tier3Token = 0x4731CF62u,
+    /// Tier 4 Token
     Tier4Token = 0x61CC63E3u,
+    /// Tier 5 Token
     Tier5Token = 0x863676D4u,
+    /// Timeless Relic
     TimelessRelic = 0x81A6B887u,
+    /// Titan Sliver
     TitanSliver = 0xBA319EFBu,
+    /// Tome of Aghanim
     TomeOfAghanim = 0x335960D6u,
+    /// Tome of Knowledge
     TomeOfKnowledge = 0xBB5B1D87u,
     TomeOfOmniscience = 0x7FA8321Au,
+    /// Town Portal Scroll
     Tpscroll = 0x86DE5306u,
+    /// Tranquil Boots
     TranquilBoots = 0xE88887F3u,
+    /// Boots of Travel
     TravelBoots = 0xB658D611u,
+    /// Boots of Travel 2
     TravelBoots2 = 0x8F2D5A68u,
+    /// Trickster Cloak
     TricksterCloak = 0xFDAEB1A9u,
+    /// Trident
     Trident = 0xA03DD35Du,
     TrustyShovel = 0x054B7FCCu,
     TurtleShell = 0x513C7AD4u,
+    /// Ultimate Orb
     UltimateOrb = 0xE231A5B6u,
+    /// Aghanim's Scepter
     UltimateScepter = 0xBE44BB75u,
+    /// Aghanim's Blessing
     UltimateScepter2 = 0x8BB6DE44u,
+    /// Aghanim's Blessing - Roshan
     UltimateScepterRoshan = 0xE1A8288Du,
     UnrelentingEye = 0x4AE6E79Au,
     UnstableWand = 0xF938486Eu,
+    /// Unwavering Condition
     UnwaveringCondition = 0x68CA3BA9u,
+    /// Urn of Shadows
     UrnOfShadows = 0x60F6B32Cu,
+    /// Vambrace
     Vambrace = 0x95040D80u,
+    /// Vampire Fangs
     VampireFangs = 0xC4ED4097u,
+    /// Vanguard
     Vanguard = 0x0ADEF489u,
+    /// Veil of Discord
     VeilOfDiscord = 0x101C7182u,
     VengeancesShadow = 0xD4A3C699u,
     VenomGland = 0x45AFC107u,
+    /// Vindicator's Axe
     VindicatorsAxe = 0xCF83722Eu,
+    /// Vitality Booster
     VitalityBooster = 0x03EE5FBAu,
+    /// Vladmir's Offering
     Vladmir = 0x548CA314u,
+    /// Void Stone
     VoidStone = 0x8D421733u,
+    /// Voodoo Mask
     VoodooMask = 0x8C5E1282u,
     WandOfSanctitude = 0x7510691Cu,
+    /// Wand of the Brine
     WandOfTheBrine = 0xA66F52D6u,
+    /// Observer and Sentry Wards
     WardDispenser = 0x48547C41u,
+    /// Observer Ward
     WardObserver = 0x8FC83A44u,
+    /// Sentry Ward
     WardSentry = 0x4A41041Du,
     Warhammer = 0xEBEA7205u,
     WeightedDice = 0x2F15ED18u,
     WhisperOfTheDread = 0xF8858526u,
+    /// Wind Lace
     WindLace = 0x5D7A7C6Du,
+    /// Witch Blade
     WitchBlade = 0x957F7F33u,
     WitchesSwitch = 0xFF35D457u,
+    /// Witless Shako
     WitlessShako = 0x7B19950Bu,
     WizardGlass = 0x20039E57u,
+    /// Wizard Hat
     WizardHat = 0x5FC542D6u,
+    /// Woodland Striders
     WoodlandStriders = 0x441F1B3Eu,
+    /// Wraith Band
     WraithBand = 0xE57C9CBAu,
+    /// Wraith Pact
     WraithPact = 0xF4858939u,
+    /// Yasha
     Yasha = 0x22C09FEDu,
+    /// Yasha and Kaya
     YashaAndKaya = 0xA927321Eu,
     BootsOfTravel = 0x9A0E759Du,
     BotChallengeMeteorStaff = 0xFE2845C6u,
@@ -4864,20 +5195,24 @@ enum class ItemId : uint32_t {
     RuneSpawnerBounty = 0x8CC6D37Eu,
     RuneSpawnerPowerup = 0x7D1392E3u,
     RuneSpawnerXP = 0x0E95858Du,
+    /// Starforge
     Starforge = 0xC2F007AEu,
     TeleportScroll = 0x747AE380u,
     TierToken = 0x2B94F799u,
     Tombstone = 0xFF84BDD6u,
     TranquilBoots2 = 0xCFEDB4D3u,
+    /// Leviathan's Fish
     TidehunterFish = 0xCD533A08u,
     TombstoneDrop = 0x72C78FD2u,
     WardMaker = 0x59D5187Eu,
     AssaultCuirass = 0xAD2408A9u,
     BagOfGold = 0x6D118E84u,
     BerserkersHood = 0xF518E7F0u,
+    /// Bloodslinger
     Bloodslinger = 0xAC7B01F1u,
     BootsOfElven = 0x2B0EA7C9u,
     BootsOfSpeed = 0x12A584D4u,
+    /// Caduceus
     Caduceus = 0x89653F98u,
     ClaszianTimepiece = 0x461A8340u,
     CraniumBasher = 0xF3A1B30Eu,
@@ -4892,29 +5227,42 @@ enum class ItemId : uint32_t {
     DustofAppearance = 0xC62BAD7Du,
     DynamiteJacket = 0xF0A93603u,
     Eaglehorn = 0x4ED70A38u,
+    /// Eldwurm's Edda
     EldwurmsEdda = 0xBB878CEBu,
+    /// Dominant
     EnhancementDominant = 0x88F6F1B0u,
+    /// Fierce
     EnhancementFierce = 0xF4F7683Eu,
+    /// Hulking
     EnhancementHulking = 0x8D33F416u,
+    /// Manic
     EnhancementManic = 0xD58D3E60u,
+    /// Nimble
     EnhancementNimble = 0x58C531A1u,
+    /// Restorative
     EnhancementRestorative = 0x3050F1D0u,
+    /// Thick
     EnhancementThick = 0xD408E999u,
     EnhancementTimelss = 0x3B46C059u,
+    /// Tough
     EnhancementTough = 0x308BB157u,
+    /// Vital
     EnhancementVital = 0xE248D3AEu,
     ForagersKit = 0xB2803E55u,
     GhostScepter = 0xA7C353B7u,
     GlovesOfHaste = 0x785E1C73u,
     GreaterClarity = 0xAC4F35C4u,
     GreaterCritical = 0xD2E0EF51u,
+    /// Horn of Battle
     HornOfBattle = 0xB95CEF95u,
+    /// Greater Horn of Battle
     HornOfBattleGreater = 0xAC25AB14u,
     InvisibilityEdge = 0x8DCFE738u,
     IronwoodBranch = 0x5A566FE5u,
     JumpBoots = 0x59247DC9u,
     LesserCritical = 0x8BA03F7Fu,
     Lua = 0xFE5C3933u,
+    /// Madstone Bundle
     MadstoneBundle = 0xF7E91081u,
     MaskOfDeath = 0xFEB58A58u,
     MaskOfDispair = 0xE80735AEu,
@@ -4929,87 +5277,131 @@ enum class ItemId : uint32_t {
     Perseverance = 0x286697BCu,
     PigletPole = 0x5E6A9489u,
     PlaneswalkersCloak = 0x810C1A7Cu,
+    /// Abyssal Blade Recipe
     RecipeAbyssalBlade = 0xA3F8F132u,
+    /// Aeon Disk Recipe
     RecipeAeonDisk = 0x1AAE28CFu,
+    /// Drum of Endurance Recipe
     RecipeAncientJanggo = 0x05828FC7u,
+    /// Khanda Recipe
     RecipeAngelsDemise = 0xE7C0E040u,
+    /// Arcane Boots Recipe
     RecipeArcaneBoots = 0x06C9B4C2u,
     RecipeArcaneRing = 0x8EDFFC5Bu,
+    /// Armlet of Mordiggian Recipe
     RecipeArmlet = 0x71E9E995u,
     RecipeAssaultCuirass = 0x4E58EA16u,
+    /// Black King Bar Recipe
     RecipeBlackKingBar = 0x49DA1F3Fu,
+    /// Blade Mail Recipe
     RecipeBladeMail = 0xB8E1F16Eu,
     RecipeBloodGrenade = 0x27712CC3u,
     RecipeBloodslinger = 0xB232C374u,
+    /// Bloodstone Recipe
     RecipeBloodstone = 0x67C84613u,
+    /// Bloodthorn Recipe
     RecipeBloodthorn = 0x760404A3u,
     RecipeBookOfShadows = 0x1AC8CD47u,
+    /// Boots of Bearing Recipe
     RecipeBootsOfBearing = 0x84E213C4u,
     RecipeBootsOfTravel = 0xC4F646FAu,
+    /// Bracer Recipe
     RecipeBracer = 0x48C372F9u,
+    /// Buckler Recipe
     RecipeBuckler = 0xE05642BCu,
     RecipeBullwhip = 0x6D1BC62Du,
     RecipeButterfly = 0x3BF948E9u,
+    /// Caduceus Recipe
     RecipeCaduceus = 0x577F8909u,
     RecipeCasterRapier = 0x7C3EFEF2u,
     RecipeCeremonialRobe = 0xCEC49646u,
     RecipeChippedVest = 0x357A5220u,
     RecipeCloakOfFlames = 0x8A82A42Fu,
+    /// Consecrated Wraps Recipe
     RecipeConsecratedWraps = 0xA0E4511Du,
     RecipeCornucopia = 0xA055F11Du,
     RecipeCraniumBasher = 0xE697991Fu,
+    /// Crella's Crozier Recipe
     RecipeCrellasCrozier = 0x26CF63DDu,
+    /// Eul's Scepter Recipe
     RecipeCyclone = 0x683464EFu,
+    /// Dagon Recipe
     RecipeDagon = 0x9C590A97u,
     RecipeDagon2 = 0xC52BC1BFu,
     RecipeDagon3 = 0xC42BC02Cu,
     RecipeDagon4 = 0xC32BBE99u,
     RecipeDagon5 = 0xC22BBD06u,
     RecipeDesolator = 0x2D69A4A5u,
+    /// Parasma Recipe
     RecipeDevastator = 0x73749003u,
+    /// Diffusal Blade Recipe
     RecipeDiffusalBlade = 0xF3AAE00Du,
+    /// Disperser Recipe
     RecipeDisperser = 0x872F9491u,
     RecipeDivineRapier = 0x19FFBCF3u,
     RecipeElvenTunic = 0xAE61B6C8u,
+    /// Essence Distiller Recipe
     RecipeEssenceDistiller = 0xF7110F1Bu,
+    /// Eternal Shroud Recipe
     RecipeEternalShroud = 0x6FE9B1E1u,
+    /// Ethereal Blade Recipe
     RecipeEtherealBlade = 0x07BBED65u,
+    /// Falcon Blade Recipe
     RecipeFalconBlade = 0x99557376u,
     RecipeFluffyHat = 0x1C646E0Cu,
     RecipeGiantsRing = 0x4C391977u,
     RecipeGreaterCritical = 0x462DB504u,
+    /// Gleipnir Recipe
     RecipeGungir = 0x64649E5Eu,
+    /// Hand of Midas Recipe
     RecipeHandOfMidas = 0xB36D670Cu,
+    /// Headdress Recipe
     RecipeHeaddress = 0x63B6A5E3u,
+    /// Heart of Tarrasque Recipe
     RecipeHeart = 0x7BBD08FAu,
+    /// Heaven's Halberd Recipe
     RecipeHeavensHalberd = 0xAE91AF4Fu,
+    /// Helm of the Dominator Recipe
     RecipeHelmOfTheDominator = 0x93BFD2AAu,
     RecipeHelmOfTheDominator2 = 0xF6202C27u,
+    /// Helm of the Overlord Recipe
     RecipeHelmOfTheOverlord = 0x0F224BFAu,
+    /// Holy Locket Recipe
     RecipeHolyLocket = 0xADF6B143u,
     RecipeHoodOfDefiance = 0xAF2ED17Cu,
     RecipeInvisibilityEdge = 0xC0D75A2Bu,
     RecipeIronwoodTree = 0x9D13C0A2u,
+    /// Kaya Recipe
     RecipeKaya = 0x53349308u,
     RecipeLesserCritical = 0xB05993DCu,
+    /// Maelstrom Recipe
     RecipeMaelstrom = 0x5050FF0Cu,
+    /// Mage Slayer Recipe
     RecipeMageSlayer = 0xD0F8A4BFu,
+    /// Magic Wand Recipe
     RecipeMagicWand = 0x720DCB04u,
     RecipeMantaStyle = 0x4F5C9987u,
     RecipeMaskOfDispair = 0x5C940799u,
+    /// Mask of Madness Recipe
     RecipeMaskOfMadness = 0x63A1D528u,
+    /// Mekansm Recipe
     RecipeMekansm = 0x37EDD14Eu,
     RecipeMindBreaker = 0x763C2625u,
+    /// Mjollnir Recipe
     RecipeMjollnir = 0x72CA697Fu,
+    /// Monkey King Bar Recipe
     RecipeMonkeyKingBar = 0x49D3E101u,
     RecipeMysteriousHat = 0x7FD967CEu,
     RecipeNaginata = 0x820E1285u,
+    /// Necronomicon Recipe
     RecipeNecronomicon = 0x1B604052u,
     RecipeNecronomicon2 = 0x551A289Fu,
     RecipeNecronomicon3 = 0x541A270Cu,
     RecipeNetherRaiment = 0x8A4B9EB3u,
+    /// Null Talisman Recipe
     RecipeNullTalisman = 0x9E76E8F3u,
     RecipeOblivionStaff = 0x4F3CAA89u,
+    /// Orb of Corrosion Recipe
     RecipeOrbOfCorrosion = 0x21250158u,
     RecipeOrbOfRevelations = 0x3B2C9C1Cu,
     RecipeOrchidMalevolence = 0xA92EA243u,
@@ -5017,58 +5409,85 @@ enum class ItemId : uint32_t {
     RecipePerseverance = 0xE00CE88Du,
     RecipePhaseBoots = 0x1280236Bu,
     RecipePhoenixAsh = 0x86D64D16u,
+    /// Phylactery Recipe
     RecipePhylactery = 0x0CD0DC89u,
+    /// Pipe of Insight Recipe
     RecipePipe = 0x38070C3Au,
     RecipePoorMansShield = 0xA0B62276u,
     RecipePossessedMask = 0x2C726AA8u,
     RecipePowerTreads = 0xFFED47D9u,
     RecipePsychicHeadband = 0x57A8EA67u,
     RecipePupilsGift = 0xD86F28F2u,
+    /// Radiance Recipe
     RecipeRadiance = 0xCC04E3E3u,
     RecipeRefresherOrb = 0xAE289DB8u,
+    /// Ring of Basilius Recipe
     RecipeRingOfBasilius = 0x3911F687u,
     RecipeRingOfAquila = 0x6400F1B2u,
+    /// Ristul's Devotion Recipe
     RecipeRistulsDevotion = 0x03352E21u,
+    /// Rod of Atos Recipe
     RecipeRodOfAtos = 0x43E38EA9u,
+    /// Sange Recipe
     RecipeSange = 0x1A45C024u,
     RecipeSangeAndYasha = 0x12721099u,
+    /// Satanic Recipe
     RecipeSatanic = 0xE2093DC5u,
     RecipeSheepStick = 0x07E7A016u,
+    /// Shiva's Guard Recipe
     RecipeShivasGuard = 0xB106D5ACu,
+    /// Eye of Skadi Recipe
     RecipeSkadi = 0x95EEB438u,
+    /// Skypiercer Recipe
     RecipeSkypiercer = 0xE432B877u,
     RecipeSorcerersStaff = 0x9316CE41u,
     RecipeSoulBooster = 0x91DA5E52u,
+    /// Soul Ring Recipe
     RecipeSoulRing = 0x482414F0u,
+    /// Linken's Sphere Recipe
     RecipeSphere = 0x36FFACBBu,
+    /// Spirit Vessel Recipe
     RecipeSpiritVessel = 0xECDAFB0Au,
     RecipeStormcrafter = 0x0E17B010u,
     RecipeStygianDesolator = 0xD465D94Fu,
     RecipeTenderizer = 0x56E2C928u,
     RecipeTimelessRelic = 0x9A39A4A2u,
     RecipeTitanSliver = 0xE1F263CEu,
+    /// Tranquil Boots Recipe
     RecipeTranquilBoots = 0x0C1D70DEu,
     RecipeTricksterCloak = 0x0991FD3Eu,
     RecipeUltimateScepter = 0x56D57854u,
+    /// Aghanim's Blessing Recipe
     RecipeUltimateScepter2 = 0xFCD996D9u,
+    /// Urn of Shadows Recipe
     RecipeUrnOfShadows = 0xA90ACE25u,
     RecipeVambrace = 0xCE22B255u,
     RecipeVanguard = 0x3D8E96ECu,
+    /// Veil of Discord Recipe
     RecipeVeilOfDiscord = 0x2CA1383Du,
+    /// Vladmir's Offering Recipe
     RecipeVladmir = 0xB06B6A57u,
     RecipeVoidwalkerScythe = 0xD8F968A7u,
+    /// Wind Waker Recipe
     RecipeWindWaker = 0xE646FAE1u,
+    /// Witch Blade Recipe
     RecipeWitchBlade = 0xA94D5D48u,
+    /// Wraith Band Recipe
     RecipeWraithBand = 0x5FB60861u,
     RecipeWraithPact = 0x5909B05Au,
+    /// Yasha Recipe
     RecipeYasha = 0x7D8E31EAu,
+    /// Yasha and Kaya Recipe
     RecipeYashaAndKaya = 0x8D6B7F5Bu,
     RingOfRegeneration = 0x5ECFC3BBu,
+    /// Ristul's Devotion
     RistulsDevotion = 0x1A21A9CCu,
     RobeOfMagi = 0xE8722BBAu,
     SacredRelic = 0x4EB907E3u,
+    /// Skypiercer
     Skypiercer = 0xCFE2B96Au,
     SorcerersStaff = 0x737E2E2Eu,
+    /// Stone of Recall
     StoneOfRecall = 0x5D7CAD80u,
     StygianDesolator = 0xE4AF40C4u,
     Tenderizer = 0x61988CDDu,
@@ -5084,6 +5503,7 @@ enum class ItemId : uint32_t {
     AghsFortRefresherOrbShard = 0x63409CE0u,
     Balmhook = 0x0CC9A146u,
     Battlefury = 0x42A65095u,
+    /// Sabatons of Mordiggian
     BerserkersSabatons = 0xC7191C65u,
     Book = 0xB91293C6u,
     BookAgility = 0x056B4A3Eu,
@@ -5093,11 +5513,14 @@ enum class ItemId : uint32_t {
     Brick = 0xB20C7B7Cu,
     ConjurersCatalyst = 0x7525D688u,
     EnchantersBauble = 0x25D1B1B4u,
+    /// Evolved
     EnhancementEvolved = 0x923260CFu,
     FalconersGlove = 0xB3550054u,
     ForageBase = 0x8091ECF7u,
     ForageHealth = 0x364EC250u,
+    /// Bag of Gold
     FurionGoldBag = 0x641038B0u,
+    /// Guardian Shell
     GuardianShell = 0xF4E7DE81u,
     Harmonizer = 0x3AF5317Cu,
     HelmOfTheHivemind = 0x1BFA7744u,
@@ -5107,8 +5530,10 @@ enum class ItemId : uint32_t {
     PartisansBrand = 0xD65F9C68u,
     ProphetsPendulum = 0x6667DDC7u,
     RabbitsFoot = 0x18CC8E95u,
+    /// Aether Lens Recipe
     RecipeAetherLens = 0x0276B6F8u,
     RecipeApex = 0xB73D0E6Au,
+    /// Arcane Blink Recipe
     RecipeArcaneBlink = 0x2BE24539u,
     RecipeBallista = 0xB4F968FCu,
     RecipeBattlefury = 0xF64EAEA8u,
@@ -5116,10 +5541,12 @@ enum class ItemId : uint32_t {
     RecipeBootsOfTravel2 = 0xFFF74CF7u,
     RecipeBroomHandle = 0xDDB05A86u,
     RecipeClumsyNet = 0xE07EA587u,
+    /// Crimson Guard Recipe
     RecipeCrimsonGuard = 0x35096CB9u,
     RecipeDemonicon = 0xAD4FEBA8u,
     RecipeDiffusalBlade2 = 0xD4FF032Du,
     RecipeDragonScale = 0xEA5D9240u,
+    /// Dragon Lance Recipe
     RecipeDragonLance = 0x0BE6ECF5u,
     RecipeEagleEye = 0x74DDEFD0u,
     RecipeEchoSabre = 0xA475AD13u,
@@ -5127,48 +5554,69 @@ enum class ItemId : uint32_t {
     RecipeEssenceRing = 0xF1A33917u,
     RecipeExMachina = 0x11D1515Du,
     RecipeFadedBroach = 0x2CF23E7Au,
+    /// Recipe: Fallen Sky
     RecipeFallenSky = 0xA100A262u,
     RecipeForceBoots = 0x1198844Bu,
+    /// Force Staff Recipe
     RecipeForceStaff = 0xA76DCA24u,
+    /// Glimmer Cape Recipe
     RecipeGlimmerCape = 0x41AFDE89u,
     RecipeGreaterFamango = 0xFBBF4E16u,
     RecipeGreatFamango = 0xBD7BA5F1u,
     RecipeGroveBow = 0x70BA2A16u,
+    /// Guardian Greaves Recipe
     RecipeGuardianGreaves = 0x2E737EE1u,
+    /// Harpoon Recipe
     RecipeHarpoon = 0x4C5E490Du,
     RecipeHavocHammer = 0xCC90974Eu,
+    /// Hurricane Pike Recipe
     RecipeHurricanePike = 0xE74A69A5u,
+    /// Hydra's Breath Recipe
     RecipeHydrasBreath = 0xD4C4C726u,
     RecipeIllusionstsCape = 0x7C59134Fu,
+    /// Iron Talon Recipe
     RecipeIronTalon = 0xFC12131Fu,
+    /// Kaya and Sange Recipe
     RecipeKayaAndSange = 0x2B993137u,
     RecipeKeenOptic = 0x45511D33u,
+    /// Lotus Orb Recipe
     RecipeLotusOrb = 0xE4D8EB1Fu,
+    /// Meteor Hammer Recipe
     RecipeMeteorHammer = 0x7BF5C791u,
     RecipeMindBreaker2 = 0x37AFF635u,
     RecipeMoonshard = 0xEF7398E5u,
     RecipeNetherShawl = 0x8FAA3286u,
     RecipeNinjaGear = 0x7585DB00u,
+    /// Nullifier Recipe
     RecipeNullifier = 0xCBB25DC4u,
     RecipeOceanHeart = 0xB2311BDFu,
+    /// Octarine Core Recipe
     RecipeOctarineCore = 0x22E664F3u,
     RecipeOrbOfDestruction = 0xDFAF99D2u,
     RecipeOrbOfPestilence = 0x023B2AE4u,
+    /// Overwhelming Blink Recipe
     RecipeOverwhelmingBlink = 0xDF70B392u,
     RecipePaladinSword = 0x578A6583u,
     RecipePanicButton = 0xFDF863D6u,
+    /// Pavise Recipe
     RecipePavise = 0x7FC843C0u,
     RecipePirateHat = 0x852E5199u,
     RecipeQuickeningCharm = 0x8B7812CEu,
     RecipeQuicksilverAmulet = 0x59BA8F5Fu,
     RecipeSeerStone = 0xBDA40D37u,
+    /// Silver Edge Recipe
     RecipeSilverEdge = 0xE863F3B1u,
+    /// Solar Crest Recipe
     RecipeSolarCrest = 0x3CDEA3BBu,
+    /// Specialist's Array Recipe
     RecipeSpecialistsArray = 0x010BD746u,
+    /// Starforge Recipe
     RecipeStarforge = 0x38C82389u,
+    /// Swift Blink Recipe
     RecipeSwiftBlink = 0x72770350u,
     RecipeTheLeveller = 0x097E15E7u,
     RecipeTranquilBoots2 = 0xFE58C384u,
+    /// Trident Recipe
     RecipeTrident = 0xC6845E0Eu,
     RecipeTrustyShovel = 0x5A03BCAFu,
     RecipeVermillionRobe = 0x8E415B24u,
@@ -5183,389 +5631,696 @@ enum class ItemId : uint32_t {
     SuperOverwhelmingBlink = 0xC4C20E4Bu,
     SuperSwiftBlink = 0x2AA55047u,
     TombstoneMutation = 0xD7734C98u,
+    /// Unleashed
     EnhancementCurious = 0xFDCE8DE6u,
+    /// Assault Cuirass Recipe
     RecipeAssault = 0x9476AC59u,
+    /// Skull Basher Recipe
     RecipeBasher = 0xF7BCE673u,
+    /// Battle Fury Recipe
     RecipeBfury = 0x26601E08u,
     RecipeDagon2_2 = 0x6738D85Eu,
     RecipeDagon3_2 = 0x6838D9F1u,
     RecipeDagon4_2 = 0x6938DB84u,
     RecipeDagon5_2 = 0x6A38DD17u,
+    /// Daedalus Recipe
     RecipeGreaterCrit = 0xB3A507A1u,
     RecipeInvisSword = 0x3FE70C1Bu,
+    /// Crystalys Recipe
     RecipeLesserCrit = 0xD9F92DF9u,
+    /// Manta Style Recipe
     RecipeManta = 0xA81852E9u,
     RecipeMedallionOfCourage = 0x581EE412u,
     RecipeMoonShard_2 = 0xB68652B4u,
+    /// Orchid Malevolence Recipe
     RecipeOrchid = 0x09EC1615u,
     RecipePers = 0x4301149Au,
+    /// Divine Rapier Recipe
     RecipeRapier = 0x931DACFBu,
+    /// Refresher Orb Recipe
     RecipeRefresher = 0x49EF8726u,
     RecipeRevenantsBrooch = 0x71403FDAu,
+    /// Scythe of Vyse Recipe
     RecipeSheepstick_2 = 0x69A25827u,
+    /// Boots of Travel Recipe
     RecipeTravelBoots = 0xBF3CE318u,
     RecipeTravelBoots2 = 0xF6D75CD5u,
 };
 
 enum class AbilityId : uint32_t {
+    /// Laser
     Tinker_Laser = 0x596C994Au,
+    /// March of the Machines
     Tinker_MarchOfTheMachines = 0x29461DF9u,
+    /// Rearm
     Tinker_Rearm = 0xDEFDF818u,
+    /// Keen Conveyance
     Tinker_KeenTeleport = 0x7CB8C432u,
+    /// Defense Matrix
     Tinker_DefenseMatrix = 0xCF824DA3u,
+    /// Flux
     ArcWarden_Flux = 0x6C429129u,
+    /// Magnetic Field
     ArcWarden_MagneticField = 0xD3E99277u,
+    /// Spark Wraith
     ArcWarden_SparkWraith = 0xF5000B7Fu,
+    /// Tempest Double
     ArcWarden_TempestDouble = 0x7F27EF8Cu,
+    /// Aphotic Shield
     AbaddonAphoticShield = 0x78C93DF9u,
+    /// Borrowed Time
     AbaddonBorrowedTime = 0xD6BAE6BFu,
+    /// Mist Coil
     AbaddonDeathCoil = 0xCBEEAA69u,
     AbaddonFontOfAvernus = 0x0805103Du,
+    /// Curse of Avernus
     AbaddonFrostmourne = 0xC5B53FBBu,
     AbaddonSoulSuck = 0xC3C502E1u,
     AbaddonTheQuickening = 0x7ED5E349u,
+    /// Withering Mist
     AbaddonWitheringMist = 0x92079242u,
+    /// Abyssal Horde
     AbyssalUnderlordAbyssalHorde = 0xE45DCBB7u,
+    /// Atrophy Aura
     AbyssalUnderlordAtrophyAura = 0xE7801908u,
     AbyssalUnderlordCancelDarkRift = 0xF9F63186u,
+    /// Fiend's Gate
     AbyssalUnderlordDarkPortal = 0x99C31694u,
     AbyssalUnderlordDarkRift = 0x7EE935EDu,
+    /// Firestorm
     AbyssalUnderlordFirestorm = 0x9F332612u,
+    /// Pit of Malice
     AbyssalUnderlordPitOfMalice = 0x77238D56u,
+    /// Invading Force
     AbyssalUnderlordRaidBoss = 0x56E8FC3Bu,
+    /// Acid Spray
     AlchemistAcidSpray = 0xEB27B6E3u,
+    /// Berserk Potion
     AlchemistBerserkPotion = 0xB380A3B0u,
+    /// Chemical Rage
     AlchemistChemicalRage = 0x2E6939E0u,
+    /// Corrosive Weaponry
     AlchemistCorrosiveWeaponry = 0xF8C019D2u,
+    /// Greevil's Greed
     AlchemistGoblinsGreed = 0xC6C84682u,
+    /// Unstable Concoction
     AlchemistUnstableConcoction = 0xD96C1A4Cu,
+    /// Unstable Concoction Throw
     AlchemistUnstableConcoctionThrow = 0x4B5F8973u,
+    /// Packleader's Aura
     AlphaWolfCommandAura = 0xA35F7BB8u,
+    /// Critical Strike
     AlphaWolfCriticalStrike = 0xE541DBA3u,
+    /// Chilling Touch
     AncientApparitionChillingTouch = 0xA91A1C88u,
+    /// Cold Feet
     AncientApparitionColdFeet = 0x6E941061u,
     AncientApparitionDeathRime = 0xCD0A2922u,
     AncientApparitionIceAge = 0x9F239B1Du,
+    /// Ice Blast
     AncientApparitionIceBlast = 0x66AEE780u,
+    /// Release
     AncientApparitionIceBlastRelease = 0x862D6A66u,
+    /// Ice Vortex
     AncientApparitionIceVortex = 0x51E7DDE2u,
     AncientGolemRockslide = 0x93E4B035u,
+    /// Blink
     AntimageBlink = 0x3FD29CE2u,
+    /// Counterspell
     AntimageCounterspell = 0x8CF1AD5Au,
+    /// Counterspell Ally
     AntimageCounterspellAlly = 0x95586269u,
+    /// Mana Break
     AntimageManaBreak = 0xBEBF475Bu,
     AntimageManaOverload = 0x47E6941Eu,
+    /// Mana Void
     AntimageManaVoid = 0x5E0D78AEu,
+    /// Persecutor
     AntimagePersectur = 0x32299DB7u,
     AntimageSpellShield = 0xA49B72C2u,
+    /// Runic Infusion
     ArcWardenRunicInfusion = 0x926F1383u,
     ArcWardenScepter = 0x2BB29D24u,
     ArcWardenTempestRecall = 0x40491E34u,
+    /// Battle Hunger
     AxeBattleHunger = 0x3F844CA8u,
+    /// Berserker's Call
     AxeBerserkersCall = 0x9976A427u,
+    /// Coat of Blood
     AxeCoatOfBlood = 0x0B96046Eu,
+    /// Counter Helix
     AxeCounterHelix = 0xBDC393EFu,
+    /// Culling Blade
     AxeCullingBlade = 0xFC25AE31u,
+    /// One Man Army
     AxeOneManArmy = 0x8688F131u,
+    /// Brain Sap
     BaneBrainSap = 0xF44FF919u,
+    /// Enfeeble
     BaneEnfeeble = 0x1DF3081Cu,
+    /// Fiend's Grip
     BaneFiendsGrip = 0x3138A2DAu,
+    /// Ichor of Nyctasha
     BaneIchorOfNyctasha = 0x4B652D13u,
+    /// Nightmare
     BaneNightmare = 0x6C6CC433u,
+    /// Nightmare End
     BaneNightmareEnd = 0x2C563939u,
+    /// Firefly
     BatriderFirefly = 0xA5DBBDD6u,
+    /// Flamebreak
     BatriderFlamebreak = 0x8F714847u,
+    /// Flaming Lasso
     BatriderFlamingLasso = 0x0061CE6Au,
+    /// Smoldering Resin
     BatriderSmolderingResin = 0x94FF5B31u,
+    /// Sticky Napalm
     BatriderStickyNapalm = 0x78DE4C1Eu,
+    /// APPLICATION DAMAGE:
     BatriderStickyNapalmApplicationDamage = 0x8B8743B5u,
     BatriderStoked = 0x44F791BDu,
     BeastmasterCallOfTheWild = 0x3EAB987Au,
     BeastmasterCallOfTheWildBoar = 0xB48CB0ABu,
     BeastmasterCallOfTheWildHawk = 0x82ADF4CEu,
     BeastmasterCallOfTheWildHawkAttack = 0xA878C43Bu,
+    /// Drums of Slom
     BeastmasterDrumsOfSlom = 0x413EF126u,
+    /// Inner Beast
     BeastmasterInnerBeast = 0xCF7834EDu,
     BeastmasterMarkOfTheBeast = 0xB99BD5CAu,
+    /// Primal Roar
     BeastmasterPrimalRoar = 0xB4DE4307u,
+    /// Rugged
     BeastmasterRugged = 0xEE7116EDu,
+    /// Wild Axes
     BeastmasterWildAxes = 0x5582C261u,
+    /// Poison
     BeastmasterBoarPoison = 0xB26DFBCCu,
+    /// Poison
     BeastmasterGreaterBoarPoison = 0x2D20BC91u,
+    /// Dive Bomb
     BeastmasterHawkDive = 0xE45A6FA9u,
     BeastmasterHawkInvisibility = 0xB62CE6CCu,
     BeastmasterHawkPerch = 0xA5A3F021u,
+    /// Frenzy
     BigThunderLizardFrenzy = 0xC1D66D30u,
+    /// Slam
     BigThunderLizardSlam = 0x6F32A96Bu,
+    /// War Drums Aura
     BigThunderLizardWardrumsAura = 0xDB113841u,
+    /// Dragonhide Aura
     BlackDragonDragonhideAura = 0x23C2799Eu,
+    /// Searing Swoop
     BlackDragonFireball = 0x13FB522Eu,
+    /// Splash Attack
     BlackDragonSplashAttack = 0xAB46E14Du,
+    /// Magic Amplification Aura
     BlackDrakeMagicAmplificationAura = 0xC09CCF8Bu,
     BlueDragonspawnOverseerDevotionAura = 0xE426B83Bu,
     BlueDragonspawnOverseerEvasion = 0x8D3AF734u,
     BlueDragonspawnSorcererEvasion = 0x076CAC94u,
+    /// Blood Rite
     BloodseekerBloodBath = 0x9BF112E1u,
+    /// Blood Mist
     BloodseekerBloodMist = 0x5E06377Du,
+    /// Bloodrage
     BloodseekerBloodrage = 0x3CAE739Eu,
+    /// Rupture
     BloodseekerRupture = 0xEBDA5522u,
+    /// Sanguivore
     BloodseekerSanguivore = 0xD6773B96u,
+    /// Thirst
     BloodseekerThirst = 0x0D496111u,
+    /// Big Game Hunter
     BountyHunterBigGameHunter = 0x9AFEB9FAu,
+    /// Cutpurse
     BountyHunterCutpurse = 0x3C028959u,
+    /// Jinada
     BountyHunterJinada = 0x343E29B9u,
     BountyHunterLookout = 0xF0A2C4EBu,
+    /// Shuriken Toss
     BountyHunterShurikenToss = 0xBD49AC69u,
+    /// Track
     BountyHunterTrack = 0x9B9F5901u,
+    /// Shadow Walk
     BountyHunterWindWalk = 0x0DC4E798u,
+    /// Friendly Shadow
     BountyHunterWindWalkAlly = 0x4B360307u,
+    /// Cinder Brew
     BrewmasterCinderBrew = 0x4DB029CAu,
+    /// Drunken Brawler
     BrewmasterDrunkenBrawler = 0xDC4A7F39u,
     BrewmasterDrunkenHaze = 0x4F2E3A60u,
+    /// Hurl Boulder
     BrewmasterEarthHurlBoulder = 0xBAAE3192u,
+    /// Demolish
     BrewmasterEarthPulverize = 0xA50E6177u,
+    /// Earth Element
     BrewmasterEarthSpellImmunity = 0xA1B72370u,
+    /// Permanent Immolation
     BrewmasterFirePermanentImmolation = 0x6296ABC1u,
+    /// Permanent Phase
     BrewmasterFirePhase = 0xC3C178E8u,
+    /// Liquid Courage
     BrewmasterLiquidCourage = 0xA1A52A1Bu,
+    /// Primal Companion
     BrewmasterPrimalCompanion = 0x53DDF38Cu,
+    /// Primal Split
     BrewmasterPrimalSplit = 0x5EF4D9FAu,
+    /// Primal Split Cancel
     BrewmasterPrimalSplitCancel = 0xE0158D39u,
+    /// Cyclone
     BrewmasterStormCyclone = 0x3FA564E7u,
+    /// Dispel Magic
     BrewmasterStormDispelMagic = 0xBE4926FBu,
+    /// Wind Walk
     BrewmasterStormWindWalk = 0x8F7F16B4u,
+    /// Thunder Clap
     BrewmasterThunderClap = 0x73BD675Du,
     BrewmasterVoidAstralPull = 0x05DE5142u,
     BrewmasterVoidAstralPulse = 0x73D985EAu,
+    /// Bristleback
     BristlebackBristleback = 0xF7022560u,
+    /// Hairball
     BristlebackHairball = 0x32E980B5u,
+    /// Quill Spray
     BristlebackQuillSpray = 0xDE49A62Fu,
+    /// Viscous Nasal Goo
     BristlebackViscousNasalGoo = 0xD07D6A20u,
+    /// Warpath
     BristlebackWarpath = 0xA0F74215u,
+    /// Incapacitating Bite
     BroodmotherIncapacitatingBite = 0x242F787Bu,
+    /// Insatiable Hunger
     BroodmotherInsatiableHunger = 0x90A15DD3u,
+    /// Poison Sting
     BroodmotherPoisonSting = 0xD7582615u,
     BroodmotherSilkenBola = 0x521D11DAu,
+    /// Spawn Spiderling
     BroodmotherSpawnSpiderite = 0x9D11B546u,
+    /// Spawn Spiderlings
     BroodmotherSpawnSpiderlings = 0xBE23F617u,
+    /// Spider's Milk
     BroodmotherSpidersMilk = 0xA38A2AA7u,
+    /// Spin Web
     BroodmotherSpinWeb = 0x2D7E0142u,
+    /// Destroy Spin Web
     BroodmotherSpinWebDestroy = 0x27E019A7u,
+    /// Spinner's Snare
     BroodmotherStickySnare = 0xF69BDB6Eu,
+    /// Double Edge
     CentaurDoubleEdge = 0x689ECE11u,
+    /// Hoof Stomp
     CentaurHoofStomp = 0x58AFCDF8u,
+    /// Horsepower
     CentaurHorsepower = 0xD474204Cu,
+    /// Hitch A Ride
     CentaurMount = 0xE964D757u,
     CentaurOverrun = 0xD3A86569u,
+    /// Rawhide
     CentaurRawhide = 0xC24D65A0u,
+    /// Retaliate
     CentaurReturn = 0x54012AE0u,
+    /// Stampede
     CentaurStampede = 0x9DA2E79Bu,
+    /// Work Horse
     CentaurWorkHorse = 0xA048F919u,
+    /// Swiftness Aura
     CentaurKhanEnduranceAura = 0x095927A6u,
+    /// War Stomp
     CentaurKhanWarStomp = 0xA0072F9Du,
+    /// Chaos Bolt
     ChaosKnightChaosBolt = 0x9FF39274u,
+    /// Chaos Strike
     ChaosKnightChaosStrike = 0xB1755899u,
     ChaosKnightInnateSpellRefund = 0x8A3FD40Du,
+    /// Phantasm
     ChaosKnightPhantasm = 0x8CDFD9AAu,
+    /// Phantasmagoria
     ChaosKnightPhantasmagoria = 0x33CC3C39u,
+    /// Reality Rift
     ChaosKnightRealityRift = 0x0E2C782Cu,
+    /// Reins of Chaos
     ChaosKnightReinsOfChaos = 0xBB8715B4u,
+    /// Divine Favor
     ChenDivineFavor = 0xC1C6C7AEu,
+    /// Hand of God
     ChenHandOfGod = 0xD8471340u,
+    /// Holy Persuasion
     ChenHolyPersuasion = 0x2B8D753Eu,
     ChenInnateCheckForTeamChange = 0x0ECDCA19u,
+    /// Martyrdom
     ChenMartyrdom = 0x11C6FBF3u,
+    /// Penitence
     ChenPenitence = 0x37F28D8Bu,
+    /// Summon Convert
     ChenSummonConvert = 0x4505FB0Du,
     ChenTestOfFaith = 0x75C0AD75u,
     ChenTestOfFaithTeleport = 0x9A740EC1u,
+    /// Bone and Arrow
     ClinkzBoneAndArrow = 0x49467707u,
+    /// Burning Army
     ClinkzBurningArmy = 0x32B42DB4u,
+    /// Burning Barrage
     ClinkzBurningBarrage = 0x46949173u,
+    /// Death Pact
     ClinkzDeathPact = 0xEF25F6F6u,
     ClinkzEmpty1 = 0x7A06A525u,
+    /// Infernal Shred
     ClinkzInfernalShred = 0x06F958B7u,
     ClinkzScepter = 0x1D3F59F9u,
+    /// Searing Arrows
     ClinkzSearingArrows = 0x0E07A3F1u,
+    /// Strafe
     ClinkzStrafe = 0x35163D26u,
+    /// Tar Bomb
     ClinkzTarBomb = 0x5B3EF68Du,
+    /// Skeleton Walk
     ClinkzWindWalk = 0xADC7B621u,
+    /// Auto Deliver
     CourierAutodeliver = 0x8235591Fu,
+    /// Speed Burst
     CourierBurst = 0x397DC8A5u,
     CourierDequeuePickupFromStash = 0xF4E041F9u,
     CourierGoToEnemySecretshop = 0xBF112317u,
+    /// Go To Secret Shop
     CourierGoToSecretshop = 0x34E37F76u,
     CourierGoToSideshop = 0x4459F5D5u,
     CourierGoToSideshop2 = 0x809E1AA5u,
     CourierMorph = 0x9E45E569u,
     CourierQueuePickupFromStash = 0x0FCFB43Cu,
+    /// Return Items
     CourierReturnStashItems = 0xADEFA612u,
+    /// Return to Base
     CourierReturnToBase = 0x8E87DD83u,
+    /// Shield
     CourierShield = 0xE44389E4u,
     CourierTakeStashAndTransferItems = 0x95B7BA5Fu,
+    /// Retrieve Items
     CourierTakeStashItems = 0x5783C127u,
+    /// Transfer Items
     CourierTransferItems = 0x8AB9FB69u,
     CourierTransferItemsToOtherPlayer = 0xD8701D7Eu,
+    /// Runty
     CreepIrresolute = 0x09B87D93u,
+    /// Reinforced
     CreepSiege = 0x95CC9452u,
+    /// Blueheart Floe
     CrystalMaidenBlueheartFloe = 0x7FCAFE0Cu,
+    /// Arcane Aura
     CrystalMaidenBrillianceAura = 0x22B4A650u,
+    /// Crystal Clone
     CrystalMaidenCrystalClone = 0xBD71F3F5u,
+    /// Crystal Nova
     CrystalMaidenCrystalNova = 0x27CFD476u,
+    /// Freezing Field
     CrystalMaidenFreezingField = 0x4ACCDAD4u,
+    /// Stop Freezing Field
     CrystalMaidenFreezingFieldStop = 0x2FA150B1u,
+    /// Frostbite
     CrystalMaidenFrostbite = 0xD2B53F9Du,
     CrystalMaidenLetItGo = 0xBCBC6E77u,
+    /// Quick Wit
     DarkSeerAggrandize = 0x50A3F9D2u,
+    /// Heart of Battle
     DarkSeerHeartOfBattle = 0x776F0AD9u,
+    /// Ion Shell
     DarkSeerIonShell = 0xCC0F530Du,
+    /// Mental Fortitude
     DarkSeerMentalFortitude = 0xA68C39C8u,
+    /// Normal Punch
     DarkSeerNormalPunch = 0x1433A44Eu,
+    /// Quick Wit
     DarkSeerQuickWit = 0x5D2F9C3Eu,
+    /// Surge
     DarkSeerSurge = 0x4E774FA8u,
+    /// Vacuum
     DarkSeerVacuum = 0xDF37DDDDu,
+    /// Wall of Replica
     DarkSeerWallOfReplica = 0x033FA10Du,
+    /// Ensnare
     DarkTrollWarlordEnsnare = 0x26BB954Cu,
+    /// Raise Dead
     DarkTrollWarlordRaiseDead = 0x15815947u,
+    /// Rally
     HillTrollRally = 0xDA352039u,
+    /// Bedlam
     DarkWillowBedlam = 0x00158C36u,
+    /// Bramble Maze
     DarkWillowBrambleMaze = 0x334A4BBEu,
+    /// Cursed Crown
     DarkWillowCursedCrown = 0x9A5FA4B3u,
+    /// Pixie Dust
     DarkWillowPixieDust = 0x472C08D1u,
+    /// Shadow Realm
     DarkWillowShadowRealm = 0x6C2B3139u,
+    /// Terrorize
     DarkWillowTerrorize = 0xBE601307u,
+    /// Break of Dawn
     DawnbreakerBreakOfDawn = 0x5ECFA142u,
+    /// Celestial Hammer
     DawnbreakerCelestialHammer = 0x9C9050FFu,
+    /// Converge
     DawnbreakerConverge = 0x71E6B34Bu,
+    /// Starbreaker
     DawnbreakerFireWreath = 0x0948022Cu,
     DawnbreakerLand = 0x36C74897u,
+    /// Luminosity
     DawnbreakerLuminosity = 0x45FA7D53u,
+    /// Solar Guardian
     DawnbreakerSolarGuardian = 0x10CF568Bu,
     DawnbreakerUnbreakable = 0x160FD320u,
     DazzleBadJuju = 0x0A205BEEu,
     DazzleGoodJuju = 0x22033624u,
+    /// Weave
     DazzleInnateWeave = 0x501C052Eu,
+    /// Nothl Boon
     DazzleNothlBoon = 0xB7EFA2F6u,
+    /// Poison Touch
     DazzlePoisonTouch = 0xF48AD5EAu,
     DazzleRainOfVermin = 0xA2E5A662u,
+    /// Shadow Wave
     DazzleShadowWave = 0xA7C7D4D2u,
+    /// Shallow Grave
     DazzleShallowGrave = 0x4FE65A2Cu,
     DazzleWeave = 0x45DF6210u,
+    /// Crypt Swarm
     DeathProphetCarrionSwarm = 0x62E04772u,
+    /// Exorcism
     DeathProphetExorcism = 0x91C9B965u,
     DeathProphetInnateHealingMastery = 0xD6BD8CEBu,
+    /// Silence
     DeathProphetSilence = 0x19B8CBA0u,
+    /// Spirit Collector
     DeathProphetSpiritCollector = 0xF4A0FAE4u,
+    /// Spirit Siphon
     DeathProphetSpiritSiphon = 0x785478C0u,
+    /// Witchcraft
     DeathProphetWitchcraft = 0x549361DEu,
+    /// Electromagnetic Repulsion
     DisruptorElectromagneticRepulsion = 0x62B5534Eu,
+    /// Glimpse
     DisruptorGlimpse = 0xEEE81337u,
     DisruptorInnateKineticCircle = 0xB2221FE2u,
+    /// Kinetic Fence
     DisruptorKineticFence = 0x49AF44B9u,
+    /// Kinetic Field
     DisruptorKineticField = 0x38E6E84Cu,
+    /// Static Storm
     DisruptorStaticStorm = 0x47587D54u,
+    /// Thunder Strike
     DisruptorThunderStrike = 0xE8FA1A4Du,
+    /// Devil's Bargain
     DoomBringerDevilsBargain = 0xB98B1663u,
+    /// Devour
     DoomBringerDevour = 0x23BA77A6u,
+    /// Doom
     DoomBringerDoom = 0xC8949660u,
+    /// Devoured Ability
     DoomBringerEmpty1 = 0x836E9081u,
+    /// Devoured Ability
     DoomBringerEmpty2 = 0x806E8BC8u,
+    /// Infernal Blade
     DoomBringerInfernalBlade = 0x631CA733u,
+    /// Lvl
     DoomBringerLvlPain = 0x41F4520Au,
+    /// Scorched Earth
     DoomBringerScorchedEarth = 0x2C9539A3u,
+    /// Breathe Fire
     DragonKnightBreatheFire = 0x821F35D9u,
+    /// Dragon Blood
     DragonKnightDragonBlood = 0xBECE0743u,
+    /// Dragon Tail
     DragonKnightDragonTail = 0x340741D7u,
+    /// Elder Dragon Form
     DragonKnightElderDragonForm = 0x04F331A4u,
+    /// Fireball
     DragonKnightFireball = 0x01029532u,
     DragonKnightFrostBreath = 0x59A37F62u,
     DragonKnightInheritedVigor = 0xB9905223u,
+    /// Wyrm's Wrath
     DragonKnightWyrmsWrath = 0x76D7B908u,
     DrowRangerCreepRally = 0x533560BEu,
+    /// Frost Arrows
     DrowRangerFrostArrows = 0x18B321C5u,
+    /// Glacier
     DrowRangerGlacier = 0x47EBB065u,
+    /// Marksmanship
     DrowRangerMarksmanship = 0x6D8B0B08u,
+    /// Multishot
     DrowRangerMultishot = 0x540E65DDu,
     DrowRangerSilence = 0x632B6C43u,
+    /// Precision Aura
     DrowRangerTrueshot = 0x852588B0u,
+    /// Vantage Point
     DrowRangerVantagePoint = 0x0775EFA7u,
+    /// Gust
     DrowRangerWaveOfSilence = 0x7FDF40F7u,
+    /// Boulder Smash
     EarthSpiritBoulderSmash = 0x7D2AD7CCu,
+    /// Geomagnetic Grip
     EarthSpiritGeomagneticGrip = 0x90AE7602u,
+    /// Magnetize
     EarthSpiritMagnetize = 0x33180E1Eu,
+    /// Enchant Remnant
     EarthSpiritPetrify = 0x355B3CBFu,
+    /// Rolling Boulder
     EarthSpiritRollingBoulder = 0xB4E75D49u,
+    /// Stone Remnant
     EarthSpiritStoneCaller = 0xBFF6E737u,
+    /// Aftershock
     EarthshakerAftershock = 0xFD18A29Cu,
+    /// Echo Slam
     EarthshakerEchoSlam = 0x5567DA77u,
+    /// Enchant Totem
     EarthshakerEnchantTotem = 0xCE40430Fu,
+    /// Fissure
     EarthshakerFissure = 0xD8CAACC7u,
+    /// Slugger
     EarthshakerSlugger = 0xD4ABB4D7u,
+    /// Astral Spirit
     ElderTitanAncestralSpirit = 0x30CFD372u,
+    /// Earth Splitter
     ElderTitanEarthSplitter = 0x1F39A27Du,
+    /// Echo Stomp
     ElderTitanEchoStomp = 0xC76CCF74u,
+    /// Echo Stomp
     ElderTitanEchoStompSpirit = 0x0F6F0EECu,
+    /// Momentum
     ElderTitanMomentum = 0x0BE47DD1u,
+    /// Move Astral Spirit
     ElderTitanMoveSpirit = 0x69AA6306u,
+    /// Natural Order
     ElderTitanNaturalOrder = 0xB1513F4Bu,
+    /// Natural Order
     ElderTitanNaturalOrderSpirit = 0x5462E895u,
+    /// Return Astral Spirit
     ElderTitanReturnSpirit = 0xB5E10D4Fu,
+    /// Activate Fire Remnant
     EmberSpiritActivateFireRemnant = 0xD858985Du,
+    /// Fire Remnant
     EmberSpiritFireRemnant = 0xDAD26385u,
+    /// Flame Guard
     EmberSpiritFlameGuard = 0x1875D852u,
+    /// Searing Chains
     EmberSpiritSearingChains = 0x801657A5u,
+    /// Sleight of Fist
     EmberSpiritSleightOfFist = 0x4AEBA4DAu,
+    /// Sproink
     EnchantressBunnyHop = 0x4172FB76u,
+    /// Enchant
     EnchantressEnchant = 0x8FEE1D2Fu,
     EnchantressForestFreebie = 0x93B3866Eu,
+    /// Impetus
     EnchantressImpetus = 0x2C0AC1D5u,
+    /// Little Friends
     EnchantressLittleFriends = 0x76492298u,
+    /// Nature's Attendants
     EnchantressNaturesAttendants = 0x95A15B55u,
+    /// Untouchable
     EnchantressUntouchable = 0x15379D18u,
+    /// Black Hole
     EnigmaBlackHole = 0x61219F3Bu,
+    /// Demonic Summoning
     EnigmaDemonicConversion = 0xD082B3A1u,
+    /// Event Horizon
     EnigmaEventHorizon = 0xE0AFE897u,
+    /// Gravity Well
     EnigmaGravityWell = 0xABDE0BEEu,
+    /// Malefice
     EnigmaMalefice = 0x8BFD9035u,
+    /// Midnight Pulse
     EnigmaMidnightPulse = 0x6201F767u,
+    /// Splitting Image
     EnigmaSplittingImage = 0x85B8B73Du,
+    /// Hurricane
     EnragedWildkinHurricane = 0x63095A30u,
+    /// Tornado
     EnragedWildkinTornado = 0xE696DA56u,
+    /// Toughness Aura
     EnragedWildkinToughnessAura = 0x55C81CD7u,
     FacelessVoidBacktrack = 0x7A1B3B49u,
+    /// Chronosphere
     FacelessVoidChronosphere = 0x5CED748Bu,
+    /// Distortion Field
     FacelessVoidDistortionField = 0x590431D9u,
+    /// Time Dilation
     FacelessVoidTimeDilation = 0x091E7013u,
+    /// Time Lock
     FacelessVoidTimeLock = 0xA0934BA6u,
+    /// Time Walk
     FacelessVoidTimeWalk = 0x0051DA54u,
+    /// Reverse Time Walk
     FacelessVoidTimeWalkReverse = 0x61950919u,
+    /// Time Zone
     FacelessVoidTimeZone = 0xCAD24CC3u,
+    /// Vex
     FelBeastHaunt = 0x6457F273u,
+    /// Inspiration Aura
     FlagbearerCreepAuraEffect = 0x833EC31Au,
+    /// Break
     BerserkerTrollBreak = 0x0D6DDF46u,
+    /// Heal
     ForestTrollHighPriestHeal = 0x5595008Cu,
+    /// Heal Amplification Aura
     ForestTrollHighPriestHealAmpAura = 0xF4D13455u,
+    /// Mana Aura
     ForestTrollHighPriestManaAura = 0xC214016Du,
+    /// Melting Strike
     ForgedSpiritMeltingStrike = 0x144B390Cu,
+    /// Time Warp Aura
     FrostbittenGolemTimeWarpAura = 0x232765D3u,
+    /// Death Throe: Rush
     FurbolgEnrageAttackSpeed = 0x5BC1641Cu,
+    /// Death Throe: Power
     FurbolgEnrageDamage = 0x75496719u,
     UrbolgEnrageDamage = 0xAF0965F5u,
     FurionArborealMight = 0xE56BC35Du,
+    /// Curse of the Oldgrowth
     FurionCurseOfTheForest = 0x58FDE559u,
     FurionFecundity = 0x771BAC66u,
+    /// Nature's Call
     FurionForceOfNature = 0x63748A5Au,
     FurionGreaterSprout = 0x72490B5Fu,
     FurionHedgerow = 0x42D19782u,
+    /// Spirit of the Forest
     FurionSpiritOfTheForest = 0x83CF4D28u,
+    /// Sprout
     FurionSprout = 0x9CDF400Cu,
+    /// Teleportation
     FurionTeleportation = 0x89C542A3u,
+    /// Wrath of Nature
     FurionWrathOfNature = 0xFE000795u,
+    /// Frost Attack
     GhostFrostAttack = 0x7D25E4CAu,
+    /// Critical Strike
     GiantWolfCriticalStrike = 0x940C67ECu,
+    /// Intimidate
     GiantWolfIntimidate = 0xF96DDEE2u,
+    /// Envenomed Weapon
     GnollAssassinEnvenomedWeapon = 0xBCDE663Eu,
     GraniteGolemBash = 0x7F81FAD1u,
+    /// Granite Aura
     GraniteGolemHpAura = 0xC68698A3u,
     GreevilBlackHole = 0xEC522D0Cu,
     GreevilBladeFury = 0xA9329C6Du,
@@ -5607,162 +6362,293 @@ enum class AbilityId : uint32_t {
     GreevilMinibossWhitePurification = 0x174B1C62u,
     GreevilMinibossYellowIonShell = 0x3338AEA9u,
     GreevilMinibossYellowSurge = 0x3AA94A4Cu,
+    /// Stroke of Fate
     GrimstrokeDarkArtistry = 0x87A34A26u,
+    /// Dark Portrait
     GrimstrokeDarkPortrait = 0x5DA6121Bu,
+    /// Phantom's Embrace
     GrimstrokeInkCreature = 0xB091D57Fu,
     GrimstrokeInkOver = 0x31917F1Cu,
+    /// Ink Trail
     GrimstrokeInkTrail = 0x0D544402u,
+    /// Ink Explosion
     GrimstrokeReturn = 0xE6A65BBDu,
+    /// Soulbind
     GrimstrokeSoulChain = 0x50E320BEu,
+    /// Ink Swell
     GrimstrokeSpiritWalk = 0x852C3C1Au,
+    /// Arm of the Deep
     FrogmenArmOfTheDeep = 0x7CA2982Bu,
+    /// Congregations of the Deep
     FrogmenCongregationOfTheDeep = 0xE6B870E3u,
+    /// Tendrils of the Deep
     FrogmenTendrilsOfTheDeep = 0x10ADC120u,
+    /// Water Bubble (Large)
     FrogmenWaterBubbleLarge = 0x01F56328u,
+    /// Water Bubble (Medium)
     FrogmenWaterBubbleMedium = 0x106203C2u,
+    /// Water Bubble (Small)
     FrogmenWaterBubbleSmall = 0x321DAAB0u,
+    /// Call Down
     GyrocopterCallDown = 0x878703A9u,
+    /// Chop Shop
     GyrocopterChopShop = 0x6A723A11u,
+    /// Flak Cannon
     GyrocopterFlakCannon = 0x29723632u,
+    /// Homing Missile
     GyrocopterHomingMissile = 0xB8426EF7u,
     GyrocopterLockOn = 0xB632AFCDu,
+    /// Rocket Barrage
     GyrocopterRocketBarrage = 0x60B72FA7u,
+    /// Take Off
     HarpyScoutTakeOff = 0x90D8F812u,
+    /// Chain Lightning
     HarpyStormChainLightning = 0x689853A6u,
+    /// Acorn Shot
     HoodwinkAcornShot = 0xBD59AE1Bu,
+    /// Bushwhack
     HoodwinkBushwhack = 0xF4E780E5u,
+    /// Decoy
     HoodwinkDecoy = 0x6DB0FCD7u,
+    /// Hunter's Boomerang
     HoodwinkHuntersBoomerang = 0xA8868863u,
+    /// Mistwoods Wayfarer
     HoodwinkMistwoodsWayfarer = 0xC72AC3F4u,
+    /// Scurry
     HoodwinkScurry = 0x585E5DBDu,
+    /// Sharpshooter
     HoodwinkSharpshooter = 0x52488505u,
+    /// End Sharpshooter
     HoodwinkSharpshooterRelease = 0xE1CFDED7u,
+    /// Berserker's Blood
     HuskarBerserkersBlood = 0x47A0CE6Du,
+    /// Blood Magic
     HuskarBloodMagic = 0x939B5F04u,
+    /// Burning Spear
     HuskarBurningSpear = 0xFDCC67EDu,
+    /// Inner Fire
     HuskarInnerFire = 0xD2DA2531u,
     HuskarInnerVitality = 0xD86EFC3Fu,
+    /// Life Break
     HuskarLifeBreak = 0xCA6278CAu,
+    /// Icefire Bomb
     IceShamanIncendiaryBomb = 0xF06F5F8Bu,
+    /// Alacrity
     InvokerAlacrity = 0x7777D4C1u,
+    /// Alacrity (AD)
     InvokerAlacrityAd = 0xDE0B5FBFu,
+    /// Attribute Bonus
     InvokerAttributeBonus = 0x4895CFAAu,
+    /// Chaos Meteor
     InvokerChaosMeteor = 0xE54B6A27u,
+    /// Chaos Meteor (AD)
     InvokerChaosMeteorAd = 0xA96EE4DDu,
+    /// Cold Snap
     InvokerColdSnap = 0x6C61C155u,
+    /// Cold Snap (AD)
     InvokerColdSnapAd = 0x37EBE44Bu,
+    /// Deafening Blast
     InvokerDeafeningBlast = 0x17475332u,
+    /// Deafening Blast
     InvokerDeafeningBlastAd = 0x0A13E8D2u,
+    /// E.M.P.
     InvokerEmp = 0x4AF0C1B4u,
+    /// E.M.P
     InvokerEmpAd = 0x2C51F7BCu,
+    /// Invoked Spell
     InvokerEmpty1 = 0xA3705D3Eu,
+    /// Invoked Spell
     InvokerEmpty2 = 0xA2705BABu,
+    /// Exort
     InvokerExort = 0xEF81F782u,
+    /// Forge Spirit
     InvokerForgeSpirit = 0xF221B513u,
+    /// Forge Spirit (AD)
     InvokerForgeSpiritAd = 0x0E3E99A1u,
+    /// Ghost Walk
     InvokerGhostWalk = 0x302A5A3Fu,
+    /// Ghost Walk (AD)
     InvokerGhostWalkAd = 0xF62B3595u,
+    /// Ice Wall
     InvokerIceWall = 0x0F907376u,
+    /// Ice Wall (AD)
     InvokerIceWallAd = 0xEB989C4Eu,
+    /// Invoke
     InvokerInvoke = 0x27FE7FC6u,
+    /// Mastermind
     InvokerMastermind = 0xC2A5D6DCu,
+    /// Quas
     InvokerQuas = 0x9286ACB0u,
     InvokerSpellExtends = 0xC12BEFE6u,
+    /// Sun Strike
     InvokerSunStrike = 0x68BF5D87u,
+    /// Sun Strike (AD)
     InvokerSunStrikeAd = 0x69AEBBFDu,
+    /// Tornado
     InvokerTornado = 0x0BB81EDFu,
+    /// Tornado (AD)
     InvokerTornadoAd = 0x1E3509F5u,
+    /// Wex
     InvokerWex = 0x962D6C0Eu,
+    /// Double Trouble
     JakiroDoubleTrouble = 0x005B332Du,
+    /// Dual Breath
     JakiroDualBreath = 0xFD933885u,
+    /// Ice Path
     JakiroIcePath = 0x6CB1A38Fu,
+    /// Liquid Fire
     JakiroLiquidFire = 0x885D45E1u,
+    /// Liquid Frost
     JakiroLiquidIce = 0x7A6A8658u,
+    /// Macropyre
     JakiroMacropyre = 0x791C4D16u,
+    /// Blade Dance
     JuggernautBladeDance = 0xC203A474u,
+    /// Blade Fury
     JuggernautBladeFury = 0x2F87FC49u,
+    /// Bladeform
     JuggernautBladeform = 0xAB8BFBD6u,
+    /// Duelist
     JuggernautDuelist = 0x9E9C378Cu,
+    /// Healing Ward
     JuggernautHealingWard = 0xF0257BDBu,
     JuggernautInnateMaskCritLifesteal = 0xB0074367u,
     JuggernautInnateMaskSpinCrit = 0xF163E526u,
+    /// Omnislash
     JuggernautOmniSlash = 0xA9796771u,
+    /// Swiftslash
     JuggernautSwiftSlash = 0x1646C9FFu,
+    /// Blinding Light
     KeeperOfTheLightBlindingLight = 0xDB109F41u,
+    /// Bright Speed
     KeeperOfTheLightBrightSpeed = 0x80AF0C8Bu,
+    /// Chakra Magic
     KeeperOfTheLightChakraMagic = 0x0818B325u,
     KeeperOfTheLightEmpty1 = 0x9B76E87Bu,
     KeeperOfTheLightEmpty2 = 0x9C76EA0Eu,
+    /// Illuminate
     KeeperOfTheLightIlluminate = 0xCBB61BB9u,
+    /// Release Illuminate
     KeeperOfTheLightIlluminateEnd = 0x9C41315Fu,
     KeeperOfTheLightManaLeak = 0x6A779582u,
     KeeperOfTheLightManaMagnifier = 0xF6DDDC6Bu,
+    /// Solar Bind
     KeeperOfTheLightRadiantBind = 0xFB5B5544u,
+    /// Recall
     KeeperOfTheLightRecall = 0x54D532FEu,
+    /// Special Reserve
     KeeperOfTheLightSpecialReserve = 0xD9A9F201u,
+    /// Spirit Form
     KeeperOfTheLightSpiritForm = 0xFC0704F1u,
     KeeperOfTheLightSpiritFormIlluminate = 0x0D9E1888u,
     KeeperOfTheLightSpiritFormIlluminateEnd = 0xEBFD40BAu,
+    /// Will-O-Wisp
     KeeperOfTheLightWillOWisp = 0x781BCF3Du,
+    /// Echo Slash
     KezEchoSlash = 0x3C809829u,
+    /// Falcon Rush
     KezFalconRush = 0x1396B566u,
+    /// Grappling Claw
     KezGrapplingClaw = 0x1EAB2394u,
+    /// Kazurai Katana
     KezKazuraiKatana = 0xD39BF3A0u,
+    /// Raptor Dance
     KezRaptorDance = 0x0D7E87BAu,
+    /// Raven's Veil
     KezRavensVeil = 0x5105461Au,
     KezShadowhawkPassive = 0x953AE571u,
+    /// Shodo Sai
     KezShodoSai = 0x1DCE0DF7u,
+    /// Cancel
     KezShodoSaiParryCancel = 0x01947DFDu,
+    /// Switch Discipline
     KezSwitchWeapons = 0xECFA88D8u,
+    /// Talon Toss
     KezTalonToss = 0xB193C34Cu,
+    /// Steal Weapon
     KoboldDisarm = 0xB7DC7E47u,
+    /// Speed Aura
     KoboldTaskmasterSpeedAura = 0x2D938E14u,
+    /// Prospecting Aura
     KoboldTunnelerProspecting = 0x7FC27D1Fu,
+    /// Admiral's Rum
     KunkkaAdmiralsRum = 0x941BBDE3u,
     KunkkaGhostShipFireCannons = 0xE6A1ADB3u,
+    /// Ghostship
     KunkkaGhostship = 0x21A5FB48u,
     KunkkaInnateKunkkasFlask = 0xCEC87B65u,
     KunkkaInnateKunkkasSpyglass = 0x170274A8u,
+    /// Return
     KunkkaReturn = 0x41625E25u,
+    /// Tidal Wave
     KunkkaTidalWave = 0xE924DC0Bu,
+    /// Tidebringer
     KunkkaTidebringer = 0x3BE4A33Eu,
+    /// Torrent
     KunkkaTorrent = 0xFB5975B3u,
     KunkkaTorrentStorm = 0xEFB3C66Du,
+    /// X Marks the Spot
     KunkkaXMarksTheSpot = 0x34228A6Du,
+    /// Amphibian Rhapsody
     LargoAmphibianRhapsody = 0xAA1F3655u,
+    /// Catchy Lick
     LargoCatchyLick = 0x2FB32697u,
+    /// Croak of Genius
     LargoCroakOfGenius = 0x7F94E647u,
+    /// Encore
     LargoEncore = 0x55D128B7u,
+    /// Frogstomp
     LargoFrogstomp = 0x337692BEu,
+    /// Hotfeet Hustle
     LargoSongDoubleTime = 0x36934C92u,
+    /// Bullbelly Blitz
     LargoSongFightSong = 0x002C5A8Du,
+    /// Island Elixir
     LargoSongGoodVibrations = 0xC6211E38u,
+    /// Duel
     LegionCommanderDuel = 0x0F260629u,
+    /// Moment of Courage
     LegionCommanderMomentOfCourage = 0xDBBA4146u,
+    /// Outfight Them!
     LegionCommanderOutfightThem = 0xC2861244u,
+    /// Overwhelming Odds
     LegionCommanderOverwhelmingOdds = 0x3BB16189u,
+    /// Press The Attack
     LegionCommanderPressTheAttack = 0x4175D347u,
     LeshracChronopticNourishment = 0xFBC82C4Eu,
+    /// Defilement
     LeshracDefilement = 0x801F5E87u,
+    /// Diabolic Edict
     LeshracDiabolicEdict = 0xC8DD8985u,
+    /// Nihilism
     LeshracGreaterLightningStorm = 0x8D592B9Fu,
+    /// Lightning Storm
     LeshracLightningStorm = 0x25D6BC4Eu,
+    /// Pulse Nova
     LeshracPulseNova = 0xFC6C23AAu,
+    /// Split Earth
     LeshracSplitEarth = 0xC9E5CC11u,
+    /// Chain Frost
     LichChainFrost = 0x55CB9986u,
     LichDarkSorcery = 0xA63AB998u,
+    /// Sacrifice
     LichDeathCharge = 0x73BEED45u,
     LichFrostArmor = 0x365BAB70u,
     LichFrostAura = 0x1F0097AAu,
+    /// Frost Blast
     LichFrostNova = 0xC5E6B0ABu,
+    /// Frost Shield
     LichFrostShield = 0x9F55FB7Cu,
+    /// Ice Spire
     LichIceSpire = 0x1DCFF375u,
     LichInnateChainFrostBounces = 0x32CD1F62u,
     LichInnateChainFrostProjectileSpeed = 0x64EA5252u,
+    /// Sinister Gaze
     LichSinisterGaze = 0x57BA3E4Du,
     LichVariantIceRite = 0x59CC4392u,
     LifeStealerAssimilate = 0x9F3EA043u,
     LifeStealerAssimilateEject = 0xAC21176Du,
+    /// Consume
     LifeStealerConsume = 0xFB0E41B1u,
     LifeStealerControl = 0xE1CEA04Eu,
     LifeStealerCorpseEater = 0x5F42E963u,
@@ -5770,311 +6656,587 @@ enum class AbilityId : uint32_t {
     LifeStealerEmpty2 = 0xC506E513u,
     LifeStealerEmpty3 = 0xC406E380u,
     LifeStealerEmpty4 = 0xCB06EE85u,
+    /// Feast
     LifeStealerFeast = 0xCD0C6B30u,
+    /// Ghoul Frenzy
     LifeStealerGhoulFrenzy = 0x643F05C5u,
+    /// Infest
     LifeStealerInfest = 0x5A9D3FB8u,
+    /// Open Wounds
     LifeStealerOpenWounds = 0xEEC46302u,
+    /// Rage
     LifeStealerRage = 0x06DE3F7Cu,
+    /// Unfettered
     LifeStealerUnfettered = 0xDE69B081u,
+    /// Dragon Slave
     LinaDragonSlave = 0xF92B1C6Bu,
+    /// Fiery Soul
     LinaFierySoul = 0x3BE33969u,
+    /// Flame Cloak
     LinaFlameCloak = 0xC5040920u,
+    /// Laguna Blade
     LinaLagunaBlade = 0x7B912A7Bu,
+    /// Light Strike Array
     LinaLightStrikeArray = 0x7C0AF025u,
+    /// Slow Burn
     LinaSlowBurn = 0xCAB0A79Bu,
+    /// Finger of Death
     LionFingerOfDeath = 0x7178E586u,
+    /// Earth Spike
     LionImpale = 0x3BB795EAu,
+    /// Mana Drain
     LionManaDrain = 0xE8EFCF62u,
+    /// To Hell and Back
     LionToHellAndBack = 0x3893B627u,
+    /// Hex
     LionVoodoo = 0xEF3B863Au,
     LoneDruidEntanglingClaws = 0xB563F803u,
     LoneDruidRabid = 0xCAB501B5u,
+    /// Savage Roar
     LoneDruidSavageRoar = 0x9FBDC403u,
+    /// Savage Roar
     LoneDruidSavageRoarBear = 0x0728F4DAu,
+    /// Summon Spirit Bear
     LoneDruidSpiritBear = 0x0B63232Du,
     LoneDruidSpiritBearDefender = 0x5B2F6475u,
+    /// Demolish
     LoneDruidSpiritBearDemolish = 0x048832C1u,
+    /// Entangling Claws
     LoneDruidSpiritBearEntangle = 0xB9D77002u,
+    /// Fetch
     LoneDruidSpiritBearFetch = 0x4A47CDCAu,
+    /// Return
     LoneDruidSpiritBearReturn = 0xDFF38DE0u,
+    /// Spirit Link
     LoneDruidSpiritBearSpiritLink = 0xF6263E28u,
+    /// Spirit Link
     LoneDruidSpiritLink = 0x62D4E84Bu,
+    /// True Form
     LoneDruidTrueForm = 0xBEB17FBAu,
     LoneDruidTrueFormBattleCry = 0x611BB9FAu,
     LoneDruidTrueFormDruid = 0xAE77EE39u,
+    /// Eclipse
     LunaEclipse = 0xDE3C7F99u,
+    /// Lucent Beam
     LunaLucentBeam = 0x7E8C8CA9u,
+    /// Lunar Blessing
     LunaLunarBlessing = 0x9B1EC100u,
     LunaLunarGrace = 0x4FB389BBu,
+    /// Lunar Orbit
     LunaLunarOrbit = 0xE2B7913Fu,
+    /// Moon Glaives
     LunaMoonGlaive = 0xC2A7C3AEu,
     LunaSelemenesFavor = 0x6DD0CB72u,
+    /// Apex Predator
     LycanApexPredator = 0x6FF33761u,
+    /// Feral Impulse
     LycanFeralImpulse = 0xF9F1A3DFu,
+    /// Howl
     LycanHowl = 0x6AF4ECCFu,
+    /// Shapeshift
     LycanShapeshift = 0x7BBB6D82u,
+    /// Summon Wolves
     LycanSummonWolves = 0x64709C13u,
+    /// Cripple
     LycanSummonWolvesCriticalStrike = 0x5E671F94u,
+    /// Hamstring
     LycanSummonWolvesHamstring = 0xA6F1E4A7u,
+    /// Hightail
     LycanSummonWolvesHightail = 0x1E6D6FDAu,
+    /// Invisibility
     LycanSummonWolvesInvisibility = 0x56A5B71Fu,
+    /// Wolf Bite
     LycanWolfBite = 0x0FC7D40Cu,
+    /// Empower
     MagnataurEmpower = 0x9468A321u,
     MagnataurGreaterShockwave = 0xB2171B20u,
+    /// Horn Toss
     MagnataurHornToss = 0x6B81FC1Fu,
+    /// Reverse Polarity
     MagnataurReversePolarity = 0x714827E5u,
+    /// Shockwave
     MagnataurShockwave = 0x7A694C61u,
+    /// Skewer
     MagnataurSkewer = 0x5DCA7497u,
+    /// Solid Core
     MagnataurSolidCore = 0x39855EA1u,
     MagnusMagneticHorn = 0x8430433Bu,
     MagnusStrengthOfJoelrak = 0x7241271Du,
+    /// Bodyguard
     MarciBodyguard = 0x297F20B5u,
+    /// Rebound
     MarciCompanionRun = 0xA5932B8Cu,
+    /// Dispose
     MarciGrapple = 0x08845893u,
     MarciGuardian = 0xA3DFAAB7u,
+    /// Special Delivery
     MarciSpecialDelivery = 0xDE508360u,
+    /// Unleash
     MarciUnleash = 0x874C245Cu,
+    /// Arena Of Blood
     MarsArenaOfBlood = 0xCA622517u,
+    /// Bulwark
     MarsBulwark = 0xBDDC80EFu,
+    /// Dauntless
     MarsDauntless = 0x3D7299B6u,
+    /// God's Rebuke
     MarsGodsRebuke = 0xE4F6EB5Fu,
+    /// Spear of Mars
     MarsSpear = 0x39ECD96Eu,
+    /// Cold Blooded
     MedusaColdBlooded = 0xA5FBA5F5u,
+    /// Gorgon's Grasp
     MedusaGorgonGrasp = 0xD0C38C49u,
+    /// Mana Shield
     MedusaManaShield = 0x0D2195FAu,
+    /// Mystic Snake
     MedusaMysticSnake = 0xE711EFABu,
+    /// Split Shot
     MedusaSplitShot = 0x33CA0BF0u,
+    /// Stone Gaze
     MedusaStoneGaze = 0x2385302Eu,
+    /// Venomous Volley
     MedusaVenomedVolley = 0xBE32B4FDu,
+    /// Divided We Stand
     MeepoDividedWeStand = 0xFCCA186Bu,
+    /// Earthbind
     MeepoEarthbind = 0x95083F93u,
+    /// Geostrike
     MeepoGeostrike = 0xE731D55Fu,
+    /// MegaMeepo
     MeepoMegameepo = 0x7F8045B2u,
+    /// MegaMeepo Fling
     MeepoMegameepoFling = 0x9372A643u,
+    /// Pack Rat
     MeepoPackRat = 0x3EE0F9C5u,
+    /// Dig
     MeepoPetrify = 0xB7579DD9u,
+    /// Poof
     MeepoPoof = 0x0B1D8338u,
+    /// Ransack
     MeepoRansack = 0x7AF0C873u,
+    /// Sticky Fingers
     MeepoStickyFingers = 0xFD1BC69Au,
+    /// Sacred Arrow
     MiranaArrow = 0x77FCB34Du,
+    /// Moonlight Shadow
     MiranaInvis = 0x55D61B33u,
+    /// Leap
     MiranaLeap = 0x08E556BEu,
+    /// Selemene's Faithful
     MiranaSelemenesFaithful = 0x842217A5u,
+    /// Solar Flare
     MiranaSolarFlare = 0xCB3DAFC6u,
+    /// Starstorm
     MiranaStarfall = 0x21A4E555u,
+    /// Boundless Strike
     MonkeyKingBoundlessStrike = 0xDD4310CBu,
+    /// Jingu Mastery
     MonkeyKingJinguMastery = 0xF701FFB6u,
+    /// Mischief
     MonkeyKingMischief = 0x355390FFu,
+    /// Primal Spring
     MonkeyKingPrimalSpring = 0xD79787B6u,
+    /// Spring Early
     MonkeyKingPrimalSpringEarly = 0x23F37BE2u,
+    /// Tree Dance
     MonkeyKingTreeDance = 0x53A4906Fu,
+    /// Revert Form
     MonkeyKingUntransform = 0xEDD73338u,
+    /// Wukong's Command
     MonkeyKingWukongsCommand = 0x1AE6962Du,
+    /// Accumulation
     MorphlingAccumulation = 0x39CCAC79u,
+    /// Adaptive Strike
     MorphlingAdaptiveStrikeAgi = 0x914B98C7u,
     MorphlingAdaptiveStrikeStr = 0x978C9F57u,
+    /// Ebb
     MorphlingEbb = 0xB85A50E9u,
+    /// Flow
     MorphlingFlow = 0x635F1942u,
     MorphlingHybrid = 0x9E8D882Cu,
     MorphlingMorph = 0xA07221A0u,
+    /// Attribute Shift (Agility Gain)
     MorphlingMorphAgi = 0x206BD5F0u,
+    /// Morph Replicate
     MorphlingMorphReplicate = 0xFABB527Cu,
+    /// Attribute Shift (Strength Gain)
     MorphlingMorphStr = 0xC2C622A8u,
+    /// Morph
     MorphlingReplicate = 0x5791E251u,
+    /// Waveform
     MorphlingWaveform = 0x6B4F5725u,
+    /// Hurl Boulder
     MudGolemHurlBoulder = 0x17AC5818u,
+    /// Shard Split
     MudGolemRockDestroy = 0xA330B5ABu,
+    /// Cloak Aura
     MudgolemCloakAura = 0x45A828DAu,
+    /// Dead Shot
     MuertaDeadShot = 0xCFD24437u,
     MuertaGraveTracker = 0x4BB7F586u,
     MuertaGraveVisitation = 0xBD7710BEu,
+    /// Gunslinger
     MuertaGunslinger = 0x4974D64Cu,
+    /// Ofrenda
     MuertaOfrenda = 0xA53D2519u,
+    /// Destroy Ofrenda
     MuertaOfrendaDestroy = 0x4A6994BCu,
     MuertaPartingShot = 0x950FB068u,
+    /// Pierce the Veil
     MuertaPierceTheVeil = 0x54241F5Du,
+    /// Spectral Slug
     MuertaSpectralSlug = 0x4F7BE95Au,
+    /// Supernatural
     MuertaSupernatural = 0xEDE096A4u,
+    /// The Calling
     MuertaTheCalling = 0x1248D198u,
     NagaSirenCrit = 0x578171BFu,
+    /// Deluge
     NagaSirenDeluge = 0x432CD897u,
+    /// Eelskin
     NagaSirenEelskin = 0xE8AB6EDEu,
+    /// Ensnare
     NagaSirenEnsnare = 0x01B3BA7Du,
+    /// Mirror Image
     NagaSirenMirrorImage = 0x577097EEu,
+    /// Reel In
     NagaSirenReelIn = 0x9DDF31EFu,
+    /// Rip Tide
     NagaSirenRipTide = 0xF571BE4Fu,
+    /// Song of the Siren
     NagaSirenSongOfTheSiren = 0x5EA3CB1Cu,
+    /// Song of the Siren End
     NagaSirenSongOfTheSirenCancel = 0x22D89677u,
+    /// Death Pulse
     NecrolyteDeathPulse = 0xDBD3516Du,
+    /// Death Seeker
     NecrolyteDeathSeeker = 0x74F25233u,
+    /// Ghost Shroud
     NecrolyteGhostShroud = 0x202DFC2Eu,
+    /// Heartstopper Aura
     NecrolyteHeartstopperAura = 0x738E529Au,
+    /// Reaper's Scythe
     NecrolyteReapersScythe = 0xE6DAD252u,
+    /// Sadist
     NecrolyteSadist = 0xB7D32387u,
     NecrolyteSadistStop = 0x86F4FE30u,
+    /// Archer Aura
     NecronomiconArcherAoe = 0x246506E1u,
+    /// Mana Burn
     NecronomiconArcherManaBurn = 0x5EF32B73u,
+    /// Purge
     NecronomiconArcherPurge = 0xE04A2799u,
+    /// Last Will
     NecronomiconWarriorLastWill = 0xD6519446u,
+    /// Mana Break
     NecronomiconWarriorManaBurn = 0xBB75D522u,
+    /// True Sight
     NecronomiconWarriorSight = 0x507D5952u,
+    /// Presence of the Dark Lord
     NevermoreDarkLord = 0x883AEE71u,
+    /// Feast of Souls
     NevermoreFrenzy = 0x0044AB43u,
+    /// Necromastery
     NevermoreNecromastery = 0x4395E473u,
+    /// Requiem of Souls
     NevermoreRequiem = 0x88255CFFu,
+    /// Shadowraze
     NevermoreShadowraze1 = 0x859F34E4u,
+    /// Shadowraze
     NevermoreShadowraze2 = 0x889F399Du,
+    /// Shadowraze
     NevermoreShadowraze3 = 0x879F380Au,
+    /// Crippling Fear
     NightStalkerCripplingFear = 0xE8B5A3CCu,
+    /// Dark Ascension
     NightStalkerDarkness = 0x2BAE9A00u,
+    /// Heart of Darkness
     NightStalkerHeartOfDarkness = 0x32DD0C7Fu,
+    /// Hunter in the Night
     NightStalkerHunterInTheNight = 0x5F3DAE04u,
+    /// Night Reign
     NightStalkerNightReign = 0xD21D82C1u,
+    /// Void
     NightStalkerVoid = 0x79DB7249u,
+    /// Burrow
     NyxAssassinBurrow = 0x0ABC9926u,
+    /// Impale
     NyxAssassinImpale = 0x88B90B3Fu,
     NyxAssassinInnateManaBurn = 0x83024D02u,
+    /// Mind Flare
     NyxAssassinJolt = 0x4AD088FAu,
+    /// Mind Flare
     NyxAssassinManaBurn = 0xF16AC7AAu,
+    /// Nyxth Sense
     NyxAssassinNyxthSense = 0x79264CC9u,
+    /// Spiked Carapace
     NyxAssassinSpikedCarapace = 0x746F43AAu,
+    /// Unburrow
     NyxAssassinUnburrow = 0x00807949u,
+    /// Vendetta
     NyxAssassinVendetta = 0xDB3500ACu,
+    /// Arcane Orb
     ObsidianDestroyerArcaneOrb = 0x84B1776Fu,
+    /// Astral Imprisonment
     ObsidianDestroyerAstralImprisonment = 0xE8D49264u,
+    /// Essence Flux
     ObsidianDestroyerEquilibrium = 0x81016AD1u,
     ObsidianDestroyerEssenceAura = 0x8D6E71A3u,
+    /// Ominous Discernment
     ObsidianDestroyerOminousDiscernment = 0x7DAAD98Eu,
+    /// Sanity's Eclipse
     ObsidianDestroyerSanityEclipse = 0xB83FC917u,
+    /// Ogre Smash!
     OgreBruiserOgreSmash = 0x9AC070BEu,
+    /// Bloodlust
     OgreMagiBloodlust = 0xE4F84F46u,
+    /// Dumb Luck
     OgreMagiDumbLuck = 0x33C64CEAu,
+    /// Fireblast
     OgreMagiFireblast = 0x22D8B0A8u,
+    /// Ice Armor
     OgreMagiFrostArmor = 0x8B73EB48u,
+    /// Ignite
     OgreMagiIgnite = 0x20147B38u,
+    /// Multicast
     OgreMagiMulticast = 0xAFA8E5D0u,
+    /// Fire Shield
     OgreMagiSmash = 0xD9A104BEu,
+    /// Unrefined Fireblast
     OgreMagiUnrefinedFireblast = 0x727D1A09u,
     OmniknightAngelicFlight = 0xA02E917Au,
+    /// Degen Aura
     OmniknightDegenAura = 0x417C38DDu,
+    /// Guardian Angel
     OmniknightGuardianAngel = 0x8C1C3367u,
+    /// Hammer of Purity
     OmniknightHammerOfPurity = 0xAA1D2DB4u,
+    /// Healing Hammer
     OmniknightHealingHammer = 0xD9CA523Bu,
+    /// Repel
     OmniknightMartyr = 0xD1E8C269u,
     OmniknightPacify = 0x6B4C27B4u,
+    /// Purification
     OmniknightPurification = 0x8EB57B8Fu,
     OmniknightRepel = 0x61E5C2CCu,
+    /// Clairvoyant Cure
     OracleClairvoyantCure = 0x09B611A6u,
+    /// Clairvoyant Curse
     OracleClairvoyantCurse = 0x38C9C7DBu,
+    /// False Promise
     OracleFalsePromise = 0xEB3C8285u,
+    /// Fate's Edict
     OracleFatesEdict = 0xF8322627u,
+    /// Fortune's End
     OracleFortunesEnd = 0x4A7F9EE8u,
+    /// Prognosticate
     OraclePrognosticate = 0x4BEF7E14u,
+    /// Purifying Flames
     OraclePurifyingFlames = 0x42DCA83Au,
+    /// Rain of Destiny
     OracleRainOfDestiny = 0x3C6043CFu,
+    /// Fortune Favors the Bold
     PangolierFortuneFavorsTheBold = 0x6945ECFAu,
+    /// Rolling Thunder
     PangolierGyroshell = 0xA8209DC6u,
+    /// Stop Rolling
     PangolierGyroshellStop = 0xD85B6C73u,
     PangolierHeartpiercer = 0xB0087505u,
+    /// Lucky Shot
     PangolierLuckyShot = 0xBF1BAB8Au,
+    /// Roll Up
     PangolierRollup = 0x064533BDu,
+    /// End Roll Up
     PangolierRollupStop = 0x04F398AEu,
+    /// Shield Crash
     PangolierShieldCrash = 0x7520504Eu,
+    /// Swashbuckle
     PangolierSwashbuckle = 0xDE5A12C3u,
+    /// Blur
     PhantomAssassinBlur = 0x57B3A60Au,
+    /// Coup de Grace
     PhantomAssassinCoupDeGrace = 0x9E7C2CE9u,
+    /// Fan of Knives
     PhantomAssassinFanOfKnives = 0x9CDA25E3u,
+    /// Immaterial
     PhantomAssassinImmaterial = 0xE27AE418u,
+    /// Phantom Strike
     PhantomAssassinPhantomStrike = 0x263C965Fu,
+    /// Stifling Dagger
     PhantomAssassinStiflingDagger = 0xF99FCC86u,
+    /// Doppelganger
     PhantomLancerDoppelwalk = 0x34CEC848u,
+    /// Juxtapose
     PhantomLancerJuxtapose = 0xD7BB0E46u,
+    /// Phantom Rush
     PhantomLancerPhantomEdge = 0x7C24C102u,
+    /// Spirit Lance
     PhantomLancerSpiritLance = 0x9DDA6054u,
+    /// Blinding Sun
     PhoenixBlindingSun = 0xB32B5979u,
+    /// Dying Light
     PhoenixDyingLight = 0x70FE2535u,
+    /// Fire Spirits
     PhoenixFireSpirits = 0x1DA4853Cu,
+    /// Icarus Dive
     PhoenixIcarusDive = 0x0CA16EE1u,
+    /// Stop Icarus Dive
     PhoenixIcarusDiveStop = 0x2FAAA822u,
+    /// Launch Fire Spirit
     PhoenixLaunchFireSpirit = 0x8B170D4Du,
+    /// Sun Ray
     PhoenixSunRay = 0x5E6C027Au,
+    /// Stop Sun Ray
     PhoenixSunRayStop = 0x301E1587u,
+    /// Toggle Movement
     PhoenixSunRayToggleMove = 0x856EB271u,
+    /// Supernova
     PhoenixSupernova = 0x08651AFEu,
+    /// Thunder Clap
     PolarFurbolgUrsaWarriorThunderClap = 0x78EEFED2u,
+    /// Colossal
     PrimalBeastColossal = 0xE2F3E111u,
     PrimalBeastInnateSlowResistancePerTime = 0xBF3151D4u,
     PrimalBeastInnateStatusResistancePerTime = 0xAAA11C13u,
+    /// Onslaught
     PrimalBeastOnslaught = 0xFBE8DA76u,
+    /// Begin Onslaught
     PrimalBeastOnslaughtRelease = 0x40641FF8u,
+    /// Pulverize
     PrimalBeastPulverize = 0x3E6894BBu,
+    /// Rock Throw
     PrimalBeastRockThrow = 0xF31677FFu,
+    /// Trample
     PrimalBeastTrample = 0x23CA1EECu,
+    /// Uproar
     PrimalBeastUproar = 0xB7FE7600u,
+    /// Dream Coil
     PuckDreamCoil = 0xC5DBE5D2u,
+    /// Ethereal Jaunt
     PuckEtherealJaunt = 0xA7C26CDEu,
+    /// Illusory Orb
     PuckIllusoryOrb = 0x06824DAAu,
+    /// Phase Shift
     PuckPhaseShift = 0x9921E8EBu,
+    /// Puckish
     PuckPuckish = 0x40AF4D28u,
+    /// Waning Rift
     PuckWaningRift = 0x340F8FEBu,
+    /// Dismember
     PudgeDismember = 0xB5828D0Fu,
+    /// Eject
     PudgeEject = 0x85018784u,
+    /// Meat Shield
     PudgeFleshHeap = 0x5B889F02u,
+    /// Flesh Heap
     PudgeInnateGraftFlesh = 0x0751FA46u,
+    /// Meat Hook
     PudgeMeatHook = 0xBB607856u,
+    /// Rot
     PudgeRot = 0xE361FC54u,
+    /// Decrepify
     PugnaDecrepify = 0xAC4A5CC2u,
+    /// Life Drain
     PugnaLifeDrain = 0xAA4C7E34u,
+    /// Nether Blast
     PugnaNetherBlast = 0x3AA664A0u,
+    /// Nether Ward
     PugnaNetherWard = 0x6FBDA354u,
+    /// Oblivion Savant
     PugnaOblivionSavant = 0x6784D8B9u,
+    /// Blink
     QueenofpainBlink = 0x3DB2F9CDu,
+    /// Bondage
     QueenofpainBondage = 0xD9D6B71Bu,
+    /// Masochist
     QueenofpainMasochist = 0xB0D0AA4Eu,
+    /// Scream Of Pain
     QueenofpainScreamOfPain = 0xCCE46265u,
+    /// Shadow Strike
     QueenofpainShadowStrike = 0xBADCBBC4u,
+    /// Sonic Wave
     QueenofpainSonicWave = 0x91F23FEDu,
+    /// Succubus
     QueenofpainSuccubus = 0xABE37838u,
+    /// Armor Power
     RattletrapArmorPower = 0xD3B9295Au,
+    /// Battery Assault
     RattletrapBatteryAssault = 0x634125CEu,
+    /// Hookshot
     RattletrapHookshot = 0xF43C850Au,
+    /// Jetpack
     RattletrapJetpack = 0xAD992C9Du,
+    /// Overclocking
     RattletrapOverclocking = 0x6F255145u,
+    /// Power Cogs
     RattletrapPowerCogs = 0x625AA3D7u,
+    /// Rocket Flare
     RattletrapRocketFlare = 0x9F3C28A6u,
+    /// Dynamo
     RazorDynamo = 0xCF84FC3Au,
+    /// Eye of the Storm
     RazorEyeOfTheStorm = 0x36C91EF5u,
+    /// Plasma Field
     RazorPlasmaField = 0x060E5EEDu,
+    /// Static Link
     RazorStaticLink = 0xF94F216Fu,
+    /// Storm Surge
     RazorStormSurge = 0x7E0C6640u,
+    /// Unstable Current
     RazorUnstableCurrent = 0xCD6FB58Eu,
+    /// Cloak and Dagger
     RikiBackstab = 0x76A54346u,
+    /// Blink Strike
     RikiBlinkStrike = 0x64451024u,
+    /// Backstab
     RikiInnateBackstab = 0x3D8049BEu,
     RikiPermanentInvisibility = 0x960FC9D5u,
     RikiPoisonDart = 0x63EDC413u,
+    /// Smoke Screen
     RikiSmokeScreen = 0xD7D5B883u,
+    /// Tricks of the Trade
     RikiTricksOfTheTrade = 0x392604DEu,
+    /// Crystal Ball
     RingmasterCrystalBall = 0x23E0FC18u,
+    /// Dark Carnival Barker
     RingmasterDarkCarnivalSouvenirs = 0x072C0E18u,
+    /// Souvenir Slot
     RingmasterEmptySouvenir = 0x80FE36CDu,
+    /// Funhouse Mirror
     RingmasterFunhouseMirror = 0xD7E708F5u,
+    /// Impalement Arts
     RingmasterImpalement = 0x9F811700u,
+    /// Spotlight
     RingmasterSpotlight = 0x01E4C146u,
+    /// Strongman Tonic
     RingmasterStrongmanTonic = 0xBEE532B5u,
+    /// Unicycle
     RingmasterSummonUnicycle = 0xCC240DE6u,
+    /// Tame the Beasts
     RingmasterTameTheBeasts = 0x8AFA91C4u,
+    /// Crack
     RingmasterTameTheBeastsCrack = 0xCAE71185u,
+    /// Escape Act
     RingmasterTheBox = 0x2144F937u,
+    /// Weighted Pie
     RingmasterWeightedPie = 0x87A0AEB6u,
+    /// Wheel of Wonder
     RingmasterWheel = 0x26787BF9u,
+    /// Whoopee Cushion
     RingmasterWhoopeeCushion = 0xFECCFF07u,
+    /// Weakening Aura
     AncientRockGolemWeakeningAura = 0xE003B40Au,
+    /// Bash
     RoshanBash = 0x3601E5B5u,
+    /// Strength of the Immortal
     RoshanDevotion = 0xC4F5F1B9u,
     RoshanInherentBuffs = 0xE0F41931u,
+    /// Roar of Retribution
     RoshanRevengeroar = 0x90E2AC23u,
+    /// Slam
     RoshanSlam = 0x45F5D2C6u,
+    /// Spell Block
     RoshanSpellBlock = 0x08E99791u,
     RoshanTeleport = 0x3906FD3Cu,
     RoshanHalloweenAngry = 0xF2C19B4Cu,
@@ -6089,29 +7251,47 @@ enum class AbilityId : uint32_t {
     RoshanHalloweenSummon = 0x73C5201Cu,
     RoshanHalloweenToss = 0x6F16252Cu,
     RoshanHalloweenWaveOfForce = 0x009C0FCAu,
+    /// Arcane Supremacy
     RubickArcaneSupremacy = 0x2F90D642u,
+    /// Stolen Spell
     RubickEmpty1 = 0x13183C0Cu,
+    /// Stolen Spell
     RubickEmpty2 = 0x161840C5u,
+    /// Fade Bolt
     RubickFadeBolt = 0xB6EB4990u,
     RubickHidden1 = 0xBBB6026Bu,
     RubickHidden2 = 0xBCB603FEu,
     RubickHidden3 = 0xBDB60591u,
+    /// Might and Magus
     RubickMightAndMagus = 0xD2BD83B5u,
     RubickNullField = 0x77AD0AEEu,
+    /// Spell Steal
     RubickSpellSteal = 0x8CC76B16u,
+    /// Telekinesis
     RubickTelekinesis = 0x9D13DD02u,
+    /// Telekinesis Land
     RubickTelekinesisLand = 0x4B9E0F1Au,
+    /// Telekinesis Land
     RubickTelekinesisLandSelf = 0x21307CF1u,
+    /// Burrowstrike
     SandkingBurrowstrike = 0x434DB328u,
+    /// Caustic Finale
     SandkingCausticFinale = 0x57232C97u,
+    /// Epicenter
     SandkingEpicenter = 0x86A3C3B6u,
     SandkingInnateCausticImpediment = 0x307331B2u,
     SandkingInnateCausticVolatility = 0xA6C4C617u,
+    /// Sand Storm
     SandkingSandStorm = 0xD434D4B5u,
+    /// Stinger
     SandkingScorpionStrike = 0x93666697u,
+    /// Shockwave
     SatyrHellcallerShockwave = 0xBB7D4C8Du,
+    /// Unholy Aura
     SatyrHellcallerUnholyAura = 0x494B7673u,
+    /// Mana Burn
     SatyrSoulstealerManaBurn = 0x9C45DA08u,
+    /// Purge
     SatyrTricksterPurge = 0x0725BBDCu,
     Frostivus2018DecorateTree = 0x5C131186u,
     Frostivus2018FestiveFirework = 0xC1CA47CAu,
@@ -6119,29 +7299,49 @@ enum class AbilityId : uint32_t {
     Frostivus2018ThrowSnowball = 0x8D8F50BDu,
     HeroCandyBucket = 0xDAAC2686u,
     HighFive = 0xCBCE15E6u,
+    /// Decorate Tree
     SeasonalDecorateTree = 0xA1ED2B56u,
     SeasonalDiretide2020HighFive = 0x259B510Au,
+    /// Festive Firework
     SeasonalFestiveFirework = 0x387C557Au,
+    /// Firecrackers
     SeasonalFirecrackers = 0xEB9ABF58u,
+    /// Spirit of Frostivus
     SeasonalPartyHat = 0xB0C00EC8u,
+    /// Year of the Rat Balloon
     SeasonalSummonCnyBalloon = 0x1808D186u,
+    /// Tree Decorations
     SeasonalSummonCnyTree = 0x0D1BCFDFu,
+    /// Dancing Lion
     SeasonalSummonDragon = 0xFC791A29u,
+    /// Summon Penguin
     SeasonalSummonPenguin = 0x1B7A614Eu,
+    /// Build Snowman
     SeasonalSummonSnowman = 0x33542B8Bu,
     SeasonalSummonTi11Balloon = 0x600DA117u,
     SeasonalSummonTi9Balloon = 0xF448E4C0u,
+    /// Throw Snowball
     SeasonalThrowSnowball = 0x21C4068Du,
+    /// Disco Ball
     SeasonalTi10DiscoBall = 0x28C72A07u,
     SeasonalTi10DiscoBallChannel = 0x16C23C83u,
+    /// Guild Banner
     SeasonalTi10GuildBanner = 0x0DE863C3u,
+    /// High Five
     SeasonalTi10HighFive = 0x1E0CEBA2u,
+    /// Hot Pepper
     SeasonalTi10HotPotato = 0xE5370752u,
+    /// Ditch that Hot Pepper!
     SeasonalTi10HotPotatoThrowExistingPotato = 0x21DBA337u,
+    /// Summoning Portal
     SeasonalTi10Portal = 0x7DD87EBFu,
+    /// Soccer Ball
     SeasonalTi10SoccerBall = 0x4FBF25E2u,
+    /// Blow Bubbles
     SeasonalTi11BubbleGun = 0x5BA65027u,
+    /// Conga Line
     SeasonalTi11CongaLine = 0x1D1E30FFu,
+    /// The Gauntlet
     SeasonalTi11Duel = 0x4054719Au,
     SeasonalTi9Banner = 0x4CF00B03u,
     SeasonalTi9Instruments = 0xAE2D1D55u,
@@ -6150,293 +7350,540 @@ enum class AbilityId : uint32_t {
     ShootFirework = 0x4B95D23Cu,
     ThrowCoal = 0x28D093BFu,
     ThrowSnowball = 0xD6B8B89Eu,
+    /// Demonic Cleanse
     ShadowDemonDemonicCleanse = 0x8783FEBBu,
+    /// Demonic Purge
     ShadowDemonDemonicPurge = 0x744DFD5Du,
+    /// Disruption
     ShadowDemonDisruption = 0xD2810DBBu,
+    /// Disseminate
     ShadowDemonDisseminate = 0x164F4FBEu,
+    /// Menace
     ShadowDemonMenace = 0x430926E1u,
+    /// Shadow Poison
     ShadowDemonShadowPoison = 0xB45598B3u,
+    /// Shadow Poison Release
     ShadowDemonShadowPoisonRelease = 0x784F2F39u,
+    /// Soul Catcher
     ShadowDemonShadowServant = 0xE03AC0D8u,
     ShadowDemonSoulCatcher = 0x62F834F2u,
+    /// Ether Shock
     ShadowShamanEtherShock = 0xF783C3AAu,
+    /// Fowl Play
     ShadowShamanFowlPlay = 0xDD28FFD8u,
     ShadowShamanInnatePigletPole = 0xCD28BD6Fu,
     ShadowShamanInnateSnakeJar = 0x3ACEF6ADu,
+    /// Mass Serpent Ward
     ShadowShamanMassSerpentWard = 0x11A82EDCu,
     ShadowShamanSerpentine = 0x9DE6E856u,
+    /// Shackles
     ShadowShamanShackles = 0x49498CD5u,
+    /// Hex
     ShadowShamanVoodoo = 0x0B2DD2ABu,
+    /// Chakram
     ShredderChakram = 0x82006FB2u,
     ShredderChakram2 = 0xA35EF03Fu,
+    /// Exposure Therapy
     ShredderExposureTherapy = 0xCEDF3A2Eu,
+    /// Flamethrower
     ShredderFlamethrower = 0x205A51D7u,
+    /// Reactive Armor
     ShredderReactiveArmor = 0x8DEFEB7Eu,
+    /// Return Chakram
     ShredderReturnChakram = 0x6539DD8Du,
     ShredderReturnChakram2 = 0x0E16252Cu,
+    /// Timber Chain
     ShredderTimberChain = 0x07F21DCCu,
+    /// Twisted Chakram
     ShredderTwistedChakram = 0xD7D129BFu,
+    /// Whirling Death
     ShredderWhirlingDeath = 0x2BBF7E80u,
+    /// Suffer In Silence
     SilencerBrainDrain = 0xC7CD5B14u,
+    /// Arcane Curse
     SilencerCurseOfTheSilent = 0xC68A9D13u,
+    /// Glaives of Wisdom
     SilencerGlaivesOfWisdom = 0xEB1E499Eu,
+    /// Global Silence
     SilencerGlobalSilence = 0x8BEC7720u,
     SilencerIrrepressible = 0xFBAAFBC8u,
+    /// Last Word
     SilencerLastWord = 0x434828D0u,
+    /// Bone Guard
     SkeletonKingBoneGuard = 0x72F1233Du,
+    /// Wraithfire Blast
     SkeletonKingHellfireBlast = 0xCDE0182Fu,
+    /// Mortal Strike
     SkeletonKingMortalStrike = 0x0D252131u,
+    /// Reincarnation
     SkeletonKingReincarnation = 0xCF13B358u,
+    /// Spectral Blade
     SkeletonKingSpectralBlade = 0xA6327074u,
     SkeletonKingVampiricAura = 0xDEB2E558u,
+    /// Vampiric Spirit
     SkeletonKingVampiricSpirit = 0xF1AD029Eu,
+    /// Ancient Seal
     SkywrathMageAncientSeal = 0x82C5DB4Au,
+    /// Arcane Bolt
     SkywrathMageArcaneBolt = 0xE48C27B2u,
+    /// Concussive Shot
     SkywrathMageConcussiveShot = 0x49021507u,
+    /// Mystic Flare
     SkywrathMageMysticFlare = 0x76AC1524u,
+    /// Ruin and Restoration
     SkywrathMageRuinAndRestoration = 0x6B4F17E5u,
+    /// Shield of the Scion
     SkywrathMageShieldOfTheScion = 0xC1F57A46u,
+    /// Staff of the Scion
     SkywrathMageStaffOfTheScion = 0xC84CE763u,
+    /// Corrosive Haze
     SlardarAmplifyDamage = 0x84D46459u,
+    /// Bash of the Deep
     SlardarBash = 0xD34DBAD7u,
     SlardarScepter = 0xE85D0CE9u,
+    /// Seaborn Sentinel
     SlardarSeabornSentinel = 0xCD61C3F4u,
+    /// Slithereen Crush
     SlardarSlithereenCrush = 0x8E73A802u,
+    /// Guardian Sprint
     SlardarSprint = 0xCE585F7Du,
     SlarkBarracuda = 0xEEA08F9Au,
+    /// Dark Pact
     SlarkDarkPact = 0xC225D430u,
+    /// Depth Shroud
     SlarkDepthShroud = 0xC26C765Cu,
+    /// Essence Shift
     SlarkEssenceShift = 0x15C2841Cu,
     SlarkFishBait = 0xE021955Eu,
+    /// Pounce
     SlarkPounce = 0x0409F091u,
+    /// Saltwater Shiv
     SlarkSaltwaterShiv = 0x8AC0711Bu,
+    /// Shadow Dance
     SlarkShadowDance = 0xB3E64453u,
+    /// Boomstick
     SnapfireBoomstick = 0x81A6E41Bu,
+    /// Buckshot
     SnapfireBuckshot = 0xDE257415u,
+    /// Firesnap Cookie
     SnapfireFiresnapCookie = 0x80525351u,
+    /// Gobble Up
     SnapfireGobbleUp = 0x40007295u,
+    /// Lil' Shredder
     SnapfireLilShredder = 0x2B07732Du,
+    /// Mortimer Kisses
     SnapfireMortimerKisses = 0x906A8754u,
+    /// Scatterblast
     SnapfireScatterblast = 0xB31A47D2u,
+    /// Spit Out
     SnapfireSpitCreep = 0x2C28CE3Eu,
+    /// Assassinate
     SniperAssassinate = 0xDB13DBD2u,
+    /// Concussive Grenade
     SniperConcussiveGrenade = 0xE7178FA2u,
+    /// Headshot
     SniperHeadshot = 0xE3D4D351u,
+    /// Keen Scope
     SniperKeenScope = 0x883E9C73u,
+    /// Shrapnel
     SniperShrapnel = 0x2A210BFAu,
+    /// Take Aim
     SniperTakeAim = 0x70889D26u,
+    /// Prowler Aura
     SpawnlordAura = 0xE1B8F5B3u,
     SpawnlordMasterBash = 0x0D4632BDu,
+    /// Petrify
     SpawnlordMasterFreeze = 0xA09AD32Cu,
+    /// Desecrate
     SpawnlordMasterStomp = 0x51EF17ECu,
+    /// Desolate
     SpectreDesolate = 0xCD04B015u,
+    /// Dispersion
     SpectreDispersion = 0x17FB3012u,
+    /// Haunt
     SpectreHaunt = 0x55A86D6Cu,
     SpectreHauntSingle = 0xF0F3B85Du,
+    /// Reality
     SpectreReality = 0xBCED693Cu,
+    /// Spectral
     SpectreSpectral = 0x370DF754u,
+    /// Spectral Dagger
     SpectreSpectralDagger = 0x6E642A27u,
+    /// Bulldoze
     SpiritBreakerBulldoze = 0xBD4F2F49u,
+    /// Charge of Darkness
     SpiritBreakerChargeOfDarkness = 0x1B0E63E6u,
     SpiritBreakerEmpoweringHaste = 0x352C79E5u,
+    /// Greater Bash
     SpiritBreakerGreaterBash = 0x01071D3Du,
+    /// Herd Mentality
     SpiritBreakerHerdMentality = 0x3C829E29u,
     SpiritBreakerKnockbackAmp = 0xC28944F6u,
+    /// Nether Strike
     SpiritBreakerNetherStrike = 0xE9CF5C1Du,
+    /// Planar Pocket
     SpiritBreakerPlanarPocket = 0x31408313u,
+    /// Ball Lightning
     StormSpiritBallLightning = 0xFE15322Fu,
+    /// Electric Rave
     StormSpiritElectricRave = 0x6E7D7689u,
+    /// Electric Vortex
     StormSpiritElectricVortex = 0x02D88201u,
+    /// Galvanized
     StormSpiritGalvanized = 0x5E0D4B3Cu,
+    /// Overload
     StormSpiritOverload = 0x2284127Du,
+    /// Static Remnant
     StormSpiritStaticRemnant = 0xD4842501u,
+    /// God's Strength
     SvenGodsStrength = 0x4A53F599u,
+    /// Great Cleave
     SvenGreatCleave = 0x8B7155E2u,
+    /// Storm Hammer
     SvenStormBolt = 0xA8F1EAC5u,
+    /// Vanquisher
     SvenVanquisher = 0x8201A5D6u,
+    /// Warcry
     SvenWarcry = 0x1D7DE436u,
+    /// Wrath of God
     SvenWrathOfGod = 0x1254DFF5u,
+    /// Detonate M.A.D.
     TechiesFocusedDetonate = 0xDAC567CFu,
+    /// Proximity Mines
     TechiesLandMines = 0x2CA43E0Fu,
+    /// Minefield Sign
     TechiesMinefieldSign = 0x8A8D2F96u,
+    /// Reactive Tazer
     TechiesReactiveTazer = 0x8654F915u,
+    /// Detonate Tazer
     TechiesReactiveTazerStop = 0xD959B4D6u,
+    /// Remote Mines
     TechiesRemoteMines = 0xFB583658u,
+    /// PINPOINT DETONATE
     TechiesRemoteMinesSelfDetonate = 0xA9DD75E0u,
+    /// Spoon's Stash
     TechiesSpoonsStash = 0x4BB76FBDu,
+    /// Squee's Scope
     TechiesSqueesScope = 0x1F000D64u,
+    /// Stasis Trap
     TechiesStasisTrap = 0xEE83B7E4u,
+    /// Sticky Bomb
     TechiesStickyBomb = 0x4A90D833u,
+    /// Blast Off!
     TechiesSuicide = 0x80923F83u,
+    /// Meld
     TemplarAssassinMeld = 0x22A95A8Du,
+    /// Psi Blades
     TemplarAssassinPsiBlades = 0x7BB08989u,
+    /// Psionic Trap
     TemplarAssassinPsionicTrap = 0x7CA5394Au,
+    /// Refraction
     TemplarAssassinRefraction = 0x9963C920u,
+    /// Trap
     TemplarAssassinSelfTrap = 0x6BA923ADu,
+    /// Trap
     TemplarAssassinTrap = 0x099F6FDCu,
+    /// Psionic Projection
     TemplarAssassinTrapTeleport = 0x7C37F2B2u,
+    /// Conjure Image
     TerrorbladeConjureImage = 0x4DC66F52u,
+    /// Dark Unity
     TerrorbladeDarkUnity = 0x3E79B2D6u,
+    /// Demon Zeal
     TerrorbladeDemonZeal = 0x2B716738u,
+    /// Metamorphosis
     TerrorbladeMetamorphosis = 0x84F37D63u,
+    /// Reflection
     TerrorbladeReflection = 0xEA469705u,
+    /// Sunder
     TerrorbladeSunder = 0x73969521u,
+    /// Terror Wave
     TerrorbladeTerrorWave = 0x3B76CC5Eu,
+    /// Anchor Smash
     TidehunterAnchorSmash = 0xE7F91582u,
     TidehunterArmOfTheDeep = 0x5239F209u,
+    /// Blubber
     TidehunterBlubber = 0xA7FD0B4Au,
+    /// Dead in the Water
     TidehunterDeadInTheWater = 0x52663CFCu,
+    /// Gush
     TidehunterGush = 0x591746E3u,
+    /// Kraken Shell
     TidehunterKrakenShell = 0xC61B2717u,
     TidehunterKrillEater = 0xCCE57386u,
+    /// Ravage
     TidehunterRavage = 0x13373428u,
+    /// Eureka!
     TinkerEureka = 0xA3C29594u,
     TinkerHeatSeekingMissile = 0x560D17F1u,
     TinkerInnateKeenTeleportGoldOnDeath = 0x54109EBAu,
     TinkerInnateKeenTeleportXpOnDeath = 0x870A1BE8u,
     TinkerShrinkRay = 0x9E9AD2F9u,
+    /// Warp Flare
     TinkerWarpGrenade = 0xDD388760u,
+    /// Avalanche
     TinyAvalanche = 0x824E1C55u,
+    /// Craggy Exterior
     TinyCraggyExterior = 0x70E84A28u,
+    /// Grow
     TinyGrow = 0xC2DE015Fu,
+    /// Insurmountable
     TinyInsurmountable = 0xECB830B8u,
     TinyRocksteady = 0x9A41D6EBu,
+    /// Toss
     TinyToss = 0xD9963F53u,
+    /// Tree Throw
     TinyTossTree = 0x5F812454u,
+    /// Tree Volley
     TinyTreeChannel = 0xACDFD520u,
+    /// Tree Grab
     TinyTreeGrab = 0x8DAD560Bu,
+    /// Eyes In The Forest
     TreantEyesInTheForest = 0x3AE8B754u,
     TreantInnateAttackDamage = 0x7DFDEF96u,
+    /// Leech Seed
     TreantLeechSeed = 0x8971FF67u,
     TreantLifebombExplode = 0xC2E74DC8u,
+    /// Living Armor
     TreantLivingArmor = 0x74859FD9u,
+    /// Nature's Grasp
     TreantNaturesGrasp = 0x17B8CAB8u,
+    /// Nature's Guise
     TreantNaturesGuise = 0x04D5DD08u,
+    /// Overgrowth
     TreantOvergrowth = 0x16EBED2Du,
+    /// Battle Trance
     TrollWarlordBattleTrance = 0xEC29CB7Bu,
+    /// Berserker's Rage
     TrollWarlordBerserkersRage = 0x3F5696CBu,
+    /// Fervor
     TrollWarlordFervor = 0x54EB2D73u,
     TrollWarlordInnateMasterful = 0x29DAF78Cu,
     TrollWarlordInnateUnflinching = 0xF038B9FEu,
     TrollWarlordRampage = 0xFC028ABAu,
     TrollWarlordScepter = 0xE58F4D47u,
+    /// Battle Stance
     TrollWarlordSwitchStance = 0xF0E4F334u,
+    /// Whirling Axes (Melee)
     TrollWarlordWhirlingAxesMelee = 0x750F1306u,
+    /// Whirling Axes (Ranged)
     TrollWarlordWhirlingAxesRanged = 0xBD004D7Du,
+    /// Bitter Chill
     TuskBitterChill = 0x3B8DC182u,
+    /// Drinking Buddies
     TuskDrinkingBuddies = 0x83B03FF4u,
     TuskFrozenSigil = 0x5F4CD974u,
+    /// Ice Shards
     TuskIceShards = 0xABE12020u,
     TuskIceShardsStop = 0x075AED5Du,
+    /// Launch Snowball
     TuskLaunchSnowball = 0x1C4F5DC5u,
+    /// Snowball
     TuskSnowball = 0xAF6F9123u,
+    /// Tag Team
     TuskTagTeam = 0x065AA925u,
+    /// Walrus Kick
     TuskWalrusKick = 0xA5C386FAu,
+    /// Walrus PUNCH!
     TuskWalrusPunch = 0x61B9BAFCu,
+    /// Ceaseless Dirge
     UndyingCeaselessDirge = 0xC3394C9Eu,
+    /// Decay
     UndyingDecay = 0xA96B46CEu,
+    /// Flesh Golem
     UndyingFleshGolem = 0x6D83BEA9u,
+    /// Soul Rip
     UndyingSoulRip = 0xEFD19BB3u,
+    /// Tombstone
     UndyingTombstone = 0xF1E3BC2Fu,
     UndyingTombstoneGrab = 0x44AC4BAAu,
     UndyingTombstoneUnitGrab = 0x8B70A2C9u,
     UndyingTombstoneZombieAura = 0xCBB3DD2Cu,
+    /// Deathlust
     UndyingTombstoneZombieDeathstrike = 0x50DD2771u,
     UndyingZombieMaster = 0x38A88615u,
+    /// Bear Down
     UrsaBearDown = 0x08182C36u,
+    /// Earthshock
     UrsaEarthshock = 0x36468165u,
+    /// Enrage
     UrsaEnrage = 0x52397039u,
+    /// Fury Swipes
     UrsaFurySwipes = 0x019BBD9Fu,
+    /// Maul
     UrsaMaul = 0x5FEEEF94u,
+    /// Overpower
     UrsaOverpower = 0x67592156u,
+    /// Vengeance Aura
     VengefulspiritCommandAura = 0x6BC15A94u,
+    /// Magic Missile
     VengefulspiritMagicMissile = 0x015E2F8Fu,
+    /// Nether Swap
     VengefulspiritNetherSwap = 0x9ECF3C23u,
+    /// Retribution
     VengefulspiritRetribution = 0x9D23DF76u,
+    /// Soul Strike
     VengefulspiritSoulStrike = 0x7B9C16E1u,
+    /// Wave of Terror
     VengefulspiritWaveOfTerror = 0x1868AC27u,
     VenomancerAreaPoison = 0xE65EC2E4u,
     VenomancerLatentPoison = 0x52B3D691u,
+    /// Noxious Plague
     VenomancerNoxiousPlague = 0xF06146AEu,
+    /// Plague Ward
     VenomancerPlagueWard = 0x829ED14Bu,
+    /// Poison Nova
     VenomancerPoisonNova = 0xFBDB2F39u,
+    /// Poison Sting
     VenomancerPoisonSting = 0xDDE4DA94u,
+    /// Septic Shock
     VenomancerSepsis = 0x106BCCFFu,
+    /// Venomous Gale
     VenomancerVenomousGale = 0x6BC2435Au,
+    /// Corrosive Skin
     ViperCorrosiveSkin = 0x1D7EEEBAu,
     ViperInnateCorrosiveSkinVile = 0x5217D98Bu,
     ViperInnateCorrosiveSkinVirulent = 0xC3CBD374u,
+    /// Nethertoxin
     ViperNethertoxin = 0xE618AF1Eu,
+    /// Nosedive
     ViperNoseDive = 0xED72B95Eu,
+    /// Poison Attack
     ViperPoisonAttack = 0xF2468795u,
+    /// Predator
     ViperPredator = 0x9D6E2D27u,
+    /// Viper Strike
     ViperViperStrike = 0xF510E74Fu,
+    /// Grave Chill
     VisageGraveChill = 0x3BF3C10Fu,
+    /// Gravekeeper's Cloak
     VisageGravekeepersCloak = 0x8C4135C6u,
+    /// Lurker
     VisageLurker = 0xE02BC4A2u,
+    /// Silent as the Grave
     VisageSilentAsTheGrave = 0xB1A11943u,
+    /// Soul Assumption
     VisageSoulAssumption = 0x432A7830u,
+    /// Stone Form
     VisageStoneFormSelfCast = 0x37710D7Eu,
+    /// Summon Familiars
     VisageSummonFamiliars = 0x9A15C8E9u,
+    /// Stone Form
     VisageSummonFamiliarsStoneForm = 0xB9FBE646u,
+    /// Aether Remnant
     VoidSpiritAetherRemnant = 0x02E6D467u,
+    /// Astral Step
     VoidSpiritAstralStep = 0x1D43CCF8u,
+    /// Dissimilate
     VoidSpiritDissimilate = 0x7EBCE158u,
+    /// Intrinsic Edge
     VoidSpiritIntrinsicEdge = 0xCD26A74Bu,
+    /// Resonant Pulse
     VoidSpiritResonantPulse = 0x5688CD24u,
+    /// Symmetry
     VoidSpiritSymmetry = 0x67FDD6F4u,
+    /// Black Grimoire
     WarlockBlackGrimoire = 0x89227569u,
+    /// Eldritch Summoning
     WarlockEldritchSummoning = 0xDCA5F650u,
+    /// Fatal Bonds
     WarlockFatalBonds = 0xD4243072u,
+    /// Flaming Fists
     WarlockGolemFlamingFists = 0xBB7B87D6u,
+    /// Permanent Immolation
     WarlockGolemPermanentImmolation = 0x8551C8D6u,
+    /// Eldritch Explosion
     WarlockImpExplode = 0x6FC2AAC5u,
     WarlockImpExplodeMajor = 0x2E5901FBu,
+    /// Chaotic Offering
     WarlockRainOfChaos = 0x26F8CE48u,
+    /// Shadow Word
     WarlockShadowWord = 0x25FD3C20u,
+    /// Upheaval
     WarlockUpheaval = 0x63FA77DFu,
+    /// Snowball Shot
     WarpineRaiderSeedShot = 0xF7794E9Au,
+    /// Geminate Attack
     WeaverGeminateAttack = 0x57D17E0Fu,
+    /// Rewoven
     WeaverRewoven = 0xA2F348EAu,
+    /// Shukuchi
     WeaverShukuchi = 0x22D8DFE2u,
+    /// The Swarm
     WeaverTheSwarm = 0x187D5272u,
+    /// Time Lapse
     WeaverTimeLapse = 0x32AC071Du,
+    /// Easy Breezy
     WindrunnerEasyBreezy = 0x156040D2u,
+    /// Focus Fire
     WindrunnerFocusfire = 0x370809EEu,
+    /// Focus Fire Cancel
     WindrunnerFocusfireCancel = 0xE7C8E265u,
+    /// Gale Force
     WindrunnerGaleForce = 0x4F933CB1u,
+    /// Powershot
     WindrunnerPowershot = 0xE307EC17u,
+    /// Shackleshot
     WindrunnerShackleshot = 0xCEE0A58Du,
+    /// Windrun
     WindrunnerWindrun = 0x5ED651F9u,
+    /// Arctic Burn
     WinterWyvernArcticBurn = 0xDF8CDE17u,
+    /// Cold Embrace
     WinterWyvernColdEmbrace = 0x1F7ED201u,
+    /// Dragon Sight
     WinterWyvernDragonSight = 0x3E81BD68u,
+    /// Eldwurm Scholar
     WinterWyvernEldwurmScholar = 0x5A3DDA44u,
+    /// Essence of the Blueheart
     WinterWyvernEssenceOfTheBlueheart = 0x45090C8Cu,
+    /// Splinter Blast
     WinterWyvernSplinterBlast = 0x418F7185u,
+    /// Winter's Curse
     WinterWyvernWintersCurse = 0xDD2B5F88u,
+    /// Wellspring
     WispEssenceConduction = 0x106AF486u,
+    /// Overcharge
     WispOvercharge = 0x24E05D5Du,
+    /// Relocate
     WispRelocate = 0xB674C96Cu,
     WispSightSeer = 0x269F198Eu,
+    /// Spirits
     WispSpirits = 0xB73C9EDFu,
+    /// Spirits In
     WispSpiritsIn = 0xE999E8BFu,
+    /// Spirits Out
     WispSpiritsOut = 0x102AC144u,
+    /// Tether
     WispTether = 0x1AB082ABu,
+    /// Break Tether
     WispTetherBreak = 0xB7BD471Bu,
+    /// Death Ward
     WitchDoctorDeathWard = 0xC38A14DEu,
+    /// Gris-Gris
     WitchDoctorGrisGris = 0xF9627F9Au,
     WitchDoctorInnateMaledictHealReduction = 0x684B7417u,
+    /// Maledict
     WitchDoctorMaledict = 0x98D136DEu,
+    /// Paralyzing Cask
     WitchDoctorParalyzingCask = 0x95F7E127u,
+    /// Voodoo Restoration
     WitchDoctorVoodooRestoration = 0xA3DF048Au,
+    /// Voodoo Switcheroo
     WitchDoctorVoodooSwitcheroo = 0x96333BCFu,
+    /// Arc Lightning
     ZuusArcLightning = 0x5018E42Au,
+    /// Nimbus
     ZuusCloud = 0x9150D13Au,
+    /// Heavenly Jump
     ZuusHeavenlyJump = 0x7D62007Au,
+    /// Lightning Bolt
     ZuusLightningBolt = 0x3EDDD7CDu,
+    /// Lightning Hands
     ZuusLightningHands = 0xEDA02444u,
+    /// Static Field
     ZuusStaticField = 0x8D38EBFCu,
+    /// Thundergod's Wrath
     ZuusThundergodsWrath = 0xB7F32849u,
     AbyssalUnderlordPortalWarp = 0x15014381u,
     AghanimUrnUpheaval = 0x2ECD8E26u,
@@ -6455,6 +7902,7 @@ enum class AbilityId : uint32_t {
     AnimationAttack = 0xEF729A52u,
     AnimationTailSpin = 0x346F50D0u,
     BrewmasterHurlBoulder = 0xE73DCDFAu,
+    /// Zealot
     ChenZealot = 0xDB6958C5u,
     CreatureFireBreath = 0xE1CA0454u,
     CreatureIceBreath = 0xE9321B3Fu,
@@ -6486,8 +7934,10 @@ enum class AbilityId : uint32_t {
     StoneOfRecallTeleport = 0x9BDB0D60u,
     StoneOfRecall = 0x948157DEu,
     TechiesMutuallyAssuredDestruction = 0x96995B3Fu,
+    /// Hidden Gates
     TemplarAssassinHiddenGates = 0x14CF8F68u,
     TwinGatePortalWarp = 0x3BD8A929u,
+    /// Eldwurm Studies
     WinterWyvernAcceleratedLearning = 0x57B564AFu,
     XPFountain = 0xDFF26512u,
     AghsFortArcanistPotion = 0x4629A62Fu,
@@ -6504,6 +7954,7 @@ enum class AbilityId : uint32_t {
     AghsFortRavagePotion = 0x06872214u,
     AghsFortSpectreActiveDispersion = 0x8EA862FFu,
     AghsFortTowerBlastWave = 0x22FB2DE3u,
+    /// Summon Raptors
     BeastmasterSummonRaptor = 0xDF7977D5u,
     BeastmasterSummonThunderhide = 0x495DEC3Au,
     Capture = 0xFC9819C1u,
@@ -6518,6 +7969,7 @@ enum class AbilityId : uint32_t {
     LoneDruidInnateGiftBearer = 0x8E72A10Du,
     MudGolemHurlBigBoulder = 0xCFC69196u,
     SeasonalSummonDragonThinker = 0x7033DA89u,
+    /// Summon Balloon
     SeasonalTI11Balloon = 0x580A41FFu,
     TechiesSnareTrap = 0x8655B509u,
     TinkerDeployTurrets = 0xEECC7117u,
@@ -6556,7 +8008,9 @@ enum class AbilityId : uint32_t {
     BrewmasterStormBrewlingStormStance = 0x2A3C93E3u,
     BrewmasterWindWalk = 0x1EADD783u,
     BristlebackBrawlersGrit = 0x9DC6064Cu,
+    /// Prickly
     BristlebackPrickly = 0x34076690u,
+    /// Spinner's Snare
     BroodmotherWebWalk = 0xD53008CAu,
     CDOTAAbilitySpecialBonusUniqueAntimage2 = 0x948A9CEDu,
     CDOTAAbilitySpecialBonusUniqueAntimage3 = 0x938A9B5Au,
@@ -6817,21 +8271,29 @@ enum class AbilityId : uint32_t {
     CDOTAAbilitySpecialBonusUniqueZeus5 = 0xA732A827u,
     CDOTAAbilitySpecialBonusUniqueZeus6 = 0xA832A9BAu,
     CentaurInnateRawhide = 0x12821CDEu,
+    /// Ahead, Armageddon
     ChaosKnightArmageddon = 0x017AF25Eu,
+    /// Anoint Zealot
     ChenAnoint = 0x4C994133u,
     CorspselordRevive = 0x1FF69AB1u,
+    /// Piercing
     CreepPiercing = 0x102FDE10u,
     CrystalMaidenGlacialGuard = 0x568761BFu,
+    /// Spirit Cairn
     EarthshakerSpiritCairn = 0xE26C8D6Du,
     EimermoleMinersAura = 0x9B29AE90u,
+    /// Tip the Scales
     ElderTitanTipTheScales = 0x52C4E012u,
     EmberSpiritImmolation = 0x2F3A7B49u,
+    /// Rabble-Rouser
     EnchantressRabbleRouser = 0x8F1F3AA4u,
     EnigmaInnateEventHorizon = 0x9FF06DFEu,
     FacelessVoidInnateTimeWalkBacktrackDuration = 0xE65E6922u,
     FireworkMine = 0xFA24E2EAu,
+    /// Riverborn Aura
     FrogmenRiverbornAura = 0x02CB10BBu,
     GrimstrokeScepter = 0x66F4BDDBu,
+    /// Afterburner
     GyrocopterAfterburner = 0xA5702F44u,
     GyrocopterMountingPlatform = 0xC5A22A83u,
     HealingCampfire = 0xFD2AE3EBu,
@@ -6844,6 +8306,7 @@ enum class AbilityId : uint32_t {
     JakiroIcePathDetonate = 0x6F3DCFD9u,
     LesserNightCrawlerPounce = 0xFDB431ADu,
     LionInnateToHellAndBack = 0xA4098FA6u,
+    /// Bear Necessities
     LoneDruidBearNecessities = 0x091F218Fu,
     LoneDruidSpiritBearSummonDruid = 0xECB1AA59u,
     Lua = 0x5D9227E1u,
@@ -6851,6 +8314,7 @@ enum class AbilityId : uint32_t {
     MedusaFixedMovespeed = 0x63ACC5F7u,
     MeepoFairShare = 0xB5A47825u,
     MeepoFlingRelease = 0x94E24707u,
+    /// Geomancy
     MeepoGeomancy = 0x57AD9497u,
     MeepoInnatePackRat = 0x0C514156u,
     MeepoInnateToughChoices = 0xB2EBD49Bu,
@@ -6860,6 +8324,7 @@ enum class AbilityId : uint32_t {
     MonkeyKingSpringEarly = 0xC427B8B5u,
     MonkeyKingTransfiguration = 0xB9B4E914u,
     MonkeyKingTransform = 0x8254E234u,
+    /// Syntropy
     MorphlingSyntropy = 0x25006878u,
     MortyHopLaunch = 0x1A381D5Cu,
     NeutralSpellImmunity = 0x68343CB3u,
@@ -6874,6 +8339,7 @@ enum class AbilityId : uint32_t {
     NianCharge = 0x0933B85Fu,
     NyxAssassinNeuroSting = 0x87536786u,
     NyxthSense = 0x97AE98DDu,
+    /// Odobenus Blight
     OdobenusBlight = 0xD0485A07u,
     OgreSealFlop = 0xE2DEDAE5u,
     OgreSealPupDisapprovalAura = 0xC1E9ADE7u,
@@ -6887,219 +8353,423 @@ enum class AbilityId : uint32_t {
     PudgeMinibossHatefulStrike = 0xE22DEBF6u,
     QueenOfPainInnateSeduction = 0xF1BB0569u,
     QueenOfPainInnateSpellReflect = 0x15FA495Bu,
+    /// Eggstremism
     RadigullEggstremism = 0xCBB1E029u,
     RattletrapInnateCogsSmallSpread = 0x1D3890F1u,
+    /// Jetpack Toggle
     RattletrapJetPackToggle = 0xB52413AEu,
+    /// Curiosity
     RubickCuriosity = 0x7A130A91u,
     RubickHidden4 = 0xBEB60724u,
     RubickHidden5 = 0xBFB608B7u,
+    /// Chicken Fingers
     ShadowShamanVoodooHands = 0x865314CAu,
     ShredderChakramAliasShredderChakram2 = 0x724B5329u,
     ShredderReturnChakramAliasShredderReturnChakram2 = 0xAC4E8B7Cu,
+    /// Suffer In Silence
     SilencerOppressiveSilence = 0x70CE61B7u,
     SlardarSlardarSeabornSentinel = 0x9B071B1Fu,
     SlithereenRiptide = 0xB44BABFEu,
+    /// +{s:value2}% {s:value}s Bash
     SpecialBonus20Bash2 = 0xA5024FEFu,
+    /// +{s:crit_chance}% Critical Strike ({s:crit_multiplier}%)
     SpecialBonus20Crit15 = 0x36586CA3u,
+    /// +{s:crit_chance}% Critical Strike ({s:crit_multiplier}%)
     SpecialBonus20Crit2 = 0x59B9173Du,
+    /// +{s:crit_chance}% Critical Strike ({s:crit_multiplier}%)
     SpecialBonus24Crit2 = 0x85661E09u,
+    /// +{s:crit_chance}% Critical Strike ({s:crit_multiplier}%)
     SpecialBonus30Crit2 = 0xD56046A6u,
+    /// +{s:crit_chance}% Critical Strike ({s:crit_multiplier}%)
     SpecialBonus50Crit40 = 0x98270DA6u,
+    /// +{s:value} Agility
     SpecialBonusAgility10 = 0x5D43F6B8u,
+    /// +{s:value} Agility
     SpecialBonusAgility100 = 0x59FD1818u,
+    /// +{s:value} Agility
     SpecialBonusAgility12 = 0x5F43F9DEu,
+    /// +{s:value} Agility
     SpecialBonusAgility13 = 0x6043FB71u,
+    /// +{s:value} Agility
     SpecialBonusAgility14 = 0x6143FD04u,
+    /// +{s:value} Agility
     SpecialBonusAgility15 = 0x6243FE97u,
+    /// +{s:value} Agility
     SpecialBonusAgility16 = 0x6344002Au,
+    /// +{s:value} Agility
     SpecialBonusAgility20 = 0xCF4B65F3u,
+    /// +{s:value} Agility
     SpecialBonusAgility25 = 0xD24B6AACu,
+    /// +{s:value} Agility
     SpecialBonusAgility30 = 0x694886CAu,
+    /// +{s:value} Agility
     SpecialBonusAgility40 = 0xDB4FF605u,
+    /// +{s:value} Agility
     SpecialBonusAgility5 = 0xF9CF47A4u,
+    /// +{s:value} Agility
     SpecialBonusAgility6 = 0xFCCF4C5Du,
+    /// +{s:value} Agility
     SpecialBonusAgility7 = 0xFBCF4ACAu,
+    /// +{s:value} Agility
     SpecialBonusAgility8 = 0xEECF3653u,
+    /// +{s:value} Agility
     SpecialBonusAgility80 = 0x53329DD9u,
+    /// +{s:value} Agility
     SpecialBonusAgility81 = 0x52329C46u,
+    /// +{s:value} Agility
     SpecialBonusAgility9 = 0xEDCF34C0u,
+    /// +{s:value} Agility and Intelligence
     SpecialBonusAgilityAndIntelligence6 = 0xDBF5DB0Du,
+    /// +{s:value} All Attributes
     SpecialBonusAllStats10 = 0xB3727530u,
+    /// +{s:value} All Attributes
     SpecialBonusAllStats12 = 0xB5727856u,
+    /// +{s:value} All Attributes
     SpecialBonusAllStats14 = 0xB7727B7Cu,
+    /// +{s:value} All Attributes
     SpecialBonusAllStats15 = 0xB8727D0Fu,
+    /// +{s:value} All Attributes
     SpecialBonusAllStats20 = 0x457A16CBu,
+    /// +{s:value} All Attributes
     SpecialBonusAllStats4 = 0x6BADBBFFu,
+    /// +{s:value} All Attributes
     SpecialBonusAllStats5 = 0x6AADBA6Cu,
+    /// +{s:value} All Attributes
     SpecialBonusAllStats6 = 0x6DADBF25u,
+    /// +{s:value} All Attributes
     SpecialBonusAllStats7 = 0x6CADBD92u,
+    /// +{s:value} All Attributes
     SpecialBonusAllStats8 = 0x6FADC24Bu,
+    /// +{s:value} Armor
     SpecialBonusArmor10 = 0x04CCF42Cu,
+    /// +{s:value} Armor
     SpecialBonusArmor12 = 0x06CCF752u,
+    /// +{s:value} Armor
     SpecialBonusArmor15 = 0x01CCEF73u,
+    /// +{s:value} Armor
     SpecialBonusArmor2 = 0x42C38B4Du,
+    /// +{s:value} Armor
     SpecialBonusArmor20 = 0x96D495C7u,
+    /// +{s:value} Armor
     SpecialBonusArmor3 = 0x41C389BAu,
+    /// +{s:value} Armor
     SpecialBonusArmor30 = 0x10D1843Eu,
+    /// +{s:value} Armor
     SpecialBonusArmor4 = 0x3CC381DBu,
+    /// +{s:value} Armor
     SpecialBonusArmor5 = 0x3BC38048u,
+    /// +{s:value} Armor
     SpecialBonusArmor6 = 0x3EC38501u,
+    /// +{s:value} Armor
     SpecialBonusArmor7 = 0x3DC3836Eu,
+    /// +{s:value} Armor
     SpecialBonusArmor8 = 0x38C37B8Fu,
+    /// +{s:value} Armor
     SpecialBonusArmor9 = 0x37C379FCu,
+    /// +{s:value} Base Damage
     SpecialBonusAttackBaseDamage100 = 0xE26EF111u,
+    /// +{s:value} Base Damage
     SpecialBonusAttackBaseDamage15 = 0xFF907E34u,
+    /// +{s:value} Base Damage
     SpecialBonusAttackBaseDamage20 = 0x6A88D7E0u,
+    /// +{s:value} Base Damage
     SpecialBonusAttackBaseDamage25 = 0x6F88DFBFu,
+    /// +{s:value} Base Damage
     SpecialBonusAttackBaseDamage30 = 0x708B1FE9u,
+    /// +{s:value} Base Damage
     SpecialBonusAttackBaseDamage35 = 0x738B24A2u,
+    /// +{s:value} Base Damage
     SpecialBonusAttackBaseDamage40 = 0x6E97E8B6u,
+    /// +{s:value} Base Damage
     SpecialBonusAttackBaseDamage45 = 0x7397F095u,
+    /// +{s:value} Base Damage
     SpecialBonusAttackBaseDamage50 = 0x749A30BFu,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage10 = 0xBA626591u,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage100 = 0x09E5FC73u,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage12 = 0xB862626Bu,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage120 = 0x9DE0D541u,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage15 = 0xBD626A4Au,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage150 = 0x9BED9E0Eu,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage16 = 0xBC6268B7u,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage160 = 0x15EA8C85u,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage18 = 0xB26258F9u,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage20 = 0x4065771Au,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage200 = 0x89BA971Eu,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage25 = 0x3D657261u,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage250 = 0xF7B2F583u,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage251 = 0xF6B2F3F0u,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage252 = 0xF9B2F8A9u,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage253 = 0xF8B2F716u,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage30 = 0x26678CC3u,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage35 = 0x2967917Cu,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage40 = 0x2C69D4CCu,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage400 = 0xE69A48B4u,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage45 = 0x2969D013u,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage50 = 0xB26CE655u,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage55 = 0xAD6CDE76u,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage60 = 0xB86F2E5Eu,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage65 = 0xBD6F363Du,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage66 = 0xBA6F3184u,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage70 = 0xBE717667u,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage75 = 0xB9716E88u,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage80 = 0xA44C7CA0u,
+    /// +{s:value} Damage
     SpecialBonusAttackDamage90 = 0xAA4EC4A9u,
+    /// +{s:value} Attack Range
     SpecialBonusAttackRange100 = 0x13B03D43u,
+    /// +{s:value} Attack Range
     SpecialBonusAttackRange125 = 0xAAAB1ACAu,
+    /// +{s:value} Attack Range
     SpecialBonusAttackRange150 = 0xA5B7DEDEu,
+    /// +{s:value} Attack Range
     SpecialBonusAttackRange175 = 0x16B28093u,
+    /// +{s:value} Attack Range
     SpecialBonusAttackRange200 = 0x9247A36Eu,
+    /// +{s:value} Attack Range
     SpecialBonusAttackRange250 = 0x004001D3u,
+    /// +{s:value} Attack Range
     SpecialBonusAttackRange275 = 0x173BA8DAu,
+    /// +{s:value} Attack Range
     SpecialBonusAttackRange300 = 0x708FEED9u,
+    /// +{s:value} Attack Range
     SpecialBonusAttackRange325 = 0x7F9483A4u,
+    /// +{s:value} Attack Range
     SpecialBonusAttackRange400 = 0xF0648984u,
+    /// +{s:value} Attack Range
     SpecialBonusAttackRange50 = 0x67D89AE5u,
+    /// +{s:value} Attack Range
     SpecialBonusAttackRange60 = 0x6DDAE2EEu,
+    /// +{s:value} Attack Range
     SpecialBonusAttackRange75 = 0x6EDD2318u,
+    /// +{s:value} Attack Speed
     SpecialBonusAttackSpeed10 = 0x6721AD2Fu,
+    /// +{s:value} Attack Speed
     SpecialBonusAttackSpeed100 = 0x790387CDu,
+    /// +{s:value} Attack Speed
     SpecialBonusAttackSpeed110 = 0x73013FC4u,
+    /// +{s:value} Attack Speed
     SpecialBonusAttackSpeed120 = 0xE508AEFFu,
+    /// +{s:value} Attack Speed
     SpecialBonusAttackSpeed140 = 0xE0F99E29u,
+    /// +{s:value} Attack Speed
     SpecialBonusAttackSpeed15 = 0x6221A550u,
+    /// +{s:value} Attack Speed
     SpecialBonusAttackSpeed160 = 0x6CFEF7BBu,
+    /// +{s:value} Attack Speed
     SpecialBonusAttackSpeed175 = 0xE3FBE179u,
+    /// +{s:value} Attack Speed
     SpecialBonusAttackSpeed20 = 0xF51A3DF4u,
+    /// +{s:value} Attack Speed
     SpecialBonusAttackSpeed200 = 0x9C4F3B8Cu,
+    /// +{s:value} Attack Speed
     SpecialBonusAttackSpeed225 = 0x2D549CFDu,
+    /// +{s:value} Attack Speed
     SpecialBonusAttackSpeed25 = 0xF21A393Bu,
+    /// +{s:value} Attack Speed
     SpecialBonusAttackSpeed250 = 0x2A47CC51u,
+    /// +{s:value} Attack Speed
     SpecialBonusAttackSpeed30 = 0xFB1C85FDu,
+    /// +{s:value} Attack Speed
     SpecialBonusAttackSpeed35 = 0xF61C7E1Eu,
+    /// +{s:value} Attack Speed
     SpecialBonusAttackSpeed40 = 0x6914E462u,
+    /// +{s:value} Attack Speed
     SpecialBonusAttackSpeed45 = 0x6614DFA9u,
+    /// +{s:value} Attack Speed
     SpecialBonusAttackSpeed50 = 0x6F172C6Bu,
+    /// +{s:value} Attack Speed
     SpecialBonusAttackSpeed55 = 0x72173124u,
+    /// +{s:value} Attack Speed
     SpecialBonusAttackSpeed60 = 0x5D105450u,
+    /// +{s:value} Attack Speed
     SpecialBonusAttackSpeed70 = 0x63129C59u,
+    /// +{s:value} Attack Speed
     SpecialBonusAttackSpeed80 = 0x7133060Eu,
+    /// +{s:value} Attack Speed
     SpecialBonusAttackSpeed90 = 0x77354E17u,
     SpecialBonusAttributes = 0x285BBC30u,
     SpecialBonusBase = 0x2F984A74u,
+    /// {s:value} Base Attack Rate
     SpecialBonusBaseAttackRate1 = 0xF8D74704u,
+    /// +{s:value} Cast Range
     SpecialBonusCastRange100 = 0xA8A9DDF0u,
+    /// +{s:value} Cast Range
     SpecialBonusCastRange125 = 0x31AF32C9u,
+    /// +{s:value} Cast Range
     SpecialBonusCastRange150 = 0x46B60F9Du,
+    /// +{s:value} Cast Range
     SpecialBonusCastRange175 = 0xADBB2EF0u,
+    /// +{s:value} Cast Range
     SpecialBonusCastRange200 = 0x05AD1291u,
+    /// +{s:value} Cast Range
     SpecialBonusCastRange225 = 0x74B23E7Cu,
+    /// +{s:value} Cast Range
     SpecialBonusCastRange250 = 0x77B481CCu,
+    /// +{s:value} Cast Range
     SpecialBonusCastRange275 = 0x08B9E33Du,
+    /// +{s:value} Cast Range
     SpecialBonusCastRange300 = 0x85D877E6u,
+    /// +{s:value} Cast Range
     SpecialBonusCastRange325 = 0x96D4157Bu,
+    /// +{s:value} Cast Range
     SpecialBonusCastRange350 = 0x13D108ABu,
+    /// +{s:value} Cast Range
     SpecialBonusCastRange400 = 0x62DC7607u,
+    /// +{s:value} Cast Range
     SpecialBonusCastRange50 = 0xC4170A04u,
+    /// +{s:value} Cast Range
     SpecialBonusCastRange60 = 0x361E793Fu,
+    /// +{s:value} Cast Range
     SpecialBonusCastRange75 = 0x351C3915u,
+    /// +{s:value}% Cast Speed
     SpecialBonusCastSpeed30 = 0x2CD0516Cu,
+    /// +{s:value}% Cleave
     SpecialBonusCleave100 = 0xA47D4A9Du,
+    /// +{s:value}% Cleave
     SpecialBonusCleave130 = 0x0A8029C6u,
+    /// +{s:value}% Cleave
     SpecialBonusCleave140 = 0x0C7360F9u,
+    /// +{s:value}% Cleave
     SpecialBonusCleave15 = 0xD359D960u,
+    /// +{s:value}% Cleave
     SpecialBonusCleave150 = 0x067118F0u,
+    /// +{s:value}% Cleave
     SpecialBonusCleave175 = 0x8F766DC9u,
+    /// +{s:value}% Cleave
     SpecialBonusCleave20 = 0x66527204u,
+    /// +{s:value}% Cleave
     SpecialBonusCleave25 = 0x63526D4Bu,
+    /// +{s:value}% Cleave
     SpecialBonusCleave30 = 0x6C54BA0Du,
+    /// +{s:value}% Cleave
     SpecialBonusCleave35 = 0x6754B22Eu,
+    /// +{s:value}% Cleave
     SpecialBonusCleave40 = 0xDA4D1872u,
+    /// +{s:value}% Cleave
     SpecialBonusCleave60 = 0xCE488860u,
+    /// {s:value}% Cooldown Reduction
     SpecialBonusCooldownReduction10 = 0x9D46075Au,
+    /// {s:value}% Cooldown Reduction
     SpecialBonusCooldownReduction12 = 0x9B460434u,
+    /// {s:value}% Cooldown Reduction
     SpecialBonusCooldownReduction14 = 0x9946010Eu,
+    /// {s:value}% Cooldown Reduction
     SpecialBonusCooldownReduction15 = 0x9A4602A1u,
+    /// {s:value}% Cooldown Reduction
     SpecialBonusCooldownReduction20 = 0x1742F5D1u,
+    /// {s:value}% Cooldown Reduction
     SpecialBonusCooldownReduction25 = 0x1A42FA8Au,
+    /// {s:value}% Cooldown Reduction
     SpecialBonusCooldownReduction30 = 0x1140ADC8u,
+    /// {s:value}% Cooldown Reduction
     SpecialBonusCooldownReduction40 = 0x1B5206A7u,
+    /// {s:value}% Cooldown Reduction
     SpecialBonusCooldownReduction50 = 0x154FBE9Eu,
+    /// {s:value}% Cooldown Reduction
     SpecialBonusCooldownReduction6 = 0xF3326007u,
+    /// {s:value}% Cooldown Reduction
     SpecialBonusCooldownReduction65 = 0x0A4D6EB6u,
+    /// {s:value}% Cooldown Reduction
     SpecialBonusCooldownReduction8 = 0xE9325049u,
+    /// {s:value} Armor Corruption
     SpecialBonusCorruption3 = 0x0B1220B2u,
+    /// {s:value} Armor Corruption
     SpecialBonusCorruption4 = 0x061218D3u,
+    /// {s:value} Armor Corruption
     SpecialBonusCorruption5 = 0x05121740u,
+    /// +{s:value} Day Vision
     SpecialBonusDayVision400 = 0x3B782839u,
+    /// +{s:value}% Evasion
     SpecialBonusEvasion10 = 0x64EFCDC8u,
+    /// +{s:value}% Evasion
     SpecialBonusEvasion12 = 0x66EFD0EEu,
+    /// +{s:value}% Evasion
     SpecialBonusEvasion15 = 0x69EFD5A7u,
+    /// +{s:value}% Evasion
     SpecialBonusEvasion16 = 0x6AEFD73Au,
+    /// +{s:value}% Evasion
     SpecialBonusEvasion20 = 0xD6F73D03u,
+    /// +{s:value}% Evasion
     SpecialBonusEvasion25 = 0xD9F741BCu,
+    /// +{s:value}% Evasion
     SpecialBonusEvasion30 = 0xF0F5275Au,
+    /// +{s:value}% Evasion
     SpecialBonusEvasion40 = 0x62FC9695u,
+    /// +{s:value}% Evasion
     SpecialBonusEvasion50 = 0xDCF9850Cu,
+    /// +{s:value}% Evasion
     SpecialBonusEvasion75 = 0x6DFEE67Du,
+    /// +{s:value}% Evasion
     SpecialBonusEvasion8 = 0x96BAAD23u,
+    /// +{s:value}% XP Gain
     SpecialBonusExpBoost10 = 0x3AF2DECCu,
+    /// +{s:value}% XP Gain
     SpecialBonusExpBoost15 = 0x37F2DA13u,
+    /// +{s:value}% XP Gain
     SpecialBonusExpBoost20 = 0xCCFA8067u,
+    /// +{s:value}% XP Gain
     SpecialBonusExpBoost25 = 0xC7FA7888u,
+    /// +{s:value}% XP Gain
     SpecialBonusExpBoost30 = 0xC6F8385Eu,
+    /// +{s:value}% XP Gain
     SpecialBonusExpBoost35 = 0xCBF8403Du,
+    /// +{s:value}% XP Gain
     SpecialBonusExpBoost40 = 0xC8EB6F91u,
+    /// +{s:value}% XP Gain
     SpecialBonusExpBoost5 = 0x308B0F68u,
+    /// +{s:value}% XP Gain
     SpecialBonusExpBoost50 = 0xC2E92788u,
+    /// +{s:value}% XP Gain
     SpecialBonusExpBoost60 = 0x34F096C3u,
     SpecialBonusGoldAbilityDraft = 0x98601FEEu,
+    /// +{s:value} Gold/Min
     SpecialBonusGoldIncome120 = 0x535D629Du,
+    /// +{s:value} Gold/Min
     SpecialBonusGoldIncome150 = 0x41568A82u,
+    /// +{s:value} Gold/Min
     SpecialBonusGoldIncome180 = 0xCF762AB7u,
+    /// +{s:value} Gold/Min
     SpecialBonusGoldIncome210 = 0xA3FCCF23u,
+    /// +{s:value} Gold/Min
     SpecialBonusGoldIncome240 = 0xB603A73Eu,
+    /// +{s:value} Gold/Min
     SpecialBonusGoldIncome30 = 0xEE6CFC77u,
+    /// +{s:value} Gold/Min
     SpecialBonusGoldIncome300 = 0x9C9123C5u,
+    /// +{s:value} Gold/Min
     SpecialBonusGoldIncome420 = 0x3047318Au,
+    /// +{s:value} Gold/Min
     SpecialBonusGoldIncome60 = 0x7060FD2Au,
+    /// +{s:value} Gold/Min
     SpecialBonusGoldIncome90 = 0x7254345Du,
     SpecialBonusGoldLvl10L = 0x14B00254u,
     SpecialBonusGoldLvl15L = 0xF6289DC3u,
@@ -7108,354 +8778,686 @@ enum class AbilityId : uint32_t {
     SpecialBonusGoldLvl20R = 0xCF4FED59u,
     SpecialBonusGoldLvl25L = 0x7F3B26E0u,
     SpecialBonusGoldLvl25R = 0x9D3B561Au,
+    /// Haste Movement
     SpecialBonusHaste = 0x4479E1BCu,
+    /// +{s:value} Health
     SpecialBonusHP100 = 0xA0F441C1u,
+    /// +{s:value} Health
     SpecialBonusHP1000 = 0x5183CE63u,
+    /// +{s:value} Health
     SpecialBonusHP125 = 0x0FF96DACu,
+    /// +{s:value} Health
     SpecialBonusHP150 = 0x12FBB0FCu,
+    /// +{s:value} Health
     SpecialBonusHP175 = 0xA401126Du,
+    /// +{s:value} Health
     SpecialBonusHP200 = 0x452E41A0u,
+    /// +{s:value} Health
     SpecialBonusHP225 = 0x4E32CCF9u,
+    /// +{s:value} Health
     SpecialBonusHP250 = 0xE33A734Du,
+    /// +{s:value} Health
     SpecialBonusHP275 = 0x4A3F92A0u,
+    /// +{s:value} Health
     SpecialBonusHP300 = 0xC3C5A7CBu,
+    /// +{s:value} Health
     SpecialBonusHP325 = 0x3AC052F2u,
+    /// +{s:value} Health
     SpecialBonusHP350 = 0x35CD1706u,
+    /// +{s:value} Health
     SpecialBonusHP375 = 0xC6C7EB1Bu,
+    /// +{s:value} Health
     SpecialBonusHP400 = 0x5DA85BA2u,
+    /// +{s:value} Health
     SpecialBonusHP450 = 0x5BB5246Fu,
+    /// +{s:value} Health
     SpecialBonusHP475 = 0xEAAFF55Eu,
+    /// +{s:value} Health
     SpecialBonusHP500 = 0xDD7CF64Du,
+    /// +{s:value} Health
     SpecialBonusHP600 = 0x00C8AA0Cu,
+    /// +{s:value} Health
     SpecialBonusHP650 = 0x8EC13AD1u,
+    /// +{s:value} Health
     SpecialBonusHP700 = 0x7F601037u,
+    /// +{s:value} Health
     SpecialBonusHP800 = 0x99438D8Eu,
+    /// +{s:value} Health
     SpecialBonusHP900 = 0xF8C843F9u,
+    /// +{s:value} Health Regen
     SpecialBonusHPRegen10 = 0x37270BF5u,
+    /// +{s:value} Health Regen
     SpecialBonusHPRegen12 = 0x352708CFu,
+    /// +{s:value} Health Regen
     SpecialBonusHPRegen14 = 0x332705A9u,
+    /// +{s:value} Health Regen
     SpecialBonusHPRegen15 = 0x32270416u,
+    /// +{s:value} Health Regen
     SpecialBonusHPRegen16 = 0x31270283u,
+    /// +{s:value} Health Regen
     SpecialBonusHPRegen20 = 0x3D2953FEu,
+    /// +{s:value} Health Regen
     SpecialBonusHPRegen25 = 0x42295BDDu,
+    /// +{s:value} Health Regen
     SpecialBonusHPRegen3 = 0xC81D548Du,
+    /// +{s:value} Health Regen
     SpecialBonusHPRegen30 = 0xC32C6587u,
+    /// +{s:value} Health Regen
     SpecialBonusHPRegen35 = 0xBE2C5DA8u,
+    /// +{s:value} Health Regen
     SpecialBonusHPRegen4 = 0xC11D4988u,
+    /// +{s:value} Health Regen
     SpecialBonusHPRegen40 = 0xB91B0CA8u,
+    /// +{s:value} Health Regen
     SpecialBonusHPRegen5 = 0xC21D4B1Bu,
+    /// +{s:value} Health Regen
     SpecialBonusHPRegen50 = 0xBF1D54B1u,
+    /// +{s:value} Health Regen
     SpecialBonusHPRegen6 = 0xC31D4CAEu,
+    /// +{s:value} Health Regen
     SpecialBonusHPRegen7 = 0xC41D4E41u,
+    /// +{s:value} Health Regen
     SpecialBonusHPRegen8 = 0xBD1D433Cu,
+    /// +{s:value} Health Regen
     SpecialBonusHPRegen80 = 0xC1108BE4u,
+    /// +{s:value} Intelligence
     SpecialBonusIntelligence10 = 0xEC823F82u,
+    /// +{s:value} Intelligence
     SpecialBonusIntelligence12 = 0xEA823C5Cu,
+    /// +{s:value} Intelligence
     SpecialBonusIntelligence13 = 0xEB823DEFu,
+    /// +{s:value} Intelligence
     SpecialBonusIntelligence14 = 0xE8823936u,
+    /// +{s:value} Intelligence
     SpecialBonusIntelligence15 = 0xE9823AC9u,
+    /// +{s:value} Intelligence
     SpecialBonusIntelligence16 = 0xE6823610u,
+    /// +{s:value} Intelligence
     SpecialBonusIntelligence20 = 0x667F2DF9u,
+    /// +{s:value} Intelligence
     SpecialBonusIntelligence25 = 0x697F32B2u,
+    /// +{s:value} Intelligence
     SpecialBonusIntelligence30 = 0x607CE5F0u,
+    /// +{s:value} Intelligence
     SpecialBonusIntelligence35 = 0x657CEDCFu,
+    /// +{s:value} Intelligence
     SpecialBonusIntelligence6 = 0x6BF3003Fu,
+    /// +{s:value} Intelligence
     SpecialBonusIntelligence7 = 0x6AF2FEACu,
+    /// +{s:value} Intelligence
     SpecialBonusIntelligence75 = 0xF586CADBu,
+    /// +{s:value} Intelligence
     SpecialBonusIntelligence8 = 0x71F309B1u,
+    /// +{s:value}% Lifesteal
     SpecialBonusLifesteal10 = 0x18E98642u,
+    /// +{s:value}% Lifesteal
     SpecialBonusLifesteal100 = 0xA99EA576u,
+    /// +{s:value}% Lifesteal
     SpecialBonusLifesteal12 = 0x16E9831Cu,
+    /// +{s:value}% Lifesteal
     SpecialBonusLifesteal15 = 0x15E98189u,
+    /// +{s:value}% Lifesteal
     SpecialBonusLifesteal18 = 0x20E992DAu,
+    /// +{s:value}% Lifesteal
     SpecialBonusLifesteal20 = 0x92E674B9u,
+    /// +{s:value}% Lifesteal
     SpecialBonusLifesteal25 = 0x95E67972u,
+    /// +{s:value}% Lifesteal
     SpecialBonusLifesteal30 = 0x8CE42CB0u,
+    /// +{s:value}% Lifesteal
     SpecialBonusLifesteal35 = 0x91E4348Fu,
+    /// +{s:value}% Lifesteal
     SpecialBonusLifesteal40 = 0x96F5858Fu,
+    /// +{s:value}% Lifesteal
     SpecialBonusLifesteal8 = 0xA045DFF1u,
+    /// +{s:value}% Magic Resistance
     SpecialBonusMagicResistance10 = 0x76FC5C7Cu,
+    /// +{s:value}% Magic Resistance
     SpecialBonusMagicResistance100 = 0x9B454BA4u,
+    /// +{s:value}% Magic Resistance
     SpecialBonusMagicResistance12 = 0x78FC5FA2u,
+    /// +{s:value}% Magic Resistance
     SpecialBonusMagicResistance14 = 0x72FC5630u,
+    /// +{s:value}% Magic Resistance
     SpecialBonusMagicResistance15 = 0x73FC57C3u,
+    /// +{s:value}% Magic Resistance
     SpecialBonusMagicResistance20 = 0x0903FE17u,
+    /// +{s:value}% Magic Resistance
     SpecialBonusMagicResistance25 = 0x0403F638u,
+    /// +{s:value}% Magic Resistance
     SpecialBonusMagicResistance30 = 0x0301B60Eu,
+    /// +{s:value}% Magic Resistance
     SpecialBonusMagicResistance35 = 0x0801BDEDu,
+    /// +{s:value}% Magic Resistance
     SpecialBonusMagicResistance40 = 0x04F4ED41u,
+    /// +{s:value}% Magic Resistance
     SpecialBonusMagicResistance5 = 0x16ECE8D8u,
+    /// +{s:value}% Magic Resistance
     SpecialBonusMagicResistance50 = 0xFEF2A538u,
+    /// +{s:value}% Magic Resistance
     SpecialBonusMagicResistance6 = 0x19ECED91u,
+    /// +{s:value}% Magic Resistance
     SpecialBonusMagicResistance8 = 0x13ECE41Fu,
+    /// +{s:value}% Magic Resistance
     SpecialBonusMagicResistance80 = 0x8CEB35FDu,
+    /// +{s:value} Mana Break
     SpecialBonusManaBreak15 = 0x4ED58D01u,
+    /// +{s:value} Mana Break
     SpecialBonusManaBreak20 = 0x4BD349B1u,
+    /// +{s:value} Mana Break
     SpecialBonusManaBreak25 = 0x4ED34E6Au,
+    /// +{s:value} Mana Break
     SpecialBonusManaBreak35 = 0x4AD10987u,
+    /// +{s:value} Mana Break
     SpecialBonusManaBreak40 = 0x4FE25A87u,
+    /// +{s:value}% Manacost/Manaloss Reduction
     SpecialBonusManaReduction10 = 0xC034DA58u,
+    /// +{s:value}% Manacost/Manaloss Reduction
     SpecialBonusManaReduction11 = 0xC134DBEBu,
+    /// +{s:value}% Manacost/Manaloss Reduction
     SpecialBonusManaReduction8 = 0xA89F8873u,
+    /// +{s:value}% Manacost/Manaloss Reduction
     SpecialBonusManaReduction9 = 0xA79F86E0u,
+    /// +{s:value} Movement Speed
     SpecialBonusMovementSpeed10 = 0x3CBDA7E0u,
+    /// +{s:value} Movement Speed
     SpecialBonusMovementSpeed100 = 0x6E8F2C70u,
+    /// +{s:value} Movement Speed
     SpecialBonusMovementSpeed15 = 0x41BDAFBFu,
+    /// +{s:value} Movement Speed
     SpecialBonusMovementSpeed20 = 0xCEC5497Bu,
+    /// +{s:value} Movement Speed
     SpecialBonusMovementSpeed25 = 0xD1C54E34u,
+    /// +{s:value} Movement Speed
     SpecialBonusMovementSpeed30 = 0x48C237F2u,
+    /// +{s:value} Movement Speed
     SpecialBonusMovementSpeed35 = 0x45C23339u,
+    /// +{s:value} Movement Speed
     SpecialBonusMovementSpeed40 = 0xDAC9D98Du,
+    /// +{s:value} Movement Speed
     SpecialBonusMovementSpeed45 = 0xD5C9D1AEu,
+    /// +{s:value} Movement Speed
     SpecialBonusMovementSpeed50 = 0xD4C79184u,
+    /// +{s:value} Movement Speed
     SpecialBonusMovementSpeed60 = 0x46CF00BFu,
+    /// +{s:value} Movement Speed
     SpecialBonusMovementSpeed65 = 0x41CEF8E0u,
+    /// +{s:value} Movement Speed
     SpecialBonusMovementSpeed75 = 0x45CCC095u,
+    /// +{s:value} Movement Speed
     SpecialBonusMovementSpeed90 = 0x4CD148C8u,
+    /// +{s:value}% Movement Speed
     SpecialBonusMovementSpeedPercentage10 = 0x13CB8D63u,
+    /// +{s:value}% Movement Speed
     SpecialBonusMovementSpeedPercentage12 = 0x15CB9089u,
+    /// +{s:value}% Movement Speed
     SpecialBonusMovementSpeedPercentage14 = 0x17CB93AFu,
+    /// +{s:value}% Movement Speed
     SpecialBonusMovementSpeedPercentage16 = 0x19CB96D5u,
+    /// +{s:value}% Movement Speed
     SpecialBonusMovementSpeedPercentage5 = 0xB920ED0Du,
+    /// +{s:value}% Movement Speed
     SpecialBonusMovementSpeedPercentage6 = 0xB620E854u,
+    /// +{s:value}% Movement Speed
     SpecialBonusMovementSpeedPercentage8 = 0xAC20D896u,
+    /// +{s:value} Mana
     SpecialBonusMP100 = 0x1C166A60u,
+    /// +{s:value} Mana
     SpecialBonusMP1000 = 0x87495BF0u,
+    /// +{s:value} Mana
     SpecialBonusMP125 = 0x251AF5B9u,
+    /// +{s:value} Mana
     SpecialBonusMP150 = 0xBA229C0Du,
+    /// +{s:value} Mana
     SpecialBonusMP175 = 0x2127BB60u,
+    /// +{s:value} Mana
     SpecialBonusMP200 = 0x77DC6A81u,
+    /// +{s:value} Mana
     SpecialBonusMP225 = 0xE6E1966Cu,
+    /// +{s:value} Mana
     SpecialBonusMP250 = 0xE9E3D9BCu,
+    /// +{s:value} Mana
     SpecialBonusMP275 = 0x7AE93B2Du,
+    /// +{s:value} Mana
     SpecialBonusMP300 = 0xF9450456u,
+    /// +{s:value} Mana
     SpecialBonusMP350 = 0x873D951Bu,
+    /// +{s:value} Mana
     SpecialBonusMP400 = 0x564838F7u,
+    /// +{s:value} Mana
     SpecialBonusMP500 = 0xD7B0D2CCu,
+    /// +{s:value} Mana
     SpecialBonusMP600 = 0xB4651F0Du,
+    /// +{s:value} Mana
     SpecialBonusMP700 = 0x34908462u,
+    /// +{s:value} Mana
     SpecialBonusMP800 = 0xF1945023u,
+    /// +{s:value} Mana Regen
     SpecialBonusMPRegen1 = 0x7FE90A06u,
+    /// +{s:value} Mana Regen
     SpecialBonusMPRegen10 = 0x91DB1302u,
+    /// +{s:value} Mana Regen
     SpecialBonusMPRegen125 = 0x5EDA0BCBu,
+    /// +{s:value} Mana Regen
     SpecialBonusMPRegen14 = 0x8DDB0CB6u,
+    /// +{s:value} Mana Regen
     SpecialBonusMPRegen150 = 0x5BD7C87Bu,
+    /// +{s:value} Mana Regen
     SpecialBonusMPRegen175 = 0xD2D273A2u,
+    /// +{s:value} Mana Regen
     SpecialBonusMPRegen2 = 0x7EE90873u,
+    /// +{s:value} Mana Regen
     SpecialBonusMPRegen250 = 0x60117526u,
+    /// +{s:value} Mana Regen
     SpecialBonusMPRegen3 = 0x7DE906E0u,
+    /// +{s:value} Mana Regen
     SpecialBonusMPRegen4 = 0x84E911E5u,
+    /// +{s:value} Mana Regen
     SpecialBonusMPRegen5 = 0x83E91052u,
+    /// +{s:value} Mana Regen
     SpecialBonusMPRegen6 = 0x82E90EBFu,
+    /// +{s:value} Mana Regen
     SpecialBonusMPRegen8 = 0x88E91831u,
+    /// +{s:value}% Mana Regen Amp
     SpecialBonusMPRegenAmp10 = 0x8F5D2EFDu,
+    /// +{s:value} Night Vision
     SpecialBonusNightVision1000 = 0x2340030Au,
+    /// +{s:value} Night Vision
     SpecialBonusNightVision400 = 0x5FC93115u,
+    /// +{s:value} Night Vision
     SpecialBonusNightVision500 = 0x7FF3FF4Au,
+    /// +{s:value} Night Vision
     SpecialBonusNightVision600 = 0x015C991Fu,
+    /// +{s:value} Night Vision
     SpecialBonusNightVision800 = 0xCC59FCF1u,
+    /// Gains Reincarnation {s:value} CD
     SpecialBonusReincarnation200 = 0xEEBA2289u,
+    /// Gains Reincarnation {s:value} CD
     SpecialBonusReincarnation250 = 0x00C0FAA4u,
+    /// Gains Reincarnation {s:value} CD
     SpecialBonusReincarnation300 = 0x1071D71Eu,
+    /// {s:value}s Respawn Time
     SpecialBonusRespawnReduction15 = 0x05D08390u,
+    /// {s:value}s Respawn Time
     SpecialBonusRespawnReduction20 = 0x98C91C34u,
+    /// {s:value}s Respawn Time
     SpecialBonusRespawnReduction25 = 0x95C9177Bu,
+    /// {s:value}s Respawn Time
     SpecialBonusRespawnReduction30 = 0x9ECB643Du,
+    /// {s:value}s Respawn Time
     SpecialBonusRespawnReduction35 = 0x99CB5C5Eu,
+    /// {s:value}s Respawn Time
     SpecialBonusRespawnReduction40 = 0x0CC3C2A2u,
+    /// {s:value}s Respawn Time
     SpecialBonusRespawnReduction45 = 0x09C3BDE9u,
+    /// {s:value}s Respawn Time
     SpecialBonusRespawnReduction50 = 0x12C60AABu,
+    /// {s:value}s Respawn Time
     SpecialBonusRespawnReduction60 = 0x00BF3290u,
+    /// +{s:value}% Spell Amplification
     SpecialBonusSpellAmplify10 = 0x6FC3080Au,
+    /// +{s:value}% Spell Amplification
     SpecialBonusSpellAmplify11 = 0x70C3099Du,
+    /// +{s:value}% Spell Amplification
     SpecialBonusSpellAmplify12 = 0x6DC304E4u,
+    /// +{s:value}% Spell Amplification
     SpecialBonusSpellAmplify14 = 0x6BC301BEu,
+    /// +{s:value}% Spell Amplification
     SpecialBonusSpellAmplify15 = 0x6CC30351u,
+    /// +{s:value}% Spell Amplification
     SpecialBonusSpellAmplify16 = 0x69C2FE98u,
+    /// +{s:value}% Spell Amplification
     SpecialBonusSpellAmplify18 = 0x67C2FB72u,
+    /// +{s:value}% Spell Amplification
     SpecialBonusSpellAmplify20 = 0x69C0C001u,
+    /// +{s:value}% Spell Amplification
     SpecialBonusSpellAmplify25 = 0x6CC0C4BAu,
+    /// +{s:value}% Spell Amplification
     SpecialBonusSpellAmplify3 = 0x6F508318u,
+    /// +{s:value}% Spell Amplification
     SpecialBonusSpellAmplify4 = 0x76508E1Du,
+    /// +{s:value}% Spell Amplification
     SpecialBonusSpellAmplify5 = 0x75508C8Au,
+    /// +{s:value}% Spell Amplification
     SpecialBonusSpellAmplify6 = 0x74508AF7u,
+    /// +{s:value}% Spell Amplification
     SpecialBonusSpellAmplify7 = 0x73508964u,
+    /// +{s:value}% Spell Amplification
     SpecialBonusSpellAmplify8 = 0x6A507B39u,
+    /// +{s:value}% Spell Amplification
     SpecialBonusSpellAmplify9 = 0x695079A6u,
+    /// {s:block_cooldown}s Spell Block
     SpecialBonusSpellBlock15 = 0xEDBC916Eu,
+    /// {s:block_cooldown}s Spell Block
     SpecialBonusSpellBlock18 = 0xEABC8CB5u,
+    /// {s:block_cooldown}s Spell Block
     SpecialBonusSpellBlock20 = 0x58BF7876u,
+    /// Permanent Spell Immunity
     SpecialBonusSpellImmunity = 0x38CC2C84u,
+    /// +{s:value}% Spell Lifesteal
     SpecialBonusSpellLifesteal10 = 0xEBA1B349u,
+    /// +{s:value}% Spell Lifesteal
     SpecialBonusSpellLifesteal12 = 0xE9A1B023u,
+    /// +{s:value}% Spell Lifesteal
     SpecialBonusSpellLifesteal13 = 0xE8A1AE90u,
+    /// +{s:value}% Spell Lifesteal
     SpecialBonusSpellLifesteal15 = 0xEEA1B802u,
+    /// +{s:value}% Spell Lifesteal
     SpecialBonusSpellLifesteal20 = 0xF1A3FB52u,
+    /// +{s:value}% Spell Lifesteal
     SpecialBonusSpellLifesteal25 = 0xEEA3F699u,
+    /// +{s:value}% Spell Lifesteal
     SpecialBonusSpellLifesteal30 = 0xF7A6435Bu,
+    /// +{s:value}% Spell Lifesteal
     SpecialBonusSpellLifesteal40 = 0xFDA88B64u,
+    /// +{s:value}% Spell Lifesteal
     SpecialBonusSpellLifesteal50 = 0x83AB9CEDu,
+    /// +{s:value}% Spell Lifesteal
     SpecialBonusSpellLifesteal6 = 0x0102F8E2u,
+    /// +{s:value}% Spell Lifesteal
     SpecialBonusSpellLifesteal60 = 0x69ADB296u,
+    /// +{s:value}% Spell Lifesteal
     SpecialBonusSpellLifesteal70 = 0x6FAFFA9Fu,
+    /// +{s:value}% Spell Lifesteal
     SpecialBonusSpellLifesteal8 = 0x0302FC08u,
+    /// +{s:value}% Status Resistance
     SpecialBonusStatusResistance10 = 0xA6CD0AC3u,
+    /// +{s:value}% Status Resistance
     SpecialBonusStatusResistance15 = 0xA9CD0F7Cu,
+    /// +{s:value}% Status Resistance
     SpecialBonusStatusResistance20 = 0x34C59B88u,
+    /// +{s:value}% Status Resistance
     SpecialBonusStatusResistance25 = 0x39C5A367u,
+    /// +{s:value} Strength
     SpecialBonusStrength10 = 0x7D869888u,
+    /// +{s:value} Strength
     SpecialBonusStrength11 = 0x7E869A1Bu,
+    /// +{s:value} Strength
     SpecialBonusStrength12 = 0x7F869BAEu,
+    /// +{s:value} Strength
     SpecialBonusStrength13 = 0x80869D41u,
+    /// +{s:value} Strength
     SpecialBonusStrength14 = 0x81869ED4u,
+    /// +{s:value} Strength
     SpecialBonusStrength15 = 0x8286A067u,
+    /// +{s:value} Strength
     SpecialBonusStrength16 = 0x8386A1FAu,
+    /// +{s:value} Strength
     SpecialBonusStrength18 = 0x75868BF0u,
+    /// +{s:value} Strength
     SpecialBonusStrength20 = 0xEF8E07C3u,
+    /// +{s:value} Strength
     SpecialBonusStrength25 = 0xF28E0C7Cu,
+    /// +{s:value} Strength
     SpecialBonusStrength3 = 0xDDE27D8Eu,
+    /// +{s:value} Strength
     SpecialBonusStrength30 = 0x098BF21Au,
+    /// +{s:value} Strength
     SpecialBonusStrength4 = 0xE0E28247u,
+    /// +{s:value} Strength
     SpecialBonusStrength40 = 0x7B936155u,
+    /// +{s:value} Strength
     SpecialBonusStrength5 = 0xDFE280B4u,
+    /// +{s:value} Strength
     SpecialBonusStrength6 = 0xE2E2856Du,
+    /// +{s:value} Strength
     SpecialBonusStrength7 = 0xE1E283DAu,
+    /// +{s:value} Strength
     SpecialBonusStrength8 = 0xD4E26F63u,
+    /// +{s:value} Strength
     SpecialBonusStrength9 = 0xD3E26DD0u,
+    /// True Strike
     SpecialBonusTrueStrike = 0x8372C7FBu,
+    /// Pending Replacement
     SpecialBonusUndefined = 0x150F99DFu,
+    /// +{s:bonus_damage_absorb} Aphotic Shield Barrier Amount
     SpecialBonusUniqueAbaddon = 0xD5422EA6u,
+    /// +{s:bonus_curse_attack_speed} Curse of Avernus Attack Speed Bonus
     SpecialBonusUniqueAbaddon3 = 0x23799DD8u,
+    /// +{s:bonus_duration}s Borrowed Time Duration
     SpecialBonusUniqueAbaddon4 = 0x2A79A8DDu,
+    /// +{s:bonus_curse_dps} Curse of Avernus DPS
     SpecialBonusUniqueAbaddon5 = 0x2979A74Au,
+    /// {s:bonus_area_of_effect} AoE Cold Feet
     SpecialBonusUniqueAncientApparition1 = 0x1FFBC3BBu,
+    /// +{s:bonus_damage} Chilling Touch Damage
     SpecialBonusUniqueAncientApparition2 = 0x20FBC54Eu,
+    /// Cold Feet Leashes
     SpecialBonusUniqueAncientApparition3 = 0x21FBC6E1u,
+    /// +{s:bonus_kill_pct}% Ice Blast Kill Threshold
     SpecialBonusUniqueAncientApparition5 = 0x23FBCA07u,
+    /// +{s:bonus_damage}% Death Rime Slow/Damage
     SpecialBonusUniqueAncientApparition6 = 0x24FBCB9Au,
+    /// +{s:bonus_attack_range_bonus} Chilling Touch Attack Range
     SpecialBonusUniqueAncientApparition7 = 0x25FBCD2Du,
+    /// +{s:bonus_spark_damage_base} Spark Wraith Damage
     SpecialBonusUniqueArcWarden = 0x273D909Fu,
+    /// +{s:bonus_attack_speed_bonus} Magnetic Field Attack Speed
     SpecialBonusUniqueArcWarden3 = 0x43BC2F09u,
+    /// +{s:bonus_move_speed_slow_pct}% Flux Slow
     SpecialBonusUniqueArcWarden4 = 0x44BC309Cu,
+    /// +{s:bonus_AbilityCastRange} Flux Cast Range
     SpecialBonusUniqueArcWarden5 = 0x45BC322Fu,
+    /// +{s:bonus_damage_per_second} Battle Hunger Damage Per Second
     SpecialBonusUniqueAxe = 0x9E732B49u,
+    /// +{s:bonus_radius} Berserker's Call AoE
     SpecialBonusUniqueAxe2 = 0x67F10BB0u,
+    /// +{s:bonus_damage} Counter Helix Damage
     SpecialBonusUniqueAxe4 = 0x6DF11522u,
+    /// +{s:bonus_damage} Culling Blade Damage
     SpecialBonusUniqueAxe5 = 0x6EF116B5u,
+    /// +{s:bonus_slow}% Battle Hunger Slow
     SpecialBonusUniqueAxe6 = 0x6BF111FCu,
+    /// +{s:bonus_duration}s Flaming Lasso Duration
     SpecialBonusUniqueBatrider1 = 0xA53427A6u,
+    /// Flamebreak applies {s:bonus_napalm_stacks} Sticky Napalm Stacks
     SpecialBonusUniqueBatrider2 = 0xA4342613u,
+    /// +{s:bonus_movement_speed_pct_total}% Firefly Max Movement Speed Bonus
     SpecialBonusUniqueBatrider3 = 0xA3342480u,
+    /// +{s:bonus_damage_per_second} Firefly Damage Per Second
     SpecialBonusUniqueBatrider4 = 0xAA342F85u,
+    /// {s:bonus_AbilityCooldown}s Flamebreak Cooldown
     SpecialBonusUniqueBatrider5 = 0xA9342DF2u,
+    /// Attacks apply 1 Stack of Sticky Napalm
     SpecialBonusUniqueBatrider6 = 0xA8342C5Fu,
+    /// +{s:bonus_movement_speed_pct}% Sticky Napalm Movement Slow Per Stack
     SpecialBonusUniqueBatrider7 = 0xA7342ACCu,
+    /// +{s:bonus_ms} Movespeed to Beastmaster and his summons
     SpecialBonusUniqueBeastmaster5 = 0x12162218u,
+    /// +{s:bonus_hp} Health to Beastmaster and his summons
     SpecialBonusUniqueBeastmaster6 = 0x151626D1u,
+    /// {s:bonus_quill_release_threshold} Bristleback Damage Threshold
     SpecialBonusUniqueBristleback = 0x67C50769u,
+    /// Gains Retaliate Aura
     SpecialBonusUniqueCentaur1 = 0x217795C3u,
+    /// +{s:bonus_stun_duration}s Hoof Stomp Duration
     SpecialBonusUniqueCentaur2 = 0x22779756u,
+    /// +{s:bonus_return_damage} Retaliate Damage
     SpecialBonusUniqueCentaur3 = 0x237798E9u,
+    /// +{s:bonus_strength_damage}% Double Edge Strength Damage
     SpecialBonusUniqueCentaur4 = 0x24779A7Cu,
+    /// {s:bonus_AbilityCooldown}s Stampede Cooldown
     SpecialBonusUniqueCentaur5 = 0x25779C0Fu,
     SpecialBonusUniqueDawnbreakerFireWreathSwipe = 0xE5AAD85Au,
+    /// +{s:bonus_slow}% Poison Touch Slow
     SpecialBonusUniqueDazzle1 = 0x2B7ECB63u,
+    /// +{s:bonus_damage} Poison Touch DPS
     SpecialBonusUniqueDazzle3 = 0x2D7ECE89u,
+    /// +{s:value} Heal On Shallow Grave End
     SpecialBonusUniqueDazzle5 = 0x2F7ED1AFu,
+    /// +{s:bonus_damage_max} Static Storm Max DPS
     SpecialBonusUniqueDisruptor = 0x81E26675u,
+    /// {s:value}s Kinetic Field Cooldown
     SpecialBonusUniqueDisruptor2 = 0x40E00144u,
+    /// {s:bonus_AbilityCharges} Glimpse Charges
     SpecialBonusUniqueDisruptor4 = 0x3EDFFE1Eu,
+    /// +{s:bonus_damage_to_distance_pct}%/{s:bonus_max_damage} Glimpse Distance To Damage/Max
     SpecialBonusUniqueDisruptor9 = 0x3BDFF965u,
+    /// Devour Can Target Ancients
     SpecialBonusUniqueDoom2 = 0x5D728A4Bu,
+    /// Devour grants {s:bonus_magic_resist}% Magic Resistance
     SpecialBonusUniqueDoom3 = 0x5C7288B8u,
+    /// {s:bonus_AbilityCooldown}s Doom Cooldown
     SpecialBonusUniqueDoom9 = 0x56727F46u,
+    /// {s:bonus_AbilityCooldown}s Breathe Fire Cooldown
     SpecialBonusUniqueDragonKnight3 = 0x9D6E5E0Eu,
+    /// +{s:bonus_arrow_damage_pct}% Multishot Damage
     SpecialBonusUniqueDrowRanger1 = 0x5150DADDu,
+    /// +{s:bonus_arrow_count_per_wave} Multishot Arrow Per Wave
     SpecialBonusUniqueDrowRanger2 = 0x4E50D624u,
+    /// +{s:bonus_chance}% Marksmanship Chance
     SpecialBonusUniqueDrowRanger3 = 0x4F50D7B7u,
+    /// {s:bonus_AbilityCooldown}s Multishot Cooldown
     SpecialBonusUniqueDrowRanger6 = 0x4A50CFD8u,
+    /// {s:bonus_AbilityManaCost}% Frost Arrows Mana Cost
     SpecialBonusUniqueDrowRanger7 = 0x4B50D16Bu,
+    /// +{s:bonus_wave_count} Multishot Waves
     SpecialBonusUniqueDrowRanger8 = 0x4850CCB2u,
+    /// Earth Spirit Magnetizes himself
     SpecialBonusUniqueEarthSpirit2 = 0x9AD76B3Au,
+    /// +{s:bonus_rock_damage} Geomagnetic Grip Remnant Damage
     SpecialBonusUniqueEarthSpirit5 = 0x95D7635Bu,
+    /// +{s:bonus_rock_damage} Boulder Smash Damage
     SpecialBonusUniqueEarthSpirit6 = 0x96D764EEu,
+    /// {s:bonus_AbilityCooldown}s Enchant Totem Cooldown
     SpecialBonusUniqueEarthshaker = 0x3F7D1011u,
+    /// +{s:bonus_AbilityCastRange} Fissure Range
     SpecialBonusUniqueEarthshaker3 = 0x87AD25FBu,
+    /// +{s:bonus_fissure_damage} Fissure Damage
     SpecialBonusUniqueEarthshaker4 = 0x8CAD2DDAu,
+    /// +{s:bonus_aftershock_damage} Aftershock Damage
     SpecialBonusUniqueEarthshaker6 = 0x8AAD2AB4u,
+    /// +{s:bonus_absorb_amount} Flame Guard Barrier Amount
     SpecialBonusUniqueEmberSpirit1 = 0xD94808DAu,
+    /// +{s:bonus_duration}s Searing Chains Duration
     SpecialBonusUniqueEmberSpirit2 = 0xD8480747u,
+    /// +{s:bonus_damage_per_second}% Flame Guard Damage Per Second
     SpecialBonusUniqueEmberSpirit3 = 0xD74805B4u,
+    /// {s:bonus_AbilityCharges} Sleight of Fist Charges
     SpecialBonusUniqueEmberSpirit4 = 0xD6480421u,
+    /// {s:bonus_AbilityChargeRestoreTime}s Remnant Charge Restore Time
     SpecialBonusUniqueEmberSpirit5 = 0xD548028Eu,
+    /// +{s:bonus_bonus_hero_damage} Sleight of Fist Hero Damage
     SpecialBonusUniqueEmberSpirit6 = 0xD44800FBu,
+    /// +{s:bonus_spawn_count} Demonic Summoning Eidolons
     SpecialBonusUniqueEnigma = 0x78E2DA2Eu,
+    /// +{s:bonus_stun_instances} Malefice Instances
     SpecialBonusUniqueEnigma2 = 0x1A075603u,
+    /// +{s:bonus_eidolon_bonus_damage} Eidolon Damage
     SpecialBonusUniqueEnigma3 = 0x19075470u,
+    /// +{s:bonus_eidolon_bonus_attack_speed} Eidolon Attack Speed
     SpecialBonusUniqueEnigma4 = 0x20075F75u,
+    /// +{s:bonus_radius} Event Horizon Radius
     SpecialBonusUniqueEnigma5 = 0x1F075DE2u,
+    /// +{s:bonus_damage} Black Hole Damage Per Second
     SpecialBonusUniqueEnigma6 = 0x1E075C4Fu,
+    /// +{s:bonus_radius} Midnight Pulse Radius
     SpecialBonusUniqueEnigma9 = 0x2307642Eu,
+    /// +{s:dodge_chance_pct}% Backtrack Chance
     SpecialBonusUniqueFacelessVoid4 = 0x22234D91u,
+    /// {s:bonus_treant_health}x Treant HP/Damage
     SpecialBonusUniqueFurion = 0x17ECCB9Eu,
+    /// +{s:bonus_treant_movespeed} Treant Movement Speed
     SpecialBonusUniqueFurion2 = 0xF4BBA233u,
+    /// Removed Teleportation Cooldown
     SpecialBonusUniqueFurion3 = 0xF3BBA0A0u,
+    /// +{s:bonus_sprout_damage} Sprout Damage
     SpecialBonusUniqueFurion4 = 0xFABBABA5u,
+    /// +{s:bonus_damage} Wrath of Nature Base Damage
     SpecialBonusUniqueFurion5 = 0xF9BBAA12u,
     SpecialBonusUniqueHoodwinkAcornShotArmorCorruption = 0xC64FA249u,
     SpecialBonusUniqueHoodwinkBushwhackDuration = 0xEF019FA4u,
+    /// +{s:bonus_healing_ward_bonus_health} Healing Ward Pip Health
     SpecialBonusUniqueJuggernaut2 = 0x4FDDCD62u,
+    /// {s:bonus_stack_gain_time}s Bladeform Stack Gain Interval
     SpecialBonusUniqueJuggernaut3 = 0x50DDCEF5u,
+    /// +{s:bonus_blade_dance_crit_mult}% Blade Dance Crit Damage
     SpecialBonusUniqueJuggernaut4 = 0x49DDC3F0u,
+    /// {s:bonus_AbilityCooldown}s Healing Ward Cooldown
     SpecialBonusUniqueJuggernaut5 = 0x4ADDC583u,
+    /// {s:bonus_AbilityCooldown}s Dragon Slave Cooldown
     SpecialBonusUniqueLina1 = 0x0180D271u,
+    /// +{s:bonus_fiery_soul_attack_speed_bonus}/{s:bonus_fiery_soul_move_speed_bonus}% Fiery Soul Per Stack
     SpecialBonusUniqueLina2 = 0xFE80CDB8u,
+    /// +{s:bonus_light_strike_array_damage} Light Strike Array Damage
     SpecialBonusUniqueLina3 = 0xFF80CF4Bu,
+    /// {s:bonus_AbilityCooldown}s Laguna Blade Cooldown
     SpecialBonusUniqueLina6 = 0x0280D404u,
+    /// +{s:bonus_bear_movespeed} Spirit Bear Movement Speed
     SpecialBonusUniqueLoneDruid11 = 0x986A590Bu,
+    /// +{s:bonus_duration}s True Form Duration
     SpecialBonusUniqueLoneDruid2 = 0x14BEDA51u,
+    /// {s:bonus_AbilityCooldown}s Savage Roar Cooldown
     SpecialBonusUniqueLoneDruid4 = 0x16BEDD77u,
+    /// True Form provides {s:bonus_bonus_slow_resistance}% Slow Resistance
     SpecialBonusUniqueLoneDruid8 = 0x0ABECA93u,
+    /// +{s:bonus_leap_speedbonus_as} Leap Attack Speed
     SpecialBonusUniqueMirana1 = 0xF391D675u,
+    /// +{s:bonus_extra_arrows} Multishot Sacred Arrows
     SpecialBonusUniqueMirana2 = 0xF091D1BCu,
+    /// {s:bonus_AbilityCooldown}s Starstorm Cooldown
     SpecialBonusUniqueMirana3 = 0xF191D34Fu,
+    /// {s:bonus_AbilityCooldown}s Moonlight Shadow Cooldown
     SpecialBonusUniqueMirana4 = 0xEE91CE96u,
+    /// Moonlight Shadow gives +{s:bonus_evasion}% Evasion
     SpecialBonusUniqueMirana5 = 0xEF91D029u,
+    /// +{s:bonus_leap_distance} Leap Distance
     SpecialBonusUniqueMirana6 = 0xEC91CB70u,
+    /// +{s:bonus_damage} Starstorm Damage
     SpecialBonusUniqueMirana7 = 0xED91CD03u,
+    /// {s:bonus_AbilityCooldown}s Hammer of Purity Cooldown
     SpecialBonusUniqueOmniknight3 = 0x30989039u,
+    /// {s:bonus_AbilityCooldown}s Purification Cooldown
     SpecialBonusUniqueOmniknight6 = 0x339894F2u,
+    /// {s:bonus_AbilityCooldown}s Guardian Angel Cooldown
     SpecialBonusUniqueOmniknight7 = 0x34989685u,
+    /// +{s:bonus_range} Swashbuckle Slash Range
     SpecialBonusUniquePangolier = 0xF52CA1D8u,
+    /// +{s:bonus_attack_damage}% Attack Damage as Swashbuckle Damage
     SpecialBonusUniquePangolier3 = 0x5256E382u,
+    /// {s:bonus_AbilityCooldown}s Swashbuckle Cooldown
     SpecialBonusUniquePangolier4 = 0x4D56DBA3u,
+    /// {s:bonus_AbilityCooldown}s Rolling Thunder Cooldown
     SpecialBonusUniquePangolier5 = 0x4C56DA10u,
+    /// +{s:bonus_duration}s Rolling Thunder Duration
     SpecialBonusUniquePangolier6 = 0x4F56DEC9u,
+    /// {s:bonus_AbilityCooldown}s Fade Bolt Cooldown
     SpecialBonusUniqueRubick3 = 0xBC7A8CAFu,
+    /// +{s:bonus_duration}s Take Aim Duration
     SpecialBonusUniqueSniper4 = 0xB9E55A4Fu,
+    /// {s:bonus_AbilityCooldown}s Sunder Cooldown
     SpecialBonusUniqueTerrorblade = 0xEC0DB691u,
+    /// Tombstone On Death
     SpecialBonusUniqueUndying3 = 0xD28ED583u,
+    /// Gravekeeper's Cloak grants +{s:bonus_armor} Armor
     SpecialBonusUniqueVisage5 = 0x6D4826CAu,
+    /// +{s:value} Vision
     SpecialBonusVision200 = 0xFAC78444u,
     SpectreShadowStep = 0xB1B13BC2u,
     SpiritBreakerKnockbackAmplficiation = 0x797BDA74u,
     SvenShieldbreaker = 0xBFC6CADBu,
     TemplarAssassinMeditationEnd = 0x09B7225Cu,
+    /// Third Eye
     TemplarAssassinThirdEye = 0xD13990B6u,
     TidehunterLeviathansCatch = 0x4AFB4AC2u,
     TinkerDefensiveMatrix = 0xCD3B53BCu,
+    /// Tempest
     TornadoTempest = 0x024F43C3u,
+    /// Zombie Bite
     UndyingBite = 0x4B72EBE2u,
     VisageSummonFamiliarsRecall = 0x8BABA13Au,
+    /// Threads of Fate
     WeaverThreadsOfFate = 0xACC1AF88u,
     WeaverTimeLapseAlly = 0xF5C3C95Au,
     WindrunnerFocusFireEnd = 0x4E499390u,
+    /// Tailwind
     WindrunnerTailwind = 0x81DF7926u,
     WinterWyvernBookwyrm = 0x7B46700Du,
     WispEmpty1 = 0xB81BB823u,
     WispEmpty2 = 0xB91BB9B6u,
     WitchDoctorInnateVoodooJinx = 0xCCE1B1D1u,
     ZombieBerserk = 0xDD34B9CEu,
+    /// Archer Aura
     AbyssalUnderlingArcherAoE = 0xED47D33Fu,
     AbyssalUnderlingWarriorLastWill = 0xAAF741E7u,
     AbyssalUnderlingWarriorManaBurn = 0x599F8C09u,
@@ -7467,6 +9469,7 @@ enum class AbilityId : uint32_t {
     AghsFortCreatureSpikedCarapace = 0xD3EE32B8u,
     AghsFortExplosiveBarrel = 0xB167E49Du,
     AghsFortLifestealerEnragedPulse = 0x8D9722E7u,
+    /// Upgrade
     AghsfortMinorStatsUpgrade = 0xAC630CB4u,
     AghsFortMorphlingWaveform = 0x2DA2E65Au,
     AghsFortRestorativeFlower = 0x9B997A05u,
@@ -7503,25 +9506,34 @@ enum class AbilityId : uint32_t {
     FillerTooltip = 0x8585458Bu,
     FillerAbility = 0x61A80963u,
     FrogmenWaterBubbleBase = 0x2B22A801u,
+    /// Nature's Profit
     FurionNaturesProfit = 0x3EC711B2u,
     GenericHidden = 0xDE1309CFu,
     GyrocopterSideGunner = 0x90E2D0A3u,
     GyrocopterSideGunnerSpawnAbility = 0xAAC91217u,
     LifeStealerUnfetteredFury = 0xD3F1768Du,
+    /// Combustion
     LinaCombustion = 0x03906E67u,
     LoneDruidEntangle = 0x22938C44u,
+    /// Pack Hunter
     LycanPackHunter = 0x7119B79Fu,
     LycanSummonWolvesBash = 0x06A31B51u,
     LycanSummonWolvesGeistForm = 0x2477A9DFu,
+    /// Immovable
     MarsImmovable = 0x39F41D2Fu,
+    /// Alleviation
     MinibossAlleviation = 0x13C602D8u,
+    /// Fortification
     MinibossFortification = 0xE3AAD0F3u,
     MinibossInherentBuffs = 0x4421F193u,
     MinibossMinionDeflectingShield = 0xCE374232u,
     MinibossMinionFollowingMovement = 0xFC86EBDBu,
     MinibossMinionUnyieldingShield = 0xF17F67BDu,
+    /// The Shining
     MinibossRadiance = 0xAD7526CDu,
+    /// Reflect
     MinibossReflect = 0x57CCBC99u,
+    /// Unyielding Shield
     MinibossUnyieldingShield = 0x4CF03DB4u,
     MiranaCelestialQuiver = 0x9575C0A8u,
     MorphlingEbbAndFlow = 0x7327656Eu,
@@ -7530,6 +9542,7 @@ enum class AbilityId : uint32_t {
     NeutralUpgrade = 0x70B2EC37u,
     NightStalkerMidnightFeast = 0x8EF3F0D2u,
     NyxAssassinScarabMetabolism = 0x8DBA18D1u,
+    /// Objurgation
     ObsidianDestroyerObjurgation = 0x9439F3D5u,
     PhantomLancerIllusoryArmaments = 0xFF090DFFu,
     PineConeShieldBash = 0xDE5DDA82u,
@@ -7542,16 +9555,23 @@ enum class AbilityId : uint32_t {
     SeasonalTI11RockPaperScissors = 0xCAC17F06u,
     SeasonalTI11RockPaperScissorsBase = 0x33D157E6u,
     SeasonalTI11Scissors = 0x539CFCFBu,
+    /// Urnaconda
     ShadowShamanUrnaconda = 0xB0AEA64Eu,
     SkeletonKingInnateVampiricSpirit = 0x6AE4281Fu,
     SkeletonKingBoneGuardDamageTracker = 0x71437859u,
     SniperTakeAimStop = 0x95587DF1u,
+    /// {s:value} Armor Corruption
     SpecialBonusCorruption25 = 0x708C3650u,
+    /// +{s:value} Spell Area of Effect
     SpecialBonusSpellAoE100 = 0x3B3767E9u,
+    /// +{s:value} Spell Area of Effect
     SpecialBonusSpellAoE25 = 0xB41A66C7u,
+    /// +{s:value} Spell Area of Effect
     SpecialBonusSpellAoE50 = 0xB92BB7C7u,
+    /// +{s:value} Spell Area of Effect
     SpecialBonusSpellAoE75 = 0x28265656u,
     SpecialBonusUniqueMarciGrappleStunDuration = 0x42800712u,
+    /// +{s:bonus_lifesteal_pct}% Bodyguard Lifesteal
     SpecialBonusUniqueMarciGuardianLifesteal = 0x427296D3u,
     SpiritBreakerBullRush = 0xED9983FEu,
     TemplarAssassinInnerPeace = 0x6CC3B17Eu,
@@ -7559,9 +9579,11 @@ enum class AbilityId : uint32_t {
     UpheavalUrnReincarnation = 0x884315ACu,
     UrsaInnateMaul = 0x48DC8034u,
     VengefulSpiritRevenge = 0x027B546Du,
+    /// Snakebite
     VenomancerSnakebite = 0x46C1839Cu,
     VoidSpiritVariantEquilibrium = 0x01E91AEFu,
     WinterWyvernEldwurmsEdda = 0x46BA5240u,
+    /// Equilibrium
     WispEquilibrium = 0x8419FD11u,
     ZuusThunderTrail = 0xB198B56Au,
     AbilityCapture = 0xA9681C48u,
@@ -7572,19 +9594,32 @@ enum class AbilityId : uint32_t {
     AbilityScoutBonuses = 0x27F0EC0Cu,
     AbilityStoneOfRecall = 0x053CE11Fu,
     AbilityXpFountain = 0xEAF0D4C7u,
+    /// +{s:value} Gold
     AdSpecialBonusGoldLvl10L = 0xA3310194u,
+    /// +{s:value} Gold
     AdSpecialBonusGoldLvl10R = 0x8930D8A6u,
+    /// +{s:value} Gold
     AdSpecialBonusGoldLvl15L = 0x84AB3003u,
+    /// +{s:value} Gold
     AdSpecialBonusGoldLvl15R = 0x82AB2CDDu,
+    /// +{s:value} Gold
     AdSpecialBonusGoldLvl20L = 0x7556AC87u,
+    /// +{s:value} Gold
     AdSpecialBonusGoldLvl20R = 0x5B568399u,
+    /// +{s:value} Gold
     AdSpecialBonusGoldLvl25L = 0x0DBDB920u,
+    /// +{s:value} Gold
     AdSpecialBonusGoldLvl25R = 0x2BBDE85Au,
     BeastmasterSummonRaptorAttack = 0x31CF2ABAu,
+    /// Drunken Brawler - Brew Up
     BrewmasterDrunkenBrawlerBrewUp = 0x7D2D143Au,
+    /// Cinder Dash
     BrewmasterFirePull = 0x1CCFF64Eu,
+    /// Earth Brewling
     BrewmasterPrimalSplitEarthBrewling = 0xB8A4ECEEu,
+    /// Fire Brewling
     BrewmasterPrimalSplitFireBrewling = 0xAFAC78A4u,
+    /// Storm Brewling
     BrewmasterPrimalSplitStormBrewling = 0x742A6C25u,
     Cny2015BlackHole = 0x3DA7FC52u,
     Cny2015Chronosphere = 0xE62C7F0Au,
@@ -7606,172 +9641,323 @@ enum class AbilityId : uint32_t {
     KezRavensVeilAd = 0x4397161Au,
     KezShodoSaiAd = 0x8CEEDF2Du,
     KezTalonTossAd = 0x31D2AB34u,
+    /// Gift Bearer
     LoneDruidGiftBearer = 0xC4C43D8Fu,
+    /// Undulation
     MedusaUndulation = 0x6224495Cu,
     NagaSirenReelInAd = 0x9F316F85u,
+    /// Throw
     RoshanGrabAndThrow = 0xE3CD966Cu,
+    /// Carnival Balloon
     SeasonalDarkCarnivalBalloon = 0x778DA749u,
+    /// Carnival Firework
     SeasonalDarkCarnivalFirework = 0x9F08ADA7u,
+    /// Carnival Pie
     SeasonalDarkCarnivalPie = 0x83510AF4u,
     AbilityBase = 0xC3C99AA7u,
+    /// Last Will
     AbyssalUnderlingWarriorLastWill_2 = 0x9A24BF00u,
+    /// Mana Break
     AbyssalUnderlingWarriorManaBurn_2 = 0xA8852C0Cu,
     AbyssalUnderlordPortalWarp_2 = 0x61CF5EAAu,
+    /// Bone Chill
     AncientApparitionBoneChill_2 = 0xF4C9BBC9u,
     AntimageManaThirst_2 = 0x90E05754u,
+    /// Attribute Bonus
     AttributeBonus_2 = 0x2DF27B27u,
+    /// Backdoor Protection
     BackdoorProtection_2 = 0xDD614204u,
+    /// Backdoor Protection
     BackdoorProtectionInBase_2 = 0x90D357CAu,
+    /// Summon Razorback
     BeastmasterSummonRazorback_2 = 0xABB846C0u,
+    /// Brawler's Grit
     BristlebackBrawlersGrit_2 = 0x94CC0265u,
+    /// Fundamental Forging
     ChaosKnightFundamentalForging_2 = 0x1EF8B432u,
+    /// Glacial Guard
     CrystalMaidenGlacialGuard_2 = 0x8A8E94B8u,
+    /// Nothl Projection
     DazzleNothlProjection_2 = 0xE433DB1Du,
+    /// End Projection
     DazzleNothlProjectionEnd_2 = 0xF6D13243u,
+    /// Mourning Ritual
     DeathProphetMourningRitual_2 = 0xB41680CEu,
     DotaBaseAbility = 0x21A08760u,
     DotaEmptyAbility = 0x199AC4FCu,
     ElderTitanFundamentalFury_2 = 0x6801E6D3u,
     ElderTitanFundamentalFurySpirit_2 = 0x27A0A01Du,
+    /// Immolation
     EmberSpiritImmolation_2 = 0x4541F1A6u,
     FillerAbility_2 = 0x477942C6u,
+    /// Side Gunner
     GyrocopterSideGunnerSpawnAbility_2 = 0x3E77858Au,
+    /// Tomo'kan Tracker
     HoodwinkTomokanTracker_2 = 0xB9020E4Du,
+    /// Destroy Ice Path
     JakiroIcePathDetonate_2 = 0xE018E378u,
     LegionCommanderIntimidate_2 = 0x3C58C151u,
+    /// Entangle
     LoneDruidEntangle_2 = 0xA7FDD5CFu,
     LycanSummonWolvesBash_2 = 0x9ACB32B2u,
+    /// Fling
     MeepoFling = 0xA560293Eu,
+    /// Fling
     MeepoFlingRelease_2 = 0xA79C0AA0u,
     MinibossInherentBuffs_2 = 0xC02FFA06u,
     MinibossMinionFollowingMovement_2 = 0x9392E656u,
+    /// Celestial Quiver
     MiranaCelestialQuiver_2 = 0xFF604AD9u,
+    /// Changing of the Guard
     MonkeyKingTransfiguration_2 = 0xB212FA85u,
+    /// Ebb and Flow
     MorphlingEbbAndFlow_2 = 0x8DCF09CCu,
+    /// Slithereen Cutlass
     NagaSirenSlithereenCutlass_2 = 0x70C22306u,
+    /// Spell Immunity
     NeutralSpellImmunity_2 = 0x7A845B38u,
+    /// Midnight Feast
     NightStalkerMidnightFeast_2 = 0x2FC01E77u,
+    /// Mana Burn
     NyxAssassinNeuroSting_2 = 0x12F1F09Eu,
+    /// Diviner's Deck
     OracleDivinersDeck_2 = 0xDBFB56DCu,
+    /// Illusory Armaments
     PhantomLancerIllusoryArmaments_2 = 0xF45FD705u,
+    /// Guild Banner
     PlusGuildBanner_2 = 0x5C5D5650u,
+    /// High Five
     PlusHighFive_2 = 0x8E9EDA6Bu,
     SkeletonKingBoneGuardDamageTracker_2 = 0x85D602E8u,
+    /// Stop Take Aim
     SniperTakeAimStop_2 = 0xE67C9213u,
+    /// +{s:value} Intelligence
     SpecialBonusIntelligence40 = 0x6A8E3ECFu,
+    /// +{s:value} Strength
     SpecialBonusStrength35 = 0x068BED61u,
+    /// {s:bonus_AbilityCharges} Aphotic Shield Charges
     SpecialBonusUniqueAbaddon2 = 0x24799F6Bu,
+    /// +{s:bonus_min_heal_reduction_pct}% Withering Mist Health Restoration Reduction
     SpecialBonusUniqueAbaddon6 = 0x2879A5B7u,
+    /// +{s:bonus_AbilityCastRange} Mist Coil Cast Range
     SpecialBonusUniqueAbaddon7 = 0x2779A424u,
+    /// {s:bonus_immolate_damage} Borrowed Time Immolation DPS
     SpecialBonusUniqueAbaddonImmolation = 0xE232262Cu,
+    /// +{s:bonus_strength_decrease} Death Rime Strength Reduction
     SpecialBonusUniqueAncientApparition8 = 0x16FBB590u,
+    /// +{s:bonus_frostbite_duration}s Ice Blast Frostbitten Duration
     SpecialBonusUniqueAncientApparitionIceVortexDuration = 0xD762D8D9u,
+    /// +{s:bonus_duration}s Spark Wraith Duration
     SpecialBonusUniqueArcWarden7 = 0x47BC3555u,
+    /// +{s:bonus_all_attribute_bonus_per_stack} Runic Infusion All Attributes Bonus
     SpecialBonusUniqueArcWarden8 = 0x48BC36E8u,
+    /// {s:bonus_AbilityCooldown}s Magnetic Field Cooldown
     SpecialBonusUniqueArcWarden9 = 0x49BC387Bu,
+    /// Flux Silences when target is alone
     SpecialBonusUniqueArcWardenFluxSilences = 0x544318C8u,
+    /// +{s:bonus_total_ticks}s Smoldering Resin Duration
     SpecialBonusUniqueBatriderSmolderingResinTicks = 0xD9F896A6u,
+    /// +{s:bonus_max_dmg_pct}% Break of Dawn Damage
     SpecialBonusUniqueDawnbreakerBreakOfDawnDamage = 0x0079F3A8u,
+    /// Celestial Hammer emits Solar Guardian aura
     SpecialBonusUniqueDawnbreakerGleamingHammer = 0xFEDDA167u,
+    /// +{s:bonus_damage} Shadow Wave Heal / Damage
     SpecialBonusUniqueDazzle2 = 0x2C7ECCF6u,
+    /// +{s:bonus_armor_change} Weave Armor Reduction/Increase
     SpecialBonusUniqueDazzle4 = 0x2E7ED01Cu,
+    /// +{s:bonus_attack_range_bonus} Poison Touch Attack Range
     SpecialBonusUniqueDazzlePoisonTouchAttackRangeBonus = 0xA2198D4Bu,
+    /// {s:bonus_AbilityCooldown}s Shallow Grave Cooldown
     SpecialBonusUniqueDazzleShallowGraveCooldown = 0x2735E246u,
+    /// +{s:bonus_duration}s Kinetic Field Duration
     SpecialBonusUniqueDisruptor5 = 0x3FDFFFB1u,
+    /// +{s:bonus_effect_radius} Electromagnetic Repulsion Radius/Knockback
     SpecialBonusUniqueDisruptor7 = 0x3DDFFC8Bu,
+    /// +{s:bonus_radius} Static Storm Radius
     SpecialBonusUniqueDisruptor8 = 0x3ADFF7D2u,
+    /// +{s:bonus_strike_damage_bonus} Thunder Strike Damage per Strike
     SpecialBonusUniqueDisruptorConsecutiveStrikeDamage = 0x3ECD31B9u,
+    /// +{s:bonus_AbilityCharges} Kinetic Fence Charge
     SpecialBonusUniqueDisruptorFenceCharge = 0x4319DB34u,
+    /// {s:bonus_bonus_movespeed}% Gust Self Movement Speed
     SpecialBonusUniqueDrowRangerGustSelfmovespeed = 0xFFC50508u,
+    /// +{s:bonus_damage_str}% Rolling Boulder Damage from Strength
     SpecialBonusUniqueEarthSpirit = 0x8EB9A6FBu,
+    /// +{s:bonus_stun_duration}s Boulder Smash Remnant Stun Duration
     SpecialBonusUniqueEarthSpirit3 = 0x9BD76CCDu,
+    /// +{s:bonus_distance} Rolling Boulder Distance
     SpecialBonusUniqueEarthSpirit4 = 0x94D761C8u,
+    /// {s:bonus_AbilityCooldown}s Boulder Smash Cooldown
     SpecialBonusUniqueEarthSpirit7 = 0x97D76681u,
+    /// +{s:bonus_damage_per_second} Magnetize Damage Per Second
     SpecialBonusUniqueEarthSpirit8 = 0x90D75B7Cu,
+    /// +{s:bonus_echo_slam_echo_damage} Echo Damage
     SpecialBonusUniqueEarthshaker2 = 0x86AD2468u,
+    /// {s:bonus_AbilityCooldown}% Echo Slam Cooldown
     SpecialBonusUniqueEarthshakerEchoCd = 0x418CEB3Bu,
+    /// +{s:bonus_totem_damage_percentage}% Enchant Totem Damage
     SpecialBonusUniqueEarthshakerTotemDamage = 0xCE82EB55u,
+    /// +{s:bonus_damage_per_second} Searing Chains Damage
     SpecialBonusUniqueEmberSpiritChainsDps = 0x7246684Bu,
+    /// {s:bonus_AbilityCooldown}s Nature's Call Cooldown
     SpecialBonusUniqueFurion6 = 0xF8BBA87Fu,
+    /// {s:bonus_AbilityCooldown}s Wrath of Nature Cooldown
     SpecialBonusUniqueFurion7 = 0xF7BBA6ECu,
     SpecialBonusUniqueFurion8 = 0xFEBBB1F1u,
+    /// +{s:bonus_barrier} Teleportation Barrier
     SpecialBonusUniqueFurionTeleportationBarrier = 0x9C12E409u,
+    /// +{s:bonus_blade_dance_lifesteal}% Blade Dance Lifesteal
     SpecialBonusUniqueJuggernautBladeDanceLifesteal = 0x34F17EDCu,
+    /// {s:bonus_AbilityCooldown}s Blade Fury Cooldown
     SpecialBonusUniqueJuggernautBladeFuryCooldown = 0xFB6711C9u,
+    /// {s:bonus_bonus_movespeed} Movement Speed During Blade Fury
     SpecialBonusUniqueJuggernautBladeFuryMovespeed = 0x67AB8E10u,
+    /// +{s:bonus_healing_ward_heal_amount}% Healing Ward Heal
     SpecialBonusUniqueJuggernautHealingWardHeal = 0x700EC5D0u,
+    /// +{s:bonus_duration}s Omnislash Duration
     SpecialBonusUniqueJuggernautOmnislashDuration = 0xF91763EBu,
+    /// +{s:bonus_AbilityCastRange} Light Strike Array Cast Range
     SpecialBonusUniqueLina4 = 0x0480D72Au,
+    /// +{s:bonus_burn_duration}s Slow Burn Duration
     SpecialBonusUniqueLina7 = 0x0380D597u,
+    /// {s:bonus_target_crit_multiplier}% Attack Crit On Targets Affected By Slow Burn
     SpecialBonusUniqueLinaCritDebuff = 0x0A815849u,
+    /// +{s:bonus_target_crit_multiplier}% Crit On Targets Affected By Dragon Slave
     SpecialBonusUniqueLinaDragonSlaveCrits = 0x01C0032Bu,
+    /// {s:bonus_AbilityCooldown}s Lone Druid Entangling Claws Cooldown
     SpecialBonusUniqueLoneDruidEntangleCd = 0x40FC2D39u,
     SpecialBonusUniqueLoneDruidEntangleHits = 0x2A822224u,
+    /// +{s:bonus_radius} Savage Roar Radius
     SpecialBonusUniqueLoneDruidSavageRoarAoe = 0xF560AC99u,
+    /// +{s:bonus_bonus_damage_against_entangled}% Damage to Entangled Units
     SpecialBonusUniqueLoneDruidSpiritBearDamageAgainstEntangled = 0x5F771F6Au,
+    /// +{s:bonus_bonus_building_damage}% Demolish Bonus Building Damage
     SpecialBonusUniqueLoneDruidSpiritBearDemolish = 0x6976F9D3u,
+    /// Return has No Cooldown and -{s:bonus_AbilityChannelTime}s Channel Time
     SpecialBonusUniqueLoneDruidSpiritBearReturnCd = 0x7F6E2D6Cu,
+    /// {s:bonus_AbilityChannelTime}s Return Channel Time
     SpecialBonusUniqueLoneDruidSpiritBearReturnChannel = 0x8F6140AAu,
+    /// +{s:bonus_debuff_duration}s Dispose Slow Duration
     SpecialBonusUniqueMarciDisposeSlow = 0xE7F35131u,
+    /// +{s:bonus_impact_damage} Dispose Damage
     SpecialBonusUniqueMarciGrappleDamage = 0x2210E24Bu,
+    /// +{s:bonus_debuff_duration}s Rebound Stun Duration
     SpecialBonusUniqueMarciGrappleStunDuration_2 = 0x097F0F67u,
+    /// +{s:bonus_bonus_damage}% Bodyguard Damage
     SpecialBonusUniqueMarciGuardianDamage = 0x37A77DDFu,
+    /// +{s:bonus_ally_movespeed_pct}% Rebound Movement Speed Bonus
     SpecialBonusUniqueMarciLungeMovespeed = 0x8A9DC566u,
+    /// +{s:bonus_max_jump_distance} Rebound Cast/Jump Range
     SpecialBonusUniqueMarciLungeRange = 0x286D83DBu,
+    /// +{s:bonus_landing_radius} Rebound Landing Radius
     SpecialBonusUniqueMarciReboundRadius = 0x8C37280Cu,
+    /// Unleash Duration Extended By {s:bonus_extend_duration}s On Kill
     SpecialBonusUniqueMarciUnleashExtendDuration = 0x1DA76E5Cu,
+    /// +{s:bonus_bonus_movespeed}% Unleash Movement Speed
     SpecialBonusUniqueMarciUnleashSpeed = 0x80C31CB6u,
+    /// +{s:bonus_arrow_bonus_damage} Sacred Arrow Bonus Damage
     SpecialBonusUniqueMiranaArrowDamage = 0xBAC54FBDu,
+    /// +{s:bonus_heal} Purification Damage/Heal
     SpecialBonusUniqueOmniknight1 = 0x2E988D13u,
+    /// +{s:bonus_AbilityCastRange} Repel Cast Range
     SpecialBonusUniqueOmniknight2 = 0x2F988EA6u,
+    /// +{s:bonus_base_damage}% Hammer of Purity Bonus Base Damage
     SpecialBonusUniqueOmniknight4 = 0x319891CCu,
+    /// +{s:bonus_duration}s Repel Duration
     SpecialBonusUniqueOmniknight5 = 0x3298935Fu,
+    /// +{s:bonus_duration}s Guardian Angel Duration
     SpecialBonusUniqueOmniknightGuardianAngelDuration = 0x0AF17EE2u,
+    /// +{s:bonus_armor} Lucky Shot Armor Reduction
     SpecialBonusUniquePangolierLuckyshotArmor = 0xC70F8EBBu,
+    /// {s:bonus_AbilityCooldown}s Shield Crash Cooldown
     SpecialBonusUniquePangolierShieldCrashCooldown = 0xCA80B210u,
+    /// +{s:bonus_hero_shield} Shield Crash Barrier
     SpecialBonusUniquePangolierShieldCrashHerostacks = 0xDAB9F948u,
+    /// +{s:bonus_max_hero_attacks} Supernova Pip Health
     SpecialBonusUniquePhoenix1 = 0x865A86A2u,
+    /// +{s:bonus_stun_duration}s Supernova Stun Duration
     SpecialBonusUniquePhoenix2 = 0x855A850Fu,
+    /// +{s:bonus_damage_per_second} Fire Spirits Damage Per Second
     SpecialBonusUniquePhoenix3 = 0x845A837Cu,
+    /// +{s:bonus_dash_length} Icarus Dive Cast Range
     SpecialBonusUniquePhoenix4 = 0x835A81E9u,
+    /// +{s:bonus_hp_perc_damage}% Max Health Sun Ray Damage
     SpecialBonusUniquePhoenix5 = 0x825A8056u,
+    /// +{s:bonus_slow_movement_speed_pct}% Icarus Dive Slow
     SpecialBonusUniquePhoenix6 = 0x815A7EC3u,
+    /// +{s:bonus_blind_per_second}% Blinding Sun Miss Chance
     SpecialBonusUniquePhoenixBlindingSunMisschance = 0x86896DE8u,
+    /// +{s:bonus_damage_per_second} Icarus Dive Damage Per Second
     SpecialBonusUniquePhoenixDiveDamage = 0x9C31836Bu,
+    /// +{s:bonus_damage_pct}% Dying Light Missing Health as Damage
     SpecialBonusUniquePhoenixDyingLightDamage = 0x7EEA44F1u,
+    /// +{s:bonus_knockback_damage} Onslaught Damage
     SpecialBonusUniquePrimalBeastOnslaughtDamage = 0xFA345F94u,
+    /// +{s:bonus_channel_time}% Pulverize Duration
     SpecialBonusUniquePrimalBeastPulverizeDuration = 0x97F11812u,
+    /// Basic Self-Dispel on Uproar Cast
     SpecialBonusUniquePrimalBeastRoarDispells = 0x27FEDF90u,
+    /// +{s:bonus_attack_damage}% Trample Attack Multiplier
     SpecialBonusUniquePrimalBeastTrampleAttackDamage = 0x4DD5D06Du,
+    /// {s:bonus_AbilityCooldown}s Trample Cooldown
     SpecialBonusUniquePrimalBeastTrampleCooldown = 0x2F300716u,
+    /// +{s:bonus_bonus_magic_resistance}% Magic Resistance During Trample
     SpecialBonusUniquePrimalBeastTrampleMagicResist = 0x108E91E1u,
+    /// Cannot be slowed or rooted during Trample
     SpecialBonusUniquePrimalBeastTrampleUnslowable = 0x3B2AE0B1u,
+    /// +{s:bonus_roared_bonus_armor} Uproar Armor Per Stack
     SpecialBonusUniquePrimalBeastUproarArmor = 0xDFF47F32u,
+    /// +{s:bonus_AbilityCastRange} Escape Act Cast Range
     SpecialBonusUniqueRingmasterBoxCastRange = 0x35B9F4BFu,
+    /// +{s:bonus_bleed_duration}s Impalement Arts Bleed and Slow Duration
     SpecialBonusUniqueRingmasterDaggerBleedAndSlowDuration = 0xB2B47426u,
+    /// +{s:bonus_damage_impact} Impalement Arts Impact Damage
     SpecialBonusUniqueRingmasterDaggerImpactDamage = 0x98A3758Fu,
+    /// Impalement Arts Penetrates One Target
     SpecialBonusUniqueRingmasterDaggerPenetrates = 0xC4F4F022u,
+    /// Escape Act Grants Strong Dispel and Flying
     SpecialBonusUniqueRingmasterTheBoxStrongDispelAndFlying = 0xF642DA31u,
+    /// +{s:bonus_mesmerize_radius} Wheel of Wonder Radius and Range
     SpecialBonusUniqueRingmasterWheelRadius = 0x998D094Eu,
+    /// +{s:bonus_damage_min}/+{s:bonus_damage_max} Tame the Beasts Min/Max Damage
     SpecialBonusUniqueRingmasterWhipDamage = 0x90DD399Au,
+    /// Debuff Immunity While Channeling Tame the Beasts
     SpecialBonusUniqueRingmasterWhipDebuffImmunity = 0xE511E568u,
+    /// +{s:bonus_start_width} Tame the Beasts Radius
     SpecialBonusUniqueRingmasterWhipRadius = 0x2C95EC39u,
+    /// +{s:bonus_move_slow}% Arctic Burn Slow
     SpecialBonusUniqueWinterWyvern1 = 0xF9EEC1AEu,
+    /// +{s:bonus_split_radius} Splinter Blast Shatter Radius
     SpecialBonusUniqueWinterWyvern2 = 0xF8EEC01Bu,
+    /// +{s:bonus_bonus_attack_speed} Winter's Curse Attack Speed
     SpecialBonusUniqueWinterWyvern3 = 0xF7EEBE88u,
+    /// Splinter Blast {s:bonus_stun_duration}s Stun
     SpecialBonusUniqueWinterWyvern4 = 0xFEEEC98Du,
+    /// +{s:bonus_heal_additive} Cold Embrace Base Heal Per Second
     SpecialBonusUniqueWinterWyvern5 = 0xFDEEC7FAu,
+    /// +{s:bonus_damage_duration}s Arctic Burn Debuff Duration
     SpecialBonusUniqueWinterWyvern6 = 0xFCEEC667u,
+    /// +{s:bonus_damage} Splinter Blast Damage
     SpecialBonusUniqueWinterWyvern7 = 0xFBEEC4D4u,
+    /// Shadow Step
     SpectreShadowStep_2 = 0x7A253F97u,
+    /// Empowering Haste
     SpiritBreakerBullRush_2 = 0x38330684u,
+    /// M.A.D.
     TechiesMutuallyAssuredDestruction_2 = 0xAA268645u,
+    /// Snare Trap
     TechiesSnareTrap_2 = 0x8BBF07D0u,
+    /// Inner Peace
     TemplarAssassinInnerPeace_2 = 0xACB8EED0u,
+    /// End Meditation
     TemplarAssassinMeditationEnd_2 = 0x6C11FEB5u,
+    /// Deploy Turrets
     TinkerDeployTurrets_2 = 0x38E40F50u,
+    /// Super Bloom
     TreantSuperBloom_2 = 0xB0490B33u,
+    /// Recall Familiar
     VisageSummonFamiliarsRecall_2 = 0x7810FEBFu,
+    /// Eldwurm's Edda
     WinterWyvernEldwurmsEdda_2 = 0x510D9D19u,
     SpecialBonusUniqueDazzleNothlProjectionCooldown = 0xF3586C05u,
     SpecialBonusUniqueDazzlePoisonTouchUndispellable = 0x363B2B8Du,
@@ -8913,137 +11099,265 @@ enum class AbilityId : uint32_t {
 };
 
 enum class HeroId : uint32_t {
+    /// Tinker
     Tinker = 0xA0696B06u,
+    /// Arc Warden
     ArcWarden = 0x1E4E9A71u,
+    /// Abaddon
     Abaddon = 0x3252A328u,
+    /// Underlord
     AbyssalUnderlord = 0x3DBF3B94u,
+    /// Alchemist
     Alchemist = 0xA15883A7u,
+    /// Ancient Apparition
     AncientApparition = 0xCB95D8FDu,
+    /// Anti-Mage
     Antimage = 0xA1E7B1D7u,
+    /// Axe
     Axe = 0x5FC1F74Fu,
+    /// Bane
     Bane = 0xB5918A9Du,
+    /// Batrider
     Batrider = 0xDDD8183Cu,
+    /// Beastmaster
     Beastmaster = 0xB60CE47Eu,
+    /// Bloodseeker
     Bloodseeker = 0x14712ED4u,
+    /// Bounty Hunter
     BountyHunter = 0xB8B584DDu,
+    /// Brewmaster
     Brewmaster = 0x44CDB4BFu,
+    /// Bristleback
     Bristleback = 0x830A8E97u,
+    /// Broodmother
     Broodmother = 0x305B2DEEu,
+    /// Centaur Warrunner
     Centaur = 0x3DECC5C9u,
+    /// Chaos Knight
     ChaosKnight = 0xC0C302B9u,
+    /// Chen
     Chen = 0x52EA8461u,
+    /// Clinkz
     Clinkz = 0x86E5E7D4u,
+    /// Crystal Maiden
     CrystalMaiden = 0x10B1967Au,
+    /// Dark Seer
     DarkSeer = 0xAB3FDD6Du,
+    /// Dark Willow
     DarkWillow = 0xA87F0C28u,
+    /// Dawnbreaker
     Dawnbreaker = 0x77DF10C1u,
+    /// Dazzle
     Dazzle = 0x55B27401u,
+    /// Death Prophet
     DeathProphet = 0xEF792598u,
+    /// Disruptor
     Disruptor = 0x44A81003u,
+    /// Doom
     DoomBringer = 0xB8E03BD8u,
+    /// Dragon Knight
     DragonKnight = 0x38DEFABAu,
+    /// Drow Ranger
     DrowRanger = 0xC0F7DD7Bu,
+    /// Earth Spirit
     EarthSpirit = 0xCD6224BDu,
+    /// Earthshaker
     Earthshaker = 0x75EB97E7u,
+    /// Elder Titan
     ElderTitan = 0x0186A9CEu,
+    /// Ember Spirit
     EmberSpirit = 0x5FD07328u,
+    /// Enchantress
     Enchantress = 0x7C2A4EC9u,
+    /// Enigma
     Enigma = 0xFAC31DB0u,
+    /// Faceless Void
     FacelessVoid = 0x3454B68Cu,
+    /// Nature's Prophet
     Furion = 0xBC320870u,
+    /// Grimstroke
     Grimstroke = 0xC0C99266u,
+    /// Gyrocopter
     Gyrocopter = 0xF2BDB127u,
+    /// Hoodwink
     Hoodwink = 0xF0EB8324u,
+    /// Huskar
     Huskar = 0x4AA1744Bu,
+    /// Invoker
     Invoker = 0x12013319u,
+    /// Jakiro
     Jakiro = 0x287D501Bu,
+    /// Juggernaut
     Juggernaut = 0x431D34F9u,
+    /// Keeper of the Light
     KeeperOfTheLight = 0x6F517FBAu,
+    /// Kez
     Kez = 0xC93DBF69u,
+    /// Kunkka
     Kunkka = 0xDAAE3CC6u,
+    /// Largo
     Largo = 0xEB736C36u,
+    /// Legion Commander
     LegionCommander = 0x58F5EA12u,
+    /// Leshrac
     Leshrac = 0x5E65ACC5u,
+    /// Lich
     Lich = 0xE6CD16F1u,
+    /// Lifestealer
     LifeStealer = 0x8E01B4ECu,
+    /// Lina
     Lina = 0x01E784EFu,
+    /// Lion
     Lion = 0xE8E99C2Bu,
+    /// Lone Druid
     LoneDruid = 0xB2007EE6u,
+    /// Luna
     Luna = 0x5BB20CF3u,
+    /// Lycan
     Lycan = 0x212E8748u,
+    /// Magnus
     Magnataur = 0x4BA8B1DDu,
+    /// Marci
     Marci = 0xA6DE24F7u,
+    /// Mars
     Mars = 0xC3D61714u,
+    /// Medusa
     Medusa = 0xE5ED4060u,
+    /// Meepo
     Meepo = 0xF5B37C43u,
+    /// Mirana
     Mirana = 0x815A30AFu,
+    /// Monkey King
     MonkeyKing = 0xF763F76Au,
+    /// Morphling
     Morphling = 0xFDF20A11u,
+    /// Muerta
     Muerta = 0xA0C70F0Fu,
+    /// Naga Siren
     NagaSiren = 0x65E5E486u,
+    /// Necrophos
     Necrolyte = 0x91CF770Eu,
+    /// Shadow Fiend
     Nevermore = 0x81E8B580u,
+    /// Night Stalker
     NightStalker = 0x259E86A6u,
+    /// Nyx Assassin
     NyxAssassin = 0x276DD0B8u,
+    /// Outworld Destroyer
     ObsidianDestroyer = 0xF2ECAA2Au,
+    /// Ogre Magi
     OgreMagi = 0x4727E659u,
+    /// Omniknight
     Omniknight = 0x0AA2721Du,
+    /// Oracle
     Oracle = 0x36FF0933u,
+    /// Pangolier
     Pangolier = 0x50958BCEu,
+    /// Phantom Assassin
     PhantomAssassin = 0x773B6F6Eu,
+    /// Phantom Lancer
     PhantomLancer = 0x69BFB29Cu,
+    /// Phoenix
     Phoenix = 0xDD043770u,
+    /// Primal Beast
     PrimalBeast = 0xBE12BD40u,
+    /// Puck
     Puck = 0xF9E639B0u,
+    /// Pudge
     Pudge = 0x3FB02BC6u,
+    /// Pugna
     Pugna = 0xDEC7045Eu,
+    /// Queen of Pain
     Queenofpain = 0xCE0ECCD8u,
+    /// Clockwerk
     Rattletrap = 0xF05DB6DCu,
+    /// Razor
     Razor = 0x020349A3u,
+    /// Riki
     Riki = 0x167B90D0u,
+    /// Ringmaster
     Ringmaster = 0x76125935u,
+    /// Rubick
     Rubick = 0x178E7D9Fu,
+    /// Sand King
     SandKing = 0xB9B7C5E7u,
+    /// Shadow Demon
     ShadowDemon = 0x2DEA88C5u,
+    /// Shadow Shaman
     ShadowShaman = 0x0A0090A8u,
+    /// Timbersaw
     Shredder = 0xBCEE35A4u,
+    /// Silencer
     Silencer = 0x5530617Eu,
+    /// Wraith King
     SkeletonKing = 0x50F937D4u,
+    /// Skywrath Mage
     SkywrathMage = 0xB1905CE5u,
+    /// Slardar
     Slardar = 0xC102EA6Cu,
+    /// Slark
     Slark = 0x61D23EAAu,
+    /// Snapfire
     Snapfire = 0xB8113B5Du,
+    /// Sniper
     Sniper = 0x160210EAu,
+    /// Spectre
     Spectre = 0xCFC35957u,
+    /// Spirit Breaker
     SpiritBreaker = 0xA8146EE3u,
+    /// Storm Spirit
     StormSpirit = 0x12BF6D2Au,
+    /// Sven
     Sven = 0x2653AF6Bu,
+    /// Techies
     Techies = 0xBDD63D60u,
+    /// Templar Assassin
     TemplarAssassin = 0x372506DAu,
+    /// Terrorblade
     Terrorblade = 0xB14ECAE3u,
+    /// Tidehunter
     Tidehunter = 0x6FEE525Bu,
+    /// Tiny
     Tiny = 0x2FD72D3Fu,
+    /// Treant Protector
     Treant = 0xA2DFDFC7u,
+    /// Troll Warlord
     TrollWarlord = 0x03102D0Au,
+    /// Tusk
     Tusk = 0x38CF49CCu,
+    /// Undying
     Undying = 0xD1A2E46Bu,
+    /// Ursa
     Ursa = 0x07C93466u,
+    /// Vengeful Spirit
     Vengefulspirit = 0x8D8659ACu,
+    /// Venomancer
     Venomancer = 0xFBE65C59u,
+    /// Viper
     Viper = 0x99B0C1F3u,
+    /// Visage
     Visage = 0x417196E4u,
+    /// Void Spirit
     VoidSpirit = 0xF31D2BB5u,
+    /// Warlock
     Warlock = 0xEDBA8AB6u,
+    /// Weaver
     Weaver = 0x967E2651u,
+    /// Windranger
     Windrunner = 0xE141E389u,
+    /// Winter Wyvern
     WinterWyvern = 0x565B0F24u,
+    /// Io
     Wisp = 0xC604534Au,
+    /// Witch Doctor
     WitchDoctor = 0x632154B6u,
+    /// Zeus
     Zuus = 0xE6ECC270u,
     BeastmasterBeasts = 0x8BA6AA87u,
     BeastmasterBoar = 0x32A6EF37u,
     BeastmasterHawk = 0xB28C8ABAu,
     BeastmasterThunderhide = 0x66A96833u,
+    /// Target Dummy
     TargetDummy = 0x01E9E997u,
 };
 
