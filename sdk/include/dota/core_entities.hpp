@@ -112,6 +112,7 @@ public:
                ? detail::g_Api->Ability_GetLevel(h_)
                : 0;
   }
+  bool IsLearned() const noexcept { return Level() > 0; }
   bool IsReady() const noexcept {
     return (detail::g_Api && detail::g_Api->Ability_IsReady)
                ? detail::g_Api->Ability_IsReady(h_)
@@ -171,7 +172,7 @@ public:
            Level() < 4;
   }
   void Upgrade(bool queue = false) const noexcept {
-    SubmitOrder(static_cast<OrderType>(11), {}, {}, queue);
+    SubmitOrder(OrderType::TrainAbility, {}, {}, queue);
   }
 
   Duration Cooldown() const noexcept {
@@ -215,7 +216,15 @@ public:
                         : 0.0f};
   }
   Duration ChannelTime() const noexcept {
-    return Duration{ReadSpecial<float>(SpecialKey::Duration)};
+    float t = ReadSpecial<float>(SpecialKey::AbilityChannelTime);
+    if (t <= 0.0f)
+      t = ReadSpecial<float>(SpecialKey::Duration);
+    if (t <= 0.0f) {
+      if (const auto *spec =
+              db::FindAbility(static_cast<AbilityId>(RawAbility().NameHash())))
+        t = spec->channel_time;
+    }
+    return Duration{t > 0.0f ? t : 0.0f};
   }
   CNPC Owner() const noexcept {
     return (detail::g_Api && detail::g_Api->Ability_GetOwnerNPC)
@@ -437,8 +446,12 @@ public:
   }
   void CastVector(WorldPos start, Vec3 direction, Enum::OrderPriority prio,
                   bool queue = false) const noexcept {
-    SubmitOrder(static_cast<OrderType>(30), {}, Vec3{start.x, start.y, start.z},
-                queue, static_cast<int32_t>(prio), direction);
+    // Canon: endpoint (start + direction) goes into target_pos, matching
+    // CAbility::CastVector; direction is preserved via vector_direction.
+    const Vec3 end{start.x + direction.x, start.y + direction.y,
+                   start.z + direction.z};
+    SubmitOrder(OrderType::VectorTargetPosition, {}, end, queue,
+                static_cast<int32_t>(prio), direction);
   }
 };
 
@@ -451,7 +464,7 @@ public:
   }
   void ToggleAutoCast(Enum::OrderPriority prio,
                       bool queue = false) const noexcept {
-    SubmitOrder(static_cast<OrderType>(20), {}, {}, queue,
+    SubmitOrder(OrderType::CastToggleAuto, {}, {}, queue,
                 static_cast<int32_t>(prio));
   }
 };

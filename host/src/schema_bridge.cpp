@@ -375,6 +375,13 @@ struct RuntimeState {
   dota::Enum::GameState emitted_game_state = dota::Enum::GameState::Init;
   bool emitted_game_state_valid = false;
 
+  // Monitor snapshot deltas (refreshed every tick, published as events).
+  std::unordered_set<uint32_t> emitted_linear_ids;
+  std::vector<dota::TeleportInfoAbi> emitted_tps;
+  dota::RoshanStatusAbi emitted_roshan{};
+  bool emitted_roshan_valid = false;
+  bool emitted_gameend_fired = false;
+
   // FoW awareness & cooldown estimation state
   std::unordered_map<uint64_t, dota::LastSeenInfoAbi> last_seen_heroes;
   std::unordered_map<uint64_t, float> last_known_hero_speed;
@@ -3735,6 +3742,14 @@ void SchemaBridge::BeginTick(uint32_t tick_count, float frame_dt) {
   std::vector<dota::Handle> ev_inventory;
   std::vector<dota::ModifierEventPayload> ev_mod_upd;
   float ev_dt = 0.0f;
+  std::vector<dota::RoshanStatusAbi> ev_roshan;
+  std::vector<dota::TeleportInfoAbi> ev_tp_started;
+  std::vector<dota::TeleportInfoAbi> ev_tp_ended;
+  std::vector<dota::LinearProjectileEventAbi> ev_lin_create;
+  std::vector<uint32_t> ev_lin_destroy;
+  std::vector<dota::EntityKilledEventAbi> ev_killed;
+  std::vector<uint32_t> ev_keys;
+  bool ev_gameend = false;
 
   {
     std::unique_lock<std::mutex> mlock(g_Mock.mtx, std::defer_lock);
@@ -3828,6 +3843,224 @@ void SchemaBridge::BeginTick(uint32_t tick_count, float frame_dt) {
     }
 
     UpdateFoWAwarenessLocked();
+
+    // Refresh monitor snapshots (mock + live share unit_cache/buff_cache).
+    // Runs before delta computation so events below observe fresh state.
+    {
+      auto ci_contains = [](std::string_view hay,
+                            std::string_view needle) noexcept -> bool {
+        if (needle.empty())
+          return true;
+        if (hay.size() < needle.size())
+          return false;
+        for (size_t i = 0; i + needle.size() <= hay.size(); ++i) {
+          bool eq = true;
+          for (size_t j = 0; j < needle.size(); ++j) {
+            const auto ca = static_cast<unsigned char>(hay[i + j]);
+            const auto cb = static_cast<unsigned char>(needle[j]);
+            if (std::tolower(ca) != std::tolower(cb)) {
+              eq = false;
+              break;
+            }
+          }
+          if (eq)
+            return true;
+        }
+        return false;
+      };
+
+      // --- Roshan: EntityKind::Roshan or npc_dota_roshan class/unit name ---
+      dota::RoshanStatusAbi new_rosh = g_Runtime.emitted_roshan;
+      bool rosh_found = false;
+      for (const auto &[raw, b] : g_Runtime.unit_cache) {
+        const bool is_rosh = (b.info.kind == dota::EntityKind::Roshan) ||
+                             ci_contains(b.unit_name, "roshan") ||
+                             ci_contains(b.class_name, "roshan");
+        if (!is_rosh)
+          continue;
+        rosh_found = true;
+        new_rosh.is_alive = b.info.is_alive;
+        new_rosh.estimated_hp = b.info.is_alive ? b.info.hp : 0.0f;
+        new_rosh.current_pit_pos = b.info.pos;
+        new_rosh.location = (b.info.pos.y >= 0.0f)
+                                ? dota::Enum::RoshanLocation::TopPit
+                                : dota::Enum::RoshanLocation::BotPit;
+        // Best-effort: no verified GameRules respawn field, keep 0.
+        new_rosh.min_respawn_time = 0.0f;
+        new_rosh.max_respawn_time = 0.0f;
+        break;
+      }
+      if (rosh_found) {
+        const dota::RoshanStatusAbi &old_rosh = g_Runtime.emitted_roshan;
+        const bool changed =
+            !g_Runtime.emitted_roshan_valid ||
+            new_rosh.is_alive != old_rosh.is_alive ||
+            new_rosh.estimated_hp != old_rosh.estimated_hp ||
+            new_rosh.current_pit_pos.x != old_rosh.current_pit_pos.x ||
+            new_rosh.current_pit_pos.y != old_rosh.current_pit_pos.y ||
+            new_rosh.current_pit_pos.z != old_rosh.current_pit_pos.z ||
+            new_rosh.location != old_rosh.location ||
+            new_rosh.min_respawn_time != old_rosh.min_respawn_time ||
+            new_rosh.max_respawn_time != old_rosh.max_respawn_time;
+        if (changed) {
+          ev_roshan.push_back(new_rosh);
+          g_Runtime.emitted_roshan = new_rosh;
+          g_Runtime.emitted_roshan_valid = true;
+        }
+        std::lock_guard<std::mutex> olock(g_Omni.mtx);
+        g_Omni.roshan = new_rosh;
+      }
+
+      // --- Teleports: units carrying modifier_teleporting ---
+      const dota::Hash32 kTpHash = dota::Hash("modifier_teleporting");
+      std::vector<dota::TeleportInfoAbi> new_tps;
+      for (const auto &[braw, bi] : g_Runtime.buff_cache) {
+        if (bi.name_hash != kTpHash)
+          continue;
+        auto uit = g_Runtime.unit_cache.find(bi.parent.raw);
+        if (uit == g_Runtime.unit_cache.end())
+          continue;
+        dota::TeleportInfoAbi tp{};
+        tp.hero = bi.parent;
+        tp.start_pos = uit->second.info.pos;
+        tp.end_pos = uit->second.info.pos; // best-effort: destination unknown
+        tp.player_color = {};
+        tp.end_game_time = bi.die_time;
+        new_tps.push_back(tp);
+      }
+      for (const auto &tp : new_tps) {
+        bool known = false;
+        for (const auto &old : g_Runtime.emitted_tps) {
+          if (old.hero == tp.hero) {
+            known = true;
+            break;
+          }
+        }
+        if (!known)
+          ev_tp_started.push_back(tp);
+      }
+      for (const auto &old : g_Runtime.emitted_tps) {
+        bool gone = true;
+        for (const auto &tp : new_tps) {
+          if (tp.hero == old.hero) {
+            gone = false;
+            break;
+          }
+        }
+        if (gone)
+          ev_tp_ended.push_back(old);
+      }
+      g_Runtime.emitted_tps = new_tps;
+      {
+        std::lock_guard<std::mutex> olock(g_Omni.mtx);
+        g_Omni.active_tps = new_tps;
+      }
+
+      // --- Neutral camps: discover boxes (parity with Camp_GetBoxes), then
+      // count neutral creeps inside each box. is_stacked = count > 1. ---
+      if (g_Runtime.camp_boxes.empty()) {
+        std::vector<dota::CampBoxInfoAbi> boxes;
+        uint32_t sid = 1;
+        for (const auto &[hraw, b] : g_Runtime.unit_cache) {
+          if (!ci_contains(b.class_name, "NeutralSpawner"))
+            continue;
+          dota::CampBoxInfoAbi box{};
+          box.id = sid++;
+          box.tier = 1;
+          box.center = b.info.pos;
+          box.box_min = {b.info.pos.x - 350.0f, b.info.pos.y - 350.0f,
+                         b.info.pos.z - 128.0f};
+          box.box_max = {b.info.pos.x + 350.0f, b.info.pos.y + 350.0f,
+                         b.info.pos.z + 256.0f};
+          boxes.push_back(box);
+        }
+        if (boxes.empty()) {
+          // Fallback camp coordinates, same as Camp_GetBoxes.
+          const dota::Vec3 kFallbacks[4] = {
+              {3200.0f, -4500.0f, 128.0f},
+              {4300.0f, -3600.0f, 128.0f},
+              {-3200.0f, 4500.0f, 128.0f},
+              {-4300.0f, 3600.0f, 128.0f},
+          };
+          const uint8_t kTiers[4] = {0, 2, 0, 2};
+          for (size_t i = 0; i < 4; ++i) {
+            dota::CampBoxInfoAbi box{};
+            box.id = static_cast<uint32_t>(i + 1);
+            box.tier = kTiers[i];
+            box.center = kFallbacks[i];
+            box.box_min = {kFallbacks[i].x - 350.0f, kFallbacks[i].y - 350.0f,
+                           kFallbacks[i].z - 128.0f};
+            box.box_max = {kFallbacks[i].x + 350.0f, kFallbacks[i].y + 350.0f,
+                           kFallbacks[i].z + 256.0f};
+            boxes.push_back(box);
+          }
+        }
+        g_Runtime.camp_boxes = boxes;
+      }
+      {
+        std::vector<dota::CampInfoAbi> new_camps;
+        new_camps.reserve(g_Runtime.camp_boxes.size());
+        for (const auto &box : g_Runtime.camp_boxes) {
+          int32_t inside = 0;
+          for (dota::Handle ch : g_Runtime.all_creeps) {
+            auto cit = g_Runtime.unit_cache.find(ch.raw);
+            if (cit == g_Runtime.unit_cache.end())
+              continue;
+            const CachedUnitBundle &cb = cit->second;
+            if (!cb.info.is_alive)
+              continue;
+            const bool is_neutral = (cb.info.team == dota::Team::Neutral) ||
+                                    (cb.info.kind == dota::EntityKind::Creep &&
+                                     (ci_contains(cb.unit_name, "neutral") ||
+                                      ci_contains(cb.class_name, "neutral")));
+            if (!is_neutral)
+              continue;
+            const dota::Vec3 &p = cb.info.pos;
+            if (p.x >= box.box_min.x && p.x <= box.box_max.x &&
+                p.y >= box.box_min.y && p.y <= box.box_max.y) {
+              ++inside;
+            }
+          }
+          dota::CampInfoAbi camp{};
+          camp.id = box.id;
+          camp.tier = box.tier;
+          camp.pos = box.center;
+          camp.is_stacked = inside > 1;
+          new_camps.push_back(camp);
+        }
+        std::lock_guard<std::mutex> olock(g_Omni.mtx);
+        g_Omni.neutral_camps = std::move(new_camps);
+      }
+
+      // --- Linear projectile create/destroy deltas ---
+      std::unordered_set<uint32_t> curr_lin;
+      curr_lin.reserve(g_Runtime.linear_projectiles.size());
+      for (const auto &lp : g_Runtime.linear_projectiles) {
+        curr_lin.insert(lp.handle_id);
+        if (g_Runtime.emitted_linear_ids.find(lp.handle_id) ==
+            g_Runtime.emitted_linear_ids.end()) {
+          ev_lin_create.push_back(lp);
+        }
+      }
+      for (uint32_t prev : g_Runtime.emitted_linear_ids) {
+        if (curr_lin.find(prev) == curr_lin.end())
+          ev_lin_destroy.push_back(prev);
+      }
+      g_Runtime.emitted_linear_ids = std::move(curr_lin);
+
+      // --- Key press transitions (mock + live share the shape) ---
+      if (g_Mock.enabled) {
+        for (const auto &[vk, on] : g_Mock.input.pressed_this_tick) {
+          if (on)
+            ev_keys.push_back(vk);
+        }
+      } else {
+        for (const auto &[vk, on] : g_Runtime.live_pressed_this_tick) {
+          if (on)
+            ev_keys.push_back(vk);
+        }
+      }
+    }
 
     // Compute Entity Create/Destroy Deltas
     std::unordered_set<uint64_t> curr_entities;
@@ -3939,6 +4172,32 @@ void SchemaBridge::BeginTick(uint32_t tick_count, float frame_dt) {
       g_Runtime.emitted_game_state = g_Runtime.game_state;
       g_Runtime.emitted_game_state_valid = true;
     }
+
+    // Attribute kills: last damage record per dying target.
+    for (dota::Handle h : ev_dying) {
+      dota::EntityKilledEventAbi kill{};
+      kill.target = h;
+      kill.game_time = g_Runtime.game_time;
+      for (auto it = g_Runtime.damage_history.rbegin();
+           it != g_Runtime.damage_history.rend(); ++it) {
+        if (it->target == h) {
+          kill.source = it->source;
+          kill.ability = it->ability;
+          break;
+        }
+      }
+      ev_killed.push_back(kill);
+    }
+
+    // GameEnd fires once per entry into PostGame.
+    if (g_Runtime.game_state == dota::Enum::GameState::PostGame) {
+      if (!g_Runtime.emitted_gameend_fired) {
+        ev_gameend = true;
+        g_Runtime.emitted_gameend_fired = true;
+      }
+    } else {
+      g_Runtime.emitted_gameend_fired = false;
+    }
   }
 
   // Publish all deltas without holding runtime/mock mutexes
@@ -3976,6 +4235,37 @@ void SchemaBridge::BeginTick(uint32_t tick_count, float frame_dt) {
                        sizeof(h));
   for (const auto &ev : ev_mod_upd)
     g_EventBus.Publish(dota::Hash64Str("OnModifierUpdate"), &ev, sizeof(ev));
+  for (const auto &r : ev_roshan) {
+    g_EventBus.Publish(dota::Hash64Str("OnRoshanChanged"), &r, sizeof(r));
+  }
+  for (const auto &tp : ev_tp_started) {
+    dota::TeleportChangedAbi ev{tp, true};
+    g_EventBus.Publish(dota::Hash64Str("OnTeleportChanged"), &ev, sizeof(ev));
+  }
+  for (const auto &tp : ev_tp_ended) {
+    dota::TeleportChangedAbi ev{tp, false};
+    g_EventBus.Publish(dota::Hash64Str("OnTeleportChanged"), &ev, sizeof(ev));
+  }
+  for (const auto &lp : ev_lin_create) {
+    g_EventBus.Publish(dota::Hash64Str("OnLinearProjectileCreate"), &lp,
+                       sizeof(lp));
+  }
+  for (uint32_t id : ev_lin_destroy) {
+    g_EventBus.Publish(dota::Hash64Str("OnLinearProjectileDestroy"), &id,
+                       sizeof(id));
+  }
+  for (const auto &k : ev_killed) {
+    g_EventBus.Publish(dota::Hash64Str("OnEntityKilled"), &k, sizeof(k));
+  }
+  if (ev_gameend) {
+    g_EventBus.Publish(dota::Hash64Str("OnGameEnd"), nullptr, 0);
+  }
+  for (uint32_t vk : ev_keys) {
+    dota::KeyEventAbi kev{};
+    kev.key = static_cast<dota::Enum::KeyCode>(vk);
+    kev.event = dota::Enum::KeyEvent::KeyDown;
+    g_EventBus.Publish(dota::Hash64Str("OnKeyEvent"), &kev, sizeof(kev));
+  }
 
   // Drain queued main-tick jobs outside g_Runtime.mtx / g_Mock.mtx
   g_JobSystem.DrainMainTickJobs();
@@ -5603,13 +5893,35 @@ void Order_Submit(const dota::OrderEvent &order, int32_t /*priority*/,
     }
     ++host::g_Runtime.orders_this_tick;
   }
+  // Legacy script hook: OnPrepareUnitOrders shares the order pipeline.
+  // Payload is compatible (OrderType == UnitOrder); mutations propagate into
+  // the effective order and Consume swallows it, same as returning false.
+  dota::OrderEvent eff = order;
+  dota::PrepareOrderEvent pev{};
+  pev.order = eff.order;
+  pev.target = dota::CEntity(eff.target_unit);
+  pev.position = eff.target_pos;
+  pev.ability = dota::CAbility(eff.ability);
+  pev.npc = dota::CNPC(eff.issuer);
+  pev.queue = eff.queue;
+  pev.showEffects = eff.show_effects;
+  if (host::GetEventBus().Publish(dota::Hash64Str("OnPrepareUnitOrders"), &pev,
+                                  sizeof(pev)) == dota::Enum::Flow::Consume) {
+    return;
+  }
+  eff.order = pev.order;
+  eff.target_unit = pev.target.Id();
+  eff.target_pos = pev.position;
+  eff.ability = pev.ability.Id();
+  eff.queue = pev.queue;
+  eff.show_effects = pev.showEffects;
   dota::OrderPayload payload{};
-  payload.type = order.order;
-  payload.issuer = dota::CNPC(order.issuer);
-  payload.target = dota::CNPC(order.target_unit);
-  payload.target_pos = order.target_pos;
-  payload.ability = dota::CAbility(order.ability);
-  payload.queue = order.queue;
+  payload.type = eff.order;
+  payload.issuer = dota::CNPC(eff.issuer);
+  payload.target = dota::CNPC(eff.target_unit);
+  payload.target_pos = eff.target_pos;
+  payload.ability = dota::CAbility(eff.ability);
+  payload.queue = eff.queue;
   if (host::GetEventBus().Publish(dota::Hash64Str("OnOrderIntercept"), &payload,
                                   sizeof(payload)) ==
       dota::Enum::Flow::Consume) {
@@ -5617,7 +5929,7 @@ void Order_Submit(const dota::OrderEvent &order, int32_t /*priority*/,
   }
   if (host::g_Mock.enabled) {
     std::lock_guard<std::mutex> mlock(host::g_Mock.mtx);
-    host::g_Mock.recorded_orders.push_back(order);
+    host::g_Mock.recorded_orders.push_back(eff);
   }
 }
 

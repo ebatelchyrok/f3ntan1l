@@ -2,148 +2,170 @@
 
 extern "C" {
 
-FENTANYL_HOST_API const dota::detail::CoreApiTable* FentanylGetApiTable() {
-    return host_impl::GetHostApiTable();
+FENTANYL_HOST_API const dota::detail::CoreApiTable *FentanylGetApiTable() {
+  return host_impl::GetHostApiTable();
 }
 
-FENTANYL_HOST_API bool FentanylLoadPlugin(const wchar_t* path) {
-    return path ? host::GetModuleManager().LoadPlugin(path) : false;
+FENTANYL_HOST_API bool FentanylLoadPlugin(const wchar_t *path) {
+  return path ? host::GetModuleManager().LoadPlugin(path) : false;
 }
 
 FENTANYL_HOST_API void FentanylUnloadAll() {
-    host::GetModuleManager().UnloadAll();
+  host::GetModuleManager().UnloadAll();
 }
 
 FENTANYL_HOST_API void FentanylShutdownHost() {
-    host::GetModuleManager().UnloadAll();
-    host::GetEventBus().Clear();
-    host::GetSchemaBridge().Shutdown();
+  host::GetModuleManager().UnloadAll();
+  host::GetEventBus().Clear();
+  host::GetSchemaBridge().Shutdown();
 }
 
 FENTANYL_HOST_API void FentanylTick(uint32_t tick_count, float dt) {
-    host::GetSchemaBridge().BeginTick(tick_count, dt);
-    host::GetEventBus().Publish(dota::Hash64Str("OnUpdate"), &dt, sizeof(dt));
+  host::GetSchemaBridge().BeginTick(tick_count, dt);
+  host::GetEventBus().Publish(dota::Hash64Str("OnUpdate"), &dt, sizeof(dt));
+  host::GetEventBus().Publish(dota::Hash64Str("OnFrame"), nullptr, 0);
 }
 
 FENTANYL_HOST_API void FentanylDraw() {
-    host::GetEventBus().Publish(dota::Hash64Str("OnDraw"), nullptr, 0);
+  host::GetEventBus().Publish(dota::Hash64Str("OnDraw"), nullptr, 0);
 }
 
 FENTANYL_HOST_API uint64_t FentanylGetRenderCallCount() {
-    return host::GetRenderCallCount();
+  return host::GetRenderCallCount();
 }
 
 FENTANYL_HOST_API void FentanylResetRenderTelemetry() {
-    host::ResetRenderTelemetry();
+  host::ResetRenderTelemetry();
 }
 
 FENTANYL_HOST_API uint64_t FentanylGetMainTickJobDrainCount() {
-    return host::GetMainTickJobDrainCount();
+  return host::GetMainTickJobDrainCount();
 }
 
-FENTANYL_HOST_API void FentanylMockReset() {
-    host::MockReset();
+FENTANYL_HOST_API void FentanylMockReset() { host::MockReset(); }
+
+FENTANYL_HOST_API void FentanylMockSetTime(float game_time, float dota_time,
+                                           int32_t game_state,
+                                           bool is_daytime) {
+  host::MockSetTime(game_time, dota_time, game_state, is_daytime);
 }
 
-FENTANYL_HOST_API void FentanylMockSetTime(float game_time, float dota_time, int32_t game_state, bool is_daytime) {
-    host::MockSetTime(game_time, dota_time, game_state, is_daytime);
-}
-
-FENTANYL_HOST_API uint64_t FentanylMockSpawnUnit(const dota::HeroInfo* info, const char* unit_name,
-                                                 const char* class_name, bool is_local_hero) {
-    return host::MockSpawnUnit(info, unit_name, class_name, is_local_hero);
+FENTANYL_HOST_API uint64_t FentanylMockSpawnUnit(const dota::HeroInfo *info,
+                                                 const char *unit_name,
+                                                 const char *class_name,
+                                                 bool is_local_hero) {
+  return host::MockSpawnUnit(info, unit_name, class_name, is_local_hero);
 }
 
 FENTANYL_HOST_API void FentanylMockDestroyEntity(uint64_t handle_raw) {
-    host::MockDestroyEntity(handle_raw);
+  host::MockDestroyEntity(handle_raw);
 }
 
-FENTANYL_HOST_API uint64_t FentanylMockAddAction(uint64_t owner_raw, const dota::ActionInfo* info,
-                                                 const char* ability_name, int32_t charges, int32_t cost) {
-    return host::MockAddAction(owner_raw, info, ability_name, charges, cost);
+FENTANYL_HOST_API uint64_t FentanylMockAddAction(uint64_t owner_raw,
+                                                 const dota::ActionInfo *info,
+                                                 const char *ability_name,
+                                                 int32_t charges,
+                                                 int32_t cost) {
+  return host::MockAddAction(owner_raw, info, ability_name, charges, cost);
 }
 
-FENTANYL_HOST_API void FentanylMockSetSpecialValue(uint64_t action_raw, uint32_t key_hash, float value) {
-    host::MockSetSpecialValue(action_raw, key_hash, value);
+FENTANYL_HOST_API void FentanylMockSetSpecialValue(uint64_t action_raw,
+                                                   uint32_t key_hash,
+                                                   float value) {
+  host::MockSetSpecialValue(action_raw, key_hash, value);
 }
 
-FENTANYL_HOST_API void FentanylMockSetSchemaField(uint64_t target_raw, uint32_t field_hash, const void* bytes,
+FENTANYL_HOST_API void FentanylMockSetSchemaField(uint64_t target_raw,
+                                                  uint32_t field_hash,
+                                                  const void *bytes,
                                                   size_t size) {
-    host::MockSetSchemaField(target_raw, field_hash, bytes, size);
+  host::MockSetSchemaField(target_raw, field_hash, bytes, size);
 }
 
-FENTANYL_HOST_API uint64_t FentanylMockAddBuff(uint64_t parent_raw, const char* buff_name, float duration,
-                                               float die_time, int32_t stacks, bool is_debuff, uint64_t caster_raw,
-                                               uint64_t ability_raw) {
-    return host::MockAddBuff(parent_raw, buff_name, duration, die_time, stacks, is_debuff, caster_raw, ability_raw);
+FENTANYL_HOST_API uint64_t FentanylMockAddBuff(
+    uint64_t parent_raw, const char *buff_name, float duration, float die_time,
+    int32_t stacks, bool is_debuff, uint64_t caster_raw, uint64_t ability_raw) {
+  return host::MockAddBuff(parent_raw, buff_name, duration, die_time, stacks,
+                           is_debuff, caster_raw, ability_raw);
 }
 
-FENTANYL_HOST_API void FentanylMockAddTree(const dota::TreeInfoAbi* info) {
-    host::MockAddTree(info);
+FENTANYL_HOST_API void FentanylMockAddTree(const dota::TreeInfoAbi *info) {
+  host::MockAddTree(info);
 }
 
-FENTANYL_HOST_API void FentanylMockAddRune(const dota::RuneInfoAbi* info) {
-    host::MockAddRune(info);
+FENTANYL_HOST_API void FentanylMockAddRune(const dota::RuneInfoAbi *info) {
+  host::MockAddRune(info);
 }
 
-FENTANYL_HOST_API void FentanylMockAddPhysicalItem(const dota::PhysicalItemInfoAbi* info) {
-    host::MockAddPhysicalItem(info);
+FENTANYL_HOST_API void
+FentanylMockAddPhysicalItem(const dota::PhysicalItemInfoAbi *info) {
+  host::MockAddPhysicalItem(info);
 }
 
-FENTANYL_HOST_API void FentanylMockAddThinker(const dota::ThinkerInfoAbi* info) {
-    host::MockAddThinker(info);
+FENTANYL_HOST_API void
+FentanylMockAddThinker(const dota::ThinkerInfoAbi *info) {
+  host::MockAddThinker(info);
 }
 
-FENTANYL_HOST_API void FentanylMockAddWard(const dota::WardInfoAbi* info) {
-    host::MockAddWard(info);
+FENTANYL_HOST_API void FentanylMockAddWard(const dota::WardInfoAbi *info) {
+  host::MockAddWard(info);
 }
 
-FENTANYL_HOST_API void FentanylMockAddTrackingProjectile(const dota::TrackingProjectileAbi* info) {
-    host::MockAddTrackingProjectile(info);
+FENTANYL_HOST_API void
+FentanylMockAddTrackingProjectile(const dota::TrackingProjectileAbi *info) {
+  host::MockAddTrackingProjectile(info);
 }
 
-FENTANYL_HOST_API void FentanylMockAddAttack(const dota::AttackEventAbi* info) {
-    host::MockAddAttack(info);
+FENTANYL_HOST_API void FentanylMockAddAttack(const dota::AttackEventAbi *info) {
+  host::MockAddAttack(info);
 }
 
-FENTANYL_HOST_API void FentanylMockSetPlayerEconomy(const dota::PlayerEconomyAbi* info) {
-    host::MockSetPlayerEconomy(info);
+FENTANYL_HOST_API void
+FentanylMockSetPlayerEconomy(const dota::PlayerEconomyAbi *info) {
+  host::MockSetPlayerEconomy(info);
 }
 
-FENTANYL_HOST_API void FentanylMockSetInput(dota::Vec2 screen_pos, dota::Vec3 world_pos, uint64_t under_cursor_raw,
+FENTANYL_HOST_API void FentanylMockSetInput(dota::Vec2 screen_pos,
+                                            dota::Vec3 world_pos,
+                                            uint64_t under_cursor_raw,
                                             uint32_t down_vk) {
-    host::MockSetInput(screen_pos, world_pos, under_cursor_raw, down_vk);
+  host::MockSetInput(screen_pos, world_pos, under_cursor_raw, down_vk);
 }
 
-FENTANYL_HOST_API void FentanylMockSetConVarFloat(uint32_t cvar_hash, float val) {
-    host::MockSetConVarFloat(cvar_hash, val);
+FENTANYL_HOST_API void FentanylMockSetConVarFloat(uint32_t cvar_hash,
+                                                  float val) {
+  host::MockSetConVarFloat(cvar_hash, val);
 }
 
-FENTANYL_HOST_API size_t FentanylMockPopOrders(dota::OrderEvent* out_orders, size_t max_count) {
-    return host::MockPopOrders(out_orders, max_count);
+FENTANYL_HOST_API size_t FentanylMockPopOrders(dota::OrderEvent *out_orders,
+                                               size_t max_count) {
+  return host::MockPopOrders(out_orders, max_count);
 }
 
-FENTANYL_HOST_API void FentanylMockUpdateUnit(uint64_t handle_raw, const dota::HeroInfo* info) {
-    host::MockUpdateUnit(handle_raw, info);
+FENTANYL_HOST_API void FentanylMockUpdateUnit(uint64_t handle_raw,
+                                              const dota::HeroInfo *info) {
+  host::MockUpdateUnit(handle_raw, info);
 }
 
-FENTANYL_HOST_API void FentanylMockSetActionCooldown(uint64_t action_raw, float cd_rem, float cd_max) {
-    host::MockSetActionCooldown(action_raw, cd_rem, cd_max);
+FENTANYL_HOST_API void
+FentanylMockSetActionCooldown(uint64_t action_raw, float cd_rem, float cd_max) {
+  host::MockSetActionCooldown(action_raw, cd_rem, cd_max);
 }
 
 } // extern "C"
 
-BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserved) {
-    if (ul_reason_for_call == DLL_PROCESS_ATTACH) {
-        DisableThreadLibraryCalls(hModule);
-        dota::detail::InitCompatHost(host_impl::GetHostApiTable());
-        dota::detail::InitControlledRuntimes(host_impl::GetHostApiTable());
-        host::GetSchemaBridge().Initialize();
-    } else if (ul_reason_for_call == DLL_PROCESS_DETACH) {
-        host::SetDllDetachState(true, lpReserved != nullptr);
-        host::GetModuleManager().UnloadAll();
-        host::GetEventBus().Clear();
-        host::GetSchemaBridge().Shutdown();
-    }
-    return TRUE;
+BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call,
+                      LPVOID lpReserved) {
+  if (ul_reason_for_call == DLL_PROCESS_ATTACH) {
+    DisableThreadLibraryCalls(hModule);
+    dota::detail::InitCompatHost(host_impl::GetHostApiTable());
+    dota::detail::InitControlledRuntimes(host_impl::GetHostApiTable());
+    host::GetSchemaBridge().Initialize();
+  } else if (ul_reason_for_call == DLL_PROCESS_DETACH) {
+    host::SetDllDetachState(true, lpReserved != nullptr);
+    host::GetModuleManager().UnloadAll();
+    host::GetEventBus().Clear();
+    host::GetSchemaBridge().Shutdown();
+  }
+  return TRUE;
 }

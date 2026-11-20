@@ -74,8 +74,9 @@ public:
       if (econ_.hero.IsValid() && owner_h == econ_.hero) {
         return buf[i];
       }
-      int32_t sole_ctrl =
-          c.ReadSchemaField<int32_t>(Hash("m_nSoleControllingPlayer"), -1);
+      int32_t sole_ctrl = c.ReadSchemaField<int32_t>(
+          schema::FieldTrait<schema::FieldId::m_nSoleControllingPlayer>::kHash,
+          -1);
       if (sole_ctrl == econ_.player_id) {
         return buf[i];
       }
@@ -109,7 +110,8 @@ public:
     CHero h = AssignedHero();
     if (!h || h.IsAlive())
       return Duration{0.0f};
-    float respawn_at = h.ReadSchemaField<float>(Hash("m_flRespawnTime"), 0.0f);
+    float respawn_at = h.ReadSchemaField<float>(
+        schema::FieldTrait<schema::FieldId::m_flRespawnTime>::kHash, 0.0f);
     if (respawn_at <= 0.0f)
       return Duration{0.0f};
     float now = (detail::g_Api && detail::g_Api->GameRules_GetGameTime)
@@ -165,6 +167,46 @@ public:
       return out;
     detail::g_Api->Player_GetNeutralInfo(econ_.player_id, &out);
     return out;
+  }
+
+  std::span<const ItemId> NeutralTrinkets() const noexcept {
+    DOTA_SCRATCH_TLS std::array<ItemId, 5> s_trinkets{};
+    static_assert(sizeof(ItemId) == sizeof(Hash32));
+    static_assert(alignof(ItemId) == alignof(Hash32));
+    PlayerNeutralInfoAbi info = NeutralInfo();
+    const ItemId *view =
+        reinterpret_cast<const ItemId *>(info.selected_trinkets.data());
+    for (size_t i = 0; i < s_trinkets.size(); ++i)
+      s_trinkets[i] = view[i];
+    return {s_trinkets.data(), s_trinkets.size()};
+  }
+
+  std::span<const ItemId> NeutralEnhancements() const noexcept {
+    DOTA_SCRATCH_TLS std::array<ItemId, 5> s_enhancements{};
+    static_assert(sizeof(ItemId) == sizeof(Hash32));
+    static_assert(alignof(ItemId) == alignof(Hash32));
+    PlayerNeutralInfoAbi info = NeutralInfo();
+    const ItemId *view =
+        reinterpret_cast<const ItemId *>(info.selected_enhancements.data());
+    for (size_t i = 0; i < s_enhancements.size(); ++i)
+      s_enhancements[i] = view[i];
+    return {s_enhancements.data(), s_enhancements.size()};
+  }
+
+  std::span<const ItemId> NeutralTierChoices() const noexcept {
+    DOTA_SCRATCH_TLS std::array<ItemId, 4> s_choices{};
+    static_assert(sizeof(ItemId) == sizeof(Hash32));
+    static_assert(alignof(ItemId) == alignof(Hash32));
+    PlayerNeutralInfoAbi info = NeutralInfo();
+    const ItemId *view =
+        reinterpret_cast<const ItemId *>(info.current_tier_choices.data());
+    for (size_t i = 0; i < s_choices.size(); ++i)
+      s_choices[i] = view[i];
+    return {s_choices.data(), s_choices.size()};
+  }
+
+  uint8_t HighestNeutralTier() const noexcept {
+    return NeutralInfo().highest_unlocked_tier;
   }
 
   std::span<const CNPC> SelectedUnits() const noexcept {
@@ -392,8 +434,8 @@ public:
     if (detail::g_Api->Courier_GetState) {
       return detail::g_Api->Courier_GetState(h_);
     }
-    return static_cast<Enum::CourierState>(
-        ReadSchemaField<int32_t>(Hash("m_nCourierState"), -1));
+    return static_cast<Enum::CourierState>(ReadSchemaField<int32_t>(
+        schema::FieldTrait<schema::FieldId::m_nCourierState>::kHash, -1));
   }
 
   bool IsFlying() const noexcept {
@@ -402,7 +444,8 @@ public:
     if (detail::g_Api->Courier_IsFlying) {
       return detail::g_Api->Courier_IsFlying(h_);
     }
-    return ReadSchemaField<bool>(Hash("m_bFlyingCourier"), false);
+    return ReadSchemaField<bool>(
+        schema::FieldTrait<schema::FieldId::m_bFlyingCourier>::kHash, false);
   }
 
   Duration RespawnRemaining() const noexcept {
@@ -412,7 +455,8 @@ public:
       float rem = detail::g_Api->Courier_GetRespawnTime(h_);
       return Duration{rem > 0.0f ? rem : 0.0f};
     }
-    float respawn_at = ReadSchemaField<float>(Hash("m_flRespawnTime"), 0.0f);
+    float respawn_at = ReadSchemaField<float>(
+        schema::FieldTrait<schema::FieldId::m_flRespawnTime>::kHash, 0.0f);
     if (respawn_at <= 0.0f)
       return Duration{0.0f};
     float now = detail::g_Api->GameRules_GetGameTime

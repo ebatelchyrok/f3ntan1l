@@ -606,6 +606,7 @@ public:
     return HasBehavior(Enum::AbilityBehavior::Item);
   }
   int32_t Level() const noexcept { return GetLevel(); }
+  bool IsLearned() const noexcept { return GetLevel() > 0; }
   int32_t GetLevel() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_DOTABaseAbility>())
@@ -1573,10 +1574,22 @@ public:
   return ReadSchemaField<T>(kFieldHash, Fallback);
 #endif
 
+#if defined(DOTA_BACKEND_DIRECT)
+#define DOTA_NPC_SCHEMA_READ_ID(T, MemberCall, Id, Fallback)                   \
+  if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())                                  \
+    return static_cast<T>(p->MemberCall);                                      \
+  static constexpr Hash32 kFieldHash = schema::FieldTrait<Id>::kHash;          \
+  return ReadSchemaField<T>(kFieldHash, Fallback);
+#else
+#define DOTA_NPC_SCHEMA_READ_ID(T, MemberCall, Id, Fallback)                   \
+  static constexpr Hash32 kFieldHash = schema::FieldTrait<Id>::kHash;          \
+  return ReadSchemaField<T>(kFieldHash, Fallback);
+#endif
+
   Enum::AttackCapability AttackCapability() const noexcept {
-    DOTA_NPC_SCHEMA_READ(Enum::AttackCapability, m_iAttackCapabilities(),
-                         "m_iAttackCapabilities",
-                         Enum::AttackCapability::Melee);
+    DOTA_NPC_SCHEMA_READ_ID(Enum::AttackCapability, m_iAttackCapabilities(),
+                            schema::FieldId::m_iAttackCapabilities,
+                            Enum::AttackCapability::Melee);
   }
   bool IsRanged() const noexcept {
     return AttackCapability() == Enum::AttackCapability::Ranged ||
@@ -1584,19 +1597,22 @@ public:
   }
   bool IsMelee() const noexcept { return !IsRanged(); }
   bool IsAncient() const noexcept {
-    DOTA_NPC_SCHEMA_READ(bool, m_bIsAncient(), "m_bIsAncient", false);
+    DOTA_NPC_SCHEMA_READ_ID(bool, m_bIsAncient(), schema::FieldId::m_bIsAncient,
+                            false);
   }
   bool IsNeutralCreep() const noexcept {
     if (GetTeamNum() == Enum::TeamNum::Neutral)
       return true;
-    DOTA_NPC_SCHEMA_READ(bool, m_bIsNeutralUnitType(), "m_bIsNeutralUnitType",
-                         false);
+    DOTA_NPC_SCHEMA_READ_ID(bool, m_bIsNeutralUnitType(),
+                            schema::FieldId::m_bIsNeutralUnitType, false);
   }
   bool IsSummoned() const noexcept {
-    DOTA_NPC_SCHEMA_READ(bool, m_bIsSummoned(), "m_bIsSummoned", false);
+    DOTA_NPC_SCHEMA_READ_ID(bool, m_bIsSummoned(),
+                            schema::FieldId::m_bIsSummoned, false);
   }
   bool IsBoss() const noexcept {
-    DOTA_NPC_SCHEMA_READ(bool, m_bIsBossCreature(), "m_bIsBossCreature", false);
+    DOTA_NPC_SCHEMA_READ_ID(bool, m_bIsBossCreature(),
+                            schema::FieldId::m_bIsBossCreature, false);
   }
   bool IsLaneCreep() const noexcept {
     if (IsNeutralCreep())
@@ -1612,7 +1628,8 @@ public:
   }
 
   Damage BaseAttackDamageMin() const noexcept {
-    static constexpr Hash32 kHash = Hash("m_iDamageMin");
+    static constexpr Hash32 kHash =
+        schema::FieldTrait<schema::FieldId::m_iDamageMin>::kHash;
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
       return Damage{static_cast<float>(p->m_iDamageMin())};
@@ -1620,7 +1637,8 @@ public:
     return Damage{static_cast<float>(ReadSchemaField<int32_t>(kHash, 0))};
   }
   Damage BaseAttackDamageMax() const noexcept {
-    static constexpr Hash32 kHash = Hash("m_iDamageMax");
+    static constexpr Hash32 kHash =
+        schema::FieldTrait<schema::FieldId::m_iDamageMax>::kHash;
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
       return Damage{static_cast<float>(p->m_iDamageMax())};
@@ -1628,7 +1646,8 @@ public:
     return Damage{static_cast<float>(ReadSchemaField<int32_t>(kHash, 0))};
   }
   Damage BonusAttackDamage() const noexcept {
-    static constexpr Hash32 kHash = Hash("m_iDamageBonus");
+    static constexpr Hash32 kHash =
+        schema::FieldTrait<schema::FieldId::m_iDamageBonus>::kHash;
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
       return Damage{static_cast<float>(p->m_iDamageBonus())};
@@ -1646,7 +1665,8 @@ public:
   }
   Duration BaseAttackTime() const noexcept {
     static constexpr float kDefaultBat = 1.7f;
-    static constexpr Hash32 kHash = Hash("m_flBaseAttackTime");
+    static constexpr Hash32 kHash =
+        schema::FieldTrait<schema::FieldId::m_flBaseAttackTime>::kHash;
     float bat = 0.0f;
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
@@ -1658,7 +1678,8 @@ public:
   }
   int32_t BaseAttackSpeed() const noexcept {
     static constexpr int32_t kDefaultBaseAttackSpeed = 100;
-    static constexpr Hash32 kHash = Hash("m_iBaseAttackSpeed");
+    static constexpr Hash32 kHash =
+        schema::FieldTrait<schema::FieldId::m_iBaseAttackSpeed>::kHash;
     int32_t bas = 0;
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
@@ -1681,7 +1702,8 @@ public:
   }
   float TurnRate() const noexcept {
     static constexpr float kDefaultTurnRate = 0.6f;
-    static constexpr Hash32 kHash = Hash("m_flTurnRate");
+    static constexpr Hash32 kHash =
+        schema::FieldTrait<schema::FieldId::m_flTurnRate>::kHash;
     float tr = ReadSchemaField<float>(kHash, 0.0f);
     if (tr > 0.0f)
       return tr;
@@ -1860,18 +1882,22 @@ public:
   }
   bool IsDenyable() const noexcept { return IsAlive() && HealthPct() < 0.5f; }
   int32_t GoldBountyMin() const noexcept {
-    DOTA_NPC_SCHEMA_READ(int32_t, m_iGoldBountyMin(), "m_iGoldBountyMin", 0);
+    DOTA_NPC_SCHEMA_READ_ID(int32_t, m_iGoldBountyMin(),
+                            schema::FieldId::m_iGoldBountyMin, 0);
   }
   int32_t GoldBountyMax() const noexcept {
-    DOTA_NPC_SCHEMA_READ(int32_t, m_iGoldBountyMax(), "m_iGoldBountyMax", 0);
+    DOTA_NPC_SCHEMA_READ_ID(int32_t, m_iGoldBountyMax(),
+                            schema::FieldId::m_iGoldBountyMax, 0);
   }
   int32_t GoldBountyAvg() const noexcept {
     return (GoldBountyMin() + GoldBountyMax()) / 2;
   }
   int32_t XPBounty() const noexcept {
-    DOTA_NPC_SCHEMA_READ(int32_t, m_iXPBounty(), "m_iXPBounty", 0);
+    DOTA_NPC_SCHEMA_READ_ID(int32_t, m_iXPBounty(),
+                            schema::FieldId::m_iXPBounty, 0);
   }
 #undef DOTA_NPC_SCHEMA_READ
+#undef DOTA_NPC_SCHEMA_READ_ID
 
   void Stop(bool queue = false) const noexcept {
     Stop(Enum::OrderPriority::Hold, queue);
@@ -2061,6 +2087,27 @@ public:
             detail::g_Api->Hero_TalentIsLearned)
                ? detail::g_Api->Hero_TalentIsLearned(h_, talent_idx)
                : false;
+  }
+  bool TalentIsLearned(AbilityId talent) const noexcept {
+    if (!h_.IsValid() || talent == AbilityId{})
+      return false;
+    if (CAbility ab = GetAbilityById(static_cast<Hash32>(talent)); ab) {
+      return ab.IsLearned();
+    }
+    std::span<const AbilityId> list = Talents();
+    for (size_t i = 0; i < list.size(); ++i) {
+      if (list[i] == talent)
+        return TalentIsLearned(static_cast<int32_t>(i));
+    }
+    return false;
+  }
+  void LearnTalent(AbilityId talent, bool queue = false) const noexcept {
+    if (!h_.IsValid() || talent == AbilityId{})
+      return;
+    CAbility ab = GetAbilityById(static_cast<Hash32>(talent));
+    if (!ab || ab.IsLearned())
+      return;
+    TrainAbility(ab, queue);
   }
 };
 

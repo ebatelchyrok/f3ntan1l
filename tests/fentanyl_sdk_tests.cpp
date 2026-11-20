@@ -814,7 +814,8 @@ bool RunSuite2(const HostBindings &host,
   {
     dota::kit::SpellList spells;
     spells.Add(abilities::LinaLagunaBlade::kId);
-    CHECK(spells.Contains(static_cast<Hash32>(abilities::LinaLagunaBlade::kId)));
+    CHECK(
+        spells.Contains(static_cast<Hash32>(abilities::LinaLagunaBlade::kId)));
     dota::kit::TargetQuery query;
     query.style = dota::kit::TargetStyle::Nearest;
     query.radius = 2000_u;
@@ -827,13 +828,13 @@ bool RunSuite2(const HostBindings &host,
     CHECK(db::IsNuke(abilities::LinaLagunaBlade::kId));
     CHECK(dota::kit::EnemiesAround(*lina, 2000_u) >= 1);
     CHECK(db::NeutralTier(ItemId::Blink) == 0);
-    Vector stand = dota::kit::StandPoint(*lina, picked, dota::kit::MoveStyle::Away, 0.5f);
+    Vector stand =
+        dota::kit::StandPoint(*lina, picked, dota::kit::MoveStyle::Away, 0.5f);
     CHECK(stand.length_2d_sqr() > 1.0f);
   }
   CHECK(laguna.DamageTypeOf() == Enum::DamageType::Magical);
   CHECK(laguna.AoeRadius() >= 0.0f);
-  CHECK(!laguna.WillKill(*lina, enemy_hero) ||
-        enemy_hero.GetHealth() <= 500);
+  CHECK(!laguna.WillKill(*lina, enemy_hero) || enemy_hero.GetHealth() <= 500);
   laguna.CastOn(enemy_hero);
 
   // Buffs (CModifier / buffs::BottleRegen)
@@ -3139,6 +3140,275 @@ bool RunSuite10(const HostBindings &host,
   return true;
 }
 
+struct Suite11Counts {
+  int frame = 0;
+  int killed = 0;
+  int key = 0;
+  int rosh = 0;
+  int tp_start = 0;
+  int tp_end = 0;
+  int gameend = 0;
+  int prep_orders = 0;
+  bool block_prep = false;
+  EntityKilledEventAbi last_killed{};
+  KeyEventAbi last_key{};
+  RoshanStatusAbi last_rosh{};
+  TeleportChangedAbi last_tp{};
+  PrepareOrderEvent last_prep{};
+};
+
+Enum::Flow Suite11OnFrame(void *ctx, const void *, size_t) {
+  static_cast<Suite11Counts *>(ctx)->frame++;
+  return Enum::Flow::Continue;
+}
+
+Enum::Flow Suite11OnKilled(void *ctx, const void *p, size_t n) {
+  auto *c = static_cast<Suite11Counts *>(ctx);
+  if (p && n >= sizeof(EntityKilledEventAbi)) {
+    c->last_killed = *static_cast<const EntityKilledEventAbi *>(p);
+    c->killed++;
+  }
+  return Enum::Flow::Continue;
+}
+
+Enum::Flow Suite11OnKey(void *ctx, const void *p, size_t n) {
+  auto *c = static_cast<Suite11Counts *>(ctx);
+  if (p && n >= sizeof(KeyEventAbi)) {
+    c->last_key = *static_cast<const KeyEventAbi *>(p);
+    c->key++;
+  }
+  return Enum::Flow::Continue;
+}
+
+Enum::Flow Suite11OnRosh(void *ctx, const void *p, size_t n) {
+  auto *c = static_cast<Suite11Counts *>(ctx);
+  if (p && n >= sizeof(RoshanStatusAbi)) {
+    c->last_rosh = *static_cast<const RoshanStatusAbi *>(p);
+    c->rosh++;
+  }
+  return Enum::Flow::Continue;
+}
+
+Enum::Flow Suite11OnTp(void *ctx, const void *p, size_t n) {
+  auto *c = static_cast<Suite11Counts *>(ctx);
+  if (p && n >= sizeof(TeleportChangedAbi)) {
+    c->last_tp = *static_cast<const TeleportChangedAbi *>(p);
+    if (c->last_tp.started)
+      c->tp_start++;
+    else
+      c->tp_end++;
+  }
+  return Enum::Flow::Continue;
+}
+
+Enum::Flow Suite11OnGameEnd(void *ctx, const void *, size_t) {
+  static_cast<Suite11Counts *>(ctx)->gameend++;
+  return Enum::Flow::Continue;
+}
+
+Enum::Flow Suite11OnPrep(void *ctx, const void *p, size_t n) {
+  auto *c = static_cast<Suite11Counts *>(ctx);
+  if (p && n >= sizeof(PrepareOrderEvent)) {
+    c->last_prep = *static_cast<const PrepareOrderEvent *>(p);
+    c->prep_orders++;
+    if (c->block_prep)
+      return Enum::Flow::Consume;
+  }
+  return Enum::Flow::Continue;
+}
+
+bool RunSuite11(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf(
+      "[Suite 11] Event/monitor layer: OnFrame/OnEntityKilled/OnKeyEvent, "
+      "Roshan/TP/GameEnd/PrepareOrders...\n");
+  host.MockReset();
+  Suite11Counts c{};
+
+  const uint64_t sub_frame =
+      api->Hook_Subscribe(Topic::OnFrame, Suite11OnFrame, &c, 0);
+  const uint64_t sub_killed =
+      api->Hook_Subscribe(Topic::OnEntityKilled, Suite11OnKilled, &c, 0);
+  const uint64_t sub_key =
+      api->Hook_Subscribe(Topic::OnKeyEvent, Suite11OnKey, &c, 0);
+  const uint64_t sub_rosh =
+      api->Hook_Subscribe(Topic::OnRoshanChanged, Suite11OnRosh, &c, 0);
+  const uint64_t sub_tp =
+      api->Hook_Subscribe(Topic::OnTeleportChanged, Suite11OnTp, &c, 0);
+  const uint64_t sub_end =
+      api->Hook_Subscribe(Topic::OnGameEnd, Suite11OnGameEnd, &c, 0);
+  const uint64_t sub_prep =
+      api->Hook_Subscribe(Topic::OnPrepareUnitOrders, Suite11OnPrep, &c, 0);
+  CHECK(sub_frame != 0 && sub_killed != 0 && sub_key != 0 && sub_rosh != 0 &&
+        sub_tp != 0 && sub_end != 0 && sub_prep != 0);
+
+  float t = 500.0f;
+  host.MockSetTime(t, t - 30.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo me_info{};
+  me_info.kind = EntityKind::Hero;
+  me_info.team = Team::Radiant;
+  me_info.is_alive = true;
+  me_info.is_dormant = false;
+  me_info.pos = {0.0f, 0.0f, 128.0f};
+  me_info.hp = 850.0f;
+  me_info.max_hp = 1000.0f;
+  me_info.mana = 600.0f;
+  me_info.max_mana = 700.0f;
+  const uint64_t me_raw = host.MockSpawnUnit(&me_info, "npc_dota_hero_lina",
+                                             "C_DOTA_BaseNPC_Hero", true);
+
+  HeroInfo enemy_info{};
+  enemy_info.kind = EntityKind::Hero;
+  enemy_info.team = Team::Dire;
+  enemy_info.is_alive = true;
+  enemy_info.is_dormant = false;
+  enemy_info.pos = {600.0f, 0.0f, 128.0f};
+  enemy_info.hp = 900.0f;
+  enemy_info.max_hp = 900.0f;
+  const uint64_t enemy_raw = host.MockSpawnUnit(
+      &enemy_info, "npc_dota_hero_axe", "C_DOTA_BaseNPC_Hero", false);
+
+  HeroInfo rosh_info{};
+  rosh_info.kind = EntityKind::Roshan;
+  rosh_info.team = Team::Neutral;
+  rosh_info.is_alive = true;
+  rosh_info.is_dormant = false;
+  rosh_info.pos = {-2200.0f, 1800.0f, 160.0f};
+  rosh_info.hp = 6000.0f;
+  rosh_info.max_hp = 12000.0f;
+  (void)host.MockSpawnUnit(&rosh_info, "npc_dota_roshan", "npc_dota_roshan",
+                           false);
+
+  host.Tick(1, 0.033f);
+  CHECK(c.frame == 1);
+  CHECK(c.rosh == 1);
+  CHECK(c.last_rosh.is_alive);
+  CHECK_NEAR(c.last_rosh.estimated_hp, 6000.0f, 1e-3f);
+  {
+    RoshanStatusAbi st{};
+    CHECK(api->Monitors_GetRoshanStatus(&st));
+    CHECK(st.is_alive);
+    CHECK_NEAR(st.estimated_hp, 6000.0f, 1e-3f);
+  }
+
+  // Teleport start -> started event + monitor entry; destroy buff -> ended.
+  const uint64_t tp_buff = host.MockAddBuff(me_raw, "modifier_teleporting",
+                                            3.0f, t + 3.0f, 1, false, 0, 0);
+  host.Tick(2, 0.033f);
+  CHECK(c.tp_start == 1);
+  CHECK(c.last_tp.started);
+  CHECK(c.last_tp.info.hero.raw == me_raw);
+  {
+    TeleportInfoAbi tp_raw[16]{};
+    CHECK(api->Monitors_GetActiveTeleports(tp_raw, 16) == 1);
+    CHECK(tp_raw[0].hero.raw == me_raw);
+  }
+  host.MockDestroyEntity(tp_buff);
+  host.Tick(3, 0.033f);
+  CHECK(c.tp_end == 1);
+  CHECK(!c.last_tp.started);
+  {
+    TeleportInfoAbi tp_raw[16]{};
+    CHECK(api->Monitors_GetActiveTeleports(tp_raw, 16) == 0);
+  }
+
+  // Neutral camps: two creeps inside fallback box 1 -> stacked.
+  HeroInfo nc{};
+  nc.kind = EntityKind::Creep;
+  nc.team = Team::Neutral;
+  nc.is_alive = true;
+  nc.is_dormant = false;
+  nc.pos = {3210.0f, -4490.0f, 128.0f};
+  nc.hp = 600.0f;
+  nc.max_hp = 600.0f;
+  (void)host.MockSpawnUnit(&nc, "npc_dota_neutral_kobold",
+                           "C_DOTA_BaseNPC_Creep_Neutral", false);
+  nc.pos = {3220.0f, -4480.0f, 128.0f};
+  (void)host.MockSpawnUnit(&nc, "npc_dota_neutral_kobold",
+                           "C_DOTA_BaseNPC_Creep_Neutral", false);
+  host.Tick(4, 0.033f);
+  {
+    CampInfoAbi camps[32]{};
+    const size_t n = api->Monitors_GetNeutralCamps(camps, 32);
+    CHECK(n >= 4);
+    bool stacked_seen = false;
+    for (size_t i = 0; i < n; ++i) {
+      if (camps[i].is_stacked)
+        stacked_seen = true;
+    }
+    CHECK(stacked_seen);
+  }
+
+  // EntityKilled with damage attribution.
+  EntityHurtEventAbi hurt{};
+  hurt.source = Handle{me_raw};
+  hurt.target = Handle{enemy_raw};
+  hurt.damage = 500.0f;
+  hurt.game_time = t;
+  api->Hook_Publish(Topic::OnEntityHurt, &hurt, sizeof(hurt));
+  HeroInfo dead = enemy_info;
+  dead.is_alive = false;
+  dead.hp = 0.0f;
+  host.MockUpdateUnit(enemy_raw, &dead);
+  const int killed_before = c.killed;
+  host.Tick(5, 0.033f);
+  CHECK(c.killed == killed_before + 1);
+  CHECK(c.last_killed.target.raw == enemy_raw);
+  CHECK(c.last_killed.source.raw == me_raw);
+
+  // KeyEvent via mock input.
+  host.MockSetInput({100.0f, 100.0f}, {0.0f, 0.0f, 128.0f}, 0,
+                    static_cast<uint32_t>(Enum::KeyCode::Q));
+  const int key_before = c.key;
+  host.Tick(6, 0.033f);
+  CHECK(c.key == key_before + 1);
+  CHECK(c.last_key.key == Enum::KeyCode::Q);
+  CHECK(c.last_key.event == Enum::KeyEvent::KeyDown);
+
+  // OnPrepareUnitOrders piggybacks Order_Submit: observed, then swallowed.
+  {
+    OrderEvent ord{};
+    ord.order = Enum::UnitOrder::MoveToPosition;
+    ord.issuer = Handle{me_raw};
+    ord.target_pos = {100.0f, 100.0f, 128.0f};
+    ord.is_from_script = true;
+    const int prep_before = c.prep_orders;
+    api->Order_Submit(ord, 0, 100);
+    CHECK(c.prep_orders == prep_before + 1);
+    CHECK(c.last_prep.order == Enum::UnitOrder::MoveToPosition);
+    CHECK(c.last_prep.npc.Id().raw == me_raw);
+    OrderEvent drain[8]{};
+    CHECK(host.MockPopOrders(drain, 8) == 1);
+    c.block_prep = true;
+    api->Order_Submit(ord, 0, 100);
+    CHECK(c.prep_orders == prep_before + 2);
+    CHECK(host.MockPopOrders(drain, 8) == 0);
+    c.block_prep = false;
+  }
+
+  // GameEnd fires once on PostGame entry.
+  host.MockSetTime(t + 60.0f, t + 30.0f,
+                   static_cast<int32_t>(Enum::GameState::PostGame), true);
+  host.Tick(7, 0.033f);
+  CHECK(c.gameend == 1);
+  host.Tick(8, 0.033f);
+  CHECK(c.gameend == 1);
+  CHECK(c.frame == 8);
+
+  api->Hook_Unsubscribe(sub_frame);
+  api->Hook_Unsubscribe(sub_killed);
+  api->Hook_Unsubscribe(sub_key);
+  api->Hook_Unsubscribe(sub_rosh);
+  api->Hook_Unsubscribe(sub_tp);
+  api->Hook_Unsubscribe(sub_end);
+  api->Hook_Unsubscribe(sub_prep);
+
+  std::printf("[Suite 11] PASSED\n");
+  return true;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -3185,6 +3455,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite8(host, api);
   ok = ok && RunSuite9(host, api);
   ok = ok && RunSuite10(host, api);
+  ok = ok && RunSuite11(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

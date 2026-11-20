@@ -274,7 +274,9 @@ public:
       : data_(abi) {}
 
   constexpr uint32_t Id() const noexcept { return data_.id; }
-  constexpr uint8_t Tier() const noexcept { return data_.tier; }
+  constexpr Enum::CampTier Tier() const noexcept {
+    return static_cast<Enum::CampTier>(data_.tier);
+  }
   constexpr Vector Center() const noexcept { return data_.center; }
   constexpr Vector BoxMin() const noexcept { return data_.box_min; }
   constexpr Vector BoxMax() const noexcept { return data_.box_max; }
