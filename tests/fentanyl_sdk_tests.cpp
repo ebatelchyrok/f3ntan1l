@@ -6337,7 +6337,8 @@ bool RunSuite25(const HostBindings &host,
     CHECK(laguna.CheckCast(lina, axe) == CastError::Ready);
   }
 
-  // CItem: localized name/description + cost; IconId has no ABI source.
+  // CItem: localized name/description + cost; IconId from the generated
+  // loc table (FNV-1a of the normalized panorama icon path).
   {
     auto nm = blink.Name();
     CHECK(nm.HasValue());
@@ -6346,9 +6347,13 @@ bool RunSuite25(const HostBindings &host,
     auto ds = blink.Description();
     CHECK(ds.HasValue());
     CHECK(ContainsCi(*ds, "blink"));
-    CHECK(!blink.IconId().HasValue());
+    auto ic = blink.IconId();
+    CHECK(ic.HasValue());
+    CHECK(*ic != 0u);
+    CHECK(*ic == loc::IconPathHash(ItemId::Blink));
     CHECK(!CItem{}.Name().HasValue());
     CHECK(!CItem{}.Description().HasValue());
+    CHECK(!CItem{}.IconId().HasValue());
   }
 
   // DamageInstance: ability-backed delegates to EvalDamage; raw path uses
@@ -6426,6 +6431,151 @@ bool RunSuite25(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE 29: Generated loc tokens + icons
+// ==================== Table-driven Name()/Description() for
+// CAbility/CHero/CItem (Name/Description via dota::loc::FindByKind +
+// Localizer_FindToken, internal-name fallback) and CItem::IconId() (FNV-1a
+// icon-path hash; paths stay host-only).
+bool RunSuite29(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf(
+      "[Suite 29] Generated loc tokens (Name/Description) + IconId...\n");
+  (void)api;
+  host.MockReset();
+  const float game_time = 600.0f;
+  const float dota_time = 570.0f;
+  host.MockSetTime(game_time, dota_time,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo lina_info{};
+  lina_info.kind = EntityKind::Hero;
+  lina_info.team = Team::Radiant;
+  lina_info.is_alive = true;
+  lina_info.is_dormant = false;
+  lina_info.pos = {0.0f, 0.0f, 128.0f};
+  lina_info.hp = 1000.0f;
+  lina_info.max_hp = 1000.0f;
+  lina_info.mana = 600.0f;
+  lina_info.max_mana = 700.0f;
+  lina_info.move_speed = 300.0f;
+  lina_info.attack_range = 670;
+  lina_info.level = 6;
+  const uint64_t lina_raw = host.MockSpawnUnit(&lina_info, "npc_dota_hero_lina",
+                                               "C_DOTA_BaseNPC_Hero", true);
+  CHero lina(Handle{lina_raw});
+
+  ActionInfo blink_info{};
+  blink_info.slot = 0;
+  blink_info.level = 1;
+  blink_info.is_learned = true;
+  blink_info.is_ready = true;
+  blink_info.mana_cost = 0.0f;
+  blink_info.cast_range = 1200.0f;
+  blink_info.behavior =
+      Enum::AbilityBehavior::Item | Enum::AbilityBehavior::Point;
+  const uint64_t blink_raw =
+      host.MockAddAction(lina_raw, &blink_info, "item_blink", 0, 2250);
+  CItem blink(Handle{blink_raw});
+
+  HeroInfo lion_info{};
+  lion_info.kind = EntityKind::Hero;
+  lion_info.team = Team::Dire;
+  lion_info.is_alive = true;
+  lion_info.is_dormant = false;
+  lion_info.pos = {420.0f, 0.0f, 128.0f};
+  lion_info.hp = 700.0f;
+  lion_info.max_hp = 1000.0f;
+  lion_info.move_speed = 310.0f;
+  lion_info.attack_range = 150;
+  lion_info.level = 6;
+  const uint64_t lion_raw = host.MockSpawnUnit(&lion_info, "npc_dota_hero_lion",
+                                               "C_DOTA_BaseNPC_Hero", false);
+  ActionInfo finger_info{};
+  finger_info.slot = 3;
+  finger_info.level = 1;
+  finger_info.is_learned = true;
+  finger_info.is_ready = true;
+  finger_info.mana_cost = 200.0f;
+  finger_info.cast_range = 900.0f;
+  finger_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  const uint64_t finger_raw =
+      host.MockAddAction(lion_raw, &finger_info, "lion_finger_of_death", 0, 0);
+  CAbility finger(Handle{finger_raw});
+
+  // Internal-hash mapping: table token ids match the VPK token hashes.
+  CHECK(loc::FindByKind(loc::Kind::Name, Hash("item_blink")) ==
+        Hash("DOTA_Tooltip_Ability_item_blink"));
+  CHECK(loc::FindByKind(loc::Kind::Description, Hash("item_blink")) ==
+        Hash("DOTA_Tooltip_ability_item_blink_Description"));
+  CHECK(loc::FindByKind(loc::Kind::Name, Hash("lion_finger_of_death")) ==
+        Hash("DOTA_Tooltip_ability_lion_finger_of_death"));
+  CHECK(loc::FindByKind(loc::Kind::Name, Hash("npc_dota_hero_lina")) ==
+        Hash("npc_dota_hero_lina:n"));
+  CHECK(loc::FindByKind(loc::Kind::Description, Hash("npc_dota_hero_lina")) ==
+        Hash("npc_dota_hero_lina_hype"));
+
+  // Known item: Blink Dagger name + description.
+  {
+    auto nm = blink.Name();
+    CHECK(nm.HasValue());
+    CHECK(ContainsCi(*nm, "Blink Dagger"));
+    auto ds = blink.Description();
+    CHECK(ds.HasValue());
+    CHECK(ContainsCi(*ds, "Blink"));
+  }
+
+  // Known hero: Lina name + bio.
+  {
+    auto nm = lina.Name();
+    CHECK(nm.HasValue());
+    CHECK(ContainsCi(*nm, "Lina"));
+    auto ds = lina.Description();
+    CHECK(ds.HasValue());
+    CHECK(ContainsCi(*ds, "Lina"));
+  }
+
+  // Known ability: Lion Finger of Death name + description.
+  {
+    auto nm = finger.Name();
+    CHECK(nm.HasValue());
+    CHECK(ContainsCi(*nm, "Finger of Death"));
+    auto ds = finger.Description();
+    CHECK(ds.HasValue());
+    CHECK(ContainsCi(*ds, "massive damage"));
+  }
+
+  // Icons: non-zero hashes from the generated table; SDK exposes hashes only.
+  {
+    auto icon = blink.IconId();
+    CHECK(icon.HasValue());
+    CHECK(*icon != 0u);
+    CHECK(loc::IconPathHash(ItemId::Blink) == *icon);
+    CHECK(loc::IconPathHash(HeroId::Lina) != 0u);
+    CHECK(loc::IconPathHash(AbilityId::LionFingerOfDeath) != 0u);
+    CHECK(loc::FindByKind(loc::Kind::Icon, Hash("item_blink")) == *icon);
+  }
+
+  // Missing tokens: None / 0, fallbacks stay internal.
+  {
+    CHECK(loc::FindByKind(loc::Kind::Name, 0xDEADBEEFu) == 0u);
+    CHECK(loc::FindByKind(loc::Kind::Description, 0xDEADBEEFu) == 0u);
+    CHECK(loc::FindByKind(loc::Kind::Icon, 0xDEADBEEFu) == 0u);
+    CHECK(!loc::Name(loc::Kind::Name, 0xDEADBEEFu).HasValue());
+    CHECK(!loc::Name(loc::Kind::Description, 0xDEADBEEFu).HasValue());
+    CHECK(loc::IconPathHash(static_cast<ItemId>(0xDEADBEEFu)) == 0u);
+    CHECK(!CItem{}.Name().HasValue());
+    CHECK(!CItem{}.Description().HasValue());
+    CHECK(!CItem{}.IconId().HasValue());
+    CHECK(!CAbility{}.Name().HasValue());
+    CHECK(!CAbility{}.Description().HasValue());
+    CHECK(!CHero{}.Name().HasValue());
+    CHECK(!CHero{}.Description().HasValue());
+  }
+
+  std::printf("[Suite 29] PASSED\n");
+  return true;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -6486,6 +6636,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite22(host, api);
   ok = ok && RunSuite24(host, api);
   ok = ok && RunSuite25(host, api);
+  ok = ok && RunSuite29(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

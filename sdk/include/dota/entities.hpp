@@ -9,6 +9,13 @@
 #include "dota/units.hpp"
 #include "fn/core_stl.hpp"
 
+#if __has_include("dota/generated/loc_tokens.gen.hpp")
+#include "dota/generated/loc_tokens.gen.hpp"
+#define FENTANYL_HAS_LOC_TOKENS 1
+#else
+#define FENTANYL_HAS_LOC_TOKENS 0
+#endif
+
 #if defined(DOTA_BACKEND_DIRECT)
 #include "internal-sdk/client/structs/CDOTA_Buff.hpp"
 #include "internal-sdk/client/structs/CGameSceneNode.hpp"
@@ -552,6 +559,75 @@ public:
   inline CNPC GetParent() const noexcept;
 };
 
+namespace detail {
+// Runtime fallback for tooltip descriptions when the generated loc token
+// table has no entry (e.g. newer VPK than codegen): resolves
+// "<prefix><internal>_Description" through Localizer_FindToken, filtering
+// the host "#token_0x..." missing-entry placeholder. CRT-free, no allocs
+// beyond a bounded stack buffer.
+inline fn::Option<std::string_view>
+TryDescriptionToken(std::string_view internal, std::string_view prefix_a,
+                    std::string_view prefix_b) noexcept {
+  if (internal.empty() || internal.size() > 96 || !g_Api ||
+      !g_Api->Localizer_FindToken)
+    return {};
+  char buf[160]{};
+  size_t len = 0;
+  auto append = [&](std::string_view s) noexcept {
+    if (s.size() > sizeof(buf) - len)
+      return false;
+    for (size_t i = 0; i < s.size(); ++i)
+      buf[len++] = s[i];
+    return true;
+  };
+  for (int pass = 0; pass < 2; ++pass) {
+    len = 0;
+    if (!append(pass == 0 ? prefix_a : prefix_b))
+      continue;
+    if (!append(internal))
+      continue;
+    if (!append("_Description"))
+      continue;
+    buf[len] = '\0';
+    std::string_view loc =
+        g_Api->Localizer_FindToken(Hash(std::string_view(buf, len)));
+    if (loc.empty())
+      continue;
+    constexpr std::string_view kMissing = "#token_0x";
+    if (loc.size() >= kMissing.size() &&
+        loc.substr(0, kMissing.size()) == kMissing)
+      continue;
+    return loc;
+  }
+  return {};
+}
+} // namespace detail
+
+#if FENTANYL_HAS_LOC_TOKENS
+namespace loc {
+// Table-driven token lookup: (Kind, internal_hash) -> host loc string.
+// Returns None when the table has no entry, the API is unavailable, or the
+// host only has its "#token_0x..." missing-entry placeholder. The internal
+// fallback (e.g. GetName()/GetUnitName()) stays with the caller, which owns
+// the entity string.
+inline fn::Option<std::string_view> Name(Kind kind,
+                                         Hash32 internal_hash) noexcept {
+  if (internal_hash == 0u)
+    return {};
+  const TokenId tok = FindByKind(kind, internal_hash);
+  if (tok == 0u || !detail::g_Api || !detail::g_Api->Localizer_FindToken)
+    return {};
+  const std::string_view s = detail::g_Api->Localizer_FindToken(tok);
+  if (s.empty())
+    return {};
+  constexpr std::string_view kMissing = "#token_0x";
+  if (s.size() >= kMissing.size() && s.substr(0, kMissing.size()) == kMissing)
+    return {};
+  return s;
+}
+} // namespace loc
+#endif
+
 class CAbility : public CEntity {
   static constexpr uint32_t kDefaultOrderTtlMs = 250u;
 
@@ -615,6 +691,40 @@ public:
   std::string_view GetName() const noexcept {
     return detail::g_Api ? detail::g_Api->Ability_GetName(h_)
                          : std::string_view{};
+  }
+  // Localized display name via the generated loc token table
+  // (dota::loc::FindByKind), falling back to Localizer_FindAbilityName and
+  // finally the internal name (e.g. "lina_laguna_blade"). None when the
+  // handle is invalid or no source has a name.
+  fn::Option<std::string_view> Name() const noexcept {
+    if (!h_.IsValid())
+      return {};
+#if FENTANYL_HAS_LOC_TOKENS
+    if (auto s = loc::Name(loc::Kind::Name, NameHash()); s.HasValue())
+      return s;
+#endif
+    if (detail::g_Api && detail::g_Api->Localizer_FindAbilityName) {
+      std::string_view s = detail::g_Api->Localizer_FindAbilityName(NameHash());
+      if (!s.empty())
+        return s;
+    }
+    std::string_view internal = GetName();
+    if (!internal.empty())
+      return internal;
+    return {};
+  }
+  // Localized tooltip description via the generated loc token table
+  // ("..._Description" token; falls back to runtime token construction for
+  // VPKs newer than codegen). None when neither resolves.
+  fn::Option<std::string_view> Description() const noexcept {
+    if (!h_.IsValid())
+      return {};
+#if FENTANYL_HAS_LOC_TOKENS
+    if (auto s = loc::Name(loc::Kind::Description, NameHash()); s.HasValue())
+      return s;
+#endif
+    return detail::TryDescriptionToken(GetName(), "DOTA_Tooltip_ability_",
+                                       "DOTA_Tooltip_Ability_");
   }
   Enum::AbilityBehavior Behavior() const noexcept {
     if (!h_.IsValid() || !detail::g_Api)
@@ -1027,12 +1137,17 @@ public:
   // ---- Human-friendly shop/localization aliases (no new ABI) ----
   // One-call alias of ItemCost() for symmetry with CAbility::Cost().
   Gold Cost() const noexcept { return ItemCost(); }
-  // Localized display name (Localizer_FindItemName), falling back to the
-  // internal name (e.g. "item_blink"). None when the handle is invalid or
-  // neither source has a name.
+  // Localized display name via the generated loc token table, falling back
+  // to Localizer_FindItemName and finally the internal name
+  // (e.g. "item_blink"). None when the handle is invalid or neither source
+  // has a name.
   fn::Option<std::string_view> Name() const noexcept {
     if (!h_.IsValid())
       return {};
+#if FENTANYL_HAS_LOC_TOKENS
+    if (auto s = loc::Name(loc::Kind::Name, NameHash()); s.HasValue())
+      return s;
+#endif
     if (detail::g_Api && detail::g_Api->Localizer_FindItemName) {
       std::string_view loc = detail::g_Api->Localizer_FindItemName(NameHash());
       if (!loc.empty())
@@ -1043,56 +1158,35 @@ public:
       return internal;
     return {};
   }
-  // Localized tooltip description via the conventional
-  // "DOTA_Tooltip_ability_<internal>_Description" token (verified against the
-  // shipped VPK table for items, e.g. item_blink -> 0x7cbb2620; capitalized
-  // "DOTA_Tooltip_Ability_..." tried as a second prefix). None when neither
-  // token resolves or the host only has a "#token_0x..." missing-entry
-  // placeholder.
+  // Localized tooltip description via the generated loc token table
+  // ("DOTA_Tooltip_ability_<internal>_Description", capitalized
+  // "DOTA_Tooltip_Ability_..." tried as a second prefix in the fallback).
+  // None when neither token resolves or the host only has a "#token_0x..."
+  // missing-entry placeholder.
   fn::Option<std::string_view> Description() const noexcept {
-    if (!h_.IsValid() || !detail::g_Api || !detail::g_Api->Localizer_FindToken)
+    if (!h_.IsValid())
       return {};
-    std::string_view internal = GetName();
-    if (internal.empty() || internal.size() > 96)
-      return {};
-    char buf[160]{};
-    size_t len = 0;
-    auto append = [&](std::string_view s) noexcept {
-      if (s.size() > sizeof(buf) - len)
-        return false;
-      for (size_t i = 0; i < s.size(); ++i)
-        buf[len++] = s[i];
-      return true;
-    };
-    auto try_token =
-        [&](std::string_view prefix) noexcept -> fn::Option<std::string_view> {
-      len = 0;
-      if (!append(prefix))
-        return {};
-      if (!append(internal))
-        return {};
-      if (!append("_Description"))
-        return {};
-      buf[len] = '\0';
-      std::string_view loc =
-          detail::g_Api->Localizer_FindToken(Hash(std::string_view(buf, len)));
-      if (loc.empty())
-        return {};
-      // Host placeholder for "no entry" (mock + live share the helper).
-      constexpr std::string_view kMissing = "#token_0x";
-      if (loc.size() >= kMissing.size() &&
-          loc.substr(0, kMissing.size()) == kMissing)
-        return {};
-      return loc;
-    };
-    if (auto d = try_token("DOTA_Tooltip_ability_"); d.HasValue())
-      return d;
-    return try_token("DOTA_Tooltip_Ability_");
+#if FENTANYL_HAS_LOC_TOKENS
+    if (auto s = loc::Name(loc::Kind::Description, NameHash()); s.HasValue())
+      return s;
+#endif
+    return detail::TryDescriptionToken(GetName(), "DOTA_Tooltip_ability_",
+                                       "DOTA_Tooltip_Ability_");
   }
-  // UNVERIFIED: no ABI source exposes icon-atlas ids, so this always
-  // returns None. Kept as a typed placeholder so call sites do not invent
-  // their own icon-id plumbing.
-  fn::Option<Hash32> IconId() const noexcept { return {}; }
+  // Icon identity: FNV-1a 32 of the normalized panorama/script icon path
+  // (dota::loc::IconPathHash); the host resolves it to a path string via
+  // host::loc::FindIcon. No texture manager involved. None when the
+  // generated table has no icon for this item.
+  fn::Option<Hash32> IconId() const noexcept {
+    if (!h_.IsValid())
+      return {};
+#if FENTANYL_HAS_LOC_TOKENS
+    const uint32_t h = loc::IconPathHash(static_cast<ItemId>(NameHash()));
+    if (h != 0u)
+      return h;
+#endif
+    return {};
+  }
   void Sell() const noexcept {
     SubmitItemOrder(OrderType::SellItem, {}, {}, false, 0);
   }
@@ -2212,6 +2306,39 @@ public:
   // Selectable facets declared for this hero (name only).
   std::span<const db::HeroFacetSpec> Facets() const noexcept {
     return db::FacetsFor(static_cast<HeroId>(NameHash()));
+  }
+  // Localized display name via the generated loc token table
+  // ("npc_dota_hero_<name>:n"), falling back to Localizer_FindNpcName and
+  // finally the internal unit name (e.g. "npc_dota_hero_lina"). Hides
+  // CEntity::Name (which returns the internal string_view); use
+  // GetUnitName() for the internal name.
+  fn::Option<std::string_view> Name() const noexcept {
+    if (!Id().IsValid())
+      return {};
+#if FENTANYL_HAS_LOC_TOKENS
+    if (auto s = loc::Name(loc::Kind::Name, NameHash()); s.HasValue())
+      return s;
+#endif
+    if (detail::g_Api && detail::g_Api->Localizer_FindNpcName) {
+      std::string_view s = detail::g_Api->Localizer_FindNpcName(NameHash());
+      if (!s.empty())
+        return s;
+    }
+    std::string_view internal = GetUnitName();
+    if (!internal.empty())
+      return internal;
+    return {};
+  }
+  // Localized hero bio ("<internal>_hype" token). None when the handle is
+  // invalid or the table/API has no entry.
+  fn::Option<std::string_view> Description() const noexcept {
+    if (!Id().IsValid())
+      return {};
+#if FENTANYL_HAS_LOC_TOKENS
+    if (auto s = loc::Name(loc::Kind::Description, NameHash()); s.HasValue())
+      return s;
+#endif
+    return {};
   }
   int32_t PlayerID() const noexcept {
     return detail::g_Api ? detail::g_Api->Hero_GetPlayerID(h_) : -1;
