@@ -1,6 +1,7 @@
 #include "builtin/registry.hpp"
 #include "host_core.hpp"
 
+#include <cstdio>
 #include <cstring>
 
 extern "C" {
@@ -292,7 +293,20 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call,
     dota::detail::InitCompatHost(host_impl::GetHostApiTable());
     dota::detail::InitControlledRuntimes(host_impl::GetHostApiTable());
     host::GetSchemaBridge().Initialize();
-    host::builtin::InitializeAll();
+    // Builtins are compiled-in and non-fatal: report a declined module to the
+    // debugger and keep the host running. Failed builtins stay inactive and
+    // receive no later lifecycle calls.
+    if (!host::builtin::InitializeAll()) {
+      const host::builtin::RegistryStats stats =
+          host::builtin::GetRegistryStats();
+      char msg[160]{};
+      std::snprintf(msg, sizeof(msg),
+                    "[Fentanyl] builtin: %u of %u module(s) failed to "
+                    "initialize; they stay inactive\n",
+                    static_cast<unsigned>(stats.init_failed),
+                    static_cast<unsigned>(stats.registered));
+      OutputDebugStringA(msg);
+    }
   } else if (ul_reason_for_call == DLL_PROCESS_DETACH) {
     host::builtin::ShutdownAll();
     host::ImGui_UninstallHooks();

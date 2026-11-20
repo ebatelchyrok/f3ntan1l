@@ -385,7 +385,44 @@ bool OnLoad() { state->counter++; return true; }
 Hot reload: `FentanylSetHotReload(true)`, `FentanylPollHotReload()`, `FentanylReloadPlugin(path)`.
 При изменении `.obj`/`.coff` host делает unload → cleanup → load → OnLoad, сохраняя `HotState`/Config.
 
-## 12. Диагностика и проверка
+## 12. Встроенные модули хоста (built-in)
+
+Помимо плагинов у хоста есть **встроенные модули** — обычный исходник, слинкованный в
+`fentanyl_host.dll` (`host/src/builtin/*.cpp`). Это не плагин и не COFF: нет PE-образа,
+нет `LoadLibrary`, нет регистрации и нет hot reload — состав фиксирован на этапе
+компиляции в `host/src/builtin/registry.hpp` (`kDescriptors`).
+
+Добавление модуля: новый `.cpp` с четырьмя точками входа (`init/tick/draw/unload`, все
+`noexcept`) и одна строка в `kDescriptors`. Порядок строк — порядок tick/draw, выгрузка
+идёт в обратном порядке. Функции берутся по адресу на этапе линковки, имена служат
+только для диагностики.
+
+Жизненный цикл (вызывает `host/src/dllmain.cpp`):
+
+| Точка | Момент |
+|---|---|
+| `InitializeAll` | `DLL_PROCESS_ATTACH`, до первого тика; под loader lock |
+| `TickAll` | каждый игровой тик, после `SchemaBridge::BeginTick` |
+| `DrawAll` | каждый кадр, после публикации `OnDraw` (рисует поверх плагинов) |
+| `ShutdownAll` | `FentanylShutdownHost()` и `DLL_PROCESS_DETACH`; идемпотентно |
+
+Ограничения для кода builtin:
+
+- `init` не грузит модули, не создаёт потоки и не блокируется; вернув `false`, модуль
+  остаётся неактивным и больше не получает tick/draw/unload.
+- Ни один колбэк (`init/tick/draw/unload`) не вызывает API реестра
+  (`InitializeAll/TickAll/DrawAll/ShutdownAll/IsInitialized/GetRegistryStats`):
+  диспетчеризация держит нерекурсивный мьютекс, повторный захват — дедлок.
+- Ошибка инициализации не фатальна: хост пишет диагностику в `OutputDebugStringA` и
+  продолжает работу, а отказавший модуль просто остаётся неактивным.
+- Attach/detach идут под loader lock: не вызывайте `LoadLibrary` и другие ожидания
+  loader lock из колбэков; detach-путь `ShutdownAll` — best-effort и не должен ждать
+  другой поток, который уже держит мьютекс реестра.
+
+Встроенные модули не видны плагинам, не участвуют в COFF-аудите и квотах — это
+внутренний механизм хоста, а не публичный ABI.
+
+## 13. Диагностика и проверка
 
 - `Log::Info/Warn/Error` (host-only строки в лог).
 - `Recorder_Log`/`Recorder_GetRecent` — flight recorder.
@@ -394,7 +431,7 @@ Hot reload: `FentanylSetHotReload(true)`, `FentanylPollHotReload()`, `FentanylRe
 - `python .agents/skills/fentanyl-sdk-engineering/scripts/verify_sdk_production.py`.
 - `just schema-check`, `just patterns-check`, `just codegen-baseline`.
 
-## 13. Анти-паттерны
+## 14. Анти-паттерны
 
 1. **Не** хардкодьте RVA/смещения/имена полей — только `schema::FieldId`, `Schema_ReadField`, `Hash`.
 2. **Не** тащите `std::`-контейнеры в COFF; используйте `fn::`.
@@ -404,7 +441,7 @@ Hot reload: `FentanylSetHotReload(true)`, `FentanylPollHotReload()`, `FentanylRe
 6. **Не** используйте `thread_local` в COFF/плагинах.
 7. **Не** полагайтесь на live DXGI/ConVar/`.vents_c` данные без проверки: часть помечена UNVERIFIED/BLOCKED.
 
-## 14. Шпаргалка
+## 15. Шпаргалка
 
 | Задача | API |
 |---|---|
@@ -431,7 +468,7 @@ Hot reload: `FentanylSetHotReload(true)`, `FentanylPollHotReload()`, `FentanylRe
 | параллельно | `fn::par::par_for/par_reduce/par_find` |
 | hot reload | `fn::HotState<T>`, `FentanylSetHotReload` |
 
-## 15. Ограничения (важно)
+## 16. Ограничения (важно)
 
 - **Live DX11 Present/WndProc** и реальный ввод/device-loss не проверялись в CI (headless).
 - **Engine-backed ConVar** (`ICvar`) — нет паттернов/layout; read-only registry/override, live значения — fallback.

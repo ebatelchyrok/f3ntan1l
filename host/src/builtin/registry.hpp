@@ -13,12 +13,25 @@
 //
 // Lifecycle contract (all calls are made by host/src/dllmain.cpp):
 //   * InitializeAll - once on DLL_PROCESS_ATTACH, under the loader lock.
-//     Init must not load modules, create threads or block. It must also not
-//     call back into this registry.
+//     Init must not load modules, create threads or block.
 //   * TickAll       - per game tick, after the schema bridge began the tick.
 //   * DrawAll       - per rendered frame, after OnDraw was published.
 //   * ShutdownAll   - on host shutdown and DLL_PROCESS_DETACH. Idempotent;
 //     builtins are unloaded in reverse table order.
+//
+// All dispatch is serialized by one non-recursive mutex that stays held while
+// a descriptor callback runs. Consequently every callback (init, tick, draw
+// and unload) must not call back into this registry - InitializeAll, TickAll,
+// DrawAll, ShutdownAll, IsInitialized or GetRegistryStats: locking a
+// non-recursive mutex twice deadlocks the calling thread.
+//
+// DllMain caveat: attach and detach run under the loader lock. If another
+// thread already holds the registry mutex (for example it is inside TickAll)
+// and that thread is itself blocked on the loader lock, ShutdownAll on
+// DLL_PROCESS_DETACH blocks until the process dies. Keep builtin callbacks
+// free of LoadLibrary and any other loader-lock wait, and treat detach
+// shutdown as best-effort: the host also calls ShutdownAll from
+// FentanylShutdownHost(), before the module is unmapped.
 namespace host::builtin {
 
 // Builtin entry points. `init` returns false when the builtin declined to

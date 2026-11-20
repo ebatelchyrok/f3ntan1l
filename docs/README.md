@@ -1,6 +1,6 @@
 # Fentanyl SDK — документация
 
-- [Руководство автора плагинов](plugin-authoring.md) — модель мира, lifecycle, API, COFF, hot reload, UI, async.
+- [Руководство автора плагинов](plugin-authoring.md) — модель мира, lifecycle, API, COFF, hot reload, UI, async, встроенные модули хоста.
 - [Кулинарная книга](cookbook.md) — готовые рецепты: ластхит, комбо, эвейд, руны, варды, покупки, UI, события.
 - `script.hpp` — краткая карта API (внутри `sdk/include/dota/script.hpp`).
 - `just docs` / `just docs-full` — Doxygen-справочник по заголовкам.

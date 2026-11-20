@@ -6,8 +6,10 @@ namespace host::builtin {
 namespace {
 
 // Lifecycle dispatch is main-thread driven, but detach can arrive on another
-// thread, so the state is mutex-guarded. Descriptor callbacks must not call
-// back into the registry (they run while the lock is held).
+// thread, so the state is mutex-guarded. The mutex is deliberately
+// non-recursive: callbacks run while it is held and must not call back into
+// the registry, otherwise the calling thread deadlocks on itself. See the
+// loader-lock caveat in registry.hpp for the DllMain detach path.
 struct State {
   std::mutex mtx;
   bool initialized = false;
@@ -78,6 +80,8 @@ void DrawAll() noexcept {
 }
 
 void ShutdownAll() noexcept {
+  // Also reached from DllMain(DLL_PROCESS_DETACH); the lock must be taken
+  // here, so see the loader-lock caveat in registry.hpp.
   State &state = GetState();
   std::lock_guard<std::mutex> lock(state.mtx);
   if (!state.initialized)
