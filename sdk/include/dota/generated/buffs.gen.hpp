@@ -188,7 +188,11 @@ struct Modifier_AbyssalUnderlordUnderlingSpawnThinker : CModifier {
     static constexpr BuffId kId = BuffId::Modifier_AbyssalUnderlordUnderlingSpawnThinker;
     bool SpawnsStarted() const noexcept { return ReadField<bool>(schema::FieldId::m_bSpawnsStarted); } // m_bSpawnsStarted
 };
-struct Modifier_ActivityModifier : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_ActivityModifier; };
+struct Modifier_ActivityModifier : CModifier {
+    using CModifier::CModifier;
+    static constexpr BuffId kId = BuffId::Modifier_ActivityModifier;
+    uintptr_t ActivityModifier() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_activityModifier); } // m_activityModifier
+};
 struct Modifier_AegisRegen : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_AegisRegen; };
 struct Modifier_AetherLens : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_AetherLens; };
 struct Modifier_AghanimsScepterWaitForUpgradeSelected : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_AghanimsScepterWaitForUpgradeSelected; };
@@ -291,6 +295,7 @@ struct Modifier_AghsfortDragonPotion : CModifier {
     using CModifier::CModifier;
     static constexpr BuffId kId = BuffId::Modifier_AghsfortDragonPotion;
     int32_t OriginalAttackCapabilities() const noexcept { return ReadField<int32_t>(schema::FieldId::m_iOriginalAttackCapabilities); } // m_iOriginalAttackCapabilities
+    uintptr_t RangedAttackEffect() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_iszRangedAttackEffect); } // m_iszRangedAttackEffect
 };
 struct Modifier_AghsfortEchoSlamPotionDebuff : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_AghsfortEchoSlamPotionDebuff; };
 struct Modifier_AghsfortEffigy : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_AghsfortEffigy; };
@@ -335,6 +340,7 @@ struct Modifier_AghsfortMorphlingWaveform : CModifier { using CModifier::CModifi
 struct Modifier_AghsfortPlayerTransform : CModifier {
     using CModifier::CModifier;
     static constexpr BuffId kId = BuffId::Modifier_AghsfortPlayerTransform;
+    uintptr_t ModelNameOfDisguise() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_ModelNameOfDisguise); } // m_ModelNameOfDisguise
     int32_t MoveSpeed() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nMoveSpeed); } // m_nMoveSpeed
     int32_t DisguisedSpeed() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nDisguisedSpeed); } // m_nDisguisedSpeed
     Handle Courier() const noexcept { return ReadField<Handle>(schema::FieldId::m_hCourier); } // m_hCourier
@@ -487,6 +493,8 @@ struct Modifier_AghsfortWatchTower : CModifier {
     float AutoChannelCompleteTime() const noexcept { return ReadField<float>(schema::FieldId::m_flAutoChannelCompleteTime); } // m_flAutoChannelCompleteTime
     bool AscensionLevelPicker() const noexcept { return ReadField<bool>(schema::FieldId::m_bAscensionLevelPicker); } // m_bAscensionLevelPicker
     int32_t EliteChallengeLevel() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nEliteChallengeLevel); } // m_nEliteChallengeLevel
+    uintptr_t NextRoomName() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_strNextRoomName); } // m_strNextRoomName
+    uintptr_t NextEncounterName() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_strNextEncounterName); } // m_strNextEncounterName
     bool StartedBeamFacing() const noexcept { return ReadField<bool>(schema::FieldId::m_bStartedBeamFacing); } // m_bStartedBeamFacing
     int32_t FxOutpostAmbient() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nFxOutpostAmbient); } // m_nFxOutpostAmbient
 };
@@ -939,7 +947,11 @@ struct Modifier_BloodseekerThirst : CModifier {
     int32_t FXIndex() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nFXIndex); } // m_nFXIndex
 };
 struct Modifier_BloodseekerThirstActive : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_BloodseekerThirstActive; };
-struct Modifier_BloodseekerThirstSpeed : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_BloodseekerThirstSpeed; };
+struct Modifier_BloodseekerThirstSpeed : CModifier {
+    using CModifier::CModifier;
+    static constexpr BuffId kId = BuffId::Modifier_BloodseekerThirstSpeed;
+    uintptr_t ModifierString() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_iszModifierString); } // m_iszModifierString
+};
 struct Modifier_BloodseekerThirstVision : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_BloodseekerThirstVision; };
 struct Modifier_BloodthornDebuff : CModifier {
     using CModifier::CModifier;
@@ -2092,6 +2104,7 @@ struct Modifier_DragonKnightDragonForm : CModifier {
     using CModifier::CModifier;
     static constexpr BuffId kId = BuffId::Modifier_DragonKnightDragonForm;
     int32_t OriginalAttackCapabilities() const noexcept { return ReadField<int32_t>(schema::FieldId::m_iOriginalAttackCapabilities); } // m_iOriginalAttackCapabilities
+    uintptr_t RangedAttackEffect() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_iszRangedAttackEffect); } // m_iszRangedAttackEffect
     int32_t AssetIndex() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nAssetIndex); } // m_nAssetIndex
     int32_t AmbientParticleFX() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nAmbientParticleFX); } // m_nAmbientParticleFX
 };
@@ -2556,6 +2569,7 @@ struct Modifier_FlaskHealing : CModifier {
     static constexpr BuffId kId = BuffId::Modifier_FlaskHealing;
     float HealingDone() const noexcept { return ReadField<float>(schema::FieldId::m_fHealingDone); } // m_fHealingDone
     float UseSpeed() const noexcept { return ReadField<float>(schema::FieldId::m_fUseSpeed); } // m_fUseSpeed
+    uintptr_t AbilityClassname() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_sAbilityClassname); } // m_sAbilityClassname
 };
 struct Modifier_FlayersBota : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_FlayersBota; };
 struct Modifier_FlayersBotaActive : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_FlayersBotaActive; };
@@ -2602,6 +2616,7 @@ struct Modifier_ForgargersHealthBuff : CModifier {
     static constexpr BuffId kId = BuffId::Modifier_ForgargersHealthBuff;
     float HealingDone() const noexcept { return ReadField<float>(schema::FieldId::m_fHealingDone); } // m_fHealingDone
     float UseSpeed() const noexcept { return ReadField<float>(schema::FieldId::m_fUseSpeed); } // m_fUseSpeed
+    uintptr_t AbilityClassname() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_sAbilityClassname); } // m_sAbilityClassname
 };
 struct Modifier_ForgedSpiritMeltingStrike : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_ForgedSpiritMeltingStrike; };
 struct Modifier_ForgedSpiritMeltingStrikeDebuff : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_ForgedSpiritMeltingStrikeDebuff; };
@@ -3067,6 +3082,7 @@ struct Modifier_IdolOfScreeauk : CModifier { using CModifier::CModifier; static 
 struct Modifier_Illusion : CModifier {
     using CModifier::CModifier;
     static constexpr BuffId kId = BuffId::Modifier_Illusion;
+    uintptr_t IllusionType() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_strIllusionType); } // m_strIllusionType
     bool Hidden() const noexcept { return ReadField<bool>(schema::FieldId::m_bHidden); } // m_bHidden
 };
 struct Modifier_IllusionstsCapeMarker : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_IllusionstsCapeMarker; };
@@ -5693,6 +5709,7 @@ struct Modifier_MonkeyKingTransfigurationHidden : CModifier {
 struct Modifier_MonkeyKingTransform : CModifier {
     using CModifier::CModifier;
     static constexpr BuffId kId = BuffId::Modifier_MonkeyKingTransform;
+    uintptr_t Disguise() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_strDisguise); } // m_strDisguise
     int32_t DisguisedSpeed() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nDisguisedSpeed); } // m_nDisguisedSpeed
     Handle CourierToClone() const noexcept { return ReadField<Handle>(schema::FieldId::m_hCourierToClone); } // m_hCourierToClone
     Handle CreepToClone() const noexcept { return ReadField<Handle>(schema::FieldId::m_hCreepToClone); } // m_hCreepToClone
@@ -5752,6 +5769,9 @@ struct Modifier_MorphlingReplicate : CModifier {
     Handle TinyTreeWearable() const noexcept { return ReadField<Handle>(schema::FieldId::m_hTinyTreeWearable); } // m_hTinyTreeWearable
     float BaseAttackRange() const noexcept { return ReadField<float>(schema::FieldId::m_flBaseAttackRange); } // m_flBaseAttackRange
     float BaseMovementSpeed() const noexcept { return ReadField<float>(schema::FieldId::m_flBaseMovementSpeed); } // m_flBaseMovementSpeed
+    uintptr_t ModelName() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_iszModelName); } // m_iszModelName
+    uintptr_t ProjectileName() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_iszProjectileName); } // m_iszProjectileName
+    uintptr_t OriginalModel() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_iszOriginalModel); } // m_iszOriginalModel
     int32_t CopiedHeroID() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nCopiedHeroID); } // m_nCopiedHeroID
     float OriginalModelScale() const noexcept { return ReadField<float>(schema::FieldId::m_fOriginalModelScale); } // m_fOriginalModelScale
     float OriginalStr() const noexcept { return ReadField<float>(schema::FieldId::m_flOriginalStr); } // m_flOriginalStr
@@ -7099,6 +7119,7 @@ struct Modifier_RazorStaticLink : CModifier {
     static constexpr BuffId kId = BuffId::Modifier_RazorStaticLink;
     Handle Target() const noexcept { return ReadField<Handle>(schema::FieldId::m_hTarget); } // m_hTarget
     int32_t TotalDrainAmount() const noexcept { return ReadField<int32_t>(schema::FieldId::m_iTotalDrainAmount); } // m_iTotalDrainAmount
+    uintptr_t LinkModel() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_iszLinkModel); } // m_iszLinkModel
     float LastThinkTime() const noexcept { return ReadField<float>(schema::FieldId::m_flLastThinkTime); } // m_flLastThinkTime
     int32_t LinkIndex() const noexcept { return ReadField<int32_t>(schema::FieldId::m_iLinkIndex); } // m_iLinkIndex
 };
@@ -7369,6 +7390,7 @@ struct Modifier_RubickNullFieldEffect : CModifier {
 struct Modifier_RubickSpellSteal : CModifier {
     using CModifier::CModifier;
     static constexpr BuffId kId = BuffId::Modifier_RubickSpellSteal;
+    uintptr_t ActivityModifier() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_strActivityModifier); } // m_strActivityModifier
     bool UsesTwoSlots() const noexcept { return ReadField<bool>(schema::FieldId::m_bUsesTwoSlots); } // m_bUsesTwoSlots
 };
 struct Modifier_RubickTelekinesis : CModifier {
@@ -7595,7 +7617,11 @@ struct Modifier_SeasonalTi9ShovelStasisTrap : CModifier {
 struct Modifier_SecondaryUnitTaunt : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_SecondaryUnitTaunt; };
 struct Modifier_SeerStone : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_SeerStone; };
 struct Modifier_SeerStoneTruesight : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_SeerStoneTruesight; };
-struct Modifier_SetScaleset : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_SetScaleset; };
+struct Modifier_SetScaleset : CModifier {
+    using CModifier::CModifier;
+    static constexpr BuffId kId = BuffId::Modifier_SetScaleset;
+    uintptr_t Scaleset() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_Scaleset); } // m_Scaleset
+};
 struct Modifier_ShadowAmuletFade : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_ShadowAmuletFade; };
 struct Modifier_ShadowDemonDemonicPurgeChargeCounter : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_ShadowDemonDemonicPurgeChargeCounter; };
 struct Modifier_ShadowDemonDisruption : CModifier {
@@ -8347,6 +8373,7 @@ struct Modifier_TangoHeal : CModifier {
     static constexpr BuffId kId = BuffId::Modifier_TangoHeal;
     float HealingDone() const noexcept { return ReadField<float>(schema::FieldId::m_fHealingDone); } // m_fHealingDone
     float UseSpeed() const noexcept { return ReadField<float>(schema::FieldId::m_fUseSpeed); } // m_fUseSpeed
+    uintptr_t AbilityClassname() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_sAbilityClassname); } // m_sAbilityClassname
 };
 struct Modifier_TargetDummyUnkillable : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_TargetDummyUnkillable; };
 struct Modifier_Taunt : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_Taunt; };
@@ -8504,6 +8531,8 @@ struct Modifier_TerrorbladeMetamorphosis : CModifier {
     using CModifier::CModifier;
     static constexpr BuffId kId = BuffId::Modifier_TerrorbladeMetamorphosis;
     int32_t OriginalAttackCapabilities() const noexcept { return ReadField<int32_t>(schema::FieldId::m_iOriginalAttackCapabilities); } // m_iOriginalAttackCapabilities
+    uintptr_t RangedAttackEffect() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_iszRangedAttackEffect); } // m_iszRangedAttackEffect
+    uintptr_t OriginalRangedAttackEffect() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_iszOriginalRangedAttackEffect); } // m_iszOriginalRangedAttackEffect
 };
 struct Modifier_TerrorbladeMetamorphosisFearThinker : CModifier {
     using CModifier::CModifier;
@@ -8822,6 +8851,7 @@ struct Modifier_TuskWalrusKickSlow : CModifier { using CModifier::CModifier; sta
 struct Modifier_TuskWalrusPunch : CModifier {
     using CModifier::CModifier;
     static constexpr BuffId kId = BuffId::Modifier_TuskWalrusPunch;
+    uintptr_t RangedAttackEffect() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_iszRangedAttackEffect); } // m_iszRangedAttackEffect
     Handle Target() const noexcept { return ReadField<Handle>(schema::FieldId::m_hTarget); } // m_hTarget
     bool WalrusPunch() const noexcept { return ReadField<bool>(schema::FieldId::m_bWalrusPunch); } // m_bWalrusPunch
     bool TalentProc() const noexcept { return ReadField<bool>(schema::FieldId::m_bTalentProc); } // m_bTalentProc
@@ -9520,6 +9550,7 @@ struct Modifier_WinterWyvernAcceleratedLearning : CModifier { using CModifier::C
 struct Modifier_WinterWyvernArcticBurnFlight : CModifier {
     using CModifier::CModifier;
     static constexpr BuffId kId = BuffId::Modifier_WinterWyvernArcticBurnFlight;
+    uintptr_t RangedAttackEffect() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_iszRangedAttackEffect); } // m_iszRangedAttackEffect
     int32_t NumAttacks() const noexcept { return ReadField<int32_t>(schema::FieldId::m_iNumAttacks); } // m_iNumAttacks
 };
 struct Modifier_WinterWyvernArcticBurnFrostAttack : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_WinterWyvernArcticBurnFrostAttack; };
@@ -9572,6 +9603,7 @@ struct Modifier_WispSpirits : CModifier {
     float Rotation() const noexcept { return ReadField<float>(schema::FieldId::m_flRotation); } // m_flRotation
     float SpiritRadius() const noexcept { return ReadField<float>(schema::FieldId::m_flSpiritRadius); } // m_flSpiritRadius
     float NextSpawn() const noexcept { return ReadField<float>(schema::FieldId::m_flNextSpawn); } // m_flNextSpawn
+    uintptr_t SpiritsOutSwapAbility() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_strSpiritsOutSwapAbility); } // m_strSpiritsOutSwapAbility
     bool SpiritsExplode() const noexcept { return ReadField<bool>(schema::FieldId::m_bSpiritsExplode); } // m_bSpiritsExplode
 };
 struct Modifier_WispSpiritsSlow : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_WispSpiritsSlow; };

@@ -796,6 +796,17 @@ inline bool IsPaused() noexcept {
   return false;
 }
 
+// Match id from C_DOTAGamerules::m_unMatchID64 (BLOB-8, uint64_t) via the
+// typed FieldId registry. 0 when the GameRules singleton is unavailable.
+inline uint64_t MatchId() noexcept {
+  if (!detail::g_Api || !detail::g_Api->GameRules_GetSingleton)
+    return 0u;
+  Handle gr = detail::g_Api->GameRules_GetSingleton(SingletonId::GameRules);
+  if (!gr.IsValid())
+    return 0u;
+  return CObject(gr).ReadField<uint64_t>(schema::FieldId::m_unMatchID64, 0u);
+}
+
 inline Duration FrameTime() noexcept {
   float dt = (detail::g_Api && detail::g_Api->GameRules_GetFrameTime)
                  ? detail::g_Api->GameRules_GetFrameTime()
@@ -804,6 +815,27 @@ inline Duration FrameTime() noexcept {
 }
 
 } // namespace GameRules
+
+// Team scoreboard readers (C_DOTATeam/CTeam fields, typed FieldIds).
+// The ABI exposes no C_DOTATeam enumerator, so these take an explicit
+// team-entity handle; they return 0 for invalid handles. Resolve a team
+// entity first (e.g. by scanning Entity_FromIndex for the C_DOTATeam class).
+namespace Teams {
+
+inline int32_t Score(Handle team) noexcept {
+  return CObject(team).ReadField<int32_t>(schema::FieldId::m_iScore, 0);
+}
+inline int32_t HeroKills(Handle team) noexcept {
+  return CObject(team).ReadField<int32_t>(schema::FieldId::m_iHeroKills, 0);
+}
+inline int32_t TowerKills(Handle team) noexcept {
+  return CObject(team).ReadField<int32_t>(schema::FieldId::m_iTowerKills, 0);
+}
+inline int32_t BarracksKills(Handle team) noexcept {
+  return CObject(team).ReadField<int32_t>(schema::FieldId::m_iBarracksKills, 0);
+}
+
+} // namespace Teams
 
 template <typename TUnit, size_t MaxCap>
 inline UnitStream<TUnit, MaxCap> &
