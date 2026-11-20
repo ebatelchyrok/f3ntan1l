@@ -481,6 +481,7 @@
   X(void, Jobs_EnqueueMainTick,                                                \
     (void (*fn)(void *ctx), void *ctx, uint64_t owner_token))                  \
   X(void, Jobs_CancelByOwner, (uint64_t owner_token))                          \
+  X(bool, Jobs_IsMainThread, ())                                                \
   X(uint64_t, Menu_CreateCombo,                                                \
     (uint64_t group_id, std::string_view name,                                 \
      std::span<const std::string_view> items, int32_t default_idx))            \

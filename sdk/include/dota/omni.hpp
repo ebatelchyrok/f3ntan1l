@@ -28,6 +28,8 @@
 #include "dota/menu_and_callbacks.hpp"
 #include "fn/parallel.hpp"
 #include "fn/exec.hpp"
+#include "fn/stop_token.hpp"
+#include "fn/task.hpp"
 #include "dota/entity_map.hpp"
 #include "dota/simd_soa.hpp"
 #include "dota/combat.hpp"

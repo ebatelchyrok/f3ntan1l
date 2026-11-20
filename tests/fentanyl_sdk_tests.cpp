@@ -13,6 +13,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -124,6 +125,24 @@ void ReportFailure(const char *expr, int line) {
 #define CHECK_NEAR(a, b, eps)                                                  \
   CHECK(std::fabs(static_cast<double>(a) - static_cast<double>(b)) <=          \
         static_cast<double>(eps))
+
+// SyncWait*/Join* spin and must not run on the main thread (the game thread
+// must keep pumping Tick). Test-side helper: drive the sender to completion
+// on a helper thread and hand the result back across join().
+template <typename Sender>
+auto SyncOffMain(Sender &&s, dota::Duration timeout = dota::Duration{30.0f}) {
+  using S = std::remove_cvref_t<Sender>;
+  using R = fn::Result<typename S::value_type, fn::exec::ExecError>;
+  auto boxed = std::make_shared<std::optional<S>>(std::move(s));
+  R out = R::MakeErr(fn::exec::ExecError::Failed);
+  std::thread th([boxed, &out, timeout]() noexcept {
+    if (boxed && *boxed) {
+      out = fn::exec::SyncWaitTimeout(std::move(**boxed), timeout);
+    }
+  });
+  th.join();
+  return out;
+}
 
 template <typename FnPtr>
 bool BindProc(HMODULE mod, const char *name, FnPtr &out) {
@@ -1745,7 +1764,7 @@ bool RunSuite6(const HostBindings &host,
                        [&bulk_out](size_t i, int32_t &base) noexcept {
                          bulk_out[i] = base + static_cast<int32_t>(i);
                        });
-    auto pipe_res = fn::exec::SyncWait(std::move(s_pipe));
+    auto pipe_res = SyncOffMain(std::move(s_pipe));
     CHECK(pipe_res.IsOk() && pipe_res.Value() == 35);
     for (size_t i = 0; i < bulk_out.size(); ++i) {
       CHECK(bulk_out[i] == 35 + static_cast<int32_t>(i));
@@ -1756,7 +1775,7 @@ bool RunSuite6(const HostBindings &host,
             fn::exec::Then([](int v) noexcept { return v * 3; }),
         fn::exec::Just(11) | fn::exec::ContinuesOn(fn::exec::WorkerPool()) |
             fn::exec::Then([](int v) noexcept { return v * 5; }));
-    auto wa_res = fn::exec::SyncWait(std::move(wa_sender));
+    auto wa_res = SyncOffMain(std::move(wa_sender));
     CHECK(wa_res.IsOk() && wa_res.Value()._0 == 21 && wa_res.Value()._1 == 55);
 
     const uint64_t drain_before = host.GetMainTickJobDrainCount();
@@ -5462,6 +5481,367 @@ bool RunSuite24(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE 22: JobSystem lifetime + minimal async
+// ==================== Covers the P0 fixes: no job under lock, slices tracked
+// for CancelByOwner, run-to-completion cancel with enqueue-after-cancel loop,
+// SyncWaitTimeout deadline + main-thread guard, JoinHandle/Scope, when_all
+// 2-4, and the par_* Rayon-lite set. Everything blocking runs off the main
+// thread.
+
+struct Suite22ProbeCtx {
+  const dota::detail::CoreApiTable *api = nullptr;
+  std::atomic<int> *out = nullptr;
+};
+
+void Suite22ProbeMainThunk(void *ctx) noexcept {
+  auto *c = static_cast<Suite22ProbeCtx *>(ctx);
+  const bool main =
+      c->api && c->api->Jobs_IsMainThread && c->api->Jobs_IsMainThread();
+  c->out->store(main ? 1 : 0, std::memory_order_release);
+}
+
+struct Suite22HeavyCtx {
+  const dota::detail::CoreApiTable *api = nullptr;
+  std::atomic<int> *done = nullptr;
+  std::atomic<int64_t> *sum = nullptr;
+};
+
+struct Suite22ParItemCtx {
+  int *vals = nullptr;
+};
+
+void Suite22ParItemThunk(void *ctx, uint32_t idx) noexcept {
+  auto *c = static_cast<Suite22ParItemCtx *>(ctx);
+  c->vals[idx] = static_cast<int>(idx) * 2;
+}
+
+void Suite22HeavyThunk(void *ctx) noexcept {
+  auto *c = static_cast<Suite22HeavyCtx *>(ctx);
+  if (c->api && c->api->Arena_Alloc) {
+    // Worker-scratch arena path; must not deadlock or corrupt the pool.
+    void *scratch = c->api->Arena_Alloc(256, 16);
+    (void)scratch;
+  }
+  std::array<int, 128> vals{};
+  fn::par::ForIndex(vals.size(), 8, [&vals](size_t i) noexcept {
+    vals[i] = static_cast<int>(i);
+  });
+  int64_t total = 0;
+  for (int v : vals) {
+    total += v;
+  }
+  // Direct pool call from a worker runs inline; must not deadlock.
+  int par_vals[128]{};
+  Suite22ParItemCtx pc{par_vals};
+  if (c->api && c->api->Jobs_ParallelFor) {
+    c->api->Jobs_ParallelFor(128, &Suite22ParItemThunk, &pc);
+  }
+  for (int v : par_vals) {
+    total += v;
+  }
+  c->sum->store(total, std::memory_order_release);
+  c->done->store(1, std::memory_order_release);
+}
+
+struct Suite22SlowCtx {
+  std::atomic<int> *started = nullptr;
+  std::atomic<int> *count = nullptr;
+};
+
+void Suite22SlowItemThunk(void *ctx, uint32_t idx) noexcept {
+  auto *c = static_cast<Suite22SlowCtx *>(ctx);
+  if (idx == 0) {
+    c->started->store(1, std::memory_order_release);
+  }
+  for (volatile int spin = 0; spin < 20000; ++spin) {
+    _mm_pause();
+  }
+  c->count->fetch_add(1, std::memory_order_relaxed);
+}
+
+struct Suite22GateCtx {
+  std::atomic<int> *gate = nullptr;
+  std::atomic<int> *flag = nullptr;
+};
+
+void Suite22GateThunk(void *ctx) noexcept {
+  auto *c = static_cast<Suite22GateCtx *>(ctx);
+  c->flag->store(1, std::memory_order_release);
+  while (c->gate->load(std::memory_order_acquire) == 0) {
+    _mm_pause();
+  }
+}
+
+void Suite22CountThunk(void *ctx) noexcept {
+  auto *c = static_cast<std::atomic<int> *>(ctx);
+  c->fetch_add(1, std::memory_order_relaxed);
+}
+
+bool RunSuite22(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 22] JobSystem lifetime, JoinHandle/Scope, when_all, "
+              "par_*...\n");
+  CHECK(api->Jobs_IsMainThread != nullptr);
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+
+  auto wait_int = [](const std::atomic<int> &f, int want, uint64_t timeout_ms) {
+    const uint64_t t0 = GetTickCount64();
+    while (f.load(std::memory_order_acquire) != want) {
+      if (GetTickCount64() - t0 > timeout_ms)
+        return false;
+      Sleep(1);
+    }
+    return true;
+  };
+
+  // 1. Jobs_IsMainThread: true on this thread, false on a worker.
+  CHECK(api->Jobs_IsMainThread());
+  {
+    std::atomic<int> worker_says_main{-1};
+    Suite22ProbeCtx ctx{api, &worker_says_main};
+    api->Jobs_EnqueueAsync(&Suite22ProbeMainThunk, &ctx, 0x22AAULL);
+    CHECK(wait_int(worker_says_main, 0, 10000));
+  }
+
+  // 2. A worker job driving Jobs_*/Arena_*/par_* completes: no deadlock,
+  // no corruption, exact sums.
+  {
+    std::atomic<int> done{0};
+    std::atomic<int64_t> sum{0};
+    Suite22HeavyCtx ctx{api, &done, &sum};
+    api->Jobs_EnqueueAsync(&Suite22HeavyThunk, &ctx, 0x22B0ULL);
+    CHECK(wait_int(done, 1, 15000));
+    // 0+...+127 = 8128, plus doubled copy = 16256.
+    CHECK(sum.load(std::memory_order_acquire) == 8128 + 16256);
+  }
+
+  // 3. CancelByOwner during an in-flight ParallelFor returns after the
+  // batch drains: no UAF, no lost items. Slices are unattributed here
+  // (owner 0), so this exercises the conservative wait path.
+  {
+    std::atomic<int> started{0};
+    std::atomic<int> count{0};
+    Suite22SlowCtx ctx{&started, &count};
+    std::atomic<int> helper_done{0};
+    std::thread helper([api, &ctx, &helper_done]() noexcept {
+      api->Jobs_ParallelFor(256, &Suite22SlowItemThunk, &ctx);
+      helper_done.store(1, std::memory_order_release);
+    });
+    CHECK(wait_int(started, 1, 10000));
+    api->Jobs_CancelByOwner(0xC22E022ULL);
+    CHECK(wait_int(helper_done, 1, 30000));
+    helper.join();
+    CHECK(count.load(std::memory_order_acquire) == 256);
+  }
+
+  // 4. enqueue-after-cancel: a follow-up job queued while CancelByOwner
+  // waits still runs to completion before cancel returns.
+  {
+    constexpr uint64_t kOwnerD = 0xD1E022ULL;
+    std::atomic<int> gate{0};
+    std::atomic<int> job1_started{0};
+    std::atomic<int> job2_count{0};
+    std::atomic<int> cancel_done{0};
+    Suite22GateCtx d1{&gate, &job1_started};
+    api->Jobs_EnqueueAsync(&Suite22GateThunk, &d1, kOwnerD);
+    CHECK(wait_int(job1_started, 1, 10000));
+    std::thread canceller([api, &cancel_done]() noexcept {
+      api->Jobs_CancelByOwner(0xD1E022ULL);
+      cancel_done.store(1, std::memory_order_release);
+    });
+    Sleep(20);
+    api->Jobs_EnqueueAsync(&Suite22CountThunk, &job2_count, kOwnerD);
+    gate.store(1, std::memory_order_release);
+    CHECK(wait_int(cancel_done, 1, 30000));
+    canceller.join();
+    CHECK(job2_count.load(std::memory_order_acquire) == 1);
+  }
+
+  // 5. SyncWaitTimeout: a worker sender gated on a flag that never
+  // opens times out instead of hanging. The timed-out slot is cancelled;
+  // opening the gate afterwards still completes safely (result dropped,
+  // block freed) with no dangling receiver.
+  {
+    std::atomic<int> gate{0};
+    std::atomic<int> late_done{0};
+    auto waiter = fn::exec::Just() |
+                  fn::exec::ContinuesOn(fn::exec::WorkerPool()) |
+                  fn::exec::Then([&gate, &late_done]() noexcept -> int {
+                    while (gate.load(std::memory_order_acquire) == 0) {
+                      _mm_pause();
+                    }
+                    late_done.store(1, std::memory_order_release);
+                    return 1;
+                  });
+    auto r = SyncOffMain(std::move(waiter), dota::Duration{0.15f});
+    CHECK(r.IsErr() && r.Error() == fn::exec::ExecError::Timeout);
+    gate.store(1, std::memory_order_release);
+    const uint64_t t0 = GetTickCount64();
+    while (late_done.load(std::memory_order_acquire) == 0) {
+      if (GetTickCount64() - t0 > 10000)
+        break;
+      Sleep(1);
+    }
+    CHECK(late_done.load(std::memory_order_acquire) == 1);
+  }
+
+  // 6. fn::spawn + JoinHandle: join off-main, exact value.
+  {
+    auto h = fn::spawn([]() noexcept { return 21 * 2; });
+    CHECK(h.IsStarted());
+    fn::Result<int, fn::exec::ExecError> jr =
+        fn::Result<int, fn::exec::ExecError>::MakeErr(
+            fn::exec::ExecError::Failed);
+    std::thread jt(
+        [&h, &jr]() noexcept { jr = h.Join(dota::Duration{10.0f}); });
+    jt.join();
+    CHECK(jr.IsOk() && jr.Value() == 42);
+    auto empty_try = h.TryJoin();
+    CHECK(!empty_try.HasValue());
+  }
+
+  // 7. fn::Scope: spawn up to 16, JoinAll barrier, cap rejection, and a
+  // cancel-and-destroy path that never blocks.
+  {
+    fn::Scope scope;
+    std::atomic<int> acc{0};
+    CHECK(scope.Spawn(fn::exec::Just(7) |
+                      fn::exec::ContinuesOn(fn::exec::WorkerPool()) |
+                      fn::exec::Then([&acc](int v) noexcept {
+                        acc.fetch_add(v, std::memory_order_relaxed);
+                        return v;
+                      })));
+    CHECK(scope.Spawn(fn::exec::Just(11) |
+                      fn::exec::ContinuesOn(fn::exec::WorkerPool()) |
+                      fn::exec::Then([&acc](int v) noexcept {
+                        acc.fetch_add(v, std::memory_order_relaxed);
+                        return v;
+                      })));
+    CHECK(scope.Spawn(fn::exec::Just(13) |
+                      fn::exec::ContinuesOn(fn::exec::WorkerPool()) |
+                      fn::exec::Then([&acc](int v) noexcept {
+                        acc.fetch_add(v, std::memory_order_relaxed);
+                        return v;
+                      })));
+    for (int i = scope.ActiveCount(); i < 16; ++i) {
+      CHECK(scope.Spawn(fn::exec::Just()));
+    }
+    CHECK(scope.ActiveCount() == 16);
+    CHECK(!scope.Spawn(fn::exec::Just()));
+    bool joined = false;
+    std::thread jt([&scope, &joined]() noexcept {
+      joined = scope.JoinAll(dota::Duration{15.0f});
+    });
+    jt.join();
+    CHECK(joined && acc.load(std::memory_order_acquire) == 31);
+    CHECK(scope.PendingCount() == 0);
+  }
+  {
+    // Cancel path: a GameTick sender that never gets pumped. Destruction
+    // cancels without blocking; the later Tick still runs the body whose
+    // result is dropped (run-to-completion).
+    std::atomic<int> ran{0};
+    {
+      fn::Scope scope;
+      CHECK(scope.Spawn(fn::exec::Schedule(fn::exec::GameTick()) |
+                        fn::exec::Then([&ran]() noexcept -> int {
+                          ran.fetch_add(1, std::memory_order_relaxed);
+                          return 5;
+                        })));
+    }
+    host.Tick(221, 0.033f);
+    CHECK(ran.load(std::memory_order_acquire) == 1);
+  }
+
+  // 8. when_all with 3 and 4 senders, incl. a void-mixed triple.
+  {
+    auto w3 = fn::exec::WhenAll(
+        fn::exec::Just(2) | fn::exec::ContinuesOn(fn::exec::WorkerPool()) |
+            fn::exec::Then([](int v) noexcept { return v * 10; }),
+        fn::exec::Just(3) | fn::exec::ContinuesOn(fn::exec::WorkerPool()) |
+            fn::exec::Then([](int v) noexcept { return v + 1; }),
+        fn::exec::Just(5));
+    auto r3 = SyncOffMain(std::move(w3));
+    CHECK(r3.IsOk() && r3.Value()._0 == 20 && r3.Value()._1 == 4 &&
+          r3.Value()._2 == 5);
+
+    auto w3v = fn::exec::WhenAll(fn::exec::Just(1), fn::exec::Just(),
+                                 fn::exec::Just(3));
+    auto r3v = SyncOffMain(std::move(w3v));
+    CHECK(r3v.IsOk() && r3v.Value()._0 == 1 && r3v.Value()._1 == 3);
+
+    auto w4 = fn::exec::WhenAll(fn::exec::Just(1), fn::exec::Just(2),
+                                fn::exec::Just(3), fn::exec::Just(4));
+    auto r4 = SyncOffMain(std::move(w4));
+    CHECK(r4.IsOk() && r4.Value()._0 == 1 && r4.Value()._1 == 2 &&
+          r4.Value()._2 == 3 && r4.Value()._3 == 4);
+  }
+
+  // 9. par_find / par_any / par_map / par_reduce: deterministic over 50
+  // repetitions; min-index stability with duplicate matches.
+  {
+    std::array<int, 96> data{};
+    for (size_t i = 0; i < data.size(); ++i) {
+      data[i] = static_cast<int>(i % 10);
+    }
+    for (int rep = 0; rep < 50; ++rep) {
+      auto f = fn::par::par_find(
+          std::span<const int>(data), [](int v) noexcept { return v == 3; }, 8);
+      CHECK(f.HasValue() && f.Value() == 3u);
+      CHECK(fn::par::par_any(
+          std::span<const int>(data), [](int v) noexcept { return v == 7; },
+          8));
+      CHECK(!fn::par::par_any(
+          std::span<const int>(data), [](int v) noexcept { return v == 99; },
+          8));
+    }
+    CHECK(!fn::par::par_find(
+               std::span<const int>(data),
+               [](int v) noexcept { return v == 99; }, 8)
+               .HasValue());
+
+    std::array<int, 64> in{};
+    std::array<int, 64> out{};
+    for (size_t i = 0; i < in.size(); ++i) {
+      in[i] = static_cast<int>(i);
+    }
+    fn::par::par_map(
+        std::span<const int>(in), std::span<int>(out),
+        [](int v) noexcept { return v * 2 + 1; }, 8);
+    for (size_t i = 0; i < in.size(); ++i) {
+      CHECK(out[i] == static_cast<int>(i) * 2 + 1);
+    }
+
+    int64_t expected = 0;
+    for (int v : in) {
+      expected += v;
+    }
+    for (int rep = 0; rep < 50; ++rep) {
+      const int r = fn::par::par_reduce(
+          std::span<const int>(in), 0,
+          [](int a, int b) noexcept { return a + b; }, 8);
+      CHECK(r == expected);
+    }
+  }
+
+  // 10. StopToken / StopSource: plugin-owned flag, non-owning snapshot.
+  {
+    fn::StopSource src;
+    fn::StopToken tok = src.token();
+    CHECK(!tok.stop_requested());
+    src.request_stop();
+    CHECK(tok.stop_requested());
+    src.reset();
+    CHECK(!tok.stop_requested());
+    fn::StopToken null;
+    CHECK(!null.stop_possible() && !null.stop_requested());
+  }
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 22] PASSED\n");
+  return true;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -5518,6 +5898,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite18(host, api, paths.test_dll);
   ok = ok && RunSuite19(host, api);
   ok = ok && RunSuite20(host, api);
+  ok = ok && RunSuite22(host, api);
   ok = ok && RunSuite24(host, api);
 
   host.ShutdownHost();

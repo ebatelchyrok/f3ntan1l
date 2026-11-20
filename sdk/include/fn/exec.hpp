@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dota/detail/abi_autogen.hpp"
+#include "dota/units.hpp"
 #include "fn/core_stl.hpp"
 #include "fn/parallel.hpp"
 
@@ -23,6 +24,7 @@ enum class ExecError : uint32_t {
 };
 
 struct WorkerPoolScheduler {
+    static constexpr bool kIsMainTick = false;
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         if (!fn) return;
         if (::dota::detail::g_Api && ::dota::detail::g_Api->Jobs_EnqueueAsync) {
@@ -40,6 +42,7 @@ struct WorkerPoolScheduler {
 constexpr WorkerPoolScheduler WorkerPool() noexcept { return {}; }
 
 struct GameTickScheduler {
+    static constexpr bool kIsMainTick = true;
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         if (!fn) return;
         if (::dota::detail::g_Api && ::dota::detail::g_Api->Jobs_EnqueueMainTick) {
@@ -247,6 +250,7 @@ struct JustVoidOp {
 template <typename T>
 struct JustSender : SenderTag {
     using value_type = T;
+    static constexpr bool kNeedsMainTick = false;
     T val;
 
     template <typename Rcvr>
@@ -264,6 +268,7 @@ struct JustSender : SenderTag {
 template <>
 struct JustSender<void> : SenderTag {
     using value_type = void;
+    static constexpr bool kNeedsMainTick = false;
 
     template <typename Rcvr>
     JustVoidOp<Rcvr> Connect(Rcvr rcvr) const noexcept {
@@ -298,6 +303,7 @@ struct ScheduleOp {
 template <typename Sched>
 struct ScheduleSender : SenderTag {
     using value_type = void;
+    static constexpr bool kNeedsMainTick = Sched::kIsMainTick;
     Sched sched;
 
     template <typename Rcvr>
@@ -415,6 +421,9 @@ struct ContinuesOnOp {
 template <typename Child, typename Sched>
 struct ContinuesOnSender : SenderTag {
     using value_type = typename Child::value_type;
+    static constexpr bool kNeedsMainTick =
+        std::remove_cvref_t<Child>::kNeedsMainTick ||
+        std::remove_cvref_t<Sched>::kIsMainTick;
     Child child;
     Sched sched;
 
@@ -567,6 +576,8 @@ template <typename Child, typename Fn>
 struct ThenSender : SenderTag {
     using raw_ret_t  = typename ThenInvokeTraits<Fn, typename Child::value_type>::raw_invoke_t;
     using value_type = typename UnwrapExecValue<raw_ret_t>::type;
+    static constexpr bool kNeedsMainTick =
+        std::remove_cvref_t<Child>::kNeedsMainTick;
 
     Child child;
     Fn    fn;
@@ -685,6 +696,8 @@ struct BulkOp {
 template <typename Child, typename Fn>
 struct BulkSender : SenderTag {
     using value_type = typename Child::value_type;
+    static constexpr bool kNeedsMainTick =
+        std::remove_cvref_t<Child>::kNeedsMainTick;
 
     Child  child;
     size_t count;
@@ -848,6 +861,9 @@ struct WhenAllSender : SenderTag {
     using R1         = typename S1::value_type;
     using R2         = typename S2::value_type;
     using value_type = typename decltype(DeduceWhenAllValueType<R1, R2>())::type;
+    static constexpr bool kNeedsMainTick =
+        std::remove_cvref_t<S1>::kNeedsMainTick ||
+        std::remove_cvref_t<S2>::kNeedsMainTick;
 
     S1 s1;
     S2 s2;
@@ -1042,6 +1058,47 @@ constexpr auto operator|(Sender&& s, Closure&& c) noexcept {
     return std::forward<Closure>(c)(std::forward<Sender>(s));
 }
 
+// N-ary WhenAll (3-4) is built by nesting the tested 2-ary sender and
+// flattening one level: WhenAll(a, b, c) = Then(WhenAll(WhenAll(a, b), c)).
+// Only the left-nested shape Tuple<Tuple<..>, X> needs flattening; every
+// other 2-ary collapse (void absorption, scalar passthrough) is already
+// flat, so a single by-value fallback covers them.
+struct WhenAllFlatten3 {
+    void operator()() const noexcept {}
+    template <typename A, typename B, typename C>
+    Tuple<A, B, C> operator()(Tuple<Tuple<A, B>, C>&& t) const noexcept {
+        return Tuple<A, B, C>{std::move(t._0._0), std::move(t._0._1),
+                              std::move(t._1)};
+    }
+    template <typename V> V operator()(V v) const noexcept { return v; }
+};
+
+struct WhenAllFlatten4 {
+    void operator()() const noexcept {}
+    template <typename A, typename B, typename C>
+    Tuple<A, B, C> operator()(Tuple<Tuple<A, B>, C>&& t) const noexcept {
+        return Tuple<A, B, C>{std::move(t._0._0), std::move(t._0._1),
+                              std::move(t._1)};
+    }
+    template <typename A, typename B, typename C, typename D>
+    Tuple<A, B, C, D> operator()(Tuple<Tuple<A, B, C>, D>&& t) const noexcept {
+        return Tuple<A, B, C, D>{std::move(t._0._0), std::move(t._0._1),
+                                 std::move(t._0._2), std::move(t._1)};
+    }
+    template <typename V> V operator()(V v) const noexcept { return v; }
+};
+
+// Seconds since host boot via the controlled CRT clock (Clock_GetRealTime).
+// Negative when the clock is unavailable: callers fall back to an
+// unbounded spin on exotic hosts instead of inventing a time source
+// (COFF .obj modules may not import QPC/GetTickCount).
+inline double ExecNowSec() noexcept {
+    if (::fn::detail::g_Crt && ::fn::detail::g_Crt->NanoTime) {
+        return ::fn::detail::g_Crt->NanoTime();
+    }
+    return -1.0;
+}
+
 } // namespace detail
 
 using detail::operator|;
@@ -1126,22 +1183,80 @@ constexpr auto WhenAll(S1&& s1, S2&& s2) noexcept {
         {}, std::forward<S1>(s1), std::forward<S2>(s2)};
 }
 
-// ==================== Consumers: SyncWait & AsyncSlot ====================
+template <typename S1, typename S2, typename S3>
+requires (detail::IsSender<std::remove_cvref_t<S1>> &&
+          detail::IsSender<std::remove_cvref_t<S2>> &&
+          detail::IsSender<std::remove_cvref_t<S3>>)
+constexpr auto WhenAll(S1&& s1, S2&& s2, S3&& s3) noexcept {
+    return Then(WhenAll(WhenAll(std::forward<S1>(s1), std::forward<S2>(s2)),
+                        std::forward<S3>(s3)),
+                detail::WhenAllFlatten3{});
+}
+
+template <typename S1, typename S2, typename S3, typename S4>
+requires (detail::IsSender<std::remove_cvref_t<S1>> &&
+          detail::IsSender<std::remove_cvref_t<S2>> &&
+          detail::IsSender<std::remove_cvref_t<S3>> &&
+          detail::IsSender<std::remove_cvref_t<S4>>)
+constexpr auto WhenAll(S1&& s1, S2&& s2, S3&& s3, S4&& s4) noexcept {
+    return Then(WhenAll(WhenAll(std::forward<S1>(s1), std::forward<S2>(s2),
+                                std::forward<S3>(s3)),
+                        std::forward<S4>(s4)),
+                detail::WhenAllFlatten4{});
+}
+
+template <typename T = void> class AsyncSlot;
+
+// ==================== Consumers: SyncWaitTimeout, SyncWait & AsyncSlot ====================
+template <typename Sender>
+requires detail::IsSender<std::remove_cvref_t<Sender>>
+inline auto SyncWaitTimeout(Sender&& s, dota::Duration timeout) noexcept
+    -> Result<typename std::remove_cvref_t<Sender>::value_type, ExecError> {
+    static_assert(!std::remove_cvref_t<Sender>::kNeedsMainTick,
+                  "fn::exec::SyncWait* cannot drive GameTick senders; use "
+                  "AsyncSlot and drain them with host.Tick");
+    if (::dota::detail::g_Api && ::dota::detail::g_Api->Jobs_IsMainThread &&
+        ::dota::detail::g_Api->Jobs_IsMainThread()) {
+        FN_ASSERT(false, "fn::exec::SyncWait* must not run on the main thread");
+    }
+    using ValueT = typename std::remove_cvref_t<Sender>::value_type;
+    // Heap-backed slot (refcounted): on timeout we Cancel() and return while
+    // an in-flight producer still holds its ref. Its late completion only
+    // drops the result and frees the block, so a timeout can never leave a
+    // dangling receiver behind (unlike a stack-allocated op).
+    AsyncSlot<ValueT> slot;
+    if (!slot.Start(std::forward<Sender>(s))) {
+        return Result<ValueT, ExecError>::MakeErr(ExecError::Failed);
+    }
+    const double t0 = detail::ExecNowSec();
+    const double budget =
+        timeout.seconds >= 0.0f ? static_cast<double>(timeout.seconds) : -1.0;
+    for (;;) {
+        if (slot.IsReady())
+            break;
+        if (t0 >= 0.0 && budget >= 0.0) {
+            if (detail::ExecNowSec() - t0 >= budget) {
+                slot.Cancel();
+                return Result<ValueT, ExecError>::MakeErr(ExecError::Timeout);
+            }
+        }
+        _mm_pause();
+    }
+    auto taken = slot.TakeResult();
+    if (taken.HasValue()) {
+        return std::move(taken.Value());
+    }
+    return Result<ValueT, ExecError>::MakeErr(ExecError::Failed);
+}
+
+// Legacy entry point, kept for compatibility: bounded at 30 s so a wedged
+// pipeline surfaces Err(Timeout) instead of hanging the caller forever.
+// Prefer SyncWaitTimeout with an explicit budget.
 template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 inline auto SyncWait(Sender&& s) noexcept
     -> Result<typename std::remove_cvref_t<Sender>::value_type, ExecError> {
-    using ValueT = typename std::remove_cvref_t<Sender>::value_type;
-    detail::SyncWaitState<ValueT> state{};
-    auto op = std::forward<Sender>(s).Connect(detail::SyncWaitReceiver<ValueT>{&state});
-    op.Start();
-    while (!state.done.load(std::memory_order_acquire)) {
-        _mm_pause();
-    }
-    if (state.result.HasValue()) {
-        return std::move(state.result.Value());
-    }
-    return Result<ValueT, ExecError>::MakeErr(ExecError::Failed);
+    return SyncWaitTimeout(std::forward<Sender>(s), dota::Duration{30.0f});
 }
 
 template <typename T = void>
