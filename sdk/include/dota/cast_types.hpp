@@ -38,6 +38,63 @@ struct CastReport {
   constexpr bool operator==(const CastReport &) const noexcept = default;
 };
 
+// Human-facing cast-readiness verdict: a stable subset of CastFail used by
+// CAbility::CheckCast/CanCast. Mapping is total — every CastFail has an
+// image here (see ToCastError).
+enum class CastError : uint8_t {
+  Ready = 0,
+  NotLearned,
+  NotReady,
+  OnCooldown,
+  NoMana,
+  NoHealth,
+  Silenced,
+  Muted,
+  Stunned,
+  OutOfRange,
+  InvalidTarget,
+  Immune,
+  Blocked,
+};
+
+constexpr CastError ToCastError(CastFail fail) noexcept {
+  switch (fail) {
+  case CastFail::Ready:
+    return CastError::Ready;
+  case CastFail::NotLearned:
+    return CastError::NotLearned;
+  case CastFail::Cooldown:
+    return CastError::OnCooldown;
+  case CastFail::NoMana:
+    return CastError::NoMana;
+  case CastFail::NoHealth:
+    return CastError::NoHealth;
+  case CastFail::Silenced:
+    return CastError::Silenced;
+  case CastFail::Muted:
+    return CastError::Muted;
+  case CastFail::Stunned:
+    return CastError::Stunned;
+  case CastFail::OutOfRange:
+    return CastError::OutOfRange;
+  case CastFail::NeedTarget:
+  case CastFail::WaitingToSpawn:
+    return CastError::InvalidTarget;
+  case CastFail::Invulnerable:
+  case CastFail::MagicImmune:
+    return CastError::Immune;
+  case CastFail::Linken:
+  case CastFail::Lotus:
+    return CastError::Blocked;
+  case CastFail::NoAbility:
+  case CastFail::Hidden:
+  case CastFail::Passive:
+  case CastFail::Channeling:
+  default:
+    return CastError::NotReady;
+  }
+};
+
 struct SpellShield {
   bool linken = false;
   bool lotus = false;

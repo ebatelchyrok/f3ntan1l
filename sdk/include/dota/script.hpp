@@ -7,8 +7,8 @@
 // One class, methods below, then DOTA_SCRIPT(YourClass) in the .cpp.
 // The host calls whatever methods you declared. There is no registration list.
 // Plugins are COFF: use fn:: containers (fn::StrBuf, fn::Vec, fn::FlatMap,
-// fn::RingBuffer, fn::Option, fn::Defer, fn::Sleeper). nx:: is the same library.
-// No std::vector, std::string, exceptions, or new/delete of your own.
+// fn::RingBuffer, fn::Option, fn::Defer, fn::Sleeper). nx:: is the same
+// library. No std::vector, std::string, exceptions, or new/delete of your own.
 //
 // Lifecycle
 //   bool OnLoad()
@@ -84,45 +84,69 @@
 //              script::CastAtIfReady(spell, pos)     point spells
 //              script::TriggerIfReady(spell)         no-target
 //              spell.CastAtPredicted(target)         lead the target
-//              spell.JudgeOn(me, target)             CastReport, why it cannot be cast
-//              spell.WillKill(me, target)            raw special, amp, resist, barrier
-//              play::BestSpell(me, target, play::SpellRole::Damage)
-//              play::Commit(spell, me, target)       cast, or break Linken first
-//              play::Fight(me, target)               hits and time to kill or die
-//              play::When(spell, me, target)         cast point, travel, aim point
-//   Combo      combo::PlanCombo(me, target, pool)    greedy 8-step plan, no allocs
-//              combo::CommitCombo(me, plan)          cast steps, pops Linken first
-//              damage::EvalDamage(me, spell, target) raw, dealt, hp_after, ttk
-//              damage::EvalAttackDamage(me, target)  armor-aware attack damage
-//              damage::TimeToKill(me, target, spells) spells + attacks estimate
-//              threat::EvalThreat(me)                incoming, dps, attackers, save
-//              threat::ShouldRetreat(me)             hp/enemies/tower verdict + save
-//              farm::BestLastHit(me)                 creep, wait, after-tower flag
-//              farm::SafeFarmSpot(me)                 nearest safe camp center
-//              build::NextBuy(me, build)             buy_now/next_component/missing
-//              build::BuildCost(ItemId::Blink)       recursive recipe cost, depth<=4
-//              play::LaneOf(pos)  InConeOf(me, target, 30_deg, 1200_u)
+//              spell.JudgeOn(me, target)             CastReport, why it cannot
+//              be cast spell.WillKill(me, target)            raw special, amp,
+//              resist, barrier play::BestSpell(me, target,
+//              play::SpellRole::Damage) play::Commit(spell, me, target) cast,
+//              or break Linken first play::Fight(me, target)               hits
+//              and time to kill or die play::When(spell, me, target) cast
+//              point, travel, aim point
+//   Combo      combo::PlanCombo(me, target, pool)    greedy 8-step plan, no
+//   allocs
+//              combo::CommitCombo(me, plan)          cast steps, pops Linken
+//              first damage::EvalDamage(me, spell, target) raw, dealt,
+//              hp_after, ttk damage::EvalAttackDamage(me, target)  armor-aware
+//              attack damage damage::TimeToKill(me, target, spells) spells +
+//              attacks estimate threat::EvalThreat(me)                incoming,
+//              dps, attackers, save threat::ShouldRetreat(me) hp/enemies/tower
+//              verdict + save farm::BestLastHit(me)                 creep,
+//              wait, after-tower flag farm::SafeFarmSpot(me) nearest safe camp
+//              center build::NextBuy(me, build) buy_now/next_component/missing
+//              build::BuildCost(ItemId::Blink)       recursive recipe cost,
+//              depth<=4 play::LaneOf(pos)  InConeOf(me, target, 30_deg, 1200_u)
 //              kit::Pick(me, query)  kit::FirstReady(me, target, list)
-//              kit::StandPoint  SpawnPoint  BothInside  AllyBelow  EnemiesAround
-//              me.FindItem / FindAbility             first match, typed predicate
-//              spell.AoeRadius()  DamageTypeOf()  TargetTeamOf()
+//              kit::StandPoint  SpawnPoint  BothInside  AllyBelow EnemiesAround
+//              me.FindItem / FindAbility             first match, typed
+//              predicate spell.AoeRadius()  DamageTypeOf()  TargetTeamOf()
 //   Target    targeting::BestTarget(me, role, lock)   sticky pick + hysteresis
 //              targeting::Reset(lock)
-//   Saves     save_select::BestSaveFor(me, ally, threat)  BestDispel  BestNeutralFor
-//   Channel   channel::GateChannel(me, ch)  EnsureToggle  EnsureAutoCast
-//   Map       map_aware::PathDanger  WardSpot  NextObjective
-//   Sim       clash::EvalClash(center, allies)            Sim-backed verdict
-//   Attack     me.MeasureAttack(target)              point, projectile, turn, true damage
+//   Saves     save_select::BestSaveFor(me, ally, threat)  BestDispel
+//   BestNeutralFor Channel   channel::GateChannel(me, ch)  EnsureToggle
+//   EnsureAutoCast Map       map_aware::PathDanger  WardSpot  NextObjective Sim
+//   clash::EvalClash(center, allies)            Sim-backed verdict Attack
+//   me.MeasureAttack(target)              point, projectile, turn, true damage
 //              me.SecondsPerAttack()  AttackPoint()  TimeToFace(pos)
 //              me.TrueDamage(target)  ArmorDamageMultiplier()
-//              me.Shields()                          linken, lotus, mirror, counterspell
-//              me.PredictPos(0.4_s)  Velocity()
-//   Hero       me.Sheet()                            level, xp, primary attr, base and total
+//              me.Shields()                          linken, lotus, mirror,
+//              counterspell me.PredictPos(0.4_s)  Velocity()
+//   Hero       me.Sheet()                            level, xp, primary attr,
+//   base and total
 //              me.RespawnRemaining()  awareness::LastSeen(me)
 //   World      World::GroundZ(pos)  IsPointVisible(pos)  HasLineOfSight(a, b)
 //              World::TreesInRadius(pos, 400_u)      standing trees only
 //              World::FacingHero(me)  NearestHeroToCursor()
 //              GameRules::IsPaused()  FrameTime()
+//   Human      human::Match::Id()  Time()  State()  Radiant()  Dire()  IsDay()
+//              human::Match::NextRune()              earliest rune
+//              ObjectiveTimer human::Team(Enum::TeamNum::Radiant)   Score()
+//              HeroKills() TowerKills()  BarracksKills()  Players(out)
+//              PlayersInto(out) PlayersValue() human::Player::Local()
+//              Kills()  Deaths()  Assists()  Gold() NetWorth()  GPM()  XPM()
+//              LastHits()  Denies()  Hero()  Team()  RespawnRemaining()
+//              BuybackCost()
+//              human::GameRules::Time/State/Mode/IsDay/IsNight/IsPaused/MatchId
+//              human::Camera::Position/Angles/Distance/SetDistance(1200_u)
+//              human::Objective::Next()  TimeUntil()  RoshanAlive()
+//              me.Ultimate()                             DB-marked is_ultimate
+//              me.TalentAt(15)                           tier TalentBranch
+//              spell.CanCast(target)   fn::Result<bool, CastError>: Ready vs
+//                NotLearned/OnCooldown/NoMana/Silenced/Stunned/OutOfRange/...
+//              spell.Cost()  CooldownRemaining()  Range()   thin ABI aliases
+//              item.Name()  Description()  Cost()  IconId() (None: no ABI data)
+//              damage::DamageInstance{amount,type,flags,attacker,victim,ability}
+//              damage::MakeDamageInstance(me, spell, target)
+//              damage::EvalDamageInstance(inst)     complements DamageReport
+//              fn::ArrayView<T>                      ptr+size view, no alloc
 //   Input      Input::IsCaptured()  IsCursorInRect(rect)  IsKeyDownOnce(key)
 //              Camera::Position()  Angles()  Distance()  SetDistance(1200_u)
 //   Path       GridNav::IsTraversable(pos)  GridNav::BuildPath(a, b)
@@ -163,20 +187,25 @@
 //   Numbers    1200_u  0.5_s  80_ms  200_hp   (dota::literals)
 //
 // Typed ids live in dota::abilities, dota::items, dota::buffs, dota::heroes.
-// Schema fields on a generated class are methods: hero.Mana(), modifier.StackCount().
+// Schema fields on a generated class are methods: hero.Mana(),
+// modifier.StackCount().
 //
-// Hand-written files. Generated headers under dota/generated/ are rewritten by just regen.
+// Hand-written files. Generated headers under dota/generated/ are rewritten by
+// just regen.
 //   script.hpp               this list, plus script::Me / Every / CastIfReady
 //   entities.hpp             unit, ability, item, cast verdict
-//   query.hpp                World:: lists, fog, trees, towers
-//   play.hpp                 Fight, When, Commit, lanes
+//   match_objects.hpp        human::
+//   Match/Team/Player/GameRules/Camera/Objective damage.hpp DamageInstance
+//   input view + EvalDamageInstance query.hpp                World:: lists,
+//   fog, trees, towers play.hpp                 Fight, When, Commit, lanes
 //   automation.hpp           kit:: queries; they do not issue orders
 //   combat.hpp               Orbwalker
 //   engine_io.hpp            Input, Camera, ConVar, shop-open
 //   services.hpp             Render, GridNav, Http, Log
 //   menu_and_callbacks.hpp   menu widgets and which On* the host actually calls
 //   umbrella_parity.hpp      MiniMap, Particle, GameLocalizer
-//   detail/bridge_def.hpp    ABI. A new X() needs a host function and a version bump.
+//   detail/bridge_def.hpp    ABI. A new X() needs a host function and a version
+//   bump.
 
 #include "dota/omni.hpp"
 
@@ -232,8 +261,7 @@ bool CastAtIfReady(
   return true;
 }
 
-template <class Spell>
-bool TriggerIfReady(const Spell &spell) noexcept {
+template <class Spell> bool TriggerIfReady(const Spell &spell) noexcept {
   if (!static_cast<bool>(spell) || !spell.CanTrigger())
     return false;
   spell.Trigger();
