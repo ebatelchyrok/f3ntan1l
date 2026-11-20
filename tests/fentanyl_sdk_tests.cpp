@@ -911,12 +911,12 @@ bool RunSuite2(const HostBindings &host,
   CHECK(GameRules::NextBountyRuneIn().seconds > 0.0f);
 
   // Projectiles, AttackTracker, HealthPrediction, Aggro
-  CHECK(Projectiles::Tracking().size() == 1u);
-  CHECK(AttackTracker::ActiveAttacks().size() == 1u);
+  CHECK(Projectiles::TrackingStream().size() == 1u);
+  CHECK(AttackTracker::ActiveAttacksStream().size() == 1u);
 
   CNPC enemy_creep(Handle{s.enemy_creep});
   CHECK(enemy_creep.IsLaneCreep());
-  CHECK(Projectiles::IncomingTo(enemy_creep).size() == 1u);
+  CHECK(Projectiles::IncomingToStream(enemy_creep).size() == 1u);
   const float pred_hp = HealthPrediction::PredictHP(
       enemy_creep, me.AttackLandingTime(enemy_creep));
   CHECK(pred_hp < static_cast<float>(enemy_creep.GetHealth()));
@@ -2447,14 +2447,14 @@ bool RunSuite8(const HostBindings &host,
                        Enum::AttachmentId::HitLoc, {1.0f, 2.0f, 3.0f});
   p.SetShouldDraw(false);
 
-  CHECK(trackers::ActiveParticles().size() >= 1);
+  CHECK(trackers::ActiveParticlesStream().size() >= 1);
   auto found_p = trackers::FindParticle(p.Index());
   CHECK(found_p.HasValue());
   CHECK((found_p->cp_mask & ((1u << 1) | (1u << 2))) ==
         ((1u << 1) | (1u << 2)));
   CHECK_NEAR(found_p->cp[1].x, 12.0f, 1e-3f);
   CHECK_NEAR(found_p->cp[2].z, 250.0f * 0.0f + 128.0f + 65.0f + 3.0f, 1e-3f);
-  CHECK(trackers::FindParticlesFor(me).size() >= 1);
+  CHECK(trackers::FindParticlesForStream(me).size() >= 1);
   p.Destroy();
   CHECK(!trackers::FindParticle(1).HasValue());
 
@@ -2559,12 +2559,12 @@ bool RunSuite8(const HostBindings &host,
   host.MockSpawnUnit(&neutral_creep, "npc_dota_neutral_kobold",
                      "C_DOTA_BaseNPC_Creep_Neutral", false);
 
-  CHECK(Camps::All().size() >= 4);
-  CHECK(Camps::InRadius({3200.0f, -4500.0f, 128.0f}, 400_u).size() >= 1);
+  CHECK(Camps::AllStream().size() >= 4);
+  CHECK(Camps::InRadiusStream({3200.0f, -4500.0f, 128.0f}, 400_u).size() >= 1);
   auto unclear = Camps::NearestUnclear({3000.0f, -4300.0f, 128.0f});
   CHECK(unclear.HasValue() && unclear->Contains({3210.0f, -4490.0f, 128.0f}));
 
-  CHECK(lane::Waves(Enum::LaneId::Mid).size() >= 2);
+  CHECK(lane::WavesStream(Enum::LaneId::Mid).size() >= 2);
   auto clash = lane::PredictClash(Enum::LaneId::Mid);
   CHECK(clash.is_valid);
   CHECK_NEAR(clash.clash_pos.x, 0.0f, 1.0f);
@@ -2654,7 +2654,7 @@ bool RunSuite8(const HostBindings &host,
                       static_cast<uint32_t>(ItemId::BroomHandle));
   SetSchema<uint32_t>(host, tok_raw, "m_iChoice1",
                       static_cast<uint32_t>(ItemId::ArcaneRing));
-  auto choices = CItem(Handle{tok_raw}).AsTierToken().Choices();
+  auto choices = CItem(Handle{tok_raw}).AsTierToken().ChoicesValue();
   CHECK(choices.size() == 2);
   CHECK(choices[0] == ItemId::BroomHandle && choices[1] == ItemId::ArcaneRing);
 
@@ -2704,16 +2704,16 @@ bool RunSuite8(const HostBindings &host,
   host.MockSetPlayerEconomy(&pe);
   Engine::SetQuickBuy(ItemId::Blink, true);
   CPlayer lp = Player::Local();
-  CHECK(lp.QuickBuyItems().size() == 1 &&
-        lp.QuickBuyItems()[0] == ItemId::Blink);
+  CHECK(lp.QuickBuyItemsValue().size() == 1 &&
+        lp.QuickBuyItemsValue()[0] == ItemId::Blink);
   CHECK(lp.NeutralInfo().player_id == 0);
   lp.AddSelectedUnit(me);
   lp.AddSelectedUnit(CNPC(Handle{ally_raw}));
-  CHECK(lp.SelectedUnits().size() == 2);
+  CHECK(lp.SelectedUnitsStream().Size() == 2);
   lp.SetQueryUnit(enemy);
   CHECK(lp.QueryUnit() == enemy);
   lp.ClearSelectedUnits();
-  CHECK(lp.SelectedUnits().empty());
+  CHECK(lp.SelectedUnitsStream().Empty());
 
   // 5. GridNav::NpcMap, Render v2 Guards, MiniMap, GameLocalizer, Chat,
   // AutoWireCallbacks
@@ -2903,7 +2903,7 @@ bool RunSuite9(const HostBindings &host,
         Camps::PairClearKind::Clip);
   CHECK(Camps::PairClearClass(2600_u, 1800_u, 200_u).kind ==
         Camps::PairClearKind::None);
-  auto pairs = Camps::PairAdjacent(Camps::All(), 1600_u, 200_u);
+  auto pairs = Camps::PairAdjacentStream(Camps::AllStream(), 1600_u, 200_u);
   CHECK(!pairs.empty());
 
   // 3. Defense classification, tether break, fire window, lock table, save
@@ -4141,7 +4141,272 @@ bool RunSuite15(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE 16: COFF scratch-safety ====================
+// Covers the caller-provided-buffer span/value overloads that replaced the
+// DOTA_SCRATCH_TLS statics: aliasing stability across simultaneous calls,
+// fn::par worker safety, Into clamping, Stream/Into consistency, and legacy
+// compatibility. No new ABI.
+bool RunSuite16(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  (void)api;
+  std::printf("[Suite 16] COFF scratch-safety (Into/Stream/value APIs, "
+              "fn::par)...\n");
+  host.MockReset();
+
+  float t = 300.0f;
+  host.MockSetTime(t, t - 30.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo lina_info{};
+  lina_info.kind = EntityKind::Hero;
+  lina_info.team = Team::Radiant;
+  lina_info.is_alive = true;
+  lina_info.is_dormant = false;
+  lina_info.pos = {0.0f, 0.0f, 128.0f};
+  lina_info.hp = 1000.0f;
+  lina_info.max_hp = 1000.0f;
+  lina_info.mana = 800.0f;
+  lina_info.max_mana = 800.0f;
+  const uint64_t lina_raw = host.MockSpawnUnit(&lina_info, "npc_dota_hero_lina",
+                                               "C_DOTA_BaseNPC_Hero", true);
+  CHero lina(Handle{lina_raw});
+
+  ActionInfo laguna_info{};
+  laguna_info.slot = 3;
+  laguna_info.level = 1;
+  laguna_info.is_learned = true;
+  laguna_info.is_ready = true;
+  laguna_info.mana_cost = 250.0f;
+  laguna_info.cast_range = 600.0f;
+  laguna_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  host.MockAddAction(lina_raw, &laguna_info, "lina_laguna_blade", 0, 0);
+
+  HeroInfo axe_info{};
+  axe_info.kind = EntityKind::Hero;
+  axe_info.team = Team::Dire;
+  axe_info.is_alive = true;
+  axe_info.is_dormant = false;
+  axe_info.pos = {420.0f, 0.0f, 128.0f};
+  axe_info.hp = 700.0f;
+  axe_info.max_hp = 1000.0f;
+  const uint64_t axe_raw = host.MockSpawnUnit(&axe_info, "npc_dota_hero_axe",
+                                              "C_DOTA_BaseNPC_Hero", false);
+  CHero axe(Handle{axe_raw});
+
+  // 1. Aliasing: two simultaneous Into calls share nothing.
+  CHero buf_a[32]{};
+  CHero buf_b[32]{};
+  const size_t n_a = Heroes::GetAllInto(std::span<CHero>(buf_a, 32));
+  const size_t n_b = Heroes::GetAllInto(std::span<CHero>(buf_b, 32));
+  CHECK(n_a >= 2 && n_a == n_b);
+  for (size_t i = 0; i < n_a; ++i)
+    CHECK(buf_a[i].Id() == buf_b[i].Id());
+  // Mutating one caller buffer cannot disturb later queries.
+  buf_a[0] = CHero{};
+  const auto all_after = Heroes::All();
+  CHECK(all_after.Size() == n_a);
+  CHECK(all_after[0].Id() == buf_b[0].Id());
+  // Into clamps to the caller buffer (no overrun on tiny spans).
+  CHero tiny[1]{};
+  CHECK(Heroes::GetAllInto(std::span<CHero>(tiny, 1)) == 1);
+  CHECK(Heroes::GetAllInto(std::span<CHero>{}) == 0);
+
+  // Value/stream consistency for radius queries.
+  CHero rbuf[32]{};
+  const size_t n_r = lina.GetHeroesInRadiusInto(
+      std::span<CHero>(rbuf, 32), 2000.0f, Enum::TeamType::Enemy, true, true);
+  const auto rstream = lina.GetHeroesInRadiusStream(2000.0f);
+  CHECK(rstream.Size() == n_r);
+  CHECK(n_r >= 1);
+  CHero hbuf[32]{};
+  const size_t n_h = Heroes::InRadiusInto(
+      lina.Pos(), 2000.0f, Team::Radiant, Enum::TeamType::Both,
+      std::span<CHero>(hbuf, 32), true, true);
+  const auto hstream =
+      Heroes::InRadiusStream(lina.Pos(), 2000.0f, Team::Radiant,
+                             Enum::TeamType::Both, true, true);
+  CHECK(hstream.Size() == n_h);
+
+  // 2. fn::par workers: disjoint caller buffers, no shared static.
+  constexpr size_t kWorkers = 8;
+  CHero wbuf[kWorkers][8]{};
+  uint32_t wcount[kWorkers]{};
+  fn::par::ForIndex(kWorkers, size_t{1}, [&](size_t i) noexcept {
+    wcount[i] = static_cast<uint32_t>(
+        Heroes::GetAllInto(std::span<CHero>(wbuf[i], 8)));
+  });
+  for (size_t i = 0; i < kWorkers; ++i) {
+    CHECK(wcount[i] == n_a);
+    for (size_t j = 0; j < wcount[i]; ++j)
+      CHECK(wbuf[i][j].Id() == buf_b[j].Id());
+  }
+  // Value APIs are trivially worker-safe (fully owned).
+  uint32_t wsize[kWorkers]{};
+  fn::par::ForIndex(kWorkers, size_t{1}, [&](size_t i) noexcept {
+    wsize[i] = static_cast<uint32_t>(Entities::Heroes().Size());
+  });
+  for (size_t i = 0; i < kWorkers; ++i)
+    CHECK(wsize[i] == n_a);
+
+  // 3. UnitStream accessor surface.
+  const auto heroes = Entities::Heroes();
+  CHECK(heroes.Size() == n_a);
+  CHECK(!heroes.Empty());
+  CHECK(heroes[0].Id() == buf_b[0].Id());
+  CHECK(heroes.Data()[1].Id() == buf_b[1].Id());
+  CHECK(heroes.AsSpan().size() == n_a);
+  const std::span<const CHero> heroes_span = heroes;
+  CHECK(heroes_span.size() == n_a);
+
+  // 4. Entity-member Into/Stream consistency.
+  CAbility abuf[64]{};
+  const size_t n_ab = lina.AbilitiesInto(std::span<CAbility>(abuf, 64));
+  const auto abstream = lina.AbilitiesStream();
+  CHECK(abstream.Size() == n_ab);
+  CHECK(n_ab >= 1);
+  CModifier mbuf[64]{};
+  const size_t n_m = lina.ModifiersInto(std::span<CModifier>(mbuf, 64));
+  CHECK(lina.ModifiersStream().Size() == n_m);
+  const auto itemstream = lina.ItemsStream();
+  CItem ibuf[64]{};
+  CHECK(itemstream.Size() == lina.ItemsInto(std::span<CItem>(ibuf, 64)));
+  // FindAbility/FindItem run on caller buffers internally.
+  const auto found = lina.FindAbility(
+      [](const CAbility &a) noexcept { return a && a.IsReady(); });
+  CHECK(found.HasValue());
+  const auto missing = lina.FindItem(
+      [](const CItem &it) noexcept { return static_cast<bool>(it); });
+  CHECK(!missing.HasValue());
+  // Typed trait vectors (no static involved).
+  const auto nukes = lina.QueryCapabilitiesVec<traits::INuke>(false);
+  (void)nukes;
+
+  // 5. Monitor Into/Stream consistency (mock may be empty: check shape).
+  monitors::TeleportInfo tpbuf[2]{};
+  const size_t n_tp = monitors::GetActiveTeleportsInto(
+      std::span<monitors::TeleportInfo>(tpbuf, 2));
+  CHECK(n_tp <= 2);
+  CHECK(monitors::GetActiveTeleportsStream().Size() >= n_tp);
+  monitors::CCamp campbuf[4]{};
+  const size_t n_camps = monitors::GetNeutralCampsInto(
+      std::span<monitors::CCamp>(campbuf, 4));
+  CHECK(n_camps <= 4);
+  const auto campstream = monitors::GetNeutralCampsStream();
+  CHECK(campstream.Size() >= n_camps);
+
+  // 6. Umbrella value APIs: Into/Stream agreement.
+  TrackedParticleAbi pbuf[8]{};
+  const size_t n_p = trackers::ActiveParticlesInto(
+      std::span<TrackedParticleAbi>(pbuf, 8));
+  CHECK(trackers::ActiveParticlesStream().Size() >= n_p);
+  TrackedParticleAbi fpbuf[8]{};
+  const size_t n_fp = trackers::FindParticlesForInto(
+      lina, std::span<TrackedParticleAbi>(fpbuf, 8));
+  CHECK(trackers::FindParticlesForStream(lina).Size() == n_fp);
+  CCampBox cbuf[8]{};
+  const size_t n_cb = Camps::AllInto(std::span<CCampBox>(cbuf, 8));
+  CHECK(Camps::AllStream().Size() >= n_cb);
+  CCampBox crbuf[8]{};
+  const size_t n_cr = Camps::InRadiusInto(
+      lina.Pos(), Distance{4000.0f}, std::span<CCampBox>(crbuf, 8));
+  CHECK(Camps::InRadiusStream(lina.Pos(), Distance{4000.0f}).Size() == n_cr);
+  LaneWaveInfoAbi wvbuf[8]{};
+  const size_t n_w =
+      lane::WavesInto(std::span<LaneWaveInfoAbi>(wvbuf, 8));
+  CHECK(lane::WavesStream().Size() >= n_w);
+  LaneWaveInfoAbi wfbuf[8]{};
+  const size_t n_wf = lane::WavesInto(
+      Enum::LaneId::Mid, std::span<LaneWaveInfoAbi>(wfbuf, 8));
+  CHECK(lane::WavesStream(Enum::LaneId::Mid).Size() == n_wf);
+  if (n_cb > 0) {
+    Camps::CampPairGroup pgbuf[8]{};
+    const size_t n_pg = Camps::PairAdjacentInto(
+        std::span<const CCampBox>(cbuf, n_cb),
+        std::span<Camps::CampPairGroup>(pgbuf, 8));
+    CHECK(Camps::PairAdjacentStream(
+              std::span<const CCampBox>(cbuf, n_cb)).Size() == n_pg);
+    (void)pgbuf;
+  }
+
+  // 7. Prediction/attack value APIs: Into/Stream agreement.
+  TrackingProjectile trbuf[8]{};
+  const size_t n_tr = Projectiles::TrackingInto(
+      std::span<TrackingProjectile>(trbuf, 8));
+  CHECK(Projectiles::TrackingStream().Size() >= n_tr);
+  LinearProjectile libuf[8]{};
+  const size_t n_li =
+      Projectiles::LinearInto(std::span<LinearProjectile>(libuf, 8));
+  CHECK(Projectiles::LinearStream().Size() >= n_li);
+  TrackingProjectile inbuf[8]{};
+  const size_t n_in = Projectiles::IncomingToInto(
+      axe, std::span<TrackingProjectile>(inbuf, 8));
+  CHECK(Projectiles::IncomingToStream(axe).Size() == n_in);
+  AttackRecord atbuf[8]{};
+  const size_t n_at =
+      AttackTracker::ActiveAttacksInto(std::span<AttackRecord>(atbuf, 8));
+  CHECK(AttackTracker::ActiveAttacksStream().Size() >= n_at);
+  AttackRecord iabuf[8]{};
+  const size_t n_ia = AttackTracker::IncomingAttacksOnInto(
+      axe, std::span<AttackRecord>(iabuf, 8));
+  CHECK(AttackTracker::IncomingAttacksOnStream(axe).Size() == n_ia);
+  CNPC ubuf[8]{};
+  const size_t n_u =
+      Aggro::UnitsTargetingInto(axe, std::span<CNPC>(ubuf, 8));
+  CHECK(Aggro::UnitsTargetingStream(axe).Size() == n_u);
+
+  // 8. Player/courier value APIs (fresh mock: zero counts, shapes hold).
+  CPlayer lp = Players::Local();
+  ItemId qbbuf[4]{};
+  const size_t n_qb =
+      lp.QuickBuyItemsInto(std::span<ItemId>(qbbuf, 4));
+  CHECK(lp.QuickBuyItemsValue().Size() >= n_qb);
+  CNPC selbuf[4]{};
+  const size_t n_sel =
+      lp.SelectedUnitsInto(std::span<CNPC>(selbuf, 4));
+  CHECK(lp.SelectedUnitsStream().Size() >= n_sel);
+  CPlayer plbuf[4]{};
+  const size_t n_pl = Players::AllInto(std::span<CPlayer>(plbuf, 4));
+  CHECK(Players::AllStream().Size() >= n_pl);
+  CHECK(Players::AlliesStream().Size() <= Players::AllStream().Size());
+  CHECK(Players::EnemiesStream().Size() <= Players::AllStream().Size());
+  CCourier cobuf[4]{};
+  const size_t n_co = Couriers::AllInto(std::span<CCourier>(cobuf, 4));
+  CHECK(Couriers::AllStream().Size() >= n_co);
+  CHECK(Couriers::AlliedStream().Size() <= Couriers::AllStream().Size());
+  FlightRecordEntry recbuf[8]{};
+  const size_t n_rb = FlightRecorder::RecentEntriesInto(
+      std::span<FlightRecordEntry>(recbuf, 8));
+  CHECK(FlightRecorder::RecentEntriesStream().Size() >= n_rb);
+
+  // 9. Spatial Into writes into the caller buffer (no static involved).
+  {
+    auto creeps = World::Creeps();
+    CNPC nuke_targets[64]{};
+    const auto sol = Spatial::BestCircleAoEInto(
+        lina.Pos(), Distance{600.0f}, Distance{300.0f}, creeps,
+        std::span<CNPC>(nuke_targets, 64));
+    CHECK(sol.targets.data() >= nuke_targets &&
+          sol.targets.data() <= nuke_targets + 64);
+    CHECK(sol.targets.size() <= 64);
+  }
+
+  // 10. Legacy compatibility spot-check (deprecated statics still behave).
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable : 4996)
+#endif
+  CHECK(Heroes::GetAll().size() == n_a);
+  CHECK(Camps::All().size() >= n_cb);
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
+
+  std::printf("[Suite 16] PASSED\n");
+  return true;
+}
+
 } // namespace
+
 
 int main(int argc, char **argv) {
   TestPaths paths{};
@@ -4192,6 +4457,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite13(host, api);
   ok = ok && RunSuite14(host, api);
   ok = ok && RunSuite15(host, api);
+  ok = ok && RunSuite16(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

@@ -15,13 +15,34 @@ namespace dota {
 
 namespace trackers {
 
+// COFF-safe core: writes into caller-provided storage, returns count.
+inline size_t ActiveParticlesInto(std::span<TrackedParticleAbi> out) noexcept {
+  if (!detail::g_Api || !detail::g_Api->Trackers_GetParticles || out.empty())
+    return 0;
+  size_t n = detail::g_Api->Trackers_GetParticles(out.data(), out.size());
+  if (n > out.size())
+    n = out.size();
+  return n;
+}
+
+// Value variant: fully caller-owned, no aliasing across calls.
+inline fn::Vec<TrackedParticleAbi, 128> ActiveParticlesStream() noexcept {
+  fn::Vec<TrackedParticleAbi, 128> s;
+  s.Reserve(128);
+  TrackedParticleAbi buf[128]{};
+  const size_t n = ActiveParticlesInto(std::span<TrackedParticleAbi>(buf, 128));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+[[deprecated("Use ActiveParticlesInto(out) or ActiveParticlesStream(): "
+             "shared static buffer is racy under fn::par")]]
 inline std::span<const TrackedParticleAbi> ActiveParticles() noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
   DOTA_SCRATCH_TLS std::array<TrackedParticleAbi, 128> s_buf{};
-  if (!detail::g_Api || !detail::g_Api->Trackers_GetParticles)
-    return {};
-  size_t n = detail::g_Api->Trackers_GetParticles(s_buf.data(), s_buf.size());
-  if (n > s_buf.size())
-    n = s_buf.size();
+  const size_t n = ActiveParticlesInto(
+      std::span<TrackedParticleAbi>(s_buf.data(), s_buf.size()));
   return {s_buf.data(), n};
 }
 
@@ -35,18 +56,43 @@ inline fn::Option<TrackedParticleAbi> FindParticle(int32_t index) noexcept {
   return {};
 }
 
-inline std::span<const TrackedParticleAbi>
-FindParticlesFor(CEntity ent) noexcept {
-  DOTA_SCRATCH_TLS std::array<TrackedParticleAbi, 64> s_filtered{};
-  if (!ent.IsValid())
-    return {};
+// COFF-safe core: writes into caller-provided storage, returns count.
+inline size_t FindParticlesForInto(CEntity ent,
+                                   std::span<TrackedParticleAbi> out) noexcept {
+  if (!ent.IsValid() || out.empty())
+    return 0;
+  TrackedParticleAbi buf[128]{};
+  const size_t n = ActiveParticlesInto(std::span<TrackedParticleAbi>(buf, 128));
   size_t count = 0;
-  for (const TrackedParticleAbi &tp : ActiveParticles()) {
-    if (tp.entity == ent.Id() && count < s_filtered.size()) {
-      s_filtered[count++] = tp;
+  for (size_t i = 0; i < n && count < out.size(); ++i) {
+    if (buf[i].entity == ent.Id()) {
+      out[count++] = buf[i];
     }
   }
-  return {s_filtered.data(), count};
+  return count;
+}
+
+// Value variant: fully caller-owned, no aliasing across calls.
+inline fn::Vec<TrackedParticleAbi, 64> FindParticlesForStream(CEntity ent) noexcept {
+  fn::Vec<TrackedParticleAbi, 64> s;
+  TrackedParticleAbi buf[64]{};
+  const size_t n =
+      FindParticlesForInto(ent, std::span<TrackedParticleAbi>(buf, 64));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+[[deprecated("Use FindParticlesForInto(ent, out) or "
+             "FindParticlesForStream(ent): shared static buffer is racy "
+             "under fn::par")]]
+inline std::span<const TrackedParticleAbi>
+FindParticlesFor(CEntity ent) noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
+  DOTA_SCRATCH_TLS std::array<TrackedParticleAbi, 64> s_filtered{};
+  const size_t n = FindParticlesForInto(
+      ent, std::span<TrackedParticleAbi>(s_filtered.data(), 64));
+  return {s_filtered.data(), n};
 }
 
 inline float RecentDamage(CEntity target, Duration window = Duration{2.0f},
@@ -301,41 +347,91 @@ public:
 
 namespace Camps {
 
-inline std::span<const CCampBox> All() noexcept {
-  DOTA_SCRATCH_TLS std::array<CCampBox, 32> s_boxes{};
-  if (!detail::g_Api || !detail::g_Api->Camp_GetBoxes)
-    return {};
+// COFF-safe core: writes into caller-provided storage, returns count.
+inline size_t AllInto(std::span<CCampBox> out) noexcept {
+  if (!detail::g_Api || !detail::g_Api->Camp_GetBoxes || out.empty())
+    return 0;
   CampBoxInfoAbi raw[32]{};
-  size_t n = detail::g_Api->Camp_GetBoxes(raw, s_boxes.size());
-  if (n > s_boxes.size())
-    n = s_boxes.size();
+  size_t n = detail::g_Api->Camp_GetBoxes(raw, 32);
+  if (n > 32)
+    n = 32;
+  if (n > out.size())
+    n = out.size();
   for (size_t i = 0; i < n; ++i)
-    s_boxes[i] = CCampBox(raw[i]);
+    out[i] = CCampBox(raw[i]);
+  return n;
+}
+
+// Value variant: fully caller-owned, no aliasing across calls.
+inline fn::Vec<CCampBox, 32> AllStream() noexcept {
+  fn::Vec<CCampBox, 32> s;
+  CCampBox buf[32]{};
+  const size_t n = AllInto(std::span<CCampBox>(buf, 32));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+[[deprecated("Use Camps::AllInto(out) or Camps::AllStream(): shared static "
+             "buffer is racy under fn::par")]]
+inline std::span<const CCampBox> All() noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
+  DOTA_SCRATCH_TLS std::array<CCampBox, 32> s_boxes{};
+  const size_t n = AllInto(std::span<CCampBox>(s_boxes.data(), 32));
   return {s_boxes.data(), n};
 }
 
-inline std::span<const CCampBox> InRadius(Vector center,
-                                          Distance radius) noexcept {
-  DOTA_SCRATCH_TLS std::array<CCampBox, 32> s_filtered{};
+// COFF-safe core: writes into caller-provided storage, returns count.
+inline size_t InRadiusInto(Vector center, Distance radius,
+                           std::span<CCampBox> out) noexcept {
+  if (out.empty())
+    return 0;
+  CCampBox buf[32]{};
+  const size_t n = AllInto(std::span<CCampBox>(buf, 32));
   size_t count = 0;
-  for (const CCampBox &box : All()) {
-    if (box.DistTo(center) <= radius.units && count < s_filtered.size()) {
-      s_filtered[count++] = box;
+  for (size_t i = 0; i < n && count < out.size(); ++i) {
+    if (buf[i].DistTo(center) <= radius.units) {
+      out[count++] = buf[i];
     }
   }
-  return {s_filtered.data(), count};
+  return count;
+}
+
+// Value variant: fully caller-owned, no aliasing across calls.
+inline fn::Vec<CCampBox, 32> InRadiusStream(Vector center,
+                                            Distance radius) noexcept {
+  fn::Vec<CCampBox, 32> s;
+  CCampBox buf[32]{};
+  const size_t n = InRadiusInto(center, radius, std::span<CCampBox>(buf, 32));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+[[deprecated("Use Camps::InRadiusInto(center, radius, out) or "
+             "Camps::InRadiusStream(center, radius): shared static buffer is "
+             "racy under fn::par")]]
+inline std::span<const CCampBox> InRadius(Vector center,
+                                          Distance radius) noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
+  DOTA_SCRATCH_TLS std::array<CCampBox, 32> s_filtered{};
+  const size_t n = InRadiusInto(
+      center, radius, std::span<CCampBox>(s_filtered.data(), 32));
+  return {s_filtered.data(), n};
 }
 
 inline fn::Option<CCampBox> NearestUnclear(Vector from) noexcept {
   fn::Option<CCampBox> best{};
   float best_dist = 1e9f;
-  for (const CCampBox &box : All()) {
-    if (box.IsKnownClear())
+  CCampBox buf[32]{};
+  const size_t n = AllInto(std::span<CCampBox>(buf, 32));
+  for (size_t i = 0; i < n; ++i) {
+    if (buf[i].IsKnownClear())
       continue;
-    float d = box.DistTo(from);
+    float d = buf[i].DistTo(from);
     if (d < best_dist) {
       best_dist = d;
-      best = box;
+      best = buf[i];
     }
   }
   return best;
@@ -386,25 +482,73 @@ inline int32_t GetMeepoIndex(CEntity hero = {}) noexcept {
 
 namespace lane {
 
+// COFF-safe core: writes into caller-provided storage, returns count.
+inline size_t WavesInto(std::span<LaneWaveInfoAbi> out) noexcept {
+  if (!detail::g_Api || !detail::g_Api->Lane_GetWaves || out.empty())
+    return 0;
+  size_t n = detail::g_Api->Lane_GetWaves(out.data(), out.size());
+  if (n > out.size())
+    n = out.size();
+  return n;
+}
+
+// Value variant: fully caller-owned, no aliasing across calls.
+inline fn::Vec<LaneWaveInfoAbi, 32> WavesStream() noexcept {
+  fn::Vec<LaneWaveInfoAbi, 32> s;
+  s.Reserve(32);
+  LaneWaveInfoAbi buf[32]{};
+  const size_t n = WavesInto(std::span<LaneWaveInfoAbi>(buf, 32));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+[[deprecated("Use lane::WavesInto(out) or lane::WavesStream(): shared static "
+             "buffer is racy under fn::par")]]
 inline std::span<const LaneWaveInfoAbi> Waves() noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
   DOTA_SCRATCH_TLS std::array<LaneWaveInfoAbi, 32> s_waves{};
-  if (!detail::g_Api || !detail::g_Api->Lane_GetWaves)
-    return {};
-  size_t n = detail::g_Api->Lane_GetWaves(s_waves.data(), s_waves.size());
-  if (n > s_waves.size())
-    n = s_waves.size();
+  const size_t n =
+      WavesInto(std::span<LaneWaveInfoAbi>(s_waves.data(), s_waves.size()));
   return {s_waves.data(), n};
 }
 
-inline std::span<const LaneWaveInfoAbi> Waves(Enum::LaneId lane_id) noexcept {
-  DOTA_SCRATCH_TLS std::array<LaneWaveInfoAbi, 32> s_filtered{};
+// COFF-safe core: writes into caller-provided storage, returns count.
+inline size_t WavesInto(Enum::LaneId lane_id,
+                        std::span<LaneWaveInfoAbi> out) noexcept {
+  if (out.empty())
+    return 0;
+  LaneWaveInfoAbi buf[32]{};
+  const size_t n = WavesInto(std::span<LaneWaveInfoAbi>(buf, 32));
   size_t count = 0;
-  for (const LaneWaveInfoAbi &w : Waves()) {
-    if (w.lane == lane_id && count < s_filtered.size()) {
-      s_filtered[count++] = w;
+  for (size_t i = 0; i < n && count < out.size(); ++i) {
+    if (buf[i].lane == lane_id) {
+      out[count++] = buf[i];
     }
   }
-  return {s_filtered.data(), count};
+  return count;
+}
+
+// Value variant: fully caller-owned, no aliasing across calls.
+inline fn::Vec<LaneWaveInfoAbi, 32>
+WavesStream(Enum::LaneId lane_id) noexcept {
+  fn::Vec<LaneWaveInfoAbi, 32> s;
+  LaneWaveInfoAbi buf[32]{};
+  const size_t n =
+      WavesInto(lane_id, std::span<LaneWaveInfoAbi>(buf, 32));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+[[deprecated("Use lane::WavesInto(lane, out) or lane::WavesStream(lane): "
+             "shared static buffer is racy under fn::par")]]
+inline std::span<const LaneWaveInfoAbi> Waves(Enum::LaneId lane_id) noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
+  DOTA_SCRATCH_TLS std::array<LaneWaveInfoAbi, 32> s_filtered{};
+  const size_t n = WavesInto(
+      lane_id, std::span<LaneWaveInfoAbi>(s_filtered.data(), 32));
+  return {s_filtered.data(), n};
 }
 
 inline LaneClashPredictionAbi PredictClash(Enum::LaneId lane_id) noexcept {
@@ -479,18 +623,37 @@ public:
   static constexpr ItemId kId = ItemId::TierToken;
   using CItem::CItem;
 
-  std::span<const ItemId> Choices() const noexcept {
-    DOTA_SCRATCH_TLS std::array<ItemId, 8> s_choices{};
+  // COFF-safe core: writes into caller-provided storage, returns count.
+  size_t ChoicesInto(std::span<ItemId> out) const noexcept {
     if (!h_.IsValid() || !detail::g_Api ||
-        !detail::g_Api->Item_GetTierTokenChoices)
-      return {};
+        !detail::g_Api->Item_GetTierTokenChoices || out.empty())
+      return 0;
     Hash32 raw[8]{};
-    size_t n =
-        detail::g_Api->Item_GetTierTokenChoices(h_, raw, s_choices.size());
-    if (n > s_choices.size())
-      n = s_choices.size();
+    size_t n = detail::g_Api->Item_GetTierTokenChoices(h_, raw, 8);
+    if (n > 8)
+      n = 8;
+    if (n > out.size())
+      n = out.size();
     for (size_t i = 0; i < n; ++i)
-      s_choices[i] = static_cast<ItemId>(raw[i]);
+      out[i] = static_cast<ItemId>(raw[i]);
+    return n;
+  }
+  // Value variant: fully caller-owned, no aliasing across calls.
+  fn::Vec<ItemId, 8> ChoicesValue() const noexcept {
+    fn::Vec<ItemId, 8> s;
+    ItemId buf[8]{};
+    const size_t n = ChoicesInto(std::span<ItemId>(buf, 8));
+    for (size_t i = 0; i < n; ++i)
+      s.Push(buf[i]);
+    return s;
+  }
+  [[deprecated("Use ChoicesInto(out) or ChoicesValue(): shared static buffer "
+               "is racy under fn::par")]]
+  std::span<const ItemId> Choices() const noexcept {
+    // legacy: shared static buffer, kept for source compatibility only.
+    DOTA_SCRATCH_TLS std::array<ItemId, 8> s_choices{};
+    const size_t n =
+        ChoicesInto(std::span<ItemId>(s_choices.data(), s_choices.size()));
     return {s_choices.data(), n};
   }
 };
@@ -575,6 +738,18 @@ inline Enum::Attribute GetStat(const CItem &vambrace) noexcept {
 } // namespace Vambrace
 
 namespace TierToken {
+// COFF-safe core: writes into caller-provided storage, returns count.
+inline size_t GetChoicesInto(const CItem &token,
+                             std::span<ItemId> out) noexcept {
+  return CTierToken(token.Id()).ChoicesInto(out);
+}
+// Value variant: fully caller-owned, no aliasing across calls.
+inline fn::Vec<ItemId, 8> GetChoicesValue(const CItem &token) noexcept {
+  return CTierToken(token.Id()).ChoicesValue();
+}
+[[deprecated("Use TierToken::GetChoicesInto(token, out) or "
+             "TierToken::GetChoicesValue(token): shared static buffer is "
+             "racy under fn::par")]]
 inline std::span<const ItemId> GetChoices(const CItem &token) noexcept {
   return CTierToken(token.Id()).Choices();
 }
@@ -698,6 +873,21 @@ inline CPlayer ById(int32_t id) noexcept { return Players::ById(id); }
 inline PlayerNeutralInfoAbi GetNeutralInfo(const CPlayer &p) noexcept {
   return p.NeutralInfo();
 }
+// COFF-safe core: writes into caller-provided storage, returns count.
+inline size_t GetSelectedUnitsInto(std::span<CNPC> out) noexcept {
+  return Players::Local().SelectedUnitsInto(out);
+}
+// Value variant: fully caller-owned, no aliasing across calls.
+inline UnitStream<CNPC, 64> GetSelectedUnitsStream() noexcept {
+  UnitStream<CNPC, 64> s;
+  CNPC buf[64]{};
+  const size_t n = GetSelectedUnitsInto(std::span<CNPC>(buf, 64));
+  for (size_t i = 0; i < n; ++i) s.Push(buf[i]);
+  return s;
+}
+[[deprecated("Use Player::GetSelectedUnitsInto(out) or "
+             "Player::GetSelectedUnitsStream(): shared static buffer is racy "
+             "under fn::par")]]
 inline std::span<const CNPC> GetSelectedUnits() noexcept {
   return Players::Local().SelectedUnits();
 }

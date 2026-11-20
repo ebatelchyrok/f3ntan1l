@@ -125,8 +125,11 @@ public:
     void SampleHeroesInRadius(const CNPC& origin, Distance radius = Distance{1600.0f}) noexcept {
         if (!origin) return;
         float now_time = GameRules::GetGameTime();
-        for (const CHero& enemy : origin.GetHeroesInRadius(radius, Enum::TeamType::Enemy, true, true)) {
-            SampleUnit(enemy, now_time);
+        CHero buf[64]{};
+        const size_t n = origin.GetHeroesInRadiusInto(
+            std::span<CHero>(buf, 64), radius, Enum::TeamType::Enemy, true, true);
+        for (size_t i = 0; i < n; ++i) {
+            SampleUnit(buf[i], now_time);
         }
     }
 
@@ -187,6 +190,8 @@ namespace aim {
 using prediction::SmoothedVelocity;
 
 inline SmoothedVelocity& GlobalVelocityTracker() noexcept {
+    // intentional singleton: long-lived velocity history, not per-call
+    // scratch. fn::par workers must use a thread-local SmoothedVelocity.
     DOTA_SCRATCH_TLS SmoothedVelocity s_tracker{};
     return s_tracker;
 }
@@ -505,12 +510,13 @@ struct CampPairGroup {
     bool     is_pair  = false;
 };
 
-inline std::span<const CampPairGroup> PairAdjacent(
+// COFF-safe core: writes into caller-provided storage, returns group count.
+inline size_t PairAdjacentInto(
     std::span<const CCampBox> camps,
+    std::span<CampPairGroup> out,
     Distance max_pair_dist = Distance{1300.0f},
     Distance min_sep = Distance{200.0f}) noexcept {
-    DOTA_SCRATCH_TLS std::array<CampPairGroup, 32> s_groups{};
-    if (camps.empty()) return {};
+    if (camps.empty() || out.empty()) return 0;
 
     const size_t n = camps.size() < 32 ? camps.size() : 32;
     std::array<int32_t, 32> nearest_idx{};
@@ -534,7 +540,7 @@ inline std::span<const CampPairGroup> PairAdjacent(
     }
 
     size_t out_n = 0;
-    for (size_t i = 0; i < n; ++i) {
+    for (size_t i = 0; i < n && out_n < out.size(); ++i) {
         if (consumed[i]) continue;
         int32_t partner = nearest_idx[i];
         if (partner >= 0 &&
@@ -543,14 +549,42 @@ inline std::span<const CampPairGroup> PairAdjacent(
             nearest_idx[static_cast<size_t>(partner)] == static_cast<int32_t>(i)) {
             consumed[i] = true;
             consumed[static_cast<size_t>(partner)] = true;
-            s_groups[out_n++] = CampPairGroup{
+            out[out_n++] = CampPairGroup{
                 camps[i], camps[static_cast<size_t>(partner)], nearest_dist[i], true};
         } else {
             consumed[i] = true;
-            s_groups[out_n++] = CampPairGroup{camps[i], CCampBox{}, 0.0f, false};
+            out[out_n++] = CampPairGroup{camps[i], CCampBox{}, 0.0f, false};
         }
     }
-    return {s_groups.data(), out_n};
+    return out_n;
+}
+
+// Value variant: fully caller-owned, no aliasing across calls.
+inline fn::Vec<CampPairGroup, 32> PairAdjacentStream(
+    std::span<const CCampBox> camps,
+    Distance max_pair_dist = Distance{1300.0f},
+    Distance min_sep = Distance{200.0f}) noexcept {
+  fn::Vec<CampPairGroup, 32> s;
+  CampPairGroup buf[32]{};
+  const size_t n = PairAdjacentInto(
+      camps, std::span<CampPairGroup>(buf, 32), max_pair_dist, min_sep);
+  for (size_t i = 0; i < n; ++i) s.Push(buf[i]);
+  return s;
+}
+
+[[deprecated("Use Camps::PairAdjacentInto(camps, out, ...) or "
+             "Camps::PairAdjacentStream(camps, ...): shared static buffer is "
+             "racy under fn::par")]]
+inline std::span<const CampPairGroup> PairAdjacent(
+    std::span<const CCampBox> camps,
+    Distance max_pair_dist = Distance{1300.0f},
+    Distance min_sep = Distance{200.0f}) noexcept {
+    // legacy: shared static buffer, kept for source compatibility only.
+    DOTA_SCRATCH_TLS std::array<CampPairGroup, 32> s_groups{};
+    const size_t n = PairAdjacentInto(
+        camps, std::span<CampPairGroup>(s_groups.data(), 32),
+        max_pair_dist, min_sep);
+    return {s_groups.data(), n};
 }
 
 } // namespace Camps
@@ -728,7 +762,7 @@ inline fn::Option<Vector> PickSafeEscapeDest(
     if (!me || push_dist.units <= 0.0f) return {};
     Vector me_pos = me.GetAbsOrigin();
     Enum::TeamNum my_team = me.GetTeamNum();
-    auto all_heroes = Heroes::GetAll();
+    auto all_heroes = Heroes::All();
 
     constexpr size_t kSteps = 16;
     constexpr float kTwoPi = 6.28318530717958647692f;
@@ -1046,7 +1080,8 @@ inline fn::Option<ChannelThreatInfo> FindChannelBreaker(
     Enum::TeamNum my_team = me.GetTeamNum();
     Vector me_pos = me.GetAbsOrigin();
 
-    for (const CHero& enemy : Heroes::GetAll()) {
+    const auto all_enemies = Heroes::All();
+    for (const CHero& enemy : all_enemies) {
         if (!enemy || !enemy.IsAlive() || enemy.GetTeamNum() == my_team ||
             enemy.IsIllusion() || enemy.IsClone()) {
             continue;
@@ -1060,7 +1095,8 @@ inline fn::Option<ChannelThreatInfo> FindChannelBreaker(
         }
 
         int32_t enemy_lvl = enemy.GetCurrentLevel();
-        for (const CAbility& ab : enemy.Abilities()) {
+        const auto enemy_abs = enemy.AbilitiesStream();
+        for (const CAbility& ab : enemy_abs) {
             if (!ab || ab.GetLevel() <= 0) continue;
 
             const ActionInfo* snap = ab.Snapshot();

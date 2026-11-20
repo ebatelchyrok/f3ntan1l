@@ -262,54 +262,127 @@ public:
 
 namespace Projectiles {
 
+// COFF-safe core: writes into caller-provided storage, returns count.
+inline size_t TrackingInto(std::span<TrackingProjectile> out) noexcept {
+  static constexpr size_t kCap = 128;
+  if (!detail::g_Api || !detail::g_Api->Projectiles_GetTracking || out.empty())
+    return 0;
+  TrackingProjectileAbi raw[kCap]{};
+  size_t n = detail::g_Api->Projectiles_GetTracking(raw, kCap);
+  if (n > kCap)
+    n = kCap;
+  if (n > out.size())
+    n = out.size();
+  for (size_t i = 0; i < n; ++i)
+    out[i] = TrackingProjectile(raw[i]);
+  return n;
+}
+
+// Value variant: fully caller-owned, no aliasing across calls.
+inline fn::Vec<TrackingProjectile, 128> TrackingStream() noexcept {
+  fn::Vec<TrackingProjectile, 128> s;
+  TrackingProjectile buf[128]{};
+  const size_t n = TrackingInto(std::span<TrackingProjectile>(buf, 128));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+[[deprecated("Use TrackingInto(out) or TrackingStream(): shared static "
+             "buffer is racy under fn::par")]]
 inline std::span<const TrackingProjectile> Tracking() noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
   static constexpr size_t kCap = 128;
-  DOTA_SCRATCH_TLS std::array<TrackingProjectileAbi, kCap> s_raw{};
   DOTA_SCRATCH_TLS std::array<TrackingProjectile, kCap> s_out{};
-  if (!detail::g_Api || !detail::g_Api->Projectiles_GetTracking)
-    return {};
-  size_t n = detail::g_Api->Projectiles_GetTracking(s_raw.data(), kCap);
-  if (n > kCap)
-    n = kCap;
-  for (size_t i = 0; i < n; ++i)
-    s_out[i] = TrackingProjectile(s_raw[i]);
+  const size_t n =
+      TrackingInto(std::span<TrackingProjectile>(s_out.data(), kCap));
   return {s_out.data(), n};
 }
 
-inline std::span<const LinearProjectile> Linear() noexcept {
+// COFF-safe core: writes into caller-provided storage, returns count.
+inline size_t LinearInto(std::span<LinearProjectile> out) noexcept {
   static constexpr size_t kCap = 128;
-  DOTA_SCRATCH_TLS std::array<LinearProjectileEventAbi, kCap> s_raw{};
-  DOTA_SCRATCH_TLS std::array<LinearProjectile, kCap> s_out{};
-  if (!detail::g_Api || !detail::g_Api->Projectiles_GetLinear)
-    return {};
-  size_t n = detail::g_Api->Projectiles_GetLinear(s_raw.data(), kCap);
+  if (!detail::g_Api || !detail::g_Api->Projectiles_GetLinear || out.empty())
+    return 0;
+  LinearProjectileEventAbi raw[kCap]{};
+  size_t n = detail::g_Api->Projectiles_GetLinear(raw, kCap);
   if (n > kCap)
     n = kCap;
+  if (n > out.size())
+    n = out.size();
   for (size_t i = 0; i < n; ++i)
-    s_out[i] = LinearProjectile(s_raw[i]);
+    out[i] = LinearProjectile(raw[i]);
+  return n;
+}
+
+// Value variant: fully caller-owned, no aliasing across calls.
+inline fn::Vec<LinearProjectile, 128> LinearStream() noexcept {
+  fn::Vec<LinearProjectile, 128> s;
+  LinearProjectile buf[128]{};
+  const size_t n = LinearInto(std::span<LinearProjectile>(buf, 128));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+[[deprecated("Use LinearInto(out) or LinearStream(): shared static buffer is "
+             "racy under fn::par")]]
+inline std::span<const LinearProjectile> Linear() noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
+  static constexpr size_t kCap = 128;
+  DOTA_SCRATCH_TLS std::array<LinearProjectile, kCap> s_out{};
+  const size_t n =
+      LinearInto(std::span<LinearProjectile>(s_out.data(), kCap));
   return {s_out.data(), n};
 }
 
-inline std::span<const TrackingProjectile> IncomingTo(CEntity target) noexcept {
-  static constexpr size_t kCap = 64;
-  DOTA_SCRATCH_TLS std::array<TrackingProjectile, kCap> s_in{};
-  if (!target)
-    return {};
+// COFF-safe core: writes into caller-provided storage, returns count.
+inline size_t IncomingToInto(CEntity target,
+                             std::span<TrackingProjectile> out) noexcept {
+  static constexpr size_t kCap = 128;
+  if (!target || out.empty())
+    return 0;
+  TrackingProjectile buf[kCap]{};
+  const size_t n = TrackingInto(std::span<TrackingProjectile>(buf, kCap));
   size_t count = 0;
-  for (const auto &proj : Tracking()) {
-    if (proj.Target().Id() == target.Id()) {
-      s_in[count++] = proj;
-      if (count >= kCap)
-        break;
+  for (size_t i = 0; i < n && count < out.size(); ++i) {
+    if (buf[i].Target().Id() == target.Id()) {
+      out[count++] = buf[i];
     }
   }
-  return {s_in.data(), count};
+  return count;
+}
+
+// Value variant: fully caller-owned, no aliasing across calls.
+inline fn::Vec<TrackingProjectile, 64> IncomingToStream(CEntity target) noexcept {
+  fn::Vec<TrackingProjectile, 64> s;
+  TrackingProjectile buf[64]{};
+  const size_t n =
+      IncomingToInto(target, std::span<TrackingProjectile>(buf, 64));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+[[deprecated("Use IncomingToInto(target, out) or IncomingToStream(target): "
+             "shared static buffer is racy under fn::par")]]
+inline std::span<const TrackingProjectile> IncomingTo(CEntity target) noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
+  static constexpr size_t kCap = 64;
+  DOTA_SCRATCH_TLS std::array<TrackingProjectile, kCap> s_in{};
+  const size_t n =
+      IncomingToInto(target, std::span<TrackingProjectile>(s_in.data(), kCap));
+  return {s_in.data(), n};
 }
 
 inline bool HasIncomingDisableOrNuke(CEntity target) noexcept {
   if (!target)
     return false;
-  for (const auto &proj : IncomingTo(target)) {
+  TrackingProjectile in_buf[64]{};
+  const size_t in_n =
+      IncomingToInto(target, std::span<TrackingProjectile>(in_buf, 64));
+  for (size_t in_i = 0; in_i < in_n; ++in_i) {
+    const auto &proj = in_buf[in_i];
     if (proj.IsEvaded() || proj.IsAttack())
       continue;
     if (!detail_pred::AreHostileOrUnknown(proj.Source(), target))
@@ -321,7 +394,11 @@ inline bool HasIncomingDisableOrNuke(CEntity target) noexcept {
   }
   const CNPC unit(target.Id());
   if (unit) {
-    for (const auto &lp : Linear()) {
+    LinearProjectile lin_buf[128]{};
+    const size_t lin_n =
+        LinearInto(std::span<LinearProjectile>(lin_buf, 128));
+    for (size_t lin_i = 0; lin_i < lin_n; ++lin_i) {
+      const auto &lp = lin_buf[lin_i];
       if (!detail_pred::AreHostileOrUnknown(lp.Source(), target))
         continue;
       if (!lp.WillHit(unit))
@@ -408,35 +485,82 @@ struct AttackRecord {
 
 namespace AttackTracker {
 
-inline std::span<const AttackRecord> ActiveAttacks() noexcept {
+// COFF-safe core: writes into caller-provided storage, returns count.
+inline size_t ActiveAttacksInto(std::span<AttackRecord> out) noexcept {
   static constexpr size_t kCap = 128;
-  DOTA_SCRATCH_TLS std::array<AttackEventAbi, kCap> s_raw{};
-  DOTA_SCRATCH_TLS std::array<AttackRecord, kCap> s_out{};
-  if (!detail::g_Api || !detail::g_Api->Attacks_GetActive)
-    return {};
-  size_t n = detail::g_Api->Attacks_GetActive(s_raw.data(), kCap);
+  if (!detail::g_Api || !detail::g_Api->Attacks_GetActive || out.empty())
+    return 0;
+  AttackEventAbi raw[kCap]{};
+  size_t n = detail::g_Api->Attacks_GetActive(raw, kCap);
   if (n > kCap)
     n = kCap;
+  if (n > out.size())
+    n = out.size();
   for (size_t i = 0; i < n; ++i)
-    s_out[i] = AttackRecord(s_raw[i]);
+    out[i] = AttackRecord(raw[i]);
+  return n;
+}
+
+// Value variant: fully caller-owned, no aliasing across calls.
+inline fn::Vec<AttackRecord, 128> ActiveAttacksStream() noexcept {
+  fn::Vec<AttackRecord, 128> s;
+  AttackRecord buf[128]{};
+  const size_t n = ActiveAttacksInto(std::span<AttackRecord>(buf, 128));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+[[deprecated("Use ActiveAttacksInto(out) or ActiveAttacksStream(): shared "
+             "static buffer is racy under fn::par")]]
+inline std::span<const AttackRecord> ActiveAttacks() noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
+  static constexpr size_t kCap = 128;
+  DOTA_SCRATCH_TLS std::array<AttackRecord, kCap> s_out{};
+  const size_t n =
+      ActiveAttacksInto(std::span<AttackRecord>(s_out.data(), kCap));
   return {s_out.data(), n};
 }
 
-inline std::span<const AttackRecord>
-IncomingAttacksOn(CEntity target) noexcept {
-  static constexpr size_t kCap = 64;
-  DOTA_SCRATCH_TLS std::array<AttackRecord, kCap> s_in{};
-  if (!target)
-    return {};
+// COFF-safe core: writes into caller-provided storage, returns count.
+inline size_t IncomingAttacksOnInto(CEntity target,
+                                    std::span<AttackRecord> out) noexcept {
+  static constexpr size_t kCap = 128;
+  if (!target || out.empty())
+    return 0;
+  AttackRecord buf[kCap]{};
+  const size_t n = ActiveAttacksInto(std::span<AttackRecord>(buf, kCap));
   size_t count = 0;
-  for (const auto &atk : ActiveAttacks()) {
-    if (atk.Target().Id() == target.Id()) {
-      s_in[count++] = atk;
-      if (count >= kCap)
-        break;
+  for (size_t i = 0; i < n && count < out.size(); ++i) {
+    if (buf[i].Target().Id() == target.Id()) {
+      out[count++] = buf[i];
     }
   }
-  return {s_in.data(), count};
+  return count;
+}
+
+// Value variant: fully caller-owned, no aliasing across calls.
+inline fn::Vec<AttackRecord, 64> IncomingAttacksOnStream(CEntity target) noexcept {
+  fn::Vec<AttackRecord, 64> s;
+  AttackRecord buf[64]{};
+  const size_t n =
+      IncomingAttacksOnInto(target, std::span<AttackRecord>(buf, 64));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+[[deprecated("Use IncomingAttacksOnInto(target, out) or "
+             "IncomingAttacksOnStream(target): shared static buffer is racy "
+             "under fn::par")]]
+inline std::span<const AttackRecord>
+IncomingAttacksOn(CEntity target) noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
+  static constexpr size_t kCap = 64;
+  DOTA_SCRATCH_TLS std::array<AttackRecord, kCap> s_in{};
+  const size_t n = IncomingAttacksOnInto(
+      target, std::span<AttackRecord>(s_in.data(), kCap));
+  return {s_in.data(), n};
 }
 
 } // namespace AttackTracker
@@ -452,17 +576,23 @@ inline Damage IncomingDamage(const CNPC &target, Duration ahead) noexcept {
   }
   float total = 0.0f;
   const float now = detail_pred::NowGameTime();
-  for (const auto &proj : Projectiles::IncomingTo(target)) {
-    if (proj.IsEvaded())
+  TrackingProjectile proj_buf[64]{};
+  const size_t proj_n = Projectiles::IncomingToInto(
+      target, std::span<TrackingProjectile>(proj_buf, 64));
+  for (size_t i = 0; i < proj_n; ++i) {
+    if (proj_buf[i].IsEvaded())
       continue;
-    if (proj.RemainingTime() <= ahead) {
-      total += proj.EstimatedDamage().value;
+    if (proj_buf[i].RemainingTime() <= ahead) {
+      total += proj_buf[i].EstimatedDamage().value;
     }
   }
-  for (const auto &atk : AttackTracker::IncomingAttacksOn(target)) {
-    float rem = atk.LandingTime() - now;
+  AttackRecord atk_buf[64]{};
+  const size_t atk_n = AttackTracker::IncomingAttacksOnInto(
+      target, std::span<AttackRecord>(atk_buf, 64));
+  for (size_t i = 0; i < atk_n; ++i) {
+    float rem = atk_buf[i].LandingTime() - now;
     if (rem >= 0.0f && rem <= ahead.seconds) {
-      total += atk.EstimatedDamage().value;
+      total += atk_buf[i].EstimatedDamage().value;
     }
   }
   return Damage{total};
@@ -526,12 +656,18 @@ inline Duration OptimalAttackWaitTime(const CNPC &attacker, const CNPC &target,
       return;
     hit_times[hit_count++] = dt;
   };
-  for (const auto &proj : Projectiles::IncomingTo(target)) {
-    if (!proj.IsEvaded())
-      push_time(proj.RemainingTime().seconds);
+  TrackingProjectile wait_proj_buf[64]{};
+  const size_t wait_proj_n = Projectiles::IncomingToInto(
+      target, std::span<TrackingProjectile>(wait_proj_buf, 64));
+  for (size_t i = 0; i < wait_proj_n; ++i) {
+    if (!wait_proj_buf[i].IsEvaded())
+      push_time(wait_proj_buf[i].RemainingTime().seconds);
   }
-  for (const auto &atk : AttackTracker::IncomingAttacksOn(target)) {
-    push_time(atk.LandingTime() - now);
+  AttackRecord wait_atk_buf[64]{};
+  const size_t wait_atk_n = AttackTracker::IncomingAttacksOnInto(
+      target, std::span<AttackRecord>(wait_atk_buf, 64));
+  for (size_t i = 0; i < wait_atk_n; ++i) {
+    push_time(wait_atk_buf[i].LandingTime() - now);
   }
 
   for (size_t i = 1; i < hit_count; ++i) {
@@ -569,10 +705,13 @@ inline bool CanLastHitAfterTowerHit(const CNPC &attacker,
 
   float tower_dmg = 0.0f;
 
-  for (const auto &proj : Projectiles::IncomingTo(creep)) {
-    CNPC src = proj.Source();
-    if (proj.IsAttack() && src && src.IsTower()) {
-      tower_dmg = proj.EstimatedDamage().value;
+  TrackingProjectile lh_proj_buf[64]{};
+  const size_t lh_proj_n = Projectiles::IncomingToInto(
+      creep, std::span<TrackingProjectile>(lh_proj_buf, 64));
+  for (size_t i = 0; i < lh_proj_n; ++i) {
+    CNPC src = lh_proj_buf[i].Source();
+    if (lh_proj_buf[i].IsAttack() && src && src.IsTower()) {
+      tower_dmg = lh_proj_buf[i].EstimatedDamage().value;
       if (tower_dmg <= 0.0f)
         tower_dmg = src.EstimatedAttackDamageTo(creep, false).value;
       break;
@@ -580,10 +719,13 @@ inline bool CanLastHitAfterTowerHit(const CNPC &attacker,
   }
 
   if (tower_dmg <= 0.0f) {
-    for (const auto &atk : AttackTracker::IncomingAttacksOn(creep)) {
-      CNPC src = atk.Source();
+    AttackRecord lh_atk_buf[64]{};
+    const size_t lh_atk_n = AttackTracker::IncomingAttacksOnInto(
+        creep, std::span<AttackRecord>(lh_atk_buf, 64));
+    for (size_t i = 0; i < lh_atk_n; ++i) {
+      CNPC src = lh_atk_buf[i].Source();
       if (src && src.IsTower()) {
-        tower_dmg = atk.EstimatedDamage().value;
+        tower_dmg = lh_atk_buf[i].EstimatedDamage().value;
         if (tower_dmg <= 0.0f)
           tower_dmg = src.EstimatedAttackDamageTo(creep, false).value;
         break;
@@ -592,15 +734,15 @@ inline bool CanLastHitAfterTowerHit(const CNPC &attacker,
   }
 
   if (tower_dmg <= 0.0f && detail::g_Api && detail::g_Api->World_GetTowers) {
-    DOTA_SCRATCH_TLS std::array<Handle, 32> s_towers{};
-    size_t n = detail::g_Api->World_GetTowers(s_towers.data(), s_towers.size());
-    if (n > s_towers.size())
-      n = s_towers.size();
+    Handle tower_buf[32]{};
+    size_t n = detail::g_Api->World_GetTowers(tower_buf, 32);
+    if (n > 32)
+      n = 32;
 
     CNPC best_tower{};
     float best_dist_sq = 1e18f;
     for (size_t i = 0; i < n; ++i) {
-      CNPC tw(s_towers[i]);
+      CNPC tw(tower_buf[i]);
       if (!tw || !tw.IsAlive())
         continue;
       if (!detail_pred::AreHostileOrUnknown(tw, creep))
@@ -636,40 +778,48 @@ inline bool CanLastHitAfterTowerHit(const CNPC &attacker,
 
 namespace Aggro {
 
-inline std::span<const CNPC> UnitsTargeting(const CNPC &unit) noexcept {
-  static constexpr size_t kCap = 64;
-  DOTA_SCRATCH_TLS std::array<CNPC, kCap> s_attackers{};
-  if (!unit)
-    return {};
+// COFF-safe core: writes into caller-provided storage, returns count.
+inline size_t UnitsTargetingInto(const CNPC &unit,
+                                 std::span<CNPC> out) noexcept {
+  static constexpr size_t kActiveCap = 128;
+  static constexpr size_t kProjCap = 128;
+  if (!unit || out.empty())
+    return 0;
 
   size_t count = 0;
   auto push_unique = [&](const CNPC &src) noexcept {
-    if (!src || count >= kCap)
+    if (!src || count >= out.size())
       return;
     for (size_t i = 0; i < count; ++i) {
-      if (s_attackers[i].Id() == src.Id())
+      if (out[i].Id() == src.Id())
         return;
     }
-    s_attackers[count++] = src;
+    out[count++] = src;
   };
 
-  for (const auto &atk : AttackTracker::ActiveAttacks()) {
-    if (atk.Target().Id() == unit.Id()) {
-      push_unique(atk.Source());
+  AttackRecord atk_buf[kActiveCap]{};
+  const size_t atk_n =
+      AttackTracker::ActiveAttacksInto(std::span<AttackRecord>(atk_buf, kActiveCap));
+  for (size_t i = 0; i < atk_n; ++i) {
+    if (atk_buf[i].Target().Id() == unit.Id()) {
+      push_unique(atk_buf[i].Source());
     }
   }
-  for (const auto &proj : Projectiles::IncomingTo(unit)) {
-    if (proj.IsAttack() && !proj.IsEvaded()) {
-      push_unique(proj.Source());
+  TrackingProjectile proj_buf[kProjCap]{};
+  const size_t proj_n = Projectiles::IncomingToInto(
+      unit, std::span<TrackingProjectile>(proj_buf, kProjCap));
+  for (size_t i = 0; i < proj_n; ++i) {
+    if (proj_buf[i].IsAttack() && !proj_buf[i].IsEvaded()) {
+      push_unique(proj_buf[i].Source());
     }
   }
   if (detail::g_Api && detail::g_Api->World_GetTowers) {
-    DOTA_SCRATCH_TLS std::array<Handle, 32> s_towers{};
-    size_t n = detail::g_Api->World_GetTowers(s_towers.data(), s_towers.size());
-    if (n > s_towers.size())
-      n = s_towers.size();
+    Handle towers[32]{};
+    size_t n = detail::g_Api->World_GetTowers(towers, 32);
+    if (n > 32)
+      n = 32;
     for (size_t i = 0; i < n; ++i) {
-      CNPC tw(s_towers[i]);
+      CNPC tw(towers[i]);
       if (tw && tw.IsAlive() &&
           tw.ReadSchemaField<Handle>(detail_pred::kTowerAttackTargetField) ==
               unit.Id()) {
@@ -677,13 +827,35 @@ inline std::span<const CNPC> UnitsTargeting(const CNPC &unit) noexcept {
       }
     }
   }
-  return {s_attackers.data(), count};
+  return count;
+}
+
+// Value variant: fully caller-owned, no aliasing across calls.
+inline UnitStream<CNPC, 64> UnitsTargetingStream(const CNPC &unit) noexcept {
+  UnitStream<CNPC, 64> s;
+  CNPC buf[64]{};
+  const size_t n = UnitsTargetingInto(unit, std::span<CNPC>(buf, 64));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+[[deprecated("Use Aggro::UnitsTargetingInto(unit, out) or "
+             "Aggro::UnitsTargetingStream(unit): shared static buffer is "
+             "racy under fn::par")]]
+inline std::span<const CNPC> UnitsTargeting(const CNPC &unit) noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
+  static constexpr size_t kCap = 64;
+  DOTA_SCRATCH_TLS std::array<CNPC, kCap> s_attackers{};
+  const size_t n =
+      UnitsTargetingInto(unit, std::span<CNPC>(s_attackers.data(), kCap));
+  return {s_attackers.data(), n};
 }
 
 inline bool IsTargetedByTower(const CNPC &unit) noexcept {
   if (!unit)
     return false;
-  for (const auto &src : UnitsTargeting(unit)) {
+  for (const auto &src : UnitsTargetingStream(unit)) {
     if (src.IsTower())
       return true;
   }

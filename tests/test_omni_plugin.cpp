@@ -137,6 +137,30 @@ public:
             (void)scratch_scores.SumBy([](float x) noexcept { return x; });
         }
 
+        // COFF scratch-safety probe: caller-provided buffers only, no
+        // shared statics — safe under fn::par and re-entrant ticks.
+        {
+            CHero hero_buf[32]{};
+            const size_t n_heroes =
+                Heroes::GetAllInto(std::span<CHero>(hero_buf, 32));
+            size_t enemies = 0;
+            for (size_t i = 0; i < n_heroes; ++i) {
+                if (hero_buf[i] && me.IsEnemy(hero_buf[i]))
+                    ++enemies;
+            }
+            const auto hero_stream = Heroes::All();
+            const auto camp_stream = monitors::GetNeutralCampsStream();
+            const auto tp_stream = monitors::GetActiveTeleportsStream();
+            const auto ab_stream = me.AbilitiesStream();
+            const auto item_stream = me.ItemsStream();
+            (void)enemies;
+            (void)hero_stream;
+            (void)camp_stream;
+            (void)tp_stream;
+            (void)ab_stream;
+            (void)item_stream;
+        }
+
         // Player economy, buyback, shop, courier, and team actions
         CPlayer local_player = Players::Local();
         if (local_player.IsValid()) {

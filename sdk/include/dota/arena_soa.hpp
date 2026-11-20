@@ -89,8 +89,8 @@ inline nx::TempVec<CHero, 16> EnemyHeroes() noexcept {
     nx::TempVec<CHero, 16> out;
     CHero me = LocalHero();
     auto my_team = me ? me.GetTeamNum() : Enum::TeamNum::None;
-    auto all = ::dota::Heroes::GetAll();
-    if (all.empty()) return out;
+    const auto all = ::dota::Heroes::All();
+    if (all.Empty()) return out;
 
     for (CHero h : all) {
         auto t = h.GetTeamNum();

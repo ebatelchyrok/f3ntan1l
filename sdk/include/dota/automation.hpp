@@ -205,7 +205,7 @@ inline CAbility FirstReady(const CNPC &actor, const CNPC &target,
     }
     return {};
   }
-  for (const CAbility &spell : actor.Abilities()) {
+  for (const CAbility &spell : actor.AbilitiesStream()) {
     if (CAbility found = ready(spell))
       return found;
   }
@@ -282,7 +282,7 @@ inline int32_t EnemiesAround(const CNPC &actor, Distance radius) noexcept {
 }
 
 inline bool ShotAt(const CNPC &actor) noexcept {
-  return actor && !Projectiles::IncomingTo(actor).empty();
+  return actor && !Projectiles::IncomingToStream(actor).Empty();
 }
 
 inline bool Saves(const CItem &item) noexcept {

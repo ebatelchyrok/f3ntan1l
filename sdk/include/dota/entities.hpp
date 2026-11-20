@@ -21,21 +21,42 @@
 
 namespace dota {
 
+// Defined in dota/query.hpp; forward-declared here so CNPC/CEntity/
+// CPlayer can declare caller-owned Stream() value variants without a
+// dota <-> query include cycle.
+template <typename TUnit, size_t MaxCap> class UnitStream;
+
 namespace detail {
 
 inline constexpr uint32_t kDefaultOrderTtlMs = 250u;
 
 template <typename WrapT, size_t Cap = 64, typename FnT>
-inline std::span<const WrapT> FetchNpcHandles(Handle h, FnT fn) noexcept {
-  DOTA_SCRATCH_TLS std::array<WrapT, Cap> s_buf{};
-  if (!h.IsValid() || !fn)
-    return {};
+// COFF-safe core: writes into caller-provided storage, returns count.
+// No shared static buffer: safe under fn::par and re-entrant calls.
+inline size_t FetchNpcHandlesInto(Handle h, FnT fn,
+                                  std::span<WrapT> out) noexcept {
+  if (!h.IsValid() || !fn || out.empty())
+    return 0;
   Handle raw[Cap]{};
   size_t n = fn(h, raw, Cap);
   if (n > Cap)
     n = Cap;
+  if (n > out.size())
+    n = out.size();
   for (size_t i = 0; i < n; ++i)
-    s_buf[i] = WrapT(raw[i]);
+    out[i] = WrapT(raw[i]);
+  return n;
+}
+
+template <typename WrapT, size_t Cap = 64, typename FnT>
+[[deprecated("Use detail::FetchNpcHandlesInto(h, fn, out) or "
+             "detail::FetchNpcHandlesStream(h, fn): shared static buffer is "
+             "racy under fn::par")]]
+inline std::span<const WrapT> FetchNpcHandles(Handle h, FnT fn) noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
+  DOTA_SCRATCH_TLS std::array<WrapT, Cap> s_buf{};
+  size_t n = FetchNpcHandlesInto<WrapT, Cap>(
+      h, fn, std::span<WrapT>(s_buf.data(), s_buf.size()));
   return {s_buf.data(), n};
 }
 
@@ -409,10 +430,36 @@ public:
     }
   }
 
+  // COFF-safe core: writes into caller-provided storage, returns count.
+  size_t GetHeroesInRadiusInto(std::span<CHero> out, float radius,
+                               Enum::TeamType type = Enum::TeamType::Enemy,
+                               bool omit_illusions = true,
+                               bool omit_dormant = true) const noexcept;
+  size_t GetHeroesInRadiusInto(std::span<CHero> out, Distance radius,
+                               Enum::TeamType type = Enum::TeamType::Enemy,
+                               bool omit_illusions = true,
+                               bool omit_dormant = true) const noexcept;
+  // Value variants (defined in dota/query.hpp): fully caller-owned.
+  UnitStream<CHero, 64>
+  GetHeroesInRadiusStream(float radius,
+                          Enum::TeamType type = Enum::TeamType::Enemy,
+                          bool omit_illusions = true,
+                          bool omit_dormant = true) const noexcept;
+  UnitStream<CHero, 64>
+  GetHeroesInRadiusStream(Distance radius,
+                          Enum::TeamType type = Enum::TeamType::Enemy,
+                          bool omit_illusions = true,
+                          bool omit_dormant = true) const noexcept;
+  [[deprecated("Use GetHeroesInRadiusInto(out, ...) or "
+               "GetHeroesInRadiusStream(...): shared static buffer is racy "
+               "under fn::par")]]
   inline std::span<const CHero>
   GetHeroesInRadius(float radius, Enum::TeamType type = Enum::TeamType::Enemy,
                     bool omit_illusions = true,
                     bool omit_dormant = true) const noexcept;
+  [[deprecated("Use GetHeroesInRadiusInto(out, ...) or "
+               "GetHeroesInRadiusStream(...): shared static buffer is racy "
+               "under fn::par")]]
   inline std::span<const CHero> GetHeroesInRadius(
       Distance radius, Enum::TeamType type = Enum::TeamType::Enemy,
       bool omit_illusions = true, bool omit_dormant = true) const noexcept;
@@ -1105,6 +1152,13 @@ public:
   }
 
   template <typename TraitT>
+  size_t QueryCapabilitiesInto(std::span<TraitT> out,
+                               bool only_castable = true) const noexcept;
+  template <typename TraitT>
+  fn::Vec<TraitT, 32>
+  QueryCapabilitiesVec(bool only_castable = true) const noexcept;
+  template <typename TraitT>
+  [[deprecated("Use QueryCapabilitiesInto/QueryCapabilitiesVec")]]
   std::span<const TraitT>
   QueryCapabilities(bool only_castable = true) const noexcept;
 
@@ -1354,33 +1408,67 @@ public:
     }
     return GetItemByIndex(target_slot);
   }
+  // COFF-safe core: writes into caller-provided storage, returns count.
+  size_t AbilitiesInto(std::span<CAbility> out) const noexcept {
+    return detail::FetchNpcHandlesInto<CAbility, 64>(
+        h_, detail::g_Api ? detail::g_Api->NPC_GetAbilities : nullptr, out);
+  }
+  size_t ItemsInto(std::span<CItem> out) const noexcept {
+    return detail::FetchNpcHandlesInto<CItem, 64>(
+        h_, detail::g_Api ? detail::g_Api->NPC_GetItems : nullptr, out);
+  }
+  size_t ModifiersInto(std::span<CModifier> out) const noexcept {
+    return detail::FetchNpcHandlesInto<CModifier, 64>(
+        h_, detail::g_Api ? detail::g_Api->NPC_GetModifiers : nullptr, out);
+  }
+  // Value variants (defined in dota/query.hpp): fully caller-owned.
+  UnitStream<CAbility, 64> AbilitiesStream() const noexcept;
+  UnitStream<CItem, 64> ItemsStream() const noexcept;
+  UnitStream<CModifier, 64> ModifiersStream() const noexcept;
+  [[deprecated("Use AbilitiesInto(out) or AbilitiesStream(): shared static "
+               "buffer is racy under fn::par")]]
   std::span<const CAbility> Abilities() const noexcept {
-    return detail::FetchNpcHandles<CAbility, 64>(
-        h_, detail::g_Api ? detail::g_Api->NPC_GetAbilities : nullptr);
+    // legacy: shared static buffer, kept for source compatibility only.
+    DOTA_SCRATCH_TLS std::array<CAbility, 64> s_buf{};
+    size_t n = AbilitiesInto(std::span<CAbility>(s_buf.data(), s_buf.size()));
+    return {s_buf.data(), n};
   }
+  [[deprecated("Use ItemsInto(out) or ItemsStream(): shared static buffer is "
+               "racy under fn::par")]]
   std::span<const CItem> Items() const noexcept {
-    return detail::FetchNpcHandles<CItem, 64>(
-        h_, detail::g_Api ? detail::g_Api->NPC_GetItems : nullptr);
+    // legacy: shared static buffer, kept for source compatibility only.
+    DOTA_SCRATCH_TLS std::array<CItem, 64> s_buf{};
+    size_t n = ItemsInto(std::span<CItem>(s_buf.data(), s_buf.size()));
+    return {s_buf.data(), n};
   }
+  [[deprecated("Use ModifiersInto(out) or ModifiersStream(): shared static "
+               "buffer is racy under fn::par")]]
   std::span<const CModifier> Modifiers() const noexcept {
-    return detail::FetchNpcHandles<CModifier, 64>(
-        h_, detail::g_Api ? detail::g_Api->NPC_GetModifiers : nullptr);
+    // legacy: shared static buffer, kept for source compatibility only.
+    DOTA_SCRATCH_TLS std::array<CModifier, 64> s_buf{};
+    size_t n =
+        ModifiersInto(std::span<CModifier>(s_buf.data(), s_buf.size()));
+    return {s_buf.data(), n};
   }
 
   template <typename Pred>
   fn::Option<CAbility> FindAbility(Pred pred) const noexcept {
-    for (const CAbility &ability : Abilities()) {
-      if (ability && pred(ability))
-        return ability;
+    CAbility buf[64]{};
+    size_t n = AbilitiesInto(std::span<CAbility>(buf, 64));
+    for (size_t i = 0; i < n; ++i) {
+      if (buf[i] && pred(buf[i]))
+        return buf[i];
     }
     return {};
   }
 
   template <typename Pred>
   fn::Option<CItem> FindItem(Pred pred) const noexcept {
-    for (const CItem &item : Items()) {
-      if (item && pred(item))
-        return item;
+    CItem buf[64]{};
+    size_t n = ItemsInto(std::span<CItem>(buf, 64));
+    for (size_t i = 0; i < n; ++i) {
+      if (buf[i] && pred(buf[i]))
+        return buf[i];
     }
     return {};
   }
@@ -2214,21 +2302,41 @@ inline bool CAbility::CastSmart(const CNPC &target,
   return true;
 }
 
-inline std::span<const CHero>
-CEntity::GetHeroesInRadius(float radius, Enum::TeamType type,
-                           bool omit_illusions,
-                           bool omit_dormant) const noexcept {
-  DOTA_SCRATCH_TLS std::array<CHero, 64> s_buf{};
-  if (!detail::g_Api || !detail::g_Api->Heroes_InRadius)
-    return {};
+inline size_t
+CEntity::GetHeroesInRadiusInto(std::span<CHero> out, float radius,
+                               Enum::TeamType type, bool omit_illusions,
+                               bool omit_dormant) const noexcept {
+  if (!detail::g_Api || !detail::g_Api->Heroes_InRadius || out.empty())
+    return 0;
   Handle raw_buf[64]{};
   size_t n =
       detail::g_Api->Heroes_InRadius(GetAbsOrigin(), radius, GetTeamNum(), type,
                                      omit_illusions, omit_dormant, raw_buf, 64);
   if (n > 64)
     n = 64;
+  if (n > out.size())
+    n = out.size();
   for (size_t i = 0; i < n; ++i)
-    s_buf[i] = CHero(raw_buf[i]);
+    out[i] = CHero(raw_buf[i]);
+  return n;
+}
+
+inline size_t
+CEntity::GetHeroesInRadiusInto(std::span<CHero> out, Distance radius,
+                               Enum::TeamType type, bool omit_illusions,
+                               bool omit_dormant) const noexcept {
+  return GetHeroesInRadiusInto(out, radius.units, type, omit_illusions,
+                               omit_dormant);
+}
+
+inline std::span<const CHero>
+CEntity::GetHeroesInRadius(float radius, Enum::TeamType type,
+                           bool omit_illusions,
+                           bool omit_dormant) const noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
+  DOTA_SCRATCH_TLS std::array<CHero, 64> s_buf{};
+  size_t n = GetHeroesInRadiusInto(std::span<CHero>(s_buf.data(), 64), radius,
+                                   type, omit_illusions, omit_dormant);
   return {s_buf.data(), n};
 }
 
@@ -2236,7 +2344,11 @@ inline std::span<const CHero>
 CEntity::GetHeroesInRadius(Distance radius, Enum::TeamType type,
                            bool omit_illusions,
                            bool omit_dormant) const noexcept {
-  return GetHeroesInRadius(radius.units, type, omit_illusions, omit_dormant);
+  // legacy: shared static buffer, kept for source compatibility only.
+  DOTA_SCRATCH_TLS std::array<CHero, 64> s_buf{};
+  size_t n = GetHeroesInRadiusInto(std::span<CHero>(s_buf.data(), 64), radius,
+                                   type, omit_illusions, omit_dormant);
+  return {s_buf.data(), n};
 }
 
 namespace Log {

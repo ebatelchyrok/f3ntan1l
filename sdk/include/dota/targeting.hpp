@@ -65,7 +65,7 @@ inline float BurstVs(CHero me, CHero enemy) noexcept {
   if (!me || !enemy) {
     return burst;
   }
-  for (const CAbility &spell : me.Abilities()) {
+  for (const CAbility &spell : me.AbilitiesStream()) {
     if (!spell) {
       continue;
     }
@@ -78,7 +78,7 @@ inline float BurstVs(CHero me, CHero enemy) noexcept {
 }
 
 inline float PunishWindow(CHero enemy) noexcept {
-  for (const CAbility &ab : enemy.Abilities()) {
+  for (const CAbility &ab : enemy.AbilitiesStream()) {
     if (!ab) {
       continue;
     }
