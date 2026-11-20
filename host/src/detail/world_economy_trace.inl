@@ -651,6 +651,83 @@ bool ConVar_FindChildCommand(dota::Hash32 parent_hash,
          PermissionAllowsWrite(child);
 }
 
+// ---------------------------------------------------------------------------
+// Read-only ConVar enumeration (host-only, no Permission gate, no writes).
+// Entries come from the compile-time dota::kConVarSpecs registry; hashes that
+// exist only in the session override maps (mock / MockSetConVarFloat /
+// SetVar* writes) are appended so tests observe session-local cvars.
+// Live engine values stay best-effort fallbacks (see ConVar_Get*): traversing
+// the engine ICvar interface is UNVERIFIED — no pattern in
+// source2-dump/patterns.json and no dumped ICvar vtable layout — so no
+// engine-backed enumeration is attempted here.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+size_t CollectConVarInfosLocked(dota::ConVarInfoAbi *out_buf,
+                                size_t max_count) {
+  size_t total = 0;
+  size_t written = 0;
+  auto emit = [&](dota::Hash32 hash, bool cheat, bool override) {
+    ++total;
+    if (out_buf && written < max_count) {
+      dota::ConVarInfoAbi info{};
+      info.name_hash = hash;
+      info.cheat_protected = cheat;
+      info.has_override = override;
+      out_buf[written++] = info;
+    }
+  };
+  auto has_override = [](dota::Hash32 h) {
+    return host::g_Mock.cvar_floats.count(h) != 0 ||
+           host::g_Mock.cvar_ints.count(h) != 0 ||
+           host::g_Mock.cvar_strings.count(h) != 0;
+  };
+  for (const auto &spec : dota::kConVarSpecs) {
+    emit(static_cast<dota::Hash32>(spec.id), spec.cheat_protected,
+         has_override(static_cast<dota::Hash32>(spec.id)));
+  }
+  // Session-local extras not present in the registry (each hash once).
+  auto emit_extra = [&](dota::Hash32 h) {
+    if (dota::FindConVarSpec(h))
+      return;
+    emit(h, false, true);
+  };
+  for (const auto &[h, v] : host::g_Mock.cvar_floats) {
+    (void)v;
+    emit_extra(h);
+  }
+  for (const auto &[h, v] : host::g_Mock.cvar_ints) {
+    (void)v;
+    if (host::g_Mock.cvar_floats.count(h) == 0)
+      emit_extra(h);
+  }
+  for (const auto &[h, v] : host::g_Mock.cvar_strings) {
+    (void)v;
+    if (host::g_Mock.cvar_floats.count(h) == 0 &&
+        host::g_Mock.cvar_ints.count(h) == 0)
+      emit_extra(h);
+  }
+  return total;
+}
+
+} // namespace
+
+size_t ConVar_Count() {
+  std::lock_guard<std::mutex> mlock(host::g_Mock.mtx);
+  return CollectConVarInfosLocked(nullptr, 0);
+}
+
+size_t ConVar_Enumerate(dota::ConVarInfoAbi *out_buf, size_t max_count) {
+  if (!out_buf || max_count == 0)
+    return 0;
+  std::lock_guard<std::mutex> mlock(host::g_Mock.mtx);
+  // Sibling-query convention (Monitors_*/Camp_GetBoxes): return the number of
+  // entries written; the full registry size is available via ConVar_Count().
+  const size_t total = CollectConVarInfosLocked(out_buf, max_count);
+  return (std::min)(total, max_count);
+}
+
 bool ConVar_SetVarFloat(dota::Hash32 name_hash, float value) {
   const dota::ConVarSpec *spec = dota::FindConVarSpec(name_hash);
   if (!PermissionAllowsWrite(spec)) {

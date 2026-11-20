@@ -481,7 +481,7 @@
   X(void, Jobs_EnqueueMainTick,                                                \
     (void (*fn)(void *ctx), void *ctx, uint64_t owner_token))                  \
   X(void, Jobs_CancelByOwner, (uint64_t owner_token))                          \
-  X(bool, Jobs_IsMainThread, ())                                                \
+  X(bool, Jobs_IsMainThread, ())                                               \
   X(uint64_t, Menu_CreateCombo,                                                \
     (uint64_t group_id, std::string_view name,                                 \
      std::span<const std::string_view> items, int32_t default_idx))            \
@@ -649,6 +649,9 @@
     (dota::Hash32 name_hash, std::string_view value))                          \
   X(bool, ConVar_FindChildCommand,                                             \
     (dota::Hash32 parent_hash, dota::Hash32 child_hash))                       \
+  X(size_t, ConVar_Count, ())                                                  \
+  X(size_t, ConVar_Enumerate,                                                  \
+    (dota::ConVarInfoAbi * out_buf, size_t max_count))                         \
   X(uint8_t, Permission_GetTier, ())                                           \
   X(bool, Permission_SetTier, (uint8_t tier))                                  \
   X(bool, Permission_IsSvCheatsEnabled, ())                                    \

@@ -221,6 +221,9 @@ ImGuiLayoutMem &LayoutMem() {
 
 // ---- host:: API (declared in host_core.hpp; defined here at host scope so
 // dllmain exports and the menu renderer link against them) ----
+bool ImGui_InstallHooks(void *swapchain, void *hwnd);
+void ImGui_UninstallHooks();
+
 void ImGuiLayout_Save(const ImGuiLayoutPod &pod) {
   ImGuiLayoutPod tagged = pod;
   tagged.magic = kLayoutMagic;
@@ -366,6 +369,9 @@ bool ImGui_Init(void *swapchain, void *hwnd) {
 }
 
 void ImGui_Shutdown() {
+  // Restore any installed Present/WndProc hooks before touching runtime
+  // state (uninstall takes only the hook mutex: no Rt -> hook lock nesting).
+  ImGui_UninstallHooks();
   ImGuiRuntimeState &s = Rt();
   std::lock_guard<std::recursive_mutex> lock(s.mtx);
   if (!s.ready)
@@ -567,6 +573,260 @@ void ImGui_GetDrawStats(uint32_t *verts, uint32_t *idx, uint32_t *cmds) {
     *idx = s.ready ? s.stat_idx : 0;
   if (cmds)
     *cmds = s.ready ? s.stat_cmds : 0;
+}
+
+// ---- DX11 Present / ResizeBuffers + WndProc hook (live-only, optional) ----
+
+namespace {
+
+constexpr size_t kPresentSlot = 8;        // IDXGISwapChain::Present
+constexpr size_t kResizeBuffersSlot = 13; // IDXGISwapChain::ResizeBuffers
+constexpr size_t kHookProbeSlots = 14;    // slots validated before patching
+
+struct ImGuiHookState {
+  std::mutex mtx;
+  bool installed = false;
+  void **vtable = nullptr; // borrowed swapchain vtable, never owned
+  void *orig_present = nullptr;
+  void *orig_resize = nullptr;
+  void *hwnd = nullptr;
+  WNDPROC orig_wndproc = nullptr;
+};
+
+ImGuiHookState &HookState() {
+  static ImGuiHookState s;
+  return s;
+}
+
+using PresentFn = HRESULT(STDMETHODCALLTYPE *)(IDXGISwapChain *, UINT, UINT);
+using ResizeFn = HRESULT(STDMETHODCALLTYPE *)(IDXGISwapChain *, UINT, UINT,
+                                              UINT, DXGI_FORMAT, UINT);
+
+// SEH probes live in noexcept helpers without C++ locals (MSVC C2712:
+// __try cannot share a function with objects that need unwinding).
+
+void **ReadSwapchainVtable(void *swapchain) noexcept {
+  __try {
+    return *reinterpret_cast<void ***>(swapchain);
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    return nullptr;
+  }
+}
+
+bool ProbeVtableReadable(void **vt, size_t count) noexcept {
+  __try {
+    for (size_t i = 0; i < count; ++i) {
+      volatile void *p = vt[i];
+      (void)p;
+    }
+    return true;
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    return false;
+  }
+}
+
+bool PatchVtableSlots(void **vt, void *present_hook, void *resize_hook,
+                      void **orig_present_out,
+                      void **orig_resize_out) noexcept {
+  DWORD old = 0;
+  const size_t bytes = kHookProbeSlots * sizeof(void *);
+  if (!VirtualProtect(vt, bytes, PAGE_READWRITE, &old))
+    return false;
+  bool ok = false;
+  __try {
+    *orig_present_out = vt[kPresentSlot];
+    *orig_resize_out = vt[kResizeBuffersSlot];
+    vt[kPresentSlot] = present_hook;
+    vt[kResizeBuffersSlot] = resize_hook;
+    ok = true;
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    ok = false;
+  }
+  DWORD tmp = 0;
+  VirtualProtect(vt, bytes, old, &tmp);
+  return ok;
+}
+
+bool RestoreVtableSlots(void **vt, void *present_hook, void *resize_hook,
+                        void *orig_present, void *orig_resize) noexcept {
+  DWORD old = 0;
+  const size_t bytes = kHookProbeSlots * sizeof(void *);
+  if (!VirtualProtect(vt, bytes, PAGE_READWRITE, &old))
+    return false;
+  __try {
+    // Restore only slots we still own; never clobber external changes.
+    if (vt[kPresentSlot] == present_hook)
+      vt[kPresentSlot] = orig_present;
+    if (vt[kResizeBuffersSlot] == resize_hook)
+      vt[kResizeBuffersSlot] = orig_resize;
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+  }
+  DWORD tmp = 0;
+  VirtualProtect(vt, bytes, old, &tmp);
+  return true;
+}
+
+HRESULT STDMETHODCALLTYPE HookedPresent(IDXGISwapChain *self, UINT sync,
+                                        UINT flags);
+HRESULT STDMETHODCALLTYPE HookedResizeBuffers(IDXGISwapChain *self,
+                                              UINT buffer_count, UINT width,
+                                              UINT height, DXGI_FORMAT format,
+                                              UINT flags);
+LRESULT CALLBACK HookedWndProc(HWND h, UINT msg, WPARAM w, LPARAM l);
+
+HRESULT STDMETHODCALLTYPE HookedPresent(IDXGISwapChain *self, UINT sync,
+                                        UINT flags) {
+  PresentFn orig = nullptr;
+  {
+    ImGuiHookState &hs = HookState();
+    std::lock_guard<std::mutex> lock(hs.mtx);
+    orig = reinterpret_cast<PresentFn>(hs.orig_present);
+  }
+  // All frame entry points are thread-guarded no-ops when ImGui is not ready
+  // on this thread, so this is harmless headless or pre-Init.
+  ImGui_NewFrame();
+  GetEventBus().Publish(dota::Hash64Str("OnDraw"), nullptr, 0);
+  ImGui_Render();
+  if (orig)
+    return orig(self, sync, flags);
+  return S_OK;
+}
+
+HRESULT STDMETHODCALLTYPE HookedResizeBuffers(IDXGISwapChain *self,
+                                              UINT buffer_count, UINT width,
+                                              UINT height, DXGI_FORMAT format,
+                                              UINT flags) {
+  ResizeFn orig = nullptr;
+  {
+    ImGuiHookState &hs = HookState();
+    std::lock_guard<std::mutex> lock(hs.mtx);
+    orig = reinterpret_cast<ResizeFn>(hs.orig_resize);
+  }
+  ImGui_OnDeviceLost();
+  HRESULT hr = S_OK;
+  if (orig)
+    hr = orig(self, buffer_count, width, height, format, flags);
+  ImGui_OnDeviceRestored();
+  ImGui_OnResize(static_cast<int>(width), static_cast<int>(height));
+  return hr;
+}
+
+LRESULT CALLBACK HookedWndProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
+  WNDPROC orig = nullptr;
+  {
+    ImGuiHookState &hs = HookState();
+    std::lock_guard<std::mutex> lock(hs.mtx);
+    orig = hs.orig_wndproc;
+  }
+  if (ImGui_WndProc(h, msg, static_cast<size_t>(w), static_cast<size_t>(l)) ==
+      1)
+    return 1; // consumed by the menu (mirrors FentanylImGui_WndProc)
+  if (orig)
+    return CallWindowProcW(orig, h, msg, w, l);
+  return DefWindowProcW(h, msg, w, l);
+}
+
+void RestoreWndProcNoThrow(void *hwnd, void *hook_proc,
+                           void *orig_proc) noexcept {
+  __try {
+    HWND h = static_cast<HWND>(hwnd);
+    if (IsWindow(h)) {
+      LONG_PTR cur = GetWindowLongPtrW(h, GWLP_WNDPROC);
+      if (cur == reinterpret_cast<LONG_PTR>(hook_proc))
+        SetWindowLongPtrW(h, GWLP_WNDPROC,
+                          reinterpret_cast<LONG_PTR>(orig_proc));
+    }
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+  }
+}
+
+void RollbackHookLocked(ImGuiHookState &hs) {
+  if (hs.vtable) {
+    RestoreVtableSlots(hs.vtable, reinterpret_cast<void *>(&HookedPresent),
+                       reinterpret_cast<void *>(&HookedResizeBuffers),
+                       hs.orig_present, hs.orig_resize);
+    hs.vtable = nullptr;
+  }
+  hs.orig_present = nullptr;
+  hs.orig_resize = nullptr;
+  hs.hwnd = nullptr;
+  hs.orig_wndproc = nullptr;
+  hs.installed = false;
+}
+
+} // namespace
+
+bool ImGui_InstallHooks(void *swapchain, void *hwnd) {
+  ImGuiHookState &hs = HookState();
+  std::lock_guard<std::mutex> lock(hs.mtx);
+  if (hs.installed)
+    return false; // single instance: no duplicates
+  if (!swapchain)
+    return false; // Init never auto-hooks; an explicit swapchain is required
+  void **vt = ReadSwapchainVtable(swapchain);
+  if (!vt || !ProbeVtableReadable(vt, kHookProbeSlots))
+    return false;
+  void *cur_present = vt[kPresentSlot];
+  void *cur_resize = vt[kResizeBuffersSlot];
+  if (!cur_present || !cur_resize)
+    return false;
+  if (cur_present == reinterpret_cast<void *>(&HookedPresent) ||
+      cur_resize == reinterpret_cast<void *>(&HookedResizeBuffers))
+    return false; // already patched (ours or colliding): never double-patch
+  void *saved_present = nullptr;
+  void *saved_resize = nullptr;
+  if (!PatchVtableSlots(vt, reinterpret_cast<void *>(&HookedPresent),
+                        reinterpret_cast<void *>(&HookedResizeBuffers),
+                        &saved_present, &saved_resize))
+    return false;
+  hs.vtable = vt;
+  hs.orig_present = saved_present;
+  hs.orig_resize = saved_resize;
+  hs.hwnd = nullptr;
+  hs.orig_wndproc = nullptr;
+  if (hwnd) {
+    HWND h = static_cast<HWND>(hwnd);
+    SetLastError(0);
+    WNDPROC prev = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(
+        h, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&HookedWndProc)));
+    if (!prev && GetLastError() != 0) {
+      RollbackHookLocked(hs);
+      return false;
+    }
+    if (prev == &HookedWndProc) {
+      // Our subclass is already in place: restore the (no-op) write and
+      // refuse to stack a second layer.
+      SetWindowLongPtrW(h, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(prev));
+      RollbackHookLocked(hs);
+      return false;
+    }
+    hs.hwnd = hwnd;
+    hs.orig_wndproc = prev;
+  }
+  hs.installed = true;
+  return true;
+}
+
+void ImGui_UninstallHooks() {
+  ImGuiHookState &hs = HookState();
+  std::lock_guard<std::mutex> lock(hs.mtx);
+  if (!hs.installed)
+    return;
+  if (hs.vtable) {
+    RestoreVtableSlots(hs.vtable, reinterpret_cast<void *>(&HookedPresent),
+                       reinterpret_cast<void *>(&HookedResizeBuffers),
+                       hs.orig_present, hs.orig_resize);
+    hs.vtable = nullptr;
+  }
+  if (hs.hwnd && hs.orig_wndproc) {
+    RestoreWndProcNoThrow(hs.hwnd, reinterpret_cast<void *>(&HookedWndProc),
+                          reinterpret_cast<void *>(hs.orig_wndproc));
+  }
+  hs.orig_present = nullptr;
+  hs.orig_resize = nullptr;
+  hs.hwnd = nullptr;
+  hs.orig_wndproc = nullptr;
+  hs.installed = false;
 }
 
 } // namespace host

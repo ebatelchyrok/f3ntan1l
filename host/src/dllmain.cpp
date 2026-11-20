@@ -19,6 +19,7 @@ FENTANYL_HOST_API void FentanylUnloadAll() {
 }
 
 FENTANYL_HOST_API void FentanylShutdownHost() {
+  host::ImGui_UninstallHooks();
   host::GetModuleManager().UnloadAll();
   host::GetEventBus().Clear();
   host::GetSchemaBridge().Shutdown();
@@ -61,6 +62,14 @@ FENTANYL_HOST_API void FentanylImGui_Render() { host::ImGui_Render(); }
 FENTANYL_HOST_API int FentanylImGui_WndProc(void *hwnd, unsigned msg, size_t w,
                                             size_t l) {
   return host::ImGui_WndProc(hwnd, msg, w, l);
+}
+
+FENTANYL_HOST_API bool FentanylImGui_InstallHooks(void *swapchain, void *hwnd) {
+  return host::ImGui_InstallHooks(swapchain, hwnd);
+}
+
+FENTANYL_HOST_API void FentanylImGui_UninstallHooks() {
+  host::ImGui_UninstallHooks();
 }
 
 FENTANYL_HOST_API void
@@ -216,6 +225,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call,
     dota::detail::InitControlledRuntimes(host_impl::GetHostApiTable());
     host::GetSchemaBridge().Initialize();
   } else if (ul_reason_for_call == DLL_PROCESS_DETACH) {
+    host::ImGui_UninstallHooks();
     host::SetDllDetachState(true, lpReserved != nullptr);
     host::GetModuleManager().UnloadAll();
     host::GetEventBus().Clear();

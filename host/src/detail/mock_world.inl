@@ -86,6 +86,8 @@ void MockReset() {
   g_Runtime.unit_leases.clear();
   g_Runtime.recent_tagged_orders.clear();
   g_Runtime.camp_boxes.clear();
+  g_Runtime.focusfire_sigs.clear();
+  g_Runtime.fow_camp_last_fire.clear();
   g_Runtime.selected_units.clear();
   g_Runtime.selection_cleared = false;
   g_Runtime.query_unit = {};

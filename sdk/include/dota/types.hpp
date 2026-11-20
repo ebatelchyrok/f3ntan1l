@@ -1099,6 +1099,15 @@ constexpr bool IsConVarChildOf(Enum::ConVarId parent,
          spec->parent == static_cast<Hash32>(parent);
 }
 
+// Read-only ConVar enumeration payload (host fills caller-owned buffer).
+// Names resolve SDK-side via FindConVarSpec/ConVarName; hashes absent from
+// the registry are mock- or session-local overrides.
+struct ConVarInfoAbi {
+  Hash32 name_hash = 0;
+  bool cheat_protected = false;
+  bool has_override = false;
+};
+
 using Team = Enum::TeamNum;
 using TeamType = Enum::TeamType;
 using ModifierState = Enum::ModifierState;

@@ -6,7 +6,7 @@
 
 namespace dota::detail {
 
-inline constexpr uint32_t kCurrentApiVersion = 0x000A'0000u;
+inline constexpr uint32_t kCurrentApiVersion = 0x000B'0000u;
 
 struct CoreApiTable {
   uint32_t version = kCurrentApiVersion;
