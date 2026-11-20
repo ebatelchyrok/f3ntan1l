@@ -13,7 +13,8 @@ cxx_library(
     # *.inl implementation fragments are #included by the .cpp files. They must
     # be declared as inputs, otherwise editing them does not invalidate the
     # cached objects and the linker keeps seeing stale symbols.
-    headers = glob(["include/**/*.hpp"]) + glob(["src/**/*.inl"]),
+    headers = glob(["include/**/*.hpp"]) + glob(["src/**/*.inl"]) +
+              glob(["src/**/*.hpp"]),
     header_namespace = "",
     include_directories = ["include"],
     preferred_linkage = "shared",

@@ -1,3 +1,4 @@
+#include "builtin/registry.hpp"
 #include "host_core.hpp"
 
 #include <cstring>
@@ -80,6 +81,7 @@ FENTANYL_HOST_API bool FentanylCoffSetModuleQuota(const wchar_t *path,
 }
 
 FENTANYL_HOST_API void FentanylShutdownHost() {
+  host::builtin::ShutdownAll();
   host::ImGui_UninstallHooks();
   host::GetModuleManager().UnloadAll();
   host::GetEventBus().Clear();
@@ -89,12 +91,16 @@ FENTANYL_HOST_API void FentanylShutdownHost() {
 FENTANYL_HOST_API void FentanylTick(uint32_t tick_count, float dt) {
   host::GetSchemaBridge().BeginTick(tick_count, dt);
   host::GetModuleManager().PollHotReload();
+  host::builtin::TickAll(tick_count, dt);
   host::GetEventBus().Publish(dota::Hash64Str("OnUpdate"), &dt, sizeof(dt));
   host::GetEventBus().Publish(dota::Hash64Str("OnFrame"), nullptr, 0);
 }
 
 FENTANYL_HOST_API void FentanylDraw() {
   host::GetEventBus().Publish(dota::Hash64Str("OnDraw"), nullptr, 0);
+  // Compiled-in builtins draw after plugin OnDraw handlers so host-owned
+  // overlays composite on top.
+  host::builtin::DrawAll();
 }
 
 FENTANYL_HOST_API uint64_t FentanylGetRenderCallCount() {
@@ -286,7 +292,9 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call,
     dota::detail::InitCompatHost(host_impl::GetHostApiTable());
     dota::detail::InitControlledRuntimes(host_impl::GetHostApiTable());
     host::GetSchemaBridge().Initialize();
+    host::builtin::InitializeAll();
   } else if (ul_reason_for_call == DLL_PROCESS_DETACH) {
+    host::builtin::ShutdownAll();
     host::ImGui_UninstallHooks();
     host::SetDllDetachState(true, lpReserved != nullptr);
     host::GetModuleManager().UnloadAll();
