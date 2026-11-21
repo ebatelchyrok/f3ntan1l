@@ -220,6 +220,16 @@ fenv-schema-self-test *args="":
     & $exe self-test {{args}}
     exit $LASTEXITCODE
 
+# Живой дамп: manual-map fenv-schema-worker.dll в клиент Dota 2, ожидание
+# %TEMP%\fenv-ir.json + %TEMP%\fenv-schema-done, проверка IR.
+# just fenv-schema-dump [--dry-run | --self-test | --self-inject] [--unmap]
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+fenv-schema-dump *args="":
+    $exe = 'source2-dump/fenv-schema/build/bin/Release/fenv-schema.exe'
+    if (-not (Test-Path $exe)) { Write-Error "нет $exe (сначала just fenv-schema-build)"; exit 1 }
+    & $exe dump {{args}}
+    exit $LASTEXITCODE
+
 # Build the C++20 codegen foundation (CMake + MSVC x64, static CRT).
 # just fenv-codegen-build
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]

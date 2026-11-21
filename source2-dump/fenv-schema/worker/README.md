@@ -4,9 +4,12 @@ Injected DLL that walks the live Source 2 SchemaSystem and emits the same
 `fenv-ir.json` contract as the offline probe (`include/fenv/ir.hpp`, IR format
 version 1, additive keys only).
 
-There is **no injector** in this tree yet. The DLL is compile-checked and the
-walker is driven by `fenv-walker-self-test` against synthetic in-memory images.
-Live behaviour against a running game is therefore not yet verified.
+There is an injector: `fenv-schema dump` manual-maps this DLL
+(`../src/injector.{hpp,cpp}`). The walker itself is still compile-checked and
+driven by `fenv-walker-self-test` against synthetic in-memory images, and the
+injection path has been exercised end-to-end into `fenv-schema` itself and into
+a throwaway x64 process (see the root README), but not yet against a live Dota 2
+client.
 
 ## Build
 
@@ -96,7 +99,10 @@ Record strides: field `0x20`, base `0x10`, metadata entry `0x10`, enumerator
 - `%TEMP%\fenv-schema-done` — `ok ...` summary or `error: ...`;
 - `%TEMP%\fenv-schema-worker.log` — pass-by-pass diagnostics.
 
-The worker unloads itself with `FreeLibraryAndExitThread` after writing.
+The worker calls `FreeLibraryAndExitThread` after writing. A manual-mapped image
+is not registered with the loader, so that call cannot release it; `fenv-schema
+dump --unmap` performs the actual release with a second stub (RtlDeleteFunctionTable
++ VirtualFree) after the completion marker appears.
 
 ## Known gaps / unverified contracts
 
@@ -108,5 +114,9 @@ The worker unloads itself with `FreeLibraryAndExitThread` after writing.
   `networksystem` flattened-serializer tables.
 - **Vtable function bodies** — only the vtable RVA and slot count are emitted;
   signature bytes are a separate concern.
-- **Live run** — not exercised yet: the module list, `CreateInterface` and the
-  real hash probes are only covered by the synthetic fixture.
+- **Live run** — not exercised against a running game yet: the module list,
+  `CreateInterface` and the real hash probes are only covered by the synthetic
+  fixture. The manual-map transport itself (relocations, imports, SEH
+  registration, `DllMain`, marker write) is covered by `fenv-schema dump
+  --self-test` / `--self-inject` and by a cross-process run into a throwaway
+  process.

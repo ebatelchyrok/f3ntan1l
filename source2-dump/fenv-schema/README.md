@@ -1,14 +1,23 @@
 # fenv-schema
 
-C++20 foundation for the project's own Source 2 dumper. Reads game DLLs as plain
-files and emits a deterministic JSON IR (modules, export tables, interface-like
-names) — no Python, no DLL loading, no game process.
+C++20 foundation for the project's own Source 2 dumper. The offline path reads
+game DLLs as plain files and emits a deterministic JSON IR (modules, export
+tables, interface-like names) - no Python, no DLL loading, no game process. The
+live path manual-maps `fenv-schema-worker.dll` into the running Dota 2 client and
+collects the same IR from the engine's SchemaSystem.
 
 ## Safety model
 
 - Files are read into a byte buffer and parsed with bounds-checked reads only.
-- `LoadLibrary`, `LdrLoadDll`, section mapping and code execution never happen;
-  `--self-test` asserts that the probed DLLs are not present in the process.
+- `scan`, `self-test`, `locate` and `dump --dry-run`/`--self-test` never call
+  `LoadLibrary`, never map an image and never execute game code; `--self-test`
+  asserts that the probed DLLs are not present in the process.
+- `dump` parses the worker DLL as untrusted input, verifies that the target maps
+  `kernel32.dll`/`ntdll.dll` at the same addresses as the tool, then manual-maps
+  the worker with a position-independent stub. The stub bounds every relocation,
+  import pointer and TLS callback by `SizeOfImage`, registers `.pdata` with
+  `RtlAddFunctionTable` (the worker's `__try/__except` depends on it) and fails
+  if registration does not succeed instead of running without SEH.
 - Malformed headers/arrays produce a per-module diagnostic instead of an
   out-of-bounds read; one broken DLL does not abort the scan.
 
@@ -30,6 +39,8 @@ just fenv-schema                       # full scan -> build/fenv-ir.json
 just fenv-schema --module schemasystem.dll
 just fenv-schema-self-test             # checks + determinism proof
 just fenv-schema-self-test --verbose
+just fenv-schema-dump                  # live IR from the running Dota 2 client
+just fenv-schema-dump --dry-run        # path/PE validation, nothing injected
 ```
 
 Direct CLI:
@@ -39,10 +50,13 @@ fenv-schema scan       [--bin-dir <dir>] [--module <name.dll>]... [--out <file>]
                        [--compact] [--no-strings] [--quiet] [--verbose]
 fenv-schema self-test  [--bin-dir <dir>] [--out <file>] [--verbose]
 fenv-schema locate
+fenv-schema dump       [--process <exe>] [--worker <dll>] [--timeout <sec>]
+                       [--wait <sec>] [--out <file>] [--dry-run] [--self-test]
+                       [--self-inject] [--unmap] [--quiet] [--verbose]
 fenv-schema --version | --help
 ```
 
-Without `--out` the JSON goes to stdout and the summary to stderr.
+Without `--out` the scan JSON goes to stdout and the summary to stderr.
 
 The bin directory is resolved from `--bin-dir`, then `$FENTANYL_DOTA2_BIN_DIR`,
 then the Steam registry (`HKCU\Software\Valve\Steam\SteamPath`, HKLM
@@ -75,8 +89,8 @@ lowercase look-alikes from unrelated strings.
 ## Live schema worker
 
 `worker/` is the injected DLL that walks the running SchemaSystem and writes the
-same `fenv-ir.json` contract. It is buildable and unit-tested, but there is no
-injector in this tree yet.
+same `fenv-ir.json` contract. `src/injector.{hpp,cpp}` is the manual-map
+injector, ported from `source2-dump/dezlock-dump`:
 
 ```powershell
 cmake --build source2-dump/fenv-schema/build --config Release --parallel 1
@@ -103,6 +117,56 @@ The worker at runtime:
    unloads.
 
 See `worker/README.md` for the probed offsets and what remains unverified.
+
+## `dump`: live IR collection
+
+```
+fenv-schema dump [--process dota2.exe] [--worker <dll>] [--timeout 120]
+                 [--wait 0] [--out <file>] [--dry-run] [--self-test]
+                 [--self-inject] [--unmap] [--verbose]
+```
+
+Flow:
+
+1. resolve the worker DLL: `--worker`, `$FENV_SCHEMA_WORKER`, the directory of
+   `fenv-schema.exe`, then the CMake build output directory baked in at
+   configure time;
+2. parse and validate it as an untrusted x64 PE image (`LoadPeImage` +
+   `ValidatePeImage`: page-aligned `SizeOfImage`, in-image sections and
+   directories, file-backed `DIR64` relocation blocks, entry point, `.pdata`);
+3. locate the client (`dota2.exe` by default) and verify that its
+   `kernel32.dll`/`ntdll.dll` bases match the tool's (`SYSTEM_DLL_BASE_MISMATCH`
+   otherwise) - the shellcode passes function pointers from the tool process, so
+   this precondition is checked, not assumed;
+4. clear stale `%TEMP%` markers, manual-map the worker and wait for
+   `%TEMP%\fenv-schema-done` (written after `%TEMP%\fenv-ir.json`);
+5. treat a marker starting with `error:` as a failure, validate the IR with
+   `fenv::ValidateIrDocument` (well-formed JSON, every top-level key,
+   `format_version == 1`, `meta.mode == "live"`) and reject a dump with zero
+   schema classes;
+6. optionally copy the IR to `--out`;
+7. `--unmap` releases the image with a second stub (delay, then
+   `RtlDeleteFunctionTable` + `VirtualFree`); the default leaves it mapped,
+   because the loader does not own a manual map and freeing it while the worker
+   thread is still exiting would be a use-after-free in the game.
+
+Worker DLL resolution failures print every candidate that was checked, and
+`--dry-run` prints the resolved path, PE fields and process state without
+touching any process. `--self-test` runs the host-side checks: PE validation,
+eight malformed-variant rejections, the `fenvshl` shellcode section (size,
+entry offsets, position independence) and the live-IR accept/reject paths.
+`--self-inject` maps the worker into `fenv-schema` itself; the expected marker is
+`error: SchemaSystem_001 not found`, which proves relocations, imports, SEH
+registration, `DllMain` and the release stub on any machine. Neither
+`--self-test` nor `--self-inject` needs Dota 2.
+
+Manual-map caveats that are known and deliberate:
+
+- delay-load imports are not processed (the worker does not use them);
+- TLS callbacks are invoked only when the TLS directory is present;
+- the image is mapped `PAGE_EXECUTE_READWRITE` (the stub writes relocations);
+- a manual map is invisible to the loader, so the worker's
+  `FreeLibraryAndExitThread` cannot actually unload it.
 
 ## Determinism
 

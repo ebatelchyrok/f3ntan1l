@@ -20,11 +20,13 @@
 #include <shellapi.h>
 
 #include "game_locate.hpp"
+#include "injector.hpp"
 #include "ir_json.hpp"
 #include "module_probe.hpp"
 #include "pe_exports.hpp"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <string>
@@ -41,6 +43,16 @@ struct Options {
   bool no_strings = false;
   bool quiet = false;
   bool verbose = false;
+
+  // dump (manual-map live worker)
+  std::filesystem::path worker_path;
+  std::wstring process_name = L"dota2.exe";
+  int timeout_sec = 120;
+  int wait_sec = 0;
+  bool dry_run = false;
+  bool dump_self_test = false;
+  bool self_inject = false;
+  bool unmap = false;
 };
 
 std::string Utf8FromWide(const std::wstring &text) {
@@ -63,8 +75,7 @@ std::string Utf8FromPath(const std::filesystem::path &path) {
 
 void PrintUsage() {
   std::printf(
-      "fenv-schema %s - Source 2 IR dump foundation (read-only, no DLL "
-      "loading)\n"
+      "fenv-schema %s - Source 2 IR dump (offline PE probe + live worker)\n"
       "\n"
       "Usage:\n"
       "  fenv-schema scan       [--bin-dir <dir>] [--module <name.dll>]...\n"
@@ -73,6 +84,11 @@ void PrintUsage() {
       "  fenv-schema self-test  [--bin-dir <dir>] [--out <file>] "
       "[--no-strings] [--verbose]\n"
       "  fenv-schema locate\n"
+      "  fenv-schema dump       [--process <exe>] [--worker <dll>]\n"
+      "                         [--timeout <sec>] [--wait <sec>] [--out "
+      "<file>]\n"
+      "                         [--dry-run] [--self-test] [--self-inject] "
+      "[--unmap] [--verbose]\n"
       "  fenv-schema --version | --help\n"
       "\n"
       "scan reads every *.dll in the game bin directory and emits "
@@ -87,22 +103,64 @@ void PrintUsage() {
       "discovered\n"
       "exports/interfaces and proves byte-identical output across two scans.\n"
       "\n"
+      "dump manual-maps fenv-schema-worker.dll into the running Dota 2 "
+      "client,\n"
+      "waits for %%TEMP%%\\fenv-ir.json + %%TEMP%%\\fenv-schema-done, "
+      "validates "
+      "the\n"
+      "live IR and reports the schema counts. --dry-run validates the worker "
+      "DLL\n"
+      "path and PE headers without touching any process. dump --self-test runs "
+      "the\n"
+      "host-side injector checks (PE validation, malformed variants, "
+      "shellcode\n"
+      "position independence). dump --self-inject maps the worker into "
+      "fenv-schema\n"
+      "itself; the expected marker is 'error: SchemaSystem_001 not found', "
+      "which\n"
+      "proves the relocation/import/DllMain path on any machine. --unmap asks "
+      "for\n"
+      "a best-effort remote release instead of leaving the manual map in the "
+      "game.\n"
+      "\n"
       "The bin directory is resolved from --bin-dir, then "
       "$FENTANYL_DOTA2_BIN_DIR,\n"
-      "then the Steam registry and libraryfolders.vdf.\n",
+      "then the Steam registry and libraryfolders.vdf. The worker DLL is "
+      "resolved\n"
+      "from --worker, then $FENV_SCHEMA_WORKER, then the fenv-schema "
+      "directory, "
+      "then\n"
+      "the CMake build output directory.\n",
       fenv::kToolVersion);
+}
+
+bool ParseInt(const std::wstring &text, int &value) {
+  if (text.empty())
+    return false;
+  wchar_t *end = nullptr;
+  const long parsed = std::wcstol(text.c_str(), &end, 10);
+  if (end == text.c_str() || *end != L'\0' || parsed < 0 ||
+      parsed > 0x7FFFFFFFL) {
+    return false;
+  }
+  value = static_cast<int>(parsed);
+  return true;
 }
 
 bool ParseArgs(const std::vector<std::wstring> &argv, Options &options,
                std::string &error) {
   for (std::size_t i = 1; i < argv.size(); ++i) {
     const std::wstring &arg = argv[i];
-    if (arg == L"scan" || arg == L"self-test" || arg == L"locate") {
+    if (arg == L"scan" || arg == L"self-test" || arg == L"locate" ||
+        arg == L"dump") {
       options.command = Utf8FromWide(arg);
       continue;
     }
     if (arg == L"--self-test") {
-      options.command = "self-test";
+      options.dump_self_test = true;
+      if (options.command != "dump") {
+        options.command = "self-test";
+      }
       continue;
     }
     if (arg == L"--help" || arg == L"-h") {
@@ -113,7 +171,9 @@ bool ParseArgs(const std::vector<std::wstring> &argv, Options &options,
       options.command = "version";
       continue;
     }
-    if (arg == L"--bin-dir" || arg == L"--out" || arg == L"--module") {
+    if (arg == L"--bin-dir" || arg == L"--out" || arg == L"--module" ||
+        arg == L"--worker" || arg == L"--process" || arg == L"--timeout" ||
+        arg == L"--wait") {
       if (i + 1 >= argv.size()) {
         error = "missing value for " + Utf8FromWide(arg);
         return false;
@@ -123,8 +183,23 @@ bool ParseArgs(const std::vector<std::wstring> &argv, Options &options,
         options.bin_dir = std::filesystem::path(value);
       } else if (arg == L"--out") {
         options.out_path = std::filesystem::path(value);
-      } else {
+      } else if (arg == L"--module") {
         options.modules.push_back(Utf8FromWide(value));
+      } else if (arg == L"--worker") {
+        options.worker_path = std::filesystem::path(value);
+      } else if (arg == L"--process") {
+        options.process_name = value;
+      } else {
+        int parsed = 0;
+        if (!ParseInt(value, parsed) || parsed < 0) {
+          error = "invalid integer for " + Utf8FromWide(arg);
+          return false;
+        }
+        if (arg == L"--timeout") {
+          options.timeout_sec = parsed;
+        } else {
+          options.wait_sec = parsed;
+        }
       }
       continue;
     }
@@ -142,6 +217,18 @@ bool ParseArgs(const std::vector<std::wstring> &argv, Options &options,
     }
     if (arg == L"--verbose") {
       options.verbose = true;
+      continue;
+    }
+    if (arg == L"--dry-run") {
+      options.dry_run = true;
+      continue;
+    }
+    if (arg == L"--self-inject") {
+      options.self_inject = true;
+      continue;
+    }
+    if (arg == L"--unmap") {
+      options.unmap = true;
       continue;
     }
     error = "unknown argument: " + Utf8FromWide(arg);
@@ -180,53 +267,47 @@ bool WriteTextFile(const std::filesystem::path &path, const std::string &text,
   return true;
 }
 
-// Structural sanity check for the emitted JSON: balanced containers, no
-// unterminated string, non-empty document.
-bool JsonWellFormed(const std::string &text) {
-  int depth = 0;
-  bool in_string = false;
-  bool escaped = false;
-  bool saw_value = false;
-  for (char c : text) {
-    if (in_string) {
-      if (escaped) {
-        escaped = false;
-      } else if (c == '\\') {
-        escaped = true;
-      } else if (c == '"') {
-        in_string = false;
-      }
-      continue;
-    }
-    switch (c) {
-    case '"':
-      in_string = true;
-      saw_value = true;
-      break;
-    case '{':
-    case '[':
-      ++depth;
-      saw_value = true;
-      break;
-    case '}':
-    case ']':
-      --depth;
-      if (depth < 0)
-        return false;
-      break;
-    case '\n':
-    case '\r':
-    case '\t':
-    case ' ':
-    case ',':
-    case ':':
-      break;
-    default:
-      saw_value = true;
-      break;
+// Reads a whole file as bytes. Returns false with `error` on I/O failure.
+bool ReadTextFile(const std::filesystem::path &path, std::string &out,
+                  std::string &error) {
+  out.clear();
+  std::ifstream stream(path, std::ios::binary);
+  if (!stream) {
+    error = "cannot open " + Utf8FromPath(path) + " for reading";
+    return false;
+  }
+  stream.seekg(0, std::ios::end);
+  const std::streamoff size = stream.tellg();
+  if (size < 0) {
+    error = "cannot size " + Utf8FromPath(path);
+    return false;
+  }
+  stream.seekg(0, std::ios::beg);
+  out.resize(static_cast<std::size_t>(size));
+  if (size > 0) {
+    stream.read(out.data(), static_cast<std::streamsize>(size));
+    if (!stream) {
+      out.clear();
+      error = "short read from " + Utf8FromPath(path);
+      return false;
     }
   }
-  return !in_string && !escaped && depth == 0 && saw_value;
+  return true;
+}
+
+// Polls for a marker file; returns true as soon as it exists.
+bool WaitForFile(const std::filesystem::path &path, int timeout_sec) {
+  const int polls = timeout_sec > 0 ? timeout_sec * 10 : 0;
+  for (int i = 0; i < polls; ++i) {
+    if (ExistsNoThrow(path))
+      return true;
+    ::Sleep(100);
+  }
+  return ExistsNoThrow(path);
+}
+
+bool StartsWithError(const std::string &text) {
+  return text.compare(0, 6, "error:") == 0 || text.compare(0, 5, "error") == 0;
 }
 
 std::filesystem::path ResolveBinDir(const Options &options) {
@@ -503,7 +584,7 @@ int RunSelfTest(const Options &options) {
                 "serializer is idempotent");
 
   // ---- structure --------------------------------------------------------
-  checker.Check(JsonWellFormed(pretty_first),
+  checker.Check(fenv::JsonWellFormed(pretty_first),
                 "JSON is structurally well formed");
   checker.Check(pretty_first.size() > 2 && pretty_first.front() == '{' &&
                     pretty_first.compare(pretty_first.size() - 2, 2, "}\n") ==
@@ -575,6 +656,345 @@ int RunLocate(const Options &options) {
   return 0;
 }
 
+std::string OneLine(const std::string &text) {
+  std::string out = text;
+  while (!out.empty() && (out.back() == '\n' || out.back() == '\r' ||
+                          out.back() == ' ' || out.back() == '\t')) {
+    out.pop_back();
+  }
+  return out;
+}
+
+// Replaces the first occurrence of `from`; returns false when it is absent
+// (self-test mutations must fail loudly instead of throwing).
+bool ReplaceOnce(std::string &text, const char *from, const char *to) {
+  const std::size_t position = text.find(from);
+  if (position == std::string::npos)
+    return false;
+  text.replace(position, std::strlen(from), to);
+  return true;
+}
+
+void PrintWorkerImage(const fenv::inject::PeImage &image, bool verbose) {
+  std::printf("worker: %s\n", Utf8FromPath(image.path).c_str());
+  std::printf("  PE32+ x64, file=%llu bytes, SizeOfImage=0x%X, "
+              "SizeOfHeaders=0x%X\n",
+              static_cast<unsigned long long>(image.bytes.size()),
+              image.size_of_image, image.size_of_headers);
+  std::printf("  image base=0x%llX, entry RVA=0x%X, sections=%u\n",
+              static_cast<unsigned long long>(image.preferred_base),
+              image.entry_point_rva,
+              static_cast<unsigned>(image.sections.size()));
+  std::printf("  reloc=0x%X/%u, imports=0x%X/%u, pdata=0x%X/%u, tls=0x%X/%u\n",
+              image.relocations.rva, image.relocations.size, image.imports.rva,
+              image.imports.size, image.exceptions.rva, image.exceptions.size,
+              image.tls.rva, image.tls.size);
+  if (verbose) {
+    for (const fenv::inject::PeSection &section : image.sections) {
+      std::printf("    %-8s va=0x%08X vsize=0x%08X raw=0x%08X/0x%08X\n",
+                  section.name.c_str(), section.virtual_address,
+                  section.virtual_size, section.raw_offset, section.raw_size);
+    }
+  }
+}
+
+int RunInjectorSelfTest(const Options &options) {
+  Checker checker;
+  const fenv::inject::WorkerLocation location =
+      fenv::inject::ResolveWorkerDll(options.worker_path);
+  checker.Check(!location.path.empty(), "worker DLL located",
+                Utf8FromPath(location.path));
+  if (location.path.empty()) {
+    for (const std::string &tried : location.tried) {
+      std::printf("       tried %s\n", tried.c_str());
+    }
+  } else {
+    for (const fenv::inject::SelfTestCheck &check :
+         fenv::inject::SelfTest(location.path)) {
+      checker.Check(check.ok, check.name, check.detail);
+    }
+  }
+
+  // IR validation is what turns a worker-written file into an accepted dump, so
+  // exercise the accept and reject paths on synthetic documents.
+  {
+    const std::string live_ir =
+        "{\"meta\":{\"tool\":\"fenv-schema\",\"tool_version\":\"0.1.0\","
+        "\"format_version\":1,\"mode\":\"live\",\"scan_root\":\"\","
+        "\"module_count\":3,\"export_count\":0,\"interface_count\":0,"
+        "\"schema_class_count\":7,\"schema_field_count\":9,"
+        "\"schema_static_field_count\":0,\"schema_enum_count\":0,"
+        "\"schema_enumerator_count\":0,\"rtti_class_count\":0},"
+        "\"modules\":[],\"exports\":[],\"interfaces\":[],\"classes\":[],"
+        "\"fields\":[],\"statics\":[],\"enums\":[],\"rtti_classes\":[],"
+        "\"netprops\":[]}\n";
+
+    fenv::IrDocumentInfo info;
+    std::string why;
+    const bool accepted = fenv::ValidateIrDocument(live_ir, info, why);
+    checker.Check(accepted && info.format_version == fenv::kIrFormatVersion &&
+                      info.mode == "live" && info.module_count == 3 &&
+                      info.schema_class_count == 7,
+                  "live IR validator accepts a worker-shaped document", why);
+
+    std::string static_ir = live_ir;
+    const bool patched_static =
+        ReplaceOnce(static_ir, "\"mode\":\"live\"", "\"mode\":\"static\"");
+    checker.Check(patched_static &&
+                      !fenv::ValidateIrDocument(static_ir, info, why),
+                  "live IR validator rejects offline probe output", why);
+
+    std::string missing_key = live_ir;
+    const bool patched_key =
+        ReplaceOnce(missing_key, "\"fields\":[]", "\"fieldz\":[]");
+    checker.Check(patched_key &&
+                      !fenv::ValidateIrDocument(missing_key, info, why),
+                  "live IR validator rejects a missing top-level key", why);
+
+    const std::string truncated = live_ir.substr(0, live_ir.size() / 2);
+    checker.Check(!fenv::ValidateIrDocument(truncated, info, why),
+                  "live IR validator rejects truncated JSON", why);
+  }
+  std::printf("\n%d check(s) passed, %d failed\n", checker.passed,
+              checker.failed);
+  return checker.ExitCode();
+}
+
+// Maps the worker into fenv-schema itself. schemasystem.dll is not loaded here,
+// so the worker must stop at its SchemaSystem probe and write
+// "error: SchemaSystem_001 not found"; reaching that marker proves the whole
+// relocation/import/SEH/DllMain path without touching the game.
+int RunSelfInject(const Options &options, const fenv::inject::PeImage &image,
+                  const std::filesystem::path &done_path,
+                  const std::filesystem::path &log_path) {
+  Checker checker;
+  const DWORD own_pid = ::GetCurrentProcessId();
+
+  ::DeleteFileW(done_path.c_str());
+  std::vector<std::string> log;
+  fenv::inject::InjectOptions inject_options;
+  inject_options.log = &log;
+  const fenv::inject::InjectResult injected =
+      fenv::inject::Inject(own_pid, image, inject_options);
+  for (const std::string &line : log) {
+    std::printf("       %s\n", line.c_str());
+  }
+  checker.Check(injected.ok, "worker mapped into fenv-schema itself",
+                injected.error);
+  if (!injected.ok)
+    return checker.ExitCode();
+
+  checker.Check(WaitForFile(done_path, 25),
+                "worker signalled completion from the mapped image");
+  std::string marker;
+  std::string error;
+  if (ReadTextFile(done_path, marker, error)) {
+    checker.Check(marker.rfind("error: SchemaSystem_001 not found", 0) == 0,
+                  "mapped worker ran its SchemaSystem probe", OneLine(marker));
+  } else {
+    checker.Check(false, "completion marker is readable", error);
+  }
+  checker.Check(ExistsNoThrow(log_path), "worker log was written",
+                Utf8FromPath(log_path));
+
+  std::string release_error;
+  const bool released = fenv::inject::ReleaseRemoteImage(
+      own_pid, injected.image_base, image, injected.seh_registered, 500,
+      release_error);
+  checker.Check(released, "manual-mapped image released", release_error);
+  ::DeleteFileW(done_path.c_str());
+  (void)options;
+
+  std::printf("\n%d check(s) passed, %d failed\n", checker.passed,
+              checker.failed);
+  return checker.ExitCode();
+}
+
+int RunDump(const Options &options) {
+  const fenv::inject::WorkerLocation location =
+      fenv::inject::ResolveWorkerDll(options.worker_path);
+  if (location.path.empty()) {
+    std::fprintf(stderr,
+                 "fenv-schema: fenv-schema-worker.dll not found.\n"
+                 "Pass --worker <dll> or set FENV_SCHEMA_WORKER, or build the "
+                 "worker target.\n");
+    for (const std::string &tried : location.tried) {
+      std::fprintf(stderr, "  tried %s\n", tried.c_str());
+    }
+    return 1;
+  }
+
+  fenv::inject::PeImage image;
+  std::string error;
+  if (!fenv::inject::LoadPeImage(location.path, image, error) ||
+      !fenv::inject::ValidatePeImage(image, error)) {
+    std::fprintf(stderr, "fenv-schema: %s\n", error.c_str());
+    return 1;
+  }
+
+  if (options.dump_self_test)
+    return RunInjectorSelfTest(options);
+
+  const std::filesystem::path ir_path = fenv::inject::TempPath(L"fenv-ir.json");
+  const std::filesystem::path done_path =
+      fenv::inject::TempPath(L"fenv-schema-done");
+  const std::filesystem::path log_path =
+      fenv::inject::TempPath(L"fenv-schema-worker.log");
+  if (ir_path.empty() || done_path.empty() || log_path.empty()) {
+    std::fprintf(stderr,
+                 "fenv-schema: cannot resolve the %%TEMP%% directory\n");
+    return 1;
+  }
+
+  if (options.dry_run) {
+    PrintWorkerImage(image, options.verbose);
+    std::printf("process: %s\n", Utf8FromWide(options.process_name).c_str());
+    const DWORD pid = fenv::inject::FindProcess(options.process_name);
+    if (pid != 0) {
+      std::printf("  running, pid %lu\n", static_cast<unsigned long>(pid));
+    } else {
+      std::printf("  not running (dry run does not wait)\n");
+    }
+    std::printf("  elevated: %s\n",
+                fenv::inject::IsProcessElevated() ? "yes" : "no");
+    std::printf("artifacts: %s, %s\n", Utf8FromPath(ir_path).c_str(),
+                Utf8FromPath(done_path).c_str());
+    std::printf("dry run: PE validation passed; nothing was injected\n");
+    return 0;
+  }
+
+  if (options.self_inject)
+    return RunSelfInject(options, image, done_path, log_path);
+
+  const int timeout_sec = options.timeout_sec > 0 ? options.timeout_sec : 120;
+
+  DWORD pid = fenv::inject::FindProcess(options.process_name);
+  if (pid == 0 && options.wait_sec > 0) {
+    std::fprintf(stderr, "fenv-schema: waiting up to %d s for %s...\n",
+                 options.wait_sec, Utf8FromWide(options.process_name).c_str());
+    for (int i = 0; i < options.wait_sec * 10 && pid == 0; ++i) {
+      ::Sleep(100);
+      pid = fenv::inject::FindProcess(options.process_name);
+    }
+  }
+  if (pid == 0) {
+    std::fprintf(stderr, "fenv-schema: %s is not running\n",
+                 Utf8FromWide(options.process_name).c_str());
+    return 1;
+  }
+  if (!fenv::inject::IsProcessElevated()) {
+    std::fprintf(stderr,
+                 "fenv-schema: warning: not running elevated; OpenProcess may "
+                 "be denied\n");
+  }
+
+  ::DeleteFileW(done_path.c_str());
+  ::DeleteFileW(ir_path.c_str());
+
+  std::vector<std::string> log;
+  fenv::inject::InjectOptions inject_options;
+  inject_options.log = &log;
+  const fenv::inject::InjectResult injected =
+      fenv::inject::Inject(pid, image, inject_options);
+  if (options.verbose) {
+    for (const std::string &line : log) {
+      std::fprintf(stderr, "  %s\n", line.c_str());
+    }
+  }
+  if (!injected.ok) {
+    std::fprintf(stderr, "fenv-schema: injection failed: %s\n",
+                 injected.error.c_str());
+    return 1;
+  }
+  if (!options.quiet) {
+    std::fprintf(stderr,
+                 "fenv-schema: worker mapped at 0x%llX (SEH %s); waiting for "
+                 "%s\n",
+                 static_cast<unsigned long long>(injected.image_base),
+                 injected.seh_registered ? "registered" : "not registered",
+                 Utf8FromPath(done_path).c_str());
+  }
+
+  if (!WaitForFile(done_path, timeout_sec)) {
+    std::fprintf(stderr,
+                 "fenv-schema: timed out after %d s waiting for the worker "
+                 "marker\n  worker log: %s\n  the manual map stays in the game "
+                 "process\n",
+                 timeout_sec, Utf8FromPath(log_path).c_str());
+    return 1;
+  }
+
+  std::string marker;
+  if (!ReadTextFile(done_path, marker, error)) {
+    std::fprintf(stderr, "fenv-schema: warning: %s\n", error.c_str());
+  } else if (StartsWithError(marker)) {
+    std::fprintf(stderr, "fenv-schema: worker reported %s\n  worker log: %s\n",
+                 OneLine(marker).c_str(), Utf8FromPath(log_path).c_str());
+    return 1;
+  }
+
+  std::string ir_text;
+  if (!ReadTextFile(ir_path, ir_text, error)) {
+    std::fprintf(stderr, "fenv-schema: %s\n  worker log: %s\n", error.c_str(),
+                 Utf8FromPath(log_path).c_str());
+    return 1;
+  }
+
+  fenv::IrDocumentInfo info;
+  std::string ir_error;
+  if (!fenv::ValidateIrDocument(ir_text, info, ir_error)) {
+    std::fprintf(stderr,
+                 "fenv-schema: invalid live IR: %s\n  file: %s\n  worker log: "
+                 "%s\n",
+                 ir_error.c_str(), Utf8FromPath(ir_path).c_str(),
+                 Utf8FromPath(log_path).c_str());
+    return 1;
+  }
+  if (info.schema_class_count == 0) {
+    std::fprintf(stderr,
+                 "fenv-schema: the worker produced 0 schema classes; the "
+                 "SchemaSystem probe likely needs updating\n  worker log: %s\n",
+                 Utf8FromPath(log_path).c_str());
+    return 1;
+  }
+
+  if (!options.out_path.empty()) {
+    if (!WriteTextFile(options.out_path, ir_text, error)) {
+      std::fprintf(stderr, "fenv-schema: %s\n", error.c_str());
+      return 1;
+    }
+  }
+
+  if (options.unmap) {
+    std::string release_error;
+    if (fenv::inject::ReleaseRemoteImage(pid, injected.image_base, image,
+                                         injected.seh_registered, 1500,
+                                         release_error)) {
+      if (!options.quiet)
+        std::fprintf(stderr, "fenv-schema: worker image released\n");
+    } else {
+      std::fprintf(stderr, "fenv-schema: warning: %s\n", release_error.c_str());
+    }
+  } else if (!options.quiet) {
+    std::fprintf(stderr,
+                 "fenv-schema: the manual map stays in the game process until "
+                 "it exits (pass --unmap for a best-effort release)\n");
+  }
+
+  ::DeleteFileW(done_path.c_str());
+
+  std::printf("live IR: %s\n", Utf8FromPath(ir_path).c_str());
+  if (!options.out_path.empty()) {
+    std::printf("copied to: %s\n", Utf8FromPath(options.out_path).c_str());
+  }
+  std::printf("modules=%u classes=%u fields=%u marker=\"%s\" (%llu bytes)\n",
+              info.module_count, info.schema_class_count,
+              info.schema_field_count,
+              marker.empty() ? "ok" : OneLine(marker).c_str(),
+              static_cast<unsigned long long>(ir_text.size()));
+  return 0;
+}
+
 } // namespace
 
 int main() {
@@ -612,6 +1032,8 @@ int main() {
     exit_code = RunSelfTest(options);
   } else if (options.command == "scan") {
     exit_code = RunScan(options);
+  } else if (options.command == "dump") {
+    exit_code = RunDump(options);
   } else {
     std::fprintf(stderr, "fenv-schema: unknown command '%s'\n\n",
                  options.command.c_str());

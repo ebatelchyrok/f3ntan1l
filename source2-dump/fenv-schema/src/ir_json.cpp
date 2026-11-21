@@ -583,4 +583,184 @@ std::string Serialize(const DumpIR &input, bool pretty) {
   return out;
 }
 
+bool JsonWellFormed(const std::string &text) {
+  int depth = 0;
+  bool in_string = false;
+  bool escaped = false;
+  bool saw_value = false;
+  for (char c : text) {
+    if (in_string) {
+      if (escaped) {
+        escaped = false;
+      } else if (c == '\\') {
+        escaped = true;
+      } else if (c == '"') {
+        in_string = false;
+      }
+      continue;
+    }
+    switch (c) {
+    case '"':
+      in_string = true;
+      saw_value = true;
+      break;
+    case '{':
+    case '[':
+      ++depth;
+      saw_value = true;
+      break;
+    case '}':
+    case ']':
+      --depth;
+      if (depth < 0)
+        return false;
+      break;
+    case '\n':
+    case '\r':
+    case '\t':
+    case ' ':
+    case ',':
+    case ':':
+      break;
+    default:
+      saw_value = true;
+      break;
+    }
+  }
+  return !in_string && !escaped && depth == 0 && saw_value;
+}
+
+namespace {
+
+bool IsJsonSpace(char c) {
+  return c == ' ' || c == '\t' || c == '\n' || c == '\r';
+}
+
+// Locates `"key":` and returns the offset of the first value byte.
+bool FindKeyValueOffset(const std::string &text, const char *key,
+                        std::size_t &value_offset) {
+  const std::string needle = std::string("\"") + key + "\"";
+  const std::size_t pos = text.find(needle);
+  if (pos == std::string::npos)
+    return false;
+  std::size_t at = pos + needle.size();
+  while (at < text.size() && IsJsonSpace(text[at]))
+    ++at;
+  if (at >= text.size() || text[at] != ':')
+    return false;
+  ++at;
+  while (at < text.size() && IsJsonSpace(text[at]))
+    ++at;
+  value_offset = at;
+  return true;
+}
+
+// Reads a plain JSON string constant. The IR writer only emits ASCII-escaped
+// strings, and the values validated here are short identifiers.
+bool ReadJsonString(const std::string &text, std::size_t offset,
+                    std::string &value) {
+  value.clear();
+  if (offset >= text.size() || text[offset] != '"')
+    return false;
+  for (std::size_t i = offset + 1; i < text.size(); ++i) {
+    const char c = text[i];
+    if (c == '\\') {
+      if (i + 1 >= text.size())
+        return false;
+      value.push_back(text[++i]);
+      continue;
+    }
+    if (c == '"')
+      return true;
+    value.push_back(c);
+  }
+  return false; // unterminated
+}
+
+bool ReadJsonUInt(const std::string &text, std::size_t offset,
+                  std::uint32_t &value) {
+  std::size_t i = offset;
+  std::uint32_t acc = 0;
+  bool any = false;
+  while (i < text.size() && text[i] >= '0' && text[i] <= '9') {
+    acc = acc * 10u + static_cast<std::uint32_t>(text[i] - '0');
+    ++i;
+    any = true;
+  }
+  if (!any)
+    return false;
+  value = acc;
+  return true;
+}
+
+} // namespace
+
+bool ValidateIrDocument(const std::string &text, IrDocumentInfo &info,
+                        std::string &error) {
+  info = IrDocumentInfo{};
+  error.clear();
+
+  if (text.empty()) {
+    error = "IR document is empty";
+    return false;
+  }
+  if (!JsonWellFormed(text)) {
+    error = "IR document is not structurally well formed JSON";
+    return false;
+  }
+
+  static constexpr const char *kRequiredKeys[] = {
+      "meta",   "modules", "exports", "interfaces",   "classes",
+      "fields", "statics", "enums",   "rtti_classes", "netprops"};
+  for (const char *key : kRequiredKeys) {
+    const std::string needle = std::string("\"") + key + "\"";
+    if (text.find(needle) == std::string::npos) {
+      error = std::string("IR is missing the top-level key \"") + key + "\"";
+      return false;
+    }
+  }
+
+  std::size_t at = 0;
+  std::uint32_t number = 0;
+  if (!FindKeyValueOffset(text, "format_version", at) ||
+      !ReadJsonUInt(text, at, number)) {
+    error = "IR meta.format_version is missing or not an integer";
+    return false;
+  }
+  info.format_version = static_cast<int>(number);
+  if (info.format_version != kIrFormatVersion) {
+    error = "IR format version " + std::to_string(info.format_version) +
+            " is not supported (expected " + std::to_string(kIrFormatVersion) +
+            ")";
+    return false;
+  }
+
+  if (!FindKeyValueOffset(text, "mode", at) ||
+      !ReadJsonString(text, at, info.mode)) {
+    error = "IR meta.mode is missing or not a string";
+    return false;
+  }
+  if (info.mode != "live") {
+    error = "IR meta.mode is \"" + info.mode +
+            "\"; expected \"live\" (offline probe output is not a live dump)";
+    return false;
+  }
+
+  // Counters are advisory, but a mismatch with the arrays means the file was
+  // truncated or produced by a different writer.
+  if (FindKeyValueOffset(text, "module_count", at) &&
+      ReadJsonUInt(text, at, number)) {
+    info.module_count = number;
+  }
+  if (FindKeyValueOffset(text, "schema_class_count", at) &&
+      ReadJsonUInt(text, at, number)) {
+    info.schema_class_count = number;
+  }
+  if (FindKeyValueOffset(text, "schema_field_count", at) &&
+      ReadJsonUInt(text, at, number)) {
+    info.schema_field_count = number;
+  }
+  return true;
+}
+
 } // namespace fenv

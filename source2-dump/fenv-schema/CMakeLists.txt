@@ -28,7 +28,15 @@ add_executable(fenv-schema
     src/module_probe.cpp
     src/ir_json.cpp
     src/game_locate.cpp
+    src/injector.cpp
 )
+
+# The injector resolves fenv-schema-worker.dll from --worker, then
+# $FENV_SCHEMA_WORKER, then its own directory, then this build output directory.
+# Forward slashes keep the value a valid C string literal.
+target_compile_definitions(fenv-schema PRIVATE
+    "FENV_SCHEMA_WORKER_DIR=\"${CMAKE_BINARY_DIR}/bin/$<CONFIG>\"")
+add_dependencies(fenv-schema fenv-schema-worker)
 
 target_include_directories(fenv-schema PRIVATE
     ${CMAKE_SOURCE_DIR}/include   # fenv/ir.hpp
@@ -65,7 +73,7 @@ target_link_libraries(fenv-schema PRIVATE advapi32 shell32)
 #
 # The worker shares include/fenv/ir.hpp and src/ir_json.cpp with the offline
 # probe, but is otherwise standalone: it needs SEH, Psapi and a static CRT.
-# There is no injector target yet; the DLL is compile-checked and the walker is
+# fenv-schema dump manual-maps this DLL (src/injector.cpp); the walker itself is
 # exercised by fenv-walker-self-test against in-memory fixtures.
 # ---------------------------------------------------------------------------
 
