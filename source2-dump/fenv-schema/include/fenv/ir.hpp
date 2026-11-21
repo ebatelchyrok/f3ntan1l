@@ -8,8 +8,9 @@
  * Two producers share this contract:
  *   - the offline PE probe (`src/`), which fills modules/exports/interfaces and
  *     leaves the live collections empty;
- *   - the injected SchemaSystem worker (`worker/`), which fills classes,
- *     fields, statics, enums and RTTI rows from the running game.
+ *   - the injected worker (`worker/`), which fills classes, fields, statics,
+ *     enums, RTTI rows and (from `networksystem.dll`) netprop rows from the
+ *     running game.
  *
  * Additive evolution only: v1 collections may gain optional fields/keys, so
  * consumers must ignore keys they do not know. `kIrFormatVersion` is bumped
@@ -183,13 +184,36 @@ struct RttiClassIR {
   std::uint32_t function_count = 0; // number of vtable slots found in .text
 };
 
+// One flattened-serializer field (netprops collector). `table` carries the
+// serializer/class name and `name` the field name, matching the existing IR
+// column names; both are engine-verified strings. `flags` is the per-field
+// serializer flag byte (`0x04` fake, `0x10` signed enum, `0x40` polymorphic).
+//
+// The keys below `flags` were added additively to IR v1 for the live
+// `networksystem` collector (docs/ida_contracts/netprops_full.md). `path` is
+// derived as `<table>.<name>` so a consumer has the same stable field path the
+// SDK FNV-1a keys use; it is not an engine field (the engine `CFieldPath`
+// layout is still UNRESOLVED, §10.5). `bit_count`/`encode_flags` come from the
+// encoder range probe (§8.1) and stay 0 when the probe is unavailable.
 struct NetpropIR {
   std::string module;
-  std::string table;
-  std::string name;
+  std::string table; // flattened serializer / class name
+  std::string name;  // field name
   std::string type;
-  std::uint32_t offset = 0;
+  std::uint32_t offset = 0; // storage byte offset inside the user group
   std::uint32_t flags = 0;
+  std::string path;               // derived "<table>.<name>"
+  std::uint32_t bit_count = 0;    // encoder wire width, 0 if unknown
+  std::uint32_t encode_flags = 0; // QFE_* bits from the encoder probe
+  std::uint32_t priority = 0;     // 7-bit field priority
+  std::string encoder;            // encoder object name
+  std::string user_group;         // send-node / user-group name
+  std::int32_t offset_delta = 0;  // per-field extra offset (`[+%d]`)
+  std::int32_t serializer_version = 0;
+  std::string change_callback;  // first change-callback name, if any
+  std::uint32_t change_tag = 0; // first change-callback tag
+  std::uint8_t group_index = 0; // field +0x2C user-group index
+  std::int32_t polymorphic_count = 0;
 };
 
 // ---------------------------------------------------------------------------

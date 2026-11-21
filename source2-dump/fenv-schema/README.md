@@ -77,7 +77,7 @@ if it contains `schemasystem.dll`.
 | `statics` | live worker | always empty: the verified class record has no static-field array |
 | `enums` | live worker | module, name, byte width, enumerators |
 | `rtti_classes` | live worker | MSVC x64 parent/chain, module-relative vtable RVA, slot count |
-| `netprops` | future collector | always empty; flattened serializers live in `networksystem` |
+| `netprops` | live worker (`networksystem`) | flattened serializer class/field/path, flags, bit count, priority, encoder, user group, callback |
 
 `meta.mode` is `static` for the file probe and `live` for the injected worker.
 IR format version 1 evolves additively: consumers must ignore unknown keys.
@@ -113,7 +113,12 @@ The worker at runtime:
    layout (`+0x20` size, `+0x24` field count, `+0x30` fields, `+0x38` bases,
    `+0x48` static metadata) and field widths with `CSchemaType::vtable[3]`;
 4. scans MSVC x64 RTTI for parent chains and vtable RVAs;
-5. writes `%TEMP%\fenv-ir.json` plus a `%TEMP%\fenv-schema-done` marker and
+5. resolves `CreateInterface("FlattenedSerializersVersion001")` from
+   `networksystem.dll` and walks the 32-page flattened-serializer table
+   (`fs+0x38`, page stride `0x90`) under each page's shared SRWLOCK, emitting
+   `netprops` rows (class/field/path, flags, encoder bit count, priority,
+   encoder name, user group, change callback);
+6. writes `%TEMP%\fenv-ir.json` plus a `%TEMP%\fenv-schema-done` marker and
    unloads.
 
 See `worker/README.md` for the verified offsets and what remains unverified.

@@ -100,6 +100,7 @@ add_library(fenv_walker STATIC
     worker/src/module_list.cpp
     worker/src/schema_walker.cpp
     worker/src/rtti_scan.cpp
+    worker/src/netprops_collector.cpp
     worker/src/ir_builder.cpp
     # Reused deterministic IR writer; compiled once per consumer binary rather
     # than through a shared library so the ASan verification build of the

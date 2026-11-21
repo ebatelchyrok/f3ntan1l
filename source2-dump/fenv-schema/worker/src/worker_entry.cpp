@@ -15,6 +15,7 @@
 #include "ir_builder.hpp"
 #include "ir_json.hpp"
 #include "module_list.hpp"
+#include "netprops_collector.hpp"
 #include "rtti_scan.hpp"
 #include "schema_walker.hpp"
 #include "seh_memory.hpp"
@@ -130,6 +131,32 @@ DWORD WINAPI WorkerThread(void *parameter) {
 
   fenv::DumpIR ir;
   fenv::worker::BuildDumpIR(walker, rtti, ir);
+
+  // Flattened serializers live in networksystem.dll, not in SchemaSystem.
+  // Resolution is by interface name only (no RVA); an unavailable module or an
+  // empty set is a zero-row result, never a failure of the schema dump.
+  int netprop_rows = 0;
+  void *flattened_serializers =
+      fenv::worker::NetpropsCollector::ResolveSingleton();
+  if (flattened_serializers != nullptr) {
+    fenv::worker::NetpropsCollector collector(flattened_serializers);
+    collector.Collect(ir.netprops);
+    const fenv::worker::NetpropsStats &stats = collector.stats();
+    netprop_rows = stats.rows;
+    fenv::worker::LogLine(
+        "netprops: rows=%d serializers=%d permutations=%d pages=%d "
+        "page_errors=%d page_entries=%d duplicate_entries=%d cycles=%d "
+        "invalid_serializers=%d truncated_chains=%d fields=%d "
+        "invalid_fields=%d unreadable_strings=%d user_group_missing=%d "
+        "encoder_unavailable=%d bitcount_unavailable=%d callback_truncated=%d",
+        stats.rows, stats.serializers, stats.permutations, stats.pages,
+        stats.page_errors, stats.page_entries, stats.duplicate_entries,
+        stats.cycles, stats.invalid_serializers, stats.truncated_chains,
+        stats.fields, stats.invalid_fields, stats.unreadable_strings,
+        stats.user_group_missing, stats.encoder_unavailable,
+        stats.bitcount_unavailable, stats.callback_truncated);
+  }
+
   const std::string json = fenv::Serialize(ir, /*pretty=*/true);
 
   const std::wstring output_path = fenv::worker::TempPathW(kIrFileName);
@@ -141,15 +168,16 @@ DWORD WINAPI WorkerThread(void *parameter) {
     return 1;
   }
 
-  char summary[256];
-  std::snprintf(
-      summary, sizeof(summary),
-      "ok modules=%d classes=%d fields=%d statics=%d enums=%d "
-      "rtti=%d bytes=%d",
-      schema_modules, static_cast<int>(ir.classes.size()),
-      static_cast<int>(ir.fields.size()), static_cast<int>(ir.statics.size()),
-      static_cast<int>(ir.enums.size()),
-      static_cast<int>(ir.rtti_classes.size()), static_cast<int>(json.size()));
+  char summary[320];
+  std::snprintf(summary, sizeof(summary),
+                "ok modules=%d classes=%d fields=%d statics=%d enums=%d "
+                "rtti=%d netprops=%d bytes=%d",
+                schema_modules, static_cast<int>(ir.classes.size()),
+                static_cast<int>(ir.fields.size()),
+                static_cast<int>(ir.statics.size()),
+                static_cast<int>(ir.enums.size()),
+                static_cast<int>(ir.rtti_classes.size()), netprop_rows,
+                static_cast<int>(json.size()));
   fenv::worker::LogLine("%s", summary);
   SignalDone(summary);
 

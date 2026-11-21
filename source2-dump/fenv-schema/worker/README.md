@@ -31,6 +31,7 @@ Per `docs/ida_contracts/schema_abi_full.md`:
 | Step | Probe |
 |---|---|
 | interface | `schemasystem.dll!CreateInterface("SchemaSystem_001", &err)` |
+| netprops | `networksystem.dll!CreateInterface("FlattenedSerializersVersion001", &err)` |
 | type scope | `CSchemaSystem::vtable[13](this, module_name, nullptr)` |
 | class lookup | `CSchemaSystemTypeScope::vtable[2](this, &out, class_name)` |
 | field width | `CSchemaType::vtable[3](this, &size, &unknown)` |
@@ -86,6 +87,46 @@ second/legacy layout. Record strides: field `0x20`, base `0x10`, metadata entry
 static metadata count `0x1E`, enumerators `0x20`, static metadata `0x30`;
 enumerator stride `0x20` (name `+0x00`, value `+0x08`).
 
+## Netprops collector (`networksystem.dll`)
+
+`src/netprops_collector.cpp` reads the flattened-serializer graph declared in
+`src/netprops_abi.hpp` (contract `docs/ida_contracts/netprops_full.md` §12).
+Acquisition is the interface named above; no code RVA is used.
+
+Serializer map (`fs+0x38`): 32 pages of `0x90`, page 0 at `fs+0x48`.
+
+| Member | Offset |
+|---|---:|
+| page entry count (`u16`) | `page+0x00` |
+| page entry array (`16`-byte records, serializer at `+0x08`) | `page+0x08` |
+| page `SRWLOCK` (acquired shared) | `page+0x78` |
+
+`CFlattenedSerializer`: name `+0x00`, next permutation `+0x20`, field count
+`+0x28`, field array `+0x30`, send-node name table `+0xA8`, version `+0x220`.
+
+`FlattenedSerializerField_t` (stride 46): field serializer `+0x00`, child
+serializer `+0x08`, polymorphic count `+0x10`, polymorphic table `+0x18`,
+priority/flags `+0x26`, storage offset `+0x28`, send-node index `+0x2A`,
+change-callback slots `+0x2B`, user-group index `+0x2C`, bucket index `+0x2D`.
+The six bytes at `+0x20` are UNRESOLVED and never read.
+
+Per-field serializer object: short name `+0x08`, priority `+0x26`, encoder
+`+0x38`, offset delta `+0x4C`, change-callback vector `+0x68`, sized name
+`+0x80/+0x88`, sized type `+0x90/+0x98`, type fallback `+0xB0`,
+variant index `+0xC9`, flags `+0xD0`.
+
+Output rows (`NetpropIR`): `module`, `table` (serializer/class name), `name`
+(field), `type`, `offset`, `flags`, `path` (derived `<table>.<name>`), plus
+`bit_count`, `encode_flags`, `priority`, `encoder`, `user_group`,
+`offset_delta`, `serializer_version`, `change_callback`, `change_tag`,
+`group_index` and `polymorphic_count`.
+
+The walk de-duplicates serializer pointers, follows `+0x20` permutations with a
+per-chain cycle guard, and bounds field counts and chain depth. Pages are read
+under their shared lock and the lock is dropped before serializer objects are
+walked, so writers are only delayed for the pointer copy. Skip counters are
+logged (`netprops: rows=… pages=… cycles=…`), not hidden.
+
 ## Safety
 
 - Every engine pointer read goes through `worker/src/seh_memory.cpp`
@@ -95,6 +136,9 @@ enumerator stride `0x20` (name `+0x00`, value `+0x08`).
 - Counts are bounded (fields < 4096, bases < 32, metadata < 64, enum values <
   4096, hash chain lengths capped).
 - Cross-project hash entries are skipped using `m_pszProject` (`+0x10`).
+- Netprop serializers are validated (name string, field count, field array)
+  before any field is read; chain depth is capped at 64, fields at 16384, and
+  every pointer is read through SEH.
 - Read-only: no hooks, patches or writes into game memory.
 
 ## Output
@@ -124,8 +168,15 @@ dump --unmap` performs the actual release with a second stub (RtlDeleteFunctionT
   emitted.
 - **Enum record tail** — `SchemaEnumInfoData_t +0x28` and past `+0x38` are
   unverified and not read; the header size `0x50` is INFERRED.
-- **Netprops** — not collected here; the authoritative data is the
-  `networksystem` flattened-serializer tables.
+- **Netprops encoder probe** — the name getter and the packed range probe are
+  called at encoder vtable `+0x10`/`+0x18`. The packing is VERIFIED in the
+  contract, the argument list is INFERRED; both calls are SEH-guarded and a
+  fault or an implausible result only leaves `bit_count`/`encode_flags` at `0`
+  (counted in `bitcount_unavailable`). `path` is derived from the two verified
+  names, not an engine `CFieldPath` (that layout is UNRESOLVED, §10.5).
+- **Netprop capture timing** — the serializer set is built during signon and
+  cleared on disconnect. A dump that runs before signon or after disconnect
+  returns zero rows with a diagnostic; the set is not mutated by the worker.
 - **Vtable function bodies** — only the vtable RVA and slot count are emitted;
   signature bytes are a separate concern.
 - **Live run** — not exercised against a running game yet: the module list,

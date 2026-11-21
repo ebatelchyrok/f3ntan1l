@@ -120,8 +120,21 @@ void Canonicalize(DumpIR &ir) {
 
   std::sort(ir.netprops.begin(), ir.netprops.end(),
             [](const NetpropIR &a, const NetpropIR &b) {
-              return std::tie(a.module, a.table, a.offset, a.name) <
-                     std::tie(b.module, b.table, b.offset, b.name);
+              // Serializer permutations share module/table/offset/name, so the
+              // sort key must include every emitted scalar to stay a total
+              // order; otherwise `std::sort` may reorder equal keys between
+              // runs and break deterministic output.
+              return std::tie(a.module, a.table, a.serializer_version, a.offset,
+                              a.name, a.path, a.type, a.flags, a.bit_count,
+                              a.encode_flags, a.priority, a.encoder,
+                              a.user_group, a.offset_delta, a.change_callback,
+                              a.change_tag, a.group_index,
+                              a.polymorphic_count) <
+                     std::tie(b.module, b.table, b.serializer_version, b.offset,
+                              b.name, b.path, b.type, b.flags, b.bit_count,
+                              b.encode_flags, b.priority, b.encoder,
+                              b.user_group, b.offset_delta, b.change_callback,
+                              b.change_tag, b.group_index, b.polymorphic_count);
             });
 
   // Per-module schema counters.
@@ -542,6 +555,45 @@ void WriteNetprop(JsonWriter &w, const NetpropIR &entry) {
   w.UInt(entry.offset);
   w.Key("flags");
   w.UInt(entry.flags);
+  // Required flattened-serializer detail. These keys are always present so a
+  // consumer can rely on the shape; the optional keys below appear only when
+  // the engine carries a value.
+  w.Key("path");
+  w.Str(entry.path);
+  w.Key("bit_count");
+  w.UInt(entry.bit_count);
+  w.Key("encode_flags");
+  w.UInt(entry.encode_flags);
+  w.Key("priority");
+  w.UInt(entry.priority);
+  w.Key("encoder");
+  w.Str(entry.encoder);
+  w.Key("user_group");
+  w.Str(entry.user_group);
+  if (entry.offset_delta != 0) {
+    w.Key("offset_delta");
+    w.Int(entry.offset_delta);
+  }
+  if (entry.serializer_version != 0) {
+    w.Key("serializer_version");
+    w.Int(entry.serializer_version);
+  }
+  if (!entry.change_callback.empty()) {
+    w.Key("change_callback");
+    w.Str(entry.change_callback);
+  }
+  if (entry.change_tag != 0) {
+    w.Key("change_tag");
+    w.UInt(entry.change_tag);
+  }
+  if (entry.group_index != 0) {
+    w.Key("group_index");
+    w.UInt(entry.group_index);
+  }
+  if (entry.polymorphic_count != 0) {
+    w.Key("polymorphic_count");
+    w.Int(entry.polymorphic_count);
+  }
   w.EndObject();
 }
 

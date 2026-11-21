@@ -20,6 +20,8 @@
 #include "fenv/ir.hpp"
 #include "ir_builder.hpp"
 #include "ir_json.hpp"
+#include "netprops_abi.hpp"
+#include "netprops_collector.hpp"
 #include "rtti_scan.hpp"
 #include "schema_abi.hpp"
 #include "schema_walker.hpp"
@@ -629,6 +631,315 @@ const fenv::ModuleIR *FindModuleIR(const fenv::DumpIR &ir,
   return nullptr;
 }
 
+// ---------------------------------------------------------------------------
+// Synthetic flattened-serializer image (netprops collector)
+// ---------------------------------------------------------------------------
+
+// Fake encoder vtable: slot 2 returns the name stored at encoder+0x20, slot 3
+// returns the packed `bit_count | (encode_flags << 12)` stored at encoder+0x28.
+// Both mirror the contract §8.1 call sites used by the collector.
+std::uintptr_t g_encoder_vtable[4] = {};
+
+const char *FakeEncoderName(void *self) {
+  return *reinterpret_cast<const char **>(
+      reinterpret_cast<std::uintptr_t>(self) + 0x20);
+}
+
+std::int32_t FakeEncoderRange(void *self, float *range, std::int32_t variant) {
+  (void)variant;
+  if (range != nullptr) {
+    range[0] = 0.0f;
+    range[1] = 1.0f;
+  }
+  return *reinterpret_cast<const std::int32_t *>(
+      reinterpret_cast<std::uintptr_t>(self) + 0x28);
+}
+
+constexpr std::size_t kNetpropsImageSize = 0x10000;
+
+// Serializer map: 32 pages of 0x90 starting at fs+0x48. Only six pages carry
+// entries; the rest stay zero.
+constexpr std::size_t kNetPage0Entries = 0x2E00;
+constexpr std::size_t kNetPage1Entries = 0x2E40;
+constexpr std::size_t kNetPage2Entries = 0x2E80;
+constexpr std::size_t kNetPage4Entries = 0x2EC0;
+
+// Serializer records (CFlattenedSerializer, 0x230 bytes each).
+constexpr std::size_t kNetSerA = 0x1400;
+constexpr std::size_t kNetSerAPerm = 0x1700;
+constexpr std::size_t kNetSerB = 0x1A00;
+constexpr std::size_t kNetSerC = 0x1D00;
+
+// 46-byte field records.
+constexpr std::size_t kNetFieldsA = 0x2000;
+constexpr std::size_t kNetFieldsAPerm = 0x2100;
+constexpr std::size_t kNetFieldsB = 0x2200;
+constexpr std::size_t kNetFieldsC = 0x2300;
+
+// Per-field serializer objects.
+constexpr std::size_t kNetObjHealth = 0x2400;
+constexpr std::size_t kNetObjMana = 0x2500;
+constexpr std::size_t kNetObjFlags = 0x2600;
+constexpr std::size_t kNetObjB = 0x2700;
+constexpr std::size_t kNetObjC = 0x2800;
+constexpr std::size_t kNetObjPerm = 0x2900;
+
+// Encoder objects, callback vector, send-node name array and poly table.
+constexpr std::size_t kNetEncQuantized = 0x2A00;
+constexpr std::size_t kNetEncFull = 0x2A80;
+constexpr std::size_t kNetCallbackVector = 0x2B00;
+constexpr std::size_t kNetCallbackElement = 0x2B40;
+constexpr std::size_t kNetNamesArray = 0x2C00;
+constexpr std::size_t kNetNameCellBase = 0x2C40;
+constexpr std::size_t kNetNameCellGroup = 0x2C48;
+constexpr std::size_t kNetPolyTable = 0x2D00;
+
+// String pool.
+constexpr std::size_t kNetStrEntity = 0x3000;
+constexpr std::size_t kNetStrOther = 0x3040;
+constexpr std::size_t kNetStrThird = 0x3080;
+constexpr std::size_t kNetStrHealth = 0x30C0;
+constexpr std::size_t kNetStrMana = 0x3100;
+constexpr std::size_t kNetStrFlags = 0x3140;
+constexpr std::size_t kNetStrPerm = 0x3180;
+constexpr std::size_t kNetStrModel = 0x31C0;
+constexpr std::size_t kNetStrThirdField = 0x3200;
+constexpr std::size_t kNetStrTypeInt = 0x3240;
+constexpr std::size_t kNetStrTypeFloat = 0x3280;
+constexpr std::size_t kNetStrTypeBool = 0x32C0;
+constexpr std::size_t kNetStrTypeU16 = 0x3300;
+constexpr std::size_t kNetStrEncQuantized = 0x3340;
+constexpr std::size_t kNetStrEncNormal = 0x3380;
+constexpr std::size_t kNetStrGroupBase = 0x33C0;
+constexpr std::size_t kNetStrGroupMana = 0x3400;
+constexpr std::size_t kNetStrCallback = 0x3440;
+
+namespace netabi = fenv::worker::netprops_abi;
+
+void WriteNetEncoder(FakeImage &image, std::size_t offset,
+                     std::size_t name_offset, std::int32_t packed) {
+  image.SetPtr(offset + 0x00,
+               reinterpret_cast<std::uintptr_t>(g_encoder_vtable));
+  image.SetPtr(offset + 0x20, image.Address(name_offset));
+  image.SetI32(offset + 0x28, packed);
+}
+
+// Writes one FlattenedSerializerField_t at its exact 46-byte stride.
+void WriteNetFieldRecord(FakeImage &image, std::size_t offset,
+                         std::uintptr_t object, std::uintptr_t child,
+                         std::int32_t polymorphic_count,
+                         std::uintptr_t polymorphic_table,
+                         std::uint16_t priority, std::uint16_t storage_offset,
+                         std::uint8_t send_node_index,
+                         std::uint8_t user_group_index,
+                         std::uint8_t group_bucket_index) {
+  auto *record = image.At<netabi::FieldRecord>(offset);
+  record->m_pFieldSerializer = object;
+  record->m_pChildSerializer = child;
+  record->m_nPolymorphicCount = polymorphic_count;
+  record->m_alignmentPadding14 = 0;
+  record->m_pPolymorphic = polymorphic_table;
+  record->m_nPriorityFlags = priority;
+  record->m_nStorageOffset = storage_offset;
+  record->m_nSendNodeIndex = send_node_index;
+  record->m_nChangeCallbackSlots = 0;
+  record->m_nUserGroupIndex = user_group_index;
+  record->m_nGroupBucketIndex = group_bucket_index;
+}
+
+// Writes a CFlattenedSerializer. `names_array` may be 0 for a serializer with
+// no send-node table.
+void WriteNetSerializer(FakeImage &image, std::size_t offset,
+                        std::size_t name_offset, std::uintptr_t next,
+                        std::int32_t field_count, std::size_t fields_offset,
+                        std::uintptr_t names_array, std::int32_t version) {
+  image.SetPtr(offset + netabi::kSerializerNameOffset,
+               image.Address(name_offset));
+  image.SetPtr(offset + netabi::kSerializerNextOffset, next);
+  image.SetI32(offset + netabi::kSerializerFieldCountOffset, field_count);
+  image.SetPtr(offset + netabi::kSerializerFieldsOffset,
+               field_count > 0 ? image.Address(fields_offset) : 0);
+  image.SetPtr(offset + netabi::kSerializerSendNodeNamesOffset, names_array);
+  image.SetI32(offset + netabi::kSerializerVersionOffset, version);
+}
+
+// Writes a per-field serializer object. A non-zero length selects the sized
+// `CBufferString`-shaped name/type instead of the short/fallback pointer.
+void WriteNetFieldObject(FakeImage &image, std::size_t offset,
+                         std::size_t name_offset, std::size_t type_offset,
+                         std::int16_t priority, std::uintptr_t encoder,
+                         std::uint8_t flags, std::uint8_t variant,
+                         std::int32_t offset_delta,
+                         std::uintptr_t callback_vector) {
+  image.SetPtr(offset + netabi::kFieldSerializerShortNameOffset,
+               image.Address(name_offset));
+  image.SetI16(offset + netabi::kFieldSerializerPriorityOffset, priority);
+  image.SetPtr(offset + netabi::kFieldSerializerEncoderOffset, encoder);
+  image.SetI32(offset + netabi::kFieldSerializerOffsetDeltaOffset,
+               offset_delta);
+  image.SetPtr(offset + netabi::kFieldSerializerCallbacksOffset,
+               callback_vector);
+  image.SetI32(offset + netabi::kFieldSerializerNameSizeOffset, 1);
+  image.SetPtr(offset + netabi::kFieldSerializerNamePtrOffset,
+               image.Address(name_offset));
+  image.SetI32(offset + netabi::kFieldSerializerTypeSizeOffset, 1);
+  image.SetPtr(offset + netabi::kFieldSerializerTypePtrOffset,
+               image.Address(type_offset));
+  image.SetU8(offset + netabi::kFieldSerializerVariantIndexOffset, variant);
+  image.SetU8(offset + netabi::kFieldSerializerFlagsOffset, flags);
+}
+
+void BuildNetpropsImage(FakeImage &image) {
+  image.SetString(kNetStrEntity, "C_TestEntity");
+  image.SetString(kNetStrOther, "C_OtherEntity");
+  image.SetString(kNetStrThird, "C_ThirdEntity");
+  image.SetString(kNetStrHealth, "m_iHealth");
+  image.SetString(kNetStrMana, "m_flMana");
+  image.SetString(kNetStrFlags, "m_bNetworkFlags");
+  image.SetString(kNetStrPerm, "m_flPermuted");
+  image.SetString(kNetStrModel, "m_nModelIndex");
+  image.SetString(kNetStrThirdField, "m_bThird");
+  image.SetString(kNetStrTypeInt, "int32");
+  image.SetString(kNetStrTypeFloat, "float32");
+  image.SetString(kNetStrTypeBool, "bool");
+  image.SetString(kNetStrTypeU16, "uint16");
+  image.SetString(kNetStrEncQuantized, "quantized_float");
+  image.SetString(kNetStrEncNormal, "normal");
+  image.SetString(kNetStrGroupBase, "base");
+  image.SetString(kNetStrGroupMana, "mana_group");
+  image.SetString(kNetStrCallback, "OnHealthChanged");
+
+  // Encoders: 12-bit field with QFE flag 3; a full-width 32-bit field whose
+  // flags must be normalised to zero by the collector.
+  WriteNetEncoder(image, kNetEncQuantized, kNetStrEncQuantized,
+                  static_cast<std::int32_t>(12 | (3 << 12)));
+  WriteNetEncoder(image, kNetEncFull, kNetStrEncNormal,
+                  static_cast<std::int32_t>(32 | (0x1F << 12)));
+
+  // One change callback with tag 5 (a second entry exercises truncation).
+  image.SetI32(kNetCallbackVector + netabi::kVectorCountOffset, 2);
+  image.SetPtr(kNetCallbackVector + netabi::kVectorDataOffset,
+               image.Address(kNetCallbackElement));
+  image.SetPtr(kNetCallbackElement + netabi::kChangeCallbackNameOffset,
+               image.Address(kNetStrCallback));
+  image.SetI32(kNetCallbackElement + netabi::kChangeCallbackTagOffset, 5);
+
+  // Send-node name array: slot 0 -> "base", slot 1 -> "mana_group".
+  image.SetPtr(kNetNamesArray + 0, image.Address(kNetNameCellBase));
+  image.SetPtr(kNetNamesArray + 8, image.Address(kNetNameCellGroup));
+  image.SetPtr(kNetNameCellBase, image.Address(kNetStrGroupBase));
+  image.SetPtr(kNetNameCellGroup, image.Address(kNetStrGroupMana));
+
+  // Polymorphic table: {serializer, typeId}; the collector only counts it.
+  image.SetPtr(kNetPolyTable + 0, image.Address(kNetSerAPerm));
+  image.SetU32(kNetPolyTable + 8, 0x42);
+  image.SetPtr(kNetPolyTable + 16, 0);
+  image.SetU32(kNetPolyTable + 24, 0);
+
+  WriteNetFieldObject(image, kNetObjHealth, kNetStrHealth, kNetStrTypeInt, 0x20,
+                      image.Address(kNetEncQuantized), 0x00, 0xFF, 4,
+                      image.Address(kNetCallbackVector));
+  WriteNetFieldObject(image, kNetObjMana, kNetStrMana, kNetStrTypeFloat, 0x40,
+                      image.Address(kNetEncFull), 0x00, 0xFF, 0, 0);
+  WriteNetFieldObject(image, kNetObjFlags, kNetStrFlags, kNetStrTypeBool, 0x7F,
+                      image.Address(kNetEncQuantized), 0x14, 0x01, 0, 0);
+  WriteNetFieldObject(image, kNetObjB, kNetStrModel, kNetStrTypeU16, 0x40, 0,
+                      0x00, 0xFF, 0, 0);
+  WriteNetFieldObject(image, kNetObjC, kNetStrThirdField, kNetStrTypeBool, 0x40,
+                      0, 0x40, 0xFF, 0, 0);
+  WriteNetFieldObject(image, kNetObjPerm, kNetStrPerm, kNetStrTypeFloat, 0x40,
+                      image.Address(kNetEncQuantized), 0x00, 0xFF, 0, 0);
+
+  // C_TestEntity: three fields, one with a child serializer and polymorphic
+  // table. Priority/offset/send-node/group come from the record.
+  WriteNetFieldRecord(image, kNetFieldsA + 0 * netabi::kFieldRecordStride,
+                      image.Address(kNetObjHealth), 0, 0, 0, 0x20, 0x10, 0, 0,
+                      0);
+  WriteNetFieldRecord(image, kNetFieldsA + 1 * netabi::kFieldRecordStride,
+                      image.Address(kNetObjMana), image.Address(kNetSerB), 0, 0,
+                      0x40, 0x18, 1, 1, 0);
+  WriteNetFieldRecord(image, kNetFieldsA + 2 * netabi::kFieldRecordStride,
+                      image.Address(kNetObjFlags), 0, 2,
+                      image.Address(kNetPolyTable), 0x7F, 0x1C, 0, 0, 2);
+  WriteNetFieldRecord(image, kNetFieldsAPerm, image.Address(kNetObjPerm), 0, 0,
+                      0, 0x40, 0x20, 0, 0, 0);
+  WriteNetFieldRecord(image, kNetFieldsB, image.Address(kNetObjB), 0, 0, 0,
+                      0x40, 0x08, 0, 0, 0);
+  // Second B record has a null field-serializer pointer and must be skipped.
+  WriteNetFieldRecord(image, kNetFieldsB + netabi::kFieldRecordStride, 0, 0, 0,
+                      0, 0x40, 0, 0, 0, 0);
+  WriteNetFieldRecord(image, kNetFieldsC, image.Address(kNetObjC), 0, 0, 0,
+                      0x40, 0x10, 0, 0, 0);
+
+  // C_TestEntity chain: A -> A permutation -> A (cycle). The second page
+  // registers A again to exercise pointer de-duplication. C has no send-node
+  // array, so its user group is unavailable.
+  WriteNetSerializer(image, kNetSerA, kNetStrEntity,
+                     image.Address(kNetSerAPerm), 3, kNetFieldsA,
+                     image.Address(kNetNamesArray), 7);
+  WriteNetSerializer(image, kNetSerAPerm, kNetStrEntity,
+                     image.Address(kNetSerA), 1, kNetFieldsAPerm,
+                     image.Address(kNetNamesArray), 8);
+  WriteNetSerializer(image, kNetSerB, kNetStrOther, 0, 2, kNetFieldsB,
+                     image.Address(kNetNamesArray), 3);
+  WriteNetSerializer(image, kNetSerC, kNetStrThird, 0, 1, kNetFieldsC, 0, 1);
+
+  // Pages 0/1: valid serializers (A duplicated). Page 2: null serializer.
+  // Page 3: null entry array. Page 4: pointer below the valid-address floor.
+  // Page 5: unreadable entry array. The remaining pages stay empty.
+  const std::size_t page_base = netabi::kPagesBaseOffset;
+  const auto set_page = [&image, page_base](std::size_t index,
+                                            std::size_t count,
+                                            std::uintptr_t entries) {
+    image.SetI16(page_base + netabi::kPageStride * index +
+                     netabi::kPageCountOffset,
+                 static_cast<std::int16_t>(count));
+    image.SetPtr(page_base + netabi::kPageStride * index +
+                     netabi::kPageEntriesOffset,
+                 entries);
+  };
+
+  image.SetPtr(kNetPage0Entries + 0 * netabi::kEntryStride + 8,
+               image.Address(kNetSerA));
+  image.SetPtr(kNetPage0Entries + 1 * netabi::kEntryStride + 8,
+               image.Address(kNetSerB));
+  image.SetPtr(kNetPage1Entries + 0 * netabi::kEntryStride + 8,
+               image.Address(kNetSerA));
+  image.SetPtr(kNetPage1Entries + 1 * netabi::kEntryStride + 8,
+               image.Address(kNetSerC));
+  image.SetPtr(kNetPage2Entries + 0 * netabi::kEntryStride + 8, 0);
+  image.SetPtr(kNetPage4Entries + 0 * netabi::kEntryStride + 8, 0x10);
+
+  set_page(0, 2, image.Address(kNetPage0Entries));
+  set_page(1, 2, image.Address(kNetPage1Entries));
+  set_page(2, 1, image.Address(kNetPage2Entries));
+  set_page(3, 1, 0);
+  set_page(4, 1, image.Address(kNetPage4Entries));
+  set_page(5, 1, 0x10);
+}
+
+const fenv::NetpropIR *FindNetprop(const std::vector<fenv::NetpropIR> &rows,
+                                   const std::string &table,
+                                   const std::string &name,
+                                   std::int32_t version) {
+  for (const fenv::NetpropIR &row : rows) {
+    if (row.table == table && row.name == name &&
+        row.serializer_version == version)
+      return &row;
+  }
+  return nullptr;
+}
+
+const fenv::NetpropIR *FindNetprop(const std::vector<fenv::NetpropIR> &rows,
+                                   const std::string &table,
+                                   const std::string &name) {
+  for (const fenv::NetpropIR &row : rows) {
+    if (row.table == table && row.name == name)
+      return &row;
+  }
+  return nullptr;
+}
+
 } // namespace
 
 int main() {
@@ -639,6 +950,8 @@ int main() {
       reinterpret_cast<std::uintptr_t>(&FakeFindDeclaredClass);
   g_schema_type_vtable[3] =
       reinterpret_cast<std::uintptr_t>(&FakeSchemaTypeGetSizes);
+  g_encoder_vtable[2] = reinterpret_cast<std::uintptr_t>(&FakeEncoderName);
+  g_encoder_vtable[3] = reinterpret_cast<std::uintptr_t>(&FakeEncoderRange);
 
   Checker checker;
 
@@ -930,6 +1243,108 @@ int main() {
 
   fenv::DumpIR ir;
   fenv::worker::BuildDumpIR(walker, records, ir);
+
+  // ---- netprops collector -------------------------------------------------
+  FakeImage netprops_image(kNetpropsImageSize);
+  BuildNetpropsImage(netprops_image);
+
+  std::vector<fenv::NetpropIR> netprops_rows;
+  fenv::worker::NetpropsCollector netprops_collector(
+      reinterpret_cast<void *>(netprops_image.base()));
+  checker.Check(netprops_collector.Ready(),
+                "netprops collector accepts a singleton pointer");
+  checker.Check(netprops_collector.Collect(netprops_rows),
+                "netprops collector emits rows");
+  const fenv::worker::NetpropsStats netstats = netprops_collector.stats();
+
+  checker.Check(netprops_rows.size() == 6,
+                "six netprop rows (dedupe + one permutation)",
+                std::to_string(netprops_rows.size()));
+  checker.Check(netstats.pages == 6 && netstats.page_errors == 0,
+                "six pages snapshotted under their shared locks",
+                std::to_string(netstats.pages) + "/" +
+                    std::to_string(netstats.page_errors));
+  checker.Check(netstats.page_entries == 6 && netstats.invalid_serializers == 4,
+                "page entry and invalid-pointer skip counters",
+                std::to_string(netstats.page_entries) + "/" +
+                    std::to_string(netstats.invalid_serializers));
+  checker.Check(netstats.serializers == 4 && netstats.permutations == 1,
+                "unique serializers and permutation counters",
+                std::to_string(netstats.serializers) + "/" +
+                    std::to_string(netstats.permutations));
+  checker.Check(netstats.duplicate_entries == 1 && netstats.cycles == 1,
+                "duplicate entry and cycle guarded",
+                std::to_string(netstats.duplicate_entries) + "/" +
+                    std::to_string(netstats.cycles));
+  checker.Check(netstats.invalid_fields == 1,
+                "null field-serializer record skipped",
+                std::to_string(netstats.invalid_fields));
+  checker.Check(netstats.user_group_missing == 1,
+                "missing send-node table counted",
+                std::to_string(netstats.user_group_missing));
+  checker.Check(netstats.callback_truncated == 1,
+                "second change callback counted as truncated",
+                std::to_string(netstats.callback_truncated));
+
+  const fenv::NetpropIR *health_row =
+      FindNetprop(netprops_rows, "C_TestEntity", "m_iHealth", 7);
+  checker.Check(health_row != nullptr, "health netprop row present");
+  if (health_row != nullptr) {
+    checker.Check(health_row->module == "networksystem.dll" &&
+                      health_row->type == "int32" && health_row->offset == 0x10,
+                  "netprop module/type/storage offset");
+    checker.Check(health_row->priority == 0x20 && health_row->flags == 0 &&
+                      health_row->group_index == 0,
+                  "netprop priority/flags/group");
+    checker.Check(health_row->bit_count == 12 && health_row->encode_flags == 3,
+                  "encoder probe bit count and QFE flags",
+                  std::to_string(health_row->bit_count) + "/" +
+                      std::to_string(health_row->encode_flags));
+    checker.Check(health_row->encoder == "quantized_float",
+                  "encoder name from vtable slot +0x10");
+    checker.Check(health_row->user_group == "base" &&
+                      health_row->path == "C_TestEntity.m_iHealth",
+                  "send-node name and derived field path");
+    checker.Check(health_row->change_callback == "OnHealthChanged" &&
+                      health_row->change_tag == 5,
+                  "change callback name/tag");
+    checker.Check(health_row->offset_delta == 4, "per-field offset delta");
+  }
+
+  const fenv::NetpropIR *mana_row =
+      FindNetprop(netprops_rows, "C_TestEntity", "m_flMana", 7);
+  checker.Check(
+      mana_row != nullptr && mana_row->bit_count == 32 &&
+          mana_row->encode_flags == 0 && mana_row->encoder == "normal" &&
+          mana_row->user_group == "mana_group" && mana_row->group_index == 1,
+      "full-width encoder flags normalised, group index kept");
+
+  const fenv::NetpropIR *flags_row =
+      FindNetprop(netprops_rows, "C_TestEntity", "m_bNetworkFlags", 7);
+  checker.Check(flags_row != nullptr && flags_row->flags == 0x14 &&
+                    flags_row->priority == 0x7F &&
+                    flags_row->polymorphic_count == 2 &&
+                    flags_row->bit_count == 12,
+                "fake/signed-enum flags, lowest priority, polymorphic count");
+
+  const fenv::NetpropIR *perm_row =
+      FindNetprop(netprops_rows, "C_TestEntity", "m_flPermuted", 8);
+  checker.Check(perm_row != nullptr && perm_row->offset == 0x20,
+                "permutation chained through serializer+0x20 emitted");
+
+  const fenv::NetpropIR *third_row =
+      FindNetprop(netprops_rows, "C_ThirdEntity", "m_bThird", 1);
+  checker.Check(third_row != nullptr && third_row->user_group.empty() &&
+                    third_row->flags == 0x40,
+                "serializer without send-node table keeps an empty user group");
+
+  std::vector<fenv::NetpropIR> empty_rows;
+  fenv::worker::NetpropsCollector unavailable(nullptr);
+  checker.Check(!unavailable.Ready() && !unavailable.Collect(empty_rows) &&
+                    empty_rows.empty(),
+                "null singleton is a zero-row result, not a crash");
+
+  ir.netprops = netprops_rows;
   fenv::Canonicalize(ir);
 
   checker.Check(ir.meta.mode == "live", "IR meta marks a live dump");
@@ -944,6 +1359,8 @@ int main() {
                 std::to_string(ir.enums.size()));
   checker.Check(ir.rtti_classes.size() == 1, "IR RTTI rows",
                 std::to_string(ir.rtti_classes.size()));
+  checker.Check(ir.netprops.size() == 6, "IR netprops rows",
+                std::to_string(ir.netprops.size()));
 
   const fenv::ClassIR *current_ir = FindClassIR(ir, "C_Current");
   checker.Check(current_ir != nullptr, "IR has C_Current");
@@ -1004,6 +1421,20 @@ int main() {
                 "RTTI collection present");
   checker.Check(Contains(pretty, "\"CFoo\"") && Contains(pretty, "\"CBar\""),
                 "RTTI rows serialized");
+  checker.Check(Contains(pretty, "\"netprops\""),
+                "netprops collection present");
+  checker.Check(Contains(pretty, "\"path\": \"C_TestEntity.m_iHealth\""),
+                "derived netprop field path serialized");
+  checker.Check(Contains(pretty, "\"bit_count\": 12"),
+                "netprop bit count serialized");
+  checker.Check(Contains(pretty, "\"encoder\": \"quantized_float\""),
+                "netprop encoder serialized");
+  checker.Check(Contains(pretty, "\"user_group\": \"mana_group\""),
+                "netprop user group serialized");
+  checker.Check(Contains(pretty, "\"change_callback\": \"OnHealthChanged\""),
+                "netprop change callback serialized");
+  checker.Check(Contains(pretty, "\"serializer_version\": 8"),
+                "permutation serializer version serialized");
   checker.Check(Contains(pretty, "\"schema_class_count\": 3"),
                 "meta class count serialized");
   checker.Check(Contains(pretty, "\"schema_enumerator_count\": 5"),
