@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <map>
 #include <tuple>
 #include <vector>
 
@@ -42,6 +43,18 @@ const char *ToString(InterfaceSource source) {
   return "unknown";
 }
 
+const char *ToString(ClassLayout layout) {
+  switch (layout) {
+  case ClassLayout::Legacy:
+    return "legacy";
+  case ClassLayout::Current:
+    return "current";
+  case ClassLayout::Unknown:
+    break;
+  }
+  return "unknown";
+}
+
 void Canonicalize(DumpIR &ir) {
   std::sort(
       ir.modules.begin(), ir.modules.end(),
@@ -65,15 +78,43 @@ void Canonicalize(DumpIR &ir) {
                      std::tie(b.module, b.name, b.parent);
             });
 
+  // Engine metadata order and base order are not part of the contract; sort
+  // them so the same game build always serializes to the same bytes.
+  for (ClassIR &entry : ir.classes) {
+    std::sort(entry.bases.begin(), entry.bases.end(),
+              [](const BaseClassIR &a, const BaseClassIR &b) {
+                return std::tie(a.offset, a.name) < std::tie(b.offset, b.name);
+              });
+    std::sort(entry.metadata.begin(), entry.metadata.end());
+  }
+
   std::sort(ir.fields.begin(), ir.fields.end(),
             [](const FieldIR &a, const FieldIR &b) {
               return std::tie(a.module, a.class_name, a.offset, a.name,
                               a.type) <
                      std::tie(b.module, b.class_name, b.offset, b.name, b.type);
             });
+  for (FieldIR &entry : ir.fields)
+    std::sort(entry.metadata.begin(), entry.metadata.end());
+
+  std::sort(ir.statics.begin(), ir.statics.end(),
+            [](const StaticFieldIR &a, const StaticFieldIR &b) {
+              return std::tie(a.module, a.class_name, a.name, a.type) <
+                     std::tie(b.module, b.class_name, b.name, b.type);
+            });
+  for (StaticFieldIR &entry : ir.statics)
+    std::sort(entry.metadata.begin(), entry.metadata.end());
 
   std::sort(ir.enums.begin(), ir.enums.end(),
             [](const EnumIR &a, const EnumIR &b) {
+              return std::tie(a.module, a.name) < std::tie(b.module, b.name);
+            });
+  // Enum value order is meaningful (aliases, increments), so it is preserved.
+  for (EnumIR &entry : ir.enums)
+    std::sort(entry.metadata.begin(), entry.metadata.end());
+
+  std::sort(ir.rtti_classes.begin(), ir.rtti_classes.end(),
+            [](const RttiClassIR &a, const RttiClassIR &b) {
               return std::tie(a.module, a.name) < std::tie(b.module, b.name);
             });
 
@@ -83,9 +124,49 @@ void Canonicalize(DumpIR &ir) {
                      std::tie(b.module, b.table, b.offset, b.name);
             });
 
+  // Per-module schema counters.
+  struct Counters {
+    std::uint32_t classes = 0;
+    std::uint32_t fields = 0;
+    std::uint32_t statics = 0;
+    std::uint32_t enums = 0;
+    std::uint32_t rtti = 0;
+  };
+  std::map<std::string, Counters> by_module;
+  for (const ClassIR &entry : ir.classes)
+    ++by_module[entry.module].classes;
+  for (const FieldIR &entry : ir.fields)
+    ++by_module[entry.module].fields;
+  for (const StaticFieldIR &entry : ir.statics)
+    ++by_module[entry.module].statics;
+  for (const EnumIR &entry : ir.enums)
+    ++by_module[entry.module].enums;
+  for (const RttiClassIR &entry : ir.rtti_classes)
+    ++by_module[entry.module].rtti;
+  for (ModuleIR &module : ir.modules) {
+    const auto it = by_module.find(module.name);
+    const Counters empty;
+    const Counters &counters = it != by_module.end() ? it->second : empty;
+    module.class_count = counters.classes;
+    module.field_count = counters.fields;
+    module.static_field_count = counters.statics;
+    module.enum_count = counters.enums;
+    module.rtti_class_count = counters.rtti;
+  }
+
   ir.meta.module_count = static_cast<std::uint32_t>(ir.modules.size());
   ir.meta.export_count = static_cast<std::uint32_t>(ir.exports.size());
   ir.meta.interface_count = static_cast<std::uint32_t>(ir.interfaces.size());
+  ir.meta.schema_class_count = static_cast<std::uint32_t>(ir.classes.size());
+  ir.meta.schema_field_count = static_cast<std::uint32_t>(ir.fields.size());
+  ir.meta.schema_static_field_count =
+      static_cast<std::uint32_t>(ir.statics.size());
+  ir.meta.schema_enum_count = static_cast<std::uint32_t>(ir.enums.size());
+  std::uint32_t enumerators = 0;
+  for (const EnumIR &entry : ir.enums)
+    enumerators += static_cast<std::uint32_t>(entry.values.size());
+  ir.meta.schema_enumerator_count = enumerators;
+  ir.meta.rtti_class_count = static_cast<std::uint32_t>(ir.rtti_classes.size());
 }
 
 namespace {
@@ -237,6 +318,8 @@ void WriteMeta(JsonWriter &w, const MetaIR &meta) {
   w.Str(meta.tool_version);
   w.Key("format_version");
   w.Int(meta.format_version);
+  w.Key("mode");
+  w.Str(meta.mode);
   w.Key("scan_root");
   w.Str(meta.scan_root);
   w.Key("module_count");
@@ -245,6 +328,18 @@ void WriteMeta(JsonWriter &w, const MetaIR &meta) {
   w.UInt(meta.export_count);
   w.Key("interface_count");
   w.UInt(meta.interface_count);
+  w.Key("schema_class_count");
+  w.UInt(meta.schema_class_count);
+  w.Key("schema_field_count");
+  w.UInt(meta.schema_field_count);
+  w.Key("schema_static_field_count");
+  w.UInt(meta.schema_static_field_count);
+  w.Key("schema_enum_count");
+  w.UInt(meta.schema_enum_count);
+  w.Key("schema_enumerator_count");
+  w.UInt(meta.schema_enumerator_count);
+  w.Key("rtti_class_count");
+  w.UInt(meta.rtti_class_count);
   w.EndObject();
 }
 
@@ -270,6 +365,16 @@ void WriteModule(JsonWriter &w, const ModuleIR &module) {
   w.UInt(module.export_count);
   w.Key("interface_count");
   w.UInt(module.interface_count);
+  w.Key("class_count");
+  w.UInt(module.class_count);
+  w.Key("field_count");
+  w.UInt(module.field_count);
+  w.Key("static_field_count");
+  w.UInt(module.static_field_count);
+  w.Key("enum_count");
+  w.UInt(module.enum_count);
+  w.Key("rtti_class_count");
+  w.UInt(module.rtti_class_count);
   w.EndObject();
 }
 
@@ -303,6 +408,18 @@ void WriteInterface(JsonWriter &w, const InterfaceIR &entry) {
   w.EndObject();
 }
 
+template <typename T>
+void WriteStringArray(JsonWriter &w, const char *key,
+                      const std::vector<T> &items) {
+  if (items.empty())
+    return;
+  w.Key(key);
+  w.BeginArray();
+  for (const T &item : items)
+    w.Str(item);
+  w.EndArray();
+}
+
 void WriteClass(JsonWriter &w, const ClassIR &entry) {
   w.BeginObject();
   w.Key("module");
@@ -313,6 +430,24 @@ void WriteClass(JsonWriter &w, const ClassIR &entry) {
   w.Str(entry.parent);
   w.Key("size");
   w.UInt(entry.size);
+  if (entry.layout != ClassLayout::Unknown) {
+    w.Key("layout");
+    w.Str(ToString(entry.layout));
+  }
+  if (!entry.bases.empty()) {
+    w.Key("bases");
+    w.BeginArray();
+    for (const BaseClassIR &base : entry.bases) {
+      w.BeginObject();
+      w.Key("name");
+      w.Str(base.name);
+      w.Key("offset");
+      w.UInt(base.offset);
+      w.EndObject();
+    }
+    w.EndArray();
+  }
+  WriteStringArray(w, "metadata", entry.metadata);
   w.EndObject();
 }
 
@@ -330,6 +465,23 @@ void WriteField(JsonWriter &w, const FieldIR &entry) {
   w.UInt(entry.offset);
   w.Key("size");
   w.UInt(entry.size);
+  WriteStringArray(w, "metadata", entry.metadata);
+  w.EndObject();
+}
+
+void WriteStaticField(JsonWriter &w, const StaticFieldIR &entry) {
+  w.BeginObject();
+  w.Key("module");
+  w.Str(entry.module);
+  w.Key("class");
+  w.Str(entry.class_name);
+  w.Key("name");
+  w.Str(entry.name);
+  w.Key("type");
+  w.Str(entry.type);
+  w.Key("size");
+  w.UInt(entry.size);
+  WriteStringArray(w, "metadata", entry.metadata);
   w.EndObject();
 }
 
@@ -339,6 +491,8 @@ void WriteEnum(JsonWriter &w, const EnumIR &entry) {
   w.Str(entry.module);
   w.Key("name");
   w.Str(entry.name);
+  w.Key("size");
+  w.UInt(entry.size);
   w.Key("values");
   w.BeginArray();
   for (const EnumValueIR &value : entry.values) {
@@ -350,6 +504,27 @@ void WriteEnum(JsonWriter &w, const EnumIR &entry) {
     w.EndObject();
   }
   w.EndArray();
+  WriteStringArray(w, "metadata", entry.metadata);
+  w.EndObject();
+}
+
+void WriteRttiClass(JsonWriter &w, const RttiClassIR &entry) {
+  w.BeginObject();
+  w.Key("module");
+  w.Str(entry.module);
+  w.Key("name");
+  w.Str(entry.name);
+  w.Key("parent");
+  w.Str(entry.parent);
+  WriteStringArray(w, "chain", entry.chain);
+  if (entry.vtable_rva != 0) {
+    w.Key("vtable_rva");
+    w.UInt(entry.vtable_rva);
+  }
+  if (entry.function_count != 0) {
+    w.Key("function_count");
+    w.UInt(entry.function_count);
+  }
   w.EndObject();
 }
 
@@ -399,7 +574,9 @@ std::string Serialize(const DumpIR &input, bool pretty) {
   WriteArray(writer, "interfaces", ir.interfaces, WriteInterface);
   WriteArray(writer, "classes", ir.classes, WriteClass);
   WriteArray(writer, "fields", ir.fields, WriteField);
+  WriteArray(writer, "statics", ir.statics, WriteStaticField);
   WriteArray(writer, "enums", ir.enums, WriteEnum);
+  WriteArray(writer, "rtti_classes", ir.rtti_classes, WriteRttiClass);
   WriteArray(writer, "netprops", ir.netprops, WriteNetprop);
   writer.EndObject();
   out.push_back('\n');

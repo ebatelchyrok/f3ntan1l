@@ -513,10 +513,14 @@ int RunSelfTest(const Options &options) {
   checker.Check(ProbeConsistent(first.ir, detail),
                 "IR counters and attribution agree", detail);
   checker.Check(first.ir.classes.empty() && first.ir.fields.empty() &&
-                    first.ir.enums.empty() && first.ir.netprops.empty(),
-                "placeholder collections are empty");
-  checker.Check(pretty_first.find("\"classes\": []") != std::string::npos,
-                "placeholder collections are serialized as []");
+                    first.ir.statics.empty() && first.ir.enums.empty() &&
+                    first.ir.rtti_classes.empty() && first.ir.netprops.empty(),
+                "offline probe leaves the live schema collections empty");
+  checker.Check(pretty_first.find("\"classes\": []") != std::string::npos &&
+                    pretty_first.find("\"statics\": []") != std::string::npos &&
+                    pretty_first.find("\"rtti_classes\": []") !=
+                        std::string::npos,
+                "empty live collections are serialized as []");
 
   // ---- full directory pass ---------------------------------------------
   fenv::ProbeOptions full = MakeProbeOptions(options);

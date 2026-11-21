@@ -59,3 +59,67 @@ endif()
 # advapi32: RegGetValueW for Steam discovery (game_locate.cpp).
 # shell32: CommandLineToArgvW for exact Unicode argument parsing (main.cpp).
 target_link_libraries(fenv-schema PRIVATE advapi32 shell32)
+
+# ---------------------------------------------------------------------------
+# Live schema worker (injected DLL) + its synthetic self-test
+#
+# The worker shares include/fenv/ir.hpp and src/ir_json.cpp with the offline
+# probe, but is otherwise standalone: it needs SEH, Psapi and a static CRT.
+# There is no injector target yet; the DLL is compile-checked and the walker is
+# exercised by fenv-walker-self-test against in-memory fixtures.
+# ---------------------------------------------------------------------------
+
+function(fenv_apply_msvc_defaults target)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8 /EHsc /MP)
+        target_compile_definitions(${target} PRIVATE
+            UNICODE
+            _UNICODE
+            WIN32_LEAN_AND_MEAN
+            NOMINMAX
+            _CRT_SECURE_NO_WARNINGS
+        )
+        # Static CRT keeps the DLL self-contained inside the game process.
+        set_property(TARGET ${target} PROPERTY
+            MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    endif()
+endfunction()
+
+add_library(fenv_walker STATIC
+    worker/src/seh_memory.cpp
+    worker/src/worker_log.cpp
+    worker/src/module_list.cpp
+    worker/src/schema_walker.cpp
+    worker/src/rtti_scan.cpp
+    worker/src/ir_builder.cpp
+    # Reused deterministic IR writer; compiled once per consumer binary rather
+    # than through a shared library so the ASan verification build of the
+    # offline tool cannot force its runtime choice on the worker.
+    src/ir_json.cpp
+)
+target_include_directories(fenv_walker PUBLIC
+    ${CMAKE_SOURCE_DIR}/include   # fenv/ir.hpp
+    ${CMAKE_SOURCE_DIR}/worker/src
+    ${CMAKE_SOURCE_DIR}/src       # ir_json.hpp
+)
+fenv_apply_msvc_defaults(fenv_walker)
+if(MSVC)
+    target_link_libraries(fenv_walker PUBLIC Psapi)
+endif()
+
+add_library(fenv-schema-worker SHARED
+    worker/src/worker_entry.cpp
+)
+target_link_libraries(fenv-schema-worker PRIVATE fenv_walker)
+set_target_properties(fenv-schema-worker PROPERTIES
+    OUTPUT_NAME "fenv-schema-worker")
+fenv_apply_msvc_defaults(fenv-schema-worker)
+
+add_executable(fenv-walker-self-test
+    worker/test/walker_self_test.cpp
+)
+target_link_libraries(fenv-walker-self-test PRIVATE fenv_walker)
+fenv_apply_msvc_defaults(fenv-walker-self-test)
+
+enable_testing()
+add_test(NAME fenv-walker-self-test COMMAND fenv-walker-self-test)

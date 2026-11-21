@@ -5,9 +5,15 @@
  * flat: `exports` and `interfaces` are top-level collections attributed to a
  * module by name, because that is the shape JSON consumers diff against.
  *
- * `classes` / `fields` / `enums` / `netprops` are placeholders. They are in the
- * schema (and always serialized as empty arrays) so downstream tooling can code
- * against a stable shape before the SchemaSystem walker lands.
+ * Two producers share this contract:
+ *   - the offline PE probe (`src/`), which fills modules/exports/interfaces and
+ *     leaves the live collections empty;
+ *   - the injected SchemaSystem worker (`worker/`), which fills classes,
+ *     fields, statics, enums and RTTI rows from the running game.
+ *
+ * Additive evolution only: v1 collections may gain optional fields/keys, so
+ * consumers must ignore keys they do not know. `kIrFormatVersion` is bumped
+ * only when an existing field is renamed/removed or changes meaning.
  */
 #pragma once
 #ifndef FENV_IR_HPP
@@ -34,10 +40,19 @@ struct MetaIR {
   std::string tool = kToolName;
   std::string tool_version = kToolVersion;
   int format_version = kIrFormatVersion;
+  // "static" for the offline PE probe, "live" for the injected worker.
+  std::string mode = "static";
   std::string scan_root; // directory the modules were read from (as passed in)
   std::uint32_t module_count = 0;
   std::uint32_t export_count = 0;
   std::uint32_t interface_count = 0;
+  // Live schema collections (always 0 for the offline probe).
+  std::uint32_t schema_class_count = 0;
+  std::uint32_t schema_field_count = 0;
+  std::uint32_t schema_static_field_count = 0;
+  std::uint32_t schema_enum_count = 0;
+  std::uint32_t schema_enumerator_count = 0;
+  std::uint32_t rtti_class_count = 0;
 };
 
 // ---------------------------------------------------------------------------
@@ -61,6 +76,12 @@ struct ModuleIR {
   std::uint64_t file_size = 0;
   std::uint32_t export_count = 0;
   std::uint32_t interface_count = 0;
+  // Live schema counters, refreshed by Canonicalize from the flat collections.
+  std::uint32_t class_count = 0;
+  std::uint32_t field_count = 0;
+  std::uint32_t static_field_count = 0;
+  std::uint32_t enum_count = 0;
+  std::uint32_t rtti_class_count = 0;
 };
 
 struct ExportIR {
@@ -86,14 +107,34 @@ struct InterfaceIR {
 };
 
 // ---------------------------------------------------------------------------
-// Placeholders (populated by the future SchemaSystem / netprop passes)
+// Live schema (populated by the SchemaSystem worker)
 // ---------------------------------------------------------------------------
+
+// Which SchemaClassInfoData_t layout the walker detected for a class. The
+// engine changed this struct between builds; the walker decides per class by
+// probing the duplicate class-name pointer at +0x18.
+enum class ClassLayout : std::uint8_t {
+  Unknown = 0, // not inspected (offline probe)
+  Legacy =
+      1, // pre-Sep-2026 layout: fields 0x28, bases 0x38, static fields 0x30
+  Current = 2, // +0x18 duplicate name, fields 0x30, bases 0x38, no static array
+};
+
+struct BaseClassIR {
+  std::string name;
+  std::uint32_t offset = 0; // offset of the base within the derived class
+};
 
 struct ClassIR {
   std::string module;
   std::string name;
+  // Schema primary base name (first SchemaBaseClassInfoData_t entry). RTTI
+  // parents live in RttiClassIR so the two sources never overwrite each other.
   std::string parent;
   std::uint32_t size = 0;
+  ClassLayout layout = ClassLayout::Unknown;
+  std::vector<BaseClassIR> bases;
+  std::vector<std::string> metadata; // schema metadata entry names
 };
 
 struct FieldIR {
@@ -101,8 +142,20 @@ struct FieldIR {
   std::string class_name;
   std::string name;
   std::string type;
-  std::uint32_t offset = 0;
+  std::uint32_t offset = 0; // relative to the declaring class
+  std::uint32_t size = 0; // byte width from CSchemaType::GetSizes, 0 if unknown
+  std::vector<std::string> metadata; // schema metadata entry names
+};
+
+// A class-level static member. The engine stores an instance pointer, not an
+// offset; that address is process-specific and deliberately not emitted.
+struct StaticFieldIR {
+  std::string module;
+  std::string class_name;
+  std::string name;
+  std::string type;
   std::uint32_t size = 0;
+  std::vector<std::string> metadata;
 };
 
 struct EnumValueIR {
@@ -113,7 +166,21 @@ struct EnumValueIR {
 struct EnumIR {
   std::string module;
   std::string name;
+  std::uint8_t size = 0; // byte width of the underlying integer, 0 if unknown
   std::vector<EnumValueIR> values;
+  // Reserved: the enum record has no verified metadata pointer yet.
+  std::vector<std::string> metadata;
+};
+
+// MSVC x64 RTTI row. Emitted for every virtual class the scanner finds,
+// including classes that have no SchemaSystem type entry (needed for hooking).
+struct RttiClassIR {
+  std::string module;
+  std::string name;
+  std::string parent;             // direct parent, empty for a root class
+  std::vector<std::string> chain; // [self, parent, grandparent, ...]
+  std::uint32_t vtable_rva = 0;   // module-relative RVA of vtable[0], 0 if none
+  std::uint32_t function_count = 0; // number of vtable slots found in .text
 };
 
 struct NetpropIR {
@@ -136,17 +203,20 @@ struct DumpIR {
   std::vector<InterfaceIR> interfaces;
   std::vector<ClassIR> classes;
   std::vector<FieldIR> fields;
+  std::vector<StaticFieldIR> statics;
   std::vector<EnumIR> enums;
+  std::vector<RttiClassIR> rtti_classes;
   std::vector<NetpropIR> netprops;
 };
 
 // Sorts every collection into the canonical order used by the JSON writer and
-// refreshes `meta` counts from the actual collection sizes. Two runs over the
-// same inputs therefore serialize to identical bytes.
+// refreshes `meta` and per-module counters from the actual collection sizes.
+// Two runs over the same inputs therefore serialize to identical bytes.
 void Canonicalize(DumpIR &ir);
 
 const char *ToString(PeArch arch);
 const char *ToString(InterfaceSource source);
+const char *ToString(ClassLayout layout);
 
 } // namespace fenv
 
