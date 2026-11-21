@@ -30,8 +30,14 @@ struct RttiClass {
 // no readable RTTI (never an error).
 std::vector<RttiClass> ScanRttiModule(std::uintptr_t base, std::size_t size);
 
-// ".?AVC_BaseEntity@@" -> "C_BaseEntity". Exposed for the self-test.
+// ".?AVC_BaseEntity@@" -> "C_BaseEntity". Exposed for the self-test. The input
+// must be NUL-terminated; the bounded overload is used on image memory.
 std::string DemangleRttiName(const char *mangled);
+
+// Bounded variant: inspects at most `available` readable bytes and never scans
+// past them, so it is safe on a partially mapped image buffer. Returns an empty
+// string when the prefix, the "@@" terminator or the printable range is absent.
+std::string DemangleRttiNameBounded(const char *mangled, std::size_t available);
 
 } // namespace fenv::worker
 

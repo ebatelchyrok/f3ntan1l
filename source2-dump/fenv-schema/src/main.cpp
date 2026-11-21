@@ -25,6 +25,7 @@
 #include "module_probe.hpp"
 #include "pe_exports.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -33,6 +34,11 @@
 #include <vector>
 
 namespace {
+
+// Upper bound for --timeout/--wait. The wait loops multiply seconds by ten
+// (100 ms polls), so the value is capped before any multiplication to keep the
+// poll count inside a signed 32-bit range and to bound the CLI's wall clock.
+constexpr int kMaxWaitSeconds = 24 * 60 * 60;
 
 struct Options {
   std::string command = "scan";
@@ -191,8 +197,10 @@ bool ParseArgs(const std::vector<std::wstring> &argv, Options &options,
         options.process_name = value;
       } else {
         int parsed = 0;
-        if (!ParseInt(value, parsed) || parsed < 0) {
-          error = "invalid integer for " + Utf8FromWide(arg);
+        if (!ParseInt(value, parsed) || parsed < 0 ||
+            parsed > kMaxWaitSeconds) {
+          error = "invalid integer for " + Utf8FromWide(arg) +
+                  " (expected 0.." + std::to_string(kMaxWaitSeconds) + ")";
           return false;
         }
         if (arg == L"--timeout") {
@@ -295,10 +303,19 @@ bool ReadTextFile(const std::filesystem::path &path, std::string &out,
   return true;
 }
 
+// Number of 100 ms polls for a timeout in seconds. The clamp keeps the product
+// inside a signed 32-bit range for any int input (signed overflow is UB), and
+// WaitForFile/wait loops use the 64-bit result directly.
+long long PollCount(int timeout_sec) {
+  const long long seconds =
+      std::min<long long>(std::max(timeout_sec, 0), kMaxWaitSeconds);
+  return seconds * 10;
+}
+
 // Polls for a marker file; returns true as soon as it exists.
 bool WaitForFile(const std::filesystem::path &path, int timeout_sec) {
-  const int polls = timeout_sec > 0 ? timeout_sec * 10 : 0;
-  for (int i = 0; i < polls; ++i) {
+  const long long polls = PollCount(timeout_sec);
+  for (long long i = 0; i < polls; ++i) {
     if (ExistsNoThrow(path))
       return true;
     ::Sleep(100);
@@ -755,6 +772,54 @@ int RunInjectorSelfTest(const Options &options) {
     checker.Check(!fenv::ValidateIrDocument(truncated, info, why),
                   "live IR validator rejects truncated JSON", why);
   }
+
+  // Interface-name predicates: the underscore suffix accepts the shortest real
+  // form ("X_001"), and the Version marker must not underflow its digit check
+  // when it terminates the name.
+  checker.Check(fenv::IsInterfaceSuffixName("X_001"),
+                "suffix pattern accepts the shortest interface name");
+  checker.Check(!fenv::IsInterfaceSuffixName("_001"),
+                "suffix pattern still requires a prefix");
+  checker.Check(!fenv::IsInterfaceSuffixName("X_001x"),
+                "suffix pattern requires a trailing digit run");
+  checker.Check(!fenv::IsInterfaceVersionWordName("AVersion"),
+                "version-word pattern rejects a marker without digits");
+  checker.Check(fenv::IsInterfaceVersionWordName("XVersion001"),
+                "version-word pattern accepts XVersion001");
+
+  // --timeout/--wait handling: values are bounded at parse time and the poll
+  // count saturates, so `seconds * 10` can never overflow a signed int.
+  {
+    Options parsed;
+    std::string parse_error;
+    checker.Check(
+        ParseArgs({L"fenv-schema", L"dump", L"--timeout", L"3600", L"--wait",
+                   L"0", L"--unmap"},
+                  parsed, parse_error) &&
+            parsed.timeout_sec == 3600 && parsed.wait_sec == 0 && parsed.unmap,
+        "dump parse accepts bounded --timeout/--wait and --unmap", parse_error);
+    parse_error.clear();
+    checker.Check(
+        !ParseArgs({L"fenv-schema", L"dump", L"--timeout", L"2147483647"},
+                   parsed, parse_error),
+        "dump rejects an oversized --timeout", parse_error);
+    parse_error.clear();
+    checker.Check(!ParseArgs({L"fenv-schema", L"dump", L"--wait", L"-1"},
+                             parsed, parse_error),
+                  "dump rejects a negative --wait", parse_error);
+    checker.Check(PollCount(0x7FFFFFFF) ==
+                          static_cast<long long>(kMaxWaitSeconds) * 10 &&
+                      PollCount(-5) == 0 &&
+                      PollCount(kMaxWaitSeconds) ==
+                          static_cast<long long>(kMaxWaitSeconds) * 10,
+                  "poll count saturates instead of overflowing");
+
+    // A missing marker yields false without an overflowed poll loop.
+    const std::filesystem::path missing =
+        fenv::inject::TempPath(L"fenv-schema-self-test-no-such-marker");
+    checker.Check(!missing.empty() && !WaitForFile(missing, 0),
+                  "WaitForFile reports a missing marker without polling");
+  }
   std::printf("\n%d check(s) passed, %d failed\n", checker.passed,
               checker.failed);
   return checker.ExitCode();
@@ -872,7 +937,8 @@ int RunDump(const Options &options) {
   if (pid == 0 && options.wait_sec > 0) {
     std::fprintf(stderr, "fenv-schema: waiting up to %d s for %s...\n",
                  options.wait_sec, Utf8FromWide(options.process_name).c_str());
-    for (int i = 0; i < options.wait_sec * 10 && pid == 0; ++i) {
+    const long long wait_polls = PollCount(options.wait_sec);
+    for (long long i = 0; i < wait_polls && pid == 0; ++i) {
       ::Sleep(100);
       pid = fenv::inject::FindProcess(options.process_name);
     }
@@ -915,6 +981,25 @@ int RunDump(const Options &options) {
                  Utf8FromPath(done_path).c_str());
   }
 
+  // Every path that runs after the worker signalled completion still owns the
+  // manual map, so --unmap must release it before the tool exits: marker
+  // errors, unreadable/invalid/empty IR and output-write failures included.
+  // (The timeout path is the exception: the worker may still be executing and
+  // freeing live code would take the game down.)
+  const auto release_worker = [&]() {
+    if (!options.unmap)
+      return;
+    std::string release_error;
+    if (fenv::inject::ReleaseRemoteImage(pid, injected.image_base, image,
+                                         injected.seh_registered, 1500,
+                                         release_error)) {
+      if (!options.quiet)
+        std::fprintf(stderr, "fenv-schema: worker image released\n");
+    } else {
+      std::fprintf(stderr, "fenv-schema: warning: %s\n", release_error.c_str());
+    }
+  };
+
   if (!WaitForFile(done_path, timeout_sec)) {
     std::fprintf(stderr,
                  "fenv-schema: timed out after %d s waiting for the worker "
@@ -930,6 +1015,7 @@ int RunDump(const Options &options) {
   } else if (StartsWithError(marker)) {
     std::fprintf(stderr, "fenv-schema: worker reported %s\n  worker log: %s\n",
                  OneLine(marker).c_str(), Utf8FromPath(log_path).c_str());
+    release_worker();
     return 1;
   }
 
@@ -937,6 +1023,7 @@ int RunDump(const Options &options) {
   if (!ReadTextFile(ir_path, ir_text, error)) {
     std::fprintf(stderr, "fenv-schema: %s\n  worker log: %s\n", error.c_str(),
                  Utf8FromPath(log_path).c_str());
+    release_worker();
     return 1;
   }
 
@@ -948,6 +1035,7 @@ int RunDump(const Options &options) {
                  "%s\n",
                  ir_error.c_str(), Utf8FromPath(ir_path).c_str(),
                  Utf8FromPath(log_path).c_str());
+    release_worker();
     return 1;
   }
   if (info.schema_class_count == 0) {
@@ -955,27 +1043,20 @@ int RunDump(const Options &options) {
                  "fenv-schema: the worker produced 0 schema classes; the "
                  "SchemaSystem probe likely needs updating\n  worker log: %s\n",
                  Utf8FromPath(log_path).c_str());
+    release_worker();
     return 1;
   }
 
   if (!options.out_path.empty()) {
     if (!WriteTextFile(options.out_path, ir_text, error)) {
       std::fprintf(stderr, "fenv-schema: %s\n", error.c_str());
+      release_worker();
       return 1;
     }
   }
 
-  if (options.unmap) {
-    std::string release_error;
-    if (fenv::inject::ReleaseRemoteImage(pid, injected.image_base, image,
-                                         injected.seh_registered, 1500,
-                                         release_error)) {
-      if (!options.quiet)
-        std::fprintf(stderr, "fenv-schema: worker image released\n");
-    } else {
-      std::fprintf(stderr, "fenv-schema: warning: %s\n", release_error.c_str());
-    }
-  } else if (!options.quiet) {
+  release_worker();
+  if (!options.unmap && !options.quiet) {
     std::fprintf(stderr,
                  "fenv-schema: the manual map stays in the game process until "
                  "it exits (pass --unmap for a best-effort release)\n");

@@ -95,6 +95,7 @@ endfunction()
 
 add_library(fenv_walker STATIC
     worker/src/seh_memory.cpp
+    worker/src/worker_paths.cpp
     worker/src/worker_log.cpp
     worker/src/module_list.cpp
     worker/src/schema_walker.cpp

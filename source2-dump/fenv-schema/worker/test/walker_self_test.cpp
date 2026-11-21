@@ -22,7 +22,9 @@
 #include "ir_json.hpp"
 #include "rtti_scan.hpp"
 #include "schema_walker.hpp"
+#include "seh_memory.hpp"
 #include "worker_log.hpp"
+#include "worker_paths.hpp"
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -737,6 +739,110 @@ int main() {
   checker.Check(fenv::worker::DemangleRttiName("C_BaseEntity").empty(),
                 "non-RTTI names are rejected");
 
+  // ---- unterminated engine strings ---------------------------------------
+  {
+    char run[200];
+    std::memset(run, 'A', sizeof(run));
+    const std::uintptr_t run_address = reinterpret_cast<std::uintptr_t>(run);
+    const char *raw = nullptr;
+    checker.Check(!fenv::worker::ReadString(run_address, raw),
+                  "ReadString rejects a string without a NUL in 127 chars");
+    char copy[128];
+    std::memset(copy, 'x', sizeof(copy));
+    checker.Check(
+        !fenv::worker::ReadStringCopy(run_address, copy, sizeof(copy)) &&
+            copy[0] == '\0',
+        "ReadStringCopy rejects an unterminated string");
+
+    char max_length[200] = {};
+    std::memset(max_length, 'A', 127);
+    checker.Check(fenv::worker::ReadString(
+                      reinterpret_cast<std::uintptr_t>(max_length), raw) &&
+                      std::strlen(raw) == 127,
+                  "a 127-character string is accepted");
+
+    char nul_at_128[200] = {};
+    std::memset(nul_at_128, 'A', 128);
+    checker.Check(!fenv::worker::ReadString(
+                      reinterpret_cast<std::uintptr_t>(nul_at_128), raw),
+                  "a terminator at index 128 is rejected");
+
+    char small[8];
+    std::memset(small, 'x', sizeof(small));
+    checker.Check(!fenv::worker::ReadStringCopy(
+                      reinterpret_cast<std::uintptr_t>(max_length), small,
+                      sizeof(small)) &&
+                      small[0] == '\0',
+                  "ReadStringCopy rejects a string that does not fit");
+  }
+
+  // A predictable run ending exactly at an inaccessible page must be rejected
+  // without touching the next page: this is the over-read the 127-char bound
+  // is meant to prevent.
+  {
+    SYSTEM_INFO system_info = {};
+    ::GetSystemInfo(&system_info);
+    const std::size_t page = system_info.dwPageSize;
+    auto *memory = static_cast<char *>(::VirtualAlloc(
+        nullptr, page * 2, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    checker.Check(memory != nullptr && page >= 256,
+                  "guard-page fixture allocated");
+    if (memory != nullptr && page >= 256) {
+      DWORD previous = 0;
+      ::VirtualProtect(memory + page, page, PAGE_NOACCESS, &previous);
+      char *edge = memory + page - 128;
+
+      std::memset(edge, 'B', 128); // no terminator inside the readable page
+      const char *raw = nullptr;
+      char copy[128];
+      checker.Check(!fenv::worker::ReadString(
+                        reinterpret_cast<std::uintptr_t>(edge), raw),
+                    "ReadString rejects a run ending at an unmapped page");
+      checker.Check(
+          !fenv::worker::ReadStringCopy(reinterpret_cast<std::uintptr_t>(edge),
+                                        copy, sizeof(copy)),
+          "ReadStringCopy rejects a run ending at an unmapped page");
+
+      std::memset(edge, 'B', 127);
+      edge[127] = '\0';
+      checker.Check(fenv::worker::ReadString(
+                        reinterpret_cast<std::uintptr_t>(edge), raw) &&
+                        std::strlen(raw) == 127,
+                    "a terminated string at the page edge is accepted");
+      ::VirtualFree(memory, 0, MEM_RELEASE);
+    }
+  }
+
+  // ---- bounded RTTI names -------------------------------------------------
+  {
+    char padded[300];
+    std::memset(padded, 'A', sizeof(padded));
+    std::memcpy(padded, ".?AV", 4);
+    checker.Check(
+        fenv::worker::DemangleRttiNameBounded(padded, sizeof(padded)).empty(),
+        "RTTI demangler rejects a name without '@@' in range");
+    checker.Check(fenv::worker::DemangleRttiNameBounded(".?AVCFoo@@", 10) ==
+                      "CFoo",
+                  "bounded RTTI demangler resolves a terminated descriptor");
+    checker.Check(fenv::worker::DemangleRttiNameBounded(".?AV", 3).empty(),
+                  "bounded RTTI demangler rejects a short buffer");
+  }
+
+  // ---- shared %TEMP% resolution ------------------------------------------
+  {
+    const std::wstring suffix = L"fenv-schema-self-test-probe";
+    const std::wstring probe = fenv::worker::TempPathW(suffix.c_str());
+    checker.Check(!probe.empty() && probe.size() > suffix.size() &&
+                      probe.compare(probe.size() - suffix.size(), suffix.size(),
+                                    suffix) == 0,
+                  "worker resolves %TEMP% through the wide API");
+    if (!probe.empty()) {
+      checker.Check(fenv::worker::WriteTextFileW(probe, "probe"),
+                    "worker writes through a wide %TEMP% path");
+      ::DeleteFileW(probe.c_str());
+    }
+  }
+
   const std::vector<RttiClass> rtti =
       fenv::worker::ScanRttiModule(rtti_image.base(), rtti_image.size());
   checker.Check(rtti.size() == 1, "one RTTI class discovered",
@@ -751,6 +857,38 @@ int main() {
                   Hex(rtti[0].vtable_rva));
     checker.Check(rtti[0].function_count == 2, "RTTI vtable slot count",
                   std::to_string(rtti[0].function_count));
+  }
+
+  // A section header is untrusted input: a VirtualSize larger than the module
+  // must be clamped to SizeOfImage instead of widening the unguarded .rdata
+  // scan, and a VA outside the image must drop the section entirely.
+  {
+    const std::size_t section_offset =
+        kRttiNtOffset + offsetof(IMAGE_NT_HEADERS64, OptionalHeader) +
+        sizeof(IMAGE_OPTIONAL_HEADER64);
+    FakeImage oversized(kRttiImageSize);
+    BuildRttiImage(oversized);
+    auto *sections = reinterpret_cast<IMAGE_SECTION_HEADER *>(oversized.data() +
+                                                              section_offset);
+    sections[0].Misc.VirtualSize = 0xFFFFFFFF;
+    const std::vector<RttiClass> clamped =
+        fenv::worker::ScanRttiModule(oversized.base(), oversized.size());
+    checker.Check(clamped.size() == 1 && clamped[0].name == "CFoo" &&
+                      clamped[0].vtable_rva == 0x1208,
+                  "an oversized .rdata size is clamped to the module",
+                  std::to_string(clamped.size()));
+
+    FakeImage outside(kRttiImageSize);
+    BuildRttiImage(outside);
+    auto *outside_sections = reinterpret_cast<IMAGE_SECTION_HEADER *>(
+        outside.data() + section_offset);
+    outside_sections[0].VirtualAddress = 0x100000;
+    const std::vector<RttiClass> skipped =
+        fenv::worker::ScanRttiModule(outside.base(), outside.size());
+    checker.Check(skipped.size() == 1 && skipped[0].name == "CFoo" &&
+                      skipped[0].vtable_rva == 0,
+                  "a .rdata VA outside the image is ignored",
+                  std::to_string(skipped.size()));
   }
 
   // ---- IR + JSON ----------------------------------------------------------

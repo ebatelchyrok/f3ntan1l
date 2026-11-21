@@ -80,12 +80,12 @@ constexpr ClassInfoLayout kCurrentClassLayout = {
 // as a pointer to a matching string (an unreadable address turns into
 // "legacy" through SEH).
 ClassLayout DetectClassLayout(std::uintptr_t class_info,
-                              const char *class_name) {
+                              const std::string &class_name) {
   std::uintptr_t alternate_name = 0;
-  const char *alternate = nullptr;
+  char alternate[kMaxStringLength + 1] = {};
   if (ReadPtr(class_info + 0x18, alternate_name) && alternate_name != 0 &&
-      ReadString(alternate_name, alternate) && alternate != nullptr &&
-      std::strncmp(alternate, class_name, 128) == 0) {
+      ReadStringCopy(alternate_name, alternate, sizeof(alternate)) &&
+      class_name == alternate) {
     return ClassLayout::Current;
   }
   return ClassLayout::Legacy;
@@ -389,17 +389,25 @@ bool EqualsIgnoreCase(const std::string &left, const char *right) {
   return right != nullptr && EqualsIgnoreCase(left, std::string(right));
 }
 
+// Copies an engine-owned name into `out`. The characters are read inside the
+// SEH guard (`ReadStringCopy`), so no std::string is ever built from a raw
+// pointer that may be unterminated or straddle an unmapped page. Rejects empty
+// and non-printable strings, matching the previous ReadString callers.
+bool ReadNameCopy(std::uintptr_t address, std::string &out) {
+  char buffer[kMaxStringLength + 1] = {};
+  if (!ReadStringCopy(address, buffer, sizeof(buffer)))
+    return false;
+  out.assign(buffer);
+  return true;
+}
+
 // Reads the module name a schema record claims. Returns false when the field is
 // missing (treated as "belongs to this module" by the caller).
 bool ReadRecordModule(std::uintptr_t record, std::string &out) {
   std::uintptr_t module_ptr = 0;
   if (!ReadPtr(record + 0x10, module_ptr) || module_ptr < kMinValidAddress)
     return false;
-  const char *text = nullptr;
-  if (!ReadString(module_ptr, text) || text == nullptr)
-    return false;
-  out.assign(text);
-  return true;
+  return ReadNameCopy(module_ptr, out);
 }
 
 bool RecordBelongsToModule(std::uintptr_t record, const char *module_name,
@@ -424,10 +432,10 @@ void AppendMetadata(std::uintptr_t metadata_ptr, std::int16_t count,
     std::uintptr_t name_ptr = 0;
     if (!ReadPtr(entry, name_ptr) || name_ptr < kMinValidAddress)
       continue;
-    const char *name = nullptr;
-    if (!ReadString(name_ptr, name) || name == nullptr || name[0] == '\0')
+    std::string name;
+    if (!ReadNameCopy(name_ptr, name))
       continue;
-    out.emplace_back(name);
+    out.push_back(std::move(name));
   }
 }
 
@@ -447,10 +455,8 @@ void AppendFields(std::uintptr_t fields_ptr, std::int16_t count,
         name_ptr < kMinValidAddress) {
       continue;
     }
-    const char *name = nullptr;
-    if (!ReadString(name_ptr, name) || name == nullptr || name[0] == '\0')
+    if (!ReadNameCopy(name_ptr, field.name))
       continue;
-    field.name = name;
 
     std::uintptr_t type_ptr = 0;
     if (ReadPtr(field_address + 0x08, type_ptr) &&
@@ -458,9 +464,7 @@ void AppendFields(std::uintptr_t fields_ptr, std::int16_t count,
       std::uintptr_t type_name_ptr = 0;
       if (ReadPtr(type_ptr + 0x08, type_name_ptr) &&
           type_name_ptr >= kMinValidAddress) {
-        const char *type_name = nullptr;
-        if (ReadString(type_name_ptr, type_name) && type_name != nullptr)
-          field.type = type_name;
+        ReadNameCopy(type_name_ptr, field.type);
       }
       field.size = CallSchemaTypeSize(reinterpret_cast<void *>(type_ptr));
     }
@@ -549,15 +553,13 @@ bool SchemaWalker::ResolveClass(void *class_info, const char *module_name,
   std::uintptr_t name_ptr = 0;
   if (!ReadPtr(ci + 0x08, name_ptr) || name_ptr < kMinValidAddress)
     return false;
-  const char *name = nullptr;
-  if (!ReadString(name_ptr, name) || name == nullptr || name[0] == '\0')
-    return false;
 
   out = WalkClass{};
-  out.name = name;
+  if (!ReadNameCopy(name_ptr, out.name))
+    return false;
   out.module = module_name;
 
-  const ClassLayout layout = DetectClassLayout(ci, name);
+  const ClassLayout layout = DetectClassLayout(ci, out.name);
   out.layout = layout;
   const ClassInfoLayout &offsets =
       layout == ClassLayout::Current ? kCurrentClassLayout : kLegacyClassLayout;
@@ -594,11 +596,9 @@ bool SchemaWalker::ResolveClass(void *class_info, const char *module_name,
           base_name_ptr < kMinValidAddress) {
         continue;
       }
-      const char *base_name = nullptr;
-      if (!ReadString(base_name_ptr, base_name) || base_name == nullptr ||
-          base_name[0] == '\0') {
+      std::string base_name;
+      if (!ReadNameCopy(base_name_ptr, base_name))
         continue;
-      }
       out.bases.push_back(WalkBase{base_name, base_offset, base_class});
     }
   }
@@ -631,12 +631,10 @@ bool SchemaWalker::ResolveEnum(void *enum_info, const char *module_name,
   std::uintptr_t name_ptr = 0;
   if (!ReadPtr(ei + 0x08, name_ptr) || name_ptr < kMinValidAddress)
     return false;
-  const char *name = nullptr;
-  if (!ReadString(name_ptr, name) || name == nullptr || name[0] == '\0')
-    return false;
 
   out = WalkEnum{};
-  out.name = name;
+  if (!ReadNameCopy(name_ptr, out.name))
+    return false;
   out.module = module_name;
 
   std::int8_t size = 0;
@@ -659,14 +657,9 @@ bool SchemaWalker::ResolveEnum(void *enum_info, const char *module_name,
           value_name_ptr < kMinValidAddress) {
         continue;
       }
-      const char *value_name = nullptr;
-      if (!ReadString(value_name_ptr, value_name) || value_name == nullptr ||
-          value_name[0] == '\0') {
-        continue;
-      }
-
       EnumValueIR value;
-      value.name = value_name;
+      if (!ReadNameCopy(value_name_ptr, value.name))
+        continue;
       if (!ReadI64(entry + 0x08, value.value))
         continue;
       out.values.push_back(std::move(value));
@@ -868,11 +861,9 @@ int SchemaWalker::WalkAllModules() {
     // Only accept a scope whose own name buffer matches the module.
     const std::uintptr_t scope_address =
         reinterpret_cast<std::uintptr_t>(scope);
-    const char *scope_name = nullptr;
-    if (!ReadString(scope_address + kTypeScopeNameOffset, scope_name) ||
-        scope_name == nullptr || scope_name[0] == '\0') {
+    std::string scope_name;
+    if (!ReadNameCopy(scope_address + kTypeScopeNameOffset, scope_name))
       continue;
-    }
     if (!EqualsIgnoreCase(module.name, scope_name))
       continue;
 

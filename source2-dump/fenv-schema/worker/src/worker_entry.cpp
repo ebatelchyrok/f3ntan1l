@@ -19,6 +19,7 @@
 #include "schema_walker.hpp"
 #include "seh_memory.hpp"
 #include "worker_log.hpp"
+#include "worker_paths.hpp"
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -34,25 +35,9 @@
 
 namespace {
 
-constexpr char kIrFileName[] = "fenv-ir.json";
-constexpr char kDoneFileName[] = "fenv-schema-done";
+constexpr wchar_t kIrFileName[] = L"fenv-ir.json";
+constexpr wchar_t kDoneFileName[] = L"fenv-schema-done";
 constexpr char kLogName[] = "fenv-schema-worker";
-
-std::string TempPath(const char *file_name) {
-  char temp_dir[MAX_PATH] = {};
-  if (::GetTempPathA(MAX_PATH, temp_dir) == 0)
-    return {};
-  return std::string(temp_dir) + file_name;
-}
-
-bool WriteTextFile(const std::string &path, const std::string &text) {
-  std::FILE *file = std::fopen(path.c_str(), "wb");
-  if (file == nullptr)
-    return false;
-  const std::size_t written = std::fwrite(text.data(), 1, text.size(), file);
-  std::fclose(file);
-  return written == text.size();
-}
 
 using CreateInterfaceFn = void *(*)(const char *, int *);
 
@@ -108,10 +93,11 @@ std::vector<fenv::worker::RttiRecord> ScanAllRtti() {
 }
 
 void SignalDone(const char *status) {
-  const std::string path = TempPath(kDoneFileName);
+  const std::wstring path = fenv::worker::TempPathW(kDoneFileName);
   if (path.empty())
     return;
-  WriteTextFile(path, std::string(status != nullptr ? status : "") + "\n");
+  fenv::worker::WriteTextFileW(
+      path, std::string(status != nullptr ? status : "") + "\n");
 }
 
 DWORD WINAPI WorkerThread(void *parameter) {
@@ -146,9 +132,9 @@ DWORD WINAPI WorkerThread(void *parameter) {
   fenv::worker::BuildDumpIR(walker, rtti, ir);
   const std::string json = fenv::Serialize(ir, /*pretty=*/true);
 
-  const std::string output_path = TempPath(kIrFileName);
-  if (output_path.empty() || !WriteTextFile(output_path, json)) {
-    fenv::worker::LogLine("failed to write %s", kIrFileName);
+  const std::wstring output_path = fenv::worker::TempPathW(kIrFileName);
+  if (output_path.empty() || !fenv::worker::WriteTextFileW(output_path, json)) {
+    fenv::worker::LogLine("failed to write fenv-ir.json");
     SignalDone("error: cannot write fenv-ir.json");
     fenv::worker::LogShutdown();
     ::FreeLibraryAndExitThread(module, 1);

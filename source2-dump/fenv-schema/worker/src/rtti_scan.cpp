@@ -70,15 +70,17 @@ std::size_t FindNameTerminator(const char *text, std::size_t limit) {
 
 } // namespace
 
-std::string DemangleRttiName(const char *mangled) {
-  if (mangled == nullptr)
+std::string DemangleRttiNameBounded(const char *mangled,
+                                    std::size_t available) {
+  if (mangled == nullptr || available < 5)
     return {};
-  if (std::strncmp(mangled, ".?AV", 4) != 0 &&
-      std::strncmp(mangled, ".?AU", 4) != 0) {
+  if (mangled[0] != '.' || mangled[1] != '?' || mangled[2] != 'A' ||
+      (mangled[3] != 'V' && mangled[3] != 'U')) {
     return {};
   }
   const char *start = mangled + 4;
-  const std::size_t length = FindNameTerminator(start, kMaxNameLength);
+  const std::size_t limit = std::min(kMaxNameLength, available - 4);
+  const std::size_t length = FindNameTerminator(start, limit);
   if (length == 0)
     return {};
   for (std::size_t i = 0; i < length; ++i) {
@@ -87,6 +89,12 @@ std::string DemangleRttiName(const char *mangled) {
       return {};
   }
   return std::string(start, length);
+}
+
+std::string DemangleRttiName(const char *mangled) {
+  // `available` is an upper bound: FindNameTerminator stops at "@@" long before
+  // the cap, so a NUL-terminated descriptor is never read past its terminator.
+  return DemangleRttiNameBounded(mangled, kMaxNameLength + 4);
 }
 
 std::vector<RttiClass> ScanRttiModule(std::uintptr_t base, std::size_t size) {
@@ -132,10 +140,7 @@ std::vector<RttiClass> ScanRttiModule(std::uintptr_t base, std::size_t size) {
 
     const char *name = reinterpret_cast<const char *>(image + i);
     const std::size_t limit = std::min<std::size_t>(kMaxNameLength, size - i);
-    if (FindNameTerminator(name, limit) == 0)
-      continue;
-
-    std::string clean = DemangleRttiName(name);
+    std::string clean = DemangleRttiNameBounded(name, limit);
     if (clean.empty())
       continue;
 
@@ -264,8 +269,24 @@ std::vector<RttiClass> ScanRttiModule(std::uintptr_t base, std::size_t size) {
             sections_offset + index * sizeof(IMAGE_SECTION_HEADER);
         if (!ReadBytes(base + section_address, &section, sizeof(section)))
           break;
-        const std::uintptr_t section_start = base + section.VirtualAddress;
-        const std::uintptr_t section_size = section.Misc.VirtualSize;
+        // A section header is attacker-controlled input: clamp its VA/Size to
+        // the module so the unguarded .rdata scan below can never leave the
+        // image. VirtualSize routinely exceeds SizeOfRawData, so only the
+        // module bound is meaningful here.
+        const std::uintptr_t section_va = section.VirtualAddress;
+        if (section_va >= size) {
+          LogLine("rtti: section %u starts past the image, skipped",
+                  static_cast<unsigned>(index));
+          continue;
+        }
+        std::uintptr_t section_size = section.Misc.VirtualSize;
+        if (section_size == 0) {
+          continue;
+        }
+        if (section_size > size - section_va) {
+          section_size = size - section_va;
+        }
+        const std::uintptr_t section_start = base + section_va;
         if (std::memcmp(section.Name, ".text", 5) == 0) {
           text_start = section_start;
           text_end = section_start + section_size;

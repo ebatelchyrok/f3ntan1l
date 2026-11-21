@@ -148,7 +148,14 @@ Flow:
 7. `--unmap` releases the image with a second stub (delay, then
    `RtlDeleteFunctionTable` + `VirtualFree`); the default leaves it mapped,
    because the loader does not own a manual map and freeing it while the worker
-   thread is still exiting would be a use-after-free in the game.
+   thread is still exiting would be a use-after-free in the game. When
+   `--unmap` is given, every error path *after* the worker signalled completion
+   (marker `error:`, unreadable/invalid/empty IR, `--out` failure) releases the
+   map too; only the timeout path skips it, because the worker may still run.
+
+`--timeout` and `--wait` are bounded to `0..86400` seconds at parse time and the
+100 ms poll count is computed with saturating 64-bit arithmetic, so a huge value
+cannot overflow `seconds * 10`.
 
 Worker DLL resolution failures print every candidate that was checked, and
 `--dry-run` prints the resolved path, PE fields and process state without

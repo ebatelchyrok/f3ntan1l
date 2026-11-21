@@ -99,6 +99,12 @@ Record strides: field `0x20`, base `0x10`, metadata entry `0x10`, enumerator
 - `%TEMP%\fenv-schema-done` — `ok ...` summary or `error: ...`;
 - `%TEMP%\fenv-schema-worker.log` — pass-by-pass diagnostics.
 
+All three paths are resolved with `GetTempPathW` and opened with `_wfopen`, the
+same way the host resolves them (`inject::TempPath`). `GetTempPathA` was avoided
+deliberately: its ANSI conversion can fail or produce a different spelling of a
+non-ASCII `%TEMP%`, which would leave the host waiting on a marker the worker
+wrote elsewhere.
+
 The worker calls `FreeLibraryAndExitThread` after writing. A manual-mapped image
 is not registered with the loader, so that call cannot release it; `fenv-schema
 dump --unmap` performs the actual release with a second stub (RtlDeleteFunctionTable

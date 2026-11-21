@@ -82,14 +82,21 @@ static bool ReadPrintableString(std::uintptr_t address, const char *&out,
     if (text == nullptr)
       return false;
     int length = 0;
-    for (int i = 0; i < 128; ++i) {
+    bool terminated = false;
+    // The loop may inspect index kMaxStringLength (127) but never beyond, so a
+    // buffer without a terminator is rejected instead of accepted truncated.
+    for (int i = 0; i <= static_cast<int>(kMaxStringLength); ++i) {
       const char c = text[i];
-      if (c == '\0')
+      if (c == '\0') {
+        terminated = true;
         break;
+      }
       if (c < 0x20 || c > 0x7E)
         return false;
       ++length;
     }
+    if (!terminated)
+      return false;
     if (length == 0 && !allow_empty)
       return false;
     out = text;
@@ -112,21 +119,25 @@ bool ReadStringCopy(std::uintptr_t address, char *buffer,
     const char *text = reinterpret_cast<const char *>(address);
     if (text == nullptr)
       return false;
-    std::size_t index = 0;
-    for (; index + 1 < capacity && index < 128; ++index) {
+    for (std::size_t index = 0; index <= kMaxStringLength; ++index) {
       const char c = text[index];
       if (c == '\0') {
+        if (index == 0 || index + 1 > capacity) {
+          buffer[0] = '\0';
+          return false;
+        }
+        std::memcpy(buffer, text, index);
         buffer[index] = '\0';
-        return index > 0;
+        return true;
       }
       if (c < 0x20 || c > 0x7E) {
         buffer[0] = '\0';
         return false;
       }
-      buffer[index] = c;
     }
-    buffer[index] = '\0';
-    return index > 0;
+    // No NUL within kMaxStringLength + 1 bytes: never copy an unterminated run.
+    buffer[0] = '\0';
+    return false;
   } __except (EXCEPTION_EXECUTE_HANDLER) {
     buffer[0] = '\0';
     return false;

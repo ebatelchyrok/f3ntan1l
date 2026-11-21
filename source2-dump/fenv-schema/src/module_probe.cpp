@@ -146,7 +146,7 @@ void AddNameCandidate(std::map<std::string, InterfaceSource> &out,
 bool IsInterfaceSuffixName(const std::string &name) {
   if (!IsIdentifier(name))
     return false;
-  if (name.size() < 6)
+  if (name.size() < 5)
     return false; // shortest form: "X_001"
   const std::size_t underscore = name.size() - 4;
   if (name[underscore] != '_')
@@ -166,7 +166,10 @@ bool IsInterfaceVersionWordName(const std::string &name) {
   if (pos == std::string::npos || pos == 0)
     return false;
   const std::size_t digits_begin = pos + sizeof(kMarker) - 1;
-  if (name.size() - digits_begin < 3)
+  // `pos` is the start of "Version", so digits_begin can sit exactly one past
+  // the end ("AVersion"): compare before subtracting to avoid an unsigned
+  // underflow that would wave the name through.
+  if (digits_begin >= name.size() || name.size() - digits_begin < 3)
     return false;
   for (std::size_t i = digits_begin; i < name.size(); ++i) {
     if (!IsAsciiDigit(name[i]))
