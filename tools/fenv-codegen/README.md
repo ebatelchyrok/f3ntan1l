@@ -60,7 +60,7 @@ fenv-codegen [options] <action>
                          schema-strings|events|event-payloads|loc|
                          domain-ids|recipes|talents|facets|items|
                          abilities|buffs|heroes|units-buildings|
-                         ability-specials|special-kinds write their
+                         ability-specials|special-kinds|map write their
                          registry header into --out-dir; the remaining
                          families (schema|netprops|globals|interfaces|
                          vdata) stay stubs (exit 3, write nothing)
@@ -71,6 +71,8 @@ fenv-codegen [options] <action>
   --vpk-dir <dir>        directory with pak01_dir.vpk
   --vpk-cache <dir>      extracted VPK snapshot ($FENTANYL_VPK_CACHE,
                          source2-dump/vpk)
+  --map <path>           explicit maps/dota.vpk for --emit map
+                         (default: <vpk-dir>/maps/dota.vpk)
   --lua-lib <dir>        Lua gameplay dump dir (item_data/ability_data/
                          hero_data/threat_data.lua); explicit path only
   --wrapper-zip <path>   wrapper-master.zip snapshot; explicit path only
@@ -508,6 +510,44 @@ the Python `inff`/`nanf` spelling, and a duplicated ability name across nested
 blocks resolves by sorted key order (the reference keeps the last KV
 assignment). The artifacts carry this tool's banner instead of the reference's;
 everything from the pool table onward is byte-identical.
+
+## Map-data emitter
+
+`--emit map` writes `map_data.gen.hpp` (the reference's
+`tools/gen_map_data.py`) into `--out-dir` (default
+`tools/fenv-codegen/build/out`; `sdk/include` is refused). It reads the real
+VPK bytes and never hardcodes coordinates:
+
+- `scripts/ward_locations.txt` (`pak01_dir.vpk`): the
+  `WARD_SUGGESTIONS/shapes` KeyValues block. Only observer suggestion zones
+  (`type 0.0`) have a verified meaning; a non-zero type code is reported as
+  `WARN` and skipped instead of being guessed as a sentry. The current VPK
+  carries 100 observer zones and no sentry set, so every `is_sentry` is
+  `false`.
+- `resource/overviews/dota.txt`: the `pos_x` half extent (9472) used to
+  validate coordinates; a missing/unparsable file falls back to 9472.
+- Ward rows are finite, inside the overview bound + 32 margin, deduplicated on
+  the canonical 3-decimal coordinate key, keyed by `FNV-1a("ward_spot:x:y:observer")`
+  and sorted by id. Duplicates/out-of-bounds rows are counted and warned.
+- `maps/dota.vpk`: `maps/dota/entities/default_ents.vents_c` is probed for the
+  RED2 block count, the `3VK|` offsets, the payload GUID/version/params, the
+  payload Shannon entropy and the readable targetname fragments. The
+  entity-record payload is not decoded, so `kRuneSpawns`, `kCampBoxes`,
+  `kLaneWaypoints` and `kObjectiveSpots` are emitted as valid zero-sized
+  tables with a `WARN` and a probe comment; nothing is fabricated.
+- The header carries `kWardSpots` plus `FindWardSpot` / `NearestWardSpot` and
+  `Find*` / `Nearest*` for every table. A missing VPK leaves the existing
+  artifact untouched (exit 0), like the reference.
+
+On the current Dota build the artifact has **100 ward spots**, bounds
+`|x|,|y| <= 9504.0` (overview 9472 + margin 32) and four empty tables. With a
+VPK present, `--self-test` requires the committed
+`sdk/include/dota/generated/map_data.gen.hpp` ward rows to match line for line
+(size/order/FNV ids/float literals), the bound to be 9504.0 and the four
+committed tables to be zero-sized; it also proves the render is byte-stable.
+The probe comment reports Shannon entropy instead of the reference's zlib
+ratio (the tool has no zlib dependency); the documented conclusion is the
+same.
 
 ## fenv DumpIR notes (format version 1)
 

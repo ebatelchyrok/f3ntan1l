@@ -60,6 +60,7 @@ add_executable(fenv-codegen
     src/class_parity.cpp
     src/hero_parity.cpp
     src/emit_ability_specials.cpp
+    src/emit_map.cpp
     src/json_io.cpp
     src/kv.cpp
     src/text_io.cpp
