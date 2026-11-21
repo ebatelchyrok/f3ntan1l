@@ -1444,6 +1444,37 @@ struct FlightRecordEntry {
   Vec3 pos{};
 };
 
+// Provenance bits for PlayerEconomyAbi::valid_mask. A bit is set only when the
+// matching value was read from a resolved schema field on this tick (or derived
+// from such values, for GpmXpm/BuybackReady). A zeroed field without its bit
+// means "unknown in this build", never "the value is zero".
+enum class EconomyValid : uint32_t {
+  None = 0,
+  TeamData = 1u << 0,     // C_DOTA_PlayerResource::m_vecPlayerTeamData record
+  Gold = 1u << 1,         // reliable + unreliable (>0 sales means it resolved)
+  NetWorth = 1u << 2,     // DataTeamPlayer_t::m_iNetWorth
+  Farm = 1u << 3,         // DataTeamPlayer_t last hits / denies
+  Earned = 1u << 4,       // DataTeamPlayer_t total earned gold / XP
+  GpmXpm = 1u << 5,       // derived from Earned + DOTATime (never synthetic)
+  BuybackCost = 1u << 6,  // a real buyback cost field resolved
+  BuybackReady = 1u << 7, // cooldown elapsed and total gold covers the cost
+};
+
+inline constexpr bool HasEconomyValid(uint32_t mask,
+                                      EconomyValid bit) noexcept {
+  return (mask & static_cast<uint32_t>(bit)) != 0u;
+}
+
+constexpr EconomyValid operator|(EconomyValid a, EconomyValid b) noexcept {
+  return static_cast<EconomyValid>(static_cast<uint32_t>(a) |
+                                   static_cast<uint32_t>(b));
+}
+
+// Widens a provenance-bit set for assignment into PlayerEconomyAbi::valid_mask.
+constexpr uint32_t Mask(EconomyValid bits) noexcept {
+  return static_cast<uint32_t>(bits);
+}
+
 struct PlayerEconomyAbi {
   int32_t player_id = -1;
   Enum::TeamNum team = Enum::TeamNum::None;
@@ -1462,6 +1493,94 @@ struct PlayerEconomyAbi {
   bool can_buyback = false;
   float gpm = 0.0f;
   float xpm = 0.0f;
+
+  // --- Extended scoreboard block (API 0x000D+) ---
+  // Bits come from EconomyValid. See valid_mask semantics above.
+  uint32_t valid_mask = 0;
+  int32_t level = 0;
+  int32_t streak = 0;
+  int32_t respawn_seconds = 0;
+  int32_t total_earned_gold = 0;
+  int32_t total_earned_xp = 0;
+  float hero_damage = 0.0f;
+  float tower_damage = 0.0f;
+};
+
+// Read mask bits for TeamStatsAbi::read_mask.
+enum class TeamStatField : uint8_t {
+  None = 0,
+  Score = 1u << 0,         // C_Team::m_iScore
+  HeroKills = 1u << 1,     // C_DOTATeam::m_iHeroKills
+  TowerKills = 1u << 2,    // C_DOTATeam::m_iTowerKills
+  BarracksKills = 1u << 3, // C_DOTATeam::m_iBarracksKills
+  Name = 1u << 4,          // C_Team::m_szTeamname (non-empty)
+};
+
+constexpr TeamStatField operator|(TeamStatField a, TeamStatField b) noexcept {
+  return static_cast<TeamStatField>(static_cast<uint8_t>(a) |
+                                    static_cast<uint8_t>(b));
+}
+
+constexpr uint8_t Mask(TeamStatField bits) noexcept {
+  return static_cast<uint8_t>(bits);
+}
+
+// Live C_DOTATeam/C_Team scoreboard. `valid` is true ONLY when the host
+// resolved the team entity and every numeric field was read from a resolved
+// schema offset on this tick; otherwise all numbers stay zero and read_mask
+// reports which fields (if any) did resolve. Never a summed approximation.
+struct TeamStatsAbi {
+  Enum::TeamNum team = Enum::TeamNum::None;
+  Handle team_entity{};
+  bool valid = false;
+  uint8_t read_mask = 0;
+  int32_t score = 0;
+  int32_t hero_kills = 0;
+  int32_t tower_kills = 0;
+  int32_t barracks_kills = 0;
+  Hash32 name_hash = 0;
+};
+
+// One row of the live entity class census. Filled from the identity-stream
+// walk that already resolves CEntityIdentity -> schema class info, so the
+// census adds no extra scan and no string-table sweep.
+struct ClassCensusEntryAbi {
+  Hash32 class_hash = 0;
+  uint32_t count = 0;
+  uint8_t sample_count = 0;
+  uint8_t reserved0 = 0;
+  uint16_t reserved1 = 0;
+  Handle samples[4]{};
+};
+
+// Aggregate census counters for the current tick. `distinct_classes` is the
+// full number of distinct class hashes seen; `dropped_classes` is the number
+// that did not fit the host's bounded table (0 in any normal match).
+struct WorldCensusAbi {
+  uint32_t live_entities = 0;
+  uint32_t distinct_classes = 0;
+  uint32_t unclassified_entities = 0;
+  uint32_t dropped_classes = 0;
+  uint32_t class_cache_hits = 0;
+  uint32_t class_cache_misses = 0;
+};
+
+// Per-tick provenance counters for the live economy/team readers. Every field
+// counts records or field reads for THIS tick; zero means the source was
+// absent (no match, no entity, schema field missing), never "value is zero".
+struct EconomyDiagnosticsAbi {
+  uint32_t player_team_data_records = 0;
+  uint32_t player_data_records = 0;
+  uint32_t data_team_records = 0;
+  uint32_t data_team_joined = 0;
+  uint32_t data_team_unjoined = 0;
+  uint32_t data_team_steamid_missing = 0;
+  uint32_t team_entities = 0;
+  uint32_t team_entities_attributed = 0;
+  uint32_t team_entities_unverified = 0;
+  uint32_t economy_records = 0;
+  uint32_t unverified_field_reads = 0;
+  uint32_t unresolved_schema_offsets = 0;
 };
 
 // Per-player identity resolved by the host (Player_GetPlayerInfo).

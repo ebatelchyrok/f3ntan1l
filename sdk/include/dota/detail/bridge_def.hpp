@@ -425,6 +425,9 @@
   X(size_t, World_GetWards, (dota::WardInfoAbi * out_buf, size_t max_count))   \
   X(size_t, World_GetMapObjectives,                                            \
     (dota::Hash32 kind_hash, dota::Handle * out_buf, size_t max_count))        \
+  X(bool, World_GetCensus, (dota::WorldCensusAbi * out_census))                \
+  X(size_t, World_GetClassCensus,                                              \
+    (dota::ClassCensusEntryAbi * out_buf, size_t max_count))                   \
                                                                                \
   /* Player Economy, Shop & Courier */                                         \
   X(int32_t, Player_GetLocalID, ())                                            \
@@ -434,6 +437,10 @@
     (int32_t player_id, dota::PlayerEconomyAbi *out_econ))                     \
   X(bool, Player_GetPlayerInfo,                                                \
     (int32_t player_id, dota::PlayerInfoAbi *out_info))                        \
+  X(bool, Player_GetEconomyDiagnostics,                                        \
+    (dota::EconomyDiagnosticsAbi * out_diag))                                  \
+  X(bool, Team_GetStats,                                                       \
+    (dota::Enum::TeamNum team, dota::TeamStatsAbi * out_stats))                \
   X(size_t, Player_GetQuickBuy,                                                \
     (int32_t player_id, dota::Hash32 *out_item_ids, size_t max_count))         \
   X(int32_t, Shop_GetItemCostById, (dota::Hash32 item_id_hash))                \

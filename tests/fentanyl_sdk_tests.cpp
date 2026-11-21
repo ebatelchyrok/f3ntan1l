@@ -66,6 +66,7 @@ struct HostBindings {
   void (*MockAddAttack)(const AttackEventAbi *info) = nullptr;
   void (*MockSetPlayerEconomy)(const PlayerEconomyAbi *info) = nullptr;
   void (*MockSetPlayerIdentity)(const PlayerInfoAbi *info) = nullptr;
+  void (*MockSetTeamStats)(const TeamStatsAbi *info) = nullptr;
   void (*MockSetInput)(Vec2 screen_pos, Vec3 world_pos,
                        uint64_t under_cursor_raw, uint32_t down_vk) = nullptr;
   void (*MockSetConVarFloat)(uint32_t cvar_hash, float val) = nullptr;
@@ -244,6 +245,7 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
                   h.MockSetPlayerEconomy) &&
          BindProc(h.module, "FentanylMockSetPlayerIdentity",
                   h.MockSetPlayerIdentity) &&
+         BindProc(h.module, "FentanylMockSetTeamStats", h.MockSetTeamStats) &&
          BindProc(h.module, "FentanylMockSetInput", h.MockSetInput) &&
          BindProc(h.module, "FentanylMockSetConVarFloat",
                   h.MockSetConVarFloat) &&
@@ -8845,6 +8847,268 @@ bool RunSuite35(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE 36: live economy/team/census ABI
+// ====================
+
+bool RunSuite36(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 36] Live economy/team/census ABI...\n");
+
+  static_assert(std::is_trivially_copyable_v<PlayerEconomyAbi>);
+  static_assert(std::is_trivially_copyable_v<TeamStatsAbi>);
+  static_assert(std::is_trivially_copyable_v<ClassCensusEntryAbi>);
+  static_assert(std::is_trivially_copyable_v<WorldCensusAbi>);
+  static_assert(std::is_trivially_copyable_v<EconomyDiagnosticsAbi>);
+  CHECK(api->Team_GetStats != nullptr);
+  CHECK(api->Player_GetEconomyDiagnostics != nullptr);
+  CHECK(api->World_GetCensus != nullptr);
+  CHECK(api->World_GetClassCensus != nullptr);
+  CHECK(api->version == dota::detail::kCurrentApiVersion);
+
+  host.MockReset();
+
+  // --- Census source: three units, two distinct classes.
+  HeroInfo hero_info{};
+  hero_info.kind = EntityKind::Hero;
+  hero_info.team = Enum::TeamNum::Radiant;
+  hero_info.is_alive = true;
+  hero_info.pos = {0.0f, 0.0f, 128.0f};
+  hero_info.hp = 600.0f;
+  hero_info.max_hp = 600.0f;
+  hero_info.level = 1;
+  const uint64_t hero_raw = host.MockSpawnUnit(&hero_info, "npc_dota_hero_axe",
+                                               "C_DOTA_BaseNPC_Hero", true);
+  CHECK(hero_raw != 0u);
+
+  HeroInfo creep_info{};
+  creep_info.kind = EntityKind::Creep;
+  creep_info.team = Enum::TeamNum::Dire;
+  creep_info.is_alive = true;
+  creep_info.pos = {400.0f, 0.0f, 128.0f};
+  creep_info.hp = 200.0f;
+  creep_info.max_hp = 200.0f;
+  creep_info.level = 1;
+  const uint64_t creep_a =
+      host.MockSpawnUnit(&creep_info, "npc_dota_creep_badguys_melee",
+                         "C_DOTA_BaseNPC_Creep_Lane", false);
+  const uint64_t creep_b =
+      host.MockSpawnUnit(&creep_info, "npc_dota_creep_badguys_melee",
+                         "C_DOTA_BaseNPC_Creep_Lane", false);
+  CHECK(creep_a != 0u && creep_b != 0u);
+
+  {
+    WorldCensusAbi c{};
+    CHECK(api->World_GetCensus(&c));
+    CHECK(c.live_entities == 3u);
+    CHECK(c.distinct_classes == 2u);
+    CHECK(c.dropped_classes == 0u);
+    CHECK(c.unclassified_entities == 0u);
+
+    const WorldCensusAbi via_ns = [&] {
+      WorldCensusAbi tmp{};
+      (void)Census::Get(&tmp);
+      return tmp;
+    }();
+    CHECK(via_ns.distinct_classes == 2u);
+    CHECK(Census::ClassCount() == 2u);
+
+    const Hash32 hero_class = Hash("C_DOTA_BaseNPC_Hero");
+    const Hash32 creep_class = Hash("C_DOTA_BaseNPC_Creep_Lane");
+    CHECK(Census::HasClass(hero_class));
+    CHECK(Census::HasClass(creep_class));
+    CHECK(!Census::HasClass(Hash("C_DOTA_NotARealClass")));
+
+    ClassCensusEntryAbi rows[8]{};
+    const size_t n = api->World_GetClassCensus(rows, 8);
+    CHECK(n == 2u);
+    uint32_t creep_count = 0;
+    uint32_t hero_count = 0;
+    for (size_t i = 0; i < n; ++i) {
+      if (rows[i].class_hash == creep_class)
+        creep_count = rows[i].count;
+      if (rows[i].class_hash == hero_class)
+        hero_count = rows[i].count;
+    }
+    CHECK(hero_count == 1u);
+    CHECK(creep_count == 2u);
+
+    // Sample handles for the creep class must resolve to the spawned units.
+    Handle samples[4]{};
+    const size_t sn =
+        Census::EntitiesInto(creep_class, std::span<Handle>(samples, 4));
+    CHECK(sn == 2u);
+    CHECK(samples[0].IsValid() && samples[1].IsValid());
+    CHECK(!api->World_GetCensus(nullptr));
+    CHECK(api->World_GetClassCensus(nullptr, 4) == 0u);
+  }
+
+  // --- Economy provenance: fields without their valid bit stay zero.
+  {
+    PlayerEconomyAbi econ{};
+    econ.player_id = 4;
+    econ.team = Enum::TeamNum::Radiant;
+    econ.kills = 3;
+    econ.deaths = 1;
+    econ.assists = 2;
+    econ.reliable_gold = 500;
+    econ.unreliable_gold = 250;
+    econ.total_gold = 750;
+    econ.valid_mask = Mask(EconomyValid::TeamData | EconomyValid::Gold);
+    host.MockSetPlayerEconomy(&econ);
+
+    PlayerEconomyAbi got{};
+    CHECK(api->Player_GetEconomy(4, &got));
+    CHECK(got.player_id == 4);
+    CHECK(got.total_gold == 750);
+    CHECK(HasEconomyValid(got.valid_mask, EconomyValid::Gold));
+    CHECK(!HasEconomyValid(got.valid_mask, EconomyValid::Farm));
+    CHECK(!HasEconomyValid(got.valid_mask, EconomyValid::NetWorth));
+    CHECK(got.last_hits == 0 && got.denies == 0 && got.net_worth == 0);
+
+    CPlayer p = Players::ById(4);
+    CHECK(p.IsValid());
+    CHECK(p.HasValid(EconomyValid::TeamData));
+    CHECK(!p.HasValid(EconomyValid::NetWorth));
+    CHECK(p.Kills() == 3 && p.Deaths() == 1 && p.Assists() == 2);
+    CHECK(p.TotalGold() == Gold{750});
+    CHECK(p.NetWorth() == Gold{0});
+  }
+
+  // --- Economy extended block + provenance bits pass through.
+  {
+    PlayerEconomyAbi econ{};
+    econ.player_id = 5;
+    econ.valid_mask = Mask(EconomyValid::TeamData | EconomyValid::Gold |
+                           EconomyValid::NetWorth | EconomyValid::Farm |
+                           EconomyValid::Earned | EconomyValid::GpmXpm);
+    econ.level = 12;
+    econ.streak = 4;
+    econ.respawn_seconds = 37;
+    econ.total_earned_gold = 9600;
+    econ.total_earned_xp = 12345;
+    econ.last_hits = 142;
+    econ.denies = 11;
+    econ.gpm = 480.0f;
+    econ.xpm = 610.0f;
+    econ.net_worth = 18000;
+    econ.hero_damage = 9876.5f;
+    econ.tower_damage = 4321.0f;
+    host.MockSetPlayerEconomy(&econ);
+
+    CPlayer p = Players::ById(5);
+    CHECK(p.Level() == 12);
+    CHECK(p.Streak() == 4);
+    CHECK(p.RespawnSeconds() == 37);
+    CHECK(p.TotalEarnedGold() == Gold{9600});
+    CHECK(p.TotalEarnedXP() == 12345);
+    CHECK(p.LastHits() == 142 && p.Denies() == 11);
+    CHECK_NEAR(p.GPM(), 480.0f, 1e-3f);
+    CHECK(p.HasValid(EconomyValid::Farm));
+    CHECK(p.HasValid(EconomyValid::Earned));
+    CHECK(p.HasValid(EconomyValid::NetWorth));
+    CHECK_NEAR(p.HeroDamage(), 9876.5f, 1e-3f);
+    CHECK_NEAR(p.TowerDamage(), 4321.0f, 1e-3f);
+  }
+
+  // --- Diagnostics counters (mock: no live DataNonSpectator source).
+  {
+    CHECK(!api->Player_GetEconomyDiagnostics(nullptr));
+    EconomyDiagnosticsAbi d{};
+    CHECK(api->Player_GetEconomyDiagnostics(&d));
+    CHECK(d.economy_records >= 2u);
+    CHECK(d.data_team_records == 0u);
+    CHECK(d.data_team_joined == 0u);
+    CHECK(d.unverified_field_reads == 0u);
+    const EconomyDiagnosticsAbi via_ns = Players::Diagnostics();
+    CHECK(via_ns.economy_records == d.economy_records);
+  }
+
+  // --- Team stats: absent source -> false + all zeros (no KDA sum).
+  {
+    TeamStatsAbi ts{};
+    CHECK(!api->Team_GetStats(Enum::TeamNum::Radiant, &ts));
+    CHECK(!ts.valid);
+    CHECK(ts.score == 0 && ts.hero_kills == 0 && ts.tower_kills == 0 &&
+          ts.barracks_kills == 0);
+    CHECK(!api->Team_GetStats(Enum::TeamNum::None, &ts));
+    CHECK(!api->Team_GetStats(Enum::TeamNum::Radiant, nullptr));
+
+    const Teams::TeamStats st = Teams::Stats(Enum::TeamNum::Radiant);
+    CHECK(!st.IsValid());
+    CHECK(!static_cast<bool>(st));
+    CHECK(st.ScoreValue() == 0);
+  }
+
+  // --- Team stats: explicit valid record is surfaced exactly.
+  {
+    TeamStatsAbi rad{};
+    rad.team = Enum::TeamNum::Radiant;
+    rad.valid = true;
+    rad.read_mask = Mask(TeamStatField::Score | TeamStatField::HeroKills |
+                         TeamStatField::TowerKills |
+                         TeamStatField::BarracksKills | TeamStatField::Name);
+    rad.score = 21;
+    rad.hero_kills = 17;
+    rad.tower_kills = 6;
+    rad.barracks_kills = 2;
+    rad.name_hash = Hash("radiant");
+    host.MockSetTeamStats(&rad);
+
+    TeamStatsAbi out{};
+    CHECK(api->Team_GetStats(Enum::TeamNum::Radiant, &out));
+    CHECK(out.valid);
+    CHECK(out.team == Enum::TeamNum::Radiant);
+    CHECK(out.score == 21 && out.hero_kills == 17 && out.tower_kills == 6 &&
+          out.barracks_kills == 2);
+    CHECK(out.name_hash == Hash("radiant"));
+
+    const Teams::TeamStats st = Teams::Stats(Enum::TeamNum::Radiant);
+    CHECK(st.IsValid());
+    CHECK(st.ScoreValue() == 21);
+    CHECK(st.HeroKillsValue() == 17);
+    CHECK(st.TowerKillsValue() == 6);
+    CHECK(st.BarracksKillsValue() == 2);
+    CHECK(st.NameHash() == Hash("radiant"));
+
+    // human::Team without an explicit entity uses the host-resolved record.
+    human::Team t(Enum::TeamNum::Radiant);
+    CHECK(t.Score() == 21);
+    CHECK(t.HeroKills() == 17);
+    CHECK(t.TowerKills() == 6);
+    CHECK(t.BarracksKills() == 2);
+
+    // Dire has no record: invalid and zero, never derived from Radiant.
+    const Teams::TeamStats dire = Teams::Stats(Enum::TeamNum::Dire);
+    CHECK(!dire.IsValid());
+    CHECK(dire.TowerKillsValue() == 0);
+  }
+
+  // --- Team stats: an invalid record must not leak its numbers.
+  {
+    TeamStatsAbi partial{};
+    partial.team = Enum::TeamNum::Dire;
+    partial.valid = false;
+    partial.read_mask = static_cast<uint8_t>(TeamStatField::Score);
+    partial.score = 99;
+    partial.hero_kills = 88;
+    partial.tower_kills = 7;
+    partial.barracks_kills = 5;
+    host.MockSetTeamStats(&partial);
+
+    TeamStatsAbi out{};
+    CHECK(!api->Team_GetStats(Enum::TeamNum::Dire, &out));
+    CHECK(!out.valid);
+    CHECK(out.score == 0 && out.hero_kills == 0 && out.tower_kills == 0 &&
+          out.barracks_kills == 0);
+    CHECK(out.read_mask == static_cast<uint8_t>(TeamStatField::Score));
+    CHECK(!Teams::Stats(Enum::TeamNum::Dire).IsValid());
+  }
+
+  host.MockReset();
+  std::printf("[Suite 36] PASSED\n");
+  return true;
+}
+
 } // namespace
 } // namespace
 
@@ -8916,6 +9180,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite33(host, api);
   ok = ok && RunSuite34(host);
   ok = ok && RunSuite35(host, api);
+  ok = ok && RunSuite36(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

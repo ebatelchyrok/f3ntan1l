@@ -164,6 +164,64 @@ bool Player_GetPlayerInfo(int32_t player_id, dota::PlayerInfoAbi *out_info) {
   return true;
 }
 
+bool Player_GetEconomyDiagnostics(dota::EconomyDiagnosticsAbi *out_diag) {
+  if (!out_diag)
+    return false;
+  std::lock_guard<std::recursive_mutex> lock(host::g_Runtime.mtx);
+  *out_diag = host::g_Runtime.econ_diag;
+  return true;
+}
+
+bool Team_GetStats(dota::Enum::TeamNum team, dota::TeamStatsAbi *out_stats) {
+  if (!out_stats)
+    return false;
+  *out_stats = {};
+  out_stats->team = team;
+  if (team == dota::Enum::TeamNum::None)
+    return false;
+  std::lock_guard<std::recursive_mutex> lock(host::g_Runtime.mtx);
+  for (const auto &record : host::g_Runtime.team_stats) {
+    if (record.team != team)
+      continue;
+    dota::TeamStatsAbi stats = record;
+    if (!stats.valid) {
+      // Never publish numbers from an unresolved/partial read: only the
+      // provenance (entity + read_mask) survives.
+      stats.score = 0;
+      stats.hero_kills = 0;
+      stats.tower_kills = 0;
+      stats.barracks_kills = 0;
+    }
+    *out_stats = stats;
+    return stats.valid;
+  }
+  const size_t tidx = static_cast<size_t>(team);
+  if (tidx < host::g_Runtime.team_handles.size()) {
+    out_stats->team_entity = host::g_Runtime.team_handles[tidx];
+  }
+  return false;
+}
+
+bool World_GetCensus(dota::WorldCensusAbi *out_census) {
+  if (!out_census)
+    return false;
+  std::lock_guard<std::recursive_mutex> lock(host::g_Runtime.mtx);
+  *out_census = host::g_Runtime.census;
+  return true;
+}
+
+size_t World_GetClassCensus(dota::ClassCensusEntryAbi *out_buf,
+                            size_t max_count) {
+  if (!out_buf || max_count == 0)
+    return 0;
+  std::lock_guard<std::recursive_mutex> lock(host::g_Runtime.mtx);
+  const auto &src = host::g_Runtime.class_census;
+  const size_t n = (std::min)(max_count, src.size());
+  for (size_t i = 0; i < n; ++i)
+    out_buf[i] = src[i];
+  return n;
+}
+
 size_t Player_GetQuickBuy(int32_t player_id, dota::Hash32 *out_item_ids,
                           size_t max_count) {
   if (!out_item_ids || max_count == 0)

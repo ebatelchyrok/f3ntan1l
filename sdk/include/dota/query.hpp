@@ -428,8 +428,7 @@ template <typename WrapT, size_t Cap = 64, typename FnT>
 inline UnitStream<WrapT, Cap> FetchNpcHandlesStream(Handle h, FnT fn) noexcept {
   UnitStream<WrapT, Cap> s;
   WrapT buf[Cap]{};
-  size_t n =
-      FetchNpcHandlesInto<WrapT, Cap>(h, fn, std::span<WrapT>(buf, Cap));
+  size_t n = FetchNpcHandlesInto<WrapT, Cap>(h, fn, std::span<WrapT>(buf, Cap));
   for (size_t i = 0; i < n; ++i)
     s.Push(buf[i]);
   return s;
@@ -1006,6 +1005,61 @@ inline int32_t BarracksKills(Handle team) noexcept {
   return CObject(team).ReadField<int32_t>(schema::FieldId::m_iBarracksKills, 0);
 }
 
+// Typed scoreboard snapshot resolved by the host from C_DOTATeam/C_Team.
+// `IsValid()` is true ONLY when the host resolved the team entity and every
+// counter from a resolved schema offset on the same tick; otherwise all
+// numbers stay 0 and `ReadMask()` reports which fields (if any) resolved.
+// This is exact data, never a sum over player KDA.
+class TeamStats {
+  dota::TeamStatsAbi abi_{};
+
+public:
+  constexpr TeamStats() noexcept = default;
+  constexpr explicit TeamStats(const dota::TeamStatsAbi &abi) noexcept
+      : abi_(abi) {}
+
+  static TeamStats Of(Enum::TeamNum team) noexcept {
+    dota::TeamStatsAbi abi{};
+    if (!detail::g_Api || !detail::g_Api->Team_GetStats)
+      return TeamStats{};
+    detail::g_Api->Team_GetStats(team, &abi);
+    return TeamStats(abi);
+  }
+
+  // COFF-safe core: writes into caller storage, returns true when valid.
+  static bool OfInto(Enum::TeamNum team, TeamStats *out) noexcept {
+    if (!out)
+      return false;
+    *out = Of(team);
+    return out->IsValid();
+  }
+
+  constexpr bool IsValid() const noexcept { return abi_.valid; }
+  constexpr explicit operator bool() const noexcept { return IsValid(); }
+  constexpr Enum::TeamNum Team() const noexcept { return abi_.team; }
+  constexpr dota::Handle Entity() const noexcept { return abi_.team_entity; }
+  // TeamStatField bits that actually resolved this tick.
+  constexpr uint8_t ReadMask() const noexcept { return abi_.read_mask; }
+  constexpr int32_t ScoreValue() const noexcept { return abi_.score; }
+  constexpr int32_t HeroKillsValue() const noexcept { return abi_.hero_kills; }
+  constexpr int32_t TowerKillsValue() const noexcept {
+    return abi_.tower_kills;
+  }
+  constexpr int32_t BarracksKillsValue() const noexcept {
+    return abi_.barracks_kills;
+  }
+  constexpr Hash32 NameHash() const noexcept { return abi_.name_hash; }
+  constexpr const dota::TeamStatsAbi &Abi() const noexcept { return abi_; }
+};
+
+inline TeamStats Stats(Enum::TeamNum team) noexcept {
+  return TeamStats::Of(team);
+}
+
+inline bool StatsInto(Enum::TeamNum team, TeamStats *out) noexcept {
+  return TeamStats::OfInto(team, out);
+}
+
 } // namespace Teams
 
 template <typename TUnit, size_t MaxCap>
@@ -1299,5 +1353,78 @@ IsPositionSafeForFarming(Vector pos, CEntity me,
 }
 
 } // namespace World
+
+// Live entity class census. The host derives it from the same per-tick
+// CEntityIdentity walk that feeds every other world query: class names are
+// hashed once per schema class (cached by CSchemaClassInfo*), the table is
+// bounded, and there is no full string-table or 100 MB scan per frame.
+//
+// `WorldCensusAbi::unclassified_entities` counts identities whose schema class
+// info could not be resolved - the metric to watch for unknown-class share.
+namespace Census {
+
+// COFF-safe core: writes into caller storage, returns rows written.
+// The row type is the ABI struct itself, so a caller with a large buffer can
+// retrieve the whole bounded table in one call.
+inline size_t ClassesInto(std::span<ClassCensusEntryAbi> out) noexcept {
+  if (out.empty() || !detail::g_Api || !detail::g_Api->World_GetClassCensus)
+    return 0;
+  return detail::g_Api->World_GetClassCensus(out.data(), out.size());
+}
+
+// Value variant: fully caller-owned, no aliasing across calls.
+inline fn::Vec<ClassCensusEntryAbi, 32> ClassesValue() noexcept {
+  fn::Vec<ClassCensusEntryAbi, 32> v;
+  ClassCensusEntryAbi buf[32]{};
+  const size_t n = ClassesInto(std::span<ClassCensusEntryAbi>(buf, 32));
+  for (size_t i = 0; i < n; ++i)
+    v.Push(buf[i]);
+  return v;
+}
+
+inline bool Get(WorldCensusAbi *out) noexcept {
+  if (!out || !detail::g_Api || !detail::g_Api->World_GetCensus)
+    return false;
+  return detail::g_Api->World_GetCensus(out);
+}
+
+// Number of distinct classes seen this tick (bounded-table rows plus dropped).
+inline uint32_t ClassCount() noexcept {
+  WorldCensusAbi c{};
+  return Get(&c) ? c.distinct_classes : 0u;
+}
+
+// True when the host tracked this exact class hash this tick.
+inline bool HasClass(Hash32 class_hash) noexcept {
+  if (class_hash == 0)
+    return false;
+  ClassCensusEntryAbi buf[64]{};
+  const size_t n = ClassesInto(std::span<ClassCensusEntryAbi>(buf, 64));
+  for (size_t i = 0; i < n; ++i) {
+    if (buf[i].class_hash == class_hash)
+      return true;
+  }
+  return false;
+}
+
+// Sample handles recorded for one class hash (up to 4 per the census bound).
+inline size_t EntitiesInto(Hash32 class_hash, std::span<Handle> out) noexcept {
+  if (class_hash == 0 || out.empty())
+    return 0;
+  ClassCensusEntryAbi buf[64]{};
+  const size_t n = ClassesInto(std::span<ClassCensusEntryAbi>(buf, 64));
+  for (size_t i = 0; i < n; ++i) {
+    if (buf[i].class_hash != class_hash)
+      continue;
+    const size_t copy =
+        (std::min)(out.size(), static_cast<size_t>(buf[i].sample_count));
+    for (size_t s = 0; s < copy; ++s)
+      out[s] = buf[i].samples[s];
+    return copy;
+  }
+  return 0;
+}
+
+} // namespace Census
 
 } // namespace dota

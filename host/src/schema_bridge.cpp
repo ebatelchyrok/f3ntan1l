@@ -375,6 +375,26 @@ struct RuntimeState {
   // CBasePlayerController (name hash / SteamID64 / HLTV) and
   // C_DOTA_PlayerResource::m_vecPlayerData (SteamID64 / team / bot).
   std::unordered_map<int32_t, dota::PlayerInfoAbi> player_identity;
+
+  // C_DOTA_DataNonSpectator singleton reached through the same identity walk
+  // (it is an ordinary entity; no baked address). m_vecDataTeam holds the
+  // DataTeamPlayer_t gold/farm block.
+  dota::Handle data_non_spectator_handle{};
+  void *data_non_spectator_ptr = nullptr;
+
+  // C_DOTATeam entities, indexed by static_cast<size_t>(Enum::TeamNum).
+  std::array<dota::Handle, 16> team_handles{};
+  std::vector<dota::TeamStatsAbi> team_stats;
+
+  // Live entity class census built from the identity walk (bounded; the
+  // schema class meta cache is keyed by CSchemaClassInfo*, so class-name
+  // hashing happens once per class, not per entity).
+  std::vector<dota::ClassCensusEntryAbi> class_census;
+  std::unordered_map<dota::Hash32, uint32_t> class_census_index;
+  dota::WorldCensusAbi census{};
+
+  // Provenance counters for the live economy/team readers (this tick).
+  dota::EconomyDiagnosticsAbi econ_diag{};
   std::unordered_map<int32_t, std::vector<dota::Hash32>> quick_buy;
   std::unordered_map<dota::Hash32, std::array<int32_t, 15>> item_stock;
   dota::CameraStateAbi camera{};
@@ -2752,6 +2772,10 @@ dota::Handle AllocateMockHandle() noexcept {
   return {(seq << 32) | idx};
 }
 
+// Defined next to the live identity walk; declared here so the mock sync
+// exercises the same bounded table.
+void RecordCensusClassLocked(dota::Hash32 class_hash, dota::Handle h);
+
 // Rebuilds g_Runtime views cleanly from g_Mock (caller must hold g_Mock.mtx and
 // g_Runtime.mtx)
 void SyncRuntimeFromMockLocked() {
@@ -2923,6 +2947,35 @@ void SyncRuntimeFromMockLocked() {
       });
   // Mock runs have no live identity source; never leak a previous live record.
   g_Runtime.player_identity.clear();
+
+  // Mock census: the mock unit stream is the entity stream. Class hashes come
+  // from the MockUnit record, so the same bounded table shape is exercised as
+  // in the live identity walk.
+  g_Runtime.class_census.clear();
+  g_Runtime.class_census_index.clear();
+  g_Runtime.census = {};
+  g_Runtime.census.live_entities =
+      static_cast<uint32_t>(g_Runtime.all_live_entities.size());
+  for (const auto &[raw, bundle] : g_Runtime.unit_cache) {
+    (void)raw;
+    RecordCensusClassLocked(bundle.class_hash, bundle.info.id);
+  }
+
+  g_Runtime.team_stats.clear();
+  g_Runtime.team_handles.fill({});
+  for (const auto &[team_key, stats] : g_Mock.team_stats) {
+    g_Runtime.team_stats.push_back(stats);
+    if (stats.team_entity.IsValid()) {
+      const size_t tidx = static_cast<size_t>(team_key);
+      if (tidx < g_Runtime.team_handles.size())
+        g_Runtime.team_handles[tidx] = stats.team_entity;
+    }
+  }
+  g_Runtime.econ_diag = {};
+  g_Runtime.econ_diag.economy_records =
+      static_cast<uint32_t>(g_Runtime.economies.size());
+  g_Runtime.econ_diag.team_entities =
+      static_cast<uint32_t>(g_Runtime.team_stats.size());
 
   std::lock_guard<std::mutex> ilock(g_Ind.mtx);
   RebuildSoACacheLocked();
@@ -3587,28 +3640,410 @@ uint64_t ReadNpcControllableMaskSEH(void *raw) noexcept {
   return cmask;
 }
 
+// ---------------------------------------------------------------------------
+// Live economy/team schema layout.
+//
+// Every offset is resolved from SchemaSystem by declaring-class + field name
+// (same path as sdk::schema::resolve_offset / GetSchemaClassSize); nothing is
+// baked. The base class of each chain used here sits at offset 0 (the vendored
+// internal-sdk headers and FillHeroInfoFromRawSEH already rely on that), so a
+// field declared on C_BaseEntity/C_Team resolves correctly against a
+// C_DOTATeam instance.
+//
+// `resolved` latches only once the PlayerResource vector resolves, i.e. the
+// schema system answered. A negative offset means "field absent in this build"
+// and every reader reports it instead of substituting a zero.
+// ---------------------------------------------------------------------------
+
+// Buyback cooldown is a fixed game rule with no replicated field; named here
+// instead of an inline literal in the reader.
+constexpr float kBuybackCooldownSec = 480.0f;
+
+struct EconSchemaLayout {
+  bool resolved = false;
+
+  // Containers (embedded network vectors).
+  int32_t pr_team_data = -1;   // C_DOTA_PlayerResource::m_vecPlayerTeamData
+  int32_t pr_player_data = -1; // C_DOTA_PlayerResource::m_vecPlayerData
+  int32_t dns_data_team = -1;  // C_DOTA_DataNonSpectator::m_vecDataTeam
+
+  // Element sizes, from the declared schema class.
+  int32_t ptd_size = 0; // PlayerResourcePlayerTeamData_t
+  int32_t pd_size = 0;  // PlayerResourcePlayerData_t
+  int32_t dtp_size = 0; // DataTeamPlayer_t
+
+  // PlayerResourcePlayerTeamData_t
+  int32_t ptd_selected_hero = -1;
+  int32_t ptd_kills = -1;
+  int32_t ptd_deaths = -1;
+  int32_t ptd_assists = -1;
+  int32_t ptd_level = -1;
+  int32_t ptd_streak = -1;
+  int32_t ptd_respawn_seconds = -1;
+  int32_t ptd_custom_buyback = -1;
+  int32_t ptd_last_buyback = -1;
+
+  // PlayerResourcePlayerData_t
+  int32_t pd_valid = -1;
+  int32_t pd_steamid = -1;
+  int32_t pd_team = -1;
+  int32_t pd_is_bot = -1;
+
+  // DataTeamPlayer_t
+  int32_t dtp_steamid = -1;
+  int32_t dtp_reliable_gold = -1;
+  int32_t dtp_unreliable_gold = -1;
+  int32_t dtp_net_worth = -1;
+  int32_t dtp_last_hits = -1;
+  int32_t dtp_denies = -1;
+  int32_t dtp_earned_gold = -1;
+  int32_t dtp_earned_xp = -1;
+  int32_t dtp_hero_damage = -1;
+  int32_t dtp_tower_damage = -1;
+
+  // C_Team / C_DOTATeam / C_BaseEntity
+  int32_t team_score = -1;          // C_Team::m_iScore
+  int32_t team_hero_kills = -1;     // C_DOTATeam::m_iHeroKills
+  int32_t team_tower_kills = -1;    // C_DOTATeam::m_iTowerKills
+  int32_t team_barracks_kills = -1; // C_DOTATeam::m_iBarracksKills
+  int32_t team_num = -1;            // C_BaseEntity::m_iTeamNum
+  int32_t team_name = -1;           // C_Team::m_szTeamname (char[129])
+};
+
+EconSchemaLayout g_EconLayout;
+std::atomic<bool> g_EconLayoutReady{false};
+std::mutex g_EconLayoutMtx;
+
+const EconSchemaLayout &EnsureEconSchemaLayout() {
+  if (g_EconLayoutReady.load(std::memory_order_acquire))
+    return g_EconLayout;
+  std::lock_guard<std::mutex> lock(g_EconLayoutMtx);
+  if (g_EconLayoutReady.load(std::memory_order_relaxed))
+    return g_EconLayout;
+
+  EconSchemaLayout L{};
+  auto off = [](const char *cls, const char *field) {
+    return sdk::schema::resolve_offset("client.dll", cls, field);
+  };
+
+  L.pr_team_data = off("C_DOTA_PlayerResource", "m_vecPlayerTeamData");
+  L.pr_player_data = off("C_DOTA_PlayerResource", "m_vecPlayerData");
+  L.dns_data_team = off("C_DOTA_DataNonSpectator", "m_vecDataTeam");
+
+  L.ptd_size =
+      GetSchemaClassSize("client.dll", "PlayerResourcePlayerTeamData_t");
+  L.pd_size = GetSchemaClassSize("client.dll", "PlayerResourcePlayerData_t");
+  L.dtp_size = GetSchemaClassSize("client.dll", "DataTeamPlayer_t");
+
+  L.ptd_selected_hero =
+      off("PlayerResourcePlayerTeamData_t", "m_hSelectedHero");
+  L.ptd_kills = off("PlayerResourcePlayerTeamData_t", "m_iKills");
+  L.ptd_deaths = off("PlayerResourcePlayerTeamData_t", "m_iDeaths");
+  L.ptd_assists = off("PlayerResourcePlayerTeamData_t", "m_iAssists");
+  L.ptd_level = off("PlayerResourcePlayerTeamData_t", "m_iLevel");
+  L.ptd_streak = off("PlayerResourcePlayerTeamData_t", "m_iStreak");
+  L.ptd_respawn_seconds =
+      off("PlayerResourcePlayerTeamData_t", "m_iRespawnSeconds");
+  L.ptd_custom_buyback =
+      off("PlayerResourcePlayerTeamData_t", "m_iCustomBuybackCost");
+  L.ptd_last_buyback =
+      off("PlayerResourcePlayerTeamData_t", "m_flLastBuybackTime");
+
+  L.pd_valid = off("PlayerResourcePlayerData_t", "m_bIsValid");
+  L.pd_steamid = off("PlayerResourcePlayerData_t", "m_iPlayerSteamID");
+  L.pd_team = off("PlayerResourcePlayerData_t", "m_iPlayerTeam");
+  L.pd_is_bot = off("PlayerResourcePlayerData_t", "m_bIsBot");
+
+  L.dtp_steamid = off("DataTeamPlayer_t", "m_iPlayerSteamID");
+  L.dtp_reliable_gold = off("DataTeamPlayer_t", "m_iReliableGold");
+  L.dtp_unreliable_gold = off("DataTeamPlayer_t", "m_iUnreliableGold");
+  L.dtp_net_worth = off("DataTeamPlayer_t", "m_iNetWorth");
+  L.dtp_last_hits = off("DataTeamPlayer_t", "m_iLastHitCount");
+  L.dtp_denies = off("DataTeamPlayer_t", "m_iDenyCount");
+  L.dtp_earned_gold = off("DataTeamPlayer_t", "m_iTotalEarnedGold");
+  L.dtp_earned_xp = off("DataTeamPlayer_t", "m_iTotalEarnedXP");
+  L.dtp_hero_damage = off("DataTeamPlayer_t", "m_flHeroDamage");
+  L.dtp_tower_damage = off("DataTeamPlayer_t", "m_flTowerDamage");
+
+  L.team_score = off("C_Team", "m_iScore");
+  L.team_hero_kills = off("C_DOTATeam", "m_iHeroKills");
+  L.team_tower_kills = off("C_DOTATeam", "m_iTowerKills");
+  L.team_barracks_kills = off("C_DOTATeam", "m_iBarracksKills");
+  L.team_num = off("C_BaseEntity", "m_iTeamNum");
+  L.team_name = off("C_Team", "m_szTeamname");
+
+  L.resolved = L.pr_team_data > 0;
+  g_EconLayout = L;
+  if (L.resolved)
+    g_EconLayoutReady.store(true, std::memory_order_release);
+  return g_EconLayout;
+}
+
+// Reads a field at a resolved offset. Returns false (and leaves *out alone)
+// when the offset never resolved in this build.
+bool ReadI32At(uintptr_t base, int32_t off, int32_t *out,
+               dota::EconomyDiagnosticsAbi *diag) noexcept {
+  if (off < 0 || !out) {
+    if (diag)
+      ++diag->unresolved_schema_offsets;
+    return false;
+  }
+  if (!sdk::schema::safe_read<int32_t>(base + static_cast<uintptr_t>(off),
+                                       out)) {
+    if (diag)
+      ++diag->unverified_field_reads;
+    return false;
+  }
+  return true;
+}
+
+bool ReadI32At(uintptr_t base, int32_t off, int32_t *out) noexcept {
+  return ReadI32At(base, off, out, nullptr);
+}
+
+bool ReadF32At(uintptr_t base, int32_t off, float *out,
+               dota::EconomyDiagnosticsAbi *diag) noexcept {
+  if (off < 0 || !out) {
+    if (diag)
+      ++diag->unresolved_schema_offsets;
+    return false;
+  }
+  if (!sdk::schema::safe_read<float>(base + static_cast<uintptr_t>(off), out)) {
+    if (diag)
+      ++diag->unverified_field_reads;
+    return false;
+  }
+  return true;
+}
+
+bool ReadU64At(uintptr_t base, int32_t off, uint64_t *out,
+               dota::EconomyDiagnosticsAbi *diag) noexcept {
+  if (off < 0 || !out) {
+    if (diag)
+      ++diag->unresolved_schema_offsets;
+    return false;
+  }
+  if (!sdk::schema::safe_read<uint64_t>(base + static_cast<uintptr_t>(off),
+                                        out)) {
+    if (diag)
+      ++diag->unverified_field_reads;
+    return false;
+  }
+  return true;
+}
+
+// One m_vecPlayerTeamData record: hero + KDA + level/streak/respawn/buyback.
+// Gold, farm and net worth are NOT in this class
+// (PlayerResourcePlayerTeamData_t has no such fields); they come from
+// DataTeamPlayer_t below, so a record here never claims Gold/Farm/NetWorth
+// validity.
 bool ReadPlayerTeamDataElemSEH(uintptr_t elem, int32_t pid, float game_time,
-                               dota::PlayerEconomyAbi *out) noexcept {
+                               const EconSchemaLayout &L,
+                               dota::PlayerEconomyAbi *out,
+                               dota::EconomyDiagnosticsAbi *diag) noexcept {
+  if (!out)
+    return false;
   *out = {};
   out->player_id = pid;
-  bool ok = true;
-  __try {
-    auto *td = reinterpret_cast<sdk::PlayerResourcePlayerTeamData_t *>(elem);
-    out->hero = td->m_hSelectedHero().to_handle();
-    out->kills = td->m_iKills();
-    out->deaths = td->m_iDeaths();
-    out->assists = td->m_iAssists();
-    out->buyback_cost = td->m_iCustomBuybackCost();
-    float last_bb = td->m_flLastBuybackTime();
-    if (last_bb > 0.0f) {
-      float ready = last_bb + 480.0f;
-      float diff = ready - game_time;
-      out->buyback_cooldown = diff > 0.0f ? diff : 0.0f;
+
+  uint32_t raw_hero = 0;
+  bool hero_ok = false;
+  if (L.ptd_selected_hero > 0) {
+    hero_ok =
+        sdk::schema::safe_read<uint32_t>(elem + L.ptd_selected_hero, &raw_hero);
+    if (hero_ok) {
+      out->hero = sdk::CHandle{raw_hero}.to_handle();
+    } else if (diag) {
+      ++diag->unverified_field_reads;
     }
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    ok = false;
+  } else if (diag) {
+    ++diag->unresolved_schema_offsets;
   }
+
+  const bool kills_ok = ReadI32At(elem, L.ptd_kills, &out->kills, diag);
+  const bool deaths_ok = ReadI32At(elem, L.ptd_deaths, &out->deaths, diag);
+  const bool assists_ok = ReadI32At(elem, L.ptd_assists, &out->assists, diag);
+
+  // Optional scoreboard extras: absence only clears their own field.
+  ReadI32At(elem, L.ptd_level, &out->level, diag);
+  ReadI32At(elem, L.ptd_streak, &out->streak, diag);
+  ReadI32At(elem, L.ptd_respawn_seconds, &out->respawn_seconds, diag);
+
+  // A non-zero custom buyback cost is the only replicated cost override; the
+  // computed cost is not a schema field, so 0 means "unknown", not "free".
+  int32_t custom_bb = 0;
+  if (ReadI32At(elem, L.ptd_custom_buyback, &custom_bb, diag) &&
+      custom_bb > 0) {
+    out->buyback_cost = custom_bb;
+    out->valid_mask |= static_cast<uint32_t>(dota::EconomyValid::BuybackCost);
+  }
+
+  float last_bb = 0.0f;
+  if (ReadF32At(elem, L.ptd_last_buyback, &last_bb, diag) && last_bb > 0.0f) {
+    const float ready = last_bb + kBuybackCooldownSec;
+    const float diff = ready - game_time;
+    out->buyback_cooldown = diff > 0.0f ? diff : 0.0f;
+  }
+
+  const bool ok = kills_ok && deaths_ok && assists_ok;
+  if (ok) {
+    out->valid_mask |= static_cast<uint32_t>(dota::EconomyValid::TeamData);
+  }
+  (void)hero_ok;
   return ok;
+}
+
+// One m_vecDataTeam record from C_DOTA_DataNonSpectator. Overlays the gold /
+// net worth / farm / earned / damage block onto `out` and sets only the valid
+// bits whose reads succeeded.
+bool ReadDataTeamPlayerElemSEH(uintptr_t elem, const EconSchemaLayout &L,
+                               uint64_t *out_steamid,
+                               dota::PlayerEconomyAbi *out,
+                               dota::EconomyDiagnosticsAbi *diag) noexcept {
+  if (!out || !out_steamid)
+    return false;
+
+  int32_t reliable = 0, unreliable = 0, net_worth = 0, last_hits = 0,
+          denies = 0, earned_gold = 0, earned_xp = 0;
+  float hero_dmg = 0.0f, tower_dmg = 0.0f;
+
+  const bool gold_ok =
+      ReadI32At(elem, L.dtp_reliable_gold, &reliable, diag) &&
+      ReadI32At(elem, L.dtp_unreliable_gold, &unreliable, diag);
+  const bool nw_ok = ReadI32At(elem, L.dtp_net_worth, &net_worth, diag);
+  const bool farm_ok = ReadI32At(elem, L.dtp_last_hits, &last_hits, diag) &&
+                       ReadI32At(elem, L.dtp_denies, &denies, diag);
+  const bool earned_ok =
+      ReadI32At(elem, L.dtp_earned_gold, &earned_gold, diag) &&
+      ReadI32At(elem, L.dtp_earned_xp, &earned_xp, diag);
+  const bool dmg_ok = ReadF32At(elem, L.dtp_hero_damage, &hero_dmg, diag) &&
+                      ReadF32At(elem, L.dtp_tower_damage, &tower_dmg, diag);
+
+  if (gold_ok) {
+    out->reliable_gold = reliable;
+    out->unreliable_gold = unreliable;
+    out->total_gold = reliable + unreliable;
+    out->valid_mask |= static_cast<uint32_t>(dota::EconomyValid::Gold);
+  }
+  if (nw_ok) {
+    out->net_worth = net_worth;
+    out->valid_mask |= static_cast<uint32_t>(dota::EconomyValid::NetWorth);
+  }
+  if (farm_ok) {
+    out->last_hits = last_hits;
+    out->denies = denies;
+    out->valid_mask |= static_cast<uint32_t>(dota::EconomyValid::Farm);
+  }
+  if (earned_ok) {
+    out->total_earned_gold = earned_gold;
+    out->total_earned_xp = earned_xp;
+    out->valid_mask |= static_cast<uint32_t>(dota::EconomyValid::Earned);
+  }
+  if (dmg_ok) {
+    out->hero_damage = hero_dmg;
+    out->tower_damage = tower_dmg;
+  }
+
+  return ReadU64At(elem, L.dtp_steamid, out_steamid, diag);
+}
+
+// C_DOTATeam / C_Team scoreboard. `valid` requires every numeric field to have
+// resolved and been read; otherwise the numbers are cleared so a caller can
+// never mistake a partial read for real data.
+void ReadTeamStatsFromRawSEH(void *raw, dota::Handle h,
+                             const EconSchemaLayout &L, dota::TeamStatsAbi *out,
+                             dota::EconomyDiagnosticsAbi *diag) noexcept {
+  if (!out)
+    return;
+  *out = {};
+  out->team_entity = h;
+  if (!raw)
+    return;
+
+  const auto base = reinterpret_cast<uintptr_t>(raw);
+  int32_t score = 0, hero_kills = 0, tower_kills = 0, barracks_kills = 0;
+  const bool score_ok = ReadI32At(base, L.team_score, &score, diag);
+  const bool hero_ok = ReadI32At(base, L.team_hero_kills, &hero_kills, diag);
+  const bool tower_ok = ReadI32At(base, L.team_tower_kills, &tower_kills, diag);
+  const bool racks_ok =
+      ReadI32At(base, L.team_barracks_kills, &barracks_kills, diag);
+
+  uint8_t read_mask = 0;
+  if (score_ok)
+    read_mask |= static_cast<uint8_t>(dota::TeamStatField::Score);
+  if (hero_ok)
+    read_mask |= static_cast<uint8_t>(dota::TeamStatField::HeroKills);
+  if (tower_ok)
+    read_mask |= static_cast<uint8_t>(dota::TeamStatField::TowerKills);
+  if (racks_ok)
+    read_mask |= static_cast<uint8_t>(dota::TeamStatField::BarracksKills);
+
+  // Team attribution: m_iTeamNum is authoritative when it names Radiant/Dire.
+  // m_szTeamname is the fallback; anything else stays unattributed.
+  dota::Enum::TeamNum team = dota::Enum::TeamNum::None;
+  uint8_t raw_team = 0;
+  if (L.team_num > 0 &&
+      sdk::schema::safe_read<uint8_t>(base + L.team_num, &raw_team)) {
+    switch (raw_team) {
+    case static_cast<uint8_t>(dota::Enum::TeamNum::Radiant):
+      team = dota::Enum::TeamNum::Radiant;
+      break;
+    case static_cast<uint8_t>(dota::Enum::TeamNum::Dire):
+      team = dota::Enum::TeamNum::Dire;
+      break;
+    default:
+      break;
+    }
+  }
+
+  char name_buf[129]{};
+  bool name_ok = false;
+  if (L.team_name > 0) {
+    name_ok =
+        SafeCopyCStringSEH(reinterpret_cast<const char *>(base + L.team_name),
+                           name_buf, sizeof(name_buf));
+  }
+  if (name_ok && name_buf[0] != '\0') {
+    out->name_hash = dota::Hash(std::string_view(name_buf));
+    read_mask |= static_cast<uint8_t>(dota::TeamStatField::Name);
+    if (team == dota::Enum::TeamNum::None) {
+      auto ieq = [](const char *a, const char *b) noexcept {
+        for (;; ++a, ++b) {
+          const unsigned char ca = static_cast<unsigned char>(*a);
+          const unsigned char cb = static_cast<unsigned char>(*b);
+          const unsigned char la = (ca >= 'A' && ca <= 'Z')
+                                       ? static_cast<unsigned char>(ca + 32)
+                                       : ca;
+          const unsigned char lb = (cb >= 'A' && cb <= 'Z')
+                                       ? static_cast<unsigned char>(cb + 32)
+                                       : cb;
+          if (la != lb)
+            return false;
+          if (la == '\0')
+            return true;
+        }
+      };
+      if (ieq(name_buf, "radiant"))
+        team = dota::Enum::TeamNum::Radiant;
+      else if (ieq(name_buf, "dire"))
+        team = dota::Enum::TeamNum::Dire;
+    }
+  }
+
+  out->read_mask = read_mask;
+  out->team = team;
+  if (team == dota::Enum::TeamNum::None)
+    return; // unattributed: leave valid=false with zeroed numbers
+
+  const bool all = score_ok && hero_ok && tower_ok && racks_ok;
+  if (!all)
+    return; // partial read stays invalid so the numbers are never trusted
+
+  out->score = score;
+  out->hero_kills = hero_kills;
+  out->tower_kills = tower_kills;
+  out->barracks_kills = barracks_kills;
+  out->valid = true;
 }
 
 // Identity from a player controller. m_iszPlayerName is an inline char[128]
@@ -3698,6 +4133,46 @@ void MergePlayerIdentityLocked(int32_t pid,
                       slot.is_hltv;
 }
 
+// Bounded live class census. The identity walk already resolves a schema
+// class info per live entity; the census only reuses that result, so there is
+// no per-frame string-table sweep and no extra 100 MB scan. Class-name
+// hashing happens once per class because EnsureDynamicClassMetaLocked caches
+// by CSchemaClassInfo*.
+constexpr size_t kCensusMaxClasses = 1024;
+constexpr uint8_t kCensusSamplesPerClass = 4;
+constexpr uint32_t kCensusDropped = 0xFFFFFFFFu;
+
+void RecordCensusClassLocked(dota::Hash32 class_hash, dota::Handle h) {
+  if (class_hash == 0)
+    return;
+  auto &census = g_Runtime.class_census;
+  auto &index = g_Runtime.class_census_index;
+  auto it = index.find(class_hash);
+  if (it != index.end()) {
+    const uint32_t idx = it->second;
+    if (idx == kCensusDropped)
+      return;
+    dota::ClassCensusEntryAbi &row = census[idx];
+    ++row.count;
+    if (row.sample_count < kCensusSamplesPerClass)
+      row.samples[row.sample_count++] = h;
+    return;
+  }
+  ++g_Runtime.census.distinct_classes;
+  if (census.size() >= kCensusMaxClasses) {
+    index.emplace(class_hash, kCensusDropped);
+    ++g_Runtime.census.dropped_classes;
+    return;
+  }
+  dota::ClassCensusEntryAbi row{};
+  row.class_hash = class_hash;
+  row.count = 1;
+  row.sample_count = 1;
+  row.samples[0] = h;
+  census.push_back(row);
+  index.emplace(class_hash, static_cast<uint32_t>(census.size() - 1));
+}
+
 void ScanLiveEntityChunksLocked(uintptr_t client_base) {
   uintptr_t ges_addr = globals::client::resolve_dwGameEntitySystem();
   uintptr_t ent_sys = 0;
@@ -3719,6 +4194,8 @@ void ScanLiveEntityChunksLocked(uintptr_t client_base) {
   dota::Hash32 hPlayerRes = dota::Hash("C_DOTA_PlayerResource");
   dota::Hash32 hPlayerCtrl = dota::Hash("C_DOTAPlayerController");
   dota::Hash32 hNpcAdditive = dota::Hash("C_DOTA_BaseNPC_Additive");
+  dota::Hash32 hDotaTeam = dota::Hash("C_DOTATeam");
+  dota::Hash32 hDataNonSpectator = dota::Hash("C_DOTA_DataNonSpectator");
 
   if (chunk_disp == 0 || stride == 0 || hdisp == 0)
     WarnEntityPatternsUnresolvedOnce();
@@ -3750,17 +4227,27 @@ void ScanLiveEntityChunksLocked(uintptr_t client_base) {
         g_Runtime.all_live_entities.push_back(h);
 
         const void *ci = GetEntityClassInfoSEH(raw);
-        if (!ci)
+        if (!ci) {
+          ++g_Runtime.census.unclassified_entities;
           continue;
+        }
         g_Runtime.live_class_infos[h.raw] = ci;
 
         const DynamicClassMeta *cm = nullptr;
         {
           std::lock_guard<std::mutex> slock(g_DynSchemaMtx);
+          if (g_DynClassCache.find(ci) != g_DynClassCache.end())
+            ++g_Runtime.census.class_cache_hits;
+          else
+            ++g_Runtime.census.class_cache_misses;
           cm = EnsureDynamicClassMetaLocked(ci);
         }
-        if (!cm)
+        if (!cm) {
+          ++g_Runtime.census.unclassified_entities;
           continue;
+        }
+
+        RecordCensusClassLocked(cm->name_hash, h);
 
         if (cm->ancestor_hashes.count(hGameRulesPrx)) {
           g_Runtime.gamerules_handle = h;
@@ -3770,6 +4257,25 @@ void ScanLiveEntityChunksLocked(uintptr_t client_base) {
         } else if (cm->ancestor_hashes.count(hPlayerRes)) {
           g_Runtime.player_resource_handle = h;
           g_Runtime.player_resource_ptr = raw;
+        } else if (cm->ancestor_hashes.count(hDataNonSpectator)) {
+          g_Runtime.data_non_spectator_handle = h;
+          g_Runtime.data_non_spectator_ptr = raw;
+        } else if (cm->ancestor_hashes.count(hDotaTeam)) {
+          const EconSchemaLayout &L = EnsureEconSchemaLayout();
+          dota::TeamStatsAbi ts{};
+          ReadTeamStatsFromRawSEH(raw, h, L, &ts, &g_Runtime.econ_diag);
+          ++g_Runtime.econ_diag.team_entities;
+          if (ts.team == dota::Enum::TeamNum::None) {
+            // Unattributed team entity (no Radiant/Dire m_iTeamNum and no
+            // recognisable m_szTeamname): counted, never published.
+            ++g_Runtime.econ_diag.team_entities_unverified;
+          } else {
+            const size_t tidx = static_cast<size_t>(ts.team);
+            if (tidx < g_Runtime.team_handles.size())
+              g_Runtime.team_handles[tidx] = h;
+            ++g_Runtime.econ_diag.team_entities_attributed;
+            g_Runtime.team_stats.push_back(ts);
+          }
         } else if (cm->ancestor_hashes.count(hPlayerCtrl)) {
           bool is_local = false;
           int32_t pid = -1;
@@ -3927,59 +4433,171 @@ void ScanLiveEntityChunksLocked(uintptr_t client_base) {
     }
   }
 
-  // PlayerResource economy sync
+  // PlayerResource economy sync (schema names only; the layout was resolved
+  // once from SchemaSystem). Records come from m_vecPlayerTeamData; gold, net
+  // worth, farm and earned totals come from C_DOTA_DataNonSpectator's
+  // m_vecDataTeam joined by SteamID64, because PlayerResourcePlayerTeamData_t
+  // has no gold fields at all.
+  g_Runtime.census.live_entities =
+      static_cast<uint32_t>(g_Runtime.all_live_entities.size());
+
+  const EconSchemaLayout &econ_layout = EnsureEconSchemaLayout();
   if (g_Runtime.player_resource_ptr) {
-    int32_t ptd_off = sdk::schema::resolve_offset(
-        "client.dll", "C_DOTA_PlayerResource", "m_vecPlayerTeamData");
-    int32_t ptd_sz =
-        GetSchemaClassSize("client.dll", "PlayerResourcePlayerTeamData_t");
-    if (ptd_off > 0 && ptd_sz > 0) {
+    // Player identity sync first: m_vecPlayerData carries the SteamID64 used
+    // to join DataTeamPlayer_t to a player slot.
+    if (econ_layout.pr_player_data > 0 && econ_layout.pd_size > 0) {
       int32_t sz = 0;
       uintptr_t data = 0;
       uintptr_t blob =
           reinterpret_cast<uintptr_t>(g_Runtime.player_resource_ptr) +
-          static_cast<uintptr_t>(ptd_off);
+          static_cast<uintptr_t>(econ_layout.pr_player_data);
       if (ReadEmbeddedNetworkVarVectorSEH(blob, client_base, &sz, &data) &&
           data && sz > 0 && sz <= 64) {
         for (int32_t pid = 0; pid < sz; ++pid) {
-          uintptr_t elem =
-              data + static_cast<size_t>(pid) * static_cast<size_t>(ptd_sz);
+          uintptr_t elem = data + static_cast<size_t>(pid) *
+                                      static_cast<size_t>(econ_layout.pd_size);
+          dota::PlayerInfoAbi ident{};
+          if (ReadPlayerDataIdentitySEH(elem, pid, &ident))
+            MergePlayerIdentityLocked(pid, ident);
+          ++g_Runtime.econ_diag.player_data_records;
+        }
+      }
+    }
+
+    if (econ_layout.pr_team_data > 0 && econ_layout.ptd_size > 0) {
+      int32_t sz = 0;
+      uintptr_t data = 0;
+      uintptr_t blob =
+          reinterpret_cast<uintptr_t>(g_Runtime.player_resource_ptr) +
+          static_cast<uintptr_t>(econ_layout.pr_team_data);
+      if (ReadEmbeddedNetworkVarVectorSEH(blob, client_base, &sz, &data) &&
+          data && sz > 0 && sz <= 64) {
+        for (int32_t pid = 0; pid < sz; ++pid) {
+          uintptr_t elem = data + static_cast<size_t>(pid) *
+                                      static_cast<size_t>(econ_layout.ptd_size);
           dota::PlayerEconomyAbi econ{};
-          if (!ReadPlayerTeamDataElemSEH(elem, pid, g_Runtime.game_time, &econ))
+          if (!ReadPlayerTeamDataElemSEH(elem, pid, g_Runtime.game_time,
+                                         econ_layout, &econ,
+                                         &g_Runtime.econ_diag))
             continue;
+          ++g_Runtime.econ_diag.player_team_data_records;
           if (auto uit = g_Runtime.unit_cache.find(econ.hero.raw);
               uit != g_Runtime.unit_cache.end()) {
             econ.team = uit->second.info.team;
+          }
+          if (econ.team == dota::Enum::TeamNum::None) {
+            if (auto iit = g_Runtime.player_identity.find(pid);
+                iit != g_Runtime.player_identity.end()) {
+              econ.team = iit->second.team;
+            }
           }
           g_Runtime.economies.push_back(econ);
         }
       }
     }
+  }
 
-    // Player identity sync: m_vecPlayerData carries SteamID64 / team / bot
-    // per player slot. Same embedded-network-vector walk as the economy pass.
-    int32_t pd_off = sdk::schema::resolve_offset(
-        "client.dll", "C_DOTA_PlayerResource", "m_vecPlayerData");
-    int32_t pd_sz =
-        GetSchemaClassSize("client.dll", "PlayerResourcePlayerData_t");
-    if (pd_off > 0 && pd_sz > 0) {
-      int32_t sz = 0;
-      uintptr_t data = 0;
-      uintptr_t blob =
-          reinterpret_cast<uintptr_t>(g_Runtime.player_resource_ptr) +
-          static_cast<uintptr_t>(pd_off);
-      if (ReadEmbeddedNetworkVarVectorSEH(blob, client_base, &sz, &data) &&
-          data && sz > 0 && sz <= 64) {
-        for (int32_t pid = 0; pid < sz; ++pid) {
-          uintptr_t elem =
-              data + static_cast<size_t>(pid) * static_cast<size_t>(pd_sz);
-          dota::PlayerInfoAbi ident{};
-          if (ReadPlayerDataIdentitySEH(elem, pid, &ident))
-            MergePlayerIdentityLocked(pid, ident);
+  // Gold/farm block from C_DOTA_DataNonSpectator::m_vecDataTeam. The element ->
+  // player mapping is NOT documented for this build; the only data-driven join
+  // available is DataTeamPlayer_t::m_iPlayerSteamID against
+  // PlayerResourcePlayerData_t::m_iPlayerSteamID. Elements that cannot be
+  // joined are counted and dropped, never assigned to a guessed slot.
+  if (g_Runtime.data_non_spectator_ptr && econ_layout.dns_data_team > 0 &&
+      econ_layout.dtp_size > 0 && !g_Runtime.economies.empty()) {
+    std::unordered_map<uint64_t, int32_t> steamid_to_pid;
+    for (const auto &[pid, ident] : g_Runtime.player_identity) {
+      if (ident.xuid != 0u)
+        steamid_to_pid.emplace(ident.xuid, pid);
+    }
+
+    int32_t sz = 0;
+    uintptr_t data = 0;
+    uintptr_t blob =
+        reinterpret_cast<uintptr_t>(g_Runtime.data_non_spectator_ptr) +
+        static_cast<uintptr_t>(econ_layout.dns_data_team);
+    if (!steamid_to_pid.empty() &&
+        ReadEmbeddedNetworkVarVectorSEH(blob, client_base, &sz, &data) &&
+        data && sz > 0 && sz <= 64) {
+      for (int32_t i = 0; i < sz; ++i) {
+        uintptr_t elem = data + static_cast<size_t>(i) *
+                                    static_cast<size_t>(econ_layout.dtp_size);
+        ++g_Runtime.econ_diag.data_team_records;
+
+        uint64_t steamid = 0;
+        dota::PlayerEconomyAbi overlay{};
+        const bool steamid_ok = ReadDataTeamPlayerElemSEH(
+            elem, econ_layout, &steamid, &overlay, &g_Runtime.econ_diag);
+        auto sit =
+            steamid_ok ? steamid_to_pid.find(steamid) : steamid_to_pid.end();
+        if (sit == steamid_to_pid.end()) {
+          if (!steamid_ok || steamid == 0u)
+            ++g_Runtime.econ_diag.data_team_steamid_missing;
+          else
+            ++g_Runtime.econ_diag.data_team_unjoined;
+          continue;
+        }
+        ++g_Runtime.econ_diag.data_team_joined;
+
+        // Overlay onto the matching PlayerResource record. Only bits the
+        // reader set are copied, so a partially resolved source can never
+        // clear a value that did resolve.
+        for (auto &econ : g_Runtime.economies) {
+          if (econ.player_id != sit->second)
+            continue;
+          const uint32_t bits = overlay.valid_mask;
+          if (dota::HasEconomyValid(bits, dota::EconomyValid::Gold)) {
+            econ.reliable_gold = overlay.reliable_gold;
+            econ.unreliable_gold = overlay.unreliable_gold;
+            econ.total_gold = overlay.total_gold;
+          }
+          if (dota::HasEconomyValid(bits, dota::EconomyValid::NetWorth))
+            econ.net_worth = overlay.net_worth;
+          if (dota::HasEconomyValid(bits, dota::EconomyValid::Farm)) {
+            econ.last_hits = overlay.last_hits;
+            econ.denies = overlay.denies;
+          }
+          if (dota::HasEconomyValid(bits, dota::EconomyValid::Earned)) {
+            econ.total_earned_gold = overlay.total_earned_gold;
+            econ.total_earned_xp = overlay.total_earned_xp;
+          }
+          econ.hero_damage = overlay.hero_damage;
+          econ.tower_damage = overlay.tower_damage;
+          econ.valid_mask |= bits;
+          break;
         }
       }
     }
   }
+
+  // Derived values run last, once per economy record: GPM/XPM need DOTATime,
+  // buyback readiness needs both the cost and the elapsed cooldown.
+  for (auto &econ : g_Runtime.economies) {
+    if (dota::HasEconomyValid(econ.valid_mask, dota::EconomyValid::Earned) &&
+        g_Runtime.dota_time > 0.0f) {
+      const float minutes = g_Runtime.dota_time / 60.0f;
+      if (minutes > 0.0f) {
+        econ.gpm = static_cast<float>(econ.total_earned_gold) / minutes;
+        econ.xpm = static_cast<float>(econ.total_earned_xp) / minutes;
+        econ.valid_mask |= static_cast<uint32_t>(dota::EconomyValid::GpmXpm);
+      }
+    }
+    if (dota::HasEconomyValid(econ.valid_mask,
+                              dota::EconomyValid::BuybackCost) &&
+        dota::HasEconomyValid(econ.valid_mask, dota::EconomyValid::Gold) &&
+        econ.buyback_cooldown <= 0.0f && econ.total_gold >= econ.buyback_cost) {
+      econ.can_buyback = true;
+      econ.valid_mask |=
+          static_cast<uint32_t>(dota::EconomyValid::BuybackReady);
+    }
+  }
+
+  std::sort(
+      g_Runtime.economies.begin(), g_Runtime.economies.end(),
+      [](const dota::PlayerEconomyAbi &a, const dota::PlayerEconomyAbi &b) {
+        return a.player_id < b.player_id;
+      });
+  g_Runtime.econ_diag.economy_records =
+      static_cast<uint32_t>(g_Runtime.economies.size());
 }
 
 void UpdateFoWAwarenessLocked() {
@@ -4124,6 +4742,14 @@ void SchemaBridge::Shutdown() {
     g_Runtime.attacks.clear();
     g_Runtime.economies.clear();
     g_Runtime.player_identity.clear();
+    g_Runtime.team_stats.clear();
+    g_Runtime.team_handles.fill({});
+    g_Runtime.data_non_spectator_handle = {};
+    g_Runtime.data_non_spectator_ptr = nullptr;
+    g_Runtime.class_census.clear();
+    g_Runtime.class_census_index.clear();
+    g_Runtime.census = {};
+    g_Runtime.econ_diag = {};
     g_Runtime.last_seen_heroes.clear();
     g_Runtime.last_known_hero_speed.clear();
     g_Runtime.ability_cd_end_time.clear();
@@ -4255,6 +4881,14 @@ void SchemaBridge::BeginTick(uint32_t tick_count, float frame_dt) {
       g_Runtime.wards.clear();
       g_Runtime.economies.clear();
       g_Runtime.player_identity.clear();
+      g_Runtime.team_stats.clear();
+      g_Runtime.team_handles.fill({});
+      g_Runtime.data_non_spectator_handle = {};
+      g_Runtime.data_non_spectator_ptr = nullptr;
+      g_Runtime.class_census.clear();
+      g_Runtime.class_census_index.clear();
+      g_Runtime.census = {};
+      g_Runtime.econ_diag = {};
       g_Runtime.tempest_double = {};
       g_Runtime.local_hero = {};
       g_Runtime.gamerules_handle = {};

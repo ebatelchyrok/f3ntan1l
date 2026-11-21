@@ -13,11 +13,12 @@
 // type names, so unqualified lookup would resolve to the member.
 //
 // Known simplifications (documented, not hidden):
-// - Team scoreboard reads (Score/HeroKills/TowerKills/BarracksKills) use the
-//   exact Teams::* readers only when the team entity handle is known
-//   (Team::FromHandle). The plain Team(Enum::TeamNum) constructor falls back
-//   to summing live player KDA for Score/HeroKills and reports 0 for tower /
-//   barracks kills — the ABI exposes no C_DOTATeam enumerator.
+// - Team scoreboard reads (Score/HeroKills/TowerKills/BarracksKills) prefer
+//   the exact C_DOTATeam entity: an explicitly bound handle
+//   (Team::FromHandle) or the host-resolved team entity (Teams::Stats, valid
+//   only when every counter resolved). Only when neither exists does the
+//   plain Team(Enum::TeamNum) constructor fall back to summing live player
+//   KDA for Score/HeroKills; tower / barracks kills then report 0.
 // - Team::Players(out) returns its view over the caller's buffer (same
 //   filtering as PlayersInto); PlayersValue() is the fully caller-owned
 //   one-call alternative. No shared/static scratch anywhere on this path.
@@ -74,22 +75,30 @@ public:
   int32_t Score() const noexcept {
     if (team_entity_.IsValid())
       return dota::Teams::Score(team_entity_);
+    dota::Teams::TeamStats st = dota::Teams::Stats(team_);
+    if (st.IsValid())
+      return st.ScoreValue();
     return SumPlayerKills();
   }
   int32_t HeroKills() const noexcept {
     if (team_entity_.IsValid())
       return dota::Teams::HeroKills(team_entity_);
+    dota::Teams::TeamStats st = dota::Teams::Stats(team_);
+    if (st.IsValid())
+      return st.HeroKillsValue();
     return SumPlayerKills();
   }
   int32_t TowerKills() const noexcept {
     if (team_entity_.IsValid())
       return dota::Teams::TowerKills(team_entity_);
-    return 0;
+    dota::Teams::TeamStats st = dota::Teams::Stats(team_);
+    return st.IsValid() ? st.TowerKillsValue() : 0;
   }
   int32_t BarracksKills() const noexcept {
     if (team_entity_.IsValid())
       return dota::Teams::BarracksKills(team_entity_);
-    return 0;
+    dota::Teams::TeamStats st = dota::Teams::Stats(team_);
+    return st.IsValid() ? st.BarracksKillsValue() : 0;
   }
 
   // COFF-safe core: writes into caller-provided storage, returns count.

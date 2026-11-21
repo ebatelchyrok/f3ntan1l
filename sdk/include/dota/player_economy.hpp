@@ -115,6 +115,27 @@ public:
   constexpr float GPM() const noexcept { return econ_.gpm; }
   constexpr float XPM() const noexcept { return econ_.xpm; }
 
+  // Provenance: which of the fields above came from a resolved schema read on
+  // the tick that produced this record. A value without its bit is unknown in
+  // this build, not zero.
+  constexpr uint32_t ValidMask() const noexcept { return econ_.valid_mask; }
+  constexpr bool HasValid(EconomyValid bit) const noexcept {
+    return HasEconomyValid(econ_.valid_mask, bit);
+  }
+  constexpr int32_t Level() const noexcept { return econ_.level; }
+  constexpr int32_t Streak() const noexcept { return econ_.streak; }
+  constexpr int32_t RespawnSeconds() const noexcept {
+    return econ_.respawn_seconds;
+  }
+  constexpr Gold TotalEarnedGold() const noexcept {
+    return Gold{econ_.total_earned_gold};
+  }
+  constexpr int32_t TotalEarnedXP() const noexcept {
+    return econ_.total_earned_xp;
+  }
+  constexpr float HeroDamage() const noexcept { return econ_.hero_damage; }
+  constexpr float TowerDamage() const noexcept { return econ_.tower_damage; }
+
   Duration RespawnRemaining() const noexcept {
     if (!IsValid())
       return Duration{0.0f};
@@ -163,8 +184,7 @@ public:
         out.empty())
       return 0;
     Hash32 raw[16]{};
-    size_t n =
-        detail::g_Api->Player_GetQuickBuy(econ_.player_id, raw, 16);
+    size_t n = detail::g_Api->Player_GetQuickBuy(econ_.player_id, raw, 16);
     if (n > 16)
       n = 16;
     if (n > out.size())
@@ -360,6 +380,17 @@ public:
 };
 
 namespace Players {
+
+// Per-tick provenance for the live economy/team readers. Zero counters mean
+// the corresponding source was absent (no match, no entity, schema field
+// missing), never that a value is zero.
+inline EconomyDiagnosticsAbi Diagnostics() noexcept {
+  EconomyDiagnosticsAbi out{};
+  if (!detail::g_Api || !detail::g_Api->Player_GetEconomyDiagnostics)
+    return out;
+  detail::g_Api->Player_GetEconomyDiagnostics(&out);
+  return out;
+}
 
 inline CPlayer ById(int32_t player_id) noexcept {
   if (player_id < 0 || !detail::g_Api || !detail::g_Api->Player_GetEconomy)
