@@ -505,6 +505,34 @@ FENTANYL_HOST_API uint64_t FentanylGetRenderCallCount();
 FENTANYL_HOST_API void FentanylResetRenderTelemetry();
 FENTANYL_HOST_API uint64_t FentanylGetMainTickJobDrainCount();
 
+// --- Engine interface resolver (host-only, additive exports) ---
+// No CoreApiTable entry and no kCurrentApiVersion bump: resolution is host
+// internals plus a status/pointer inspection surface for headless tests.
+// `FentanylEngineInterfaceResolve` never calls a vtable method; it returns the
+// Status id (host::engine::Status) and, when resolved, the raw pointer and the
+// matched version string.
+FENTANYL_HOST_API int FentanylEngineInterfaceResolve(uint32_t interface_id,
+                                                     void **out_ptr,
+                                                     const char **out_version);
+FENTANYL_HOST_API int FentanylEngineInterfaceStatus(uint32_t interface_id);
+FENTANYL_HOST_API const char *FentanylEngineInterfaceStatusName(int status);
+FENTANYL_HOST_API uint32_t FentanylEngineInterfaceSpecCount();
+FENTANYL_HOST_API uint32_t FentanylEngineInterfaceSpecId(uint32_t index);
+FENTANYL_HOST_API const char *FentanylEngineInterfaceSpecModule(uint32_t index);
+FENTANYL_HOST_API uint32_t
+FentanylEngineInterfaceSpecVersionCount(uint32_t index);
+FENTANYL_HOST_API const char *
+FentanylEngineInterfaceSpecVersion(uint32_t index, uint32_t version_index);
+FENTANYL_HOST_API void FentanylEngineInterfaceSetTestHost(
+    void *(*get_module)(const char *module_name) noexcept,
+    void *(*get_export)(void *module, const char *proc_name) noexcept,
+    bool (*module_contains)(void *module, const void *ptr,
+                            size_t size) noexcept,
+    bool (*is_executable)(const void *ptr, size_t size) noexcept);
+FENTANYL_HOST_API bool FentanylEngineInterfaceSetTestLadder(
+    uint32_t interface_id, const char *const *versions, uint32_t count);
+FENTANYL_HOST_API void FentanylEngineInterfaceReset();
+
 // --- Dear ImGui overlay (host-DLL only, no ABI-table change) ---
 FENTANYL_HOST_API bool FentanylImGui_Init(void *swapchain, void *hwnd);
 FENTANYL_HOST_API void FentanylImGui_Shutdown();

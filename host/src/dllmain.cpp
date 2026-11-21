@@ -1,4 +1,5 @@
 #include "builtin/registry.hpp"
+#include "engine_bridge.hpp"
 #include "host_core.hpp"
 
 #include <cstdio>
@@ -114,6 +115,89 @@ FENTANYL_HOST_API void FentanylResetRenderTelemetry() {
 
 FENTANYL_HOST_API uint64_t FentanylGetMainTickJobDrainCount() {
   return host::GetMainTickJobDrainCount();
+}
+
+FENTANYL_HOST_API int FentanylEngineInterfaceResolve(uint32_t interface_id,
+                                                     void **out_ptr,
+                                                     const char **out_version) {
+  auto &resolver = host::engine::EngineInterfaces::Get();
+  const auto id = static_cast<dota::InterfaceId>(interface_id);
+  (void)resolver.Resolve(id);
+  host::engine::InterfaceEntry entry{};
+  if (!resolver.TryGet(id, entry)) {
+    if (out_ptr)
+      *out_ptr = nullptr;
+    if (out_version)
+      *out_version = nullptr;
+    return static_cast<int>(host::engine::Status::UnknownInterface);
+  }
+  if (out_ptr)
+    *out_ptr = entry.ptr;
+  if (out_version)
+    *out_version = entry.version;
+  return static_cast<int>(entry.status);
+}
+
+FENTANYL_HOST_API int FentanylEngineInterfaceStatus(uint32_t interface_id) {
+  return static_cast<int>(host::engine::EngineInterfaces::Get().GetStatus(
+      static_cast<dota::InterfaceId>(interface_id)));
+}
+
+FENTANYL_HOST_API const char *FentanylEngineInterfaceStatusName(int status) {
+  return host::engine::StatusName(static_cast<host::engine::Status>(status));
+}
+
+FENTANYL_HOST_API uint32_t FentanylEngineInterfaceSpecCount() {
+  return static_cast<uint32_t>(host::engine::EngineInterfaces::SpecCount());
+}
+
+FENTANYL_HOST_API uint32_t FentanylEngineInterfaceSpecId(uint32_t index) {
+  return static_cast<uint32_t>(host::engine::EngineInterfaces::SpecId(index));
+}
+
+FENTANYL_HOST_API const char *
+FentanylEngineInterfaceSpecModule(uint32_t index) {
+  return host::engine::EngineInterfaces::SpecModule(index);
+}
+
+FENTANYL_HOST_API uint32_t
+FentanylEngineInterfaceSpecVersionCount(uint32_t index) {
+  return static_cast<uint32_t>(
+      host::engine::EngineInterfaces::SpecVersionCount(index));
+}
+
+FENTANYL_HOST_API const char *
+FentanylEngineInterfaceSpecVersion(uint32_t index, uint32_t version_index) {
+  return host::engine::EngineInterfaces::SpecVersion(index, version_index);
+}
+
+FENTANYL_HOST_API void FentanylEngineInterfaceSetTestHost(
+    void *(*get_module)(const char *module_name) noexcept,
+    void *(*get_export)(void *module, const char *proc_name) noexcept,
+    bool (*module_contains)(void *module, const void *ptr,
+                            size_t size) noexcept,
+    bool (*is_executable)(const void *ptr, size_t size) noexcept) {
+  auto &resolver = host::engine::EngineInterfaces::Get();
+  if (!get_module && !get_export && !module_contains && !is_executable) {
+    resolver.SetBridgeHostForTests(nullptr);
+    return;
+  }
+  host::engine::BridgeHost bridge{};
+  bridge.get_module = get_module;
+  bridge.get_export = get_export;
+  bridge.module_contains = module_contains;
+  bridge.is_executable = is_executable;
+  resolver.SetBridgeHostForTests(&bridge);
+}
+
+FENTANYL_HOST_API bool FentanylEngineInterfaceSetTestLadder(
+    uint32_t interface_id, const char *const *versions, uint32_t count) {
+  return host::engine::EngineInterfaces::Get().SetLadderForTests(
+      static_cast<dota::InterfaceId>(interface_id), versions, count);
+}
+
+FENTANYL_HOST_API void FentanylEngineInterfaceReset() {
+  host::engine::EngineInterfaces::Get().ResetForTests();
 }
 
 FENTANYL_HOST_API bool FentanylImGui_Init(void *swapchain, void *hwnd) {

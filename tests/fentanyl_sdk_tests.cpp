@@ -105,6 +105,27 @@ struct HostBindings {
                           size_t *out_hooks, size_t *out_quota_used,
                           size_t *out_quota_limit) = nullptr;
   bool (*CoffSetModuleQuota)(const wchar_t *path, size_t max_bytes) = nullptr;
+  // Suite 34: engine interface resolver (host-only additive exports).
+  int (*EngineInterfaceResolve)(uint32_t interface_id, void **out_ptr,
+                                const char **out_version) = nullptr;
+  int (*EngineInterfaceStatus)(uint32_t interface_id) = nullptr;
+  const char *(*EngineInterfaceStatusName)(int status) = nullptr;
+  uint32_t (*EngineInterfaceSpecCount)() = nullptr;
+  uint32_t (*EngineInterfaceSpecId)(uint32_t index) = nullptr;
+  const char *(*EngineInterfaceSpecModule)(uint32_t index) = nullptr;
+  uint32_t (*EngineInterfaceSpecVersionCount)(uint32_t index) = nullptr;
+  const char *(*EngineInterfaceSpecVersion)(uint32_t index,
+                                            uint32_t version_index) = nullptr;
+  void (*EngineInterfaceSetTestHost)(
+      void *(*get_module)(const char *module_name) noexcept,
+      void *(*get_export)(void *module, const char *proc_name) noexcept,
+      bool (*module_contains)(void *module, const void *ptr,
+                              size_t size) noexcept,
+      bool (*is_executable)(const void *ptr, size_t size) noexcept) = nullptr;
+  bool (*EngineInterfaceSetTestLadder)(uint32_t interface_id,
+                                       const char *const *versions,
+                                       uint32_t count) = nullptr;
+  void (*EngineInterfaceReset)() = nullptr;
 };
 
 bool ContainsCi(std::string_view haystack, std::string_view needle) {
@@ -256,7 +277,30 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
          BindProc(h.module, "FentanylCoffAuditBuffer", h.CoffAuditBuffer) &&
          BindProc(h.module, "FentanylCoffGetApiProc", h.CoffGetApiProc) &&
          BindProc(h.module, "FentanylCoffModuleStats", h.CoffModuleStats) &&
-         BindProc(h.module, "FentanylCoffSetModuleQuota", h.CoffSetModuleQuota);
+         BindProc(h.module, "FentanylCoffSetModuleQuota",
+                  h.CoffSetModuleQuota) &&
+         BindProc(h.module, "FentanylEngineInterfaceResolve",
+                  h.EngineInterfaceResolve) &&
+         BindProc(h.module, "FentanylEngineInterfaceStatus",
+                  h.EngineInterfaceStatus) &&
+         BindProc(h.module, "FentanylEngineInterfaceStatusName",
+                  h.EngineInterfaceStatusName) &&
+         BindProc(h.module, "FentanylEngineInterfaceSpecCount",
+                  h.EngineInterfaceSpecCount) &&
+         BindProc(h.module, "FentanylEngineInterfaceSpecId",
+                  h.EngineInterfaceSpecId) &&
+         BindProc(h.module, "FentanylEngineInterfaceSpecModule",
+                  h.EngineInterfaceSpecModule) &&
+         BindProc(h.module, "FentanylEngineInterfaceSpecVersionCount",
+                  h.EngineInterfaceSpecVersionCount) &&
+         BindProc(h.module, "FentanylEngineInterfaceSpecVersion",
+                  h.EngineInterfaceSpecVersion) &&
+         BindProc(h.module, "FentanylEngineInterfaceSetTestHost",
+                  h.EngineInterfaceSetTestHost) &&
+         BindProc(h.module, "FentanylEngineInterfaceSetTestLadder",
+                  h.EngineInterfaceSetTestLadder) &&
+         BindProc(h.module, "FentanylEngineInterfaceReset",
+                  h.EngineInterfaceReset);
 }
 
 struct TestPaths {
@@ -8287,6 +8331,372 @@ bool RunSuite33(const HostBindings &host,
   return true;
 }
 
+// ---------------------------------------------------------------------------
+// Suite 34: engine interface resolver.
+//
+// Headless: no engine module is loaded in the test process, so the suite
+// installs a fake provider through the host test seam. The production resolver
+// runs unchanged; only module/export lookup, the image range check and the
+// vtable readability check are fake. Covers the version ladder, every failure
+// status, a faulting CreateInterface, and the lazy BeginTick path.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+void FakeEngineInterfaceMethod() noexcept {}
+
+enum class FakeCreateScenario {
+  Exact,
+  LadderFallback,
+  NotFound,
+  Garbage,
+  NullVtable,
+  NullSlot,
+  Fault,
+};
+
+constexpr size_t kFakeEngineImageSize = 512;
+constexpr size_t kFakeVtableOffset = 16;
+constexpr size_t kFakeNullSlotVtableOffset = 48;
+constexpr size_t kFakeInterfaceOffset = 96;
+constexpr size_t kFakeNullVtableInterfaceOffset = 128;
+constexpr size_t kFakeNullSlotInterfaceOffset = 144;
+
+alignas(16) unsigned char g_FakeEngineImage[kFakeEngineImageSize];
+const char *g_FakeEngineModule = nullptr;
+const char *g_FakeEnginePrimary = nullptr;
+const char *g_FakeEngineFallback = nullptr;
+FakeCreateScenario g_FakeEngineScenario = FakeCreateScenario::Exact;
+bool g_FakeEngineExportVisible = true;
+
+void *FakeEngineImageAt(size_t offset) noexcept {
+  return g_FakeEngineImage + offset;
+}
+
+void PrepareFakeEngineImage() noexcept {
+  std::memset(g_FakeEngineImage, 0, sizeof(g_FakeEngineImage));
+  auto *vtable =
+      reinterpret_cast<void **>(FakeEngineImageAt(kFakeVtableOffset));
+  vtable[0] = reinterpret_cast<void *>(
+      reinterpret_cast<uintptr_t>(&FakeEngineInterfaceMethod));
+  auto *null_slot_vtable =
+      reinterpret_cast<void **>(FakeEngineImageAt(kFakeNullSlotVtableOffset));
+  null_slot_vtable[0] = nullptr;
+  auto *iface =
+      reinterpret_cast<void **>(FakeEngineImageAt(kFakeInterfaceOffset));
+  iface[0] = FakeEngineImageAt(kFakeVtableOffset);
+  auto *null_vtable_iface = reinterpret_cast<void **>(
+      FakeEngineImageAt(kFakeNullVtableInterfaceOffset));
+  null_vtable_iface[0] = nullptr;
+  auto *null_slot_iface = reinterpret_cast<void **>(
+      FakeEngineImageAt(kFakeNullSlotInterfaceOffset));
+  null_slot_iface[0] = FakeEngineImageAt(kFakeNullSlotVtableOffset);
+}
+
+void *FakeCreateInterface(const char *name, int *error_out) noexcept {
+  const bool primary = name && g_FakeEnginePrimary &&
+                       std::strcmp(name, g_FakeEnginePrimary) == 0;
+  const bool fallback = name && g_FakeEngineFallback &&
+                        std::strcmp(name, g_FakeEngineFallback) == 0;
+  switch (g_FakeEngineScenario) {
+  case FakeCreateScenario::Exact:
+    if (primary) {
+      if (error_out)
+        *error_out = 0;
+      return FakeEngineImageAt(kFakeInterfaceOffset);
+    }
+    break;
+  case FakeCreateScenario::LadderFallback:
+    if (fallback) {
+      if (error_out)
+        *error_out = 0;
+      return FakeEngineImageAt(kFakeInterfaceOffset);
+    }
+    break;
+  case FakeCreateScenario::NotFound:
+    break;
+  case FakeCreateScenario::Garbage:
+    if (primary) {
+      if (error_out)
+        *error_out = 0;
+      return reinterpret_cast<void *>(static_cast<uintptr_t>(0x10));
+    }
+    break;
+  case FakeCreateScenario::NullVtable:
+    if (primary) {
+      if (error_out)
+        *error_out = 0;
+      return FakeEngineImageAt(kFakeNullVtableInterfaceOffset);
+    }
+    break;
+  case FakeCreateScenario::NullSlot:
+    if (primary) {
+      if (error_out)
+        *error_out = 0;
+      return FakeEngineImageAt(kFakeNullSlotInterfaceOffset);
+    }
+    break;
+  case FakeCreateScenario::Fault:
+    RaiseException(EXCEPTION_ILLEGAL_INSTRUCTION, 0, 0, nullptr);
+    return nullptr;
+  }
+  if (error_out)
+    *error_out = 1;
+  return nullptr;
+}
+
+void *FakeEngineGetModule(const char *module_name) noexcept {
+  if (!g_FakeEngineModule || !module_name)
+    return nullptr;
+  return std::strcmp(module_name, g_FakeEngineModule) == 0
+             ? static_cast<void *>(g_FakeEngineImage)
+             : nullptr;
+}
+
+void *FakeEngineGetExport(void *module, const char *proc_name) noexcept {
+  if (module != g_FakeEngineImage || !g_FakeEngineExportVisible || !proc_name)
+    return nullptr;
+  return std::strcmp(proc_name, "CreateInterface") == 0
+             ? reinterpret_cast<void *>(
+                   reinterpret_cast<uintptr_t>(&FakeCreateInterface))
+             : nullptr;
+}
+
+bool FakeEngineModuleContains(void *module, const void *ptr,
+                              size_t size) noexcept {
+  if (module != g_FakeEngineImage || !ptr || size == 0)
+    return false;
+  const uintptr_t base = reinterpret_cast<uintptr_t>(g_FakeEngineImage);
+  const uintptr_t addr = reinterpret_cast<uintptr_t>(ptr);
+  return addr >= base && addr <= base + kFakeEngineImageSize &&
+         size <= base + kFakeEngineImageSize - addr;
+}
+
+bool FakeEngineIsExecutable(const void *ptr, size_t size) noexcept {
+  return ptr != nullptr && size > 0;
+}
+
+struct EngineSpecExpectation {
+  dota::InterfaceId id;
+  const char *module;
+  const char *version;
+};
+
+constexpr EngineSpecExpectation kEngineSpecExpectations[] = {
+    {dota::InterfaceId::schemasystem_dll_SchemaSystem_001, "schemasystem.dll",
+     "SchemaSystem_001"},
+    {dota::InterfaceId::tier0_dll_VEngineCvar007, "tier0.dll",
+     "VEngineCvar007"},
+    {dota::InterfaceId::engine2_dll_Source2EngineToClient001, "engine2.dll",
+     "Source2EngineToClient001"},
+    {dota::InterfaceId::engine2_dll_GameResourceServiceClientV001,
+     "engine2.dll", "GameResourceServiceClientV001"},
+    {dota::InterfaceId::localize_dll_Localize_001, "localize.dll",
+     "Localize_001"},
+    {dota::InterfaceId::inputsystem_dll_InputSystemVersion001,
+     "inputsystem.dll", "InputSystemVersion001"},
+    {dota::InterfaceId::engine2_dll_NetworkClientService_001, "engine2.dll",
+     "NetworkClientService_001"},
+};
+
+bool EngineStatusIs(const HostBindings &host, int status,
+                    const char *expected) {
+  const char *name = host.EngineInterfaceStatusName(status);
+  if (name && std::strcmp(name, expected) == 0)
+    return true;
+  std::fprintf(stderr, "[FAIL] engine status %d reads '%s', expected '%s'\n",
+               status, name ? name : "(null)", expected);
+  return false;
+}
+
+int EngineStatusOf(const HostBindings &host, dota::InterfaceId id) {
+  return host.EngineInterfaceStatus(static_cast<uint32_t>(id));
+}
+
+void InstallFakeEngine(const HostBindings &host, const char *module,
+                       const char *primary, const char *fallback,
+                       FakeCreateScenario scenario, bool export_visible) {
+  host.EngineInterfaceReset();
+  g_FakeEngineModule = module;
+  g_FakeEnginePrimary = primary;
+  g_FakeEngineFallback = fallback;
+  g_FakeEngineScenario = scenario;
+  g_FakeEngineExportVisible = export_visible;
+  PrepareFakeEngineImage();
+  host.EngineInterfaceSetTestHost(FakeEngineGetModule, FakeEngineGetExport,
+                                  FakeEngineModuleContains,
+                                  FakeEngineIsExecutable);
+}
+
+bool RunSuite34(const HostBindings &host) {
+  CHECK(host.EngineInterfaceResolve != nullptr);
+  CHECK(host.EngineInterfaceReset != nullptr);
+  CHECK(host.EngineInterfaceSetTestHost != nullptr);
+  CHECK(host.EngineInterfaceSetTestLadder != nullptr);
+
+  // --- P0 spec table: module + version ladder shape -----------------------
+  const uint32_t spec_count = host.EngineInterfaceSpecCount();
+  CHECK(spec_count ==
+        static_cast<uint32_t>(sizeof(kEngineSpecExpectations) /
+                              sizeof(kEngineSpecExpectations[0])));
+  for (uint32_t i = 0; i < spec_count; ++i) {
+    const EngineSpecExpectation &expected = kEngineSpecExpectations[i];
+    CHECK(host.EngineInterfaceSpecId(i) == static_cast<uint32_t>(expected.id));
+    const char *module = host.EngineInterfaceSpecModule(i);
+    CHECK(module != nullptr);
+    CHECK(std::strcmp(module, expected.module) == 0);
+    CHECK(host.EngineInterfaceSpecVersionCount(i) == 1);
+    const char *version = host.EngineInterfaceSpecVersion(i, 0);
+    CHECK(version != nullptr);
+    CHECK(std::strcmp(version, expected.version) == 0);
+    CHECK(host.EngineInterfaceSpecVersion(i, 1) == nullptr);
+  }
+
+  const dota::InterfaceId tier0 = dota::InterfaceId::tier0_dll_VEngineCvar007;
+  const dota::InterfaceId engine2 =
+      dota::InterfaceId::engine2_dll_GameResourceServiceClientV001;
+  const dota::InterfaceId schema =
+      dota::InterfaceId::schemasystem_dll_SchemaSystem_001;
+
+  // --- Before any attempt -------------------------------------------------
+  host.EngineInterfaceReset();
+  CHECK(EngineStatusIs(host, EngineStatusOf(host, tier0), "NeverAttempted"));
+
+  // --- Unknown id never resolves and tolerates null out params ------------
+  CHECK(EngineStatusIs(
+      host, host.EngineInterfaceResolve(0xDEADBEEFu, nullptr, nullptr),
+      "UnknownInterface"));
+  CHECK(EngineStatusIs(host, EngineStatusOf(host, tier0), "NeverAttempted"));
+
+  // --- Exact version resolves and is cached -------------------------------
+  InstallFakeEngine(host, "tier0.dll", "VEngineCvar007", nullptr,
+                    FakeCreateScenario::Exact, true);
+  void *ptr = nullptr;
+  const char *version = nullptr;
+  int status =
+      host.EngineInterfaceResolve(static_cast<uint32_t>(tier0), &ptr, &version);
+  CHECK(EngineStatusIs(host, status, "Resolved"));
+  CHECK(ptr == FakeEngineImageAt(kFakeInterfaceOffset));
+  CHECK(version != nullptr);
+  CHECK(std::strcmp(version, "VEngineCvar007") == 0);
+
+  // Cached: a second Resolve must not touch the engine again.
+  g_FakeEngineModule = nullptr;
+  void *cached_ptr = nullptr;
+  const char *cached_version = nullptr;
+  CHECK(
+      EngineStatusIs(host,
+                     host.EngineInterfaceResolve(static_cast<uint32_t>(tier0),
+                                                 &cached_ptr, &cached_version),
+                     "Resolved"));
+  CHECK(cached_ptr == ptr);
+  CHECK(cached_version != nullptr);
+  CHECK(std::strcmp(cached_version, "VEngineCvar007") == 0);
+
+  // --- Version ladder: primary missing, fallback matches ------------------
+  InstallFakeEngine(host, "tier0.dll", "VEngineCvar007", "VEngineCvar006",
+                    FakeCreateScenario::LadderFallback, true);
+  static const char *const kLadder[] = {"VEngineCvar007", "VEngineCvar006"};
+  CHECK(host.EngineInterfaceSetTestLadder(static_cast<uint32_t>(tier0), kLadder,
+                                          2));
+  ptr = nullptr;
+  version = nullptr;
+  status =
+      host.EngineInterfaceResolve(static_cast<uint32_t>(tier0), &ptr, &version);
+  CHECK(EngineStatusIs(host, status, "ResolvedFallbackVersion"));
+  CHECK(ptr == FakeEngineImageAt(kFakeInterfaceOffset));
+  CHECK(version != nullptr);
+  CHECK(std::strcmp(version, "VEngineCvar006") == 0);
+  CHECK(host.EngineInterfaceSetTestLadder(static_cast<uint32_t>(tier0), nullptr,
+                                          0));
+
+  // --- Failure statuses ---------------------------------------------------
+  // ModuleMissing: the spec's module is not loaded.
+  InstallFakeEngine(host, "schemasystem.dll", "GameResourceServiceClientV001",
+                    nullptr, FakeCreateScenario::Exact, true);
+  CHECK(EngineStatusIs(
+      host, host.EngineInterfaceStatus(static_cast<uint32_t>(engine2)),
+      "NeverAttempted"));
+  CHECK(EngineStatusIs(host,
+                       host.EngineInterfaceResolve(
+                           static_cast<uint32_t>(engine2), nullptr, nullptr),
+                       "ModuleMissing"));
+  CHECK(EngineStatusIs(
+      host, host.EngineInterfaceStatus(static_cast<uint32_t>(engine2)),
+      "ModuleMissing"));
+
+  // ExportMissing: module present, no CreateInterface export.
+  InstallFakeEngine(host, "engine2.dll", "GameResourceServiceClientV001",
+                    nullptr, FakeCreateScenario::Exact, false);
+  CHECK(EngineStatusIs(host,
+                       host.EngineInterfaceResolve(
+                           static_cast<uint32_t>(engine2), nullptr, nullptr),
+                       "ExportMissing"));
+
+  // NotFound: factory exists, returns null with error_out = 1.
+  InstallFakeEngine(host, "engine2.dll", "GameResourceServiceClientV001",
+                    nullptr, FakeCreateScenario::NotFound, true);
+  ptr = FakeEngineImageAt(kFakeInterfaceOffset);
+  version = "stale";
+  CHECK(EngineStatusIs(host,
+                       host.EngineInterfaceResolve(
+                           static_cast<uint32_t>(engine2), &ptr, &version),
+                       "NotFound"));
+  CHECK(ptr == nullptr);
+  CHECK(version == nullptr);
+
+  // BadPointer: returned address is outside the module image.
+  InstallFakeEngine(host, "engine2.dll", "GameResourceServiceClientV001",
+                    nullptr, FakeCreateScenario::Garbage, true);
+  CHECK(EngineStatusIs(host,
+                       host.EngineInterfaceResolve(
+                           static_cast<uint32_t>(engine2), nullptr, nullptr),
+                       "BadPointer"));
+
+  // ShapeMismatch: null vtable pointer.
+  InstallFakeEngine(host, "engine2.dll", "GameResourceServiceClientV001",
+                    nullptr, FakeCreateScenario::NullVtable, true);
+  CHECK(EngineStatusIs(host,
+                       host.EngineInterfaceResolve(
+                           static_cast<uint32_t>(engine2), nullptr, nullptr),
+                       "ShapeMismatch"));
+
+  // ShapeMismatch: vtable present, first slot null.
+  InstallFakeEngine(host, "engine2.dll", "GameResourceServiceClientV001",
+                    nullptr, FakeCreateScenario::NullSlot, true);
+  CHECK(EngineStatusIs(host,
+                       host.EngineInterfaceResolve(
+                           static_cast<uint32_t>(engine2), nullptr, nullptr),
+                       "ShapeMismatch"));
+
+  // CreateFaulted: SEH inside CreateInterface must not escape the resolver.
+  InstallFakeEngine(host, "engine2.dll", "GameResourceServiceClientV001",
+                    nullptr, FakeCreateScenario::Fault, true);
+  CHECK(EngineStatusIs(host,
+                       host.EngineInterfaceResolve(
+                           static_cast<uint32_t>(engine2), nullptr, nullptr),
+                       "CreateFaulted"));
+
+  // --- Lazy path: BeginTick resolves, DllMain never does ------------------
+  InstallFakeEngine(host, "schemasystem.dll", "SchemaSystem_001", nullptr,
+                    FakeCreateScenario::Exact, true);
+  host.MockReset();
+  CHECK(EngineStatusIs(host, EngineStatusOf(host, schema), "NeverAttempted"));
+  host.Tick(1, 0.033f);
+  CHECK(EngineStatusIs(host, EngineStatusOf(host, schema), "Resolved"));
+  // Interfaces whose module is absent are reported, not retried every tick.
+  CHECK(EngineStatusIs(host, EngineStatusOf(host, tier0), "ModuleMissing"));
+  host.MockReset();
+
+  // --- Restore the default provider for any later work --------------------
+  host.EngineInterfaceReset();
+  CHECK(EngineStatusIs(host, EngineStatusOf(host, schema), "NeverAttempted"));
+
+  std::printf("[Suite 34] PASSED\n");
+  return true;
+}
+
+} // namespace
 } // namespace
 
 int main(int argc, char **argv) {
@@ -8355,6 +8765,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite31(host, api);
   ok = ok && RunSuite32(host, api);
   ok = ok && RunSuite33(host, api);
+  ok = ok && RunSuite34(host);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

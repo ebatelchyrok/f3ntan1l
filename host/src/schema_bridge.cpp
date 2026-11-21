@@ -7,6 +7,7 @@
 #else
 #define FENTANYL_HAS_LOCALIZATION_GEN 0
 #endif
+#include "engine_bridge.hpp"
 #include "host_core.hpp"
 #include "internal-sdk/_globals.hpp"
 #include "internal-sdk/_patterns.hpp"
@@ -3999,6 +4000,11 @@ void SchemaBridge::Shutdown() {
 }
 
 void SchemaBridge::BeginTick(uint32_t tick_count, float frame_dt) {
+  // Lazy engine interface resolution: the only production trigger. Never in
+  // DllMain, so a missing module / faulting CreateInterface cannot break
+  // attach; failures are retried with a coarse tick backoff.
+  host::engine::EngineInterfaces::Get().ResolveAllPending(tick_count);
+
   {
     std::lock_guard<std::mutex> mlock(g_MenuMtx);
     for (auto &[id, w] : g_MenuWidgets) {
