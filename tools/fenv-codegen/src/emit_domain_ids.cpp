@@ -79,9 +79,12 @@ bool RenderDomainIds(const DomainTables &tables, std::string &out,
   out += " unit_class=";
   out += std::string(SourceOf(tables, "unit_class"));
   out += "\n";
-  out += "// Canonical-only members of the Python reference are reported by "
-         "the parity\n";
-  out += "// check, never invented; unknown inputs increment a skip counter.\n";
+  out +=
+      "// Canonical rows are pinned from tools/gen_domain_sdk.py tables; every "
+      "other\n";
+  out += "// row is data-derived. Unknown inputs increment a skip counter, and "
+         "the\n";
+  out += "// self-test fails when a canonical member is missing or renamed.\n";
   out += "\n";
   out += "#include <cstdint>\n";
   out += "\n";
@@ -130,9 +133,9 @@ DomainParity CheckCommittedEnumParity(const DomainEnum &emitted,
   parity.committed_rows = reference.rows.size();
   parity.emitted_rows = emitted.rows.size();
 
-  std::map<std::uint32_t, std::string> committed_by_hash;
+  std::map<std::uint32_t, std::vector<std::string>> committed_by_hash;
   for (const DomainRow &row : reference.rows) {
-    committed_by_hash.emplace(row.hash, row.ident);
+    committed_by_hash[row.hash].push_back(row.ident);
   }
   std::map<std::uint32_t, std::string> emitted_by_hash;
   for (const DomainRow &row : emitted.rows) {
@@ -150,7 +153,11 @@ DomainParity CheckCommittedEnumParity(const DomainEnum &emitted,
       continue;
     }
     ++parity.matched;
-    if (found->second != row.ident) {
+    // Same hash, different spelling: only a spelling the committed enum never
+    // uses counts as `renamed`. A hash shared by aliases (item_blink family,
+    // Duration/TempestDuration) matches any of its committed spellings.
+    if (std::find(found->second.begin(), found->second.end(), row.ident) ==
+        found->second.end()) {
       ++parity.renamed;
     }
   }

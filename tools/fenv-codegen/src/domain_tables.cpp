@@ -3,15 +3,17 @@
 // Everything here is a port of the data-driven halves of
 // tools/gen_domain_sdk.py:
 //
-//   `discover_sources`     -> special keys, item/ability/hero/unit ids,
-//                             modifier (BuffId) and unit-class discovery,
-//                             ItemRequirements recipe graph, hero Facets.
+//   `discover_sources`     -> canonical pins, special keys, item/ability/hero/
+//                             unit ids, modifier (BuffId) and unit-class
+//                             discovery, ItemRequirements recipe graph, hero
+//                             Facets.
 //   `write_domain_ids`     -> enumerator spelling and dedup rules.
 //   `write_game_database_` -> RecipeSpec / HeroTalentSpec / HeroFacetSpec rows.
 //
-// The CANONICAL_* pin tables of the reference stay unported (they live only in
-// the Python file); this builder derives the same id *set* from the data. Any
-// input that is absent or unparsable increments a skip counter.
+// The reference's CANONICAL_* pin tables live in canonical_tables.{hpp,cpp};
+// the Lua gameplay dumps and the wrapper snapshot are read by lua_scan.cpp and
+// wrapper_archive.cpp. Any input that is absent or unparsable increments a skip
+// counter.
 
 #include "fentanyl/codegen/emit_domain.hpp"
 
@@ -27,10 +29,14 @@
 #include <utility>
 #include <vector>
 
+#include "canonical_tables.hpp"
 #include "domain_render.hpp"
+#include "fentanyl/codegen/json_io.hpp"
 #include "fentanyl/codegen/kv.hpp"
 #include "fentanyl/codegen/text_io.hpp"
 #include "fnv.hpp"
+#include "lua_scan.hpp"
+#include "wrapper_archive.hpp"
 
 namespace fentanyl::codegen {
 namespace {
@@ -450,13 +456,10 @@ bool LoadScripts(const VpkSnapshot &snapshot, Scripts &scripts,
       table = root;
       skips["scripts_items_section_missing"] += 1;
     }
-    for (const auto &[name, entry] : table->items) {
-      if (!entry.IsBlock() || name.empty() || name.front() == '#') {
-        continue;
-      }
-      scripts.items[name] = entry.child.get();
-      any = true;
-    }
+    // The reference collects `_collect_ability_blocks` (blocks that carry
+    // AbilityBehavior/AbilityValues/AbilitySpecial/ItemCost), not every child.
+    CollectAbilityBlocks(*table, scripts.items);
+    any = !scripts.items.empty() || any;
   } else {
     skips["scripts_items_missing"] += 1;
   }
@@ -633,9 +636,469 @@ void SortEnum(DomainEnum &e) {
             });
 }
 
-std::string HeroIdent(std::string_view engine_name) {
-  static constexpr std::string_view kPrefix = "npc_dota_hero_";
-  return SanitizeIdent(ToPascal(StripPrefix(engine_name, kPrefix)));
+// ---------------------------------------------------------------------------
+// Reference-discovery helpers (tools/gen_domain_sdk.py: discover_sources)
+// ---------------------------------------------------------------------------
+
+// `re.sub(r"[^a-z0-9]", "", s.lower())` (norm_key / modifier normalization).
+std::string NormalizeAlnum(std::string_view text) {
+  std::string out;
+  out.reserve(text.size());
+  for (const char c : text) {
+    if (IsAsciiAlnum(c)) {
+      out.push_back(c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a')
+                                         : c);
+    }
+  }
+  return out;
+}
+
+std::string NormalizeModifier(std::string_view modifier) {
+  static constexpr std::string_view kPrefix = "modifier_";
+  if (modifier.rfind(kPrefix, 0) == 0) {
+    modifier.remove_prefix(kPrefix.size());
+  }
+  return NormalizeAlnum(modifier);
+}
+
+std::string StripUnderscores(std::string_view text) {
+  std::string out;
+  out.reserve(text.size());
+  for (const char c : text) {
+    if (c != '_') {
+      out.push_back(c);
+    }
+  }
+  return out;
+}
+
+// Sorted header stems of one internal-sdk directory (Python
+// `sorted(glob(...))`).
+std::vector<std::string> SortedHeaderStems(const fs::path &dir,
+                                           std::string_view prefix,
+                                           bool skip_heroes) {
+  std::vector<std::string> stems;
+  if (!PathIsDirectory(dir)) {
+    return stems;
+  }
+  std::error_code error;
+  fs::directory_iterator it(dir, fs::directory_options::skip_permission_denied,
+                            error);
+  const fs::directory_iterator end;
+  if (error) {
+    return stems;
+  }
+  for (; it != end; it.increment(error)) {
+    if (error) {
+      break;
+    }
+    std::error_code file_error;
+    if (!it->is_regular_file(file_error) || file_error) {
+      continue;
+    }
+    const std::string name = it->path().filename().string();
+    if (name.size() <= prefix.size() + 4 ||
+        name.rfind(std::string(prefix), 0) != 0 ||
+        name.compare(name.size() - 4, 4, ".hpp") != 0) {
+      continue;
+    }
+    const std::string stem = name.substr(0, name.size() - 4);
+    if (skip_heroes && (stem.find("_Hero_") != std::string::npos ||
+                        (stem.size() >= 5 &&
+                         stem.compare(stem.size() - 5, 5, "_Hero") == 0))) {
+      continue;
+    }
+    stems.push_back(stem);
+  }
+  std::sort(stems.begin(), stems.end());
+  return stems;
+}
+
+// `--lua-lib` tables plus the wrapper snapshot.
+struct WrapperAbility {
+  std::string raw;
+  std::vector<std::string> specials;
+};
+
+struct WrapperInputs {
+  bool loaded = false;
+  std::vector<std::string> items;  // item_* stems
+  std::vector<std::string> heroes; // npc_dota_hero_* stems
+  std::vector<WrapperAbility> abilities;
+  std::vector<std::string> modifiers; // dump_mod_names.json order
+  // (block spelling, GetSpecialValue tokens) in archive-path order: ability
+  // files sort before item files, and the reference registers specials in that
+  // same order (it decides the `_2` suffixes of colliding spellings).
+  std::vector<std::pair<std::string, std::vector<std::string>>> specials;
+  bool Load(const fs::path &zip_path,
+            std::map<std::string, std::int64_t> &skips);
+};
+
+// `GetSpecialValue("name")` tokens in file order (reference regex).
+std::vector<std::string> WrapperSpecialValues(std::string_view text) {
+  std::vector<std::string> out;
+  static constexpr std::string_view kNeedle = "GetSpecialValue(";
+  std::size_t at = 0;
+  while ((at = text.find(kNeedle, at)) != std::string_view::npos) {
+    std::size_t cursor = at + kNeedle.size();
+    if (cursor >= text.size() ||
+        (text[cursor] != '"' && text[cursor] != '\'')) {
+      at = cursor;
+      continue;
+    }
+    const char quote = text[cursor];
+    ++cursor;
+    const std::size_t start = cursor;
+    while (cursor < text.size() &&
+           (IsAsciiAlnum(text[cursor]) || text[cursor] == '_')) {
+      ++cursor;
+    }
+    if (cursor > start && cursor < text.size() && text[cursor] == quote) {
+      out.emplace_back(text.substr(start, cursor - start));
+      ++cursor;
+    }
+    at = cursor;
+  }
+  return out;
+}
+
+// `@WrapperClass("name")` (reference regex), empty when absent.
+std::string WrapperClassName(std::string_view text) {
+  static constexpr std::string_view kNeedle = "@WrapperClass(";
+  const std::size_t at = text.find(kNeedle);
+  if (at == std::string_view::npos) {
+    return {};
+  }
+  std::size_t cursor = at + kNeedle.size();
+  if (cursor >= text.size() || text[cursor] != '"') {
+    return {};
+  }
+  ++cursor;
+  const std::size_t start = cursor;
+  while (cursor < text.size() && text[cursor] != '"') {
+    ++cursor;
+  }
+  return cursor >= text.size()
+             ? std::string()
+             : std::string(text.substr(start, cursor - start));
+}
+
+std::string PathStem(std::string_view name) {
+  const std::size_t slash = name.rfind('/');
+  const std::string_view base =
+      slash == std::string_view::npos ? name : name.substr(slash + 1);
+  const std::size_t dot = base.rfind('.');
+  return std::string(dot == std::string_view::npos ? base
+                                                   : base.substr(0, dot));
+}
+
+bool WrapperInputs::Load(const fs::path &zip_path,
+                         std::map<std::string, std::int64_t> &skips) {
+  WrapperArchive archive;
+  std::string error;
+  if (zip_path.empty() || !PathIsFile(zip_path) ||
+      !archive.Load(zip_path, error)) {
+    skips["wrapper_archive_missing"] += 1;
+    return false;
+  }
+  std::vector<std::string> names = archive.names();
+  std::sort(names.begin(), names.end());
+  static constexpr std::string_view kWrapperHeroPrefix =
+      "wrapper-master/wrapper/Objects/Heroes/";
+  static constexpr std::string_view kWrapperItemPrefix =
+      "wrapper-master/wrapper/Objects/Items/";
+  static constexpr std::string_view kWrapperAbilityPrefix =
+      "wrapper-master/wrapper/Objects/Abilities/";
+  for (const std::string &name : names) {
+    if (name.size() < 3 || name.compare(name.size() - 3, 3, ".ts") != 0) {
+      continue;
+    }
+    if (name.rfind(kWrapperHeroPrefix, 0) == 0) {
+      const std::string stem = PathStem(name);
+      if (stem.rfind("npc_dota_hero_", 0) == 0) {
+        heroes.push_back(stem);
+      }
+      continue;
+    }
+    if (name.rfind(kWrapperItemPrefix, 0) == 0) {
+      const std::string stem = PathStem(name);
+      if (stem.rfind("item_", 0) != 0) {
+        continue;
+      }
+      std::string text;
+      if (!archive.ReadText(name, text, error)) {
+        skips["wrapper_archive_entry_error"] += 1;
+        continue;
+      }
+      specials.emplace_back(stem, WrapperSpecialValues(text));
+      items.push_back(stem);
+      continue;
+    }
+    if (name.rfind(kWrapperAbilityPrefix, 0) == 0) {
+      const std::string stem = PathStem(name);
+      // Reference: hfolder = parts[4]; folders under Base are skipped.
+      const std::size_t start = kWrapperAbilityPrefix.size();
+      const std::size_t slash = name.find('/', start);
+      if (slash == std::string::npos) {
+        continue;
+      }
+      const std::string hfolder = name.substr(start, slash - start);
+      if (hfolder == "Base") {
+        continue;
+      }
+      std::string text;
+      if (!archive.ReadText(name, text, error)) {
+        skips["wrapper_archive_entry_error"] += 1;
+        continue;
+      }
+      WrapperAbility ability;
+      const std::string annotated = WrapperClassName(text);
+      ability.raw = annotated.empty() ? stem : annotated;
+      ability.specials = WrapperSpecialValues(text);
+      specials.emplace_back(ability.raw, ability.specials);
+      abilities.push_back(std::move(ability));
+    }
+  }
+  // dump_mod_names.json: [[name, ...], ...] in JSON order.
+  const auto *json_entry =
+      archive.Find("wrapper-master/tools/dumps/dump_mod_names.json");
+  if (json_entry != nullptr) {
+    std::string text;
+    if (archive.ReadText("wrapper-master/tools/dumps/dump_mod_names.json", text,
+                         error)) {
+      Json document;
+      if (ParseJson(text, document) && document.is_array()) {
+        for (const Json &row : document) {
+          if (!row.is_array() || row.empty() || !row.front().is_string()) {
+            continue;
+          }
+          const std::string value = row.front().get<std::string>();
+          if (value.rfind("modifier_", 0) == 0) {
+            modifiers.push_back(value);
+          }
+        }
+      }
+    }
+  } else {
+    skips["wrapper_mod_names_missing"] += 1;
+  }
+  loaded = true;
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Reference discovery state
+// ---------------------------------------------------------------------------
+
+struct AbilityState {
+  std::string cpp_cls;
+  std::string enum_ident;
+  std::string raw_name;
+};
+
+struct DiscoveryState {
+  std::vector<std::pair<std::string, std::string>> special_keys; // ident, raw
+  std::map<std::string, std::string> special_by_raw;
+  std::set<std::string> special_used; // lowercase enumerators
+
+  std::vector<std::pair<std::string, std::string>> extra_items; // cls, iname
+  std::vector<std::pair<std::string, std::string>>
+      extra_abilities; // ident, raw
+  std::vector<std::pair<std::string, std::string>> talent_abilities;
+  std::vector<std::pair<std::string, std::string>> extra_heroes; // cls, hname
+  std::vector<std::pair<std::string, std::string>> extra_buffs;  // ident, raw
+
+  std::map<std::string, AbilityState> ability_map;         // cpp cls lower
+  std::map<std::string, AbilityState> canonical_abilities; // canonical cls
+  std::set<std::string> known_item_names;
+  std::set<std::string> known_item_classes; // lower
+  std::set<std::string> known_hero_classes; // lower
+  std::set<std::string> known_ability_names;
+  std::set<std::string> known_ability_idents; // lower
+  std::set<std::string> known_buff_names;
+  std::set<std::string> known_buff_idents; // lower
+};
+
+const char *LookupCanonicalAbilityClass(std::string_view k_low) {
+  for (const CanonicalAbilityClass &row : CanonicalAbilityClasses()) {
+    if (k_low == row.norm) {
+      return row.cls;
+    }
+  }
+  return nullptr;
+}
+
+void SeedCanonicalSpecialKeys(DiscoveryState &state) {
+  for (const CanonicalSpecialKey &row : CanonicalSpecialKeys()) {
+    const std::string raw = row.raw;
+    const auto existing = state.special_by_raw.find(raw);
+    if (existing != state.special_by_raw.end()) {
+      // Same raw spelling already pinned: intentional same-hash alias.
+      if (existing->second != row.ident) {
+        state.special_keys.emplace_back(row.ident, raw);
+      }
+      state.special_used.insert(LowerAscii(row.ident));
+      continue;
+    }
+    const std::string low = LowerAscii(row.ident);
+    if (state.special_used.find(low) != state.special_used.end()) {
+      continue; // name taken by another raw string: pin-only, never rename
+    }
+    state.special_used.insert(low);
+    state.special_keys.emplace_back(row.ident, raw);
+    state.special_by_raw[raw] = row.ident;
+  }
+}
+
+void RegisterSpecial(DiscoveryState &state, std::string_view raw) {
+  if (state.special_by_raw.find(std::string(raw)) !=
+      state.special_by_raw.end()) {
+    return;
+  }
+  std::string candidate = SanitizeIdent(ToPascal(raw));
+  if (candidate.empty()) {
+    candidate = "SpecialValue";
+  }
+  std::string ident = candidate;
+  int suffix = 2;
+  while (state.special_used.find(LowerAscii(ident)) !=
+         state.special_used.end()) {
+    ident = candidate + "_" + std::to_string(suffix);
+    ++suffix;
+  }
+  state.special_used.insert(LowerAscii(ident));
+  state.special_keys.emplace_back(ident, std::string(raw));
+  state.special_by_raw[std::string(raw)] = ident;
+}
+
+std::string UniqueIdent(std::string_view candidate, std::set<std::string> &used,
+                        std::string_view prefix) {
+  std::string ident = SanitizeIdent(candidate);
+  if (ident.empty()) {
+    ident = std::string(prefix);
+  }
+  if (used.insert(LowerAscii(ident)).second) {
+    return ident;
+  }
+  int suffix = 2;
+  for (;;) {
+    std::string next = ident + "_" + std::to_string(suffix);
+    if (used.insert(LowerAscii(next)).second) {
+      return next;
+    }
+    ++suffix;
+  }
+}
+
+AbilityState &EnsureAbility(DiscoveryState &state, std::string_view raw_name,
+                            std::string_view enum_ident) {
+  const std::string cpp_cls = SanitizeIdent(ToPascal(raw_name));
+  const std::string k_low = LowerAscii(cpp_cls);
+  if (const char *canonical_cls = LookupCanonicalAbilityClass(k_low);
+      canonical_cls != nullptr) {
+    const auto inserted = state.canonical_abilities.try_emplace(
+        canonical_cls, AbilityState{canonical_cls, std::string(enum_ident),
+                                    std::string(raw_name)});
+    return inserted.first->second;
+  }
+  const std::string raw(raw_name);
+  const std::string ident(enum_ident);
+  if (state.known_ability_names.find(raw) == state.known_ability_names.end() &&
+      state.known_ability_idents.find(LowerAscii(ident)) ==
+          state.known_ability_idents.end()) {
+    state.known_ability_names.insert(raw);
+    state.known_ability_idents.insert(LowerAscii(ident));
+    state.extra_abilities.emplace_back(ident, raw);
+  }
+  std::string ab_enum = ident;
+  for (const CanonicalAbility &canonical : CanonicalAbilities()) {
+    if (LowerAscii(ToPascal(canonical.ident)) == k_low ||
+        StripUnderscores(canonical.raw) == k_low) {
+      ab_enum = canonical.ident;
+      break;
+    }
+  }
+  const auto inserted =
+      state.ability_map.try_emplace(k_low, AbilityState{cpp_cls, ab_enum, raw});
+  return inserted.first->second;
+}
+
+// `ensure_buff`: canonical modifiers keep their pin, data-derived ones dedup on
+// the normalized modifier spelling (`[^a-z0-9]` removed after the prefix).
+void EnsureBuff(DiscoveryState &state,
+                const std::map<std::string, std::string> &canonical_norms,
+                std::set<std::string> &seen_norms, std::string_view enum_ident,
+                std::string_view modifier) {
+  const std::string norm = NormalizeModifier(modifier);
+  if (canonical_norms.find(norm) != canonical_norms.end()) {
+    return;
+  }
+  if (!seen_norms.insert(norm).second) {
+    return;
+  }
+  const std::string raw(modifier);
+  const std::string ident(enum_ident);
+  if (state.known_buff_names.find(raw) != state.known_buff_names.end() ||
+      state.known_buff_idents.find(LowerAscii(ident)) !=
+          state.known_buff_idents.end()) {
+    return;
+  }
+  state.known_buff_names.insert(raw);
+  state.known_buff_idents.insert(LowerAscii(ident));
+  state.extra_buffs.emplace_back(ident, raw);
+}
+
+// Internal-sdk roots in the reference order (dump base first, then the
+// checked-in client structs).
+std::vector<fs::path> DiscoveryRoots(const DomainOptions &options) {
+  std::vector<fs::path> roots;
+  fs::path dump = options.dump_dir;
+  if (dump.empty()) {
+    dump = options.repo_root / "third_party";
+  }
+  const fs::path base =
+      PathIsDirectory(dump / "internal-sdk") ? dump / "internal-sdk" : dump;
+  for (const char *sub :
+       {"client/structs", "client", "server/structs", "server"}) {
+    const fs::path candidate = base / sub;
+    if (PathIsDirectory(candidate)) {
+      roots.push_back(candidate);
+    }
+  }
+  const fs::path checked_in =
+      options.repo_root / "third_party" / "internal-sdk" / "client" / "structs";
+  if (PathIsDirectory(checked_in)) {
+    bool present = false;
+    for (const fs::path &root : roots) {
+      if (root.lexically_normal() == checked_in.lexically_normal()) {
+        present = true;
+        break;
+      }
+    }
+    if (!present) {
+      roots.push_back(checked_in);
+    }
+  }
+  return roots;
+}
+
+fs::path ResolveWrapperZip(const DomainOptions &options) {
+  // An explicit path is authoritative (a missing file means "no wrapper
+  // snapshot"), so hermetic tests can suppress the repository archive.
+  if (!options.wrapper_zip.empty()) {
+    return PathIsFile(options.wrapper_zip) ? options.wrapper_zip : fs::path();
+  }
+  const fs::path candidates[] = {
+      options.repo_root / "third_party" / "wrapper-master.zip",
+      options.repo_root / "tools" / "wrapper-master.zip",
+      options.repo_root / "wrapper-master.zip",
+  };
+  for (const fs::path &candidate : candidates) {
+    if (!candidate.empty() && PathIsFile(candidate)) {
+      return candidate;
+    }
+  }
+  return {};
 }
 
 } // namespace
@@ -824,6 +1287,21 @@ std::string EscapeCppString(std::string_view text) {
 // Builder
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Builder
+// ---------------------------------------------------------------------------
+
+// `re.sub(r"[^A-Za-z0-9]", "_", raw)` (reference Lua prefix spelling; unlike
+// sanitize_ident it keeps a leading digit and never appends a keyword guard).
+std::string ReplaceNonAlnum(std::string_view text) {
+  std::string out;
+  out.reserve(text.size());
+  for (const char c : text) {
+    out.push_back(IsAsciiAlnum(c) ? c : '_');
+  }
+  return out;
+}
+
 DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
                                const DomainOptions &options) {
   DomainTables tables;
@@ -849,23 +1327,155 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
     tables.skips["scripts_source_missing"] += 1;
   }
 
-  // ---- Name sources: DumpIR vdata first, script blocks as the fallback.
+  // ---- Canonical pins (reference CANONICAL_* tables) ----------------------
+  DiscoveryState discovery;
+  SeedCanonicalSpecialKeys(discovery);
+  std::map<std::string, std::string> canonical_buff_norms;
+  for (const CanonicalItem &item : CanonicalItems()) {
+    discovery.known_item_classes.insert(LowerAscii(item.cls));
+  }
+  for (const CanonicalHero &hero : CanonicalHeroes()) {
+    discovery.known_hero_classes.insert(LowerAscii(hero.cls));
+  }
+  for (const CanonicalAbility &ability : CanonicalAbilities()) {
+    discovery.known_ability_names.insert(ability.raw);
+    discovery.known_ability_idents.insert(LowerAscii(ability.ident));
+  }
+  for (const CanonicalBuff &buff : CanonicalBuffs()) {
+    discovery.known_buff_names.insert(buff.raw);
+    discovery.known_buff_idents.insert(LowerAscii(buff.ident));
+    canonical_buff_norms[NormalizeModifier(buff.raw)] = buff.cls;
+  }
+  std::map<std::string, std::string> canonical_item_aliases;
+  for (const CanonicalItem &item : CanonicalItems()) {
+    const std::string iname = item.iname;
+    const std::string short_key =
+        NormalizeAlnum(iname.rfind("item_", 0) == 0 ? iname.substr(5) : iname);
+    canonical_item_aliases[short_key] = LowerAscii(item.cls);
+    canonical_item_aliases[LowerAscii(iname)] = LowerAscii(item.cls);
+  }
+
+  // ---- Wrapper snapshot (TS object names + dump_mod_names.json) ----------
+  WrapperInputs wrapper;
+  wrapper.Load(ResolveWrapperZip(options), tables.skips);
+  tables.sources["wrapper"] = wrapper.loaded ? "wrapper_zip" : "none";
+  std::set<std::string> buff_norms;
+  if (wrapper.loaded) {
+    // Specials are registered in archive-path order, matching the reference.
+    for (const auto &[spelling, specials] : wrapper.specials) {
+      (void)spelling;
+      for (const std::string &special : specials) {
+        RegisterSpecial(discovery, special);
+      }
+    }
+    for (const std::string &iname : wrapper.items) {
+      const std::string cls = SanitizeIdent(ToPascal(iname.substr(5)));
+      if (cls.empty()) {
+        continue;
+      }
+      if (discovery.known_item_classes.insert(LowerAscii(cls)).second) {
+        discovery.known_item_names.insert(iname);
+        discovery.extra_items.emplace_back(cls, iname);
+      }
+    }
+    for (const WrapperAbility &ability : wrapper.abilities) {
+      const std::string ident = SanitizeIdent(ToPascal(ability.raw));
+      if (ident.empty()) {
+        continue;
+      }
+      EnsureAbility(discovery, ability.raw, ident);
+    }
+    for (const std::string &hname : wrapper.heroes) {
+      const std::string cls = SanitizeIdent(ToPascal(hname.substr(14)));
+      if (cls.empty()) {
+        continue;
+      }
+      if (discovery.known_hero_classes.insert(LowerAscii(cls)).second) {
+        discovery.extra_heroes.emplace_back(cls, hname);
+      }
+    }
+    for (const std::string &modifier : wrapper.modifiers) {
+      const std::string ident =
+          SanitizeIdent("Modifier_" + ToPascal(modifier.substr(9)));
+      EnsureBuff(discovery, canonical_buff_norms, buff_norms, ident, modifier);
+    }
+  }
+
+  // ---- Internal-sdk schema classes ---------------------------------------
+  const std::vector<fs::path> roots = DiscoveryRoots(options);
+  const auto strip_any = [](std::string_view stem,
+                            std::initializer_list<std::string_view> prefixes) {
+    return StripAnyPrefix(stem, prefixes);
+  };
+  for (const fs::path &root : roots) {
+    for (const char *prefix : {"C_DOTA_Item_", "CDOTA_Item_"}) {
+      for (const std::string &stem : SortedHeaderStems(root, prefix, false)) {
+        const std::string raw =
+            strip_any(stem, {"C_DOTA_Item_", "CDOTA_Item_"});
+        const std::string cls = SanitizeIdent(ToPascal(raw));
+        if (cls.empty() ||
+            !discovery.known_item_classes.insert(LowerAscii(cls)).second) {
+          continue;
+        }
+        const std::string iname = "item_" + ToSnake(raw);
+        discovery.known_item_names.insert(iname);
+        discovery.extra_items.emplace_back(cls, iname);
+      }
+    }
+    for (const char *prefix : {"C_DOTA_Unit_Hero_", "CDOTA_Unit_Hero_"}) {
+      for (const std::string &stem : SortedHeaderStems(root, prefix, false)) {
+        const std::string raw =
+            strip_any(stem, {"C_DOTA_Unit_Hero_", "CDOTA_Unit_Hero_"});
+        const std::string cls = SanitizeIdent(ToPascal(raw));
+        if (cls.empty() ||
+            !discovery.known_hero_classes.insert(LowerAscii(cls)).second) {
+          continue;
+        }
+        discovery.extra_heroes.emplace_back(cls,
+                                            "npc_dota_hero_" + ToSnake(raw));
+      }
+    }
+    for (const char *prefix : {"C_DOTA_Ability_", "CDOTA_Ability_"}) {
+      for (const std::string &stem : SortedHeaderStems(root, prefix, false)) {
+        const std::string raw =
+            strip_any(stem, {"C_DOTA_Ability_", "CDOTA_Ability_"});
+        const std::string aname = LowerAscii(raw);
+        const std::string ident = SanitizeIdent(ToPascal(raw));
+        if (aname.empty() || ident.empty()) {
+          continue;
+        }
+        EnsureAbility(discovery, aname, ident);
+      }
+    }
+    for (const std::string &stem :
+         SortedHeaderStems(root, "CDOTA_Modifier_", false)) {
+      const std::string raw = StripPrefix(stem, "CDOTA_Modifier_");
+      if (raw.empty()) {
+        continue;
+      }
+      const std::string ident = SanitizeIdent("Modifier_" + ToPascal(raw));
+      EnsureBuff(discovery, canonical_buff_norms, buff_norms, ident,
+                 "modifier_" + ToSnake(raw));
+    }
+  }
+  tables.sources["buff"] =
+      !roots.empty() ? "sdk_header" : (wrapper.loaded ? "wrapper_zip" : "none");
+
+  // ---- VPK gameplay scripts (dictionary order like the reference) --------
   std::map<std::string, const VDataEntryIR *> vdata_items;
   std::map<std::string, const VDataEntryIR *> vdata_abilities;
-  std::map<std::string, const VDataEntryIR *> vdata_heroes;
-  std::map<std::string, const VDataEntryIR *> vdata_units;
-  std::map<std::string, const VDataEntryIR *> vdata_ability_ids;
   for (const VDataEntryIR &entry : ir.vdata) {
     if (entry.table == "items") {
       vdata_items[entry.name] = &entry;
     } else if (entry.table == "abilities") {
       vdata_abilities[entry.name] = &entry;
     } else if (entry.table == "heroes") {
-      vdata_heroes[entry.name] = &entry;
+      // HeroId is the wrapper/header/Lua class set, exactly like the
+      // reference; the VPK roster only feeds talents/facets lookups.
     } else if (entry.table == "units") {
-      vdata_units[entry.name] = &entry;
+      // Units are discovered from the script tree below (Facets).
     } else if (entry.table == "ability_ids") {
-      vdata_ability_ids[entry.name] = &entry;
+      // npc_ability_ids.txt is read from the scripts for the talent set.
     } else {
       tables.skips["vdata_unknown_table"] += 1;
     }
@@ -874,82 +1484,304 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
     tables.skips["vdata_source_missing"] += 1;
   }
 
-  // Name sources are the union of the DumpIR vdata table and the script tree:
-  // the loader's vdata covers items/npc_abilities.txt, while hero ability
-  // definitions (AbilityDefinitions) and per-hero rosters only exist in the raw
-  // scripts, so neither source alone is complete.
-  std::set<std::string> item_names;
-  for (const auto &[name, entry] : vdata_items) {
-    (void)entry;
-    item_names.insert(name);
-  }
-  for (const auto &[name, block] : scripts.items) {
-    (void)block;
-    item_names.insert(name);
-  }
-
-  std::set<std::string> ability_names;
-  for (const auto &[name, entry] : vdata_abilities) {
-    (void)entry;
-    ability_names.insert(name);
-  }
-  for (const auto &[name, block] : scripts.abilities) {
-    (void)block;
-    ability_names.insert(name);
-  }
-
-  std::set<std::string> hero_names;
-  for (const auto &[name, entry] : vdata_heroes) {
-    (void)entry;
-    hero_names.insert(name);
-  }
-  for (const auto &[name, block] : scripts.heroes) {
-    (void)block;
-    hero_names.insert(name);
-  }
-
-  std::set<std::string> unit_names;
-  for (const auto &[name, entry] : vdata_units) {
-    (void)entry;
-    unit_names.insert(name);
-  }
-  for (const auto &[name, block] : scripts.units) {
-    (void)block;
-    unit_names.insert(name);
-  }
-
-  std::set<std::string> talent_names;
-  for (const std::string &name : ability_names) {
-    if (name.rfind("special_bonus_", 0) == 0) {
-      talent_names.insert(name);
-    }
-  }
-  for (const auto &[name, id] : scripts.ability_ids) {
-    (void)id;
-    if (name.rfind("special_bonus_", 0) == 0) {
-      talent_names.insert(name);
-    }
-  }
-  for (const auto &[name, entry] : vdata_ability_ids) {
-    (void)entry;
-    if (name.rfind("special_bonus_", 0) == 0) {
-      talent_names.insert(name);
-    }
-  }
-  if (talent_names.empty()) {
-    tables.skips["talents_source_missing"] += 1;
-  }
-
-  // ---- ItemId: every item_* block (recipes included: the committed enum has
-  // one member per item_recipe_* scroll too).
+  // Items: script blocks that carry Ability*/ItemCost (reference
+  // `_collect_ability_blocks`); fall back to the loader's vdata table.
   {
-    std::set<std::string> seen;
-    for (const std::string &name : item_names) {
-      if (name.rfind("item_", 0) != 0) {
+    std::vector<std::string> item_order;
+    if (!scripts.items.empty()) {
+      item_order.reserve(scripts.items.size());
+      for (const auto &[name, block] : scripts.items) {
+        (void)block;
+        item_order.push_back(name);
+      }
+    } else {
+      item_order.reserve(vdata_items.size());
+      for (const auto &[name, entry] : vdata_items) {
+        (void)entry;
+        item_order.push_back(name);
+      }
+    }
+    for (const std::string &iname : item_order) {
+      if (iname.rfind("item_", 0) != 0) {
         tables.skips["domain_ids_item_out_of_namespace"] += 1;
         continue;
       }
-      const std::string ident = SanitizeIdent(ToPascal(name.substr(5)));
+      const std::string short_key = NormalizeAlnum(iname.substr(5));
+      const std::string cls = SanitizeIdent(ToPascal(iname.substr(5)));
+      if (cls.empty()) {
+        tables.skips["domain_ids_item_ident_empty"] += 1;
+        continue;
+      }
+      const KvBlock *block = nullptr;
+      const auto found = scripts.items.find(iname);
+      if (found != scripts.items.end()) {
+        block = found->second;
+      }
+      if (block != nullptr) {
+        for (const std::string &special : ExtractSpecialKeys(*block)) {
+          RegisterSpecial(discovery, special);
+        }
+      }
+      if (iname.rfind("item_recipe_", 0) == 0) {
+        continue; // reference excludes recipe scrolls from `extra_items`
+      }
+      if (discovery.known_item_classes.find(LowerAscii(cls)) !=
+              discovery.known_item_classes.end() ||
+          canonical_item_aliases.find(short_key) !=
+              canonical_item_aliases.end()) {
+        continue;
+      }
+      discovery.known_item_names.insert(iname);
+      discovery.known_item_classes.insert(LowerAscii(cls));
+      discovery.extra_items.emplace_back(cls, iname);
+    }
+  }
+
+  // Abilities: script blocks (special_bonus_* go to the talent list).
+  {
+    std::vector<std::string> ability_order;
+    if (!scripts.abilities.empty()) {
+      ability_order.reserve(scripts.abilities.size());
+      for (const auto &[name, block] : scripts.abilities) {
+        (void)block;
+        ability_order.push_back(name);
+      }
+    } else {
+      ability_order.reserve(vdata_abilities.size());
+      for (const auto &[name, entry] : vdata_abilities) {
+        (void)entry;
+        ability_order.push_back(name);
+      }
+    }
+
+    // Index existing abilities by normalized raw name and class stem.
+    std::map<std::string, const AbilityState *> ab_by_norm;
+    for (const auto &[key, meta] : discovery.ability_map) {
+      (void)key;
+      ab_by_norm.emplace(NormalizeAlnum(meta.raw_name), &meta);
+      ab_by_norm.emplace(LowerAscii(meta.cpp_cls), &meta);
+    }
+    for (const auto &[cls, meta] : discovery.canonical_abilities) {
+      (void)cls;
+      ab_by_norm.emplace(NormalizeAlnum(meta.raw_name), &meta);
+      ab_by_norm.emplace(LowerAscii(meta.cpp_cls), &meta);
+    }
+    for (const CanonicalAbility &canonical : CanonicalAbilities()) {
+      const std::string normalized = NormalizeAlnum(canonical.raw);
+      for (const CanonicalAbilityClass &mapping : CanonicalAbilityClasses()) {
+        if (mapping.norm != normalized ||
+            discovery.canonical_abilities.find(mapping.cls) !=
+                discovery.canonical_abilities.end()) {
+          continue;
+        }
+        const auto inserted = discovery.canonical_abilities.try_emplace(
+            mapping.cls,
+            AbilityState{mapping.cls, canonical.ident, canonical.raw});
+        ab_by_norm.emplace(normalized, &inserted.first->second);
+        ab_by_norm.emplace(LowerAscii(mapping.cls), &inserted.first->second);
+        break;
+      }
+    }
+
+    for (const std::string &aname : ability_order) {
+      if (aname == "ability_base" || aname == "Version") {
+        continue;
+      }
+      const auto block_it = scripts.abilities.find(aname);
+      const KvBlock *block =
+          block_it == scripts.abilities.end() ? nullptr : block_it->second;
+      if (aname.rfind("special_bonus_", 0) == 0) {
+        const std::string ident = SanitizeIdent(ToPascal(aname));
+        if (!ident.empty()) {
+          discovery.talent_abilities.emplace_back(ident, aname);
+        }
+        continue; // the reference never registers talent AbilityValues keys
+      }
+      if (block != nullptr) {
+        for (const std::string &special : ExtractSpecialKeys(*block)) {
+          RegisterSpecial(discovery, special);
+        }
+      }
+      if (ab_by_norm.find(NormalizeAlnum(aname)) != ab_by_norm.end()) {
+        continue;
+      }
+      const std::string ident = SanitizeIdent(ToPascal(aname));
+      if (ident.empty()) {
+        continue;
+      }
+      AbilityState &meta = EnsureAbility(discovery, aname, ident);
+      ab_by_norm[NormalizeAlnum(aname)] = &meta;
+      ab_by_norm.emplace(LowerAscii(meta.cpp_cls), &meta);
+    }
+
+    // Complete the talent set from npc_ability_ids.txt (many talents have no
+    // definition block but hero slots still reference them).
+    std::set<std::uint32_t> talent_hashes;
+    for (const auto &[ident, raw] : discovery.talent_abilities) {
+      (void)ident;
+      talent_hashes.insert(Fnv1a32(raw));
+    }
+    const auto add_talent = [&discovery,
+                             &talent_hashes](const std::string &name) {
+      if (name.rfind("special_bonus_", 0) != 0) {
+        return;
+      }
+      if (!talent_hashes.insert(Fnv1a32(name)).second) {
+        return;
+      }
+      const std::string ident = SanitizeIdent(ToPascal(name));
+      if (!ident.empty()) {
+        discovery.talent_abilities.emplace_back(ident, name);
+      }
+    };
+    if (!scripts.ability_ids.empty()) {
+      for (const auto &[name, numeric_id] : scripts.ability_ids) {
+        (void)numeric_id;
+        add_talent(name);
+      }
+    } else {
+      for (const VDataEntryIR &entry : ir.vdata) {
+        if (entry.table == "ability_ids") {
+          add_talent(entry.name);
+        }
+      }
+    }
+  }
+
+  // ---- Lua gameplay dumps (item/ability/hero/threat data) ----------------
+  const fs::path lua_dir = options.lua_lib_dir.empty()
+                               ? ResolveLuaLibDir(options.repo_root, fs::path())
+                               : options.lua_lib_dir;
+  const LuaGameData lua = LoadLuaGameData(lua_dir);
+  tables.sources["lua"] = lua.source;
+  if (lua.files.empty() && lua.items.empty() && lua.abilities.empty() &&
+      lua.heroes.empty() && lua.modifiers.empty()) {
+    tables.skips["lua_source_missing"] += 1;
+  }
+  {
+    std::set<std::uint32_t> known_hashes;
+    std::set<std::string> used;
+    for (const CanonicalItem &item : CanonicalItems()) {
+      known_hashes.insert(Fnv1a32(item.iname));
+      used.insert(LowerAscii(item.ident));
+    }
+    for (const auto &[cls, iname] : discovery.extra_items) {
+      known_hashes.insert(Fnv1a32(iname));
+      used.insert(LowerAscii(SanitizeIdent(cls)));
+    }
+    for (const std::string &iname : lua.items) {
+      if (iname.rfind("item_", 0) != 0) {
+        continue;
+      }
+      if (!known_hashes.insert(Fnv1a32(iname)).second) {
+        continue;
+      }
+      const std::string raw = iname.substr(5);
+      const std::string cls =
+          UniqueIdent(ToPascal(raw), used, "Item_" + ReplaceNonAlnum(raw));
+      discovery.extra_items.emplace_back(cls, iname);
+    }
+  }
+  {
+    std::set<std::uint32_t> known_hashes;
+    std::set<std::string> used;
+    for (const CanonicalHero &hero : CanonicalHeroes()) {
+      known_hashes.insert(Fnv1a32(hero.raw));
+      used.insert(LowerAscii(hero.ident));
+    }
+    for (const auto &[cls, hname] : discovery.extra_heroes) {
+      known_hashes.insert(Fnv1a32(hname));
+      used.insert(LowerAscii(SanitizeIdent(cls)));
+    }
+    for (const std::string &hname : lua.heroes) {
+      if (hname.rfind("npc_dota_hero_", 0) != 0) {
+        continue;
+      }
+      if (!known_hashes.insert(Fnv1a32(hname)).second) {
+        continue;
+      }
+      const std::string raw = hname.substr(14);
+      const std::string cls = UniqueIdent(ToPascal(raw), used, "Hero_" + raw);
+      discovery.extra_heroes.emplace_back(cls, hname);
+    }
+  }
+  {
+    std::set<std::uint32_t> known_hashes;
+    std::set<std::string> used;
+    for (const CanonicalAbility &ability : CanonicalAbilities()) {
+      known_hashes.insert(Fnv1a32(ability.raw));
+      used.insert(LowerAscii(ability.ident));
+    }
+    for (const auto &[ident, aname] : discovery.extra_abilities) {
+      known_hashes.insert(Fnv1a32(aname));
+      used.insert(LowerAscii(SanitizeIdent(ident)));
+    }
+    for (const std::string &aname : lua.abilities) {
+      if (!known_hashes.insert(Fnv1a32(aname)).second) {
+        continue;
+      }
+      const std::string ident =
+          UniqueIdent(ToPascal(aname), used, "Ab_" + aname);
+      discovery.extra_abilities.emplace_back(ident, aname);
+    }
+  }
+  {
+    std::set<std::uint32_t> known_hashes;
+    std::set<std::string> used;
+    for (const CanonicalBuff &buff : CanonicalBuffs()) {
+      known_hashes.insert(Fnv1a32(buff.raw));
+      used.insert(LowerAscii(buff.ident));
+    }
+    for (const auto &[ident, modifier] : discovery.extra_buffs) {
+      known_hashes.insert(Fnv1a32(modifier));
+      used.insert(LowerAscii(SanitizeIdent(ident)));
+    }
+    for (const std::string &modifier : lua.modifiers) {
+      if (modifier.rfind("modifier_", 0) != 0) {
+        continue;
+      }
+      if (!known_hashes.insert(Fnv1a32(modifier)).second) {
+        continue;
+      }
+      const std::string ident = UniqueIdent(
+          "Modifier_" + ToPascal(modifier.substr(9)), used, "Modifier_Custom");
+      discovery.extra_buffs.emplace_back(ident, modifier);
+    }
+  }
+
+  // ---- SpecialKey --------------------------------------------------------
+  {
+    std::set<std::pair<std::string, std::string>> canonical_pins;
+    for (const CanonicalSpecialKey &row : CanonicalSpecialKeys()) {
+      canonical_pins.emplace(row.ident, row.raw);
+    }
+    for (const auto &[ident, raw] : discovery.special_keys) {
+      DomainRow row;
+      row.name = raw;
+      row.ident = ident;
+      row.hash = Fnv1a32(raw);
+      if (const char *type = CanonicalSpecialTypeFor(raw); type != nullptr) {
+        row.special_type = type;
+      }
+      row.canonical = canonical_pins.find({ident, raw}) != canonical_pins.end();
+      tables.special_keys.rows.push_back(std::move(row));
+    }
+    if (tables.special_keys.rows.empty()) {
+      tables.skips["special_key_source_missing"] += 1;
+    }
+    SortEnum(tables.special_keys);
+  }
+
+  // ---- ItemId ------------------------------------------------------------
+  {
+    std::set<std::string> seen;
+    for (const CanonicalItem &item : CanonicalItems()) {
+      seen.insert(LowerAscii(item.ident));
+      tables.items.rows.push_back(
+          {item.iname, item.ident, Fnv1a32(item.iname), {}, true});
+    }
+    for (const auto &[cls, iname] : discovery.extra_items) {
+      const std::string ident = SanitizeIdent(cls);
       if (ident.empty()) {
         tables.skips["domain_ids_item_ident_empty"] += 1;
         continue;
@@ -958,69 +1790,21 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
         tables.skips["domain_ids_duplicate_item_ident"] += 1;
         continue;
       }
-      tables.items.rows.push_back({name, ident, Fnv1a32(name)});
-    }
-    // Schema item classes add the items the current script tree no longer
-    // carries (the reference's `extra_items`); the ident dedup above keeps the
-    // script spelling authoritative when both exist.
-    std::vector<ClassCandidate> item_classes;
-    if (!ir.classes.empty()) {
-      for (const ClassIR &class_ir : ir.classes) {
-        if (class_ir.name.rfind("C_DOTA_Item_", 0) == 0 ||
-            class_ir.name.rfind("CDOTA_Item_", 0) == 0) {
-          item_classes.push_back({class_ir.name, 0});
-        }
-      }
-    } else {
-      const fs::path sdk_root =
-          options.repo_root / "third_party" / "internal-sdk";
-      const char *dirs[] = {"client/structs", "client", "server/structs",
-                            "server"};
-      for (int d = 0; d < 4; ++d) {
-        ScanHeaderClasses(sdk_root / dirs[d], "C_DOTA_Item_", d, false,
-                          item_classes);
-        ScanHeaderClasses(sdk_root / dirs[d], "CDOTA_Item_", d, false,
-                          item_classes);
-      }
-    }
-    std::sort(item_classes.begin(), item_classes.end(),
-              [](const ClassCandidate &lhs, const ClassCandidate &rhs) {
-                if (lhs.rank != rhs.rank) {
-                  return lhs.rank < rhs.rank;
-                }
-                return lhs.stem < rhs.stem;
-              });
-    for (const ClassCandidate &candidate : item_classes) {
-      const std::string raw =
-          StripAnyPrefix(candidate.stem, {"C_DOTA_Item_", "CDOTA_Item_"});
-      const std::string ident = SanitizeIdent(ToPascal(raw));
-      if (ident.empty()) {
-        continue;
-      }
-      if (!seen.insert(LowerAscii(ident)).second) {
-        continue;
-      }
-      // `item_blink`/`item_manta` are canonical aliases of the schema classes
-      // BlinkDagger/MantaStyle; the reference resolves those through its
-      // CANONICAL_ITEMS pin table, which this port does not carry. They stay
-      // data-derived members and parity reports them as extras.
-      const std::string name = "item_" + ToSnake(raw);
-      tables.items.rows.push_back({name, ident, Fnv1a32(name)});
+      tables.items.rows.push_back({iname, ident, Fnv1a32(iname)});
     }
     SortEnum(tables.items);
   }
 
-  // ---- AbilityId: regular abilities, then special_bonus_* talents appended
-  // exactly like the reference (hash/ident conflict -> drop with a counter).
+  // ---- AbilityId + TalentId ---------------------------------------------
   {
     std::set<std::string> seen_idents;
-    std::set<std::uint32_t> seen_hashes;
-    for (const std::string &name : ability_names) {
-      if (name == "ability_base" || name == "Version" ||
-          name.rfind("special_bonus_", 0) == 0) {
-        continue;
-      }
-      const std::string ident = SanitizeIdent(ToPascal(name));
+    for (const CanonicalAbility &ability : CanonicalAbilities()) {
+      seen_idents.insert(LowerAscii(ability.ident));
+      tables.abilities.rows.push_back(
+          {ability.raw, ability.ident, Fnv1a32(ability.raw), {}, true});
+    }
+    for (const auto &[enum_ident, aname] : discovery.extra_abilities) {
+      const std::string ident = SanitizeIdent(enum_ident);
       if (ident.empty()) {
         tables.skips["domain_ids_ability_ident_empty"] += 1;
         continue;
@@ -1029,93 +1813,59 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
         tables.skips["domain_ids_duplicate_ability_ident"] += 1;
         continue;
       }
-      seen_hashes.insert(Fnv1a32(name));
-      tables.abilities.rows.push_back({name, ident, Fnv1a32(name)});
+      tables.abilities.rows.push_back({aname, ident, Fnv1a32(aname)});
     }
-    // Schema ability classes cover abilities the current script tree dropped
-    // (the reference's `extra_abilities`); `aname = raw.lower()`.
-    std::vector<ClassCandidate> ability_classes;
-    if (!ir.classes.empty()) {
-      for (const ClassIR &class_ir : ir.classes) {
-        if (class_ir.name.rfind("C_DOTA_Ability_", 0) == 0 ||
-            class_ir.name.rfind("CDOTA_Ability_", 0) == 0) {
-          ability_classes.push_back({class_ir.name, 0});
-        }
-      }
-    } else {
-      const fs::path sdk_root =
-          options.repo_root / "third_party" / "internal-sdk";
-      const char *dirs[] = {"client/structs", "client", "server/structs",
-                            "server"};
-      for (int d = 0; d < 4; ++d) {
-        ScanHeaderClasses(sdk_root / dirs[d], "C_DOTA_Ability_", d, false,
-                          ability_classes);
-        ScanHeaderClasses(sdk_root / dirs[d], "CDOTA_Ability_", d, false,
-                          ability_classes);
-      }
+    std::set<std::uint32_t> seen_hashes;
+    for (const CanonicalAbility &ability : CanonicalAbilities()) {
+      seen_hashes.insert(Fnv1a32(ability.raw));
     }
-    std::sort(ability_classes.begin(), ability_classes.end(),
-              [](const ClassCandidate &lhs, const ClassCandidate &rhs) {
-                if (lhs.rank != rhs.rank) {
-                  return lhs.rank < rhs.rank;
-                }
-                return lhs.stem < rhs.stem;
-              });
-    for (const ClassCandidate &candidate : ability_classes) {
-      const std::string raw =
-          StripAnyPrefix(candidate.stem, {"C_DOTA_Ability_", "CDOTA_Ability_"});
-      const std::string ident = SanitizeIdent(ToPascal(raw));
-      if (ident.empty()) {
-        continue;
-      }
-      if (!seen_idents.insert(LowerAscii(ident)).second) {
-        continue;
-      }
-      const std::string name = LowerAscii(raw);
-      const std::uint32_t hash = Fnv1a32(name);
-      seen_hashes.insert(hash);
-      tables.abilities.rows.push_back({name, ident, hash});
+    for (const auto &[enum_ident, aname] : discovery.extra_abilities) {
+      (void)enum_ident;
+      seen_hashes.insert(Fnv1a32(aname));
     }
-    SortEnum(tables.abilities);
-    for (const std::string &name : talent_names) {
-      const std::string ident = SanitizeIdent(ToPascal(name));
+    for (const auto &[enum_ident, aname] : discovery.talent_abilities) {
+      const std::string ident = SanitizeIdent(enum_ident);
       if (ident.empty()) {
         tables.skips["domain_ids_talent_ident_empty"] += 1;
         continue;
       }
-      const std::uint32_t hash = Fnv1a32(name);
-      if (!seen_idents.insert(LowerAscii(ident)).second) {
+      if (seen_idents.find(LowerAscii(ident)) != seen_idents.end()) {
         tables.skips["domain_ids_talent_ident_taken"] += 1;
         continue;
       }
-      if (!seen_hashes.insert(hash).second) {
+      const std::uint32_t hash = Fnv1a32(aname);
+      if (seen_hashes.find(hash) != seen_hashes.end()) {
         tables.skips["domain_ids_talent_hash_taken"] += 1;
         continue;
       }
-      tables.abilities.rows.push_back({name, ident, hash});
+      seen_hashes.insert(hash);
+      seen_idents.insert(LowerAscii(ident));
+      tables.abilities.rows.push_back({aname, ident, hash});
     }
-    // TalentId: the same members the reference folds into AbilityId.
-    std::set<std::string> talent_idents;
-    for (const std::string &name : talent_names) {
-      const std::string ident = SanitizeIdent(ToPascal(name));
-      if (ident.empty()) {
-        continue;
+    SortEnum(tables.abilities);
+
+    // TalentId is the SpecialBonus* subset of the final AbilityId enum, so the
+    // two enums can never disagree on a talent row.
+    for (const DomainRow &row : tables.abilities.rows) {
+      if (row.ident.rfind("SpecialBonus", 0) == 0) {
+        tables.talents.rows.push_back(row);
       }
-      if (!talent_idents.insert(LowerAscii(ident)).second) {
-        tables.skips["domain_ids_duplicate_talent_ident"] += 1;
-        continue;
-      }
-      tables.talents.rows.push_back({name, ident, Fnv1a32(name)});
     }
-    SortEnum(tables.talents);
+    if (tables.talents.rows.empty()) {
+      tables.skips["talents_source_missing"] += 1;
+    }
   }
 
-  // ---- HeroId: the VPK roster plus schema hero classes the roster misses
-  // (the reference's `extra_heroes`).
+  // ---- HeroId -----------------------------------------------------------
   {
     std::set<std::string> seen;
-    for (const std::string &name : hero_names) {
-      const std::string ident = HeroIdent(name);
+    for (const CanonicalHero &hero : CanonicalHeroes()) {
+      seen.insert(LowerAscii(hero.ident));
+      tables.heroes.rows.push_back(
+          {hero.raw, hero.ident, Fnv1a32(hero.raw), {}, true});
+    }
+    for (const auto &[cls, hname] : discovery.extra_heroes) {
+      const std::string ident = SanitizeIdent(cls);
       if (ident.empty()) {
         tables.skips["domain_ids_hero_ident_empty"] += 1;
         continue;
@@ -1124,96 +1874,27 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
         tables.skips["domain_ids_duplicate_hero_ident"] += 1;
         continue;
       }
-      tables.heroes.rows.push_back({name, ident, Fnv1a32(name)});
-    }
-    std::vector<ClassCandidate> hero_classes;
-    const fs::path sdk_root =
-        options.repo_root / "third_party" / "internal-sdk";
-    const char *hero_dirs[] = {"client/structs", "client", "server/structs",
-                               "server"};
-    for (int d = 0; d < 4; ++d) {
-      ScanHeaderClasses(sdk_root / hero_dirs[d], "C_DOTA_Unit_Hero_", d, false,
-                        hero_classes);
-      ScanHeaderClasses(sdk_root / hero_dirs[d], "CDOTA_Unit_Hero_", d, false,
-                        hero_classes);
-    }
-    for (const ClassCandidate &candidate : hero_classes) {
-      const std::string raw = StripAnyPrefix(
-          candidate.stem, {"C_DOTA_Unit_Hero_", "CDOTA_Unit_Hero_"});
-      const std::string engine_name = "npc_dota_hero_" + ToSnake(raw);
-      const std::string ident = SanitizeIdent(ToPascal(raw));
-      if (ident.empty()) {
-        continue;
-      }
-      if (!seen.insert(LowerAscii(ident)).second) {
-        continue;
-      }
-      tables.heroes.rows.push_back({engine_name, ident, Fnv1a32(engine_name)});
+      tables.heroes.rows.push_back({hname, ident, Fnv1a32(hname)});
     }
     SortEnum(tables.heroes);
   }
 
-  // ---- BuffId: schema modifier classes (dump) or internal-sdk headers.
+  // ---- BuffId -----------------------------------------------------------
   {
-    std::vector<ClassCandidate> candidates;
-    std::string source = "none";
-    const fs::path sdk_root =
-        options.repo_root / "third_party" / "internal-sdk";
-    if (!ir.classes.empty()) {
-      source = "dump_json";
-      for (const ClassIR &class_ir : ir.classes) {
-        const std::string prefix = "CDOTA_Modifier_";
-        if (class_ir.name.rfind(prefix, 0) != 0) {
-          continue;
-        }
-        candidates.push_back({class_ir.name, 0});
-      }
+    std::set<std::string> seen;
+    for (const CanonicalBuff &buff : CanonicalBuffs()) {
+      seen.insert(LowerAscii(buff.ident));
+      tables.buffs.rows.push_back(
+          {buff.raw, buff.ident, Fnv1a32(buff.raw), {}, true});
     }
-    if (candidates.empty()) {
-      ScanHeaderClasses(sdk_root / "client" / "structs", "CDOTA_Modifier_", 0,
-                        false, candidates);
-      ScanHeaderClasses(sdk_root / "client", "CDOTA_Modifier_", 1, false,
-                        candidates);
-      ScanHeaderClasses(sdk_root / "server" / "structs", "CDOTA_Modifier_", 2,
-                        false, candidates);
-      ScanHeaderClasses(sdk_root / "server", "CDOTA_Modifier_", 3, false,
-                        candidates);
-      source = candidates.empty() ? "none" : "sdk_header";
-    }
-    tables.sources["buff"] = source;
-    std::sort(candidates.begin(), candidates.end(),
-              [](const ClassCandidate &lhs, const ClassCandidate &rhs) {
-                if (lhs.rank != rhs.rank) {
-                  return lhs.rank < rhs.rank;
-                }
-                return lhs.stem < rhs.stem;
-              });
-    // The reference deduplicates on the normalized modifier string.
-    std::set<std::string> seen_norm;
-    for (const ClassCandidate &candidate : candidates) {
-      const std::string raw = StripPrefix(candidate.stem, "CDOTA_Modifier_");
-      if (raw.empty()) {
-        tables.skips["domain_ids_buff_raw_empty"] += 1;
-        continue;
-      }
-      const std::string modifier = "modifier_" + ToSnake(raw);
-      const std::string norm = [&modifier]() {
-        std::string out;
-        for (const char c : modifier) {
-          if (IsAsciiAlnum(c)) {
-            out.push_back(
-                static_cast<char>(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c));
-          }
-        }
-        return out;
-      }();
-      if (!seen_norm.insert(norm).second) {
-        tables.skips["domain_ids_duplicate_buff_norm"] += 1;
-        continue;
-      }
-      const std::string ident = SanitizeIdent("Modifier_" + ToPascal(raw));
+    for (const auto &[enum_ident, modifier] : discovery.extra_buffs) {
+      const std::string ident = SanitizeIdent(enum_ident);
       if (ident.empty()) {
         tables.skips["domain_ids_buff_ident_empty"] += 1;
+        continue;
+      }
+      if (!seen.insert(LowerAscii(ident)).second) {
+        tables.skips["domain_ids_duplicate_buff_ident"] += 1;
         continue;
       }
       tables.buffs.rows.push_back({modifier, ident, Fnv1a32(modifier)});
@@ -1318,37 +1999,7 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
     SortEnum(tables.unit_classes);
   }
 
-  // ---- SpecialKey: AbilityValues / AbilitySpecial keys from every
-  // item/ability block (including ability definitions nested in hero files).
-  {
-    std::set<std::string> seen_strings;
-    std::set<std::string> seen_idents;
-    for (const KvBlock *block : scripts.ability_blocks) {
-      for (const std::string &key : ExtractSpecialKeys(*block)) {
-        if (!seen_strings.insert(key).second) {
-          continue;
-        }
-        std::string ident = SanitizeIdent(ToPascal(key));
-        if (ident.empty()) {
-          tables.skips["domain_ids_special_ident_empty"] += 1;
-          continue;
-        }
-        const std::string base = ident;
-        int suffix = 2;
-        while (!seen_idents.insert(LowerAscii(ident)).second) {
-          ident = base + "_" + std::to_string(suffix);
-          ++suffix;
-        }
-        tables.special_keys.rows.push_back({key, ident, Fnv1a32(key)});
-      }
-    }
-    if (tables.special_keys.rows.empty()) {
-      tables.skips["special_key_source_missing"] += 1;
-    }
-    SortEnum(tables.special_keys);
-  }
-
-  // ---- FacetId: every `Facets` key of every hero and unit block.
+  // ---- FacetId: every `Facets` key of every hero and unit block ----------
   {
     std::set<std::string> facet_names;
     for (const auto &[name, block] : scripts.heroes) {
@@ -1358,6 +2009,7 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
         continue;
       }
       for (const auto &[facet_name, entry] : facets->items) {
+        (void)entry;
         if (!facet_name.empty()) {
           facet_names.insert(facet_name);
         }
@@ -1370,6 +2022,7 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
         continue;
       }
       for (const auto &[facet_name, entry] : facets->items) {
+        (void)entry;
         if (!facet_name.empty()) {
           facet_names.insert(facet_name);
         }
@@ -1407,15 +2060,12 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
       ident_by_hash(tables.items);
   const std::map<std::uint32_t, std::string> ability_idents =
       ident_by_hash(tables.abilities);
-  const std::map<std::uint32_t, std::string> hero_idents =
-      ident_by_hash(tables.heroes);
 
-  // ---- Recipe graph from ItemRequirements (reference rules: every key under
-  // ItemRequirements is one alternative build path, `*` marks a consumed
-  // component, ItemCost is the recipe price).
+  // ---- Recipe graph from ItemRequirements --------------------------------
   {
     std::size_t slots = 4;
     for (const auto &[name, block] : scripts.items) {
+      (void)name;
       const KvBlock *requirements = block->FindBlock("ItemRequirements");
       const std::string *result_name = block->FindScalar("ItemResult");
       if (requirements == nullptr || result_name == nullptr ||
@@ -1562,6 +2212,7 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
         continue;
       }
       for (const auto &[facet_name, entry] : facets->items) {
+        (void)entry;
         if (facet_name.empty()) {
           continue;
         }
@@ -1616,7 +2267,6 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
       static_cast<std::int64_t>(tables.hero_facets.size());
   return tables;
 }
-
 // ---------------------------------------------------------------------------
 // Dispatch
 // ---------------------------------------------------------------------------

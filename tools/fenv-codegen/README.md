@@ -12,7 +12,7 @@ offset and never invents a C++ type.
 
 ```powershell
 just fenv-codegen-build        # CMake -> tools/fenv-codegen/build/bin/Release
-just fenv-codegen-self-test    # 83 checks, golden bytes + determinism
+just fenv-codegen-self-test    # 87 checks, golden bytes + determinism
 ```
 
 `--self-test` adds one more check when a schema dump with `_all-modules.json`
@@ -22,9 +22,11 @@ check prints `SKIP` and does not fail. Three further checks compare the emitted
 event, payload-view and localization artifacts with the committed headers
 (`ids/keys/types/views`, `token/internal/kind`, code line by code line); they
 also print `SKIP` when those committed headers are absent. The domain emitters
-add four checks (fixture shapes, synthetic recipes/talents/facets, FNV
-recomputation and the committed-header drift report); the drift report needs a
-VPK/VPK snapshot or a dump and prints `SKIP` otherwise.
+add nine checks (fixture shapes, fixture canonical pins, synthetic
+recipes/talents/facets, FNV recomputation, canonical-pin presence, pinned
+special types and the committed-header parity gate); the parity gate needs a
+VPK/VPK snapshot plus the wrapper snapshot and Lua gameplay dumps and prints
+`SKIP` otherwise.
 
 Direct CMake:
 
@@ -58,6 +60,10 @@ fenv-codegen [options] <action>
   --vpk-dir <dir>        directory with pak01_dir.vpk
   --vpk-cache <dir>      extracted VPK snapshot ($FENTANYL_VPK_CACHE,
                          source2-dump/vpk)
+  --lua-lib <dir>        Lua gameplay dump dir (item_data/ability_data/
+                         hero_data/threat_data.lua); explicit path only
+  --wrapper-zip <path>   wrapper-master.zip snapshot; explicit path only
+                         (missing = no wrapper input)
   --out <path>           manifest output (default tools/fenv-codegen/build/
                          manifest.json)
   --out-dir <dir>        generated header output (default tools/fenv-codegen/
@@ -205,20 +211,42 @@ Every enum member is `FNV-1a 32(engine spelling)`: `item_blink`,
 `npc_dota_hero_axe`, `tinker_laser`, `modifier_x`, `blink_range`,
 `special_bonus_unique_axe`. Enumerator spelling follows the reference
 (`sanitize_ident(to_pascal(...))`, `_2` dedup for special keys/facets, hash and
-identifier conflict rules for talents). Inputs:
+identifier conflict rules for talents). The reference's hand-curated
+`CANONICAL_*` tables are ported into `src/canonical_tables.{hpp,cpp}`
+(`CANONICAL_SPECIAL_KEYS`, `CANONICAL_SPECIAL_TYPE_BY_STR`, `CANONICAL_ITEMS`,
+`CANONICAL_BUFFS`, `CANONICAL_ABILITIES`, `CANONICAL_ABILITY_CLASS_MAP`,
+`CANONICAL_HEROES`, plus the Lua fallback keys): pinned rows are emitted first
+with their exact spelling, so no discovery step can rename them. Inputs:
 
 - **vdata + scripts** (`DumpIR` vdata table and the raw VPK / VPK snapshot):
-  item, ability, hero, unit and ability-id names; `AbilityValues` /
-  `AbilitySpecial` keys (`SpecialKey`); `ItemRequirements`/`ItemResult`/
-  `ItemCost` (`RecipeSpec`); hero `Ability10..17` (`HeroTalentSpec`) and
-  `Facets` blocks (`FacetId`, `HeroFacetSpec`). Hero ability definitions live in
-  `AbilityDefinitions` inside per-hero files, so the scripts are parsed as well
-  as the loader's vdata table;
+  item, ability and ability-id names; `AbilityValues`/`AbilitySpecial` keys
+  (`SpecialKey`); `ItemRequirements`/`ItemResult`/`ItemCost` (`RecipeSpec`); hero
+  `Ability10..17` (`HeroTalentSpec`) and `Facets` blocks (`FacetId`,
+  `HeroFacetSpec`). Hero ability definitions live in `AbilityDefinitions` inside
+  per-hero files, so the scripts are parsed as well as the loader's vdata table.
+  Like the reference, `item_recipe_*` scrolls are excluded from `ItemId` (they
+  exist only in the recipe graph);
 - **schema classes** (`DumpIR` classes, else
   `third_party/internal-sdk/{client/structs,client,server/structs,server}`):
   `BuffId` from `CDOTA_Modifier_*`, `UnitClassId` from the non-hero
-  `C_DOTA_(BaseNPC|Unit|NPC)_*` classes, plus item/ability classes the current
-  script tree no longer carries (`C_DOTA_Item_*`, `C_DOTA_Ability_*`).
+  `C_DOTA_(BaseNPC|Unit|NPC)_*` classes, plus item/ability/hero classes the
+  current script tree no longer carries (`C_DOTA_Item_*`, `C_DOTA_Ability_*`,
+  `C_DOTA_Unit_Hero_*`);
+- **wrapper snapshot** (`third_party/wrapper-master.zip`, `--wrapper-zip`): the
+  TypeScript object names, `@WrapperClass` spellings and
+  `tools/dumps/dump_mod_names.json`; a dependency-free ZIP/inflate reader
+  (`src/wrapper_archive.cpp`) keeps the tool self-contained;
+- **Lua gameplay dumps** (`src/lua_scan.cpp`, `--lua-lib` / `FENTANYL_LUA_LIB_DIR`
+  / `third_party/lua-lib` / the umbrella lib): `ItemData.ITEMS`,
+  `AbilityData.ABILITIES`, `HeroData.HEROES` and the `ThreatData` modifier
+  tables. Without them the reference's embedded `FALLBACK_*` keys still apply.
+
+`HeroId` is the wrapper/header/Lua class set, exactly like the reference (the
+VPK hero roster only feeds talent/facet lookups). `TalentId` is the
+`SpecialBonus*` subset of the final `AbilityId` enum, so the two can never
+disagree on a talent row. `FacetId` comes from the VPK hero/unit `Facets`
+blocks; the Lua hero facets are a strict subset on the current build, so they do
+not add members (the parity gate would surface a build where they do).
 
 Rows are ordered for their consumers, not for diffing: `kRecipes` by
 `(result id, components)`, `kHeroTalents` by hero id, `kHeroFacets` by
@@ -228,37 +256,38 @@ bytes (proven in-process and cross-process).
 
 `--self-test` double-renders and rebuilds all four artifacts (byte equality),
 recomputes `FNV-1a 32` for every emitted member (`domain: emitted ids are
-FNV(spelling)`), and — when the committed headers are present — reports parity
-against `sdk/include/dota/generated/domain_ids.gen.hpp` and
+FNV(spelling)`), and — when the committed headers are present — compares them
+with `sdk/include/dota/generated/domain_ids.gen.hpp` and
 `game_database.gen.hpp`:
 
-- per enum: committed/emitted counts, `matched` (same hash), `renamed` (same
-  hash, different enumerator), `missing` (committed only) and `extra` (emitted
-  only);
+- per enum: committed/emitted counts, `matched` (same hash), `renamed` (a
+  spelling no committed alias of that hash uses), `missing` (committed only) and
+  `extra` (emitted only);
 - per fragment: row-set parity with identifiers resolved through the committed
   enums (`RecipeSpec` rows by result/components/mask/cost, `HeroTalentSpec` rows
   by hero/talents/count, `HeroFacetSpec` rows by hero/hash/name) plus a
   code-line comparison of the struct layout.
 
-The committed headers (and the reference's `CANONICAL_*` pin tables) come from
-another patch snapshot, so count drift is reported rather than failed: the
-check asserts that both sides overlap substantially and that no hash is
-hand-written. With the installed Dota VPK the report is currently `recipes
-138/138`, `facets 339/339`, `talents 126/127`, `UnitClassId 111/111` exact;
-`ItemId`, `AbilityId`, `SpecialKey` and `TalentId` are within a few dozen rows
-(the reference's canonical-only pins and its Lua gameplay dump are not inputs
-here), `BuffId` is header-only (≈83 % of the committed set). Two item classes
-(`BlinkDagger`, `MantaStyle`) are canonical aliases the reference folds onto
-`item_blink`/`item_manta` through `CANONICAL_ITEMS`; they are reported as
-`extra`.
+The self-test also fails — not merely reports — when a `CANONICAL_*` pin is
+missing or renamed, and when a pinned `SpecialKey` loses its
+`CANONICAL_SPECIAL_TYPE_BY_STR` value type. With complete inputs (VPK scripts +
+wrapper snapshot + Lua dumps) the parity gate additionally requires exact
+counts with no `missing`/`extra`/`renamed` row: on the current Dota build that
+is `SpecialKey 4407`, `ItemId 788`, `AbilityId 3702`, `HeroId 132`,
+`BuffId 3895`, `UnitClassId 111`, `FacetId 339`, `TalentId 1787`, plus `recipes
+138/138`, `talents 127/127` and `facets 339/339`. With partial inputs the
+check keeps the weaker overlap rule and prints `SKIP` for the exact gate.
 
 Every skipped input increments a counter (`domain-skip: <name>=<count>` on
 stderr): `scripts_*_missing`, `vdata_source_missing`, `recipes_result_unresolved`,
 `recipes_component_unresolved`, `recipes_consumed_mask_truncated`,
 `heroes_without_script_block`, `hero_talents_ability_unresolved`,
-`domain_ids_duplicate_*`, `buff_source_missing`, `unit_class_source_missing`,
-`special_key_source_missing`, `facets_source_missing`, `talents_source_missing`.
-Nothing is dropped silently and no member is invented.
+`domain_ids_duplicate_*`, `domain_ids_talent_*`, `buff_source_missing`,
+`unit_class_source_missing`, `special_key_source_missing`,
+`facets_source_missing`, `talents_source_missing`, `wrapper_archive_missing`,
+`wrapper_archive_entry_error`, `wrapper_mod_names_missing`,
+`lua_source_missing`, `lua_*_missing`. Nothing is dropped silently and no
+member is invented.
 
 ## fenv DumpIR notes (format version 1)
 

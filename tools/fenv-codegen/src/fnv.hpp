@@ -31,6 +31,10 @@ inline std::uint32_t Fnv1a32(const std::string &text) noexcept {
   return Fnv1a32(std::string_view(text));
 }
 
+inline std::uint32_t Fnv1a32(const char *text) noexcept {
+  return Fnv1a32(std::string_view(text == nullptr ? "" : text));
+}
+
 // Known-answer vectors used by --self-test (standard FNV-1a 32 values).
 inline constexpr std::uint32_t kFnv1a32Empty = Fnv1a32(std::string_view{});
 inline constexpr std::uint32_t kFnv1a32A = Fnv1a32(std::string_view{"a"});

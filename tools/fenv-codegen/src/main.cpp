@@ -18,6 +18,7 @@
 #include <utility>
 #include <vector>
 
+#include "canonical_tables.hpp"
 #include "diag.hpp"
 #include "fentanyl/codegen/emit_domain.hpp"
 #include "fentanyl/codegen/emit_events.hpp"
@@ -72,6 +73,8 @@ struct Cli {
   fs::path out_dir;
   fs::path manifest;
   fs::path golden;
+  fs::path lua_lib;
+  fs::path wrapper_zip;
   std::string family;
   bool allow_env = true;
   std::string error;
@@ -193,6 +196,14 @@ bool ParseCli(int argc, char **argv, Cli &cli) {
       cli.vpk_cache = fs::path(value);
       continue;
     }
+    if (TakeValue(argument, "--lua-lib", argc, argv, i, value)) {
+      cli.lua_lib = fs::path(value);
+      continue;
+    }
+    if (TakeValue(argument, "--wrapper-zip", argc, argv, i, value)) {
+      cli.wrapper_zip = fs::path(value);
+      continue;
+    }
     if (TakeValue(argument, "--out", argc, argv, i, value)) {
       cli.out = fs::path(value);
       continue;
@@ -262,6 +273,10 @@ void PrintUsage(std::FILE *stream) {
       "  --dump-dir <dir>       schema dump directory (default: discover)\n"
       "  --vpk-dir <dir>        directory with pak01_dir.vpk\n"
       "  --vpk-cache <dir>      extracted VPK snapshot root\n"
+      "  --lua-lib <dir>        Lua gameplay dump dir (item/ability/hero/"
+      "threat data)\n"
+      "  --wrapper-zip <path>   wrapper-master.zip snapshot (explicit path; "
+      "missing = none)\n"
       "  --out <path>           manifest output (default: tools/fenv-codegen/"
       "build/manifest.json)\n"
       "  --out-dir <dir>        generated schema headers (default: tools/"
@@ -694,6 +709,8 @@ int CommandEmitDomain(const Cli &cli, fentanyl::codegen::DomainFamily family) {
   fentanyl::codegen::DomainOptions options;
   options.repo_root = cli.repo_root;
   options.dump_dir = cli.dump_dir;
+  options.lua_lib_dir = cli.lua_lib;
+  options.wrapper_zip = cli.wrapper_zip;
   const fentanyl::codegen::DomainTables tables =
       fentanyl::codegen::BuildDomainTables(pipeline.normalized, &snapshot,
                                            options);
@@ -1621,6 +1638,10 @@ int RunSelfTest(const Cli &cli) {
     const VpkSnapshot snapshot = LoadVpkSnapshot(options);
     DomainOptions domain_options;
     domain_options.repo_root = golden;
+    // Hermetic: no machine wrapper archive and no Lua lib; the ported fallback
+    // tables and canonical pins still apply, deterministically.
+    domain_options.wrapper_zip = golden / "no-wrapper.zip";
+    domain_options.lua_lib_dir = golden / "no-lua-lib";
     const DomainTables tables =
         BuildDomainTables(first.normalized, &snapshot, domain_options);
 
@@ -1628,12 +1649,34 @@ int RunSelfTest(const Cli &cli) {
       const auto it = tables.counts.find(key);
       return it == tables.counts.end() ? 0 : static_cast<long long>(it->second);
     };
-    test.Check(count_of("items") == 2 && count_of("abilities") == 1 &&
-                   count_of("heroes") == 1 && count_of("special_keys") == 1 &&
+    test.Check(count_of("items") == 49 && count_of("abilities") == 10 &&
+                   count_of("heroes") == 10 &&
+                   count_of("special_keys") == 121 && count_of("buffs") == 34 &&
                    count_of("talents") == 0 && count_of("facets") == 0 &&
                    count_of("recipes") == 0 && count_of("hero_talents") == 0 &&
                    count_of("hero_facets") == 0,
-               "domain: fixture table counts");
+               "domain: fixture table counts (canonical pins + fallback data)");
+    std::size_t canonical_rows = 0;
+    for (const DomainRow &row : tables.items.rows) {
+      canonical_rows += row.canonical ? 1 : 0;
+    }
+    std::size_t canonical_heroes = 0;
+    for (const DomainRow &row : tables.heroes.rows) {
+      canonical_heroes += row.canonical ? 1 : 0;
+    }
+    std::size_t canonical_buffs = 0;
+    for (const DomainRow &row : tables.buffs.rows) {
+      canonical_buffs += row.canonical ? 1 : 0;
+    }
+    std::size_t canonical_specials = 0;
+    for (const DomainRow &row : tables.special_keys.rows) {
+      canonical_specials += row.canonical ? 1 : 0;
+    }
+    test.Check(canonical_rows == CanonicalItems().size() &&
+                   canonical_heroes == CanonicalHeroes().size() &&
+                   canonical_buffs == CanonicalBuffs().size() &&
+                   canonical_specials == CanonicalSpecialKeys().size(),
+               "domain: every canonical pin survives into the fixture enums");
 
     const auto find_row = [](const DomainEnum &e,
                              std::uint32_t hash) -> const DomainRow * {
@@ -1653,8 +1696,13 @@ int RunSelfTest(const Cli &cli) {
                "domain: known-answer ids (item_blink/axe/blink_range)");
     const DomainRow *recipe =
         find_row(tables.items, Fnv1a32(std::string_view("item_recipe_blink")));
-    test.Check(recipe != nullptr && recipe->ident == "RecipeBlink",
-               "domain: item_recipe_* scrolls are ItemId members");
+    test.Check(recipe == nullptr,
+               "domain: item_recipe_* scrolls stay out of ItemId (reference)");
+    const DomainRow *blink_recipe =
+        find_row(tables.items, Fnv1a32(std::string_view("item_blink")));
+    test.Check(blink_recipe != nullptr && blink_recipe->canonical &&
+                   blink_recipe->name == "item_blink",
+               "domain: canonical item alias keeps the pinned spelling");
 
     bool stable = true;
     for (const DomainFamily family :
@@ -1741,7 +1789,7 @@ int RunSelfTest(const Cli &cli) {
     snapshot.texts["scripts/npc/npc_heroes.txt"] = R"KV(
 "DOTAHeroes"
 {
-    "npc_dota_hero_z"
+    "npc_dota_hero_axe"
     {
         "Ability10" "special_bonus_str_10"
         "Ability11" "generic_hidden"
@@ -1775,6 +1823,8 @@ int RunSelfTest(const Cli &cli) {
     DomainOptions options;
     options.repo_root =
         golden / "no-such-repo"; // keep the real internal-sdk out
+    options.wrapper_zip = golden / "no-wrapper.zip";
+    options.lua_lib_dir = golden / "no-lua-lib";
     const DomainTables tables =
         BuildDomainTables(synthetic, &snapshot, options);
     const auto count_of = [&tables](const char *key) -> long long {
@@ -1785,9 +1835,9 @@ int RunSelfTest(const Cli &cli) {
       const auto it = tables.skips.find(key);
       return it == tables.skips.end() ? 0 : static_cast<long long>(it->second);
     };
-    test.Check(count_of("items") == 4 && count_of("abilities") == 3 &&
+    test.Check(count_of("items") == 52 && count_of("abilities") == 12 &&
                    count_of("talents") == 2 && count_of("facets") == 3 &&
-                   count_of("special_keys") == 3,
+                   count_of("special_keys") == 121,
                "domain: synthetic enum membership",
                "items=" + std::to_string(count_of("items")) +
                    " abilities=" + std::to_string(count_of("abilities")) +
@@ -1815,7 +1865,7 @@ int RunSelfTest(const Cli &cli) {
 
     bool talents_ok =
         tables.hero_talents.size() == 1 &&
-        tables.hero_talents[0].hero_ident == "Z" &&
+        tables.hero_talents[0].hero_ident == "Axe" &&
         tables.hero_talents[0].talent_idents.size() == 2 &&
         tables.hero_talents[0].talent_idents[0] == "SpecialBonusStr10" &&
         tables.hero_talents[0].talent_idents[1] == "AbilityX";
@@ -1828,7 +1878,7 @@ int RunSelfTest(const Cli &cli) {
       std::size_t z_one = 0;
       std::size_t z_two = 0;
       for (const DomainFacetRow &row : tables.hero_facets) {
-        if (row.hero_ident != "Z") {
+        if (row.hero_ident != "Axe") {
           continue;
         }
         if (row.facet_name == "z_facet_one" &&
@@ -1865,7 +1915,7 @@ int RunSelfTest(const Cli &cli) {
     test.Check(
         RenderDomain(DomainFamily::Talents, tables, talents_text, error) &&
             talents_text.find(
-                "{HeroId::Z, {AbilityId::SpecialBonusStr10, "
+                "{HeroId::Axe, {AbilityId::SpecialBonusStr10, "
                 "AbilityId::AbilityX, AbilityId{}, AbilityId{}, "
                 "AbilityId{}, AbilityId{}, AbilityId{}, AbilityId{}}, "
                 "2},") != std::string::npos,
@@ -1890,6 +1940,8 @@ int RunSelfTest(const Cli &cli) {
       DomainOptions options;
       options.repo_root = cli.repo_root;
       options.dump_dir = cli.dump_dir;
+      options.lua_lib_dir = cli.lua_lib;
+      options.wrapper_zip = cli.wrapper_zip;
       const DomainTables tables =
           BuildDomainTables(run.normalized, &snapshot, options);
       const DomainParity ids = CheckCommittedDomainIdParity(tables, committed);
@@ -1921,6 +1973,62 @@ int RunSelfTest(const Cli &cli) {
       }
       std::fprintf(stdout, "[%s] domain parity: %s\n", kTool, detail.c_str());
 
+      // Hard invariant: every CANONICAL_* pin is present with its exact
+      // enumerator and FNV(spelling). A missing or renamed pin fails here; it
+      // is never just reported.
+      std::size_t missing_pins = 0;
+      std::string first_missing_pin;
+      const auto require_row = [&missing_pins, &first_missing_pin](
+                                   const DomainEnum &e, std::string_view ident,
+                                   std::string_view raw) {
+        const std::uint32_t hash = Fnv1a32(raw);
+        for (const DomainRow &row : e.rows) {
+          if (row.hash == hash && row.ident == ident) {
+            return;
+          }
+        }
+        if (missing_pins == 0) {
+          first_missing_pin = std::string(ident) + " (" + std::string(raw) +
+                              ") is missing from " + e.enum_name;
+        }
+        ++missing_pins;
+      };
+      for (const CanonicalSpecialKey &row : CanonicalSpecialKeys()) {
+        require_row(tables.special_keys, row.ident, row.raw);
+      }
+      for (const CanonicalItem &row : CanonicalItems()) {
+        require_row(tables.items, row.ident, row.iname);
+      }
+      for (const CanonicalAbility &row : CanonicalAbilities()) {
+        require_row(tables.abilities, row.ident, row.raw);
+      }
+      for (const CanonicalHero &row : CanonicalHeroes()) {
+        require_row(tables.heroes, row.ident, row.raw);
+      }
+      for (const CanonicalBuff &row : CanonicalBuffs()) {
+        require_row(tables.buffs, row.ident, row.raw);
+      }
+      std::size_t canonical_total = 0;
+      std::size_t unpinned_types = 0;
+      for (const DomainRow &row : tables.special_keys.rows) {
+        if (!row.canonical) {
+          continue;
+        }
+        ++canonical_total;
+        const char *type = CanonicalSpecialTypeFor(row.name);
+        if (type != nullptr && row.special_type != type) {
+          ++unpinned_types;
+        }
+      }
+      test.Check(missing_pins == 0,
+                 "domain: every canonical pin is present in the emitted enums",
+                 first_missing_pin);
+      test.Check(
+          unpinned_types == 0,
+          "domain: canonical SpecialKey rows carry the pinned value type",
+          std::to_string(unpinned_types) + " of " +
+              std::to_string(canonical_total) + " typed pin(s) drifted");
+
       // Hard invariant: an emitted id is exactly FNV-1a 32 of the spelling it
       // was derived from. Nothing in these artifacts is a hand-written hash.
       std::size_t hash_mismatches = 0;
@@ -1946,6 +2054,13 @@ int RunSelfTest(const Cli &cli) {
           talents.available && !tables.hero_talents.empty();
       const bool facets_available =
           facets.available && !tables.hero_facets.empty();
+      const auto source_is = [&tables](const char *key, const char *value) {
+        const auto it = tables.sources.find(key);
+        return it != tables.sources.end() && it->second == value;
+      };
+      const bool full_inputs = SourceOf(run.normalized, "vdata") == "vpk" &&
+                               source_is("wrapper", "wrapper_zip") &&
+                               source_is("lua", "lua");
       if (!ids_available || !recipes_available || !talents_available ||
           !facets_available) {
         std::fprintf(stdout,
@@ -1954,10 +2069,22 @@ int RunSelfTest(const Cli &cli) {
                      kTool);
         test.Check(ids.available && recipes.available,
                    "domain: committed headers are parseable", detail);
+      } else if (full_inputs) {
+        // Complete inputs (VPK scripts + wrapper snapshot + Lua dumps): the
+        // emitted enums must equal the committed ones exactly - same counts,
+        // same idents, no missing/extra/renamed row. This is the parity gate.
+        const bool ok =
+            missing_pins == 0 && hash_mismatches == 0 && ids.missing == 0 &&
+            ids.extra == 0 && ids.renamed == 0 && recipes.missing == 0 &&
+            recipes.extra == 0 && talents.missing == 0 && talents.extra == 0 &&
+            facets.missing == 0 && facets.extra == 0;
+        test.Check(ok,
+                   "domain: committed-header parity (exact counts, no "
+                   "renamed/missing rows)",
+                   detail);
       } else {
-        // The committed headers were generated from another patch snapshot, so
-        // count drift is reported (missing/extra) rather than failed. Asserted:
-        // both sides overlap substantially and no hash is hand-written.
+        // Partial inputs: count drift is reported rather than failed, but both
+        // sides must still overlap substantially and no hash may be invented.
         const auto reasonable_overlap = [](const DomainParity &p) {
           return p.committed_rows == 0 || p.matched * 2 >= p.committed_rows;
         };
@@ -1965,7 +2092,8 @@ int RunSelfTest(const Cli &cli) {
             ids.matched > 0 && recipes.matched > 0 && talents.matched > 0 &&
             facets.matched > 0 && reasonable_overlap(ids) &&
             reasonable_overlap(recipes) && reasonable_overlap(talents) &&
-            reasonable_overlap(facets) && hash_mismatches == 0;
+            reasonable_overlap(facets) && hash_mismatches == 0 &&
+            missing_pins == 0;
         test.Check(ok,
                    "domain: committed-header drift report (counts/hashes/rows)",
                    detail);

@@ -28,12 +28,11 @@
 // third_party/internal-sdk headers. No input is guessed: a missing block
 // increments a skip counter and never invents a member.
 //
-// The reference generator also pins CANONICAL_* tables (ordering and, for
-// abilities, a handful of underscored enumerator spellings). Those tables live
-// only in the Python file, so this port derives the same *set* of ids from the
-// data and sorts it deterministically. Parity checks therefore compare
-// counts/hashes/rows against the committed headers (`renamed` reports the
-// canonical-only spelling differences) instead of byte equality.
+// The reference generator's CANONICAL_* pin tables (member names, ability class
+// renames, item/hero aliases) are ported into canonical_tables.{hpp,cpp}; the
+// Lua gameplay dumps (item/ability/hero/threat data) are read by lua_scan.
+// Pinned rows are emitted first and can never be renamed by discovery, and the
+// self-test fails when a canonical row is missing from the emitted enum.
 //
 // Artifacts are written under the caller's output directory only; nothing here
 // may touch sdk/include.
@@ -72,6 +71,10 @@ struct DomainRow {
   std::string name;
   std::string ident;
   std::uint32_t hash = 0;
+  // SpecialKey only: the authoritative value type pinned by the reference's
+  // CANONICAL_SPECIAL_TYPE_BY_STR (empty when the key is not pinned).
+  std::string special_type;
+  bool canonical = false; // emitted from a CANONICAL_* pin table
 };
 
 struct DomainEnum {
@@ -102,8 +105,10 @@ struct DomainFacetRow {
 };
 
 struct DomainOptions {
-  fs::path repo_root; // third_party/internal-sdk fallback
-  fs::path dump_dir;  // reserved; IR classes already carry the dump schema
+  fs::path repo_root;   // third_party/internal-sdk fallback
+  fs::path dump_dir;    // dump tree carrying internal-sdk/ (reference root)
+  fs::path wrapper_zip; // third_party/wrapper-master.zip (empty = discover)
+  fs::path lua_lib_dir; // Lua gameplay dumps (empty = discover)
 };
 
 struct DomainTables {

@@ -45,6 +45,9 @@ add_executable(fenv-codegen
     src/emit_events.cpp
     src/emit_loc.cpp
     src/domain_tables.cpp
+    src/canonical_tables.cpp
+    src/lua_scan.cpp
+    src/wrapper_archive.cpp
     src/emit_domain_ids.cpp
     src/emit_recipes.cpp
     src/emit_talents.cpp
