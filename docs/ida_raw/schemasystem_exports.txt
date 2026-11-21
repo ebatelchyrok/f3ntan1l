@@ -1,0 +1,8 @@
+0x180026680 BinaryProperties_GetValue
+0x180037490 CreateInterface
+0x180026ad0 ExtractModuleMetadata
+0x180039120 GetResourceManifestCount
+0x180039130 GetResourceManifests
+0x180038d10 InstallSchemaBindings
+0x180039b10 TlsCallback_0
+0x180039a6c DllEntryPoint

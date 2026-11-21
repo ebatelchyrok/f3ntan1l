@@ -1,0 +1,1213 @@
+0x18004a790	SSE and SSE2 are required.
+0x18004ae40	resourcefile
+0x18004ae50	CPanoramaImageName
+0x18004ae68	panorama_image
+0x18004ae88	MPropertyCustomFGDType
+0x18004aea0	MIsBoxedIntegerType
+0x18004aeb8	ResourceId_t
+0x18004aec8	CResourceName
+0x18004aed8	CSoundEventName
+0x18004aee8	ResourceBinding_t
+0x18004af00	CResourceNameTyped
+0x18004af28	m_Value
+0x18004af30	CVDataLocalizedToken
+0x18004af48	localization_required
+0x18004af70	CVDataHandle
+0x18004af80	InfoForResourceTypeCResourceManifestInternal
+0x18004afc0	MResourceTypeForInfoType
+0x18004afe0	MGetKV3ClassDefaults
+0x18004aff8	CExampleSchemaVData_Monomorphic
+0x18004b018	CExampleSchemaVData_PolymorphicBase
+0x18004b040	CExampleSchemaVData_PolymorphicDerivedA
+0x18004b068	CExampleSchemaVData_PolymorphicDerivedB
+0x18004b0a0	m_nExample1
+0x18004b0b0	m_nExample2
+0x18004b0d0	m_nBase
+0x18004b0e8	m_nDerivedA
+0x18004b108	m_nDerivedB
+0x18004b118	Double-save to Member '%s'
+0x18004b138	Class data is a '%s', not a table
+
+0x18004b1f0	Stack depth limit hit (%d)
+0x18004b210	Pointers cannot be used as numeric values
+0x18004b240	Unsupported KV3 basic type '%s' (%d)!
+0x18004b268	Cast of %s loses value information (returning %s)
+
+0x18004b2a0	<No schemasystem>
+0x18004b2b8	%s+-- Schema Class: %s
+
+0x18004b2d0	%s| SizeOf: %d
+
+0x18004b2e0	%s| AlignOf: %d
+
+0x18004b2f8	%s| Project: '%s' Binary: '%s'
+
+0x18004b320	false
+0x18004b330	%s| Virtual: %s; Abstract: %s; TrivialConstr: %s; TrivialDestr: %s
+
+0x18004b378	%s| Base Class%s: %d
+
+0x18004b390	%s|  % 2d: %s [Offset: %d]
+
+0x18004b3b0	%s| Fields:
+
+0x18004b3c0	%s|  % 2d: [% 3d] %-12s %s
+
+0x18004b3dc	%s+--
+
+0x18004b3f0	ERROR: Schema registration error - class '%s' is not marked as MGlobalTypeScope or MModuleLocalTypeScope but derives from globally-scoped class '%s'
+
+0x18004b490	ERROR: Schema registration error - class '%s' is not marked as MModuleLocalTypeScope but derives from locally-scoped class '%s'
+
+0x18004b520	ERROR: Schema registration error - class '%s' is marked as MModuleLocalTypeScope in module '%s' but derives from class '%s' in module '%s'
+
+0x18004b5b0	ERROR: Schema registration error - class '%s' is not marked as MModuleLocalTypeScope but contains member '%s' with locally-scoped type '%s'
+
+0x18004b640	ERROR: Schema registration error - class '%s' is marked as MModuleLocalTypeScope in module '%s' but contains member '%s' with a type from module '%s'
+
+0x18004b6e0	ERROR: Schema registration error - class '%s' is not constructible but derives from constructible class base '%s'
+
+0x18004b760	ERROR: Schema registration error - class '%s' is not constructible but derives from constructible class '%s'
+
+0x18004b7d0	ERROR: Schema registration error - class '%s' is constructible but derives from non-constructible class '%s'
+
+0x18004b840	ERROR: Schema registration error - class '%s' is abstract but is tagged with MConstructibleClassBase
+
+0x18004b8b0	ERROR: Schema registration error - class '%s' is constructible but is tagged with MConstructibleClassBase
+
+0x18004b920	%s:%s needs base %s:%s to be registered
+
+0x18004b950	<%s, cat %d>
+0x18004b970	<%s : %u>
+0x18004b9f0	<invalid>
+0x18004ba00	<unknown: %d>
+0x18004ba1c	< %d >
+0x18004ba28	%s Schema Type: %s
+
+0x18004ba40	WARNING: Unknown schema class '%s' referenced.
+
+0x18004ba70	Inconsistent class handle for CSchemaType '%s' vs. '%s' ('%s:%s' vs. '%s:%s')
+
+0x18004bae0	schemalib
+0x18004baf0	CSchemaType
+0x18004bb00	<unknown>
+0x18004bb10	(%d,%d)
+0x18004bb80	invalid
+0x18004bb90	string
+0x18004bb98	binary_blob
+0x18004bba4	array
+0x18004bbac	table
+0x18004bbb8	CKeyValues3Array::EnsureElementCapacity
+0x18004bbe0	%s: element count overflow (%u)
+
+0x18004bc08	CKeyValues3Array::InsertMultipleBefore
+0x18004bc30	%s: invalid insert point %u (current count %u)
+
+0x18004bc60	%s: max element overflow, cur count %u + %u
+
+0x18004bc90	CKeyValues3Table::EnsureMemberCapacity
+0x18004bcb8	%s: member count overflow (%u)
+
+0x18004bce0	KeyValues3: pre-allocated table memory is too small for %u members (%u bytes available, %u bytes needed)
+
+0x18004bd50	KeyValues3: pre-allocated array memory is too small for %u elements (%u bytes available, %u bytes needed)
+
+0x18004bdc0	CKV3Arena::Root
+0x18004bdd0	%s called on a pool arena (no root available)
+
+0x18004be00	CUtlSymbolTableLarge element limit of %u exceeded
+
+0x18004be38	ERROR: CUtlSymbolTableLarge element limit of %u exceeded
+
+0x18004be78	CUtlMemoryBlockAllocator<char,class CMemAllocAllocator>::Alloc
+0x18004beb8	%s: allocation of %u too large, max %u
+
+0x18004bee0	CUtlMemoryBlockAllocator<char,class CMemAllocAllocator>::AddPage
+0x18004bf28	%s: no space for allocation of %u
+
+0x18004bf50	CUtlLeanVectorImpl<class CUtlLeanVectorBase<struct CUtlMemoryBlockAllocator<char,class CMemAllocAllocator>::MemPage_t,int,class CMemAllocAllocator>,struct CUtlMemoryBlockAllocator<char,class CMemAllocAllocator>::MemPage_t,int>::EnsureUnusedCapacity
+0x18004c050	%s allocation count overflow( %llu + %llu > %llu )
+
+0x18004c088	AlignedByteArray not properly aligned
+
+0x18004c7e0	VApplication001
+0x18004c7f0	VEngineCvar007
+0x18004c800	VStringTokenSystem001
+0x18004c818	TestScriptMgr001
+0x18004c830	VProcessUtils002
+0x18004c848	VFileSystem017
+0x18004c858	VAsyncFileSystem2_001
+0x18004c870	ResourceSystem013
+0x18004c888	ResourceManifestRegistry001
+0x18004c8a8	ResourceHandleUtils001
+0x18004c8c0	ResourceCompilerSystem001
+0x18004c8e0	VMaterialSystem2_001
+0x18004c8f8	PostProcessingSystem_001
+0x18004c918	InputSystemVersion001
+0x18004c930	InputStackSystemVersion001
+0x18004c950	RenderDeviceMgr001
+0x18004c968	RenderUtils_001
+0x18004c978	SoundSystem001
+0x18004c988	SoundOpSystemEdit001
+0x18004c9a0	SoundOpSystem001
+0x18004c9b8	SteamAudio001
+0x18004c9c8	VP4003
+0x18004c9d0	Localize_001
+0x18004c9e0	VMediaFoundation001
+0x18004c9f8	VAvi001
+0x18004ca00	VWebm001
+0x18004ca10	VBik001
+0x18004ca18	MeshSystem001
+0x18004ca28	MeshUtils001
+0x18004ca38	RenderDevice003
+0x18004ca48	VRenderDeviceSetupV001
+0x18004ca60	RenderHardwareConfig002
+0x18004ca78	SceneSystem_002
+0x18004ca88	IPulseSystem_001
+0x18004caa0	SceneUtils_001
+0x18004cab0	WorldRendererMgr001
+0x18004cac8	AssetSystem001
+0x18004cad8	AssetSystemTest001
+0x18004caf0	ParticleSystemMgr003
+0x18004cb08	VScriptManager010
+0x18004cb20	PropertyEditorSystem_001
+0x18004cb40	MATCHFRAMEWORK_001
+0x18004cb58	Source2V8System001
+0x18004cb70	PanoramaUIEngine001
+0x18004cb88	PanoramaUIClient001
+0x18004cba0	PanoramaTextServices001
+0x18004cbb8	ToolFramework2_002
+0x18004cbd0	PhysicsBuilderMgr001
+0x18004cbe8	VisBuilder_001
+0x18004cbf8	BakedLODBuilderMgr001
+0x18004cc10	HelpSystem_001
+0x18004cc20	ToolSceneNodeFactory_001
+0x18004cc40	EconItemToolModel_001
+0x18004cc58	SchemaTestExternal_Two_001
+0x18004cc78	SchemaTestExternal_One_001
+0x18004cc98	AnimationSystem_001
+0x18004ccb0	AnimationSystemUtils_001
+0x18004ccd0	HammerMapLoader001
+0x18004cce8	MaterialUtils_001
+0x18004cd00	FontManager_001
+0x18004cd10	TextLayout_001
+0x18004cd20	AssetPreviewSystem_001
+0x18004cd38	AssetBrowserSystem_001
+0x18004cd50	AssetRenameSystem_001
+0x18004cd68	VConComm001
+0x18004cd78	MODEL_PROCESSING_SERVICES_INTERFACE_001
+0x18004cda0	NetworkSystemVersion001
+0x18004cdb8	NetworkMessagesVersion001
+0x18004cdd8	FlattenedSerializersVersion001
+0x18004cdf8	SerializedEntitiesVersion001
+0x18004ce18	DemoUpconverterVersion001
+0x18004ce38	Source2Client002
+0x18004ce50	Source2ClientUI001
+0x18004ce68	Source2ClientPrediction001
+0x18004ce88	Source2Server001
+0x18004cea0	Source2Host001
+0x18004ceb0	Source2ModTools001
+0x18004cec8	Source2GameClients001
+0x18004cee0	Source2GameEntities001
+0x18004cef8	EngineServiceMgr001
+0x18004cf10	HostStateMgr001
+0x18004cf20	NetworkService_001
+0x18004cf38	NetworkClientService_001
+0x18004cf58	NetworkP2PService_001
+0x18004cf70	NetworkServerService_001
+0x18004cf90	ToolService_001
+0x18004cfa0	RenderService_001
+0x18004cfb8	StatsService_001
+0x18004cfd0	VProfService_001
+0x18004cfe8	InputService_001
+0x18004d000	MapListService_001
+0x18004d018	GameUIService_001
+0x18004d030	SoundService_001
+0x18004d048	BenchmarkService001
+0x18004d060	KeyValueCache001
+0x18004d078	ClientServerSharedHandleSystem001
+0x18004d0a0	GameResourceServiceClientV001
+0x18004d0c0	GameResourceServiceServerV001
+0x18004d0e0	Source2EngineToClient001
+0x18004d100	Source2EngineToServer001
+0x18004d120	Source2EngineToServerStringTable001
+0x18004d148	Source2EngineToClientStringTable001
+0x18004d170	VPhysics2_Interface_001
+0x18004d188	ModelDocUtils001
+0x18004d1a0	SmartPropsSystem_001
+0x18004d1b8	AnimGraphEditorUtils001
+0x18004d1d0	EXPORTSYSTEM_INTERFACE_VERSION_001
+0x18004d1f8	ServerToolsInfo_001
+0x18004d210	ClientToolsInfo_001
+0x18004d228	Vrad3_001
+0x18004d238	NavSystem001
+0x18004d248	NavGameTest001
+0x18004d258	LocalServerClientAccess001
+0x18004d278	ClientLocalServerAccess001
+0x18004d2b0	APPSYSTEM: In ConnectInterfaces(), s_nRegistrationCount is %d!
+
+0x18004d2f0	RegisterConCommand: Unknown error registering con command "%s"!
+
+0x18004d338	purecall
+0x18004d348	invalid_parameter
+0x18004d360	range check failure
+0x18004d3f8	<empty member name>
+0x18004d410	Failed to save unsupported class
+0x18004d438	RegisterConVar: Unknown error registering convar "%s"!
+
+0x18004d470	VScript
+0x18004d478	VScriptDbg
+0x18004d498	<no failure reason set>
+0x18004d4b0	unable to register all schema data: %s
+
+0x18004d4e8	resource_manifests
+0x18004d504	group
+0x18004d510	source_file
+0x18004d520	source_line
+0x18004d530	resources
+0x18004d598	device or resource busy
+0x18004d5b0	invalid argument
+0x18004d5c8	no such process
+0x18004d5d8	not enough memory
+0x18004d5f0	operation not permitted
+0x18004d608	resource deadlock would occur
+0x18004d628	resource unavailable try again
+0x18004d660	Unknown exception
+0x18004de10	success
+0x18004de18	address family not supported
+0x18004de38	address in use
+0x18004de48	address not available
+0x18004de60	already connected
+0x18004de78	argument list too long
+0x18004de90	argument out of domain
+0x18004dea8	bad address
+0x18004deb8	bad file descriptor
+0x18004ded0	bad message
+0x18004dee0	broken pipe
+0x18004def0	connection aborted
+0x18004df08	connection already in progress
+0x18004df28	connection refused
+0x18004df40	connection reset
+0x18004df58	cross device link
+0x18004df70	destination address required
+0x18004df90	directory not empty
+0x18004dfa8	executable format error
+0x18004dfc0	file exists
+0x18004dfd0	file too large
+0x18004dfe0	filename too long
+0x18004dff8	function not supported
+0x18004e010	host unreachable
+0x18004e028	identifier removed
+0x18004e040	illegal byte sequence
+0x18004e058	inappropriate io control operation
+0x18004e080	interrupted
+0x18004e090	invalid seek
+0x18004e0a0	io error
+0x18004e0b0	is a directory
+0x18004e0c0	message size
+0x18004e0d0	network down
+0x18004e0e0	network reset
+0x18004e0f0	network unreachable
+0x18004e108	no buffer space
+0x18004e118	no child process
+0x18004e130	no link
+0x18004e138	no lock available
+0x18004e150	no message available
+0x18004e168	no message
+0x18004e178	no protocol option
+0x18004e190	no space on device
+0x18004e1a8	no stream resources
+0x18004e1c0	no such device or address
+0x18004e1e0	no such device
+0x18004e1f0	no such file or directory
+0x18004e210	not a directory
+0x18004e220	not a socket
+0x18004e230	not a stream
+0x18004e240	not connected
+0x18004e250	not supported
+0x18004e260	operation canceled
+0x18004e278	operation in progress
+0x18004e290	operation not supported
+0x18004e2a8	operation would block
+0x18004e2c0	owner dead
+0x18004e2d0	permission denied
+0x18004e2e8	protocol error
+0x18004e2f8	protocol not supported
+0x18004e310	read only file system
+0x18004e328	result out of range
+0x18004e340	state not recoverable
+0x18004e358	stream timeout
+0x18004e368	text file busy
+0x18004e378	timed out
+0x18004e388	too many files open in system
+0x18004e3a8	too many files open
+0x18004e3c0	too many links
+0x18004e3d0	too many symbolic link levels
+0x18004e3f0	value too large
+0x18004e400	wrong protocol type
+0x18004e438	GetCurrentPackageId
+0x18004e450	GetSystemTimePreciseAsFileTime
+0x18004e470	GetTempPath2W
+0x18004e718	bad exception
+0x18004ee40	__based(
+0x18004ee50	__cdecl
+0x18004ee58	__pascal
+0x18004ee68	__stdcall
+0x18004ee78	__thiscall
+0x18004ee88	__fastcall
+0x18004ee98	__vectorcall
+0x18004eea8	__clrcall
+0x18004eeb4	__eabi
+0x18004eec0	__swift_1
+0x18004eed0	__swift_2
+0x18004eee0	__swift_3
+0x18004eef0	__ptr64
+0x18004eef8	__restrict
+0x18004ef08	__unaligned
+0x18004ef18	restrict(
+0x18004ef30	 delete
+0x18004ef50	operator
+0x18004efd0	`vftable'
+0x18004efe0	`vbtable'
+0x18004eff0	`vcall'
+0x18004eff8	`typeof'
+0x18004f008	`local static guard'
+0x18004f020	`string'
+0x18004f030	`vbase destructor'
+0x18004f048	`vector deleting destructor'
+0x18004f068	`default constructor closure'
+0x18004f088	`scalar deleting destructor'
+0x18004f0a8	`vector constructor iterator'
+0x18004f0c8	`vector destructor iterator'
+0x18004f0e8	`vector vbase constructor iterator'
+0x18004f110	`virtual displacement map'
+0x18004f130	`eh vector constructor iterator'
+0x18004f158	`eh vector destructor iterator'
+0x18004f178	`eh vector vbase constructor iterator'
+0x18004f1a0	`copy constructor closure'
+0x18004f1c0	`udt returning'
+0x18004f1d4	`RTTI
+0x18004f1e0	`local vftable'
+0x18004f1f0	`local vftable constructor closure'
+0x18004f214	 new[]
+0x18004f220	 delete[]
+0x18004f230	`omni callsig'
+0x18004f240	`placement delete closure'
+0x18004f260	`placement delete[] closure'
+0x18004f280	`managed vector constructor iterator'
+0x18004f2a8	`managed vector destructor iterator'
+0x18004f2d0	`eh vector copy constructor iterator'
+0x18004f2f8	`eh vector vbase copy constructor iterator'
+0x18004f328	`dynamic initializer for '
+0x18004f348	`dynamic atexit destructor for '
+0x18004f370	`vector copy constructor iterator'
+0x18004f398	`vector vbase copy constructor iterator'
+0x18004f3c8	`managed vector copy constructor iterator'
+0x18004f3f8	`local static thread guard'
+0x18004f418	operator "" 
+0x18004f428	operator co_await
+0x18004f440	operator<=>
+0x18004f450	 Type Descriptor'
+0x18004f468	 Base Class Descriptor at (
+0x18004f488	 Base Class Array'
+0x18004f4a0	 Class Hierarchy Descriptor'
+0x18004f4c0	 Complete Object Locator'
+0x18004f4e0	`anonymous namespace'
+0x18004f640	CorExitProcess
+0x18004fa7c	Sunday
+0x18004fa84	Monday
+0x18004fa90	Tuesday
+0x18004fa98	Wednesday
+0x18004faa8	Thursday
+0x18004fab4	Friday
+0x18004fac0	Saturday
+0x18004fb00	January
+0x18004fb08	February
+0x18004fb14	March
+0x18004fb1c	April
+0x18004fb34	August
+0x18004fb40	September
+0x18004fb50	October
+0x18004fb58	November
+0x18004fb68	December
+0x18004fb80	MM/dd/yy
+0x18004fb90	dddd, MMMM dd, yyyy
+0x18004fba8	HH:mm:ss
+0x1800504a0	AreFileApisANSI
+0x1800504c0	LCMapStringEx
+0x1800504d8	LocaleNameToLCID
+0x1800504f0	AppPolicyGetProcessTerminationMethod
+0x180050907		
+
+0x180050920	 !"#$%&'()*+,-./0123456789:;<=>?@abcdefghijklmnopqrstuvwxyz[\]^_`abcdefghijklmnopqrstuvwxyz{|}~
+0x180050a87		
+
+0x180050aa0	 !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`ABCDEFGHIJKLMNOPQRSTUVWXYZ{|}~
+0x180050b88	log10
+0x18005494f	=imb;D
+0x180054ab9	1<.	/>:
+0x180054afe	/>58d%
+0x180054b36	!>6'Y
+0x180054b47	>jtm}S
+0x180054b9e	)>6{1n
+0x180054baa	r	Vr.>T
+0x180054bbc	+f)>0'
+0x180054c0b	Lj[;>
+0x180054c2e	3>fvw
+0x180054c3c	;H9>&X
+0x180054c62	*StO9>T
+0x180054c8e	.>Tu
+
+0x180054c9d	p>%@
+0x180054cac	n03>Pu
+0x180054d82	K~Je#>!
+0x180054dbb	+M<7>
+0x180054e01	
+"Ic(>\,
+0x180054e5b	bp(=>?g
+0x180054efe	6>J`
+0x180054f05	?>!T
+0x180054f0d	4<>0A
+0x180054f1c	BC?>6t9^	c:>
+0x180054f75	BF>^G
+0x180054f85	K&>.yC
+0x180054f93	 'L>[
+0x180054f9c	.xJ>Hf
+0x180054fa3	y\PD>!
+0x180054fb2	|b=})>
+0x180054fc3	c [1>H'
+0x180055002	uzKs@>
+0x18005501e	3>N;kU
+0x18005504c		kE>fvw
+0x18005508e	A>pP&
+0x180055094	V6E>`"(5
+0x18005510c	0iN>/
+0x18005511c	+h->|
+0x18005512e	@>%>b
+0x1800554bf	?d!Y
+0x18005552f	?:kP<
+0x18005553f	?UUUUUU
+0x1800555c7	?f`Y4
+0x1800555f7	?QY^&
+0x1800557ff	?'u_
+0x180055927	?7zQ6$
+0x180055958	%s
+	Mismatch - %s
+	Module 1 - %s
+	Module 2 - %s
+
+
+0x180055990	schemasystem
+0x1800559a0	*************************************************
+
+0x1800559d8	***!        ENTERING THE DANGER ZONE         !***
+
+0x180055a10	***! Disregarding mismatched schema bindings !***
+
+0x180055a50	ERROR: Schema mismatches reported! Aborting to prevent data corruption.
+
+All errors logged to console. First error (of %d):
+%s
+0x180055ad0	CSchemaSystem::VerifySchemaBindingConsistency
+0x180055b00	C:\buildworker\source2_dota_rel_2019_win64\build\src\schemasystem\schemamismatchreport.cpp
+0x180055b6c	uint8
+0x180055b74	int16
+0x180055b7c	uint16
+0x180055b84	int32
+0x180055b8c	uint32
+0x180055b94	int64
+0x180055b9c	uint64
+0x180055ba8	float32
+0x180055bb0	float64
+0x180055bb8	_class
+0x180055bc0	AABB_t
+0x180055bc8	FourVectors
+0x180055bd8	CResourceString
+0x180055be8	EntityKeyValueData_t
+0x180055c00	m_keyValuesData
+0x180055c10	AnimResourceFrameSegment_t
+0x180055c30	m_container
+0x180055c40	FeEdgeDesc_t
+0x180055c50	nSide
+0x180055c58	FeSimdTri_t
+0x180055c64	nNode
+0x180055c70	FeSimdQuad_t
+0x180055c80	FeSimdRodConstraint_t
+0x180055c98	FeSimdAnimStrayRadius_t
+0x180055cb0	FeSimdSpringIntegrator_t
+0x180055cd0	AnimationResourceData_t
+0x180055ce8	m_frameData
+0x180055cf8	PostProcessingResource_t
+0x180055d18	m_colorCorrectionVolumeData
+0x180055d38	MaterialParamBuffer_t
+0x180055d50	m_value
+0x180055d58	UnknownSchemaType
+0x180055d6c	Struct
+0x180055d80	ExternalReference
+0x180055da0	unsigned char
+0x180055dbc	float
+0x180055dc4	double
+0x180055dd8	Vector2D
+0x180055de4	Vector
+0x180055df0	Vector4D
+0x180055dfc	QAngle
+0x180055e08	Quaternion
+0x180055e18	VMatrix
+0x180055e20	fltx4
+0x180055e28	Color
+0x180055e30	UniqueId_t
+0x180055e48	matrix3x4_t
+0x180055e58	CUtlSymbol
+0x180055e68	CUtlString
+0x180055e78	matrix3x4a_t
+0x180055e88	CUtlBinaryBlock
+0x180055e98	V_uuid_t
+0x180055ea8	OpaqueType
+0x180055eb8	CTransform
+0x180055ec4	Unused
+0x180055ed0	RadianEuler
+0x180055ee0	DegreeEuler
+0x180055ef0	RotationVector
+0x180055f00	UnknownSchemaIndirection
+0x180055f20	Pointer
+0x180055f28	Reference
+0x180055f38	CResourcePointer
+0x180055f50	CResourceArray
+0x180055f60	CUtlVector
+0x180055f70	CUtlReference
+0x180055f80	Ignorable Indirection
+0x180055f98	Opaque Indirection
+0x180055fb0	ERROR: CResourceToKV3 failed to resolve extref  %016llX
+
+0x180055ff0	ERROR: CResourceToKV3 failed to DeduceDerivedTypeFromDisk
+
+0x180056030	Unknown disk indirection type %d for field %s
+
+0x180056060	CResourceToKV3 encountered a non-array char... (%s)
+
+0x180056098	ConvertOldIntrospectedResourceDataToKV3 - Bad arguments!
+
+0x1800560e0	ConvertOldIntrospectedResourceDataToKV3 - No introspection dictionary!
+
+0x180056130	ConvertOldIntrospectedResourceDataToKV3 - Out-of-date source introspection dictionary
+
+0x180056188	ConvertOldIntrospectedResourceDataToKV3 - No root struct
+
+0x1800561c8	%s allocation count overflow( %llu > %llu )
+
+0x1800561f8	%s allocation count overflow
+0x180056220	----------------------------------------------------------------------------------------------------------
+
+0x180056290	Class '%s
+
+0x1800562a4	Field
+0x1800562ac	Class
+0x1800562b4	Offset
+0x1800562c0	OuterOffset
+0x1800562d0	%-10s%-10s %-8s %-40s %-40s %-40s
+
+0x1800562f8	%-10s%-10u %-8u %-40s %-40s %-40s
+0x180056320	VTable?
+0x180056328	Unaccounted
+0x180056338	schema_detailed_class_layout "%s"
+0x180056360	(layout)
+0x180056370	%-10s[ Inline %s ]
+
+0x180056388	global scope
+0x180056398	all-scopes
+0x1800563a8	Listing %d %s schema bindings (%d classes and %d enums)
+
+0x1800563f0	Project
+0x1800563f8	Binary
+0x180056408	%-60s %-25s %-25s %s
+
+0x180056420	%-60s %-25s %-25s 
+0x180056438	Class: %7d bytes, %4d fields, %4d nonderived fields 
+0x180056470	(detailed layout)
+0x180056488	Enum: %3d enumerators 
+0x1800564a0	%-60s 
+0x1800564a8	BAD BINDING
+
+0x1800564b8	(dump)
+0x1800564c0	schema_dump_binding "%s"
+0x1800564e0	Enum '%s' (binary '%s' project '%s')
+
+0x180056508	%d enumerators:
+
+0x180056520	%-40s = 0x%016llX (%lld)
+
+0x180056540	Size: %d bytes (%d unaccounted, of which %d is likely alignment)
+
+0x180056588	 (Abstract)
+0x180056598	Alignment: %d bytes%s
+
+0x1800565b8	Is Polymorphic: %s
+
+0x1800565d0	Has Trivial Constructor: %s
+
+0x1800565f0	Has Trivial Destructor: %s
+
+0x180056610	%d base classe%s:
+
+0x180056624	 - %s
+
+0x180056630	No base classes.
+
+0x180056648	Registered binary: %s (project '%s')
+
+0x180056670	No class or enum found named '%s'
+
+0x180056698	No binding found named '%s'
+
+0x1800566b8	Binding for '%s' is not a class
+
+0x1800566e0	%s schema bindings in %u modules (%s classes, %s enums)
+
+0x180056720	%s bytes in static binding info
+
+0x180056750	%s registrations; %s were redundant; %s were ignored (%s bytes of ignored data)
+
+0x1800567a4	class
+0x1800567c0	%s %s bindings with metadata (out of %s); %s total metadata items; %s unique metadata names
+
+0x180056820	Top %u metadata item counts:
+
+0x180056840	%5s: %s (%.3f%% of all %s bindings)
+
+0x180056868	MFieldVerificationName
+0x180056880	schema_list_bindings <substring> - List registered global-scope schema bindings (classes & enums). If no substring, list them all.
+0x180056908	schema_list_bindings
+0x180056920	schema_all_list_bindings <substring> - List all scopes registered schema bindings (classes & enums). If no substring, list them all.
+0x1800569a8	schema_all_list_bindings
+0x1800569d0	schema_dump_binding <class_or_enum_name> - Print information about the named class or enum.
+0x180056a30	schema_dump_binding
+0x180056a50	schema_detailed_class_layout <class_name> - Print a detailed memory layout of the class (including inline structs).
+0x180056ac8	schema_detailed_class_layout
+0x180056af0	schema_stats - Print a summary of various schemasystem statistics.
+0x180056b38	schema_stats
+0x180056b50	schema_meta_stats [<options>]- Print a summary of schemasystem metadata statistics.
+0x180056ba8	schema_meta_stats
+0x180056bc0	SchemaSystem_001
+0x180056bd8	SchemaSystem
+0x180056be8	Multiple instances of schema system are initialized. %p != %p
+
+0x180056c28	%s:%s
+0x180056c30	%s #%d: '%s'/'%s': '%s' != '%s'
+0x180056c50	%s: '%s' != '%s'
+0x180056c68	Meta tag name
+0x180056c78	Static Metadata Count
+0x180056c90	Class Name
+0x180056ca0	Flag: SCHEMA_CF1_HAS_VIRTUAL_MEMBERS
+0x180056cc8	Flag: SCHEMA_CF1_IS_ABSTRACT
+0x180056ce8	Flag: SCHEMA_CF1_HAS_TRIVIAL_CONSTRUCTOR
+0x180056d18	Flag: SCHEMA_CF1_HAS_TRIVIAL_DESTRUCTOR
+0x180056d40	Flag: SCHEMA_CF1_LIMITED_METADATA
+0x180056d68	Flag: SCHEMA_CF1_MODULE_LOCAL_TYPE_SCOPE
+0x180056d98	Flag: SCHEMA_CF1_GLOBAL_TYPE_SCOPE
+0x180056dc0	Flag: SCHEMA_CF1_CONSTRUCT_ALLOWED
+0x180056de8	Flag: SCHEMA_CF1_CONSTRUCT_DISALLOWED
+0x180056e10	Flag: SCHEMA_CF1_INFO_TAG_MNetworkAssumeNotNetworkable
+0x180056e48	Flag: SCHEMA_CF1_INFO_TAG_MNetworkNoBase
+0x180056e78	Flag: SCHEMA_CF1_INFO_TAG_MIgnoreTypeScopeMetaChecks
+0x180056eb0	Flag: SCHEMA_CF1_INFO_TAG_MDisableDataDescValidation
+0x180056ee8	Flag: SCHEMA_CF1_INFO_TAG_MClassHasEntityLimitedDataDesc
+0x180056f28	Flag: SCHEMA_CF1_INFO_TAG_MClassHasCustomAlignedNewDelete
+0x180056f68	Flag: SCHEMA_CF1_INFO_TAG_MHasKV3TransferPolymorphicClassname
+0x180056fa8	Member Count
+0x180056fb8	Field Name
+0x180056fc8	Field Offset
+0x180056fd8	Class Size
+0x180056fe8	Enum Name
+0x180056ff8	Enumerator Name
+0x180057008	Enumerator Value
+0x180057020	Structure name collision: '%s' and '%s' (%d)
+
+0x180057050	CSchemaSystemTypeScope::InsertNewClassBinding
+0x180057080	C:\buildworker\source2_dota_rel_2019_win64\build\src\schemasystem\schemasystem.cpp
+0x1800570d8	Enum name collision: '%s' and '%s' (%d)
+
+0x180057108	CSchemaSystemTypeScope::InsertNewEnumBinding
+0x180057140	Schema registration error - subclass '%s' registered before base class '%s'
+
+0x180057190	Exiting due to fatal schema validation errors, see log output
+
+0x1800571d0	WARNING: SchemaSystem tried to load schema data for module '%s' but failed to load the module.
+
+0x180057230	InstallSchemaBindings
+0x180057250	WARNING: SchemaSystem tried to load schema data for module '%s' but InstallSchemaBindings returned false.
+
+0x1800572c0	WARNING: SchemaSystem tried to load schema data for module '%s' but failed to locate InstallSchemaBindings.
+
+0x180057330	!GlobalTypes
+0x180057340	%s%c%s
+0x180057348	Invalid
+0x180057350	ERROR: Inconsistent atomic type ID '%d': shared by '%s' and '%s' (check schema_atomic_types.cfg)
+
+0x1800573c0	Inconsistent atomic type ID '%d': shared by '%s' and '%s' (check schema_atomic_types.cfg)
+
+0x180057420	%s[%d]
+0x180057428	bitfield:%d
+0x180057438	%s< %s >
+0x180057448	%s< %s, %zu >
+0x180057458	%s< %s, %s >
+0x180057468	%s< %d >
+0x180057480	Fatal error: class '%s' has whitespace in its registration macro.
+
+0x1800574c8	CSchemaSystemTypeScope::Type_DeclaredClass
+0x180057500	Inconsistent class ID '%d': shared by '%s' and '%s' (hash collision?)
+
+0x180057550	Inconsistent enum ID '%d': shared by '%s' and '%s' (hash collision?)
+
+0x180057598	Mismatched compile/runtime hash '%s' (%d != %d)
+
+0x1800575d0	Failed to register '%s' - inconsistent with '%s' (hash=%d,%d)
+
+0x180057610	<No schema binary for binding>
+0x180057630	%s: %d != %d
+0x180057640	%s #%d: '%s'/'%s': %d != %d
+0x180057660	Promoting unresolved type '%s' to global scope.
+
+0x1800576a0	Type '%s' was unresolved at local scope, but already exists at global scope!
+
+0x1800576f0	PromoteUnresolvedAndGlobalTypes
+0x180057710	CUtlLeanVectorBase<struct UtlRBTreeNode_t<struct CUtlOrderedMapBase<int,class CSchemaType_Bitfield *,class CDefLess<int>,unsigned short>::Node_t,unsigned short>,unsigned short,class CMemAllocAllocator>::EnsureCapacity
+0x1800577f0	CUtlLeanVectorBase<struct UtlRBTreeNode_t<struct CUtlOrderedMapBase<struct TypeAndCountInfo_t,class CSchemaType_FixedArray *,class CDefLess<struct TypeAndCountInfo_t>,unsigned short>::Node_t,unsigned short>,unsigned short,class CMemAllocAllocator>::EnsureCapacity
+0x180057900	CUtlLeanVectorBase<struct UtlRBTreeNode_t<struct CUtlOrderedMapBase<int,class SchemaMetaInfoHandle_t<struct SchemaAtomicTypeInfo_t>,class CDefLess<int>,unsigned short>::Node_t,unsigned short>,unsigned short,class CMemAllocAllocator>::EnsureCapacity
+0x180057a00	CUtlLeanVectorBase<struct UtlRBTreeNode_t<struct CUtlOrderedMapBase<unsigned int,class CSchemaType_DeclaredEnum *,class CDefLess<unsigned int>,unsigned short>::Node_t,unsigned short>,unsigned short,class CMemAllocAllocator>::EnsureCapacity
+0x180057af0	CUtlLeanVectorBase<struct UtlRBTreeNode_t<struct CUtlOrderedMapBase<unsigned int,class CSchemaType_DeclaredClass *,class CDefLess<unsigned int>,unsigned short>::Node_t,unsigned short>,unsigned short,class CMemAllocAllocator>::EnsureCapacity
+0x180057bf0	CUtlLeanVectorBase<struct UtlRBTreeNode_t<struct CUtlOrderedMapBase<struct AtomicTypeInfo_I_t,class CSchemaType_Atomic_I *,class CDefLess<struct AtomicTypeInfo_I_t>,unsigned short>::Node_t,unsigned short>,unsigned short,class CMemAllocAllocator>::EnsureCapacity
+0x180057d00	CUtlLeanVectorBase<struct UtlRBTreeNode_t<struct CUtlOrderedMapBase<struct AtomicTypeInfo_TT_t,class CSchemaType_Atomic_TT *,class CDefLess<struct AtomicTypeInfo_TT_t>,unsigned short>::Node_t,unsigned short>,unsigned short,class CMemAllocAllocator>::EnsureCapacity
+0x180057e10	CUtlLeanVectorBase<struct UtlRBTreeNode_t<struct CUtlOrderedMapBase<struct AtomicTypeInfo_CollectionOfT_t,class CSchemaType_Atomic_CollectionOfT *,class CDefLess<struct AtomicTypeInfo_CollectionOfT_t>,unsigned short>::Node_t,unsigned short>,unsigned short,class CMemAllocAllocator>::EnsureCapacity
+0x180057f40	CUtlLeanVectorBase<struct UtlRBTreeNode_t<struct CUtlOrderedMapBase<struct AtomicTypeInfo_T_t,class CSchemaType_Atomic_T *,class CDefLess<struct AtomicTypeInfo_T_t>,unsigned short>::Node_t,unsigned short>,unsigned short,class CMemAllocAllocator>::EnsureCapacity
+0x180058050	CUtlLeanVectorBase<struct UtlRBTreeNode_t<struct CUtlOrderedMapBase<int,class CSchemaType_Atomic *,class CDefLess<int>,unsigned short>::Node_t,unsigned short>,unsigned short,class CMemAllocAllocator>::EnsureCapacity
+0x180058ba8	Release
+0x180058bb0	schemasystem.dll
+0x180058bc8	stack buffer overrun (/GS failure)
+0x180058c98	InitializeCriticalSectionEx
+0x180058cd8	/src/
+0x180058d70	MAtomicTransfersAsPlainString
+0x180058d90	ThreeState_t
+0x180058da0	HSCRIPT
+0x180058da8	CBufferString
+0x180058db8	CBufferStringN
+0x180058dc8	TRS_FALSE
+0x180058dd8	TRS_TRUE
+0x180058de8	TRS_NONE
+0x180058df8	CLargeVarBitVec
+0x180058e08	CVarBitVec
+0x180058e18	CTypedBitVec
+0x180058e28	CBitVec
+0x180058e30	CBitVecEnum
+0x180058e40	CTypedVarBitVec
+0x180058e50	fieldtype_t
+0x180058e60	FIELD_VOID
+0x180058e70	FIELD_STRING
+0x180058e80	FIELD_FLOAT32
+0x180058e90	FIELD_QUATERNION
+0x180058ea8	FIELD_VECTOR
+0x180058eb8	FIELD_BOOLEAN
+0x180058ec8	FIELD_INT32
+0x180058ed8	FIELD_CHARACTER
+0x180058ee8	FIELD_INT16
+0x180058ef8	FIELD_EMBEDDED
+0x180058f08	FIELD_COLOR32
+0x180058f18	FIELD_CLASSPTR
+0x180058f28	FIELD_CUSTOM
+0x180058f38	FIELD_POSITION_VECTOR
+0x180058f50	FIELD_EHANDLE
+0x180058f60	FIELD_TICK
+0x180058f70	FIELD_TIME
+0x180058f80	FIELD_INPUT
+0x180058f90	FIELD_SOUNDNAME
+0x180058fa0	FIELD_VMATRIX
+0x180058fb0	FIELD_FUNCTION
+0x180058fc0	FIELD_xxxAvail2
+0x180058fd0	FIELD_xxxAvail1
+0x180058fe0	FIELD_UNUSED
+0x180058ff0	FIELD_INTERVAL
+0x180059000	FIELD_INT64
+0x180059010	FIELD_VECTOR2D
+0x180059020	FIELD_RESOURCE
+0x180059030	FIELD_VECTOR4D
+0x180059040	FIELD_CSTRING
+0x180059050	FIELD_TYPEUNKNOWN
+0x180059068	FIELD_VARIANT
+0x180059078	FIELD_HSCRIPT
+0x180059088	FIELD_FLOAT64
+0x180059098	FIELD_UINT64
+0x1800590a8	FIELD_HSCRIPT_NEW_INSTANCE
+0x1800590c8	FIELD_POSITIVEINTEGER_OR_NULL
+0x1800590e8	FIELD_UTLSTRINGTOKEN
+0x180059100	FIELD_UINT32
+0x180059110	FIELD_NETWORK_ORIGIN_CELL_QUANTIZED_VECTOR
+0x180059140	FIELD_QANGLE
+0x180059150	FIELD_HMODEL
+0x180059160	FIELD_HMATERIAL
+0x180059170	FIELD_NETWORK_QUANTIZED_FLOAT
+0x180059190	FIELD_NETWORK_QUANTIZED_VECTOR
+0x1800591b0	FIELD_QANGLE_WORLDSPACE
+0x1800591c8	FIELD_DIRECTION_VECTOR_WORLDSPACE
+0x1800591f0	FIELD_HSCRIPT_LIGHTBINDING
+0x180059210	FIELD_QUATERNION_WORLDSPACE
+0x180059230	FIELD_V8_OBJECT
+0x180059240	FIELD_V8_VALUE
+0x180059250	FIELD_V8_CALLBACK_INFO
+0x180059268	FIELD_V8_ARRAY
+0x180059278	FIELD_NETWORK_ORIGIN_CELL_QUANTIZED_POSITION_VECTOR
+0x1800592b0	FIELD_UTLSTRING
+0x1800592c0	FIELD_HPARTICLESYSTEMDEFINITION
+0x1800592e0	FIELD_HRENDERTEXTURE
+0x1800592f8	FIELD_UINT16
+0x180059308	FIELD_UINT8
+0x180059318	FIELD_CTRANSFORM_WORLDSPACE
+0x180059338	FIELD_CTRANSFORM
+0x180059350	FIELD_MATRIX3X4
+0x180059360	FIELD_HPOSTPROCESSING
+0x180059378	FIELD_CMOTIONTRANSFORM
+0x180059390	FIELD_SHIM
+0x1800593a0	FIELD_ATTACHMENT_HANDLE
+0x1800593b8	FIELD_CMOTIONTRANSFORM_WORLDSPACE
+0x1800593e0	FIELD_CONDITION_ID
+0x1800593f8	FIELD_AMMO_INDEX
+0x180059410	FIELD_MODIFIER_HANDLE
+0x180059428	DEPRECATED_FIELD_AI_SCHEDULE_BITS
+0x180059450	FIELD_ROTATION_VECTOR_WORLDSPACE
+0x180059478	FIELD_ROTATION_VECTOR
+0x180059490	FIELD_SCALE32
+0x1800594a0	FIELD_HVDATA
+0x1800594b0	FIELD_ENGINE_TIME
+0x1800594c8	FIELD_STRING_AND_TOKEN
+0x1800594e0	FIELD_WORLD_GROUP_ID
+0x1800594f8	FIELD_ENGINE_TICK
+0x180059510	FIELD_HNMGRAPHDEFINITION
+0x180059530	FIELD_GLOBALSYMBOL
+0x180059548	FIELD_NETWORK_ORIGIN_CELL_QUANTIZED_VECTORWS
+0x180059578	FIELD_NETWORK_QUANTIZED_VECTORWS
+0x1800595a0	FIELD_TYPECOUNT
+0x18005a0d8	CHandle
+0x18005a0e0	CEntityHandle
+0x18005a0f0	CUtlStringTokenWithStorage
+0x18005a110	VectorWS
+0x18005a120	CSchemaSystemInternalRegistration
+0x18005a148	m_Vector
+0x18005a158	m_Vector2D
+0x18005a168	m_VectorAligned
+0x18005a178	m_VectorWS
+0x18005a188	m_QAngle
+0x18005a198	m_Quaternion
+0x18005a1a8	m_RadianEuler
+0x18005a1b8	m_RotationVector
+0x18005a1d0	m_QuaternionStorage
+0x18005a1e8	m_DegreeEuler
+0x18005a1f8	m_matrix3x4a_t
+0x18005a208	m_matrix3x4_t
+0x18005a218	m_Vector4D
+0x18005a228	m_Color
+0x18005a230	m_pKeyValues
+0x18005a240	m_CTransform
+0x18005a250	m_CUtlString
+0x18005a260	m_CUtlBinaryBlock
+0x18005a278	m_stringToken
+0x18005a288	m_CUtlSymbol
+0x18005a298	m_ResourceTypes
+0x18005a2a8	m_stringTokenWithStorage
+0x18005a2c4	m_KV3
+0x18005a2d0	KeyValues
+0x18005a2e0	KeyValues3
+0x18005a2f0	CKV3MemberNameSet
+0x18005a308	CKV3Arena
+0x18005a318	CSplitScreenSlot
+0x18005a330	WorldGroupId_t
+0x18005a340	CEntityIndex
+0x18005a350	CPlayerSlot
+0x18005a360	SoundGuid_t
+0x18005a370	VectorAligned
+0x18005a380	CMotionTransform
+0x18005a398	QuaternionStorage
+0x18005a3b0	std::optional
+0x18005a3c0	CTransformWS
+0x18005a3d0	std_optional
+0x18005a400	CUtlStringToken
+0x18005a638	std::unique_ptr
+0x18005a648	std::pair
+0x18005a658	std_unique_ptr
+0x18005a668	std::shared_ptr
+0x18005a678	std_pair
+0x18005a688	std_shared_ptr
+0x18005a698	MAtomicTransfersAsMap
+0x18005a6b0	CUtlDict
+0x18005a6d0	CUtlHashtable
+0x18005a6f0	CUtlIncrementalVector
+0x18005a708	CUtlOrderedMap
+0x18005a748	CGlobalSymbol
+0x18005a758	CUtlSymbolLarge
+0x18005a768	CGlobalSymbolCaseSensitive
+0x18005a7b8	CUtlVectorFixedGrowable
+0x18005a7d0	CUtlVectorFixed
+0x18005c0ac	C:\buildworker\source2_dota_rel_2019_win64\build\_build_\schemasystem\_vpc_schemasystem\default\win64\_msvc_\Retail\schemasystem.pdb
+0x18005c154	.text$di
+0x18005c168	.text$mn
+0x18005c17c	.text$mn$00
+0x18005c190	.text$mn$21
+0x18005c1a4	.text$x
+0x18005c1b4	.text$yd
+0x18005c1c8	.idata$5
+0x18005c1dc	.00cfg
+0x18005c1ec	.CRT$XCA
+0x18005c200	.CRT$XCC
+0x18005c214	.CRT$XCU
+0x18005c228	.CRT$XCZ
+0x18005c23c	.CRT$XDA
+0x18005c250	.CRT$XDZ
+0x18005c264	.CRT$XIA
+0x18005c278	.CRT$XIC
+0x18005c28c	.CRT$XIZ
+0x18005c2a0	.CRT$XLA
+0x18005c2b4	.CRT$XLC
+0x18005c2c8	.CRT$XLZ
+0x18005c2dc	.CRT$XPA
+0x18005c2f0	.CRT$XPX
+0x18005c304	.CRT$XPXA
+0x18005c318	.CRT$XPZ
+0x18005c32c	.CRT$XTA
+0x18005c340	.CRT$XTZ
+0x18005c354	.rdata
+0x18005c364	.rdata$00
+0x18005c378	.rdata$T
+0x18005c38c	.rdata$r
+0x18005c3a0	.rdata$voltmd
+0x18005c3b8	.rdata$zzzdbg
+0x18005c3d0	.rtc$IAA
+0x18005c3e4	.rtc$IZZ
+0x18005c3f8	.rtc$TAA
+0x18005c40c	.rtc$TZZ
+0x18005c430	.tls$
+0x18005c440	.tls$ZZZ
+0x18005c454	.xdata
+0x18005c464	.xdata$x
+0x18005c478	.edata
+0x18005c488	.idata$2
+0x18005c49c	.idata$3
+0x18005c4b0	.idata$4
+0x18005c4c4	.idata$6
+0x18005c4d8	.data
+0x18005c4e8	.data$r
+0x18005c4f8	.data$rs
+0x18005c51c	.pdata
+0x18005c52c	.rsrc$01
+0x18005c540	.rsrc$02
+0x1800612d4	schemasystem.dll
+0x1800612e5	BinaryProperties_GetValue
+0x1800612ff	CreateInterface
+0x18006130f	ExtractModuleMetadata
+0x180061325	GetResourceManifestCount
+0x18006133e	GetResourceManifests
+0x180061353	InstallSchemaBindings
+0x1800618ba	GetDesktopWindow
+0x1800618ce	SetDlgItemTextA
+0x1800618e0	DialogBoxParamA
+0x1800618f2	EndDialog
+0x1800618fe	SetWindowPos
+0x18006190e	GetWindowRect
+0x18006191c	USER32.dll
+0x18006192a	Plat_IsInTestMode
+0x18006193e	Plat_IsInDebugSession
+0x180061956	LoggingSystem_IsChannelEnabled
+0x180061978	g_pMemAlloc
+0x180061986	?FreeMemoryBlock@CUtlString@@AEAAXXZ
+0x1800619ae	?Format@CUtlString@@QEAAHPEBDZZ
+0x1800619d0	LoggingSystem_Log
+0x1800619e4	?LoggingSystem_Log@@YA?AW4LoggingResponse_t@@HW4LoggingSeverity_t@@AEBULoggingRareOptions_t@@PEBDZZ
+0x180061a4a	?Printf@CUtlBuffer@@QEAAXPEBDZZ
+0x180061a6c	??0CUtlBuffer@@QEAA@HHW4BufferFlags_t@0@@Z
+0x180061a9a	CommandLine
+0x180061aa8	Plat_ExitProcess
+0x180061abc	Plat_FatalError
+0x180061ace	Warning
+0x180061ade	V_qsort
+0x180061ae8	UtlVectorMemory_FailedAllocation
+0x180061b0c	V_PrettifyNum
+0x180061b1c	?V_stristr_fast@@YAPEBDPEBD0@Z
+0x180061b3e	V_vsnprintf
+0x180061b4c	??YCUtlString@@QEAAAEAV0@PEBD@Z
+0x180061b6e	?Set@CUtlString@@QEAAXPEBD@Z
+0x180061b8e	?LoggingSystem_Log@@YA?AW4LoggingResponse_t@@HW4LoggingSeverity_t@@VColor@@PEBDZZ
+0x180061be2	?LoggingSystem_Log@@YA?AW4LoggingResponse_t@@HW4LoggingSeverity_t@@PEBULoggingMetaData_t@@PEBDZZ
+0x180061c46	CMemAllocSystemInitialize
+0x180061c62	V_stricmp_fast
+0x180061c74	UtlVectorMemory_Alloc
+0x180061c8c	UtlVectorMemory_CalcNewAllocationCount
+0x180061cb6	?Find@CUtlSymbolTable@@QEBA?AVCUtlSymbol@@PEBD@Z
+0x180061cea	?AddString@CUtlSymbolTable@@QEAA?AVCUtlSymbol@@PEBDPEA_N@Z
+0x180061d28	??1CUtlSymbolTable@@QEAA@XZ
+0x180061d46	??0CUtlSymbolTable@@QEAA@HH_N@Z
+0x180061d68	?Purge@CBufferString@@QEAAXH@Z
+0x180061d8a	?AppendFormatV@CBufferString@@QEAAHPEBDPEAD@Z
+0x180061dba	Plat_UnloadModule
+0x180061dce	?ThreadAtomicNotifyOne@@YAXPEBI@Z
+0x180061df2	V_containsWhitespace
+0x180061e0a	?IsEqual_CaseSensitive@CUtlString@@QEBA_NPEBD@Z
+0x180061e3c	Plat_LoadModule
+0x180061e4e	UtlRBTree_FailedInsertDuplicate
+0x180061e70	?ClearDestruct@CUtlMemoryPoolBase@@IEAAXP6AXPEAX@Z@Z
+0x180061ea8	?Free@CUtlMemoryPoolBase@@QEAAXPEAX@Z
+0x180061ed0	?Alloc@CUtlMemoryPoolBase@@QEAAPEAXXZ
+0x180061ef8	??1CUtlMemoryPoolBase@@QEAA@XZ
+0x180061f1a	??0CUtlMemoryPoolBase@@QEAA@HHHW4MemoryPoolGrowType_t@@PEBDW4MemAllocAttribute_t@@@Z
+0x180061f72	LoggingSystem_RegisterLoggingChannel
+0x180061f9a	?Find@CUtlSymbolTable@@QEBA?AVCUtlSymbol@@PEBDH@Z
+0x180061fce	Plat_GetModuleProcAddress
+0x180061fea	?Format@CBufferString@@QEAAHPEBDZZ
+0x180062010	?Insert@CBufferString@@QEAAPEBDHPEBDH_N@Z
+0x18006203c	?AcquireLock@CAtomicMutex@@AEAAXI@Z
+0x180062062	_V_strncpy
+0x180062070	V_IsAbsolutePath
+0x180062084	?FixSlashes@CBufferString@@QEAAPEBDD@Z
+0x1800620ae	?AppendFormat@CBufferString@@QEAAHPEBDZZ
+0x1800620da	GetCPUInformation
+0x1800620ee	V_Int32ToString_Unsafe
+0x180062108	V_UInt64ToString_Unsafe
+0x180062122	V_Int64ToString_Unsafe
+0x18006213c	V_DoubleToString_Unsafe
+0x180062156	V_StringParseError
+0x18006216c	V_StringToInt32
+0x18006217e	_MakeGlobalSymbolCaseSensitive
+0x1800621a0	??HCUtlString@@QEBA?AV0@PEBD@Z
+0x1800621c0	tier0.dll
+0x1800621cc	GetModuleHandleA
+0x1800621e0	GetCurrentThreadId
+0x1800621f6	TlsSetValue
+0x180062204	InitializeCriticalSectionAndSpinCount
+0x18006222c	GetLastError
+0x18006223c	TlsAlloc
+0x180062248	GetProcAddress
+0x18006225a	FreeLibrary
+0x180062268	TlsGetValue
+0x180062276	TlsFree
+0x180062280	LoadLibraryExW
+0x180062292	ReleaseSRWLockExclusive
+0x1800622ac	ReleaseSRWLockShared
+0x1800622c4	AcquireSRWLockExclusive
+0x1800622de	AcquireSRWLockShared
+0x1800622f6	QueryPerformanceCounter
+0x180062310	GetSystemTimeAsFileTime
+0x18006232a	GetModuleHandleW
+0x18006233e	WakeAllConditionVariable
+0x18006235a	SleepConditionVariableSRW
+0x180062376	RtlCaptureContext
+0x18006238a	RtlLookupFunctionEntry
+0x1800623a4	RtlVirtualUnwind
+0x1800623b8	IsDebuggerPresent
+0x1800623cc	UnhandledExceptionFilter
+0x1800623e8	SetUnhandledExceptionFilter
+0x180062406	GetStartupInfoW
+0x180062418	IsProcessorFeaturePresent
+0x180062434	GetCurrentProcessId
+0x18006244a	InitializeSListHead
+0x18006245e	KERNEL32.dll
+0x18006246e	MemAlloc_StrDupFunc
+0x180062484	Plat_NonFatalErrorFunc
+0x18006249e	Plat_RegisterModule
+0x1800624b4	V_qsort_s
+0x1800624c0	GetDefaultMiniDumpTypeFlags
+0x1800624de	InvokeMiniDumpHandler
+0x1800624f6	Plat_GetTime
+0x180062506	EarlyInit_Tier0
+0x180062518	GetThreadLocalStackAllocator
+0x180062538	?TruncateAt@CBufferString@@QEAAPEBDH_N@Z
+0x180062564	?TrimTail@CBufferString@@QEAAPEBDPEBD@Z
+0x18006258e	RtlPcToFileHeader
+0x1800625a2	RaiseException
+0x1800625b4	RtlUnwindEx
+0x1800625c2	InterlockedFlushSList
+0x1800625da	SetLastError
+0x1800625ea	EncodePointer
+0x1800625fa	EnterCriticalSection
+0x180062612	LeaveCriticalSection
+0x18006262a	DeleteCriticalSection
+0x180062642	GetCurrentProcess
+0x180062656	TerminateProcess
+0x18006266a	ExitProcess
+0x180062678	GetModuleHandleExW
+0x18006268e	GetModuleFileNameW
+0x1800626a4	FlsAlloc
+0x1800626b0	FlsGetValue
+0x1800626be	FlsSetValue
+0x1800626cc	FlsFree
+0x1800626d6	LCMapStringW
+0x1800626e6	GetStdHandle
+0x1800626f6	GetFileType
+0x180062704	SetFilePointerEx
+0x180062718	FindClose
+0x180062724	FindFirstFileExW
+0x180062738	FindNextFileW
+0x180062748	IsValidCodePage
+0x18006275a	GetACP
+0x180062764	GetOEMCP
+0x180062770	GetCPInfo
+0x18006277c	GetCommandLineA
+0x18006278e	GetCommandLineW
+0x1800627a0	MultiByteToWideChar
+0x1800627b6	WideCharToMultiByte
+0x1800627cc	GetEnvironmentStringsW
+0x1800627e6	FreeEnvironmentStringsW
+0x180062800	GetProcessHeap
+0x180062812	GetStringTypeW
+0x180062824	FlushFileBuffers
+0x180062838	WriteFile
+0x180062844	GetConsoleOutputCP
+0x18006285a	GetConsoleMode
+0x18006286c	SetStdHandle
+0x18006287c	CloseHandle
+0x18006288a	CreateFileW
+0x180062898	WriteConsoleW
+0x180063cf8	vrman
+0x18006447a	                          
+0x18006455a	abcdefghijklmnopqrstuvwxyz
+0x18006457a	ABCDEFGHIJKLMNOPQRSTUVWXYZ
+0x180064692	                          
+0x180064781	abcdefghijklmnopqrstuvwxyz
+0x1800647a1	ABCDEFGHIJKLMNOPQRSTUVWXYZ
+0x180065810	.?AVexception@std@@
+0x180065838	.?AVbad_exception@std@@
+0x180065860	.?AVCSchemaRegistration_resourcefile@@
+0x180065898	.?AVCExampleSchemaVData_PolymorphicBase@@
+0x1800658d8	.?AVCExampleSchemaVData_PolymorphicDerivedA@@
+0x180065918	.?AVCExampleSchemaVData_PolymorphicDerivedB@@
+0x180065958	.?AVCSchemaRegistration_schemalib@@
+0x180065990	.?AVCPostConnectCallback@@
+0x1800659c0	.?AVCKV3TransferSaveContext@@
+0x1800659f0	.?AVCKV3TransferContextBase@@
+0x180065a20	.?AVIErrorListener@@
+0x180065a48	.?AVCSchemaInstallCallback@@
+0x180065a80	.?AVCModuleMetadataProvider_ResourceManifests@@
+0x180065ac0	.?AVtype_info@@
+0x180065ae0	.?AVISchemaSystemTypeScope@@
+0x180065b10	.?AV?$CTier1AppSystem@VISchemaSystem@@$0A@@@
+0x180065b50	.?AVCSchemaType_Atomic_T@@
+0x180065b80	.?AVISchemaSystem@@
+0x180065ba8	.?AV?$CTier0AppSystem@VISchemaSystem@@$0A@@@
+0x180065be8	.?AVConCommand@@
+0x180065c10	.?AVCSchemaType_Atomic_CollectionOfT@@
+0x180065c48	.?AV?$CTier2AppSystem@VISchemaSystem@@$0A@@@
+0x180065c88	.?AVCSchemaSystemTypeScope@@
+0x180065cb8	.?AVCSchemaType_Atomic_I@@
+0x180065ce8	.?AVCSchemaType_Bitfield@@
+0x180065d18	.?AV?$CBaseAppSystem@VISchemaSystem@@@@
+0x180065d50	.?AVCSchemaType_Builtin@@
+0x180065d80	.?AVCSchemaType@@
+0x180065da8	.?AVCSchemaType_DeclaredEnum@@
+0x180065dd8	.?AVCSchemaType_FixedArray@@
+0x180065e08	.?AVCSchemaType_Atomic_TT@@
+0x180065e38	.?AVConCommandRef@@
+0x180065e60	.?AVCSchemaType_DeclaredClass@@
+0x180065e90	.?AVCSchemaType_Ptr@@
+0x180065ec0	.?AV?$CConCommandMemberAccessor@VCSchemaSystem@@@@
+0x180065f08	.?AVCSchemaSystem@@
+0x180065f30	.?AVIAppSystem@@
+0x180065f58	.?AVICommandCallback@@
+0x180065f80	.?AVCSchemaType_Atomic@@
+0x180065fb0	.?AVICommandCompletionCallback@@
+0x180065fe8	.?AVCBaseVModuleMetadataProvider@@
+0x180066020	.?AVCSchemaRegistration_schemasystem@@
+0x180066058	.?AVCSchemaRegistration@@
