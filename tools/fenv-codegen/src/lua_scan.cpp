@@ -639,6 +639,12 @@ fs::path HomeDirectory() {
 
 } // namespace
 
+bool ExtractLuaTableBody(std::string_view text, std::string_view variable,
+                         std::string_view &body) {
+  body = {};
+  return FindTableBody(text, variable, body);
+}
+
 bool ExtractLuaTableKeys(std::string_view text, std::string_view variable,
                          std::vector<std::string> &keys) {
   keys.clear();

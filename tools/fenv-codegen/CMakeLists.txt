@@ -47,6 +47,8 @@ add_executable(fenv-codegen
     src/domain_tables.cpp
     src/canonical_tables.cpp
     src/lua_scan.cpp
+    src/lua_values.cpp
+    src/lua_fallback.cpp
     src/wrapper_archive.cpp
     src/emit_domain_ids.cpp
     src/emit_recipes.cpp
@@ -57,6 +59,7 @@ add_executable(fenv-codegen
     src/emit_buffs.cpp
     src/emit_heroes.cpp
     src/emit_units_buildings.cpp
+    src/emit_game_database.cpp
     src/class_parity.cpp
     src/hero_parity.cpp
     src/emit_ability_specials.cpp

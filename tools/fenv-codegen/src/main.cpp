@@ -24,6 +24,7 @@
 #include "fentanyl/codegen/emit_ability_specials.hpp"
 #include "fentanyl/codegen/emit_domain.hpp"
 #include "fentanyl/codegen/emit_events.hpp"
+#include "fentanyl/codegen/emit_game_database.hpp"
 #include "fentanyl/codegen/emit_loc.hpp"
 #include "fentanyl/codegen/emit_manifest.hpp"
 #include "fentanyl/codegen/emit_map.hpp"
@@ -273,7 +274,8 @@ void PrintUsage(std::FILE *stream) {
       "                         schema-strings|events|event-payloads|loc|\n"
       "                         domain-ids|recipes|talents|facets|items|\n"
       "                         abilities|buffs|heroes|units-buildings|\n"
-      "                         ability-specials|special-kinds|map write\n"
+      "                         ability-specials|special-kinds|map|"
+      "game-database write\n"
       "                         their registry header into --out-dir; the\n"
       "                         remaining families (schema|netprops|globals|\n"
       "                         interfaces|vdata) are stubs (exit 3)\n"
@@ -870,6 +872,78 @@ int CommandEmitDomain(const Cli &cli, fentanyl::codegen::DomainFamily family) {
   return kExitOk;
 }
 
+int CommandEmitGameDatabase(const Cli &cli) {
+  if (IsUnderSdkInclude(cli.repo_root, cli.out_dir)) {
+    std::fprintf(stderr,
+                 "[%s] ERROR: refusing to write the generated game database "
+                 "under sdk/include (%s); pass --out-dir for a build artifact "
+                 "path\n",
+                 kTool, fentanyl::codegen::PathForLog(cli.out_dir).c_str());
+    return kExitUsage;
+  }
+  fentanyl::codegen::DiagSink diag;
+  PipelineResult pipeline = RunPipeline(cli, diag);
+  diag.PrintTo(stderr, kTool);
+  PrintReportWarnings(pipeline.report);
+  const fentanyl::codegen::VpkSnapshot snapshot =
+      fentanyl::codegen::LoadVpkSnapshot(MakeLoadOptions(cli));
+  fentanyl::codegen::DomainOptions options;
+  options.repo_root = cli.repo_root;
+  options.dump_dir = cli.dump_dir;
+  options.lua_lib_dir = cli.lua_lib;
+  options.wrapper_zip = cli.wrapper_zip;
+  const fentanyl::codegen::DomainTables domain =
+      fentanyl::codegen::BuildDomainTables(pipeline.normalized, &snapshot,
+                                           options);
+  const fs::path lua_dir =
+      fentanyl::codegen::ResolveLuaLibDir(cli.repo_root, cli.lua_lib);
+  const fentanyl::codegen::LuaGameDatabase lua =
+      fentanyl::codegen::LoadLuaGameDatabase(lua_dir);
+  const fentanyl::codegen::GameDatabaseTables tables =
+      fentanyl::codegen::BuildGameDatabaseTables(domain, lua);
+  for (const auto &[key, count] : tables.skips) {
+    if (count != 0) {
+      std::fprintf(stderr, "[%s] game-database-skip: %s=%lld\n", kTool,
+                   key.c_str(), static_cast<long long>(count));
+    }
+  }
+  if (lua.source != "lua") {
+    std::fprintf(stderr,
+                 "[%s] WARN: no Lua gameplay dumps found (--lua-lib / "
+                 "FENTANYL_LUA_LIB_DIR); the game database tables will be "
+                 "empty\n",
+                 kTool);
+  }
+  const auto count_of = [&tables](const char *key) -> long long {
+    const auto it = tables.counts.find(key);
+    return it == tables.counts.end() ? 0 : static_cast<long long>(it->second);
+  };
+  const auto source_of = [&tables](const char *key) -> std::string {
+    const auto it = tables.sources.find(key);
+    return it == tables.sources.end() ? std::string("none") : it->second;
+  };
+  std::fprintf(stdout,
+               "[%s] emit game-database: items=%lld abilities=%lld heroes=%lld "
+               "threats=%lld poppers=%lld vdata=%s scripts=%s lua=%s\n",
+               kTool, count_of("items"), count_of("abilities"),
+               count_of("heroes"), count_of("threats"),
+               count_of("linkens_poppers"), source_of("vdata").c_str(),
+               source_of("scripts").c_str(), source_of("lua").c_str());
+  std::size_t bytes = 0;
+  std::string error;
+  if (!fentanyl::codegen::WriteGameDatabaseArtifact(tables, cli.out_dir, bytes,
+                                                    error)) {
+    std::fprintf(stderr, "[%s] ERROR: %s\n", kTool, error.c_str());
+    return kExitFailure;
+  }
+  std::fprintf(
+      stdout, "[%s] wrote %s (%zu bytes)\n", kTool,
+      fentanyl::codegen::PathForLog(cli.out_dir / "game_database.gen.hpp")
+          .c_str(),
+      bytes);
+  return kExitOk;
+}
+
 int CommandEmitAbilitySpecials(const Cli &cli) {
   if (IsUnderSdkInclude(cli.repo_root, cli.out_dir)) {
     std::fprintf(stderr,
@@ -1079,6 +1153,9 @@ int CommandEmit(const Cli &cli) {
   }
   if (cli.family == "map") {
     return CommandEmitMap(cli);
+  }
+  if (cli.family == "game-database") {
+    return CommandEmitGameDatabase(cli);
   }
   fentanyl::codegen::DomainFamily domain_family =
       fentanyl::codegen::DomainFamily::Ids;
@@ -2400,7 +2477,214 @@ int RunSelfTest(const Cli &cli) {
         "domain: talent row layout matches the reference", error);
   }
 
-  // 15. Lua gameplay metadata + domain parity against the committed headers.
+  // 15. Lua value reader and the game-database emitter (hermetic).
+  {
+    using namespace fentanyl::codegen;
+    // Rich literal: keyed fields, list values, mixed `_array`, comments and
+    // escapes - the reference's `_parse_lua_table_src` semantics.
+    const char *const kLuaText =
+        "-- header comment\n"
+        "ItemData.ITEMS = {\n"
+        "  [\"item_blink\"] = { id = 1, cost = 2250.5, active = true,\n"
+        "    behavior = { \"point\", \"root_disables\" },\n"
+        "    note = \"a\\\"b\", tags = { \"x\", \"y\" } },\n"
+        "  mixed = { 10, 20, name = \"m\" },\n"
+        "}\n";
+    LuaValue items;
+    const bool parsed =
+        ExtractLuaTableValue(kLuaText, "ItemData.ITEMS", items) &&
+        items.IsTable() && items.fields.size() == 2;
+    const LuaValue *blink = parsed ? items.Find("item_blink") : nullptr;
+    const LuaValue *mixed = parsed ? items.Find("mixed") : nullptr;
+    const LuaValue *behavior =
+        blink != nullptr ? blink->Find("behavior") : nullptr;
+    const LuaValue *note = blink != nullptr ? blink->Find("note") : nullptr;
+    const LuaValue *tags = blink != nullptr ? blink->Find("tags") : nullptr;
+    const bool lua_values_ok =
+        parsed && blink != nullptr && blink->IsTable() &&
+        blink->Find("cost") != nullptr &&
+        blink->Find("cost")->FirstNumber() == 2250.5 &&
+        blink->Find("active") != nullptr && blink->Find("active")->Truthy() &&
+        behavior != nullptr && behavior->IsList() &&
+        behavior->StringArray().size() == 2 &&
+        behavior->StringArray()[1] == "root_disables" && note != nullptr &&
+        note->AsString() == "a\"b" && tags != nullptr && tags->IsList() &&
+        tags->StringArray().size() == 2 && mixed != nullptr &&
+        mixed->IsTable() && !mixed->IsList() &&
+        mixed->Positions().size() == 2 &&
+        mixed->Positions()[1].FirstNumber() == 20.0 &&
+        mixed->Find("name") != nullptr &&
+        mixed->Find("name")->AsString() == "m";
+    test.Check(lua_values_ok,
+               "lua values: keyed/list/mixed tables, numbers, escapes");
+    LuaValue number_list;
+    const bool number_ok = ParseLuaValue("{ 5, 7.5, 3 }", number_list) &&
+                           number_list.FirstNumber(-1.0) == 5.0 &&
+                           number_list.MaxNumber(-1.0) == 7.5 &&
+                           LuaValue{}.FirstNumber(4.0) == 4.0 &&
+                           !LuaValue{}.Truthy();
+    test.Check(number_ok, "lua values: _num_first/_num_max/truthiness");
+    LuaValue single;
+    test.Check(ParseLuaValue("\"only\"", single) &&
+                   single.StringArray().size() == 1 &&
+                   single.StringArray()[0] == "only",
+               "lua values: single string behaves like a one-element list");
+
+    // Fixture tables (section 13): ItemId/AbilityId/HeroId/BuffId are known.
+    LuaGameDatabase lua;
+    lua.source = "lua";
+    ParseLuaValue("{ id = 1, cost = 2250, purchasable = false, active = true, "
+                  "behavior = { \"point\", \"root_disables\" }, cooldown = 15, "
+                  "cast_range = 1200 }",
+                  lua.items["item_blink"]);
+    ParseLuaValue("{ range = 1200, enemy_push = 900, self_push = 1100 }",
+                  lua.save_geometry["item_blink"]);
+    lua.save_kinds["item_blink"] = {"displacement_blink"};
+    ParseLuaValue(
+        "{ id = 7, behavior = { \"no_target\" }, active = true, "
+        "cooldown = { 10, 8 }, mana = { 50, 60 }, damage_type = \"magical\", "
+        "values = { damage = { 100, 200 }, radius = 350, "
+        "projectile_speed = 900 } }",
+        lua.abilities["ability_x"]);
+    ParseLuaValue("{ id = 2, primary_attribute = \"str\", "
+                  "attack_type = \"melee\", attack_range = 150, "
+                  "move_speed = 310, str_base = 25, str_gain = 3.2 }",
+                  lua.heroes["npc_dota_hero_axe"]);
+    ParseLuaValue(
+        "{ school = \"magical\", damage_type = \"magical\", delivery = "
+        "\"spell\", targeted = true, primary_harm = \"damage\", "
+        "timing = \"pre_cast\", severity = \"lethal\" }",
+        lua.threat_profiles["modifier_fountain_aura_buff"]);
+    lua.tether_ranges["modifier_fountain_aura_buff"] = 700.0;
+
+    // Minimal domain enums so the builder resolves exactly these four names.
+    DomainTables fixture;
+    fixture.items.enum_name = "ItemId";
+    fixture.abilities.enum_name = "AbilityId";
+    fixture.heroes.enum_name = "HeroId";
+    fixture.buffs.enum_name = "BuffId";
+    const auto add_row = [](DomainEnum &table, std::string_view name,
+                            std::string_view ident) {
+      DomainRow row;
+      row.name = std::string(name);
+      row.ident = std::string(ident);
+      row.hash = Fnv1a32(name);
+      table.rows.push_back(std::move(row));
+    };
+    add_row(fixture.items, "item_blink", "Blink");
+    add_row(fixture.abilities, "ability_x", "AbilityX");
+    add_row(fixture.heroes, "npc_dota_hero_axe", "Axe");
+    add_row(fixture.buffs, "modifier_fountain_aura_buff",
+            "Modifier_FountainAuraBuff");
+    // A modifier that only exists in the reference's FALLBACK_THREATS, used by
+    // the "no Lua dumps" check below.
+    add_row(fixture.buffs, "modifier_skywrath_mage_mystic_flare",
+            "SkywrathMageMysticFlare");
+
+    const GameDatabaseTables game = BuildGameDatabaseTables(fixture, lua);
+    const auto has_member = [](const std::vector<std::string> &members,
+                               std::string_view name) {
+      return std::find(members.begin(), members.end(), name) != members.end();
+    };
+    const bool item_ok =
+        game.items.size() == 1 && game.items[0].ident == "Blink" &&
+        game.items[0].cost == 2250 && game.items[0].numeric_id == 1 &&
+        !game.items[0].purchasable && game.items[0].active &&
+        game.items[0].is_root_disabled && !game.items[0].is_channel &&
+        has_member(game.items[0].save_kinds, "DisplacementBlink") &&
+        has_member(game.items[0].behavior, "Item") &&
+        has_member(game.items[0].behavior, "Point") &&
+        game.items[0].push_distance == 900.0 &&
+        game.items[0].self_push_distance == 1100.0 &&
+        game.items[0].cooldown == 15.0 && game.items[0].cast_range == 1200.0;
+    test.Check(item_ok,
+               "game-database: ItemSpec fields/behavior/save geometry");
+    const bool ability_ok =
+        game.abilities.size() == 1 && game.abilities[0].ident == "AbilityX" &&
+        game.abilities[0].numeric_id == 7 && game.abilities[0].is_active &&
+        !game.abilities[0].is_ultimate && game.abilities[0].max_level == 4 &&
+        game.abilities[0].damage_type == "Magical" &&
+        has_member(game.abilities[0].behavior, "NoTarget") &&
+        game.abilities[0].cooldown == 10.0 &&
+        game.abilities[0].cooldown_max == 10.0 &&
+        game.abilities[0].mana_cost == 60.0 &&
+        game.abilities[0].damage == 200.0 &&
+        game.abilities[0].radius == 350.0 &&
+        game.abilities[0].projectile_speed == 900.0 &&
+        game.abilities[0].is_nuke;
+    test.Check(ability_ok, "game-database: AbilitySpec values/max_level/nuke");
+    const bool hero_ok =
+        game.heroes.size() == 1 && game.heroes[0].ident == "Axe" &&
+        game.heroes[0].primary_attr == "Strength" && game.heroes[0].is_melee &&
+        game.heroes[0].move_speed == 310 &&
+        game.heroes[0].attack_range == 150 &&
+        game.heroes[0].vision_day == 1800 &&
+        game.heroes[0].vision_night == 800 && game.heroes[0].str_base == 25.0 &&
+        game.heroes[0].str_gain == 3.2;
+    test.Check(hero_ok, "game-database: HeroSpec attributes/defaults");
+    const bool threat_ok =
+        game.threats.size() == 1 &&
+        game.threats[0].ident == "Modifier_FountainAuraBuff" &&
+        has_member(game.threats[0].counter_mask, "Invuln") &&
+        has_member(game.threats[0].counter_mask, "MagicImmune") &&
+        has_member(game.threats[0].counter_mask, "MagicBarrier") &&
+        has_member(game.threats[0].counter_mask, "ReflectTarget") &&
+        game.threats[0].timing == "PreCast" &&
+        game.threats[0].delivery == "Spell" &&
+        game.threats[0].damage_type == "Magical" && game.threats[0].is_lethal &&
+        game.threats[0].is_targeted && game.threats[0].lotus_reflectable &&
+        game.threats[0].tether_break_range == 700.0;
+    test.Check(threat_ok, "game-database: ThreatSpec counters/timing/tether");
+    test.Check(game.linkens_poppers.empty(),
+               "game-database: point-target item is not a Linken's popper");
+
+    LuaGameDatabase popper = lua;
+    ParseLuaValue("{ id = 1, cost = 2250, active = true, "
+                  "behavior = { \"unit_target\" }, "
+                  "target_team = { \"enemy\" } }",
+                  popper.items["item_blink"]);
+    const GameDatabaseTables popper_tables =
+        BuildGameDatabaseTables(fixture, popper);
+    test.Check(popper_tables.linkens_poppers.size() == 1 &&
+                   popper_tables.linkens_poppers[0] == "Blink",
+               "game-database: active enemy unit-target item is a popper");
+
+    std::string first_text;
+    std::string second_text;
+    std::string render_error;
+    const bool stable =
+        RenderGameDatabase(game, first_text, render_error) &&
+        RenderGameDatabase(game, second_text, render_error) &&
+        first_text == second_text && !first_text.empty() &&
+        first_text.back() == '\n' &&
+        first_text.find("inline constexpr std::array<ItemSpec, 1> kItems") !=
+            std::string::npos &&
+        first_text.find("constexpr const ItemSpec* FindItem(ItemId id)") !=
+            std::string::npos;
+    test.Check(stable, "game-database: double-render byte-identical",
+               render_error);
+
+    // No Lua dumps: no inventory may be invented, and the skip counter says so.
+    // ThreatData is the one table the reference seeds with embedded fallbacks;
+    // LoadLuaGameDatabase applies them even when no dump directory exists.
+    const LuaGameDatabase no_lua = LoadLuaGameDatabase(fs::path{});
+    const GameDatabaseTables empty = BuildGameDatabaseTables(fixture, no_lua);
+    const auto skip_of = [&empty](const char *key) -> long long {
+      const auto it = empty.skips.find(key);
+      return it == empty.skips.end() ? 0 : static_cast<long long>(it->second);
+    };
+    test.Check(empty.items.empty() && empty.abilities.empty() &&
+                   empty.heroes.empty() && empty.linkens_poppers.empty() &&
+                   skip_of("game_database_lua_missing") == 1 &&
+                   empty.threats.size() == 1 &&
+                   empty.threats[0].ident == "SkywrathMageMysticFlare" &&
+                   empty.threats[0].timing == "PostApply" &&
+                   empty.threats[0].delivery == "Spell",
+               "game-database: missing Lua dumps are counted, never guessed",
+               "fallback threats=" + std::to_string(empty.threats.size()));
+  }
+
+  // 16. Lua gameplay metadata + domain parity against the committed headers.
   {
     using namespace fentanyl::codegen;
     const char *const kLuaFixture =
@@ -2597,6 +2881,76 @@ int RunSelfTest(const Cli &cli) {
         test.Check(ok,
                    "domain: committed-header drift report (counts/hashes/rows)",
                    detail);
+      }
+
+      // Game database: ItemSpec/AbilitySpec/HeroSpec/ThreatSpec rows derive
+      // from the Lua dumps filtered through the domain enums; kLinkensPoppers
+      // comes from the item behavior/team data. Counts must equal the committed
+      // header, and the four struct layouts must match line for line.
+      const fs::path lua_dir = ResolveLuaLibDir(cli.repo_root, cli.lua_lib);
+      const LuaGameDatabase lua_db = LoadLuaGameDatabase(lua_dir);
+      const GameDatabaseTables game_db =
+          BuildGameDatabaseTables(tables, lua_db);
+      const GameDatabaseParity game_parity =
+          CheckCommittedGameDatabaseParity(game_db, committed);
+      std::string game_detail;
+      if (!game_parity.available) {
+        game_detail = game_parity.reason;
+      } else {
+        const auto count_row = [](const char *label, std::size_t emitted,
+                                  std::size_t committed_size) {
+          return std::string(label) + " " + std::to_string(emitted) + "/" +
+                 std::to_string(committed_size);
+        };
+        game_detail = "lua=" + lua_db.source + ", " +
+                      count_row("items", game_parity.emitted_items,
+                                game_parity.committed_items) +
+                      ", " +
+                      count_row("abilities", game_parity.emitted_abilities,
+                                game_parity.committed_abilities) +
+                      ", " +
+                      count_row("heroes", game_parity.emitted_heroes,
+                                game_parity.committed_heroes) +
+                      ", " +
+                      count_row("threats", game_parity.emitted_threats,
+                                game_parity.committed_threats) +
+                      ", " +
+                      count_row("poppers", game_parity.emitted_poppers,
+                                game_parity.committed_poppers) +
+                      ", struct-mismatched-lines " +
+                      std::to_string(game_parity.mismatched_struct_lines);
+        for (std::size_t i = 0; i < game_parity.mismatches.size() && i < 4;
+             ++i) {
+          game_detail += " | " + game_parity.mismatches[i];
+        }
+      }
+      std::fprintf(stdout, "[%s] game-database parity: %s\n", kTool,
+                   game_detail.c_str());
+      if (lua_db.source != "lua" || !game_parity.available) {
+        std::fprintf(stdout,
+                     "[%s] SKIP game-database parity: pass --lua-lib "
+                     "(FENTANYL_LUA_LIB_DIR) with the gameplay dumps\n",
+                     kTool);
+      } else {
+        const bool exact =
+            game_parity.mismatched_struct_lines == 0 &&
+            game_parity.emitted_items == game_parity.committed_items &&
+            game_parity.emitted_abilities == game_parity.committed_abilities &&
+            game_parity.emitted_heroes == game_parity.committed_heroes &&
+            game_parity.emitted_threats == game_parity.committed_threats &&
+            game_parity.emitted_poppers == game_parity.committed_poppers;
+        const bool overlap =
+            game_parity.committed_items == 0 ||
+            (game_parity.emitted_items * 2 >= game_parity.committed_items &&
+             game_parity.emitted_abilities * 2 >=
+                 game_parity.committed_abilities &&
+             game_parity.emitted_heroes * 2 >= game_parity.committed_heroes &&
+             game_parity.emitted_threats * 2 >= game_parity.committed_threats);
+        test.Check(full_inputs ? exact : overlap,
+                   full_inputs
+                       ? "game-database: committed counts + struct parity"
+                       : "game-database: committed count drift report",
+                   game_detail);
       }
 
       // Class artifacts (items/abilities/buffs): counts, kId, base class and

@@ -12,7 +12,7 @@ offset and never invents a C++ type.
 
 ```powershell
 just fenv-codegen-build        # CMake -> tools/fenv-codegen/build/bin/Release
-just fenv-codegen-self-test    # 124 checks, golden bytes + determinism
+just fenv-codegen-self-test    # 140 checks, golden bytes + determinism
 ```
 
 `--self-test` adds one more check when a schema dump with `_all-modules.json`
@@ -35,7 +35,10 @@ parity gates need a VPK/VPK snapshot plus the wrapper snapshot and Lua gameplay
 dumps and print `SKIP` otherwise. The AbilityValues / SpecialKey value-type
 emitters add ten more (Python-`repr` literal vectors, a synthetic AbilityValues
 fixture covering every delta form and skip path, render byte-stability, the
-kind-pin round trip and the committed-header parity gates).
+kind-pin round trip and the committed-header parity gates). The game-database
+emitter adds twelve (Lua value-tree semantics, typed ItemSpec/AbilitySpec/
+HeroSpec/ThreatSpec fixtures, popper selection, fallback-only threats,
+double-render stability and the committed count/struct parity gate).
 
 Direct CMake:
 
@@ -60,10 +63,10 @@ fenv-codegen [options] <action>
                          schema-strings|events|event-payloads|loc|
                          domain-ids|recipes|talents|facets|items|
                          abilities|buffs|heroes|units-buildings|
-                         ability-specials|special-kinds|map write their
-                         registry header into --out-dir; the remaining
-                         families (schema|netprops|globals|interfaces|
-                         vdata) stay stubs (exit 3, write nothing)
+                         ability-specials|special-kinds|map|game-database
+                         write their registry header into --out-dir; the
+                         remaining families (schema|netprops|globals|
+                         interfaces|vdata) stay stubs (exit 3, write nothing)
 
   --repo-root <dir>      default: discovered from cwd (tools/fentanyl_codegen)
   --dump-dir <dir>       default: $FENTANYL_DUMP_DIR or newest
@@ -301,6 +304,58 @@ is `SpecialKey 4407`, `ItemId 788`, `AbilityId 3702`, `HeroId 132`,
 `BuffId 3895`, `UnitClassId 111`, `FacetId 339`, `TalentId 1787`, plus `recipes
 138/138`, `talents 127/127` and `facets 339/339`. With partial inputs the
 check keeps the weaker overlap rule and prints `SKIP` for the exact gate.
+
+## Data-driven game database emitter
+
+`--emit game-database` writes `game_database.gen.hpp` into `--out-dir`
+(default `tools/fenv-codegen/build/out`; `sdk/include` is refused) — the
+data-driven core of `tools/gen_domain_sdk.py:write_game_database_header`:
+
+| content | source |
+| --- | --- |
+| `db::ItemSpec` + `db::kItems` | `ItemData.ITEMS`, `ItemData.SAVE_GEOMETRY`, `ThreatData.SAVE_KIND` |
+| `db::kLinkensPoppers` | active enemy unit-target items, curated priority order |
+| `db::AbilitySpec` + `db::kAbilities` | `AbilityData.ABILITIES` values + `ThreatData` disable hints |
+| `db::HeroSpec` + `db::kHeroes` | `HeroData.HEROES` |
+| `db::ThreatSpec` + `db::kThreats` | `ThreatData.THREAT_PROFILE` / `THREAT_TETHER_RANGE` / `THREATS_ON_SELF` |
+| `FindItem/FindAbility/FindHero/FindThreat`, `ItemCost`, `ItemSaveKinds`, `ItemPushDistance`, `ItemSelfPushDistance`, `ThreatCounterMask`, `TetherBreakRange`, `LinkensPoppers`, `IsNuke/IsDisable/IsSave`, `IsNeutralItem`, `NeutralTier` | reads only the five tables above |
+
+The rich Lua reader lives in `src/lua_values.{hpp,cpp}`: it builds a small
+value tree (`nil|bool|number|string|table`, keyed fields plus the positional
+run of a list literal, mixed tables expose `_array`) exactly like the
+reference `_parse_lua_table_src`, so `_num_first` / `_num_max` and the
+`isinstance(..., list)` checks behave the same. Names whose FNV hash is not in
+`ItemId`/`AbilityId`/`HeroId`/`BuffId` are dropped and counted
+(`game_database_*_enum_missing`); nothing is emitted with an unresolved id.
+`LoadLuaGameDatabase` seeds the reference's `FALLBACK_THREATS` /
+`FALLBACK_TETHER_RANGES` before overlaying the dump (`src/lua_fallback.cpp`) —
+that is what keeps `modifier_skywrath_mage_mystic_flare` in `kThreats` on the
+current build.
+
+Recipes, talents and facets are **not** duplicated here: `--emit recipes`,
+`--emit talents` and `--emit facets` own `kRecipes` / `kHeroTalents` /
+`kHeroFacets`, so the four artifacts compose the reference header without two
+copies drifting. Rows are sorted by FNV id (poppers by priority/cost/id) and
+two runs over the same inputs produce identical bytes.
+
+`--self-test` double-renders the artifact, checks the typed rows against a
+hermetic fixture (item behavior/save kinds/geometry, ability values,
+hero attributes, threat counters, popper selection, fallback-only threats) and,
+with the real inputs, compares the five array counts with
+`sdk/include/dota/generated/game_database.gen.hpp`: on the current build that is
+`items 544/544`, `abilities 1949/1949`, `heroes 128/128`, `threats 260/260`,
+`poppers 36/36` with `0` mismatched struct lines (a full-input parity gate; a
+partial input only prints the drift). On the current data every emitted row is
+byte-identical to its committed counterpart, and the emitted file differs from
+the committed one only by the three tokens that live in the other artifacts.
+
+Documented gaps: the reference also embeds `FALLBACK_ITEMS`, `FALLBACK_HEROES`,
+`FALLBACK_SAVE_KINDS` and `FALLBACK_SAVE_GEOMETRY`; this emitter reads those
+four from the dumps only (the current dumps carry all of them), and
+`AbilitySpec`'s role flags reproduce the reference lookup verbatim
+(`ability_map` is keyed by the lowercased C++ class name, so only
+`is_stun_or_disable`/`is_nuke`/`is_shield`/`is_heal`/`is_mana_restore` value and
+threat-hint paths can set them).
 
 ## Item, ability and buff class emitters
 

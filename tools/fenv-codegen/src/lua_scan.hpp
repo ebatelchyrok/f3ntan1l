@@ -89,6 +89,11 @@ fs::path ResolveLuaLibDir(const fs::path &repo_root,
 bool ExtractLuaTableKeys(std::string_view text, std::string_view variable,
                          std::vector<std::string> &keys);
 
+// `var = { ... }` extraction shared with the rich value reader (lua_values):
+// returns the source slice of the table literal, `{` .. matching `}`.
+bool ExtractLuaTableBody(std::string_view text, std::string_view variable,
+                         std::string_view &body);
+
 } // namespace fentanyl::codegen
 
 #endif // FENTANYL_CODEGEN_LUA_SCAN_HPP
