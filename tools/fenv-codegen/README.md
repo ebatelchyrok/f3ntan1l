@@ -12,7 +12,7 @@ offset and never invents a C++ type.
 
 ```powershell
 just fenv-codegen-build        # CMake -> tools/fenv-codegen/build/bin/Release
-just fenv-codegen-self-test    # 140 checks, golden bytes + determinism
+just fenv-codegen-self-test    # 152 checks, golden bytes + determinism
 ```
 
 `--self-test` adds one more check when a schema dump with `_all-modules.json`
@@ -63,7 +63,8 @@ fenv-codegen [options] <action>
                          schema-strings|events|event-payloads|loc|
                          domain-ids|recipes|talents|facets|items|
                          abilities|buffs|heroes|units-buildings|
-                         ability-specials|special-kinds|map|game-database
+                         ability-specials|special-kinds|map|game-database|
+                         engine-interfaces
                          write their registry header into --out-dir; the
                          remaining families (schema|netprops|globals|
                          interfaces|vdata) stay stubs (exit 3, write nothing)
@@ -603,6 +604,61 @@ committed tables to be zero-sized; it also proves the render is byte-stable.
 The probe comment reports Shannon entropy instead of the reference's zlib
 ratio (the tool has no zlib dependency); the documented conclusion is the
 same.
+
+## Engine interface registry emitter
+
+`--emit engine-interfaces` writes `engine_interfaces.gen.hpp` (registry **v2**)
+into `--out-dir` (default `tools/fenv-codegen/build/out`; `sdk/include` is
+refused). It is not a discovery step: the rows are a hand-verified data table in
+`src/interface_registry.cpp`, each backed by
+`docs/ida_contracts/interfaces_full.md` (vtable reached through the module's
+`CreateInterface` export, class name decoded from RTTI, slot signature read from
+pseudocode plus a call site). No IR, VPK or game process is read, so the artifact
+depends on the seed alone.
+
+| seed row | feature | status |
+| --- | --- | --- |
+| `schemasystem.dll` / `SchemaSystem_001` | `Schema` | `Callable` |
+| `tier0.dll` / `VEngineCvar007` | `Cvars` | `LookupOnly` |
+| `localize.dll` / `Localize_001` | `Localization` | `Callable` |
+| `inputsystem.dll` / `InputSystemVersion001` | `Input` | `Callable` |
+| `particles.dll` / `ParticleSystemMgr003` | `Particles` | `Callable` |
+| `panorama.dll` / `PanoramaUIEngine001` | `Panorama` | `StatusOnly` |
+| `resourcesystem.dll` / `ResourceSystem013` | `Resources` | `StatusOnly` |
+| `navsystem.dll` / `NavSystem001` | `Navigation` | `StatusOnly` |
+
+`InterfaceSpec` carries `id`, `module`, the 4-rung `names` ladder, `module_hash`,
+`name_hash`, `feature`, `status` and `vt_probe`. `id` is
+`FNV-1a 32("<module_stem>_dll::<name>")`, i.e. the `dota::InterfaceId` member
+value; `module_hash` is `FNV(module)` and `name_hash` is `FNV(names[0])` — the
+same two numbers v1 writes as `kModuleHash`/`kVersionHash`, so the v2 artifact
+stays ABI-compatible with the host resolver. The seed stores only strings and
+semantics: the builder derives the three numbers, so a renamed interface cannot
+keep a stale hash.
+
+The ladder is primary-only by design: an unused rung is `nullptr`, never an
+invented `...006`/`...004` fallback. `vt_probe` is true exactly when the status
+is `Callable` or `LookupOnly` (a status-only pointer is not to be called, so it
+is not probed).
+
+The header itself carries the compile-time checks: `name_hash == FNV(names[0])`
+and `module_hash == FNV(module)` per row, primary-only ladders, unique ids
+(`InterfaceIdsAreUnique()`), the descriptor-count pin
+(`kInterfaceSpecCount == kInterfaceDescriptorCount`) and
+`kInterfaceRegistryVersion == 2`. It is standalone (only `<cstddef>` /
+`<cstdint>`), and the engine name strings exist only there — nothing is written
+to `sdk/include`.
+
+`--self-test` adds fourteen checks: the seed builds and matches the committed
+descriptor count (8), every ladder is primary-only with exactly one rung, the
+three hashes recompute from the strings, ids are unique, the pinned
+feature/status/`vt_probe` table holds, the callability split is `4/1/3` with five
+vt probes, the render is byte-stable (double render, LF, one trailing newline),
+the header text carries the v2 contract, four tamper cases are rejected
+(name-hash drift, duplicate id, invented fallback rung, dropped descriptor), and
+— when the committed `sdk/include/dota/generated/{engine_interfaces,domain_ids}
+.gen.hpp` are present — parity requires all 8 ids, module hashes and name hashes
+to equal the v1 artifacts (`matched 8/8`, no missing, no drift).
 
 ## fenv DumpIR notes (format version 1)
 
