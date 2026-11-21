@@ -55,7 +55,10 @@ add_executable(fenv-codegen
     src/emit_items.cpp
     src/emit_abilities.cpp
     src/emit_buffs.cpp
+    src/emit_heroes.cpp
+    src/emit_units_buildings.cpp
     src/class_parity.cpp
+    src/hero_parity.cpp
     src/json_io.cpp
     src/kv.cpp
     src/text_io.cpp

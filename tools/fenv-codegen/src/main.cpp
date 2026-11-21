@@ -265,10 +265,10 @@ void PrintUsage(std::FILE *stream) {
       "  --emit <family>        schema-fields|schema-arrays|schema-blobs|\n"
       "                         schema-strings|events|event-payloads|loc|\n"
       "                         domain-ids|recipes|talents|facets|items|\n"
-      "                         abilities|buffs write their registry header\n"
-      "                         into --out-dir; the remaining families\n"
-      "                         (schema|netprops|globals|interfaces|vdata)\n"
-      "                         are stubs (exit 3)\n"
+      "                         abilities|buffs|heroes|units-buildings write\n"
+      "                         their registry header into --out-dir; the\n"
+      "                         remaining families (schema|netprops|globals|\n"
+      "                         interfaces|vdata) are stubs (exit 3)\n"
       "\n"
       "options:\n"
       "  --repo-root <dir>      repository root (default: discovered from "
@@ -820,6 +820,24 @@ int CommandEmitDomain(const Cli &cli, fentanyl::codegen::DomainFamily family) {
                  kTool, count_of("ability_classes"),
                  count_of("ability_special_rows"), source_of("scripts").c_str(),
                  source_of("wrapper").c_str(), source_of("lua").c_str());
+  } else if (family == fentanyl::codegen::DomainFamily::Heroes) {
+    std::fprintf(
+        stdout,
+        "[%s] emit heroes: classes=%lld getters=%lld rich=%lld "
+        "thin=%lld ult_fallbacks=%lld field_rows=%lld "
+        "shard_abilities=%lld scripts=%s wrapper=%s lua=%s\n",
+        kTool, count_of("hero_classes"), count_of("hero_ability_getters"),
+        count_of("hero_rich"), count_of("hero_thin"),
+        count_of("hero_ult_fallbacks"), count_of("hero_field_rows"),
+        count_of("hero_ability_shard_rows"), source_of("scripts").c_str(),
+        source_of("wrapper").c_str(), source_of("lua").c_str());
+  } else if (family == fentanyl::codegen::DomainFamily::UnitsBuildings) {
+    std::fprintf(stdout,
+                 "[%s] emit units-buildings: classes=%lld units=%lld "
+                 "buildings=%lld field_rows=%lld unit_class=%s\n",
+                 kTool, count_of("unit_structs"), count_of("unit_units"),
+                 count_of("unit_buildings"), count_of("unit_field_rows"),
+                 source_of("unit_class").c_str());
   } else {
     std::fprintf(stdout,
                  "[%s] emit buffs: structs=%lld field_rows=%lld buff=%s "
@@ -1852,7 +1870,8 @@ int RunSelfTest(const Cli &cli) {
     for (const DomainFamily family :
          {DomainFamily::Ids, DomainFamily::Recipes, DomainFamily::Talents,
           DomainFamily::Facets, DomainFamily::Items, DomainFamily::Abilities,
-          DomainFamily::Buffs}) {
+          DomainFamily::Buffs, DomainFamily::Heroes,
+          DomainFamily::UnitsBuildings}) {
       std::string first_text;
       std::string second_text;
       std::string error;
@@ -1864,7 +1883,28 @@ int RunSelfTest(const Cli &cli) {
       }
     }
     test.Check(stable, "domain: double-render byte-identical per family");
-    test.Check(!tables.item_classes.empty() &&
+
+    // Hero shards: umbrella first, then one file per hero class, all stable
+    // and all ending in exactly one LF.
+    {
+      std::vector<DomainArtifactFile> first_files;
+      std::vector<DomainArtifactFile> second_files;
+      std::string error;
+      bool ok =
+          RenderDomainFiles(DomainFamily::Heroes, tables, first_files, error) &&
+          RenderDomainFiles(DomainFamily::Heroes, tables, second_files,
+                            error) &&
+          first_files.size() == tables.hero_classes.size() + 1 &&
+          first_files.size() == second_files.size();
+      for (std::size_t i = 0; ok && i < first_files.size(); ++i) {
+        ok = first_files[i].relative_path == second_files[i].relative_path &&
+             first_files[i].text == second_files[i].text &&
+             !first_files[i].text.empty() && first_files[i].text.back() == '\n';
+      }
+      test.Check(ok, "heroes: umbrella + per-hero shards, byte-identical",
+                 std::to_string(first_files.size()) + " file(s)");
+    }
+    test.Check(!tables.hero_classes.empty() && !tables.item_classes.empty() &&
                    !tables.ability_classes.empty() &&
                    !tables.buff_structs.empty(),
                "domain: fixture class tables are non-empty");
@@ -2431,6 +2471,72 @@ int RunSelfTest(const Cli &cli) {
                        : "domain: class parity drift report "
                          "(classes/ids/bases/rows)",
                    class_detail);
+      }
+
+      // Hero and unit/building classes: class set, ids, hero->ability getter
+      // rows, rich-API rows, unit namespace placement and schema-field rows.
+      const DomainClassParity hero_parity =
+          CheckCommittedHeroParity(tables, committed);
+      const DomainClassParity units_parity =
+          CheckCommittedUnitsBuildingsParity(tables, committed);
+      const auto table_count = [&tables](const char *key) -> long long {
+        const auto it = tables.counts.find(key);
+        return it == tables.counts.end() ? 0
+                                         : static_cast<long long>(it->second);
+      };
+      std::string hero_detail =
+          class_row("heroes", hero_parity) + " getters " +
+          std::to_string(hero_parity.getter_rows) + ", rich-api " +
+          std::to_string(hero_parity.rich_api_rows) + ", " +
+          class_row("units-buildings", units_parity) +
+          ", tables heroes=" + std::to_string(table_count("hero_classes")) +
+          " rich=" + std::to_string(table_count("hero_rich")) +
+          " thin=" + std::to_string(table_count("hero_thin")) +
+          " getters=" + std::to_string(table_count("hero_ability_getters")) +
+          " units=" + std::to_string(table_count("unit_structs")) +
+          " unit-fields=" + std::to_string(table_count("unit_field_rows"));
+      for (const DomainClassParity *p : {&hero_parity, &units_parity}) {
+        for (std::size_t i = 0; i < p->mismatches.size() && i < 4; ++i) {
+          hero_detail += " | " + p->mismatches[i];
+        }
+      }
+      std::fprintf(stdout, "[%s] domain hero/unit parity: %s\n", kTool,
+                   hero_detail.c_str());
+      if (!hero_parity.available || !units_parity.available) {
+        std::fprintf(stdout,
+                     "[%s] SKIP domain hero/unit parity: committed hero or "
+                     "unit headers are not parseable\n",
+                     kTool);
+      } else {
+        const auto rows_exact = [](const DomainClassParity &p) {
+          return p.missing_classes == 0 && p.extra_classes == 0 &&
+                 p.missing_rows == 0 && p.extra_rows == 0 &&
+                 p.id_mismatches == 0 && p.base_mismatches == 0;
+        };
+        const bool counts_exact =
+            hero_parity.matched_classes == hero_parity.committed_classes &&
+            units_parity.matched_classes == units_parity.committed_classes;
+        const bool ok =
+            full_inputs
+                ? rows_exact(hero_parity) && rows_exact(units_parity) &&
+                      units_parity.building_mismatches == 0 && counts_exact &&
+                      table_count("hero_classes") == 132 &&
+                      table_count("hero_rich") == 131 &&
+                      table_count("hero_thin") == 1 &&
+                      table_count("hero_ult_fallbacks") == 5 &&
+                      static_cast<long long>(hero_parity.getter_rows) ==
+                          table_count("hero_ability_getters") &&
+                      table_count("unit_structs") == 111
+                : hero_parity.matched_classes > 0 &&
+                      units_parity.matched_classes > 0 &&
+                      hero_parity.id_mismatches == 0 &&
+                      units_parity.id_mismatches == 0;
+        test.Check(ok,
+                   full_inputs
+                       ? "domain: hero/unit parity (classes/ids/getters/"
+                         "rich-api/fields/namespaces)"
+                       : "domain: hero/unit parity drift report",
+                   hero_detail);
       }
     }
   }

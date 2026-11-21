@@ -60,10 +60,13 @@ enum class DomainFamily : std::uint8_t {
   Items = 4,
   Abilities = 5,
   Buffs = 6,
+  Heroes = 7,
+  UnitsBuildings = 8,
 };
 
 const char *ToString(DomainFamily family) noexcept;
-// `domain-ids` / `recipes` / `talents` / `facets` (--emit spelling).
+// `domain-ids` / `recipes` / `talents` / `facets` / `heroes` /
+// `units-buildings` (--emit spelling).
 const char *DomainFamilyFlag(DomainFamily family) noexcept;
 const char *DomainArtifactName(DomainFamily family) noexcept;
 bool ParseDomainFamily(std::string_view name, DomainFamily &out) noexcept;
@@ -170,6 +173,54 @@ struct DomainBuffStruct {
   bool canonical = false;
 };
 
+// One hero -> ability getter row (`abilities::CLS Method() const noexcept`).
+// `alias` marks the reference's hand-written aliases (Tinker's `March()` /
+// `MarchOfTheMachines()` pair), which return another getter instead of a
+// separate GetAbility<> call.
+struct DomainHeroAbility {
+  std::string cls;    // generated ability class in dota::abilities
+  std::string method; // C++ method name
+  std::string alias;  // non-empty: forward to this sibling getter
+};
+
+// `--emit heroes`: one class of dota::heroes (reference write_hero_headers).
+struct DomainHeroClass {
+  std::string cls;    // C++ class name
+  std::string ident;  // HeroId enumerator (== cls for every generated hero)
+  std::string engine; // npc_dota_hero_* / npc_dota_* engine spelling
+  std::string shard;  // file stem: heroes/<shard>.gen.hpp
+  std::string source; // "hero" | "unit" | "" (thin: no data block)
+  std::vector<std::string> roles;
+  int complexity = 0;
+  std::string ultimate_cls; // empty -> CHero::Ultimate()
+  // Generic path: every getter. Pinned path: the reference's hand-written rows
+  // only, with `extra_abilities` carrying the remaining folder getters.
+  std::vector<DomainHeroAbility> abilities;
+  std::vector<DomainHeroAbility> extra_abilities;
+  bool pinned_getters = false;
+  std::vector<DomainSchemaField> fields; // hero schema-field getters
+  // Reference-only hand-written extra getter (ArcWarden::ActiveClone); not
+  // derivable from gameplay data, rendered verbatim like the reference.
+  bool has_active_clone = false;
+  // Canonical ability classes the reference defines inside this hero shard
+  // (Tinker / ArcWarden), because the generated abilities umbrella excludes
+  // the pinned class renames.
+  std::vector<DomainAbilityClass> canonical_abilities;
+  // (alias, target) rows emitted next to those classes; the reference pins
+  // `TinkerMarchOfTheMachines = TinkerMarch`.
+  std::vector<std::pair<std::string, std::string>> ability_aliases;
+};
+
+// `--emit units-buildings`: one class of dota::units / dota::buildings
+// (reference write_units_buildings_header).
+struct DomainUnitClass {
+  std::string cls;    // C++ class name
+  std::string ident;  // UnitClassId enumerator
+  std::string engine; // schema class stem the fields came from
+  bool is_building = false;
+  std::vector<DomainSchemaField> fields;
+};
+
 struct DomainOptions {
   fs::path repo_root;   // third_party/internal-sdk fallback
   fs::path dump_dir;    // dump tree carrying internal-sdk/ (reference root)
@@ -192,10 +243,21 @@ struct DomainTables {
   std::vector<DomainItemClass> item_classes;
   std::vector<DomainAbilityClass> ability_classes;
   std::vector<DomainBuffStruct> buff_structs;
+  std::vector<DomainHeroClass> hero_classes; // ordered by HeroId identifier
+  std::vector<DomainUnitClass>
+      unit_structs; // ordered by lowercase UnitClassId identifier
   std::size_t recipe_component_slots = 4;     // RecipeSpec::components width
   std::map<std::string, std::string> sources; // vdata|scripts|internal_sdk|none
   std::map<std::string, std::int64_t> counts;
   std::map<std::string, std::int64_t> skips;
+};
+
+// One rendered artifact. Every family except heroes produces exactly one file
+// at the output root; heroes produce `heroes/all_heroes.gen.hpp` plus one
+// `heroes/<stem>.gen.hpp` per class.
+struct DomainArtifactFile {
+  fs::path relative_path;
+  std::string text;
 };
 
 // Resolves every table from one normalized DumpIR plus the raw VPK snapshot
@@ -206,6 +268,13 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
 
 bool RenderDomain(DomainFamily family, const DomainTables &tables,
                   std::string &out, std::string &error);
+
+// Renders every artifact file of a family. Same content as RenderDomain for
+// the single-file families; the heroes family additionally returns its
+// per-hero shards (the umbrella comes first, then the shards by stem).
+bool RenderDomainFiles(DomainFamily family, const DomainTables &tables,
+                       std::vector<DomainArtifactFile> &files,
+                       std::string &error);
 
 bool WriteDomainArtifact(DomainFamily family, const DomainTables &tables,
                          const fs::path &out_dir, std::size_t &bytes_written,
@@ -281,7 +350,10 @@ struct DomainClassParity {
   std::size_t extra_classes = 0;
   std::size_t id_mismatches = 0;
   std::size_t base_mismatches = 0;
-  std::size_t committed_rows = 0; // accessor rows on matched classes
+  std::size_t building_mismatches = 0; // units: class placed in wrong namespace
+  std::size_t getter_rows = 0;         // heroes: hero->ability getter rows
+  std::size_t rich_api_rows = 0;       // heroes: rich-API rows
+  std::size_t committed_rows = 0;      // accessor rows on matched classes
   std::size_t emitted_rows = 0;
   std::size_t matched_rows = 0;
   std::size_t missing_rows = 0;
@@ -295,6 +367,21 @@ DomainClassParity CheckCommittedAbilityParity(const DomainTables &tables,
                                               const fs::path &committed_dir);
 DomainClassParity CheckCommittedBuffParity(const DomainTables &tables,
                                            const fs::path &committed_dir);
+
+// Hero shards: class set, kHeroId, hero->ability getter rows (return class +
+// method) and the rich-API row set (kSpec/Ultimate/Talents/TalentAt/Facets/
+// Facet/Role/Roles/Complexity) inside `namespace dota::heroes` only. Hero
+// schema-field rows are compared through their `schema::FieldId::m_*` ids.
+DomainClassParity CheckCommittedHeroParity(const DomainTables &tables,
+                                           const fs::path &committed_dir);
+
+// units_buildings.gen.hpp: class set, kClassId, namespace placement
+// (dota::units vs dota::buildings) and schema-field row set.
+// `base_mismatches` is reused for the CNPC base and
+// `building_mismatches` for a class placed in the wrong namespace.
+DomainClassParity
+CheckCommittedUnitsBuildingsParity(const DomainTables &tables,
+                                   const fs::path &committed_dir);
 
 // C++ string literal body (quotes/backslashes/control bytes) for facet names.
 std::string EscapeCppString(std::string_view text);

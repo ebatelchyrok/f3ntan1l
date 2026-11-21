@@ -43,6 +43,16 @@ struct LuaAbilityDetail {
   std::vector<std::string> behavior; // string or string-array value
 };
 
+// The reference reads a hero's gameplay spec (role / complexity / abilities)
+// out of HeroData.HEROES; those three fields feed the per-hero rich API
+// (`Role`/`Roles`/`Complexity`/`Ultimate` fallbacks).
+struct LuaHeroDetail {
+  std::string role; // raw comma separated spelling ("Carry,Nuker,...")
+  bool has_complexity = false;
+  int complexity = 0;
+  std::vector<std::string> abilities; // authoritative ability list
+};
+
 struct LuaGameData {
   std::vector<std::string> items;     // sorted unique, item_* only
   std::vector<std::string> abilities; // sorted unique
@@ -50,6 +60,7 @@ struct LuaGameData {
   std::vector<std::string> modifiers; // sorted unique, modifier_* only
   std::map<std::string, LuaAbilityDetail> ability_details; // keyed by name
   std::map<std::string, LuaAbilityDetail> item_details;    // keyed by name
+  std::map<std::string, LuaHeroDetail> hero_details;       // keyed by name
   std::vector<std::string> files; // Lua files actually read
   std::string source = "none";    // lua | fallback | none
 };
@@ -59,6 +70,11 @@ struct LuaGameData {
 // only the fields that were readable.
 std::map<std::string, LuaAbilityDetail>
 ExtractLuaAbilityDetails(std::string_view text, std::string_view variable);
+
+// `HeroData.HEROES` entries with the three fields the reference reads
+// (role / complexity / abilities), keyed by the hero engine spelling.
+std::map<std::string, LuaHeroDetail>
+ExtractLuaHeroDetails(std::string_view text, std::string_view variable);
 
 // Loads every available dump from `lua_lib_dir` (empty = fallback tables only).
 LuaGameData LoadLuaGameData(const fs::path &lua_lib_dir);

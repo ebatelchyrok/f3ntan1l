@@ -1179,6 +1179,88 @@ const std::set<std::string> &ModifierBaseReserved() {
   return kReserved;
 }
 
+// Reference `HERO_BASE_RESERVED`: every CEntity/NPC/CHero method a generated
+// schema-field getter, ability getter or rich-API row must never shadow.
+const std::set<std::string> &HeroBaseReserved() {
+  static const std::set<std::string> kReserved = [] {
+    std::set<std::string> names = SdkTypeNames();
+    static const char *const kRows[] = {
+        "h_", "mod_", "Id", "GetHandle", "HandleRaw", "IsA", "ClassName", "Raw",
+        "Schema", "RawSchema", "VCall", "CallVFunc", "Prop", "Field", "Get",
+        "SetClient", "AsTrait", "Index", "GetIndex", "Name", "GetClassName",
+        "GetUnitName", "Team", "GetTeamNum", "IsSameTeam", "IsAlive",
+        "IsDormant", "Health", "GetHealth", "MaxHealth", "GetMaxHealth", "Pos",
+        "GetAbsOrigin", "Dist2D", "GetOwner", "SetModel", "SetMeshGroupMask",
+        "SetArcanaColorGem", "SetGlow", "GetHeroesInRadius", "ReadSchemaField",
+        "Mana", "GetMana", "MaxMana", "GetMaxMana", "GetManaRegen",
+        "GetHealthRegen", "GetPhysicalArmor", "GetMagicalResistance",
+        "GetStatusResistance", "GetBarrier", "GetModifierProperty",
+        "GetModifierPropertyHighest", "EffectiveHP", "QueryCapabilities",
+        "MoveSpeed", "GetMoveSpeed", "GetAttackRange", "GetHealthBarOffset",
+        "HasState", "IsStunned", "IsSilenced", "IsHexed", "IsInvulnerable",
+        "IsAttackImmune", "IsDebuffImmune", "IsRunning", "IsChannellingAbility",
+        "IsChanneling", "IsDisabled", "IsVisibleToEnemies", "IsIllusion",
+        "IsClone", "BonePos", "Item", "GetItem", "GetItemById",
+        "GetAbilityById", "HasModifierById", "GetModifierById", "HasBuff",
+        "Has", "GetBuff", "GetAbility", "As", "GetItemByIndex", "Ability",
+        "GetAbilityByIndex", "GetAbilityInSlot", "SpellAmplification",
+        "HullRadius", "PredictPos", "AllActions", "Buff", "GetModifier",
+        "HasModifier", "MoveTo", "Attack", "AttackTarget", "HoldPosition",
+        "Stop", "GetCurrentLevel", "GetAbilityPoints", "GetStrengthTotal",
+        "GetAgilityTotal", "GetIntellectTotal", "GetRecentDamage",
+        "OriginalHero", "GetReplicatingOtherHeroModel", "GetFacetID",
+        "PlayerID", "kHeroId",
+        // Rich per-hero API rows: schema/ability getters must never claim
+        // these names; on a collision they are renamed, never the rich API.
+        "Ultimate", "Talents", "TalentAt", "Facets", "Facet", "Role", "Roles",
+        "Complexity"};
+    for (const char *row : kRows) {
+      names.insert(row);
+    }
+    return names;
+  }();
+  return kReserved;
+}
+
+// Reference `UNIT_BASE_RESERVED` (HERO_BASE_RESERVED + kClassId).
+const std::set<std::string> &UnitBaseReserved() {
+  static const std::set<std::string> kReserved = [] {
+    std::set<std::string> names = HeroBaseReserved();
+    names.insert("kClassId");
+    return names;
+  }();
+  return kReserved;
+}
+
+// Reference `BUILDING_KEYS`: stripped schema stems that live in
+// `dota::buildings` instead of `dota::units`.
+bool IsBuildingStem(std::string_view raw) {
+  static const std::set<std::string> kKeys = {
+      "barracks",
+      "filler",
+      "fort",
+      "fountain",
+      "halloffame",
+      "lantern",
+      "lotuspool",
+      "mangotree",
+      "neutralitemstash",
+      "watch_tower",
+      "shop",
+      "healer",
+      "tower",
+      "twin_gate",
+      "underlord_portal",
+      "xp_fountain",
+      "building",
+      "holdouttower",
+      "rotatablebuilding",
+      "aghsfort_watch_tower",
+      "aghsfort_aziyog_underlord_portal",
+      "templar_gate"};
+  return kKeys.find(LowerAscii(std::string(raw))) != kKeys.end();
+}
+
 bool IsReservedMethod(std::string_view name, const std::set<std::string> &set) {
   return set.find(std::string(name)) != set.end() ||
          IsCppKeywordOrMacro(name) || StartsWithDigit(name);
@@ -1258,6 +1340,28 @@ std::string FieldMethodName(std::string_view raw_name,
     candidate = "Field_" + SanitizeIdent(raw_name);
   }
   return PickUniqueMethod(candidate, "Field_", reserved, used, raw_name);
+}
+
+// `hero_ability_method_name`: strip the hero stem prefix, PascalCase the rest.
+// `used` is seeded by the caller with the class name and the rich-API rows.
+std::string HeroAbilityMethodName(std::string_view hero_cls,
+                                  std::string_view hero_snake,
+                                  std::string_view ab_raw,
+                                  std::set<std::string> &used) {
+  std::string s = LowerAscii(std::string(ab_raw));
+  const std::string snake_prefix = LowerAscii(std::string(hero_snake)) + "_";
+  const std::string cls_prefix = LowerAscii(std::string(hero_cls)) + "_";
+  for (const std::string *prefix : {&snake_prefix, &cls_prefix}) {
+    if (s.rfind(*prefix, 0) == 0 && s.size() > prefix->size()) {
+      s = s.substr(prefix->size());
+      break;
+    }
+  }
+  std::string candidate = ToPascal(s);
+  if (candidate.empty()) {
+    candidate = ToPascal(ab_raw);
+  }
+  return PickUniqueMethod(candidate, "Ability_", HeroBaseReserved(), used, s);
 }
 
 // One `DomainSpecialAccessor` per readable SpecialKey (the reference's
@@ -1721,6 +1825,13 @@ struct DiscoveryState {
 
   std::map<std::string, AbilityState> ability_map;         // cpp cls lower
   std::map<std::string, AbilityState> canonical_abilities; // canonical cls
+  // Insertion order of both maps. The reference keeps them as Python dicts and
+  // `build_rich_ability_index` resolves a shared normalized spelling with
+  // `setdefault` (first inserted wins), so the order is part of the contract.
+  // `ability_map` keys are the class stem for `ensure_ability` rows and the raw
+  // spelling for Lua-only rows, exactly like the reference.
+  std::vector<std::string> ability_order;
+  std::vector<std::string> canonical_ability_order;
   std::set<std::string> known_item_names;
   std::set<std::string> known_item_classes; // lower
   std::set<std::string> known_hero_classes; // lower
@@ -1734,6 +1845,22 @@ struct DiscoveryState {
   std::map<std::string, std::vector<std::string>> item_specials;  // lower key
   std::map<std::string, std::uint32_t> item_costs;                // iname lower
   std::map<std::string, std::vector<SchemaFieldDef>> modifier_fields; // norm
+
+  // Class-level metadata (--emit heroes|units-buildings).
+  // Wrapper ability folder -> (engine spelling, generated ability class), in
+  // archive order. The reference keys `hero_abilities` by the TS folder (e.g.
+  // "AncientApparition") so an ability listed under two folders becomes a
+  // getter on both heroes.
+  std::map<std::string, std::vector<std::pair<std::string, std::string>>>
+      hero_abilities;                                             // folder low
+  std::map<std::string, std::vector<SchemaFieldDef>> hero_fields; // cls low
+  struct UnitMeta {
+    std::string cls;
+    std::string engine;
+    bool is_building = false;
+    std::vector<SchemaFieldDef> fields;
+  };
+  std::map<std::string, UnitMeta> unit_meta; // cpp cls lower
 };
 
 const char *LookupCanonicalAbilityClass(std::string_view k_low) {
@@ -1816,6 +1943,9 @@ AbilityState &EnsureAbility(DiscoveryState &state, std::string_view raw_name,
     const auto inserted = state.canonical_abilities.try_emplace(
         canonical_cls, AbilityState{canonical_cls, std::string(enum_ident),
                                     std::string(raw_name)});
+    if (inserted.second) {
+      state.canonical_ability_order.emplace_back(inserted.first->first);
+    }
     return inserted.first->second;
   }
   const std::string raw(raw_name);
@@ -1837,6 +1967,9 @@ AbilityState &EnsureAbility(DiscoveryState &state, std::string_view raw_name,
   }
   const auto inserted =
       state.ability_map.try_emplace(k_low, AbilityState{cpp_cls, ab_enum, raw});
+  if (inserted.second) {
+    state.ability_order.push_back(k_low);
+  }
   return inserted.first->second;
 }
 
@@ -2247,8 +2380,23 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
         continue;
       }
       AbilityState &meta = EnsureAbility(discovery, ability.raw, ident);
-      if (!ability.folder.empty() && meta.group.empty()) {
-        meta.group = ability.folder;
+      if (!ability.folder.empty()) {
+        if (meta.group.empty()) {
+          meta.group = ability.folder;
+        }
+        // The reference keys `hero_abilities` by the TS folder of every file,
+        // so an ability that appears under two hero folders becomes a getter
+        // on both heroes even though `meta.hero_folder` keeps the first.
+        std::vector<std::pair<std::string, std::string>> &members =
+            discovery.hero_abilities[LowerAscii(ability.folder)];
+        const bool duplicate = std::any_of(
+            members.begin(), members.end(),
+            [&meta](const std::pair<std::string, std::string> &row) {
+              return row.second == meta.cpp_cls;
+            });
+        if (!duplicate) {
+          members.emplace_back(meta.raw_name, meta.cpp_cls);
+        }
       }
       meta.is_nuke = meta.is_nuke || ability.is_nuke;
       meta.is_disable = meta.is_disable || ability.is_disable;
@@ -2343,6 +2491,58 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
         if (!fields.empty()) {
           MergeFields(discovery.modifier_fields[NormalizeModifier(modifier)],
                       fields);
+        }
+      }
+    }
+    // Hero schema fields: only the `structs` tiers carry FIELD rows; the class
+    // set itself was registered above (wrapper/Lua/schema headers).
+    if (root.filename().string() == "structs") {
+      for (const char *prefix : {"C_DOTA_Unit_Hero_", "CDOTA_Unit_Hero_"}) {
+        for (const std::string &stem : SortedHeaderStems(root, prefix, false)) {
+          const std::string raw =
+              strip_any(stem, {"C_DOTA_Unit_Hero_", "CDOTA_Unit_Hero_"});
+          const std::string cls = SanitizeIdent(ToPascal(raw));
+          if (cls.empty()) {
+            continue;
+          }
+          const std::vector<SchemaFieldDef> fields =
+              ParseSchemaFieldsFile(root / (stem + ".hpp"), tables.skips);
+          if (!fields.empty()) {
+            MergeFields(discovery.hero_fields[LowerAscii(cls)], fields);
+          }
+        }
+      }
+    }
+    // Non-hero unit/building classes: reference `unit_by_key` keeps the first
+    // stem per C++ class, merges fields from every `structs` tier and decides
+    // the namespace from the stripped stem.
+    for (const char *prefix :
+         {"C_DOTA_BaseNPC_", "CDOTA_BaseNPC_", "C_DOTA_Unit_", "CDOTA_Unit_",
+          "C_DOTA_NPC_", "CDOTA_NPC_"}) {
+      for (const std::string &stem : SortedHeaderStems(root, prefix, true)) {
+        const std::string raw = strip_any(
+            stem, {"C_DOTA_BaseNPC_", "CDOTA_BaseNPC_", "C_DOTA_Unit_",
+                   "CDOTA_Unit_", "C_DOTA_NPC_", "CDOTA_NPC_"});
+        if (raw.empty()) {
+          continue;
+        }
+        const std::string cls = SanitizeIdent(ToPascal(raw));
+        if (cls.empty()) {
+          continue;
+        }
+        const std::string key = LowerAscii(cls);
+        auto inserted = discovery.unit_meta.try_emplace(key);
+        if (inserted.second) {
+          inserted.first->second.cls = cls;
+          inserted.first->second.engine = stem;
+          inserted.first->second.is_building = IsBuildingStem(raw);
+        }
+        if (root.filename().string() == "structs") {
+          const std::vector<SchemaFieldDef> fields =
+              ParseSchemaFieldsFile(root / (stem + ".hpp"), tables.skips);
+          if (!fields.empty()) {
+            MergeFields(inserted.first->second.fields, fields);
+          }
         }
       }
     }
@@ -2498,6 +2698,9 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
         const auto inserted = discovery.canonical_abilities.try_emplace(
             mapping.cls,
             AbilityState{mapping.cls, canonical.ident, canonical.raw});
+        if (inserted.second) {
+          discovery.canonical_ability_order.push_back(mapping.cls);
+        }
         ab_by_norm.emplace(normalized, &inserted.first->second);
         ab_by_norm.emplace(LowerAscii(mapping.cls), &inserted.first->second);
         break;
@@ -2734,7 +2937,11 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
         meta.enum_ident = ident;
         meta.raw_name = aname;
         meta.behaviors.insert(flags.begin(), flags.end());
-        discovery.ability_map.emplace(k_low, std::move(meta));
+        const auto inserted =
+            discovery.ability_map.emplace(k_low, std::move(meta));
+        if (inserted.second) {
+          discovery.ability_order.push_back(k_low);
+        }
       }
     }
   }
@@ -2798,8 +3005,12 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
     }
   }
   for (auto &[key, meta] : discovery.canonical_abilities) {
-    (void)key;
     meta.base_cls = ClassifyAbilityBase(meta.behaviors, false);
+    // Reference pin: Keen Teleport is point-or-unit even though its VPK
+    // behavior mask does not classify as such.
+    if (key == "TinkerKeenTeleport") {
+      meta.base_cls = "CTargetedPointOrUnitAbility";
+    }
     if (meta.behaviors.find("DOTA_ABILITY_BEHAVIOR_CHANNELLED") !=
         meta.behaviors.end()) {
       meta.is_channel = true;
@@ -3587,7 +3798,415 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
         }
         append_buff(meta.cls, meta.raw, ident, meta.fields);
       }
+      // Reference `augment_discovery_from_lua`: a Lua threat/tether modifier
+      // whose class ident collided with an existing BuffId gets a `_2`-style
+      // unique ident (already in `extra_buffs`) and its own empty struct.
+      for (const auto &[enum_ident, raw] : discovery.extra_buffs) {
+        const std::string cls = SanitizeIdent(enum_ident);
+        if (cls.empty() ||
+            seen_classes.find(LowerAscii(cls)) != seen_classes.end()) {
+          continue;
+        }
+        const std::string *ident = enum_ident_for(tables.buffs, Fnv1a32(raw));
+        if (ident == nullptr) {
+          tables.skips["buff_struct_ident_missing"] += 1;
+          continue;
+        }
+        append_buff(cls, raw, ident, {});
+      }
     }
+  }
+
+  // ---- Hero classes (--emit heroes) --------------------------------------
+  {
+    // Reference `build_rich_ability_index`: normalized ability spelling (and
+    // lowercase class stem) -> generated ability class, canonical rename
+    // applied. `setdefault` semantics: the first registration wins.
+    std::map<std::string, std::string> ability_by_norm;
+    const auto register_ability = [&ability_by_norm](const AbilityState &meta) {
+      const char *canonical =
+          LookupCanonicalAbilityClass(LowerAscii(meta.cpp_cls));
+      const std::string ret =
+          canonical == nullptr ? meta.cpp_cls : std::string(canonical);
+      ability_by_norm.emplace(NormalizeAlnum(meta.raw_name), ret);
+      ability_by_norm.emplace(LowerAscii(meta.cpp_cls), ret);
+    };
+    for (const std::string &key : discovery.ability_order) {
+      const auto it = discovery.ability_map.find(key);
+      if (it != discovery.ability_map.end()) {
+        register_ability(it->second);
+      }
+    }
+    for (const std::string &key : discovery.canonical_ability_order) {
+      const auto it = discovery.canonical_abilities.find(key);
+      if (it != discovery.canonical_abilities.end()) {
+        register_ability(it->second);
+      }
+    }
+    const auto ability_class = [&ability_by_norm](std::string_view raw) {
+      const auto it = ability_by_norm.find(NormalizeAlnum(raw));
+      return it == ability_by_norm.end() ? std::string() : it->second;
+    };
+    const auto is_ultimate_ability = [&lua](std::string_view ability) {
+      const auto it = lua.ability_details.find(std::string(ability));
+      return it != lua.ability_details.end() && it->second.type == "ultimate";
+    };
+    const auto enum_ident_for = [](const DomainEnum &e,
+                                   std::uint32_t hash) -> const std::string * {
+      for (const DomainRow &enum_row : e.rows) {
+        if (enum_row.hash == hash) {
+          return &enum_row.ident;
+        }
+      }
+      return nullptr;
+    };
+
+    // The reference hard-codes the Tinker / ArcWarden getter rows (short names
+    // and the `March()`/`MarchOfTheMachines()` alias cannot be derived from
+    // gameplay data), plus the ability raw names those rows already cover.
+    struct HeroGetterPin {
+      const char *hero;
+      const char *cls;
+      const char *method;
+      const char *alias; // non-empty: forward to a sibling getter
+    };
+    static constexpr HeroGetterPin kPinnedGetters[] = {
+        {"Tinker", "TinkerLaser", "Laser", ""},
+        {"Tinker", "TinkerMarch", "March", ""},
+        {"Tinker", "TinkerMarch", "MarchOfTheMachines", "March"},
+        {"Tinker", "TinkerRearm", "Rearm", ""},
+        {"Tinker", "TinkerKeenTeleport", "KeenConveyance", ""},
+        {"ArcWarden", "ArcWardenFlux", "Flux", ""},
+        {"ArcWarden", "ArcWardenMagneticField", "MagneticField", ""},
+        {"ArcWarden", "ArcWardenSparkWraith", "SparkWraith", ""},
+        {"ArcWarden", "ArcWardenTempestDouble", "TempestDouble", ""},
+    };
+    struct HeroSkipPin {
+      const char *hero;
+      const char *raw;
+    };
+    static constexpr HeroSkipPin kPinnedSkips[] = {
+        {"Tinker", "tinker_laser"},
+        {"Tinker", "tinker_march_of_the_machines"},
+        {"Tinker", "tinker_rearm"},
+        {"Tinker", "tinker_keen_teleport"},
+        {"ArcWarden", "arc_warden_flux"},
+        {"ArcWarden", "arc_warden_magnetic_field"},
+        {"ArcWarden", "arc_warden_spark_wraith"},
+        {"ArcWarden", "arc_warden_tempest_double"},
+    };
+
+    // Reference `resolve_hero_data_block`: hero block, then unit block with the
+    // same engine name, then the synthetic `hero_` infix dropped.
+    const auto resolve_block =
+        [&scripts](const std::string &engine,
+                   std::string &source) -> const KvBlock * {
+      if (!engine.empty()) {
+        const auto hero = scripts.heroes.find(engine);
+        if (hero != scripts.heroes.end()) {
+          source = "hero";
+          return hero->second;
+        }
+        const auto unit = scripts.units.find(engine);
+        if (unit != scripts.units.end()) {
+          source = "unit";
+          return unit->second;
+        }
+        if (engine.rfind("npc_dota_hero_", 0) == 0) {
+          const auto infix =
+              scripts.units.find("npc_dota_" + engine.substr(14));
+          if (infix != scripts.units.end()) {
+            source = "unit";
+            return infix->second;
+          }
+        }
+      }
+      source.clear();
+      return nullptr;
+    };
+
+    const auto push_role = [](std::vector<std::string> &roles,
+                              std::string_view raw) -> bool {
+      bool truncated = false;
+      std::size_t begin = 0;
+      while (begin <= raw.size()) {
+        const std::size_t comma = raw.find(',', begin);
+        std::string_view part = raw.substr(
+            begin, comma == std::string_view::npos ? std::string_view::npos
+                                                   : comma - begin);
+        while (!part.empty() && (part.front() == ' ' || part.front() == '\t')) {
+          part.remove_prefix(1);
+        }
+        while (!part.empty() && (part.back() == ' ' || part.back() == '\t' ||
+                                 part.back() == '\r')) {
+          part.remove_suffix(1);
+        }
+        if (!part.empty()) {
+          if (roles.size() >= 8) {
+            truncated = true; // reference warns and stops at 8 roles
+            break;
+          }
+          if (std::find(roles.begin(), roles.end(), std::string(part)) ==
+              roles.end()) {
+            roles.emplace_back(part);
+          }
+        }
+        if (comma == std::string_view::npos) {
+          break;
+        }
+        begin = comma + 1;
+      }
+      return truncated;
+    };
+
+    for (const DomainRow &row : tables.heroes.rows) {
+      DomainHeroClass hero;
+      hero.cls = row.ident;
+      hero.ident = row.ident;
+      hero.engine = row.name;
+      std::string block_source;
+      const KvBlock *block = resolve_block(hero.engine, block_source);
+      hero.source = block_source;
+
+      // Role / Complexity: VPK block first, Lua gameplay spec as the fallback.
+      const auto hero_detail = lua.hero_details.find(hero.engine);
+      const bool have_lua_detail = hero_detail != lua.hero_details.end();
+      if (block != nullptr) {
+        if (const std::string *role = block->FindScalar("Role")) {
+          if (push_role(hero.roles, *role)) {
+            tables.skips["hero_roles_truncated"] += 1;
+          }
+        }
+        if (const std::string *complexity = block->FindScalar("Complexity")) {
+          hero.complexity = static_cast<int>(ParseInt(*complexity).value_or(0));
+        }
+      }
+      if (hero.roles.empty() && have_lua_detail) {
+        push_role(hero.roles, hero_detail->second.role);
+      }
+      if (hero.complexity == 0 && have_lua_detail &&
+          hero_detail->second.has_complexity) {
+        hero.complexity = hero_detail->second.complexity;
+      }
+
+      // Ultimate: slot 6 wins, else the lowest ultimate-marked slot; the Lua
+      // hero spec's authoritative ability list is the last resort.
+      std::vector<std::pair<int, std::string>> ultimate_slots;
+      if (block != nullptr) {
+        for (int slot = 1; slot <= 8; ++slot) {
+          const std::string *ability =
+              block->FindScalar("Ability" + std::to_string(slot));
+          if (ability == nullptr || ability->empty() ||
+              *ability == "generic_hidden") {
+            continue;
+          }
+          if (is_ultimate_ability(*ability)) {
+            ultimate_slots.emplace_back(slot, *ability);
+          }
+        }
+      }
+      std::string ultimate_raw;
+      if (!ultimate_slots.empty()) {
+        ultimate_raw = ultimate_slots.front().second;
+        for (const auto &[slot, ability] : ultimate_slots) {
+          if (slot == 6) {
+            ultimate_raw = ability;
+            break;
+          }
+        }
+      } else if (have_lua_detail) {
+        for (const std::string &ability : hero_detail->second.abilities) {
+          if (is_ultimate_ability(ability)) {
+            ultimate_raw = ability;
+            break;
+          }
+        }
+      }
+      if (!ultimate_raw.empty()) {
+        hero.ultimate_cls = ability_class(ultimate_raw);
+      }
+      if (!ultimate_raw.empty() && hero.ultimate_cls.empty()) {
+        tables.skips["hero_ultimate_class_missing"] += 1;
+      }
+      if (ultimate_raw.empty()) {
+        tables.skips["hero_ultimate_unresolved"] += 1;
+      }
+
+      // Getter names are reserved first (fields/extras are renamed instead).
+      std::set<std::string> used = {
+          hero.cls, "Ultimate", "Talents", "TalentAt",   "Facets",
+          "Facet",  "Role",     "Roles",   "Complexity", "kSpec"};
+      const bool pinned = std::any_of(
+          std::begin(kPinnedGetters), std::end(kPinnedGetters),
+          [&hero](const HeroGetterPin &pin) { return hero.cls == pin.hero; });
+      hero.pinned_getters = pinned;
+      if (hero.cls == "ArcWarden") {
+        used.insert("ActiveClone");
+        hero.has_active_clone = true;
+      }
+      if (pinned) {
+        for (const HeroGetterPin &pin : kPinnedGetters) {
+          if (hero.cls != pin.hero) {
+            continue;
+          }
+          used.insert(pin.method);
+          hero.abilities.push_back({pin.cls, pin.method, pin.alias});
+        }
+      }
+
+      // Hero schema-field getters.
+      const auto hero_fields = discovery.hero_fields.find(LowerAscii(hero.cls));
+      if (hero_fields != discovery.hero_fields.end()) {
+        for (const SchemaFieldDef &field : hero_fields->second) {
+          DomainSchemaField getter;
+          getter.raw_name = field.raw_name;
+          getter.cpp_type = field.cpp_type;
+          getter.method =
+              FieldMethodName(field.raw_name, HeroBaseReserved(), used);
+          hero.fields.push_back(std::move(getter));
+        }
+      }
+
+      // Hero -> ability getters from the wrapper ability folder (skipping the
+      // raw names the pinned rows already cover), sorted by engine spelling.
+      const auto members = discovery.hero_abilities.find(LowerAscii(hero.cls));
+      if (members != discovery.hero_abilities.end()) {
+        std::vector<std::pair<std::string, std::string>> sorted =
+            members->second;
+        std::sort(sorted.begin(), sorted.end(),
+                  [](const auto &lhs, const auto &rhs) {
+                    return lhs.first < rhs.first;
+                  });
+        const std::string hero_snake =
+            hero.engine.rfind("npc_dota_hero_", 0) == 0 ? hero.engine.substr(14)
+                                                        : ToSnake(hero.cls);
+        for (const auto &[raw, cls] : sorted) {
+          if (pinned &&
+              std::any_of(std::begin(kPinnedSkips), std::end(kPinnedSkips),
+                          [&hero, &raw](const HeroSkipPin &skip) {
+                            return hero.cls == skip.hero && raw == skip.raw;
+                          })) {
+            continue;
+          }
+          std::vector<DomainHeroAbility> &target =
+              pinned ? hero.extra_abilities : hero.abilities;
+          target.push_back(
+              {cls, HeroAbilityMethodName(hero.cls, hero_snake, raw, used),
+               ""});
+        }
+      }
+
+      // Canonical ability classes the reference defines inside the hero shard
+      // (their per-hero headers own the pinned class names).
+      {
+        std::set<std::string> seen_classes;
+        const auto collect = [&](const std::vector<DomainHeroAbility> &rows) {
+          for (const DomainHeroAbility &getter : rows) {
+            if (!seen_classes.insert(getter.cls).second) {
+              continue;
+            }
+            const auto meta = discovery.canonical_abilities.find(getter.cls);
+            if (meta == discovery.canonical_abilities.end()) {
+              continue;
+            }
+            DomainAbilityClass ability;
+            ability.cls = meta->second.cpp_cls;
+            ability.raw = meta->second.raw_name;
+            ability.base = meta->second.base_cls;
+            const std::string *ident = enum_ident_for(
+                tables.abilities, Fnv1a32(meta->second.raw_name));
+            if (ident == nullptr) {
+              tables.skips["hero_ability_ident_missing"] += 1;
+              continue;
+            }
+            ability.ident = *ident;
+            std::set<std::string> ability_used = {ability.cls};
+            ability.specials = BuildSpecialAccessors(
+                meta->second.specials, discovery.special_by_raw,
+                AbilityBaseReserved(), ability_used, {}, tables.skips);
+            hero.canonical_abilities.push_back(std::move(ability));
+          }
+        };
+        collect(hero.abilities);
+        collect(hero.extra_abilities);
+        // Reference alias rows for the pinned canonical classes.
+        const auto has_canonical = [&hero](std::string_view cls) {
+          return std::any_of(
+              hero.canonical_abilities.begin(), hero.canonical_abilities.end(),
+              [cls](const DomainAbilityClass &row) { return row.cls == cls; });
+        };
+        if (hero.cls == "Tinker" && has_canonical("TinkerMarch")) {
+          hero.ability_aliases.emplace_back("TinkerMarchOfTheMachines",
+                                            "TinkerMarch");
+        }
+      }
+
+      tables.hero_classes.push_back(std::move(hero));
+    }
+
+    // Shard stems: the reference's `h_snake` (engine suffix, else to_snake of
+    // the class) with `_2`, `_3`, ... on a collision. Computed here so the
+    // renderer stays a pure formatting step.
+    std::set<std::string> used_stems;
+    for (DomainHeroClass &hero : tables.hero_classes) {
+      static constexpr std::string_view kPrefix = "npc_dota_hero_";
+      std::string stem = hero.engine.rfind(kPrefix, 0) == 0
+                             ? hero.engine.substr(kPrefix.size())
+                             : ToSnake(hero.cls);
+      if (stem.empty()) {
+        stem = ToSnake(hero.cls);
+      }
+      const std::string base = stem;
+      int suffix = 2;
+      while (!used_stems.insert(stem).second) {
+        stem = base + "_" + std::to_string(suffix);
+        ++suffix;
+      }
+      hero.shard = std::move(stem);
+    }
+  }
+
+  // ---- Unit / building classes (--emit units-buildings) -------------------
+  {
+    for (const DomainRow &row : tables.unit_classes.rows) {
+      DomainUnitClass unit;
+      unit.ident = row.ident;
+      unit.cls = row.ident;
+      unit.engine = row.name;
+      static const char *const kStrip[] = {"C_DOTA_BaseNPC_", "CDOTA_BaseNPC_",
+                                           "C_DOTA_Unit_",    "CDOTA_Unit_",
+                                           "C_DOTA_NPC_",     "CDOTA_NPC_"};
+      std::string raw = row.name;
+      for (const char *prefix : kStrip) {
+        const std::string view(prefix);
+        if (raw.rfind(view, 0) == 0) {
+          raw = raw.substr(view.size());
+          break;
+        }
+      }
+      unit.is_building = IsBuildingStem(raw);
+      const auto meta = discovery.unit_meta.find(LowerAscii(row.ident));
+      if (meta != discovery.unit_meta.end()) {
+        unit.engine = meta->second.engine;
+        unit.is_building = meta->second.is_building;
+        std::set<std::string> used = {unit.cls, "kClassId"};
+        for (const SchemaFieldDef &field : meta->second.fields) {
+          DomainSchemaField getter;
+          getter.raw_name = field.raw_name;
+          getter.cpp_type = field.cpp_type;
+          getter.method =
+              FieldMethodName(field.raw_name, UnitBaseReserved(), used);
+          unit.fields.push_back(std::move(getter));
+        }
+      }
+      tables.unit_structs.push_back(std::move(unit));
+    }
+    // Reference `[unit_by_key[k] for k in sorted(unit_by_key)]`: lowercase
+    // class order, not the (case-sensitive) UnitClassId identifier order.
+    std::sort(tables.unit_structs.begin(), tables.unit_structs.end(),
+              [](const DomainUnitClass &lhs, const DomainUnitClass &rhs) {
+                return LowerAscii(lhs.cls) < LowerAscii(rhs.cls);
+              });
   }
 
   tables.counts["special_keys"] =
@@ -3632,6 +4251,44 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
     tables.counts["ability_special_rows"] = ability_rows;
     tables.counts["buff_field_rows"] = buff_rows;
   }
+  {
+    std::int64_t getters = 0;
+    std::int64_t rich = 0;
+    std::int64_t thin = 0;
+    std::int64_t ult_fallbacks = 0;
+    std::int64_t hero_field_rows = 0;
+    std::int64_t hero_ability_shard_rows = 0;
+    for (const DomainHeroClass &hero : tables.hero_classes) {
+      getters += static_cast<std::int64_t>(hero.abilities.size());
+      getters += static_cast<std::int64_t>(hero.extra_abilities.size());
+      hero_field_rows += static_cast<std::int64_t>(hero.fields.size());
+      hero_ability_shard_rows +=
+          static_cast<std::int64_t>(hero.canonical_abilities.size());
+      (hero.source.empty() ? thin : rich) += 1;
+      ult_fallbacks += hero.ultimate_cls.empty() ? 1 : 0;
+    }
+    tables.counts["hero_classes"] =
+        static_cast<std::int64_t>(tables.hero_classes.size());
+    tables.counts["hero_ability_getters"] = getters;
+    tables.counts["hero_field_rows"] = hero_field_rows;
+    tables.counts["hero_ability_shard_rows"] = hero_ability_shard_rows;
+    tables.counts["hero_rich"] = rich;
+    tables.counts["hero_thin"] = thin;
+    tables.counts["hero_ult_fallbacks"] = ult_fallbacks;
+
+    std::int64_t unit_fields = 0;
+    std::int64_t buildings = 0;
+    for (const DomainUnitClass &unit : tables.unit_structs) {
+      unit_fields += static_cast<std::int64_t>(unit.fields.size());
+      buildings += unit.is_building ? 1 : 0;
+    }
+    tables.counts["unit_structs"] =
+        static_cast<std::int64_t>(tables.unit_structs.size());
+    tables.counts["unit_field_rows"] = unit_fields;
+    tables.counts["unit_buildings"] = buildings;
+    tables.counts["unit_units"] =
+        static_cast<std::int64_t>(tables.unit_structs.size()) - buildings;
+  }
   return tables;
 }
 // ---------------------------------------------------------------------------
@@ -3654,6 +4311,10 @@ const char *ToString(DomainFamily family) noexcept {
     return "abilities";
   case DomainFamily::Buffs:
     return "buffs";
+  case DomainFamily::Heroes:
+    return "heroes";
+  case DomainFamily::UnitsBuildings:
+    return "units-buildings";
   }
   return "ids";
 }
@@ -3674,6 +4335,10 @@ const char *DomainFamilyFlag(DomainFamily family) noexcept {
     return "abilities";
   case DomainFamily::Buffs:
     return "buffs";
+  case DomainFamily::Heroes:
+    return "heroes";
+  case DomainFamily::UnitsBuildings:
+    return "units-buildings";
   }
   return "domain-ids";
 }
@@ -3694,6 +4359,10 @@ const char *DomainArtifactName(DomainFamily family) noexcept {
     return "abilities.gen.hpp";
   case DomainFamily::Buffs:
     return "buffs.gen.hpp";
+  case DomainFamily::Heroes:
+    return "heroes/all_heroes.gen.hpp";
+  case DomainFamily::UnitsBuildings:
+    return "units_buildings.gen.hpp";
   }
   return "domain_ids.gen.hpp";
 }
@@ -3727,6 +4396,14 @@ bool ParseDomainFamily(std::string_view name, DomainFamily &out) noexcept {
     out = DomainFamily::Buffs;
     return true;
   }
+  if (name == "heroes") {
+    out = DomainFamily::Heroes;
+    return true;
+  }
+  if (name == "units-buildings") {
+    out = DomainFamily::UnitsBuildings;
+    return true;
+  }
   return false;
 }
 
@@ -3748,22 +4425,48 @@ bool RenderDomain(DomainFamily family, const DomainTables &tables,
     return RenderAbilities(tables, out, error);
   case DomainFamily::Buffs:
     return RenderBuffs(tables, out, error);
+  case DomainFamily::Heroes:
+    // The umbrella is the single-file view of the shard set; --emit heroes
+    // writes every file through RenderDomainFiles.
+    return RenderHeroUmbrella(tables, out, error);
+  case DomainFamily::UnitsBuildings:
+    return RenderUnitsBuildings(tables, out, error);
   }
   error = "unknown domain family";
   return false;
 }
 
+bool RenderDomainFiles(DomainFamily family, const DomainTables &tables,
+                       std::vector<DomainArtifactFile> &files,
+                       std::string &error) {
+  files.clear();
+  error.clear();
+  if (family != DomainFamily::Heroes) {
+    DomainArtifactFile file;
+    file.relative_path = DomainArtifactName(family);
+    if (!RenderDomain(family, tables, file.text, error)) {
+      return false;
+    }
+    files.push_back(std::move(file));
+    return true;
+  }
+  return RenderHeroShards(tables, files, error);
+}
+
 bool WriteDomainArtifact(DomainFamily family, const DomainTables &tables,
                          const fs::path &out_dir, std::size_t &bytes_written,
                          std::string &error) {
-  std::string text;
-  if (!RenderDomain(family, tables, text, error)) {
+  std::vector<DomainArtifactFile> files;
+  if (!RenderDomainFiles(family, tables, files, error)) {
     return false;
   }
-  if (!WriteFileBytes(out_dir / DomainArtifactName(family), text, error)) {
-    return false;
+  bytes_written = 0;
+  for (const DomainArtifactFile &file : files) {
+    if (!WriteFileBytes(out_dir / file.relative_path, file.text, error)) {
+      return false;
+    }
+    bytes_written += file.text.size();
   }
-  bytes_written = text.size();
   return true;
 }
 

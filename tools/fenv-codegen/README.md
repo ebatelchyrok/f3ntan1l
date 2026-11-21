@@ -12,7 +12,7 @@ offset and never invents a C++ type.
 
 ```powershell
 just fenv-codegen-build        # CMake -> tools/fenv-codegen/build/bin/Release
-just fenv-codegen-self-test    # 110 checks, golden bytes + determinism
+just fenv-codegen-self-test    # 112 checks, golden bytes + determinism
 ```
 
 `--self-test` adds one more check when a schema dump with `_all-modules.json`
@@ -27,12 +27,12 @@ compare the emitted event, payload-view and localization artifacts with the
 committed headers (`ids/keys/types/views`, `token/internal/kind`, code line by
 code line) and fail on any mismatched line, including when the input came from a
 VPK rebuild rather than the committed header; they print `SKIP` when those
-committed headers are absent. The domain emitters add seventeen checks (fixture
+committed headers are absent. The domain emitters add nineteen checks (fixture
 shapes, fixture canonical pins, synthetic recipes/talents/facets/classes, FNV
 recomputation, canonical-pin presence, pinned special types, Lua ability
-metadata and the committed-header parity gates); the parity gates need a
-VPK/VPK snapshot plus the wrapper snapshot and Lua gameplay dumps and print
-`SKIP` otherwise.
+metadata, hero shard determinism and the committed-header parity gates); the
+parity gates need a VPK/VPK snapshot plus the wrapper snapshot and Lua gameplay
+dumps and print `SKIP` otherwise.
 
 Direct CMake:
 
@@ -56,10 +56,10 @@ fenv-codegen [options] <action>
   --emit <family>        schema-fields|schema-arrays|schema-blobs|
                          schema-strings|events|event-payloads|loc|
                          domain-ids|recipes|talents|facets|items|
-                         abilities|buffs write their registry header into
-                         --out-dir; the remaining families (schema|netprops|
-                         globals|interfaces|vdata) stay stubs (exit 3, write
-                         nothing)
+                         abilities|buffs|heroes|units-buildings write their
+                         registry header into --out-dir; the remaining
+                         families (schema|netprops|globals|interfaces|vdata)
+                         stay stubs (exit 3, write nothing)
 
   --repo-root <dir>      default: discovered from cwd (tools/fentanyl_codegen)
   --dump-dir <dir>       default: $FENTANYL_DUMP_DIR or newest
@@ -368,6 +368,83 @@ stderr): `scripts_*_missing`, `vdata_source_missing`, `recipes_result_unresolved
 `wrapper_archive_entry_error`, `wrapper_mod_names_missing`,
 `lua_source_missing`, `lua_*_missing`. Nothing is dropped silently and no
 member is invented.
+
+## Hero and unit/building class emitters
+
+`--emit heroes` writes the reference's per-hero split into `--out-dir`
+(default `tools/fenv-codegen/build/out`; `sdk/include` is refused):
+`heroes/<hero>.gen.hpp` per class plus `heroes/all_heroes.gen.hpp`, which
+includes every shard in sorted stem order and keeps the reference's
+`AntiMage`/`QueenOfPain`/`VengefulSpirit` aliases.
+
+`--emit units-buildings` writes `units_buildings.gen.hpp`: one class per
+`UnitClassId` member, split into `dota::units` and `dota::buildings` by the
+reference's `BUILDING_KEYS` stems, with the `SentryWard`/`Tormentor` and
+`WisdomShrine`/`Outpost`/`Ancient`/`Shrine` aliases when their target exists.
+Classes are ordered by lowercase class name (the reference's
+`sorted(unit_by_key)`), so the artifact is a byte-level match for the committed
+header apart from the banner.
+
+Per hero (`write_hero_headers`):
+
+- `class <Hero> : public CHero`, `static constexpr HeroId kHeroId`, the hero
+  schema-field getters (`C_DOTA_Unit_Hero_*` `FIELD`/small `FIELD_BLOB` rows of
+  the internal-sdk `structs` tiers) and the hero -> ability getters taken from
+  the wrapper ability folder (`Abilities/<Hero>/*.ts`, deduplicated by class,
+  sorted by engine spelling). The method name strips the hero stem and
+  PascalCases the rest, with the reference's `HERO_BASE_RESERVED` renaming;
+- the reference's pinned Tinker/ArcWarden rows (short `Laser`/`March`/`Rearm`/
+  `KeenConveyance` names, the `March()`/`MarchOfTheMachines()` alias,
+  `Flux`/`MagneticField`/`SparkWraith`/`TempestDouble`, and
+  `ArcWarden::ActiveClone`), which cannot be derived from gameplay data. Tinker
+  and ArcWarden also carry the canonical ability classes the reference defines
+  in their shard (the abilities umbrella excludes the pinned renames),
+  including the `TinkerMarchOfTheMachines = TinkerMarch` alias;
+- the rich API block: `kSpec`, `Ultimate()` (VPK `Ability1..8` slot marked
+  `ultimate` by the Lua gameplay dump, slot 6 first, else the lowest slot, else
+  the Lua hero ability list; `CHero::Ultimate()` when neither source marks
+  one), `Talents`/`TalentAt`/`Facets`/`Facet`, `Role`/`Roles` and `Complexity`
+  from the VPK hero/unit block with the Lua `HeroData.HEROES` spec as fallback.
+  A class with no data block (thin) keeps the same shape with empty fallbacks.
+
+On the current Dota build (VPK + wrapper snapshot + Lua dumps) the emitters
+derive 132 hero classes and 111 unit classes. Hero getters are 1 044, 131
+heroes are data-backed (rich) and one (`TargetDummy`, no `npc_heroes`/`npc_units`
+block) is thin; 5 heroes fall back to `CHero::Ultimate()`. Units split into 90
+`dota::units` and 21 `dota::buildings` classes with 172 schema-field rows.
+
+`--self-test` double-renders the hero file set (umbrella + one shard per class)
+and, when the committed headers are present, runs structural parity:
+
+- heroes: class set, `kHeroId`, hero -> ability getter rows (return class +
+  method name), hero schema-field rows and the rich-API row set
+  (`kSpec/Ultimate/Talents/TalentAt/Facets/Facet/Role/Roles/Complexity` plus
+  `ActiveClone`), parsed inside `namespace dota::heroes` only (the Tinker/
+  ArcWarden shards also declare ability classes in `dota::abilities`, which the
+  emitted hero classes do not own);
+- units-buildings: class set, `kClassId`, namespace placement
+  (`dota::units` vs `dota::buildings`) and schema-field rows.
+
+With complete inputs the gate requires exact class/id/row sets plus the data
+counts above (`hero_classes 132`, `hero_rich 131`, `hero_thin 1`,
+`hero_ult_fallbacks 5`, `unit_structs 111`) and no `base`/`building` mismatch;
+with partial inputs it keeps the overlap rule and reports drift. The hero
+shards are also byte-identical to the committed ones after stripping banners,
+comments and blank lines, except Tinker/ArcWarden (below). Skips are counted:
+`hero_ultimate_unresolved`, `hero_ultimate_class_missing`,
+`hero_ability_ident_missing`, `hero_roles_truncated`,
+`heroes_without_script_block`.
+
+Documented gaps: the pinned hand-written ability methods
+(`TinkerLaser::LaserDamage`, `TinkerRearm::ChannelDuration`, ...) and the
+reference's `[[deprecated]] Special_*` aliases are not emitted, so the
+Tinker/ArcWarden shards differ from the committed ones inside their
+`dota::abilities` block (hero classes themselves match); hero shards include
+the abilities umbrella instead of the reference's per-hero ability shards
+(ability sharding is not reproduced); `FIELD_ARRAY` rows stay in the schema
+array registry. Stale shards from a previous run are not pruned from
+`heroes/` (the reference prunes its own tree); the umbrella only references the
+classes this run emitted.
 
 ## fenv DumpIR notes (format version 1)
 

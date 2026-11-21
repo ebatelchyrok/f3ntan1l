@@ -547,6 +547,66 @@ void ApplyAbilityDetailField(std::string_view key, std::string_view value,
   }
 }
 
+// `int(str(raw).strip())` for the hero complexity value: Lua numbers and
+// quoted integers are both accepted, anything else leaves the field unset.
+bool ParseLuaInt(std::string_view text, int &out) {
+  const std::string_view trimmed = TrimLua(text);
+  if (trimmed.empty()) {
+    return false;
+  }
+  double number = 0.0;
+  if (ParseLuaNumber(trimmed, number)) {
+    out = static_cast<int>(number);
+    return true;
+  }
+  std::string literal;
+  if (!ParseLuaStringLiteral(trimmed, literal)) {
+    return false;
+  }
+  const std::string_view digits = TrimLua(literal);
+  if (digits.empty()) {
+    return false;
+  }
+  std::size_t index = 0;
+  bool negative = false;
+  if (digits[index] == '+' || digits[index] == '-') {
+    negative = digits[index] == '-';
+    ++index;
+  }
+  long long value = 0;
+  bool any = false;
+  while (index < digits.size() && digits[index] >= '0' &&
+         digits[index] <= '9') {
+    value = value * 10 + (digits[index] - '0');
+    ++index;
+    any = true;
+  }
+  if (!any || index != digits.size()) {
+    return false;
+  }
+  out = static_cast<int>(negative ? -value : value);
+  return true;
+}
+
+void ApplyHeroDetailField(std::string_view key, std::string_view value,
+                          LuaHeroDetail &detail) {
+  if (key == "role") {
+    ParseLuaStringLiteral(value, detail.role);
+  } else if (key == "complexity") {
+    detail.has_complexity = ParseLuaInt(value, detail.complexity);
+  } else if (key == "abilities") {
+    const std::string_view trimmed = TrimLua(value);
+    if (!trimmed.empty() && trimmed.front() == '{') {
+      detail.abilities = ParseLuaStringArray(trimmed);
+    } else {
+      std::string single;
+      if (ParseLuaStringLiteral(trimmed, single) && !single.empty()) {
+        detail.abilities.push_back(std::move(single));
+      }
+    }
+  }
+}
+
 void InsertAll(std::set<std::string> &dst,
                const std::vector<std::string> &src) {
   for (const std::string &value : src) {
@@ -615,6 +675,35 @@ ExtractLuaAbilityDetails(std::string_view text, std::string_view variable) {
       }
     }
     out.emplace(ability, std::move(detail));
+  }
+  return out;
+}
+
+std::map<std::string, LuaHeroDetail>
+ExtractLuaHeroDetails(std::string_view text, std::string_view variable) {
+  std::map<std::string, LuaHeroDetail> out;
+  std::string_view body;
+  if (!FindTableBody(text, variable, body)) {
+    return out;
+  }
+  TableWalker walker(body);
+  std::vector<std::pair<std::string, std::string_view>> entries;
+  if (!walker.TopLevelSpans(entries)) {
+    return out;
+  }
+  for (const auto &[hero, value] : entries) {
+    LuaHeroDetail detail;
+    const std::string_view trimmed = TrimLua(value);
+    if (!trimmed.empty() && trimmed.front() == '{') {
+      TableWalker fields(trimmed);
+      std::vector<std::pair<std::string, std::string_view>> field_spans;
+      if (fields.TopLevelSpans(field_spans)) {
+        for (const auto &[key, field_value] : field_spans) {
+          ApplyHeroDetailField(key, field_value, detail);
+        }
+      }
+    }
+    out.emplace(hero, std::move(detail));
   }
   return out;
 }
@@ -693,6 +782,13 @@ LuaGameData LoadLuaGameData(const fs::path &lua_lib_dir) {
       }
     }
     load("hero_data.lua", "HeroData.HEROES", heroes);
+    {
+      std::string text;
+      std::string error;
+      if (ReadTextFileUtf8(lua_lib_dir / "hero_data.lua", text, error)) {
+        data.hero_details = ExtractLuaHeroDetails(text, "HeroData.HEROES");
+      }
+    }
     std::set<std::string> threat_profiles;
     std::set<std::string> tether_ranges;
     std::set<std::string> threats_on_self;

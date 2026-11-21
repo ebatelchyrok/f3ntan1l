@@ -53,6 +53,18 @@ std::string ReadIdentAfter(std::string_view line, std::size_t at) {
   return out;
 }
 
+// True only for a line whose first token is the class-body close. A plain
+// substring test would also match `return {};` / `WaitTicks{1};` inside a
+// hand-written method body and truncate the class (the committed items header
+// carries both), silently dropping the rows that follow.
+bool StartsClassClose(std::string_view line) {
+  std::size_t at = 0;
+  while (at < line.size() && (line[at] == ' ' || line[at] == '\t')) {
+    ++at;
+  }
+  return line.substr(at, 2) == "};";
+}
+
 void CollectRows(std::string_view line, RowMarker marker,
                  std::set<std::string> &rows) {
   const std::string_view needle =
@@ -128,6 +140,7 @@ bool ParseClassFile(const fs::path &path, std::string_view id_enum,
   const std::string normalized = NormalizeNewlines(text);
   std::size_t start = 0;
   bool in_block = false;
+  bool began_block = false;
   ParsedClass current;
   while (start < normalized.size()) {
     std::size_t end = normalized.find('\n', start);
@@ -142,12 +155,19 @@ bool ParseClassFile(const fs::path &path, std::string_view id_enum,
         continue;
       }
       in_block = true;
+      began_block = true;
       current = std::move(parsed);
       const std::size_t brace = line.find('{');
       line.remove_prefix(std::min(brace + 1, line.size()));
       // fall through to body handling below
     }
-    const std::size_t close = line.find("};");
+    // The reference's single-line structs close on the declaration line; a
+    // hand-written method body can also contain `};` (items.gen.hpp does), so
+    // a plain substring test is only safe on that declaration line.
+    const std::size_t close =
+        began_block ? line.find("};")
+                    : (StartsClassClose(line) ? 0 : std::string_view::npos);
+    began_block = false;
     const std::string_view body =
         close == std::string_view::npos ? line : line.substr(0, close);
     if (current.id.empty()) {

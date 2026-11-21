@@ -7,6 +7,7 @@
 // parity check next to the rules it encodes.
 
 #include <string>
+#include <vector>
 
 #include "fentanyl/codegen/emit_domain.hpp"
 
@@ -26,6 +27,13 @@ bool RenderAbilities(const DomainTables &tables, std::string &out,
                      std::string &error);
 bool RenderBuffs(const DomainTables &tables, std::string &out,
                  std::string &error);
+bool RenderHeroUmbrella(const DomainTables &tables, std::string &out,
+                        std::string &error);
+bool RenderHeroShards(const DomainTables &tables,
+                      std::vector<DomainArtifactFile> &files,
+                      std::string &error);
+bool RenderUnitsBuildings(const DomainTables &tables, std::string &out,
+                          std::string &error);
 
 } // namespace fentanyl::codegen
 
