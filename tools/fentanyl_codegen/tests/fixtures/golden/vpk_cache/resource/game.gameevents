@@ -1,0 +1,12 @@
+"gameevents"
+{
+    "dota_player_kill"
+    {
+        "PlayerID" "short"
+        "Target"   "short"
+    }
+    "dota_test_event"
+    {
+        "Flag" "bool"
+    }
+}

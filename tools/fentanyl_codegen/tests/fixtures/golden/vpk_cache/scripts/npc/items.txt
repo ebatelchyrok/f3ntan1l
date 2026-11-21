@@ -1,0 +1,18 @@
+"DOTAAbilities"
+{
+    "item_blink"
+    {
+        "BaseClass"      "item_datadriven"
+        "ItemCost"       "2250"
+        "ItemShopTags"   "teleport"
+        "AbilityValues"
+        {
+            "blink_range" "1200"
+        }
+    }
+    "item_recipe_blink"
+    {
+        "ItemCost"       "0"
+        "ItemRecipe"     "1"
+    }
+}

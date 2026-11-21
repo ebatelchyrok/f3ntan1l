@@ -1,0 +1,8 @@
+"DOTAHeroes"
+{
+    "npc_dota_hero_axe"
+    {
+        "Ability1"   "axe_berserkers_call"
+        "Complexity" "1"
+    }
+}

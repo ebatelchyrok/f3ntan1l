@@ -1,0 +1,131 @@
+{
+  "timestamp": "2026-01-02T03:04:05",
+  "rtti_classes": 3,
+  "total_classes": 3,
+  "total_fields": 9,
+  "total_static_fields": 1,
+  "total_enums": 1,
+  "total_enumerators": 2,
+  "modules": [
+    {
+      "name": "client.dll",
+      "class_count": 2,
+      "enum_count": 1,
+      "classes": [
+        {
+          "name": "C_Foo",
+          "size": 128,
+          "metadata": ["MPropertyFriendlyName"],
+          "parent": "C_BaseEntity",
+          "inheritance": ["C_BaseEntity"],
+          "components": [{"name": "C_BaseEntity", "offset": 0}],
+          "fields": [
+            {
+              "name": "m_iHealth",
+              "type": "int32",
+              "offset": 8,
+              "size": 4,
+              "metadata": ["MNetworkChangeCallback"]
+            },
+            {"name": "m_flSpeed", "type": "float32", "offset": 12, "size": 4},
+            {"name": "m_vecOrigin", "type": "Vector", "offset": 16, "size": 12},
+            {
+              "name": "m_hOwner",
+              "type": "CHandle< C_Foo >",
+              "offset": 28,
+              "size": 4
+            },
+            {"name": "m_lifeState", "type": "EFoo", "offset": 32, "size": 4},
+            {"name": "m_szName", "type": "char[16]", "offset": 36, "size": 16},
+            {
+              "name": "m_vecItems",
+              "type": "CUtlVector< C_Foo >",
+              "offset": 52,
+              "size": 24
+            }
+          ],
+          "static_fields": [
+            {"name": "m_s_pInstance", "type": "void*", "offset": 0, "size": 8}
+          ]
+        },
+        {
+          "name": "C_Bar",
+          "size": 4,
+          "parent": null,
+          "inheritance": [],
+          "fields": [
+            {"name": "m_nValue", "type": "int32", "offset": 0, "size": 4}
+          ]
+        }
+      ],
+      "enums": [
+        {
+          "name": "EFoo",
+          "size": 4,
+          "values": [
+            {"name": "EFoo_Alpha", "value": 0},
+            {"name": "EFoo_Beta", "value": 1}
+          ]
+        }
+      ],
+      "vtables": [
+        {
+          "class": "C_Foo",
+          "vtable_rva": "0x1A2B",
+          "functions": [
+            {"index": 0, "rva": "0x11"},
+            {"index": 1, "rva": "0x22"}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "server.dll",
+      "class_count": 1,
+      "enum_count": 0,
+      "classes": [
+        {
+          "name": "C_Baz",
+          "size": 1,
+          "parent": null,
+          "inheritance": [],
+          "fields": [
+            {"name": "m_bActive", "type": "bool", "offset": 0, "size": 1}
+          ]
+        }
+      ],
+      "enums": [],
+      "vtables": []
+    },
+    {
+      "name": "engine2.dll",
+      "class_count": 0,
+      "enum_count": 0,
+      "classes": [],
+      "enums": [],
+      "vtables": []
+    }
+  ],
+  "globals": {
+    "client.dll": [
+      {
+        "class": "C_ClientGlobal",
+        "rva": "0x1000",
+        "vtable_rva": "0x900",
+        "type": "pointer",
+        "has_schema": true,
+        "parent": "C_Base",
+        "function_count": 2
+      }
+    ]
+  },
+  "pattern_globals": {
+    "engine2.dll": {
+      "dwViewMatrix": {
+        "rva": "0x2000",
+        "pattern": "48 8B 05 ?? ?? ?? ??",
+        "rip_offset": 3
+      }
+    }
+  }
+}
