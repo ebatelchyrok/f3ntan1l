@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(fenv-codegen VERSION 0.3.0 LANGUAGES CXX)
+project(fenv-codegen VERSION 0.4.0 LANGUAGES CXX)
 
 # Host-side C++20 code-gen foundation for the Fentanyl SDK.
 #
@@ -44,6 +44,11 @@ add_executable(fenv-codegen
     src/emit_schema_strings.cpp
     src/emit_events.cpp
     src/emit_loc.cpp
+    src/domain_tables.cpp
+    src/emit_domain_ids.cpp
+    src/emit_recipes.cpp
+    src/emit_talents.cpp
+    src/emit_facets.cpp
     src/json_io.cpp
     src/kv.cpp
     src/text_io.cpp

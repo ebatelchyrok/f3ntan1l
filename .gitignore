@@ -10,6 +10,9 @@ source2-dump/fenv-schema/build*/
 # fenv-codegen (CMake build tree + emitted manifest)
 tools/fenv-codegen/build*/
 
+# Repository-root codegen output (--out-dir build/fenv-codegen/out)
+/build/
+
 # Python / tooling caches
 __pycache__/
 *.pyc

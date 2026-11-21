@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "diag.hpp"
+#include "fentanyl/codegen/emit_domain.hpp"
 #include "fentanyl/codegen/emit_events.hpp"
 #include "fentanyl/codegen/emit_loc.hpp"
 #include "fentanyl/codegen/emit_manifest.hpp"
@@ -38,7 +39,7 @@ using fentanyl::codegen::LoadOptions;
 using fentanyl::codegen::NormalizeReport;
 
 constexpr char kTool[] = "fenv-codegen";
-constexpr char kVersion[] = "0.3.0";
+constexpr char kVersion[] = "0.4.0";
 
 constexpr int kExitOk = 0;
 constexpr int kExitFailure = 1;
@@ -249,8 +250,8 @@ void PrintUsage(std::FILE *stream) {
       "  --emit-manifest        load IR, normalize, write manifest v2\n"
       "  --check-drift          fail (exit 1) when the manifest drifted\n"
       "  --emit <family>        schema-fields|schema-arrays|schema-blobs|\n"
-      "                         schema-strings|events|event-payloads|loc "
-      "write\n"
+      "                         schema-strings|events|event-payloads|loc|\n"
+      "                         domain-ids|recipes|talents|facets write\n"
       "                         their registry header into --out-dir; the\n"
       "                         remaining families (schema|netprops|globals|\n"
       "                         interfaces|vdata) are stubs (exit 3)\n"
@@ -446,7 +447,8 @@ int CommandCheckDrift(const Cli &cli) {
 }
 
 constexpr std::string_view kEmitFamilies[] = {
-    "schema", "netprops", "globals", "interfaces", "vdata", "events", "loc",
+    "schema", "netprops",   "globals", "interfaces", "vdata",  "events",
+    "loc",    "domain-ids", "recipes", "talents",    "facets",
 };
 
 bool IsKnownFamily(const std::string &family) {
@@ -675,6 +677,77 @@ int CommandEmitLoc(const Cli &cli) {
   return kExitOk;
 }
 
+int CommandEmitDomain(const Cli &cli, fentanyl::codegen::DomainFamily family) {
+  if (IsUnderSdkInclude(cli.repo_root, cli.out_dir)) {
+    std::fprintf(stderr,
+                 "[%s] ERROR: refusing to write generated domain headers under "
+                 "sdk/include (%s); pass --out-dir for a build artifact path\n",
+                 kTool, fentanyl::codegen::PathForLog(cli.out_dir).c_str());
+    return kExitUsage;
+  }
+  fentanyl::codegen::DiagSink diag;
+  PipelineResult pipeline = RunPipeline(cli, diag);
+  diag.PrintTo(stderr, kTool);
+  PrintReportWarnings(pipeline.report);
+  const fentanyl::codegen::VpkSnapshot snapshot =
+      fentanyl::codegen::LoadVpkSnapshot(MakeLoadOptions(cli));
+  fentanyl::codegen::DomainOptions options;
+  options.repo_root = cli.repo_root;
+  options.dump_dir = cli.dump_dir;
+  const fentanyl::codegen::DomainTables tables =
+      fentanyl::codegen::BuildDomainTables(pipeline.normalized, &snapshot,
+                                           options);
+  for (const auto &[key, count] : tables.skips) {
+    if (count != 0) {
+      std::fprintf(stderr, "[%s] domain-skip: %s=%lld\n", kTool, key.c_str(),
+                   static_cast<long long>(count));
+    }
+  }
+  const auto count_of = [&tables](const char *key) -> long long {
+    const auto it = tables.counts.find(key);
+    return it == tables.counts.end() ? 0 : static_cast<long long>(it->second);
+  };
+  const auto source_of = [&tables](const char *key) -> std::string {
+    const auto it = tables.sources.find(key);
+    return it == tables.sources.end() ? std::string("none") : it->second;
+  };
+  if (family == fentanyl::codegen::DomainFamily::Ids) {
+    std::fprintf(stdout,
+                 "[%s] emit domain-ids: vdata=%s scripts=%s buff=%s "
+                 "unit_class=%s special_keys=%lld items=%lld abilities=%lld "
+                 "heroes=%lld buffs=%lld unit_classes=%lld facets=%lld "
+                 "talents=%lld\n",
+                 kTool, source_of("vdata").c_str(),
+                 source_of("scripts").c_str(), source_of("buff").c_str(),
+                 source_of("unit_class").c_str(), count_of("special_keys"),
+                 count_of("items"), count_of("abilities"), count_of("heroes"),
+                 count_of("buffs"), count_of("unit_classes"),
+                 count_of("facets"), count_of("talents"));
+  } else if (family == fentanyl::codegen::DomainFamily::Recipes) {
+    std::fprintf(stdout, "[%s] emit recipes: rows=%lld component_slots=%zu\n",
+                 kTool, count_of("recipes"), tables.recipe_component_slots);
+  } else if (family == fentanyl::codegen::DomainFamily::Talents) {
+    std::fprintf(stdout, "[%s] emit talents: heroes=%lld talents=%lld\n", kTool,
+                 count_of("hero_talents"), count_of("talents"));
+  } else {
+    std::fprintf(stdout, "[%s] emit facets: rows=%lld facets=%lld\n", kTool,
+                 count_of("hero_facets"), count_of("facets"));
+  }
+  std::size_t bytes = 0;
+  std::string error;
+  if (!fentanyl::codegen::WriteDomainArtifact(family, tables, cli.out_dir,
+                                              bytes, error)) {
+    std::fprintf(stderr, "[%s] ERROR: %s\n", kTool, error.c_str());
+    return kExitFailure;
+  }
+  std::fprintf(stdout, "[%s] wrote %s (%zu bytes)\n", kTool,
+               fentanyl::codegen::PathForLog(
+                   cli.out_dir / fentanyl::codegen::DomainArtifactName(family))
+                   .c_str(),
+               bytes);
+  return kExitOk;
+}
+
 int CommandEmit(const Cli &cli) {
   fentanyl::codegen::SchemaFamily schema_family =
       fentanyl::codegen::SchemaFamily::Fields;
@@ -688,6 +761,11 @@ int CommandEmit(const Cli &cli) {
   }
   if (cli.family == "loc") {
     return CommandEmitLoc(cli);
+  }
+  fentanyl::codegen::DomainFamily domain_family =
+      fentanyl::codegen::DomainFamily::Ids;
+  if (fentanyl::codegen::ParseDomainFamily(cli.family, domain_family)) {
+    return CommandEmitDomain(cli, domain_family);
   }
   if (!IsKnownFamily(cli.family)) {
     std::fprintf(stderr, "[%s] ERROR: unknown emit family '%s'\n", kTool,
@@ -1529,6 +1607,369 @@ int RunSelfTest(const Cli &cli) {
                   parity.missing_rows == 0 && parity.extra_rows == 0));
       test.Check(ok, "loc: committed-header parity (token/internal/kind)",
                  detail);
+    }
+  }
+
+  // 13. Domain tables: golden fixture shapes, ids and determinism.
+  {
+    using namespace fentanyl::codegen;
+    LoadOptions options;
+    options.repo_root = golden;
+    options.dump_dir = golden / "dump";
+    options.vpk_cache = golden / "vpk_cache";
+    options.allow_env = false;
+    const VpkSnapshot snapshot = LoadVpkSnapshot(options);
+    DomainOptions domain_options;
+    domain_options.repo_root = golden;
+    const DomainTables tables =
+        BuildDomainTables(first.normalized, &snapshot, domain_options);
+
+    const auto count_of = [&tables](const char *key) -> long long {
+      const auto it = tables.counts.find(key);
+      return it == tables.counts.end() ? 0 : static_cast<long long>(it->second);
+    };
+    test.Check(count_of("items") == 2 && count_of("abilities") == 1 &&
+                   count_of("heroes") == 1 && count_of("special_keys") == 1 &&
+                   count_of("talents") == 0 && count_of("facets") == 0 &&
+                   count_of("recipes") == 0 && count_of("hero_talents") == 0 &&
+                   count_of("hero_facets") == 0,
+               "domain: fixture table counts");
+
+    const auto find_row = [](const DomainEnum &e,
+                             std::uint32_t hash) -> const DomainRow * {
+      for (const DomainRow &row : e.rows) {
+        if (row.hash == hash) {
+          return &row;
+        }
+      }
+      return nullptr;
+    };
+    const DomainRow *blink = find_row(tables.items, 0x8D18B05Fu);
+    const DomainRow *axe = find_row(tables.heroes, 0x5FC1F74Fu);
+    const DomainRow *blink_range = find_row(tables.special_keys, 0xDA0CDCEFu);
+    test.Check(blink != nullptr && blink->ident == "Blink" && axe != nullptr &&
+                   axe->ident == "Axe" && axe->name == "npc_dota_hero_axe" &&
+                   blink_range != nullptr && blink_range->ident == "BlinkRange",
+               "domain: known-answer ids (item_blink/axe/blink_range)");
+    const DomainRow *recipe =
+        find_row(tables.items, Fnv1a32(std::string_view("item_recipe_blink")));
+    test.Check(recipe != nullptr && recipe->ident == "RecipeBlink",
+               "domain: item_recipe_* scrolls are ItemId members");
+
+    bool stable = true;
+    for (const DomainFamily family :
+         {DomainFamily::Ids, DomainFamily::Recipes, DomainFamily::Talents,
+          DomainFamily::Facets}) {
+      std::string first_text;
+      std::string second_text;
+      std::string error;
+      if (!RenderDomain(family, tables, first_text, error) ||
+          !RenderDomain(family, tables, second_text, error) ||
+          first_text != second_text || first_text.empty() ||
+          first_text.back() != '\n') {
+        stable = false;
+      }
+    }
+    test.Check(stable, "domain: double-render byte-identical per family");
+
+    const DomainTables again =
+        BuildDomainTables(first.normalized, &snapshot, domain_options);
+    std::string first_text;
+    std::string second_text;
+    std::string error;
+    test.Check(RenderDomain(DomainFamily::Ids, tables, first_text, error) &&
+                   RenderDomain(DomainFamily::Ids, again, second_text, error) &&
+                   first_text == second_text,
+               "domain: rebuild is byte-identical");
+  }
+
+  // 14. Domain semantics on a synthetic script tree.
+  {
+    using namespace fentanyl::codegen;
+    DumpIR synthetic;
+    synthetic.meta.sources["vdata"] = "cache";
+    const auto vdata = [](const char *table, const char *name) {
+      VDataEntryIR entry;
+      entry.table = table;
+      entry.name = name;
+      entry.hash = Fnv1a32(std::string_view(name));
+      return entry;
+    };
+    synthetic.vdata = {
+        vdata("items", "item_a"),
+        vdata("items", "item_b"),
+        vdata("items", "item_c"),
+        vdata("items", "item_recipe_c"),
+        vdata("abilities", "ability_x"),
+        vdata("abilities", "special_bonus_str_10"),
+        vdata("heroes", "npc_dota_hero_z"),
+        vdata("units", "npc_dota_unit_z"),
+        vdata("ability_ids", "special_bonus_str_10"),
+        vdata("ability_ids", "special_bonus_agi_10"),
+    };
+    VpkSnapshot snapshot;
+    snapshot.source = "cache";
+    snapshot.texts["scripts/npc/items.txt"] = R"KV(
+"DOTAAbilities"
+{
+    "item_a" { "ItemCost" "100" }
+    "item_b" { "ItemCost" "200" }
+    "item_c" { "ItemCost" "300" }
+    "item_recipe_c"
+    {
+        "ItemResult"   "item_c"
+        "ItemCost"     "50"
+        "ItemRequirements"
+        {
+            "01" "item_a;item_b*"
+            "02" "item_a"
+        }
+    }
+}
+)KV";
+    snapshot.texts["scripts/npc/npc_abilities.txt"] = R"KV(
+"DOTAAbilities"
+{
+    "ability_x"
+    {
+        "AbilityBehavior" "DOTA_ABILITY_BEHAVIOR_NO_TARGET"
+        "AbilityValues" { "damage" "10" "radius" "5" }
+    }
+    "special_bonus_str_10" { "AbilityValues" { "value" "10" } }
+}
+)KV";
+    snapshot.texts["scripts/npc/npc_heroes.txt"] = R"KV(
+"DOTAHeroes"
+{
+    "npc_dota_hero_z"
+    {
+        "Ability10" "special_bonus_str_10"
+        "Ability11" "generic_hidden"
+        "Ability12" "ability_x"
+        "Ability13" "missing_ability"
+        "Facets"
+        {
+            "z_facet_one" "1"
+            "z_facet_two" "1"
+        }
+    }
+}
+)KV";
+    snapshot.texts["scripts/npc/npc_units.txt"] = R"KV(
+"DOTAUnits"
+{
+    "npc_dota_unit_z"
+    {
+        "BaseClass" "npc_dota_creature"
+        "Facets" { "unit_facet" "1" }
+    }
+}
+)KV";
+    snapshot.texts["scripts/npc/npc_ability_ids.txt"] = R"KV(
+"DOTAAbilityIDs"
+{
+    "special_bonus_agi_10" "900"
+}
+)KV";
+
+    DomainOptions options;
+    options.repo_root =
+        golden / "no-such-repo"; // keep the real internal-sdk out
+    const DomainTables tables =
+        BuildDomainTables(synthetic, &snapshot, options);
+    const auto count_of = [&tables](const char *key) -> long long {
+      const auto it = tables.counts.find(key);
+      return it == tables.counts.end() ? 0 : static_cast<long long>(it->second);
+    };
+    const auto skip_of = [&tables](const char *key) -> long long {
+      const auto it = tables.skips.find(key);
+      return it == tables.skips.end() ? 0 : static_cast<long long>(it->second);
+    };
+    test.Check(count_of("items") == 4 && count_of("abilities") == 3 &&
+                   count_of("talents") == 2 && count_of("facets") == 3 &&
+                   count_of("special_keys") == 3,
+               "domain: synthetic enum membership",
+               "items=" + std::to_string(count_of("items")) +
+                   " abilities=" + std::to_string(count_of("abilities")) +
+                   " talents=" + std::to_string(count_of("talents")) +
+                   " facets=" + std::to_string(count_of("facets")) +
+                   " special_keys=" + std::to_string(count_of("special_keys")));
+
+    bool recipe_ok = tables.recipes.size() == 2;
+    if (recipe_ok) {
+      const DomainRecipeRow &first_row = tables.recipes.front();
+      recipe_ok = first_row.result_ident == "C" &&
+                  first_row.component_idents.size() == 1 &&
+                  first_row.component_idents[0] == "A" &&
+                  first_row.consumed_mask == 0x0000u &&
+                  first_row.recipe_cost == 50 &&
+                  tables.recipes[1].component_idents.size() == 2 &&
+                  tables.recipes[1].component_idents[0] == "A" &&
+                  tables.recipes[1].component_idents[1] == "B" &&
+                  tables.recipes[1].consumed_mask == 0x0002u;
+    }
+    test.Check(recipe_ok,
+               "domain: recipe components/consumed mask/recipe cost");
+    test.Check(tables.recipe_component_slots == 4,
+               "domain: RecipeSpec keeps the reference's four slots");
+
+    bool talents_ok =
+        tables.hero_talents.size() == 1 &&
+        tables.hero_talents[0].hero_ident == "Z" &&
+        tables.hero_talents[0].talent_idents.size() == 2 &&
+        tables.hero_talents[0].talent_idents[0] == "SpecialBonusStr10" &&
+        tables.hero_talents[0].talent_idents[1] == "AbilityX";
+    test.Check(talents_ok, "domain: Ability10..17 talent extraction");
+    test.Check(skip_of("hero_talents_ability_unresolved") == 1,
+               "domain: unresolved talent slot is counted");
+
+    bool facets_ok = tables.hero_facets.size() == 2;
+    if (facets_ok) {
+      std::size_t z_one = 0;
+      std::size_t z_two = 0;
+      for (const DomainFacetRow &row : tables.hero_facets) {
+        if (row.hero_ident != "Z") {
+          continue;
+        }
+        if (row.facet_name == "z_facet_one" &&
+            row.facet_hash == Fnv1a32(std::string_view("z_facet_one"))) {
+          ++z_one;
+        }
+        if (row.facet_name == "z_facet_two" &&
+            row.facet_hash == Fnv1a32(std::string_view("z_facet_two"))) {
+          ++z_two;
+        }
+      }
+      facets_ok = z_one == 1 && z_two == 1;
+    }
+    test.Check(facets_ok, "domain: hero facet rows and FNV name hash");
+
+    std::string text;
+    std::string error;
+    const bool rendered = RenderDomain(DomainFamily::Ids, tables, text, error);
+    test.Check(rendered &&
+                   text.find("enum class TalentId : uint32_t {") !=
+                       std::string::npos &&
+                   text.find("    Slot7 = 7,  // hero block Ability17\n") !=
+                       std::string::npos,
+               "domain: TalentId and positional TalentSlot layout", error);
+
+    std::string recipes_text;
+    std::string talents_text;
+    test.Check(
+        RenderDomain(DomainFamily::Recipes, tables, recipes_text, error) &&
+            recipes_text.find("{ItemId::C, {ItemId::A, ItemId::B, ItemId{}, "
+                              "ItemId{}}, 2, 0x0002u, 50u},") !=
+                std::string::npos,
+        "domain: recipe row layout matches the reference", error);
+    test.Check(
+        RenderDomain(DomainFamily::Talents, tables, talents_text, error) &&
+            talents_text.find(
+                "{HeroId::Z, {AbilityId::SpecialBonusStr10, "
+                "AbilityId::AbilityX, AbilityId{}, AbilityId{}, "
+                "AbilityId{}, AbilityId{}, AbilityId{}, AbilityId{}}, "
+                "2},") != std::string::npos,
+        "domain: talent row layout matches the reference", error);
+  }
+
+  // 15. Domain parity against the committed headers.
+  {
+    using namespace fentanyl::codegen;
+    const fs::path committed =
+        cli.repo_root / "sdk" / "include" / "dota" / "generated";
+    if (!PathIsFile(committed / "domain_ids.gen.hpp") ||
+        !PathIsFile(committed / "game_database.gen.hpp")) {
+      std::fprintf(stdout,
+                   "[%s] SKIP domain parity: committed domain headers "
+                   "missing\n",
+                   kTool);
+    } else {
+      const PipelineRun run =
+          RunOnce(cli.repo_root, cli.dump_dir, cli.vpk_dir, cli.vpk_cache);
+      const VpkSnapshot snapshot = LoadVpkSnapshot(MakeLoadOptions(cli));
+      DomainOptions options;
+      options.repo_root = cli.repo_root;
+      options.dump_dir = cli.dump_dir;
+      const DomainTables tables =
+          BuildDomainTables(run.normalized, &snapshot, options);
+      const DomainParity ids = CheckCommittedDomainIdParity(tables, committed);
+      const DomainParity recipes =
+          CheckCommittedRecipeParity(tables, committed);
+      const DomainParity talents =
+          CheckCommittedTalentParity(tables, committed);
+      const DomainParity facets = CheckCommittedFacetParity(tables, committed);
+
+      const auto parity_row = [](const char *label, const DomainParity &p) {
+        return std::string(label) + " " + std::to_string(p.matched) + "/" +
+               std::to_string(p.committed_rows) + " (emitted " +
+               std::to_string(p.emitted_rows) + ", missing " +
+               std::to_string(p.missing) + ", extra " +
+               std::to_string(p.extra) + ", renamed " +
+               std::to_string(p.renamed) + ")";
+      };
+      std::string detail = "source vdata=" + SourceOf(run.normalized, "vdata") +
+                           ", " + parity_row("ids", ids) + ", " +
+                           parity_row("recipes", recipes) + ", " +
+                           parity_row("talents", talents) + ", " +
+                           parity_row("facets", facets);
+      for (const DomainParity *p : {&ids, &recipes, &talents, &facets}) {
+        const std::size_t limit =
+            p == &ids ? p->mismatches.size() : std::size_t{4};
+        for (std::size_t i = 0; i < p->mismatches.size() && i < limit; ++i) {
+          detail += " | " + p->mismatches[i];
+        }
+      }
+      std::fprintf(stdout, "[%s] domain parity: %s\n", kTool, detail.c_str());
+
+      // Hard invariant: an emitted id is exactly FNV-1a 32 of the spelling it
+      // was derived from. Nothing in these artifacts is a hand-written hash.
+      std::size_t hash_mismatches = 0;
+      for (const DomainEnum *e :
+           {&tables.special_keys, &tables.items, &tables.abilities,
+            &tables.heroes, &tables.buffs, &tables.unit_classes, &tables.facets,
+            &tables.talents}) {
+        for (const DomainRow &row : e->rows) {
+          if (row.hash != Fnv1a32(row.name)) {
+            ++hash_mismatches;
+          }
+        }
+      }
+      test.Check(hash_mismatches == 0,
+                 "domain: emitted ids are FNV(spelling) for every member");
+
+      // Availability is per artifact: without a VPK/dump the script-derived
+      // tables stay empty and the parity reason says so.
+      const bool ids_available = ids.available && !tables.items.rows.empty();
+      const bool recipes_available =
+          recipes.available && !tables.recipes.empty();
+      const bool talents_available =
+          talents.available && !tables.hero_talents.empty();
+      const bool facets_available =
+          facets.available && !tables.hero_facets.empty();
+      if (!ids_available || !recipes_available || !talents_available ||
+          !facets_available) {
+        std::fprintf(stdout,
+                     "[%s] SKIP domain parity: pass --vpk-dir/--vpk-cache (or "
+                     "--dump-dir) to derive the gameplay tables\n",
+                     kTool);
+        test.Check(ids.available && recipes.available,
+                   "domain: committed headers are parseable", detail);
+      } else {
+        // The committed headers were generated from another patch snapshot, so
+        // count drift is reported (missing/extra) rather than failed. Asserted:
+        // both sides overlap substantially and no hash is hand-written.
+        const auto reasonable_overlap = [](const DomainParity &p) {
+          return p.committed_rows == 0 || p.matched * 2 >= p.committed_rows;
+        };
+        const bool ok =
+            ids.matched > 0 && recipes.matched > 0 && talents.matched > 0 &&
+            facets.matched > 0 && reasonable_overlap(ids) &&
+            reasonable_overlap(recipes) && reasonable_overlap(talents) &&
+            reasonable_overlap(facets) && hash_mismatches == 0;
+        test.Check(ok,
+                   "domain: committed-header drift report (counts/hashes/rows)",
+                   detail);
+      }
     }
   }
 
