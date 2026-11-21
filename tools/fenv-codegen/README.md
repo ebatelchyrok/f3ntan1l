@@ -12,7 +12,7 @@ offset and never invents a C++ type.
 
 ```powershell
 just fenv-codegen-build        # CMake -> tools/fenv-codegen/build/bin/Release
-just fenv-codegen-self-test    # 112 checks, golden bytes + determinism
+just fenv-codegen-self-test    # 124 checks, golden bytes + determinism
 ```
 
 `--self-test` adds one more check when a schema dump with `_all-modules.json`
@@ -32,7 +32,10 @@ shapes, fixture canonical pins, synthetic recipes/talents/facets/classes, FNV
 recomputation, canonical-pin presence, pinned special types, Lua ability
 metadata, hero shard determinism and the committed-header parity gates); the
 parity gates need a VPK/VPK snapshot plus the wrapper snapshot and Lua gameplay
-dumps and print `SKIP` otherwise.
+dumps and print `SKIP` otherwise. The AbilityValues / SpecialKey value-type
+emitters add ten more (Python-`repr` literal vectors, a synthetic AbilityValues
+fixture covering every delta form and skip path, render byte-stability, the
+kind-pin round trip and the committed-header parity gates).
 
 Direct CMake:
 
@@ -56,10 +59,11 @@ fenv-codegen [options] <action>
   --emit <family>        schema-fields|schema-arrays|schema-blobs|
                          schema-strings|events|event-payloads|loc|
                          domain-ids|recipes|talents|facets|items|
-                         abilities|buffs|heroes|units-buildings write their
+                         abilities|buffs|heroes|units-buildings|
+                         ability-specials|special-kinds write their
                          registry header into --out-dir; the remaining
-                         families (schema|netprops|globals|interfaces|vdata)
-                         stay stubs (exit 3, write nothing)
+                         families (schema|netprops|globals|interfaces|
+                         vdata) stay stubs (exit 3, write nothing)
 
   --repo-root <dir>      default: discovered from cwd (tools/fentanyl_codegen)
   --dump-dir <dir>       default: $FENTANYL_DUMP_DIR or newest
@@ -445,6 +449,65 @@ the abilities umbrella instead of the reference's per-hero ability shards
 array registry. Stale shards from a previous run are not pruned from
 `heroes/` (the reference prunes its own tree); the umbrella only references the
 classes this run emitted.
+
+## AbilityValues and SpecialKey value-type emitters
+
+`--emit ability-specials` writes `ability_specials.gen.hpp` (the reference's
+`write_ability_specials_header`) into `--out-dir` (default
+`tools/fenv-codegen/build/out`; `sdk/include` is refused). It reads the VPK
+gameplay scripts the IR loader already exposes - `scripts/npc/items.txt`,
+`scripts/npc/npc_abilities.txt`, `scripts/npc/heroes/*.txt` and the monolithic
+`npc_heroes.txt` - and reproduces the reference's discovery:
+
+- every block carrying `AbilityBehavior` / `AbilityValues` / `AbilitySpecial` /
+  `ItemCost` is an ability root (`npc_dota_hero_*` roots always recurse);
+  `items.txt` wins over the ability files on a duplicate name;
+- one row per `(ability, key)`: `ability_hash = FNV(name)`,
+  `key_hash = FNV(key)`. The per-level base run is the comma/space token list
+  (scalar `n=1`, flag-only `n=0` stays a single value); a non-numeric token or
+  a truthy `dynamic_value` counts as `dynamic_skipped` and drops the row;
+- `special_bonus_scepter` / `special_bonus_shard` / `special_bonus_unique_*`
+  deltas become additive offsets against the base run (`+n`, `-n`, `=n`, `xn`,
+  `n%`; `%` and `=` resolve against the base value at the same index);
+  `special_bonus_facet_*` is ignored (facet state is not modelled) and two
+  deltas of the same category count as `ambiguous_skipped`;
+- rows are sorted by `(ability_hash, key_hash)` and share one `float` pool:
+  base, talent, scepter, shard per row. `FindAbilitySpecial` binary-searches
+  the table, so no runtime string survives.
+
+`--emit special-kinds` writes `special_kinds.gen.hpp` (the reference's
+`write_special_kinds_header`): one sorted `(hash, SpecialValueKind)` row per
+distinct `SpecialKey` hash plus `FindSpecialKind` and the `SpecialType<Key>`
+trait. The kind is the canonical pin (`CANONICAL_SPECIAL_TYPE_BY_STR`), else the
+kind already published by `<out-dir>/special_kinds.gen.hpp` (the reference's
+cross-run authority, loaded before emission), else the naming heuristic. It
+therefore needs the same inputs as `--emit domain-ids` (VPK scripts + wrapper
+snapshot + Lua dumps) for the `SpecialKey` set.
+
+Float literals are printed with a Python-`repr()` port (shortest round-trip,
+fixed notation for a decimal point in `(-4, 16]`, `.0` for integral values,
+`repr()` of the *double* even though the pool element is a `float`), so the
+pool and row tables are byte-identical to the committed header. On the current
+Dota build: **10 210 rows / 17 483 floats**, talent `1 245`, scepter `394`,
+shard `320` (`dynamic_skipped 51`, `ambiguous_skipped 0`) and **4 404**
+SpecialKey kinds (`Float 2 650`, `Bool 51`, `Duration 746`, `Distance 573`,
+`Damage 314`, `Health 51`, `Mana 19`).
+
+`--self-test` checks the `repr()` vectors, a synthetic fixture covering every
+delta form and skip path, render byte-stability and the pin round trip, then -
+with a VPK/VPK snapshot and the committed headers present - requires the emitted
+pool/row text and the `kSpecialKinds[]` table to match the committed headers
+line for line with the exact counts above (it also proves that feeding the
+committed table back as `prev` moves no kind). Skips are counted as
+`ability_specials_items_missing`, `ability_specials_abilities_missing` and
+`ability_specials_empty`.
+
+Documented deviations (unreachable on current data): a numeric token that
+parses to a non-finite double is counted as dynamic instead of being printed as
+the Python `inff`/`nanf` spelling, and a duplicated ability name across nested
+blocks resolves by sorted key order (the reference keeps the last KV
+assignment). The artifacts carry this tool's banner instead of the reference's;
+everything from the pool table onward is byte-identical.
 
 ## fenv DumpIR notes (format version 1)
 

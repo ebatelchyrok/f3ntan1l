@@ -2153,6 +2153,12 @@ bool ParseCommittedValue(std::string_view raw, std::uint32_t &value) {
 
 } // namespace
 
+const char *InferSpecialTypeFor(std::string_view key) noexcept {
+  // The heuristic lives in the anonymous namespace above; this is the
+  // read-only export `--emit special-kinds` needs (same rules, no state).
+  return InferSpecialType(key);
+}
+
 bool ParseCommittedDomainEnums(std::string_view text,
                                std::map<std::string, CommittedEnum> &out) {
   out.clear();

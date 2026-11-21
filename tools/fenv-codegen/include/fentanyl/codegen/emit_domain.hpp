@@ -71,6 +71,12 @@ const char *DomainFamilyFlag(DomainFamily family) noexcept;
 const char *DomainArtifactName(DomainFamily family) noexcept;
 bool ParseDomainFamily(std::string_view name, DomainFamily &out) noexcept;
 
+// Reference `infer_special_type()` naming heuristic (after the canonical pins
+// and the previously published table): the SDK value-type spelling of a
+// SpecialKey raw name ("float", "bool", "Duration", "Distance", "Damage",
+// "Mana", "Health"). Pure: no state, no I/O, never returns nullptr.
+const char *InferSpecialTypeFor(std::string_view key) noexcept;
+
 // One enumerator: the data spelling it was derived from, the C++ identifier and
 // the FNV-1a 32 id stored in the enum.
 struct DomainRow {
