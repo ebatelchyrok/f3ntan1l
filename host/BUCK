@@ -33,6 +33,9 @@ cxx_library(
         "//sdk:fentanyl_sdk",
         "//third_party/internal-sdk:headers",
         "//third_party/imgui:imgui",
+        # Host-only detour/JIT support. Never add to COFF plugin targets; see
+        # third_party/PolyHook_2_0/README.fentanyl.md.
+        "//third_party/PolyHook_2_0:polyhook2",
     ],
     visibility = ["PUBLIC"],
 )

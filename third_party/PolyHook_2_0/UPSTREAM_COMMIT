@@ -1,0 +1,49 @@
+# Vendored upstream revisions
+#
+# Everything below is copied source, not a submodule: `git submodule status`
+# is deliberately untouched by this directory.
+#
+# Layout mirrors the upstream PolyHook repository layout, where the three
+# dependencies are submodules of the PolyHook root (asmjit/, asmtk/, zydis/)
+# and Zycore is a submodule of Zydis (zydis/dependencies/zycore).
+#
+# --- PolyHook 2.0 ---------------------------------------------------------
+# repository : https://github.com/stevemk14ebr/PolyHook_2_0
+# commit     : 49a95d4566d47342b122303cf73585cf22653b0a
+# date       : 2026-06-29T23:29:00Z
+# subject    : Fix dynamic_cast crash caused by missing RTTI prefix in cloned vtable (#223)
+# license    : MIT (see LICENSE)
+# note       : upstream publishes no tags; this is the tip of `master` at
+#              vendoring time (2026-11-22).
+#
+# --- AsmJit ---------------------------------------------------------------
+# repository : https://github.com/asmjit/asmjit
+# commit     : a3199e8857792cd10b7589ff5d58343d2c9008ea
+# version    : 1.17.0 (ASMJIT_LIBRARY_VERSION in src/asmjit/core/api-config.h,
+#              ABI namespace v1_17)
+# role       : code generation for detours / ILCallback
+# license    : Zlib (see asmjit/LICENSE.md)
+#
+# --- AsmTK ----------------------------------------------------------------
+# repository : https://github.com/asmjit/asmtk
+# commit     : 3bce8a48aa895e6d639501d1f1105ab5fe007753
+# version    : no version macro upstream; identified by commit
+# role       : assembler text parser used by PolyHook's x86 detour path
+# license    : Zlib (see asmtk/LICENSE.md)
+#
+# --- Zydis ----------------------------------------------------------------
+# repository : https://github.com/zyantific/zydis
+# commit     : a2278f1d254e492f6a6b39f6cb5d1f5d515659dc
+# version    : 4.1.1.0 (project(Zydis VERSION ...) in zydis/CMakeLists.txt)
+# role       : instruction decoder/formatter
+# license    : MIT (see zydis/LICENSE)
+#
+# --- Zycore ---------------------------------------------------------------
+# repository : https://github.com/zyantific/zycore-c
+# commit     : 0b2432ced0884fd152b471d97ecf0258ff4d859f
+# version    : 1.5.2.0 (project(Zycore VERSION ...))
+# role       : Zydis core runtime/allocation helpers
+# license    : MIT (see zydis/dependencies/zycore/LICENSE)
+#
+# All dependency commits are exactly the revisions PolyHook's own commit
+# recorded for its submodules, so the vendored set is internally consistent.

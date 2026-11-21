@@ -186,6 +186,12 @@ build-plugins:
 build-tests:
     @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck build //tests/... --show-output
 
+# Host-only smoke test for the vendored PolyHook 2.0 static library: installs a
+# detour on a function inside the test process (no game, no RVA), verifies the
+# redirection, then removes it.
+polyhook-smoke:
+    @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck run //tests:polyhook_smoke_test
+
 # Какие цели плагинов видит Buck.
 plugins:
     @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck targets //plugins/...

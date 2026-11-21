@@ -1,0 +1,288 @@
+# third_party/PolyHook_2_0/BUCK
+#
+# Vendored PolyHook 2.0 + its transitive dependencies (AsmJit, AsmTK, Zydis,
+# Zycore) - HOST-ONLY (CRT/STL/exceptions permitted).
+#
+# Must never be added to COFF (.obj) plugin targets: PolyHook is C++ with a
+# CRT, STL containers, std::format, <filesystem> and `throw`, all of which
+# violate the CoffLoader purity audit (LookupSafeCoffExternal whitelist,
+# no __CxxFrameHandler4 unwind tables). Only Direct-DLL host targets and host
+# test binaries may depend on these libraries.
+#
+# See README.fentanyl.md and UPSTREAM_COMMIT in this directory for provenance
+# and the update procedure.
+
+load(
+    "//bzl:dota_rules.bzl",
+    "DOTA_WINDOWS_PREPROCESSOR_FLAGS",
+)
+
+# Buck2 places exported headers in the consumer-visible header tree at
+# `<header_namespace>/<package-relative path>`. The dependencies below are
+# vendored with their pristine upstream layout (`asmjit/src/asmjit/...`,
+# `zydis/include/Zydis/...`), while their public include paths are
+# `<asmjit/x86.h>`, `<Zydis/Zydis.h>`, `<asmtk/asmtk.h>`. Exporting headers as a
+# dict (name -> source path) strips the include root, so the upstream layout
+# stays untouched and consumers still get the exact include paths upstream
+# ships.
+
+# ---------------------------------------------------------------------------
+# Zycore (C) - Zydis' core dependency. Vendored at
+# zydis/dependencies/zycore, exactly where Zydis' upstream CMake expects it.
+# ---------------------------------------------------------------------------
+cxx_library(
+    name = "zycore",
+    srcs = [
+        "zydis/dependencies/zycore/src/API/Memory.c",
+        "zydis/dependencies/zycore/src/API/Process.c",
+        "zydis/dependencies/zycore/src/API/Synchronization.c",
+        "zydis/dependencies/zycore/src/API/Terminal.c",
+        "zydis/dependencies/zycore/src/API/Thread.c",
+        "zydis/dependencies/zycore/src/Allocator.c",
+        "zydis/dependencies/zycore/src/ArgParse.c",
+        "zydis/dependencies/zycore/src/Bitset.c",
+        "zydis/dependencies/zycore/src/Format.c",
+        "zydis/dependencies/zycore/src/List.c",
+        "zydis/dependencies/zycore/src/String.c",
+        "zydis/dependencies/zycore/src/Vector.c",
+        "zydis/dependencies/zycore/src/Zycore.c",
+    ],
+        exported_headers = {
+        p[len("zydis/dependencies/zycore/include/"):]: p
+        for p in glob(["zydis/dependencies/zycore/include/**/*.h"])
+    },
+    header_namespace = "",
+    include_directories = ["zydis/dependencies/zycore/include"],
+    preferred_linkage = "static",
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    # Pure C sources: no /std:c++20 here, cl.exe compiles .c as C.
+    # ZYCORE_STATIC_BUILD keeps ZYCORE_EXPORT empty instead of __declspec(dllimport).
+    exported_preprocessor_flags = ["-DZYCORE_STATIC_BUILD=1"],
+    compiler_flags = [
+        "/O2",
+        "/Z7",
+    ],
+    visibility = ["PUBLIC"],
+)
+
+# ---------------------------------------------------------------------------
+# Zydis 4.1.1 (C) - instruction decoder/formatter used by PolyHook's
+# ZydisDisassembler. Pre-generated tables (src/Generated/*.inc) are vendored,
+# so no Zydis code generator step is required.
+# ---------------------------------------------------------------------------
+cxx_library(
+    name = "zydis",
+    srcs = [
+        "zydis/src/Decoder.c",
+        "zydis/src/DecoderData.c",
+        "zydis/src/Disassembler.c",
+        "zydis/src/Encoder.c",
+        "zydis/src/EncoderData.c",
+        "zydis/src/Formatter.c",
+        "zydis/src/FormatterATT.c",
+        "zydis/src/FormatterBase.c",
+        "zydis/src/FormatterBuffer.c",
+        "zydis/src/FormatterIntel.c",
+        "zydis/src/MetaInfo.c",
+        "zydis/src/Mnemonic.c",
+        "zydis/src/Register.c",
+        "zydis/src/Segment.c",
+        "zydis/src/SharedData.c",
+        "zydis/src/String.c",
+        "zydis/src/Utils.c",
+        "zydis/src/Zydis.c",
+    ],
+    # *.inc tables are #included by the sources above; Buck's CxxExtension enum
+    # has no `.inc`, so they are declared as headers (still tracked as inputs).
+    headers = [
+        "zydis/src/Generated/AccessedFlags.inc",
+        "zydis/src/Generated/DecoderTables.inc",
+        "zydis/src/Generated/EncoderTables.inc",
+        "zydis/src/Generated/EnumISAExt.inc",
+        "zydis/src/Generated/EnumISASet.inc",
+        "zydis/src/Generated/EnumInstructionCategory.inc",
+        "zydis/src/Generated/EnumMnemonic.inc",
+        "zydis/src/Generated/EnumRegister.inc",
+        "zydis/src/Generated/FormatterStrings.inc",
+        "zydis/src/Generated/GetRelInfo.inc",
+        "zydis/src/Generated/InstructionDefinitions.inc",
+        "zydis/src/Generated/InstructionEncodings.inc",
+        "zydis/src/Generated/OperandDefinitions.inc",
+        "zydis/src/Generated/RegisterClassLookup.inc",
+        "zydis/src/Generated/RegisterLookup.inc",
+    ],
+        exported_headers = {
+        p[len("zydis/include/"):]: p
+        for p in glob(["zydis/include/**/*.h"])
+    },
+    header_namespace = "",
+    # Mirrors Zydis' CMake: public "include", private "src" (the sources include
+    # the pre-generated <Generated/*.inc> tables from there).
+    include_directories = [
+        "zydis/include",
+        "zydis/src",
+    ],
+    preferred_linkage = "static",
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS + ["-D_CRT_SECURE_NO_WARNINGS=1"],
+    exported_preprocessor_flags = ["-DZYDIS_STATIC_BUILD=1"],
+    compiler_flags = [
+        "/O2",
+        "/Z7",
+    ],
+    # Zydis' public headers include <Zycore/...>, so Zycore must be exported.
+    exported_deps = [":zycore"],
+    visibility = ["PUBLIC"],
+)
+
+# ---------------------------------------------------------------------------
+# AsmJit 1.17.0 (C++17) - code generation used by PolyHook's detours and
+# ILCallback. All backends (core/x86/arm) are built, matching upstream.
+# ---------------------------------------------------------------------------
+cxx_library(
+    name = "asmjit",
+    srcs = [
+        "asmjit/src/asmjit/core/archtraits.cpp",
+        "asmjit/src/asmjit/core/assembler.cpp",
+        "asmjit/src/asmjit/core/builder.cpp",
+        "asmjit/src/asmjit/core/codeholder.cpp",
+        "asmjit/src/asmjit/core/codewriter.cpp",
+        "asmjit/src/asmjit/core/compiler.cpp",
+        "asmjit/src/asmjit/core/constpool.cpp",
+        "asmjit/src/asmjit/core/cpuinfo.cpp",
+        "asmjit/src/asmjit/core/emithelper.cpp",
+        "asmjit/src/asmjit/core/emitter.cpp",
+        "asmjit/src/asmjit/core/emitterutils.cpp",
+        "asmjit/src/asmjit/core/environment.cpp",
+        "asmjit/src/asmjit/core/errorhandler.cpp",
+        "asmjit/src/asmjit/core/formatter.cpp",
+        "asmjit/src/asmjit/core/func.cpp",
+        "asmjit/src/asmjit/core/funcargscontext.cpp",
+        "asmjit/src/asmjit/core/globals.cpp",
+        "asmjit/src/asmjit/core/inst.cpp",
+        "asmjit/src/asmjit/core/instdb.cpp",
+        "asmjit/src/asmjit/core/jitallocator.cpp",
+        "asmjit/src/asmjit/core/jitruntime.cpp",
+        "asmjit/src/asmjit/core/logger.cpp",
+        "asmjit/src/asmjit/core/operand.cpp",
+        "asmjit/src/asmjit/core/osutils.cpp",
+        "asmjit/src/asmjit/core/ralocal.cpp",
+        "asmjit/src/asmjit/core/rapass.cpp",
+        "asmjit/src/asmjit/core/rastack.cpp",
+        "asmjit/src/asmjit/core/string.cpp",
+        "asmjit/src/asmjit/core/support.cpp",
+        "asmjit/src/asmjit/core/target.cpp",
+        "asmjit/src/asmjit/core/type.cpp",
+        "asmjit/src/asmjit/core/virtmem.cpp",
+        "asmjit/src/asmjit/core/zone.cpp",
+        "asmjit/src/asmjit/core/zonehash.cpp",
+        "asmjit/src/asmjit/core/zonelist.cpp",
+        "asmjit/src/asmjit/core/zonestack.cpp",
+        "asmjit/src/asmjit/core/zonetree.cpp",
+        "asmjit/src/asmjit/core/zonevector.cpp",
+        "asmjit/src/asmjit/arm/armformatter.cpp",
+        "asmjit/src/asmjit/arm/a64assembler.cpp",
+        "asmjit/src/asmjit/arm/a64builder.cpp",
+        "asmjit/src/asmjit/arm/a64compiler.cpp",
+        "asmjit/src/asmjit/arm/a64emithelper.cpp",
+        "asmjit/src/asmjit/arm/a64formatter.cpp",
+        "asmjit/src/asmjit/arm/a64func.cpp",
+        "asmjit/src/asmjit/arm/a64instapi.cpp",
+        "asmjit/src/asmjit/arm/a64instdb.cpp",
+        "asmjit/src/asmjit/arm/a64operand.cpp",
+        "asmjit/src/asmjit/arm/a64rapass.cpp",
+        "asmjit/src/asmjit/x86/x86assembler.cpp",
+        "asmjit/src/asmjit/x86/x86builder.cpp",
+        "asmjit/src/asmjit/x86/x86compiler.cpp",
+        "asmjit/src/asmjit/x86/x86emithelper.cpp",
+        "asmjit/src/asmjit/x86/x86formatter.cpp",
+        "asmjit/src/asmjit/x86/x86func.cpp",
+        "asmjit/src/asmjit/x86/x86instdb.cpp",
+        "asmjit/src/asmjit/x86/x86instapi.cpp",
+        "asmjit/src/asmjit/x86/x86operand.cpp",
+        "asmjit/src/asmjit/x86/x86rapass.cpp",
+    ],
+        exported_headers = {
+        p[len("asmjit/src/"):]: p
+        for p in glob(["asmjit/src/**/*.h"])
+    },
+    header_namespace = "",
+    include_directories = ["asmjit/src"],
+    preferred_linkage = "static",
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    # ASMJIT_STATIC suppresses __declspec(dllimport) on the public API. The
+    # default ABI namespace (v1_17) is intentionally left untouched: PolyHook
+    # is built against this exact copy, so producers/consumers must agree.
+    exported_preprocessor_flags = ["-DASMJIT_STATIC=1"],
+    compiler_flags = [
+        "/std:c++20",
+        "/utf-8",
+        "/O2",
+        "/Z7",
+        "/EHsc",
+    ],
+    visibility = ["PUBLIC"],
+)
+
+# ---------------------------------------------------------------------------
+# AsmTK (AsmJit assembler-text parser) used by PolyHook's x86 detour path.
+# ---------------------------------------------------------------------------
+cxx_library(
+    name = "asmtk",
+    srcs = [
+        "asmtk/src/asmtk/asmparser.cpp",
+        "asmtk/src/asmtk/asmtokenizer.cpp",
+    ],
+        exported_headers = {
+        p[len("asmtk/src/"):]: p
+        for p in glob(["asmtk/src/**/*.h"])
+    },
+    header_namespace = "",
+    include_directories = ["asmtk/src"],
+    preferred_linkage = "static",
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    exported_preprocessor_flags = ["-DASMTK_STATIC=1"],
+    compiler_flags = [
+        "/std:c++20",
+        "/utf-8",
+        "/O2",
+        "/Z7",
+        "/EHsc",
+    ],
+    # AsmTK's public headers include <asmjit/...>, so AsmJit must be exported.
+    exported_deps = [":asmjit"],
+    visibility = ["PUBLIC"],
+)
+
+# ---------------------------------------------------------------------------
+# PolyHook 2.0 static library.
+# ---------------------------------------------------------------------------
+cxx_library(
+    name = "polyhook2",
+    srcs = glob(["sources/*.cpp"]),
+    # InternalUtils.hpp is #included by the .cpp files above.
+    headers = glob(["sources/*.hpp"]),
+    exported_headers = glob(["polyhook2/**/*.hpp"]),
+    header_namespace = "",
+    # PolyHook's public includes are rooted at the upstream repo root
+    # (`#include "polyhook2/Detour/x64Detour.hpp"`).
+    include_directories = ["."],
+    preferred_linkage = "static",
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    # Host-only build flags: CRT, STL, RTTI and exceptions are permitted here
+    # (this is not a COFF/.obj plugin target).
+    compiler_flags = [
+        "/std:c++20",
+        "/utf-8",
+        "/O2",
+        "/Z7",
+        "/EHsc",
+    ],
+    # PolyHook's public headers include <asmjit/...> and <Zydis/...>, so these
+    # are exported dependencies (consumers need their headers too).
+    exported_deps = [
+        ":asmjit",
+        ":asmtk",
+        ":zydis",
+    ],
+    visibility = ["PUBLIC"],
+)

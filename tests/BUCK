@@ -23,3 +23,21 @@ cxx_binary(
     deps = ["//sdk:fentanyl_sdk"],
     visibility = ["PUBLIC"],
 )
+
+# Host-only smoke test for the vendored PolyHook 2.0 static library.
+# It detours a function that lives in the test process itself; nothing outside
+# the process is touched. Must never be moved into a COFF/.obj target - the
+# PolyHook dependency uses CRT/STL/exceptions.
+cxx_binary(
+    name = "polyhook_smoke_test",
+    srcs = [
+        "polyhook_smoke_test.cpp",
+        "polyhook_smoke_target.cpp",
+    ],
+    headers = ["polyhook_smoke_target.hpp"],
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    linker_flags = DOTA_DLL_LINKER_FLAGS,
+    deps = ["//third_party/PolyHook_2_0:polyhook2"],
+    visibility = ["PUBLIC"],
+)
