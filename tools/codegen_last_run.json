@@ -1,4 +1,6 @@
 {
+  "ability_special_pool": 17483,
+  "ability_special_rows": 10210,
   "blob_trait_emitted": 1977,
   "field_alias_type_mismatch": 0,
   "field_array_emitted": 432,

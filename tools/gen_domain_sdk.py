@@ -2088,6 +2088,10 @@ class DiscoveryResult:
     ability_numeric_ids: dict[str, str] = field(default_factory=dict)
     ability_map: dict[str, AbilityMeta] = field(default_factory=dict)
     canonical_ability_meta: dict[str, AbilityMeta] = field(default_factory=dict)
+    # ability/item iname -> raw VPK ``AbilityValues`` block. Feeds the
+    # generated ability_specials.gen.hpp table (base arrays + talent /
+    # scepter / shard delta runs); never used for entity class emission.
+    ability_values_raw: dict[str, dict] = field(default_factory=dict)
 
     extra_buffs: list[tuple[str, str]] = field(default_factory=list)
     all_buff_structs: list[tuple[str, str, list[SchemaFieldDef]]] = field(
@@ -2541,6 +2545,10 @@ def discover_sources(
     res.hero_raw = heroes_raw
     res.unit_raw = units_raw
     res.ability_numeric_ids = ability_ids
+    for av_name, av_block in list(items_kv.items()) + list(abs_kv.items()):
+        av_values = av_block.get("AbilityValues")
+        if isinstance(av_values, dict):
+            res.ability_values_raw.setdefault(av_name, av_values)
 
     def norm_key(s: str) -> str:
         return re.sub(r"[^a-z0-9]", "", s.lower())
@@ -3290,6 +3298,274 @@ def write_special_kinds_header(out_dir: Path, disc: DiscoveryResult) -> int:
     )
     (out_dir / "special_kinds.gen.hpp").write_text("\n".join(lines), encoding="utf-8")
     return len(kind_rows)
+
+
+# AbilityValues node values are decimal KVs: a scalar string ("1200"),
+# a level array ("65 125 185 245"), or a node carrying a ``value`` plus
+# sibling delta keys (``special_bonus_unique_*`` / ``special_bonus_scepter``
+# / ``special_bonus_shard``) with operators (+ - = x, optional %).
+_ABILITY_VALUE_NUM_RE = re.compile(r"^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$")
+_ABILITY_VALUE_DELTA_RE = re.compile(
+    r"^([+\-=xX*])?([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)(%)?$"
+)
+
+
+def _ability_value_tokens(raw: object) -> list[str]:
+    if raw is None:
+        return []
+    if not isinstance(raw, str):
+        raw = str(raw)
+    return raw.replace(",", " ").split()
+
+
+def _ability_value_base(raw: object) -> list[float] | None:
+    """Parse a base run; None when the value is a runtime expression."""
+    out: list[float] = []
+    for tok in _ability_value_tokens(raw):
+        # ``=0`` is the KV way of spelling a literal default.
+        core = tok[1:] if tok.startswith("=") else tok
+        if not _ABILITY_VALUE_NUM_RE.match(core):
+            return None
+        out.append(float(core))
+    return out
+
+
+def _ability_value_deltas(raw: object, base: list[float]) -> list[float] | None:
+    """Normalize a delta run into additive float offsets against ``base``.
+
+    The runtime table stores a flat float pool only, so ``=`` (set),
+    ``x`` (multiply) and ``%`` (relative) forms are resolved at generation
+    time against the base value of the same level index. ``None`` means the
+    run is not statically evaluable and the row is left out.
+    """
+    out: list[float] = []
+    for i, tok in enumerate(_ability_value_tokens(raw)):
+        m = _ABILITY_VALUE_DELTA_RE.match(tok)
+        if not m:
+            return None
+        op = (m.group(1) or "").lower()
+        val = float(m.group(2))
+        pct = bool(m.group(3))
+        base_at = base[i if i < len(base) else len(base) - 1] if base else 0.0
+        if pct:
+            amount = base_at * (abs(val) / 100.0)
+            out.append(-amount if op == "-" else amount)
+        elif op == "=":
+            out.append(val - base_at)
+        elif op in ("x", "*"):
+            out.append(base_at * val - base_at)
+        elif op == "-":
+            out.append(-val)
+        else:
+            out.append(val)
+    return out
+
+
+def _cpp_f32_literal(v: float) -> str:
+    text = repr(float(v))
+    if "e" in text or "E" in text:
+        return text + "f"
+    return text + "f" if "." in text else text + ".0f"
+
+
+def write_ability_specials_header(
+    out_dir: Path, disc: DiscoveryResult
+) -> tuple[int, int]:
+    """Emit the VPK-backed AbilityValues table (host Data_EvalAbilitySpecial).
+
+    Rows are sorted by (ability_hash, key_hash): the ability identity is
+    ``Hash(Ability_GetName(handle))`` and the key identity is the compile-time
+    ``SpecialKey`` FNV-1a hash, so the host can binary-search the table with
+    zero runtime strings. Each row points into one shared ``float`` pool:
+    the per-level base run plus the talent / scepter / shard delta runs.
+    """
+    rows: list[
+        tuple[int, int, int, list[float], list[float], list[float], list[float]]
+    ] = []
+    skipped_dynamic = 0
+    skipped_ambiguous = 0
+    talent_rows = 0
+    scepter_rows = 0
+    shard_rows = 0
+    for av_name, av in sorted(disc.ability_values_raw.items()):
+        ability_hash = fnv1a_32(av_name)
+        for key_name, node in av.items():
+            base: list[float] = []
+            if isinstance(node, dict):
+                if node.get("dynamic_value"):
+                    skipped_dynamic += 1
+                    continue
+                if "value" in node:
+                    parsed = _ability_value_base(node["value"])
+                    if parsed is None:
+                        skipped_dynamic += 1
+                        continue
+                    base = parsed
+                deltas: dict[str, tuple[int, list[float]]] = {}
+            elif isinstance(node, str):
+                parsed = _ability_value_base(node)
+                if parsed is None:
+                    skipped_dynamic += 1
+                    continue
+                base = parsed
+                deltas = {}
+            else:
+                skipped_dynamic += 1
+                continue
+
+            ambiguous = False
+            if isinstance(node, dict):
+                for dk, dv in node.items():
+                    if not dk.startswith("special_bonus_") or not isinstance(dv, str):
+                        continue
+                    if dk == "special_bonus_scepter":
+                        category = "scepter"
+                    elif dk == "special_bonus_shard":
+                        category = "shard"
+                    elif dk.startswith("special_bonus_facet_"):
+                        # Facet-gated delta: owner facet state is not modeled
+                        # here, so keep the base run only.
+                        continue
+                    else:
+                        category = "talent"
+                    if category in deltas:
+                        ambiguous = True
+                        break
+                    parsed_delta = _ability_value_deltas(dv, base)
+                    if parsed_delta is None:
+                        ambiguous = True
+                        break
+                    deltas[category] = (fnv1a_32(dk), parsed_delta)
+            if ambiguous:
+                skipped_ambiguous += 1
+                continue
+            if not base and not deltas:
+                continue
+
+            talent_hash, talent_run = deltas.get("talent", (0, []))
+            _, scepter_run = deltas.get("scepter", (0, []))
+            _, shard_run = deltas.get("shard", (0, []))
+            if talent_run:
+                talent_rows += 1
+            if scepter_run:
+                scepter_rows += 1
+            if shard_run:
+                shard_rows += 1
+            rows.append(
+                (
+                    ability_hash,
+                    fnv1a_32(key_name),
+                    talent_hash,
+                    base,
+                    talent_run,
+                    scepter_run,
+                    shard_run,
+                )
+            )
+
+    rows.sort(key=lambda r: (r[0], r[1]))
+
+    pool: list[float] = []
+    spans: list[
+        tuple[tuple[int, int], tuple[int, int], tuple[int, int], tuple[int, int]]
+    ] = []
+    for _, _, _, base, talent_run, scepter_run, shard_run in rows:
+        run_spans = []
+        for run in (base, talent_run, scepter_run, shard_run):
+            if not run:
+                run_spans.append((0, 0))
+                continue
+            off = len(pool)
+            pool.extend(run)
+            run_spans.append((off, len(run)))
+        spans.append((run_spans[0], run_spans[1], run_spans[2], run_spans[3]))
+
+    lines = [
+        "#pragma once",
+        "",
+        "// Auto-generated by tools/gen_domain_sdk.py - VPK AbilityValues table.",
+        "// Rows are sorted by (ability_hash, key_hash); ability_hash is",
+        "// Hash(Ability_GetName(handle)) and key_hash is the SpecialKey FNV-1a hash.",
+        "// Each PoolSpan indexes kAbilitySpecialValuePool; count 0 = absent run.",
+        "",
+        "#include <cstddef>",
+        "#include <cstdint>",
+        "",
+        "namespace dota::ability_specials {",
+        "",
+        "struct PoolSpan {",
+        "    uint32_t offset;",
+        "    uint16_t count;",
+        "};",
+        "",
+        "struct AbilitySpecialRow {",
+        "    uint32_t ability_hash;",
+        "    uint32_t key_hash;",
+        "    uint32_t talent_hash;  // 0 = no talent-gated delta",
+        "    PoolSpan base;         // per-level base values",
+        "    PoolSpan talent;       // additive talent delta (gated by talent_hash)",
+        "    PoolSpan scepter;      // additive Aghanim's Scepter delta",
+        "    PoolSpan shard;        // additive Aghanim's Shard delta",
+        "};",
+        "",
+        "inline constexpr float kAbilitySpecialValuePool[] = {",
+    ]
+    for i in range(0, len(pool), 8):
+        chunk = ", ".join(_cpp_f32_literal(v) for v in pool[i : i + 8])
+        lines.append(f"    {chunk},")
+    lines.extend(
+        [
+            "};",
+            "",
+            "inline constexpr AbilitySpecialRow kAbilitySpecialRows[] = {",
+        ]
+    )
+    for (ah, kh, th, _b, _t, _s, _sh), (bs, ts, ss, shs) in zip(rows, spans):
+        lines.append(
+            f"    {{0x{ah:08X}u, 0x{kh:08X}u, 0x{th:08X}u, "
+            f"{{{bs[0]}u, {bs[1]}u}}, {{{ts[0]}u, {ts[1]}u}}, "
+            f"{{{ss[0]}u, {ss[1]}u}}, {{{shs[0]}u, {shs[1]}u}}}},"
+        )
+    lines.extend(
+        [
+            "};",
+            "",
+            "inline constexpr size_t kAbilitySpecialRowCount =",
+            "    sizeof(kAbilitySpecialRows) / sizeof(kAbilitySpecialRows[0]);",
+            "",
+            "inline constexpr const AbilitySpecialRow *FindAbilitySpecial(",
+            "    uint32_t ability_hash, uint32_t key_hash) noexcept {",
+            "    size_t lo = 0;",
+            "    size_t hi = kAbilitySpecialRowCount;",
+            "    while (lo < hi) {",
+            "        size_t mid = lo + ((hi - lo) >> 1);",
+            "        const AbilitySpecialRow &row = kAbilitySpecialRows[mid];",
+            "        if (row.ability_hash < ability_hash ||",
+            "            (row.ability_hash == ability_hash && row.key_hash < key_hash)) {",
+            "            lo = mid + 1;",
+            "        } else if (row.ability_hash == ability_hash &&",
+            "                   row.key_hash == key_hash) {",
+            "            return &row;",
+            "        } else {",
+            "            hi = mid;",
+            "        }",
+            "    }",
+            "    return nullptr;",
+            "}",
+            "",
+            "} // namespace dota::ability_specials",
+            "",
+        ]
+    )
+    (out_dir / "ability_specials.gen.hpp").write_text(
+        "\n".join(lines), encoding="utf-8"
+    )
+    print(
+        f"  [ability_specials] {len(rows)} rows ({len(pool)} floats), "
+        f"talent={talent_rows} scepter={scepter_rows} shard={shard_rows}, "
+        f"dynamic_skipped={skipped_dynamic} ambiguous_skipped={skipped_ambiguous}"
+    )
+    return len(rows), len(pool)
 
 
 def write_items_header(out_dir: Path, disc: DiscoveryResult) -> Counter:
@@ -8776,6 +9052,7 @@ def main() -> None:
     db_summary = write_game_database_header(out_dir, disc, lua_db)
     item_bases = write_items_header(out_dir, disc)
     ab_cls_cnt, ab_bases, ability_stems = write_abilities_header(out_dir, disc)
+    spec_rows, spec_pool = write_ability_specials_header(out_dir, disc)
     buff_cnt = write_buffs_header(out_dir, disc)
     hero_ab_cnt, hero_rich, hero_thin, hero_sources = write_hero_headers(
         out_dir, disc, lua_db, ability_stems
@@ -8799,6 +9076,8 @@ def main() -> None:
     counts = collect_baseline_counts(
         disc, sch_cnt, hero_rich, hero_thin, enum_stats, hero_sources
     )
+    counts["ability_special_rows"] = spec_rows
+    counts["ability_special_pool"] = spec_pool
     write_baseline_files(
         repo_root, counts, enum_stats.get("fqns", []), args.update_baseline
     )
@@ -8812,6 +9091,7 @@ def main() -> None:
         f"noop={CODEGEN_STATS.get('special_canonical_noop', 0)}, "
         f"name_skipped={CODEGEN_STATS.get('special_canonical_name_skipped', 0)})\n"
         f"  SpecialKinds:   {kinds_count} hashed rows\n"
+        f"  AbilitySpecials:{spec_rows} rows / {spec_pool} floats\n"
         f"  SchemaEnums:    {enum_stats.get('emitted', 0)} emitted, "
         f"{enum_stats.get('denied', 0)} denied\n"
         f"  FieldEnumLink:  {counts['field_enum_linked']} linked, "

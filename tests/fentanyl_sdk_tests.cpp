@@ -576,7 +576,7 @@ TestHeroEntitySet PopulateOmniMockWorld(const HostBindings &host,
   courier_info.max_hp = 150.0f;
   s.courier = host.MockSpawnUnit(&courier_info, "npc_dota_courier",
                                  "C_DOTA_Unit_Courier", false);
-  SetSchema(host, s.courier, "m_hOwnerEntity", Handle{s.hero});
+  SetSchema(host, s.courier, "m_hOwnerEntity", ToCHandle(s.hero));
   SetSchema(host, s.courier, "m_nCourierState",
             static_cast<int32_t>(Enum::CourierState::DeliveringItems));
   SetSchema(host, s.courier, "m_bFlyingCourier", bool{true});
@@ -969,6 +969,8 @@ bool RunSuite2(const HostBindings &host,
   CCourier courier = Couriers::Local();
   CHECK(courier && courier.State() == Enum::CourierState::DeliveringItems &&
         courier.IsFlying());
+  // m_hOwnerEntity is a 4-byte wire CHandle.
+  CHECK(CNPC(Handle{s.courier}).GetOwner().Id() == Handle{s.hero});
   courier.DeliverItems();
 
   CHECK(TeamActions::CanUseGlyph());
@@ -2741,6 +2743,9 @@ bool RunSuite8(const HostBindings &host,
   const uint64_t bear_raw = host.MockSpawnUnit(
       &bear_info, "npc_dota_lone_druid_bear1", "C_DOTA_Unit_SpiritBear", false);
   CHECK(CustomEntities::GetSpiritBear(me).Id().raw == bear_raw);
+  // m_hBear is a 4-byte wire CHandle and wins over the creep scan.
+  SetSchema(host, me_raw, "m_hBear", ToCHandle(enemy.Id().raw));
+  CHECK(CustomEntities::GetSpiritBear(me).Id().raw == enemy_raw);
 
   HeroInfo clone_info{};
   clone_info.kind = EntityKind::Hero;
@@ -2775,6 +2780,21 @@ bool RunSuite8(const HostBindings &host,
                                                "C_DOTA_BaseNPC_Hero", false);
   host.MockAddBuff(ally_raw, "modifier_wisp_tether", 12.0f, t + 12.0f, 1, false,
                    me_raw, 0);
+  CHECK(CustomEntities::GetTetheredUnit(me).Id().raw == ally_raw);
+  // The caster-side tether modifier's 4-byte wire m_hTarget is authoritative.
+  host.MockAddBuff(me_raw, "modifier_wisp_tether", 12.0f, t + 12.0f, 1, false,
+                   me_raw, 0);
+  CModifier tether{};
+  CModifier mods[64]{};
+  const size_t n_mods = me.ModifiersInto(std::span<CModifier>(mods, 64));
+  for (size_t i = 0; i < n_mods; ++i) {
+    if (mods[i] && mods[i].Is(BuffId::Modifier_WispTether)) {
+      tether = mods[i];
+      break;
+    }
+  }
+  CHECK(static_cast<bool>(tether));
+  SetSchema(host, tether.Id().raw, "m_hTarget", ToCHandle(ally_raw));
   CHECK(CustomEntities::GetTetheredUnit(me).Id().raw == ally_raw);
 
   // 4. Specialized Items / Abilities / Tower / NPC / Hero / Player /
@@ -2839,12 +2859,18 @@ bool RunSuite8(const HostBindings &host,
   const uint64_t tower_raw =
       host.MockSpawnUnit(&tower_info, "npc_dota_goodguys_tower1_mid",
                          "C_DOTA_BaseNPC_Tower", false);
-  SetSchema<Handle>(host, tower_raw, "m_hAttackTarget", enemy.Id());
+  SetSchema(host, tower_raw, "m_hAttackTarget", ToCHandle(enemy.Id().raw));
   CNPC tower_npc(Handle{tower_raw});
   CHECK(tower_npc.IsStructure());
   CHECK(Enum::HasFlag(tower_npc.UnitTypeFlags(), Enum::UnitTypeFlags::Tower));
   CHECK(tower_npc.AsTower().AttackTarget() == enemy);
   CHECK(Tower::GetAttackTarget(tower_npc) == enemy);
+  // Both attack-target fields are 4-byte wire CHandles; the primary wins and
+  // the tower-specific fallback still resolves once it is cleared.
+  SetSchema<CHandle>(host, tower_raw, "m_hAttackTarget", CHandle{});
+  SetSchema<CHandle>(host, tower_raw, "m_hTowerAttackTarget",
+                     ToCHandle(me.Id().raw));
+  CHECK(Tower::GetAttackTarget(tower_npc) == me);
 
   host.MockAddBuff(me_raw, "modifier_item_ultimate_scepter", -1.0f, 0.0f, 1,
                    false, me_raw, 0);
@@ -8151,6 +8177,116 @@ bool RunSuite32(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE 33: VPK AbilityValues table ====================
+bool RunSuite33(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 33] VPK AbilityValues table (levels + deltas)...\n");
+  host.MockReset();
+  host.MockSetTime(300.0f, 270.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo lina_info{};
+  lina_info.kind = EntityKind::Hero;
+  lina_info.team = Enum::TeamNum::Radiant;
+  lina_info.is_alive = true;
+  lina_info.is_dormant = false;
+  lina_info.pos = {0.0f, 0.0f, 128.0f};
+  lina_info.hp = 1000.0f;
+  lina_info.max_hp = 1000.0f;
+  lina_info.mana = 700.0f;
+  lina_info.max_mana = 700.0f;
+  lina_info.level = 25;
+  const uint64_t lina_raw = host.MockSpawnUnit(&lina_info, "npc_dota_hero_lina",
+                                               "C_DOTA_BaseNPC_Hero", true);
+
+  ActionInfo slave_info{};
+  slave_info.slot = 0;
+  slave_info.level = 3;
+  slave_info.is_learned = true;
+  slave_info.is_ready = true;
+  slave_info.mana_cost = 110.0f;
+  slave_info.cast_range = 1075.0f;
+  slave_info.cast_point = 0.35f;
+  slave_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  const uint64_t slave_raw =
+      host.MockAddAction(lina_raw, &slave_info, "lina_dragon_slave", 0, 0);
+
+  ActionInfo laguna_info{};
+  laguna_info.slot = 3;
+  laguna_info.level = 1;
+  laguna_info.is_learned = true;
+  laguna_info.is_ready = true;
+  laguna_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  const uint64_t laguna_raw =
+      host.MockAddAction(lina_raw, &laguna_info, "lina_laguna_blade", 0, 0);
+
+  host.Tick(1, 0.033f);
+
+  CAbility slave(Handle{slave_raw});
+  CAbility laguna(Handle{laguna_raw});
+
+  // Per-level base run straight from the VPK (65/125/185/245).
+  CHECK(slave.Special(SpecialKey::DragonSlaveDamage, 1) == 65.0f);
+  CHECK(slave.Special(SpecialKey::DragonSlaveDamage, 2) == 125.0f);
+  CHECK(slave.Special(SpecialKey::DragonSlaveDamage, 3) == 185.0f);
+  // -1 == current ability level (the mock action is level 3).
+  CHECK(slave.Special(SpecialKey::DragonSlaveDamage) == 185.0f);
+  // Out-of-range levels clamp to the run bounds.
+  CHECK(slave.Special(SpecialKey::DragonSlaveDamage, 99) == 245.0f);
+  CHECK(slave.Special(SpecialKey::DragonSlaveDamage, 0) == 65.0f);
+  // Scalar KV values are single-element runs.
+  CHECK(slave.Special(SpecialKey::DragonSlaveSpeed) == 1200.0f);
+
+  // Talent delta: dragon_slave cooldown 11/10/9/8 plus the learned
+  // special_bonus_unique_lina_1 delta (-3).
+  CHECK(slave.Special(SpecialKey::AbilityCooldown, 1) == 11.0f);
+  ActionInfo talent_info{};
+  talent_info.slot = 11;
+  talent_info.level = 1;
+  talent_info.is_learned = true;
+  talent_info.is_ready = true;
+  host.MockAddAction(lina_raw, &talent_info, "special_bonus_unique_lina_1", 0,
+                     0);
+  host.Tick(1, 0.033f);
+  CHECK(slave.Special(SpecialKey::AbilityCooldown, 1) == 8.0f);
+  CHECK(slave.Special(SpecialKey::AbilityCooldown, 2) == 7.0f);
+
+  // Shard delta: laguna blade supercharge_duration 0 + 5 once the owner has
+  // Aghanim's Shard.
+  CHECK(laguna.Special(SpecialKey::SuperchargeDuration, 1) == 0.0f);
+  SetSchema(host, lina_raw, "m_bHasShard", true);
+  host.Tick(1, 0.033f);
+  CHECK(laguna.Special(SpecialKey::SuperchargeDuration, 1) == 5.0f);
+
+  // Unknown key / unknown ability fall back to 0 (no table row).
+  CHECK(api->Data_EvalAbilitySpecial(Handle{slave_raw},
+                                     Hash("fentanyl_unknown_key"), 1) == 0.0f);
+  ActionInfo unknown_info = slave_info;
+  const uint64_t unknown_raw = host.MockAddAction(
+      lina_raw, &unknown_info, "fentanyl_unknown_ability", 0, 0);
+  // dynamic_value rows are deliberately not tabulated.
+  ActionInfo bauble_info{};
+  bauble_info.level = 1;
+  bauble_info.is_learned = true;
+  const uint64_t bauble_raw = host.MockAddAction(
+      lina_raw, &bauble_info, "item_enchanters_bauble", 0, 0);
+  host.Tick(1, 0.033f);
+  CHECK(api->Data_EvalAbilitySpecial(
+            Handle{unknown_raw},
+            static_cast<uint32_t>(SpecialKey::DragonSlaveDamage), 1) == 0.0f);
+  CHECK(api->Data_EvalAbilitySpecial(Handle{bauble_raw}, Hash("current_bonus"),
+                                     1) == 0.0f);
+
+  // Explicit mock special overrides still win over the static table.
+  host.MockSetSpecialValue(
+      slave_raw, static_cast<uint32_t>(SpecialKey::DragonSlaveDamage), 999.0f);
+  CHECK(slave.Special(SpecialKey::DragonSlaveDamage, 1) == 999.0f);
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 33] PASSED\n");
+  return true;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -8218,6 +8354,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite30(host, api);
   ok = ok && RunSuite31(host, api);
   ok = ok && RunSuite32(host, api);
+  ok = ok && RunSuite33(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

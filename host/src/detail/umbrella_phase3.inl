@@ -330,7 +330,10 @@ dota::Handle CustomEntities_GetSpiritBear(dota::Handle hero) {
     dota::Handle bear_from_schema{};
     if (target.IsValid()) {
         const dota::Hash32 chain[1] = {dota::Hash("m_hBear")};
-        Schema_ReadField(target, dota::Hash("client"), chain, &bear_from_schema, sizeof(bear_from_schema));
+        sdk::CHandle ch{};
+        if (Schema_ReadField(target, dota::Hash("client"), chain, &ch, sizeof(ch))) {
+            bear_from_schema = ch.to_handle();
+        }
         if (bear_from_schema.IsValid()) return bear_from_schema;
     }
     dota::Enum::TeamNum target_team = target.IsValid() ? Entity_GetTeamNum(target) : dota::Enum::TeamNum::None;
@@ -386,10 +389,12 @@ dota::Handle CustomEntities_GetTetheredUnit(dota::Handle hero) {
     constexpr dota::Hash32 kTetherMod = static_cast<dota::Hash32>(dota::BuffId::Modifier_WispTether);
     dota::Handle mod = NPC_GetModifierById(target, kTetherMod);
     if (mod.IsValid()) {
-        dota::Handle tethered{};
         const dota::Hash32 chain[1] = {dota::Hash("m_hTarget")};
-        Schema_ReadField(mod, dota::Hash("client"), chain, &tethered, sizeof(tethered));
-        if (tethered.IsValid() && tethered != target) return tethered;
+        sdk::CHandle ch{};
+        if (Schema_ReadField(mod, dota::Hash("client"), chain, &ch, sizeof(ch))) {
+            const dota::Handle tethered = ch.to_handle();
+            if (tethered.IsValid() && tethered != target) return tethered;
+        }
         dota::Handle caster = Modifier_GetCaster(mod);
         if (caster.IsValid() && caster != target) return caster;
     }
@@ -872,14 +877,17 @@ bool NPC_IsInRangeOfShop(dota::Handle npc, dota::Enum::ShopType shop, bool speci
 
 dota::Handle Tower_GetAttackTarget(dota::Handle tower) {
     if (!tower.IsValid()) return {};
-    dota::Handle target{};
     const dota::Hash32 chain1[1] = {dota::Hash("m_hAttackTarget")};
-    if (Schema_ReadField(tower, dota::Hash("client"), chain1, &target, sizeof(target)) && target.IsValid()) {
-        return target;
+    sdk::CHandle ch{};
+    if (Schema_ReadField(tower, dota::Hash("client"), chain1, &ch, sizeof(ch))) {
+        const dota::Handle target = ch.to_handle();
+        if (target.IsValid()) return target;
     }
     const dota::Hash32 chain2[1] = {dota::Hash("m_hTowerAttackTarget")};
-    if (Schema_ReadField(tower, dota::Hash("client"), chain2, &target, sizeof(target)) && target.IsValid()) {
-        return target;
+    ch = sdk::CHandle{};
+    if (Schema_ReadField(tower, dota::Hash("client"), chain2, &ch, sizeof(ch))) {
+        const dota::Handle target = ch.to_handle();
+        if (target.IsValid()) return target;
     }
     std::lock_guard<std::recursive_mutex> rlock(host::g_Runtime.mtx);
     for (const auto& atk : host::g_Runtime.attacks) {

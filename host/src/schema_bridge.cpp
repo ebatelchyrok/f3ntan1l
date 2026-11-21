@@ -1,3 +1,4 @@
+#include "ability_specials_lookup.hpp"
 #include "dota/generated/game_database.gen.hpp"
 #include "dota/generated/game_events.gen.hpp"
 #if __has_include("generated/localization.gen.hpp")
@@ -64,6 +65,19 @@ namespace host {
 uintptr_t GetClientBase() noexcept;
 
 } // namespace host
+
+// Defined later in this file / in the included detail fragments; the
+// AbilityValues evaluator below needs them before their definitions.
+namespace host_impl {
+
+std::string_view Ability_GetName(dota::Handle ab);
+int32_t Ability_GetLevel(dota::Handle ab);
+dota::Handle Ability_GetOwnerNPC(dota::Handle ab);
+dota::Handle NPC_GetAbilityById(dota::Handle npc, dota::Hash32 ability_id_hash);
+bool NPC_HasScepter(dota::Handle npc);
+bool NPC_HasShard(dota::Handle npc);
+
+} // namespace host_impl
 
 namespace host_impl {
 namespace {
@@ -5358,8 +5372,21 @@ Data_FindAbilityVData(std::string_view /*ability_name*/) {
   return nullptr;
 }
 
+namespace {
+
+// Talent deltas apply only while the owner has that talent ability learned
+// (special_bonus_* abilities sit at level 1 once picked).
+bool OwnerLearnedTalent(dota::Handle owner, dota::Hash32 talent_hash) {
+  if (!owner.IsValid() || talent_hash == 0)
+    return false;
+  const dota::Handle talent = NPC_GetAbilityById(owner, talent_hash);
+  return talent.IsValid() && Ability_GetLevel(talent) > 0;
+}
+
+} // namespace
+
 float Data_EvalAbilitySpecial(dota::Handle ability, dota::Hash32 key_hash,
-                              int32_t /*level_override*/) {
+                              int32_t level_override) {
   if (!ability.IsValid() || key_hash == 0)
     return 0.0f;
   if (host::g_Mock.enabled) {
@@ -5371,8 +5398,33 @@ float Data_EvalAbilitySpecial(dota::Handle ability, dota::Hash32 key_hash,
         return sit->second;
       }
     }
-    return 0.0f;
   }
+
+  // VPK AbilityValues table: identity is Hash(Ability_GetName(handle)),
+  // keyed by the SpecialKey FNV-1a hash. Applies the talent/scepter/shard
+  // delta runs when the owning unit exposes that state; otherwise the
+  // per-level base run is authoritative.
+  host::AbilitySpecialRowView row{};
+  if (host::FindAbilitySpecialRow(dota::Hash(Ability_GetName(ability)),
+                                  key_hash, &row)) {
+    int32_t level =
+        level_override >= 0 ? level_override : Ability_GetLevel(ability);
+    if (level < 1)
+      level = 1;
+    float val = host::SampleAbilitySpecialSpan(row.base, level);
+    const dota::Handle owner = Ability_GetOwnerNPC(ability);
+    if (row.talent.count != 0 && OwnerLearnedTalent(owner, row.talent_hash)) {
+      val += host::SampleAbilitySpecialSpan(row.talent, level);
+    }
+    if (row.scepter.count != 0 && NPC_HasScepter(owner)) {
+      val += host::SampleAbilitySpecialSpan(row.scepter, level);
+    }
+    if (row.shard.count != 0 && NPC_HasShard(owner)) {
+      val += host::SampleAbilitySpecialSpan(row.shard, level);
+    }
+    return val;
+  }
+
   float val = 0.0f;
   const dota::Hash32 chain[1] = {key_hash};
   if (Schema_ReadField(ability, dota::Hash("client"), chain, &val,
@@ -5725,7 +5777,9 @@ dota::Handle Entity_GetOwner(dota::Handle ent) {
     }
     dota::Handle owner{};
     const dota::Hash32 chain[1] = {dota::Hash("m_hOwnerEntity")};
-    Schema_ReadField(ent, dota::Hash("client"), chain, &owner, sizeof(owner));
+    sdk::CHandle ch{};
+    if (Schema_ReadField(ent, dota::Hash("client"), chain, &ch, sizeof(ch)))
+      owner = ch.to_handle();
     return owner;
   }
   void *raw = host::ResolveEntityFromHandleRaw(ent);

@@ -47,6 +47,10 @@ LARGE_REGISTRIES = {
     "protobuf_fields.gen.hpp",
     "special_kinds.gen.hpp",
     "game_database.gen.hpp",
+    # One sorted (ability_hash, key_hash) row per VPK AbilityValues entry,
+    # pointing into a shared float pool; splitting it would break the
+    # binary-search contract on (ability, key).
+    "ability_specials.gen.hpp",
 }
 REGISTRY_MAX_LINES = 40000
 
