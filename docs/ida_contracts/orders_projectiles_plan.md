@@ -37,7 +37,7 @@
 | F12 | `_patterns.hpp` генерируется из `source2-dump/patterns.json`; поддерживаются режимы `rip`/`disp`/`derived`, режима «адрес функции» нет | `tools/import_schema.py:430-452,501-546`; `third_party/internal-sdk/_patterns.hpp:154-283` |
 | F13 | Паттернов на заказы/сообщения/снаряды не существует (в `client`/`engine2` только entity-таблица, view matrix, GameRules, build number, network client, окно) | `_patterns.hpp:154-283` |
 | F14 | Валидация паттернов как инвариант уже реализована: уникальное совпадение + документированный anchor + cluster-байты | `tools/check_entity_patterns.py:40-64,202-263` |
-| F15 | COFF-совместимость: `kCurrentApiVersion = 0x000C0000`; загрузчик **отвергает** плагин с другой версией | `sdk/include/dota/detail/abi_autogen.hpp:9`; `host/src/coff_loader.cpp:1413-1422` |
+| F15 | COFF-совместимость: `kCurrentApiVersion = 0x000D0000`; загрузчик **отвергает** плагин с другой версией | `sdk/include/dota/detail/abi_autogen.hpp:9`; `host/src/coff_loader.cpp:1413-1422` |
 | F16 | Расширение host-функциональности без ABI-bump — существующий паттерн (экспорты резолвера движка) | `host/include/host_core.hpp:510-536` |
 | F17 | host собирается как обычная DLL (`DOTA_HOST_BUILD`, `DOTA_BUILD_DLL`), STL/SEH разрешены; новые `src/**/*.inl` подхватываются glob'ом | `host/BUCK:10-31` |
 | F18 | Явный механизм эскалации прав уже есть: `PermissionTier{User,Elevated,Maxed}` + атомарный гейт | `sdk/include/dota/types.hpp:1032`, `detail/world_economy_trace.inl:617-692` |

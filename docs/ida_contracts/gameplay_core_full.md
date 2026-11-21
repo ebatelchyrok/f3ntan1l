@@ -165,3 +165,73 @@ MurmurHash2 path in `ida_findings.md` D0; do not equate with SDK FNV-1a.
 Skills used: `rev-idapython` (IDAPython/IDALib reference for execute_python queries),
 `reverse-engineering` (workflow + reporting structure). No SDK/host/code files touched;
 IDA databases left open in headless workers (no save requested).
+
+## 7. Host implementation status (post-contract, code)
+
+Scope: read-only data plumbing in `host/src/schema_bridge.cpp` + `sdk/include`. Nothing here
+bakes an RVA: every field is resolved from `SchemaSystem_001` by declaring class + field name
+(`sdk::schema::resolve_offset`, `GetSchemaClassSize`) or reached through the existing
+`CEntityIdentity` walk (`chunk table`, `>>9 / &0x1FF`, stride `0x70`, from `patterns.json`).
+
+### 7.1 Player economy — two sources, explicit provenance
+
+| Source | Resolved as | Feeds |
+|---|---|---|
+| `C_DOTA_PlayerResource::m_vecPlayerTeamData` | `resolve_offset("client.dll","C_DOTA_PlayerResource","m_vecPlayerTeamData")` + element size `PlayerResourcePlayerTeamData_t` | hero (`m_hSelectedHero`), `m_iKills/m_iDeaths/m_iAssists`, `m_iLevel`, `m_iStreak`, `m_iRespawnSeconds`, `m_iCustomBuybackCost`, `m_flLastBuybackTime` |
+| `C_DOTA_PlayerResource::m_vecPlayerData` | same walk, `PlayerResourcePlayerData_t` | SteamID64 / team / bot (identity; the join key below) |
+| `C_DOTA_DataNonSpectator::m_vecDataTeam` | entity found in the identity walk (`C_DOTA_DataNonSpectator` ancestor hash), then `m_vecDataTeam` + element size `DataTeamPlayer_t` | `m_iReliableGold`, `m_iUnreliableGold`, `m_iNetWorth`, `m_iLastHitCount`, `m_iDenyCount`, `m_iTotalEarnedGold`, `m_iTotalEarnedXP`, `m_flHeroDamage`, `m_flTowerDamage` |
+
+`PlayerResourcePlayerTeamData_t` has **no** gold/net-worth/farm fields (verified against the
+dump header), so those values can only come from `DataTeamPlayer_t`; a record from
+`m_vecPlayerTeamData` never claims them.
+
+**Element -> player join (new, data-driven):** `DataTeamPlayer_t::m_iPlayerSteamID` is matched
+against `PlayerResourcePlayerData_t::m_iPlayerSteamID` (both collected in the same tick). This
+replaces the previously unresolved "array index == player slot" assumption. Elements with no
+SteamID, or with a SteamID that matches no player slot, are **counted and dropped**, never
+assigned to a guessed slot.
+
+**Provenance:** `PlayerEconomyAbi::valid_mask` (`EconomyValid` bits) marks each block that was
+actually read (`TeamData`, `Gold`, `NetWorth`, `Farm`, `Earned`, `BuybackCost`) or derived from
+read values (`GpmXpm` = earned / `DOTATime` minutes, `BuybackReady` = cost known + cooldown
+elapsed + `total_gold >= cost`). Data without its bit is unknown, not zero.
+`total_gold = reliable_gold + unreliable_gold` by construction.
+`Player_GetEconomyDiagnostics` reports per-tick counters: records read per source, joined vs
+unjoined `DataTeamPlayer_t` elements, SteamID-missing elements, and field reads that failed
+(offset unresolved / faulted pointer).
+
+### 7.2 `C_DOTATeam` scoreboard
+
+`C_DOTATeam` is now routed in the identity walk (class hash anchor; the entity is found, not
+pattern-scanned). `sub_181C08040` remains the unverified consumer reference.
+
+Reads: `C_Team::m_iScore`, `C_DOTATeam::m_iHeroKills/m_iTowerKills/m_iBarracksKills`,
+`C_Team::m_szTeamname`; attribution by `C_BaseEntity::m_iTeamNum` (Radiant=2 / Dire=3) with
+`m_szTeamname` as fallback. `Team_GetStats` publishes a `TeamStatsAbi` where `valid` is true only
+when the entity resolved **and** all four counters were read this tick; otherwise the numbers are
+zeroed and `read_mask` reports which fields did resolve. `dota::Teams::TeamStats` and
+`human::Team(TeamNum)` use this, so tower/barracks kills are no longer hardcoded 0 when the
+entity is present.
+
+### 7.3 Entity census (beyond the 14-class whitelist)
+
+The per-tick walk now records every live identity's schema class hash into a bounded table
+(1024 classes, 4 sample handles each, overflow counted). Class names are hashed once per class
+because `EnsureDynamicClassMetaLocked` caches by `CSchemaClassInfo*`; the walk is the same one
+that already feeds heroes/wards/runes, so there is no string-table sweep and no extra 100 MB
+scan. `World_GetCensus` / `World_GetClassCensus` expose totals (`live_entities`,
+`distinct_classes`, `unclassified_entities`, `dropped_classes`, class cache hit/miss) and rows
+(`class_hash`, `count`, sample handles); `dota::Census::*` wraps them. This is the DT-2 metric
+(unknown-class share) and the input for a future `domain_roles.gen.hpp`.
+
+### 7.4 Still unresolved / not implemented
+
+1. `DataTeamPlayer_t` array order: no index mapping is asserted; bots with a zero SteamID stay
+   unmapped (counted in `data_team_steamid_missing`).
+2. Computed buyback cost (non-custom) is not a schema field; `BuybackCost` is set only from a
+   non-zero `m_iCustomBuybackCost`.
+3. `C_DOTA_DataNonSpectator` is only reached when the entity is alive in the walk; if it is not
+   an entity in a given build, gold/farm stay absent and the counters say so.
+4. `sub_181C08040` team-reader field set and the client order-queue flush (section 6) are still
+   IDA-side open items.
+
