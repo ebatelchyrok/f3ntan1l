@@ -12,7 +12,7 @@ offset and never invents a C++ type.
 
 ```powershell
 just fenv-codegen-build        # CMake -> tools/fenv-codegen/build/bin/Release
-just fenv-codegen-self-test    # 101 checks, golden bytes + determinism
+just fenv-codegen-self-test    # 110 checks, golden bytes + determinism
 ```
 
 `--self-test` adds one more check when a schema dump with `_all-modules.json`
@@ -27,11 +27,12 @@ compare the emitted event, payload-view and localization artifacts with the
 committed headers (`ids/keys/types/views`, `token/internal/kind`, code line by
 code line) and fail on any mismatched line, including when the input came from a
 VPK rebuild rather than the committed header; they print `SKIP` when those
-committed headers are absent. The domain emitters add nine checks (fixture
-shapes, fixture canonical pins, synthetic recipes/talents/facets, FNV
-recomputation, canonical-pin presence, pinned special types and the
-committed-header parity gate); the parity gate needs a VPK/VPK snapshot plus the
-wrapper snapshot and Lua gameplay dumps and prints `SKIP` otherwise.
+committed headers are absent. The domain emitters add seventeen checks (fixture
+shapes, fixture canonical pins, synthetic recipes/talents/facets/classes, FNV
+recomputation, canonical-pin presence, pinned special types, Lua ability
+metadata and the committed-header parity gates); the parity gates need a
+VPK/VPK snapshot plus the wrapper snapshot and Lua gameplay dumps and print
+`SKIP` otherwise.
 
 Direct CMake:
 
@@ -54,10 +55,11 @@ fenv-codegen [options] <action>
   --check-drift          exit 1 when the manifest differs from the baseline
   --emit <family>        schema-fields|schema-arrays|schema-blobs|
                          schema-strings|events|event-payloads|loc|
-                         domain-ids|recipes|talents|facets write
-                         their registry header into --out-dir; the remaining
-                         families (schema|netprops|globals|interfaces|
-                         vdata) stay stubs (exit 3, write nothing)
+                         domain-ids|recipes|talents|facets|items|
+                         abilities|buffs write their registry header into
+                         --out-dir; the remaining families (schema|netprops|
+                         globals|interfaces|vdata) stay stubs (exit 3, write
+                         nothing)
 
   --repo-root <dir>      default: discovered from cwd (tools/fentanyl_codegen)
   --dump-dir <dir>       default: $FENTANYL_DUMP_DIR or newest
@@ -293,6 +295,68 @@ is `SpecialKey 4407`, `ItemId 788`, `AbilityId 3702`, `HeroId 132`,
 `BuffId 3895`, `UnitClassId 111`, `FacetId 339`, `TalentId 1787`, plus `recipes
 138/138`, `talents 127/127` and `facets 339/339`. With partial inputs the
 check keeps the weaker overlap rule and prints `SKIP` for the exact gate.
+
+## Item, ability and buff class emitters
+
+`--emit items|abilities|buffs` write `items.gen.hpp`, `abilities.gen.hpp` and
+`buffs.gen.hpp` into `--out-dir` (default `tools/fenv-codegen/build/out`;
+`sdk/include` is refused exactly like the other families). They are the
+class-declaration half of `tools/gen_domain_sdk.py` (`write_items_header`,
+`write_abilities_header`, `write_buffs_header`):
+
+- **items**: `CANONICAL_ITEMS` pins first (exact class, `ItemId` member,
+  fallback base, pinned accessors), then data-derived items. The base class is
+  `classify_ability_base` over the `DOTA_ABILITY_BEHAVIOR_*` tokens collected
+  from the wrapper TS files, the VPK `AbilityBehavior` field and the Lua
+  `behavior` arrays; a canonical item with no behavior keeps its pinned base.
+  `ItemCost` (VPK) becomes additive `kCost` metadata. One typed accessor per
+  `SpecialKey`, with `infer_special_type` resolving non-pinned value types.
+- **abilities**: every `ability_map` class (wrapper TS names,
+  internal-sdk `CDOTA_Ability_*` headers, VPK blocks, Lua-only names) with its
+  behavioral base, role flags (`INuke`/`IDisable`/`IShield`/
+  `IHealthRestore`/`IManaRestore`), `SpecialKey` accessors, and additive
+  `kMaxLevel`/`kIsUltimate`/`kIsChannel` from the Lua gameplay dump
+  (`AbilityData.ABILITIES` `type`/`max_level`/`channel_time`/`behavior`) with a
+  VPK `MaxLevel`/`AbilityIsUltimate` fallback and the reference defaults
+  (`3` for ultimates, else `4`) when neither source exists. Canonical renamed
+  classes (`CANONICAL_ABILITY_CLASS_MAP`, e.g. `TinkerLaser`) stay in the hero
+  headers exactly like the reference, so they are not duplicated here.
+- **buffs**: `CANONICAL_BUFFS` pins first, then data-derived modifier structs
+  in the reference's normalized-modifier order. Fields come from
+  `third_party/internal-sdk/*/structs` `FIELD`/`FIELD_BLOB` rows (scalar type
+  map shared with the schema registry, `FIELD_ARRAY` stays a counted skip) and
+  become `ReadField<T>(schema::FieldId::m_*)` accessors named with the
+  reference's `field_to_method_name` rules.
+
+The reference's per-hero ability shard split is **not** reproduced yet: the
+emitter writes one deterministic umbrella and keeps each class's wrapper group
+as a `// group: <hero>` comment (also `DomainAbilityClass::group`). Schema-field
+getters for item/ability classes and the reference's `[[deprecated]]` legacy
+`Special_*` aliases are documented gaps as well.
+
+`--self-test` double-renders all three artifacts (byte equality, one trailing
+LF) and, when the committed headers are present, runs structural parity:
+
+- class count/name set per artifact, `kId` enumerator and behavioral base per
+  matched class;
+- per-class accessor rows as sets (`SpecialKey::X` for items/abilities,
+  `schema::FieldId::m_*` for buffs), with committed/emitted/matched/missing/
+  extra counters and capped first-difference messages;
+- abilities are parsed from every `generated/abilities/*.gen.hpp` shard (the
+  umbrella itself only carries includes).
+
+With complete inputs the class gate requires exact class and row sets, zero id
+and base mismatches. With partial inputs it requires a majority class overlap,
+non-zero matched rows and zero id mismatches, and reports base/row drift instead
+of failing (the local checkout has the wrapper snapshot and internal-sdk
+structs but no VPK, so behavior-derived bases and VPK specials are incomplete by
+construction). Every unreadable input increments a `domain-skip` counter
+(`special_key_unresolved`, `skip_field_type:*`, `skip_field_array`, ...).
+
+On the current checkout without a VPK the emitters derive `items 789`
+classes / `139` special rows, `abilities 2549` classes / `1148` special rows and
+`buffs 3891` structs / `2768` field rows; parity reports the remaining
+committed rows as missing rather than inventing them.
 
 Every skipped input increments a counter (`domain-skip: <name>=<count>` on
 stderr): `scripts_*_missing`, `vdata_source_missing`, `recipes_result_unresolved`,

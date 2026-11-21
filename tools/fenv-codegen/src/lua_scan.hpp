@@ -23,6 +23,7 @@
 // tables (ported in canonical_tables.cpp); the result is identical in shape.
 
 #include <filesystem>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -30,14 +31,34 @@ namespace fentanyl::codegen {
 
 namespace fs = std::filesystem;
 
+// The reference reads ability metadata (type/max_level/channel_time/behavior)
+// out of AbilityData.ABILITIES; those values feed AbilitySpec and, for this
+// port, the ability class metadata. Only those four fields are interpreted.
+struct LuaAbilityDetail {
+  std::string type; // "ultimate", "basic", ...
+  bool has_max_level = false;
+  double max_level = 0.0;
+  bool has_channel_time = false;
+  double channel_time = 0.0;
+  std::vector<std::string> behavior; // string or string-array value
+};
+
 struct LuaGameData {
   std::vector<std::string> items;     // sorted unique, item_* only
   std::vector<std::string> abilities; // sorted unique
   std::vector<std::string> heroes;    // sorted unique, npc_dota_hero_* only
   std::vector<std::string> modifiers; // sorted unique, modifier_* only
-  std::vector<std::string> files;     // Lua files actually read
-  std::string source = "none";        // lua | fallback | none
+  std::map<std::string, LuaAbilityDetail> ability_details; // keyed by name
+  std::map<std::string, LuaAbilityDetail> item_details;    // keyed by name
+  std::vector<std::string> files; // Lua files actually read
+  std::string source = "none";    // lua | fallback | none
 };
+
+// `AbilityData.ABILITIES` entries with the four interpreted fields, keyed by
+// the ability engine spelling. Entries whose values are not literals carry
+// only the fields that were readable.
+std::map<std::string, LuaAbilityDetail>
+ExtractLuaAbilityDetails(std::string_view text, std::string_view variable);
 
 // Loads every available dump from `lua_lib_dir` (empty = fallback tables only).
 LuaGameData LoadLuaGameData(const fs::path &lua_lib_dir);

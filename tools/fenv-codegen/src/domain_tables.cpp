@@ -637,8 +637,670 @@ void SortEnum(DomainEnum &e) {
 }
 
 // ---------------------------------------------------------------------------
-// Reference-discovery helpers (tools/gen_domain_sdk.py: discover_sources)
+// Class-level metadata shared by --emit items|abilities|buffs
 // ---------------------------------------------------------------------------
+
+struct SchemaFieldDef {
+  std::string raw_name; // engine `m_*` spelling
+  std::string cpp_type; // SDK scalar type
+};
+
+// Reference `_CANONICAL_SCHEMA_CPP_TYPES` (single scalar type map).
+const char *SchemaCppTypeFor(std::string_view spelling) {
+  static const std::map<std::string_view, std::string_view> kTypes = {
+      {"bool", "bool"},         {"int8_t", "int8_t"},
+      {"uint8_t", "uint8_t"},   {"int16_t", "int16_t"},
+      {"uint16_t", "uint16_t"}, {"int32_t", "int32_t"},
+      {"uint32_t", "uint32_t"}, {"int64_t", "int64_t"},
+      {"uint64_t", "uint64_t"}, {"float", "float"},
+      {"double", "double"},     {"Vec2", "Vec2"},
+      {"Vec3", "WorldPos"},     {"Vec4", "Vec4"},
+      {"QAngle", "QAngle"},     {"Color", "Color"},
+      {"CHandle", "Handle"},    {"void*", "uintptr_t"},
+  };
+  const auto it = kTypes.find(spelling);
+  return it == kTypes.end() ? nullptr : it->second.data();
+}
+
+// Reference `BLOB_CPP_TYPE_BY_SIZE` (FIELD_BLOB unknown types).
+const char *BlobCppTypeForSize(std::string_view size_text) {
+  const std::optional<std::int64_t> size = ParseInt(size_text);
+  if (!size.has_value()) {
+    return nullptr;
+  }
+  switch (*size) {
+  case 1:
+    return "uint8_t";
+  case 2:
+    return "uint16_t";
+  case 4:
+    return "int32_t";
+  case 8:
+    return "uint64_t";
+  default:
+    return nullptr;
+  }
+}
+
+void MergeFields(std::vector<SchemaFieldDef> &dst,
+                 const std::vector<SchemaFieldDef> &src) {
+  std::set<std::string> seen;
+  for (const SchemaFieldDef &field : dst) {
+    seen.insert(field.raw_name);
+  }
+  for (const SchemaFieldDef &field : src) {
+    if (seen.insert(field.raw_name).second) {
+      dst.push_back(field);
+    }
+  }
+}
+
+// Port of `parse_schema_fields` for the internal-sdk struct headers: FIELD
+// scalars, small FIELD_BLOB integers; FIELD_ARRAY stays a counted skip (the
+// reference owns it in the FieldArray registry).
+std::vector<SchemaFieldDef>
+ParseSchemaFieldsFile(const fs::path &path,
+                      std::map<std::string, std::int64_t> &skips) {
+  std::vector<SchemaFieldDef> out;
+  std::string text;
+  std::string error;
+  if (!ReadTextFileUtf8(path, text, error)) {
+    skips["class_field_header_unreadable"] += 1;
+    return out;
+  }
+  std::set<std::string> seen;
+  const auto read_paren_args = [](std::string_view body, std::size_t open,
+                                  std::string &first, std::string &second) {
+    const std::size_t comma = body.find(',', open);
+    if (comma == std::string_view::npos) {
+      return false;
+    }
+    const std::size_t close = body.find(')', comma);
+    if (close == std::string_view::npos) {
+      return false;
+    }
+    const auto trim = [](std::string_view value) {
+      std::size_t begin = 0;
+      std::size_t end = value.size();
+      while (begin < end && (value[begin] == ' ' || value[begin] == '\t')) {
+        ++begin;
+      }
+      while (end > begin && (value[end - 1] == ' ' || value[end - 1] == '\t' ||
+                             value[end - 1] == '\r')) {
+        --end;
+      }
+      return value.substr(begin, end - begin);
+    };
+    first = std::string(trim(body.substr(open + 1, comma - open - 1)));
+    second = std::string(trim(body.substr(comma + 1, close - comma - 1)));
+    return !first.empty() && !second.empty();
+  };
+  const auto scan = [&](std::string_view needle, bool is_blob) {
+    std::size_t at = 0;
+    while ((at = text.find(needle, at)) != std::string::npos) {
+      const std::size_t open = at + needle.size() - 1; // index of '('
+      std::string name;
+      std::string type;
+      at = open + 1;
+      if (!read_paren_args(text, open, name, type)) {
+        continue;
+      }
+      if (name.rfind("m_", 0) != 0) {
+        continue; // reference regex requires an m_ field spelling
+      }
+      if (seen.find(name) != seen.end()) {
+        continue;
+      }
+      const char *mapped =
+          is_blob ? BlobCppTypeForSize(type) : SchemaCppTypeFor(type);
+      if (mapped == nullptr) {
+        skips[std::string(is_blob ? "skip_blob_size:" : "skip_field_type:") +
+              type] += 1;
+        continue;
+      }
+      seen.insert(name);
+      out.push_back({name, mapped});
+    }
+  };
+  scan("FIELD(", false);
+  scan("FIELD_BLOB(", true);
+  // Count the fields another registry owns, like the reference does.
+  std::size_t at = 0;
+  while ((at = text.find("FIELD_ARRAY(", at)) != std::string::npos) {
+    skips["skip_field_array"] += 1;
+    at += 12;
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Reference special-type inference (infer_special_type)
+// ---------------------------------------------------------------------------
+
+bool ContainsToken(const std::set<std::string> &tokens,
+                   std::string_view token) {
+  return tokens.find(std::string(token)) != tokens.end();
+}
+
+std::vector<std::string> SpecialTokens(std::string_view key) {
+  // re.sub(r"([a-z0-9])([A-Z])", r"\1_\2") then split on [^A-Za-z0-9]+.
+  std::string spaced;
+  spaced.reserve(key.size() + 8);
+  for (std::size_t i = 0; i < key.size(); ++i) {
+    const char c = key[i];
+    if (i > 0 && c >= 'A' && c <= 'Z' &&
+        ((key[i - 1] >= 'a' && key[i - 1] <= 'z') ||
+         (key[i - 1] >= '0' && key[i - 1] <= '9'))) {
+      spaced.push_back('_');
+    }
+    spaced.push_back(c);
+  }
+  std::vector<std::string> tokens;
+  std::string part;
+  const auto flush = [&tokens, &part]() {
+    if (!part.empty()) {
+      tokens.push_back(LowerAscii(part));
+      part.clear();
+    }
+  };
+  for (const char c : spaced) {
+    if (IsAsciiAlnum(c)) {
+      part.push_back(c);
+    } else {
+      flush();
+    }
+  }
+  flush();
+  return tokens;
+}
+
+const char *InferSpecialType(std::string_view key) {
+  if (const char *pinned = CanonicalSpecialTypeFor(key); pinned != nullptr) {
+    return pinned;
+  }
+  const std::vector<std::string> tokens = SpecialTokens(key);
+  if (tokens.empty()) {
+    return "float";
+  }
+  const std::set<std::string> tset(tokens.begin(), tokens.end());
+  static const std::set<std::string> kBoolPrefixes = {
+      "has", "is", "applies", "does", "affects", "can"};
+  if (kBoolPrefixes.find(tokens.front()) != kBoolPrefixes.end()) {
+    return "bool";
+  }
+  static const std::set<std::string> kQualifiers = {
+      "scepter", "shard",   "hero",  "creep", "base",   "min",     "max",
+      "bonus",   "initial", "final", "start", "end",    "total",   "flat",
+      "instant", "self",    "enemy", "ally",  "target", "tooltip", "override",
+      "ability", "2",       "3",     "4"};
+  std::vector<std::string> qual_tail;
+  for (const std::string &token : tokens) {
+    if (kQualifiers.find(token) == kQualifiers.end()) {
+      qual_tail.push_back(token);
+    }
+  }
+  const std::string &qlast =
+      qual_tail.empty() ? tokens.back() : qual_tail.back();
+  std::string qpair;
+  if (qual_tail.size() >= 2) {
+    qpair = qual_tail[qual_tail.size() - 2] + "|" + qual_tail.back();
+  }
+  static const std::set<std::string> kDurationNouns = {
+      "duration", "cooldown", "delay", "interval", "lifetime", "castpoint"};
+  static const std::set<std::string> kDurationPairs = {
+      "channel|time",       "cast|point",       "restore|time",
+      "expire|time",        "land|time",        "travel|time",
+      "return|time",        "reincarnate|time", "delay|time",
+      "think|interval",     "burn|time",        "fade|time",
+      "lingering|duration", "stun|time",        "lock|time"};
+  if (kDurationNouns.find(qlast) != kDurationNouns.end() ||
+      kDurationPairs.find(qpair) != kDurationPairs.end()) {
+    if (tset.find("regen") == tset.end() || qlast == "duration") {
+      return "Duration";
+    }
+  }
+  bool any_duration = false;
+  for (const std::string &noun : kDurationNouns) {
+    if (tset.find(noun) != tset.end()) {
+      any_duration = true;
+      break;
+    }
+  }
+  if (any_duration && tset.find("damage") == tset.end() &&
+      tset.find("dmg") == tset.end() && tset.find("radius") == tset.end() &&
+      tset.find("aoe") == tset.end() && tset.find("range") == tset.end() &&
+      tset.find("distance") == tset.end() && tset.find("width") == tset.end() &&
+      tset.find("length") == tset.end() && tset.find("mana") == tset.end() &&
+      tset.find("manacost") == tset.end() &&
+      tset.find("health") == tset.end() && tset.find("hp") == tset.end() &&
+      tset.find("heal") == tset.end() && tset.find("regen") == tset.end()) {
+    return "Duration";
+  }
+  static const std::set<std::string> kGenericExcludes = {"pct",
+                                                         "percent",
+                                                         "percentage",
+                                                         "perc",
+                                                         "multiplier",
+                                                         "mult",
+                                                         "factor",
+                                                         "count",
+                                                         "chance",
+                                                         "amp",
+                                                         "amplification",
+                                                         "amplify",
+                                                         "reduction",
+                                                         "reduce",
+                                                         "steal",
+                                                         "share",
+                                                         "threshold",
+                                                         "stack",
+                                                         "stacks",
+                                                         "level",
+                                                         "levels",
+                                                         "armor",
+                                                         "speed",
+                                                         "movespeed",
+                                                         "rate",
+                                                         "ratio",
+                                                         "scale",
+                                                         "per",
+                                                         "growth",
+                                                         "incoming",
+                                                         "does",
+                                                         "full",
+                                                         "angle",
+                                                         "cone",
+                                                         "tooltip",
+                                                         "pierces",
+                                                         "can",
+                                                         "is",
+                                                         "has",
+                                                         "applies",
+                                                         "charges",
+                                                         "bounces",
+                                                         "gold",
+                                                         "xp",
+                                                         "stats",
+                                                         "status",
+                                                         "resist",
+                                                         "resistance",
+                                                         "str",
+                                                         "agi",
+                                                         "int",
+                                                         "strength",
+                                                         "agility",
+                                                         "intellect",
+                                                         "intelligence",
+                                                         "evasion",
+                                                         "lifesteal",
+                                                         "crit",
+                                                         "weight",
+                                                         "priority",
+                                                         "flag",
+                                                         "flags",
+                                                         "type",
+                                                         "mode",
+                                                         "index",
+                                                         "max_units",
+                                                         "vision_cone",
+                                                         "bonus_stats",
+                                                         "dynamic_value",
+                                                         "interval_count",
+                                                         "damage_type",
+                                                         "aoe_increase",
+                                                         "to"};
+  for (const std::string &token : tokens) {
+    if (kGenericExcludes.find(token) != kGenericExcludes.end()) {
+      return "float";
+    }
+  }
+  static const std::set<std::string> kDistanceNouns = {
+      "radius", "aoe", "range", "distance", "dist", "width", "length"};
+  if (kDistanceNouns.find(qlast) != kDistanceNouns.end() ||
+      LowerAscii(std::string(key)) == "area_of_effect") {
+    return "Distance";
+  }
+  bool any_distance = false;
+  for (const std::string &noun : kDistanceNouns) {
+    if (tset.find(noun) != tset.end()) {
+      any_distance = true;
+      break;
+    }
+  }
+  if (any_distance && tset.find("damage") == tset.end() &&
+      tset.find("dmg") == tset.end() && tset.find("duration") == tset.end() &&
+      tset.find("cooldown") == tset.end() && tset.find("delay") == tset.end() &&
+      tset.find("time") == tset.end() && tset.find("interval") == tset.end() &&
+      tset.find("mana") == tset.end() && tset.find("manacost") == tset.end() &&
+      tset.find("health") == tset.end() && tset.find("hp") == tset.end() &&
+      tset.find("heal") == tset.end() && tset.find("regen") == tset.end()) {
+    return "Distance";
+  }
+  const bool absorb =
+      LowerAscii(std::string(key)).find("damage_absorb") != std::string::npos;
+  if ((qlast == "damage" || qlast == "dmg" || absorb) &&
+      tset.find("health") == tset.end() && tset.find("hp") == tset.end() &&
+      tset.find("heal") == tset.end() && tset.find("mana") == tset.end() &&
+      tset.find("manacost") == tset.end() && tset.find("regen") == tset.end() &&
+      tset.find("block") == tset.end()) {
+    return "Damage";
+  }
+  const bool has_damage =
+      tset.find("damage") != tset.end() || tset.find("dmg") != tset.end();
+  if (has_damage && tset.find("duration") == tset.end() &&
+      tset.find("cooldown") == tset.end() && tset.find("delay") == tset.end() &&
+      tset.find("time") == tset.end() && tset.find("interval") == tset.end() &&
+      tset.find("radius") == tset.end() && tset.find("aoe") == tset.end() &&
+      tset.find("range") == tset.end() && tset.find("distance") == tset.end() &&
+      tset.find("width") == tset.end() && tset.find("length") == tset.end() &&
+      tset.find("mana") == tset.end() && tset.find("manacost") == tset.end() &&
+      tset.find("health") == tset.end() && tset.find("hp") == tset.end() &&
+      tset.find("heal") == tset.end() && tset.find("regen") == tset.end() &&
+      tset.find("block") == tset.end()) {
+    return "Damage";
+  }
+  const bool has_mana =
+      tset.find("mana") != tset.end() || tset.find("manacost") != tset.end();
+  if (has_mana && tset.find("damage") == tset.end() &&
+      tset.find("dmg") == tset.end() && tset.find("duration") == tset.end() &&
+      tset.find("cooldown") == tset.end() && tset.find("delay") == tset.end() &&
+      tset.find("time") == tset.end() && tset.find("interval") == tset.end() &&
+      tset.find("radius") == tset.end() && tset.find("aoe") == tset.end() &&
+      tset.find("range") == tset.end() && tset.find("distance") == tset.end() &&
+      tset.find("width") == tset.end() && tset.find("length") == tset.end() &&
+      tset.find("health") == tset.end() && tset.find("hp") == tset.end() &&
+      tset.find("heal") == tset.end() && tset.find("regen") == tset.end() &&
+      tset.find("pool") == tset.end() && tset.find("scepter") == tset.end()) {
+    static const std::set<std::string> kGain = {
+        "restore", "gain", "amount",    "cost",  "manacost",
+        "burned",  "burn", "replenish", "bonus", "drain"};
+    for (const std::string &token : tokens) {
+      if (kGain.find(token) != kGain.end()) {
+        return "Mana";
+      }
+    }
+  }
+  const bool has_health = tset.find("health") != tset.end() ||
+                          tset.find("hp") != tset.end() ||
+                          tset.find("heal") != tset.end();
+  if (has_health && tset.find("damage") == tset.end() &&
+      tset.find("dmg") == tset.end() && tset.find("duration") == tset.end() &&
+      tset.find("cooldown") == tset.end() && tset.find("delay") == tset.end() &&
+      tset.find("time") == tset.end() && tset.find("interval") == tset.end() &&
+      tset.find("radius") == tset.end() && tset.find("aoe") == tset.end() &&
+      tset.find("range") == tset.end() && tset.find("distance") == tset.end() &&
+      tset.find("width") == tset.end() && tset.find("length") == tset.end() &&
+      tset.find("mana") == tset.end() && tset.find("manacost") == tset.end() &&
+      tset.find("regen") == tset.end() && tset.find("pool") == tset.end()) {
+    static const std::set<std::string> kHeal = {
+        "restore", "gain",      "amount", "cost", "sacrifice",
+        "lost",    "replenish", "bonus",  "heal", "additive"};
+    for (const std::string &token : tokens) {
+      if (kHeal.find(token) != kHeal.end()) {
+        return "Health";
+      }
+    }
+  }
+  return "float";
+}
+
+// `classify_ability_base` (reference line 1178).
+std::string ClassifyAbilityBase(const std::set<std::string> &flags,
+                                bool is_item) {
+  const auto has = [&flags](std::string_view flag) {
+    return flags.find(std::string(flag)) != flags.end();
+  };
+  if (has("DOTA_ABILITY_BEHAVIOR_VECTOR_TARGETING")) {
+    return is_item ? "CVectorTargetItem" : "CVectorTargetAbility";
+  }
+  const bool has_unit = has("DOTA_ABILITY_BEHAVIOR_UNIT_TARGET");
+  const bool has_point = has("DOTA_ABILITY_BEHAVIOR_POINT");
+  const bool has_auto = has("DOTA_ABILITY_BEHAVIOR_AUTOCAST");
+  const bool has_toggle = has("DOTA_ABILITY_BEHAVIOR_TOGGLE");
+  const bool has_no_target = has("DOTA_ABILITY_BEHAVIOR_NO_TARGET");
+  if (has_unit && has_point) {
+    return is_item ? "CTargetedPointOrUnitItem" : "CTargetedPointOrUnitAbility";
+  }
+  if (has_auto && has_unit && !is_item) {
+    return "CAutoCastAbility";
+  }
+  if (has_unit) {
+    return is_item ? "CTargetedUnitItem" : "CTargetedUnitAbility";
+  }
+  if (has_point) {
+    return is_item ? "CTargetedPointItem" : "CTargetedPointAbility";
+  }
+  if (has_toggle) {
+    return is_item ? "CToggleItem" : "CToggleAbility";
+  }
+  if (has_no_target) {
+    return is_item ? "CNoTargetItem" : "CNoTargetAbility";
+  }
+  return is_item ? "CPassiveItem" : "CAbilityBase";
+}
+
+const std::set<std::string> &SdkTypeNames() {
+  static const std::set<std::string> kNames = {
+      "Duration", "Distance", "Damage", "Mana",   "Health", "AngleDeg",
+      "WorldPos", "Vec2",     "Vec3",   "QAngle", "Handle"};
+  return kNames;
+}
+
+const std::set<std::string> &AbilityBaseReserved() {
+  static const std::set<std::string> kReserved = [] {
+    std::set<std::string> names = SdkTypeNames();
+    static const char *const kRows[] = {"h_",
+                                        "SubmitOrder",
+                                        "CanCastAtPos",
+                                        "CanCastOnUnit",
+                                        "CastAtPredictedImpl",
+                                        "kDefaultCastBuffer",
+                                        "Id",
+                                        "RawAbility",
+                                        "Behavior",
+                                        "HasBehavior",
+                                        "EffectiveDamage",
+                                        "EffectiveDisable",
+                                        "Level",
+                                        "IsReady",
+                                        "IsCastable",
+                                        "IsChannelling",
+                                        "IsInAbilityPhase",
+                                        "IsHidden",
+                                        "IsToggled",
+                                        "IsAutoCastEnabled",
+                                        "CanUpgrade",
+                                        "Upgrade",
+                                        "Cooldown",
+                                        "ManaCost",
+                                        "CastRange",
+                                        "CastPoint",
+                                        "ChannelTime",
+                                        "Owner",
+                                        "Cast",
+                                        "CastSmart",
+                                        "ReadSchemaField",
+                                        "ReadSpecial",
+                                        "CanTrigger",
+                                        "Trigger",
+                                        "CanCastOn",
+                                        "CastOn",
+                                        "CanCast",
+                                        "CanCastAt",
+                                        "CastAt",
+                                        "CastAtPredicted",
+                                        "CanToggle",
+                                        "Toggle",
+                                        "CanCastVector",
+                                        "CastVector",
+                                        "ToggleAutoCast",
+                                        "kId",
+                                        "kIsNuke",
+                                        "kIsDisable",
+                                        "kIsShield",
+                                        "kIsHealthRestore",
+                                        "kIsManaRestore"};
+    for (const char *row : kRows) {
+      names.insert(row);
+    }
+    return names;
+  }();
+  return kReserved;
+}
+
+const std::set<std::string> &ItemBaseReserved() {
+  static const std::set<std::string> kReserved = [] {
+    std::set<std::string> names = AbilityBaseReserved();
+    static const char *const kRows[] = {
+        "Charges",        "SecondaryCharges", "Slot",
+        "InActiveSlot",   "InBackpack",       "InStash",
+        "IsTPScrollSlot", "IsNeutralSlot",    "IsItemEnabled"};
+    for (const char *row : kRows) {
+      names.insert(row);
+    }
+    return names;
+  }();
+  return kReserved;
+}
+
+const std::set<std::string> &ModifierBaseReserved() {
+  static const std::set<std::string> kReserved = [] {
+    std::set<std::string> names = SdkTypeNames();
+    static const char *const kRows[] = {
+        "h_",          "Id",         "ReadSchemaField",  "GetName",
+        "GetDuration", "GetDieTime", "GetRemainingTime", "GetStackCount",
+        "IsDebuff",    "GetAbility", "GetCaster",        "GetParent",
+        "kId"};
+    for (const char *row : kRows) {
+      names.insert(row);
+    }
+    return names;
+  }();
+  return kReserved;
+}
+
+bool IsReservedMethod(std::string_view name, const std::set<std::string> &set) {
+  return set.find(std::string(name)) != set.end() ||
+         IsCppKeywordOrMacro(name) || StartsWithDigit(name);
+}
+
+std::string PickUniqueMethod(std::string candidate, std::string_view prefix,
+                             const std::set<std::string> &reserved,
+                             std::set<std::string> &used,
+                             std::string_view raw_hint) {
+  if (IsReservedMethod(candidate, reserved) ||
+      used.find(candidate) != used.end()) {
+    std::string_view stripped = raw_hint;
+    if (stripped.rfind("m_", 0) == 0) {
+      stripped.remove_prefix(2);
+    }
+    candidate = std::string(prefix) + ToPascal(stripped);
+    if (candidate == prefix) {
+      candidate = std::string(raw_hint);
+    }
+  }
+  const std::string base = candidate;
+  int suffix = 2;
+  while (IsReservedMethod(candidate, reserved) ||
+         used.find(candidate) != used.end()) {
+    candidate = base + "_" + std::to_string(suffix);
+    ++suffix;
+  }
+  used.insert(candidate);
+  return candidate;
+}
+
+// `field_to_method_name` naming for buff fields.
+std::string FieldMethodName(std::string_view raw_name,
+                            const std::set<std::string> &reserved,
+                            std::set<std::string> &used) {
+  static const char *const kPrefixes[] = {
+      "m_fl", "m_fn", "m_vec", "m_ang", "m_str", "m_isz", "m_un",
+      "m_us", "m_ub", "m_ul",  "m_ll",  "m_ch",  "m_sz",  "m_q",
+      "m_v",  "m_f",  "m_n",   "m_i",   "m_b",   "m_h",   "m_u",
+      "m_e",  "m_p",  "m_s",   "m_c",   "m_"};
+  std::string_view stripped = raw_name;
+  for (const char *prefix : kPrefixes) {
+    const std::string_view view(prefix);
+    if (stripped.rfind(view, 0) == 0 && stripped.size() > view.size()) {
+      stripped.remove_prefix(view.size());
+      break;
+    }
+  }
+  std::vector<std::string> parts;
+  std::string part;
+  const auto flush = [&parts, &part]() {
+    if (!part.empty()) {
+      parts.push_back(part);
+      part.clear();
+    }
+  };
+  for (const char c : stripped) {
+    if (c == '_') {
+      flush();
+    } else {
+      part.push_back(c);
+    }
+  }
+  flush();
+  std::string candidate;
+  for (std::string &piece : parts) {
+    if (!piece.empty()) {
+      char first = piece.front();
+      if (first >= 'a' && first <= 'z') {
+        first = static_cast<char>(first - 'a' + 'A');
+      }
+      candidate.push_back(first);
+      candidate.append(piece.begin() + 1, piece.end());
+    }
+  }
+  if (candidate.empty()) {
+    candidate = "Field_" + SanitizeIdent(raw_name);
+  }
+  return PickUniqueMethod(candidate, "Field_", reserved, used, raw_name);
+}
+
+// One `DomainSpecialAccessor` per readable SpecialKey (the reference's
+// emit_special_methods, minus the deprecated legacy alias rows).
+std::vector<DomainSpecialAccessor> BuildSpecialAccessors(
+    const std::vector<std::string> &raw_keys,
+    const std::map<std::string, std::string> &raw_to_ident,
+    const std::set<std::string> &reserved, std::set<std::string> &used,
+    const std::map<std::string, std::string> &canonical_methods,
+    std::map<std::string, std::int64_t> &skips) {
+  std::vector<DomainSpecialAccessor> out;
+  std::set<std::string> seen_keys;
+  for (const std::string &raw : raw_keys) {
+    if (!seen_keys.insert(raw).second) {
+      continue;
+    }
+    const auto found = raw_to_ident.find(raw);
+    if (found == raw_to_ident.end()) {
+      skips["special_key_unresolved"] += 1;
+      continue;
+    }
+    const std::string &key_ident = found->second;
+    if (canonical_methods.find(key_ident) != canonical_methods.end()) {
+      continue; // pinned accessor already emitted
+    }
+    std::string candidate = SanitizeIdent(ToPascal(raw));
+    if (candidate.empty()) {
+      candidate = "SpecialValue";
+    }
+    if (IsReservedMethod(candidate, reserved) ||
+        used.find(candidate) != used.end()) {
+      candidate += "Value";
+    }
+    const std::string method =
+        PickUniqueMethod(candidate, "Special_", reserved, used, raw);
+    DomainSpecialAccessor row;
+    row.key_ident = key_ident;
+    row.type = InferSpecialType(raw);
+    row.method = method;
+    out.push_back(std::move(row));
+  }
+  return out;
+}
 
 // `re.sub(r"[^a-z0-9]", "", s.lower())` (norm_key / modifier normalization).
 std::string NormalizeAlnum(std::string_view text) {
@@ -714,10 +1376,133 @@ std::vector<std::string> SortedHeaderStems(const fs::path &dir,
   return stems;
 }
 
+// `item_lookup_keys`: the iname, class stem and alnum-only short name, all
+// lowercase (reference order matters for special accessor rows).
+std::vector<std::string> ItemLookupKeys(std::string_view cls,
+                                        std::string_view iname) {
+  std::string short_name = iname.rfind("item_", 0) == 0
+                               ? std::string(iname.substr(5))
+                               : std::string(iname);
+  return {LowerAscii(std::string(iname)), LowerAscii(std::string(cls)),
+          NormalizeAlnum(short_name)};
+}
+
+// `\bDOTA_ABILITY_BEHAVIOR_[A-Z0-9_]+\b` tokens, unique in file order.
+std::vector<std::string> ScanBehaviorTokens(std::string_view text) {
+  static constexpr std::string_view kPrefix = "DOTA_ABILITY_BEHAVIOR_";
+  std::vector<std::string> out;
+  std::set<std::string> seen;
+  std::size_t at = 0;
+  while ((at = text.find(kPrefix, at)) != std::string_view::npos) {
+    std::size_t cursor = at;
+    while (cursor < text.size()) {
+      const char c = text[cursor];
+      const bool ok =
+          (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+      if (!ok) {
+        break;
+      }
+      ++cursor;
+    }
+    std::string token(text.substr(at, cursor - at));
+    if (seen.insert(token).second) {
+      out.push_back(std::move(token));
+    }
+    at = cursor;
+  }
+  return out;
+}
+
+// VPK `AbilityBehavior` value: `A | B` or whitespace separated.
+std::vector<std::string> SplitBehaviorValue(std::string_view value) {
+  std::vector<std::string> out;
+  std::set<std::string> seen;
+  std::string token;
+  const auto flush = [&out, &seen, &token]() {
+    if (!token.empty()) {
+      if (seen.insert(token).second) {
+        out.push_back(token);
+      }
+      token.clear();
+    }
+  };
+  for (const char c : value) {
+    if (IsAsciiAlnum(c) || c == '_') {
+      token.push_back(c);
+    } else {
+      flush();
+    }
+  }
+  flush();
+  return out;
+}
+
+// Union of the behavior/special rows registered under every lookup key.
+std::vector<std::string>
+AggregateItemStrings(const std::map<std::string, std::vector<std::string>> &src,
+                     const std::vector<std::string> &keys) {
+  std::vector<std::string> out;
+  std::set<std::string> seen;
+  for (const std::string &key : keys) {
+    const auto found = src.find(key);
+    if (found == src.end()) {
+      continue;
+    }
+    for (const std::string &value : found->second) {
+      if (seen.insert(value).second) {
+        out.push_back(value);
+      }
+    }
+  }
+  return out;
+}
+
+// `\bWORD\b` search used for the wrapper's role interfaces.
+bool ContainsWord(std::string_view text, std::string_view word) {
+  std::size_t at = 0;
+  while ((at = text.find(word, at)) != std::string_view::npos) {
+    const bool left_ok =
+        at == 0 || !(IsAsciiAlnum(text[at - 1]) || text[at - 1] == '_');
+    const std::size_t end = at + word.size();
+    const bool right_ok =
+        end >= text.size() || !(IsAsciiAlnum(text[end]) || text[end] == '_');
+    if (left_ok && right_ok) {
+      return true;
+    }
+    at = end;
+  }
+  return false;
+}
+
+// LUA_BEHAVIOR_TO_DOTA_FLAG (reference map).
+const char *DotaFlagForLuaBehavior(std::string_view behavior) {
+  static const std::map<std::string_view, std::string_view> kMap = {
+      {"hidden", "DOTA_ABILITY_BEHAVIOR_HIDDEN"},
+      {"passive", "DOTA_ABILITY_BEHAVIOR_PASSIVE"},
+      {"no_target", "DOTA_ABILITY_BEHAVIOR_NO_TARGET"},
+      {"unit_target", "DOTA_ABILITY_BEHAVIOR_UNIT_TARGET"},
+      {"point", "DOTA_ABILITY_BEHAVIOR_POINT"},
+      {"aoe", "DOTA_ABILITY_BEHAVIOR_AOE"},
+      {"channelled", "DOTA_ABILITY_BEHAVIOR_CHANNELLED"},
+      {"toggle", "DOTA_ABILITY_BEHAVIOR_TOGGLE"},
+      {"autocast", "DOTA_ABILITY_BEHAVIOR_AUTOCAST"},
+      {"vector_targeting", "DOTA_ABILITY_BEHAVIOR_VECTOR_TARGETING"},
+  };
+  const auto it = kMap.find(behavior);
+  return it == kMap.end() ? nullptr : it->second.data();
+}
+
 // `--lua-lib` tables plus the wrapper snapshot.
 struct WrapperAbility {
   std::string raw;
+  std::string folder;
   std::vector<std::string> specials;
+  std::vector<std::string> behaviors;
+  bool is_nuke = false;
+  bool is_disable = false;
+  bool is_shield = false;
+  bool is_health_restore = false;
+  bool is_mana_restore = false;
 };
 
 struct WrapperInputs {
@@ -726,6 +1511,8 @@ struct WrapperInputs {
   std::vector<std::string> heroes; // npc_dota_hero_* stems
   std::vector<WrapperAbility> abilities;
   std::vector<std::string> modifiers; // dump_mod_names.json order
+  // Item behavior tokens keyed by item_* stem (reference scans the TS file).
+  std::vector<std::pair<std::string, std::vector<std::string>>> item_behaviors;
   // (block spelling, GetSpecialValue tokens) in archive-path order: ability
   // files sort before item files, and the reference registers specials in that
   // same order (it decides the `_2` suffixes of colliding spellings).
@@ -831,6 +1618,7 @@ bool WrapperInputs::Load(const fs::path &zip_path,
         continue;
       }
       specials.emplace_back(stem, WrapperSpecialValues(text));
+      item_behaviors.emplace_back(stem, ScanBehaviorTokens(text));
       items.push_back(stem);
       continue;
     }
@@ -854,7 +1642,14 @@ bool WrapperInputs::Load(const fs::path &zip_path,
       WrapperAbility ability;
       const std::string annotated = WrapperClassName(text);
       ability.raw = annotated.empty() ? stem : annotated;
+      ability.folder = hfolder;
       ability.specials = WrapperSpecialValues(text);
+      ability.behaviors = ScanBehaviorTokens(text);
+      ability.is_nuke = ContainsWord(text, "INuke");
+      ability.is_disable = ContainsWord(text, "IDisable");
+      ability.is_shield = ContainsWord(text, "IShield");
+      ability.is_health_restore = ContainsWord(text, "IHealthRestore");
+      ability.is_mana_restore = ContainsWord(text, "IManaRestore");
       specials.emplace_back(ability.raw, ability.specials);
       abilities.push_back(std::move(ability));
     }
@@ -894,6 +1689,22 @@ struct AbilityState {
   std::string cpp_cls;
   std::string enum_ident;
   std::string raw_name;
+  std::string group; // wrapper hero folder
+  std::vector<std::string>
+      specials;                    // raw ability special keys, insertion order
+  std::set<std::string> behaviors; // DOTA_ABILITY_BEHAVIOR_* tokens
+  bool is_nuke = false;
+  bool is_disable = false;
+  bool is_shield = false;
+  bool is_health_restore = false;
+  bool is_mana_restore = false;
+  std::string base_cls = "CAbilityBase";
+  std::uint32_t max_level = 4;
+  bool is_ultimate = false;
+  bool is_channel = false;
+  bool max_level_known = false;
+  bool ultimate_known = false;
+  bool channel_known = false;
 };
 
 struct DiscoveryState {
@@ -917,6 +1728,12 @@ struct DiscoveryState {
   std::set<std::string> known_ability_idents; // lower
   std::set<std::string> known_buff_names;
   std::set<std::string> known_buff_idents; // lower
+
+  // Class-level metadata (--emit items|abilities|buffs).
+  std::map<std::string, std::vector<std::string>> item_behaviors; // lower key
+  std::map<std::string, std::vector<std::string>> item_specials;  // lower key
+  std::map<std::string, std::uint32_t> item_costs;                // iname lower
+  std::map<std::string, std::vector<SchemaFieldDef>> modifier_fields; // norm
 };
 
 const char *LookupCanonicalAbilityClass(std::string_view k_low) {
@@ -1046,6 +1863,34 @@ void EnsureBuff(DiscoveryState &state,
   state.known_buff_names.insert(raw);
   state.known_buff_idents.insert(LowerAscii(ident));
   state.extra_buffs.emplace_back(ident, raw);
+}
+
+void AddItemBehaviors(DiscoveryState &state, std::string_view key,
+                      const std::vector<std::string> &tokens) {
+  if (tokens.empty()) {
+    return;
+  }
+  std::vector<std::string> &dst = state.item_behaviors[std::string(key)];
+  std::set<std::string> seen(dst.begin(), dst.end());
+  for (const std::string &token : tokens) {
+    if (seen.insert(token).second) {
+      dst.push_back(token);
+    }
+  }
+}
+
+void AddItemSpecials(DiscoveryState &state, std::string_view key,
+                     const std::vector<std::string> &specials) {
+  if (specials.empty()) {
+    return;
+  }
+  std::vector<std::string> &dst = state.item_specials[std::string(key)];
+  std::set<std::string> seen(dst.begin(), dst.end());
+  for (const std::string &special : specials) {
+    if (seen.insert(special).second) {
+      dst.push_back(special);
+    }
+  }
 }
 
 // Internal-sdk roots in the reference order (dump base first, then the
@@ -1373,6 +2218,24 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
       if (cls.empty()) {
         continue;
       }
+      // The reference records behavior/specials under the class stem and the
+      // item spelling; `GetSpecialValue` tokens were already registered above.
+      const auto behavior = std::find_if(
+          wrapper.item_behaviors.begin(), wrapper.item_behaviors.end(),
+          [&iname](const auto &row) { return row.first == iname; });
+      if (behavior != wrapper.item_behaviors.end()) {
+        AddItemBehaviors(discovery, LowerAscii(cls), behavior->second);
+        AddItemBehaviors(discovery, LowerAscii(iname), behavior->second);
+      }
+      std::vector<std::string> item_specials;
+      for (const auto &[spelling, specials] : wrapper.specials) {
+        if (spelling == iname) {
+          item_specials = specials;
+          break;
+        }
+      }
+      AddItemSpecials(discovery, LowerAscii(cls), item_specials);
+      AddItemSpecials(discovery, LowerAscii(iname), item_specials);
       if (discovery.known_item_classes.insert(LowerAscii(cls)).second) {
         discovery.known_item_names.insert(iname);
         discovery.extra_items.emplace_back(cls, iname);
@@ -1383,7 +2246,25 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
       if (ident.empty()) {
         continue;
       }
-      EnsureAbility(discovery, ability.raw, ident);
+      AbilityState &meta = EnsureAbility(discovery, ability.raw, ident);
+      if (!ability.folder.empty() && meta.group.empty()) {
+        meta.group = ability.folder;
+      }
+      meta.is_nuke = meta.is_nuke || ability.is_nuke;
+      meta.is_disable = meta.is_disable || ability.is_disable;
+      meta.is_shield = meta.is_shield || ability.is_shield;
+      meta.is_health_restore =
+          meta.is_health_restore || ability.is_health_restore;
+      meta.is_mana_restore = meta.is_mana_restore || ability.is_mana_restore;
+      std::set<std::string> seen(meta.specials.begin(), meta.specials.end());
+      for (const std::string &special : ability.specials) {
+        if (seen.insert(special).second) {
+          meta.specials.push_back(special);
+        }
+      }
+      for (const std::string &token : ability.behaviors) {
+        meta.behaviors.insert(token);
+      }
     }
     for (const std::string &hname : wrapper.heroes) {
       const std::string cls = SanitizeIdent(ToPascal(hname.substr(14)));
@@ -1454,8 +2335,16 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
         continue;
       }
       const std::string ident = SanitizeIdent("Modifier_" + ToPascal(raw));
-      EnsureBuff(discovery, canonical_buff_norms, buff_norms, ident,
-                 "modifier_" + ToSnake(raw));
+      const std::string modifier = "modifier_" + ToSnake(raw);
+      EnsureBuff(discovery, canonical_buff_norms, buff_norms, ident, modifier);
+      if (root.filename().string() == "structs") {
+        const std::vector<SchemaFieldDef> fields =
+            ParseSchemaFieldsFile(root / (stem + ".hpp"), tables.skips);
+        if (!fields.empty()) {
+          MergeFields(discovery.modifier_fields[NormalizeModifier(modifier)],
+                      fields);
+        }
+      }
     }
   }
   tables.sources["buff"] =
@@ -1517,9 +2406,41 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
       if (found != scripts.items.end()) {
         block = found->second;
       }
+      const std::string iname_low = LowerAscii(iname);
+      const std::string cls_low = LowerAscii(cls);
       if (block != nullptr) {
-        for (const std::string &special : ExtractSpecialKeys(*block)) {
+        const std::string *behavior = block->FindScalar("AbilityBehavior");
+        const std::vector<std::string> behavior_tokens =
+            behavior == nullptr ? std::vector<std::string>()
+                                : SplitBehaviorValue(*behavior);
+        const std::vector<std::string> specials = ExtractSpecialKeys(*block);
+        for (const std::string &special : specials) {
           RegisterSpecial(discovery, special);
+        }
+        if (!behavior_tokens.empty()) {
+          AddItemBehaviors(discovery, cls_low, behavior_tokens);
+          AddItemBehaviors(discovery, short_key, behavior_tokens);
+          AddItemBehaviors(discovery, iname_low, behavior_tokens);
+          if (const auto alias = canonical_item_aliases.find(short_key);
+              alias != canonical_item_aliases.end()) {
+            AddItemBehaviors(discovery, alias->second, behavior_tokens);
+          }
+        }
+        if (!specials.empty()) {
+          AddItemSpecials(discovery, cls_low, specials);
+          AddItemSpecials(discovery, short_key, specials);
+          AddItemSpecials(discovery, iname_low, specials);
+          if (const auto alias = canonical_item_aliases.find(short_key);
+              alias != canonical_item_aliases.end()) {
+            AddItemSpecials(discovery, alias->second, specials);
+          }
+        }
+        if (const std::string *cost = block->FindScalar("ItemCost")) {
+          if (const std::optional<std::int64_t> parsed = ParseInt(*cost);
+              parsed.has_value() && *parsed >= 0) {
+            discovery.item_costs[iname_low] =
+                static_cast<std::uint32_t>(*parsed);
+          }
         }
       }
       if (iname.rfind("item_recipe_", 0) == 0) {
@@ -1555,13 +2476,13 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
     }
 
     // Index existing abilities by normalized raw name and class stem.
-    std::map<std::string, const AbilityState *> ab_by_norm;
-    for (const auto &[key, meta] : discovery.ability_map) {
+    std::map<std::string, AbilityState *> ab_by_norm;
+    for (auto &[key, meta] : discovery.ability_map) {
       (void)key;
       ab_by_norm.emplace(NormalizeAlnum(meta.raw_name), &meta);
       ab_by_norm.emplace(LowerAscii(meta.cpp_cls), &meta);
     }
-    for (const auto &[cls, meta] : discovery.canonical_abilities) {
+    for (auto &[cls, meta] : discovery.canonical_abilities) {
       (void)cls;
       ab_by_norm.emplace(NormalizeAlnum(meta.raw_name), &meta);
       ab_by_norm.emplace(LowerAscii(meta.cpp_cls), &meta);
@@ -1597,21 +2518,60 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
         }
         continue; // the reference never registers talent AbilityValues keys
       }
+      std::vector<std::string> specials;
+      std::vector<std::string> behavior_tokens;
       if (block != nullptr) {
-        for (const std::string &special : ExtractSpecialKeys(*block)) {
+        specials = ExtractSpecialKeys(*block);
+        for (const std::string &special : specials) {
           RegisterSpecial(discovery, special);
         }
+        if (const std::string *behavior =
+                block->FindScalar("AbilityBehavior")) {
+          behavior_tokens = SplitBehaviorValue(*behavior);
+        }
       }
-      if (ab_by_norm.find(NormalizeAlnum(aname)) != ab_by_norm.end()) {
+      AbilityState *meta = nullptr;
+      const auto norm = NormalizeAlnum(aname);
+      const auto existing = ab_by_norm.find(norm);
+      if (existing != ab_by_norm.end()) {
+        meta = existing->second;
+      } else {
+        const std::string ident = SanitizeIdent(ToPascal(aname));
+        if (ident.empty()) {
+          continue;
+        }
+        meta = &EnsureAbility(discovery, aname, ident);
+        ab_by_norm[norm] = meta;
+        ab_by_norm.emplace(LowerAscii(meta->cpp_cls), meta);
+      }
+      if (meta == nullptr) {
         continue;
       }
-      const std::string ident = SanitizeIdent(ToPascal(aname));
-      if (ident.empty()) {
-        continue;
+      std::set<std::string> seen(meta->specials.begin(), meta->specials.end());
+      for (std::string &special : specials) {
+        if (seen.insert(special).second) {
+          meta->specials.push_back(std::move(special));
+        }
       }
-      AbilityState &meta = EnsureAbility(discovery, aname, ident);
-      ab_by_norm[NormalizeAlnum(aname)] = &meta;
-      ab_by_norm.emplace(LowerAscii(meta.cpp_cls), &meta);
+      for (const std::string &token : behavior_tokens) {
+        meta->behaviors.insert(token);
+      }
+      if (block != nullptr) {
+        if (const std::string *max_level = block->FindScalar("MaxLevel")) {
+          if (const std::optional<std::int64_t> parsed = ParseInt(*max_level);
+              parsed.has_value() && *parsed > 0) {
+            meta->max_level = static_cast<std::uint32_t>(
+                std::min<std::int64_t>(*parsed, 255));
+            meta->max_level_known = true;
+          }
+        }
+        if (const std::string *ultimate =
+                block->FindScalar("AbilityIsUltimate")) {
+          meta->is_ultimate =
+              *ultimate == "1" || LowerAscii(*ultimate) == "true";
+          meta->ultimate_known = true;
+        }
+      }
     }
 
     // Complete the talent set from npc_ability_ids.txt (many talents have no
@@ -1661,6 +2621,24 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
   {
     std::set<std::uint32_t> known_hashes;
     std::set<std::string> used;
+    // Lua `behavior` arrays are the other authoritative source of item
+    // behavior flags (reference augment_discovery_from_lua).
+    for (const auto &[iname, detail] : lua.item_details) {
+      std::vector<std::string> flags;
+      for (const std::string &behavior : detail.behavior) {
+        if (const char *flag = DotaFlagForLuaBehavior(behavior);
+            flag != nullptr) {
+          flags.emplace_back(flag);
+        }
+      }
+      if (flags.empty()) {
+        continue;
+      }
+      const std::string short_key = NormalizeAlnum(
+          iname.rfind("item_", 0) == 0 ? iname.substr(5) : iname);
+      AddItemBehaviors(discovery, LowerAscii(iname), flags);
+      AddItemBehaviors(discovery, short_key, flags);
+    }
     for (const CanonicalItem &item : CanonicalItems()) {
       known_hashes.insert(Fnv1a32(item.iname));
       used.insert(LowerAscii(item.ident));
@@ -1708,6 +2686,7 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
   {
     std::set<std::uint32_t> known_hashes;
     std::set<std::string> used;
+    std::set<std::string> used_classes;
     for (const CanonicalAbility &ability : CanonicalAbilities()) {
       known_hashes.insert(Fnv1a32(ability.raw));
       used.insert(LowerAscii(ability.ident));
@@ -1716,13 +2695,47 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
       known_hashes.insert(Fnv1a32(aname));
       used.insert(LowerAscii(SanitizeIdent(ident)));
     }
+    for (const auto &[key, meta] : discovery.ability_map) {
+      (void)key;
+      used_classes.insert(LowerAscii(meta.cpp_cls));
+    }
+    for (const CanonicalAbilityClass &mapping : CanonicalAbilityClasses()) {
+      used_classes.insert(mapping.norm);
+    }
     for (const std::string &aname : lua.abilities) {
+      std::vector<std::string> flags;
+      const auto detail_it = lua.ability_details.find(aname);
+      if (detail_it != lua.ability_details.end()) {
+        for (const std::string &behavior : detail_it->second.behavior) {
+          if (const char *flag = DotaFlagForLuaBehavior(behavior);
+              flag != nullptr) {
+            flags.emplace_back(flag);
+          }
+        }
+      }
+      const std::string k_low = LowerAscii(aname);
+      if (const auto existing = discovery.ability_map.find(k_low);
+          existing != discovery.ability_map.end() && flags.size() > 0 &&
+          existing->second.behaviors.empty()) {
+        existing->second.behaviors.insert(flags.begin(), flags.end());
+      }
       if (!known_hashes.insert(Fnv1a32(aname)).second) {
         continue;
       }
       const std::string ident =
           UniqueIdent(ToPascal(aname), used, "Ab_" + aname);
       discovery.extra_abilities.emplace_back(ident, aname);
+      if (discovery.ability_map.find(k_low) == discovery.ability_map.end() &&
+          aname != "generic_hidden" && aname != "ability_base") {
+        const std::string cpp_cls =
+            UniqueIdent(ident, used_classes, ident + "_Cls");
+        AbilityState meta;
+        meta.cpp_cls = cpp_cls;
+        meta.enum_ident = ident;
+        meta.raw_name = aname;
+        meta.behaviors.insert(flags.begin(), flags.end());
+        discovery.ability_map.emplace(k_low, std::move(meta));
+      }
     }
   }
   {
@@ -1747,6 +2760,57 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
           "Modifier_" + ToPascal(modifier.substr(9)), used, "Modifier_Custom");
       discovery.extra_buffs.emplace_back(ident, modifier);
     }
+  }
+
+  // ---- Ability base classes + Lua metadata --------------------------------
+  // Reference: every ability's behavioral base is classified after discovery.
+  std::map<std::string, const LuaAbilityDetail *> lua_ability_by_norm;
+  for (const auto &[name, detail] : lua.ability_details) {
+    lua_ability_by_norm.emplace(NormalizeAlnum(name), &detail);
+  }
+  for (auto &[key, meta] : discovery.ability_map) {
+    (void)key;
+    meta.base_cls = ClassifyAbilityBase(meta.behaviors, false);
+    if (meta.behaviors.find("DOTA_ABILITY_BEHAVIOR_CHANNELLED") !=
+        meta.behaviors.end()) {
+      meta.is_channel = true;
+      meta.channel_known = true;
+    }
+    const auto detail = lua_ability_by_norm.find(NormalizeAlnum(meta.raw_name));
+    if (detail != lua_ability_by_norm.end()) {
+      const LuaAbilityDetail &lua_ability = *detail->second;
+      if (lua_ability.has_max_level) {
+        meta.max_level = static_cast<std::uint32_t>(std::min<double>(
+            std::max<double>(lua_ability.max_level, 1.0), 255.0));
+        meta.max_level_known = true;
+      }
+      if (!lua_ability.type.empty()) {
+        meta.is_ultimate = lua_ability.type == "ultimate";
+        meta.ultimate_known = true;
+      }
+      if (lua_ability.has_channel_time) {
+        meta.is_channel = lua_ability.channel_time > 0.0;
+        meta.channel_known = true;
+      }
+    }
+    if (!meta.max_level_known) {
+      meta.max_level = meta.is_ultimate ? 3 : 4;
+    }
+  }
+  for (auto &[key, meta] : discovery.canonical_abilities) {
+    (void)key;
+    meta.base_cls = ClassifyAbilityBase(meta.behaviors, false);
+    if (meta.behaviors.find("DOTA_ABILITY_BEHAVIOR_CHANNELLED") !=
+        meta.behaviors.end()) {
+      meta.is_channel = true;
+      meta.channel_known = true;
+    }
+    if (!meta.max_level_known) {
+      meta.max_level = meta.is_ultimate ? 3 : 4;
+    }
+  }
+  if (lua.ability_details.empty()) {
+    tables.skips["ability_meta_source_missing"] += 1;
   }
 
   // ---- SpecialKey --------------------------------------------------------
@@ -2246,6 +3310,286 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
     }
   }
 
+  // ---- Item / ability / buff class metadata (--emit items|abilities|buffs)
+  // ----
+  {
+    const auto enum_ident_for = [](const DomainEnum &e,
+                                   std::uint32_t hash) -> const std::string * {
+      for (const DomainRow &row : e.rows) {
+        if (row.hash == hash) {
+          return &row.ident;
+        }
+      }
+      return nullptr;
+    };
+    const auto behaviors_set = [](const std::vector<std::string> &tokens) {
+      return std::set<std::string>(tokens.begin(), tokens.end());
+    };
+
+    // Items: canonical pins first, then the reference's discovery order.
+    {
+      std::set<std::string> seen_classes;
+      const auto append_item = [&](std::string_view cls, std::string_view iname,
+                                   std::string_view base,
+                                   const std::vector<std::string> &keys,
+                                   const CanonicalItem *canonical,
+                                   std::map<std::string, std::int64_t> &skips) {
+        DomainItemClass row;
+        row.cls = std::string(cls);
+        row.iname = std::string(iname);
+        row.canonical = canonical != nullptr;
+        const std::string iname_low = LowerAscii(row.iname);
+        const std::string *ident = nullptr;
+        if (canonical != nullptr) {
+          // The pin owns the class name; the enum member may share its FNV hash
+          // with a data-derived alias (EulsScepter/Cyclone), so resolve by the
+          // pinned spelling instead of the hash.
+          for (const DomainRow &enum_row : tables.items.rows) {
+            if (enum_row.ident == canonical->ident &&
+                enum_row.hash == Fnv1a32(canonical->iname)) {
+              ident = &enum_row.ident;
+              break;
+            }
+          }
+        } else {
+          // Data-derived classes own their sanitized class stem as the enum
+          // member; a shared FNV hash with a canonical alias must not steal it.
+          const std::string expected = SanitizeIdent(row.cls);
+          for (const DomainRow &enum_row : tables.items.rows) {
+            if (enum_row.ident == expected &&
+                enum_row.hash == Fnv1a32(row.iname)) {
+              ident = &enum_row.ident;
+              break;
+            }
+          }
+          if (ident == nullptr) {
+            ident = enum_ident_for(tables.items, Fnv1a32(row.iname));
+          }
+        }
+        if (ident == nullptr) {
+          skips["item_class_ident_missing"] += 1;
+          return;
+        }
+        row.ident = *ident;
+        const std::vector<std::string> item_keys =
+            keys.empty() ? ItemLookupKeys(cls, iname) : keys;
+        const std::vector<std::string> behaviors =
+            AggregateItemStrings(discovery.item_behaviors, item_keys);
+        row.base = behaviors.empty()
+                       ? std::string(base)
+                       : ClassifyAbilityBase(behaviors_set(behaviors), true);
+        if (const auto cost = discovery.item_costs.find(iname_low);
+            cost != discovery.item_costs.end()) {
+          row.cost = cost->second;
+          row.has_cost = true;
+        }
+
+        std::set<std::string> used = {row.cls};
+        std::map<std::string, std::string> canonical_methods;
+        if (canonical != nullptr) {
+          for (std::size_t i = 0; i < canonical->special_count; ++i) {
+            const CanonicalItemSpecial &special = canonical->specials[i];
+            DomainSpecialAccessor accessor;
+            accessor.key_ident = special.key;
+            accessor.type = special.type;
+            accessor.method = special.name;
+            accessor.canonical = true;
+            row.specials.push_back(std::move(accessor));
+            used.insert(canonical->specials[i].name);
+            canonical_methods[canonical->specials[i].key] =
+                canonical->specials[i].name;
+          }
+        }
+        const std::vector<std::string> specials =
+            AggregateItemStrings(discovery.item_specials, item_keys);
+        std::vector<DomainSpecialAccessor> generated = BuildSpecialAccessors(
+            specials, discovery.special_by_raw, ItemBaseReserved(), used,
+            canonical_methods, skips);
+        for (DomainSpecialAccessor &accessor : generated) {
+          row.specials.push_back(std::move(accessor));
+        }
+        if (seen_classes.insert(LowerAscii(row.cls)).second) {
+          tables.item_classes.push_back(std::move(row));
+        }
+      };
+
+      for (const CanonicalItem &item : CanonicalItems()) {
+        append_item(item.cls, item.iname, item.base,
+                    ItemLookupKeys(item.cls, item.iname), &item, tables.skips);
+      }
+      for (const auto &[cls, iname] : discovery.extra_items) {
+        append_item(cls, iname, "CPassiveItem", {}, nullptr, tables.skips);
+      }
+    }
+
+    // Abilities: the reference emits `ability_map` only; canonical renamed
+    // classes live in the hero headers (documented gap).
+    for (const auto &[key, meta] : discovery.ability_map) {
+      (void)key;
+      DomainAbilityClass row;
+      row.cls = meta.cpp_cls;
+      row.raw = meta.raw_name;
+      const std::string *ident =
+          enum_ident_for(tables.abilities, Fnv1a32(meta.raw_name));
+      if (ident == nullptr) {
+        tables.skips["ability_class_ident_missing"] += 1;
+        continue;
+      }
+      row.ident = *ident;
+      row.base = meta.base_cls;
+      row.group = SanitizeIdent(ToSnake(meta.group));
+      row.group = row.group.empty() ? "_shared" : LowerAscii(row.group);
+      row.is_nuke = meta.is_nuke;
+      row.is_disable = meta.is_disable;
+      row.is_shield = meta.is_shield;
+      row.is_health_restore = meta.is_health_restore;
+      row.is_mana_restore = meta.is_mana_restore;
+      row.max_level = static_cast<std::uint8_t>(
+          std::min<std::uint32_t>(meta.max_level, 255));
+      row.is_ultimate = meta.is_ultimate;
+      row.is_channel = meta.is_channel;
+      row.max_level_known = meta.max_level_known;
+      row.ultimate_known = meta.ultimate_known;
+      row.channel_known = meta.channel_known;
+      std::set<std::string> used = {row.cls};
+      row.specials =
+          BuildSpecialAccessors(meta.specials, discovery.special_by_raw,
+                                AbilityBaseReserved(), used, {}, tables.skips);
+      tables.ability_classes.push_back(std::move(row));
+    }
+
+    // Buffs: canonical pins first, then the normalized-modifier order the
+    // reference's `for norm in sorted(buff_norm_to_meta)` uses.
+    {
+      std::set<std::string> canonical_norms;
+      std::set<std::string> seen_classes;
+      // A field accessor is only emitted when the target schema registry
+      // declares the FieldId. The struct tier can be newer than the checked-in
+      // registry; such rows are counted instead of becoming a header that
+      // cannot compile.
+      std::set<std::string> registry_fields;
+      const fs::path schema_registry = options.repo_root / "sdk" / "include" /
+                                       "dota" / "generated" /
+                                       "schema_fields.gen.hpp";
+      if (PathIsFile(schema_registry)) {
+        std::string text;
+        std::string read_error;
+        if (ReadTextFileUtf8(schema_registry, text, read_error)) {
+          std::size_t at = 0;
+          while (at < text.size()) {
+            const std::size_t end = text.find('\n', at);
+            const std::size_t stop =
+                end == std::string::npos ? text.size() : end;
+            const std::string_view line(text.data() + at, stop - at);
+            const std::size_t marker = line.find(" = ");
+            if (marker != std::string_view::npos) {
+              std::size_t begin = marker;
+              while (begin > 0 && (IsAsciiAlnum(line[begin - 1]) ||
+                                   line[begin - 1] == '_')) {
+                --begin;
+              }
+              const std::string_view name = line.substr(begin, marker - begin);
+              if (name.rfind("m_", 0) == 0) {
+                registry_fields.emplace(name);
+              }
+            }
+            if (end == std::string::npos) {
+              break;
+            }
+            at = end + 1;
+          }
+        }
+      }
+      const auto append_buff = [&](std::string_view cls, std::string_view raw,
+                                   const std::string *ident,
+                                   const std::vector<SchemaFieldDef> &fields) {
+        DomainBuffStruct row;
+        row.cls = std::string(cls);
+        row.raw = std::string(raw);
+        row.ident = *ident;
+        row.canonical = canonical_norms.find(NormalizeModifier(raw)) !=
+                        canonical_norms.end();
+        row.fields.clear();
+        for (const SchemaFieldDef &field : fields) {
+          if (!registry_fields.empty() &&
+              registry_fields.find(field.raw_name) == registry_fields.end()) {
+            tables.skips["buff_field_not_in_schema_registry"] += 1;
+            continue;
+          }
+          row.fields.push_back({field.raw_name, field.cpp_type, {}});
+        }
+        std::set<std::string> used = {row.cls};
+        for (DomainSchemaField &field : row.fields) {
+          field.method =
+              FieldMethodName(field.raw_name, ModifierBaseReserved(), used);
+        }
+        seen_classes.insert(LowerAscii(row.cls));
+        tables.buff_structs.push_back(std::move(row));
+      };
+
+      for (const CanonicalBuff &buff : CanonicalBuffs()) {
+        canonical_norms.insert(NormalizeModifier(buff.raw));
+      }
+      for (const CanonicalBuff &buff : CanonicalBuffs()) {
+        const std::string *ident = nullptr;
+        for (const DomainRow &enum_row : tables.buffs.rows) {
+          if (enum_row.ident == buff.ident &&
+              enum_row.hash == Fnv1a32(buff.raw)) {
+            ident = &enum_row.ident;
+            break;
+          }
+        }
+        if (ident == nullptr) {
+          tables.skips["buff_struct_ident_missing"] += 1;
+          continue;
+        }
+        const auto fields =
+            discovery.modifier_fields.find(NormalizeModifier(buff.raw));
+        append_buff(buff.cls, buff.raw, ident,
+                    fields == discovery.modifier_fields.end()
+                        ? std::vector<SchemaFieldDef>()
+                        : fields->second);
+      }
+      struct ExtraBuffMeta {
+        std::string cls;
+        std::string raw;
+        std::vector<SchemaFieldDef> fields;
+      };
+      std::map<std::string, ExtraBuffMeta> extra_by_norm;
+      for (const auto &[ident_text, raw] : discovery.extra_buffs) {
+        const std::string norm = NormalizeModifier(raw);
+        if (canonical_norms.find(norm) != canonical_norms.end()) {
+          continue;
+        }
+        if (extra_by_norm.find(norm) != extra_by_norm.end()) {
+          continue;
+        }
+        ExtraBuffMeta meta;
+        meta.cls = SanitizeIdent(ident_text);
+        meta.raw = raw;
+        const auto fields = discovery.modifier_fields.find(norm);
+        if (fields != discovery.modifier_fields.end()) {
+          meta.fields = fields->second;
+        }
+        extra_by_norm.emplace(norm, std::move(meta));
+      }
+      for (const auto &[norm, meta] : extra_by_norm) {
+        (void)norm;
+        if (seen_classes.find(LowerAscii(meta.cls)) != seen_classes.end()) {
+          tables.skips["buff_struct_duplicate_class"] += 1;
+          continue;
+        }
+        const std::string *ident =
+            enum_ident_for(tables.buffs, Fnv1a32(meta.raw));
+        if (ident == nullptr) {
+          tables.skips["buff_struct_ident_missing"] += 1;
+          continue;
+        }
+        append_buff(meta.cls, meta.raw, ident, meta.fields);
+      }
+    }
+  }
+
   tables.counts["special_keys"] =
       static_cast<std::int64_t>(tables.special_keys.rows.size());
   tables.counts["items"] = static_cast<std::int64_t>(tables.items.rows.size());
@@ -2265,6 +3609,29 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
       static_cast<std::int64_t>(tables.hero_talents.size());
   tables.counts["hero_facets"] =
       static_cast<std::int64_t>(tables.hero_facets.size());
+  tables.counts["item_classes"] =
+      static_cast<std::int64_t>(tables.item_classes.size());
+  tables.counts["ability_classes"] =
+      static_cast<std::int64_t>(tables.ability_classes.size());
+  tables.counts["buff_structs"] =
+      static_cast<std::int64_t>(tables.buff_structs.size());
+  {
+    std::int64_t item_rows = 0;
+    for (const DomainItemClass &row : tables.item_classes) {
+      item_rows += static_cast<std::int64_t>(row.specials.size());
+    }
+    std::int64_t ability_rows = 0;
+    for (const DomainAbilityClass &row : tables.ability_classes) {
+      ability_rows += static_cast<std::int64_t>(row.specials.size());
+    }
+    std::int64_t buff_rows = 0;
+    for (const DomainBuffStruct &row : tables.buff_structs) {
+      buff_rows += static_cast<std::int64_t>(row.fields.size());
+    }
+    tables.counts["item_special_rows"] = item_rows;
+    tables.counts["ability_special_rows"] = ability_rows;
+    tables.counts["buff_field_rows"] = buff_rows;
+  }
   return tables;
 }
 // ---------------------------------------------------------------------------
@@ -2281,6 +3648,12 @@ const char *ToString(DomainFamily family) noexcept {
     return "talents";
   case DomainFamily::Facets:
     return "facets";
+  case DomainFamily::Items:
+    return "items";
+  case DomainFamily::Abilities:
+    return "abilities";
+  case DomainFamily::Buffs:
+    return "buffs";
   }
   return "ids";
 }
@@ -2295,6 +3668,12 @@ const char *DomainFamilyFlag(DomainFamily family) noexcept {
     return "talents";
   case DomainFamily::Facets:
     return "facets";
+  case DomainFamily::Items:
+    return "items";
+  case DomainFamily::Abilities:
+    return "abilities";
+  case DomainFamily::Buffs:
+    return "buffs";
   }
   return "domain-ids";
 }
@@ -2309,6 +3688,12 @@ const char *DomainArtifactName(DomainFamily family) noexcept {
     return "game_database_talents.gen.hpp";
   case DomainFamily::Facets:
     return "game_database_facets.gen.hpp";
+  case DomainFamily::Items:
+    return "items.gen.hpp";
+  case DomainFamily::Abilities:
+    return "abilities.gen.hpp";
+  case DomainFamily::Buffs:
+    return "buffs.gen.hpp";
   }
   return "domain_ids.gen.hpp";
 }
@@ -2330,6 +3715,18 @@ bool ParseDomainFamily(std::string_view name, DomainFamily &out) noexcept {
     out = DomainFamily::Facets;
     return true;
   }
+  if (name == "items") {
+    out = DomainFamily::Items;
+    return true;
+  }
+  if (name == "abilities") {
+    out = DomainFamily::Abilities;
+    return true;
+  }
+  if (name == "buffs") {
+    out = DomainFamily::Buffs;
+    return true;
+  }
   return false;
 }
 
@@ -2345,6 +3742,12 @@ bool RenderDomain(DomainFamily family, const DomainTables &tables,
     return RenderTalents(tables, out, error);
   case DomainFamily::Facets:
     return RenderFacets(tables, out, error);
+  case DomainFamily::Items:
+    return RenderItems(tables, out, error);
+  case DomainFamily::Abilities:
+    return RenderAbilities(tables, out, error);
+  case DomainFamily::Buffs:
+    return RenderBuffs(tables, out, error);
   }
   error = "unknown domain family";
   return false;

@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <set>
 #include <string_view>
+#include <utility>
 
 #include "canonical_tables.hpp"
 #include "fentanyl/codegen/text_io.hpp"
@@ -153,6 +154,62 @@ public:
         continue;
       }
       SkipValue();
+    }
+  }
+
+  // Key plus the raw source slice of its value (unparsed), in table order.
+  // Used by the ability-detail reader, which interprets only selected fields.
+  bool
+  TopLevelSpans(std::vector<std::pair<std::string, std::string_view>> &out) {
+    SkipSpace();
+    if (!Consume('{')) {
+      return false;
+    }
+    for (;;) {
+      SkipSpace();
+      if (AtEnd()) {
+        return false;
+      }
+      if (Peek() == '}') {
+        Advance();
+        return true;
+      }
+      std::string key;
+      bool have_key = false;
+      if (Peek() == '[') {
+        Advance();
+        SkipSpace();
+        have_key = ParseKey(key);
+        SkipSpace();
+        Consume(']');
+        SkipSpace();
+        if (!Consume('=')) {
+          SkipValue();
+          continue;
+        }
+      } else if (IsIdentStart(Peek())) {
+        const std::size_t start = Position();
+        while (!AtEnd() && IsIdentChar(Peek())) {
+          Advance();
+        }
+        key.assign(source_.substr(start, Position() - start));
+        have_key = true;
+        SkipSpace();
+        if (!Consume('=')) {
+          SkipValue();
+          continue;
+        }
+      } else {
+        SkipValue();
+        continue;
+      }
+      SkipSpace();
+      const std::size_t begin = Position();
+      SkipValue();
+      if (have_key && !key.empty()) {
+        out.emplace_back(std::move(key),
+                         source_.substr(begin, Position() - begin));
+      }
     }
   }
 
@@ -334,6 +391,162 @@ private:
   std::size_t pos_ = 0;
 };
 
+// ---------------------------------------------------------------------------
+// Ability detail: the four literal fields the reference reads from
+// AbilityData.ABILITIES (type / max_level / channel_time / behavior)
+// ---------------------------------------------------------------------------
+
+std::string_view TrimLua(std::string_view text) {
+  while (!text.empty() && (text.front() == ' ' || text.front() == '\t' ||
+                           text.front() == '\r' || text.front() == '\n')) {
+    text.remove_prefix(1);
+  }
+  while (!text.empty() && (text.back() == ' ' || text.back() == '\t' ||
+                           text.back() == '\r' || text.back() == '\n')) {
+    text.remove_suffix(1);
+  }
+  return text;
+}
+
+bool ParseLuaNumber(std::string_view text, double &out) {
+  text = TrimLua(text);
+  if (text.empty()) {
+    return false;
+  }
+  std::size_t index = 0;
+  bool negative = false;
+  if (text[index] == '+' || text[index] == '-') {
+    negative = text[index] == '-';
+    ++index;
+  }
+  double value = 0.0;
+  bool digits = false;
+  while (index < text.size() && text[index] >= '0' && text[index] <= '9') {
+    value = value * 10.0 + static_cast<double>(text[index] - '0');
+    ++index;
+    digits = true;
+  }
+  if (index < text.size() && text[index] == '.') {
+    ++index;
+    double scale = 0.1;
+    while (index < text.size() && text[index] >= '0' && text[index] <= '9') {
+      value += static_cast<double>(text[index] - '0') * scale;
+      scale *= 0.1;
+      ++index;
+      digits = true;
+    }
+  }
+  if (!digits) {
+    return false;
+  }
+  // Exponent (rare in the gameplay dumps, but valid Lua).
+  if (index < text.size() && (text[index] == 'e' || text[index] == 'E')) {
+    ++index;
+    bool exp_negative = false;
+    if (index < text.size() && (text[index] == '+' || text[index] == '-')) {
+      exp_negative = text[index] == '-';
+      ++index;
+    }
+    int exponent = 0;
+    bool exp_digits = false;
+    while (index < text.size() && text[index] >= '0' && text[index] <= '9') {
+      exponent = exponent * 10 + (text[index] - '0');
+      ++index;
+      exp_digits = true;
+    }
+    if (exp_digits) {
+      double factor = 1.0;
+      for (int i = 0; i < exponent && i < 400; ++i) {
+        factor *= 10.0;
+      }
+      value = exp_negative ? value / factor : value * factor;
+    }
+  }
+  out = negative ? -value : value;
+  return true;
+}
+
+bool ParseLuaStringLiteral(std::string_view text, std::string &out) {
+  text = TrimLua(text);
+  if (text.size() < 2 || (text.front() != '"' && text.front() != '\'')) {
+    return false;
+  }
+  const char quote = text.front();
+  out.clear();
+  std::size_t index = 1;
+  while (index < text.size()) {
+    const char c = text[index];
+    if (c == '\\' && index + 1 < text.size()) {
+      out.push_back(text[index + 1]);
+      index += 2;
+      continue;
+    }
+    if (c == quote) {
+      return true;
+    }
+    out.push_back(c);
+    ++index;
+  }
+  return false;
+}
+
+// Quoted strings inside a Lua table literal, in source order.
+std::vector<std::string> ParseLuaStringArray(std::string_view text) {
+  std::vector<std::string> out;
+  std::size_t index = 0;
+  while (index < text.size()) {
+    const char c = text[index];
+    if (c != '"' && c != '\'') {
+      ++index;
+      continue;
+    }
+    const char quote = c;
+    ++index;
+    std::string value;
+    while (index < text.size()) {
+      const char inner = text[index];
+      if (inner == '\\' && index + 1 < text.size()) {
+        value.push_back(text[index + 1]);
+        index += 2;
+        continue;
+      }
+      if (inner == quote) {
+        ++index;
+        break;
+      }
+      value.push_back(inner);
+      ++index;
+    }
+    out.push_back(std::move(value));
+  }
+  return out;
+}
+
+void ApplyAbilityDetailField(std::string_view key, std::string_view value,
+                             LuaAbilityDetail &detail) {
+  if (key == "type") {
+    ParseLuaStringLiteral(value, detail.type);
+  } else if (key == "max_level") {
+    if (ParseLuaNumber(value, detail.max_level)) {
+      detail.has_max_level = true;
+    }
+  } else if (key == "channel_time") {
+    if (ParseLuaNumber(value, detail.channel_time)) {
+      detail.has_channel_time = true;
+    }
+  } else if (key == "behavior") {
+    const std::string_view trimmed = TrimLua(value);
+    if (!trimmed.empty() && trimmed.front() == '{') {
+      detail.behavior = ParseLuaStringArray(trimmed);
+    } else {
+      std::string single;
+      if (ParseLuaStringLiteral(trimmed, single) && !single.empty()) {
+        detail.behavior.push_back(std::move(single));
+      }
+    }
+  }
+}
+
 void InsertAll(std::set<std::string> &dst,
                const std::vector<std::string> &src) {
   for (const std::string &value : src) {
@@ -375,6 +588,35 @@ bool ExtractLuaTableKeys(std::string_view text, std::string_view variable,
   }
   TableWalker walker(body);
   return walker.TopLevelKeys(keys);
+}
+
+std::map<std::string, LuaAbilityDetail>
+ExtractLuaAbilityDetails(std::string_view text, std::string_view variable) {
+  std::map<std::string, LuaAbilityDetail> out;
+  std::string_view body;
+  if (!FindTableBody(text, variable, body)) {
+    return out;
+  }
+  TableWalker walker(body);
+  std::vector<std::pair<std::string, std::string_view>> entries;
+  if (!walker.TopLevelSpans(entries)) {
+    return out;
+  }
+  for (const auto &[ability, value] : entries) {
+    LuaAbilityDetail detail;
+    const std::string_view trimmed = TrimLua(value);
+    if (!trimmed.empty() && trimmed.front() == '{') {
+      TableWalker fields(trimmed);
+      std::vector<std::pair<std::string, std::string_view>> field_spans;
+      if (fields.TopLevelSpans(field_spans)) {
+        for (const auto &[key, field_value] : field_spans) {
+          ApplyAbilityDetailField(key, field_value, detail);
+        }
+      }
+    }
+    out.emplace(ability, std::move(detail));
+  }
+  return out;
 }
 
 fs::path ResolveLuaLibDir(const fs::path &repo_root,
@@ -434,7 +676,22 @@ LuaGameData LoadLuaGameData(const fs::path &lua_lib_dir) {
       return true;
     };
     load("item_data.lua", "ItemData.ITEMS", items);
+    {
+      std::string text;
+      std::string error;
+      if (ReadTextFileUtf8(lua_lib_dir / "item_data.lua", text, error)) {
+        data.item_details = ExtractLuaAbilityDetails(text, "ItemData.ITEMS");
+      }
+    }
     load("ability_data.lua", "AbilityData.ABILITIES", abilities);
+    {
+      std::string text;
+      std::string error;
+      if (ReadTextFileUtf8(lua_lib_dir / "ability_data.lua", text, error)) {
+        data.ability_details =
+            ExtractLuaAbilityDetails(text, "AbilityData.ABILITIES");
+      }
+    }
     load("hero_data.lua", "HeroData.HEROES", heroes);
     std::set<std::string> threat_profiles;
     std::set<std::string> tether_ranges;

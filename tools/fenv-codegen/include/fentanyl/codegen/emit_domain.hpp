@@ -57,6 +57,9 @@ enum class DomainFamily : std::uint8_t {
   Recipes = 1,
   Talents = 2,
   Facets = 3,
+  Items = 4,
+  Abilities = 5,
+  Buffs = 6,
 };
 
 const char *ToString(DomainFamily family) noexcept;
@@ -104,6 +107,69 @@ struct DomainFacetRow {
   std::uint32_t facet_hash = 0;
 };
 
+// One generated accessor row: `TYPE Method(int32_t lvl = -1)` reading a
+// SpecialKey. `canonical` marks the reference's pinned hand-written accessors
+// (CANONICAL_ITEMS), which take no level parameter and must keep their
+// spelling.
+struct DomainSpecialAccessor {
+  std::string key_ident; // SpecialKey enumerator
+  std::string type;   // SDK value type ("Distance", "Duration", "float", ...)
+  std::string method; // C++ method name
+  bool canonical = false;
+};
+
+// One schema field row (buff structs). `raw_name` keeps the engine `m_*`
+// spelling whose FNV hash keys schema::FieldId.
+struct DomainSchemaField {
+  std::string raw_name;
+  std::string cpp_type;
+  std::string method; // generated accessor name
+};
+
+// `--emit items`: one class of dota::items (reference write_items_header).
+struct DomainItemClass {
+  std::string cls;   // C++ class name
+  std::string ident; // ItemId enumerator (always an emitted enum member)
+  std::string iname; // item_* engine spelling
+  std::string base;  // behavioral base class
+  std::vector<DomainSpecialAccessor> specials;
+  std::uint32_t cost = 0; // VPK ItemCost (0 + has_cost=false when absent)
+  bool has_cost = false;
+  bool canonical = false;
+};
+
+// `--emit abilities`: one class of dota::abilities (reference
+// write_abilities_header).
+struct DomainAbilityClass {
+  std::string cls;   // C++ class name
+  std::string ident; // AbilityId enumerator
+  std::string raw;   // engine spelling
+  std::string base;  // behavioral base class
+  std::string group; // wrapper hero folder ("_shared" when absent)
+  std::vector<DomainSpecialAccessor> specials;
+  bool is_nuke = false;
+  bool is_disable = false;
+  bool is_shield = false;
+  bool is_health_restore = false;
+  bool is_mana_restore = false;
+  std::uint8_t max_level = 4;
+  bool is_ultimate = false;
+  bool is_channel = false;
+  bool max_level_known = false;
+  bool ultimate_known = false;
+  bool channel_known = false;
+  bool canonical = false;
+};
+
+// `--emit buffs`: one struct of dota::buffs (reference write_buffs_header).
+struct DomainBuffStruct {
+  std::string cls;   // C++ struct name
+  std::string ident; // BuffId enumerator
+  std::string raw;   // modifier_* engine spelling
+  std::vector<DomainSchemaField> fields;
+  bool canonical = false;
+};
+
 struct DomainOptions {
   fs::path repo_root;   // third_party/internal-sdk fallback
   fs::path dump_dir;    // dump tree carrying internal-sdk/ (reference root)
@@ -123,6 +189,9 @@ struct DomainTables {
   std::vector<DomainRecipeRow> recipes;
   std::vector<DomainTalentRow> hero_talents;
   std::vector<DomainFacetRow> hero_facets;
+  std::vector<DomainItemClass> item_classes;
+  std::vector<DomainAbilityClass> ability_classes;
+  std::vector<DomainBuffStruct> buff_structs;
   std::size_t recipe_component_slots = 4;     // RecipeSpec::components width
   std::map<std::string, std::string> sources; // vdata|scripts|internal_sdk|none
   std::map<std::string, std::int64_t> counts;
@@ -192,6 +261,40 @@ DomainParity CheckCommittedTalentParity(const DomainTables &tables,
                                         const fs::path &committed_dir);
 DomainParity CheckCommittedFacetParity(const DomainTables &tables,
                                        const fs::path &committed_dir);
+
+// ---------------------------------------------------------------------------
+// Class-artifact parity (items / abilities / buffs)
+// ---------------------------------------------------------------------------
+
+// Structural parity for a class artifact: class counts, `kId` enumerators,
+// behavioral base classes and per-class accessor rows (SpecialKey::X for
+// items/abilities, schema::FieldId::m_* for buffs). This is deliberately not a
+// line-for-line diff: the emitted headers are a semantic port, so formatting
+// and the reference's [[deprecated]] alias rows are compared only as row sets.
+struct DomainClassParity {
+  bool available = false;
+  std::string reason;
+  std::size_t committed_classes = 0;
+  std::size_t emitted_classes = 0;
+  std::size_t matched_classes = 0;
+  std::size_t missing_classes = 0;
+  std::size_t extra_classes = 0;
+  std::size_t id_mismatches = 0;
+  std::size_t base_mismatches = 0;
+  std::size_t committed_rows = 0; // accessor rows on matched classes
+  std::size_t emitted_rows = 0;
+  std::size_t matched_rows = 0;
+  std::size_t missing_rows = 0;
+  std::size_t extra_rows = 0;
+  std::vector<std::string> mismatches; // human readable, capped
+};
+
+DomainClassParity CheckCommittedItemParity(const DomainTables &tables,
+                                           const fs::path &committed_dir);
+DomainClassParity CheckCommittedAbilityParity(const DomainTables &tables,
+                                              const fs::path &committed_dir);
+DomainClassParity CheckCommittedBuffParity(const DomainTables &tables,
+                                           const fs::path &committed_dir);
 
 // C++ string literal body (quotes/backslashes/control bytes) for facet names.
 std::string EscapeCppString(std::string_view text);

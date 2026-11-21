@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -31,6 +32,7 @@
 #include "fentanyl/codegen/normalize.hpp"
 #include "fentanyl/codegen/text_io.hpp"
 #include "fnv.hpp"
+#include "lua_scan.hpp"
 
 namespace {
 
@@ -262,10 +264,11 @@ void PrintUsage(std::FILE *stream) {
       "  --check-drift          fail (exit 1) when the manifest drifted\n"
       "  --emit <family>        schema-fields|schema-arrays|schema-blobs|\n"
       "                         schema-strings|events|event-payloads|loc|\n"
-      "                         domain-ids|recipes|talents|facets write\n"
-      "                         their registry header into --out-dir; the\n"
-      "                         remaining families (schema|netprops|globals|\n"
-      "                         interfaces|vdata) are stubs (exit 3)\n"
+      "                         domain-ids|recipes|talents|facets|items|\n"
+      "                         abilities|buffs write their registry header\n"
+      "                         into --out-dir; the remaining families\n"
+      "                         (schema|netprops|globals|interfaces|vdata)\n"
+      "                         are stubs (exit 3)\n"
       "\n"
       "options:\n"
       "  --repo-root <dir>      repository root (default: discovered from "
@@ -801,9 +804,28 @@ int CommandEmitDomain(const Cli &cli, fentanyl::codegen::DomainFamily family) {
   } else if (family == fentanyl::codegen::DomainFamily::Talents) {
     std::fprintf(stdout, "[%s] emit talents: heroes=%lld talents=%lld\n", kTool,
                  count_of("hero_talents"), count_of("talents"));
-  } else {
+  } else if (family == fentanyl::codegen::DomainFamily::Facets) {
     std::fprintf(stdout, "[%s] emit facets: rows=%lld facets=%lld\n", kTool,
                  count_of("hero_facets"), count_of("facets"));
+  } else if (family == fentanyl::codegen::DomainFamily::Items) {
+    std::fprintf(stdout,
+                 "[%s] emit items: classes=%lld special_rows=%lld "
+                 "scripts=%s wrapper=%s\n",
+                 kTool, count_of("item_classes"), count_of("item_special_rows"),
+                 source_of("scripts").c_str(), source_of("wrapper").c_str());
+  } else if (family == fentanyl::codegen::DomainFamily::Abilities) {
+    std::fprintf(stdout,
+                 "[%s] emit abilities: classes=%lld special_rows=%lld "
+                 "scripts=%s wrapper=%s lua=%s\n",
+                 kTool, count_of("ability_classes"),
+                 count_of("ability_special_rows"), source_of("scripts").c_str(),
+                 source_of("wrapper").c_str(), source_of("lua").c_str());
+  } else {
+    std::fprintf(stdout,
+                 "[%s] emit buffs: structs=%lld field_rows=%lld buff=%s "
+                 "wrapper=%s\n",
+                 kTool, count_of("buff_structs"), count_of("buff_field_rows"),
+                 source_of("buff").c_str(), source_of("wrapper").c_str());
   }
   std::size_t bytes = 0;
   std::string error;
@@ -1829,7 +1851,8 @@ int RunSelfTest(const Cli &cli) {
     bool stable = true;
     for (const DomainFamily family :
          {DomainFamily::Ids, DomainFamily::Recipes, DomainFamily::Talents,
-          DomainFamily::Facets}) {
+          DomainFamily::Facets, DomainFamily::Items, DomainFamily::Abilities,
+          DomainFamily::Buffs}) {
       std::string first_text;
       std::string second_text;
       std::string error;
@@ -1841,6 +1864,10 @@ int RunSelfTest(const Cli &cli) {
       }
     }
     test.Check(stable, "domain: double-render byte-identical per family");
+    test.Check(!tables.item_classes.empty() &&
+                   !tables.ability_classes.empty() &&
+                   !tables.buff_structs.empty(),
+               "domain: fixture class tables are non-empty");
 
     const DomainTables again =
         BuildDomainTables(first.normalized, &snapshot, domain_options);
@@ -2016,8 +2043,91 @@ int RunSelfTest(const Cli &cli) {
     }
     test.Check(facets_ok, "domain: hero facet rows and FNV name hash");
 
-    std::string text;
+    const auto find_item_class =
+        [&tables](std::string_view cls) -> const DomainItemClass * {
+      for (const DomainItemClass &row : tables.item_classes) {
+        if (row.cls == cls) {
+          return &row;
+        }
+      }
+      return nullptr;
+    };
+    const auto find_ability_class =
+        [&tables](std::string_view cls) -> const DomainAbilityClass * {
+      for (const DomainAbilityClass &row : tables.ability_classes) {
+        if (row.cls == cls) {
+          return &row;
+        }
+      }
+      return nullptr;
+    };
+    const auto has_special = [](const std::vector<DomainSpecialAccessor> &rows,
+                                std::string_view key) {
+      for (const DomainSpecialAccessor &row : rows) {
+        if (row.key_ident == key) {
+          return true;
+        }
+      }
+      return false;
+    };
+    const DomainItemClass *blink_class = find_item_class("BlinkDagger");
+    const DomainItemClass *item_c = find_item_class("C");
+    bool item_classes_ok = blink_class != nullptr && blink_class->canonical &&
+                           blink_class->ident == "Blink" &&
+                           blink_class->base == "CTargetedPointItem" &&
+                           has_special(blink_class->specials, "BlinkRange") &&
+                           item_c != nullptr &&
+                           item_c->base == "CPassiveItem" && item_c->has_cost &&
+                           item_c->cost == 300;
+    test.Check(item_classes_ok,
+               "domain: item class pins/base classification/ItemCost");
+
+    const DomainAbilityClass *ability_x = find_ability_class("AbilityX");
+    bool ability_classes_ok =
+        ability_x != nullptr && ability_x->ident == "AbilityX" &&
+        ability_x->base == "CNoTargetAbility" && !ability_x->is_nuke &&
+        ability_x->max_level == 4 &&
+        has_special(ability_x->specials, "Damage") &&
+        has_special(ability_x->specials, "Radius") &&
+        ability_x->group == "_shared";
+    test.Check(ability_classes_ok,
+               "domain: ability class base/behavior/specials/max_level");
+
+    bool buff_struct_ok = false;
+    for (const DomainBuffStruct &row : tables.buff_structs) {
+      if (row.cls == "FountainAura") {
+        buff_struct_ok = row.ident == "Modifier_FountainAuraBuff" &&
+                         row.canonical && row.fields.empty();
+      }
+    }
+    test.Check(buff_struct_ok, "domain: buff struct pin and BuffId");
+
+    std::string items_text;
+    std::string classes_text;
+    std::string buffs_text;
     std::string error;
+    test.Check(RenderDomain(DomainFamily::Items, tables, items_text, error) &&
+                   items_text.find("class BlinkDagger : public "
+                                   "CTargetedPointItem {") !=
+                       std::string::npos &&
+                   items_text.find("static constexpr ItemId kId = "
+                                   "ItemId::Blink;") != std::string::npos &&
+                   items_text.find("Distance MaxBlinkRange() const noexcept") !=
+                       std::string::npos,
+               "domain: items artifact layout", error);
+    test.Check(
+        RenderDomain(DomainFamily::Abilities, tables, classes_text, error) &&
+            classes_text.find("class AbilityX : public CNoTargetAbility {") !=
+                std::string::npos &&
+            classes_text.find("static constexpr bool kIsNuke = false;") !=
+                std::string::npos,
+        "domain: abilities artifact layout", error);
+    test.Check(RenderDomain(DomainFamily::Buffs, tables, buffs_text, error) &&
+                   buffs_text.find("struct FountainAura : CModifier") !=
+                       std::string::npos,
+               "domain: buffs artifact layout", error);
+
+    std::string text;
     const bool rendered = RenderDomain(DomainFamily::Ids, tables, text, error);
     test.Check(rendered &&
                    text.find("enum class TalentId : uint32_t {") !=
@@ -2044,7 +2154,29 @@ int RunSelfTest(const Cli &cli) {
         "domain: talent row layout matches the reference", error);
   }
 
-  // 15. Domain parity against the committed headers.
+  // 15. Lua gameplay metadata + domain parity against the committed headers.
+  {
+    using namespace fentanyl::codegen;
+    const char *const kLuaFixture =
+        "AbilityData.ABILITIES = {\n"
+        "  [\"ability_x\"] = { type = \"ultimate\", max_level = 3, "
+        "channel_time = 1.5, behavior = { \"point\", \"channelled\" } },\n"
+        "  [\"ability_y\"] = { type = \"basic\", max_level = 4, "
+        "behavior = \"no_target\" },\n"
+        "}\n";
+    const std::map<std::string, LuaAbilityDetail> details =
+        ExtractLuaAbilityDetails(kLuaFixture, "AbilityData.ABILITIES");
+    const auto x = details.find("ability_x");
+    const auto y = details.find("ability_y");
+    const bool lua_ok =
+        details.size() == 2 && x != details.end() && y != details.end() &&
+        x->second.type == "ultimate" && x->second.has_max_level &&
+        x->second.max_level == 3.0 && x->second.has_channel_time &&
+        x->second.channel_time == 1.5 && x->second.behavior.size() == 2 &&
+        y->second.type == "basic" && y->second.behavior.size() == 1 &&
+        y->second.behavior[0] == "no_target";
+    test.Check(lua_ok, "domain: Lua ability type/max_level/channel/behavior");
+  }
   {
     using namespace fentanyl::codegen;
     const fs::path committed =
@@ -2219,6 +2351,86 @@ int RunSelfTest(const Cli &cli) {
         test.Check(ok,
                    "domain: committed-header drift report (counts/hashes/rows)",
                    detail);
+      }
+
+      // Class artifacts (items/abilities/buffs): counts, kId, base class and
+      // per-class accessor rows. Formatting and the reference's deprecated
+      // alias rows are deliberately outside this contract.
+      const DomainClassParity item_classes =
+          CheckCommittedItemParity(tables, committed);
+      const DomainClassParity ability_classes =
+          CheckCommittedAbilityParity(tables, committed);
+      const DomainClassParity buff_structs =
+          CheckCommittedBuffParity(tables, committed);
+      const auto class_row = [](const char *label, const DomainClassParity &p) {
+        return std::string(label) + " " + std::to_string(p.matched_classes) +
+               "/" + std::to_string(p.committed_classes) +
+               " classes (emitted " + std::to_string(p.emitted_classes) +
+               ", missing " + std::to_string(p.missing_classes) + ", extra " +
+               std::to_string(p.extra_classes) + ", ids " +
+               std::to_string(p.id_mismatches) + ", bases " +
+               std::to_string(p.base_mismatches) + ", rows " +
+               std::to_string(p.matched_rows) + "/" +
+               std::to_string(p.committed_rows) + ", row-missing " +
+               std::to_string(p.missing_rows) + ", row-extra " +
+               std::to_string(p.extra_rows) + ")";
+      };
+      std::string class_detail = class_row("items", item_classes) + ", " +
+                                 class_row("abilities", ability_classes) +
+                                 ", " + class_row("buffs", buff_structs);
+      for (const DomainClassParity *p :
+           {&item_classes, &ability_classes, &buff_structs}) {
+        for (std::size_t i = 0; i < p->mismatches.size() && i < 4; ++i) {
+          class_detail += " | " + p->mismatches[i];
+        }
+      }
+      std::fprintf(stdout, "[%s] domain class parity: %s\n", kTool,
+                   class_detail.c_str());
+      const bool class_headers_available = item_classes.available &&
+                                           ability_classes.available &&
+                                           buff_structs.available;
+      if (!class_headers_available) {
+        std::fprintf(stdout,
+                     "[%s] SKIP domain class parity: committed item/ability/"
+                     "buff headers are not parseable\n",
+                     kTool);
+      } else {
+        const auto class_overlap = [](const DomainClassParity &p) {
+          return p.matched_classes > 0 && p.matched_rows > 0 &&
+                 p.matched_classes * 2 >= p.committed_classes;
+        };
+        const bool exact =
+            item_classes.missing_classes == 0 &&
+            item_classes.extra_classes == 0 && item_classes.missing_rows == 0 &&
+            item_classes.extra_rows == 0 &&
+            ability_classes.missing_classes == 0 &&
+            ability_classes.extra_classes == 0 &&
+            ability_classes.missing_rows == 0 &&
+            ability_classes.extra_rows == 0 &&
+            buff_structs.missing_classes == 0 &&
+            buff_structs.extra_classes == 0 && buff_structs.missing_rows == 0 &&
+            buff_structs.extra_rows == 0;
+        const bool ok = full_inputs
+                            ? exact && item_classes.id_mismatches == 0 &&
+                                  ability_classes.id_mismatches == 0 &&
+                                  buff_structs.id_mismatches == 0 &&
+                                  item_classes.base_mismatches == 0 &&
+                                  ability_classes.base_mismatches == 0
+                            : item_classes.matched_classes > 0 &&
+                                  ability_classes.matched_classes > 0 &&
+                                  buff_structs.matched_classes > 0 &&
+                                  class_overlap(item_classes) &&
+                                  class_overlap(ability_classes) &&
+                                  class_overlap(buff_structs) &&
+                                  item_classes.id_mismatches == 0 &&
+                                  ability_classes.id_mismatches == 0 &&
+                                  buff_structs.id_mismatches == 0;
+        test.Check(ok,
+                   full_inputs
+                       ? "domain: class parity (exact classes/ids/bases/rows)"
+                       : "domain: class parity drift report "
+                         "(classes/ids/bases/rows)",
+                   class_detail);
       }
     }
   }

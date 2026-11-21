@@ -52,6 +52,10 @@ add_executable(fenv-codegen
     src/emit_recipes.cpp
     src/emit_talents.cpp
     src/emit_facets.cpp
+    src/emit_items.cpp
+    src/emit_abilities.cpp
+    src/emit_buffs.cpp
+    src/class_parity.cpp
     src/json_io.cpp
     src/kv.cpp
     src/text_io.cpp

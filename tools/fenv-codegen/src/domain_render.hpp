@@ -20,6 +20,12 @@ bool RenderTalents(const DomainTables &tables, std::string &out,
                    std::string &error);
 bool RenderFacets(const DomainTables &tables, std::string &out,
                   std::string &error);
+bool RenderItems(const DomainTables &tables, std::string &out,
+                 std::string &error);
+bool RenderAbilities(const DomainTables &tables, std::string &out,
+                     std::string &error);
+bool RenderBuffs(const DomainTables &tables, std::string &out,
+                 std::string &error);
 
 } // namespace fentanyl::codegen
 
