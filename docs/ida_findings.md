@@ -194,3 +194,30 @@ this must be a separate collector/overlay, not inferred from schema metadata.
    metadata in this dump.
 5. Runtime localization/resource/input/particle/panorama interfaces are
    optional overlays; offline VPK remains deterministic source of truth.
+
+## D0 — independent schema ABI contracts (verified 2026-11-21)
+
+- `CSchemaSystem` vtable (0x1800584B8): slot 13 = `sub_180011280`
+  (`FindTypeScopeForModule`), slot 12 = `sub_180011350` (find-or-create).
+  Both use `CUtlSymbolTable` at `this+0x1A8`; slot 13 falls back to the
+  default scope via vtable+88.
+- `CSchemaSystemTypeScope` vtable (0x180058610):
+  - slot 2 = `sub_1800161C0` -> calls slot 25 with a name; wrapper for
+    `FindDeclaredClass`.
+  - slot 25 = `sub_1800102B0`: hashes the class name with MurmurHash2
+    (seed `0xBAADFEED`, multiplier `1540483477`) and calls slot 24 with the
+    hash. This is the class-name -> binding path.
+  - slot 26 = `sub_1800103F0`: same name hashing, calls its slot target with a
+    different map (enum path).
+  - slot 27 = `sub_1800104D0`: lookup by integer id; calls slot 26 of the
+    object at `+264` as fallback.
+- Consequence: schema name lookup inside the engine is **MurmurHash2**, not
+  FNV-1a. The SDK's FNV-1a IDs are our ABI, not the engine's internal hash.
+  A dumper must not assume `FNV(name)` is the engine hash.
+- `InstallSchemaBindings` remains a module-registration entry, not an
+  enumerator (see above).
+
+Remaining D0 work: verify `SchemaClassInfoData_t`, `SchemaClassFieldData_t`,
+base/static/enum record offsets and `CUtlTSHash` layout by decompiling the
+slot 24/25/26 consumers; then replace inherited dezlock offsets in the worker
+with these contracts and add contract self-tests.
