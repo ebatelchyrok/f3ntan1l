@@ -4,6 +4,9 @@ buck-out/
 # Generated dumps (regenerate with `just dump`); multi-GB, never committed
 source2-dump/schema-dump/
 
+# fenv-schema (CMake build trees + emitted IR)
+source2-dump/fenv-schema/build*/
+
 # Python / tooling caches
 __pycache__/
 *.pyc

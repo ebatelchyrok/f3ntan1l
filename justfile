@@ -185,6 +185,41 @@ build-tests:
 plugins:
     @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck targets //plugins/...
 
+# Фундамент дампера: отдельная C++20-утилита source2-dump/fenv-schema (CMake + MSVC).
+# just fenv-schema-build
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+fenv-schema-build:
+    $ErrorActionPreference = 'Stop'
+    $src = 'source2-dump/fenv-schema'
+    $bld = Join-Path $src 'build'
+    if (-not (Get-Command cmake -ErrorAction SilentlyContinue)) {
+        Write-Error 'cmake не найден в PATH (нужны CMake 3.20+ и MSVC x64)'
+        exit 1
+    }
+    cmake -S $src -B $bld -G "Visual Studio 17 2022" -A x64
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    cmake --build $bld --config Release --parallel
+    exit $LASTEXITCODE
+
+# Детерминированный IR по DLL игры (пишет source2-dump/fenv-schema/build/fenv-ir.json).
+# just fenv-schema [--module schemasystem.dll] [--bin-dir <dir>] [--compact]
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+fenv-schema *args="":
+    $exe = 'source2-dump/fenv-schema/build/bin/Release/fenv-schema.exe'
+    if (-not (Test-Path $exe)) { Write-Error "нет $exe (сначала just fenv-schema-build)"; exit 1 }
+    $out = 'source2-dump/fenv-schema/build/fenv-ir.json'
+    & $exe scan --out $out {{args}}
+    exit $LASTEXITCODE
+
+# Самопроверка утилиты: schemasystem.dll + localize.dll, детерминизм JSON, отсутствие загрузки DLL.
+# just fenv-schema-self-test [--bin-dir <dir>] [--verbose]
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+fenv-schema-self-test *args="":
+    $exe = 'source2-dump/fenv-schema/build/bin/Release/fenv-schema.exe'
+    if (-not (Test-Path $exe)) { Write-Error "нет $exe (сначала just fenv-schema-build)"; exit 1 }
+    & $exe self-test {{args}}
+    exit $LASTEXITCODE
+
 # Собрать и прогнать headless-тесты SDK.
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 test:
