@@ -1,0 +1,45 @@
+# tools/fenv-codegen/BUCK
+#
+# Buck mirror of the CMake target. fenv-codegen is a host-side developer/CI
+# binary (never linked into the SDK, host or plugins) and it reuses two repo
+# headers that live outside this package:
+#   source2-dump/fenv-schema/include/fenv/ir.hpp   (project dumper DumpIR)
+#   source2-dump/dezlock-dump/vendor/json.hpp      (nlohmann/json)
+# The include directories below point at them explicitly. The supported build
+# path is `just fenv-codegen-build` (CMake + MSVC); this target keeps the tool
+# visible to a future repo-wide Buck host-tool configuration.
+
+cxx_binary(
+    name = "fenv-codegen",
+    srcs = glob(["src/*.cpp"]),
+    headers = glob(["include/**/*.hpp"]) + glob(["src/*.hpp"]),
+    include_directories = [
+        "include",
+        "src",
+        "../../source2-dump/fenv-schema/include",
+        "../../source2-dump/dezlock-dump/vendor",
+    ],
+    compiler_flags = [
+        "/std:c++20",
+        "/W4",
+        "/permissive-",
+        "/utf-8",
+        "/O2",
+        "/Z7",
+        # No exception unwinding, no RTTI, static CRT: matches CMakeLists.txt.
+        "/EHs-c-",
+        "/GR-",
+        "/MT",
+        "/external:W0",
+    ],
+    preprocessor_flags = [
+        "-DUNICODE",
+        "-D_UNICODE",
+        "-DWIN32_LEAN_AND_MEAN",
+        "-DNOMINMAX",
+        "-D_CRT_SECURE_NO_WARNINGS",
+        "-DJSON_NOEXCEPTION",
+        "-DJSON_USE_IMPLICIT_CONVERSIONS=0",
+    ],
+    visibility = ["PUBLIC"],
+)

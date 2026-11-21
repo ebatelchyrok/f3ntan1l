@@ -220,6 +220,31 @@ fenv-schema-self-test *args="":
     & $exe self-test {{args}}
     exit $LASTEXITCODE
 
+# Build the C++20 codegen foundation (CMake + MSVC x64, static CRT).
+# just fenv-codegen-build
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+fenv-codegen-build:
+    $ErrorActionPreference = 'Stop'
+    $src = 'tools/fenv-codegen'
+    $bld = Join-Path $src 'build'
+    if (-not (Get-Command cmake -ErrorAction SilentlyContinue)) {
+        Write-Error 'cmake is not on PATH (CMake 3.20+ and MSVC x64 are required)'
+        exit 1
+    }
+    cmake -S $src -B $bld -G "Visual Studio 17 2022" -A x64
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    cmake --build $bld --config Release --parallel
+    exit $LASTEXITCODE
+
+# Golden-fixture semantics + determinism proof for fenv-codegen.
+# just fenv-codegen-self-test [--golden <dir>] [--repo-root <dir>]
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+fenv-codegen-self-test *args="":
+    $exe = 'tools/fenv-codegen/build/bin/Release/fenv-codegen.exe'
+    if (-not (Test-Path $exe)) { Write-Error "missing $exe (run: just fenv-codegen-build)"; exit 1 }
+    & $exe --self-test {{args}}
+    exit $LASTEXITCODE
+
 # Собрать и прогнать headless-тесты SDK.
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 test:
