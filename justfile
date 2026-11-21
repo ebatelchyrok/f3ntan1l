@@ -136,6 +136,11 @@ schema-check *args="":
 patterns-check *args="":
     @python tools/check_patterns.py {{args}}
 
+# Scan the installed client.dll for the entity semantic cluster: one match per
+# pattern at the documented anchor (docs/ida_contracts/entity_system.md 9.2).
+entity-patterns-check *args="":
+    @python tools/check_entity_patterns.py {{args}}
+
 # Скачать dota2dumped с GitHub и заново сгенерировать типы.
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 update-offsets:

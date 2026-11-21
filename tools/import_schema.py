@@ -432,6 +432,11 @@ def emit_namespace(entry: dict) -> list[str]:
     if mode == "disp":
         lines.append(f"constexpr const char *sig = {cpp_string(entry['pattern'])};")
         lines.append(f"constexpr int disp_offset = {int(entry['disp_offset'])};")
+        if "expect" in entry:
+            # Semantic guard only: the displacement is still extracted from the
+            # matched cluster. A mismatch disables the resolver instead of
+            # silently returning a value from a different instruction.
+            lines.append(f"constexpr uint32_t expect = {int(entry['expect'])}u;")
     elif mode == "derived":
         lines.append(
             f"constexpr const char *derived_from = {cpp_string(entry['derived_from'])};"
@@ -456,17 +461,30 @@ def emit_disp_resolver(entry: dict) -> list[str]:
     width = wildcard_width(entry["pattern"], int(entry["disp_offset"]))
     extract = disp_extractor(width)
     module = entry["module"]
-    return [
+    lines = [
         f"inline uint32_t {resolver}() noexcept {{",
         "  static uint32_t s_value = 0;",
-        "  if (!s_value) {",
-        f"    s_value = detail::{extract}({cpp_string(module)}, {name}::sig,",
+        "  static bool s_checked = false;",
+        "  if (!s_checked) {",
+        "    s_checked = true;",
+        f"    uint32_t value = detail::{extract}({cpp_string(module)}, {name}::sig,",
         f"                                {name}::disp_offset);",
+    ]
+    if "expect" in entry:
+        lines += [
+            f"    if (value == {name}::expect)",
+            "      s_value = value;",
+            "    // mismatch stays 0: fail closed, never fall back to a stale value",
+        ]
+    else:
+        lines += ["    s_value = value;"]
+    lines += [
         "  }",
         "  return s_value;",
         "}",
         "",
     ]
+    return lines
 
 
 def keep_scanner(patterns_hpp: Path) -> str:

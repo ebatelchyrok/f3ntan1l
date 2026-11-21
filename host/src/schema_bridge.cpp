@@ -2099,6 +2099,18 @@ bool LooksLikeIdentifierString(const char *s, size_t max_len) noexcept {
   return has_alpha_or_under;
 }
 
+// Entity patterns are validated against semantic expectations in _patterns.hpp;
+// any mismatch makes the resolver return 0. Surface that once instead of
+// silently running the live entity path on zeros or stale fallbacks.
+void WarnEntityPatternsUnresolvedOnce() noexcept {
+  static std::atomic<bool> s_warned{false};
+  if (s_warned.exchange(true, std::memory_order_relaxed))
+    return;
+  OutputDebugStringA(
+      "[Fentanyl] entity patterns unresolved (chunk/stride/handle); live "
+      "entity traversal disabled until client.dll patterns are refreshed\n");
+}
+
 std::string ReadEntityDesignerNameLive(const void *ent_ptr, uint32_t stride,
                                        uint32_t handle_disp) noexcept {
   if (!ent_ptr)
@@ -2212,8 +2224,10 @@ void *ResolveEntityByIndexRaw(uint32_t index) noexcept {
 
   uint32_t chunk_disp = patterns::client::resolve_entity_chunk_disp();
   uint32_t stride = patterns::client::resolve_entity_identity_stride();
-  if (chunk_disp == 0 || stride == 0)
+  if (chunk_disp == 0 || stride == 0) {
+    WarnEntityPatternsUnresolvedOnce();
     return nullptr;
+  }
 
   uintptr_t chunk_ptr = 0;
   if (!sdk::schema::safe_read<uintptr_t>(ent_sys + chunk_disp +
@@ -3611,6 +3625,9 @@ void ScanLiveEntityChunksLocked(uintptr_t client_base) {
   dota::Hash32 hPlayerRes = dota::Hash("C_DOTA_PlayerResource");
   dota::Hash32 hPlayerCtrl = dota::Hash("C_DOTAPlayerController");
   dota::Hash32 hNpcAdditive = dota::Hash("C_DOTA_BaseNPC_Additive");
+
+  if (chunk_disp == 0 || stride == 0 || hdisp == 0)
+    WarnEntityPatternsUnresolvedOnce();
 
   if (ges_addr && sdk::schema::safe_read<uintptr_t>(ges_addr, &ent_sys) &&
       ent_sys && chunk_disp != 0 && stride != 0 && hdisp != 0) {

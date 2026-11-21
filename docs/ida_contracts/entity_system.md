@@ -190,6 +190,12 @@ Actual instruction bytes for replacement probes:
 The `48 6B C9 70` (imul with imm8) is the key difference from the old
 `48 69 ...` (imul with imm32) signature.
 
+> **Repo update:** `source2-dump/patterns.json` now anchors these three
+> resolvers on the cluster below. Each entry carries an `expect` value, so a
+> cluster match with a drifted displacement makes the resolver return `0`
+> (fail closed) instead of yielding a stale value. Verify against the
+> installed image with `python tools/check_entity_patterns.py`.
+
 Impact on the current host path:
 
 - `ResolveEntityByIndexRaw()` (`host/src/schema_bridge.cpp:2200`) reads

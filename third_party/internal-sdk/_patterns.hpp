@@ -197,43 +197,61 @@ constexpr int chain_extract_offset = 3;
 } // namespace dwLocalPlayerPawn
 
 namespace EntityChunkTableDisp {
-constexpr const char *sig = "4C 8B 49 ?? 4C 8B C2 48 C1 EA 09";
-constexpr int disp_offset = 3;
+constexpr const char *sig = "C1 FA 09 83 FA 3F 0F 87 ?? ?? ?? ?? 48 63 CA 4D 8B 44 CA ?? 4D 85 C0 0F 84 ?? ?? ?? ?? 8B C8 81 E1 FF 01 00 00 48 6B C9 ?? 49 03 C8 74 ??";
+constexpr int disp_offset = 19;
+constexpr uint32_t expect = 16u;
 } // namespace EntityChunkTableDisp
 
 namespace EntityIdentityStride {
-constexpr const char *sig = "48 69 C8 ?? ?? ?? ?? 49 03 0C C1";
-constexpr int disp_offset = 3;
+constexpr const char *sig = "81 E1 FF 01 00 00 48 6B C9 ?? 49 03 C8 74 ?? 8B 49 ?? 81 E1 FF 7F 00 00 3B C8 75 ?? 25 FF 01 00 00 48 63 CA 48 6B D0 70 49 03 54 CA 10 48 8B 1A";
+constexpr int disp_offset = 9;
+constexpr uint32_t expect = 112u;
 } // namespace EntityIdentityStride
 
 namespace EntityIdentityHandleDisp {
-constexpr const char *sig = "8B 41 ?? C1 E8 0F";
+constexpr const char *sig = "8B 49 ?? 81 E1 FF 7F 00 00 3B C8 75 ?? 25 FF 01 00 00 48 63 CA 48 6B D0 70 49 03 54 CA 10 48 8B 1A";
 constexpr int disp_offset = 2;
+constexpr uint32_t expect = 16u;
 } // namespace EntityIdentityHandleDisp
 
 inline uint32_t resolve_entity_chunk_disp() noexcept {
   static uint32_t s_value = 0;
-  if (!s_value) {
-    s_value = detail::extract_u8_disp("client.dll", EntityChunkTableDisp::sig,
+  static bool s_checked = false;
+  if (!s_checked) {
+    s_checked = true;
+    uint32_t value = detail::extract_u8_disp("client.dll", EntityChunkTableDisp::sig,
                                 EntityChunkTableDisp::disp_offset);
+    if (value == EntityChunkTableDisp::expect)
+      s_value = value;
+    // mismatch stays 0: fail closed, never fall back to a stale value
   }
   return s_value;
 }
 
 inline uint32_t resolve_entity_identity_stride() noexcept {
   static uint32_t s_value = 0;
-  if (!s_value) {
-    s_value = detail::extract_u32_disp("client.dll", EntityIdentityStride::sig,
+  static bool s_checked = false;
+  if (!s_checked) {
+    s_checked = true;
+    uint32_t value = detail::extract_u8_disp("client.dll", EntityIdentityStride::sig,
                                 EntityIdentityStride::disp_offset);
+    if (value == EntityIdentityStride::expect)
+      s_value = value;
+    // mismatch stays 0: fail closed, never fall back to a stale value
   }
   return s_value;
 }
 
 inline uint32_t resolve_entity_handle_disp() noexcept {
   static uint32_t s_value = 0;
-  if (!s_value) {
-    s_value = detail::extract_u8_disp("client.dll", EntityIdentityHandleDisp::sig,
+  static bool s_checked = false;
+  if (!s_checked) {
+    s_checked = true;
+    uint32_t value = detail::extract_u8_disp("client.dll", EntityIdentityHandleDisp::sig,
                                 EntityIdentityHandleDisp::disp_offset);
+    if (value == EntityIdentityHandleDisp::expect)
+      s_value = value;
+    // mismatch stays 0: fail closed, never fall back to a stale value
   }
   return s_value;
 }

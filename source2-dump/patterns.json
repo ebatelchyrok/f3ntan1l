@@ -130,8 +130,9 @@
       "name": "EntityChunkTableDisp",
       "module": "client.dll",
       "mode": "disp",
-      "pattern": "4C 8B 49 ?? 4C 8B C2 48 C1 EA 09",
-      "disp_offset": 3,
+      "pattern": "C1 FA 09 83 FA 3F 0F 87 ?? ?? ?? ?? 48 63 CA 4D 8B 44 CA ?? 4D 85 C0 0F 84 ?? ?? ?? ?? 8B C8 81 E1 FF 01 00 00 48 6B C9 ?? 49 03 C8 74 ??",
+      "disp_offset": 19,
+      "expect": 16,
       "resolver": "resolve_entity_chunk_disp",
       "game": "dota2"
     },
@@ -139,8 +140,9 @@
       "name": "EntityIdentityStride",
       "module": "client.dll",
       "mode": "disp",
-      "pattern": "48 69 C8 ?? ?? ?? ?? 49 03 0C C1",
-      "disp_offset": 3,
+      "pattern": "81 E1 FF 01 00 00 48 6B C9 ?? 49 03 C8 74 ?? 8B 49 ?? 81 E1 FF 7F 00 00 3B C8 75 ?? 25 FF 01 00 00 48 63 CA 48 6B D0 70 49 03 54 CA 10 48 8B 1A",
+      "disp_offset": 9,
+      "expect": 112,
       "resolver": "resolve_entity_identity_stride",
       "game": "dota2"
     },
@@ -148,8 +150,9 @@
       "name": "EntityIdentityHandleDisp",
       "module": "client.dll",
       "mode": "disp",
-      "pattern": "8B 41 ?? C1 E8 0F",
+      "pattern": "8B 49 ?? 81 E1 FF 7F 00 00 3B C8 75 ?? 25 FF 01 00 00 48 63 CA 48 6B D0 70 49 03 54 CA 10 48 8B 1A",
       "disp_offset": 2,
+      "expect": 16,
       "resolver": "resolve_entity_handle_disp",
       "game": "dota2"
     }
