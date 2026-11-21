@@ -99,23 +99,64 @@ DumpIR Normalize(DumpIR ir, NormalizeReport &report) {
   }
 
   // ---- flat classes / fields ----
+  // Nested module rows are authoritative. A loader may additionally hand over
+  // the flat tables (`DumpIR::classes` / `DumpIR::fields`); those rows are
+  // preserved when no module row covers them, so a source that only fills the
+  // flat tables cannot lose its whole class/field detail during normalization.
+  using ClassKey = std::pair<std::string, std::string>;
+  using FieldKey = std::tuple<std::string, std::string, std::int32_t,
+                              std::string, bool, std::string>;
+  const auto class_key = [](const ClassIR &c) {
+    return ClassKey(c.module, c.name);
+  };
+  const auto field_key = [](const FieldIR &f) {
+    return FieldKey(f.module, f.class_name, f.offset, f.name, f.is_static,
+                    f.type_name);
+  };
+
   std::vector<ClassIR> flat_classes;
+  std::set<ClassKey> nested_class_keys;
   for (const ModuleIR &module : normalized_modules) {
-    flat_classes.insert(flat_classes.end(), module.classes.begin(),
-                        module.classes.end());
+    for (const ClassIR &class_ir : module.classes) {
+      nested_class_keys.insert(class_key(class_ir));
+      flat_classes.push_back(class_ir);
+    }
   }
+  std::size_t flat_only_classes = 0;
+  for (const ClassIR &class_ir : ir.classes) {
+    if (!nested_class_keys.insert(class_key(class_ir)).second) {
+      continue;
+    }
+    ++flat_only_classes;
+    flat_classes.push_back(class_ir);
+  }
+  counts.Bump("flat_classes_without_module_rows", flat_only_classes);
   duplicates = SortAndDedupe(flat_classes, [](const ClassIR &c) {
     return std::tie(c.module, c.name);
   });
   counts.Bump("duplicate_classes", duplicates);
 
   std::vector<FieldIR> flat_fields;
+  std::set<FieldKey> nested_field_keys;
   for (const ClassIR &class_ir : flat_classes) {
-    flat_fields.insert(flat_fields.end(), class_ir.fields.begin(),
-                       class_ir.fields.end());
-    flat_fields.insert(flat_fields.end(), class_ir.static_fields.begin(),
-                       class_ir.static_fields.end());
+    for (const FieldIR &field : class_ir.fields) {
+      nested_field_keys.insert(field_key(field));
+      flat_fields.push_back(field);
+    }
+    for (const FieldIR &field : class_ir.static_fields) {
+      nested_field_keys.insert(field_key(field));
+      flat_fields.push_back(field);
+    }
   }
+  std::size_t flat_only_fields = 0;
+  for (const FieldIR &field : ir.fields) {
+    if (!nested_field_keys.insert(field_key(field)).second) {
+      continue;
+    }
+    ++flat_only_fields;
+    flat_fields.push_back(field);
+  }
+  counts.Bump("flat_fields_without_class_rows", flat_only_fields);
   duplicates = SortAndDedupe(flat_fields, [](const FieldIR &f) {
     return std::tie(f.module, f.class_name, f.offset, f.name, f.is_static,
                     f.type_name);

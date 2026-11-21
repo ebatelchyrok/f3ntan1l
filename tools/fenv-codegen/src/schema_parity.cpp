@@ -13,9 +13,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "fentanyl/codegen/text_io.hpp"
 
@@ -272,8 +274,29 @@ bool LoadCommitted(const std::filesystem::path &path, Committed &out,
 }
 
 void AppendMismatch(SchemaParityFamily &family, std::string row) {
+  ++family.mismatched;
   if (family.mismatches.size() < 12) {
     family.mismatches.push_back(std::move(row));
+  }
+}
+
+// Counts rows that exist on one side only, so "matched == compared" can no
+// longer hide a table that simply lost rows. Emitted-side idents are tracked
+// while comparing to avoid a second pass over the emitted tables.
+template <typename Key>
+void CountRowSets(SchemaParityFamily &family,
+                  const std::set<Key> &committed_keys,
+                  const std::vector<Key> &emitted_keys) {
+  for (const Key &key : emitted_keys) {
+    if (committed_keys.count(key) == 0) {
+      ++family.extra;
+    }
+  }
+  std::set<Key> emitted_set(emitted_keys.begin(), emitted_keys.end());
+  for (const Key &key : committed_keys) {
+    if (emitted_set.count(key) == 0) {
+      ++family.missing;
+    }
   }
 }
 
@@ -320,6 +343,19 @@ CheckCommittedSchemaParity(const SchemaTables &tables,
 
   parity.fields.committed = committed.scalars.size();
   parity.fields.emitted = tables.scalars.size();
+  {
+    std::set<std::string> committed_keys;
+    std::vector<std::string> emitted_keys;
+    emitted_keys.reserve(tables.scalars.size());
+    for (const auto &[ident, row] : committed.scalars) {
+      (void)row;
+      committed_keys.insert(ident);
+    }
+    for (const SchemaScalarField &field : tables.scalars) {
+      emitted_keys.push_back(field.ident);
+    }
+    CountRowSets(parity.fields, committed_keys, emitted_keys);
+  }
   for (const SchemaScalarField &field : tables.scalars) {
     const auto it = committed.scalars.find(field.ident);
     if (it == committed.scalars.end()) {
@@ -356,6 +392,19 @@ CheckCommittedSchemaParity(const SchemaTables &tables,
 
   parity.arrays.committed = committed.arrays.size();
   parity.arrays.emitted = tables.arrays.size();
+  {
+    std::set<std::string> committed_keys;
+    std::vector<std::string> emitted_keys;
+    emitted_keys.reserve(tables.arrays.size());
+    for (const auto &[ident, row] : committed.arrays) {
+      (void)row;
+      committed_keys.insert(ident);
+    }
+    for (const SchemaArrayField &array : tables.arrays) {
+      emitted_keys.push_back(array.ident);
+    }
+    CountRowSets(parity.arrays, committed_keys, emitted_keys);
+  }
   for (const SchemaArrayField &array : tables.arrays) {
     const auto it = committed.arrays.find(array.ident);
     if (it == committed.arrays.end()) {
@@ -399,6 +448,19 @@ CheckCommittedSchemaParity(const SchemaTables &tables,
 
   parity.blobs.committed = committed.blobs.size();
   parity.blobs.emitted = tables.blobs.size();
+  {
+    std::set<std::string> committed_keys;
+    std::vector<std::string> emitted_keys;
+    emitted_keys.reserve(tables.blobs.size());
+    for (const auto &[ident, row] : committed.blobs) {
+      (void)row;
+      committed_keys.insert(ident);
+    }
+    for (const SchemaBlobField &blob : tables.blobs) {
+      emitted_keys.push_back(blob.ident);
+    }
+    CountRowSets(parity.blobs, committed_keys, emitted_keys);
+  }
   for (const SchemaBlobField &blob : tables.blobs) {
     const auto it = committed.blobs.find(blob.ident);
     if (it == committed.blobs.end()) {
@@ -431,6 +493,19 @@ CheckCommittedSchemaParity(const SchemaTables &tables,
 
   parity.strings.committed = committed.strings.size();
   parity.strings.emitted = tables.strings.size();
+  {
+    std::set<std::uint32_t> committed_keys;
+    std::vector<std::uint32_t> emitted_keys;
+    emitted_keys.reserve(tables.strings.size());
+    for (const auto &[hash, row] : committed.strings) {
+      (void)row;
+      committed_keys.insert(hash);
+    }
+    for (const SchemaStringField &field : tables.strings) {
+      emitted_keys.push_back(field.hash);
+    }
+    CountRowSets(parity.strings, committed_keys, emitted_keys);
+  }
   for (const SchemaStringField &field : tables.strings) {
     const auto it = committed.strings.find(field.hash);
     if (it == committed.strings.end()) {

@@ -149,6 +149,14 @@ struct SchemaParityFamily {
   std::size_t compared = 0;
   std::size_t matched = 0;
   std::size_t ambiguous = 0;
+  // Rows that exist on one side only. `missing` = committed row with no
+  // emitted counterpart, `extra` = emitted row absent from the committed
+  // registry. They are only meaningful when the dump covers every module.
+  std::size_t missing = 0;
+  std::size_t extra = 0;
+  // Value mismatches on rows present on both sides (not capped like
+  // `mismatches`), so a test can assert "exact match" without reading text.
+  std::size_t mismatched = 0;
   std::vector<std::string> mismatches; // human-readable, capped
 };
 
@@ -162,6 +170,9 @@ struct SchemaParity {
 
   std::size_t Compared() const noexcept;
   std::size_t Matched() const noexcept;
+  std::size_t Mismatched() const noexcept;
+  std::size_t Missing() const noexcept;
+  std::size_t Extra() const noexcept;
 };
 
 // Reads sdk/include/dota/generated/schema_{fields,arrays,blobs,strings}.gen.hpp

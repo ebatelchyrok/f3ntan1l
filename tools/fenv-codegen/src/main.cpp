@@ -514,16 +514,23 @@ std::string AsciiLower(std::string text) {
 }
 
 // Generated schema headers must never land in the shipped SDK tree.
+// Both sides are resolved to absolute canonical paths first: a relative
+// --repo-root must not be able to bypass the guard just because the out-dir is
+// absolute (or vice versa).
 bool IsUnderSdkInclude(const fs::path &repo_root, const fs::path &out_dir) {
   std::error_code error;
-  const fs::path absolute_out = fs::absolute(out_dir, error);
+  const fs::path absolute_out = fs::weakly_canonical(out_dir, error);
   if (error) {
     return false;
   }
-  const std::string root = AsciiLower(
-      (repo_root / "sdk" / "include").lexically_normal().generic_string());
-  const std::string target =
-      AsciiLower(absolute_out.lexically_normal().generic_string());
+  std::error_code root_error;
+  const fs::path absolute_root =
+      fs::weakly_canonical(repo_root / "sdk" / "include", root_error);
+  if (root_error) {
+    return false;
+  }
+  const std::string root = AsciiLower(absolute_root.generic_string());
+  const std::string target = AsciiLower(absolute_out.generic_string());
   if (target.size() < root.size() ||
       target.compare(0, root.size(), root) != 0) {
     return false;
@@ -538,6 +545,38 @@ void PrintSchemaSkips(const fentanyl::codegen::SchemaTables &tables) {
                    static_cast<long long>(count));
     }
   }
+}
+
+// A schema artifact built from zero rows is not a registry; it is a silent
+// failure mode (no dump, unreadable dump, offline-only fenv IR). The emit
+// command refuses instead of writing an empty-but-plausible header.
+bool SchemaTablesAreEmpty(const fentanyl::codegen::SchemaTables &tables) {
+  return tables.scalars.empty() && tables.arrays.empty() &&
+         tables.blobs.empty() && tables.strings.empty();
+}
+
+long long SchemaRowsForFamily(const fentanyl::codegen::SchemaTables &tables,
+                              fentanyl::codegen::SchemaFamily family) {
+  const char *key = nullptr;
+  switch (family) {
+  case fentanyl::codegen::SchemaFamily::Fields:
+    key = "schema_fields";
+    break;
+  case fentanyl::codegen::SchemaFamily::Arrays:
+    key = "schema_arrays";
+    break;
+  case fentanyl::codegen::SchemaFamily::Blobs:
+    key = "schema_blobs";
+    break;
+  case fentanyl::codegen::SchemaFamily::Strings:
+    key = "schema_strings";
+    break;
+  }
+  if (key == nullptr) {
+    return 0;
+  }
+  const auto it = tables.counts.find(key);
+  return it == tables.counts.end() ? 0 : static_cast<long long>(it->second);
 }
 
 int CommandEmitSchema(const Cli &cli, fentanyl::codegen::SchemaFamily family) {
@@ -560,6 +599,22 @@ int CommandEmitSchema(const Cli &cli, fentanyl::codegen::SchemaFamily family) {
                  "[%s] WARN: no schema dump or committed manifest header; "
                  "schema registries will be empty\n",
                  kTool);
+  }
+  if (SchemaTablesAreEmpty(tables)) {
+    std::fprintf(stderr,
+                 "[%s] ERROR: %s would be empty: no schema rows were derived "
+                 "from the available inputs (schema source is '%s'); refusing "
+                 "to write an empty registry\n",
+                 kTool, cli.family.c_str(),
+                 SourceOf(pipeline.normalized, "schema").c_str());
+    return kExitFailure;
+  }
+  const long long requested_rows = SchemaRowsForFamily(tables, family);
+  if (requested_rows == 0) {
+    std::fprintf(stderr,
+                 "[%s] WARN: %s has no rows for this input set; the artifact "
+                 "will contain an empty table\n",
+                 kTool, cli.family.c_str());
   }
   std::size_t bytes = 0;
   std::string error;
@@ -1329,6 +1384,43 @@ int RunSelfTest(const Cli &cli) {
                                                          "fenv-codegen" /
                                                          "build" / "out"),
                "schema: out-dir guard keeps artifacts out of sdk/include");
+    test.Check(
+        !IsUnderSdkInclude(cli.repo_root, cli.repo_root / "sdk" / "include2") &&
+            !IsUnderSdkInclude(cli.repo_root, cli.repo_root / "sdk"),
+        "schema: out-dir guard compares whole path components");
+
+    // A relative --repo-root must not bypass the guard: both sides are made
+    // absolute and canonical before the prefix comparison.
+    std::error_code cwd_error;
+    const fs::path cwd = fs::current_path(cwd_error);
+    std::error_code relative_error;
+    const fs::path relative_root =
+        cwd_error ? fs::path{}
+                  : fs::relative(cli.repo_root, cwd, relative_error);
+    bool relative_guard_ok = true; // not computable (different drive) = skip
+    if (!cwd_error && !relative_error && !relative_root.empty()) {
+      relative_guard_ok =
+          IsUnderSdkInclude(relative_root,
+                            cli.repo_root / "sdk" / "include" / "dota") &&
+          IsUnderSdkInclude(relative_root, relative_root / "sdk" / "include") &&
+          IsUnderSdkInclude(relative_root, relative_root / "tools" / ".." /
+                                               "sdk" / "include" / "dota") &&
+          !IsUnderSdkInclude(relative_root,
+                             relative_root / "sdk" / "include2") &&
+          !IsUnderSdkInclude(relative_root, cli.repo_root / "tools" /
+                                                "fenv-codegen" / "build" /
+                                                "out");
+    }
+    test.Check(relative_guard_ok,
+               "schema: relative --repo-root cannot bypass the out-dir guard",
+               relative_root.generic_string());
+
+    // An empty schema source must be detectable so `--emit schema-*` refuses
+    // to write an empty registry instead of succeeding silently.
+    DumpIR empty_ir;
+    test.Check(SchemaTablesAreEmpty(BuildSchemaTables(empty_ir)) &&
+                   !SchemaTablesAreEmpty(tables),
+               "schema: empty source is distinguishable from a real registry");
   }
 
   // 9. Parity against the committed registries (skipped without a dump).
@@ -1361,7 +1453,10 @@ int RunSelfTest(const Cli &cli) {
       const auto row = [](const char *label, const SchemaParityFamily &family) {
         return std::string(label) + " " + std::to_string(family.matched) + "/" +
                std::to_string(family.compared) + " (ambiguous " +
-               std::to_string(family.ambiguous) + ")";
+               std::to_string(family.ambiguous) + ", missing " +
+               std::to_string(family.missing) + ", extra " +
+               std::to_string(family.extra) + ", mismatched " +
+               std::to_string(family.mismatched) + ")";
       };
       std::string detail;
       if (!parity.available) {
@@ -1379,16 +1474,45 @@ int RunSelfTest(const Cli &cli) {
           }
         }
       }
-      const bool ok = parity.available && parity.Compared() > 0 &&
-                      parity.Matched() == parity.Compared() &&
-                      parity.fields.compared > 0 &&
-                      parity.arrays.compared > 0 && parity.blobs.compared > 0 &&
-                      parity.strings.compared > 0;
+      // A `_all-modules.json` covers every dumped module, so its tables must
+      // equal the committed registries: no value mismatch, no missing row, no
+      // extra row. Overlap-only success (`matched == compared`) is not enough.
+      const bool complete = SourceOf(normalized, "schema") == "dump_json";
+      const bool ok =
+          parity.available && parity.Compared() > 0 &&
+          parity.Matched() == parity.Compared() && parity.Mismatched() == 0 &&
+          parity.fields.compared > 0 && parity.arrays.compared > 0 &&
+          parity.blobs.compared > 0 && parity.strings.compared > 0 &&
+          (!complete || (parity.Missing() == 0 && parity.Extra() == 0));
       if (parity.available) {
         std::fprintf(stdout, "[%s] schema parity: %s\n", kTool, detail.c_str());
       }
-      test.Check(ok, "schema: committed-header parity (count/hash/type/stride)",
+      test.Check(ok,
+                 "schema: committed-header parity (count/hash/type/stride, "
+                 "no missing/extra rows)",
                  detail);
+    }
+  }
+
+  // 9b. Row-set accounting: overlap-only success is detectable. The golden
+  // fixture is a three-class dump, so the committed registries must report
+  // thousands of rows the emitted tables do not contain.
+  {
+    using namespace fentanyl::codegen;
+    const fs::path committed =
+        cli.repo_root / "sdk" / "include" / "dota" / "generated";
+    if (!PathIsDirectory(committed)) {
+      std::fprintf(stdout,
+                   "[%s] SKIP schema row-set accounting: committed headers "
+                   "missing\n",
+                   kTool);
+    } else {
+      const SchemaTables tiny = BuildSchemaTables(first.normalized);
+      const SchemaParity parity = CheckCommittedSchemaParity(tiny, committed);
+      test.Check(parity.available && parity.Missing() > 0,
+                 "schema: parity counts committed rows the dump does not cover",
+                 "missing " + std::to_string(parity.Missing()) + ", extra " +
+                     std::to_string(parity.Extra()));
     }
   }
 
@@ -1565,17 +1689,17 @@ int RunSelfTest(const Cli &cli) {
            ++i) {
         detail += " | " + payload_parity.mismatches[i];
       }
-      const bool from_committed_input =
-          source == "host_header" || source == "sdk_header";
+      // The rendered artifacts are compared line for line regardless of where
+      // the input came from: any mismatched line (or count drift, which
+      // changes the line set) is a parity failure, not just a report.
       const bool ok =
           events_parity.available && payload_parity.available &&
           tables.fatal.empty() && events_parity.emitted_events > 0 &&
-          (!from_committed_input ||
-           (events_parity.mismatched_lines == 0 &&
-            payload_parity.mismatched_lines == 0 &&
-            events_parity.emitted_events == events_parity.committed_events &&
-            events_parity.emitted_keys == events_parity.committed_keys &&
-            events_parity.emitted_slots == events_parity.committed_slots));
+          events_parity.mismatched_lines == 0 &&
+          payload_parity.mismatched_lines == 0 &&
+          events_parity.emitted_events == events_parity.committed_events &&
+          events_parity.emitted_keys == events_parity.committed_keys &&
+          events_parity.emitted_slots == events_parity.committed_slots;
       if (events_parity.available) {
         std::fprintf(stdout, "[%s] event parity: %s\n", kTool, detail.c_str());
       }
@@ -1613,15 +1737,13 @@ int RunSelfTest(const Cli &cli) {
       if (parity.available) {
         std::fprintf(stdout, "[%s] loc parity: %s\n", kTool, detail.c_str());
       }
-      // The committed rows are the fallback source; a VPK rebuild is reported
-      // but not asserted against a header that may come from another build.
-      const bool ok =
-          parity.available && parity.reason.empty() &&
-          (table.rebuilt
-               ? parity.emitted_rows > 0
-               : (parity.mismatched_lines == 0 &&
-                  parity.emitted_rows == parity.committed_rows &&
-                  parity.missing_rows == 0 && parity.extra_rows == 0));
+      // A rebuilt table is compared line for line, exactly like the committed
+      // fallback: a token/internal-hash/kind drift is a real parity failure,
+      // not a count to report and ignore.
+      const bool ok = parity.available && parity.reason.empty() &&
+                      parity.mismatched_lines == 0 && parity.emitted_rows > 0 &&
+                      parity.emitted_rows == parity.committed_rows &&
+                      parity.missing_rows == 0 && parity.extra_rows == 0;
       test.Check(ok, "loc: committed-header parity (token/internal/kind)",
                  detail);
     }
@@ -2099,6 +2221,139 @@ int RunSelfTest(const Cli &cli) {
                    detail);
       }
     }
+  }
+
+  // 16. fenv DumpIR (own dumper): flat classes, fields and statics survive.
+  {
+    using namespace fentanyl::codegen;
+    const fs::path root = golden.parent_path() / "fenv_ir";
+    const PipelineRun run = RunOnce(root, root / "dump", root / "missing-vpk",
+                                    root / "missing-cache");
+    const DumpIR &ir = run.normalized;
+    const auto skip_of = [&ir](const char *key) -> std::int64_t {
+      const auto it = ir.meta.skips.find(key);
+      return it == ir.meta.skips.end() ? 0 : it->second;
+    };
+    std::uint64_t instance_fields = 0;
+    std::uint64_t static_fields = 0;
+    for (const FieldIR &field : ir.fields) {
+      (field.is_static ? static_fields : instance_fields) += 1;
+    }
+    test.Check(run.ok && SourceOf(ir, "schema") == "dump_json" &&
+                   ir.classes.size() == 2 && instance_fields == 3 &&
+                   static_fields == 1 && ir.meta.total_fields == 3 &&
+                   ir.meta.total_static_fields == 1 &&
+                   skip_of("schema_class_details_missing") == 0,
+               "fenv-ir: flat classes/fields/statics survive normalization",
+               "classes=" + std::to_string(ir.classes.size()) +
+                   " fields=" + std::to_string(instance_fields) +
+                   " statics=" + std::to_string(static_fields));
+
+    bool attached =
+        ir.modules.size() == 1 && ir.modules[0].name == "schemasystem.dll" &&
+        ir.modules[0].classes.size() == 2 && ir.modules[0].class_count == 2 &&
+        ir.modules[0].field_count == 4;
+    const ClassIR *foo = nullptr;
+    const ClassIR *bar = nullptr;
+    for (const ClassIR &class_ir : ir.classes) {
+      if (class_ir.name == "C_Foo") {
+        foo = &class_ir;
+      } else if (class_ir.name == "C_Bar") {
+        bar = &class_ir;
+      }
+    }
+    test.Check(attached && foo != nullptr && bar != nullptr &&
+                   foo->fields.size() == 2 && foo->static_fields.size() == 1 &&
+                   foo->static_fields[0].name == "s_pInstance" &&
+                   foo->static_fields[0].is_static &&
+                   foo->static_fields[0].offset == 0 &&
+                   foo->static_fields[0].wire_size == 8 &&
+                   bar->parent == "C_Foo" && bar->fields.size() == 1,
+               "fenv-ir: classes attach to their module", "");
+    test.Check(skip_of("static_unnamed") == 1 &&
+                   skip_of("static_class_unknown") == 1 &&
+                   skip_of("netprops_ir_unmapped") == 1,
+               "fenv-ir: unmapped static/netprop rows are counted");
+
+    const SchemaTables tables = BuildSchemaTables(ir);
+    const auto schema_skip = [&tables](const char *key) -> std::int64_t {
+      const auto it = tables.skips.find(key);
+      return it == tables.skips.end() ? 0 : it->second;
+    };
+    test.Check(tables.scalars.size() == 2 && tables.arrays.size() == 1 &&
+                   tables.blobs.empty() && tables.strings.size() == 1 &&
+                   schema_skip("schema_static_fields_skipped") == 1,
+               "fenv-ir: schema registries see the attached rows");
+  }
+
+  // 17. fenv DumpIR from the offline PE probe: never a live schema source.
+  {
+    using namespace fentanyl::codegen;
+    const fs::path root = golden.parent_path() / "fenv_ir_static";
+    const PipelineRun run = RunOnce(root, root / "dump", root / "missing-vpk",
+                                    root / "missing-cache");
+    const DumpIR &ir = run.normalized;
+    const auto skip_of = [&ir](const char *key) -> std::int64_t {
+      const auto it = ir.meta.skips.find(key);
+      return it == ir.meta.skips.end() ? 0 : it->second;
+    };
+    test.Check(run.ok && SourceOf(ir, "schema") == "none" &&
+                   ir.classes.empty() && ir.fields.empty() &&
+                   ir.enums.empty() && ir.meta.total_fields == 0 &&
+                   ir.meta.total_static_fields == 0,
+               "fenv-ir static: offline schema rows are not a live source");
+    test.Check(skip_of("fenv_ir_static_schema_ignored") == 1 &&
+                   skip_of("fenv_static_schema_rows_ignored") == 4,
+               "fenv-ir static: ignored schema rows are counted",
+               std::to_string(skip_of("fenv_static_schema_rows_ignored")));
+    test.Check(ir.modules.size() == 1 && ir.modules[0].name == "engine2.dll" &&
+                   ir.modules[0].field_count == -1 &&
+                   ir.modules[0].interfaces.size() == 1 &&
+                   ir.modules[0].interfaces[0] == "EngineServiceMgr_001",
+               "fenv-ir static: probe modules/interfaces are kept");
+  }
+
+  // 18. Numeric hardening: float/uint/string -> int64 saturates, never wraps.
+  {
+    using namespace fentanyl::codegen;
+    const fs::path root = golden.parent_path() / "ir_ranges";
+    const PipelineRun run = RunOnce(root, root / "dump", root / "missing-vpk",
+                                    root / "missing-cache");
+    const DumpIR &ir = run.normalized;
+    const auto find_field = [&ir](std::string_view name) -> const FieldIR * {
+      for (const FieldIR &field : ir.fields) {
+        if (field.name == name) {
+          return &field;
+        }
+      }
+      return nullptr;
+    };
+    constexpr std::int32_t kInt32Max = 0x7FFFFFFF;
+    constexpr std::int32_t kInt32Min = -0x7FFFFFFF - 1;
+    const FieldIR *huge = find_field("m_huge");
+    const FieldIR *negative = find_field("m_neg");
+    test.Check(run.ok && huge != nullptr && negative != nullptr &&
+                   huge->offset == kInt32Max && huge->wire_size == kInt32Max &&
+                   negative->offset == kInt32Min &&
+                   negative->wire_size == kInt32Min,
+               "ir: float->int64 saturates instead of wrapping",
+               huge == nullptr ? std::string("missing m_huge")
+                               : std::to_string(huge->offset));
+    const FieldIR *text = find_field("m_str");
+    const FieldIR *unsigned_wide = find_field("m_uint");
+    test.Check(
+        text != nullptr && text->offset == kInt32Max && text->wire_size == 12,
+        "ir: decimal-string->int64 saturates instead of wrapping",
+        text == nullptr ? std::string("missing m_str")
+                        : "offset=" + std::to_string(text->offset) +
+                              " size=" + std::to_string(text->wire_size));
+    test.Check(unsigned_wide != nullptr && unsigned_wide->offset == kInt32Max &&
+                   unsigned_wide->wire_size == 4,
+               "ir: uint64->int64 saturates instead of wrapping",
+               unsigned_wide == nullptr
+                   ? std::string("missing m_uint")
+                   : "offset=" + std::to_string(unsigned_wide->offset) +
+                         " size=" + std::to_string(unsigned_wide->wire_size));
   }
 
   std::fprintf(stdout, "[%s] self-test: %d checks, %d failed\n", kTool,

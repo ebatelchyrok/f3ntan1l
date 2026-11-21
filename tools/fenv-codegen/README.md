@@ -12,21 +12,26 @@ offset and never invents a C++ type.
 
 ```powershell
 just fenv-codegen-build        # CMake -> tools/fenv-codegen/build/bin/Release
-just fenv-codegen-self-test    # 87 checks, golden bytes + determinism
+just fenv-codegen-self-test    # 101 checks, golden bytes + determinism
 ```
 
 `--self-test` adds one more check when a schema dump with `_all-modules.json`
 is available (`--dump-dir` or `source2-dump/schema-dump/*`): parity of the four
-generated schema registries against the committed headers. Without a dump the
-check prints `SKIP` and does not fail. Three further checks compare the emitted
-event, payload-view and localization artifacts with the committed headers
-(`ids/keys/types/views`, `token/internal/kind`, code line by code line); they
-also print `SKIP` when those committed headers are absent. The domain emitters
-add nine checks (fixture shapes, fixture canonical pins, synthetic
-recipes/talents/facets, FNV recomputation, canonical-pin presence, pinned
-special types and the committed-header parity gate); the parity gate needs a
-VPK/VPK snapshot plus the wrapper snapshot and Lua gameplay dumps and prints
-`SKIP` otherwise.
+generated schema registries against the committed headers. The gate requires
+exact equality when the dump is complete (`schema` source `dump_json`): every
+shared row must match, and no committed row may be missing or extra
+(`mismatched`/`missing`/`extra` counters, not just `matched == compared`).
+Without a dump the check prints `SKIP` and does not fail; the row-set accounting
+itself is always exercised against the golden fixture. Three further checks
+compare the emitted event, payload-view and localization artifacts with the
+committed headers (`ids/keys/types/views`, `token/internal/kind`, code line by
+code line) and fail on any mismatched line, including when the input came from a
+VPK rebuild rather than the committed header; they print `SKIP` when those
+committed headers are absent. The domain emitters add nine checks (fixture
+shapes, fixture canonical pins, synthetic recipes/talents/facets, FNV
+recomputation, canonical-pin presence, pinned special types and the
+committed-header parity gate); the parity gate needs a VPK/VPK snapshot plus the
+wrapper snapshot and Lua gameplay dumps and prints `SKIP` otherwise.
 
 Direct CMake:
 
@@ -83,7 +88,14 @@ Exit codes: `0` success / identical manifest / drift skipped (schema source is
 1. `<dump>/_all-modules.json` (dezlock dump v1), else `<dump>/fenv-ir.json` —
    the project dumper's `fenv::DumpIR`, validated against
    `source2-dump/fenv-schema/include/fenv/ir.hpp` (`fenv::kIrFormatVersion`,
-   `fenv::kToolName`);
+   `fenv::kToolName`). Its flat `classes`/`fields`/`statics` collections are
+   attached to their module (and kept in the flat tables), so class/field
+   detail survives normalization; rows whose module or class is absent are
+   counted. `meta.mode` is consumed: only `live` (the injected SchemaSystem
+   worker) is a schema source. An offline `static` probe keeps its
+   modules/exports/interfaces, its schema rows are ignored and counted
+   (`fenv_ir_static_schema_ignored`, `fenv_static_schema_rows_ignored`), and
+   the schema rows come from the committed manifest header instead;
 2. committed `third_party/internal-sdk/_schema_manifest.hpp` +
    `_netprops.hpp` / `_globals.hpp`;
 3. VPK (`pak01_dir.vpk` + shards) or an extracted snapshot for
@@ -119,7 +131,11 @@ collisions reported and never removed.
 four `dota::schema` registries from the same normalized DumpIR and write
 `schema_*.gen.hpp` into `--out-dir` (default `tools/fenv-codegen/build/out`).
 Nothing is ever written under `sdk/include`; the run is refused if `--out-dir`
-points there.
+points there (both `--repo-root` and `--out-dir` are resolved to absolute
+canonical paths first, so a relative `--repo-root` cannot bypass the guard). A
+run that derives zero schema rows fails with `1` instead of writing an empty
+registry; a requested family with no rows warns and still exits `0` when the
+other families carry rows.
 
 The rules mirror `tools/gen_domain_sdk.py` (the reference generator) so the
 output is drop-in compatible with `dota/field_traits.hpp`:

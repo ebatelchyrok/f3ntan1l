@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -146,14 +147,35 @@ std::int64_t IntOr(const Json &value, std::int64_t fallback) {
   if (value.is_boolean()) {
     return value.get<bool>() ? 1 : 0;
   }
+  if (value.is_number_unsigned()) {
+    // Must come before is_number_integer(): nlohmann reports unsigned values as
+    // "integer" too, and `get<int64_t>()` on a value above INT64_MAX wraps
+    // (implementation-defined) on the naive cast. Saturate instead so a
+    // hostile/broken dump cannot mint a negative offset or size.
+    const std::uint64_t raw = value.get<std::uint64_t>();
+    if (raw >
+        static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())) {
+      return std::numeric_limits<std::int64_t>::max();
+    }
+    return static_cast<std::int64_t>(raw);
+  }
   if (value.is_number_integer()) {
     return value.get<std::int64_t>();
   }
-  if (value.is_number_unsigned()) {
-    return static_cast<std::int64_t>(value.get<std::uint64_t>());
-  }
   if (value.is_number_float()) {
-    return static_cast<std::int64_t>(value.get<double>());
+    const double raw = value.get<double>();
+    if (raw != raw) { // NaN
+      return fallback;
+    }
+    constexpr double kInt64Min = -9223372036854775808.0;
+    constexpr double kInt64MaxPlusOne = 9223372036854775808.0;
+    if (raw <= kInt64Min) {
+      return std::numeric_limits<std::int64_t>::min();
+    }
+    if (raw >= kInt64MaxPlusOne) {
+      return std::numeric_limits<std::int64_t>::max();
+    }
+    return static_cast<std::int64_t>(raw);
   }
   if (!value.is_string()) {
     return fallback;
@@ -180,15 +202,31 @@ std::int64_t IntOr(const Json &value, std::int64_t fallback) {
   if (begin == end) {
     return fallback;
   }
-  std::int64_t result = 0;
+  // Magnitude accumulation with saturation: a decimal string that does not
+  // fit int64 is clamped (like the float/unsigned paths) instead of wrapping
+  // into an arbitrary value.
+  const std::uint64_t limit =
+      negative ? 9223372036854775808ull : 9223372036854775807ull;
+  std::uint64_t magnitude = 0;
   for (std::size_t i = begin; i < end; ++i) {
     const char c = text[i];
     if (c < '0' || c > '9') {
       return fallback;
     }
-    result = result * 10 + (c - '0');
+    const std::uint64_t digit = static_cast<std::uint64_t>(c - '0');
+    if (magnitude > (limit - digit) / 10) {
+      return negative ? std::numeric_limits<std::int64_t>::min()
+                      : std::numeric_limits<std::int64_t>::max();
+    }
+    magnitude = magnitude * 10 + digit;
   }
-  return negative ? -result : result;
+  if (!negative) {
+    return static_cast<std::int64_t>(magnitude);
+  }
+  if (magnitude == 9223372036854775808ull) {
+    return std::numeric_limits<std::int64_t>::min();
+  }
+  return -static_cast<std::int64_t>(magnitude);
 }
 
 std::uint64_t RvaOr(const Json &value) {
@@ -675,6 +713,23 @@ bool ParseFenvDump(const Json &doc, fenv::DumpIR &out, std::string &error) {
   out.meta.format_version =
       ToInt32(IntOr(Member(meta, "format_version"), fenv::kIrFormatVersion));
   out.meta.scan_root = StrOr(Member(meta, "scan_root"), "");
+  // "static" (offline PE probe) or "live" (injected SchemaSystem worker). The
+  // key is always written by the dumper; an absent value is treated as
+  // "static" so a truncated document can never pass as a live schema source.
+  out.meta.mode = StrOr(Member(meta, "mode"), "static");
+  if (out.meta.mode.empty()) {
+    out.meta.mode = "static";
+  }
+  out.meta.schema_class_count =
+      ToUInt32(IntOr(Member(meta, "schema_class_count"), 0));
+  out.meta.schema_field_count =
+      ToUInt32(IntOr(Member(meta, "schema_field_count"), 0));
+  out.meta.schema_static_field_count =
+      ToUInt32(IntOr(Member(meta, "schema_static_field_count"), 0));
+  out.meta.schema_enum_count =
+      ToUInt32(IntOr(Member(meta, "schema_enum_count"), 0));
+  out.meta.schema_enumerator_count =
+      ToUInt32(IntOr(Member(meta, "schema_enumerator_count"), 0));
   if (out.meta.tool != fenv::kToolName) {
     error = "meta.tool is " + out.meta.tool + ", expected " + fenv::kToolName;
     return false;
@@ -747,6 +802,7 @@ bool ParseFenvDump(const Json &doc, fenv::DumpIR &out, std::string &error) {
       entry.name = JsonStr(Member(raw, "name"));
       entry.parent = StrOr(Member(raw, "parent"), "");
       entry.size = ToUInt32(IntOr(Member(raw, "size"), 0));
+      entry.metadata = MetaNames(Member(raw, "metadata"));
       out.classes.push_back(std::move(entry));
     }
   }
@@ -761,7 +817,24 @@ bool ParseFenvDump(const Json &doc, fenv::DumpIR &out, std::string &error) {
       entry.type = JsonStr(Member(raw, "type"));
       entry.offset = ToUInt32(IntOr(Member(raw, "offset"), 0));
       entry.size = ToUInt32(IntOr(Member(raw, "size"), 0));
+      entry.metadata = MetaNames(Member(raw, "metadata"));
       out.fields.push_back(std::move(entry));
+    }
+  }
+
+  // Class-level statics: no instance offset (the engine stores a pointer), so
+  // they only carry module/class/name/type/size/metadata.
+  const Json &statics = Member(doc, "statics");
+  if (statics.is_array()) {
+    for (const Json &raw : statics.get_ref<const Json::array_t &>()) {
+      fenv::StaticFieldIR entry;
+      entry.module = JsonStr(Member(raw, "module"));
+      entry.class_name = JsonStr(Member(raw, "class"));
+      entry.name = JsonStr(Member(raw, "name"));
+      entry.type = JsonStr(Member(raw, "type"));
+      entry.size = ToUInt32(IntOr(Member(raw, "size"), 0));
+      entry.metadata = MetaNames(Member(raw, "metadata"));
+      out.statics.push_back(std::move(entry));
     }
   }
 
@@ -806,6 +879,11 @@ bool ParseFenvDump(const Json &doc, fenv::DumpIR &out, std::string &error) {
 // rows describe (table, name, type, offset, flags) while manifest v2 counts
 // metadata-flag rows, so they are counted as `netprops_ir_unmapped` instead of
 // being silently reinterpreted.
+//
+// The dumper keeps `classes`, `fields` and `statics` as flat top-level
+// collections, so the adapter attaches them to their module (the shape every
+// other loader produces) and keeps the flat tables populated as well; a row
+// whose owning class/module is absent is counted instead of vanishing.
 SchemaBundle AdaptFenvDump(const fenv::DumpIR &ir, Skips &skips) {
   SchemaBundle bundle;
 
@@ -826,16 +904,24 @@ SchemaBundle AdaptFenvDump(const fenv::DumpIR &ir, Skips &skips) {
     }
   }
 
-  std::map<std::pair<std::string, std::string>,
-           std::vector<const fenv::FieldIR *>>
-      fields_by_class;
+  using ClassKey = std::pair<std::string, std::string>;
+  std::map<ClassKey, std::vector<const fenv::FieldIR *>> fields_by_class;
   for (const fenv::FieldIR &field : ir.fields) {
     fields_by_class[{field.module, field.class_name}].push_back(&field);
+  }
+  std::map<ClassKey, std::vector<const fenv::StaticFieldIR *>> statics_by_class;
+  for (const fenv::StaticFieldIR &field : ir.statics) {
+    statics_by_class[{field.module, field.class_name}].push_back(&field);
   }
 
   std::map<std::string, std::int64_t> classes_by_module;
   std::map<std::string, std::int64_t> enums_by_module;
   std::map<std::string, std::int64_t> fields_by_module;
+  std::map<std::string, std::vector<ClassIR>> class_rows_by_module;
+  std::set<ClassKey> class_keys;
+
+  std::uint32_t instance_fields = 0;
+  std::uint32_t static_fields = 0;
 
   for (const fenv::ClassIR &raw_class : ir.classes) {
     if (raw_class.name.empty()) {
@@ -848,8 +934,11 @@ SchemaBundle AdaptFenvDump(const fenv::DumpIR &ir, Skips &skips) {
     class_ir.module = raw_class.module;
     class_ir.size = ToInt32(raw_class.size);
     class_ir.parent = raw_class.parent;
-    const auto fields_it =
-        fields_by_class.find({raw_class.module, raw_class.name});
+    class_ir.metadata = raw_class.metadata;
+
+    const ClassKey key{raw_class.module, raw_class.name};
+    class_keys.insert(key);
+    const auto fields_it = fields_by_class.find(key);
     if (fields_it != fields_by_class.end()) {
       for (const fenv::FieldIR *raw_field : fields_it->second) {
         if (raw_field->name.empty()) {
@@ -868,16 +957,64 @@ SchemaBundle AdaptFenvDump(const fenv::DumpIR &ir, Skips &skips) {
         field.wire_size = ToInt32(raw_field->size);
         field.module = raw_field->module;
         field.class_name = raw_class.name;
+        field.metadata = raw_field->metadata;
         class_ir.fields.push_back(std::move(field));
       }
     }
+    // Statics carry no instance offset (the engine stores a pointer), so the
+    // offset stays 0 and `is_static` marks them for the schema emitters.
+    const auto statics_it = statics_by_class.find(key);
+    if (statics_it != statics_by_class.end()) {
+      for (const fenv::StaticFieldIR *raw_static : statics_it->second) {
+        if (raw_static->name.empty()) {
+          skips.Bump("static_unnamed");
+          continue;
+        }
+        FieldIR field;
+        field.name = raw_static->name;
+        field.hash = Fnv1a32(raw_static->name);
+        field.type_name = raw_static->type;
+        field.canonical = ClassifyType(raw_static->type, enum_sizes);
+        if (field.canonical.kind == TypeKind::Unknown) {
+          skips.Bump("static_type_unknown");
+        }
+        field.offset = 0;
+        field.wire_size = ToInt32(raw_static->size);
+        field.module = raw_static->module;
+        field.class_name = raw_class.name;
+        field.metadata = raw_static->metadata;
+        field.is_static = true;
+        class_ir.static_fields.push_back(std::move(field));
+      }
+    }
+
+    instance_fields += static_cast<std::uint32_t>(class_ir.fields.size());
+    static_fields += static_cast<std::uint32_t>(class_ir.static_fields.size());
     for (const FieldIR &field : class_ir.fields) {
       bundle.fields.push_back(field);
     }
+    for (const FieldIR &field : class_ir.static_fields) {
+      bundle.fields.push_back(field);
+    }
     classes_by_module[class_ir.module] += 1;
-    fields_by_module[class_ir.module] +=
-        static_cast<std::int64_t>(class_ir.fields.size());
+    fields_by_module[class_ir.module] += static_cast<std::int64_t>(
+        class_ir.fields.size() + class_ir.static_fields.size());
+    class_rows_by_module[class_ir.module].push_back(class_ir);
     bundle.classes.push_back(std::move(class_ir));
+  }
+
+  // A field/static whose declaring class is absent from `classes` cannot be
+  // attached; count it instead of dropping it silently.
+  for (const auto &[key, rows] : fields_by_class) {
+    if (class_keys.count(key) == 0) {
+      skips.Bump("field_class_unknown", static_cast<std::int64_t>(rows.size()));
+    }
+  }
+  for (const auto &[key, rows] : statics_by_class) {
+    if (class_keys.count(key) == 0) {
+      skips.Bump("static_class_unknown",
+                 static_cast<std::int64_t>(rows.size()));
+    }
   }
 
   for (const fenv::EnumIR &raw_enum : ir.enums) {
@@ -903,7 +1040,9 @@ SchemaBundle AdaptFenvDump(const fenv::DumpIR &ir, Skips &skips) {
     bundle.enums.push_back(std::move(enum_ir));
   }
 
+  std::set<std::string> module_names;
   for (const fenv::ModuleIR &raw_module : ir.modules) {
+    module_names.insert(raw_module.name);
     ModuleIR module;
     module.name = raw_module.name;
     module.build = ModuleBuild::External;
@@ -911,7 +1050,17 @@ SchemaBundle AdaptFenvDump(const fenv::DumpIR &ir, Skips &skips) {
     module.enum_count = ToInt32(enums_by_module[module.name]);
     module.field_count = ToInt32(fields_by_module[module.name]);
     module.vtable_count = -1; // the dumper's format v1 carries no vtable rows
+    const auto rows = class_rows_by_module.find(module.name);
+    if (rows != class_rows_by_module.end()) {
+      module.classes = rows->second;
+    }
     bundle.modules.push_back(std::move(module));
+  }
+  for (const auto &[module, rows] : class_rows_by_module) {
+    if (module_names.count(module) == 0) {
+      skips.Bump("class_module_unknown",
+                 static_cast<std::int64_t>(rows.size()));
+    }
   }
 
   for (const fenv::InterfaceIR &entry : ir.interfaces) {
@@ -923,8 +1072,8 @@ SchemaBundle AdaptFenvDump(const fenv::DumpIR &ir, Skips &skips) {
 
   bundle.meta.total_classes = static_cast<std::uint32_t>(bundle.classes.size());
   bundle.meta.total_enums = static_cast<std::uint32_t>(bundle.enums.size());
-  bundle.meta.total_fields = static_cast<std::uint32_t>(bundle.fields.size());
-  bundle.meta.total_static_fields = 0;
+  bundle.meta.total_fields = instance_fields;
+  bundle.meta.total_static_fields = static_fields;
   std::uint32_t enumerators = 0;
   for (const EnumIR &enum_ir : bundle.enums) {
     enumerators += static_cast<std::uint32_t>(enum_ir.values.size());
@@ -2473,7 +2622,52 @@ DumpIR LoadIr(const LoadOptions &options, DiagSink &diag) {
         std::string fenv_error;
         if (ParseFenvDump(document, dump, fenv_error)) {
           parsed = true;
-          bundle = AdaptFenvDump(dump, skips);
+          if (dump.meta.mode == "live") {
+            bundle = AdaptFenvDump(dump, skips);
+          } else {
+            // The offline PE probe only fills modules/exports/interfaces; its
+            // schema collections are contractually empty and are never a live
+            // schema source. Keep the declared mode visible, count anything
+            // that would have been imported, and take the schema rows from the
+            // committed manifest header instead.
+            const std::int64_t ignored =
+                static_cast<std::int64_t>(dump.classes.size()) +
+                static_cast<std::int64_t>(dump.fields.size()) +
+                static_cast<std::int64_t>(dump.statics.size()) +
+                static_cast<std::int64_t>(dump.enums.size());
+            skips.Bump("fenv_ir_static_schema_ignored");
+            skips.Bump("fenv_static_schema_rows_ignored", ignored);
+            diag.Warn(PathForLog(fenv_ir) + " carries meta.mode=" +
+                      (dump.meta.mode.empty() ? std::string("<empty>")
+                                              : dump.meta.mode) +
+                      "; its schema rows are not a live source - using the "
+                      "committed manifest header");
+            SchemaBundle fallback = LoadManifestHeader(repo_root, skips, diag);
+            // The probe still owns its module list: keep the schema counts from
+            // the header and add the probe-only modules (with unknown
+            // per-module detail) so their interfaces can be attached.
+            std::set<std::string> known_modules;
+            for (const ModuleIR &module : fallback.modules) {
+              known_modules.insert(module.name);
+            }
+            for (const fenv::ModuleIR &raw_module : dump.modules) {
+              if (!known_modules.insert(raw_module.name).second) {
+                continue;
+              }
+              ModuleIR module;
+              module.name = raw_module.name;
+              module.build = ModuleBuild::External;
+              module.class_count = -1; // no schema rows in a static probe
+              module.enum_count = -1;
+              module.field_count = -1;
+              module.vtable_count = -1;
+              fallback.modules.push_back(std::move(module));
+            }
+            for (const fenv::InterfaceIR &entry : dump.interfaces) {
+              fallback.interfaces_by_module[entry.module].push_back(entry.name);
+            }
+            bundle = std::move(fallback);
+          }
         } else {
           skips.Bump("dump_json_unreadable");
           diag.Warn("rejecting " + PathForLog(fenv_ir) + ": " + fenv_error);

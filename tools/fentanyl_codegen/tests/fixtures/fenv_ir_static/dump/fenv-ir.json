@@ -1,0 +1,90 @@
+{
+  "meta": {
+    "tool": "fenv-schema",
+    "tool_version": "0.1.0",
+    "format_version": 1,
+    "mode": "static",
+    "scan_root": "C:/fixture/dota/bin/win64",
+    "module_count": 1,
+    "export_count": 1,
+    "interface_count": 1,
+    "schema_class_count": 0,
+    "schema_field_count": 0,
+    "schema_static_field_count": 0,
+    "schema_enum_count": 0,
+    "schema_enumerator_count": 0,
+    "rtti_class_count": 0
+  },
+  "modules": [
+    {
+      "name": "engine2.dll",
+      "export_name": "engine2",
+      "arch": "x64",
+      "machine": 34404,
+      "pe_timestamp": 2,
+      "size_of_image": 8192,
+      "checksum": 0,
+      "file_size": 4096,
+      "export_count": 1,
+      "interface_count": 1
+    }
+  ],
+  "exports": [
+    {
+      "module": "engine2.dll",
+      "name": "EngineServiceMgr_001",
+      "ordinal": 1,
+      "rva": 8192,
+      "forwarder": false,
+      "forward_target": ""
+    }
+  ],
+  "interfaces": [
+    {
+      "module": "engine2.dll",
+      "name": "EngineServiceMgr_001",
+      "source": "string_suffix"
+    }
+  ],
+  "classes": [
+    {
+      "module": "engine2.dll",
+      "name": "C_StaleSchemaRow",
+      "parent": "",
+      "size": 8,
+      "metadata": []
+    }
+  ],
+  "fields": [
+    {
+      "module": "engine2.dll",
+      "class": "C_StaleSchemaRow",
+      "name": "m_bStale",
+      "type": "bool",
+      "offset": 0,
+      "size": 1,
+      "metadata": []
+    }
+  ],
+  "statics": [
+    {
+      "module": "engine2.dll",
+      "class": "C_StaleSchemaRow",
+      "name": "s_pStale",
+      "type": "C_StaleSchemaRow*",
+      "size": 8,
+      "metadata": []
+    }
+  ],
+  "enums": [
+    {
+      "module": "engine2.dll",
+      "name": "EStale",
+      "size": 4,
+      "values": [{"name": "EStale_A", "value": 0}],
+      "metadata": []
+    }
+  ],
+  "rtti_classes": [],
+  "netprops": []
+}

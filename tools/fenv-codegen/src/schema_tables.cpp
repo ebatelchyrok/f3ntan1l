@@ -1013,6 +1013,19 @@ std::size_t SchemaParity::Matched() const noexcept {
   return fields.matched + arrays.matched + blobs.matched + strings.matched;
 }
 
+std::size_t SchemaParity::Mismatched() const noexcept {
+  return fields.mismatched + arrays.mismatched + blobs.mismatched +
+         strings.mismatched;
+}
+
+std::size_t SchemaParity::Missing() const noexcept {
+  return fields.missing + arrays.missing + blobs.missing + strings.missing;
+}
+
+std::size_t SchemaParity::Extra() const noexcept {
+  return fields.extra + arrays.extra + blobs.extra + strings.extra;
+}
+
 // ---------------------------------------------------------------------------
 // Rendering + artifact writing
 // ---------------------------------------------------------------------------
