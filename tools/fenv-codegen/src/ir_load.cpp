@@ -1450,7 +1450,8 @@ std::string ZeroPadded(std::uint16_t value) {
   return text;
 }
 
-std::map<std::string, std::string> ReadVpkTexts(const fs::path &vpk_dir) {
+std::map<std::string, std::string>
+ReadVpkTexts(const fs::path &vpk_dir, std::set<std::string> *image_files) {
   std::map<std::string, std::string> texts;
   std::string data;
   std::string error;
@@ -1520,11 +1521,17 @@ std::map<std::string, std::string> ReadVpkTexts(const fs::path &vpk_dir) {
           std::string preload = data.substr(pos, preload_bytes);
           pos += preload_bytes;
           const std::string full = path + "/" + name + "." + ext;
+          if (image_files != nullptr && full.starts_with("panorama/images/")) {
+            image_files->insert(full);
+          }
           if (WantedVpkFile(full)) {
             entries[full] = Entry{archive, offset, length, std::move(preload)};
           }
         } else {
           const std::string full = path + "/" + name + "." + ext;
+          if (image_files != nullptr && full.starts_with("panorama/images/")) {
+            image_files->insert(full);
+          }
           if (WantedVpkFile(full)) {
             entries[full] = Entry{archive, offset, length, {}};
           }
@@ -1554,7 +1561,8 @@ std::map<std::string, std::string> ReadVpkTexts(const fs::path &vpk_dir) {
   return texts;
 }
 
-std::map<std::string, std::string> ReadCacheTexts(const fs::path &cache_dir) {
+std::map<std::string, std::string>
+ReadCacheTexts(const fs::path &cache_dir, std::set<std::string> *image_files) {
   std::map<std::string, std::string> texts;
   std::error_code error;
   fs::recursive_directory_iterator it(
@@ -1574,6 +1582,9 @@ std::map<std::string, std::string> ReadCacheTexts(const fs::path &cache_dir) {
     }
     const std::string full =
         it->path().lexically_relative(cache_dir).generic_string();
+    if (image_files != nullptr && full.starts_with("panorama/images/")) {
+      image_files->insert(full);
+    }
     if (!WantedVpkFile(full)) {
       continue;
     }
@@ -2412,6 +2423,23 @@ std::map<std::string, bool> EngineModules(const fs::path &repo_root) {
 
 } // namespace
 
+VpkSnapshot LoadVpkSnapshot(const LoadOptions &options) {
+  VpkSnapshot snapshot;
+  const fs::path vpk_dir = ResolveVpkDir(options.vpk_dir, options.allow_env);
+  if (!vpk_dir.empty()) {
+    snapshot.texts = ReadVpkTexts(vpk_dir, &snapshot.image_files);
+    snapshot.source = snapshot.texts.empty() ? "none" : "vpk";
+    return snapshot;
+  }
+  const fs::path vpk_cache =
+      ResolveVpkCache(options.repo_root, options.vpk_cache, options.allow_env);
+  if (!vpk_cache.empty()) {
+    snapshot.texts = ReadCacheTexts(vpk_cache, &snapshot.image_files);
+    snapshot.source = snapshot.texts.empty() ? "none" : "cache";
+  }
+  return snapshot;
+}
+
 DumpIR LoadIr(const LoadOptions &options, DiagSink &diag) {
   const fs::path repo_root = options.repo_root;
   Skips skips;
@@ -2499,10 +2527,10 @@ DumpIR LoadIr(const LoadOptions &options, DiagSink &diag) {
   std::map<std::string, std::string> texts;
   std::string vpk_source = "none";
   if (!vpk_dir.empty()) {
-    texts = ReadVpkTexts(vpk_dir);
+    texts = ReadVpkTexts(vpk_dir, nullptr);
     vpk_source = texts.empty() ? "none" : "vpk";
   } else if (!vpk_cache.empty()) {
-    texts = ReadCacheTexts(vpk_cache);
+    texts = ReadCacheTexts(vpk_cache, nullptr);
     vpk_source = texts.empty() ? "none" : "cache";
   }
 

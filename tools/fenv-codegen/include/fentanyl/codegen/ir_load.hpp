@@ -18,6 +18,8 @@
 // never invents values.
 
 #include <filesystem>
+#include <map>
+#include <set>
 #include <string>
 
 #include "diag.hpp"
@@ -38,6 +40,23 @@ struct LoadOptions {
 // Loads, classifies and assembles the IR. Deterministic: no wall-clock,
 // locale or unordered-container data influences the result.
 DumpIR LoadIr(const LoadOptions &options, DiagSink &diag);
+
+// Raw VPK/VPK-snapshot inputs for the event and localization emitters.
+//
+// `texts` holds the wanted files (localization, gameplay scripts, per-hero
+// files, gameevents), decoded exactly like the IR loader reads them.
+// `image_files` holds every `panorama/images/...` path in the tree; the
+// localization emitter needs it to verify conventional icon assets against the
+// real archive instead of assuming they exist.
+struct VpkSnapshot {
+  std::map<std::string, std::string> texts;
+  std::set<std::string> image_files;
+  std::string source = "none"; // vpk | cache | none
+};
+
+// Resolves the same VPK dir / snapshot the IR loader would use. Never fails:
+// missing inputs yield `source == "none"` with empty containers.
+VpkSnapshot LoadVpkSnapshot(const LoadOptions &options);
 
 } // namespace fentanyl::codegen
 

@@ -12,13 +12,16 @@ offset and never invents a C++ type.
 
 ```powershell
 just fenv-codegen-build        # CMake -> tools/fenv-codegen/build/bin/Release
-just fenv-codegen-self-test    # 57 checks, golden bytes + determinism
+just fenv-codegen-self-test    # 67 checks, golden bytes + determinism
 ```
 
 `--self-test` adds one more check when a schema dump with `_all-modules.json`
 is available (`--dump-dir` or `source2-dump/schema-dump/*`): parity of the four
 generated schema registries against the committed headers. Without a dump the
-check prints `SKIP` and does not fail.
+check prints `SKIP` and does not fail. Three further checks compare the emitted
+event, payload-view and localization artifacts with the committed headers
+(`ids/keys/types/views`, `token/internal/kind`, code line by code line); they
+also print `SKIP` when those committed headers are absent.
 
 Direct CMake:
 
@@ -39,10 +42,11 @@ fenv-codegen [options] <action>
   --self-test            golden-fixture semantics + determinism checks
   --emit-manifest        load IR, normalize, write manifest v2
   --check-drift          exit 1 when the manifest differs from the baseline
-  --emit <family>        schema-fields|schema-arrays|schema-blobs|schema-strings
-                         write the registry headers into --out-dir; the other
-                         families (schema|netprops|globals|interfaces|vdata|
-                         events|loc) stay stubs (exit 3, write nothing)
+  --emit <family>        schema-fields|schema-arrays|schema-blobs|
+                         schema-strings|events|event-payloads|loc write
+                         their header into --out-dir; the remaining
+                         families (schema|netprops|globals|interfaces|
+                         vdata) stay stubs (exit 3, write nothing)
 
   --repo-root <dir>      default: discovered from cwd (tools/fentanyl_codegen)
   --dump-dir <dir>       default: $FENTANYL_DUMP_DIR or newest
@@ -52,7 +56,7 @@ fenv-codegen [options] <action>
                          source2-dump/vpk)
   --out <path>           manifest output (default tools/fenv-codegen/build/
                          manifest.json)
-  --out-dir <dir>        schema registry output (default tools/fenv-codegen/
+  --out-dir <dir>        generated header output (default tools/fenv-codegen/
                          build/out); sdk/include is refused
   --manifest <path>      --check-drift baseline
   --golden <dir>         --self-test fixture root
@@ -61,8 +65,8 @@ fenv-codegen [options] <action>
 
 Exit codes: `0` success / identical manifest / drift skipped (schema source is
 `none`); `1` error or drift; `2` usage error (including an `--out-dir` inside
-`sdk/include`); `3` legacy `--emit` stub (the schema families write and exit
-`0`).
+`sdk/include` or a fatal FNV-1a collision in the event tables); `3` legacy
+`--emit` stub (the schema/event/localization families write and exit `0`).
 
 ## Source precedence
 
@@ -136,6 +140,50 @@ resolves those through internal-sdk struct tiers, which a dump-only pipeline
 does not have. Non-zero skip counters (`schema-skip: ...`) are printed so
 nothing is dropped silently.
 
+## Game-event and localization emitters
+
+`--emit events`, `--emit event-payloads` and `--emit loc` write
+`game_events.gen.hpp`, `game_event_payloads.gen.hpp` and `loc_tokens.gen.hpp`
+into `--out-dir` (default `tools/fenv-codegen/build/out`). The same guard
+refuses an `--out-dir` under `sdk/include`, so a run can never rewrite the
+shipped headers.
+
+Both event families read the normalized IR `events` table, which comes from
+`resource/game.gameevents` in the VPK / VPK snapshot or, without one, from the
+committed host/plugin `game_events.gen.hpp` (the host header keeps the
+gameevents value spelling per key, so the type map stays exact). The rules are
+a line-for-line port of `tools/gen_game_events.py`:
+
+- `GameEventId` / `GameEventKey` enumerate the dump spelling in PascalCase,
+  deduplicated in Python's `sorted()` order (`_2`, `_3`, ...) with a leading
+  `_` for digit-first names and a trailing `_` on C++ keywords;
+- `GameEventKeyType` maps `string/bool/byte/short/long/float/uint64/player`
+  (plus `int -> Long` and `player_controller -> Player`); an unmapped spelling
+  becomes `None` and increments `events-skip: events_unknown_key_type`;
+- `kGameEventKeys` is sorted by `(event id, key hash)`, the name tables by
+  identifier, and every event gets a payload `View` (identity + `Entity` even
+  with no keys) plus `ViewFor`/`ViewOf` coverage and the `static_assert`
+  mirror;
+- a FNV-1a 32 collision between two event ids or two key names is fatal (the
+  reference generator raises there too): the run reports the pair and exits `1`
+  without writing the artifact.
+
+`--emit loc` rebuilds the SDK token index from the VPK / VPK snapshot when the
+localization files are present: internals come from `scripts/npc/items.txt`,
+`npc_abilities.txt`, `npc_heroes.txt` and per-hero `AbilityDefinitions`, and a
+`Name`/`Description` row is emitted only when one of the reference generator's
+candidate tokens exists. Icon rows use the first explicit icon field, else a
+conventional `panorama/images/...` asset verified against the real VPK tree,
+else the hero `Model` fallback — nothing is invented. Without those inputs the
+committed `loc_tokens.gen.hpp` rows (which already carry token/internal/kind)
+are the fallback source. Rows are sorted by `(kind, internal hash)`.
+
+`--self-test` proves determinism for all three artifacts (double render, byte
+equality) and, when the committed headers exist, compares them code line by
+code line (comments and blank lines ignored) with the emitted artifacts, plus
+the structural counts (`events/keys/slots`, `name/description/icon` rows). The
+only intended difference is the provenance banner line.
+
 ## fenv DumpIR notes (format version 1)
 
 - `schema_dump_id` and per-module vtable counts are not part of the dumper's
@@ -150,8 +198,14 @@ nothing is dropped silently.
 
 ## Not in this slice
 
-- The legacy `--emit` families (`schema|netprops|globals|interfaces|vdata|
-  events|loc`) only validate the family and report the available IR row count.
+- The legacy `--emit` families (`schema|netprops|globals|interfaces|vdata`)
+  only validate the family and report the available IR row count.
+- The VPK-sourced localization rebuild was implemented against the reference
+  generator but could only be exercised on the golden fixture inputs in this
+  repository (no full Dota VPK is checked in); the header-sourced path is proven
+  byte-identical. Icon selection for an entry that declares several icon fields
+  follows the KV map's key order (the project's parser keeps blocks ordered, not
+  document-ordered), which the parity check would surface on a real snapshot.
 - Steam registry discovery for `--vpk-dir` (explicit path and
   `$FENTANYL_VPK_DIR` only); use `--vpk-cache` or the environment variable on
   machines without an extracted snapshot.
