@@ -65,6 +65,7 @@ struct HostBindings {
       nullptr;
   void (*MockAddAttack)(const AttackEventAbi *info) = nullptr;
   void (*MockSetPlayerEconomy)(const PlayerEconomyAbi *info) = nullptr;
+  void (*MockSetPlayerIdentity)(const PlayerInfoAbi *info) = nullptr;
   void (*MockSetInput)(Vec2 screen_pos, Vec3 world_pos,
                        uint64_t under_cursor_raw, uint32_t down_vk) = nullptr;
   void (*MockSetConVarFloat)(uint32_t cvar_hash, float val) = nullptr;
@@ -241,6 +242,8 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
          BindProc(h.module, "FentanylMockAddAttack", h.MockAddAttack) &&
          BindProc(h.module, "FentanylMockSetPlayerEconomy",
                   h.MockSetPlayerEconomy) &&
+         BindProc(h.module, "FentanylMockSetPlayerIdentity",
+                  h.MockSetPlayerIdentity) &&
          BindProc(h.module, "FentanylMockSetInput", h.MockSetInput) &&
          BindProc(h.module, "FentanylMockSetConVarFloat",
                   h.MockSetConVarFloat) &&
@@ -8696,6 +8699,152 @@ bool RunSuite34(const HostBindings &host) {
   return true;
 }
 
+// ==================== SUITE 35: Player identity + net channel stats =========
+bool RunSuite35(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 35] Player identity + net channel stats ABI...\n");
+
+  static_assert(std::is_trivially_copyable_v<PlayerInfoAbi>);
+  static_assert(std::is_trivially_copyable_v<NetChannelStatsAbi>);
+  static_assert(sizeof(PlayerInfoAbi) <= 64u,
+                "PlayerInfoAbi must stay a small POD record");
+  CHECK(api->Player_GetPlayerInfo != nullptr);
+  CHECK(api->Net_GetChannelStats != nullptr);
+
+  host.MockReset();
+
+  // Argument validation: no write on invalid input.
+  {
+    PlayerInfoAbi info{};
+    info.player_id = 1234;
+    CHECK(!api->Player_GetPlayerInfo(-1, &info));
+    CHECK(!api->Player_GetPlayerInfo(0, nullptr));
+    CHECK(info.player_id == 1234);
+  }
+
+  // No economy and no identity record -> false, empty output untouched.
+  {
+    PlayerInfoAbi info{};
+    CHECK(!api->Player_GetPlayerInfo(0, &info));
+    CHECK(!api->Player_GetPlayerInfo(9, &info));
+  }
+
+  // Economy-only fallback: team is known, identity is explicitly absent and
+  // no xuid/name/userid is fabricated.
+  {
+    PlayerEconomyAbi econ{};
+    econ.player_id = 2;
+    econ.team = Enum::TeamNum::Dire;
+    host.MockSetPlayerEconomy(&econ);
+
+    PlayerInfoAbi info{};
+    CHECK(api->Player_GetPlayerInfo(2, &info));
+    CHECK(info.player_id == 2);
+    CHECK(info.team == Enum::TeamNum::Dire);
+    CHECK(!info.has_identity);
+    CHECK(info.name_hash == 0u);
+    CHECK(info.xuid == 0u);
+    CHECK(info.userid == -1);
+    CHECK(!info.is_bot);
+    CHECK(!info.is_hltv);
+  }
+
+  // Mock identity record is passed through; the economy still supplies a team
+  // when the record leaves it as None.
+  {
+    PlayerInfoAbi ident{};
+    ident.player_id = 2;
+    ident.team = Enum::TeamNum::None;
+    ident.name_hash = Hash("Suite35Player");
+    ident.xuid = 76561198000000001ull;
+    ident.userid = 7;
+    ident.has_identity = true;
+    host.MockSetPlayerIdentity(&ident);
+
+    PlayerInfoAbi info{};
+    CHECK(api->Player_GetPlayerInfo(2, &info));
+    CHECK(info.name_hash == Hash("Suite35Player"));
+    CHECK(info.xuid == 76561198000000001ull);
+    CHECK(info.userid == 7);
+    CHECK(info.has_identity);
+    CHECK(info.team == Enum::TeamNum::Dire);
+    CHECK(!info.is_bot);
+    CHECK(!info.is_hltv);
+
+    // Facades return the same record by value.
+    const PlayerInfoAbi via_ns = Players::Info(2);
+    CHECK(via_ns.player_id == 2);
+    CHECK(via_ns.xuid == info.xuid);
+    CHECK(via_ns.name_hash == info.name_hash);
+    CHECK(via_ns.has_identity);
+
+    CPlayer p = Players::ById(2);
+    CHECK(p.IsValid());
+    const PlayerInfoAbi via_player = p.Info();
+    CHECK(via_player.xuid == info.xuid);
+    CHECK(via_player.team == Enum::TeamNum::Dire);
+
+    CPlayer empty{};
+    const PlayerInfoAbi empty_info = empty.Info();
+    CHECK(empty_info.player_id == -1);
+    CHECK(!empty_info.has_identity);
+    CHECK(empty_info.userid == -1);
+  }
+
+  // Identity-only player (no economy): team stays None, bot/HLTV flags are
+  // reported without inventing a name or xuid.
+  {
+    PlayerInfoAbi ident{};
+    ident.player_id = 3;
+    ident.team = Enum::TeamNum::None;
+    ident.is_bot = true;
+    ident.is_hltv = true;
+    ident.has_identity = true;
+    host.MockSetPlayerIdentity(&ident);
+
+    PlayerInfoAbi info{};
+    CHECK(api->Player_GetPlayerInfo(3, &info));
+    CHECK(info.player_id == 3);
+    CHECK(info.team == Enum::TeamNum::None);
+    CHECK(info.is_bot);
+    CHECK(info.is_hltv);
+    CHECK(info.has_identity);
+    CHECK(info.name_hash == 0u);
+    CHECK(info.xuid == 0u);
+    CHECK(info.userid == -1);
+  }
+
+  // Channel stats: absent pointer is rejected; MockWorld serves a deterministic
+  // synthetic snapshot marked valid; the facade mirrors it.
+  {
+    NetChannelStatsAbi stats{};
+    CHECK(!api->Net_GetChannelStats(nullptr));
+    CHECK(api->Net_GetChannelStats(&stats));
+    CHECK(stats.valid);
+    CHECK(!stats.overflowed);
+    CHECK(!stats.timing_out);
+    CHECK(stats.avg_latency_ms > 0.0f);
+    CHECK(stats.avg_loss >= 0.0f);
+
+    const NetChannelStatsAbi first = Net::GetChannelStats();
+    const NetChannelStatsAbi second = Net::GetChannelStats();
+    CHECK(first.valid);
+    CHECK(first.avg_latency_ms == second.avg_latency_ms);
+    CHECK(first.stddev_latency_ms == second.stddev_latency_ms);
+    CHECK(first.avg_loss == second.avg_loss);
+    CHECK(first.time_connected_s == second.time_connected_s);
+
+    host.MockSetTime(120.0f, 120.0f, 5, true);
+    const NetChannelStatsAbi timed = Net::GetChannelStats();
+    CHECK(timed.valid);
+    CHECK_NEAR(timed.time_connected_s, 120.0f, 0.001f);
+  }
+
+  host.MockReset();
+  std::printf("[Suite 35] PASSED\n");
+  return true;
+}
+
 } // namespace
 } // namespace
 
@@ -8766,6 +8915,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite32(host, api);
   ok = ok && RunSuite33(host, api);
   ok = ok && RunSuite34(host);
+  ok = ok && RunSuite35(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

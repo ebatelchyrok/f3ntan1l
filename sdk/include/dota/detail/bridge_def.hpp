@@ -432,6 +432,8 @@
     (dota::PlayerEconomyAbi * out_buf, size_t max_count))                      \
   X(bool, Player_GetEconomy,                                                   \
     (int32_t player_id, dota::PlayerEconomyAbi *out_econ))                     \
+  X(bool, Player_GetPlayerInfo,                                                \
+    (int32_t player_id, dota::PlayerInfoAbi *out_info))                        \
   X(size_t, Player_GetQuickBuy,                                                \
     (int32_t player_id, dota::Hash32 *out_item_ids, size_t max_count))         \
   X(int32_t, Shop_GetItemCostById, (dota::Hash32 item_id_hash))                \
@@ -471,6 +473,7 @@
   X(dota::RayCastResultAbi, Trace_RayCastWorld,                                \
     (dota::Vec3 start, dota::Vec3 end, float max_dist))                        \
   X(void, Net_UninterceptPacket, (uint64_t intercept_id))                      \
+  X(bool, Net_GetChannelStats, (dota::NetChannelStatsAbi * out_stats))         \
                                                                                \
   /* Arena Watermarks, Async/Main-Tick Jobs, Extended Menu/Config, Render      \
    * Primitives, Awareness & HotState */                                       \

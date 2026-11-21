@@ -110,6 +110,60 @@ bool Player_GetEconomy(int32_t player_id, dota::PlayerEconomyAbi *out_econ) {
   return false;
 }
 
+bool Player_GetPlayerInfo(int32_t player_id, dota::PlayerInfoAbi *out_info) {
+  if (player_id < 0 || !out_info)
+    return false;
+
+  // Mock records are owned by g_Mock and take precedence; live identity is
+  // cached per tick by ScanLiveEntityChunksLocked. Lock order matches
+  // MockReset/MockSetPlayerEconomy: g_Mock first, then g_Runtime.
+  dota::PlayerInfoAbi identity{};
+  bool has_identity_record = false;
+  bool mock_mode = false;
+  {
+    std::lock_guard<std::mutex> mlock(host::g_Mock.mtx);
+    mock_mode = host::g_Mock.enabled;
+    if (mock_mode) {
+      if (auto it = host::g_Mock.player_identities.find(player_id);
+          it != host::g_Mock.player_identities.end()) {
+        identity = it->second;
+        has_identity_record = true;
+      }
+    }
+  }
+
+  std::lock_guard<std::recursive_mutex> rlock(host::g_Runtime.mtx);
+  dota::PlayerInfoAbi info{};
+  info.player_id = player_id;
+  if (has_identity_record) {
+    info = identity;
+    info.player_id = player_id;
+  } else if (!mock_mode) {
+    if (auto it = host::g_Runtime.player_identity.find(player_id);
+        it != host::g_Runtime.player_identity.end()) {
+      info = it->second;
+      info.player_id = player_id;
+      has_identity_record = info.has_identity || info.is_bot || info.is_hltv;
+    }
+  }
+
+  // Economy is the fallback for the team (and the sole reason to answer true
+  // when no identity record exists).
+  dota::PlayerEconomyAbi econ{};
+  const bool has_econ = Player_GetEconomy(player_id, &econ);
+  if (has_econ && info.team == dota::Enum::TeamNum::None)
+    info.team = econ.team;
+
+  if (!has_identity_record && !has_econ)
+    return false;
+
+  // Derived, never synthesized: each flag below came from a real field.
+  info.has_identity = info.has_identity || info.name_hash != 0u ||
+                      info.xuid != 0u || info.is_bot || info.is_hltv;
+  *out_info = info;
+  return true;
+}
+
 size_t Player_GetQuickBuy(int32_t player_id, dota::Hash32 *out_item_ids,
                           size_t max_count) {
   if (!out_item_ids || max_count == 0)

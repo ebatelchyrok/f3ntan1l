@@ -253,6 +253,33 @@ if (r) { Duration in = r->in; }
 
 `CItem::Name()/Description()/IconId()`, `CHero::Name()/Description()`, `CAbility::Name()/Description()` возвращают `fn::Option<std::string_view>`/`fn::Option<Hash32>` с fallback на internal-имя.
 
+Идентичность игрока (Team/SteamID64/bot/HLTV) — отдельный POD-рекорд:
+
+```cpp
+dota::CPlayer p = dota::Players::ById(0);
+dota::PlayerInfoAbi me = p.Info();                  // или dota::Players::Info(0)
+if (me.has_identity) {
+  uint32_t name_hash = me.name_hash;               // Hash(display name)
+  uint64_t steam_id  = me.xuid;                    // SteamID64
+} else {
+  // Хост знает только экономику/команду: name_hash/xuid/userid НЕ выдуманы.
+  dota::Enum::TeamNum team = me.team;
+}
+```
+
+`has_identity == false` — штатный fallback (identity-источник недоступен), а не ошибка.
+`userid` пока всегда `-1`: верифицированного источника connection-slot в host нет.
+
+Сетевые метрики канала:
+
+```cpp
+dota::NetChannelStatsAbi st = dota::Net::GetChannelStats();
+if (st.valid) { float ms = st.avg_latency_ms; float loss = st.avg_loss; }
+```
+
+Live-источника netchannel в текущей сборке нет: live возвращает `valid == false`
+(нули), MockWorld — детерминированный синтетический снимок с `valid == true`.
+
 ## 7. Типизированные game events
 
 ```cpp
@@ -474,6 +501,12 @@ Hot reload: `FentanylSetHotReload(true)`, `FentanylPollHotReload()`, `FentanylRe
 - **Engine-backed ConVar** (`ICvar`) — нет паттернов/layout; read-only registry/override, live значения — fallback.
 - **`.vents_c` entity payload** зашифрован/сжат неизвестной схемой: rune/camp/lane/objective данные пусты; ward spots — из `ward_locations.txt`.
 - **Live GameEventEx** — внешний bridge должен вызывать `Events_PostGameEx`; mock-путь покрыт.
+- **Идентичность игроков** (`Player_GetPlayerInfo`): live читает `CBasePlayerController`
+  (`m_iszPlayerName`, `m_steamID`, `m_bIsHLTV`) и `C_DOTA_PlayerResource::m_vecPlayerData`
+  (`m_iPlayerSteamID`, `m_iPlayerTeam`, `m_bIsBot`); `userid` в host не заполняется (`-1`).
+  Если записей нет — `has_identity == false`, поля не синтезируются.
+- **Net_GetChannelStats**: нет вызываемого netchannel-источника; live `valid == false`
+  (нули), MockWorld — детерминированный синтетический снимок.
 - **Manual-map implicit TLS** — индекс мигрируется на dispatch-границах; сторонние `thread_local` в плагинах — ограниченно.
 - Legacy `DOTA_SCRATCH_TLS` API и старый `SyncWait` — deprecated, могут быть удалены.
 - C1060 на холодной сборке обходится `-j 4` (уже дефолт в `just build`/`verify`).

@@ -163,6 +163,10 @@
 //              me.PickUpRune(rune)  PickUpItem(item)  TrainAbility(spell)
 //   Shop       Shop::CanPurchase(ItemId::Blink)  Shop::Purchase(ItemId::Blink)
 //              Players::Local().TotalGold()
+//   Player     Players::Info(id)  player.Info()     team, name hash, xuid,
+//              is_bot/is_hltv, has_identity (absent identity is never faked)
+//   Net        Net::GetChannelStats()               latency/loss snapshot:
+//              valid=true only in MockWorld today
 //   Team       TeamActions::UseGlyph()  GameRules::NextBountyRuneIn()
 //   Events     GameEventView view(&ex); view.Id() / view.Entity() /
 //              view.Int(key) / view.Float(key) / view.StringHash(key) /

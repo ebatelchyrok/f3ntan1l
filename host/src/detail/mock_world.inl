@@ -37,6 +37,7 @@ void MockReset() {
   g_Mock.pending_tracking_events.clear();
   g_Mock.pending_attack_events.clear();
   g_Mock.economies.clear();
+  g_Mock.player_identities.clear();
   g_Mock.quick_buy.clear();
   g_Mock.item_costs.clear();
   g_Mock.item_stock.clear();
@@ -494,6 +495,20 @@ void MockSetPlayerEconomy(const dota::PlayerEconomyAbi *info) {
     g_Mock.local_player_id = info->player_id;
   }
   SyncRuntimeFromMockLocked();
+}
+
+void MockSetPlayerIdentity(const dota::PlayerInfoAbi *info) {
+  if (!info || info->player_id < 0)
+    return;
+  std::lock_guard<std::mutex> mlock(g_Mock.mtx);
+  std::lock_guard<std::recursive_mutex> rlock(g_Runtime.mtx);
+  g_Mock.enabled = true;
+  dota::PlayerInfoAbi record = *info;
+  // Identity flags are only derived from fields the caller actually supplied;
+  // a missing xuid/name is reported as absent, never synthesized.
+  record.has_identity = record.has_identity || record.name_hash != 0u ||
+                        record.xuid != 0u || record.is_bot || record.is_hltv;
+  g_Mock.player_identities[record.player_id] = record;
 }
 
 void MockSetInput(dota::Vec2 screen_pos, dota::Vec3 world_pos,

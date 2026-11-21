@@ -36,6 +36,7 @@
 #include "internal-sdk/client/structs/C_DOTA_Unit_Courier.hpp"
 #include "internal-sdk/client/structs/ClientQuickBuyItemState.hpp"
 #include "internal-sdk/client/structs/DataTeamPlayer_t.hpp"
+#include "internal-sdk/client/structs/PlayerResourcePlayerData_t.hpp"
 #include "internal-sdk/client/structs/PlayerResourcePlayerTeamData_t.hpp"
 #include "internal-sdk/schema_runtime.hpp"
 
@@ -370,6 +371,10 @@ struct RuntimeState {
   std::vector<dota::LinearProjectileEventAbi> linear_projectiles;
   std::vector<dota::AttackEventAbi> attacks;
   std::vector<dota::PlayerEconomyAbi> economies;
+  // Per-tick identity cache rebuilt by ScanLiveEntityChunksLocked from
+  // CBasePlayerController (name hash / SteamID64 / HLTV) and
+  // C_DOTA_PlayerResource::m_vecPlayerData (SteamID64 / team / bot).
+  std::unordered_map<int32_t, dota::PlayerInfoAbi> player_identity;
   std::unordered_map<int32_t, std::vector<dota::Hash32>> quick_buy;
   std::unordered_map<dota::Hash32, std::array<int32_t, 15>> item_stock;
   dota::CameraStateAbi camera{};
@@ -2916,6 +2921,8 @@ void SyncRuntimeFromMockLocked() {
       [](const dota::PlayerEconomyAbi &a, const dota::PlayerEconomyAbi &b) {
         return a.player_id < b.player_id;
       });
+  // Mock runs have no live identity source; never leak a previous live record.
+  g_Runtime.player_identity.clear();
 
   std::lock_guard<std::mutex> ilock(g_Ind.mtx);
   RebuildSoACacheLocked();
@@ -3604,6 +3611,93 @@ bool ReadPlayerTeamDataElemSEH(uintptr_t elem, int32_t pid, float game_time,
   return ok;
 }
 
+// Identity from a player controller. m_iszPlayerName is an inline char[128]
+// (CBasePlayerController.hpp), so no symbol-table lookup or pointer chase is
+// involved; m_steamID is the SteamID64 and m_bIsHLTV the spectator flag.
+void ReadPlayerControllerIdentitySEH(void *raw, int32_t pid,
+                                     dota::PlayerInfoAbi *out) noexcept {
+  *out = {};
+  out->player_id = pid;
+  char name[128]{};
+  bool got_name = false;
+  __try {
+    auto *ctrl = static_cast<sdk::CBasePlayerController *>(raw);
+    if (const char *pname = ctrl->m_iszPlayerName()) {
+      std::memcpy(name, pname, sizeof(name) - 1);
+      got_name = name[0] != '\0';
+    }
+    out->xuid = ctrl->m_steamID();
+    out->is_hltv = ctrl->m_bIsHLTV();
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    got_name = false;
+    out->xuid = 0;
+    out->is_hltv = false;
+  }
+  if (got_name) {
+    out->name_hash = dota::Hash(name);
+  }
+  out->has_identity = out->name_hash != 0u || out->xuid != 0u || out->is_hltv;
+}
+
+// Identity from C_DOTA_PlayerResource::m_vecPlayerData
+// (PlayerResourcePlayerData_t.hpp: m_bIsValid, m_iPlayerSteamID,
+// m_iPlayerTeam, m_bIsBot).
+bool ReadPlayerDataIdentitySEH(uintptr_t elem, int32_t pid,
+                               dota::PlayerInfoAbi *out) noexcept {
+  *out = {};
+  out->player_id = pid;
+  bool valid = false;
+  __try {
+    auto *pd = reinterpret_cast<sdk::PlayerResourcePlayerData_t *>(elem);
+    valid = pd->m_bIsValid();
+    out->xuid = pd->m_iPlayerSteamID();
+    out->is_bot = pd->m_bIsBot();
+    switch (pd->m_iPlayerTeam()) {
+    case static_cast<int32_t>(dota::Enum::TeamNum::Radiant):
+      out->team = dota::Enum::TeamNum::Radiant;
+      break;
+    case static_cast<int32_t>(dota::Enum::TeamNum::Dire):
+      out->team = dota::Enum::TeamNum::Dire;
+      break;
+    case static_cast<int32_t>(dota::Enum::TeamNum::Neutral):
+      out->team = dota::Enum::TeamNum::Neutral;
+      break;
+    default:
+      break;
+    }
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    valid = false;
+  }
+  out->has_identity = valid && (out->xuid != 0u || out->is_bot);
+  return valid;
+}
+
+// Merges two identity sources (controller + PlayerResource) without ever
+// overwriting a real value with a zero/absent one.
+void MergePlayerIdentityLocked(int32_t pid,
+                               const dota::PlayerInfoAbi &incoming) noexcept {
+  if (pid < 0)
+    return;
+  dota::PlayerInfoAbi &slot = g_Runtime.player_identity[pid];
+  if (slot.player_id < 0) {
+    slot.player_id = pid;
+    slot.userid = -1;
+  }
+  if (incoming.name_hash != 0u)
+    slot.name_hash = incoming.name_hash;
+  if (incoming.xuid != 0u)
+    slot.xuid = incoming.xuid;
+  if (incoming.is_bot)
+    slot.is_bot = true;
+  if (incoming.is_hltv)
+    slot.is_hltv = true;
+  if (incoming.team != dota::Enum::TeamNum::None)
+    slot.team = incoming.team;
+  slot.has_identity = slot.has_identity || incoming.has_identity ||
+                      slot.name_hash != 0u || slot.xuid != 0u || slot.is_bot ||
+                      slot.is_hltv;
+}
+
 void ScanLiveEntityChunksLocked(uintptr_t client_base) {
   uintptr_t ges_addr = globals::client::resolve_dwGameEntitySystem();
   uintptr_t ent_sys = 0;
@@ -3682,6 +3776,12 @@ void ScanLiveEntityChunksLocked(uintptr_t client_base) {
           int32_t tb = 0;
           dota::Handle assigned_hero{};
           ReadLocalControllerInfoSEH(raw, &is_local, &pid, &tb, &assigned_hero);
+          if (pid >= 0) {
+            dota::PlayerInfoAbi ident{};
+            ReadPlayerControllerIdentitySEH(raw, pid, &ident);
+            if (ident.has_identity)
+              MergePlayerIdentityLocked(pid, ident);
+          }
           if (is_local) {
             if (tb > 0)
               g_Runtime.game_time = static_cast<float>(tb) / 30.0f;
@@ -3855,6 +3955,30 @@ void ScanLiveEntityChunksLocked(uintptr_t client_base) {
         }
       }
     }
+
+    // Player identity sync: m_vecPlayerData carries SteamID64 / team / bot
+    // per player slot. Same embedded-network-vector walk as the economy pass.
+    int32_t pd_off = sdk::schema::resolve_offset(
+        "client.dll", "C_DOTA_PlayerResource", "m_vecPlayerData");
+    int32_t pd_sz =
+        GetSchemaClassSize("client.dll", "PlayerResourcePlayerData_t");
+    if (pd_off > 0 && pd_sz > 0) {
+      int32_t sz = 0;
+      uintptr_t data = 0;
+      uintptr_t blob =
+          reinterpret_cast<uintptr_t>(g_Runtime.player_resource_ptr) +
+          static_cast<uintptr_t>(pd_off);
+      if (ReadEmbeddedNetworkVarVectorSEH(blob, client_base, &sz, &data) &&
+          data && sz > 0 && sz <= 64) {
+        for (int32_t pid = 0; pid < sz; ++pid) {
+          uintptr_t elem =
+              data + static_cast<size_t>(pid) * static_cast<size_t>(pd_sz);
+          dota::PlayerInfoAbi ident{};
+          if (ReadPlayerDataIdentitySEH(elem, pid, &ident))
+            MergePlayerIdentityLocked(pid, ident);
+        }
+      }
+    }
   }
 }
 
@@ -3999,6 +4123,7 @@ void SchemaBridge::Shutdown() {
     g_Runtime.linear_projectiles.clear();
     g_Runtime.attacks.clear();
     g_Runtime.economies.clear();
+    g_Runtime.player_identity.clear();
     g_Runtime.last_seen_heroes.clear();
     g_Runtime.last_known_hero_speed.clear();
     g_Runtime.ability_cd_end_time.clear();
@@ -4129,6 +4254,7 @@ void SchemaBridge::BeginTick(uint32_t tick_count, float frame_dt) {
       g_Runtime.thinkers.clear();
       g_Runtime.wards.clear();
       g_Runtime.economies.clear();
+      g_Runtime.player_identity.clear();
       g_Runtime.tempest_double = {};
       g_Runtime.local_hero = {};
       g_Runtime.gamerules_handle = {};

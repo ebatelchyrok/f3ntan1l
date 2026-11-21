@@ -821,6 +821,7 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
     api->Net_IssueStructuredOrder = nullptr;
     api->Net_GetCurrentUserCmd = nullptr;
     api->Net_UninterceptPacket = nullptr;
+    api->Net_GetChannelStats = nullptr;
     api->Http_Get = nullptr;
     api->Http_Request = nullptr;
     api->Chat_PrintClient = nullptr;

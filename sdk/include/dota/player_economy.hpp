@@ -58,6 +58,17 @@ public:
   CHero AssignedHero() const noexcept { return CHero(econ_.hero); }
   constexpr const PlayerEconomyAbi &Abi() const noexcept { return econ_; }
 
+  // Identity record for this player (team, name hash, SteamID64, bot/HLTV).
+  // A zeroed record with has_identity == false means the host only knows the
+  // economy/team data: name_hash/xuid/userid are never synthesized.
+  PlayerInfoAbi Info() const noexcept {
+    PlayerInfoAbi out{};
+    if (!IsValid() || !detail::g_Api || !detail::g_Api->Player_GetPlayerInfo)
+      return out;
+    detail::g_Api->Player_GetPlayerInfo(econ_.player_id, &out);
+    return out;
+  }
+
   Handle CourierHandle() const noexcept {
     if (!IsValid() || !detail::g_Api || !detail::g_Api->World_GetCouriers)
       return {};
@@ -358,6 +369,16 @@ inline CPlayer ById(int32_t player_id) noexcept {
     return CPlayer(abi);
   }
   return CPlayer{};
+}
+
+// COFF-safe value query: never returns a dangling reference or shared buffer.
+// `has_identity == false` with a valid team means only economy data exists.
+inline PlayerInfoAbi Info(int32_t player_id) noexcept {
+  PlayerInfoAbi out{};
+  if (player_id < 0 || !detail::g_Api || !detail::g_Api->Player_GetPlayerInfo)
+    return out;
+  detail::g_Api->Player_GetPlayerInfo(player_id, &out);
+  return out;
 }
 
 inline CPlayer OfHero(CHero hero) noexcept {

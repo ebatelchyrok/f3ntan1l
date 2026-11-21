@@ -1464,6 +1464,23 @@ struct PlayerEconomyAbi {
   float xpm = 0.0f;
 };
 
+// Per-player identity resolved by the host (Player_GetPlayerInfo).
+// `has_identity == false` means only the team (and hero, via
+// PlayerEconomyAbi) is known: name_hash/xuid/userid are never synthesized.
+// `xuid` is the SteamID64 from the controller/PlayerResource record;
+// `userid` is the engine connection slot and is -1 when no verified source
+// exists (there is none in the current host build).
+struct PlayerInfoAbi {
+  int32_t player_id = -1;
+  Enum::TeamNum team = Enum::TeamNum::None;
+  Hash32 name_hash = 0;
+  uint64_t xuid = 0;
+  int32_t userid = -1;
+  bool is_bot = false;
+  bool is_hltv = false;
+  bool has_identity = false;
+};
+
 struct TreeInfoAbi {
   Handle id{};
   uint32_t tree_id = 0;
@@ -1666,6 +1683,19 @@ struct PlayerNeutralInfoAbi {
   std::array<Hash32, 5> selected_enhancements{};
   std::array<Hash32, 4> current_tier_choices{};
   uint8_t highest_unlocked_tier = 0;
+};
+
+// Network channel snapshot (Net_GetChannelStats).
+// `valid == false` means the host has no callable channel source; every other
+// field is then zero and must not be interpreted as a measurement.
+struct NetChannelStatsAbi {
+  float avg_latency_ms = 0.0f;
+  float stddev_latency_ms = 0.0f;
+  float avg_loss = 0.0f;
+  float time_connected_s = 0.0f;
+  bool overflowed = false;
+  bool timing_out = false;
+  bool valid = false;
 };
 
 enum class ThemeSlot : uint8_t {

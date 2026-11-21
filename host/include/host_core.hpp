@@ -100,6 +100,7 @@ struct MockWorldState {
   std::vector<dota::AttackEventAbi> pending_attack_events;
 
   std::unordered_map<int32_t, dota::PlayerEconomyAbi> economies;
+  std::unordered_map<int32_t, dota::PlayerInfoAbi> player_identities;
   std::unordered_map<int32_t, std::vector<dota::Hash32>> quick_buy;
   std::unordered_map<dota::Hash32, int32_t> item_costs;
   std::unordered_map<dota::Hash32, std::array<int32_t, 15>> item_stock;
@@ -138,6 +139,7 @@ void MockAddWard(const dota::WardInfoAbi *info);
 void MockAddTrackingProjectile(const dota::TrackingProjectileAbi *info);
 void MockAddAttack(const dota::AttackEventAbi *info);
 void MockSetPlayerEconomy(const dota::PlayerEconomyAbi *info);
+void MockSetPlayerIdentity(const dota::PlayerInfoAbi *info);
 void MockSetInput(dota::Vec2 screen_pos, dota::Vec3 world_pos,
                   uint64_t under_cursor_raw, uint32_t down_vk);
 void MockSetConVarFloat(uint32_t cvar_hash, float val);
@@ -586,6 +588,8 @@ FentanylMockAddTrackingProjectile(const dota::TrackingProjectileAbi *info);
 FENTANYL_HOST_API void FentanylMockAddAttack(const dota::AttackEventAbi *info);
 FENTANYL_HOST_API void
 FentanylMockSetPlayerEconomy(const dota::PlayerEconomyAbi *info);
+FENTANYL_HOST_API void
+FentanylMockSetPlayerIdentity(const dota::PlayerInfoAbi *info);
 FENTANYL_HOST_API void FentanylMockSetInput(dota::Vec2 screen_pos,
                                             dota::Vec3 world_pos,
                                             uint64_t under_cursor_raw,

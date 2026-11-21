@@ -48,7 +48,7 @@ Measured surface (VERIFIED by counting the generated headers):
 | Typed schema registry | 14,067 `FieldId`, 432 `FieldArrayId`, 1,977 blob overlays, 923 string fields |
 | Domain ids | 132 `HeroId`, 788 `ItemId`, 3,702 `AbilityId`, 3,895 `BuffId`, 4,407 `SpecialKey`, 339 `FacetId`, 111 `UnitClassId` |
 | VPK ability-special rows / game events | 10,210 / 521 |
-| ABI entries in `DOTA_SDK_API_TABLE` | 504 (`sdk/include/dota/detail/bridge_def.hpp`) |
+| ABI entries in `DOTA_SDK_API_TABLE` | 506 (`sdk/include/dota/detail/bridge_def.hpp`) |
 
 ## 2. Cross-cutting facts that constrain every domain
 
@@ -187,6 +187,7 @@ fallback is pattern-based and therefore patch-fragile.
 | `dota::CPlayerController` (player id, assigned hero, selected control group, selected units, teleport/channel flags, weather) | `sdk/include/dota/core_objects.hpp:383-468` |
 | Per-player economy struct with 17 fields incl. gold split, net worth, LH/DN, KDA, buyback, GPM/XPM | `sdk/include/dota/types.hpp` (`PlayerEconomyAbi`) |
 | ABI `Player_GetAllEconomies`, `Player_GetEconomy`, `Player_GetQuickBuy`, `Shop_Get*`, courier state | `host/src/detail/world_economy_trace.inl:94-257` |
+| ABI `Player_GetPlayerInfo` (team, name hash, SteamID64, bot/HLTV, `has_identity`) | `world_economy_trace.inl`; live cache built in `ScanLiveEntityChunksLocked` from `CBasePlayerController` (`m_iszPlayerName`, `m_steamID`, `m_bIsHLTV`) + `C_DOTA_PlayerResource::m_vecPlayerData` (`PlayerResourcePlayerData_t`: `m_iPlayerSteamID`, `m_iPlayerTeam`, `m_bIsBot`). `userid` has no verified source (`-1`); no identity record -> `has_identity=false` |
 | Live per-player fill from `C_DOTA_PlayerResource::m_vecPlayerTeamData` (element size from `PlayerResourcePlayerTeamData_t`) | `host/src/schema_bridge.cpp:3813-3841` |
 
 ### Missing / broken high-value data
@@ -366,6 +367,7 @@ Available (VERIFIED shapes, stub behavior):
 | `Net_InterceptPacket` registry with priority + owner tracking | `detail/omni_pillars.inl:285-310` | never invoked by a hook |
 | `Net_SendPacket`, `Net_SpoofRecvPacket`, `Net_RequestGC` | `detail/omni_pillars.inl:281-315` | empty / `return false` |
 | `Net_GetCurrentUserCmd` | `:338-340` | returns a zeroed host struct, not engine `CUserCmd` |
+| `Net_GetChannelStats` | `detail/omni_pillars.inl` | no callable channel source: live returns `valid=false` (zeros), MockWorld returns a deterministic synthetic snapshot (`valid=true`) |
 | Message ids | `EDotaUserMessages` (170), `SVC_Messages`, `NET_Messages`, `CLC_Messages` in `schema_enums_server.gen.hpp:1356,3483,5144,7998,8451` | ready to use |
 | Protocol field maps | 1,822 message namespaces incl. 157 `CDOTAUserMsg_*` in `protobuf_fields.gen.hpp` | field constants only, no structs and no codec |
 | Flattened serializers | `docs/ida_contracts/netprops.md:10-80` | no consumer in `sdk/` or `host/` |

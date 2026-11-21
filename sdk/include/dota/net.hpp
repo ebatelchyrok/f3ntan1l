@@ -146,6 +146,18 @@ inline CUserCmd* GetCurrentUserCmd() noexcept {
                : nullptr;
 }
 
+// Value snapshot; COFF-safe (no shared buffer, no allocation).
+// `valid == false` means the host has no callable channel source: every other
+// field is zero and must not be read as a measurement. MockWorld returns a
+// deterministic synthetic snapshot with `valid == true`.
+inline NetChannelStatsAbi GetChannelStats() noexcept {
+    NetChannelStatsAbi out{};
+    if (detail::g_Api && detail::g_Api->Net_GetChannelStats) {
+        detail::g_Api->Net_GetChannelStats(&out);
+    }
+    return out;
+}
+
 struct StructuredOrder {
     Enum::UnitOrder       order            = Enum::UnitOrder::None;
     std::span<const CNPC> issuers{};
@@ -176,3 +188,11 @@ inline void Issue(const StructuredOrder& ord, int32_t priority = 100) noexcept {
 }
 
 } // namespace dota::net
+
+namespace dota {
+
+// `Net::` is the canonical facade spelling used in the SDK index/docs; it is
+// an alias of the low-level `dota::net` namespace (no separate API surface).
+namespace Net = net;
+
+} // namespace dota

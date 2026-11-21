@@ -309,6 +309,28 @@ void Net_UninterceptPacket(uint64_t intercept_id) {
             v.end());
 }
 
+bool Net_GetChannelStats(dota::NetChannelStatsAbi* out_stats) {
+    if (!out_stats) return false;
+    *out_stats = {};
+    std::lock_guard<std::mutex> lock(host::g_Mock.mtx);
+    if (!host::g_Mock.enabled) {
+        // No callable netchannel source exists in this build; report absence
+        // instead of inventing latency/loss values.
+        out_stats->valid = false;
+        return false;
+    }
+    // Deterministic synthetic channel for headless runs (MockWorld only).
+    // Connected time follows mock game time; the rest are fixed constants.
+    out_stats->avg_latency_ms    = 33.0f;
+    out_stats->stddev_latency_ms = 1.5f;
+    out_stats->avg_loss          = 0.0f;
+    out_stats->time_connected_s  = (std::max)(0.0f, host::g_Mock.game_time);
+    out_stats->overflowed        = false;
+    out_stats->timing_out        = false;
+    out_stats->valid             = true;
+    return true;
+}
+
 bool Net_RequestGC(uint32_t /*emsg_id*/, const void* /*req*/, size_t /*req_size*/, void* /*resp*/, size_t* resp_size) {
     if (resp_size) *resp_size = 0;
     return false;
