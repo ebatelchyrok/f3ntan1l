@@ -12,7 +12,7 @@ offset and never invents a C++ type.
 
 ```powershell
 just fenv-codegen-build        # CMake -> tools/fenv-codegen/build/bin/Release
-just fenv-codegen-self-test    # 152 checks, golden bytes + determinism
+just fenv-codegen-self-test    # 168 checks, golden bytes + determinism
 ```
 
 `--self-test` adds one more check when a schema dump with `_all-modules.json`
@@ -38,7 +38,10 @@ fixture covering every delta form and skip path, render byte-stability, the
 kind-pin round trip and the committed-header parity gates). The game-database
 emitter adds twelve (Lua value-tree semantics, typed ItemSpec/AbilitySpec/
 HeroSpec/ThreatSpec fixtures, popper selection, fallback-only threats,
-double-render stability and the committed count/struct parity gate).
+double-render stability and the committed count/struct parity gate). The netprop
+emitter adds sixteen (synthetic serializer rows, derived paths, duplicate
+collapse, version tie-break, both lookups, private-index alignment, five tamper
+rejections and a live-dump check that prints `SKIP` without rows).
 
 Direct CMake:
 
@@ -64,10 +67,10 @@ fenv-codegen [options] <action>
                          domain-ids|recipes|talents|facets|items|
                          abilities|buffs|heroes|units-buildings|
                          ability-specials|special-kinds|map|game-database|
-                         engine-interfaces
+                         engine-interfaces|netprops
                          write their registry header into --out-dir; the
-                         remaining families (schema|netprops|globals|
-                         interfaces|vdata) stay stubs (exit 3, write nothing)
+                         remaining families (schema|globals|interfaces|
+                         vdata) stay stubs (exit 3, write nothing)
 
   --repo-root <dir>      default: discovered from cwd (tools/fentanyl_codegen)
   --dump-dir <dir>       default: $FENTANYL_DUMP_DIR or newest
@@ -660,22 +663,74 @@ the header text carries the v2 contract, four tamper cases are rejected
 .gen.hpp` are present — parity requires all 8 ids, module hashes and name hashes
 to equal the v1 artifacts (`matched 8/8`, no missing, no drift).
 
+## Netprop registry emitter
+
+`--emit netprops` writes `netprops.gen.hpp` into `--out-dir` (default
+`tools/fenv-codegen/build/out`; `sdk/include` is refused). It consumes the
+project dumper's flattened-serializer rows (`fenv::NetpropIR`, DumpIR
+`netprops`) from `networksystem.dll`
+`CreateInterface("FlattenedSerializersVersion001")` — the graph documented in
+`docs/ida_contracts/netprops_full.md`. No row is invented: a machine without a
+live dump reports `SKIP netprops: no DumpIR serializer netprop rows` and leaves
+any existing header untouched (exit `0`, no artifact written).
+
+Identity is the project hash over the engine strings:
+
+| field | value |
+| --- | --- |
+| `class_hash` | `FNV-1a 32(class_name)` |
+| `field_path_hash` | `FNV-1a 32(field_path)` |
+| `field_path` | canonical `<class_name>.<field_name>` |
+
+`NetpropSpec` carries the two hashes, `module`, `class_name`, `field_name`,
+`field_path`, `type`, `encoder`, `user_group`, `change_callback`, `flags`,
+`bit_count`, `encode_flags` and `serializer_version`. Storage offsets, offset
+deltas and RVAs are **excluded**: this is an identity + wire-shape registry, not
+a memory layout. Engine-side indices — 7-bit `priority`, `change_tag`,
+user-group index and polymorphic count — exist only in
+`detail::kNetpropEngineIndices` (row-aligned private data, reachable through
+`detail::NetpropIndicesAt`). The public spec deliberately has no `priority`
+member, so an engine hint cannot turn into a memory access by accident.
+
+Rows are sorted by `(class_hash, field_path_hash)`; serializer permutations
+that legitimately share a path are tie-broken by `serializer_version`, so
+`FindNetprop` returns the lowest version. `FindNetpropByClass` returns the
+contiguous `NetpropClassRange` for one class hash. Exact duplicate rows (same
+emitted fields, e.g. the same field seen at another storage offset) are dropped
+and counted as `netprop_duplicate_rows`; malformed rows are counted as
+`netprop_rows_table_empty`, `netprop_rows_field_name_empty` or
+`netprop_rows_path_mismatch` instead of being repaired.
+
+The generated header asserts at compile time that every `class_hash` /
+`field_path_hash` recomputes from its string, that `field_path` equals
+`<class>.<field>`, that rows are sorted and distinct, that the engine-index
+table stays row-aligned, and that the table/count pins match. It includes only
+`<cstddef>` and `<cstdint>`.
+
+`--self-test` builds the registry from synthetic rows (derived path, duplicate
+collapse, two versions of one path, malformed rows), checks the counts, hash
+recomputation, both lookups, private-index alignment, five tamper rejections and
+double-render byte stability. It then loads a repository `fenv-ir.json` when one
+exists: non-empty rows must validate and render byte-stably; an absent dump or a
+dump with zero serializer rows prints `SKIP`, never a false PASS.
+
 ## fenv DumpIR notes (format version 1)
 
 - `schema_dump_id` and per-module vtable counts are not part of the dumper's
   format v1, so they stay `0` / `null` (`schema_dump_id_missing` appears in
   `problems` when classes are present). Nothing is fabricated.
-- The dumper's netprop rows describe `(table, name, type, offset, flags)`;
-  manifest v2 counts metadata-flag rows. They are counted as
-  `netprops_ir_unmapped` instead of being reinterpreted.
+- The dumper's netprop rows are the flattened-serializer graph, not the legacy
+  metadata-flag mirror manifest v2 counts. They are kept in
+  `serializer_netprops` (consumed by `--emit netprops`) and are not
+  reinterpreted as metadata rows.
 - fenv DumpIR v1 carries no enum widths, so enum-typed fields stay
   `TypeKind::Unknown` until the format adds a width (or the SchemaSystem walker
   lands).
 
 ## Not in this slice
 
-- The legacy `--emit` families (`schema|netprops|globals|interfaces|vdata`)
-  only validate the family and report the available IR row count.
+- The legacy `--emit` families (`schema|globals|interfaces|vdata`) only
+  validate the family and report the available IR row count.
 - The VPK-sourced localization rebuild was implemented against the reference
   generator but could only be exercised on the golden fixture inputs in this
   repository (no full Dota VPK is checked in); the header-sourced path is proven

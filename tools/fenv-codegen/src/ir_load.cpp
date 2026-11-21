@@ -74,6 +74,7 @@ struct SchemaBundle {
   std::vector<EnumIR> enums;
   std::vector<GlobalIR> globals;
   std::vector<NetPropIR> netprops;
+  std::vector<fenv::NetpropIR> serializer_netprops;
   MetaIR meta;
   std::string source = "none";
   // Module label -> interface names. Populated only by the fenv DumpIR path.
@@ -867,6 +868,23 @@ bool ParseFenvDump(const Json &doc, fenv::DumpIR &out, std::string &error) {
       entry.type = JsonStr(Member(raw, "type"));
       entry.offset = ToUInt32(IntOr(Member(raw, "offset"), 0));
       entry.flags = ToUInt32(IntOr(Member(raw, "flags"), 0));
+      // Added additively for the live `networksystem` collector. Missing keys
+      // keep their zero/empty defaults so an older DumpIR stays readable.
+      entry.path = StrOr(Member(raw, "path"), "");
+      entry.bit_count = ToUInt32(IntOr(Member(raw, "bit_count"), 0));
+      entry.encode_flags = ToUInt32(IntOr(Member(raw, "encode_flags"), 0));
+      entry.priority = ToUInt32(IntOr(Member(raw, "priority"), 0));
+      entry.encoder = StrOr(Member(raw, "encoder"), "");
+      entry.user_group = StrOr(Member(raw, "user_group"), "");
+      entry.offset_delta = ToInt32(IntOr(Member(raw, "offset_delta"), 0));
+      entry.serializer_version =
+          ToInt32(IntOr(Member(raw, "serializer_version"), 0));
+      entry.change_callback = StrOr(Member(raw, "change_callback"), "");
+      entry.change_tag = ToUInt32(IntOr(Member(raw, "change_tag"), 0));
+      entry.group_index = static_cast<std::uint8_t>(std::min<std::uint32_t>(
+          ToUInt32(IntOr(Member(raw, "group_index"), 0)), 0xFFu));
+      entry.polymorphic_count =
+          ToInt32(IntOr(Member(raw, "polymorphic_count"), 0));
       out.netprops.push_back(std::move(entry));
     }
   }
@@ -876,9 +894,9 @@ bool ParseFenvDump(const Json &doc, fenv::DumpIR &out, std::string &error) {
 // Adapts the project dumper's DumpIR to the codegen IR. The dumper's format
 // version 1 does not carry the patch fingerprint or per-module vtable rows, so
 // those stay 0/-1 (rendered as null); nothing is invented. The dumper's netprop
-// rows describe (table, name, type, offset, flags) while manifest v2 counts
-// metadata-flag rows, so they are counted as `netprops_ir_unmapped` instead of
-// being silently reinterpreted.
+// rows are the flattened-serializer graph, not the legacy metadata-flag mirror
+// manifest v2 counts, so they are kept in `serializer_netprops` (consumed by
+// `--emit netprops`) instead of being reinterpreted as metadata rows.
 //
 // The dumper keeps `classes`, `fields` and `statics` as flat top-level
 // collections, so the adapter attaches them to their module (the shape every
@@ -1067,8 +1085,9 @@ SchemaBundle AdaptFenvDump(const fenv::DumpIR &ir, Skips &skips) {
     bundle.interfaces_by_module[entry.module].push_back(entry.name);
   }
 
-  skips.Bump("netprops_ir_unmapped",
-             static_cast<std::int64_t>(ir.netprops.size()));
+  // Serializer rows keep the dumper spelling (including any empty `path`);
+  // `--emit netprops` derives and validates the canonical `<table>.<name>`.
+  bundle.serializer_netprops = ir.netprops;
 
   bundle.meta.total_classes = static_cast<std::uint32_t>(bundle.classes.size());
   bundle.meta.total_enums = static_cast<std::uint32_t>(bundle.enums.size());
@@ -2637,6 +2656,8 @@ DumpIR LoadIr(const LoadOptions &options, DiagSink &diag) {
                 static_cast<std::int64_t>(dump.enums.size());
             skips.Bump("fenv_ir_static_schema_ignored");
             skips.Bump("fenv_static_schema_rows_ignored", ignored);
+            skips.Bump("fenv_static_netprops_ignored",
+                       static_cast<std::int64_t>(dump.netprops.size()));
             diag.Warn(PathForLog(fenv_ir) + " carries meta.mode=" +
                       (dump.meta.mode.empty() ? std::string("<empty>")
                                               : dump.meta.mode) +
@@ -2826,6 +2847,7 @@ DumpIR LoadIr(const LoadOptions &options, DiagSink &diag) {
   ir.enums = std::move(bundle->enums);
   ir.globals = std::move(bundle->globals);
   ir.netprops = std::move(bundle->netprops);
+  ir.serializer_netprops = std::move(bundle->serializer_netprops);
   ir.vdata = std::move(vdata);
   ir.events = std::move(events);
   ir.loc = std::move(loc);

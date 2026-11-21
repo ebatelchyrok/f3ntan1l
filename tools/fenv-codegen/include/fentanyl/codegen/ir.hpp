@@ -233,6 +233,13 @@ struct DumpIR {
   std::vector<EnumIR> enums;
   std::vector<GlobalIR> globals;
   std::vector<NetPropIR> netprops;
+  // Flattened-serializer netprop rows from the project dumper's DumpIR
+  // (`fenv::NetpropIR`). Kept separate from `netprops` (the legacy
+  // metadata-flag mirror) because these rows carry the verified serializer
+  // graph — type, field path, encoder, wire width, flags, user group and
+  // change callback — and feed `--emit netprops`. The dumper contract stays
+  // the single source of truth for the row shape.
+  std::vector<fenv::NetpropIR> serializer_netprops;
   std::vector<VDataEntryIR> vdata;
   std::vector<EventIR> events;
   std::vector<LocTokenIR> loc;

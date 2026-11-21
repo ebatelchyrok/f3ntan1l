@@ -188,6 +188,18 @@ DumpIR Normalize(DumpIR ir, NormalizeReport &report) {
   });
   counts.Bump("duplicate_netprops", duplicates);
 
+  // ---- serializer netprops ----
+  // The dumper already canonicalizes these rows; sort again so the codegen IR
+  // is deterministic even when the JSON array order changes. The emitter owns
+  // the registry order and its own duplicate policy, so nothing is dropped.
+  SortBy(ir.serializer_netprops, [](const fenv::NetpropIR &n) {
+    return std::tie(n.module, n.table, n.serializer_version, n.offset, n.name,
+                    n.path, n.type, n.flags, n.bit_count, n.encode_flags,
+                    n.priority, n.encoder, n.user_group, n.offset_delta,
+                    n.change_callback, n.change_tag, n.group_index,
+                    n.polymorphic_count);
+  });
+
   // ---- VPK tables ----
   duplicates = SortAndDedupe(ir.vdata, [](const VDataEntryIR &v) {
     return std::tie(v.table, v.name);
@@ -348,6 +360,7 @@ DumpIR Normalize(DumpIR ir, NormalizeReport &report) {
   normalized.enums = std::move(ir.enums);
   normalized.globals = std::move(ir.globals);
   normalized.netprops = std::move(ir.netprops);
+  normalized.serializer_netprops = std::move(ir.serializer_netprops);
   normalized.vdata = std::move(ir.vdata);
   normalized.events = std::move(ir.events);
   normalized.loc = std::move(ir.loc);
