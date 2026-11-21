@@ -110,14 +110,14 @@ struct InterfaceIR {
 // Live schema (populated by the SchemaSystem worker)
 // ---------------------------------------------------------------------------
 
-// Which SchemaClassInfoData_t layout the walker detected for a class. The
-// engine changed this struct between builds; the walker decides per class by
-// probing the duplicate class-name pointer at +0x18.
+// Class-info layout label retained by IR v1. The verified engine build has a
+// single SchemaClassInfoData_t layout (docs/ida_contracts/schema_abi_full.md
+// §4.4), so a live dump always reports `Current`; `Legacy` only describes dumps
+// produced before that contract was established and is never emitted now.
 enum class ClassLayout : std::uint8_t {
   Unknown = 0, // not inspected (offline probe)
-  Legacy =
-      1, // pre-Sep-2026 layout: fields 0x28, bases 0x38, static fields 0x30
-  Current = 2, // +0x18 duplicate name, fields 0x30, bases 0x38, no static array
+  Legacy = 1,  // historical dumps only: +0x10 size, +0x20 fields
+  Current = 2, // verified layout: +0x20 size, +0x30 fields, +0x48 metadata
 };
 
 struct BaseClassIR {

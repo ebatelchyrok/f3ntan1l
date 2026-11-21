@@ -1,11 +1,12 @@
 /**
  * fenv-schema worker — live SchemaSystem walker
  *
- * Ported from the proven dezlock-dump walker (`src/schema-manager.cpp`) with
- * the same probes, validators and SEH discipline, but emitting the project's
- * own IR types instead of the dezlock JSON shape.
+ * Consumes the schema ABI verified in `docs/ida_contracts/schema_abi_full.md`
+ * (schemasystem.dll, sha256 ff7f00c3…777d). All engine offsets live in
+ * `schema_abi.hpp`; this walker has one `SchemaClassInfoData_t` layout and does
+ * not probe for a second one.
  *
- * Acquisition contract (docs/ida_findings.md):
+ * Acquisition contract (contract §2.1, §3.2, §8.2):
  *   - `CreateInterface("SchemaSystem_001")` from schemasystem.dll;
  *   - `CSchemaSystem::vtable[13]`  -> find type scope for a module name;
  *   - `CSchemaSystemTypeScope::vtable[2]` -> find a declared class by name;
@@ -14,9 +15,9 @@
  * `InstallSchemaBindings` is a module-registration entry point, not an
  * enumerator, and is never called.
  *
- * The vtable indices are a probed contract for one engine build, not a
- * permanent ABI: they must be re-verified against `docs/ida_findings.md`
- * whenever schemasystem.dll changes.
+ * The vtable indices are a contract for one engine build, not a permanent ABI:
+ * they must be re-verified against the contract document whenever
+ * schemasystem.dll changes.
  */
 #pragma once
 #ifndef FENV_WORKER_SCHEMA_WALKER_HPP
@@ -31,27 +32,8 @@
 
 namespace fenv::worker {
 
-// Probed vtable slots (see header comment).
-inline constexpr std::size_t kSchemaSystemFindTypeScopeSlot = 13;
-inline constexpr std::size_t kTypeScopeFindDeclaredClassSlot = 2;
-inline constexpr std::size_t kSchemaTypeGetSizesSlot = 3;
-
-// CSchemaSystemTypeScope layout facts used by the walker.
-inline constexpr std::uintptr_t kTypeScopeNameOffset = 0x08; // m_szName[256]
-inline constexpr std::uintptr_t kTypeScopeClassHashOffset =
-    0x0560; // CUtlTSHash
-
-// CUtlTSHash V2 geometry (Win x64).
-inline constexpr int kHashBucketCount = 256;
-inline constexpr std::uintptr_t kHashBucketStride = 0x18;
-inline constexpr std::uintptr_t kHashFrameDataOffset = 0x10; // m_Data
-inline constexpr std::uintptr_t kHashFrameNextOffset = 0x08; // m_pNext
-
-// Element strides of the schema records (see schema-manager.cpp comments).
-inline constexpr std::uintptr_t kClassFieldStride = 0x20;
-inline constexpr std::uintptr_t kBaseClassStride = 0x10;
-inline constexpr std::uintptr_t kMetadataEntryStride = 0x10;
-inline constexpr std::uintptr_t kEnumeratorStride = 0x20;
+// Walker output records. Engine offsets and record strides live in
+// schema_abi.hpp; only what the walker emits is declared here.
 
 struct WalkField {
   std::string name;
@@ -71,11 +53,12 @@ struct WalkClass {
   std::string module;
   std::string name;
   std::int32_t size = 0;
+  // The verified ABI has exactly one class-info layout (§4.4); the label is
+  // kept because IR v1 serialises it and is always `Current` for live rows.
   ClassLayout layout = ClassLayout::Unknown;
   std::vector<WalkField> fields;
-  std::vector<WalkField> static_fields;
   std::vector<WalkBase> bases;
-  std::vector<std::string> metadata;
+  std::vector<std::string> metadata; // class static-metadata entry names
 };
 
 struct WalkEnum {
@@ -83,6 +66,7 @@ struct WalkEnum {
   std::string name;
   std::int8_t size = 0;
   std::vector<EnumValueIR> values;
+  std::vector<std::string> metadata; // enum static-metadata entry names
 };
 
 class SchemaWalker {
@@ -101,8 +85,7 @@ public:
   // resolved.
   bool WalkScope(void *type_scope, const char *module_name);
 
-  // Single-record resolvers (layout detection, fields, bases, statics,
-  // metadata).
+  // Single-record resolvers (fields, bases, class/enum metadata).
   bool ResolveClass(void *class_info, const char *module_name,
                     WalkClass &out) const;
   bool ResolveEnum(void *enum_info, const char *module_name,

@@ -48,18 +48,6 @@ void BuildDumpIR(const SchemaWalker &walker,
       row.metadata = field.metadata;
       out.fields.push_back(std::move(row));
     }
-
-    out.statics.reserve(out.statics.size() + walked.static_fields.size());
-    for (const WalkField &field : walked.static_fields) {
-      StaticFieldIR row;
-      row.module = walked.module;
-      row.class_name = walked.name;
-      row.name = field.name;
-      row.type = field.type;
-      row.size = field.size > 0 ? static_cast<std::uint32_t>(field.size) : 0;
-      row.metadata = field.metadata;
-      out.statics.push_back(std::move(row));
-    }
   }
 
   for (const WalkEnum &walked : walker.enums()) {
@@ -69,6 +57,7 @@ void BuildDumpIR(const SchemaWalker &walker,
     entry.name = walked.name;
     entry.size = walked.size > 0 ? static_cast<std::uint8_t>(walked.size) : 0;
     entry.values = walked.values;
+    entry.metadata = walked.metadata;
     out.enums.push_back(std::move(entry));
   }
 

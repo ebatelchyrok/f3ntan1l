@@ -4,10 +4,10 @@
  * There is no injector yet, so the walker is driven against synthetic images in
  * this process's memory:
  *
- *   - a fake CSchemaSystemTypeScope with two CUtlTSHash tables, one class of
- *     each detected layout (current + legacy), a cross-module entry that must
- * be skipped, a base class reachable only through m_pClass, class/field
- *     metadata, static fields and two enums;
+ *   - a fake CSchemaSystemTypeScope with the two CUtlTSHash tables from the
+ *     verified contract (one bucket with a two-node chain), a cross-project
+ * entry that must be skipped, a base class reachable only through m_pClass,
+ *     class/field/enum metadata and two enums;
  *   - a fake vtable table for `CSchemaSystem::vtable[13]`,
  *     `CSchemaSystemTypeScope::vtable[2]` and `CSchemaType::vtable[3]`, so the
  *     real SEH call wrappers execute;
@@ -21,6 +21,7 @@
 #include "ir_builder.hpp"
 #include "ir_json.hpp"
 #include "rtti_scan.hpp"
+#include "schema_abi.hpp"
 #include "schema_walker.hpp"
 #include "seh_memory.hpp"
 #include "worker_log.hpp"
@@ -168,11 +169,13 @@ struct FakeSchemaSystem {
 
 constexpr std::size_t kImageSize = 0x10000;
 
+namespace abi = fenv::worker::schema_abi;
+
 constexpr std::size_t kScopeVtable = 0x0000;
-constexpr std::size_t kScopeName = 0x0008;
+constexpr std::size_t kScopeName = abi::kTypeScopeNameOffset;
 constexpr std::size_t kScopeDeclaredClass = 0x0100;
-constexpr std::size_t kClassHash = 0x0560;
-constexpr std::size_t kEnumHash = 0x1DE0;
+constexpr std::size_t kClassHash = abi::kTypeScopeClassHashOffset;
+constexpr std::size_t kEnumHash = abi::kTypeScopeEnumHashOffset;
 
 constexpr std::size_t kStrModuleClient = 0x4000;
 constexpr std::size_t kStrModuleServer = 0x4020;
@@ -191,25 +194,25 @@ constexpr std::size_t kStrTypeBool = 0x41A0;
 constexpr std::size_t kStrMetaNetwork = 0x41C0;
 constexpr std::size_t kStrFieldModel = 0x41E0;
 constexpr std::size_t kStrTypeU16 = 0x4200;
-constexpr std::size_t kStrStaticInstance = 0x4220;
-constexpr std::size_t kStrTypeEntityPtr = 0x4240;
+constexpr std::size_t kStrClassMeta = 0x4220;
 constexpr std::size_t kStrFlagA = 0x4260;
 constexpr std::size_t kStrFlagB = 0x4280;
 constexpr std::size_t kStrFlagC = 0x42A0;
 constexpr std::size_t kStrModeOn = 0x42C0;
 constexpr std::size_t kStrModeOff = 0x42E0;
+constexpr std::size_t kStrEnumMeta = 0x4300;
 
 constexpr std::size_t kTypeInt = 0x4400;
 constexpr std::size_t kTypeFloat = 0x4440;
 constexpr std::size_t kTypeBool = 0x4480;
 constexpr std::size_t kTypeU16 = 0x44C0;
-constexpr std::size_t kTypeEntityPtr = 0x4500;
 
 constexpr std::size_t kFieldsCurrent = 0x4600;
 constexpr std::size_t kFieldMetaEntry = 0x4660;
 constexpr std::size_t kBasesCurrent = 0x4680;
+constexpr std::size_t kClassMetaEntry = 0x46A0;
+constexpr std::size_t kEnumMetaEntry = 0x46C0;
 constexpr std::size_t kFieldsBaseEntity = 0x4700;
-constexpr std::size_t kStaticsBaseEntity = 0x4720;
 
 constexpr std::size_t kClassCurrent = 0x4800;
 constexpr std::size_t kClassHidden = 0x4900;
@@ -220,12 +223,15 @@ constexpr std::size_t kEnumFlagsValues = 0x4C40;
 constexpr std::size_t kEnumMode = 0x4D00;
 constexpr std::size_t kEnumModeValues = 0x4D40;
 
-constexpr std::size_t kNodeClass0 = 0x5000;
-constexpr std::size_t kNodeClass1 = 0x5020;
-constexpr std::size_t kNodeClass2 = 0x5040;
-constexpr std::size_t kNodeEnum0 = 0x5100;
-constexpr std::size_t kNodeEnum1 = 0x5120;
-constexpr std::size_t kNodeEnum2 = 0x5140;
+// Hash nodes. The class hash keeps one two-node bucket, so the walker must
+// follow m_pNext from the bucket tail (+0x10) to the older head (+0x08).
+constexpr std::size_t kNodeCurrent = 0x5000;
+constexpr std::size_t kNodeBaseEntity = 0x5020;
+constexpr std::size_t kNodeServerOnly = 0x5040;
+constexpr std::size_t kNodeCurrentDup = 0x5060;
+constexpr std::size_t kNodeEnumFlags = 0x5100;
+constexpr std::size_t kNodeEnumMode = 0x5120;
+constexpr std::size_t kNodeEnumFlagsDup = 0x5140;
 
 std::uintptr_t WriteType(FakeImage &image, std::size_t offset,
                          std::size_t name_offset, std::int32_t size) {
@@ -239,96 +245,118 @@ std::uintptr_t WriteType(FakeImage &image, std::size_t offset,
 void WriteField(FakeImage &image, std::size_t offset, std::size_t name_offset,
                 std::size_t type_offset, std::int32_t field_offset,
                 std::size_t metadata_offset, std::int16_t metadata_count) {
-  image.SetPtr(offset + 0x00, image.Address(name_offset));
-  image.SetPtr(offset + 0x08, image.Address(type_offset));
-  image.SetI32(offset + 0x10, field_offset);
-  image.SetI16(offset + 0x14, metadata_count);
-  image.SetPtr(offset + 0x18,
-               metadata_count > 0 ? image.Address(metadata_offset) : 0);
+  auto *field = image.At<abi::ClassFieldData>(offset);
+  field->m_pszName = reinterpret_cast<const char *>(image.Address(name_offset));
+  field->m_pType = reinterpret_cast<void *>(image.Address(type_offset));
+  field->m_nOffset = field_offset;
+  field->m_nMetadataCount = static_cast<std::uint16_t>(metadata_count);
+  field->m_pMetadata = metadata_count > 0
+                           ? image.At<abi::MetadataEntryData>(metadata_offset)
+                           : nullptr;
 }
 
-void WriteCurrentClass(FakeImage &image, std::size_t offset,
-                       std::size_t name_offset, std::size_t module_offset,
-                       std::int32_t size, std::size_t fields_offset,
-                       std::int16_t field_count, std::size_t bases_offset,
-                       std::int8_t base_count) {
-  image.SetPtr(offset + 0x00, image.Address(offset)); // m_pSelf
-  image.SetPtr(offset + 0x08, image.Address(name_offset));
-  image.SetPtr(offset + 0x10, image.Address(module_offset));
-  image.SetPtr(offset + 0x18, image.Address(name_offset)); // duplicate name
-  image.SetI32(offset + 0x20, size);
-  image.SetI16(offset + 0x24, field_count);
-  image.SetI16(offset + 0x26, 0);
-  image.SetU8(offset + 0x28, 0xFF);
-  image.SetI8(offset + 0x29, base_count);
-  image.SetI16(offset + 0x2A, 0);
-  image.SetI16(offset + 0x2C, 0);
-  image.SetPtr(offset + 0x30,
-               field_count > 0 ? image.Address(fields_offset) : 0);
-  image.SetPtr(offset + 0x38, base_count > 0 ? image.Address(bases_offset) : 0);
-  image.SetPtr(offset + 0x40, 0);
-  image.SetPtr(offset + 0x48, 0);
+void WriteBase(FakeImage &image, std::size_t offset, std::int32_t base_offset,
+               std::size_t class_offset) {
+  auto *base = image.At<abi::BaseClassData>(offset);
+  base->m_nOffset = base_offset;
+  base->m_pClassInfo = image.At<abi::ClassInfoData>(class_offset);
 }
 
-void WriteLegacyClass(FakeImage &image, std::size_t offset,
-                      std::size_t name_offset, std::size_t module_offset,
-                      std::int32_t size, std::size_t fields_offset,
-                      std::int16_t field_count,
-                      std::size_t static_fields_offset,
-                      std::int16_t static_field_count) {
-  image.SetPtr(offset + 0x00, image.Address(offset)); // m_pSelf
-  image.SetPtr(offset + 0x08, image.Address(name_offset));
-  image.SetPtr(offset + 0x10, image.Address(module_offset));
-  image.SetI32(offset + 0x18, size); // never a valid name pointer
-  image.SetI16(offset + 0x1C, field_count);
-  image.SetI16(offset + 0x1E, static_field_count);
-  image.SetI16(offset + 0x20, 0);
-  image.SetU8(offset + 0x22, 4);
-  image.SetI8(offset + 0x23, 0);
-  image.SetPtr(offset + 0x28,
-               field_count > 0 ? image.Address(fields_offset) : 0);
-  image.SetPtr(offset + 0x30, static_field_count > 0
-                                  ? image.Address(static_fields_offset)
-                                  : 0);
-  image.SetPtr(offset + 0x38, 0);
-  image.SetPtr(offset + 0x48, 0);
+// Writes one SchemaClassInfoData_t exactly as schema_abi.hpp declares it, so
+// the walker's offsets and the contract declaration are exercised together.
+void WriteClass(FakeImage &image, std::size_t offset, std::size_t name_offset,
+                std::size_t project_offset, std::int32_t size,
+                std::size_t fields_offset, std::int16_t field_count,
+                std::size_t bases_offset, std::int8_t base_count,
+                std::size_t metadata_offset, std::int16_t metadata_count) {
+  auto *cls = image.At<abi::ClassInfoData>(offset);
+  cls->m_pCanonical = reinterpret_cast<void *>(image.Address(offset));
+  cls->m_pszName = reinterpret_cast<const char *>(image.Address(name_offset));
+  cls->m_pszProject =
+      reinterpret_cast<const char *>(image.Address(project_offset));
+  cls->m_nSize = size;
+  cls->m_nFieldCount = static_cast<std::uint16_t>(field_count);
+  cls->m_nStaticMetadataCount = static_cast<std::uint16_t>(metadata_count);
+  cls->m_nAlign = 0;
+  cls->m_nBaseClassCount = static_cast<std::uint8_t>(base_count);
+  cls->m_pFields =
+      field_count > 0 ? image.At<abi::ClassFieldData>(fields_offset) : nullptr;
+  cls->m_pBaseClasses =
+      base_count > 0 ? image.At<abi::BaseClassData>(bases_offset) : nullptr;
+  cls->m_pStaticMetadata =
+      metadata_count > 0 ? image.At<abi::MetadataEntryData>(metadata_offset)
+                         : nullptr;
 }
 
 void WriteEnum(FakeImage &image, std::size_t offset, std::size_t name_offset,
-               std::int8_t size, std::int16_t count,
-               std::size_t values_offset) {
-  image.SetPtr(offset + 0x00, image.Address(offset));
-  image.SetPtr(offset + 0x08, image.Address(name_offset));
-  image.SetPtr(offset + 0x10, image.Address(kStrModuleClient));
-  image.SetI8(offset + 0x18, size);
-  image.SetI16(offset + 0x1C, count);
-  image.SetPtr(offset + 0x20, image.Address(values_offset));
+               std::int8_t size, std::int16_t count, std::size_t values_offset,
+               std::size_t metadata_offset = 0,
+               std::int16_t metadata_count = 0) {
+  auto *entry = image.At<abi::EnumInfoData>(offset);
+  entry->m_pCanonical = reinterpret_cast<void *>(image.Address(offset));
+  entry->m_pszName = reinterpret_cast<const char *>(image.Address(name_offset));
+  entry->m_pszProject =
+      reinterpret_cast<const char *>(image.Address(kStrModuleClient));
+  entry->m_nSize = static_cast<std::uint8_t>(size);
+  entry->m_nEnumeratorCount = static_cast<std::uint16_t>(count);
+  entry->m_pEnumerators = image.At<abi::EnumeratorInfoData>(values_offset);
+  entry->m_nStaticMetadataCount = static_cast<std::uint16_t>(metadata_count);
+  entry->m_pStaticMetadata =
+      metadata_count > 0 ? image.At<abi::MetadataEntryData>(metadata_offset)
+                         : nullptr;
 }
 
 void WriteEnumerator(FakeImage &image, std::size_t offset,
                      std::size_t name_offset, std::int64_t value) {
-  image.SetPtr(offset + 0x00, image.Address(name_offset));
-  image.SetI64(offset + 0x08, value);
+  auto *entry = image.At<abi::EnumeratorInfoData>(offset);
+  entry->m_pszName = reinterpret_cast<const char *>(image.Address(name_offset));
+  entry->m_nValue = value;
 }
 
-// A V2 CUtlTSHash: pool header, bucket base at hash+0x60, one node per bucket.
+void WriteMetadata(FakeImage &image, std::size_t offset,
+                   std::size_t name_offset) {
+  auto *entry = image.At<abi::MetadataEntryData>(offset);
+  entry->m_pszName = reinterpret_cast<const char *>(image.Address(name_offset));
+  entry->m_pszValue = nullptr;
+}
+
+struct ChainNode {
+  std::size_t node;
+  std::uintptr_t data;
+};
+
+// Writes one CUtlTSHash exactly as the contract describes it: element count at
+// +0x0C, bucket array at +0x60. Each bucket lists its nodes in insertion order
+// (head .. tail); the writer links tail -> m_pNext -> .. -> head, matching
+// 0x180018920.
 void WriteHash(FakeImage &image, std::size_t hash_offset,
-               const std::vector<std::size_t> &node_offsets,
-               const std::vector<std::uintptr_t> &data_pointers) {
-  const auto count = static_cast<std::int32_t>(data_pointers.size());
-  image.SetI32(hash_offset + 0x0C, count);
-  image.SetI32(hash_offset + 0x10, count);
+               const std::vector<std::pair<std::size_t, std::vector<ChainNode>>>
+                   &buckets) {
+  std::int32_t total = 0;
+  for (const auto &[bucket_index, chain] : buckets) {
+    (void)bucket_index;
+    total += static_cast<std::int32_t>(chain.size());
+  }
+  image.SetI32(hash_offset + abi::kHashElementCountOffset, total);
 
-  const std::size_t buckets = hash_offset + 0x60;
-  for (std::size_t index = 0; index < data_pointers.size(); ++index) {
-    const std::size_t bucket = buckets + index * 0x18;
-    image.SetPtr(bucket + 0x08, 0);
-    image.SetPtr(bucket + 0x10, image.Address(node_offsets[index]));
+  const std::size_t bucket_base = hash_offset + abi::kHashBucketsOffset;
+  for (const auto &[bucket_index, chain] : buckets) {
+    if (chain.empty())
+      continue;
+    const std::size_t bucket =
+        bucket_base + bucket_index * abi::kHashBucketStride;
+    image.SetPtr(bucket + abi::kHashBucketFirstOffset,
+                 image.Address(chain.front().node));
+    image.SetPtr(bucket + abi::kHashBucketLastOffset,
+                 image.Address(chain.back().node));
 
-    const std::size_t node = node_offsets[index];
-    image.SetI64(node + 0x00, static_cast<std::int64_t>(index));
-    image.SetPtr(node + 0x08, 0);
-    image.SetPtr(node + 0x10, data_pointers[index]);
+    for (std::size_t index = 0; index < chain.size(); ++index) {
+      auto *node = image.At<abi::HashNode>(chain[index].node);
+      node->m_nHash = static_cast<std::uint32_t>(index);
+      node->m_pNext =
+          index > 0 ? image.At<abi::HashNode>(chain[index - 1].node) : nullptr;
+      node->m_pValue = reinterpret_cast<void *>(chain[index].data);
+    }
   }
 }
 
@@ -355,8 +383,8 @@ void BuildSchemaImage(FakeImage &image) {
   image.SetString(kStrMetaNetwork, "MNetworkEnable");
   image.SetString(kStrFieldModel, "m_nModelIndex");
   image.SetString(kStrTypeU16, "uint16");
-  image.SetString(kStrStaticInstance, "s_pInstance");
-  image.SetString(kStrTypeEntityPtr, "C_BaseEntity*");
+  image.SetString(kStrClassMeta, "MClassMeta");
+  image.SetString(kStrEnumMeta, "EFlagsMeta");
   image.SetString(kStrFlagA, "FLAG_A");
   image.SetString(kStrFlagB, "FLAG_B");
   image.SetString(kStrFlagC, "FLAG_C");
@@ -367,9 +395,8 @@ void BuildSchemaImage(FakeImage &image) {
   WriteType(image, kTypeFloat, kStrTypeFloat, 4);
   WriteType(image, kTypeBool, kStrTypeBool, 1);
   WriteType(image, kTypeU16, kStrTypeU16, 2);
-  WriteType(image, kTypeEntityPtr, kStrTypeEntityPtr, 8);
 
-  // Current-layout class: three fields, one metadata entry, one base.
+  // Class record: three fields, field + class metadata (+0x26/+0x48), one base.
   WriteField(image, kFieldsCurrent + 0 * 0x20, kStrFieldHealth, kTypeInt, 0x10,
              kFieldMetaEntry, 1);
   WriteField(image, kFieldsCurrent + 1 * 0x20, kStrFieldMana, kTypeFloat, 0x14,
@@ -377,29 +404,28 @@ void BuildSchemaImage(FakeImage &image) {
   WriteField(image, kFieldsCurrent + 2 * 0x20, kStrFieldAlive, kTypeBool, 0x18,
              0, 0);
 
-  image.SetPtr(kFieldMetaEntry, image.Address(kStrMetaNetwork));
-  image.SetPtr(kFieldMetaEntry + 0x08, 0);
+  WriteMetadata(image, kFieldMetaEntry, kStrMetaNetwork);
+  WriteMetadata(image, kClassMetaEntry, kStrClassMeta);
+  WriteMetadata(image, kEnumMetaEntry, kStrEnumMeta);
 
-  image.SetI32(kBasesCurrent, 0);
-  image.SetPtr(kBasesCurrent + 0x08, image.Address(kClassHidden));
+  WriteBase(image, kBasesCurrent, 0, kClassHidden);
 
-  WriteCurrentClass(image, kClassCurrent, kStrCurrent, kStrModuleClient, 0x200,
-                    kFieldsCurrent, 3, kBasesCurrent, 1);
-  WriteCurrentClass(image, kClassHidden, kStrHidden, kStrModuleClient, 0x80, 0,
-                    0, 0, 0);
+  WriteClass(image, kClassCurrent, kStrCurrent, kStrModuleClient, 0x200,
+             kFieldsCurrent, 3, kBasesCurrent, 1, kClassMetaEntry, 1);
+  WriteClass(image, kClassHidden, kStrHidden, kStrModuleClient, 0x80, 0, 0, 0,
+             0, 0, 0);
 
-  // Legacy-layout class: one instance field, one static field.
+  // Second class, reachable only through the two-node hash chain.
   WriteField(image, kFieldsBaseEntity, kStrFieldModel, kTypeU16, 0x08, 0, 0);
-  WriteField(image, kStaticsBaseEntity, kStrStaticInstance, kTypeEntityPtr, 0,
-             0, 0);
-  WriteLegacyClass(image, kClassBaseEntity, kStrBaseEntity, kStrModuleClient,
-                   0x100, kFieldsBaseEntity, 1, kStaticsBaseEntity, 1);
+  WriteClass(image, kClassBaseEntity, kStrBaseEntity, kStrModuleClient, 0x100,
+             kFieldsBaseEntity, 1, 0, 0, 0, 0);
 
-  // Cross-module entry that the walker must skip.
-  WriteCurrentClass(image, kClassServerOnly, kStrServerOnly, kStrModuleServer,
-                    0x40, 0, 0, 0, 0);
+  // Cross-project entry that the walker must skip.
+  WriteClass(image, kClassServerOnly, kStrServerOnly, kStrModuleServer, 0x40, 0,
+             0, 0, 0, 0, 0);
 
-  WriteEnum(image, kEnumFlags, kStrEnumFlags, 4, 3, kEnumFlagsValues);
+  WriteEnum(image, kEnumFlags, kStrEnumFlags, 4, 3, kEnumFlagsValues,
+            kEnumMetaEntry, 1);
   WriteEnumerator(image, kEnumFlagsValues + 0 * 0x20, kStrFlagA, 1);
   WriteEnumerator(image, kEnumFlagsValues + 1 * 0x20, kStrFlagB, 2);
   WriteEnumerator(image, kEnumFlagsValues + 2 * 0x20, kStrFlagC, 4);
@@ -408,13 +434,18 @@ void BuildSchemaImage(FakeImage &image) {
   WriteEnumerator(image, kEnumModeValues + 0 * 0x20, kStrModeOff, 0);
   WriteEnumerator(image, kEnumModeValues + 1 * 0x20, kStrModeOn, 1);
 
-  // Three buckets per hash: FindBucketBase requires at least three hits.
-  WriteHash(image, kClassHash, {kNodeClass0, kNodeClass1, kNodeClass2},
-            {image.Address(kClassCurrent), image.Address(kClassBaseEntity),
-             image.Address(kClassServerOnly)});
-  WriteHash(image, kEnumHash, {kNodeEnum0, kNodeEnum1, kNodeEnum2},
-            {image.Address(kEnumFlags), image.Address(kEnumMode),
-             image.Address(kEnumFlags)});
+  // Class hash: bucket 0 is a two-node chain (tail = C_Current), bucket 1 holds
+  // the cross-project class, bucket 2 duplicates C_Current to exercise dedup.
+  WriteHash(image, kClassHash,
+            {{0,
+              {{kNodeBaseEntity, image.Address(kClassBaseEntity)},
+               {kNodeCurrent, image.Address(kClassCurrent)}}},
+             {1, {{kNodeServerOnly, image.Address(kClassServerOnly)}}},
+             {2, {{kNodeCurrentDup, image.Address(kClassCurrent)}}}});
+  WriteHash(image, kEnumHash,
+            {{0, {{kNodeEnumFlags, image.Address(kEnumFlags)}}},
+             {1, {{kNodeEnumMode, image.Address(kEnumMode)}}},
+             {2, {{kNodeEnumFlagsDup, image.Address(kEnumFlags)}}}});
 }
 
 // ---------------------------------------------------------------------------
@@ -562,15 +593,6 @@ const WalkField *FindField(const WalkClass &walked, const std::string &name) {
   return nullptr;
 }
 
-const WalkField *FindStaticField(const WalkClass &walked,
-                                 const std::string &name) {
-  for (const WalkField &field : walked.static_fields) {
-    if (field.name == name)
-      return &field;
-  }
-  return nullptr;
-}
-
 const WalkEnum *FindEnum(const SchemaWalker &walker, const std::string &name) {
   for (const WalkEnum &entry : walker.enums()) {
     if (entry.name == name)
@@ -643,6 +665,10 @@ int main() {
   checker.Check(walker.FindTypeScope(nullptr) == nullptr,
                 "vtable wrapper rejects a null module name");
 
+  // Poison the legacy-layout sizeof slot (m_NameSymbol low dword at +0x18): a
+  // regression to the +0x18 class-layout heuristic would read it as the size.
+  schema.At<abi::ClassInfoData>(kClassCurrent)->m_NameSymbol = 0xDEADBEEFull;
+
   // ---- class / enum walk --------------------------------------------------
   const bool walked = walker.WalkScope(scope, "client.dll");
   checker.Check(walked, "WalkScope resolves classes and enums");
@@ -651,23 +677,29 @@ int main() {
   checker.Check(walker.enums().size() == 2, "two enums collected",
                 std::to_string(walker.enums().size()));
   checker.Check(!walker.HasClass("client.dll", "C_ServerOnly"),
-                "cross-module hash entry skipped");
+                "cross-project hash entry skipped");
   checker.Check(walker.HasClass("client.dll", "C_HiddenBase"),
                 "base class discovered through m_pClass");
+  checker.Check(walker.HasClass("client.dll", "C_BaseEntity"),
+                "second node of a hash bucket chain resolved");
 
   const WalkClass *current = walker.FindClass("client.dll", "C_Current");
   checker.Check(current != nullptr, "C_Current present");
   if (current != nullptr) {
     checker.Check(current->layout == fenv::ClassLayout::Current,
-                  "C_Current detected as current layout");
-    checker.Check(current->size == 0x200, "C_Current size read",
+                  "C_Current uses the single verified layout");
+    checker.Check(current->size == 0x200, "C_Current size read from +0x20",
                   std::to_string(current->size));
-    checker.Check(current->fields.size() == 3, "C_Current has three fields",
+    checker.Check(current->fields.size() == 3,
+                  "C_Current field count from +0x24",
                   std::to_string(current->fields.size()));
     checker.Check(current->bases.size() == 1 &&
                       current->bases[0].name == "C_HiddenBase" &&
                       current->bases[0].offset == 0,
                   "C_Current base class recorded with offset");
+    checker.Check(current->metadata.size() == 1 &&
+                      current->metadata[0] == "MClassMeta",
+                  "class static metadata read from +0x26/+0x48");
 
     const WalkField *health = FindField(*current, "m_iHealth");
     checker.Check(health != nullptr, "m_iHealth resolved");
@@ -695,18 +727,15 @@ int main() {
   const WalkClass *base = walker.FindClass("client.dll", "C_BaseEntity");
   checker.Check(base != nullptr, "C_BaseEntity present");
   if (base != nullptr) {
-    checker.Check(base->layout == fenv::ClassLayout::Legacy,
-                  "legacy class-layout detection");
-    checker.Check(base->size == 0x100, "legacy sizeof read",
+    checker.Check(base->layout == fenv::ClassLayout::Current,
+                  "second class uses the single verified layout");
+    checker.Check(base->size == 0x100, "C_BaseEntity sizeof read",
                   std::to_string(base->size));
     const WalkField *model = FindField(*base, "m_nModelIndex");
     checker.Check(model != nullptr && model->offset == 0x08 &&
                       model->size == 2 && model->type == "uint16",
-                  "legacy instance field");
-    const WalkField *instance = FindStaticField(*base, "s_pInstance");
-    checker.Check(instance != nullptr && instance->type == "C_BaseEntity*" &&
-                      instance->size == 8,
-                  "legacy static field");
+                  "instance field resolved");
+    checker.Check(base->metadata.empty(), "class without metadata stays empty");
   }
 
   const WalkClass *hidden = walker.FindClass("client.dll", "C_HiddenBase");
@@ -728,6 +757,9 @@ int main() {
   checker.Check(mode != nullptr && mode->size == 1 &&
                     mode->values.size() == 2 && mode->values[1].value == 1,
                 "second enum resolved");
+  checker.Check(flags != nullptr && flags->metadata.size() == 1 &&
+                    flags->metadata[0] == "EFlagsMeta",
+                "enum static metadata read from +0x1E/+0x30");
 
   // ---- RTTI ---------------------------------------------------------------
   FakeImage rtti_image(kRttiImageSize);
@@ -905,7 +937,8 @@ int main() {
                 std::to_string(ir.classes.size()));
   checker.Check(ir.fields.size() == 4, "IR instance fields",
                 std::to_string(ir.fields.size()));
-  checker.Check(ir.statics.size() == 1, "IR static fields",
+  checker.Check(ir.statics.empty(),
+                "IR has no static-field rows (absent from the verified ABI)",
                 std::to_string(ir.statics.size()));
   checker.Check(ir.enums.size() == 2, "IR enums",
                 std::to_string(ir.enums.size()));
@@ -930,7 +963,7 @@ int main() {
   if (client_module != nullptr) {
     checker.Check(client_module->class_count == 3 &&
                       client_module->field_count == 4 &&
-                      client_module->static_field_count == 1 &&
+                      client_module->static_field_count == 0 &&
                       client_module->enum_count == 2 &&
                       client_module->rtti_class_count == 1,
                   "per-module counters");
@@ -938,7 +971,7 @@ int main() {
 
   checker.Check(
       ir.meta.schema_class_count == 3 && ir.meta.schema_field_count == 4 &&
-          ir.meta.schema_static_field_count == 1 &&
+          ir.meta.schema_static_field_count == 0 &&
           ir.meta.schema_enum_count == 2 &&
           ir.meta.schema_enumerator_count == 5 && ir.meta.rtti_class_count == 1,
       "IR meta counters");
@@ -958,12 +991,13 @@ int main() {
   checker.Check(Contains(pretty, "\"format_version\": 1"),
                 "IR format version serialized");
   checker.Check(Contains(pretty, "\"layout\": \"current\""),
-                "current class layout serialized");
-  checker.Check(Contains(pretty, "\"layout\": \"legacy\""),
-                "legacy class layout serialized");
+                "single verified class layout serialized");
   checker.Check(Contains(pretty, "\"MNetworkEnable\""),
                 "field metadata serialized");
-  checker.Check(Contains(pretty, "\"s_pInstance\""), "static field serialized");
+  checker.Check(Contains(pretty, "\"MClassMeta\""),
+                "class static metadata serialized");
+  checker.Check(Contains(pretty, "\"EFlagsMeta\""),
+                "enum static metadata serialized");
   checker.Check(Contains(pretty, "\"statics\""), "statics collection present");
   checker.Check(Contains(pretty, "\"ESampleFlags\""), "enum serialized");
   checker.Check(Contains(pretty, "\"rtti_classes\""),
@@ -977,7 +1011,7 @@ int main() {
   checker.Check(pretty_again == pretty, "second serialization is identical");
 
   checker.Check(Contains(pretty, "\"C_ServerOnly\"") == false,
-                "cross-module class is absent from the JSON");
+                "cross-project class is absent from the JSON");
 
   std::printf("\n%d check(s) passed, %d failed\n", checker.passed,
               checker.failed);

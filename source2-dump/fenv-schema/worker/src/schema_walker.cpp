@@ -1,95 +1,49 @@
 /**
  * fenv-schema worker — live SchemaSystem walker (implementation)
  *
- * Every engine pointer dereference goes through `seh_memory.hpp`. The
- * enumeration logic mirrors the proven dezlock-dump walker:
+ * Every engine pointer dereference goes through `seh_memory.hpp`. Offsets come
+ * from `schema_abi.hpp`, which mirrors `docs/ida_contracts/schema_abi_full.md`:
  *
- *   1. `CSchemaSystemTypeScope::CUtlTSHash` at +0x0560 for classes;
- *   2. a probed CUtlTSHash for enums after the class hash;
- *   3. per-class layout detection (legacy vs current SchemaClassInfoData_t).
+ *   1. `CSchemaSystemTypeScope::CUtlTSHash` at +0x560 for classes;
+ *   2. the enum `CUtlTSHash` at +0x1DD0 (same pool/bucket/node geometry);
+ *   3. one `SchemaClassInfoData_t` layout (+0x20 size, +0x24 field count,
+ *      +0x26 static-metadata count, +0x30 fields, +0x38 bases, +0x48 metadata).
  *
- * Deliberate differences from the reference:
- *   - output is `WalkClass`/`WalkEnum`, converted to the project IR by
- *     `ir_builder.cpp`;
- *   - no field-offset query helpers are needed for a full dump;
- *   - every rejection is logged, so a build where the probe contract moved is
- *     diagnosable instead of silently producing an empty dump.
+ * There is no second/legacy class layout (§4.4) and nothing is probed for: the
+ * bucket array is at hash+0x60 and the enum hash at scope+0x1DD0.
+ *
+ * Output is `WalkClass`/`WalkEnum`, converted to the project IR by
+ * `ir_builder.cpp`. Every rejection is logged so a build where the contract
+ * moved is diagnosable instead of silently producing an empty dump.
  */
 #include "schema_walker.hpp"
 
-#include <algorithm>
 #include <cctype>
-#include <cstring>
+#include <cstdint>
+#include <string>
 #include <unordered_set>
 #include <utility>
+#include <vector>
 
 #include "module_list.hpp"
+#include "schema_abi.hpp"
 #include "seh_memory.hpp"
 #include "worker_log.hpp"
 
 namespace fenv::worker {
 namespace {
 
-// ---------------------------------------------------------------------------
-// SchemaClassInfoData_t layout detection
-// ---------------------------------------------------------------------------
-//
-// The engine changed this struct between builds. `detect_class_layout` decides
-// per class which offsets apply:
-//   legacy   size 0x18, fields 0x28, statics 0x30, bases 0x38
-//   current  duplicate class-name pointer at 0x18, fields 0x30, bases 0x38,
-//            no static-field array
-struct ClassInfoLayout {
-  std::uintptr_t size_of;
-  std::uintptr_t field_count;
-  std::uintptr_t static_field_count;
-  std::uintptr_t metadata_count;
-  std::uintptr_t base_count;
-  std::uintptr_t fields;
-  std::uintptr_t static_fields;
-  std::uintptr_t bases;
-  std::uintptr_t metadata;
-};
+namespace abi = schema_abi;
 
-constexpr ClassInfoLayout kLegacyClassLayout = {
-    .size_of = 0x18,
-    .field_count = 0x1C,
-    .static_field_count = 0x1E,
-    .metadata_count = 0x22,
-    .base_count = 0x23,
-    .fields = 0x28,
-    .static_fields = 0x30,
-    .bases = 0x38,
-    .metadata = 0x48,
-};
-
-constexpr ClassInfoLayout kCurrentClassLayout = {
-    .size_of = 0x20,
-    .field_count = 0x24,
-    .static_field_count = 0,
-    .metadata_count = 0x26,
-    .base_count = 0x29,
-    .fields = 0x30,
-    .static_fields = 0,
-    .bases = 0x38,
-    .metadata = 0x48,
-};
-
-// A current-layout class stores a second copy of its name at +0x18. In the
-// legacy layout that offset holds m_nSizeOf/m_nFieldSize, which does not read
-// as a pointer to a matching string (an unreadable address turns into
-// "legacy" through SEH).
-ClassLayout DetectClassLayout(std::uintptr_t class_info,
-                              const std::string &class_name) {
-  std::uintptr_t alternate_name = 0;
-  char alternate[kMaxStringLength + 1] = {};
-  if (ReadPtr(class_info + 0x18, alternate_name) && alternate_name != 0 &&
-      ReadStringCopy(alternate_name, alternate, sizeof(alternate)) &&
-      class_name == alternate) {
-    return ClassLayout::Current;
-  }
-  return ClassLayout::Legacy;
-}
+// Safety limits applied to engine-supplied counts before iterating. The
+// verified field types are narrower (uint16 fields, uint8 bases); these bounds
+// only reject values that cannot be a real registration.
+constexpr std::int16_t kMaxFieldCount = 4096;
+constexpr std::int8_t kMaxBaseCount = 32;
+constexpr std::int16_t kMaxMetadataCount = 64;
+constexpr std::int16_t kMaxEnumeratorCount = 4096;
+constexpr int kMaxHashChainLength = 4096;
+constexpr std::int32_t kMaxHashElements = 1'000'000;
 
 // ---------------------------------------------------------------------------
 // SEH-isolated vtable calls
@@ -102,7 +56,7 @@ void *CallFindTypeScope(void *schema_system, const char *module) {
     auto **vtable = *reinterpret_cast<std::uintptr_t ***>(schema_system);
     auto fn =
         reinterpret_cast<void *(__fastcall *)(void *, const char *, void *)>(
-            vtable[kSchemaSystemFindTypeScopeSlot]);
+            vtable[abi::kSchemaSystemFindTypeScopeSlot]);
     result = fn(schema_system, module, nullptr);
   } __except (EXCEPTION_EXECUTE_HANDLER) {
     result = nullptr;
@@ -117,7 +71,7 @@ void *CallFindDeclaredClass(void *type_scope, const char *class_name) {
     auto **vtable = *reinterpret_cast<std::uintptr_t ***>(type_scope);
     auto fn =
         reinterpret_cast<void(__fastcall *)(void *, void **, const char *)>(
-            vtable[kTypeScopeFindDeclaredClassSlot]);
+            vtable[abi::kTypeScopeFindDeclaredClassSlot]);
     fn(type_scope, &result, class_name);
   } __except (EXCEPTION_EXECUTE_HANDLER) {
     result = nullptr;
@@ -125,14 +79,14 @@ void *CallFindDeclaredClass(void *type_scope, const char *class_name) {
   return result;
 }
 
-// CSchemaType::vtable[3] — GetSizes
+// CSchemaType::vtable[3] — GetSizes (contract §8.2)
 int CallSchemaTypeSize(void *schema_type) {
   int size = 0;
   __try {
     auto **vtable = *reinterpret_cast<std::uintptr_t ***>(schema_type);
     auto fn =
         reinterpret_cast<bool(__fastcall *)(void *, int *, std::uint8_t *)>(
-            vtable[kSchemaTypeGetSizesSlot]);
+            vtable[abi::kSchemaTypeGetSizesSlot]);
     std::uint8_t unknown = 0;
     fn(schema_type, &size, &unknown);
   } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -151,8 +105,8 @@ bool ValidateClassInfo(std::uintptr_t candidate) {
   __try {
     if (candidate < kMinValidAddress)
       return false;
-    const std::uintptr_t name_ptr =
-        *reinterpret_cast<const std::uintptr_t *>(candidate + 0x08);
+    const std::uintptr_t name_ptr = *reinterpret_cast<const std::uintptr_t *>(
+        candidate + abi::kClassInfoNameOffset);
     if (name_ptr < kMinValidAddress)
       return false;
     const char *name = reinterpret_cast<const char *>(name_ptr);
@@ -178,8 +132,8 @@ bool ValidateEnumInfo(std::uintptr_t candidate) {
   __try {
     if (candidate < kMinValidAddress)
       return false;
-    const std::uintptr_t name_ptr =
-        *reinterpret_cast<const std::uintptr_t *>(candidate + 0x08);
+    const std::uintptr_t name_ptr = *reinterpret_cast<const std::uintptr_t *>(
+        candidate + abi::kEnumInfoNameOffset);
     if (name_ptr < kMinValidAddress)
       return false;
     const char *name = reinterpret_cast<const char *>(name_ptr);
@@ -201,70 +155,27 @@ bool ValidateEnumInfo(std::uintptr_t candidate) {
 }
 
 // ---------------------------------------------------------------------------
-// CUtlTSHash V2 traversal
+// CUtlTSHash traversal (contract §7)
 // ---------------------------------------------------------------------------
 //
-//   +0x00  CUtlMemoryPoolBase
-//     +0x0C  m_BlocksAllocated (int32)
-//     +0x10  m_PeakAlloc (int32)
-//     +0x20  m_FreeBlocks.m_Head.Next (ptr)
-//   +0x60  HashBucket_t[256] (0x18 each)
-//     +0x08  m_pFirst
-//     +0x10  m_pFirstUncommitted
-//   HashFixedData_t: +0x00 key, +0x08 next, +0x10 data
+//   +0x00  CUtlMemoryPoolBase; element count at +0x0C
+//   +0x60  HashBucket[256] (0x18 each): lock, m_pFirst, m_pLast
+//   node (0x18): +0x00 hash, +0x08 m_pNext, +0x10 value
+//
+// Insertion links each new node in front of the previous tail, so a bucket
+// chain runs last -> next -> ... -> first.
 std::uintptr_t ReadHashNodeData(std::uintptr_t node) {
   std::uintptr_t data = 0;
-  if (!ReadPtr(node + kHashFrameDataOffset, data))
+  if (!ReadPtr(node + abi::kHashNodeValueOffset, data))
     return 0;
   return data;
 }
 
 std::uintptr_t ReadHashNodeNext(std::uintptr_t node) {
   std::uintptr_t next = 0;
-  if (!ReadPtr(node + kHashFrameNextOffset, next))
+  if (!ReadPtr(node + abi::kHashNodeNextOffset, next))
     return 0;
   return next;
-}
-
-bool ProbeBucketAt(std::uintptr_t bucket, bool (*validator)(std::uintptr_t)) {
-  __try {
-    std::uintptr_t node =
-        *reinterpret_cast<const std::uintptr_t *>(bucket + 0x10);
-    if (node < kMinValidAddress) {
-      node = *reinterpret_cast<const std::uintptr_t *>(bucket + 0x08);
-      if (node < kMinValidAddress)
-        return false;
-    }
-    const std::uintptr_t data =
-        *reinterpret_cast<const std::uintptr_t *>(node + 0x10);
-    return data >= kMinValidAddress && validator(data);
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
-}
-
-std::uintptr_t FindBucketBase(std::uintptr_t hash_base,
-                              bool (*validator)(std::uintptr_t),
-                              const char *label) {
-  // The pool header size varies between builds; probe the known candidates and
-  // require several bucket hits so a coincidental pointer cannot win.
-  static constexpr int kPoolSizes[] = {0x60, 0x28, 0x30, 0x38, 0x40, 0x48,
-                                       0x50, 0x58, 0x68, 0x70, 0x78, 0x80,
-                                       0x88, 0x90, 0x98, 0xA0};
-  for (const int pool_size : kPoolSizes) {
-    const std::uintptr_t candidate = hash_base + pool_size;
-    int hits = 0;
-    for (int bucket = 0; bucket < kHashBucketCount; ++bucket) {
-      if (ProbeBucketAt(candidate + bucket * kHashBucketStride, validator)) {
-        if (++hits >= 3) {
-          LogLine("%s: bucket base at hash+0x%X (pool_size=0x%X)", label,
-                  pool_size, pool_size);
-          return candidate;
-        }
-      }
-    }
-  }
-  return 0;
 }
 
 std::vector<std::uintptr_t>
@@ -273,91 +184,59 @@ CollectHashEntries(std::uintptr_t hash_base, bool (*validator)(std::uintptr_t),
   std::vector<std::uintptr_t> results;
   std::unordered_set<std::uintptr_t> seen;
 
-  std::int32_t blocks_allocated = 0;
-  std::int32_t peak_alloc = 0;
-  ReadI32(hash_base + 0x0C, blocks_allocated);
-  ReadI32(hash_base + 0x10, peak_alloc);
-  LogLine("%s: blocks_allocated=%d peak_alloc=%d", label, blocks_allocated,
-          peak_alloc);
-
-  if (blocks_allocated <= 0 && peak_alloc <= 0) {
+  std::int32_t element_count = 0;
+  if (!ReadI32(hash_base + abi::kHashElementCountOffset, element_count)) {
+    LogLine("%s: element count at hash+0x%X is unreadable", label,
+            static_cast<unsigned>(abi::kHashElementCountOffset));
+    return results;
+  }
+  if (element_count <= 0) {
     LogLine("%s: empty hash table", label);
     return results;
   }
+  if (element_count <= kMaxHashElements)
+    results.reserve(static_cast<std::size_t>(element_count));
 
-  // Phase 1: committed bucket chains.
-  const std::uintptr_t buckets = FindBucketBase(hash_base, validator, label);
-  int bucket_entries = 0;
-  if (buckets != 0) {
-    for (int bucket = 0; bucket < kHashBucketCount; ++bucket) {
-      const std::uintptr_t bucket_address =
-          buckets + bucket * kHashBucketStride;
-      for (const std::uintptr_t chain_offset : {0x10, 0x08}) {
-        std::uintptr_t node = 0;
-        if (!ReadPtr(bucket_address + chain_offset, node))
-          continue;
-
-        int chain_length = 0;
-        while (node >= kMinValidAddress && chain_length < 4096) {
-          ++chain_length;
-          const std::uintptr_t data = ReadHashNodeData(node);
-          if (data >= kMinValidAddress && validator(data)) {
-            if (seen.insert(data).second) {
-              results.push_back(data);
-              ++bucket_entries;
-            }
-          }
-          node = ReadHashNodeNext(node);
-        }
-        if (chain_length > 0)
-          break;
-      }
-    }
-  }
-  LogLine("%s: phase 1 (buckets) found %d entries", label, bucket_entries);
-
-  // Phase 2: free-list chain. V1 keeps the head at +0x18, V2 at +0x20.
-  int free_entries = 0;
-  for (const std::uintptr_t free_offset : {0x18, 0x20, 0x28}) {
+  const std::uintptr_t buckets = hash_base + abi::kHashBucketsOffset;
+  for (std::uintptr_t index = 0; index < abi::kHashBucketCount; ++index) {
+    const std::uintptr_t bucket = buckets + index * abi::kHashBucketStride;
     std::uintptr_t node = 0;
-    if (!ReadPtr(hash_base + free_offset, node))
+    if (!ReadPtr(bucket + abi::kHashBucketLastOffset, node) ||
+        node < kMinValidAddress) {
       continue;
-    if (node < kMinValidAddress)
-      continue;
+    }
+    std::uintptr_t first = 0;
+    if (!ReadPtr(bucket + abi::kHashBucketFirstOffset, first))
+      first = 0;
 
-    std::uintptr_t first_data = 0;
-    if (!ReadPtr(node + 0x10, first_data))
-      continue;
-    if (first_data < kMinValidAddress || !validator(first_data))
-      continue;
-
-    LogLine("%s: free-list head at pool+0x%X", label, free_offset);
     int chain_length = 0;
-    while (node >= kMinValidAddress && chain_length < 100000) {
+    while (node >= kMinValidAddress && chain_length < kMaxHashChainLength) {
       ++chain_length;
-      std::uintptr_t data = 0;
-      if (ReadPtr(node + 0x10, data) && data >= kMinValidAddress &&
-          validator(data)) {
-        if (seen.insert(data).second) {
+      const std::uintptr_t data = ReadHashNodeData(node);
+      if (data >= kMinValidAddress && validator(data)) {
+        if (seen.insert(data).second)
           results.push_back(data);
-          ++free_entries;
-        }
       }
-      std::uintptr_t next = 0;
-      if (!ReadPtr(node + 0x00, next))
+      if (node == first)
         break;
+      const std::uintptr_t next = ReadHashNodeNext(node);
       if (next == node)
         break;
       node = next;
     }
-    break; // first plausible free-list head wins
+    if (chain_length >= kMaxHashChainLength) {
+      LogLine("%s: bucket %u chain truncated at %d nodes", label,
+              static_cast<unsigned>(index), chain_length);
+    }
   }
 
-  if (free_entries > 0)
-    LogLine("%s: phase 2 (free list) found %d additional entries", label,
-            free_entries);
-  LogLine("%s: total %d unique entries", label,
-          static_cast<int>(results.size()));
+  if (element_count > 0 &&
+      static_cast<std::int32_t>(results.size()) != element_count) {
+    LogLine("%s: collected %d of %d pool elements", label,
+            static_cast<int>(results.size()), element_count);
+  } else {
+    LogLine("%s: %d entries", label, static_cast<int>(results.size()));
+  }
   return results;
 }
 
@@ -392,7 +271,7 @@ bool EqualsIgnoreCase(const std::string &left, const char *right) {
 // Copies an engine-owned name into `out`. The characters are read inside the
 // SEH guard (`ReadStringCopy`), so no std::string is ever built from a raw
 // pointer that may be unterminated or straddle an unmapped page. Rejects empty
-// and non-printable strings, matching the previous ReadString callers.
+// and non-printable strings.
 bool ReadNameCopy(std::uintptr_t address, std::string &out) {
   char buffer[kMaxStringLength + 1] = {};
   if (!ReadStringCopy(address, buffer, sizeof(buffer)))
@@ -401,37 +280,44 @@ bool ReadNameCopy(std::uintptr_t address, std::string &out) {
   return true;
 }
 
-// Reads the module name a schema record claims. Returns false when the field is
-// missing (treated as "belongs to this module" by the caller).
-bool ReadRecordModule(std::uintptr_t record, std::string &out) {
-  std::uintptr_t module_ptr = 0;
-  if (!ReadPtr(record + 0x10, module_ptr) || module_ptr < kMinValidAddress)
+// Reads the project string a schema record was registered for (+0x10 in both
+// records, contract §4/§5). Returns false when the field is missing (treated as
+// "belongs to this module" by the caller).
+bool ReadRecordProject(std::uintptr_t record, std::string &out) {
+  std::uintptr_t project_ptr = 0;
+  if (!ReadPtr(record + abi::kClassInfoProjectOffset, project_ptr) ||
+      project_ptr < kMinValidAddress)
     return false;
-  return ReadNameCopy(module_ptr, out);
+  return ReadNameCopy(project_ptr, out);
 }
 
-bool RecordBelongsToModule(std::uintptr_t record, const char *module_name,
-                           const std::string &module_stem) {
-  std::string record_module;
-  if (!ReadRecordModule(record, record_module))
+bool RecordBelongsToProject(std::uintptr_t record, const char *module_name,
+                            const std::string &module_stem) {
+  std::string record_project;
+  if (!ReadRecordProject(record, record_project))
     return true; // unreadable: do not throw away a class we can resolve
-  if (EqualsIgnoreCase(record_module, module_name))
+  if (EqualsIgnoreCase(record_project, module_name))
     return true;
-  if (!module_stem.empty() && EqualsIgnoreCase(record_module, module_stem))
+  if (!module_stem.empty() && EqualsIgnoreCase(record_project, module_stem))
     return true;
   return false;
 }
 
 void AppendMetadata(std::uintptr_t metadata_ptr, std::int16_t count,
                     std::vector<std::string> &out) {
-  if (metadata_ptr < kMinValidAddress || count <= 0 || count >= 64)
+  if (metadata_ptr < kMinValidAddress || count <= 0 ||
+      count >= kMaxMetadataCount) {
     return;
+  }
   out.reserve(out.size() + static_cast<std::size_t>(count));
   for (std::int16_t index = 0; index < count; ++index) {
-    const std::uintptr_t entry = metadata_ptr + index * kMetadataEntryStride;
+    const std::uintptr_t entry =
+        metadata_ptr + index * abi::kMetadataEntryStride;
     std::uintptr_t name_ptr = 0;
-    if (!ReadPtr(entry, name_ptr) || name_ptr < kMinValidAddress)
+    if (!ReadPtr(entry + abi::kMetadataEntryNameOffset, name_ptr) ||
+        name_ptr < kMinValidAddress) {
       continue;
+    }
     std::string name;
     if (!ReadNameCopy(name_ptr, name))
       continue;
@@ -440,18 +326,19 @@ void AppendMetadata(std::uintptr_t metadata_ptr, std::int16_t count,
 }
 
 void AppendFields(std::uintptr_t fields_ptr, std::int16_t count,
-                  bool static_fields, std::vector<WalkField> &out) {
-  if (fields_ptr < kMinValidAddress || count <= 0 || count >= 4096)
+                  std::vector<WalkField> &out) {
+  if (fields_ptr < kMinValidAddress || count <= 0 || count > kMaxFieldCount)
     return;
   out.reserve(out.size() + static_cast<std::size_t>(count));
 
   for (std::int16_t index = 0; index < count; ++index) {
-    const std::uintptr_t field_address = fields_ptr + index * kClassFieldStride;
+    const std::uintptr_t field_address =
+        fields_ptr + index * abi::kClassFieldStride;
 
     WalkField field;
 
     std::uintptr_t name_ptr = 0;
-    if (!ReadPtr(field_address + 0x00, name_ptr) ||
+    if (!ReadPtr(field_address + abi::kClassFieldNameOffset, name_ptr) ||
         name_ptr < kMinValidAddress) {
       continue;
     }
@@ -459,33 +346,26 @@ void AppendFields(std::uintptr_t fields_ptr, std::int16_t count,
       continue;
 
     std::uintptr_t type_ptr = 0;
-    if (ReadPtr(field_address + 0x08, type_ptr) &&
+    if (ReadPtr(field_address + abi::kClassFieldTypeOffset, type_ptr) &&
         type_ptr >= kMinValidAddress) {
       std::uintptr_t type_name_ptr = 0;
-      if (ReadPtr(type_ptr + 0x08, type_name_ptr) &&
+      if (ReadPtr(type_ptr + abi::kSchemaTypeNameOffset, type_name_ptr) &&
           type_name_ptr >= kMinValidAddress) {
         ReadNameCopy(type_name_ptr, field.type);
       }
       field.size = CallSchemaTypeSize(reinterpret_cast<void *>(type_ptr));
     }
 
-    if (static_fields) {
-      // +0x10 is m_pInstance, a process-specific global address, not an
-      // offset. It is deliberately dropped. Its metadata block overlaps the
-      // pointer's upper half, so it is not read (same decision as the
-      // reference walker).
-      field.offset = 0;
-    } else {
-      std::int32_t offset = 0;
-      ReadI32(field_address + 0x10, offset);
-      field.offset = offset;
+    std::int32_t offset = 0;
+    ReadI32(field_address + abi::kClassFieldOffsetOffset, offset);
+    field.offset = offset;
 
-      std::int16_t metadata_count = 0;
-      std::uintptr_t metadata_ptr = 0;
-      ReadI16(field_address + 0x14, metadata_count);
-      ReadPtr(field_address + 0x18, metadata_ptr);
-      AppendMetadata(metadata_ptr, metadata_count, field.metadata);
-    }
+    std::int16_t metadata_count = 0;
+    std::uintptr_t metadata_ptr = 0;
+    ReadI16(field_address + abi::kClassFieldMetadataCountOffset,
+            metadata_count);
+    ReadPtr(field_address + abi::kClassFieldMetadataOffset, metadata_ptr);
+    AppendMetadata(metadata_ptr, metadata_count, field.metadata);
 
     out.push_back(std::move(field));
   }
@@ -551,48 +431,48 @@ bool SchemaWalker::ResolveClass(void *class_info, const char *module_name,
   const std::uintptr_t ci = reinterpret_cast<std::uintptr_t>(class_info);
 
   std::uintptr_t name_ptr = 0;
-  if (!ReadPtr(ci + 0x08, name_ptr) || name_ptr < kMinValidAddress)
+  if (!ReadPtr(ci + abi::kClassInfoNameOffset, name_ptr) ||
+      name_ptr < kMinValidAddress) {
     return false;
+  }
 
   out = WalkClass{};
   if (!ReadNameCopy(name_ptr, out.name))
     return false;
   out.module = module_name;
-
-  const ClassLayout layout = DetectClassLayout(ci, out.name);
-  out.layout = layout;
-  const ClassInfoLayout &offsets =
-      layout == ClassLayout::Current ? kCurrentClassLayout : kLegacyClassLayout;
+  // One verified layout (§4.4): no duplicate-name probe, no legacy table.
+  out.layout = ClassLayout::Current;
 
   std::int32_t size = 0;
-  ReadI32(ci + offsets.size_of, size);
+  ReadI32(ci + abi::kClassInfoSizeOffset, size);
   out.size = size;
 
   std::int16_t field_count = 0;
   std::uintptr_t fields_ptr = 0;
-  ReadI16(ci + offsets.field_count, field_count);
-  ReadPtr(ci + offsets.fields, fields_ptr);
-  AppendFields(fields_ptr, field_count, /*static_fields=*/false, out.fields);
+  ReadI16(ci + abi::kClassInfoFieldCountOffset, field_count);
+  ReadPtr(ci + abi::kClassInfoFieldsOffset, fields_ptr);
+  AppendFields(fields_ptr, field_count, out.fields);
 
   std::int8_t base_count = 0;
   std::uintptr_t bases_ptr = 0;
-  ReadI8(ci + offsets.base_count, base_count);
-  ReadPtr(ci + offsets.bases, bases_ptr);
-  if (bases_ptr >= kMinValidAddress && base_count > 0 && base_count < 32) {
+  ReadI8(ci + abi::kClassInfoBaseClassCountOffset, base_count);
+  ReadPtr(ci + abi::kClassInfoBaseClassesOffset, bases_ptr);
+  if (bases_ptr >= kMinValidAddress && base_count > 0 &&
+      base_count <= kMaxBaseCount) {
     out.bases.reserve(static_cast<std::size_t>(base_count));
     for (std::int8_t index = 0; index < base_count; ++index) {
-      const std::uintptr_t entry = bases_ptr + index * kBaseClassStride;
+      const std::uintptr_t entry = bases_ptr + index * abi::kBaseClassStride;
 
       std::int32_t base_offset = 0;
-      ReadI32(entry + 0x00, base_offset);
+      ReadI32(entry + abi::kBaseClassOffsetOffset, base_offset);
 
       std::uintptr_t base_class = 0;
-      ReadPtr(entry + 0x08, base_class);
+      ReadPtr(entry + abi::kBaseClassInfoOffset, base_class);
       if (base_class < kMinValidAddress)
         continue;
 
       std::uintptr_t base_name_ptr = 0;
-      if (!ReadPtr(base_class + 0x08, base_name_ptr) ||
+      if (!ReadPtr(base_class + abi::kClassInfoNameOffset, base_name_ptr) ||
           base_name_ptr < kMinValidAddress) {
         continue;
       }
@@ -603,19 +483,10 @@ bool SchemaWalker::ResolveClass(void *class_info, const char *module_name,
     }
   }
 
-  if (offsets.static_fields != 0) {
-    std::int16_t static_count = 0;
-    std::uintptr_t static_fields_ptr = 0;
-    ReadI16(ci + offsets.static_field_count, static_count);
-    ReadPtr(ci + offsets.static_fields, static_fields_ptr);
-    AppendFields(static_fields_ptr, static_count, /*static_fields=*/true,
-                 out.static_fields);
-  }
-
   std::int16_t class_metadata_count = 0;
   std::uintptr_t class_metadata_ptr = 0;
-  ReadI16(ci + offsets.metadata_count, class_metadata_count);
-  ReadPtr(ci + offsets.metadata, class_metadata_ptr);
+  ReadI16(ci + abi::kClassInfoStaticMetadataCountOffset, class_metadata_count);
+  ReadPtr(ci + abi::kClassInfoStaticMetadataOffset, class_metadata_ptr);
   AppendMetadata(class_metadata_ptr, class_metadata_count, out.metadata);
 
   return true;
@@ -629,8 +500,10 @@ bool SchemaWalker::ResolveEnum(void *enum_info, const char *module_name,
   const std::uintptr_t ei = reinterpret_cast<std::uintptr_t>(enum_info);
 
   std::uintptr_t name_ptr = 0;
-  if (!ReadPtr(ei + 0x08, name_ptr) || name_ptr < kMinValidAddress)
+  if (!ReadPtr(ei + abi::kEnumInfoNameOffset, name_ptr) ||
+      name_ptr < kMinValidAddress) {
     return false;
+  }
 
   out = WalkEnum{};
   if (!ReadNameCopy(name_ptr, out.name))
@@ -638,40 +511,47 @@ bool SchemaWalker::ResolveEnum(void *enum_info, const char *module_name,
   out.module = module_name;
 
   std::int8_t size = 0;
-  ReadI8(ei + 0x18, size);
+  ReadI8(ei + abi::kEnumInfoByteSizeOffset, size);
   out.size = size;
 
   std::int16_t enumerator_count = 0;
   std::uintptr_t enumerators_ptr = 0;
-  ReadI16(ei + 0x1C, enumerator_count);
-  ReadPtr(ei + 0x20, enumerators_ptr);
+  ReadI16(ei + abi::kEnumInfoEnumeratorCountOffset, enumerator_count);
+  ReadPtr(ei + abi::kEnumInfoEnumeratorsOffset, enumerators_ptr);
 
   if (enumerators_ptr >= kMinValidAddress && enumerator_count > 0 &&
-      enumerator_count < 4096) {
+      enumerator_count <= kMaxEnumeratorCount) {
     out.values.reserve(static_cast<std::size_t>(enumerator_count));
     for (std::int16_t index = 0; index < enumerator_count; ++index) {
-      const std::uintptr_t entry = enumerators_ptr + index * kEnumeratorStride;
+      const std::uintptr_t entry =
+          enumerators_ptr + index * abi::kEnumeratorStride;
 
       std::uintptr_t value_name_ptr = 0;
-      if (!ReadPtr(entry + 0x00, value_name_ptr) ||
+      if (!ReadPtr(entry + abi::kEnumeratorNameOffset, value_name_ptr) ||
           value_name_ptr < kMinValidAddress) {
         continue;
       }
       EnumValueIR value;
       if (!ReadNameCopy(value_name_ptr, value.name))
         continue;
-      if (!ReadI64(entry + 0x08, value.value))
+      if (!ReadI64(entry + abi::kEnumeratorValueOffset, value.value))
         continue;
       out.values.push_back(std::move(value));
     }
   }
+
+  std::int16_t metadata_count = 0;
+  std::uintptr_t metadata_ptr = 0;
+  ReadI16(ei + abi::kEnumInfoStaticMetadataCountOffset, metadata_count);
+  ReadPtr(ei + abi::kEnumInfoStaticMetadataOffset, metadata_ptr);
+  AppendMetadata(metadata_ptr, metadata_count, out.metadata);
 
   return true;
 }
 
 bool SchemaWalker::EnumerateClasses(void *type_scope, const char *module_name) {
   const std::uintptr_t scope = reinterpret_cast<std::uintptr_t>(type_scope);
-  const std::uintptr_t class_hash = scope + kTypeScopeClassHashOffset;
+  const std::uintptr_t class_hash = scope + abi::kTypeScopeClassHashOffset;
   const std::string stem = ModuleStem(module_name);
 
   const std::string label = std::string(module_name) + " classes";
@@ -679,10 +559,10 @@ bool SchemaWalker::EnumerateClasses(void *type_scope, const char *module_name) {
       CollectHashEntries(class_hash, ValidateClassInfo, label.c_str());
 
   int classes_found = 0;
-  int skipped_cross_module = 0;
+  int skipped_cross_project = 0;
   for (const std::uintptr_t class_info : entries) {
-    if (!RecordBelongsToModule(class_info, module_name, stem)) {
-      ++skipped_cross_module;
+    if (!RecordBelongsToProject(class_info, module_name, stem)) {
+      ++skipped_cross_project;
       continue;
     }
     WalkClass resolved;
@@ -696,13 +576,13 @@ bool SchemaWalker::EnumerateClasses(void *type_scope, const char *module_name) {
     }
   }
 
-  if (skipped_cross_module > 0) {
-    LogLine("%s: skipped %d cross-module entries", module_name,
-            skipped_cross_module);
+  if (skipped_cross_project > 0) {
+    LogLine("%s: skipped %d cross-project entries", module_name,
+            skipped_cross_project);
   }
 
   // Phase 2: base classes referenced from a class but absent from the hash.
-  // They may be server-side classes, so the same module check applies.
+  // They may be server-side classes, so the same project check applies.
   int discovered = 0;
   bool found_new = true;
   while (found_new) {
@@ -724,7 +604,7 @@ bool SchemaWalker::EnumerateClasses(void *type_scope, const char *module_name) {
     for (const auto &[class_info, base_name] : pending) {
       if (HasClass(module_name, base_name))
         continue;
-      if (!RecordBelongsToModule(class_info, module_name, stem))
+      if (!RecordBelongsToProject(class_info, module_name, stem))
         continue;
 
       WalkClass resolved;
@@ -750,85 +630,34 @@ bool SchemaWalker::EnumerateClasses(void *type_scope, const char *module_name) {
 
 bool SchemaWalker::EnumerateEnums(void *type_scope, const char *module_name) {
   const std::uintptr_t scope = reinterpret_cast<std::uintptr_t>(type_scope);
-
-  // The class CUtlTSHash spans 0x0560..0x1DE0 (pool + 256 buckets). The enum
-  // hash lives after it on V2 builds; the legacy V1 offset is kept as a
-  // fallback. The list matches the proven walker.
-  static constexpr int kEnumOffsets[] = {
-      0x1DD0, 0x1DD8, 0x1DE0, 0x1DE8, 0x1DF0, 0x1DF8, 0x1E00, 0x1E08,
-      0x1E10, 0x1E18, 0x1E20, 0x1E28, 0x1E30, 0x1E38, 0x1E40, 0x1E48,
-      0x1E50, 0x0BE8, 0x0BF0, 0x0BF8, 0x0C00, 0x0C08, 0x0C10,
-  };
-
+  const std::uintptr_t enum_hash = scope + abi::kTypeScopeEnumHashOffset;
   const std::string label = std::string(module_name) + " enums";
 
-  const auto harvest = [&](const std::vector<std::uintptr_t> &entries) {
-    int enums_found = 0;
-    for (const std::uintptr_t enum_info : entries) {
-      WalkEnum resolved;
-      if (!ResolveEnum(reinterpret_cast<void *>(enum_info), module_name,
-                       resolved)) {
-        continue;
-      }
-      const std::string name = resolved.name;
-      const bool known = enum_index_.find(std::string(module_name) +
-                                          "::" + name) != enum_index_.end();
-      InsertEnum(module_name, std::move(resolved));
-      if (!known)
-        ++enums_found;
+  const std::vector<std::uintptr_t> entries =
+      CollectHashEntries(enum_hash, ValidateEnumInfo, label.c_str());
+  if (entries.empty()) {
+    LogLine("%s: no enum bindings at scope+0x%X", module_name,
+            static_cast<unsigned>(abi::kTypeScopeEnumHashOffset));
+    return false;
+  }
+
+  int enums_found = 0;
+  for (const std::uintptr_t enum_info : entries) {
+    WalkEnum resolved;
+    if (!ResolveEnum(reinterpret_cast<void *>(enum_info), module_name,
+                     resolved)) {
+      continue;
     }
-    return enums_found;
-  };
-
-  for (const int candidate : kEnumOffsets) {
-    const std::uintptr_t hash_base = scope + candidate;
-
-    std::int32_t blocks_allocated = 0;
-    std::int32_t peak_alloc = 0;
-    if (!ReadI32(hash_base + 0x0C, blocks_allocated))
-      continue;
-    if (!ReadI32(hash_base + 0x10, peak_alloc))
-      continue;
-    if (blocks_allocated < 0 || blocks_allocated > 100000)
-      continue;
-    if (peak_alloc <= 0 || peak_alloc > 100000)
-      continue;
-
-    const std::vector<std::uintptr_t> entries =
-        CollectHashEntries(hash_base, ValidateEnumInfo, label.c_str());
-    if (entries.empty())
-      continue;
-
-    LogLine("%s: enum CUtlTSHash at scope+0x%X", module_name,
-            static_cast<unsigned>(candidate));
-    const int enums_found = harvest(entries);
-    LogLine("%s: %d enums resolved", module_name, enums_found);
-    return enums_found > 0;
+    const std::string name = resolved.name;
+    const bool known = enum_index_.find(std::string(module_name) +
+                                        "::" + name) != enum_index_.end();
+    InsertEnum(module_name, std::move(resolved));
+    if (!known)
+      ++enums_found;
   }
 
-  // Broader scan for builds that moved the enum hash further out.
-  for (int offset = 0x1D00; offset <= 0x2800; offset += 8) {
-    const std::uintptr_t hash_base = scope + offset;
-
-    std::int32_t blocks_allocated = 0;
-    if (!ReadI32(hash_base + 0x0C, blocks_allocated))
-      continue;
-    if (blocks_allocated <= 0 || blocks_allocated > 100000)
-      continue;
-    if (FindBucketBase(hash_base, ValidateEnumInfo, label.c_str()) == 0)
-      continue;
-
-    const std::vector<std::uintptr_t> entries =
-        CollectHashEntries(hash_base, ValidateEnumInfo, label.c_str());
-    LogLine("%s: enum CUtlTSHash discovered at scope+0x%X", module_name,
-            static_cast<unsigned>(offset));
-    const int enums_found = harvest(entries);
-    LogLine("%s: %d enums resolved", module_name, enums_found);
-    return enums_found > 0;
-  }
-
-  LogLine("%s: enum CUtlTSHash not found", module_name);
-  return false;
+  LogLine("%s: %d enums resolved", module_name, enums_found);
+  return enums_found > 0;
 }
 
 bool SchemaWalker::WalkScope(void *type_scope, const char *module_name) {
@@ -862,7 +691,7 @@ int SchemaWalker::WalkAllModules() {
     const std::uintptr_t scope_address =
         reinterpret_cast<std::uintptr_t>(scope);
     std::string scope_name;
-    if (!ReadNameCopy(scope_address + kTypeScopeNameOffset, scope_name))
+    if (!ReadNameCopy(scope_address + abi::kTypeScopeNameOffset, scope_name))
       continue;
     if (!EqualsIgnoreCase(module.name, scope_name))
       continue;

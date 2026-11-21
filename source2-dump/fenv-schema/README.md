@@ -72,9 +72,9 @@ if it contains `schemasystem.dll`.
 | `modules` | both | name, export name, arch, machine, PE timestamp, `SizeOfImage`, checksum, file size, counters |
 | `exports` | offline probe | module, name, absolute ordinal, RVA, forwarder target |
 | `interfaces` | offline probe | interface-like names discovered in exports and embedded strings |
-| `classes` | live worker | module, name, size, detected class layout, schema bases, metadata |
+| `classes` | live worker | module, name, size, verified layout label, schema bases, metadata |
 | `fields` | live worker | declaring class, name, type, offset, size, metadata |
-| `statics` | live worker | class-level static member name/type/size/metadata (no process address) |
+| `statics` | live worker | always empty: the verified class record has no static-field array |
 | `enums` | live worker | module, name, byte width, enumerators |
 | `rtti_classes` | live worker | MSVC x64 parent/chain, module-relative vtable RVA, slot count |
 | `netprops` | future collector | always empty; flattened serializers live in `networksystem` |
@@ -106,17 +106,17 @@ The worker at runtime:
 
 1. resolves `CreateInterface("SchemaSystem_001")` from `schemasystem.dll`
    (`InstallSchemaBindings` is registration, never enumeration);
-2. walks every loaded module's type scope through `CSchemaSystem::vtable[13]`
-   and the `CUtlTSHash` at scope `+0x0560`;
-3. probes the enum hash after the class hash, resolving each class with
-   `CSchemaSystemTypeScope::vtable[2]` and field widths with
-   `CSchemaType::vtable[3]`;
-4. detects the per-class `SchemaClassInfoData_t` layout (legacy vs current);
-5. scans MSVC x64 RTTI for parent chains and vtable RVAs;
-6. writes `%TEMP%\fenv-ir.json` plus a `%TEMP%\fenv-schema-done` marker and
+2. walks every loaded module's type scope through `CSchemaSystem::vtable[13]`,
+   the class `CUtlTSHash` at scope `+0x0560` and the enum `CUtlTSHash` at
+   `+0x1DD0` (verified geometry, no probing);
+3. resolves every class with the single verified `SchemaClassInfoData_t`
+   layout (`+0x20` size, `+0x24` field count, `+0x30` fields, `+0x38` bases,
+   `+0x48` static metadata) and field widths with `CSchemaType::vtable[3]`;
+4. scans MSVC x64 RTTI for parent chains and vtable RVAs;
+5. writes `%TEMP%\fenv-ir.json` plus a `%TEMP%\fenv-schema-done` marker and
    unloads.
 
-See `worker/README.md` for the probed offsets and what remains unverified.
+See `worker/README.md` for the verified offsets and what remains unverified.
 
 ## `dump`: live IR collection
 
