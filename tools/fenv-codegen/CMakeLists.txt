@@ -36,6 +36,12 @@ add_executable(fenv-codegen
     src/ir_load.cpp
     src/normalize.cpp
     src/emit_manifest.cpp
+    src/schema_tables.cpp
+    src/schema_parity.cpp
+    src/emit_schema_fields.cpp
+    src/emit_schema_arrays.cpp
+    src/emit_schema_blobs.cpp
+    src/emit_schema_strings.cpp
     src/json_io.cpp
     src/kv.cpp
     src/text_io.cpp
