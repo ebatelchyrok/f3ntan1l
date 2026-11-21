@@ -124,7 +124,7 @@ loading `[this+8]`.
 
 ### 2.2 `CLuaVM` vtable slots (verified subset)
 
-| Slot | Address | Proven behaviour |
+| Slot | Address | Observed behaviour (pseudocode, or string evidence where marked) |
 |---|---|---|
 | 0 | `0x180014410` | destructor thunk |
 | 1 | `0x18000DCB0` | **Init**: builds the Lua state and installs the type-marshalling helpers. Its string set is the variant type vocabulary (`CDesc`, `EDesc`, `FDesc`, `DebuggerBreak`, `Int64`, `QAngle`) |
@@ -486,8 +486,8 @@ custom-game event capture should be decodable as KV (**I**).
 
 | Interface | Provider | Consumer evidence |
 |---|---|---|
-| `VFileSystem017` | engine filesystem module (`CreateInterface("VFileSystem017")`) | vscript `0x180144E88` (V1); server manifest string `0x181CC2192` (V2) |
-| `Localize_001` | `localize.dll` (module ships `git`-tracked `localize.dll.i64` in this workspace) | client name table `0x18522FBF8`; `"Failed to initialize a localization instance!"` `0x184A77998` (V2) |
+| `VFileSystem017` | engine filesystem module (`CreateInterface("VFileSystem017")`) | vscript `0x180144E88` (V1); server literal `0x183E31A68` (xref `0x181CC2192`) (V2) |
+| `Localize_001` | `localize.dll` | client literal `0x18522FBF8`; server literal `0x1843FB7C8`; `"Failed to initialize a localization instance!"` `0x184A77998` (V2) |
 | `ResourceSystem013`, `ResourceManifestRegistry001`, `ResourceCompilerSystem001`, `ResourceHandleUtils001` | engine | listed in `vscript.dll` module metadata (`0x18010E360`..), V1 |
 
 `vscript.dll` exports a resource-manifest hook used by the engine:
@@ -503,7 +503,6 @@ custom-game event capture should be decodable as KV (**I**).
 | `panorama/localization` (dir) | — | `0x184B89848` |
 | `panorama/localization/addon_%language%.txt` | — | `0x184945CC8` |
 | `resource/localization/chat_%language%.txt` | — | `0x184B8C748` |
-| `scripts/custom.gameevents` | `0x183CED1A8` | — |
 
 Console surface (client, V2): `dota_check_localization` (`0x184939808`, "Look over unit and
 ability data to verify that all the expected localization strings are present"),
@@ -541,7 +540,7 @@ pointer array at **`0x184C28C58`**:
 | 6 | `0x184C28C88` | `scripts/npc/npc_popular_items.txt` (`0x183CEC1E0`) |
 | — | `0x184C28C90` | terminator `0` |
 
-Auxiliary files merged by the same function (V2 strings, `0x183CECD..` region):
+Auxiliary files merged by the same function (V2 strings in `0x183CECD00..0x183CED200`):
 
 ```
 scripts/npc/npc_heroes_custom.txt        npc_units_custom.txt
@@ -557,14 +556,14 @@ scripts/survey_questions.txt             scripts/bot_scripts_dedicated_server.tx
 scripts/npc/                                  (addon root)
 ```
 
-KV **root keys** used by the loader (V2, `0x183CECE B8..`):
+KV **root keys** used by the loader (V2, literals at `0x183CECEB8..0x183CECF18`):
 
 ```
 DOTAHeroes      DOTAUnits        DOTAAbilitiesAndItems   DOTAAbilityIds
 DOTANeutralItems  DOTAAbilities   "GAME"                  HeroID / Enabled / CustomHeroList
 ```
 
-`"Failed to load. pName='%s', bIncrementVersion=%s, list: "` (`0x183CECD A0`) and
+`"Failed to load. pName='%s', bIncrementVersion=%s, list: "` (`0x183CECDA0`) and
 `"[%s](%s)CDOTAGameManager::SetupGameKeyValues took %f msecs"` (`0x183CECFE0`) are the
 loader's error/timing output -- useful to confirm the hook fired.
 
@@ -573,8 +572,9 @@ loader's error/timing output -- useful to confirm the hook fired.
 ### 6.2 Exact schema: `CMsgGameData*` protobufs (V2, field names read from the descriptors)
 
 Both `server.dll` and `client.dll` carry the *complete* gameplay-data protobuf schema. This
-is the cleanest machine-readable model of "heroes / abilities / items / talents / facets",
-and it is what the client-side `C_DOTAGameManagerProxy` (vtable `0x184944E58`) consumes.
+is the cleanest machine-readable model of "heroes / abilities / items / talents / facets".
+The client-side game-manager mirror `C_DOTAGameManagerProxy` (vtable `0x184944E58`) is the
+obvious consumer, but the exact linkage is **I** (see probe 8.3).
 
 ```
 CMsgGameDataHeroes            { repeated CMsgGameDataHero heroes }
@@ -656,8 +656,9 @@ yields every field name.
    `scripts/npc/{npc_heroes,npc_units,npc_abilities,npc_ability_ids,items,neutral_items}.txt`
    and `resource/{core,game,mod}.gameevents`, `resource/localization/*_english.txt`.
    These are KeyValues text; root keys are listed in 6.1. Talents appear as
-   `special_bonus_*` ability entries referenced from each hero's talent list; facets appear
-   as per-hero facet blocks plus `facets_loc` tokens. Deterministic, versioned, no process
+   `special_bonus_*` ability entries referenced from each hero's talent list (I, supported by
+   the `special_bonus_facet` and `AbilityTalentStart` literals); facets appear as per-hero
+   facet blocks plus `facets_loc` tokens (I). Deterministic, versioned, no process
    needed. Downside: base-game VPKs are rebuilt per patch and `npc_heroes.txt` is large
    (tens of MB of text).
 2. **Runtime KV hook (most faithful).** Breakpoint/hook `0x181902B10`
@@ -672,9 +673,10 @@ yields every field name.
    tokens resolved to ids, and it is already the shape a host would consume.
    Transport is **U** -- see probe 8.3.
 5. **Enumerate the Lua API surface.** Hook `IScriptVM::RegisterFunction` (slot 24,
-   `vscript.dll!0x180011F70`) and dump `binding->m_pszScriptName`, `m_bIsMethod`,
-   `m_nArgCount`, `m_ArgTypes[]`, `m_pScriptClassDesc`. That gives the complete, exact
-   `dota.*`/`GameRules.*`/class-method surface plus arities at runtime.
+   `vscript.dll!0x180011F70`) and dump `binding->m_pszScriptName` (+0x00), the method flag
+   (`*(uint32*)(binding+0x48) & 1`), `m_nArgCount` (+0x1A), `m_ArgTypes[]` (+0x1B),
+   `m_bHasReturnValue` (+0x18) and `m_pScriptClassDesc` (+0x30). That gives the complete,
+   exact `dota.*`/`GameRules.*`/class-method surface plus arities at runtime.
 
 ---
 
@@ -730,9 +732,9 @@ Expected: same pointer, `err == 0`, 64+ slots.
 ```
 1. Locate the trampoline: search .text for the unique string sequence
    "No function binding found!" -> its only xref is the trampoline.
-2. Disassemble: expect `lua_touserdata(L,-3)` then byte loads at +0x18, +0x19, +0x1A,
-   qword loads at +0x30, +0x38, +0x40, +0x48, and a byte-array walk starting at +0x1B
-   bounded by +0x1A (<= 16).
+2. Disassemble: expect `lua_touserdata(L,-1003)` then byte loads at +0x18 (has-return),
+   +0x19 (optional count), +0x1A (arg count), qword loads at +0x30, +0x38, +0x40, +0x48,
+   and a byte-array walk starting at +0x1B bounded by +0x1A (<= 16).
 3. Verify RegisterFunction (slot 24) pushes the trampoline with exactly 1 upvalue
    (`lua_pushcclosure(L, trampoline, 1)`).
 4. Only then use the documented offsets.
@@ -774,11 +776,12 @@ address in this document was produced or cross-checked by that pipeline.
 Hook IScriptVM slot 24 (vtable + 0xC0) in the vscript.dll module:
    on entry: rcx = IScriptVM*, rdx = ScriptFunctionBinding_t*
    record: *(char**)(rdx+0x00)   -> name
-           *(uint8*)(rdx+0x18)   -> is method
+           *(uint8*)(rdx+0x18)   -> has return value
+           *(int8*)(rdx+0x19)    -> optional arg count (bit 0x80 = ignore)
            *(int8*)(rdx+0x1A)    -> arg count
            bytes at rdx+0x1B[0..argcount-1] -> arg type codes
            *(void**)(rdx+0x38)   -> native impl (RVA -> owning module)
-           *(uint64*)(rdx+0x48) & 1 -> method flag
+           *(uint32*)(rdx+0x48) & 1 -> is-method flag
 Then correlate impl RVAs with the owning module (vscript vs server vs client) to split
 engine API from Dota API. Repeat for slot 25 (class registration) to get class -> methods.
 ```
@@ -816,3 +819,8 @@ Expected: several thousand bindings, organised into classes whose names match th
   reopen. All big-module claims come from the byte-exact pipeline in 8.4.
 * Artifacts: `docs/ida_contracts/interfaces.md` (module/interface registry) is the
   companion document for the `CreateInterface` machinery used in section 1.
+* The V2 pipeline scripts live in the session temp dir
+  (`%TEMP%\opencode\`: `pe_scan.py`, `rtti.py`, `binlib.py`, `fdump.py`). They are
+  throwaway; re-create from the five bullets in 8.4 if the temp dir is gone.
+* No project source or binary was modified. The only files written are this document and
+  the IDA scratch databases (`*.i64`) that IDA itself creates next to the DLLs.
