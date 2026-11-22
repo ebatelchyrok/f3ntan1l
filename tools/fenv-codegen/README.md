@@ -12,7 +12,7 @@ offset and never invents a C++ type.
 
 ```powershell
 just fenv-codegen-build        # CMake -> tools/fenv-codegen/build/bin/Release
-just fenv-codegen-self-test    # 168 checks, golden bytes + determinism
+just fenv-codegen-self-test    # 206 checks, golden bytes + determinism
 ```
 
 `--self-test` adds one more check when a schema dump with `_all-modules.json`
@@ -57,6 +57,63 @@ cmake --build tools/fenv-codegen/build --config Release --parallel
 The target is compiled with `/W4 /permissive- /utf-8 /EHsc- /GR-`, the static
 CRT, and no exception/RTTI use in project code. `nlohmann/json` is the vendored
 `source2-dump/dezlock-dump/vendor/json.hpp`, built with `JSON_NOEXCEPTION`.
+
+The tool is built **Release only**: `CMakeLists.txt` pins
+`CMAKE_CONFIGURATION_TYPES` (multi-config generators) / `CMAKE_BUILD_TYPE`
+(single-config) to `Release`, so no Debug or RelWithDebInfo tree is ever
+produced. `just fenv-codegen-self-test` and CI expect
+`build/bin/Release/fenv-codegen.exe`.
+
+### Fast path (Ninja preset)
+
+```powershell
+pwsh -NoLogo -NoProfile -File tools/fenv-codegen/build-ninja.ps1
+```
+
+`build-ninja.ps1` bootstraps the MSVC x64 environment (`vcvars64.bat`, located
+through `VCINSTALLDIR` or `vswhere`), then configures and builds the
+`ninja-msvc` preset in `CMakePresets.json` (`-G Ninja`, Release,
+`build-ninja/bin/fenv-codegen.exe`). `/MP` is dropped for Ninja because Ninja
+already parallelizes at the build-system level; the Visual Studio generator
+keeps it.
+
+`sccache` is an explicit, environment-gated compiler launcher: the preset sets
+`CMAKE_CXX_COMPILER_LAUNCHER=$env{FENV_CODEGEN_SCCACHE}`, which is empty unless
+you set it. `FENV_CODEGEN_SCCACHE=1` resolves `sccache` from `PATH`, or set the
+variable to a full path. A broken or unconfigured cache therefore cannot break
+`just fenv-codegen-build`.
+
+### Translation units
+
+`main.cpp` is the dispatch table only. The work is split by domain so editing
+one family's emitter or checks no longer recompiles one ~28 s TU:
+
+| TU | Contents |
+| --- | --- |
+| `main.cpp` | `main`, action switch |
+| `cli.cpp` / `cli.hpp` | argument parsing, usage text, exit codes, `Cli` |
+| `pipeline.cpp` / `pipeline.hpp` | IR -> normalize pipeline, summary/log helpers, `sdk/include` guard |
+| `discovery.cpp` / `discovery.hpp` | dump / fenv-IR / wire-blob directory discovery |
+| `commands.cpp` / `commands.hpp` / `emit_commands.hpp` | `--emit` family router and command declarations |
+| `selftest_runner.cpp` / `selftest_support.cpp` / `selftest.hpp` | self-test driver, shared `TestState`, golden fixture, helper predicates |
+| `selftest_core.cpp` | hash/canonical-type/JSON-writer contracts, golden manifest, normalize, degraded sources, `--emit-manifest` + `--check-drift` |
+| `selftest_schema.cpp` | `--emit schema-*` and schema registries/parity |
+| `selftest_events.cpp` | `--emit events|event-payloads|loc` and their parity |
+| `selftest_domain.cpp` | `--emit domain-ids|recipes|talents|facets|items|abilities|buffs|heroes|units-buildings` |
+| `selftest_gamedb.cpp` | `--emit game-database` (Lua value reader + emitter) |
+| `selftest_specials.cpp` | `--emit ability-specials|special-kinds` |
+| `selftest_map.cpp` | `--emit map` |
+| `selftest_ir.cpp` | fenv DumpIR / offline PE probe IR / numeric hardening |
+| `selftest_engine.cpp` | `--emit engine-interfaces` |
+| `selftest_netprops.cpp` | `--emit netprops` (serializer rows + wire-ID half) |
+| `selftest_wire.cpp` | wire message-ID parsing self-test |
+| `selftest_hud.cpp` | `--emit hud` |
+
+The split is behaviour-preserving by contract: the self-test groups run in the
+original block order (`selftest_runner.cpp`), the check count and PASS/FAIL
+stream are unchanged (206 checks), and the emitted artifacts stay byte-identical
+(the golden manifest compare inside `--self-test` and the byte-stability checks
+in every family enforce it).
 
 ## CLI
 

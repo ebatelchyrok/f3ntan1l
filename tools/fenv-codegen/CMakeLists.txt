@@ -13,6 +13,21 @@ project(fenv-codegen VERSION 0.4.0 LANGUAGES CXX)
 # or:
 #   cmake -S tools/fenv-codegen -B tools/fenv-codegen/build -G "Visual Studio 17 2022" -A x64
 #   cmake --build tools/fenv-codegen/build --config Release --parallel
+#
+# Fast path (Ninja + MSVC; sccache is an opt-in compiler launcher):
+#   pwsh -NoLogo -NoProfile -File tools/fenv-codegen/build-ninja.ps1
+# which configures/builds the `ninja-msvc` preset from CMakePresets.json.
+
+# Release only. This is a host-side developer/CI binary, never a shipped
+# library, so Debug/RelWithDebInfo trees would only duplicate a large build
+# directory. The justfile and CI paths also assume .../bin/Release/<exe>.
+if(CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_CONFIGURATION_TYPES "Release" CACHE STRING
+        "fenv-codegen is built Release only" FORCE)
+else()
+    set(CMAKE_BUILD_TYPE "Release" CACHE STRING
+        "fenv-codegen is built Release only" FORCE)
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -31,7 +46,28 @@ else()
 endif()
 
 add_executable(fenv-codegen
+    # Entry point + shared contracts (CLI, pipeline, discovery, emit routing).
     src/main.cpp
+    src/cli.cpp
+    src/pipeline.cpp
+    src/discovery.cpp
+    src/commands.cpp
+    # Self-test driver + shared self-test helpers.
+    src/selftest_runner.cpp
+    src/selftest_support.cpp
+    # One TU per domain: its emit command and its self-test group(s).
+    src/selftest_core.cpp
+    src/selftest_schema.cpp
+    src/selftest_events.cpp
+    src/selftest_domain.cpp
+    src/selftest_gamedb.cpp
+    src/selftest_specials.cpp
+    src/selftest_map.cpp
+    src/selftest_ir.cpp
+    src/selftest_engine.cpp
+    src/selftest_netprops.cpp
+    src/selftest_wire.cpp
+    src/selftest_hud.cpp
     src/ir.cpp
     src/ir_load.cpp
     src/normalize.cpp
@@ -84,7 +120,14 @@ target_include_directories(fenv-codegen PRIVATE
 )
 
 if(MSVC)
-    target_compile_options(fenv-codegen PRIVATE /W4 /permissive- /utf-8 /EHsc- /GR- /MP)
+    # Ninja already parallelizes at the build-system level; /MP would only add
+    # per-TU worker processes on top of it.
+    set(FENV_CODEGEN_MP "")
+    if(NOT CMAKE_GENERATOR MATCHES "Ninja")
+        set(FENV_CODEGEN_MP /MP)
+    endif()
+    target_compile_options(fenv-codegen PRIVATE
+        /W4 /permissive- /utf-8 /EHsc- /GR- ${FENV_CODEGEN_MP})
     target_compile_definitions(fenv-codegen PRIVATE
         UNICODE
         _UNICODE
@@ -96,9 +139,10 @@ if(MSVC)
         JSON_NOEXCEPTION
         JSON_USE_IMPLICIT_CONVERSIONS=0
     )
-    # Static CRT keeps the tool a single self-contained binary.
-    set_property(TARGET fenv-codegen PROPERTY
-        MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    # Static CRT keeps the tool a single self-contained binary. Release only
+    # (see the configuration restriction above).
+    set_property(TARGET fenv-codegen PROPERTY MSVC_RUNTIME_LIBRARY
+        "MultiThreaded")
 
     # Vendored headers are not part of this project's warning policy.
     target_include_directories(fenv-codegen SYSTEM PRIVATE
