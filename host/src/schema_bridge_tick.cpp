@@ -102,6 +102,9 @@ void SchemaBridge::Shutdown() {
     g_Runtime.tracking_projectiles.clear();
     g_Runtime.linear_projectiles.clear();
     g_Runtime.attacks.clear();
+    // M3: reset handle_id generations with the stores so no stale identity
+    // state leaks across host sessions (game_time restarts at 0).
+    g_Runtime.projectile_track = {};
     g_Runtime.economies.clear();
     g_Runtime.player_identity.clear();
     g_Runtime.team_stats.clear();
@@ -227,6 +230,17 @@ void SchemaBridge::BeginTick(uint32_t tick_count, float frame_dt) {
 
       ev_tracking_projs.swap(g_Mock.pending_tracking_events);
       ev_attacks.swap(g_Mock.pending_attack_events);
+      // M3 read-poll hardening: the per-tick vectors are the poll-vs-event
+      // reconciliation point. Bound them to engine capacity (1024) so an
+      // unbounded mock/test feed can never widen the serve-side window.
+      // Keep newest: latest state wins at reconciliation.
+      constexpr size_t kM3Cap = host::ProjectileTrackState::kStoreCap;
+      if (ev_tracking_projs.size() > kM3Cap) {
+        ev_tracking_projs.erase(
+            ev_tracking_projs.begin(),
+            ev_tracking_projs.begin() +
+                static_cast<ptrdiff_t>(ev_tracking_projs.size() - kM3Cap));
+      }
     } else {
       g_Runtime.all_heroes.clear();
       g_Runtime.all_creeps.clear();

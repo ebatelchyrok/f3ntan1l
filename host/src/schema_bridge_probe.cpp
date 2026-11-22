@@ -1488,8 +1488,124 @@ void SyncRuntimeFromMockLocked() {
   g_Runtime.econ_diag.team_entities =
       static_cast<uint32_t>(g_Runtime.team_stats.size());
 
+  // M3: the mock projectile feed lands in the same serve-side store the poll
+  // getters read, so stamp generations/TTL here (single choke point for all
+  // mock mutations). Truncation keeps the store within engine capacity.
+  NoteProjectilesSeenLocked(g_Runtime.game_time);
+
   std::lock_guard<std::mutex> ilock(g_Ind.mtx);
   RebuildSoACacheLocked();
+}
+
+// M3 projectile read-poll hardening (host serve side only; no ABI change).
+// Entity handles/entindexes recycle and combatlog names never establish
+// identity, so each live handle_id carries a monotonic generation plus a
+// last-seen timestamp in g_Runtime.projectile_track:
+// - presence in the serve-side store counts as live observation: brand-new
+//   ids adopt a fresh monotonic generation, asserted ids refresh last_seen;
+// - a handle_id seen with a different source/target fingerprint is a
+//   recycled engine id and bumps generation instead of aliasing the old
+//   projectile;
+// - track records for ids no longer asserted expire past kTtlSec, so a
+//   later reuse adopts a fresh generation (stale handles never alias);
+// - stores are truncated to kStoreCap (engine MAX_PROJECTILES = 1024).
+// Caller must hold g_Runtime.mtx. Uses only host-internal std containers.
+void NoteProjectilesSeenLocked(float now_game_time) {
+  constexpr size_t kCap = ProjectileTrackState::kStoreCap;
+  constexpr float kTtl = ProjectileTrackState::kTtlSec;
+  auto &track = g_Runtime.projectile_track;
+
+  const auto fingerprint_tracking =
+      [](const dota::TrackingProjectileAbi &p) noexcept -> uint64_t {
+    // FNV-1a over the identity triple; positions/speed are state, not id.
+    uint64_t h = 1469598103934665603ULL;
+    const uint64_t parts[3] = {p.source.raw, p.target.raw, p.ability.raw};
+    for (uint64_t w : parts) {
+      for (int b = 0; b < 8; ++b) {
+        h ^= static_cast<uint64_t>(static_cast<unsigned char>(w >> (b * 8)));
+        h *= 1099511628211ULL;
+      }
+    }
+    return h ^ static_cast<uint64_t>(p.handle_id);
+  };
+  const auto fingerprint_linear =
+      [](const dota::LinearProjectileEventAbi &p) noexcept -> uint64_t {
+    uint64_t h = 1469598103934665603ULL;
+    const uint64_t parts[2] = {p.source.raw, p.ability.raw};
+    for (uint64_t w : parts) {
+      for (int b = 0; b < 8; ++b) {
+        h ^= static_cast<uint64_t>(static_cast<unsigned char>(w >> (b * 8)));
+        h *= 1099511628211ULL;
+      }
+    }
+    return h ^ static_cast<uint64_t>(p.handle_id);
+  };
+
+  // Presence counts as observation: brand-new ids (or ids whose records
+  // expired out of the maps) adopt a fresh monotonic generation stamped at
+  // first sight; a known id with a different fingerprint is a recycled
+  // engine id and bumps generation. last_seen refreshes for every asserted
+  // id; ids absent from the stores age out below. A later reuse re-adopts
+  // with a fresh generation (never aliases the old projectile).
+  auto note = [&](uint32_t id, uint64_t fp) {
+    auto fit = track.fingerprint_by_handle.find(id);
+    if (fit == track.fingerprint_by_handle.end()) {
+      track.generation_by_handle[id] = track.generation_seq++;
+      track.fingerprint_by_handle[id] = fp;
+    } else if (fit->second != fp) {
+      // Same handle_id, different identity: engine recycled the id.
+      track.generation_by_handle[id] = track.generation_seq++;
+      fit->second = fp;
+    }
+    track.last_seen_by_handle[id] = now_game_time;
+  };
+
+  for (const auto &p : g_Runtime.tracking_projectiles)
+    note(p.handle_id, fingerprint_tracking(p));
+  for (const auto &p : g_Runtime.linear_projectiles)
+    note(p.handle_id, fingerprint_linear(p));
+
+  // Expire: erase track records for ids no longer asserted once they age
+  // past TTL (grace window covers single-tick fill gaps). The serve-side
+  // stores themselves are source truth (mock-controlled or filler-rebuilt)
+  // and are only truncated, never TTL-dropped, so long-lived polls such as
+  // the 10-minute M3 harness keep observing asserted entries.
+  {
+    std::unordered_set<uint32_t> live_ids;
+    live_ids.reserve(g_Runtime.tracking_projectiles.size() +
+                     g_Runtime.linear_projectiles.size());
+    for (const auto &p : g_Runtime.tracking_projectiles)
+      live_ids.insert(p.handle_id);
+    for (const auto &p : g_Runtime.linear_projectiles)
+      live_ids.insert(p.handle_id);
+    for (auto it = track.last_seen_by_handle.begin();
+         it != track.last_seen_by_handle.end();) {
+      const bool asserted = live_ids.find(it->first) != live_ids.end();
+      const bool expired = (now_game_time - it->second) > kTtl;
+      if (!asserted && expired) {
+        track.generation_by_handle.erase(it->first);
+        track.fingerprint_by_handle.erase(it->first);
+        it = track.last_seen_by_handle.erase(it);
+      } else {
+        ++it;
+      }
+    }
+  }
+
+  // Truncate over-cap stores (keep newest; engine drops on full).
+  if (g_Runtime.tracking_projectiles.size() > kCap) {
+    const size_t drop = g_Runtime.tracking_projectiles.size() - kCap;
+    g_Runtime.tracking_projectiles.erase(
+        g_Runtime.tracking_projectiles.begin(),
+        g_Runtime.tracking_projectiles.begin() +
+            static_cast<ptrdiff_t>(drop));
+  }
+  if (g_Runtime.linear_projectiles.size() > kCap) {
+    const size_t drop = g_Runtime.linear_projectiles.size() - kCap;
+    g_Runtime.linear_projectiles.erase(
+        g_Runtime.linear_projectiles.begin(),
+        g_Runtime.linear_projectiles.begin() + static_cast<ptrdiff_t>(drop));
+  }
 }
 
 // ==================== DEFAULT DOMAIN SERVICE IMPLEMENTATIONS

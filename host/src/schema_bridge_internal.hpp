@@ -153,6 +153,11 @@ struct RuntimeState {
   std::vector<dota::TrackingProjectileAbi> tracking_projectiles;
   std::vector<dota::LinearProjectileEventAbi> linear_projectiles;
   std::vector<dota::AttackEventAbi> attacks;
+  // M3 read-poll hardening: TTL + generation counters for handle_id
+  // recycling (entity handles/entindexes recycle; combatlog names never
+  // identity). Served through Projectiles_GetTracking/GetLinear only;
+  // never part of the ABI (no DOTA_SDK_API_TABLE growth).
+  ProjectileTrackState projectile_track;
   std::vector<dota::PlayerEconomyAbi> economies;
   // Per-tick identity cache rebuilt by ScanLiveEntityChunksLocked from
   // CBasePlayerController (name hash / SteamID64 / HLTV) and
@@ -758,6 +763,11 @@ dota::Handle AllocLiveBuffHandleLocked(dota::Handle parent, int32_t serial, dota
 CachedUnitBundle *GetOrBuildUnitBundle(dota::Handle h); // L2574
 dota::Handle AllocateMockHandle() noexcept; // L2765
 void SyncRuntimeFromMockLocked(); // L2781
+// M3 read-poll hardening: stamp generations + last-seen for the live
+// projectile stores, expire entries past TTL, recycle-bump reused
+// handle_ids, and truncate stores to ProjectileTrackState::kStoreCap.
+// Caller must hold g_Runtime.mtx. Defined in schema_bridge_probe.cpp.
+void NoteProjectilesSeenLocked(float now_game_time); // M3 poll guard
 void DefaultOrderCastNoTarget(dota::Handle issuer, dota::Handle action, int32_t priority); // L2987
 void DefaultOrderCastTarget(dota::Handle issuer, dota::Handle action, dota::Handle target, int32_t priority); // L2996
 void DefaultOrderCastPosition(dota::Handle issuer, dota::Handle action, dota::Vec3 pos, int32_t priority); // L3006
@@ -1747,9 +1757,10 @@ bool ConVar_SetVarInt(dota::Hash32 name_hash, int32_t value); // host/src/detail
 bool ConVar_SetVarString(dota::Hash32 name_hash, std::string_view value); // host/src/detail/world_economy_trace.inl:867
 bool Panorama_IsPanelVisible(dota::Hash32 panel_hash); // host/src/detail/world_economy_trace.inl:878
 dota::Rect Panorama_GetPanelRect(dota::Hash32 panel_hash); // host/src/detail/world_economy_trace.inl:889
-float Trace_GroundHeight(dota::Vec2 xy); // host/src/detail/world_economy_trace.inl:906
-bool Trace_HasLineOfSight(dota::Vec3 from, dota::Vec3 to, bool ignore_trees); // host/src/detail/world_economy_trace.inl:931
-dota::RayCastResultAbi Trace_RayCastWorld(dota::Vec3 start, dota::Vec3 end, float max_dist); // host/src/detail/world_economy_trace.inl:957
+float Trace_GroundHeight(dota::Vec2 xy); // host/src/detail/world_economy_trace.inl:952
+bool Trace_IsGroundHeightFailure(float z) noexcept; // host/src/detail/world_economy_trace.inl:948
+bool Trace_HasLineOfSight(dota::Vec3 from, dota::Vec3 to, bool ignore_trees); // host/src/detail/world_economy_trace.inl:977
+dota::RayCastResultAbi Trace_RayCastWorld(dota::Vec3 start, dota::Vec3 end, float max_dist); // host/src/detail/world_economy_trace.inl:1003
 size_t Trackers_GetParticles(dota::TrackedParticleAbi* out_buf, size_t max_count); // host/src/detail/umbrella_phase3.inl:66
 bool Trackers_GetParticleByIndex(int32_t particle_index, dota::TrackedParticleAbi* out_info); // host/src/detail/umbrella_phase3.inl:80
 float Trackers_GetRecentDamage(dota::Handle target, float window_sec, dota::Handle attacker_filter); // host/src/detail/umbrella_phase3.inl:89

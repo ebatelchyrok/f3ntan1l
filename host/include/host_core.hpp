@@ -60,6 +60,25 @@ struct MockInputState {
   std::unordered_map<uint32_t, bool> pressed_this_tick;
 };
 
+// M3 projectile read-poll hardening (host-internal only; never ABI, never
+// sdk/include). Entity handles/entindexes recycle and combatlog names never
+// establish identity, so each live handle_id carries a monotonic generation
+// plus a last-seen timestamp: stale entries expire by TTL and a recycled
+// handle_id (same id, different source/target fingerprint) bumps generation
+// instead of aliasing the previous projectile. Capacity mirrors the engine
+// C_DOTA_ProjectileManager MAX_PROJECTILES array (1024).
+struct ProjectileTrackState {
+  static constexpr size_t kStoreCap = 1024;
+  static constexpr float kTtlSec = 30.0f;
+  // handle_id -> monotonic generation (recycling guard).
+  std::unordered_map<uint32_t, uint64_t> generation_by_handle;
+  // handle_id -> last game_time the id was observed live.
+  std::unordered_map<uint32_t, float> last_seen_by_handle;
+  // handle_id -> source/target identity fingerprint (recycle detector).
+  std::unordered_map<uint32_t, uint64_t> fingerprint_by_handle;
+  uint64_t generation_seq = 1;
+};
+
 struct MockWorldState {
   std::mutex mtx;
   bool enabled = false;

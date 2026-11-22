@@ -67,7 +67,18 @@
 namespace host_impl {
 
 float World_GroundZ(dota::Vec3 pos) {
-  return Trace_GroundHeight({pos.x, pos.y});
+  // M3 sentinel hardening (actuation plan section 4 item 5): the stub
+  // Trace_GroundHeight returns kTraceGroundHeightFailureZ when no sample
+  // exists near xy. That value means "no terrain data", never valid ground:
+  // fall back to the caller's own z instead of silently adopting the stub
+  // default. The failure return stays caller-visible through
+  // Trace_IsGroundHeightFailure; World_GroundZ is the legacy Vec3 path that
+  // must not invent terrain. (U1/U7: replaced by the DotaMapUtils001 slot-15
+  // call once its global slot and prototype resolve.)
+  const float z = Trace_GroundHeight({pos.x, pos.y});
+  if (Trace_IsGroundHeightFailure(z))
+    return pos.z;
+  return z;
 }
 
 bool World_HasLineOfSight(dota::Vec3 from, dota::Vec3 to) {

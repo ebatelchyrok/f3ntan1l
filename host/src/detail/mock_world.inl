@@ -471,6 +471,24 @@ void MockAddTrackingProjectile(const dota::TrackingProjectileAbi *info) {
   g_Mock.enabled = true;
   g_Mock.tracking_projectiles.push_back(*info);
   g_Mock.pending_tracking_events.push_back(*info);
+  // M3: mirror the engine "list is full" bound at the injector so the mock
+  // feed can never widen the serve-side poll window past MAX_PROJECTILES.
+  // Keep newest; oldest entries drop first.
+  constexpr size_t kM3Cap = host::ProjectileTrackState::kStoreCap;
+  if (g_Mock.tracking_projectiles.size() > kM3Cap) {
+    g_Mock.tracking_projectiles.erase(
+        g_Mock.tracking_projectiles.begin(),
+        g_Mock.tracking_projectiles.begin() +
+            static_cast<ptrdiff_t>(g_Mock.tracking_projectiles.size() -
+                                   kM3Cap));
+  }
+  if (g_Mock.pending_tracking_events.size() > kM3Cap) {
+    g_Mock.pending_tracking_events.erase(
+        g_Mock.pending_tracking_events.begin(),
+        g_Mock.pending_tracking_events.begin() +
+            static_cast<ptrdiff_t>(g_Mock.pending_tracking_events.size() -
+                                   kM3Cap));
+  }
   SyncRuntimeFromMockLocked();
 }
 

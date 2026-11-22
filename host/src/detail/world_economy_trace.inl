@@ -16,6 +16,41 @@ size_t CopyVecOut(const std::vector<T> &src, T *out_buf,
   return n;
 }
 
+// M3 projectile read-poll hardening: every poll read goes through the
+// existing SEH guard (host::SafeCopyBytesSEH, same pattern as
+// schema_bridge_probe.cpp:71-111). Each ABI struct is copied atomically:
+// any fault fails the whole read closed (returns 0, empty result), never a
+// partially-copied struct. The hard cap mirrors the engine
+// C_DOTA_ProjectileManager MAX_PROJECTILES array (1024); over-cap stores
+// are truncated, never served. Named constexpr only (AGENTS.md: host .inl
+// numeric caps are fine as named constexpr).
+//
+// M3 checklist item 1: the live manager identity gate must live in HOST
+// only (never a literal in sdk/include; SDK sees only ABI structs). Per the
+// actuation plan (docs/dota_internals/actuation_paths.md section 1.3) the
+// owner is the GameSystem singleton reached through the UserMsg create chain,
+// and the live filler is still UNRESOLVED (U-poll). The current serve path
+// below reads only the mock/runtime store (no live manager dereference), so
+// it stays gated by TTL/cap/SEH. When the live filler lands, its manager
+// gate must resolve the vtable shape via PE-pattern + SEH probe (no baked
+// VA), fail closed on unreadable memory, and add zero ABI surface.
+
+template <typename T>
+size_t CopyVecOutCappedSEH(const std::vector<T> &src, T *out_buf,
+                           size_t max_count, size_t hard_cap) noexcept {
+  if (!out_buf || max_count == 0)
+    return 0;
+  size_t n = (std::min)(max_count, src.size());
+  if (n > hard_cap)
+    n = hard_cap;
+  for (size_t i = 0; i < n; ++i) {
+    if (!host::SafeCopyBytesSEH(reinterpret_cast<uintptr_t>(&src[i]),
+                                &out_buf[i], sizeof(T)))
+      return 0;
+  }
+  return n;
+}
+
 } // namespace
 
 size_t World_GetCreeps(dota::Handle *out_buf, size_t max_count) {
@@ -374,13 +409,21 @@ float Courier_GetRespawnTime(dota::Handle courier) {
 size_t Projectiles_GetTracking(dota::TrackingProjectileAbi *out_buf,
                                size_t max_count) {
   std::lock_guard<std::recursive_mutex> lock(host::g_Runtime.mtx);
-  return CopyVecOut(host::g_Runtime.tracking_projectiles, out_buf, max_count);
+  // M3 reconciliation point: expire stale/recycled handle_ids before serving.
+  host::NoteProjectilesSeenLocked(host::g_Runtime.game_time);
+  return CopyVecOutCappedSEH(host::g_Runtime.tracking_projectiles, out_buf,
+                             max_count,
+                             host::ProjectileTrackState::kStoreCap);
 }
 
 size_t Projectiles_GetLinear(dota::LinearProjectileEventAbi *out_buf,
                              size_t max_count) {
   std::lock_guard<std::recursive_mutex> lock(host::g_Runtime.mtx);
-  return CopyVecOut(host::g_Runtime.linear_projectiles, out_buf, max_count);
+  // M3 reconciliation point: expire stale/recycled handle_ids before serving.
+  host::NoteProjectilesSeenLocked(host::g_Runtime.game_time);
+  return CopyVecOutCappedSEH(host::g_Runtime.linear_projectiles, out_buf,
+                             max_count,
+                             host::ProjectileTrackState::kStoreCap);
 }
 
 size_t Attacks_GetActive(dota::AttackEventAbi *out_buf, size_t max_count) {
@@ -903,10 +946,24 @@ dota::Rect Panorama_GetPanelRect(dota::Hash32 panel_hash) {
   return {};
 }
 
+// M3 ground-height failure sentinel (actuation plan section 4 item 5;
+// U1/U7 unresolved: no DotaMapUtils001 slot-15 call yet).
+// Trace_GroundHeight stays a nearest-entity-Z stub until the true MapUtils
+// global/table slot and exact slot-15 prototype resolve. This constant is
+// returned when no sample exists near xy. It means "no terrain data", NOT
+// terrain at 128.0f: never cache it as ground, never feed it to pathing or
+// aim as valid height. Live MapUtils failure is -MaxCoord; the stub mirrors
+// failure with this named default so callers keep one explicit branch.
+constexpr float kTraceGroundHeightFailureZ = 128.0f;
+
+bool Trace_IsGroundHeightFailure(float z) noexcept {
+  return z == kTraceGroundHeightFailureZ;
+}
+
 float Trace_GroundHeight(dota::Vec2 xy) {
   std::lock_guard<std::recursive_mutex> lock(host::g_Runtime.mtx);
   float best_d2 = 1e18f;
-  float best_z = 128.0f;
+  float best_z = kTraceGroundHeightFailureZ;
   bool found = false;
 
   auto consider = [&](dota::Vec3 p) {
@@ -995,8 +1052,11 @@ dota::RayCastResultAbi Trace_RayCastWorld(dota::Vec3 start, dota::Vec3 end,
     }
   }
 
+  // Sentinel means "no terrain data" (see kTraceGroundHeightFailureZ):
+  // skip the branch instead of inventing a ground hit at the stub default.
   float gz = Trace_GroundHeight({eff_end.x, eff_end.y});
-  if (start.z > gz && eff_end.z <= gz && (start.z - eff_end.z) > 1e-3f) {
+  if (!Trace_IsGroundHeightFailure(gz) && start.z > gz &&
+      eff_end.z <= gz && (start.z - eff_end.z) > 1e-3f) {
     float tfrac =
         (std::clamp)((start.z - gz) / (start.z - eff_end.z), 0.0f, 1.0f);
     if (tfrac < best_t) {
