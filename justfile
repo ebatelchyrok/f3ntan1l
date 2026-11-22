@@ -471,3 +471,15 @@ clean:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     if (Test-Path 'tools/__pycache__') { Remove-Item -Recurse -Force 'tools/__pycache__' }
     if (Test-Path '.ruff_cache') { Remove-Item -Recurse -Force '.ruff_cache' }
+
+# --- patch resilience -------------------------------------------------------
+# Patch preflight: the build-identity pin, the schema/patterns/entity/probe
+# gates and a dry-run dump probe in one fail-closed pass. Any RED exits 1 and
+# prints the exact next command; docs/post-patch-runbook.md is the recovery
+# order (patterns -> slots -> layouts -> regen -> parity -> live re-dump).
+#   just patch-check
+#   FENTANYL_EXPECTED_REVISION=<rev> just patch-check   # negative-path test
+dota_steam_dir := env("FENTANYL_STEAM_DOTA_DIR", "G:\\SteamLibrary\\steamapps\\common\\dota 2 beta")
+
+patch-check *args="":
+    @python tools/patch_preflight.py --steam-dota-dir "{{dota_steam_dir}}" {{args}}
