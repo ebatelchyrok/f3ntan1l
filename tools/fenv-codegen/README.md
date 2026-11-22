@@ -731,14 +731,41 @@ to equal the v1 artifacts (`matched 8/8`, no missing, no drift).
 
 ## Netprop registry emitter
 
-`--emit netprops` writes `netprops.gen.hpp` into `--out-dir` (default
-`tools/fenv-codegen/build/out`; `sdk/include` is refused). It consumes the
+`--emit netprops` writes a sharded registry into `--out-dir` (default
+`tools/fenv-codegen/build/out`; `sdk/include` is refused):
+
+```
+netprops.gen.hpp                       include-only umbrella (shard list + lookups)
+netprops/netprop_types.gen.hpp         shared NetpropSpec/helpers (no rows)
+netprops/<module>/part-000.gen.hpp     one contiguous whole-class row range
+netprops/<module>/part-001.gen.hpp     ... per-module part split when needed
+```
+
+The split mirrors the abilities/heroes precedent: the umbrella includes every
+shard exactly once and keeps only the aggregate counts, the shard views and
+`FindNetprop` / `FindNetpropByClass`, while each shard carries its own rows,
+count pin, row-level `static_assert`s and private engine indices. A shard is a
+contiguous run of whole serializer classes, so a class block never crosses a
+shard boundary. Modules are the row `module` (a `networksystem.dll`-only live
+dump is one module) and a module is further split into `part-NNN` files when
+its estimated emitted bytes would exceed 16 MiB. A shard that still renders
+above 20 MiB re-plans with a tighter budget; an irreducible overshoot (one
+class bigger than the cap) is an error, never a silent overshoot. The v2
+umbrella replaces the single flat `kNetpropSpecs` array with the
+`kNetpropShards` views; `FindNetprop`, `FindNetpropByClass` and the
+`kNetprop*Count` pins keep their meaning.
+
+A TU that includes the umbrella pulls every shard (the live registry is ~610 MB
+of literals), so MSVC needs `/bigobj` for that TU; the shard headers themselves
+compile with default flags. Prefer including the shard(s) you need.
+
+It consumes the
 project dumper's flattened-serializer rows (`fenv::NetpropIR`, DumpIR
 `netprops`) from `networksystem.dll`
 `CreateInterface("FlattenedSerializersVersion001")` — the graph documented in
 `docs/ida_contracts/netprops_full.md`. No row is invented: a machine without a
 live dump reports `SKIP netprops: no DumpIR serializer netprop rows` and leaves
-any existing header untouched (exit `0`, no artifact written).
+any existing headers untouched (exit `0`, no artifact written).
 
 Identity is the project hash over the engine strings:
 
@@ -753,10 +780,11 @@ Identity is the project hash over the engine strings:
 `bit_count`, `encode_flags` and `serializer_version`. Storage offsets, offset
 deltas and RVAs are **excluded**: this is an identity + wire-shape registry, not
 a memory layout. Engine-side indices — 7-bit `priority`, `change_tag`,
-user-group index and polymorphic count — exist only in
+user-group index and polymorphic count — exist only in each shard's
 `detail::kNetpropEngineIndices` (row-aligned private data, reachable through
-`detail::NetpropIndicesAt`). The public spec deliberately has no `priority`
-member, so an engine hint cannot turn into a memory access by accident.
+`detail::NetpropIndicesAt` over the shard views). The public spec deliberately
+has no `priority` member, so an engine hint cannot turn into a memory access by
+accident.
 
 Rows are sorted by `(class_hash, field_path_hash)`; serializer permutations
 that legitimately share a path are tie-broken by `serializer_version`, so
@@ -767,18 +795,25 @@ and counted as `netprop_duplicate_rows`; malformed rows are counted as
 `netprop_rows_table_empty`, `netprop_rows_field_name_empty` or
 `netprop_rows_path_mismatch` instead of being repaired.
 
-The generated header asserts at compile time that every `class_hash` /
-`field_path_hash` recomputes from its string, that `field_path` equals
-`<class>.<field>`, that rows are sorted and distinct, that the engine-index
-table stays row-aligned, and that the table/count pins match. It includes only
-`<cstddef>` and `<cstdint>`.
+The generated surface asserts at compile time, per shard, that every
+`class_hash` / `field_path_hash` recomputes from its string, that `field_path`
+equals `<class>.<field>`, that rows are sorted and distinct, that the
+engine-index table stays row-aligned, and that the table/count pins match. The
+umbrella additionally asserts that the shard row counts sum to
+`kNetpropSpecCount`, that shard boundaries stay in registry order and that no
+row is duplicated across a boundary. The split headers include only
+`<cstddef>`, `<cstdint>` and the shared types header.
 
 `--self-test` builds the registry from synthetic rows (derived path, duplicate
 collapse, two versions of one path, malformed rows), checks the counts, hash
-recomputation, both lookups, private-index alignment, five tamper rejections and
-double-render byte stability. It then loads a repository `fenv-ir.json` when one
-exists: non-empty rows must validate and render byte-stably; an absent dump or a
-dump with zero serializer rows prints `SKIP`, never a false PASS.
+recomputation, both lookups, private-index alignment, five tamper rejections,
+double-render byte stability of every shard, the structural layout gate
+(include-only umbrella, count pins, per-row asserts, row coverage) and a
+small-budget multi-module split that must cut at class boundaries. It then loads
+a repository `fenv-ir.json` when one exists: non-empty rows must validate, the
+shard plan must cover every row under the 20 MiB hard cap, the layout gate must
+pass and the umbrella must render byte-stably; an absent dump or a dump with
+zero serializer rows prints `SKIP`, never a false PASS.
 
 ## Wire message-ID emitter
 
