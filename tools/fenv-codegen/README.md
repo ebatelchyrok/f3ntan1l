@@ -12,7 +12,7 @@ offset and never invents a C++ type.
 
 ```powershell
 just fenv-codegen-build        # CMake -> tools/fenv-codegen/build/bin/Release
-just fenv-codegen-self-test    # 206 checks, golden bytes + determinism
+just fenv-codegen-self-test    # 263 checks, golden bytes + determinism
 ```
 
 `--self-test` adds one more check when a schema dump with `_all-modules.json`
@@ -108,10 +108,13 @@ one family's emitter or checks no longer recompiles one ~28 s TU:
 | `selftest_netprops.cpp` | `--emit netprops` (serializer rows + wire-ID half) |
 | `selftest_wire.cpp` | wire message-ID parsing self-test |
 | `selftest_hud.cpp` | `--emit hud` |
+| `selftest_globals.cpp` | `--emit globals` |
+| `selftest_players_teams.cpp` | `--emit players-teams` |
+| `selftest_entities_roles.cpp` | `--emit entities-roles` |
 
 The split is behaviour-preserving by contract: the self-test groups run in the
 original block order (`selftest_runner.cpp`), the check count and PASS/FAIL
-stream are unchanged (206 checks), and the emitted artifacts stay byte-identical
+stream are stable (263 checks), and the emitted artifacts stay byte-identical
 (the golden manifest compare inside `--self-test` and the byte-stability checks
 in every family enforce it).
 
@@ -129,9 +132,11 @@ fenv-codegen [options] <action>
                          abilities|buffs|heroes|units-buildings|
                          ability-specials|special-kinds|map|game-database|
                          engine-interfaces|netprops|resources|script-ids|netmsgs
+                         engine-interfaces|netprops|globals|players-teams|
+                         entities-roles
                          write their registry header into --out-dir; the
-                         remaining families (schema|globals|interfaces|
-                         vdata) stay stubs (exit 3, write nothing)
+                         remaining families (schema|interfaces|vdata) stay
+                         stubs (exit 3, write nothing)
 
   --repo-root <dir>      default: discovered from cwd (tools/fentanyl_codegen)
   --dump-dir <dir>       default: $FENTANYL_DUMP_DIR or newest
@@ -938,6 +943,93 @@ complete-join case (no coverage gap), five tamper rejections, both partial
 joins (missing serializer half, missing serializer message), empty-input SKIP
 semantics, byte stability and the address/blob-name-free contract, then parses
 the real `wire/` dir when one exists.
+## Global, player/team and entity-role registry emitters
+
+Three identity-only families share the same contract: deterministic sorted
+tables, FNV-1a 32 identity over the engine strings, compile-time assertions
+inside the generated header, `--out-dir` only (`sdk/include` is refused) and
+`SKIP` (exit `0`, no artifact) when the input carries no rows. None of them
+reads or emits an RVA, a vtable slot or a storage offset.
+
+### `--emit globals` (`globals.gen.hpp`)
+
+Consumes DumpIR `globals` rows (`_all-modules.json` `globals` /
+`pattern_globals`, or the committed `_globals.hpp` fallback). A row keeps
+`name`, `name_hash`, `module`, `kind` (`static` singleton, `pointer` singleton,
+`pattern` resolver) and `size` — the declaring schema class size when the
+class census states one, with `size_known` distinguishing "unknown" from `0`.
+RVA, vtable RVA and function count are dropped at build time.
+
+Rows are sorted by `(name_hash, name, module, kind)`; an exact duplicate
+collapses (`global_duplicate_rows`), one symbol resolved to two kinds keeps the
+lowest enum order and counts `global_kind_conflict`, and an empty name/module
+or unknown size is counted (`global_name_empty`, `global_module_unstated`,
+`global_size_unstated`). The header exposes `FindGlobal(name_hash)` and asserts
+that every hash recomputes, that `(name, module)` identities are unique and
+that `size_known` agrees with `size`.
+
+`--self-test` builds the registry from the golden fixture (2 rows: pointer and
+pattern), checks the kind counts and the size resolution on a synthetic class
+census, rejects five tampered tables (hash drift, unsorted, duplicate identity,
+size/size_known drift, empty) and proves double-render byte stability plus an
+address-free artifact. A live-dump cross-check against the committed
+`_globals.hpp` prints `SKIP` on a machine without a game dump.
+
+### `--emit players-teams` (`players_teams.gen.hpp`)
+
+Pins the field contract of `C_DOTA_PlayerResource`, `C_DOTATeam`,
+`DataTeamPlayer_t` and `C_DOTA_DataNonSpectator` (63 pins:
+player/team/broadcaster vectors, team score and identity, gold/XP/net worth,
+KDA, buyback, support counters, steam id, world/rune/ward/draft state) and
+resolves each pin against the DumpIR field rows. A pin keeps the class/field
+hashes, `field_path_hash` over `"<class>.<field>"`, the dump type spelling, the
+canonical `WireShape`, the array element shape/count, the serialized wire width
+and its contract role. `FieldIR::offset` is never read.
+
+Rows are sorted by `(class_hash, field_hash)`; the class table always lists the
+four pinned classes in order with their emitted field count. Missing classes or
+fields are counted (`players_team_field_missing`), never invented; a field name
+that resolves to two different shapes is dropped as ambiguous. The header
+exposes `FindPlayerTeamField`, `FindPlayerTeamFieldByPath` and
+`FindPlayerTeamFieldsForClass` (contiguous range) and asserts the three hashes
+per row, `class.field` path composition, sort order/uniqueness, the pinned class
+set and `(shape == Array) == (count != 0)`.
+
+`--self-test` resolves a synthetic set of 9 pinned fields across all four
+classes (including `char[N]`, `uint64[256]`, aliases and embedded-vector
+containers), checks the wire shapes and counts, rejects four tampered tables and
+proves byte stability. It also cross-checks every pin name against the committed
+`third_party/internal-sdk/client/structs/*.hpp` headers and the emitted wire
+widths against the widths those headers state — that part runs on any checkout.
+The live-dump parity run prints `SKIP` when no game dump exists.
+
+### `--emit entities-roles` (`entities_roles.gen.hpp`)
+
+Census of Dota entity classes with the mandatory per-module rule from
+`docs/dota_internals/README.md`: `C_DOTA*` is `client.dll`, `CDOTA*` is
+`server.dll` (checked without the separator, so `C_DOTATeam` is client). Each
+row carries `name`, `name_hash`, the rule-derived module, `side`, `kind` and
+`role`, classified from the class-name suffix only (`Unit_Hero_*` →
+unit/hero, `BaseNPC_Building*` → unit/building, `CDOTA_Modifier_*` →
+modifier/modifier, `Buff`/`Buff_*` → buff/buff, `PlayerResource`/`PlayerResource_*`,
+`DataNonSpectator`, ...; unknown suffixes → `EntityKind::Entity` /
+`EntityRole::Other`). No class size, field offset or address is read.
+
+A row whose stated module contradicts the prefix rule is dropped
+(`entity_module_prefix_mismatch`); a non-client/server module or an unknown
+side is counted too (`entity_module_unexpected`), an absent module is filled
+from the rule and counted (`entity_module_unstated`). Rows are sorted by
+`(name_hash, name, module)`; duplicates collapse. The header exposes
+`FindEntityClass(name_hash)` and asserts hashes, `(name, module)` uniqueness,
+module/side agreement and role/kind compatibility.
+
+`--self-test` classifies a 10-class synthetic census (both sides, unit/hero,
+creep, item, ability, modifier, buff, team, player-resource, player-data), checks
+the skip counters for duplicate/mismatch/unexpected/unstated rows, rejects five
+tampered tables and proves byte stability. A fixed sample of ten class names is
+cross-checked against the committed module tree (`client/structs/<name>.hpp`
+vs `server/<name>.hpp`), which runs on any checkout; the live-dump comparison
+prints `SKIP` without game inputs.
 
 ## fenv DumpIR notes (format version 1)
 
@@ -954,8 +1046,8 @@ the real `wire/` dir when one exists.
 
 ## Not in this slice
 
-- The legacy `--emit` families (`schema|globals|interfaces|vdata`) only
-  validate the family and report the available IR row count.
+- The legacy `--emit` families (`schema|interfaces|vdata`) only validate the
+  family and report the available IR row count.
 - The VPK-sourced localization rebuild was implemented against the reference
   generator but could only be exercised on the golden fixture inputs in this
   repository (no full Dota VPK is checked in); the header-sourced path is proven

@@ -26,6 +26,9 @@ int CommandEmitMap(const Cli &cli);
 int CommandEmitEngineInterfaces(const Cli &cli);
 int CommandEmitHud(const Cli &cli);
 int CommandEmitNetprops(const Cli &cli);
+int CommandEmitGlobals(const Cli &cli);
+int CommandEmitPlayersTeams(const Cli &cli);
+int CommandEmitEntitiesRoles(const Cli &cli);
 
 // BEGIN feat/cg-batch2 families (resources | script-ids | netmsgs).
 int CommandEmitResources(const Cli &cli);

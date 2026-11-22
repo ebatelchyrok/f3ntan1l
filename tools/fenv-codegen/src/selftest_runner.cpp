@@ -31,6 +31,9 @@ int RunSelfTest(const Cli &cli) {
   SelfTestScriptIds(test, cli);
   SelfTestNetMsgs(test, cli);
   // END feat/cg-batch2 groups.
+  SelfTestGlobals(test, golden, cli);
+  SelfTestPlayersTeams(test, cli);
+  SelfTestEntitiesRoles(test, cli);
 
   std::fprintf(stdout, "[%s] self-test: %d checks, %d failed\n", kTool,
                test.checks, test.failures);

@@ -91,6 +91,10 @@ void SelfTestResources(TestState &test);
 void SelfTestScriptIds(TestState &test, const Cli &cli);
 void SelfTestNetMsgs(TestState &test, const Cli &cli);
 // END feat/cg-batch2 groups.
+void SelfTestGlobals(TestState &test, const GoldenFixture &fixture,
+                     const Cli &cli);
+void SelfTestPlayersTeams(TestState &test, const Cli &cli);
+void SelfTestEntitiesRoles(TestState &test, const Cli &cli);
 
 int RunSelfTest(const Cli &cli);
 

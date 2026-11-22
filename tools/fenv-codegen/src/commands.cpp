@@ -131,6 +131,15 @@ int CommandEmit(const Cli &cli) {
     return CommandEmitNetMsgs(cli);
   }
   // END feat/cg-batch2 routing.
+  if (cli.family == "globals") {
+    return CommandEmitGlobals(cli);
+  }
+  if (cli.family == "players-teams") {
+    return CommandEmitPlayersTeams(cli);
+  }
+  if (cli.family == "entities-roles") {
+    return CommandEmitEntitiesRoles(cli);
+  }
   fentanyl::codegen::DomainFamily domain_family =
       fentanyl::codegen::DomainFamily::Ids;
   if (fentanyl::codegen::ParseDomainFamily(cli.family, domain_family)) {
