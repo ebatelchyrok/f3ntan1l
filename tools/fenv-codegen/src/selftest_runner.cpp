@@ -26,6 +26,9 @@ int RunSelfTest(const Cli &cli) {
   SelfTestNetprops(test, cli);
   SelfTestWireIds(test, cli);
   SelfTestHud(test);
+  SelfTestGlobals(test, golden, cli);
+  SelfTestPlayersTeams(test, cli);
+  SelfTestEntitiesRoles(test, cli);
 
   std::fprintf(stdout, "[%s] self-test: %d checks, %d failed\n", kTool,
                test.checks, test.failures);

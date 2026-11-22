@@ -68,6 +68,9 @@ add_executable(fenv-codegen
     src/selftest_netprops.cpp
     src/selftest_wire.cpp
     src/selftest_hud.cpp
+    src/selftest_globals.cpp
+    src/selftest_players_teams.cpp
+    src/selftest_entities_roles.cpp
     src/ir.cpp
     src/ir_load.cpp
     src/normalize.cpp
@@ -105,6 +108,9 @@ add_executable(fenv-codegen
     src/emit_engine_interfaces.cpp
     src/emit_netprops.cpp
     src/emit_wire_ids.cpp
+    src/emit_globals.cpp
+    src/emit_players_teams.cpp
+    src/emit_entities_roles.cpp
     src/json_io.cpp
     src/kv.cpp
     src/text_io.cpp

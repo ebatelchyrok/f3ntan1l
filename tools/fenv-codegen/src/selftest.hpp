@@ -86,6 +86,10 @@ void SelfTestEngineInterfaces(TestState &test, const Cli &cli);
 void SelfTestNetprops(TestState &test, const Cli &cli);
 void SelfTestWireIds(TestState &test, const Cli &cli);
 void SelfTestHud(TestState &test);
+void SelfTestGlobals(TestState &test, const GoldenFixture &fixture,
+                     const Cli &cli);
+void SelfTestPlayersTeams(TestState &test, const Cli &cli);
+void SelfTestEntitiesRoles(TestState &test, const Cli &cli);
 
 int RunSelfTest(const Cli &cli);
 

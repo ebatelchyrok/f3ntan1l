@@ -26,5 +26,8 @@ int CommandEmitMap(const Cli &cli);
 int CommandEmitEngineInterfaces(const Cli &cli);
 int CommandEmitHud(const Cli &cli);
 int CommandEmitNetprops(const Cli &cli);
+int CommandEmitGlobals(const Cli &cli);
+int CommandEmitPlayersTeams(const Cli &cli);
+int CommandEmitEntitiesRoles(const Cli &cli);
 
 #endif // FENTANYL_CODEGEN_EMIT_COMMANDS_HPP
