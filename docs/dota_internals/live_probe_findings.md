@@ -226,10 +226,27 @@ rule states.
 
 Next cheapest moves, unchanged in spirit:
 
-1. Re-read `manager + 0x2038` while a projectile is visibly in flight; if a
+1. Re-read `manager + 0x2038` while a linear projectile is visibly in flight; if a
    pointer appears, walk the element and compare `+64` (handle) with the
    observed projectile. That closes M3's store offset.
-2. Read `host.dll+0x17A90` prologue bytes and confirm the calling convention on
-   a live `GetGroundHeight` call path (U7) before slot 15 is ever invoked.
-3. Keep order flush at append-only: E1/E2 still require the B2 experiment
+2. Revisit the tracking array while a ranged attack is in flight in a controlled
+   lobby and confirm whether elements match one layout or several. The current
+   samples came from a live boot with unknown game state.
+3. For U7, the host handler at `host.dll+0x17A90` is the place to confirm the
+   calling convention: dump its full body and the call sites around the
+   `sub_181C2BA60` tail jump before slot 15 is ever invoked. The client wrapper
+   prologue-scan did not close this; its entry is not a standard prologue.
+4. U4 update: `TheNavMesh` global reads **zero** (null) in this boot — the mesh
+   was not instantiated in the observed game state. The neighbouring server
+   registry slot at `+0xF0` is a separate entry, not the mesh owner.
+5. Keep order flush at append-only: E1/E2 still require the B2 experiment
    (count > 0 at the flush call), which this pass did not attempt.
+
+## 9. What this pass did not touch
+
+- The client wrapper at `client.dll+0xC2BA60`-area was read but only its tail
+  and mid-body landed in the dumps: the presumed entry bytes are padding, so no
+  function start (and no U7 prototype) is claimed from it.
+- `GetGroundHeight` VScript names exist only in the server image (four hits, no
+  reference rows), and no client-side copy was found. The server bindings pool
+  is reached indirectly, like `ApplyDamage`.
