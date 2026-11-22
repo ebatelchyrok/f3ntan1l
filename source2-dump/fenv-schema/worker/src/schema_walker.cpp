@@ -27,6 +27,7 @@
 
 #include "module_list.hpp"
 #include "schema_abi.hpp"
+#include "schema_probe.hpp"
 #include "seh_memory.hpp"
 #include "worker_log.hpp"
 
@@ -430,6 +431,19 @@ bool SchemaWalker::ResolveClass(void *class_info, const char *module_name,
 
   const std::uintptr_t ci = reinterpret_cast<std::uintptr_t>(class_info);
 
+  // P0 live probe (docs/dota_internals/README.md §0): B = P - 8 with
+  // qword[B] == 0 pre-registration and qword[B+8] == name, then the §0 slice
+  // (size/count/align/fields/bases/scope/flags) under SEH. Any drift skips the
+  // record with a counted reason; nothing downstream sees a fallback value.
+  schema_probe::ProbeResult probe;
+  const char *probe_reason = "unreachable";
+  if (!schema_probe::ProbeClassRecord(ci, probe, probe_reason)) {
+    ++probe_skips_;
+    LogLine("probe skip %s: %s",
+            module_name != nullptr ? module_name : "<null>", probe_reason);
+    return false;
+  }
+
   std::uintptr_t name_ptr = 0;
   if (!ReadPtr(ci + abi::kClassInfoNameOffset, name_ptr) ||
       name_ptr < kMinValidAddress) {
@@ -623,8 +637,8 @@ bool SchemaWalker::EnumerateClasses(void *type_scope, const char *module_name) {
             discovered);
 
   classes_found += discovered;
-  LogLine("%s: %d classes from hash table and base discovery", module_name,
-          classes_found);
+  LogLine("%s: %d classes from hash table and base discovery (%d probe skips)",
+          module_name, classes_found, probe_skips_);
   return classes_found > 0;
 }
 

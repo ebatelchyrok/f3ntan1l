@@ -24,6 +24,7 @@
 #include "netprops_collector.hpp"
 #include "rtti_scan.hpp"
 #include "schema_abi.hpp"
+#include "schema_probe.hpp"
 #include "schema_walker.hpp"
 #include "seh_memory.hpp"
 #include "worker_log.hpp"
@@ -203,6 +204,7 @@ constexpr std::size_t kStrFlagC = 0x42A0;
 constexpr std::size_t kStrModeOn = 0x42C0;
 constexpr std::size_t kStrModeOff = 0x42E0;
 constexpr std::size_t kStrEnumMeta = 0x4300;
+constexpr std::size_t kStrPreReg = 0x4320;
 
 constexpr std::size_t kTypeInt = 0x4400;
 constexpr std::size_t kTypeFloat = 0x4440;
@@ -224,6 +226,21 @@ constexpr std::size_t kEnumFlags = 0x4C00;
 constexpr std::size_t kEnumFlagsValues = 0x4C40;
 constexpr std::size_t kEnumMode = 0x4D00;
 constexpr std::size_t kEnumModeValues = 0x4D40;
+
+// P0 probe fixtures (§0): kept out of the class hash so walker counts are
+// unaffected. kProbeRun holds 128 non-NUL bytes for the unterminated-name
+// drift case.
+constexpr std::size_t kProbePreReg = 0x6000;
+constexpr std::size_t kProbeDup = 0x6100;
+constexpr std::size_t kProbeDupBad = 0x6200;
+constexpr std::size_t kProbeDriftSize = 0x6300;
+constexpr std::size_t kProbeDriftFields = 0x6380;
+constexpr std::size_t kProbeDriftScope = 0x6400;
+constexpr std::size_t kProbeDriftCanonical = 0x6480;
+constexpr std::size_t kProbeDriftName = 0x6500;
+constexpr std::size_t kProbeDriftBases = 0x6600;
+constexpr std::size_t kProbeDriftNullName = 0x6680;
+constexpr std::size_t kProbeRun = 0x6700;
 
 // Hash nodes. The class hash keeps one two-node bucket, so the walker must
 // follow m_pNext from the bucket tail (+0x10) to the older head (+0x08).
@@ -266,11 +283,15 @@ void WriteBase(FakeImage &image, std::size_t offset, std::int32_t base_offset,
 
 // Writes one SchemaClassInfoData_t exactly as schema_abi.hpp declares it, so
 // the walker's offsets and the contract declaration are exercised together.
+// Scope/align/flags complete the P0 probe slice (§0): live records always
+// carry a resolved scope, a nonzero align and the observed flag word.
 void WriteClass(FakeImage &image, std::size_t offset, std::size_t name_offset,
                 std::size_t project_offset, std::int32_t size,
                 std::size_t fields_offset, std::int16_t field_count,
                 std::size_t bases_offset, std::int8_t base_count,
-                std::size_t metadata_offset, std::int16_t metadata_count) {
+                std::size_t metadata_offset, std::int16_t metadata_count,
+                std::uintptr_t scope_address, std::uint8_t align,
+                std::uint32_t flags) {
   auto *cls = image.At<abi::ClassInfoData>(offset);
   cls->m_pCanonical = reinterpret_cast<void *>(image.Address(offset));
   cls->m_pszName = reinterpret_cast<const char *>(image.Address(name_offset));
@@ -279,7 +300,7 @@ void WriteClass(FakeImage &image, std::size_t offset, std::size_t name_offset,
   cls->m_nSize = size;
   cls->m_nFieldCount = static_cast<std::uint16_t>(field_count);
   cls->m_nStaticMetadataCount = static_cast<std::uint16_t>(metadata_count);
-  cls->m_nAlign = 0;
+  cls->m_nAlign = align;
   cls->m_nBaseClassCount = static_cast<std::uint8_t>(base_count);
   cls->m_pFields =
       field_count > 0 ? image.At<abi::ClassFieldData>(fields_offset) : nullptr;
@@ -288,6 +309,8 @@ void WriteClass(FakeImage &image, std::size_t offset, std::size_t name_offset,
   cls->m_pStaticMetadata =
       metadata_count > 0 ? image.At<abi::MetadataEntryData>(metadata_offset)
                          : nullptr;
+  cls->m_pTypeScope = reinterpret_cast<void *>(scope_address);
+  cls->m_nFlags = flags;
 }
 
 void WriteEnum(FakeImage &image, std::size_t offset, std::size_t name_offset,
@@ -392,6 +415,7 @@ void BuildSchemaImage(FakeImage &image) {
   image.SetString(kStrFlagC, "FLAG_C");
   image.SetString(kStrModeOn, "MODE_ON");
   image.SetString(kStrModeOff, "MODE_OFF");
+  image.SetString(kStrPreReg, "C_PreReg");
 
   WriteType(image, kTypeInt, kStrTypeInt, 4);
   WriteType(image, kTypeFloat, kStrTypeFloat, 4);
@@ -412,19 +436,26 @@ void BuildSchemaImage(FakeImage &image) {
 
   WriteBase(image, kBasesCurrent, 0, kClassHidden);
 
+  // The observed flag word in both game modules; align matches the 8-byte
+  // scope/header granularity the walker fixtures use.
+  const std::uintptr_t scope_address = image.Address(0);
+  constexpr std::uint8_t kAlign = 8;
+  constexpr std::uint32_t kFlags = 0x243;
+
   WriteClass(image, kClassCurrent, kStrCurrent, kStrModuleClient, 0x200,
-             kFieldsCurrent, 3, kBasesCurrent, 1, kClassMetaEntry, 1);
+             kFieldsCurrent, 3, kBasesCurrent, 1, kClassMetaEntry, 1,
+             scope_address, kAlign, kFlags);
   WriteClass(image, kClassHidden, kStrHidden, kStrModuleClient, 0x80, 0, 0, 0,
-             0, 0, 0);
+             0, 0, 0, scope_address, kAlign, kFlags);
 
   // Second class, reachable only through the two-node hash chain.
   WriteField(image, kFieldsBaseEntity, kStrFieldModel, kTypeU16, 0x08, 0, 0);
   WriteClass(image, kClassBaseEntity, kStrBaseEntity, kStrModuleClient, 0x100,
-             kFieldsBaseEntity, 1, 0, 0, 0, 0);
+             kFieldsBaseEntity, 1, 0, 0, 0, 0, scope_address, kAlign, kFlags);
 
   // Cross-project entry that the walker must skip.
   WriteClass(image, kClassServerOnly, kStrServerOnly, kStrModuleServer, 0x40, 0,
-             0, 0, 0, 0, 0);
+             0, 0, 0, 0, 0, scope_address, kAlign, kFlags);
 
   WriteEnum(image, kEnumFlags, kStrEnumFlags, 4, 3, kEnumFlagsValues,
             kEnumMetaEntry, 1);
@@ -448,6 +479,68 @@ void BuildSchemaImage(FakeImage &image) {
             {{0, {{kNodeEnumFlags, image.Address(kEnumFlags)}}},
              {1, {{kNodeEnumMode, image.Address(kEnumMode)}}},
              {2, {{kNodeEnumFlagsDup, image.Address(kEnumFlags)}}}});
+
+  // ---- P0 probe fixtures (§0) -------------------------------------------
+  // Pre-registration record: canonical == 0, scope unresolved, valid name and
+  // shape. The walker never sees it (absent from the hash); the probe must
+  // accept it as pre-registration.
+  WriteClass(image, kProbePreReg, kStrPreReg, kStrModuleClient, 0x40, 0, 0, 0,
+             0, 0, 0, 0, kAlign, 0);
+  image.At<abi::ClassInfoData>(kProbePreReg)->m_pCanonical = nullptr;
+
+  // Duplicate registration: canonical points at the first-registered record
+  // with the same name. Accepted; the walker path never emits duplicates.
+  WriteClass(image, kProbeDup, kStrCurrent, kStrModuleClient, 0x200,
+             kFieldsCurrent, 3, kBasesCurrent, 1, kClassMetaEntry, 1,
+             scope_address, kAlign, kFlags);
+  image.At<abi::ClassInfoData>(kProbeDup)->m_pCanonical =
+      image.At<abi::ClassInfoData>(kClassCurrent);
+
+  // Same shape, but canonical carries a different class name: drift.
+  WriteClass(image, kProbeDupBad, kStrHidden, kStrModuleClient, 0x80, 0, 0, 0,
+             0, 0, 0, scope_address, kAlign, kFlags);
+  image.At<abi::ClassInfoData>(kProbeDupBad)->m_pCanonical =
+      image.At<abi::ClassInfoData>(kClassCurrent);
+
+  // Drift records, one failing check each (all start from a valid shape).
+  WriteClass(image, kProbeDriftSize, kStrCurrent, kStrModuleClient, 0x200,
+             kFieldsCurrent, 3, kBasesCurrent, 1, kClassMetaEntry, 1,
+             scope_address, kAlign, kFlags);
+  image.At<abi::ClassInfoData>(kProbeDriftSize)->m_nSize = 0;
+
+  WriteClass(image, kProbeDriftFields, kStrCurrent, kStrModuleClient, 0x200,
+             kFieldsCurrent, 3, kBasesCurrent, 1, kClassMetaEntry, 1,
+             scope_address, kAlign, kFlags);
+  image.At<abi::ClassInfoData>(kProbeDriftFields)->m_pFields = nullptr;
+
+  WriteClass(image, kProbeDriftScope, kStrCurrent, kStrModuleClient, 0x200,
+             kFieldsCurrent, 3, kBasesCurrent, 1, kClassMetaEntry, 1,
+             scope_address, kAlign, kFlags);
+  image.At<abi::ClassInfoData>(kProbeDriftScope)->m_pTypeScope = nullptr;
+
+  WriteClass(image, kProbeDriftCanonical, kStrCurrent, kStrModuleClient, 0x200,
+             kFieldsCurrent, 3, kBasesCurrent, 1, kClassMetaEntry, 1,
+             scope_address, kAlign, kFlags);
+  image.At<abi::ClassInfoData>(kProbeDriftCanonical)->m_pCanonical =
+      reinterpret_cast<void *>(~std::uintptr_t(0)); // kernel address: faults
+
+  WriteClass(image, kProbeDriftName, kStrCurrent, kStrModuleClient, 0x200,
+             kFieldsCurrent, 3, kBasesCurrent, 1, kClassMetaEntry, 1,
+             scope_address, kAlign, kFlags);
+  image.At<abi::ClassInfoData>(kProbeDriftName)->m_pszName =
+      reinterpret_cast<const char *>(image.Address(kProbeRun));
+  for (std::size_t i = 0; i < 128; ++i)
+    image.SetU8(kProbeRun + i, static_cast<std::uint8_t>('A')); // no NUL
+
+  WriteClass(image, kProbeDriftBases, kStrCurrent, kStrModuleClient, 0x200,
+             kFieldsCurrent, 3, 0, 0, kClassMetaEntry, 1, scope_address, kAlign,
+             kFlags);
+  image.At<abi::ClassInfoData>(kProbeDriftBases)->m_nBaseClassCount = 33;
+
+  WriteClass(image, kProbeDriftNullName, kStrCurrent, kStrModuleClient, 0x200,
+             kFieldsCurrent, 3, kBasesCurrent, 1, kClassMetaEntry, 1,
+             scope_address, kAlign, kFlags);
+  image.At<abi::ClassInfoData>(kProbeDriftNullName)->m_pszName = nullptr;
 }
 
 // ---------------------------------------------------------------------------
@@ -1055,6 +1148,91 @@ int main() {
   checker.Check(hidden != nullptr && hidden->size == 0x80 &&
                     hidden->fields.empty(),
                 "discovered base class resolved");
+  checker.Check(walker.probe_skips() == 0, "no probe skips on valid fixtures",
+                std::to_string(walker.probe_skips()));
+
+  // ---- P0 probe: B = P - 8 ----------------------------------------------
+  namespace probe = fenv::worker::schema_probe;
+  {
+    const std::uintptr_t record_base = schema.Address(kClassCurrent);
+    const std::uintptr_t slot =
+        record_base + 8; // P: slot holding the name pointer
+    checker.Check(probe::ClassBaseFromNameSlot(slot) == record_base,
+                  "B = P - 8 maps the name slot to the record base");
+    checker.Check(probe::ClassBaseFromNameSlot(7) == 0,
+                  "name-slot underflow is not a base");
+
+    probe::ProbeResult result;
+    const char *reason = nullptr;
+    checker.Check(probe::ProbeClassFromNameSlot(slot, result, reason) &&
+                      result.base == record_base &&
+                      result.name == "C_Current" && result.size == 0x200 &&
+                      result.field_count == 3 && result.base_count == 1 &&
+                      result.fields == schema.Address(kFieldsCurrent) &&
+                      result.bases == schema.Address(kBasesCurrent) &&
+                      result.scope == schema.Address(0) &&
+                      result.flags == 0x243 && !result.pre_registration,
+                  "live record probes through P with the full §0 slice");
+
+    probe::ProbeResult pre;
+    checker.Check(
+        probe::ProbeClassRecord(schema.Address(kProbePreReg), pre, reason) &&
+            pre.pre_registration && pre.name == "C_PreReg" && pre.scope == 0 &&
+            pre.size == 0x40,
+        "pre-registration record (canonical 0, scope 0) accepted");
+
+    probe::ProbeResult dup;
+    checker.Check(
+        probe::ProbeClassRecord(schema.Address(kProbeDup), dup, reason) &&
+            !dup.pre_registration && dup.name == "C_Current",
+        "duplicate canonical with the same name accepted");
+
+    struct DriftCase {
+      std::size_t offset;
+      const char *reason;
+    };
+    const DriftCase drift_cases[] = {
+        {kProbeDupBad, "canonical-name-mismatch"},
+        {kProbeDriftSize, "size-out-of-range"},
+        {kProbeDriftFields, "fields-null-with-count"},
+        {kProbeDriftScope, "scope-null-post-registration"},
+        {kProbeDriftCanonical, "canonical-name-mismatch"},
+        {kProbeDriftName, "name-unreadable"},
+        {kProbeDriftBases, "base-count-out-of-range"},
+        {kProbeDriftNullName, "name-pointer-invalid"},
+    };
+    for (const DriftCase &drift : drift_cases) {
+      probe::ProbeResult bad;
+      const char *drift_reason = nullptr;
+      const bool ok = probe::ProbeClassRecord(schema.Address(drift.offset), bad,
+                                              drift_reason);
+      checker.Check(!ok && drift_reason != nullptr &&
+                        std::strcmp(drift_reason, drift.reason) == 0 &&
+                        bad.base == 0 && bad.size == 0 && bad.name.empty() &&
+                        bad.fields == 0,
+                    "drift rejected without fallback values", drift.reason);
+    }
+
+    probe::ProbeResult zero;
+    const char *zero_reason = nullptr;
+    checker.Check(!probe::ProbeClassRecord(0, zero, zero_reason) &&
+                      std::strcmp(zero_reason, "base-below-valid-floor") == 0,
+                  "null base is drift");
+    probe::ProbeResult underflow;
+    const char *underflow_reason = nullptr;
+    checker.Check(
+        !probe::ProbeClassFromNameSlot(0, underflow, underflow_reason) &&
+            std::strcmp(underflow_reason, "name-slot-underflow") == 0,
+        "null name slot is drift");
+
+    WalkClass drift_out;
+    const int skips_before = walker.probe_skips();
+    checker.Check(!walker.ResolveClass(
+                      reinterpret_cast<void *>(schema.Address(kProbeDriftSize)),
+                      "client.dll", drift_out) &&
+                      walker.probe_skips() == skips_before + 1,
+                  "walker fail-closes a drifted record with a counted skip");
+  }
 
   const WalkEnum *flags = FindEnum(walker, "ESampleFlags");
   checker.Check(flags != nullptr && flags->size == 4 &&

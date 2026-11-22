@@ -100,6 +100,10 @@ public:
   const std::vector<WalkEnum> &enums() const { return enums_; }
   const std::vector<std::string> &modules() const { return modules_; }
 
+  // P0 probe (§0) skips counted so far: records rejected fail-closed by
+  // `schema_probe.hpp` instead of being emitted with fallback values.
+  int probe_skips() const { return probe_skips_; }
+
   bool HasClass(const std::string &module, const std::string &name) const;
   const WalkClass *FindClass(const std::string &module,
                              const std::string &name) const;
@@ -115,6 +119,8 @@ private:
   std::vector<WalkClass> classes_;
   std::vector<WalkEnum> enums_;
   std::vector<std::string> modules_;
+  // Fail-closed P0 probe skips (mutable: ResolveClass is const).
+  mutable int probe_skips_ = 0;
   std::unordered_map<std::string, std::size_t> class_index_;
   std::unordered_map<std::string, std::size_t> enum_index_;
 };

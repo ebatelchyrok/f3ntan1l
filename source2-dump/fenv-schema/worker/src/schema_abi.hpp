@@ -150,6 +150,7 @@ inline constexpr std::uintptr_t kHashNodeNextOffset = 0x08;
 inline constexpr std::uintptr_t kHashNodeValueOffset = 0x10;
 
 // SchemaClassInfoData_t members.
+inline constexpr std::uintptr_t kClassInfoCanonicalOffset = 0x00;
 inline constexpr std::uintptr_t kClassInfoNameOffset = 0x08;
 inline constexpr std::uintptr_t kClassInfoProjectOffset = 0x10;
 inline constexpr std::uintptr_t kClassInfoSizeOffset = 0x20;

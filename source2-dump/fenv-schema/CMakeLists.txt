@@ -94,6 +94,7 @@ function(fenv_apply_msvc_defaults target)
 endfunction()
 
 add_library(fenv_walker STATIC
+    worker/src/schema_probe.cpp
     worker/src/seh_memory.cpp
     worker/src/worker_paths.cpp
     worker/src/worker_log.cpp
