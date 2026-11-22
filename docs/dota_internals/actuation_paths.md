@@ -10,6 +10,16 @@ INFERRED-prior = VERIFIED in a prior session (key 19875331ec99 client / 74a7be2d
 server / b288e12bc047 host) but NOT re-verified now; INFERRED = reasoned, unproven;
 UNRESOLVED = missing/contradictory + concrete experiment. Completeness is NOT claimed.
 
+Live follow-up for this build: [live_probe_findings.md](live_probe_findings.md)
+promotes selected claims to VERIFIED-fresh with read-only tool output:
+UM id table (171 rows), server interface registry
+(`0x4CDAC00`, `{name, global, flags}`, `DotaMapUtils001` global `0x555E1E8`),
+DotaMapUtils identity chain (`host.dll+0x122CC0`, slot 15 `host.dll+0x17A90`),
+projectile manager identity (`client.dll+0x63FEA80`, vtable `+0x4AC54E0`).
+The section headers below keep their original labels; consult the findings file
+for the updated status of U1/U5, the corrected interface layout, and the still
+open items (`+0x2038` store, ApplyDamage body, U7 prototype).
+
 ## 0. Build identity (INFERRED-prior, partially fresh)
 
 - ClientVersion=6989, ServerVersion=6989, SourceRevision=11264029, VersionDate Nov 20 2026
