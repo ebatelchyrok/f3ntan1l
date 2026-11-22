@@ -36,42 +36,39 @@ namespace {
 // (`ResourceManifestRegistry001`, `ResourceHandleUtils001`) is deliberately
 // absent: it can never resolve through this path (interfaces_full.md §8.1/§10).
 // ---------------------------------------------------------------------------
-const std::vector<InterfaceSpec> &BuildDocumentedInterfaces() {
-  static const std::vector<InterfaceSpec> kSpecs = {
-      // schemasystem: interfaces.md §3.1, schema_abi_full.md §4.
-      {"schemasystem.dll", "SchemaSystem_001"},
-      // tier0: interfaces_full.md §3 (class CCvar). interfaces.md §5.4 marks
-      // tier0's export as unverified, so a live run may count `module-absent`.
-      {"tier0.dll", "VEngineCvar007"},
-      // localize / inputsystem: interfaces_full.md §4, §5.1, §5.2.
-      {"localize.dll", "Localize_001"},
-      {"inputsystem.dll", "InputSystemVersion001"},
-      {"inputsystem.dll", "InputStackSystemVersion001"},
-      // particles / panorama: interfaces_full.md §6, §7.
-      {"particles.dll", "ParticleSystemMgr003"},
-      {"panorama.dll", "PanoramaUIEngine001"},
-      // resourcesystem: interfaces_full.md §8.2.
-      {"resourcesystem.dll", "ResourceSystem013"},
-      // networksystem: interfaces.md §2.2. FlattenedSerializersVersion001 is
-      // the one registration verified from an InterfaceReg initializer.
-      {"networksystem.dll", "FlattenedSerializersVersion001"},
-      {"networksystem.dll", "NetworkSystemVersion001"},
-      {"networksystem.dll", "NetworkMessagesVersion001"},
-      {"networksystem.dll", "SerializedEntitiesVersion001"},
-      // engine2: interfaces.md §2.1. GameResourceServiceClientV001 carries a
-      // documented attribution conflict (§5.1); a non-null answer from engine2
-      // is runtime proof, a null answer is a counted skip, never a guess.
-      {"engine2.dll", "Source2EngineToClient001"},
-      {"engine2.dll", "GameResourceServiceClientV001"},
-      {"engine2.dll", "NetworkClientService_001"},
-      // vscript / navsystem: interfaces.md §2.2. NavSystem001's ownership is
-      // UNRESOLVED in the static artifacts; only this module's own chain can
-      // resolve it, otherwise it stays a skip.
-      {"vscript.dll", "VScriptManager010"},
-      {"navsystem.dll", "NavSystem001"},
-  };
-  return kSpecs;
-}
+constexpr InterfaceSpec kDocumentedInterfaces[] = {
+    // schemasystem: interfaces.md §3.1, schema_abi_full.md §4.
+    {"schemasystem.dll", "SchemaSystem_001"},
+    // tier0: interfaces_full.md §3 (class CCvar). interfaces.md §5.4 marks
+    // tier0's export as unverified, so a live run may count `module-absent`.
+    {"tier0.dll", "VEngineCvar007"},
+    // localize / inputsystem: interfaces_full.md §4, §5.1, §5.2.
+    {"localize.dll", "Localize_001"},
+    {"inputsystem.dll", "InputSystemVersion001"},
+    {"inputsystem.dll", "InputStackSystemVersion001"},
+    // particles / panorama: interfaces_full.md §6, §7.
+    {"particles.dll", "ParticleSystemMgr003"},
+    {"panorama.dll", "PanoramaUIEngine001"},
+    // resourcesystem: interfaces_full.md §8.2.
+    {"resourcesystem.dll", "ResourceSystem013"},
+    // networksystem: interfaces.md §2.2. FlattenedSerializersVersion001 is
+    // the one registration verified from an InterfaceReg initializer.
+    {"networksystem.dll", "FlattenedSerializersVersion001"},
+    {"networksystem.dll", "NetworkSystemVersion001"},
+    {"networksystem.dll", "NetworkMessagesVersion001"},
+    {"networksystem.dll", "SerializedEntitiesVersion001"},
+    // engine2: interfaces.md §2.1. GameResourceServiceClientV001 carries a
+    // documented attribution conflict (§5.1); a non-null answer from engine2
+    // is runtime proof, a null answer is a counted skip, never a guess.
+    {"engine2.dll", "Source2EngineToClient001"},
+    {"engine2.dll", "GameResourceServiceClientV001"},
+    {"engine2.dll", "NetworkClientService_001"},
+    // vscript / navsystem: interfaces.md §2.2. NavSystem001's ownership is
+    // UNRESOLVED in the static artifacts; only this module's own chain can
+    // resolve it, otherwise it stays a skip.
+    {"vscript.dll", "VScriptManager010"},
+    {"navsystem.dll", "NavSystem001"},
+};
 
 // --- process boundary ------------------------------------------------------
 
@@ -117,8 +114,8 @@ CreateInterfaceStatus ProcessCreateInterface(void *, const LoadedModule &module,
 
 } // namespace
 
-const std::vector<InterfaceSpec> &DocumentedInterfaces() {
-  return BuildDocumentedInterfaces();
+std::span<const InterfaceSpec> DocumentedInterfaces() {
+  return std::span<const InterfaceSpec>(kDocumentedInterfaces);
 }
 
 GlobalsHost MakeProcessGlobalsHost() {
@@ -128,7 +125,7 @@ GlobalsHost MakeProcessGlobalsHost() {
   return host;
 }
 
-bool InterfaceSpecsAreValid(const std::vector<InterfaceSpec> &specs) {
+bool InterfaceSpecsAreValid(std::span<const InterfaceSpec> specs) {
   if (specs.empty())
     return false;
   std::set<std::string> seen;
@@ -160,9 +157,9 @@ bool InterfaceSpecsAreValid(const std::vector<InterfaceSpec> &specs) {
 GlobalsCollector::GlobalsCollector(const std::vector<LoadedModule> &modules,
                                    const std::vector<RttiRecord> &rtti,
                                    const SchemaWalker *walker, GlobalsHost host,
-                                   std::vector<InterfaceSpec> specs)
+                                   std::span<const InterfaceSpec> specs)
     : modules_(modules), rtti_(rtti), walker_(walker), host_(host),
-      specs_(std::move(specs)) {
+      specs_(specs.begin(), specs.end()) {
   vtables_.reserve(rtti_.size());
   for (const RttiRecord &record : rtti_) {
     if (record.info.vtable_rva == 0 || record.module.empty())
@@ -196,25 +193,51 @@ GlobalsCollector::ImageContaining(std::uintptr_t address) const {
   return nullptr;
 }
 
+void LogGlobalsBegin(int specs, int modules, int rtti, bool host_available) {
+  LogLine("globals: begin specs=%d modules=%d rtti=%d host=%d", specs, modules,
+          rtti, host_available ? 1 : 0);
+}
+
+void LogGlobalsDone(const GlobalsStats &stats) {
+  LogLine("globals: done rows=%d specs=%d module_absent=%d export_absent=%d "
+          "not_registered=%d host_unavailable=%d faults=%d instance_invalid=%d "
+          "instance_outside_image=%d vtable_unreadable=%d "
+          "vtable_outside_image=%d rtti_unresolved=%d duplicates=%d",
+          stats.rows, stats.specs, stats.module_absent, stats.export_absent,
+          stats.not_registered, stats.host_unavailable, stats.faults,
+          stats.instance_invalid, stats.instance_outside_image,
+          stats.vtable_unreadable, stats.vtable_outside_image,
+          stats.rtti_unresolved, stats.duplicate);
+}
+
 void GlobalsCollector::Collect(std::vector<fenv::GlobalIR> &out) {
   stats_ = GlobalsStats{};
   std::set<std::pair<std::string, std::string>> seen;
+
+  const auto skip = [](const InterfaceSpec &spec, const char *reason) {
+    LogLine("global %s!%s: skip=%s",
+            spec.module != nullptr ? spec.module : "<null>",
+            spec.name != nullptr ? spec.name : "<null>", reason);
+  };
 
   for (const InterfaceSpec &spec : specs_) {
     ++stats_.specs;
     if (spec.module == nullptr || spec.name == nullptr ||
         *spec.module == '\0' || *spec.name == '\0') {
       ++stats_.not_registered;
+      skip(spec, "invalid-spec");
       continue;
     }
 
     const LoadedModule *module = FindLoadedModule(modules_, spec.module);
     if (module == nullptr) {
       ++stats_.module_absent;
+      skip(spec, "module-absent");
       continue;
     }
     if (host_.create_interface == nullptr) {
-      ++stats_.not_registered;
+      ++stats_.host_unavailable;
+      skip(spec, "host-unavailable");
       continue;
     }
 
@@ -225,27 +248,33 @@ void GlobalsCollector::Collect(std::vector<fenv::GlobalIR> &out) {
       break;
     case CreateInterfaceStatus::ExportAbsent:
       ++stats_.export_absent;
+      skip(spec, "export-absent");
       continue;
     case CreateInterfaceStatus::NotRegistered:
       ++stats_.not_registered;
+      skip(spec, "not-registered");
       continue;
     case CreateInterfaceStatus::Faulted:
       ++stats_.faults;
+      skip(spec, "factory-fault");
       continue;
     default:
       ++stats_.faults;
+      skip(spec, "factory-fault");
       continue;
     }
 
     const std::uintptr_t address = reinterpret_cast<std::uintptr_t>(instance);
     if (address < kMinValidAddress || (address & 7u) != 0) {
       ++stats_.instance_invalid;
+      skip(spec, "instance-invalid");
       continue;
     }
 
     const LoadedModule *owner = ImageContaining(address);
     if (owner == nullptr) {
       ++stats_.instance_outside_image;
+      skip(spec, "instance-outside-image");
       continue;
     }
 
@@ -253,10 +282,13 @@ void GlobalsCollector::Collect(std::vector<fenv::GlobalIR> &out) {
     if (!ReadPtr(address, vtable) || vtable < kMinValidAddress ||
         (vtable & 7u) != 0) {
       ++stats_.vtable_unreadable;
+      skip(spec, "vtable-unreadable");
       continue;
     }
-    if (ImageContaining(vtable) == nullptr) {
+    const LoadedModule *vtable_owner = ImageContaining(vtable);
+    if (vtable_owner == nullptr) {
       ++stats_.vtable_outside_image;
+      skip(spec, "vtable-outside-image");
       continue;
     }
 
@@ -264,12 +296,20 @@ void GlobalsCollector::Collect(std::vector<fenv::GlobalIR> &out) {
     if (rtti_it == vtables_.end() || rtti_it->second == nullptr ||
         rtti_it->second->name.empty()) {
       ++stats_.rtti_unresolved;
+      // Module-relative RVA only: the log is diagnostic, the IR stays
+      // address-free. A miss here means the vtable is a secondary table or
+      // the RTTI pass-4 catalog did not reach it.
+      LogLine("global %s!%s: skip=rtti-unresolved vtable_module=%s "
+              "vtable_rva=0x%X",
+              spec.module, spec.name, vtable_owner->name.c_str(),
+              static_cast<unsigned>(vtable - vtable_owner->base));
       continue;
     }
     const RttiClass &rtti = *rtti_it->second;
 
     if (!seen.insert(std::make_pair(owner->name, rtti.name)).second) {
       ++stats_.duplicate;
+      skip(spec, "duplicate-identity");
       continue;
     }
 

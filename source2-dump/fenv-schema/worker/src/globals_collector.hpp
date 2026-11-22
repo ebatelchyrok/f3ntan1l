@@ -28,6 +28,7 @@
 #define FENV_WORKER_GLOBALS_COLLECTOR_HPP
 
 #include <cstdint>
+#include <span>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -47,8 +48,10 @@ struct InterfaceSpec {
 };
 
 // The committed acquisition table (see the .cpp for per-row citations). It is
-// data-only: extending it never requires an RVA or a code change.
-const std::vector<InterfaceSpec> &DocumentedInterfaces();
+// data-only: extending it never requires an RVA or a code change. Returned as a
+// span over a constexpr array, so a manual-mapped image never depends on a
+// function-local static's guard/destructor to enumerate it.
+std::span<const InterfaceSpec> DocumentedInterfaces();
 
 // Outcome of one `CreateInterface` call, kept distinct so the skip counters
 // distinguish "the module has no export" from "the name is not registered".
@@ -80,6 +83,7 @@ struct GlobalsStats {
   int module_absent = 0;
   int export_absent = 0;
   int not_registered = 0;
+  int host_unavailable = 0;
   int faults = 0;
   int instance_invalid = 0; // non-null but below the pointer floor / misaligned
   int instance_outside_image = 0;
@@ -96,7 +100,7 @@ public:
   GlobalsCollector(const std::vector<LoadedModule> &modules,
                    const std::vector<RttiRecord> &rtti,
                    const SchemaWalker *walker, GlobalsHost host,
-                   std::vector<InterfaceSpec> specs);
+                   std::span<const InterfaceSpec> specs);
 
   // Appends one `fenv::GlobalIR` per proven identity to `out`. Call once.
   void Collect(std::vector<fenv::GlobalIR> &out);
@@ -119,7 +123,15 @@ private:
 
 // True when `specs` has no empty/duplicate (module, name) pair. Exposed so the
 // self-test can lock the committed table shape.
-bool InterfaceSpecsAreValid(const std::vector<InterfaceSpec> &specs);
+bool InterfaceSpecsAreValid(std::span<const InterfaceSpec> specs);
+
+// Worker diagnostics. `LogGlobalsBegin` is called before the collector is
+// constructed and `LogGlobalsDone` after it returns (or after a documented
+// failure), so a zero-row or aborted collection can never be silent. Both are
+// exposed so the self-test can assert the exact line shape through the log
+// sink.
+void LogGlobalsBegin(int specs, int modules, int rtti, bool host_available);
+void LogGlobalsDone(const GlobalsStats &stats);
 
 } // namespace fenv::worker
 

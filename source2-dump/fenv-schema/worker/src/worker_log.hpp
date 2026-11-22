@@ -11,8 +11,15 @@
 
 namespace fenv::worker {
 
+using LogSink = void (*)(const char *line, void *context);
+
 void SetLogEnabled(bool enabled);
 bool LogEnabled();
+
+// Test/diagnostic sink. Every formatted line is offered to the sink before the
+// enabled/file gates, so a self-test can assert the exact diagnostics even when
+// file logging is disabled. Single-threaded worker: no lock.
+void SetLogSink(LogSink sink, void *context);
 
 void LogInit(const char *name);
 void LogShutdown();

@@ -26,12 +26,19 @@ namespace {
 
 bool g_enabled = true;
 std::FILE *g_file = nullptr;
+LogSink g_sink = nullptr;
+void *g_sink_context = nullptr;
 
 } // namespace
 
 void SetLogEnabled(bool enabled) { g_enabled = enabled; }
 
 bool LogEnabled() { return g_enabled; }
+
+void SetLogSink(LogSink sink, void *context) {
+  g_sink = sink;
+  g_sink_context = context;
+}
 
 void LogInit(const char *name) {
   if (!g_enabled || g_file != nullptr || name == nullptr)
@@ -56,15 +63,17 @@ void LogShutdown() {
 }
 
 void LogLine(const char *format, ...) {
-  if (!g_enabled)
-    return;
-
   char buffer[1024];
   va_list args;
   va_start(args, format);
   const int written = std::vsnprintf(buffer, sizeof(buffer), format, args);
   va_end(args);
   if (written <= 0)
+    return;
+
+  if (g_sink != nullptr)
+    g_sink(buffer, g_sink_context);
+  if (!g_enabled)
     return;
 
   ::OutputDebugStringA(buffer);

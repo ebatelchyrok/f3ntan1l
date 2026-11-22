@@ -1109,6 +1109,10 @@ FakeGlobalsResolver(void *context, const fenv::worker::LoadedModule &module,
   return fenv::worker::CreateInterfaceStatus::NotRegistered;
 }
 
+void CaptureLogLine(const char *line, void *context) {
+  static_cast<std::vector<std::string> *>(context)->emplace_back(line);
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -2452,11 +2456,19 @@ int main(int argc, char **argv) {
         {"client.dll", "NoRtti"},       {"absent.dll", "Good"},
     };
 
+    std::vector<std::string> log_lines;
+    fenv::worker::SetLogSink(&CaptureLogLine, &log_lines);
+    fenv::worker::LogGlobalsBegin(static_cast<int>(specs.size()),
+                                  static_cast<int>(globals_modules.size()),
+                                  static_cast<int>(globals_rtti.size()), true);
+
     GlobalsCollector collector(globals_modules, globals_rtti, &walker, host,
                                specs);
     std::vector<fenv::GlobalIR> rows;
     collector.Collect(rows);
     const GlobalsStats &stats = collector.stats();
+    fenv::worker::LogGlobalsDone(stats);
+    fenv::worker::SetLogSink(nullptr, nullptr);
 
     checker.Check(rows.size() == 1 && stats.rows == 1,
                   "globals: one proven identity emitted",
@@ -2492,6 +2504,32 @@ int main(int argc, char **argv) {
     checker.Check(stats.rtti_unresolved == 1,
                   "globals: vtable without RTTI counted");
     checker.Check(stats.duplicate == 1, "globals: duplicate identity counted");
+    const auto has_line = [&log_lines](const std::string &needle) {
+      for (const std::string &line : log_lines) {
+        if (line.find(needle) != std::string::npos)
+          return true;
+      }
+      return false;
+    };
+    checker.Check(has_line("globals: begin specs=10"),
+                  "globals: begin log line emitted");
+    checker.Check(has_line("globals: done rows=1") &&
+                      has_line("module_absent=1"),
+                  "globals: done log line carries rows and skips");
+    for (const char *reason : {"skip=module-absent",
+                               "skip=export-absent",
+                               "skip=not-registered",
+                               "skip=factory-fault",
+                               "skip=instance-outside-image",
+                               "skip=vtable-unreadable",
+                               "skip=vtable-outside-image",
+                               "skip=rtti-unresolved",
+                               "skip=duplicate-identity"}) {
+      checker.Check(has_line(reason),
+                    std::string("globals: reason logged ") + reason);
+    }
+    checker.Check(has_line("-> client.dll.C_Current"),
+                  "globals: resolved log line emitted");
 
     fenv::DumpIR globals_ir;
     globals_ir.meta.mode = "live";
@@ -2507,6 +2545,14 @@ int main(int argc, char **argv) {
     checker.Check(globals_json.find("\"rva\"") == std::string::npos &&
                       globals_json.find("vtable") == std::string::npos,
                   "globals: serialized rows carry no RVA/address key");
+    fenv::DumpIR empty_globals_ir;
+    empty_globals_ir.meta.mode = "live";
+    const std::string empty_globals_json =
+        fenv::Serialize(empty_globals_ir, true);
+    checker.Check(empty_globals_ir.globals.empty() &&
+                      empty_globals_json.find("\"globals\": []") !=
+                          std::string::npos,
+                  "globals: empty collection is not dropped by the writer");
 
     checker.Check(InterfaceSpecsAreValid(DocumentedInterfaces()) &&
                       !DocumentedInterfaces().empty(),
@@ -2519,6 +2565,24 @@ int main(int argc, char **argv) {
     }
     checker.Check(has_schema_system,
                   "globals: table carries SchemaSystem_001 by name");
+
+    // The production host path, without game code: an export-less module must
+    // report ExportAbsent (not a crash and not a guessed pointer).
+    fenv::worker::GlobalsHost process_host =
+        fenv::worker::MakeProcessGlobalsHost();
+    HMODULE kernel = ::GetModuleHandleA("kernel32.dll");
+    if (kernel != nullptr) {
+      void *probe = nullptr;
+      const CreateInterfaceStatus status = process_host.create_interface(
+          process_host.context,
+          LoadedModule{"kernel32.dll", "",
+                       reinterpret_cast<std::uintptr_t>(kernel), 0x1000},
+          "SchemaSystem_001", probe);
+      checker.Check(status == CreateInterfaceStatus::ExportAbsent &&
+                        probe == nullptr,
+                    "globals: process host reports a missing "
+                    "CreateInterface export");
+    }
 
     if (unreadable_module != nullptr)
       ::VirtualFree(unreadable_module, 0, MEM_RELEASE);

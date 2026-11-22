@@ -34,6 +34,8 @@
 #include <Windows.h>
 
 #include <cstdio>
+#include <exception>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -183,10 +185,35 @@ DWORD WINAPI WorkerThread(void *parameter) {
   // that fails validation is a counted skip; the collection stays empty rather
   // than carrying a guess. The RTTI rows above are the name source, so a row
   // here always has a matching `rtti_classes` entry.
-  fenv::worker::GlobalsCollector globals_collector(
-      modules, rtti, &walker, fenv::worker::MakeProcessGlobalsHost(),
-      fenv::worker::DocumentedInterfaces());
-  globals_collector.Collect(ir.globals);
+  //
+  // Logging is unconditional: `begin` is emitted before any allocation, `done`
+  // runs after a normal return or a caught failure, and every interface emits
+  // its own resolved/skip line. A zero-row or aborted collection therefore
+  // cannot be mistaken for a binary that never ran this code.
+  const std::span<const fenv::worker::InterfaceSpec> globals_specs =
+      fenv::worker::DocumentedInterfaces();
+  const fenv::worker::GlobalsHost globals_host =
+      fenv::worker::MakeProcessGlobalsHost();
+  fenv::worker::LogGlobalsBegin(
+      static_cast<int>(globals_specs.size()), static_cast<int>(modules.size()),
+      static_cast<int>(rtti.size()), globals_host.create_interface != nullptr);
+
+  fenv::worker::GlobalsStats global_stats;
+  global_stats.specs = static_cast<int>(globals_specs.size());
+  try {
+    fenv::worker::GlobalsCollector globals_collector(
+        modules, rtti, &walker, globals_host, globals_specs);
+    globals_collector.Collect(ir.globals);
+    global_stats = globals_collector.stats();
+  } catch (const std::exception &error) {
+    ir.globals.clear();
+    fenv::worker::LogLine("globals: failed stage=collect exception=%s",
+                          error.what());
+  } catch (...) {
+    ir.globals.clear();
+    fenv::worker::LogLine("globals: failed stage=collect exception=unknown");
+  }
+
   // A globals row must not name a module the IR does not carry: a consumer
   // attaches rows through `modules[]`, and a module with no schema/RTTI row
   // would otherwise make the row unattributable.
@@ -204,18 +231,7 @@ DWORD WINAPI WorkerThread(void *parameter) {
       ir.modules.push_back(std::move(new_module));
     }
   }
-  const fenv::worker::GlobalsStats &global_stats = globals_collector.stats();
-  fenv::worker::LogLine(
-      "globals: rows=%d specs=%d module_absent=%d export_absent=%d "
-      "not_registered=%d faults=%d instance_invalid=%d "
-      "instance_outside_image=%d vtable_unreadable=%d "
-      "vtable_outside_image=%d rtti_unresolved=%d duplicates=%d",
-      global_stats.rows, global_stats.specs, global_stats.module_absent,
-      global_stats.export_absent, global_stats.not_registered,
-      global_stats.faults, global_stats.instance_invalid,
-      global_stats.instance_outside_image, global_stats.vtable_unreadable,
-      global_stats.vtable_outside_image, global_stats.rtti_unresolved,
-      global_stats.duplicate);
+  fenv::worker::LogGlobalsDone(global_stats);
 
   // Flattened serializers live in networksystem.dll, not in SchemaSystem.
   // Resolution is by interface name only (no RVA); an unavailable module or an
