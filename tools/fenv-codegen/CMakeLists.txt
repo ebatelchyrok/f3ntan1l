@@ -60,6 +60,7 @@ add_executable(fenv-codegen
     src/emit_heroes.cpp
     src/emit_units_buildings.cpp
     src/emit_game_database.cpp
+    src/emit_hud.cpp
     src/class_parity.cpp
     src/hero_parity.cpp
     src/emit_ability_specials.cpp

@@ -47,10 +47,14 @@ DumpIR LoadIr(const LoadOptions &options, DiagSink &diag);
 // files, gameevents), decoded exactly like the IR loader reads them.
 // `image_files` holds every `panorama/images/...` path in the tree; the
 // localization emitter needs it to verify conventional icon assets against the
-// real archive instead of assuming they exist.
+// real archive instead of assuming they exist. `layout_files` holds every
+// `panorama/layout/...` path; the HUD collector needs the same path-only
+// view for the offline layout list. Both are collected regardless of the
+// text whitelist.
 struct VpkSnapshot {
   std::map<std::string, std::string> texts;
   std::set<std::string> image_files;
+  std::set<std::string> layout_files;
   std::string source = "none"; // vpk | cache | none
 };
 

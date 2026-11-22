@@ -1619,7 +1619,8 @@ std::string ZeroPadded(std::uint16_t value) {
 }
 
 std::map<std::string, std::string>
-ReadVpkTexts(const fs::path &vpk_dir, std::set<std::string> *image_files) {
+ReadVpkTexts(const fs::path &vpk_dir, std::set<std::string> *image_files,
+             std::set<std::string> *layout_files) {
   std::map<std::string, std::string> texts;
   std::string data;
   std::string error;
@@ -1692,6 +1693,9 @@ ReadVpkTexts(const fs::path &vpk_dir, std::set<std::string> *image_files) {
           if (image_files != nullptr && full.starts_with("panorama/images/")) {
             image_files->insert(full);
           }
+          if (layout_files != nullptr && full.starts_with("panorama/layout/")) {
+            layout_files->insert(full);
+          }
           if (WantedVpkFile(full)) {
             entries[full] = Entry{archive, offset, length, std::move(preload)};
           }
@@ -1699,6 +1703,9 @@ ReadVpkTexts(const fs::path &vpk_dir, std::set<std::string> *image_files) {
           const std::string full = path + "/" + name + "." + ext;
           if (image_files != nullptr && full.starts_with("panorama/images/")) {
             image_files->insert(full);
+          }
+          if (layout_files != nullptr && full.starts_with("panorama/layout/")) {
+            layout_files->insert(full);
           }
           if (WantedVpkFile(full)) {
             entries[full] = Entry{archive, offset, length, {}};
@@ -1730,7 +1737,8 @@ ReadVpkTexts(const fs::path &vpk_dir, std::set<std::string> *image_files) {
 }
 
 std::map<std::string, std::string>
-ReadCacheTexts(const fs::path &cache_dir, std::set<std::string> *image_files) {
+ReadCacheTexts(const fs::path &cache_dir, std::set<std::string> *image_files,
+               std::set<std::string> *layout_files) {
   std::map<std::string, std::string> texts;
   std::error_code error;
   fs::recursive_directory_iterator it(
@@ -1752,6 +1760,9 @@ ReadCacheTexts(const fs::path &cache_dir, std::set<std::string> *image_files) {
         it->path().lexically_relative(cache_dir).generic_string();
     if (image_files != nullptr && full.starts_with("panorama/images/")) {
       image_files->insert(full);
+    }
+    if (layout_files != nullptr && full.starts_with("panorama/layout/")) {
+      layout_files->insert(full);
     }
     if (!WantedVpkFile(full)) {
       continue;
@@ -2595,15 +2606,21 @@ VpkSnapshot LoadVpkSnapshot(const LoadOptions &options) {
   VpkSnapshot snapshot;
   const fs::path vpk_dir = ResolveVpkDir(options.vpk_dir, options.allow_env);
   if (!vpk_dir.empty()) {
-    snapshot.texts = ReadVpkTexts(vpk_dir, &snapshot.image_files);
-    snapshot.source = snapshot.texts.empty() ? "none" : "vpk";
+    snapshot.texts =
+        ReadVpkTexts(vpk_dir, &snapshot.image_files, &snapshot.layout_files);
+    snapshot.source = snapshot.texts.empty() && snapshot.layout_files.empty()
+                          ? "none"
+                          : "vpk";
     return snapshot;
   }
   const fs::path vpk_cache =
       ResolveVpkCache(options.repo_root, options.vpk_cache, options.allow_env);
   if (!vpk_cache.empty()) {
-    snapshot.texts = ReadCacheTexts(vpk_cache, &snapshot.image_files);
-    snapshot.source = snapshot.texts.empty() ? "none" : "cache";
+    snapshot.texts = ReadCacheTexts(vpk_cache, &snapshot.image_files,
+                                    &snapshot.layout_files);
+    snapshot.source = snapshot.texts.empty() && snapshot.layout_files.empty()
+                          ? "none"
+                          : "cache";
   }
   return snapshot;
 }
@@ -2742,10 +2759,10 @@ DumpIR LoadIr(const LoadOptions &options, DiagSink &diag) {
   std::map<std::string, std::string> texts;
   std::string vpk_source = "none";
   if (!vpk_dir.empty()) {
-    texts = ReadVpkTexts(vpk_dir, nullptr);
+    texts = ReadVpkTexts(vpk_dir, nullptr, nullptr);
     vpk_source = texts.empty() ? "none" : "vpk";
   } else if (!vpk_cache.empty()) {
-    texts = ReadCacheTexts(vpk_cache, nullptr);
+    texts = ReadCacheTexts(vpk_cache, nullptr, nullptr);
     vpk_source = texts.empty() ? "none" : "cache";
   }
 
