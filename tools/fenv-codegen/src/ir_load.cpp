@@ -1099,6 +1099,26 @@ SchemaBundle AdaptFenvDump(const fenv::DumpIR &ir, Skips &skips) {
   }
   bundle.meta.total_enumerators = enumerators;
   bundle.source = "dump_json";
+  // Live worker globals (CreateInterface-resolved singletons): identity only,
+  // never addresses. fenv::GlobalKind enumerators numerically match the
+  // codegen GlobalKind (Static=0, Pointer=1, Pattern=2).
+  for (const fenv::GlobalIR &raw_global : ir.globals) {
+    if (raw_global.name.empty()) {
+      skips.Bump("global_unnamed");
+      continue;
+    }
+    GlobalIR global;
+    global.name = raw_global.name;
+    global.hash = Fnv1a32(raw_global.name);
+    global.module = raw_global.module;
+    global.kind = static_cast<GlobalKind>(raw_global.kind);
+    global.rva = 0;
+    global.vtable_rva = 0;
+    global.has_schema = raw_global.has_schema;
+    global.parent = raw_global.parent;
+    global.function_count = raw_global.function_count;
+    bundle.globals.push_back(std::move(global));
+  }
   return bundle;
 }
 
