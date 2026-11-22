@@ -51,6 +51,9 @@ LARGE_REGISTRIES = {
     # pointing into a shared float pool; splitting it would break the
     # binary-search contract on (ability, key).
     "ability_specials.gen.hpp",
+    # Engine singleton identity census (17k rows): splitting by module would
+    # break the (name, module) identity contract the static_asserts enforce.
+    "globals.gen.hpp",
 }
 REGISTRY_MAX_LINES = 40000
 

@@ -267,8 +267,8 @@ void SelfTestGlobals(TestState &test, const GoldenFixture &fixture,
                    has("enum class GlobalKind : std::uint8_t {") &&
                    has("struct GlobalSpec {") &&
                    has("constexpr const GlobalSpec* FindGlobal(") &&
-                   has("static_assert(GlobalHashesMatchStrings(),") &&
-                   has("static_assert(GlobalIdentitiesAreUnique(),") &&
+                   has("constexpr bool GlobalHashesMatchStrings()") &&
+                   has("constexpr bool GlobalIdentitiesAreUnique()") &&
                    has("GlobalKind::Pattern"),
                "globals: emitted header carries the registry contract",
                render_error);

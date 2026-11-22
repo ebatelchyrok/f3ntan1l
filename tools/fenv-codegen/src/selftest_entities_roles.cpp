@@ -303,10 +303,10 @@ void SelfTestEntitiesRoles(TestState &test, const Cli &cli) {
                    has("enum class EntityRole : std::uint8_t {") &&
                    has("struct EntityClassSpec {") &&
                    has("constexpr const EntityClassSpec* FindEntityClass(") &&
-                   has("static_assert(EntityHashesMatchStrings(),") &&
-                   has("static_assert(EntityModulesMatchSides(),") &&
-                   has("static_assert(EntityRolesMatchKinds(),") &&
-                   has("static_assert(EntityIdentitiesAreUnique(),"),
+                   has("constexpr bool EntityHashesMatchStrings()") &&
+                   has("constexpr bool EntityModulesMatchSides()") &&
+                   has("constexpr bool EntityRolesMatchKinds()") &&
+                   has("constexpr bool EntityIdentitiesAreUnique()"),
                "entities-roles: emitted header carries the census contract",
                render_error);
     test.Check(rendered &&

@@ -29,6 +29,7 @@
 #endif
 #include "dota/generated/protobuf_fields.gen.hpp"
 #include "dota/generated/units_buildings.gen.hpp"
+#include "dota/registries.hpp"
 #include "dota/hud_ui.hpp"
 #include "dota/map_aware.hpp"
 #include "dota/match_objects.hpp"
