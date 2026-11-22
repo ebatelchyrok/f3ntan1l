@@ -13,6 +13,7 @@
  */
 #include "fenv/ir.hpp"
 #include "game_probes.hpp"
+#include "globals_collector.hpp"
 #include "ir_builder.hpp"
 #include "ir_json.hpp"
 #include "module_list.hpp"
@@ -34,6 +35,7 @@
 
 #include <cstdio>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -176,6 +178,45 @@ DWORD WINAPI WorkerThread(void *parameter) {
   fenv::DumpIR ir;
   fenv::worker::BuildDumpIR(walker, rtti, ir);
 
+  // Engine globals are resolved by documented interface name only (never an
+  // RVA). A module that is absent, a name that is not registered or a pointer
+  // that fails validation is a counted skip; the collection stays empty rather
+  // than carrying a guess. The RTTI rows above are the name source, so a row
+  // here always has a matching `rtti_classes` entry.
+  fenv::worker::GlobalsCollector globals_collector(
+      modules, rtti, &walker, fenv::worker::MakeProcessGlobalsHost(),
+      fenv::worker::DocumentedInterfaces());
+  globals_collector.Collect(ir.globals);
+  // A globals row must not name a module the IR does not carry: a consumer
+  // attaches rows through `modules[]`, and a module with no schema/RTTI row
+  // would otherwise make the row unattributable.
+  for (const fenv::GlobalIR &row : ir.globals) {
+    bool known = false;
+    for (const fenv::ModuleIR &module_entry : ir.modules) {
+      if (module_entry.name == row.module) {
+        known = true;
+        break;
+      }
+    }
+    if (!known) {
+      fenv::ModuleIR new_module;
+      new_module.name = row.module;
+      ir.modules.push_back(std::move(new_module));
+    }
+  }
+  const fenv::worker::GlobalsStats &global_stats = globals_collector.stats();
+  fenv::worker::LogLine(
+      "globals: rows=%d specs=%d module_absent=%d export_absent=%d "
+      "not_registered=%d faults=%d instance_invalid=%d "
+      "instance_outside_image=%d vtable_unreadable=%d "
+      "vtable_outside_image=%d rtti_unresolved=%d duplicates=%d",
+      global_stats.rows, global_stats.specs, global_stats.module_absent,
+      global_stats.export_absent, global_stats.not_registered,
+      global_stats.faults, global_stats.instance_invalid,
+      global_stats.instance_outside_image, global_stats.vtable_unreadable,
+      global_stats.vtable_outside_image, global_stats.rtti_unresolved,
+      global_stats.duplicate);
+
   // Flattened serializers live in networksystem.dll, not in SchemaSystem.
   // Resolution is by interface name only (no RVA); an unavailable module or an
   // empty set is a zero-row result, never a failure of the schema dump.
@@ -272,11 +313,12 @@ DWORD WINAPI WorkerThread(void *parameter) {
   std::snprintf(
       summary, sizeof(summary),
       "ok modules=%d classes=%d fields=%d statics=%d enums=%d "
-      "rtti=%d netprops=%d probes=%d wire=%d bytes=%d",
+      "rtti=%d globals=%d netprops=%d probes=%d wire=%d bytes=%d",
       schema_modules, static_cast<int>(ir.classes.size()),
       static_cast<int>(ir.fields.size()), static_cast<int>(ir.statics.size()),
       static_cast<int>(ir.enums.size()),
-      static_cast<int>(ir.rtti_classes.size()), netprop_rows,
+      static_cast<int>(ir.rtti_classes.size()),
+      static_cast<int>(ir.globals.size()), netprop_rows,
       static_cast<int>(ir.probes.size()), static_cast<int>(ir.wire.size()),
       static_cast<int>(json.size()));
   fenv::worker::LogLine("%s", summary);

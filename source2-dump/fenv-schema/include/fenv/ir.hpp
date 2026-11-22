@@ -9,9 +9,10 @@
  *   - the offline PE probe (`src/`), which fills modules/exports/interfaces and
  *     leaves the live collections empty;
  *   - the injected worker (`worker/`), which fills classes, fields, statics,
- *     enums, RTTI rows and (from `networksystem.dll`) netprop rows from the
- *     running game, plus the read-only gameplay probe rows and the embedded
- *     `FileDescriptorProto` blobs (`probes`, `wire`).
+ *     enums, RTTI rows, interface-resolved engine globals and (from
+ *     `networksystem.dll`) netprop rows from the running game, plus the
+ *     read-only gameplay probe rows and the embedded `FileDescriptorProto`
+ *     blobs (`probes`, `wire`).
  *
  * Additive evolution only: v1 collections may gain optional fields/keys, so
  * consumers must ignore keys they do not know. `kIrFormatVersion` is bumped
@@ -218,6 +219,38 @@ struct NetpropIR {
 };
 
 // ---------------------------------------------------------------------------
+// Engine globals (worker read-only observation)
+// ---------------------------------------------------------------------------
+//
+// One row per engine singleton the worker could resolve. Acquisition is
+// interface-name only: the worker calls a loaded module's own
+// `CreateInterface("<name>")` (the same documented mechanism the schema
+// collector uses for `SchemaSystem_001`), reads the returned object's vtable
+// pointer through the SEH primitives and resolves the C++ class name from the
+// RTTI already scanned for that image. No RVA, offset or process address is
+// baked into the code, and none is emitted: the identity is (module, class).
+// A slice that cannot be proven end-to-end (missing module, missing export,
+// unregistered name, unreadable pointer, vtable outside an image, no RTTI
+// record) is counted as a skip and produces no row -- never a guess.
+enum class GlobalKind : std::uint8_t {
+  Static = 0,  // object lives in a module's writable data (not emitted yet)
+  Pointer = 1, // factory-returned singleton pointer (CreateInterface path)
+  Pattern = 2, // signature-resolved global (not emitted by this worker)
+};
+
+struct GlobalIR {
+  std::string module; // image that answered and contains the singleton
+  std::string name;   // RTTI class name of the singleton, e.g. "CCvar"
+  std::string parent; // RTTI direct parent, empty for a root class
+  GlobalKind kind = GlobalKind::Pointer;
+  bool has_schema = false; // a schema class with this (module, name) exists
+  std::uint32_t function_count = 0; // primary vtable slots, 0 if unknown
+  // The documented CreateInterface token that resolved this global. Provenance
+  // only; consumers that key on (module, name) ignore it.
+  std::string interface_name;
+};
+
+// ---------------------------------------------------------------------------
 // Live gameplay probes (worker read-only observation)
 // ---------------------------------------------------------------------------
 //
@@ -293,6 +326,7 @@ struct DumpIR {
   std::vector<StaticFieldIR> statics;
   std::vector<EnumIR> enums;
   std::vector<RttiClassIR> rtti_classes;
+  std::vector<GlobalIR> globals;
   std::vector<NetpropIR> netprops;
   std::vector<ProbeIR> probes;
   std::vector<WireBlobIR> wire;
@@ -306,6 +340,7 @@ void Canonicalize(DumpIR &ir);
 const char *ToString(PeArch arch);
 const char *ToString(InterfaceSource source);
 const char *ToString(ClassLayout layout);
+const char *ToString(GlobalKind kind);
 const char *ToString(ProbeStatus status);
 
 } // namespace fenv

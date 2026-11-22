@@ -55,6 +55,18 @@ const char *ToString(ClassLayout layout) {
   return "unknown";
 }
 
+const char *ToString(GlobalKind kind) {
+  switch (kind) {
+  case GlobalKind::Static:
+    return "static";
+  case GlobalKind::Pointer:
+    return "pointer";
+  case GlobalKind::Pattern:
+    return "pattern";
+  }
+  return "pointer";
+}
+
 const char *ToString(ProbeStatus status) {
   switch (status) {
   case ProbeStatus::Ok:
@@ -128,6 +140,15 @@ void Canonicalize(DumpIR &ir) {
   std::sort(ir.rtti_classes.begin(), ir.rtti_classes.end(),
             [](const RttiClassIR &a, const RttiClassIR &b) {
               return std::tie(a.module, a.name) < std::tie(b.module, b.name);
+            });
+
+  // Global identity is (module, class). `interface` is provenance, so it is
+  // part of the sort key to stay a total order, but a duplicate identity is a
+  // collector bug and is preserved for the consumer to see.
+  std::sort(ir.globals.begin(), ir.globals.end(),
+            [](const GlobalIR &a, const GlobalIR &b) {
+              return std::tie(a.module, a.name, a.interface_name, a.kind) <
+                     std::tie(b.module, b.name, b.interface_name, b.kind);
             });
 
   std::sort(ir.netprops.begin(), ir.netprops.end(),
@@ -572,6 +593,31 @@ void WriteRttiClass(JsonWriter &w, const RttiClassIR &entry) {
   w.EndObject();
 }
 
+void WriteGlobal(JsonWriter &w, const GlobalIR &entry) {
+  w.BeginObject();
+  w.Key("module");
+  w.Str(entry.module);
+  w.Key("name");
+  w.Str(entry.name);
+  if (!entry.parent.empty()) {
+    w.Key("parent");
+    w.Str(entry.parent);
+  }
+  w.Key("kind");
+  w.Str(ToString(entry.kind));
+  w.Key("has_schema");
+  w.Bool(entry.has_schema);
+  if (entry.function_count != 0) {
+    w.Key("function_count");
+    w.UInt(entry.function_count);
+  }
+  if (!entry.interface_name.empty()) {
+    w.Key("interface");
+    w.Str(entry.interface_name);
+  }
+  w.EndObject();
+}
+
 void WriteNetprop(JsonWriter &w, const NetpropIR &entry) {
   w.BeginObject();
   w.Key("module");
@@ -731,6 +777,7 @@ std::string Serialize(const DumpIR &input, bool pretty) {
   WriteArray(writer, "statics", ir.statics, WriteStaticField);
   WriteArray(writer, "enums", ir.enums, WriteEnum);
   WriteArray(writer, "rtti_classes", ir.rtti_classes, WriteRttiClass);
+  WriteArray(writer, "globals", ir.globals, WriteGlobal);
   WriteArray(writer, "netprops", ir.netprops, WriteNetprop);
   WriteArray(writer, "probes", ir.probes, WriteProbe);
   WriteArray(writer, "wire", ir.wire, WriteWireBlob);

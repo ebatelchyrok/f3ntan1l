@@ -144,6 +144,40 @@ under their shared lock and the lock is dropped before serializer objects are
 walked, so writers are only delayed for the pointer copy. Skip counters are
 logged (`netprops: rows=… pages=… cycles=…`), not hidden.
 
+## Engine globals collector (`CreateInterface` names only)
+
+`src/globals_collector.cpp` fills the IR `globals` collection. It never bakes
+an RVA or a process address and never scans `.data` for vtable pointers. The
+acquisition chain is the one documented for `SchemaSystem_001`:
+
+| Step | Operation |
+|---|---|
+| interface table | `DocumentedInterfaces()` — `(module, CreateInterface token)` rows from `docs/ida_contracts/interfaces.md` §2 and `interfaces_full.md` §2 |
+| resolve | `module!CreateInterface(name, &error)` (verified per-module `InterfaceReg` walk; factory takes no arguments and returns a pre-allocated singleton, `interfaces.md` §1.1) |
+| validate | pointer inside a loaded image, 8-byte aligned, first qword readable through SEH |
+| name | first qword must be a vtable the RTTI scan already recorded for that image; class name, parent and slot count come from that record |
+| emit | one `GlobalIR` row per `(module, class)` with `kind=pointer`, `has_schema`, and the resolving `interface` token |
+
+The module argument is load-bearing: `CreateInterface` only answers for names
+registered in its own chain. A name documented as reachable only through
+another object's `QueryInterface` (`ResourceManifestRegistry001`,
+`ResourceHandleUtils001`) is deliberately not in the table — it can never
+resolve through this path (`interfaces_full.md` §8.1/§10).
+
+Every failure is a counted skip with a stable counter, not a row:
+`module_absent`, `export_absent`, `not_registered`, `faults`,
+`instance_invalid`, `instance_outside_image`, `vtable_unreadable`,
+`vtable_outside_image`, `rtti_unresolved`, `duplicate`. The worker logs the
+aggregate as `globals: rows=… specs=… …` and never emits an address: the JSON
+row is `{module, name, parent?, kind, has_schema, function_count?, interface?}`.
+
+The self-test drives the collector against a synthetic image with a real
+`PAGE_NOACCESS`/reserved module page and a fake factory chain, and asserts one
+proven row, every skip counter, deterministic serialization, and that the
+serialized rows contain no `rva`/`vtable` key.
+
+
+
 ## Read-only gameplay probes
 
 `worker/src/game_probes.cpp` observes the gameplay core without hooks, writes
@@ -223,6 +257,16 @@ dump --unmap` performs the actual release with a second stub (RtlDeleteFunctionT
 - **Class record tail** — `SchemaClassInfoData_t +0x2E` (no reader/writer) and
   `+0x40` (no reader; historically `m_pStaticFields`) are declared but never
   read. The struct size `0x70` is INFERRED from the binding-size calculator.
+- **Engine globals table** — the collector attempts only the 17
+  `(module, CreateInterface name)` pairs documented in
+  `docs/ida_contracts/interfaces.md` §2 and `interfaces_full.md` §2. A name
+  outside that table is never guessed. Rows are interface-returned singletons
+  only: `.data` vtable cross-reference scanning and pattern globals are not
+  emitted by this worker. `fenv-codegen --emit globals` reads the dezlock
+  `_all-modules.json` shape through `ir_load.cpp`; mapping the new
+  `fenv::DumpIR.globals` collection there is a codegen-side slice, so a live
+  dump currently produces the rows but the emitter still reports an empty
+  source until that adapter lands.
 - **Static fields** — the verified record has no static-field array, so the IR
   `statics` collection is always empty for live dumps; only static metadata is
   emitted.

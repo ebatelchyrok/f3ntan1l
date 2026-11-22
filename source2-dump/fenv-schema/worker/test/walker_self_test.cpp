@@ -22,6 +22,7 @@
 #include "ir_json.hpp"
 #include "encoding.hpp"
 #include "game_probes.hpp"
+#include "globals_collector.hpp"
 #include "netprops_abi.hpp"
 #include "netprops_collector.hpp"
 #include "pattern_scan.hpp"
@@ -54,6 +55,14 @@
 
 namespace {
 
+using fenv::worker::CreateInterfaceStatus;
+using fenv::worker::DocumentedInterfaces;
+using fenv::worker::GlobalsCollector;
+using fenv::worker::GlobalsHost;
+using fenv::worker::GlobalsStats;
+using fenv::worker::InterfaceSpec;
+using fenv::worker::InterfaceSpecsAreValid;
+using fenv::worker::LoadedModule;
 using fenv::worker::RttiClass;
 using fenv::worker::RttiRecord;
 using fenv::worker::SchemaWalker;
@@ -1046,6 +1055,58 @@ const fenv::NetpropIR *FindNetprop(const std::vector<fenv::NetpropIR> &rows,
       return &row;
   }
   return nullptr;
+}
+
+// ---------------------------------------------------------------------------
+// Globals collector fixture
+//
+// One fake image named `client.dll` (so the synthetic schema walker proves
+// `has_schema=true` for `C_Current`), one RTTI record for its vtable, and a
+// resolver that returns every failure mode the collector must count. The
+// unreadable case is a reserved (never committed) page that the module list
+// still claims, so containment succeeds and the guarded read faults.
+// ---------------------------------------------------------------------------
+
+struct GlobalsFixture {
+  std::uintptr_t good_object = 0;
+  std::uintptr_t unreadable_object = 0;
+  std::uintptr_t outside_object = 0;
+  std::uintptr_t bad_vtable_object = 0;
+  std::uintptr_t no_rtti_object = 0;
+};
+
+fenv::worker::CreateInterfaceStatus
+FakeGlobalsResolver(void *context, const fenv::worker::LoadedModule &module,
+                    const char *name, void *&out) {
+  const auto *fixture = static_cast<const GlobalsFixture *>(context);
+  out = nullptr;
+  if (module.name != "client.dll")
+    return fenv::worker::CreateInterfaceStatus::NotRegistered;
+  if (std::strcmp(name, "Good") == 0 || std::strcmp(name, "GoodAgain") == 0) {
+    out = reinterpret_cast<void *>(fixture->good_object);
+    return fenv::worker::CreateInterfaceStatus::Resolved;
+  }
+  if (std::strcmp(name, "ExportAbsent") == 0)
+    return fenv::worker::CreateInterfaceStatus::ExportAbsent;
+  if (std::strcmp(name, "Fault") == 0)
+    return fenv::worker::CreateInterfaceStatus::Faulted;
+  if (std::strcmp(name, "Unreadable") == 0) {
+    out = reinterpret_cast<void *>(fixture->unreadable_object);
+    return fenv::worker::CreateInterfaceStatus::Resolved;
+  }
+  if (std::strcmp(name, "OutsideImage") == 0) {
+    out = reinterpret_cast<void *>(fixture->outside_object);
+    return fenv::worker::CreateInterfaceStatus::Resolved;
+  }
+  if (std::strcmp(name, "BadVtable") == 0) {
+    out = reinterpret_cast<void *>(fixture->bad_vtable_object);
+    return fenv::worker::CreateInterfaceStatus::Resolved;
+  }
+  if (std::strcmp(name, "NoRtti") == 0) {
+    out = reinterpret_cast<void *>(fixture->no_rtti_object);
+    return fenv::worker::CreateInterfaceStatus::Resolved;
+  }
+  return fenv::worker::CreateInterfaceStatus::NotRegistered;
 }
 
 } // namespace
@@ -2324,6 +2385,143 @@ int main(int argc, char **argv) {
                     "raw descriptor copy reads back byte-identical");
       ::DeleteFileW(path.c_str());
     }
+  }
+
+  // ---- interface-name globals collector ---------------------------------
+  //
+  // Proves the three properties the collector claims: (1) a proven singleton
+  // yields exactly one (module, class) row named from RTTI, (2) every failure
+  // path is a counted skip instead of a row or a crash, (3) a serialized row
+  // carries no RVA/address at all.
+  {
+    FakeImage globals_image(0x10000);
+    FakeImage other_image(0x1000);
+
+    constexpr std::size_t kGlobalObject = 0x1000;
+    constexpr std::size_t kGlobalVtable = 0x2000;
+    constexpr std::size_t kBadVtableObject = 0x1100;
+    constexpr std::size_t kNoRttiObject = 0x1200;
+    constexpr std::size_t kNoRttiVtable = 0x3000;
+
+    globals_image.SetPtr(kGlobalObject, globals_image.Address(kGlobalVtable));
+    globals_image.SetPtr(kBadVtableObject, other_image.Address(0));
+    globals_image.SetPtr(kNoRttiObject, globals_image.Address(kNoRttiVtable));
+
+    // Reserved but never committed memory that the module list still claims:
+    // containment succeeds and the guarded read must fail without taking the
+    // process down. This is the "module image with an unreadable page" case.
+    void *unreadable_module =
+        ::VirtualAlloc(nullptr, 0x1000, MEM_RESERVE, PAGE_NOACCESS);
+    checker.Check(unreadable_module != nullptr,
+                  "globals fixture: reserved unreadable module page");
+
+    RttiClass globals_class;
+    globals_class.name = "C_Current";
+    globals_class.parent = "C_BaseEntity";
+    globals_class.chain = {"C_Current", "C_BaseEntity"};
+    globals_class.vtable_rva = kGlobalVtable;
+    globals_class.function_count = 7;
+    std::vector<RttiRecord> globals_rtti;
+    globals_rtti.push_back(RttiRecord{"client.dll", globals_class});
+
+    std::vector<LoadedModule> globals_modules;
+    globals_modules.push_back(
+        LoadedModule{"client.dll", "C:\\fixture\\client.dll",
+                     globals_image.base(), globals_image.size()});
+    globals_modules.push_back(LoadedModule{
+        "unreadable.dll", "C:\\fixture\\unreadable.dll",
+        reinterpret_cast<std::uintptr_t>(unreadable_module), 0x1000});
+
+    GlobalsFixture fixture;
+    fixture.good_object = globals_image.Address(kGlobalObject);
+    fixture.unreadable_object =
+        reinterpret_cast<std::uintptr_t>(unreadable_module);
+    fixture.outside_object = other_image.Address(0);
+    fixture.bad_vtable_object = globals_image.Address(kBadVtableObject);
+    fixture.no_rtti_object = globals_image.Address(kNoRttiObject);
+
+    GlobalsHost host;
+    host.create_interface = &FakeGlobalsResolver;
+    host.context = &fixture;
+
+    std::vector<InterfaceSpec> specs = {
+        {"client.dll", "Good"},         {"client.dll", "GoodAgain"},
+        {"client.dll", "ExportAbsent"}, {"client.dll", "NotRegistered"},
+        {"client.dll", "Fault"},        {"client.dll", "Unreadable"},
+        {"client.dll", "OutsideImage"}, {"client.dll", "BadVtable"},
+        {"client.dll", "NoRtti"},       {"absent.dll", "Good"},
+    };
+
+    GlobalsCollector collector(globals_modules, globals_rtti, &walker, host,
+                               specs);
+    std::vector<fenv::GlobalIR> rows;
+    collector.Collect(rows);
+    const GlobalsStats &stats = collector.stats();
+
+    checker.Check(rows.size() == 1 && stats.rows == 1,
+                  "globals: one proven identity emitted",
+                  std::to_string(rows.size()));
+    if (rows.size() == 1) {
+      checker.Check(rows[0].module == "client.dll" &&
+                        rows[0].name == "C_Current",
+                    "globals: module/class come from the owning image + RTTI");
+      checker.Check(rows[0].parent == "C_BaseEntity" &&
+                        rows[0].function_count == 7,
+                    "globals: RTTI parent and slot count carried");
+      checker.Check(rows[0].kind == fenv::GlobalKind::Pointer,
+                    "globals: interface singleton is a pointer row");
+      checker.Check(rows[0].has_schema,
+                    "globals: schema class cross-link resolved");
+      checker.Check(rows[0].interface_name == "Good",
+                    "globals: resolving interface token recorded");
+    }
+    checker.Check(stats.specs == 10, "globals: every spec attempted",
+                  std::to_string(stats.specs));
+    checker.Check(stats.module_absent == 1, "globals: missing module counted");
+    checker.Check(stats.export_absent == 1,
+                  "globals: missing CreateInterface export counted");
+    checker.Check(stats.not_registered == 1,
+                  "globals: unregistered name counted");
+    checker.Check(stats.faults == 1, "globals: factory fault counted");
+    checker.Check(stats.instance_outside_image == 1,
+                  "globals: pointer outside every image counted");
+    checker.Check(stats.vtable_unreadable == 1,
+                  "globals: unreadable vtable read counted");
+    checker.Check(stats.vtable_outside_image == 1,
+                  "globals: vtable outside every image counted");
+    checker.Check(stats.rtti_unresolved == 1,
+                  "globals: vtable without RTTI counted");
+    checker.Check(stats.duplicate == 1, "globals: duplicate identity counted");
+
+    fenv::DumpIR globals_ir;
+    globals_ir.meta.mode = "live";
+    globals_ir.globals = rows;
+    const std::string globals_json = fenv::Serialize(globals_ir, true);
+    const std::string globals_json_again = fenv::Serialize(globals_ir, true);
+    checker.Check(globals_json == globals_json_again,
+                  "globals: IR serializes deterministically");
+    checker.Check(globals_json.find("\"globals\"") != std::string::npos &&
+                      globals_json.find("C_Current") != std::string::npos &&
+                      globals_json.find("\"interface\"") != std::string::npos,
+                  "globals: row shape is present in JSON");
+    checker.Check(globals_json.find("\"rva\"") == std::string::npos &&
+                      globals_json.find("vtable") == std::string::npos,
+                  "globals: serialized rows carry no RVA/address key");
+
+    checker.Check(InterfaceSpecsAreValid(DocumentedInterfaces()) &&
+                      !DocumentedInterfaces().empty(),
+                  "globals: documented interface table is well formed");
+    bool has_schema_system = false;
+    for (const InterfaceSpec &spec : DocumentedInterfaces()) {
+      if (std::strcmp(spec.module, "schemasystem.dll") == 0 &&
+          std::strcmp(spec.name, "SchemaSystem_001") == 0)
+        has_schema_system = true;
+    }
+    checker.Check(has_schema_system,
+                  "globals: table carries SchemaSystem_001 by name");
+
+    if (unreadable_module != nullptr)
+      ::VirtualFree(unreadable_module, 0, MEM_RELEASE);
   }
 
   std::printf("\n%d check(s) passed, %d failed\n", checker.passed,
