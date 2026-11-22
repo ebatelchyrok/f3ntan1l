@@ -34,7 +34,7 @@ Usage:
 um_oracle --pid <pid> --module <client.dll|server.dll|host.dll> --rva <hex>
           [--count <n>] [--stride <hex>] [--chain]
           [--expect-vtable-rva <hex>]
-          [--abs <hex>]
+          [--abs <hex>] [--raw]
 ```
 
 - Default mode dumps `count` rows of `stride` bytes starting at `module + rva`,
@@ -46,6 +46,9 @@ um_oracle --pid <pid> --module <client.dll|server.dll|host.dll> --rva <hex>
   `MATCH` / `MISMATCH`, which is the identity proof used for interface globals.
 - `--abs` reads at an absolute address instead of a module-relative one (for
   following a pointer you just resolved).
+- `--raw` prints hex+ascii rows instead of the qword/pointer analysis, which is
+  what you want when decoding a struct whose fields are byte-granular (12-byte
+  vectors, byte flags) — for example one projectile record.
 
 Examples that produced the current findings:
 
