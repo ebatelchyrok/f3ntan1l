@@ -32,6 +32,7 @@
 #include "fentanyl/codegen/emit_map.hpp"
 #include "fentanyl/codegen/emit_netprops.hpp"
 #include "fentanyl/codegen/emit_schema.hpp"
+#include "fentanyl/codegen/emit_wire_ids.hpp"
 #include "fentanyl/codegen/ir.hpp"
 #include "fentanyl/codegen/ir_load.hpp"
 #include "fentanyl/codegen/json_io.hpp"
@@ -1262,6 +1263,9 @@ int CommandEmitHud(const Cli &cli) {
                bytes);
   return kExitOk;
 }
+// Forward declaration: defined after FindFenvIrDumpDir; the wire-ID half of
+// CommandEmitNetprops needs it before that point.
+fs::path FindWireBlobDir(const Cli &cli);
 
 int CommandEmitNetprops(const Cli &cli) {
   if (IsUnderSdkInclude(cli.repo_root, cli.out_dir)) {
@@ -1284,10 +1288,76 @@ int CommandEmitNetprops(const Cli &cli) {
                    static_cast<unsigned long long>(count));
     }
   }
+
+  // Wire-ID half: FileDescriptorProto blobs from engine2, parsed — never
+  // addressed. A machine without blobs reports SKIP and leaves any existing
+  // artifact untouched (exit 0 on the SKIP path, never a false PASS). This
+  // half is independent of the serializer rows below: either, both or neither
+  // may emit.
+  {
+    const fs::path wire_dir = FindWireBlobDir(cli);
+    std::vector<fentanyl::codegen::WireBlob> blobs;
+    std::string wire_error;
+    if (!fentanyl::codegen::LoadWireBlobs(wire_dir, blobs, wire_error)) {
+      std::fprintf(stderr, "[%s] ERROR: %s\n", kTool, wire_error.c_str());
+      return kExitFailure;
+    }
+    if (blobs.empty()) {
+      std::fprintf(stderr,
+                   "[%s] SKIP wire-ids: no FileDescriptorProto blobs in %s; "
+                   "no artifact written\n",
+                   kTool, fentanyl::codegen::PathForLog(wire_dir).c_str());
+    } else {
+      fentanyl::codegen::WireIdTables wire;
+      if (!fentanyl::codegen::BuildWireIdTables(blobs, wire, wire_error)) {
+        std::fprintf(stderr, "[%s] ERROR: wire id registry is invalid: %s\n",
+                     kTool, wire_error.c_str());
+        return kExitFailure;
+      }
+      if (!fentanyl::codegen::ValidateWireIdTables(wire, wire_error)) {
+        std::fprintf(stderr, "[%s] ERROR: wire id registry is invalid: %s\n",
+                     kTool, wire_error.c_str());
+        return kExitFailure;
+      }
+      for (const auto &[key, count] : wire.skips) {
+        if (count != 0) {
+          std::fprintf(stderr, "[%s] wire-skip: %s=%llu\n", kTool, key.c_str(),
+                       static_cast<unsigned long long>(count));
+        }
+      }
+      std::size_t wire_bytes = 0;
+      if (!fentanyl::codegen::WriteWireIdsArtifact(wire, cli.out_dir,
+                                                   wire_bytes, wire_error)) {
+        std::fprintf(stderr, "[%s] ERROR: %s\n", kTool, wire_error.c_str());
+        return kExitFailure;
+      }
+      const auto wire_count_of =
+          [&wire](const char *key) -> unsigned long long {
+        const auto it = wire.counts.find(key);
+        return it == wire.counts.end()
+                   ? 0ull
+                   : static_cast<unsigned long long>(it->second);
+      };
+      std::fprintf(
+          stdout,
+          "[%s] emit wire-ids: rows=%llu domains=%llu clc=%llu net=%llu "
+          "svc=%llu duplicates=%llu\n",
+          kTool, wire_count_of("wire_id_rows"),
+          wire_count_of("wire_id_domains"), wire_count_of("wire_id_clc"),
+          wire_count_of("wire_id_net"), wire_count_of("wire_id_svc"),
+          wire_count_of("wire_id_duplicate_rows"));
+      std::fprintf(stdout, "[%s] wrote %s (%zu bytes)\n", kTool,
+                   fentanyl::codegen::PathForLog(
+                       cli.out_dir / fentanyl::codegen::kWireIdsArtifactName)
+                       .c_str(),
+                   wire_bytes);
+    }
+  }
+
   if (tables.rows.empty()) {
-    // No live serializer rows means the registry cannot be built. Say SKIP and
-    // leave any existing artifact untouched instead of writing an empty table
-    // that would look like a successful emit.
+    // No live serializer rows means the registry cannot be built. Say SKIP
+    // and leave any existing artifact untouched instead of writing an empty
+    // table that would look like a successful emit.
     std::fprintf(stderr,
                  "[%s] SKIP netprops: no DumpIR serializer netprop rows "
                  "(schema source '%s'); no artifact written\n",
@@ -1513,10 +1583,10 @@ fs::path FindRepoDumpDir(const fs::path &repo_root) {
   return best;
 }
 
-// Dump directory with a project-dumper `fenv-ir.json`: the only source that can
-// carry flattened-serializer netprop rows. Explicit --dump-dir wins, then the
-// fenv-schema build output, then the newest schema-dump entry. Empty when none
-// exists, in which case the live netprop check reports SKIP.
+// Dump directory with a project-dumper `fenv-ir.json`: the only source that
+// can carry flattened-serializer netprop rows. Explicit --dump-dir wins, then
+// the fenv-schema build output, then the newest schema-dump entry. Empty when
+// none exists, in which case the live netprop check reports SKIP.
 fs::path FindFenvIrDumpDir(const Cli &cli) {
   if (!cli.dump_dir.empty() &&
       fentanyl::codegen::PathIsFile(cli.dump_dir / "fenv-ir.json")) {
@@ -1556,6 +1626,33 @@ fs::path FindFenvIrDumpDir(const Cli &cli) {
     }
   }
   return best;
+}
+
+// Directory with raw FileDescriptorProto blobs (`wire/*.bin`, `*.fdpb`) —
+// the only input that can carry wire message IDs. Explicit --dump-dir wins,
+// then the fenv-schema build output, then the newest schema-dump entry.
+// Empty when none exists, in which case the wire-ID check reports SKIP.
+fs::path FindWireBlobDir(const Cli &cli) {
+  if (!cli.dump_dir.empty() &&
+      fentanyl::codegen::PathIsDirectory(cli.dump_dir / "wire")) {
+    return cli.dump_dir / "wire";
+  }
+  const fs::path build =
+      cli.repo_root / "source2-dump" / "fenv-schema" / "build" / "wire";
+  if (fentanyl::codegen::PathIsDirectory(build)) {
+    return build;
+  }
+  const fs::path dump = FindFenvIrDumpDir(cli);
+  if (!dump.empty() && fentanyl::codegen::PathIsDirectory(dump / "wire")) {
+    return dump / "wire";
+  }
+  if (!cli.dump_dir.empty()) {
+    return cli.dump_dir / "wire";
+  }
+  if (!dump.empty()) {
+    return dump / "wire";
+  }
+  return cli.repo_root / "source2-dump" / "fenv-schema" / "build" / "wire";
 }
 
 int RunSelfTest(const Cli &cli) {
@@ -2050,7 +2147,8 @@ int RunSelfTest(const Cli &cli) {
       }
       // A `_all-modules.json` covers every dumped module, so its tables must
       // equal the committed registries: no value mismatch, no missing row, no
-      // extra row. Overlap-only success (`matched == compared`) is not enough.
+      // extra row. Overlap-only success (`matched == compared`) is not
+      // enough.
       const bool complete = SourceOf(normalized, "schema") == "dump_json";
       const bool ok =
           parity.available && parity.Compared() > 0 &&
@@ -2334,8 +2432,8 @@ int RunSelfTest(const Cli &cli) {
     const VpkSnapshot snapshot = LoadVpkSnapshot(options);
     DomainOptions domain_options;
     domain_options.repo_root = golden;
-    // Hermetic: no machine wrapper archive and no Lua lib; the ported fallback
-    // tables and canonical pins still apply, deterministically.
+    // Hermetic: no machine wrapper archive and no Lua lib; the ported
+    // fallback tables and canonical pins still apply, deterministically.
     domain_options.wrapper_zip = golden / "no-wrapper.zip";
     domain_options.lua_lib_dir = golden / "no-lua-lib";
     const DomainTables tables =
@@ -2827,8 +2925,8 @@ int RunSelfTest(const Cli &cli) {
     add_row(fixture.heroes, "npc_dota_hero_axe", "Axe");
     add_row(fixture.buffs, "modifier_fountain_aura_buff",
             "Modifier_FountainAuraBuff");
-    // A modifier that only exists in the reference's FALLBACK_THREATS, used by
-    // the "no Lua dumps" check below.
+    // A modifier that only exists in the reference's FALLBACK_THREATS, used
+    // by the "no Lua dumps" check below.
     add_row(fixture.buffs, "modifier_skywrath_mage_mystic_flare",
             "SkywrathMageMysticFlare");
 
@@ -2915,9 +3013,10 @@ int RunSelfTest(const Cli &cli) {
     test.Check(stable, "game-database: double-render byte-identical",
                render_error);
 
-    // No Lua dumps: no inventory may be invented, and the skip counter says so.
-    // ThreatData is the one table the reference seeds with embedded fallbacks;
-    // LoadLuaGameDatabase applies them even when no dump directory exists.
+    // No Lua dumps: no inventory may be invented, and the skip counter says
+    // so. ThreatData is the one table the reference seeds with embedded
+    // fallbacks; LoadLuaGameDatabase applies them even when no dump directory
+    // exists.
     const LuaGameDatabase no_lua = LoadLuaGameDatabase(fs::path{});
     const GameDatabaseTables empty = BuildGameDatabaseTables(fixture, no_lua);
     const auto skip_of = [&empty](const char *key) -> long long {
@@ -3118,8 +3217,9 @@ int RunSelfTest(const Cli &cli) {
                    "renamed/missing rows)",
                    detail);
       } else {
-        // Partial inputs: count drift is reported rather than failed, but both
-        // sides must still overlap substantially and no hash may be invented.
+        // Partial inputs: count drift is reported rather than failed, but
+        // both sides must still overlap substantially and no hash may be
+        // invented.
         const auto reasonable_overlap = [](const DomainParity &p) {
           return p.committed_rows == 0 || p.matched * 2 >= p.committed_rows;
         };
@@ -3136,8 +3236,9 @@ int RunSelfTest(const Cli &cli) {
 
       // Game database: ItemSpec/AbilitySpec/HeroSpec/ThreatSpec rows derive
       // from the Lua dumps filtered through the domain enums; kLinkensPoppers
-      // comes from the item behavior/team data. Counts must equal the committed
-      // header, and the four struct layouts must match line for line.
+      // comes from the item behavior/team data. Counts must equal the
+      // committed header, and the four struct layouts must match line for
+      // line.
       const fs::path lua_dir = ResolveLuaLibDir(cli.repo_root, cli.lua_lib);
       const LuaGameDatabase lua_db = LoadLuaGameDatabase(lua_dir);
       const GameDatabaseTables game_db =
@@ -3671,8 +3772,8 @@ int RunSelfTest(const Cli &cli) {
                    detail);
       }
 
-      // The special-kinds table needs the emitted SpecialKey set, i.e. the full
-      // domain discovery (VPK scripts + wrapper snapshot + Lua dumps).
+      // The special-kinds table needs the emitted SpecialKey set, i.e. the
+      // full domain discovery (VPK scripts + wrapper snapshot + Lua dumps).
       const PipelineRun run =
           RunOnce(cli.repo_root, cli.dump_dir, cli.vpk_dir, cli.vpk_cache);
       DomainOptions options;
@@ -3732,9 +3833,9 @@ int RunSelfTest(const Cli &cli) {
                 [](const SpecialKindTableRow &a, const SpecialKindTableRow &b) {
                   return a.hash == b.hash && a.kind == b.kind;
                 });
-        // The SpecialKey set is VPK-derived: without the gameplay scripts only
-        // the canonical pins are discovered, so the exact gate is skipped
-        // instead of failing on a partial input.
+        // The SpecialKey set is VPK-derived: without the gameplay scripts
+        // only the canonical pins are discovered, so the exact gate is
+        // skipped instead of failing on a partial input.
         const bool vpk_inputs = SourceOf(run.normalized, "vdata") == "vpk";
         if (!vpk_inputs) {
           std::fprintf(stdout,
@@ -3767,7 +3868,8 @@ int RunSelfTest(const Cli &cli) {
         "{\n"
         "  \"shapes\"\n"
         "  {\n"
-        "    \"a\" { \"type\" \"0.0\" \"pos_x\" \"10.5\" \"pos_y\" \"-20.25\" "
+        "    \"a\" { \"type\" \"0.0\" \"pos_x\" \"10.5\" \"pos_y\" "
+        "\"-20.25\" "
         "\"size_x\" \"1.0\" }\n"
         "    \"bb\" { \"type\" \"1.0\" \"pos_x\" \"1.0\" \"pos_y\" \"2.0\" "
         "\"size_x\" \"0.0\" }\n"
@@ -3853,7 +3955,8 @@ int RunSelfTest(const Cli &cli) {
         "map: ward tables/helpers and preserved empty tables", render_error);
 
     // Committed-header parity: 100 wards, the overview bound and zero-sized
-    // rune/camp/waypoint/objective tables. Needs the real VPK (or a snapshot).
+    // rune/camp/waypoint/objective tables. Needs the real VPK (or a
+    // snapshot).
     const fs::path committed =
         cli.repo_root / "sdk" / "include" / "dota" / "generated";
     if (!PathIsFile(committed / "map_data.gen.hpp")) {
@@ -4122,8 +4225,9 @@ int RunSelfTest(const Cli &cli) {
                    std::to_string(registry.specs.size()));
 
     // Pinned facts from docs/ida_contracts/interfaces_full.md: four callable
-    // interfaces, one lookup-only, three status-only. A seed edit that changes
-    // a callability claim has to change this table in the same commit.
+    // interfaces, one lookup-only, three status-only. A seed edit that
+    // changes a callability claim has to change this table in the same
+    // commit.
     struct EngineExpectation {
       const char *module;
       const char *name;
@@ -4568,7 +4672,299 @@ int RunSelfTest(const Cli &cli) {
     }
   }
 
-  // 21. HUD collector: synthetic RTTI/VPK fixtures, pinned panel set,
+  // 21. Wire message IDs: FileDescriptorProto parsing, pinned ranges, SVC
+  // pins, lookups and byte stability on synthetic blobs; the live check
+  // reports SKIP when the machine has no blobs instead of passing empty.
+  {
+    using namespace fentanyl::codegen;
+    // Minimal FileDescriptorProto encoder: only the fields the parser reads
+    // (file name, enum types, enum names/numbers). Test-only helper.
+    struct WireEncoder {
+      static void Varint(std::string &out, std::uint64_t value) {
+        do {
+          unsigned char byte = static_cast<unsigned char>(value & 0x7Full);
+          value >>= 7;
+          if (value != 0) {
+            byte |= 0x80u;
+          }
+          out.push_back(static_cast<char>(byte));
+        } while (value != 0);
+      }
+      static void Tag(std::string &out, std::uint32_t field,
+                      std::uint32_t wire_type) {
+        Varint(out, (static_cast<std::uint64_t>(field) << 3) | wire_type);
+      }
+      static void Len(std::string &out, std::uint32_t field,
+                      const std::string &payload) {
+        Tag(out, field, 2);
+        Varint(out, payload.size());
+        out += payload;
+      }
+      static std::string Value(const std::string &name, std::int32_t number) {
+        std::string out;
+        Len(out, 1, name);
+        Tag(out, 2, 0);
+        Varint(out,
+               static_cast<std::uint64_t>(static_cast<std::uint32_t>(number)));
+        return out;
+      }
+      static std::string
+      Enum(const std::string &name,
+           const std::vector<std::pair<std::string, std::int32_t>> &values) {
+        std::string out;
+        Len(out, 1, name);
+        for (const auto &value : values) {
+          Len(out, 2, Value(value.first, value.second));
+        }
+        return out;
+      }
+      static std::string File(const std::string &name,
+                              const std::vector<std::string> &enums) {
+        std::string out;
+        Len(out, 1, name);
+        for (const auto &entry : enums) {
+          Len(out, 5, entry);
+        }
+        return out;
+      }
+    };
+
+    const std::string svc =
+        WireEncoder::Enum("SVC_Messages", {{"svc_ServerInfo", 40},
+                                           {"svc_FlattenedSerializer", 41},
+                                           {"svc_ClassInfo", 42}});
+    const std::string clc = WireEncoder::Enum(
+        "CLC_Messages", {{"clc_TestLow", 20}, {"clc_TestHigh", 37}});
+    const std::string net = WireEncoder::Enum(
+        "NET_Messages", {{"net_TestZero", 0}, {"net_TestFour", 4}});
+    const std::string other =
+        WireEncoder::Enum("Other_Messages", {{"other_Foo", 1}});
+    WireBlob blob;
+    blob.source = "synthetic-netmessages.bin";
+    blob.bytes = WireEncoder::File("netmessages.proto", {svc, clc, net, other});
+
+    WireIdTables tables;
+    std::string build_error;
+    test.Check(BuildWireIdTables({blob}, tables, build_error),
+               "wire-ids: synthetic blobs parse", build_error);
+    const auto count_of = [&tables](const char *key) -> std::uint64_t {
+      const auto it = tables.counts.find(key);
+      return it == tables.counts.end() ? 0 : it->second;
+    };
+    const auto skip_of = [&tables](const char *key) -> std::uint64_t {
+      const auto it = tables.skips.find(key);
+      return it == tables.skips.end() ? 0 : it->second;
+    };
+    test.Check(
+        count_of("wire_id_rows") == 7 && count_of("wire_id_domains") == 3 &&
+            count_of("wire_id_clc") == 2 && count_of("wire_id_net") == 2 &&
+            count_of("wire_id_svc") == 3 &&
+            skip_of("wire_id_domain_skipped") == 1,
+        "wire-ids: synthetic counts and unknown-enum skip",
+        "rows=" + std::to_string(count_of("wire_id_rows")) +
+            " domains=" + std::to_string(count_of("wire_id_domains")));
+
+    bool sorted = true;
+    for (std::size_t i = 1; i < tables.rows.size(); ++i) {
+      const WireIdRow &prev = tables.rows[i - 1];
+      const WireIdRow &row = tables.rows[i];
+      if (row.domain_hash < prev.domain_hash ||
+          (row.domain_hash == prev.domain_hash && row.id < prev.id)) {
+        sorted = false;
+      }
+    }
+    test.Check(sorted, "wire-ids: rows sorted by (domain_hash, id)");
+
+    const std::uint32_t svc_hash = Fnv1a32(std::string_view{"SVC_Messages"});
+    const std::uint32_t clc_hash = Fnv1a32(std::string_view{"CLC_Messages"});
+    const std::uint32_t net_hash = Fnv1a32(std::string_view{"NET_Messages"});
+    const WireIdRow *flat = FindWireId(tables, svc_hash, 41);
+    test.Check(flat != nullptr && flat->name == "svc_FlattenedSerializer" &&
+                   flat->domain_hash == svc_hash &&
+                   flat->name_hash ==
+                       Fnv1a32(std::string_view{"svc_FlattenedSerializer"}),
+               "wire-ids: SVC pin lookup + hash recomputation",
+               flat == nullptr ? std::string("missing") : flat->name);
+    const WireIdRow *high = FindWireIdByName(
+        tables, clc_hash, Fnv1a32(std::string_view{"clc_TestHigh"}));
+    test.Check(high != nullptr && high->id == 37,
+               "wire-ids: lookup by name returns the parsed id",
+               high == nullptr ? std::string("missing")
+                               : std::to_string(high->id));
+    test.Check(FindWireId(tables, net_hash, 5) == nullptr &&
+                   FindWireId(tables, 0xDEADBEEFu, 40) == nullptr &&
+                   FindWireIdByName(tables, svc_hash, 0xDEADBEEFu) == nullptr,
+               "wire-ids: missing keys return null");
+
+    std::string validation_error;
+    test.Check(ValidateWireIdTables(tables, validation_error),
+               "wire-ids: synthetic tables validate", validation_error);
+
+    {
+      WireIdTables tampered = tables;
+      tampered.rows[0].name_hash ^= 1u;
+      std::string error;
+      test.Check(!ValidateWireIdTables(tampered, error),
+                 "wire-ids: name_hash drift is rejected", error);
+    }
+    {
+      WireIdTables tampered = tables;
+      std::swap(tampered.rows[0], tampered.rows[1]);
+      std::string error;
+      test.Check(!ValidateWireIdTables(tampered, error),
+                 "wire-ids: unsorted rows are rejected", error);
+    }
+    {
+      WireIdTables tampered = tables;
+      tampered.rows.clear();
+      std::string error;
+      test.Check(!ValidateWireIdTables(tampered, error),
+                 "wire-ids: empty registry is rejected", error);
+    }
+    {
+      // CLC id below the pinned 20-37 range.
+      const std::string bad_clc = WireEncoder::Enum(
+          "CLC_Messages", {{"clc_TestLow", 20}, {"clc_TestBad", 19}});
+      WireBlob bad_blob{"synthetic-bad-range.bin",
+                        WireEncoder::File("bad.proto", {bad_clc, svc})};
+      WireIdTables bad;
+      std::string error;
+      const bool built = BuildWireIdTables({bad_blob}, bad, error);
+      test.Check(built && !ValidateWireIdTables(bad, error),
+                 "wire-ids: id outside the pinned range is rejected", error);
+    }
+    {
+      // SVC enum present but a VERIFIED pin missing.
+      const std::string partial_svc =
+          WireEncoder::Enum("SVC_Messages", {{"svc_ServerInfo", 40},
+                                             {"svc_FlattenedSerializer", 41}});
+      WireBlob partial_blob{"synthetic-partial-svc.bin",
+                            WireEncoder::File("partial.proto", {partial_svc})};
+      WireIdTables partial;
+      std::string error;
+      const bool built = BuildWireIdTables({partial_blob}, partial, error);
+      test.Check(built && !ValidateWireIdTables(partial, error),
+                 "wire-ids: missing SVC pin is rejected", error);
+    }
+    {
+      // Same name, two ids across blobs: drift, fail closed at build time.
+      const std::string drift_svc =
+          WireEncoder::Enum("SVC_Messages", {{"svc_ServerInfo", 41},
+                                             {"svc_FlattenedSerializer", 41},
+                                             {"svc_ClassInfo", 42}});
+      WireBlob drift_blob{"synthetic-drift.bin",
+                          WireEncoder::File("drift.proto", {drift_svc})};
+      WireIdTables drifted;
+      std::string error;
+      test.Check(!BuildWireIdTables({blob, drift_blob}, drifted, error),
+                 "wire-ids: cross-blob id conflict fails closed", error);
+    }
+    {
+      // Truncated bytes are not a descriptor.
+      WireBlob cut{"synthetic-truncated.bin",
+                   blob.bytes.substr(0, blob.bytes.size() / 2)};
+      WireIdTables broken;
+      std::string error;
+      test.Check(!BuildWireIdTables({cut}, broken, error),
+                 "wire-ids: truncated blob fails closed", error);
+    }
+    {
+      // The same blob twice is one registry plus a duplicate count.
+      WireIdTables doubled;
+      std::string error;
+      const bool built = BuildWireIdTables({blob, blob}, doubled, error);
+      const auto doubled_rows = doubled.counts.find("wire_id_rows");
+      const auto doubled_dups = doubled.counts.find("wire_id_duplicate_rows");
+      test.Check(built && doubled_rows != doubled.counts.end() &&
+                     doubled_rows->second == 7 &&
+                     doubled_dups != doubled.counts.end() &&
+                     doubled_dups->second == 7,
+                 "wire-ids: duplicate blobs collapse with a count", error);
+    }
+
+    std::string first_text;
+    std::string second_text;
+    std::string render_error;
+    const bool rendered = RenderWireIds(tables, first_text, render_error) &&
+                          RenderWireIds(tables, second_text, render_error);
+    const auto has = [&first_text](std::string_view needle) {
+      return first_text.find(needle) != std::string::npos;
+    };
+    test.Check(rendered && first_text == second_text && !first_text.empty() &&
+                   first_text.back() == '\n' &&
+                   (first_text.size() < 2 ||
+                    first_text[first_text.size() - 2] != '\n') &&
+                   first_text.find('\r') == std::string::npos,
+               "wire-ids: double-render byte-identical, LF, one trailing "
+               "newline");
+    test.Check(
+        rendered && has("namespace dota::wire {") &&
+            has("inline constexpr std::uint32_t kWireIdRegistryVersion = "
+                "1u;") &&
+            has("inline constexpr std::size_t kWireMsgSpecCount = 7u;") &&
+            has("struct WireMsgSpec {") &&
+            has("constexpr const WireMsgSpec* FindWireId(") &&
+            has("constexpr const WireMsgSpec* FindWireIdByName(") &&
+            has("static_assert(WireMsgRowsAreSorted(),") &&
+            has("static_assert(WireMsgRowsAreDistinct(),") &&
+            has("svc_FlattenedSerializer=41"),
+        "wire-ids: emitted header carries the registry contract", render_error);
+
+    // The public spec is address-free: no offsets, no RVAs, no engine address.
+    const std::size_t spec_begin = first_text.find("struct WireMsgSpec {");
+    const std::size_t spec_end = spec_begin == std::string::npos
+                                     ? std::string::npos
+                                     : first_text.find("};", spec_begin);
+    const std::string spec_block =
+        spec_begin == std::string::npos || spec_end == std::string::npos
+            ? std::string{}
+            : first_text.substr(spec_begin, spec_end - spec_begin);
+    test.Check(!spec_block.empty() &&
+                   spec_block.find("offset") == std::string::npos &&
+                   spec_block.find("rva") == std::string::npos &&
+                   first_text.find("0x180") == std::string::npos,
+               "wire-ids: public spec carries no offsets/RVAs",
+               "spec block: " + spec_block);
+  }
+  {
+    using namespace fentanyl::codegen;
+    const fs::path wire_dir = FindWireBlobDir(cli);
+    std::vector<WireBlob> live_blobs;
+    std::string load_error;
+    if (!LoadWireBlobs(wire_dir, live_blobs, load_error)) {
+      test.Check(false, "wire-ids live check: blob load must not fail",
+                 load_error);
+    } else if (live_blobs.empty()) {
+      std::fprintf(stdout,
+                   "[%s] SKIP wire-ids live check: no FileDescriptorProto "
+                   "blobs in %s\n",
+                   kTool, PathForLog(wire_dir).c_str());
+    } else {
+      WireIdTables live;
+      std::string error;
+      std::string first_text;
+      std::string second_text;
+      const bool built = BuildWireIdTables(live_blobs, live, error);
+      const bool valid = built && ValidateWireIdTables(live, error);
+      const bool rendered = valid && RenderWireIds(live, first_text, error) &&
+                            RenderWireIds(live, second_text, error);
+      std::fprintf(
+          stdout, "[%s] wire-ids live: rows=%llu domains=%llu source=%s\n",
+          kTool,
+          static_cast<unsigned long long>(live.counts.count("wire_id_rows")
+                                              ? live.counts.at("wire_id_rows")
+                                              : 0),
+          static_cast<unsigned long long>(
+              live.counts.count("wire_id_domains")
+                  ? live.counts.at("wire_id_domains")
+                  : 0),
+          PathForLog(wire_dir).c_str());
+      test.Check(valid && rendered && first_text == second_text,
+                 "wire-ids: live blobs build a valid, stable registry", error);
+    }
+    }
+
+  // 22. HUD collector: synthetic RTTI/VPK fixtures, pinned panel set,
   // byte stability, empty-input SKIP. HUD is NOT schema: no offsets, no
   // slots, binding by CreateInterface name only.
   {
@@ -4773,7 +5169,7 @@ int RunSelfTest(const Cli &cli) {
                    first_text.find("RVA") == std::string::npos &&
                    first_text.find("+0x") == std::string::npos,
                "hud: artifact carries no RVAs, vtables or slot numbers");
-  }
+    }
 
   std::fprintf(stdout, "[%s] self-test: %d checks, %d failed\n", kTool,
                test.checks, test.failures);

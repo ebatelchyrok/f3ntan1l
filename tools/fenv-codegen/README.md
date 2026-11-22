@@ -41,7 +41,11 @@ HeroSpec/ThreatSpec fixtures, popper selection, fallback-only threats,
 double-render stability and the committed count/struct parity gate). The netprop
 emitter adds sixteen (synthetic serializer rows, derived paths, duplicate
 collapse, version tie-break, both lookups, private-index alignment, five tamper
-rejections and a live-dump check that prints `SKIP` without rows).
+rejections and a live-dump check that prints `SKIP` without rows). The wire-id
+half adds eighteen (synthetic `FileDescriptorProto` blobs, pinned CLC/NET/SVC
+ranges, the three VERIFIED SVC pins, both lookups, duplicate collapse, seven
+tamper rejections, byte stability, the address-free contract and a live-blob
+check that prints `SKIP` without blobs).
 
 Direct CMake:
 
@@ -713,6 +717,61 @@ recomputation, both lookups, private-index alignment, five tamper rejections and
 double-render byte stability. It then loads a repository `fenv-ir.json` when one
 exists: non-empty rows must validate and render byte-stably; an absent dump or a
 dump with zero serializer rows prints `SKIP`, never a false PASS.
+
+## Wire message-ID emitter
+
+The same `--emit netprops` run also writes `wire_ids.gen.hpp` into `--out-dir`
+(`sdk/include` is refused by the same guard). It consumes raw
+`FileDescriptorProto` blobs (protobuf binary wire format) from
+`<dump-dir>/wire/` (`*.bin`, `*.fdpb`; explicit `--dump-dir` wins, then
+`source2-dump/fenv-schema/build/wire/`, then the newest `schema-dump` entry) —
+the descriptors the engine compiles into `engine2`, documented in
+`docs/ida_contracts/netprops_full.md` §2. The blobs are *parsed* with a minimal
+bounds-checked varint/LEN reader (`FileDescriptorProto` 1/5,
+`EnumDescriptorProto` 1/2, `EnumValueDescriptorProto` 1/2); no address, RVA,
+image base or code address enters the translation unit, and the header carries
+none either. A machine without blobs reports
+`SKIP wire-ids: no FileDescriptorProto blobs ...` and leaves any existing
+header untouched (exit `0`, never a false PASS). The two halves are
+independent: either, both or neither may emit.
+
+Only the network message-ID enums are kept:
+
+| enum | pinned range | member names |
+| --- | --- | --- |
+| `SVC_Messages` | 40–42 | VERIFIED §2.7: `svc_ServerInfo=40`, `svc_FlattenedSerializer=41`, `svc_ClassInfo=42` |
+| `CLC_Messages` | 20–37 | UNVERIFIED (ranges only): range-checked, never name-pinned |
+| `NET_Messages` | 0–4 | UNVERIFIED (ranges only): range-checked, never name-pinned |
+
+Any other enum type in a blob is skipped and counted
+(`wire_id_domain_skipped`). Identity is the project hash over the engine
+strings: `domain_hash = FNV-1a 32(domain)`, `name_hash = FNV-1a 32(name)`.
+`WireMsgSpec` carries the two hashes, the numeric `id` and the two strings.
+Rows are sorted by `(domain_hash, id)` so `FindWireId` binary-searches;
+`FindWireIdByName` covers the by-name direction. Exact duplicates across blobs
+collapse into `wire_id_duplicate_rows`; a name/id conflict across blobs, an id
+outside its domain range, or a captured `SVC_Messages` missing one of the
+three VERIFIED pins fails the run closed (exit `1`, no partial artifact).
+
+The generated header asserts at compile time that every hash recomputes from
+its string, that rows are sorted and distinct, and that the table/count pins
+match. It includes only `<cstddef>` and `<cstdint>`.
+
+`--self-test` encodes synthetic descriptor blobs in-process (SVC pins, CLC/NET
+boundary ids, an unknown enum), checks the counts and skip, hash
+recomputation, both lookups, seven tamper rejections (hash drift, unsorted,
+empty, out-of-range id, missing SVC pin, cross-blob conflict, truncated blob),
+duplicate collapse, double-render byte stability and the address-free contract.
+It then scans the dump `wire/` dir when one exists: non-empty blobs must
+validate and render byte-stably; an absent dir prints `SKIP`, never a false
+PASS.
+
+Documented gaps: no live `FileDescriptorProto` capture exists yet — the dumper
+does not emit `wire/` blobs, so the live path is UNVERIFIED on real engine
+bytes (only the synthetic-blob parser is proven); CLC/NET enumerator spellings
+are UNVERIFIED beyond their ranges; `FlattenedSerializersVersion001`
+acquisition itself stays in the project dumper (`CreateInterface`, no RVA),
+this emitter only parses that side's DropIR rows.
 
 ## fenv DumpIR notes (format version 1)
 
