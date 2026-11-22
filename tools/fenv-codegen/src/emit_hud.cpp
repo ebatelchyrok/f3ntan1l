@@ -194,6 +194,14 @@ bool ValidateHudTables(const HudTables &tables, std::string &error) {
             "and no panorama/layout/* path)";
     return false;
   }
+  // A class-less table cannot be emitted: a zero-size C array is not
+  // compilable (and std::array would change the header contract), so
+  // layouts alone are not sufficient evidence for an artifact.
+  if (tables.classes.empty()) {
+    error = "hud registry has no CDOTA_HUD_* class (layouts alone cannot "
+            "produce a compilable registry)";
+    return false;
+  }
   // Classes: hash recompute, sort order, no duplicates.
   for (std::size_t i = 0; i < tables.classes.size(); ++i) {
     const HudClassRow &row = tables.classes[i];
@@ -289,6 +297,14 @@ bool RenderHudArtifact(const HudTables &tables, std::string &out,
   out.clear();
   if (!HudTablesHaveEvidence(tables)) {
     error = "refusing to render an empty hud registry";
+    return false;
+  }
+  // Last gate before the artifact: a class-less table would emit a
+  // zero-size C array, which does not compile. Layouts alone stay evidence
+  // (HaveEvidence) but never produce bytes.
+  if (tables.classes.empty()) {
+    error = "refusing to render a class-less hud registry (layouts alone "
+            "cannot produce a compilable artifact)";
     return false;
   }
 

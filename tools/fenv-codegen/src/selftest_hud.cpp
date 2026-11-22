@@ -1,7 +1,8 @@
 // fenv-codegen: HUD collector (--emit hud) and its self-test.
 //
-// HUD is not schema: classes are collected from RTTI, layouts from VPK paths and
-// panels are bound by CreateInterface name only - no offsets, slots or RVAs.
+// HUD is not schema: classes are collected from RTTI, layouts from VPK paths
+// and panels are bound by CreateInterface name only - no offsets, slots or
+// RVAs.
 
 #include <algorithm>
 #include <array>
@@ -143,9 +144,10 @@ void SelfTestHud(TestState &test) {
                "classes=" + std::to_string(count_of("hud_classes")) +
                    " panels=" + std::to_string(count_of("hud_panels")) +
                    " layouts=" + std::to_string(count_of("hud_layouts")));
-    test.Check(skip_of("hud_class_duplicate_rows") == 1 &&
-                   skip_of("hud_layout_outside_prefix") == 1,
-               "hud: class duplicates and off-prefix paths are counted, not kept");
+    test.Check(
+        skip_of("hud_class_duplicate_rows") == 1 &&
+            skip_of("hud_layout_outside_prefix") == 1,
+        "hud: class duplicates and off-prefix paths are counted, not kept");
     test.Check(tables.rtti_source == "dump_json" &&
                    tables.layout_source == "cache",
                "hud: source labels follow the inputs");
@@ -258,6 +260,21 @@ void SelfTestHud(TestState &test) {
           "hud: empty inputs carry no evidence and refuse to render", error);
     }
 
+    // Layouts without classes: evidence exists but no artifact is emitted
+    // (a zero-size C array would not compile).
+    {
+      DumpIR layout_only;
+      layout_only.meta.sources["schema"] = "dump_json";
+      const std::set<std::string> one = {"panorama/layout/hud.xml"};
+      const HudTables partial =
+          BuildHudTables(layout_only, &one, "layout-only");
+      std::string error;
+      test.Check(HudTablesHaveEvidence(partial) &&
+                     !ValidateHudTables(partial, error) &&
+                     !RenderHudArtifact(partial, error, error),
+                 "hud: layouts alone are evidence but refuse to render", error);
+    }
+
     std::string first_text;
     std::string second_text;
     std::string render_error;
@@ -296,5 +313,5 @@ void SelfTestHud(TestState &test) {
                    first_text.find("RVA") == std::string::npos &&
                    first_text.find("+0x") == std::string::npos,
                "hud: artifact carries no RVAs, vtables or slot numbers");
-    }
+  }
 }
