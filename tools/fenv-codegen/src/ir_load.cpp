@@ -858,6 +858,27 @@ bool ParseFenvDump(const Json &doc, fenv::DumpIR &out, std::string &error) {
     }
   }
 
+  const Json &globals = Member(doc, "globals");
+  if (globals.is_array()) {
+    for (const Json &raw : globals.get_ref<const Json::array_t &>()) {
+      fenv::GlobalIR entry;
+      entry.module = JsonStr(Member(raw, "module"));
+      entry.name = JsonStr(Member(raw, "name"));
+      entry.parent = StrOr(Member(raw, "parent"), "");
+      const std::string kind = StrOr(Member(raw, "kind"), "pointer");
+      entry.kind = kind == "static"    ? fenv::GlobalKind::Static
+                   : kind == "pattern" ? fenv::GlobalKind::Pattern
+                                       : fenv::GlobalKind::Pointer;
+      entry.has_schema = Truthy(Member(raw, "has_schema"));
+      entry.function_count = ToUInt32(IntOr(Member(raw, "function_count"), 0));
+      entry.interface_name = StrOr(Member(raw, "interface"), "");
+      if (entry.name.empty()) {
+        continue;
+      }
+      out.globals.push_back(std::move(entry));
+    }
+  }
+
   const Json &netprops = Member(doc, "netprops");
   if (netprops.is_array()) {
     for (const Json &raw : netprops.get_ref<const Json::array_t &>()) {
