@@ -113,7 +113,9 @@ every row and made entry 0 read `HostUtils001`.
 ```
 server.dll RVA 0x555E1E8  (interface global)
         -> object  (heap, e.g. 0x7FF8BECA6140)
-        -> vtable = host.dll + 0x122CC0      MATCH documented 0x180122CC0
+        -> vtable = host.dll + 0x122CC0      MATCH (cross-module: registry in
+           server.dll, implementation in host.dll; the probe resolves the
+           expectation with --expect-module host.dll)
 ```
 
 - The instance is allocated in **`host.dll`** (`host.dll + 0x146140` in this

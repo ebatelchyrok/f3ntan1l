@@ -33,7 +33,7 @@ Usage:
 ```
 um_oracle --pid <pid> --module <client.dll|server.dll|host.dll> --rva <hex>
           [--count <n>] [--stride <hex>] [--chain]
-          [--expect-vtable-rva <hex>]
+          [--expect-vtable-rva <hex>] [--expect-module <dll>]
           [--abs <hex>] [--raw]
 ```
 
@@ -42,8 +42,12 @@ um_oracle --pid <pid> --module <client.dll|server.dll|host.dll> --rva <hex>
   any word that resolves to printable ASCII (so name pointers show up as text).
 - `--chain` reads the qword at `module + rva` as a pointer and then reads the
   first qword of that object (its vtable).
-- `--expect-vtable-rva` compares that vtable against `module + rva` and prints
+- `--expect-vtable-rva` compares that vtable against `--expect-module + this
+  RVA` (or `--module + this RVA` when `--expect-module` is absent) and prints
   `MATCH` / `MISMATCH`, which is the identity proof used for interface globals.
+  You need `--expect-module` whenever the table and the instance live in
+  different modules (MapUtils: registry in `server.dll`, object in
+  `host.dll`).
 - `--abs` reads at an absolute address instead of a module-relative one (for
   following a pointer you just resolved).
 - `--raw` prints hex+ascii rows instead of the qword/pointer analysis, which is
@@ -55,12 +59,13 @@ Examples that produced the current findings:
 ```
 um_oracle --pid 3444 --module client.dll --rva 0x3EE4560 --count 171 --stride 0x20
 um_oracle --pid 3444 --module server.dll --rva 0x4CDAC00 --count 12 --stride 0x18
-um_oracle --pid 3444 --module server.dll --rva 0x555E1E8 --count 1 --stride 8 --chain --expect-vtable-rva 0x122CC0
+um_oracle --pid 3444 --module server.dll --rva 0x555E1E8 --count 1 --stride 8 --chain --expect-module host.dll --expect-vtable-rva 0x122CC0
 um_oracle --pid 3444 --module client.dll --rva 0x63FEA80 --count 1 --stride 8 --chain --expect-vtable-rva 0x4AC54E0
 ```
 
-Note on the `host.dll` case: the MapUtils instance and its vtable live in
-`host.dll`, so the vtable expectation is expressed in that module's coordinates.
+The MapUtils case is why `--expect-module` exists: the registry row lives in
+`server.dll`, but the implementation object and its vtable live in `host.dll`,
+so the expectation must be resolved against `host.dll`, not `server.dll`.
 
 ## `extract_um_map.py` — UserMessage id → name table
 

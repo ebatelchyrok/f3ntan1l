@@ -202,18 +202,23 @@ void Usage() {
                "usage: um_oracle --pid <pid> --module <client.dll|server.dll>\n"
                "                 --rva <hex> [--count <n>] [--stride <hex>]\n"
                "                 [--chain] [--expect-vtable-rva <hex>]\n"
-               "                 [--abs <hex>] [--raw]\n"
+               "                 [--expect-module <dll>] [--abs <hex>] [--raw]\n"
                "\n"
                "  --chain               after the table dump, read the qword at\n"
                "                        module+rva as a pointer, then read the\n"
                "                        qword at that address (one dereference).\n"
                "  --expect-vtable-rva   with --chain, compare the dereferenced\n"
-               "                        qword against module+this RVA and print\n"
+               "                        qword against module+this RVA (or\n"
+               "                        --expect-module+this RVA) and print\n"
                "                        MATCH/MISMATCH (identity proof).\n"
                "  --abs                 read at an absolute address instead of\n"
                "                        module+rva.\n"
                "  --raw                 print raw hex+ascii rows instead of\n"
-               "                        qword/pointer analysis (for struct decode).\n");
+               "                        qword/pointer analysis (for struct decode).\n"
+               "  --expect-module       with --expect-vtable-rva, resolve the\n"
+               "                        expected vtable against this module\n"
+               "                        instead of --module (needed when the\n"
+               "                        instance lives in another module).\n");
 }
 
 } // namespace
@@ -230,6 +235,7 @@ int main(int argc, char **argv) {
   uint64_t absolute = 0;
   bool has_absolute = false;
   bool raw = false;
+  const char *expect_module = nullptr;
 
   for (int i = 1; i < argc; ++i) {
     const char *a = argv[i];
@@ -249,6 +255,11 @@ int main(int argc, char **argv) {
       const char *v = next(a);
       if (!v) { Usage(); return 2; }
       expect_vtable_rva = ParseHex(v);
+      has_expect = true;
+      chain = true;
+    } else if (::strcmp(a, "--expect-module") == 0) {
+      expect_module = next(a);
+      if (!expect_module) { Usage(); return 2; }
       has_expect = true;
       chain = true;
     } else if (::strcmp(a, "--pid") == 0) {
@@ -369,10 +380,20 @@ int main(int argc, char **argv) {
                 static_cast<unsigned long long>(vtable));
 
     if (has_expect) {
-      const uint64_t expected = mod.base + expect_vtable_rva;
+      // The --module name resolves the table; the expected vtable may live in
+      // a different module (MapUtils: server registry, host implementation).
+      ModuleInfo expect_mod = mod;
+      const char *expect_name = expect_module ? expect_module : module_name;
+      if (expect_name && !FindModule(pid, expect_name, &expect_mod)) {
+        std::fprintf(stderr, "expect module not found in pid %lu: %s\n",
+                     static_cast<unsigned long>(pid), expect_name);
+        return 3;
+      }
+      const uint64_t expected = expect_mod.base + expect_vtable_rva;
       const bool match = vtable == expected;
-      std::printf("chain: expected vtable=0x%016llX (module+0x%llX) -> %s\n",
+      std::printf("chain: expected vtable=0x%016llX (%s+0x%llX) -> %s\n",
                   static_cast<unsigned long long>(expected),
+                  expect_name ? expect_name : "(abs)",
                   static_cast<unsigned long long>(expect_vtable_rva),
                   match ? "MATCH" : "MISMATCH");
       return match ? 0 : 7;
