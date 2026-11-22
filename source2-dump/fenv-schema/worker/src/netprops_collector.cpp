@@ -73,41 +73,9 @@ bool ReadPageSnapshot(std::uintptr_t page, std::uint16_t &count,
   }
 }
 
-// Encoder vtable slot +0x10 (contract §8.1): returns the encoder name. The
-// argument list is INFERRED there; the call is therefore SEH-guarded and its
-// result is re-validated as a printable engine string.
-bool CallEncoderName(std::uintptr_t function, std::uintptr_t self,
-                     std::uintptr_t &out) {
-  __try {
-    auto fn = reinterpret_cast<const char *(*)(void *)>(function);
-    const char *name = fn(reinterpret_cast<void *>(self));
-    out = reinterpret_cast<std::uintptr_t>(name);
-    return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
-}
-
-// Encoder vtable slot +0x18 (contract §8.1): packed range probe. Low 12 bits
-// are the bit count and `>>12` is `encode_flags`. Return convention VERIFIED,
-// argument list INFERRED, so the caller sanity-checks the value.
-bool CallEncoderRange(std::uintptr_t function, std::uintptr_t self,
-                      std::int32_t variant, std::int32_t &packed) {
-  float range[8] = {};
-  __try {
-    auto fn = reinterpret_cast<std::int32_t (*)(void *, float *, std::int32_t)>(
-        function);
-    packed = fn(reinterpret_cast<void *>(self), range, variant);
-    return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Record readers
 // ---------------------------------------------------------------------------
-
 // A `CBufferString`-shaped pair: non-zero size dword at `size_offset`, pointer
 // at `ptr_offset` (`+0x80/+0x88` name, `+0x90/+0x98` type; §6).
 bool ReadSizedString(std::uintptr_t object, std::uintptr_t size_offset,
@@ -189,65 +157,38 @@ bool ReadFirstChangeCallback(std::uintptr_t object, char *buffer,
   return buffer[0] != '\0';
 }
 
-// Encoder name plus the packed range probe (§8.1).
-void ReadEncoder(std::uintptr_t object, std::uint8_t variant, char *buffer,
-                 std::size_t capacity, std::uint32_t &bit_count,
-                 std::uint32_t &encode_flags, NetpropsStats &stats) {
-  buffer[0] = '\0';
+// Encoder state for one field.
+//
+// The verified contract documents an encoder object at `fieldSerializer+0x38`
+// whose vtable slot +0x10 returns its name and slot +0x18 returns the packed
+// `bit_count | (encode_flags << 12)` (§8.1). Both call shapes are explicitly
+// INFERRED in that contract ("the decompiler shows zero explicit args for the
+// name call"), and the first live dump settled the question empirically:
+// 470,843 of 485,533 fields carried an encoder pointer and **none** of them
+// produced a readable name or a plausible packed range (encoder=0 /
+// bit_count=0 on every row).
+//
+// A mis-shaped virtual call is not a read-only operation: if the callee takes a
+// hidden sret pointer in rcx (or writes through its first argument), passing
+// the encoder as `this` makes the engine write into its own object. Until the
+// exact signature is proven (contract §8.1 open item), the worker therefore
+// makes no encoder call at all and reports the slice as unavailable through the
+// counted `encoder_unavailable` / `bitcount_unavailable` skips.
+void ReadEncoder(std::uintptr_t object, char *buffer, std::size_t capacity,
+                 std::uint32_t &bit_count, std::uint32_t &encode_flags,
+                 NetpropsStats &stats) {
+  if (buffer != nullptr && capacity != 0)
+    buffer[0] = '\0';
   bit_count = 0;
   encode_flags = 0;
 
   std::uintptr_t encoder = 0;
-  if (!ReadPtr(object + abi::kFieldSerializerEncoderOffset, encoder) ||
-      encoder < kMinValidAddress)
+  if (!ReadPtr(object + abi::kFieldSerializerEncoderOffset, encoder))
     return;
-  std::uintptr_t vtable = 0;
-  if (!ReadPtr(encoder, vtable) || vtable < kMinValidAddress)
-    return;
-
-  std::uintptr_t name_function = 0;
-  if (ReadPtr(vtable + abi::kEncoderNameSlot, name_function) &&
-      name_function >= kMinValidAddress) {
-    std::uintptr_t text = 0;
-    if (!CallEncoderName(name_function, encoder, text) ||
-        !ReadStringCopy(text, buffer, capacity))
-      buffer[0] = '\0';
-  }
-  if (buffer[0] == '\0') {
-    // Without a readable name the vtable shape is not confirmed, so the range
-    // probe is not attempted either.
-    ++stats.encoder_unavailable;
-    ++stats.bitcount_unavailable;
-    return;
-  }
-
-  std::uintptr_t range_function = 0;
-  if (!ReadPtr(vtable + abi::kEncoderRangeSlot, range_function) ||
-      range_function < kMinValidAddress) {
-    ++stats.bitcount_unavailable;
-    return;
-  }
-  // `variant` is the field's `+0xC9` byte (0xFF = none), the same value the
-  // emit path uses when it addresses the variant base. The probe argument list
-  // is INFERRED (§8.1); a fault or an implausible result only zeroes bit_count.
-  std::int32_t packed = 0;
-  if (!CallEncoderRange(range_function, encoder,
-                        static_cast<std::int32_t>(variant), packed)) {
-    ++stats.bitcount_unavailable;
-    return;
-  }
-  const std::int32_t bits = packed & abi::kBitCountMask;
-  if (bits > abi::kMaxBitCount) {
-    ++stats.bitcount_unavailable;
-    return;
-  }
-  bit_count = static_cast<std::uint32_t>(bits);
-  // The emit path zeroes `encode_flags` for a full-width field (§8.1).
-  encode_flags =
-      bits == abi::kFullWidthBitCount
-          ? 0u
-          : static_cast<std::uint32_t>((packed >> abi::kEncodeFlagsShift) &
-                                       abi::kEncodeFlagsMask);
+  if (encoder < kMinValidAddress)
+    return; // no encoder on this field: nothing to report
+  ++stats.encoder_unavailable;
+  ++stats.bitcount_unavailable;
 }
 
 } // namespace
@@ -382,15 +323,11 @@ void NetpropsCollector::WalkSerializer(std::uintptr_t serializer,
     std::uint8_t flags = 0;
     (void)ReadBytes(object + abi::kFieldSerializerFlagsOffset, &flags,
                     sizeof(flags));
-    std::uint8_t variant = 0xFF;
-    (void)ReadBytes(object + abi::kFieldSerializerVariantIndexOffset, &variant,
-                    sizeof(variant));
-
     char encoder[kStringCapacity] = {};
     std::uint32_t bit_count = 0;
     std::uint32_t encode_flags = 0;
-    ReadEncoder(object, variant, encoder, sizeof(encoder), bit_count,
-                encode_flags, stats_);
+    ReadEncoder(object, encoder, sizeof(encoder), bit_count, encode_flags,
+                stats_);
 
     char user_group[kStringCapacity] = {};
     if (!ReadUserGroupName(names_array, record.m_nSendNodeIndex, user_group,

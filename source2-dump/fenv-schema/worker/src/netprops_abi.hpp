@@ -147,12 +147,20 @@ inline constexpr std::uintptr_t kChangeCallbackTagOffset = 0x18;  // u32
 inline constexpr std::uintptr_t kVectorCountOffset = 0x00; // int32
 inline constexpr std::uintptr_t kVectorDataOffset = 0x08;  // void*
 
-// Encoder object: first qword is a vtable (contract §8.1). Slot `+0x10`
-// returns the encoder name; slot `+0x18` returns the packed range probe
-// (`low 12 bits` = bit count, `>>12` = encode_flags). Return convention
-// VERIFIED, argument list INFERRED.
-inline constexpr std::uintptr_t kEncoderNameSlot = 0x10;
-inline constexpr std::uintptr_t kEncoderRangeSlot = 0x18;
+// Encoder object: first qword is a vtable (contract §8.1). Slot `+0x10` is
+// documented as the name getter and slot `+0x18` as the packed range probe
+// (`low 12 bits` = bit count, `>>12` = encode_flags).
+//
+// NEITHER SLOT IS CALLED by this worker. The argument/return shape is INFERRED
+// in the contract, and a mis-shaped virtual call is not a read: if the callee
+// takes a hidden sret/out pointer in rcx, passing the encoder object as `this`
+// makes the engine write into its own memory. The first live dump resolved 0
+// of 470,843 encoder pointers through this path, so the collector reports the
+// slice as unavailable (`encoder_unavailable` / `bitcount_unavailable`) and the
+// IR keeps `encoder=""`, `bit_count=0`, `encode_flags=0`. Re-enabling requires
+// the exact signature from IDA (contract §8.1 open item) plus a live proof.
+inline constexpr std::uintptr_t kEncoderNameSlot = 0x10;  // documented, unused
+inline constexpr std::uintptr_t kEncoderRangeSlot = 0x18; // documented, unused
 
 // Field flags in the per-field serializer object (`+0xD0`).
 inline constexpr std::uint8_t kFieldFlagSkipRecurse = 0x01;

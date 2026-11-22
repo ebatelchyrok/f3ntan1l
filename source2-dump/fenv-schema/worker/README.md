@@ -57,12 +57,29 @@ Class scope (`CSchemaSystemTypeScope`, `sizeof` 0x3640):
 
 `CUtlTSHash` (both containers, span 0x1870):
 
-- element count at `+0x0C`;
+- committed element count at `+0x0C`, peak allocation at `+0x10`;
 - 256 buckets at `+0x60`, stride `0x18`: lock, `m_pFirst` (`+0x08`),
-  `m_pLast` (`+0x10`);
+  `m_pFirstUncommitted` (`+0x10`);
 - node (stride `0x18`): hash `+0x00`, `m_pNext` `+0x08`, value `+0x10`.
-  Insertion links each new node in front of the previous tail, so a chain is
-  walked from `m_pLast` through `m_pNext` to `m_pFirst`.
+
+Chain orientation is **observed**, not assumed: the first live dump collected
+exactly one entry per bucket (256 of 7116 pool elements for `client.dll`), which
+is what a walk that stops at the chain head produces. The walk now follows
+`m_pNext` from both `+0x10` and `+0x08`, deduplicating by node, so either
+orientation of the two pointers yields the full chain; a per-bucket visited set
+and a node cap bound a corrupt chain. A second phase walks the pool's
+free/uncommitted chain (heads at `+0x18`/`+0x20`/`+0x28`, linked through the
+node's `+0x00`, payload still at `+0x10`) for allocated entries that are not in
+any bucket chain.
+
+The enum container is a *second* `CUtlTSHash` after the class one, at a
+build-dependent offset: the class hash's bucket array ends around `+0x1DE0`,
+and a hardcoded `+0x1DD0` produced 7 enums for `client.dll` where the static
+dump has 119. The walker probes a documented candidate list (`+0x1DD0` ..
+`+0x1E50`, plus the legacy `+0x0BE8` family), requires a plausible pool header
+(`blocks >= 1`, `peak >= blocks`), requires the resolved entry count to be
+coherent with the declared block count, and keeps the candidate that yields the
+most validated bindings. The chosen offset is logged.
 
 `SchemaClassInfoData_t` — one layout (contract §4.4):
 
@@ -127,7 +144,47 @@ under their shared lock and the lock is dropped before serializer objects are
 walked, so writers are only delayed for the pointer copy. Skip counters are
 logged (`netprops: rows=… pages=… cycles=…`), not hidden.
 
-## Safety
+## Read-only gameplay probes
+
+`worker/src/game_probes.cpp` observes the gameplay core without hooks, writes
+or engine calls, and emits one `probes` row per probe (plus the `wire` blobs).
+Every anchor comes from a signature in
+`source2-dump/patterns.json#probe_entries`; the embedded copy is
+`worker/src/probe_patterns.hpp`, and
+`worker/tools/check_probe_patterns.py` proves they agree and still resolve
+uniquely at the documented anchors:
+
+```powershell
+python source2-dump/fenv-schema/worker/tools/check_probe_patterns.py
+```
+
+| Probe | Anchor | Status |
+|---|---|---|
+| `order_queue` | `OrderQueueCount` / `OrderQueueEntries` / `OrderQueueAppend` (client) | layout (+2464 count, +2472 entries, stride 64) proven at runtime; the queue owner `a1` has no verified resolver -> **Blocked**, nothing read |
+| `projectile_store` | `ProjectileSpawnCore` (client) | spawn core exists; store layout is UNRESOLVED -> **Blocked** |
+| `nav_mesh_instance` | `NavMeshGetGroundHeight` / `NavMeshGetNearestNav` (server) | both copies resolve; the `CNavMesh*` instance is UNRESOLVED -> **Blocked** |
+| `team_state` | `GameEntitySystem` + schema base walk | entity walk + `C_Team` score/name read; counts only (values are volatile) |
+| `world_tree_state` | same + `m_bWorldTreeState` | two samples diffed; only the sampled word count is serialized |
+| `wire_descriptors` | descriptor scan | `FileDescriptorProto` blobs captured into `wire` |
+
+`ReadOrderQueue` is the ready reader for the E1/E2 resolver: it validates the
+owner, the count (0..64), the entry pointer and the entry byte range, and never
+interprets the 64-byte entry layout. `m_bWorldTreeState` is resolved through the
+schema base walk and then *validated* against the independently verified layout
+(instance offset 1624, 2048 bytes); a mismatch blocks the slice instead of
+reading a plausible-but-wrong bitmap.
+
+## Wire descriptor capture
+
+`worker/src/wire_capture.cpp` finds the engine's embedded
+`FileDescriptorProto` blobs: `0x0A <len> "<name>.proto"`, then a strict
+descriptor-schema parse (known `FileDescriptorProto` fields only, printable
+strings, well-formed nested names), terminated by 8-byte re-alignment zero
+padding. Each blob is emitted with `name`, `package`, `syntax`, message/enum/
+service counts, module-relative `rva`, lowercase `sha256` and the exact bytes as
+`data_base64`. Candidates that fail validation are counted and dropped; when a
+module carries no descriptors the probe row reports `skip` with
+`descriptors-absent`. Nothing is reconstructed.
 
 - Every engine pointer read goes through `worker/src/seh_memory.cpp`
   (`__try/__except`); no C++ objects live inside a guarded region (MSVC C2712).
@@ -139,7 +196,10 @@ logged (`netprops: rows=… pages=… cycles=…`), not hidden.
 - Netprop serializers are validated (name string, field count, field array)
   before any field is read; chain depth is capped at 64, fields at 16384, and
   every pointer is read through SEH.
-- Read-only: no hooks, patches or writes into game memory.
+- Read-only: no hooks, patches or writes into game memory. The only engine
+  calls are the verified schema vtable lookups and `CEntityInstance::vtable[0]`
+  for the entity class name, whose target is validated to be inside a loaded
+  module image before it is called.
 
 ## Output
 
@@ -168,12 +228,23 @@ dump --unmap` performs the actual release with a second stub (RtlDeleteFunctionT
   emitted.
 - **Enum record tail** — `SchemaEnumInfoData_t +0x28` and past `+0x38` are
   unverified and not read; the header size `0x50` is INFERRED.
-- **Netprops encoder probe** — the name getter and the packed range probe are
-  called at encoder vtable `+0x10`/`+0x18`. The packing is VERIFIED in the
-  contract, the argument list is INFERRED; both calls are SEH-guarded and a
-  fault or an implausible result only leaves `bit_count`/`encode_flags` at `0`
-  (counted in `bitcount_unavailable`). `path` is derived from the two verified
-  names, not an engine `CFieldPath` (that layout is UNRESOLVED, §10.5).
+- **Netprops encoder probe** — `fieldSerializer+0x38` is probed for presence
+  only; the vtable slots (`+0x10` name, `+0x18` range) are **never called**. The
+  contract marks their argument/return shapes INFERRED, and a mis-shaped virtual
+  call can write through a hidden sret pointer (i.e. mutate engine memory). The
+  first live dump resolved 0 of 470,843 encoder pointers through that path, so
+  the collector reports `encoder_unavailable` / `bitcount_unavailable` per field
+  and the IR keeps `encoder=""`, `bit_count=0`, `encode_flags=0`. Re-enabling
+  needs the exact signature from IDA plus a live proof.
+- **Netprops send-node names** — 22,206 of 485,533 rows resolved a user group
+  live; the rest are counted in `user_group_missing`. `path` is derived from the
+  two verified names, not an engine `CFieldPath` (that layout is UNRESOLVED,
+  §10.5).
+- **Probe slices still blocked** — the order-queue owner (`a1`), the projectile
+  store layout and the `CNavMesh*` instance are UNVERIFIED; those probes emit a
+  `blocked` row with a reason token and read nothing. `C_Team` field offsets and
+  the V8 order-argument mapping supplied with the world-tree anchor were not
+  numeric in the hand-off, so no extra cross-check was added for them.
 - **Netprop capture timing** — the serializer set is built during signon and
   cleared on disconnect. A dump that runs before signon or after disconnect
   returns zero rows with a diagnostic; the set is not mutated by the worker.

@@ -156,5 +156,62 @@
       "resolver": "resolve_entity_handle_disp",
       "game": "dota2"
     }
+  ],
+  "probe_entries": [
+    {
+      "name": "OrderQueueCount",
+      "module": "client.dll",
+      "pattern": "41 8B BE ?? ?? ?? ?? 83 EF 01 0F 88 30 01 00 00",
+      "disp_offset": 3,
+      "disp_width": 4,
+      "expect": 2464,
+      "source": "docs/ida_contracts/gameplay_core_full.md 1.3 (queue count at a1+2464)"
+    },
+    {
+      "name": "OrderQueueEntries",
+      "module": "client.dll",
+      "pattern": "48 63 DF 48 C1 E3 ?? 49 03 9E A8 09 00 00",
+      "disp_offset": 6,
+      "disp_width": 1,
+      "expect": 6,
+      "source": "docs/ida_contracts/gameplay_core_full.md 1.3 (entries at a1+2472, stride 64 = shl 6)"
+    },
+    {
+      "name": "OrderQueueAppend",
+      "module": "client.dll",
+      "pattern": "41 FF 8E ?? ?? ?? ?? 49 8D 8E A0 09 00 00 48 8D 54 24 70 E8",
+      "disp_offset": 3,
+      "disp_width": 4,
+      "expect": 2464,
+      "source": "docs/ida_contracts/gameplay_core_full.md 1.3 (append takes &count)"
+    },
+    {
+      "name": "ProjectileSpawnCore",
+      "module": "client.dll",
+      "pattern": "40 55 56 57 41 55 41 56 48 8D AC 24 00 FE FF FF 48 81 EC 00 03 00 00 45 33 ED 48 8D 81 38 20 00",
+      "disp_offset": -1,
+      "source": "docs/ida_contracts/gameplay_core_full.md 2.3 (sub_181BED250 prologue; store layout UNRESOLVED)"
+    },
+    {
+      "name": "NavMeshGetGroundHeight",
+      "module": "server.dll",
+      "pattern": "48 8B C4 48 89 58 08 48 89 70 10 48 89 78 18 55 41 54 41 55 41 56 41 57 48 8D A8 18 FF FF FF 48 81 EC C0 01 00 00 0F 29",
+      "disp_offset": -1,
+      "source": "docs/ida_contracts/nav_map_full.md 8 (CNavMesh::GetGroundHeight, server copy)"
+    },
+    {
+      "name": "NavMeshGetNearestNav",
+      "module": "server.dll",
+      "pattern": "44 89 4C 24 20 48 89 54 24 10 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 30 E8",
+      "disp_offset": -1,
+      "source": "docs/ida_contracts/nav_map_full.md 8 (CNavMesh::GetNearestNav, server copy)"
+    },
+    {
+      "name": "GameEntitySystem",
+      "module": "client.dll",
+      "pattern": "48 8B 1D ?? ?? ?? ?? 48 89 1D ?? ?? ?? ?? 4C 63 B3",
+      "rip_offset": 3,
+      "source": "docs/ida_contracts/nav_map_full.md 9.1 (mirror of dwGameEntitySystem; displacement is build-relative, not pinned)"
+    }
   ]
 }

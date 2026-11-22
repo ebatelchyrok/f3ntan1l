@@ -20,13 +20,18 @@
 #include "fenv/ir.hpp"
 #include "ir_builder.hpp"
 #include "ir_json.hpp"
+#include "encoding.hpp"
+#include "game_probes.hpp"
 #include "netprops_abi.hpp"
 #include "netprops_collector.hpp"
+#include "pattern_scan.hpp"
+#include "probe_patterns.hpp"
 #include "rtti_scan.hpp"
 #include "schema_abi.hpp"
 #include "schema_probe.hpp"
 #include "schema_walker.hpp"
 #include "seh_memory.hpp"
+#include "wire_capture.hpp"
 #include "worker_log.hpp"
 #include "worker_paths.hpp"
 
@@ -40,6 +45,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdlib>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -363,6 +369,9 @@ void WriteHash(FakeImage &image, std::size_t hash_offset,
     total += static_cast<std::int32_t>(chain.size());
   }
   image.SetI32(hash_offset + abi::kHashElementCountOffset, total);
+  // m_PeakAlloc at +0x10: the enum-hash probe requires peak >= blocks, which
+  // is what separates a real container from a mis-aligned offset.
+  image.SetI32(hash_offset + abi::kHashElementCountOffset + 4, total + 8);
 
   const std::size_t bucket_base = hash_offset + abi::kHashBucketsOffset;
   for (const auto &[bucket_index, chain] : buckets) {
@@ -372,7 +381,7 @@ void WriteHash(FakeImage &image, std::size_t hash_offset,
         bucket_base + bucket_index * abi::kHashBucketStride;
     image.SetPtr(bucket + abi::kHashBucketFirstOffset,
                  image.Address(chain.front().node));
-    image.SetPtr(bucket + abi::kHashBucketLastOffset,
+    image.SetPtr(bucket + abi::kHashBucketChainHeadOffset,
                  image.Address(chain.back().node));
 
     for (std::size_t index = 0; index < chain.size(); ++index) {
@@ -733,13 +742,19 @@ const fenv::ModuleIR *FindModuleIR(const fenv::DumpIR &ir,
 // Both mirror the contract §8.1 call sites used by the collector.
 std::uintptr_t g_encoder_vtable[4] = {};
 
+int g_encoder_name_calls = 0;
+
 const char *FakeEncoderName(void *self) {
+  ++g_encoder_name_calls;
   return *reinterpret_cast<const char **>(
       reinterpret_cast<std::uintptr_t>(self) + 0x20);
 }
 
+int g_encoder_range_calls = 0;
+
 std::int32_t FakeEncoderRange(void *self, float *range, std::int32_t variant) {
   (void)variant;
+  ++g_encoder_range_calls;
   if (range != nullptr) {
     range[0] = 0.0f;
     range[1] = 1.0f;
@@ -1035,7 +1050,7 @@ const fenv::NetpropIR *FindNetprop(const std::vector<fenv::NetpropIR> &rows,
 
 } // namespace
 
-int main() {
+int main(int argc, char **argv) {
   fenv::worker::SetLogEnabled(false);
 
   g_system_vtable[13] = reinterpret_cast<std::uintptr_t>(&FakeFindTypeScope);
@@ -1457,6 +1472,17 @@ int main() {
   checker.Check(netstats.invalid_fields == 1,
                 "null field-serializer record skipped",
                 std::to_string(netstats.invalid_fields));
+  // 4 of the 6 fixture rows carry an encoder pointer; every one of them is
+  // reported unavailable instead of being called.
+  checker.Check(netstats.encoder_unavailable == 4 &&
+                    netstats.bitcount_unavailable == 4,
+                "encoder presence counted as an honest skip",
+                std::to_string(netstats.encoder_unavailable) + "/" +
+                    std::to_string(netstats.bitcount_unavailable));
+  checker.Check(g_encoder_name_calls == 0 && g_encoder_range_calls == 0,
+                "no encoder vtable slot was ever called",
+                std::to_string(g_encoder_name_calls) + "/" +
+                    std::to_string(g_encoder_range_calls));
   checker.Check(netstats.user_group_missing == 1,
                 "missing send-node table counted",
                 std::to_string(netstats.user_group_missing));
@@ -1474,12 +1500,11 @@ int main() {
     checker.Check(health_row->priority == 0x20 && health_row->flags == 0 &&
                       health_row->group_index == 0,
                   "netprop priority/flags/group");
-    checker.Check(health_row->bit_count == 12 && health_row->encode_flags == 3,
-                  "encoder probe bit count and QFE flags",
+    checker.Check(health_row->bit_count == 0 && health_row->encode_flags == 0 &&
+                      health_row->encoder.empty(),
+                  "encoder slice reported as unavailable, not guessed",
                   std::to_string(health_row->bit_count) + "/" +
                       std::to_string(health_row->encode_flags));
-    checker.Check(health_row->encoder == "quantized_float",
-                  "encoder name from vtable slot +0x10");
     checker.Check(health_row->user_group == "base" &&
                       health_row->path == "C_TestEntity.m_iHealth",
                   "send-node name and derived field path");
@@ -1491,18 +1516,18 @@ int main() {
 
   const fenv::NetpropIR *mana_row =
       FindNetprop(netprops_rows, "C_TestEntity", "m_flMana", 7);
-  checker.Check(
-      mana_row != nullptr && mana_row->bit_count == 32 &&
-          mana_row->encode_flags == 0 && mana_row->encoder == "normal" &&
-          mana_row->user_group == "mana_group" && mana_row->group_index == 1,
-      "full-width encoder flags normalised, group index kept");
+  checker.Check(mana_row != nullptr && mana_row->bit_count == 0 &&
+                    mana_row->encode_flags == 0 && mana_row->encoder.empty() &&
+                    mana_row->user_group == "mana_group" &&
+                    mana_row->group_index == 1,
+                "encoder slice unavailable; send-node group still resolved");
 
   const fenv::NetpropIR *flags_row =
       FindNetprop(netprops_rows, "C_TestEntity", "m_bNetworkFlags", 7);
   checker.Check(flags_row != nullptr && flags_row->flags == 0x14 &&
                     flags_row->priority == 0x7F &&
                     flags_row->polymorphic_count == 2 &&
-                    flags_row->bit_count == 12,
+                    flags_row->bit_count == 0,
                 "fake/signed-enum flags, lowest priority, polymorphic count");
 
   const fenv::NetpropIR *perm_row =
@@ -1603,10 +1628,11 @@ int main() {
                 "netprops collection present");
   checker.Check(Contains(pretty, "\"path\": \"C_TestEntity.m_iHealth\""),
                 "derived netprop field path serialized");
-  checker.Check(Contains(pretty, "\"bit_count\": 12"),
-                "netprop bit count serialized");
-  checker.Check(Contains(pretty, "\"encoder\": \"quantized_float\""),
-                "netprop encoder serialized");
+  checker.Check(Contains(pretty, "\"bit_count\": 0"),
+                "unavailable bit count serialized as 0");
+  checker.Check(Contains(pretty, "\"encoder\": \"\"") &&
+                    !Contains(pretty, "quantized_float"),
+                "no fabricated encoder name serialized");
   checker.Check(Contains(pretty, "\"user_group\": \"mana_group\""),
                 "netprop user group serialized");
   checker.Check(Contains(pretty, "\"change_callback\": \"OnHealthChanged\""),
@@ -1621,6 +1647,684 @@ int main() {
 
   checker.Check(Contains(pretty, "\"C_ServerOnly\"") == false,
                 "cross-project class is absent from the JSON");
+
+
+  // ---- live-shape hash traversal (regression for the first live dump) ------
+  //
+  // The first live dump collected exactly one class per bucket (256 of 7116
+  // pool elements for client.dll) because the bucket walk stopped at the
+  // `m_pFirst` node before following the chain; enums were worse (7 of 119)
+  // because the enum container was read from a hardcoded offset. These
+  // fixtures encode the live shape and the corrected contract:
+  //   * a 40-node chain whose m_pFirst == m_pFirstUncommitted (live shape);
+  //   * a chain anchored at m_pFirst with the uncommitted head at its tail;
+  //   * a free/uncommitted chain reachable only from pool+0x20;
+  //   * a plausible-looking decoy header at the old +0x1DD0 and the real enum
+  //     container at +0x1DE0.
+  {
+    constexpr std::size_t kLiveImageSize = 0x8000;
+    constexpr int kLiveChain = 40;
+    constexpr std::size_t kLiveNames = 0x3800;
+    constexpr std::size_t kLiveNodes = 0x4000;
+    constexpr std::size_t kAltNodes = 0x4400;
+    constexpr std::size_t kFreeNodes = 0x4500;
+    constexpr std::size_t kAltRecords = 0x4800;
+    constexpr std::size_t kFreeRecords = 0x4B00;
+    constexpr std::size_t kLiveRecords = 0x5000;
+    constexpr std::size_t kLiveEnums = 0x7C00;
+    constexpr std::size_t kLiveEnumValues = 0x7E00;
+    constexpr std::size_t kLiveEnumHash = 0x1DE0;
+    constexpr std::size_t kDecoyEnumHash = 0x1DD0;
+    constexpr std::size_t kLiveModuleName = 0x3F00;
+
+    FakeImage live_image(kLiveImageSize);
+    const std::uintptr_t live_scope = live_image.Address(0);
+    live_image.SetString(kLiveModuleName, "fixture.dll");
+
+    const auto live_name = [&](int index) {
+      return kLiveNames + static_cast<std::size_t>(index) * 0x20;
+    };
+    const auto live_record = [&](int index) {
+      return kLiveRecords + static_cast<std::size_t>(index) * 0x100;
+    };
+
+    // 40 classes for the live-shape chain.
+    for (int i = 0; i < kLiveChain; ++i) {
+      const std::string name = "C_Live" + std::to_string(i);
+      live_image.SetString(live_name(i), name.c_str());
+      WriteClass(live_image, live_record(i), live_name(i), kLiveModuleName, 0x40,
+                 0, 0, 0, 0, 0, 0, live_scope, 8, 0x243);
+    }
+    // Chain: head is both anchors, nodes link forward.
+    for (int i = 0; i < kLiveChain; ++i) {
+      const std::size_t node = kLiveNodes + static_cast<std::size_t>(i) * 0x18;
+      live_image.SetPtr(node + abi::kHashNodeNextOffset,
+                        i + 1 < kLiveChain
+                            ? live_image.Address(kLiveNodes +
+                                                 static_cast<std::size_t>(i + 1) * 0x18)
+                            : 0);
+      live_image.SetPtr(node + abi::kHashNodeValueOffset,
+                        live_image.Address(live_record(i)));
+    }
+    const std::size_t live_bucket =
+        abi::kHashBucketsOffset; // bucket 0 of the class hash
+    live_image.SetPtr(abi::kTypeScopeClassHashOffset + live_bucket +
+                          abi::kHashBucketFirstOffset,
+                      live_image.Address(kLiveNodes));
+    live_image.SetPtr(abi::kTypeScopeClassHashOffset + live_bucket +
+                          abi::kHashBucketChainHeadOffset,
+                      live_image.Address(kLiveNodes));
+
+    // Reverse orientation: m_pFirst is the head, m_pFirstUncommitted the tail.
+    for (int i = 0; i < 3; ++i) {
+      const std::string name = "C_Alt" + std::to_string(i);
+      live_image.SetString(live_name(40 + i), name.c_str());
+      WriteClass(live_image, kAltRecords + static_cast<std::size_t>(i) * 0x100,
+                 live_name(40 + i), kLiveModuleName, 0x40, 0, 0, 0, 0, 0, 0,
+                 live_scope, 8, 0x243);
+      const std::size_t node =
+          kAltNodes + static_cast<std::size_t>(i) * 0x18;
+      live_image.SetPtr(node + abi::kHashNodeNextOffset,
+                        i + 1 < 3 ? live_image.Address(
+                                        kAltNodes + static_cast<std::size_t>(i + 1) * 0x18)
+                                  : 0);
+      live_image.SetPtr(node + abi::kHashNodeValueOffset,
+                        live_image.Address(kAltRecords +
+                                           static_cast<std::size_t>(i) * 0x100));
+    }
+    const std::size_t alt_bucket =
+        abi::kHashBucketsOffset + 1 * abi::kHashBucketStride;
+    live_image.SetPtr(abi::kTypeScopeClassHashOffset + alt_bucket +
+                          abi::kHashBucketFirstOffset,
+                      live_image.Address(kAltNodes));
+    live_image.SetPtr(abi::kTypeScopeClassHashOffset + alt_bucket +
+                          abi::kHashBucketChainHeadOffset,
+                      live_image.Address(kAltNodes + 2 * 0x18));
+
+    // Free/uncommitted chain: only reachable from pool+0x20, linked via +0x00.
+    for (int i = 0; i < 2; ++i) {
+      const std::string name = "C_Free" + std::to_string(i);
+      live_image.SetString(live_name(43 + i), name.c_str());
+      WriteClass(live_image, kFreeRecords + static_cast<std::size_t>(i) * 0x100,
+                 live_name(43 + i), kLiveModuleName, 0x40, 0, 0, 0, 0, 0, 0,
+                 live_scope, 8, 0x243);
+      const std::size_t node =
+          kFreeNodes + static_cast<std::size_t>(i) * 0x18;
+      live_image.SetPtr(node, i + 1 < 2 ? live_image.Address(
+                                             kFreeNodes + 0x18)
+                                       : 0);
+      live_image.SetPtr(node + abi::kHashNodeValueOffset,
+                        live_image.Address(kFreeRecords +
+                                           static_cast<std::size_t>(i) * 0x100));
+    }
+    live_image.SetPtr(abi::kTypeScopeClassHashOffset +
+                          abi::kHashFreeListOffsetV2,
+                      live_image.Address(kFreeNodes));
+
+    // Declared pool counts: 45 blocks allocated, 50 peak.
+    live_image.SetI32(abi::kTypeScopeClassHashOffset +
+                          abi::kHashElementCountOffset,
+                      kLiveChain + 3 + 2);
+    live_image.SetI32(abi::kTypeScopeClassHashOffset +
+                          abi::kHashElementCountOffset + 4,
+                      kLiveChain + 10);
+
+    // Decoy header at the previously hardcoded enum offset: a plausible count
+    // whose bucket array backs nothing, so the coherence gate must reject it.
+    live_image.SetI32(kDecoyEnumHash + abi::kHashElementCountOffset, 100);
+
+    // Real enum container at +0x1DE0 with three bindings.
+    for (int i = 0; i < 3; ++i) {
+      const std::string name = "E_Shift" + std::to_string(i);
+      live_image.SetString(live_name(45 + i), name.c_str());
+      const std::size_t values =
+          kLiveEnumValues + static_cast<std::size_t>(i) * 0x20;
+      live_image.SetString(live_name(50 + i), ("E_ShiftValue" + std::to_string(i)).c_str());
+      WriteEnumerator(live_image, values, live_name(50 + i), i);
+      WriteEnum(live_image, kLiveEnums + static_cast<std::size_t>(i) * 0x50,
+                live_name(45 + i), 4, 1, values);
+      const std::size_t node =
+          kAltNodes + 0x200 + static_cast<std::size_t>(i) * 0x18;
+      live_image.SetPtr(node + abi::kHashNodeNextOffset, 0);
+      live_image.SetPtr(node + abi::kHashNodeValueOffset,
+                        live_image.Address(kLiveEnums +
+                                           static_cast<std::size_t>(i) * 0x50));
+      live_image.SetPtr(kLiveEnumHash + abi::kHashBucketsOffset +
+                            static_cast<std::size_t>(i) * abi::kHashBucketStride +
+                            abi::kHashBucketFirstOffset,
+                        live_image.Address(node));
+      live_image.SetPtr(kLiveEnumHash + abi::kHashBucketsOffset +
+                            static_cast<std::size_t>(i) * abi::kHashBucketStride +
+                            abi::kHashBucketChainHeadOffset,
+                        live_image.Address(node));
+    }
+    live_image.SetI32(kLiveEnumHash + abi::kHashElementCountOffset, 3);
+    live_image.SetI32(kLiveEnumHash + abi::kHashElementCountOffset + 4, 3);
+
+    SchemaWalker live_walker(nullptr);
+    const bool walked_live =
+        live_walker.WalkScope(reinterpret_cast<void *>(live_scope),
+                              "fixture.dll");
+    checker.Check(walked_live, "live-shape scope walked");
+    checker.Check(live_walker.classes().size() == 45,
+                  "40-node chain + reverse chain + free chain fully collected",
+                  std::to_string(live_walker.classes().size()));
+    checker.Check(live_walker.HasClass("fixture.dll", "C_Live0") &&
+                      live_walker.HasClass("fixture.dll", "C_Live39"),
+                  "first and last node of the live-shape chain resolved");
+    checker.Check(live_walker.HasClass("fixture.dll", "C_Alt0") &&
+                      live_walker.HasClass("fixture.dll", "C_Alt2"),
+                  "reverse-oriented chain fully collected");
+    checker.Check(live_walker.HasClass("fixture.dll", "C_Free0") &&
+                      live_walker.HasClass("fixture.dll", "C_Free1"),
+                  "free/uncommitted chain collected");
+    checker.Check(live_walker.enums().size() == 3,
+                  "enum container found by probing, not by a fixed offset",
+                  std::to_string(live_walker.enums().size()));
+    bool saw_shift_enum = false;
+    for (const WalkEnum &entry : live_walker.enums()) {
+      if (entry.name == "E_Shift2" && entry.values.size() == 1)
+        saw_shift_enum = true;
+    }
+    checker.Check(saw_shift_enum, "shifted enum container bindings resolved");
+  }
+
+  // ---- encoding known-answer vectors -------------------------------------
+  {
+    checker.Check(fenv::worker::Base64Encode(nullptr, 0).empty(),
+                  "base64 of an empty buffer is empty");
+    const std::string abc = "abc";
+    checker.Check(fenv::worker::Base64Encode(
+                      reinterpret_cast<const std::uint8_t *>(abc.data()),
+                      abc.size()) == "YWJj",
+                  "base64 known answer (abc)");
+    const std::string ab = "ab";
+    checker.Check(fenv::worker::Base64Encode(
+                      reinterpret_cast<const std::uint8_t *>(ab.data()),
+                      ab.size()) == "YWI=",
+                  "base64 padding (ab)");
+    checker.Check(fenv::worker::Sha256Hex(nullptr, 0) ==
+                      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "sha256 known answer (empty)");
+    checker.Check(fenv::worker::Sha256Hex(
+                      reinterpret_cast<const std::uint8_t *>(abc.data()),
+                      abc.size()) ==
+                      "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                  "sha256 known answer (abc)");
+    struct ShaVector {
+      std::size_t length;
+      const char *digest;
+    };
+    const ShaVector vectors[] = {
+        {55, "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318"},
+        {56, "b35439a4ac6f0948b6d6f9e3c6af0f5f590ce20f1bde7090ef7970686ec6738a"},
+        {63, "7d3e74a05d7db15bce4ad9ec0658ea98e3f06eeecf16b4c6fff2da457ddc2f34"},
+        {64, "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb"},
+        {65, "635361c48bb9eab14198e76ea8ab7f1a41685d6ad62aa9146d301d4f17eb0ae0"},
+        {128, "6836cf13bac400e9105071cd6af47084dfacad4e5e302c94bfed24e013afb73e"},
+    };
+    for (const ShaVector &vector : vectors) {
+      const std::string text(vector.length, 'a');
+      checker.Check(
+          fenv::worker::Sha256Hex(
+              reinterpret_cast<const std::uint8_t *>(text.data()),
+              text.size()) == vector.digest,
+          "sha256 known answer (a x " + std::to_string(vector.length) + ")");
+    }
+  }
+
+  // ---- probe + wire IR contract -----------------------------------------
+  {
+    fenv::ProbeIR probe;
+    probe.name = "order_queue";
+    probe.status = fenv::ProbeStatus::Blocked;
+    probe.reason = "order-manager-root-unverified";
+    probe.module = "client.dll";
+    probe.observed = 0;
+    probe.resolved = 3;
+    probe.skipped = 0;
+    fenv::ProbeAnchorIR anchor_row;
+    anchor_row.module = "client.dll";
+    anchor_row.name = "OrderQueueCount";
+    anchor_row.rva = 0x1C1A181;
+    anchor_row.value = 0x9A0;
+    probe.anchors.push_back(anchor_row);
+
+    fenv::WireBlobIR blob;
+    blob.module = "engine2.dll";
+    blob.name = "netmessages.proto";
+    blob.package = "protocol";
+    blob.syntax = "proto2";
+    blob.rva = 0x564AB0;
+    blob.size = 3;
+    blob.message_count = 65;
+    blob.enum_count = 11;
+    blob.sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+    blob.data_base64 = "YWJj";
+    blob.file = "fenv-wire/engine2.dll__netmessages.proto.bin";
+
+    fenv::DumpIR probe_ir;
+    probe_ir.probes.push_back(probe);
+    probe_ir.wire.push_back(blob);
+    const std::string probe_json = fenv::Serialize(probe_ir, true);
+    checker.Check(Contains(probe_json, "\"probes\"") &&
+                      Contains(probe_json, "\"status\": \"blocked\"") &&
+                      Contains(probe_json, "\"reason\": \"order-manager-root-unverified\"") &&
+                      Contains(probe_json, "\"value\": 2464"),
+                  "probe row serialized with its anchor displacement");
+    checker.Check(Contains(probe_json, "\"wire\"") &&
+                      Contains(probe_json, "\"name\": \"netmessages.proto\"") &&
+                      Contains(probe_json, "\"data_base64\": \"YWJj\"") &&
+                      Contains(probe_json, "\"file\": \"fenv-wire/engine2.dll__netmessages.proto.bin\"") &&
+                      Contains(probe_json, "\"sha256\": \"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\""),
+                  "wire blob serialized with digest and payload");
+    checker.Check(fenv::Serialize(probe_ir, true) == probe_json,
+                  "probe/wire serialization is deterministic");
+
+    // The offline walker IR has no probe/wire rows but still emits both keys.
+    checker.Check(ir.probes.empty() && ir.wire.empty(),
+                  "walker IR leaves probe/wire collections empty");
+    checker.Check(Contains(pretty, "\"probes\": []") &&
+                      Contains(pretty, "\"wire\": []"),
+                  "empty probe/wire collections are serialized as []");
+
+  }
+
+  // ---- order-queue reader (count only, fail closed) ----------------------
+  {
+    FakeImage queue_image(0x4000);
+    constexpr std::size_t kOwner = 0x0100;
+    constexpr std::size_t kEntries = 0x2000;
+    const std::uintptr_t owner = queue_image.Address(kOwner);
+    const std::uintptr_t entries = queue_image.Address(kEntries);
+
+    fenv::worker::OrderQueueView view;
+    const char *reason = nullptr;
+    queue_image.SetI32(kOwner + 0x9A0, 3);
+    queue_image.SetPtr(kOwner + 0x9A8, entries);
+    checker.Check(fenv::worker::ReadOrderQueue(owner, view, reason) &&
+                      view.count == 3 && view.entries_readable &&
+                      std::strcmp(reason, "ok") == 0,
+                  "order queue count+entries read for a resolved owner");
+
+    queue_image.SetI32(kOwner + 0x9A0, 0);
+    checker.Check(fenv::worker::ReadOrderQueue(owner, view, reason) &&
+                      view.count == 0 && view.entries_readable,
+                  "empty order queue needs no entry dereference");
+
+    queue_image.SetI32(kOwner + 0x9A0, -1);
+    checker.Check(!fenv::worker::ReadOrderQueue(owner, view, reason) &&
+                      std::strcmp(reason, "count-negative") == 0,
+                  "negative queue count is drift");
+    queue_image.SetI32(kOwner + 0x9A0, 1000);
+    checker.Check(!fenv::worker::ReadOrderQueue(owner, view, reason) &&
+                      std::strcmp(reason, "count-out-of-range") == 0,
+                  "implausible queue count is drift");
+    queue_image.SetI32(kOwner + 0x9A0, 2);
+    queue_image.SetPtr(kOwner + 0x9A8, 0);
+    checker.Check(!fenv::worker::ReadOrderQueue(owner, view, reason) &&
+                      std::strcmp(reason, "entries-invalid") == 0,
+                  "null entry array with a non-zero count is drift");
+    queue_image.SetPtr(kOwner + 0x9A8, 0x10);
+    checker.Check(!fenv::worker::ReadOrderQueue(owner, view, reason) &&
+                      std::strcmp(reason, "entries-invalid") == 0,
+                  "entry array below the valid-address floor is drift");
+    queue_image.SetPtr(kOwner + 0x9A8, entries);
+    checker.Check(!fenv::worker::ReadOrderQueue(0, view, reason) &&
+                      std::strcmp(reason, "owner-invalid") == 0,
+                  "null owner is never read");
+  }
+
+  // ---- world-tree diff (pure function) -----------------------------------
+  {
+    std::uint8_t before[16] = {};
+    std::uint8_t after[16] = {};
+    fenv::worker::WorldTreeDiff diff =
+        fenv::worker::DiffWorldTreeState(before, after, sizeof(before));
+    checker.Check(diff.valid && diff.changed_words == 0 && diff.set_bits == 0,
+                  "identical world-tree samples have no diff");
+    after[9] = 0x81; // two bits in word 1
+    diff = fenv::worker::DiffWorldTreeState(before, after, sizeof(before));
+    checker.Check(diff.valid && diff.changed_words == 1 && diff.set_bits == 2,
+                  "world-tree diff counts changed words and flipped bits");
+    checker.Check(!fenv::worker::DiffWorldTreeState(before, after, 12).valid,
+                  "world-tree diff rejects a non-64-bit sample");
+  }
+
+  // ---- schema base walk (field resolution through the chain) -------------
+  {
+    const fenv::worker::InstanceFieldRef health =
+        fenv::worker::ResolveInstanceField(walker, "client.dll", "C_Current",
+                                           "m_iHealth");
+    checker.Check(health.ok && health.offset == 0x10 && health.size == 4 &&
+                      health.owner == "C_Current",
+                  "instance field resolved on the declaring class");
+    const fenv::worker::InstanceFieldRef missing =
+        fenv::worker::ResolveInstanceField(walker, "client.dll", "C_Current",
+                                           "m_NoSuchField");
+    checker.Check(!missing.ok, "missing field fails closed");
+  }
+
+
+  // ---- signature scan (anchors) -----------------------------------------
+  {
+    using fenv::worker::LoadedModule;
+    using fenv::worker::ProbePattern;
+    using fenv::worker::PatternScanResult;
+    using fenv::worker::ScanPattern;
+
+    // The real OrderQueueEntries signature, applied to a synthetic image.
+    const ProbePattern spec{"TestEntries", "client.dll",
+                            "48 63 DF 48 C1 E3 ?? 49 03 9E A8 09 00 00", 6, 1,
+                            6};
+    FakeImage image(0x2000);
+    const std::size_t site = 0x0400;
+    const std::uint8_t body[] = {0x48, 0x63, 0xDF, 0x48, 0xC1, 0xE3, 0x06, 0x49,
+                                 0x03, 0x9E, 0xA8, 0x09, 0x00, 0x00};
+    std::memcpy(image.data() + site, body, sizeof(body));
+    const LoadedModule module{"client.dll", "client.dll", image.base(),
+                              image.size()};
+
+    PatternScanResult scan = ScanPattern(module, spec);
+    checker.Check(scan.found && scan.matches == 1 && scan.rva == site &&
+                      scan.value == 6,
+                  "unique anchor resolved with its displacement");
+
+    // Duplicate: the same bytes twice are ambiguous, never "the first one".
+    std::memcpy(image.data() + site + 0x100, body, sizeof(body));
+    scan = ScanPattern(module, spec);
+    checker.Check(!scan.found && scan.matches == 2 &&
+                      std::strcmp(scan.reason, "ambiguous") == 0,
+                  "ambiguous anchor is rejected");
+    std::memset(image.data() + site + 0x100, 0, sizeof(body));
+
+    // Drift: the stride immediate changed (shl 5 instead of shl 6).
+    image.SetU8(site + 6, 5);
+    scan = ScanPattern(module, spec);
+    checker.Check(!scan.found && std::strcmp(scan.reason, "expect-mismatch") == 0,
+                  "displacement drift disables the anchor");
+    image.SetU8(site + 6, 6);
+
+    // Absent: an image with no match.
+    FakeImage empty(0x1000);
+    const LoadedModule empty_module{"server.dll", "server.dll", empty.base(),
+                                    empty.size()};
+    scan = ScanPattern(empty_module, spec);
+    checker.Check(!scan.found && scan.matches == 0 &&
+                      std::strcmp(scan.reason, "not-found") == 0,
+                  "missing anchor is reported, not guessed");
+    scan = ScanPattern(std::vector<LoadedModule>{empty_module}, spec);
+    checker.Check(!scan.found && std::strcmp(scan.reason, "module-absent") == 0,
+                  "anchor in an unloaded module is skipped");
+  }
+
+  // ---- embedded FileDescriptorProto capture -----------------------------
+  {
+    using fenv::worker::CaptureWireDescriptors;
+    using fenv::worker::LoadedModule;
+    using fenv::worker::WireCaptureStats;
+
+    const auto append_varint = [](std::vector<std::uint8_t> &out,
+                                  std::uint32_t value) {
+      while (value >= 0x80) {
+        out.push_back(static_cast<std::uint8_t>((value & 0x7F) | 0x80));
+        value >>= 7;
+      }
+      out.push_back(static_cast<std::uint8_t>(value));
+    };
+    const auto append_field = [&](std::vector<std::uint8_t> &out, int field,
+                                  const std::vector<std::uint8_t> &payload) {
+      append_varint(out, static_cast<std::uint32_t>((field << 3) | 2));
+      append_varint(out, static_cast<std::uint32_t>(payload.size()));
+      out.insert(out.end(), payload.begin(), payload.end());
+    };
+    const auto append_string = [&](std::vector<std::uint8_t> &out, int field,
+                                   const char *text) {
+      append_field(out, field,
+                   std::vector<std::uint8_t>(text, text + std::strlen(text)));
+    };
+    const auto append_named = [&](std::vector<std::uint8_t> &out, int field,
+                                  const char *name) {
+      std::vector<std::uint8_t> nested;
+      append_string(nested, 1, name);
+      append_field(out, field, nested);
+    };
+
+    std::vector<std::uint8_t> descriptor;
+    append_string(descriptor, 1, "sdktest.proto");
+    append_string(descriptor, 2, "sdktest");
+    append_string(descriptor, 3, "dep.proto");
+    append_named(descriptor, 4, "TestMsg");
+    append_named(descriptor, 5, "ETest");
+    append_named(descriptor, 6, "TestSvc");
+    append_string(descriptor, 12, "proto2");
+    std::size_t padding = 4;
+    while ((descriptor.size() + padding) % 8 != 0)
+      ++padding;
+    descriptor.insert(descriptor.end(), padding, 0);
+
+    constexpr std::size_t kWireImage = 0x12000;
+    constexpr std::size_t kWireSite = 0x1000;
+    FakeImage wire_image(kWireImage);
+    std::memcpy(wire_image.data() + kWireSite, descriptor.data(),
+                descriptor.size());
+    const LoadedModule wire_module{"engine2.dll", "engine2.dll",
+                                   wire_image.base(), wire_image.size()};
+
+    std::vector<fenv::WireBlobIR> blobs;
+    WireCaptureStats stats;
+    CaptureWireDescriptors(wire_module, blobs, stats);
+    checker.Check(blobs.size() == 1 && stats.blobs == 1,
+                  "one descriptor captured", std::to_string(blobs.size()));
+    if (blobs.size() == 1) {
+      const fenv::WireBlobIR &blob = blobs[0];
+      checker.Check(blob.name == "sdktest.proto" &&
+                        blob.package == "sdktest" && blob.syntax == "proto2",
+                    "descriptor identity read from the message");
+      checker.Check(blob.message_count == 1 && blob.enum_count == 1 &&
+                        blob.service_count == 1,
+                    "nested message/enum/service counted");
+      checker.Check(blob.rva == kWireSite && blob.size == descriptor.size() - padding,
+                    "descriptor rva and byte length (padding excluded)");
+      checker.Check(blob.sha256 ==
+                        "058ecba93af2381529550573d351dc44634d4da038421f1541c0a4e311590966",
+                    "descriptor digest matches the known answer");
+      checker.Check(blob.data_base64 ==
+                        "Cg1zZGt0ZXN0LnByb3RvEgdzZGt0ZXN0GglkZXAucHJvdG8iCQoHVGVzdE1zZyoHCgVFVGVzdDIJCgdUZXN0U3ZjYgZwcm90bzI=",
+                    "descriptor bytes carried verbatim");
+    }
+
+    // Drift: padding shorter than the realignment requires.
+    FakeImage bad_pad(kWireImage);
+    std::memcpy(bad_pad.data() + kWireSite, descriptor.data(),
+                descriptor.size());
+    bad_pad.SetU8(kWireSite + descriptor.size() - 1, 0xFF);
+    blobs.clear();
+    stats = WireCaptureStats{};
+    CaptureWireDescriptors(
+        LoadedModule{"engine2.dll", "engine2.dll", bad_pad.base(),
+                     bad_pad.size()},
+        blobs, stats);
+    checker.Check(blobs.empty() && stats.rejected > 0,
+                  "bad realignment padding is rejected");
+
+    // Drift: a truncated message has no valid terminator.
+    FakeImage truncated(kWireImage);
+    std::memcpy(truncated.data() + kWireSite, descriptor.data(),
+                descriptor.size() / 2);
+    blobs.clear();
+    stats = WireCaptureStats{};
+    CaptureWireDescriptors(
+        LoadedModule{"engine2.dll", "engine2.dll", truncated.base(),
+                     truncated.size()},
+        blobs, stats);
+    checker.Check(blobs.empty(), "truncated descriptor is not captured");
+
+    // Drift: a descriptor without any message/enum/service is not a table entry.
+    std::vector<std::uint8_t> bare;
+    append_string(bare, 1, "bare.proto");
+    padding = 4;
+    while ((bare.size() + padding) % 8 != 0)
+      ++padding;
+    bare.insert(bare.end(), padding, 0);
+    FakeImage bare_image(kWireImage);
+    std::memcpy(bare_image.data() + kWireSite, bare.data(), bare.size());
+    blobs.clear();
+    stats = WireCaptureStats{};
+    CaptureWireDescriptors(
+        LoadedModule{"engine2.dll", "engine2.dll", bare_image.base(),
+                     bare_image.size()},
+        blobs, stats);
+    checker.Check(blobs.empty(), "descriptor without bindings is rejected");
+
+    // No descriptors at all: a counted empty result, never a fabrication.
+    FakeImage empty_wire(kWireImage);
+    blobs.clear();
+    stats = WireCaptureStats{};
+    CaptureWireDescriptors(
+        LoadedModule{"engine2.dll", "engine2.dll", empty_wire.base(),
+                     empty_wire.size()},
+        blobs, stats);
+    checker.Check(blobs.empty() && stats.blobs == 0,
+                  "module without descriptors yields no rows");
+
+    const fenv::ProbeIR wire_probe =
+        fenv::worker::ProbeWireDescriptors(0, 3, 5);
+    checker.Check(wire_probe.status == fenv::ProbeStatus::Skip &&
+                      wire_probe.reason == "descriptors-absent" &&
+                      wire_probe.resolved == 3 && wire_probe.skipped == 5,
+                  "absent descriptors reported as a counted skip");
+  }
+
+  // ---- probe rows for the blocked slices --------------------------------
+  {
+    const std::vector<fenv::worker::LoadedModule> no_modules;
+    const fenv::ProbeIR queue = fenv::worker::ProbeOrderQueue(no_modules);
+    checker.Check(queue.name == "order_queue" &&
+                      queue.status == fenv::ProbeStatus::Skip &&
+                      queue.reason == "client-dll-absent",
+                  "order queue probe without client.dll is a skip");
+    const fenv::ProbeIR nav = fenv::worker::ProbeNavMesh(no_modules);
+    checker.Check(nav.name == "nav_mesh_instance" &&
+                      nav.status == fenv::ProbeStatus::Skip &&
+                      nav.reason == "server-dll-absent",
+                  "nav mesh probe without server.dll is a skip");
+    const fenv::ProbeIR projectiles =
+        fenv::worker::ProbeProjectileStore(no_modules);
+    checker.Check(projectiles.name == "projectile_store" &&
+                      projectiles.status == fenv::ProbeStatus::Skip,
+                  "projectile probe without client.dll is a skip");
+  }
+
+
+  // ---- descriptor capture against a real image (optional) ----------------
+  //
+  // The synthetic fixtures above prove the parser's contract; this pass proves
+  // the same code finds the engine's own descriptors in a real module. It is
+  // skipped (not failed) when no image is supplied, so the test stays runnable
+  // without the game installed:
+  //   fenv-walker-self-test --module "<...>\engine2.dll"
+  {
+    std::vector<std::string> module_paths;
+    for (int index = 1; index < argc; ++index) {
+      const std::string argument = argv[index];
+      if (argument == "--module" && index + 1 < argc) {
+        module_paths.emplace_back(argv[++index]);
+      }
+    }
+    const char *from_env = std::getenv("FENTANYL_WIRE_FIXTURE");
+    if (module_paths.empty() && from_env != nullptr && *from_env != '\0')
+      module_paths.emplace_back(from_env);
+
+    if (module_paths.empty()) {
+      std::printf("[SKIP] real descriptor scan: no --module image supplied\n");
+    } else {
+      for (const std::string &path : module_paths) {
+        std::FILE *file = std::fopen(path.c_str(), "rb");
+        if (file == nullptr) {
+          std::printf("[SKIP] real descriptor scan: cannot open %s\n",
+                      path.c_str());
+          continue;
+        }
+        std::fseek(file, 0, SEEK_END);
+        const long length = std::ftell(file);
+        std::fseek(file, 0, SEEK_SET);
+        if (length <= 0) {
+          std::fclose(file);
+          std::printf("[SKIP] real descriptor scan: empty %s\n", path.c_str());
+          continue;
+        }
+        std::vector<std::uint8_t> image(static_cast<std::size_t>(length));
+        const std::size_t read = std::fread(image.data(), 1, image.size(), file);
+        std::fclose(file);
+        if (read != image.size()) {
+          std::printf("[SKIP] real descriptor scan: short read %s\n",
+                      path.c_str());
+          continue;
+        }
+
+        std::vector<fenv::WireBlobIR> real_blobs;
+        fenv::worker::WireCaptureStats real_stats;
+        fenv::worker::CaptureWireDescriptors(
+            fenv::worker::LoadedModule{
+                "fixture-image.dll", path,
+                reinterpret_cast<std::uintptr_t>(image.data()), image.size()},
+            real_blobs, real_stats);
+
+        const fenv::WireBlobIR *netmessages = nullptr;
+        for (const fenv::WireBlobIR &row : real_blobs) {
+          if (row.name == "netmessages.proto")
+            netmessages = &row;
+        }
+        checker.Check(!real_blobs.empty(),
+                      "real image: descriptors captured",
+                      std::to_string(real_blobs.size()) + " blobs");
+        checker.Check(netmessages != nullptr,
+                      "real image: netmessages.proto present");
+        if (netmessages != nullptr) {
+          checker.Check(netmessages->message_count == 65 &&
+                            netmessages->enum_count == 11 &&
+                            netmessages->size == 12097,
+                        "real image: netmessages counts match the contract",
+                        std::to_string(netmessages->message_count) + "/" +
+                            std::to_string(netmessages->enum_count) + "/" +
+                            std::to_string(netmessages->size));
+        }
+        checker.Check(real_stats.bytes > 0 && real_stats.blobs > 0,
+                      "real image: capture stats counted");
+      }
+    }
+  }
+
+
+  // ---- wire directory handoff -------------------------------------------
+  {
+    checker.Check(fenv::worker::SanitizeFileName(
+                      "dota_gcmessages/client.proto") ==
+                      "dota_gcmessages_client.proto",
+                  "descriptor names are sanitized into file names");
+    checker.Check(fenv::worker::SanitizeFileName(nullptr).empty(),
+                  "null descriptor name has no file name");
+
+    const std::wstring path =
+        fenv::worker::TempSubdirectoryFileW(L"fenv-wire-self-test", L"probe.bin");
+    checker.Check(!path.empty(), "wire subdirectory resolved under %TEMP%");
+    if (!path.empty()) {
+      const std::string payload("\x0A\x03pro", 5);
+      checker.Check(fenv::worker::WriteBinaryFileW(path, payload),
+                    "raw descriptor copy written");
+      std::FILE *file = ::_wfopen(path.c_str(), L"rb");
+      char buffer[8] = {};
+      const std::size_t read =
+          file != nullptr ? std::fread(buffer, 1, sizeof(buffer), file) : 0;
+      if (file != nullptr)
+        std::fclose(file);
+      checker.Check(read == payload.size() &&
+                        std::memcmp(buffer, payload.data(), payload.size()) == 0,
+                    "raw descriptor copy reads back byte-identical");
+      ::DeleteFileW(path.c_str());
+    }
+  }
 
   std::printf("\n%d check(s) passed, %d failed\n", checker.passed,
               checker.failed);

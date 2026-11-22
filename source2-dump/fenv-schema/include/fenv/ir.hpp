@@ -10,7 +10,8 @@
  *     leaves the live collections empty;
  *   - the injected worker (`worker/`), which fills classes, fields, statics,
  *     enums, RTTI rows and (from `networksystem.dll`) netprop rows from the
- *     running game.
+ *     running game, plus the read-only gameplay probe rows and the embedded
+ *     `FileDescriptorProto` blobs (`probes`, `wire`).
  *
  * Additive evolution only: v1 collections may gain optional fields/keys, so
  * consumers must ignore keys they do not know. `kIrFormatVersion` is bumped
@@ -217,6 +218,68 @@ struct NetpropIR {
 };
 
 // ---------------------------------------------------------------------------
+// Live gameplay probes (worker read-only observation)
+// ---------------------------------------------------------------------------
+//
+// One row per probe, always emitted (even when the probe could not run), so a
+// consumer can tell "absent" from "not attempted". A probe never guesses: a
+// slice whose layout byte is unverified reports `Blocked` with a reason token
+// and leaves the counters at 0. `observed` / `resolved` / `skipped` are the
+// probe's own counts; no process address is ever emitted (only module-relative
+// RVAs, which are build-stable).
+enum class ProbeStatus : std::uint8_t {
+  Ok = 0,      // every claimed slice was read and validated
+  Blocked = 1, // a dependency of the probe is UNVERIFIED; nothing was guessed
+  Skip = 2,    // prerequisite absent in this process (module/entity/field)
+};
+
+// A signature anchor the probe actually resolved in the live image. `value`
+// is the displacement the signature carried when the pattern pins one
+// (`expect`); 0 when the anchor only proves the function exists.
+struct ProbeAnchorIR {
+  std::string module;
+  std::string name;
+  std::uint32_t rva = 0;
+  std::uint32_t value = 0;
+};
+
+struct ProbeIR {
+  std::string name; // stable probe id, e.g. "order_queue"
+  ProbeStatus status = ProbeStatus::Skip;
+  std::string reason; // stable token, empty when status == Ok
+  std::string module; // module the probe resolved against, empty if none
+  std::vector<ProbeAnchorIR> anchors;
+  std::uint32_t observed = 0; // primary count the probe could read
+  std::uint32_t resolved = 0; // layout anchors/fields resolved
+  std::uint32_t skipped = 0;  // counted skips inside the probe
+};
+
+// One serialized `FileDescriptorProto` blob found in a loaded module. This is
+// the live input `fenv-codegen` needs for wire message ids: it is the engine's
+// own descriptor, never a hand-written reconstruction. `data_base64` holds the
+// exact byte range; `sha256` identifies it independently of the build.
+struct WireBlobIR {
+  std::string module;
+  std::string name; // FileDescriptorProto field 1, e.g. "netmessages.proto"
+  std::string package;
+  std::string syntax;
+  std::uint32_t rva = 0;
+  std::uint32_t size = 0;
+  std::uint32_t message_count = 0;
+  std::uint32_t enum_count = 0;
+  std::uint32_t service_count = 0;
+  std::string sha256; // lowercase hex of the blob
+  std::string data_base64;
+  // Relative path of the raw copy under the dump's `wire/` directory (written
+  // by the worker as `<module>__<name>.bin`, the form `fenv-codegen --emit
+  // wire-ids` scans for). Empty when the copy could not be written.
+  std::string file;
+  // Raw bytes; used by the worker to write `file`, never serialized (the JSON
+  // carries `data_base64` instead) and therefore excluded from the sort key.
+  std::string data;
+};
+
+// ---------------------------------------------------------------------------
 // Root
 // ---------------------------------------------------------------------------
 
@@ -231,6 +294,8 @@ struct DumpIR {
   std::vector<EnumIR> enums;
   std::vector<RttiClassIR> rtti_classes;
   std::vector<NetpropIR> netprops;
+  std::vector<ProbeIR> probes;
+  std::vector<WireBlobIR> wire;
 };
 
 // Sorts every collection into the canonical order used by the JSON writer and
@@ -241,6 +306,7 @@ void Canonicalize(DumpIR &ir);
 const char *ToString(PeArch arch);
 const char *ToString(InterfaceSource source);
 const char *ToString(ClassLayout layout);
+const char *ToString(ProbeStatus status);
 
 } // namespace fenv
 

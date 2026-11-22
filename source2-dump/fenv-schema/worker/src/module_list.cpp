@@ -15,6 +15,7 @@
 // clang-format on
 
 #include <cctype>
+#include <cstring>
 
 namespace fenv::worker {
 
@@ -58,6 +59,25 @@ std::vector<LoadedModule> ListLoadedModules() {
   }
 
   return modules;
+}
+
+const LoadedModule *FindLoadedModule(const std::vector<LoadedModule> &modules,
+                                     const char *name) {
+  if (name == nullptr || *name == '\0')
+    return nullptr;
+  const std::size_t length = std::strlen(name);
+  for (const LoadedModule &module : modules) {
+    if (module.name.size() != length)
+      continue;
+    bool equal = true;
+    for (std::size_t i = 0; i < length && equal; ++i) {
+      equal = std::tolower(static_cast<unsigned char>(module.name[i])) ==
+              std::tolower(static_cast<unsigned char>(name[i]));
+    }
+    if (equal)
+      return &module;
+  }
+  return nullptr;
 }
 
 bool IsSystemModulePath(const std::string &path) {

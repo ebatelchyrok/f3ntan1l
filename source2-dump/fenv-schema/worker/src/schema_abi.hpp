@@ -119,9 +119,9 @@ struct HashNode {
 };
 
 struct HashBucket {
-  void *m_pLock;      // 0x00 VERIFIED, CThreadSpinRWLock (8-byte SRWLOCK)
-  HashNode *m_pFirst; // 0x08 VERIFIED (insert head, 0x180018920)
-  HashNode *m_pLast;  // 0x10 VERIFIED (insert tail, 0x180018920)
+  void *m_pLock;                 // 0x00 VERIFIED (CThreadSpinRWLock)
+  HashNode *m_pFirst;            // 0x08 VERIFIED (committed head)
+  HashNode *m_pFirstUncommitted; // 0x10 VERIFIED (walked chain head)
 };
 
 // ---------------------------------------------------------------------------
@@ -132,7 +132,22 @@ struct HashBucket {
 inline constexpr std::uintptr_t kTypeScopeSize = 0x3640;
 inline constexpr std::uintptr_t kTypeScopeNameOffset = 0x08;       // char[256]
 inline constexpr std::uintptr_t kTypeScopeClassHashOffset = 0x560; // CUtlTSHash
-inline constexpr std::uintptr_t kTypeScopeEnumHashOffset = 0x1DD0; // CUtlTSHash
+// The enum CUtlTSHash is a second container after the class one. Its exact
+// offset moves between builds (cs2-dumper documents 0x1DD0, the class hash's
+// bucket array ends at +0x1DE0), so the walker probes this candidate list and
+// accepts the container that yields the most validated enum bindings. The first
+// live dump proved the hardcoded 0x1DD0 wrong: it resolved 7 enums for
+// client.dll where the static dump has 119.
+inline constexpr std::uintptr_t kTypeScopeEnumHashOffset =
+    0x1DD0; // candidate 0
+inline constexpr std::uintptr_t kEnumHashCandidates[] = {
+    0x1DD0, 0x1DD8, 0x1DE0, 0x1DE8, 0x1DF0, 0x1DF8, 0x1E00, 0x1E08,
+    0x1E10, 0x1E18, 0x1E20, 0x1E28, 0x1E30, 0x1E38, 0x1E40, 0x1E48,
+    0x1E50, 0x0BE8, 0x0BF0, 0x0BF8, 0x0C00, 0x0C08, 0x0C10,
+};
+// Fallback scan window used only when every candidate yields nothing.
+inline constexpr std::uintptr_t kEnumHashScanFirst = 0x1D00;
+inline constexpr std::uintptr_t kEnumHashScanLast = 0x2800;
 
 // Both hash containers have identical geometry: a CUtlMemoryPoolBase header,
 // 256 buckets at +0x60 (stride 24), then a dirty byte at +0x1860.
@@ -142,8 +157,13 @@ inline constexpr std::uintptr_t kHashElementCountOffset = 0x0C; // int32
 inline constexpr std::uintptr_t kHashBucketsOffset = 0x60;
 inline constexpr std::uintptr_t kHashBucketCount = 256;
 inline constexpr std::uintptr_t kHashBucketStride = 0x18;
-inline constexpr std::uintptr_t kHashBucketFirstOffset = 0x08;
-inline constexpr std::uintptr_t kHashBucketLastOffset = 0x10;
+inline constexpr std::uintptr_t kHashBucketFirstOffset = 0x08; // committed head
+inline constexpr std::uintptr_t kHashBucketChainHeadOffset =
+    0x10; // m_pFirstUncommitted: walked chain head
+// Pool free/uncommitted chain heads (the node's +0x00 doubles as the link).
+inline constexpr std::uintptr_t kHashFreeListOffsetV2 = 0x20;
+inline constexpr std::uintptr_t kHashFreeListOffsetV1 = 0x18;
+inline constexpr std::uintptr_t kHashFreeListOffsetAlt = 0x28;
 inline constexpr std::uintptr_t kHashNodeStride = 0x18;
 inline constexpr std::uintptr_t kHashNodeHashOffset = 0x00;
 inline constexpr std::uintptr_t kHashNodeNextOffset = 0x08;

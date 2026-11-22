@@ -18,9 +18,13 @@
  *     metadata comes from the per-field serializer object (§5, §6).
  *
  * Everything is read-only: no hooks, no patches, no writes into game memory.
- * The encoder name getter and range probe are called with the argument list
- * from §8.1, which is INFERRED there; both calls run inside SEH and their
- * result is validated before it is trusted.
+ *
+ * Encoder state is **not** read: the encoder object at `fieldSerializer+0x38`
+ * is probed for presence only. Its vtable name/range call shapes are INFERRED
+ * in the contract, and a mis-shaped virtual call can write through a hidden
+ * sret pointer — the first live dump showed the call resolving 0 of 470,843
+ * encoder pointers, so the worker reports `encoder_unavailable` /
+ * `bitcount_unavailable` per field instead of calling into an unproven slot.
  *
  * Capture timing: the set is populated during signon and cleared on
  * disconnect. The worker therefore snapshots whatever is registered at the

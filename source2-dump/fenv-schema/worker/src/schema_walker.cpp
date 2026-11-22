@@ -156,15 +156,28 @@ bool ValidateEnumInfo(std::uintptr_t candidate) {
 }
 
 // ---------------------------------------------------------------------------
-// CUtlTSHash traversal (contract §7)
+// CUtlTSHash traversal (contract §7, corrected against live evidence)
 // ---------------------------------------------------------------------------
 //
-//   +0x00  CUtlMemoryPoolBase; element count at +0x0C
-//   +0x60  HashBucket[256] (0x18 each): lock, m_pFirst, m_pLast
-//   node (0x18): +0x00 hash, +0x08 m_pNext, +0x10 value
+//   +0x00  CUtlMemoryPoolBase; committed element count at +0x0C
+//   +0x60  HashBucket[256] (0x18 each): lock, m_pFirst, m_pFirstUncommitted
+//   node (0x18): +0x00 hash (next when uncommitted), +0x08 m_pNext, +0x10 value
 //
-// Insertion links each new node in front of the previous tail, so a bucket
-// chain runs last -> next -> ... -> first.
+// Insertion prepends, so a bucket chain runs from its head towards the oldest
+// node, whose `m_pNext` is null. The chain is anchored at `+0x10`
+// (`m_pFirstUncommitted`); `+0x08` is the committed head of the same list.
+//
+// This is the correction that the first live dump forced: the original walk
+// started at `+0x10` but stopped as soon as it reached the `+0x08` node, which
+// is the *first* element of the chain when both pointers are equal — so exactly
+// one node per bucket was collected (256 of 7116 pool elements for client.dll,
+// i.e. 288 classes instead of ~8k). Both anchors are now walked and merged, so
+// either orientation of the two pointers yields the full chain, and a chain is
+// bounded by a visited set (cycle) plus a hard node cap.
+//
+// Phase 2 walks the pool's free/uncommitted chain (`hash+0x18..0x28`, linked
+// through the node's `+0x00`, data still at `+0x10`), which holds allocated
+// entries that are not present in any bucket chain.
 std::uintptr_t ReadHashNodeData(std::uintptr_t node) {
   std::uintptr_t data = 0;
   if (!ReadPtr(node + abi::kHashNodeValueOffset, data))
@@ -179,64 +192,171 @@ std::uintptr_t ReadHashNodeNext(std::uintptr_t node) {
   return next;
 }
 
+struct HashWalkLimits {
+  int max_nodes = 400000;
+  std::size_t max_entries = kMaxHashElements;
+};
+
+struct HashWalkStats {
+  int buckets = 0;
+  int chain_nodes = 0;
+  int truncated_chains = 0;
+  int free_entries = 0;
+  int budget_exhausted = 0;
+  int unreadable = 0;
+};
+
 std::vector<std::uintptr_t>
 CollectHashEntries(std::uintptr_t hash_base, bool (*validator)(std::uintptr_t),
-                   const char *label) {
+                   const char *label,
+                   const HashWalkLimits &limits = HashWalkLimits{},
+                   HashWalkStats *out_stats = nullptr, bool log = true) {
   std::vector<std::uintptr_t> results;
   std::unordered_set<std::uintptr_t> seen;
+  HashWalkStats stats;
 
   std::int32_t element_count = 0;
   if (!ReadI32(hash_base + abi::kHashElementCountOffset, element_count)) {
-    LogLine("%s: element count at hash+0x%X is unreadable", label,
-            static_cast<unsigned>(abi::kHashElementCountOffset));
+    if (log)
+      LogLine("%s: element count at hash+0x%X is unreadable", label,
+              static_cast<unsigned>(abi::kHashElementCountOffset));
+    if (out_stats != nullptr)
+      *out_stats = stats;
     return results;
   }
-  if (element_count <= 0) {
-    LogLine("%s: empty hash table", label);
+  std::int32_t peak_alloc = 0;
+  (void)ReadI32(hash_base + abi::kHashElementCountOffset + 4, peak_alloc);
+  if (element_count <= 0 && peak_alloc <= 0) {
+    if (log)
+      LogLine("%s: empty hash table", label);
+    if (out_stats != nullptr)
+      *out_stats = stats;
     return results;
   }
-  if (element_count <= kMaxHashElements)
+  if (element_count > 0 &&
+      static_cast<std::size_t>(element_count) <= limits.max_entries)
     results.reserve(static_cast<std::size_t>(element_count));
 
+  int nodes_visited = 0;
   const std::uintptr_t buckets = hash_base + abi::kHashBucketsOffset;
   for (std::uintptr_t index = 0; index < abi::kHashBucketCount; ++index) {
     const std::uintptr_t bucket = buckets + index * abi::kHashBucketStride;
-    std::uintptr_t node = 0;
-    if (!ReadPtr(bucket + abi::kHashBucketLastOffset, node) ||
-        node < kMinValidAddress) {
-      continue;
-    }
-    std::uintptr_t first = 0;
-    if (!ReadPtr(bucket + abi::kHashBucketFirstOffset, first))
-      first = 0;
 
-    int chain_length = 0;
-    while (node >= kMinValidAddress && chain_length < kMaxHashChainLength) {
-      ++chain_length;
-      const std::uintptr_t data = ReadHashNodeData(node);
-      if (data >= kMinValidAddress && validator(data)) {
-        if (seen.insert(data).second)
-          results.push_back(data);
+    // Per-bucket cycle guard: the two anchors usually share one chain.
+    std::unordered_set<std::uintptr_t> chain_nodes;
+    bool bucket_had_chain = false;
+
+    for (const std::uintptr_t chain_offset :
+         {abi::kHashBucketChainHeadOffset, abi::kHashBucketFirstOffset}) {
+      std::uintptr_t node = 0;
+      if (!ReadPtr(bucket + chain_offset, node)) {
+        ++stats.unreadable;
+        continue;
       }
-      if (node == first)
+      if (node < kMinValidAddress)
+        continue;
+
+      int chain_length = 0;
+      while (node >= kMinValidAddress && chain_length < kMaxHashChainLength) {
+        if (!chain_nodes.insert(node).second)
+          break; // cycle or second anchor re-entering the same chain
+        ++chain_length;
+        ++nodes_visited;
+        ++stats.chain_nodes;
+        bucket_had_chain = true;
+
+        const std::uintptr_t data = ReadHashNodeData(node);
+        if (data >= kMinValidAddress && validator(data)) {
+          if (seen.insert(data).second) {
+            results.push_back(data);
+            if (results.size() >= limits.max_entries)
+              break;
+          }
+        }
+        if (results.size() >= limits.max_entries)
+          break;
+
+        const std::uintptr_t next = ReadHashNodeNext(node);
+        if (next == 0 || next == node)
+          break;
+        node = next;
+      }
+      if (chain_length >= kMaxHashChainLength) {
+        ++stats.truncated_chains;
+        if (log)
+          LogLine("%s: bucket %u chain truncated at %d nodes", label,
+                  static_cast<unsigned>(index), chain_length);
+      }
+      if (results.size() >= limits.max_entries)
         break;
-      const std::uintptr_t next = ReadHashNodeNext(node);
-      if (next == node)
+      if (nodes_visited >= limits.max_nodes) {
+        ++stats.budget_exhausted;
         break;
-      node = next;
+      }
     }
-    if (chain_length >= kMaxHashChainLength) {
-      LogLine("%s: bucket %u chain truncated at %d nodes", label,
-              static_cast<unsigned>(index), chain_length);
+    if (bucket_had_chain)
+      ++stats.buckets;
+    if (nodes_visited >= limits.max_nodes ||
+        results.size() >= limits.max_entries)
+      break;
+  }
+
+  // Phase 2: uncommitted/free chain. The node's `+0x00` is reused as the link;
+  // the payload is still at `+0x10`.
+  if (results.size() < limits.max_entries && nodes_visited < limits.max_nodes) {
+    for (const std::uintptr_t free_offset :
+         {abi::kHashFreeListOffsetV2, abi::kHashFreeListOffsetV1,
+          abi::kHashFreeListOffsetAlt}) {
+      std::uintptr_t head = 0;
+      if (!ReadPtr(hash_base + free_offset, head) || head < kMinValidAddress)
+        continue;
+      const std::uintptr_t first_data = ReadHashNodeData(head);
+      if (first_data < kMinValidAddress || !validator(first_data))
+        continue;
+
+      if (log)
+        LogLine("%s: free/uncommitted chain at pool+0x%X", label,
+                static_cast<unsigned>(free_offset));
+      std::unordered_set<std::uintptr_t> free_nodes;
+      std::uintptr_t node = head;
+      int chain_length = 0;
+      while (node >= kMinValidAddress && chain_length < kMaxHashChainLength) {
+        if (!free_nodes.insert(node).second)
+          break;
+        ++chain_length;
+        ++nodes_visited;
+        const std::uintptr_t data = ReadHashNodeData(node);
+        if (data >= kMinValidAddress && validator(data) &&
+            seen.insert(data).second) {
+          results.push_back(data);
+          ++stats.free_entries;
+          if (results.size() >= limits.max_entries)
+            break;
+        }
+        std::uintptr_t next = 0;
+        if (!ReadPtr(node + 0x00, next) || next == 0 || next == node)
+          break;
+        node = next;
+      }
+      break; // the first plausible free chain is the pool's
     }
   }
 
+  if (out_stats != nullptr)
+    *out_stats = stats;
   if (element_count > 0 &&
-      static_cast<std::int32_t>(results.size()) != element_count) {
-    LogLine("%s: collected %d of %d pool elements", label,
-            static_cast<int>(results.size()), element_count);
+      static_cast<std::int32_t>(results.size()) < element_count) {
+    if (log)
+      LogLine("%s: collected %d of %d pool elements (%d chain nodes, %d free, "
+              "%d truncated, %d unreadable)",
+              label, static_cast<int>(results.size()), element_count,
+              stats.chain_nodes, stats.free_entries, stats.truncated_chains,
+              stats.unreadable);
   } else {
-    LogLine("%s: %d entries", label, static_cast<int>(results.size()));
+    if (log)
+      LogLine("%s: %d entries (%d chain nodes, %d free)", label,
+              static_cast<int>(results.size()), stats.chain_nodes,
+              stats.free_entries);
   }
   return results;
 }
@@ -569,8 +689,10 @@ bool SchemaWalker::EnumerateClasses(void *type_scope, const char *module_name) {
   const std::string stem = ModuleStem(module_name);
 
   const std::string label = std::string(module_name) + " classes";
+  HashWalkStats walk_stats;
   const std::vector<std::uintptr_t> entries =
-      CollectHashEntries(class_hash, ValidateClassInfo, label.c_str());
+      CollectHashEntries(class_hash, ValidateClassInfo, label.c_str(),
+                         HashWalkLimits{}, &walk_stats);
 
   int classes_found = 0;
   int skipped_cross_project = 0;
@@ -637,26 +759,100 @@ bool SchemaWalker::EnumerateClasses(void *type_scope, const char *module_name) {
             discovered);
 
   classes_found += discovered;
-  LogLine("%s: %d classes from hash table and base discovery (%d probe skips)",
-          module_name, classes_found, probe_skips_);
+  LogLine("%s: %d classes from hash table and base discovery (%d probe skips; "
+          "%d buckets, %d chain nodes, %d free, %d truncated)",
+          module_name, classes_found, probe_skips_, walk_stats.buckets,
+          walk_stats.chain_nodes, walk_stats.free_entries,
+          walk_stats.truncated_chains);
   return classes_found > 0;
 }
 
 bool SchemaWalker::EnumerateEnums(void *type_scope, const char *module_name) {
   const std::uintptr_t scope = reinterpret_cast<std::uintptr_t>(type_scope);
-  const std::uintptr_t enum_hash = scope + abi::kTypeScopeEnumHashOffset;
   const std::string label = std::string(module_name) + " enums";
 
-  const std::vector<std::uintptr_t> entries =
-      CollectHashEntries(enum_hash, ValidateEnumInfo, label.c_str());
-  if (entries.empty()) {
-    LogLine("%s: no enum bindings at scope+0x%X", module_name,
-            static_cast<unsigned>(abi::kTypeScopeEnumHashOffset));
-    return false;
+  // The enum container is a second CUtlTSHash after the class one, at a
+  // build-dependent offset (the class hash's own bucket array ends around
+  // +0x1DE0). Probe the documented candidates and keep the container that
+  // yields the most validated enum bindings: the first live dump showed a
+  // hardcoded +0x1DD0 resolving only 7 of client.dll's 119 enums, because it
+  // read a smaller overlapping structure.
+  struct Selection {
+    std::uintptr_t offset = 0;
+    std::int32_t blocks = 0;
+    std::int32_t peak = 0;
+    std::vector<std::uintptr_t> entries;
+  } best;
+  std::size_t best_count = 0;
+  // Probing must stay cheap even when a candidate has a plausible header but a
+  // corrupt chain: each candidate gets a small node budget and the whole search
+  // a hard total.
+  constexpr int kPerCandidateNodes = 50000;
+  constexpr int kTotalProbeNodes = 1000000;
+  int probed_nodes = 0;
+
+  const auto consider = [&](std::uintptr_t offset) {
+    const std::uintptr_t hash_base = scope + offset;
+    std::int32_t blocks = 0;
+    std::int32_t peak = 0;
+    if (!ReadI32(hash_base + abi::kHashElementCountOffset, blocks) ||
+        !ReadI32(hash_base + abi::kHashElementCountOffset + 4, peak))
+      return;
+    if (blocks < 1 || blocks > 100000 || peak < blocks || peak > 100000)
+      return;
+    HashWalkLimits limits;
+    limits.max_nodes = kPerCandidateNodes;
+    limits.max_entries = 8192;
+    HashWalkStats walk_stats;
+    std::vector<std::uintptr_t> entries =
+        CollectHashEntries(hash_base, ValidateEnumInfo, label.c_str(), limits,
+                           &walk_stats, /*log=*/false);
+    probed_nodes += walk_stats.chain_nodes + walk_stats.free_entries;
+    // Coherence gate: a real container resolves roughly as many bindings as it
+    // declares allocated. A mis-aligned offset that lands inside another
+    // structure's pool declares a count that its "buckets" cannot back.
+    if (static_cast<std::int64_t>(entries.size()) * 2 + 16 <
+        static_cast<std::int64_t>(blocks))
+      return;
+    if (entries.size() > best_count) {
+      best_count = entries.size();
+      best.offset = offset;
+      best.blocks = blocks;
+      best.peak = peak;
+      best.entries = std::move(entries);
+    }
+  };
+
+  for (const std::uintptr_t candidate : abi::kEnumHashCandidates) {
+    if (probed_nodes >= kTotalProbeNodes)
+      break;
+    consider(candidate);
+  }
+  if (best.entries.empty()) {
+    // Somewhere the documented offsets are all wrong: scan the region after
+    // the class hash for a container that both looks like a pool and yields
+    // validated enum bindings.
+    LogLine("%s: no enum hash at known offsets, scanning scope+0x%X..0x%X",
+            module_name, static_cast<unsigned>(abi::kEnumHashScanFirst),
+            static_cast<unsigned>(abi::kEnumHashScanLast));
+    for (std::uintptr_t offset = abi::kEnumHashScanFirst;
+         offset <= abi::kEnumHashScanLast; offset += 8) {
+      if (probed_nodes >= kTotalProbeNodes)
+        break;
+      consider(offset);
+    }
   }
 
+  if (best.entries.empty()) {
+    LogLine("%s: no enum bindings found for %s", label.c_str(), module_name);
+    return false;
+  }
+  LogLine("%s: enum CUtlTSHash at scope+0x%X (blocks=%d peak=%d, %d entries)",
+          module_name, static_cast<unsigned>(best.offset), best.blocks,
+          best.peak, static_cast<int>(best.entries.size()));
+
   int enums_found = 0;
-  for (const std::uintptr_t enum_info : entries) {
+  for (const std::uintptr_t enum_info : best.entries) {
     WalkEnum resolved;
     if (!ResolveEnum(reinterpret_cast<void *>(enum_info), module_name,
                      resolved)) {

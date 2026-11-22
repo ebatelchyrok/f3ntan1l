@@ -103,6 +103,14 @@ add_library(fenv_walker STATIC
     worker/src/rtti_scan.cpp
     worker/src/netprops_collector.cpp
     worker/src/ir_builder.cpp
+    # Read-only gameplay probes: signature-resolved anchors, entity walk,
+    # order-queue/team/world-tree observation and descriptor capture.
+    worker/src/pattern_scan.cpp
+    worker/src/entity_call.cpp
+    worker/src/entity_walk.cpp
+    worker/src/encoding.cpp
+    worker/src/wire_capture.cpp
+    worker/src/game_probes.cpp
     # Reused deterministic IR writer; compiled once per consumer binary rather
     # than through a shared library so the ASan verification build of the
     # offline tool cannot force its runtime choice on the worker.

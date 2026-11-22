@@ -55,6 +55,18 @@ const char *ToString(ClassLayout layout) {
   return "unknown";
 }
 
+const char *ToString(ProbeStatus status) {
+  switch (status) {
+  case ProbeStatus::Ok:
+    return "ok";
+  case ProbeStatus::Blocked:
+    return "blocked";
+  case ProbeStatus::Skip:
+    return "skip";
+  }
+  return "skip";
+}
+
 void Canonicalize(DumpIR &ir) {
   std::sort(
       ir.modules.begin(), ir.modules.end(),
@@ -135,6 +147,25 @@ void Canonicalize(DumpIR &ir) {
                               b.encode_flags, b.priority, b.encoder,
                               b.user_group, b.offset_delta, b.change_callback,
                               b.change_tag, b.group_index, b.polymorphic_count);
+            });
+
+  std::sort(ir.probes.begin(), ir.probes.end(),
+            [](const ProbeIR &a, const ProbeIR &b) {
+              return std::tie(a.name, a.module, a.reason, a.status) <
+                     std::tie(b.name, b.module, b.reason, b.status);
+            });
+  for (ProbeIR &probe : ir.probes) {
+    std::sort(probe.anchors.begin(), probe.anchors.end(),
+              [](const ProbeAnchorIR &a, const ProbeAnchorIR &b) {
+                return std::tie(a.module, a.name, a.rva) <
+                       std::tie(b.module, b.name, b.rva);
+              });
+  }
+
+  std::sort(ir.wire.begin(), ir.wire.end(),
+            [](const WireBlobIR &a, const WireBlobIR &b) {
+              return std::tie(a.module, a.name, a.size, a.sha256, a.rva) <
+                     std::tie(b.module, b.name, b.size, b.sha256, b.rva);
             });
 
   // Per-module schema counters.
@@ -597,6 +628,77 @@ void WriteNetprop(JsonWriter &w, const NetpropIR &entry) {
   w.EndObject();
 }
 
+void WriteProbe(JsonWriter &w, const ProbeIR &entry) {
+  w.BeginObject();
+  w.Key("name");
+  w.Str(entry.name);
+  w.Key("status");
+  w.Str(ToString(entry.status));
+  w.Key("reason");
+  w.Str(entry.reason);
+  if (!entry.module.empty()) {
+    w.Key("module");
+    w.Str(entry.module);
+  }
+  w.Key("observed");
+  w.UInt(entry.observed);
+  w.Key("resolved");
+  w.UInt(entry.resolved);
+  w.Key("skipped");
+  w.UInt(entry.skipped);
+  if (!entry.anchors.empty()) {
+    w.Key("anchors");
+    w.BeginArray();
+    for (const ProbeAnchorIR &anchor : entry.anchors) {
+      w.BeginObject();
+      w.Key("module");
+      w.Str(anchor.module);
+      w.Key("name");
+      w.Str(anchor.name);
+      w.Key("rva");
+      w.UInt(anchor.rva);
+      if (anchor.value != 0) {
+        w.Key("value");
+        w.UInt(anchor.value);
+      }
+      w.EndObject();
+    }
+    w.EndArray();
+  }
+  w.EndObject();
+}
+
+void WriteWireBlob(JsonWriter &w, const WireBlobIR &entry) {
+  w.BeginObject();
+  w.Key("module");
+  w.Str(entry.module);
+  w.Key("name");
+  w.Str(entry.name);
+  w.Key("package");
+  w.Str(entry.package);
+  w.Key("syntax");
+  w.Str(entry.syntax);
+  w.Key("rva");
+  w.UInt(entry.rva);
+  w.Key("size");
+  w.UInt(entry.size);
+  w.Key("message_count");
+  w.UInt(entry.message_count);
+  w.Key("enum_count");
+  w.UInt(entry.enum_count);
+  w.Key("service_count");
+  w.UInt(entry.service_count);
+  w.Key("sha256");
+  w.Str(entry.sha256);
+  w.Key("data_base64");
+  w.Str(entry.data_base64);
+  if (!entry.file.empty()) {
+    w.Key("file");
+    w.Str(entry.file);
+  }
+  w.EndObject();
+}
+
 template <typename T, typename Fn>
 void WriteArray(JsonWriter &w, const char *key, const std::vector<T> &items,
                 Fn write_one) {
@@ -630,6 +732,8 @@ std::string Serialize(const DumpIR &input, bool pretty) {
   WriteArray(writer, "enums", ir.enums, WriteEnum);
   WriteArray(writer, "rtti_classes", ir.rtti_classes, WriteRttiClass);
   WriteArray(writer, "netprops", ir.netprops, WriteNetprop);
+  WriteArray(writer, "probes", ir.probes, WriteProbe);
+  WriteArray(writer, "wire", ir.wire, WriteWireBlob);
   writer.EndObject();
   out.push_back('\n');
   return out;

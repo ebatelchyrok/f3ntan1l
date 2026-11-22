@@ -12,6 +12,7 @@
  * Read-only: no hooks, no patches, no writes into game memory.
  */
 #include "fenv/ir.hpp"
+#include "game_probes.hpp"
 #include "ir_builder.hpp"
 #include "ir_json.hpp"
 #include "module_list.hpp"
@@ -19,6 +20,7 @@
 #include "rtti_scan.hpp"
 #include "schema_walker.hpp"
 #include "seh_memory.hpp"
+#include "wire_capture.hpp"
 #include "worker_log.hpp"
 #include "worker_paths.hpp"
 
@@ -68,11 +70,11 @@ void *ResolveSchemaSystem() {
 
 // Scans RTTI in every non-system loaded image. Schema modules are included:
 // their RTTI is what supplies the C++ parent chain and vtable locations.
-std::vector<fenv::worker::RttiRecord> ScanAllRtti() {
+std::vector<fenv::worker::RttiRecord>
+ScanAllRtti(const std::vector<fenv::worker::LoadedModule> &modules) {
   std::vector<fenv::worker::RttiRecord> records;
 
-  for (const fenv::worker::LoadedModule &module :
-       fenv::worker::ListLoadedModules()) {
+  for (const fenv::worker::LoadedModule &module : modules) {
     if (fenv::worker::IsSystemModulePath(module.path))
       continue;
     if (module.size < 0x10000)
@@ -91,6 +93,38 @@ std::vector<fenv::worker::RttiRecord> ScanAllRtti() {
   }
 
   return records;
+}
+
+// Logs the PE fingerprint of an image a probe relies on. Layout facts are
+// build-specific, and the probes never use absolute addresses, but correlating
+// a dump with the exact image it came from is what makes a later offset
+// mismatch diagnosable instead of mysterious.
+void LogModuleFingerprint(const fenv::worker::LoadedModule &module) {
+  std::uint32_t pe_offset = 0;
+  if (!fenv::worker::ReadBytes(module.base + 0x3C, &pe_offset,
+                               sizeof(pe_offset)) ||
+      pe_offset > 0x1000) {
+    fenv::worker::LogLine("build %s: PE header unreadable",
+                          module.name.c_str());
+    return;
+  }
+  std::uint32_t timestamp = 0;
+  std::uint32_t size_of_image = 0;
+  std::uint32_t signature = 0;
+  if (!fenv::worker::ReadBytes(module.base + pe_offset, &signature,
+                               sizeof(signature)) ||
+      !fenv::worker::ReadBytes(module.base + pe_offset + 8, &timestamp,
+                               sizeof(timestamp)) ||
+      !fenv::worker::ReadBytes(module.base + pe_offset + 24 + 56,
+                               &size_of_image, sizeof(size_of_image))) {
+    fenv::worker::LogLine("build %s: PE header fields unreadable",
+                          module.name.c_str());
+    return;
+  }
+  fenv::worker::LogLine(
+      "build %s: image=0x%X timestamp=0x%08X size=0x%X", module.name.c_str(),
+      static_cast<unsigned>(size_of_image), static_cast<unsigned>(timestamp),
+      static_cast<unsigned>(module.size));
 }
 
 void SignalDone(const char *status) {
@@ -127,7 +161,17 @@ DWORD WINAPI WorkerThread(void *parameter) {
   fenv::worker::SchemaWalker walker(schema_system);
   const int schema_modules = walker.WalkAllModules();
 
-  const std::vector<fenv::worker::RttiRecord> rtti = ScanAllRtti();
+  // One module snapshot feeds RTTI, the gameplay probes and the descriptor
+  // capture: enumerating it three times could see three different module sets.
+  const std::vector<fenv::worker::LoadedModule> modules =
+      fenv::worker::ListLoadedModules();
+  for (const char *name : {"client.dll", "server.dll", "engine2.dll",
+                           "networksystem.dll", "schemasystem.dll"}) {
+    if (const fenv::worker::LoadedModule *fingerprint_module =
+            fenv::worker::FindLoadedModule(modules, name))
+      LogModuleFingerprint(*fingerprint_module);
+  }
+  const std::vector<fenv::worker::RttiRecord> rtti = ScanAllRtti(modules);
 
   fenv::DumpIR ir;
   fenv::worker::BuildDumpIR(walker, rtti, ir);
@@ -157,8 +201,64 @@ DWORD WINAPI WorkerThread(void *parameter) {
         stats.bitcount_unavailable, stats.callback_truncated);
   }
 
-  const std::string json = fenv::Serialize(ir, /*pretty=*/true);
+  // Read-only gameplay observation. Every probe emits a row even when it could
+  // not run, so the IR distinguishes "absent" from "not attempted".
+  fenv::worker::GameProbeContext probe_context;
+  probe_context.modules = &modules;
+  probe_context.walker = &walker;
+  fenv::worker::GameProbeOutput probe_output;
+  fenv::worker::RunGameProbes(probe_context, probe_output);
+  ir.probes = std::move(probe_output.probes);
 
+  // Embedded FileDescriptorProto blobs are the live input for wire message ids.
+  fenv::worker::WireCaptureStats wire_stats;
+  fenv::worker::CaptureWireDescriptors(modules, ir.wire, wire_stats);
+  ir.probes.push_back(fenv::worker::ProbeWireDescriptors(
+      static_cast<std::uint32_t>(ir.wire.size()),
+      static_cast<std::uint32_t>(wire_stats.modules_scanned),
+      static_cast<std::uint32_t>(wire_stats.rejected + wire_stats.oversized)));
+
+  // Write the raw blobs next to the IR as `<module>__<name>.bin`, the form
+  // `fenv-codegen --emit wire-ids` scans for. The IR row always keeps the
+  // digest and the base64 copy, so a failed write degrades the handoff without
+  // invalidating the dump (it is counted and logged).
+  int wire_files = 0;
+  int wire_write_failures = 0;
+  for (fenv::WireBlobIR &blob : ir.wire) {
+    const std::string base =
+        fenv::worker::SanitizeFileName(blob.module.c_str()) + "__" +
+        fenv::worker::SanitizeFileName(blob.name.c_str()) + ".bin";
+    const std::wstring wide_name(base.begin(), base.end());
+    const std::wstring path =
+        fenv::worker::TempSubdirectoryFileW(L"fenv-wire", wide_name.c_str());
+    if (path.empty() || !fenv::worker::WriteBinaryFileW(path, blob.data)) {
+      ++wire_write_failures;
+      continue;
+    }
+    blob.file = "fenv-wire/" + base;
+    ++wire_files;
+  }
+  // The raw copies are worker-side only; the JSON carries `data_base64`.
+  for (fenv::WireBlobIR &blob : ir.wire)
+    blob.data.clear();
+
+  for (const fenv::ProbeIR &probe : ir.probes) {
+    fenv::worker::LogLine(
+        "probe %s: status=%s reason=%s observed=%u resolved=%u skipped=%u "
+        "anchors=%d",
+        probe.name.c_str(), fenv::ToString(probe.status), probe.reason.c_str(),
+        probe.observed, probe.resolved, probe.skipped,
+        static_cast<int>(probe.anchors.size()));
+  }
+  fenv::worker::LogLine(
+      "wire: blobs=%d bytes=%d modules=%d candidates=%d rejected=%d "
+      "duplicates=%d oversized=%d unreadable=%d files=%d write_failures=%d",
+      wire_stats.blobs, static_cast<int>(wire_stats.bytes),
+      wire_stats.modules_scanned, wire_stats.candidates, wire_stats.rejected,
+      wire_stats.duplicates, wire_stats.oversized, wire_stats.unreadable,
+      wire_files, wire_write_failures);
+
+  const std::string json = fenv::Serialize(ir, /*pretty=*/true);
   const std::wstring output_path = fenv::worker::TempPathW(kIrFileName);
   if (output_path.empty() || !fenv::worker::WriteTextFileW(output_path, json)) {
     fenv::worker::LogLine("failed to write fenv-ir.json");
@@ -168,16 +268,17 @@ DWORD WINAPI WorkerThread(void *parameter) {
     return 1;
   }
 
-  char summary[320];
-  std::snprintf(summary, sizeof(summary),
-                "ok modules=%d classes=%d fields=%d statics=%d enums=%d "
-                "rtti=%d netprops=%d bytes=%d",
-                schema_modules, static_cast<int>(ir.classes.size()),
-                static_cast<int>(ir.fields.size()),
-                static_cast<int>(ir.statics.size()),
-                static_cast<int>(ir.enums.size()),
-                static_cast<int>(ir.rtti_classes.size()), netprop_rows,
-                static_cast<int>(json.size()));
+  char summary[400];
+  std::snprintf(
+      summary, sizeof(summary),
+      "ok modules=%d classes=%d fields=%d statics=%d enums=%d "
+      "rtti=%d netprops=%d probes=%d wire=%d bytes=%d",
+      schema_modules, static_cast<int>(ir.classes.size()),
+      static_cast<int>(ir.fields.size()), static_cast<int>(ir.statics.size()),
+      static_cast<int>(ir.enums.size()),
+      static_cast<int>(ir.rtti_classes.size()), netprop_rows,
+      static_cast<int>(ir.probes.size()), static_cast<int>(ir.wire.size()),
+      static_cast<int>(json.size()));
   fenv::worker::LogLine("%s", summary);
   SignalDone(summary);
 

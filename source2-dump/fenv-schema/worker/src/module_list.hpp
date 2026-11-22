@@ -27,6 +27,12 @@ struct LoadedModule {
 // fails; the caller treats that as "nothing to dump" rather than guessing.
 std::vector<LoadedModule> ListLoadedModules();
 
+// Case-insensitive lookup by file name (e.g. "client.dll"). Returns nullptr
+// when the image is not loaded; callers must treat that as "probe unavailable"
+// instead of substituting another module.
+const LoadedModule *FindLoadedModule(const std::vector<LoadedModule> &modules,
+                                     const char *name);
+
 // True for images under a `\Windows\` directory. Those never carry game schema
 // data and are skipped by the RTTI pass (same heuristic as the reference).
 bool IsSystemModulePath(const std::string &path);

@@ -9,7 +9,9 @@ extractor (`dezlock-dump.exe`, source tree: `dezlock-dump/`).
 - `dezlock-dump/` — full source of the dumper (C++/CMake project).
 - `schema-dump/<game>/` — generated dumps: `client.txt`, `server.txt`, `_globals.txt`,
   `_protobuf-messages.txt`, `sdk/`, `signatures/`, `interfaces/`, `_all-vtables.hpp`, …
-- `patterns.json` — runtime-scannable patterns for global pointers (`dota2`, `cs2`, `deadlock`…).
+- `patterns.json` — runtime-scannable patterns for global pointers (`dota2`, `cs2`, `deadlock`…);
+  its `probe_entries` array holds the read-only gameplay-probe signatures used by
+  `fenv-schema/worker` (validated by `worker/tools/check_probe_patterns.py`).
 - `sdk-cherry-pick.json` — inline helpers injected into generated structs.
 
 ## Regenerating (human entry points)
