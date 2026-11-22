@@ -55,9 +55,17 @@ flags `0x243` in both modules; readers `0x18000FC00/0x180029D20` use only `B` of
   `qword_1863E30A0` (`+0x728/+0x730`); `PrepareUnitOrders→sub_181FF9530` (V8, 9 fields)
   → `sub_181C191E0`.
 - Decoded payload `0x50–0x94` → `sub_181BED250`; hook `0x181BF7880`
-  (`CGameMessageDelegateHook`). Projectile vtable `0x184AC54E0` is refuted.
+  (`CGameMessageDelegateHook`). Projectile manager vtable `0x184AC54E0` is
+  **VERIFIED live** (build 6989): global `0x63FEA80` → object → vtable match,
+  slots 0/3/4/21 as documented; see
+  [live_probe_findings.md](live_probe_findings.md). The store offset
+  (`+0x2038`) is still unproven.
 - Live emission is forbidden until E1–E7 (ABI/this/flush/thread/hook/layout). Use
   read-only observation first; `Net_*` stays no-op until a decoder exists.
+
+> Live-verified status for this build (UM ids, interface registry, MapUtils and
+> projectile identity chains) is tracked in
+> [live_probe_findings.md](live_probe_findings.md).
 
 ### Abilities / items / modifiers / talents / facets
 - Server: `CDOTABaseAbility` 1408/55, `CDOTA_Item` 1632/64, `CDOTA_Buff` 6904/39/2.
@@ -129,3 +137,9 @@ immediate; projectile store/vtable; `DOTAUrgency/C_DOTA_Order`; health-vs-`m_vec
 facet-effect; `OverrideCastPoint==0`; `m_fCooldown` absolute; V8 pure slots;
 sound/VPhysics vtables; `CAnimationState`; `shop` panel-id; buildID strings in DLL;
 live `fenv-ir.json` (worker not run against the game); committed netprops.gen.hpp.
+
+Verified since (do not re-list as unknown): UM id→name table (171 rows),
+`DotaMapUtils001` interface global + owner + vtable + slot-15 address,
+projectile manager global + vtable + slots 0/3/4/21, probe signatures 7/7.
+Still open from that set: projectile store offset `+0x2038`, ApplyDamage
+executor body, MapUtils slot-15 prototype (U7).
