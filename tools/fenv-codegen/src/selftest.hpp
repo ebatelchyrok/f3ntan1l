@@ -95,6 +95,11 @@ void SelfTestGlobals(TestState &test, const GoldenFixture &fixture,
                      const Cli &cli);
 void SelfTestPlayersTeams(TestState &test, const Cli &cli);
 void SelfTestEntitiesRoles(TestState &test, const Cli &cli);
+void SelfTestScriptSurface(TestState &test, const Cli &cli);
+void SelfTestBlobSurface(TestState &test, const Cli &cli);
+void SelfTestSchemaEnums(TestState &test, const Cli &cli,
+                         const GoldenFixture &fixture);
+void SelfTestProtobuf(TestState &test, const Cli &cli);
 
 int RunSelfTest(const Cli &cli);
 

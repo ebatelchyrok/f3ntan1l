@@ -58,6 +58,7 @@ add_executable(fenv-codegen
     # One TU per domain: its emit command and its self-test group(s).
     src/selftest_core.cpp
     src/selftest_schema.cpp
+    src/selftest_schema_enums.cpp
     src/selftest_events.cpp
     src/selftest_domain.cpp
     src/selftest_gamedb.cpp
@@ -81,6 +82,8 @@ add_executable(fenv-codegen
     src/emit_schema_arrays.cpp
     src/emit_schema_blobs.cpp
     src/emit_schema_strings.cpp
+    src/emit_schema_enums.cpp
+    src/emit_protobuf_fields.cpp
     src/emit_events.cpp
     src/emit_loc.cpp
     src/domain_tables.cpp
@@ -116,6 +119,9 @@ add_executable(fenv-codegen
     src/emit_script_ids.cpp
     src/emit_netmsgs.cpp
     # END feat/cg-batch2 sources.
+    src/selftest_surfaces.cpp
+    src/emit_script_surface.cpp
+    src/emit_blob_surface.cpp
     src/emit_globals.cpp
     src/emit_players_teams.cpp
     src/emit_entities_roles.cpp

@@ -29,11 +29,17 @@ int CommandEmitNetprops(const Cli &cli);
 int CommandEmitGlobals(const Cli &cli);
 int CommandEmitPlayersTeams(const Cli &cli);
 int CommandEmitEntitiesRoles(const Cli &cli);
+int CommandEmitSchemaEnums(const Cli &cli);
+int CommandEmitProtobufFields(const Cli &cli);
 
 // BEGIN feat/cg-batch2 families (resources | script-ids | netmsgs).
 int CommandEmitResources(const Cli &cli);
 int CommandEmitScriptIds(const Cli &cli);
 int CommandEmitNetMsgs(const Cli &cli);
 // END feat/cg-batch2 families.
+
+// Schema surfaces: the fail-closed script/blob field gates.
+int CommandEmitScriptSurface(const Cli &cli);
+int CommandEmitBlobSurface(const Cli &cli);
 
 #endif // FENTANYL_CODEGEN_EMIT_COMMANDS_HPP

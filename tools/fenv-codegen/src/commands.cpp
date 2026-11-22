@@ -131,6 +131,12 @@ int CommandEmit(const Cli &cli) {
     return CommandEmitNetMsgs(cli);
   }
   // END feat/cg-batch2 routing.
+  if (cli.family == "script-surface") {
+    return CommandEmitScriptSurface(cli);
+  }
+  if (cli.family == "blob-surface") {
+    return CommandEmitBlobSurface(cli);
+  }
   if (cli.family == "globals") {
     return CommandEmitGlobals(cli);
   }
@@ -139,6 +145,12 @@ int CommandEmit(const Cli &cli) {
   }
   if (cli.family == "entities-roles") {
     return CommandEmitEntitiesRoles(cli);
+  }
+  if (cli.family == "schema-enums") {
+    return CommandEmitSchemaEnums(cli);
+  }
+  if (cli.family == "protobuf-fields") {
+    return CommandEmitProtobufFields(cli);
   }
   fentanyl::codegen::DomainFamily domain_family =
       fentanyl::codegen::DomainFamily::Ids;

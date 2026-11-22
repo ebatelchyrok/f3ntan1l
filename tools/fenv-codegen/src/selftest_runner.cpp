@@ -34,6 +34,10 @@ int RunSelfTest(const Cli &cli) {
   SelfTestGlobals(test, golden, cli);
   SelfTestPlayersTeams(test, cli);
   SelfTestEntitiesRoles(test, cli);
+  SelfTestScriptSurface(test, cli);
+  SelfTestBlobSurface(test, cli);
+  SelfTestSchemaEnums(test, cli, golden);
+  SelfTestProtobuf(test, cli);
 
   std::fprintf(stdout, "[%s] self-test: %d checks, %d failed\n", kTool,
                test.checks, test.failures);
