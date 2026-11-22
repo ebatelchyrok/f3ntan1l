@@ -155,8 +155,38 @@ same PE-pattern path, then compare).
 
 Reading `manager + 0x2038` (the documented `m_hProjectiles[1024]` head) returned
 eight zero qwords. That is **consistent with an empty store** but does not prove
-the offset, because no projectile was in flight during the read. Do not treat
-`+0x2038` as confirmed until a live projectile is observed at that address.
+the offset, because no linear projectile was in flight during the read. Do not
+treat `+0x2038` as confirmed until a live linear projectile is observed at that
+address.
+
+### Tracking array at `manager + 0x38` — live pointers observed (partially decoded)
+
+The documented "second array at +56" does hold live per-projectile pointers in
+this boot. Two consecutive samples of `manager + 0x38` (8 slots) returned
+non-null heap pointers that changed between samples seconds apart, with zeros
+after the tail — i.e. a dense append list of live records, not a fixed table.
+
+One element decoded cleanly (`--raw` dump of a pointer taken from slot 0):
+
+| offset | value | interpretation |
+|---|---|---|
+| `+0x00` | heap pointer | next/link field |
+| `+0x08` | `0x2EE` (750) | speed-like integer |
+| `+0x0C` | `0x43ECAA64`, `0x43DBBBBD`, `0x43641745` | **vec3 ≈ (473.3, 439.5, 228.1)** — plausible world position |
+| `+0x18` | `0x01C701D8` | two u16 handles: source `0x01D8` (472), target `0x01C7` (455) |
+| `+0x20` | `0xFFFFFFFF` | sentinel |
+| `+0x24` | `0x43EA2717`, `0x43D8AAA1`, `0x43607451` | **vec3 ≈ (468.3, 433.3, 224.5)** — plausible target position |
+
+That matches the plan's inferred shape (speed near `+8`, position near `+12`,
+source/target near `+24`) with one correction: source and target are **16-bit
+handles at `+0x18` / `+0x1A`**, not two dwords at `+24` / `+28`.
+
+A second pointer sampled a few seconds later decoded as a different float
+pattern and did not match the same layout, so element records are **not proven
+homogeneous**. Treat `+0x38` as "live record array, element layout partly
+known" until a controlled scenario (bot lobby, one known ranged attack) confirms
+it. Do not build a consumer on these offsets yet; M3 stays on the mock/runtime
+store plus the identity gate.
 
 ## 7. ApplyDamage — still UNRESOLVED, with one new fact
 
@@ -190,6 +220,7 @@ rule states.
 | MapUtils slot 15 | INFERRED | **VERIFIED address** `host.dll+0x17A90`; prototype (U7) still open |
 | Projectile manager identity | INFERRED-prior | **VERIFIED**: global `0x63FEA80`, vtable `client.dll+0x4AC54E0`, slots 0/3/4/21 match |
 | Projectile store `+0x2038` | INFERRED-prior | **still UNRESOLVED** (empty store, offset unproven) |
+| Tracking array `+0x38` | INFERRED-prior | **live pointers observed**; one element layout partly decoded, homogeneity unproven |
 | ApplyDamage executor | UNRESOLVED | **still UNRESOLVED**; pool layout documented, no static refs |
 | Probe signatures vs build | untested | **VERIFIED**: 7/7 unique at documented anchors |
 

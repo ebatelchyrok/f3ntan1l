@@ -121,6 +121,33 @@ bool ProbeAscii(const Remote &remote, uint64_t address, char *storage,
   return true;
 }
 
+// Raw hex+ascii dump for one region: used when decoding a struct layout whose
+// field offsets are byte-granular (12-byte vectors, byte flags) and the qword
+// view would hide them.
+void PrintRaw(const Remote &remote, uint64_t address, size_t size) {
+  uint8_t bytes[0x100]{};
+  const size_t take = size < sizeof(bytes) ? size : sizeof(bytes);
+  std::printf("[0x%016llX] %s\n", static_cast<unsigned long long>(address),
+              take == 0 ? "(empty)" : "");
+  for (size_t row = 0; row < take; row += 16) {
+    const size_t span = (take - row) < 16 ? (take - row) : 16;
+    uint8_t line[16]{};
+    if (!remote.Read(address + row, line, span)) {
+      std::printf("  0x%08zX  (unreadable)\n", row);
+      continue;
+    }
+    char hex[16 * 3 + 1]{};
+    char text[17]{};
+    for (size_t i = 0; i < span; ++i) {
+      std::snprintf(hex + i * 3, 4, "%02X ", line[i]);
+      text[i] = (line[i] >= 0x20 && line[i] < 0x7F)
+                    ? static_cast<char>(line[i])
+                    : '.';
+    }
+    std::printf("  0x%08zX  %-48s %s\n", row, hex, text);
+  }
+}
+
 void PrintEntry(const Remote &remote, uint64_t table, size_t index, size_t stride) {
   const uint64_t row = table + static_cast<uint64_t>(index) * stride;
   uint8_t bytes[0x40]{};
@@ -175,13 +202,18 @@ void Usage() {
                "usage: um_oracle --pid <pid> --module <client.dll|server.dll>\n"
                "                 --rva <hex> [--count <n>] [--stride <hex>]\n"
                "                 [--chain] [--expect-vtable-rva <hex>]\n"
+               "                 [--abs <hex>] [--raw]\n"
                "\n"
                "  --chain               after the table dump, read the qword at\n"
                "                        module+rva as a pointer, then read the\n"
                "                        qword at that address (one dereference).\n"
                "  --expect-vtable-rva   with --chain, compare the dereferenced\n"
                "                        qword against module+this RVA and print\n"
-               "                        MATCH/MISMATCH (identity proof).\n");
+               "                        MATCH/MISMATCH (identity proof).\n"
+               "  --abs                 read at an absolute address instead of\n"
+               "                        module+rva.\n"
+               "  --raw                 print raw hex+ascii rows instead of\n"
+               "                        qword/pointer analysis (for struct decode).\n");
 }
 
 } // namespace
@@ -197,6 +229,7 @@ int main(int argc, char **argv) {
   bool has_expect = false;
   uint64_t absolute = 0;
   bool has_absolute = false;
+  bool raw = false;
 
   for (int i = 1; i < argc; ++i) {
     const char *a = argv[i];
@@ -205,6 +238,8 @@ int main(int argc, char **argv) {
     };
     if (::strcmp(a, "--chain") == 0) {
       chain = true;
+    } else if (::strcmp(a, "--raw") == 0) {
+      raw = true;
     } else if (::strcmp(a, "--abs") == 0) {
       const char *v = next(a);
       if (!v) { Usage(); return 2; }
@@ -294,12 +329,15 @@ int main(int argc, char **argv) {
 
   size_t readable = 0;
   for (size_t i = 0; i < count; ++i) {
+    const uint64_t row = table + static_cast<uint64_t>(i) * stride;
     uint8_t probe[8]{};
-    if (!remote.Read(table + static_cast<uint64_t>(i) * stride, probe,
-                     sizeof(probe)))
+    if (!remote.Read(row, probe, sizeof(probe)))
       continue;
     ++readable;
-    PrintEntry(remote, table, i, stride);
+    if (raw)
+      PrintRaw(remote, row, stride);
+    else
+      PrintEntry(remote, table, i, stride);
   }
   std::printf("summary: rows=%zu readable=%zu\n", count, readable);
 
