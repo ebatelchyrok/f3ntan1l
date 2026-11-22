@@ -38,6 +38,13 @@ doctor:
     $buck = Find-Buck2
     Show "buck2" ($(if ($buck) { $buck } else { 'MISSING (PATH, tools/buck2.exe или $env:BUCK2)' }))
     Show "pwsh" ($PSVersionTable.PSVersion.ToString())
+    $scc = Find-Sccache
+    Show "sccache" ($(if ($scc) { "$scc ($(& $scc --version | Select-Object -First 1))" } else { 'нет (опционально: choco install sccache)' }))
+    Show "SCCACHE_DIR" ($(if ($env:SCCACHE_DIR) { "$env:SCCACHE_DIR  (кэш включён для just build*)" } else { 'не задан — компиляция без кэша' }))
+    $vcvars = Find-VcVars64
+    Show "vcvars64" ($(if ($vcvars) { $vcvars } else { 'нет (нужен для just fenv-codegen-ninja)' }))
+    $ninja = Get-Command ninja -ErrorAction SilentlyContinue
+    Show "ninja" ($(if ($ninja) { $ninja.Source } else { 'нет (choco install ninja)' }))
     $cl = Get-Command cl.exe -ErrorAction SilentlyContinue
     Show "cl.exe" ($(if ($cl) { $cl.Source } else { 'не в PATH, его подставит тулчейн Buck' }))
     Show "dezlock" ('source2-dump\dezlock-dump.exe: ' + $(if (Test-Path 'source2-dump\dezlock-dump.exe') { 'есть' } else { 'нет' }))
@@ -170,21 +177,29 @@ dump:
     & $exe
     exit $LASTEXITCODE
 
-# Собрать все цели, которые Buck сам находит в репозитории.
+# Дефолтная сборка: host + все плагины (DLL и COFF) + тесты; всё дерево — build-all.
 build:
-    @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck build -j 4 //... --show-output
+    @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck build -j 8 //host:fentanyl_host //plugins:all_plugins_dll //plugins:all_plugins_coff //tests/... --show-output
+
+# Всё, что Buck находит в репозитории (шире build: включает кодоген и прочее).
+build-all:
+    @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck build -j 8 //... --show-output
+
+# Только host-утилита кодогенерации tools/fenv-codegen.
+build-codegen:
+    @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck build -j 8 //tools/fenv-codegen:fenv-codegen --show-output
 
 # Только host DLL.
 build-host:
-    @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck build //host:fentanyl_host --show-output
+    @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck build -j 8 //host:fentanyl_host --show-output
 
 # Все плагины. Список берётся из plugins/*.cpp, руками его не вести.
 build-plugins:
-    @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck build //plugins:all_plugins_dll //plugins:all_plugins_coff --show-output
+    @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck build -j 8 //plugins:all_plugins_dll //plugins:all_plugins_coff --show-output
 
 # Тесты.
 build-tests:
-    @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck build //tests/... --show-output
+    @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck build -j 8 //tests/... --show-output
 
 # Host-only smoke test for the vendored PolyHook 2.0 static library: installs a
 # detour on a function inside the test process (no game, no RVA), verifies the
@@ -200,6 +215,7 @@ plugins:
 # just fenv-schema-build
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fenv-schema-build:
+    . ./tools/dev.ps1
     $ErrorActionPreference = 'Stop'
     $src = 'source2-dump/fenv-schema'
     $bld = Join-Path $src 'build'
@@ -207,7 +223,14 @@ fenv-schema-build:
         Write-Error 'cmake не найден в PATH (нужны CMake 3.20+ и MSVC x64)'
         exit 1
     }
-    cmake -S $src -B $bld -G "Visual Studio 17 2022" -A x64
+    $cache = @()
+    if ($env:SCCACHE_DIR) {
+        Start-SccacheServer
+        $sccache = Find-Sccache
+        if ($sccache) { $cache = @("-DCMAKE_CXX_COMPILER_LAUNCHER=$sccache") }
+        else { Write-Host "SCCACHE_DIR задан, но sccache не найден — сборка без кэша" -ForegroundColor Yellow }
+    }
+    cmake -S $src -B $bld -G "Visual Studio 17 2022" -A x64 @cache
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     cmake --build $bld --config Release --parallel
     exit $LASTEXITCODE
@@ -245,6 +268,7 @@ fenv-schema-dump *args="":
 # just fenv-codegen-build
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fenv-codegen-build:
+    . ./tools/dev.ps1
     $ErrorActionPreference = 'Stop'
     $src = 'tools/fenv-codegen'
     $bld = Join-Path $src 'build'
@@ -252,9 +276,87 @@ fenv-codegen-build:
         Write-Error 'cmake is not on PATH (CMake 3.20+ and MSVC x64 are required)'
         exit 1
     }
-    cmake -S $src -B $bld -G "Visual Studio 17 2022" -A x64
+    $cache = @()
+    if ($env:SCCACHE_DIR) {
+        Start-SccacheServer
+        $sccache = Find-Sccache
+        if ($sccache) { $cache = @("-DCMAKE_CXX_COMPILER_LAUNCHER=$sccache") }
+        else { Write-Host "SCCACHE_DIR is set but sccache was not found - building without cache" -ForegroundColor Yellow }
+    }
+    cmake -S $src -B $bld -G "Visual Studio 17 2022" -A x64 @cache
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     cmake --build $bld --config Release --parallel
+    exit $LASTEXITCODE
+
+# Same codegen build, but with Ninja behind vcvars64.bat: parallel MSBuild-free
+# configure, incremental rebuilds measured in seconds.
+#   preset: tools/fenv-codegen/CMakePresets.json `ninja-msvc` when present,
+#           otherwise a direct `-G Ninja` configure;
+#   /MP:    dropped by tools/msvc_compile_launcher.py (see the file header - a
+#           target_compile_options flag cannot be removed via -DCMAKE_CXX_FLAGS);
+#   cache:  same launcher chains sccache when SCCACHE_DIR is set.
+# just fenv-codegen-ninja [extra cmake args]
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+fenv-codegen-ninja *args="":
+    . ./tools/dev.ps1
+    $ErrorActionPreference = 'Stop'
+    $src = (Resolve-Path 'tools/fenv-codegen').Path
+    $root = (Resolve-Path '.').Path
+    $bld = Join-Path $src 'build-ninja'
+    $vcvars = Find-VcVars64
+    if (-not $vcvars) {
+        Write-Error 'vcvars64.bat не найден (VS 2022 Build Tools с C++ x64 или $env:VCVARS64)'
+        exit 1
+    }
+    if (-not (Get-Command cmake -ErrorAction SilentlyContinue)) { Write-Error 'cmake is not on PATH'; exit 1 }
+    if (-not (Get-Command ninja -ErrorAction SilentlyContinue)) {
+        Write-Error 'ninja is not on PATH (choco install ninja или ninja из VS)'
+        exit 1
+    }
+    $python = (Get-Command python -ErrorAction SilentlyContinue)
+    if (-not $python) { Write-Error 'python is not on PATH (нужен для compile launcher)'; exit 1 }
+
+    $launcher = "$($python.Source);$root\tools\msvc_compile_launcher.py"
+    $configure = @()
+    $presets = Join-Path $src 'CMakePresets.json'
+    $hasPreset = $false
+    if (Test-Path -LiteralPath $presets) {
+        try {
+            $doc = Get-Content -LiteralPath $presets -Raw | ConvertFrom-Json
+            $hasPreset = @($doc.configurePresets | Where-Object { $_.name -eq 'ninja-msvc' }).Count -gt 0
+        } catch {
+            Write-Host "CMakePresets.json не читается ($($_.Exception.Message)) — конфигурирую напрямую" -ForegroundColor Yellow
+        }
+    }
+    if ($hasPreset) {
+        Write-Host "==> CMake preset ninja-msvc" -ForegroundColor Cyan
+        $configure += @('--preset', 'ninja-msvc')
+    } else {
+        Write-Host "==> CMake -G Ninja (пресета ninja-msvc нет)" -ForegroundColor Cyan
+        $configure += @('-S', $src, '-G', 'Ninja')
+    }
+    $configure += @('-B', $bld, '-DCMAKE_BUILD_TYPE=Release', "-DCMAKE_CXX_COMPILER_LAUNCHER=$launcher")
+    if ($env:SCCACHE_DIR) { Write-Host "==> sccache: $env:SCCACHE_DIR" -ForegroundColor Cyan; Start-SccacheServer }
+    else { Write-Host "==> SCCACHE_DIR не задан — компиляция без кэша" -ForegroundColor Yellow }
+
+    # vcvars64.bat is a batch file: run the whole configure+build inside cmd so
+    # INCLUDE/LIB/PATH of MSVC x64 are set for both steps.
+    $script = Join-Path $bld '_build-ninja.cmd'
+    New-Item -ItemType Directory -Force $bld | Out-Null
+    $quoted = ($configure | ForEach-Object { if ($_ -match '[\s;]') { '"' + $_ + '"' } else { $_ } }) -join ' '
+    $lines = @(
+        '@echo off',
+        'setlocal',
+        "call `"$vcvars`" >nul",
+        'if errorlevel 1 exit /b 1',
+        "cd /d `"$src`"",
+        ('cmake ' + $quoted + ' {{args}}'),
+        'if errorlevel 1 exit /b 1',
+        "cmake --build `"$bld`" --parallel",
+        'exit /b %ERRORLEVEL%'
+    )
+    Set-Content -LiteralPath $script -Value $lines -Encoding ascii
+    & cmd /c $script
     exit $LASTEXITCODE
 
 # Golden-fixture semantics + determinism proof for fenv-codegen.
@@ -271,6 +373,7 @@ fenv-codegen-self-test *args="":
 test:
     . ./tools/dev.ps1
     $ErrorActionPreference = 'Stop'
+    Start-SccacheServer
     $buck = Find-Buck2
     if (-not $buck) { Write-Error "buck2 не найден"; exit 1 }
 
