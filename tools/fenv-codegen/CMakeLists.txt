@@ -105,6 +105,14 @@ add_executable(fenv-codegen
     src/emit_engine_interfaces.cpp
     src/emit_netprops.cpp
     src/emit_wire_ids.cpp
+    # BEGIN feat/cg-batch2 sources (resources | script-ids | netmsgs).
+    src/selftest_resources.cpp
+    src/selftest_script_ids.cpp
+    src/selftest_netmsgs.cpp
+    src/emit_resources.cpp
+    src/emit_script_ids.cpp
+    src/emit_netmsgs.cpp
+    # END feat/cg-batch2 sources.
     src/json_io.cpp
     src/kv.cpp
     src/text_io.cpp

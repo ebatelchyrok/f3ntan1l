@@ -26,6 +26,11 @@ int RunSelfTest(const Cli &cli) {
   SelfTestNetprops(test, cli);
   SelfTestWireIds(test, cli);
   SelfTestHud(test);
+  // BEGIN feat/cg-batch2 groups (resources | script-ids | netmsgs).
+  SelfTestResources(test);
+  SelfTestScriptIds(test, cli);
+  SelfTestNetMsgs(test, cli);
+  // END feat/cg-batch2 groups.
 
   std::fprintf(stdout, "[%s] self-test: %d checks, %d failed\n", kTool,
                test.checks, test.failures);

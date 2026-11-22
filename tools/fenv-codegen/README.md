@@ -128,7 +128,7 @@ fenv-codegen [options] <action>
                          domain-ids|recipes|talents|facets|items|
                          abilities|buffs|heroes|units-buildings|
                          ability-specials|special-kinds|map|game-database|
-                         engine-interfaces|netprops
+                         engine-interfaces|netprops|resources|script-ids|netmsgs
                          write their registry header into --out-dir; the
                          remaining families (schema|globals|interfaces|
                          vdata) stay stubs (exit 3, write nothing)
@@ -823,12 +823,121 @@ It then scans the dump `wire/` dir when one exists: non-empty blobs must
 validate and render byte-stably; an absent dir prints `SKIP`, never a false
 PASS.
 
-Documented gaps: no live `FileDescriptorProto` capture exists yet — the dumper
+Documented gaps: no live `FileDescriptorProto` capture exists yet - the dumper
 does not emit `wire/` blobs, so the live path is UNVERIFIED on real engine
 bytes (only the synthetic-blob parser is proven); CLC/NET enumerator spellings
 are UNVERIFIED beyond their ranges; `FlattenedSerializersVersion001`
 acquisition itself stays in the project dumper (`CreateInterface`, no RVA),
 this emitter only parses that side's DropIR rows.
+
+## Resource registry emitter
+
+`--emit resources` writes `resources.gen.hpp` into `--out-dir` (`sdk/include`
+is refused). It joins two offline sources and records identity only:
+
+- **Layout rows** - every `panorama/layout/*` path from the same VPK tree or
+  snapshot the HUD collector reads (`--vpk-dir` / `--vpk-cache`; a VPK-cache
+  root is recognised by `scripts/npc/items.txt`). Paths are kept verbatim and
+  never parsed; `path_hash = FNV-1a 32(path)`.
+- **Panel cross-reference** - each layout's file stem and the HUD registry's
+  panel names are reduced to a lowercase-alphanumeric key (`hud_chat.xml` ->
+  `hudchat`, `HudChat` -> `hudchat`) and compared for equality. A match copies
+  the HUD row's `panel`/`panel_id`; a miss keeps `panel == ""` and
+  `panel_id == 0`. No prefix/suffix guessing (`hud.xml` does **not** link
+  `DotaHud`) and `FindResourceLayoutForPanel` skips id `0`.
+- **Manifest rows** - four documented interface literals with their evidence
+  label and how the object is obtained:
+  `ResourceSystem013` (`create-interface`; `interfaces_full.md` 8),
+  `ResourceManifestRegistry001` and `ResourceHandleUtils001`
+  (`query-interface-only`; 8.1 - the registry has no `InterfaceReg` node and is
+  reached through `ResourceSystem013` slot 2), `ResourceCompilerSystem001`
+  (`unstated`; only listed in the `vscript.dll` module metadata,
+  `scripting_data.md` 5.1). `in_dump` records whether the live DumpIR
+  interface list carried the same name; it is evidence, never a requirement.
+
+No panel-id pins or manifest literals alone justify an artifact: without a
+collected layout path the run prints `SKIP resources: no panorama/layout/*
+path collected ...` and leaves an existing header untouched (exit `0`).
+Validation rejects a hash/string drift, an unsorted or duplicated path, a
+panel link whose normalized keys do not match, a panel the HUD registry cannot
+carry, and a manifest row whose acquisition/evidence drifted from its pin.
+The generated header asserts hash/string consistency, sorted unique layouts
+and manifests, and `panel_id == 0` exactly when `panel == ""`.
+
+`--self-test` 23 covers synthetic layouts (`hud_chat.xml`, `minimap.xml`, a
+bare `hud.xml`, an off-prefix image), the linked/unlinked split, both manifest
+pins, four tamper rejections, empty-input SKIP semantics, double-render byte
+stability and the address-free contract.
+
+## Script-ID (VScript/Lua binding surface) emitter
+
+`--emit script-ids` writes `script_ids.gen.hpp` into `--out-dir`. It is
+docs-backed identity: every row is a name plus `FNV-1a 32(name)` and the doc
+citation it came from, and a row is emitted **only** when its needle is
+present in its cited file. Both contracts are required, so a one-doc checkout
+prints `SKIP script-ids: both docs/... are required ...` instead of dropping a
+whole table, and a doc edit that loses a name drops that row (counted) rather
+than re-synthesizing it.
+
+| table | rows | evidence |
+| --- | --- | --- |
+| `kScriptVmIdentities` | `VScriptManager010` (`interface`) + 9 script-VM RTTI classes | `scripting_data.md` 1.1/1.2 |
+| `kScriptBindingRoles` | 17 roles over scopes `function_binding` (9), `class_desc` (4), `script_object` (4), each with the doc's own field spelling when it has one | 2.3, 2.4 |
+| `kScriptParamCodes` | 12 `m_ArgTypes[]` conversion codes (`0x00` null ... `0x27` qangle) - parameter tags, not offsets | 2.3 |
+| `kScriptApiNames` | 12 verified ability-surface names (`GetCooldown` ... `GetChannelTime`), 3 entry names (`OnSpellStart`, `Activate`, `UpdateOnRemove`) and `IsNull` | `gameplay_core.md` 7, `scripting_data.md` 2.4 |
+
+Identity only: the header declares no function pointer and no trampoline, and
+carries no binding-struct offset, class-descriptor address or virtual-table
+entry - the evidence states that Lua bindings are not qword-referenced, so no
+address is claimed for any script name. Lookups are `FindScriptVmIdentity`,
+`FindScriptBindingRole(scope, role)`, `FindScriptParamCode(code)` and
+`FindScriptApi(scope, name)`; compile-time asserts check hash/string
+consistency, the fixed scope/kind vocabularies, sorted order and ascending
+unique conversion codes.
+
+`--self-test` 24 renders from synthetic doc text, checks the counts against the
+pin tables, both lookup directions, six tamper rejections (unknown scope,
+drifted field, unsorted codes, api hash drift, duplicated row, single-doc
+registry), needle-drop accounting, empty-input SKIP semantics, byte stability
+and the address-free contract, then re-runs the builder over the committed
+docs.
+
+## Net-message catalog emitter
+
+`--emit netmsgs` writes `net_messages.gen.hpp` into `--out-dir`: the wire IDs
+(`<dump-dir>/wire/`, same discovery as the wire-ID half) joined with the
+netprops serializer class coverage from the DumpIR. The join is a **coverage
+report**, because the evidence contains no message -> class mapping:
+
+- `kNetMessages` - one row per wire identity (`domain`, `id`, `name`, both
+  hashes). `name_verified` is true only for the three doc-pinned SVC spellings
+  (`svc_ServerInfo` 40, `svc_FlattenedSerializer` 41, `svc_ClassInfo` 42);
+  `serializer_message` marks 41/42. The blob file name is deliberately not
+  recorded - it is machine-dependent - and the tables are `std::array` so an
+  empty table stays well-formed.
+- `kNetMsgClassCoverage` - one row per netprops class that actually carries
+  serializer rows: `class_hash`, `field_rows`, distinct `encoders`.
+- `kNetMsgGaps` - report-only rows from a fixed vocabulary, never a build
+  error and never a fabricated value:
+  `serializer_coverage_missing` (wire catalog present, no class rows at all),
+  `serializer_message_without_class_rows` (SVC 41/42 present but the class half
+  is empty), `class_rows_without_serializer_message` (class rows exist but the
+  catalog lost 41/42) and one `message_name_unverified` row per domain whose
+  names the docs do not pin (all CLC/NET names).
+
+Without wire blobs the run prints `SKIP netmsgs: no FileDescriptorProto blobs
+...` (exit `0`) - the netprop half alone belongs to `--emit netprops`. The
+command also prints every gap row it derived. Validation rejects an unpinned
+verification claim, a serializer flag outside SVC 41/42, an out-of-order or
+duplicated `(domain, id)`, an empty coverage row, an ambiguous class hash and a
+malformed gap row; the header re-asserts the same invariants at compile time.
+
+`--self-test` 25 builds synthetic wire + netprops tables, checks the counts,
+verification/serializer flags, both lookups and per-domain unverified gaps, the
+complete-join case (no coverage gap), five tamper rejections, both partial
+joins (missing serializer half, missing serializer message), empty-input SKIP
+semantics, byte stability and the address/blob-name-free contract, then parses
+the real `wire/` dir when one exists.
 
 ## fenv DumpIR notes (format version 1)
 

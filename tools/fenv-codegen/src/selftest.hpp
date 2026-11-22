@@ -86,6 +86,11 @@ void SelfTestEngineInterfaces(TestState &test, const Cli &cli);
 void SelfTestNetprops(TestState &test, const Cli &cli);
 void SelfTestWireIds(TestState &test, const Cli &cli);
 void SelfTestHud(TestState &test);
+// BEGIN feat/cg-batch2 groups (resources | script-ids | netmsgs).
+void SelfTestResources(TestState &test);
+void SelfTestScriptIds(TestState &test, const Cli &cli);
+void SelfTestNetMsgs(TestState &test, const Cli &cli);
+// END feat/cg-batch2 groups.
 
 int RunSelfTest(const Cli &cli);
 

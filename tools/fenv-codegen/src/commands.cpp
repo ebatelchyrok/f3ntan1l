@@ -30,8 +30,24 @@ constexpr std::string_view kEmitFamilies[] = {
     "loc",    "domain-ids", "recipes", "talents",    "facets", "hud",
 };
 
+// BEGIN feat/cg-batch2 families (resources | script-ids | netmsgs).
+//
+// Kept in a separate list so the shared kEmitFamilies block stays untouched
+// while parallel batches add their own families; the lead can fold these in.
+constexpr std::string_view kRegistryEmitFamilies[] = {
+    "resources",
+    "script-ids",
+    "netmsgs",
+};
+// END feat/cg-batch2 families.
+
 bool IsKnownFamily(const std::string &family) {
   for (const std::string_view known : kEmitFamilies) {
+    if (family == known) {
+      return true;
+    }
+  }
+  for (const std::string_view known : kRegistryEmitFamilies) {
     if (family == known) {
       return true;
     }
@@ -104,6 +120,17 @@ int CommandEmit(const Cli &cli) {
   if (cli.family == "netprops") {
     return CommandEmitNetprops(cli);
   }
+  // BEGIN feat/cg-batch2 routing (resources | script-ids | netmsgs).
+  if (cli.family == "resources") {
+    return CommandEmitResources(cli);
+  }
+  if (cli.family == "script-ids") {
+    return CommandEmitScriptIds(cli);
+  }
+  if (cli.family == "netmsgs") {
+    return CommandEmitNetMsgs(cli);
+  }
+  // END feat/cg-batch2 routing.
   fentanyl::codegen::DomainFamily domain_family =
       fentanyl::codegen::DomainFamily::Ids;
   if (fentanyl::codegen::ParseDomainFamily(cli.family, domain_family)) {

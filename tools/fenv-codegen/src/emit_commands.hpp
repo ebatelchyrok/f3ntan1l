@@ -27,4 +27,10 @@ int CommandEmitEngineInterfaces(const Cli &cli);
 int CommandEmitHud(const Cli &cli);
 int CommandEmitNetprops(const Cli &cli);
 
+// BEGIN feat/cg-batch2 families (resources | script-ids | netmsgs).
+int CommandEmitResources(const Cli &cli);
+int CommandEmitScriptIds(const Cli &cli);
+int CommandEmitNetMsgs(const Cli &cli);
+// END feat/cg-batch2 families.
+
 #endif // FENTANYL_CODEGEN_EMIT_COMMANDS_HPP
