@@ -633,12 +633,19 @@ void Camera_SetDistance(float dist) {
     host::g_Mock.cvar_floats[dota::Hash("dota_camera_distance")] = dist;
     return;
   }
-  if (host::g_Runtime.local_controller_handle.IsValid()) {
-    if (void *raw = host::ResolveEntityFromHandleRaw(
-            host::g_Runtime.local_controller_handle)) {
-      seh::WriteControllerCameraZoom(raw, dist);
-    }
+  // Live zoom write touches the engine controller (seh::WriteControllerCameraZoom
+  // performs a raw schema-field write on an UNVERIFIED field contract): the
+  // Elevated tier is required (same trust root as ConVar writes and Exec), and
+  // even an allowed call fails closed with loud accounting instead of writing.
+  // Callers must not hold g_Omni.mtx (NoteLiveDrop takes it internally).
+  constexpr uint8_t kElevated =
+      static_cast<uint8_t>(dota::Enum::PermissionTier::Elevated);
+  if (Permission_GetTier() < kElevated) {
+    OutputDebugStringA("[Fentanyl] Camera_SetDistance denied: tier < "
+                       "Elevated (fail-closed)\n");
   }
+  NoteLiveDrop(host::g_Omni.drop_camera_live, "Camera_SetDistance",
+               static_cast<uint32_t>(dota::Hash("Camera_SetDistance")));
 }
 
 namespace {

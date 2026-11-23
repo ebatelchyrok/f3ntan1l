@@ -430,6 +430,7 @@ struct OmniRuntimeState {
   uint64_t drop_exec = 0;
   uint64_t drop_chat_say = 0;
   uint64_t drop_panorama_live = 0;
+  uint64_t drop_camera_live = 0;
   bool inspector_open = false;
   uint64_t zone_depth = 0;
   std::unordered_map<uint64_t, std::pair<std::string, uint64_t>> active_zones;

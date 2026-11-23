@@ -702,6 +702,10 @@ dota::Handle Player_GetQueryUnit() {
 }
 
 void Player_SetQueryUnit(dota::Handle unit) {
+    // Shadow-coherent write: no verified engine selection contract exists,
+    // so the g_Runtime shadow is the store of record and Player_GetQueryUnit
+    // reads it back. The write is observable through the read path (never
+    // silent), so no live-drop is counted; engine reflection is out of scope.
     std::lock_guard<std::recursive_mutex> rlock(host::g_Runtime.mtx);
     host::g_Runtime.query_unit = unit;
 }
@@ -1006,6 +1010,10 @@ void Render_CenteredNotification(std::string_view text, float duration) {
 }
 
 void MiniMap_Ping(dota::Vec3 world_pos, dota::Enum::PingType type) {
+    // Emit-only by design: minimap pings/draws are recorded as overlay-owned
+    // render telemetry; no engine minimap call exists on a verified contract,
+    // so there is no live path to gate here. Incoming ally pings stay a
+    // read-side (OBSERVE) gap, not a MANIPULATION write.
     host::RenderCommandRecord rec{};
     rec.kind = 20;
     rec.w1 = world_pos;
