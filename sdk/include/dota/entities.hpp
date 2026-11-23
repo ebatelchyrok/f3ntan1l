@@ -1216,6 +1216,29 @@ public:
 
   void ToggleAutoCast(bool queue = false) const noexcept { Toggle(queue); }
 
+  // Alt-toggle (order 40): second toggle state of dual-mode abilities.
+  // Example: `blink_dagger.ToggleAlt();` Same payload shape as Toggle.
+  void ToggleAlt(bool queue = false) const noexcept {
+    ToggleAlt(Enum::OrderPriority::StandardCast, queue);
+  }
+  void ToggleAlt(Enum::OrderPriority prio,
+                 bool queue = false) const noexcept {
+    SubmitAbilityOrder(OrderType::CastToggleAlt, {}, {}, queue, false, false,
+                       static_cast<int32_t>(prio));
+  }
+
+  // Rune cast (order 26): activate this rune-granted ability via its own
+  // order id instead of a generic no-target cast.
+  // Example: `rune_ability.CastRune();`
+  void CastRune(bool queue = false) const noexcept {
+    CastRune(Enum::OrderPriority::StandardCast, queue);
+  }
+  void CastRune(Enum::OrderPriority prio,
+                bool queue = false) const noexcept {
+    SubmitAbilityOrder(OrderType::CastRune, {}, {}, queue, false, false,
+                       static_cast<int32_t>(prio));
+  }
+
   inline VerifiedCastAwaitable CastVerified(Vector pos = {}) const noexcept;
   inline VerifiedCastAwaitable CastVerified(const CNPC &target) const noexcept;
   inline CDrunkenBrawler AsDrunkenBrawler() const noexcept;
@@ -1407,6 +1430,25 @@ public:
   inline void GiveTo(const CNPC &ally, bool queue = false) const noexcept;
   void EjectFromStash() const noexcept {
     SubmitItemOrder(OrderType::EjectItemFromStash, {}, {}, false, 0);
+  }
+  // Consume (order 41): drink/activate a charge item in place.
+  // Example: `smoke.Consume();` Carries no target position.
+  void Consume(bool queue = false) const noexcept {
+    Consume(Enum::OrderPriority::StandardCast, queue);
+  }
+  void Consume(Enum::OrderPriority prio,
+               bool queue = false) const noexcept {
+    SubmitItemOrder(OrderType::ConsumeItem, {}, {}, queue, 0, prio);
+  }
+  // Neutral stash take (order 38): pull this neutral item from the team
+  // stash onto the issuing hero. Example: `neutral_item.TakeFromStash();`
+  void TakeFromStash(bool queue = false) const noexcept {
+    TakeFromStash(Enum::OrderPriority::StandardCast, queue);
+  }
+  void TakeFromStash(Enum::OrderPriority prio,
+                     bool queue = false) const noexcept {
+    SubmitItemOrder(OrderType::TakeItemFromNeutralItemStash, {}, {}, queue, 0,
+                      prio);
   }
 
   inline CBottle AsBottle() const noexcept;
@@ -2006,6 +2048,71 @@ public:
       return;
     SubmitUnitOrder(OrderType::TrainAbility, {}, {}, queue, false,
                     Enum::OrderPriority::StandardCast, ab.Id());
+  }
+  // Follow-move (order 2): trail a unit instead of a ground position.
+  // Example: `hero.MoveToTarget(ally);`
+  void MoveToTarget(const CNPC &target, bool queue = false) const noexcept {
+    MoveToTarget(target, Enum::OrderPriority::Move, queue);
+  }
+  void MoveToTarget(const CNPC &target, Enum::OrderPriority prio,
+                    bool queue = false) const noexcept {
+    if (!target)
+      return;
+    SubmitUnitOrder(OrderType::MoveToTarget, target.Id(), {}, queue, false,
+                    prio);
+  }
+  // Taunt (order 22): play the hero taunt, interrupts nothing.
+  // Example: `hero.Taunt();`
+  void Taunt(bool queue = false) const noexcept {
+    Taunt(Enum::OrderPriority::StandardCast, queue);
+  }
+  void Taunt(Enum::OrderPriority prio, bool queue = false) const noexcept {
+    SubmitUnitOrder(OrderType::Taunt, {}, {}, queue, false, prio);
+  }
+  // Ability ping (order 27): ally-visible ping of one ability icon.
+  // Example: `hero.PingAbility(ultimate);`
+  void PingAbility(CAbility ab, bool queue = false) const noexcept {
+    if (!ab)
+      return;
+    SubmitUnitOrder(OrderType::PingAbility, {}, {}, queue, false,
+                    Enum::OrderPriority::StandardCast, ab.Id());
+  }
+  // Resume (order 33): continue the previously interrupted order.
+  // Example: `hero.Continue();`
+  void Continue(bool queue = false) const noexcept {
+    SubmitUnitOrder(OrderType::Continue, {}, {}, queue, false,
+                    Enum::OrderPriority::Hold);
+  }
+  // Cancel vector targeting (order 34): drop an armed vector-target cast.
+  // Example: `hero.CancelVectorTarget();`
+  void CancelVectorTarget(bool queue = false) const noexcept {
+    SubmitUnitOrder(OrderType::VectorTargetCanceled, {}, {}, queue, false,
+                    Enum::OrderPriority::StandardCast);
+  }
+  // River paint (order 35): spray at a ground point.
+  // Example: `hero.CastRiverPaint(cursor);`
+  void CastRiverPaint(WorldPos pos, bool queue = false) const noexcept {
+    SubmitUnitOrder(OrderType::CastRiverPaint, {},
+                    Vec3{pos.x, pos.y, pos.z}, queue, false,
+                    Enum::OrderPriority::StandardCast);
+  }
+  // Pregame item assignment (order 36): numeric assignment payload rides
+  // int_param; the engine interprets it, the SDK carries it opaquely.
+  // Example: `hero.PregameAdjustItemAssignment(slot);`
+  void PregameAdjustItemAssignment(int32_t assignment,
+                                   bool queue = false) const noexcept {
+    SubmitUnitOrder(OrderType::PregameAdjustItemAssignment, {}, {}, queue,
+                    false, Enum::OrderPriority::StandardCast, {},
+                    assignment);
+  }
+  // Relative move (order 39): step by a local offset, not a world point.
+  // Example: `hero.MoveRelative(Vector{100.0f, 0.0f, 0.0f});`
+  void MoveRelative(Vector offset, bool queue = false) const noexcept {
+    MoveRelative(offset, Enum::OrderPriority::Move, queue);
+  }
+  void MoveRelative(Vector offset, Enum::OrderPriority prio,
+                    bool queue = false) const noexcept {
+    SubmitUnitOrder(OrderType::MoveRelative, {}, offset, queue, false, prio);
   }
 
   void Attack(const CNPC &target, bool queue = false) const noexcept {

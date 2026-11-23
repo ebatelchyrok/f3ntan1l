@@ -686,6 +686,33 @@ public:
                ? CNPC(detail::g_Api->Tower_GetAttackTarget(h_))
                : CNPC{};
   }
+  // Backdoor state rides the tower's own modifiers (no new ABI): any of
+  // the three `Modifier_BackdoorProtection*` buffs means damage is gated.
+  // Example: `if (tower.HasBackdoorProtection()) skip_dive;`
+  bool HasBackdoorProtection() const noexcept {
+    return *this &&
+           (HasModifierById(
+                static_cast<Hash32>(BuffId::Modifier_BackdoorProtection)) ||
+            HasModifierById(static_cast<Hash32>(
+                BuffId::Modifier_BackdoorProtectionActive)) ||
+            HasModifierById(static_cast<Hash32>(
+                BuffId::Modifier_BackdoorProtectionInBase)));
+  }
+  // True when this tower is alive, hostile to `unit`, and `unit` stands
+  // inside its attack range plus `buffer` (backdoor-checked when
+  // `respect_backdoor` is set: a protected tower threatens nothing).
+  // Example: `if (tower.Threatens(hero)) kite_out;`
+  bool Threatens(const CNPC &unit, Distance buffer = Distance{0.0f},
+                 bool respect_backdoor = true) const noexcept {
+    if (!*this || !unit || !IsAlive() || !IsEnemy(unit))
+      return false;
+    if (respect_backdoor && HasBackdoorProtection())
+      return false;
+    const float rng = static_cast<float>(GetAttackRange());
+    if (rng <= 0.0f)
+      return false;
+    return IsInRange(unit, Distance{rng} + buffer);
+  }
 };
 static_assert(sizeof(CTower) == sizeof(CNPC) &&
               std::is_trivially_copyable_v<CTower>);

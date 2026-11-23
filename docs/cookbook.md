@@ -281,3 +281,173 @@ just patterns-check
 ```
 
 `just verify` проверяет COFF-аудит (whitelist, отсутствие TLS/`__CxxFrameHandler4`), hygiene и тесты.
+
+## 13. Первый скрипт за пять минут
+
+Стартуйте с `plugins/starter_script.cpp`: скопируйте файл, переименуйте класс,
+`just build`. Пять шагов внутри одного `OnUpdate`:
+
+1. `script::Playing()` + `script::Me()` — гейт матча и локальный герой.
+2. `World::Heroes().EnemiesOf(me).Alive().NotDormant()` — выбор цели.
+3. `script::CastIfReady(*me.Item<items::Sheepstick>(), target)` — каст без
+   обречённых приказов: `false` вместо приказа, который не может исполниться.
+4. `combo::PlanCombo` / `combo::CommitCombo` — жадный typed-план до 8 шагов,
+   Linken-pop обрабатывает `Commit`.
+5. `UI::Var` + `dota::HotState` + `Config::Save("starter")` — конфиг переживает
+   тик, HotState переживает хот-релоад хоста (хранилище `HotState_GetOrCreate`,
+   отдельных вызовов перезагрузки из плагина нет).
+
+Чистый C++20 без макросов: `fn::Defer` через CTAD для скоуп-гардов, ранний
+`return` на пустых `fn::Option`/`fn::Result`, `operator|` для конвейеров.
+Никаких `FN_TRY`/`FN_DEFER`: их нет в SDK и вводить их запрещено.
+
+## 14. RAII-подписки: ручные хуки без утечек
+
+`On*`-методы подписывает AutoWire. Ручной `Hook_Subscribe` вне AutoWire
+берите в `dota::ScopedHook`: деструктор отписывается ровно один раз, пустой
+хендл — no-op, повторная отписка безопасна (хост стирает id по совпадению,
+отсутствие id ничего не удаляет).
+
+```cpp
+#include <dota/scoped_subs.hpp>
+
+class MyPlugin {
+  dota::ScopedHook hurt_watch_;
+
+public:
+  bool OnLoad() {
+    // Дополнительный хук поверх AutoWire On*-методов.
+    auto cb = [](void *, const void *p, size_t n) -> dota::Enum::Flow {
+      if (p && n >= sizeof(dota::EntityHurtEventAbi)) {
+        const auto *ev = static_cast<const dota::EntityHurtEventAbi *>(p);
+        (void)ev;
+      }
+      return dota::Enum::Flow::Continue;
+    };
+    hurt_watch_ = dota::ScopedHook(dota::Topic::OnEntityHurt, cb);
+    return hurt_watch_.HasValue();
+  }
+
+  // OnUnload не нужен для hurt_watch_: член разрушается при выгрузке,
+  // хост дополнительно сметает все подписки плагина.
+};
+```
+
+Правила:
+
+- Храните хендл членом класса, не локальной переменной тика.
+- Перепривязка через move-присваивание сначала отписывает старый id.
+- `Leak()` — только если осознанно отдаёте id на хост-sweep выгрузки.
+- Пакетные перехваты — `dota::ScopedNetTap<Msg>` / `ScopedNetRecv<Msg>`:
+  тот же RAII поверх `Net_InterceptPacket` / `Net_UninterceptPacket`.
+
+## 15. Ошибки без макросов: fn::Result / fn::Option
+
+`CAbility::CanCast(caster, target)` возвращает
+`fn::Result<bool, CastError>` с типизированной причиной отказа.
+Типизированные обёртки (`CTargetedUnitAbility`, `items::Sheepstick`, ...)
+дают bool-проверку на месте: `CanCastOn(target)` / `CanCastAt(pos)`.
+Лукап: `Item<T>()` возвращает `fn::Option<T>` (`nx::Option` — тот же тип),
+`FindAbility()` — `fn::Option<CAbility>`, `GetAbility<T>()` — обёртку
+напрямую (пуста, если способности нет). Паттерн один: ранний возврат +
+`IsOk()`/`HasValue()`, затем `Value()`/`operator*`.
+Никаких исключений, никакого `FN_TRY`.
+
+```cpp
+// using namespace dota;
+
+void TryHex(CHero me, CNPC target) {
+  // 1. Предмет может отсутствовать: пустой Option — норма, не ошибка.
+  auto hex = me.Item<items::Sheepstick>();
+  if (!hex.HasValue())
+    return;
+  // 2. Готовность — bool-вердикт: дальность, живость цели, мана, кулдаун.
+  if (!hex->CanCastOn(target))
+    return;
+  // 3. Только здесь приказ: цель и заклинание проверены.
+  hex->CastOn(target, Enum::OrderPriority::ComboCast);
+}
+
+void TryHexVerbose(CHero me, CNPC target) {
+  // Тот же путь, но с типизированной причиной отказа.
+  auto hex = me.Item<items::Sheepstick>();
+  if (!hex.HasValue())
+    return;
+  fn::Result<bool, CastError> can =
+      hex->RawAbility().CanCast(me, target);
+  if (!can.IsOk()) {
+    // can.Error(): NotLearned / OnCooldown / NoMana / Silenced ...
+    return;
+  }
+  if (!can.Value())
+    return;
+  hex->CastOn(target, Enum::OrderPriority::ComboCast);
+}
+
+void Tick(CHero me, CNPC target) {
+  // GetAbility<T>() возвращает обёртку напрямую: пуста, если способности нет.
+  auto finger = me.GetAbility<abilities::LionFingerOfDeath>();
+  if (!finger)
+    return;
+  if (finger.CanCastOn(target))
+    finger.CastOn(target);
+}
+```
+
+Детали:
+
+- `IsOk()` / `IsErr()`, `Value()` / `Error()` — явные, silent-0 нет.
+- `ValueOr(fallback)` — когда fallback действительно осмыслен.
+- `Map` / `MapErr` — чистая трансформация без разворачивания.
+- `OkOption()` / `ErrOption()` — мост Result -> Option.
+- `co_await` на `fn::Option` / `fn::Result` — композиция без исключений.
+
+## 16. Конфиги: UI::Var, Config, Storage
+
+Три слоя, от простого к сложному:
+
+```cpp
+// using namespace dota;
+
+class MyPlugin {
+  // 1. Retained-виджет: хост хранит значение, чтение каждый тик.
+  // UI::Var только читается через Get(); записи из плагина нет —
+  // значение меняет пользователь в меню, персист — через Config::Save.
+  UI::Var<bool> enabled_{"myplugin/enabled", true};
+  UI::Var<float> radius_{"myplugin/radius", 900.0f, 100.0f, 1200.0f};
+
+  // 2. POD-снапшот для Storage: только тривиально копируемые поля.
+  struct SavedTune {
+    float radius = 900.0f;
+    uint32_t version = 1;
+  };
+
+  Distance TuneRadius() const noexcept {
+    SavedTune tune{};
+    if (Config::Read(Hash("myplugin.tune"), tune))
+      return Distance{tune.radius};
+    return Distance{radius_.Get()};
+  }
+
+public:
+  bool OnLoad() {
+    Config::Load("myplugin");
+    return true;
+  }
+
+  void OnUnload() {
+    // Профиль меню + сырой снапшот: переживают перезапуск.
+    SavedTune tune{radius_.Get(), 1};
+    Config::Write(Hash("myplugin.tune"), tune);
+    Config::Save("myplugin");
+  }
+};
+```
+
+Правила:
+
+- Ключи — `Hash("...")`, строковых доменных вызовов нет.
+- `Config::Read/Write` — только POD через `Storage::GetT/SetT`.
+- `Config::Save/Load(profile)` — профили retained-меню.
+- `HotState<T>` — reload-persistent состояние тика, тоже только POD без
+  указателей (см. `plugins/starter_script.cpp`).

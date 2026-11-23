@@ -1,0 +1,151 @@
+#pragma once
+
+// Friendly unsubscribe-safe subscription handles for plugin authors.
+//
+// AutoWire already subscribes On* methods declared on your script class and
+// the host unsubscribes everything on unload. This header covers the manual
+// case: an extra Hook_Subscribe / Net_InterceptPacket / menu callback taken
+// in OnLoad or mid-tick. Handles are RAII move-only value types:
+// destruction unsubscribes exactly once, double unsubscribe is a host-side
+// no-op (EventBus::Unsubscribe erases by id, missing id removes nothing).
+//
+// COFF-safe: no std containers, no exceptions, no RTTI, no thread_local.
+// No new ABI: SubscribeTrackedHook / Net_InterceptPacket / Menu callback
+// registry already exist; this header only wraps them in move-only owners.
+//
+// Usage:
+//
+//   class MyScript {
+//     dota::ScopedHook on_hurt_;      // member: lives as long as needed
+//     dota::ScopedNetRecv<MyMsg> tap_; // typed packet interceptor
+//
+//     bool OnLoad() {
+//       on_hurt_ = dota::ScopedHook(dota::Topic::OnEntityHurt,
+//         [](void *ctx, const void *p, size_t n) { ... });
+//       tap_ = dota::ScopedNetRecv<MyMsg>(
+//         [](MyMsg &m) { return dota::PacketAction::Pass; });
+//       return true;
+//     }
+//     // No OnUnload cleanup needed for these members: destruction runs
+//     // before RegisterPluginImpl deletes the instance wrapper, and the
+//     // host additionally sweeps untracked hooks on unload.
+//   };
+
+#include "dota/menu_and_callbacks.hpp"
+
+namespace dota {
+
+// Move-only owner of one Hook_Subscribe id. Default-constructed handle is
+// empty and destroys to a no-op.
+class ScopedHook {
+public:
+  ScopedHook() noexcept = default;
+
+  ScopedHook(TopicId topic, detail::EventCallback cb, void *ctx = nullptr,
+             int32_t priority = 500) noexcept
+      : id_(detail::SubscribeTrackedHook(topic, cb, ctx, priority)) {}
+
+  ScopedHook(const ScopedHook &) = delete;
+  ScopedHook &operator=(const ScopedHook &) = delete;
+
+  ScopedHook(ScopedHook &&other) noexcept : id_(other.id_) {
+    other.id_ = 0;
+  }
+
+  ScopedHook &operator=(ScopedHook &&other) noexcept {
+    if (this != &other) {
+      Release();
+      id_ = other.id_;
+      other.id_ = 0;
+    }
+    return *this;
+  }
+
+  ~ScopedHook() noexcept { Release(); }
+
+  bool HasValue() const noexcept { return id_ != 0; }
+  explicit operator bool() const noexcept { return id_ != 0; }
+  uint64_t Id() const noexcept { return id_; }
+
+  // Detach without unsubscribing: ownership returns to the host sweep
+  // (CleanupPluginHooks on unload still covers tracked ids).
+  uint64_t Leak() noexcept {
+    const uint64_t id = id_;
+    id_ = 0;
+    return id;
+  }
+
+  void Release() noexcept {
+    if (id_ == 0)
+      return;
+    if (detail::g_Api && detail::g_Api->Hook_Unsubscribe)
+      detail::g_Api->Hook_Unsubscribe(id_);
+    // Untrack on the SDK side so the unload sweep does not revisit the id.
+    for (size_t i = 0; i < detail::g_PluginSubscriptions.hook_count; ++i) {
+      if (detail::g_PluginSubscriptions.hook_ids[i] == id_) {
+        detail::g_PluginSubscriptions.hook_ids[i] =
+            detail::g_PluginSubscriptions
+                .hook_ids[--detail::g_PluginSubscriptions.hook_count];
+        detail::g_PluginSubscriptions
+            .hook_ids[detail::g_PluginSubscriptions.hook_count] = 0;
+        break;
+      }
+    }
+    id_ = 0;
+  }
+
+private:
+  uint64_t id_ = 0;
+};
+
+// Move-only owner of one Net_InterceptPacket id (receive direction by
+// default). The handler receives the decoded message by reference and
+// returns Pass / Mutated / Drop.
+template <typename ProtoMsg> class ScopedNetTap {
+public:
+  ScopedNetTap() noexcept = default;
+
+  template <typename HandlerFn>
+  explicit ScopedNetTap(HandlerFn &&handler, bool recv = true,
+                        int32_t priority = 100) noexcept
+      : id_(net::detail_net::RegisterInterceptor<ProtoMsg>(
+            recv, static_cast<HandlerFn &&>(handler), priority)) {}
+
+  ScopedNetTap(const ScopedNetTap &) = delete;
+  ScopedNetTap &operator=(const ScopedNetTap &) = delete;
+
+  ScopedNetTap(ScopedNetTap &&other) noexcept : id_(other.id_) {
+    other.id_ = 0;
+  }
+
+  ScopedNetTap &operator=(ScopedNetTap &&other) noexcept {
+    if (this != &other) {
+      Release();
+      id_ = other.id_;
+      other.id_ = 0;
+    }
+    return *this;
+  }
+
+  ~ScopedNetTap() noexcept { Release(); }
+
+  bool HasValue() const noexcept { return id_ != 0; }
+  explicit operator bool() const noexcept { return id_ != 0; }
+  uint64_t Id() const noexcept { return id_; }
+
+  void Release() noexcept {
+    if (id_ == 0)
+      return;
+    net::Unintercept(id_);
+    id_ = 0;
+  }
+
+private:
+  uint64_t id_ = 0;
+};
+
+// Typed alias kept for call sites that read better with direction in the name.
+template <typename ProtoMsg>
+using ScopedNetRecv = ScopedNetTap<ProtoMsg>;
+
+} // namespace dota
