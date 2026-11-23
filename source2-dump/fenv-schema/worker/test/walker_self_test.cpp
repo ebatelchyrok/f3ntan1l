@@ -20,6 +20,7 @@
 #include "fenv/ir.hpp"
 #include "ir_builder.hpp"
 #include "ir_json.hpp"
+#include "convars_collector.hpp"
 #include "encoding.hpp"
 #include "game_probes.hpp"
 #include "globals_collector.hpp"
@@ -1111,6 +1112,208 @@ FakeGlobalsResolver(void *context, const fenv::worker::LoadedModule &module,
 
 void CaptureLogLine(const char *line, void *context) {
   static_cast<std::vector<std::string> *>(context)->emplace_back(line);
+}
+
+// ---------------------------------------------------------------------------
+// ConVar collector fixture
+//
+// A synthetic `ICvar` over real committed pages of the fixture image:
+// `kCvarObject` holds the instance (vtable pointer + chained 16-bit handles),
+// `kCvarVtable` carries real `__fastcall` shims for slots 18/19/44, and two
+// records (`dota_range_indicator` flags `0x00020002`, `sv_cheats` flags 0) sit
+// at offsets the `ImageContaining` gate accepts. The fixture never executes
+// engine code: every vtable call lands in a shim that operates purely on
+// the `ConVarFixture` context.
+// ---------------------------------------------------------------------------
+
+// Fake-image layout for the ConVar fixture (all inside one FakeImage).
+constexpr std::size_t kCvarObject = 0x1000;
+constexpr std::size_t kCvarVtable = 0x1100;
+constexpr std::size_t kCvarRecordFirst = 0x1200;
+constexpr std::size_t kCvarRecordSecond = 0x1240;
+constexpr std::size_t kCvarNameFirst = 0x1300;
+constexpr std::size_t kCvarNameSecond = 0x1320;
+constexpr std::size_t kCvarHelpFirst = 0x1340;
+constexpr std::size_t kCvarHelpSecond = 0x1360;
+
+struct ConVarFixture {
+  FakeImage *image = nullptr;
+  unsigned first_handle = fenv::worker::kCvarHandleInvalid;
+  unsigned second_handle = fenv::worker::kCvarHandleInvalid;
+  bool fail_first = false;
+  bool fail_second_record = false;
+  // The `slot 19` / `slot 44` failure shapes are exercised by dropping the
+  // slot through these flags; the collector counts `slots_missing` without
+  // running engine code.
+  bool drop_slot_19 = false;
+  bool drop_slot_44 = false;
+};
+
+void FakeCvarGetFirst(void *self, std::uint16_t *out) {
+  const auto *fixture = static_cast<const ConVarFixture *>(
+      *reinterpret_cast<void **>(reinterpret_cast<std::uintptr_t>(self) +
+                                 sizeof(void *)));
+  if (fixture->fail_first) {
+    *out = static_cast<std::uint16_t>(fenv::worker::kCvarHandleInvalid);
+    return;
+  }
+  *out = static_cast<std::uint16_t>(fixture->first_handle);
+}
+
+void FakeCvarGetNext(void *self, std::uint16_t *out, int prev) {
+  const auto *fixture = static_cast<const ConVarFixture *>(
+      *reinterpret_cast<void **>(reinterpret_cast<std::uintptr_t>(self) +
+                                 sizeof(void *)));
+  if (static_cast<unsigned>(prev) == fixture->first_handle)
+    *out = static_cast<std::uint16_t>(fixture->second_handle);
+  else
+    *out = static_cast<std::uint16_t>(fenv::worker::kCvarHandleInvalid);
+}
+
+void *FakeCvarHandleToRecord(void *self, std::uint16_t handle) {
+  const auto *fixture = static_cast<ConVarFixture *>(
+      *reinterpret_cast<void **>(reinterpret_cast<std::uintptr_t>(self) +
+                                 sizeof(void *)));
+  if (fixture->fail_second_record &&
+      handle == static_cast<std::uint16_t>(fixture->second_handle))
+    return nullptr;
+  if (handle == static_cast<std::uint16_t>(fixture->first_handle))
+    return reinterpret_cast<void *>(fixture->image->Address(
+        kCvarRecordFirst));
+  if (handle == static_cast<std::uint16_t>(fixture->second_handle))
+    return reinterpret_cast<void *>(fixture->image->Address(
+        kCvarRecordSecond));
+  return nullptr;
+}
+
+void *FakeConVarResolve(void *context) {
+  const auto *fixture = static_cast<const ConVarFixture *>(context);
+  return reinterpret_cast<void *>(fixture->image->Address(kCvarObject));
+}
+
+bool FakeConVarReadSlot(void *context, void *instance, unsigned slot,
+                        void *&out) {
+  const auto *fixture = static_cast<const ConVarFixture *>(context);
+  out = nullptr;
+  if (instance !=
+      reinterpret_cast<void *>(fixture->image->Address(kCvarObject)))
+    return false;
+  // The fixture vtable is built over real __fastcall shims; slot 19/44 can
+  // be dropped to exercise `slots_missing` without engine code.
+  if (fixture->drop_slot_19 &&
+      slot == fenv::worker::kCvarSlotGetNextConVar)
+    return false;
+  if (fixture->drop_slot_44 &&
+      slot == fenv::worker::kCvarSlotHandleToRecord)
+    return false;
+  if (slot == fenv::worker::kCvarSlotGetFirstConVar) {
+    out = reinterpret_cast<void *>(&FakeCvarGetFirst);
+    return true;
+  }
+  if (slot == fenv::worker::kCvarSlotGetNextConVar) {
+    out = reinterpret_cast<void *>(&FakeCvarGetNext);
+    return true;
+  }
+  if (slot == fenv::worker::kCvarSlotHandleToRecord) {
+    out = reinterpret_cast<void *>(&FakeCvarHandleToRecord);
+    return true;
+  }
+  return false;
+}
+
+bool FakeConVarGetFirst(void *context, void *slot_fn, void *instance,
+                        unsigned &out_handle) {
+  const auto *fixture = static_cast<const ConVarFixture *>(context);
+  if (instance !=
+      reinterpret_cast<void *>(fixture->image->Address(kCvarObject)))
+    return false;
+  // The collector's SEH wrapper runs in production; the fake executes the
+  // same out-param contract directly.
+  auto fn = reinterpret_cast<fenv::worker::ConVarGetFirstFn>(slot_fn);
+  std::uint16_t handle = 0;
+  fn(instance, &handle);
+  out_handle = handle;
+  return true;
+}
+
+bool FakeConVarGetNext(void *context, void *slot_fn, void *instance,
+                       unsigned prev, unsigned &out_handle) {
+  const auto *fixture = static_cast<const ConVarFixture *>(context);
+  if (instance !=
+      reinterpret_cast<void *>(fixture->image->Address(kCvarObject)))
+    return false;
+  auto fn = reinterpret_cast<fenv::worker::ConVarGetNextFn>(slot_fn);
+  std::uint16_t handle = 0;
+  fn(instance, &handle, static_cast<int>(prev));
+  out_handle = handle;
+  return true;
+}
+
+bool FakeConVarHandleToRecord(void *context, void *slot_fn, void *instance,
+                              unsigned handle, void *&out_record) {
+  const auto *fixture = static_cast<const ConVarFixture *>(context);
+  if (instance !=
+      reinterpret_cast<void *>(fixture->image->Address(kCvarObject)))
+    return false;
+  auto fn =
+      reinterpret_cast<fenv::worker::ConVarHandleToRecordFn>(slot_fn);
+  out_record = fn(instance, static_cast<std::uint16_t>(handle));
+  return out_record != nullptr;
+}
+
+fenv::worker::ConVarHost MakeFakeConVarHost(ConVarFixture *fixture) {
+  fenv::worker::ConVarHost host;
+  host.resolve_singleton = &FakeConVarResolve;
+  host.read_vtable_slot = &FakeConVarReadSlot;
+  host.get_first = &FakeConVarGetFirst;
+  host.get_next = &FakeConVarGetNext;
+  host.handle_to_record = &FakeConVarHandleToRecord;
+  host.context = fixture;
+  return host;
+}
+
+void BuildConVarImage(FakeImage &image, ConVarFixture &fixture) {
+  fixture.image = &image;
+  fixture.first_handle = 7;
+  fixture.second_handle = 9;
+  // Instance: vtable pointer at +0x00, fixture context at +0x08. The
+  // context round-trip keeps the shims pure data (no engine globals).
+  image.SetPtr(kCvarObject, image.Address(kCvarVtable));
+  image.SetPtr(kCvarObject + sizeof(std::uintptr_t),
+               reinterpret_cast<std::uintptr_t>(&fixture));
+  // Vtable: the three documented slots point at the real shims above; the
+  // rest stay null so an out-of-range slot read resolves to nullptr.
+  image.SetPtr(
+      kCvarVtable +
+          fenv::worker::kCvarSlotGetFirstConVar * sizeof(std::uintptr_t),
+      reinterpret_cast<std::uintptr_t>(&FakeCvarGetFirst));
+  image.SetPtr(
+      kCvarVtable + fenv::worker::kCvarSlotGetNextConVar * sizeof(std::uintptr_t),
+      reinterpret_cast<std::uintptr_t>(&FakeCvarGetNext));
+  image.SetPtr(
+      kCvarVtable +
+          fenv::worker::kCvarSlotHandleToRecord * sizeof(std::uintptr_t),
+      reinterpret_cast<std::uintptr_t>(&FakeCvarHandleToRecord));
+  // Records: name pointer at +0x00, help pointer at +0x08, flags at +0x10.
+  const std::uintptr_t name_first =
+      image.SetString(kCvarNameFirst, "dota_range_indicator");
+  const std::uintptr_t help_first =
+      image.SetString(kCvarHelpFirst, "range overlay");
+  image.SetPtr(kCvarRecordFirst + fenv::worker::kCvarRecordNameOffset,
+               name_first);
+  image.SetPtr(kCvarRecordFirst + fenv::worker::kCvarRecordHelpOffset,
+               help_first);
+  image.SetU32(kCvarRecordFirst + fenv::worker::kCvarRecordFlagsOffset,
+               0x00020002u);
+  const std::uintptr_t name_second = image.SetString(kCvarNameSecond,
+                                                     "sv_cheats");
+  const std::uintptr_t help_second =
+      image.SetString(kCvarHelpSecond, "cheats enabled");
+  image.SetPtr(kCvarRecordSecond + fenv::worker::kCvarRecordNameOffset,
+               name_second);
+  image.SetPtr(kCvarRecordSecond + fenv::worker::kCvarRecordHelpOffset,
+               help_second);
+  image.SetU32(kCvarRecordSecond + fenv::worker::kCvarRecordFlagsOffset, 0u);
 }
 
 } // namespace
@@ -2586,6 +2789,134 @@ int main(int argc, char **argv) {
 
     if (unreadable_module != nullptr)
       ::VirtualFree(unreadable_module, 0, MEM_RELEASE);
+  }
+
+  // ---- convar collector -------------------------------------------------
+  // Synthetic ICvar over committed fixture pages: a two-handle chain
+  // (7 -> 9 -> 0xFFFF) through slots 18/19/44 with real __fastcall shims.
+  {
+    FakeImage cvar_image(0x2000);
+    ConVarFixture cvar_fixture;
+    BuildConVarImage(cvar_image, cvar_fixture);
+    std::vector<LoadedModule> cvar_modules;
+    cvar_modules.push_back(LoadedModule{
+        "tier0.dll", "C:\\fixture\\tier0.dll", cvar_image.base(),
+        cvar_image.size()});
+
+    std::vector<std::string> cvar_log;
+    fenv::worker::SetLogSink(&CaptureLogLine, &cvar_log);
+    fenv::worker::LogConVarsBegin(true);
+    fenv::worker::ConVarCollector collector(
+        cvar_modules, MakeFakeConVarHost(&cvar_fixture));
+    std::vector<fenv::ConVarIR> cvar_rows;
+    collector.Collect(cvar_rows);
+    const fenv::worker::ConVarStats &cvar_stats = collector.stats();
+    fenv::worker::LogConVarsDone(cvar_stats);
+    fenv::worker::SetLogSink(nullptr, nullptr);
+
+    checker.Check(cvar_rows.size() == 2 && cvar_stats.rows == 2,
+                  "convars: two-row chain enumerated",
+                  std::to_string(cvar_rows.size()));
+    if (cvar_rows.size() == 2) {
+      checker.Check(cvar_rows[0].name == "dota_range_indicator" &&
+                        cvar_rows[0].module == "tier0.dll",
+                    "convars: first row identity");
+      checker.Check(cvar_rows[0].flags == 0x00020002u,
+                    "convars: first row flags carried");
+      checker.Check(cvar_rows[0].type.empty() &&
+                        cvar_rows[0].default_value.empty(),
+                    "convars: value/type stay empty (STATUS-ONLY)");
+      checker.Check(cvar_rows[1].name == "sv_cheats" &&
+                        cvar_rows[1].flags == 0u,
+                    "convars: chain second row enumerated");
+    }
+    const auto cvar_has = [&cvar_log](const std::string &needle) {
+      for (const std::string &line : cvar_log) {
+        if (line.find(needle) != std::string::npos)
+          return true;
+      }
+      return false;
+    };
+    checker.Check(cvar_has("convars: begin host=1"),
+                  "convars: begin log line emitted");
+    checker.Check(cvar_has("convars: done rows=2"),
+                  "convars: done log line carries row count");
+
+    fenv::DumpIR cvar_ir;
+    cvar_ir.meta.mode = "live";
+    cvar_ir.convars = cvar_rows;
+    const std::string cvar_json = fenv::Serialize(cvar_ir, true);
+    checker.Check(cvar_json == fenv::Serialize(cvar_ir, true),
+                  "convars: IR serializes deterministically");
+    checker.Check(cvar_json.find("\"convars\"") != std::string::npos &&
+                      cvar_json.find("dota_range_indicator") !=
+                          std::string::npos,
+                  "convars: row shape is present in JSON");
+    checker.Check(cvar_json.find("\"rva\"") == std::string::npos,
+                  "convars: serialized rows carry no RVA key");
+    fenv::DumpIR empty_cvar_ir;
+    empty_cvar_ir.meta.mode = "live";
+    checker.Check(empty_cvar_ir.convars.empty() &&
+                      fenv::Serialize(empty_cvar_ir, true).find(
+                          "\"convars\": []") != std::string::npos,
+                  "convars: empty collection is not dropped by the writer");
+
+    // Dropped slot 19: `slots_missing`, zero rows, no engine call.
+    {
+      ConVarFixture dropped = cvar_fixture;
+      dropped.drop_slot_19 = true;
+      dropped.image = &cvar_image;
+      fenv::worker::ConVarCollector missing_collector(
+          cvar_modules, MakeFakeConVarHost(&dropped));
+      std::vector<fenv::ConVarIR> missing_rows;
+      missing_collector.Collect(missing_rows);
+      checker.Check(missing_rows.empty() &&
+                        missing_collector.stats().slots_missing == 1,
+                    "convars: dropped slot counted, zero rows");
+    }
+    // Second record faults: first row kept, `handle_failed` counted.
+    {
+      ConVarFixture partial = cvar_fixture;
+      partial.fail_second_record = true;
+      partial.image = &cvar_image;
+      // The shims read their fixture through the context pointer stored
+      // in the image; rebind it to the copy carrying the fault flag.
+      cvar_image.SetPtr(kCvarObject + sizeof(std::uintptr_t),
+                        reinterpret_cast<std::uintptr_t>(&partial));
+      fenv::worker::ConVarCollector partial_collector(
+          cvar_modules, MakeFakeConVarHost(&partial));
+      std::vector<fenv::ConVarIR> partial_rows;
+      partial_collector.Collect(partial_rows);
+      checker.Check(partial_rows.size() == 1 &&
+                        partial_collector.stats().handle_failed == 1,
+                    "convars: fault aborts keeping emitted rows");
+    }
+    // Empty chain: GetFirst yields the 0xFFFF terminator, zero rows.
+    {
+      ConVarFixture empty = cvar_fixture;
+      empty.fail_first = true;
+      empty.image = &cvar_image;
+      cvar_image.SetPtr(kCvarObject + sizeof(std::uintptr_t),
+                        reinterpret_cast<std::uintptr_t>(&empty));
+      fenv::worker::ConVarCollector empty_collector(
+          cvar_modules, MakeFakeConVarHost(&empty));
+      std::vector<fenv::ConVarIR> empty_cvar_rows;
+      empty_collector.Collect(empty_cvar_rows);
+      checker.Check(empty_cvar_rows.empty() &&
+                        empty_collector.stats().rows == 0 &&
+                        empty_collector.stats().first_failed == 0,
+                    "convars: terminator chain yields zero rows");
+    }
+    // Null host boundary: fail-closed `singleton_missing`.
+    {
+      fenv::worker::ConVarHost null_host;
+      fenv::worker::ConVarCollector null_collector(cvar_modules, null_host);
+      std::vector<fenv::ConVarIR> null_rows;
+      null_collector.Collect(null_rows);
+      checker.Check(null_rows.empty() &&
+                        null_collector.stats().singleton_missing == 1,
+                    "convars: null host is a counted skip");
+    }
   }
 
   std::printf("\n%d check(s) passed, %d failed\n", checker.passed,

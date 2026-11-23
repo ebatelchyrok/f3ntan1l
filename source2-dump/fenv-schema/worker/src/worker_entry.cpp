@@ -12,6 +12,7 @@
  * Read-only: no hooks, no patches, no writes into game memory.
  */
 #include "fenv/ir.hpp"
+#include "convars_collector.hpp"
 #include "game_probes.hpp"
 #include "globals_collector.hpp"
 #include "ir_builder.hpp"
@@ -233,6 +234,20 @@ DWORD WINAPI WorkerThread(void *parameter) {
   }
   fenv::worker::LogGlobalsDone(global_stats);
 
+  // Console variables are enumerated through the documented `ICvar` lookup
+  // path only (`VEngineCvar007` from tier0.dll, slots 18/19/44). Every engine
+  // read is SEH-guarded and fail-closed: a missing module, singleton, vtable
+  // slot or record is a counted skip, and a fault in any vtable call aborts
+  // the walk keeping the rows emitted so far. Value access is STATUS-ONLY:
+  // no slot yields the value or declared type. Log lines are unconditional so
+  // a zero-row dump cannot be mistaken for code that never ran.
+  fenv::worker::ConVarHost convar_host =
+      fenv::worker::MakeProcessConVarHost();
+  fenv::worker::LogConVarsBegin(convar_host.resolve_singleton != nullptr);
+  fenv::worker::ConVarCollector convar_collector(modules, convar_host);
+  convar_collector.Collect(ir.convars);
+  fenv::worker::LogConVarsDone(convar_collector.stats());
+
   // Flattened serializers live in networksystem.dll, not in SchemaSystem.
   // Resolution is by interface name only (no RVA); an unavailable module or an
   // empty set is a zero-row result, never a failure of the schema dump.
@@ -329,12 +344,13 @@ DWORD WINAPI WorkerThread(void *parameter) {
   std::snprintf(
       summary, sizeof(summary),
       "ok modules=%d classes=%d fields=%d statics=%d enums=%d "
-      "rtti=%d globals=%d netprops=%d probes=%d wire=%d bytes=%d",
+      "rtti=%d globals=%d convars=%d netprops=%d probes=%d wire=%d bytes=%d",
       schema_modules, static_cast<int>(ir.classes.size()),
       static_cast<int>(ir.fields.size()), static_cast<int>(ir.statics.size()),
       static_cast<int>(ir.enums.size()),
       static_cast<int>(ir.rtti_classes.size()),
-      static_cast<int>(ir.globals.size()), netprop_rows,
+      static_cast<int>(ir.globals.size()), static_cast<int>(ir.convars.size()),
+      netprop_rows,
       static_cast<int>(ir.probes.size()), static_cast<int>(ir.wire.size()),
       static_cast<int>(json.size()));
   fenv::worker::LogLine("%s", summary);

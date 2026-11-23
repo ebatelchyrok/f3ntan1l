@@ -13,15 +13,22 @@
 // by the project dumper, which is likewise RVA-free (§12.1); this file only
 // covers the wire-ID half.
 //
-// Scope is the network message-ID enums the internals doc pins down:
-//   * `SVC_Messages`  — SVC ids 40-42 (VERIFIED §2.7),
-//   * `CLC_Messages`  — CLC ids 20-37 (range per docs/dota_internals README),
-//   * `NET_Messages`  — NET ids 0-4  (range per docs/dota_internals README).
+// Scope is the network message-ID enums the live wire capture pins down
+// (measured from FileDescriptorProto blobs in the loaded engine images):
+//   * `SVC_Messages`  — SVC ids 40-79 (VERIFIED §2.7 pins 40-42),
+//   * `CLC_Messages`  — CLC ids 20-37,
+//   * `NET_Messages`  — NET ids 0-15 (sparse: 2, 10, 14 unused),
+//   * `Bidirectional_Messages` — ids 16-19,
+//   * `EDotaClientMessages` — ids 301-835 (sparse),
+//   * `EBaseClientMessages` — ids 280-300,
+//   * `EClientUIEvent` — ids 0-2,
+//   * `EDotaUserMessages` — ids 464-638,
+//   * `EDOTAGCMsg` — ids 7000-9130 (sparse, GC range).
 // Enum *names* inside those types are pinned only for SVC (`svc_ServerInfo` 40,
-// `svc_FlattenedSerializer` 41, `svc_ClassInfo` 42 — VERIFIED §2.7). CLC/NET
-// member names are UNVERIFIED (the docs pin ranges, not names), so they are
-// range-checked but never name-pinned. Any other enum type in a blob is skipped
-// and counted, never emitted.
+// `svc_FlattenedSerializer` 41, `svc_ClassInfo` 42 — VERIFIED §2.7). Every other
+// domain's member names are UNVERIFIED (observed live, not doc-pinned), so they
+// are range-checked but never name-pinned. Any other enum type in a blob is
+// skipped and counted, never emitted.
 //
 // The registry is an identity table: `(domain, name, id)` plus FNV-1a 32
 // hashes of the domain and name strings. No offsets, no RVAs, no addresses.
@@ -35,13 +42,29 @@
 
 namespace fentanyl::codegen {
 
-// Pinned wire-ID ranges (docs/dota_internals/README.md, networking section).
+// Pinned wire-ID ranges (measured from live FileDescriptorProto blobs;
+// the SVC 40-42 pins are VERIFIED netprops_full.md §2.7, the rest are
+// live-observed ranges, never doc-pinned).
 inline constexpr std::int32_t kWireClcIdMin = 20;
 inline constexpr std::int32_t kWireClcIdMax = 37;
 inline constexpr std::int32_t kWireNetIdMin = 0;
-inline constexpr std::int32_t kWireNetIdMax = 4;
+inline constexpr std::int32_t kWireNetIdMax = 15;
 inline constexpr std::int32_t kWireSvcIdMin = 40;
-inline constexpr std::int32_t kWireSvcIdMax = 42;
+inline constexpr std::int32_t kWireSvcIdMax = 79;
+inline constexpr std::int32_t kWireSvcLowFreqIdMin = 600;
+inline constexpr std::int32_t kWireSvcLowFreqIdMax = 600;
+inline constexpr std::int32_t kWireBidirIdMin = 16;
+inline constexpr std::int32_t kWireBidirIdMax = 19;
+inline constexpr std::int32_t kWireDotaCmIdMin = 301;
+inline constexpr std::int32_t kWireDotaCmIdMax = 835;
+inline constexpr std::int32_t kWireBaseClientIdMin = 280;
+inline constexpr std::int32_t kWireBaseClientIdMax = 300;
+inline constexpr std::int32_t kWireClientUiIdMin = 0;
+inline constexpr std::int32_t kWireClientUiIdMax = 2;
+inline constexpr std::int32_t kWireDotaUmIdMin = 464;
+inline constexpr std::int32_t kWireDotaUmIdMax = 638;
+inline constexpr std::int32_t kWireDotaGcIdMin = 7000;
+inline constexpr std::int32_t kWireDotaGcIdMax = 9130;
 
 // VERIFIED (netprops_full.md §2.7): the SVC pins that must be present with
 // exactly these numbers whenever an SVC_Messages enum is parsed.
@@ -50,13 +73,20 @@ inline constexpr std::int32_t kWireSvcFlattenedSerializer = 41;
 inline constexpr std::int32_t kWireSvcClassInfo = 42;
 
 inline constexpr char kWireSvcEnum[] = "SVC_Messages";
+inline constexpr char kWireSvcLowFreqEnum[] = "SVC_Messages_LowFrequency";
 inline constexpr char kWireClcEnum[] = "CLC_Messages";
 inline constexpr char kWireNetEnum[] = "NET_Messages";
+inline constexpr char kWireBidirEnum[] = "Bidirectional_Messages";
+inline constexpr char kWireDotaCmEnum[] = "EDotaClientMessages";
+inline constexpr char kWireBaseClientEnum[] = "EBaseClientMessages";
+inline constexpr char kWireClientUiEnum[] = "EClientUIEvent";
+inline constexpr char kWireDotaUmEnum[] = "EDotaUserMessages";
+inline constexpr char kWireDotaGcEnum[] = "EDOTAGCMsg";
 
 inline constexpr char kWireIdsArtifactName[] = "wire_ids.gen.hpp";
 
 // `wire_ids.gen.hpp` contract version.
-inline constexpr std::uint32_t kWireIdRegistryVersion = 1;
+inline constexpr std::uint32_t kWireIdRegistryVersion = 2;
 
 // One parsed wire message ID: `domain` is the enum type name
 // (`SVC_Messages`, ...), `name` the enumerator spelling, `id` its number.

@@ -105,6 +105,8 @@ add_library(fenv_walker STATIC
     worker/src/ir_builder.cpp
     # Interface-name-only engine globals collector (CreateInterface -> RTTI).
     worker/src/globals_collector.cpp
+    # Read-only ConVar enumerator (VEngineCvar007 slots 18/19/44, SEH-guarded).
+    worker/src/convars_collector.cpp
     # Read-only gameplay probes: signature-resolved anchors, entity walk,
     # order-queue/team/world-tree observation and descriptor capture.
     worker/src/pattern_scan.cpp
