@@ -64,6 +64,17 @@ constexpr InterfaceSpec kSpecs[] = {
      "engine2.dll",
      {"NetworkClientService_001"},
      true},
+    // Particle create chain (interfaces_full.md §6: slots 14/16/17 CALLABLE).
+    {dota::InterfaceId::particles_dll_ParticleSystemMgr003,
+     "particles.dll",
+     {"ParticleSystemMgr003"},
+     true},
+    // Resource system; QueryInterface (slot 2) reaches the manifest registry
+    // (interfaces_full.md §8).
+    {dota::InterfaceId::resourcesystem_dll_ResourceSystem013,
+     "resourcesystem.dll",
+     {"ResourceSystem013"},
+     true},
 };
 
 constexpr size_t kSpecCount = sizeof(kSpecs) / sizeof(kSpecs[0]);
@@ -440,6 +451,55 @@ Status EngineInterfaces::GetStatus(dota::InterfaceId id) noexcept {
 bool EngineInterfaces::TryGet(dota::InterfaceId id,
                               InterfaceEntry &out) noexcept {
   const int index = SpecIndexOf(id);
+  if (index < 0)
+    return false;
+  std::lock_guard<std::mutex> lock(g_mtx);
+  out = g_slots[static_cast<size_t>(index)].entry;
+  return true;
+}
+
+namespace {
+
+// FNV-1a of the version string, matching dota::Hash and the generated
+// engine_interfaces.gen.hpp descriptors. No hash constants are stored here.
+int SpecIndexByHash(uint32_t interface_hash) noexcept {
+  if (interface_hash == 0)
+    return -1;
+  for (size_t i = 0; i < kSpecCount; ++i) {
+    for (size_t v = 0; v < sizeof(kSpecs[i].versions) /
+                                sizeof(kSpecs[i].versions[0]);
+         ++v) {
+      const char *version = kSpecs[i].versions[v];
+      if (!version)
+        break;
+      if (dota::Hash(version) == interface_hash)
+        return static_cast<int>(i);
+    }
+  }
+  return -1;
+}
+
+} // namespace
+
+Status EngineInterfaces::ResolveByHash(uint32_t interface_hash) noexcept {
+  const int index = SpecIndexByHash(interface_hash);
+  if (index < 0)
+    return Status::UnknownInterface;
+  std::lock_guard<std::mutex> lock(g_mtx);
+  return ResolveLocked(static_cast<size_t>(index), g_last_tick);
+}
+
+Status EngineInterfaces::GetStatusByHash(uint32_t interface_hash) noexcept {
+  const int index = SpecIndexByHash(interface_hash);
+  if (index < 0)
+    return Status::UnknownInterface;
+  std::lock_guard<std::mutex> lock(g_mtx);
+  return g_slots[static_cast<size_t>(index)].entry.status;
+}
+
+bool EngineInterfaces::TryGetByHash(uint32_t interface_hash,
+                                    InterfaceEntry &out) noexcept {
+  const int index = SpecIndexByHash(interface_hash);
   if (index < 0)
     return false;
   std::lock_guard<std::mutex> lock(g_mtx);

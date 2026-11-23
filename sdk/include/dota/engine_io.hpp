@@ -532,4 +532,374 @@ inline RayCastResultAbi RayCastWorld(WorldPos origin, Vec3 dir,
 
 } // namespace Trace
 
+// ---------------------------------------------------------------------------
+// Hash-gated engine bridge (zero hardcode).
+//
+// These wrappers only name FNV-1a hashes. Module names, RVAs and vtable slots
+// are resolved inside the host; an unknown hash resolves to a safe empty
+// result, never to a guessed engine call.
+// ---------------------------------------------------------------------------
+
+namespace detail {
+namespace engine_io_abi {
+
+// Argument/return blocks for Interface_CallByHash. Layouts are host-visible
+// through this header so both sides share one definition.
+struct CvarLookupArgs {
+  const char *name;
+  int32_t allow_hidden;
+};
+struct CvarLookupRet {
+  uint16_t handle;
+  uint16_t reserved;
+};
+struct CvarCommandArgs {
+  const char *name;
+  int32_t allow_hidden;
+};
+struct CvarCommandRet {
+  uint32_t handle;
+};
+struct CvarHandleArgs {
+  uint16_t handle;
+  uint16_t reserved;
+};
+struct CvarHandleRet {
+  void *base;
+};
+struct LocalizeLookupArgs {
+  const char *token;
+};
+struct LocalizeLookupRet {
+  const char *text;
+};
+struct LocalizeLanguageRet {
+  const char *code;
+};
+struct InputButtonArgs {
+  int32_t set_index;
+  int32_t button;
+};
+struct InputBoolRet {
+  bool value;
+  uint8_t reserved[3];
+};
+struct InputCursorArgs {
+  void *hwnd;
+};
+struct InputCursorRet {
+  float x;
+  float y;
+};
+struct InputBiasArgs {
+  void *hwnd;
+  float x;
+  float y;
+  float scale_x;
+  float scale_y;
+};
+struct InputBiasRet {
+  void *hwnd;
+  int32_t x;
+  int32_t y;
+  int32_t scale_x;
+  int32_t scale_y;
+};
+struct ParticleFindArgs {
+  const char *name;
+  int32_t allow_missing;
+};
+struct ParticleFindRet {
+  void *collection;
+};
+struct ParticleCreateArgs {
+  const char *name;
+  int32_t a;
+  int32_t b;
+  uint8_t c;
+  int32_t d;
+  int32_t e;
+};
+struct ParticleCreateRet {
+  void *effect;
+};
+
+// FNV-1a method selectors. Values are compile-time; hosts dispatch on them.
+inline constexpr Hash32 kFindConVar = Hash("FindConVar");
+inline constexpr Hash32 kFindCommandBase = Hash("FindCommandBase");
+inline constexpr Hash32 kGetCommandBase = Hash("GetCommandBase");
+inline constexpr Hash32 kLocalizeFindSafe = Hash("FindSafe");
+inline constexpr Hash32 kLocalizeFind = Hash("Find");
+inline constexpr Hash32 kLocalizeLanguage = Hash("GetLanguage");
+inline constexpr Hash32 kRawButtonState = Hash("RawButtonState");
+inline constexpr Hash32 kGetCursorPosition = Hash("GetCursorPosition");
+inline constexpr Hash32 kGetCursorBias = Hash("GetCursorBias");
+inline constexpr Hash32 kSetCursorBias = Hash("SetCursorBias");
+inline constexpr Hash32 kFindParticleSystem = Hash("FindParticleSystem");
+inline constexpr Hash32 kCreateParticleCollection =
+    Hash("CreateParticleCollection");
+inline constexpr Hash32 kQueryInterface = Hash("QueryInterface");
+
+// Interface selectors (FNV-1a of the version string).
+inline constexpr Hash32 kCvar = Hash("VEngineCvar007");
+inline constexpr Hash32 kLocalize = Hash("Localize_001");
+inline constexpr Hash32 kInputSystem = Hash("InputSystemVersion001");
+inline constexpr Hash32 kParticleSystem = Hash("ParticleSystemMgr003");
+inline constexpr Hash32 kResourceSystem = Hash("ResourceSystem013");
+inline constexpr Hash32 kResourceManifestRegistry =
+    Hash("ResourceManifestRegistry001");
+inline constexpr Hash32 kResourceHandleUtils = Hash("ResourceHandleUtils001");
+
+} // namespace engine_io_abi
+} // namespace detail
+
+namespace Engine {
+
+inline uint32_t InterfaceStatus(Hash32 interface_hash) noexcept {
+  return (detail::g_Api && detail::g_Api->Interface_GetStatus)
+             ? detail::g_Api->Interface_GetStatus(interface_hash)
+             : 0u;
+}
+
+inline void *AcquireInterface(Hash32 interface_hash) noexcept {
+  return (detail::g_Api && detail::g_Api->Interface_Acquire)
+             ? detail::g_Api->Interface_Acquire(interface_hash)
+             : nullptr;
+}
+
+inline bool CallByHash(Hash32 interface_hash, Hash32 method_hash,
+                       const void *args_blob, size_t args_size, void *out_ret,
+                       size_t ret_size) noexcept {
+  return (detail::g_Api && detail::g_Api->Interface_CallByHash)
+             ? detail::g_Api->Interface_CallByHash(interface_hash, method_hash,
+                                                  args_blob, args_size,
+                                                  out_ret, ret_size)
+             : false;
+}
+
+inline void *Global(Hash32 global_hash) noexcept {
+  return (detail::g_Api && detail::g_Api->Global_Get)
+             ? detail::g_Api->Global_Get(global_hash)
+             : nullptr;
+}
+
+inline void *Resource(Hash32 resource_hash) noexcept {
+  return (detail::g_Api && detail::g_Api->Resource_Acquire)
+             ? detail::g_Api->Resource_Acquire(resource_hash)
+             : nullptr;
+}
+
+} // namespace Engine
+
+namespace Schema {
+
+inline int32_t ResolveOffsetByHash(Hash32 mod_hash, Hash32 class_hash,
+                                   Hash32 field_hash) noexcept {
+  return (detail::g_Api && detail::g_Api->Schema_ResolveOffsetByHash)
+             ? detail::g_Api->Schema_ResolveOffsetByHash(mod_hash, class_hash,
+                                                        field_hash)
+             : -1;
+}
+
+inline bool GetStatic(Hash32 mod_hash, Hash32 class_hash, Hash32 field_hash,
+                      void *out_bytes, size_t size) noexcept {
+  return (detail::g_Api && detail::g_Api->Schema_GetStatic)
+             ? detail::g_Api->Schema_GetStatic(mod_hash, class_hash, field_hash,
+                                              out_bytes, size)
+             : false;
+}
+
+} // namespace Schema
+
+namespace CvarProbe {
+
+// Interface lookup only: VEngineCvar007 exposes FindCommandBase (slot 11),
+// FindConVar (slot 17) and handle -> record (slot 44). Value get/set is not on
+// the interface and is intentionally absent here.
+inline bool FindConVar(const char *name, bool allow_hidden,
+                       uint16_t &out_handle) noexcept {
+  detail::engine_io_abi::CvarLookupArgs args{name, allow_hidden ? 1 : 0};
+  detail::engine_io_abi::CvarLookupRet ret{};
+  if (!Engine::CallByHash(detail::engine_io_abi::kCvar,
+                          detail::engine_io_abi::kFindConVar, &args,
+                          sizeof(args), &ret, sizeof(ret)))
+    return false;
+  out_handle = ret.handle;
+  return ret.handle != static_cast<uint16_t>(~uint16_t{0});
+}
+
+inline bool FindCommand(const char *name, bool allow_hidden,
+                        uint32_t &out_handle) noexcept {
+  detail::engine_io_abi::CvarCommandArgs args{name, allow_hidden ? 1 : 0};
+  detail::engine_io_abi::CvarCommandRet ret{};
+  if (!Engine::CallByHash(detail::engine_io_abi::kCvar,
+                          detail::engine_io_abi::kFindCommandBase, &args,
+                          sizeof(args), &ret, sizeof(ret)))
+    return false;
+  out_handle = ret.handle;
+  return ret.handle != ~uint32_t{0};
+}
+
+inline void *CommandBase(uint16_t handle) noexcept {
+  detail::engine_io_abi::CvarHandleArgs args{handle, 0};
+  detail::engine_io_abi::CvarHandleRet ret{};
+  if (!Engine::CallByHash(detail::engine_io_abi::kCvar,
+                          detail::engine_io_abi::kGetCommandBase, &args,
+                          sizeof(args), &ret, sizeof(ret)))
+    return nullptr;
+  return ret.base;
+}
+
+} // namespace CvarProbe
+
+// Named Localize, not Localizer: dota::Localizer is an alias of GameLocalizer
+// in umbrella_parity.hpp, and a namespace alias cannot be reopened.
+namespace Localize {
+
+// Returns a token translation. On a miss the engine echoes the input token
+// (FindSafe contract), so this is not an existence test. The pointer is owned
+// by the engine and must not outlive the calling frame.
+inline std::string_view Find(Hash32 token_hash, bool safe = true) noexcept {
+  (void)safe;
+  return (detail::g_Api && detail::g_Api->Localizer_FindToken)
+             ? detail::g_Api->Localizer_FindToken(token_hash)
+             : std::string_view{};
+}
+
+inline std::string_view FindSafe(const char *token) noexcept {
+  detail::engine_io_abi::LocalizeLookupArgs args{token};
+  detail::engine_io_abi::LocalizeLookupRet ret{};
+  if (!Engine::CallByHash(detail::engine_io_abi::kLocalize,
+                          detail::engine_io_abi::kLocalizeFindSafe, &args,
+                          sizeof(args), &ret, sizeof(ret)) || !ret.text)
+    return std::string_view{};
+  return std::string_view(ret.text);
+}
+
+inline std::string_view FindToken(const char *token) noexcept {
+  detail::engine_io_abi::LocalizeLookupArgs args{token};
+  detail::engine_io_abi::LocalizeLookupRet ret{};
+  if (!Engine::CallByHash(detail::engine_io_abi::kLocalize,
+                          detail::engine_io_abi::kLocalizeFind, &args,
+                          sizeof(args), &ret, sizeof(ret)) || !ret.text)
+    return std::string_view{};
+  return std::string_view(ret.text);
+}
+
+inline std::string_view Language() noexcept {
+  detail::engine_io_abi::LocalizeLanguageRet ret{};
+  if (!Engine::CallByHash(detail::engine_io_abi::kLocalize,
+                          detail::engine_io_abi::kLocalizeLanguage, nullptr, 0,
+                          &ret, sizeof(ret)) ||
+      !ret.code)
+    return std::string_view{};
+  return std::string_view(ret.code);
+}
+
+} // namespace Localize
+
+namespace Input {
+
+// Raw 512-bit button-set bit test (InputSystemVersion001 slots 19-22, exposed
+// as an index; set_index 0..3, unknown indices return false).
+inline bool RawButtonState(int32_t set_index, int32_t button) noexcept {
+  detail::engine_io_abi::InputButtonArgs args{set_index, button};
+  detail::engine_io_abi::InputBoolRet ret{};
+  if (!Engine::CallByHash(detail::engine_io_abi::kInputSystem,
+                          detail::engine_io_abi::kRawButtonState, &args,
+                          sizeof(args), &ret, sizeof(ret)))
+    return false;
+  return ret.value;
+}
+
+// GetCursorPosition (slot 47): engine window-bias/scale aware cursor position.
+inline bool CursorPosition(float &out_x, float &out_y,
+                           void *hwnd = nullptr) noexcept {
+  detail::engine_io_abi::InputCursorArgs args{hwnd};
+  detail::engine_io_abi::InputCursorRet ret{};
+  if (!Engine::CallByHash(detail::engine_io_abi::kInputSystem,
+                          detail::engine_io_abi::kGetCursorPosition, &args,
+                          sizeof(args), &ret, sizeof(ret)))
+    return false;
+  out_x = ret.x;
+  out_y = ret.y;
+  return true;
+}
+
+// Reads the current window bias/scale (slot 63).
+inline bool CursorBias(void *&out_hwnd, int32_t &out_x, int32_t &out_y,
+                       int32_t &out_scale_x, int32_t &out_scale_y) noexcept {
+  detail::engine_io_abi::InputBiasRet ret{};
+  if (!Engine::CallByHash(detail::engine_io_abi::kInputSystem,
+                          detail::engine_io_abi::kGetCursorBias, nullptr, 0,
+                          &ret, sizeof(ret)))
+    return false;
+  out_hwnd = ret.hwnd;
+  out_x = ret.x;
+  out_y = ret.y;
+  out_scale_x = ret.scale_x;
+  out_scale_y = ret.scale_y;
+  return true;
+}
+
+// Writes the window bias/scale (slot 64).
+inline bool SetCursorBias(void *hwnd, float x, float y, float scale_x,
+                          float scale_y) noexcept {
+  detail::engine_io_abi::InputBiasArgs args{hwnd, x, y, scale_x, scale_y};
+  return Engine::CallByHash(detail::engine_io_abi::kInputSystem,
+                            detail::engine_io_abi::kSetCursorBias, &args,
+                            sizeof(args), nullptr, 0);
+}
+
+} // namespace Input
+
+// Named ParticleFx, not Particle: dota::Particle is defined in
+// umbrella_parity.hpp, which is included after this header, so reopening it
+// would need types that do not exist yet. The facade returns the engine's
+// particle-effect id (0 on failure); wrap it with dota::CParticle at the call
+// site when a typed handle is wanted.
+namespace ParticleFx {
+
+inline int32_t CreateByHash(Hash32 path_hash, Enum::ParticleAttachment attach,
+                            CEntity owner = {}) noexcept {
+  if (!detail::g_Api || !detail::g_Api->Particle_CreateByHash)
+    return 0;
+  return detail::g_Api->Particle_CreateByHash(path_hash, attach, owner.Id());
+}
+
+[[deprecated("Pass a compile-time Hash32 via CreateByHash")]]
+inline int32_t CreateHashed(std::string_view vpcf,
+                            Enum::ParticleAttachment attach,
+                            CEntity owner = {}) noexcept {
+  return CreateByHash(Hash(vpcf), attach, owner);
+}
+
+// ParticleSystemMgr003 slot 14: name -> collection asset.
+inline bool FindSystem(const char *name, bool allow_missing,
+                       void *&out_collection) noexcept {
+  detail::engine_io_abi::ParticleFindArgs args{name, allow_missing ? 1 : 0};
+  detail::engine_io_abi::ParticleFindRet ret{};
+  if (!Engine::CallByHash(detail::engine_io_abi::kParticleSystem,
+                          detail::engine_io_abi::kFindParticleSystem, &args,
+                          sizeof(args), &ret, sizeof(ret)))
+    return false;
+  out_collection = ret.collection;
+  return true;
+}
+
+// ParticleSystemMgr003 slot 17: one-call create; an unknown name does not
+// fail, the engine substitutes error.vpcf.
+inline bool CreateCollection(const char *name, void *&out_effect) noexcept {
+  detail::engine_io_abi::ParticleCreateArgs args{name, 0, 0, 0, 0, 0};
+  detail::engine_io_abi::ParticleCreateRet ret{};
+  if (!Engine::CallByHash(detail::engine_io_abi::kParticleSystem,
+                          detail::engine_io_abi::kCreateParticleCollection,
+                          &args, sizeof(args), &ret, sizeof(ret)))
+    return false;
+  out_effect = ret.effect;
+  return true;
+}
+
+} // namespace ParticleFx
+
 } // namespace dota

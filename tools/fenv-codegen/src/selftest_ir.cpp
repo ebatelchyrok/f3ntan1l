@@ -95,6 +95,75 @@ void SelfTestIr(TestState &test, const GoldenFixture &fixture) {
                "fenv-ir: schema registries see the attached rows");
   }
 
+  // 17b. Additive IR v2 collections: parse -> adapt -> normalize -> hashes.
+  {
+    using namespace fentanyl::codegen;
+    const fs::path root = golden.parent_path() / "fenv_ir_v2";
+    const PipelineRun run = RunOnce(root, root / "dump", root / "missing-vpk",
+                                    root / "missing-cache");
+    const DumpIR &ir = run.normalized;
+    const auto skip_of = [&ir](const char *key) -> std::int64_t {
+      const auto it = ir.meta.skips.find(key);
+      return it == ir.meta.skips.end() ? 0 : it->second;
+    };
+    const bool slots_ok =
+        ir.slots.size() == 1 &&
+        ir.slots[0].class_name == "C_Foo" &&
+        ir.slots[0].class_hash == Fnv1a32("C_Foo") &&
+        ir.slots[0].name == "GetHealth" &&
+        ir.slots[0].hash == Fnv1a32("GetHealth") &&
+        ir.slots[0].index == 3 &&
+        ir.slots[0].kind == fenv::SlotKind::Virtual;
+    const bool accessors_ok =
+        ir.static_accessors.size() == 1 &&
+        ir.static_accessors[0].field_name == "s_pInstance" &&
+        ir.static_accessors[0].field_hash == Fnv1a32("s_pInstance") &&
+        ir.static_accessors[0].type_name == "C_Foo*";
+    const bool convars_ok =
+        ir.convars.size() == 1 && ir.convars[0].name == "dota_test_cvar" &&
+        ir.convars[0].hash == Fnv1a32("dota_test_cvar") &&
+        ir.convars[0].type_name == "int" &&
+        ir.convars[0].default_value == "1" && ir.convars[0].flags == 8192;
+    const bool events_ok =
+        ir.gameevents_ex.size() == 1 &&
+        ir.gameevents_ex[0].name == "player_death" &&
+        ir.gameevents_ex[0].id == 42 &&
+        ir.gameevents_ex[0].keys.size() == 2 &&
+        ir.gameevents_ex[0].keys[0].first == "userid" &&
+        ir.gameevents_ex[0].keys[0].second == "short" &&
+        ir.gameevents_ex[0].keys[1].first == "victim";
+    const bool resources_ok =
+        ir.resources.size() == 1 &&
+        ir.resources[0].name == "ResourceSystem_001" &&
+        ir.resources[0].obtain == "create-interface" &&
+        ir.resources[0].in_dump;
+    const bool huds_ok = ir.huds.size() == 1 && ir.huds[0].name == "HudRoot" &&
+                         ir.huds[0].kind == "panel" &&
+                         ir.huds[0].base == "Panel" && ir.huds[0].verified;
+    test.Check(run.ok && slots_ok && accessors_ok && convars_ok && events_ok &&
+                   resources_ok && huds_ok &&
+                   SourceOf(ir, "slots") == "dump_json" &&
+                   SourceOf(ir, "convars") == "dump_json" &&
+                   SourceOf(ir, "gameevents_ex") == "dump_json" &&
+                   SourceOf(ir, "resources") == "dump_json" &&
+                   SourceOf(ir, "huds") == "dump_json",
+               "fenv-ir v2: additive collections survive parse/adapt/normalize",
+               "slots=" + std::to_string(ir.slots.size()) +
+                   " accessors=" + std::to_string(ir.static_accessors.size()) +
+                   " convars=" + std::to_string(ir.convars.size()) +
+                   " events=" + std::to_string(ir.gameevents_ex.size()) +
+                   " resources=" + std::to_string(ir.resources.size()) +
+                   " huds=" + std::to_string(ir.huds.size()));
+    test.Check(skip_of("slot_unnamed") == 1 &&
+                   skip_of("convar_unnamed") == 1 &&
+                   skip_of("duplicate_slots") == 1,
+               "fenv-ir v2: unnamed rows are counted and exact duplicates are "
+               "deduped",
+               "slot_unnamed=" + std::to_string(skip_of("slot_unnamed")) +
+                   " convar_unnamed=" + std::to_string(skip_of("convar_unnamed")) +
+                   " duplicate_slots=" + std::to_string(skip_of("duplicate_slots")));
+  }
+
   // 17. fenv DumpIR from the offline PE probe: never a live schema source.
   {
     using namespace fentanyl::codegen;

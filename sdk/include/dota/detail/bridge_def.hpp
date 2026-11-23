@@ -784,4 +784,25 @@
   X(void, Ui_TableNextRow, ())                                                 \
   X(void, Ui_TableNextColumn, ())                                              \
   X(void, Ui_TableSetupColumn,                                                 \
-    (std::string_view label, uint32_t flags, float width))
+    (std::string_view label, uint32_t flags, float width))                      \
+                                                                               \
+  /* Hash-gated schema / interface / global / resource gates.                 \
+     Every address, vtable slot and module fact lives in the host; the SDK     \
+     only names hashes. Interface_CallByHash dispatches through a host-only    \
+     slot map; unresolved method/interface hashes return false. */              \
+  X(int32_t, Schema_ResolveOffsetByHash,                                       \
+    (dota::Hash32 mod_hash, dota::Hash32 class_hash,                           \
+     dota::Hash32 field_hash))                                                 \
+  X(bool, Schema_GetStatic,                                                    \
+    (dota::Hash32 mod_hash, dota::Hash32 class_hash,                           \
+     dota::Hash32 field_hash, void *out_bytes, size_t size))                   \
+  X(void *, Interface_Acquire, (dota::Hash32 interface_hash))                  \
+  X(uint32_t, Interface_GetStatus, (dota::Hash32 interface_hash))              \
+  X(bool, Interface_CallByHash,                                                \
+    (dota::Hash32 interface_hash, dota::Hash32 method_hash,                    \
+     const void *args_blob, size_t args_size, void *out_ret, size_t ret_size)) \
+  X(void *, Global_Get, (dota::Hash32 global_hash))                            \
+  X(void *, Resource_Acquire, (dota::Hash32 resource_hash))                    \
+  X(int32_t, Particle_CreateByHash,                                            \
+    (dota::Hash32 path_hash, dota::Enum::ParticleAttachment attach,            \
+     dota::Handle ent))

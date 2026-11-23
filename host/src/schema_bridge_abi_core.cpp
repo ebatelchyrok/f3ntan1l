@@ -540,4 +540,149 @@ void HotState_Remove(dota::Hash64 key_hash) {
     host::g_HotState.erase(it);
   }
 }
+
+// ==================== Hash-gated engine bridge (fail-closed) ====================
+// Declared in host/include/engine_bridge.hpp, bound via DOTA_SDK_API_TABLE.
+// No new strings, RVAs, or vtable slots: every gate resolves through a live
+// host resolver or returns a safe empty result.
+// ====================
+
+int32_t Schema_ResolveOffsetByHash(dota::Hash32 mod_hash,
+                                   dota::Hash32 class_hash,
+                                   dota::Hash32 field_hash) {
+  if (field_hash == 0u || class_hash == 0u)
+    return -1;
+  // Cache-only: LookupDynamicClassByModAndHashLocked keys entries by
+  // (mod_hash, class_hash) without needing the class name string. A class
+  // never observed through the string path resolves to -1 (fail-closed).
+  std::lock_guard<std::mutex> lock(host::g_DynSchemaMtx);
+  const host::DynamicClassMeta *meta =
+      host::LookupDynamicClassByModAndHashLocked(mod_hash, class_hash, nullptr);
+  if (!meta)
+    return -1;
+  auto fit = meta->fields.find(field_hash);
+  if (fit == meta->fields.end())
+    return -1;
+  return fit->second.offset;
+}
+
+bool Schema_GetStatic(dota::Hash32 mod_hash, dota::Hash32 class_hash,
+                      dota::Hash32 field_hash, void *out_bytes, size_t size) {
+  (void)mod_hash;
+  (void)class_hash;
+  (void)field_hash;
+  (void)out_bytes;
+  (void)size;
+  // Static-field record layout is UNVERIFIED (no dumped SchemaStaticFieldData
+  // contract, no live probe). Fail closed rather than guess a layout.
+  return false;
+}
+
+void *Interface_Acquire(dota::Hash32 interface_hash) {
+  if (interface_hash == 0u)
+    return nullptr;
+  host::engine::InterfaceEntry entry{};
+  if (host::engine::EngineInterfaces::Get().TryGetByHash(interface_hash,
+                                                         entry) &&
+      host::engine::IsResolved(entry.status) && entry.ptr)
+    return entry.ptr;
+  const host::engine::Status st =
+      host::engine::EngineInterfaces::Get().ResolveByHash(interface_hash);
+  if (!host::engine::IsResolved(st))
+    return nullptr;
+  if (!host::engine::EngineInterfaces::Get().TryGetByHash(interface_hash,
+                                                           entry))
+    return nullptr;
+  return host::engine::IsResolved(entry.status) ? entry.ptr : nullptr;
+}
+
+uint32_t Interface_GetStatus(dota::Hash32 interface_hash) {
+  if (interface_hash == 0u)
+    return static_cast<uint32_t>(host::engine::Status::UnknownInterface);
+  return static_cast<uint32_t>(host::engine::EngineInterfaces::Get()
+                                   .GetStatusByHash(interface_hash));
+}
+
+bool Interface_CallByHash(dota::Hash32 interface_hash,
+                          dota::Hash32 method_hash, const void *args_blob,
+                          size_t args_size, void *out_ret, size_t ret_size) {
+  (void)interface_hash;
+  (void)method_hash;
+  (void)args_blob;
+  (void)args_size;
+  (void)out_ret;
+  (void)ret_size;
+  // No verified interface slot table is committed (docs/interfaces_full.md is
+  // absent; IDA notes pin only CreateInterface + SchemaSystem slots 13/2).
+  // Calling an unverified vtable slot would violate zero-hardcode: fail closed.
+  return false;
+}
+
+void *Global_Get(dota::Hash32 global_hash) {
+  (void)global_hash;
+  // No verified global-by-hash registry exists in the host. Fail closed.
+  return nullptr;
+}
+
+void *Resource_Acquire(dota::Hash32 resource_hash) {
+  (void)resource_hash;
+  // Live ResourceSystem013 acquisition is an UNVERIFIED overlay (see
+  // docs/ida_findings.md: resourcesystem interfaces listed, no committed slot
+  // table). Fail closed; offline VPK remains the deterministic source.
+  return nullptr;
+}
+
+int32_t Particle_CreateByHash(dota::Hash32 path_hash,
+                              dota::Enum::ParticleAttachment attach,
+                              dota::Handle ent) {
+  if (path_hash == 0u)
+    return 0;
+  // Prefer the known-name reverse cache so a previously seen path reuses the
+  // string path (records known_name_by_hash + publishes the named event).
+  std::string name;
+  {
+    std::string_view sv = FindInternalName(path_hash);
+    if (!sv.empty())
+      name.assign(sv.data(), sv.size());
+  }
+  if (!name.empty())
+    return Particle_Create(name, attach, ent);
+  // Hash-only allocation: mirror Particle_Create bookkeeping without
+  // inventing a path string. The event carries an empty name + the hash.
+  dota::TrackedParticleAbi tp{};
+  int32_t id = 0;
+  {
+    std::lock_guard<std::recursive_mutex> rlock(host::g_Runtime.mtx);
+    id = host::g_Runtime.next_particle_id++;
+    if (id <= 0) {
+      id = 1;
+      host::g_Runtime.next_particle_id = 2;
+    }
+    tp.index = id;
+    tp.name_hash = path_hash;
+    tp.entity = ent;
+    tp.attach_type = attach;
+    tp.create_time = host::g_Runtime.game_time;
+    tp.active = true;
+    host::g_Runtime.tracked_particles[id] = tp;
+    host::g_Runtime.tracked_particle_order.push_back(id);
+    host::g_Runtime.particle_should_draw[id] = true;
+    while (host::g_Runtime.tracked_particle_order.size() > 256) {
+      int32_t old_id = host::g_Runtime.tracked_particle_order.front();
+      host::g_Runtime.tracked_particle_order.erase(
+          host::g_Runtime.tracked_particle_order.begin());
+      host::g_Runtime.tracked_particles.erase(old_id);
+      host::g_Runtime.particle_should_draw.erase(old_id);
+    }
+  }
+  dota::ParticleCreateEvent ev{};
+  ev.index = id;
+  ev.entity = dota::CEntity(ent);
+  ev.entityForModifiers = dota::CNPC(ent);
+  ev.attachType = attach;
+  ev.hash = path_hash;
+  host::GetEventBus().Publish(dota::Hash64Str("OnParticleCreate"), &ev,
+                              sizeof(ev));
+  return id;
+}
 } // namespace host_impl

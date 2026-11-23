@@ -21,6 +21,7 @@
 // `void *` handles, so the resolver stays unit-testable without a game.
 
 #include "dota/generated/domain_ids.gen.hpp"
+#include "dota/types.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -90,6 +91,15 @@ public:
   // Copies the cached entry. False when the id is not part of the P0 table.
   bool TryGet(dota::InterfaceId id, InterfaceEntry &out) noexcept;
 
+  // --- Hash-gated lookup (plugin-facing ABI) ---
+  // The hash is FNV-1a of the interface version string (e.g. dota::Hash(
+  // "VEngineCvar007")), exactly what a plugin or the generator produces.
+  // ResolveByHash() has the same retry/backoff semantics as Resolve().
+  // Unknown hashes report Status::UnknownInterface and never touch the engine.
+  Status ResolveByHash(uint32_t interface_hash) noexcept;
+  Status GetStatusByHash(uint32_t interface_hash) noexcept;
+  bool TryGetByHash(uint32_t interface_hash, InterfaceEntry &out) noexcept;
+
   // --- P0 spec table (read-only, no allocation) ---
   static size_t SpecCount() noexcept;
   static dota::InterfaceId SpecId(size_t index) noexcept;
@@ -115,3 +125,32 @@ private:
 };
 
 } // namespace host::engine
+
+// ---------------------------------------------------------------------------
+// Host ABI glue declarations.
+//
+// Defined in schema_bridge_abi_core.cpp and bound into CoreApiTable by the
+// X-macro expansion in schema_bridge_events.cpp, which includes this header.
+// They are declared here only because that translation unit needs the
+// prototypes; no resolver state is exposed. Slots and module facts stay inside
+// the host implementation.
+// ---------------------------------------------------------------------------
+namespace host_impl {
+
+int32_t Schema_ResolveOffsetByHash(dota::Hash32 mod_hash,
+                                   dota::Hash32 class_hash,
+                                   dota::Hash32 field_hash);
+bool Schema_GetStatic(dota::Hash32 mod_hash, dota::Hash32 class_hash,
+                      dota::Hash32 field_hash, void *out_bytes, size_t size);
+void *Interface_Acquire(dota::Hash32 interface_hash);
+uint32_t Interface_GetStatus(dota::Hash32 interface_hash);
+bool Interface_CallByHash(dota::Hash32 interface_hash,
+                          dota::Hash32 method_hash, const void *args_blob,
+                          size_t args_size, void *out_ret, size_t ret_size);
+void *Global_Get(dota::Hash32 global_hash);
+void *Resource_Acquire(dota::Hash32 resource_hash);
+int32_t Particle_CreateByHash(dota::Hash32 path_hash,
+                              dota::Enum::ParticleAttachment attach,
+                              dota::Handle ent);
+
+} // namespace host_impl

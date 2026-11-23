@@ -55,6 +55,22 @@ std::vector<CollisionIR> FindCollisions(
   return collisions;
 }
 
+// The dumper's `fenv::ToString(SlotKind)` lives in fenv-schema and is not part
+// of this executable's link set, so the ordering key spells the enumerator
+// locally. The spellings are the dumper's own (`virtual`, `static_accessor`,
+// `unknown`).
+const char *SlotKindName(fenv::SlotKind kind) {
+  switch (kind) {
+  case fenv::SlotKind::Virtual:
+    return "virtual";
+  case fenv::SlotKind::StaticAccessor:
+    return "static_accessor";
+  case fenv::SlotKind::Unknown:
+    break;
+  }
+  return "unknown";
+}
+
 } // namespace
 
 DumpIR Normalize(DumpIR ir, NormalizeReport &report) {
@@ -200,6 +216,41 @@ DumpIR Normalize(DumpIR ir, NormalizeReport &report) {
                     n.polymorphic_count);
   });
 
+  // ---- additive v2 rows ----
+  duplicates = SortAndDedupe(ir.slots, [](const SlotIR &s) {
+    return std::make_tuple(s.module, s.class_hash, s.class_name, s.index,
+                           s.hash, s.name, s.field_hash, s.field, s.type_name,
+                           std::string(SlotKindName(s.kind)));
+  });
+  counts.Bump("duplicate_slots", duplicates);
+
+  duplicates = SortAndDedupe(ir.static_accessors, [](const StaticAccessorIR &a) {
+    return std::tie(a.module, a.class_hash, a.class_name, a.field_hash,
+                    a.field_name, a.type_name, a.index);
+  });
+  counts.Bump("duplicate_static_accessors", duplicates);
+
+  duplicates = SortAndDedupe(ir.convars, [](const ConVarIR &c) {
+    return std::tie(c.module, c.hash, c.name, c.type_name, c.default_value,
+                    c.flags);
+  });
+  counts.Bump("duplicate_convars", duplicates);
+
+  duplicates = SortAndDedupe(ir.gameevents_ex, [](const GameEventExIR &e) {
+    return std::tie(e.hash, e.name, e.id, e.source, e.keys);
+  });
+  counts.Bump("duplicate_gameevents_ex", duplicates);
+
+  duplicates = SortAndDedupe(ir.resources, [](const ResourceIR &r) {
+    return std::tie(r.module, r.hash, r.name, r.obtain, r.evidence, r.in_dump);
+  });
+  counts.Bump("duplicate_resources", duplicates);
+
+  duplicates = SortAndDedupe(ir.huds, [](const HudIR &h) {
+    return std::tie(h.kind, h.module, h.hash, h.name, h.base, h.verified);
+  });
+  counts.Bump("duplicate_huds", duplicates);
+
   // ---- VPK tables ----
   duplicates = SortAndDedupe(ir.vdata, [](const VDataEntryIR &v) {
     return std::tie(v.table, v.name);
@@ -337,6 +388,70 @@ DumpIR Normalize(DumpIR ir, NormalizeReport &report) {
     collisions.insert(collisions.end(), std::make_move_iterator(rows.begin()),
                       std::make_move_iterator(rows.end()));
   }
+  // A slot name is only unique inside its owning class, so the audit groups by
+  // (module, class) and reports the class in the kind.
+  {
+    std::map<std::pair<std::string, std::string>,
+             std::vector<std::pair<std::uint32_t, std::string>>>
+        by_class;
+    for (const SlotIR &slot : ir.slots) {
+      by_class[{slot.module, slot.class_name}].emplace_back(slot.hash,
+                                                            slot.name);
+    }
+    for (const auto &[owner, pairs] : by_class) {
+      std::vector<CollisionIR> rows =
+          FindCollisions("slot:" + owner.second, pairs);
+      collisions.insert(collisions.end(),
+                        std::make_move_iterator(rows.begin()),
+                        std::make_move_iterator(rows.end()));
+    }
+  }
+  {
+    std::vector<std::pair<std::uint32_t, std::string>> pairs;
+    pairs.reserve(ir.convars.size());
+    for (const ConVarIR &convar : ir.convars) {
+      pairs.emplace_back(convar.hash, convar.name);
+    }
+    std::vector<CollisionIR> rows = FindCollisions("convar", pairs);
+    collisions.insert(collisions.end(), std::make_move_iterator(rows.begin()),
+                      std::make_move_iterator(rows.end()));
+  }
+  {
+    std::vector<std::pair<std::uint32_t, std::string>> pairs;
+    pairs.reserve(ir.gameevents_ex.size());
+    for (const GameEventExIR &event : ir.gameevents_ex) {
+      pairs.emplace_back(event.hash, event.name);
+    }
+    std::vector<CollisionIR> rows = FindCollisions("gameevent_ex", pairs);
+    collisions.insert(collisions.end(), std::make_move_iterator(rows.begin()),
+                      std::make_move_iterator(rows.end()));
+  }
+  {
+    std::vector<std::pair<std::uint32_t, std::string>> pairs;
+    pairs.reserve(ir.resources.size());
+    for (const ResourceIR &resource : ir.resources) {
+      pairs.emplace_back(resource.hash, resource.name);
+    }
+    std::vector<CollisionIR> rows = FindCollisions("resource", pairs);
+    collisions.insert(collisions.end(), std::make_move_iterator(rows.begin()),
+                      std::make_move_iterator(rows.end()));
+  }
+  // HUD names are unique per kind (`class`, `panel`, `layout`).
+  {
+    std::map<std::string,
+             std::vector<std::pair<std::uint32_t, std::string>>>
+        by_kind;
+    for (const HudIR &hud : ir.huds) {
+      by_kind[hud.kind].emplace_back(hud.hash, hud.name);
+    }
+    for (const auto &[kind, pairs] : by_kind) {
+      std::vector<CollisionIR> rows =
+          FindCollisions("hud:" + kind, pairs);
+      collisions.insert(collisions.end(),
+                        std::make_move_iterator(rows.begin()),
+                        std::make_move_iterator(rows.end()));
+    }
+  }
   std::stable_sort(collisions.begin(), collisions.end(),
                    [](const CollisionIR &lhs, const CollisionIR &rhs) {
                      return std::tie(lhs.kind, lhs.hash, lhs.names) <
@@ -361,6 +476,12 @@ DumpIR Normalize(DumpIR ir, NormalizeReport &report) {
   normalized.globals = std::move(ir.globals);
   normalized.netprops = std::move(ir.netprops);
   normalized.serializer_netprops = std::move(ir.serializer_netprops);
+  normalized.slots = std::move(ir.slots);
+  normalized.static_accessors = std::move(ir.static_accessors);
+  normalized.convars = std::move(ir.convars);
+  normalized.gameevents_ex = std::move(ir.gameevents_ex);
+  normalized.resources = std::move(ir.resources);
+  normalized.huds = std::move(ir.huds);
   normalized.vdata = std::move(ir.vdata);
   normalized.events = std::move(ir.events);
   normalized.loc = std::move(ir.loc);

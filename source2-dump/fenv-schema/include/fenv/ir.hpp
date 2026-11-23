@@ -24,6 +24,7 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace fenv {
@@ -219,6 +220,102 @@ struct NetpropIR {
 };
 
 // ---------------------------------------------------------------------------
+// Engine slot / static-accessor surface (additive; IR v2 rows in v1 format)
+// ---------------------------------------------------------------------------
+//
+// These collections were added without renaming or reinterpreting any v1 key,
+// so `kIrFormatVersion` stays 1 and consumers that do not know them ignore the
+// keys. A slot row is identity only: module + class + method spelling + the
+// zero-based vtable index. No process address and no absolute vtable RVA is
+// emitted, so a consumer never has to trust a build-specific address.
+//
+// `kind` separates a virtual method slot from a class-level static accessor:
+// a static accessor names the backing static field (`field`), while a virtual
+// slot leaves it empty. `index` is the vtable slot for `Virtual` and the
+// discovery ordinal for `StaticAccessor` (the engine exposes static fields as
+// accessor entries, not vtable methods).
+enum class SlotKind : std::uint8_t {
+  Virtual = 0,        // virtual method in the class vtable
+  StaticAccessor = 1, // class-level static field accessor
+  Unknown = 2,        // discovered but not classified
+};
+
+struct SlotIR {
+  std::string module;     // owning ModuleIR::name
+  std::string class_name; // declaring / owning class
+  std::string name;       // method or accessor spelling
+  std::string field;      // backing static field for StaticAccessor, else ""
+  std::string type;       // accessor return / field type, "" when unknown
+  std::uint32_t index = 0;
+  SlotKind kind = SlotKind::Virtual;
+};
+
+// ---------------------------------------------------------------------------
+// Console variables (additive)
+// ---------------------------------------------------------------------------
+//
+// One row per convar the worker could read through the documented ConVar
+// surface. `default_value` is the engine-reported default spelling; it is
+// never parsed into a typed value here, because the declared type and the
+// actual value do not always agree.
+struct ConVarIR {
+  std::string module;        // module that answered, "" if process-wide
+  std::string name;          // convar name
+  std::string type;          // "string" | "int" | "float" | ...
+  std::string default_value; // engine default spelling
+  std::uint32_t flags = 0;   // engine FCVAR_* bits, 0 if unknown
+};
+
+// ---------------------------------------------------------------------------
+// Extended game events (additive)
+// ---------------------------------------------------------------------------
+//
+// `GameEventsIR` is the VPK `game.gameevents` view already used by codegen;
+// this row carries the engine event id plus the key/type pairs so a consumer
+// can build typed payloads without re-reading the VPK. Key order is meaningful
+// (wire order), so it is preserved.
+struct GameEventKeyIR {
+  std::string name;
+  std::string type;
+};
+
+struct GameEventExIR {
+  std::string name;
+  std::uint32_t id = 0; // engine event id, 0 when unknown
+  std::vector<GameEventKeyIR> keys;
+  std::string source; // "vpk" | "header" | "live", "" when unstated
+};
+
+// ---------------------------------------------------------------------------
+// Resource system identities (additive)
+// ---------------------------------------------------------------------------
+//
+// One row per resource-system interface identity. `obtain` records the
+// documented acquisition path (`create-interface`, `query-interface-only`,
+// `unstated`) and `evidence` the doc/observation label; neither is inferred.
+struct ResourceIR {
+  std::string module;   // module that owns the identity, "" when global
+  std::string name;     // interface / resource identity spelling
+  std::string obtain;   // documented acquisition path
+  std::string evidence; // doc citation or observation label
+  bool in_dump = false; // the live interface list carries the same name
+};
+
+// ---------------------------------------------------------------------------
+// HUD identities (additive)
+// ---------------------------------------------------------------------------
+//
+// HUD is not schema: a row is an identity only (class, panel id or layout
+// path). `kind` uses the stable spellings `class`, `panel`, `layout`.
+struct HudIR {
+  std::string module; // owning module for class rows, "" otherwise
+  std::string name;   // class name, panel id or layout path
+  std::string kind;   // "class" | "panel" | "layout"
+  std::string base;   // panel base class, "" when unstated
+  bool verified = false; // backed by a verified literal
+};
+
+// ---------------------------------------------------------------------------
 // Engine globals (worker read-only observation)
 // ---------------------------------------------------------------------------
 //
@@ -328,6 +425,11 @@ struct DumpIR {
   std::vector<RttiClassIR> rtti_classes;
   std::vector<GlobalIR> globals;
   std::vector<NetpropIR> netprops;
+  std::vector<SlotIR> slots;
+  std::vector<ConVarIR> convars;
+  std::vector<GameEventExIR> gameevents_ex;
+  std::vector<ResourceIR> resources;
+  std::vector<HudIR> huds;
   std::vector<ProbeIR> probes;
   std::vector<WireBlobIR> wire;
 };
@@ -342,6 +444,7 @@ const char *ToString(InterfaceSource source);
 const char *ToString(ClassLayout layout);
 const char *ToString(GlobalKind kind);
 const char *ToString(ProbeStatus status);
+const char *ToString(SlotKind kind);
 
 } // namespace fenv
 

@@ -79,6 +79,18 @@ const char *ToString(ProbeStatus status) {
   return "skip";
 }
 
+const char *ToString(SlotKind kind) {
+  switch (kind) {
+  case SlotKind::Virtual:
+    return "virtual";
+  case SlotKind::StaticAccessor:
+    return "static_accessor";
+  case SlotKind::Unknown:
+    break;
+  }
+  return "unknown";
+}
+
 void Canonicalize(DumpIR &ir) {
   std::sort(
       ir.modules.begin(), ir.modules.end(),
@@ -168,6 +180,45 @@ void Canonicalize(DumpIR &ir) {
                               b.encode_flags, b.priority, b.encoder,
                               b.user_group, b.offset_delta, b.change_callback,
                               b.change_tag, b.group_index, b.polymorphic_count);
+            });
+
+  // Additive v2 collections. Every sort key covers every emitted field, so
+  // permutations of equal identities serialize deterministically.
+  std::sort(ir.slots.begin(), ir.slots.end(),
+            [](const SlotIR &a, const SlotIR &b) {
+              return std::tie(a.module, a.class_name, a.kind, a.index, a.name,
+                              a.field, a.type) <
+                     std::tie(b.module, b.class_name, b.kind, b.index, b.name,
+                              b.field, b.type);
+            });
+
+  std::sort(ir.convars.begin(), ir.convars.end(),
+            [](const ConVarIR &a, const ConVarIR &b) {
+              return std::tie(a.module, a.name, a.type, a.default_value,
+                              a.flags) <
+                     std::tie(b.module, b.name, b.type, b.default_value,
+                              b.flags);
+            });
+
+  // Event key order is wire order; only the event rows are sorted.
+  std::sort(ir.gameevents_ex.begin(), ir.gameevents_ex.end(),
+            [](const GameEventExIR &a, const GameEventExIR &b) {
+              return std::tie(a.name, a.id, a.source) <
+                     std::tie(b.name, b.id, b.source);
+            });
+
+  std::sort(ir.resources.begin(), ir.resources.end(),
+            [](const ResourceIR &a, const ResourceIR &b) {
+              return std::tie(a.module, a.name, a.obtain, a.evidence,
+                              a.in_dump) <
+                     std::tie(b.module, b.name, b.obtain, b.evidence,
+                              b.in_dump);
+            });
+
+  std::sort(ir.huds.begin(), ir.huds.end(),
+            [](const HudIR &a, const HudIR &b) {
+              return std::tie(a.kind, a.module, a.name, a.base, a.verified) <
+                     std::tie(b.kind, b.module, b.name, b.base, b.verified);
             });
 
   std::sort(ir.probes.begin(), ir.probes.end(),
@@ -674,6 +725,102 @@ void WriteNetprop(JsonWriter &w, const NetpropIR &entry) {
   w.EndObject();
 }
 
+void WriteSlot(JsonWriter &w, const SlotIR &entry) {
+  w.BeginObject();
+  w.Key("module");
+  w.Str(entry.module);
+  w.Key("class");
+  w.Str(entry.class_name);
+  w.Key("name");
+  w.Str(entry.name);
+  w.Key("index");
+  w.UInt(entry.index);
+  w.Key("kind");
+  w.Str(ToString(entry.kind));
+  if (!entry.field.empty()) {
+    w.Key("field");
+    w.Str(entry.field);
+  }
+  if (!entry.type.empty()) {
+    w.Key("type");
+    w.Str(entry.type);
+  }
+  w.EndObject();
+}
+
+void WriteConVar(JsonWriter &w, const ConVarIR &entry) {
+  w.BeginObject();
+  w.Key("module");
+  w.Str(entry.module);
+  w.Key("name");
+  w.Str(entry.name);
+  w.Key("type");
+  w.Str(entry.type);
+  w.Key("default_value");
+  w.Str(entry.default_value);
+  w.Key("flags");
+  w.UInt(entry.flags);
+  w.EndObject();
+}
+
+void WriteGameEventEx(JsonWriter &w, const GameEventExIR &entry) {
+  w.BeginObject();
+  w.Key("name");
+  w.Str(entry.name);
+  w.Key("id");
+  w.UInt(entry.id);
+  if (!entry.source.empty()) {
+    w.Key("source");
+    w.Str(entry.source);
+  }
+  if (!entry.keys.empty()) {
+    w.Key("keys");
+    w.BeginArray();
+    for (const GameEventKeyIR &key : entry.keys) {
+      w.BeginObject();
+      w.Key("name");
+      w.Str(key.name);
+      w.Key("type");
+      w.Str(key.type);
+      w.EndObject();
+    }
+    w.EndArray();
+  }
+  w.EndObject();
+}
+
+void WriteResource(JsonWriter &w, const ResourceIR &entry) {
+  w.BeginObject();
+  w.Key("module");
+  w.Str(entry.module);
+  w.Key("name");
+  w.Str(entry.name);
+  w.Key("obtain");
+  w.Str(entry.obtain);
+  w.Key("evidence");
+  w.Str(entry.evidence);
+  w.Key("in_dump");
+  w.Bool(entry.in_dump);
+  w.EndObject();
+}
+
+void WriteHud(JsonWriter &w, const HudIR &entry) {
+  w.BeginObject();
+  w.Key("module");
+  w.Str(entry.module);
+  w.Key("name");
+  w.Str(entry.name);
+  w.Key("kind");
+  w.Str(entry.kind);
+  if (!entry.base.empty()) {
+    w.Key("base");
+    w.Str(entry.base);
+  }
+  w.Key("verified");
+  w.Bool(entry.verified);
+  w.EndObject();
+}
+
 void WriteProbe(JsonWriter &w, const ProbeIR &entry) {
   w.BeginObject();
   w.Key("name");
@@ -779,6 +926,11 @@ std::string Serialize(const DumpIR &input, bool pretty) {
   WriteArray(writer, "rtti_classes", ir.rtti_classes, WriteRttiClass);
   WriteArray(writer, "globals", ir.globals, WriteGlobal);
   WriteArray(writer, "netprops", ir.netprops, WriteNetprop);
+  WriteArray(writer, "slots", ir.slots, WriteSlot);
+  WriteArray(writer, "convars", ir.convars, WriteConVar);
+  WriteArray(writer, "gameevents_ex", ir.gameevents_ex, WriteGameEventEx);
+  WriteArray(writer, "resources", ir.resources, WriteResource);
+  WriteArray(writer, "huds", ir.huds, WriteHud);
   WriteArray(writer, "probes", ir.probes, WriteProbe);
   WriteArray(writer, "wire", ir.wire, WriteWireBlob);
   writer.EndObject();

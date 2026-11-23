@@ -8502,6 +8502,10 @@ constexpr EngineSpecExpectation kEngineSpecExpectations[] = {
      "inputsystem.dll", "InputSystemVersion001"},
     {dota::InterfaceId::engine2_dll_NetworkClientService_001, "engine2.dll",
      "NetworkClientService_001"},
+    {dota::InterfaceId::particles_dll_ParticleSystemMgr003, "particles.dll",
+     "ParticleSystemMgr003"},
+    {dota::InterfaceId::resourcesystem_dll_ResourceSystem013,
+     "resourcesystem.dll", "ResourceSystem013"},
 };
 
 bool EngineStatusIs(const HostBindings &host, int status,

@@ -156,6 +156,81 @@ struct NetPropIR {
   std::uint32_t meta_hash = 0;
 };
 
+// ---------------------------------------------------------------------------
+// Additive v2 rows (dumper `slots`/`convars`/`gameevents_ex`/`resources`/`huds`)
+// ---------------------------------------------------------------------------
+//
+// These rows are additive to the v1 model: no existing field changes meaning,
+// so `kIrVersion` stays 1. A row is identity only (module/class/name/index);
+// no process address, absolute vtable RVA or build-specific offset is stored.
+// Every hash is FNV-1a 32 of the spelling it sits next to, exactly like the
+// other domain ids.
+
+// One vtable slot or class-level static accessor. `kind` is the dumper's
+// `fenv::SlotKind`; `field` names the backing static field for
+// `StaticAccessor` rows and is empty for virtual methods.
+struct SlotIR {
+  std::string module;
+  std::string class_name;
+  std::uint32_t class_hash = 0;
+  std::string name;
+  std::uint32_t hash = 0;
+  std::string field; // backing static field, "" for a virtual method
+  std::uint32_t field_hash = 0;
+  std::string type_name;
+  std::uint32_t index = 0;
+  fenv::SlotKind kind = fenv::SlotKind::Virtual;
+};
+
+// A static-accessor row split out of `slots` (kind == StaticAccessor) so an
+// emitter can consume accessors without filtering virtual methods itself.
+struct StaticAccessorIR {
+  std::string module;
+  std::string class_name;
+  std::uint32_t class_hash = 0;
+  std::string field_name;
+  std::uint32_t field_hash = 0;
+  std::string type_name;
+  std::uint32_t index = 0;
+};
+
+struct ConVarIR {
+  std::string module; // "" for a process-wide convar
+  std::string name;
+  std::uint32_t hash = 0;
+  std::string type_name;
+  std::string default_value; // engine default spelling, never parsed
+  std::uint32_t flags = 0;
+};
+
+// Extended game event: identity plus engine id and key/type rows. Key order is
+// the dump's order (wire order) and is preserved.
+struct GameEventExIR {
+  std::string name;
+  std::uint32_t hash = 0;
+  std::uint32_t id = 0;
+  std::string source; // vpk | header | live, "" when unstated
+  std::vector<std::pair<std::string, std::string>> keys; // (name, type)
+};
+
+struct ResourceIR {
+  std::string module;
+  std::string name;
+  std::uint32_t hash = 0;
+  std::string obtain;   // documented acquisition path
+  std::string evidence; // doc citation or observation label
+  bool in_dump = false;
+};
+
+struct HudIR {
+  std::string module;
+  std::string name;
+  std::uint32_t hash = 0;
+  std::string kind; // class | panel | layout
+  std::string base;
+  bool verified = false;
+};
+
 enum class ModuleBuild : std::uint8_t {
   Client = 0,
   Server = 1,
@@ -240,6 +315,14 @@ struct DumpIR {
   // change callback — and feed `--emit netprops`. The dumper contract stays
   // the single source of truth for the row shape.
   std::vector<fenv::NetpropIR> serializer_netprops;
+  // Additive v2 rows. Each dumper collection is mirrored one-to-one; a row
+  // whose identity string is empty is counted as a skip instead of vanishing.
+  std::vector<SlotIR> slots;
+  std::vector<StaticAccessorIR> static_accessors;
+  std::vector<ConVarIR> convars;
+  std::vector<GameEventExIR> gameevents_ex;
+  std::vector<ResourceIR> resources;
+  std::vector<HudIR> huds;
   std::vector<VDataEntryIR> vdata;
   std::vector<EventIR> events;
   std::vector<LocTokenIR> loc;

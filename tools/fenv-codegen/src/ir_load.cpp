@@ -75,6 +75,12 @@ struct SchemaBundle {
   std::vector<GlobalIR> globals;
   std::vector<NetPropIR> netprops;
   std::vector<fenv::NetpropIR> serializer_netprops;
+  std::vector<SlotIR> slots;
+  std::vector<StaticAccessorIR> static_accessors;
+  std::vector<ConVarIR> convars;
+  std::vector<GameEventExIR> gameevents_ex;
+  std::vector<ResourceIR> resources;
+  std::vector<HudIR> huds;
   MetaIR meta;
   std::string source = "none";
   // Module label -> interface names. Populated only by the fenv DumpIR path.
@@ -909,6 +915,90 @@ bool ParseFenvDump(const Json &doc, fenv::DumpIR &out, std::string &error) {
       out.netprops.push_back(std::move(entry));
     }
   }
+
+  // Additive v2 collections. A document written by an older dumper simply has
+  // no such key; every row defaults to its zero/empty value and nothing else in
+  // the document changes meaning.
+  const Json &slots = Member(doc, "slots");
+  if (slots.is_array()) {
+    for (const Json &raw : slots.get_ref<const Json::array_t &>()) {
+      fenv::SlotIR entry;
+      entry.module = StrOr(Member(raw, "module"), "");
+      entry.class_name = StrOr(Member(raw, "class"), "");
+      entry.name = StrOr(Member(raw, "name"), "");
+      entry.field = StrOr(Member(raw, "field"), "");
+      entry.type = StrOr(Member(raw, "type"), "");
+      entry.index = ToUInt32(IntOr(Member(raw, "index"), 0));
+      const std::string kind = StrOr(Member(raw, "kind"), "unknown");
+      entry.kind = kind == "virtual" ? fenv::SlotKind::Virtual
+                   : kind == "static_accessor"
+                       ? fenv::SlotKind::StaticAccessor
+                       : fenv::SlotKind::Unknown;
+      out.slots.push_back(std::move(entry));
+    }
+  }
+
+  const Json &convars = Member(doc, "convars");
+  if (convars.is_array()) {
+    for (const Json &raw : convars.get_ref<const Json::array_t &>()) {
+      fenv::ConVarIR entry;
+      entry.module = StrOr(Member(raw, "module"), "");
+      entry.name = StrOr(Member(raw, "name"), "");
+      entry.type = StrOr(Member(raw, "type"), "");
+      entry.default_value = StrOr(Member(raw, "default_value"), "");
+      entry.flags = ToUInt32(IntOr(Member(raw, "flags"), 0));
+      out.convars.push_back(std::move(entry));
+    }
+  }
+
+  const Json &gameevents_ex = Member(doc, "gameevents_ex");
+  if (gameevents_ex.is_array()) {
+    for (const Json &raw : gameevents_ex.get_ref<const Json::array_t &>()) {
+      fenv::GameEventExIR entry;
+      entry.name = StrOr(Member(raw, "name"), "");
+      entry.id = ToUInt32(IntOr(Member(raw, "id"), 0));
+      entry.source = StrOr(Member(raw, "source"), "");
+      const Json &keys = Member(raw, "keys");
+      if (keys.is_array()) {
+        for (const Json &key : keys.get_ref<const Json::array_t &>()) {
+          fenv::GameEventKeyIR key_ir;
+          key_ir.name = StrOr(Member(key, "name"), "");
+          key_ir.type = StrOr(Member(key, "type"), "");
+          if (key_ir.name.empty()) {
+            continue;
+          }
+          entry.keys.push_back(std::move(key_ir));
+        }
+      }
+      out.gameevents_ex.push_back(std::move(entry));
+    }
+  }
+
+  const Json &resources = Member(doc, "resources");
+  if (resources.is_array()) {
+    for (const Json &raw : resources.get_ref<const Json::array_t &>()) {
+      fenv::ResourceIR entry;
+      entry.module = StrOr(Member(raw, "module"), "");
+      entry.name = StrOr(Member(raw, "name"), "");
+      entry.obtain = StrOr(Member(raw, "obtain"), "");
+      entry.evidence = StrOr(Member(raw, "evidence"), "");
+      entry.in_dump = Truthy(Member(raw, "in_dump"));
+      out.resources.push_back(std::move(entry));
+    }
+  }
+
+  const Json &huds = Member(doc, "huds");
+  if (huds.is_array()) {
+    for (const Json &raw : huds.get_ref<const Json::array_t &>()) {
+      fenv::HudIR entry;
+      entry.module = StrOr(Member(raw, "module"), "");
+      entry.name = StrOr(Member(raw, "name"), "");
+      entry.kind = StrOr(Member(raw, "kind"), "");
+      entry.base = StrOr(Member(raw, "base"), "");
+      entry.verified = Truthy(Member(raw, "verified"));
+      out.huds.push_back(std::move(entry));
+    }
+  }
   return true;
 }
 
@@ -1109,6 +1199,104 @@ SchemaBundle AdaptFenvDump(const fenv::DumpIR &ir, Skips &skips) {
   // Serializer rows keep the dumper spelling (including any empty `path`);
   // `--emit netprops` derives and validates the canonical `<table>.<name>`.
   bundle.serializer_netprops = ir.netprops;
+
+  // Additive v2 rows: hash the identity spelling and split static accessors
+  // out of the slot stream. An empty identity is counted, never silently
+  // dropped, and a StaticAccessor row without a backing field is still kept
+  // (the field name is discovery data, not the row identity).
+  for (const fenv::SlotIR &raw_slot : ir.slots) {
+    if (raw_slot.name.empty()) {
+      skips.Bump("slot_unnamed");
+      continue;
+    }
+    if (raw_slot.kind == fenv::SlotKind::StaticAccessor) {
+      StaticAccessorIR accessor;
+      accessor.module = raw_slot.module;
+      accessor.class_name = raw_slot.class_name;
+      accessor.class_hash = Fnv1a32(raw_slot.class_name);
+      accessor.field_name =
+          raw_slot.field.empty() ? raw_slot.name : raw_slot.field;
+      accessor.field_hash = Fnv1a32(accessor.field_name);
+      accessor.type_name = raw_slot.type;
+      accessor.index = raw_slot.index;
+      bundle.static_accessors.push_back(std::move(accessor));
+      continue;
+    }
+    SlotIR slot;
+    slot.module = raw_slot.module;
+    slot.class_name = raw_slot.class_name;
+    slot.class_hash = Fnv1a32(raw_slot.class_name);
+    slot.name = raw_slot.name;
+    slot.hash = Fnv1a32(raw_slot.name);
+    slot.field = raw_slot.field;
+    slot.field_hash = Fnv1a32(raw_slot.field);
+    slot.type_name = raw_slot.type;
+    slot.index = raw_slot.index;
+    slot.kind = raw_slot.kind;
+    bundle.slots.push_back(std::move(slot));
+  }
+
+  for (const fenv::ConVarIR &raw_convar : ir.convars) {
+    if (raw_convar.name.empty()) {
+      skips.Bump("convar_unnamed");
+      continue;
+    }
+    ConVarIR convar;
+    convar.module = raw_convar.module;
+    convar.name = raw_convar.name;
+    convar.hash = Fnv1a32(raw_convar.name);
+    convar.type_name = raw_convar.type;
+    convar.default_value = raw_convar.default_value;
+    convar.flags = raw_convar.flags;
+    bundle.convars.push_back(std::move(convar));
+  }
+
+  for (const fenv::GameEventExIR &raw_event : ir.gameevents_ex) {
+    if (raw_event.name.empty()) {
+      skips.Bump("gameevent_ex_unnamed");
+      continue;
+    }
+    GameEventExIR event;
+    event.name = raw_event.name;
+    event.hash = Fnv1a32(raw_event.name);
+    event.id = raw_event.id;
+    event.source = raw_event.source;
+    event.keys.reserve(raw_event.keys.size());
+    for (const fenv::GameEventKeyIR &raw_key : raw_event.keys) {
+      event.keys.emplace_back(raw_key.name, raw_key.type);
+    }
+    bundle.gameevents_ex.push_back(std::move(event));
+  }
+
+  for (const fenv::ResourceIR &raw_resource : ir.resources) {
+    if (raw_resource.name.empty()) {
+      skips.Bump("resource_unnamed");
+      continue;
+    }
+    ResourceIR resource;
+    resource.module = raw_resource.module;
+    resource.name = raw_resource.name;
+    resource.hash = Fnv1a32(raw_resource.name);
+    resource.obtain = raw_resource.obtain;
+    resource.evidence = raw_resource.evidence;
+    resource.in_dump = raw_resource.in_dump;
+    bundle.resources.push_back(std::move(resource));
+  }
+
+  for (const fenv::HudIR &raw_hud : ir.huds) {
+    if (raw_hud.name.empty()) {
+      skips.Bump("hud_unnamed");
+      continue;
+    }
+    HudIR hud;
+    hud.module = raw_hud.module;
+    hud.name = raw_hud.name;
+    hud.hash = Fnv1a32(raw_hud.name);
+    hud.kind = raw_hud.kind;
+    hud.base = raw_hud.base;
+    hud.verified = raw_hud.verified;
+    bundle.huds.push_back(std::move(hud));
+  }
 
   bundle.meta.total_classes = static_cast<std::uint32_t>(bundle.classes.size());
   bundle.meta.total_enums = static_cast<std::uint32_t>(bundle.enums.size());
@@ -2895,6 +3083,23 @@ DumpIR LoadIr(const LoadOptions &options, DiagSink &diag) {
   meta.sources["vdata"] = vpk_source;
   meta.sources["events"] = events_source;
   meta.sources["loc"] = loc_source;
+  // Only announce an additive source when it actually contributed rows, so a
+  // v1 dump keeps its existing manifest bytes.
+  if (!bundle->slots.empty() || !bundle->static_accessors.empty()) {
+    meta.sources["slots"] = "dump_json";
+  }
+  if (!bundle->convars.empty()) {
+    meta.sources["convars"] = "dump_json";
+  }
+  if (!bundle->gameevents_ex.empty()) {
+    meta.sources["gameevents_ex"] = "dump_json";
+  }
+  if (!bundle->resources.empty()) {
+    meta.sources["resources"] = "dump_json";
+  }
+  if (!bundle->huds.empty()) {
+    meta.sources["huds"] = "dump_json";
+  }
   meta.skips = skips.counts;
 
   DumpIR ir;
@@ -2906,6 +3111,12 @@ DumpIR LoadIr(const LoadOptions &options, DiagSink &diag) {
   ir.globals = std::move(bundle->globals);
   ir.netprops = std::move(bundle->netprops);
   ir.serializer_netprops = std::move(bundle->serializer_netprops);
+  ir.slots = std::move(bundle->slots);
+  ir.static_accessors = std::move(bundle->static_accessors);
+  ir.convars = std::move(bundle->convars);
+  ir.gameevents_ex = std::move(bundle->gameevents_ex);
+  ir.resources = std::move(bundle->resources);
+  ir.huds = std::move(bundle->huds);
   ir.vdata = std::move(vdata);
   ir.events = std::move(events);
   ir.loc = std::move(loc);
