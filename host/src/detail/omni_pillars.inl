@@ -278,9 +278,55 @@ dota::Vec3 Spatial_FindSafestPointInDisc(dota::Vec3 center, float radius) {
     return best;
 }
 
-void Net_SendPacket(uint32_t /*msg_id*/, const void* /*payload*/, size_t /*size*/, bool /*reliable*/) {}
+// Mock-backend loopback: run registered interceptors (priority order) over a
+// caller-owned buffer. An interceptor absorbs the packet by returning
+// dota::net::PacketAction::Drop == 2 (Pass == 0, Mutated == 1). Snapshot
+// under g_Omni.mtx, invoke with no locks held: callbacks may re-enter
+// Net_UninterceptPacket / NoteLiveDrop (both take g_Omni.mtx).
+void DispatchMockNetInterceptors(bool is_recv, uint32_t msg_id, void* payload, size_t size) {
+    struct Snap { uint8_t (*cb)(void*, void*, size_t); void* ctx; };
+    Snap buf[32]{};
+    size_t n = 0;
+    {
+        std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+        for (const auto& e : host::g_Omni.net_interceptors) {
+            if (e.is_recv != is_recv || e.msg_id != msg_id || !e.cb) continue;
+            if (n >= 32) break;
+            buf[n++] = {e.cb, e.ctx};
+        }
+    }
+    for (size_t i = 0; i < n; ++i) {
+        if (buf[i].cb(buf[i].ctx, payload, size) == 2u) return; // Drop: absorbed
+    }
+}
 
-void Net_SpoofRecvPacket(uint32_t /*msg_id*/, const void* /*payload*/, size_t /*size*/) {}
+void Net_SendPacket(uint32_t msg_id, const void* payload, size_t size, bool reliable) {
+    (void)reliable;
+    if (host::g_Mock.enabled) {
+        // MockWorld loopback: interceptors observe/mutate the send; there is
+        // no engine netchan to touch, so no live-drop is counted here.
+        DispatchMockNetInterceptors(false, msg_id, const_cast<void*>(payload), size);
+        return;
+    }
+    (void)msg_id; (void)payload; (void)size;
+    // Live EMsg send contract UNVERIFIED (no committed netchan/send slot).
+    // Fail closed: count + diagnose instead of silently dropping.
+    NoteLiveDrop(host::g_Omni.drop_net_send, "Net_SendPacket",
+                 static_cast<uint32_t>(dota::Hash("Net_SendPacket")));
+}
+
+void Net_SpoofRecvPacket(uint32_t msg_id, const void* payload, size_t size) {
+    if (host::g_Mock.enabled) {
+        // MockWorld loopback: feed the fake server packet through recv
+        // interceptors (see DispatchMockNetInterceptors).
+        DispatchMockNetInterceptors(true, msg_id, const_cast<void*>(payload), size);
+        return;
+    }
+    (void)msg_id; (void)payload; (void)size;
+    // Live recv-spoof contract UNVERIFIED. Fail closed (see Net_SendPacket).
+    NoteLiveDrop(host::g_Omni.drop_net_spoof, "Net_SpoofRecvPacket",
+                 static_cast<uint32_t>(dota::Hash("Net_SpoofRecvPacket")));
+}
 
 uint64_t Net_InterceptPacket(bool is_recv, uint32_t msg_id, uint8_t (*cb)(void* ctx, void* payload, size_t size),
                              void* ctx, int32_t priority) {
@@ -331,8 +377,21 @@ bool Net_GetChannelStats(dota::NetChannelStatsAbi* out_stats) {
     return true;
 }
 
-bool Net_RequestGC(uint32_t /*emsg_id*/, const void* /*req*/, size_t /*req_size*/, void* /*resp*/, size_t* resp_size) {
+bool Net_RequestGC(uint32_t emsg_id, const void* req, size_t req_size, void* resp, size_t* resp_size) {
     if (resp_size) *resp_size = 0;
+    if (host::g_Mock.enabled) {
+        // MockWorld: let recv interceptors observe the GC attempt; no mock
+        // GC corpus exists, so the round-trip still reports failure without
+        // counting a live-drop.
+        if (resp) DispatchMockNetInterceptors(true, emsg_id, resp, 0);
+        (void)req; (void)req_size;
+        return false;
+    }
+    (void)emsg_id; (void)req; (void)req_size; (void)resp;
+    // Live GC round-trip contract UNVERIFIED (no committed EGCMsg slot
+    // table). Fail closed: count + diagnose instead of silently dropping.
+    NoteLiveDrop(host::g_Omni.drop_gc, "Net_RequestGC",
+                 static_cast<uint32_t>(dota::Hash("Net_RequestGC")));
     return false;
 }
 

@@ -44,6 +44,13 @@ void MockReset() {
   g_Mock.item_stock.clear();
   g_Mock.input = {};
   g_Mock.camera = {};
+  {
+    // Keep the mock UserCmd cursor coherent with the reset (MockReset holds
+    // g_Mock.mtx + g_Runtime.mtx here; g_Omni.mtx nests inside, same order
+    // as the roshan block below).
+    std::lock_guard<std::mutex> olock(g_Omni.mtx);
+    g_Omni.current_cmd = {};
+  }
   g_Mock.cvar_floats.clear();
   g_Mock.cvar_ints.clear();
   g_Mock.cvar_strings.clear();
@@ -550,6 +557,12 @@ void MockSetInput(dota::Vec2 screen_pos, dota::Vec3 world_pos,
   g_Mock.input.cursor_screen = screen_pos;
   g_Mock.input.cursor_world = world_pos;
   g_Mock.input.under_cursor = {under_cursor_raw};
+  {
+    // Keep the mock UserCmd cursor coherent with mock input (lock order
+    // g_Mock.mtx -> g_Omni.mtx matches MockReset).
+    std::lock_guard<std::mutex> olock(g_Omni.mtx);
+    g_Omni.current_cmd.cursor_world_pos = world_pos;
+  }
   if (down_vk == 0u) {
     g_Mock.input.keys_down.clear();
   } else {

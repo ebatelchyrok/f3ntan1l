@@ -196,10 +196,24 @@ void Order_Submit(const dota::OrderEvent &order, int32_t /*priority*/,
   if (host::g_Mock.enabled) {
     std::lock_guard<std::mutex> mlock(host::g_Mock.mtx);
     host::g_Mock.recorded_orders.push_back(eff);
+  } else {
+    // Live injection contract UNVERIFIED (PrepareUnitOrders pattern has no
+    // committed slot; docs/ida_contracts/orders_projectiles_plan.md is
+    // [BLOCKED: UNVERIFIED_CONTRACT]). Fail closed with loud accounting
+    // instead of a silent no-op; the mock record path above is unchanged.
+    NoteLiveDrop(host::g_Omni.drop_order_live, "Order_Submit",
+                 static_cast<uint32_t>(dota::Hash("Order_Submit")), eff.issuer,
+                 eff.target_pos);
   }
 }
 
-void Order_SetHumanizerMode(dota::HumanizerMode /*mode*/) {}
+void Order_SetHumanizerMode(dota::HumanizerMode mode) {
+  // Retained (not yet enforced): the live PrepareUnitOrders injection slot
+  // is UNVERIFIED, so no gating reads this yet; keeping the last request
+  // beats a silent discard and is observable via debugger/tests.
+  std::lock_guard<std::recursive_mutex> rlock(host::g_Runtime.mtx);
+  host::g_Runtime.humanizer_mode = mode;
+}
 
 dota::SpatialAoEResult
 Spatial_BestCircleAoE(dota::Vec3 origin, float cast_range, float radius,
