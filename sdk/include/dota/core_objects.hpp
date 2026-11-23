@@ -385,9 +385,17 @@ public:
   // no Schema_ReadField backing. This maps a caller-supplied match-vote
   // payload integer onto the generated DOTAMatchVote domain enum;
   // unknown values collapse to INVALID.
+  // NOTE: intentionally self-contained (mirrors dota::GameRules::DecodeMatchVote
+  // in query.hpp) so this header stays standalone and never depends on
+  // include order via the umbrella header.
   [[nodiscard]] static schema_enum::server::DOTAMatchVote
   DecodeMatchVote(int32_t raw_vote) noexcept {
-    return ::dota::GameRules::DecodeMatchVote(raw_vote);
+    using Vote = schema_enum::server::DOTAMatchVote;
+    if (raw_vote == static_cast<int32_t>(Vote::DOTAMatchVote_POSITIVE))
+      return Vote::DOTAMatchVote_POSITIVE;
+    if (raw_vote == static_cast<int32_t>(Vote::DOTAMatchVote_NEGATIVE))
+      return Vote::DOTAMatchVote_NEGATIVE;
+    return Vote::DOTAMatchVote_INVALID;
   }
 };
 
