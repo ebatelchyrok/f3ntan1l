@@ -1235,14 +1235,30 @@ void Chat_Say(std::string_view channel, std::string_view text) {
     line.append(text);
     Log_Write(1, line);
     host::FeedPushChat(dota::Hash(channel), {}, text);
+    // Local feed stays ungated (observer/test compat); the live engine chat
+    // send is UNVERIFIED, so count it as a live-drop outside mock runs.
+    if (!host::g_Mock.enabled) {
+        NoteLiveDrop(host::g_Omni.drop_chat_say, "Chat_Say",
+                     static_cast<uint32_t>(dota::Hash("Chat_Say")));
+    }
 }
 
 void Chat_Roll(int32_t min_val, int32_t max_val) {
     char buf[64]{};
     std::snprintf(buf, sizeof(buf), "/roll %d %d", min_val, max_val);
     Log_Write(1, buf);
+    // /roll needs a live engine chat send (UNVERIFIED): fail closed + count.
+    if (!host::g_Mock.enabled) {
+        NoteLiveDrop(host::g_Omni.drop_chat_say, "Chat_Roll",
+                     static_cast<uint32_t>(dota::Hash("Chat_Roll")));
+    }
 }
 
 void Chat_Flip() {
     Log_Write(1, "/flip");
+    // /flip needs a live engine chat send (UNVERIFIED): fail closed + count.
+    if (!host::g_Mock.enabled) {
+        NoteLiveDrop(host::g_Omni.drop_chat_say, "Chat_Flip",
+                     static_cast<uint32_t>(dota::Hash("Chat_Flip")));
+    }
 }

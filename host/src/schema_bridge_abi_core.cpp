@@ -614,13 +614,18 @@ bool Interface_CallByHash(dota::Hash32 interface_hash,
   (void)ret_size;
   // No verified interface slot table is committed (docs/interfaces_full.md is
   // absent; IDA notes pin only CreateInterface + SchemaSystem slots 13/2).
-  // Calling an unverified vtable slot would violate zero-hardcode: fail closed.
+  // Calling an unverified vtable slot would violate zero-hardcode: fail closed
+  // with loud accounting instead of a silent false.
+  NoteLiveDrop(host::g_Omni.drop_callbyhash, "Interface_CallByHash",
+               static_cast<uint32_t>(dota::Hash("Interface_CallByHash")));
   return false;
 }
 
 void *Global_Get(dota::Hash32 global_hash) {
   (void)global_hash;
   // No verified global-by-hash registry exists in the host. Fail closed.
+  NoteLiveDrop(host::g_Omni.drop_global, "Global_Get",
+               static_cast<uint32_t>(dota::Hash("Global_Get")));
   return nullptr;
 }
 
@@ -629,6 +634,8 @@ void *Resource_Acquire(dota::Hash32 resource_hash) {
   // Live ResourceSystem013 acquisition is an UNVERIFIED overlay (see
   // docs/ida_findings.md: resourcesystem interfaces listed, no committed slot
   // table). Fail closed; offline VPK remains the deterministic source.
+  NoteLiveDrop(host::g_Omni.drop_resource, "Resource_Acquire",
+               static_cast<uint32_t>(dota::Hash("Resource_Acquire")));
   return nullptr;
 }
 

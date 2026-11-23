@@ -327,11 +327,22 @@ size_t Panorama_GetText(uint64_t panel, char *out, size_t out_len) {
 }
 
 void Panorama_SetText(uint64_t panel, std::string_view text) {
-  std::lock_guard<std::mutex> lock(host::g_PanelMtx);
-  auto it = host::g_Panels.find(panel);
-  if (it == host::g_Panels.end())
-    return;
-  it->second.text.assign(text.data(), text.size());
+  bool found = false;
+  {
+    std::lock_guard<std::mutex> lock(host::g_PanelMtx);
+    auto it = host::g_Panels.find(panel);
+    if (it != host::g_Panels.end()) {
+      it->second.text.assign(text.data(), text.size());
+      found = true;
+    }
+  }
+  // Unknown-panel write was a silent no-op; count it as a live-drop so a
+  // mis-targeted Panorama write is observable (lock released before
+  // NoteLiveDrop: it takes g_Omni/g_Ind locks internally).
+  if (!found) {
+    NoteLiveDrop(host::g_Omni.drop_panorama_live, "Panorama_SetText",
+                 static_cast<uint32_t>(dota::Hash("Panorama_SetText")));
+  }
 }
 
 uint64_t Menu_CreateText(uint64_t group_id, std::string_view name,

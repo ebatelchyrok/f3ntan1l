@@ -94,7 +94,20 @@ bool Engine_IsInGame() {
          host::g_Runtime.local_hero.IsValid();
 }
 
-void Engine_ExecuteCommand(std::string_view /*cmd*/) {}
+void Engine_ExecuteCommand(std::string_view /*cmd*/) {
+  // Gated + fail-closed: console execution needs the Elevated tier (same
+  // trust root as ConVar writes via Permission_SetTier), and the live
+  // ICvar/exec contract is UNVERIFIED, so even an allowed call cannot
+  // execute. Both paths diagnose loudly instead of silently dropping.
+  constexpr uint8_t kElevated =
+      static_cast<uint8_t>(dota::Enum::PermissionTier::Elevated);
+  if (Permission_GetTier() < kElevated) {
+    OutputDebugStringA("[Fentanyl] Engine_ExecuteCommand denied: tier < "
+                       "Elevated (fail-closed)\n");
+  }
+  NoteLiveDrop(host::g_Omni.drop_exec, "Engine_ExecuteCommand",
+               static_cast<uint32_t>(dota::Hash("Engine_ExecuteCommand")));
+}
 
 float GameRules_GetGameTime() { return host::g_Runtime.game_time; }
 

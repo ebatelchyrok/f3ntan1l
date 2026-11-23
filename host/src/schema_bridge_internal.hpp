@@ -247,6 +247,7 @@ struct RuntimeState {
   std::unordered_map<dota::Hash32, std::string> known_name_by_hash;
   int32_t orders_this_tick = 0;
   uint32_t orders_tick_id = 0;
+  dota::HumanizerMode humanizer_mode = dota::HumanizerMode::StrictLegit;
 };
 
 // moved verbatim: schema_bridge.cpp:509-557
@@ -415,6 +416,20 @@ struct OmniRuntimeState {
   std::vector<dota::TeleportInfoAbi> active_tps;
   std::vector<dota::CampInfoAbi> neutral_camps;
   dota::CUserCmd current_cmd{};
+  // P0 live-write fail-closed accounting (host-internal only, never ABI).
+  // Every MANIPULATION stub that cannot touch the engine increments its
+  // drop counter and emits an OutputDebugStringA + flight-recorder entry
+  // so a silent no-op is impossible. Counters are protected by mtx.
+  uint64_t drop_order_live = 0;
+  uint64_t drop_net_send = 0;
+  uint64_t drop_net_spoof = 0;
+  uint64_t drop_gc = 0;
+  uint64_t drop_callbyhash = 0;
+  uint64_t drop_global = 0;
+  uint64_t drop_resource = 0;
+  uint64_t drop_exec = 0;
+  uint64_t drop_chat_say = 0;
+  uint64_t drop_panorama_live = 0;
   bool inspector_open = false;
   uint64_t zone_depth = 0;
   std::unordered_map<uint64_t, std::pair<std::string, uint64_t>> active_zones;
@@ -1351,6 +1366,48 @@ inline void NoteWorkerThreadMutation(const char *op) noexcept {
   rec.game_time = host::g_Runtime.game_time;
   rec.category = 3; // Anomaly
   rec.tag_hash = 0xBADC0DE1u;
+  std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+  host::RecordInternalLocked(rec);
+}
+
+// P0 live-write fail-closed accounting: every MANIPULATION stub that cannot
+// touch the engine calls this instead of silently dropping. Increments the
+// per-op g_Omni counter (host-internal, never ABI), emits OutputDebugStringA
+// (throttled for per-tick callers) + a category-3 flight-recorder entry so a
+// silent no-op is impossible. Callers must NOT hold g_Omni.mtx (it is taken
+// here); g_Ind.mtx is taken for RecordInternalLocked. Reads tick/game_time
+// under g_Runtime.mtx.
+inline void NoteLiveDrop(uint64_t &counter, const char *op,
+                         uint32_t tag_hash, dota::Handle actor = {},
+                         dota::Vec3 pos = {}) noexcept {
+  uint64_t n = 0;
+  {
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    n = ++counter;
+  }
+  uint32_t tick = 0;
+  float gt = 0.0f;
+  {
+    std::lock_guard<std::recursive_mutex> rlock(host::g_Runtime.mtx);
+    tick = host::g_Runtime.tick_count;
+    gt = host::g_Runtime.game_time;
+  }
+  if (n <= 8 || ((n & 255u) == 1u)) {
+    char msg[192]{};
+    std::snprintf(
+        msg, sizeof(msg),
+        "[Fentanyl] LIVE-DROP %s #%llu tag=0x%08X (engine contract "
+        "unverified, fail-closed)\n",
+        op ? op : "?", static_cast<unsigned long long>(n), tag_hash);
+    OutputDebugStringA(msg);
+  }
+  dota::FlightRecordEntry rec{};
+  rec.tick = tick;
+  rec.game_time = gt;
+  rec.category = 3; // Anomaly / live-drop
+  rec.tag_hash = tag_hash;
+  rec.actor = actor;
+  rec.pos = pos;
   std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
   host::RecordInternalLocked(rec);
 }
