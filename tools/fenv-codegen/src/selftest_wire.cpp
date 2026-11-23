@@ -88,12 +88,36 @@ void SelfTestWireIds(TestState &test, const Cli &cli) {
     const std::string clc = WireEncoder::Enum(
         "CLC_Messages", {{"clc_TestLow", 20}, {"clc_TestHigh", 37}});
     const std::string net = WireEncoder::Enum(
-        "NET_Messages", {{"net_TestZero", 0}, {"net_TestFour", 4}});
+        "NET_Messages", {{"net_TestZero", 0}, {"net_TestHigh", 15}});
+    const std::string bidir = WireEncoder::Enum(
+        "Bidirectional_Messages",
+        {{"bi_TestLow", 16}, {"bi_TestHigh", 19}});
+    const std::string dota_cm = WireEncoder::Enum(
+        "EDotaClientMessages",
+        {{"DOTA_CM_TestLow", 301}, {"DOTA_CM_TestHigh", 835}});
+    const std::string base_client = WireEncoder::Enum(
+        "EBaseClientMessages",
+        {{"CM_TestLow", 280}, {"CM_TestHigh", 300}});
+    const std::string client_ui = WireEncoder::Enum(
+        "EClientUIEvent",
+        {{"EClientUIEvent_TestLow", 0}, {"EClientUIEvent_TestHigh", 2}});
+    const std::string dota_um = WireEncoder::Enum(
+        "EDotaUserMessages",
+        {{"DOTA_UM_TestLow", 464}, {"DOTA_UM_TestHigh", 638}});
+    const std::string dota_gc = WireEncoder::Enum(
+        "EDOTAGCMsg",
+        {{"k_EMsg_TestLow", 7000}, {"k_EMsg_TestHigh", 9130}});
+    const std::string svc_lowfreq = WireEncoder::Enum(
+        "SVC_Messages_LowFrequency", {{"svc_TestLowFreq", 600}});
     const std::string other =
         WireEncoder::Enum("Other_Messages", {{"other_Foo", 1}});
     WireBlob blob;
     blob.source = "synthetic-netmessages.bin";
-    blob.bytes = WireEncoder::File("netmessages.proto", {svc, clc, net, other});
+    blob.bytes = WireEncoder::File("netmessages.proto", {svc, clc, net, bidir,
+                                                           dota_cm, base_client,
+                                                           client_ui, dota_um,
+                                                           dota_gc, svc_lowfreq,
+                                                           other});
 
     WireIdTables tables;
     std::string build_error;
@@ -108,9 +132,14 @@ void SelfTestWireIds(TestState &test, const Cli &cli) {
       return it == tables.skips.end() ? 0 : it->second;
     };
     test.Check(
-        count_of("wire_id_rows") == 7 && count_of("wire_id_domains") == 3 &&
+        count_of("wire_id_rows") == 20 && count_of("wire_id_domains") == 10 &&
             count_of("wire_id_clc") == 2 && count_of("wire_id_net") == 2 &&
-            count_of("wire_id_svc") == 3 &&
+            count_of("wire_id_svc") == 3 && count_of("wire_id_bidir") == 2 &&
+            count_of("wire_id_dota_cm") == 2 &&
+            count_of("wire_id_base_client") == 2 &&
+            count_of("wire_id_client_ui") == 2 &&
+            count_of("wire_id_dota_um") == 2 && count_of("wire_id_dota_gc") == 2 &&
+            count_of("wire_id_svc_lowfreq") == 1 &&
             skip_of("wire_id_domain_skipped") == 1,
         "wire-ids: synthetic counts and unknown-enum skip",
         "rows=" + std::to_string(count_of("wire_id_rows")) +
@@ -143,7 +172,25 @@ void SelfTestWireIds(TestState &test, const Cli &cli) {
                "wire-ids: lookup by name returns the parsed id",
                high == nullptr ? std::string("missing")
                                : std::to_string(high->id));
-    test.Check(FindWireId(tables, net_hash, 5) == nullptr &&
+    const std::uint32_t dota_gc_hash = Fnv1a32(std::string_view{"EDOTAGCMsg"});
+    const WireIdRow *gc_high =
+        FindWireId(tables, dota_gc_hash, 9130);
+    test.Check(gc_high != nullptr && gc_high->name == "k_EMsg_TestHigh",
+               "wire-ids: DotaGC high-end lookup",
+               gc_high == nullptr ? std::string("missing") : gc_high->name);
+    const std::uint32_t bidir_hash =
+        Fnv1a32(std::string_view{"Bidirectional_Messages"});
+    const WireIdRow *bi_high = FindWireIdByName(
+        tables, bidir_hash, Fnv1a32(std::string_view{"bi_TestHigh"}));
+    test.Check(bi_high != nullptr && bi_high->id == 19,
+               "wire-ids: Bidirectional lookup by name returns the parsed id",
+               bi_high == nullptr ? std::string("missing")
+                                   : std::to_string(bi_high->id));
+    // NET 5 is a real message (net_StringCmd); 2 is an unused number inside
+    // the 0-15 range, 16 is above it. Both return null from the synthetic
+    // tables, which only carry 0 and 15.
+    test.Check(FindWireId(tables, net_hash, 16) == nullptr &&
+                   FindWireId(tables, net_hash, 5) == nullptr &&
                    FindWireId(tables, 0xDEADBEEFu, 40) == nullptr &&
                    FindWireIdByName(tables, svc_hash, 0xDEADBEEFu) == nullptr,
                "wire-ids: missing keys return null");
@@ -228,9 +275,9 @@ void SelfTestWireIds(TestState &test, const Cli &cli) {
       const auto doubled_rows = doubled.counts.find("wire_id_rows");
       const auto doubled_dups = doubled.counts.find("wire_id_duplicate_rows");
       test.Check(built && doubled_rows != doubled.counts.end() &&
-                     doubled_rows->second == 7 &&
+                     doubled_rows->second == 20 &&
                      doubled_dups != doubled.counts.end() &&
-                     doubled_dups->second == 7,
+                     doubled_dups->second == 20,
                  "wire-ids: duplicate blobs collapse with a count", error);
     }
 
@@ -252,8 +299,8 @@ void SelfTestWireIds(TestState &test, const Cli &cli) {
     test.Check(
         rendered && has("namespace dota::wire {") &&
             has("inline constexpr std::uint32_t kWireIdRegistryVersion = "
-                "1u;") &&
-            has("inline constexpr std::size_t kWireMsgSpecCount = 7u;") &&
+                "2u;") &&
+            has("inline constexpr std::size_t kWireMsgSpecCount = 20u;") &&
             has("struct WireMsgSpec {") &&
             has("constexpr const WireMsgSpec* FindWireId(") &&
             has("constexpr const WireMsgSpec* FindWireIdByName(") &&
