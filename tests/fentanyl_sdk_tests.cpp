@@ -8705,6 +8705,42 @@ bool RunSuite34(const HostBindings &host) {
   return true;
 }
 
+namespace {
+
+struct Suite35NetTap {
+  int send_seen = 0;
+  int recv_seen = 0;
+  int send_absorbed = 0;
+  uint32_t last_send_id = 0;
+  uint32_t last_recv_id = 0;
+  bool absorb_next = false;
+};
+
+uint8_t Suite35SendTap(void *ctx, void *payload, size_t size) {
+  auto *t = static_cast<Suite35NetTap *>(ctx);
+  if (!payload || size == 0)
+    return static_cast<uint8_t>(net::PacketAction::Pass);
+  t->send_seen++;
+  t->last_send_id = *static_cast<const uint32_t *>(payload);
+  if (t->absorb_next) {
+    t->absorb_next = false;
+    t->send_absorbed++;
+    return static_cast<uint8_t>(net::PacketAction::Drop);
+  }
+  return static_cast<uint8_t>(net::PacketAction::Pass);
+}
+
+uint8_t Suite35RecvTap(void *ctx, void *payload, size_t size) {
+  auto *t = static_cast<Suite35NetTap *>(ctx);
+  if (!payload || size == 0)
+    return static_cast<uint8_t>(net::PacketAction::Pass);
+  t->recv_seen++;
+  t->last_recv_id = *static_cast<const uint32_t *>(payload);
+  return static_cast<uint8_t>(net::PacketAction::Pass);
+}
+
+} // namespace
+
 // ==================== SUITE 35: Player identity + net channel stats =========
 bool RunSuite35(const HostBindings &host,
                 const dota::detail::CoreApiTable *api) {
@@ -8844,6 +8880,81 @@ bool RunSuite35(const HostBindings &host,
     const NetChannelStatsAbi timed = Net::GetChannelStats();
     CHECK(timed.valid);
     CHECK_NEAR(timed.time_connected_s, 120.0f, 0.001f);
+  }
+
+  // Pillar 3 loopback: interceptors observe mock send/recv, Drop absorbs,
+  // Unintercept detaches, GC round-trip reports failure without engine,
+  // structured orders fan out into the mock record queue, and the mock
+  // UserCmd cursor tracks MockSetInput.
+  {
+    CHECK(api->Net_InterceptPacket != nullptr);
+    CHECK(api->Net_UninterceptPacket != nullptr);
+    CHECK(api->Net_GetCurrentUserCmd != nullptr);
+    Suite35NetTap tap{};
+    const uint32_t kMsg = 0x5150ABCDu;
+    const uint64_t send_id =
+        api->Net_InterceptPacket(false, kMsg, Suite35SendTap, &tap, 100);
+    CHECK(send_id != 0u);
+    const uint64_t recv_id =
+        api->Net_InterceptPacket(true, kMsg, Suite35RecvTap, &tap, 100);
+    CHECK(recv_id != 0u);
+    CHECK(api->Net_InterceptPacket(false, kMsg, nullptr, &tap, 100) == 0u);
+
+    const uint32_t out_payload = 0x12345678u;
+    api->Net_SendPacket(kMsg, &out_payload, sizeof(out_payload), true);
+    CHECK(tap.send_seen == 1);
+    CHECK(tap.last_send_id == out_payload);
+    tap.absorb_next = true;
+    api->Net_SendPacket(kMsg, &out_payload, sizeof(out_payload), true);
+    CHECK(tap.send_seen == 2);
+    CHECK(tap.send_absorbed == 1);
+
+    const uint32_t in_payload = 0xDEAD0001u;
+    api->Net_SpoofRecvPacket(kMsg, &in_payload, sizeof(in_payload));
+    CHECK(tap.recv_seen == 1);
+    CHECK(tap.last_recv_id == in_payload);
+
+    size_t resp_sz = 0;
+    uint32_t gc_resp = 0;
+    CHECK(!api->Net_RequestGC(kMsg, &out_payload, sizeof(out_payload),
+                               &gc_resp, &resp_sz));
+    CHECK(resp_sz == 0);
+    // Mock GC observe path runs recv interceptors with an empty payload;
+    // the tap guard rejects size-0 so no extra recv is counted.
+    CHECK(tap.recv_seen == 1);
+
+    // Structured order fans out one mock record per issuer.
+    OrderEvent pre_drain{};
+    while (host.MockPopOrders(&pre_drain, 1) > 0) {
+    }
+    StructuredOrderAbi sord{};
+    sord.order = Enum::UnitOrder::MoveToPosition;
+    sord.issuers[0].raw = 11;
+    sord.issuers[1].raw = 22;
+    sord.issuer_count = 2;
+    sord.position = {100.0f, 200.0f, 128.0f};
+    api->Net_IssueStructuredOrder(sord, 100);
+    OrderEvent got[4]{};
+    CHECK(host.MockPopOrders(got, 4) == 2);
+    CHECK(got[0].order == Enum::UnitOrder::MoveToPosition);
+    CHECK(got[0].issuer.raw == 11);
+    CHECK(got[1].issuer.raw == 22);
+    CHECK(got[0].target_pos.x == 100.0f);
+
+    // Mock UserCmd cursor tracks MockSetInput.
+    host.MockSetInput({1.0f, 2.0f}, {7.0f, 8.0f, 128.0f}, 0, 0);
+    dota::CUserCmd *cmd = api->Net_GetCurrentUserCmd();
+    CHECK(cmd != nullptr);
+    CHECK(cmd->cursor_world_pos.x == 7.0f);
+    CHECK(cmd->cursor_world_pos.y == 8.0f);
+
+    api->Net_UninterceptPacket(send_id);
+    api->Net_UninterceptPacket(recv_id);
+    api->Net_UninterceptPacket(0u);
+    api->Net_SendPacket(kMsg, &out_payload, sizeof(out_payload), true);
+    api->Net_SpoofRecvPacket(kMsg, &in_payload, sizeof(in_payload));
+    CHECK(tap.send_seen == 2);
+    CHECK(tap.recv_seen == 1);
   }
 
   host.MockReset();
