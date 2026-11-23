@@ -9113,6 +9113,173 @@ bool RunSuite36(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE 37: GameRules pause/draft/vote reads ==========
+// Covers the read-gap lane: typed pause/draft/vote facades over the
+// C_DOTAGamerules schema surface (FieldId/FieldArrayId, no new ABI) plus
+// the caller-value vote decode. The mock world exposes no live GameRules
+// singleton (Suite 31 asserts CGameRules::Get() is invalid), so
+// schema-backed reads are exercised through a populated handle while the
+// singleton facades are verified for their documented empty defaults.
+bool RunSuite37(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 37] GameRules pause/draft/vote typed reads...\n");
+  (void)api;
+
+  using HeroPick = dota::schema_enum::server::DOTA_HeroPickState;
+  using DraftPhase = dota::schema_enum::server::DOTA_PlayerDraftState;
+  using Vote = dota::schema_enum::server::DOTAMatchVote;
+
+  static_assert(std::is_trivially_copyable_v<dota::CGameRules>);
+  static_assert(sizeof(dota::CGameRules) == sizeof(dota::CObject));
+
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 300.0f);
+  const Handle target{s.hero};
+  dota::CGameRules rules{target};
+  CHECK(rules.IsValid());
+
+  // ---- Pause state ----
+  SetSchema(host, s.hero, "m_bGamePaused", true);
+  SetSchema(host, s.hero, "m_pausingPlayerId", int32_t{3});
+  SetSchema(host, s.hero, "m_unpausingPlayerId", int32_t{-1});
+  CHECK(rules.GamePausedFlag());
+  CHECK(rules.PausingPlayerId() == 3);
+  CHECK(rules.UnpausingPlayerId() == -1);
+
+  int32_t pauses[64]{};
+  pauses[3] = 1;
+  pauses[5] = 2;
+  host.MockSetSchemaField(s.hero, Hash("m_nPausesRemaining"), pauses,
+                           sizeof(pauses));
+  auto pr3 = rules.PausesRemaining(3);
+  CHECK(pr3.HasValue() && pr3.Value() == 1);
+  auto pr5 = rules.PausesRemaining(5);
+  CHECK(pr5.HasValue() && pr5.Value() == 2);
+  CHECK(!rules.PausesRemaining(64).HasValue());
+  int32_t pauses_out[64]{};
+  CHECK(rules.PausesRemainingInto(std::span<int32_t>(pauses_out, 64)) ==
+        64u);
+  CHECK(pauses_out[3] == 1 && pauses_out[5] == 2);
+
+  float pause_times[64]{};
+  pause_times[3] = 277.5f;
+  host.MockSetSchemaField(s.hero, Hash("m_nLastPauseTime"), pause_times,
+                           sizeof(pause_times));
+  auto lt3 = rules.LastPauseTime(3);
+  CHECK(lt3.HasValue());
+  CHECK_NEAR(lt3.Value(), 277.5f, 1e-3f);
+  CHECK(!rules.LastPauseTime(64).HasValue());
+
+  // ---- Draft state ----
+  SetSchema(host, s.hero, "m_nHeroPickState", int32_t{21});
+  SetSchema(host, s.hero, "m_flHeroPickStateTransitionTime", 12.5f);
+  CHECK(rules.HeroPickStateRaw() == 21);
+  CHECK(rules.HeroPickPhase() ==
+        HeroPick::DOTA_HEROPICK_STATE_CM_SELECT1);
+  CHECK_NEAR(rules.HeroPickStateTransitionTime(), 12.5f, 1e-3f);
+
+  SetSchema(host, s.hero, "m_nAllDraftPhase", int32_t{2});
+  SetSchema(host, s.hero, "m_bAllDraftRadiantFirst", true);
+  CHECK(rules.AllDraftPhase() == 2);
+  CHECK(rules.AllDraftRadiantFirst());
+
+  SetSchema(host, s.hero, "m_nAbilityDraftPhase", int32_t{4});
+  SetSchema(host, s.hero, "m_nAbilityDraftRoundNumber", int32_t{7});
+  SetSchema(host, s.hero, "m_nAbilityDraftAdvanceSteps", int32_t{1});
+  SetSchema(host, s.hero, "m_nAbilityDraftPlayerTracker", int32_t{3});
+  SetSchema(host, s.hero, "m_bAbilityDraftCurrentPlayerHasPicked", true);
+  CHECK(rules.AbilityDraftPhase() == 4);
+  CHECK(rules.AbilityDraftRound() == 7);
+  CHECK(rules.AbilityDraftAdvanceSteps() == 1);
+  CHECK(rules.AbilityDraftPlayerTracker() == 3);
+  CHECK(rules.AbilityDraftCurrentPlayerPicked());
+
+  SetSchema(host, s.hero, "m_bIsPlayerDraft", true);
+  SetSchema(host, s.hero, "m_ePlayerDraftState", int32_t{2});
+  SetSchema(host, s.hero, "m_nPlayerDraftPick", int32_t{9});
+  SetSchema(host, s.hero, "m_nPlayerDraftActiveTeam", int32_t{2});
+  SetSchema(host, s.hero, "m_fPlayerDraftChooseTime", 5.25f);
+  CHECK(rules.IsPlayerDraft());
+  CHECK(rules.PlayerDraftPhase() ==
+        DraftPhase::DOTA_PLAYERDRAFT_STATE_DRAFT);
+  CHECK(rules.PlayerDraftPick() == 9);
+  CHECK(rules.PlayerDraftActiveTeam() == 2);
+  CHECK_NEAR(rules.PlayerDraftChooseTime(), 5.25f, 1e-3f);
+
+  float banks[2]{30.0f, 45.0f};
+  host.MockSetSchemaField(s.hero, Hash("m_flPlayerDraftTimeBank"), banks,
+                           sizeof(banks));
+  auto bank0 = rules.PlayerDraftTimeBank(0);
+  auto bank1 = rules.PlayerDraftTimeBank(1);
+  CHECK(bank0.HasValue() && bank1.HasValue());
+  CHECK_NEAR(bank0.Value(), 30.0f, 1e-3f);
+  CHECK_NEAR(bank1.Value(), 45.0f, 1e-3f);
+  CHECK(!rules.PlayerDraftTimeBank(2).HasValue());
+
+  // ---- Vote decode (no live schema backing; pure value mapping) ----
+  CHECK(dota::CGameRules::DecodeMatchVote(1) == Vote::DOTAMatchVote_POSITIVE);
+  CHECK(dota::CGameRules::DecodeMatchVote(2) == Vote::DOTAMatchVote_NEGATIVE);
+  CHECK(dota::CGameRules::DecodeMatchVote(0) == Vote::DOTAMatchVote_INVALID);
+  CHECK(dota::CGameRules::DecodeMatchVote(7) == Vote::DOTAMatchVote_INVALID);
+  CHECK(dota::CGameRules::DecodeMatchVote(-5) ==
+        Vote::DOTAMatchVote_INVALID);
+  CHECK(dota::GameRules::DecodeMatchVote(1) == Vote::DOTAMatchVote_POSITIVE);
+  CHECK(dota::GameRules::DecodeMatchVote(2) == Vote::DOTAMatchVote_NEGATIVE);
+  CHECK(dota::GameRules::DecodeMatchVote(99) ==
+        Vote::DOTAMatchVote_INVALID);
+  CHECK(human::GameRules::DecodeMatchVote(1) ==
+        Vote::DOTAMatchVote_POSITIVE);
+  CHECK(human::GameRules::DecodeMatchVote(0) ==
+        Vote::DOTAMatchVote_INVALID);
+
+  // ---- Singleton facades: no live singleton in the mock, so every read
+  // takes its documented empty default without crashing. ----
+  CHECK(!dota::GameRules::GamePausedFlag());
+  CHECK(dota::GameRules::PausingPlayerId() == -1);
+  CHECK(dota::GameRules::UnpausingPlayerId() == -1);
+  CHECK(!dota::GameRules::PausesRemaining(0).HasValue());
+  CHECK(!dota::GameRules::LastPauseTime(0).HasValue());
+  CHECK(dota::GameRules::HeroPickPhase() == HeroPick::DOTA_HEROPICK_STATE_NONE);
+  CHECK(dota::GameRules::HeroPickStateTransitionTime() == 0.0f);
+  CHECK(dota::GameRules::AllDraftPhase() == 0);
+  CHECK(!dota::GameRules::AllDraftRadiantFirst());
+  CHECK(dota::GameRules::AbilityDraftPhase() == 0);
+  CHECK(dota::GameRules::AbilityDraftRound() == 0);
+  CHECK(dota::GameRules::AbilityDraftAdvanceSteps() == 0);
+  CHECK(dota::GameRules::AbilityDraftPlayerTracker() == 0);
+  CHECK(!dota::GameRules::AbilityDraftCurrentPlayerPicked());
+  CHECK(!dota::GameRules::IsPlayerDraft());
+  CHECK(dota::GameRules::PlayerDraftPhase() ==
+        DraftPhase::DOTA_PLAYERDRAFT_STATE_INACTIVE);
+  CHECK(dota::GameRules::PlayerDraftPick() == 0);
+  CHECK(dota::GameRules::PlayerDraftActiveTeam() == 0);
+  CHECK(dota::GameRules::PlayerDraftChooseTime() == 0.0f);
+  CHECK(!dota::GameRules::PlayerDraftTimeBank(0).HasValue());
+
+  // ---- human::GameRules mirrors the same reads. ----
+  CHECK(!human::GameRules::GamePausedFlag());
+  CHECK(human::GameRules::PausingPlayerId() == -1);
+  CHECK(human::GameRules::UnpausingPlayerId() == -1);
+  CHECK(!human::GameRules::PausesRemaining(0).HasValue());
+  CHECK(!human::GameRules::LastPauseTime(0).HasValue());
+  CHECK(human::GameRules::HeroPickPhase() ==
+        HeroPick::DOTA_HEROPICK_STATE_NONE);
+  CHECK(human::GameRules::AllDraftPhase() == 0);
+  CHECK(!human::GameRules::AllDraftRadiantFirst());
+  CHECK(human::GameRules::AbilityDraftPhase() == 0);
+  CHECK(human::GameRules::AbilityDraftRound() == 0);
+  CHECK(!human::GameRules::AbilityDraftCurrentPlayerPicked());
+  CHECK(!human::GameRules::IsPlayerDraft());
+  CHECK(human::GameRules::PlayerDraftPhase() ==
+        DraftPhase::DOTA_PLAYERDRAFT_STATE_INACTIVE);
+  CHECK(human::GameRules::PlayerDraftPick() == 0);
+  CHECK(human::GameRules::PlayerDraftActiveTeam() == 0);
+  CHECK(!human::GameRules::PlayerDraftTimeBank(1).HasValue());
+
+  host.MockReset();
+  std::printf("[Suite 37] PASSED\n");
+  return true;
+}
+
 } // namespace
 } // namespace
 
@@ -9185,6 +9352,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite34(host);
   ok = ok && RunSuite35(host, api);
   ok = ok && RunSuite36(host, api);
+  ok = ok && RunSuite37(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

@@ -2,6 +2,7 @@
 
 #include "dota/engine_io.hpp"
 #include "dota/entities.hpp"
+#include "dota/generated/schema_enums_server.gen.hpp"
 #include "dota/monitors.hpp"
 #include "dota/player_economy.hpp"
 #include "dota/world_objects.hpp"
@@ -982,6 +983,116 @@ inline Duration FrameTime() noexcept {
                  ? detail::g_Api->GameRules_GetFrameTime()
                  : 0.0f;
   return Duration{dt > 0.0f ? dt : (1.0f / 30.0f)};
+}
+
+// ---- Pause / draft reads over the C_DOTAGamerules singleton -------------
+// No new ABI: every read goes through Schema_ReadField with a generated
+// FieldId/FieldArrayId. All return 0/false/empty when the singleton or the
+// API is unavailable (same contract as MatchId() above).
+inline CObject RulesObject() noexcept {
+  if (!detail::g_Api || !detail::g_Api->GameRules_GetSingleton)
+    return CObject{};
+  return CObject(
+      detail::g_Api->GameRules_GetSingleton(SingletonId::GameRules));
+}
+
+inline bool GamePausedFlag() noexcept {
+  return RulesObject().ReadField<bool>(schema::FieldId::m_bGamePaused,
+                                       false);
+}
+inline int32_t PausingPlayerId() noexcept {
+  return RulesObject().ReadField<int32_t>(
+      schema::FieldId::m_pausingPlayerId, -1);
+}
+inline int32_t UnpausingPlayerId() noexcept {
+  return RulesObject().ReadField<int32_t>(
+      schema::FieldId::m_unpausingPlayerId, -1);
+}
+inline fn::Option<int32_t> PausesRemaining(uint32_t player_id) noexcept {
+  return RulesObject()
+      .ArrayAt<schema::FieldArrayId::m_nPausesRemaining>(player_id);
+}
+inline fn::Option<float> LastPauseTime(uint32_t player_id) noexcept {
+  return RulesObject()
+      .ArrayAt<schema::FieldArrayId::m_nLastPauseTime>(player_id);
+}
+inline schema_enum::server::DOTA_HeroPickState
+HeroPickPhase() noexcept {
+  return static_cast<schema_enum::server::DOTA_HeroPickState>(
+      RulesObject().ReadField<int32_t>(schema::FieldId::m_nHeroPickState,
+                                       0));
+}
+inline float HeroPickStateTransitionTime() noexcept {
+  return RulesObject().ReadField<float>(
+      schema::FieldId::m_flHeroPickStateTransitionTime, 0.0f);
+}
+inline int32_t AllDraftPhase() noexcept {
+  return RulesObject().ReadField<int32_t>(schema::FieldId::m_nAllDraftPhase,
+                                          0);
+}
+inline bool AllDraftRadiantFirst() noexcept {
+  return RulesObject().ReadField<bool>(
+      schema::FieldId::m_bAllDraftRadiantFirst, false);
+}
+inline int32_t AbilityDraftPhase() noexcept {
+  return RulesObject().ReadField<int32_t>(
+      schema::FieldId::m_nAbilityDraftPhase, 0);
+}
+inline int32_t AbilityDraftRound() noexcept {
+  return RulesObject().ReadField<int32_t>(
+      schema::FieldId::m_nAbilityDraftRoundNumber, 0);
+}
+inline int32_t AbilityDraftAdvanceSteps() noexcept {
+  return RulesObject().ReadField<int32_t>(
+      schema::FieldId::m_nAbilityDraftAdvanceSteps, 0);
+}
+inline int32_t AbilityDraftPlayerTracker() noexcept {
+  return RulesObject().ReadField<int32_t>(
+      schema::FieldId::m_nAbilityDraftPlayerTracker, 0);
+}
+inline bool AbilityDraftCurrentPlayerPicked() noexcept {
+  return RulesObject().ReadField<bool>(
+      schema::FieldId::m_bAbilityDraftCurrentPlayerHasPicked, false);
+}
+inline bool IsPlayerDraft() noexcept {
+  return RulesObject().ReadField<bool>(schema::FieldId::m_bIsPlayerDraft,
+                                       false);
+}
+inline schema_enum::server::DOTA_PlayerDraftState
+PlayerDraftPhase() noexcept {
+  return static_cast<schema_enum::server::DOTA_PlayerDraftState>(
+      RulesObject().ReadField<int32_t>(schema::FieldId::m_ePlayerDraftState,
+                                       0));
+}
+inline int32_t PlayerDraftPick() noexcept {
+  return RulesObject().ReadField<int32_t>(
+      schema::FieldId::m_nPlayerDraftPick, 0);
+}
+inline int32_t PlayerDraftActiveTeam() noexcept {
+  return RulesObject().ReadField<int32_t>(
+      schema::FieldId::m_nPlayerDraftActiveTeam, 0);
+}
+inline float PlayerDraftChooseTime() noexcept {
+  return RulesObject().ReadField<float>(
+      schema::FieldId::m_fPlayerDraftChooseTime, 0.0f);
+}
+inline fn::Option<float>
+PlayerDraftTimeBank(uint32_t team_index) noexcept {
+  return RulesObject()
+      .ArrayAt<schema::FieldArrayId::m_flPlayerDraftTimeBank>(team_index);
+}
+// Match-vote value decode. No live schema backing exists (no vote fields
+// in the dump, no vote game event), so this maps a caller-supplied
+// match-vote payload integer onto the generated DOTAMatchVote domain
+// enum; unknown values collapse to INVALID.
+inline schema_enum::server::DOTAMatchVote
+DecodeMatchVote(int32_t raw_vote) noexcept {
+  using Vote = schema_enum::server::DOTAMatchVote;
+  if (raw_vote == static_cast<int32_t>(Vote::DOTAMatchVote_POSITIVE))
+    return Vote::DOTAMatchVote_POSITIVE;
+  if (raw_vote == static_cast<int32_t>(Vote::DOTAMatchVote_NEGATIVE))
+    return Vote::DOTAMatchVote_NEGATIVE;
+  return Vote::DOTAMatchVote_INVALID;
 }
 
 } // namespace GameRules

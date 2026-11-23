@@ -193,6 +193,76 @@ public:
   static bool IsDay() noexcept { return dota::GameRules::IsDaytime(); }
   static bool IsNight() noexcept { return dota::GameRules::IsNighttime(); }
   static bool IsPaused() noexcept { return dota::GameRules::IsPaused(); }
+  static bool GamePausedFlag() noexcept {
+    return dota::GameRules::GamePausedFlag();
+  }
+  static int32_t PausingPlayerId() noexcept {
+    return dota::GameRules::PausingPlayerId();
+  }
+  static int32_t UnpausingPlayerId() noexcept {
+    return dota::GameRules::UnpausingPlayerId();
+  }
+  static fn::Option<int32_t>
+  PausesRemaining(uint32_t player_id) noexcept {
+    return dota::GameRules::PausesRemaining(player_id);
+  }
+  static fn::Option<float> LastPauseTime(uint32_t player_id) noexcept {
+    return dota::GameRules::LastPauseTime(player_id);
+  }
+  static dota::schema_enum::server::DOTA_HeroPickState
+  HeroPickPhase() noexcept {
+    return dota::GameRules::HeroPickPhase();
+  }
+  static float HeroPickStateTransitionTime() noexcept {
+    return dota::GameRules::HeroPickStateTransitionTime();
+  }
+  static int32_t AllDraftPhase() noexcept {
+    return dota::GameRules::AllDraftPhase();
+  }
+  static bool AllDraftRadiantFirst() noexcept {
+    return dota::GameRules::AllDraftRadiantFirst();
+  }
+  static int32_t AbilityDraftPhase() noexcept {
+    return dota::GameRules::AbilityDraftPhase();
+  }
+  static int32_t AbilityDraftRound() noexcept {
+    return dota::GameRules::AbilityDraftRound();
+  }
+  static int32_t AbilityDraftAdvanceSteps() noexcept {
+    return dota::GameRules::AbilityDraftAdvanceSteps();
+  }
+  static int32_t AbilityDraftPlayerTracker() noexcept {
+    return dota::GameRules::AbilityDraftPlayerTracker();
+  }
+  static bool AbilityDraftCurrentPlayerPicked() noexcept {
+    return dota::GameRules::AbilityDraftCurrentPlayerPicked();
+  }
+  static bool IsPlayerDraft() noexcept {
+    return dota::GameRules::IsPlayerDraft();
+  }
+  static dota::schema_enum::server::DOTA_PlayerDraftState
+  PlayerDraftPhase() noexcept {
+    return dota::GameRules::PlayerDraftPhase();
+  }
+  static int32_t PlayerDraftPick() noexcept {
+    return dota::GameRules::PlayerDraftPick();
+  }
+  static int32_t PlayerDraftActiveTeam() noexcept {
+    return dota::GameRules::PlayerDraftActiveTeam();
+  }
+  static float PlayerDraftChooseTime() noexcept {
+    return dota::GameRules::PlayerDraftChooseTime();
+  }
+  static fn::Option<float>
+  PlayerDraftTimeBank(uint32_t team_index) noexcept {
+    return dota::GameRules::PlayerDraftTimeBank(team_index);
+  }
+  // Match-vote value decode; no live schema backing (see GameRules
+  // facade). Unknown payload values collapse to INVALID.
+  static dota::schema_enum::server::DOTAMatchVote
+  DecodeMatchVote(int32_t raw_vote) noexcept {
+    return dota::GameRules::DecodeMatchVote(raw_vote);
+  }
   static dota::Duration FrameTime() noexcept {
     return dota::GameRules::FrameTime();
   }
