@@ -34,9 +34,12 @@ Evidence tiers used below:
 | Image base | `0x180000000` |
 | Sections | `.text` RVA `0x1000` size `0x3D22B20`; `.rdata` `0x3D24000`; `.data` `0x5AD4000`; `.pdata` `0x684B000` |
 
-`0x67758F0` and the other globals below live in the **uninitialized tail of
-`.data`**, so their file bytes are zero. They are runtime pointers only; a
-static dump of the DLL cannot tell you their value.
+`0x6774870` and the other globals below live in the **uninitialized tail of
+`.data` (`.data` VA `0x5AD3000` VS `0xD76DEC`, RAW `0x551600`: file holds zeros
+past `0x6022800`), so their file bytes are zero. They are runtime pointers only; a
+static dump of the DLL cannot tell you their value. Live RPM on PID 2660
+(2026-11-24, build 6993) reads `[base+0x6774870] = 0x4E3087F4000` (heap,
+outside the client.dll image) with `[base+0x63C71E8]` equal.
 
 ## 1. Primary anchor: `CGameEntitySystem*`
 
@@ -44,45 +47,58 @@ static dump of the DLL cannot tell you their value.
 
 | RVA | Type | Meaning | Status |
 |---:|---|---|---|
-| `0x67758F0` | `CGameEntitySystem*` | primary entity-system singleton | **VERIFIED** |
-| `0x63C82A8` | `CGameEntitySystem*` | cached copy written during init | **VERIFIED** |
-| `0x607B278` | `CGameEntitySystem*` | second cached copy written by the constructor | **VERIFIED** |
-| `0x6026790` | `CEntityIdentity**` | `= GES + 0x10` (address of chunk table) | **VERIFIED** |
+| `0x6774870` | `CGameEntitySystem*` | primary entity-system singleton (was `0x67758F0` in build 6989) | **VERIFIED (live RPM)** |
+| `0x63C71E8` | `CGameEntitySystem*` | cached copy written during init (was `0x63C82A8` in build 6989) | **VERIFIED (live RPM)** |
+| `0x607B278` | `CGameEntitySystem*` | 6989 ctor alias; 6993 slot UNRESOLVED (ctor stores pending re-derivation) | **UNRESOLVED** |
+| `0x6026790` | `CEntityIdentity**` | 6989 `= GES + 0x10`; 6993 slot UNRESOLVED | **UNRESOLVED** |
 
 Evidence:
 
 - Read site, `0x1876F2B` (unique pattern match in build 6993/SR 11269454; was `0x18773BB` in build 6989):
   ```asm
-  mov rbx, qword ptr [rip + 0x4EFE52E]   ; -> 0x67758F0
-  mov qword ptr [rip + 0x4B50EDF], rbx   ; -> 0x63C82A8
+  mov rbx, qword ptr [rip + 0x4EFD93E]   ; -> 0x6774870
+  mov qword ptr [rip + 0x4B502AF], rbx   ; -> 0x63C71E8
   movsxd r14, dword ptr [rbx + 0xBC0]
   ```
-  Full function `0x1877350` is the GES init path; it appends class bindings to a
-  `CUtlVector` at GES+`0xBC0` and installs a `0x13C8`-byte object at GES+`0x2108`.
+  File bytes at `0x1876F2B` (off `0x187632B`):
+  `48 8B 1D 3E D9 EF 04 48 89 1D AF 02 B5 04 4C 63` — MATCH.
+  Live RPM on PID 2660 (2026-11-24): site bytes identical;
+  `[base+0x6774870] = 0x4E3087F4000`, `[base+0x63C71E8]` equal, so the
+  mirror store targets the live slot. `GES+0xBC0` live: highest index `2`,
+  second i32 `2`, flags `0x80000000`.
+  Full function `0x1877350` is the 6989 GES init path label; the 6993 function
+  start is not re-pinned (site verified, function start UNRESOLVED).
 
-- Write site, `0x373D749` (constructor tail thunk):
+- Write site, `0x373D749` (constructor tail thunk **in build 6989**):
   ```asm
-  mov qword ptr [rip + 0x30381A0], rcx   ; -> 0x67758F0
+  mov qword ptr [rip + 0x30381A0], rcx   ; -> 0x67758F0 (6989)
   jmp 0x3739790
   ```
-  The same constructor then does:
+  STALE in build 6993: file bytes at `0x373D749` (off `0x373CB49`) are
+  `06 FF 15 90 7B 5E 00 85 FF 74 42 48 8B 43 30 48`, not the documented
+  store; the 6993 writer site is UNRESOLVED pending IDA re-derivation.
+  The same 6989 constructor then did:
   ```asm
   lea rax, [rbx + 0x10]
-  mov [rip + 0x2941A5B], rbx   ; 0x607B278 = GES
-  mov [rip + 0x28ECF65], rax   ; 0x6026790 = &GES->chunks[0]
+  mov [rip + 0x2941A5B], rbx   ; 0x607B278 = GES (6989)
+  mov [rip + 0x28ECF65], rax   ; 0x6026790 = &GES->chunks[0] (6989)
   ```
-  at `0x3739808`-`0x3739824`.
+  at `0x3739808`-`0x3739824` (6989). STALE in 6993: file bytes at
+  `0x3739808` are `5D 41 5C 5F 5E C3 CC CC ...` (function epilogue), so the
+  6993 ctor store sites are UNRESOLVED.
 
 Two independent published patterns resolve to the same RVA:
 
 | Pattern | Site | RIP target |
 |---|---|---|
 | `48 8B 1D ?? ?? ?? ?? 48 89 1D ?? ?? ?? ?? 4C 63 B3` | `0x18773BB` (build 6989) | `0x67758F0` (VERIFIED live in 6989) |
-| `48 8B 1D ?? ?? ?? ?? 48 89 1D ?? ?? ?? ?? 4C 63 B3` | `0x1876F2B` (build 6993/SR 11269454, unique pattern match) | computed `0x6774870` — COMPUTED from file bytes only, live-UNVERIFIED (global lives in uninitialized `.data` tail; confirm with live RPM before use) |
-| `48 89 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? CC` | `0x373D749` | `0x67758F0` |
+| `48 8B 1D ?? ?? ?? ?? 48 89 1D ?? ?? ?? ?? 4C 63 B3` | `0x1876F2B` (build 6993/SR 11269454, unique pattern match) | `0x6774870` — **VERIFIED (live RPM 2026-11-24, PID 2660)**: file bytes MATCH, site bytes live-identical, `[base+0x6774870] = 0x4E3087F4000`, mirror `[base+0x63C71E8]` equal |
+| `48 89 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? CC` | `0x373D749` | `0x67758F0` (**6989 only**; STALE in 6993, writer UNRESOLVED) |
 
-In this build `dwEntityList` and `dwGameEntitySystem` are the **same variable**.
-That is useful: if one pattern drifts, the other is an independent check.
+In build 6989 `dwEntityList` and `dwGameEntitySystem` were the **same variable**
+(`0x67758F0`). In build 6993 only the read-path side is live-verified
+(`0x6774870`); the writer-pattern side is UNRESOLVED, so the same-variable
+claim is **6989-only** until the 6993 writer is re-derived.
 
 ### 1.2 Observed `CGameEntitySystem` layout (partial)
 
@@ -128,7 +144,7 @@ void* CGameEntitySystem::GetEntityByIndex(uint32_t index) {
 Instruction evidence (`0x50C592`-`0x50C5FE`):
 
 ```asm
-mov  r10, [rip + 0x626934B]        ; 0x67758F0
+mov  r10, [rip + 0x62682FB]        ; 0x6774870 (build 6993; was 0x67758F0 in 6989)
 cmp  eax, 0x7FFE
 ja   fail
 mov  edx, eax
@@ -535,10 +551,10 @@ For a class name (not an entity designer name), use `CEntityClass+0x08` from
 
 | Anchor | RVA | Why it is stable | Check |
 |---|---:|---|---|
-| GES singleton read | `0x67758F0` | two published patterns resolve here; constructor write site also resolves here | `[base+0x67758F0]` is a canonical pointer |
-| GES alias | `0x607B278` | written by constructor from the same register as the global | equals `[base+0x67758F0]` |
-| GES alias 2 | `0x63C82A8` | written by init path from `[0x67758F0]` | equals GES after init |
-| chunk-table pointer | `0x6026790` | written as `GES+0x10` | equals `GES+0x10` |
+| GES singleton read | `0x6774870` | read-path pattern resolves here; live-verified (was `0x67758F0` in 6989) | `[base+0x6774870]` is a canonical pointer (live `0x4E3087F4000`) |
+| GES alias | `0x607B278` | 6989 ctor alias; 6993 UNRESOLVED | 6989: equals `[base+0x67758F0]` |
+| GES alias 2 | `0x63C71E8` | written by init path from `[0x6774870]`; live-verified (was `0x63C82A8` in 6989) | equals GES after init (live MATCH) |
+| chunk-table pointer | `0x6026790` | 6989 `GES+0x10`; 6993 UNRESOLVED | 6989: equals `GES+0x10` |
 | base class object | `0x6025BD8` | static `CEntityClass*` at `0x6026460`; compared to `identity+0x08` | non-null, name at `+0x08` printable |
 | runtime code cluster | `0x50C549` / `0x5376E0` | two independent copies of the index lookup | bytes below |
 
@@ -565,9 +581,10 @@ cluster and fail loudly if the cluster resolves to a different displacement.
    size; never trust a bare pointer range.
 2. **Global**: apply both patterns from 9.1. If both hit, require identical RIP
    targets. If only one hits, use it but mark the contract degraded.
-3. **Aliases**: read `0x607B278`, `0x63C82A8`, `0x6026790`. Require
-   `alias1 == GES`, `alias3 == GES+0x10`; `0x63C82A8` may be null before init,
-   so treat it as optional.
+3. **Aliases**: read `0x63C71E8` (was `0x63C82A8` in 6989). Require
+   it to equal GES after init (live-verified MATCH on PID 2660). The 6989
+   ctor aliases `0x607B278` / `0x6026790` are UNRESOLVED in 6993 — do not
+   require them; treat as optional pending re-derivation.
 4. **Chunk table**: require at least one non-null chunk pointer in
    `[GES+0x10 .. GES+0x210)`. For each non-null chunk, require
    `identity[0].m_EntityHandle` to be either `0xFFFFFFFF` or a handle whose
@@ -624,8 +641,10 @@ bool CaptureEntities(HMODULE client, std::vector<EntityRecord>* out) {
   if (!ResolveGesViaDualPattern(base, &ges)) return false;
   if (!ges) return false;
 
-  if (*(void**)(base + 0x607B278) != ges) return false;      // alias check
-  auto* chunks = *(CEntityIdentity***)(base + 0x6026790);     // == ges+0x10
+  if (*(void**)(base + 0x63C71E8) != ges) return false;      // mirror check (live-verified; 6989 slot was 0x63C82A8)
+  // NOTE (build 6993): ctor aliases 0x607B278 / 0x6026790 are UNRESOLVED;
+  // chunk table is validated via ges+0x10 below instead of the file slot.
+  auto* chunks = (CEntityIdentity**)((uint8_t*)ges + 0x10);
   if (chunks != (CEntityIdentity**)((uint8_t*)ges + 0x10)) return false;
 
   for (uint32_t ci = 0; ci < 64; ++ci) {
@@ -720,9 +739,9 @@ because it has no schema dependency.
 | RVA | What |
 |---:|---|
 | `0x1876F2B` | GES global read in init path; pattern A (was `0x18773BB`) |
-| `0x373D749` | GES global write in constructor thunk; pattern B |
-| `0x3739816` | `[0x607B278] = GES` |
-| `0x3739824` | `[0x6026790] = GES+0x10` |
+| `0x373D749` | GES global write in constructor thunk; pattern B (**6989 only**; STALE in 6993, writer UNRESOLVED) |
+| `0x3739816` | `[0x607B278] = GES` (6989; 6993 UNRESOLVED) |
+| `0x3739824` | `[0x6026790] = GES+0x10` (6989; 6993 UNRESOLVED) |
 | `0x50C549` | `GetEntityByIndex` copy 1 (short, standalone) |
 | `0x5376E0` | `GetEntityByIndex` copy 2 (list/class filter) |
 | `0x3738D10` | `FindClassByName` (FNV-1a table at GES+0x20A4) |
@@ -735,7 +754,7 @@ because it has no schema dependency.
 | `0x502E00` | `CEntityClass` constructor (hash +0, name +8) |
 | `0x518072` | `[0x6025BD8] = 0x6026460` (base class object) |
 | `0x539DC0` | GES+0x210 identity list walk |
-| `0x1877350` | GES init path (class vector at +0xBC0) |
+| `0x1877350` | GES init path, build 6989 label (class vector at +0xBC0); 6993 function start not re-pinned |
 | `0x3739790` | GES constructor continuation / registration lists |
 
 ## Appendix B — schema metadata addresses

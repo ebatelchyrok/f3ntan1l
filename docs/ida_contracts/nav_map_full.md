@@ -660,8 +660,12 @@ function bounds from `.pdata`). It is *not* IDA output. The navsystem facts in s
 > Fresh build 6993 / SR 11269454 (2026-11-24): the 6989 site `0x1818773BB` is now padding
 > (`CC CC CC CC CC 40 57 ...`, point-read `fenv-rva-read.txt`). The unique pattern-A match moved to
 > `0x181876F2B` with site bytes `48 8B 1D 3E D9 EF 04 48 89 1D AF 02 B5 04 4C 63` (point-read MATCH).
-> File-only resolution (live-UNVERIFIED): `mov rbx,[rip+0x4EFD93E]` -> **`0x186774870`**,
-> mirror `mov [rip+0x4B502AF],rbx` -> `0x1863C71E8`. Pinned anchors now live in
+> Resolution: `mov rbx,[rip+0x4EFD93E]` -> **`0x186774870`**,
+> mirror `mov [rip+0x4B502AF],rbx` -> `0x1863C71E8`.
+> **VERIFIED (live RPM 2026-11-24, PID 2660)**: site bytes live-identical,
+> `[base+0x6774870] = 0x4E3087F4000` (heap), mirror slot equal, `GES+0xBC0`
+> live `highest=2 / count=2 / flags=0x80000000`.
+> Pinned anchors now live in
 > `docs/ida_contracts/entity_system.md` (build 6993 header) and
 > `source2-dump/fenv-schema/worker/src/probe_patterns.hpp`. The table below is the preserved 6989 evidence.
 

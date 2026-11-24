@@ -19,7 +19,7 @@ DB instance ids: server.dll = `73e5b870d884`, client.dll = `13b35e032661`.
 | `client.dll` | `109381784` | matches `entity_system.md` (MD5 `5b600a79...`, 2026-11-21 build) |
 | `server.dll` | `90155672` | same Steam install, `game\dota\bin\win64` |
 
-Cross-check that this client.dll is the same build as `entity_system.md` (**VERIFIED**):
+Cross-check that this client.dll is the same build as `entity_system.md` (**VERIFIED**, 6989-era; the 6993 slots moved — see `entity_system.md` §1.1):
 `sub_181C191E0` resolves entity handles via chunk-table pointer at VA `0x186026790`
 and stride `112 (0x70)` with `>> 9 / & 0x1FF` masking, i.e. RVA `0x6026790`, stride `0x70`,
 exactly the `CEntityIdentity` table contract (`entity_system.md` 2.1).

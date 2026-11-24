@@ -27,7 +27,7 @@ flags `0x243` in both modules; readers `0x18000FC00/0x180029D20` use only `B` of
 ## 1. Verified subsystem map
 
 ### Entity / schema / netprops
-- GES `0x67758F0` (alias `0x63C82A8`, vector `+0xBC0`); chunk table 64 ptrs, 512
+- GES `0x67758F0` (alias `0x63C82A8`, vector `+0xBC0`) — build 6989 slots; build 6993 live-verified in `docs/ida_contracts/entity_system.md` §1.1 (`0x6774870` / `0x63C71E8`); chunk table 64 ptrs, 512
   identities/chunk, stride `0x70` (`imul` `0x18050C5D1`), handle `+0x10 & 0x7FFF`
   (`0x18050C5E0`).
 - `CEntityIdentity` 0x70/12; `CEntityInstance` 0x30/3 (`m_pEntity@0x10`); `vt[0]`
