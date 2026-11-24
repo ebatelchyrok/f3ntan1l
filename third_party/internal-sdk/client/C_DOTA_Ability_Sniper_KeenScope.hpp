@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Sniper_KeenScope (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_SNIPER_KEENSCOPE_HPP
 #define ISDK_C_DOTA_ABILITY_SNIPER_KEENSCOPE_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Sniper_KeenScope : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Sniper_KeenScope");
 
 
-    // --- Virtual functions (vtable RVA: 0x419DFD8, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x41A0C28, 366 total) ---
 };
 
 } // namespace sdk

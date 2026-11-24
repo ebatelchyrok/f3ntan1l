@@ -2,7 +2,7 @@
 // Class: EventGrantDefinition_LootList_t (runtime-resolved offsets)
 // Module: server.dll
 // Parent: EventGrantDefinition_t
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_EVENTGRANTDEFINITION_LOOTLIST_T_HPP
 #define ISDK_EVENTGRANTDEFINITION_LOOTLIST_T_HPP
@@ -25,7 +25,7 @@ struct EventGrantDefinition_LootList_t : EventGrantDefinition_t {
     FIELD(m_strImage, void*);                               // CUtlString (8)
     FIELD(m_strScene, void*);                               // CUtlString (8)
 
-    // --- Virtual functions (vtable RVA: 0x3DDAEC0, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DDDAC0, 6 total) ---
 };
 
 } // namespace sdk

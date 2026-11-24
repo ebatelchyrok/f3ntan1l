@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Disruptor_Thunder_Strike_Speed (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DISRUPTOR_THUNDER_STRIKE_SPEED_HPP
 #define ISDK_CDOTA_MODIFIER_DISRUPTOR_THUNDER_STRIKE_SPEED_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Disruptor_Thunder_Strike_Speed : CDOTA_Buff {
     FIELD(shard_movement_speed_bonus, int32_t);             // int32 (4)
     FIELD(shard_attack_speed_bonus, int32_t);               // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x369CA58, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x36A0370, 125 total) ---
 };
 
 } // namespace sdk

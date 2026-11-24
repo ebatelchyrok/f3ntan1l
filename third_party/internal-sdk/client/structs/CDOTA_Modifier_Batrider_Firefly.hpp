@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Batrider_Firefly (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BATRIDER_FIREFLY_HPP
 #define ISDK_CDOTA_MODIFIER_BATRIDER_FIREFLY_HPP
@@ -16,6 +16,7 @@ namespace sdk {
 struct CDOTA_Modifier_Batrider_Firefly : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Batrider_Firefly");
 
+    FIELD(m_bActive, bool);                                 // bool (1)
     FIELD(radius, float);                                   // float32 (4)
     FIELD(m_ifirefly_Active, int32_t);                      // int32 (4)
     FIELD(tree_radius, float);                              // float32 (4)
@@ -29,7 +30,7 @@ struct CDOTA_Modifier_Batrider_Firefly : CDOTA_Buff {
     FIELD(m_vLastFirePoolLoc, Vec3);                        // VectorWS (12)
     FIELD(bonus_vision, int32_t);                           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x42145B0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x42178D8, 111 total) ---
 };
 
 } // namespace sdk

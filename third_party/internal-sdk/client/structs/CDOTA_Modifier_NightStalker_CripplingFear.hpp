@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_NightStalker_CripplingFear (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NIGHTSTALKER_CRIPPLINGFEAR_HPP
 #define ISDK_CDOTA_MODIFIER_NIGHTSTALKER_CRIPPLINGFEAR_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_NightStalker_CripplingFear : CDOTA_Buff {
     FIELD(dps, int32_t);                                    // int32 (4)
     FIELD(tick_rate, float);                                // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4320238, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4321068, 111 total) ---
 };
 
 } // namespace sdk

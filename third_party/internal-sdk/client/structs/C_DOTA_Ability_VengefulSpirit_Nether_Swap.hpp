@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_VengefulSpirit_Nether_Swap (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_VENGEFULSPIRIT_NETHER_SWAP_HPP
 #define ISDK_C_DOTA_ABILITY_VENGEFULSPIRIT_NETHER_SWAP_HPP
@@ -20,7 +20,7 @@ struct C_DOTA_Ability_VengefulSpirit_Nether_Swap : C_DOTABaseAbility {
     FIELD(damage_reduction, float);                         // float32 (4)
     FIELD(damage_reduction_duration, float);                // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x40C1B80, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x40C4800, 366 total) ---
 };
 
 } // namespace sdk

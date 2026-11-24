@@ -2,7 +2,7 @@
 // Class: CMarkupVolume (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseModelEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CMARKUPVOLUME_HPP
 #define ISDK_CMARKUPVOLUME_HPP
@@ -17,7 +17,7 @@ struct CMarkupVolume : CBaseModelEntity {
 
     FIELD(m_bDisabled, bool);                               // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3040BD8, 283 total) ---
+    // --- Virtual functions (vtable RVA: 0x3043BD8, 283 total) ---
 };
 
 } // namespace sdk

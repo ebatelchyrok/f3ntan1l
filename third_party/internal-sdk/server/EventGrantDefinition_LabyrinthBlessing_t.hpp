@@ -2,7 +2,7 @@
 // Class: EventGrantDefinition_LabyrinthBlessing_t (runtime-resolved offsets)
 // Module: server.dll
 // Parent: EventGrantDefinition_t
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_EVENTGRANTDEFINITION_LABYRINTHBLESSING_T_HPP
 #define ISDK_EVENTGRANTDEFINITION_LABYRINTHBLESSING_T_HPP
@@ -16,7 +16,7 @@ struct EventGrantDefinition_LabyrinthBlessing_t : EventGrantDefinition_t {
     SCHEMA_CLASS("server.dll", "EventGrantDefinition_LabyrinthBlessing_t");
 
 
-    // --- Virtual functions (vtable RVA: 0x3F31E70, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F34A30, 6 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CNmBlendTask (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmBlendTaskBase
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMBLENDTASK_HPP
 #define ISDK_CNMBLENDTASK_HPP
@@ -16,7 +16,7 @@ struct CNmBlendTask : CNmBlendTaskBase {
     SCHEMA_CLASS("client.dll", "CNmBlendTask");
 
 
-    // --- Virtual functions (vtable RVA: 0x50F0B88, 11 total) ---
+    // --- Virtual functions (vtable RVA: 0x50F2878, 11 total) ---
 };
 
 } // namespace sdk

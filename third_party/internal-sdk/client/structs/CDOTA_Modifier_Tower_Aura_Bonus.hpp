@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Tower_Aura_Bonus (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TOWER_AURA_BONUS_HPP
 #define ISDK_CDOTA_MODIFIER_TOWER_AURA_BONUS_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Tower_Aura_Bonus : CDOTA_Buff {
     FIELD(m_bOverrideRegen, bool);                          // bool (1)
     FIELD(m_bSentFirstRefresh, bool);                       // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x491D938, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x49203F8, 111 total) ---
 };
 
 } // namespace sdk

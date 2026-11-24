@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_AghsFort_Lifestealer_Enraged_Pulse (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_AGHSFORT_LIFESTEALER_ENRAGED_PULSE_HPP
 #define ISDK_CDOTA_ABILITY_AGHSFORT_LIFESTEALER_ENRAGED_PULSE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_AghsFort_Lifestealer_Enraged_Pulse : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_AghsFort_Lifestealer_Enraged_Pulse");
 
 
-    // --- Virtual functions (vtable RVA: 0x4AF9B40, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4AFB820, 366 total) ---
 };
 
 } // namespace sdk

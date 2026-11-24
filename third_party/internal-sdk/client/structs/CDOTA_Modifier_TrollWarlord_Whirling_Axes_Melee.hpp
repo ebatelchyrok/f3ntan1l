@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_TrollWarlord_Whirling_Axes_Melee (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TROLLWARLORD_WHIRLING_AXES_MELEE_HPP
 #define ISDK_CDOTA_MODIFIER_TROLLWARLORD_WHIRLING_AXES_MELEE_HPP
@@ -32,7 +32,7 @@ struct CDOTA_Modifier_TrollWarlord_Whirling_Axes_Melee : CDOTA_Buff {
     FIELD_BLOB(hitEntities, 24);                            // CUtlVector< CHandle< C_BaseEntity > > (24)
     FIELD_BLOB(m_hAxes, 24);                                // CUtlVector< CHandle< C_BaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x455F858, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4562128, 111 total) ---
 };
 
 } // namespace sdk

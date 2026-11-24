@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_EmberSpirit_FlameGuard_Debuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_EMBERSPIRIT_FLAMEGUARD_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_EMBERSPIRIT_FLAMEGUARD_DEBUFF_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_EmberSpirit_FlameGuard_Debuff : CDOTA_Buff {
     FIELD(damage_per_second, int32_t);                      // int32 (4)
     FIELD(tick_interval, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43F15F0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43F3EF0, 111 total) ---
 };
 
 } // namespace sdk

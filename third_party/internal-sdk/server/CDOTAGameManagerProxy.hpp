@@ -2,7 +2,7 @@
 // Class: CDOTAGameManagerProxy (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTAGAMEMANAGERPROXY_HPP
 #define ISDK_CDOTAGAMEMANAGERPROXY_HPP
@@ -17,7 +17,7 @@ struct CDOTAGameManagerProxy : CBaseEntity {
 
     FIELD_PTR(m_pGameManager, void*);                       // CDOTAGameManager* (8)
 
-    // --- Virtual functions (vtable RVA: 0x3CE9338, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3CEBFA8, 236 total) ---
 };
 
 } // namespace sdk

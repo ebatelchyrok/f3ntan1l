@@ -736,6 +736,7 @@ class XPFountain : public CNPC {
 public:
     static constexpr UnitClassId kClassId = UnitClassId::XPFountain;
     using CNPC::CNPC;
+    bool Active() const noexcept { return ReadField<bool>(schema::FieldId::m_bActive); } // m_bActive
     bool IsBeingGranted() const noexcept { return ReadField<bool>(schema::FieldId::m_bIsBeingGranted); } // m_bIsBeingGranted
     bool WasBeingGranted() const noexcept { return ReadField<bool>(schema::FieldId::m_bWasBeingGranted); } // m_bWasBeingGranted
     int32_t Intervals() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nIntervals); } // m_nIntervals

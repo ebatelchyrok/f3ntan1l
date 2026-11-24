@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Light_Collector_Blind (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LIGHT_COLLECTOR_BLIND_HPP
 #define ISDK_CDOTA_MODIFIER_LIGHT_COLLECTOR_BLIND_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Light_Collector_Blind : CDOTA_Buff {
 
     FIELD(miss_rate, int32_t);                              // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x484CCD0, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x484F608, 112 total) ---
 };
 
 } // namespace sdk

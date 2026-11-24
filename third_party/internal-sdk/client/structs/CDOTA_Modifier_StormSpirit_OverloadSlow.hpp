@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_StormSpirit_OverloadSlow (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_STORMSPIRIT_OVERLOADSLOW_HPP
 #define ISDK_CDOTA_MODIFIER_STORMSPIRIT_OVERLOADSLOW_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_StormSpirit_OverloadSlow : CDOTA_Buff {
     FIELD(overload_move_slow, int32_t);                     // int32 (4)
     FIELD(overload_attack_slow, int32_t);                   // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4064280, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4066F50, 111 total) ---
 };
 
 } // namespace sdk

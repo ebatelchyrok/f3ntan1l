@@ -2,7 +2,7 @@
 // Class: CDOTA_Item_Recipe_Ward_Dispenser (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ITEM_RECIPE_WARD_DISPENSER_HPP
 #define ISDK_CDOTA_ITEM_RECIPE_WARD_DISPENSER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Item_Recipe_Ward_Dispenser : CDOTA_Item {
     SCHEMA_CLASS("server.dll", "CDOTA_Item_Recipe_Ward_Dispenser");
 
 
-    // --- Virtual functions (vtable RVA: 0x3AF84E8, 484 total) ---
+    // --- Virtual functions (vtable RVA: 0x3AFBC78, 484 total) ---
 };
 
 } // namespace sdk

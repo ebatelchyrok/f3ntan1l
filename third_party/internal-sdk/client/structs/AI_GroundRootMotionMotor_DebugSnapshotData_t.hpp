@@ -2,7 +2,7 @@
 // Class: AI_GroundRootMotionMotor_DebugSnapshotData_t (runtime-resolved offsets)
 // Module: client.dll
 // Parent: DebugSnapshotBaseStructuredData_t
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_AI_GROUNDROOTMOTIONMOTOR_DEBUGSNAPSHOTDATA_T_HPP
 #define ISDK_AI_GROUNDROOTMOTIONMOTOR_DEBUGSNAPSHOTDATA_T_HPP
@@ -40,7 +40,7 @@ struct AI_GroundRootMotionMotor_DebugSnapshotData_t : DebugSnapshotBaseStructure
     FIELD(f_target_lean, float);                            // float32 (4)
     FIELD_BLOB(vec_events, 24);                             // CUtlVector< AI_GroundRootMotionMotor_DebugSnapshotData_t::Event_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x3DE5870, 5 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DE7880, 5 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: E9 ? ? ? ? CC CC CC CC CC CC CC CC CC CC...
     VFUNC_RAW(2);                                           // sig: 4C 8D 05 ? ? ? ? E9 ? ? ? ? CC CC CC CC ...

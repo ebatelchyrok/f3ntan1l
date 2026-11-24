@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_LoneDruid_SpiritBear (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_LONEDRUID_SPIRITBEAR_HPP
 #define ISDK_CDOTA_ABILITY_LONEDRUID_SPIRITBEAR_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Ability_LoneDruid_SpiritBear : CDOTABaseAbility {
     FIELD(m_hBear, CHandle);                                // CHandle< CBaseEntity > (4)
     FIELD(m_hPreBear, CHandle);                             // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x35ECF10, 425 total) ---
+    // --- Virtual functions (vtable RVA: 0x35F0870, 425 total) ---
 };
 
 } // namespace sdk

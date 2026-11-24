@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Techies_Minefield_Sign (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_TECHIES_MINEFIELD_SIGN_HPP
 #define ISDK_CDOTA_ABILITY_TECHIES_MINEFIELD_SIGN_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Ability_Techies_Minefield_Sign : C_DOTABaseAbility {
     FIELD(aura_radius, int32_t);                            // int32 (4)
     FIELD(m_hSign, CHandle);                                // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x45E9980, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x45EC260, 367 total) ---
 };
 
 } // namespace sdk

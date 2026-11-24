@@ -2,7 +2,7 @@
 // Class: C_DotaSubquestBuyItems (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DotaSubquestBase
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTASUBQUESTBUYITEMS_HPP
 #define ISDK_C_DOTASUBQUESTBUYITEMS_HPP
@@ -16,7 +16,7 @@ struct C_DotaSubquestBuyItems : C_DotaSubquestBase {
     SCHEMA_CLASS("client.dll", "C_DotaSubquestBuyItems");
 
 
-    // --- Virtual functions (vtable RVA: 0x4BACA70, 230 total) ---
+    // --- Virtual functions (vtable RVA: 0x4BAE770, 230 total) ---
 };
 
 } // namespace sdk

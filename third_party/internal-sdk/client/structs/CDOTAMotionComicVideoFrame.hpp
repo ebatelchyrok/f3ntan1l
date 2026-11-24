@@ -2,7 +2,7 @@
 // Class: CDOTAMotionComicVideoFrame (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTAMotionComicFrame
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTAMOTIONCOMICVIDEOFRAME_HPP
 #define ISDK_CDOTAMOTIONCOMICVIDEOFRAME_HPP
@@ -20,7 +20,7 @@ struct CDOTAMotionComicVideoFrame : CDOTAMotionComicFrame {
     FIELD(m_sVideoPath, void*);                             // CUtlString (8)
     FIELD(m_sSoundEventName, void*);                        // CUtlString (8)
 
-    // --- Virtual functions (vtable RVA: 0x4B9BAD8, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B9D7A8, 6 total) ---
 };
 
 } // namespace sdk

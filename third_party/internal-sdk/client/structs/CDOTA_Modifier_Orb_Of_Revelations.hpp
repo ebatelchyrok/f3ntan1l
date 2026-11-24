@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Orb_Of_Revelations (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ORB_OF_REVELATIONS_HPP
 #define ISDK_CDOTA_MODIFIER_ORB_OF_REVELATIONS_HPP
@@ -21,7 +21,8 @@ struct CDOTA_Modifier_Orb_Of_Revelations : CDOTA_Buff_Item {
     FIELD(cast_range_bonus, int32_t);                       // int32 (4)
     FIELD(bonus_magical_armor, int32_t);                    // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x488A9A8, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x488D2C8, 112 total) ---
+    VFUNC_RAW(111);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 
 } // namespace sdk

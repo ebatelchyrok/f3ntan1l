@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Meepo_Fling_Held (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MEEPO_FLING_HELD_HPP
 #define ISDK_CDOTA_MODIFIER_MEEPO_FLING_HELD_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Meepo_Fling_Held : CDOTA_Buff {
     FIELD(m_qOriginalAngle, QAngle);                        // QAngle (12)
     FIELD(m_hFrame, CHandle);                               // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x4480D68, 115 total) ---
+    // --- Virtual functions (vtable RVA: 0x4483DA8, 115 total) ---
 };
 
 } // namespace sdk

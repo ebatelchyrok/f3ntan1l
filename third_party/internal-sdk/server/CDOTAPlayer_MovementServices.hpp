@@ -2,7 +2,7 @@
 // Class: CDOTAPlayer_MovementServices (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPlayer_MovementServices
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTAPLAYER_MOVEMENTSERVICES_HPP
 #define ISDK_CDOTAPLAYER_MOVEMENTSERVICES_HPP
@@ -16,7 +16,7 @@ struct CDOTAPlayer_MovementServices : CPlayer_MovementServices {
     SCHEMA_CLASS("server.dll", "CDOTAPlayer_MovementServices");
 
 
-    // --- Virtual functions (vtable RVA: 0x3F78A60, 51 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F7B6D0, 51 total) ---
 };
 
 } // namespace sdk

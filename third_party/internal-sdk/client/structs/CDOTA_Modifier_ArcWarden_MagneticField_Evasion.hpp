@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ArcWarden_MagneticField_Evasion (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ARCWARDEN_MAGNETICFIELD_EVASION_HPP
 #define ISDK_CDOTA_MODIFIER_ARCWARDEN_MAGNETICFIELD_EVASION_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_ArcWarden_MagneticField_Evasion : CDOTA_Buff {
     FIELD(aura_origin_x, float);                            // float32 (4)
     FIELD(aura_origin_y, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43E0578, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43E2E78, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AntiMage_ManaBreak (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ANTIMAGE_MANABREAK_HPP
 #define ISDK_CDOTA_MODIFIER_ANTIMAGE_MANABREAK_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_AntiMage_ManaBreak : CDOTA_Buff {
     FIELD(mana_per_hit, int32_t);                           // int32 (4)
     FIELD(mana_per_hit_pct, float);                         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F99FE8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F9D008, 111 total) ---
 };
 
 } // namespace sdk

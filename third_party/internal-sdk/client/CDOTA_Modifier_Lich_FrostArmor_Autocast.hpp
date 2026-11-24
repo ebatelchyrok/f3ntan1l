@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lich_FrostArmor_Autocast (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LICH_FROSTARMOR_AUTOCAST_HPP
 #define ISDK_CDOTA_MODIFIER_LICH_FROSTARMOR_AUTOCAST_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Lich_FrostArmor_Autocast : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Lich_FrostArmor_Autocast");
 
 
-    // --- Virtual functions (vtable RVA: 0x3FC7EE0, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FCAEF0, 112 total) ---
 };
 
 } // namespace sdk

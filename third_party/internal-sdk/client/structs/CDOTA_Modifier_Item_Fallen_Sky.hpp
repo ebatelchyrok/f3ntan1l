@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Fallen_Sky (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_FALLEN_SKY_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_FALLEN_SKY_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Item_Fallen_Sky : CDOTA_Buff_Item {
     FIELD(bonus_mana_regen, float);                         // float32 (4)
     FIELD(blink_damage_cooldown, float);                    // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x480B188, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x480DA98, 112 total) ---
 };
 
 } // namespace sdk

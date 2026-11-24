@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Warlock_FatalBonds (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WARLOCK_FATALBONDS_HPP
 #define ISDK_CDOTA_MODIFIER_WARLOCK_FATALBONDS_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Warlock_FatalBonds : CDOTA_Buff {
     FIELD(damage_share_percentage, int32_t);                // int32 (4)
     FIELD(imp_duration, float);                             // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x41945E8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4197A40, 111 total) ---
 };
 
 } // namespace sdk

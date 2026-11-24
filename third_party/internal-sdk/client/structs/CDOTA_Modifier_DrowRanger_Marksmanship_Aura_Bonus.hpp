@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DrowRanger_Marksmanship_Aura_Bonus (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DROWRANGER_MARKSMANSHIP_AURA_BONUS_HPP
 #define ISDK_CDOTA_MODIFIER_DROWRANGER_MARKSMANSHIP_AURA_BONUS_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_DrowRanger_Marksmanship_Aura_Bonus : CDOTA_Buff {
     FIELD(trueshot_agi_bonus, int32_t);                     // int32 (4)
     FIELD(trueshot_agi_bonus_allies_pct, float);            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FB1B20, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FB4B38, 111 total) ---
 };
 
 } // namespace sdk

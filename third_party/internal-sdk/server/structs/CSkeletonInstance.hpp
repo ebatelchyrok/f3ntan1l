@@ -2,7 +2,7 @@
 // Class: CSkeletonInstance (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CGameSceneNode
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSKELETONINSTANCE_HPP
 #define ISDK_CSKELETONINSTANCE_HPP
@@ -24,7 +24,7 @@ struct CSkeletonInstance : CGameSceneNode {
     FIELD(m_nHitboxSet, uint8_t);                           // uint8 (1)
     FIELD(m_bForceServerConstraintsEnabled, bool);          // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3E04EB0, 31 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E07AA0, 31 total) ---
 };
 
 } // namespace sdk

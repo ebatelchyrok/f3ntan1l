@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Enhancement_Vital (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_ENHANCEMENT_VITAL_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_ENHANCEMENT_VITAL_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Item_Enhancement_Vital : CDOTA_Buff_Item {
     FIELD(health_regen, float);                             // float32 (4)
     FIELD(mana_regen, float);                               // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x480C200, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x480EB10, 112 total) ---
 };
 
 } // namespace sdk

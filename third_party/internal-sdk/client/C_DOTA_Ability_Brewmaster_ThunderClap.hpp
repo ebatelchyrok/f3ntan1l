@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Brewmaster_ThunderClap (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_BREWMASTER_THUNDERCLAP_HPP
 #define ISDK_C_DOTA_ABILITY_BREWMASTER_THUNDERCLAP_HPP
@@ -16,9 +16,9 @@ struct C_DOTA_Ability_Brewmaster_ThunderClap : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Brewmaster_ThunderClap");
 
 
-    // --- Virtual functions (vtable RVA: 0x4270708, 370 total) ---
+    // --- Virtual functions (vtable RVA: 0x4273378, 370 total) ---
     VFUNC_RAW(368);                                         // sig: 40 53 48 83 EC 40 48 8B C2 48 8B D9 41 8...
-    VFUNC_RAW(369);                                         // sig: 48 83 EC 48 F3 0F 10 05 4C AD C2 02 48 8...
+    VFUNC_RAW(369);                                         // sig: 48 83 EC 48 F3 0F 10 05 8C B1 C2 02 48 8...
 };
 
 } // namespace sdk

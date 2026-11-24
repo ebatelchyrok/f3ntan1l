@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_CDOTA_Ability_Special_Bonus_Unique_Tusk_6 (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_CDOTA_ABILITY_SPECIAL_BONUS_UNIQUE_TUSK_6_HPP
 #define ISDK_C_DOTA_ABILITY_CDOTA_ABILITY_SPECIAL_BONUS_UNIQUE_TUSK_6_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_CDOTA_Ability_Special_Bonus_Unique_Tusk_6 : C_DOTABaseAbil
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_CDOTA_Ability_Special_Bonus_Unique_Tusk_6");
 
 
-    // --- Virtual functions (vtable RVA: 0x4DF3ED8, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4DF5BC8, 366 total) ---
 };
 
 } // namespace sdk

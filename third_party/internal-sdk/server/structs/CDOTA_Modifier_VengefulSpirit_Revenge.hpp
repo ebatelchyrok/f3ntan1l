@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_VengefulSpirit_Revenge (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VENGEFULSPIRIT_REVENGE_HPP
 #define ISDK_CDOTA_MODIFIER_VENGEFULSPIRIT_REVENGE_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_VengefulSpirit_Revenge : CDOTA_Buff {
     FIELD_BLOB(m_InFlightAttackRecords, 24);                // CUtlVector< AttackRecord_t > (24)
     FIELD(m_hCurrentBuffHolder, CHandle);                   // CHandle< CDOTA_BaseNPC > (4)
 
-    // --- Virtual functions (vtable RVA: 0x327B888, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x327F8D8, 125 total) ---
 };
 
 } // namespace sdk

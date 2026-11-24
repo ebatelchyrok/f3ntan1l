@@ -2,7 +2,7 @@
 // Class: C_DOTA_Item_Tome_Of_Knowledge (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ITEM_TOME_OF_KNOWLEDGE_HPP
 #define ISDK_C_DOTA_ITEM_TOME_OF_KNOWLEDGE_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Item_Tome_Of_Knowledge : C_DOTA_Item {
     SCHEMA_CLASS("client.dll", "C_DOTA_Item_Tome_Of_Knowledge");
 
 
-    // --- Virtual functions (vtable RVA: 0x47852E0, 408 total) ---
+    // --- Virtual functions (vtable RVA: 0x4787BE8, 408 total) ---
     VFUNC_RAW(407);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

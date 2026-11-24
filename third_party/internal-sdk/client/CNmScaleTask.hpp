@@ -2,7 +2,7 @@
 // Class: CNmScaleTask (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmPoseTask
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMSCALETASK_HPP
 #define ISDK_CNMSCALETASK_HPP
@@ -16,7 +16,7 @@ struct CNmScaleTask : CNmPoseTask {
     SCHEMA_CLASS("client.dll", "CNmScaleTask");
 
 
-    // --- Virtual functions (vtable RVA: 0x50F1118, 11 total) ---
+    // --- Virtual functions (vtable RVA: 0x50F2E08, 11 total) ---
 };
 
 } // namespace sdk

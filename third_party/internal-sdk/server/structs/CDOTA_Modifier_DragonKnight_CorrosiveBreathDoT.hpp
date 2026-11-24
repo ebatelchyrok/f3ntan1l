@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DragonKnight_CorrosiveBreathDoT (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DRAGONKNIGHT_CORROSIVEBREATHDOT_HPP
 #define ISDK_CDOTA_MODIFIER_DRAGONKNIGHT_CORROSIVEBREATHDOT_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_DragonKnight_CorrosiveBreathDoT : CDOTA_Buff {
 
     FIELD(corrosive_damage_per_second, int32_t);            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x346D1F0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3472A78, 125 total) ---
 };
 
 } // namespace sdk

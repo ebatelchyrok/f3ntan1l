@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Grimstroke_Ink_Trail (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_GRIMSTROKE_INK_TRAIL_HPP
 #define ISDK_CDOTA_ABILITY_GRIMSTROKE_INK_TRAIL_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Grimstroke_Ink_Trail : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Grimstroke_Ink_Trail");
 
 
-    // --- Virtual functions (vtable RVA: 0x3721090, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x37249D0, 424 total) ---
 };
 
 } // namespace sdk

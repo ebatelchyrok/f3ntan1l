@@ -2,7 +2,7 @@
 // Class: CTriggerHurt (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseTrigger
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CTRIGGERHURT_HPP
 #define ISDK_CTRIGGERHURT_HPP
@@ -31,7 +31,7 @@ struct CTriggerHurt : CBaseTrigger {
     FIELD_BLOB(m_OnHurtPlayer, 24);                         // CEntityIOOutput (24)
     FIELD_BLOB(m_hurtEntities, 24);                         // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x30496C8, 291 total) ---
+    // --- Virtual functions (vtable RVA: 0x304C6C8, 291 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_LoneDruid_SummonDruid_Downed (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LONEDRUID_SUMMONDRUID_DOWNED_HPP
 #define ISDK_CDOTA_MODIFIER_LONEDRUID_SUMMONDRUID_DOWNED_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_LoneDruid_SummonDruid_Downed : CDOTA_Buff {
 
     FIELD(summon_lockout, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4319498, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x431CB10, 111 total) ---
 };
 
 } // namespace sdk

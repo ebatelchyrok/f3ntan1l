@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Weaver_Threads_Of_Fate_Established (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WEAVER_THREADS_OF_FATE_ESTABLISHED_HPP
 #define ISDK_CDOTA_MODIFIER_WEAVER_THREADS_OF_FATE_ESTABLISHED_HPP
@@ -27,7 +27,7 @@ struct CDOTA_Modifier_Weaver_Threads_Of_Fate_Established : CDOTA_Buff {
     FIELD(m_fEstablishTime, float);                         // GameTime_t (4)
     FIELD(m_fNextSlowTime, float);                          // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x42FD9C8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x42FEF88, 111 total) ---
 };
 
 } // namespace sdk

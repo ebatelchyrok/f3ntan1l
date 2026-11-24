@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lich_FrostNova_Slow (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LICH_FROSTNOVA_SLOW_HPP
 #define ISDK_CDOTA_MODIFIER_LICH_FROSTNOVA_SLOW_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Lich_FrostNova_Slow : CDOTA_Buff {
     FIELD(slow_attack_speed_primary, int32_t);              // int32 (4)
     FIELD(m_bIsPrimary, bool);                              // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3194230, 127 total) ---
+    // --- Virtual functions (vtable RVA: 0x319A600, 127 total) ---
     VFUNC_RAW(125);                                         // sig: 66 0F 6E 81 F8 1A 00 00 33 C0 0F 5B C0 4...
     VFUNC_RAW(126);                                         // sig: 66 0F 6E 81 00 1B 00 00 33 C0 0F 5B C0 4...
 };

@@ -2,7 +2,7 @@
 // Class: CNmCameraDOFEvent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmEvent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMCAMERADOFEVENT_HPP
 #define ISDK_CNMCAMERADOFEVENT_HPP
@@ -16,7 +16,12 @@ struct CNmCameraDOFEvent {
 
     FIELD_BLOB(m_curve, 64);                                // CPiecewiseCurve (64)
 
-    // --- Virtual functions (vtable RVA: 0x50F1388, 9 total) ---
+    // --- Virtual functions (vtable RVA: 0x50F3078, 9 total) ---
+    VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
+    VFUNC_RAW(1);                                           // sig: 48 89 5C 24 08 57 48 83 EC 30 48 8B DA 4...
+    VFUNC_RAW(2);                                           // sig: 48 89 5C 24 08 48 89 74 24 18 57 48 83 E...
+    VFUNC_RAW(4);                                           // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 83 E...
+    VFUNC_RAW(8);                                           // sig: 40 53 48 83 EC 30 33 C0 C7 42 04 00 01 0...
 };
 
 } // namespace sdk

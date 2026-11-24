@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_MaskOfDispair_Berserk (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MASKOFDISPAIR_BERSERK_HPP
 #define ISDK_CDOTA_MODIFIER_MASKOFDISPAIR_BERSERK_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_MaskOfDispair_Berserk : CDOTA_Buff {
     FIELD(berserk_manacost_reduction, int32_t);             // int32 (4)
     FIELD(berserk_magic_resistance, int32_t);               // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4867E30, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x486A740, 111 total) ---
 };
 
 } // namespace sdk

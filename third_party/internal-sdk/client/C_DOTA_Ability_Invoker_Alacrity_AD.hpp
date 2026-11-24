@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Invoker_Alacrity_AD (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Ability_Invoker_Alacrity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_INVOKER_ALACRITY_AD_HPP
 #define ISDK_C_DOTA_ABILITY_INVOKER_ALACRITY_AD_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Invoker_Alacrity_AD : C_DOTA_Ability_Invoker_Alacrity {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Invoker_Alacrity_AD");
 
 
-    // --- Virtual functions (vtable RVA: 0x42E9EF0, 369 total) ---
+    // --- Virtual functions (vtable RVA: 0x42ECB60, 369 total) ---
     VFUNC_RAW(366);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(367);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(368);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...

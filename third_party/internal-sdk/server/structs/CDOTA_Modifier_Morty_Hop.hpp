@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Morty_Hop (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MORTY_HOP_HPP
 #define ISDK_CDOTA_MODIFIER_MORTY_HOP_HPP
@@ -28,7 +28,7 @@ struct CDOTA_Modifier_Morty_Hop : CDOTA_Buff {
     FIELD(damage, int32_t);                                 // int32 (4)
     FIELD(damage_radius, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3EB3828, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3EB6838, 125 total) ---
 };
 
 } // namespace sdk

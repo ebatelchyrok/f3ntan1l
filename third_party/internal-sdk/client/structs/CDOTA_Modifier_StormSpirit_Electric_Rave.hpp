@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_StormSpirit_Electric_Rave (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_STORMSPIRIT_ELECTRIC_RAVE_HPP
 #define ISDK_CDOTA_MODIFIER_STORMSPIRIT_ELECTRIC_RAVE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_StormSpirit_Electric_Rave : CDOTA_Buff {
     FIELD(overload_damage, int32_t);                        // int32 (4)
     FIELD(shard_attack_speed_bonus, int32_t);               // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x404DD98, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4050A68, 111 total) ---
 };
 
 } // namespace sdk

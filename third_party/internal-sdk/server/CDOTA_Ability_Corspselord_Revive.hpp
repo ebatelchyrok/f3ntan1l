@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Corspselord_Revive (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_CORSPSELORD_REVIVE_HPP
 #define ISDK_CDOTA_ABILITY_CORSPSELORD_REVIVE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Corspselord_Revive : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Corspselord_Revive");
 
 
-    // --- Virtual functions (vtable RVA: 0x3F4E800, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F51460, 424 total) ---
 };
 
 } // namespace sdk

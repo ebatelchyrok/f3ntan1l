@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Slark_Pounce (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_SLARK_POUNCE_HPP
 #define ISDK_C_DOTA_ABILITY_SLARK_POUNCE_HPP
@@ -16,9 +16,9 @@ struct C_DOTA_Ability_Slark_Pounce : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Slark_Pounce");
 
 
-    // --- Virtual functions (vtable RVA: 0x45D5A68, 368 total) ---
+    // --- Virtual functions (vtable RVA: 0x45D8348, 368 total) ---
     VFUNC_RAW(366);                                         // sig: 40 53 48 83 EC 50 48 8B C2 48 8B D9 41 8...
-    VFUNC_RAW(367);                                         // sig: 48 83 EC 48 F3 0F 10 05 BC 1A 9F 02 48 8...
+    VFUNC_RAW(367);                                         // sig: 48 83 EC 48 F3 0F 10 05 3C 24 9F 02 48 8...
 };
 
 } // namespace sdk

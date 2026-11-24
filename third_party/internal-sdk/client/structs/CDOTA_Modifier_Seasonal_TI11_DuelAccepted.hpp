@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Seasonal_TI11_DuelAccepted (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SEASONAL_TI11_DUELACCEPTED_HPP
 #define ISDK_CDOTA_MODIFIER_SEASONAL_TI11_DUELACCEPTED_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Seasonal_TI11_DuelAccepted : CDOTA_Buff {
 
     FIELD_BLOB(m_nDuelOpponent, 4);                         // PlayerID_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x4B2F760, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B31460, 111 total) ---
 };
 
 } // namespace sdk

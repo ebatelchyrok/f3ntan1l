@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Earthshaker_Fissure_Line_Thinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_EARTHSHAKER_FISSURE_LINE_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_EARTHSHAKER_FISSURE_LINE_THINKER_HPP
@@ -32,7 +32,7 @@ struct CDOTA_Modifier_Earthshaker_Fissure_Line_Thinker : CDOTA_Buff {
     FIELD(m_flTotalDistanceMoved, float);                   // float32 (4)
     FIELD_BLOB(m_nFissureEffectIndex, 4);                   // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F99B70, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F9CBC0, 111 total) ---
 };
 
 } // namespace sdk

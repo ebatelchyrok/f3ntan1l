@@ -2,7 +2,7 @@
 // Class: CSurvivorsSpawnerTower (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsSpawner
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSSPAWNERTOWER_HPP
 #define ISDK_CSURVIVORSSPAWNERTOWER_HPP
@@ -17,7 +17,7 @@ struct CSurvivorsSpawnerTower : CSurvivorsSpawner {
 
     FIELD_BLOB(m_vecSpawnedTowers, 24);                     // CUtlVector< SurvivorsUnitID_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x4FC1EA0, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FC3B80, 6 total) ---
 };
 
 } // namespace sdk

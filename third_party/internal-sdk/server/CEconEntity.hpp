@@ -2,7 +2,7 @@
 // Class: CEconEntity (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseAnimatingOverlay
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CECONENTITY_HPP
 #define ISDK_CECONENTITY_HPP
@@ -20,7 +20,7 @@ struct CEconEntity : CBaseAnimatingOverlay {
     FIELD(m_hOldProvidee, CHandle);                         // CHandle< CBaseEntity > (4)
     FIELD(m_iOldOwnerClass, int32_t);                       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x42CD1B0, 309 total) ---
+    // --- Virtual functions (vtable RVA: 0x42CFD48, 309 total) ---
 };
 
 } // namespace sdk

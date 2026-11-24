@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Treant_Overgrowth (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TREANT_OVERGROWTH_HPP
 #define ISDK_CDOTA_MODIFIER_TREANT_OVERGROWTH_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Treant_Overgrowth : CDOTA_Buff {
     FIELD(mute, int32_t);                                   // int32 (4)
     FIELD(bPurgable, bool);                                 // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4560100, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x45629D0, 111 total) ---
 };
 
 } // namespace sdk

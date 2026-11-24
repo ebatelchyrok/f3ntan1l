@@ -2,7 +2,7 @@
 // Class: CPulseTurtleGraphicsCursor (runtime-resolved offsets)
 // Module: pulse_system.dll
 // Parent: CPulseExecCursor
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSETURTLEGRAPHICSCURSOR_HPP
 #define ISDK_CPULSETURTLEGRAPHICSCURSOR_HPP

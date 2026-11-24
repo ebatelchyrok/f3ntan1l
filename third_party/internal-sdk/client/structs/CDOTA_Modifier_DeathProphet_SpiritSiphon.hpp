@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DeathProphet_SpiritSiphon (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DEATHPROPHET_SPIRITSIPHON_HPP
 #define ISDK_CDOTA_MODIFIER_DEATHPROPHET_SPIRITSIPHON_HPP
@@ -30,7 +30,7 @@ struct CDOTA_Modifier_DeathProphet_SpiritSiphon : CDOTA_Buff {
     FIELD(m_nSelfBuffSerialNumber, int32_t);                // int32 (4)
     FIELD(m_nTargetDebuffSerialNumber, int32_t);            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x40F5A60, 113 total) ---
+    // --- Virtual functions (vtable RVA: 0x40F98B0, 113 total) ---
 };
 
 } // namespace sdk

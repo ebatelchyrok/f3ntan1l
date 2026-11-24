@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_PersistentInvisibility (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PERSISTENTINVISIBILITY_HPP
 #define ISDK_CDOTA_MODIFIER_PERSISTENTINVISIBILITY_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_PersistentInvisibility : CDOTA_Buff {
     FIELD(m_flFadeTime, float);                             // float32 (4)
     FIELD(m_flLastActionTime, float);                       // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FC6608, 115 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FC9618, 115 total) ---
     VFUNC_RAW(111);                                         // sig: 48 89 5C 24 08 48 89 74 24 18 57 48 83 E...
     VFUNC_RAW(112);                                         // sig: 48 89 5C 24 08 48 89 74 24 18 57 48 83 E...
     VFUNC_RAW(113);                                         // sig: 48 89 5C 24 08 48 89 74 24 18 57 48 83 E...

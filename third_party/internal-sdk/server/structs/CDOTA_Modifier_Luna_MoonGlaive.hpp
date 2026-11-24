@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Luna_MoonGlaive (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LUNA_MOONGLAIVE_HPP
 #define ISDK_CDOTA_MODIFIER_LUNA_MOONGLAIVE_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Luna_MoonGlaive : CDOTA_Buff {
     FIELD(damage_reduction_percent, int32_t);               // int32 (4)
     FIELD_BLOB(m_nMoonGlaiveFXIndex, 4);                    // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x35AA3D0, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x35AE420, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 74 24 18 4C 89 64 24 20 55 41 56 4...
 };
 

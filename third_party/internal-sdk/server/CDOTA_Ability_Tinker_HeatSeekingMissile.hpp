@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Tinker_HeatSeekingMissile (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_TINKER_HEATSEEKINGMISSILE_HPP
 #define ISDK_CDOTA_ABILITY_TINKER_HEATSEEKINGMISSILE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_Tinker_HeatSeekingMissile : CDOTABaseAbility {
 
     FIELD(m_nTargetsKilled, int32_t);                       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3404CC8, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3408C08, 424 total) ---
 };
 
 } // namespace sdk

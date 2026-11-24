@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_SpiritBreaker_BullRush (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SPIRITBREAKER_BULLRUSH_HPP
 #define ISDK_CDOTA_MODIFIER_SPIRITBREAKER_BULLRUSH_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_SpiritBreaker_BullRush : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_SpiritBreaker_BullRush");
 
 
-    // --- Virtual functions (vtable RVA: 0x3599F50, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x359D238, 125 total) ---
 };
 
 } // namespace sdk

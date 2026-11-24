@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_SpiritBreaker_PlanarPocket (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SPIRITBREAKER_PLANARPOCKET_HPP
 #define ISDK_CDOTA_MODIFIER_SPIRITBREAKER_PLANARPOCKET_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_SpiritBreaker_PlanarPocket : CDOTA_Buff {
     FIELD(m_hRedirectAbility, CHandle);                     // CHandle< CBaseEntity > (4)
     FIELD(nRedirectTick, int32_t);                          // GameTick_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x35876E0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x358AE28, 125 total) ---
 };
 
 } // namespace sdk

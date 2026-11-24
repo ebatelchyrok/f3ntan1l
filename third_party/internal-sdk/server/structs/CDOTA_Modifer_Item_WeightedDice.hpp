@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifer_Item_WeightedDice (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFER_ITEM_WEIGHTEDDICE_HPP
 #define ISDK_CDOTA_MODIFER_ITEM_WEIGHTEDDICE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifer_Item_WeightedDice : CDOTA_Buff_Item {
     FIELD(roll_count, int32_t);                             // int32 (4)
     FIELD(bonus_max_damage, int32_t);                       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3C72468, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3C760C8, 126 total) ---
     VFUNC_RAW(125);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

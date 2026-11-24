@@ -2,7 +2,7 @@
 // Class: CDOTA_Item_Aghanims_Shard (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ITEM_AGHANIMS_SHARD_HPP
 #define ISDK_CDOTA_ITEM_AGHANIMS_SHARD_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Item_Aghanims_Shard : CDOTA_Item {
 
     FIELD(m_bHasMultipleOptions, bool);                     // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3B133D8, 484 total) ---
+    // --- Virtual functions (vtable RVA: 0x3B16B68, 484 total) ---
 };
 
 } // namespace sdk

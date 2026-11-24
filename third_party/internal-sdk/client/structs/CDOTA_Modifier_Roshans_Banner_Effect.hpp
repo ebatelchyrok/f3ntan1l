@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Roshans_Banner_Effect (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ROSHANS_BANNER_EFFECT_HPP
 #define ISDK_CDOTA_MODIFIER_ROSHANS_BANNER_EFFECT_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Roshans_Banner_Effect : CDOTA_Buff {
     FIELD(hp_bonus, int32_t);                               // int32 (4)
     FIELD(model_scale, int32_t);                            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x48A4E58, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x48A7768, 111 total) ---
 };
 
 } // namespace sdk

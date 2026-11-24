@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Kez_Katana_Shard_Active (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_KEZ_KATANA_SHARD_ACTIVE_HPP
 #define ISDK_CDOTA_MODIFIER_KEZ_KATANA_SHARD_ACTIVE_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Kez_Katana_Shard_Active : CDOTA_Buff {
     FIELD(m_hTarget, CHandle);                              // CHandle< CBaseEntity > (4)
     FIELD(m_bStunned, bool);                                // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3743FD0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3747C50, 125 total) ---
 };
 
 } // namespace sdk

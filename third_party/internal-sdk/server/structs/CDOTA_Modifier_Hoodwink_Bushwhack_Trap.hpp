@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Hoodwink_Bushwhack_Trap (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_HOODWINK_BUSHWHACK_TRAP_HPP
 #define ISDK_CDOTA_MODIFIER_HOODWINK_BUSHWHACK_TRAP_HPP
@@ -30,7 +30,7 @@ struct CDOTA_Modifier_Hoodwink_Bushwhack_Trap : CDOTA_Buff {
     FIELD(m_vPullPosition, Vec3);                           // VectorWS (12)
     FIELD(m_vDir, Vec3);                                    // Vector (12)
 
-    // --- Virtual functions (vtable RVA: 0x3689710, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x368D050, 125 total) ---
 };
 
 } // namespace sdk

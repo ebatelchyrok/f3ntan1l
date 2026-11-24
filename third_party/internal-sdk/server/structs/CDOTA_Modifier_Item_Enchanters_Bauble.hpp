@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Enchanters_Bauble (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_ENCHANTERS_BAUBLE_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_ENCHANTERS_BAUBLE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Item_Enchanters_Bauble : CDOTA_Buff_Item {
     FIELD(enchantment_bonus_base, float);                   // float32 (4)
     FIELD(m_bRecursionGuard, bool);                         // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3B5C1F0, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3B5F980, 126 total) ---
 };
 
 } // namespace sdk

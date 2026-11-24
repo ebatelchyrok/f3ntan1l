@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Silencer_GlobalSilence (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SILENCER_GLOBALSILENCE_HPP
 #define ISDK_CDOTA_ABILITY_SILENCER_GLOBALSILENCE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Silencer_GlobalSilence : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Silencer_GlobalSilence");
 
 
-    // --- Virtual functions (vtable RVA: 0x3642E50, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x36466E0, 424 total) ---
 };
 
 } // namespace sdk

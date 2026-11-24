@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Nyx_Assassin_Impale (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NYX_ASSASSIN_IMPALE_HPP
 #define ISDK_CDOTA_MODIFIER_NYX_ASSASSIN_IMPALE_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Nyx_Assassin_Impale : CDOTA_Buff {
     FIELD(m_flCurTime, float);                              // float32 (4)
     FIELD(m_bDamageApplied, bool);                          // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x37801F8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3783ED0, 125 total) ---
 };
 
 } // namespace sdk

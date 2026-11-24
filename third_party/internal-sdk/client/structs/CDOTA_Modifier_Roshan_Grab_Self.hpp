@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Roshan_Grab_Self (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ROSHAN_GRAB_SELF_HPP
 #define ISDK_CDOTA_MODIFIER_ROSHAN_GRAB_SELF_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Roshan_Grab_Self : CDOTA_Buff {
     FIELD(m_vCasterStartPos, Vec3);                         // VectorWS (12)
     FIELD(interval, float);                                 // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x417CEE0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x417FE70, 111 total) ---
 };
 
 } // namespace sdk

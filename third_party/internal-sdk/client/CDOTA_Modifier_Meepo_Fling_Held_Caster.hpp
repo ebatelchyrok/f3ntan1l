@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Meepo_Fling_Held_Caster (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MEEPO_FLING_HELD_CASTER_HPP
 #define ISDK_CDOTA_MODIFIER_MEEPO_FLING_HELD_CASTER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Meepo_Fling_Held_Caster : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Meepo_Fling_Held_Caster");
 
 
-    // --- Virtual functions (vtable RVA: 0x4483718, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4486738, 111 total) ---
 };
 
 } // namespace sdk

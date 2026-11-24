@@ -2,7 +2,7 @@
 // Class: C_SpeechBubbleManager (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_SPEECHBUBBLEMANAGER_HPP
 #define ISDK_C_SPEECHBUBBLEMANAGER_HPP
@@ -18,7 +18,7 @@ struct C_SpeechBubbleManager : C_BaseEntity {
     FIELD_BLOB(m_SpeechBubbles, 1400);                      // C_UtlVectorEmbeddedNetworkVar< C_SpeechBubbleInfo > (1400)
     FIELD_ARRAY(m_nLastCountInQueue, uint32_t, 4);          // uint32[4] (16)
 
-    // --- Virtual functions (vtable RVA: 0x4AC4268, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x4AC5F78, 229 total) ---
 };
 
 } // namespace sdk

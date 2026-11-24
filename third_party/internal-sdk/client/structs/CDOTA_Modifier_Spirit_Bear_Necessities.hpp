@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Spirit_Bear_Necessities (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SPIRIT_BEAR_NECESSITIES_HPP
 #define ISDK_CDOTA_MODIFIER_SPIRIT_BEAR_NECESSITIES_HPP
@@ -28,7 +28,7 @@ struct CDOTA_Modifier_Spirit_Bear_Necessities : CDOTA_Buff {
     FIELD(bonus_evasion, float);                            // float32 (4)
     FIELD(item_slots, int32_t);                             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x430D150, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4310D98, 111 total) ---
 };
 
 } // namespace sdk

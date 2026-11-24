@@ -2,7 +2,7 @@
 // Class: CPortraitData (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CBasePortraitData
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPORTRAITDATA_HPP
 #define ISDK_CPORTRAITDATA_HPP
@@ -19,10 +19,10 @@ struct CPortraitData : CBasePortraitData {
     FIELD_BLOB(m_RenderList, 24);                           // CUtlVector< CHandle< C_BaseEntity > > (24)
     FIELD(m_hHero, CHandle);                                // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x4AC17F8, 5 total) ---
+    // --- Virtual functions (vtable RVA: 0x4AC3508, 5 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 83 E...
-    VFUNC_RAW(3);                                           // sig: 40 53 56 41 54 48 83 EC 20 48 8B F2 48 8... reads: 0xDC0, 0xDF0
+    VFUNC_RAW(3);                                           // sig: 40 53 56 41 54 48 83 EC 20 48 8B F2 48 8...
     VFUNC_RAW(4);                                           // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

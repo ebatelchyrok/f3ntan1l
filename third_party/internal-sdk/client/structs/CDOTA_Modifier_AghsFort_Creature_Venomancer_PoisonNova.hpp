@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_Creature_Venomancer_PoisonNova (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_CREATURE_VENOMANCER_POISONNOVA_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_CREATURE_VENOMANCER_POISONNOVA_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_AghsFort_Creature_Venomancer_PoisonNova : CDOTA_Buff {
 
     FIELD(damage, int32_t);                                 // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4AE16A0, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x4AE4098, 112 total) ---
     VFUNC_RAW(111);                                         // sig: 66 0F 6E 81 F8 1A 00 00 33 C0 0F 5B C0 4...
 };
 

@@ -2,7 +2,7 @@
 // Class: CNmEventConsumerCamera (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmEventConsumer
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMEVENTCONSUMERCAMERA_HPP
 #define ISDK_CNMEVENTCONSUMERCAMERA_HPP
@@ -16,7 +16,7 @@ struct CNmEventConsumerCamera : CNmEventConsumer {
     SCHEMA_CLASS("client.dll", "CNmEventConsumerCamera");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DEB348, 12 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DED358, 12 total) ---
 };
 
 } // namespace sdk

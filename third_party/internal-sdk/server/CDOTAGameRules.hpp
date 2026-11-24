@@ -2,7 +2,7 @@
 // Class: CDOTAGameRules (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CMultiplayRules
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTAGAMERULES_HPP
 #define ISDK_CDOTAGAMERULES_HPP
@@ -353,7 +353,7 @@ struct CDOTAGameRules : CMultiplayRules {
     FIELD(m_nMultipleTickFrameCount, int32_t);              // int32 (4)
     FIELD(m_nTimesPlayersDisconnected, int32_t);            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3CE2DB0, 124 total) ---
+    // --- Virtual functions (vtable RVA: 0x3CE5A20, 124 total) ---
 };
 
 } // namespace sdk

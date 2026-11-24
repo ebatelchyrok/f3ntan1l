@@ -2,7 +2,7 @@
 // Class: C_DOTA_Item_Mechanical_Arm (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ITEM_MECHANICAL_ARM_HPP
 #define ISDK_C_DOTA_ITEM_MECHANICAL_ARM_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Item_Mechanical_Arm : C_DOTA_Item {
     SCHEMA_CLASS("client.dll", "C_DOTA_Item_Mechanical_Arm");
 
 
-    // --- Virtual functions (vtable RVA: 0x486D950, 409 total) ---
+    // --- Virtual functions (vtable RVA: 0x4870260, 409 total) ---
     VFUNC_RAW(407);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(408);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };

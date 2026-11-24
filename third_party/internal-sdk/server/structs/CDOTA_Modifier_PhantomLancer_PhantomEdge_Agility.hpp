@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_PhantomLancer_PhantomEdge_Agility (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PHANTOMLANCER_PHANTOMEDGE_AGILITY_HPP
 #define ISDK_CDOTA_MODIFIER_PHANTOMLANCER_PHANTOMEDGE_AGILITY_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_PhantomLancer_PhantomEdge_Agility : CDOTA_Buff {
 
     FIELD(bonus_agility, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3268428, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x326C478, 125 total) ---
 };
 
 } // namespace sdk

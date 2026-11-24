@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Lycan_FeralImpulse (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_LYCAN_FERALIMPULSE_HPP
 #define ISDK_C_DOTA_ABILITY_LYCAN_FERALIMPULSE_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Lycan_FeralImpulse : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Lycan_FeralImpulse");
 
 
-    // --- Virtual functions (vtable RVA: 0x4369168, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x436B9D8, 367 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: C_DOTA_Item_Enhancement_Hulking (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ITEM_ENHANCEMENT_HULKING_HPP
 #define ISDK_C_DOTA_ITEM_ENHANCEMENT_HULKING_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Item_Enhancement_Hulking : C_DOTA_Item {
     SCHEMA_CLASS("client.dll", "C_DOTA_Item_Enhancement_Hulking");
 
 
-    // --- Virtual functions (vtable RVA: 0x4805A88, 407 total) ---
+    // --- Virtual functions (vtable RVA: 0x4808398, 407 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Enigma_BlackHoleThinker (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ENIGMA_BLACKHOLETHINKER_HPP
 #define ISDK_CDOTA_MODIFIER_ENIGMA_BLACKHOLETHINKER_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Enigma_BlackHoleThinker : CDOTA_Buff {
     FIELD(m_bFoundFive, bool);                              // bool (1)
     FIELD(m_bGrantedKillEater, bool);                       // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x33212B0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3328110, 125 total) ---
 };
 
 } // namespace sdk

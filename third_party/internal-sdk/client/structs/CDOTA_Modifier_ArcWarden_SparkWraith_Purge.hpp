@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ArcWarden_SparkWraith_Purge (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ARCWARDEN_SPARKWRAITH_PURGE_HPP
 #define ISDK_CDOTA_MODIFIER_ARCWARDEN_SPARKWRAITH_PURGE_HPP
@@ -17,8 +17,8 @@ struct CDOTA_Modifier_ArcWarden_SparkWraith_Purge : CDOTA_Buff {
 
     FIELD(move_speed_slow_pct, float);                      // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43E68E8, 112 total) ---
-    VFUNC(111, void*, GetQOriginalAngle);                   // source: member_infer
+    // --- Virtual functions (vtable RVA: 0x43E9188, 112 total) ---
+    VFUNC_RAW(111);                                         // sig: F3 0F 10 81 F8 1A 00 00 33 C0 0F 57 05 7...
 };
 
 } // namespace sdk

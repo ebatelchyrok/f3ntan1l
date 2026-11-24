@@ -2,7 +2,7 @@
 // Class: CSurvivorsPowerUpDefinition_ProjectileAttack (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsPowerUpDefinition
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSPOWERUPDEFINITION_PROJECTILEATTACK_HPP
 #define ISDK_CSURVIVORSPOWERUPDEFINITION_PROJECTILEATTACK_HPP
@@ -23,11 +23,11 @@ struct CSurvivorsPowerUpDefinition_ProjectileAttack : CSurvivorsPowerUpDefinitio
     FIELD(m_bAbilityActiveWhileProjectileIsAlive, bool);    // bool (1)
     FIELD_BLOB(m_sParticle, 224);                           // CResourceNameTyped< CWeakHandle< InfoForResourceTypeIParticleSystemDefinition > > (224)
 
-    // --- Virtual functions (vtable RVA: 0x4FBDE70, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FBFB50, 6 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: E9 ? ? ? ? CC CC CC CC CC CC CC CC CC CC...
     VFUNC_RAW(2);                                           // sig: 4C 8D 05 ? ? ? ? E9 ? ? ? ? CC CC CC CC ...
-    VFUNC_RAW(4);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B FA 4... reads: 0x6BC
+    VFUNC_RAW(4);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B FA 4...
 };
 
 } // namespace sdk

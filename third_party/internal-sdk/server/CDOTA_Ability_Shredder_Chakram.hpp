@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Shredder_Chakram (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SHREDDER_CHAKRAM_HPP
 #define ISDK_CDOTA_ABILITY_SHREDDER_CHAKRAM_HPP
@@ -30,7 +30,7 @@ struct CDOTA_Ability_Shredder_Chakram : CDOTABaseAbility {
     FIELD(m_hThinker, CHandle);                             // CHandle< CBaseEntity > (4)
     FIELD_BLOB(m_hReturnHits, 24);                          // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x38CE238, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x38D19A8, 424 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Boss_DarkWillow_Bedlam (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BOSS_DARKWILLOW_BEDLAM_HPP
 #define ISDK_CDOTA_MODIFIER_BOSS_DARKWILLOW_BEDLAM_HPP
@@ -27,7 +27,7 @@ struct CDOTA_Modifier_Boss_DarkWillow_Bedlam : CDOTA_Buff {
     FIELD(m_bSetupWarning, bool);                           // bool (1)
     FIELD_BLOB(m_nPreviewFX, 4);                            // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3EB3D60, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3EB6D60, 125 total) ---
 };
 
 } // namespace sdk

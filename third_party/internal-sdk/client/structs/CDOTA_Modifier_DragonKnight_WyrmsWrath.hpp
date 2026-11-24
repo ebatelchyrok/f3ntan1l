@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DragonKnight_WyrmsWrath (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DRAGONKNIGHT_WYRMSWRATH_HPP
 #define ISDK_CDOTA_MODIFIER_DRAGONKNIGHT_WYRMSWRATH_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_DragonKnight_WyrmsWrath : CDOTA_Buff {
     FIELD(magic_damage, float);                             // float32 (4)
     FIELD(bonus_aoe, float);                                // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4208460, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x420BED0, 111 total) ---
 };
 
 } // namespace sdk

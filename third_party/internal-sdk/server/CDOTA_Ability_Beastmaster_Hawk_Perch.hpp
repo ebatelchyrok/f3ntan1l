@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Beastmaster_Hawk_Perch (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_BEASTMASTER_HAWK_PERCH_HPP
 #define ISDK_CDOTA_ABILITY_BEASTMASTER_HAWK_PERCH_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Beastmaster_Hawk_Perch : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Beastmaster_Hawk_Perch");
 
 
-    // --- Virtual functions (vtable RVA: 0x3367B10, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x336BA90, 424 total) ---
 };
 
 } // namespace sdk

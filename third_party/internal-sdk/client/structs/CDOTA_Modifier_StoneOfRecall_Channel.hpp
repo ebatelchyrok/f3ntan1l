@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_StoneOfRecall_Channel (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_STONEOFRECALL_CHANNEL_HPP
 #define ISDK_CDOTA_MODIFIER_STONEOFRECALL_CHANNEL_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_StoneOfRecall_Channel : CDOTA_Buff {
 
     FIELD_BLOB(m_nScreenFXIndex, 4);                        // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x49584D0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x495A988, 111 total) ---
 };
 
 } // namespace sdk

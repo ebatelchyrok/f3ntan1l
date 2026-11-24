@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Earthshaker_EnchantTotem_BodyProjectile (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_EARTHSHAKER_ENCHANTTOTEM_BODYPROJECTILE_HPP
 #define ISDK_CDOTA_MODIFIER_EARTHSHAKER_ENCHANTTOTEM_BODYPROJECTILE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Earthshaker_EnchantTotem_BodyProjectile : CDOTA_Buff {
 
     FIELD(m_nProjectileHandle, int32_t);                    // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x31C2B28, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x31C6498, 125 total) ---
 };
 
 } // namespace sdk

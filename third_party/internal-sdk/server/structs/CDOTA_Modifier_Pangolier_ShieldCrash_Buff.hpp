@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Pangolier_ShieldCrash_Buff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PANGOLIER_SHIELDCRASH_BUFF_HPP
 #define ISDK_CDOTA_MODIFIER_PANGOLIER_SHIELDCRASH_BUFF_HPP
@@ -23,8 +23,8 @@ struct CDOTA_Modifier_Pangolier_ShieldCrash_Buff : CDOTA_Buff {
     FIELD(effectiveness_pct, float);                        // float32 (4)
     FIELD(m_flLastParryTime, float);                        // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3782F30, 127 total) ---
-    VFUNC_RAW(125);                                         // sig: 48 89 5C 24 10 48 89 74 24 18 57 48 83 E... reads: 0x1B08
+    // --- Virtual functions (vtable RVA: 0x3786BB8, 127 total) ---
+    VFUNC_RAW(125);                                         // sig: 48 89 5C 24 10 48 89 74 24 18 57 48 83 E...
     VFUNC_RAW(126);                                         // sig: 66 0F 6E 81 FC 1A 00 00 33 C0 0F 5B C0 4...
 };
 

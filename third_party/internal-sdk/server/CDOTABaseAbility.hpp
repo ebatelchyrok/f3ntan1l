@@ -2,7 +2,7 @@
 // Class: CDOTABaseAbility (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTABASEABILITY_HPP
 #define ISDK_CDOTABASEABILITY_HPP
@@ -72,7 +72,7 @@ struct CDOTABaseAbility : CBaseEntity {
     FIELD_BLOB(m_nBackedByEconItemIndex, 4);                // item_definition_index_t (4)
     FIELD(m_bAltCastOrdered, bool);                         // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3EBFA50, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3EC26C0, 424 total) ---
 };
 
 } // namespace sdk

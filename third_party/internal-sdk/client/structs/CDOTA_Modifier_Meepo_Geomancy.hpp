@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Meepo_Geomancy (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MEEPO_GEOMANCY_HPP
 #define ISDK_CDOTA_MODIFIER_MEEPO_GEOMANCY_HPP
@@ -26,7 +26,7 @@ struct CDOTA_Modifier_Meepo_Geomancy : CDOTA_Buff {
     FIELD(m_flWaterMoveSlow, float);                        // float32 (4)
     FIELD(m_hPrimeDivided, CHandle);                        // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x4488210, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x448B230, 111 total) ---
 };
 
 } // namespace sdk

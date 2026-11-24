@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Meepo_Geomancy (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_MEEPO_GEOMANCY_HPP
 #define ISDK_CDOTA_ABILITY_MEEPO_GEOMANCY_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Meepo_Geomancy : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Meepo_Geomancy");
 
 
-    // --- Virtual functions (vtable RVA: 0x37EE698, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x37F1F48, 424 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Phantom_Assassin_GroundDagger (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PHANTOM_ASSASSIN_GROUNDDAGGER_HPP
 #define ISDK_CDOTA_MODIFIER_PHANTOM_ASSASSIN_GROUNDDAGGER_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Phantom_Assassin_GroundDagger : CDOTA_Buff {
 
     FIELD(m_bLanded, bool);                                 // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x332E5A8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3335818, 125 total) ---
 };
 
 } // namespace sdk

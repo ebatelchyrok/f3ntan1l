@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Dagon (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DAGON_HPP
 #define ISDK_CDOTA_MODIFIER_DAGON_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Dagon : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Dagon");
 
 
-    // --- Virtual functions (vtable RVA: 0x468EF28, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4691808, 111 total) ---
 };
 
 } // namespace sdk

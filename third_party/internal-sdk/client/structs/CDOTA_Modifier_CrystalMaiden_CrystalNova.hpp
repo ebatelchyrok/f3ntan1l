@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_CrystalMaiden_CrystalNova (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CRYSTALMAIDEN_CRYSTALNOVA_HPP
 #define ISDK_CDOTA_MODIFIER_CRYSTALMAIDEN_CRYSTALNOVA_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_CrystalMaiden_CrystalNova : CDOTA_Buff {
     FIELD(movespeed_slow, int32_t);                         // int32 (4)
     FIELD(attackspeed_slow, int32_t);                       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FBB5C8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FBE5D8, 111 total) ---
 };
 
 } // namespace sdk

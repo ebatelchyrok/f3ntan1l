@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifer_Item_GlovesOfHaste (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFER_ITEM_GLOVESOFHASTE_HPP
 #define ISDK_CDOTA_MODIFER_ITEM_GLOVESOFHASTE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifer_Item_GlovesOfHaste : CDOTA_Buff_Item {
 
     FIELD(bonus_attack_speed, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x46C6B00, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x46C93E0, 112 total) ---
 };
 
 } // namespace sdk

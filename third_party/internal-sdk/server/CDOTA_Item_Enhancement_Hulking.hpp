@@ -2,7 +2,7 @@
 // Class: CDOTA_Item_Enhancement_Hulking (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ITEM_ENHANCEMENT_HULKING_HPP
 #define ISDK_CDOTA_ITEM_ENHANCEMENT_HULKING_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Item_Enhancement_Hulking : CDOTA_Item {
     SCHEMA_CLASS("server.dll", "CDOTA_Item_Enhancement_Hulking");
 
 
-    // --- Virtual functions (vtable RVA: 0x3B6FCA0, 484 total) ---
+    // --- Virtual functions (vtable RVA: 0x3B73430, 484 total) ---
 };
 
 } // namespace sdk

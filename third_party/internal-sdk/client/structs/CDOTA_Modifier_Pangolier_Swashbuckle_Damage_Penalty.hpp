@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Pangolier_Swashbuckle_Damage_Penalty (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PANGOLIER_SWASHBUCKLE_DAMAGE_PENALTY_HPP
 #define ISDK_CDOTA_MODIFIER_PANGOLIER_SWASHBUCKLE_DAMAGE_PENALTY_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Pangolier_Swashbuckle_Damage_Penalty : CDOTA_Buff {
 
     FIELD(damage_penalty, int32_t);                         // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x44A0338, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x44A3358, 111 total) ---
 };
 
 } // namespace sdk

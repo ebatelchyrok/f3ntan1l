@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_AbyssalUnderlord_AtrophyAura (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_ABYSSALUNDERLORD_ATROPHYAURA_HPP
 #define ISDK_CDOTA_ABILITY_ABYSSALUNDERLORD_ATROPHYAURA_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_AbyssalUnderlord_AtrophyAura : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_AbyssalUnderlord_AtrophyAura");
 
 
-    // --- Virtual functions (vtable RVA: 0x4400630, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x4402EB0, 367 total) ---
     VFUNC_RAW(366);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

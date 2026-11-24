@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_VengefulSpirit_Command_Negative_Aura_Effect (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VENGEFULSPIRIT_COMMAND_NEGATIVE_AURA_EFFECT_HPP
 #define ISDK_CDOTA_MODIFIER_VENGEFULSPIRIT_COMMAND_NEGATIVE_AURA_EFFECT_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_VengefulSpirit_Command_Negative_Aura_Effect : CDOTA_Buff {
 
     FIELD(bonus_damage_pct, int32_t);                       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3265498, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x32694E8, 125 total) ---
 };
 
 } // namespace sdk

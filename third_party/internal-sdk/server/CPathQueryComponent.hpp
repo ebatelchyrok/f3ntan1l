@@ -2,7 +2,7 @@
 // Class: CPathQueryComponent (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CEntityComponent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPATHQUERYCOMPONENT_HPP
 #define ISDK_CPATHQUERYCOMPONENT_HPP
@@ -15,7 +15,7 @@ struct CPathQueryComponent {
     SCHEMA_CLASS("server.dll", "CPathQueryComponent");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DFC8E8, 7 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DFF4D8, 7 total) ---
 };
 
 } // namespace sdk

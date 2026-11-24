@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Passive_Stone_Of_Recall (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PASSIVE_STONE_OF_RECALL_HPP
 #define ISDK_CDOTA_MODIFIER_PASSIVE_STONE_OF_RECALL_HPP
@@ -26,7 +26,7 @@ struct CDOTA_Modifier_Passive_Stone_Of_Recall : CDOTA_Buff {
     FIELD_BLOB(m_nFxProgress, 4);                           // ParticleIndex_t (4)
     FIELD(m_bPlantedByItem, bool);                          // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x49567B0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4958C40, 111 total) ---
 };
 
 } // namespace sdk

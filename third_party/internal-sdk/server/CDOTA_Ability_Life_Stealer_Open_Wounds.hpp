@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Life_Stealer_Open_Wounds (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_LIFE_STEALER_OPEN_WOUNDS_HPP
 #define ISDK_CDOTA_ABILITY_LIFE_STEALER_OPEN_WOUNDS_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Life_Stealer_Open_Wounds : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Life_Stealer_Open_Wounds");
 
 
-    // --- Virtual functions (vtable RVA: 0x35E0328, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x35E3C88, 424 total) ---
 };
 
 } // namespace sdk

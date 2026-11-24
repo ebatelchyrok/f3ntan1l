@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Clinkz_SearingArrows (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_CLINKZ_SEARINGARROWS_HPP
 #define ISDK_CDOTA_ABILITY_CLINKZ_SEARINGARROWS_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Clinkz_SearingArrows : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_Clinkz_SearingArrows");
 
 
-    // --- Virtual functions (vtable RVA: 0x42968B0, 368 total) ---
+    // --- Virtual functions (vtable RVA: 0x4299520, 368 total) ---
 };
 
 } // namespace sdk

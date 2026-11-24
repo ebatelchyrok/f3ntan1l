@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_DoomBringer_Devour (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_DOOMBRINGER_DEVOUR_HPP
 #define ISDK_C_DOTA_ABILITY_DOOMBRINGER_DEVOUR_HPP
@@ -19,7 +19,7 @@ struct C_DOTA_Ability_DoomBringer_Devour : C_DOTABaseAbility {
     FIELD(ability_bonus_level, int32_t);                    // int32 (4)
     FIELD_BLOB(m_vecAbilityDraftStolenAbilities, 24);       // CUtlVector< CHandle< C_DOTABaseAbility > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x42AF4E8, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x42B2158, 366 total) ---
 };
 
 } // namespace sdk

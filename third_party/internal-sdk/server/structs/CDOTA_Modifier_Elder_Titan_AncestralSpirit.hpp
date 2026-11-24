@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Elder_Titan_AncestralSpirit (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ELDER_TITAN_ANCESTRALSPIRIT_HPP
 #define ISDK_CDOTA_MODIFIER_ELDER_TITAN_ANCESTRALSPIRIT_HPP
@@ -26,8 +26,8 @@ struct CDOTA_Modifier_Elder_Titan_AncestralSpirit : CDOTA_Buff {
     FIELD(m_vCasterStartPosition, Vec3);                    // VectorWS (12)
     FIELD(m_vSpiritStartPosition, Vec3);                    // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x36ACAD8, 129 total) ---
-    VFUNC_RAW(125);                                         // sig: 8B 81 0C 1B 00 00 89 42 04 33 C0 48 89 4... reads: 0x1B0C
+    // --- Virtual functions (vtable RVA: 0x36B03B8, 129 total) ---
+    VFUNC_RAW(125);                                         // sig: 8B 81 0C 1B 00 00 89 42 04 33 C0 48 89 4...
     VFUNC_RAW(126);                                         // sig: 48 89 6C 24 18 48 89 74 24 20 41 56 48 8...
     VFUNC_RAW(127);                                         // sig: 33 C0 C7 02 01 00 00 00 48 89 42 08 48 8...
     VFUNC_RAW(128);                                         // sig: 33 C0 C7 02 01 00 00 00 48 89 42 08 48 8...

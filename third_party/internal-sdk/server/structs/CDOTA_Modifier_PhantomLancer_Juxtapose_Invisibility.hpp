@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_PhantomLancer_Juxtapose_Invisibility (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Invisible
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PHANTOMLANCER_JUXTAPOSE_INVISIBILITY_HPP
 #define ISDK_CDOTA_MODIFIER_PHANTOMLANCER_JUXTAPOSE_INVISIBILITY_HPP
@@ -17,8 +17,8 @@ struct CDOTA_Modifier_PhantomLancer_Juxtapose_Invisibility : CDOTA_Modifier_Invi
 
     FIELD(invis_movespeed, float);                          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x325AC80, 130 total) ---
-    VFUNC_RAW(125);                                         // sig: 48 89 5C 24 10 48 89 74 24 18 57 48 83 E... reads: 0x1B00
+    // --- Virtual functions (vtable RVA: 0x325ECE0, 130 total) ---
+    VFUNC_RAW(125);                                         // sig: 48 89 5C 24 10 48 89 74 24 18 57 48 83 E...
     VFUNC_RAW(126);                                         // sig: 48 89 5C 24 08 48 89 6C 24 10 48 89 74 2...
     VFUNC_RAW(127);                                         // sig: 48 89 5C 24 08 48 89 6C 24 10 48 89 74 2...
     VFUNC_RAW(128);                                         // sig: 48 89 5C 24 08 57 48 83 EC 30 48 8B DA 3...

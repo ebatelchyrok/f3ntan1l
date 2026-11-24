@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_TemplarAssassin_Meld_Animation (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TEMPLARASSASSIN_MELD_ANIMATION_HPP
 #define ISDK_CDOTA_MODIFIER_TEMPLARASSASSIN_MELD_ANIMATION_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_TemplarAssassin_Meld_Animation : CDOTA_Buff {
 
     FIELD(launched_attack, bool);                           // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x33E6198, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33E9D78, 125 total) ---
 };
 
 } // namespace sdk

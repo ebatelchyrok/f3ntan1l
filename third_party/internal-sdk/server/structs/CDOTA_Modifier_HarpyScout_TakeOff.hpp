@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_HarpyScout_TakeOff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_HARPYSCOUT_TAKEOFF_HPP
 #define ISDK_CDOTA_MODIFIER_HARPYSCOUT_TAKEOFF_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_HarpyScout_TakeOff : CDOTA_Buff {
     FIELD(move_speed_penalty, int32_t);                     // int32 (4)
     FIELD(cost_per_second, float);                          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3D6E630, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D71370, 125 total) ---
 };
 
 } // namespace sdk

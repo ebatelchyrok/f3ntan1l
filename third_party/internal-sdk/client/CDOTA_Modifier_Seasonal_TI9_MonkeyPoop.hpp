@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Seasonal_TI9_MonkeyPoop (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SEASONAL_TI9_MONKEYPOOP_HPP
 #define ISDK_CDOTA_MODIFIER_SEASONAL_TI9_MONKEYPOOP_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Seasonal_TI9_MonkeyPoop : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Seasonal_TI9_MonkeyPoop");
 
 
-    // --- Virtual functions (vtable RVA: 0x4B42790, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B44490, 111 total) ---
 };
 
 } // namespace sdk

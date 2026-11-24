@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Morphling_ScepterStatsDrain_Strength_Buff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MORPHLING_SCEPTERSTATSDRAIN_STRENGTH_BUFF_HPP
 #define ISDK_CDOTA_MODIFIER_MORPHLING_SCEPTERSTATSDRAIN_STRENGTH_BUFF_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Morphling_ScepterStatsDrain_Strength_Buff : CDOTA_Buff {
     FIELD(nAgiSteal, int32_t);                              // int32 (4)
     FIELD(nIntSteal, int32_t);                              // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3189598, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x318E6D8, 125 total) ---
 };
 
 } // namespace sdk

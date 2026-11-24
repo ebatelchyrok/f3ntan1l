@@ -2,7 +2,7 @@
 // Class: CSurvivorsUnit (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSUNIT_HPP
 #define ISDK_CSURVIVORSUNIT_HPP
@@ -28,16 +28,16 @@ struct CSurvivorsUnit : CSurvivorsEntity {
     FIELD(m_flBodyRadius, float);                           // float32 (4)
     FIELD_BLOB(m_playingStatusParticle, 224);               // CResourceNameTyped< CWeakHandle< InfoForResourceTypeIParticleSystemDefinition > > (224)
 
-    // --- Virtual functions (vtable RVA: 0x4FC1D68, 13 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FC3A48, 13 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA E8 ? ? ? ? 48...
     VFUNC_RAW(1);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 8B DA 48 8...
-    VFUNC_RAW(2);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B D9 4... reads: 0x18, 0x54
-    VFUNC_RAW(3);                                           // sig: 48 89 5C 24 18 48 89 74 24 20 F3 0F 11 4... reads: 0x78
-    VFUNC_RAW(4);                                           // sig: F3 0F 11 4C 24 10 53 48 83 EC 20 F3 0F 1... reads: 0x2C, 0x30
-    VFUNC_RAW(6);                                           // sig: F3 0F 10 41 40 C3 CC CC CC CC CC CC CC C... reads: 0x40
+    VFUNC_RAW(2);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B D9 4...
+    VFUNC_RAW(3);                                           // sig: 48 89 5C 24 18 48 89 74 24 20 F3 0F 11 4...
+    VFUNC_RAW(4);                                           // sig: F3 0F 11 4C 24 10 53 48 83 EC 20 F3 0F 1...
+    VFUNC_RAW(6);                                           // sig: F3 0F 10 41 40 C3 CC CC CC CC CC CC CC C...
     VFUNC_RAW(7);                                           // sig: C7 41 54 FF FF FF FF C3 CC CC CC CC CC C...
     VFUNC_RAW(11);                                          // sig: 48 83 EC 28 E8 ? ? ? ? 34 01 48 83 C4 28...
-    VFUNC_RAW(12);                                          // sig: 48 8B C4 53 56 48 83 EC 68 48 89 68 10 4... reads: 0x78
+    VFUNC_RAW(12);                                          // sig: 48 8B C4 53 56 48 83 EC 68 48 89 68 10 4...
 };
 
 } // namespace sdk

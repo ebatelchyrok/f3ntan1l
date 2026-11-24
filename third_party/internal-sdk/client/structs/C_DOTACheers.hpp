@@ -2,7 +2,7 @@
 // Class: C_DOTACheers (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTACHEERS_HPP
 #define ISDK_C_DOTACHEERS_HPP
@@ -22,7 +22,7 @@ struct C_DOTACheers : C_BaseEntity {
     FIELD(m_nRadiantCrowdLevel, int32_t);                   // ECrowdLevel (4)
     FIELD(m_nDireCrowdLevel, int32_t);                      // ECrowdLevel (4)
 
-    // --- Virtual functions (vtable RVA: 0x4A89E08, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A8BB08, 229 total) ---
 };
 
 } // namespace sdk

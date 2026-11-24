@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Earthshaker_Arcana_Kill_Effect (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_EARTHSHAKER_ARCANA_KILL_EFFECT_HPP
 #define ISDK_CDOTA_MODIFIER_EARTHSHAKER_ARCANA_KILL_EFFECT_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Earthshaker_Arcana_Kill_Effect : CDOTA_Buff {
     FIELD(m_bFrozen, bool);                                 // bool (1)
     FIELD(m_bFlail, bool);                                  // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3FAD230, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FB0250, 111 total) ---
 };
 
 } // namespace sdk

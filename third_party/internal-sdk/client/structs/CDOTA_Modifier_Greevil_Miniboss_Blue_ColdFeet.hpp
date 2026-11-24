@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Greevil_Miniboss_Blue_ColdFeet (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_GREEVIL_MINIBOSS_BLUE_COLDFEET_HPP
 #define ISDK_CDOTA_MODIFIER_GREEVIL_MINIBOSS_BLUE_COLDFEET_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Greevil_Miniboss_Blue_ColdFeet : CDOTA_Buff {
     FIELD(break_distance, int32_t);                         // int32 (4)
     FIELD(stun_duration, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x49B8DF8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x49BA740, 111 total) ---
 };
 
 } // namespace sdk

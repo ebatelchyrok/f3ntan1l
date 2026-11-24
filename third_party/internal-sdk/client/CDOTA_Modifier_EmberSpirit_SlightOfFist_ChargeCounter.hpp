@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_EmberSpirit_SlightOfFist_ChargeCounter (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_LegacyChargeCounter
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_EMBERSPIRIT_SLIGHTOFFIST_CHARGECOUNTER_HPP
 #define ISDK_CDOTA_MODIFIER_EMBERSPIRIT_SLIGHTOFFIST_CHARGECOUNTER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_EmberSpirit_SlightOfFist_ChargeCounter : CDOTA_Modifier_Le
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_EmberSpirit_SlightOfFist_ChargeCounter");
 
 
-    // --- Virtual functions (vtable RVA: 0x43E2F50, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43E5850, 111 total) ---
 };
 
 } // namespace sdk

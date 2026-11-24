@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_PyrrhicCloak (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_PYRRHICCLOAK_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_PYRRHICCLOAK_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Item_PyrrhicCloak : CDOTA_Buff {
     FIELD(m_hTarget, CHandle);                              // CHandle< CBaseEntity > (4)
     FIELD(m_nBuffSerialNumber, int32_t);                    // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3C29388, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3C2CB18, 125 total) ---
 };
 
 } // namespace sdk

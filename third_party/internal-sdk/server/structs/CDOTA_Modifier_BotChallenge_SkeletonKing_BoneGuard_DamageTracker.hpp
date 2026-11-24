@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_BotChallenge_SkeletonKing_BoneGuard_DamageTracker (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BOTCHALLENGE_SKELETONKING_BONEGUARD_DAMAGETRACKER_HPP
 #define ISDK_CDOTA_MODIFIER_BOTCHALLENGE_SKELETONKING_BONEGUARD_DAMAGETRACKER_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_BotChallenge_SkeletonKing_BoneGuard_DamageTracker : CDOTA_
 
     FIELD(m_hBoneGuardSourceAbility, CHandle);              // CHandle< CDOTABaseAbility > (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F19AE8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F1C778, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AbyssalUnderlord_Underling_Autoattack (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ABYSSALUNDERLORD_UNDERLING_AUTOATTACK_HPP
 #define ISDK_CDOTA_MODIFIER_ABYSSALUNDERLORD_UNDERLING_AUTOATTACK_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_AbyssalUnderlord_Underling_Autoattack : CDOTA_Buff {
     FIELD(m_bRunningToFountain, bool);                      // bool (1)
     FIELD(underling_building_damage_reduction, int32_t);    // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3663998, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3666E90, 125 total) ---
 };
 
 } // namespace sdk

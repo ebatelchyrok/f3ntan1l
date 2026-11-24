@@ -2,7 +2,7 @@
 // Class: CNmEntityAttributeIntEvent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmEntityAttributeEventBase
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMENTITYATTRIBUTEINTEVENT_HPP
 #define ISDK_CNMENTITYATTRIBUTEINTEVENT_HPP
@@ -17,7 +17,7 @@ struct CNmEntityAttributeIntEvent : CNmEntityAttributeEventBase {
 
     FIELD(m_nIntValue, int32_t);                            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x50F1878, 9 total) ---
+    // --- Virtual functions (vtable RVA: 0x50F3568, 9 total) ---
 };
 
 } // namespace sdk

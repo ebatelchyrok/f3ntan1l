@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Batrider_Flamebreak_Knockback (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Knockback
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_BATRIDER_FLAMEBREAK_KNOCKBACK_HPP
 #define ISDK_CDOTA_ABILITY_BATRIDER_FLAMEBREAK_KNOCKBACK_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Batrider_Flamebreak_Knockback : CDOTA_Modifier_Knockback {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Batrider_Flamebreak_Knockback");
 
 
-    // --- Virtual functions (vtable RVA: 0x34B7A28, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34BB458, 125 total) ---
 };
 
 } // namespace sdk

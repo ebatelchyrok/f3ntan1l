@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Dazzle_Poison_Touch (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DAZZLE_POISON_TOUCH_HPP
 #define ISDK_CDOTA_MODIFIER_DAZZLE_POISON_TOUCH_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Dazzle_Poison_Touch : CDOTA_Buff {
     FIELD(attack_range_bonus, int32_t);                     // int32 (4)
     FIELD(undispellable, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x42469A8, 114 total) ---
+    // --- Virtual functions (vtable RVA: 0x4249D38, 114 total) ---
     VFUNC_RAW(111);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B DA 4...
     VFUNC_RAW(112);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
     VFUNC_RAW(113);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...

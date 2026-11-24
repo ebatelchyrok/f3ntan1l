@@ -2,7 +2,7 @@
 // Class: CDOTA_DataSpectator (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_DataNonSpectator
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_DATASPECTATOR_HPP
 #define ISDK_CDOTA_DATASPECTATOR_HPP
@@ -28,7 +28,7 @@ struct CDOTA_DataSpectator : CDOTA_DataNonSpectator {
     FIELD(m_fRadiantWinProbability, float);                 // float32 (4)
     FIELD_BLOB(m_ThreatLevelInfos, 24);                     // CUtlVectorEmbeddedNetworkVar< DOTAThreatLevelInfo_t > (104)
 
-    // --- Virtual functions (vtable RVA: 0x3F30D88, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F33948, 236 total) ---
 };
 
 } // namespace sdk

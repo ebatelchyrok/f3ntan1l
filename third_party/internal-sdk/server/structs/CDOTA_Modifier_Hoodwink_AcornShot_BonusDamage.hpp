@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Hoodwink_AcornShot_BonusDamage (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_HOODWINK_ACORNSHOT_BONUSDAMAGE_HPP
 #define ISDK_CDOTA_MODIFIER_HOODWINK_ACORNSHOT_BONUSDAMAGE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Hoodwink_AcornShot_BonusDamage : CDOTA_Buff {
     FIELD(acorn_shot_damage, int32_t);                      // int32 (4)
     FIELD(base_damage_pct, int32_t);                        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3671320, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3674C50, 125 total) ---
 };
 
 } // namespace sdk

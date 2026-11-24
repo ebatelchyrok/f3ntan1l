@@ -2,7 +2,7 @@
 // Class: IIntention (runtime-resolved offsets)
 // Module: server.dll
 // Parent: INextBotComponent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_IINTENTION_HPP
 #define ISDK_IINTENTION_HPP
@@ -16,7 +16,7 @@ struct IIntention : INextBotComponent {
     SCHEMA_CLASS("server.dll", "IIntention");
 
 
-    // --- Virtual functions (vtable RVA: 0x4281DE8, 65 total) ---
+    // --- Virtual functions (vtable RVA: 0x4284988, 65 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Marci_Bodyguarded (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MARCI_BODYGUARDED_HPP
 #define ISDK_CDOTA_MODIFIER_MARCI_BODYGUARDED_HPP
@@ -30,7 +30,7 @@ struct CDOTA_Modifier_Marci_Bodyguarded : CDOTA_Buff {
     FIELD(m_nDamageAbsorbed, int32_t);                      // int32 (4)
     FIELD(m_hPartner, CHandle);                             // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x37A63C8, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x37AA430, 126 total) ---
 };
 
 } // namespace sdk

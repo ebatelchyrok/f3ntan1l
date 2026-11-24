@@ -2,7 +2,7 @@
 // Class: C_IngameEvent_Base (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_INGAMEEVENT_BASE_HPP
 #define ISDK_C_INGAMEEVENT_BASE_HPP
@@ -44,7 +44,7 @@ struct C_IngameEvent_Base : C_BaseEntity {
     FIELD_ARRAY(m_PlayerBountyCount, int32_t, 10);          // int32[10] (40)
     FIELD_ARRAY(m_PlayerBountyTimestamp_Obsolete, int32_t, 24);// int32[24] (96)
 
-    // --- Virtual functions (vtable RVA: 0x4984160, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x4985E50, 236 total) ---
 };
 
 } // namespace sdk

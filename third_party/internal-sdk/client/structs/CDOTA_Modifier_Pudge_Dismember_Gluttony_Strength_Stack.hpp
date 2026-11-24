@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Pudge_Dismember_Gluttony_Strength_Stack (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PUDGE_DISMEMBER_GLUTTONY_STRENGTH_STACK_HPP
 #define ISDK_CDOTA_MODIFIER_PUDGE_DISMEMBER_GLUTTONY_STRENGTH_STACK_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Pudge_Dismember_Gluttony_Strength_Stack : CDOTA_Buff {
 
     FIELD(gluttony_strength_bonus, int32_t);                // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4045EF0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4048BC0, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_OgreBruiser_OgreSmash (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_OGREBRUISER_OGRESMASH_HPP
 #define ISDK_C_DOTA_ABILITY_OGREBRUISER_OGRESMASH_HPP
@@ -21,7 +21,7 @@ struct C_DOTA_Ability_OgreBruiser_OgreSmash : C_DOTABaseAbility {
     FIELD(damage_pct, float);                               // float32 (4)
     FIELD(flCooldown, float);                               // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x49E36C8, 369 total) ---
+    // --- Virtual functions (vtable RVA: 0x49E53D8, 369 total) ---
     VFUNC_RAW(366);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

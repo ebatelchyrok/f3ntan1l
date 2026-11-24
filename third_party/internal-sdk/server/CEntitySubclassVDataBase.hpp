@@ -2,7 +2,7 @@
 // Class: CEntitySubclassVDataBase (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CMemZeroOnNew
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CENTITYSUBCLASSVDATABASE_HPP
 #define ISDK_CENTITYSUBCLASSVDATABASE_HPP
@@ -15,7 +15,7 @@ struct CEntitySubclassVDataBase {
     SCHEMA_CLASS("server.dll", "CEntitySubclassVDataBase");
 
 
-    // --- Virtual functions (vtable RVA: 0x2FFCC28, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x2FFFC28, 6 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Special_Bonus_Unique_Batrider_2 (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_SPECIAL_BONUS_UNIQUE_BATRIDER_2_HPP
 #define ISDK_C_DOTA_ABILITY_SPECIAL_BONUS_UNIQUE_BATRIDER_2_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Special_Bonus_Unique_Batrider_2 : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Special_Bonus_Unique_Batrider_2");
 
 
-    // --- Virtual functions (vtable RVA: 0x425FC28, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4262898, 366 total) ---
 };
 
 } // namespace sdk

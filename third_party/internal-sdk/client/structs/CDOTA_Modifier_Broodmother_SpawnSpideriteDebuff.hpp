@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Broodmother_SpawnSpideriteDebuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BROODMOTHER_SPAWNSPIDERITEDEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_BROODMOTHER_SPAWNSPIDERITEDEBUFF_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Broodmother_SpawnSpideriteDebuff : CDOTA_Buff {
 
     FIELD(m_hParentSpider, CHandle);                        // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x423C8D0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x423FC08, 111 total) ---
 };
 
 } // namespace sdk

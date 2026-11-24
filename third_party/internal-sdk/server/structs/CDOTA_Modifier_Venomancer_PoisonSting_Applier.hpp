@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Venomancer_PoisonSting_Applier (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VENOMANCER_POISONSTING_APPLIER_HPP
 #define ISDK_CDOTA_MODIFIER_VENOMANCER_POISONSTING_APPLIER_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Venomancer_PoisonSting_Applier : CDOTA_Buff {
     FIELD(duration, float);                                 // float32 (4)
     FIELD(damage, float);                                   // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x33CB8C0, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x33CF968, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 40 55 56 41 54 41 56 41 57 48 83 EC 20 4...
 };
 

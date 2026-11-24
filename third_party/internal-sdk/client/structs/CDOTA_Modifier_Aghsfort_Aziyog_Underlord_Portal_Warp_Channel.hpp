@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Aghsfort_Aziyog_Underlord_Portal_Warp_Channel (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_AZIYOG_UNDERLORD_PORTAL_WARP_CHANNEL_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_AZIYOG_UNDERLORD_PORTAL_WARP_CHANNEL_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Aghsfort_Aziyog_Underlord_Portal_Warp_Channel : CDOTA_Buff
     FIELD(animation_rate, float);                           // float32 (4)
     FIELD(stop_distance, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4AC6848, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4AC9278, 111 total) ---
 };
 
 } // namespace sdk

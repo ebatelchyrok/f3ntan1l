@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DarkWillow_BrambleMaze_Thinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DARKWILLOW_BRAMBLEMAZE_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_DARKWILLOW_BRAMBLEMAZE_THINKER_HPP
@@ -15,8 +15,13 @@ namespace sdk {
 struct CDOTA_Modifier_DarkWillow_BrambleMaze_Thinker : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_DarkWillow_BrambleMaze_Thinker");
 
+    FIELD(latch_range, int32_t);                            // int32 (4)
+    FIELD(latch_vision, int32_t);                           // int32 (4)
+    FIELD(latch_creation_delay, float);                     // float32 (4)
+    FIELD(latch_duration, float);                           // float32 (4)
+    FIELD(m_bActive, bool);                                 // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x43CFDF0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43D26F0, 111 total) ---
 };
 
 } // namespace sdk

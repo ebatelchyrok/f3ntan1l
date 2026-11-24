@@ -2,7 +2,7 @@
 // Class: CLogicGameEvent (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CLogicalEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CLOGICGAMEEVENT_HPP
 #define ISDK_CLOGICGAMEEVENT_HPP
@@ -17,7 +17,7 @@ struct CLogicGameEvent : CLogicalEntity {
 
     FIELD(m_iszEventName, void*);                           // CUtlSymbolLarge (8)
 
-    // --- Virtual functions (vtable RVA: 0x3E4E260, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E50E30, 236 total) ---
 };
 
 } // namespace sdk

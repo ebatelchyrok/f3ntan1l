@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Enhancement_Fleetfooted (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_ENHANCEMENT_FLEETFOOTED_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_ENHANCEMENT_FLEETFOOTED_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Item_Enhancement_Fleetfooted : CDOTA_Buff_Item {
 
     FIELD(movespeed, float);                                // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x47F06E8, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x47F2FF8, 112 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AbyssalUnderlord_AtrophyAura_Scepter (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ABYSSALUNDERLORD_ATROPHYAURA_SCEPTER_HPP
 #define ISDK_CDOTA_MODIFIER_ABYSSALUNDERLORD_ATROPHYAURA_SCEPTER_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_AbyssalUnderlord_AtrophyAura_Scepter : CDOTA_Buff {
 
     FIELD(bonus_damage_from_creep, int32_t);                // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43EEA90, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43F1368, 111 total) ---
 };
 
 } // namespace sdk

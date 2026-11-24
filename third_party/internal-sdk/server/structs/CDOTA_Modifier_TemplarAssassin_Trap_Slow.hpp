@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_TemplarAssassin_Trap_Slow (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TEMPLARASSASSIN_TRAP_SLOW_HPP
 #define ISDK_CDOTA_MODIFIER_TEMPLARASSASSIN_TRAP_SLOW_HPP
@@ -25,7 +25,7 @@ struct CDOTA_Modifier_TemplarAssassin_Trap_Slow : CDOTA_Buff {
     FIELD(flDamagePerTick, float);                          // float32 (4)
     FIELD(bExtraDamage, bool);                              // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x33C41F0, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x33C8FE8, 126 total) ---
 };
 
 } // namespace sdk

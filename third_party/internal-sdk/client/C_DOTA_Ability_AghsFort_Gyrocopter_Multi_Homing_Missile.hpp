@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_AghsFort_Gyrocopter_Multi_Homing_Missile (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_AGHSFORT_GYROCOPTER_MULTI_HOMING_MISSILE_HPP
 #define ISDK_C_DOTA_ABILITY_AGHSFORT_GYROCOPTER_MULTI_HOMING_MISSILE_HPP
@@ -16,8 +16,8 @@ struct C_DOTA_Ability_AghsFort_Gyrocopter_Multi_Homing_Missile : C_DOTABaseAbili
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_AghsFort_Gyrocopter_Multi_Homing_Missile");
 
 
-    // --- Virtual functions (vtable RVA: 0x4AF7808, 368 total) ---
-    VFUNC_RAW(367);                                         // sig: 48 83 EC 48 F3 0F 10 05 DC FC 0E 02 48 8...
+    // --- Virtual functions (vtable RVA: 0x4AF9518, 368 total) ---
+    VFUNC_RAW(367);                                         // sig: 48 83 EC 48 F3 0F 10 05 9C 04 0F 02 48 8...
 };
 
 } // namespace sdk

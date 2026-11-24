@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Falconers_Glove (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_FALCONERS_GLOVE_HPP
 #define ISDK_CDOTA_MODIFIER_FALCONERS_GLOVE_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Falconers_Glove : CDOTA_Buff {
     FIELD(min_move_speed, float);                           // float32 (4)
     FIELD(max_move_speed, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3B75B68, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3B792F8, 125 total) ---
 };
 
 } // namespace sdk

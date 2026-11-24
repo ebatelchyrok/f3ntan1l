@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DragonKnight_FrostBreath_Slow (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DRAGONKNIGHT_FROSTBREATH_SLOW_HPP
 #define ISDK_CDOTA_MODIFIER_DRAGONKNIGHT_FROSTBREATH_SLOW_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_DragonKnight_FrostBreath_Slow : CDOTA_Buff {
     FIELD(frost_bonus_attack_speed, int32_t);               // int32 (4)
     FIELD(frost_healing_reduction, int32_t);                // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4218810, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x421BBB0, 112 total) ---
 };
 
 } // namespace sdk

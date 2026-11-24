@@ -2,7 +2,7 @@
 // Class: CTriggerDetectBulletFire (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseTrigger
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CTRIGGERDETECTBULLETFIRE_HPP
 #define ISDK_CTRIGGERDETECTBULLETFIRE_HPP
@@ -18,7 +18,7 @@ struct CTriggerDetectBulletFire : CBaseTrigger {
     FIELD(m_bPlayerFireOnly, bool);                         // bool (1)
     FIELD_BLOB(m_OnDetectedBulletFire, 24);                 // CEntityIOOutput (24)
 
-    // --- Virtual functions (vtable RVA: 0x3E95D90, 289 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E98960, 289 total) ---
 };
 
 } // namespace sdk

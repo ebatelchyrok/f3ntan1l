@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Tinker_MarchOfTheMachines (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_TINKER_MARCHOFTHEMACHINES_HPP
 #define ISDK_CDOTA_ABILITY_TINKER_MARCHOFTHEMACHINES_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Ability_Tinker_MarchOfTheMachines : CDOTABaseAbility {
     FIELD(damage, int32_t);                                 // int32 (4)
     FIELD(heal_duration, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3406A28, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x340A968, 424 total) ---
 };
 
 } // namespace sdk

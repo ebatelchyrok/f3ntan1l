@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Chen_HandOfGod_Invuln (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_DebuffImmune
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CHEN_HANDOFGOD_INVULN_HPP
 #define ISDK_CDOTA_MODIFIER_CHEN_HANDOFGOD_INVULN_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Chen_HandOfGod_Invuln : CDOTA_Modifier_DebuffImmune {
 
     FIELD(debuff_immune_resist, float);                     // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x424BA70, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x424EE10, 111 total) ---
 };
 
 } // namespace sdk

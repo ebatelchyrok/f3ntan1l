@@ -2,7 +2,7 @@
 // Class: C_EconWearable (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_EconEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_ECONWEARABLE_HPP
 #define ISDK_C_ECONWEARABLE_HPP
@@ -16,8 +16,8 @@ struct C_EconWearable : C_EconEntity {
     SCHEMA_CLASS("client.dll", "C_EconWearable");
 
 
-    // --- Virtual functions (vtable RVA: 0x50B7C48, 304 total) ---
-    VFUNC_RAW(282);                                         // sig: 48 89 5C 24 10 48 89 6C 24 18 48 89 74 2... reads: 0xC00
+    // --- Virtual functions (vtable RVA: 0x50B9948, 304 total) ---
+    VFUNC_RAW(282);                                         // sig: 48 89 5C 24 10 48 89 6C 24 18 48 89 74 2...
     VFUNC_RAW(283);                                         // sig: 48 85 D2 74 5A 53 48 83 EC 20 48 8B 02 4...
     VFUNC_RAW(284);                                         // sig: E9 ? ? ? ? CC CC CC CC CC CC CC CC CC CC...
     VFUNC_RAW(286);                                         // sig: 48 89 74 24 18 41 56 48 83 EC 20 48 8B 0...
@@ -30,7 +30,7 @@ struct C_EconWearable : C_EconEntity {
     VFUNC_RAW(299);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B 01 4...
     VFUNC_RAW(300);                                         // sig: 40 53 48 83 EC 20 41 B0 01 33 D2 48 8B D...
     VFUNC_RAW(301);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
-    VFUNC_RAW(303);                                         // sig: 40 55 41 56 48 83 EC 58 48 8B E9 ? ? ? ?... reads: 0xD98
+    VFUNC_RAW(303);                                         // sig: 40 55 41 56 48 83 EC 58 48 8B E9 ? ? ? ?...
 };
 
 } // namespace sdk

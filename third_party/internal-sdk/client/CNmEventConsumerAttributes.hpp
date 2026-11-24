@@ -2,7 +2,7 @@
 // Class: CNmEventConsumerAttributes (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmEventConsumer
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMEVENTCONSUMERATTRIBUTES_HPP
 #define ISDK_CNMEVENTCONSUMERATTRIBUTES_HPP
@@ -16,7 +16,7 @@ struct CNmEventConsumerAttributes : CNmEventConsumer {
     SCHEMA_CLASS("client.dll", "CNmEventConsumerAttributes");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DEB278, 12 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DED288, 12 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(2);                                           // sig: 48 83 BA 40 01 00 00 00 0F 84 ? ? ? ? C3...

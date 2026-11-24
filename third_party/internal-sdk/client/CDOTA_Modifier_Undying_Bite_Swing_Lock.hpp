@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Undying_Bite_Swing_Lock (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_UNDYING_BITE_SWING_LOCK_HPP
 #define ISDK_CDOTA_MODIFIER_UNDYING_BITE_SWING_LOCK_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Undying_Bite_Swing_Lock : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Undying_Bite_Swing_Lock");
 
 
-    // --- Virtual functions (vtable RVA: 0x4563D88, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4566658, 111 total) ---
 };
 
 } // namespace sdk

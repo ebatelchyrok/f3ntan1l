@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Seasonal_PartyHat (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SEASONAL_PARTYHAT_HPP
 #define ISDK_CDOTA_MODIFIER_SEASONAL_PARTYHAT_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_Seasonal_PartyHat : CDOTA_Buff {
     FIELD_BLOB(m_vecUnitIdleStartTimes, 24);                // CUtlVector< GameTime_t > (24)
     FIELD(m_bPlayEndcapOnNext, bool);                       // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3F25D08, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F288C8, 125 total) ---
 };
 
 } // namespace sdk

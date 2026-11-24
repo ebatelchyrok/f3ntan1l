@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AbyssalUnderlord_DarkRift (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ABYSSALUNDERLORD_DARKRIFT_HPP
 #define ISDK_CDOTA_MODIFIER_ABYSSALUNDERLORD_DARKRIFT_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_AbyssalUnderlord_DarkRift : CDOTA_Buff {
     FIELD(bPointTarget, bool);                              // bool (1)
     FIELD(vDestination, Vec3);                              // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x43F45E8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43F6EE8, 111 total) ---
 };
 
 } // namespace sdk

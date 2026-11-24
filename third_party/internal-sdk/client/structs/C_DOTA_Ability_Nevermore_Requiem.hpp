@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Nevermore_Requiem (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_NEVERMORE_REQUIEM_HPP
 #define ISDK_C_DOTA_ABILITY_NEVERMORE_REQUIEM_HPP
@@ -24,7 +24,7 @@ struct C_DOTA_Ability_Nevermore_Requiem : C_DOTABaseAbility {
     FIELD_BLOB(m_vecHitTargets, 24);                        // CUtlVector< CHandle< C_BaseEntity > > (24)
     FIELD_BLOB(m_vecReturnHitTargets, 24);                  // CUtlVector< CHandle< C_BaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x403DA88, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x4040708, 367 total) ---
 };
 
 } // namespace sdk

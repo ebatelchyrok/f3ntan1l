@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ShadowShaman_SerpentWard (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SHADOWSHAMAN_SERPENTWARD_HPP
 #define ISDK_CDOTA_MODIFIER_SHADOWSHAMAN_SERPENTWARD_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_ShadowShaman_SerpentWard : CDOTA_Buff {
     FIELD(bonus_attack_targets, int32_t);                   // int32 (4)
     FIELD(is_mega_ward, bool);                              // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4044E28, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4047AF8, 111 total) ---
 };
 
 } // namespace sdk

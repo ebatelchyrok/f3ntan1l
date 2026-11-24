@@ -2,7 +2,7 @@
 // Class: CDOTA_Item_Kaya_And_Sange (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Item
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ITEM_KAYA_AND_SANGE_HPP
 #define ISDK_CDOTA_ITEM_KAYA_AND_SANGE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Item_Kaya_And_Sange : C_DOTA_Item {
     SCHEMA_CLASS("client.dll", "CDOTA_Item_Kaya_And_Sange");
 
 
-    // --- Virtual functions (vtable RVA: 0x46F2FC0, 407 total) ---
+    // --- Virtual functions (vtable RVA: 0x46F58A0, 407 total) ---
 };
 
 } // namespace sdk

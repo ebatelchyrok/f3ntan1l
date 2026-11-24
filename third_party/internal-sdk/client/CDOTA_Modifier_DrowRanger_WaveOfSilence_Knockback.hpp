@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DrowRanger_WaveOfSilence_Knockback (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Knockback
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DROWRANGER_WAVEOFSILENCE_KNOCKBACK_HPP
 #define ISDK_CDOTA_MODIFIER_DROWRANGER_WAVEOFSILENCE_KNOCKBACK_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_DrowRanger_WaveOfSilence_Knockback : CDOTA_Modifier_Knockb
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_DrowRanger_WaveOfSilence_Knockback");
 
 
-    // --- Virtual functions (vtable RVA: 0x3FAAFD0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FADFF0, 111 total) ---
 };
 
 } // namespace sdk

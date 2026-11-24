@@ -2,7 +2,7 @@
 // Class: CFilterProximity (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CBaseFilter
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CFILTERPROXIMITY_HPP
 #define ISDK_CFILTERPROXIMITY_HPP
@@ -17,7 +17,7 @@ struct CFilterProximity : CBaseFilter {
 
     FIELD(m_flRadius, float);                               // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4A23E30, 231 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A25B40, 231 total) ---
 };
 
 } // namespace sdk

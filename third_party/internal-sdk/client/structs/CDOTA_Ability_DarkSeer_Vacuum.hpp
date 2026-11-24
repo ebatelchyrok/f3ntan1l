@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_DarkSeer_Vacuum (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_DARKSEER_VACUUM_HPP
 #define ISDK_CDOTA_ABILITY_DARKSEER_VACUUM_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Ability_DarkSeer_Vacuum : C_DOTABaseAbility {
 
     FIELD(m_vPullLocation, Vec3);                           // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x429E428, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x42A1098, 366 total) ---
 };
 
 } // namespace sdk

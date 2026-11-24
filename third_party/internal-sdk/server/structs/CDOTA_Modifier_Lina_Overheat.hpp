@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lina_Overheat (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LINA_OVERHEAT_HPP
 #define ISDK_CDOTA_MODIFIER_LINA_OVERHEAT_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Lina_Overheat : CDOTA_Buff {
     FIELD(damage_illusions, float);                         // float32 (4)
     FIELD(damage_threshold, int32_t);                       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x31C74C8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x31CD430, 125 total) ---
 };
 
 } // namespace sdk

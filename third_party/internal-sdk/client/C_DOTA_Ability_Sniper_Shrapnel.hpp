@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Sniper_Shrapnel (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_SNIPER_SHRAPNEL_HPP
 #define ISDK_C_DOTA_ABILITY_SNIPER_SHRAPNEL_HPP
@@ -16,8 +16,8 @@ struct C_DOTA_Ability_Sniper_Shrapnel : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Sniper_Shrapnel");
 
 
-    // --- Virtual functions (vtable RVA: 0x4199850, 368 total) ---
-    VFUNC_RAW(367);                                         // sig: 48 83 EC 48 F3 0F 10 05 8C 66 CB 02 48 8...
+    // --- Virtual functions (vtable RVA: 0x419C4A0, 368 total) ---
+    VFUNC_RAW(367);                                         // sig: 48 83 EC 48 F3 0F 10 05 7C 6B CB 02 48 8...
 };
 
 } // namespace sdk

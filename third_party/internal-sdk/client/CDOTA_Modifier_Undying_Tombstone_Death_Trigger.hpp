@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Undying_Tombstone_Death_Trigger (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_UNDYING_TOMBSTONE_DEATH_TRIGGER_HPP
 #define ISDK_CDOTA_MODIFIER_UNDYING_TOMBSTONE_DEATH_TRIGGER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Undying_Tombstone_Death_Trigger : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Undying_Tombstone_Death_Trigger");
 
 
-    // --- Virtual functions (vtable RVA: 0x455FD70, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4562640, 111 total) ---
 };
 
 } // namespace sdk

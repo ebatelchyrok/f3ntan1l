@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Lotus_Orb_Active (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_LOTUS_ORB_ACTIVE_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_LOTUS_ORB_ACTIVE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Item_Lotus_Orb_Active : CDOTA_Buff {
 
     FIELD_BLOB(m_LastParams, 248);                          // CModifierParams (248)
 
-    // --- Virtual functions (vtable RVA: 0x46E59F8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x46E82D8, 111 total) ---
 };
 
 } // namespace sdk

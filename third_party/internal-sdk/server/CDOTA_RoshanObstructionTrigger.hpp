@@ -2,7 +2,7 @@
 // Class: CDOTA_RoshanObstructionTrigger (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseTrigger
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ROSHANOBSTRUCTIONTRIGGER_HPP
 #define ISDK_CDOTA_ROSHANOBSTRUCTIONTRIGGER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_RoshanObstructionTrigger : CBaseTrigger {
     SCHEMA_CLASS("server.dll", "CDOTA_RoshanObstructionTrigger");
 
 
-    // --- Virtual functions (vtable RVA: 0x42A5BB8, 289 total) ---
+    // --- Virtual functions (vtable RVA: 0x42A8758, 289 total) ---
 };
 
 } // namespace sdk

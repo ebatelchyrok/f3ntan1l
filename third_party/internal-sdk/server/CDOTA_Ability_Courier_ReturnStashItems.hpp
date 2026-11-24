@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Courier_ReturnStashItems (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_COURIER_RETURNSTASHITEMS_HPP
 #define ISDK_CDOTA_ABILITY_COURIER_RETURNSTASHITEMS_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Courier_ReturnStashItems : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Courier_ReturnStashItems");
 
 
-    // --- Virtual functions (vtable RVA: 0x334A1D0, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x334E150, 424 total) ---
 };
 
 } // namespace sdk

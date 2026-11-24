@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_NagaSiren_Crit_Passive (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NAGASIREN_CRIT_PASSIVE_HPP
 #define ISDK_CDOTA_MODIFIER_NAGASIREN_CRIT_PASSIVE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_NagaSiren_Crit_Passive : CDOTA_Buff {
     FIELD(chance, int32_t);                                 // int32 (4)
     FIELD(crit, int32_t);                                   // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x37874E8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x378B140, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_AncientApparition_IceBlast (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_ANCIENTAPPARITION_ICEBLAST_HPP
 #define ISDK_CDOTA_ABILITY_ANCIENTAPPARITION_ICEBLAST_HPP
@@ -29,11 +29,11 @@ struct CDOTA_Ability_AncientApparition_IceBlast : CDOTABaseAbility {
     FIELD(target_sight_radius, float);                      // float32 (4)
     FIELD_BLOB(m_hFrostbittenEntities, 24);                 // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x31D66A0, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x31DA3B0, 424 total) ---
     VFUNC_RAW(407);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
-    VFUNC_RAW(408);                                         // sig: 48 8B C4 48 89 58 08 48 89 68 10 48 89 7... reads: 0x3DC
+    VFUNC_RAW(408);                                         // sig: 48 8B C4 48 89 58 08 48 89 68 10 48 89 7...
     VFUNC_RAW(409);                                         // sig: 48 89 5C 24 18 57 48 83 EC 50 48 8B 01 4...
-    VFUNC_RAW(422);                                         // sig: 40 53 48 83 EC 20 48 83 B9 60 05 00 00 0... reads: 0x560
+    VFUNC_RAW(422);                                         // sig: 40 53 48 83 EC 20 48 83 B9 60 05 00 00 0...
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Luna_Eclipse (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LUNA_ECLIPSE_HPP
 #define ISDK_CDOTA_MODIFIER_LUNA_ECLIPSE_HPP
@@ -30,7 +30,7 @@ struct CDOTA_Modifier_Luna_Eclipse : CDOTA_Buff {
     FIELD_BLOB(m_HitTargets, 24);                           // CUtlVector< CHandle< CBaseEntity > > (24)
     FIELD(m_flBeamStun, float);                             // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x35C6CF8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x35CA8C8, 125 total) ---
 };
 
 } // namespace sdk

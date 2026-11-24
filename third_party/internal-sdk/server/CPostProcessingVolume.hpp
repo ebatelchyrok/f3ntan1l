@@ -2,7 +2,7 @@
 // Class: CPostProcessingVolume (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseTrigger
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPOSTPROCESSINGVOLUME_HPP
 #define ISDK_CPOSTPROCESSINGVOLUME_HPP
@@ -28,7 +28,7 @@ struct CPostProcessingVolume : CBaseTrigger {
     FIELD(m_bMaster, bool);                                 // bool (1)
     FIELD(m_bExposureControl, bool);                        // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x2FEF570, 289 total) ---
+    // --- Virtual functions (vtable RVA: 0x2FF2570, 289 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Nian_Damage_Reflection (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NIAN_DAMAGE_REFLECTION_HPP
 #define ISDK_CDOTA_MODIFIER_NIAN_DAMAGE_REFLECTION_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Nian_Damage_Reflection : CDOTA_Buff {
     FIELD(m_flReflectionStartTime, float);                  // GameTime_t (4)
     FIELD(m_flReflectionAmount, float);                     // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x33C19E0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33C73E0, 125 total) ---
 };
 
 } // namespace sdk

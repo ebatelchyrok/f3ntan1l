@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Bullwhip_Buff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_BULLWHIP_BUFF_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_BULLWHIP_BUFF_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Item_Bullwhip_Buff : CDOTA_Buff {
     FIELD(speed, int32_t);                                  // int32 (4)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x47B5C40, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x47B8550, 112 total) ---
 };
 
 } // namespace sdk

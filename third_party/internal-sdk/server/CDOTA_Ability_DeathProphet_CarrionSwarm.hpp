@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_DeathProphet_CarrionSwarm (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_DEATHPROPHET_CARRIONSWARM_HPP
 #define ISDK_CDOTA_ABILITY_DEATHPROPHET_CARRIONSWARM_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Ability_DeathProphet_CarrionSwarm : CDOTABaseAbility {
     FIELD(m_nProjectileHandle, int32_t);                    // int32 (4)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x336EF30, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3372EB0, 424 total) ---
 };
 
 } // namespace sdk

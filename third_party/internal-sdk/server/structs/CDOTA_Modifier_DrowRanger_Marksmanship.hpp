@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DrowRanger_Marksmanship (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DROWRANGER_MARKSMANSHIP_HPP
 #define ISDK_CDOTA_MODIFIER_DROWRANGER_MARKSMANSHIP_HPP
@@ -27,7 +27,7 @@ struct CDOTA_Modifier_DrowRanger_Marksmanship : CDOTA_Buff {
     FIELD(split_range, int32_t);                            // int32 (4)
     FIELD(m_bGlacialAttack, bool);                          // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3184D90, 131 total) ---
+    // --- Virtual functions (vtable RVA: 0x3188AD8, 131 total) ---
 };
 
 } // namespace sdk

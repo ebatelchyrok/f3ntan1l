@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Zuus_Static_Field_Slow (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ZUUS_STATIC_FIELD_SLOW_HPP
 #define ISDK_CDOTA_MODIFIER_ZUUS_STATIC_FIELD_SLOW_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Zuus_Static_Field_Slow : CDOTA_Buff {
     FIELD(aspd_slow, int32_t);                              // int32 (4)
     FIELD(cast_slow, int32_t);                              // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x405F378, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4062048, 111 total) ---
 };
 
 } // namespace sdk

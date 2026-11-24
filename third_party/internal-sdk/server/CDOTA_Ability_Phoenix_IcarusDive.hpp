@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Phoenix_IcarusDive (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_PHOENIX_ICARUSDIVE_HPP
 #define ISDK_CDOTA_ABILITY_PHOENIX_ICARUSDIVE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_Phoenix_IcarusDive : CDOTABaseAbility {
 
     FIELD(hp_cost_perc, int32_t);                           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3836B30, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x383A310, 424 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Brewmaster_BrewUp (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BREWMASTER_BREWUP_HPP
 #define ISDK_CDOTA_MODIFIER_BREWMASTER_BREWUP_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Brewmaster_BrewUp : CDOTA_Buff {
 
     FIELD(m_bBuffExtended, bool);                           // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x42520B0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4255120, 111 total) ---
 };
 
 } // namespace sdk

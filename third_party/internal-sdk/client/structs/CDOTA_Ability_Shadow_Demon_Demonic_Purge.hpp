@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Shadow_Demon_Demonic_Purge (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SHADOW_DEMON_DEMONIC_PURGE_HPP
 #define ISDK_CDOTA_ABILITY_SHADOW_DEMON_DEMONIC_PURGE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_Shadow_Demon_Demonic_Purge : C_DOTABaseAbility {
 
     FIELD(m_bGrantedScepterCharges, bool);                  // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x438F3D8, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x4391C48, 367 total) ---
     VFUNC_RAW(366);                                         // sig: E9 ? ? ? ? CC CC CC CC CC CC CC CC CC CC...
 };
 

@@ -2,7 +2,7 @@
 // Class: CInfoTarget (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CINFOTARGET_HPP
 #define ISDK_CINFOTARGET_HPP
@@ -16,7 +16,7 @@ struct CInfoTarget : CPointEntity {
     SCHEMA_CLASS("server.dll", "CInfoTarget");
 
 
-    // --- Virtual functions (vtable RVA: 0x2FE6778, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x2FE9778, 236 total) ---
 };
 
 } // namespace sdk

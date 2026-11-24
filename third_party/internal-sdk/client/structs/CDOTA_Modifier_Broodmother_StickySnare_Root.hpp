@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Broodmother_StickySnare_Root (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BROODMOTHER_STICKYSNARE_ROOT_HPP
 #define ISDK_CDOTA_MODIFIER_BROODMOTHER_STICKYSNARE_ROOT_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Broodmother_StickySnare_Root : CDOTA_Buff {
     FIELD(damage_per_second, float);                        // float32 (4)
     FIELD(m_bFirstSecond, bool);                            // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x422A1D0, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x422D4B8, 112 total) ---
 };
 
 } // namespace sdk

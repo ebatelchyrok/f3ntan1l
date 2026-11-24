@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Disruptor_Glimpse (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DISRUPTOR_GLIMPSE_HPP
 #define ISDK_CDOTA_MODIFIER_DISRUPTOR_GLIMPSE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Disruptor_Glimpse : CDOTA_Buff {
     FIELD_ARRAY(m_vPositions, Vec3, 18);                    // VectorWS[18] (216)
     FIELD(m_nOldestPosition, int32_t);                      // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x369FCA0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x36A35A8, 125 total) ---
 };
 
 } // namespace sdk

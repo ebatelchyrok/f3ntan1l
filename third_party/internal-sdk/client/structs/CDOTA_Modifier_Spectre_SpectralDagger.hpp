@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Spectre_SpectralDagger (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SPECTRE_SPECTRALDAGGER_HPP
 #define ISDK_CDOTA_MODIFIER_SPECTRE_SPECTRALDAGGER_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Spectre_SpectralDagger : CDOTA_Buff {
     FIELD(hero_path_duration, float);                       // float32 (4)
     FIELD(m_vLastPosition, Vec3);                           // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x43082D0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43095B0, 111 total) ---
 };
 
 } // namespace sdk

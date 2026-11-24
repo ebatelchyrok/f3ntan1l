@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_EchoSlamPotion_Debuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_ECHOSLAMPOTION_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_ECHOSLAMPOTION_DEBUFF_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_AghsFort_EchoSlamPotion_Debuff : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_AghsFort_EchoSlamPotion_Debuff");
 
 
-    // --- Virtual functions (vtable RVA: 0x4ACF1F8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4AD1C18, 111 total) ---
 };
 
 } // namespace sdk

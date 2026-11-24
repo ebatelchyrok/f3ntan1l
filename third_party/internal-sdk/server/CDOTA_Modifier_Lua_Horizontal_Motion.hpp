@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lua_Horizontal_Motion (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Lua
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LUA_HORIZONTAL_MOTION_HPP
 #define ISDK_CDOTA_MODIFIER_LUA_HORIZONTAL_MOTION_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Lua_Horizontal_Motion : CDOTA_Modifier_Lua {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Lua_Horizontal_Motion");
 
 
-    // --- Virtual functions (vtable RVA: 0x3173E50, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3177010, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_Firefly (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_FIREFLY_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_FIREFLY_HPP
@@ -24,13 +24,14 @@ struct CDOTA_Modifier_AghsFort_Firefly : CDOTA_Buff {
     FIELD(movement_speed, int32_t);                         // int32 (4)
     FIELD(trail_placement_duration, float);                 // float32 (4)
     FIELD(burn_linger_duration, float);                     // float32 (4)
+    FIELD(m_bActive, bool);                                 // bool (1)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
     FIELD_BLOB(m_nFXIndexB, 4);                             // ParticleIndex_t (4)
     FIELD(m_flStartTime, float);                            // GameTime_t (4)
     FIELD(m_vLastFirePoolLoc, Vec3);                        // VectorWS (12)
     FIELD_BLOB(m_vFirePoolLocations, 24);                   // CUtlVector< VectorWS > (24)
 
-    // --- Virtual functions (vtable RVA: 0x3EA4548, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3EA6FD8, 125 total) ---
 };
 
 } // namespace sdk

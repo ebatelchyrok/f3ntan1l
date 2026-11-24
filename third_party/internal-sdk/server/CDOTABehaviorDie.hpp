@@ -2,7 +2,7 @@
 // Class: CDOTABehaviorDie (runtime-resolved offsets)
 // Module: server.dll
 // Parent: ?$Action@VCDOTA_BaseNPC
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTABEHAVIORDIE_HPP
 #define ISDK_CDOTABEHAVIORDIE_HPP
@@ -16,7 +16,7 @@ struct CDOTABehaviorDie {
 
     FIELD_BLOB(m_timer, 24);                                // CountdownTimer (24)
 
-    // --- Virtual functions (vtable RVA: 0x4272C40, 130 total) ---
+    // --- Virtual functions (vtable RVA: 0x4275890, 130 total) ---
 };
 
 } // namespace sdk

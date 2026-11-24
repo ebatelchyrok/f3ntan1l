@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Special_Bonus_Gold_lvl20_r (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Ability_Special_Bonus_Gold_Ability_Draft
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_SPECIAL_BONUS_GOLD_LVL20_R_HPP
 #define ISDK_C_DOTA_ABILITY_SPECIAL_BONUS_GOLD_LVL20_R_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Special_Bonus_Gold_lvl20_r : C_DOTA_Ability_Special_Bonus_
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Special_Bonus_Gold_lvl20_r");
 
 
-    // --- Virtual functions (vtable RVA: 0x4BD7FA8, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4BD9C98, 366 total) ---
 };
 
 } // namespace sdk

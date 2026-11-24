@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Seasonal_TI11_BubbleGun (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SEASONAL_TI11_BUBBLEGUN_HPP
 #define ISDK_CDOTA_ABILITY_SEASONAL_TI11_BUBBLEGUN_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Seasonal_TI11_BubbleGun : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_Seasonal_TI11_BubbleGun");
 
 
-    // --- Virtual functions (vtable RVA: 0x4B32210, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B33EE0, 367 total) ---
 };
 
 } // namespace sdk

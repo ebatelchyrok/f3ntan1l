@@ -2,7 +2,7 @@
 // Class: C_EnvWind (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_ENVWIND_HPP
 #define ISDK_C_ENVWIND_HPP
@@ -17,7 +17,7 @@ struct C_EnvWind : C_BaseEntity {
 
     FIELD_BLOB(m_EnvWindShared, 248);                       // C_EnvWindShared (248)
 
-    // --- Virtual functions (vtable RVA: 0x4A76C80, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A78990, 229 total) ---
 };
 
 } // namespace sdk

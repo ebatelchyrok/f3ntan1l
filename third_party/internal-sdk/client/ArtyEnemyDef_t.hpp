@@ -2,7 +2,7 @@
 // Class: ArtyEnemyDef_t (runtime-resolved offsets)
 // Module: client.dll
 // Parent: ArtyUnitDef_t
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_ARTYENEMYDEF_T_HPP
 #define ISDK_ARTYENEMYDEF_T_HPP
@@ -16,7 +16,7 @@ struct ArtyEnemyDef_t : ArtyUnitDef_t {
     SCHEMA_CLASS("client.dll", "ArtyEnemyDef_t");
 
 
-    // --- Virtual functions (vtable RVA: 0x4E5D100, 7 total) ---
+    // --- Virtual functions (vtable RVA: 0x4E5EDA0, 7 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTABehaviorCommandMoveToPositionToDropItem (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABehaviorCommandListener
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTABEHAVIORCOMMANDMOVETOPOSITIONTODROPITEM_HPP
 #define ISDK_CDOTABEHAVIORCOMMANDMOVETOPOSITIONTODROPITEM_HPP
@@ -19,7 +19,7 @@ struct CDOTABehaviorCommandMoveToPositionToDropItem {
     FIELD(m_vPosition, Vec3);                               // VectorWS (12)
     FIELD(m_hItem, CHandle);                                // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x426EFC0, 130 total) ---
+    // --- Virtual functions (vtable RVA: 0x4271C10, 130 total) ---
 };
 
 } // namespace sdk

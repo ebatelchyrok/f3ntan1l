@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_NagaSiren_Ensnare (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_NAGASIREN_ENSNARE_HPP
 #define ISDK_C_DOTA_ABILITY_NAGASIREN_ENSNARE_HPP
@@ -16,8 +16,8 @@ struct C_DOTA_Ability_NagaSiren_Ensnare : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_NagaSiren_Ensnare");
 
 
-    // --- Virtual functions (vtable RVA: 0x451A5E8, 367 total) ---
-    VFUNC_RAW(366);                                         // sig: 48 83 EC 48 F3 0F 10 05 1C 2F A9 02 48 8...
+    // --- Virtual functions (vtable RVA: 0x451CEB8, 367 total) ---
+    VFUNC_RAW(366);                                         // sig: 48 83 EC 48 F3 0F 10 05 9C 38 A9 02 48 8...
 };
 
 } // namespace sdk

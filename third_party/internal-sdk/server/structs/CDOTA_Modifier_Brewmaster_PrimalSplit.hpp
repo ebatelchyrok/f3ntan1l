@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Brewmaster_PrimalSplit (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BREWMASTER_PRIMALSPLIT_HPP
 #define ISDK_CDOTA_MODIFIER_BREWMASTER_PRIMALSPLIT_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Brewmaster_PrimalSplit : CDOTA_Buff {
     FIELD(primal_split_cancel, int32_t);                    // int32 (4)
     FIELD(m_nFXIndex, int32_t);                             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x34A7EE8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34ABDB0, 125 total) ---
 };
 
 } // namespace sdk

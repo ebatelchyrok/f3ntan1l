@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Animation_RightClawSwipe (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Ability_Animation_Attack
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_ANIMATION_RIGHTCLAWSWIPE_HPP
 #define ISDK_C_DOTA_ABILITY_ANIMATION_RIGHTCLAWSWIPE_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Animation_RightClawSwipe : C_DOTA_Ability_Animation_Attack
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Animation_RightClawSwipe");
 
 
-    // --- Virtual functions (vtable RVA: 0x41EB600, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x41EE250, 366 total) ---
 };
 
 } // namespace sdk

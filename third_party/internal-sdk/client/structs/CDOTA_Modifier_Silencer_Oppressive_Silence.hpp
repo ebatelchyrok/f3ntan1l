@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Silencer_Oppressive_Silence (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SILENCER_OPPRESSIVE_SILENCE_HPP
 #define ISDK_CDOTA_MODIFIER_SILENCER_OPPRESSIVE_SILENCE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Silencer_Oppressive_Silence : CDOTA_Buff {
 
     FIELD(damage_pct, int32_t);                             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x431CDE8, 113 total) ---
+    // --- Virtual functions (vtable RVA: 0x431D4D0, 113 total) ---
     VFUNC_RAW(111);                                         // sig: 48 89 5C 24 08 48 89 7C 24 10 45 8B 88 D...
     VFUNC_RAW(112);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
 };

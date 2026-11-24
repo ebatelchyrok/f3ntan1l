@@ -2,7 +2,7 @@
 // Class: CIngameEvent_TI7 (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CIngameEvent_Base
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CINGAMEEVENT_TI7_HPP
 #define ISDK_CINGAMEEVENT_TI7_HPP
@@ -16,7 +16,7 @@ struct CIngameEvent_TI7 : CIngameEvent_Base {
     SCHEMA_CLASS("server.dll", "CIngameEvent_TI7");
 
 
-    // --- Virtual functions (vtable RVA: 0x3D41658, 254 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D44228, 254 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CNmEntityAttributeFloatEvent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmEntityAttributeEventBase
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMENTITYATTRIBUTEFLOATEVENT_HPP
 #define ISDK_CNMENTITYATTRIBUTEFLOATEVENT_HPP
@@ -17,7 +17,7 @@ struct CNmEntityAttributeFloatEvent : CNmEntityAttributeEventBase {
 
     FIELD_BLOB(m_FloatValue, 64);                           // CPiecewiseCurve (64)
 
-    // --- Virtual functions (vtable RVA: 0x50F18E0, 9 total) ---
+    // --- Virtual functions (vtable RVA: 0x50F35D0, 9 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Lina_DragonSlave (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_LINA_DRAGONSLAVE_HPP
 #define ISDK_CDOTA_ABILITY_LINA_DRAGONSLAVE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Ability_Lina_DragonSlave : CDOTABaseAbility {
     FIELD(dragon_slave_burn_duration, float);               // float32 (4)
     FIELD(m_flDamage, float);                               // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3232390, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x32360A0, 424 total) ---
 };
 
 } // namespace sdk

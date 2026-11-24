@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_PrimalBeast_Rock_Throw (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_PRIMALBEAST_ROCK_THROW_HPP
 #define ISDK_CDOTA_ABILITY_PRIMALBEAST_ROCK_THROW_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Ability_PrimalBeast_Rock_Throw : C_DOTABaseAbility {
     FIELD(stun_duration, float);                            // float32 (4)
     FIELD_BLOB(m_nFXPreview, 4);                            // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x45A8D00, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x45AB5E0, 366 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Pet (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PET_HPP
 #define ISDK_CDOTA_MODIFIER_PET_HPP
@@ -16,9 +16,9 @@ struct CDOTA_Modifier_Pet : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Pet");
 
 
-    // --- Virtual functions (vtable RVA: 0x3C99A58, 127 total) ---
+    // --- Virtual functions (vtable RVA: 0x3C9D718, 127 total) ---
     VFUNC_RAW(125);                                         // sig: 40 53 55 56 48 83 EC 50 48 8B F2 33 DB 8...
-    VFUNC_RAW(126);                                         // sig: 48 89 5C 24 18 48 89 6C 24 20 41 56 48 8... reads: 0x78
+    VFUNC_RAW(126);                                         // sig: 48 89 5C 24 18 48 89 6C 24 20 41 56 48 8...
 };
 
 } // namespace sdk

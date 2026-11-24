@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Morphling_Morph_Str (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MORPHLING_MORPH_STR_HPP
 #define ISDK_CDOTA_MODIFIER_MORPHLING_MORPH_STR_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Morphling_Morph_Str : CDOTA_Buff {
     FIELD(morph_rate, float);                               // float32 (4)
     FIELD(m_flCooldown, float);                             // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3183558, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3189000, 126 total) ---
 };
 
 } // namespace sdk

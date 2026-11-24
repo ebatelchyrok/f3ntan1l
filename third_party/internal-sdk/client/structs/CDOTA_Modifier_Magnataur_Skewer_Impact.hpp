@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Magnataur_Skewer_Impact (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MAGNATAUR_SKEWER_IMPACT_HPP
 #define ISDK_CDOTA_MODIFIER_MAGNATAUR_SKEWER_IMPACT_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Magnataur_Skewer_Impact : CDOTA_Buff {
     FIELD(skewer_damage, int32_t);                          // int32 (4)
     FIELD(damage_distance_pct, int32_t);                    // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4478C28, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x447BC48, 111 total) ---
 };
 
 } // namespace sdk

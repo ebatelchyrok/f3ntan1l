@@ -2,7 +2,7 @@
 // Class: CSurvivorsPowerUpDefinition_AreaAttack_Line (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsPowerUpDefinition_AreaAttack
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSPOWERUPDEFINITION_AREAATTACK_LINE_HPP
 #define ISDK_CSURVIVORSPOWERUPDEFINITION_AREAATTACK_LINE_HPP
@@ -17,11 +17,11 @@ struct CSurvivorsPowerUpDefinition_AreaAttack_Line : CSurvivorsPowerUpDefinition
 
     FIELD(m_bUseFacingDirection, bool);                     // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4FBDEE0, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FBFBC0, 6 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: 48 89 5C 24 08 57 48 83 EC 30 48 8B DA 4...
-    VFUNC_RAW(2);                                           // sig: 4C 8D 05 ? ? ? ? E9 ? ? ? ? CC CC CC CC ...
-    VFUNC_RAW(4);                                           // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 83 E... reads: 0x6AC
+    VFUNC_RAW(2);                                           // sig: 4C 8D 05 ? ? ? ? ? 74 8A 00 00 CC CC CC ...
+    VFUNC_RAW(4);                                           // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 83 E...
 };
 
 } // namespace sdk

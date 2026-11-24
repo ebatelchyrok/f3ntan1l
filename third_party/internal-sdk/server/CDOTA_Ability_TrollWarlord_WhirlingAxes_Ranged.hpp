@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_TrollWarlord_WhirlingAxes_Ranged (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_TROLLWARLORD_WHIRLINGAXES_RANGED_HPP
 #define ISDK_CDOTA_ABILITY_TROLLWARLORD_WHIRLINGAXES_RANGED_HPP
@@ -25,7 +25,7 @@ struct CDOTA_Ability_TrollWarlord_WhirlingAxes_Ranged : CDOTABaseAbility {
     FIELD(axe_count, int32_t);                              // int32 (4)
     FIELD_BLOB(m_hHitUnits, 24);                            // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x3912DB8, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3916528, 424 total) ---
 };
 
 } // namespace sdk

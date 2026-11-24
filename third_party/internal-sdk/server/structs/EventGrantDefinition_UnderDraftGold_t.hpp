@@ -2,7 +2,7 @@
 // Class: EventGrantDefinition_UnderDraftGold_t (runtime-resolved offsets)
 // Module: server.dll
 // Parent: EventGrantDefinition_t
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_EVENTGRANTDEFINITION_UNDERDRAFTGOLD_T_HPP
 #define ISDK_EVENTGRANTDEFINITION_UNDERDRAFTGOLD_T_HPP
@@ -19,7 +19,7 @@ struct EventGrantDefinition_UnderDraftGold_t : EventGrantDefinition_t {
     FIELD(m_strImage, void*);                               // CUtlString (8)
     FIELD(m_unGold, uint32_t);                              // uint32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F31CE8, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F348A8, 6 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Special_Bonus_Spell_Immunity (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_MagicImmune
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SPECIAL_BONUS_SPELL_IMMUNITY_HPP
 #define ISDK_CDOTA_MODIFIER_SPECIAL_BONUS_SPELL_IMMUNITY_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Special_Bonus_Spell_Immunity : CDOTA_Modifier_MagicImmune 
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Special_Bonus_Spell_Immunity");
 
 
-    // --- Virtual functions (vtable RVA: 0x4BD16E8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4BB39C8, 111 total) ---
 };
 
 } // namespace sdk

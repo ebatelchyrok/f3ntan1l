@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_LoneDruid_SpiritBear_Fetch (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LONEDRUID_SPIRITBEAR_FETCH_HPP
 #define ISDK_CDOTA_MODIFIER_LONEDRUID_SPIRITBEAR_FETCH_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_LoneDruid_SpiritBear_Fetch : CDOTA_Buff {
     FIELD(break_distance, int32_t);                         // int32 (4)
     FIELD(vPreviousLocation, Vec3);                         // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x4305E70, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4308C30, 111 total) ---
 };
 
 } // namespace sdk

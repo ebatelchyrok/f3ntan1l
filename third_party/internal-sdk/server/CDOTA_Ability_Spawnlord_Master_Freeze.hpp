@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Spawnlord_Master_Freeze (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SPAWNLORD_MASTER_FREEZE_HPP
 #define ISDK_CDOTA_ABILITY_SPAWNLORD_MASTER_FREEZE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Spawnlord_Master_Freeze : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Spawnlord_Master_Freeze");
 
 
-    // --- Virtual functions (vtable RVA: 0x3D863A0, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D88F90, 424 total) ---
 };
 
 } // namespace sdk

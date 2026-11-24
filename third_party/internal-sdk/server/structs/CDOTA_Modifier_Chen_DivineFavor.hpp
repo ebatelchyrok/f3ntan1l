@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Chen_DivineFavor (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CHEN_DIVINEFAVOR_HPP
 #define ISDK_CDOTA_MODIFIER_CHEN_DIVINEFAVOR_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Chen_DivineFavor : CDOTA_Buff {
     FIELD(heal_rate, float);                                // float32 (4)
     FIELD(creep_bonus, int32_t);                            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x348EFA8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3495578, 125 total) ---
 };
 
 } // namespace sdk

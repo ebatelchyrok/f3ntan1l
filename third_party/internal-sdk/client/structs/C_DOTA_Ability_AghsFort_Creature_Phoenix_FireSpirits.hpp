@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_AghsFort_Creature_Phoenix_FireSpirits (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_AGHSFORT_CREATURE_PHOENIX_FIRESPIRITS_HPP
 #define ISDK_C_DOTA_ABILITY_AGHSFORT_CREATURE_PHOENIX_FIRESPIRITS_HPP
@@ -17,7 +17,7 @@ struct C_DOTA_Ability_AghsFort_Creature_Phoenix_FireSpirits : C_DOTABaseAbility 
 
     FIELD(hp_cost_perc, int32_t);                           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4AEBC88, 368 total) ---
+    // --- Virtual functions (vtable RVA: 0x4AED998, 368 total) ---
     VFUNC_RAW(367);                                         // sig: 48 8B C4 48 89 58 08 F3 0F 11 50 18 57 4...
 };
 

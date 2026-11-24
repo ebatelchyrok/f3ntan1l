@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Enigma_MidnightPulse_Damage (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ENIGMA_MIDNIGHTPULSE_DAMAGE_HPP
 #define ISDK_CDOTA_MODIFIER_ENIGMA_MIDNIGHTPULSE_DAMAGE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Enigma_MidnightPulse_Damage : CDOTA_Buff {
     FIELD(tick_rate, float);                                // float32 (4)
     FIELD(base_damage, int32_t);                            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x40F5500, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x40F8FD0, 112 total) ---
 };
 
 } // namespace sdk

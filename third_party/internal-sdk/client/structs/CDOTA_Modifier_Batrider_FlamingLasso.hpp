@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Batrider_FlamingLasso (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BATRIDER_FLAMINGLASSO_HPP
 #define ISDK_CDOTA_MODIFIER_BATRIDER_FLAMINGLASSO_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Batrider_FlamingLasso : CDOTA_Buff {
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
     FIELD(vPreviousLocation, Vec3);                         // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x42193A8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x421C370, 111 total) ---
 };
 
 } // namespace sdk

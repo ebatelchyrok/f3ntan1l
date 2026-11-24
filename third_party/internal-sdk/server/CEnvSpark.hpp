@@ -2,7 +2,7 @@
 // Class: CEnvSpark (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CENVSPARK_HPP
 #define ISDK_CENVSPARK_HPP
@@ -21,7 +21,7 @@ struct CEnvSpark : CPointEntity {
     FIELD(m_nType, int32_t);                                // int32 (4)
     FIELD_BLOB(m_OnSpark, 24);                              // CEntityIOOutput (24)
 
-    // --- Virtual functions (vtable RVA: 0x3E28D58, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E2B928, 236 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_AmoebaBoss_Summoned_Knockback (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Knockback
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_AMOEBABOSS_SUMMONED_KNOCKBACK_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_AMOEBABOSS_SUMMONED_KNOCKBACK_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_AghsFort_AmoebaBoss_Summoned_Knockback : CDOTA_Modifier_Kn
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_AghsFort_AmoebaBoss_Summoned_Knockback");
 
 
-    // --- Virtual functions (vtable RVA: 0x3EA8718, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3EAB560, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CPulseCell_ExampleCriteria (runtime-resolved offsets)
 // Module: pulse_system.dll
 // Parent: CPulseCell_BaseRequirement
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_EXAMPLECRITERIA_HPP
 #define ISDK_CPULSECELL_EXAMPLECRITERIA_HPP

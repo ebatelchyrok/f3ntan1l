@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Mars_Spear_Impale (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MARS_SPEAR_IMPALE_HPP
 #define ISDK_CDOTA_MODIFIER_MARS_SPEAR_IMPALE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Mars_Spear_Impale : CDOTA_Buff {
     FIELD(m_bLatched, bool);                                // bool (1)
     FIELD(m_bHitArenaOfBlood, bool);                        // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3753570, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3757638, 125 total) ---
 };
 
 } // namespace sdk

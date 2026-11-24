@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ChaosKnight_Phantasm_Illusion_Shard (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_ChaosKnight_Phantasm_Illusion
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CHAOSKNIGHT_PHANTASM_ILLUSION_SHARD_HPP
 #define ISDK_CDOTA_MODIFIER_CHAOSKNIGHT_PHANTASM_ILLUSION_SHARD_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_ChaosKnight_Phantasm_Illusion_Shard : CDOTA_Modifier_Chaos
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_ChaosKnight_Phantasm_Illusion_Shard");
 
 
-    // --- Virtual functions (vtable RVA: 0x43B89D0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43BAF70, 111 total) ---
 };
 
 } // namespace sdk

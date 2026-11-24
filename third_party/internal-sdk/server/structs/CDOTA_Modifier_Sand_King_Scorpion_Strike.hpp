@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Sand_King_Scorpion_Strike (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SAND_KING_SCORPION_STRIKE_HPP
 #define ISDK_CDOTA_MODIFIER_SAND_KING_SCORPION_STRIKE_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Sand_King_Scorpion_Strike : CDOTA_Buff {
     FIELD(damage_percentage, int32_t);                      // int32 (4)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3283E58, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3287EA8, 125 total) ---
 };
 
 } // namespace sdk

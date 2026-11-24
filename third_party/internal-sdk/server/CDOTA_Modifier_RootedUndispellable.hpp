@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_RootedUndispellable (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Rooted
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ROOTEDUNDISPELLABLE_HPP
 #define ISDK_CDOTA_MODIFIER_ROOTEDUNDISPELLABLE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_RootedUndispellable : CDOTA_Modifier_Rooted {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_RootedUndispellable");
 
 
-    // --- Virtual functions (vtable RVA: 0x3C9F088, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3CA2CB8, 125 total) ---
 };
 
 } // namespace sdk

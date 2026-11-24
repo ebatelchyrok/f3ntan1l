@@ -2,7 +2,7 @@
 // Class: CEnvInstructorHint (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CENVINSTRUCTORHINT_HPP
 #define ISDK_CENVINSTRUCTORHINT_HPP
@@ -41,7 +41,7 @@ struct CEnvInstructorHint : CPointEntity {
     FIELD(m_bAutoStart, bool);                              // bool (1)
     FIELD(m_bLocalPlayerOnly, bool);                        // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3E1E770, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E21340, 236 total) ---
 };
 
 } // namespace sdk

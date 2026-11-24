@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_HelmOfTheHivemind (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_HELMOFTHEHIVEMIND_HPP
 #define ISDK_CDOTA_MODIFIER_HELMOFTHEHIVEMIND_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_HelmOfTheHivemind : CDOTA_Buff_Item {
     FIELD(hp_loss_pct, float);                              // float32 (4)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x484B788, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x484E0C0, 112 total) ---
 };
 
 } // namespace sdk

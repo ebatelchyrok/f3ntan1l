@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Frogmen_ArmOfTheDeep (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_FROGMEN_ARMOFTHEDEEP_HPP
 #define ISDK_C_DOTA_ABILITY_FROGMEN_ARMOFTHEDEEP_HPP
@@ -23,7 +23,7 @@ struct C_DOTA_Ability_Frogmen_ArmOfTheDeep : C_DOTABaseAbility {
     FIELD(projectile_width, int32_t);                       // int32 (4)
     FIELD(neutral_shared_cooldown, float);                  // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4A00B90, 370 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A028A0, 370 total) ---
     VFUNC_RAW(366);                                         // sig: 40 53 48 83 EC 40 48 8B C2 48 8B D9 41 8...
     VFUNC_RAW(367);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };

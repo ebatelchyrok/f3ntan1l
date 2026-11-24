@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_Spectre_ActiveDispersion (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_SPECTRE_ACTIVEDISPERSION_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_SPECTRE_ACTIVEDISPERSION_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_AghsFort_Spectre_ActiveDispersion : CDOTA_Buff {
 
     FIELD(damage_reflection_pct, int32_t);                  // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3EAEC98, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3EB1B38, 125 total) ---
 };
 
 } // namespace sdk

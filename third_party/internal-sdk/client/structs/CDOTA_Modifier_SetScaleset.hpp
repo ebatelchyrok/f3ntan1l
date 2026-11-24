@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_SetScaleset (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SETSCALESET_HPP
 #define ISDK_CDOTA_MODIFIER_SETSCALESET_HPP
@@ -16,8 +16,9 @@ struct CDOTA_Modifier_SetScaleset : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_SetScaleset");
 
     FIELD(m_Scaleset, void*);                               // CUtlString (8)
+    FIELD(m_bActive, bool);                                 // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x490ABD0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x490D890, 111 total) ---
 };
 
 } // namespace sdk

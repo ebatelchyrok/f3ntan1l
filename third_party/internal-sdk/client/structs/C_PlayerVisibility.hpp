@@ -2,7 +2,7 @@
 // Class: C_PlayerVisibility (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_PLAYERVISIBILITY_HPP
 #define ISDK_C_PLAYERVISIBILITY_HPP
@@ -22,7 +22,7 @@ struct C_PlayerVisibility : C_BaseEntity {
     FIELD(m_bStartDisabled, bool);                          // bool (1)
     FIELD(m_bIsEnabled, bool);                              // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3D9A908, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D9C908, 229 total) ---
 };
 
 } // namespace sdk

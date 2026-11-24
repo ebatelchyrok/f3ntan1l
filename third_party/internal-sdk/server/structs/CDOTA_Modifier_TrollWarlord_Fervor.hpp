@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_TrollWarlord_Fervor (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TROLLWARLORD_FERVOR_HPP
 #define ISDK_CDOTA_MODIFIER_TROLLWARLORD_FERVOR_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_TrollWarlord_Fervor : CDOTA_Buff {
     FIELD(base_chance, int32_t);                            // int32 (4)
     FIELD(m_hUnit, CHandle);                                // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x385B6F8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x385EA80, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Corpselord_Revive (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CORPSELORD_REVIVE_HPP
 #define ISDK_CDOTA_MODIFIER_CORPSELORD_REVIVE_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Corpselord_Revive : CDOTA_Buff {
     FIELD(m_pReviveTarget, CHandle);                        // CHandle< C_DOTA_BaseNPC > (4)
     FIELD(m_nCurrentTicks, int32_t);                        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4B436F8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B453C8, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CNmCachedPoseReadTask (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmPoseTask
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMCACHEDPOSEREADTASK_HPP
 #define ISDK_CNMCACHEDPOSEREADTASK_HPP
@@ -16,11 +16,11 @@ struct CNmCachedPoseReadTask : CNmPoseTask {
     SCHEMA_CLASS("client.dll", "CNmCachedPoseReadTask");
 
 
-    // --- Virtual functions (vtable RVA: 0x50F0DE8, 11 total) ---
+    // --- Virtual functions (vtable RVA: 0x50F2AD8, 11 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 83 E...
-    VFUNC_RAW(2);                                           // sig: 48 89 5C 24 08 48 89 6C 24 10 48 89 74 2... reads: 0x11
-    VFUNC(4, void*, GetIndexToHandle);                      // source: member_infer
+    VFUNC_RAW(2);                                           // sig: 48 89 5C 24 08 48 89 6C 24 10 48 89 74 2...
+    VFUNC_RAW(4);                                           // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 83 E...
     VFUNC_RAW(5);                                           // sig: 48 89 5C 24 08 48 89 74 24 10 48 89 7C 2...
     VFUNC_RAW(7);                                           // sig: 33 C0 C7 42 04 00 01 00 C0 89 02 48 89 4...
     VFUNC_RAW(8);                                           // sig: 8B 05 ? ? ? ? 89 02 48 8B C2 C3 CC CC CC...

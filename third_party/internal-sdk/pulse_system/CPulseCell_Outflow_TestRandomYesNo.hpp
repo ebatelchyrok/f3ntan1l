@@ -2,7 +2,7 @@
 // Class: CPulseCell_Outflow_TestRandomYesNo (runtime-resolved offsets)
 // Module: pulse_system.dll
 // Parent: CPulseCell_BaseFlow
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_OUTFLOW_TESTRANDOMYESNO_HPP
 #define ISDK_CPULSECELL_OUTFLOW_TESTRANDOMYESNO_HPP

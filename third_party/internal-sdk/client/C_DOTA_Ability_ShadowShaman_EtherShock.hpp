@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_ShadowShaman_EtherShock (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_SHADOWSHAMAN_ETHERSHOCK_HPP
 #define ISDK_C_DOTA_ABILITY_SHADOWSHAMAN_ETHERSHOCK_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_ShadowShaman_EtherShock : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_ShadowShaman_EtherShock");
 
 
-    // --- Virtual functions (vtable RVA: 0x4096228, 368 total) ---
+    // --- Virtual functions (vtable RVA: 0x4098EA8, 368 total) ---
     VFUNC_RAW(366);                                         // sig: 40 53 48 83 EC 50 48 8B C2 48 8B D9 41 8...
 };
 

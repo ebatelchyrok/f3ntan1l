@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Tidehunter_ArmOfTheDeep (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_TIDEHUNTER_ARMOFTHEDEEP_HPP
 #define ISDK_C_DOTA_ABILITY_TIDEHUNTER_ARMOFTHEDEEP_HPP
@@ -21,7 +21,7 @@ struct C_DOTA_Ability_Tidehunter_ArmOfTheDeep : C_DOTABaseAbility {
     FIELD(damage, float);                                   // float32 (4)
     FIELD(range, float);                                    // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x40B3930, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x40B65B0, 367 total) ---
 };
 
 } // namespace sdk

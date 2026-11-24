@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Outworld_Staff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_OUTWORLD_STAFF_HPP
 #define ISDK_CDOTA_MODIFIER_OUTWORLD_STAFF_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Outworld_Staff : CDOTA_Buff {
 
     FIELD(self_dmg_pct, float);                             // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3C039E8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3C07178, 125 total) ---
 };
 
 } // namespace sdk

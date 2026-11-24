@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Skadi_Slow (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_SKADI_SLOW_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_SKADI_SLOW_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Item_Skadi_Slow : CDOTA_Buff {
     FIELD(cold_attack_slow_ranged, float);                  // float32 (4)
     FIELD(restoration_reduction, float);                    // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3A950A0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3A99138, 125 total) ---
 };
 
 } // namespace sdk

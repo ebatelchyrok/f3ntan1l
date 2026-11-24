@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Mirana_CelestialQuiver (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MIRANA_CELESTIALQUIVER_HPP
 #define ISDK_CDOTA_MODIFIER_MIRANA_CELESTIALQUIVER_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Mirana_CelestialQuiver : CDOTA_Buff {
     FIELD(bonus_potency, float);                            // float32 (4)
     FIELD_BLOB(m_InFlightAttackRecords, 24);                // CUtlVector< AttackRecord_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x31839A8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3189428, 125 total) ---
 };
 
 } // namespace sdk

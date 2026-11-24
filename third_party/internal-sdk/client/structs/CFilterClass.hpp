@@ -2,7 +2,7 @@
 // Class: CFilterClass (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CBaseFilter
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CFILTERCLASS_HPP
 #define ISDK_CFILTERCLASS_HPP
@@ -18,7 +18,7 @@ struct CFilterClass : CBaseFilter {
     FIELD(m_iFilterClass, void*);                           // CUtlSymbolLarge (8)
     FIELD(m_bMatchSubclass, bool);                          // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4A24CB0, 231 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A269C0, 231 total) ---
 };
 
 } // namespace sdk

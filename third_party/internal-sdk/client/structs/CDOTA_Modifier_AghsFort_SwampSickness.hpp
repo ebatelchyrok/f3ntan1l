@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_SwampSickness (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_SWAMPSICKNESS_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_SWAMPSICKNESS_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_AghsFort_SwampSickness : CDOTA_Buff {
     FIELD(slow_percent, int32_t);                           // int32 (4)
     FIELD(m_bInRiver, bool);                                // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4AD9B48, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4ADC4F8, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CCommentaryAuto (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CCOMMENTARYAUTO_HPP
 #define ISDK_CCOMMENTARYAUTO_HPP
@@ -19,7 +19,7 @@ struct CCommentaryAuto : CBaseEntity {
     FIELD_BLOB(m_OnCommentaryMidGame, 24);                  // CEntityIOOutput (24)
     FIELD_BLOB(m_OnCommentaryMultiplayerSpawn, 24);         // CEntityIOOutput (24)
 
-    // --- Virtual functions (vtable RVA: 0x3E1A4B8, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E1D128, 236 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTABehaviorAttackPhase (runtime-resolved offsets)
 // Module: server.dll
 // Parent: ?$Action@VCDOTA_BaseNPC
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTABEHAVIORATTACKPHASE_HPP
 #define ISDK_CDOTABEHAVIORATTACKPHASE_HPP
@@ -26,10 +26,10 @@ struct CDOTABehaviorAttackPhase {
     FIELD(m_flAttackPortionPriorToTimer, float);            // float32 (4)
     FIELD(m_iSequence, int32_t);                            // HSequence (4)
 
-    // --- Virtual functions (vtable RVA: 0x426AD50, 130 total) ---
+    // --- Virtual functions (vtable RVA: 0x426D9A0, 130 total) ---
     VFUNC_RAW(125);                                         // sig: 33 C0 C7 42 18 01 00 00 00 89 02 48 89 4...
     VFUNC_RAW(126);                                         // sig: 48 89 5C 24 08 48 89 7C 24 10 33 FF 49 8...
-    VFUNC_RAW(129);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B 41 3... reads: 0x30
+    VFUNC_RAW(129);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B 41 3...
 };
 
 } // namespace sdk

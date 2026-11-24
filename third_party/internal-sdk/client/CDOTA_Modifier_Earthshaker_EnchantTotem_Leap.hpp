@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Earthshaker_EnchantTotem_Leap (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_EARTHSHAKER_ENCHANTTOTEM_LEAP_HPP
 #define ISDK_CDOTA_MODIFIER_EARTHSHAKER_ENCHANTTOTEM_LEAP_HPP
@@ -16,8 +16,8 @@ struct CDOTA_Modifier_Earthshaker_EnchantTotem_Leap : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Earthshaker_EnchantTotem_Leap");
 
 
-    // --- Virtual functions (vtable RVA: 0x3FA1338, 113 total) ---
-    VFUNC_RAW(111);                                         // sig: 8B 81 F8 1A 00 00 81 4A 10 00 80 00 00 8... reads: m_nCasterFXIndex
+    // --- Virtual functions (vtable RVA: 0x3FA4350, 113 total) ---
+    VFUNC_RAW(111);                                         // sig: 8B 81 F8 1A 00 00 81 4A 10 00 80 00 00 8...
     VFUNC_RAW(112);                                         // sig: 48 83 EC 28 E8 ? ? ? ? 48 8B C8 E8 ? ? ?...
 };
 

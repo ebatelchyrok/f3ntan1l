@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Mirana_Nightveil (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_MIRANA_NIGHTVEIL_HPP
 #define ISDK_C_DOTA_ABILITY_MIRANA_NIGHTVEIL_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Mirana_Nightveil : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Mirana_Nightveil");
 
 
-    // --- Virtual functions (vtable RVA: 0x402D668, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x40302E8, 366 total) ---
 };
 
 } // namespace sdk

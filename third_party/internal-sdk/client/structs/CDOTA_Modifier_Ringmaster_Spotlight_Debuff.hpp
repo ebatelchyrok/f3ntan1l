@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Ringmaster_Spotlight_Debuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_RINGMASTER_SPOTLIGHT_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_RINGMASTER_SPOTLIGHT_DEBUFF_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Ringmaster_Spotlight_Debuff : CDOTA_Buff {
     FIELD(pulse_interval, float);                           // float32 (4)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x4553A60, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x4556330, 112 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: EventGrantDefinition_ItemChoice_t (runtime-resolved offsets)
 // Module: client.dll
 // Parent: EventGrantDefinition_t
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_EVENTGRANTDEFINITION_ITEMCHOICE_T_HPP
 #define ISDK_EVENTGRANTDEFINITION_ITEMCHOICE_T_HPP
@@ -23,7 +23,7 @@ struct EventGrantDefinition_ItemChoice_t : EventGrantDefinition_t {
     FIELD(m_bGiftable, bool);                               // bool (1)
     FIELD(m_strLootList, void*);                            // CUtlString (8)
 
-    // --- Virtual functions (vtable RVA: 0x4B72378, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B74078, 6 total) ---
 };
 
 } // namespace sdk

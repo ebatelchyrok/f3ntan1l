@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Gyrocopter_Side_Gunner (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_GYROCOPTER_SIDE_GUNNER_HPP
 #define ISDK_CDOTA_MODIFIER_GYROCOPTER_SIDE_GUNNER_HPP
@@ -27,7 +27,7 @@ struct CDOTA_Modifier_Gyrocopter_Side_Gunner : CDOTA_Buff {
     FIELD(m_nSideGunnerIndex, int32_t);                     // int32 (4)
     FIELD_BLOB(m_iAttackRecord, 2);                         // AttackRecord_t (2)
 
-    // --- Virtual functions (vtable RVA: 0x3483078, 127 total) ---
+    // --- Virtual functions (vtable RVA: 0x3487968, 127 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_PlayerResource (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_PLAYERRESOURCE_HPP
 #define ISDK_CDOTA_PLAYERRESOURCE_HPP
@@ -141,7 +141,7 @@ struct CDOTA_PlayerResource : CBaseEntity {
     FIELD_ARRAY(m_iWisdomRunesGained, int32_t, 24);         // int32[24] (96)
     FIELD_ARRAY(m_iShieldRunesGained, int32_t, 24);         // int32[24] (96)
 
-    // --- Virtual functions (vtable RVA: 0x3F775A0, 238 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F7A170, 238 total) ---
 };
 
 } // namespace sdk

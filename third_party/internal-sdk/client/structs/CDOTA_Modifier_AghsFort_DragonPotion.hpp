@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_DragonPotion (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_DRAGONPOTION_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_DRAGONPOTION_HPP
@@ -26,7 +26,7 @@ struct CDOTA_Modifier_AghsFort_DragonPotion : CDOTA_Buff_Item {
     FIELD(skin_number, int32_t);                            // int32 (4)
     FIELD(flying_movement, bool);                           // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4AC9E18, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x4ACC8A8, 112 total) ---
     VFUNC_RAW(111);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_CDOTA_Ability_Special_Bonus_Unique_Lion_11 (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_CDOTA_ABILITY_SPECIAL_BONUS_UNIQUE_LION_11_HPP
 #define ISDK_CDOTA_ABILITY_CDOTA_ABILITY_SPECIAL_BONUS_UNIQUE_LION_11_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_CDOTA_Ability_Special_Bonus_Unique_Lion_11 : CDOTABaseAbili
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_CDOTA_Ability_Special_Bonus_Unique_Lion_11");
 
 
-    // --- Virtual functions (vtable RVA: 0x41B0860, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x41B34B0, 424 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_LoneDruid_SpiritBear_Entangle (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LONEDRUID_SPIRITBEAR_ENTANGLE_HPP
 #define ISDK_CDOTA_MODIFIER_LONEDRUID_SPIRITBEAR_ENTANGLE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_LoneDruid_SpiritBear_Entangle : CDOTA_Buff {
     FIELD(m_bSpiritBear, bool);                             // bool (1)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x4327760, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x432A878, 112 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CScriptComponent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CEntityComponent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSCRIPTCOMPONENT_HPP
 #define ISDK_CSCRIPTCOMPONENT_HPP
@@ -16,7 +16,7 @@ struct CScriptComponent {
 
     FIELD(m_scriptClassName, void*);                        // CUtlSymbolLarge (8)
 
-    // --- Virtual functions (vtable RVA: 0x511FD48, 7 total) ---
+    // --- Virtual functions (vtable RVA: 0x5121A38, 7 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA E8 ? ? ? ? 48...
     VFUNC_RAW(2);                                           // sig: 48 8B 05 ? ? ? ? C3 CC CC CC CC CC CC CC...
     VFUNC_RAW(3);                                           // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...

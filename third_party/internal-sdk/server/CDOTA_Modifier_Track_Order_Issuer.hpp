@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Track_Order_Issuer (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TRACK_ORDER_ISSUER_HPP
 #define ISDK_CDOTA_MODIFIER_TRACK_ORDER_ISSUER_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Track_Order_Issuer : CDOTA_Buff {
     FIELD(m_bTeamFirstCourier, bool);                       // bool (1)
     FIELD_ARRAY(m_nPlayerCommandTime, float, 24);           // GameTime_t[24] (96)
 
-    // --- Virtual functions (vtable RVA: 0x332F338, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3336188, 125 total) ---
 };
 
 } // namespace sdk

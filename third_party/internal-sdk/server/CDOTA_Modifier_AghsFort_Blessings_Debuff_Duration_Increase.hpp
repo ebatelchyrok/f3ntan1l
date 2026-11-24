@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_Blessings_Debuff_Duration_Increase (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_BLESSINGS_DEBUFF_DURATION_INCREASE_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_BLESSINGS_DEBUFF_DURATION_INCREASE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_AghsFort_Blessings_Debuff_Duration_Increase : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_AghsFort_Blessings_Debuff_Duration_Increase");
 
 
-    // --- Virtual functions (vtable RVA: 0x3EBB088, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3EBDF90, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Warlock_Upheaval (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_WARLOCK_UPHEAVAL_HPP
 #define ISDK_C_DOTA_ABILITY_WARLOCK_UPHEAVAL_HPP
@@ -35,7 +35,7 @@ struct C_DOTA_Ability_Warlock_Upheaval : C_DOTABaseAbility {
     FIELD(m_bTargetCast, bool);                             // bool (1)
     FIELD(m_hTarget, CHandle);                              // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x41CE7D8, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x41D1428, 367 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Miniboss_Team_Unreliable_Gold_Tracker_Thinker (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MINIBOSS_TEAM_UNRELIABLE_GOLD_TRACKER_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_MINIBOSS_TEAM_UNRELIABLE_GOLD_TRACKER_THINKER_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Miniboss_Team_Unreliable_Gold_Tracker_Thinker : CDOTA_Buff
 
     FIELD_BLOB(m_nCounterFxIndex, 4);                       // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x33DEFB8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33E3978, 125 total) ---
 };
 
 } // namespace sdk

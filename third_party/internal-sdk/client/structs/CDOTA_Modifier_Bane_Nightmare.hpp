@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Bane_Nightmare (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BANE_NIGHTMARE_HPP
 #define ISDK_CDOTA_MODIFIER_BANE_NIGHTMARE_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_Bane_Nightmare : CDOTA_Buff {
     FIELD(m_flLastThinkTime, float);                        // GameTime_t (4)
     FIELD(m_flWalkAngle, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FBECC0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FC1CD0, 111 total) ---
 };
 
 } // namespace sdk

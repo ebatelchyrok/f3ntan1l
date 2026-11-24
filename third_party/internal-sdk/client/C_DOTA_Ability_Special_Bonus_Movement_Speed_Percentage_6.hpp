@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Special_Bonus_Movement_Speed_Percentage_6 (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_SPECIAL_BONUS_MOVEMENT_SPEED_PERCENTAGE_6_HPP
 #define ISDK_C_DOTA_ABILITY_SPECIAL_BONUS_MOVEMENT_SPEED_PERCENTAGE_6_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Special_Bonus_Movement_Speed_Percentage_6 : C_DOTABaseAbil
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Special_Bonus_Movement_Speed_Percentage_6");
 
 
-    // --- Virtual functions (vtable RVA: 0x4C3A2D8, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4C3BFC8, 366 total) ---
 };
 
 } // namespace sdk

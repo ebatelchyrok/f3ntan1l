@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Axe_BerserkersCall (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AXE_BERSERKERSCALL_HPP
 #define ISDK_CDOTA_MODIFIER_AXE_BERSERKERSCALL_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Axe_BerserkersCall : CDOTA_Buff {
     FIELD(m_bDidSetAttackTarget, bool);                     // bool (1)
     FIELD(bonus_attack_speed, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x31993A0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x319D9E0, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Warlock_Imp_AutoAttack (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WARLOCK_IMP_AUTOATTACK_HPP
 #define ISDK_CDOTA_MODIFIER_WARLOCK_IMP_AUTOATTACK_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Warlock_Imp_AutoAttack : CDOTA_Buff {
 
     FIELD(m_hBestTarget, CHandle);                          // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x33D1130, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33D5198, 125 total) ---
 };
 
 } // namespace sdk

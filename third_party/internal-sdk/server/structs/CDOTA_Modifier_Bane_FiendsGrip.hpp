@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Bane_FiendsGrip (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BANE_FIENDSGRIP_HPP
 #define ISDK_CDOTA_MODIFIER_BANE_FIENDSGRIP_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Bane_FiendsGrip : CDOTA_Buff {
     FIELD(fiend_grip_mana_drain, int32_t);                  // int32 (4)
     FIELD(fiend_grip_tick_interval, float);                 // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x31CB588, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x31CF748, 125 total) ---
 };
 
 } // namespace sdk

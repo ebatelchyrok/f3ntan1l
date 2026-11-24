@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Brewmaster_CinderBrew (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BREWMASTER_CINDERBREW_HPP
 #define ISDK_CDOTA_MODIFIER_BREWMASTER_CINDERBREW_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Brewmaster_CinderBrew : CDOTA_Buff {
     FIELD(m_bIgniteActive, bool);                           // bool (1)
     FIELD(m_flDamagePerTick, float);                        // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4203D90, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x42070E8, 111 total) ---
 };
 
 } // namespace sdk

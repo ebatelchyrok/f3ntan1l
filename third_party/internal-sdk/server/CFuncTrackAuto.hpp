@@ -2,7 +2,7 @@
 // Class: CFuncTrackAuto (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CFuncTrackChange
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CFUNCTRACKAUTO_HPP
 #define ISDK_CFUNCTRACKAUTO_HPP
@@ -16,7 +16,7 @@ struct CFuncTrackAuto : CFuncTrackChange {
     SCHEMA_CLASS("server.dll", "CFuncTrackAuto");
 
 
-    // --- Virtual functions (vtable RVA: 0x3E89B48, 287 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E8C718, 287 total) ---
 };
 
 } // namespace sdk

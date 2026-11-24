@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AncientApparition_IceVortex (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ANCIENTAPPARITION_ICEVORTEX_HPP
 #define ISDK_CDOTA_MODIFIER_ANCIENTAPPARITION_ICEVORTEX_HPP
@@ -25,7 +25,7 @@ struct CDOTA_Modifier_AncientApparition_IceVortex : CDOTA_Buff {
     FIELD(damage_per_second, int32_t);                      // int32 (4)
     FIELD(m_vCenter, Vec3);                                 // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x3195A40, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3198F00, 125 total) ---
 };
 
 } // namespace sdk

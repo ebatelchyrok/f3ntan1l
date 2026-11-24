@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Kez_RavensVeil (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Ability_Kez_BaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_KEZ_RAVENSVEIL_HPP
 #define ISDK_C_DOTA_ABILITY_KEZ_RAVENSVEIL_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Kez_RavensVeil : C_DOTA_Ability_Kez_BaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Kez_RavensVeil");
 
 
-    // --- Virtual functions (vtable RVA: 0x44D2740, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x44D5008, 367 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_BotChallenge_SkeletonKing_BoneGuard (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BOTCHALLENGE_SKELETONKING_BONEGUARD_HPP
 #define ISDK_CDOTA_MODIFIER_BOTCHALLENGE_SKELETONKING_BONEGUARD_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_BotChallenge_SkeletonKing_BoneGuard : CDOTA_Buff {
     FIELD(skeleton_charges_per_hero_multiplier, int32_t);   // int32 (4)
     FIELD(m_iKillCounter, int32_t);                         // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4B2D410, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B2F0B8, 111 total) ---
 };
 
 } // namespace sdk

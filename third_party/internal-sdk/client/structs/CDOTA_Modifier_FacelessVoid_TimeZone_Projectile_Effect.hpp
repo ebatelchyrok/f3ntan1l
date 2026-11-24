@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_FacelessVoid_TimeZone_Projectile_Effect (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_FACELESSVOID_TIMEZONE_PROJECTILE_EFFECT_HPP
 #define ISDK_CDOTA_MODIFIER_FACELESSVOID_TIMEZONE_PROJECTILE_EFFECT_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_FacelessVoid_TimeZone_Projectile_Effect : CDOTA_Buff {
     FIELD(vLeft, Vec2);                                     // Vector2D (8)
     FIELD(vForward, Vec2);                                  // Vector2D (8)
 
-    // --- Virtual functions (vtable RVA: 0x40F50D8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x40F8BA8, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Mars_Spear (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_MARS_SPEAR_HPP
 #define ISDK_CDOTA_ABILITY_MARS_SPEAR_HPP
@@ -25,14 +25,14 @@ struct CDOTA_Ability_Mars_Spear : CDOTABaseAbility {
     FIELD(m_vLastTrailThinkerLocation, Vec3);               // VectorWS (12)
     FIELD(bHasStartedBurning, bool);                        // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x37D6698, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x37D9F48, 424 total) ---
     VFUNC_RAW(407);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
-    VFUNC_RAW(408);                                         // sig: 48 8B C4 48 89 58 08 48 89 68 10 48 89 7... reads: 0x3DC
+    VFUNC_RAW(408);                                         // sig: 48 8B C4 48 89 58 08 48 89 68 10 48 89 7...
     VFUNC_RAW(409);                                         // sig: 48 89 5C 24 18 57 48 83 EC 50 48 8B 01 4...
     VFUNC_RAW(410);                                         // sig: 40 53 48 83 EC 50 48 8B C2 48 8B D9 41 8...
-    VFUNC_RAW(417);                                         // sig: 48 83 EC 48 F3 0F 10 05 38 F7 C8 01 48 8...
+    VFUNC_RAW(417);                                         // sig: 48 83 EC 48 F3 0F 10 05 D8 F6 C8 01 48 8...
     VFUNC_RAW(420);                                         // sig: 48 83 EC 38 8B 8A 9C 00 00 00 45 33 D2 8...
-    VFUNC_RAW(422);                                         // sig: 40 53 48 83 EC 20 48 83 B9 60 05 00 00 0... reads: 0x560
+    VFUNC_RAW(422);                                         // sig: 40 53 48 83 EC 20 48 83 B9 60 05 00 00 0...
 };
 
 } // namespace sdk

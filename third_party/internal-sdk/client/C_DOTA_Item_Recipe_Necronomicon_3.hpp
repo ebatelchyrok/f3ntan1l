@@ -2,7 +2,7 @@
 // Class: C_DOTA_Item_Recipe_Necronomicon_3 (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Item_Recipe_Necronomicon
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ITEM_RECIPE_NECRONOMICON_3_HPP
 #define ISDK_C_DOTA_ITEM_RECIPE_NECRONOMICON_3_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Item_Recipe_Necronomicon_3 : C_DOTA_Item_Recipe_Necronomicon {
     SCHEMA_CLASS("client.dll", "C_DOTA_Item_Recipe_Necronomicon_3");
 
 
-    // --- Virtual functions (vtable RVA: 0x4715F60, 407 total) ---
+    // --- Virtual functions (vtable RVA: 0x4718878, 407 total) ---
 };
 
 } // namespace sdk

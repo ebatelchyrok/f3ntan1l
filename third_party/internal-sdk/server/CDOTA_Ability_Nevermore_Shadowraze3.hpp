@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Nevermore_Shadowraze3 (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Ability_Nevermore_Shadowraze
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_NEVERMORE_SHADOWRAZE3_HPP
 #define ISDK_CDOTA_ABILITY_NEVERMORE_SHADOWRAZE3_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Nevermore_Shadowraze3 : CDOTA_Ability_Nevermore_Shadowraze 
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Nevermore_Shadowraze3");
 
 
-    // --- Virtual functions (vtable RVA: 0x3252368, 425 total) ---
+    // --- Virtual functions (vtable RVA: 0x3256368, 425 total) ---
 };
 
 } // namespace sdk

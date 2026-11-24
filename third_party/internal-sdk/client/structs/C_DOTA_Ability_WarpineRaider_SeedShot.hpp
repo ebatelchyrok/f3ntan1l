@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_WarpineRaider_SeedShot (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_WARPINERAIDER_SEEDSHOT_HPP
 #define ISDK_C_DOTA_ABILITY_WARPINERAIDER_SEEDSHOT_HPP
@@ -18,7 +18,7 @@ struct C_DOTA_Ability_WarpineRaider_SeedShot : C_DOTABaseAbility {
     FIELD(m_iBounces, int32_t);                             // int32 (4)
     FIELD(bounces, int32_t);                                // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x49C6230, 369 total) ---
+    // --- Virtual functions (vtable RVA: 0x49C7F40, 369 total) ---
     VFUNC_RAW(366);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

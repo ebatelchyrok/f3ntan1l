@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Kunkka_Tidebringer (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_KUNKKA_TIDEBRINGER_HPP
 #define ISDK_CDOTA_MODIFIER_KUNKKA_TIDEBRINGER_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_Kunkka_Tidebringer : CDOTA_Buff {
     FIELD(cleave_damage, float);                            // float32 (4)
     FIELD(cooldown_reduction_per_hero_hit, float);          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x31CAC20, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x31CE9D8, 125 total) ---
 };
 
 } // namespace sdk

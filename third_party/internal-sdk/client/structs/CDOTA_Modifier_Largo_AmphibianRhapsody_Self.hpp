@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Largo_AmphibianRhapsody_Self (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LARGO_AMPHIBIANRHAPSODY_SELF_HPP
 #define ISDK_CDOTA_MODIFIER_LARGO_AMPHIBIANRHAPSODY_SELF_HPP
@@ -35,7 +35,7 @@ struct CDOTA_Modifier_Largo_AmphibianRhapsody_Self : CDOTA_Buff {
     FIELD(m_flLastPoseTime, float);                         // float32 (4)
     FIELD(m_bMusicStarted, bool);                           // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4494650, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x4497670, 112 total) ---
     VFUNC_RAW(111);                                         // sig: 48 8D 05 ? ? ? ? 48 C7 02 02 00 00 00 33...
 };
 

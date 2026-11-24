@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ChaosKnight_Chaos_Strike (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CHAOSKNIGHT_CHAOS_STRIKE_HPP
 #define ISDK_CDOTA_MODIFIER_CHAOSKNIGHT_CHAOS_STRIKE_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_ChaosKnight_Chaos_Strike : CDOTA_Buff {
     FIELD(chance, float);                                   // float32 (4)
     FIELD(m_nNextCrit, int32_t);                            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43B1BF0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43B44D0, 111 total) ---
 };
 
 } // namespace sdk

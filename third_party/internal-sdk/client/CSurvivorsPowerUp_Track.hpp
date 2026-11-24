@@ -2,7 +2,7 @@
 // Class: CSurvivorsPowerUp_Track (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsPowerUp_InstantAttack
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSPOWERUP_TRACK_HPP
 #define ISDK_CSURVIVORSPOWERUP_TRACK_HPP
@@ -16,7 +16,7 @@ struct CSurvivorsPowerUp_Track : CSurvivorsPowerUp_InstantAttack {
     SCHEMA_CLASS("client.dll", "CSurvivorsPowerUp_Track");
 
 
-    // --- Virtual functions (vtable RVA: 0x4FBEAF0, 27 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FC07D0, 27 total) ---
 };
 
 } // namespace sdk

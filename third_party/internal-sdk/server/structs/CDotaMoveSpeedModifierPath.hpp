@@ -2,7 +2,7 @@
 // Class: CDotaMoveSpeedModifierPath (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTAMOVESPEEDMODIFIERPATH_HPP
 #define ISDK_CDOTAMOVESPEEDMODIFIERPATH_HPP
@@ -20,7 +20,7 @@ struct CDotaMoveSpeedModifierPath : CBaseEntity {
     FIELD_BLOB(m_vecNodes, 24);                             // CUtlVector< DotaModifierPathNode_t > (24)
     FIELD(m_hTrigger, CHandle);                             // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x3172480, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3175490, 236 total) ---
 };
 
 } // namespace sdk

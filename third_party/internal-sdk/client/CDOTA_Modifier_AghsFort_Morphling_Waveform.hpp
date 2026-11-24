@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_Morphling_Waveform (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_MORPHLING_WAVEFORM_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_MORPHLING_WAVEFORM_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_AghsFort_Morphling_Waveform : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_AghsFort_Morphling_Waveform");
 
 
-    // --- Virtual functions (vtable RVA: 0x4AD97A8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4ADC158, 111 total) ---
 };
 
 } // namespace sdk

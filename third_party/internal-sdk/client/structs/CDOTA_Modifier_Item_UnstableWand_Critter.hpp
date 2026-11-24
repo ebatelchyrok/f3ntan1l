@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_UnstableWand_Critter (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Hexed
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_UNSTABLEWAND_CRITTER_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_UNSTABLEWAND_CRITTER_HPP
@@ -17,9 +17,9 @@ struct CDOTA_Modifier_Item_UnstableWand_Critter : CDOTA_Modifier_Hexed {
 
     FIELD(active_movespeed_pct, int32_t);                   // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x48E32E8, 116 total) ---
+    // --- Virtual functions (vtable RVA: 0x48E5BF8, 116 total) ---
     VFUNC_RAW(113);                                         // sig: 48 8B 01 48 FF A0 80 03 00 00 CC CC CC C...
-    VFUNC_RAW(114);                                         // sig: F3 0F 10 05 70 02 DE 02 C3 CC CC CC CC C...
+    VFUNC_RAW(114);                                         // sig: F3 0F 10 05 70 08 DE 02 C3 CC CC CC CC C...
     VFUNC_RAW(115);                                         // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 81 E...
 };
 

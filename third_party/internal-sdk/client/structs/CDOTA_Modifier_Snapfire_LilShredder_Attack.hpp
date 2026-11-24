@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Snapfire_LilShredder_Attack (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SNAPFIRE_LILSHREDDER_ATTACK_HPP
 #define ISDK_CDOTA_MODIFIER_SNAPFIRE_LILSHREDDER_ATTACK_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Snapfire_LilShredder_Attack : CDOTA_Buff {
     FIELD(damage, int32_t);                                 // int32 (4)
     FIELD(damage_pct, int32_t);                             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x458FF10, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x45927F0, 111 total) ---
 };
 
 } // namespace sdk

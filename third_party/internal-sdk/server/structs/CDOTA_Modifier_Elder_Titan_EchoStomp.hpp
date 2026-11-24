@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Elder_Titan_EchoStomp (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ELDER_TITAN_ECHOSTOMP_HPP
 #define ISDK_CDOTA_MODIFIER_ELDER_TITAN_ECHOSTOMP_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Elder_Titan_EchoStomp : CDOTA_Buff {
     FIELD_BLOB(ctStunTimer, 24);                            // CountdownTimer (24)
     FIELD(m_flDamageTaken, float);                          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3678AA8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x367C7D8, 125 total) ---
 };
 
 } // namespace sdk

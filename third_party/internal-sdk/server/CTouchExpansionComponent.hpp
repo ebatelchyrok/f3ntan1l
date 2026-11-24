@@ -2,7 +2,7 @@
 // Class: CTouchExpansionComponent (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CEntityComponent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CTOUCHEXPANSIONCOMPONENT_HPP
 #define ISDK_CTOUCHEXPANSIONCOMPONENT_HPP
@@ -15,7 +15,7 @@ struct CTouchExpansionComponent {
     SCHEMA_CLASS("server.dll", "CTouchExpansionComponent");
 
 
-    // --- Virtual functions (vtable RVA: 0x42DCE98, 7 total) ---
+    // --- Virtual functions (vtable RVA: 0x42DFA38, 7 total) ---
 };
 
 } // namespace sdk

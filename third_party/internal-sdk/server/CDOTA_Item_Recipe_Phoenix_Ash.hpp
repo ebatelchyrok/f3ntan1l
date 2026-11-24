@@ -2,7 +2,7 @@
 // Class: CDOTA_Item_Recipe_Phoenix_Ash (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ITEM_RECIPE_PHOENIX_ASH_HPP
 #define ISDK_CDOTA_ITEM_RECIPE_PHOENIX_ASH_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Item_Recipe_Phoenix_Ash : CDOTA_Item {
     SCHEMA_CLASS("server.dll", "CDOTA_Item_Recipe_Phoenix_Ash");
 
 
-    // --- Virtual functions (vtable RVA: 0x3C1C770, 484 total) ---
+    // --- Virtual functions (vtable RVA: 0x3C1FF00, 484 total) ---
 };
 
 } // namespace sdk

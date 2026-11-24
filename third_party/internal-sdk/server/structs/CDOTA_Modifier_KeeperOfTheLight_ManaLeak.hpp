@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_KeeperOfTheLight_ManaLeak (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_KEEPEROFTHELIGHT_MANALEAK_HPP
 #define ISDK_CDOTA_MODIFIER_KEEPEROFTHELIGHT_MANALEAK_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_KeeperOfTheLight_ManaLeak : CDOTA_Buff {
     FIELD(bResetPosition, bool);                            // bool (1)
     FIELD(m_fAccumulatedManaLeak, float);                   // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3690648, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3693F50, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Techies_Minefield_Sign_Scepter_Aura (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TECHIES_MINEFIELD_SIGN_SCEPTER_AURA_HPP
 #define ISDK_CDOTA_MODIFIER_TECHIES_MINEFIELD_SIGN_SCEPTER_AURA_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Techies_Minefield_Sign_Scepter_Aura : CDOTA_Buff {
     FIELD(m_flMoveAmount, float);                           // float32 (4)
     FIELD(m_vLastPosition, Vec3);                           // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x384AE18, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x384E590, 125 total) ---
 };
 
 } // namespace sdk

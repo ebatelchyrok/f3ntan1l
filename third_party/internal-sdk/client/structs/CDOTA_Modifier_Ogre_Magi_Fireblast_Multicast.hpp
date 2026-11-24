@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Ogre_Magi_Fireblast_Multicast (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_OGRE_MAGI_FIREBLAST_MULTICAST_HPP
 #define ISDK_CDOTA_MODIFIER_OGRE_MAGI_FIREBLAST_MULTICAST_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Ogre_Magi_Fireblast_Multicast : CDOTA_Buff {
     FIELD(m_nMultiCastCount, int32_t);                      // int32 (4)
     FIELD(m_bTalentCast, bool);                             // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x447F930, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x4482CD0, 112 total) ---
 };
 
 } // namespace sdk

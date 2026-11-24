@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Giant_Maul (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_GIANT_MAUL_HPP
 #define ISDK_CDOTA_MODIFIER_GIANT_MAUL_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Giant_Maul : CDOTA_Buff_Item {
     FIELD(debuff_duration, float);                          // float32 (4)
     FIELD_BLOB(m_iInFlightRecord, 2);                       // AttackRecord_t (2)
 
-    // --- Virtual functions (vtable RVA: 0x3B9E268, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3BA19F8, 126 total) ---
 };
 
 } // namespace sdk

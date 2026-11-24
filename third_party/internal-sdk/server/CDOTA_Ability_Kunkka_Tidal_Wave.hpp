@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Kunkka_Tidal_Wave (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_KUNKKA_TIDAL_WAVE_HPP
 #define ISDK_CDOTA_ABILITY_KUNKKA_TIDAL_WAVE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Ability_Kunkka_Tidal_Wave : CDOTABaseAbility {
     FIELD_BLOB(hAlreadyHitList, 24);                        // CUtlVector< CHandle< CBaseEntity > > (24)
     FIELD(m_vWaveDirection, Vec3);                          // Vector (12)
 
-    // --- Virtual functions (vtable RVA: 0x3226940, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x322A650, 424 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Roshan_Bash (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ROSHAN_BASH_HPP
 #define ISDK_CDOTA_MODIFIER_ROSHAN_BASH_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Roshan_Bash : CDOTA_Buff {
     FIELD_BLOB(m_ProcAttackRecords, 24);                    // CUtlVector< AttackRecord_t > (24)
     FIELD(apply_activity_modifier_until, float);            // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x416EA58, 115 total) ---
+    // --- Virtual functions (vtable RVA: 0x4171A00, 115 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Medusa_Cold_Blooded (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MEDUSA_COLD_BLOODED_HPP
 #define ISDK_CDOTA_MODIFIER_MEDUSA_COLD_BLOODED_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Medusa_Cold_Blooded : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Medusa_Cold_Blooded");
 
 
-    // --- Virtual functions (vtable RVA: 0x44AAD00, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x44ADD20, 111 total) ---
 };
 
 } // namespace sdk

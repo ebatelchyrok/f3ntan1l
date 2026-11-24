@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Light_Collector (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LIGHT_COLLECTOR_HPP
 #define ISDK_CDOTA_MODIFIER_LIGHT_COLLECTOR_HPP
@@ -15,13 +15,14 @@ namespace sdk {
 struct CDOTA_Modifier_Light_Collector : CDOTA_Buff_Item {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Light_Collector");
 
+    FIELD(m_bActive, bool);                                 // bool (1)
     FIELD(health_regen, int32_t);                           // int32 (4)
     FIELD(mana_regen, int32_t);                             // int32 (4)
     FIELD(radius, int32_t);                                 // int32 (4)
     FIELD(movespeed_pct, int32_t);                          // int32 (4)
     FIELD(penalty, int32_t);                                // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3BC2B60, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3BC62F0, 126 total) ---
 };
 
 } // namespace sdk

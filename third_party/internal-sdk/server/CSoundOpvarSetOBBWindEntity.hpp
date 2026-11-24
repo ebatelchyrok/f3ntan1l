@@ -2,7 +2,7 @@
 // Class: CSoundOpvarSetOBBWindEntity (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CSoundOpvarSetPointBase
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSOUNDOPVARSETOBBWINDENTITY_HPP
 #define ISDK_CSOUNDOPVARSETOBBWINDENTITY_HPP
@@ -25,7 +25,7 @@ struct CSoundOpvarSetOBBWindEntity : CSoundOpvarSetPointBase {
     FIELD(m_flWindMapMin, float);                           // float32 (4)
     FIELD(m_flWindMapMax, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3004D20, 240 total) ---
+    // --- Virtual functions (vtable RVA: 0x3007D20, 240 total) ---
 };
 
 } // namespace sdk

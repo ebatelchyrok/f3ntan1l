@@ -2,7 +2,7 @@
 // Class: CBasePulseGraphInstance (runtime-resolved offsets)
 // Module: client.dll
 // Parent: IPulseHost_Unknown
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBASEPULSEGRAPHINSTANCE_HPP
 #define ISDK_CBASEPULSEGRAPHINSTANCE_HPP
@@ -15,7 +15,7 @@ struct CBasePulseGraphInstance {
     SCHEMA_CLASS("client.dll", "CBasePulseGraphInstance");
 
 
-    // --- Virtual functions (vtable RVA: 0x521F818, 42 total) ---
+    // --- Virtual functions (vtable RVA: 0x5220818, 42 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Twin_Gate_Portal_Warp (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_TWIN_GATE_PORTAL_WARP_HPP
 #define ISDK_C_DOTA_ABILITY_TWIN_GATE_PORTAL_WARP_HPP
@@ -18,7 +18,7 @@ struct C_DOTA_Ability_Twin_Gate_Portal_Warp : C_DOTABaseAbility {
 
     FIELD(m_hTarget, CHandle);                              // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x497B820, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x497D518, 366 total) ---
 };
 
 } // namespace sdk

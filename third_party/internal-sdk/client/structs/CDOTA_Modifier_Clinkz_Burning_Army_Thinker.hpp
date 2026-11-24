@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Clinkz_Burning_Army_Thinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CLINKZ_BURNING_ARMY_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_CLINKZ_BURNING_ARMY_THINKER_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Clinkz_Burning_Army_Thinker : CDOTA_Buff {
     FIELD(range, int32_t);                                  // int32 (4)
     FIELD(m_vFacePosition, Vec3);                           // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x4221C28, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4224FC8, 111 total) ---
 };
 
 } // namespace sdk

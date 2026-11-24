@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Shadow_Shaman_Fowl_Play (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SHADOW_SHAMAN_FOWL_PLAY_HPP
 #define ISDK_CDOTA_MODIFIER_SHADOW_SHAMAN_FOWL_PLAY_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Shadow_Shaman_Fowl_Play : CDOTA_Buff {
     FIELD(hex_duration, float);                             // float32 (4)
     FIELD(damage_reduction_duration, float);                // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x328E260, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x32922B0, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DeathProphet_SpiritSiphon_ChargeCounter (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_LegacyChargeCounter
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DEATHPROPHET_SPIRITSIPHON_CHARGECOUNTER_HPP
 #define ISDK_CDOTA_MODIFIER_DEATHPROPHET_SPIRITSIPHON_CHARGECOUNTER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_DeathProphet_SpiritSiphon_ChargeCounter : CDOTA_Modifier_L
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_DeathProphet_SpiritSiphon_ChargeCounter");
 
 
-    // --- Virtual functions (vtable RVA: 0x40F4300, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x40F7DD0, 111 total) ---
 };
 
 } // namespace sdk

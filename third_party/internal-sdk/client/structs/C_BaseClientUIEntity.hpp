@@ -2,7 +2,7 @@
 // Class: C_BaseClientUIEntity (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseModelEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_BASECLIENTUIENTITY_HPP
 #define ISDK_C_BASECLIENTUIENTITY_HPP
@@ -20,7 +20,7 @@ struct C_BaseClientUIEntity : C_BaseModelEntity {
     FIELD(m_PanelClassName, void*);                         // CUtlSymbolLarge (8)
     FIELD(m_PanelID, void*);                                // CUtlSymbolLarge (8)
 
-    // --- Virtual functions (vtable RVA: 0x3D81AA0, 270 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D83AA0, 270 total) ---
 };
 
 } // namespace sdk

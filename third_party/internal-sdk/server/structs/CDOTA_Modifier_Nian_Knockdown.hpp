@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Nian_Knockdown (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NIAN_KNOCKDOWN_HPP
 #define ISDK_CDOTA_MODIFIER_NIAN_KNOCKDOWN_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Nian_Knockdown : CDOTA_Buff {
     FIELD(m_bDebuff, bool);                                 // bool (1)
     FIELD(m_bStandingUp, bool);                             // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x33D5F18, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33DC550, 125 total) ---
 };
 
 } // namespace sdk

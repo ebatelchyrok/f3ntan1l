@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Avianas_Feather (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AVIANAS_FEATHER_HPP
 #define ISDK_CDOTA_MODIFIER_AVIANAS_FEATHER_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Avianas_Feather : CDOTA_Buff_Item {
     FIELD(flight_threshold, int32_t);                       // int32 (4)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x47B1B80, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x47B4460, 112 total) ---
 };
 
 } // namespace sdk

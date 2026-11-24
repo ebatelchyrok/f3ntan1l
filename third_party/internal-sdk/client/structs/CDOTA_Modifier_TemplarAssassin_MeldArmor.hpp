@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_TemplarAssassin_MeldArmor (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TEMPLARASSASSIN_MELDARMOR_HPP
 #define ISDK_CDOTA_MODIFIER_TEMPLARASSASSIN_MELDARMOR_HPP
@@ -17,8 +17,7 @@ struct CDOTA_Modifier_TemplarAssassin_MeldArmor : CDOTA_Buff {
 
     FIELD(bonus_armor, float);                              // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4193640, 112 total) ---
-    VFUNC(111, int32_t, GetMovespeed_bonus_pct);            // source: member_infer
+    // --- Virtual functions (vtable RVA: 0x4196A50, 112 total) ---
 };
 
 } // namespace sdk

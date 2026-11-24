@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Huskar_Inner_Fire_Disarm (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_HUSKAR_INNER_FIRE_DISARM_HPP
 #define ISDK_CDOTA_MODIFIER_HUSKAR_INNER_FIRE_DISARM_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Huskar_Inner_Fire_Disarm : CDOTA_Buff {
 
     FIELD(movement_slow_pct, int32_t);                      // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4229D40, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x422D0D0, 111 total) ---
 };
 
 } // namespace sdk

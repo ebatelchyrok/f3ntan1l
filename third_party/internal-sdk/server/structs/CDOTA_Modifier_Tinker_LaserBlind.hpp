@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Tinker_LaserBlind (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TINKER_LASERBLIND_HPP
 #define ISDK_CDOTA_MODIFIER_TINKER_LASERBLIND_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Tinker_LaserBlind : CDOTA_Buff {
     FIELD(max_health_removed, float);                       // float32 (4)
     FIELD(scepter_reduction_pierces_debuff_immunity, int32_t);// int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x33B70B0, 127 total) ---
+    // --- Virtual functions (vtable RVA: 0x33BA8E8, 127 total) ---
     VFUNC_RAW(125);                                         // sig: 66 0F 6E 81 F8 1A 00 00 33 C0 0F 5B C0 4...
     VFUNC_RAW(126);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
 };

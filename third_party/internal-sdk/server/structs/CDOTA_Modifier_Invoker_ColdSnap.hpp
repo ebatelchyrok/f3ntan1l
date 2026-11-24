@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Invoker_ColdSnap (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_INVOKER_COLDSNAP_HPP
 #define ISDK_CDOTA_MODIFIER_INVOKER_COLDSNAP_HPP
@@ -27,7 +27,7 @@ struct CDOTA_Modifier_Invoker_ColdSnap : CDOTA_Buff {
     FIELD(nExortApplications, int32_t);                     // int32 (4)
     FIELD_BLOB(m_freezeCooldownTimer, 24);                  // CountdownTimer (24)
 
-    // --- Virtual functions (vtable RVA: 0x3494B20, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x349B180, 126 total) ---
 };
 
 } // namespace sdk

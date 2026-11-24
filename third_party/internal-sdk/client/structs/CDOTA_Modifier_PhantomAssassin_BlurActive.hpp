@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_PhantomAssassin_BlurActive (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PHANTOMASSASSIN_BLURACTIVE_HPP
 #define ISDK_CDOTA_MODIFIER_PHANTOMASSASSIN_BLURACTIVE_HPP
@@ -27,12 +27,12 @@ struct CDOTA_Modifier_PhantomAssassin_BlurActive : CDOTA_Buff {
     FIELD(active_movespeed_bonus, float);                   // float32 (4)
     FIELD(m_rtLastTime, float);                             // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x40E25D0, 117 total) ---
+    // --- Virtual functions (vtable RVA: 0x40E60A0, 117 total) ---
     VFUNC_RAW(111);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
     VFUNC_RAW(112);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
     VFUNC_RAW(113);                                         // sig: 33 C0 C7 02 01 00 00 00 48 89 42 08 48 8...
     VFUNC_RAW(114);                                         // sig: 33 C0 C7 02 01 00 00 00 48 89 42 08 48 8...
-    VFUNC_RAW(115);                                         // sig: 8B 81 18 1B 00 00 89 42 04 33 C0 48 89 4... reads: 0x1B18
+    VFUNC_RAW(115);                                         // sig: 8B 81 18 1B 00 00 89 42 04 33 C0 48 89 4...
     VFUNC_RAW(116);                                         // sig: 66 0F 6E 81 08 1B 00 00 33 C0 0F 5B C0 4...
 };
 

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Broodmother_WebWalk (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BROODMOTHER_WEBWALK_HPP
 #define ISDK_CDOTA_MODIFIER_BROODMOTHER_WEBWALK_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Broodmother_WebWalk : CDOTA_Buff {
     FIELD(m_vLastPosition, Vec3);                           // VectorWS (12)
     FIELD(m_hLastThinker, CHandle);                         // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x34B9418, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34BC6D8, 125 total) ---
 };
 
 } // namespace sdk

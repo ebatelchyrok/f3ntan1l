@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_EmberSpirit_SleightOfFist (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_EMBERSPIRIT_SLEIGHTOFFIST_HPP
 #define ISDK_CDOTA_ABILITY_EMBERSPIRIT_SLEIGHTOFFIST_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Ability_EmberSpirit_SleightOfFist : CDOTABaseAbility {
     FIELD_BLOB(m_nFXMarkerIndex, 4);                        // ParticleIndex_t (4)
     FIELD(m_hDoubleHitEntity, CHandle);                     // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x3717D10, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x371B650, 424 total) ---
 };
 
 } // namespace sdk

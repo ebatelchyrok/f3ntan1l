@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_FlayersBotaActive (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_FLAYERSBOTAACTIVE_HPP
 #define ISDK_CDOTA_MODIFIER_FLAYERSBOTAACTIVE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_FlayersBotaActive : CDOTA_Buff {
     FIELD(base_damage, float);                              // float32 (4)
     FIELD(attack_speed, float);                             // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3B9F9B0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3BA3140, 125 total) ---
 };
 
 } // namespace sdk

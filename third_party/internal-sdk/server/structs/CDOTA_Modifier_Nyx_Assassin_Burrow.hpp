@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Nyx_Assassin_Burrow (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Invisible
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NYX_ASSASSIN_BURROW_HPP
 #define ISDK_CDOTA_MODIFIER_NYX_ASSASSIN_BURROW_HPP
@@ -21,8 +21,8 @@ struct CDOTA_Modifier_Nyx_Assassin_Burrow : CDOTA_Modifier_Invisible {
     FIELD(cast_range, int32_t);                             // int32 (4)
     FIELD(m_vecInitialPos, Vec3);                           // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x378B598, 130 total) ---
-    VFUNC_RAW(125);                                         // sig: 48 89 5C 24 10 48 89 74 24 18 57 48 83 E... reads: move_speed
+    // --- Virtual functions (vtable RVA: 0x378F250, 130 total) ---
+    VFUNC_RAW(125);                                         // sig: 48 89 5C 24 10 48 89 74 24 18 57 48 83 E...
     VFUNC_RAW(126);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
     VFUNC_RAW(127);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
     VFUNC_RAW(128);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...

@@ -2,7 +2,7 @@
 // Class: CDOTACheers (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTACHEERS_HPP
 #define ISDK_CDOTACHEERS_HPP
@@ -22,7 +22,7 @@ struct CDOTACheers : CBaseEntity {
     FIELD(m_nRadiantCrowdLevel, int32_t);                   // ECrowdLevel (4)
     FIELD(m_nDireCrowdLevel, int32_t);                      // ECrowdLevel (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F216B0, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F24310, 236 total) ---
 };
 
 } // namespace sdk

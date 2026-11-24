@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Sand_King_Scorpion_Strike_Attack_Bonus (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SAND_KING_SCORPION_STRIKE_ATTACK_BONUS_HPP
 #define ISDK_CDOTA_MODIFIER_SAND_KING_SCORPION_STRIKE_ATTACK_BONUS_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Sand_King_Scorpion_Strike_Attack_Bonus : CDOTA_Buff {
     FIELD(damage_pct, float);                               // float32 (4)
     FIELD(potency, float);                                  // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4042680, 116 total) ---
+    // --- Virtual functions (vtable RVA: 0x4045350, 116 total) ---
 };
 
 } // namespace sdk

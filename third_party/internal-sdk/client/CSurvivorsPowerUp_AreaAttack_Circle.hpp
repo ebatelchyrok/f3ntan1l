@@ -2,7 +2,7 @@
 // Class: CSurvivorsPowerUp_AreaAttack_Circle (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsPowerUp_AreaAttack
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSPOWERUP_AREAATTACK_CIRCLE_HPP
 #define ISDK_CSURVIVORSPOWERUP_AREAATTACK_CIRCLE_HPP
@@ -16,7 +16,7 @@ struct CSurvivorsPowerUp_AreaAttack_Circle : CSurvivorsPowerUp_AreaAttack {
     SCHEMA_CLASS("client.dll", "CSurvivorsPowerUp_AreaAttack_Circle");
 
 
-    // --- Virtual functions (vtable RVA: 0x4FB9A90, 32 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FBB770, 32 total) ---
 };
 
 } // namespace sdk

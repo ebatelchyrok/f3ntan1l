@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_XP_Fountain_Aura (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_XP_FOUNTAIN_AURA_HPP
 #define ISDK_CDOTA_MODIFIER_XP_FOUNTAIN_AURA_HPP
@@ -15,6 +15,7 @@ namespace sdk {
 struct CDOTA_Modifier_XP_Fountain_Aura : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_XP_Fountain_Aura");
 
+    FIELD(m_bActive, bool);                                 // bool (1)
     FIELD(m_bIsGranting, bool);                             // bool (1)
     FIELD(m_bInitialized, bool);                            // bool (1)
     FIELD(m_bSetFoW, bool);                                 // bool (1)
@@ -28,7 +29,7 @@ struct CDOTA_Modifier_XP_Fountain_Aura : CDOTA_Buff {
     FIELD(m_bDefendersFieldDisabled, bool);                 // bool (1)
     FIELD_BLOB(m_nFxProgress, 4);                           // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3D29550, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D2C110, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Obsidian_Destroyer_StackingBonusMana (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_OBSIDIAN_DESTROYER_STACKINGBONUSMANA_HPP
 #define ISDK_CDOTA_MODIFIER_OBSIDIAN_DESTROYER_STACKINGBONUSMANA_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Obsidian_Destroyer_StackingBonusMana : CDOTA_Buff {
     FIELD(mana_increase, float);                            // float32 (4)
     FIELD(mana_increase_duration, float);                   // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43169A0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4317830, 111 total) ---
 };
 
 } // namespace sdk

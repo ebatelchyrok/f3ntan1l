@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Obsidian_Destroyer_ObjurgationMana (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_OBSIDIAN_DESTROYER_OBJURGATIONMANA_HPP
 #define ISDK_CDOTA_MODIFIER_OBSIDIAN_DESTROYER_OBJURGATIONMANA_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Obsidian_Destroyer_ObjurgationMana : CDOTA_Buff {
     FIELD(barrier_flat, float);                             // float32 (4)
     FIELD(barrier_duration, float);                         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x35806F8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x35D1DC0, 125 total) ---
 };
 
 } // namespace sdk

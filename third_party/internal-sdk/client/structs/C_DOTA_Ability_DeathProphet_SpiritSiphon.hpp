@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_DeathProphet_SpiritSiphon (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_DEATHPROPHET_SPIRITSIPHON_HPP
 #define ISDK_C_DOTA_ABILITY_DEATHPROPHET_SPIRITSIPHON_HPP
@@ -20,7 +20,7 @@ struct C_DOTA_Ability_DeathProphet_SpiritSiphon : C_DOTABaseAbility {
     FIELD(m_iArrowProjectile, int32_t);                     // int32 (4)
     FIELD(m_nFXIndex, int32_t);                             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x412EE30, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4131AA0, 366 total) ---
 };
 
 } // namespace sdk

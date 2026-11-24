@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Creep_Haste (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CREEP_HASTE_HPP
 #define ISDK_CDOTA_MODIFIER_CREEP_HASTE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Creep_Haste : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Creep_Haste");
 
 
-    // --- Virtual functions (vtable RVA: 0x4915470, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4918108, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Nian_EruptionThinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NIAN_ERUPTIONTHINKER_HPP
 #define ISDK_CDOTA_MODIFIER_NIAN_ERUPTIONTHINKER_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Nian_EruptionThinker : CDOTA_Buff {
     FIELD(damage, int32_t);                                 // int32 (4)
     FIELD(n_FXIndex, int32_t);                              // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x417D280, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4180210, 111 total) ---
 };
 
 } // namespace sdk

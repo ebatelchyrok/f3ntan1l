@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Repair_Kit (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_REPAIR_KIT_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_REPAIR_KIT_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Item_Repair_Kit : CDOTA_Buff_Item {
 
     FIELD(hp_regen, int32_t);                               // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x48A9D10, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x48AC620, 112 total) ---
 };
 
 } // namespace sdk

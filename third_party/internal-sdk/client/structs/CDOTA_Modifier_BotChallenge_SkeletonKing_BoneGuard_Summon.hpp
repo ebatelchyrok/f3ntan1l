@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_BotChallenge_SkeletonKing_BoneGuard_Summon (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BOTCHALLENGE_SKELETONKING_BONEGUARD_SUMMON_HPP
 #define ISDK_CDOTA_MODIFIER_BOTCHALLENGE_SKELETONKING_BONEGUARD_SUMMON_HPP
@@ -28,7 +28,7 @@ struct CDOTA_Modifier_BotChallenge_SkeletonKing_BoneGuard_Summon : CDOTA_Buff {
     FIELD(skeleton_building_damage_reduction, int32_t);     // int32 (4)
     FIELD(skeleton_bonus_hero_damage, int32_t);             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4B2E260, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B2FF30, 112 total) ---
     VFUNC_RAW(111);                                         // sig: 66 0F 6E 81 FC 1A 00 00 33 C0 0F 5B C0 4...
 };
 

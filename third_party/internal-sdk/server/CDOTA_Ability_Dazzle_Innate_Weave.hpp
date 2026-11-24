@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Dazzle_Innate_Weave (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_DAZZLE_INNATE_WEAVE_HPP
 #define ISDK_CDOTA_ABILITY_DAZZLE_INNATE_WEAVE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Dazzle_Innate_Weave : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Dazzle_Innate_Weave");
 
 
-    // --- Virtual functions (vtable RVA: 0x3526BA0, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x352AA20, 424 total) ---
 };
 
 } // namespace sdk

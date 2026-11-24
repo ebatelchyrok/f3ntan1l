@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_SpiritBreaker_GreaterBash_Guaranteed (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SPIRITBREAKER_GREATERBASH_GUARANTEED_HPP
 #define ISDK_CDOTA_MODIFIER_SPIRITBREAKER_GREATERBASH_GUARANTEED_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_SpiritBreaker_GreaterBash_Guaranteed : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_SpiritBreaker_GreaterBash_Guaranteed");
 
 
-    // --- Virtual functions (vtable RVA: 0x4319938, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x431ABB0, 111 total) ---
 };
 
 } // namespace sdk

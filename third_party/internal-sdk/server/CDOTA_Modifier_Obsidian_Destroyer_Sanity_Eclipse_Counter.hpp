@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Obsidian_Destroyer_Sanity_Eclipse_Counter (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_OBSIDIAN_DESTROYER_SANITY_ECLIPSE_COUNTER_HPP
 #define ISDK_CDOTA_MODIFIER_OBSIDIAN_DESTROYER_SANITY_ECLIPSE_COUNTER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Obsidian_Destroyer_Sanity_Eclipse_Counter : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Obsidian_Destroyer_Sanity_Eclipse_Counter");
 
 
-    // --- Virtual functions (vtable RVA: 0x35B1B90, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x35B27C0, 125 total) ---
 };
 
 } // namespace sdk

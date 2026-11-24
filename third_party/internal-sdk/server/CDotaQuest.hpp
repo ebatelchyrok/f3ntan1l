@@ -2,7 +2,7 @@
 // Class: CDotaQuest (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTAQUEST_HPP
 #define ISDK_CDOTAQUEST_HPP
@@ -31,7 +31,7 @@ struct CDotaQuest : CBaseEntity {
     FIELD(m_nQuestCompleteFadeAlpha, int32_t);              // int32 (4)
     FIELD_ARRAY(m_pszQuestName, char, 256);                 // char[256] (256)
 
-    // --- Virtual functions (vtable RVA: 0x3FA6440, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FA8FF0, 236 total) ---
 };
 
 } // namespace sdk

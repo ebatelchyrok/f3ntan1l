@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Terrorblade_Metamorphosis (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TERRORBLADE_METAMORPHOSIS_HPP
 #define ISDK_CDOTA_MODIFIER_TERRORBLADE_METAMORPHOSIS_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_Terrorblade_Metamorphosis : CDOTA_Buff {
     FIELD(m_iszRangedAttackEffect, void*);                  // CUtlSymbolLarge (8)
     FIELD(m_iszOriginalRangedAttackEffect, void*);          // CUtlSymbolLarge (8)
 
-    // --- Virtual functions (vtable RVA: 0x3896050, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3899770, 125 total) ---
 };
 
 } // namespace sdk

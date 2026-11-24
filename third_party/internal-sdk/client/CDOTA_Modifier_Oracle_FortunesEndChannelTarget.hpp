@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Oracle_FortunesEndChannelTarget (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ORACLE_FORTUNESENDCHANNELTARGET_HPP
 #define ISDK_CDOTA_MODIFIER_ORACLE_FORTUNESENDCHANNELTARGET_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Oracle_FortunesEndChannelTarget : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Oracle_FortunesEndChannelTarget");
 
 
-    // --- Virtual functions (vtable RVA: 0x44B5E68, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x44B8E88, 111 total) ---
 };
 
 } // namespace sdk

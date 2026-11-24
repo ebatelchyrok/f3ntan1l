@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Pudge_RottenCore (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PUDGE_ROTTENCORE_HPP
 #define ISDK_CDOTA_MODIFIER_PUDGE_ROTTENCORE_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Pudge_RottenCore : CDOTA_Buff {
     FIELD(m_nRotOffTicksToDecrement, int32_t);              // int32 (4)
     FIELD(m_nAccumulatedRotOffTicks, int32_t);              // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x32676A8, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x326B6F8, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B 01 4...
 };
 

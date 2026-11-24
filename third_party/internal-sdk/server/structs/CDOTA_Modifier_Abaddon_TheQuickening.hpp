@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Abaddon_TheQuickening (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ABADDON_THEQUICKENING_HPP
 #define ISDK_CDOTA_MODIFIER_ABADDON_THEQUICKENING_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Abaddon_TheQuickening : CDOTA_Buff {
     FIELD(cooldown_reduction_heroes, float);                // float32 (4)
     FIELD(radius, float);                                   // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3688D28, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x368C5E8, 126 total) ---
 };
 
 } // namespace sdk

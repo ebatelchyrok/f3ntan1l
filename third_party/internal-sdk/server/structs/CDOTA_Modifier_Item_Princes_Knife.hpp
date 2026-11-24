@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Princes_Knife (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_PRINCES_KNIFE_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_PRINCES_KNIFE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Item_Princes_Knife : CDOTA_Buff_Item {
     FIELD(duration, float);                                 // float32 (4)
     FIELD(projectile_bonus, int32_t);                       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3C043C0, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3C07B50, 126 total) ---
 };
 
 } // namespace sdk

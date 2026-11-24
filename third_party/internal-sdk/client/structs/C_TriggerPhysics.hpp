@@ -2,7 +2,7 @@
 // Class: C_TriggerPhysics (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseTrigger
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_TRIGGERPHYSICS_HPP
 #define ISDK_C_TRIGGERPHYSICS_HPP
@@ -31,7 +31,7 @@ struct C_TriggerPhysics : C_BaseTrigger {
     FIELD(m_bForceDirectionIsInLocalSpace, bool);           // bool (1)
     FIELD(m_bConvertToDebrisWhenPossible, bool);            // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3DE4E78, 270 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DE6E88, 270 total) ---
 };
 
 } // namespace sdk

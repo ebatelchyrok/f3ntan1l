@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Terrorblade_Dark_Unity (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TERRORBLADE_DARK_UNITY_HPP
 #define ISDK_CDOTA_MODIFIER_TERRORBLADE_DARK_UNITY_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Terrorblade_Dark_Unity : CDOTA_Buff {
     FIELD(radius, float);                                   // float32 (4)
     FIELD(inside_radius_bonus_damage_pct, int32_t);         // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x383FD10, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3843488, 125 total) ---
 };
 
 } // namespace sdk

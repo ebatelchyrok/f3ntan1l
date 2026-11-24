@@ -2,7 +2,7 @@
 // Class: CPulseCell_InlineNodeSkipSelector (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CPulseCell_BaseFlow
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_INLINENODESKIPSELECTOR_HPP
 #define ISDK_CPULSECELL_INLINENODESKIPSELECTOR_HPP
@@ -20,7 +20,7 @@ struct CPulseCell_InlineNodeSkipSelector : CPulseCell_BaseFlow {
     FIELD_BLOB(m_PassOutflow, 24);                          // PulseSelectorOutflowList_t (24)
     FIELD_BLOB(m_FailOutflow, 72);                          // CPulse_OutflowConnection (72)
 
-    // --- Virtual functions (vtable RVA: 0x52239B8, 11 total) ---
+    // --- Virtual functions (vtable RVA: 0x52249B8, 11 total) ---
 };
 
 } // namespace sdk

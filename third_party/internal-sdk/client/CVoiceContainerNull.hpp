@@ -2,7 +2,7 @@
 // Class: CVoiceContainerNull (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CVoiceContainerGenerator
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CVOICECONTAINERNULL_HPP
 #define ISDK_CVOICECONTAINERNULL_HPP

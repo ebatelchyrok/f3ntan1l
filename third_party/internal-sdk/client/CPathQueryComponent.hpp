@@ -2,7 +2,7 @@
 // Class: CPathQueryComponent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CEntityComponent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPATHQUERYCOMPONENT_HPP
 #define ISDK_CPATHQUERYCOMPONENT_HPP
@@ -15,7 +15,7 @@ struct CPathQueryComponent {
     SCHEMA_CLASS("client.dll", "CPathQueryComponent");
 
 
-    // --- Virtual functions (vtable RVA: 0x4A346C0, 7 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A363D0, 7 total) ---
 };
 
 } // namespace sdk

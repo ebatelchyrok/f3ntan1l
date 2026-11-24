@@ -2,7 +2,7 @@
 // Class: C_DOTA_LightInfo (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_LIGHTINFO_HPP
 #define ISDK_C_DOTA_LIGHTINFO_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_LightInfo : C_BaseEntity {
     SCHEMA_CLASS("client.dll", "C_DOTA_LightInfo");
 
 
-    // --- Virtual functions (vtable RVA: 0x4B81B60, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B83870, 229 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_CDOTA_Ability_Axe_One_Man_Army (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CDOTA_ABILITY_AXE_ONE_MAN_ARMY_HPP
 #define ISDK_CDOTA_MODIFIER_CDOTA_ABILITY_AXE_ONE_MAN_ARMY_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_CDOTA_Ability_Axe_One_Man_Army : CDOTA_Buff {
     FIELD(armor_pct_as_strength, float);                    // float32 (4)
     FIELD(bonus_linger_duration, float);                    // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x31B4468, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x31B8008, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Smoke_Of_Deceit_Secondary_Application_Cooldown (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SMOKE_OF_DECEIT_SECONDARY_APPLICATION_COOLDOWN_HPP
 #define ISDK_CDOTA_MODIFIER_SMOKE_OF_DECEIT_SECONDARY_APPLICATION_COOLDOWN_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Smoke_Of_Deceit_Secondary_Application_Cooldown : CDOTA_Buf
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Smoke_Of_Deceit_Secondary_Application_Cooldown");
 
 
-    // --- Virtual functions (vtable RVA: 0x3ABD428, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3AC0BB0, 125 total) ---
 };
 
 } // namespace sdk

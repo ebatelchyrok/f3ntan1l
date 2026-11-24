@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ShadowShaman_SerpentWard_Intrinsic (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SHADOWSHAMAN_SERPENTWARD_INTRINSIC_HPP
 #define ISDK_CDOTA_MODIFIER_SHADOWSHAMAN_SERPENTWARD_INTRINSIC_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_ShadowShaman_SerpentWard_Intrinsic : CDOTA_Buff {
     FIELD(mega_ward_multiplier_health, float);              // float32 (4)
     FIELD(ward_damage_tooltip, float);                      // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4047958, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x404A628, 111 total) ---
 };
 
 } // namespace sdk

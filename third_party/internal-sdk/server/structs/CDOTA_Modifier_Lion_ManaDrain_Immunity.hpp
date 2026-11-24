@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lion_ManaDrain_Immunity (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_DebuffImmune
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LION_MANADRAIN_IMMUNITY_HPP
 #define ISDK_CDOTA_MODIFIER_LION_MANADRAIN_IMMUNITY_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Lion_ManaDrain_Immunity : CDOTA_Modifier_DebuffImmune {
 
     FIELD(magic_resist, float);                             // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3307850, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x330E698, 125 total) ---
 };
 
 } // namespace sdk

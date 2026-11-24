@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Sange (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_SANGE_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_SANGE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Item_Sange : CDOTA_Buff_Item {
     FIELD(hp_regen_amp, int32_t);                           // int32 (4)
     FIELD(slow_resistance, int32_t);                        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4749B88, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x474C4A0, 112 total) ---
 };
 
 } // namespace sdk

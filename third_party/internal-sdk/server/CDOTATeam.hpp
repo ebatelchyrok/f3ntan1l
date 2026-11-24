@@ -2,7 +2,7 @@
 // Class: CDOTATeam (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CTeam
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTATEAM_HPP
 #define ISDK_CDOTATEAM_HPP
@@ -35,7 +35,7 @@ struct CDOTATeam : CTeam {
     FIELD(m_iRecentKillCount, int32_t);                     // int32 (4)
     FIELD_BLOB(m_RecentHeroKillTimer, 24);                  // CountdownTimer (24)
 
-    // --- Virtual functions (vtable RVA: 0x4245578, 238 total) ---
+    // --- Virtual functions (vtable RVA: 0x42481C8, 238 total) ---
 };
 
 } // namespace sdk

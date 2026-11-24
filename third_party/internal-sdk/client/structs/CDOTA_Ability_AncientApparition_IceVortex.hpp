@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_AncientApparition_IceVortex (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_ANCIENTAPPARITION_ICEVORTEX_HPP
 #define ISDK_CDOTA_ABILITY_ANCIENTAPPARITION_ICEVORTEX_HPP
@@ -18,8 +18,8 @@ struct CDOTA_Ability_AncientApparition_IceVortex : C_DOTABaseAbility {
     FIELD(vision_aoe, float);                               // float32 (4)
     FIELD(vortex_duration, float);                          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FD15B0, 367 total) ---
-    VFUNC_RAW(366);                                         // sig: F3 0F 10 81 AC 06 00 00 C3 CC CC CC CC C... reads: 0x6AC
+    // --- Virtual functions (vtable RVA: 0x3FD4230, 367 total) ---
+    VFUNC_RAW(366);                                         // sig: F3 0F 10 81 AC 06 00 00 C3 CC CC CC CC C...
 };
 
 } // namespace sdk

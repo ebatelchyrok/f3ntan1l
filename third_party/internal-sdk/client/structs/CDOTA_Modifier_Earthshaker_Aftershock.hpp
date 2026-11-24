@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Earthshaker_Aftershock (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_EARTHSHAKER_AFTERSHOCK_HPP
 #define ISDK_CDOTA_MODIFIER_EARTHSHAKER_AFTERSHOCK_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Earthshaker_Aftershock : CDOTA_Buff {
 
     FIELD(nAftershockRange, float);                         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FA62F8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FA9320, 111 total) ---
 };
 
 } // namespace sdk

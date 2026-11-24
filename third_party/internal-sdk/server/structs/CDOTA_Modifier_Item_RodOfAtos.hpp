@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_RodOfAtos (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_RODOFATOS_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_RODOFATOS_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Item_RodOfAtos : CDOTA_Buff_Item {
     FIELD(bonus_intellect, int32_t);                        // int32 (4)
     FIELD(bonus_hp, int32_t);                               // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3A91C20, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3A95CB8, 126 total) ---
 };
 
 } // namespace sdk

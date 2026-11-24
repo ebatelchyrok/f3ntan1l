@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_EnragedWildkin_ToughnessAura_Bonus (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ENRAGEDWILDKIN_TOUGHNESSAURA_BONUS_HPP
 #define ISDK_CDOTA_MODIFIER_ENRAGEDWILDKIN_TOUGHNESSAURA_BONUS_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_EnragedWildkin_ToughnessAura_Bonus : CDOTA_Buff {
 
     FIELD(bonus_armor, int32_t);                            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x49BC6E8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x49BE3B0, 111 total) ---
 };
 
 } // namespace sdk

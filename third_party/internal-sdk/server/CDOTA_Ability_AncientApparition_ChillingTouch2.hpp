@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_AncientApparition_ChillingTouch2 (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_ANCIENTAPPARITION_CHILLINGTOUCH2_HPP
 #define ISDK_CDOTA_ABILITY_ANCIENTAPPARITION_CHILLINGTOUCH2_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_AncientApparition_ChillingTouch2 : CDOTABaseAbility {
 
     FIELD_BLOB(m_Victims, 24);                              // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x31D5840, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x31D9550, 424 total) ---
 };
 
 } // namespace sdk

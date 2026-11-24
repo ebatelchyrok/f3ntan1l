@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Slark_Depth_Shroud_Thinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SLARK_DEPTH_SHROUD_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_SLARK_DEPTH_SHROUD_THINKER_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Slark_Depth_Shroud_Thinker : CDOTA_Buff {
     FIELD(radius, float);                                   // float32 (4)
     FIELD(m_hVisibleEntity, CHandle);                       // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x4583390, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4585C70, 111 total) ---
 };
 
 } // namespace sdk

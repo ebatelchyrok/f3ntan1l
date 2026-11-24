@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Abyssal_Underlord_Raid_Boss (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ABYSSAL_UNDERLORD_RAID_BOSS_HPP
 #define ISDK_CDOTA_MODIFIER_ABYSSAL_UNDERLORD_RAID_BOSS_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Abyssal_Underlord_Raid_Boss : CDOTA_Buff {
     FIELD(buff_duration, float);                            // float32 (4)
     FIELD(dark_portal_multiplier, float);                   // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43BABD0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43BD4B0, 111 total) ---
 };
 
 } // namespace sdk

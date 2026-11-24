@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_KeeperOfTheLight_IlluminateEnd (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_KEEPEROFTHELIGHT_ILLUMINATEEND_HPP
 #define ISDK_CDOTA_ABILITY_KEEPEROFTHELIGHT_ILLUMINATEEND_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_KeeperOfTheLight_IlluminateEnd : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_KeeperOfTheLight_IlluminateEnd");
 
 
-    // --- Virtual functions (vtable RVA: 0x3739328, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x373CC58, 424 total) ---
 };
 
 } // namespace sdk

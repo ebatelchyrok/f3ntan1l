@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Veil_Of_Discord (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_VEIL_OF_DISCORD_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_VEIL_OF_DISCORD_HPP
@@ -19,11 +19,11 @@ struct CDOTA_Modifier_Item_Veil_Of_Discord : CDOTA_Buff_Item {
     FIELD(bonus_intellect, int32_t);                        // int32 (4)
     FIELD(spell_lifesteal, float);                          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4786D10, 115 total) ---
+    // --- Virtual functions (vtable RVA: 0x4789638, 115 total) ---
     VFUNC_RAW(111);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(112);                                         // sig: 66 0F 6E 81 F8 1A 00 00 33 C0 0F 5B C0 4...
     VFUNC_RAW(113);                                         // sig: 66 0F 6E 81 FC 1A 00 00 33 C0 0F 5B C0 4...
-    VFUNC_RAW(114);                                         // sig: 8B 81 00 1B 00 00 89 42 04 33 C0 48 89 4... reads: 0x1B00
+    VFUNC_RAW(114);                                         // sig: 8B 81 00 1B 00 00 89 42 04 33 C0 48 89 4...
 };
 
 } // namespace sdk

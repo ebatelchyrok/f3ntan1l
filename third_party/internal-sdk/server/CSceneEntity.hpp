@@ -2,7 +2,7 @@
 // Class: CSceneEntity (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSCENEENTITY_HPP
 #define ISDK_CSCENEENTITY_HPP
@@ -92,7 +92,7 @@ struct CSceneEntity : CPointEntity {
     FIELD(m_BusyActor, int32_t);                            // int32 (4)
     FIELD(m_iPlayerDeathBehavior, int32_t);                 // SceneOnPlayerDeath_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3E75718, 298 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E782E8, 298 total) ---
 };
 
 } // namespace sdk

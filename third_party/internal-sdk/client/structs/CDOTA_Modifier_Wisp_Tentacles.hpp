@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Wisp_Tentacles (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WISP_TENTACLES_HPP
 #define ISDK_CDOTA_MODIFIER_WISP_TENTACLES_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Wisp_Tentacles : CDOTA_Buff {
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
     FIELD(hCurrentEntity, CHandle);                         // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x4597AF0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x459A3D0, 111 total) ---
 };
 
 } // namespace sdk

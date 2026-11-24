@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Ringmaster_CrystalBall (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_RINGMASTER_CRYSTALBALL_HPP
 #define ISDK_CDOTA_ABILITY_RINGMASTER_CRYSTALBALL_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Ringmaster_CrystalBall : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_Ringmaster_CrystalBall");
 
 
-    // --- Virtual functions (vtable RVA: 0x45B6988, 369 total) ---
+    // --- Virtual functions (vtable RVA: 0x45B9268, 369 total) ---
 };
 
 } // namespace sdk

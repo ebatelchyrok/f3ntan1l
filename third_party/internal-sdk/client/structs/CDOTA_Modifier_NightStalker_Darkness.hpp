@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_NightStalker_Darkness (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NIGHTSTALKER_DARKNESS_HPP
 #define ISDK_CDOTA_MODIFIER_NIGHTSTALKER_DARKNESS_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_NightStalker_Darkness : CDOTA_Buff {
     FIELD(hp_regen, int32_t);                               // int32 (4)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x4328EC8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4329A08, 111 total) ---
 };
 
 } // namespace sdk

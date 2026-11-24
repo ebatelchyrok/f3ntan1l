@@ -2,7 +2,7 @@
 // Class: C_DOTABaseGameMode (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTABASEGAMEMODE_HPP
 #define ISDK_C_DOTABASEGAMEMODE_HPP
@@ -114,7 +114,7 @@ struct C_DOTABaseGameMode : C_BaseEntity {
     FIELD_BLOB(m_vecBigHealthBarUnits, 24);                 // C_NetworkUtlVectorBase< CHandle< C_DOTA_BaseNPC > > (24)
     FIELD(m_nHUDVisibilityBitsPrevious, uint32_t);          // uint32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x49338A0, 287 total) ---
+    // --- Virtual functions (vtable RVA: 0x49355B0, 287 total) ---
 };
 
 } // namespace sdk

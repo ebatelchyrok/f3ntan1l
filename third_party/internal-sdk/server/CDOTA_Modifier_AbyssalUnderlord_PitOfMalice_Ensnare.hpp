@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AbyssalUnderlord_PitOfMalice_Ensnare (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Rooted
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ABYSSALUNDERLORD_PITOFMALICE_ENSNARE_HPP
 #define ISDK_CDOTA_MODIFIER_ABYSSALUNDERLORD_PITOFMALICE_ENSNARE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_AbyssalUnderlord_PitOfMalice_Ensnare : CDOTA_Modifier_Root
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_AbyssalUnderlord_PitOfMalice_Ensnare");
 
 
-    // --- Virtual functions (vtable RVA: 0x3675DB8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3679238, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: C_EnvVolumetricFogVolume (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_ENVVOLUMETRICFOGVOLUME_HPP
 #define ISDK_C_ENVVOLUMETRICFOGVOLUME_HPP
@@ -16,6 +16,7 @@ namespace sdk {
 struct C_EnvVolumetricFogVolume : C_BaseEntity {
     SCHEMA_CLASS("client.dll", "C_EnvVolumetricFogVolume");
 
+    FIELD(m_bActive, bool);                                 // bool (1)
     FIELD(m_vBoxMins, Vec3);                                // Vector (12)
     FIELD(m_vBoxMaxs, Vec3);                                // Vector (12)
     FIELD(m_bStartDisabled, bool);                          // bool (1)
@@ -34,7 +35,7 @@ struct C_EnvVolumetricFogVolume : C_BaseEntity {
     FIELD(m_bOverrideSunLightStrength, bool);               // bool (1)
     FIELD(m_bOverrideNoiseStrength, bool);                  // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3D9D998, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D9F998, 229 total) ---
 };
 
 } // namespace sdk

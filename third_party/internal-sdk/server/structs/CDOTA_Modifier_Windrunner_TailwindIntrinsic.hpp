@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Windrunner_TailwindIntrinsic (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WINDRUNNER_TAILWINDINTRINSIC_HPP
 #define ISDK_CDOTA_MODIFIER_WINDRUNNER_TAILWINDINTRINSIC_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Windrunner_TailwindIntrinsic : CDOTA_Buff {
     FIELD(max_movespeed, int32_t);                          // int32 (4)
     FIELD(applies_on_attack, bool);                         // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x325B1E8, 128 total) ---
+    // --- Virtual functions (vtable RVA: 0x325F238, 128 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 5C 24 10 48 89 6C 24 18 56 57 41 5...
     VFUNC_RAW(126);                                         // sig: 66 0F 6E 81 F8 1A 00 00 33 C0 0F 5B C0 4...
     VFUNC_RAW(127);                                         // sig: 48 89 5C 24 08 48 89 6C 24 10 48 89 74 2...

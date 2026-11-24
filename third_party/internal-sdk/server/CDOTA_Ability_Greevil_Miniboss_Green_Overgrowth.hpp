@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Greevil_Miniboss_Green_Overgrowth (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_GREEVIL_MINIBOSS_GREEN_OVERGROWTH_HPP
 #define ISDK_CDOTA_ABILITY_GREEVIL_MINIBOSS_GREEN_OVERGROWTH_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Greevil_Miniboss_Green_Overgrowth : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Greevil_Miniboss_Green_Overgrowth");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DC1D08, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DC4998, 424 total) ---
 };
 
 } // namespace sdk

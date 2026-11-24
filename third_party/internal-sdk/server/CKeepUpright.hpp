@@ -2,7 +2,7 @@
 // Class: CKeepUpright (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CKEEPUPRIGHT_HPP
 #define ISDK_CKEEPUPRIGHT_HPP
@@ -25,7 +25,7 @@ struct CKeepUpright : CPointEntity {
     FIELD(m_bActive, bool);                                 // bool (1)
     FIELD(m_bDampAllRotation, bool);                        // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3E572A0, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E59E70, 236 total) ---
 };
 
 } // namespace sdk

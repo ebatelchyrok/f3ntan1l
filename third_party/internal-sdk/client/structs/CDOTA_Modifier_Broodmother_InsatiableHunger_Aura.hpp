@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Broodmother_InsatiableHunger_Aura (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BROODMOTHER_INSATIABLEHUNGER_AURA_HPP
 #define ISDK_CDOTA_MODIFIER_BROODMOTHER_INSATIABLEHUNGER_AURA_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Broodmother_InsatiableHunger_Aura : CDOTA_Buff {
 
     FIELD(aura_radius, float);                              // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4218C60, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x421BFB0, 111 total) ---
 };
 
 } // namespace sdk

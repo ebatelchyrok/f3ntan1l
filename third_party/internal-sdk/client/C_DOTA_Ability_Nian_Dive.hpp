@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Nian_Dive (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_NIAN_DIVE_HPP
 #define ISDK_C_DOTA_ABILITY_NIAN_DIVE_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Nian_Dive : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Nian_Dive");
 
 
-    // --- Virtual functions (vtable RVA: 0x41ECD30, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x41EF980, 367 total) ---
 };
 
 } // namespace sdk

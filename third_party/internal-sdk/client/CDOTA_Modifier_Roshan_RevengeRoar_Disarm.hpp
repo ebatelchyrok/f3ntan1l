@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Roshan_RevengeRoar_Disarm (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Disarmed
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ROSHAN_REVENGEROAR_DISARM_HPP
 #define ISDK_CDOTA_MODIFIER_ROSHAN_REVENGEROAR_DISARM_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Roshan_RevengeRoar_Disarm : CDOTA_Modifier_Disarmed {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Roshan_RevengeRoar_Disarm");
 
 
-    // --- Virtual functions (vtable RVA: 0x417BC70, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x417E800, 111 total) ---
 };
 
 } // namespace sdk

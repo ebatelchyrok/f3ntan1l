@@ -2,7 +2,7 @@
 // Class: CWarpSectionAnimTagBase (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CAnimTagBase
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CWARPSECTIONANIMTAGBASE_HPP
 #define ISDK_CWARPSECTIONANIMTAGBASE_HPP

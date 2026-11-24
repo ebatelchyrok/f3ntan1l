@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Seasonal_Decorate_Tree (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SEASONAL_DECORATE_TREE_HPP
 #define ISDK_CDOTA_ABILITY_SEASONAL_DECORATE_TREE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Seasonal_Decorate_Tree : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Seasonal_Decorate_Tree");
 
 
-    // --- Virtual functions (vtable RVA: 0x3F3B7A0, 426 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F3E360, 426 total) ---
     VFUNC_RAW(424);                                         // sig: 48 83 EC 28 48 8B 02 48 8B CA FF 50 48 3...
 };
 

@@ -2,7 +2,7 @@
 // Class: CPhysImpact (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPHYSIMPACT_HPP
 #define ISDK_CPHYSIMPACT_HPP
@@ -19,7 +19,7 @@ struct CPhysImpact : CPointEntity {
     FIELD(m_distance, float);                               // float32 (4)
     FIELD(m_directionEntityName, void*);                    // CUtlSymbolLarge (8)
 
-    // --- Virtual functions (vtable RVA: 0x3045760, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3048760, 236 total) ---
 };
 
 } // namespace sdk

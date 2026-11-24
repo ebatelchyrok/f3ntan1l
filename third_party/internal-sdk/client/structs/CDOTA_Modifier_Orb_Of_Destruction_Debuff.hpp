@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Orb_Of_Destruction_Debuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ORB_OF_DESTRUCTION_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_ORB_OF_DESTRUCTION_DEBUFF_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Orb_Of_Destruction_Debuff : CDOTA_Buff {
     FIELD(slow_range, int32_t);                             // int32 (4)
     FIELD(bCasterRanged, bool);                             // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4868AA8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x486B3B8, 111 total) ---
 };
 
 } // namespace sdk

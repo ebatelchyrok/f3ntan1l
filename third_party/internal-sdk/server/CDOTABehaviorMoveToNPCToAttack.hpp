@@ -2,7 +2,7 @@
 // Class: CDOTABehaviorMoveToNPCToAttack (runtime-resolved offsets)
 // Module: server.dll
 // Parent: ?$Action@VCDOTA_BaseNPC
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTABEHAVIORMOVETONPCTOATTACK_HPP
 #define ISDK_CDOTABEHAVIORMOVETONPCTOATTACK_HPP
@@ -23,7 +23,7 @@ struct CDOTABehaviorMoveToNPCToAttack {
     FIELD(m_flTargetAngle, float);                          // float32 (4)
     FIELD(m_bAttackMove, bool);                             // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x42738B8, 130 total) ---
+    // --- Virtual functions (vtable RVA: 0x4276508, 130 total) ---
 };
 
 } // namespace sdk

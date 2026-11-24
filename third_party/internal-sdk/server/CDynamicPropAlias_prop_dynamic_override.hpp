@@ -2,7 +2,7 @@
 // Class: CDynamicPropAlias_prop_dynamic_override (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDynamicProp
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDYNAMICPROPALIAS_PROP_DYNAMIC_OVERRIDE_HPP
 #define ISDK_CDYNAMICPROPALIAS_PROP_DYNAMIC_OVERRIDE_HPP
@@ -16,7 +16,7 @@ struct CDynamicPropAlias_prop_dynamic_override : CDynamicProp {
     SCHEMA_CLASS("server.dll", "CDynamicPropAlias_prop_dynamic_override");
 
 
-    // --- Virtual functions (vtable RVA: 0x30319D8, 311 total) ---
+    // --- Virtual functions (vtable RVA: 0x30349D8, 311 total) ---
 };
 
 } // namespace sdk

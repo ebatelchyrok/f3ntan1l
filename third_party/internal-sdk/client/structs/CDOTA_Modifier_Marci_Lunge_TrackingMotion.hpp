@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Marci_Lunge_TrackingMotion (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MARCI_LUNGE_TRACKINGMOTION_HPP
 #define ISDK_CDOTA_MODIFIER_MARCI_LUNGE_TRACKINGMOTION_HPP
@@ -29,7 +29,7 @@ struct CDOTA_Modifier_Marci_Lunge_TrackingMotion : CDOTA_Buff {
     FIELD(m_hBounceEntity, CHandle);                        // CHandle< C_BaseEntity > (4)
     FIELD(m_hBounceEntityClient, CHandle);                  // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x447F158, 113 total) ---
+    // --- Virtual functions (vtable RVA: 0x4482178, 113 total) ---
     VFUNC_RAW(111);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(112);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };

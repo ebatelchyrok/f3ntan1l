@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Nian_Dive (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NIAN_DIVE_HPP
 #define ISDK_CDOTA_MODIFIER_NIAN_DIVE_HPP
@@ -50,7 +50,7 @@ struct CDOTA_Modifier_Nian_Dive : CDOTA_Buff {
     FIELD(claw_damage_duration, float);                     // float32 (4)
     FIELD_BLOB(m_vHitEntities, 24);                         // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x33EA608, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33EF548, 125 total) ---
 };
 
 } // namespace sdk

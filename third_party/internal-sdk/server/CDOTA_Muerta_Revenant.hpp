@@ -2,7 +2,7 @@
 // Class: CDOTA_Muerta_Revenant (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_BaseNPC
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MUERTA_REVENANT_HPP
 #define ISDK_CDOTA_MUERTA_REVENANT_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Muerta_Revenant : CDOTA_BaseNPC {
     SCHEMA_CLASS("server.dll", "CDOTA_Muerta_Revenant");
 
 
-    // --- Virtual functions (vtable RVA: 0x37FBEA8, 494 total) ---
+    // --- Virtual functions (vtable RVA: 0x37FF688, 494 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Nian_Waterball (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_NIAN_WATERBALL_HPP
 #define ISDK_C_DOTA_ABILITY_NIAN_WATERBALL_HPP
@@ -18,7 +18,7 @@ struct C_DOTA_Ability_Nian_Waterball : C_DOTABaseAbility {
     FIELD_BLOB(m_ctTimer, 24);                              // CountdownTimer (24)
     FIELD_BLOB(m_hEntities, 24);                            // CUtlVector< CHandle< C_BaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x41F6AC0, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x41F9710, 367 total) ---
 };
 
 } // namespace sdk

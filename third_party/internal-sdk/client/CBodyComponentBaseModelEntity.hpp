@@ -2,7 +2,7 @@
 // Class: CBodyComponentBaseModelEntity (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CBodyComponentSkeletonInstance
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBODYCOMPONENTBASEMODELENTITY_HPP
 #define ISDK_CBODYCOMPONENTBASEMODELENTITY_HPP
@@ -16,7 +16,7 @@ struct CBodyComponentBaseModelEntity : CBodyComponentSkeletonInstance {
     SCHEMA_CLASS("client.dll", "CBodyComponentBaseModelEntity");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DD7230, 9 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DD9230, 9 total) ---
 };
 
 } // namespace sdk

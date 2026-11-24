@@ -2,7 +2,7 @@
 // Class: CAnimData (runtime-resolved offsets)
 // Module: animationsystem.dll
 // Parent: ?$CRefCounted@V?$CRefCountServiceBase@VCRefMT
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CANIMDATA_HPP
 #define ISDK_CANIMDATA_HPP
@@ -21,8 +21,6 @@ struct CAnimData {
     FIELD_BLOB(m_segmentArray, 24);                         // CUtlVector< CAnimFrameSegment > (24)
 
     // --- Virtual functions (vtable RVA: 0x7282E8, 2 total) ---
-    VFUNC_RAW(0);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 8B DA 48 8...
-    VFUNC_RAW(1);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
 };
 
 } // namespace sdk

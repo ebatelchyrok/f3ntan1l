@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_DarkCarnival_Pie (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_DARKCARNIVAL_PIE_HPP
 #define ISDK_CDOTA_ABILITY_DARKCARNIVAL_PIE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Ability_DarkCarnival_Pie : C_DOTABaseAbility {
     FIELD(golden_pie, int32_t);                             // int32 (4)
     FIELD(bounce, bool);                                    // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x50D7F90, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x50D9C50, 367 total) ---
 };
 
 } // namespace sdk

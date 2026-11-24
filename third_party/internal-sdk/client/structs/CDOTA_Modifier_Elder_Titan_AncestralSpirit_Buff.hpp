@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Elder_Titan_AncestralSpirit_Buff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ELDER_TITAN_ANCESTRALSPIRIT_BUFF_HPP
 #define ISDK_CDOTA_MODIFIER_ELDER_TITAN_ANCESTRALSPIRIT_BUFF_HPP
@@ -29,8 +29,8 @@ struct CDOTA_Modifier_Elder_Titan_AncestralSpirit_Buff : CDOTA_Buff {
     FIELD(m_nArmor, int32_t);                               // int32 (4)
     FIELD(m_bSpellImmunity, bool);                          // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x43CB000, 114 total) ---
-    VFUNC_RAW(111);                                         // sig: F3 0F 10 89 1C 1B 00 00 33 C0 F3 0F 10 8... reads: 0x1B1C
+    // --- Virtual functions (vtable RVA: 0x43CD900, 114 total) ---
+    VFUNC_RAW(111);                                         // sig: F3 0F 10 89 1C 1B 00 00 33 C0 F3 0F 10 8...
     VFUNC_RAW(112);                                         // sig: 66 0F 6E 81 20 1B 00 00 33 C0 0F 5B C0 4...
     VFUNC_RAW(113);                                         // sig: 66 0F 6E 81 24 1B 00 00 33 C0 0F 5B C0 4...
 };

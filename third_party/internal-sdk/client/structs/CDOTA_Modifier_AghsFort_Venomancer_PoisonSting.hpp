@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_Venomancer_PoisonSting (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_VENOMANCER_POISONSTING_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_VENOMANCER_POISONSTING_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_AghsFort_Venomancer_PoisonSting : CDOTA_Buff {
     FIELD(m_nTicksRemaining, int32_t);                      // int32 (4)
     FIELD(m_flAttackDamage, float);                         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4AE2D38, 113 total) ---
+    // --- Virtual functions (vtable RVA: 0x4AE56B8, 113 total) ---
 };
 
 } // namespace sdk

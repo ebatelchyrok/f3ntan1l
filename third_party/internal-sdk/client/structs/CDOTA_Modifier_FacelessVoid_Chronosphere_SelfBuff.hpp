@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_FacelessVoid_Chronosphere_SelfBuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_FACELESSVOID_CHRONOSPHERE_SELFBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_FACELESSVOID_CHRONOSPHERE_SELFBUFF_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_FacelessVoid_Chronosphere_SelfBuff : CDOTA_Buff {
     FIELD(radius, float);                                   // float32 (4)
     FIELD(square, bool);                                    // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x40F61C0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x40F9CC8, 111 total) ---
 };
 
 } // namespace sdk

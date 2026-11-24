@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Underlord_Portal_Shot_Slow (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_UNDERLORD_PORTAL_SHOT_SLOW_HPP
 #define ISDK_CDOTA_MODIFIER_UNDERLORD_PORTAL_SHOT_SLOW_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Underlord_Portal_Shot_Slow : CDOTA_Buff {
 
     FIELD(shot_movement_speed_pct, int32_t);                // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43C4150, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43C69B8, 111 total) ---
 };
 
 } // namespace sdk

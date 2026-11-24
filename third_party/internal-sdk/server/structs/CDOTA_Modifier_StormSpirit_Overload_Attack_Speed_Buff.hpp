@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_StormSpirit_Overload_Attack_Speed_Buff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_STORMSPIRIT_OVERLOAD_ATTACK_SPEED_BUFF_HPP
 #define ISDK_CDOTA_MODIFIER_STORMSPIRIT_OVERLOAD_ATTACK_SPEED_BUFF_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_StormSpirit_Overload_Attack_Speed_Buff : CDOTA_Buff {
 
     FIELD(hit_attack_speed, int32_t);                       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3270FE8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3275040, 125 total) ---
 };
 
 } // namespace sdk

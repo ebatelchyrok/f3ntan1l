@@ -2,7 +2,7 @@
 // Class: CPointValueRemapper (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPOINTVALUEREMAPPER_HPP
 #define ISDK_CPOINTVALUEREMAPPER_HPP
@@ -61,7 +61,7 @@ struct CPointValueRemapper : CBaseEntity {
     FIELD_BLOB(m_OnEngage, 24);                             // CEntityIOOutput (24)
     FIELD_BLOB(m_OnDisengage, 24);                          // CEntityIOOutput (24)
 
-    // --- Virtual functions (vtable RVA: 0x3E6B310, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E6DEE0, 236 total) ---
 };
 
 } // namespace sdk

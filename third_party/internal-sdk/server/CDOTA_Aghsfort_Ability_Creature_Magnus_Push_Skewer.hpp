@@ -2,7 +2,7 @@
 // Class: CDOTA_Aghsfort_Ability_Creature_Magnus_Push_Skewer (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_AGHSFORT_ABILITY_CREATURE_MAGNUS_PUSH_SKEWER_HPP
 #define ISDK_CDOTA_AGHSFORT_ABILITY_CREATURE_MAGNUS_PUSH_SKEWER_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Aghsfort_Ability_Creature_Magnus_Push_Skewer : CDOTABaseAbility {
     FIELD(tree_radius, int32_t);                            // int32 (4)
     FIELD(m_nProjectileID, int32_t);                        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3EE5B50, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3EE8720, 424 total) ---
 };
 
 } // namespace sdk

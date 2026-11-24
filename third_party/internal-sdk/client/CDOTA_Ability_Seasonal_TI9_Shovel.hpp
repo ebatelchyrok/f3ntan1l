@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Seasonal_TI9_Shovel (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SEASONAL_TI9_SHOVEL_HPP
 #define ISDK_CDOTA_ABILITY_SEASONAL_TI9_SHOVEL_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Seasonal_TI9_Shovel : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_Seasonal_TI9_Shovel");
 
 
-    // --- Virtual functions (vtable RVA: 0x4B5FCB0, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B61980, 366 total) ---
 };
 
 } // namespace sdk

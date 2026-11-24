@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Foragers_Kit (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_FORAGERS_KIT_HPP
 #define ISDK_CDOTA_MODIFIER_FORAGERS_KIT_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_Foragers_Kit : CDOTA_Buff_Item {
     FIELD(m_ForageTimer, float);                            // GameTime_t (4)
     FIELD(m_NextForageTreeTime, float);                     // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3B96C50, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3B9A3E0, 126 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AbyssalUnderlord_Firestorm_Thinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ABYSSALUNDERLORD_FIRESTORM_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_ABYSSALUNDERLORD_FIRESTORM_THINKER_HPP
@@ -26,7 +26,7 @@ struct CDOTA_Modifier_AbyssalUnderlord_Firestorm_Thinker : CDOTA_Buff {
     FIELD(building_damage, float);                          // float32 (4)
     FIELD(m_hTarget, CHandle);                              // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x43D7A10, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43DA2D8, 111 total) ---
 };
 
 } // namespace sdk

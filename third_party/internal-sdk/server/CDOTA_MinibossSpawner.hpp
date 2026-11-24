@@ -2,7 +2,7 @@
 // Class: CDOTA_MinibossSpawner (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MINIBOSSSPAWNER_HPP
 #define ISDK_CDOTA_MINIBOSSSPAWNER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_MinibossSpawner : CPointEntity {
     SCHEMA_CLASS("server.dll", "CDOTA_MinibossSpawner");
 
 
-    // --- Virtual functions (vtable RVA: 0x42B3BC0, 237 total) ---
+    // --- Virtual functions (vtable RVA: 0x42B6760, 237 total) ---
 };
 
 } // namespace sdk

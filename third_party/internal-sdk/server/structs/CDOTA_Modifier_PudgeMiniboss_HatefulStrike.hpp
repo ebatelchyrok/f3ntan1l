@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_PudgeMiniboss_HatefulStrike (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PUDGEMINIBOSS_HATEFULSTRIKE_HPP
 #define ISDK_CDOTA_MODIFIER_PUDGEMINIBOSS_HATEFULSTRIKE_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_PudgeMiniboss_HatefulStrike : CDOTA_Buff {
     FIELD(every_n_attacks, int32_t);                        // int32 (4)
     FIELD(crit_active, bool);                               // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3EBD2E0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3EBFA68, 125 total) ---
 };
 
 } // namespace sdk

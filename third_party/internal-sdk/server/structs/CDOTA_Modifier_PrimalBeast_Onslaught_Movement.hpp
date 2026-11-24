@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_PrimalBeast_Onslaught_Movement (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PRIMALBEAST_ONSLAUGHT_MOVEMENT_HPP
 #define ISDK_CDOTA_MODIFIER_PRIMALBEAST_ONSLAUGHT_MOVEMENT_HPP
@@ -26,7 +26,7 @@ struct CDOTA_Modifier_PrimalBeast_Onslaught_Movement : CDOTA_Buff {
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
     FIELD_BLOB(m_hHitEntities, 24);                         // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x384E900, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3852070, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Weaver_Shukuchi (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Invisible
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WEAVER_SHUKUCHI_HPP
 #define ISDK_CDOTA_MODIFIER_WEAVER_SHUKUCHI_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Weaver_Shukuchi : CDOTA_Modifier_Invisible {
     FIELD(slow_duration, float);                            // float32 (4)
     FIELD_BLOB(m_hEntitiesAffected, 24);                    // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x358C2F0, 133 total) ---
+    // --- Virtual functions (vtable RVA: 0x358F580, 133 total) ---
 };
 
 } // namespace sdk

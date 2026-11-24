@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Animation_RightClawSwipe (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ANIMATION_RIGHTCLAWSWIPE_HPP
 #define ISDK_CDOTA_MODIFIER_ANIMATION_RIGHTCLAWSWIPE_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Animation_RightClawSwipe : CDOTA_Buff {
     FIELD(m_flScalar, float);                               // float32 (4)
     FIELD_BLOB(m_vHitEntities, 24);                         // CUtlVector< CHandle< C_BaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x41828A8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4185CB8, 111 total) ---
 };
 
 } // namespace sdk

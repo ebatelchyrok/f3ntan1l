@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Abyssal_Underling_Warrior_ManaBurn (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ABYSSAL_UNDERLING_WARRIOR_MANABURN_HPP
 #define ISDK_CDOTA_MODIFIER_ABYSSAL_UNDERLING_WARRIOR_MANABURN_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Abyssal_Underling_Warrior_ManaBurn : CDOTA_Buff {
 
     FIELD(burn_amount, int32_t);                            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3668D70, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x366C270, 125 total) ---
 };
 
 } // namespace sdk

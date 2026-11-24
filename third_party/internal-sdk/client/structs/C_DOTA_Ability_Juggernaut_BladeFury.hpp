@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Juggernaut_BladeFury (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_JUGGERNAUT_BLADEFURY_HPP
 #define ISDK_C_DOTA_ABILITY_JUGGERNAUT_BLADEFURY_HPP
@@ -17,7 +17,7 @@ struct C_DOTA_Ability_Juggernaut_BladeFury : C_DOTABaseAbility {
 
     FIELD(blade_fury_damage, int32_t);                      // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x40066E0, 369 total) ---
+    // --- Virtual functions (vtable RVA: 0x4009360, 369 total) ---
     VFUNC_RAW(368);                                         // sig: 48 89 74 24 10 F3 0F 11 54 24 18 57 48 8...
 };
 

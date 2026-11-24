@@ -2,7 +2,7 @@
 // Class: CPulseCell_IntervalTimer (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CPulseCell_BaseYieldingInflow
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_INTERVALTIMER_HPP
 #define ISDK_CPULSECELL_INTERVALTIMER_HPP
@@ -20,7 +20,7 @@ struct CPulseCell_IntervalTimer : CPulseCell_BaseYieldingInflow {
     FIELD(m_bFireAtStart, bool);                            // bool (1)
     FIELD(m_bFireAtEnd, bool);                              // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x5224580, 23 total) ---
+    // --- Virtual functions (vtable RVA: 0x5225580, 23 total) ---
 };
 
 } // namespace sdk

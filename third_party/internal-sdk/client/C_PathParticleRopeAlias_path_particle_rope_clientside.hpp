@@ -2,7 +2,7 @@
 // Class: C_PathParticleRopeAlias_path_particle_rope_clientside (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_PathParticleRope
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_PATHPARTICLEROPEALIAS_PATH_PARTICLE_ROPE_CLIENTSIDE_HPP
 #define ISDK_C_PATHPARTICLEROPEALIAS_PATH_PARTICLE_ROPE_CLIENTSIDE_HPP
@@ -16,7 +16,7 @@ struct C_PathParticleRopeAlias_path_particle_rope_clientside : C_PathParticleRop
     SCHEMA_CLASS("client.dll", "C_PathParticleRopeAlias_path_particle_rope_clientside");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DE9410, 230 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DEB420, 230 total) ---
 };
 
 } // namespace sdk

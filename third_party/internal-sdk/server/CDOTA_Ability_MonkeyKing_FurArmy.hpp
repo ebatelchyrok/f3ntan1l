@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_MonkeyKing_FurArmy (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_MONKEYKING_FURARMY_HPP
 #define ISDK_CDOTA_ABILITY_MONKEYKING_FURARMY_HPP
@@ -25,7 +25,7 @@ struct CDOTA_Ability_MonkeyKing_FurArmy : CDOTABaseAbility {
     FIELD(m_flScepterTime, float);                          // GameTime_t (4)
     FIELD_BLOB(m_vecSoldiers, 24);                          // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x3D1DF68, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D20BB8, 424 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ShadowShaman_Shackles (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SHADOWSHAMAN_SHACKLES_HPP
 #define ISDK_CDOTA_MODIFIER_SHADOWSHAMAN_SHACKLES_HPP
@@ -26,7 +26,7 @@ struct CDOTA_Modifier_ShadowShaman_Shackles : CDOTA_Buff {
     FIELD(scepter_shock_interval, float);                   // float32 (4)
     FIELD(ally_break_range, float);                         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4041720, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x40443F0, 111 total) ---
 };
 
 } // namespace sdk

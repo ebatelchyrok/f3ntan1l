@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Ethereal_Blade_Ethereal (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ETHEREAL_BLADE_ETHEREAL_HPP
 #define ISDK_CDOTA_MODIFIER_ETHEREAL_BLADE_ETHEREAL_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Ethereal_Blade_Ethereal : CDOTA_Buff {
 
     FIELD(ethereal_damage_bonus, int32_t);                  // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x39F51D8, 128 total) ---
+    // --- Virtual functions (vtable RVA: 0x39F8D80, 128 total) ---
 };
 
 } // namespace sdk

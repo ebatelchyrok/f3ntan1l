@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Huskar_Blood_Magic (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_HUSKAR_BLOOD_MAGIC_HPP
 #define ISDK_CDOTA_MODIFIER_HUSKAR_BLOOD_MAGIC_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Huskar_Blood_Magic : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Huskar_Blood_Magic");
 
 
-    // --- Virtual functions (vtable RVA: 0x423AEE0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x423EA18, 111 total) ---
 };
 
 } // namespace sdk

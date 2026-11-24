@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lotus_Orb_Delay (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LOTUS_ORB_DELAY_HPP
 #define ISDK_CDOTA_MODIFIER_LOTUS_ORB_DELAY_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Lotus_Orb_Delay : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Lotus_Orb_Delay");
 
 
-    // --- Virtual functions (vtable RVA: 0x46E5E48, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x46E8728, 111 total) ---
 };
 
 } // namespace sdk

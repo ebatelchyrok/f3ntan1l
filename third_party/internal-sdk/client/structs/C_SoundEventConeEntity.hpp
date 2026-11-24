@@ -2,7 +2,7 @@
 // Class: C_SoundEventConeEntity (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_SoundEventEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_SOUNDEVENTCONEENTITY_HPP
 #define ISDK_C_SOUNDEVENTCONEENTITY_HPP
@@ -21,7 +21,7 @@ struct C_SoundEventConeEntity : C_SoundEventEntity {
     FIELD(m_flAttenMax, float);                             // float32 (4)
     FIELD(m_iszParameterName, void*);                       // CUtlSymbolLarge (8)
 
-    // --- Virtual functions (vtable RVA: 0x3DAE808, 232 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DB0808, 232 total) ---
 };
 
 } // namespace sdk

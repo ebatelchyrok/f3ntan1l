@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_EarthSpirit_RollingBoulder_Caster (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_EARTHSPIRIT_ROLLINGBOULDER_CASTER_HPP
 #define ISDK_CDOTA_MODIFIER_EARTHSPIRIT_ROLLINGBOULDER_CASTER_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_EarthSpirit_RollingBoulder_Caster : CDOTA_Buff {
     FIELD(m_vDir, Vec3);                                    // Vector (12)
     FIELD(m_bBoulderCreated, bool);                         // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x365E978, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3662308, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 5C 24 10 48 89 6C 24 18 56 48 83 E...
 };
 

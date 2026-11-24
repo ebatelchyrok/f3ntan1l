@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_AghsFort_Gyrocopter_Multi_Homing_Missile (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_AGHSFORT_GYROCOPTER_MULTI_HOMING_MISSILE_HPP
 #define ISDK_CDOTA_ABILITY_AGHSFORT_GYROCOPTER_MULTI_HOMING_MISSILE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_AghsFort_Gyrocopter_Multi_Homing_Missile : CDOTABaseAbility
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_AghsFort_Gyrocopter_Multi_Homing_Missile");
 
 
-    // --- Virtual functions (vtable RVA: 0x3ED2800, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3ED5470, 424 total) ---
 };
 
 } // namespace sdk

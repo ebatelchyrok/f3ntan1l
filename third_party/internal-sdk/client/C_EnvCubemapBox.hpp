@@ -2,7 +2,7 @@
 // Class: C_EnvCubemapBox (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_EnvCubemap
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_ENVCUBEMAPBOX_HPP
 #define ISDK_C_ENVCUBEMAPBOX_HPP
@@ -16,7 +16,7 @@ struct C_EnvCubemapBox : C_EnvCubemap {
     SCHEMA_CLASS("client.dll", "C_EnvCubemapBox");
 
 
-    // --- Virtual functions (vtable RVA: 0x3D97878, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D99878, 229 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Shadow_Demon_Soul_Catcher_Illusion (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SHADOW_DEMON_SOUL_CATCHER_ILLUSION_HPP
 #define ISDK_CDOTA_MODIFIER_SHADOW_DEMON_SOUL_CATCHER_ILLUSION_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Shadow_Demon_Soul_Catcher_Illusion : CDOTA_Buff {
 
     FIELD(hTarget, CHandle);                                // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x42FFD40, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4300F50, 111 total) ---
 };
 
 } // namespace sdk

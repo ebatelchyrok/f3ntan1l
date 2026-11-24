@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Invoker_Wex_Intrinsic (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_INVOKER_WEX_INTRINSIC_HPP
 #define ISDK_CDOTA_MODIFIER_INVOKER_WEX_INTRINSIC_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Invoker_Wex_Intrinsic : CDOTA_Buff {
     FIELD(m_nTotalCDR, int32_t);                            // int32 (4)
     FIELD(intrinsic_attack_speed, int32_t);                 // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x34A43A8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34AAAE8, 125 total) ---
 };
 
 } // namespace sdk

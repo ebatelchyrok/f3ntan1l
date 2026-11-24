@@ -2,7 +2,7 @@
 // Class: CAmbientGeneric (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPointEntity
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CAMBIENTGENERIC_HPP
 #define ISDK_CAMBIENTGENERIC_HPP
@@ -27,7 +27,7 @@ struct CAmbientGeneric : CPointEntity {
     FIELD(m_hSoundSource, CHandle);                         // CHandle< CBaseEntity > (4)
     FIELD_BLOB(m_nSoundSourceEntIndex, 4);                  // CEntityIndex (4)
 
-    // --- Virtual functions (vtable RVA: 0x30260F8, 239 total) ---
+    // --- Virtual functions (vtable RVA: 0x30290F8, 239 total) ---
 };
 
 } // namespace sdk

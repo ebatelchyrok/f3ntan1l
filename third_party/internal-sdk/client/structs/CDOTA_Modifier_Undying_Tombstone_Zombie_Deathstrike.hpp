@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Undying_Tombstone_Zombie_Deathstrike (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_UNDYING_TOMBSTONE_ZOMBIE_DEATHSTRIKE_HPP
 #define ISDK_CDOTA_MODIFIER_UNDYING_TOMBSTONE_ZOMBIE_DEATHSTRIKE_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Undying_Tombstone_Zombie_Deathstrike : CDOTA_Buff {
     FIELD(m_hTombstoneSourceAbility, CHandle);              // CHandle< C_DOTABaseAbility > (4)
     FIELD(m_hChaseUnit, CHandle);                           // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x4575848, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4578128, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTACrateDropHazardDef (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTACrateDropDroppableDef
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTACRATEDROPHAZARDDEF_HPP
 #define ISDK_CDOTACRATEDROPHAZARDDEF_HPP
@@ -20,7 +20,7 @@ struct CDOTACrateDropHazardDef : CDOTACrateDropDroppableDef {
     FIELD(m_flUpkickExplosionStrength, float);              // float32 (4)
     FIELD(m_eHazardType, int32_t);                          // EDOTACrateDropHazardType (4)
 
-    // --- Virtual functions (vtable RVA: 0x4E65C90, 10 total) ---
+    // --- Virtual functions (vtable RVA: 0x4E67940, 10 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_NagaSiren_Deluge_Status_Resistance (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NAGASIREN_DELUGE_STATUS_RESISTANCE_HPP
 #define ISDK_CDOTA_MODIFIER_NAGASIREN_DELUGE_STATUS_RESISTANCE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_NagaSiren_Deluge_Status_Resistance : CDOTA_Buff {
     FIELD(max_movement_speed, int32_t);                     // int32 (4)
     FIELD(armor_reduction, int32_t);                        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x377BDD0, 128 total) ---
+    // --- Virtual functions (vtable RVA: 0x377FAB0, 128 total) ---
 };
 
 } // namespace sdk

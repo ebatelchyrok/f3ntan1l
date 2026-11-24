@@ -2,7 +2,7 @@
 // Class: CPhysicsShake (runtime-resolved offsets)
 // Module: server.dll
 // Parent: IMotionEvent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPHYSICSSHAKE_HPP
 #define ISDK_CPHYSICSSHAKE_HPP
@@ -17,7 +17,7 @@ struct CPhysicsShake {
 
     FIELD(m_force, Vec3);                                   // Vector (12)
 
-    // --- Virtual functions (vtable RVA: 0x3E223F8, 10 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E24FC8, 10 total) ---
 };
 
 } // namespace sdk

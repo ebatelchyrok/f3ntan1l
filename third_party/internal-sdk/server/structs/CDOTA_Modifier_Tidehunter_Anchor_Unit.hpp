@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Tidehunter_Anchor_Unit (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TIDEHUNTER_ANCHOR_UNIT_HPP
 #define ISDK_CDOTA_MODIFIER_TIDEHUNTER_ANCHOR_UNIT_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Tidehunter_Anchor_Unit : CDOTA_Buff {
     FIELD(chain_length, int32_t);                           // int32 (4)
     FIELD(attacks_to_destroy, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3274EB8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3278F10, 125 total) ---
 };
 
 } // namespace sdk

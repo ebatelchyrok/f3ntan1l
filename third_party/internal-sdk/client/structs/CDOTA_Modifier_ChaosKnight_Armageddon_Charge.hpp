@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ChaosKnight_Armageddon_Charge (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CHAOSKNIGHT_ARMAGEDDON_CHARGE_HPP
 #define ISDK_CDOTA_MODIFIER_CHAOSKNIGHT_ARMAGEDDON_CHARGE_HPP
@@ -26,7 +26,7 @@ struct CDOTA_Modifier_ChaosKnight_Armageddon_Charge : CDOTA_Buff {
     FIELD(m_bSupercededByLeap, bool);                       // bool (1)
     FIELD(m_bSwappedStopAbility, bool);                     // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x43BF490, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43C1D90, 111 total) ---
 };
 
 } // namespace sdk

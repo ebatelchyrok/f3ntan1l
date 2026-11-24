@@ -2,7 +2,7 @@
 // Class: CSoundStackSave (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CLogicalEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSOUNDSTACKSAVE_HPP
 #define ISDK_CSOUNDSTACKSAVE_HPP
@@ -17,7 +17,7 @@ struct CSoundStackSave : CLogicalEntity {
 
     FIELD(m_iszStackName, void*);                           // CUtlSymbolLarge (8)
 
-    // --- Virtual functions (vtable RVA: 0x2FF3FC0, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x2FF6FC0, 236 total) ---
 };
 
 } // namespace sdk

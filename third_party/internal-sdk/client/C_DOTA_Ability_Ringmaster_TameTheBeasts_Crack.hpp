@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Ringmaster_TameTheBeasts_Crack (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_RINGMASTER_TAMETHEBEASTS_CRACK_HPP
 #define ISDK_C_DOTA_ABILITY_RINGMASTER_TAMETHEBEASTS_CRACK_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Ringmaster_TameTheBeasts_Crack : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Ringmaster_TameTheBeasts_Crack");
 
 
-    // --- Virtual functions (vtable RVA: 0x45AF240, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x45B1B20, 367 total) ---
 };
 
 } // namespace sdk

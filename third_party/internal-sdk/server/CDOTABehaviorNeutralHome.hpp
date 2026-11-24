@@ -2,7 +2,7 @@
 // Class: CDOTABehaviorNeutralHome (runtime-resolved offsets)
 // Module: server.dll
 // Parent: ?$Action@VCDOTA_BaseNPC
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTABEHAVIORNEUTRALHOME_HPP
 #define ISDK_CDOTABEHAVIORNEUTRALHOME_HPP
@@ -21,10 +21,10 @@ struct CDOTABehaviorNeutralHome {
     FIELD(m_bHomePositionSet, bool);                        // bool (1)
     FIELD_BLOB(m_IdleRareAnimationTime, 24);                // CountdownTimer (24)
 
-    // --- Virtual functions (vtable RVA: 0x4272800, 130 total) ---
+    // --- Virtual functions (vtable RVA: 0x4275450, 130 total) ---
     VFUNC_RAW(125);                                         // sig: 33 C0 C7 42 18 01 00 00 00 89 02 48 89 4...
     VFUNC_RAW(126);                                         // sig: 33 C0 C7 42 18 01 00 00 00 89 02 48 89 4...
-    VFUNC_RAW(129);                                         // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 83 E... reads: 0x30
+    VFUNC_RAW(129);                                         // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 83 E...
 };
 
 } // namespace sdk

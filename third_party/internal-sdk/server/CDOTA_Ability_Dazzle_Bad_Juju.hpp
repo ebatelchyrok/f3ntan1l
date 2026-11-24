@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Dazzle_Bad_Juju (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_DAZZLE_BAD_JUJU_HPP
 #define ISDK_CDOTA_ABILITY_DAZZLE_BAD_JUJU_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Dazzle_Bad_Juju : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Dazzle_Bad_Juju");
 
 
-    // --- Virtual functions (vtable RVA: 0x35287A0, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x352C620, 424 total) ---
 };
 
 } // namespace sdk

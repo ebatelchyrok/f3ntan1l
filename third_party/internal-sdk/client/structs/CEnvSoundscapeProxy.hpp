@@ -2,7 +2,7 @@
 // Class: CEnvSoundscapeProxy (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CEnvSoundscape
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CENVSOUNDSCAPEPROXY_HPP
 #define ISDK_CENVSOUNDSCAPEPROXY_HPP
@@ -17,7 +17,7 @@ struct CEnvSoundscapeProxy : CEnvSoundscape {
 
     FIELD(m_MainSoundscapeName, void*);                     // CUtlSymbolLarge (8)
 
-    // --- Virtual functions (vtable RVA: 0x3DCAF60, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DCCF60, 229 total) ---
 };
 
 } // namespace sdk

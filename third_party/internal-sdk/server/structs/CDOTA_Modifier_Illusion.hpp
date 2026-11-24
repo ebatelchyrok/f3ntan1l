@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Illusion (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ILLUSION_HPP
 #define ISDK_CDOTA_MODIFIER_ILLUSION_HPP
@@ -28,7 +28,7 @@ struct CDOTA_Modifier_Illusion : CDOTA_Buff {
     FIELD_ARRAY(m_szIllusionLabel, char, 64);               // char[64] (64)
     FIELD(m_bHidden, bool);                                 // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3CA41A0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3CA7910, 125 total) ---
 };
 
 } // namespace sdk

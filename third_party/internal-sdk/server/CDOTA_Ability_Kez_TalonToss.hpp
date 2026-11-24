@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Kez_TalonToss (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Ability_Kez_BaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_KEZ_TALONTOSS_HPP
 #define ISDK_CDOTA_ABILITY_KEZ_TALONTOSS_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_Kez_TalonToss : CDOTA_Ability_Kez_BaseAbility {
 
     FIELD_BLOB(m_vecAlreadyBouncedUnits, 24);               // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x37B1DF0, 426 total) ---
+    // --- Virtual functions (vtable RVA: 0x37B56A0, 426 total) ---
 };
 
 } // namespace sdk

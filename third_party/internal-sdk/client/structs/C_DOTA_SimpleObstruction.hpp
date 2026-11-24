@@ -2,7 +2,7 @@
 // Class: C_DOTA_SimpleObstruction (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_SIMPLEOBSTRUCTION_HPP
 #define ISDK_C_DOTA_SIMPLEOBSTRUCTION_HPP
@@ -22,7 +22,7 @@ struct C_DOTA_SimpleObstruction : C_BaseEntity {
     FIELD(m_bBlockingGridNav, bool);                        // bool (1)
     FIELD(m_bPrevEnabled, bool);                            // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4966568, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x4968260, 229 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_EmberSpirit_FireRemnant_Timer (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_EMBERSPIRIT_FIREREMNANT_TIMER_HPP
 #define ISDK_CDOTA_MODIFIER_EMBERSPIRIT_FIREREMNANT_TIMER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_EmberSpirit_FireRemnant_Timer : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_EmberSpirit_FireRemnant_Timer");
 
 
-    // --- Virtual functions (vtable RVA: 0x43B8650, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43BB2F0, 111 total) ---
 };
 
 } // namespace sdk

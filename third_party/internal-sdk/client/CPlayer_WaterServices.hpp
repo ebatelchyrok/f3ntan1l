@@ -2,7 +2,7 @@
 // Class: CPlayer_WaterServices (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CPlayerPawnComponent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPLAYER_WATERSERVICES_HPP
 #define ISDK_CPLAYER_WATERSERVICES_HPP
@@ -16,7 +16,7 @@ struct CPlayer_WaterServices : CPlayerPawnComponent {
     SCHEMA_CLASS("client.dll", "CPlayer_WaterServices");
 
 
-    // --- Virtual functions (vtable RVA: 0x4A377C8, 31 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A394D8, 31 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CBaseToggle (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseModelEntity
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBASETOGGLE_HPP
 #define ISDK_CBASETOGGLE_HPP
@@ -33,7 +33,7 @@ struct CBaseToggle : CBaseModelEntity {
     FIELD(m_movementType, int32_t);                         // int32 (4)
     FIELD(m_sMaster, void*);                                // CUtlSymbolLarge (8)
 
-    // --- Virtual functions (vtable RVA: 0x3E0FF60, 281 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E12BD0, 281 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CBoneConstraintRbf (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CBoneConstraintBase
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBONECONSTRAINTRBF_HPP
 #define ISDK_CBONECONSTRAINTRBF_HPP

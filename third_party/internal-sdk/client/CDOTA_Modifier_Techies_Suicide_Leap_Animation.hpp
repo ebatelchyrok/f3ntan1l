@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Techies_Suicide_Leap_Animation (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Disarmed
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TECHIES_SUICIDE_LEAP_ANIMATION_HPP
 #define ISDK_CDOTA_MODIFIER_TECHIES_SUICIDE_LEAP_ANIMATION_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Techies_Suicide_Leap_Animation : CDOTA_Modifier_Disarmed {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Techies_Suicide_Leap_Animation");
 
 
-    // --- Virtual functions (vtable RVA: 0x4565B80, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4568450, 111 total) ---
 };
 
 } // namespace sdk

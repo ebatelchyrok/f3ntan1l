@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Dazzle_NothlProjection_SoulDebuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DAZZLE_NOTHLPROJECTION_SOULDEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_DAZZLE_NOTHLPROJECTION_SOULDEBUFF_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Dazzle_NothlProjection_SoulDebuff : CDOTA_Buff {
     FIELD_BLOB(m_nTetherFXIndex, 4);                        // ParticleIndex_t (4)
     FIELD_BLOB(m_nTimerFXIndex, 4);                         // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x4218FF0, 116 total) ---
+    // --- Virtual functions (vtable RVA: 0x421C700, 116 total) ---
     VFUNC_RAW(111);                                         // sig: 33 C0 C7 02 01 00 00 00 48 89 42 08 48 8...
     VFUNC_RAW(112);                                         // sig: 33 C0 C7 02 01 00 00 00 48 89 42 08 48 8...
     VFUNC_RAW(113);                                         // sig: 33 C0 C7 02 01 00 00 00 48 89 42 08 48 8...

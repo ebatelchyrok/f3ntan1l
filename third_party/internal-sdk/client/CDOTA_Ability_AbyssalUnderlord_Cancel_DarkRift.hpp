@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_AbyssalUnderlord_Cancel_DarkRift (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_ABYSSALUNDERLORD_CANCEL_DARKRIFT_HPP
 #define ISDK_CDOTA_ABILITY_ABYSSALUNDERLORD_CANCEL_DARKRIFT_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_AbyssalUnderlord_Cancel_DarkRift : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_AbyssalUnderlord_Cancel_DarkRift");
 
 
-    // --- Virtual functions (vtable RVA: 0x4401D88, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x4404608, 367 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Enhancement_Evolved (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_ENHANCEMENT_EVOLVED_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_ENHANCEMENT_EVOLVED_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Item_Enhancement_Evolved : CDOTA_Buff_Item {
     FIELD(primary_stat_universal, int32_t);                 // int32 (4)
     FIELD(bonus_potency, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x47F54D8, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x47F7DE8, 112 total) ---
     VFUNC_RAW(111);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

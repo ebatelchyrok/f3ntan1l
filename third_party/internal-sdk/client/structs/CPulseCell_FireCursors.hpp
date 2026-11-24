@@ -2,7 +2,7 @@
 // Class: CPulseCell_FireCursors (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CPulseCell_BaseYieldingInflow
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_FIRECURSORS_HPP
 #define ISDK_CPULSECELL_FIRECURSORS_HPP
@@ -19,7 +19,7 @@ struct CPulseCell_FireCursors : CPulseCell_BaseYieldingInflow {
     FIELD(m_bWaitForChildOutflows, bool);                   // bool (1)
     FIELD_BLOB(m_OnFinished, 72);                           // CPulse_ResumePoint (72)
 
-    // --- Virtual functions (vtable RVA: 0x5223BD8, 23 total) ---
+    // --- Virtual functions (vtable RVA: 0x5224BD8, 23 total) ---
 };
 
 } // namespace sdk

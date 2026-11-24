@@ -2,7 +2,7 @@
 // Class: CChoiceUpdateNode (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CAnimUpdateNodeBase
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CCHOICEUPDATENODE_HPP
 #define ISDK_CCHOICEUPDATENODE_HPP

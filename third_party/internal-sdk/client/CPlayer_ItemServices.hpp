@@ -2,7 +2,7 @@
 // Class: CPlayer_ItemServices (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CPlayerPawnComponent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPLAYER_ITEMSERVICES_HPP
 #define ISDK_CPLAYER_ITEMSERVICES_HPP
@@ -16,7 +16,7 @@ struct CPlayer_ItemServices : CPlayerPawnComponent {
     SCHEMA_CLASS("client.dll", "CPlayer_ItemServices");
 
 
-    // --- Virtual functions (vtable RVA: 0x4A35C90, 30 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A379A0, 30 total) ---
 };
 
 } // namespace sdk

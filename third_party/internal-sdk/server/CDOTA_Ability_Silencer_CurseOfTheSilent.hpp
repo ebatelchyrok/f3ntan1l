@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Silencer_CurseOfTheSilent (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SILENCER_CURSEOFTHESILENT_HPP
 #define ISDK_CDOTA_ABILITY_SILENCER_CURSEOFTHESILENT_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Silencer_CurseOfTheSilent : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Silencer_CurseOfTheSilent");
 
 
-    // --- Virtual functions (vtable RVA: 0x363E748, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3641FD8, 424 total) ---
 };
 
 } // namespace sdk

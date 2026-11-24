@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DarkSeer_Normal_Punch (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DARKSEER_NORMAL_PUNCH_HPP
 #define ISDK_CDOTA_MODIFIER_DARKSEER_NORMAL_PUNCH_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_DarkSeer_Normal_Punch : CDOTA_Buff {
     FIELD(m_flDistanceTraveled, float);                     // float32 (4)
     FIELD(m_bIsValidTarget, bool);                          // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x421D350, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x42206D0, 111 total) ---
 };
 
 } // namespace sdk

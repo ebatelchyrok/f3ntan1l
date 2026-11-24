@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Shredder_Chakram_Debuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SHREDDER_CHAKRAM_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_SHREDDER_CHAKRAM_DEBUFF_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Shredder_Chakram_Debuff : CDOTA_Buff {
     FIELD(slow, int32_t);                                   // int32 (4)
     FIELD(slow_health_percentage, int32_t);                 // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x458FB70, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4592450, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Miniboss_UnyieldingShield (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MINIBOSS_UNYIELDINGSHIELD_HPP
 #define ISDK_CDOTA_MODIFIER_MINIBOSS_UNYIELDINGSHIELD_HPP
@@ -25,7 +25,7 @@ struct CDOTA_Modifier_Miniboss_UnyieldingShield : CDOTA_Buff {
     FIELD_BLOB(nFXIndex, 4);                                // ParticleIndex_t (4)
     FIELD(m_nVisualTeam, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x41792A8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x417C1D8, 111 total) ---
 };
 
 } // namespace sdk

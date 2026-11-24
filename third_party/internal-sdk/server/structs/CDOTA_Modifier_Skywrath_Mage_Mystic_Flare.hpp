@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Skywrath_Mage_Mystic_Flare (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SKYWRATH_MAGE_MYSTIC_FLARE_HPP
 #define ISDK_CDOTA_MODIFIER_SKYWRATH_MAGE_MYSTIC_FLARE_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Skywrath_Mage_Mystic_Flare : CDOTA_Buff {
     FIELD(duration, float);                                 // float32 (4)
     FIELD(damage_interval, float);                          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3844BC8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x38483A8, 125 total) ---
 };
 
 } // namespace sdk

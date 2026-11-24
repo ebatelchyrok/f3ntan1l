@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Clinkz_BurningBarrage (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CLINKZ_BURNINGBARRAGE_HPP
 #define ISDK_CDOTA_MODIFIER_CLINKZ_BURNINGBARRAGE_HPP
@@ -30,7 +30,7 @@ struct CDOTA_Modifier_Clinkz_BurningBarrage : CDOTA_Buff {
     FIELD(m_flTimeWaste, float);                            // float32 (4)
     FIELD(m_flExpectedTime, float);                         // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x4230ED8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4234220, 111 total) ---
 };
 
 } // namespace sdk

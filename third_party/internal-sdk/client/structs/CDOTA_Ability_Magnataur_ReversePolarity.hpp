@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Magnataur_ReversePolarity (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_MAGNATAUR_REVERSEPOLARITY_HPP
 #define ISDK_CDOTA_ABILITY_MAGNATAUR_REVERSEPOLARITY_HPP
@@ -23,9 +23,9 @@ struct CDOTA_Ability_Magnataur_ReversePolarity : C_DOTABaseAbility {
     FIELD(pull_radius, float);                              // float32 (4)
     FIELD(flEffectRadius, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x44E7408, 368 total) ---
+    // --- Virtual functions (vtable RVA: 0x44E9CD8, 368 total) ---
     VFUNC_RAW(366);                                         // sig: 40 53 48 83 EC 50 48 8B C2 48 8B D9 41 8...
-    VFUNC_RAW(367);                                         // sig: 48 83 EC 48 F3 0F 10 05 8C 2C A9 02 48 8...
+    VFUNC_RAW(367);                                         // sig: 48 83 EC 48 F3 0F 10 05 1C 36 A9 02 48 8...
 };
 
 } // namespace sdk

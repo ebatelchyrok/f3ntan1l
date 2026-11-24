@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Visage_Amor_Reduction (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VISAGE_AMOR_REDUCTION_HPP
 #define ISDK_CDOTA_MODIFIER_VISAGE_AMOR_REDUCTION_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Visage_Amor_Reduction : CDOTA_Buff {
 
     FIELD(armor_reduction_per_hit, int32_t);                // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x458AE28, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x458D700, 111 total) ---
 };
 
 } // namespace sdk

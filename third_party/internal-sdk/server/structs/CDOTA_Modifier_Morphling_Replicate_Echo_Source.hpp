@@ -2,12 +2,13 @@
 // Class: CDOTA_Modifier_Morphling_Replicate_Echo_Source (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MORPHLING_REPLICATE_ECHO_SOURCE_HPP
 #define ISDK_CDOTA_MODIFIER_MORPHLING_REPLICATE_ECHO_SOURCE_HPP
 
 #include "../../schema_runtime.hpp"
+#include "../../types.hpp"
 #include "CDOTA_Buff.hpp"
 
 namespace sdk {
@@ -15,6 +16,9 @@ namespace sdk {
 struct CDOTA_Modifier_Morphling_Replicate_Echo_Source : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Morphling_Replicate_Echo_Source");
 
+    FIELD(m_hPendingSnowball, CHandle);                     // CHandle< CBaseEntity > (4)
+    FIELD(m_hPendingSnowballTarget, CHandle);               // CHandle< CBaseEntity > (4)
+    FIELD(m_flPendingSnowballWindupEnd, float);             // GameTime_t (4)
     FIELD(scepter_echo_count, int32_t);                     // int32 (4)
     FIELD(scepter_echo_cast_delay, float);                  // float32 (4)
     FIELD(scepter_echo_appear_distance, float);             // float32 (4)
@@ -24,7 +28,7 @@ struct CDOTA_Modifier_Morphling_Replicate_Echo_Source : CDOTA_Buff {
     FIELD(scepter_echo_damage_falloff_pct, float);          // float32 (4)
     FIELD(scepter_echo_min_model_scale, float);             // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x31B9010, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x31BFF00, 125 total) ---
 };
 
 } // namespace sdk

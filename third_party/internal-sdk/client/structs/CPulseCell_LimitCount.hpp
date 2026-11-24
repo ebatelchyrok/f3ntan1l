@@ -2,7 +2,7 @@
 // Class: CPulseCell_LimitCount (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CPulseCell_BaseRequirement
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_LIMITCOUNT_HPP
 #define ISDK_CPULSECELL_LIMITCOUNT_HPP
@@ -17,7 +17,7 @@ struct CPulseCell_LimitCount : CPulseCell_BaseRequirement {
 
     FIELD(m_nLimitCount, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x52238C8, 14 total) ---
+    // --- Virtual functions (vtable RVA: 0x52248C8, 14 total) ---
 };
 
 } // namespace sdk

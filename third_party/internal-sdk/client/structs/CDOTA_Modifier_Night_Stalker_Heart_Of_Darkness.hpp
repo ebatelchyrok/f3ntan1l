@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Night_Stalker_Heart_Of_Darkness (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NIGHT_STALKER_HEART_OF_DARKNESS_HPP
 #define ISDK_CDOTA_MODIFIER_NIGHT_STALKER_HEART_OF_DARKNESS_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Night_Stalker_Heart_Of_Darkness : CDOTA_Buff {
     FIELD(hp_regen_during_day_pct, float);                  // float32 (4)
     FIELD(affects_mana_regen, float);                       // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x432C2A8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x432D980, 111 total) ---
 };
 
 } // namespace sdk

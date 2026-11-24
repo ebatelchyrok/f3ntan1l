@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_MonkeyKing_Transfiguration_Hidden (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MONKEYKING_TRANSFIGURATION_HIDDEN_HPP
 #define ISDK_CDOTA_MODIFIER_MONKEYKING_TRANSFIGURATION_HIDDEN_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_MonkeyKing_Transfiguration_Hidden : CDOTA_Buff {
     FIELD_BLOB(m_nRingFXIndex, 4);                          // ParticleIndex_t (4)
     FIELD(m_vTargetOrigin, Vec3);                           // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x4486408, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4489428, 111 total) ---
 };
 
 } // namespace sdk

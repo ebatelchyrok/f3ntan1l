@@ -2,7 +2,7 @@
 // Class: CPointPush (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPOINTPUSH_HPP
 #define ISDK_CPOINTPUSH_HPP
@@ -24,7 +24,7 @@ struct CPointPush : CPointEntity {
     FIELD(m_iszFilterName, void*);                          // CUtlSymbolLarge (8)
     FIELD(m_hFilter, CHandle);                              // CHandle< CBaseFilter > (4)
 
-    // --- Virtual functions (vtable RVA: 0x3E68CF0, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E6B8C0, 236 total) ---
 };
 
 } // namespace sdk

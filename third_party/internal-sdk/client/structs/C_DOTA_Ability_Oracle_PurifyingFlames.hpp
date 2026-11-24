@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Oracle_PurifyingFlames (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_ORACLE_PURIFYINGFLAMES_HPP
 #define ISDK_C_DOTA_ABILITY_ORACLE_PURIFYINGFLAMES_HPP
@@ -19,7 +19,7 @@ struct C_DOTA_Ability_Oracle_PurifyingFlames : C_DOTABaseAbility {
     FIELD(m_bTargetIsAlly, bool);                           // bool (1)
     FIELD(m_hRecentTarget, CHandle);                        // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x4533CE8, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x45365B8, 367 total) ---
     VFUNC_RAW(366);                                         // sig: 40 53 48 83 EC 50 48 8B C2 48 8B D9 41 8...
 };
 

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_WitchDoctor_Voodoo_Restoration_Heal (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WITCHDOCTOR_VOODOO_RESTORATION_HEAL_HPP
 #define ISDK_CDOTA_MODIFIER_WITCHDOCTOR_VOODOO_RESTORATION_HEAL_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_WitchDoctor_Voodoo_Restoration_Heal : CDOTA_Buff {
     FIELD(self_only_heal_percentage, int32_t);              // int32 (4)
     FIELD(m_flTotalHealing, float);                         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x33C6FC0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33CB158, 125 total) ---
 };
 
 } // namespace sdk

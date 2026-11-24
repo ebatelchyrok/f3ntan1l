@@ -2,7 +2,7 @@
 // Class: C_DOTAGamerules (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_MultiplayRules
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTAGAMERULES_HPP
 #define ISDK_C_DOTAGAMERULES_HPP
@@ -258,7 +258,7 @@ struct C_DOTAGamerules : C_MultiplayRules {
     FIELD(m_bDidSeeStrategyTime, bool);                     // bool (1)
     FIELD(m_flLastUnfocusedSleepTime, double);              // float64 (8)
 
-    // --- Virtual functions (vtable RVA: 0x4941658, 77 total) ---
+    // --- Virtual functions (vtable RVA: 0x4943350, 77 total) ---
 };
 
 } // namespace sdk

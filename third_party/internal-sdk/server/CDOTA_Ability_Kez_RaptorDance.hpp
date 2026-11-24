@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Kez_RaptorDance (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Ability_Kez_BaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_KEZ_RAPTORDANCE_HPP
 #define ISDK_CDOTA_ABILITY_KEZ_RAPTORDANCE_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Ability_Kez_RaptorDance : CDOTA_Ability_Kez_BaseAbility {
     FIELD(m_NextStrikeTime, float);                         // GameTime_t (4)
     FIELD_BLOB(m_nChannelParticle, 4);                      // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x37AF270, 426 total) ---
+    // --- Virtual functions (vtable RVA: 0x37B2B20, 426 total) ---
 };
 
 } // namespace sdk

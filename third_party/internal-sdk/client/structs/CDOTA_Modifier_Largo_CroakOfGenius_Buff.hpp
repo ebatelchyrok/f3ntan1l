@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Largo_CroakOfGenius_Buff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LARGO_CROAKOFGENIUS_BUFF_HPP
 #define ISDK_CDOTA_MODIFIER_LARGO_CROAKOFGENIUS_BUFF_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Largo_CroakOfGenius_Buff : CDOTA_Buff {
     FIELD(duration_reduction, float);                       // float32 (4)
     FIELD(max_distance, float);                             // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x44ABDA0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x44AEDC0, 111 total) ---
 };
 
 } // namespace sdk

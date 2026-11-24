@@ -2,7 +2,7 @@
 // Class: CBaseCombatCharacter (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseAnimatingOverlay
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBASECOMBATCHARACTER_HPP
 #define ISDK_CBASECOMBATCHARACTER_HPP
@@ -26,7 +26,7 @@ struct CBaseCombatCharacter : CBaseAnimatingOverlay {
     FIELD(m_nNavHullIdx, uint32_t);                         // uint32 (4)
     FIELD_BLOB(m_movementStats, 64);                        // CMovementStatsProperty (64)
 
-    // --- Virtual functions (vtable RVA: 0x3E0DF70, 334 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E10BE0, 334 total) ---
 };
 
 } // namespace sdk

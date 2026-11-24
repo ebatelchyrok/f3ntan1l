@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Grimstroke_InkCreature_Debuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_GRIMSTROKE_INKCREATURE_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_GRIMSTROKE_INKCREATURE_DEBUFF_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Grimstroke_InkCreature_Debuff : CDOTA_Buff {
     FIELD(tick_interval, float);                            // float32 (4)
     FIELD(damage_per_second, int32_t);                      // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43EDB30, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43F0478, 111 total) ---
 };
 
 } // namespace sdk

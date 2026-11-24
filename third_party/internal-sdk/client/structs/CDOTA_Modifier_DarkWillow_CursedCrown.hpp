@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DarkWillow_CursedCrown (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DARKWILLOW_CURSEDCROWN_HPP
 #define ISDK_CDOTA_MODIFIER_DARKWILLOW_CURSEDCROWN_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_DarkWillow_CursedCrown : CDOTA_Buff {
     FIELD(flAccumulatedDamage, float);                      // float32 (4)
     FIELD(bAccumulatedDamageDealt, bool);                   // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x43CABD8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43CD508, 111 total) ---
 };
 
 } // namespace sdk

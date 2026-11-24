@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Lich_Sinister_Gaze (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_LICH_SINISTER_GAZE_HPP
 #define ISDK_CDOTA_ABILITY_LICH_SINISTER_GAZE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Ability_Lich_Sinister_Gaze : CDOTABaseAbility {
     FIELD(m_flLongestGazeDuration, float);                  // float32 (4)
     FIELD_BLOB(m_hAffectedEntities, 24);                    // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x32298B0, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x322D5C0, 424 total) ---
 };
 
 } // namespace sdk

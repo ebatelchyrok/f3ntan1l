@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Meepo_Divided_We_Stand (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MEEPO_DIVIDED_WE_STAND_HPP
 #define ISDK_CDOTA_MODIFIER_MEEPO_DIVIDED_WE_STAND_HPP
@@ -31,7 +31,7 @@ struct CDOTA_Modifier_Meepo_Divided_We_Stand : CDOTA_Buff {
     FIELD(m_flPenaltyIntelligence, float);                  // float32 (4)
     FIELD(m_LastExpTime, float);                            // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3781CC8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3785998, 125 total) ---
 };
 
 } // namespace sdk

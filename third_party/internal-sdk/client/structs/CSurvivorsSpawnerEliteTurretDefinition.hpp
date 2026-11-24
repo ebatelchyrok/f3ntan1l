@@ -2,7 +2,7 @@
 // Class: CSurvivorsSpawnerEliteTurretDefinition (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsSpawnerDefinition
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSSPAWNERELITETURRETDEFINITION_HPP
 #define ISDK_CSURVIVORSSPAWNERELITETURRETDEFINITION_HPP
@@ -18,7 +18,7 @@ struct CSurvivorsSpawnerEliteTurretDefinition : CSurvivorsSpawnerDefinition {
     FIELD_BLOB(m_sInvulnerableParticle, 224);               // CResourceNameTyped< CWeakHandle< InfoForResourceTypeIParticleSystemDefinition > > (224)
     FIELD(m_sInvulnerableSkinName, void*);                  // CUtlString (8)
 
-    // --- Virtual functions (vtable RVA: 0x4FBE2C8, 5 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FBFFA8, 5 total) ---
 };
 
 } // namespace sdk

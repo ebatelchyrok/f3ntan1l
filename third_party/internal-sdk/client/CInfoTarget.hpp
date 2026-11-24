@@ -2,7 +2,7 @@
 // Class: CInfoTarget (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_PointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CINFOTARGET_HPP
 #define ISDK_CINFOTARGET_HPP
@@ -16,7 +16,7 @@ struct CInfoTarget : C_PointEntity {
     SCHEMA_CLASS("client.dll", "CInfoTarget");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DA0750, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DA2750, 229 total) ---
 };
 
 } // namespace sdk

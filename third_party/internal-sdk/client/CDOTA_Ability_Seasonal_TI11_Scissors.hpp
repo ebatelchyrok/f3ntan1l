@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Seasonal_TI11_Scissors (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Ability_Seasonal_TI11_RockPaperScissors_Base
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SEASONAL_TI11_SCISSORS_HPP
 #define ISDK_CDOTA_ABILITY_SEASONAL_TI11_SCISSORS_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Seasonal_TI11_Scissors : CDOTA_Ability_Seasonal_TI11_RockPa
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_Seasonal_TI11_Scissors");
 
 
-    // --- Virtual functions (vtable RVA: 0x4B351C8, 368 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B36E98, 368 total) ---
 };
 
 } // namespace sdk

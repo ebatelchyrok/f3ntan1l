@@ -321,6 +321,7 @@ struct Modifier_AghsfortFirefly : CModifier {
     using CModifier::CModifier;
     static constexpr BuffId kId = BuffId::Modifier_AghsfortFirefly;
     int32_t FireflyActive() const noexcept { return ReadField<int32_t>(schema::FieldId::m_ifirefly_Active); } // m_ifirefly_Active
+    bool Active() const noexcept { return ReadField<bool>(schema::FieldId::m_bActive); } // m_bActive
     float StartTime() const noexcept { return ReadField<float>(schema::FieldId::m_flStartTime); } // m_flStartTime
     WorldPos LastFirePoolLoc() const noexcept { return ReadField<WorldPos>(schema::FieldId::m_vLastFirePoolLoc); } // m_vLastFirePoolLoc
     int32_t FXIndex() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nFXIndex); } // m_nFXIndex
@@ -657,6 +658,7 @@ struct Modifier_ArcWardenSparkWraithThinker : CModifier {
     float SparkDamage() const noexcept { return ReadField<float>(schema::FieldId::m_flSparkDamage); } // m_flSparkDamage
     int32_t ViewerID() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nViewerID); } // m_nViewerID
     int32_t ViewerTeam() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nViewerTeam); } // m_nViewerTeam
+    bool Active() const noexcept { return ReadField<bool>(schema::FieldId::m_bActive); } // m_bActive
 };
 struct Modifier_ArcWardenTempestDoubleDebuff : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_ArcWardenTempestDoubleDebuff; };
 struct Modifier_ArdmNewhero : CModifier {
@@ -744,6 +746,7 @@ struct Modifier_BaneIchorOfNyctasha : CModifier { using CModifier::CModifier; st
 struct Modifier_BaneIchorOfNyctashaDebuff : CModifier {
     using CModifier::CModifier;
     static constexpr BuffId kId = BuffId::Modifier_BaneIchorOfNyctashaDebuff;
+    bool Active() const noexcept { return ReadField<bool>(schema::FieldId::m_bActive); } // m_bActive
     int32_t FXIndex() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nFXIndex); } // m_nFXIndex
 };
 struct Modifier_BaneNightmare : CModifier {
@@ -766,6 +769,7 @@ struct Modifier_BatriderDisplacementBuff : CModifier { using CModifier::CModifie
 struct Modifier_BatriderFirefly : CModifier {
     using CModifier::CModifier;
     static constexpr BuffId kId = BuffId::Modifier_BatriderFirefly;
+    bool Active() const noexcept { return ReadField<bool>(schema::FieldId::m_bActive); } // m_bActive
     int32_t FireflyActive() const noexcept { return ReadField<int32_t>(schema::FieldId::m_ifirefly_Active); } // m_ifirefly_Active
     float NextDamageTick() const noexcept { return ReadField<float>(schema::FieldId::m_fNextDamageTick); } // m_fNextDamageTick
     WorldPos LastFirePoolLoc() const noexcept { return ReadField<WorldPos>(schema::FieldId::m_vLastFirePoolLoc); } // m_vLastFirePoolLoc
@@ -1226,7 +1230,11 @@ struct Modifier_BroodmotherSpidersMilkHeal : CModifier { using CModifier::CModif
 struct Modifier_BroodmotherSpidersMilkHealing : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_BroodmotherSpidersMilkHealing; };
 struct Modifier_BroodmotherSpinWeb : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_BroodmotherSpinWeb; };
 struct Modifier_BroodmotherSpinWebChargeCounter : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_BroodmotherSpinWebChargeCounter; };
-struct Modifier_BroodmotherSpinWebDegen : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_BroodmotherSpinWebDegen; };
+struct Modifier_BroodmotherSpinWebDegen : CModifier {
+    using CModifier::CModifier;
+    static constexpr BuffId kId = BuffId::Modifier_BroodmotherSpinWebDegen;
+    bool Active() const noexcept { return ReadField<bool>(schema::FieldId::m_bActive); } // m_bActive
+};
 struct Modifier_BroodmotherSpinWebInvisibleApplier : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_BroodmotherSpinWebInvisibleApplier; };
 struct Modifier_BroodmotherSpinwebNoTreeWalking : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_BroodmotherSpinwebNoTreeWalking; };
 struct Modifier_BroodmotherSpinWebThinker : CModifier {
@@ -1418,6 +1426,7 @@ struct Modifier_ChenPenitenceSelfAttackRange : CModifier {
     using CModifier::CModifier;
     static constexpr BuffId kId = BuffId::Modifier_ChenPenitenceSelfAttackRange;
     Handle Target() const noexcept { return ReadField<Handle>(schema::FieldId::m_hTarget); } // m_hTarget
+    bool Active() const noexcept { return ReadField<bool>(schema::FieldId::m_bActive); } // m_bActive
 };
 struct Modifier_ChenTestOfFaithTeleport : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_ChenTestOfFaithTeleport; };
 struct Modifier_ChenZealot : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_ChenZealot; };
@@ -1601,7 +1610,11 @@ struct Modifier_CrystalMaidenIceRinkMovement : CModifier {
     int32_t FXIndex() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nFXIndex); } // m_nFXIndex
 };
 struct Modifier_CrystalMaidenIcerinkMovementRicochet : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_CrystalMaidenIcerinkMovementRicochet; };
-struct Modifier_CrystalMaidenIceRinkThinker : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_CrystalMaidenIceRinkThinker; };
+struct Modifier_CrystalMaidenIceRinkThinker : CModifier {
+    using CModifier::CModifier;
+    static constexpr BuffId kId = BuffId::Modifier_CrystalMaidenIceRinkThinker;
+    bool Active() const noexcept { return ReadField<bool>(schema::FieldId::m_bActive); } // m_bActive
+};
 struct Modifier_CrystalMaidenLetItGoBonus : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_CrystalMaidenLetItGoBonus; };
 struct Modifier_CrystalMaidenLetItGoSlow : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_CrystalMaidenLetItGoSlow; };
 struct Modifier_CrystalMaidenLetItGoThinker : CModifier {
@@ -1704,7 +1717,11 @@ struct Modifier_DarkWillowBrambleMazeCreationThinker : CModifier {
     static constexpr BuffId kId = BuffId::Modifier_DarkWillowBrambleMazeCreationThinker;
     int32_t BramblesIndex() const noexcept { return ReadField<int32_t>(schema::FieldId::m_iBramblesIndex); } // m_iBramblesIndex
 };
-struct Modifier_DarkWillowBrambleMazeThinker : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_DarkWillowBrambleMazeThinker; };
+struct Modifier_DarkWillowBrambleMazeThinker : CModifier {
+    using CModifier::CModifier;
+    static constexpr BuffId kId = BuffId::Modifier_DarkWillowBrambleMazeThinker;
+    bool Active() const noexcept { return ReadField<bool>(schema::FieldId::m_bActive); } // m_bActive
+};
 struct Modifier_DarkWillowCreatureInvulnerable : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_DarkWillowCreatureInvulnerable; };
 struct Modifier_DarkWillowCursedCrown : CModifier {
     using CModifier::CModifier;
@@ -2028,6 +2045,7 @@ struct Modifier_DisruptorKineticField : CModifier {
 struct Modifier_DisruptorKineticFieldThinker : CModifier {
     using CModifier::CModifier;
     static constexpr BuffId kId = BuffId::Modifier_DisruptorKineticFieldThinker;
+    bool Active() const noexcept { return ReadField<bool>(schema::FieldId::m_bActive); } // m_bActive
     int32_t FXIndex() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nFXIndex); } // m_nFXIndex
 };
 struct Modifier_DisruptorKineticFieldTouchSlow : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_DisruptorKineticFieldTouchSlow; };
@@ -2633,7 +2651,11 @@ struct Modifier_FountainPassive : CModifier { using CModifier::CModifier; static
 struct Modifier_FountainTruesightAura : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_FountainTruesightAura; };
 struct Modifier_FragilePips : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_FragilePips; };
 struct Modifier_FrogmenArmOfTheDeepStun : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_FrogmenArmOfTheDeepStun; };
-struct Modifier_FrogmenRiverbornAura : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_FrogmenRiverbornAura; };
+struct Modifier_FrogmenRiverbornAura : CModifier {
+    using CModifier::CModifier;
+    static constexpr BuffId kId = BuffId::Modifier_FrogmenRiverbornAura;
+    bool Active() const noexcept { return ReadField<bool>(schema::FieldId::m_bActive); } // m_bActive
+};
 struct Modifier_FrogmenRiverbornAuraBonus : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_FrogmenRiverbornAuraBonus; };
 struct Modifier_FrogmenWaterBubble : CModifier {
     using CModifier::CModifier;
@@ -4337,6 +4359,7 @@ struct Modifier_KeeperOfTheLightWillOWispAura : CModifier {
     static constexpr BuffId kId = BuffId::Modifier_KeeperOfTheLightWillOWispAura;
     int32_t AttackCount() const noexcept { return ReadField<int32_t>(schema::FieldId::m_iAttackCount); } // m_iAttackCount
     float NextTimeOn() const noexcept { return ReadField<float>(schema::FieldId::m_flNextTimeOn); } // m_flNextTimeOn
+    bool Active() const noexcept { return ReadField<bool>(schema::FieldId::m_bActive); } // m_bActive
     float NextTime() const noexcept { return ReadField<float>(schema::FieldId::m_flNextTime); } // m_flNextTime
     float CorrectionTime() const noexcept { return ReadField<float>(schema::FieldId::m_flCorrectionTime); } // m_flCorrectionTime
     int32_t FXIndex() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nFXIndex); } // m_nFXIndex
@@ -4862,7 +4885,11 @@ struct Modifier_LifeStealerOpenWoundsAttackSpeedBonus : CModifier { using CModif
 struct Modifier_LifeStealerRage : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_LifeStealerRage; };
 struct Modifier_LifeStealerUnfettered : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_LifeStealerUnfettered; };
 struct Modifier_LifeStealerUnfetteredFury : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_LifeStealerUnfetteredFury; };
-struct Modifier_LightCollector : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_LightCollector; };
+struct Modifier_LightCollector : CModifier {
+    using CModifier::CModifier;
+    static constexpr BuffId kId = BuffId::Modifier_LightCollector;
+    bool Active() const noexcept { return ReadField<bool>(schema::FieldId::m_bActive); } // m_bActive
+};
 struct Modifier_LightCollectorBlind : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_LightCollectorBlind; };
 struct Modifier_LinaCombustion : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_LinaCombustion; };
 struct Modifier_LinaCritDebuff : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_LinaCritDebuff; };
@@ -5186,6 +5213,7 @@ struct Modifier_MarciGuardianBuff : CModifier {
     static constexpr BuffId kId = BuffId::Modifier_MarciGuardianBuff;
     float LifestealPct() const noexcept { return ReadField<float>(schema::FieldId::m_fLifestealPct); } // m_fLifestealPct
     float DamageAbsorbed() const noexcept { return ReadField<float>(schema::FieldId::m_fDamageAbsorbed); } // m_fDamageAbsorbed
+    bool Active() const noexcept { return ReadField<bool>(schema::FieldId::m_bActive); } // m_bActive
     int32_t FxIndex() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nFxIndex); } // m_nFxIndex
     Handle Partner() const noexcept { return ReadField<Handle>(schema::FieldId::m_hPartner); } // m_hPartner
 };
@@ -5733,6 +5761,7 @@ struct Modifier_MonsterHunterEvent : CModifier { using CModifier::CModifier; sta
 struct Modifier_MorphlingAccumulation : CModifier {
     using CModifier::CModifier;
     static constexpr BuffId kId = BuffId::Modifier_MorphlingAccumulation;
+    bool Active() const noexcept { return ReadField<bool>(schema::FieldId::m_bActive); } // m_bActive
     float StrengthGain() const noexcept { return ReadField<float>(schema::FieldId::m_flStrengthGain); } // m_flStrengthGain
     float AgilityGain() const noexcept { return ReadField<float>(schema::FieldId::m_flAgilityGain); } // m_flAgilityGain
     float IntellectGain() const noexcept { return ReadField<float>(schema::FieldId::m_flIntellectGain); } // m_flIntellectGain
@@ -5791,8 +5820,15 @@ struct Modifier_MorphlingReplicateEcho : CModifier {
     float ExpireTime() const noexcept { return ReadField<float>(schema::FieldId::m_flExpireTime); } // m_flExpireTime
     Handle ChannelAbility() const noexcept { return ReadField<Handle>(schema::FieldId::m_hChannelAbility); } // m_hChannelAbility
     float LastChannelThinkTime() const noexcept { return ReadField<float>(schema::FieldId::m_flLastChannelThinkTime); } // m_flLastChannelThinkTime
+    Handle DebuffTarget() const noexcept { return ReadField<Handle>(schema::FieldId::m_hDebuffTarget); } // m_hDebuffTarget
 };
-struct Modifier_MorphlingReplicateEchoSource : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_MorphlingReplicateEchoSource; };
+struct Modifier_MorphlingReplicateEchoSource : CModifier {
+    using CModifier::CModifier;
+    static constexpr BuffId kId = BuffId::Modifier_MorphlingReplicateEchoSource;
+    Handle PendingSnowball() const noexcept { return ReadField<Handle>(schema::FieldId::m_hPendingSnowball); } // m_hPendingSnowball
+    Handle PendingSnowballTarget() const noexcept { return ReadField<Handle>(schema::FieldId::m_hPendingSnowballTarget); } // m_hPendingSnowballTarget
+    float PendingSnowballWindupEnd() const noexcept { return ReadField<float>(schema::FieldId::m_flPendingSnowballWindupEnd); } // m_flPendingSnowballWindupEnd
+};
 struct Modifier_MorphlingReplicateIllusion : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_MorphlingReplicateIllusion; };
 struct Modifier_MorphlingReplicateManager : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_MorphlingReplicateManager; };
 struct Modifier_MorphlingReplicateMorphedIllusionsEffect : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_MorphlingReplicateMorphedIllusionsEffect; };
@@ -6374,6 +6410,7 @@ struct Modifier_OmniknightDegenAura : CModifier { using CModifier::CModifier; st
 struct Modifier_OmniknightDegenAuraEffect : CModifier {
     using CModifier::CModifier;
     static constexpr BuffId kId = BuffId::Modifier_OmniknightDegenAuraEffect;
+    bool Active() const noexcept { return ReadField<bool>(schema::FieldId::m_bActive); } // m_bActive
     float LastActiveTime() const noexcept { return ReadField<float>(schema::FieldId::m_flLastActiveTime); } // m_flLastActiveTime
 };
 struct Modifier_OmniknightGuardianAngel : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_OmniknightGuardianAngel; };
@@ -7619,6 +7656,7 @@ struct Modifier_SetScaleset : CModifier {
     using CModifier::CModifier;
     static constexpr BuffId kId = BuffId::Modifier_SetScaleset;
     uintptr_t Scaleset() const noexcept { return ReadField<uintptr_t>(schema::FieldId::m_Scaleset); } // m_Scaleset
+    bool Active() const noexcept { return ReadField<bool>(schema::FieldId::m_bActive); } // m_bActive
 };
 struct Modifier_ShadowAmuletFade : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_ShadowAmuletFade; };
 struct Modifier_ShadowDemonDemonicPurgeChargeCounter : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_ShadowDemonDemonicPurgeChargeCounter; };
@@ -8036,7 +8074,6 @@ struct Modifier_SniperConcussiveGrenadeSlow : CModifier { using CModifier::CModi
 struct Modifier_SniperHeadshot : CModifier {
     using CModifier::CModifier;
     static constexpr BuffId kId = BuffId::Modifier_SniperHeadshot;
-    bool LastRollSuccess() const noexcept { return ReadField<bool>(schema::FieldId::m_bLastRollSuccess); } // m_bLastRollSuccess
     uint16_t LastRolledRecord() const noexcept { return ReadField<uint16_t>(schema::FieldId::m_iLastRolledRecord); } // m_iLastRolledRecord
 };
 struct Modifier_SniperHeadshotKnockback : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_SniperHeadshotKnockback; };
@@ -9666,6 +9703,7 @@ struct Modifier_XpFountain : CModifier { using CModifier::CModifier; static cons
 struct Modifier_XpFountainAura : CModifier {
     using CModifier::CModifier;
     static constexpr BuffId kId = BuffId::Modifier_XpFountainAura;
+    bool Active() const noexcept { return ReadField<bool>(schema::FieldId::m_bActive); } // m_bActive
     bool IsGranting() const noexcept { return ReadField<bool>(schema::FieldId::m_bIsGranting); } // m_bIsGranting
     bool Initialized() const noexcept { return ReadField<bool>(schema::FieldId::m_bInitialized); } // m_bInitialized
     bool SetFoW() const noexcept { return ReadField<bool>(schema::FieldId::m_bSetFoW); } // m_bSetFoW

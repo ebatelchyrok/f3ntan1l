@@ -2,7 +2,7 @@
 // Class: CNmMaterialAttributeEvent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmEvent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMMATERIALATTRIBUTEEVENT_HPP
 #define ISDK_CNMMATERIALATTRIBUTEEVENT_HPP
@@ -22,7 +22,7 @@ struct CNmMaterialAttributeEvent {
     FIELD_BLOB(m_z, 64);                                    // CPiecewiseCurve (64)
     FIELD_BLOB(m_w, 64);                                    // CPiecewiseCurve (64)
 
-    // --- Virtual functions (vtable RVA: 0x50F16F8, 9 total) ---
+    // --- Virtual functions (vtable RVA: 0x50F33E8, 9 total) ---
 };
 
 } // namespace sdk

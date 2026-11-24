@@ -2,7 +2,7 @@
 // Class: CPhysForce (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPHYSFORCE_HPP
 #define ISDK_CPHYSFORCE_HPP
@@ -24,7 +24,7 @@ struct CPhysForce : CPointEntity {
     FIELD(m_wasRestored, bool);                             // bool (1)
     FIELD_BLOB(m_integrator, 64);                           // CConstantForceController (64)
 
-    // --- Virtual functions (vtable RVA: 0x3E55AC0, 238 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E58690, 238 total) ---
 };
 
 } // namespace sdk

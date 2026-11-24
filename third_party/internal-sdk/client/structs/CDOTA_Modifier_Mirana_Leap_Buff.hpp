@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Mirana_Leap_Buff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MIRANA_LEAP_BUFF_HPP
 #define ISDK_CDOTA_MODIFIER_MIRANA_LEAP_BUFF_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Mirana_Leap_Buff : CDOTA_Buff {
     FIELD(leap_speedbonus_as, int32_t);                     // int32 (4)
     FIELD(quiver_restore, int32_t);                         // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FC8F80, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FCC310, 111 total) ---
 };
 
 } // namespace sdk

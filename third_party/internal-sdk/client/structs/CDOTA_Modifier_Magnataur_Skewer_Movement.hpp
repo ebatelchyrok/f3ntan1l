@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Magnataur_Skewer_Movement (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MAGNATAUR_SKEWER_MOVEMENT_HPP
 #define ISDK_CDOTA_MODIFIER_MAGNATAUR_SKEWER_MOVEMENT_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Magnataur_Skewer_Movement : CDOTA_Buff {
     FIELD(m_nProjectileID, int32_t);                        // int32 (4)
     FIELD(m_vEndPoint, Vec3);                               // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x4476EE8, 113 total) ---
+    // --- Virtual functions (vtable RVA: 0x4479F08, 113 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Frogmen_WaterBubble_Large (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Ability_Frogmen_WaterBubble_Base
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_FROGMEN_WATERBUBBLE_LARGE_HPP
 #define ISDK_CDOTA_ABILITY_FROGMEN_WATERBUBBLE_LARGE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Frogmen_WaterBubble_Large : CDOTA_Ability_Frogmen_WaterBubb
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_Frogmen_WaterBubble_Large");
 
 
-    // --- Virtual functions (vtable RVA: 0x4A046A8, 369 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A06388, 369 total) ---
     VFUNC_RAW(366);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

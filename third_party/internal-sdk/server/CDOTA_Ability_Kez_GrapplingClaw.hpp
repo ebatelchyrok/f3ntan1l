@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Kez_GrapplingClaw (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Ability_Kez_BaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_KEZ_GRAPPLINGCLAW_HPP
 #define ISDK_CDOTA_ABILITY_KEZ_GRAPPLINGCLAW_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Ability_Kez_GrapplingClaw : CDOTA_Ability_Kez_BaseAbility {
 
     FIELD(m_hTarget, CHandle);                              // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x37AE1A0, 426 total) ---
+    // --- Virtual functions (vtable RVA: 0x37B1A50, 426 total) ---
     VFUNC_RAW(425);                                         // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 83 E...
 };
 

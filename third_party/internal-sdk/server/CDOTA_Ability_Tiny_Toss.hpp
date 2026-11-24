@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Tiny_Toss (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_TINY_TOSS_HPP
 #define ISDK_CDOTA_ABILITY_TINY_TOSS_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Tiny_Toss : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Tiny_Toss");
 
 
-    // --- Virtual functions (vtable RVA: 0x32E4820, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x32E8840, 424 total) ---
 };
 
 } // namespace sdk

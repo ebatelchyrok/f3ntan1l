@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Pipe_Barrier (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_PIPE_BARRIER_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_PIPE_BARRIER_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Item_Pipe_Barrier : CDOTA_Buff {
     FIELD(barrier_block, int32_t);                          // int32 (4)
     FIELD(barrier_block_creep, int32_t);                    // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x472CCA0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x472F5B8, 111 total) ---
 };
 
 } // namespace sdk

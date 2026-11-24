@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Clinkz_Strafe_Debuff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CLINKZ_STRAFE_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_CLINKZ_STRAFE_DEBUFF_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Clinkz_Strafe_Debuff : CDOTA_Buff {
     FIELD(blind_pct, int32_t);                              // int32 (4)
     FIELD_BLOB(m_hAppliers, 24);                            // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x34A88E0, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x34AE5E0, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B 01 4...
 };
 

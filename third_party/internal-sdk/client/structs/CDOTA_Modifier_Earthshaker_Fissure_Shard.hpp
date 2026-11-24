@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Earthshaker_Fissure_Shard (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_EARTHSHAKER_FISSURE_SHARD_HPP
 #define ISDK_CDOTA_MODIFIER_EARTHSHAKER_FISSURE_SHARD_HPP
@@ -25,7 +25,7 @@ struct CDOTA_Modifier_Earthshaker_Fissure_Shard : CDOTA_Buff {
     FIELD(m_vMoveDir, Vec3);                                // Vector (12)
     FIELD(m_flTotalDistanceMoved, float);                   // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F94170, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F97190, 111 total) ---
 };
 
 } // namespace sdk

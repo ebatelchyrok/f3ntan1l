@@ -2,7 +2,7 @@
 // Class: CSosGroupActionLimitSchema (runtime-resolved offsets)
 // Module: soundsystem.dll
 // Parent: CSosGroupActionSchema
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSOSGROUPACTIONLIMITSCHEMA_HPP
 #define ISDK_CSOSGROUPACTIONLIMITSCHEMA_HPP
@@ -25,7 +25,7 @@ struct CSosGroupActionLimitSchema : CSosGroupActionSchema {
     VFUNC_RAW(1);                                           // sig: E9 ? ? ? ? CC CC CC CC CC CC CC CC CC CC...
     VFUNC_RAW(2);                                           // sig: E9 ? ? ? ? CC CC CC CC CC CC CC CC CC CC...
     VFUNC_RAW(4);                                           // sig: 40 53 48 83 EC 20 48 8B D9 F6 C2 01 74 1...
-    VFUNC_RAW(5);                                           // sig: 4C 89 44 24 18 53 48 83 EC 70 8B 51 08 4... reads: 0x8, 0xC, 0x10...
+    VFUNC_RAW(5);                                           // sig: 4C 89 44 24 18 53 48 83 EC 70 8B 51 08 4...
 };
 
 } // namespace sdk

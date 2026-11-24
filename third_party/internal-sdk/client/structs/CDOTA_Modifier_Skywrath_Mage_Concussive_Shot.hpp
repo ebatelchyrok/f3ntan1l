@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Skywrath_Mage_Concussive_Shot (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SKYWRATH_MAGE_CONCUSSIVE_SHOT_HPP
 #define ISDK_CDOTA_MODIFIER_SKYWRATH_MAGE_CONCUSSIVE_SHOT_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Skywrath_Mage_Concussive_Shot : CDOTA_Buff {
 
     FIELD(movement_speed_pct, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4578D20, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x457B600, 111 total) ---
 };
 
 } // namespace sdk

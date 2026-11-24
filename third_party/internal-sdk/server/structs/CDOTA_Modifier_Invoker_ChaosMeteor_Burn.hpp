@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Invoker_ChaosMeteor_Burn (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_INVOKER_CHAOSMETEOR_BURN_HPP
 #define ISDK_CDOTA_MODIFIER_INVOKER_CHAOSMETEOR_BURN_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Invoker_ChaosMeteor_Burn : CDOTA_Buff {
     FIELD(spell_lifesteal, float);                          // float32 (4)
     FIELD(m_flDamagePerSecond, float);                      // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x34B6028, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34BD4B0, 125 total) ---
 };
 
 } // namespace sdk

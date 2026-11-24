@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Nian_WhirlpoolThinker (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NIAN_WHIRLPOOLTHINKER_HPP
 #define ISDK_CDOTA_MODIFIER_NIAN_WHIRLPOOLTHINKER_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Nian_WhirlpoolThinker : CDOTA_Buff {
 
     FIELD(pull_radius, int32_t);                            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x33B6328, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33BB378, 125 total) ---
 };
 
 } // namespace sdk

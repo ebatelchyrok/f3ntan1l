@@ -2,7 +2,7 @@
 // Class: CNmTargetWarpEvent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmEvent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMTARGETWARPEVENT_HPP
 #define ISDK_CNMTARGETWARPEVENT_HPP
@@ -17,7 +17,7 @@ struct CNmTargetWarpEvent {
     FIELD(m_rule, uint8_t);                                 // NmTargetWarpRule_t (1)
     FIELD(m_algorithm, uint8_t);                            // NmTargetWarpAlgorithm_t (1)
 
-    // --- Virtual functions (vtable RVA: 0x50E9A50, 9 total) ---
+    // --- Virtual functions (vtable RVA: 0x50EB740, 9 total) ---
 };
 
 } // namespace sdk

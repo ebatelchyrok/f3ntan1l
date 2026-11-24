@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Brewmaster_ThunderClap (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BREWMASTER_THUNDERCLAP_HPP
 #define ISDK_CDOTA_MODIFIER_BREWMASTER_THUNDERCLAP_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Brewmaster_ThunderClap : CDOTA_Buff {
     FIELD(movement_slow, int32_t);                          // int32 (4)
     FIELD(attack_speed_slow, int32_t);                      // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4248590, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x424B930, 111 total) ---
 };
 
 } // namespace sdk

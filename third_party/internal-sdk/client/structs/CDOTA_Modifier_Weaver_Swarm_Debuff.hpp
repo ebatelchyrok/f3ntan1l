@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Weaver_Swarm_Debuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WEAVER_SWARM_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_WEAVER_SWARM_DEBUFF_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Weaver_Swarm_Debuff : CDOTA_Buff {
     FIELD(m_flCurrentArmorReduction, float);                // float32 (4)
     FIELD(m_hSwarmBug, CHandle);                            // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x432F220, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4330470, 111 total) ---
 };
 
 } // namespace sdk

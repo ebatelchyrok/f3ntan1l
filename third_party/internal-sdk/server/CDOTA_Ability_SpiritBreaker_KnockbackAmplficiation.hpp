@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_SpiritBreaker_KnockbackAmplficiation (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SPIRITBREAKER_KNOCKBACKAMPLFICIATION_HPP
 #define ISDK_CDOTA_ABILITY_SPIRITBREAKER_KNOCKBACKAMPLFICIATION_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_SpiritBreaker_KnockbackAmplficiation : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_SpiritBreaker_KnockbackAmplficiation");
 
 
-    // --- Virtual functions (vtable RVA: 0x3653100, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3656990, 424 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Beastmaster_Hawk_Perch_Perching (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BEASTMASTER_HAWK_PERCH_PERCHING_HPP
 #define ISDK_CDOTA_MODIFIER_BEASTMASTER_HAWK_PERCH_PERCHING_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Beastmaster_Hawk_Perch_Perching : CDOTA_Buff {
     FIELD(perching_tree_height, int32_t);                   // int32 (4)
     FIELD(m_hTree, CHandle);                                // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x40E2FF0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x40E6AC0, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DarkWillow_Debuff_Fear (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Fear
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DARKWILLOW_DEBUFF_FEAR_HPP
 #define ISDK_CDOTA_MODIFIER_DARKWILLOW_DEBUFF_FEAR_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_DarkWillow_Debuff_Fear : CDOTA_Modifier_Fear {
 
     FIELD(m_bDidGiveOrder, bool);                           // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x43EA418, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43ECD60, 111 total) ---
 };
 
 } // namespace sdk

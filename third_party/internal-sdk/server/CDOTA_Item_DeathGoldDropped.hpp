@@ -2,7 +2,7 @@
 // Class: CDOTA_Item_DeathGoldDropped (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseAnimatingActivity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ITEM_DEATHGOLDDROPPED_HPP
 #define ISDK_CDOTA_ITEM_DEATHGOLDDROPPED_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Item_DeathGoldDropped : CBaseAnimatingActivity {
     SCHEMA_CLASS("server.dll", "CDOTA_Item_DeathGoldDropped");
 
 
-    // --- Virtual functions (vtable RVA: 0x3D19480, 302 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D1C030, 302 total) ---
 };
 
 } // namespace sdk

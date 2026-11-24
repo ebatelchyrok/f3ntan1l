@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_CrystalMaiden_Let_It_Go_Thinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CRYSTALMAIDEN_LET_IT_GO_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_CRYSTALMAIDEN_LET_IT_GO_THINKER_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_CrystalMaiden_Let_It_Go_Thinker : CDOTA_Buff {
     FIELD(m_vPathStart, Vec3);                              // VectorWS (12)
     FIELD(m_vPathEnd, Vec3);                                // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x3FB4268, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FB7278, 111 total) ---
 };
 
 } // namespace sdk

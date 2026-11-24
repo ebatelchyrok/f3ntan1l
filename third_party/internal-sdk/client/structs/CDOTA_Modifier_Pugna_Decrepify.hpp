@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Pugna_Decrepify (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PUGNA_DECREPIFY_HPP
 #define ISDK_CDOTA_MODIFIER_PUGNA_DECREPIFY_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Pugna_Decrepify : CDOTA_Buff {
     FIELD(bonus_movement_speed, int32_t);                   // int32 (4)
     FIELD(bonus_movement_speed_allies, int32_t);            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x40DF7C8, 117 total) ---
+    // --- Virtual functions (vtable RVA: 0x40E3290, 117 total) ---
     VFUNC_RAW(111);                                         // sig: 40 53 48 83 EC 30 48 8B 05 ? ? ? ? 48 8B...
     VFUNC_RAW(112);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B DA 4...
     VFUNC_RAW(113);                                         // sig: 48 89 6C 24 10 48 89 74 24 18 57 48 83 E...

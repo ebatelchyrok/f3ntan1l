@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_DustofAppearance (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_DUSTOFAPPEARANCE_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_DUSTOFAPPEARANCE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Item_DustofAppearance : CDOTA_Buff {
     FIELD(movespeed, int32_t);                              // int32 (4)
     FIELD(m_bCastOnInvisibleHero, bool);                    // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x39BAE90, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x39BE5F0, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B DA 4...
 };
 

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Dawnbreaker_Converge (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DAWNBREAKER_CONVERGE_HPP
 #define ISDK_CDOTA_MODIFIER_DAWNBREAKER_CONVERGE_HPP
@@ -19,8 +19,8 @@ struct CDOTA_Modifier_Dawnbreaker_Converge : CDOTA_Buff {
     FIELD(burn_damage, int32_t);                            // int32 (4)
     FIELD(burn_interval, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43D1138, 112 total) ---
-    VFUNC(111, int32_t, GetValue);                          // source: member_infer
+    // --- Virtual functions (vtable RVA: 0x43D3A38, 112 total) ---
+    VFUNC_RAW(111);                                         // sig: 48 89 5C 24 08 48 89 6C 24 10 48 89 74 2...
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CTimeline (runtime-resolved offsets)
 // Module: client.dll
 // Parent: IntervalTimer
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CTIMELINE_HPP
 #define ISDK_CTIMELINE_HPP
@@ -23,7 +23,7 @@ struct CTimeline : IntervalTimer {
     FIELD(m_nCompressionType, int32_t);                     // TimelineCompression_t (4)
     FIELD(m_bStopped, bool);                                // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3DE93C8, 8 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DEB3D8, 8 total) ---
 };
 
 } // namespace sdk

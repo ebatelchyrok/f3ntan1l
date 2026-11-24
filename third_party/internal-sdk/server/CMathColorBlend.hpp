@@ -2,7 +2,7 @@
 // Class: CMathColorBlend (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CLogicalEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CMATHCOLORBLEND_HPP
 #define ISDK_CMATHCOLORBLEND_HPP
@@ -22,7 +22,7 @@ struct CMathColorBlend : CLogicalEntity {
     FIELD(m_OutColor2, Color);                              // Color (4)
     FIELD_BLOB(m_OutValue, 32);                             // CEntityOutputTemplate< Color > (32)
 
-    // --- Virtual functions (vtable RVA: 0x3E48BF0, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E4B7C0, 236 total) ---
 };
 
 } // namespace sdk

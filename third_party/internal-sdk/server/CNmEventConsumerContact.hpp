@@ -2,7 +2,7 @@
 // Class: CNmEventConsumerContact (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CNmEventConsumer
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMEVENTCONSUMERCONTACT_HPP
 #define ISDK_CNMEVENTCONSUMERCONTACT_HPP
@@ -16,7 +16,7 @@ struct CNmEventConsumerContact : CNmEventConsumer {
     SCHEMA_CLASS("server.dll", "CNmEventConsumerContact");
 
 
-    // --- Virtual functions (vtable RVA: 0x304C038, 12 total) ---
+    // --- Virtual functions (vtable RVA: 0x304F038, 12 total) ---
 };
 
 } // namespace sdk

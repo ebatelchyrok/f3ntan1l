@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Primal_Beast_Innate_Status_Resistance_Per_Time (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_PRIMAL_BEAST_INNATE_STATUS_RESISTANCE_PER_TIME_HPP
 #define ISDK_CDOTA_ABILITY_PRIMAL_BEAST_INNATE_STATUS_RESISTANCE_PER_TIME_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Primal_Beast_Innate_Status_Resistance_Per_Time : CDOTABaseA
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Primal_Beast_Innate_Status_Resistance_Per_Time");
 
 
-    // --- Virtual functions (vtable RVA: 0x38A9E80, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x38AD5F0, 424 total) ---
 };
 
 } // namespace sdk

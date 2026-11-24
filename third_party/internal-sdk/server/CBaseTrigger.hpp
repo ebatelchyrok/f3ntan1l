@@ -2,7 +2,7 @@
 // Class: CBaseTrigger (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseToggle
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBASETRIGGER_HPP
 #define ISDK_CBASETRIGGER_HPP
@@ -30,7 +30,7 @@ struct CBaseTrigger : CBaseToggle {
     FIELD(m_hFilter, CHandle);                              // CHandle< CBaseFilter > (4)
     FIELD(m_bUseAsyncQueries, bool);                        // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x2FD7E50, 289 total) ---
+    // --- Virtual functions (vtable RVA: 0x2FDAE50, 289 total) ---
 };
 
 } // namespace sdk

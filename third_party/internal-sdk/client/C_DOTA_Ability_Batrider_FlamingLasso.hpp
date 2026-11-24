@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Batrider_FlamingLasso (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_BATRIDER_FLAMINGLASSO_HPP
 #define ISDK_C_DOTA_ABILITY_BATRIDER_FLAMINGLASSO_HPP
@@ -16,8 +16,8 @@ struct C_DOTA_Ability_Batrider_FlamingLasso : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Batrider_FlamingLasso");
 
 
-    // --- Virtual functions (vtable RVA: 0x425D910, 368 total) ---
-    VFUNC_RAW(367);                                         // sig: 48 83 EC 48 F3 0F 10 05 0C AB C2 02 48 8...
+    // --- Virtual functions (vtable RVA: 0x4260580, 368 total) ---
+    VFUNC_RAW(367);                                         // sig: 48 83 EC 48 F3 0F 10 05 4C AF C2 02 48 8...
 };
 
 } // namespace sdk

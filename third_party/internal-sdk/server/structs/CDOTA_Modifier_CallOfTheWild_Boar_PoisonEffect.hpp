@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_CallOfTheWild_Boar_PoisonEffect (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CALLOFTHEWILD_BOAR_POISONEFFECT_HPP
 #define ISDK_CDOTA_MODIFIER_CALLOFTHEWILD_BOAR_POISONEFFECT_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_CallOfTheWild_Boar_PoisonEffect : CDOTA_Buff {
     FIELD(attack_speed, int32_t);                           // int32 (4)
     FIELD(movement_speed, int32_t);                         // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3317880, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x331E918, 125 total) ---
 };
 
 } // namespace sdk

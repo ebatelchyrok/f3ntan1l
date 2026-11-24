@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Nevermore_Shadowraze2 (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Ability_Nevermore_Shadowraze
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_NEVERMORE_SHADOWRAZE2_HPP
 #define ISDK_C_DOTA_ABILITY_NEVERMORE_SHADOWRAZE2_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Nevermore_Shadowraze2 : C_DOTA_Ability_Nevermore_Shadowraz
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Nevermore_Shadowraze2");
 
 
-    // --- Virtual functions (vtable RVA: 0x403ABE0, 369 total) ---
+    // --- Virtual functions (vtable RVA: 0x403D860, 369 total) ---
     VFUNC_RAW(368);                                         // sig: 40 53 48 83 EC 40 48 8B C2 48 8B D9 41 8...
 };
 

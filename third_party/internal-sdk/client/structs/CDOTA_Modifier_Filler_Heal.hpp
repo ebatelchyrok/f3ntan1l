@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Filler_Heal (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_FILLER_HEAL_HPP
 #define ISDK_CDOTA_MODIFIER_FILLER_HEAL_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_Filler_Heal : CDOTA_Buff {
     FIELD(tota_hp_per_second, int32_t);                     // int32 (4)
     FIELD(tota_mp_per_second, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4915918, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x49185F8, 111 total) ---
 };
 
 } // namespace sdk

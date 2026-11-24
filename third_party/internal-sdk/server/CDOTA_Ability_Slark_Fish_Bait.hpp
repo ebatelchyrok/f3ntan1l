@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Slark_Fish_Bait (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SLARK_FISH_BAIT_HPP
 #define ISDK_CDOTA_ABILITY_SLARK_FISH_BAIT_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Slark_Fish_Bait : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Slark_Fish_Bait");
 
 
-    // --- Virtual functions (vtable RVA: 0x38E20F0, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x38E5860, 424 total) ---
 };
 
 } // namespace sdk

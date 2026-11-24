@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Abaddon_AphoticShield (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ABADDON_APHOTICSHIELD_HPP
 #define ISDK_CDOTA_MODIFIER_ABADDON_APHOTICSHIELD_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Abaddon_AphoticShield : CDOTA_Buff {
     FIELD(absorb_damage_aoe, float);                        // float32 (4)
     FIELD(m_flLastTickTime, float);                         // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x43E2220, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43E4B20, 111 total) ---
 };
 
 } // namespace sdk

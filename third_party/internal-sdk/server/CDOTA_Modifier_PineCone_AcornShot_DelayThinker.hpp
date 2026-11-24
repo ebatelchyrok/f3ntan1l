@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_PineCone_AcornShot_DelayThinker (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PINECONE_ACORNSHOT_DELAYTHINKER_HPP
 #define ISDK_CDOTA_MODIFIER_PINECONE_ACORNSHOT_DELAYTHINKER_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_PineCone_AcornShot_DelayThinker : CDOTA_Buff {
     FIELD(m_hTarget, CHandle);                              // CHandle< CBaseEntity > (4)
     FIELD(m_nSourceProjectileHandle, int32_t);              // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3E9C7D0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E9F7E8, 125 total) ---
 };
 
 } // namespace sdk

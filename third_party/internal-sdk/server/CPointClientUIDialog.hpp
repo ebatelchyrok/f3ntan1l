@@ -2,7 +2,7 @@
 // Class: CPointClientUIDialog (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseClientUIEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPOINTCLIENTUIDIALOG_HPP
 #define ISDK_CPOINTCLIENTUIDIALOG_HPP
@@ -19,7 +19,7 @@ struct CPointClientUIDialog : CBaseClientUIEntity {
     FIELD(m_hActivator, CHandle);                           // CHandle< CBaseEntity > (4)
     FIELD(m_bStartEnabled, bool);                           // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x2FCE830, 284 total) ---
+    // --- Virtual functions (vtable RVA: 0x2FD1830, 284 total) ---
 };
 
 } // namespace sdk

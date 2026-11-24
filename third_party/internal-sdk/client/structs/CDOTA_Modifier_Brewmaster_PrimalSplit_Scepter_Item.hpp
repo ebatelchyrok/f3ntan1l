@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Brewmaster_PrimalSplit_Scepter_Item (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BREWMASTER_PRIMALSPLIT_SCEPTER_ITEM_HPP
 #define ISDK_CDOTA_MODIFIER_BREWMASTER_PRIMALSPLIT_SCEPTER_ITEM_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Brewmaster_PrimalSplit_Scepter_Item : CDOTA_Buff {
     FIELD(m_hOriginalItem, CHandle);                        // CHandle< C_BaseEntity > (4)
     FIELD(m_hBrewlingItem, CHandle);                        // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x4215338, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4218608, 111 total) ---
 };
 
 } // namespace sdk

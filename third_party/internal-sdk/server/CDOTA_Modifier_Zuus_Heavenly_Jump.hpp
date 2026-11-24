@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Zuus_Heavenly_Jump (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ZUUS_HEAVENLY_JUMP_HPP
 #define ISDK_CDOTA_MODIFIER_ZUUS_HEAVENLY_JUMP_HPP
@@ -28,7 +28,7 @@ struct CDOTA_Modifier_Zuus_Heavenly_Jump : CDOTA_Buff {
     FIELD_BLOB(hUnitsToHit, 24);                            // CUtlVector< CHandle< CBaseEntity > > (24)
     FIELD(m_bLaunched, bool);                               // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x328D3B0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3291400, 125 total) ---
 };
 
 } // namespace sdk

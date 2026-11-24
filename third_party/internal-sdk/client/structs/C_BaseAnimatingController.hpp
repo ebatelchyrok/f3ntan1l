@@ -2,7 +2,7 @@
 // Class: C_BaseAnimatingController (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSkeletonAnimationController
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_BASEANIMATINGCONTROLLER_HPP
 #define ISDK_C_BASEANIMATINGCONTROLLER_HPP
@@ -38,7 +38,7 @@ struct C_BaseAnimatingController : CSkeletonAnimationController {
     FIELD_BLOB(m_SequenceTransitioner, 440);                // C_CSequenceTransitioner2 (440)
     FIELD(m_hLastAnimEventSequence, int32_t);               // HSequence (4)
 
-    // --- Virtual functions (vtable RVA: 0x3D79008, 42 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D7B008, 42 total) ---
 };
 
 } // namespace sdk

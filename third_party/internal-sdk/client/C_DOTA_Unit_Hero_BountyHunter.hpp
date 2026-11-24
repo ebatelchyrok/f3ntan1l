@@ -2,7 +2,7 @@
 // Class: C_DOTA_Unit_Hero_BountyHunter (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_BaseNPC_Hero
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_UNIT_HERO_BOUNTYHUNTER_HPP
 #define ISDK_C_DOTA_UNIT_HERO_BOUNTYHUNTER_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Unit_Hero_BountyHunter : C_DOTA_BaseNPC_Hero {
     SCHEMA_CLASS("client.dll", "C_DOTA_Unit_Hero_BountyHunter");
 
 
-    // --- Virtual functions (vtable RVA: 0x4264DF0, 512 total) ---
+    // --- Virtual functions (vtable RVA: 0x4267A60, 512 total) ---
 };
 
 } // namespace sdk

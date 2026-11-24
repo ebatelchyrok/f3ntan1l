@@ -2,7 +2,7 @@
 // Class: CDOTABehaviorCreatureCompanion (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABehaviorCompanion
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTABEHAVIORCREATURECOMPANION_HPP
 #define ISDK_CDOTABEHAVIORCREATURECOMPANION_HPP
@@ -16,10 +16,10 @@ struct CDOTABehaviorCreatureCompanion : CDOTABehaviorCompanion {
     SCHEMA_CLASS("server.dll", "CDOTABehaviorCreatureCompanion");
 
 
-    // --- Virtual functions (vtable RVA: 0x4270320, 130 total) ---
+    // --- Virtual functions (vtable RVA: 0x4272F70, 130 total) ---
     VFUNC_RAW(125);                                         // sig: 33 C0 C7 42 18 01 00 00 00 89 02 48 89 4...
     VFUNC_RAW(126);                                         // sig: 33 C0 C7 42 18 01 00 00 00 89 02 48 89 4...
-    VFUNC_RAW(129);                                         // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 83 E... reads: 0x30
+    VFUNC_RAW(129);                                         // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 83 E...
 };
 
 } // namespace sdk

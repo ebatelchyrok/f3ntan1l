@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Tinker_Warp_Grenade (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TINKER_WARP_GRENADE_HPP
 #define ISDK_CDOTA_MODIFIER_TINKER_WARP_GRENADE_HPP
@@ -18,10 +18,10 @@ struct CDOTA_Modifier_Tinker_Warp_Grenade : CDOTA_Buff {
     FIELD(range_reduction, int32_t);                        // int32 (4)
     FIELD(movement_slow_pct, int32_t);                      // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4188A50, 114 total) ---
-    VFUNC_RAW(111);                                         // sig: 8B 81 F8 1A 00 00 F7 D8 C7 02 01 00 00 0... reads: m_bActive
-    VFUNC_RAW(112);                                         // sig: 8B 81 F8 1A 00 00 F7 D8 C7 02 01 00 00 0... reads: m_bActive
-    VFUNC(113, float, GetStatus_resistance);                // source: member_infer
+    // --- Virtual functions (vtable RVA: 0x418BDF0, 114 total) ---
+    VFUNC_RAW(111);                                         // sig: 8B 81 F8 1A 00 00 F7 D8 C7 02 01 00 00 0...
+    VFUNC_RAW(112);                                         // sig: 8B 81 F8 1A 00 00 F7 D8 C7 02 01 00 00 0...
+    VFUNC_RAW(113);                                         // sig: 8B 81 FC 1A 00 00 F7 D8 C7 02 01 00 00 0...
 };
 
 } // namespace sdk

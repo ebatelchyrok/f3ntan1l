@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Aghsfort_Minor_Stats_Upgrade (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_MINOR_STATS_UPGRADE_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_MINOR_STATS_UPGRADE_HPP
@@ -32,7 +32,7 @@ struct CDOTA_Modifier_Aghsfort_Minor_Stats_Upgrade : CDOTA_Buff {
     FIELD(bonus_magic_resist, int32_t);                     // int32 (4)
     FIELD(bonus_lifesteal, int32_t);                        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3EA91A0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3EABF50, 125 total) ---
 };
 
 } // namespace sdk

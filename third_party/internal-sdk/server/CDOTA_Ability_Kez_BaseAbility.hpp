@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Kez_BaseAbility (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_KEZ_BASEABILITY_HPP
 #define ISDK_CDOTA_ABILITY_KEZ_BASEABILITY_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_Kez_BaseAbility : CDOTABaseAbility {
 
     FIELD(m_bInvisCast, bool);                              // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x37A99E0, 426 total) ---
+    // --- Virtual functions (vtable RVA: 0x37AD298, 426 total) ---
     VFUNC_RAW(425);                                         // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 83 E...
 };
 

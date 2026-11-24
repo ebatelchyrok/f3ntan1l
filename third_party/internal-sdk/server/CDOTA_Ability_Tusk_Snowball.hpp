@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Tusk_Snowball (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_TUSK_SNOWBALL_HPP
 #define ISDK_CDOTA_ABILITY_TUSK_SNOWBALL_HPP
@@ -41,7 +41,7 @@ struct CDOTA_Ability_Tusk_Snowball : CDOTABaseAbility {
     FIELD(m_bEndingSnowball, bool);                         // bool (1)
     FIELD(m_nSnowballProjectileHandle, int32_t);            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x391B020, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x391E790, 424 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CRenderComponent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CEntityComponent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CRENDERCOMPONENT_HPP
 #define ISDK_CRENDERCOMPONENT_HPP
@@ -19,7 +19,7 @@ struct CRenderComponent {
     FIELD(m_bEnableRendering, bool);                        // bool (1)
     FIELD(m_bInterpolationReadyToDraw, bool);               // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3D8C238, 7 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D8E238, 7 total) ---
 };
 
 } // namespace sdk

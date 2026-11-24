@@ -2,7 +2,7 @@
 // Class: CGameRulesProxy (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CGAMERULESPROXY_HPP
 #define ISDK_CGAMERULESPROXY_HPP
@@ -16,7 +16,7 @@ struct CGameRulesProxy : CBaseEntity {
     SCHEMA_CLASS("server.dll", "CGameRulesProxy");
 
 
-    // --- Virtual functions (vtable RVA: 0x2FFCDE0, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x2FFFDE0, 236 total) ---
 };
 
 } // namespace sdk

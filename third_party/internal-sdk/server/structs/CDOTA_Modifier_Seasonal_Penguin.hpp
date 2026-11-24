@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Seasonal_Penguin (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SEASONAL_PENGUIN_HPP
 #define ISDK_CDOTA_MODIFIER_SEASONAL_PENGUIN_HPP
@@ -48,7 +48,7 @@ struct CDOTA_Modifier_Seasonal_Penguin : CDOTA_Buff {
     FIELD(lifetime_gain_per_hero_bump, float);              // float32 (4)
     FIELD(min_speech_repeat_time, float);                   // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F24EF0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F27AB0, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CSingleplayRules (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CGameRules
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSINGLEPLAYRULES_HPP
 #define ISDK_CSINGLEPLAYRULES_HPP
@@ -17,7 +17,7 @@ struct CSingleplayRules : CGameRules {
 
     FIELD(m_bSinglePlayerGameEnding, bool);                 // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3E79440, 123 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E7C010, 123 total) ---
 };
 
 } // namespace sdk

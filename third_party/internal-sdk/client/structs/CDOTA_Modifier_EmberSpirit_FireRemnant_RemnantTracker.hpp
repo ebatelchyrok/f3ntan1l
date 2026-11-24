@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_EmberSpirit_FireRemnant_RemnantTracker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_EMBERSPIRIT_FIREREMNANT_REMNANTTRACKER_HPP
 #define ISDK_CDOTA_MODIFIER_EMBERSPIRIT_FIREREMNANT_REMNANTTRACKER_HPP
@@ -19,8 +19,8 @@ struct CDOTA_Modifier_EmberSpirit_FireRemnant_RemnantTracker : CDOTA_Buff {
     FIELD_BLOB(m_vTrackingDelayedRemnants, 24);             // CUtlVector< CHandle< C_BaseEntity > > (24)
     FIELD(shard_charge_radius, float);                      // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43B3848, 112 total) ---
-    VFUNC_RAW(111);                                         // sig: 48 8D 81 F8 1A 00 00 C3 CC CC CC CC CC C... reads: scepter_width
+    // --- Virtual functions (vtable RVA: 0x43B64B8, 112 total) ---
+    VFUNC_RAW(111);                                         // sig: 48 8D 81 F8 1A 00 00 C3 CC CC CC CC CC C...
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTABehaviorCommandMoveToTargetToCast (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABehaviorCommandListener
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTABEHAVIORCOMMANDMOVETOTARGETTOCAST_HPP
 #define ISDK_CDOTABEHAVIORCOMMANDMOVETOTARGETTOCAST_HPP
@@ -27,10 +27,10 @@ struct CDOTABehaviorCommandMoveToTargetToCast {
     FIELD(nGiverPlayerSlot, int32_t);                       // CPlayerSlot (4)
     FIELD(nReceiverPlayerSlot, int32_t);                    // CPlayerSlot (4)
 
-    // --- Virtual functions (vtable RVA: 0x426DCC8, 130 total) ---
+    // --- Virtual functions (vtable RVA: 0x4270918, 130 total) ---
     VFUNC_RAW(125);                                         // sig: 33 C0 C7 42 18 01 00 00 00 89 41 70 89 0...
     VFUNC_RAW(126);                                         // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 83 E...
-    VFUNC_RAW(129);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B 41 3... reads: 0x30
+    VFUNC_RAW(129);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B 41 3...
 };
 
 } // namespace sdk

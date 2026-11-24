@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_EldwurmsEdda (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ELDWURMSEDDA_HPP
 #define ISDK_CDOTA_MODIFIER_ELDWURMSEDDA_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_EldwurmsEdda : CDOTA_Buff {
     FIELD(m_hSourceItem, CHandle);                          // CHandle< CDOTA_Item > (4)
     FIELD(int_charges, float);                              // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3B59158, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3B5C8E8, 125 total) ---
 };
 
 } // namespace sdk

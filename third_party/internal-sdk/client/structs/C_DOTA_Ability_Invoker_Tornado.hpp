@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Invoker_Tornado (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Ability_Invoker_InvokedBase
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_INVOKER_TORNADO_HPP
 #define ISDK_C_DOTA_ABILITY_INVOKER_TORNADO_HPP
@@ -25,7 +25,7 @@ struct C_DOTA_Ability_Invoker_Tornado : CDOTA_Ability_Invoker_InvokedBase {
     FIELD(twister_distance_interval, float);                // float32 (4)
     FIELD(twister_damage, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x42D8298, 369 total) ---
+    // --- Virtual functions (vtable RVA: 0x42DAF08, 369 total) ---
     VFUNC_RAW(366);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(367);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(368);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...

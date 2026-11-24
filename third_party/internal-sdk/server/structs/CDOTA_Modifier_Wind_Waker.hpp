@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Wind_Waker (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WIND_WAKER_HPP
 #define ISDK_CDOTA_MODIFIER_WIND_WAKER_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Wind_Waker : CDOTA_Buff {
     FIELD(m_flHeightT, float);                              // float32 (4)
     FIELD(m_vMoveToPos, Vec3);                              // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x3C74218, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3C782E8, 125 total) ---
 };
 
 } // namespace sdk

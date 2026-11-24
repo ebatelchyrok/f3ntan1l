@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Puck_WaningRift (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_PUCK_WANINGRIFT_HPP
 #define ISDK_CDOTA_ABILITY_PUCK_WANINGRIFT_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_Puck_WaningRift : C_DOTABaseAbility {
 
     FIELD(max_distance, int32_t);                           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x407F8F8, 369 total) ---
+    // --- Virtual functions (vtable RVA: 0x4082578, 369 total) ---
     VFUNC_RAW(368);                                         // sig: 48 89 74 24 10 57 48 83 EC 50 F3 0F 10 0...
 };
 

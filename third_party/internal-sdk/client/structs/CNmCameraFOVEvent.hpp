@@ -2,7 +2,7 @@
 // Class: CNmCameraFOVEvent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmEvent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMCAMERAFOVEVENT_HPP
 #define ISDK_CNMCAMERAFOVEVENT_HPP
@@ -16,7 +16,7 @@ struct CNmCameraFOVEvent {
 
     FIELD_BLOB(m_curve, 64);                                // CPiecewiseCurve (64)
 
-    // --- Virtual functions (vtable RVA: 0x50F13E0, 9 total) ---
+    // --- Virtual functions (vtable RVA: 0x50F30D0, 9 total) ---
 };
 
 } // namespace sdk

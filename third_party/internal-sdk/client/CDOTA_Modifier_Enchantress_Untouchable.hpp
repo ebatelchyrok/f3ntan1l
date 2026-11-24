@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Enchantress_Untouchable (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ENCHANTRESS_UNTOUCHABLE_HPP
 #define ISDK_CDOTA_MODIFIER_ENCHANTRESS_UNTOUCHABLE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Enchantress_Untouchable : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Enchantress_Untouchable");
 
 
-    // --- Virtual functions (vtable RVA: 0x424AEF8, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x424E298, 112 total) ---
     VFUNC_RAW(111);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
 };
 

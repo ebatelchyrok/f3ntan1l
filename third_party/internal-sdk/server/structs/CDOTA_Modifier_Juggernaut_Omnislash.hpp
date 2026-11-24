@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Juggernaut_Omnislash (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_JUGGERNAUT_OMNISLASH_HPP
 #define ISDK_CDOTA_MODIFIER_JUGGERNAUT_OMNISLASH_HPP
@@ -32,7 +32,7 @@ struct CDOTA_Modifier_Juggernaut_Omnislash : CDOTA_Buff {
     FIELD(m_bReflection, bool);                             // bool (1)
     FIELD(m_bEndNext, bool);                                // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x31AADF0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x31AE2E8, 125 total) ---
 };
 
 } // namespace sdk

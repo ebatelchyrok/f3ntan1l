@@ -2,7 +2,7 @@
 // Class: CAnimComponentUpdater (runtime-resolved offsets)
 // Module: client.dll
 // Parent: ?$CMutableRefCounted@V?$CMutableRefCountBase@VCRefMT
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CANIMCOMPONENTUPDATER_HPP
 #define ISDK_CANIMCOMPONENTUPDATER_HPP

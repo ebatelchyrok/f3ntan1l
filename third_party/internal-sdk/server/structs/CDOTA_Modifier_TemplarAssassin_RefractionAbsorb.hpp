@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_TemplarAssassin_RefractionAbsorb (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TEMPLARASSASSIN_REFRACTIONABSORB_HPP
 #define ISDK_CDOTA_MODIFIER_TEMPLARASSASSIN_REFRACTIONABSORB_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_TemplarAssassin_RefractionAbsorb : CDOTA_Buff {
     FIELD(shield_per_instance, int32_t);                    // int32 (4)
     FIELD(bonus_damage_per_instance_burn, int32_t);         // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x33E23C8, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x33E6998, 126 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Centaur_Innate_Rawhide (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CENTAUR_INNATE_RAWHIDE_HPP
 #define ISDK_CDOTA_MODIFIER_CENTAUR_INNATE_RAWHIDE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Centaur_Innate_Rawhide : CDOTA_Buff {
     FIELD(health_per_upgrade, int32_t);                     // int32 (4)
     FIELD(iCurrentCount, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43C3218, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43C5B18, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Muerta_Gunslinger (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_MUERTA_GUNSLINGER_HPP
 #define ISDK_CDOTA_ABILITY_MUERTA_GUNSLINGER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Muerta_Gunslinger : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Muerta_Gunslinger");
 
 
-    // --- Virtual functions (vtable RVA: 0x37FDEF8, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x38017A8, 424 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_BountyHunter_Jinada (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BOUNTYHUNTER_JINADA_HPP
 #define ISDK_CDOTA_MODIFIER_BOUNTYHUNTER_JINADA_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_BountyHunter_Jinada : CDOTA_Buff {
     FIELD_BLOB(m_nFXIndexB, 4);                             // ParticleIndex_t (4)
     FIELD_BLOB(m_InFlightAttackRecords, 24);                // CUtlVector< AttackRecord_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x4246158, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4249108, 111 total) ---
 };
 
 } // namespace sdk

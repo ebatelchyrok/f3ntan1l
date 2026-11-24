@@ -2,7 +2,7 @@
 // Class: CPointClientUIWorldPanel (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseClientUIEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPOINTCLIENTUIWORLDPANEL_HPP
 #define ISDK_CPOINTCLIENTUIWORLDPANEL_HPP
@@ -42,7 +42,7 @@ struct CPointClientUIWorldPanel : CBaseClientUIEntity {
     FIELD(m_nExplicitImageLayout, int32_t);                 // int32 (4)
     FIELD(m_bIgnoreParentOrientation, bool);                // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x2FCF148, 285 total) ---
+    // --- Virtual functions (vtable RVA: 0x2FD2148, 285 total) ---
 };
 
 } // namespace sdk

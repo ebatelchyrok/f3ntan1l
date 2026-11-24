@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_PhantomAssassin_Fan_Of_Knives (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PHANTOMASSASSIN_FAN_OF_KNIVES_HPP
 #define ISDK_CDOTA_MODIFIER_PHANTOMASSASSIN_FAN_OF_KNIVES_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_PhantomAssassin_Fan_Of_Knives : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_PhantomAssassin_Fan_Of_Knives");
 
 
-    // --- Virtual functions (vtable RVA: 0x40DC708, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x40E0208, 111 total) ---
 };
 
 } // namespace sdk

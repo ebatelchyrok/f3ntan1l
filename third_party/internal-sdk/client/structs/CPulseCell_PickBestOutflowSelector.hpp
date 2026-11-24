@@ -2,7 +2,7 @@
 // Class: CPulseCell_PickBestOutflowSelector (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CPulseCell_BaseFlow
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_PICKBESTOUTFLOWSELECTOR_HPP
 #define ISDK_CPULSECELL_PICKBESTOUTFLOWSELECTOR_HPP
@@ -18,7 +18,7 @@ struct CPulseCell_PickBestOutflowSelector : CPulseCell_BaseFlow {
     FIELD(m_nCheckType, int32_t);                           // PulseBestOutflowRules_t (4)
     FIELD_BLOB(m_OutflowList, 24);                          // PulseSelectorOutflowList_t (24)
 
-    // --- Virtual functions (vtable RVA: 0x5223A18, 11 total) ---
+    // --- Virtual functions (vtable RVA: 0x5224A18, 11 total) ---
 };
 
 } // namespace sdk

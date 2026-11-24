@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Clinkz_Burning_Army (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CLINKZ_BURNING_ARMY_HPP
 #define ISDK_CDOTA_MODIFIER_CLINKZ_BURNING_ARMY_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Clinkz_Burning_Army : CDOTA_Buff {
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
     FIELD(skeleton_building_damage_reduction, int32_t);     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x42234A0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4226490, 111 total) ---
 };
 
 } // namespace sdk

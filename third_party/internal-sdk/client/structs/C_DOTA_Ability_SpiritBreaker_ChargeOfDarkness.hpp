@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_SpiritBreaker_ChargeOfDarkness (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_SPIRITBREAKER_CHARGEOFDARKNESS_HPP
 #define ISDK_C_DOTA_ABILITY_SPIRITBREAKER_CHARGEOFDARKNESS_HPP
@@ -18,7 +18,7 @@ struct C_DOTA_Ability_SpiritBreaker_ChargeOfDarkness : C_DOTABaseAbility {
 
     FIELD(m_vChargeStartPos, Vec3);                         // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x439FF70, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x43A27E0, 366 total) ---
 };
 
 } // namespace sdk

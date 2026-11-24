@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Phantom_Assassin_Blur_Manacost_Reduction (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PHANTOM_ASSASSIN_BLUR_MANACOST_REDUCTION_HPP
 #define ISDK_CDOTA_MODIFIER_PHANTOM_ASSASSIN_BLUR_MANACOST_REDUCTION_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Phantom_Assassin_Blur_Manacost_Reduction : CDOTA_Buff {
 
     FIELD(manacost_reduction_after_blur_pct, int32_t);      // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x40E55D8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x40E90A8, 111 total) ---
 };
 
 } // namespace sdk

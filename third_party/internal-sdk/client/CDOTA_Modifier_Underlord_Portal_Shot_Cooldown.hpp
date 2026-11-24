@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Underlord_Portal_Shot_Cooldown (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_UNDERLORD_PORTAL_SHOT_COOLDOWN_HPP
 #define ISDK_CDOTA_MODIFIER_UNDERLORD_PORTAL_SHOT_COOLDOWN_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Underlord_Portal_Shot_Cooldown : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Underlord_Portal_Shot_Cooldown");
 
 
-    // --- Virtual functions (vtable RVA: 0x43C2E38, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43C5738, 111 total) ---
 };
 
 } // namespace sdk

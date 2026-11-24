@@ -2,7 +2,7 @@
 // Class: CDOTA_ArcanaDataEntity_Tidehunter (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_ArcanaDataEntity_Base
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ARCANADATAENTITY_TIDEHUNTER_HPP
 #define ISDK_CDOTA_ARCANADATAENTITY_TIDEHUNTER_HPP
@@ -20,7 +20,7 @@ struct CDOTA_ArcanaDataEntity_Tidehunter : CDOTA_ArcanaDataEntity_Base {
     FIELD(m_nFishCounted, int32_t);                         // int32 (4)
     FIELD(m_nFishMax, int32_t);                             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x32AA520, 3 total) ---
+    // --- Virtual functions (vtable RVA: 0x32AE540, 3 total) ---
 };
 
 } // namespace sdk

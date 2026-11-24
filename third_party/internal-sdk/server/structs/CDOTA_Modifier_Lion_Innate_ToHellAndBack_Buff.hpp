@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lion_Innate_ToHellAndBack_Buff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LION_INNATE_TOHELLANDBACK_BUFF_HPP
 #define ISDK_CDOTA_MODIFIER_LION_INNATE_TOHELLANDBACK_BUFF_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Lion_Innate_ToHellAndBack_Buff : CDOTA_Buff {
     FIELD(debuff_amp, int32_t);                             // int32 (4)
     FIELD(m_hHero, CHandle);                                // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x3325030, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x332BE80, 125 total) ---
 };
 
 } // namespace sdk

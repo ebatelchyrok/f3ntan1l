@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Capture (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_CAPTURE_HPP
 #define ISDK_CDOTA_ABILITY_CAPTURE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Ability_Capture : CDOTABaseAbility {
     FIELD(m_hTarget, CHandle);                              // CHandle< CDOTA_BaseNPC > (4)
     FIELD_PTR(m_pMyBuff, void*);                            // CDOTA_Buff* (8)
 
-    // --- Virtual functions (vtable RVA: 0x3D393D0, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D3C040, 424 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CAttributeContainer (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CAttributeManager
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CATTRIBUTECONTAINER_HPP
 #define ISDK_CATTRIBUTECONTAINER_HPP
@@ -17,7 +17,7 @@ struct CAttributeContainer : CAttributeManager {
 
     FIELD_BLOB(m_Item, 216);                                // C_EconItemView (216)
 
-    // --- Virtual functions (vtable RVA: 0x50A3778, 12 total) ---
+    // --- Virtual functions (vtable RVA: 0x50A5448, 12 total) ---
 };
 
 } // namespace sdk

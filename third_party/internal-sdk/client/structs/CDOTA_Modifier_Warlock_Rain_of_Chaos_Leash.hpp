@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Warlock_Rain_of_Chaos_Leash (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WARLOCK_RAIN_OF_CHAOS_LEASH_HPP
 #define ISDK_CDOTA_MODIFIER_WARLOCK_RAIN_OF_CHAOS_LEASH_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Warlock_Rain_of_Chaos_Leash : CDOTA_Buff {
     FIELD(leash_radius, float);                             // float32 (4)
     FIELD(leashed_movespeed, float);                        // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x416F3D0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x41723C8, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Huskar_Berserkers_Blood (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_HUSKAR_BERSERKERS_BLOOD_HPP
 #define ISDK_CDOTA_MODIFIER_HUSKAR_BERSERKERS_BLOOD_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Huskar_Berserkers_Blood : CDOTA_Buff {
     FIELD(m_bIsActive, bool);                               // bool (1)
     FIELD(aura_effectiveness, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x349D0E8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34A2EB8, 125 total) ---
 };
 
 } // namespace sdk

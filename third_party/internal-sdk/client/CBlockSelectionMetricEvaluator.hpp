@@ -2,7 +2,7 @@
 // Class: CBlockSelectionMetricEvaluator (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CMotionMetricEvaluator
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBLOCKSELECTIONMETRICEVALUATOR_HPP
 #define ISDK_CBLOCKSELECTIONMETRICEVALUATOR_HPP

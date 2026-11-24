@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Phoenix_IcarusYoink (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PHOENIX_ICARUSYOINK_HPP
 #define ISDK_CDOTA_MODIFIER_PHOENIX_ICARUSYOINK_HPP
@@ -30,7 +30,7 @@ struct CDOTA_Modifier_Phoenix_IcarusYoink : CDOTA_Buff {
     FIELD_BLOB(m_vecHitEntities, 24);                       // CUtlVector< CHandle< C_BaseEntity > > (24)
     FIELD(hTarget, CHandle);                                // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x44B2800, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x44B57D8, 111 total) ---
 };
 
 } // namespace sdk

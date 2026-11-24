@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Kez_GrapplingClaw_Movement (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_KEZ_GRAPPLINGCLAW_MOVEMENT_HPP
 #define ISDK_CDOTA_MODIFIER_KEZ_GRAPPLINGCLAW_MOVEMENT_HPP
@@ -43,7 +43,7 @@ struct CDOTA_Modifier_Kez_GrapplingClaw_Movement : CDOTA_Buff {
     FIELD(m_flTimeLeftForActivity, float);                  // float32 (4)
     FIELD_BLOB(m_nGrappleAttackRecord, 2);                  // AttackRecord_t (2)
 
-    // --- Virtual functions (vtable RVA: 0x44A9FB0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x44ACFD0, 111 total) ---
 };
 
 } // namespace sdk

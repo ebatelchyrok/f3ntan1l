@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_SpiritBreaker_GreaterBash_CascadingBashes (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SPIRITBREAKER_GREATERBASH_CASCADINGBASHES_HPP
 #define ISDK_CDOTA_MODIFIER_SPIRITBREAKER_GREATERBASH_CASCADINGBASHES_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_SpiritBreaker_GreaterBash_CascadingBashes : CDOTA_Buff {
     FIELD(cascading_bashes_creep_penalty, float);           // float32 (4)
     FIELD(m_nBashIndex, int32_t);                           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x35AD7D8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x35B0A18, 125 total) ---
 };
 
 } // namespace sdk

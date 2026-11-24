@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_StaffOfWizardry (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_STAFFOFWIZARDRY_HPP
 #define ISDK_CDOTA_MODIFIER_STAFFOFWIZARDRY_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_StaffOfWizardry : CDOTA_Buff_Item {
 
     FIELD(bonus_intellect, int32_t);                        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x47720D0, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x47749D8, 112 total) ---
 };
 
 } // namespace sdk

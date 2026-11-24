@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Warlock_Golem_Permanent_Immolation (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WARLOCK_GOLEM_PERMANENT_IMMOLATION_HPP
 #define ISDK_CDOTA_MODIFIER_WARLOCK_GOLEM_PERMANENT_IMMOLATION_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Warlock_Golem_Permanent_Immolation : CDOTA_Buff {
     FIELD(manaboost_scale_mult, float);                     // float32 (4)
     FIELD(m_flAdditionalDamage, float);                     // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x41764B8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4178C98, 111 total) ---
 };
 
 } // namespace sdk

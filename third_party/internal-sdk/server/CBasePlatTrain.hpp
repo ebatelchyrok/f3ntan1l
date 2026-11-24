@@ -2,7 +2,7 @@
 // Class: CBasePlatTrain (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseToggle
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBASEPLATTRAIN_HPP
 #define ISDK_CBASEPLATTRAIN_HPP
@@ -21,7 +21,7 @@ struct CBasePlatTrain : CBaseToggle {
     FIELD(m_flTWidth, float);                               // float32 (4)
     FIELD(m_flTLength, float);                              // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3E85858, 282 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E884C8, 282 total) ---
 };
 
 } // namespace sdk

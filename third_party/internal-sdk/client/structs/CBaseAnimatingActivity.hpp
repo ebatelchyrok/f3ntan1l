@@ -2,7 +2,7 @@
 // Class: CBaseAnimatingActivity (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseModelEntity
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBASEANIMATINGACTIVITY_HPP
 #define ISDK_CBASEANIMATINGACTIVITY_HPP
@@ -22,7 +22,7 @@ struct CBaseAnimatingActivity : C_BaseModelEntity {
     FIELD(m_bHasAnimatedMaterialAttributes, bool);          // bool (1)
     FIELD(m_bSuppressAnimEventSounds, bool);                // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3D79308, 282 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D7B308, 282 total) ---
 };
 
 } // namespace sdk

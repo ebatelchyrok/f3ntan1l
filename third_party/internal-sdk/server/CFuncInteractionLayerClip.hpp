@@ -2,7 +2,7 @@
 // Class: CFuncInteractionLayerClip (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseModelEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CFUNCINTERACTIONLAYERCLIP_HPP
 #define ISDK_CFUNCINTERACTIONLAYERCLIP_HPP
@@ -19,7 +19,7 @@ struct CFuncInteractionLayerClip : CBaseModelEntity {
     FIELD(m_iszInteractsAs, void*);                         // CUtlSymbolLarge (8)
     FIELD(m_iszInteractsWith, void*);                       // CUtlSymbolLarge (8)
 
-    // --- Virtual functions (vtable RVA: 0x3E14FC0, 281 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E17B90, 281 total) ---
 };
 
 } // namespace sdk

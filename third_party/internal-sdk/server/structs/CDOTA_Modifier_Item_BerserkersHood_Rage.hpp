@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_BerserkersHood_Rage (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_BERSERKERSHOOD_RAGE_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_BERSERKERSHOOD_RAGE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Item_BerserkersHood_Rage : CDOTA_Buff {
     FIELD(status_resistance, int32_t);                      // int32 (4)
     FIELD(bonus_attack_speed, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3B11628, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3B14DB8, 125 total) ---
 };
 
 } // namespace sdk

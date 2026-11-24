@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_SpiritBreaker_PlanarPocket (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SPIRITBREAKER_PLANARPOCKET_HPP
 #define ISDK_CDOTA_MODIFIER_SPIRITBREAKER_PLANARPOCKET_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_SpiritBreaker_PlanarPocket : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_SpiritBreaker_PlanarPocket");
 
 
-    // --- Virtual functions (vtable RVA: 0x42F0B60, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x42F1DF0, 111 total) ---
 };
 
 } // namespace sdk

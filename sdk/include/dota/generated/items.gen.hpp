@@ -143,6 +143,7 @@ public:
     static constexpr ItemId kId = ItemId::BlackKingBar;
     using CNoTargetItem::CNoTargetItem;
     Duration AvatarDuration() const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration); }
+    bool Active() const noexcept { return ReadField<bool>(schema::FieldId::m_bActive); } // m_bActive
     [[deprecated("Use AvatarDuration()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float BonusStrength(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusStrength, lvl); }
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }

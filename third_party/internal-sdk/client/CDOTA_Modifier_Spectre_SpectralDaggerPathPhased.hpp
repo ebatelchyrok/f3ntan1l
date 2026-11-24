@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Spectre_SpectralDaggerPathPhased (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SPECTRE_SPECTRALDAGGERPATHPHASED_HPP
 #define ISDK_CDOTA_MODIFIER_SPECTRE_SPECTRALDAGGERPATHPHASED_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Spectre_SpectralDaggerPathPhased : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Spectre_SpectralDaggerPathPhased");
 
 
-    // --- Virtual functions (vtable RVA: 0x430BAA8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x430C500, 111 total) ---
 };
 
 } // namespace sdk

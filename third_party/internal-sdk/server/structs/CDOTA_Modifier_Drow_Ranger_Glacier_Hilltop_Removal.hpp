@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Drow_Ranger_Glacier_Hilltop_Removal (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DROW_RANGER_GLACIER_HILLTOP_REMOVAL_HPP
 #define ISDK_CDOTA_MODIFIER_DROW_RANGER_GLACIER_HILLTOP_REMOVAL_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Drow_Ranger_Glacier_Hilltop_Removal : CDOTA_Buff {
 
     FIELD(z_speed_override, float);                         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x31AFA10, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x31B3A60, 125 total) ---
 };
 
 } // namespace sdk

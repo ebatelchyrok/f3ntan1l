@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Muerta_PartingShot_SoulDebuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MUERTA_PARTINGSHOT_SOULDEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_MUERTA_PARTINGSHOT_SOULDEBUFF_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Muerta_PartingShot_SoulDebuff : CDOTA_Buff {
     FIELD(m_hPhysicalBody, CHandle);                        // CHandle< C_BaseEntity > (4)
     FIELD_BLOB(m_nTetherFXIndex, 4);                        // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x44B9E18, 116 total) ---
+    // --- Virtual functions (vtable RVA: 0x44BCE38, 116 total) ---
 };
 
 } // namespace sdk

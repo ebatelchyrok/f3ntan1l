@@ -2,7 +2,7 @@
 // Class: CPlayer_WeaponServices (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPlayerPawnComponent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPLAYER_WEAPONSERVICES_HPP
 #define ISDK_CPLAYER_WEAPONSERVICES_HPP
@@ -22,7 +22,7 @@ struct CPlayer_WeaponServices : CPlayerPawnComponent {
     FIELD_ARRAY(m_iAmmo, uint16_t, 32);                     // uint16[32] (64)
     FIELD(m_bPreventWeaponPickup, bool);                    // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3E00450, 47 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E03040, 47 total) ---
 };
 
 } // namespace sdk

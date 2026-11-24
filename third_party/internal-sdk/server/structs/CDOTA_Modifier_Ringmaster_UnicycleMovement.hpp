@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Ringmaster_UnicycleMovement (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_RINGMASTER_UNICYCLEMOVEMENT_HPP
 #define ISDK_CDOTA_MODIFIER_RINGMASTER_UNICYCLEMOVEMENT_HPP
@@ -31,7 +31,7 @@ struct CDOTA_Modifier_Ringmaster_UnicycleMovement : CDOTA_Buff {
     FIELD_BLOB(m_nMaxSpeedFXIndex, 4);                      // ParticleIndex_t (4)
     FIELD(m_hUnicycle, CHandle);                            // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x3842BA0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3846360, 125 total) ---
 };
 
 } // namespace sdk

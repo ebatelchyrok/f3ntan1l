@@ -2,7 +2,7 @@
 // Class: C_DOTA_Item_RefresherOrb (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ITEM_REFRESHERORB_HPP
 #define ISDK_C_DOTA_ITEM_REFRESHERORB_HPP
@@ -18,7 +18,7 @@ struct C_DOTA_Item_RefresherOrb : C_DOTA_Item {
     FIELD(m_nUses, int32_t);                                // int32 (4)
     FIELD(max_level, int32_t);                              // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4740998, 409 total) ---
+    // --- Virtual functions (vtable RVA: 0x47432B0, 409 total) ---
     VFUNC_RAW(408);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

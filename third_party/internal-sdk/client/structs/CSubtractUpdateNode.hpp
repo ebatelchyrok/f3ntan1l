@@ -2,7 +2,7 @@
 // Class: CSubtractUpdateNode (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CBinaryUpdateNode
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSUBTRACTUPDATENODE_HPP
 #define ISDK_CSUBTRACTUPDATENODE_HPP

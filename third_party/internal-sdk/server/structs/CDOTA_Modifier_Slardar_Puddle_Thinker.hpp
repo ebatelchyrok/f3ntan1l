@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Slardar_Puddle_Thinker (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SLARDAR_PUDDLE_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_SLARDAR_PUDDLE_THINKER_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Slardar_Puddle_Thinker : CDOTA_Buff {
     FIELD(puddle_radius, float);                            // float32 (4)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x333BF78, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3308548, 125 total) ---
 };
 
 } // namespace sdk

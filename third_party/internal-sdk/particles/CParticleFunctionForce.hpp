@@ -2,7 +2,7 @@
 // Class: CParticleFunctionForce (runtime-resolved offsets)
 // Module: particles.dll
 // Parent: CParticleFunction
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPARTICLEFUNCTIONFORCE_HPP
 #define ISDK_CPARTICLEFUNCTIONFORCE_HPP

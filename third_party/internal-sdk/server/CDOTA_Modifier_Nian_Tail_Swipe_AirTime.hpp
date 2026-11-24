@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Nian_Tail_Swipe_AirTime (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NIAN_TAIL_SWIPE_AIRTIME_HPP
 #define ISDK_CDOTA_MODIFIER_NIAN_TAIL_SWIPE_AIRTIME_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Nian_Tail_Swipe_AirTime : CDOTA_Buff {
     FIELD(m_nRotations, int32_t);                           // int32 (4)
     FIELD(m_flDistance, float);                             // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x33E3C80, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33E90B0, 125 total) ---
 };
 
 } // namespace sdk

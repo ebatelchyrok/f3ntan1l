@@ -2,7 +2,7 @@
 // Class: CEnvCubemapBox (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CEnvCubemap
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CENVCUBEMAPBOX_HPP
 #define ISDK_CENVCUBEMAPBOX_HPP
@@ -16,7 +16,7 @@ struct CEnvCubemapBox : CEnvCubemap {
     SCHEMA_CLASS("server.dll", "CEnvCubemapBox");
 
 
-    // --- Virtual functions (vtable RVA: 0x2FDB758, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x2FDE758, 236 total) ---
 };
 
 } // namespace sdk

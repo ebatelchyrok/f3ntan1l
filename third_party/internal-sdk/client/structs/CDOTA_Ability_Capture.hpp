@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Capture (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_CAPTURE_HPP
 #define ISDK_CDOTA_ABILITY_CAPTURE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Ability_Capture : C_DOTABaseAbility {
     FIELD(m_hTarget, CHandle);                              // CHandle< C_DOTA_BaseNPC > (4)
     FIELD_PTR(m_pMyBuff, void*);                            // CDOTA_Buff* (8)
 
-    // --- Virtual functions (vtable RVA: 0x497FC90, 368 total) ---
+    // --- Virtual functions (vtable RVA: 0x4981950, 368 total) ---
 };
 
 } // namespace sdk

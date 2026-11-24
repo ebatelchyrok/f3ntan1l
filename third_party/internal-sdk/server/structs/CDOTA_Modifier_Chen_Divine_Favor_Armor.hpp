@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Chen_Divine_Favor_Armor (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CHEN_DIVINE_FAVOR_ARMOR_HPP
 #define ISDK_CDOTA_MODIFIER_CHEN_DIVINE_FAVOR_ARMOR_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Chen_Divine_Favor_Armor : CDOTA_Buff {
     FIELD(bonus_armor, int32_t);                            // int32 (4)
     FIELD(heal_amp, int32_t);                               // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3488AE8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x348E578, 125 total) ---
 };
 
 } // namespace sdk

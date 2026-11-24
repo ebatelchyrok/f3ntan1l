@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Clinkz_Tar_Bomb_Thinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CLINKZ_TAR_BOMB_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_CLINKZ_TAR_BOMB_THINKER_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Clinkz_Tar_Bomb_Thinker : CDOTA_Buff {
     FIELD(slow_duration, float);                            // float32 (4)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x42350D8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4238440, 111 total) ---
 };
 
 } // namespace sdk

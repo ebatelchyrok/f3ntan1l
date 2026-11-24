@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_NightStalker_Void_Zone (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NIGHTSTALKER_VOID_ZONE_HPP
 #define ISDK_CDOTA_MODIFIER_NIGHTSTALKER_VOID_ZONE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_NightStalker_Void_Zone : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_NightStalker_Void_Zone");
 
 
-    // --- Virtual functions (vtable RVA: 0x431A388, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x431B630, 111 total) ---
 };
 
 } // namespace sdk

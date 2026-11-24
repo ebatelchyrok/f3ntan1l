@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Skywrath_Mage_Shield_Barrier (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SKYWRATH_MAGE_SHIELD_BARRIER_HPP
 #define ISDK_CDOTA_MODIFIER_SKYWRATH_MAGE_SHIELD_BARRIER_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Skywrath_Mage_Shield_Barrier : CDOTA_Buff {
     FIELD(damage_barrier, float);                           // float32 (4)
     FIELD_BLOB(m_flExpirationTimes, 24);                    // CUtlVector< GameTime_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x3886830, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3889EE0, 125 total) ---
 };
 
 } // namespace sdk

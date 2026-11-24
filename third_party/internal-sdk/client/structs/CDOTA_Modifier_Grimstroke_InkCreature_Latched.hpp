@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Grimstroke_InkCreature_Latched (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_GRIMSTROKE_INKCREATURE_LATCHED_HPP
 #define ISDK_CDOTA_MODIFIER_GRIMSTROKE_INKCREATURE_LATCHED_HPP
@@ -19,11 +19,12 @@ struct CDOTA_Modifier_Grimstroke_InkCreature_Latched : CDOTA_Buff {
     FIELD(m_hAttachTarget, CHandle);                        // CHandle< C_BaseEntity > (4)
     FIELD(m_fZOffset, float);                               // float32 (4)
     FIELD(m_bRemovedByEnemy, bool);                         // bool (1)
+    FIELD(latch_duration, float);                           // float32 (4)
     FIELD(pop_damage, int32_t);                             // int32 (4)
     FIELD(latched_unit_offset, int32_t);                    // int32 (4)
     FIELD(latched_unit_offset_short, int32_t);              // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43EF308, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43F1C08, 111 total) ---
 };
 
 } // namespace sdk

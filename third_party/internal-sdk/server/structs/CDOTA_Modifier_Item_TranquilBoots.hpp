@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_TranquilBoots (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_TRANQUILBOOTS_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_TRANQUILBOOTS_HPP
@@ -25,7 +25,7 @@ struct CDOTA_Modifier_Item_TranquilBoots : CDOTA_Buff_Item {
     FIELD(break_count, int32_t);                            // int32 (4)
     FIELD(m_flResetTime, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3984918, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3988078, 126 total) ---
 };
 
 } // namespace sdk

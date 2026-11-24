@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Shredder_ChakramAlias_shredder_chakram_2 (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Ability_Shredder_Chakram
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_SHREDDER_CHAKRAMALIAS_SHREDDER_CHAKRAM_2_HPP
 #define ISDK_C_DOTA_ABILITY_SHREDDER_CHAKRAMALIAS_SHREDDER_CHAKRAM_2_HPP
@@ -16,9 +16,9 @@ struct C_DOTA_Ability_Shredder_ChakramAlias_shredder_chakram_2 : C_DOTA_Ability_
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Shredder_ChakramAlias_shredder_chakram_2");
 
 
-    // --- Virtual functions (vtable RVA: 0x45C9090, 368 total) ---
+    // --- Virtual functions (vtable RVA: 0x45CB970, 368 total) ---
     VFUNC_RAW(366);                                         // sig: 48 83 EC 58 0F 29 74 24 40 0F 28 F2 41 8...
-    VFUNC_RAW(367);                                         // sig: F3 0F 10 05 2C 92 A0 02 C3 CC CC CC CC C...
+    VFUNC_RAW(367);                                         // sig: F3 0F 10 05 AC 9B A0 02 C3 CC CC CC CC C...
 };
 
 } // namespace sdk

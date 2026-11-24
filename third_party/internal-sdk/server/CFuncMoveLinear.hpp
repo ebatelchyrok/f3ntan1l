@@ -2,7 +2,7 @@
 // Class: CFuncMoveLinear (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseToggle
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CFUNCMOVELINEAR_HPP
 #define ISDK_CFUNCMOVELINEAR_HPP
@@ -31,7 +31,7 @@ struct CFuncMoveLinear : CBaseToggle {
     FIELD(m_bAllowMovableNavMeshDockingOnEntireEntity, bool);// bool (1)
     FIELD(m_bCreateNavObstacle, bool);                      // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3034760, 282 total) ---
+    // --- Virtual functions (vtable RVA: 0x3037760, 282 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Invoker_EMP_Pull (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_INVOKER_EMP_PULL_HPP
 #define ISDK_CDOTA_MODIFIER_INVOKER_EMP_PULL_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Invoker_EMP_Pull : CDOTA_Buff {
     FIELD(m_vCenter, Vec3);                                 // VectorWS (12)
     FIELD(m_flLastThinkTime, float);                        // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x34A6FD8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34ACCF8, 125 total) ---
 };
 
 } // namespace sdk

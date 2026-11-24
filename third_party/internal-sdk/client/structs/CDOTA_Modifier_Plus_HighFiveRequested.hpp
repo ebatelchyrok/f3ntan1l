@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Plus_HighFiveRequested (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PLUS_HIGHFIVEREQUESTED_HPP
 #define ISDK_CDOTA_MODIFIER_PLUS_HIGHFIVEREQUESTED_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Plus_HighFiveRequested : CDOTA_Buff {
     FIELD(m_bFirstThink, bool);                             // bool (1)
     FIELD(high_five_level, int32_t);                        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4BA64A0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4BA81C0, 111 total) ---
 };
 
 } // namespace sdk

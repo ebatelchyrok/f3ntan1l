@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Watch_Tower_Invulnerable (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Invulnerable
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WATCH_TOWER_INVULNERABLE_HPP
 #define ISDK_CDOTA_MODIFIER_WATCH_TOWER_INVULNERABLE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Watch_Tower_Invulnerable : CDOTA_Modifier_Invulnerable {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Watch_Tower_Invulnerable");
 
 
-    // --- Virtual functions (vtable RVA: 0x4977640, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x49795E0, 111 total) ---
 };
 
 } // namespace sdk

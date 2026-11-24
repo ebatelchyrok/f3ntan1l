@@ -2,7 +2,7 @@
 // Class: CDOTABehaviorCommandMoveToPositionToCast (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABehaviorCommandListener
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTABEHAVIORCOMMANDMOVETOPOSITIONTOCAST_HPP
 #define ISDK_CDOTABEHAVIORCOMMANDMOVETOPOSITIONTOCAST_HPP
@@ -21,7 +21,7 @@ struct CDOTABehaviorCommandMoveToPositionToCast {
     FIELD(m_bTurningToTarget, bool);                        // bool (1)
     FIELD(m_flTargetAngle, float);                          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x426E568, 130 total) ---
+    // --- Virtual functions (vtable RVA: 0x42711B8, 130 total) ---
 };
 
 } // namespace sdk

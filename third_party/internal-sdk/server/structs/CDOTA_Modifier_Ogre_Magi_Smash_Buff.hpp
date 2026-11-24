@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Ogre_Magi_Smash_Buff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_OGRE_MAGI_SMASH_BUFF_HPP
 #define ISDK_CDOTA_MODIFIER_OGRE_MAGI_SMASH_BUFF_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Ogre_Magi_Smash_Buff : CDOTA_Buff {
     FIELD(attacks, int32_t);                                // int32 (4)
     FIELD(damage, int32_t);                                 // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3762480, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3766120, 126 total) ---
 };
 
 } // namespace sdk

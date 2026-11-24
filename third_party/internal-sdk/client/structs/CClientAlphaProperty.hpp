@@ -2,7 +2,7 @@
 // Class: CClientAlphaProperty (runtime-resolved offsets)
 // Module: client.dll
 // Parent: IClientAlphaProperty
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CCLIENTALPHAPROPERTY_HPP
 #define ISDK_CCLIENTALPHAPROPERTY_HPP
@@ -27,7 +27,7 @@ struct CClientAlphaProperty : IClientAlphaProperty {
     FIELD(m_flRenderFxStartTime, float);                    // GameTime_t (4)
     FIELD(m_flRenderFxDuration, float);                     // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4A57C60, 10 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A59940, 10 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Luna_Glaives_DamageMult (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LUNA_GLAIVES_DAMAGEMULT_HPP
 #define ISDK_CDOTA_MODIFIER_LUNA_GLAIVES_DAMAGEMULT_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Luna_Glaives_DamageMult : CDOTA_Buff {
 
     FIELD(attack_power, float);                             // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x35ACE68, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x35B0E80, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_Creature_Phoenix_Sun (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_CREATURE_PHOENIX_SUN_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_CREATURE_PHOENIX_SUN_HPP
@@ -26,7 +26,7 @@ struct CDOTA_Modifier_AghsFort_Creature_Phoenix_Sun : CDOTA_Buff {
     FIELD(m_iAttackCount, int32_t);                         // int32 (4)
     FIELD(creep_attacks_count, int32_t);                    // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3EB9210, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3EBC278, 125 total) ---
 };
 
 } // namespace sdk

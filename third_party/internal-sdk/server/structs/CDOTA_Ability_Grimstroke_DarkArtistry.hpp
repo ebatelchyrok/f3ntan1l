@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Grimstroke_DarkArtistry (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_GRIMSTROKE_DARKARTISTRY_HPP
 #define ISDK_CDOTA_ABILITY_GRIMSTROKE_DARKARTISTRY_HPP
@@ -48,7 +48,7 @@ struct CDOTA_Ability_Grimstroke_DarkArtistry : CDOTABaseAbility {
     FIELD(vector_deg_turn_divisor, float);                  // float32 (4)
     FIELD(vision_duration, float);                          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3724770, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x37280B0, 424 total) ---
 };
 
 } // namespace sdk

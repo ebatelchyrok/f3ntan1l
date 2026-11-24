@@ -2,7 +2,7 @@
 // Class: CDOTA_ArcanaDataEntity_DrowRanger (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_ArcanaDataEntity_Base
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ARCANADATAENTITY_DROWRANGER_HPP
 #define ISDK_CDOTA_ARCANADATAENTITY_DROWRANGER_HPP
@@ -19,7 +19,7 @@ struct CDOTA_ArcanaDataEntity_DrowRanger : CDOTA_ArcanaDataEntity_Base {
     FIELD_ARRAY(m_vecDrowRangerArcanaDeathTime, float, 24); // GameTime_t[24] (96)
     FIELD_ARRAY(m_vecDrowRangerArcanaKillTime, float, 24);  // GameTime_t[24] (96)
 
-    // --- Virtual functions (vtable RVA: 0x4932C60, 3 total) ---
+    // --- Virtual functions (vtable RVA: 0x4934930, 3 total) ---
 };
 
 } // namespace sdk

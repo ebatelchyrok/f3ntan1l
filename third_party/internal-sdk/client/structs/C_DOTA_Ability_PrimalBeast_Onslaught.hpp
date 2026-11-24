@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_PrimalBeast_Onslaught (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_PRIMALBEAST_ONSLAUGHT_HPP
 #define ISDK_C_DOTA_ABILITY_PRIMALBEAST_ONSLAUGHT_HPP
@@ -25,8 +25,8 @@ struct C_DOTA_Ability_PrimalBeast_Onslaught : C_DOTABaseAbility {
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
     FIELD(m_nProjectileID, int32_t);                        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x45A68F0, 367 total) ---
-    VFUNC_RAW(366);                                         // sig: 48 89 5C 24 10 57 48 83 EC 50 48 83 B9 F... reads: 0x5F0
+    // --- Virtual functions (vtable RVA: 0x45A91D0, 367 total) ---
+    VFUNC_RAW(366);                                         // sig: 48 89 5C 24 10 57 48 83 EC 50 48 83 B9 F...
 };
 
 } // namespace sdk

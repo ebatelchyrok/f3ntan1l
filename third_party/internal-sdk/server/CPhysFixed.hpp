@@ -2,7 +2,7 @@
 // Class: CPhysFixed (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPhysConstraint
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPHYSFIXED_HPP
 #define ISDK_CPHYSFIXED_HPP
@@ -24,7 +24,7 @@ struct CPhysFixed : CPhysConstraint {
     FIELD(m_sBoneName1, void*);                             // CUtlSymbolLarge (8)
     FIELD(m_sBoneName2, void*);                             // CUtlSymbolLarge (8)
 
-    // --- Virtual functions (vtable RVA: 0x3E5ABF8, 239 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E5D7C8, 239 total) ---
 };
 
 } // namespace sdk

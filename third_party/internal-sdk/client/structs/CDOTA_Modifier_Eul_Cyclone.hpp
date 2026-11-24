@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Eul_Cyclone (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Cyclone
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_EUL_CYCLONE_HPP
 #define ISDK_CDOTA_MODIFIER_EUL_CYCLONE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Eul_Cyclone : CDOTA_Modifier_Cyclone {
     FIELD(m_hBlocker, CHandle);                             // CHandle< C_BaseEntity > (4)
     FIELD(m_bBlockerCreated, bool);                         // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x474E058, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4750938, 111 total) ---
 };
 
 } // namespace sdk

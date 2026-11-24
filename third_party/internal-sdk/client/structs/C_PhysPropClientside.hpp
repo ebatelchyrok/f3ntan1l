@@ -2,7 +2,7 @@
 // Class: C_PhysPropClientside (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BreakableProp
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_PHYSPROPCLIENTSIDE_HPP
 #define ISDK_C_PHYSPROPCLIENTSIDE_HPP
@@ -22,7 +22,7 @@ struct C_PhysPropClientside : C_BreakableProp {
     FIELD(m_vecDamageDirection, Vec3);                      // Vector (12)
     FIELD(m_nDamageType, int32_t);                          // DamageTypes_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x4A68BC8, 294 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A6A8D8, 294 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Shredder_ReturnChakramAlias_shredder_return_chakram_2 (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Ability_Shredder_ReturnChakram
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_SHREDDER_RETURNCHAKRAMALIAS_SHREDDER_RETURN_CHAKRAM_2_HPP
 #define ISDK_C_DOTA_ABILITY_SHREDDER_RETURNCHAKRAMALIAS_SHREDDER_RETURN_CHAKRAM_2_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Shredder_ReturnChakramAlias_shredder_return_chakram_2 : C_
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Shredder_ReturnChakramAlias_shredder_return_chakram_2");
 
 
-    // --- Virtual functions (vtable RVA: 0x45CA7E8, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x45CD0C8, 367 total) ---
 };
 
 } // namespace sdk

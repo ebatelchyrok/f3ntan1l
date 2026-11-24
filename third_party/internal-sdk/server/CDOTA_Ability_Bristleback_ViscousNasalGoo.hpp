@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Bristleback_ViscousNasalGoo (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_BRISTLEBACK_VISCOUSNASALGOO_HPP
 #define ISDK_CDOTA_ABILITY_BRISTLEBACK_VISCOUSNASALGOO_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Bristleback_ViscousNasalGoo : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Bristleback_ViscousNasalGoo");
 
 
-    // --- Virtual functions (vtable RVA: 0x36CEAE0, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x36D23E0, 424 total) ---
 };
 
 } // namespace sdk

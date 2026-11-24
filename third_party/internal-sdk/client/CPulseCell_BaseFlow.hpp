@@ -2,7 +2,7 @@
 // Class: CPulseCell_BaseFlow (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CPulseCell_Base
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_BASEFLOW_HPP
 #define ISDK_CPULSECELL_BASEFLOW_HPP
@@ -16,7 +16,7 @@ struct CPulseCell_BaseFlow : CPulseCell_Base {
     SCHEMA_CLASS("client.dll", "CPulseCell_BaseFlow");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DA6680, 11 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DA8680, 11 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA E8 ? ? ? ? 48...
     VFUNC_RAW(1);                                           // sig: E9 ? ? ? ? CC CC CC CC CC CC CC CC CC CC...
     VFUNC_RAW(2);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 83 BA 4...

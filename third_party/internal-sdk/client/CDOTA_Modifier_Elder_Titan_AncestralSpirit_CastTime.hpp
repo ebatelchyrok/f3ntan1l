@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Elder_Titan_AncestralSpirit_CastTime (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ELDER_TITAN_ANCESTRALSPIRIT_CASTTIME_HPP
 #define ISDK_CDOTA_MODIFIER_ELDER_TITAN_ANCESTRALSPIRIT_CASTTIME_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Elder_Titan_AncestralSpirit_CastTime : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Elder_Titan_AncestralSpirit_CastTime");
 
 
-    // --- Virtual functions (vtable RVA: 0x43D4D78, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43D7678, 111 total) ---
 };
 
 } // namespace sdk

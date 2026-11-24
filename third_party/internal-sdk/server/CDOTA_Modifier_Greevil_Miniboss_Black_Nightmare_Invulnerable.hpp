@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Greevil_Miniboss_Black_Nightmare_Invulnerable (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Invulnerable
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_GREEVIL_MINIBOSS_BLACK_NIGHTMARE_INVULNERABLE_HPP
 #define ISDK_CDOTA_MODIFIER_GREEVIL_MINIBOSS_BLACK_NIGHTMARE_INVULNERABLE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Greevil_Miniboss_Black_Nightmare_Invulnerable : CDOTA_Modi
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Greevil_Miniboss_Black_Nightmare_Invulnerable");
 
 
-    // --- Virtual functions (vtable RVA: 0x3D70C58, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D738D0, 125 total) ---
 };
 
 } // namespace sdk

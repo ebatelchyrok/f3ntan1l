@@ -2,7 +2,7 @@
 // Class: CSpriteOriented (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_Sprite
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSPRITEORIENTED_HPP
 #define ISDK_CSPRITEORIENTED_HPP
@@ -16,7 +16,7 @@ struct CSpriteOriented : C_Sprite {
     SCHEMA_CLASS("client.dll", "CSpriteOriented");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DBC660, 264 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DBE660, 264 total) ---
 };
 
 } // namespace sdk

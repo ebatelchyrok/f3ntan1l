@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Nevermore_Necromastery_Fear (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Nevermore_Requiem_Fear
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NEVERMORE_NECROMASTERY_FEAR_HPP
 #define ISDK_CDOTA_MODIFIER_NEVERMORE_NECROMASTERY_FEAR_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Nevermore_Necromastery_Fear : CDOTA_Modifier_Nevermore_Req
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Nevermore_Necromastery_Fear");
 
 
-    // --- Virtual functions (vtable RVA: 0x3FA1A98, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FA4AB0, 111 total) ---
 };
 
 } // namespace sdk

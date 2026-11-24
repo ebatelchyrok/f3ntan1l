@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Venomancer_PoisonSting (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Venomancer_PoisonStingBase
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VENOMANCER_POISONSTING_HPP
 #define ISDK_CDOTA_MODIFIER_VENOMANCER_POISONSTING_HPP
@@ -16,9 +16,9 @@ struct CDOTA_Modifier_Venomancer_PoisonSting : CDOTA_Modifier_Venomancer_PoisonS
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Venomancer_PoisonSting");
 
 
-    // --- Virtual functions (vtable RVA: 0x33D3680, 128 total) ---
-    VFUNC_RAW(125);                                         // sig: F3 0F 10 81 FC 1A 00 00 33 C0 0F 57 05 1... reads: 0x1AFC
-    VFUNC_RAW(126);                                         // sig: F3 0F 10 81 08 1B 00 00 33 C0 0F 57 05 E... reads: 0x1B08
+    // --- Virtual functions (vtable RVA: 0x33D7780, 128 total) ---
+    VFUNC_RAW(125);                                         // sig: F3 0F 10 81 FC 1A 00 00 33 C0 0F 57 05 C...
+    VFUNC_RAW(126);                                         // sig: F3 0F 10 81 08 1B 00 00 33 C0 0F 57 05 B...
     VFUNC_RAW(127);                                         // sig: 66 0F 6E 81 F8 1A 00 00 33 C0 0F 5B C0 4...
 };
 

@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Weaver_TheSwarm (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_WEAVER_THESWARM_HPP
 #define ISDK_C_DOTA_ABILITY_WEAVER_THESWARM_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Weaver_TheSwarm : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Weaver_TheSwarm");
 
 
-    // --- Virtual functions (vtable RVA: 0x43A8E00, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x43AB670, 367 total) ---
     VFUNC_RAW(366);                                         // sig: 40 53 48 83 EC 60 0F 29 7C 24 40 0F 28 F...
 };
 

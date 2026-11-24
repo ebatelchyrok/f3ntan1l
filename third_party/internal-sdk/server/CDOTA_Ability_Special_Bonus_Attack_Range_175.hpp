@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Special_Bonus_Attack_Range_175 (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SPECIAL_BONUS_ATTACK_RANGE_175_HPP
 #define ISDK_CDOTA_ABILITY_SPECIAL_BONUS_ATTACK_RANGE_175_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Special_Bonus_Attack_Range_175 : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Special_Bonus_Attack_Range_175");
 
 
-    // --- Virtual functions (vtable RVA: 0x40AE8D8, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x40B1488, 424 total) ---
 };
 
 } // namespace sdk

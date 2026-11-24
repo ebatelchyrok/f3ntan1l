@@ -2,7 +2,7 @@
 // Class: C_RopeKeyframe (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseModelEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_ROPEKEYFRAME_HPP
 #define ISDK_C_ROPEKEYFRAME_HPP
@@ -57,7 +57,7 @@ struct C_RopeKeyframe : C_BaseModelEntity {
     FIELD_ARRAY(m_vCachedEndPointAttachmentAngle, QAngle, 2);// QAngle[2] (24)
     FIELD(m_bConstrainBetweenEndpoints, bool);              // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4A54120, 262 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A55E30, 262 total) ---
 };
 
 } // namespace sdk

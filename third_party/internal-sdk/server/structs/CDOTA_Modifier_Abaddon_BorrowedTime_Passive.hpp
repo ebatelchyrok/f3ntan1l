@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Abaddon_BorrowedTime_Passive (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ABADDON_BORROWEDTIME_PASSIVE_HPP
 #define ISDK_CDOTA_MODIFIER_ABADDON_BORROWEDTIME_PASSIVE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Abaddon_BorrowedTime_Passive : CDOTA_Buff {
 
     FIELD(hp_threshold, int32_t);                           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x36989A8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x369C260, 125 total) ---
 };
 
 } // namespace sdk

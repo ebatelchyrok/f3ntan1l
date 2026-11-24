@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_VilePhial_Counter (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_VILEPHIAL_COUNTER_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_VILEPHIAL_COUNTER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Item_VilePhial_Counter : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Item_VilePhial_Counter");
 
 
-    // --- Virtual functions (vtable RVA: 0x48E0348, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x48E2C58, 111 total) ---
 };
 
 } // namespace sdk

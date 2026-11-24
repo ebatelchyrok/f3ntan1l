@@ -2,7 +2,7 @@
 // Class: C_BaseAnimatingOverlay (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CBaseAnimatingActivity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_BASEANIMATINGOVERLAY_HPP
 #define ISDK_C_BASEANIMATINGOVERLAY_HPP
@@ -16,7 +16,7 @@ struct C_BaseAnimatingOverlay : CBaseAnimatingActivity {
     SCHEMA_CLASS("client.dll", "C_BaseAnimatingOverlay");
 
 
-    // --- Virtual functions (vtable RVA: 0x3D79F20, 283 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D7BF20, 283 total) ---
 };
 
 } // namespace sdk

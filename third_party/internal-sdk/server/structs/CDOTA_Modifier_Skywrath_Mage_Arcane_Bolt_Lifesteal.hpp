@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Skywrath_Mage_Arcane_Bolt_Lifesteal (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SKYWRATH_MAGE_ARCANE_BOLT_LIFESTEAL_HPP
 #define ISDK_CDOTA_MODIFIER_SKYWRATH_MAGE_ARCANE_BOLT_LIFESTEAL_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Skywrath_Mage_Arcane_Bolt_Lifesteal : CDOTA_Buff {
 
     FIELD(lifesteal_amt, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x389C050, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x389F7E0, 125 total) ---
 };
 
 } // namespace sdk

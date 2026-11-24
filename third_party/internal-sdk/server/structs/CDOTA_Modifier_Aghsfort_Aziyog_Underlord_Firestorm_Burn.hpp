@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Aghsfort_Aziyog_Underlord_Firestorm_Burn (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_AZIYOG_UNDERLORD_FIRESTORM_BURN_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_AZIYOG_UNDERLORD_FIRESTORM_BURN_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Aghsfort_Aziyog_Underlord_Firestorm_Burn : CDOTA_Buff {
     FIELD(burn_damage, float);                              // float32 (4)
     FIELD(burn_interval, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3E9E230, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3EA11F0, 125 total) ---
 };
 
 } // namespace sdk

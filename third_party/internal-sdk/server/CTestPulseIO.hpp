@@ -2,7 +2,7 @@
 // Class: CTestPulseIO (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CLogicalEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CTESTPULSEIO_HPP
 #define ISDK_CTESTPULSEIO_HPP
@@ -39,7 +39,7 @@ struct CTestPulseIO : CLogicalEntity {
     FIELD_BLOB(m_OnInternalTestEntityHandleInt, 32);        // CEntityOutputTemplate< CTestPulseIO::EntityHandleIntArgs_t > (32)
     FIELD_BLOB(m_OnInternalTestStringStringString, 48);     // CEntityOutputTemplate< CTestPulseIO::ThreeStringArgs_t > (48)
 
-    // --- Virtual functions (vtable RVA: 0x303DF38, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3040F38, 236 total) ---
 };
 
 } // namespace sdk

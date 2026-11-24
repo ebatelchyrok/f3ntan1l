@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_VoidwalkerScythe (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_VOIDWALKERSCYTHE_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_VOIDWALKERSCYTHE_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Item_VoidwalkerScythe : CDOTA_Buff_Item {
     FIELD_BLOB(m_InFlightAttackRecords, 24);                // CUtlVector< AttackRecord_t > (24)
     FIELD(m_nCounter, int32_t);                             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x478E130, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x4790A58, 112 total) ---
     VFUNC_RAW(111);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

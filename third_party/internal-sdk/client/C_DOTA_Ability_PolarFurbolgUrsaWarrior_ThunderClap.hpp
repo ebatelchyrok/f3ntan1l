@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_PolarFurbolgUrsaWarrior_ThunderClap (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_POLARFURBOLGURSAWARRIOR_THUNDERCLAP_HPP
 #define ISDK_C_DOTA_ABILITY_POLARFURBOLGURSAWARRIOR_THUNDERCLAP_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_PolarFurbolgUrsaWarrior_ThunderClap : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_PolarFurbolgUrsaWarrior_ThunderClap");
 
 
-    // --- Virtual functions (vtable RVA: 0x49C5678, 369 total) ---
+    // --- Virtual functions (vtable RVA: 0x49C7388, 369 total) ---
     VFUNC_RAW(366);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

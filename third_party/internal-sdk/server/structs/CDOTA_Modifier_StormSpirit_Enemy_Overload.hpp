@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_StormSpirit_Enemy_Overload (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_STORMSPIRIT_ENEMY_OVERLOAD_HPP
 #define ISDK_CDOTA_MODIFIER_STORMSPIRIT_ENEMY_OVERLOAD_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_StormSpirit_Enemy_Overload : CDOTA_Buff {
     FIELD_BLOB(m_vecHitUnits, 24);                          // CUtlVector< CHandle< CBaseEntity > > (24)
     FIELD_BLOB(m_nAttackRecordIndex, 2);                    // AttackRecord_t (2)
 
-    // --- Virtual functions (vtable RVA: 0x327FAF8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3283B48, 125 total) ---
 };
 
 } // namespace sdk

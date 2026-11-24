@@ -2,7 +2,7 @@
 // Class: INextBotBody (runtime-resolved offsets)
 // Module: server.dll
 // Parent: INextBotComponent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_INEXTBOTBODY_HPP
 #define ISDK_INEXTBOTBODY_HPP
@@ -16,7 +16,7 @@ struct INextBotBody : INextBotComponent {
     SCHEMA_CLASS("server.dll", "INextBotBody");
 
 
-    // --- Virtual functions (vtable RVA: 0x42549E0, 81 total) ---
+    // --- Virtual functions (vtable RVA: 0x4257590, 81 total) ---
 };
 
 } // namespace sdk

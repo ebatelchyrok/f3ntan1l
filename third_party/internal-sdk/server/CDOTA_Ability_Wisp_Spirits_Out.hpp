@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Wisp_Spirits_Out (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_WISP_SPIRITS_OUT_HPP
 #define ISDK_CDOTA_ABILITY_WISP_SPIRITS_OUT_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Wisp_Spirits_Out : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Wisp_Spirits_Out");
 
 
-    // --- Virtual functions (vtable RVA: 0x394F948, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x39530A8, 424 total) ---
 };
 
 } // namespace sdk

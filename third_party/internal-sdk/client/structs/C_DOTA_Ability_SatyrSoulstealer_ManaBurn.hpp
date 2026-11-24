@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_SatyrSoulstealer_ManaBurn (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_SATYRSOULSTEALER_MANABURN_HPP
 #define ISDK_C_DOTA_ABILITY_SATYRSOULSTEALER_MANABURN_HPP
@@ -19,7 +19,7 @@ struct C_DOTA_Ability_SatyrSoulstealer_ManaBurn : C_DOTABaseAbility {
     FIELD(hNeutralTarget, CHandle);                         // CHandle< C_BaseEntity > (4)
     FIELD(m_flTimeBuffer, float);                           // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x49D9ED8, 369 total) ---
+    // --- Virtual functions (vtable RVA: 0x49DBBE8, 369 total) ---
 };
 
 } // namespace sdk

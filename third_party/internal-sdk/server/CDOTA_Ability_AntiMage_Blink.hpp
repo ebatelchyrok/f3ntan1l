@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_AntiMage_Blink (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_ANTIMAGE_BLINK_HPP
 #define ISDK_CDOTA_ABILITY_ANTIMAGE_BLINK_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_AntiMage_Blink : CDOTABaseAbility {
 
     FIELD_BLOB(m_nBuildupFXIndex, 4);                       // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x31DD0A0, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x31E0DB0, 424 total) ---
 };
 
 } // namespace sdk

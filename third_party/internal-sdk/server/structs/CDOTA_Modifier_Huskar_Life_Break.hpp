@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Huskar_Life_Break (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_MoveSpeed_Percentage
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_HUSKAR_LIFE_BREAK_HPP
 #define ISDK_CDOTA_MODIFIER_HUSKAR_LIFE_BREAK_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Huskar_Life_Break : CDOTA_Modifier_MoveSpeed_Percentage {
 
     FIELD(attack_speed, int32_t);                           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x34B3E28, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x34BAAB0, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 66 0F 6E 81 F8 1A 00 00 33 C0 0F 5B C0 4...
 };
 

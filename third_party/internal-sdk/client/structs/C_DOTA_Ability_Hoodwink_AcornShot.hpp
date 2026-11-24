@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Hoodwink_AcornShot (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_HOODWINK_ACORNSHOT_HPP
 #define ISDK_C_DOTA_ABILITY_HOODWINK_ACORNSHOT_HPP
@@ -25,7 +25,7 @@ struct C_DOTA_Ability_Hoodwink_AcornShot : C_DOTABaseAbility {
     FIELD(bounces_after_tree_bounce, int32_t);              // int32 (4)
     FIELD(bBouncedOffTree, bool);                           // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x445D080, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x445F940, 366 total) ---
 };
 
 } // namespace sdk

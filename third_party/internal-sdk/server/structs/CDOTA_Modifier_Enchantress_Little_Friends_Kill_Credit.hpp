@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Enchantress_Little_Friends_Kill_Credit (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ENCHANTRESS_LITTLE_FRIENDS_KILL_CREDIT_HPP
 #define ISDK_CDOTA_MODIFIER_ENCHANTRESS_LITTLE_FRIENDS_KILL_CREDIT_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Enchantress_Little_Friends_Kill_Credit : CDOTA_Buff {
 
     FIELD_BLOB(m_InFlightAttackRecords, 24);                // CUtlVector< AttackRecord_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x349A600, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x349FDF8, 125 total) ---
 };
 
 } // namespace sdk

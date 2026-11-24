@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Special_Bonus_Tree_Walking (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SPECIAL_BONUS_TREE_WALKING_HPP
 #define ISDK_CDOTA_MODIFIER_SPECIAL_BONUS_TREE_WALKING_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Special_Bonus_Tree_Walking : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Special_Bonus_Tree_Walking");
 
 
-    // --- Virtual functions (vtable RVA: 0x4BCD2C8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4BCFD90, 111 total) ---
 };
 
 } // namespace sdk

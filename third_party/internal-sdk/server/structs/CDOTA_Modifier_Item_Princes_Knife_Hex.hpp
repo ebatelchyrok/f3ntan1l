@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Princes_Knife_Hex (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Hexed
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_PRINCES_KNIFE_HEX_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_PRINCES_KNIFE_HEX_HPP
@@ -17,8 +17,8 @@ struct CDOTA_Modifier_Item_Princes_Knife_Hex : CDOTA_Modifier_Hexed {
 
     FIELD(movespeed, int32_t);                              // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3C04888, 130 total) ---
-    VFUNC_RAW(127);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B 01 4... reads: 0x6C
+    // --- Virtual functions (vtable RVA: 0x3C08018, 130 total) ---
+    VFUNC_RAW(127);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B 01 4...
     VFUNC_RAW(128);                                         // sig: 66 0F 6E 81 F8 1A 00 00 0F 5B C0 C3 CC C...
     VFUNC_RAW(129);                                         // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 81 E...
 };

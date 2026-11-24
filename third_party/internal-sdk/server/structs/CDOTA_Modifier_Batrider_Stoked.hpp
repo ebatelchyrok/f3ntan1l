@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Batrider_Stoked (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BATRIDER_STOKED_HPP
 #define ISDK_CDOTA_MODIFIER_BATRIDER_STOKED_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Batrider_Stoked : CDOTA_Buff {
 
     FIELD(duration, float);                                 // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x348D960, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3490FF8, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 5C 24 08 48 89 6C 24 10 48 89 74 2...
 };
 

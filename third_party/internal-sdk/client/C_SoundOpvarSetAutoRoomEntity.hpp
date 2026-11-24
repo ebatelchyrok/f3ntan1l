@@ -2,7 +2,7 @@
 // Class: C_SoundOpvarSetAutoRoomEntity (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_SoundOpvarSetPointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_SOUNDOPVARSETAUTOROOMENTITY_HPP
 #define ISDK_C_SOUNDOPVARSETAUTOROOMENTITY_HPP
@@ -16,7 +16,7 @@ struct C_SoundOpvarSetAutoRoomEntity : C_SoundOpvarSetPointEntity {
     SCHEMA_CLASS("client.dll", "C_SoundOpvarSetAutoRoomEntity");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DBA0B0, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DBC0B0, 229 total) ---
 };
 
 } // namespace sdk

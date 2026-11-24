@@ -2,7 +2,7 @@
 // Class: CPulseCell_IsRequirementValid (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CPulseCell_BaseRequirement
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_ISREQUIREMENTVALID_HPP
 #define ISDK_CPULSECELL_ISREQUIREMENTVALID_HPP
@@ -16,7 +16,7 @@ struct CPulseCell_IsRequirementValid : CPulseCell_BaseRequirement {
     SCHEMA_CLASS("client.dll", "CPulseCell_IsRequirementValid");
 
 
-    // --- Virtual functions (vtable RVA: 0x5223940, 14 total) ---
+    // --- Virtual functions (vtable RVA: 0x5224940, 14 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: E9 ? ? ? ? CC CC CC CC CC CC CC CC CC CC...
     VFUNC_RAW(2);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 83 BA 4...

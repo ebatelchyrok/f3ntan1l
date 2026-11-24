@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_JumpBoots (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_JUMPBOOTS_HPP
 #define ISDK_CDOTA_MODIFIER_JUMPBOOTS_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_JumpBoots : CDOTA_Buff {
 
     FIELD(push_length, int32_t);                            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4188E48, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x418C1D0, 111 total) ---
 };
 
 } // namespace sdk

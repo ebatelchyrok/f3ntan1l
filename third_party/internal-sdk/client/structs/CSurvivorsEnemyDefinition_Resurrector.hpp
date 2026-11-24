@@ -2,7 +2,7 @@
 // Class: CSurvivorsEnemyDefinition_Resurrector (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsEnemyDefinition
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSENEMYDEFINITION_RESURRECTOR_HPP
 #define ISDK_CSURVIVORSENEMYDEFINITION_RESURRECTOR_HPP
@@ -19,7 +19,7 @@ struct CSurvivorsEnemyDefinition_Resurrector : CSurvivorsEnemyDefinition {
     FIELD(m_flMovementSpeedMultiplierPerDeath, float);      // float32 (4)
     FIELD_BLOB(m_sResurrectParticleName, 224);              // CResourceNameTyped< CWeakHandle< InfoForResourceTypeIParticleSystemDefinition > > (224)
 
-    // --- Virtual functions (vtable RVA: 0x4FBDD40, 5 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FBFA20, 5 total) ---
 };
 
 } // namespace sdk

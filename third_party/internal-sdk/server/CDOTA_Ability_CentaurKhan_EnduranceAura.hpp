@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_CentaurKhan_EnduranceAura (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_CENTAURKHAN_ENDURANCEAURA_HPP
 #define ISDK_CDOTA_ABILITY_CENTAURKHAN_ENDURANCEAURA_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_CentaurKhan_EnduranceAura : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_CentaurKhan_EnduranceAura");
 
 
-    // --- Virtual functions (vtable RVA: 0x3D83978, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D86608, 424 total) ---
 };
 
 } // namespace sdk

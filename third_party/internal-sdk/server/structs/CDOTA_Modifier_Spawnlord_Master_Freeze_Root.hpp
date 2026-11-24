@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Spawnlord_Master_Freeze_Root (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SPAWNLORD_MASTER_FREEZE_ROOT_HPP
 #define ISDK_CDOTA_MODIFIER_SPAWNLORD_MASTER_FREEZE_ROOT_HPP
@@ -19,7 +19,8 @@ struct CDOTA_Modifier_Spawnlord_Master_Freeze_Root : CDOTA_Buff {
     FIELD(damage, float);                                   // float32 (4)
     FIELD(tick_interval, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3D53268, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D55EB0, 126 total) ---
+    VFUNC_RAW(125);                                         // sig: F3 0F 2C 81 FC 1A 00 00 C7 02 01 00 00 0...
 };
 
 } // namespace sdk

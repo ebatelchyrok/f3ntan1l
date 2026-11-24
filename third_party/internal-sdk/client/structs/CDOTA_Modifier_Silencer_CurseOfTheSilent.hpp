@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Silencer_CurseOfTheSilent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SILENCER_CURSEOFTHESILENT_HPP
 #define ISDK_CDOTA_MODIFIER_SILENCER_CURSEOFTHESILENT_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Silencer_CurseOfTheSilent : CDOTA_Buff {
     FIELD(movespeed, int32_t);                              // int32 (4)
     FIELD(undispellable, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x42F6FD0, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x42F8558, 112 total) ---
     VFUNC_RAW(111);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B DA 4...
 };
 

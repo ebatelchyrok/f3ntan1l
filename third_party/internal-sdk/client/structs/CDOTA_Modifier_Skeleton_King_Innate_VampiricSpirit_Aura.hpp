@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Skeleton_King_Innate_VampiricSpirit_Aura (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SKELETON_KING_INNATE_VAMPIRICSPIRIT_AURA_HPP
 #define ISDK_CDOTA_MODIFIER_SKELETON_KING_INNATE_VAMPIRICSPIRIT_AURA_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Skeleton_King_Innate_VampiricSpirit_Aura : CDOTA_Buff {
     FIELD(scepter_aura_radius, float);                      // float32 (4)
     FIELD(vampiric_aura, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x40680D8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x406ADA8, 111 total) ---
 };
 
 } // namespace sdk

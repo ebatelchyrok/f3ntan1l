@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Obsidian_Destroyer_AstralImprisonment_Prison (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_OBSIDIAN_DESTROYER_ASTRALIMPRISONMENT_PRISON_HPP
 #define ISDK_CDOTA_MODIFIER_OBSIDIAN_DESTROYER_ASTRALIMPRISONMENT_PRISON_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Obsidian_Destroyer_AstralImprisonment_Prison : CDOTA_Buff 
     FIELD(damage_mult, float);                              // float32 (4)
     FIELD_BLOB(m_nDebuffImmuneEffect, 4);                   // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x35A3028, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x35A4AE8, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ShadowShaman_Self_Hex (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Hexed
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SHADOWSHAMAN_SELF_HEX_HPP
 #define ISDK_CDOTA_MODIFIER_SHADOWSHAMAN_SELF_HEX_HPP
@@ -17,9 +17,9 @@ struct CDOTA_Modifier_ShadowShaman_Self_Hex : CDOTA_Modifier_Hexed {
 
     FIELD(allow_items, bool);                               // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x328EE28, 130 total) ---
-    VFUNC_RAW(127);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B 01 4... reads: 0x6C
-    VFUNC_RAW(128);                                         // sig: F3 0F 10 05 50 91 24 02 C3 CC CC CC CC C...
+    // --- Virtual functions (vtable RVA: 0x3292E70, 130 total) ---
+    VFUNC_RAW(127);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B 01 4...
+    VFUNC_RAW(128);                                         // sig: F3 0F 10 05 80 96 24 02 C3 CC CC CC CC C...
     VFUNC_RAW(129);                                         // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 81 E...
 };
 

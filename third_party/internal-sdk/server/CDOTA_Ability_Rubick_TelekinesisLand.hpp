@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Rubick_TelekinesisLand (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_RUBICK_TELEKINESISLAND_HPP
 #define ISDK_CDOTA_ABILITY_RUBICK_TELEKINESISLAND_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_Rubick_TelekinesisLand : CDOTABaseAbility {
 
     FIELD_BLOB(m_nLandPreviewFX, 4);                        // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x38BC428, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x38BFB98, 424 total) ---
 };
 
 } // namespace sdk

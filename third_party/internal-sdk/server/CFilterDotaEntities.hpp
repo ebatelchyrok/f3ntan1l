@@ -2,7 +2,7 @@
 // Class: CFilterDotaEntities (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseFilter
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CFILTERDOTAENTITIES_HPP
 #define ISDK_CFILTERDOTAENTITIES_HPP
@@ -17,7 +17,7 @@ struct CFilterDotaEntities : CBaseFilter {
 
     FIELD_BLOB(m_FilterFlags, 32);                          // CDotaEntityFilterFlags (32)
 
-    // --- Virtual functions (vtable RVA: 0x424BDA8, 238 total) ---
+    // --- Virtual functions (vtable RVA: 0x424E958, 238 total) ---
 };
 
 } // namespace sdk

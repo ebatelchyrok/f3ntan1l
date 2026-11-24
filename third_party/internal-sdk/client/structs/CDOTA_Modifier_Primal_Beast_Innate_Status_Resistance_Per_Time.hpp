@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Primal_Beast_Innate_Status_Resistance_Per_Time (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PRIMAL_BEAST_INNATE_STATUS_RESISTANCE_PER_TIME_HPP
 #define ISDK_CDOTA_MODIFIER_PRIMAL_BEAST_INNATE_STATUS_RESISTANCE_PER_TIME_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Primal_Beast_Innate_Status_Resistance_Per_Time : CDOTA_Buf
     FIELD(upgrade_rate, float);                             // float32 (4)
     FIELD(status_resistance_per_upgrade, int32_t);          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4556408, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4558CB8, 111 total) ---
 };
 
 } // namespace sdk

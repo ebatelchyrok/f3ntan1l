@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Mirana_SolarFlare (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MIRANA_SOLARFLARE_HPP
 #define ISDK_CDOTA_MODIFIER_MIRANA_SOLARFLARE_HPP
@@ -25,8 +25,8 @@ struct CDOTA_Modifier_Mirana_SolarFlare : CDOTA_Buff {
     FIELD(m_iTotalAmount, int32_t);                         // int32 (4)
     FIELD(ally_pct, int32_t);                               // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x31C2710, 130 total) ---
-    VFUNC_RAW(125);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 83 B9 04 1... reads: 0x1B04
+    // --- Virtual functions (vtable RVA: 0x31C8238, 130 total) ---
+    VFUNC_RAW(125);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 83 B9 04 1...
     VFUNC_RAW(126);                                         // sig: 40 53 48 83 EC 20 48 8B 01 48 8B DA FF 9...
     VFUNC_RAW(127);                                         // sig: 66 0F 6E 81 10 1B 00 00 33 C0 0F 5B C0 4...
     VFUNC_RAW(128);                                         // sig: 48 89 5C 24 08 48 89 6C 24 10 48 89 74 2...

@@ -17,14 +17,14 @@
  * probe instead of using a stale value.
  *
  * Anchors (for review only, never compiled in — the check script asserts them):
- *   OrderQueueCount            client +0x1C1A181  `mov edi,[r14+0x9A0]`
- *   OrderQueueEntries          client +0x1C1A21C  `shl rbx,6` / `add
- * rbx,[r14+0x9A8]` OrderQueueAppend           client +0x1C1A2BA  `dec
+ *   OrderQueueCount            client +0x1C19BD1  `mov edi,[r14+0x9A0]`
+ *   OrderQueueEntries          client +0x1C19C6C  `shl rbx,6` / `add
+ * rbx,[r14+0x9A8]` OrderQueueAppend           client +0x1C19D0A  `dec
  * [r14+0x9A0]` / `lea rcx,[r14+0x9A0]` ProjectileSpawnCore        client
- * +0x1BED250  `sub_181BED250` prologue NavMeshGetGroundHeight     server
- * +0x2C94AE0  `CNavMesh::GetGroundHeight` NavMeshGetNearestNav       server
- * +0x2C96230  `CNavMesh::GetNearestNav` GameEntitySystem           client
- * +0x18773BB  mirror of `dwGameEntitySystem`
+ * +0x1BECDC0  `sub_181BECDC0` prologue NavMeshGetGroundHeight     server
+ * +0x2C949A0  `CNavMesh::GetGroundHeight` NavMeshGetNearestNav       server
+ * +0x2C960F0  `CNavMesh::GetNearestNav` GameEntitySystem           client
+ * +0x1876F2B  mirror of `dwGameEntitySystem`
  */
 #pragma once
 #ifndef FENV_WORKER_PROBE_PATTERNS_HPP

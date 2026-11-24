@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Lion_Impale (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_LION_IMPALE_HPP
 #define ISDK_C_DOTA_ABILITY_LION_IMPALE_HPP
@@ -23,9 +23,9 @@ struct C_DOTA_Ability_Lion_Impale : C_DOTABaseAbility {
     FIELD(pierces_immunity, int32_t);                       // int32 (4)
     FIELD_BLOB(m_hHitEntities, 24);                         // CUtlVector< CHandle< C_BaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x4140F88, 368 total) ---
+    // --- Virtual functions (vtable RVA: 0x4143BF8, 368 total) ---
     VFUNC_RAW(366);                                         // sig: 40 53 48 83 EC 40 48 8B C2 48 8B D9 41 8...
-    VFUNC_RAW(367);                                         // sig: 48 83 EC 48 F3 0F 10 05 5C 59 D1 02 48 8...
+    VFUNC_RAW(367);                                         // sig: 48 83 EC 48 F3 0F 10 05 9C 5F D1 02 48 8...
 };
 
 } // namespace sdk

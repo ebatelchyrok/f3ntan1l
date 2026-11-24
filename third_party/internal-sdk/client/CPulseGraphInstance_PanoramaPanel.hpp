@@ -2,7 +2,7 @@
 // Class: CPulseGraphInstance_PanoramaPanel (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CBasePulseGraphInstance
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSEGRAPHINSTANCE_PANORAMAPANEL_HPP
 #define ISDK_CPULSEGRAPHINSTANCE_PANORAMAPANEL_HPP
@@ -16,7 +16,7 @@ struct CPulseGraphInstance_PanoramaPanel : CBasePulseGraphInstance {
     SCHEMA_CLASS("client.dll", "CPulseGraphInstance_PanoramaPanel");
 
 
-    // --- Virtual functions (vtable RVA: 0x5047C10, 42 total) ---
+    // --- Virtual functions (vtable RVA: 0x5049910, 42 total) ---
 };
 
 } // namespace sdk

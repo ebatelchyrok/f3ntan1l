@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DarkWillow_Terrorize_Thinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DARKWILLOW_TERRORIZE_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_DARKWILLOW_TERRORIZE_THINKER_HPP
@@ -32,7 +32,7 @@ struct CDOTA_Modifier_DarkWillow_Terrorize_Thinker : CDOTA_Buff {
     FIELD(think_interval, float);                           // float32 (4)
     FIELD(m_bInFlight, bool);                               // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x43E8478, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43EADB0, 111 total) ---
 };
 
 } // namespace sdk

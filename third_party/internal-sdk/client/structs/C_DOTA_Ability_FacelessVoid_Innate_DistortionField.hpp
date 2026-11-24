@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_FacelessVoid_Innate_DistortionField (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_FACELESSVOID_INNATE_DISTORTIONFIELD_HPP
 #define ISDK_C_DOTA_ABILITY_FACELESSVOID_INNATE_DISTORTIONFIELD_HPP
@@ -17,7 +17,7 @@ struct C_DOTA_Ability_FacelessVoid_Innate_DistortionField : C_DOTABaseAbility {
 
     FIELD(m_strCachedDependencyAbility, void*);             // CUtlString (8)
 
-    // --- Virtual functions (vtable RVA: 0x413C2C8, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x413EF38, 366 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Broodmother_StickySnare (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BROODMOTHER_STICKYSNARE_HPP
 #define ISDK_CDOTA_MODIFIER_BROODMOTHER_STICKYSNARE_HPP
@@ -31,7 +31,7 @@ struct CDOTA_Modifier_Broodmother_StickySnare : CDOTA_Buff {
     FIELD_BLOB(m_vecAffectedHeroes, 24);                    // CUtlVector< CHandle< C_BaseEntity > > (24)
     FIELD_BLOB(m_nWarmupFXIndex, 4);                        // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x4228AA8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x422BA48, 111 total) ---
 };
 
 } // namespace sdk

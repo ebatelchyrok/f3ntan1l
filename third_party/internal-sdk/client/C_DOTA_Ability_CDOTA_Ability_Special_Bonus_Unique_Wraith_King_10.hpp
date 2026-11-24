@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_CDOTA_Ability_Special_Bonus_Unique_Wraith_King_10 (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_CDOTA_ABILITY_SPECIAL_BONUS_UNIQUE_WRAITH_KING_10_HPP
 #define ISDK_C_DOTA_ABILITY_CDOTA_ABILITY_SPECIAL_BONUS_UNIQUE_WRAITH_KING_10_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_CDOTA_Ability_Special_Bonus_Unique_Wraith_King_10 : C_DOTA
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_CDOTA_Ability_Special_Bonus_Unique_Wraith_King_10");
 
 
-    // --- Virtual functions (vtable RVA: 0x4DA6FA0, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4DA8C90, 366 total) ---
 };
 
 } // namespace sdk

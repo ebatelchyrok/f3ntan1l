@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_TorrentEffectPotion_Thinker (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_TORRENTEFFECTPOTION_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_TORRENTEFFECTPOTION_THINKER_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_AghsFort_TorrentEffectPotion_Thinker : CDOTA_Buff_Item {
     FIELD(m_fDelay, float);                                 // float32 (4)
     FIELD(m_nTorrentDamage, int32_t);                       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3EA0FA8, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3EA3FC0, 126 total) ---
 };
 
 } // namespace sdk

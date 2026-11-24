@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Pugna_DrainSouls (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PUGNA_DRAINSOULS_HPP
 #define ISDK_CDOTA_MODIFIER_PUGNA_DRAINSOULS_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Pugna_DrainSouls : CDOTA_Buff {
     FIELD(health_drain_death_boost, float);                 // float32 (4)
     FIELD_BLOB(m_vecDrainedHeroes, 24);                     // CUtlVector< CHandle< CDOTA_BaseNPC > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x33141A8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x331B058, 125 total) ---
 };
 
 } // namespace sdk

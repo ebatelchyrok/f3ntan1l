@@ -2,7 +2,7 @@
 // Class: CDotaSubquestTutorialEvent (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDotaSubquestBase
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTASUBQUESTTUTORIALEVENT_HPP
 #define ISDK_CDOTASUBQUESTTUTORIALEVENT_HPP
@@ -17,7 +17,7 @@ struct CDotaSubquestTutorialEvent : CDotaSubquestBase {
 
     FIELD(m_sTutorialEvent, void*);                         // CUtlSymbolLarge (8)
 
-    // --- Virtual functions (vtable RVA: 0x3FA7A88, 237 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FAA638, 237 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ArcWarden_Flux_Alone (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Silence
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ARCWARDEN_FLUX_ALONE_HPP
 #define ISDK_CDOTA_MODIFIER_ARCWARDEN_FLUX_ALONE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_ArcWarden_Flux_Alone : CDOTA_Modifier_Silence {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_ArcWarden_Flux_Alone");
 
 
-    // --- Virtual functions (vtable RVA: 0x43D6E90, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43D9790, 111 total) ---
 };
 
 } // namespace sdk

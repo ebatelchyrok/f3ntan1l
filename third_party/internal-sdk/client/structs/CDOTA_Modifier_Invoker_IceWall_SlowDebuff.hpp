@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Invoker_IceWall_SlowDebuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_INVOKER_ICEWALL_SLOWDEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_INVOKER_ICEWALL_SLOWDEBUFF_HPP
@@ -28,7 +28,7 @@ struct CDOTA_Modifier_Invoker_IceWall_SlowDebuff : CDOTA_Buff {
     FIELD(m_NextRootTime, float);                           // GameTime_t (4)
     FIELD(m_bRootTriggered, bool);                          // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4215B80, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4218F80, 111 total) ---
 };
 
 } // namespace sdk

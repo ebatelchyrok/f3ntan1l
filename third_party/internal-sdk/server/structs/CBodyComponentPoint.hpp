@@ -2,7 +2,7 @@
 // Class: CBodyComponentPoint (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBodyComponent
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBODYCOMPONENTPOINT_HPP
 #define ISDK_CBODYCOMPONENTPOINT_HPP
@@ -17,7 +17,7 @@ struct CBodyComponentPoint : CBodyComponent {
 
     FIELD_BLOB(m_sceneNode, 272);                           // CGameSceneNode (272)
 
-    // --- Virtual functions (vtable RVA: 0x2FD1C38, 8 total) ---
+    // --- Virtual functions (vtable RVA: 0x2FD4C38, 8 total) ---
 };
 
 } // namespace sdk

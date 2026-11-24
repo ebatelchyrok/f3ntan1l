@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Terrorblade_Demon_Zeal (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_TERRORBLADE_DEMON_ZEAL_HPP
 #define ISDK_C_DOTA_ABILITY_TERRORBLADE_DEMON_ZEAL_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Terrorblade_Demon_Zeal : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Terrorblade_Demon_Zeal");
 
 
-    // --- Virtual functions (vtable RVA: 0x45F3350, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x45F5C30, 366 total) ---
 };
 
 } // namespace sdk

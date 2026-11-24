@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Invoker_EMP_Pull_Thinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_INVOKER_EMP_PULL_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_INVOKER_EMP_PULL_THINKER_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Invoker_EMP_Pull_Thinker : CDOTA_Buff {
 
     FIELD(area_of_effect, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x42454F8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x42488E0, 111 total) ---
 };
 
 } // namespace sdk

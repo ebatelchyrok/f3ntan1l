@@ -2,7 +2,7 @@
 // Class: C_DOTA_Unit_TargetDummy (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_BaseNPC_Hero
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_UNIT_TARGETDUMMY_HPP
 #define ISDK_C_DOTA_UNIT_TARGETDUMMY_HPP
@@ -20,7 +20,7 @@ struct C_DOTA_Unit_TargetDummy : C_DOTA_BaseNPC_Hero {
     FIELD(m_flStartDamageTime, float);                      // GameTime_t (4)
     FIELD(m_flLastTargetDummyDamageTime, float);            // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x42026E8, 512 total) ---
+    // --- Virtual functions (vtable RVA: 0x4205338, 512 total) ---
 };
 
 } // namespace sdk

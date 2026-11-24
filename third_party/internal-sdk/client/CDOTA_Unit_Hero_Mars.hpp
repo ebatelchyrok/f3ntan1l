@@ -2,7 +2,7 @@
 // Class: CDOTA_Unit_Hero_Mars (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_BaseNPC_Hero
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_UNIT_HERO_MARS_HPP
 #define ISDK_CDOTA_UNIT_HERO_MARS_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Unit_Hero_Mars : C_DOTA_BaseNPC_Hero {
     SCHEMA_CLASS("client.dll", "CDOTA_Unit_Hero_Mars");
 
 
-    // --- Virtual functions (vtable RVA: 0x44F1510, 512 total) ---
+    // --- Virtual functions (vtable RVA: 0x44F3DE0, 512 total) ---
 };
 
 } // namespace sdk

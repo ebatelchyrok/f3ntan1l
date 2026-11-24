@@ -2,7 +2,7 @@
 // Class: CPulseCell_Inflow_BaseEntrypoint (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CPulseCell_BaseFlow
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_INFLOW_BASEENTRYPOINT_HPP
 #define ISDK_CPULSECELL_INFLOW_BASEENTRYPOINT_HPP
@@ -18,7 +18,7 @@ struct CPulseCell_Inflow_BaseEntrypoint : CPulseCell_BaseFlow {
     FIELD(m_EntryChunk, int32_t);                           // PulseRuntimeChunkIndex_t (4)
     FIELD_BLOB(m_RegisterMap, 48);                          // PulseRegisterMap_t (48)
 
-    // --- Virtual functions (vtable RVA: 0x521DC70, 11 total) ---
+    // --- Virtual functions (vtable RVA: 0x521EC70, 11 total) ---
 };
 
 } // namespace sdk

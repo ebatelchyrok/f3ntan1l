@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Gyrocopter_Call_Down (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_GYROCOPTER_CALL_DOWN_HPP
 #define ISDK_CDOTA_MODIFIER_GYROCOPTER_CALL_DOWN_HPP
@@ -28,7 +28,7 @@ struct CDOTA_Modifier_Gyrocopter_Call_Down : CDOTA_Buff {
     FIELD(m_bIsTrackingMissile, bool);                      // bool (1)
     FIELD(m_hTrackingTarget, CHandle);                      // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x349DFE8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34A3948, 125 total) ---
 };
 
 } // namespace sdk

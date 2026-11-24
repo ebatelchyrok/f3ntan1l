@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Broodmother_SpinWeb (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BROODMOTHER_SPINWEB_HPP
 #define ISDK_CDOTA_MODIFIER_BROODMOTHER_SPINWEB_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Broodmother_SpinWeb : CDOTA_Buff {
     FIELD(bonus_turn_rate, float);                          // float32 (4)
     FIELD(flLastDamageTime, float);                         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x420CF28, 115 total) ---
+    // --- Virtual functions (vtable RVA: 0x4210258, 115 total) ---
 };
 
 } // namespace sdk

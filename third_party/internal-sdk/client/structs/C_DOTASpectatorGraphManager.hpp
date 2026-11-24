@@ -2,7 +2,7 @@
 // Class: C_DOTASpectatorGraphManager (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CAutoGameSystem
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTASPECTATORGRAPHMANAGER_HPP
 #define ISDK_C_DOTASPECTATORGRAPHMANAGER_HPP
@@ -32,7 +32,7 @@ struct C_DOTASpectatorGraphManager {
     FIELD_BLOB(m_vecPlayerSnapshots, 24);                   // CUtlVector< sPlayerSnapshot >[24] (576)
     FIELD(m_unDataChangedCount, uint32_t);                  // uint32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4E0D960, 67 total) ---
+    // --- Virtual functions (vtable RVA: 0x4E0F650, 67 total) ---
 };
 
 } // namespace sdk

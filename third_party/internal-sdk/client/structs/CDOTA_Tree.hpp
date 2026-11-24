@@ -2,7 +2,7 @@
 // Class: CDOTA_Tree (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CObstructionObject
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_TREE_HPP
 #define ISDK_CDOTA_TREE_HPP

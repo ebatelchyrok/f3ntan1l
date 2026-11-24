@@ -2,7 +2,7 @@
 // Class: CTriggerLook (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CTriggerOnce
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CTRIGGERLOOK_HPP
 #define ISDK_CTRIGGERLOOK_HPP
@@ -32,7 +32,7 @@ struct CTriggerLook : CTriggerOnce {
     FIELD_BLOB(m_OnStartLook, 24);                          // CEntityIOOutput (24)
     FIELD_BLOB(m_OnEndLook, 24);                            // CEntityIOOutput (24)
 
-    // --- Virtual functions (vtable RVA: 0x3E8EA88, 289 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E91658, 289 total) ---
 };
 
 } // namespace sdk

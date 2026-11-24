@@ -2,7 +2,7 @@
 // Class: CNewParticleEffect (runtime-resolved offsets)
 // Module: client.dll
 // Parent: IParticleEffect
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNEWPARTICLEEFFECT_HPP
 #define ISDK_CNEWPARTICLEEFFECT_HPP
@@ -49,7 +49,7 @@ struct CNewParticleEffect : IParticleEffect {
     FIELD(m_vecAggregationCenter, Vec3);                    // Vector (12)
     FIELD(m_RefCount, int32_t);                             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x5206FA0, 8 total) ---
+    // --- Virtual functions (vtable RVA: 0x5207FA0, 8 total) ---
 };
 
 } // namespace sdk

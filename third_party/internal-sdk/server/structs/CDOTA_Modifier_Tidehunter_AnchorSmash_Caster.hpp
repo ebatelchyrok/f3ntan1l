@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Tidehunter_AnchorSmash_Caster (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TIDEHUNTER_ANCHORSMASH_CASTER_HPP
 #define ISDK_CDOTA_MODIFIER_TIDEHUNTER_ANCHORSMASH_CASTER_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Tidehunter_AnchorSmash_Caster : CDOTA_Buff {
     FIELD(damage_mult, float);                              // float32 (4)
     FIELD(building_pct_damage, float);                      // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x325F0F0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3263140, 125 total) ---
 };
 
 } // namespace sdk

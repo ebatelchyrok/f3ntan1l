@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Hoodwink_HeavyQuiver (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_HOODWINK_HEAVYQUIVER_HPP
 #define ISDK_CDOTA_MODIFIER_HOODWINK_HEAVYQUIVER_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Hoodwink_HeavyQuiver : CDOTA_Buff {
     FIELD(maim_duration, float);                            // float32 (4)
     FIELD_BLOB(m_nAttackRecord, 2);                         // AttackRecord_t (2)
 
-    // --- Virtual functions (vtable RVA: 0x3668510, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x366BE28, 125 total) ---
 };
 
 } // namespace sdk

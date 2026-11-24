@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lina_Fiery_Cloak (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LINA_FIERY_CLOAK_HPP
 #define ISDK_CDOTA_MODIFIER_LINA_FIERY_CLOAK_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Lina_Fiery_Cloak : CDOTA_Buff {
     FIELD(spell_amp, int32_t);                              // int32 (4)
     FIELD(visualzdelta, float);                             // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x31B9E48, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x31C0428, 125 total) ---
 };
 
 } // namespace sdk

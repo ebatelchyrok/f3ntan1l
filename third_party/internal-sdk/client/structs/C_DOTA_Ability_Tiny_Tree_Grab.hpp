@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Tiny_Tree_Grab (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_TINY_TREE_GRAB_HPP
 #define ISDK_C_DOTA_ABILITY_TINY_TREE_GRAB_HPP
@@ -18,7 +18,7 @@ struct C_DOTA_Ability_Tiny_Tree_Grab : C_DOTABaseAbility {
 
     FIELD(m_hStolenTree, CHandle);                          // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x40BA9C0, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x40BD640, 366 total) ---
 };
 
 } // namespace sdk

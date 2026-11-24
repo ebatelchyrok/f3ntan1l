@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Shredder_Flamethrower_TreeFire_Thinker (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SHREDDER_FLAMETHROWER_TREEFIRE_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_SHREDDER_FLAMETHROWER_TREEFIRE_THINKER_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Shredder_Flamethrower_TreeFire_Thinker : CDOTA_Buff {
     FIELD_BLOB(m_vecTreeFires, 24);                         // CUtlVector< std::pair< CHandle< CBaseEntity >, GameTime_t > > (24)
     FIELD(m_bCleanupWhenEmpty, bool);                       // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3888BF8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x388C310, 125 total) ---
 };
 
 } // namespace sdk

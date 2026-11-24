@@ -2,7 +2,7 @@
 // Class: CNmTaggedSoundEvent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmSoundEventBase
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMTAGGEDSOUNDEVENT_HPP
 #define ISDK_CNMTAGGEDSOUNDEVENT_HPP
@@ -16,12 +16,12 @@ struct CNmTaggedSoundEvent {
 
     FIELD(m_name, void*);                                   // CUtlString (8)
 
-    // --- Virtual functions (vtable RVA: 0x50EADF8, 9 total) ---
+    // --- Virtual functions (vtable RVA: 0x50ECAE8, 9 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: 48 89 5C 24 08 57 48 83 EC 30 48 8B FA 4...
     VFUNC_RAW(2);                                           // sig: 48 89 5C 24 08 48 89 74 24 18 57 48 83 E...
-    VFUNC_RAW(4);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B D9 8... reads: 0x28
-    VFUNC_RAW(6);                                           // sig: 8B 41 18 C3 CC CC CC CC CC CC CC CC CC C... reads: 0x18
+    VFUNC_RAW(4);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B D9 8...
+    VFUNC_RAW(6);                                           // sig: 8B 41 18 C3 CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(8);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 33 C0 C7 4...
 };
 

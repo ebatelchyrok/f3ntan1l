@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Snapfire_Scatterblast_Disarm (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SNAPFIRE_SCATTERBLAST_DISARM_HPP
 #define ISDK_CDOTA_MODIFIER_SNAPFIRE_SCATTERBLAST_DISARM_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Snapfire_Scatterblast_Disarm : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Snapfire_Scatterblast_Disarm");
 
 
-    // --- Virtual functions (vtable RVA: 0x4582130, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4584A10, 111 total) ---
 };
 
 } // namespace sdk

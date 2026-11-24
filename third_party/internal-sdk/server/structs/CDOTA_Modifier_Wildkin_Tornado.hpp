@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Wildkin_Tornado (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WILDKIN_TORNADO_HPP
 #define ISDK_CDOTA_MODIFIER_WILDKIN_TORNADO_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Wildkin_Tornado : CDOTA_Buff {
 
     FIELD(radius, int32_t);                                 // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3D678A8, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D6A378, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 5C 24 10 48 89 6C 24 18 48 89 7C 2...
 };
 

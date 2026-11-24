@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DoomBringer_Devour_Hero_Debuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DOOMBRINGER_DEVOUR_HERO_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_DOOMBRINGER_DEVOUR_HERO_DEBUFF_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_DoomBringer_Devour_Hero_Debuff : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_DoomBringer_Devour_Hero_Debuff");
 
 
-    // --- Virtual functions (vtable RVA: 0x420AC50, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x420DFD0, 111 total) ---
 };
 
 } // namespace sdk

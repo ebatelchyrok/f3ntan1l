@@ -2,7 +2,7 @@
 // Class: C_EnvLightProbeVolume (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_ENVLIGHTPROBEVOLUME_HPP
 #define ISDK_C_ENVLIGHTPROBEVOLUME_HPP
@@ -37,7 +37,7 @@ struct C_EnvLightProbeVolume : C_BaseEntity {
     FIELD(m_Entity_nLightProbeAtlasZ, int32_t);             // int32 (4)
     FIELD(m_Entity_bEnabled, bool);                         // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3D9A0E0, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D9C0E0, 229 total) ---
 };
 
 } // namespace sdk

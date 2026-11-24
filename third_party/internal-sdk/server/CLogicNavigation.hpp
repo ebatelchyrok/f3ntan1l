@@ -2,7 +2,7 @@
 // Class: CLogicNavigation (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CLogicalEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CLOGICNAVIGATION_HPP
 #define ISDK_CLOGICNAVIGATION_HPP
@@ -18,7 +18,7 @@ struct CLogicNavigation : CLogicalEntity {
     FIELD(m_isOn, bool);                                    // bool (1)
     FIELD(m_navProperty, int32_t);                          // navproperties_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3E3BFB0, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E3EB80, 236 total) ---
 };
 
 } // namespace sdk

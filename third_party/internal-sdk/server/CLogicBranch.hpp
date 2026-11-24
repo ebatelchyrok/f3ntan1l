@@ -2,7 +2,7 @@
 // Class: CLogicBranch (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CLogicalEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CLOGICBRANCH_HPP
 #define ISDK_CLOGICBRANCH_HPP
@@ -20,7 +20,7 @@ struct CLogicBranch : CLogicalEntity {
     FIELD_BLOB(m_OnTrue, 24);                               // CEntityIOOutput (24)
     FIELD_BLOB(m_OnFalse, 24);                              // CEntityIOOutput (24)
 
-    // --- Virtual functions (vtable RVA: 0x303D5F0, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x30405F0, 236 total) ---
 };
 
 } // namespace sdk

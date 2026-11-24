@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Ascension_Meteoric_Land (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ASCENSION_METEORIC_LAND_HPP
 #define ISDK_CDOTA_MODIFIER_ASCENSION_METEORIC_LAND_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Ascension_Meteoric_Land : CDOTA_Buff {
     FIELD(land_time, float);                                // float32 (4)
     FIELD(burn_duration, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3EAF120, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3EB2030, 125 total) ---
 };
 
 } // namespace sdk

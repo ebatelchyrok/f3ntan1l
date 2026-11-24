@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Leshrac_Lightning_Storm_Scepter_Thinker (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LESHRAC_LIGHTNING_STORM_SCEPTER_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_LESHRAC_LIGHTNING_STORM_SCEPTER_THINKER_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Leshrac_Lightning_Storm_Scepter_Thinker : CDOTA_Buff {
 
     FIELD(pulse_nova_lightning_interval, float);            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x35C76A0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x35CB700, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Pangolier_GyroshellBounce (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PANGOLIER_GYROSHELLBOUNCE_HPP
 #define ISDK_CDOTA_MODIFIER_PANGOLIER_GYROSHELLBOUNCE_HPP
@@ -27,7 +27,7 @@ struct CDOTA_Modifier_Pangolier_GyroshellBounce : CDOTA_Buff {
     FIELD(m_vLastKnownTargetPosition, Vec3);                // VectorWS (12)
     FIELD(m_flInitialVelocityZ, float);                     // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3744DB0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3748A80, 125 total) ---
 };
 
 } // namespace sdk

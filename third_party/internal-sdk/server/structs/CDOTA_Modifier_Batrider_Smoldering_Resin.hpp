@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Batrider_Smoldering_Resin (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BATRIDER_SMOLDERING_RESIN_HPP
 #define ISDK_CDOTA_MODIFIER_BATRIDER_SMOLDERING_RESIN_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Batrider_Smoldering_Resin : CDOTA_Buff {
 
     FIELD(tick_attack_damage_pct, int32_t);                 // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x347C788, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3480660, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 6C 24 10 48 89 74 24 20 57 41 56 4...
 };
 

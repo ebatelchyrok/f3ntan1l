@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Obsidian_Destroyer_Equilibrium_Barrier (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_OBSIDIAN_DESTROYER_EQUILIBRIUM_BARRIER_HPP
 #define ISDK_CDOTA_MODIFIER_OBSIDIAN_DESTROYER_EQUILIBRIUM_BARRIER_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Obsidian_Destroyer_Equilibrium_Barrier : CDOTA_Buff {
     FIELD(undispellable, bool);                             // bool (1)
     FIELD(all_damage, int32_t);                             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x431BD70, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x431C6F0, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CSurvivorsEnemyDefinition_Absorber (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsEnemyDefinition
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSENEMYDEFINITION_ABSORBER_HPP
 #define ISDK_CSURVIVORSENEMYDEFINITION_ABSORBER_HPP
@@ -21,11 +21,11 @@ struct CSurvivorsEnemyDefinition_Absorber : CSurvivorsEnemyDefinition {
     FIELD(m_flPercentHealthAbsorbed, float);                // float32 (4)
     FIELD_BLOB(m_sAbsorbParticleName, 224);                 // CResourceNameTyped< CWeakHandle< InfoForResourceTypeIParticleSystemDefinition > > (224)
 
-    // --- Virtual functions (vtable RVA: 0x4FBDD70, 5 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FBFA50, 5 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: 48 89 5C 24 08 57 48 83 EC 30 48 8B DA 4...
     VFUNC_RAW(2);                                           // sig: 4C 8D 05 ? ? ? ? E9 ? ? ? ? CC CC CC CC ...
-    VFUNC_RAW(4);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B FA 4... reads: 0x29C
+    VFUNC_RAW(4);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B FA 4...
 };
 
 } // namespace sdk

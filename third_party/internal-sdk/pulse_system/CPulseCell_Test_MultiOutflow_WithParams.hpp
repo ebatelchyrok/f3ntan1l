@@ -2,7 +2,7 @@
 // Class: CPulseCell_Test_MultiOutflow_WithParams (runtime-resolved offsets)
 // Module: pulse_system.dll
 // Parent: CPulseCell_BaseFlow
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_TEST_MULTIOUTFLOW_WITHPARAMS_HPP
 #define ISDK_CPULSECELL_TEST_MULTIOUTFLOW_WITHPARAMS_HPP

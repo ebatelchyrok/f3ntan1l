@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_MartyrsPlate_Effect (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_MARTYRSPLATE_EFFECT_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_MARTYRSPLATE_EFFECT_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Item_MartyrsPlate_Effect : CDOTA_Buff_Item {
 
     FIELD(damage_redirection, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3BE5BD8, 128 total) ---
+    // --- Virtual functions (vtable RVA: 0x3BE9368, 128 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_ShopTrigger (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseTrigger
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_SHOPTRIGGER_HPP
 #define ISDK_CDOTA_SHOPTRIGGER_HPP
@@ -18,7 +18,7 @@ struct CDOTA_ShopTrigger : CBaseTrigger {
     FIELD(m_ShopType, int32_t);                             // int32 (4)
     FIELD_BLOB(m_OnTrigger, 24);                            // CEntityIOOutput (24)
 
-    // --- Virtual functions (vtable RVA: 0x42B9D30, 289 total) ---
+    // --- Virtual functions (vtable RVA: 0x42BC8D0, 289 total) ---
 };
 
 } // namespace sdk

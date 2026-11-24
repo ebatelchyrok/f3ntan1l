@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Kunkka_GhostShip_Loaded (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_KUNKKA_GHOSTSHIP_LOADED_HPP
 #define ISDK_CDOTA_MODIFIER_KUNKKA_GHOSTSHIP_LOADED_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Kunkka_GhostShip_Loaded : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Kunkka_GhostShip_Loaded");
 
 
-    // --- Virtual functions (vtable RVA: 0x3F92F20, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F95F40, 112 total) ---
     VFUNC_RAW(111);                                         // sig: 33 C0 C7 02 01 00 00 00 48 89 42 08 48 8...
 };
 

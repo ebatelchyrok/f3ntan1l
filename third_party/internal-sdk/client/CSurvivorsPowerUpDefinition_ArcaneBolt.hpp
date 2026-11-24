@@ -2,7 +2,7 @@
 // Class: CSurvivorsPowerUpDefinition_ArcaneBolt (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsPowerUpDefinition_ProjectileAttack
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSPOWERUPDEFINITION_ARCANEBOLT_HPP
 #define ISDK_CSURVIVORSPOWERUPDEFINITION_ARCANEBOLT_HPP
@@ -16,11 +16,11 @@ struct CSurvivorsPowerUpDefinition_ArcaneBolt : CSurvivorsPowerUpDefinition_Proj
     SCHEMA_CLASS("client.dll", "CSurvivorsPowerUpDefinition_ArcaneBolt");
 
 
-    // --- Virtual functions (vtable RVA: 0x4FBE110, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FBFDF0, 6 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: E9 ? ? ? ? CC CC CC CC CC CC CC CC CC CC...
     VFUNC_RAW(2);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 83 BA 4...
-    VFUNC_RAW(4);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B FA 4... reads: 0x6BC
+    VFUNC_RAW(4);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B FA 4...
 };
 
 } // namespace sdk

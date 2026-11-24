@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Spectre_Dispersion_Memory (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SPECTRE_DISPERSION_MEMORY_HPP
 #define ISDK_CDOTA_MODIFIER_SPECTRE_DISPERSION_MEMORY_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Spectre_Dispersion_Memory : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Spectre_Dispersion_Memory");
 
 
-    // --- Virtual functions (vtable RVA: 0x4314DB8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43167F8, 111 total) ---
 };
 
 } // namespace sdk

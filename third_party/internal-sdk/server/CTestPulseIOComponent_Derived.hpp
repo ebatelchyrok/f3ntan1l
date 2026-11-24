@@ -2,7 +2,7 @@
 // Class: CTestPulseIOComponent_Derived (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CTestPulseIOComponent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CTESTPULSEIOCOMPONENT_DERIVED_HPP
 #define ISDK_CTESTPULSEIOCOMPONENT_DERIVED_HPP
@@ -16,7 +16,7 @@ struct CTestPulseIOComponent_Derived : CTestPulseIOComponent {
     SCHEMA_CLASS("server.dll", "CTestPulseIOComponent_Derived");
 
 
-    // --- Virtual functions (vtable RVA: 0x303DDA8, 5 total) ---
+    // --- Virtual functions (vtable RVA: 0x3040DA8, 5 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: E9 ? ? ? ? CC CC CC CC CC CC CC CC CC CC...
     VFUNC_RAW(2);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 83 BA 4...

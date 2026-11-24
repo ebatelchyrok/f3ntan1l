@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Slark_ShadowDance (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Invisible
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SLARK_SHADOWDANCE_HPP
 #define ISDK_CDOTA_MODIFIER_SLARK_SHADOWDANCE_HPP
@@ -20,8 +20,8 @@ struct CDOTA_Modifier_Slark_ShadowDance : CDOTA_Modifier_Invisible {
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
     FIELD(unlink_vision, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x38490A8, 130 total) ---
-    VFUNC_RAW(125);                                         // sig: 48 89 5C 24 10 48 89 74 24 18 57 48 83 E... reads: 0x1B00
+    // --- Virtual functions (vtable RVA: 0x384C860, 130 total) ---
+    VFUNC_RAW(125);                                         // sig: 48 89 5C 24 10 48 89 74 24 18 57 48 83 E...
     VFUNC_RAW(126);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
     VFUNC_RAW(127);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
     VFUNC_RAW(128);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...

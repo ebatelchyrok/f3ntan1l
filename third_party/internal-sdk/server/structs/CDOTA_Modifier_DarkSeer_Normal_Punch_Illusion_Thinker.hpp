@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DarkSeer_Normal_Punch_Illusion_Thinker (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DARKSEER_NORMAL_PUNCH_ILLUSION_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_DARKSEER_NORMAL_PUNCH_ILLUSION_THINKER_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_DarkSeer_Normal_Punch_Illusion_Thinker : CDOTA_Buff {
     FIELD(m_hTarget, CHandle);                              // CHandle< CBaseEntity > (4)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x349F2D0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34A4738, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Clinkz_Tar_Bomb (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_CLINKZ_TAR_BOMB_HPP
 #define ISDK_C_DOTA_ABILITY_CLINKZ_TAR_BOMB_HPP
@@ -16,8 +16,8 @@ struct C_DOTA_Ability_Clinkz_Tar_Bomb : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Clinkz_Tar_Bomb");
 
 
-    // --- Virtual functions (vtable RVA: 0x429AEE0, 367 total) ---
-    VFUNC_RAW(366);                                         // sig: 48 83 EC 48 F3 0F 10 05 0C AD C2 02 48 8...
+    // --- Virtual functions (vtable RVA: 0x429DB50, 367 total) ---
+    VFUNC_RAW(366);                                         // sig: 48 83 EC 48 F3 0F 10 05 4C B1 C2 02 48 8...
 };
 
 } // namespace sdk

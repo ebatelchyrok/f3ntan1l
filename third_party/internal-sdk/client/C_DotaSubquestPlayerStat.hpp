@@ -2,7 +2,7 @@
 // Class: C_DotaSubquestPlayerStat (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DotaSubquestBase
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTASUBQUESTPLAYERSTAT_HPP
 #define ISDK_C_DOTASUBQUESTPLAYERSTAT_HPP
@@ -16,7 +16,7 @@ struct C_DotaSubquestPlayerStat : C_DotaSubquestBase {
     SCHEMA_CLASS("client.dll", "C_DotaSubquestPlayerStat");
 
 
-    // --- Virtual functions (vtable RVA: 0x4BAE018, 230 total) ---
+    // --- Virtual functions (vtable RVA: 0x4BAFD18, 230 total) ---
 };
 
 } // namespace sdk

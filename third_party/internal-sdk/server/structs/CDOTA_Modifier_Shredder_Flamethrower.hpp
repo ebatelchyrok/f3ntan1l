@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Shredder_Flamethrower (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SHREDDER_FLAMETHROWER_HPP
 #define ISDK_CDOTA_MODIFIER_SHREDDER_FLAMETHROWER_HPP
@@ -25,7 +25,7 @@ struct CDOTA_Modifier_Shredder_Flamethrower : CDOTA_Buff {
     FIELD_BLOB(m_vecBurningTrees, 24);                      // CUtlVector< CBaseEntity* > (24)
     FIELD(m_hTreeFireThinker, CHandle);                     // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x388DA48, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3891178, 125 total) ---
 };
 
 } // namespace sdk

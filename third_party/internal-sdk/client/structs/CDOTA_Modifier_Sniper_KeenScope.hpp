@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Sniper_KeenScope (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SNIPER_KEENSCOPE_HPP
 #define ISDK_CDOTA_MODIFIER_SNIPER_KEENSCOPE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Sniper_KeenScope : CDOTA_Buff {
     FIELD(bonus_range, int32_t);                            // int32 (4)
     FIELD(bonus_damage_distance, float);                    // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x417B808, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x41815D0, 111 total) ---
 };
 
 } // namespace sdk

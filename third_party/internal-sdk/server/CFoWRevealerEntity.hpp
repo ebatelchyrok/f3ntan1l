@@ -2,7 +2,7 @@
 // Class: CFoWRevealerEntity (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CFOWREVEALERENTITY_HPP
 #define ISDK_CFOWREVEALERENTITY_HPP
@@ -18,7 +18,7 @@ struct CFoWRevealerEntity : CBaseEntity {
     FIELD(m_unViewerTeam, uint32_t);                        // uint32 (4)
     FIELD(m_nVisionRange, int32_t);                         // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F619F0, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F645A0, 236 total) ---
 };
 
 } // namespace sdk

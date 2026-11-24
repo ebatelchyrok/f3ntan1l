@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DrowRanger_FrostArrows_Shard_Slow (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DROWRANGER_FROSTARROWS_SHARD_SLOW_HPP
 #define ISDK_CDOTA_MODIFIER_DROWRANGER_FROSTARROWS_SHARD_SLOW_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_DrowRanger_FrostArrows_Shard_Slow : CDOTA_Buff {
 
     FIELD(shard_burst_move_slow_pct, int32_t);              // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FB7F98, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FBAFA8, 111 total) ---
 };
 
 } // namespace sdk

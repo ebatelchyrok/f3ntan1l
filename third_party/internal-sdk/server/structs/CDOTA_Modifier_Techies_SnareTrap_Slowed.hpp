@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Techies_SnareTrap_Slowed (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TECHIES_SNARETRAP_SLOWED_HPP
 #define ISDK_CDOTA_MODIFIER_TECHIES_SNARETRAP_SLOWED_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_Techies_SnareTrap_Slowed : CDOTA_Buff {
     FIELD(m_bEscaped, bool);                                // bool (1)
     FIELD(vTetherOrigin, Vec3);                             // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x3868988, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x386C0E8, 125 total) ---
 };
 
 } // namespace sdk

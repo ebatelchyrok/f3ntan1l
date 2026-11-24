@@ -2,7 +2,7 @@
 // Class: CPulseCell_BooleanSwitchState (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CPulseCell_BaseState
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_BOOLEANSWITCHSTATE_HPP
 #define ISDK_CPULSECELL_BOOLEANSWITCHSTATE_HPP
@@ -17,7 +17,7 @@ struct CPulseCell_BooleanSwitchState {
     FIELD_BLOB(m_WhenTrue, 72);                             // CPulse_OutflowConnection (72)
     FIELD_BLOB(m_WhenFalse, 72);                            // CPulse_OutflowConnection (72)
 
-    // --- Virtual functions (vtable RVA: 0x5222308, 23 total) ---
+    // --- Virtual functions (vtable RVA: 0x5223308, 23 total) ---
 };
 
 } // namespace sdk

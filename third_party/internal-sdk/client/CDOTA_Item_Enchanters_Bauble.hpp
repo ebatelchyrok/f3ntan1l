@@ -2,7 +2,7 @@
 // Class: CDOTA_Item_Enchanters_Bauble (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Item
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ITEM_ENCHANTERS_BAUBLE_HPP
 #define ISDK_CDOTA_ITEM_ENCHANTERS_BAUBLE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Item_Enchanters_Bauble : C_DOTA_Item {
     SCHEMA_CLASS("client.dll", "CDOTA_Item_Enchanters_Bauble");
 
 
-    // --- Virtual functions (vtable RVA: 0x47FC008, 410 total) ---
+    // --- Virtual functions (vtable RVA: 0x47FE8E8, 410 total) ---
     VFUNC_RAW(407);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(408);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(409);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...

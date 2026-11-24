@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Dawnbreaker_BreakOfDawn (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DAWNBREAKER_BREAKOFDAWN_HPP
 #define ISDK_CDOTA_MODIFIER_DAWNBREAKER_BREAKOFDAWN_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Dawnbreaker_BreakOfDawn : CDOTA_Buff {
     FIELD(m_bDaytimeNormal, bool);                          // bool (1)
     FIELD(day_threshold, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x36A12A8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x36A4B78, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Nian_Big_Flinch (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NIAN_BIG_FLINCH_HPP
 #define ISDK_CDOTA_MODIFIER_NIAN_BIG_FLINCH_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Nian_Big_Flinch : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Nian_Big_Flinch");
 
 
-    // --- Virtual functions (vtable RVA: 0x4198240, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x416C208, 111 total) ---
 };
 
 } // namespace sdk

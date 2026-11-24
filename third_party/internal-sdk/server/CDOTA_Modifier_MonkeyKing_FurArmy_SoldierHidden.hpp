@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_MonkeyKing_FurArmy_SoldierHidden (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MONKEYKING_FURARMY_SOLDIERHIDDEN_HPP
 #define ISDK_CDOTA_MODIFIER_MONKEYKING_FURARMY_SOLDIERHIDDEN_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_MonkeyKing_FurArmy_SoldierHidden : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_MonkeyKing_FurArmy_SoldierHidden");
 
 
-    // --- Virtual functions (vtable RVA: 0x376A6A8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x376E358, 125 total) ---
 };
 
 } // namespace sdk

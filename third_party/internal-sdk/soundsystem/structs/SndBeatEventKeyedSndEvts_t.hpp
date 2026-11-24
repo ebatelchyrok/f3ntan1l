@@ -2,7 +2,7 @@
 // Class: SndBeatEventKeyedSndEvts_t (runtime-resolved offsets)
 // Module: soundsystem.dll
 // Parent: SndBeatEventKeys_t
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_SNDBEATEVENTKEYEDSNDEVTS_T_HPP
 #define ISDK_SNDBEATEVENTKEYEDSNDEVTS_T_HPP

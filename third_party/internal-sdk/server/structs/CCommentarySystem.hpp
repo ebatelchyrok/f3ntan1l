@@ -2,7 +2,7 @@
 // Class: CCommentarySystem (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CAutoGameSystem
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CCOMMENTARYSYSTEM_HPP
 #define ISDK_CCOMMENTARYSYSTEM_HPP
@@ -26,7 +26,7 @@ struct CCommentarySystem {
     FIELD(m_hLastCommentaryNode, CHandle);                  // CHandle< CPointCommentaryNode > (4)
     FIELD_BLOB(m_vecNodes, 24);                             // CUtlVector< CHandle< CPointCommentaryNode > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x3E1A150, 69 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E1CDC0, 69 total) ---
 };
 
 } // namespace sdk

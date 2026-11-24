@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Sand_King_Scorpion_Strike (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SAND_KING_SCORPION_STRIKE_HPP
 #define ISDK_CDOTA_ABILITY_SAND_KING_SCORPION_STRIKE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_Sand_King_Scorpion_Strike : CDOTABaseAbility {
 
     FIELD_BLOB(hEntitiesToIgnore, 24);                      // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x32B4928, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x32B8948, 424 total) ---
 };
 
 } // namespace sdk

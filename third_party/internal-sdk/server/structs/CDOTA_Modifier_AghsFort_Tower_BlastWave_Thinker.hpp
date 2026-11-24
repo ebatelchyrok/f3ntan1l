@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_Tower_BlastWave_Thinker (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_TOWER_BLASTWAVE_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_TOWER_BLASTWAVE_THINKER_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_AghsFort_Tower_BlastWave_Thinker : CDOTA_Buff {
     FIELD(speed, int32_t);                                  // int32 (4)
     FIELD(radius, int32_t);                                 // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3EB2598, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3EB55A0, 125 total) ---
 };
 
 } // namespace sdk

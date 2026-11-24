@@ -2,7 +2,7 @@
 // Class: CSurvivorsEnemyDefinition_Golem (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsEnemyDefinition
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSENEMYDEFINITION_GOLEM_HPP
 #define ISDK_CSURVIVORSENEMYDEFINITION_GOLEM_HPP
@@ -16,7 +16,7 @@ struct CSurvivorsEnemyDefinition_Golem : CSurvivorsEnemyDefinition {
     SCHEMA_CLASS("client.dll", "CSurvivorsEnemyDefinition_Golem");
 
 
-    // --- Virtual functions (vtable RVA: 0x4FBDD10, 5 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FBF9F0, 5 total) ---
 };
 
 } // namespace sdk

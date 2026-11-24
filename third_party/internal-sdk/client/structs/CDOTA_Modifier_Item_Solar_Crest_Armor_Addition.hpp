@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Solar_Crest_Armor_Addition (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_SOLAR_CREST_ARMOR_ADDITION_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_SOLAR_CREST_ARMOR_ADDITION_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Item_Solar_Crest_Armor_Addition : CDOTA_Buff {
     FIELD(target_movement_speed, int32_t);                  // int32 (4)
     FIELD(self_efficacy, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x47718E0, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x47741E8, 112 total) ---
     VFUNC_RAW(111);                                         // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 83 E...
 };
 

@@ -2,7 +2,7 @@
 // Class: CBuoyancyHelper (runtime-resolved offsets)
 // Module: client.dll
 // Parent: IMotionEvent
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBUOYANCYHELPER_HPP
 #define ISDK_CBUOYANCYHELPER_HPP
@@ -26,7 +26,7 @@ struct CBuoyancyHelper {
     FIELD_BLOB(m_vecFractionOfWheelSubmergedForWheelDrag, 24);// CUtlVector< float32 > (24)
     FIELD_BLOB(m_vecWheelDrag, 24);                         // CUtlVector< float32 > (24)
 
-    // --- Virtual functions (vtable RVA: 0x3D95690, 13 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D97690, 13 total) ---
 };
 
 } // namespace sdk

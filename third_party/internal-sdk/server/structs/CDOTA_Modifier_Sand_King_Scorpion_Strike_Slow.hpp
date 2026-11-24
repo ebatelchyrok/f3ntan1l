@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Sand_King_Scorpion_Strike_Slow (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SAND_KING_SCORPION_STRIKE_SLOW_HPP
 #define ISDK_CDOTA_MODIFIER_SAND_KING_SCORPION_STRIKE_SLOW_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Sand_King_Scorpion_Strike_Slow : CDOTA_Buff {
 
     FIELD(strike_slow, int32_t);                            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3282A00, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3286A50, 125 total) ---
 };
 
 } // namespace sdk

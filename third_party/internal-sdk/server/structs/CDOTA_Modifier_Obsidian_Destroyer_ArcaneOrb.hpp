@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Obsidian_Destroyer_ArcaneOrb (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_OBSIDIAN_DESTROYER_ARCANEORB_HPP
 #define ISDK_CDOTA_MODIFIER_OBSIDIAN_DESTROYER_ARCANEORB_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Obsidian_Destroyer_ArcaneOrb : CDOTA_Buff {
     FIELD(mana_pool_damage_pct, float);                     // float32 (4)
     FIELD_BLOB(m_InFlightAttackRecords, 24);                // CUtlVector< AttackRecord_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x359E558, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x35A0030, 125 total) ---
 };
 
 } // namespace sdk

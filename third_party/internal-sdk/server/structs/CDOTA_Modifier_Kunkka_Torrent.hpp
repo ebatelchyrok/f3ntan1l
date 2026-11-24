@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Kunkka_Torrent (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_KUNKKA_TORRENT_HPP
 #define ISDK_CDOTA_MODIFIER_KUNKKA_TORRENT_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Kunkka_Torrent : CDOTA_Buff {
     FIELD(m_flCurTime, float);                              // float32 (4)
     FIELD(m_bTorrentStorm, bool);                           // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x31BF9F0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x31C39A8, 125 total) ---
 };
 
 } // namespace sdk

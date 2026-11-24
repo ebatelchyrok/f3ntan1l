@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Arc_Warden_Scepter (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ARC_WARDEN_SCEPTER_HPP
 #define ISDK_CDOTA_MODIFIER_ARC_WARDEN_SCEPTER_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Arc_Warden_Scepter : CDOTA_Buff {
 
     FIELD(m_hRune, CHandle);                                // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x43AF660, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43B1F50, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CInfoWorldLayer (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CINFOWORLDLAYER_HPP
 #define ISDK_CINFOWORLDLAYER_HPP
@@ -23,7 +23,7 @@ struct CInfoWorldLayer : CBaseEntity {
     FIELD(m_bCreateAsChildSpawnGroup, bool);                // bool (1)
     FIELD(m_hLayerSpawnGroup, uint32_t);                    // uint32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x2FE8CE8, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x2FEBCE8, 236 total) ---
 };
 
 } // namespace sdk

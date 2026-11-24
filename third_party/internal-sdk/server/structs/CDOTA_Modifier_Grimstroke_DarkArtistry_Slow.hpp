@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Grimstroke_DarkArtistry_Slow (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_GRIMSTROKE_DARKARTISTRY_SLOW_HPP
 #define ISDK_CDOTA_MODIFIER_GRIMSTROKE_DARKARTISTRY_SLOW_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Grimstroke_DarkArtistry_Slow : CDOTA_Buff {
 
     FIELD(movement_slow_pct, int32_t);                      // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3661DA8, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x36656C0, 126 total) ---
 };
 
 } // namespace sdk

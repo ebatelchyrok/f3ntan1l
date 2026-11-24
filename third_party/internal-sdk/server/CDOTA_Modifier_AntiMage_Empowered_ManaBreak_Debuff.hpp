@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AntiMage_Empowered_ManaBreak_Debuff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ANTIMAGE_EMPOWERED_MANABREAK_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_ANTIMAGE_EMPOWERED_MANABREAK_DEBUFF_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_AntiMage_Empowered_ManaBreak_Debuff : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_AntiMage_Empowered_ManaBreak_Debuff");
 
 
-    // --- Virtual functions (vtable RVA: 0x31CB078, 127 total) ---
+    // --- Virtual functions (vtable RVA: 0x31CE570, 127 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_VoidSpirit_AetherRemnant (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_VOIDSPIRIT_AETHERREMNANT_HPP
 #define ISDK_CDOTA_ABILITY_VOIDSPIRIT_AETHERREMNANT_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Ability_VoidSpirit_AetherRemnant : C_DOTABaseAbility {
     FIELD(remnant_watch_distance, float);                   // float32 (4)
     FIELD(projectile_speed, float);                         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4625CC0, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x46285A0, 367 total) ---
     VFUNC_RAW(366);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

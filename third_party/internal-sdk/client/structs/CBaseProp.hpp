@@ -2,7 +2,7 @@
 // Class: CBaseProp (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CBaseAnimatingActivity
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBASEPROP_HPP
 #define ISDK_CBASEPROP_HPP
@@ -20,7 +20,7 @@ struct CBaseProp : CBaseAnimatingActivity {
     FIELD(m_bConformToCollisionBounds, bool);               // bool (1)
     FIELD_BLOB(m_mPreferredCatchTransform, 32);             // CTransform (32)
 
-    // --- Virtual functions (vtable RVA: 0x3DD85B8, 284 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DDA5B8, 284 total) ---
 };
 
 } // namespace sdk

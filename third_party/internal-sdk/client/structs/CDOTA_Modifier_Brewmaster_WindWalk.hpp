@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Brewmaster_WindWalk (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Invisible
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BREWMASTER_WINDWALK_HPP
 #define ISDK_CDOTA_MODIFIER_BREWMASTER_WINDWALK_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Brewmaster_WindWalk : CDOTA_Modifier_Invisible {
     FIELD(bonus_movement_speeed, int32_t);                  // int32 (4)
     FIELD(bonus_damage, int32_t);                           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x42338D0, 116 total) ---
+    // --- Virtual functions (vtable RVA: 0x4236C38, 116 total) ---
 };
 
 } // namespace sdk

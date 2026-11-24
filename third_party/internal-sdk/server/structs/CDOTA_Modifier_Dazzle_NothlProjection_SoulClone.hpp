@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Dazzle_NothlProjection_SoulClone (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DAZZLE_NOTHLPROJECTION_SOULCLONE_HPP
 #define ISDK_CDOTA_MODIFIER_DAZZLE_NOTHLPROJECTION_SOULCLONE_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_Dazzle_NothlProjection_SoulClone : CDOTA_Buff {
     FIELD(leash_increase, float);                           // float32 (4)
     FIELD(m_hBody, CHandle);                                // CHandle< CDOTA_BaseNPC > (4)
 
-    // --- Virtual functions (vtable RVA: 0x34A20F0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34A7E00, 125 total) ---
 };
 
 } // namespace sdk

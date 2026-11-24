@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Invoker_SunStrike (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Ability_Invoker_InvokedBase
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_INVOKER_SUNSTRIKE_HPP
 #define ISDK_CDOTA_ABILITY_INVOKER_SUNSTRIKE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Invoker_SunStrike : CDOTA_Ability_Invoker_InvokedBase {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Invoker_SunStrike");
 
 
-    // --- Virtual functions (vtable RVA: 0x3565618, 430 total) ---
+    // --- Virtual functions (vtable RVA: 0x3569498, 430 total) ---
     VFUNC_RAW(424);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(425);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(426);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...

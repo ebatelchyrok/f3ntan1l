@@ -2,7 +2,7 @@
 // Class: CDOTA_ItemSpawner (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ITEMSPAWNER_HPP
 #define ISDK_CDOTA_ITEMSPAWNER_HPP
@@ -17,7 +17,7 @@ struct CDOTA_ItemSpawner : CPointEntity {
 
     FIELD(m_szItemName, void*);                             // CUtlSymbolLarge (8)
 
-    // --- Virtual functions (vtable RVA: 0x3F6DA88, 238 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F70650, 238 total) ---
 };
 
 } // namespace sdk

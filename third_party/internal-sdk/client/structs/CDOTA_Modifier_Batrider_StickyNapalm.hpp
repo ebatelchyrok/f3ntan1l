@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Batrider_StickyNapalm (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BATRIDER_STICKYNAPALM_HPP
 #define ISDK_CDOTA_MODIFIER_BATRIDER_STICKYNAPALM_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_Batrider_StickyNapalm : CDOTA_Buff {
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
     FIELD_BLOB(m_nFXStackIndex, 4);                         // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x424B6A8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x424EA28, 111 total) ---
 };
 
 } // namespace sdk

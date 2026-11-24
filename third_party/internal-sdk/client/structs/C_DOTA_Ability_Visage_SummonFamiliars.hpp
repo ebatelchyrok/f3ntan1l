@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Visage_SummonFamiliars (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_VISAGE_SUMMONFAMILIARS_HPP
 #define ISDK_C_DOTA_ABILITY_VISAGE_SUMMONFAMILIARS_HPP
@@ -19,9 +19,9 @@ struct C_DOTA_Ability_Visage_SummonFamiliars : C_DOTABaseAbility {
     FIELD_BLOB(m_hExistingUnits, 24);                       // CUtlVector< CHandle< C_BaseEntity > > (24)
     FIELD(m_bGainedTalentDamage, bool);                     // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x461F1F8, 368 total) ---
+    // --- Virtual functions (vtable RVA: 0x4621AD8, 368 total) ---
     VFUNC_RAW(366);                                         // sig: 40 53 48 83 EC 40 48 8B D9 E8 ? ? ? ? 48...
-    VFUNC_RAW(367);                                         // sig: 80 B9 46 06 00 00 00 0F 94 C0 C3 CC CC C... reads: 0x646
+    VFUNC_RAW(367);                                         // sig: 80 B9 46 06 00 00 00 0F 94 C0 C3 CC CC C...
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Nyx_Assassin_Vendetta (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Invisible
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NYX_ASSASSIN_VENDETTA_HPP
 #define ISDK_CDOTA_MODIFIER_NYX_ASSASSIN_VENDETTA_HPP
@@ -23,8 +23,8 @@ struct CDOTA_Modifier_Nyx_Assassin_Vendetta : CDOTA_Modifier_Invisible {
     FIELD(attack_range_bonus, int32_t);                     // int32 (4)
     FIELD(free_pathing_movement_speed_bonus, int32_t);      // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4476220, 116 total) ---
-    VFUNC_RAW(111);                                         // sig: 48 89 5C 24 10 48 89 74 24 18 57 48 83 E... reads: 0x1B00
+    // --- Virtual functions (vtable RVA: 0x4479238, 116 total) ---
+    VFUNC_RAW(111);                                         // sig: 48 89 5C 24 10 48 89 74 24 18 57 48 83 E...
     VFUNC_RAW(112);                                         // sig: 48 89 5C 24 08 48 89 6C 24 10 48 89 74 2...
     VFUNC_RAW(113);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
     VFUNC_RAW(114);                                         // sig: 48 89 5C 24 08 57 48 83 EC 30 48 8B DA 3...

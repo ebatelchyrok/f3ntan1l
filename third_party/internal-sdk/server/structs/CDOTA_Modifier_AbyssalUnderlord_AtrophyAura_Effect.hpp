@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AbyssalUnderlord_AtrophyAura_Effect (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ABYSSALUNDERLORD_ATROPHYAURA_EFFECT_HPP
 #define ISDK_CDOTA_MODIFIER_ABYSSALUNDERLORD_ATROPHYAURA_EFFECT_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_AbyssalUnderlord_AtrophyAura_Effect : CDOTA_Buff {
     FIELD(bonus_damage_from_hero, float);                   // float32 (4)
     FIELD(m_bWasHidden, bool);                              // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3680FE8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3684488, 125 total) ---
 };
 
 } // namespace sdk

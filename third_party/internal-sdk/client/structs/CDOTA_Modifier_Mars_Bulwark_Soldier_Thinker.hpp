@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Mars_Bulwark_Soldier_Thinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MARS_BULWARK_SOLDIER_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_MARS_BULWARK_SOLDIER_THINKER_HPP
@@ -26,7 +26,7 @@ struct CDOTA_Modifier_Mars_Bulwark_Soldier_Thinker : CDOTA_Buff {
     FIELD(m_vLastStationaryPosition, Vec3);                 // VectorWS (12)
     FIELD(stationary_attack_delay, float);                  // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x448BE80, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x448EEA0, 111 total) ---
 };
 
 } // namespace sdk

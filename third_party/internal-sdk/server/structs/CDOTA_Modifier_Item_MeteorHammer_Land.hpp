@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_MeteorHammer_Land (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_METEORHAMMER_LAND_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_METEORHAMMER_LAND_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Item_MeteorHammer_Land : CDOTA_Buff {
     FIELD(land_time, float);                                // float32 (4)
     FIELD(burn_duration, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3A3ECE8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3A42418, 125 total) ---
 };
 
 } // namespace sdk

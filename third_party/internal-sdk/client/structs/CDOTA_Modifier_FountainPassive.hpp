@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_FountainPassive (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_FOUNTAINPASSIVE_HPP
 #define ISDK_CDOTA_MODIFIER_FOUNTAINPASSIVE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_FountainPassive : CDOTA_Buff {
     FIELD(bonus_chance, int32_t);                           // int32 (4)
     FIELD_BLOB(m_InFlightAttackRecords, 24);                // CUtlVector< AttackRecord_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x40FD550, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4100FF8, 111 total) ---
 };
 
 } // namespace sdk

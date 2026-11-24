@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Enchantress_NaturesAttendants_DamageTracker (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ENCHANTRESS_NATURESATTENDANTS_DAMAGETRACKER_HPP
 #define ISDK_CDOTA_MODIFIER_ENCHANTRESS_NATURESATTENDANTS_DAMAGETRACKER_HPP
@@ -26,7 +26,7 @@ struct CDOTA_Modifier_Enchantress_NaturesAttendants_DamageTracker : CDOTA_Buff {
     FIELD(heal_duration, float);                            // float32 (4)
     FIELD(wisp_count, int32_t);                             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x34C5D48, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3471AA8, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 6C 24 18 56 57 41 57 48 83 EC 50 4...
 };
 

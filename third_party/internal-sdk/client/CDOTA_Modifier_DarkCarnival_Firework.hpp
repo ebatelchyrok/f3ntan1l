@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DarkCarnival_Firework (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DARKCARNIVAL_FIREWORK_HPP
 #define ISDK_CDOTA_MODIFIER_DARKCARNIVAL_FIREWORK_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_DarkCarnival_Firework : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_DarkCarnival_Firework");
 
 
-    // --- Virtual functions (vtable RVA: 0x50D4E28, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x50D6AE8, 111 total) ---
 };
 
 } // namespace sdk

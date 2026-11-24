@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Dark_Seer_Mental_Fortitude (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DARK_SEER_MENTAL_FORTITUDE_HPP
 #define ISDK_CDOTA_MODIFIER_DARK_SEER_MENTAL_FORTITUDE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Dark_Seer_Mental_Fortitude : CDOTA_Buff {
 
     FIELD(m_nIntelligence, int32_t);                        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x424BE00, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x424F1C8, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Pudge_Dismember (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PUDGE_DISMEMBER_HPP
 #define ISDK_CDOTA_MODIFIER_PUDGE_DISMEMBER_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_Pudge_Dismember : CDOTA_Buff {
     FIELD(m_flTickRate, float);                             // float32 (4)
     FIELD(animation_rate, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x40766A8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4079378, 111 total) ---
 };
 
 } // namespace sdk

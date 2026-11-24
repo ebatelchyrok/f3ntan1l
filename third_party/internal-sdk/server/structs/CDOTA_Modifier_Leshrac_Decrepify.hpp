@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Leshrac_Decrepify (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LESHRAC_DECREPIFY_HPP
 #define ISDK_CDOTA_MODIFIER_LESHRAC_DECREPIFY_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Leshrac_Decrepify : CDOTA_Buff {
 
     FIELD(slow, int32_t);                                   // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3581588, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3585758, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 40 53 48 83 EC 30 48 8B 05 ? ? ? ? 48 8B...
 };
 

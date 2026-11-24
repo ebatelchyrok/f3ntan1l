@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Vermillion_Robe_Flames (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_VERMILLION_ROBE_FLAMES_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_VERMILLION_ROBE_FLAMES_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Item_Vermillion_Robe_Flames : CDOTA_Buff {
     FIELD(damage_per_health_missing, float);                // float32 (4)
     FIELD(delay, float);                                    // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x418E668, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4191A78, 111 total) ---
 };
 
 } // namespace sdk

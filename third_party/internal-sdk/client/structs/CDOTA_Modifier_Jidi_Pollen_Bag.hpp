@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Jidi_Pollen_Bag (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_JIDI_POLLEN_BAG_HPP
 #define ISDK_CDOTA_MODIFIER_JIDI_POLLEN_BAG_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Jidi_Pollen_Bag : CDOTA_Buff {
     FIELD(debuff_duration, float);                          // float32 (4)
     FIELD(health_regen_loss, float);                        // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4849120, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x484BA58, 111 total) ---
 };
 
 } // namespace sdk

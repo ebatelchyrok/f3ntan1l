@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_SandKing_Epicenter (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SANDKING_EPICENTER_HPP
 #define ISDK_CDOTA_MODIFIER_SANDKING_EPICENTER_HPP
@@ -26,7 +26,7 @@ struct CDOTA_Modifier_SandKing_Epicenter : CDOTA_Buff {
     FIELD(m_flLastDamageTime, float);                       // GameTime_t (4)
     FIELD(m_flLastSpineTime, float);                        // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x32867A8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x328A7F8, 125 total) ---
 };
 
 } // namespace sdk

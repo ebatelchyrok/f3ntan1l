@@ -2,7 +2,7 @@
 // Class: CNmTransitionEvent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmEvent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMTRANSITIONEVENT_HPP
 #define ISDK_CNMTRANSITIONEVENT_HPP
@@ -17,7 +17,7 @@ struct CNmTransitionEvent {
     FIELD(m_rule, uint8_t);                                 // NmTransitionRule_t (1)
     FIELD_BLOB(m_ID, 8);                                    // CGlobalSymbol (8)
 
-    // --- Virtual functions (vtable RVA: 0x50EB0C0, 9 total) ---
+    // --- Virtual functions (vtable RVA: 0x50ECDB0, 9 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Lich_Sinister_Gaze (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_LICH_SINISTER_GAZE_HPP
 #define ISDK_C_DOTA_ABILITY_LICH_SINISTER_GAZE_HPP
@@ -18,8 +18,8 @@ struct C_DOTA_Ability_Lich_Sinister_Gaze : C_DOTABaseAbility {
     FIELD(m_flLongestGazeDuration, float);                  // float32 (4)
     FIELD_BLOB(m_hAffectedEntities, 24);                    // CUtlVector< CHandle< C_BaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x4019200, 367 total) ---
-    VFUNC_RAW(366);                                         // sig: 48 83 EC 48 F3 0F 10 05 8C EA DD 02 48 8...
+    // --- Virtual functions (vtable RVA: 0x401BE80, 367 total) ---
+    VFUNC_RAW(366);                                         // sig: 48 83 EC 48 F3 0F 10 05 8C F0 DD 02 48 8...
 };
 
 } // namespace sdk

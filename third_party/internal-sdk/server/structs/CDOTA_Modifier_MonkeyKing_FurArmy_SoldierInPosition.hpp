@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_MonkeyKing_FurArmy_SoldierInPosition (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MONKEYKING_FURARMY_SOLDIERINPOSITION_HPP
 #define ISDK_CDOTA_MODIFIER_MONKEYKING_FURARMY_SOLDIERINPOSITION_HPP
@@ -31,7 +31,7 @@ struct CDOTA_Modifier_MonkeyKing_FurArmy_SoldierInPosition : CDOTA_Buff {
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
     FIELD(m_bAutoSpawn, bool);                              // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3765128, 130 total) ---
+    // --- Virtual functions (vtable RVA: 0x3768DD0, 130 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 5C 24 10 48 89 6C 24 18 56 41 56 4...
     VFUNC_RAW(126);                                         // sig: 40 53 55 56 48 83 EC 30 48 8B DA 33 ED 4...
     VFUNC_RAW(127);                                         // sig: 40 53 55 56 48 83 EC 30 48 8B DA 33 ED 4...

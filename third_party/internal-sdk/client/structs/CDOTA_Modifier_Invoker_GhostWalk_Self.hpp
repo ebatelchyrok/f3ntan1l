@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Invoker_GhostWalk_Self (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Invisible
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_INVOKER_GHOSTWALK_SELF_HPP
 #define ISDK_CDOTA_MODIFIER_INVOKER_GHOSTWALK_SELF_HPP
@@ -24,8 +24,8 @@ struct CDOTA_Modifier_Invoker_GhostWalk_Self : CDOTA_Modifier_Invisible {
     FIELD(disable_time, float);                             // float32 (4)
     FIELD(m_timeLastDamage, float);                         // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x421DA90, 116 total) ---
-    VFUNC(111, int32_t, GetObscure_vision);                 // source: member_infer
+    // --- Virtual functions (vtable RVA: 0x4220E38, 116 total) ---
+    VFUNC_RAW(111);                                         // sig: 48 89 5C 24 10 48 89 74 24 18 57 48 83 E...
     VFUNC_RAW(112);                                         // sig: 48 89 5C 24 08 48 89 6C 24 10 48 89 74 2...
     VFUNC_RAW(113);                                         // sig: 48 89 5C 24 08 48 89 6C 24 10 48 89 74 2...
     VFUNC_RAW(114);                                         // sig: 48 89 5C 24 08 57 48 83 EC 30 48 8B DA 3...

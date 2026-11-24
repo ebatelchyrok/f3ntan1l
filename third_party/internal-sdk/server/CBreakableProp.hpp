@@ -2,7 +2,7 @@
 // Class: CBreakableProp (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseProp
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBREAKABLEPROP_HPP
 #define ISDK_CBREAKABLEPROP_HPP
@@ -55,7 +55,7 @@ struct CBreakableProp : CBaseProp {
     FIELD(m_bUsePuntSound, bool);                           // bool (1)
     FIELD(m_bOriginalBlockLOS, bool);                       // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3DE2BA8, 310 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DE5848, 310 total) ---
 };
 
 } // namespace sdk

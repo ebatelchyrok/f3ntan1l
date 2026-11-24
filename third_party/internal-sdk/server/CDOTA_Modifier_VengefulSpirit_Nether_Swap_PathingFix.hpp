@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_VengefulSpirit_Nether_Swap_PathingFix (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VENGEFULSPIRIT_NETHER_SWAP_PATHINGFIX_HPP
 #define ISDK_CDOTA_MODIFIER_VENGEFULSPIRIT_NETHER_SWAP_PATHINGFIX_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_VengefulSpirit_Nether_Swap_PathingFix : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_VengefulSpirit_Nether_Swap_PathingFix");
 
 
-    // --- Virtual functions (vtable RVA: 0x326CB70, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3270BC0, 125 total) ---
 };
 
 } // namespace sdk

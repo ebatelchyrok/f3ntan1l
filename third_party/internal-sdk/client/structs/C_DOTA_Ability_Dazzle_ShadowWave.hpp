@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Dazzle_ShadowWave (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_DAZZLE_SHADOWWAVE_HPP
 #define ISDK_C_DOTA_ABILITY_DAZZLE_SHADOWWAVE_HPP
@@ -22,7 +22,7 @@ struct C_DOTA_Ability_Dazzle_ShadowWave : C_DOTABaseAbility {
     FIELD(max_targets, int32_t);                            // int32 (4)
     FIELD(scepter_heal_pct, float);                         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x42A9B90, 368 total) ---
+    // --- Virtual functions (vtable RVA: 0x42AC800, 368 total) ---
 };
 
 } // namespace sdk

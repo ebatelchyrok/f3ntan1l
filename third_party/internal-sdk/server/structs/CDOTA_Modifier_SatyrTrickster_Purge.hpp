@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_SatyrTrickster_Purge (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SATYRTRICKSTER_PURGE_HPP
 #define ISDK_CDOTA_MODIFIER_SATYRTRICKSTER_PURGE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_SatyrTrickster_Purge : CDOTA_Buff {
     FIELD(purge_rate, int32_t);                             // int32 (4)
     FIELD(base_slow, float);                                // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3D7ABF8, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D7D978, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 40 53 56 57 48 83 EC 40 48 8B F2 0F 29 7...
 };
 

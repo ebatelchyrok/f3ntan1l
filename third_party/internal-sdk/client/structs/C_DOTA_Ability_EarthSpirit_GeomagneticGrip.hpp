@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_EarthSpirit_GeomagneticGrip (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_EARTHSPIRIT_GEOMAGNETICGRIP_HPP
 #define ISDK_C_DOTA_ABILITY_EARTHSPIRIT_GEOMAGNETICGRIP_HPP
@@ -18,7 +18,7 @@ struct C_DOTA_Ability_EarthSpirit_GeomagneticGrip : C_DOTABaseAbility {
 
     FIELD(m_hTarget, CHandle);                              // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x443E9C8, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x4441288, 367 total) ---
 };
 
 } // namespace sdk

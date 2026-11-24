@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_SkeletonKing_MortalStrike (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SKELETONKING_MORTALSTRIKE_HPP
 #define ISDK_CDOTA_MODIFIER_SKELETONKING_MORTALSTRIKE_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_SkeletonKing_MortalStrike : CDOTA_Buff {
     FIELD(curse_cooldown, float);                           // float32 (4)
     FIELD_BLOB(m_vCritRecords, 24);                         // CUtlVector< AttackRecord_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x325B710, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x325F760, 125 total) ---
 };
 
 } // namespace sdk

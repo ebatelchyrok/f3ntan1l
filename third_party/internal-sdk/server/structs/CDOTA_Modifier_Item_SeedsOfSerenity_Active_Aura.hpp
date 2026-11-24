@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_SeedsOfSerenity_Active_Aura (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_SEEDSOFSERENITY_ACTIVE_AURA_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_SEEDSOFSERENITY_ACTIVE_AURA_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Item_SeedsOfSerenity_Active_Aura : CDOTA_Buff {
     FIELD(radius, float);                                   // float32 (4)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3C2ED00, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3C32490, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDotaSubquestBuyItems (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDotaSubquestBase
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTASUBQUESTBUYITEMS_HPP
 #define ISDK_CDOTASUBQUESTBUYITEMS_HPP
@@ -17,7 +17,7 @@ struct CDotaSubquestBuyItems : CDotaSubquestBase {
 
     FIELD_BLOB(m_itemList, 24);                             // CUtlVector< char* > (24)
 
-    // --- Virtual functions (vtable RVA: 0x3FA6BA8, 237 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FA9758, 237 total) ---
 };
 
 } // namespace sdk

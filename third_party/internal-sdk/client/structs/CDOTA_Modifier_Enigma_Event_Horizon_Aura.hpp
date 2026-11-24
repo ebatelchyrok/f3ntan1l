@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Enigma_Event_Horizon_Aura (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ENIGMA_EVENT_HORIZON_AURA_HPP
 #define ISDK_CDOTA_MODIFIER_ENIGMA_EVENT_HORIZON_AURA_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Enigma_Event_Horizon_Aura : CDOTA_Buff {
     FIELD(radius, float);                                   // float32 (4)
     FIELD(vision_cone, float);                              // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4103068, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4106BA0, 111 total) ---
 };
 
 } // namespace sdk

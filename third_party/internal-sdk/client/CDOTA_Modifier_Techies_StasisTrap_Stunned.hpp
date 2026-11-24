@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Techies_StasisTrap_Stunned (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Rooted
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TECHIES_STASISTRAP_STUNNED_HPP
 #define ISDK_CDOTA_MODIFIER_TECHIES_STASISTRAP_STUNNED_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Techies_StasisTrap_Stunned : CDOTA_Modifier_Rooted {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Techies_StasisTrap_Stunned");
 
 
-    // --- Virtual functions (vtable RVA: 0x4561F28, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x45647F8, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Greevil_Miniboss_Yellow_IonShell (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_GREEVIL_MINIBOSS_YELLOW_IONSHELL_HPP
 #define ISDK_CDOTA_MODIFIER_GREEVIL_MINIBOSS_YELLOW_IONSHELL_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Greevil_Miniboss_Yellow_IonShell : CDOTA_Buff {
     FIELD(radius, int32_t);                                 // int32 (4)
     FIELD(damage_per_second, int32_t);                      // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4996A18, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4998708, 111 total) ---
 };
 
 } // namespace sdk

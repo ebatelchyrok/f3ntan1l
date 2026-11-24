@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Rattletrap_Armor_Power (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_RATTLETRAP_ARMOR_POWER_HPP
 #define ISDK_CDOTA_MODIFIER_RATTLETRAP_ARMOR_POWER_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Rattletrap_Armor_Power : CDOTA_Buff {
 
     FIELD(damage_per_armor, float);                         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x35C4668, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x35C8130, 125 total) ---
 };
 
 } // namespace sdk

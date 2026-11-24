@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Witch_Doctor_GrisGris (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_WITCH_DOCTOR_GRISGRIS_HPP
 #define ISDK_C_DOTA_ABILITY_WITCH_DOCTOR_GRISGRIS_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Witch_Doctor_GrisGris : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Witch_Doctor_GrisGris");
 
 
-    // --- Virtual functions (vtable RVA: 0x41DC280, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x41DEED0, 366 total) ---
 };
 
 } // namespace sdk

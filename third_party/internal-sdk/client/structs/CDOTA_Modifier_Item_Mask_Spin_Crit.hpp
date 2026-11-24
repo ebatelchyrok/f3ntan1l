@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Mask_Spin_Crit (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_MASK_SPIN_CRIT_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_MASK_SPIN_CRIT_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Item_Mask_Spin_Crit : CDOTA_Buff_Item {
 
     FIELD(mana_reduction_on_hit, int32_t);                  // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FB34B8, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FB64C8, 112 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Pangolier_LuckyShot (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PANGOLIER_LUCKYSHOT_HPP
 #define ISDK_CDOTA_MODIFIER_PANGOLIER_LUCKYSHOT_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Pangolier_LuckyShot : CDOTA_Buff {
 
     FIELD(chance_pct, int32_t);                             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3773D58, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3777A40, 126 total) ---
 };
 
 } // namespace sdk

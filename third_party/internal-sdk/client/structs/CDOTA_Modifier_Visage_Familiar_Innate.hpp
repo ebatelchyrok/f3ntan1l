@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Visage_Familiar_Innate (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VISAGE_FAMILIAR_INNATE_HPP
 #define ISDK_CDOTA_MODIFIER_VISAGE_FAMILIAR_INNATE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Visage_Familiar_Innate : CDOTA_Buff {
 
     FIELD(m_hSummonFamiliarsSourceAbility, CHandle);        // CHandle< C_DOTABaseAbility > (4)
 
-    // --- Virtual functions (vtable RVA: 0x459DAE0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x45A03C0, 111 total) ---
 };
 
 } // namespace sdk

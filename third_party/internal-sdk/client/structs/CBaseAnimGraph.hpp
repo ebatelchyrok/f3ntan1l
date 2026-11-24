@@ -2,7 +2,7 @@
 // Class: CBaseAnimGraph (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseModelEntity
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBASEANIMGRAPH_HPP
 #define ISDK_CBASEANIMGRAPH_HPP
@@ -35,7 +35,7 @@ struct CBaseAnimGraph : C_BaseModelEntity {
     FIELD(m_bShouldUpdateTransformations, bool);            // bool (1)
     FIELD(m_bHasAnimatedMaterialAttributes, bool);          // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4A0E760, 296 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A10440, 296 total) ---
 };
 
 } // namespace sdk

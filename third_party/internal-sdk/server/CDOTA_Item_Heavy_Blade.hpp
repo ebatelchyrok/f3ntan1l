@@ -2,7 +2,7 @@
 // Class: CDOTA_Item_Heavy_Blade (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ITEM_HEAVY_BLADE_HPP
 #define ISDK_CDOTA_ITEM_HEAVY_BLADE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Item_Heavy_Blade : CDOTA_Item {
     SCHEMA_CLASS("server.dll", "CDOTA_Item_Heavy_Blade");
 
 
-    // --- Virtual functions (vtable RVA: 0x3BC6B28, 484 total) ---
+    // --- Virtual functions (vtable RVA: 0x3BCA2B8, 484 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Alchemist_Berserk_Potion (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ALCHEMIST_BERSERK_POTION_HPP
 #define ISDK_CDOTA_MODIFIER_ALCHEMIST_BERSERK_POTION_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Alchemist_Berserk_Potion : CDOTA_Buff {
     FIELD(hp_regen, int32_t);                               // int32 (4)
     FIELD(move_speed, int32_t);                             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x34B82A8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34BB878, 125 total) ---
 };
 
 } // namespace sdk

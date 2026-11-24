@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_BackdoorProtectionInBase (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_BackdoorProtection
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BACKDOORPROTECTIONINBASE_HPP
 #define ISDK_CDOTA_MODIFIER_BACKDOORPROTECTIONINBASE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_BackdoorProtectionInBase : CDOTA_Modifier_BackdoorProtecti
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_BackdoorProtectionInBase");
 
 
-    // --- Virtual functions (vtable RVA: 0x4909A58, 113 total) ---
+    // --- Virtual functions (vtable RVA: 0x490C6F0, 113 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Bloodseeker_BloodMist_Barrier (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BLOODSEEKER_BLOODMIST_BARRIER_HPP
 #define ISDK_CDOTA_MODIFIER_BLOODSEEKER_BLOODMIST_BARRIER_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Bloodseeker_BloodMist_Barrier : CDOTA_Buff {
     FIELD(m_flCurrentShield, float);                        // float32 (4)
     FIELD(barrier_decay_pct, float);                        // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FBA750, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FBD760, 111 total) ---
 };
 
 } // namespace sdk

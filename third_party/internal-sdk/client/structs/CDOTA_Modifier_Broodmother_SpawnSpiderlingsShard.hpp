@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Broodmother_SpawnSpiderlingsShard (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BROODMOTHER_SPAWNSPIDERLINGSSHARD_HPP
 #define ISDK_CDOTA_MODIFIER_BROODMOTHER_SPAWNSPIDERLINGSSHARD_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Broodmother_SpawnSpiderlingsShard : CDOTA_Buff {
 
     FIELD(shard_spiderling_duration, float);                // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x42358D8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4238C68, 111 total) ---
 };
 
 } // namespace sdk

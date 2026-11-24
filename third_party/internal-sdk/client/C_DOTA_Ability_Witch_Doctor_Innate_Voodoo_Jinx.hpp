@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Witch_Doctor_Innate_Voodoo_Jinx (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_WITCH_DOCTOR_INNATE_VOODOO_JINX_HPP
 #define ISDK_C_DOTA_ABILITY_WITCH_DOCTOR_INNATE_VOODOO_JINX_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Witch_Doctor_Innate_Voodoo_Jinx : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Witch_Doctor_Innate_Voodoo_Jinx");
 
 
-    // --- Virtual functions (vtable RVA: 0x41DAB28, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x41DD778, 366 total) ---
 };
 
 } // namespace sdk

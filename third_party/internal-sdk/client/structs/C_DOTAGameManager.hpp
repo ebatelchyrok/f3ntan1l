@@ -2,7 +2,7 @@
 // Class: C_DOTAGameManager (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CAutoGameSystem
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTAGAMEMANAGER_HPP
 #define ISDK_C_DOTAGAMEMANAGER_HPP
@@ -36,7 +36,7 @@ struct C_DOTAGameManager {
     FIELD_PTR(m_pItemSuggestPreferenceKeyValues, void*);    // KeyValues3* (8)
     FIELD_ARRAY(m_CurrentHeroAvailable, bool, 256);         // bool[256] (256)
 
-    // --- Virtual functions (vtable RVA: 0x493FAB0, 67 total) ---
+    // --- Virtual functions (vtable RVA: 0x49417A8, 67 total) ---
 };
 
 } // namespace sdk

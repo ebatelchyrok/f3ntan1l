@@ -2,7 +2,7 @@
 // Class: CSurvivorsSpawnerGolemDefinition (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsSpawnerDefinition
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSSPAWNERGOLEMDEFINITION_HPP
 #define ISDK_CSURVIVORSSPAWNERGOLEMDEFINITION_HPP
@@ -16,11 +16,11 @@ struct CSurvivorsSpawnerGolemDefinition : CSurvivorsSpawnerDefinition {
     SCHEMA_CLASS("client.dll", "CSurvivorsSpawnerGolemDefinition");
 
 
-    // --- Virtual functions (vtable RVA: 0x4FBE298, 5 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FBFF78, 5 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: E9 ? ? ? ? CC CC CC CC CC CC CC CC CC CC...
     VFUNC_RAW(2);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 83 BA 4...
-    VFUNC_RAW(4);                                           // sig: 8B 41 44 0F BA E0 1E 73 09 48 83 C1 48 E... reads: 0x44
+    VFUNC_RAW(4);                                           // sig: 8B 41 44 0F BA E0 1E 73 09 48 83 C1 48 E...
 };
 
 } // namespace sdk

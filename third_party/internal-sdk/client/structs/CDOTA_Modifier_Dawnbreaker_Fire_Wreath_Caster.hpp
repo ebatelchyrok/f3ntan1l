@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Dawnbreaker_Fire_Wreath_Caster (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DAWNBREAKER_FIRE_WREATH_CASTER_HPP
 #define ISDK_CDOTA_MODIFIER_DAWNBREAKER_FIRE_WREATH_CASTER_HPP
@@ -43,7 +43,7 @@ struct CDOTA_Modifier_Dawnbreaker_Fire_Wreath_Caster : CDOTA_Buff {
     FIELD(immunity_resist, float);                          // float32 (4)
     FIELD(m_iSuccessfulSwipesHittingHeroes, int32_t);       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43C8818, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43CB118, 111 total) ---
 };
 
 } // namespace sdk

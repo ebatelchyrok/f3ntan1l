@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lycan_Innate_Spirit_Wolves_Self (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LYCAN_INNATE_SPIRIT_WOLVES_SELF_HPP
 #define ISDK_CDOTA_MODIFIER_LYCAN_INNATE_SPIRIT_WOLVES_SELF_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Lycan_Innate_Spirit_Wolves_Self : CDOTA_Buff {
     FIELD(damage_per_wolf, int32_t);                        // int32 (4)
     FIELD(health_per_wolf, int32_t);                        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x42FC800, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x42FE7D8, 111 total) ---
 };
 
 } // namespace sdk

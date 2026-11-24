@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Muerta_TheCalling_Aura_HPRegen (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MUERTA_THECALLING_AURA_HPREGEN_HPP
 #define ISDK_CDOTA_MODIFIER_MUERTA_THECALLING_AURA_HPREGEN_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Muerta_TheCalling_Aura_HPRegen : CDOTA_Buff {
 
     FIELD(hp_regen_pct, float);                             // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4498FE0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x449C000, 111 total) ---
 };
 
 } // namespace sdk

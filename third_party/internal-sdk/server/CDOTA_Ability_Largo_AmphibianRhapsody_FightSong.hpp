@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Largo_AmphibianRhapsody_FightSong (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Ability_Largo_AmphibianRhapsody_Song
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_LARGO_AMPHIBIANRHAPSODY_FIGHTSONG_HPP
 #define ISDK_CDOTA_ABILITY_LARGO_AMPHIBIANRHAPSODY_FIGHTSONG_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Ability_Largo_AmphibianRhapsody_FightSong : CDOTA_Ability_Largo_Amp
     FIELD(burst_damage, int32_t);                           // int32 (4)
     FIELD(damage_per_stack, int32_t);                       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x37B6F88, 428 total) ---
+    // --- Virtual functions (vtable RVA: 0x37BA838, 428 total) ---
     VFUNC_RAW(426);                                         // sig: 48 8B C4 55 48 8D A8 08 FF FF FF 48 81 E...
     VFUNC_RAW(427);                                         // sig: 40 53 41 56 41 57 48 81 EC C0 00 00 00 0...
 };

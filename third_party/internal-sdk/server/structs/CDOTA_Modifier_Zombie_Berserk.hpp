@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Zombie_Berserk (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ZOMBIE_BERSERK_HPP
 #define ISDK_CDOTA_MODIFIER_ZOMBIE_BERSERK_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Zombie_Berserk : CDOTA_Buff {
     FIELD(berserk_bonus_attack_speed, int32_t);             // int32 (4)
     FIELD(berserk_bonus_movement_speed, int32_t);           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F280A8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F2AC68, 125 total) ---
 };
 
 } // namespace sdk

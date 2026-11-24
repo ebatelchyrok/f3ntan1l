@@ -2,7 +2,7 @@
 // Class: CTriggerDota (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CTriggerMultiple
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CTRIGGERDOTA_HPP
 #define ISDK_CTRIGGERDOTA_HPP
@@ -17,7 +17,7 @@ struct CTriggerDota : CTriggerMultiple {
 
     FIELD_BLOB(m_FilterFlags, 32);                          // CDotaEntityFilterFlags (32)
 
-    // --- Virtual functions (vtable RVA: 0x424B498, 289 total) ---
+    // --- Virtual functions (vtable RVA: 0x424E048, 289 total) ---
 };
 
 } // namespace sdk

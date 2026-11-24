@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ARDM_NewHero (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Tutorial_Sleep
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ARDM_NEWHERO_HPP
 #define ISDK_CDOTA_MODIFIER_ARDM_NEWHERO_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_ARDM_NewHero : CDOTA_Modifier_Tutorial_Sleep {
 
     FIELD(m_hOldHero, CHandle);                             // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x490DAD8, 113 total) ---
+    // --- Virtual functions (vtable RVA: 0x4910798, 113 total) ---
 };
 
 } // namespace sdk

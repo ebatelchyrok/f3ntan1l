@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Special_Bonus_Spell_Block (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SPECIAL_BONUS_SPELL_BLOCK_HPP
 #define ISDK_CDOTA_MODIFIER_SPECIAL_BONUS_SPELL_BLOCK_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Special_Bonus_Spell_Block : CDOTA_Buff {
     FIELD(block_cooldown, float);                           // float32 (4)
     FIELD_BLOB(m_CooldownTimer, 24);                        // CountdownTimer (24)
 
-    // --- Virtual functions (vtable RVA: 0x4BD0D78, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4BD3848, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CPulseCell_WaitForObservable (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CPulseCell_BaseYieldingInflow
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_WAITFOROBSERVABLE_HPP
 #define ISDK_CPULSECELL_WAITFOROBSERVABLE_HPP
@@ -17,7 +17,7 @@ struct CPulseCell_WaitForObservable : CPulseCell_BaseYieldingInflow {
 
     FIELD_BLOB(m_OnTrue, 72);                               // CPulse_ResumePoint (72)
 
-    // --- Virtual functions (vtable RVA: 0x5222248, 23 total) ---
+    // --- Virtual functions (vtable RVA: 0x5223248, 23 total) ---
 };
 
 } // namespace sdk

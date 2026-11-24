@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Techies_StickyBomb_Countdown (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TECHIES_STICKYBOMB_COUNTDOWN_HPP
 #define ISDK_CDOTA_MODIFIER_TECHIES_STICKYBOMB_COUNTDOWN_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Techies_StickyBomb_Countdown : CDOTA_Buff {
     FIELD(m_vLastLoc, Vec3);                                // VectorWS (12)
     FIELD(m_hAttachTarget, CHandle);                        // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x38775F8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x387AD30, 125 total) ---
 };
 
 } // namespace sdk

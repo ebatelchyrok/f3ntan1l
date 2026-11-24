@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Dazzle_NothlBoon_Shield (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DAZZLE_NOTHLBOON_SHIELD_HPP
 #define ISDK_CDOTA_MODIFIER_DAZZLE_NOTHLBOON_SHIELD_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Dazzle_NothlBoon_Shield : CDOTA_Buff {
     FIELD(m_nShield, int32_t);                              // int32 (4)
     FIELD(shield_amount, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x349BC50, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34A10C0, 125 total) ---
 };
 
 } // namespace sdk

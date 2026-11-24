@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Divine_Regalia (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DIVINE_REGALIA_HPP
 #define ISDK_CDOTA_MODIFIER_DIVINE_REGALIA_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Divine_Regalia : CDOTA_Buff_Item {
 
     FIELD(outgoing_damage, float);                          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x47D7F90, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x47DA870, 112 total) ---
 };
 
 } // namespace sdk

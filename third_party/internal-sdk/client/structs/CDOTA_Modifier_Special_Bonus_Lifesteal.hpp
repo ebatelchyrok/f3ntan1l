@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Special_Bonus_Lifesteal (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SPECIAL_BONUS_LIFESTEAL_HPP
 #define ISDK_CDOTA_MODIFIER_SPECIAL_BONUS_LIFESTEAL_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Special_Bonus_Lifesteal : CDOTA_Buff {
 
     FIELD(value, float);                                    // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4BCDB60, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4BD0628, 111 total) ---
 };
 
 } // namespace sdk

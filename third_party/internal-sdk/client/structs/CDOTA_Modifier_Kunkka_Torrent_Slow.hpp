@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Kunkka_Torrent_Slow (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_KUNKKA_TORRENT_SLOW_HPP
 #define ISDK_CDOTA_MODIFIER_KUNKKA_TORRENT_SLOW_HPP
@@ -17,8 +17,8 @@ struct CDOTA_Modifier_Kunkka_Torrent_Slow : CDOTA_Buff {
 
     FIELD(movespeed_bonus, float);                          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FBBD80, 112 total) ---
-    VFUNC(111, float, GetFrostbite_radius);                 // source: member_infer
+    // --- Virtual functions (vtable RVA: 0x3FBEDD0, 112 total) ---
+    VFUNC_RAW(111);                                         // sig: 8B 81 F8 1A 00 00 89 42 04 33 C0 48 89 4...
 };
 
 } // namespace sdk

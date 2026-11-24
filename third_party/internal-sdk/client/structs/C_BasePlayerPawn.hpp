@@ -2,7 +2,7 @@
 // Class: C_BasePlayerPawn (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseCombatCharacter
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_BASEPLAYERPAWN_HPP
 #define ISDK_C_BASEPLAYERPAWN_HPP
@@ -44,7 +44,7 @@ struct C_BasePlayerPawn : C_BaseCombatCharacter {
     FIELD(m_hDefaultController, CHandle);                   // CHandle< CBasePlayerController > (4)
     FIELD(m_bIsSwappingToPredictableController, bool);      // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4A43850, 349 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A45560, 349 total) ---
 };
 
 } // namespace sdk

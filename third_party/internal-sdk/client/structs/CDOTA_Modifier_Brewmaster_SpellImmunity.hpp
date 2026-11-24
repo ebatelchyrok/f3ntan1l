@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Brewmaster_SpellImmunity (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BREWMASTER_SPELLIMMUNITY_HPP
 #define ISDK_CDOTA_MODIFIER_BREWMASTER_SPELLIMMUNITY_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Brewmaster_SpellImmunity : CDOTA_Buff {
     FIELD(status_resist, float);                            // float32 (4)
     FIELD(slow_resist, float);                              // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4228278, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x422B5C8, 111 total) ---
 };
 
 } // namespace sdk

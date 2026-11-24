@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Elder_Titan_NaturalOrder_Armor (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ELDER_TITAN_NATURALORDER_ARMOR_HPP
 #define ISDK_CDOTA_MODIFIER_ELDER_TITAN_NATURALORDER_ARMOR_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Elder_Titan_NaturalOrder_Armor : CDOTA_Buff {
     FIELD(max_stacks, int32_t);                             // int32 (4)
     FIELD(m_nTickCount, int32_t);                           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43E0A68, 113 total) ---
+    // --- Virtual functions (vtable RVA: 0x43E3368, 113 total) ---
     VFUNC_RAW(111);                                         // sig: 48 89 74 24 10 57 48 83 EC 20 48 8B FA 4...
     VFUNC_RAW(112);                                         // sig: 66 0F 6E 81 F8 1A 00 00 33 C0 0F 5B C0 4...
 };

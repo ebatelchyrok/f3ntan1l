@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Tiny_Tree_Channel (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TINY_TREE_CHANNEL_HPP
 #define ISDK_CDOTA_MODIFIER_TINY_TREE_CHANNEL_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Tiny_Tree_Channel : CDOTA_Buff {
     FIELD(interval, float);                                 // float32 (4)
     FIELD(m_vPos, Vec3);                                    // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x3283A38, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3287A88, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_StormSpirit_Galvanized (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_STORMSPIRIT_GALVANIZED_HPP
 #define ISDK_CDOTA_MODIFIER_STORMSPIRIT_GALVANIZED_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_StormSpirit_Galvanized : CDOTA_Buff {
     FIELD(charges_per_death, int32_t);                      // int32 (4)
     FIELD(m_nCounter, int32_t);                             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x327DE18, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3282258, 125 total) ---
 };
 
 } // namespace sdk

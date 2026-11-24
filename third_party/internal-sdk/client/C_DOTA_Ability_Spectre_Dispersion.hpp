@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Spectre_Dispersion (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_SPECTRE_DISPERSION_HPP
 #define ISDK_C_DOTA_ABILITY_SPECTRE_DISPERSION_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Spectre_Dispersion : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Spectre_Dispersion");
 
 
-    // --- Virtual functions (vtable RVA: 0x439C1C0, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x439EA30, 366 total) ---
 };
 
 } // namespace sdk

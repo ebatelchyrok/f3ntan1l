@@ -2,7 +2,7 @@
 // Class: CNavSpaceInfo (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNAVSPACEINFO_HPP
 #define ISDK_CNAVSPACEINFO_HPP
@@ -16,7 +16,7 @@ struct CNavSpaceInfo : CPointEntity {
     SCHEMA_CLASS("server.dll", "CNavSpaceInfo");
 
 
-    // --- Virtual functions (vtable RVA: 0x3050210, 238 total) ---
+    // --- Virtual functions (vtable RVA: 0x3053210, 238 total) ---
 };
 
 } // namespace sdk

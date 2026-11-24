@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_LoneDruid_SpiritBear_SummonDruid_Glow (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LONEDRUID_SPIRITBEAR_SUMMONDRUID_GLOW_HPP
 #define ISDK_CDOTA_MODIFIER_LONEDRUID_SPIRITBEAR_SUMMONDRUID_GLOW_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_LoneDruid_SpiritBear_SummonDruid_Glow : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_LoneDruid_SpiritBear_SummonDruid_Glow");
 
 
-    // --- Virtual functions (vtable RVA: 0x35A16E8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x35A57F8, 125 total) ---
 };
 
 } // namespace sdk

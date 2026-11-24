@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Invoker_IceWall_AllyBuff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_INVOKER_ICEWALL_ALLYBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_INVOKER_ICEWALL_ALLYBUFF_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Invoker_IceWall_AllyBuff : CDOTA_Buff {
     FIELD(ally_armor, float);                               // float32 (4)
     FIELD(ally_healing, float);                             // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x347EF90, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3485238, 125 total) ---
 };
 
 } // namespace sdk

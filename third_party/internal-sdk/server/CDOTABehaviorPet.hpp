@@ -2,7 +2,7 @@
 // Class: CDOTABehaviorPet (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABehaviorCompanion
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTABEHAVIORPET_HPP
 #define ISDK_CDOTABEHAVIORPET_HPP
@@ -44,10 +44,10 @@ struct CDOTABehaviorPet : CDOTABehaviorCompanion {
     FIELD(m_bFollowingTempGoal, bool);                      // bool (1)
     FIELD(m_event_dota_illusions_created, int32_t);         // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4270750, 130 total) ---
+    // --- Virtual functions (vtable RVA: 0x42733A0, 130 total) ---
     VFUNC_RAW(125);                                         // sig: 33 C0 C7 42 18 01 00 00 00 89 02 48 89 4...
     VFUNC_RAW(126);                                         // sig: 33 C0 C7 42 18 01 00 00 00 89 02 48 89 4...
-    VFUNC_RAW(129);                                         // sig: 48 89 5C 24 08 48 89 74 24 10 48 89 7C 2... reads: 0x30
+    VFUNC_RAW(129);                                         // sig: 48 89 5C 24 08 48 89 74 24 10 48 89 7C 2...
 };
 
 } // namespace sdk

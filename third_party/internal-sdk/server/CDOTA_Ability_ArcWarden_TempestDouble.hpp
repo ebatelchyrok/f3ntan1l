@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_ArcWarden_TempestDouble (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_ARCWARDEN_TEMPESTDOUBLE_HPP
 #define ISDK_CDOTA_ABILITY_ARCWARDEN_TEMPESTDOUBLE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Ability_ArcWarden_TempestDouble : CDOTABaseAbility {
 
     FIELD(m_hDoubles, CHandle);                             // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x36C9F78, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x36CD878, 424 total) ---
 };
 
 } // namespace sdk

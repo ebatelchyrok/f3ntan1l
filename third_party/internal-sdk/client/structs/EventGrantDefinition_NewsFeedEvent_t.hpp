@@ -2,7 +2,7 @@
 // Class: EventGrantDefinition_NewsFeedEvent_t (runtime-resolved offsets)
 // Module: client.dll
 // Parent: EventGrantDefinition_t
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_EVENTGRANTDEFINITION_NEWSFEEDEVENT_T_HPP
 #define ISDK_EVENTGRANTDEFINITION_NEWSFEEDEVENT_T_HPP
@@ -23,7 +23,7 @@ struct EventGrantDefinition_NewsFeedEvent_t : EventGrantDefinition_t {
     FIELD(m_unParamInt3, uint32_t);                         // uint32 (4)
     FIELD(m_strParamString, void*);                         // CUtlString (8)
 
-    // --- Virtual functions (vtable RVA: 0x4B71FF8, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B73CF8, 6 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: E9 ? ? ? ? CC CC CC CC CC CC CC CC CC CC...
     VFUNC_RAW(2);                                           // sig: 4C 8D 05 ? ? ? ? E9 ? ? ? ? CC CC CC CC ...

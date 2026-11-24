@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_SandKing_BurrowStrike (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SANDKING_BURROWSTRIKE_HPP
 #define ISDK_CDOTA_ABILITY_SANDKING_BURROWSTRIKE_HPP
@@ -26,7 +26,7 @@ struct CDOTA_Ability_SandKing_BurrowStrike : CDOTABaseAbility {
     FIELD(spine_duration, float);                           // float32 (4)
     FIELD(bHasStartedSpines, bool);                         // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x32B3AF0, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x32B7B10, 424 total) ---
 };
 
 } // namespace sdk

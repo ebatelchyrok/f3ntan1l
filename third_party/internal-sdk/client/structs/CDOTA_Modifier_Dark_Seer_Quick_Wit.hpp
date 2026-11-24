@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Dark_Seer_Quick_Wit (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DARK_SEER_QUICK_WIT_HPP
 #define ISDK_CDOTA_MODIFIER_DARK_SEER_QUICK_WIT_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Dark_Seer_Quick_Wit : CDOTA_Buff {
 
     FIELD(int_to_atkspd, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x42039B0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4206D30, 111 total) ---
 };
 
 } // namespace sdk

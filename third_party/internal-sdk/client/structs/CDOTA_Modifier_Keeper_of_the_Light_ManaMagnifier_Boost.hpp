@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Keeper_of_the_Light_ManaMagnifier_Boost (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_KEEPER_OF_THE_LIGHT_MANAMAGNIFIER_BOOST_HPP
 #define ISDK_CDOTA_MODIFIER_KEEPER_OF_THE_LIGHT_MANAMAGNIFIER_BOOST_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Keeper_of_the_Light_ManaMagnifier_Boost : CDOTA_Buff {
 
     FIELD(bonus_mana_pct, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43D9080, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43DB9A8, 111 total) ---
 };
 
 } // namespace sdk

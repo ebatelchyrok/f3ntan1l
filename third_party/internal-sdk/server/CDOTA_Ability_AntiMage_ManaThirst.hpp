@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_AntiMage_ManaThirst (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_ANTIMAGE_MANATHIRST_HPP
 #define ISDK_CDOTA_ABILITY_ANTIMAGE_MANATHIRST_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_AntiMage_ManaThirst : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_AntiMage_ManaThirst");
 
 
-    // --- Virtual functions (vtable RVA: 0x31E4F68, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x31E8C78, 424 total) ---
 };
 
 } // namespace sdk

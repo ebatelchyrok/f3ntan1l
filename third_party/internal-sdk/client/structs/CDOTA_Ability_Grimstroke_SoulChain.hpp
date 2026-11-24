@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Grimstroke_SoulChain (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_GRIMSTROKE_SOULCHAIN_HPP
 #define ISDK_CDOTA_ABILITY_GRIMSTROKE_SOULCHAIN_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Ability_Grimstroke_SoulChain : C_DOTABaseAbility {
     FIELD(chain_latch_radius, float);                       // float32 (4)
     FIELD(creep_duration_pct, float);                       // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4459B98, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x445C458, 366 total) ---
 };
 
 } // namespace sdk

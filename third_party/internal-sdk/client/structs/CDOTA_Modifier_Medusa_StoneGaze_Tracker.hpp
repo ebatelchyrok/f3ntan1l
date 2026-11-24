@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Medusa_StoneGaze_Tracker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MEDUSA_STONEGAZE_TRACKER_HPP
 #define ISDK_CDOTA_MODIFIER_MEDUSA_STONEGAZE_TRACKER_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Medusa_StoneGaze_Tracker : CDOTA_Buff {
     FIELD(m_nNumStoned, int32_t);                           // int32 (4)
     FIELD(m_bAnyInvisible, bool);                           // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x449DDA0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x44A0DC0, 111 total) ---
 };
 
 } // namespace sdk

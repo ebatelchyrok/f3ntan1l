@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Dawnbreaker_Solar_Guardian_AirTime (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DAWNBREAKER_SOLAR_GUARDIAN_AIRTIME_HPP
 #define ISDK_CDOTA_MODIFIER_DAWNBREAKER_SOLAR_GUARDIAN_AIRTIME_HPP
@@ -26,7 +26,7 @@ struct CDOTA_Modifier_Dawnbreaker_Solar_Guardian_AirTime : CDOTA_Buff {
     FIELD(m_vStartPosition, Vec3);                          // VectorWS (12)
     FIELD(airtime_scepter_movement_speed, int32_t);         // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3677618, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x367AF78, 125 total) ---
 };
 
 } // namespace sdk

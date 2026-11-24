@@ -2,7 +2,7 @@
 // Class: C_DOTA_Item_RuneSpawner_Bounty (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CBaseAnimatingActivity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ITEM_RUNESPAWNER_BOUNTY_HPP
 #define ISDK_C_DOTA_ITEM_RUNESPAWNER_BOUNTY_HPP
@@ -19,7 +19,7 @@ struct C_DOTA_Item_RuneSpawner_Bounty : CBaseAnimatingActivity {
     FIELD(m_flLastSpawnTime, float);                        // float32 (4)
     FIELD(m_flNextSpawnTime, float);                        // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4A80F58, 282 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A82C58, 282 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: EventGrantDefinition_MonsterHunterMaterials_t (runtime-resolved offsets)
 // Module: client.dll
 // Parent: EventGrantDefinition_t
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_EVENTGRANTDEFINITION_MONSTERHUNTERMATERIALS_T_HPP
 #define ISDK_EVENTGRANTDEFINITION_MONSTERHUNTERMATERIALS_T_HPP
@@ -20,7 +20,7 @@ struct EventGrantDefinition_MonsterHunterMaterials_t : EventGrantDefinition_t {
     FIELD_BLOB(m_unCodexID, 4);                             // MonsterHunterCodexID_t (4)
     FIELD_BLOB(m_aMaterials, 68);                           // EventGrantDefinition_MonsterHunterMaterials_t::MaterialAmount_t[34] (68)
 
-    // --- Virtual functions (vtable RVA: 0x4B723B0, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B740B0, 6 total) ---
 };
 
 } // namespace sdk

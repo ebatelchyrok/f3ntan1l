@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_SpiritBreaker_PlanarPocketAura (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SPIRITBREAKER_PLANARPOCKETAURA_HPP
 #define ISDK_CDOTA_MODIFIER_SPIRITBREAKER_PLANARPOCKETAURA_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_SpiritBreaker_PlanarPocketAura : CDOTA_Buff {
     FIELD(magic_resistance, int32_t);                       // int32 (4)
     FIELD(break_distance, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x42EF618, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4337558, 111 total) ---
 };
 
 } // namespace sdk

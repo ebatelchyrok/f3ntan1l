@@ -2,7 +2,7 @@
 // Class: EventGrantDefinition_CandyShopRerollCharges_t (runtime-resolved offsets)
 // Module: server.dll
 // Parent: EventGrantDefinition_t
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_EVENTGRANTDEFINITION_CANDYSHOPREROLLCHARGES_T_HPP
 #define ISDK_EVENTGRANTDEFINITION_CANDYSHOPREROLLCHARGES_T_HPP
@@ -21,7 +21,7 @@ struct EventGrantDefinition_CandyShopRerollCharges_t : EventGrantDefinition_t {
     FIELD_BLOB(m_unPeriodicResourceID, 4);                  // PeriodicResourceID_t (4)
     FIELD(m_bIgnoreMaximum, bool);                          // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3F31E00, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F349C0, 6 total) ---
 };
 
 } // namespace sdk

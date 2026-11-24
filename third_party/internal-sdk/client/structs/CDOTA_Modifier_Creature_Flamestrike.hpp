@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Creature_Flamestrike (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CREATURE_FLAMESTRIKE_HPP
 #define ISDK_CDOTA_MODIFIER_CREATURE_FLAMESTRIKE_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Creature_Flamestrike : CDOTA_Buff {
     FIELD(vision_distance, int32_t);                        // int32 (4)
     FIELD(vision_duration, float);                          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4AE00F8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4AE2A78, 111 total) ---
 };
 
 } // namespace sdk

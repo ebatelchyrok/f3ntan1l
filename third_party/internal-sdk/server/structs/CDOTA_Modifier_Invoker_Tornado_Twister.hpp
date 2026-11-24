@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Invoker_Tornado_Twister (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_INVOKER_TORNADO_TWISTER_HPP
 #define ISDK_CDOTA_MODIFIER_INVOKER_TORNADO_TWISTER_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Invoker_Tornado_Twister : CDOTA_Buff {
     FIELD(m_vDirection, Vec3);                              // Vector (12)
     FIELD(m_vSpawnPosition, Vec3);                          // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x349C6D8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34A2458, 125 total) ---
 };
 
 } // namespace sdk

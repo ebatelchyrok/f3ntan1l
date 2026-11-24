@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Nian_EruptionPendingThinker (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NIAN_ERUPTIONPENDINGTHINKER_HPP
 #define ISDK_CDOTA_MODIFIER_NIAN_ERUPTIONPENDINGTHINKER_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Nian_EruptionPendingThinker : CDOTA_Buff {
     FIELD(beam_radius, int32_t);                            // int32 (4)
     FIELD(m_nTickCount, int32_t);                           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x33B9FF8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33BFE18, 125 total) ---
 };
 
 } // namespace sdk

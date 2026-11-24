@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_CallOfTheWild_Boar_Poison (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_CallOfTheWild_Boar_PoisonBase
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CALLOFTHEWILD_BOAR_POISON_HPP
 #define ISDK_CDOTA_MODIFIER_CALLOFTHEWILD_BOAR_POISON_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_CallOfTheWild_Boar_Poison : CDOTA_Modifier_CallOfTheWild_B
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_CallOfTheWild_Boar_Poison");
 
 
-    // --- Virtual functions (vtable RVA: 0x41039D0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4107490, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Gyrocopter_Rocket_Barrage (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_GYROCOPTER_ROCKET_BARRAGE_HPP
 #define ISDK_CDOTA_MODIFIER_GYROCOPTER_ROCKET_BARRAGE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Gyrocopter_Rocket_Barrage : CDOTA_Buff {
     FIELD(rocket_damage, int32_t);                          // int32 (4)
     FIELD(bonus_movement_speed_per_hit, int32_t);           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4224E68, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4228208, 111 total) ---
 };
 
 } // namespace sdk

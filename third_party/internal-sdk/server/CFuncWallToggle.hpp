@@ -2,7 +2,7 @@
 // Class: CFuncWallToggle (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CFuncWall
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CFUNCWALLTOGGLE_HPP
 #define ISDK_CFUNCWALLTOGGLE_HPP
@@ -16,7 +16,7 @@ struct CFuncWallToggle : CFuncWall {
     SCHEMA_CLASS("server.dll", "CFuncWallToggle");
 
 
-    // --- Virtual functions (vtable RVA: 0x3E12C80, 281 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E15850, 281 total) ---
 };
 
 } // namespace sdk

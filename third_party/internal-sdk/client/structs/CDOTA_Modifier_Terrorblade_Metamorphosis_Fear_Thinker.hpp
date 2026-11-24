@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Terrorblade_Metamorphosis_Fear_Thinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TERRORBLADE_METAMORPHOSIS_FEAR_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_TERRORBLADE_METAMORPHOSIS_FEAR_THINKER_HPP
@@ -25,7 +25,7 @@ struct CDOTA_Modifier_Terrorblade_Metamorphosis_Fear_Thinker : CDOTA_Buff {
     FIELD(damage, float);                                   // float32 (4)
     FIELD(m_bFirstThink, bool);                             // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4551518, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4553DE8, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CTriggerSndSosOpvar (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseTrigger
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CTRIGGERSNDSOSOPVAR_HPP
 #define ISDK_CTRIGGERSNDSOSOPVAR_HPP
@@ -31,7 +31,7 @@ struct CTriggerSndSosOpvar : CBaseTrigger {
     FIELD(m_VecNormPos, Vec3);                              // Vector (12)
     FIELD(m_flNormCenterSize, float);                       // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3048DB8, 289 total) ---
+    // --- Virtual functions (vtable RVA: 0x304BDB8, 289 total) ---
 };
 
 } // namespace sdk

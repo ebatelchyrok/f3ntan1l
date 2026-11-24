@@ -2,7 +2,7 @@
 // Class: CDOTA_Item_Physical (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseAnimatingActivity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ITEM_PHYSICAL_HPP
 #define ISDK_CDOTA_ITEM_PHYSICAL_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Item_Physical : CBaseAnimatingActivity {
     FIELD(m_hItem, CHandle);                                // CHandle< CDOTA_Item > (4)
     FIELD(m_bIsLowPriorityHoverItem, bool);                 // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3CE39C0, 304 total) ---
+    // --- Virtual functions (vtable RVA: 0x3CE6590, 304 total) ---
 };
 
 } // namespace sdk

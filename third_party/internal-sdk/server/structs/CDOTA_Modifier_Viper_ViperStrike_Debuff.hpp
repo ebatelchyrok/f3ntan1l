@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Viper_ViperStrike_Debuff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VIPER_VIPERSTRIKE_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_VIPER_VIPERSTRIKE_DEBUFF_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Viper_ViperStrike_Debuff : CDOTA_Buff {
 
     FIELD(m_bBreak, bool);                                  // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x33B6BE0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33B9EB0, 125 total) ---
 };
 
 } // namespace sdk

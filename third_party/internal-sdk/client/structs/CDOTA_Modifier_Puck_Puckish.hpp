@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Puck_Puckish (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PUCK_PUCKISH_HPP
 #define ISDK_CDOTA_MODIFIER_PUCK_PUCKISH_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Puck_Puckish : CDOTA_Buff {
     FIELD(mana_and_health_restore_pct, float);              // float32 (4)
     FIELD(dodged_spell_multiplier, float);                  // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x40497E0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x404C4B0, 111 total) ---
 };
 
 } // namespace sdk

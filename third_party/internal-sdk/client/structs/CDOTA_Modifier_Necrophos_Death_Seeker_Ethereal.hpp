@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Necrophos_Death_Seeker_Ethereal (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NECROPHOS_DEATH_SEEKER_ETHEREAL_HPP
 #define ISDK_CDOTA_MODIFIER_NECROPHOS_DEATH_SEEKER_ETHEREAL_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Necrophos_Death_Seeker_Ethereal : CDOTA_Buff {
 
     FIELD(magic_resistance_reduction, int32_t);             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x40E2138, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x40E5C08, 112 total) ---
     VFUNC_RAW(111);                                         // sig: 40 53 48 83 EC 30 48 8B 05 ? ? ? ? 48 8B...
 };
 

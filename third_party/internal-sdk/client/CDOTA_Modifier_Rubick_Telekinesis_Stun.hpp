@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Rubick_Telekinesis_Stun (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Stunned
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_RUBICK_TELEKINESIS_STUN_HPP
 #define ISDK_CDOTA_MODIFIER_RUBICK_TELEKINESIS_STUN_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Rubick_Telekinesis_Stun : CDOTA_Modifier_Stunned {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Rubick_Telekinesis_Stun");
 
 
-    // --- Virtual functions (vtable RVA: 0x45A1308, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x45A3BE8, 111 total) ---
 };
 
 } // namespace sdk

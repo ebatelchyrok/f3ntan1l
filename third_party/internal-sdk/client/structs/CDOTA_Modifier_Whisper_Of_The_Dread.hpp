@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Whisper_Of_The_Dread (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WHISPER_OF_THE_DREAD_HPP
 #define ISDK_CDOTA_MODIFIER_WHISPER_OF_THE_DREAD_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Whisper_Of_The_Dread : CDOTA_Buff_Item {
     FIELD(bonus_spell_damage, int32_t);                     // int32 (4)
     FIELD(vision_penalty, int32_t);                         // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x48E2A28, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x48E5338, 112 total) ---
 };
 
 } // namespace sdk

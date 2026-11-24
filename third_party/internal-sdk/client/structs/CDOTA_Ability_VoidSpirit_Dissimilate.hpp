@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_VoidSpirit_Dissimilate (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_VOIDSPIRIT_DISSIMILATE_HPP
 #define ISDK_CDOTA_ABILITY_VOIDSPIRIT_DISSIMILATE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_VoidSpirit_Dissimilate : C_DOTABaseAbility {
 
     FIELD(phase_duration, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4627430, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4629D10, 366 total) ---
 };
 
 } // namespace sdk

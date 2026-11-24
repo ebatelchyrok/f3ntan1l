@@ -2,7 +2,7 @@
 // Class: CBaseAnimGraph (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseModelEntity
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBASEANIMGRAPH_HPP
 #define ISDK_CBASEANIMGRAPH_HPP
@@ -33,7 +33,7 @@ struct CBaseAnimGraph : CBaseModelEntity {
     FIELD(m_bShouldUpdateTransformations, bool);            // bool (1)
     FIELD_BLOB(m_xParentedRagdollRootInEntitySpace, 32);    // CTransform (32)
 
-    // --- Virtual functions (vtable RVA: 0x3DDD150, 319 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DDFDF0, 319 total) ---
 };
 
 } // namespace sdk

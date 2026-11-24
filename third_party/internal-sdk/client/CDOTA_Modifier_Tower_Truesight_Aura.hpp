@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Tower_Truesight_Aura (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Truesight_Aura
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TOWER_TRUESIGHT_AURA_HPP
 #define ISDK_CDOTA_MODIFIER_TOWER_TRUESIGHT_AURA_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Tower_Truesight_Aura : CDOTA_Modifier_Truesight_Aura {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Tower_Truesight_Aura");
 
 
-    // --- Virtual functions (vtable RVA: 0x491A4E0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x491D1A0, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CSurvivorsPowerUpDefinition_Stampede (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsPowerUpDefinition
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSPOWERUPDEFINITION_STAMPEDE_HPP
 #define ISDK_CSURVIVORSPOWERUPDEFINITION_STAMPEDE_HPP
@@ -18,11 +18,11 @@ struct CSurvivorsPowerUpDefinition_Stampede : CSurvivorsPowerUpDefinition {
     FIELD(m_flMovementSpeedPercentDamageMultiplier, float); // float32 (4)
     FIELD_BLOB(m_sParticle, 224);                           // CResourceNameTyped< CWeakHandle< InfoForResourceTypeIParticleSystemDefinition > > (224)
 
-    // --- Virtual functions (vtable RVA: 0x4FBE068, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FBFD48, 6 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: 48 89 5C 24 08 57 48 83 EC 30 48 8B DA 4...
     VFUNC_RAW(2);                                           // sig: 48 89 5C 24 08 48 89 74 24 18 57 48 83 E...
-    VFUNC_RAW(4);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B FA 4... reads: 0x6AC
+    VFUNC_RAW(4);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B FA 4...
 };
 
 } // namespace sdk

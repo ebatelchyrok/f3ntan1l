@@ -2,7 +2,7 @@
 // Class: C_BaseAnimatingOverlayController (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseAnimatingController
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_BASEANIMATINGOVERLAYCONTROLLER_HPP
 #define ISDK_C_BASEANIMATINGOVERLAYCONTROLLER_HPP
@@ -17,7 +17,7 @@ struct C_BaseAnimatingOverlayController : C_BaseAnimatingController {
 
     FIELD_BLOB(m_AnimOverlay, 104);                         // C_UtlVectorEmbeddedNetworkVar< CAnimationLayer > (104)
 
-    // --- Virtual functions (vtable RVA: 0x3D79C20, 42 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D7BC20, 42 total) ---
 };
 
 } // namespace sdk

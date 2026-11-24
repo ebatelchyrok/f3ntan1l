@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Creep_Siege (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_CREEP_SIEGE_HPP
 #define ISDK_CDOTA_ABILITY_CREEP_SIEGE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Creep_Siege : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Creep_Siege");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DC8930, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DCB5C0, 424 total) ---
 };
 
 } // namespace sdk

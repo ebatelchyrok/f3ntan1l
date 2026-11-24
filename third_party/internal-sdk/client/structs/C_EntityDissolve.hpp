@@ -2,7 +2,7 @@
 // Class: C_EntityDissolve (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseModelEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_ENTITYDISSOLVE_HPP
 #define ISDK_C_ENTITYDISSOLVE_HPP
@@ -30,7 +30,7 @@ struct C_EntityDissolve : C_BaseModelEntity {
     FIELD(m_bCoreExplode, bool);                            // bool (1)
     FIELD(m_bLinkedToServerEnt, bool);                      // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4A4AF68, 262 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A4CC78, 262 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Viper_PoisonAttack (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_VIPER_POISONATTACK_HPP
 #define ISDK_C_DOTA_ABILITY_VIPER_POISONATTACK_HPP
@@ -16,9 +16,9 @@ struct C_DOTA_Ability_Viper_PoisonAttack : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Viper_PoisonAttack");
 
 
-    // --- Virtual functions (vtable RVA: 0x41C4E98, 369 total) ---
+    // --- Virtual functions (vtable RVA: 0x41C7AE8, 369 total) ---
     VFUNC_RAW(367);                                         // sig: 48 89 5C 24 08 57 48 83 EC 60 48 8B FA 4...
-    VFUNC_RAW(368);                                         // sig: 48 83 EC 48 F3 0F 10 05 9C 65 CB 02 48 8...
+    VFUNC_RAW(368);                                         // sig: 48 83 EC 48 F3 0F 10 05 8C 6A CB 02 48 8...
 };
 
 } // namespace sdk

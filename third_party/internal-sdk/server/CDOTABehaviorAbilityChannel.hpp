@@ -2,7 +2,7 @@
 // Class: CDOTABehaviorAbilityChannel (runtime-resolved offsets)
 // Module: server.dll
 // Parent: ?$Action@VCDOTA_BaseNPC
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTABEHAVIORABILITYCHANNEL_HPP
 #define ISDK_CDOTABEHAVIORABILITYCHANNEL_HPP
@@ -21,7 +21,7 @@ struct CDOTABehaviorAbilityChannel {
     FIELD(m_hTarget, CHandle);                              // CHandle< CBaseEntity > (4)
     FIELD(m_bCompletedChanneling, bool);                    // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x426A290, 130 total) ---
+    // --- Virtual functions (vtable RVA: 0x426CEE0, 130 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Abyssal_Underlord_Raid_Boss (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_ABYSSAL_UNDERLORD_RAID_BOSS_HPP
 #define ISDK_CDOTA_ABILITY_ABYSSAL_UNDERLORD_RAID_BOSS_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Abyssal_Underlord_Raid_Boss : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Abyssal_Underlord_Raid_Boss");
 
 
-    // --- Virtual functions (vtable RVA: 0x36BFAC8, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x36C33C8, 424 total) ---
 };
 
 } // namespace sdk

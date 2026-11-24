@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Underlord_Portal_FX (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_UNDERLORD_PORTAL_FX_HPP
 #define ISDK_CDOTA_MODIFIER_UNDERLORD_PORTAL_FX_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Underlord_Portal_FX : CDOTA_Buff {
     FIELD_BLOB(m_nPortalAmbientFX, 4);                      // ParticleIndex_t (4)
     FIELD(m_fPortalRadius, float);                          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43B67D0, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x43B90C8, 112 total) ---
     VFUNC_RAW(111);                                         // sig: 33 C0 C7 02 01 00 00 00 48 89 42 08 48 8...
 };
 

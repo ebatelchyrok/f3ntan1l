@@ -2,7 +2,7 @@
 // Class: CDOTABehaviorCommandPatrol (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABehaviorCommandListener
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTABEHAVIORCOMMANDPATROL_HPP
 #define ISDK_CDOTABEHAVIORCOMMANDPATROL_HPP
@@ -21,7 +21,7 @@ struct CDOTABehaviorCommandPatrol {
     FIELD(m_nCurrentTargetIndex, int32_t);                  // int32 (4)
     FIELD(m_nDirection, int32_t);                           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x426FA90, 130 total) ---
+    // --- Virtual functions (vtable RVA: 0x42726E0, 130 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: C_DOTA_Item_Recipe_Wind_Waker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ITEM_RECIPE_WIND_WAKER_HPP
 #define ISDK_C_DOTA_ITEM_RECIPE_WIND_WAKER_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Item_Recipe_Wind_Waker : C_DOTA_Item {
     SCHEMA_CLASS("client.dll", "C_DOTA_Item_Recipe_Wind_Waker");
 
 
-    // --- Virtual functions (vtable RVA: 0x48F5248, 407 total) ---
+    // --- Virtual functions (vtable RVA: 0x48F7B58, 407 total) ---
 };
 
 } // namespace sdk

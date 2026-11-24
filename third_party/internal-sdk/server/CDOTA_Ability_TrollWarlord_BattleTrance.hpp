@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_TrollWarlord_BattleTrance (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_TROLLWARLORD_BATTLETRANCE_HPP
 #define ISDK_CDOTA_ABILITY_TROLLWARLORD_BATTLETRANCE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_TrollWarlord_BattleTrance : CDOTABaseAbility {
 
     FIELD(trance_duration, float);                          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3915770, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3918EE0, 424 total) ---
 };
 
 } // namespace sdk

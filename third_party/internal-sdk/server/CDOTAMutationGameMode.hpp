@@ -2,7 +2,7 @@
 // Class: CDOTAMutationGameMode (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseGameMode
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTAMUTATIONGAMEMODE_HPP
 #define ISDK_CDOTAMUTATIONGAMEMODE_HPP
@@ -16,7 +16,7 @@ struct CDOTAMutationGameMode : CDOTABaseGameMode {
     SCHEMA_CLASS("server.dll", "CDOTAMutationGameMode");
 
 
-    // --- Virtual functions (vtable RVA: 0x3CEA180, 328 total) ---
+    // --- Virtual functions (vtable RVA: 0x3CECDF0, 328 total) ---
 };
 
 } // namespace sdk

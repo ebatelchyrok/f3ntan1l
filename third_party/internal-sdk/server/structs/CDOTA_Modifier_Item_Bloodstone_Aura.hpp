@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Bloodstone_Aura (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_BLOODSTONE_AURA_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_BLOODSTONE_AURA_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Item_Bloodstone_Aura : CDOTA_Buff {
 
     FIELD(aura_spell_vulnerability, int32_t);               // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3987EA0, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x398B600, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 4C 8B C9 33 C9 41 F6 40 3C 01 74 13 48 C...
 };
 

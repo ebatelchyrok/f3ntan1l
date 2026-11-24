@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Kez_SwitchWeapons (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_KEZ_SWITCHWEAPONS_HPP
 #define ISDK_C_DOTA_ABILITY_KEZ_SWITCHWEAPONS_HPP
@@ -17,7 +17,7 @@ struct C_DOTA_Ability_Kez_SwitchWeapons : C_DOTABaseAbility {
 
     FIELD(m_bSai, bool);                                    // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x44CB708, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x44CDFD0, 367 total) ---
 };
 
 } // namespace sdk

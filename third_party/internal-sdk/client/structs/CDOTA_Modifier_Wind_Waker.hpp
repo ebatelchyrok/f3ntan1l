@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Wind_Waker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WIND_WAKER_HPP
 #define ISDK_CDOTA_MODIFIER_WIND_WAKER_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Wind_Waker : CDOTA_Buff {
     FIELD(m_hBlocker, CHandle);                             // CHandle< C_BaseEntity > (4)
     FIELD(m_flStartTime, float);                            // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x48E47F8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x48E7108, 111 total) ---
 };
 
 } // namespace sdk

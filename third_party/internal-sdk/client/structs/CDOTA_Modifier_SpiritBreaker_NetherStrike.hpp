@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_SpiritBreaker_NetherStrike (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SPIRITBREAKER_NETHERSTRIKE_HPP
 #define ISDK_CDOTA_MODIFIER_SPIRITBREAKER_NETHERSTRIKE_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_SpiritBreaker_NetherStrike : CDOTA_Buff {
     FIELD(m_vCastLocation, Vec3);                           // VectorWS (12)
     FIELD(m_hTarget, CHandle);                              // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x4333078, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x4334680, 112 total) ---
 };
 
 } // namespace sdk

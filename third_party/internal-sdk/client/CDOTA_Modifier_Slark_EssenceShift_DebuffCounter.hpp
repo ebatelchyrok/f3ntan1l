@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Slark_EssenceShift_DebuffCounter (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Stacking_Base
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SLARK_ESSENCESHIFT_DEBUFFCOUNTER_HPP
 #define ISDK_CDOTA_MODIFIER_SLARK_ESSENCESHIFT_DEBUFFCOUNTER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Slark_EssenceShift_DebuffCounter : CDOTA_Modifier_Stacking
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Slark_EssenceShift_DebuffCounter");
 
 
-    // --- Virtual functions (vtable RVA: 0x45693F8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x456BCC8, 111 total) ---
 };
 
 } // namespace sdk

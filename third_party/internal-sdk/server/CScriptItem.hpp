@@ -2,7 +2,7 @@
 // Class: CScriptItem (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CItem
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSCRIPTITEM_HPP
 #define ISDK_CSCRIPTITEM_HPP
@@ -17,7 +17,7 @@ struct CScriptItem : CItem {
 
     FIELD(m_MoveTypeOverride, uint8_t);                     // MoveType_t (1)
 
-    // --- Virtual functions (vtable RVA: 0x3E383C8, 310 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E3AF98, 310 total) ---
 };
 
 } // namespace sdk

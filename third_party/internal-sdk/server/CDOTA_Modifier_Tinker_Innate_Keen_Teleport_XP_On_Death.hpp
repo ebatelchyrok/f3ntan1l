@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Tinker_Innate_Keen_Teleport_XP_On_Death (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TINKER_INNATE_KEEN_TELEPORT_XP_ON_DEATH_HPP
 #define ISDK_CDOTA_MODIFIER_TINKER_INNATE_KEEN_TELEPORT_XP_ON_DEATH_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Tinker_Innate_Keen_Teleport_XP_On_Death : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Tinker_Innate_Keen_Teleport_XP_On_Death");
 
 
-    // --- Virtual functions (vtable RVA: 0x33DAF40, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33DF918, 125 total) ---
 };
 
 } // namespace sdk

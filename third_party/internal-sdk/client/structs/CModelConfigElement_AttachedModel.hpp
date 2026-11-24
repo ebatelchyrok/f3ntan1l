@@ -2,7 +2,7 @@
 // Class: CModelConfigElement_AttachedModel (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CModelConfigElement
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CMODELCONFIGELEMENT_ATTACHEDMODEL_HPP
 #define ISDK_CMODELCONFIGELEMENT_ATTACHEDMODEL_HPP

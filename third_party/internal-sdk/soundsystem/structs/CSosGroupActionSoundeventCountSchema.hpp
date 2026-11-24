@@ -2,7 +2,7 @@
 // Class: CSosGroupActionSoundeventCountSchema (runtime-resolved offsets)
 // Module: soundsystem.dll
 // Parent: CSosGroupActionSchema
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSOSGROUPACTIONSOUNDEVENTCOUNTSCHEMA_HPP
 #define ISDK_CSOSGROUPACTIONSOUNDEVENTCOUNTSCHEMA_HPP
@@ -23,7 +23,7 @@ struct CSosGroupActionSoundeventCountSchema : CSosGroupActionSchema {
     VFUNC_RAW(1);                                           // sig: 48 89 5C 24 08 57 48 83 EC 30 48 83 BA 4...
     VFUNC_RAW(2);                                           // sig: 48 89 5C 24 08 48 89 74 24 18 57 48 83 E...
     VFUNC_RAW(4);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B D9 8...
-    VFUNC_RAW(5);                                           // sig: 40 55 41 56 41 57 48 83 EC 30 4D 8D 78 1... reads: 0x10
+    VFUNC_RAW(5);                                           // sig: 40 55 41 56 41 57 48 83 EC 30 4D 8D 78 1...
 };
 
 } // namespace sdk

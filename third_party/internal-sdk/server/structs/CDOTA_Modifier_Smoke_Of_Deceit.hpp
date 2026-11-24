@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Smoke_Of_Deceit (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Invisible
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SMOKE_OF_DECEIT_HPP
 #define ISDK_CDOTA_MODIFIER_SMOKE_OF_DECEIT_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Smoke_Of_Deceit : CDOTA_Modifier_Invisible {
     FIELD(visibility_radius, int32_t);                      // int32 (4)
     FIELD(secondary_application_radius, int32_t);           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3ABCA68, 131 total) ---
+    // --- Virtual functions (vtable RVA: 0x3AC01F0, 131 total) ---
 };
 
 } // namespace sdk

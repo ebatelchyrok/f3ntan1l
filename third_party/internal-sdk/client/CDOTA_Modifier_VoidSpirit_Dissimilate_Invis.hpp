@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_VoidSpirit_Dissimilate_Invis (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Invisible
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VOIDSPIRIT_DISSIMILATE_INVIS_HPP
 #define ISDK_CDOTA_MODIFIER_VOIDSPIRIT_DISSIMILATE_INVIS_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_VoidSpirit_Dissimilate_Invis : CDOTA_Modifier_Invisible {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_VoidSpirit_Dissimilate_Invis");
 
 
-    // --- Virtual functions (vtable RVA: 0x4558BF0, 116 total) ---
+    // --- Virtual functions (vtable RVA: 0x455B4C0, 116 total) ---
 };
 
 } // namespace sdk

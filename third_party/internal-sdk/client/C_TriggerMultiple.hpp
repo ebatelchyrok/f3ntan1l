@@ -2,7 +2,7 @@
 // Class: C_TriggerMultiple (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseTrigger
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_TRIGGERMULTIPLE_HPP
 #define ISDK_C_TRIGGERMULTIPLE_HPP
@@ -16,7 +16,7 @@ struct C_TriggerMultiple : C_BaseTrigger {
     SCHEMA_CLASS("client.dll", "C_TriggerMultiple");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DE3D08, 270 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DE5D18, 270 total) ---
 };
 
 } // namespace sdk

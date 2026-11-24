@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Bane_FiendsGrip (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_BANE_FIENDSGRIP_HPP
 #define ISDK_C_DOTA_ABILITY_BANE_FIENDSGRIP_HPP
@@ -19,7 +19,7 @@ struct C_DOTA_Ability_Bane_FiendsGrip : C_DOTABaseAbility {
     FIELD(m_hGripTarget, CHandle);                          // CHandle< C_BaseEntity > (4)
     FIELD(fiend_grip_damage, int32_t);                      // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FE9550, 368 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FEC1D0, 368 total) ---
 };
 
 } // namespace sdk

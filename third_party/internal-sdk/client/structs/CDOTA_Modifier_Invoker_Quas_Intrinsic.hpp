@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Invoker_Quas_Intrinsic (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_INVOKER_QUAS_INTRINSIC_HPP
 #define ISDK_CDOTA_MODIFIER_INVOKER_QUAS_INTRINSIC_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Invoker_Quas_Intrinsic : CDOTA_Buff {
 
     FIELD(intrinsic_attack_damage_dot_duration, int32_t);   // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x422FA18, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4232DD8, 111 total) ---
 };
 
 } // namespace sdk

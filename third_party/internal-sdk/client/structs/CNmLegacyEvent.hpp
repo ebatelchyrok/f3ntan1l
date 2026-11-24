@@ -2,7 +2,7 @@
 // Class: CNmLegacyEvent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmEvent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMLEGACYEVENT_HPP
 #define ISDK_CNMLEGACYEVENT_HPP
@@ -17,12 +17,12 @@ struct CNmLegacyEvent {
     FIELD(m_animEventClassName, void*);                     // CUtlString (8)
     FIELD_BLOB(m_KV, 16);                                   // KeyValues3 (16)
 
-    // --- Virtual functions (vtable RVA: 0x50F1640, 9 total) ---
+    // --- Virtual functions (vtable RVA: 0x50F3330, 9 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: E9 ? ? ? ? CC CC CC CC CC CC CC CC CC CC...
     VFUNC_RAW(2);                                           // sig: 4C 8D 05 ? ? ? ? E9 ? ? ? ? CC CC CC CC ...
-    VFUNC_RAW(4);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B D9 8... reads: 0x18, 0x20
-    VFUNC_RAW(8);                                           // sig: 48 89 5C 24 18 48 89 74 24 20 57 48 83 E... reads: 0x18
+    VFUNC_RAW(4);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B D9 8...
+    VFUNC_RAW(8);                                           // sig: 48 89 5C 24 18 48 89 74 24 20 57 48 83 E...
 };
 
 } // namespace sdk

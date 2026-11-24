@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Techies_Minefield_Sign (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_TECHIES_MINEFIELD_SIGN_HPP
 #define ISDK_CDOTA_ABILITY_TECHIES_MINEFIELD_SIGN_HPP
@@ -21,11 +21,11 @@ struct CDOTA_Ability_Techies_Minefield_Sign : CDOTABaseAbility {
     FIELD(aura_radius, int32_t);                            // int32 (4)
     FIELD(m_hSign, CHandle);                                // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x38F5230, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x38F89A0, 424 total) ---
     VFUNC_RAW(407);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
-    VFUNC_RAW(408);                                         // sig: 48 8B C4 48 89 58 08 48 89 68 10 48 89 7... reads: 0x3DC
+    VFUNC_RAW(408);                                         // sig: 48 8B C4 48 89 58 08 48 89 68 10 48 89 7...
     VFUNC_RAW(409);                                         // sig: 48 89 5C 24 18 57 48 83 EC 50 48 8B 01 4...
-    VFUNC_RAW(422);                                         // sig: 40 53 48 83 EC 20 48 83 B9 60 05 00 00 0... reads: 0x560
+    VFUNC_RAW(422);                                         // sig: 40 53 48 83 EC 20 48 83 B9 60 05 00 00 0...
 };
 
 } // namespace sdk

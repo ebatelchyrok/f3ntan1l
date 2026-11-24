@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_Creature_SpikedCarapace (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_CREATURE_SPIKEDCARAPACE_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_CREATURE_SPIKEDCARAPACE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_AghsFort_Creature_SpikedCarapace : CDOTA_Buff {
 
     FIELD(stun_duration, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4ADC690, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4ADF028, 111 total) ---
 };
 
 } // namespace sdk

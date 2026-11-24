@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DataDriven (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DATADRIVEN_HPP
 #define ISDK_CDOTA_MODIFIER_DATADRIVEN_HPP
@@ -74,8 +74,8 @@ struct CDOTA_Modifier_DataDriven : CDOTA_Buff {
     FIELD_PTR(m_pOnAttackFinished, void*);                  // KeyValues* (8)
     FIELD_PTR(m_pOnAttackCancelled, void*);                 // KeyValues* (8)
 
-    // --- Virtual functions (vtable RVA: 0x3F80BB0, 113 total) ---
-    VFUNC_RAW(111);                                         // sig: 48 8B 81 58 1B 00 00 C3 CC CC CC CC CC C... reads: 0x1B58
+    // --- Virtual functions (vtable RVA: 0x3F82BB0, 113 total) ---
+    VFUNC_RAW(111);                                         // sig: 48 8B 81 58 1B 00 00 C3 CC CC CC CC CC C...
     VFUNC_RAW(112);                                         // sig: 48 89 5C 24 08 48 89 6C 24 10 48 89 74 2...
 };
 

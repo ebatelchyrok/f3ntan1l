@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Phylactery (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_PHYLACTERY_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_PHYLACTERY_HPP
@@ -25,7 +25,7 @@ struct CDOTA_Modifier_Item_Phylactery : CDOTA_Buff_Item {
     FIELD(kill_bonus_window, float);                        // float32 (4)
     FIELD_BLOB(vecActivatedAbilities, 24);                  // CUtlVector< CDOTABaseAbility* > (24)
 
-    // --- Virtual functions (vtable RVA: 0x3A70EF8, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3A74680, 126 total) ---
 };
 
 } // namespace sdk

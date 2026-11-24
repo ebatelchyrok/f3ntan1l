@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_FlaskHealing (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_FLASKHEALING_HPP
 #define ISDK_CDOTA_MODIFIER_FLASKHEALING_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_FlaskHealing : CDOTA_Buff {
     FIELD(m_fUseSpeed, float);                              // float32 (4)
     FIELD(m_sAbilityClassname, void*);                      // CUtlString (8)
 
-    // --- Virtual functions (vtable RVA: 0x39F3508, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x39F6C58, 125 total) ---
 };
 
 } // namespace sdk

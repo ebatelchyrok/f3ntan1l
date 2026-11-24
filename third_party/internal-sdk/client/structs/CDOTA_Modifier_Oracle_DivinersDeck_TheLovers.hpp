@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Oracle_DivinersDeck_TheLovers (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ORACLE_DIVINERSDECK_THELOVERS_HPP
 #define ISDK_CDOTA_MODIFIER_ORACLE_DIVINERSDECK_THELOVERS_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Oracle_DivinersDeck_TheLovers : CDOTA_Buff {
 
     FIELD(heal_amplification, float);                       // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x449A010, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x449D030, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Centaur_Horsepower (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CENTAUR_HORSEPOWER_HPP
 #define ISDK_CDOTA_MODIFIER_CENTAUR_HORSEPOWER_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Centaur_Horsepower : CDOTA_Buff {
 
     FIELD(strength_to_movement_pct, int32_t);               // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43C6D50, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43C9650, 111 total) ---
 };
 
 } // namespace sdk

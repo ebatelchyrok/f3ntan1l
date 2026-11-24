@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Visage_Stone_Form_PreCastRoot (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Rooted
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VISAGE_STONE_FORM_PRECASTROOT_HPP
 #define ISDK_CDOTA_MODIFIER_VISAGE_STONE_FORM_PRECASTROOT_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Visage_Stone_Form_PreCastRoot : CDOTA_Modifier_Rooted {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Visage_Stone_Form_PreCastRoot");
 
 
-    // --- Virtual functions (vtable RVA: 0x4595048, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4597928, 111 total) ---
 };
 
 } // namespace sdk

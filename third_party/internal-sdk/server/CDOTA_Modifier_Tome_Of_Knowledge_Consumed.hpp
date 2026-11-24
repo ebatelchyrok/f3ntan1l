@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Tome_Of_Knowledge_Consumed (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TOME_OF_KNOWLEDGE_CONSUMED_HPP
 #define ISDK_CDOTA_MODIFIER_TOME_OF_KNOWLEDGE_CONSUMED_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Tome_Of_Knowledge_Consumed : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Tome_Of_Knowledge_Consumed");
 
 
-    // --- Virtual functions (vtable RVA: 0x3AB9080, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3ABC808, 125 total) ---
 };
 
 } // namespace sdk

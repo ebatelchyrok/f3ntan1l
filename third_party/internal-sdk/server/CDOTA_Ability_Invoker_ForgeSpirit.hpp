@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Invoker_ForgeSpirit (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Ability_Invoker_InvokedBase
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_INVOKER_FORGESPIRIT_HPP
 #define ISDK_CDOTA_ABILITY_INVOKER_FORGESPIRIT_HPP
@@ -25,7 +25,7 @@ struct CDOTA_Ability_Invoker_ForgeSpirit : CDOTA_Ability_Invoker_InvokedBase {
     FIELD(armor_per_attack, float);                         // float32 (4)
     FIELD_BLOB(m_vecSpirits, 24);                           // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x356B4D0, 427 total) ---
+    // --- Virtual functions (vtable RVA: 0x356F350, 427 total) ---
 };
 
 } // namespace sdk

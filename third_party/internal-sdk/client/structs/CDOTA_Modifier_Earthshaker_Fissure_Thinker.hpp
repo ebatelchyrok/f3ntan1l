@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Earthshaker_Fissure_Thinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_EARTHSHAKER_FISSURE_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_EARTHSHAKER_FISSURE_THINKER_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Earthshaker_Fissure_Thinker : CDOTA_Buff {
     FIELD(free_pathing_all_allies, bool);                   // bool (1)
     FIELD_BLOB(m_vecAllies, 24);                            // CUtlVector< CHandle< C_BaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x3F978D0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F9A8F0, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CConcreteAnimParameter (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CAnimParameterBase
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CCONCRETEANIMPARAMETER_HPP
 #define ISDK_CCONCRETEANIMPARAMETER_HPP

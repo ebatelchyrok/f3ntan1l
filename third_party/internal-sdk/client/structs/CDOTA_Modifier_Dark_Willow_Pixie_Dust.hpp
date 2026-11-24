@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Dark_Willow_Pixie_Dust (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DARK_WILLOW_PIXIE_DUST_HPP
 #define ISDK_CDOTA_MODIFIER_DARK_WILLOW_PIXIE_DUST_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Dark_Willow_Pixie_Dust : CDOTA_Buff_Item {
     FIELD(hp_regen_amp_out_of_world, int32_t);              // int32 (4)
     FIELD(mana_regen_amp_out_of_world, int32_t);            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43F0730, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x43F3060, 112 total) ---
     VFUNC_RAW(111);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

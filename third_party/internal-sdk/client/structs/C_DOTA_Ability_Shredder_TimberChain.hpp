@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Shredder_TimberChain (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_SHREDDER_TIMBERCHAIN_HPP
 #define ISDK_C_DOTA_ABILITY_SHREDDER_TIMBERCHAIN_HPP
@@ -22,7 +22,7 @@ struct C_DOTA_Ability_Shredder_TimberChain : C_DOTABaseAbility {
     FIELD(m_vCasterStartingLocation, Vec3);                 // VectorWS (12)
     FIELD(m_bRetract, bool);                                // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x45C6D20, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x45C9600, 367 total) ---
 };
 
 } // namespace sdk

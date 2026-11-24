@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Hoodwink_Caltrops_Debuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_HOODWINK_CALTROPS_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_HOODWINK_CALTROPS_DEBUFF_HPP
@@ -18,8 +18,8 @@ struct CDOTA_Modifier_Hoodwink_Caltrops_Debuff : CDOTA_Buff {
     FIELD(movespeed_pct, int32_t);                          // int32 (4)
     FIELD(tick_damage, int32_t);                            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43E2690, 114 total) ---
-    VFUNC(111, void*, GetPositionIndex);                    // source: member_infer
+    // --- Virtual functions (vtable RVA: 0x43E4F90, 114 total) ---
+    VFUNC_RAW(111);                                         // sig: 8B 81 F8 1A 00 00 F7 D8 C7 02 01 00 00 0...
     VFUNC_RAW(112);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
     VFUNC_RAW(113);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
 };

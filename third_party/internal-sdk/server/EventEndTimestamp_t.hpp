@@ -2,7 +2,7 @@
 // Class: EventEndTimestamp_t (runtime-resolved offsets)
 // Module: server.dll
 // Parent: EventTimestamp_t
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_EVENTENDTIMESTAMP_T_HPP
 #define ISDK_EVENTENDTIMESTAMP_T_HPP
@@ -16,7 +16,7 @@ struct EventEndTimestamp_t : EventTimestamp_t {
     SCHEMA_CLASS("server.dll", "EventEndTimestamp_t");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DDAE38, 2 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DDDA38, 2 total) ---
 };
 
 } // namespace sdk

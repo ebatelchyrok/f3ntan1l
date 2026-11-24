@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Shadow_Shaman_Voodoo_Hands (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SHADOW_SHAMAN_VOODOO_HANDS_HPP
 #define ISDK_CDOTA_ABILITY_SHADOW_SHAMAN_VOODOO_HANDS_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Shadow_Shaman_Voodoo_Hands : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Shadow_Shaman_Voodoo_Hands");
 
 
-    // --- Virtual functions (vtable RVA: 0x32BF180, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x32C31A0, 424 total) ---
 };
 
 } // namespace sdk

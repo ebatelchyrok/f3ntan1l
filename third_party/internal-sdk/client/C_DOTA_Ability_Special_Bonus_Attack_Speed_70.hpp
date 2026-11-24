@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Special_Bonus_Attack_Speed_70 (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_SPECIAL_BONUS_ATTACK_SPEED_70_HPP
 #define ISDK_C_DOTA_ABILITY_SPECIAL_BONUS_ATTACK_SPEED_70_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Special_Bonus_Attack_Speed_70 : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Special_Bonus_Attack_Speed_70");
 
 
-    // --- Virtual functions (vtable RVA: 0x4C00B38, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4C02828, 366 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_DataNonSpectator (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_DATANONSPECTATOR_HPP
 #define ISDK_CDOTA_DATANONSPECTATOR_HPP
@@ -47,7 +47,7 @@ struct CDOTA_DataNonSpectator : CBaseEntity {
     FIELD(m_flKnownRoshanPhaseStartTime, float);            // GameTime_t (4)
     FIELD(m_flKnownRoshanPhaseEndTime, float);              // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F2EFE8, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F31BA8, 236 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Grimstroke_DarkArtistry (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_GRIMSTROKE_DARKARTISTRY_HPP
 #define ISDK_CDOTA_ABILITY_GRIMSTROKE_DARKARTISTRY_HPP
@@ -50,7 +50,7 @@ struct CDOTA_Ability_Grimstroke_DarkArtistry : C_DOTABaseAbility {
     FIELD_BLOB(m_nCurvePathPreviewFXIndex, 4);              // ParticleIndex_t (4)
     FIELD_BLOB(m_nReflectedCurvePathPreviewFXIndex, 4);     // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x4458F38, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x445B7F8, 367 total) ---
 };
 
 } // namespace sdk

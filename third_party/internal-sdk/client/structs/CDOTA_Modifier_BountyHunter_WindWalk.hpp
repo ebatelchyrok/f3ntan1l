@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_BountyHunter_WindWalk (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Invisible
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BOUNTYHUNTER_WINDWALK_HPP
 #define ISDK_CDOTA_MODIFIER_BOUNTYHUNTER_WINDWALK_HPP
@@ -20,8 +20,8 @@ struct CDOTA_Modifier_BountyHunter_WindWalk : CDOTA_Modifier_Invisible {
     FIELD_BLOB(m_InFlightAttackRecords, 24);                // CUtlVector< AttackRecord_t > (24)
     FIELD(bonus_move_speed_pct, int32_t);                   // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x424C778, 116 total) ---
-    VFUNC_RAW(111);                                         // sig: 48 89 5C 24 10 48 89 74 24 18 57 48 83 E... reads: attack_slow_pct
+    // --- Virtual functions (vtable RVA: 0x424FB20, 116 total) ---
+    VFUNC_RAW(111);                                         // sig: 48 89 5C 24 10 48 89 74 24 18 57 48 83 E...
     VFUNC_RAW(112);                                         // sig: 40 53 48 83 EC 20 48 8B DA E8 ? ? ? ? 48...
     VFUNC_RAW(113);                                         // sig: 48 89 5C 24 18 48 89 74 24 20 57 41 54 4...
     VFUNC_RAW(114);                                         // sig: 48 89 5C 24 08 57 48 83 EC 30 48 8B DA 3...

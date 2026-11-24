@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Largo_Frogstomp_Thinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LARGO_FROGSTOMP_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_LARGO_FROGSTOMP_THINKER_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_Largo_Frogstomp_Thinker : CDOTA_Buff {
     FIELD(infinite_stomps, int32_t);                        // int32 (4)
     FIELD(m_bStarted, bool);                                // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x449ABA8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x449DBC8, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CSurvivorsSpawnerDestructibles (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsSpawner
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSSPAWNERDESTRUCTIBLES_HPP
 #define ISDK_CSURVIVORSSPAWNERDESTRUCTIBLES_HPP
@@ -18,13 +18,13 @@ struct CSurvivorsSpawnerDestructibles : CSurvivorsSpawner {
     FIELD(m_flMinimumDistanceBetween, float);               // float32 (4)
     FIELD(m_flDestroyDistance, float);                      // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4FC1DD8, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FC3AB8, 6 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
-    VFUNC_RAW(1);                                           // sig: 40 53 48 83 EC 20 48 8B D9 E8 ? ? ? ? 8B... reads: 0x10, 0x34
-    VFUNC_RAW(2);                                           // sig: 0F B6 81 80 00 00 00 C3 CC CC CC CC CC C... reads: 0x80
+    VFUNC_RAW(1);                                           // sig: 40 53 48 83 EC 20 48 8B D9 E8 ? ? ? ? 8B...
+    VFUNC_RAW(2);                                           // sig: 0F B6 81 80 00 00 00 C3 CC CC CC CC CC C...
     VFUNC_RAW(3);                                           // sig: 48 89 5C 24 10 48 89 6C 24 18 56 57 41 5...
     VFUNC_RAW(4);                                           // sig: 40 53 48 83 EC 20 48 8B D9 E8 ? ? ? ? 48...
-    VFUNC_RAW(5);                                           // sig: 80 B9 82 00 00 00 00 74 0C 8B 81 8C 00 0... reads: 0x82, 0x88, 0x8C
+    VFUNC_RAW(5);                                           // sig: 80 B9 82 00 00 00 00 74 0C 8B 81 8C 00 0...
 };
 
 } // namespace sdk

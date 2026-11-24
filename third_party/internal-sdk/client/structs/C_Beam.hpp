@@ -2,7 +2,7 @@
 // Class: C_Beam (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseModelEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_BEAM_HPP
 #define ISDK_C_BEAM_HPP
@@ -40,7 +40,7 @@ struct C_Beam : C_BaseModelEntity {
     FIELD(m_vecEndPos, Vec3);                               // VectorWS (12)
     FIELD(m_hEndEntity, CHandle);                           // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x4A44AD0, 263 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A467E0, 263 total) ---
 };
 
 } // namespace sdk

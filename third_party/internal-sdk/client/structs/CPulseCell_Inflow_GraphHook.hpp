@@ -2,7 +2,7 @@
 // Class: CPulseCell_Inflow_GraphHook (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CPulseCell_Inflow_BaseEntrypoint
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_INFLOW_GRAPHHOOK_HPP
 #define ISDK_CPULSECELL_INFLOW_GRAPHHOOK_HPP
@@ -17,7 +17,7 @@ struct CPulseCell_Inflow_GraphHook : CPulseCell_Inflow_BaseEntrypoint {
 
     FIELD_BLOB(m_HookName, 16);                             // PulseSymbol_t (16)
 
-    // --- Virtual functions (vtable RVA: 0x521DDF0, 11 total) ---
+    // --- Virtual functions (vtable RVA: 0x521EDF0, 11 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: 48 89 5C 24 20 57 48 83 EC 40 48 8B DA 4...
     VFUNC_RAW(2);                                           // sig: 48 89 5C 24 08 48 89 74 24 18 57 48 83 E...

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_PhantomLancer_Juxtapose (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PHANTOMLANCER_JUXTAPOSE_HPP
 #define ISDK_CDOTA_MODIFIER_PHANTOMLANCER_JUXTAPOSE_HPP
@@ -26,7 +26,7 @@ struct CDOTA_Modifier_PhantomLancer_Juxtapose : CDOTA_Buff {
     FIELD(new_target_radius, int32_t);                      // int32 (4)
     FIELD_BLOB(m_vecAttackedEntities, 24);                  // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x325E1B8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3262208, 125 total) ---
 };
 
 } // namespace sdk

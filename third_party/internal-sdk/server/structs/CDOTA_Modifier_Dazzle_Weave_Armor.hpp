@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Dazzle_Weave_Armor (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DAZZLE_WEAVE_ARMOR_HPP
 #define ISDK_CDOTA_MODIFIER_DAZZLE_WEAVE_ARMOR_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Dazzle_Weave_Armor : CDOTA_Buff {
     FIELD(armor_per_second, float);                         // float32 (4)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3497830, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x349DA08, 126 total) ---
 };
 
 } // namespace sdk

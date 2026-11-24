@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Black_King_Bar_Immune (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_DebuffImmune
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BLACK_KING_BAR_IMMUNE_HPP
 #define ISDK_CDOTA_MODIFIER_BLACK_KING_BAR_IMMUNE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Black_King_Bar_Immune : CDOTA_Modifier_DebuffImmune {
     FIELD(model_scale, int32_t);                            // int32 (4)
     FIELD(spell_reduce, float);                             // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x395CAA8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3960208, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Venomancer_PoisonNova (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VENOMANCER_POISONNOVA_HPP
 #define ISDK_CDOTA_MODIFIER_VENOMANCER_POISONNOVA_HPP
@@ -20,9 +20,9 @@ struct CDOTA_Modifier_Venomancer_PoisonNova : CDOTA_Buff {
     FIELD(attack_slow, float);                              // float32 (4)
     FIELD(magic_resist_reduce, float);                      // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4184248, 113 total) ---
-    VFUNC(111, int32_t, GetBerserk_bonus_movement_speed);   // source: member_infer
-    VFUNC(112, int32_t, GetBerserk_bonus_armor);            // source: member_infer
+    // --- Virtual functions (vtable RVA: 0x4187658, 113 total) ---
+    VFUNC_RAW(111);                                         // sig: 8B 81 FC 1A 00 00 89 42 04 33 C0 48 89 4...
+    VFUNC_RAW(112);                                         // sig: F3 0F 10 81 00 1B 00 00 33 C0 0F 57 05 8...
 };
 
 } // namespace sdk

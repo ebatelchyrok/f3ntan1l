@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Slark_SaltwaterShiv (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SLARK_SALTWATERSHIV_HPP
 #define ISDK_CDOTA_ABILITY_SLARK_SALTWATERSHIV_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_Slark_SaltwaterShiv : C_DOTABaseAbility {
 
     FIELD(melee_range_buffer, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x45DA1C0, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x45DCAA0, 367 total) ---
 };
 
 } // namespace sdk

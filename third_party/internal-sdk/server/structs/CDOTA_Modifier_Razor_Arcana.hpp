@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Razor_Arcana (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_RAZOR_ARCANA_HPP
 #define ISDK_CDOTA_MODIFIER_RAZOR_ARCANA_HPP
@@ -18,13 +18,8 @@ struct CDOTA_Modifier_Razor_Arcana : CDOTA_Buff {
     FIELD(m_bIsMeleeAttack, bool);                          // bool (1)
     FIELD(m_bTauntQueued, bool);                            // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x32B0170, 131 total) ---
-    VFUNC_RAW(125);                                         // sig: 48 89 5C 24 08 48 89 6C 24 10 48 89 74 2...
-    VFUNC_RAW(126);                                         // sig: 40 56 57 41 54 41 56 41 57 48 81 EC E0 0...
-    VFUNC_RAW(127);                                         // sig: 40 56 57 41 54 41 56 41 57 48 81 EC B0 0...
-    VFUNC_RAW(128);                                         // sig: 48 89 6C 24 20 57 41 54 41 56 48 81 EC 9...
-    VFUNC_RAW(129);                                         // sig: 0F B6 81 F8 1A 00 00 33 C9 84 C0 48 C7 0... reads: 0x1AF8
-    VFUNC_RAW(130);                                         // sig: 0F B6 81 F8 1A 00 00 33 C9 48 C7 02 02 0... reads: 0x1AF8
+    // --- Virtual functions (vtable RVA: 0x32B4190, 131 total) ---
+    VFUNC_RAW(130);                                         // sig: 0F B6 81 F8 1A 00 00 33 C9 48 C7 02 02 0...
 };
 
 } // namespace sdk

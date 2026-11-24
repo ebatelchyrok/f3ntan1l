@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Force_Field_Effect (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_FORCE_FIELD_EFFECT_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_FORCE_FIELD_EFFECT_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Item_Force_Field_Effect : CDOTA_Buff {
     FIELD(self_armor, float);                               // float32 (4)
     FIELD(active_reflection_pct, int32_t);                  // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3B9AE60, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3B9E5F0, 125 total) ---
 };
 
 } // namespace sdk

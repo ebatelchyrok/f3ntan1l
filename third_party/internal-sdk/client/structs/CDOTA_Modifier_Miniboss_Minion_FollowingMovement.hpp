@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Miniboss_Minion_FollowingMovement (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MINIBOSS_MINION_FOLLOWINGMOVEMENT_HPP
 #define ISDK_CDOTA_MODIFIER_MINIBOSS_MINION_FOLLOWINGMOVEMENT_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Miniboss_Minion_FollowingMovement : CDOTA_Buff {
 
     FIELD(m_flRotation, float);                             // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x418CDD8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4190198, 111 total) ---
 };
 
 } // namespace sdk

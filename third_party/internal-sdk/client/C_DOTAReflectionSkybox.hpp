@@ -2,7 +2,7 @@
 // Class: C_DOTAReflectionSkybox (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTAREFLECTIONSKYBOX_HPP
 #define ISDK_C_DOTAREFLECTIONSKYBOX_HPP
@@ -16,7 +16,7 @@ struct C_DOTAReflectionSkybox : C_BaseEntity {
     SCHEMA_CLASS("client.dll", "C_DOTAReflectionSkybox");
 
 
-    // --- Virtual functions (vtable RVA: 0x4AC3B00, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x4AC5810, 229 total) ---
 };
 
 } // namespace sdk

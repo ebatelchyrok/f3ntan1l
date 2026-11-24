@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Terrorblade_Reflection_Slow (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TERRORBLADE_REFLECTION_SLOW_HPP
 #define ISDK_CDOTA_MODIFIER_TERRORBLADE_REFLECTION_SLOW_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Terrorblade_Reflection_Slow : CDOTA_Buff {
     FIELD(move_slow, int32_t);                              // int32 (4)
     FIELD(attack_slow, int32_t);                            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x458B768, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x458E040, 111 total) ---
 };
 
 } // namespace sdk

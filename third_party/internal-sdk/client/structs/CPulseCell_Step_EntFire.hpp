@@ -2,7 +2,7 @@
 // Class: CPulseCell_Step_EntFire (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CPulseCell_BaseFlow
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_STEP_ENTFIRE_HPP
 #define ISDK_CPULSECELL_STEP_ENTFIRE_HPP
@@ -17,7 +17,7 @@ struct CPulseCell_Step_EntFire : CPulseCell_BaseFlow {
 
     FIELD(m_Input, void*);                                  // CUtlString (8)
 
-    // --- Virtual functions (vtable RVA: 0x3F7BC98, 11 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F7DC98, 11 total) ---
 };
 
 } // namespace sdk

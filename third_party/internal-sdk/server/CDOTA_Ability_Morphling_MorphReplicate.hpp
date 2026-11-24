@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Morphling_MorphReplicate (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_MORPHLING_MORPHREPLICATE_HPP
 #define ISDK_CDOTA_ABILITY_MORPHLING_MORPHREPLICATE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Ability_Morphling_MorphReplicate : CDOTABaseAbility {
     FIELD(m_flOldHealthPct, float);                         // float32 (4)
     FIELD(m_flOldManaPct, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3249D18, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x324DA28, 424 total) ---
 };
 
 } // namespace sdk

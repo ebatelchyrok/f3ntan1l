@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DrowRanger_WaveOfSilence (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DROWRANGER_WAVEOFSILENCE_HPP
 #define ISDK_CDOTA_MODIFIER_DROWRANGER_WAVEOFSILENCE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_DrowRanger_WaveOfSilence : CDOTA_Buff {
     FIELD(miss_chance, int32_t);                            // int32 (4)
     FIELD(gust_reveals_invis, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FA9BD8, 113 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FACBF8, 113 total) ---
     VFUNC_RAW(111);                                         // sig: 66 0F 6E 81 F8 1A 00 00 33 C0 0F 5B C0 4...
     VFUNC_RAW(112);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
 };

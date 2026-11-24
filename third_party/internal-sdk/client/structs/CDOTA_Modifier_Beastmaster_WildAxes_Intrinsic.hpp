@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Beastmaster_WildAxes_Intrinsic (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BEASTMASTER_WILDAXES_INTRINSIC_HPP
 #define ISDK_CDOTA_MODIFIER_BEASTMASTER_WILDAXES_INTRINSIC_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Beastmaster_WildAxes_Intrinsic : CDOTA_Buff {
     FIELD(apply_debuff_on_attack, int32_t);                 // int32 (4)
     FIELD(duration, float);                                 // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x40EEA00, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x40F24A8, 111 total) ---
 };
 
 } // namespace sdk

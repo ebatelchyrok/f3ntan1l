@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Special_Bonus_Gold_Ability_Draft (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SPECIAL_BONUS_GOLD_ABILITY_DRAFT_HPP
 #define ISDK_CDOTA_ABILITY_SPECIAL_BONUS_GOLD_ABILITY_DRAFT_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Special_Bonus_Gold_Ability_Draft : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Special_Bonus_Gold_Ability_Draft");
 
 
-    // --- Virtual functions (vtable RVA: 0x3FAE050, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FB0C00, 424 total) ---
 };
 
 } // namespace sdk

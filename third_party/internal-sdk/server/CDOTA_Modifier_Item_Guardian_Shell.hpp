@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Guardian_Shell (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_GUARDIAN_SHELL_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_GUARDIAN_SHELL_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Item_Guardian_Shell : CDOTA_Buff_Item {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Item_Guardian_Shell");
 
 
-    // --- Virtual functions (vtable RVA: 0x3B9FE98, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3BA3628, 126 total) ---
 };
 
 } // namespace sdk

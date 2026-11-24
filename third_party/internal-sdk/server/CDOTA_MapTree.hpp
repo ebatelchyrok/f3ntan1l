@@ -2,7 +2,7 @@
 // Class: CDOTA_MapTree (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_BinaryObject
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MAPTREE_HPP
 #define ISDK_CDOTA_MAPTREE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_MapTree : CDOTA_BinaryObject {
     SCHEMA_CLASS("server.dll", "CDOTA_MapTree");
 
 
-    // --- Virtual functions (vtable RVA: 0x424A580, 237 total) ---
+    // --- Virtual functions (vtable RVA: 0x424D130, 237 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Watch_Tower_Capturing (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WATCH_TOWER_CAPTURING_HPP
 #define ISDK_CDOTA_MODIFIER_WATCH_TOWER_CAPTURING_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Watch_Tower_Capturing : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Watch_Tower_Capturing");
 
 
-    // --- Virtual functions (vtable RVA: 0x4976E80, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4978E20, 111 total) ---
 };
 
 } // namespace sdk

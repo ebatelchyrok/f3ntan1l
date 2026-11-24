@@ -2,7 +2,7 @@
 // Class: EventGrantDefinition_Points_t (runtime-resolved offsets)
 // Module: client.dll
 // Parent: EventGrantDefinition_t
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_EVENTGRANTDEFINITION_POINTS_T_HPP
 #define ISDK_EVENTGRANTDEFINITION_POINTS_T_HPP
@@ -23,7 +23,7 @@ struct EventGrantDefinition_Points_t : EventGrantDefinition_t {
     FIELD(m_bRequireEventOwnership, bool);                  // bool (1)
     FIELD(m_bRewardSeasonalPoints, bool);                   // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4A0D390, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A0F0A0, 6 total) ---
 };
 
 } // namespace sdk

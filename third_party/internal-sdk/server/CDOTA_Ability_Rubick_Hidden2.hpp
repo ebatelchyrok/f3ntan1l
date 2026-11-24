@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Rubick_Hidden2 (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_RUBICK_HIDDEN2_HPP
 #define ISDK_CDOTA_ABILITY_RUBICK_HIDDEN2_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Rubick_Hidden2 : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Rubick_Hidden2");
 
 
-    // --- Virtual functions (vtable RVA: 0x38C3590, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x38C6D00, 424 total) ---
 };
 
 } // namespace sdk

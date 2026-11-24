@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Rattletrap_RocketFlare (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_RATTLETRAP_ROCKETFLARE_HPP
 #define ISDK_CDOTA_ABILITY_RATTLETRAP_ROCKETFLARE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_Rattletrap_RocketFlare : CDOTABaseAbility {
 
     FIELD_BLOB(m_vecEnemyHeroesInFog, 24);                  // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x362EA08, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3632298, 424 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Pugna_NetherWard_Aura (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PUGNA_NETHERWARD_AURA_HPP
 #define ISDK_CDOTA_MODIFIER_PUGNA_NETHERWARD_AURA_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Pugna_NetherWard_Aura : CDOTA_Buff {
     FIELD(mana_regen, float);                               // float32 (4)
     FIELD(spell_damage_reduction, float);                   // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x40E38E0, 113 total) ---
+    // --- Virtual functions (vtable RVA: 0x40E73B0, 113 total) ---
 };
 
 } // namespace sdk

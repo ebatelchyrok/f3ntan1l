@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_WitchDoctor_Voodoo_Switcheroo (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WITCHDOCTOR_VOODOO_SWITCHEROO_HPP
 #define ISDK_CDOTA_MODIFIER_WITCHDOCTOR_VOODOO_SWITCHEROO_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_WitchDoctor_Voodoo_Switcheroo : CDOTA_Buff {
     FIELD(m_vSavedPos, Vec3);                               // VectorWS (12)
     FIELD(m_hSavedAbility, CHandle);                        // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x33DB950, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33E02F8, 125 total) ---
 };
 
 } // namespace sdk

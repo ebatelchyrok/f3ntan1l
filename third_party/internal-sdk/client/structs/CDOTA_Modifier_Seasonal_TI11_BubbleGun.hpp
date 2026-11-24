@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Seasonal_TI11_BubbleGun (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SEASONAL_TI11_BUBBLEGUN_HPP
 #define ISDK_CDOTA_MODIFIER_SEASONAL_TI11_BUBBLEGUN_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Seasonal_TI11_BubbleGun : CDOTA_Buff {
     FIELD(max_charges, int32_t);                            // int32 (4)
     FIELD(m_nChargesUsed, int32_t);                         // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4B2C440, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B2DFE8, 111 total) ---
 };
 
 } // namespace sdk

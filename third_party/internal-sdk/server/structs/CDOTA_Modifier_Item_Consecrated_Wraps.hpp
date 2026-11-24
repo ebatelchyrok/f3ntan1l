@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Consecrated_Wraps (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_CONSECRATED_WRAPS_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_CONSECRATED_WRAPS_HPP
@@ -23,9 +23,9 @@ struct CDOTA_Modifier_Item_Consecrated_Wraps : CDOTA_Buff_Item {
     FIELD(duration, float);                                 // float32 (4)
     FIELD(damage_must_be_player_owned_or_roshan, bool);     // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3B35EB0, 130 total) ---
+    // --- Virtual functions (vtable RVA: 0x3B39640, 130 total) ---
     VFUNC_RAW(125);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
-    VFUNC(126, int32_t, GetMove_pits_bonus_speed_per_interrupt);// source: member_infer
+    VFUNC_RAW(126);                                         // sig: 8B 81 F8 1A 00 00 89 42 04 33 C0 48 89 4...
     VFUNC_RAW(127);                                         // sig: 48 89 5C 24 10 48 89 6C 24 18 48 89 74 2...
     VFUNC_RAW(128);                                         // sig: 66 0F 6E 81 04 1B 00 00 33 C0 0F 5B C0 4...
     VFUNC_RAW(129);                                         // sig: 66 0F 6E 81 00 1B 00 00 33 C0 0F 5B C0 4...

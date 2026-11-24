@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Brewmaster_PrimalSplit (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_BREWMASTER_PRIMALSPLIT_HPP
 #define ISDK_C_DOTA_ABILITY_BREWMASTER_PRIMALSPLIT_HPP
@@ -28,7 +28,7 @@ struct C_DOTA_Ability_Brewmaster_PrimalSplit : C_DOTABaseAbility {
     FIELD(m_fWindWalk_CooldownTime, float);                 // GameTime_t (4)
     FIELD(m_bGainedScepterLevels, bool);                    // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4969848, 368 total) ---
+    // --- Virtual functions (vtable RVA: 0x496B538, 368 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Hoodwink_HuntersBoomerang (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_HOODWINK_HUNTERSBOOMERANG_HPP
 #define ISDK_CDOTA_ABILITY_HOODWINK_HUNTERSBOOMERANG_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Ability_Hoodwink_HuntersBoomerang : CDOTABaseAbility {
     FIELD(m_hTarget, CHandle);                              // CHandle< CBaseEntity > (4)
     FIELD_BLOB(m_vecHitEntities, 24);                       // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x3732568, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3735E98, 424 total) ---
 };
 
 } // namespace sdk

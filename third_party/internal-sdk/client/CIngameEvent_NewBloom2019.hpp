@@ -2,7 +2,7 @@
 // Class: CIngameEvent_NewBloom2019 (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_IngameEvent_Base
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CINGAMEEVENT_NEWBLOOM2019_HPP
 #define ISDK_CINGAMEEVENT_NEWBLOOM2019_HPP
@@ -16,7 +16,7 @@ struct CIngameEvent_NewBloom2019 : C_IngameEvent_Base {
     SCHEMA_CLASS("client.dll", "CIngameEvent_NewBloom2019");
 
 
-    // --- Virtual functions (vtable RVA: 0x498A1A8, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x498BE98, 236 total) ---
 };
 
 } // namespace sdk

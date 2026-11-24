@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_BotChallenge_SkeletonKing_BoneGuard_DamageTracker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_BOTCHALLENGE_SKELETONKING_BONEGUARD_DAMAGETRACKER_HPP
 #define ISDK_CDOTA_ABILITY_BOTCHALLENGE_SKELETONKING_BONEGUARD_DAMAGETRACKER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_BotChallenge_SkeletonKing_BoneGuard_DamageTracker : C_DOTAB
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_BotChallenge_SkeletonKing_BoneGuard_DamageTracker");
 
 
-    // --- Virtual functions (vtable RVA: 0x4B3BA48, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B3D718, 366 total) ---
 };
 
 } // namespace sdk

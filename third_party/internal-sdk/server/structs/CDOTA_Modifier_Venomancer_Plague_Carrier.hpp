@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Venomancer_Plague_Carrier (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VENOMANCER_PLAGUE_CARRIER_HPP
 #define ISDK_CDOTA_MODIFIER_VENOMANCER_PLAGUE_CARRIER_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Venomancer_Plague_Carrier : CDOTA_Buff {
     FIELD(m_flTargetPreviousYaw, float);                    // float32 (4)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x33C99D8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33CDF60, 125 total) ---
 };
 
 } // namespace sdk

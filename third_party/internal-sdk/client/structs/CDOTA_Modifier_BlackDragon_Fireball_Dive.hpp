@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_BlackDragon_Fireball_Dive (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BLACKDRAGON_FIREBALL_DIVE_HPP
 #define ISDK_CDOTA_MODIFIER_BLACKDRAGON_FIREBALL_DIVE_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_BlackDragon_Fireball_Dive : CDOTA_Buff {
     FIELD(fireball_spacing, float);                         // float32 (4)
     FIELD(fireball_forward_offset, float);                  // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4995978, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4997638, 111 total) ---
 };
 
 } // namespace sdk

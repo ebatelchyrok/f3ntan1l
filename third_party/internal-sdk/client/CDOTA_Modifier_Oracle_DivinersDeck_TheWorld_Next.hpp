@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Oracle_DivinersDeck_TheWorld_Next (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ORACLE_DIVINERSDECK_THEWORLD_NEXT_HPP
 #define ISDK_CDOTA_MODIFIER_ORACLE_DIVINERSDECK_THEWORLD_NEXT_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Oracle_DivinersDeck_TheWorld_Next : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Oracle_DivinersDeck_TheWorld_Next");
 
 
-    // --- Virtual functions (vtable RVA: 0x44A2E50, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x44A5E58, 111 total) ---
 };
 
 } // namespace sdk

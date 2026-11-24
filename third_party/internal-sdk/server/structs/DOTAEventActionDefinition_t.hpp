@@ -2,7 +2,7 @@
 // Class: DOTAEventActionDefinition_t (runtime-resolved offsets)
 // Module: server.dll
 // Parent: EventActionDefinition_t
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_DOTAEVENTACTIONDEFINITION_T_HPP
 #define ISDK_DOTAEVENTACTIONDEFINITION_T_HPP
@@ -28,7 +28,7 @@ struct DOTAEventActionDefinition_t : EventActionDefinition_t {
     FIELD(unTeamID, uint32_t);                              // uint32 (4)
     FIELD(strVisualNovelDialogue, void*);                   // CUtlString (8)
 
-    // --- Virtual functions (vtable RVA: 0x3F31FC0, 5 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F34B80, 5 total) ---
 };
 
 } // namespace sdk

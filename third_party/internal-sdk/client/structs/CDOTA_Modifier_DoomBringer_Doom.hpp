@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DoomBringer_Doom (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DOOMBRINGER_DOOM_HPP
 #define ISDK_CDOTA_MODIFIER_DOOMBRINGER_DOOM_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_DoomBringer_Doom : CDOTA_Buff {
     FIELD(m_bDoesBreak, bool);                              // bool (1)
     FIELD(m_bDoesMute, bool);                               // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4222CE8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4226088, 111 total) ---
 };
 
 } // namespace sdk

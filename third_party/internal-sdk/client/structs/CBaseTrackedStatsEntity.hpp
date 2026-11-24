@@ -2,7 +2,7 @@
 // Class: CBaseTrackedStatsEntity (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseEntity
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBASETRACKEDSTATSENTITY_HPP
 #define ISDK_CBASETRACKEDSTATSENTITY_HPP
@@ -17,7 +17,7 @@ struct CBaseTrackedStatsEntity : C_BaseEntity {
 
     FIELD_BLOB(m_vecTrackedStats, 104);                     // C_UtlVectorEmbeddedNetworkVar< TrackedStatNetworkData_t > (104)
 
-    // --- Virtual functions (vtable RVA: 0x4E0E4E8, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x4E101A8, 229 total) ---
 };
 
 } // namespace sdk

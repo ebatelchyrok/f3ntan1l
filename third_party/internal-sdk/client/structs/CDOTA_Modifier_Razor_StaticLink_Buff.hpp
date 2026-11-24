@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Razor_StaticLink_Buff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_RAZOR_STATICLINK_BUFF_HPP
 #define ISDK_CDOTA_MODIFIER_RAZOR_STATICLINK_BUFF_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Razor_StaticLink_Buff : CDOTA_Buff {
     FIELD(attack_speed_factor, int32_t);                    // int32 (4)
     FIELD(drain_armor, int32_t);                            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x404F100, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4051DD0, 111 total) ---
 };
 
 } // namespace sdk

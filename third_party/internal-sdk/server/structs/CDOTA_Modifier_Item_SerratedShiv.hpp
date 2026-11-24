@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_SerratedShiv (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_SERRATEDSHIV_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_SERRATEDSHIV_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Item_SerratedShiv : CDOTA_Buff_Item {
     FIELD(hp_dmg_rosh, float);                              // float32 (4)
     FIELD_BLOB(m_InFlightAttackRecords, 24);                // CUtlVector< AttackRecord_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x3C31260, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3C349F0, 126 total) ---
 };
 
 } // namespace sdk

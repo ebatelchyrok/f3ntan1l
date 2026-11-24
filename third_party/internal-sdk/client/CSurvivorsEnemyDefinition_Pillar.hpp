@@ -2,7 +2,7 @@
 // Class: CSurvivorsEnemyDefinition_Pillar (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsEnemyDefinition
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSENEMYDEFINITION_PILLAR_HPP
 #define ISDK_CSURVIVORSENEMYDEFINITION_PILLAR_HPP
@@ -16,7 +16,7 @@ struct CSurvivorsEnemyDefinition_Pillar : CSurvivorsEnemyDefinition {
     SCHEMA_CLASS("client.dll", "CSurvivorsEnemyDefinition_Pillar");
 
 
-    // --- Virtual functions (vtable RVA: 0x4FBDDA0, 5 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FBFA80, 5 total) ---
 };
 
 } // namespace sdk

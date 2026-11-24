@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_VoidSpirit_ResonantPulse_PhysicalBuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VOIDSPIRIT_RESONANTPULSE_PHYSICALBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_VOIDSPIRIT_RESONANTPULSE_PHYSICALBUFF_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_VoidSpirit_ResonantPulse_PhysicalBuff : CDOTA_Buff {
     FIELD(is_all_barrier, bool);                            // bool (1)
     FIELD(m_bAllDamageAbsorb, bool);                        // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x455AE38, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x455D708, 111 total) ---
 };
 
 } // namespace sdk

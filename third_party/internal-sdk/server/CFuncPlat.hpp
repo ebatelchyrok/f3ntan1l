@@ -2,7 +2,7 @@
 // Class: CFuncPlat (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBasePlatTrain
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CFUNCPLAT_HPP
 #define ISDK_CFUNCPLAT_HPP
@@ -18,7 +18,7 @@ struct CFuncPlat : CBasePlatTrain {
     FIELD(m_flSpeed, float);                                // float32 (4)
     FIELD(m_sNoise, void*);                                 // CUtlSymbolLarge (8)
 
-    // --- Virtual functions (vtable RVA: 0x3E86210, 286 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E88DE0, 286 total) ---
 };
 
 } // namespace sdk

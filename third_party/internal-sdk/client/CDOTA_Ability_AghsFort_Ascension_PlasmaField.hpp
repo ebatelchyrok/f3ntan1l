@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_AghsFort_Ascension_PlasmaField (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_AGHSFORT_ASCENSION_PLASMAFIELD_HPP
 #define ISDK_CDOTA_ABILITY_AGHSFORT_ASCENSION_PLASMAFIELD_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_AghsFort_Ascension_PlasmaField : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_AghsFort_Ascension_PlasmaField");
 
 
-    // --- Virtual functions (vtable RVA: 0x4B123F0, 368 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B140D0, 368 total) ---
     VFUNC_RAW(367);                                         // sig: 48 8B C4 48 89 58 10 56 48 83 EC 60 48 8...
 };
 

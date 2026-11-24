@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Tinker_Rearmor (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TINKER_REARMOR_HPP
 #define ISDK_CDOTA_MODIFIER_TINKER_REARMOR_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Tinker_Rearmor : CDOTA_Buff {
 
     FIELD(magic_resistance, int32_t);                       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x33C5470, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33C95D8, 125 total) ---
 };
 
 } // namespace sdk

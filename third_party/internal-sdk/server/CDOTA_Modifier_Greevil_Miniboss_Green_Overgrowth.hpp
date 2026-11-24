@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Greevil_Miniboss_Green_Overgrowth (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_GREEVIL_MINIBOSS_GREEN_OVERGROWTH_HPP
 #define ISDK_CDOTA_MODIFIER_GREEVIL_MINIBOSS_GREEN_OVERGROWTH_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Greevil_Miniboss_Green_Overgrowth : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Greevil_Miniboss_Green_Overgrowth");
 
 
-    // --- Virtual functions (vtable RVA: 0x3D5D1F8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D5FB90, 125 total) ---
 };
 
 } // namespace sdk

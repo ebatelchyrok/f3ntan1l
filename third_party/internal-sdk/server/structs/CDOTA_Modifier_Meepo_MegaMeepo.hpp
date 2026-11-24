@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Meepo_MegaMeepo (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MEEPO_MEGAMEEPO_HPP
 #define ISDK_CDOTA_MODIFIER_MEEPO_MEGAMEEPO_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_Meepo_MegaMeepo : CDOTA_Buff {
     FIELD(m_bHasBeenDestroyed, bool);                       // bool (1)
     FIELD(m_bIsHighestMeepo, bool);                         // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x37A4BE0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x37A8810, 125 total) ---
 };
 
 } // namespace sdk

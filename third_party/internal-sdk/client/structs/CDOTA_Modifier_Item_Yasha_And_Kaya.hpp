@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Yasha_And_Kaya (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_YASHA_AND_KAYA_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_YASHA_AND_KAYA_HPP
@@ -25,7 +25,7 @@ struct CDOTA_Modifier_Item_Yasha_And_Kaya : CDOTA_Buff_Item {
     FIELD(healing_amp, int32_t);                            // int32 (4)
     FIELD(cast_speed_pct, int32_t);                         // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x478B070, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x478D998, 112 total) ---
 };
 
 } // namespace sdk

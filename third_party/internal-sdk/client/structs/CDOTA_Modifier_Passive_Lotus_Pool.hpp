@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Passive_Lotus_Pool (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PASSIVE_LOTUS_POOL_HPP
 #define ISDK_CDOTA_MODIFIER_PASSIVE_LOTUS_POOL_HPP
@@ -30,7 +30,7 @@ struct CDOTA_Modifier_Passive_Lotus_Pool : CDOTA_Buff {
     FIELD_BLOB(m_LotusUpgradeTimer, 24);                    // CountdownTimer (24)
     FIELD(m_nLotusIndex, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x493A4D8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x493CA48, 111 total) ---
 };
 
 } // namespace sdk

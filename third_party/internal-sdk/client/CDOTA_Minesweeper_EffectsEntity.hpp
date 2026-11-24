@@ -2,7 +2,7 @@
 // Class: CDOTA_Minesweeper_EffectsEntity (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseModelEntity
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MINESWEEPER_EFFECTSENTITY_HPP
 #define ISDK_CDOTA_MINESWEEPER_EFFECTSENTITY_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Minesweeper_EffectsEntity : C_BaseModelEntity {
     SCHEMA_CLASS("client.dll", "CDOTA_Minesweeper_EffectsEntity");
 
 
-    // --- Virtual functions (vtable RVA: 0x4FF6010, 262 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FF7CD0, 262 total) ---
 };
 
 } // namespace sdk

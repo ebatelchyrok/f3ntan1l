@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Invoker_GhostWalk_Enemy (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_INVOKER_GHOSTWALK_ENEMY_HPP
 #define ISDK_CDOTA_MODIFIER_INVOKER_GHOSTWALK_ENEMY_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Invoker_GhostWalk_Enemy : CDOTA_Buff {
     FIELD(enemy_slow, int32_t);                             // int32 (4)
     FIELD(apply_ice_wall_debuff, int32_t);                  // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3485A98, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x348BD78, 125 total) ---
 };
 
 } // namespace sdk

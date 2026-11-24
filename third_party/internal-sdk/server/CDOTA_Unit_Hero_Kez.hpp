@@ -2,7 +2,7 @@
 // Class: CDOTA_Unit_Hero_Kez (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_BaseNPC_Hero
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_UNIT_HERO_KEZ_HPP
 #define ISDK_CDOTA_UNIT_HERO_KEZ_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Unit_Hero_Kez : CDOTA_BaseNPC_Hero {
     SCHEMA_CLASS("server.dll", "CDOTA_Unit_Hero_Kez");
 
 
-    // --- Virtual functions (vtable RVA: 0x37A8700, 512 total) ---
+    // --- Virtual functions (vtable RVA: 0x37ABEE8, 512 total) ---
 };
 
 } // namespace sdk

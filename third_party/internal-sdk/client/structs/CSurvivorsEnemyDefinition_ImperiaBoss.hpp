@@ -2,7 +2,7 @@
 // Class: CSurvivorsEnemyDefinition_ImperiaBoss (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsEnemyDefinition
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSENEMYDEFINITION_IMPERIABOSS_HPP
 #define ISDK_CSURVIVORSENEMYDEFINITION_IMPERIABOSS_HPP
@@ -54,7 +54,7 @@ struct CSurvivorsEnemyDefinition_ImperiaBoss : CSurvivorsEnemyDefinition {
     FIELD_BLOB(m_sImperiaAmbientBody, 224);                 // CResourceNameTyped< CWeakHandle< InfoForResourceTypeIParticleSystemDefinition > > (224)
     FIELD_BLOB(m_sImperiaAmbientWings, 224);                // CResourceNameTyped< CWeakHandle< InfoForResourceTypeIParticleSystemDefinition > > (224)
 
-    // --- Virtual functions (vtable RVA: 0x4FBDDD0, 5 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FBFAB0, 5 total) ---
 };
 
 } // namespace sdk

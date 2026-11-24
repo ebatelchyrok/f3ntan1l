@@ -2,7 +2,7 @@
 // Class: C_LightEnvironmentEntity (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_LightDirectionalEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_LIGHTENVIRONMENTENTITY_HPP
 #define ISDK_C_LIGHTENVIRONMENTENTITY_HPP
@@ -16,7 +16,7 @@ struct C_LightEnvironmentEntity : C_LightDirectionalEntity {
     SCHEMA_CLASS("client.dll", "C_LightEnvironmentEntity");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DA4EA8, 262 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DA6EA8, 262 total) ---
 };
 
 } // namespace sdk

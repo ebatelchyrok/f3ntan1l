@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ForestTrollHighPriest_ManaAura_Bonus (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_FORESTTROLLHIGHPRIEST_MANAAURA_BONUS_HPP
 #define ISDK_CDOTA_MODIFIER_FORESTTROLLHIGHPRIEST_MANAAURA_BONUS_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_ForestTrollHighPriest_ManaAura_Bonus : CDOTA_Buff {
     FIELD(allow_multiple, int32_t);                         // int32 (4)
     FIELD(m_nAttributes, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x49A71D8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x49A8ED8, 111 total) ---
 };
 
 } // namespace sdk

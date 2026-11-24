@@ -2,7 +2,7 @@
 // Class: CDOTA_Item_Recipe_GreaterFamango (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Item
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ITEM_RECIPE_GREATERFAMANGO_HPP
 #define ISDK_CDOTA_ITEM_RECIPE_GREATERFAMANGO_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Item_Recipe_GreaterFamango : C_DOTA_Item {
     SCHEMA_CLASS("client.dll", "CDOTA_Item_Recipe_GreaterFamango");
 
 
-    // --- Virtual functions (vtable RVA: 0x46BB308, 407 total) ---
+    // --- Virtual functions (vtable RVA: 0x46BDBE8, 407 total) ---
 };
 
 } // namespace sdk

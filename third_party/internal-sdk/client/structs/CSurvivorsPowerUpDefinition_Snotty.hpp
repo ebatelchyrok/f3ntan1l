@@ -2,7 +2,7 @@
 // Class: CSurvivorsPowerUpDefinition_Snotty (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsPowerUpDefinition_AreaAttack_Circle
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSPOWERUPDEFINITION_SNOTTY_HPP
 #define ISDK_CSURVIVORSPOWERUPDEFINITION_SNOTTY_HPP
@@ -18,7 +18,7 @@ struct CSurvivorsPowerUpDefinition_Snotty : CSurvivorsPowerUpDefinition_AreaAtta
     FIELD(m_flRotationSpeedDeg, float);                     // float32 (4)
     FIELD(m_flRotationDist, float);                         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4FBDFF8, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FBFCD8, 6 total) ---
 };
 
 } // namespace sdk

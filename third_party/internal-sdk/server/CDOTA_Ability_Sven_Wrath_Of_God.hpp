@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Sven_Wrath_Of_God (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SVEN_WRATH_OF_GOD_HPP
 #define ISDK_CDOTA_ABILITY_SVEN_WRATH_OF_GOD_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Sven_Wrath_Of_God : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Sven_Wrath_Of_God");
 
 
-    // --- Virtual functions (vtable RVA: 0x32D4960, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x32D8980, 424 total) ---
 };
 
 } // namespace sdk

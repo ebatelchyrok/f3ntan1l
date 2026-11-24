@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Abyssal_Underling_Archer_AoE (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ABYSSAL_UNDERLING_ARCHER_AOE_HPP
 #define ISDK_CDOTA_MODIFIER_ABYSSAL_UNDERLING_ARCHER_AOE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Abyssal_Underling_Archer_AoE : CDOTA_Buff {
 
     FIELD(radius, float);                                   // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43D3A08, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43D62B0, 111 total) ---
 };
 
 } // namespace sdk

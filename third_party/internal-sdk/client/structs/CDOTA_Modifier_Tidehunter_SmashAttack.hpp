@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Tidehunter_SmashAttack (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TIDEHUNTER_SMASHATTACK_HPP
 #define ISDK_CDOTA_MODIFIER_TIDEHUNTER_SMASHATTACK_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Tidehunter_SmashAttack : CDOTA_Buff {
 
     FIELD(attack_damage, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x406FD58, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4072A28, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CSkyboxReference (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSKYBOXREFERENCE_HPP
 #define ISDK_CSKYBOXREFERENCE_HPP
@@ -19,7 +19,7 @@ struct CSkyboxReference : C_BaseEntity {
     FIELD(m_worldGroupId, int32_t);                         // WorldGroupId_t (4)
     FIELD(m_hSkyCamera, CHandle);                           // CHandle< C_SkyCamera > (4)
 
-    // --- Virtual functions (vtable RVA: 0x4A6DF58, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A6FC68, 229 total) ---
 };
 
 } // namespace sdk

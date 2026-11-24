@@ -2,7 +2,7 @@
 // Class: CCopyRecipientFilter (runtime-resolved offsets)
 // Module: client.dll
 // Parent: IRecipientFilter
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CCOPYRECIPIENTFILTER_HPP
 #define ISDK_CCOPYRECIPIENTFILTER_HPP
@@ -18,7 +18,7 @@ struct CCopyRecipientFilter {
     FIELD_BLOB(m_Recipients, 24);                           // CUtlVector< CPlayerSlot > (24)
     FIELD(m_slotPlayerExcludedDueToPrediction, int32_t);    // CPlayerSlot (4)
 
-    // --- Virtual functions (vtable RVA: 0x3DBC600, 11 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DBE600, 11 total) ---
 };
 
 } // namespace sdk

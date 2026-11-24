@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Lycan_Shapeshift (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_LYCAN_SHAPESHIFT_HPP
 #define ISDK_C_DOTA_ABILITY_LYCAN_SHAPESHIFT_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Lycan_Shapeshift : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Lycan_Shapeshift");
 
 
-    // --- Virtual functions (vtable RVA: 0x4369D08, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x436C578, 367 total) ---
 };
 
 } // namespace sdk

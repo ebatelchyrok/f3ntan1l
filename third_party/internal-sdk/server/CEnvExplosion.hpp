@@ -2,7 +2,7 @@
 // Class: CEnvExplosion (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CModelPointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CENVEXPLOSION_HPP
 #define ISDK_CENVEXPLOSION_HPP
@@ -33,7 +33,7 @@ struct CEnvExplosion : CModelPointEntity {
     FIELD(m_iszEntityIgnoreName, void*);                    // CUtlSymbolLarge (8)
     FIELD(m_hEntityIgnore, CHandle);                        // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x3E2A4D8, 281 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E2D0A8, 281 total) ---
 };
 
 } // namespace sdk

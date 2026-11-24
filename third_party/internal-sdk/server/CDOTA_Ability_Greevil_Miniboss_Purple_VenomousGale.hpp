@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Greevil_Miniboss_Purple_VenomousGale (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_GREEVIL_MINIBOSS_PURPLE_VENOMOUSGALE_HPP
 #define ISDK_CDOTA_ABILITY_GREEVIL_MINIBOSS_PURPLE_VENOMOUSGALE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_Greevil_Miniboss_Purple_VenomousGale : CDOTABaseAbility {
 
     FIELD(duration, float);                                 // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3DC45A0, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DC7230, 424 total) ---
 };
 
 } // namespace sdk

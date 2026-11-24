@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AncientApparition_DeathRime (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ANCIENTAPPARITION_DEATHRIME_HPP
 #define ISDK_CDOTA_MODIFIER_ANCIENTAPPARITION_DEATHRIME_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_AncientApparition_DeathRime : CDOTA_Buff {
     FIELD(strength_decrease, float);                        // float32 (4)
     FIELD(aoe, float);                                      // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x31885A0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x318BD40, 125 total) ---
 };
 
 } // namespace sdk

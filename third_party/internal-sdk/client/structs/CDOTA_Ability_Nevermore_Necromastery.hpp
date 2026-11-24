@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Nevermore_Necromastery (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_NEVERMORE_NECROMASTERY_HPP
 #define ISDK_CDOTA_ABILITY_NEVERMORE_NECROMASTERY_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_Nevermore_Necromastery : C_DOTABaseAbility {
 
     FIELD(attack_range_bonus, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x403CEF0, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x403FB70, 366 total) ---
 };
 
 } // namespace sdk

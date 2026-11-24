@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Slark_Barracuda (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SLARK_BARRACUDA_HPP
 #define ISDK_CDOTA_ABILITY_SLARK_BARRACUDA_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Slark_Barracuda : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_Slark_Barracuda");
 
 
-    // --- Virtual functions (vtable RVA: 0x45D7D50, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x45DA630, 366 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Silver_Edge_WindWalk (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Invisible
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SILVER_EDGE_WINDWALK_HPP
 #define ISDK_CDOTA_MODIFIER_SILVER_EDGE_WINDWALK_HPP
@@ -18,8 +18,8 @@ struct CDOTA_Modifier_Silver_Edge_WindWalk : CDOTA_Modifier_Invisible {
     FIELD(windwalk_bonus_damage, int32_t);                  // int32 (4)
     FIELD(windwalk_movement_speed, int32_t);                // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x474D2E0, 116 total) ---
-    VFUNC_RAW(111);                                         // sig: 48 89 5C 24 10 48 89 74 24 18 57 48 83 E... reads: 0x1B00
+    // --- Virtual functions (vtable RVA: 0x474FBF8, 116 total) ---
+    VFUNC_RAW(111);                                         // sig: 48 89 5C 24 10 48 89 74 24 18 57 48 83 E...
     VFUNC_RAW(112);                                         // sig: 48 89 5C 24 08 48 89 6C 24 10 48 89 74 2...
     VFUNC_RAW(113);                                         // sig: 48 89 5C 24 08 48 89 6C 24 10 48 89 74 2...
     VFUNC_RAW(114);                                         // sig: 48 89 5C 24 08 57 48 83 EC 30 48 8B DA 3...

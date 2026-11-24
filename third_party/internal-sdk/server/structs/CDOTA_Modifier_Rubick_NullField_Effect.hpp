@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Rubick_NullField_Effect (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_RUBICK_NULLFIELD_EFFECT_HPP
 #define ISDK_CDOTA_MODIFIER_RUBICK_NULLFIELD_EFFECT_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Rubick_NullField_Effect : CDOTA_Buff {
     FIELD(magic_damage_reduction_pct, int32_t);             // int32 (4)
     FIELD(m_bWasHidden, bool);                              // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3880EA8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3884630, 125 total) ---
 };
 
 } // namespace sdk

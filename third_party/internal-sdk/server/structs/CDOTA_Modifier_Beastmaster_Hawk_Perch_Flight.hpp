@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Beastmaster_Hawk_Perch_Flight (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BEASTMASTER_HAWK_PERCH_FLIGHT_HPP
 #define ISDK_CDOTA_MODIFIER_BEASTMASTER_HAWK_PERCH_FLIGHT_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Beastmaster_Hawk_Perch_Flight : CDOTA_Buff {
     FIELD(m_vStart, Vec3);                                  // VectorWS (12)
     FIELD(m_hTarget, CHandle);                              // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x332A170, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3331000, 125 total) ---
 };
 
 } // namespace sdk

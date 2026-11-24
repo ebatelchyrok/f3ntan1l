@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_MonkeyKing_ArcToGround (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MONKEYKING_ARCTOGROUND_HPP
 #define ISDK_CDOTA_MODIFIER_MONKEYKING_ARCTOGROUND_HPP
@@ -30,7 +30,7 @@ struct CDOTA_Modifier_MonkeyKing_ArcToGround : CDOTA_Buff {
     FIELD(m_flOriginalHeight, float);                       // float32 (4)
     FIELD(m_bRightClickHop, bool);                          // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x37A3DF8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x37A7A20, 125 total) ---
 };
 
 } // namespace sdk

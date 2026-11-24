@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Riki_Poison_Dart_Debuff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_RIKI_POISON_DART_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_RIKI_POISON_DART_DEBUFF_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Riki_Poison_Dart_Debuff : CDOTA_Buff {
 
     FIELD(movement_slow, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x331AAD8, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3321928, 126 total) ---
 };
 
 } // namespace sdk

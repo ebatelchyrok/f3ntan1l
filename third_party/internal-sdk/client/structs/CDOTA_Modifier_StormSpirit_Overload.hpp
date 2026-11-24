@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_StormSpirit_Overload (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_STORMSPIRIT_OVERLOAD_HPP
 #define ISDK_CDOTA_MODIFIER_STORMSPIRIT_OVERLOAD_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_StormSpirit_Overload : CDOTA_Buff {
     FIELD(overload_cast_range, float);                      // float32 (4)
     FIELD_BLOB(m_vecHitUnits, 24);                          // CUtlVector< CHandle< C_BaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x4062C90, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4065960, 111 total) ---
 };
 
 } // namespace sdk

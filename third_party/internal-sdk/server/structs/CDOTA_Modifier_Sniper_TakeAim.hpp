@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Sniper_TakeAim (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SNIPER_TAKEAIM_HPP
 #define ISDK_CDOTA_MODIFIER_SNIPER_TAKEAIM_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Sniper_TakeAim : CDOTA_Buff {
 
     FIELD(passive_attack_range_bonus, int32_t);             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x33E2E18, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33EAF68, 125 total) ---
 };
 
 } // namespace sdk

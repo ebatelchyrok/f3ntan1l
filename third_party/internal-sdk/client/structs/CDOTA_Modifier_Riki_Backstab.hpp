@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Riki_Backstab (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_PersistentInvisibility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_RIKI_BACKSTAB_HPP
 #define ISDK_CDOTA_MODIFIER_RIKI_BACKSTAB_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Riki_Backstab : CDOTA_Modifier_PersistentInvisibility {
     FIELD(bonus_xp_kill, float);                            // float32 (4)
     FIELD(bonus_xp_assist, float);                          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x40D38C8, 116 total) ---
+    // --- Virtual functions (vtable RVA: 0x40D73B0, 116 total) ---
     VFUNC_RAW(111);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
     VFUNC_RAW(112);                                         // sig: 40 53 48 83 EC 20 48 8B DA E8 ? ? ? ? 48...
     VFUNC_RAW(113);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...

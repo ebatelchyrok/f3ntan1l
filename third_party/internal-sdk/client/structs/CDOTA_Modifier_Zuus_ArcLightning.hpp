@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Zuus_ArcLightning (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ZUUS_ARCLIGHTNING_HPP
 #define ISDK_CDOTA_MODIFIER_ZUUS_ARCLIGHTNING_HPP
@@ -27,7 +27,7 @@ struct CDOTA_Modifier_Zuus_ArcLightning : CDOTA_Buff {
     FIELD(m_vCurTargetLoc, Vec3);                           // VectorWS (12)
     FIELD_BLOB(m_hHitEntities, 24);                         // CUtlVector< CHandle< C_BaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x4062450, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4065120, 111 total) ---
 };
 
 } // namespace sdk

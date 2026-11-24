@@ -2,7 +2,7 @@
 // Class: CIngameEvent_Crownfall (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CIngameEvent_Base
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CINGAMEEVENT_CROWNFALL_HPP
 #define ISDK_CINGAMEEVENT_CROWNFALL_HPP
@@ -16,7 +16,7 @@ struct CIngameEvent_Crownfall : CIngameEvent_Base {
     SCHEMA_CLASS("server.dll", "CIngameEvent_Crownfall");
 
 
-    // --- Virtual functions (vtable RVA: 0x3D4B798, 254 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D4E368, 254 total) ---
 };
 
 } // namespace sdk

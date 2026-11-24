@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Innate_Riki_Backstab (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_INNATE_RIKI_BACKSTAB_HPP
 #define ISDK_CDOTA_MODIFIER_INNATE_RIKI_BACKSTAB_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_Innate_Riki_Backstab : CDOTA_Buff {
     FIELD(ally_multiplier, float);                          // float32 (4)
     FIELD(m_bBackstab, bool);                               // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x331E020, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3324EA8, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 5C 24 08 48 89 6C 24 10 48 89 74 2...
 };
 

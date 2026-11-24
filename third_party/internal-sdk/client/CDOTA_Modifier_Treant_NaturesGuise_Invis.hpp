@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Treant_NaturesGuise_Invis (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Invisible
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TREANT_NATURESGUISE_INVIS_HPP
 #define ISDK_CDOTA_MODIFIER_TREANT_NATURESGUISE_INVIS_HPP
@@ -16,8 +16,8 @@ struct CDOTA_Modifier_Treant_NaturesGuise_Invis : CDOTA_Modifier_Invisible {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Treant_NaturesGuise_Invis");
 
 
-    // --- Virtual functions (vtable RVA: 0x459D290, 116 total) ---
-    VFUNC_RAW(111);                                         // sig: 48 89 5C 24 10 48 89 74 24 18 57 48 83 E... reads: 0x1B00
+    // --- Virtual functions (vtable RVA: 0x459FB70, 116 total) ---
+    VFUNC_RAW(111);                                         // sig: 48 89 5C 24 10 48 89 74 24 18 57 48 83 E...
     VFUNC_RAW(112);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
     VFUNC_RAW(113);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
     VFUNC_RAW(114);                                         // sig: 48 89 5C 24 08 57 48 83 EC 30 48 8B DA 3...

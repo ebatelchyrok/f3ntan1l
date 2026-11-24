@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Greevil_Miniboss_Blue_IceVortex (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_GREEVIL_MINIBOSS_BLUE_ICEVORTEX_HPP
 #define ISDK_C_DOTA_ABILITY_GREEVIL_MINIBOSS_BLUE_ICEVORTEX_HPP
@@ -17,7 +17,7 @@ struct C_DOTA_Ability_Greevil_Miniboss_Blue_IceVortex : C_DOTABaseAbility {
 
     FIELD(vision_aoe, int32_t);                             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x49F09F0, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x49F2700, 367 total) ---
     VFUNC_RAW(366);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Largo_CatchyLick_Buff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LARGO_CATCHYLICK_BUFF_HPP
 #define ISDK_CDOTA_MODIFIER_LARGO_CATCHYLICK_BUFF_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Largo_CatchyLick_Buff : CDOTA_Buff {
     FIELD(m_hDispelTarget, CHandle);                        // CHandle< C_BaseEntity > (4)
     FIELD(m_fHealingDone, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x44A7088, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x44AA0A8, 111 total) ---
 };
 
 } // namespace sdk

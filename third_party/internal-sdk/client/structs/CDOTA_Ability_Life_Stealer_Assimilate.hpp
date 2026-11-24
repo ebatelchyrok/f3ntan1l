@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Life_Stealer_Assimilate (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_LIFE_STEALER_ASSIMILATE_HPP
 #define ISDK_CDOTA_ABILITY_LIFE_STEALER_ASSIMILATE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Ability_Life_Stealer_Assimilate : C_DOTABaseAbility {
 
     FIELD(m_hLastAssimilation, CHandle);                    // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x434AC90, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x434D500, 367 total) ---
 };
 
 } // namespace sdk

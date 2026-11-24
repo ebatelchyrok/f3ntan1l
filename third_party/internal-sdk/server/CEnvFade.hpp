@@ -2,7 +2,7 @@
 // Class: CEnvFade (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CLogicalEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CENVFADE_HPP
 #define ISDK_CENVFADE_HPP
@@ -21,7 +21,7 @@ struct CEnvFade : CLogicalEntity {
     FIELD(m_HoldDuration, float);                           // float32 (4)
     FIELD_BLOB(m_OnBeginFade, 24);                          // CEntityIOOutput (24)
 
-    // --- Virtual functions (vtable RVA: 0x3E21468, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E24038, 236 total) ---
 };
 
 } // namespace sdk

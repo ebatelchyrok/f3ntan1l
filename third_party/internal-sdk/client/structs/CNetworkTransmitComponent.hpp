@@ -2,7 +2,7 @@
 // Class: CNetworkTransmitComponent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: IEventRegisterCallback
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNETWORKTRANSMITCOMPONENT_HPP
 #define ISDK_CNETWORKTRANSMITCOMPONENT_HPP
@@ -16,7 +16,7 @@ struct CNetworkTransmitComponent {
 
     FIELD(m_nTransmitStateOwnedCounter, uint8_t);           // uint8 (1)
 
-    // --- Virtual functions (vtable RVA: 0x3D8C200, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D8E200, 6 total) ---
 };
 
 } // namespace sdk

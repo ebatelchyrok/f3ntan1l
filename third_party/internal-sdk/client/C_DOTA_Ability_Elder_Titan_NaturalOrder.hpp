@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Elder_Titan_NaturalOrder (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_ELDER_TITAN_NATURALORDER_HPP
 #define ISDK_C_DOTA_ABILITY_ELDER_TITAN_NATURALORDER_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Elder_Titan_NaturalOrder : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Elder_Titan_NaturalOrder");
 
 
-    // --- Virtual functions (vtable RVA: 0x4447E58, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x444A718, 366 total) ---
 };
 
 } // namespace sdk

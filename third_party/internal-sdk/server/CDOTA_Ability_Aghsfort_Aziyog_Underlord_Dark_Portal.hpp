@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Aghsfort_Aziyog_Underlord_Dark_Portal (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_AGHSFORT_AZIYOG_UNDERLORD_DARK_PORTAL_HPP
 #define ISDK_CDOTA_ABILITY_AGHSFORT_AZIYOG_UNDERLORD_DARK_PORTAL_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_Aghsfort_Aziyog_Underlord_Dark_Portal : CDOTABaseAbility {
 
     FIELD(duration, float);                                 // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3EE2410, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3EE5080, 424 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DeathProphet_Witchcraft_Spirit (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DEATHPROPHET_WITCHCRAFT_SPIRIT_HPP
 #define ISDK_CDOTA_MODIFIER_DEATHPROPHET_WITCHCRAFT_SPIRIT_HPP
@@ -28,7 +28,7 @@ struct CDOTA_Modifier_DeathProphet_Witchcraft_Spirit : CDOTA_Buff {
     FIELD(m_bExpired, bool);                                // bool (1)
     FIELD_PTR(m_SpiritInfo, void*);                         // sSpiritInfo* (8)
 
-    // --- Virtual functions (vtable RVA: 0x4103608, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x41070F0, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CPointEntityFinder (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPOINTENTITYFINDER_HPP
 #define ISDK_CPOINTENTITYFINDER_HPP
@@ -24,7 +24,7 @@ struct CPointEntityFinder : CBaseEntity {
     FIELD(m_FindMethod, int32_t);                           // EntFinderMethod_t (4)
     FIELD_BLOB(m_OnFoundEntity, 24);                        // CEntityIOOutput (24)
 
-    // --- Virtual functions (vtable RVA: 0x3E6A340, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E6CF10, 236 total) ---
 };
 
 } // namespace sdk

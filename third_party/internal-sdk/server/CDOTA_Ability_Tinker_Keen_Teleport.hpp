@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Tinker_Keen_Teleport (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_TINKER_KEEN_TELEPORT_HPP
 #define ISDK_CDOTA_ABILITY_TINKER_KEEN_TELEPORT_HPP
@@ -28,7 +28,7 @@ struct CDOTA_Ability_Tinker_Keen_Teleport : CDOTABaseAbility {
     FIELD(m_iMinDistance, int32_t);                         // int32 (4)
     FIELD(m_flBaseTeleportTime, float);                     // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3409548, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x340D488, 424 total) ---
 };
 
 } // namespace sdk

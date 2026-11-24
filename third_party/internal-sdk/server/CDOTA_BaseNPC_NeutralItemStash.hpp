@@ -2,7 +2,7 @@
 // Class: CDOTA_BaseNPC_NeutralItemStash (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_BaseNPC_Building
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_BASENPC_NEUTRALITEMSTASH_HPP
 #define ISDK_CDOTA_BASENPC_NEUTRALITEMSTASH_HPP
@@ -16,7 +16,7 @@ struct CDOTA_BaseNPC_NeutralItemStash : CDOTA_BaseNPC_Building {
     SCHEMA_CLASS("server.dll", "CDOTA_BaseNPC_NeutralItemStash");
 
 
-    // --- Virtual functions (vtable RVA: 0x42B6430, 494 total) ---
+    // --- Virtual functions (vtable RVA: 0x42B8FD0, 494 total) ---
 };
 
 } // namespace sdk

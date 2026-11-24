@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DarkWillow_BrambleMaze_Creation_Thinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DARKWILLOW_BRAMBLEMAZE_CREATION_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_DARKWILLOW_BRAMBLEMAZE_CREATION_THINKER_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_DarkWillow_BrambleMaze_Creation_Thinker : CDOTA_Buff {
     FIELD(extra_brambles_placement_duration, float);        // float32 (4)
     FIELD(m_iBramblesIndex, int32_t);                       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43CDCC8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43D05C8, 111 total) ---
 };
 
 } // namespace sdk

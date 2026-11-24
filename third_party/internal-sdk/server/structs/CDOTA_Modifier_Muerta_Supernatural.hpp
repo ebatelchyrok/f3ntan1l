@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Muerta_Supernatural (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MUERTA_SUPERNATURAL_HPP
 #define ISDK_CDOTA_MODIFIER_MUERTA_SUPERNATURAL_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Muerta_Supernatural : CDOTA_Buff {
     FIELD(stack_collection_range, int32_t);                 // int32 (4)
     FIELD(spell_amp_per_stack, float);                      // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3785148, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3788DC0, 125 total) ---
 };
 
 } // namespace sdk

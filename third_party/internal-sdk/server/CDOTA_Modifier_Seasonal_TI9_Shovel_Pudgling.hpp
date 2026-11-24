@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Seasonal_TI9_Shovel_Pudgling (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SEASONAL_TI9_SHOVEL_PUDGLING_HPP
 #define ISDK_CDOTA_MODIFIER_SEASONAL_TI9_SHOVEL_PUDGLING_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Seasonal_TI9_Shovel_Pudgling : CDOTA_Buff {
     FIELD(m_vecStartingPos, Vec3);                          // VectorWS (12)
     FIELD(m_vecDestinationOffset, Vec3);                    // Vector (12)
 
-    // --- Virtual functions (vtable RVA: 0x3F23DF0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F269B0, 125 total) ---
 };
 
 } // namespace sdk

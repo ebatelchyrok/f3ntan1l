@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Roshan_InherentBuffs (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ROSHAN_INHERENTBUFFS_HPP
 #define ISDK_CDOTA_MODIFIER_ROSHAN_INHERENTBUFFS_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Roshan_InherentBuffs : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Roshan_InherentBuffs");
 
 
-    // --- Virtual functions (vtable RVA: 0x33C8A78, 129 total) ---
+    // --- Virtual functions (vtable RVA: 0x33CE390, 129 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 5C 24 18 48 89 6C 24 20 41 54 41 5...
     VFUNC_RAW(126);                                         // sig: 40 53 48 83 EC 30 0F 29 74 24 20 48 8B D...
     VFUNC_RAW(127);                                         // sig: 48 8D 05 ? ? ? ? 48 C7 02 02 00 00 00 33...

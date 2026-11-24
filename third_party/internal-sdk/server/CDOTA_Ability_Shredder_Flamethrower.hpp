@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Shredder_Flamethrower (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SHREDDER_FLAMETHROWER_HPP
 #define ISDK_CDOTA_ABILITY_SHREDDER_FLAMETHROWER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Shredder_Flamethrower : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Shredder_Flamethrower");
 
 
-    // --- Virtual functions (vtable RVA: 0x38D1A10, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x38D5180, 424 total) ---
 };
 
 } // namespace sdk

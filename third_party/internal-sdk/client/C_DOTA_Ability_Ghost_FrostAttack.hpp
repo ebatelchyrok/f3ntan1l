@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Ghost_FrostAttack (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_GHOST_FROSTATTACK_HPP
 #define ISDK_C_DOTA_ABILITY_GHOST_FROSTATTACK_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Ghost_FrostAttack : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Ghost_FrostAttack");
 
 
-    // --- Virtual functions (vtable RVA: 0x49C4AC0, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x49C67D0, 367 total) ---
 };
 
 } // namespace sdk

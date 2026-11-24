@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Fissure_Rooted (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Rooted
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_FISSURE_ROOTED_HPP
 #define ISDK_CDOTA_MODIFIER_FISSURE_ROOTED_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Fissure_Rooted : CDOTA_Modifier_Rooted {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Fissure_Rooted");
 
 
-    // --- Virtual functions (vtable RVA: 0x31AED58, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x31B18A0, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Treant_NaturesGrasp_Creation_Thinker (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TREANT_NATURESGRASP_CREATION_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_TREANT_NATURESGRASP_CREATION_THINKER_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_Treant_NaturesGrasp_Creation_Thinker : CDOTA_Buff {
     FIELD(m_iVineCount, int32_t);                           // int32 (4)
     FIELD(m_iVinesIndex, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x387C440, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x387F740, 125 total) ---
 };
 
 } // namespace sdk

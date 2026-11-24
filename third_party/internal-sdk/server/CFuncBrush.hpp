@@ -2,7 +2,7 @@
 // Class: CFuncBrush (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseModelEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CFUNCBRUSH_HPP
 #define ISDK_CFUNCBRUSH_HPP
@@ -22,7 +22,7 @@ struct CFuncBrush : CBaseModelEntity {
     FIELD(m_bInvertExclusion, bool);                        // bool (1)
     FIELD(m_bScriptedMovement, bool);                       // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3E51DE8, 284 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E549B8, 284 total) ---
 };
 
 } // namespace sdk

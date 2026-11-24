@@ -2,7 +2,7 @@
 // Class: C_DOTA_Item_TranquilBoots (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ITEM_TRANQUILBOOTS_HPP
 #define ISDK_C_DOTA_ITEM_TRANQUILBOOTS_HPP
@@ -18,7 +18,7 @@ struct C_DOTA_Item_TranquilBoots : C_DOTA_Item {
     FIELD(break_count, int32_t);                            // int32 (4)
     FIELD_BLOB(m_DamageList, 24);                           // CUtlVector< GameTime_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x4679E80, 407 total) ---
+    // --- Virtual functions (vtable RVA: 0x467C760, 407 total) ---
 };
 
 } // namespace sdk

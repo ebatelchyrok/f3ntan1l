@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Furion_Treant_HeroDamage (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_FURION_TREANT_HERODAMAGE_HPP
 #define ISDK_CDOTA_MODIFIER_FURION_TREANT_HERODAMAGE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Furion_Treant_HeroDamage : CDOTA_Buff {
 
     FIELD(treant_bonus_hero_damage, int32_t);               // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x346E000, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3473D30, 125 total) ---
 };
 
 } // namespace sdk

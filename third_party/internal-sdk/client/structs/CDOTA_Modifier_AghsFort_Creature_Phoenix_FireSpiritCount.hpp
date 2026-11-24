@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_Creature_Phoenix_FireSpiritCount (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_CREATURE_PHOENIX_FIRESPIRITCOUNT_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_CREATURE_PHOENIX_FIRESPIRITCOUNT_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_AghsFort_Creature_Phoenix_FireSpiritCount : CDOTA_Buff {
     FIELD(spirit_count, int32_t);                           // int32 (4)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x4AC99F8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4ACC488, 111 total) ---
 };
 
 } // namespace sdk

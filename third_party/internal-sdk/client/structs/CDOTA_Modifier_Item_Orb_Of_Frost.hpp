@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Orb_Of_Frost (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_ORB_OF_FROST_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_ORB_OF_FROST_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Item_Orb_Of_Frost : CDOTA_Buff_Item {
     FIELD(duration, float);                                 // float32 (4)
     FIELD_BLOB(m_InFlightAttackRecords, 24);                // CUtlVector< AttackRecord_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x4864FC0, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x48678D0, 112 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: ArtyProgressBarDef_t (runtime-resolved offsets)
 // Module: client.dll
 // Parent: ArtyGameObjectDef_t
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_ARTYPROGRESSBARDEF_T_HPP
 #define ISDK_ARTYPROGRESSBARDEF_T_HPP
@@ -17,7 +17,7 @@ struct ArtyProgressBarDef_t : ArtyGameObjectDef_t {
 
     FIELD(m_flNotchSize, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4E5D040, 7 total) ---
+    // --- Virtual functions (vtable RVA: 0x4E5ECE0, 7 total) ---
 };
 
 } // namespace sdk

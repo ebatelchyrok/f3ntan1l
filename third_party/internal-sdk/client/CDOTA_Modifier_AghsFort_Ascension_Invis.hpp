@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_Ascension_Invis (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_PersistentInvisibility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_ASCENSION_INVIS_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_ASCENSION_INVIS_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_AghsFort_Ascension_Invis : CDOTA_Modifier_PersistentInvisi
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_AghsFort_Ascension_Invis");
 
 
-    // --- Virtual functions (vtable RVA: 0x4AE12A8, 115 total) ---
+    // --- Virtual functions (vtable RVA: 0x4AE3CA0, 115 total) ---
     VFUNC_RAW(111);                                         // sig: 48 89 5C 24 08 48 89 74 24 18 57 48 83 E...
     VFUNC_RAW(112);                                         // sig: 48 89 5C 24 08 48 89 74 24 18 57 48 83 E...
     VFUNC_RAW(113);                                         // sig: 48 89 5C 24 08 48 89 74 24 18 57 48 83 E...

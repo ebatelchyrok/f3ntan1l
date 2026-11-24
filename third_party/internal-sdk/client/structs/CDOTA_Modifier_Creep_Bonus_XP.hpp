@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Creep_Bonus_XP (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CREEP_BONUS_XP_HPP
 #define ISDK_CDOTA_MODIFIER_CREEP_BONUS_XP_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Creep_Bonus_XP : CDOTA_Buff {
     FIELD_BLOB(iBannerEffect, 4);                           // ParticleIndex_t (4)
     FIELD_BLOB(iRingEffect, 4);                             // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x49B60C0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x49B70A0, 111 total) ---
 };
 
 } // namespace sdk

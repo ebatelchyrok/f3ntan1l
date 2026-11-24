@@ -2,7 +2,7 @@
 // Class: CDOTAFogOfWarTempViewers (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTAFOGOFWARTEMPVIEWERS_HPP
 #define ISDK_CDOTAFOGOFWARTEMPVIEWERS_HPP
@@ -19,7 +19,7 @@ struct CDOTAFogOfWarTempViewers : CBaseEntity {
     FIELD_BLOB(m_TempViewerInfo, 24);                       // CUtlVectorEmbeddedNetworkVar< TempViewerInfo_t > (104)
     FIELD(m_flEndTimeMin, float);                           // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F63640, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F66290, 236 total) ---
 };
 
 } // namespace sdk

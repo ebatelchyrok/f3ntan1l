@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Sand_King_Shard (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SAND_KING_SHARD_HPP
 #define ISDK_CDOTA_MODIFIER_SAND_KING_SHARD_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Sand_King_Shard : CDOTA_Buff {
     FIELD(vLastPos, Vec3);                                  // VectorWS (12)
     FIELD(m_fAccumulatedDistance, float);                   // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x404E348, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4051018, 111 total) ---
 };
 
 } // namespace sdk

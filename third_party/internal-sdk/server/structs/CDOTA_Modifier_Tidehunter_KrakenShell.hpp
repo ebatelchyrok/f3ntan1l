@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Tidehunter_KrakenShell (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TIDEHUNTER_KRAKENSHELL_HPP
 #define ISDK_CDOTA_MODIFIER_TIDEHUNTER_KRAKENSHELL_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Tidehunter_KrakenShell : CDOTA_Buff {
     FIELD(damage_cleanse, int32_t);                         // int32 (4)
     FIELD(damage_reset_interval, float);                    // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3263730, 129 total) ---
+    // --- Virtual functions (vtable RVA: 0x3267780, 129 total) ---
 };
 
 } // namespace sdk

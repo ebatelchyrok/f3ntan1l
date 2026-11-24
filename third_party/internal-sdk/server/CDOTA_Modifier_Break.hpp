@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Break (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BREAK_HPP
 #define ISDK_CDOTA_MODIFIER_BREAK_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Break : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Break");
 
 
-    // --- Virtual functions (vtable RVA: 0x3C9DD38, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3CA1A90, 125 total) ---
 };
 
 } // namespace sdk

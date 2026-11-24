@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Mutation_DeathExplosion_TeamAura (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Mutation_DeathExplosion_Aura
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MUTATION_DEATHEXPLOSION_TEAMAURA_HPP
 #define ISDK_CDOTA_MODIFIER_MUTATION_DEATHEXPLOSION_TEAMAURA_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Mutation_DeathExplosion_TeamAura : CDOTA_Modifier_Mutation
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Mutation_DeathExplosion_TeamAura");
 
 
-    // --- Virtual functions (vtable RVA: 0x49522B8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4954788, 111 total) ---
 };
 
 } // namespace sdk

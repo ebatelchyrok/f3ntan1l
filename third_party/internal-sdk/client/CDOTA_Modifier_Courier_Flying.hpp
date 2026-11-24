@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Courier_Flying (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_COURIER_FLYING_HPP
 #define ISDK_CDOTA_MODIFIER_COURIER_FLYING_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Courier_Flying : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Courier_Flying");
 
 
-    // --- Virtual functions (vtable RVA: 0x40FF3A0, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x4102E68, 112 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Spectre_Spectral (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SPECTRE_SPECTRAL_HPP
 #define ISDK_CDOTA_MODIFIER_SPECTRE_SPECTRAL_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_Spectre_Spectral : CDOTA_Buff {
     FIELD(m_flLingerUntil, float);                          // GameTime_t (4)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x35B97B8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x35BCE70, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Underlord_Portal_Aura (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_UNDERLORD_PORTAL_AURA_HPP
 #define ISDK_CDOTA_MODIFIER_UNDERLORD_PORTAL_AURA_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Underlord_Portal_Aura : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Underlord_Portal_Aura");
 
 
-    // --- Virtual functions (vtable RVA: 0x36A9760, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x36ACF60, 125 total) ---
 };
 
 } // namespace sdk

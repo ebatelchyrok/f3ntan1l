@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_FacelessVoid_TimeLock_ForceProc (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_FACELESSVOID_TIMELOCK_FORCEPROC_HPP
 #define ISDK_CDOTA_MODIFIER_FACELESSVOID_TIMELOCK_FORCEPROC_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_FacelessVoid_TimeLock_ForceProc : CDOTA_Buff {
     FIELD(delay, float);                                    // float32 (4)
     FIELD(m_hTarget, CHandle);                              // CHandle< CDOTA_BaseNPC > (4)
 
-    // --- Virtual functions (vtable RVA: 0x3307278, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x330E0C0, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_VengefulSpirit_Command_Aura_Effect_Debuff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VENGEFULSPIRIT_COMMAND_AURA_EFFECT_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_VENGEFULSPIRIT_COMMAND_AURA_EFFECT_DEBUFF_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_VengefulSpirit_Command_Aura_Effect_Debuff : CDOTA_Buff {
     FIELD(effect_time, float);                              // float32 (4)
     FIELD(m_flHeroDeathTime, float);                        // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3262718, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3266768, 125 total) ---
 };
 
 } // namespace sdk

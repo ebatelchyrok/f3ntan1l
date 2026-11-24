@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_KeeperOfTheLight_Will_O_Wisp_Aura (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_KEEPEROFTHELIGHT_WILL_O_WISP_AURA_HPP
 #define ISDK_CDOTA_MODIFIER_KEEPEROFTHELIGHT_WILL_O_WISP_AURA_HPP
@@ -23,13 +23,14 @@ struct CDOTA_Modifier_KeeperOfTheLight_Will_O_Wisp_Aura : CDOTA_Buff {
     FIELD(hit_count, int32_t);                              // int32 (4)
     FIELD(m_iAttackCount, int32_t);                         // int32 (4)
     FIELD(m_flNextTimeOn, float);                           // GameTime_t (4)
+    FIELD(m_bActive, bool);                                 // bool (1)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
     FIELD_BLOB(m_nFXIndexB, 4);                             // ParticleIndex_t (4)
     FIELD(m_flNextTime, float);                             // GameTime_t (4)
     FIELD_BLOB(m_vecDamagedEntities, 24);                   // CUtlVector< CHandle< CBaseEntity > > (24)
     FIELD(m_flCorrectionTime, float);                       // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3695C78, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x36995A0, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Hood_Of_Defiance_Barrier (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_HOOD_OF_DEFIANCE_BARRIER_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_HOOD_OF_DEFIANCE_BARRIER_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Item_Hood_Of_Defiance_Barrier : CDOTA_Buff {
     FIELD(barrier_block, int32_t);                          // int32 (4)
     FIELD(barrier_amount, int32_t);                         // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x39F6050, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x39F9C40, 125 total) ---
 };
 
 } // namespace sdk

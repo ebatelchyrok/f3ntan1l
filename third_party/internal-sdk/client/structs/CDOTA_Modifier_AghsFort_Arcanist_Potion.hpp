@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_Arcanist_Potion (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_ARCANIST_POTION_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_ARCANIST_POTION_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_AghsFort_Arcanist_Potion : CDOTA_Buff {
     FIELD(m_nCooldownReductionPct, int32_t);                // int32 (4)
     FIELD(m_nManaCostReductionPct, int32_t);                // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4ACC5E8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4ACEF68, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Enchantress_Enchant_Controlled (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ENCHANTRESS_ENCHANT_CONTROLLED_HPP
 #define ISDK_CDOTA_MODIFIER_ENCHANTRESS_ENCHANT_CONTROLLED_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Enchantress_Enchant_Controlled : CDOTA_Buff {
     FIELD(enchant_damage, float);                           // float32 (4)
     FIELD(attack_range_bonus, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x34BC578, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34C22B8, 125 total) ---
 };
 
 } // namespace sdk

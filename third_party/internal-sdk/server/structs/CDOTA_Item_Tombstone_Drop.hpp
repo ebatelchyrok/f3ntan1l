@@ -2,7 +2,7 @@
 // Class: CDOTA_Item_Tombstone_Drop (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Item_Physical
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ITEM_TOMBSTONE_DROP_HPP
 #define ISDK_CDOTA_ITEM_TOMBSTONE_DROP_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Item_Tombstone_Drop : CDOTA_Item_Physical {
     FIELD(m_iTempViewer, int32_t);                          // int32 (4)
     FIELD(m_iTeam, int32_t);                                // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3CF6198, 304 total) ---
+    // --- Virtual functions (vtable RVA: 0x3CF8D68, 304 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Broodmother_IncapacitatingBiteOrb (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BROODMOTHER_INCAPACITATINGBITEORB_HPP
 #define ISDK_CDOTA_MODIFIER_BROODMOTHER_INCAPACITATINGBITEORB_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Broodmother_IncapacitatingBiteOrb : CDOTA_Buff {
     FIELD(bonus_movespeed, int32_t);                        // int32 (4)
     FIELD(attack_damage, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x34892A0, 127 total) ---
+    // --- Virtual functions (vtable RVA: 0x348D190, 127 total) ---
 };
 
 } // namespace sdk

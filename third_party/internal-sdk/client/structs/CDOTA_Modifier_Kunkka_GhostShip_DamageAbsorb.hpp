@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Kunkka_GhostShip_DamageAbsorb (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_KUNKKA_GHOSTSHIP_DAMAGEABSORB_HPP
 #define ISDK_CDOTA_MODIFIER_KUNKKA_GHOSTSHIP_DAMAGEABSORB_HPP
@@ -21,9 +21,9 @@ struct CDOTA_Modifier_Kunkka_GhostShip_DamageAbsorb : CDOTA_Buff {
     FIELD(m_flMoveSpeedBonus, float);                       // float32 (4)
     FIELD(m_flAbsorb, float);                               // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F945A0, 113 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F975C0, 113 total) ---
     VFUNC_RAW(111);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
-    VFUNC_RAW(112);                                         // sig: 8B 81 04 1B 00 00 89 42 04 33 C0 48 89 4... reads: 0x1B04
+    VFUNC_RAW(112);                                         // sig: 8B 81 04 1B 00 00 89 42 04 33 C0 48 89 4...
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_PhantomAssassin_Stifling_Dagger (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_PHANTOMASSASSIN_STIFLING_DAGGER_HPP
 #define ISDK_C_DOTA_ABILITY_PHANTOMASSASSIN_STIFLING_DAGGER_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_PhantomAssassin_Stifling_Dagger : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_PhantomAssassin_Stifling_Dagger");
 
 
-    // --- Virtual functions (vtable RVA: 0x414D410, 368 total) ---
+    // --- Virtual functions (vtable RVA: 0x4150080, 368 total) ---
 };
 
 } // namespace sdk

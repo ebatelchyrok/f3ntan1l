@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Grimstroke_SoulChain_ChannelCheck (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_GRIMSTROKE_SOULCHAIN_CHANNELCHECK_HPP
 #define ISDK_CDOTA_MODIFIER_GRIMSTROKE_SOULCHAIN_CHANNELCHECK_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_Grimstroke_SoulChain_ChannelCheck : CDOTA_Buff {
     FIELD(m_bInterrupt, bool);                              // bool (1)
     FIELD(m_bExpired, bool);                                // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x43C5C38, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43C8538, 111 total) ---
 };
 
 } // namespace sdk

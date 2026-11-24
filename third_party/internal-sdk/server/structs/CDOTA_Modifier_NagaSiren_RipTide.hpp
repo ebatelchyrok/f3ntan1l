@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_NagaSiren_RipTide (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NAGASIREN_RIPTIDE_HPP
 #define ISDK_CDOTA_MODIFIER_NAGASIREN_RIPTIDE_HPP
@@ -17,8 +17,8 @@ struct CDOTA_Modifier_NagaSiren_RipTide : CDOTA_Buff {
 
     FIELD(armor_reduction, float);                          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3779220, 126 total) ---
-    VFUNC(125, int32_t, GetKatana_swap_bonus_damage);       // source: member_infer
+    // --- Virtual functions (vtable RVA: 0x377CF38, 126 total) ---
+    VFUNC_RAW(125);                                         // sig: 8B 81 F8 1A 00 00 89 42 04 33 C0 48 89 4...
 };
 
 } // namespace sdk

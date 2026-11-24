@@ -2,7 +2,7 @@
 // Class: CFuncNavBlocker (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseModelEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CFUNCNAVBLOCKER_HPP
 #define ISDK_CFUNCNAVBLOCKER_HPP
@@ -18,7 +18,7 @@ struct CFuncNavBlocker : CBaseModelEntity {
     FIELD(m_bDisabled, bool);                               // bool (1)
     FIELD(m_nBlockedTeamNumber, int32_t);                   // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x304F030, 282 total) ---
+    // --- Virtual functions (vtable RVA: 0x3052030, 282 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CRopeKeyframe (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseModelEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CROPEKEYFRAME_HPP
 #define ISDK_CROPEKEYFRAME_HPP
@@ -38,7 +38,7 @@ struct CRopeKeyframe : CBaseModelEntity {
     FIELD(m_iStartAttachment, uint8_t);                     // AttachmentHandle_t (1)
     FIELD(m_iEndAttachment, uint8_t);                       // AttachmentHandle_t (1)
 
-    // --- Virtual functions (vtable RVA: 0x3E73BD0, 282 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E767A0, 282 total) ---
 };
 
 } // namespace sdk

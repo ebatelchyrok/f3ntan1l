@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Treant_LeechSeed (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TREANT_LEECHSEED_HPP
 #define ISDK_CDOTA_MODIFIER_TREANT_LEECHSEED_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Treant_LeechSeed : CDOTA_Buff {
     FIELD(max_heal_units, int32_t);                         // int32 (4)
     FIELD(projectile_speed, int32_t);                       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x454EE30, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4551700, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_EarthSpirit_Geogmagnetic_Grip_Debuff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Silence
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_EARTHSPIRIT_GEOGMAGNETIC_GRIP_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_EARTHSPIRIT_GEOGMAGNETIC_GRIP_DEBUFF_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_EarthSpirit_Geogmagnetic_Grip_Debuff : CDOTA_Modifier_Sile
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_EarthSpirit_Geogmagnetic_Grip_Debuff");
 
 
-    // --- Virtual functions (vtable RVA: 0x366B080, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x366E9A0, 125 total) ---
 };
 
 } // namespace sdk

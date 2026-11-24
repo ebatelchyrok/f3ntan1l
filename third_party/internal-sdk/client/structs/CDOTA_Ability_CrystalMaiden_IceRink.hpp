@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_CrystalMaiden_IceRink (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_CRYSTALMAIDEN_ICERINK_HPP
 #define ISDK_CDOTA_ABILITY_CRYSTALMAIDEN_ICERINK_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_CrystalMaiden_IceRink : C_DOTABaseAbility {
 
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FF5FC8, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FF8C48, 366 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Dazzle_NothlProjection_PhysicalBodyDebuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Muerta_PartingShot_PhysicalBodyDebuff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_DAZZLE_NOTHLPROJECTION_PHYSICALBODYDEBUFF_HPP
 #define ISDK_CDOTA_DAZZLE_NOTHLPROJECTION_PHYSICALBODYDEBUFF_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Dazzle_NothlProjection_PhysicalBodyDebuff : CDOTA_Modifier_Muerta_P
     SCHEMA_CLASS("client.dll", "CDOTA_Dazzle_NothlProjection_PhysicalBodyDebuff");
 
 
-    // --- Virtual functions (vtable RVA: 0x420D340, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x42106E8, 111 total) ---
 };
 
 } // namespace sdk

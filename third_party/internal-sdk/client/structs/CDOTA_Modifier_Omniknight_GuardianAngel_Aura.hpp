@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Omniknight_GuardianAngel_Aura (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_OMNIKNIGHT_GUARDIANANGEL_AURA_HPP
 #define ISDK_CDOTA_MODIFIER_OMNIKNIGHT_GUARDIANANGEL_AURA_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Omniknight_GuardianAngel_Aura : CDOTA_Buff {
     FIELD(affects_buildings, int32_t);                      // int32 (4)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x432A7A8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x432B350, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifer_Furbolg_Enrage_AttackSpeed (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFER_FURBOLG_ENRAGE_ATTACKSPEED_HPP
 #define ISDK_CDOTA_MODIFER_FURBOLG_ENRAGE_ATTACKSPEED_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifer_Furbolg_Enrage_AttackSpeed : CDOTA_Buff {
 
     FIELD(bonus_aspd, int32_t);                             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3D62A20, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D657A0, 125 total) ---
 };
 
 } // namespace sdk

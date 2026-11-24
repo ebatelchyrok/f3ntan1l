@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_MonkeyKing_Boundless_Strike (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_MONKEYKING_BOUNDLESS_STRIKE_HPP
 #define ISDK_CDOTA_ABILITY_MONKEYKING_BOUNDLESS_STRIKE_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Ability_MonkeyKing_Boundless_Strike : CDOTABaseAbility {
     FIELD(m_bIsAltCastState, bool);                         // bool (1)
     FIELD_BLOB(struckEntities, 24);                         // CUtlVector< CDOTA_BaseNPC* > (24)
 
-    // --- Virtual functions (vtable RVA: 0x37F2A98, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x37F6348, 424 total) ---
 };
 
 } // namespace sdk

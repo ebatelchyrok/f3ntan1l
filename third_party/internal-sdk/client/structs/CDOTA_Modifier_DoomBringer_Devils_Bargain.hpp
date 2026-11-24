@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DoomBringer_Devils_Bargain (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DOOMBRINGER_DEVILS_BARGAIN_HPP
 #define ISDK_CDOTA_MODIFIER_DOOMBRINGER_DEVILS_BARGAIN_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_DoomBringer_Devils_Bargain : CDOTA_Buff {
     FIELD(disable_buyback, bool);                           // bool (1)
     FIELD(kill_assist_gold_bonus_percent, float);           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x422F238, 113 total) ---
+    // --- Virtual functions (vtable RVA: 0x4232970, 113 total) ---
 };
 
 } // namespace sdk

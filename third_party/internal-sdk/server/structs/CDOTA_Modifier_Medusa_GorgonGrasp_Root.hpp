@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Medusa_GorgonGrasp_Root (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Rooted
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MEDUSA_GORGONGRASP_ROOT_HPP
 #define ISDK_CDOTA_MODIFIER_MEDUSA_GORGONGRASP_ROOT_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Medusa_GorgonGrasp_Root : CDOTA_Modifier_Rooted {
     FIELD(damage_interval, float);                          // float32 (4)
     FIELD(m_flTickDamage, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x377C350, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3780018, 125 total) ---
 };
 
 } // namespace sdk

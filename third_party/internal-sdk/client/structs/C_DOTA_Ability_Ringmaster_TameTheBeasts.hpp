@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Ringmaster_TameTheBeasts (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_RINGMASTER_TAMETHEBEASTS_HPP
 #define ISDK_C_DOTA_ABILITY_RINGMASTER_TAMETHEBEASTS_HPP
@@ -26,7 +26,7 @@ struct C_DOTA_Ability_Ringmaster_TameTheBeasts : C_DOTABaseAbility {
     FIELD(m_flStartTime, float);                            // GameTime_t (4)
     FIELD(m_vStartLocation, Vec3);                          // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x45AE648, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x45B0F28, 366 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Visage_GravekeepersCloak (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VISAGE_GRAVEKEEPERSCLOAK_HPP
 #define ISDK_CDOTA_MODIFIER_VISAGE_GRAVEKEEPERSCLOAK_HPP
@@ -27,7 +27,7 @@ struct CDOTA_Modifier_Visage_GravekeepersCloak : CDOTA_Buff {
     FIELD_BLOB(m_nFXIndexB, 4);                             // ParticleIndex_t (4)
     FIELD_BLOB(m_vecStacks, 24);                            // CUtlVector< CDOTA_Modifier_Visage_GravekeepersCloak_Stack* > (24)
 
-    // --- Virtual functions (vtable RVA: 0x45741B0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4576A90, 111 total) ---
 };
 
 } // namespace sdk

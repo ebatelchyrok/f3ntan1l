@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Marci_CompanionRun_Intrinsic (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MARCI_COMPANIONRUN_INTRINSIC_HPP
 #define ISDK_CDOTA_MODIFIER_MARCI_COMPANIONRUN_INTRINSIC_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Marci_CompanionRun_Intrinsic : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Marci_CompanionRun_Intrinsic");
 
 
-    // --- Virtual functions (vtable RVA: 0x3797398, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x379AFB0, 125 total) ---
 };
 
 } // namespace sdk

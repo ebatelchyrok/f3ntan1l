@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Necronomicon_Mana_Aura_3 (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_NECRONOMICON_MANA_AURA_3_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_NECRONOMICON_MANA_AURA_3_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Item_Necronomicon_Mana_Aura_3 : CDOTA_Buff {
 
     FIELD(aura_mana_regen, float);                          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x47094B8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x470BD60, 111 total) ---
 };
 
 } // namespace sdk

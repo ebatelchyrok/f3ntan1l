@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Morphling_Accumulation (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MORPHLING_ACCUMULATION_HPP
 #define ISDK_CDOTA_MODIFIER_MORPHLING_ACCUMULATION_HPP
@@ -15,6 +15,7 @@ namespace sdk {
 struct CDOTA_Modifier_Morphling_Accumulation : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Morphling_Accumulation");
 
+    FIELD(m_bActive, bool);                                 // bool (1)
     FIELD(percent_to_increment, float);                     // float32 (4)
     FIELD(m_flStrengthGain, float);                         // float32 (4)
     FIELD(m_flAgilityGain, float);                          // float32 (4)
@@ -24,7 +25,7 @@ struct CDOTA_Modifier_Morphling_Accumulation : CDOTA_Buff {
     FIELD(bonus_int_per_level_of_attributes, int32_t);      // int32 (4)
     FIELD(m_nPrimaryStat, int32_t);                         // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FC5C40, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FC8C50, 111 total) ---
 };
 
 } // namespace sdk

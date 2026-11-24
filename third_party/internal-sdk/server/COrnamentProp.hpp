@@ -2,7 +2,7 @@
 // Class: COrnamentProp (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDynamicProp
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CORNAMENTPROP_HPP
 #define ISDK_CORNAMENTPROP_HPP
@@ -17,7 +17,7 @@ struct COrnamentProp : CDynamicProp {
 
     FIELD(m_initialOwner, void*);                           // CUtlSymbolLarge (8)
 
-    // --- Virtual functions (vtable RVA: 0x3E71FE8, 311 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E74BB8, 311 total) ---
 };
 
 } // namespace sdk

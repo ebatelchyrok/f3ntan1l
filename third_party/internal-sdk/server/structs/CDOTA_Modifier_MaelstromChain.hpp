@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_MaelstromChain (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MAELSTROMCHAIN_HPP
 #define ISDK_CDOTA_MODIFIER_MAELSTROMCHAIN_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_MaelstromChain : CDOTA_Buff {
     FIELD(m_vCurTargetLoc, Vec3);                           // VectorWS (12)
     FIELD_BLOB(m_hHitEntities, 24);                         // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x3A1D900, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3A21060, 125 total) ---
 };
 
 } // namespace sdk

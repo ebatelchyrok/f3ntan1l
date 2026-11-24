@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Hurricane_Pike_Range (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_HURRICANE_PIKE_RANGE_HPP
 #define ISDK_CDOTA_MODIFIER_HURRICANE_PIKE_RANGE_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Hurricane_Pike_Range : CDOTA_Buff {
     FIELD(bActive, bool);                                   // bool (1)
     FIELD(bonus_attack_speed, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x39ED548, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x39F10F0, 125 total) ---
 };
 
 } // namespace sdk

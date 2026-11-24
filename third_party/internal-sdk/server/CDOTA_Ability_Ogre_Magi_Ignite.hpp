@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Ogre_Magi_Ignite (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_OGRE_MAGI_IGNITE_HPP
 #define ISDK_CDOTA_ABILITY_OGRE_MAGI_IGNITE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Ability_Ogre_Magi_Ignite : CDOTABaseAbility {
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
     FIELD(m_nMostRecentMulticastCount, int32_t);            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x381BE78, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x381F728, 424 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Wisp_Spirits (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WISP_SPIRITS_HPP
 #define ISDK_CDOTA_MODIFIER_WISP_SPIRITS_HPP
@@ -33,7 +33,7 @@ struct CDOTA_Modifier_Wisp_Spirits : CDOTA_Buff {
     FIELD(m_flNextSpawn, float);                            // GameTime_t (4)
     FIELD(m_strSpiritsOutSwapAbility, void*);               // CUtlString (8)
 
-    // --- Virtual functions (vtable RVA: 0x3896EF0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x389A6D8, 125 total) ---
 };
 
 } // namespace sdk

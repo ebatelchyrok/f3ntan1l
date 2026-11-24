@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Beastmaster_DrumsOfSlom (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BEASTMASTER_DRUMSOFSLOM_HPP
 #define ISDK_CDOTA_MODIFIER_BEASTMASTER_DRUMSOFSLOM_HPP
@@ -29,7 +29,7 @@ struct CDOTA_Modifier_Beastmaster_DrumsOfSlom : CDOTA_Buff {
     FIELD(m_flLastStackChangeTime, float);                  // GameTime_t (4)
     FIELD(m_flLastDrumHitTime, float);                      // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x40E5080, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x40E8B80, 111 total) ---
 };
 
 } // namespace sdk

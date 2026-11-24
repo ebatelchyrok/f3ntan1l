@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Brewmaster_Void_Astral_Pull_Movement (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BREWMASTER_VOID_ASTRAL_PULL_MOVEMENT_HPP
 #define ISDK_CDOTA_MODIFIER_BREWMASTER_VOID_ASTRAL_PULL_MOVEMENT_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Brewmaster_Void_Astral_Pull_Movement : CDOTA_Buff {
     FIELD(damage, int32_t);                                 // int32 (4)
     FIELD(pull_duration, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4246618, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4249948, 111 total) ---
 };
 
 } // namespace sdk

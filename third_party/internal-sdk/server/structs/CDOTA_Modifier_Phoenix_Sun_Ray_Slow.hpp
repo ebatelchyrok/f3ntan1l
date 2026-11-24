@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Phoenix_Sun_Ray_Slow (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PHOENIX_SUN_RAY_SLOW_HPP
 #define ISDK_CDOTA_MODIFIER_PHOENIX_SUN_RAY_SLOW_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Phoenix_Sun_Ray_Slow : CDOTA_Buff {
 
     FIELD(shard_move_slow_pct, int32_t);                    // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x374A950, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x374E5F0, 126 total) ---
 };
 
 } // namespace sdk

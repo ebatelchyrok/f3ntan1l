@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Roshan_Grab (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ROSHAN_GRAB_HPP
 #define ISDK_CDOTA_MODIFIER_ROSHAN_GRAB_HPP
@@ -25,7 +25,7 @@ struct CDOTA_Modifier_Roshan_Grab : CDOTA_Buff {
     FIELD(m_bHasBeenDestroyed, bool);                       // bool (1)
     FIELD(m_bDoingThrow, bool);                             // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x33BA418, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33C02A8, 125 total) ---
 };
 
 } // namespace sdk

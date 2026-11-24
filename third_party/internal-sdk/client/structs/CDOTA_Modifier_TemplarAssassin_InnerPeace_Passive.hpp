@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_TemplarAssassin_InnerPeace_Passive (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TEMPLARASSASSIN_INNERPEACE_PASSIVE_HPP
 #define ISDK_CDOTA_MODIFIER_TEMPLARASSASSIN_INNERPEACE_PASSIVE_HPP
@@ -28,7 +28,7 @@ struct CDOTA_Modifier_TemplarAssassin_InnerPeace_Passive : CDOTA_Buff {
     FIELD(m_nCurrentMaxStackCount, int32_t);                // int32 (4)
     FIELD(m_bHasBonusRange, bool);                          // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4178E90, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x417BAB8, 111 total) ---
 };
 
 } // namespace sdk

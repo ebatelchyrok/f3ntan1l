@@ -2,7 +2,7 @@
 // Class: CSurvivorsPowerUp_LandMine (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsPowerUp
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSPOWERUP_LANDMINE_HPP
 #define ISDK_CSURVIVORSPOWERUP_LANDMINE_HPP
@@ -21,7 +21,7 @@ struct CSurvivorsPowerUp_LandMine : CSurvivorsPowerUp {
     FIELD(m_flScepterVacuumDistance, float);                // float32 (4)
     FIELD(m_nMineTypeIndex, int32_t);                       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4FBA2C8, 26 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FBBFA8, 26 total) ---
 };
 
 } // namespace sdk

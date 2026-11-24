@@ -2,7 +2,7 @@
 // Class: CSosGroupActionSoundeventPrioritySchema (runtime-resolved offsets)
 // Module: soundsystem.dll
 // Parent: CSosGroupActionSchema
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSOSGROUPACTIONSOUNDEVENTPRIORITYSCHEMA_HPP
 #define ISDK_CSOSGROUPACTIONSOUNDEVENTPRIORITYSCHEMA_HPP

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Miniboss_Team_Unreliable_Gold_Tracker_Thinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MINIBOSS_TEAM_UNRELIABLE_GOLD_TRACKER_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_MINIBOSS_TEAM_UNRELIABLE_GOLD_TRACKER_THINKER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Miniboss_Team_Unreliable_Gold_Tracker_Thinker : CDOTA_Buff
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Miniboss_Team_Unreliable_Gold_Tracker_Thinker");
 
 
-    // --- Virtual functions (vtable RVA: 0x41920B0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x41954C0, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Mirana_Starfall (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_MIRANA_STARFALL_HPP
 #define ISDK_C_DOTA_ABILITY_MIRANA_STARFALL_HPP
@@ -17,7 +17,7 @@ struct C_DOTA_Ability_Mirana_Starfall : C_DOTABaseAbility {
 
     FIELD(damage, int32_t);                                 // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4029000, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x402BC80, 367 total) ---
     VFUNC_RAW(366);                                         // sig: 40 53 48 83 EC 40 48 8B C2 48 8B D9 41 8...
 };
 

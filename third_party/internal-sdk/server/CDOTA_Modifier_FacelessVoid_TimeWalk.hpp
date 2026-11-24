@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_FacelessVoid_TimeWalk (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_FACELESSVOID_TIMEWALK_HPP
 #define ISDK_CDOTA_MODIFIER_FACELESSVOID_TIMEWALK_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_FacelessVoid_TimeWalk : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_FacelessVoid_TimeWalk");
 
 
-    // --- Virtual functions (vtable RVA: 0x330A2E0, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3311148, 126 total) ---
 };
 
 } // namespace sdk

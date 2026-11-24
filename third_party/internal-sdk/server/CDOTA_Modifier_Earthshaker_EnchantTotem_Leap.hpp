@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Earthshaker_EnchantTotem_Leap (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_EARTHSHAKER_ENCHANTTOTEM_LEAP_HPP
 #define ISDK_CDOTA_MODIFIER_EARTHSHAKER_ENCHANTTOTEM_LEAP_HPP
@@ -32,8 +32,8 @@ struct CDOTA_Modifier_Earthshaker_EnchantTotem_Leap : CDOTA_Buff {
     FIELD(scepter_acceleration_z, int32_t);                 // int32 (4)
     FIELD(scepter_acceleration_horizontal, int32_t);        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x31C5B00, 127 total) ---
-    VFUNC_RAW(125);                                         // sig: 8B 82 A0 00 00 00 89 81 F8 1A 00 00 C3 C... reads: m_nCasterFXIndex
+    // --- Virtual functions (vtable RVA: 0x31C94C8, 127 total) ---
+    VFUNC_RAW(125);                                         // sig: 8B 82 A0 00 00 00 89 81 F8 1A 00 00 C3 C...
     VFUNC_RAW(126);                                         // sig: 48 83 EC 28 E8 ? ? ? ? 48 8B C8 E8 ? ? ?...
 };
 

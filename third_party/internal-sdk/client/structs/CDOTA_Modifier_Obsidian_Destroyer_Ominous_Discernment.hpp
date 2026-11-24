@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Obsidian_Destroyer_Ominous_Discernment (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_OBSIDIAN_DESTROYER_OMINOUS_DISCERNMENT_HPP
 #define ISDK_CDOTA_MODIFIER_OBSIDIAN_DESTROYER_OMINOUS_DISCERNMENT_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Obsidian_Destroyer_Ominous_Discernment : CDOTA_Buff {
 
     FIELD(bonus_max_mana_per_int, float);                   // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4328720, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43295F0, 111 total) ---
 };
 
 } // namespace sdk

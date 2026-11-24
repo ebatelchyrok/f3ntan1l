@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Kill (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_KILL_HPP
 #define ISDK_CDOTA_MODIFIER_KILL_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Kill : CDOTA_Buff {
 
     FIELD(m_bHideOnKill, bool);                             // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x40DC378, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x40DFE58, 111 total) ---
 };
 
 } // namespace sdk

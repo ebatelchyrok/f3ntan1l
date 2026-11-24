@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_FacelessVoid_ArcanaDamageRouter (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_FACELESSVOID_ARCANADAMAGEROUTER_HPP
 #define ISDK_CDOTA_MODIFIER_FACELESSVOID_ARCANADAMAGEROUTER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_FacelessVoid_ArcanaDamageRouter : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_FacelessVoid_ArcanaDamageRouter");
 
 
-    // --- Virtual functions (vtable RVA: 0x40EEE10, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x40F28E0, 111 total) ---
 };
 
 } // namespace sdk

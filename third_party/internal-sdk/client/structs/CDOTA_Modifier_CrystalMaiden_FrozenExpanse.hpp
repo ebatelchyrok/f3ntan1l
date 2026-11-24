@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_CrystalMaiden_FrozenExpanse (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CRYSTALMAIDEN_FROZENEXPANSE_HPP
 #define ISDK_CDOTA_MODIFIER_CRYSTALMAIDEN_FROZENEXPANSE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_CrystalMaiden_FrozenExpanse : CDOTA_Buff {
     FIELD(aoe_bonus, float);                                // float32 (4)
     FIELD(self_cast_range_bonus, int32_t);                  // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F91DB8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F94DD8, 111 total) ---
 };
 
 } // namespace sdk

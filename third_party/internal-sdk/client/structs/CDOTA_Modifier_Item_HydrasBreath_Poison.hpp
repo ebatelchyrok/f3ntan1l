@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_HydrasBreath_Poison (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_HYDRASBREATH_POISON_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_HYDRASBREATH_POISON_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Item_HydrasBreath_Poison : CDOTA_Buff {
     FIELD(poison_damage_per_second, float);                 // float32 (4)
     FIELD(poison_base_damage, float);                       // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x484AEE8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x484D820, 111 total) ---
 };
 
 } // namespace sdk

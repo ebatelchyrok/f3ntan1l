@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Slark_ShadowDance_PassiveRegen (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SLARK_SHADOWDANCE_PASSIVEREGEN_HPP
 #define ISDK_CDOTA_MODIFIER_SLARK_SHADOWDANCE_PASSIVEREGEN_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Slark_ShadowDance_PassiveRegen : CDOTA_Buff {
     FIELD_BLOB(m_InFlightAttackRecords, 24);                // CUtlVector< AttackRecord_t > (24)
     FIELD_BLOB(m_nScreenFXIndex, 4);                        // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x457A4E0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x457CDC0, 111 total) ---
 };
 
 } // namespace sdk

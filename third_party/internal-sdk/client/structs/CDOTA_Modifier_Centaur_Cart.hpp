@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Centaur_Cart (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CENTAUR_CART_HPP
 #define ISDK_CDOTA_MODIFIER_CENTAUR_CART_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Centaur_Cart : CDOTA_Buff {
     FIELD(break_distance, int32_t);                         // int32 (4)
     FIELD(m_vecPreviousLocation, Vec3);                     // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x43B98C0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43BC1C0, 111 total) ---
 };
 
 } // namespace sdk

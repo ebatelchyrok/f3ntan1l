@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Earthshaker_EnchantTotem (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_EARTHSHAKER_ENCHANTTOTEM_HPP
 #define ISDK_CDOTA_MODIFIER_EARTHSHAKER_ENCHANTTOTEM_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Earthshaker_EnchantTotem : CDOTA_Buff {
     FIELD(scepter_cleave_distance, float);                  // float32 (4)
     FIELD(bActive, bool);                                   // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x31CB9C8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x31CFBB8, 125 total) ---
 };
 
 } // namespace sdk

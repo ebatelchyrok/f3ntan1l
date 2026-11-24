@@ -2,7 +2,7 @@
 // Class: CDOTAGameManager (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CAutoGameSystem
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTAGAMEMANAGER_HPP
 #define ISDK_CDOTAGAMEMANAGER_HPP
@@ -32,7 +32,7 @@ struct CDOTAGameManager {
     FIELD_BLOB(m_AddonInfoKeyValues, 16);                   // KeyValues3 (16)
     FIELD_ARRAY(m_CurrentHeroAvailable, bool, 256);         // bool[256] (256)
 
-    // --- Virtual functions (vtable RVA: 0x3CE12B8, 67 total) ---
+    // --- Virtual functions (vtable RVA: 0x3CE3F28, 67 total) ---
 };
 
 } // namespace sdk

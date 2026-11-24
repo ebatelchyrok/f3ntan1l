@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_ChaosKnight_Chaos_Bolt (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_CHAOSKNIGHT_CHAOS_BOLT_HPP
 #define ISDK_C_DOTA_ABILITY_CHAOSKNIGHT_CHAOS_BOLT_HPP
@@ -17,9 +17,9 @@ struct C_DOTA_Ability_ChaosKnight_Chaos_Bolt : C_DOTABaseAbility {
 
     FIELD_BLOB(hAlreadyHitList, 24);                        // CUtlVector< CHandle< C_BaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x441DAD8, 368 total) ---
+    // --- Virtual functions (vtable RVA: 0x4420358, 368 total) ---
     VFUNC_RAW(366);                                         // sig: 48 89 5C 24 10 56 48 83 EC 50 48 8B F2 4...
-    VFUNC_RAW(367);                                         // sig: 48 83 EC 48 F3 0F 10 05 6C A7 B2 02 48 8...
+    VFUNC_RAW(367);                                         // sig: 48 83 EC 48 F3 0F 10 05 8C AF B2 02 48 8...
 };
 
 } // namespace sdk

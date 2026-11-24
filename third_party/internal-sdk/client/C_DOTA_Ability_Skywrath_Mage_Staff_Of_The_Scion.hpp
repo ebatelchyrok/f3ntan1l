@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Skywrath_Mage_Staff_Of_The_Scion (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_SKYWRATH_MAGE_STAFF_OF_THE_SCION_HPP
 #define ISDK_C_DOTA_ABILITY_SKYWRATH_MAGE_STAFF_OF_THE_SCION_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Skywrath_Mage_Staff_Of_The_Scion : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Skywrath_Mage_Staff_Of_The_Scion");
 
 
-    // --- Virtual functions (vtable RVA: 0x45CEA80, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x45D1360, 366 total) ---
 };
 
 } // namespace sdk

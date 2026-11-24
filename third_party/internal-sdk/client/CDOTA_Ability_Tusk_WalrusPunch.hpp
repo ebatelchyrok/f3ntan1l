@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Tusk_WalrusPunch (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_TUSK_WALRUSPUNCH_HPP
 #define ISDK_CDOTA_ABILITY_TUSK_WALRUSPUNCH_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Tusk_WalrusPunch : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_Tusk_WalrusPunch");
 
 
-    // --- Virtual functions (vtable RVA: 0x460D578, 368 total) ---
+    // --- Virtual functions (vtable RVA: 0x460FE58, 368 total) ---
 };
 
 } // namespace sdk

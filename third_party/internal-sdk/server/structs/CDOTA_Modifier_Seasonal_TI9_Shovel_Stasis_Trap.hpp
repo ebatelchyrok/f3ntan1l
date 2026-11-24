@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Seasonal_TI9_Shovel_Stasis_Trap (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Seasonal_Summon_Common_Thinker
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SEASONAL_TI9_SHOVEL_STASIS_TRAP_HPP
 #define ISDK_CDOTA_MODIFIER_SEASONAL_TI9_SHOVEL_STASIS_TRAP_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Seasonal_TI9_Shovel_Stasis_Trap : CDOTA_Modifier_Seasonal_
 
     FIELD(m_hHero, CHandle);                                // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F2D630, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F301F0, 125 total) ---
 };
 
 } // namespace sdk

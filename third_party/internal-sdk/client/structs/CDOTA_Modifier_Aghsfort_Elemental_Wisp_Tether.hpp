@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Aghsfort_Elemental_Wisp_Tether (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_ELEMENTAL_WISP_TETHER_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_ELEMENTAL_WISP_TETHER_HPP
@@ -31,7 +31,7 @@ struct CDOTA_Modifier_Aghsfort_Elemental_Wisp_Tether : CDOTA_Buff {
     FIELD(m_flHealMessageTime, float);                      // GameTime_t (4)
     FIELD(m_flManaMessageTime, float);                      // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x4AD63E8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4AD8D80, 111 total) ---
 };
 
 } // namespace sdk

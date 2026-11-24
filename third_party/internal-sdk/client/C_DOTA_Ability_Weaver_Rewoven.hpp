@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Weaver_Rewoven (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_WEAVER_REWOVEN_HPP
 #define ISDK_C_DOTA_ABILITY_WEAVER_REWOVEN_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Weaver_Rewoven : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Weaver_Rewoven");
 
 
-    // --- Virtual functions (vtable RVA: 0x43AC858, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x43AF0C8, 366 total) ---
 };
 
 } // namespace sdk

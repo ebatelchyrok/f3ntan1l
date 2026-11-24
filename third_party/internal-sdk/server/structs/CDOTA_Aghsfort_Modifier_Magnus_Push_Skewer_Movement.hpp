@@ -2,7 +2,7 @@
 // Class: CDOTA_Aghsfort_Modifier_Magnus_Push_Skewer_Movement (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_AGHSFORT_MODIFIER_MAGNUS_PUSH_SKEWER_MOVEMENT_HPP
 #define ISDK_CDOTA_AGHSFORT_MODIFIER_MAGNUS_PUSH_SKEWER_MOVEMENT_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Aghsfort_Modifier_Magnus_Push_Skewer_Movement : CDOTA_Buff {
 
     FIELD(m_nProjectileID, int32_t);                        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3EAC820, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3EAF3A0, 125 total) ---
 };
 
 } // namespace sdk

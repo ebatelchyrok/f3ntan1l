@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Abaddon_BorrowedTime_ImmolationAura (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ABADDON_BORROWEDTIME_IMMOLATIONAURA_HPP
 #define ISDK_CDOTA_MODIFIER_ABADDON_BORROWEDTIME_IMMOLATIONAURA_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Abaddon_BorrowedTime_ImmolationAura : CDOTA_Buff {
 
     FIELD(immolate_aoe, float);                             // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43B0B80, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43B30A0, 111 total) ---
 };
 
 } // namespace sdk

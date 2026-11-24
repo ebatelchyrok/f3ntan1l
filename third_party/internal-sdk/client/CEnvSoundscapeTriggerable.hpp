@@ -2,7 +2,7 @@
 // Class: CEnvSoundscapeTriggerable (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CEnvSoundscape
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CENVSOUNDSCAPETRIGGERABLE_HPP
 #define ISDK_CENVSOUNDSCAPETRIGGERABLE_HPP
@@ -16,7 +16,7 @@ struct CEnvSoundscapeTriggerable : CEnvSoundscape {
     SCHEMA_CLASS("client.dll", "CEnvSoundscapeTriggerable");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DCB690, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DCD690, 229 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_PhantomLancer_JuxtaposeIllusion (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PHANTOMLANCER_JUXTAPOSEILLUSION_HPP
 #define ISDK_CDOTA_MODIFIER_PHANTOMLANCER_JUXTAPOSEILLUSION_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_PhantomLancer_JuxtaposeIllusion : CDOTA_Buff {
 
     FIELD(m_bstrongIllusion, bool);                         // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4066618, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x40692E8, 111 total) ---
 };
 
 } // namespace sdk

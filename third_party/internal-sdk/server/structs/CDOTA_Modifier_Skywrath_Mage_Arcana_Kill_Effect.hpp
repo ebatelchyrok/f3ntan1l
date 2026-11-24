@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Skywrath_Mage_Arcana_Kill_Effect (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SKYWRATH_MAGE_ARCANA_KILL_EFFECT_HPP
 #define ISDK_CDOTA_MODIFIER_SKYWRATH_MAGE_ARCANA_KILL_EFFECT_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Skywrath_Mage_Arcana_Kill_Effect : CDOTA_Buff {
 
     FIELD_BLOB(m_nCasterFXIndex, 4);                        // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x384B4A0, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x384EBF0, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 5C 24 10 48 89 6C 24 18 56 48 83 E...
 };
 

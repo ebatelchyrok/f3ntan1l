@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Kunkka_XMarksTheSpot_Thinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_KUNKKA_XMARKSTHESPOT_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_KUNKKA_XMARKSTHESPOT_THINKER_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Kunkka_XMarksTheSpot_Thinker : CDOTA_Buff {
     FIELD(m_bIsReflection, bool);                           // bool (1)
     FIELD(m_hEntity, CHandle);                              // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FC87A0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FCB7B0, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Special_Bonus_Spell_AoE_50 (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SPECIAL_BONUS_SPELL_AOE_50_HPP
 #define ISDK_CDOTA_ABILITY_SPECIAL_BONUS_SPELL_AOE_50_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Special_Bonus_Spell_AoE_50 : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_Special_Bonus_Spell_AoE_50");
 
 
-    // --- Virtual functions (vtable RVA: 0x4CC54C0, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4CC7180, 366 total) ---
 };
 
 } // namespace sdk

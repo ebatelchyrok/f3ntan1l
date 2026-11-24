@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_KeeperOfTheLight_Radiant_Bind (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_KEEPEROFTHELIGHT_RADIANT_BIND_HPP
 #define ISDK_C_DOTA_ABILITY_KEEPEROFTHELIGHT_RADIANT_BIND_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_KeeperOfTheLight_Radiant_Bind : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_KeeperOfTheLight_Radiant_Bind");
 
 
-    // --- Virtual functions (vtable RVA: 0x446BC80, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x446E540, 366 total) ---
 };
 
 } // namespace sdk

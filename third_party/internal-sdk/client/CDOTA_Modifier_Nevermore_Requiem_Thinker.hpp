@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Nevermore_Requiem_Thinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NEVERMORE_REQUIEM_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_NEVERMORE_REQUIEM_THINKER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Nevermore_Requiem_Thinker : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Nevermore_Requiem_Thinker");
 
 
-    // --- Virtual functions (vtable RVA: 0x3F9E690, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FA16B0, 111 total) ---
 };
 
 } // namespace sdk

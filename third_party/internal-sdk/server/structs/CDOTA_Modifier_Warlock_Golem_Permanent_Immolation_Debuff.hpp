@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Warlock_Golem_Permanent_Immolation_Debuff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WARLOCK_GOLEM_PERMANENT_IMMOLATION_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_WARLOCK_GOLEM_PERMANENT_IMMOLATION_DEBUFF_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Warlock_Golem_Permanent_Immolation_Debuff : CDOTA_Buff {
     FIELD(aura_damage, float);                              // float32 (4)
     FIELD(tick_interval, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x33CF2F0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33D3448, 125 total) ---
 };
 
 } // namespace sdk

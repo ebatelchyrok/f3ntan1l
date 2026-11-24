@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Brewmaster_Fear (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Fear
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BREWMASTER_FEAR_HPP
 #define ISDK_CDOTA_MODIFIER_BREWMASTER_FEAR_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Brewmaster_Fear : CDOTA_Modifier_Fear {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Brewmaster_Fear");
 
 
-    // --- Virtual functions (vtable RVA: 0x423D3A8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x42403A8, 111 total) ---
 };
 
 } // namespace sdk

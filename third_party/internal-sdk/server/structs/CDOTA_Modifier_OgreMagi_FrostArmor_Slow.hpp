@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_OgreMagi_FrostArmor_Slow (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_OGREMAGI_FROSTARMOR_SLOW_HPP
 #define ISDK_CDOTA_MODIFIER_OGREMAGI_FROSTARMOR_SLOW_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_OgreMagi_FrostArmor_Slow : CDOTA_Buff {
     FIELD(movespeed_slow, int32_t);                         // int32 (4)
     FIELD(attackspeed_slow, int32_t);                       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3D66B78, 127 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D69678, 127 total) ---
 };
 
 } // namespace sdk

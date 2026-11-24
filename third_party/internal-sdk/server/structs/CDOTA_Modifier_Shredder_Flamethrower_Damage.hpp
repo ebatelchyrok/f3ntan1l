@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Shredder_Flamethrower_Damage (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SHREDDER_FLAMETHROWER_DAMAGE_HPP
 #define ISDK_CDOTA_MODIFIER_SHREDDER_FLAMETHROWER_DAMAGE_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Shredder_Flamethrower_Damage : CDOTA_Buff {
     FIELD(building_dmg_pct, int32_t);                       // int32 (4)
     FIELD(move_slow_pct, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3891118, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3894880, 125 total) ---
 };
 
 } // namespace sdk

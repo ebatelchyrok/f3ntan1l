@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ArcWarden_MagneticField_Thinker_Evasion (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ARCWARDEN_MAGNETICFIELD_THINKER_EVASION_HPP
 #define ISDK_CDOTA_MODIFIER_ARCWARDEN_MAGNETICFIELD_THINKER_EVASION_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_ArcWarden_MagneticField_Thinker_Evasion : CDOTA_Buff {
     FIELD(m_vPos, Vec3);                                    // VectorWS (12)
     FIELD(affects_buildings, int32_t);                      // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3681710, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3685010, 125 total) ---
 };
 
 } // namespace sdk

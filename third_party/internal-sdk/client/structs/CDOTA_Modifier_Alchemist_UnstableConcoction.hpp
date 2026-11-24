@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Alchemist_UnstableConcoction (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ALCHEMIST_UNSTABLECONCOCTION_HPP
 #define ISDK_CDOTA_MODIFIER_ALCHEMIST_UNSTABLECONCOCTION_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_Alchemist_UnstableConcoction : CDOTA_Buff {
     FIELD(damage_resistance, int32_t);                      // int32 (4)
     FIELD(move_speed, int32_t);                             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x420A0D8, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x420D430, 112 total) ---
     VFUNC_RAW(111);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
 };
 

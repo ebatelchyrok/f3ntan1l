@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Visage_TalentBaseDamage (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VISAGE_TALENTBASEDAMAGE_HPP
 #define ISDK_CDOTA_MODIFIER_VISAGE_TALENTBASEDAMAGE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Visage_TalentBaseDamage : CDOTA_Buff {
 
     FIELD(visage_base_damage, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x388BD70, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x388F500, 125 total) ---
 };
 
 } // namespace sdk

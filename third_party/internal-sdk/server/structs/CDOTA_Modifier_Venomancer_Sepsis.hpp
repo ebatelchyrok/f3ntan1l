@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Venomancer_Sepsis (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VENOMANCER_SEPSIS_HPP
 #define ISDK_CDOTA_MODIFIER_VENOMANCER_SEPSIS_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Venomancer_Sepsis : CDOTA_Buff {
     FIELD(bonus_dmg_per_debuff_pct, float);                 // float32 (4)
     FIELD(apply_from_ward_attacks, bool);                   // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x33BBC90, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x33BF928, 126 total) ---
 };
 
 } // namespace sdk

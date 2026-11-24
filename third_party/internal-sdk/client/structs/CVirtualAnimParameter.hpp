@@ -2,7 +2,7 @@
 // Class: CVirtualAnimParameter (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CAnimParameterBase
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CVIRTUALANIMPARAMETER_HPP
 #define ISDK_CVIRTUALANIMPARAMETER_HPP

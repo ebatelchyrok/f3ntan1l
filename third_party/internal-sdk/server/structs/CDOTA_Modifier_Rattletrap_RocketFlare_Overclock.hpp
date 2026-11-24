@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Rattletrap_RocketFlare_Overclock (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_RATTLETRAP_ROCKETFLARE_OVERCLOCK_HPP
 #define ISDK_CDOTA_MODIFIER_RATTLETRAP_ROCKETFLARE_OVERCLOCK_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Rattletrap_RocketFlare_Overclock : CDOTA_Buff {
     FIELD(radius, float);                                   // float32 (4)
     FIELD(m_vOriginalTarget, Vec3);                         // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x35AE1A0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x35B1848, 125 total) ---
 };
 
 } // namespace sdk

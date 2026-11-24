@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_EarthSpirit_Boulder_Smash_Debuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_EARTHSPIRIT_BOULDER_SMASH_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_EARTHSPIRIT_BOULDER_SMASH_DEBUFF_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_EarthSpirit_Boulder_Smash_Debuff : CDOTA_Buff {
 
     FIELD(move_slow, int32_t);                              // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43D4920, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x43D7220, 112 total) ---
 };
 
 } // namespace sdk

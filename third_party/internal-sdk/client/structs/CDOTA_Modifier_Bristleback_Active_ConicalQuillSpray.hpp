@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Bristleback_Active_ConicalQuillSpray (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BRISTLEBACK_ACTIVE_CONICALQUILLSPRAY_HPP
 #define ISDK_CDOTA_MODIFIER_BRISTLEBACK_ACTIVE_CONICALQUILLSPRAY_HPP
@@ -39,7 +39,7 @@ struct CDOTA_Modifier_Bristleback_Active_ConicalQuillSpray : CDOTA_Buff {
     FIELD(m_vLastOrigin, Vec3);                             // VectorWS (12)
     FIELD(m_flLastGameTime, float);                         // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x43B9D00, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43BC5E8, 111 total) ---
 };
 
 } // namespace sdk

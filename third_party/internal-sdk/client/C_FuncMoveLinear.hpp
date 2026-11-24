@@ -2,7 +2,7 @@
 // Class: C_FuncMoveLinear (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseToggle
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_FUNCMOVELINEAR_HPP
 #define ISDK_C_FUNCMOVELINEAR_HPP
@@ -16,7 +16,7 @@ struct C_FuncMoveLinear : C_BaseToggle {
     SCHEMA_CLASS("client.dll", "C_FuncMoveLinear");
 
 
-    // --- Virtual functions (vtable RVA: 0x4A4BFE0, 262 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A4DCF0, 262 total) ---
 };
 
 } // namespace sdk

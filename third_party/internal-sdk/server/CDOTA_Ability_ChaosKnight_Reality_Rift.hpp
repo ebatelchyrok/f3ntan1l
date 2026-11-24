@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_ChaosKnight_Reality_Rift (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_CHAOSKNIGHT_REALITY_RIFT_HPP
 #define ISDK_CDOTA_ABILITY_CHAOSKNIGHT_REALITY_RIFT_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Ability_ChaosKnight_Reality_Rift : CDOTABaseAbility {
     FIELD_BLOB(m_FXIndex, 24);                              // CUtlVector< ParticleIndex_t > (24)
     FIELD(m_hRiftIllusion, CHandle);                        // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x36DE980, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x36E2280, 424 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Marci_Dispose_Debuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MARCI_DISPOSE_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_MARCI_DISPOSE_DEBUFF_HPP
@@ -17,8 +17,8 @@ struct CDOTA_Modifier_Marci_Dispose_Debuff : CDOTA_Buff {
 
     FIELD(movement_slow_pct, int32_t);                      // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4478138, 112 total) ---
-    VFUNC(111, bool, IsActive);                             // source: member_infer
+    // --- Virtual functions (vtable RVA: 0x447B158, 112 total) ---
+    VFUNC_RAW(111);                                         // sig: 8B 81 F8 1A 00 00 F7 D8 C7 02 01 00 00 0...
 };
 
 } // namespace sdk

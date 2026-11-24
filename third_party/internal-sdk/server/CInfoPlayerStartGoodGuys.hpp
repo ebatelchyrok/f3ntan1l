@@ -2,7 +2,7 @@
 // Class: CInfoPlayerStartGoodGuys (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CInfoPlayerStartDota
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CINFOPLAYERSTARTGOODGUYS_HPP
 #define ISDK_CINFOPLAYERSTARTGOODGUYS_HPP
@@ -16,7 +16,7 @@ struct CInfoPlayerStartGoodGuys : CInfoPlayerStartDota {
     SCHEMA_CLASS("server.dll", "CInfoPlayerStartGoodGuys");
 
 
-    // --- Virtual functions (vtable RVA: 0x42ADC50, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x42B07F0, 236 total) ---
 };
 
 } // namespace sdk

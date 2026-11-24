@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Huskar_Inner_Vitality (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_HUSKAR_INNER_VITALITY_HPP
 #define ISDK_CDOTA_MODIFIER_HUSKAR_INNER_VITALITY_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Huskar_Inner_Vitality : CDOTA_Buff {
     FIELD(hurt_attrib_bonus, float);                        // float32 (4)
     FIELD(hurt_percent, float);                             // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x422CDD0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4230178, 111 total) ---
 };
 
 } // namespace sdk

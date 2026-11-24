@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Centaur_Mounted (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CENTAUR_MOUNTED_HPP
 #define ISDK_CDOTA_MODIFIER_CENTAUR_MOUNTED_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Centaur_Mounted : CDOTA_Buff {
     FIELD(melee_attack_range, int32_t);                     // int32 (4)
     FIELD(m_hCart, CHandle);                                // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x367F700, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3682FA8, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Warlock_Upheaval (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_WARLOCK_UPHEAVAL_HPP
 #define ISDK_CDOTA_ABILITY_WARLOCK_UPHEAVAL_HPP
@@ -35,7 +35,7 @@ struct CDOTA_Ability_Warlock_Upheaval : CDOTABaseAbility {
     FIELD(m_bTargetCast, bool);                             // bool (1)
     FIELD(m_hTarget, CHandle);                              // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x342B4A0, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x342F3F0, 424 total) ---
 };
 
 } // namespace sdk

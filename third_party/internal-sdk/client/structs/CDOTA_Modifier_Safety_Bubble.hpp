@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Safety_Bubble (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SAFETY_BUBBLE_HPP
 #define ISDK_CDOTA_MODIFIER_SAFETY_BUBBLE_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Safety_Bubble : CDOTA_Buff_Item {
     FIELD(shield, float);                                   // float32 (4)
     FIELD(restore_time, float);                             // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x48A7FD0, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x48AA8E0, 112 total) ---
 };
 
 } // namespace sdk

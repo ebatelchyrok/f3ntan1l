@@ -2,7 +2,7 @@
 // Class: CSurvivorsPowerUpDefinition_Frostbite (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsPowerUpDefinition_InstantAttack
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSPOWERUPDEFINITION_FROSTBITE_HPP
 #define ISDK_CSURVIVORSPOWERUPDEFINITION_FROSTBITE_HPP
@@ -17,11 +17,11 @@ struct CSurvivorsPowerUpDefinition_Frostbite : CSurvivorsPowerUpDefinition_Insta
 
     FIELD(m_flScepterExplodeRadius, float);                 // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4FBE260, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FBFF40, 6 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: 48 89 5C 24 08 57 48 83 EC 30 48 8B DA 4...
     VFUNC_RAW(2);                                           // sig: 48 89 5C 24 08 48 89 6C 24 20 56 57 41 5...
-    VFUNC_RAW(4);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B FA 4... reads: 0x6AC
+    VFUNC_RAW(4);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B FA 4...
 };
 
 } // namespace sdk

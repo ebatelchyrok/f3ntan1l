@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Magnataur_Shockwave (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_MAGNATAUR_SHOCKWAVE_HPP
 #define ISDK_CDOTA_ABILITY_MAGNATAUR_SHOCKWAVE_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Ability_Magnataur_Shockwave : C_DOTABaseAbility {
     FIELD_BLOB(hAlreadyHitList, 24);                        // CUtlVector< CHandle< C_BaseEntity > > (24)
     FIELD_BLOB(hAlreadyHitListReturning, 24);               // CUtlVector< CHandle< C_BaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x44E9728, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x44EBFF8, 367 total) ---
 };
 
 } // namespace sdk

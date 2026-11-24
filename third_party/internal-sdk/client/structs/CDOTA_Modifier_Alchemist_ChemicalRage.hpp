@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Alchemist_ChemicalRage (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ALCHEMIST_CHEMICALRAGE_HPP
 #define ISDK_CDOTA_MODIFIER_ALCHEMIST_CHEMICALRAGE_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Alchemist_ChemicalRage : CDOTA_Buff {
     FIELD(bonus_movespeed, int32_t);                        // int32 (4)
     FIELD_BLOB(m_nFXAlchemistCRIndex, 4);                   // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x421A358, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x421D668, 111 total) ---
 };
 
 } // namespace sdk

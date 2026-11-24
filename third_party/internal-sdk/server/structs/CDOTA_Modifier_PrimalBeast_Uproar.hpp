@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_PrimalBeast_Uproar (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Stacking_Base
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PRIMALBEAST_UPROAR_HPP
 #define ISDK_CDOTA_MODIFIER_PRIMALBEAST_UPROAR_HPP
@@ -27,7 +27,7 @@ struct CDOTA_Modifier_PrimalBeast_Uproar : CDOTA_Modifier_Stacking_Base {
     FIELD(m_fTotalDamage, float);                           // float32 (4)
     FIELD(m_flLastStackTime, float);                        // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3863858, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3866BE0, 126 total) ---
 };
 
 } // namespace sdk

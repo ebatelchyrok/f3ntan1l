@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Broodmother_InsatiableHunger (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BROODMOTHER_INSATIABLEHUNGER_HPP
 #define ISDK_CDOTA_MODIFIER_BROODMOTHER_INSATIABLEHUNGER_HPP
@@ -24,10 +24,10 @@ struct CDOTA_Modifier_Broodmother_InsatiableHunger : CDOTA_Buff {
     FIELD(shard_damage_per_tick, int32_t);                  // int32 (4)
     FIELD(m_nTotalBonusDamage, int32_t);                    // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x348FA30, 129 total) ---
+    // --- Virtual functions (vtable RVA: 0x3494238, 129 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 5C 24 08 48 89 6C 24 10 48 89 74 2...
     VFUNC_RAW(126);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B DA 4...
-    VFUNC(127, int32_t, GetBonus_xp);                       // source: member_infer
+    VFUNC_RAW(127);                                         // sig: 8B 81 04 1B 00 00 89 42 04 33 C0 48 89 4...
     VFUNC_RAW(128);                                         // sig: 66 0F 6E 81 FC 1A 00 00 33 C0 0F 5B C0 4...
 };
 

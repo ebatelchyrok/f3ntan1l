@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Terrorblade_Reflection (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_TERRORBLADE_REFLECTION_HPP
 #define ISDK_CDOTA_ABILITY_TERRORBLADE_REFLECTION_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_Terrorblade_Reflection : CDOTABaseAbility {
 
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x38FDB68, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x39012D8, 424 total) ---
 };
 
 } // namespace sdk

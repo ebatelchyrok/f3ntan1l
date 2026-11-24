@@ -2,7 +2,7 @@
 // Class: CDOTABehaviorCommandMoveToRuneToTake (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABehaviorCommandListener
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTABEHAVIORCOMMANDMOVETORUNETOTAKE_HPP
 #define ISDK_CDOTABEHAVIORCOMMANDMOVETORUNETOTAKE_HPP
@@ -18,7 +18,7 @@ struct CDOTABehaviorCommandMoveToRuneToTake {
     FIELD_BLOB(m_MoveTo, 232);                              // CDOTABehaviorMoveTo (232)
     FIELD(m_hRune, CHandle);                                // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x426F428, 130 total) ---
+    // --- Virtual functions (vtable RVA: 0x4272078, 130 total) ---
 };
 
 } // namespace sdk

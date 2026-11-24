@@ -2,7 +2,7 @@
 // Class: CVMixEQ8ProcessorDesc (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CVMixBaseProcessorDesc
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CVMIXEQ8PROCESSORDESC_HPP
 #define ISDK_CVMIXEQ8PROCESSORDESC_HPP

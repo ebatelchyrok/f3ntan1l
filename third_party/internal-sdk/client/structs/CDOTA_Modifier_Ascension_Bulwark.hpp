@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Ascension_Bulwark (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ASCENSION_BULWARK_HPP
 #define ISDK_CDOTA_MODIFIER_ASCENSION_BULWARK_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Ascension_Bulwark : CDOTA_Buff {
     FIELD(forward_angle, float);                            // float32 (4)
     FIELD(side_angle, float);                               // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4AD4DF8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4AD77B8, 111 total) ---
 };
 
 } // namespace sdk

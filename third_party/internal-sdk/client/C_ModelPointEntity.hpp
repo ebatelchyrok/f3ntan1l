@@ -2,7 +2,7 @@
 // Class: C_ModelPointEntity (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseModelEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_MODELPOINTENTITY_HPP
 #define ISDK_C_MODELPOINTENTITY_HPP
@@ -16,7 +16,7 @@ struct C_ModelPointEntity : C_BaseModelEntity {
     SCHEMA_CLASS("client.dll", "C_ModelPointEntity");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DD7AF8, 262 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DD9AF8, 262 total) ---
 };
 
 } // namespace sdk

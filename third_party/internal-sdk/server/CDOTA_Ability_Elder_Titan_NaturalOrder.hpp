@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Elder_Titan_NaturalOrder (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_ELDER_TITAN_NATURALORDER_HPP
 #define ISDK_CDOTA_ABILITY_ELDER_TITAN_NATURALORDER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Elder_Titan_NaturalOrder : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Elder_Titan_NaturalOrder");
 
 
-    // --- Virtual functions (vtable RVA: 0x3710990, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x37142D0, 424 total) ---
 };
 
 } // namespace sdk

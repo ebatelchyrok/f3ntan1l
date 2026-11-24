@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Ringmaster_StrongmanTonic (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_RINGMASTER_STRONGMANTONIC_HPP
 #define ISDK_CDOTA_ABILITY_RINGMASTER_STRONGMANTONIC_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Ringmaster_StrongmanTonic : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_Ringmaster_StrongmanTonic");
 
 
-    // --- Virtual functions (vtable RVA: 0x45B4568, 369 total) ---
+    // --- Virtual functions (vtable RVA: 0x45B6E48, 369 total) ---
 };
 
 } // namespace sdk

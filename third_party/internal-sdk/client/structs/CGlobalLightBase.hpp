@@ -2,7 +2,7 @@
 // Class: CGlobalLightBase (runtime-resolved offsets)
 // Module: client.dll
 // Parent: IToolObject
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CGLOBALLIGHTBASE_HPP
 #define ISDK_CGLOBALLIGHTBASE_HPP
@@ -61,7 +61,7 @@ struct CGlobalLightBase {
     FIELD(m_fSmoothedAmount, float);                        // float32 (4)
     FIELD(m_fSlowSmoothedAmount, float);                    // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4A15E90, 11 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A17B98, 11 total) ---
 };
 
 } // namespace sdk

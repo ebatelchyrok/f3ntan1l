@@ -2,7 +2,7 @@
 // Class: C_OP_RemapDistanceToLineSegmentToVector (runtime-resolved offsets)
 // Module: particles.dll
 // Parent: C_OP_RemapDistanceToLineSegmentBase
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_OP_REMAPDISTANCETOLINESEGMENTTOVECTOR_HPP
 #define ISDK_C_OP_REMAPDISTANCETOLINESEGMENTTOVECTOR_HPP

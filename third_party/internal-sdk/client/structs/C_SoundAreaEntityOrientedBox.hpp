@@ -2,7 +2,7 @@
 // Class: C_SoundAreaEntityOrientedBox (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_SoundAreaEntityBase
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_SOUNDAREAENTITYORIENTEDBOX_HPP
 #define ISDK_C_SOUNDAREAENTITYORIENTEDBOX_HPP
@@ -19,7 +19,7 @@ struct C_SoundAreaEntityOrientedBox : C_SoundAreaEntityBase {
     FIELD(m_vMin, Vec3);                                    // Vector (12)
     FIELD(m_vMax, Vec3);                                    // Vector (12)
 
-    // --- Virtual functions (vtable RVA: 0x3DABBC0, 231 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DADBC0, 231 total) ---
 };
 
 } // namespace sdk

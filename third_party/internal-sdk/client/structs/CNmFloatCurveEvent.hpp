@@ -2,7 +2,7 @@
 // Class: CNmFloatCurveEvent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmEvent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMFLOATCURVEEVENT_HPP
 #define ISDK_CNMFLOATCURVEEVENT_HPP
@@ -17,7 +17,7 @@ struct CNmFloatCurveEvent {
     FIELD_BLOB(m_ID, 8);                                    // CGlobalSymbol (8)
     FIELD_BLOB(m_curve, 64);                                // CPiecewiseCurve (64)
 
-    // --- Virtual functions (vtable RVA: 0x50F14F0, 9 total) ---
+    // --- Virtual functions (vtable RVA: 0x50F31E0, 9 total) ---
 };
 
 } // namespace sdk

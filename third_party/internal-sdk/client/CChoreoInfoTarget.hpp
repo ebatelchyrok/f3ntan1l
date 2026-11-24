@@ -2,7 +2,7 @@
 // Class: CChoreoInfoTarget (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_PointEntity
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CCHOREOINFOTARGET_HPP
 #define ISDK_CCHOREOINFOTARGET_HPP
@@ -16,7 +16,7 @@ struct CChoreoInfoTarget : C_PointEntity {
     SCHEMA_CLASS("client.dll", "CChoreoInfoTarget");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DA15B0, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DA35B0, 229 total) ---
 };
 
 } // namespace sdk

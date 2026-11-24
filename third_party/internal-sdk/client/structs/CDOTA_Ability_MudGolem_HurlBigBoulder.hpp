@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_MudGolem_HurlBigBoulder (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_MUDGOLEM_HURLBIGBOULDER_HPP
 #define ISDK_CDOTA_ABILITY_MUDGOLEM_HURLBIGBOULDER_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Ability_MudGolem_HurlBigBoulder : C_DOTABaseAbility {
     FIELD(impact_radius, float);                            // float32 (4)
     FIELD(stun_duration, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x49CCB90, 369 total) ---
+    // --- Virtual functions (vtable RVA: 0x49CE870, 369 total) ---
 };
 
 } // namespace sdk

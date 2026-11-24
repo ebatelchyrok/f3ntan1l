@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Marci_Guardian_Buff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MARCI_GUARDIAN_BUFF_HPP
 #define ISDK_CDOTA_MODIFIER_MARCI_GUARDIAN_BUFF_HPP
@@ -24,10 +24,11 @@ struct CDOTA_Modifier_Marci_Guardian_Buff : CDOTA_Buff {
     FIELD(creep_lifesteal_reduction_pct, int32_t);          // int32 (4)
     FIELD(m_fLifestealPct, float);                          // float32 (4)
     FIELD(m_fDamageAbsorbed, float);                        // float32 (4)
+    FIELD(m_bActive, bool);                                 // bool (1)
     FIELD_BLOB(m_nFxIndex, 4);                              // ParticleIndex_t (4)
     FIELD(m_hPartner, CHandle);                             // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x3799A08, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x379D688, 126 total) ---
 };
 
 } // namespace sdk

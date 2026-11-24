@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Largo_AmphibianRhapsody_Song (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_LARGO_AMPHIBIANRHAPSODY_SONG_HPP
 #define ISDK_C_DOTA_ABILITY_LARGO_AMPHIBIANRHAPSODY_SONG_HPP
@@ -19,7 +19,7 @@ struct C_DOTA_Ability_Largo_AmphibianRhapsody_Song : C_DOTABaseAbility {
     FIELD(song_cost_reduction_per_stack, float);            // float32 (4)
     FIELD(m_bInRhythmTiming, bool);                         // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x44D5C50, 372 total) ---
+    // --- Virtual functions (vtable RVA: 0x44D8518, 372 total) ---
 };
 
 } // namespace sdk

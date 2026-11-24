@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Batrider_Flamebreak_Damage (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BATRIDER_FLAMEBREAK_DAMAGE_HPP
 #define ISDK_CDOTA_MODIFIER_BATRIDER_FLAMEBREAK_DAMAGE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Batrider_Flamebreak_Damage : CDOTA_Buff {
     FIELD(damage_per_second, int32_t);                      // int32 (4)
     FIELD(slow, int32_t);                                   // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x420A4D8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x420D820, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CNmSampleTask (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmPoseTask
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMSAMPLETASK_HPP
 #define ISDK_CNMSAMPLETASK_HPP
@@ -16,7 +16,7 @@ struct CNmSampleTask : CNmPoseTask {
     SCHEMA_CLASS("client.dll", "CNmSampleTask");
 
 
-    // --- Virtual functions (vtable RVA: 0x50F10A0, 11 total) ---
+    // --- Virtual functions (vtable RVA: 0x50F2D90, 11 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Mars_ArenaOfBlood_SelfLeash (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MARS_ARENAOFBLOOD_SELFLEASH_HPP
 #define ISDK_CDOTA_MODIFIER_MARS_ARENAOFBLOOD_SELFLEASH_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Mars_ArenaOfBlood_SelfLeash : CDOTA_Buff {
     FIELD(m_hThinker, CHandle);                             // CHandle< CBaseEntity > (4)
     FIELD(m_vOriginLoc, Vec3);                              // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x3798B88, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x379C808, 125 total) ---
 };
 
 } // namespace sdk

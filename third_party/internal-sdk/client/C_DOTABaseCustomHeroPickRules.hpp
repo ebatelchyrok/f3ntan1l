@@ -2,7 +2,7 @@
 // Class: C_DOTABaseCustomHeroPickRules (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTABASECUSTOMHEROPICKRULES_HPP
 #define ISDK_C_DOTABASECUSTOMHEROPICKRULES_HPP
@@ -16,7 +16,7 @@ struct C_DOTABaseCustomHeroPickRules : C_BaseEntity {
     SCHEMA_CLASS("client.dll", "C_DOTABaseCustomHeroPickRules");
 
 
-    // --- Virtual functions (vtable RVA: 0x4934DC8, 239 total) ---
+    // --- Virtual functions (vtable RVA: 0x4936AD8, 239 total) ---
 };
 
 } // namespace sdk

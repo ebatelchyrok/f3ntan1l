@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Arc_Warden_Magnetic_Field_Thinker_Rune_Magnet (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ARC_WARDEN_MAGNETIC_FIELD_THINKER_RUNE_MAGNET_HPP
 #define ISDK_CDOTA_MODIFIER_ARC_WARDEN_MAGNETIC_FIELD_THINKER_RUNE_MAGNET_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_Arc_Warden_Magnetic_Field_Thinker_Rune_Magnet : CDOTA_Buff
     FIELD(m_flLastThinkTime, float);                        // GameTime_t (4)
     FIELD(m_flBubbleExpirationTime, float);                 // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x43E33E0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43E5CE0, 111 total) ---
 };
 
 } // namespace sdk

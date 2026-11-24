@@ -2,7 +2,7 @@
 // Class: C_DotaQuest (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTAQUEST_HPP
 #define ISDK_C_DOTAQUEST_HPP
@@ -30,7 +30,7 @@ struct C_DotaQuest : C_BaseEntity {
     FIELD(m_nTextReplaceValueVersion, int32_t);             // int32 (4)
     FIELD(m_bWasCompleted, bool);                           // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4BAC340, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x4BAE040, 229 total) ---
 };
 
 } // namespace sdk

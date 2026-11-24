@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_DefiantShell_Attack (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_DEFIANTSHELL_ATTACK_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_DEFIANTSHELL_ATTACK_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Item_DefiantShell_Attack : CDOTA_Buff {
 
     FIELD(counter_damage, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4825E88, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4828798, 111 total) ---
 };
 
 } // namespace sdk

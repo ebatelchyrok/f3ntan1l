@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lycan_SummonWolves_Maim (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LYCAN_SUMMONWOLVES_MAIM_HPP
 #define ISDK_CDOTA_MODIFIER_LYCAN_SUMMONWOLVES_MAIM_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Lycan_SummonWolves_Maim : CDOTA_Buff {
     FIELD(maim_attack_speed, int32_t);                      // int32 (4)
     FIELD(maim_damage, int32_t);                            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4306810, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43086F0, 111 total) ---
 };
 
 } // namespace sdk

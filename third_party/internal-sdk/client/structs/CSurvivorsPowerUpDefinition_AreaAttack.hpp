@@ -2,7 +2,7 @@
 // Class: CSurvivorsPowerUpDefinition_AreaAttack (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsPowerUpDefinition
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSPOWERUPDEFINITION_AREAATTACK_HPP
 #define ISDK_CSURVIVORSPOWERUPDEFINITION_AREAATTACK_HPP
@@ -20,7 +20,7 @@ struct CSurvivorsPowerUpDefinition_AreaAttack : CSurvivorsPowerUpDefinition {
     FIELD_BLOB(m_sParticle, 224);                           // CResourceNameTyped< CWeakHandle< InfoForResourceTypeIParticleSystemDefinition > > (224)
     FIELD_BLOB(m_sHitImpactParticle, 224);                  // CResourceNameTyped< CWeakHandle< InfoForResourceTypeIParticleSystemDefinition > > (224)
 
-    // --- Virtual functions (vtable RVA: 0x4FBDEA8, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FBFB88, 6 total) ---
 };
 
 } // namespace sdk

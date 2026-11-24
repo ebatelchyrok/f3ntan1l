@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Magnataur_ReversePolarity_Stun (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Stunned
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MAGNATAUR_REVERSEPOLARITY_STUN_HPP
 #define ISDK_CDOTA_MODIFIER_MAGNATAUR_REVERSEPOLARITY_STUN_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Magnataur_ReversePolarity_Stun : CDOTA_Modifier_Stunned {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Magnataur_ReversePolarity_Stun");
 
 
-    // --- Virtual functions (vtable RVA: 0x4481BD8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4484BF8, 111 total) ---
 };
 
 } // namespace sdk

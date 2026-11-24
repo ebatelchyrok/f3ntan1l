@@ -2,7 +2,7 @@
 // Class: CBodyComponentBaseAnimGraph (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBodyComponentSkeletonInstance
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBODYCOMPONENTBASEANIMGRAPH_HPP
 #define ISDK_CBODYCOMPONENTBASEANIMGRAPH_HPP
@@ -17,7 +17,7 @@ struct CBodyComponentBaseAnimGraph : CBodyComponentSkeletonInstance {
 
     FIELD_BLOB(m_animationController, 1616);                // CBaseAnimGraphController (1616)
 
-    // --- Virtual functions (vtable RVA: 0x30260B0, 8 total) ---
+    // --- Virtual functions (vtable RVA: 0x30290B0, 8 total) ---
 };
 
 } // namespace sdk

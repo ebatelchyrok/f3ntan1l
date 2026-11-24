@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Bashed (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Stunned
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BASHED_HPP
 #define ISDK_CDOTA_MODIFIER_BASHED_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Bashed : CDOTA_Modifier_Stunned {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Bashed");
 
 
-    // --- Virtual functions (vtable RVA: 0x3C94AA8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3C988B0, 125 total) ---
 };
 
 } // namespace sdk

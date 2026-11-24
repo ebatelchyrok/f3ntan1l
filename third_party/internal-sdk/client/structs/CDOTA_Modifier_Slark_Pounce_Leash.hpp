@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Slark_Pounce_Leash (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SLARK_POUNCE_LEASH_HPP
 #define ISDK_CDOTA_MODIFIER_SLARK_POUNCE_LEASH_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Slark_Pounce_Leash : CDOTA_Buff {
     FIELD(m_bEscaped, bool);                                // bool (1)
     FIELD(m_bFishBait, bool);                               // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4565018, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x45678E8, 111 total) ---
 };
 
 } // namespace sdk

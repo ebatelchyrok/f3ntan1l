@@ -2,7 +2,7 @@
 // Class: CEnvCubemap (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CENVCUBEMAP_HPP
 #define ISDK_CENVCUBEMAP_HPP
@@ -35,7 +35,7 @@ struct CEnvCubemap : CBaseEntity {
     FIELD(m_Entity_bCopyDiffuseFromDefaultCubemap, bool);   // bool (1)
     FIELD(m_Entity_bEnabled, bool);                         // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x2FDAFA8, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x2FDDFA8, 236 total) ---
 };
 
 } // namespace sdk

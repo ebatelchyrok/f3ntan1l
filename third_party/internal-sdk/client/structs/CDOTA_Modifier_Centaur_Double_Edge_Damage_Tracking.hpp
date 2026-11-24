@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Centaur_Double_Edge_Damage_Tracking (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CENTAUR_DOUBLE_EDGE_DAMAGE_TRACKING_HPP
 #define ISDK_CDOTA_MODIFIER_CENTAUR_DOUBLE_EDGE_DAMAGE_TRACKING_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Centaur_Double_Edge_Damage_Tracking : CDOTA_Buff {
     FIELD(pct_of_incoming_damage_as_bonus, int32_t);        // int32 (4)
     FIELD(m_fTotalDamage, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43EC8F0, 113 total) ---
+    // --- Virtual functions (vtable RVA: 0x43EF1E8, 113 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Occult_Bracelet (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_OCCULT_BRACELET_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_OCCULT_BRACELET_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Item_Occult_Bracelet : CDOTA_Buff_Item {
     FIELD(m_flStackDieTime, float);                         // GameTime_t (4)
     FIELD(magic_resistance, int32_t);                       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3BE4E50, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3BE85E0, 126 total) ---
 };
 
 } // namespace sdk

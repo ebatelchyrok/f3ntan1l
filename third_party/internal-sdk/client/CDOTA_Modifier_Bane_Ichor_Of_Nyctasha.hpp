@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Bane_Ichor_Of_Nyctasha (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BANE_ICHOR_OF_NYCTASHA_HPP
 #define ISDK_CDOTA_MODIFIER_BANE_ICHOR_OF_NYCTASHA_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Bane_Ichor_Of_Nyctasha : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Bane_Ichor_Of_Nyctasha");
 
 
-    // --- Virtual functions (vtable RVA: 0x3F8CAC8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F8FAE0, 111 total) ---
 };
 
 } // namespace sdk

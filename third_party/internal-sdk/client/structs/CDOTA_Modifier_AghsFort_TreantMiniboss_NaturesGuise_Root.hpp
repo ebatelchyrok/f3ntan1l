@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_TreantMiniboss_NaturesGuise_Root (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_TREANTMINIBOSS_NATURESGUISE_ROOT_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_TREANTMINIBOSS_NATURESGUISE_ROOT_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_AghsFort_TreantMiniboss_NaturesGuise_Root : CDOTA_Buff {
 
     FIELD(m_iEntangleDamage, float);                        // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4ADF7D8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4AE2158, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Winter_Wyvern_Splinter_Blast (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_WINTER_WYVERN_SPLINTER_BLAST_HPP
 #define ISDK_CDOTA_ABILITY_WINTER_WYVERN_SPLINTER_BLAST_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Winter_Wyvern_Splinter_Blast : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_Winter_Wyvern_Splinter_Blast");
 
 
-    // --- Virtual functions (vtable RVA: 0x462C100, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x462E9E0, 367 total) ---
 };
 
 } // namespace sdk

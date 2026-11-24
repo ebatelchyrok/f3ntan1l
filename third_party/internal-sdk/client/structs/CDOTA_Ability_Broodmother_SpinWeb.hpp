@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Broodmother_SpinWeb (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_BROODMOTHER_SPINWEB_HPP
 #define ISDK_CDOTA_ABILITY_BROODMOTHER_SPINWEB_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Ability_Broodmother_SpinWeb : C_DOTABaseAbility {
     FIELD_BLOB(m_hWebs, 24);                                // CUtlVector< CHandle< C_BaseEntity > > (24)
     FIELD_BLOB(m_hWebClusters, 24);                         // CUtlVector< CUtlVector< CHandle< C_BaseEntity > > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x4284CE0, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4287950, 366 total) ---
 };
 
 } // namespace sdk

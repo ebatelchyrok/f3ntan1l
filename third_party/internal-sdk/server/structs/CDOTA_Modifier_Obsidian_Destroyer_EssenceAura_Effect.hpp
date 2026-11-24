@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Obsidian_Destroyer_EssenceAura_Effect (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_OBSIDIAN_DESTROYER_ESSENCEAURA_EFFECT_HPP
 #define ISDK_CDOTA_MODIFIER_OBSIDIAN_DESTROYER_ESSENCEAURA_EFFECT_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Obsidian_Destroyer_EssenceAura_Effect : CDOTA_Buff {
     FIELD(restore_chance, int32_t);                         // int32 (4)
     FIELD(restore_amount, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x35A8A28, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x35AA840, 125 total) ---
 };
 
 } // namespace sdk

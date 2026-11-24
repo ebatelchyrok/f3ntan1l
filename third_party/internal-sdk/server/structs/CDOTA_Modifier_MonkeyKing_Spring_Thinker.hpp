@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_MonkeyKing_Spring_Thinker (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MONKEYKING_SPRING_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_MONKEYKING_SPRING_THINKER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_MonkeyKing_Spring_Thinker : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_MonkeyKing_Spring_Thinker");
 
 
-    // --- Virtual functions (vtable RVA: 0x379AC60, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x379E8B0, 125 total) ---
 };
 
 } // namespace sdk

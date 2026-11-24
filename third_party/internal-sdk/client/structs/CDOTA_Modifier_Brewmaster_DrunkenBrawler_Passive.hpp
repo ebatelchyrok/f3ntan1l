@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Brewmaster_DrunkenBrawler_Passive (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BREWMASTER_DRUNKENBRAWLER_PASSIVE_HPP
 #define ISDK_CDOTA_MODIFIER_BREWMASTER_DRUNKENBRAWLER_PASSIVE_HPP
@@ -28,7 +28,7 @@ struct CDOTA_Modifier_Brewmaster_DrunkenBrawler_Passive : CDOTA_Buff {
     FIELD(m_bBrewedUp, bool);                               // bool (1)
     FIELD_BLOB(m_InFlightAttackRecords, 24);                // CUtlVector< AttackRecord_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x420B660, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x420E9E0, 111 total) ---
 };
 
 } // namespace sdk

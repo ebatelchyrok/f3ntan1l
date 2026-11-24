@@ -2,7 +2,7 @@
 // Class: CNmEventConsumerBodyGroup (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmEventConsumer
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMEVENTCONSUMERBODYGROUP_HPP
 #define ISDK_CNMEVENTCONSUMERBODYGROUP_HPP
@@ -16,7 +16,7 @@ struct CNmEventConsumerBodyGroup : CNmEventConsumer {
     SCHEMA_CLASS("client.dll", "CNmEventConsumerBodyGroup");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DEB2E0, 12 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DED2F0, 12 total) ---
 };
 
 } // namespace sdk

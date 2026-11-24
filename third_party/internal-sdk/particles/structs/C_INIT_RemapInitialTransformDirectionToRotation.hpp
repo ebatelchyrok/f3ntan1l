@@ -2,7 +2,7 @@
 // Class: C_INIT_RemapInitialTransformDirectionToRotation (runtime-resolved offsets)
 // Module: particles.dll
 // Parent: CParticleFunctionInitializer
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_INIT_REMAPINITIALTRANSFORMDIRECTIONTOROTATION_HPP
 #define ISDK_C_INIT_REMAPINITIALTRANSFORMDIRECTIONTOROTATION_HPP
@@ -22,7 +22,7 @@ struct C_INIT_RemapInitialTransformDirectionToRotation : CParticleFunctionInitia
     // --- Virtual functions (vtable RVA: 0x47C8F8, 37 total) ---
     VFUNC_RAW(32);                                          // sig: 48 C7 02 00 00 00 00 48 8B C2 C3 CC CC C...
     VFUNC_RAW(33);                                          // sig: 48 C7 02 00 00 00 00 48 8B C2 C3 CC CC C...
-    VFUNC_RAW(34);                                          // sig: 48 8B C4 48 89 58 10 48 89 70 18 55 41 5... reads: 0x254
+    VFUNC_RAW(34);                                          // sig: 48 8B C4 48 89 58 10 48 89 70 18 55 41 5...
     VFUNC_RAW(35);                                          // sig: 46 8D 0C 8D 00 00 00 00 4C 8B 11 46 8D 0...
     VFUNC_RAW(36);                                          // sig: 45 85 C9 0F 84 ? ? ? ? 55 56 41 56 41 57...
 };

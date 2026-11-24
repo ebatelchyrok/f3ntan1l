@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Dazzle_Rain_Of_Vermin (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DAZZLE_RAIN_OF_VERMIN_HPP
 #define ISDK_CDOTA_MODIFIER_DAZZLE_RAIN_OF_VERMIN_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Dazzle_Rain_Of_Vermin : CDOTA_Buff {
     FIELD(hex_duration, float);                             // float32 (4)
     FIELD(damage, int32_t);                                 // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3480698, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34863E0, 125 total) ---
 };
 
 } // namespace sdk

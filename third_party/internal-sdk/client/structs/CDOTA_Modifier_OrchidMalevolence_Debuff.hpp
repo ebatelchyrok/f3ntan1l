@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_OrchidMalevolence_Debuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ORCHIDMALEVOLENCE_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_ORCHIDMALEVOLENCE_DEBUFF_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_OrchidMalevolence_Debuff : CDOTA_Buff {
     FIELD(silence_damage_percent, float);                   // float32 (4)
     FIELD(m_flDamageTaken, float);                          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4706610, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4708EF0, 111 total) ---
 };
 
 } // namespace sdk

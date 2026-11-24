@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Bloodseeker_Thirst (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BLOODSEEKER_THIRST_HPP
 #define ISDK_CDOTA_MODIFIER_BLOODSEEKER_THIRST_HPP
@@ -26,7 +26,7 @@ struct CDOTA_Modifier_Bloodseeker_Thirst : CDOTA_Buff {
     FIELD(inactive_penalty_pct, float);                     // float32 (4)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FAD5F0, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FB0610, 112 total) ---
     VFUNC_RAW(111);                                         // sig: 48 89 74 24 10 57 48 83 EC 20 48 8B FA 4...
 };
 

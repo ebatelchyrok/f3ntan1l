@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_LoneDruid_TrueForm_BattleCry (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LONEDRUID_TRUEFORM_BATTLECRY_HPP
 #define ISDK_CDOTA_MODIFIER_LONEDRUID_TRUEFORM_BATTLECRY_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_LoneDruid_TrueForm_BattleCry : CDOTA_Buff {
     FIELD(bonus_damage, int32_t);                           // int32 (4)
     FIELD(bonus_armor, int32_t);                            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3582DA8, 128 total) ---
+    // --- Virtual functions (vtable RVA: 0x3586F88, 128 total) ---
 };
 
 } // namespace sdk

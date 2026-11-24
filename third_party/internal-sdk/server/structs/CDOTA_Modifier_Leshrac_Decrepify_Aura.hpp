@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Leshrac_Decrepify_Aura (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LESHRAC_DECREPIFY_AURA_HPP
 #define ISDK_CDOTA_MODIFIER_LESHRAC_DECREPIFY_AURA_HPP
@@ -18,7 +18,9 @@ struct CDOTA_Modifier_Leshrac_Decrepify_Aura : CDOTA_Buff {
     FIELD(self_movement_speed_bonus_pct, int32_t);          // int32 (4)
     FIELD(radius, float);                                   // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x357F358, 127 total) ---
+    // --- Virtual functions (vtable RVA: 0x35838D8, 127 total) ---
+    VFUNC_RAW(125);                                         // sig: 40 53 48 83 EC 30 48 8B 05 ? ? ? ? 48 8B...
+    VFUNC_RAW(126);                                         // sig: 66 0F 6E 81 F8 1A 00 00 33 C0 0F 5B C0 4...
 };
 
 } // namespace sdk

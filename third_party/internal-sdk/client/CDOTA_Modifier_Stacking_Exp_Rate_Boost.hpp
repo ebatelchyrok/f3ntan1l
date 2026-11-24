@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Stacking_Exp_Rate_Boost (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_STACKING_EXP_RATE_BOOST_HPP
 #define ISDK_CDOTA_MODIFIER_STACKING_EXP_RATE_BOOST_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Stacking_Exp_Rate_Boost : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Stacking_Exp_Rate_Boost");
 
 
-    // --- Virtual functions (vtable RVA: 0x4BB6710, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4BB91F0, 111 total) ---
 };
 
 } // namespace sdk

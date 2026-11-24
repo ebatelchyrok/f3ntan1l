@@ -2,7 +2,7 @@
 // Class: C_PlayerCosmeticPropClientside (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DynamicPropClientside
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_PLAYERCOSMETICPROPCLIENTSIDE_HPP
 #define ISDK_C_PLAYERCOSMETICPROPCLIENTSIDE_HPP
@@ -23,7 +23,7 @@ struct C_PlayerCosmeticPropClientside : C_DynamicPropClientside {
     FIELD_BLOB(m_vecShowcaseProps, 24);                     // CUtlVector< C_PlayerCosmeticPropClientside* > (24)
     FIELD_PTR(m_pShowcaseItem, void*);                      // C_EconItemView* (8)
 
-    // --- Virtual functions (vtable RVA: 0x3D7C820, 289 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D7E820, 289 total) ---
 };
 
 } // namespace sdk

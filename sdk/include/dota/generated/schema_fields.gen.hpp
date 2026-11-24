@@ -2044,8 +2044,12 @@ enum class FieldId : uint32_t {
     lane = 0x6EEA382Fu,
     last_attack_time = 0xA9E2C4EAu,
     last_waypoint_pos = 0x21F16944u,
+    latch_creation_delay = 0x00853447u,
     latch_creation_interval = 0x7753DED1u,
     latch_distance = 0x61552FADu,
+    latch_duration = 0x3BCAAAEAu,
+    latch_range = 0xAE710933u,
+    latch_vision = 0x398EAE7Eu,
     latched_unit_offset = 0xD8594D77u,
     latched_unit_offset_short = 0xC1EA371Au,
     launched_attack = 0xECF03854u,
@@ -3731,7 +3735,6 @@ enum class FieldId : uint32_t {
     m_bLaneVictoryPredicted = 0x9E30A40Du,
     m_bLastDeathFromSuicide = 0x9B4A2303u,
     m_bLastPrimaryIsVenomed = 0x37555F93u,
-    m_bLastRollSuccess = 0xC8AD163Du,
     m_bLastScepterState = 0xF6BFB346u,
     m_bLastShardState = 0xE9DE2240u,
     m_bLastStartRecording = 0xA7A02AA6u,
@@ -6836,6 +6839,7 @@ enum class FieldId : uint32_t {
     m_flPenaltyMPRegen = 0xEA5DF172u,
     m_flPenaltyStrength = 0xD92B46C9u,
     m_flPendingRespawnTime = 0x416FC21Fu,
+    m_flPendingSnowballWindupEnd = 0x23043220u,
     m_flPercent = 0x183D7FC4u,
     m_flPercentHealthAbsorbed = 0xE8EBFB7Au,
     m_flPercentage = 0xD9C15797u,
@@ -7654,6 +7658,7 @@ enum class FieldId : uint32_t {
     m_hCustomHeroPickRulesEntity = 0xFA2CF913u,
     m_hDamageEntity = 0x4C4C28C5u,
     m_hDamageFilter = 0x31E01230u,
+    m_hDebuffTarget = 0x95BE7170u,
     m_hDecalMaterial = 0xD892BA39u,
     m_hDefaultController = 0xA623A4A8u,
     m_hDesiredMoveHeadingParameter = 0xC6298DFBu,
@@ -7865,6 +7870,8 @@ enum class FieldId : uint32_t {
     m_hPathMoverEntitySpawner = 0x0A8E3DF2u,
     m_hPawn = 0x7C628C1Du,
     m_hPedestal = 0xCB7D6419u,
+    m_hPendingSnowball = 0xF11217E8u,
+    m_hPendingSnowballTarget = 0xCFD3CC31u,
     m_hPhysicalBody = 0x4E121476u,
     m_hPhysicsAttacker = 0x7A5EB877u,
     m_hPhysicsBlocker = 0x3DD8AB5Eu,
@@ -16342,8 +16349,12 @@ template <> struct FieldTrait<FieldId::landing_radius> { using ValueType = float
 template <> struct FieldTrait<FieldId::lane> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x6EEA382Fu; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::last_attack_time> { using ValueType = float; using Raw = float; static constexpr Hash32 kHash = 0xA9E2C4EAu; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::last_waypoint_pos> { using ValueType = WorldPos; using Raw = WorldPos; static constexpr Hash32 kHash = 0x21F16944u; static constexpr uint32_t kDumpSize = 12; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
+template <> struct FieldTrait<FieldId::latch_creation_delay> { using ValueType = float; using Raw = float; static constexpr Hash32 kHash = 0x00853447u; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::latch_creation_interval> { using ValueType = float; using Raw = float; static constexpr Hash32 kHash = 0x7753DED1u; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::latch_distance> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x61552FADu; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
+template <> struct FieldTrait<FieldId::latch_duration> { using ValueType = float; using Raw = float; static constexpr Hash32 kHash = 0x3BCAAAEAu; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
+template <> struct FieldTrait<FieldId::latch_range> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xAE710933u; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
+template <> struct FieldTrait<FieldId::latch_vision> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0x398EAE7Eu; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::latched_unit_offset> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xD8594D77u; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::latched_unit_offset_short> { using ValueType = int32_t; using Raw = int32_t; static constexpr Hash32 kHash = 0xC1EA371Au; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::launched_attack> { using ValueType = bool; using Raw = bool; static constexpr Hash32 kHash = 0xECF03854u; static constexpr uint32_t kDumpSize = 1; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
@@ -18029,7 +18040,6 @@ template <> struct FieldTrait<FieldId::m_bLanded> { using ValueType = bool; usin
 template <> struct FieldTrait<FieldId::m_bLaneVictoryPredicted> { using ValueType = bool; using Raw = bool; static constexpr Hash32 kHash = 0x9E30A40Du; static constexpr uint32_t kDumpSize = 1; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_bLastDeathFromSuicide> { using ValueType = bool; using Raw = bool; static constexpr Hash32 kHash = 0x9B4A2303u; static constexpr uint32_t kDumpSize = 1; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_bLastPrimaryIsVenomed> { using ValueType = bool; using Raw = bool; static constexpr Hash32 kHash = 0x37555F93u; static constexpr uint32_t kDumpSize = 1; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
-template <> struct FieldTrait<FieldId::m_bLastRollSuccess> { using ValueType = bool; using Raw = bool; static constexpr Hash32 kHash = 0xC8AD163Du; static constexpr uint32_t kDumpSize = 1; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_bLastScepterState> { using ValueType = bool; using Raw = bool; static constexpr Hash32 kHash = 0xF6BFB346u; static constexpr uint32_t kDumpSize = 1; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_bLastShardState> { using ValueType = bool; using Raw = bool; static constexpr Hash32 kHash = 0xE9DE2240u; static constexpr uint32_t kDumpSize = 1; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_bLastStartRecording> { using ValueType = bool; using Raw = bool; static constexpr Hash32 kHash = 0xA7A02AA6u; static constexpr uint32_t kDumpSize = 1; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
@@ -21134,6 +21144,7 @@ template <> struct FieldTrait<FieldId::m_flPenaltyIntelligence> { using ValueTyp
 template <> struct FieldTrait<FieldId::m_flPenaltyMPRegen> { using ValueType = float; using Raw = float; static constexpr Hash32 kHash = 0xEA5DF172u; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_flPenaltyStrength> { using ValueType = float; using Raw = float; static constexpr Hash32 kHash = 0xD92B46C9u; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_flPendingRespawnTime> { using ValueType = float; using Raw = float; static constexpr Hash32 kHash = 0x416FC21Fu; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
+template <> struct FieldTrait<FieldId::m_flPendingSnowballWindupEnd> { using ValueType = float; using Raw = float; static constexpr Hash32 kHash = 0x23043220u; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_flPercent> { using ValueType = float; using Raw = float; static constexpr Hash32 kHash = 0x183D7FC4u; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_flPercentHealthAbsorbed> { using ValueType = float; using Raw = float; static constexpr Hash32 kHash = 0xE8EBFB7Au; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_flPercentage> { using ValueType = float; using Raw = float; static constexpr Hash32 kHash = 0xD9C15797u; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
@@ -21952,6 +21963,7 @@ template <> struct FieldTrait<FieldId::m_hCursorTarget> { using ValueType = Hand
 template <> struct FieldTrait<FieldId::m_hCustomHeroPickRulesEntity> { using ValueType = Handle; using Raw = Handle; static constexpr Hash32 kHash = 0xFA2CF913u; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; static_assert(kDumpSize == sizeof(CHandle), "Handle field wire size drifted from the 4-byte CHandle"); };
 template <> struct FieldTrait<FieldId::m_hDamageEntity> { using ValueType = Handle; using Raw = Handle; static constexpr Hash32 kHash = 0x4C4C28C5u; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; static_assert(kDumpSize == sizeof(CHandle), "Handle field wire size drifted from the 4-byte CHandle"); };
 template <> struct FieldTrait<FieldId::m_hDamageFilter> { using ValueType = Handle; using Raw = Handle; static constexpr Hash32 kHash = 0x31E01230u; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; static_assert(kDumpSize == sizeof(CHandle), "Handle field wire size drifted from the 4-byte CHandle"); };
+template <> struct FieldTrait<FieldId::m_hDebuffTarget> { using ValueType = Handle; using Raw = Handle; static constexpr Hash32 kHash = 0x95BE7170u; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; static_assert(kDumpSize == sizeof(CHandle), "Handle field wire size drifted from the 4-byte CHandle"); };
 template <> struct FieldTrait<FieldId::m_hDecalMaterial> { using ValueType = uint64_t; using Raw = uint64_t; static constexpr Hash32 kHash = 0xD892BA39u; static constexpr uint32_t kDumpSize = 8; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
 template <> struct FieldTrait<FieldId::m_hDefaultController> { using ValueType = Handle; using Raw = Handle; static constexpr Hash32 kHash = 0xA623A4A8u; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; static_assert(kDumpSize == sizeof(CHandle), "Handle field wire size drifted from the 4-byte CHandle"); };
 template <> struct FieldTrait<FieldId::m_hDesiredMoveHeadingParameter> { using ValueType = uint16_t; using Raw = uint16_t; static constexpr Hash32 kHash = 0xC6298DFBu; static constexpr uint32_t kDumpSize = 2; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; };
@@ -22163,6 +22175,8 @@ template <> struct FieldTrait<FieldId::m_hPathMover> { using ValueType = Handle;
 template <> struct FieldTrait<FieldId::m_hPathMoverEntitySpawner> { using ValueType = Handle; using Raw = Handle; static constexpr Hash32 kHash = 0x0A8E3DF2u; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; static_assert(kDumpSize == sizeof(CHandle), "Handle field wire size drifted from the 4-byte CHandle"); };
 template <> struct FieldTrait<FieldId::m_hPawn> { using ValueType = Handle; using Raw = Handle; static constexpr Hash32 kHash = 0x7C628C1Du; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; static_assert(kDumpSize == sizeof(CHandle), "Handle field wire size drifted from the 4-byte CHandle"); };
 template <> struct FieldTrait<FieldId::m_hPedestal> { using ValueType = Handle; using Raw = Handle; static constexpr Hash32 kHash = 0xCB7D6419u; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; static_assert(kDumpSize == sizeof(CHandle), "Handle field wire size drifted from the 4-byte CHandle"); };
+template <> struct FieldTrait<FieldId::m_hPendingSnowball> { using ValueType = Handle; using Raw = Handle; static constexpr Hash32 kHash = 0xF11217E8u; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; static_assert(kDumpSize == sizeof(CHandle), "Handle field wire size drifted from the 4-byte CHandle"); };
+template <> struct FieldTrait<FieldId::m_hPendingSnowballTarget> { using ValueType = Handle; using Raw = Handle; static constexpr Hash32 kHash = 0xCFD3CC31u; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; static_assert(kDumpSize == sizeof(CHandle), "Handle field wire size drifted from the 4-byte CHandle"); };
 template <> struct FieldTrait<FieldId::m_hPhysicalBody> { using ValueType = Handle; using Raw = Handle; static constexpr Hash32 kHash = 0x4E121476u; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; static_assert(kDumpSize == sizeof(CHandle), "Handle field wire size drifted from the 4-byte CHandle"); };
 template <> struct FieldTrait<FieldId::m_hPhysicsAttacker> { using ValueType = Handle; using Raw = Handle; static constexpr Hash32 kHash = 0x7A5EB877u; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; static_assert(kDumpSize == sizeof(CHandle), "Handle field wire size drifted from the 4-byte CHandle"); };
 template <> struct FieldTrait<FieldId::m_hPhysicsBlocker> { using ValueType = Handle; using Raw = Handle; static constexpr Hash32 kHash = 0x3DD8AB5Eu; static constexpr uint32_t kDumpSize = 4; static constexpr bool kKnown = true; static constexpr bool kIsEnum = false; static_assert(kDumpSize == sizeof(CHandle), "Handle field wire size drifted from the 4-byte CHandle"); };
@@ -28659,6 +28673,7 @@ template <> struct FieldAliasTrait<FieldId::m_flNotifyForceLastTimeX> { static c
 template <> struct FieldAliasTrait<FieldId::m_flNotifyForceLastTimeY> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
 template <> struct FieldAliasTrait<FieldId::m_flNotifyForceLastTimeZ> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
 template <> struct FieldAliasTrait<FieldId::m_flObserverChaseDistanceCalcTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
+template <> struct FieldAliasTrait<FieldId::m_flPendingSnowballWindupEnd> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
 template <> struct FieldAliasTrait<FieldId::m_flPinStartTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
 template <> struct FieldAliasTrait<FieldId::m_flPlaceTime> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
 template <> struct FieldAliasTrait<FieldId::m_flPlannerStateExpiration> { static constexpr Hash32 kAliasHash = 0x1DBEBD4Du; static constexpr bool kIsScalarAlias = true; }; // GameTime_t
@@ -30682,6 +30697,7 @@ inline constexpr Hash32 m_vecStats = 0x46F36BCCu; // BLOB size 24
 inline constexpr Hash32 m_vecStompedHeroes = 0xFA66BD2Fu; // BLOB size 24
 inline constexpr Hash32 m_vecStompedHeroes_BuffCounted = 0xD757E709u; // BLOB size 24
 inline constexpr Hash32 m_vecSuccessfulBursts = 0xD90D16B4u; // BLOB size 24
+inline constexpr Hash32 m_vecSuccessfulRolls = 0x3F6F9CF5u; // BLOB size 24
 inline constexpr Hash32 m_vecSuffixes = 0x2F4CF8C8u; // BLOB size 24
 inline constexpr Hash32 m_vecSuggestedWardLocationEffects = 0xF2AE36CDu; // BLOB size 24
 inline constexpr Hash32 m_vecSummaries = 0xD0AD2A53u; // BLOB size 24

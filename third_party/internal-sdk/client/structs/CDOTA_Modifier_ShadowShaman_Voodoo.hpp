@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ShadowShaman_Voodoo (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Hexed
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SHADOWSHAMAN_VOODOO_HPP
 #define ISDK_CDOTA_MODIFIER_SHADOWSHAMAN_VOODOO_HPP
@@ -20,9 +20,9 @@ struct CDOTA_Modifier_ShadowShaman_Voodoo : CDOTA_Modifier_Hexed {
     FIELD(ally_chicken_movement_speed_bonus_pct, int32_t);  // int32 (4)
     FIELD(m_bIsAlly, int32_t);                              // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4075870, 116 total) ---
+    // --- Virtual functions (vtable RVA: 0x4078540, 116 total) ---
     VFUNC_RAW(113);                                         // sig: 48 8B 01 48 FF A0 80 03 00 00 CC CC CC C...
-    VFUNC(114, bool, IsActive);                             // source: member_infer
+    VFUNC_RAW(114);                                         // sig: 83 B9 04 1B 00 00 00 74 04 0F 57 C0 C3 6...
     VFUNC_RAW(115);                                         // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 81 E...
 };
 

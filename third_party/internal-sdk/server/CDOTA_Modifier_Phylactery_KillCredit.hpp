@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Phylactery_KillCredit (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PHYLACTERY_KILLCREDIT_HPP
 #define ISDK_CDOTA_MODIFIER_PHYLACTERY_KILLCREDIT_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Phylactery_KillCredit : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Phylactery_KillCredit");
 
 
-    // --- Virtual functions (vtable RVA: 0x3A72B08, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3A76290, 125 total) ---
 };
 
 } // namespace sdk

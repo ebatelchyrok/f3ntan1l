@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Disperser_Evasion_Buff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_DISPERSER_EVASION_BUFF_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_DISPERSER_EVASION_BUFF_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Item_Disperser_Evasion_Buff : CDOTA_Buff {
 
     FIELD(purge_bonus_miss_rate, int32_t);                  // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x39BC208, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x39BF968, 126 total) ---
 };
 
 } // namespace sdk

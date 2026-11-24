@@ -2,7 +2,7 @@
 // Class: C_BaseDoor (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseToggle
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_BASEDOOR_HPP
 #define ISDK_C_BASEDOOR_HPP
@@ -17,7 +17,7 @@ struct C_BaseDoor : C_BaseToggle {
 
     FIELD(m_bIsUsable, bool);                               // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4A45E80, 262 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A47B90, 262 total) ---
 };
 
 } // namespace sdk

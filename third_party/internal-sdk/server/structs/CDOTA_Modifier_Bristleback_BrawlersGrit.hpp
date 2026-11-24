@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Bristleback_BrawlersGrit (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BRISTLEBACK_BRAWLERSGRIT_HPP
 #define ISDK_CDOTA_MODIFIER_BRISTLEBACK_BRAWLERSGRIT_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Bristleback_BrawlersGrit : CDOTA_Buff {
 
     FIELD(max_stacks, int32_t);                             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3679430, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x367CCC0, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 6C 24 10 56 57 41 56 48 83 EC 60 4...
 };
 

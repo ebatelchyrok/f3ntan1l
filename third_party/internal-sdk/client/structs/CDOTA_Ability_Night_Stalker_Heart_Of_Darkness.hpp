@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Night_Stalker_Heart_Of_Darkness (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_NIGHT_STALKER_HEART_OF_DARKNESS_HPP
 #define ISDK_CDOTA_ABILITY_NIGHT_STALKER_HEART_OF_DARKNESS_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_Night_Stalker_Heart_Of_Darkness : C_DOTABaseAbility {
 
     FIELD(m_nNightModification, int32_t);                   // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4371A58, 368 total) ---
+    // --- Virtual functions (vtable RVA: 0x43742C8, 368 total) ---
     VFUNC_RAW(366);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(367);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };

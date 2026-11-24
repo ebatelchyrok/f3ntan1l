@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Kez_RaptorDance_Immune (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_KEZ_RAPTORDANCE_IMMUNE_HPP
 #define ISDK_CDOTA_MODIFIER_KEZ_RAPTORDANCE_IMMUNE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Kez_RaptorDance_Immune : CDOTA_Buff {
     FIELD(invuln_period, float);                            // float32 (4)
     FIELD(magic_resist, int32_t);                           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3783908, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3787518, 125 total) ---
 };
 
 } // namespace sdk

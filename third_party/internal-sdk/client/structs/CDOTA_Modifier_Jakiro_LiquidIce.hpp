@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Jakiro_LiquidIce (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_JAKIRO_LIQUIDICE_HPP
 #define ISDK_CDOTA_MODIFIER_JAKIRO_LIQUIDICE_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Jakiro_LiquidIce : CDOTA_Buff {
     FIELD(double_head, bool);                               // bool (1)
     FIELD(m_bForceProc, bool);                              // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x431F578, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43232E0, 111 total) ---
 };
 
 } // namespace sdk

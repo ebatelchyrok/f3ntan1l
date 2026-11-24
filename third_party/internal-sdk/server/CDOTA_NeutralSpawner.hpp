@@ -2,7 +2,7 @@
 // Class: CDOTA_NeutralSpawner (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_NEUTRALSPAWNER_HPP
 #define ISDK_CDOTA_NEUTRALSPAWNER_HPP
@@ -45,7 +45,7 @@ struct CDOTA_NeutralSpawner : CPointEntity {
     FIELD(m_PullType, int32_t);                             // int32 (4)
     FIELD(m_AggroType, int32_t);                            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x42B2CE8, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x42B5888, 236 total) ---
 };
 
 } // namespace sdk

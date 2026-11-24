@@ -2,7 +2,7 @@
 // Class: AI_DefaultNPC_DebugSnapshotData_t (runtime-resolved offsets)
 // Module: server.dll
 // Parent: DebugSnapshotBaseStructuredData_t
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_AI_DEFAULTNPC_DEBUGSNAPSHOTDATA_T_HPP
 #define ISDK_AI_DEFAULTNPC_DEBUGSNAPSHOTDATA_T_HPP
@@ -23,7 +23,7 @@ struct AI_DefaultNPC_DebugSnapshotData_t : DebugSnapshotBaseStructuredData_t {
     FIELD_BLOB(path_query, 40);                             // AI_DefaultNPC_DebugSnapshotData_t::PathQuery_t (40)
     FIELD_BLOB(path_queries_speculative, 24);               // CUtlVector< AI_DefaultNPC_DebugSnapshotData_t::PathQuery_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x302AE80, 5 total) ---
+    // --- Virtual functions (vtable RVA: 0x302DE80, 5 total) ---
 };
 
 } // namespace sdk

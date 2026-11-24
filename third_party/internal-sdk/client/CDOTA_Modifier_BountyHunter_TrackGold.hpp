@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_BountyHunter_TrackGold (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BOUNTYHUNTER_TRACKGOLD_HPP
 #define ISDK_CDOTA_MODIFIER_BOUNTYHUNTER_TRACKGOLD_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_BountyHunter_TrackGold : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_BountyHunter_TrackGold");
 
 
-    // --- Virtual functions (vtable RVA: 0x423AB50, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x423DE70, 111 total) ---
 };
 
 } // namespace sdk

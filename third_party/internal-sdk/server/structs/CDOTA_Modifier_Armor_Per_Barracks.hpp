@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Armor_Per_Barracks (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ARMOR_PER_BARRACKS_HPP
 #define ISDK_CDOTA_MODIFIER_ARMOR_PER_BARRACKS_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Armor_Per_Barracks : CDOTA_Buff {
     FIELD(m_nTotalBarracks, int32_t);                       // int32 (4)
     FIELD(m_bGameplayStarted, bool);                        // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3C92590, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3C963A8, 125 total) ---
 };
 
 } // namespace sdk

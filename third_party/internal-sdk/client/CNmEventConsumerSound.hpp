@@ -2,7 +2,7 @@
 // Class: CNmEventConsumerSound (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmEventConsumer
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMEVENTCONSUMERSOUND_HPP
 #define ISDK_CNMEVENTCONSUMERSOUND_HPP
@@ -16,7 +16,7 @@ struct CNmEventConsumerSound : CNmEventConsumer {
     SCHEMA_CLASS("client.dll", "CNmEventConsumerSound");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DEB5B8, 13 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DED5C8, 13 total) ---
 };
 
 } // namespace sdk

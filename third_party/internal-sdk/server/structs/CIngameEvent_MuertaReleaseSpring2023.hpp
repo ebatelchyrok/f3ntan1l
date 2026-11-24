@@ -2,7 +2,7 @@
 // Class: CIngameEvent_MuertaReleaseSpring2023 (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CIngameEvent_Base
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CINGAMEEVENT_MUERTARELEASESPRING2023_HPP
 #define ISDK_CINGAMEEVENT_MUERTARELEASESPRING2023_HPP
@@ -21,7 +21,7 @@ struct CIngameEvent_MuertaReleaseSpring2023 : CIngameEvent_Base {
     FIELD_ARRAY(m_vecMiniGameKills, uint8_t, 10);           // uint8[10] (10)
     FIELD_BLOB(m_activeGravestones, 24);                    // CUtlVector< ParticleIndex_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x3D50A98, 254 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D53668, 254 total) ---
 };
 
 } // namespace sdk

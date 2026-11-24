@@ -2,7 +2,7 @@
 // Class: EventGrantDefinition_PeriodicAction_t (runtime-resolved offsets)
 // Module: server.dll
 // Parent: EventGrantDefinition_t
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_EVENTGRANTDEFINITION_PERIODICACTION_T_HPP
 #define ISDK_EVENTGRANTDEFINITION_PERIODICACTION_T_HPP
@@ -21,7 +21,7 @@ struct EventGrantDefinition_PeriodicAction_t : EventGrantDefinition_t {
     FIELD_BLOB(m_unPeriodicResourceID, 4);                  // PeriodicResourceID_t (4)
     FIELD(m_bUsePeriodAsActionRangeOffset, bool);           // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3DDAFA0, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DDDBA0, 6 total) ---
 };
 
 } // namespace sdk

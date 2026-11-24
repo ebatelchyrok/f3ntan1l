@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Mutation_NoHealthBars_Aura (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MUTATION_NOHEALTHBARS_AURA_HPP
 #define ISDK_CDOTA_MODIFIER_MUTATION_NOHEALTHBARS_AURA_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Mutation_NoHealthBars_Aura : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Mutation_NoHealthBars_Aura");
 
 
-    // --- Virtual functions (vtable RVA: 0x3D02C38, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D058A0, 125 total) ---
 };
 
 } // namespace sdk

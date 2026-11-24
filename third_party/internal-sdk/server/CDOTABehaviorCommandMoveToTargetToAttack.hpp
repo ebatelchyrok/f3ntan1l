@@ -2,7 +2,7 @@
 // Class: CDOTABehaviorCommandMoveToTargetToAttack (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABehaviorCommandListener
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTABEHAVIORCOMMANDMOVETOTARGETTOATTACK_HPP
 #define ISDK_CDOTABEHAVIORCOMMANDMOVETOTARGETTOATTACK_HPP
@@ -27,10 +27,10 @@ struct CDOTABehaviorCommandMoveToTargetToAttack {
     FIELD(m_flTargetAngle, float);                          // float32 (4)
     FIELD(m_vMoveToOrderPosition, Vec3);                    // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x426E118, 130 total) ---
+    // --- Virtual functions (vtable RVA: 0x4270D68, 130 total) ---
     VFUNC_RAW(125);                                         // sig: 33 C0 C7 42 18 01 00 00 00 89 41 70 89 0...
     VFUNC_RAW(126);                                         // sig: 48 89 5C 24 08 48 89 6C 24 10 48 89 7C 2...
-    VFUNC_RAW(129);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B 41 3... reads: 0x30
+    VFUNC_RAW(129);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B 41 3...
 };
 
 } // namespace sdk

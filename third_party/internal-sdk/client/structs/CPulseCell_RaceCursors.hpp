@@ -2,7 +2,7 @@
 // Class: CPulseCell_RaceCursors (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CPulseCell_BaseYieldingInflow
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_RACECURSORS_HPP
 #define ISDK_CPULSECELL_RACECURSORS_HPP
@@ -18,7 +18,7 @@ struct CPulseCell_RaceCursors : CPulseCell_BaseYieldingInflow {
     FIELD_BLOB(m_Outflows, 24);                             // CUtlVector< CPulse_OutflowConnection > (24)
     FIELD_BLOB(m_OnFinished, 72);                           // CPulse_ResumePoint (72)
 
-    // --- Virtual functions (vtable RVA: 0x5223D18, 23 total) ---
+    // --- Virtual functions (vtable RVA: 0x5224D18, 23 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: E9 ? ? ? ? CC CC CC CC CC CC CC CC CC CC...
     VFUNC_RAW(2);                                           // sig: 4C 8D 05 ? ? ? ? E9 ? ? ? ? CC CC CC CC ...

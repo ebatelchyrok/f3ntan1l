@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Bloodstone (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_BLOODSTONE_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_BLOODSTONE_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Item_Bloodstone : CDOTA_Buff_Item {
     FIELD(spell_lifesteal_while_active, float);             // float32 (4)
     FIELD(aura_radius, float);                              // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3987038, 131 total) ---
+    // --- Virtual functions (vtable RVA: 0x398A798, 131 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CNmOrientationWarpEvent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmEvent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMORIENTATIONWARPEVENT_HPP
 #define ISDK_CNMORIENTATIONWARPEVENT_HPP
@@ -15,7 +15,7 @@ struct CNmOrientationWarpEvent {
     SCHEMA_CLASS("client.dll", "CNmOrientationWarpEvent");
 
 
-    // --- Virtual functions (vtable RVA: 0x50E99F8, 9 total) ---
+    // --- Virtual functions (vtable RVA: 0x50EB6E8, 9 total) ---
 };
 
 } // namespace sdk

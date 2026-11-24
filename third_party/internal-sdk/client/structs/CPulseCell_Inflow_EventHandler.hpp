@@ -2,7 +2,7 @@
 // Class: CPulseCell_Inflow_EventHandler (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CPulseCell_Inflow_BaseEntrypoint
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_INFLOW_EVENTHANDLER_HPP
 #define ISDK_CPULSECELL_INFLOW_EVENTHANDLER_HPP
@@ -17,7 +17,7 @@ struct CPulseCell_Inflow_EventHandler : CPulseCell_Inflow_BaseEntrypoint {
 
     FIELD_BLOB(m_EventName, 16);                            // PulseSymbol_t (16)
 
-    // --- Virtual functions (vtable RVA: 0x521DD90, 11 total) ---
+    // --- Virtual functions (vtable RVA: 0x521ED90, 11 total) ---
 };
 
 } // namespace sdk

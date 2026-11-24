@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lion_Voodoo (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Hexed
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LION_VOODOO_HPP
 #define ISDK_CDOTA_MODIFIER_LION_VOODOO_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Lion_Voodoo : CDOTA_Modifier_Hexed {
 
     FIELD(movespeed, int32_t);                              // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3304398, 130 total) ---
+    // --- Virtual functions (vtable RVA: 0x330B1E0, 130 total) ---
 };
 
 } // namespace sdk

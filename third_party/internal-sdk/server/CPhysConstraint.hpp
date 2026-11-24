@@ -2,7 +2,7 @@
 // Class: CPhysConstraint (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CLogicalEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPHYSCONSTRAINT_HPP
 #define ISDK_CPHYSCONSTRAINT_HPP
@@ -31,7 +31,7 @@ struct CPhysConstraint : CLogicalEntity {
     FIELD(m_bTreatEntity1AsInfiniteMass, bool);             // bool (1)
     FIELD_BLOB(m_OnBreak, 24);                              // CEntityIOOutput (24)
 
-    // --- Virtual functions (vtable RVA: 0x3E58468, 239 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E5B038, 239 total) ---
 };
 
 } // namespace sdk

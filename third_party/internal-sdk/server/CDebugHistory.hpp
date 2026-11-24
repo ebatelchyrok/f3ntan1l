@@ -2,7 +2,7 @@
 // Class: CDebugHistory (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDEBUGHISTORY_HPP
 #define ISDK_CDEBUGHISTORY_HPP
@@ -17,7 +17,7 @@ struct CDebugHistory : CBaseEntity {
 
     FIELD(m_nNpcEvents, int32_t);                           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3E1C370, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E1EF40, 236 total) ---
 };
 
 } // namespace sdk

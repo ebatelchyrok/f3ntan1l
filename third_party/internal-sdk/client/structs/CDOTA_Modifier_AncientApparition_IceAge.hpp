@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AncientApparition_IceAge (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ANCIENTAPPARITION_ICEAGE_HPP
 #define ISDK_CDOTA_MODIFIER_ANCIENTAPPARITION_ICEAGE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_AncientApparition_IceAge : CDOTA_Buff {
 
     FIELD(damage, float);                                   // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FA71A8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FAA1D0, 111 total) ---
 };
 
 } // namespace sdk

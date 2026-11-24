@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Faceless_Void_Innate_Time_Walk_Backtrack_Duration (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_FACELESS_VOID_INNATE_TIME_WALK_BACKTRACK_DURATION_HPP
 #define ISDK_C_DOTA_ABILITY_FACELESS_VOID_INNATE_TIME_WALK_BACKTRACK_DURATION_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Faceless_Void_Innate_Time_Walk_Backtrack_Duration : C_DOTA
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Faceless_Void_Innate_Time_Walk_Backtrack_Duration");
 
 
-    // --- Virtual functions (vtable RVA: 0x413F1C8, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4141E38, 366 total) ---
 };
 
 } // namespace sdk

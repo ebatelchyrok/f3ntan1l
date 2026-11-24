@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ScriptedMotionController (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SCRIPTEDMOTIONCONTROLLER_HPP
 #define ISDK_CDOTA_MODIFIER_SCRIPTEDMOTIONCONTROLLER_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_ScriptedMotionController : CDOTA_Buff {
     FIELD_BLOB(m_hOnDestroyFunction, 8);                    // HSCRIPT (8)
     FIELD_BLOB(m_parameterTable, 16);                       // CVariantBase< CVariantDefaultAllocator > (16)
 
-    // --- Virtual functions (vtable RVA: 0x3CB08E0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3CB3AD0, 125 total) ---
 };
 
 } // namespace sdk

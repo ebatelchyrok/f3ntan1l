@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lina_FierySoul (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LINA_FIERYSOUL_HPP
 #define ISDK_CDOTA_MODIFIER_LINA_FIERYSOUL_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Lina_FierySoul : CDOTA_Buff {
     FIELD(m_flFierySoulDieTime, float);                     // GameTime_t (4)
     FIELD(m_flLastFierySoulFullStackTime, float);           // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x31ACFE8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x31B2340, 125 total) ---
 };
 
 } // namespace sdk

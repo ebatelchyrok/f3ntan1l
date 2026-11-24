@@ -2,7 +2,7 @@
 // Class: CDOTA_Item_Silver_Edge (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Item
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ITEM_SILVER_EDGE_HPP
 #define ISDK_CDOTA_ITEM_SILVER_EDGE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Item_Silver_Edge : C_DOTA_Item {
     SCHEMA_CLASS("client.dll", "CDOTA_Item_Silver_Edge");
 
 
-    // --- Virtual functions (vtable RVA: 0x4766278, 407 total) ---
+    // --- Virtual functions (vtable RVA: 0x4768B58, 407 total) ---
 };
 
 } // namespace sdk

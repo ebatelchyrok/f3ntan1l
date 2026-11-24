@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Viper_ViperStrike (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_VIPER_VIPERSTRIKE_HPP
 #define ISDK_C_DOTA_ABILITY_VIPER_VIPERSTRIKE_HPP
@@ -17,7 +17,7 @@ struct C_DOTA_Ability_Viper_ViperStrike : C_DOTABaseAbility {
 
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x41C71A0, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x41C9DF0, 367 total) ---
 };
 
 } // namespace sdk

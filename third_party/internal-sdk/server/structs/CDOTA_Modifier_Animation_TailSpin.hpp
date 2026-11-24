@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Animation_TailSpin (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ANIMATION_TAILSPIN_HPP
 #define ISDK_CDOTA_MODIFIER_ANIMATION_TAILSPIN_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Animation_TailSpin : CDOTA_Buff {
     FIELD(m_flPlaybackRate, float);                         // float32 (4)
     FIELD_BLOB(m_vHitEntities, 24);                         // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x33D15A8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33D6B98, 125 total) ---
 };
 
 } // namespace sdk

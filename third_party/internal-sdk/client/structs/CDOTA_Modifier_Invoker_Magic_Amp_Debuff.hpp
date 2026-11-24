@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Invoker_Magic_Amp_Debuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_INVOKER_MAGIC_AMP_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_INVOKER_MAGIC_AMP_DEBUFF_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Invoker_Magic_Amp_Debuff : CDOTA_Buff {
 
     FIELD(magic_amp, float);                                // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4204190, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x42078D0, 111 total) ---
 };
 
 } // namespace sdk

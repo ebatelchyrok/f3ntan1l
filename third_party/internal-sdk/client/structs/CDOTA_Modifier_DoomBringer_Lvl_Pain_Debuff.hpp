@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DoomBringer_Lvl_Pain_Debuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DOOMBRINGER_LVL_PAIN_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_DOOMBRINGER_LVL_PAIN_DEBUFF_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_DoomBringer_Lvl_Pain_Debuff : CDOTA_Buff {
     FIELD(bonus_at_level_pct, float);                       // float32 (4)
     FIELD(level_multiplier, int32_t);                       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x422BCA8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x422F030, 111 total) ---
 };
 
 } // namespace sdk

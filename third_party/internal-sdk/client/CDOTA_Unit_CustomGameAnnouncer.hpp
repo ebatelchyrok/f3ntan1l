@@ -2,7 +2,7 @@
 // Class: CDOTA_Unit_CustomGameAnnouncer (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_BaseNPC
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_UNIT_CUSTOMGAMEANNOUNCER_HPP
 #define ISDK_CDOTA_UNIT_CUSTOMGAMEANNOUNCER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Unit_CustomGameAnnouncer : C_DOTA_BaseNPC {
     SCHEMA_CLASS("client.dll", "CDOTA_Unit_CustomGameAnnouncer");
 
 
-    // --- Virtual functions (vtable RVA: 0x4115968, 512 total) ---
+    // --- Virtual functions (vtable RVA: 0x41185D8, 512 total) ---
 };
 
 } // namespace sdk

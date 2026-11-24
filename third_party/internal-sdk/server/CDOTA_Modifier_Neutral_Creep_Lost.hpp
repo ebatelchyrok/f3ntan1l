@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Neutral_Creep_Lost (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NEUTRAL_CREEP_LOST_HPP
 #define ISDK_CDOTA_MODIFIER_NEUTRAL_CREEP_LOST_HPP
@@ -15,9 +15,10 @@ namespace sdk {
 struct CDOTA_Modifier_Neutral_Creep_Lost : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Neutral_Creep_Lost");
 
+    FIELD(m_bActive, bool);                                 // bool (1)
     FIELD_BLOB(m_iFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3D71658, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D74358, 125 total) ---
 };
 
 } // namespace sdk

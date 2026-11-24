@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DragonKnight_DragonBlood (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DRAGONKNIGHT_DRAGONBLOOD_HPP
 #define ISDK_CDOTA_MODIFIER_DRAGONKNIGHT_DRAGONBLOOD_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_DragonKnight_DragonBlood : CDOTA_Buff {
     FIELD(armor, float);                                    // float32 (4)
     FIELD(regen_and_armor_multiplier_during_dragon_form, float);// float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3479F68, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34800C8, 125 total) ---
 };
 
 } // namespace sdk

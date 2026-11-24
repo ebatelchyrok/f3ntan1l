@@ -2,7 +2,7 @@
 // Class: CEnvDeferredLight (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CModelPointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CENVDEFERREDLIGHT_HPP
 #define ISDK_CENVDEFERREDLIGHT_HPP
@@ -27,7 +27,7 @@ struct CEnvDeferredLight : CModelPointEntity {
     FIELD(m_nFlags, uint32_t);                              // uint32 (4)
     FIELD_ARRAY(m_ProjectedTextureName, char, 512);         // char[512] (512)
 
-    // --- Virtual functions (vtable RVA: 0x424FF18, 281 total) ---
+    // --- Virtual functions (vtable RVA: 0x4252AC8, 281 total) ---
 };
 
 } // namespace sdk

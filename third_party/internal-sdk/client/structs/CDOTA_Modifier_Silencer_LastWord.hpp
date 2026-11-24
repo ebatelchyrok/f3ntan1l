@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Silencer_LastWord (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SILENCER_LASTWORD_HPP
 #define ISDK_CDOTA_MODIFIER_SILENCER_LASTWORD_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Silencer_LastWord : CDOTA_Buff {
     FIELD(int_multiplier, float);                           // float32 (4)
     FIELD(radius, float);                                   // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4307040, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43082E0, 111 total) ---
 };
 
 } // namespace sdk

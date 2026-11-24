@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ArcWarden_SparkWraith_Thinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ARCWARDEN_SPARKWRAITH_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_ARCWARDEN_SPARKWRAITH_THINKER_HPP
@@ -23,11 +23,12 @@ struct CDOTA_Modifier_ArcWarden_SparkWraith_Thinker : CDOTA_Buff {
     FIELD(m_flSparkDamage, float);                          // float32 (4)
     FIELD(m_nViewerID, int32_t);                            // int32 (4)
     FIELD(m_nViewerTeam, int32_t);                          // int32 (4)
+    FIELD(m_bActive, bool);                                 // bool (1)
     FIELD(maximum_targets, int32_t);                        // int32 (4)
     FIELD(second_wraith_damage_pct, float);                 // float32 (4)
     FIELD(second_wraith_speed_pct, float);                  // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43E9288, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43EBB78, 111 total) ---
 };
 
 } // namespace sdk

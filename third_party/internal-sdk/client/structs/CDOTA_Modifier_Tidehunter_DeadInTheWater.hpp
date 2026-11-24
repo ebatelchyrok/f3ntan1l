@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Tidehunter_DeadInTheWater (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TIDEHUNTER_DEADINTHEWATER_HPP
 #define ISDK_CDOTA_MODIFIER_TIDEHUNTER_DEADINTHEWATER_HPP
@@ -21,9 +21,9 @@ struct CDOTA_Modifier_Tidehunter_DeadInTheWater : CDOTA_Buff {
     FIELD(m_hAnchor, CHandle);                              // CHandle< C_BaseEntity > (4)
     FIELD(m_bDragging, bool);                               // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4047068, 113 total) ---
-    VFUNC_RAW(111);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 80 B9 04 1... reads: 0x1B04
-    VFUNC_RAW(112);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 80 B9 04 1... reads: 0x1B04
+    // --- Virtual functions (vtable RVA: 0x4049D38, 113 total) ---
+    VFUNC_RAW(111);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 80 B9 04 1...
+    VFUNC_RAW(112);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 80 B9 04 1...
 };
 
 } // namespace sdk

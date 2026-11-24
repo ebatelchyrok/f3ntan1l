@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Juggernaut_Trinity (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_JUGGERNAUT_TRINITY_HPP
 #define ISDK_CDOTA_ABILITY_JUGGERNAUT_TRINITY_HPP
@@ -27,7 +27,7 @@ struct CDOTA_Ability_Juggernaut_Trinity : CDOTABaseAbility {
     FIELD(jump_attack_radius, int32_t);                     // int32 (4)
     FIELD(attack_count, int32_t);                           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x321CFD8, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3220CE8, 424 total) ---
 };
 
 } // namespace sdk

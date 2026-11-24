@@ -2,7 +2,7 @@
 // Class: EventGrantDefinition_CavernItem_t (runtime-resolved offsets)
 // Module: client.dll
 // Parent: EventGrantDefinition_t
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_EVENTGRANTDEFINITION_CAVERNITEM_T_HPP
 #define ISDK_EVENTGRANTDEFINITION_CAVERNITEM_T_HPP
@@ -21,7 +21,7 @@ struct EventGrantDefinition_CavernItem_t : EventGrantDefinition_t {
     FIELD(m_unItemType, uint8_t);                           // uint8 (1)
     FIELD(m_unQuantity, uint8_t);                           // uint8 (1)
 
-    // --- Virtual functions (vtable RVA: 0x4B71E70, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B73B70, 6 total) ---
 };
 
 } // namespace sdk

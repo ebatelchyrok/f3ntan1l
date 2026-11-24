@@ -2,7 +2,7 @@
 // Class: EventGrantDefinition_MysteryItem_t (runtime-resolved offsets)
 // Module: client.dll
 // Parent: EventGrantDefinition_t
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_EVENTGRANTDEFINITION_MYSTERYITEM_T_HPP
 #define ISDK_EVENTGRANTDEFINITION_MYSTERYITEM_T_HPP
@@ -16,7 +16,7 @@ struct EventGrantDefinition_MysteryItem_t : EventGrantDefinition_t {
     SCHEMA_CLASS("client.dll", "EventGrantDefinition_MysteryItem_t");
 
 
-    // --- Virtual functions (vtable RVA: 0x4B71EE0, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B73BE0, 6 total) ---
 };
 
 } // namespace sdk

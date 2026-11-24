@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Aghsfort_Reward_MagicResistAura_Bonus (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_REWARD_MAGICRESISTAURA_BONUS_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_REWARD_MAGICRESISTAURA_BONUS_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Aghsfort_Reward_MagicResistAura_Bonus : CDOTA_Buff {
 
     FIELD(bonus_magical_armor, int32_t);                    // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4ACF880, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4AD2200, 111 total) ---
 };
 
 } // namespace sdk

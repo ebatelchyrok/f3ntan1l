@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Life_Stealer_Empty3 (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_LIFE_STEALER_EMPTY3_HPP
 #define ISDK_CDOTA_ABILITY_LIFE_STEALER_EMPTY3_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Life_Stealer_Empty3 : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_Life_Stealer_Empty3");
 
 
-    // --- Virtual functions (vtable RVA: 0x4347D10, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x434A580, 366 total) ---
 };
 
 } // namespace sdk

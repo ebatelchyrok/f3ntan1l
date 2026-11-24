@@ -2,7 +2,7 @@
 // Class: C_DOTAPortraitWorldCallbackHandler (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTAPORTRAITWORLDCALLBACKHANDLER_HPP
 #define ISDK_C_DOTAPORTRAITWORLDCALLBACKHANDLER_HPP
@@ -16,7 +16,7 @@ struct C_DOTAPortraitWorldCallbackHandler : C_BaseEntity {
     SCHEMA_CLASS("client.dll", "C_DOTAPortraitWorldCallbackHandler");
 
 
-    // --- Virtual functions (vtable RVA: 0x4FA68A8, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FA8588, 229 total) ---
 };
 
 } // namespace sdk

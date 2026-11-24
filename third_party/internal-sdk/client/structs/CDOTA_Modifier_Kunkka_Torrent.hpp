@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Kunkka_Torrent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_KUNKKA_TORRENT_HPP
 #define ISDK_CDOTA_MODIFIER_KUNKKA_TORRENT_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Kunkka_Torrent : CDOTA_Buff {
     FIELD(percent_instant, float);                          // float32 (4)
     FIELD(flDamagePerTick, float);                          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FB9EE0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FBCEF0, 111 total) ---
 };
 
 } // namespace sdk

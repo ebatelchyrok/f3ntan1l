@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Grimstroke_SpiritWalk (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_GRIMSTROKE_SPIRITWALK_HPP
 #define ISDK_CDOTA_ABILITY_GRIMSTROKE_SPIRITWALK_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Ability_Grimstroke_SpiritWalk : C_DOTABaseAbility {
     FIELD(m_hTarget, CHandle);                              // CHandle< C_BaseEntity > (4)
     FIELD(can_end_early, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x44577F0, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x445A0B0, 366 total) ---
 };
 
 } // namespace sdk

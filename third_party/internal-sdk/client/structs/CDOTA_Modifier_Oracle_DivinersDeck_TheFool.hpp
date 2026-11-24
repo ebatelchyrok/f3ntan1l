@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Oracle_DivinersDeck_TheFool (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ORACLE_DIVINERSDECK_THEFOOL_HPP
 #define ISDK_CDOTA_MODIFIER_ORACLE_DIVINERSDECK_THEFOOL_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Oracle_DivinersDeck_TheFool : CDOTA_Buff {
 
     FIELD(gold_bonus_pct, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4495320, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4498340, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: C_ParticleSystem (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseModelEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_PARTICLESYSTEM_HPP
 #define ISDK_C_PARTICLESYSTEM_HPP
@@ -17,6 +17,7 @@ struct C_ParticleSystem : C_BaseModelEntity {
     SCHEMA_CLASS("client.dll", "C_ParticleSystem");
 
     FIELD_ARRAY(m_szSnapshotFileName, char, 512);           // char[512] (512)
+    FIELD(m_bActive, bool);                                 // bool (1)
     FIELD(m_bFrozen, bool);                                 // bool (1)
     FIELD(m_flFreezeTransitionDuration, float);             // float32 (4)
     FIELD(m_nStopType, int32_t);                            // int32 (4)
@@ -42,7 +43,7 @@ struct C_ParticleSystem : C_BaseModelEntity {
     FIELD(m_bOldActive, bool);                              // bool (1)
     FIELD(m_bOldFrozen, bool);                              // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4A30B70, 263 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A32880, 263 total) ---
 };
 
 } // namespace sdk

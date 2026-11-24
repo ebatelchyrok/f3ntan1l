@@ -2,7 +2,7 @@
 // Class: SndBeatEventKeyedMidiNotes_t (runtime-resolved offsets)
 // Module: soundsystem.dll
 // Parent: SndBeatEventKeys_t
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_SNDBEATEVENTKEYEDMIDINOTES_T_HPP
 #define ISDK_SNDBEATEVENTKEYEDMIDINOTES_T_HPP
@@ -20,6 +20,9 @@ struct SndBeatEventKeyedMidiNotes_t : SndBeatEventKeys_t {
     FIELD(m_nVelocity, uint8_t);                            // uint8 (1)
 
     // --- Virtual functions (vtable RVA: 0x4AD708, 4 total) ---
+    VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
+    VFUNC_RAW(1);                                           // sig: 48 89 5C 24 08 57 48 83 EC 30 48 83 BA 4...
+    VFUNC_RAW(2);                                           // sig: E9 ? ? ? ? CC CC CC CC CC CC CC CC CC CC...
 };
 
 } // namespace sdk

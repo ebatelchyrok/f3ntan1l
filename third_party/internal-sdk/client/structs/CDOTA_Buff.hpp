@@ -2,7 +2,7 @@
 // Class: CDOTA_Buff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CMemZeroOnNew
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_BUFF_HPP
 #define ISDK_CDOTA_BUFF_HPP
@@ -55,7 +55,7 @@ struct CDOTA_Buff {
     FIELD_BLOB(m_hAuraUnits, 24);                           // CUtlVector< CHandle< CBaseEntity > > (24)
     FIELD_BLOB(m_hScriptScope, 8);                          // HSCRIPT (8)
 
-    // --- Virtual functions (vtable RVA: 0x4924C70, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4926930, 111 total) ---
 };
 
 } // namespace sdk

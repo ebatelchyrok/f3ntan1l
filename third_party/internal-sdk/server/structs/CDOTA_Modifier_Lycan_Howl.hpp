@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lycan_Howl (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LYCAN_HOWL_HPP
 #define ISDK_CDOTA_MODIFIER_LYCAN_HOWL_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Lycan_Howl : CDOTA_Buff {
     FIELD(armor, int32_t);                                  // int32 (4)
     FIELD_BLOB(m_nOverheadParticleIndex, 4);                // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x35B2090, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x35B44A8, 125 total) ---
 };
 
 } // namespace sdk

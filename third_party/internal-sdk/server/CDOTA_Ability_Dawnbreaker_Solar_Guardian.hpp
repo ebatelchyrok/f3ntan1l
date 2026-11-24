@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Dawnbreaker_Solar_Guardian (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_DAWNBREAKER_SOLAR_GUARDIAN_HPP
 #define ISDK_CDOTA_ABILITY_DAWNBREAKER_SOLAR_GUARDIAN_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Ability_Dawnbreaker_Solar_Guardian : CDOTABaseAbility {
     FIELD(m_bJumping, bool);                                // bool (1)
     FIELD(m_hTeleportTarget, CHandle);                      // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x36F0DF8, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x36F4738, 424 total) ---
 };
 
 } // namespace sdk

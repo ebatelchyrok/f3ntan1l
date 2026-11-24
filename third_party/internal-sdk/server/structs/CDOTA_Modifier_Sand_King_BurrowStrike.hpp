@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Sand_King_BurrowStrike (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SAND_KING_BURROWSTRIKE_HPP
 #define ISDK_CDOTA_MODIFIER_SAND_KING_BURROWSTRIKE_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Sand_King_BurrowStrike : CDOTA_Buff {
     FIELD(m_bTeleported, bool);                             // bool (1)
     FIELD(m_bPreviouslyBurrowed, bool);                     // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x327D510, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3281560, 125 total) ---
 };
 
 } // namespace sdk

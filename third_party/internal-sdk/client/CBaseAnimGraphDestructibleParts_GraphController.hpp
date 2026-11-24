@@ -2,7 +2,7 @@
 // Class: CBaseAnimGraphDestructibleParts_GraphController (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CAnimGraphControllerBase
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBASEANIMGRAPHDESTRUCTIBLEPARTS_GRAPHCONTROLLER_HPP
 #define ISDK_CBASEANIMGRAPHDESTRUCTIBLEPARTS_GRAPHCONTROLLER_HPP
@@ -16,7 +16,7 @@ struct CBaseAnimGraphDestructibleParts_GraphController : CAnimGraphControllerBas
     SCHEMA_CLASS("client.dll", "CBaseAnimGraphDestructibleParts_GraphController");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DE58A0, 21 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DE78B0, 21 total) ---
 };
 
 } // namespace sdk

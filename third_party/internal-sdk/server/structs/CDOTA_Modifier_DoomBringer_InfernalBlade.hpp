@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DoomBringer_InfernalBlade (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DOOMBRINGER_INFERNALBLADE_HPP
 #define ISDK_CDOTA_MODIFIER_DOOMBRINGER_INFERNALBLADE_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_DoomBringer_InfernalBlade : CDOTA_Buff {
     FIELD(burn_duration, float);                            // float32 (4)
     FIELD(ministun_duration, float);                        // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x34C1E68, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34C76B0, 125 total) ---
 };
 
 } // namespace sdk

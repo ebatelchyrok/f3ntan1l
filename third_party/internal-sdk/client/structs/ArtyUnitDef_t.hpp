@@ -2,7 +2,7 @@
 // Class: ArtyUnitDef_t (runtime-resolved offsets)
 // Module: client.dll
 // Parent: ArtyGameObjectDef_t
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_ARTYUNITDEF_T_HPP
 #define ISDK_ARTYUNITDEF_T_HPP
@@ -19,13 +19,13 @@ struct ArtyUnitDef_t : ArtyGameObjectDef_t {
     FIELD(m_flMaxMana, float);                              // float32 (4)
     FIELD(m_flMovementSpeed, float);                        // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4E5D080, 7 total) ---
+    // --- Virtual functions (vtable RVA: 0x4E5ED20, 7 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: E9 ? ? ? ? CC CC CC CC CC CC CC CC CC CC...
     VFUNC_RAW(2);                                           // sig: 4C 8D 05 ? ? ? ? ? D4 35 00 00 CC CC CC ...
-    VFUNC_RAW(4);                                           // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 83 E... reads: 0x98, 0xA0
+    VFUNC_RAW(4);                                           // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 83 E...
     VFUNC_RAW(5);                                           // sig: 48 89 5C 24 08 48 89 6C 24 10 48 89 74 2...
-    VFUNC_RAW(6);                                           // sig: 48 89 5C 24 10 48 89 6C 24 18 48 89 74 2... reads: 0x18
+    VFUNC_RAW(6);                                           // sig: 48 89 5C 24 10 48 89 6C 24 18 48 89 74 2...
 };
 
 } // namespace sdk

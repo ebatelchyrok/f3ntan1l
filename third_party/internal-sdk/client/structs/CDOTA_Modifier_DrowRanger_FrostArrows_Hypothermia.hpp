@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DrowRanger_FrostArrows_Hypothermia (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DROWRANGER_FROSTARROWS_HYPOTHERMIA_HPP
 #define ISDK_CDOTA_MODIFIER_DROWRANGER_FROSTARROWS_HYPOTHERMIA_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_DrowRanger_FrostArrows_Hypothermia : CDOTA_Buff {
     FIELD(shard_burst_radius, float);                       // float32 (4)
     FIELD_BLOB(m_nFXStackIndex, 4);                         // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FB9760, 113 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FBC770, 113 total) ---
     VFUNC_RAW(111);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B 01 4...
     VFUNC_RAW(112);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
 };

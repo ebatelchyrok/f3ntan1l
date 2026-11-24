@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Enchantress_NaturesAttendants (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ENCHANTRESS_NATURESATTENDANTS_HPP
 #define ISDK_CDOTA_MODIFIER_ENCHANTRESS_NATURESATTENDANTS_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Enchantress_NaturesAttendants : CDOTA_Buff {
     FIELD_BLOB(m_nWispFXIndex, 4);                          // ParticleIndex_t (4)
     FIELD(m_bAutoWisps, bool);                              // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x420ED28, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4211D40, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Axe_BatleHunger_Self_Movespeed (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AXE_BATLEHUNGER_SELF_MOVESPEED_HPP
 #define ISDK_CDOTA_MODIFIER_AXE_BATLEHUNGER_SELF_MOVESPEED_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Axe_BatleHunger_Self_Movespeed : CDOTA_Buff {
 
     FIELD(speed_bonus, int32_t);                            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FA3950, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FA6968, 111 total) ---
 };
 
 } // namespace sdk

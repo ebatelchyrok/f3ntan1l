@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Riki_TricksOfTheTrade (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_RIKI_TRICKSOFTHETRADE_HPP
 #define ISDK_CDOTA_MODIFIER_RIKI_TRICKSOFTHETRADE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Riki_TricksOfTheTrade : CDOTA_Buff {
     FIELD(cd_per_kill, float);                              // float32 (4)
     FIELD(speed_per_attack, float);                         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x330E3B8, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3315200, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 6C 24 10 48 89 74 24 18 57 41 56 4...
 };
 

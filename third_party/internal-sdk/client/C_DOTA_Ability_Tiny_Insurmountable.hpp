@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Tiny_Insurmountable (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_TINY_INSURMOUNTABLE_HPP
 #define ISDK_C_DOTA_ABILITY_TINY_INSURMOUNTABLE_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Tiny_Insurmountable : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Tiny_Insurmountable");
 
 
-    // --- Virtual functions (vtable RVA: 0x40BE470, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x40C10F0, 366 total) ---
 };
 
 } // namespace sdk

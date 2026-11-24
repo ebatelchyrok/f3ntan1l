@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Largo_Song_Speed_Burst_SlowRes (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LARGO_SONG_SPEED_BURST_SLOWRES_HPP
 #define ISDK_CDOTA_MODIFIER_LARGO_SONG_SPEED_BURST_SLOWRES_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Largo_Song_Speed_Burst_SlowRes : CDOTA_Buff {
     FIELD(slow_resistance, float);                          // float32 (4)
     FIELD(num_stacks, int32_t);                             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x448F688, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x44926A8, 111 total) ---
 };
 
 } // namespace sdk

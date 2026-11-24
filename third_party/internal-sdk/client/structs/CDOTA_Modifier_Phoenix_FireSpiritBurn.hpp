@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Phoenix_FireSpiritBurn (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PHOENIX_FIRESPIRITBURN_HPP
 #define ISDK_CDOTA_MODIFIER_PHOENIX_FIRESPIRITBURN_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Phoenix_FireSpiritBurn : CDOTA_Buff {
     FIELD(damage_per_second, int32_t);                      // int32 (4)
     FIELD(blind_per_second, float);                         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x44BD1B8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x44C01D8, 111 total) ---
 };
 
 } // namespace sdk

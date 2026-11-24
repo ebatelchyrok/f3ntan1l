@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Earthshaker_Echoslam_Heating_Up (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_EARTHSHAKER_ECHOSLAM_HEATING_UP_HPP
 #define ISDK_CDOTA_MODIFIER_EARTHSHAKER_ECHOSLAM_HEATING_UP_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Earthshaker_Echoslam_Heating_Up : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Earthshaker_Echoslam_Heating_Up");
 
 
-    // --- Virtual functions (vtable RVA: 0x3189178, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x318CCE8, 125 total) ---
 };
 
 } // namespace sdk

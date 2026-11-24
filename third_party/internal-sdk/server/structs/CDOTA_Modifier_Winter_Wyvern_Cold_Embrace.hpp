@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Winter_Wyvern_Cold_Embrace (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WINTER_WYVERN_COLD_EMBRACE_HPP
 #define ISDK_CDOTA_MODIFIER_WINTER_WYVERN_COLD_EMBRACE_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Winter_Wyvern_Cold_Embrace : CDOTA_Buff {
     FIELD(damage_buff_pct, float);                          // float32 (4)
     FIELD(damage_buff_duration, float);                     // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3870780, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3874380, 125 total) ---
 };
 
 } // namespace sdk

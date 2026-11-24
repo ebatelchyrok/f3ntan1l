@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Shadow_Demon_Shadow_Servant (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SHADOW_DEMON_SHADOW_SERVANT_HPP
 #define ISDK_CDOTA_ABILITY_SHADOW_DEMON_SHADOW_SERVANT_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Shadow_Demon_Shadow_Servant : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_Shadow_Demon_Shadow_Servant");
 
 
-    // --- Virtual functions (vtable RVA: 0x43922F8, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4394B68, 366 total) ---
 };
 
 } // namespace sdk

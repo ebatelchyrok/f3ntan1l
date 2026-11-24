@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Spectre_Arcana (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SPECTRE_ARCANA_HPP
 #define ISDK_CDOTA_MODIFIER_SPECTRE_ARCANA_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Spectre_Arcana : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Spectre_Arcana");
 
 
-    // --- Virtual functions (vtable RVA: 0x3645F60, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x36497F0, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 40 55 57 41 54 41 56 48 83 EC 48 4C 8B 0...
 };
 

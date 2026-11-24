@@ -2,7 +2,7 @@
 // Class: CLogicCompare (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CLogicalEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CLOGICCOMPARE_HPP
 #define ISDK_CLOGICCOMPARE_HPP
@@ -22,7 +22,7 @@ struct CLogicCompare : CLogicalEntity {
     FIELD_BLOB(m_OnNotEqualTo, 32);                         // CEntityOutputTemplate< float32 > (32)
     FIELD_BLOB(m_OnGreaterThan, 32);                        // CEntityOutputTemplate< float32 > (32)
 
-    // --- Virtual functions (vtable RVA: 0x3E4B470, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E4E040, 236 total) ---
 };
 
 } // namespace sdk

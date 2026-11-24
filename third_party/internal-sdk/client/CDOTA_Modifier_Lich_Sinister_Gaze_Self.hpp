@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lich_Sinister_Gaze_Self (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LICH_SINISTER_GAZE_SELF_HPP
 #define ISDK_CDOTA_MODIFIER_LICH_SINISTER_GAZE_SELF_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Lich_Sinister_Gaze_Self : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Lich_Sinister_Gaze_Self");
 
 
-    // --- Virtual functions (vtable RVA: 0x3FBE400, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FC1410, 111 total) ---
 };
 
 } // namespace sdk

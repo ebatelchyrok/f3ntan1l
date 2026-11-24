@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_VoidSpirit_AstralStep_ChargeCounter (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_LegacyChargeCounter
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VOIDSPIRIT_ASTRALSTEP_CHARGECOUNTER_HPP
 #define ISDK_CDOTA_MODIFIER_VOIDSPIRIT_ASTRALSTEP_CHARGECOUNTER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_VoidSpirit_AstralStep_ChargeCounter : CDOTA_Modifier_Legac
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_VoidSpirit_AstralStep_ChargeCounter");
 
 
-    // --- Virtual functions (vtable RVA: 0x459F8E0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x45A21C0, 111 total) ---
 };
 
 } // namespace sdk

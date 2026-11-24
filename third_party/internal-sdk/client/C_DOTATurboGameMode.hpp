@@ -2,7 +2,7 @@
 // Class: C_DOTATurboGameMode (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseGameMode
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTATURBOGAMEMODE_HPP
 #define ISDK_C_DOTATURBOGAMEMODE_HPP
@@ -16,7 +16,7 @@ struct C_DOTATurboGameMode : C_DOTABaseGameMode {
     SCHEMA_CLASS("client.dll", "C_DOTATurboGameMode");
 
 
-    // --- Virtual functions (vtable RVA: 0x4979560, 287 total) ---
+    // --- Virtual functions (vtable RVA: 0x497B258, 287 total) ---
 };
 
 } // namespace sdk

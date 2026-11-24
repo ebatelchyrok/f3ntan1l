@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Life_Stealer_Rage (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LIFE_STEALER_RAGE_HPP
 #define ISDK_CDOTA_MODIFIER_LIFE_STEALER_RAGE_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Life_Stealer_Rage : CDOTA_Buff {
     FIELD(debuff_immunity, int32_t);                        // int32 (4)
     FIELD(movespeed_bonus, int32_t);                        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43151E8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43197A0, 111 total) ---
 };
 
 } // namespace sdk

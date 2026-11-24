@@ -2,7 +2,7 @@
 // Class: C_PointCamera (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_POINTCAMERA_HPP
 #define ISDK_C_POINTCAMERA_HPP
@@ -23,6 +23,7 @@ struct C_PointCamera : C_BaseEntity {
     FIELD(m_flFogStart, float);                             // float32 (4)
     FIELD(m_flFogEnd, float);                               // float32 (4)
     FIELD(m_flFogMaxDensity, float);                        // float32 (4)
+    FIELD(m_bActive, bool);                                 // bool (1)
     FIELD(m_bUseScreenAspectRatio, bool);                   // bool (1)
     FIELD(m_flAspectRatio, float);                          // float32 (4)
     FIELD(m_bNoSky, bool);                                  // bool (1)
@@ -43,7 +44,7 @@ struct C_PointCamera : C_BaseEntity {
     FIELD(m_bIsOn, bool);                                   // bool (1)
     FIELD_PTR(m_pNext, void*);                              // C_PointCamera* (8)
 
-    // --- Virtual functions (vtable RVA: 0x3DA57B0, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DA77B0, 229 total) ---
 };
 
 } // namespace sdk

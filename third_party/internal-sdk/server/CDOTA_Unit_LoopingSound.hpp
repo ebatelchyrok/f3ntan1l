@@ -2,7 +2,7 @@
 // Class: CDOTA_Unit_LoopingSound (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_BaseNPC_Additive
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_UNIT_LOOPINGSOUND_HPP
 #define ISDK_CDOTA_UNIT_LOOPINGSOUND_HPP
@@ -18,17 +18,17 @@ struct CDOTA_Unit_LoopingSound : CDOTA_BaseNPC_Additive {
     FIELD_ARRAY(m_pszNetworkedSoundLoop, char, 256);        // char[256] (256)
     FIELD(m_nLoopingSoundParity, int32_t);                  // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x343D120, 494 total) ---
+    // --- Virtual functions (vtable RVA: 0x3441070, 494 total) ---
     VFUNC_RAW(484);                                         // sig: 4C 89 4C 24 20 48 89 54 24 10 48 89 4C 2...
     VFUNC_RAW(485);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(486);                                         // sig: 40 55 53 57 41 54 41 55 48 8B EC 48 83 E...
-    VFUNC_RAW(487);                                         // sig: 48 89 54 24 10 48 89 4C 24 08 53 56 57 4... reads: 0x3DC
+    VFUNC_RAW(487);                                         // sig: 48 89 54 24 10 48 89 4C 24 08 53 56 57 4...
     VFUNC_RAW(488);                                         // sig: C7 02 FF FF FF FF 48 8B C2 C3 CC CC CC C...
-    VFUNC_RAW(489);                                         // sig: 40 53 48 83 EC 20 8B 91 DC 03 00 00 48 8... reads: 0x3DC
-    VFUNC_RAW(490);                                         // sig: 0F B6 81 FC 17 00 00 C3 CC CC CC CC CC C... reads: 0x17FC
-    VFUNC_RAW(491);                                         // sig: 40 53 48 83 EC 20 48 8B 01 48 8B D9 FF 9... reads: 0xF68
-    VFUNC_RAW(492);                                         // sig: 0F B6 81 5D 19 00 00 C3 CC CC CC CC CC C... reads: 0x195D
-    VFUNC_RAW(493);                                         // sig: 8B 81 60 19 00 00 89 02 48 8B C2 C3 CC C... reads: 0x1960
+    VFUNC_RAW(489);                                         // sig: 40 53 48 83 EC 20 8B 91 DC 03 00 00 48 8...
+    VFUNC_RAW(490);                                         // sig: 0F B6 81 FC 17 00 00 C3 CC CC CC CC CC C...
+    VFUNC_RAW(491);                                         // sig: 40 53 48 83 EC 20 48 8B 01 48 8B D9 FF 9...
+    VFUNC_RAW(492);                                         // sig: 0F B6 81 5D 19 00 00 C3 CC CC CC CC CC C...
+    VFUNC_RAW(493);                                         // sig: 8B 81 60 19 00 00 89 02 48 8B C2 C3 CC C...
 };
 
 } // namespace sdk

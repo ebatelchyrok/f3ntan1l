@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Tusk_Drinking_Buddies_Pull (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TUSK_DRINKING_BUDDIES_PULL_HPP
 #define ISDK_CDOTA_MODIFIER_TUSK_DRINKING_BUDDIES_PULL_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Tusk_Drinking_Buddies_Pull : CDOTA_Buff {
 
     FIELD(m_flDistance, float);                             // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4582728, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4585008, 111 total) ---
 };
 
 } // namespace sdk

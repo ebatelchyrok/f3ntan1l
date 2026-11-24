@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Dazzle_Bad_Juju_Manacost (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DAZZLE_BAD_JUJU_MANACOST_HPP
 #define ISDK_CDOTA_MODIFIER_DAZZLE_BAD_JUJU_MANACOST_HPP
@@ -18,8 +18,8 @@ struct CDOTA_Modifier_Dazzle_Bad_Juju_Manacost : CDOTA_Buff {
     FIELD(mana_cost_increase_duration, float);              // float32 (4)
     FIELD_BLOB(m_vecExpirationTimes, 24);                   // CUtlVector< GameTime_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x3479A18, 126 total) ---
-    VFUNC(125, int32_t, GetBonus_movement_speed);           // source: member_infer
+    // --- Virtual functions (vtable RVA: 0x347F750, 126 total) ---
+    VFUNC_RAW(125);                                         // sig: 48 89 5C 24 20 57 48 83 EC 30 48 8B 19 4...
 };
 
 } // namespace sdk

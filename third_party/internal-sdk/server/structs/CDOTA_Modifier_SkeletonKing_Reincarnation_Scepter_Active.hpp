@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_SkeletonKing_Reincarnation_Scepter_Active (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SKELETONKING_REINCARNATION_SCEPTER_ACTIVE_HPP
 #define ISDK_CDOTA_MODIFIER_SKELETONKING_REINCARNATION_SCEPTER_ACTIVE_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_SkeletonKing_Reincarnation_Scepter_Active : CDOTA_Buff {
     FIELD(m_bPassive, bool);                                // bool (1)
     FIELD(m_bKillAtEnd, bool);                              // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x327C110, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3280160, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 33 C0 C7 02 01 00 00 00 48 89 42 08 48 8...
 };
 

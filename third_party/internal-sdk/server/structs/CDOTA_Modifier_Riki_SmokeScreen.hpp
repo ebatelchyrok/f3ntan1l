@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Riki_SmokeScreen (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_RIKI_SMOKESCREEN_HPP
 #define ISDK_CDOTA_MODIFIER_RIKI_SMOKESCREEN_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Riki_SmokeScreen : CDOTA_Buff {
     FIELD(block_targeting, int32_t);                        // int32 (4)
     FIELD(armor_reduction, int32_t);                        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3334EB0, 127 total) ---
+    // --- Virtual functions (vtable RVA: 0x333C108, 127 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 74 24 10 57 48 83 EC 20 48 8B FA 4...
     VFUNC_RAW(126);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
 };

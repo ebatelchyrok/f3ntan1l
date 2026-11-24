@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Warlock_Golem_Flaming_Fists (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_WARLOCK_GOLEM_FLAMING_FISTS_HPP
 #define ISDK_CDOTA_ABILITY_WARLOCK_GOLEM_FLAMING_FISTS_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Warlock_Golem_Flaming_Fists : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Warlock_Golem_Flaming_Fists");
 
 
-    // --- Virtual functions (vtable RVA: 0x342D368, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x34312B8, 424 total) ---
 };
 
 } // namespace sdk

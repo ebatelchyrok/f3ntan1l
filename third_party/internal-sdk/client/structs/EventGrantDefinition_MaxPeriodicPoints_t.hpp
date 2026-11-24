@@ -2,7 +2,7 @@
 // Class: EventGrantDefinition_MaxPeriodicPoints_t (runtime-resolved offsets)
 // Module: client.dll
 // Parent: EventGrantDefinition_t
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_EVENTGRANTDEFINITION_MAXPERIODICPOINTS_T_HPP
 #define ISDK_EVENTGRANTDEFINITION_MAXPERIODICPOINTS_T_HPP
@@ -20,7 +20,7 @@ struct EventGrantDefinition_MaxPeriodicPoints_t : EventGrantDefinition_t {
     FIELD(m_strPeriodicPointsName, void*);                  // CUtlString (8)
     FIELD(m_strImage, void*);                               // CUtlString (8)
 
-    // --- Virtual functions (vtable RVA: 0x4A0D438, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A0F148, 6 total) ---
 };
 
 } // namespace sdk

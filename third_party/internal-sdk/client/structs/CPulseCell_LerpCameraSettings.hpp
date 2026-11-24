@@ -2,7 +2,7 @@
 // Class: CPulseCell_LerpCameraSettings (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CPulseCell_BaseLerp
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_LERPCAMERASETTINGS_HPP
 #define ISDK_CPULSECELL_LERPCAMERASETTINGS_HPP
@@ -19,7 +19,7 @@ struct CPulseCell_LerpCameraSettings : CPulseCell_BaseLerp {
     FIELD_BLOB(m_Start, 16);                                // PointCameraSettings_t (16)
     FIELD_BLOB(m_End, 16);                                  // PointCameraSettings_t (16)
 
-    // --- Virtual functions (vtable RVA: 0x3DA68D0, 26 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DA88D0, 26 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Item_Recipe_Sorcerers_Staff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ITEM_RECIPE_SORCERERS_STAFF_HPP
 #define ISDK_CDOTA_ITEM_RECIPE_SORCERERS_STAFF_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Item_Recipe_Sorcerers_Staff : CDOTA_Item {
     SCHEMA_CLASS("server.dll", "CDOTA_Item_Recipe_Sorcerers_Staff");
 
 
-    // --- Virtual functions (vtable RVA: 0x3C55540, 484 total) ---
+    // --- Virtual functions (vtable RVA: 0x3C58CD0, 484 total) ---
 };
 
 } // namespace sdk

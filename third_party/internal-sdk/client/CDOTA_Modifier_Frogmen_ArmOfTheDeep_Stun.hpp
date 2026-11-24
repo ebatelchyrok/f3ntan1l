@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Frogmen_ArmOfTheDeep_Stun (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_FROGMEN_ARMOFTHEDEEP_STUN_HPP
 #define ISDK_CDOTA_MODIFIER_FROGMEN_ARMOFTHEDEEP_STUN_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Frogmen_ArmOfTheDeep_Stun : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Frogmen_ArmOfTheDeep_Stun");
 
 
-    // --- Virtual functions (vtable RVA: 0x49BDCD8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x49BFD78, 111 total) ---
 };
 
 } // namespace sdk

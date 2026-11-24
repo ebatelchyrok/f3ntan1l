@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_ForceStaff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_FORCESTAFF_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_FORCESTAFF_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Item_ForceStaff : CDOTA_Buff_Item {
     FIELD(bonus_health, int32_t);                           // int32 (4)
     FIELD(bonus_intellect, int32_t);                        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x46BEB18, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x46C13F8, 112 total) ---
 };
 
 } // namespace sdk

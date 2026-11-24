@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Elder_Titan_NaturalOrder_Spirit (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_ELDER_TITAN_NATURALORDER_SPIRIT_HPP
 #define ISDK_CDOTA_ABILITY_ELDER_TITAN_NATURALORDER_SPIRIT_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Elder_Titan_NaturalOrder_Spirit : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Elder_Titan_NaturalOrder_Spirit");
 
 
-    // --- Virtual functions (vtable RVA: 0x3711708, 425 total) ---
+    // --- Virtual functions (vtable RVA: 0x3715048, 425 total) ---
 };
 
 } // namespace sdk

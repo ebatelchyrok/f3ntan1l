@@ -2,7 +2,7 @@
 // Class: C_DOTA_Item_Aghanims_Shard (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ITEM_AGHANIMS_SHARD_HPP
 #define ISDK_C_DOTA_ITEM_AGHANIMS_SHARD_HPP
@@ -17,7 +17,7 @@ struct C_DOTA_Item_Aghanims_Shard : C_DOTA_Item {
 
     FIELD(m_bHasMultipleOptions, bool);                     // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x47B7288, 408 total) ---
+    // --- Virtual functions (vtable RVA: 0x47B9B98, 408 total) ---
     VFUNC_RAW(407);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

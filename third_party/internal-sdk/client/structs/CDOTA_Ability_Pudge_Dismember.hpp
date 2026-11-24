@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Pudge_Dismember (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_PUDGE_DISMEMBER_HPP
 #define ISDK_CDOTA_ABILITY_PUDGE_DISMEMBER_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Ability_Pudge_Dismember : C_DOTABaseAbility {
     FIELD(m_hVictim, CHandle);                              // CHandle< C_BaseEntity > (4)
     FIELD(shard_cast_range, int32_t);                       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4086A40, 370 total) ---
+    // --- Virtual functions (vtable RVA: 0x40896C0, 370 total) ---
     VFUNC_RAW(368);                                         // sig: 48 89 5C 24 08 F3 0F 11 54 24 18 57 48 8...
     VFUNC_RAW(369);                                         // sig: 48 8B 01 48 FF A0 F8 08 00 00 CC CC CC C...
 };

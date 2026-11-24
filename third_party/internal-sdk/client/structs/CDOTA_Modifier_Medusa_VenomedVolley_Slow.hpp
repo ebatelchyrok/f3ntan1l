@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Medusa_VenomedVolley_Slow (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MEDUSA_VENOMEDVOLLEY_SLOW_HPP
 #define ISDK_CDOTA_MODIFIER_MEDUSA_VENOMEDVOLLEY_SLOW_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Medusa_VenomedVolley_Slow : CDOTA_Buff {
     FIELD(move_slow, float);                                // float32 (4)
     FIELD(attack_slow, float);                              // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x44B91B0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x44BC1D0, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Pugna_Oblivion_Savant (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PUGNA_OBLIVION_SAVANT_HPP
 #define ISDK_CDOTA_MODIFIER_PUGNA_OBLIVION_SAVANT_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Pugna_Oblivion_Savant : CDOTA_Buff {
     FIELD_BLOB(m_vecRecastAbilities, 24);                   // CUtlVector< CHandle< CDOTABaseAbility > > (24)
     FIELD_BLOB(m_vecRecastCooldownEnds, 24);                // CUtlVector< GameTime_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x3322908, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3329758, 125 total) ---
 };
 
 } // namespace sdk

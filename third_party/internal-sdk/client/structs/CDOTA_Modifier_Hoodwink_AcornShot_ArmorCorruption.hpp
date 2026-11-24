@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Hoodwink_AcornShot_ArmorCorruption (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_HOODWINK_ACORNSHOT_ARMORCORRUPTION_HPP
 #define ISDK_CDOTA_MODIFIER_HOODWINK_ACORNSHOT_ARMORCORRUPTION_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Hoodwink_AcornShot_ArmorCorruption : CDOTA_Buff {
 
     FIELD(value, float);                                    // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43DD728, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43E0048, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CMatchTrackedStatsEntity (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CBaseTrackedStatsEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CMATCHTRACKEDSTATSENTITY_HPP
 #define ISDK_CMATCHTRACKEDSTATSENTITY_HPP
@@ -16,7 +16,7 @@ struct CMatchTrackedStatsEntity : CBaseTrackedStatsEntity {
     SCHEMA_CLASS("client.dll", "CMatchTrackedStatsEntity");
 
 
-    // --- Virtual functions (vtable RVA: 0x4E0FA48, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x4E11738, 229 total) ---
 };
 
 } // namespace sdk

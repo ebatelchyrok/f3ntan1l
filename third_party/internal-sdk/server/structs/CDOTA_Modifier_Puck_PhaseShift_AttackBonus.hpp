@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Puck_PhaseShift_AttackBonus (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PUCK_PHASESHIFT_ATTACKBONUS_HPP
 #define ISDK_CDOTA_MODIFIER_PUCK_PHASESHIFT_ATTACKBONUS_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Puck_PhaseShift_AttackBonus : CDOTA_Buff {
 
     FIELD(shard_bonus_damage, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x32842D0, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3288320, 126 total) ---
 };
 
 } // namespace sdk

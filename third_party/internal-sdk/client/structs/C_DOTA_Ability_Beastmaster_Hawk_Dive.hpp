@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Beastmaster_Hawk_Dive (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_BEASTMASTER_HAWK_DIVE_HPP
 #define ISDK_C_DOTA_ABILITY_BEASTMASTER_HAWK_DIVE_HPP
@@ -18,7 +18,7 @@ struct C_DOTA_Ability_Beastmaster_Hawk_Dive : C_DOTABaseAbility {
 
     FIELD(m_hSummonRaptorAbility, CHandle);                 // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x4121F68, 368 total) ---
+    // --- Virtual functions (vtable RVA: 0x4124BD8, 368 total) ---
 };
 
 } // namespace sdk

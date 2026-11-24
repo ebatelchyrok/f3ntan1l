@@ -2,7 +2,7 @@
 // Class: CDOTA_WhackAMoleGameEffectsEntity (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseModelEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_WHACKAMOLEGAMEEFFECTSENTITY_HPP
 #define ISDK_CDOTA_WHACKAMOLEGAMEEFFECTSENTITY_HPP
@@ -16,7 +16,7 @@ struct CDOTA_WhackAMoleGameEffectsEntity : C_BaseModelEntity {
     SCHEMA_CLASS("client.dll", "CDOTA_WhackAMoleGameEffectsEntity");
 
 
-    // --- Virtual functions (vtable RVA: 0x4F9DF28, 262 total) ---
+    // --- Virtual functions (vtable RVA: 0x4F9FC08, 262 total) ---
 };
 
 } // namespace sdk

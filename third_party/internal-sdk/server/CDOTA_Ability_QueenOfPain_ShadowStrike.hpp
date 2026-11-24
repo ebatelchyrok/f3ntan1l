@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_QueenOfPain_ShadowStrike (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_QUEENOFPAIN_SHADOWSTRIKE_HPP
 #define ISDK_CDOTA_ABILITY_QUEENOFPAIN_SHADOWSTRIKE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Ability_QueenOfPain_ShadowStrike : CDOTABaseAbility {
 
     FIELD(projectile_speed, Vec3);                          // Vector (12)
 
-    // --- Virtual functions (vtable RVA: 0x33A38F8, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x33A78A8, 424 total) ---
 };
 
 } // namespace sdk

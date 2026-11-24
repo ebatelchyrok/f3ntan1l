@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_LoneDruid_SavageRoar_Bear (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_LONEDRUID_SAVAGEROAR_BEAR_HPP
 #define ISDK_CDOTA_ABILITY_LONEDRUID_SAVAGEROAR_BEAR_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_LoneDruid_SavageRoar_Bear : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_LoneDruid_SavageRoar_Bear");
 
 
-    // --- Virtual functions (vtable RVA: 0x35FA288, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x35FDBE8, 424 total) ---
 };
 
 } // namespace sdk

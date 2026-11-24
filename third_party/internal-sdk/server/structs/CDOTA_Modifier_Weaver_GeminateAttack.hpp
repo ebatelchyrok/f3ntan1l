@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Weaver_GeminateAttack (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WEAVER_GEMINATEATTACK_HPP
 #define ISDK_CDOTA_MODIFIER_WEAVER_GEMINATEATTACK_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Weaver_GeminateAttack : CDOTA_Buff {
     FIELD(m_hTarget, CHandle);                              // CHandle< CBaseEntity > (4)
     FIELD(m_iAttacksRemaining, int32_t);                    // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3596B38, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x359A6C0, 125 total) ---
 };
 
 } // namespace sdk

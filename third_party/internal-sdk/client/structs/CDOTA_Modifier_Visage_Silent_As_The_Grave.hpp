@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Visage_Silent_As_The_Grave (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Invisible
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VISAGE_SILENT_AS_THE_GRAVE_HPP
 #define ISDK_CDOTA_MODIFIER_VISAGE_SILENT_AS_THE_GRAVE_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Visage_Silent_As_The_Grave : CDOTA_Modifier_Invisible {
     FIELD(bonus_duration, float);                           // float32 (4)
     FIELD(m_bHasMadeAttack, bool);                          // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x454D920, 116 total) ---
+    // --- Virtual functions (vtable RVA: 0x45501F0, 116 total) ---
 };
 
 } // namespace sdk

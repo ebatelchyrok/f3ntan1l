@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Venomancer_PoisonSting (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_VENOMANCER_POISONSTING_HPP
 #define ISDK_CDOTA_ABILITY_VENOMANCER_POISONSTING_HPP
@@ -17,9 +17,9 @@ struct CDOTA_Ability_Venomancer_PoisonSting : C_DOTABaseAbility {
 
     FIELD(radius, int32_t);                                 // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x41BF5C0, 369 total) ---
+    // --- Virtual functions (vtable RVA: 0x41C2210, 369 total) ---
     VFUNC_RAW(366);                                         // sig: 48 8B C4 48 89 58 08 F3 0F 11 50 18 57 4...
-    VFUNC_RAW(367);                                         // sig: 48 83 EC 48 F3 0F 10 05 BC 66 CB 02 48 8...
+    VFUNC_RAW(367);                                         // sig: 48 83 EC 48 F3 0F 10 05 BC 6B CB 02 48 8...
     VFUNC_RAW(368);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

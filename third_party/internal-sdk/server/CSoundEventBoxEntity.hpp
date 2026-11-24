@@ -2,7 +2,7 @@
 // Class: CSoundEventBoxEntity (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CSoundEventMultiPointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSOUNDEVENTBOXENTITY_HPP
 #define ISDK_CSOUNDEVENTBOXENTITY_HPP
@@ -18,7 +18,7 @@ struct CSoundEventBoxEntity : CSoundEventMultiPointEntity {
     FIELD_ARRAY(m_iszBoxEntities, void*, 16);               // CUtlSymbolLarge[16] (128)
     FIELD_BLOB(m_vecBoxHelpersNetworked, 24);               // CNetworkUtlVectorBase< SoundeventBoxHelperNetworked_t > (96)
 
-    // --- Virtual functions (vtable RVA: 0x2FF7BA0, 240 total) ---
+    // --- Virtual functions (vtable RVA: 0x2FFABA0, 240 total) ---
 };
 
 } // namespace sdk

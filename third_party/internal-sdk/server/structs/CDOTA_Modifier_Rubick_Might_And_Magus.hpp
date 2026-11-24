@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Rubick_Might_And_Magus (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_RUBICK_MIGHT_AND_MAGUS_HPP
 #define ISDK_CDOTA_MODIFIER_RUBICK_MIGHT_AND_MAGUS_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Rubick_Might_And_Magus : CDOTA_Buff {
     FIELD(aoe_bonus_duration, float);                       // float32 (4)
     FIELD_BLOB(m_vecAoEExpireTimes, 24);                    // CUtlVector< GameTime_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x384C368, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x384FAD0, 125 total) ---
 };
 
 } // namespace sdk

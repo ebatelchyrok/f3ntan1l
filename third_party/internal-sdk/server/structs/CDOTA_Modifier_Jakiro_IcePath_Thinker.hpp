@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Jakiro_IcePath_Thinker (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_JAKIRO_ICEPATH_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_JAKIRO_ICEPATH_THINKER_HPP
@@ -29,7 +29,7 @@ struct CDOTA_Modifier_Jakiro_IcePath_Thinker : CDOTA_Buff {
     FIELD_BLOB(m_nPathEffectIndexa, 4);                     // ParticleIndex_t (4)
     FIELD_BLOB(m_nPathEffectIndexb, 4);                     // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x35B7E48, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x35BB5B8, 125 total) ---
 };
 
 } // namespace sdk

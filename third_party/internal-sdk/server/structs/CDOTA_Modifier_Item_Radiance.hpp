@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Radiance (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_RADIANCE_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_RADIANCE_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Item_Radiance : CDOTA_Buff_Item {
     FIELD(upgrade_day_vision, int32_t);                     // int32 (4)
     FIELD(m_bLastToggleState, bool);                        // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3A6F710, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3A72E98, 126 total) ---
     VFUNC_RAW(125);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

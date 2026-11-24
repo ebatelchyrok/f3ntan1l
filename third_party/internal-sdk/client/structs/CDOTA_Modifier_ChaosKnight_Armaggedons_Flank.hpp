@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ChaosKnight_Armaggedons_Flank (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CHAOSKNIGHT_ARMAGGEDONS_FLANK_HPP
 #define ISDK_CDOTA_MODIFIER_CHAOSKNIGHT_ARMAGGEDONS_FLANK_HPP
@@ -31,7 +31,7 @@ struct CDOTA_Modifier_ChaosKnight_Armaggedons_Flank : CDOTA_Buff {
     FIELD(m_NextAttackTime, float);                         // GameTime_t (4)
     FIELD_BLOB(m_hHitEntities, 24);                         // CUtlVector< CHandle< C_BaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x43D41A8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43D6AD8, 111 total) ---
 };
 
 } // namespace sdk

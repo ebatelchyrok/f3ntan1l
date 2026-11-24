@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DoomBringer_Doom_Aura_Enemy (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DOOMBRINGER_DOOM_AURA_ENEMY_HPP
 #define ISDK_CDOTA_MODIFIER_DOOMBRINGER_DOOM_AURA_ENEMY_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_DoomBringer_Doom_Aura_Enemy : CDOTA_Buff {
     FIELD(scepter_aura_radius, float);                      // float32 (4)
     FIELD(damage, int32_t);                                 // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4221360, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x42246F0, 111 total) ---
 };
 
 } // namespace sdk

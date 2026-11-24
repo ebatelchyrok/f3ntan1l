@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_MonkeyKing_Strike_Stun (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Stunned
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MONKEYKING_STRIKE_STUN_HPP
 #define ISDK_CDOTA_MODIFIER_MONKEYKING_STRIKE_STUN_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_MonkeyKing_Strike_Stun : CDOTA_Modifier_Stunned {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_MonkeyKing_Strike_Stun");
 
 
-    // --- Virtual functions (vtable RVA: 0x3780790, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3784950, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Miniboss_Minion_Deflecting_Shield_Buff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MINIBOSS_MINION_DEFLECTING_SHIELD_BUFF_HPP
 #define ISDK_CDOTA_MODIFIER_MINIBOSS_MINION_DEFLECTING_SHIELD_BUFF_HPP
@@ -27,7 +27,7 @@ struct CDOTA_Modifier_Miniboss_Minion_Deflecting_Shield_Buff : CDOTA_Buff {
     FIELD(m_timeLastTick, float);                           // GameTime_t (4)
     FIELD(m_timeLastDamage, float);                         // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x418A088, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x418D3D0, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: C_DOTA_Tiny_ScepterTree (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTAWearableItem
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_TINY_SCEPTERTREE_HPP
 #define ISDK_C_DOTA_TINY_SCEPTERTREE_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Tiny_ScepterTree : C_DOTAWearableItem {
     SCHEMA_CLASS("client.dll", "C_DOTA_Tiny_ScepterTree");
 
 
-    // --- Virtual functions (vtable RVA: 0x40B6998, 304 total) ---
+    // --- Virtual functions (vtable RVA: 0x40B9618, 304 total) ---
 };
 
 } // namespace sdk

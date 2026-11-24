@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Abyssal_Underling_Warrior_ManaBurn (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_ABYSSAL_UNDERLING_WARRIOR_MANABURN_HPP
 #define ISDK_CDOTA_ABILITY_ABYSSAL_UNDERLING_WARRIOR_MANABURN_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Abyssal_Underling_Warrior_ManaBurn : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_Abyssal_Underling_Warrior_ManaBurn");
 
 
-    // --- Virtual functions (vtable RVA: 0x4406A68, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x44092E8, 366 total) ---
 };
 
 } // namespace sdk

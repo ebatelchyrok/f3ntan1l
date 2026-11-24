@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Invoker_InvokedBase (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_INVOKER_INVOKEDBASE_HPP
 #define ISDK_CDOTA_ABILITY_INVOKER_INVOKEDBASE_HPP

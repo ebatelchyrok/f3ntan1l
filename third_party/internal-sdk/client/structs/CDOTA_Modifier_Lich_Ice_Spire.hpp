@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lich_Ice_Spire (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LICH_ICE_SPIRE_HPP
 #define ISDK_CDOTA_MODIFIER_LICH_ICE_SPIRE_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Lich_Ice_Spire : CDOTA_Buff {
     FIELD_BLOB(m_Timer, 24);                                // CountdownTimer (24)
     FIELD(has_aura, bool);                                  // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3F973D8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F9A3F8, 111 total) ---
 };
 
 } // namespace sdk

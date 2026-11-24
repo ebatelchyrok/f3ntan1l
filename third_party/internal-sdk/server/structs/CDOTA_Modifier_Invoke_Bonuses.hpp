@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Invoke_Bonuses (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_INVOKE_BONUSES_HPP
 #define ISDK_CDOTA_MODIFIER_INVOKE_BONUSES_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Invoke_Bonuses : CDOTA_Buff {
     FIELD(spell_amp, float);                                // float32 (4)
     FIELD(spell_lifesteal, float);                          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x346EEE8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34748E8, 125 total) ---
 };
 
 } // namespace sdk

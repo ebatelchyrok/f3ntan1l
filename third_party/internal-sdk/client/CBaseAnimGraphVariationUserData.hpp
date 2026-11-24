@@ -2,7 +2,7 @@
 // Class: CBaseAnimGraphVariationUserData (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmGraphVariationUserData
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBASEANIMGRAPHVARIATIONUSERDATA_HPP
 #define ISDK_CBASEANIMGRAPHVARIATIONUSERDATA_HPP
@@ -16,7 +16,7 @@ struct CBaseAnimGraphVariationUserData : CNmGraphVariationUserData {
     SCHEMA_CLASS("client.dll", "CBaseAnimGraphVariationUserData");
 
 
-    // --- Virtual functions (vtable RVA: 0x4A10AE0, 9 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A127C0, 9 total) ---
 };
 
 } // namespace sdk

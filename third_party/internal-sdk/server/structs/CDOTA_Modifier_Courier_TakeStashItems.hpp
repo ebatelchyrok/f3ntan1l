@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Courier_TakeStashItems (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_COURIER_TAKESTASHITEMS_HPP
 #define ISDK_CDOTA_MODIFIER_COURIER_TAKESTASHITEMS_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Courier_TakeStashItems : CDOTA_Buff {
     FIELD(m_vLocation, Vec3);                               // VectorWS (12)
     FIELD(m_bTransferAfterTake, bool);                      // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x333B608, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3307BB8, 125 total) ---
 };
 
 } // namespace sdk

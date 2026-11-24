@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_StonehallGeneral_OverwhelmingOdds_Thinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_STONEHALLGENERAL_OVERWHELMINGODDS_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_STONEHALLGENERAL_OVERWHELMINGODDS_THINKER_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_AghsFort_StonehallGeneral_OverwhelmingOdds_Thinker : CDOTA
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
     FIELD(m_vDir, Vec3);                                    // Vector (12)
 
-    // --- Virtual functions (vtable RVA: 0x4ADCE68, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4ADF930, 111 total) ---
 };
 
 } // namespace sdk

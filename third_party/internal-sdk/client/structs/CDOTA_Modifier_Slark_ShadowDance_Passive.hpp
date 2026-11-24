@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Slark_ShadowDance_Passive (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SLARK_SHADOWDANCE_PASSIVE_HPP
 #define ISDK_CDOTA_MODIFIER_SLARK_SHADOWDANCE_PASSIVE_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Slark_ShadowDance_Passive : CDOTA_Buff {
     FIELD(m_fPendingStateChangeTime, float);                // GameTime_t (4)
     FIELD_BLOB(m_NeutralHitTimer, 24);                      // CountdownTimer (24)
 
-    // --- Virtual functions (vtable RVA: 0x4576078, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4578958, 111 total) ---
 };
 
 } // namespace sdk

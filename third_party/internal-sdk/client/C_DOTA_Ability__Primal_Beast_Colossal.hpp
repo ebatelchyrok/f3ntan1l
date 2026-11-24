@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability__Primal_Beast_Colossal (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY__PRIMAL_BEAST_COLOSSAL_HPP
 #define ISDK_C_DOTA_ABILITY__PRIMAL_BEAST_COLOSSAL_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability__Primal_Beast_Colossal : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability__Primal_Beast_Colossal");
 
 
-    // --- Virtual functions (vtable RVA: 0x45AB068, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x45AD948, 366 total) ---
 };
 
 } // namespace sdk

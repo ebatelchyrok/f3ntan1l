@@ -2,7 +2,7 @@
 // Class: CBodyComponentSkeletonInstance (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CBodyComponent
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBODYCOMPONENTSKELETONINSTANCE_HPP
 #define ISDK_CBODYCOMPONENTSKELETONINSTANCE_HPP
@@ -17,7 +17,7 @@ struct CBodyComponentSkeletonInstance : CBodyComponent {
 
     FIELD_BLOB(m_skeletonInstance, 1216);                   // CSkeletonInstance (1216)
 
-    // --- Virtual functions (vtable RVA: 0x3D78630, 9 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D7A630, 9 total) ---
 };
 
 } // namespace sdk

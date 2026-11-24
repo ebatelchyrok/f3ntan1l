@@ -2,7 +2,7 @@
 // Class: CInfoGameEventProxy (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CINFOGAMEEVENTPROXY_HPP
 #define ISDK_CINFOGAMEEVENTPROXY_HPP
@@ -18,7 +18,7 @@ struct CInfoGameEventProxy : CPointEntity {
     FIELD(m_iszEventName, void*);                           // CUtlSymbolLarge (8)
     FIELD(m_flRange, float);                                // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3E065F8, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E091E8, 236 total) ---
 };
 
 } // namespace sdk

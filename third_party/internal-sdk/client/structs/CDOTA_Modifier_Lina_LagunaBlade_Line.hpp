@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lina_LagunaBlade_Line (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LINA_LAGUNABLADE_LINE_HPP
 #define ISDK_CDOTA_MODIFIER_LINA_LAGUNABLADE_LINE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Lina_LagunaBlade_Line : CDOTA_Buff {
     FIELD(vStart, Vec3);                                    // Vector (12)
     FIELD(vEnd, Vec3);                                      // Vector (12)
 
-    // --- Virtual functions (vtable RVA: 0x3FCA9C8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FCD9D8, 111 total) ---
 };
 
 } // namespace sdk

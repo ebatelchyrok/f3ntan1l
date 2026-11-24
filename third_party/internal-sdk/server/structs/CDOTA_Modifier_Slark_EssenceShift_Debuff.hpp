@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Slark_EssenceShift_Debuff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Stacking_Multiple_Buff_Base
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SLARK_ESSENCESHIFT_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_SLARK_ESSENCESHIFT_DEBUFF_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Slark_EssenceShift_Debuff : CDOTA_Modifier_Stacking_Multip
 
     FIELD(stat_loss, int32_t);                              // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3898098, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x389B808, 125 total) ---
 };
 
 } // namespace sdk

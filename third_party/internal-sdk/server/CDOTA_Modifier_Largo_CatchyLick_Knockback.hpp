@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Largo_CatchyLick_Knockback (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Knockback
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LARGO_CATCHYLICK_KNOCKBACK_HPP
 #define ISDK_CDOTA_MODIFIER_LARGO_CATCHYLICK_KNOCKBACK_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Largo_CatchyLick_Knockback : CDOTA_Modifier_Knockback {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Largo_CatchyLick_Knockback");
 
 
-    // --- Virtual functions (vtable RVA: 0x37A6800, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x37A9FF0, 125 total) ---
 };
 
 } // namespace sdk

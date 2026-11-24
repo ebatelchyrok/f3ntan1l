@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Windrunner_FocusFire_End (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_WINDRUNNER_FOCUSFIRE_END_HPP
 #define ISDK_CDOTA_ABILITY_WINDRUNNER_FOCUSFIRE_END_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Windrunner_FocusFire_End : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Windrunner_FocusFire_End");
 
 
-    // --- Virtual functions (vtable RVA: 0x32F65E8, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x32FA608, 424 total) ---
 };
 
 } // namespace sdk

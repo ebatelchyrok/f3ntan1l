@@ -2,7 +2,7 @@
 // Class: CNmEventConsumerLegacy (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmEventConsumer
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMEVENTCONSUMERLEGACY_HPP
 #define ISDK_CNMEVENTCONSUMERLEGACY_HPP
@@ -16,7 +16,7 @@ struct CNmEventConsumerLegacy : CNmEventConsumer {
     SCHEMA_CLASS("client.dll", "CNmEventConsumerLegacy");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DEB480, 12 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DED490, 12 total) ---
 };
 
 } // namespace sdk

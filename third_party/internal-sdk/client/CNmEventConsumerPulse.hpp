@@ -2,7 +2,7 @@
 // Class: CNmEventConsumerPulse (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmEventConsumer
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMEVENTCONSUMERPULSE_HPP
 #define ISDK_CNMEVENTCONSUMERPULSE_HPP
@@ -16,7 +16,7 @@ struct CNmEventConsumerPulse : CNmEventConsumer {
     SCHEMA_CLASS("client.dll", "CNmEventConsumerPulse");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DEB550, 12 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DED560, 12 total) ---
 };
 
 } // namespace sdk

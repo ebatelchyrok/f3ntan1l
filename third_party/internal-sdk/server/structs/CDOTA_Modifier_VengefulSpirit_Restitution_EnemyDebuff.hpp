@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_VengefulSpirit_Restitution_EnemyDebuff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VENGEFULSPIRIT_RESTITUTION_ENEMYDEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_VENGEFULSPIRIT_RESTITUTION_ENEMYDEBUFF_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_VengefulSpirit_Restitution_EnemyDebuff : CDOTA_Buff {
 
     FIELD_BLOB(nOverheadEffect, 4);                         // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3280060, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x32840B0, 125 total) ---
 };
 
 } // namespace sdk

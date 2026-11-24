@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Special_Bonus_Unique_Dawnbreaker_FireWreath_Swipe (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SPECIAL_BONUS_UNIQUE_DAWNBREAKER_FIREWREATH_SWIPE_HPP
 #define ISDK_CDOTA_ABILITY_SPECIAL_BONUS_UNIQUE_DAWNBREAKER_FIREWREATH_SWIPE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Special_Bonus_Unique_Dawnbreaker_FireWreath_Swipe : CDOTABa
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Special_Bonus_Unique_Dawnbreaker_FireWreath_Swipe");
 
 
-    // --- Virtual functions (vtable RVA: 0x415E8F8, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x41614A8, 424 total) ---
 };
 
 } // namespace sdk

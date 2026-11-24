@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DeathProphet_Exorcism (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DEATHPROPHET_EXORCISM_HPP
 #define ISDK_CDOTA_MODIFIER_DEATHPROPHET_EXORCISM_HPP
@@ -34,7 +34,7 @@ struct CDOTA_Modifier_DeathProphet_Exorcism : CDOTA_Buff {
     FIELD_BLOB(m_vecDeadHeroes, 24);                        // CUtlVector< CHandle< C_BaseEntity > > (24)
     FIELD_BLOB(m_vecSpirits, 24);                           // CUtlVector< sSpiritInfo* > (24)
 
-    // --- Virtual functions (vtable RVA: 0x40FE178, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4101C78, 111 total) ---
 };
 
 } // namespace sdk

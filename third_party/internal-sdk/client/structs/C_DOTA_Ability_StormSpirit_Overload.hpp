@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_StormSpirit_Overload (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_STORMSPIRIT_OVERLOAD_HPP
 #define ISDK_C_DOTA_ABILITY_STORMSPIRIT_OVERLOAD_HPP
@@ -18,7 +18,7 @@ struct C_DOTA_Ability_StormSpirit_Overload : C_DOTABaseAbility {
     FIELD(m_iAttackIndex, int32_t);                         // int32 (4)
     FIELD_BLOB(m_GlaiveInfo, 24);                           // CUtlVector< sGlaiveInfoStorm > (24)
 
-    // --- Virtual functions (vtable RVA: 0x40A51D0, 368 total) ---
+    // --- Virtual functions (vtable RVA: 0x40A7E50, 368 total) ---
     VFUNC_RAW(366);                                         // sig: 48 89 5C 24 08 57 48 83 EC 40 48 8B FA 4...
     VFUNC_RAW(367);                                         // sig: E9 ? ? ? ? CC CC CC CC CC CC CC CC CC CC...
 };

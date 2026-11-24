@@ -2,7 +2,7 @@
 // Class: SndBeatEventKeyedSndEvts_t (runtime-resolved offsets)
 // Module: client.dll
 // Parent: SndBeatEventKeys_t
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_SNDBEATEVENTKEYEDSNDEVTS_T_HPP
 #define ISDK_SNDBEATEVENTKEYEDSNDEVTS_T_HPP

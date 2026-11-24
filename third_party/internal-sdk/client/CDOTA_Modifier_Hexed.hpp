@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Hexed (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_HEXED_HPP
 #define ISDK_CDOTA_MODIFIER_HEXED_HPP
@@ -16,9 +16,9 @@ struct CDOTA_Modifier_Hexed : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Hexed");
 
 
-    // --- Virtual functions (vtable RVA: 0x4043230, 116 total) ---
+    // --- Virtual functions (vtable RVA: 0x4045F00, 116 total) ---
     VFUNC_RAW(113);                                         // sig: 48 8B 01 48 FF A0 80 03 00 00 CC CC CC C...
-    VFUNC_RAW(114);                                         // sig: F3 0F 10 05 70 02 DE 02 C3 CC CC CC CC C...
+    VFUNC_RAW(114);                                         // sig: F3 0F 10 05 70 08 DE 02 C3 CC CC CC CC C...
     VFUNC_RAW(115);                                         // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 81 E...
 };
 

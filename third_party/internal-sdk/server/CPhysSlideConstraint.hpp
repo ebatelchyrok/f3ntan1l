@@ -2,7 +2,7 @@
 // Class: CPhysSlideConstraint (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPhysConstraint
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPHYSSLIDECONSTRAINT_HPP
 #define ISDK_CPHYSSLIDECONSTRAINT_HPP
@@ -27,7 +27,7 @@ struct CPhysSlideConstraint : CPhysConstraint {
     FIELD(m_bUseEntityPivot, bool);                         // bool (1)
     FIELD_BLOB(m_soundInfo, 152);                           // ConstraintSoundInfo (152)
 
-    // --- Virtual functions (vtable RVA: 0x3E5A458, 239 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E5D028, 239 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Leshrac_Pulse_Nova (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LESHRAC_PULSE_NOVA_HPP
 #define ISDK_CDOTA_MODIFIER_LESHRAC_PULSE_NOVA_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Leshrac_Pulse_Nova : CDOTA_Buff {
     FIELD(m_bFirst, bool);                                  // bool (1)
     FIELD(damage_resistance, int32_t);                      // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x42FA320, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x42FD050, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Pugna_LifeDrain (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_PUGNA_LIFEDRAIN_HPP
 #define ISDK_C_DOTA_ABILITY_PUGNA_LIFEDRAIN_HPP
@@ -18,7 +18,7 @@ struct C_DOTA_Ability_Pugna_LifeDrain : C_DOTABaseAbility {
     FIELD(m_bIgnoreActiveDrains, bool);                     // bool (1)
     FIELD(m_flChannelEndTime, float);                       // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x41564A8, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x4159118, 367 total) ---
     VFUNC_RAW(366);                                         // sig: 48 89 5C 24 08 F3 0F 11 54 24 18 57 48 8...
 };
 

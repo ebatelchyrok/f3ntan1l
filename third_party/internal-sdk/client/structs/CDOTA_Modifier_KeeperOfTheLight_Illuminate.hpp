@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_KeeperOfTheLight_Illuminate (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_KEEPEROFTHELIGHT_ILLUMINATE_HPP
 #define ISDK_CDOTA_MODIFIER_KEEPEROFTHELIGHT_ILLUMINATE_HPP
@@ -34,7 +34,7 @@ struct CDOTA_Modifier_KeeperOfTheLight_Illuminate : CDOTA_Buff {
     FIELD(m_bIsSpiritForm, bool);                           // bool (1)
     FIELD(m_fStartTime, float);                             // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x43B81E8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43BAB18, 111 total) ---
 };
 
 } // namespace sdk

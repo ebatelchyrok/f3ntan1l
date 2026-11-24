@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Tinker_DeployTurrets (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_TINKER_DEPLOYTURRETS_HPP
 #define ISDK_CDOTA_ABILITY_TINKER_DEPLOYTURRETS_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_Tinker_DeployTurrets : C_DOTABaseAbility {
 
     FIELD(missile_range, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x41B26D8, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x41B5328, 367 total) ---
     VFUNC_RAW(366);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

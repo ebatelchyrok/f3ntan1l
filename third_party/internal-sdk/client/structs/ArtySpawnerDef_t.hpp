@@ -2,7 +2,7 @@
 // Class: ArtySpawnerDef_t (runtime-resolved offsets)
 // Module: client.dll
 // Parent: ArtyGameObjectDef_t
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_ARTYSPAWNERDEF_T_HPP
 #define ISDK_ARTYSPAWNERDEF_T_HPP
@@ -21,7 +21,7 @@ struct ArtySpawnerDef_t : ArtyGameObjectDef_t {
     FIELD(m_eSpawnedUnitTeam, uint8_t);                     // EArtyTeam (1)
     FIELD(m_szGameObject, void*);                           // CUtlString (8)
 
-    // --- Virtual functions (vtable RVA: 0x4E5D140, 7 total) ---
+    // --- Virtual functions (vtable RVA: 0x4E5EDE0, 7 total) ---
 };
 
 } // namespace sdk

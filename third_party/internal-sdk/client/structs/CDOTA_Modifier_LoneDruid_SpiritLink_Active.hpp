@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_LoneDruid_SpiritLink_Active (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LONEDRUID_SPIRITLINK_ACTIVE_HPP
 #define ISDK_CDOTA_MODIFIER_LONEDRUID_SPIRITLINK_ACTIVE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_LoneDruid_SpiritLink_Active : CDOTA_Buff {
 
     FIELD(m_hTarget, CHandle);                              // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x42EFE68, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x42F2E50, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Broodmother_WebWalk_Slow (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BROODMOTHER_WEBWALK_SLOW_HPP
 #define ISDK_CDOTA_MODIFIER_BROODMOTHER_WEBWALK_SLOW_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Broodmother_WebWalk_Slow : CDOTA_Buff {
     FIELD(movement_slow, int32_t);                          // int32 (4)
     FIELD(damage_per_second, int32_t);                      // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x42390E8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x423C478, 111 total) ---
 };
 
 } // namespace sdk

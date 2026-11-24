@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Meepo_Petrify (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MEEPO_PETRIFY_HPP
 #define ISDK_CDOTA_MODIFIER_MEEPO_PETRIFY_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Meepo_Petrify : CDOTA_Buff {
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
     FIELD(hp_restore, int32_t);                             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x44CA208, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x44CD228, 111 total) ---
 };
 
 } // namespace sdk

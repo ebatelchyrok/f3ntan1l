@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Enigma_DemonicConversion_ModelScale (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ENIGMA_DEMONICCONVERSION_MODELSCALE_HPP
 #define ISDK_CDOTA_MODIFIER_ENIGMA_DEMONICCONVERSION_MODELSCALE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Enigma_DemonicConversion_ModelScale : CDOTA_Buff {
 
     FIELD(self_modelscale, float);                          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x40F1570, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x40F5040, 111 total) ---
 };
 
 } // namespace sdk

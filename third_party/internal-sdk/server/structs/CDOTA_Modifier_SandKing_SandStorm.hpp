@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_SandKing_SandStorm (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SANDKING_SANDSTORM_HPP
 #define ISDK_CDOTA_MODIFIER_SANDKING_SANDSTORM_HPP
@@ -27,7 +27,7 @@ struct CDOTA_Modifier_SandKing_SandStorm : CDOTA_Buff {
     FIELD(sand_storm_move_speed_pct, int32_t);              // int32 (4)
     FIELD(vecSpawnPos, Vec3);                               // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x328C9D8, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3290A28, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 5C 24 10 48 89 6C 24 20 56 41 56 4...
 };
 

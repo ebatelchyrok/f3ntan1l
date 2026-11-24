@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Shadow_Shaman_Fowl_Play_Damage_Reduction (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SHADOW_SHAMAN_FOWL_PLAY_DAMAGE_REDUCTION_HPP
 #define ISDK_CDOTA_MODIFIER_SHADOW_SHAMAN_FOWL_PLAY_DAMAGE_REDUCTION_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Shadow_Shaman_Fowl_Play_Damage_Reduction : CDOTA_Buff {
 
     FIELD(damage_reduction_pct, int32_t);                   // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4055738, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4058408, 111 total) ---
 };
 
 } // namespace sdk

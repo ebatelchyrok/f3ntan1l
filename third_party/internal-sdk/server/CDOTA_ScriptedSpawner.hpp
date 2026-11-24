@@ -2,7 +2,7 @@
 // Class: CDOTA_ScriptedSpawner (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_SCRIPTEDSPAWNER_HPP
 #define ISDK_CDOTA_SCRIPTEDSPAWNER_HPP
@@ -35,7 +35,7 @@ struct CDOTA_ScriptedSpawner : CPointEntity {
     FIELD(m_hSpawnpoint, CHandle);                          // CHandle< CBaseEntity > (4)
     FIELD(m_szCustomNPCName, void*);                        // CUtlSymbolLarge (8)
 
-    // --- Virtual functions (vtable RVA: 0x42B4330, 258 total) ---
+    // --- Virtual functions (vtable RVA: 0x42B6ED0, 258 total) ---
 };
 
 } // namespace sdk

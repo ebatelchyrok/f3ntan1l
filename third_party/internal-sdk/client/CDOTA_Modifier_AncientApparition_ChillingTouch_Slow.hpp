@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AncientApparition_ChillingTouch_Slow (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ANCIENTAPPARITION_CHILLINGTOUCH_SLOW_HPP
 #define ISDK_CDOTA_MODIFIER_ANCIENTAPPARITION_CHILLINGTOUCH_SLOW_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_AncientApparition_ChillingTouch_Slow : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_AncientApparition_ChillingTouch_Slow");
 
 
-    // --- Virtual functions (vtable RVA: 0x3F9C6A0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F9F6C0, 111 total) ---
 };
 
 } // namespace sdk

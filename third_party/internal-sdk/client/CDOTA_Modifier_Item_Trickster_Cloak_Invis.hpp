@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Trickster_Cloak_Invis (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Invisible
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_TRICKSTER_CLOAK_INVIS_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_TRICKSTER_CLOAK_INVIS_HPP
@@ -16,8 +16,8 @@ struct CDOTA_Modifier_Item_Trickster_Cloak_Invis : CDOTA_Modifier_Invisible {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Item_Trickster_Cloak_Invis");
 
 
-    // --- Virtual functions (vtable RVA: 0x48E5410, 116 total) ---
-    VFUNC_RAW(111);                                         // sig: 48 89 5C 24 10 48 89 74 24 18 57 48 83 E... reads: cooldown_speed_per_stack
+    // --- Virtual functions (vtable RVA: 0x48E7D20, 116 total) ---
+    VFUNC_RAW(111);                                         // sig: 48 89 5C 24 10 48 89 74 24 18 57 48 83 E...
     VFUNC_RAW(112);                                         // sig: 48 89 5C 24 08 48 89 6C 24 10 48 89 74 2...
     VFUNC_RAW(113);                                         // sig: 48 89 5C 24 08 48 89 6C 24 10 48 89 74 2...
     VFUNC_RAW(114);                                         // sig: 48 89 5C 24 08 57 48 83 EC 30 48 8B DA 3...

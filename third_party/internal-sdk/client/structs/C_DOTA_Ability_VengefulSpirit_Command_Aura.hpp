@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_VengefulSpirit_Command_Aura (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_VENGEFULSPIRIT_COMMAND_AURA_HPP
 #define ISDK_C_DOTA_ABILITY_VENGEFULSPIRIT_COMMAND_AURA_HPP
@@ -18,7 +18,7 @@ struct C_DOTA_Ability_VengefulSpirit_Command_Aura : C_DOTABaseAbility {
 
     FIELD(m_hScepterIllusion, CHandle);                     // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x4949FC8, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x494BCC8, 366 total) ---
 };
 
 } // namespace sdk

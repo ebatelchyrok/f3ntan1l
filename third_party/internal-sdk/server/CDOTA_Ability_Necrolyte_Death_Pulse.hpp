@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Necrolyte_Death_Pulse (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_NECROLYTE_DEATH_PULSE_HPP
 #define ISDK_CDOTA_ABILITY_NECROLYTE_DEATH_PULSE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_Necrolyte_Death_Pulse : CDOTABaseAbility {
 
     FIELD(m_bIsDeathSeekerCast, bool);                      // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x338E178, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x33920F8, 424 total) ---
 };
 
 } // namespace sdk

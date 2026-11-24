@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Primalbeast_Trample (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PRIMALBEAST_TRAMPLE_HPP
 #define ISDK_CDOTA_MODIFIER_PRIMALBEAST_TRAMPLE_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_Primalbeast_Trample : CDOTA_Buff {
     FIELD(m_bIsUnslowable, bool);                           // bool (1)
     FIELD_BLOB(m_InFlightAttackRecords, 24);                // CUtlVector< AttackRecord_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x38907C8, 129 total) ---
+    // --- Virtual functions (vtable RVA: 0x3893F30, 129 total) ---
     VFUNC_RAW(125);                                         // sig: 48 8D 05 ? ? ? ? 48 C7 02 02 00 00 00 33...
     VFUNC_RAW(126);                                         // sig: 66 0F 6E 81 10 1B 00 00 33 C0 0F 5B C0 4...
     VFUNC_RAW(127);                                         // sig: 48 89 5C 24 10 55 56 41 56 48 83 EC 50 4...

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Muerta_PierceTheVeil_SpellAmpBoost (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MUERTA_PIERCETHEVEIL_SPELLAMPBOOST_HPP
 #define ISDK_CDOTA_MODIFIER_MUERTA_PIERCETHEVEIL_SPELLAMPBOOST_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Muerta_PierceTheVeil_SpellAmpBoost : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Muerta_PierceTheVeil_SpellAmpBoost");
 
 
-    // --- Virtual functions (vtable RVA: 0x448CC38, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x448FC58, 111 total) ---
 };
 
 } // namespace sdk

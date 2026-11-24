@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_HarpyStorm_ChainLightning (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_HARPYSTORM_CHAINLIGHTNING_HPP
 #define ISDK_CDOTA_MODIFIER_HARPYSTORM_CHAINLIGHTNING_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_HarpyStorm_ChainLightning : CDOTA_Buff {
     FIELD(max_targets, int32_t);                            // int32 (4)
     FIELD(damage_percent_loss, float);                      // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x49BCF48, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x49BEC58, 111 total) ---
 };
 
 } // namespace sdk

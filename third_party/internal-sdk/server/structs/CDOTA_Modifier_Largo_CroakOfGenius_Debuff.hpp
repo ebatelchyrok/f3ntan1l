@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Largo_CroakOfGenius_Debuff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LARGO_CROAKOFGENIUS_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_LARGO_CROAKOFGENIUS_DEBUFF_HPP
@@ -28,7 +28,7 @@ struct CDOTA_Modifier_Largo_CroakOfGenius_Debuff : CDOTA_Buff {
     FIELD_BLOB(m_vecDamageTicks, 24);                       // CUtlVector< float32 > (24)
     FIELD(m_bSpokeConcept, bool);                           // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x379B8D0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x379ECF0, 125 total) ---
 };
 
 } // namespace sdk

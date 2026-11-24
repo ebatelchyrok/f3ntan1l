@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Enchantress_RabbleRouser (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ENCHANTRESS_RABBLEROUSER_HPP
 #define ISDK_CDOTA_MODIFIER_ENCHANTRESS_RABBLEROUSER_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Enchantress_RabbleRouser : CDOTA_Buff {
 
     FIELD(damage_amp, int32_t);                             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3476A60, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x347D138, 125 total) ---
 };
 
 } // namespace sdk

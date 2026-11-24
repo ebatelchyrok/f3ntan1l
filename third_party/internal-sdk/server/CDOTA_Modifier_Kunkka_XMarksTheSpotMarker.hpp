@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Kunkka_XMarksTheSpotMarker (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_KUNKKA_XMARKSTHESPOTMARKER_HPP
 #define ISDK_CDOTA_MODIFIER_KUNKKA_XMARKSTHESPOTMARKER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Kunkka_XMarksTheSpotMarker : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Kunkka_XMarksTheSpotMarker");
 
 
-    // --- Virtual functions (vtable RVA: 0x3187688, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x318B310, 125 total) ---
 };
 
 } // namespace sdk

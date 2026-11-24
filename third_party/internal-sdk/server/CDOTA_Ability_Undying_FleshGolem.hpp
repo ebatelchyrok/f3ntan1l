@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Undying_FleshGolem (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_UNDYING_FLESHGOLEM_HPP
 #define ISDK_CDOTA_ABILITY_UNDYING_FLESHGOLEM_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Ability_Undying_FleshGolem : CDOTABaseAbility {
 
     FIELD(m_hSourceAbility, CHandle);                       // CHandle< CDOTABaseAbility > (4)
 
-    // --- Virtual functions (vtable RVA: 0x392C4C8, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x392FC28, 424 total) ---
 };
 
 } // namespace sdk

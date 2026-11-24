@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Gyrocopter_Afterburner (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_GYROCOPTER_AFTERBURNER_HPP
 #define ISDK_CDOTA_MODIFIER_GYROCOPTER_AFTERBURNER_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Gyrocopter_Afterburner : CDOTA_Buff {
     FIELD(bonus_movespeed_duration, float);                 // float32 (4)
     FIELD(m_flStacksFloat, float);                          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x34B3000, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34B9F78, 125 total) ---
 };
 
 } // namespace sdk

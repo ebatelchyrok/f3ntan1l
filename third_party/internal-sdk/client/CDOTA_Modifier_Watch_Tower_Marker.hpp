@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Watch_Tower_Marker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WATCH_TOWER_MARKER_HPP
 #define ISDK_CDOTA_MODIFIER_WATCH_TOWER_MARKER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Watch_Tower_Marker : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Watch_Tower_Marker");
 
 
-    // --- Virtual functions (vtable RVA: 0x4977E58, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4979DF8, 111 total) ---
 };
 
 } // namespace sdk

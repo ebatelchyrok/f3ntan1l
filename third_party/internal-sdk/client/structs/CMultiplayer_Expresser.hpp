@@ -2,7 +2,7 @@
 // Class: CMultiplayer_Expresser (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CAI_ExpresserWithFollowup
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CMULTIPLAYER_EXPRESSER_HPP
 #define ISDK_CMULTIPLAYER_EXPRESSER_HPP

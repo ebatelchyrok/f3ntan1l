@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Magnifying_Monocle (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MAGNIFYING_MONOCLE_HPP
 #define ISDK_CDOTA_MODIFIER_MAGNIFYING_MONOCLE_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Magnifying_Monocle : CDOTA_Buff_Item {
     FIELD(damage_threshold, float);                         // float32 (4)
     FIELD(damage_disable, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3BBCB00, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3BC0290, 126 total) ---
 };
 
 } // namespace sdk

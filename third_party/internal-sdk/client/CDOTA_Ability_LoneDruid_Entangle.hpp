@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_LoneDruid_Entangle (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_LONEDRUID_ENTANGLE_HPP
 #define ISDK_CDOTA_ABILITY_LONEDRUID_ENTANGLE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_LoneDruid_Entangle : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_LoneDruid_Entangle");
 
 
-    // --- Virtual functions (vtable RVA: 0x4353B98, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4356408, 366 total) ---
 };
 
 } // namespace sdk

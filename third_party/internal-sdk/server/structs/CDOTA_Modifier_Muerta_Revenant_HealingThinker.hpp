@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Muerta_Revenant_HealingThinker (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MUERTA_REVENANT_HEALINGTHINKER_HPP
 #define ISDK_CDOTA_MODIFIER_MUERTA_REVENANT_HEALINGTHINKER_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Muerta_Revenant_HealingThinker : CDOTA_Buff {
     FIELD(hit_radius, float);                               // float32 (4)
     FIELD(dead_zone_distance, float);                       // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x379A278, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x379DF10, 125 total) ---
 };
 
 } // namespace sdk

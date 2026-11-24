@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Shadow_Demon_Disseminate_HPLoss (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SHADOW_DEMON_DISSEMINATE_HPLOSS_HPP
 #define ISDK_CDOTA_MODIFIER_SHADOW_DEMON_DISSEMINATE_HPLOSS_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Shadow_Demon_Disseminate_HPLoss : CDOTA_Buff {
     FIELD(actual_health_lost, int32_t);                     // int32 (4)
     FIELD(health_lost, int32_t);                            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x35CD720, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x35D0968, 125 total) ---
 };
 
 } // namespace sdk

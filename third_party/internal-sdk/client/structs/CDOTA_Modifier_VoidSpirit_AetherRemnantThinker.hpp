@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_VoidSpirit_AetherRemnantThinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VOIDSPIRIT_AETHERREMNANTTHINKER_HPP
 #define ISDK_CDOTA_MODIFIER_VOIDSPIRIT_AETHERREMNANTTHINKER_HPP
@@ -25,7 +25,7 @@ struct CDOTA_Modifier_VoidSpirit_AetherRemnantThinker : CDOTA_Buff {
     FIELD(m_flCurThink, float);                             // float32 (4)
     FIELD(bIsArtifice, bool);                               // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x45961E0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4598AC0, 111 total) ---
 };
 
 } // namespace sdk

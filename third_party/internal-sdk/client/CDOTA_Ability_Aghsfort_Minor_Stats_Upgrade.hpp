@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Aghsfort_Minor_Stats_Upgrade (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_AGHSFORT_MINOR_STATS_UPGRADE_HPP
 #define ISDK_CDOTA_ABILITY_AGHSFORT_MINOR_STATS_UPGRADE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Aghsfort_Minor_Stats_Upgrade : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_Aghsfort_Minor_Stats_Upgrade");
 
 
-    // --- Virtual functions (vtable RVA: 0x4B1E700, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B203E0, 366 total) ---
 };
 
 } // namespace sdk

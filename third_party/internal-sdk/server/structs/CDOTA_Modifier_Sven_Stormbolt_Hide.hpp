@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Sven_Stormbolt_Hide (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SVEN_STORMBOLT_HIDE_HPP
 #define ISDK_CDOTA_MODIFIER_SVEN_STORMBOLT_HIDE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Sven_Stormbolt_Hide : CDOTA_Buff {
 
     FIELD(m_nHandle, int32_t);                              // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x32584A0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x325C4F8, 125 total) ---
 };
 
 } // namespace sdk

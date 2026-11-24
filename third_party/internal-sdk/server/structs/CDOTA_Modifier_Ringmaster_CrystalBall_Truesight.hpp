@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Ringmaster_CrystalBall_Truesight (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_RINGMASTER_CRYSTALBALL_TRUESIGHT_HPP
 #define ISDK_CDOTA_MODIFIER_RINGMASTER_CRYSTALBALL_TRUESIGHT_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Ringmaster_CrystalBall_Truesight : CDOTA_Buff {
     FIELD_BLOB(m_nAllyFXIndex, 4);                          // ParticleIndex_t (4)
     FIELD_BLOB(m_nEnemyFXIndex, 4);                         // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3854508, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3857888, 125 total) ---
 };
 
 } // namespace sdk

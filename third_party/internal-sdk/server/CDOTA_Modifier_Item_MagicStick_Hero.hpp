@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_MagicStick_Hero (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_MAGICSTICK_HERO_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_MAGICSTICK_HERO_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Item_MagicStick_Hero : CDOTA_Buff {
 
     FIELD_BLOB(m_vecItems, 24);                             // CUtlVector< CDOTA_Modifier_Item_MagicStick_Hero::ChargeableItem_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x3A1E708, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3A21E68, 125 total) ---
 };
 
 } // namespace sdk

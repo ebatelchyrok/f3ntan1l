@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Disruptor_KineticFieldThinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DISRUPTOR_KINETICFIELDTHINKER_HPP
 #define ISDK_CDOTA_MODIFIER_DISRUPTOR_KINETICFIELDTHINKER_HPP
@@ -17,9 +17,10 @@ struct CDOTA_Modifier_Disruptor_KineticFieldThinker : CDOTA_Buff {
 
     FIELD(radius, float);                                   // float32 (4)
     FIELD(formation_time, float);                           // float32 (4)
+    FIELD(m_bActive, bool);                                 // bool (1)
     FIELD(m_nFXIndex, int32_t);                             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43D4568, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43D6E68, 111 total) ---
 };
 
 } // namespace sdk

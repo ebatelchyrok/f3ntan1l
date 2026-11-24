@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Shadow_Demon_Disseminate (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SHADOW_DEMON_DISSEMINATE_HPP
 #define ISDK_CDOTA_MODIFIER_SHADOW_DEMON_DISSEMINATE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Shadow_Demon_Disseminate : CDOTA_Buff {
     FIELD(radius, float);                                   // float32 (4)
     FIELD(m_flLastDispersionPulseEffectTime, float);        // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x35CB958, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x35CEFF0, 125 total) ---
 };
 
 } // namespace sdk

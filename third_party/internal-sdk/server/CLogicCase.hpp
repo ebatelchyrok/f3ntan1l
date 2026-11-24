@@ -2,7 +2,7 @@
 // Class: CLogicCase (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CLogicalEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CLOGICCASE_HPP
 #define ISDK_CLOGICCASE_HPP
@@ -22,7 +22,7 @@ struct CLogicCase : CLogicalEntity {
     FIELD_BLOB(m_OnCase, 768);                              // CEntityIOOutput[32] (768)
     FIELD_BLOB(m_OnDefault, 32);                            // CEntityOutputTemplate< CUtlString > (32)
 
-    // --- Virtual functions (vtable RVA: 0x3E4ACC8, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E4D898, 236 total) ---
 };
 
 } // namespace sdk

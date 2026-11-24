@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Rattletrap_Cog (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_RATTLETRAP_COG_HPP
 #define ISDK_CDOTA_MODIFIER_RATTLETRAP_COG_HPP
@@ -29,7 +29,7 @@ struct CDOTA_Modifier_Rattletrap_Cog : CDOTA_Buff {
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
     FIELD(vCenter, Vec3);                                   // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x359EC20, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x35A2280, 125 total) ---
 };
 
 } // namespace sdk

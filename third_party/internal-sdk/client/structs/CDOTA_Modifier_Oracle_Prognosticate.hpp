@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Oracle_Prognosticate (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ORACLE_PROGNOSTICATE_HPP
 #define ISDK_CDOTA_MODIFIER_ORACLE_PROGNOSTICATE_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Oracle_Prognosticate : CDOTA_Buff {
     FIELD(next_rune_spawn_time, float);                     // float32 (4)
     FIELD(m_bIsActive, bool);                               // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x44AA340, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x44AD350, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Roshan_Devotion (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ROSHAN_DEVOTION_HPP
 #define ISDK_CDOTA_MODIFIER_ROSHAN_DEVOTION_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Roshan_Devotion : CDOTA_Buff {
 
     FIELD(slow_resistance, int32_t);                        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x33CC270, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x33D1720, 126 total) ---
 };
 
 } // namespace sdk

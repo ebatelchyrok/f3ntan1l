@@ -2,7 +2,7 @@
 // Class: CPlayer_ObserverServices (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPlayerPawnComponent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPLAYER_OBSERVERSERVICES_HPP
 #define ISDK_CPLAYER_OBSERVERSERVICES_HPP
@@ -21,7 +21,7 @@ struct CPlayer_ObserverServices : CPlayerPawnComponent {
     FIELD(m_iObserverLastMode, int32_t);                    // ObserverMode_t (4)
     FIELD(m_bForcedObserverMode, bool);                     // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3DFEB50, 38 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E01740, 38 total) ---
 };
 
 } // namespace sdk

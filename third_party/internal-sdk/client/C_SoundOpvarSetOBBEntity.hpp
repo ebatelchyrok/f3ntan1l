@@ -2,7 +2,7 @@
 // Class: C_SoundOpvarSetOBBEntity (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_SoundOpvarSetAABBEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_SOUNDOPVARSETOBBENTITY_HPP
 #define ISDK_C_SOUNDOPVARSETOBBENTITY_HPP
@@ -16,7 +16,7 @@ struct C_SoundOpvarSetOBBEntity : C_SoundOpvarSetAABBEntity {
     SCHEMA_CLASS("client.dll", "C_SoundOpvarSetOBBEntity");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DB8B20, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DBAB20, 229 total) ---
 };
 
 } // namespace sdk

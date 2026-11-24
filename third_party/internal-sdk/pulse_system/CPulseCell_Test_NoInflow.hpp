@@ -2,7 +2,7 @@
 // Class: CPulseCell_Test_NoInflow (runtime-resolved offsets)
 // Module: pulse_system.dll
 // Parent: CPulseCell_BaseFlow
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_TEST_NOINFLOW_HPP
 #define ISDK_CPULSECELL_TEST_NOINFLOW_HPP

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DeathTickExperience (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DEATHTICKEXPERIENCE_HPP
 #define ISDK_CDOTA_MODIFIER_DEATHTICKEXPERIENCE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_DeathTickExperience : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_DeathTickExperience");
 
 
-    // --- Virtual functions (vtable RVA: 0x3CBD858, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3C94A00, 125 total) ---
 };
 
 } // namespace sdk

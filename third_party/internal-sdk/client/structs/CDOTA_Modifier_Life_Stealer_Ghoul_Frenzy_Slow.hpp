@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Life_Stealer_Ghoul_Frenzy_Slow (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LIFE_STEALER_GHOUL_FRENZY_SLOW_HPP
 #define ISDK_CDOTA_MODIFIER_LIFE_STEALER_GHOUL_FRENZY_SLOW_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Life_Stealer_Ghoul_Frenzy_Slow : CDOTA_Buff {
     FIELD(miss_pct, int32_t);                               // int32 (4)
     FIELD(movement_slow, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x42F2008, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x42F5008, 112 total) ---
 };
 
 } // namespace sdk

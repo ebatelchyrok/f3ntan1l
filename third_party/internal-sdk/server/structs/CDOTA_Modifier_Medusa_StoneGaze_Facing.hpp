@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Medusa_StoneGaze_Facing (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MEDUSA_STONEGAZE_FACING_HPP
 #define ISDK_CDOTA_MODIFIER_MEDUSA_STONEGAZE_FACING_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_Medusa_StoneGaze_Facing : CDOTA_Buff {
     FIELD(m_bAlreadyStoned, bool);                          // bool (1)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3760F88, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3764C78, 125 total) ---
 };
 
 } // namespace sdk

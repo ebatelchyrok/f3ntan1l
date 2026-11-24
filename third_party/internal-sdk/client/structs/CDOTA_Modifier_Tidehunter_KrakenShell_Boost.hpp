@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Tidehunter_KrakenShell_Boost (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TIDEHUNTER_KRAKENSHELL_BOOST_HPP
 #define ISDK_CDOTA_MODIFIER_TIDEHUNTER_KRAKENSHELL_BOOST_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Tidehunter_KrakenShell_Boost : CDOTA_Buff {
 
     FIELD(active_move_speed_penalty_pct, float);            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4074A20, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x40776F0, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Special_Bonus_Spell_Amplify (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SPECIAL_BONUS_SPELL_AMPLIFY_HPP
 #define ISDK_CDOTA_MODIFIER_SPECIAL_BONUS_SPELL_AMPLIFY_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Special_Bonus_Spell_Amplify : CDOTA_Buff {
 
     FIELD(value, int32_t);                                  // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F9D950, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FA0F80, 125 total) ---
 };
 
 } // namespace sdk

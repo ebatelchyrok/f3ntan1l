@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Grimstroke_InkCreature_Spawning (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_GRIMSTROKE_INKCREATURE_SPAWNING_HPP
 #define ISDK_CDOTA_MODIFIER_GRIMSTROKE_INKCREATURE_SPAWNING_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Grimstroke_InkCreature_Spawning : CDOTA_Buff {
 
     FIELD(m_hAttachTarget, CHandle);                        // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x368FD68, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3693670, 125 total) ---
 };
 
 } // namespace sdk

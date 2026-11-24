@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Viper_CorrosiveSkin_Slow (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VIPER_CORROSIVESKIN_SLOW_HPP
 #define ISDK_CDOTA_MODIFIER_VIPER_CORROSIVESKIN_SLOW_HPP
@@ -23,9 +23,9 @@ struct CDOTA_Modifier_Viper_CorrosiveSkin_Slow : CDOTA_Buff {
     FIELD(nethertoxin_bonus_pct, int32_t);                  // int32 (4)
     FIELD(m_bEffectMultiplied, bool);                       // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x33E9230, 127 total) ---
-    VFUNC(125, void*, GetVSource);                          // source: member_infer
-    VFUNC_RAW(126);                                         // sig: 8B 81 08 1B 00 00 F7 D8 C7 02 01 00 00 0... reads: 0x1B08
+    // --- Virtual functions (vtable RVA: 0x33EDF00, 127 total) ---
+    VFUNC_RAW(125);                                         // sig: 8B 81 F8 1A 00 00 F7 D8 80 B9 10 1B 00 0...
+    VFUNC_RAW(126);                                         // sig: 8B 81 08 1B 00 00 F7 D8 C7 02 01 00 00 0...
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CBodyComponentBaseAnimatingOverlay (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBodyComponentSkeletonInstance
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBODYCOMPONENTBASEANIMATINGOVERLAY_HPP
 #define ISDK_CBODYCOMPONENTBASEANIMATINGOVERLAY_HPP
@@ -17,7 +17,7 @@ struct CBodyComponentBaseAnimatingOverlay : CBodyComponentSkeletonInstance {
 
     FIELD_BLOB(m_animationController, 1208);                // CBaseAnimatingOverlayController (1208)
 
-    // --- Virtual functions (vtable RVA: 0x2FC9480, 8 total) ---
+    // --- Virtual functions (vtable RVA: 0x2FCC480, 8 total) ---
 };
 
 } // namespace sdk

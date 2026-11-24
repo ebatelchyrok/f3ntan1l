@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lifestealer_CorpseEater (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LIFESTEALER_CORPSEEATER_HPP
 #define ISDK_CDOTA_MODIFIER_LIFESTEALER_CORPSEEATER_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Lifestealer_CorpseEater : CDOTA_Buff {
     FIELD(bonus_hp_per_hero, int32_t);                      // int32 (4)
     FIELD(m_nTotalBonusHP, int32_t);                        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x42F8968, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x42FBE80, 111 total) ---
 };
 
 } // namespace sdk

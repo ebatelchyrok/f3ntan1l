@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Huskar_Life_Break_Taunt (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_HUSKAR_LIFE_BREAK_TAUNT_HPP
 #define ISDK_CDOTA_MODIFIER_HUSKAR_LIFE_BREAK_TAUNT_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Huskar_Life_Break_Taunt : CDOTA_Buff {
     FIELD(m_hZombieTarget, CHandle);                        // CHandle< CBaseEntity > (4)
     FIELD(m_bDidSetAttackTarget, bool);                     // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x34ADF38, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34B46C0, 125 total) ---
 };
 
 } // namespace sdk

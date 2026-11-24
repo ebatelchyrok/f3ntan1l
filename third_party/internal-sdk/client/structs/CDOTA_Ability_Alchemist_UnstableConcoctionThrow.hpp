@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Alchemist_UnstableConcoctionThrow (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_ALCHEMIST_UNSTABLECONCOCTIONTHROW_HPP
 #define ISDK_CDOTA_ABILITY_ALCHEMIST_UNSTABLECONCOCTIONTHROW_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Ability_Alchemist_UnstableConcoctionThrow : C_DOTABaseAbility {
     FIELD(m_fCookTime, float);                              // float32 (4)
     FIELD(m_vProjectileLoc, Vec3);                          // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x4256838, 368 total) ---
+    // --- Virtual functions (vtable RVA: 0x42594A8, 368 total) ---
 };
 
 } // namespace sdk

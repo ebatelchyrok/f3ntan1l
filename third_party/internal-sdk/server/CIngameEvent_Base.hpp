@@ -2,7 +2,7 @@
 // Class: CIngameEvent_Base (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CINGAMEEVENT_BASE_HPP
 #define ISDK_CINGAMEEVENT_BASE_HPP
@@ -54,7 +54,7 @@ struct CIngameEvent_Base : CBaseEntity {
     FIELD_BLOB(m_ppVecCavernCrawlMapResult, 24);            // CUtlVector< DOTACavernCrawlMapResult_t >*[24] (192)
     FIELD(m_event_lobby_updated, int32_t);                  // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3D3E5F8, 254 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D411C8, 254 total) ---
 };
 
 } // namespace sdk

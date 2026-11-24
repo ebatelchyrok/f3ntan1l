@@ -2,7 +2,7 @@
 // Class: CTriggerVolume (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseModelEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CTRIGGERVOLUME_HPP
 #define ISDK_CTRIGGERVOLUME_HPP
@@ -19,7 +19,7 @@ struct CTriggerVolume : CBaseModelEntity {
     FIELD(m_iFilterName, void*);                            // CUtlSymbolLarge (8)
     FIELD(m_hFilter, CHandle);                              // CHandle< CBaseFilter > (4)
 
-    // --- Virtual functions (vtable RVA: 0x3E8AFB0, 281 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E8DB80, 281 total) ---
 };
 
 } // namespace sdk

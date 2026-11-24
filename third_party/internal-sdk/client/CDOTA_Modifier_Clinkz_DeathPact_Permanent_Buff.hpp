@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Clinkz_DeathPact_Permanent_Buff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CLINKZ_DEATHPACT_PERMANENT_BUFF_HPP
 #define ISDK_CDOTA_MODIFIER_CLINKZ_DEATHPACT_PERMANENT_BUFF_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Clinkz_DeathPact_Permanent_Buff : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Clinkz_DeathPact_Permanent_Buff");
 
 
-    // --- Virtual functions (vtable RVA: 0x421E880, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4221F90, 111 total) ---
 };
 
 } // namespace sdk

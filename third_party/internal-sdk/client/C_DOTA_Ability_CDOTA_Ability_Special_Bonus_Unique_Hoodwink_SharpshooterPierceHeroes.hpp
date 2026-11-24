@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_CDOTA_Ability_Special_Bonus_Unique_Hoodwink_SharpshooterPierceHeroes (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_CDOTA_ABILITY_SPECIAL_BONUS_UNIQUE_HOODWINK_SHARPSHOOTERPIERCEHEROES_HPP
 #define ISDK_C_DOTA_ABILITY_CDOTA_ABILITY_SPECIAL_BONUS_UNIQUE_HOODWINK_SHARPSHOOTERPIERCEHEROES_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_CDOTA_Ability_Special_Bonus_Unique_Hoodwink_SharpshooterPi
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_CDOTA_Ability_Special_Bonus_Unique_Hoodwink_SharpshooterPierceHeroes");
 
 
-    // --- Virtual functions (vtable RVA: 0x4E0C220, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4E0DF10, 366 total) ---
 };
 
 } // namespace sdk

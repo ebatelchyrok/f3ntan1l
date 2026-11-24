@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Dazzle_ShadowWave (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_DAZZLE_SHADOWWAVE_HPP
 #define ISDK_CDOTA_ABILITY_DAZZLE_SHADOWWAVE_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Ability_Dazzle_ShadowWave : CDOTABaseAbility {
     FIELD(max_targets, int32_t);                            // int32 (4)
     FIELD(scepter_heal_pct, float);                         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x352BF60, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x352FDE0, 424 total) ---
 };
 
 } // namespace sdk

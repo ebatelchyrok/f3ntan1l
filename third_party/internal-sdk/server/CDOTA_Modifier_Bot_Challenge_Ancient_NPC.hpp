@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Bot_Challenge_Ancient_NPC (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BOT_CHALLENGE_ANCIENT_NPC_HPP
 #define ISDK_CDOTA_MODIFIER_BOT_CHALLENGE_ANCIENT_NPC_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Bot_Challenge_Ancient_NPC : CDOTA_Buff {
 
     FIELD(m_hTarget, CHandle);                              // CHandle< CDOTA_BaseNPC > (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F18AA8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F1BC58, 125 total) ---
 };
 
 } // namespace sdk

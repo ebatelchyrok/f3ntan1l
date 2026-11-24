@@ -2,7 +2,7 @@
 // Class: CSurvivorsPowerUp_AreaAttack_CircleConstant (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsPowerUp_AreaAttack_Circle
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSPOWERUP_AREAATTACK_CIRCLECONSTANT_HPP
 #define ISDK_CSURVIVORSPOWERUP_AREAATTACK_CIRCLECONSTANT_HPP
@@ -19,7 +19,7 @@ struct CSurvivorsPowerUp_AreaAttack_CircleConstant : CSurvivorsPowerUp_AreaAttac
     FIELD_PTR(m_pParticleEffect, void*);                    // CNewParticleEffect* (8)
     FIELD(m_flNextTrailCreationTimer, float);               // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4FB9B98, 32 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FBB878, 32 total) ---
 };
 
 } // namespace sdk

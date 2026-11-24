@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Rattletrap_Cogs_Movement (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_RATTLETRAP_COGS_MOVEMENT_HPP
 #define ISDK_CDOTA_MODIFIER_RATTLETRAP_COGS_MOVEMENT_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Rattletrap_Cogs_Movement : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Rattletrap_Cogs_Movement");
 
 
-    // --- Virtual functions (vtable RVA: 0x4326CE0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4328300, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Morphling_Syntropy (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MORPHLING_SYNTROPY_HPP
 #define ISDK_CDOTA_MODIFIER_MORPHLING_SYNTROPY_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Morphling_Syntropy : CDOTA_Buff {
     FIELD(attack_range_bonus, int32_t);                     // int32 (4)
     FIELD_BLOB(m_InFlightAttackRecords, 24);                // CUtlVector< AttackRecord_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x31CE328, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x318ADD0, 125 total) ---
 };
 
 } // namespace sdk

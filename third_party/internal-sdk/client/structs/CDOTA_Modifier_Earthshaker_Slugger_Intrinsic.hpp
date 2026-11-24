@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Earthshaker_Slugger_Intrinsic (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_EARTHSHAKER_SLUGGER_INTRINSIC_HPP
 #define ISDK_CDOTA_MODIFIER_EARTHSHAKER_SLUGGER_INTRINSIC_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Earthshaker_Slugger_Intrinsic : CDOTA_Buff {
 
     FIELD_BLOB(m_EnchantTotemAttackRecords, 24);            // CUtlVector< AttackRecord_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x3F9DE28, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FA0E48, 111 total) ---
 };
 
 } // namespace sdk

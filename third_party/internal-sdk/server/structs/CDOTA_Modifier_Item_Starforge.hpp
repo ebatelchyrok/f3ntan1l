@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Starforge (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_STARFORGE_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_STARFORGE_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Item_Starforge : CDOTA_Buff_Item {
     FIELD(spell_amp, float);                                // float32 (4)
     FIELD(mana_regen_multiplier, float);                    // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3ABAD28, 132 total) ---
+    // --- Virtual functions (vtable RVA: 0x3ABE4B0, 132 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Sven_Warcry_Barrier (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SVEN_WARCRY_BARRIER_HPP
 #define ISDK_CDOTA_MODIFIER_SVEN_WARCRY_BARRIER_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Sven_Warcry_Barrier : CDOTA_Buff {
     FIELD(absorb_amount, int32_t);                          // int32 (4)
     FIELD(m_nAbsorbRemaining, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x32621D0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3266220, 125 total) ---
 };
 
 } // namespace sdk

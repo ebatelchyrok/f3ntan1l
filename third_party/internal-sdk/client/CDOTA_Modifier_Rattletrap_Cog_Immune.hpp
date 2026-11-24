@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Rattletrap_Cog_Immune (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_DebuffImmune
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_RATTLETRAP_COG_IMMUNE_HPP
 #define ISDK_CDOTA_MODIFIER_RATTLETRAP_COG_IMMUNE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Rattletrap_Cog_Immune : CDOTA_Modifier_DebuffImmune {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Rattletrap_Cog_Immune");
 
 
-    // --- Virtual functions (vtable RVA: 0x432E1C8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x432F828, 111 total) ---
 };
 
 } // namespace sdk

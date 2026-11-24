@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Magnataur_Empower (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MAGNATAUR_EMPOWER_HPP
 #define ISDK_CDOTA_MODIFIER_MAGNATAUR_EMPOWER_HPP
@@ -26,7 +26,7 @@ struct CDOTA_Modifier_Magnataur_Empower : CDOTA_Buff {
     FIELD(self_multiplier_bonus_max_stacks, int32_t);       // int32 (4)
     FIELD(self_multiplier_bonus_per_stack, int32_t);        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x44C8A70, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x44CBA90, 111 total) ---
 };
 
 } // namespace sdk

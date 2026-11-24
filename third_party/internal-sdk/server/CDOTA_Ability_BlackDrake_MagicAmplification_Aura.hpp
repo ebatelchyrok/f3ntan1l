@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_BlackDrake_MagicAmplification_Aura (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_BLACKDRAKE_MAGICAMPLIFICATION_AURA_HPP
 #define ISDK_CDOTA_ABILITY_BLACKDRAKE_MAGICAMPLIFICATION_AURA_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_BlackDrake_MagicAmplification_Aura : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_BlackDrake_MagicAmplification_Aura");
 
 
-    // --- Virtual functions (vtable RVA: 0x3D93F68, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D96BF8, 424 total) ---
 };
 
 } // namespace sdk

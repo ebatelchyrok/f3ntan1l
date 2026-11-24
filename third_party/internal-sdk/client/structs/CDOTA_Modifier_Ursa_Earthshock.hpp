@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Ursa_Earthshock (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_URSA_EARTHSHOCK_HPP
 #define ISDK_CDOTA_MODIFIER_URSA_EARTHSHOCK_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Ursa_Earthshock : CDOTA_Buff {
 
     FIELD(movement_slow, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x418A980, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x418DC78, 112 total) ---
     VFUNC_RAW(111);                                         // sig: 66 0F 6E 81 F8 1A 00 00 33 C0 0F 5B C0 4...
 };
 

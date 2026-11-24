@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Wisp_Tether_Haste (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WISP_TETHER_HASTE_HPP
 #define ISDK_CDOTA_MODIFIER_WISP_TETHER_HASTE_HPP
@@ -17,8 +17,8 @@ struct CDOTA_Modifier_Wisp_Tether_Haste : CDOTA_Buff {
 
     FIELD(movespeed, float);                                // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x387F6B0, 126 total) ---
-    VFUNC(125, int32_t, GetHealth);                         // source: member_infer
+    // --- Virtual functions (vtable RVA: 0x3883290, 126 total) ---
+    VFUNC_RAW(125);                                         // sig: 8B 81 F8 1A 00 00 89 42 04 33 C0 48 89 4...
 };
 
 } // namespace sdk

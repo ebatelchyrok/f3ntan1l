@@ -2,7 +2,7 @@
 // Class: C_EnvCombinedLightProbeVolumeAlias_func_combined_light_probe_volume (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_EnvCombinedLightProbeVolume
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_ENVCOMBINEDLIGHTPROBEVOLUMEALIAS_FUNC_COMBINED_LIGHT_PROBE_VOLUME_HPP
 #define ISDK_C_ENVCOMBINEDLIGHTPROBEVOLUMEALIAS_FUNC_COMBINED_LIGHT_PROBE_VOLUME_HPP
@@ -16,7 +16,7 @@ struct C_EnvCombinedLightProbeVolumeAlias_func_combined_light_probe_volume : C_E
     SCHEMA_CLASS("client.dll", "C_EnvCombinedLightProbeVolumeAlias_func_combined_light_probe_volume");
 
 
-    // --- Virtual functions (vtable RVA: 0x3D95FC0, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D97FC0, 229 total) ---
 };
 
 } // namespace sdk

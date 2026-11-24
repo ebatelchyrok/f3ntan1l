@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Undying_FleshGolem_Intrinsic (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_UNDYING_FLESHGOLEM_INTRINSIC_HPP
 #define ISDK_CDOTA_MODIFIER_UNDYING_FLESHGOLEM_INTRINSIC_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Undying_FleshGolem_Intrinsic : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Undying_FleshGolem_Intrinsic");
 
 
-    // --- Virtual functions (vtable RVA: 0x4554D60, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4557630, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Item_Crimson_Guard (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ITEM_CRIMSON_GUARD_HPP
 #define ISDK_CDOTA_ITEM_CRIMSON_GUARD_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Item_Crimson_Guard : CDOTA_Item {
     SCHEMA_CLASS("server.dll", "CDOTA_Item_Crimson_Guard");
 
 
-    // --- Virtual functions (vtable RVA: 0x39C48D8, 484 total) ---
+    // --- Virtual functions (vtable RVA: 0x39C8038, 484 total) ---
 };
 
 } // namespace sdk

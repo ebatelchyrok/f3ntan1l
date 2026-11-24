@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Ogre_Magi_Fireblast (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_OGRE_MAGI_FIREBLAST_HPP
 #define ISDK_C_DOTA_ABILITY_OGRE_MAGI_FIREBLAST_HPP
@@ -17,9 +17,9 @@ struct C_DOTA_Ability_Ogre_Magi_Fireblast : C_DOTABaseAbility {
 
     FIELD(m_nMostRecentMulticastCount, int32_t);            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x452C078, 371 total) ---
+    // --- Virtual functions (vtable RVA: 0x452E948, 371 total) ---
     VFUNC_RAW(366);                                         // sig: 48 89 5C 24 18 55 48 83 EC 50 48 8B EA 4...
-    VFUNC_RAW(367);                                         // sig: 48 83 EC 48 F3 0F 10 05 1C 2B A9 02 48 8...
+    VFUNC_RAW(367);                                         // sig: 48 83 EC 48 F3 0F 10 05 9C 34 A9 02 48 8...
     VFUNC_RAW(368);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(369);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(370);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...

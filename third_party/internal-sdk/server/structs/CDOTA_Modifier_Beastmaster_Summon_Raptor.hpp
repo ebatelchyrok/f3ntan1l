@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Beastmaster_Summon_Raptor (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BEASTMASTER_SUMMON_RAPTOR_HPP
 #define ISDK_CDOTA_MODIFIER_BEASTMASTER_SUMMON_RAPTOR_HPP
@@ -28,7 +28,7 @@ struct CDOTA_Modifier_Beastmaster_Summon_Raptor : CDOTA_Buff {
     FIELD(m_flRotation, float);                             // float32 (4)
     FIELD(m_bCanAttack, bool);                              // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x330DAB0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33148F8, 125 total) ---
 };
 
 } // namespace sdk

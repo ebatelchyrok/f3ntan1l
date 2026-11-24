@@ -2,7 +2,7 @@
 // Class: CPulseCell_Step_PublicOutput (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CPulseCell_BaseFlow
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_STEP_PUBLICOUTPUT_HPP
 #define ISDK_CPULSECELL_STEP_PUBLICOUTPUT_HPP
@@ -17,7 +17,7 @@ struct CPulseCell_Step_PublicOutput : CPulseCell_BaseFlow {
 
     FIELD_BLOB(m_OutputIndex, 4);                           // PulseRuntimeOutputIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x521DF70, 11 total) ---
+    // --- Virtual functions (vtable RVA: 0x521EF70, 11 total) ---
 };
 
 } // namespace sdk

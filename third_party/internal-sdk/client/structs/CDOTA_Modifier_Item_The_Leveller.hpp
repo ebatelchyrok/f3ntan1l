@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_The_Leveller (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_THE_LEVELLER_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_THE_LEVELLER_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Item_The_Leveller : CDOTA_Buff_Item {
     FIELD(bonus_armor, int32_t);                            // int32 (4)
     FIELD(demolish, int32_t);                               // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x48C7C30, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x48CA540, 112 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CTonemapController2Alias_env_tonemap_controller2 (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CTonemapController2
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CTONEMAPCONTROLLER2ALIAS_ENV_TONEMAP_CONTROLLER2_HPP
 #define ISDK_CTONEMAPCONTROLLER2ALIAS_ENV_TONEMAP_CONTROLLER2_HPP
@@ -16,7 +16,7 @@ struct CTonemapController2Alias_env_tonemap_controller2 : CTonemapController2 {
     SCHEMA_CLASS("server.dll", "CTonemapController2Alias_env_tonemap_controller2");
 
 
-    // --- Virtual functions (vtable RVA: 0x2FE08E8, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x2FE38E8, 236 total) ---
 };
 
 } // namespace sdk

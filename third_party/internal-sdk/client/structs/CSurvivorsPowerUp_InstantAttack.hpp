@@ -2,7 +2,7 @@
 // Class: CSurvivorsPowerUp_InstantAttack (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsPowerUp
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSPOWERUP_INSTANTATTACK_HPP
 #define ISDK_CSURVIVORSPOWERUP_INSTANTATTACK_HPP
@@ -18,7 +18,7 @@ struct CSurvivorsPowerUp_InstantAttack : CSurvivorsPowerUp {
     FIELD_BLOB(m_sParticle, 224);                           // CResourceNameTyped< CWeakHandle< InfoForResourceTypeIParticleSystemDefinition > > (224)
     FIELD(m_eTargeting, int32_t);                           // ESurvivorsAttackTargeting (4)
 
-    // --- Virtual functions (vtable RVA: 0x4FB9F00, 27 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FBBBE0, 27 total) ---
 };
 
 } // namespace sdk

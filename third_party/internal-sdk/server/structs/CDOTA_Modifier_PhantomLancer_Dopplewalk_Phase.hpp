@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_PhantomLancer_Dopplewalk_Phase (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PHANTOMLANCER_DOPPLEWALK_PHASE_HPP
 #define ISDK_CDOTA_MODIFIER_PHANTOMLANCER_DOPPLEWALK_PHASE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_PhantomLancer_Dopplewalk_Phase : CDOTA_Buff {
 
     FIELD(vTargetPosition, Vec3);                           // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x32951F8, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3299240, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 33 C0 C7 02 01 00 00 00 48 89 42 08 48 8...
 };
 

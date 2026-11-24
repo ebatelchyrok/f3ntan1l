@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Weaver_TimeLapse (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_WEAVER_TIMELAPSE_HPP
 #define ISDK_CDOTA_ABILITY_WEAVER_TIMELAPSE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_Weaver_TimeLapse : CDOTABaseAbility {
 
     FIELD(m_nNPCSpawnedID, int32_t);                        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3659790, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x365D020, 424 total) ---
 };
 
 } // namespace sdk

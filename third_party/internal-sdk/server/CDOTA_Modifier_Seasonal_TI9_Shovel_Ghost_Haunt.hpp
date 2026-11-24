@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Seasonal_TI9_Shovel_Ghost_Haunt (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SEASONAL_TI9_SHOVEL_GHOST_HAUNT_HPP
 #define ISDK_CDOTA_MODIFIER_SEASONAL_TI9_SHOVEL_GHOST_HAUNT_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Seasonal_TI9_Shovel_Ghost_Haunt : CDOTA_Buff {
     FIELD(m_flLastMoveTime, float);                         // GameTime_t (4)
     FIELD(m_hGhost, CHandle);                               // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F23840, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F263F0, 125 total) ---
 };
 
 } // namespace sdk

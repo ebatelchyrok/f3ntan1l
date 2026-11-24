@@ -2,7 +2,7 @@
 // Class: C_DOTA_PlayerResource (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_PLAYERRESOURCE_HPP
 #define ISDK_C_DOTA_PLAYERRESOURCE_HPP
@@ -41,7 +41,7 @@ struct C_DOTA_PlayerResource : C_BaseEntity {
     FIELD(m_nEventPlayerInfo, int32_t);                     // int32 (4)
     FIELD(m_nInventoryUpdated, int32_t);                    // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4ABA510, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x4ABC220, 229 total) ---
 };
 
 } // namespace sdk

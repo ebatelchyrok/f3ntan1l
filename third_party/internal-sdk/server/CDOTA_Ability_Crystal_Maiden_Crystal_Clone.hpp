@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Crystal_Maiden_Crystal_Clone (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_CRYSTAL_MAIDEN_CRYSTAL_CLONE_HPP
 #define ISDK_CDOTA_ABILITY_CRYSTAL_MAIDEN_CRYSTAL_CLONE_HPP
@@ -16,8 +16,8 @@ struct CDOTA_Ability_Crystal_Maiden_Crystal_Clone : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Crystal_Maiden_Crystal_Clone");
 
 
-    // --- Virtual functions (vtable RVA: 0x3200160, 425 total) ---
-    VFUNC_RAW(424);                                         // sig: 40 53 48 83 EC 20 48 8B D9 E8 ? ? ? ? 84... reads: 0x4C5, 0x4E8
+    // --- Virtual functions (vtable RVA: 0x3203E70, 425 total) ---
+    VFUNC_RAW(424);                                         // sig: 40 53 48 83 EC 20 48 8B D9 E8 ? ? ? ? 84...
 };
 
 } // namespace sdk

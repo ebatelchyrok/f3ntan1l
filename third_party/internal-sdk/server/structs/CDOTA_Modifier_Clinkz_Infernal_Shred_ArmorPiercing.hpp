@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Clinkz_Infernal_Shred_ArmorPiercing (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CLINKZ_INFERNAL_SHRED_ARMORPIERCING_HPP
 #define ISDK_CDOTA_MODIFIER_CLINKZ_INFERNAL_SHRED_ARMORPIERCING_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Clinkz_Infernal_Shred_ArmorPiercing : CDOTA_Buff {
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
     FIELD_BLOB(m_nFXStackIndex, 4);                         // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x34C3C80, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34CA6C8, 125 total) ---
 };
 
 } // namespace sdk

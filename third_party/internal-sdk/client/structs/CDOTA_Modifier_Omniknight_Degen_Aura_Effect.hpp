@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Omniknight_Degen_Aura_Effect (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_OMNIKNIGHT_DEGEN_AURA_EFFECT_HPP
 #define ISDK_CDOTA_MODIFIER_OMNIKNIGHT_DEGEN_AURA_EFFECT_HPP
@@ -20,9 +20,10 @@ struct CDOTA_Modifier_Omniknight_Degen_Aura_Effect : CDOTA_Buff {
     FIELD(stack_interval, float);                           // float32 (4)
     FIELD(linger_duration, float);                          // float32 (4)
     FIELD(max_stacks, int32_t);                             // int32 (4)
+    FIELD(m_bActive, bool);                                 // bool (1)
     FIELD(m_flLastActiveTime, float);                       // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x4319FC8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x431B270, 111 total) ---
 };
 
 } // namespace sdk

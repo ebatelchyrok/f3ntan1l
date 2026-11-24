@@ -2,7 +2,7 @@
 // Class: C_DOTA_DataCustomTeam (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_DataNonSpectator
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_DATACUSTOMTEAM_HPP
 #define ISDK_C_DOTA_DATACUSTOMTEAM_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_DataCustomTeam : C_DOTA_DataNonSpectator {
     SCHEMA_CLASS("client.dll", "C_DOTA_DataCustomTeam");
 
 
-    // --- Virtual functions (vtable RVA: 0x4A84D18, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A86A18, 229 total) ---
 };
 
 } // namespace sdk

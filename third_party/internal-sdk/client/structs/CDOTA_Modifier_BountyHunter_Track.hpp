@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_BountyHunter_Track (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BOUNTYHUNTER_TRACK_HPP
 #define ISDK_CDOTA_MODIFIER_BOUNTYHUNTER_TRACK_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_BountyHunter_Track : CDOTA_Buff {
     FIELD(aura_radius, int32_t);                            // int32 (4)
     FIELD(target_damage_amp, int32_t);                      // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x423A0A0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x423D410, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Windrunner_Windrun_Invis_Thinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WINDRUNNER_WINDRUN_INVIS_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_WINDRUNNER_WINDRUN_INVIS_THINKER_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Windrunner_Windrun_Invis_Thinker : CDOTA_Buff {
 
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x4048770, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x404B440, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_LegionCommander_Intimidate (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_LEGIONCOMMANDER_INTIMIDATE_HPP
 #define ISDK_CDOTA_ABILITY_LEGIONCOMMANDER_INTIMIDATE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_LegionCommander_Intimidate : C_DOTABaseAbility {
 
     FIELD(m_nLastHealthCost, int32_t);                      // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x44E2770, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x44E5040, 366 total) ---
 };
 
 } // namespace sdk

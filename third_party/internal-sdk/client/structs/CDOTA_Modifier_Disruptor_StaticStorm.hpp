@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Disruptor_StaticStorm (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DISRUPTOR_STATICSTORM_HPP
 #define ISDK_CDOTA_MODIFIER_DISRUPTOR_STATICSTORM_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Disruptor_StaticStorm : CDOTA_Buff {
     FIELD(attack_speed_reduction, int32_t);                 // int32 (4)
     FIELD(m_bHasScepter, bool);                             // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x43DDBD8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43E04D8, 111 total) ---
 };
 
 } // namespace sdk

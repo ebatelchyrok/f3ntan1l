@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Meepo_Poof_Damage_Sharing (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MEEPO_POOF_DAMAGE_SHARING_HPP
 #define ISDK_CDOTA_MODIFIER_MEEPO_POOF_DAMAGE_SHARING_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Meepo_Poof_Damage_Sharing : CDOTA_Buff {
     FIELD(damage_share_radius, int32_t);                    // int32 (4)
     FIELD_BLOB(m_BondedEntities, 24);                       // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x3790988, 128 total) ---
+    // --- Virtual functions (vtable RVA: 0x37941F0, 128 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 54 24 10 55 56 57 41 55 48 81 EC C...
     VFUNC_RAW(126);                                         // sig: 48 8B C4 56 41 54 41 56 48 81 EC A0 00 0...
     VFUNC_RAW(127);                                         // sig: 66 0F 6E 81 F8 1A 00 00 33 C0 0F 5B C0 4...

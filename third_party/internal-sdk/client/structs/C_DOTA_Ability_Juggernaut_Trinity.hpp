@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Juggernaut_Trinity (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_JUGGERNAUT_TRINITY_HPP
 #define ISDK_C_DOTA_ABILITY_JUGGERNAUT_TRINITY_HPP
@@ -20,7 +20,7 @@ struct C_DOTA_Ability_Juggernaut_Trinity : C_DOTABaseAbility {
     FIELD(jump_attack_radius, int32_t);                     // int32 (4)
     FIELD(attack_count, int32_t);                           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x400EBD8, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4011858, 366 total) ---
 };
 
 } // namespace sdk

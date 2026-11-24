@@ -2,7 +2,7 @@
 // Class: CDOTA_ArcanaDataEntity_FacelessVoid (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_ArcanaDataEntity_Base
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ARCANADATAENTITY_FACELESSVOID_HPP
 #define ISDK_CDOTA_ARCANADATAENTITY_FACELESSVOID_HPP
@@ -18,7 +18,7 @@ struct CDOTA_ArcanaDataEntity_FacelessVoid : CDOTA_ArcanaDataEntity_Base {
     FIELD(m_nNumPoints, int32_t);                           // int32 (4)
     FIELD(m_flShowPopupTime, float);                        // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x4932C80, 3 total) ---
+    // --- Virtual functions (vtable RVA: 0x4934950, 3 total) ---
 };
 
 } // namespace sdk

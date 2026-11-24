@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_MuertaReleaseEvent_RemoveGravestone (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MUERTARELEASEEVENT_REMOVEGRAVESTONE_HPP
 #define ISDK_CDOTA_MODIFIER_MUERTARELEASEEVENT_REMOVEGRAVESTONE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_MuertaReleaseEvent_RemoveGravestone : CDOTA_Buff {
     FIELD_BLOB(m_nParticleIndex, 4);                        // ParticleIndex_t (4)
     FIELD_PTR(m_pActiveGravestones, void*);                 // CUtlVector< ParticleIndex_t >* (8)
 
-    // --- Virtual functions (vtable RVA: 0x3D3DFE8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D40BB8, 125 total) ---
 };
 
 } // namespace sdk

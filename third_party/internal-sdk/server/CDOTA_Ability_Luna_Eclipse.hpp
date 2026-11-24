@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Luna_Eclipse (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_LUNA_ECLIPSE_HPP
 #define ISDK_CDOTA_ABILITY_LUNA_ECLIPSE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_Luna_Eclipse : CDOTABaseAbility {
 
     FIELD(m_bIsScepterCast, bool);                          // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3603350, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3606CB0, 424 total) ---
 };
 
 } // namespace sdk

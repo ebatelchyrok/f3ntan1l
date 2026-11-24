@@ -2,7 +2,7 @@
 // Class: CFoWBlockerEntity (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CFOWBLOCKERENTITY_HPP
 #define ISDK_CFOWBLOCKERENTITY_HPP
@@ -16,7 +16,7 @@ struct CFoWBlockerEntity : CBaseEntity {
     SCHEMA_CLASS("server.dll", "CFoWBlockerEntity");
 
 
-    // --- Virtual functions (vtable RVA: 0x3F61288, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F63E38, 236 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Creature_HybridFlyer (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CREATURE_HYBRIDFLYER_HPP
 #define ISDK_CDOTA_MODIFIER_CREATURE_HYBRIDFLYER_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Creature_HybridFlyer : CDOTA_Buff {
 
     FIELD_BLOB(m_ctTimer, 24);                              // CountdownTimer (24)
 
-    // --- Virtual functions (vtable RVA: 0x3F2B3F8, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F2DFB8, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 48 8B C4 41 56 48 81 EC F0 00 00 00 48 8...
 };
 

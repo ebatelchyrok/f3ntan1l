@@ -2,7 +2,7 @@
 // Class: CFilterAttributeInt (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseFilter
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CFILTERATTRIBUTEINT_HPP
 #define ISDK_CFILTERATTRIBUTEINT_HPP
@@ -17,7 +17,7 @@ struct CFilterAttributeInt : CBaseFilter {
 
     FIELD(m_sAttributeName, void*);                         // CUtlSymbolLarge (8)
 
-    // --- Virtual functions (vtable RVA: 0x3DF1810, 238 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DF4400, 238 total) ---
 };
 
 } // namespace sdk

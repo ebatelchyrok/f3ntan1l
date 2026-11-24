@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Dawnbreaker_Solar_Guardian_After_Land (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DAWNBREAKER_SOLAR_GUARDIAN_AFTER_LAND_HPP
 #define ISDK_CDOTA_MODIFIER_DAWNBREAKER_SOLAR_GUARDIAN_AFTER_LAND_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Dawnbreaker_Solar_Guardian_After_Land : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Dawnbreaker_Solar_Guardian_After_Land");
 
 
-    // --- Virtual functions (vtable RVA: 0x43BAFD8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43BD8D8, 111 total) ---
 };
 
 } // namespace sdk

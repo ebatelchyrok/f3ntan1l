@@ -2,7 +2,7 @@
 // Class: C_DOTA_Item_Buckler (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ITEM_BUCKLER_HPP
 #define ISDK_C_DOTA_ITEM_BUCKLER_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Item_Buckler : C_DOTA_Item {
     SCHEMA_CLASS("client.dll", "C_DOTA_Item_Buckler");
 
 
-    // --- Virtual functions (vtable RVA: 0x4681F80, 409 total) ---
+    // --- Virtual functions (vtable RVA: 0x4684860, 409 total) ---
 };
 
 } // namespace sdk

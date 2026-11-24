@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Elder_Titan_Fundamental_Fury (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ELDER_TITAN_FUNDAMENTAL_FURY_HPP
 #define ISDK_CDOTA_MODIFIER_ELDER_TITAN_FUNDAMENTAL_FURY_HPP
@@ -26,8 +26,8 @@ struct CDOTA_Modifier_Elder_Titan_Fundamental_Fury : CDOTA_Buff {
     FIELD(m_nDamage, int32_t);                              // int32 (4)
     FIELD(m_nArmor, int32_t);                               // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x369DD00, 127 total) ---
-    VFUNC_RAW(125);                                         // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 91 08 1... reads: 0x1B08
+    // --- Virtual functions (vtable RVA: 0x36A15C8, 127 total) ---
+    VFUNC_RAW(125);                                         // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 91 08 1...
     VFUNC_RAW(126);                                         // sig: 66 0F 6E 81 1C 1B 00 00 33 C0 0F 5B C0 4...
 };
 

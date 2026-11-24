@@ -2,7 +2,7 @@
 // Class: CPlayer_MovementServices (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CPlayerPawnComponent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPLAYER_MOVEMENTSERVICES_HPP
 #define ISDK_CPLAYER_MOVEMENTSERVICES_HPP
@@ -35,7 +35,7 @@ struct CPlayer_MovementServices : CPlayerPawnComponent {
     FIELD(m_vecLastMovementImpulses, Vec3);                 // Vector (12)
     FIELD(m_vecOldViewAngles, QAngle);                      // QAngle (12)
 
-    // --- Virtual functions (vtable RVA: 0x4A35D88, 54 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A37A98, 54 total) ---
 };
 
 } // namespace sdk

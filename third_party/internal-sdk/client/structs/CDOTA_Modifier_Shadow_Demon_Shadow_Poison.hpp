@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Shadow_Demon_Shadow_Poison (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SHADOW_DEMON_SHADOW_POISON_HPP
 #define ISDK_CDOTA_MODIFIER_SHADOW_DEMON_SHADOW_POISON_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Shadow_Demon_Shadow_Poison : CDOTA_Buff {
     FIELD(max_multiply_stacks, int32_t);                    // int32 (4)
     FIELD_BLOB(m_nFXStackIndex, 4);                         // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x4304E60, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4305FF8, 111 total) ---
 };
 
 } // namespace sdk

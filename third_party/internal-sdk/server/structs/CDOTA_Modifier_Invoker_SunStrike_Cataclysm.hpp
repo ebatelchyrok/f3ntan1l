@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Invoker_SunStrike_Cataclysm (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_INVOKER_SUNSTRIKE_CATACLYSM_HPP
 #define ISDK_CDOTA_MODIFIER_INVOKER_SUNSTRIKE_CATACLYSM_HPP
@@ -25,7 +25,7 @@ struct CDOTA_Modifier_Invoker_SunStrike_Cataclysm : CDOTA_Buff {
     FIELD(m_vSoundPos, Vec3);                               // VectorWS (12)
     FIELD(m_bPlaySound, bool);                              // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x346F508, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34757B8, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CInfoCourierSpawn (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CINFOCOURIERSPAWN_HPP
 #define ISDK_CINFOCOURIERSPAWN_HPP
@@ -16,7 +16,7 @@ struct CInfoCourierSpawn : CPointEntity {
     SCHEMA_CLASS("server.dll", "CInfoCourierSpawn");
 
 
-    // --- Virtual functions (vtable RVA: 0x3347D10, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x334BCC0, 236 total) ---
 };
 
 } // namespace sdk

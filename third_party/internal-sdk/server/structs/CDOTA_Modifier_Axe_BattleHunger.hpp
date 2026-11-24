@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Axe_BattleHunger (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AXE_BATTLEHUNGER_HPP
 #define ISDK_CDOTA_MODIFIER_AXE_BATTLEHUNGER_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Axe_BattleHunger : CDOTA_Buff {
     FIELD(slow, int32_t);                                   // int32 (4)
     FIELD(should_stack, bool);                              // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3193750, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3197540, 125 total) ---
 };
 
 } // namespace sdk

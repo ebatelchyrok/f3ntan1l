@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Magnetic_Horn_Items (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MAGNETIC_HORN_ITEMS_HPP
 #define ISDK_CDOTA_MODIFIER_MAGNETIC_HORN_ITEMS_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Magnetic_Horn_Items : CDOTA_Buff {
 
     FIELD_BLOB(vecActivatedAbilities, 24);                  // CUtlVector< CDOTABaseAbility* > (24)
 
-    // --- Virtual functions (vtable RVA: 0x378AC68, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x378E8A8, 125 total) ---
 };
 
 } // namespace sdk

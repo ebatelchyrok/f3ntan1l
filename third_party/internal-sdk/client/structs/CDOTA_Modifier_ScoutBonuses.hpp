@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ScoutBonuses (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SCOUTBONUSES_HPP
 #define ISDK_CDOTA_MODIFIER_SCOUTBONUSES_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_ScoutBonuses : CDOTA_Buff {
     FIELD(increase_armor, float);                           // float32 (4)
     FIELD(max_armor, float);                                // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4900A60, 113 total) ---
+    // --- Virtual functions (vtable RVA: 0x4903C08, 113 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_ShadowWaveEffectPotion (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_SHADOWWAVEEFFECTPOTION_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_SHADOWWAVEEFFECTPOTION_HPP
@@ -26,7 +26,7 @@ struct CDOTA_Modifier_AghsFort_ShadowWaveEffectPotion : CDOTA_Buff_Item {
     FIELD(m_nDamage, int32_t);                              // int32 (4)
     FIELD(m_nMaxTargets, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4AD2DF8, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x4AD5778, 112 total) ---
     VFUNC_RAW(111);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

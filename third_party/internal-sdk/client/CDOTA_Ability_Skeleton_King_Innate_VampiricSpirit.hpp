@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Skeleton_King_Innate_VampiricSpirit (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SKELETON_KING_INNATE_VAMPIRICSPIRIT_HPP
 #define ISDK_CDOTA_ABILITY_SKELETON_KING_INNATE_VAMPIRICSPIRIT_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Skeleton_King_Innate_VampiricSpirit : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_Skeleton_King_Innate_VampiricSpirit");
 
 
-    // --- Virtual functions (vtable RVA: 0x40A0398, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x40A3018, 366 total) ---
 };
 
 } // namespace sdk

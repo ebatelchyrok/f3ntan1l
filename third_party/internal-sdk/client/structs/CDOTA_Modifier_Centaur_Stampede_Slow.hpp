@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Centaur_Stampede_Slow (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CENTAUR_STAMPEDE_SLOW_HPP
 #define ISDK_CDOTA_MODIFIER_CENTAUR_STAMPEDE_SLOW_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Centaur_Stampede_Slow : CDOTA_Buff {
     FIELD(cast_time_increase, int32_t);                     // int32 (4)
     FIELD(slow_movement_speed, int32_t);                    // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43B49E0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43B72C0, 111 total) ---
 };
 
 } // namespace sdk

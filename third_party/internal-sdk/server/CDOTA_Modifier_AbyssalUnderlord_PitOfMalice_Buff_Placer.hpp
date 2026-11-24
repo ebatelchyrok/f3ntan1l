@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AbyssalUnderlord_PitOfMalice_Buff_Placer (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ABYSSALUNDERLORD_PITOFMALICE_BUFF_PLACER_HPP
 #define ISDK_CDOTA_MODIFIER_ABYSSALUNDERLORD_PITOFMALICE_BUFF_PLACER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_AbyssalUnderlord_PitOfMalice_Buff_Placer : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_AbyssalUnderlord_PitOfMalice_Buff_Placer");
 
 
-    // --- Virtual functions (vtable RVA: 0x367B358, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x367EC38, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_ArcanaDataEntity_Razor (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_ArcanaDataEntity_Base
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ARCANADATAENTITY_RAZOR_HPP
 #define ISDK_CDOTA_ARCANADATAENTITY_RAZOR_HPP
@@ -17,7 +17,7 @@ struct CDOTA_ArcanaDataEntity_Razor : CDOTA_ArcanaDataEntity_Base {
 
     FIELD(m_nEmpoweredKills, int32_t);                      // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x32AA500, 3 total) ---
+    // --- Virtual functions (vtable RVA: 0x32AE520, 3 total) ---
 };
 
 } // namespace sdk

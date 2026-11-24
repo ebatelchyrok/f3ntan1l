@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_SpecialistsArray_ProcDamage (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_SPECIALISTSARRAY_PROCDAMAGE_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_SPECIALISTSARRAY_PROCDAMAGE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Item_SpecialistsArray_ProcDamage : CDOTA_Buff_Item {
     FIELD(base_proc_dmg, int32_t);                          // int32 (4)
     FIELD(proc_dmg_pct, int32_t);                           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3C4F8E0, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3C53070, 126 total) ---
 };
 
 } // namespace sdk

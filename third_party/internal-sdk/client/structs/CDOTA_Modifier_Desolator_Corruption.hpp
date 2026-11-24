@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Desolator_Corruption (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DESOLATOR_CORRUPTION_HPP
 #define ISDK_CDOTA_MODIFIER_DESOLATOR_CORRUPTION_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Desolator_Corruption : CDOTA_Buff {
 
     FIELD(corruption_armor, float);                         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4695E28, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4698708, 111 total) ---
 };
 
 } // namespace sdk

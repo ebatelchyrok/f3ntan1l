@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Omniknight_Hammer_Of_Purity_Bomb (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_OMNIKNIGHT_HAMMER_OF_PURITY_BOMB_HPP
 #define ISDK_CDOTA_MODIFIER_OMNIKNIGHT_HAMMER_OF_PURITY_BOMB_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Omniknight_Hammer_Of_Purity_Bomb : CDOTA_Buff {
 
     FIELD(movement_slow, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x35BB540, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x35BEF88, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_PineCone_AcornShot_Slow (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PINECONE_ACORNSHOT_SLOW_HPP
 #define ISDK_CDOTA_MODIFIER_PINECONE_ACORNSHOT_SLOW_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_PineCone_AcornShot_Slow : CDOTA_Buff {
 
     FIELD(slow, int32_t);                                   // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4AC8E60, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4ACB8E8, 111 total) ---
 };
 
 } // namespace sdk

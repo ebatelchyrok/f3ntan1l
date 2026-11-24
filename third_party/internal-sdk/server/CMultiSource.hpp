@@ -2,7 +2,7 @@
 // Class: CMultiSource (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CLogicalEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CMULTISOURCE_HPP
 #define ISDK_CMULTISOURCE_HPP
@@ -22,7 +22,7 @@ struct CMultiSource : CLogicalEntity {
     FIELD(m_iTotal, int32_t);                               // int32 (4)
     FIELD(m_globalstate, void*);                            // CUtlSymbolLarge (8)
 
-    // --- Virtual functions (vtable RVA: 0x3E49B60, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E4C730, 236 total) ---
 };
 
 } // namespace sdk

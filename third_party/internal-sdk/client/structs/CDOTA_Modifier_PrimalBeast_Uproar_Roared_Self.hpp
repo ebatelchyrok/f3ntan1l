@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_PrimalBeast_Uproar_Roared_Self (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PRIMALBEAST_UPROAR_ROARED_SELF_HPP
 #define ISDK_CDOTA_MODIFIER_PRIMALBEAST_UPROAR_ROARED_SELF_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_PrimalBeast_Uproar_Roared_Self : CDOTA_Buff {
     FIELD(roared_bonus_aoe_pct, int32_t);                   // int32 (4)
     FIELD(m_nBuffStackCount, int32_t);                      // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x459D720, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x459FFD0, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Venomancer_PoisonStingWard (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VENOMANCER_POISONSTINGWARD_HPP
 #define ISDK_CDOTA_MODIFIER_VENOMANCER_POISONSTINGWARD_HPP
@@ -21,10 +21,10 @@ struct CDOTA_Modifier_Venomancer_PoisonStingWard : CDOTA_Buff {
     FIELD(m_nTicksRemaining, int32_t);                      // int32 (4)
     FIELD(m_flAttackDamage, float);                         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4180150, 115 total) ---
-    VFUNC_RAW(111);                                         // sig: F3 0F 10 81 FC 1A 00 00 33 C0 0F 57 05 D... reads: 0x1AFC
-    VFUNC_RAW(112);                                         // sig: F3 0F 10 81 00 1B 00 00 33 C0 0F 57 05 A... reads: 0x1B00
-    VFUNC_RAW(113);                                         // sig: 8B 81 F8 1A 00 00 89 42 04 33 C0 48 89 4... reads: armor_reduction
+    // --- Virtual functions (vtable RVA: 0x4183560, 115 total) ---
+    VFUNC_RAW(111);                                         // sig: F3 0F 10 81 FC 1A 00 00 33 C0 0F 57 05 F...
+    VFUNC_RAW(112);                                         // sig: F3 0F 10 81 00 1B 00 00 33 C0 0F 57 05 C...
+    VFUNC_RAW(113);                                         // sig: 8B 81 F8 1A 00 00 89 42 04 33 C0 48 89 4...
     VFUNC_RAW(114);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

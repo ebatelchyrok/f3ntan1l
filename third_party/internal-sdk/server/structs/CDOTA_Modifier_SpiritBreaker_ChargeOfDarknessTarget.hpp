@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_SpiritBreaker_ChargeOfDarknessTarget (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SPIRITBREAKER_CHARGEOFDARKNESSTARGET_HPP
 #define ISDK_CDOTA_MODIFIER_SPIRITBREAKER_CHARGEOFDARKNESSTARGET_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_SpiritBreaker_ChargeOfDarknessTarget : CDOTA_Buff {
     FIELD(m_hTarget, CHandle);                              // CHandle< CBaseEntity > (4)
     FIELD_BLOB(m_iChargeTargetEntityIndex, 4);              // CEntityIndex (4)
 
-    // --- Virtual functions (vtable RVA: 0x35BE1D8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x35C1048, 125 total) ---
 };
 
 } // namespace sdk

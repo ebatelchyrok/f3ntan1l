@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Mjollnir_Static (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_MJOLLNIR_STATIC_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_MJOLLNIR_STATIC_HPP
@@ -25,7 +25,7 @@ struct CDOTA_Modifier_Item_Mjollnir_Static : CDOTA_Buff {
     FIELD(chain_damage_per_charge, int32_t);                // int32 (4)
     FIELD_BLOB(m_StaticTimer, 24);                          // CountdownTimer (24)
 
-    // --- Virtual functions (vtable RVA: 0x3A45190, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3A488B8, 125 total) ---
 };
 
 } // namespace sdk

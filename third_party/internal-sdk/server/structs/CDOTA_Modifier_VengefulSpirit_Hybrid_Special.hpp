@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_VengefulSpirit_Hybrid_Special (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VENGEFULSPIRIT_HYBRID_SPECIAL_HPP
 #define ISDK_CDOTA_MODIFIER_VENGEFULSPIRIT_HYBRID_SPECIAL_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_VengefulSpirit_Hybrid_Special : CDOTA_Buff {
     FIELD(m_bLeftoverHybrid, bool);                         // bool (1)
     FIELD(scepter_illusion_ms_bonus_pct, int32_t);          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x326E820, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3272870, 125 total) ---
 };
 
 } // namespace sdk

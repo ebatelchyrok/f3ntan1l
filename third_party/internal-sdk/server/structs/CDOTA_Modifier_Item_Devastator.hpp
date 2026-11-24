@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Devastator (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_DEVASTATOR_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_DEVASTATOR_HPP
@@ -28,7 +28,7 @@ struct CDOTA_Modifier_Item_Devastator : CDOTA_Buff_Item {
     FIELD(reduction_duration, float);                       // float32 (4)
     FIELD_BLOB(m_InFlightWitchBladeAttackRecords, 24);      // CUtlVector< AttackRecord_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x3B34B80, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3B38310, 126 total) ---
     VFUNC_RAW(125);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

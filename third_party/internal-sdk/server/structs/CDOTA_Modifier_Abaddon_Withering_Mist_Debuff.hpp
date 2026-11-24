@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Abaddon_Withering_Mist_Debuff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ABADDON_WITHERING_MIST_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_ABADDON_WITHERING_MIST_DEBUFF_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Abaddon_Withering_Mist_Debuff : CDOTA_Buff {
     FIELD(max_heal_reduction_pct, float);                   // float32 (4)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x368D268, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3690B70, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 5C 24 10 48 89 6C 24 18 56 48 83 E...
 };
 

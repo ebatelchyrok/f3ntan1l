@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_LoneDruid_SpiritBear_Demolish (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LONEDRUID_SPIRITBEAR_DEMOLISH_HPP
 #define ISDK_CDOTA_MODIFIER_LONEDRUID_SPIRITBEAR_DEMOLISH_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_LoneDruid_SpiritBear_Demolish : CDOTA_Buff {
     FIELD(bonus_building_damage, int32_t);                  // int32 (4)
     FIELD(bonus_damage_against_entangled, int32_t);         // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x432EE90, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4331F88, 111 total) ---
 };
 
 } // namespace sdk

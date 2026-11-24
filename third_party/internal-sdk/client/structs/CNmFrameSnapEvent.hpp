@@ -2,7 +2,7 @@
 // Class: CNmFrameSnapEvent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmEvent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMFRAMESNAPEVENT_HPP
 #define ISDK_CNMFRAMESNAPEVENT_HPP
@@ -16,10 +16,10 @@ struct CNmFrameSnapEvent {
 
     FIELD(m_frameSnapMode, int32_t);                        // NmFrameSnapEventMode_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x50EA948, 9 total) ---
+    // --- Virtual functions (vtable RVA: 0x50EC638, 9 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: 40 55 53 56 48 8B EC 48 83 EC 70 48 8B D...
-    VFUNC_RAW(2);                                           // sig: 4C 8D 05 ? ? ? ? E9 ? ? ? ? CC CC CC CC ...
+    VFUNC_RAW(2);                                           // sig: 4C 8D 05 ? ? ? ? ? 04 00 00 00 CC CC CC ...
     VFUNC_RAW(4);                                           // sig: 40 53 48 83 EC 20 48 8B D9 F6 C2 01 74 0...
     VFUNC_RAW(8);                                           // sig: 40 53 48 83 EC 20 33 C0 C7 42 04 00 01 0...
 };

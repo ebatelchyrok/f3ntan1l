@@ -2,7 +2,7 @@
 // Class: C_DOTA_MapTree (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_BinaryObject
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_MAPTREE_HPP
 #define ISDK_C_DOTA_MAPTREE_HPP
@@ -17,7 +17,7 @@ struct C_DOTA_MapTree : C_DOTA_BinaryObject {
 
     FIELD(m_bInitialized, bool);                            // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4AE59B8, 285 total) ---
+    // --- Virtual functions (vtable RVA: 0x4AE76C0, 285 total) ---
 };
 
 } // namespace sdk

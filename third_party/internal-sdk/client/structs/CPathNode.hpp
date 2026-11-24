@@ -2,7 +2,7 @@
 // Class: CPathNode (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_PointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPATHNODE_HPP
 #define ISDK_CPATHNODE_HPP
@@ -23,7 +23,7 @@ struct CPathNode : C_PointEntity {
     FIELD_BLOB(m_xWSPrevParent, 32);                        // CTransformWS (32)
     FIELD(m_hPath, CHandle);                                // CHandle< CPathWithDynamicNodes > (4)
 
-    // --- Virtual functions (vtable RVA: 0x3DE9DE0, 230 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DEBDF0, 230 total) ---
 };
 
 } // namespace sdk

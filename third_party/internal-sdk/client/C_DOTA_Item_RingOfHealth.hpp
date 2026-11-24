@@ -2,7 +2,7 @@
 // Class: C_DOTA_Item_RingOfHealth (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ITEM_RINGOFHEALTH_HPP
 #define ISDK_C_DOTA_ITEM_RINGOFHEALTH_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Item_RingOfHealth : C_DOTA_Item {
     SCHEMA_CLASS("client.dll", "C_DOTA_Item_RingOfHealth");
 
 
-    // --- Virtual functions (vtable RVA: 0x4745720, 407 total) ---
+    // --- Virtual functions (vtable RVA: 0x4748038, 407 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Item_Foragers_Mana (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Item_Forage_Base
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ITEM_FORAGERS_MANA_HPP
 #define ISDK_CDOTA_ITEM_FORAGERS_MANA_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Item_Foragers_Mana : CDOTA_Item_Forage_Base {
     SCHEMA_CLASS("client.dll", "CDOTA_Item_Foragers_Mana");
 
 
-    // --- Virtual functions (vtable RVA: 0x4835C30, 408 total) ---
+    // --- Virtual functions (vtable RVA: 0x4838510, 408 total) ---
 };
 
 } // namespace sdk

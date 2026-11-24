@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Nevermore_Requiem (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_NEVERMORE_REQUIEM_HPP
 #define ISDK_CDOTA_ABILITY_NEVERMORE_REQUIEM_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Ability_Nevermore_Requiem : CDOTABaseAbility {
     FIELD_BLOB(m_vecHitTargets, 24);                        // CUtlVector< CHandle< CBaseEntity > > (24)
     FIELD_BLOB(m_vecReturnHitTargets, 24);                  // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x3254BB8, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3258BB8, 424 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Invoker_Tornado (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Ability_Invoker_InvokedBase
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_INVOKER_TORNADO_HPP
 #define ISDK_CDOTA_ABILITY_INVOKER_TORNADO_HPP
@@ -25,7 +25,7 @@ struct CDOTA_Ability_Invoker_Tornado : CDOTA_Ability_Invoker_InvokedBase {
     FIELD(twister_distance_interval, float);                // float32 (4)
     FIELD(twister_damage, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3563B48, 428 total) ---
+    // --- Virtual functions (vtable RVA: 0x35679C8, 428 total) ---
 };
 
 } // namespace sdk

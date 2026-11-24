@@ -2,7 +2,7 @@
 // Class: CPrecipitationVData (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CEntitySubclassVDataBase
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPRECIPITATIONVDATA_HPP
 #define ISDK_CPRECIPITATIONVDATA_HPP
@@ -27,7 +27,7 @@ struct CPrecipitationVData : CEntitySubclassVDataBase {
     FIELD(m_nUseSnapshotFromSurfaceGraph, int32_t);         // int32 (4)
     FIELD_BLOB(m_snapshotFilter, 4);                        // PrecipitationFilter_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3DB4318, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DB6318, 6 total) ---
 };
 
 } // namespace sdk

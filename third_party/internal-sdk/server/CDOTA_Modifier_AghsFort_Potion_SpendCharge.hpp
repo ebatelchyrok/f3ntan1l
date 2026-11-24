@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_Potion_SpendCharge (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_POTION_SPENDCHARGE_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_POTION_SPENDCHARGE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_AghsFort_Potion_SpendCharge : CDOTA_Buff_Item {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_AghsFort_Potion_SpendCharge");
 
 
-    // --- Virtual functions (vtable RVA: 0x3EA0420, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3EA3468, 126 total) ---
 };
 
 } // namespace sdk

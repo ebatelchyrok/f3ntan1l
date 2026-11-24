@@ -2,7 +2,7 @@
 // Class: CInfoSpawnGroupLandmark (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CINFOSPAWNGROUPLANDMARK_HPP
 #define ISDK_CINFOSPAWNGROUPLANDMARK_HPP
@@ -16,7 +16,7 @@ struct CInfoSpawnGroupLandmark : CPointEntity {
     SCHEMA_CLASS("server.dll", "CInfoSpawnGroupLandmark");
 
 
-    // --- Virtual functions (vtable RVA: 0x3E33FB0, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E36B80, 236 total) ---
 };
 
 } // namespace sdk

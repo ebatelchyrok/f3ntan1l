@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ManaDraught_Regeneration (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MANADRAUGHT_REGENERATION_HPP
 #define ISDK_CDOTA_MODIFIER_MANADRAUGHT_REGENERATION_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_ManaDraught_Regeneration : CDOTA_Buff {
     FIELD(m_fHealingDone, float);                           // float32 (4)
     FIELD(m_fUseSpeed, float);                              // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3BBE838, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3BC1FC8, 125 total) ---
 };
 
 } // namespace sdk

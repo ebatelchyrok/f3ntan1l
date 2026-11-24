@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Special_Bonus_Unique_Marci_Guardian_Lifesteal (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SPECIAL_BONUS_UNIQUE_MARCI_GUARDIAN_LIFESTEAL_HPP
 #define ISDK_CDOTA_ABILITY_SPECIAL_BONUS_UNIQUE_MARCI_GUARDIAN_LIFESTEAL_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Special_Bonus_Unique_Marci_Guardian_Lifesteal : C_DOTABaseA
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_Special_Bonus_Unique_Marci_Guardian_Lifesteal");
 
 
-    // --- Virtual functions (vtable RVA: 0x44EFDD0, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x44F26A0, 366 total) ---
 };
 
 } // namespace sdk

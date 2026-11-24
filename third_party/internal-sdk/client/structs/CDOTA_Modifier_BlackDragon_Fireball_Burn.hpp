@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_BlackDragon_Fireball_Burn (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BLACKDRAGON_FIREBALL_BURN_HPP
 #define ISDK_CDOTA_MODIFIER_BLACKDRAGON_FIREBALL_BURN_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_BlackDragon_Fireball_Burn : CDOTA_Buff {
     FIELD(burn_interval, float);                            // float32 (4)
     FIELD(damage, float);                                   // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4996E08, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4998AC8, 111 total) ---
 };
 
 } // namespace sdk

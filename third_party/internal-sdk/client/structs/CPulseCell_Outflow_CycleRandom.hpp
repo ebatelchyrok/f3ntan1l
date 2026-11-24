@@ -2,7 +2,7 @@
 // Class: CPulseCell_Outflow_CycleRandom (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CPulseCell_BaseFlow
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_OUTFLOW_CYCLERANDOM_HPP
 #define ISDK_CPULSECELL_OUTFLOW_CYCLERANDOM_HPP
@@ -17,7 +17,7 @@ struct CPulseCell_Outflow_CycleRandom : CPulseCell_BaseFlow {
 
     FIELD_BLOB(m_Outputs, 24);                              // CUtlVector< CPulse_OutflowConnection > (24)
 
-    // --- Virtual functions (vtable RVA: 0x521E1B0, 11 total) ---
+    // --- Virtual functions (vtable RVA: 0x521F1B0, 11 total) ---
 };
 
 } // namespace sdk

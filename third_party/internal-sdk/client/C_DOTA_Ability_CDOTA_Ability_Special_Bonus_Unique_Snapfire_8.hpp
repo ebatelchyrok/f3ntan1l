@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_CDOTA_Ability_Special_Bonus_Unique_Snapfire_8 (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_CDOTA_ABILITY_SPECIAL_BONUS_UNIQUE_SNAPFIRE_8_HPP
 #define ISDK_C_DOTA_ABILITY_CDOTA_ABILITY_SPECIAL_BONUS_UNIQUE_SNAPFIRE_8_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_CDOTA_Ability_Special_Bonus_Unique_Snapfire_8 : C_DOTABase
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_CDOTA_Ability_Special_Bonus_Unique_Snapfire_8");
 
 
-    // --- Virtual functions (vtable RVA: 0x4D52B18, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4D54808, 366 total) ---
 };
 
 } // namespace sdk

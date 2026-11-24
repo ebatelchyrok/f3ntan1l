@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_NyxAssassin_Innate_Mana_Burn (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_NYXASSASSIN_INNATE_MANA_BURN_HPP
 #define ISDK_CDOTA_ABILITY_NYXASSASSIN_INNATE_MANA_BURN_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_NyxAssassin_Innate_Mana_Burn : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_NyxAssassin_Innate_Mana_Burn");
 
 
-    // --- Virtual functions (vtable RVA: 0x38147C8, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3818078, 424 total) ---
 };
 
 } // namespace sdk

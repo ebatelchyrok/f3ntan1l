@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Largo_AmphibianRhapsody_Ambient_Buff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LARGO_AMPHIBIANRHAPSODY_AMBIENT_BUFF_HPP
 #define ISDK_CDOTA_MODIFIER_LARGO_AMPHIBIANRHAPSODY_AMBIENT_BUFF_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Largo_AmphibianRhapsody_Ambient_Buff : CDOTA_Buff {
     FIELD(armor_per_stack, float);                          // float32 (4)
     FIELD(armor_ally_pct, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4493858, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x44968C8, 112 total) ---
     VFUNC_RAW(111);                                         // sig: 48 89 5C 24 08 48 89 6C 24 10 48 89 74 2...
 };
 

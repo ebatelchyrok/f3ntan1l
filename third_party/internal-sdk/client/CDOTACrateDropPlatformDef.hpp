@@ -2,7 +2,7 @@
 // Class: CDOTACrateDropPlatformDef (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTACrateDropObjectDef
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTACRATEDROPPLATFORMDEF_HPP
 #define ISDK_CDOTACRATEDROPPLATFORMDEF_HPP
@@ -16,7 +16,7 @@ struct CDOTACrateDropPlatformDef : CDOTACrateDropObjectDef {
     SCHEMA_CLASS("client.dll", "CDOTACrateDropPlatformDef");
 
 
-    // --- Virtual functions (vtable RVA: 0x4E65D40, 10 total) ---
+    // --- Virtual functions (vtable RVA: 0x4E679F0, 10 total) ---
 };
 
 } // namespace sdk

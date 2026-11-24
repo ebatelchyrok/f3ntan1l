@@ -2,7 +2,7 @@
 // Class: CDOTABehaviorAbilityPhase (runtime-resolved offsets)
 // Module: server.dll
 // Parent: ?$Action@VCDOTA_BaseNPC
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTABEHAVIORABILITYPHASE_HPP
 #define ISDK_CDOTABEHAVIORABILITYPHASE_HPP
@@ -23,7 +23,7 @@ struct CDOTABehaviorAbilityPhase {
     FIELD(m_bTargetTeleported, bool);                       // bool (1)
     FIELD(m_bOriginalTargetTeleported, bool);               // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4269E48, 131 total) ---
+    // --- Virtual functions (vtable RVA: 0x426CA98, 131 total) ---
 };
 
 } // namespace sdk

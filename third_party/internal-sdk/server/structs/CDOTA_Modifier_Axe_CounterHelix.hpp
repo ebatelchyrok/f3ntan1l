@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Axe_CounterHelix (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AXE_COUNTERHELIX_HPP
 #define ISDK_CDOTA_MODIFIER_AXE_COUNTERHELIX_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Axe_CounterHelix : CDOTA_Buff {
     FIELD(radius, float);                                   // float32 (4)
     FIELD(trigger_attacks, int32_t);                        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x319FCC0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x31A35C8, 125 total) ---
 };
 
 } // namespace sdk

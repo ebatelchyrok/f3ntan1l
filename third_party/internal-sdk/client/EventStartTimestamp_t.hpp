@@ -2,7 +2,7 @@
 // Class: EventStartTimestamp_t (runtime-resolved offsets)
 // Module: client.dll
 // Parent: EventTimestamp_t
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_EVENTSTARTTIMESTAMP_T_HPP
 #define ISDK_EVENTSTARTTIMESTAMP_T_HPP
@@ -16,7 +16,7 @@ struct EventStartTimestamp_t : EventTimestamp_t {
     SCHEMA_CLASS("client.dll", "EventStartTimestamp_t");
 
 
-    // --- Virtual functions (vtable RVA: 0x4A0D280, 2 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A0EF90, 2 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 83 E...
 };

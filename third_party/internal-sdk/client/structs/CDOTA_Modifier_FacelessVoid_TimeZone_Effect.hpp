@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_FacelessVoid_TimeZone_Effect (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_FACELESSVOID_TIMEZONE_EFFECT_HPP
 #define ISDK_CDOTA_MODIFIER_FACELESSVOID_TIMEZONE_EFFECT_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_FacelessVoid_TimeZone_Effect : CDOTA_Buff {
     FIELD(bonus_turn_speed, int32_t);                       // int32 (4)
     FIELD(cooldown_acceleration, int32_t);                  // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x40F36E8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x40F71E8, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Juggernaut_Vaulted_Strike (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_JUGGERNAUT_VAULTED_STRIKE_HPP
 #define ISDK_CDOTA_MODIFIER_JUGGERNAUT_VAULTED_STRIKE_HPP
@@ -26,7 +26,7 @@ struct CDOTA_Modifier_Juggernaut_Vaulted_Strike : CDOTA_Buff {
     FIELD(jump_attack_radius, float);                       // float32 (4)
     FIELD_BLOB(m_hHitEntities, 24);                         // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x31CCE80, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x31D1130, 125 total) ---
 };
 
 } // namespace sdk

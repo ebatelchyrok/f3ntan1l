@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ForgedSpirit_Stats (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_FORGEDSPIRIT_STATS_HPP
 #define ISDK_CDOTA_MODIFIER_FORGEDSPIRIT_STATS_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_ForgedSpirit_Stats : CDOTA_Buff {
     FIELD(attack_range, float);                             // float32 (4)
     FIELD(armor_per_attack, float);                         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4252A80, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4206948, 111 total) ---
 };
 
 } // namespace sdk

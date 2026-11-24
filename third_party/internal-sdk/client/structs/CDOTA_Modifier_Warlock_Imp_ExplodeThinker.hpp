@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Warlock_Imp_ExplodeThinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WARLOCK_IMP_EXPLODETHINKER_HPP
 #define ISDK_CDOTA_MODIFIER_WARLOCK_IMP_EXPLODETHINKER_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Warlock_Imp_ExplodeThinker : CDOTA_Buff {
     FIELD(explosion_nonhero_reduce, float);                 // float32 (4)
     FIELD(imp_explode, float);                              // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x417B450, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x417E000, 111 total) ---
 };
 
 } // namespace sdk

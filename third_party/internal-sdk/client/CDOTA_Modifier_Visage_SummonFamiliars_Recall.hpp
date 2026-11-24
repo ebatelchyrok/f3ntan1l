@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Visage_SummonFamiliars_Recall (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VISAGE_SUMMONFAMILIARS_RECALL_HPP
 #define ISDK_CDOTA_MODIFIER_VISAGE_SUMMONFAMILIARS_RECALL_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Visage_SummonFamiliars_Recall : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Visage_SummonFamiliars_Recall");
 
 
-    // --- Virtual functions (vtable RVA: 0x459BA00, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x459E2E0, 111 total) ---
 };
 
 } // namespace sdk

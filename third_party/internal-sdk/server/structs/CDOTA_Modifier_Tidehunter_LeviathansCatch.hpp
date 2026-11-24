@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Tidehunter_LeviathansCatch (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TIDEHUNTER_LEVIATHANSCATCH_HPP
 #define ISDK_CDOTA_MODIFIER_TIDEHUNTER_LEVIATHANSCATCH_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Tidehunter_LeviathansCatch : CDOTA_Buff {
     FIELD(anchor_smash_radius, int32_t);                    // int32 (4)
     FIELD(max_fish_spawn_distance, float);                  // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3296158, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x329A1A8, 125 total) ---
 };
 
 } // namespace sdk

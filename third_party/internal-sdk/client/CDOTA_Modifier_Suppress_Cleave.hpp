@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Suppress_Cleave (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SUPPRESS_CLEAVE_HPP
 #define ISDK_CDOTA_MODIFIER_SUPPRESS_CLEAVE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Suppress_Cleave : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Suppress_Cleave");
 
 
-    // --- Virtual functions (vtable RVA: 0x4914428, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x49170D8, 111 total) ---
 };
 
 } // namespace sdk

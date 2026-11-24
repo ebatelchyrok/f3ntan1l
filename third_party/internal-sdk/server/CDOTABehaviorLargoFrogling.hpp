@@ -2,7 +2,7 @@
 // Class: CDOTABehaviorLargoFrogling (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABehaviorCompanion
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTABEHAVIORLARGOFROGLING_HPP
 #define ISDK_CDOTABEHAVIORLARGOFROGLING_HPP
@@ -43,7 +43,7 @@ struct CDOTABehaviorLargoFrogling : CDOTABehaviorCompanion {
     FIELD(m_bFollowingTempGoal, bool);                      // bool (1)
     FIELD(m_event_dota_illusions_created, int32_t);         // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4270FC8, 130 total) ---
+    // --- Virtual functions (vtable RVA: 0x4273C18, 130 total) ---
 };
 
 } // namespace sdk

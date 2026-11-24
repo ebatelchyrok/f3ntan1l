@@ -2,7 +2,7 @@
 // Class: CFilterEnemy (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseFilter
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CFILTERENEMY_HPP
 #define ISDK_CFILTERENEMY_HPP
@@ -21,7 +21,7 @@ struct CFilterEnemy : CBaseFilter {
     FIELD(m_nMaxSquadmatesPerEnemy, int32_t);               // int32 (4)
     FIELD(m_iszPlayerName, void*);                          // CUtlSymbolLarge (8)
 
-    // --- Virtual functions (vtable RVA: 0x3DF1098, 238 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DF3C88, 238 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CSoundOpvarSetPrecipitationEntity (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CSoundOpvarSetPointBase
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSOUNDOPVARSETPRECIPITATIONENTITY_HPP
 #define ISDK_CSOUNDOPVARSETPRECIPITATIONENTITY_HPP
@@ -35,7 +35,7 @@ struct CSoundOpvarSetPrecipitationEntity : CSoundOpvarSetPointBase {
     FIELD(m_flTraceDistance, float);                        // float32 (4)
     FIELD(m_flSmoothHalfLife, float);                       // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x30054A8, 238 total) ---
+    // --- Virtual functions (vtable RVA: 0x30084A8, 238 total) ---
 };
 
 } // namespace sdk

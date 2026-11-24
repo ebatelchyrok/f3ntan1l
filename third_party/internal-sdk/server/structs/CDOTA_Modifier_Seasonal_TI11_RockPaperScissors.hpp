@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Seasonal_TI11_RockPaperScissors (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SEASONAL_TI11_ROCKPAPERSCISSORS_HPP
 #define ISDK_CDOTA_MODIFIER_SEASONAL_TI11_ROCKPAPERSCISSORS_HPP
@@ -25,7 +25,7 @@ struct CDOTA_Modifier_Seasonal_TI11_RockPaperScissors : CDOTA_Buff {
     FIELD(m_bFirstThink, bool);                             // bool (1)
     FIELD_BLOB(m_nRevealOpponentPlayerID, 4);               // PlayerID_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F0DB58, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F10728, 125 total) ---
 };
 
 } // namespace sdk

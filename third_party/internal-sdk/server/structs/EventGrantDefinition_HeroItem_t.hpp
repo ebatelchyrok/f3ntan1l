@@ -2,7 +2,7 @@
 // Class: EventGrantDefinition_HeroItem_t (runtime-resolved offsets)
 // Module: server.dll
 // Parent: EventGrantDefinition_t
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_EVENTGRANTDEFINITION_HEROITEM_T_HPP
 #define ISDK_EVENTGRANTDEFINITION_HEROITEM_T_HPP
@@ -18,12 +18,7 @@ struct EventGrantDefinition_HeroItem_t : EventGrantDefinition_t {
     FIELD(m_nHeroID, int32_t);                              // HeroID_t (4)
     FIELD(m_strItemType, void*);                            // CUtlString (8)
 
-    // --- Virtual functions (vtable RVA: 0x3F31D90, 6 total) ---
-    VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
-    VFUNC_RAW(1);                                           // sig: 48 89 5C 24 08 57 48 83 EC 30 48 8B DA 4...
-    VFUNC_RAW(2);                                           // sig: 4C 8D 05 ? ? ? ? E9 ? ? ? ? CC CC CC CC ...
-    VFUNC_RAW(4);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B D9 8...
-    VFUNC_RAW(5);                                           // sig: 8B 05 ? ? ? ? 89 02 48 8B C2 C3 CC CC CC...
+    // --- Virtual functions (vtable RVA: 0x3F34950, 6 total) ---
 };
 
 } // namespace sdk

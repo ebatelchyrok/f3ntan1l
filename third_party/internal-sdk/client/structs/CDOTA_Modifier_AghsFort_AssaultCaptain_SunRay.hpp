@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_AssaultCaptain_SunRay (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_ASSAULTCAPTAIN_SUNRAY_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_ASSAULTCAPTAIN_SUNRAY_HPP
@@ -40,7 +40,7 @@ struct CDOTA_Modifier_AghsFort_AssaultCaptain_SunRay : CDOTA_Buff {
     FIELD(m_bCreatedVisionThinkers, bool);                  // bool (1)
     FIELD(m_hBeamEndSound, CHandle);                        // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x4AD5188, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4AD7B50, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_MeteorHammer_Burn (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_METEORHAMMER_BURN_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_METEORHAMMER_BURN_HPP
@@ -20,10 +20,10 @@ struct CDOTA_Modifier_Item_MeteorHammer_Burn : CDOTA_Buff {
     FIELD(burn_interval, float);                            // float32 (4)
     FIELD(burn_slow, int32_t);                              // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3A3F198, 128 total) ---
-    VFUNC_RAW(125);                                         // sig: 8B 81 04 1B 00 00 F7 D8 C7 02 01 00 00 0... reads: 0x1B04
+    // --- Virtual functions (vtable RVA: 0x3A428F8, 128 total) ---
+    VFUNC_RAW(125);                                         // sig: 8B 81 04 1B 00 00 F7 D8 C7 02 01 00 00 0...
     VFUNC_RAW(126);                                         // sig: 48 89 5C 24 08 57 48 83 EC 30 0F 29 74 2...
-    VFUNC_RAW(127);                                         // sig: 8B 81 00 1B 00 00 89 42 04 33 C0 48 89 4... reads: 0x1B00
+    VFUNC_RAW(127);                                         // sig: 8B 81 00 1B 00 00 89 42 04 33 C0 48 89 4...
 };
 
 } // namespace sdk

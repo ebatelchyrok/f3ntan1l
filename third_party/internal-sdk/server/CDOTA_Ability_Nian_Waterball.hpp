@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Nian_Waterball (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_NIAN_WATERBALL_HPP
 #define ISDK_CDOTA_ABILITY_NIAN_WATERBALL_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Ability_Nian_Waterball : CDOTABaseAbility {
     FIELD_BLOB(m_ctTimer, 24);                              // CountdownTimer (24)
     FIELD_BLOB(m_hEntities, 24);                            // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x345CD18, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3460C38, 424 total) ---
 };
 
 } // namespace sdk

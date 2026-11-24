@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Luna_LucentBeam_Damage_Buff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LUNA_LUCENTBEAM_DAMAGE_BUFF_HPP
 #define ISDK_CDOTA_MODIFIER_LUNA_LUCENTBEAM_DAMAGE_BUFF_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Luna_LucentBeam_Damage_Buff : CDOTA_Buff {
 
     FIELD(damage, int32_t);                                 // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x430E048, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x4311958, 112 total) ---
 };
 
 } // namespace sdk

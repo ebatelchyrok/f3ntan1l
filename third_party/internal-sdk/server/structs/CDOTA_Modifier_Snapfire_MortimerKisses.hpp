@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Snapfire_MortimerKisses (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SNAPFIRE_MORTIMERKISSES_HPP
 #define ISDK_CDOTA_MODIFIER_SNAPFIRE_MORTIMERKISSES_HPP
@@ -38,7 +38,7 @@ struct CDOTA_Modifier_Snapfire_MortimerKisses : CDOTA_Buff {
     FIELD(max_lob_travel_time, float);                      // float32 (4)
     FIELD(delay_after_last_projectile, float);              // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3841208, 127 total) ---
+    // --- Virtual functions (vtable RVA: 0x3844A28, 127 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 5C 24 10 48 89 6C 24 18 56 48 83 E...
     VFUNC_RAW(126);                                         // sig: 48 89 5C 24 10 48 89 6C 24 18 48 89 74 2...
 };

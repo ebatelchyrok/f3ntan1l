@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Lotus_Orb_ChannelCheck (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_LOTUS_ORB_CHANNELCHECK_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_LOTUS_ORB_CHANNELCHECK_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Item_Lotus_Orb_ChannelCheck : CDOTA_Buff {
     FIELD(m_bInterrupt, bool);                              // bool (1)
     FIELD(m_bExpired, bool);                                // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3A1B730, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3A1EE90, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CPulseCell_CursorQueue (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CPulseCell_WaitForCursorsWithTagBase
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_CURSORQUEUE_HPP
 #define ISDK_CPULSECELL_CURSORQUEUE_HPP
@@ -17,7 +17,7 @@ struct CPulseCell_CursorQueue : CPulseCell_WaitForCursorsWithTagBase {
 
     FIELD(m_nCursorsAllowedToRunParallel, int32_t);         // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x52257F0, 26 total) ---
+    // --- Virtual functions (vtable RVA: 0x52267F0, 26 total) ---
 };
 
 } // namespace sdk

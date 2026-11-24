@@ -2,7 +2,7 @@
 // Class: EventGrantDefinition_AccountFlag_t (runtime-resolved offsets)
 // Module: client.dll
 // Parent: EventGrantDefinition_t
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_EVENTGRANTDEFINITION_ACCOUNTFLAG_T_HPP
 #define ISDK_EVENTGRANTDEFINITION_ACCOUNTFLAG_T_HPP
@@ -18,7 +18,7 @@ struct EventGrantDefinition_AccountFlag_t : EventGrantDefinition_t {
     FIELD(m_unFlagsToGrant, uint32_t);                      // uint32 (4)
     FIELD(m_unAuditData, uint32_t);                         // uint32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4B71D58, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B73A58, 6 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: 48 89 5C 24 08 57 48 83 EC 30 48 8B DA 4...
     VFUNC_RAW(2);                                           // sig: 4C 8D 05 ? ? ? ? E9 ? ? ? ? CC CC CC CC ...

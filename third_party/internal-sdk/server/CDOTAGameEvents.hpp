@@ -2,7 +2,7 @@
 // Class: CDOTAGameEvents (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTAGAMEEVENTS_HPP
 #define ISDK_CDOTAGAMEEVENTS_HPP
@@ -22,7 +22,7 @@ struct CDOTAGameEvents : CBaseEntity {
     FIELD_BLOB(m_OnGameEnded, 24);                          // CEntityIOOutput (24)
     FIELD_BLOB(m_OnGameStarted, 24);                        // CEntityIOOutput (24)
 
-    // --- Virtual functions (vtable RVA: 0x3CE1520, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3CE4190, 236 total) ---
 };
 
 } // namespace sdk

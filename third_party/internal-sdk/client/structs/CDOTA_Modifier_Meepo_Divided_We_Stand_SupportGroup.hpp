@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Meepo_Divided_We_Stand_SupportGroup (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MEEPO_DIVIDED_WE_STAND_SUPPORTGROUP_HPP
 #define ISDK_CDOTA_MODIFIER_MEEPO_DIVIDED_WE_STAND_SUPPORTGROUP_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Meepo_Divided_We_Stand_SupportGroup : CDOTA_Buff {
     FIELD(support_group_attack_speed_pct, int32_t);         // int32 (4)
     FIELD(support_group_armor, int32_t);                    // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x447BFD0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x447EFF0, 111 total) ---
 };
 
 } // namespace sdk

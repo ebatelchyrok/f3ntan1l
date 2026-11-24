@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lycan_SummonWolves_GeistForm (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LYCAN_SUMMONWOLVES_GEISTFORM_HPP
 #define ISDK_CDOTA_MODIFIER_LYCAN_SUMMONWOLVES_GEISTFORM_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Lycan_SummonWolves_GeistForm : CDOTA_Buff {
     FIELD(min_movespeed, float);                            // float32 (4)
     FIELD(bonus_attack_speed, float);                       // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4333410, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4335680, 111 total) ---
 };
 
 } // namespace sdk

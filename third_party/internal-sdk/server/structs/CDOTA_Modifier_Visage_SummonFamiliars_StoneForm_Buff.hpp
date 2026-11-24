@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Visage_SummonFamiliars_StoneForm_Buff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VISAGE_SUMMONFAMILIARS_STONEFORM_BUFF_HPP
 #define ISDK_CDOTA_MODIFIER_VISAGE_SUMMONFAMILIARS_STONEFORM_BUFF_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Visage_SummonFamiliars_StoneForm_Buff : CDOTA_Buff {
     FIELD(hp_regen, float);                                 // float32 (4)
     FIELD(stun_radius, float);                              // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x384E460, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3851C28, 126 total) ---
 };
 
 } // namespace sdk

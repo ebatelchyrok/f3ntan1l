@@ -2,7 +2,7 @@
 // Class: CBaseAnimatingOverlayController (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseAnimatingController
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBASEANIMATINGOVERLAYCONTROLLER_HPP
 #define ISDK_CBASEANIMATINGOVERLAYCONTROLLER_HPP
@@ -17,7 +17,7 @@ struct CBaseAnimatingOverlayController : CBaseAnimatingController {
 
     FIELD_BLOB(m_AnimOverlay, 24);                          // CUtlVectorEmbeddedNetworkVar< CAnimationLayer > (104)
 
-    // --- Virtual functions (vtable RVA: 0x2FC91E0, 41 total) ---
+    // --- Virtual functions (vtable RVA: 0x2FCC1E0, 41 total) ---
 };
 
 } // namespace sdk

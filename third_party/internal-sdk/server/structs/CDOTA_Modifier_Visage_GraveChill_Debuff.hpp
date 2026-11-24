@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Visage_GraveChill_Debuff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VISAGE_GRAVECHILL_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_VISAGE_GRAVECHILL_DEBUFF_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Visage_GraveChill_Debuff : CDOTA_Buff {
     FIELD(movespeed_bonus, int32_t);                        // int32 (4)
     FIELD(attackspeed_bonus, int32_t);                      // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3861C58, 127 total) ---
+    // --- Virtual functions (vtable RVA: 0x3865808, 127 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_KeeperOfTheLight_Recall_Movespeed (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_KEEPEROFTHELIGHT_RECALL_MOVESPEED_HPP
 #define ISDK_CDOTA_MODIFIER_KEEPEROFTHELIGHT_RECALL_MOVESPEED_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_KeeperOfTheLight_Recall_Movespeed : CDOTA_Buff {
 
     FIELD(ally_movespeed_pct, float);                       // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43CF020, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x43D1948, 112 total) ---
 };
 
 } // namespace sdk

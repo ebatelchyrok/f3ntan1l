@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Venomancer_VenomousGale (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_VENOMANCER_VENOMOUSGALE_HPP
 #define ISDK_C_DOTA_ABILITY_VENOMANCER_VENOMOUSGALE_HPP
@@ -17,9 +17,9 @@ struct C_DOTA_Ability_Venomancer_VenomousGale : C_DOTABaseAbility {
 
     FIELD(duration, float);                                 // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x41BEA08, 368 total) ---
+    // --- Virtual functions (vtable RVA: 0x41C1658, 368 total) ---
     VFUNC_RAW(366);                                         // sig: 48 8B C4 48 89 58 08 F3 0F 11 50 18 57 4...
-    VFUNC_RAW(367);                                         // sig: 48 83 EC 48 F3 0F 10 05 DC 65 CB 02 48 8...
+    VFUNC_RAW(367);                                         // sig: 48 83 EC 48 F3 0F 10 05 CC 6A CB 02 48 8...
 };
 
 } // namespace sdk

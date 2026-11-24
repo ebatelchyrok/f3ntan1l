@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_SandKing_SandStorm_Blind (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SANDKING_SANDSTORM_BLIND_HPP
 #define ISDK_CDOTA_MODIFIER_SANDKING_SANDSTORM_BLIND_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_SandKing_SandStorm_Blind : CDOTA_Buff {
 
     FIELD(blind_pct, int32_t);                              // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x328E960, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x32929A8, 126 total) ---
 };
 
 } // namespace sdk

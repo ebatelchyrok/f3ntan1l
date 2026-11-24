@@ -2,7 +2,7 @@
 // Class: CDOTABehaviorIdle (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABehaviorCommandListener
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTABEHAVIORIDLE_HPP
 #define ISDK_CDOTABEHAVIORIDLE_HPP
@@ -16,7 +16,7 @@ struct CDOTABehaviorIdle {
 
     FIELD_BLOB(m_IdleRareAnimationTime, 24);                // CountdownTimer (24)
 
-    // --- Virtual functions (vtable RVA: 0x426B388, 132 total) ---
+    // --- Virtual functions (vtable RVA: 0x426DFD8, 132 total) ---
 };
 
 } // namespace sdk

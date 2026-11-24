@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_PolarFurbolgUrsaWarrior_ThunderClap (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_POLARFURBOLGURSAWARRIOR_THUNDERCLAP_HPP
 #define ISDK_CDOTA_MODIFIER_POLARFURBOLGURSAWARRIOR_THUNDERCLAP_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_PolarFurbolgUrsaWarrior_ThunderClap : CDOTA_Buff {
     FIELD(movespeed_slow, int32_t);                         // int32 (4)
     FIELD(attackspeed_slow, int32_t);                       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3D5C8A0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D5F590, 125 total) ---
 };
 
 } // namespace sdk

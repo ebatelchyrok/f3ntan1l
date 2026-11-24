@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Meepo_Ransack (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MEEPO_RANSACK_HPP
 #define ISDK_CDOTA_MODIFIER_MEEPO_RANSACK_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Meepo_Ransack : CDOTA_Buff {
 
     FIELD(health_steal_heroes, float);                      // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x44BB4D0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x44BE4F0, 111 total) ---
 };
 
 } // namespace sdk

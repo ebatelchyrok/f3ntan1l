@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Furion_Sprout_Heal (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_FURION_SPROUT_HEAL_HPP
 #define ISDK_CDOTA_MODIFIER_FURION_SPROUT_HEAL_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Furion_Sprout_Heal : CDOTA_Buff {
     FIELD(sprout_heal_per_second, float);                   // float32 (4)
     FIELD(building_healing_pct, float);                     // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x34AD958, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34B4090, 125 total) ---
 };
 
 } // namespace sdk

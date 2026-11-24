@@ -2,7 +2,7 @@
 // Class: CMultiplayer_Expresser (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CAI_ExpresserWithFollowup
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CMULTIPLAYER_EXPRESSER_HPP
 #define ISDK_CMULTIPLAYER_EXPRESSER_HPP
@@ -17,7 +17,7 @@ struct CMultiplayer_Expresser : CAI_ExpresserWithFollowup {
 
     FIELD(m_bAllowMultipleScenes, bool);                    // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3E0FA18, 10 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E125E8, 10 total) ---
 };
 
 } // namespace sdk

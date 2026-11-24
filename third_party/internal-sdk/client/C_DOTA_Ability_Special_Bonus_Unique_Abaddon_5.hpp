@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Special_Bonus_Unique_Abaddon_5 (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_SPECIAL_BONUS_UNIQUE_ABADDON_5_HPP
 #define ISDK_C_DOTA_ABILITY_SPECIAL_BONUS_UNIQUE_ABADDON_5_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Special_Bonus_Unique_Abaddon_5 : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Special_Bonus_Unique_Abaddon_5");
 
 
-    // --- Virtual functions (vtable RVA: 0x43FB8E8, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x43FE168, 367 total) ---
 };
 
 } // namespace sdk

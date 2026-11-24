@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Silencer_GlaivesOfWisdom_SilenceDebuffCounter (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SILENCER_GLAIVESOFWISDOM_SILENCEDEBUFFCOUNTER_HPP
 #define ISDK_CDOTA_MODIFIER_SILENCER_GLAIVESOFWISDOM_SILENCEDEBUFFCOUNTER_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Silencer_GlaivesOfWisdom_SilenceDebuffCounter : CDOTA_Buff
     FIELD(movement_speed, int32_t);                         // int32 (4)
     FIELD_BLOB(m_nFXStackIndex, 4);                         // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3590788, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3593AD0, 125 total) ---
 };
 
 } // namespace sdk

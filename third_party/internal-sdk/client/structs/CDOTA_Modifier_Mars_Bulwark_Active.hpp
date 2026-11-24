@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Mars_Bulwark_Active (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MARS_BULWARK_ACTIVE_HPP
 #define ISDK_CDOTA_MODIFIER_MARS_BULWARK_ACTIVE_HPP
@@ -33,7 +33,7 @@ struct CDOTA_Modifier_Mars_Bulwark_Active : CDOTA_Buff {
     FIELD(m_flLastGameTime, float);                         // GameTime_t (4)
     FIELD(m_vFacing, Vec3);                                 // Vector (12)
 
-    // --- Virtual functions (vtable RVA: 0x4485660, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4488680, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Item_Nullifier (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ITEM_NULLIFIER_HPP
 #define ISDK_CDOTA_ITEM_NULLIFIER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Item_Nullifier : CDOTA_Item {
     SCHEMA_CLASS("server.dll", "CDOTA_Item_Nullifier");
 
 
-    // --- Virtual functions (vtable RVA: 0x3A62938, 484 total) ---
+    // --- Virtual functions (vtable RVA: 0x3A660C0, 484 total) ---
 };
 
 } // namespace sdk

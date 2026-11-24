@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Meepo_Poof (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_MEEPO_POOF_HPP
 #define ISDK_CDOTA_ABILITY_MEEPO_POOF_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Ability_Meepo_Poof : C_DOTABaseAbility {
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
     FIELD(radius, float);                                   // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x45005F0, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x4502EC0, 367 total) ---
     VFUNC_RAW(366);                                         // sig: 40 53 48 83 EC 40 48 8B C2 48 8B D9 41 8...
 };
 

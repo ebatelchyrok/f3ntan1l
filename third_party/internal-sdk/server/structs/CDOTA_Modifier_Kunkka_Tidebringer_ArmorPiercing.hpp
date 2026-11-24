@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Kunkka_Tidebringer_ArmorPiercing (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_KUNKKA_TIDEBRINGER_ARMORPIERCING_HPP
 #define ISDK_CDOTA_MODIFIER_KUNKKA_TIDEBRINGER_ARMORPIERCING_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Kunkka_Tidebringer_ArmorPiercing : CDOTA_Buff {
 
     FIELD(pierces_armor, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x31CE8A8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x31D2C00, 125 total) ---
 };
 
 } // namespace sdk

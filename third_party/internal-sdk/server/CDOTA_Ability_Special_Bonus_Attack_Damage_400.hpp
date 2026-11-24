@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Special_Bonus_Attack_Damage_400 (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SPECIAL_BONUS_ATTACK_DAMAGE_400_HPP
 #define ISDK_CDOTA_ABILITY_SPECIAL_BONUS_ATTACK_DAMAGE_400_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Special_Bonus_Attack_Damage_400 : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Special_Bonus_Attack_Damage_400");
 
 
-    // --- Virtual functions (vtable RVA: 0x40A8A90, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x40AB640, 424 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AlphaWolf_CommandAura_Bonus (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ALPHAWOLF_COMMANDAURA_BONUS_HPP
 #define ISDK_CDOTA_MODIFIER_ALPHAWOLF_COMMANDAURA_BONUS_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_AlphaWolf_CommandAura_Bonus : CDOTA_Buff {
 
     FIELD(bonus_damage_pct, int32_t);                       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x49A7688, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x49A9358, 111 total) ---
 };
 
 } // namespace sdk

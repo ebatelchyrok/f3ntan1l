@@ -2,7 +2,7 @@
 // Class: C_DynamicPropAlias_dynamic_prop (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DynamicProp
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DYNAMICPROPALIAS_DYNAMIC_PROP_HPP
 #define ISDK_C_DYNAMICPROPALIAS_DYNAMIC_PROP_HPP
@@ -16,7 +16,7 @@ struct C_DynamicPropAlias_dynamic_prop : C_DynamicProp {
     SCHEMA_CLASS("client.dll", "C_DynamicPropAlias_dynamic_prop");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DE0450, 289 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DE2460, 289 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Chen_Zealot_Creep (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CHEN_ZEALOT_CREEP_HPP
 #define ISDK_CDOTA_MODIFIER_CHEN_ZEALOT_CREEP_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Chen_Zealot_Creep : CDOTA_Buff {
     FIELD(damage_bonus, int32_t);                           // int32 (4)
     FIELD(health_min, int32_t);                             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x34B1790, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34B7540, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CHitboxComponent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CEntityComponent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CHITBOXCOMPONENT_HPP
 #define ISDK_CHITBOXCOMPONENT_HPP
@@ -16,7 +16,7 @@ struct CHitboxComponent {
 
     FIELD(m_flBoundsExpandRadius, float);                   // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3D8C278, 10 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D8E278, 10 total) ---
 };
 
 } // namespace sdk

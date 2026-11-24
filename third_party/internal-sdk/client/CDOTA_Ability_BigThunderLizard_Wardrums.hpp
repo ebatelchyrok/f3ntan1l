@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_BigThunderLizard_Wardrums (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_BIGTHUNDERLIZARD_WARDRUMS_HPP
 #define ISDK_CDOTA_ABILITY_BIGTHUNDERLIZARD_WARDRUMS_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_BigThunderLizard_Wardrums : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_BigThunderLizard_Wardrums");
 
 
-    // --- Virtual functions (vtable RVA: 0x49EAC18, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x49EC8F8, 366 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: EventGrantDefinition_Autograph_t (runtime-resolved offsets)
 // Module: client.dll
 // Parent: EventGrantDefinition_t
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_EVENTGRANTDEFINITION_AUTOGRAPH_T_HPP
 #define ISDK_EVENTGRANTDEFINITION_AUTOGRAPH_T_HPP
@@ -18,7 +18,7 @@ struct EventGrantDefinition_Autograph_t : EventGrantDefinition_t {
     FIELD_BLOB(m_unItemDef, 4);                             // item_definition_index_t (4)
     FIELD(m_unAutographID, uint32_t);                       // uint32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4B72068, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B73D68, 6 total) ---
 };
 
 } // namespace sdk

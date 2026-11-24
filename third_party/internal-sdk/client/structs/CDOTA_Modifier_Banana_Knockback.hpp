@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Banana_Knockback (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BANANA_KNOCKBACK_HPP
 #define ISDK_CDOTA_MODIFIER_BANANA_KNOCKBACK_HPP
@@ -28,7 +28,7 @@ struct CDOTA_Modifier_Banana_Knockback : CDOTA_Buff {
     FIELD(m_bShouldStun, bool);                             // bool (1)
     FIELD(flTimeSinceChange, float);                        // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x448D948, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4490968, 111 total) ---
 };
 
 } // namespace sdk

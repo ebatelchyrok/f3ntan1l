@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Life_Stealer_Open_Wounds (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LIFE_STEALER_OPEN_WOUNDS_HPP
 #define ISDK_CDOTA_MODIFIER_LIFE_STEALER_OPEN_WOUNDS_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Life_Stealer_Open_Wounds : CDOTA_Buff {
     FIELD(max_health_as_damage_pct, int32_t);               // int32 (4)
     FIELD(attack_speed_on_target, int32_t);                 // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x35924B0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3596F68, 125 total) ---
 };
 
 } // namespace sdk

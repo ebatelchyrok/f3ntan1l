@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Obsidian_Destroyer_Equilibrium (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_OBSIDIAN_DESTROYER_EQUILIBRIUM_HPP
 #define ISDK_CDOTA_MODIFIER_OBSIDIAN_DESTROYER_EQUILIBRIUM_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Obsidian_Destroyer_Equilibrium : CDOTA_Buff {
     FIELD(mana_as_ms, float);                               // float32 (4)
     FIELD(min_mana, float);                                 // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x35BCAF8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x35BE0A0, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Gyrocopter_Homing_Missile (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_GYROCOPTER_HOMING_MISSILE_HPP
 #define ISDK_CDOTA_MODIFIER_GYROCOPTER_HOMING_MISSILE_HPP
@@ -33,7 +33,7 @@ struct CDOTA_Modifier_Gyrocopter_Homing_Missile : CDOTA_Buff {
     FIELD_BLOB(m_EnemyVision, 24);                          // CountdownTimer (24)
     FIELD_BLOB(m_MoveTime, 24);                             // CountdownTimer (24)
 
-    // --- Virtual functions (vtable RVA: 0x34835A0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3489350, 125 total) ---
 };
 
 } // namespace sdk

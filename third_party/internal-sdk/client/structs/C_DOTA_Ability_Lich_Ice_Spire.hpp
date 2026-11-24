@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Lich_Ice_Spire (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_LICH_ICE_SPIRE_HPP
 #define ISDK_C_DOTA_ABILITY_LICH_ICE_SPIRE_HPP
@@ -18,7 +18,7 @@ struct C_DOTA_Ability_Lich_Ice_Spire : C_DOTABaseAbility {
     FIELD(aura_radius, float);                              // float32 (4)
     FIELD(duration, float);                                 // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x401CC98, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x401F918, 366 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Ocean_Heart (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_OCEAN_HEART_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_OCEAN_HEART_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Item_Ocean_Heart : CDOTA_Buff_Item {
     FIELD(all_stats, int32_t);                              // int32 (4)
     FIELD(m_bInRiver, bool);                                // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3BDF5E0, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3BE2D70, 126 total) ---
     VFUNC_RAW(125);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

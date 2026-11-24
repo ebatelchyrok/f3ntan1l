@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Nevermore_Requiem_InvisBreak (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NEVERMORE_REQUIEM_INVISBREAK_HPP
 #define ISDK_CDOTA_MODIFIER_NEVERMORE_REQUIEM_INVISBREAK_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Nevermore_Requiem_InvisBreak : CDOTA_Buff {
 
     FIELD(bDisableInvis, bool);                             // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3F9D0F8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FA0118, 111 total) ---
 };
 
 } // namespace sdk

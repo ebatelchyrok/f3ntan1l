@@ -2,7 +2,7 @@
 // Class: CDotaSubquestBase (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTASUBQUESTBASE_HPP
 #define ISDK_CDOTASUBQUESTBASE_HPP
@@ -25,7 +25,7 @@ struct CDotaSubquestBase : CBaseEntity {
     FIELD(m_nTextReplaceValueVersion, int32_t);             // int32 (4)
     FIELD_ARRAY(m_pszSubquestName, char, 256);              // char[256] (256)
 
-    // --- Virtual functions (vtable RVA: 0x3FA5CD0, 237 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FA8880, 237 total) ---
 };
 
 } // namespace sdk

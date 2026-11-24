@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_QueenOfPain_SonicWave_Knockback (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Knockback
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_QUEENOFPAIN_SONICWAVE_KNOCKBACK_HPP
 #define ISDK_CDOTA_MODIFIER_QUEENOFPAIN_SONICWAVE_KNOCKBACK_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_QueenOfPain_SonicWave_Knockback : CDOTA_Modifier_Knockback
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_QueenOfPain_SonicWave_Knockback");
 
 
-    // --- Virtual functions (vtable RVA: 0x40D55C8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x40D90A0, 111 total) ---
 };
 
 } // namespace sdk

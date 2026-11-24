@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Mars_ArenaOfBlood (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MARS_ARENAOFBLOOD_HPP
 #define ISDK_CDOTA_MODIFIER_MARS_ARENAOFBLOOD_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_Mars_ArenaOfBlood : CDOTA_Buff {
     FIELD(m_hObstruction, int32_t);                         // int32 (4)
     FIELD_BLOB(m_vecAvoidLocations, 24);                    // CUtlVector< VectorWS > (24)
 
-    // --- Virtual functions (vtable RVA: 0x37810E8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3784E18, 125 total) ---
 };
 
 } // namespace sdk

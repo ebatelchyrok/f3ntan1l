@@ -1887,6 +1887,7 @@ template <> struct BlobTrait<blob::m_vecStats> { static constexpr uint32_t kSize
 template <> struct BlobTrait<blob::m_vecStompedHeroes> { static constexpr uint32_t kSize = 24; static constexpr bool kKnown = true; static constexpr BlobKind kKind = BlobKind::UtlVector; };
 template <> struct BlobTrait<blob::m_vecStompedHeroes_BuffCounted> { static constexpr uint32_t kSize = 24; static constexpr bool kKnown = true; static constexpr BlobKind kKind = BlobKind::UtlVector; };
 template <> struct BlobTrait<blob::m_vecSuccessfulBursts> { static constexpr uint32_t kSize = 24; static constexpr bool kKnown = true; static constexpr BlobKind kKind = BlobKind::UtlVector; };
+template <> struct BlobTrait<blob::m_vecSuccessfulRolls> { static constexpr uint32_t kSize = 24; static constexpr bool kKnown = true; static constexpr BlobKind kKind = BlobKind::UtlVector; };
 template <> struct BlobTrait<blob::m_vecSuffixes> { static constexpr uint32_t kSize = 24; static constexpr bool kKnown = true; static constexpr BlobKind kKind = BlobKind::UtlVector; };
 template <> struct BlobTrait<blob::m_vecSuggestedWardLocationEffects> { static constexpr uint32_t kSize = 24; static constexpr bool kKnown = true; static constexpr BlobKind kKind = BlobKind::UtlVector; };
 template <> struct BlobTrait<blob::m_vecSummaries> { static constexpr uint32_t kSize = 24; static constexpr bool kKnown = true; static constexpr BlobKind kKind = BlobKind::UtlVector; };

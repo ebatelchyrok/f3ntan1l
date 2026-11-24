@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ShadowShaman_SerpentWardInvulnAura (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SHADOWSHAMAN_SERPENTWARDINVULNAURA_HPP
 #define ISDK_CDOTA_MODIFIER_SHADOWSHAMAN_SERPENTWARDINVULNAURA_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_ShadowShaman_SerpentWardInvulnAura : CDOTA_Buff {
 
     FIELD(shard_damage_reduction, float);                   // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x328A5B0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x328E600, 125 total) ---
 };
 
 } // namespace sdk

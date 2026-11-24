@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Oracle_DivinersDeck_Intrinsic (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ORACLE_DIVINERSDECK_INTRINSIC_HPP
 #define ISDK_CDOTA_MODIFIER_ORACLE_DIVINERSDECK_INTRINSIC_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Oracle_DivinersDeck_Intrinsic : CDOTA_Buff {
     FIELD(gold_bonus_pct, float);                           // float32 (4)
     FIELD(int_bonus_pct, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x377B028, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x377ECF8, 125 total) ---
 };
 
 } // namespace sdk

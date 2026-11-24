@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_HeroStatue (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_HEROSTATUE_HPP
 #define ISDK_CDOTA_MODIFIER_HEROSTATUE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_HeroStatue : CDOTA_Buff {
     FIELD(m_unStatusEffectIndex, uint32_t);                 // uint32 (4)
     FIELD(m_hPedestal, CHandle);                            // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x490E578, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4911238, 111 total) ---
 };
 
 } // namespace sdk

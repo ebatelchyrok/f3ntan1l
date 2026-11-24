@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_EmberSpirit_Activate_FireRemnant (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_EMBERSPIRIT_ACTIVATE_FIREREMNANT_HPP
 #define ISDK_CDOTA_ABILITY_EMBERSPIRIT_ACTIVATE_FIREREMNANT_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Ability_EmberSpirit_Activate_FireRemnant : CDOTABaseAbility {
     FIELD(m_bProjectileStarted, bool);                      // bool (1)
     FIELD_BLOB(hAlreadyHitList, 24);                        // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x371A8A0, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x371E1E0, 424 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Mars_ArenaOfBlood_Animation (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MARS_ARENAOFBLOOD_ANIMATION_HPP
 #define ISDK_CDOTA_MODIFIER_MARS_ARENAOFBLOOD_ANIMATION_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Mars_ArenaOfBlood_Animation : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Mars_ArenaOfBlood_Animation");
 
 
-    // --- Virtual functions (vtable RVA: 0x44B34D0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x44B64F0, 111 total) ---
 };
 
 } // namespace sdk

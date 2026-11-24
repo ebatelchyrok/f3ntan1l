@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ChaosKnight_Armageddon_Formation (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CHAOSKNIGHT_ARMAGEDDON_FORMATION_HPP
 #define ISDK_CDOTA_MODIFIER_CHAOSKNIGHT_ARMAGEDDON_FORMATION_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_ChaosKnight_Armageddon_Formation : CDOTA_Buff {
     FIELD(m_flOffsetForward, float);                        // float32 (4)
     FIELD(m_flOffsetRight, float);                          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3693118, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3696A10, 125 total) ---
 };
 
 } // namespace sdk

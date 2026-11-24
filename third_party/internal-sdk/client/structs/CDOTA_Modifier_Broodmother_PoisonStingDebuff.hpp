@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Broodmother_PoisonStingDebuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BROODMOTHER_POISONSTINGDEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_BROODMOTHER_POISONSTINGDEBUFF_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Broodmother_PoisonStingDebuff : CDOTA_Buff {
     FIELD(damage_per_second, int32_t);                      // int32 (4)
     FIELD(movement_speed, int32_t);                         // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x42427D0, 113 total) ---
+    // --- Virtual functions (vtable RVA: 0x4245760, 113 total) ---
     VFUNC_RAW(111);                                         // sig: 66 0F 6E 81 FC 1A 00 00 33 C0 0F 5B C0 4...
     VFUNC_RAW(112);                                         // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 83 E...
 };

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Enchantress_Untouchable_Slow (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ENCHANTRESS_UNTOUCHABLE_SLOW_HPP
 #define ISDK_CDOTA_MODIFIER_ENCHANTRESS_UNTOUCHABLE_SLOW_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Enchantress_Untouchable_Slow : CDOTA_Buff {
     FIELD(slow_attack_speed, int32_t);                      // int32 (4)
     FIELD_BLOB(m_nStatusFXIndex, 4);                        // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x34AB298, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34B1428, 125 total) ---
 };
 
 } // namespace sdk

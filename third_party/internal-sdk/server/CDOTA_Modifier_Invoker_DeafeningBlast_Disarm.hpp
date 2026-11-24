@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Invoker_DeafeningBlast_Disarm (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Disarmed
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_INVOKER_DEAFENINGBLAST_DISARM_HPP
 #define ISDK_CDOTA_MODIFIER_INVOKER_DEAFENINGBLAST_DISARM_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Invoker_DeafeningBlast_Disarm : CDOTA_Modifier_Disarmed {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Invoker_DeafeningBlast_Disarm");
 
 
-    // --- Virtual functions (vtable RVA: 0x348CA50, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34939B8, 125 total) ---
 };
 
 } // namespace sdk

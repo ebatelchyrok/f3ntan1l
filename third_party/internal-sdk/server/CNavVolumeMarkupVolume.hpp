@@ -2,7 +2,7 @@
 // Class: CNavVolumeMarkupVolume (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CNavVolume
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNAVVOLUMEMARKUPVOLUME_HPP
 #define ISDK_CNAVVOLUMEMARKUPVOLUME_HPP
@@ -16,7 +16,7 @@ struct CNavVolumeMarkupVolume : CNavVolume {
     SCHEMA_CLASS("server.dll", "CNavVolumeMarkupVolume");
 
 
-    // --- Virtual functions (vtable RVA: 0x42E5098, 11 total) ---
+    // --- Virtual functions (vtable RVA: 0x42E7C38, 11 total) ---
 };
 
 } // namespace sdk

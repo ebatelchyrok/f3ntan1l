@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DarkWillow_ShadowRealm_Aura_Debuff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DARKWILLOW_SHADOWREALM_AURA_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_DARKWILLOW_SHADOWREALM_AURA_DEBUFF_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_DarkWillow_ShadowRealm_Aura_Debuff : CDOTA_Buff {
     FIELD(aura_damage_pct, float);                          // float32 (4)
     FIELD(m_flDamageScale, float);                          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3666718, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x366A0A0, 126 total) ---
 };
 
 } // namespace sdk

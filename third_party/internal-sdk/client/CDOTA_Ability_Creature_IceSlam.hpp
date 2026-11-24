@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Creature_IceSlam (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_CREATURE_ICESLAM_HPP
 #define ISDK_CDOTA_ABILITY_CREATURE_ICESLAM_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Creature_IceSlam : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_Creature_IceSlam");
 
 
-    // --- Virtual functions (vtable RVA: 0x4B68098, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B69D68, 366 total) ---
 };
 
 } // namespace sdk

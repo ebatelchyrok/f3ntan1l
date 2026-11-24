@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Riki_TricksOfTheTrade_Phase (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_RIKI_TRICKSOFTHETRADE_PHASE_HPP
 #define ISDK_CDOTA_MODIFIER_RIKI_TRICKSOFTHETRADE_PHASE_HPP
@@ -30,7 +30,7 @@ struct CDOTA_Modifier_Riki_TricksOfTheTrade_Phase : CDOTA_Buff {
     FIELD(pocket_riki_enabled, bool);                       // bool (1)
     FIELD(base_attack_damage_pct, float);                   // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x40D7DF0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x40DB878, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CTestPulseIOComponent_Derived (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CTestPulseIOComponent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CTESTPULSEIOCOMPONENT_DERIVED_HPP
 #define ISDK_CTESTPULSEIOCOMPONENT_DERIVED_HPP

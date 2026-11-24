@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DeathProphet_Silence (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DEATHPROPHET_SILENCE_HPP
 #define ISDK_CDOTA_MODIFIER_DEATHPROPHET_SILENCE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_DeathProphet_Silence : CDOTA_Buff {
     FIELD(tick_interval, float);                            // float32 (4)
     FIELD(tick_damage, float);                              // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x40EE270, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x40F1D40, 111 total) ---
 };
 
 } // namespace sdk

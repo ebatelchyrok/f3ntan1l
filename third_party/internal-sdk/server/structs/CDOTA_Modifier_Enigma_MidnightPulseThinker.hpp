@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Enigma_MidnightPulseThinker (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ENIGMA_MIDNIGHTPULSETHINKER_HPP
 #define ISDK_CDOTA_MODIFIER_ENIGMA_MIDNIGHTPULSETHINKER_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Enigma_MidnightPulseThinker : CDOTA_Buff {
     FIELD_BLOB(n_FXIndex, 4);                               // ParticleIndex_t (4)
     FIELD(m_bHasGrantedKillEater, bool);                    // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x331BDC8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3322C18, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lich_ChainFrost_OnDeath (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LICH_CHAINFROST_ONDEATH_HPP
 #define ISDK_CDOTA_MODIFIER_LICH_CHAINFROST_ONDEATH_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Lich_ChainFrost_OnDeath : CDOTA_Buff {
 
     FIELD(should_fire_chain_frost_on_death, int32_t);       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F9A378, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F9D398, 112 total) ---
     VFUNC_RAW(111);                                         // sig: 48 89 6C 24 08 48 89 74 24 10 57 48 83 E...
 };
 

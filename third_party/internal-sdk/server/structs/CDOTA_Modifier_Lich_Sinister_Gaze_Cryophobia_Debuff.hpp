@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lich_Sinister_Gaze_Cryophobia_Debuff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LICH_SINISTER_GAZE_CRYOPHOBIA_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_LICH_SINISTER_GAZE_CRYOPHOBIA_DEBUFF_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Lich_Sinister_Gaze_Cryophobia_Debuff : CDOTA_Buff {
     FIELD(damage, int32_t);                                 // int32 (4)
     FIELD(slow_resistance, int32_t);                        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x319D748, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x31A3A28, 125 total) ---
 };
 
 } // namespace sdk

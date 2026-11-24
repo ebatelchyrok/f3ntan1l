@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Aghanim_UrnUpheaval (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_AGHANIM_URNUPHEAVAL_HPP
 #define ISDK_CDOTA_ABILITY_AGHANIM_URNUPHEAVAL_HPP
@@ -28,7 +28,7 @@ struct CDOTA_Ability_Aghanim_UrnUpheaval : CDOTABaseAbility {
     FIELD_BLOB(m_SlowTimer, 24);                            // CountdownTimer (24)
     FIELD_BLOB(m_timer, 24);                                // CountdownTimer (24)
 
-    // --- Virtual functions (vtable RVA: 0x3ED5ED8, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3ED8B48, 424 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ShadowShaman_Chicken_Speed (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SHADOWSHAMAN_CHICKEN_SPEED_HPP
 #define ISDK_CDOTA_MODIFIER_SHADOWSHAMAN_CHICKEN_SPEED_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_ShadowShaman_Chicken_Speed : CDOTA_Buff {
 
     FIELD(movespeed_bonus_pct, int32_t);                    // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4053E70, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4056B40, 111 total) ---
 };
 
 } // namespace sdk

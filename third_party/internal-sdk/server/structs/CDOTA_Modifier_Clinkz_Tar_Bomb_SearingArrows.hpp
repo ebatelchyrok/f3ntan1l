@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Clinkz_Tar_Bomb_SearingArrows (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CLINKZ_TAR_BOMB_SEARINGARROWS_HPP
 #define ISDK_CDOTA_MODIFIER_CLINKZ_TAR_BOMB_SEARINGARROWS_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Clinkz_Tar_Bomb_SearingArrows : CDOTA_Buff {
     FIELD_BLOB(m_InFlightAttackRecords, 24);                // CUtlVector< AttackRecord_t > (24)
     FIELD(m_bBonusAttack, bool);                            // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x34BE340, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34C3C68, 125 total) ---
 };
 
 } // namespace sdk

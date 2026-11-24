@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Nyx_Assassin_Nyxth_Sense_Effect (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NYX_ASSASSIN_NYXTH_SENSE_EFFECT_HPP
 #define ISDK_CDOTA_MODIFIER_NYX_ASSASSIN_NYXTH_SENSE_EFFECT_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Nyx_Assassin_Nyxth_Sense_Effect : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Nyx_Assassin_Nyxth_Sense_Effect");
 
 
-    // --- Virtual functions (vtable RVA: 0x374BF38, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x374FFC8, 125 total) ---
 };
 
 } // namespace sdk

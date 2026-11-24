@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ChaosKnight_Armageddon_Windup (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CHAOSKNIGHT_ARMAGEDDON_WINDUP_HPP
 #define ISDK_CDOTA_MODIFIER_CHAOSKNIGHT_ARMAGEDDON_WINDUP_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_ChaosKnight_Armageddon_Windup : CDOTA_Buff {
     FIELD(max_charge_time, float);                          // float32 (4)
     FIELD(windup_turn_rate, float);                         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43BD160, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43BF9D8, 111 total) ---
 };
 
 } // namespace sdk

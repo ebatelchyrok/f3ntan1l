@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Sniper_Headshot (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SNIPER_HEADSHOT_HPP
 #define ISDK_CDOTA_MODIFIER_SNIPER_HEADSHOT_HPP
@@ -22,12 +22,9 @@ struct CDOTA_Modifier_Sniper_Headshot : CDOTA_Buff {
     FIELD(damage, float);                                   // float32 (4)
     FIELD(attack_effectiveness, float);                     // float32 (4)
     FIELD_BLOB(m_iLastRolledRecord, 2);                     // AttackRecord_t (2)
-    FIELD(m_bLastRollSuccess, bool);                        // bool (1)
+    FIELD_BLOB(m_vecSuccessfulRolls, 24);                   // CUtlVector< AttackRecord_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x33DC328, 128 total) ---
-    VFUNC_RAW(125);                                         // sig: 48 89 5C 24 10 48 89 6C 24 20 57 41 56 4...
-    VFUNC_RAW(126);                                         // sig: 48 89 5C 24 10 48 89 6C 24 18 48 89 74 2...
-    VFUNC_RAW(127);                                         // sig: 40 56 57 41 54 41 55 41 56 48 83 EC 50 4... reads: 0x1B0C, 0x1B10, 0x1B12
+    // --- Virtual functions (vtable RVA: 0x33E2FB0, 125 total) ---
 };
 
 } // namespace sdk

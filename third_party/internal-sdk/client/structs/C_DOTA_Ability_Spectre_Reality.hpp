@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Spectre_Reality (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_SPECTRE_REALITY_HPP
 #define ISDK_C_DOTA_ABILITY_SPECTRE_REALITY_HPP
@@ -17,7 +17,7 @@ struct C_DOTA_Ability_Spectre_Reality : C_DOTABaseAbility {
 
     FIELD(may_target_shadow_step, int32_t);                 // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x439E4F0, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x43A0D60, 367 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Wisp_Relocate_Return (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WISP_RELOCATE_RETURN_HPP
 #define ISDK_CDOTA_MODIFIER_WISP_RELOCATE_RETURN_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Wisp_Relocate_Return : CDOTA_Buff {
     FIELD(return_time, float);                              // float32 (4)
     FIELD_BLOB(m_nFXTimeRemaining, 4);                      // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x38450A0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x38488D8, 125 total) ---
 };
 
 } // namespace sdk

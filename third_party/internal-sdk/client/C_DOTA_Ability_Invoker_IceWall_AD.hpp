@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Invoker_IceWall_AD (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Ability_Invoker_IceWall
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_INVOKER_ICEWALL_AD_HPP
 #define ISDK_C_DOTA_ABILITY_INVOKER_ICEWALL_AD_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Invoker_IceWall_AD : C_DOTA_Ability_Invoker_IceWall {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Invoker_IceWall_AD");
 
 
-    // --- Virtual functions (vtable RVA: 0x42ECDD8, 370 total) ---
+    // --- Virtual functions (vtable RVA: 0x42EFA48, 370 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_UltimateScepter_Consumed (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_ULTIMATESCEPTER_CONSUMED_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_ULTIMATESCEPTER_CONSUMED_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Item_UltimateScepter_Consumed : CDOTA_Buff_Item {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Item_UltimateScepter_Consumed");
 
 
-    // --- Virtual functions (vtable RVA: 0x47891E0, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x478BB08, 112 total) ---
 };
 
 } // namespace sdk

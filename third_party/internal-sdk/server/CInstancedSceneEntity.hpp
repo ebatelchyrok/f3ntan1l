@@ -2,7 +2,7 @@
 // Class: CInstancedSceneEntity (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CSceneEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CINSTANCEDSCENEENTITY_HPP
 #define ISDK_CINSTANCEDSCENEENTITY_HPP
@@ -23,7 +23,7 @@ struct CInstancedSceneEntity : CSceneEntity {
     FIELD(m_bIsBackground, bool);                           // bool (1)
     FIELD(m_hTarget, CHandle);                              // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x3E77710, 301 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E7A2E0, 301 total) ---
 };
 
 } // namespace sdk

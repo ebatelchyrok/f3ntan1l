@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_MonkeyKing_RightClickJump_Activity (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MONKEYKING_RIGHTCLICKJUMP_ACTIVITY_HPP
 #define ISDK_CDOTA_MODIFIER_MONKEYKING_RIGHTCLICKJUMP_ACTIVITY_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_MonkeyKing_RightClickJump_Activity : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_MonkeyKing_RightClickJump_Activity");
 
 
-    // --- Virtual functions (vtable RVA: 0x44ADE50, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x44B0E70, 111 total) ---
 };
 
 } // namespace sdk

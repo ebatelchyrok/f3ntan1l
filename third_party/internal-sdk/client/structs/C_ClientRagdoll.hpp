@@ -2,7 +2,7 @@
 // Class: C_ClientRagdoll (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CBaseAnimGraph
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_CLIENTRAGDOLL_HPP
 #define ISDK_C_CLIENTRAGDOLL_HPP
@@ -30,7 +30,7 @@ struct C_ClientRagdoll : CBaseAnimGraph {
     FIELD_ARRAY(m_flScaleTimeStart, float, 10);             // GameTime_t[10] (40)
     FIELD_ARRAY(m_flScaleTimeEnd, float, 10);               // GameTime_t[10] (40)
 
-    // --- Virtual functions (vtable RVA: 0x4A49488, 296 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A4B198, 296 total) ---
 };
 
 } // namespace sdk

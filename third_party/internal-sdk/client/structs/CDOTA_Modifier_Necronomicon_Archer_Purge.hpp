@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Necronomicon_Archer_Purge (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NECRONOMICON_ARCHER_PURGE_HPP
 #define ISDK_CDOTA_MODIFIER_NECRONOMICON_ARCHER_PURGE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Necronomicon_Archer_Purge : CDOTA_Buff {
 
     FIELD(purge_rate, int32_t);                             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4700F28, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x4703808, 112 total) ---
     VFUNC_RAW(111);                                         // sig: 40 53 56 57 48 83 EC 40 48 8B F2 0F 29 7...
 };
 

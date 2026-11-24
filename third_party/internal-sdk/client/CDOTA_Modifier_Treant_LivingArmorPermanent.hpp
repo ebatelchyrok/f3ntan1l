@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Treant_LivingArmorPermanent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Treant_LivingArmor
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TREANT_LIVINGARMORPERMANENT_HPP
 #define ISDK_CDOTA_MODIFIER_TREANT_LIVINGARMORPERMANENT_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Treant_LivingArmorPermanent : CDOTA_Modifier_Treant_Living
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Treant_LivingArmorPermanent");
 
 
-    // --- Virtual functions (vtable RVA: 0x455C848, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x455F118, 111 total) ---
 };
 
 } // namespace sdk

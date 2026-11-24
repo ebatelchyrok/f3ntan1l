@@ -2,7 +2,7 @@
 // Class: CDOTA_DisplacementVisibility (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_DISPLACEMENTVISIBILITY_HPP
 #define ISDK_CDOTA_DISPLACEMENTVISIBILITY_HPP
@@ -17,7 +17,7 @@ struct CDOTA_DisplacementVisibility : CBaseEntity {
 
     FIELD(m_HiddenDisplacement, int32_t);                   // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3CE3258, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3CE5E28, 236 total) ---
 };
 
 } // namespace sdk

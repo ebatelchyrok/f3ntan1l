@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Crystal_Maiden_GlacialGuard (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CRYSTAL_MAIDEN_GLACIALGUARD_HPP
 #define ISDK_CDOTA_MODIFIER_CRYSTAL_MAIDEN_GLACIALGUARD_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Crystal_Maiden_GlacialGuard : CDOTA_Buff {
     FIELD(mana_regen_amp, int32_t);                         // int32 (4)
     FIELD(bonus_armor, int32_t);                            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F9F840, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FA2860, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Zuus_Lightning_Hands (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_ZUUS_LIGHTNING_HANDS_HPP
 #define ISDK_CDOTA_ABILITY_ZUUS_LIGHTNING_HANDS_HPP
@@ -16,8 +16,8 @@ struct CDOTA_Ability_Zuus_Lightning_Hands : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Zuus_Lightning_Hands");
 
 
-    // --- Virtual functions (vtable RVA: 0x3301B80, 425 total) ---
-    VFUNC_RAW(424);                                         // sig: 40 53 48 83 EC 20 48 8B D9 E8 ? ? ? ? 84... reads: 0x4C5
+    // --- Virtual functions (vtable RVA: 0x3305BA0, 425 total) ---
+    VFUNC_RAW(424);                                         // sig: 40 53 48 83 EC 20 48 8B D9 E8 ? ? ? ? 84...
 };
 
 } // namespace sdk

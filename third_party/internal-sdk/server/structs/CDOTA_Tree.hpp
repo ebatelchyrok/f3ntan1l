@@ -2,7 +2,7 @@
 // Class: CDOTA_Tree (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CObstructionObject
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_TREE_HPP
 #define ISDK_CDOTA_TREE_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Tree : CObstructionObject {
     FIELD(m_iTreePlanterTeam, int32_t);                     // int32 (4)
     FIELD(m_unOccluderID, uint32_t);                        // uint32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3D80868, 16 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D83458, 16 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: 48 83 EC 28 48 8B 01 FF 50 40 48 8B 48 1...
     VFUNC_RAW(5);                                           // sig: 48 83 EC 28 E8 ? ? ? ? 48 85 C0 74 06 FF...
@@ -32,7 +32,7 @@ struct CDOTA_Tree : CObstructionObject {
     VFUNC_RAW(11);                                          // sig: 48 83 EC 28 E8 ? ? ? ? 48 85 C0 74 06 FF...
     VFUNC_RAW(12);                                          // sig: 48 83 EC 28 E8 ? ? ? ? 48 85 C0 74 06 FF...
     VFUNC_RAW(13);                                          // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
-    VFUNC(14, void*, GetColorSecondaryLerpTo);              // source: member_infer
+    VFUNC_RAW(14);                                          // sig: 40 57 48 83 EC 20 83 79 20 00 48 8B F9 7...
 };
 
 } // namespace sdk

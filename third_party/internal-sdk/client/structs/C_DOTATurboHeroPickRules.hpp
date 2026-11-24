@@ -2,7 +2,7 @@
 // Class: C_DOTATurboHeroPickRules (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseCustomHeroPickRules
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTATURBOHEROPICKRULES_HPP
 #define ISDK_C_DOTATURBOHEROPICKRULES_HPP
@@ -17,7 +17,7 @@ struct C_DOTATurboHeroPickRules : C_DOTABaseCustomHeroPickRules {
 
     FIELD(m_Phase, int32_t);                                // DOTACustomHeroPickRulesPhase_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x4979EA8, 239 total) ---
+    // --- Virtual functions (vtable RVA: 0x497BBA0, 239 total) ---
 };
 
 } // namespace sdk

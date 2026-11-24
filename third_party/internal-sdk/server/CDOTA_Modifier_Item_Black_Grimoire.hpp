@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Black_Grimoire (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_BLACK_GRIMOIRE_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_BLACK_GRIMOIRE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Item_Black_Grimoire : CDOTA_Buff_Item {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Item_Black_Grimoire");
 
 
-    // --- Virtual functions (vtable RVA: 0x3B0B1A0, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3B0E930, 126 total) ---
     VFUNC_RAW(125);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

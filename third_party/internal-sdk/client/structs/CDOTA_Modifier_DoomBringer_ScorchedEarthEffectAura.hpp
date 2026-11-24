@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DoomBringer_ScorchedEarthEffectAura (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DOOMBRINGER_SCORCHEDEARTHEFFECTAURA_HPP
 #define ISDK_CDOTA_MODIFIER_DOOMBRINGER_SCORCHEDEARTHEFFECTAURA_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_DoomBringer_ScorchedEarthEffectAura : CDOTA_Buff {
     FIELD(bonus_movement_speed_pct, int32_t);               // int32 (4)
     FIELD(radius, float);                                   // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4212DE0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4216160, 111 total) ---
 };
 
 } // namespace sdk

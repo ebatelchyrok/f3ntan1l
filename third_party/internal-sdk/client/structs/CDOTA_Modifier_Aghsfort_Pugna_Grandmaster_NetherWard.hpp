@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Aghsfort_Pugna_Grandmaster_NetherWard (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_PUGNA_GRANDMASTER_NETHERWARD_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_PUGNA_GRANDMASTER_NETHERWARD_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Aghsfort_Pugna_Grandmaster_NetherWard : CDOTA_Buff {
     FIELD(mana_multiplier, float);                          // float32 (4)
     FIELD(mana_drained_per_attack, float);                  // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4AD2458, 113 total) ---
+    // --- Virtual functions (vtable RVA: 0x4AD4DD8, 113 total) ---
 };
 
 } // namespace sdk

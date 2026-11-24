@@ -2,7 +2,7 @@
 // Class: CNmEntityAttributeEventBase (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmEvent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMENTITYATTRIBUTEEVENTBASE_HPP
 #define ISDK_CNMENTITYATTRIBUTEEVENTBASE_HPP
@@ -17,12 +17,12 @@ struct CNmEntityAttributeEventBase {
     FIELD(m_target, int32_t);                               // CNmEventTargetEntity_t (4)
     FIELD(m_attributeName, void*);                          // CUtlString (8)
 
-    // --- Virtual functions (vtable RVA: 0x50F1810, 9 total) ---
+    // --- Virtual functions (vtable RVA: 0x50F3500, 9 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: E9 ? ? ? ? CC CC CC CC CC CC CC CC CC CC...
     VFUNC_RAW(2);                                           // sig: 4C 8D 05 ? ? ? ? E9 ? ? ? ? CC CC CC CC ...
     VFUNC_RAW(4);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B D9 8...
-    VFUNC_RAW(7);                                           // sig: 8B 41 18 C3 CC CC CC CC CC CC CC CC CC C... reads: 0x18
+    VFUNC_RAW(7);                                           // sig: 8B 41 18 C3 CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(8);                                           // sig: 40 53 48 83 EC 30 33 C0 C7 42 04 00 01 0...
 };
 

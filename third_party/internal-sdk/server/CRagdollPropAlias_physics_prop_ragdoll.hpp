@@ -2,7 +2,7 @@
 // Class: CRagdollPropAlias_physics_prop_ragdoll (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CRagdollProp
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CRAGDOLLPROPALIAS_PHYSICS_PROP_RAGDOLL_HPP
 #define ISDK_CRAGDOLLPROPALIAS_PHYSICS_PROP_RAGDOLL_HPP
@@ -16,7 +16,7 @@ struct CRagdollPropAlias_physics_prop_ragdoll : CRagdollProp {
     SCHEMA_CLASS("server.dll", "CRagdollPropAlias_physics_prop_ragdoll");
 
 
-    // --- Virtual functions (vtable RVA: 0x3E649D0, 321 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E675A0, 321 total) ---
 };
 
 } // namespace sdk

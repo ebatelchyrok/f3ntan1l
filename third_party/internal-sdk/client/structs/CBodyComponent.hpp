@@ -2,7 +2,7 @@
 // Class: CBodyComponent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CEntityComponent
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBODYCOMPONENT_HPP
 #define ISDK_CBODYCOMPONENT_HPP
@@ -17,7 +17,7 @@ struct CBodyComponent {
     FIELD_PTR(m_pSceneNode, void*);                         // CGameSceneNode* (8)
     FIELD_BLOB(__m_pChainEntity, 40);                       // CNetworkVarChainer (40)
 
-    // --- Virtual functions (vtable RVA: 0x3D8C050, 8 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D8E050, 8 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(2);                                           // sig: 48 8B 05 ? ? ? ? C3 CC CC CC CC CC CC CC...
     VFUNC_RAW(3);                                           // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...

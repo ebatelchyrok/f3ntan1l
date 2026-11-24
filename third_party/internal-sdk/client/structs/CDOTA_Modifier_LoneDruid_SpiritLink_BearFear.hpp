@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_LoneDruid_SpiritLink_BearFear (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Fear
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LONEDRUID_SPIRITLINK_BEARFEAR_HPP
 #define ISDK_CDOTA_MODIFIER_LONEDRUID_SPIRITLINK_BEARFEAR_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_LoneDruid_SpiritLink_BearFear : CDOTA_Modifier_Fear {
 
     FIELD(bonus_speed, int32_t);                            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x42F53E0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x42F7D30, 111 total) ---
 };
 
 } // namespace sdk

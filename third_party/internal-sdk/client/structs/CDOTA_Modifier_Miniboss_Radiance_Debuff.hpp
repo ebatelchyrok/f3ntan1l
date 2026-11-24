@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Miniboss_Radiance_Debuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MINIBOSS_RADIANCE_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_MINIBOSS_RADIANCE_DEBUFF_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Miniboss_Radiance_Debuff : CDOTA_Buff {
     FIELD(aura_interval, float);                            // float32 (4)
     FIELD(aura_radius, float);                              // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x417C778, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x417F680, 111 total) ---
 };
 
 } // namespace sdk

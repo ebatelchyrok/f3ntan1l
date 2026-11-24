@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Mirana_MoonlightShadow (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_PersistentInvisibility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MIRANA_MOONLIGHTSHADOW_HPP
 #define ISDK_CDOTA_MODIFIER_MIRANA_MOONLIGHTSHADOW_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Mirana_MoonlightShadow : CDOTA_Modifier_PersistentInvisibi
     FIELD(evasion, int32_t);                                // int32 (4)
     FIELD(bonus_outgoing_damage_pct, float);                // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FCEEF8, 118 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FD1F38, 118 total) ---
 };
 
 } // namespace sdk

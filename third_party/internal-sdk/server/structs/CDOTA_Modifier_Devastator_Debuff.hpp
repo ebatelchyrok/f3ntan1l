@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Devastator_Debuff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DEVASTATOR_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_DEVASTATOR_DEBUFF_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Devastator_Debuff : CDOTA_Buff {
 
     FIELD(active_mres_reduction, float);                    // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3B35940, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3B390D0, 125 total) ---
 };
 
 } // namespace sdk

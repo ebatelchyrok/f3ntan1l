@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_BountyHunter_TrackEffect (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BOUNTYHUNTER_TRACKEFFECT_HPP
 #define ISDK_CDOTA_MODIFIER_BOUNTYHUNTER_TRACKEFFECT_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_BountyHunter_TrackEffect : CDOTA_Buff {
 
     FIELD(bonus_move_speed_pct, int32_t);                   // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4206C40, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4209FC0, 111 total) ---
 };
 
 } // namespace sdk

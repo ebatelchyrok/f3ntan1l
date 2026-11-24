@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Huskar_Burning_Spear_Counter (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_HUSKAR_BURNING_SPEAR_COUNTER_HPP
 #define ISDK_CDOTA_MODIFIER_HUSKAR_BURNING_SPEAR_COUNTER_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Huskar_Burning_Spear_Counter : CDOTA_Buff {
     FIELD(duration, float);                                 // float32 (4)
     FIELD(duration_for_nothl_conflagration, float);         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4233490, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4236850, 111 total) ---
 };
 
 } // namespace sdk

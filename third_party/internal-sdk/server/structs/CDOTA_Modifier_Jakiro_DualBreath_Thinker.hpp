@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Jakiro_DualBreath_Thinker (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_JAKIRO_DUALBREATH_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_JAKIRO_DUALBREATH_THINKER_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Jakiro_DualBreath_Thinker : CDOTA_Buff {
     FIELD(m_fTotalTime, float);                             // float32 (4)
     FIELD(m_vCastPosition, Vec3);                           // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x35AB188, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x35AEDA0, 125 total) ---
 };
 
 } // namespace sdk

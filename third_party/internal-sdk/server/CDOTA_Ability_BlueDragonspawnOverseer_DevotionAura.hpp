@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_BlueDragonspawnOverseer_DevotionAura (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_BLUEDRAGONSPAWNOVERSEER_DEVOTIONAURA_HPP
 #define ISDK_CDOTA_ABILITY_BLUEDRAGONSPAWNOVERSEER_DEVOTIONAURA_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_BlueDragonspawnOverseer_DevotionAura : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_BlueDragonspawnOverseer_DevotionAura");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DB3748, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DB63D8, 424 total) ---
 };
 
 } // namespace sdk

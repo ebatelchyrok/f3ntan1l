@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Morphling_Syntropy (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_MORPHLING_SYNTROPY_HPP
 #define ISDK_C_DOTA_ABILITY_MORPHLING_SYNTROPY_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Morphling_Syntropy : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Morphling_Syntropy");
 
 
-    // --- Virtual functions (vtable RVA: 0x40375B8, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x403A238, 367 total) ---
 };
 
 } // namespace sdk

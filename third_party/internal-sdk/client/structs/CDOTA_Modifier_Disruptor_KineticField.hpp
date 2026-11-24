@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Disruptor_KineticField (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DISRUPTOR_KINETICFIELD_HPP
 #define ISDK_CDOTA_MODIFIER_DISRUPTOR_KINETICFIELD_HPP
@@ -25,7 +25,7 @@ struct CDOTA_Modifier_Disruptor_KineticField : CDOTA_Buff {
     FIELD(m_vOrigin, Vec3);                                 // VectorWS (12)
     FIELD(m_vWallRight, Vec3);                              // Vector (12)
 
-    // --- Virtual functions (vtable RVA: 0x43D6430, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x43D8D30, 112 total) ---
     VFUNC_RAW(111);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
 };
 

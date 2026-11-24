@@ -2,7 +2,7 @@
 // Class: CDOTABehavior_NPCControllerGlue (runtime-resolved offsets)
 // Module: server.dll
 // Parent: ?$Action@VCDOTA_BaseNPC
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTABEHAVIOR_NPCCONTROLLERGLUE_HPP
 #define ISDK_CDOTABEHAVIOR_NPCCONTROLLERGLUE_HPP
@@ -15,7 +15,7 @@ struct CDOTABehavior_NPCControllerGlue {
     SCHEMA_CLASS("server.dll", "CDOTABehavior_NPCControllerGlue");
 
 
-    // --- Virtual functions (vtable RVA: 0x4273498, 130 total) ---
+    // --- Virtual functions (vtable RVA: 0x42760E8, 130 total) ---
     VFUNC_RAW(125);                                         // sig: 33 C0 C7 42 18 01 00 00 00 89 02 48 89 4...
     VFUNC_RAW(126);                                         // sig: 33 C0 C7 42 18 01 00 00 00 89 02 48 89 4...
     VFUNC_RAW(129);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...

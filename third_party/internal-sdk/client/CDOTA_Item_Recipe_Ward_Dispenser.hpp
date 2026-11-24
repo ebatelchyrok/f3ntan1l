@@ -2,7 +2,7 @@
 // Class: CDOTA_Item_Recipe_Ward_Dispenser (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Item
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ITEM_RECIPE_WARD_DISPENSER_HPP
 #define ISDK_CDOTA_ITEM_RECIPE_WARD_DISPENSER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Item_Recipe_Ward_Dispenser : C_DOTA_Item {
     SCHEMA_CLASS("client.dll", "CDOTA_Item_Recipe_Ward_Dispenser");
 
 
-    // --- Virtual functions (vtable RVA: 0x47A0BB8, 407 total) ---
+    // --- Virtual functions (vtable RVA: 0x47A3498, 407 total) ---
 };
 
 } // namespace sdk

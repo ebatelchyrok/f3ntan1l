@@ -2,7 +2,7 @@
 // Class: CBaseAnimatingActivity (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseModelEntity
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBASEANIMATINGACTIVITY_HPP
 #define ISDK_CBASEANIMATINGACTIVITY_HPP
@@ -20,7 +20,7 @@ struct CBaseAnimatingActivity : CBaseModelEntity {
     FIELD(m_bAnimationUpdateScheduled, bool);               // bool (1)
     FIELD_BLOB(m_vecSuppressedAnimEventTags, 24);           // CUtlVector< CUtlString > (24)
 
-    // --- Virtual functions (vtable RVA: 0x2FC8868, 302 total) ---
+    // --- Virtual functions (vtable RVA: 0x2FCB868, 302 total) ---
 };
 
 } // namespace sdk

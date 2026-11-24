@@ -2,7 +2,7 @@
 // Class: C_OP_RenderLights (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_OP_RenderPoints
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_OP_RENDERLIGHTS_HPP
 #define ISDK_C_OP_RENDERLIGHTS_HPP

@@ -2,7 +2,7 @@
 // Class: CPulseCell_Val_TestDomainGetEntityName (runtime-resolved offsets)
 // Module: pulse_system.dll
 // Parent: CPulseCell_BaseValue
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_VAL_TESTDOMAINGETENTITYNAME_HPP
 #define ISDK_CPULSECELL_VAL_TESTDOMAINGETENTITYNAME_HPP

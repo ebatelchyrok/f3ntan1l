@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lina_Slow_BurnIntrinsic (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LINA_SLOW_BURNINTRINSIC_HPP
 #define ISDK_CDOTA_MODIFIER_LINA_SLOW_BURNINTRINSIC_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Lina_Slow_BurnIntrinsic : CDOTA_Buff {
     FIELD(impact_damage_pct, float);                        // float32 (4)
     FIELD(burn_duration, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FBA348, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FBD388, 111 total) ---
 };
 
 } // namespace sdk

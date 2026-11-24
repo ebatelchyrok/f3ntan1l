@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Dawnbreaker_Luminosity_Attack_Buff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DAWNBREAKER_LUMINOSITY_ATTACK_BUFF_HPP
 #define ISDK_CDOTA_MODIFIER_DAWNBREAKER_LUMINOSITY_ATTACK_BUFF_HPP
@@ -30,7 +30,7 @@ struct CDOTA_Modifier_Dawnbreaker_Luminosity_Attack_Buff : CDOTA_Buff {
     FIELD(movespeed_bonus_from_creeps, float);              // float32 (4)
     FIELD(m_bShouldRecreate, bool);                         // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3686200, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3689B00, 125 total) ---
 };
 
 } // namespace sdk

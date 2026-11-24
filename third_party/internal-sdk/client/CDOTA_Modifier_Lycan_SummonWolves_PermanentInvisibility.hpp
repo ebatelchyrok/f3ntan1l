@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lycan_SummonWolves_PermanentInvisibility (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_PersistentInvisibility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LYCAN_SUMMONWOLVES_PERMANENTINVISIBILITY_HPP
 #define ISDK_CDOTA_MODIFIER_LYCAN_SUMMONWOLVES_PERMANENTINVISIBILITY_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Lycan_SummonWolves_PermanentInvisibility : CDOTA_Modifier_
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Lycan_SummonWolves_PermanentInvisibility");
 
 
-    // --- Virtual functions (vtable RVA: 0x43098F8, 115 total) ---
+    // --- Virtual functions (vtable RVA: 0x430AD28, 115 total) ---
 };
 
 } // namespace sdk

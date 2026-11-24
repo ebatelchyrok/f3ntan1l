@@ -2,7 +2,7 @@
 // Class: CPulseCell_TestYieldForever (runtime-resolved offsets)
 // Module: pulse_system.dll
 // Parent: CPulseCell_BaseYieldingInflow
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_TESTYIELDFOREVER_HPP
 #define ISDK_CPULSECELL_TESTYIELDFOREVER_HPP

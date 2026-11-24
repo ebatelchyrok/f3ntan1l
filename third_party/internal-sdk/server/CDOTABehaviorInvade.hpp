@@ -2,7 +2,7 @@
 // Class: CDOTABehaviorInvade (runtime-resolved offsets)
 // Module: server.dll
 // Parent: ?$Action@VCDOTA_BaseNPC
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTABEHAVIORINVADE_HPP
 #define ISDK_CDOTABEHAVIORINVADE_HPP
@@ -21,7 +21,7 @@ struct CDOTABehaviorInvade {
     FIELD(m_bReachedFinalGoal, bool);                       // bool (1)
     FIELD(m_bRequireReachingEndPath, bool);                 // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x426E9B8, 132 total) ---
+    // --- Virtual functions (vtable RVA: 0x4271608, 132 total) ---
 };
 
 } // namespace sdk

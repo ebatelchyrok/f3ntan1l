@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Magnataur_Shockwave_Pull (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MAGNATAUR_SHOCKWAVE_PULL_HPP
 #define ISDK_CDOTA_MODIFIER_MAGNATAUR_SHOCKWAVE_PULL_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Magnataur_Shockwave_Pull : CDOTA_Buff {
     FIELD(pull_duration, float);                            // float32 (4)
     FIELD(effective_distance, float);                       // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x44A4188, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x44A71B8, 111 total) ---
 };
 
 } // namespace sdk

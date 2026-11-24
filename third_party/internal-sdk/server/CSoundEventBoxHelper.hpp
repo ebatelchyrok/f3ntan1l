@@ -2,7 +2,7 @@
 // Class: CSoundEventBoxHelper (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSOUNDEVENTBOXHELPER_HPP
 #define ISDK_CSOUNDEVENTBOXHELPER_HPP
@@ -19,7 +19,7 @@ struct CSoundEventBoxHelper : CBaseEntity {
     FIELD(m_vMins, Vec3);                                   // Vector (12)
     FIELD(m_vMaxs, Vec3);                                   // Vector (12)
 
-    // --- Virtual functions (vtable RVA: 0x2FF8328, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x2FFB328, 236 total) ---
 };
 
 } // namespace sdk

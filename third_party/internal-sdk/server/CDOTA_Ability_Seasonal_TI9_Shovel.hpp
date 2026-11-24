@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Seasonal_TI9_Shovel (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SEASONAL_TI9_SHOVEL_HPP
 #define ISDK_CDOTA_ABILITY_SEASONAL_TI9_SHOVEL_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Ability_Seasonal_TI9_Shovel : CDOTABaseAbility {
     FIELD(m_bIsUnderwater, bool);                           // bool (1)
     FIELD_BLOB(m_nPhaseStartFXIndex, 4);                    // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F48A78, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F4B638, 424 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Aghsfort_Elemental_Wisp_Tether (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_AGHSFORT_ELEMENTAL_WISP_TETHER_HPP
 #define ISDK_C_DOTA_ABILITY_AGHSFORT_ELEMENTAL_WISP_TETHER_HPP
@@ -22,7 +22,7 @@ struct C_DOTA_Ability_Aghsfort_Elemental_Wisp_Tether : C_DOTABaseAbility {
     FIELD(latch_distance, int32_t);                         // int32 (4)
     FIELD(m_iProjectileIndex, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4AFED38, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B00A48, 366 total) ---
 };
 
 } // namespace sdk

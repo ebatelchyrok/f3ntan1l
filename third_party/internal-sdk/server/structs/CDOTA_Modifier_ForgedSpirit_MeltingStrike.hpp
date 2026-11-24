@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ForgedSpirit_MeltingStrike (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_FORGEDSPIRIT_MELTINGSTRIKE_HPP
 #define ISDK_CDOTA_MODIFIER_FORGEDSPIRIT_MELTINGSTRIKE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_ForgedSpirit_MeltingStrike : CDOTA_Buff {
 
     FIELD(duration, float);                                 // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x34C0B98, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x34C6400, 126 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: C_DOTA_NeutralSpawner (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_PointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_NEUTRALSPAWNER_HPP
 #define ISDK_C_DOTA_NEUTRALSPAWNER_HPP
@@ -17,7 +17,7 @@ struct C_DOTA_NeutralSpawner : C_PointEntity {
 
     FIELD(m_Type, int32_t);                                 // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4AAE768, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x4AB0468, 229 total) ---
 };
 
 } // namespace sdk

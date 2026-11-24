@@ -2,7 +2,7 @@
 // Class: EventGrantDefinition_PeriodicPoints_t (runtime-resolved offsets)
 // Module: server.dll
 // Parent: EventGrantDefinition_t
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_EVENTGRANTDEFINITION_PERIODICPOINTS_T_HPP
 #define ISDK_EVENTGRANTDEFINITION_PERIODICPOINTS_T_HPP
@@ -19,7 +19,7 @@ struct EventGrantDefinition_PeriodicPoints_t : EventGrantDefinition_t {
     FIELD(m_unPoints, uint32_t);                            // uint32 (4)
     FIELD_BLOB(m_unPeriodicResourceID, 4);                  // PeriodicResourceID_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3DDAF68, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DDDB68, 6 total) ---
 };
 
 } // namespace sdk

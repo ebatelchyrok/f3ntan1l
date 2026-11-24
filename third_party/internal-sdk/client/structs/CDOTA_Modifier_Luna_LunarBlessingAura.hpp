@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Luna_LunarBlessingAura (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LUNA_LUNARBLESSINGAURA_HPP
 #define ISDK_CDOTA_MODIFIER_LUNA_LUNARBLESSINGAURA_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Luna_LunarBlessingAura : CDOTA_Buff {
     FIELD(self_bonus_damage, int32_t);                      // int32 (4)
     FIELD(bonus_night_vision, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4324810, 113 total) ---
+    // --- Virtual functions (vtable RVA: 0x4327BE0, 113 total) ---
     VFUNC_RAW(111);                                         // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 83 E...
     VFUNC_RAW(112);                                         // sig: 48 89 74 24 10 57 48 83 EC 20 48 8B FA 4...
 };

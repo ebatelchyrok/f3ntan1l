@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Chaos_Knight_Armageddon (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CHAOS_KNIGHT_ARMAGEDDON_HPP
 #define ISDK_CDOTA_MODIFIER_CHAOS_KNIGHT_ARMAGEDDON_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Chaos_Knight_Armageddon : CDOTA_Buff {
     FIELD(think_interval, float);                           // float32 (4)
     FIELD(m_flMovingTime, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x36A0730, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x36A3FB8, 125 total) ---
 };
 
 } // namespace sdk

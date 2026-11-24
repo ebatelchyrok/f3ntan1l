@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Kez_TalonToss_Damage (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_KEZ_TALONTOSS_DAMAGE_HPP
 #define ISDK_CDOTA_MODIFIER_KEZ_TALONTOSS_DAMAGE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Kez_TalonToss_Damage : CDOTA_Buff {
     FIELD(damage, int32_t);                                 // int32 (4)
     FIELD(attack_factor, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x44C9370, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x44CC390, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Greevil_Miniboss_Green_Overgrowth (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_GREEVIL_MINIBOSS_GREEN_OVERGROWTH_HPP
 #define ISDK_C_DOTA_ABILITY_GREEVIL_MINIBOSS_GREEN_OVERGROWTH_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Greevil_Miniboss_Green_Overgrowth : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Greevil_Miniboss_Green_Overgrowth");
 
 
-    // --- Virtual functions (vtable RVA: 0x49F6780, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x49F8490, 367 total) ---
     VFUNC_RAW(366);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

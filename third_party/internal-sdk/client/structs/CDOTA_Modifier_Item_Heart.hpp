@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Heart (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_HEART_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_HEART_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Item_Heart : CDOTA_Buff_Item {
     FIELD(hp_regen, float);                                 // float32 (4)
     FIELD(missing_health_regen, float);                     // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x46C2DB8, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x46C5698, 112 total) ---
     VFUNC_RAW(111);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

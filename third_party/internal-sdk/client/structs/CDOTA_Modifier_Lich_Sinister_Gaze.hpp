@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lich_Sinister_Gaze (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LICH_SINISTER_GAZE_HPP
 #define ISDK_CDOTA_MODIFIER_LICH_SINISTER_GAZE_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Lich_Sinister_Gaze : CDOTA_Buff {
     FIELD(m_bDebuffImmune, bool);                           // bool (1)
     FIELD(post_gaze_debuff_duration_multiplier, float);     // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FBFE00, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FC2E30, 111 total) ---
 };
 
 } // namespace sdk

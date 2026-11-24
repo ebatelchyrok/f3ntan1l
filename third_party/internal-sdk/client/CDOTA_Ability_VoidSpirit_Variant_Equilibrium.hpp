@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_VoidSpirit_Variant_Equilibrium (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_VOIDSPIRIT_VARIANT_EQUILIBRIUM_HPP
 #define ISDK_CDOTA_ABILITY_VOIDSPIRIT_VARIANT_EQUILIBRIUM_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_VoidSpirit_Variant_Equilibrium : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_VoidSpirit_Variant_Equilibrium");
 
 
-    // --- Virtual functions (vtable RVA: 0x4629728, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x462C008, 366 total) ---
 };
 
 } // namespace sdk

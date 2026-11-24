@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Slark_Depth_Shroud (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_SLARK_DEPTH_SHROUD_HPP
 #define ISDK_C_DOTA_ABILITY_SLARK_DEPTH_SHROUD_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Slark_Depth_Shroud : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Slark_Depth_Shroud");
 
 
-    // --- Virtual functions (vtable RVA: 0x45D8A78, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x45DB358, 367 total) ---
 };
 
 } // namespace sdk

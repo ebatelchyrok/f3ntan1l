@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Brewmaster_FireBrewling_FireStance (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BREWMASTER_FIREBREWLING_FIRESTANCE_HPP
 #define ISDK_CDOTA_MODIFIER_BREWMASTER_FIREBREWLING_FIRESTANCE_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Brewmaster_FireBrewling_FireStance : CDOTA_Buff {
     FIELD(crit_damage, int32_t);                            // int32 (4)
     FIELD_BLOB(m_InFlightAttackRecords, 24);                // CUtlVector< AttackRecord_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x42514F0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4254890, 111 total) ---
 };
 
 } // namespace sdk

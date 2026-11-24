@@ -2,7 +2,7 @@
 // Class: CDOTA_Unit_Templar_Gate (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_BaseNPC_Building
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_UNIT_TEMPLAR_GATE_HPP
 #define ISDK_CDOTA_UNIT_TEMPLAR_GATE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Unit_Templar_Gate : C_DOTA_BaseNPC_Building {
 
     FIELD(m_hOtherPortal, CHandle);                         // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x41A6F28, 512 total) ---
+    // --- Virtual functions (vtable RVA: 0x41A9B78, 512 total) ---
 };
 
 } // namespace sdk

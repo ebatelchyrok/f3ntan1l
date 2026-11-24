@@ -2,7 +2,7 @@
 // Class: CParticleSystem (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseModelEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPARTICLESYSTEM_HPP
 #define ISDK_CPARTICLESYSTEM_HPP
@@ -17,6 +17,7 @@ struct CParticleSystem : CBaseModelEntity {
     SCHEMA_CLASS("server.dll", "CParticleSystem");
 
     FIELD_ARRAY(m_szSnapshotFileName, char, 512);           // char[512] (512)
+    FIELD(m_bActive, bool);                                 // bool (1)
     FIELD(m_bFrozen, bool);                                 // bool (1)
     FIELD(m_flFreezeTransitionDuration, float);             // float32 (4)
     FIELD(m_nStopType, int32_t);                            // int32 (4)
@@ -40,7 +41,7 @@ struct CParticleSystem : CBaseModelEntity {
     FIELD(m_nTintCP, int32_t);                              // int32 (4)
     FIELD(m_clrTint, Color);                                // Color (4)
 
-    // --- Virtual functions (vtable RVA: 0x3DFA980, 281 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DFD570, 281 total) ---
 };
 
 } // namespace sdk

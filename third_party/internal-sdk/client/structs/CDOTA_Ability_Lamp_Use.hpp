@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Lamp_Use (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_LAMP_USE_HPP
 #define ISDK_CDOTA_ABILITY_LAMP_USE_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Ability_Lamp_Use : C_DOTABaseAbility {
     FIELD(m_hTarget, CHandle);                              // CHandle< C_DOTA_BaseNPC > (4)
     FIELD_BLOB(m_nChannelFXIndex, 4);                       // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x4980898, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x4982558, 367 total) ---
 };
 
 } // namespace sdk

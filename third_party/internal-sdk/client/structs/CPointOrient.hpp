@@ -2,7 +2,7 @@
 // Class: CPointOrient (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPOINTORIENT_HPP
 #define ISDK_CPOINTORIENT_HPP
@@ -18,12 +18,13 @@ struct CPointOrient : C_BaseEntity {
 
     FIELD(m_iszSpawnTargetName, void*);                     // CUtlSymbolLarge (8)
     FIELD(m_hTarget, CHandle);                              // CHandle< C_BaseEntity > (4)
+    FIELD(m_bActive, bool);                                 // bool (1)
     FIELD(m_nGoalDirection, int32_t);                       // PointOrientGoalDirectionType_t (4)
     FIELD(m_nConstraint, int32_t);                          // PointOrientConstraint_t (4)
     FIELD(m_flMaxTurnRate, float);                          // float32 (4)
     FIELD(m_flLastGameTime, float);                         // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3DA7388, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DA9388, 229 total) ---
 };
 
 } // namespace sdk

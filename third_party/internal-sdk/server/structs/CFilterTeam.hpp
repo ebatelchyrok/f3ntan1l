@@ -2,7 +2,7 @@
 // Class: CFilterTeam (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseFilter
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CFILTERTEAM_HPP
 #define ISDK_CFILTERTEAM_HPP
@@ -17,7 +17,7 @@ struct CFilterTeam : CBaseFilter {
 
     FIELD(m_iFilterTeam, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3DEF2B8, 238 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DF1EA8, 238 total) ---
 };
 
 } // namespace sdk

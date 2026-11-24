@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Dazzle_Shallow_Grave (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DAZZLE_SHALLOW_GRAVE_HPP
 #define ISDK_CDOTA_MODIFIER_DAZZLE_SHALLOW_GRAVE_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Dazzle_Shallow_Grave : CDOTA_Buff {
     FIELD(heal_amplify, int32_t);                           // int32 (4)
     FIELD(attack_speed_per_missing_health, int32_t);        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x348E638, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3494CF0, 125 total) ---
 };
 
 } // namespace sdk

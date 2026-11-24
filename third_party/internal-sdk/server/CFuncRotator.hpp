@@ -2,7 +2,7 @@
 // Class: CFuncRotator (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseModelEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CFUNCROTATOR_HPP
 #define ISDK_CFUNCROTATOR_HPP
@@ -58,7 +58,7 @@ struct CFuncRotator : CBaseModelEntity {
     FIELD(m_bIsImGuiLogging, bool);                         // bool (1)
     FIELD(m_bIsImGuiEntTextLogging, bool);                  // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x30397D8, 281 total) ---
+    // --- Virtual functions (vtable RVA: 0x303C7D8, 281 total) ---
 };
 
 } // namespace sdk

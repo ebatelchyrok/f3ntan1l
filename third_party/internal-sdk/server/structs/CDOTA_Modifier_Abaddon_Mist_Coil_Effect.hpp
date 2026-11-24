@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Abaddon_Mist_Coil_Effect (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ABADDON_MIST_COIL_EFFECT_HPP
 #define ISDK_CDOTA_MODIFIER_ABADDON_MIST_COIL_EFFECT_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Abaddon_Mist_Coil_Effect : CDOTA_Buff {
 
     FIELD(movement_speed_pct, float);                       // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x367F1F0, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3682690, 126 total) ---
 };
 
 } // namespace sdk

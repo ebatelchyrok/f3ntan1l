@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Chen_HolyPersuasion (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CHEN_HOLYPERSUASION_HPP
 #define ISDK_CDOTA_MODIFIER_CHEN_HOLYPERSUASION_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Chen_HolyPersuasion : CDOTA_Buff {
     FIELD(unsummon_time, float);                            // float32 (4)
     FIELD(m_bCanBeUnsummoned, bool);                        // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4240E00, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4244138, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CPhysHinge (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPhysConstraint
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPHYSHINGE_HPP
 #define ISDK_CPHYSHINGE_HPP
@@ -35,7 +35,7 @@ struct CPhysHinge : CPhysConstraint {
     FIELD_BLOB(m_OnStartMoving, 24);                        // CEntityIOOutput (24)
     FIELD_BLOB(m_OnStopMoving, 24);                         // CEntityIOOutput (24)
 
-    // --- Virtual functions (vtable RVA: 0x3E58D20, 239 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E5B8F0, 239 total) ---
 };
 
 } // namespace sdk

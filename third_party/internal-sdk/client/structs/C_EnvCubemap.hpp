@@ -2,7 +2,7 @@
 // Class: C_EnvCubemap (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_ENVCUBEMAP_HPP
 #define ISDK_C_ENVCUBEMAP_HPP
@@ -35,7 +35,7 @@ struct C_EnvCubemap : C_BaseEntity {
     FIELD(m_Entity_bCopyDiffuseFromDefaultCubemap, bool);   // bool (1)
     FIELD(m_Entity_bEnabled, bool);                         // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3D97100, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D99100, 229 total) ---
 };
 
 } // namespace sdk

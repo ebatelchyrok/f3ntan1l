@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AncientApparition_BoneChill (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ANCIENTAPPARITION_BONECHILL_HPP
 #define ISDK_CDOTA_MODIFIER_ANCIENTAPPARITION_BONECHILL_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_AncientApparition_BoneChill : CDOTA_Buff {
     FIELD(str_reduction_duration, float);                   // float32 (4)
     FIELD(movement_slow_pct, float);                        // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FAD978, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FB0998, 111 total) ---
 };
 
 } // namespace sdk

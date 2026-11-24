@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Techies_StickyBomb_Slow_Secondary (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TECHIES_STICKYBOMB_SLOW_SECONDARY_HPP
 #define ISDK_CDOTA_MODIFIER_TECHIES_STICKYBOMB_SLOW_SECONDARY_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Techies_StickyBomb_Slow_Secondary : CDOTA_Buff {
 
     FIELD(secondary_slow, int32_t);                         // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x45529D0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x45552A0, 111 total) ---
 };
 
 } // namespace sdk

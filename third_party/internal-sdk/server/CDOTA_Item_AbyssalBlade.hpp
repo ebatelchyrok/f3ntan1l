@@ -2,7 +2,7 @@
 // Class: CDOTA_Item_AbyssalBlade (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ITEM_ABYSSALBLADE_HPP
 #define ISDK_CDOTA_ITEM_ABYSSALBLADE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Item_AbyssalBlade : CDOTA_Item {
     SCHEMA_CLASS("server.dll", "CDOTA_Item_AbyssalBlade");
 
 
-    // --- Virtual functions (vtable RVA: 0x395F330, 484 total) ---
+    // --- Virtual functions (vtable RVA: 0x3962A90, 484 total) ---
 };
 
 } // namespace sdk

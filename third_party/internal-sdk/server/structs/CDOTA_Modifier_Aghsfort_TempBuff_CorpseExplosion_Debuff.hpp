@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Aghsfort_TempBuff_CorpseExplosion_Debuff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_TEMPBUFF_CORPSEEXPLOSION_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_TEMPBUFF_CORPSEEXPLOSION_DEBUFF_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Aghsfort_TempBuff_CorpseExplosion_Debuff : CDOTA_Buff {
     FIELD(corpse_explosion_damage_pct, int32_t);            // int32 (4)
     FIELD(corpse_explosion_chance_pct, int32_t);            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3EB5670, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3EB8290, 125 total) ---
 };
 
 } // namespace sdk

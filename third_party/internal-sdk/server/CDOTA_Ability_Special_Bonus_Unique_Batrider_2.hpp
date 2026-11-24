@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Special_Bonus_Unique_Batrider_2 (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SPECIAL_BONUS_UNIQUE_BATRIDER_2_HPP
 #define ISDK_CDOTA_ABILITY_SPECIAL_BONUS_UNIQUE_BATRIDER_2_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Special_Bonus_Unique_Batrider_2 : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Special_Bonus_Unique_Batrider_2");
 
 
-    // --- Virtual functions (vtable RVA: 0x34D5AA0, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x34D9970, 424 total) ---
 };
 
 } // namespace sdk

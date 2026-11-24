@@ -2,7 +2,7 @@
 // Class: CPhysMotor (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CLogicalEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPHYSMOTOR_HPP
 #define ISDK_CPHYSMOTOR_HPP
@@ -32,7 +32,7 @@ struct CPhysMotor : CLogicalEntity {
     FIELD_PTR(m_pMotorJoint, void*);                        // IPhysicsJoint* (8)
     FIELD_BLOB(m_motor, 32);                                // CMotorController (32)
 
-    // --- Virtual functions (vtable RVA: 0x3043218, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3046218, 236 total) ---
 };
 
 } // namespace sdk

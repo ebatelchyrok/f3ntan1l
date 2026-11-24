@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_StormSpirit_StaticRemnant (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_STORMSPIRIT_STATICREMNANT_HPP
 #define ISDK_C_DOTA_ABILITY_STORMSPIRIT_STATICREMNANT_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_StormSpirit_StaticRemnant : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_StormSpirit_StaticRemnant");
 
 
-    // --- Virtual functions (vtable RVA: 0x40A39D0, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x40A6650, 367 total) ---
     VFUNC_RAW(366);                                         // sig: 40 53 48 83 EC 50 48 8B C2 48 8B D9 41 8...
 };
 

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Clinkz_Tar_Bomb_Slow (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CLINKZ_TAR_BOMB_SLOW_HPP
 #define ISDK_CDOTA_MODIFIER_CLINKZ_TAR_BOMB_SLOW_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Clinkz_Tar_Bomb_Slow : CDOTA_Buff {
 
     FIELD(slow_movement_speed, int32_t);                    // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4236780, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x4239B00, 112 total) ---
     VFUNC_RAW(111);                                         // sig: 66 0F 6E 81 F8 1A 00 00 33 C0 0F 5B C0 4...
 };
 

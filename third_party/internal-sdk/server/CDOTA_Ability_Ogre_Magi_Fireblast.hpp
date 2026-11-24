@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Ogre_Magi_Fireblast (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_OGRE_MAGI_FIREBLAST_HPP
 #define ISDK_CDOTA_ABILITY_OGRE_MAGI_FIREBLAST_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Ability_Ogre_Magi_Fireblast : CDOTABaseAbility {
 
     FIELD(m_nMostRecentMulticastCount, int32_t);            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x381A038, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x381D8E8, 424 total) ---
 };
 
 } // namespace sdk

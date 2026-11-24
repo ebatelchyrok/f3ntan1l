@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Ursa_Fury_Swipes (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_URSA_FURY_SWIPES_HPP
 #define ISDK_CDOTA_MODIFIER_URSA_FURY_SWIPES_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Ursa_Fury_Swipes : CDOTA_Buff {
 
     FIELD(damage_per_stack, int32_t);                       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x33D5A18, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33DA008, 125 total) ---
 };
 
 } // namespace sdk

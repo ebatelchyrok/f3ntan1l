@@ -2,7 +2,7 @@
 // Class: CSurvivorsPowerUpDefinition_EchoStrike (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsPowerUpDefinition_AreaAttack_Line
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSPOWERUPDEFINITION_ECHOSTRIKE_HPP
 #define ISDK_CSURVIVORSPOWERUPDEFINITION_ECHOSTRIKE_HPP
@@ -16,7 +16,7 @@ struct CSurvivorsPowerUpDefinition_EchoStrike : CSurvivorsPowerUpDefinition_Area
     SCHEMA_CLASS("client.dll", "CSurvivorsPowerUpDefinition_EchoStrike");
 
 
-    // --- Virtual functions (vtable RVA: 0x4FBDF88, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FBFC68, 6 total) ---
 };
 
 } // namespace sdk

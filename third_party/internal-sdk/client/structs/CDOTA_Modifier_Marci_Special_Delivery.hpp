@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Marci_Special_Delivery (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MARCI_SPECIAL_DELIVERY_HPP
 #define ISDK_CDOTA_MODIFIER_MARCI_SPECIAL_DELIVERY_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Marci_Special_Delivery : CDOTA_Buff {
     FIELD(bonus_levels, int32_t);                           // int32 (4)
     FIELD(bonus_hp, int32_t);                               // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x44B7810, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x44BA830, 111 total) ---
 };
 
 } // namespace sdk

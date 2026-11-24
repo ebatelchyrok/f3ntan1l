@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_SpiritBreaker_ChargeOfDarkness (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SPIRITBREAKER_CHARGEOFDARKNESS_HPP
 #define ISDK_CDOTA_ABILITY_SPIRITBREAKER_CHARGEOFDARKNESS_HPP
@@ -29,7 +29,7 @@ struct CDOTA_Ability_SpiritBreaker_ChargeOfDarkness : CDOTABaseAbility {
     FIELD(m_nBashIndex, int32_t);                           // int32 (4)
     FIELD(m_vChargeStartPos, Vec3);                         // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x364C838, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x36500C8, 424 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lina_LagunaBlade_Barrier (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LINA_LAGUNABLADE_BARRIER_HPP
 #define ISDK_CDOTA_MODIFIER_LINA_LAGUNABLADE_BARRIER_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Lina_LagunaBlade_Barrier : CDOTA_Buff {
     FIELD(applied_damage, int32_t);                         // int32 (4)
     FIELD(barrier, int32_t);                                // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x31C1C60, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x31C78A0, 125 total) ---
 };
 
 } // namespace sdk

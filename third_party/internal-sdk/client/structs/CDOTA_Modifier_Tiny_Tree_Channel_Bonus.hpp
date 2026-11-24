@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Tiny_Tree_Channel_Bonus (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TINY_TREE_CHANNEL_BONUS_HPP
 #define ISDK_CDOTA_MODIFIER_TINY_TREE_CHANNEL_BONUS_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Tiny_Tree_Channel_Bonus : CDOTA_Buff {
 
     FIELD(bonus_damage, int32_t);                           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4054838, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x4057508, 112 total) ---
     VFUNC_RAW(111);                                         // sig: 48 89 5C 24 08 48 89 7C 24 10 45 8B 88 D...
 };
 

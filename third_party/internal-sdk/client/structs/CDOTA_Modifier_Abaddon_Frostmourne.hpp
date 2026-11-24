@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Abaddon_Frostmourne (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ABADDON_FROSTMOURNE_HPP
 #define ISDK_CDOTA_MODIFIER_ABADDON_FROSTMOURNE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Abaddon_Frostmourne : CDOTA_Buff {
 
     FIELD(curse_duration, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43EE2D8, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x43F0BD8, 112 total) ---
     VFUNC_RAW(111);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
 };
 

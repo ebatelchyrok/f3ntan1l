@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_AbyssalUnderlord_PitOfMalice (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_ABYSSALUNDERLORD_PITOFMALICE_HPP
 #define ISDK_CDOTA_ABILITY_ABYSSALUNDERLORD_PITOFMALICE_HPP
@@ -17,8 +17,8 @@ struct CDOTA_Ability_AbyssalUnderlord_PitOfMalice : C_DOTABaseAbility {
 
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x43FFA80, 367 total) ---
-    VFUNC_RAW(366);                                         // sig: 48 83 EC 48 F3 0F 10 05 4C A9 B2 02 48 8...
+    // --- Virtual functions (vtable RVA: 0x4402300, 367 total) ---
+    VFUNC_RAW(366);                                         // sig: 48 83 EC 48 F3 0F 10 05 7C B1 B2 02 48 8...
 };
 
 } // namespace sdk

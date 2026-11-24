@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Passive_Lotus_Pool_Building (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PASSIVE_LOTUS_POOL_BUILDING_HPP
 #define ISDK_CDOTA_MODIFIER_PASSIVE_LOTUS_POOL_BUILDING_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Passive_Lotus_Pool_Building : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Passive_Lotus_Pool_Building");
 
 
-    // --- Virtual functions (vtable RVA: 0x3CDF378, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3CE20B8, 125 total) ---
 };
 
 } // namespace sdk

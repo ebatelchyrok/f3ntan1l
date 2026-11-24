@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Roshan_GrabThrow (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_ROSHAN_GRABTHROW_HPP
 #define ISDK_CDOTA_ABILITY_ROSHAN_GRABTHROW_HPP
@@ -16,8 +16,8 @@ struct CDOTA_Ability_Roshan_GrabThrow : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_Roshan_GrabThrow");
 
 
-    // --- Virtual functions (vtable RVA: 0x41FCF70, 367 total) ---
-    VFUNC_RAW(366);                                         // sig: 48 83 EC 48 F3 0F 10 05 3C 64 CB 02 48 8...
+    // --- Virtual functions (vtable RVA: 0x41FFBC0, 367 total) ---
+    VFUNC_RAW(366);                                         // sig: 48 83 EC 48 F3 0F 10 05 3C 69 CB 02 48 8...
 };
 
 } // namespace sdk

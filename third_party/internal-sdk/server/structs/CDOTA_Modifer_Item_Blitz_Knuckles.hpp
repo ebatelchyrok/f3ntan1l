@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifer_Item_Blitz_Knuckles (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFER_ITEM_BLITZ_KNUCKLES_HPP
 #define ISDK_CDOTA_MODIFER_ITEM_BLITZ_KNUCKLES_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifer_Item_Blitz_Knuckles : CDOTA_Buff_Item {
 
     FIELD(bonus_attack_speed, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3B0C448, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3B0FBD8, 126 total) ---
 };
 
 } // namespace sdk

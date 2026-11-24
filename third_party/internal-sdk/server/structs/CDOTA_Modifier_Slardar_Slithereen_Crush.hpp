@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Slardar_Slithereen_Crush (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SLARDAR_SLITHEREEN_CRUSH_HPP
 #define ISDK_CDOTA_MODIFIER_SLARDAR_SLITHEREEN_CRUSH_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Slardar_Slithereen_Crush : CDOTA_Buff {
 
     FIELD(crush_extra_slow, int32_t);                       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x330F798, 127 total) ---
+    // --- Virtual functions (vtable RVA: 0x33165E0, 127 total) ---
 };
 
 } // namespace sdk

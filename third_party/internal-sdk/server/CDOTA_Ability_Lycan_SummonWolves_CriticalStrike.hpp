@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Lycan_SummonWolves_CriticalStrike (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_LYCAN_SUMMONWOLVES_CRITICALSTRIKE_HPP
 #define ISDK_CDOTA_ABILITY_LYCAN_SUMMONWOLVES_CRITICALSTRIKE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Lycan_SummonWolves_CriticalStrike : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Lycan_SummonWolves_CriticalStrike");
 
 
-    // --- Virtual functions (vtable RVA: 0x36072E8, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x360AC48, 424 total) ---
 };
 
 } // namespace sdk

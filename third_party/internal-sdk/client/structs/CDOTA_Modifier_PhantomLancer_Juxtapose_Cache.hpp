@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_PhantomLancer_Juxtapose_Cache (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PHANTOMLANCER_JUXTAPOSE_CACHE_HPP
 #define ISDK_CDOTA_MODIFIER_PHANTOMLANCER_JUXTAPOSE_CACHE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_PhantomLancer_Juxtapose_Cache : CDOTA_Buff {
     FIELD_BLOB(m_nControllingPlayer, 4);                    // PlayerID_t (4)
     FIELD(m_bBlocksCreepSpawn, bool);                       // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x405A6E0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x405D3B0, 111 total) ---
 };
 
 } // namespace sdk

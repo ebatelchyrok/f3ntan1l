@@ -2,7 +2,7 @@
 // Class: CDOTAPlayerPawn (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BasePlayerPawn
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTAPLAYERPAWN_HPP
 #define ISDK_CDOTAPLAYERPAWN_HPP
@@ -17,7 +17,7 @@ struct CDOTAPlayerPawn : C_BasePlayerPawn {
 
     FIELD_BLOB(m_nPlayerID, 4);                             // PlayerID_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x4BA78E0, 349 total) ---
+    // --- Virtual functions (vtable RVA: 0x4BA95B0, 349 total) ---
 };
 
 } // namespace sdk

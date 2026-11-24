@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Brewmaster_Cyclone (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Cyclone
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BREWMASTER_CYCLONE_HPP
 #define ISDK_CDOTA_MODIFIER_BREWMASTER_CYCLONE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Brewmaster_Cyclone : CDOTA_Modifier_Cyclone {
 
     FIELD(landing_damage, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4230AD0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4233DC8, 111 total) ---
 };
 
 } // namespace sdk

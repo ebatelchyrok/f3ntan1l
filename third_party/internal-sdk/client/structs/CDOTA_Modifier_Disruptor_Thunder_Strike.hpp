@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Disruptor_Thunder_Strike (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DISRUPTOR_THUNDER_STRIKE_HPP
 #define ISDK_CDOTA_MODIFIER_DISRUPTOR_THUNDER_STRIKE_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Disruptor_Thunder_Strike : CDOTA_Buff {
     FIELD(strike_damage_bonus, int32_t);                    // int32 (4)
     FIELD(hits_units_inside_kinetic, int32_t);              // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43C2A90, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43C5390, 111 total) ---
 };
 
 } // namespace sdk

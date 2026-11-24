@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Brewmaster_Void_Brawler_Slow (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BREWMASTER_VOID_BRAWLER_SLOW_HPP
 #define ISDK_CDOTA_MODIFIER_BREWMASTER_VOID_BRAWLER_SLOW_HPP
@@ -18,8 +18,8 @@ struct CDOTA_Modifier_Brewmaster_Void_Brawler_Slow : CDOTA_Buff {
     FIELD(slow_pct, int32_t);                               // int32 (4)
     FIELD(active_multiplier, float);                        // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4211270, 112 total) ---
-    VFUNC(111, float, GetHealth_regen);                     // source: member_infer
+    // --- Virtual functions (vtable RVA: 0x4214558, 112 total) ---
+    VFUNC_RAW(111);                                         // sig: 48 89 5C 24 08 57 48 83 EC 30 8B 81 F8 1...
 };
 
 } // namespace sdk

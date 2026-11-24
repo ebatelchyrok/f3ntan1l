@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_PushWave (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PUSHWAVE_HPP
 #define ISDK_CDOTA_MODIFIER_PUSHWAVE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_PushWave : CDOTA_Buff {
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
     FIELD(wave_radius, float);                              // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3CDA528, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3CDD478, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 33 C0 C7 02 01 00 00 00 48 89 42 08 48 8...
 };
 

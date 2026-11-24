@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_NyxAssassin_ScarabMetabolism (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NYXASSASSIN_SCARABMETABOLISM_HPP
 #define ISDK_CDOTA_MODIFIER_NYXASSASSIN_SCARABMETABOLISM_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_NyxAssassin_ScarabMetabolism : CDOTA_Buff {
     FIELD(bonus_movement_speed, float);                     // float32 (4)
     FIELD(multiplier, float);                               // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x449F268, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x44A22B8, 111 total) ---
 };
 
 } // namespace sdk

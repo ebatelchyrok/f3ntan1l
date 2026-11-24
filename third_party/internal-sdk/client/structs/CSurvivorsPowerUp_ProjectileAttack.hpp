@@ -2,7 +2,7 @@
 // Class: CSurvivorsPowerUp_ProjectileAttack (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsPowerUp
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSPOWERUP_PROJECTILEATTACK_HPP
 #define ISDK_CSURVIVORSPOWERUP_PROJECTILEATTACK_HPP
@@ -26,7 +26,7 @@ struct CSurvivorsPowerUp_ProjectileAttack : CSurvivorsPowerUp {
     FIELD_BLOB(m_vecQueuedProjectileTimers, 24);            // CUtlVector< float32 > (24)
     FIELD_BLOB(m_vecTargetExclusions, 24);                  // CUtlVector< SurvivorsUnitID_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x4FBE398, 30 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FC0078, 30 total) ---
 };
 
 } // namespace sdk

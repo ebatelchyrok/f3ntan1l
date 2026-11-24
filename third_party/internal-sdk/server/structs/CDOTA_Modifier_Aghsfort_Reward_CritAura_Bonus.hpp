@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Aghsfort_Reward_CritAura_Bonus (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_REWARD_CRITAURA_BONUS_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_REWARD_CRITAURA_BONUS_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Aghsfort_Reward_CritAura_Bonus : CDOTA_Buff {
     FIELD(crit_chance, int32_t);                            // int32 (4)
     FIELD(crit_multiplier, int32_t);                        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3EBAA50, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3EBDA58, 125 total) ---
 };
 
 } // namespace sdk

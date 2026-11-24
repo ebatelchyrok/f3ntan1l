@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Tiny_CraggyExterior_Debuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TINY_CRAGGYEXTERIOR_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_TINY_CRAGGYEXTERIOR_DEBUFF_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Tiny_CraggyExterior_Debuff : CDOTA_Buff {
 
     FIELD(damage_reduction_per_stack, int32_t);             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4072B90, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x4075860, 112 total) ---
     VFUNC_RAW(111);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B 01 4...
 };
 

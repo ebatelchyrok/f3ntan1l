@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Roshan_Moving (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ROSHAN_MOVING_HPP
 #define ISDK_CDOTA_MODIFIER_ROSHAN_MOVING_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Roshan_Moving : CDOTA_Buff {
     FIELD(m_flGrabAttemptTime, float);                      // float32 (4)
     FIELD(m_flLastInterrupted, float);                      // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x416B568, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x416E160, 111 total) ---
 };
 
 } // namespace sdk

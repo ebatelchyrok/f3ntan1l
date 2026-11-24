@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Seasonal_Summon_TI9_Balloon_Thinker (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SEASONAL_SUMMON_TI9_BALLOON_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_SEASONAL_SUMMON_TI9_BALLOON_THINKER_HPP
@@ -31,7 +31,7 @@ struct CDOTA_Modifier_Seasonal_Summon_TI9_Balloon_Thinker : CDOTA_Buff {
     FIELD(m_flTreeTimeRemaining, float);                    // float32 (4)
     FIELD(m_hLastHit, CHandle);                             // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F29738, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F2C2F8, 125 total) ---
 };
 
 } // namespace sdk

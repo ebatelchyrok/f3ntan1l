@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Activity_Modifier (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ACTIVITY_MODIFIER_HPP
 #define ISDK_CDOTA_MODIFIER_ACTIVITY_MODIFIER_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Activity_Modifier : CDOTA_Buff {
 
     FIELD(m_activityModifier, void*);                       // CUtlSymbolLarge (8)
 
-    // --- Virtual functions (vtable RVA: 0x490D680, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4910360, 111 total) ---
 };
 
 } // namespace sdk

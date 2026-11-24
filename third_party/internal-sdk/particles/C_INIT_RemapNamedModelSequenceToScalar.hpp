@@ -2,7 +2,7 @@
 // Class: C_INIT_RemapNamedModelSequenceToScalar (runtime-resolved offsets)
 // Module: particles.dll
 // Parent: C_INIT_RemapNamedModelElementToScalar
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_INIT_REMAPNAMEDMODELSEQUENCETOSCALAR_HPP
 #define ISDK_C_INIT_REMAPNAMEDMODELSEQUENCETOSCALAR_HPP

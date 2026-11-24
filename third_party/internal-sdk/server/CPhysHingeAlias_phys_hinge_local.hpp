@@ -2,7 +2,7 @@
 // Class: CPhysHingeAlias_phys_hinge_local (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPhysHinge
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPHYSHINGEALIAS_PHYS_HINGE_LOCAL_HPP
 #define ISDK_CPHYSHINGEALIAS_PHYS_HINGE_LOCAL_HPP
@@ -16,7 +16,7 @@ struct CPhysHingeAlias_phys_hinge_local : CPhysHinge {
     SCHEMA_CLASS("server.dll", "CPhysHingeAlias_phys_hinge_local");
 
 
-    // --- Virtual functions (vtable RVA: 0x3E594C0, 239 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E5C090, 239 total) ---
 };
 
 } // namespace sdk

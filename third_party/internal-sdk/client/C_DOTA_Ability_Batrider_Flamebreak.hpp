@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Batrider_Flamebreak (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_BATRIDER_FLAMEBREAK_HPP
 #define ISDK_C_DOTA_ABILITY_BATRIDER_FLAMEBREAK_HPP
@@ -16,9 +16,9 @@ struct C_DOTA_Ability_Batrider_Flamebreak : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Batrider_Flamebreak");
 
 
-    // --- Virtual functions (vtable RVA: 0x425C198, 368 total) ---
+    // --- Virtual functions (vtable RVA: 0x425EE08, 368 total) ---
     VFUNC_RAW(366);                                         // sig: 48 8B C4 48 89 58 10 F3 0F 11 50 18 57 4...
-    VFUNC_RAW(367);                                         // sig: 48 83 EC 48 F3 0F 10 05 4C AB C2 02 48 8...
+    VFUNC_RAW(367);                                         // sig: 48 83 EC 48 F3 0F 10 05 8C AF C2 02 48 8...
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_NPCSpawner (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_NPCSPAWNER_HPP
 #define ISDK_CDOTA_NPCSPAWNER_HPP
@@ -32,7 +32,7 @@ struct CDOTA_NPCSpawner : CPointEntity {
     FIELD(m_bEnabled, bool);                                // bool (1)
     FIELD_BLOB(m_Units, 24);                                // CUtlVector< CHandle< CDOTA_BaseNPC > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x42B2580, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x42B5120, 236 total) ---
 };
 
 } // namespace sdk

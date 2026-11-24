@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Rattletrap_Cog_Pinball (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Knockback
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_RATTLETRAP_COG_PINBALL_HPP
 #define ISDK_CDOTA_MODIFIER_RATTLETRAP_COG_PINBALL_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Rattletrap_Cog_Pinball : CDOTA_Modifier_Knockback {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Rattletrap_Cog_Pinball");
 
 
-    // --- Virtual functions (vtable RVA: 0x43355E0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43360B8, 111 total) ---
 };
 
 } // namespace sdk

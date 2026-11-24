@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Invoker_Wex (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Ability_Invoker_InvokableElement
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_INVOKER_WEX_HPP
 #define ISDK_C_DOTA_ABILITY_INVOKER_WEX_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Invoker_Wex : C_DOTA_Ability_Invoker_InvokableElement {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Invoker_Wex");
 
 
-    // --- Virtual functions (vtable RVA: 0x42E2FC8, 371 total) ---
+    // --- Virtual functions (vtable RVA: 0x42E5C38, 371 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Essence_Distiller_Heal (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_ESSENCE_DISTILLER_HEAL_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_ESSENCE_DISTILLER_HEAL_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Item_Essence_Distiller_Heal : CDOTA_Buff {
     FIELD(m_fHealingDone, float);                           // float32 (4)
     FIELD(m_fUseSpeed, float);                              // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x46973D8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4699CB8, 111 total) ---
 };
 
 } // namespace sdk

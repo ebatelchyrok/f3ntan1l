@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Shadow_Shaman_Fowl_Play_Scatter (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SHADOW_SHAMAN_FOWL_PLAY_SCATTER_HPP
 #define ISDK_CDOTA_MODIFIER_SHADOW_SHAMAN_FOWL_PLAY_SCATTER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Shadow_Shaman_Fowl_Play_Scatter : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Shadow_Shaman_Fowl_Play_Scatter");
 
 
-    // --- Virtual functions (vtable RVA: 0x3293800, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3297848, 125 total) ---
 };
 
 } // namespace sdk

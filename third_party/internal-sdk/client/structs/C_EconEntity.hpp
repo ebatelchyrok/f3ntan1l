@@ -2,7 +2,7 @@
 // Class: C_EconEntity (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseAnimatingOverlay
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_ECONENTITY_HPP
 #define ISDK_C_ECONENTITY_HPP
@@ -28,7 +28,7 @@ struct C_EconEntity : C_BaseAnimatingOverlay {
     FIELD_BLOB(m_iOldStyle, 1);                             // style_index_t (1)
     FIELD(m_hOldProvidee, CHandle);                         // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x50ADDE0, 297 total) ---
+    // --- Virtual functions (vtable RVA: 0x50AFAE0, 297 total) ---
 };
 
 } // namespace sdk

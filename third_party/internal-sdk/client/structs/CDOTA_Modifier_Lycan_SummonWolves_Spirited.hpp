@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lycan_SummonWolves_Spirited (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Invisible
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LYCAN_SUMMONWOLVES_SPIRITED_HPP
 #define ISDK_CDOTA_MODIFIER_LYCAN_SUMMONWOLVES_SPIRITED_HPP
@@ -29,7 +29,7 @@ struct CDOTA_Modifier_Lycan_SummonWolves_Spirited : CDOTA_Modifier_Invisible {
     FIELD(m_bDeathFxTriggered, bool);                       // bool (1)
     FIELD(death_fx_time, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x430B2E8, 117 total) ---
+    // --- Virtual functions (vtable RVA: 0x430CD90, 117 total) ---
 };
 
 } // namespace sdk

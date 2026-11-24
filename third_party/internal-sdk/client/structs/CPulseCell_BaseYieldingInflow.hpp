@@ -2,7 +2,7 @@
 // Class: CPulseCell_BaseYieldingInflow (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CPulseCell_BaseFlow
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_BASEYIELDINGINFLOW_HPP
 #define ISDK_CPULSECELL_BASEYIELDINGINFLOW_HPP
@@ -18,7 +18,7 @@ struct CPulseCell_BaseYieldingInflow : CPulseCell_BaseFlow {
     FIELD_BLOB(m_BaseFlow_OnAfterCancel, 72);               // CPulse_ResumePoint (72)
     FIELD_BLOB(m_BaseFlow_WhileActive, 72);                 // CPulse_ResumePoint (72)
 
-    // --- Virtual functions (vtable RVA: 0x3DA66F8, 23 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DA86F8, 23 total) ---
 };
 
 } // namespace sdk

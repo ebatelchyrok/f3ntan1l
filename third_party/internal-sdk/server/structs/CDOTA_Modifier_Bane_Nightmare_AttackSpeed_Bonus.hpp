@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Bane_Nightmare_AttackSpeed_Bonus (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BANE_NIGHTMARE_ATTACKSPEED_BONUS_HPP
 #define ISDK_CDOTA_MODIFIER_BANE_NIGHTMARE_ATTACKSPEED_BONUS_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Bane_Nightmare_AttackSpeed_Bonus : CDOTA_Buff {
     FIELD(bonus_attack_speed, int32_t);                     // int32 (4)
     FIELD(m_hTarget, CHandle);                              // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x31C4838, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x31C7DB0, 125 total) ---
 };
 
 } // namespace sdk

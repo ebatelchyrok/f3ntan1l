@@ -2,7 +2,7 @@
 // Class: C_INIT_VelocityFromNormal (runtime-resolved offsets)
 // Module: particles.dll
 // Parent: CParticleFunctionInitializer
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_INIT_VELOCITYFROMNORMAL_HPP
 #define ISDK_C_INIT_VELOCITYFROMNORMAL_HPP

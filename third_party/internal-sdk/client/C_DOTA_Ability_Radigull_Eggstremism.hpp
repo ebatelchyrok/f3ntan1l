@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Radigull_Eggstremism (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_RADIGULL_EGGSTREMISM_HPP
 #define ISDK_C_DOTA_ABILITY_RADIGULL_EGGSTREMISM_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Radigull_Eggstremism : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Radigull_Eggstremism");
 
 
-    // --- Virtual functions (vtable RVA: 0x49D1DB0, 369 total) ---
+    // --- Virtual functions (vtable RVA: 0x49D3AC0, 369 total) ---
 };
 
 } // namespace sdk

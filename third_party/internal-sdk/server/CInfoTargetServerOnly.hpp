@@ -2,7 +2,7 @@
 // Class: CInfoTargetServerOnly (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CServerOnlyPointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CINFOTARGETSERVERONLY_HPP
 #define ISDK_CINFOTARGETSERVERONLY_HPP
@@ -16,7 +16,7 @@ struct CInfoTargetServerOnly : CServerOnlyPointEntity {
     SCHEMA_CLASS("server.dll", "CInfoTargetServerOnly");
 
 
-    // --- Virtual functions (vtable RVA: 0x2FE6EE0, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x2FE9EE0, 236 total) ---
 };
 
 } // namespace sdk

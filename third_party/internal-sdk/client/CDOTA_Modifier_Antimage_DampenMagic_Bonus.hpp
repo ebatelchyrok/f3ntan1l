@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Antimage_DampenMagic_Bonus (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ANTIMAGE_DAMPENMAGIC_BONUS_HPP
 #define ISDK_CDOTA_MODIFIER_ANTIMAGE_DAMPENMAGIC_BONUS_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Antimage_DampenMagic_Bonus : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Antimage_DampenMagic_Bonus");
 
 
-    // --- Virtual functions (vtable RVA: 0x3FA9340, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FAC360, 111 total) ---
 };
 
 } // namespace sdk

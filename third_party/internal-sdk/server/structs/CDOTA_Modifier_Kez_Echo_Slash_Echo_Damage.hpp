@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Kez_Echo_Slash_Echo_Damage (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_KEZ_ECHO_SLASH_ECHO_DAMAGE_HPP
 #define ISDK_CDOTA_MODIFIER_KEZ_ECHO_SLASH_ECHO_DAMAGE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Kez_Echo_Slash_Echo_Damage : CDOTA_Buff {
     FIELD(echo_base_damage, int32_t);                       // int32 (4)
     FIELD(katana_echo_damage, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3760B30, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3764360, 125 total) ---
 };
 
 } // namespace sdk

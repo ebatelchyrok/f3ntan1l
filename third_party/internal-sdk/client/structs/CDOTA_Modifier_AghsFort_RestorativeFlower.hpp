@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_RestorativeFlower (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_RESTORATIVEFLOWER_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_RESTORATIVEFLOWER_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_AghsFort_RestorativeFlower : CDOTA_Buff {
     FIELD(stun_duration, float);                            // float32 (4)
     FIELD_BLOB(m_nFXAmbient, 4);                            // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x4ADB618, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4ADDF98, 111 total) ---
 };
 
 } // namespace sdk

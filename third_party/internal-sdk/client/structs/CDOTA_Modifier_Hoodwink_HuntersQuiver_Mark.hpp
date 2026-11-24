@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Hoodwink_HuntersQuiver_Mark (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_HOODWINK_HUNTERSQUIVER_MARK_HPP
 #define ISDK_CDOTA_MODIFIER_HOODWINK_HUNTERSQUIVER_MARK_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Hoodwink_HuntersQuiver_Mark : CDOTA_Buff {
     FIELD(stack_slow_pct, int32_t);                         // int32 (4)
     FIELD_BLOB(m_nFXStackIndex, 4);                         // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x43F6C98, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43F95C8, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Enchantress_RabbleRouser_Aura (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ENCHANTRESS_RABBLEROUSER_AURA_HPP
 #define ISDK_CDOTA_MODIFIER_ENCHANTRESS_RABBLEROUSER_AURA_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Enchantress_RabbleRouser_Aura : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Enchantress_RabbleRouser_Aura");
 
 
-    // --- Virtual functions (vtable RVA: 0x42183C8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x421B7D0, 111 total) ---
 };
 
 } // namespace sdk

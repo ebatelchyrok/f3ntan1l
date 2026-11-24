@@ -2,7 +2,7 @@
 // Class: CPlayer_UseServices (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPlayerPawnComponent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPLAYER_USESERVICES_HPP
 #define ISDK_CPLAYER_USESERVICES_HPP
@@ -16,7 +16,7 @@ struct CPlayer_UseServices : CPlayerPawnComponent {
     SCHEMA_CLASS("server.dll", "CPlayer_UseServices");
 
 
-    // --- Virtual functions (vtable RVA: 0x3E00370, 27 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E02F60, 27 total) ---
 };
 
 } // namespace sdk

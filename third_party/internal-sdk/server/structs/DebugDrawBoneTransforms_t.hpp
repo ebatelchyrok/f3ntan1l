@@ -2,7 +2,7 @@
 // Class: DebugDrawBoneTransforms_t (runtime-resolved offsets)
 // Module: server.dll
 // Parent: DebugSnapshotBaseStructuredData_t
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_DEBUGDRAWBONETRANSFORMS_T_HPP
 #define ISDK_DEBUGDRAWBONETRANSFORMS_T_HPP
@@ -19,7 +19,7 @@ struct DebugDrawBoneTransforms_t : DebugSnapshotBaseStructuredData_t {
     FIELD(m_nBoneCount, int32_t);                           // int32 (4)
     FIELD_BLOB(m_packed, 24);                               // CUtlVector< uint16 > (24)
 
-    // --- Virtual functions (vtable RVA: 0x302AE20, 5 total) ---
+    // --- Virtual functions (vtable RVA: 0x302DE20, 5 total) ---
 };
 
 } // namespace sdk

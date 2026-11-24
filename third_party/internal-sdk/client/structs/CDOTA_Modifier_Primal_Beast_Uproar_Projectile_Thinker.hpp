@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Primal_Beast_Uproar_Projectile_Thinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PRIMAL_BEAST_UPROAR_PROJECTILE_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_PRIMAL_BEAST_UPROAR_PROJECTILE_THINKER_HPP
@@ -25,7 +25,7 @@ struct CDOTA_Modifier_Primal_Beast_Uproar_Projectile_Thinker : CDOTA_Buff {
     FIELD(m_nCurrentWaveCount, int32_t);                    // int32 (4)
     FIELD(tectonic_shift_projectiles, int32_t);             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x45A0130, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x45A2A10, 111 total) ---
 };
 
 } // namespace sdk

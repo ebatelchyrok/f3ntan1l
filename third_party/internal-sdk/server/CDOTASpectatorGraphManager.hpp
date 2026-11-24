@@ -2,7 +2,7 @@
 // Class: CDOTASpectatorGraphManager (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CAutoGameSystem
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTASPECTATORGRAPHMANAGER_HPP
 #define ISDK_CDOTASPECTATORGRAPHMANAGER_HPP
@@ -33,7 +33,7 @@ struct CDOTASpectatorGraphManager {
     FIELD(m_event_dota_player_killed, int32_t);             // int32 (4)
     FIELD(m_event_server_pre_shutdown, int32_t);            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x423CEA0, 67 total) ---
+    // --- Virtual functions (vtable RVA: 0x423FAF0, 67 total) ---
 };
 
 } // namespace sdk

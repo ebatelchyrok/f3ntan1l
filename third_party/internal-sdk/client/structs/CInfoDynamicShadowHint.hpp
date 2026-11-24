@@ -2,7 +2,7 @@
 // Class: CInfoDynamicShadowHint (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_PointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CINFODYNAMICSHADOWHINT_HPP
 #define ISDK_CINFODYNAMICSHADOWHINT_HPP
@@ -22,7 +22,7 @@ struct CInfoDynamicShadowHint : C_PointEntity {
     FIELD(m_nLightChoice, int32_t);                         // int32 (4)
     FIELD(m_hLight, CHandle);                               // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x3D8CFE8, 231 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D8EFE8, 231 total) ---
 };
 
 } // namespace sdk

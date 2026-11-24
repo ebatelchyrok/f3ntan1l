@@ -2,7 +2,7 @@
 // Class: CNmBodyGroupEvent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmEvent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMBODYGROUPEVENT_HPP
 #define ISDK_CNMBODYGROUPEVENT_HPP
@@ -18,7 +18,7 @@ struct CNmBodyGroupEvent {
     FIELD(m_groupName, void*);                              // CUtlString (8)
     FIELD(m_choiceName, void*);                             // CUtlString (8)
 
-    // --- Virtual functions (vtable RVA: 0x50F12C0, 9 total) ---
+    // --- Virtual functions (vtable RVA: 0x50F2FB0, 9 total) ---
 };
 
 } // namespace sdk

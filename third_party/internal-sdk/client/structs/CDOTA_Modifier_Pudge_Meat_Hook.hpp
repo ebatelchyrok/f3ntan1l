@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Pudge_Meat_Hook (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PUDGE_MEAT_HOOK_HPP
 #define ISDK_CDOTA_MODIFIER_PUDGE_MEAT_HOOK_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Pudge_Meat_Hook : CDOTA_Buff {
     FIELD(distance_to_damage, float);                       // float32 (4)
     FIELD(min_distance_damage, float);                      // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x406E8D0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x40715A0, 111 total) ---
 };
 
 } // namespace sdk

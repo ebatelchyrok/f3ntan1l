@@ -2,7 +2,7 @@
 // Class: CPulseCell_Unknown (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CPulseCell_Base
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_UNKNOWN_HPP
 #define ISDK_CPULSECELL_UNKNOWN_HPP
@@ -17,10 +17,10 @@ struct CPulseCell_Unknown : CPulseCell_Base {
 
     FIELD_BLOB(m_UnknownKeys, 16);                          // KeyValues3 (16)
 
-    // --- Virtual functions (vtable RVA: 0x521E390, 11 total) ---
+    // --- Virtual functions (vtable RVA: 0x521F390, 11 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
-    VFUNC_RAW(1);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B FA 4... reads: 0x48
-    VFUNC_RAW(2);                                           // sig: 48 89 5C 24 08 57 48 83 EC 30 48 8B FA 4... reads: 0x48
+    VFUNC_RAW(1);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B FA 4...
+    VFUNC_RAW(2);                                           // sig: 48 89 5C 24 08 57 48 83 EC 30 48 8B FA 4...
     VFUNC_RAW(4);                                           // sig: 40 53 48 83 EC 30 48 8B 01 49 8B D8 FF 5...
     VFUNC_RAW(5);                                           // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(6);                                           // sig: 48 C7 02 00 00 00 00 48 8B C2 48 C7 42 0...

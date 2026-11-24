@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Nyx_Assassin_Impale (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_NYX_ASSASSIN_IMPALE_HPP
 #define ISDK_C_DOTA_ABILITY_NYX_ASSASSIN_IMPALE_HPP
@@ -23,7 +23,7 @@ struct C_DOTA_Ability_Nyx_Assassin_Impale : C_DOTABaseAbility {
     FIELD(speed, float);                                    // float32 (4)
     FIELD(vOriginalCast, Vec3);                             // VectorWS (12)
 
-    // --- Virtual functions (vtable RVA: 0x4522160, 368 total) ---
+    // --- Virtual functions (vtable RVA: 0x4524A30, 368 total) ---
 };
 
 } // namespace sdk

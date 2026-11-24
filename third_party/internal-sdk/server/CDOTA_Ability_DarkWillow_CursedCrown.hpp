@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_DarkWillow_CursedCrown (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_DARKWILLOW_CURSEDCROWN_HPP
 #define ISDK_CDOTA_ABILITY_DARKWILLOW_CURSEDCROWN_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Ability_DarkWillow_CursedCrown : CDOTABaseAbility {
 
     FIELD(m_hSourceAbility, CHandle);                       // CHandle< CDOTABaseAbility > (4)
 
-    // --- Virtual functions (vtable RVA: 0x36E9A68, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x36ED3A8, 424 total) ---
 };
 
 } // namespace sdk

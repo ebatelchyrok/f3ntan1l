@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Invoker_ExortInstance (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Invoker_Instance
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_INVOKER_EXORTINSTANCE_HPP
 #define ISDK_CDOTA_MODIFIER_INVOKER_EXORTINSTANCE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Invoker_ExortInstance : CDOTA_Modifier_Invoker_Instance {
     FIELD_BLOB(m_InFlightAttackRecords, 24);                // CUtlVector< AttackRecord_t > (24)
     FIELD_PTR(m_pSlotName, void*);                          // char* (8)
 
-    // --- Virtual functions (vtable RVA: 0x3496720, 131 total) ---
+    // --- Virtual functions (vtable RVA: 0x349C958, 131 total) ---
 };
 
 } // namespace sdk

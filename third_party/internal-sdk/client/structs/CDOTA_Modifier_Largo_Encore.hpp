@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Largo_Encore (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LARGO_ENCORE_HPP
 #define ISDK_CDOTA_MODIFIER_LARGO_ENCORE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Largo_Encore : CDOTA_Buff {
     FIELD(repeat_buff, int32_t);                            // int32 (4)
     FIELD(m_bRecursionCheck, bool);                         // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x44B1258, 113 total) ---
+    // --- Virtual functions (vtable RVA: 0x44B4278, 113 total) ---
 };
 
 } // namespace sdk

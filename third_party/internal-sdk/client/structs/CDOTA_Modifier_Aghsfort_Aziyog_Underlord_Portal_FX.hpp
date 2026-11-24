@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Aghsfort_Aziyog_Underlord_Portal_FX (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_AZIYOG_UNDERLORD_PORTAL_FX_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_AZIYOG_UNDERLORD_PORTAL_FX_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Aghsfort_Aziyog_Underlord_Portal_FX : CDOTA_Buff {
 
     FIELD_BLOB(m_nPortalAmbientFX, 4);                      // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x4AC8A70, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4ACB4D8, 111 total) ---
 };
 
 } // namespace sdk

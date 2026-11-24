@@ -2,7 +2,7 @@
 // Class: CDOTAGamerulesProxy (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CGameRulesProxy
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTAGAMERULESPROXY_HPP
 #define ISDK_CDOTAGAMERULESPROXY_HPP
@@ -17,7 +17,7 @@ struct CDOTAGamerulesProxy : CGameRulesProxy {
 
     FIELD_PTR(m_pGameRules, void*);                         // CDOTAGameRules* (8)
 
-    // --- Virtual functions (vtable RVA: 0x3CE23F0, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3CE5060, 236 total) ---
 };
 
 } // namespace sdk

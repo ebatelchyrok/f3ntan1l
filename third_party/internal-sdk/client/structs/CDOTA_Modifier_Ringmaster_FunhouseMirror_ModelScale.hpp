@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Ringmaster_FunhouseMirror_ModelScale (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_RINGMASTER_FUNHOUSEMIRROR_MODELSCALE_HPP
 #define ISDK_CDOTA_MODIFIER_RINGMASTER_FUNHOUSEMIRROR_MODELSCALE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Ringmaster_FunhouseMirror_ModelScale : CDOTA_Buff {
 
     FIELD(model_scale, int32_t);                            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x45697A0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x456C070, 111 total) ---
 };
 
 } // namespace sdk

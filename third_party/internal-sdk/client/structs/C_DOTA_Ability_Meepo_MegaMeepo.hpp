@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Meepo_MegaMeepo (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_MEEPO_MEGAMEEPO_HPP
 #define ISDK_C_DOTA_ABILITY_MEEPO_MEGAMEEPO_HPP
@@ -22,7 +22,7 @@ struct C_DOTA_Ability_Meepo_MegaMeepo : C_DOTABaseAbility {
     FIELD_BLOB(hFlingHandles, 24);                          // CUtlVector< int32 > (24)
     FIELD(m_bHasSwappedAbilities, bool);                    // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4502920, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x45051F0, 366 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DarkSeer_Surge_Trail (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DARKSEER_SURGE_TRAIL_HPP
 #define ISDK_CDOTA_MODIFIER_DARKSEER_SURGE_TRAIL_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_DarkSeer_Surge_Trail : CDOTA_Buff {
     FIELD(trail_damage, int32_t);                           // int32 (4)
     FIELD(trail_damage_interval, float);                    // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x34B9D80, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x34C0420, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 5C 24 08 57 48 83 EC 30 48 8B DA 4...
 };
 

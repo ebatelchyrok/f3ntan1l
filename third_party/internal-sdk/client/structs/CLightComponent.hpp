@@ -2,7 +2,7 @@
 // Class: CLightComponent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CEntityComponent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CLIGHTCOMPONENT_HPP
 #define ISDK_CLIGHTCOMPONENT_HPP
@@ -86,7 +86,7 @@ struct CLightComponent {
     FIELD(m_flCapsuleLength, float);                        // float32 (4)
     FIELD(m_flMinRoughness, float);                         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3D8CFA8, 7 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D8EFA8, 7 total) ---
 };
 
 } // namespace sdk

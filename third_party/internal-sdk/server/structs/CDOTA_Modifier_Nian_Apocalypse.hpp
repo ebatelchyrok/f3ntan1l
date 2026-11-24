@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Nian_Apocalypse (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NIAN_APOCALYPSE_HPP
 #define ISDK_CDOTA_MODIFIER_NIAN_APOCALYPSE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Nian_Apocalypse : CDOTA_Buff {
     FIELD(damage, float);                                   // float32 (4)
     FIELD(stun_duration, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x33D4F68, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33DA8D0, 125 total) ---
 };
 
 } // namespace sdk

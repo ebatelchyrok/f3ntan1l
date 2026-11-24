@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Bane_Enfeeble_Effect (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BANE_ENFEEBLE_EFFECT_HPP
 #define ISDK_CDOTA_MODIFIER_BANE_ENFEEBLE_EFFECT_HPP
@@ -19,10 +19,10 @@ struct CDOTA_Modifier_Bane_Enfeeble_Effect : CDOTA_Buff {
     FIELD(heal_reduction, int32_t);                         // int32 (4)
     FIELD(cast_reduction, int32_t);                         // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FB55F8, 114 total) ---
-    VFUNC(111, int32_t, GetMiss_rate);                      // source: member_infer
-    VFUNC(112, int32_t, GetMovement_speed_reduction);       // source: member_infer
-    VFUNC(113, int32_t, GetAttack_speed_reduction);         // source: member_infer
+    // --- Virtual functions (vtable RVA: 0x3FB8608, 114 total) ---
+    VFUNC_RAW(111);                                         // sig: 8B 81 F8 1A 00 00 F7 D8 C7 02 01 00 00 0...
+    VFUNC_RAW(112);                                         // sig: 8B 81 FC 1A 00 00 F7 D8 C7 02 01 00 00 0...
+    VFUNC_RAW(113);                                         // sig: 8B 81 00 1B 00 00 F7 D8 C7 02 01 00 00 0...
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CSndSeqInstMidiSampler (runtime-resolved offsets)
 // Module: soundsystem.dll
 // Parent: CSndSeqInstBaseSchema
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSNDSEQINSTMIDISAMPLER_HPP
 #define ISDK_CSNDSEQINSTMIDISAMPLER_HPP
@@ -34,7 +34,7 @@ struct CSndSeqInstMidiSampler : CSndSeqInstBaseSchema {
     VFUNC_RAW(4);                                           // sig: 48 89 5C 24 08 57 48 83 EC 20 8B DA 48 8...
     VFUNC_RAW(5);                                           // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(6);                                           // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
-    VFUNC_RAW(7);                                           // sig: 48 89 4C 24 08 53 56 41 55 48 83 EC 50 4... reads: 0xC, 0xD8
+    VFUNC_RAW(7);                                           // sig: 48 89 4C 24 08 53 56 41 55 48 83 EC 50 4...
 };
 
 } // namespace sdk

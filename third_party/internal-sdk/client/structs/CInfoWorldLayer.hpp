@@ -2,7 +2,7 @@
 // Class: CInfoWorldLayer (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CINFOWORLDLAYER_HPP
 #define ISDK_CINFOWORLDLAYER_HPP
@@ -24,7 +24,7 @@ struct CInfoWorldLayer : C_BaseEntity {
     FIELD(m_hLayerSpawnGroup, uint32_t);                    // uint32 (4)
     FIELD(m_bWorldLayerActuallyVisible, bool);              // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3DA2490, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DA4490, 229 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_KeeperOfTheLight_Radiant_Bind (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_KEEPEROFTHELIGHT_RADIANT_BIND_HPP
 #define ISDK_CDOTA_MODIFIER_KEEPEROFTHELIGHT_RADIANT_BIND_HPP
@@ -26,7 +26,7 @@ struct CDOTA_Modifier_KeeperOfTheLight_Radiant_Bind : CDOTA_Buff {
     FIELD_BLOB(m_nStatusFXIndex, 4);                        // ParticleIndex_t (4)
     FIELD(m_bStunned, bool);                                // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3693B30, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3697458, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Hoodwink_Camouflage (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_HOODWINK_CAMOUFLAGE_HPP
 #define ISDK_CDOTA_MODIFIER_HOODWINK_CAMOUFLAGE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Hoodwink_Camouflage : CDOTA_Buff {
     FIELD(m_flFadeTime, float);                             // GameTime_t (4)
     FIELD(m_bInvisLastThink, bool);                         // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x36A2058, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x36A5908, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 48 83 EC 48 4C 8D 05 ? ? ? ? 48 8D 54 24...
 };
 

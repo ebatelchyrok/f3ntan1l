@@ -2,7 +2,7 @@
 // Class: CNmSoundEvent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmSoundEventBase
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMSOUNDEVENT_HPP
 #define ISDK_CNMSOUNDEVENT_HPP
@@ -17,7 +17,7 @@ struct CNmSoundEvent {
     FIELD(m_name, void*);                                   // CUtlString (8)
     FIELD(m_tags, void*);                                   // CUtlString (8)
 
-    // --- Virtual functions (vtable RVA: 0x50EAD98, 9 total) ---
+    // --- Virtual functions (vtable RVA: 0x50ECA88, 9 total) ---
 };
 
 } // namespace sdk

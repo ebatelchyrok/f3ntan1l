@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_DoomBringer_InfernalBlade (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_DOOMBRINGER_INFERNALBLADE_HPP
 #define ISDK_C_DOTA_ABILITY_DOOMBRINGER_INFERNALBLADE_HPP
@@ -16,9 +16,9 @@ struct C_DOTA_Ability_DoomBringer_InfernalBlade : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_DoomBringer_InfernalBlade");
 
 
-    // --- Virtual functions (vtable RVA: 0x42B0CB8, 369 total) ---
+    // --- Virtual functions (vtable RVA: 0x42B3928, 369 total) ---
     VFUNC_RAW(367);                                         // sig: 48 8B C4 48 89 58 08 F3 0F 11 50 18 57 4...
-    VFUNC_RAW(368);                                         // sig: 48 83 EC 48 F3 0F 10 05 BC AA C2 02 48 8...
+    VFUNC_RAW(368);                                         // sig: 48 83 EC 48 F3 0F 10 05 FC AE C2 02 48 8...
 };
 
 } // namespace sdk

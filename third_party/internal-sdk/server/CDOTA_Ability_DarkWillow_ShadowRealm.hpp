@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_DarkWillow_ShadowRealm (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_DARKWILLOW_SHADOWREALM_HPP
 #define ISDK_CDOTA_ABILITY_DARKWILLOW_SHADOWREALM_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_DarkWillow_ShadowRealm : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_DarkWillow_ShadowRealm");
 
 
-    // --- Virtual functions (vtable RVA: 0x36E8B58, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x36EC498, 424 total) ---
 };
 
 } // namespace sdk

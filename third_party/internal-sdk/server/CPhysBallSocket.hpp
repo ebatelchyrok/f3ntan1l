@@ -2,7 +2,7 @@
 // Class: CPhysBallSocket (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPhysConstraint
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPHYSBALLSOCKET_HPP
 #define ISDK_CPHYSBALLSOCKET_HPP
@@ -22,7 +22,7 @@ struct CPhysBallSocket : CPhysConstraint {
     FIELD(m_flMinTwistAngle, float);                        // float32 (4)
     FIELD(m_flMaxTwistAngle, float);                        // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3E59CD8, 239 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E5C8A8, 239 total) ---
 };
 
 } // namespace sdk

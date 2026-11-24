@@ -2,7 +2,7 @@
 // Class: C_PointWorldText (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_ModelPointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_POINTWORLDTEXT_HPP
 #define ISDK_C_POINTWORLDTEXT_HPP
@@ -36,7 +36,7 @@ struct C_PointWorldText : C_ModelPointEntity {
     FIELD(m_nJustifyVertical, int32_t);                     // PointWorldTextJustifyVertical_t (4)
     FIELD(m_nReorientMode, int32_t);                        // PointWorldTextReorientMode_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x4A69E68, 262 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A6BB78, 262 total) ---
 };
 
 } // namespace sdk

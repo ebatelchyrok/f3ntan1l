@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Nemesis_Curse (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NEMESIS_CURSE_HPP
 #define ISDK_CDOTA_MODIFIER_NEMESIS_CURSE_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Nemesis_Curse : CDOTA_Buff_Item {
     FIELD(debuff_enemy_duration, int32_t);                  // int32 (4)
     FIELD(bonus_damage, int32_t);                           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4863170, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x4865A80, 112 total) ---
     VFUNC_RAW(111);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

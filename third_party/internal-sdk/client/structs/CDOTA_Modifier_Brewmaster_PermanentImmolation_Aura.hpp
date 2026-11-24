@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Brewmaster_PermanentImmolation_Aura (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BREWMASTER_PERMANENTIMMOLATION_AURA_HPP
 #define ISDK_CDOTA_MODIFIER_BREWMASTER_PERMANENTIMMOLATION_AURA_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Brewmaster_PermanentImmolation_Aura : CDOTA_Buff {
 
     FIELD(radius, float);                                   // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4237B40, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x423AED0, 111 total) ---
 };
 
 } // namespace sdk

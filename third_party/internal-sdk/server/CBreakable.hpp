@@ -2,7 +2,7 @@
 // Class: CBreakable (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseModelEntity
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBREAKABLE_HPP
 #define ISDK_CBREAKABLE_HPP
@@ -33,9 +33,8 @@ struct CBreakable : CBaseModelEntity {
     FIELD(m_hPhysicsAttacker, CHandle);                     // CHandle< CBasePlayerPawn > (4)
     FIELD(m_flLastPhysicsInfluenceTime, float);             // GameTime_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3033E50, 283 total) ---
-    VFUNC_RAW(281);                                         // sig: 40 53 48 83 EC 20 48 8B D9 E8 ? ? ? ? 85...
-    VFUNC_RAW(282);                                         // sig: 48 89 5C 24 18 55 56 57 41 54 41 55 41 5... reads: 0x900
+    // --- Virtual functions (vtable RVA: 0x3036E50, 283 total) ---
+    VFUNC_RAW(282);                                         // sig: 48 89 5C 24 18 55 56 57 41 54 41 55 41 5...
 };
 
 } // namespace sdk

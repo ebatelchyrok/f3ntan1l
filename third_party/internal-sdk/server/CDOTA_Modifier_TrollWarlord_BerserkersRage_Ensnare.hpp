@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_TrollWarlord_BerserkersRage_Ensnare (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Rooted
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TROLLWARLORD_BERSERKERSRAGE_ENSNARE_HPP
 #define ISDK_CDOTA_MODIFIER_TROLLWARLORD_BERSERKERSRAGE_ENSNARE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_TrollWarlord_BerserkersRage_Ensnare : CDOTA_Modifier_Roote
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_TrollWarlord_BerserkersRage_Ensnare");
 
 
-    // --- Virtual functions (vtable RVA: 0x3843838, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3846FD8, 125 total) ---
 };
 
 } // namespace sdk

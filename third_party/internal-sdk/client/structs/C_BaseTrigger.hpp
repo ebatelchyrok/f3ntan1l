@@ -2,7 +2,7 @@
 // Class: C_BaseTrigger (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseToggle
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_BASETRIGGER_HPP
 #define ISDK_C_BASETRIGGER_HPP
@@ -29,7 +29,7 @@ struct C_BaseTrigger : C_BaseToggle {
     FIELD(m_bDisabled, bool);                               // bool (1)
     FIELD(m_hFilter, CHandle);                              // CHandle< CBaseFilter > (4)
 
-    // --- Virtual functions (vtable RVA: 0x3D94218, 270 total) ---
+    // --- Virtual functions (vtable RVA: 0x3D96218, 270 total) ---
 };
 
 } // namespace sdk

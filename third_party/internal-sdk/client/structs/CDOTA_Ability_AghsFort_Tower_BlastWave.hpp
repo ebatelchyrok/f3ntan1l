@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_AghsFort_Tower_BlastWave (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_AGHSFORT_TOWER_BLASTWAVE_HPP
 #define ISDK_CDOTA_ABILITY_AGHSFORT_TOWER_BLASTWAVE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Ability_AghsFort_Tower_BlastWave : C_DOTABaseAbility {
     FIELD_BLOB(m_nPreviewFX, 4);                            // ParticleIndex_t (4)
     FIELD(duration, float);                                 // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4B0DE18, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B0FAF8, 366 total) ---
 };
 
 } // namespace sdk

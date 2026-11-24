@@ -2,7 +2,7 @@
 // Class: CDOTA_Item_Recipe_Yasha_And_Kaya (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ITEM_RECIPE_YASHA_AND_KAYA_HPP
 #define ISDK_CDOTA_ITEM_RECIPE_YASHA_AND_KAYA_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Item_Recipe_Yasha_And_Kaya : CDOTA_Item {
     SCHEMA_CLASS("server.dll", "CDOTA_Item_Recipe_Yasha_And_Kaya");
 
 
-    // --- Virtual functions (vtable RVA: 0x3B07D18, 484 total) ---
+    // --- Virtual functions (vtable RVA: 0x3B0B4A8, 484 total) ---
 };
 
 } // namespace sdk

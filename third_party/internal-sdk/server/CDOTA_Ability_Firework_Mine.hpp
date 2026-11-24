@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Firework_Mine (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Item
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_FIREWORK_MINE_HPP
 #define ISDK_CDOTA_ABILITY_FIREWORK_MINE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Firework_Mine : CDOTA_Item {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Firework_Mine");
 
 
-    // --- Virtual functions (vtable RVA: 0x345EB00, 484 total) ---
+    // --- Virtual functions (vtable RVA: 0x3462A20, 484 total) ---
 };
 
 } // namespace sdk

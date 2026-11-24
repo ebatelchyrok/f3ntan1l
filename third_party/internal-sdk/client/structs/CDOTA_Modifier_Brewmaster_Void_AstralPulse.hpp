@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Brewmaster_Void_AstralPulse (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BREWMASTER_VOID_ASTRALPULSE_HPP
 #define ISDK_CDOTA_MODIFIER_BREWMASTER_VOID_ASTRALPULSE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Brewmaster_Void_AstralPulse : CDOTA_Buff {
 
     FIELD(slow, int32_t);                                   // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x42240C0, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x4227448, 112 total) ---
 };
 
 } // namespace sdk

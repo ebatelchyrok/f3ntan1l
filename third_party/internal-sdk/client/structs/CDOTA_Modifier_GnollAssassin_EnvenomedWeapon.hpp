@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_GnollAssassin_EnvenomedWeapon (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_GNOLLASSASSIN_ENVENOMEDWEAPON_HPP
 #define ISDK_CDOTA_MODIFIER_GNOLLASSASSIN_ENVENOMEDWEAPON_HPP
@@ -19,9 +19,7 @@ struct CDOTA_Modifier_GnollAssassin_EnvenomedWeapon : CDOTA_Buff {
     FIELD(non_hero_duration, float);                        // float32 (4)
     FIELD(hero_duration, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x49A9E48, 113 total) ---
-    VFUNC_RAW(111);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
-    VFUNC_RAW(112);                                         // sig: 45 8B 48 14 45 33 C0 C7 02 01 00 00 00 4...
+    // --- Virtual functions (vtable RVA: 0x49ABB48, 113 total) ---
 };
 
 } // namespace sdk

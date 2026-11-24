@@ -2,7 +2,7 @@
 // Class: CConstantForceController (runtime-resolved offsets)
 // Module: server.dll
 // Parent: IMotionEvent
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CCONSTANTFORCECONTROLLER_HPP
 #define ISDK_CCONSTANTFORCECONTROLLER_HPP
@@ -20,10 +20,10 @@ struct CConstantForceController {
     FIELD(m_linearSave, Vec3);                              // Vector (12)
     FIELD_BLOB(m_angularSave, 12);                          // RotationVector (12)
 
-    // --- Virtual functions (vtable RVA: 0x3E559C8, 10 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E58638, 10 total) ---
     VFUNC_RAW(0);                                           // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(1);                                           // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
-    VFUNC(2, int16_t, GetScale);                            // source: member_infer
+    VFUNC_RAW(2);                                           // sig: 48 8B C4 48 89 58 08 48 89 78 10 55 48 8...
     VFUNC_RAW(3);                                           // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(4);                                           // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(6);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...

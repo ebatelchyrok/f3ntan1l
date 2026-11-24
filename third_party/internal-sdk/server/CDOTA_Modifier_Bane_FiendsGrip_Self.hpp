@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Bane_FiendsGrip_Self (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BANE_FIENDSGRIP_SELF_HPP
 #define ISDK_CDOTA_MODIFIER_BANE_FIENDSGRIP_SELF_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Bane_FiendsGrip_Self : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Bane_FiendsGrip_Self");
 
 
-    // --- Virtual functions (vtable RVA: 0x31CFB68, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x31D42D8, 125 total) ---
 };
 
 } // namespace sdk

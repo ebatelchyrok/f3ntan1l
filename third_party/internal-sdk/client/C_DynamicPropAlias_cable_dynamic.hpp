@@ -2,7 +2,7 @@
 // Class: C_DynamicPropAlias_cable_dynamic (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DynamicProp
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DYNAMICPROPALIAS_CABLE_DYNAMIC_HPP
 #define ISDK_C_DYNAMICPROPALIAS_CABLE_DYNAMIC_HPP
@@ -16,7 +16,7 @@ struct C_DynamicPropAlias_cable_dynamic : C_DynamicProp {
     SCHEMA_CLASS("client.dll", "C_DynamicPropAlias_cable_dynamic");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DE16F0, 289 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DE3700, 289 total) ---
 };
 
 } // namespace sdk

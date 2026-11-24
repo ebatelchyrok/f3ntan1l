@@ -2,7 +2,7 @@
 // Class: CSoundOpvarSetBoxEntity (runtime-resolved offsets)
 // Module: server.dll
 // Parent: C_SoundOpvarSetPointEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSOUNDOPVARSETBOXENTITY_HPP
 #define ISDK_CSOUNDOPVARSETBOXENTITY_HPP

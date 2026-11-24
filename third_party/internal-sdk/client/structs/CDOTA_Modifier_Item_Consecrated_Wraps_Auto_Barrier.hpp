@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Consecrated_Wraps_Auto_Barrier (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_CONSECRATED_WRAPS_AUTO_BARRIER_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_CONSECRATED_WRAPS_AUTO_BARRIER_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Item_Consecrated_Wraps_Auto_Barrier : CDOTA_Buff {
     FIELD(m_nAbsorbRemaining, int32_t);                     // int32 (4)
     FIELD(m_nMaxAbsorb, int32_t);                           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x47D5BD0, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x47D84E0, 112 total) ---
     VFUNC_RAW(111);                                         // sig: 41 80 78 1E 00 4C 8B C9 74 24 66 0F 6E 8...
 };
 

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Cloak_Of_Flames_Debuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CLOAK_OF_FLAMES_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_CLOAK_OF_FLAMES_DEBUFF_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Cloak_Of_Flames_Debuff : CDOTA_Buff {
     FIELD(damage, float);                                   // float32 (4)
     FIELD(damage_illusions, float);                         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x47D8780, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x47DB060, 111 total) ---
 };
 
 } // namespace sdk

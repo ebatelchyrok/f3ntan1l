@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Skywrath_Mage_Shard (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SKYWRATH_MAGE_SHARD_HPP
 #define ISDK_CDOTA_MODIFIER_SKYWRATH_MAGE_SHARD_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Skywrath_Mage_Shard : CDOTA_Buff {
     FIELD(damage_barrier, float);                           // float32 (4)
     FIELD(barrier_duration, float);                         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x388F9F0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x38930F0, 125 total) ---
 };
 
 } // namespace sdk

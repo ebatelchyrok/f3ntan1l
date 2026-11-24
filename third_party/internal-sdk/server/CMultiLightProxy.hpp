@@ -2,7 +2,7 @@
 // Class: CMultiLightProxy (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CLogicalEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CMULTILIGHTPROXY_HPP
 #define ISDK_CMULTILIGHTPROXY_HPP
@@ -24,7 +24,7 @@ struct CMultiLightProxy : CLogicalEntity {
     FIELD(m_flCurrentBrightnessMultiplier, float);          // float32 (4)
     FIELD_BLOB(m_vecLights, 24);                            // CUtlVector< CHandle< CLightEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x2FEC168, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x2FEF168, 236 total) ---
 };
 
 } // namespace sdk

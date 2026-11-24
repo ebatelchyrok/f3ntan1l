@@ -2,7 +2,7 @@
 // Class: CNmClothEvent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmEvent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMCLOTHEVENT_HPP
 #define ISDK_CNMCLOTHEVENT_HPP
@@ -22,7 +22,7 @@ struct CNmClothEvent {
     FIELD(m_vertexSetName, void*);                          // CUtlString (8)
     FIELD(m_effectName, void*);                             // CUtlString (8)
 
-    // --- Virtual functions (vtable RVA: 0x50EA830, 9 total) ---
+    // --- Virtual functions (vtable RVA: 0x50EC520, 9 total) ---
 };
 
 } // namespace sdk

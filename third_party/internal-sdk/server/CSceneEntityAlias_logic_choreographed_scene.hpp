@@ -2,7 +2,7 @@
 // Class: CSceneEntityAlias_logic_choreographed_scene (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CSceneEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSCENEENTITYALIAS_LOGIC_CHOREOGRAPHED_SCENE_HPP
 #define ISDK_CSCENEENTITYALIAS_LOGIC_CHOREOGRAPHED_SCENE_HPP
@@ -16,7 +16,7 @@ struct CSceneEntityAlias_logic_choreographed_scene : CSceneEntity {
     SCHEMA_CLASS("server.dll", "CSceneEntityAlias_logic_choreographed_scene");
 
 
-    // --- Virtual functions (vtable RVA: 0x3E760A8, 298 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E78C78, 298 total) ---
 };
 
 } // namespace sdk

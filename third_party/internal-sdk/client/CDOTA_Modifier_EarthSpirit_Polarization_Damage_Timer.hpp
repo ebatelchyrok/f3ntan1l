@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_EarthSpirit_Polarization_Damage_Timer (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_EARTHSPIRIT_POLARIZATION_DAMAGE_TIMER_HPP
 #define ISDK_CDOTA_MODIFIER_EARTHSPIRIT_POLARIZATION_DAMAGE_TIMER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_EarthSpirit_Polarization_Damage_Timer : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_EarthSpirit_Polarization_Damage_Timer");
 
 
-    // --- Virtual functions (vtable RVA: 0x43E7808, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43EA130, 111 total) ---
 };
 
 } // namespace sdk

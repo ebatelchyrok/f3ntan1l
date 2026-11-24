@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Hoodwink_Sharpshooter (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_HOODWINK_SHARPSHOOTER_HPP
 #define ISDK_C_DOTA_ABILITY_HOODWINK_SHARPSHOOTER_HPP
@@ -20,7 +20,7 @@ struct C_DOTA_Ability_Hoodwink_Sharpshooter : C_DOTABaseAbility {
     FIELD(m_vStartPos, Vec3);                               // VectorWS (12)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x445F408, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4461CC8, 366 total) ---
 };
 
 } // namespace sdk

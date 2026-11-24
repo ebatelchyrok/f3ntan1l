@@ -2,7 +2,7 @@
 // Class: ArtyCannonDef_t (runtime-resolved offsets)
 // Module: client.dll
 // Parent: ArtyGameObjectDef_t
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_ARTYCANNONDEF_T_HPP
 #define ISDK_ARTYCANNONDEF_T_HPP
@@ -20,7 +20,7 @@ struct ArtyCannonDef_t : ArtyGameObjectDef_t {
     FIELD_BLOB(m_vecWeapons, 24);                           // CUtlVector< CUtlString > (24)
     FIELD(m_vShotOffset, Vec2);                             // Vector2D (8)
 
-    // --- Virtual functions (vtable RVA: 0x4E5D000, 7 total) ---
+    // --- Virtual functions (vtable RVA: 0x4E5ECA0, 7 total) ---
 };
 
 } // namespace sdk

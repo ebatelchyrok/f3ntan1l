@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Pangolier_Fortune_Favors_The_Bold (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PANGOLIER_FORTUNE_FAVORS_THE_BOLD_HPP
 #define ISDK_CDOTA_MODIFIER_PANGOLIER_FORTUNE_FAVORS_THE_BOLD_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Pangolier_Fortune_Favors_The_Bold : CDOTA_Buff {
 
     FIELD(aura_radius, float);                              // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x44BA2C8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x44BD2C8, 111 total) ---
 };
 
 } // namespace sdk

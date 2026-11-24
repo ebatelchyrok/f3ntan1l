@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Techies_SnareTrap (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_TECHIES_SNARETRAP_HPP
 #define ISDK_CDOTA_ABILITY_TECHIES_SNARETRAP_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Ability_Techies_SnareTrap : C_DOTABaseAbility {
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
     FIELD(m_hTrap, CHandle);                                // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x45ECE38, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x45EF718, 366 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Gold_Bag_Launch (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Knockback
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_GOLD_BAG_LAUNCH_HPP
 #define ISDK_CDOTA_MODIFIER_GOLD_BAG_LAUNCH_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Gold_Bag_Launch : CDOTA_Modifier_Knockback {
 
     FIELD(gold_amount, int32_t);                            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x49161D8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4918EA0, 111 total) ---
 };
 
 } // namespace sdk

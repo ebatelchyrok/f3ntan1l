@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Shivas_Guard_Blast (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_SHIVAS_GUARD_BLAST_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_SHIVAS_GUARD_BLAST_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Item_Shivas_Guard_Blast : CDOTA_Buff {
 
     FIELD(blast_movement_speed, int32_t);                   // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3A91208, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3A952A0, 125 total) ---
 };
 
 } // namespace sdk

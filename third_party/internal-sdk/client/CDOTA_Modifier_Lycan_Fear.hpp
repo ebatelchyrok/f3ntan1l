@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lycan_Fear (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Fear
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LYCAN_FEAR_HPP
 #define ISDK_CDOTA_MODIFIER_LYCAN_FEAR_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Lycan_Fear : CDOTA_Modifier_Fear {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Lycan_Fear");
 
 
-    // --- Virtual functions (vtable RVA: 0x432A098, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x432B8E0, 111 total) ---
 };
 
 } // namespace sdk

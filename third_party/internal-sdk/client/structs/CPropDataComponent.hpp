@@ -2,7 +2,7 @@
 // Class: CPropDataComponent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CEntityComponent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPROPDATACOMPONENT_HPP
 #define ISDK_CPROPDATACOMPONENT_HPP
@@ -25,7 +25,7 @@ struct CPropDataComponent {
     FIELD(m_nDisableTakePhysicsDamageSpawnFlag, int32_t);   // int32 (4)
     FIELD(m_nMotionDisabledSpawnFlag, int32_t);             // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3DAA7F0, 7 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DAC7F0, 7 total) ---
 };
 
 } // namespace sdk

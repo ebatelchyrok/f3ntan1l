@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DarkSeer_Surge_Trail_Thinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DARKSEER_SURGE_TRAIL_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_DARKSEER_SURGE_TRAIL_THINKER_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_DarkSeer_Surge_Trail_Thinker : CDOTA_Buff {
     FIELD(trail_radius, float);                             // float32 (4)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x422C9B0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x422F988, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Enigma_Splitting_Image (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ENIGMA_SPLITTING_IMAGE_HPP
 #define ISDK_CDOTA_MODIFIER_ENIGMA_SPLITTING_IMAGE_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Enigma_Splitting_Image : CDOTA_Buff {
     FIELD(eidolon_spawns, int32_t);                         // int32 (4)
     FIELD(m_nEidolonSpawnNum, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3329B40, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3330990, 126 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 74 24 18 57 41 56 41 57 48 83 EC 3...
 };
 

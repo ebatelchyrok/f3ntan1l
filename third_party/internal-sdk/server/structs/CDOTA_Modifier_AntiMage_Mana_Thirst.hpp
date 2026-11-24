@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AntiMage_Mana_Thirst (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ANTIMAGE_MANA_THIRST_HPP
 #define ISDK_CDOTA_MODIFIER_ANTIMAGE_MANA_THIRST_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_AntiMage_Mana_Thirst : CDOTA_Buff {
     FIELD(max_bonus_pct, int32_t);                          // int32 (4)
     FIELD(thirst_range, float);                             // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x319E908, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x31A2518, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Legion_Commander_Duel (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_LEGION_COMMANDER_DUEL_HPP
 #define ISDK_CDOTA_ABILITY_LEGION_COMMANDER_DUEL_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Legion_Commander_Duel : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Legion_Commander_Duel");
 
 
-    // --- Virtual functions (vtable RVA: 0x37C18A8, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x37C5158, 424 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_Sphere_Upgrade_Absorb (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_SPHERE_UPGRADE_ABSORB_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_SPHERE_UPGRADE_ABSORB_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Item_Sphere_Upgrade_Absorb : CDOTA_Buff {
     FIELD(m_bStartedTimer, bool);                           // bool (1)
     FIELD(m_flDamageAbsorbed, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x476DDC0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x47706C8, 111 total) ---
 };
 
 } // namespace sdk

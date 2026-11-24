@@ -2,7 +2,7 @@
 // Class: EventGrantDefinition_BingoTokens_t (runtime-resolved offsets)
 // Module: client.dll
 // Parent: EventGrantDefinition_t
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_EVENTGRANTDEFINITION_BINGOTOKENS_T_HPP
 #define ISDK_EVENTGRANTDEFINITION_BINGOTOKENS_T_HPP
@@ -19,7 +19,7 @@ struct EventGrantDefinition_BingoTokens_t : EventGrantDefinition_t {
     FIELD(m_unLeaguePhase, uint32_t);                       // uint32 (4)
     FIELD(m_unTokenQuantity, uint32_t);                     // uint32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4B72340, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B74040, 6 total) ---
 };
 
 } // namespace sdk

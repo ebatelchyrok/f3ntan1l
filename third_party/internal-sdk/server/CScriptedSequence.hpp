@@ -2,7 +2,7 @@
 // Class: CScriptedSequence (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSCRIPTEDSEQUENCE_HPP
 #define ISDK_CSCRIPTEDSEQUENCE_HPP
@@ -94,7 +94,7 @@ struct CScriptedSequence : CBaseEntity {
     FIELD(m_iPlayerDeathBehavior, int32_t);                 // int32 (4)
     FIELD(m_bSkipFadeIn, bool);                             // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3E78428, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E7AFF8, 236 total) ---
 };
 
 } // namespace sdk

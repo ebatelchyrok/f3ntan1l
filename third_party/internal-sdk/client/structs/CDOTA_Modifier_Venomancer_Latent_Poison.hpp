@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Venomancer_Latent_Poison (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VENOMANCER_LATENT_POISON_HPP
 #define ISDK_CDOTA_MODIFIER_VENOMANCER_LATENT_POISON_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Venomancer_Latent_Poison : CDOTA_Buff {
     FIELD(explosion_damage, int32_t);                       // int32 (4)
     FIELD(explosion_stun_duration, float);                  // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x418E2D8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x41916E8, 111 total) ---
 };
 
 } // namespace sdk

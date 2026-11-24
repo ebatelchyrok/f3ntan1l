@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Miniboss_Fortification (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MINIBOSS_FORTIFICATION_HPP
 #define ISDK_CDOTA_MODIFIER_MINIBOSS_FORTIFICATION_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Miniboss_Fortification : CDOTA_Buff {
 
     FIELD(damage_reduction_per_tower, float);               // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x33C90C0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33CF248, 125 total) ---
 };
 
 } // namespace sdk

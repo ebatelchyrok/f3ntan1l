@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Lich_ChainFrost (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_LICH_CHAINFROST_HPP
 #define ISDK_CDOTA_ABILITY_LICH_CHAINFROST_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Ability_Lich_ChainFrost : CDOTABaseAbility {
     FIELD(bonus_jumps_per_hero_killed, int32_t);            // int32 (4)
     FIELD(bonus_jumps_per_creep_killed, int32_t);           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x322D180, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3230E90, 424 total) ---
 };
 
 } // namespace sdk

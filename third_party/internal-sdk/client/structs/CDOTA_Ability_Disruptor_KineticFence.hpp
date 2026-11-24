@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Disruptor_KineticFence (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_DISRUPTOR_KINETICFENCE_HPP
 #define ISDK_CDOTA_ABILITY_DISRUPTOR_KINETICFENCE_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Ability_Disruptor_KineticFence : C_DOTABaseAbility {
 
     FIELD(m_hSourceAbility, CHandle);                       // CHandle< C_DOTABaseAbility > (4)
 
-    // --- Virtual functions (vtable RVA: 0x4436280, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4438B40, 366 total) ---
 };
 
 } // namespace sdk

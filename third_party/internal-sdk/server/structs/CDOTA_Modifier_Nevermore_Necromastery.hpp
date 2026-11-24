@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Nevermore_Necromastery (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_NEVERMORE_NECROMASTERY_HPP
 #define ISDK_CDOTA_MODIFIER_NEVERMORE_NECROMASTERY_HPP
@@ -28,7 +28,7 @@ struct CDOTA_Modifier_Nevermore_Necromastery : CDOTA_Buff {
     FIELD_BLOB(m_FXIndex, 4);                               // ParticleIndex_t (4)
     FIELD_BLOB(m_InFlightAttackRecords, 24);                // CUtlVector< AttackRecord_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x3195200, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x31A1918, 125 total) ---
 };
 
 } // namespace sdk

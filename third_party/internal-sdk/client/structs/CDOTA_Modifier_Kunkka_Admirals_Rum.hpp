@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Kunkka_Admirals_Rum (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_KUNKKA_ADMIRALS_RUM_HPP
 #define ISDK_CDOTA_MODIFIER_KUNKKA_ADMIRALS_RUM_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Kunkka_Admirals_Rum : CDOTA_Buff {
     FIELD(damage_threshold, float);                         // float32 (4)
     FIELD(buff_duration, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FB45F8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FB7608, 111 total) ---
 };
 
 } // namespace sdk

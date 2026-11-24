@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Disruptor_KineticField_TouchSlow (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DISRUPTOR_KINETICFIELD_TOUCHSLOW_HPP
 #define ISDK_CDOTA_MODIFIER_DISRUPTOR_KINETICFIELD_TOUCHSLOW_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Disruptor_KineticField_TouchSlow : CDOTA_Buff {
 
     FIELD(slow_amount, int32_t);                            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43D8890, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43DB190, 111 total) ---
 };
 
 } // namespace sdk

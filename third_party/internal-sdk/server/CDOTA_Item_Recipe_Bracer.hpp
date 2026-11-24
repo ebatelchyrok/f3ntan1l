@@ -2,7 +2,7 @@
 // Class: CDOTA_Item_Recipe_Bracer (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ITEM_RECIPE_BRACER_HPP
 #define ISDK_CDOTA_ITEM_RECIPE_BRACER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Item_Recipe_Bracer : CDOTA_Item {
     SCHEMA_CLASS("server.dll", "CDOTA_Item_Recipe_Bracer");
 
 
-    // --- Virtual functions (vtable RVA: 0x39A2C40, 484 total) ---
+    // --- Virtual functions (vtable RVA: 0x39A63A0, 484 total) ---
 };
 
 } // namespace sdk

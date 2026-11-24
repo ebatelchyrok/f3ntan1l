@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Kunkka_Ghost_Ship_Fleet (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_KUNKKA_GHOST_SHIP_FLEET_HPP
 #define ISDK_CDOTA_MODIFIER_KUNKKA_GHOST_SHIP_FLEET_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Kunkka_Ghost_Ship_Fleet : CDOTA_Buff {
     FIELD(hitcount, int32_t);                               // int32 (4)
     FIELD(fleet_count, int32_t);                            // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F90BD0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F93BF0, 111 total) ---
 };
 
 } // namespace sdk

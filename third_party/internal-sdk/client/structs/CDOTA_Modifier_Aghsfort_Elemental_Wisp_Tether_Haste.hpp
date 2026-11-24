@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Aghsfort_Elemental_Wisp_Tether_Haste (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_ELEMENTAL_WISP_TETHER_HASTE_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_ELEMENTAL_WISP_TETHER_HASTE_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_Aghsfort_Elemental_Wisp_Tether_Haste : CDOTA_Buff {
     FIELD(health_regen, int32_t);                           // int32 (4)
     FIELD(status_resist, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4AD85E8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4ADAFE0, 111 total) ---
 };
 
 } // namespace sdk

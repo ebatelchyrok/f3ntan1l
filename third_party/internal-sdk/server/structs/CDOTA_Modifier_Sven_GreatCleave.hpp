@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Sven_GreatCleave (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SVEN_GREATCLEAVE_HPP
 #define ISDK_CDOTA_MODIFIER_SVEN_GREATCLEAVE_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Sven_GreatCleave : CDOTA_Buff {
     FIELD_BLOB(m_nLastCleaveRecord, 2);                     // AttackRecord_t (2)
     FIELD(m_nLastCleaveKills, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x325BB50, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x325FBA0, 125 total) ---
 };
 
 } // namespace sdk

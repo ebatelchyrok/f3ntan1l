@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Brewmaster_Fire_Phase (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BREWMASTER_FIRE_PHASE_HPP
 #define ISDK_CDOTA_MODIFIER_BREWMASTER_FIRE_PHASE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Brewmaster_Fire_Phase : CDOTA_Buff {
 
     FIELD(status_resistance, int32_t);                      // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x34A3560, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x34A6F40, 125 total) ---
 };
 
 } // namespace sdk

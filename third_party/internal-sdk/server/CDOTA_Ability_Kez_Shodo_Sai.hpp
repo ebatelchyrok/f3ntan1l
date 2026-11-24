@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Kez_Shodo_Sai (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Ability_Kez_BaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_KEZ_SHODO_SAI_HPP
 #define ISDK_CDOTA_ABILITY_KEZ_SHODO_SAI_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Kez_Shodo_Sai : CDOTA_Ability_Kez_BaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Kez_Shodo_Sai");
 
 
-    // --- Virtual functions (vtable RVA: 0x37AB738, 426 total) ---
+    // --- Virtual functions (vtable RVA: 0x37AEFF0, 426 total) ---
     VFUNC_RAW(425);                                         // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 83 E...
 };
 

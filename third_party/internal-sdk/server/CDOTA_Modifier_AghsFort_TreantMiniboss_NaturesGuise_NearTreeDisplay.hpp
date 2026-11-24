@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_TreantMiniboss_NaturesGuise_NearTreeDisplay (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_TREANTMINIBOSS_NATURESGUISE_NEARTREEDISPLAY_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_TREANTMINIBOSS_NATURESGUISE_NEARTREEDISPLAY_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_AghsFort_TreantMiniboss_NaturesGuise_NearTreeDisplay : CDO
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_AghsFort_TreantMiniboss_NaturesGuise_NearTreeDisplay");
 
 
-    // --- Virtual functions (vtable RVA: 0x3EBB558, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3EBE4A0, 125 total) ---
 };
 
 } // namespace sdk

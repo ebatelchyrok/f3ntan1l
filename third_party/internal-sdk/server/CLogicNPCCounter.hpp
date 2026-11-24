@@ -2,7 +2,7 @@
 // Class: CLogicNPCCounter (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CLOGICNPCCOUNTER_HPP
 #define ISDK_CLOGICNPCCOUNTER_HPP
@@ -65,7 +65,7 @@ struct CLogicNPCCounter : CBaseEntity {
     FIELD(m_nMaxFactor_3, int32_t);                         // int32 (4)
     FIELD(m_flDefaultDist_3, float);                        // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3E3C770, 239 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E3F340, 239 total) ---
 };
 
 } // namespace sdk

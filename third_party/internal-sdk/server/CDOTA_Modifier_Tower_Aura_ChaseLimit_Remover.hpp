@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Tower_Aura_ChaseLimit_Remover (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TOWER_AURA_CHASELIMIT_REMOVER_HPP
 #define ISDK_CDOTA_MODIFIER_TOWER_AURA_CHASELIMIT_REMOVER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Tower_Aura_ChaseLimit_Remover : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Tower_Aura_ChaseLimit_Remover");
 
 
-    // --- Virtual functions (vtable RVA: 0x3CBC0D0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3CBF2C0, 125 total) ---
 };
 
 } // namespace sdk

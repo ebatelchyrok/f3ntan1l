@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Elder_Titan_EarthSplitter_Caster (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ELDER_TITAN_EARTHSPLITTER_CASTER_HPP
 #define ISDK_CDOTA_MODIFIER_ELDER_TITAN_EARTHSPLITTER_CASTER_HPP
@@ -28,7 +28,7 @@ struct CDOTA_Modifier_Elder_Titan_EarthSplitter_Caster : CDOTA_Buff {
     FIELD(m_vNextVisionLocation, Vec3);                     // VectorWS (12)
     FIELD(m_vCastDirection, Vec3);                          // Vector (12)
 
-    // --- Virtual functions (vtable RVA: 0x43E4320, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43E6C20, 111 total) ---
 };
 
 } // namespace sdk

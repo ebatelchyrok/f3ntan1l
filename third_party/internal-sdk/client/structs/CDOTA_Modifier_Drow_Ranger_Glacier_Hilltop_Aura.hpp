@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Drow_Ranger_Glacier_Hilltop_Aura (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DROW_RANGER_GLACIER_HILLTOP_AURA_HPP
 #define ISDK_CDOTA_MODIFIER_DROW_RANGER_GLACIER_HILLTOP_AURA_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Drow_Ranger_Glacier_Hilltop_Aura : CDOTA_Buff {
     FIELD(shard_width, float);                              // float32 (4)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3FCEA88, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FD1A70, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: C_PropDoorRotating (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BasePropDoor
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_PROPDOORROTATING_HPP
 #define ISDK_C_PROPDOORROTATING_HPP
@@ -16,7 +16,7 @@ struct C_PropDoorRotating : C_BasePropDoor {
     SCHEMA_CLASS("client.dll", "C_PropDoorRotating");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DE29B8, 289 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DE49C8, 289 total) ---
 };
 
 } // namespace sdk

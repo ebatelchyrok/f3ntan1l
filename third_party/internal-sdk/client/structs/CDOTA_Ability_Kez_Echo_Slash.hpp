@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Kez_Echo_Slash (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Ability_Kez_BaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_KEZ_ECHO_SLASH_HPP
 #define ISDK_CDOTA_ABILITY_KEZ_ECHO_SLASH_HPP
@@ -36,7 +36,7 @@ struct CDOTA_Ability_Kez_Echo_Slash : C_DOTA_Ability_Kez_BaseAbility {
     FIELD(m_bFlutter, bool);                                // bool (1)
     FIELD_BLOB(m_nFXCast, 4);                               // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x44D0420, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x44D2CE8, 367 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Batrider_Flamebreak (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_BATRIDER_FLAMEBREAK_HPP
 #define ISDK_CDOTA_ABILITY_BATRIDER_FLAMEBREAK_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Batrider_Flamebreak : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Batrider_Flamebreak");
 
 
-    // --- Virtual functions (vtable RVA: 0x34D1508, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x34D5388, 424 total) ---
 };
 
 } // namespace sdk

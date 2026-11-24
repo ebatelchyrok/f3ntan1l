@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Tusk_Drinking_Buddies_Buff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TUSK_DRINKING_BUDDIES_BUFF_HPP
 #define ISDK_CDOTA_MODIFIER_TUSK_DRINKING_BUDDIES_BUFF_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Tusk_Drinking_Buddies_Buff : CDOTA_Buff {
     FIELD(armor_bonus, int32_t);                            // int32 (4)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x3893D58, 127 total) ---
+    // --- Virtual functions (vtable RVA: 0x3897978, 127 total) ---
 };
 
 } // namespace sdk

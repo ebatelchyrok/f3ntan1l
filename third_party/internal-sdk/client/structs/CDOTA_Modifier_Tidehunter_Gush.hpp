@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Tidehunter_Gush (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TIDEHUNTER_GUSH_HPP
 #define ISDK_CDOTA_MODIFIER_TIDEHUNTER_GUSH_HPP
@@ -18,9 +18,9 @@ struct CDOTA_Modifier_Tidehunter_Gush : CDOTA_Buff {
     FIELD(movement_speed, int32_t);                         // int32 (4)
     FIELD(negative_armor, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x406ED08, 113 total) ---
+    // --- Virtual functions (vtable RVA: 0x40719D8, 113 total) ---
     VFUNC_RAW(111);                                         // sig: 66 0F 6E 81 F8 1A 00 00 33 C0 0F 5B C0 4...
-    VFUNC_RAW(112);                                         // sig: F3 0F 10 81 FC 1A 00 00 33 C0 0F 57 05 A... reads: 0x1AFC
+    VFUNC_RAW(112);                                         // sig: F3 0F 10 81 FC 1A 00 00 33 C0 0F 57 05 A...
 };
 
 } // namespace sdk

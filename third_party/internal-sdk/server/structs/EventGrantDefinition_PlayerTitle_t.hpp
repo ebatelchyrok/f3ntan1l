@@ -2,7 +2,7 @@
 // Class: EventGrantDefinition_PlayerTitle_t (runtime-resolved offsets)
 // Module: server.dll
 // Parent: EventGrantDefinition_t
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_EVENTGRANTDEFINITION_PLAYERTITLE_T_HPP
 #define ISDK_EVENTGRANTDEFINITION_PLAYERTITLE_T_HPP
@@ -17,7 +17,7 @@ struct EventGrantDefinition_PlayerTitle_t : EventGrantDefinition_t {
 
     FIELD(m_unTitleID, uint32_t);                           // uint32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F31D20, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F348E0, 6 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_TemplarAssassin_PsionicTrap (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_TEMPLARASSASSIN_PSIONICTRAP_HPP
 #define ISDK_CDOTA_ABILITY_TEMPLARASSASSIN_PSIONICTRAP_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_TemplarAssassin_PsionicTrap : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_TemplarAssassin_PsionicTrap");
 
 
-    // --- Virtual functions (vtable RVA: 0x33F8588, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x33FC4E8, 424 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Primal_Companion (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_PRIMAL_COMPANION_HPP
 #define ISDK_C_DOTA_ABILITY_PRIMAL_COMPANION_HPP
@@ -18,7 +18,7 @@ struct C_DOTA_Ability_Primal_Companion : C_DOTABaseAbility {
 
     FIELD(m_hCurrentBrewling, CHandle);                     // CHandle< C_DOTA_BaseNPC > (4)
 
-    // --- Virtual functions (vtable RVA: 0x427ABF0, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x427D860, 366 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_PlayerTransform (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_PLAYERTRANSFORM_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_PLAYERTRANSFORM_HPP
@@ -27,7 +27,7 @@ struct CDOTA_Modifier_AghsFort_PlayerTransform : CDOTA_Buff {
     FIELD(invul_duration, float);                           // float32 (4)
     FIELD(m_bParticlesSpawned, bool);                       // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4AC5EE8, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x4AC8920, 112 total) ---
 };
 
 } // namespace sdk

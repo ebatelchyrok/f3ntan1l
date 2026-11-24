@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_CDOTA_Ability_Special_Bonus_Unique_Riki_8 (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_CDOTA_ABILITY_SPECIAL_BONUS_UNIQUE_RIKI_8_HPP
 #define ISDK_CDOTA_ABILITY_CDOTA_ABILITY_SPECIAL_BONUS_UNIQUE_RIKI_8_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_CDOTA_Ability_Special_Bonus_Unique_Riki_8 : CDOTABaseAbilit
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_CDOTA_Ability_Special_Bonus_Unique_Riki_8");
 
 
-    // --- Virtual functions (vtable RVA: 0x41BE0B8, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x41C0D08, 424 total) ---
 };
 
 } // namespace sdk

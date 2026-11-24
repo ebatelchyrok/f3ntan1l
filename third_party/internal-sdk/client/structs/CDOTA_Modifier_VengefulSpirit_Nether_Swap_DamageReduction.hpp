@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_VengefulSpirit_Nether_Swap_DamageReduction (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VENGEFULSPIRIT_NETHER_SWAP_DAMAGEREDUCTION_HPP
 #define ISDK_CDOTA_MODIFIER_VENGEFULSPIRIT_NETHER_SWAP_DAMAGEREDUCTION_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_VengefulSpirit_Nether_Swap_DamageReduction : CDOTA_Buff {
     FIELD(damage, float);                                   // float32 (4)
     FIELD(m_nDamageAbsorbed, int32_t);                      // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4047F58, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x404AC28, 111 total) ---
 };
 
 } // namespace sdk

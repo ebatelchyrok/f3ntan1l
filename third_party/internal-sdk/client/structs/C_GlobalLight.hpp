@@ -2,7 +2,7 @@
 // Class: C_GlobalLight (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_BaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_GLOBALLIGHT_HPP
 #define ISDK_C_GLOBALLIGHT_HPP
@@ -17,7 +17,7 @@ struct C_GlobalLight : C_BaseEntity {
 
     FIELD(m_WindClothForceHandle, uint16_t);                // uint16 (2)
 
-    // --- Virtual functions (vtable RVA: 0x4A15EF0, 229 total) ---
+    // --- Virtual functions (vtable RVA: 0x4A17BF8, 229 total) ---
 };
 
 } // namespace sdk

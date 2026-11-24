@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Tiny_Rocksteady (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TINY_ROCKSTEADY_HPP
 #define ISDK_CDOTA_MODIFIER_TINY_ROCKSTEADY_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Tiny_Rocksteady : CDOTA_Buff {
     FIELD(attack_speed_to_damage, float);                   // float32 (4)
     FIELD(max_attack_speed, float);                         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x40628C0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4065590, 111 total) ---
 };
 
 } // namespace sdk

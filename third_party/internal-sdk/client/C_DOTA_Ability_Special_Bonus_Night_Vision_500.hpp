@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Special_Bonus_Night_Vision_500 (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_SPECIAL_BONUS_NIGHT_VISION_500_HPP
 #define ISDK_C_DOTA_ABILITY_SPECIAL_BONUS_NIGHT_VISION_500_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Special_Bonus_Night_Vision_500 : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Special_Bonus_Night_Vision_500");
 
 
-    // --- Virtual functions (vtable RVA: 0x4C90168, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4C91E58, 366 total) ---
 };
 
 } // namespace sdk

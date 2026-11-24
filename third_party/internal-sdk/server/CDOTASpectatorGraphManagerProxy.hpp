@@ -2,7 +2,7 @@
 // Class: CDOTASpectatorGraphManagerProxy (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTASPECTATORGRAPHMANAGERPROXY_HPP
 #define ISDK_CDOTASPECTATORGRAPHMANAGERPROXY_HPP
@@ -17,7 +17,7 @@ struct CDOTASpectatorGraphManagerProxy : CBaseEntity {
 
     FIELD_PTR(m_pGraphManager, void*);                      // CDOTASpectatorGraphManager* (8)
 
-    // --- Virtual functions (vtable RVA: 0x423D0D8, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x423FD28, 236 total) ---
 };
 
 } // namespace sdk

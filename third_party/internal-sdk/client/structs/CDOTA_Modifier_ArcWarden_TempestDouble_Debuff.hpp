@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_ArcWarden_TempestDouble_Debuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ARCWARDEN_TEMPESTDOUBLE_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_ARCWARDEN_TEMPESTDOUBLE_DEBUFF_HPP
@@ -19,9 +19,9 @@ struct CDOTA_Modifier_ArcWarden_TempestDouble_Debuff : CDOTA_Buff {
     FIELD(max_blind_chance, float);                         // float32 (4)
     FIELD(max_slow, float);                                 // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43F4F88, 113 total) ---
-    VFUNC(111, float, GetMove_slow);                        // source: member_infer
-    VFUNC(112, float, GetTick_rate);                        // source: member_infer
+    // --- Virtual functions (vtable RVA: 0x43F7888, 113 total) ---
+    VFUNC_RAW(111);                                         // sig: 48 89 5C 24 18 57 48 83 EC 30 F3 0F 10 4...
+    VFUNC_RAW(112);                                         // sig: 48 89 5C 24 18 57 48 83 EC 30 F3 0F 10 4...
 };
 
 } // namespace sdk

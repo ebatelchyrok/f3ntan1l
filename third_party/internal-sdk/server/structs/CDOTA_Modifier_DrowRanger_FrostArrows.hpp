@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DrowRanger_FrostArrows (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DROWRANGER_FROSTARROWS_HPP
 #define ISDK_CDOTA_MODIFIER_DROWRANGER_FROSTARROWS_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_DrowRanger_FrostArrows : CDOTA_Buff {
     FIELD_BLOB(m_InFlightAttackRecords, 24);                // CUtlVector< AttackRecord_t > (24)
     FIELD(shard_bonus_damage_per_stack, int32_t);           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x318A230, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x318DD88, 125 total) ---
 };
 
 } // namespace sdk

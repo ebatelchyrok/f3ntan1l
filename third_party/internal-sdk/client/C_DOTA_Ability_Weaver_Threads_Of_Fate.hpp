@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Weaver_Threads_Of_Fate (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_WEAVER_THREADS_OF_FATE_HPP
 #define ISDK_C_DOTA_ABILITY_WEAVER_THREADS_OF_FATE_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Weaver_Threads_Of_Fate : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Weaver_Threads_Of_Fate");
 
 
-    // --- Virtual functions (vtable RVA: 0x43AD3F8, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x43AFC68, 366 total) ---
 };
 
 } // namespace sdk

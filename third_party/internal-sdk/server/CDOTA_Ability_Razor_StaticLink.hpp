@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Razor_StaticLink (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_RAZOR_STATICLINK_HPP
 #define ISDK_CDOTA_ABILITY_RAZOR_STATICLINK_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Ability_Razor_StaticLink : CDOTABaseAbility {
     FIELD(vision_duration, float);                          // float32 (4)
     FIELD(m_bIsAltCastState, bool);                         // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x32AC908, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x32B0928, 424 total) ---
 };
 
 } // namespace sdk

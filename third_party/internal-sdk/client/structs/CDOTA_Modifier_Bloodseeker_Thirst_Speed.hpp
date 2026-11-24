@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Bloodseeker_Thirst_Speed (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BLOODSEEKER_THIRST_SPEED_HPP
 #define ISDK_CDOTA_MODIFIER_BLOODSEEKER_THIRST_SPEED_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Bloodseeker_Thirst_Speed : CDOTA_Buff {
 
     FIELD(m_iszModifierString, void*);                      // CUtlSymbolLarge (8)
 
-    // --- Virtual functions (vtable RVA: 0x3FB0EF8, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FB3F18, 111 total) ---
 };
 
 } // namespace sdk

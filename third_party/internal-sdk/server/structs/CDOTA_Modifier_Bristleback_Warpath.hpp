@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Bristleback_Warpath (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BRISTLEBACK_WARPATH_HPP
 #define ISDK_CDOTA_MODIFIER_BRISTLEBACK_WARPATH_HPP
@@ -25,7 +25,7 @@ struct CDOTA_Modifier_Bristleback_Warpath : CDOTA_Buff {
     FIELD(m_flMaxStackStartTime, float);                    // GameTime_t (4)
     FIELD(m_bSuppressKillEater, bool);                      // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x36A2E98, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x36A66A0, 125 total) ---
 };
 
 } // namespace sdk

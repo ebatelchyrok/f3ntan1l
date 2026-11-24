@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_FacelessVoid_Chronosphere_Speed (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_FACELESSVOID_CHRONOSPHERE_SPEED_HPP
 #define ISDK_CDOTA_MODIFIER_FACELESSVOID_CHRONOSPHERE_SPEED_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_FacelessVoid_Chronosphere_Speed : CDOTA_Buff {
 
     FIELD(bonus_attack_speed, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x40F6B68, 113 total) ---
+    // --- Virtual functions (vtable RVA: 0x40FA638, 113 total) ---
     VFUNC_RAW(111);                                         // sig: 33 C0 C7 02 01 00 00 00 48 89 42 08 48 8...
     VFUNC_RAW(112);                                         // sig: 66 0F 6E 81 F8 1A 00 00 33 C0 0F 5B C0 4...
 };

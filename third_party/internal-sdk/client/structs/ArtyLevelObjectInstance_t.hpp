@@ -2,7 +2,7 @@
 // Class: ArtyLevelObjectInstance_t (runtime-resolved offsets)
 // Module: client.dll
 // Parent: ArtyGameObjectInstance_t
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_ARTYLEVELOBJECTINSTANCE_T_HPP
 #define ISDK_ARTYLEVELOBJECTINSTANCE_T_HPP
@@ -28,7 +28,7 @@ struct ArtyLevelObjectInstance_t : ArtyGameObjectInstance_t {
     FIELD(m_flTimeOffset, float);                           // float32 (4)
     FIELD_BLOB(m_vecCustomOrders, 24);                      // CUtlVector< ArtyEnemyOrder_t > (24)
 
-    // --- Virtual functions (vtable RVA: 0x4E5CF88, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x4E5EC28, 6 total) ---
 };
 
 } // namespace sdk

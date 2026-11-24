@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Bloodseeker_Rupture (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BLOODSEEKER_RUPTURE_HPP
 #define ISDK_CDOTA_MODIFIER_BLOODSEEKER_RUPTURE_HPP
@@ -25,7 +25,7 @@ struct CDOTA_Modifier_Bloodseeker_Rupture : CDOTA_Buff {
     FIELD(m_fAccumulatedDamage, float);                     // float32 (4)
     FIELD_BLOB(m_nDurationEffect, 4);                       // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x31ADDC8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x31B09D0, 125 total) ---
 };
 
 } // namespace sdk

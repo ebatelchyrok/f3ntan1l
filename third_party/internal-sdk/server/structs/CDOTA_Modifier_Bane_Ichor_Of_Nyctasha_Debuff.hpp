@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Bane_Ichor_Of_Nyctasha_Debuff (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BANE_ICHOR_OF_NYCTASHA_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_BANE_ICHOR_OF_NYCTASHA_DEBUFF_HPP
@@ -15,11 +15,12 @@ namespace sdk {
 struct CDOTA_Modifier_Bane_Ichor_Of_Nyctasha_Debuff : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Bane_Ichor_Of_Nyctasha_Debuff");
 
+    FIELD(m_bActive, bool);                                 // bool (1)
     FIELD(status_resistance, float);                        // float32 (4)
     FIELD_BLOB(m_nFXIndex, 4);                              // ParticleIndex_t (4)
     FIELD(damage_tick_rate, float);                         // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x31889E8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x318C200, 125 total) ---
 };
 
 } // namespace sdk

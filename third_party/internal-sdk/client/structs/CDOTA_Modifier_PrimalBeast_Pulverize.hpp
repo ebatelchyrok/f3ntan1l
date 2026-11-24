@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_PrimalBeast_Pulverize (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PRIMALBEAST_PULVERIZE_HPP
 #define ISDK_CDOTA_MODIFIER_PRIMALBEAST_PULVERIZE_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_PrimalBeast_Pulverize : CDOTA_Buff {
     FIELD(m_bInterrupted, bool);                            // bool (1)
     FIELD(m_bHasBeenDestroyed, bool);                       // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x457BB30, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x457E410, 111 total) ---
 };
 
 } // namespace sdk

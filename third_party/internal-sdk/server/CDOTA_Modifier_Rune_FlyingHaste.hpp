@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Rune_FlyingHaste (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_Rune_Haste
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_RUNE_FLYINGHASTE_HPP
 #define ISDK_CDOTA_MODIFIER_RUNE_FLYINGHASTE_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Rune_FlyingHaste : CDOTA_Modifier_Rune_Haste {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Rune_FlyingHaste");
 
 
-    // --- Virtual functions (vtable RVA: 0x3CA6D88, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3CAA2C0, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Razor_StormSurge (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_RAZOR_STORMSURGE_HPP
 #define ISDK_CDOTA_MODIFIER_RAZOR_STORMSURGE_HPP
@@ -26,7 +26,7 @@ struct CDOTA_Modifier_Razor_StormSurge : CDOTA_Buff {
     FIELD(strike_cd_reduction_during_storm, float);         // float32 (4)
     FIELD(eye_of_the_storm_chance_multiplier, int32_t);     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4057120, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x4059DF0, 112 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Shredder_WhirlingDeath_Debuff (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_SHREDDER_WHIRLINGDEATH_DEBUFF_HPP
 #define ISDK_CDOTA_MODIFIER_SHREDDER_WHIRLINGDEATH_DEBUFF_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Shredder_WhirlingDeath_Debuff : CDOTA_Buff {
     FIELD(flStatLossAgi, float);                            // float32 (4)
     FIELD(flStatLossInt, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4579258, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x457BB38, 111 total) ---
 };
 
 } // namespace sdk

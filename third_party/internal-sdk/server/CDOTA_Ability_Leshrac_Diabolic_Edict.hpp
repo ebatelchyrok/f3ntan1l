@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Leshrac_Diabolic_Edict (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_LESHRAC_DIABOLIC_EDICT_HPP
 #define ISDK_CDOTA_ABILITY_LESHRAC_DIABOLIC_EDICT_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Ability_Leshrac_Diabolic_Edict : CDOTABaseAbility {
     FIELD(num_explosions, int32_t);                         // int32 (4)
     FIELD(radius, float);                                   // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x35D8238, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x35DBB98, 424 total) ---
 };
 
 } // namespace sdk

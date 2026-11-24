@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Chen_Penitence_Self_Attack_Range (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CHEN_PENITENCE_SELF_ATTACK_RANGE_HPP
 #define ISDK_CDOTA_MODIFIER_CHEN_PENITENCE_SELF_ATTACK_RANGE_HPP
@@ -18,8 +18,9 @@ struct CDOTA_Modifier_Chen_Penitence_Self_Attack_Range : CDOTA_Buff {
 
     FIELD(m_hTarget, CHandle);                              // CHandle< C_BaseEntity > (4)
     FIELD(self_attack_range_bonus, int32_t);                // int32 (4)
+    FIELD(m_bActive, bool);                                 // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x4232688, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x42359E0, 111 total) ---
 };
 
 } // namespace sdk

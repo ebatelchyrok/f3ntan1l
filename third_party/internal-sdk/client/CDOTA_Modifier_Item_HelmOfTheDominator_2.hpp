@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_HelmOfTheDominator_2 (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Item_HelmOfTheDominator
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_HELMOFTHEDOMINATOR_2_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_HELMOFTHEDOMINATOR_2_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Item_HelmOfTheDominator_2 : CDOTA_Modifier_Item_HelmOfTheD
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Item_HelmOfTheDominator_2");
 
 
-    // --- Virtual functions (vtable RVA: 0x46BD9A8, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x46C0288, 112 total) ---
     VFUNC_RAW(111);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

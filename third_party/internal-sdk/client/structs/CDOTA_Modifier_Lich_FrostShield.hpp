@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Lich_FrostShield (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_LICH_FROSTSHIELD_HPP
 #define ISDK_CDOTA_MODIFIER_LICH_FROSTSHIELD_HPP
@@ -22,7 +22,7 @@ struct CDOTA_Modifier_Lich_FrostShield : CDOTA_Buff {
     FIELD(bonus_duration_per_hero_killed, float);           // float32 (4)
     FIELD(bonus_duration_per_creep_killed, float);          // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3F8B628, 114 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F8E678, 114 total) ---
     VFUNC_RAW(111);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
     VFUNC_RAW(112);                                         // sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B DA 4...
     VFUNC_RAW(113);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...

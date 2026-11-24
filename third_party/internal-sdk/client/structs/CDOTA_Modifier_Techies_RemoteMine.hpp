@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Techies_RemoteMine (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Modifier_Invisible
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TECHIES_REMOTEMINE_HPP
 #define ISDK_CDOTA_MODIFIER_TECHIES_REMOTEMINE_HPP
@@ -24,8 +24,8 @@ struct CDOTA_Modifier_Techies_RemoteMine : CDOTA_Modifier_Invisible {
     FIELD(model_scale, int32_t);                            // int32 (4)
     FIELD(bExploding, bool);                                // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x456E080, 116 total) ---
-    VFUNC_RAW(111);                                         // sig: 48 89 5C 24 10 48 89 74 24 18 57 48 83 E... reads: 0x1B00
+    // --- Virtual functions (vtable RVA: 0x4570950, 116 total) ---
+    VFUNC_RAW(111);                                         // sig: 48 89 5C 24 10 48 89 74 24 18 57 48 83 E...
     VFUNC_RAW(112);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
     VFUNC_RAW(113);                                         // sig: 48 89 5C 24 08 48 89 6C 24 10 48 89 74 2...
     VFUNC_RAW(114);                                         // sig: 48 89 5C 24 08 57 48 83 EC 30 48 8B DA 3...

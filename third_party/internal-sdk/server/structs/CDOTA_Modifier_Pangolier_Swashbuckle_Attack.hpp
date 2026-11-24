@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Pangolier_Swashbuckle_Attack (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PANGOLIER_SWASHBUCKLE_ATTACK_HPP
 #define ISDK_CDOTA_MODIFIER_PANGOLIER_SWASHBUCKLE_ATTACK_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Pangolier_Swashbuckle_Attack : CDOTA_Buff {
     FIELD(damage, int32_t);                                 // int32 (4)
     FIELD(attack_damage, int32_t);                          // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x378D8C0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3791568, 125 total) ---
 };
 
 } // namespace sdk

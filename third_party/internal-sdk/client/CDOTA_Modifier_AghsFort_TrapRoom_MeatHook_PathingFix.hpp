@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_AghsFort_TrapRoom_MeatHook_PathingFix (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_AGHSFORT_TRAPROOM_MEATHOOK_PATHINGFIX_HPP
 #define ISDK_CDOTA_MODIFIER_AGHSFORT_TRAPROOM_MEATHOOK_PATHINGFIX_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_AghsFort_TrapRoom_MeatHook_PathingFix : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_AghsFort_TrapRoom_MeatHook_PathingFix");
 
 
-    // --- Virtual functions (vtable RVA: 0x4ACCF08, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4ACF888, 111 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CEmptyGraphController (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CAnimGraphControllerBase
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CEMPTYGRAPHCONTROLLER_HPP
 #define ISDK_CEMPTYGRAPHCONTROLLER_HPP
@@ -16,7 +16,7 @@ struct CEmptyGraphController : CAnimGraphControllerBase {
     SCHEMA_CLASS("client.dll", "CEmptyGraphController");
 
 
-    // --- Virtual functions (vtable RVA: 0x3DD70C0, 21 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DD90C0, 21 total) ---
     VFUNC_RAW(0);                                           // sig: 40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ...
     VFUNC_RAW(1);                                           // sig: 48 89 5C 24 08 57 48 83 EC 30 48 83 BA 4...
     VFUNC_RAW(2);                                           // sig: 48 89 5C 24 08 48 89 74 24 18 57 48 83 E...
@@ -33,7 +33,7 @@ struct CEmptyGraphController : CAnimGraphControllerBase {
     VFUNC_RAW(16);                                          // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(17);                                          // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
     VFUNC_RAW(19);                                          // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
-    VFUNC_RAW(20);                                          // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 83 E... reads: 0x68, 0x70
+    VFUNC_RAW(20);                                          // sig: 48 89 5C 24 08 48 89 74 24 10 57 48 83 E...
 };
 
 } // namespace sdk

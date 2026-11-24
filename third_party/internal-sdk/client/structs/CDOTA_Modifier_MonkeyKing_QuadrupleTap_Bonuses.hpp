@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_MonkeyKing_QuadrupleTap_Bonuses (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MONKEYKING_QUADRUPLETAP_BONUSES_HPP
 #define ISDK_CDOTA_MODIFIER_MONKEYKING_QUADRUPLETAP_BONUSES_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_MonkeyKing_QuadrupleTap_Bonuses : CDOTA_Buff {
     FIELD(m_bIsAttackAnim, bool);                           // bool (1)
     FIELD(buff_is_undispellable, bool);                     // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x447B058, 114 total) ---
+    // --- Virtual functions (vtable RVA: 0x447E098, 114 total) ---
 };
 
 } // namespace sdk

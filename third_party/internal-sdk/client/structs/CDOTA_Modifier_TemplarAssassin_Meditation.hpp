@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_TemplarAssassin_Meditation (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TEMPLARASSASSIN_MEDITATION_HPP
 #define ISDK_CDOTA_MODIFIER_TEMPLARASSASSIN_MEDITATION_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_TemplarAssassin_Meditation : CDOTA_Buff {
     FIELD(mana_regen, float);                               // float32 (4)
     FIELD(m_hIllusion, CHandle);                            // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x4175738, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4177F20, 111 total) ---
 };
 
 } // namespace sdk

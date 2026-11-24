@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Tidehunter_DeadInTheWater (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_TIDEHUNTER_DEADINTHEWATER_HPP
 #define ISDK_C_DOTA_ABILITY_TIDEHUNTER_DEADINTHEWATER_HPP
@@ -19,7 +19,7 @@ struct C_DOTA_Ability_Tidehunter_DeadInTheWater : C_DOTABaseAbility {
     FIELD(duration, float);                                 // float32 (4)
     FIELD(chain_length, int32_t);                           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x40B44D8, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x40B7158, 366 total) ---
 };
 
 } // namespace sdk

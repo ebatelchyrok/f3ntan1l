@@ -2,7 +2,7 @@
 // Class: CParticleCollectionBindingInstance (runtime-resolved offsets)
 // Module: animationsystem.dll
 // Parent: CBasePulseGraphInstance
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPARTICLECOLLECTIONBINDINGINSTANCE_HPP
 #define ISDK_CPARTICLECOLLECTIONBINDINGINSTANCE_HPP

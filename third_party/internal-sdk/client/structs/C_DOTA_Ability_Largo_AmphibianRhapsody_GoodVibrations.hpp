@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Largo_AmphibianRhapsody_GoodVibrations (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Ability_Largo_AmphibianRhapsody_Song
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_LARGO_AMPHIBIANRHAPSODY_GOODVIBRATIONS_HPP
 #define ISDK_C_DOTA_ABILITY_LARGO_AMPHIBIANRHAPSODY_GOODVIBRATIONS_HPP
@@ -18,7 +18,7 @@ struct C_DOTA_Ability_Largo_AmphibianRhapsody_GoodVibrations : C_DOTA_Ability_La
     FIELD(radius, float);                                   // float32 (4)
     FIELD(heal_burst, float);                               // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x44D9ED0, 372 total) ---
+    // --- Virtual functions (vtable RVA: 0x44DC7A0, 372 total) ---
     VFUNC_RAW(369);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

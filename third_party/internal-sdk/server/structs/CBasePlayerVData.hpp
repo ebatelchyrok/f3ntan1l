@@ -2,7 +2,7 @@
 // Class: CBasePlayerVData (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CEntitySubclassVDataBase
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CBASEPLAYERVDATA_HPP
 #define ISDK_CBASEPLAYERVDATA_HPP
@@ -31,7 +31,7 @@ struct CBasePlayerVData : CEntitySubclassVDataBase {
     FIELD(m_flUseAngleTolerance, float);                    // float32 (4)
     FIELD(m_flCrouchTime, float);                           // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3DDB9D8, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DDE678, 6 total) ---
 };
 
 } // namespace sdk

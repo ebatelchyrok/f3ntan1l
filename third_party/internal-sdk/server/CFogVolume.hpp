@@ -2,7 +2,7 @@
 // Class: CFogVolume (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CServerOnlyModelEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CFOGVOLUME_HPP
 #define ISDK_CFOGVOLUME_HPP
@@ -21,7 +21,7 @@ struct CFogVolume : CServerOnlyModelEntity {
     FIELD(m_bDisabled, bool);                               // bool (1)
     FIELD(m_bInFogVolumesList, bool);                       // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x42DD0B0, 281 total) ---
+    // --- Virtual functions (vtable RVA: 0x42DFC50, 281 total) ---
 };
 
 } // namespace sdk

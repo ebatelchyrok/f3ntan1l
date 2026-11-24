@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Generic_Hidden (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_GENERIC_HIDDEN_HPP
 #define ISDK_CDOTA_ABILITY_GENERIC_HIDDEN_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Generic_Hidden : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_Generic_Hidden");
 
 
-    // --- Virtual functions (vtable RVA: 0x494C8B0, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x494E580, 366 total) ---
 };
 
 } // namespace sdk

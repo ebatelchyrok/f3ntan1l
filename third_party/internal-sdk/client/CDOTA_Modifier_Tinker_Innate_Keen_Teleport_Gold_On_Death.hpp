@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Tinker_Innate_Keen_Teleport_Gold_On_Death (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TINKER_INNATE_KEEN_TELEPORT_GOLD_ON_DEATH_HPP
 #define ISDK_CDOTA_MODIFIER_TINKER_INNATE_KEEN_TELEPORT_GOLD_ON_DEATH_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Tinker_Innate_Keen_Teleport_Gold_On_Death : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Tinker_Innate_Keen_Teleport_Gold_On_Death");
 
 
-    // --- Virtual functions (vtable RVA: 0x416B110, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x416DD08, 111 total) ---
 };
 
 } // namespace sdk

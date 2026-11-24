@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Rune_Super_Invisibility (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_PersistentInvisibility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_RUNE_SUPER_INVISIBILITY_HPP
 #define ISDK_CDOTA_MODIFIER_RUNE_SUPER_INVISIBILITY_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Rune_Super_Invisibility : CDOTA_Modifier_PersistentInvisib
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Rune_Super_Invisibility");
 
 
-    // --- Virtual functions (vtable RVA: 0x3CA7FE8, 129 total) ---
+    // --- Virtual functions (vtable RVA: 0x3CAB318, 129 total) ---
     VFUNC_RAW(125);                                         // sig: 48 89 5C 24 08 48 89 74 24 18 57 48 83 E...
     VFUNC_RAW(126);                                         // sig: 48 89 5C 24 08 48 89 74 24 18 57 48 83 E...
     VFUNC_RAW(127);                                         // sig: 48 89 5C 24 08 48 89 74 24 18 57 48 83 E...

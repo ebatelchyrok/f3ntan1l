@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Chen_Divine_Favor_Teleport (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CHEN_DIVINE_FAVOR_TELEPORT_HPP
 #define ISDK_CDOTA_MODIFIER_CHEN_DIVINE_FAVOR_TELEPORT_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Chen_Divine_Favor_Teleport : CDOTA_Buff {
 
     FIELD(bToChen, bool);                                   // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x348A6D8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x348FA90, 125 total) ---
 };
 
 } // namespace sdk

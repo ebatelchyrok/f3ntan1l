@@ -2,7 +2,7 @@
 // Class: INextBotComponent (runtime-resolved offsets)
 // Module: server.dll
 // Parent: INextBotEventResponder
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_INEXTBOTCOMPONENT_HPP
 #define ISDK_INEXTBOTCOMPONENT_HPP
@@ -18,7 +18,7 @@ struct INextBotComponent : INextBotEventResponder {
     FIELD(m_lastUpdateTime, float);                         // GameTime_t (4)
     FIELD(m_curInterval, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x42E5998, 65 total) ---
+    // --- Virtual functions (vtable RVA: 0x42E8538, 65 total) ---
 };
 
 } // namespace sdk

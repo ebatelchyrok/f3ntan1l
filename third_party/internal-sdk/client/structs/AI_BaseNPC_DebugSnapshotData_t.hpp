@@ -2,7 +2,7 @@
 // Class: AI_BaseNPC_DebugSnapshotData_t (runtime-resolved offsets)
 // Module: client.dll
 // Parent: DebugSnapshotBaseStructuredData_t
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_AI_BASENPC_DEBUGSNAPSHOTDATA_T_HPP
 #define ISDK_AI_BASENPC_DEBUGSNAPSHOTDATA_T_HPP
@@ -30,7 +30,7 @@ struct AI_BaseNPC_DebugSnapshotData_t : DebugSnapshotBaseStructuredData_t {
     FIELD_BLOB(motorServices, 56);                          // AI_MotorServices_DebugSnapshotData_t (56)
     FIELD_BLOB(facingServices, 64);                         // AI_FacingServices_DebugSnapshotData_t (64)
 
-    // --- Virtual functions (vtable RVA: 0x3DE5810, 5 total) ---
+    // --- Virtual functions (vtable RVA: 0x3DE7820, 5 total) ---
 };
 
 } // namespace sdk

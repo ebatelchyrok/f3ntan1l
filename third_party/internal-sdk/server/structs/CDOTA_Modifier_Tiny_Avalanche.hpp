@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Tiny_Avalanche (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TINY_AVALANCHE_HPP
 #define ISDK_CDOTA_MODIFIER_TINY_AVALANCHE_HPP
@@ -24,7 +24,7 @@ struct CDOTA_Modifier_Tiny_Avalanche : CDOTA_Buff {
     FIELD(m_damage, int32_t);                               // int32 (4)
     FIELD(m_nTicks, int32_t);                               // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x326E388, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x32723A8, 125 total) ---
 };
 
 } // namespace sdk

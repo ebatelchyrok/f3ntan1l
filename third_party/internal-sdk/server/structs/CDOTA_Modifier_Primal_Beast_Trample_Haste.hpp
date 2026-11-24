@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Primal_Beast_Trample_Haste (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PRIMAL_BEAST_TRAMPLE_HASTE_HPP
 #define ISDK_CDOTA_MODIFIER_PRIMAL_BEAST_TRAMPLE_HASTE_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Primal_Beast_Trample_Haste : CDOTA_Buff {
     FIELD(bonus_movespeed_pct_allies, int32_t);             // int32 (4)
     FIELD(bonus_movespeed_pct_extra, int32_t);              // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3898FF0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x389C740, 125 total) ---
 };
 
 } // namespace sdk

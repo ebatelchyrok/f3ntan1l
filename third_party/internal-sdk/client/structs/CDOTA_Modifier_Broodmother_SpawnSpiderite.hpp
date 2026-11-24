@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Broodmother_SpawnSpiderite (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BROODMOTHER_SPAWNSPIDERITE_HPP
 #define ISDK_CDOTA_MODIFIER_BROODMOTHER_SPAWNSPIDERITE_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_Broodmother_SpawnSpiderite : CDOTA_Buff {
 
     FIELD(buff_duration, float);                            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x423B2C8, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x423E2C8, 112 total) ---
     VFUNC_RAW(111);                                         // sig: 33 C0 48 C7 02 01 00 00 00 48 89 42 08 4...
 };
 

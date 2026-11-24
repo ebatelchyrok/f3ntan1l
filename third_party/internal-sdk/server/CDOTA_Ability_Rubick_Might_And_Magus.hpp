@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Rubick_Might_And_Magus (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_RUBICK_MIGHT_AND_MAGUS_HPP
 #define ISDK_CDOTA_ABILITY_RUBICK_MIGHT_AND_MAGUS_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Rubick_Might_And_Magus : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Rubick_Might_And_Magus");
 
 
-    // --- Virtual functions (vtable RVA: 0x38C78A8, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x38CB018, 424 total) ---
 };
 
 } // namespace sdk

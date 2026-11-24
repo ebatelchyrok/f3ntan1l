@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Creature_Flamestrike_Ground (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_CREATURE_FLAMESTRIKE_GROUND_HPP
 #define ISDK_CDOTA_MODIFIER_CREATURE_FLAMESTRIKE_GROUND_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Creature_Flamestrike_Ground : CDOTA_Buff {
     FIELD(burn_radius, int32_t);                            // int32 (4)
     FIELD(burn_dps, int32_t);                               // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3EAE858, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3EB16F8, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Oracle_FatesEdict (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_ORACLE_FATESEDICT_HPP
 #define ISDK_C_DOTA_ABILITY_ORACLE_FATESEDICT_HPP
@@ -17,7 +17,7 @@ struct C_DOTA_Ability_Oracle_FatesEdict : C_DOTABaseAbility {
 
     FIELD(m_bTargetIsAlly, bool);                           // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x45330B8, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4535988, 366 total) ---
 };
 
 } // namespace sdk

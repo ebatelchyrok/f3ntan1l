@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Clinkz_DeathPact (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_CLINKZ_DEATHPACT_HPP
 #define ISDK_CDOTA_ABILITY_CLINKZ_DEATHPACT_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Ability_Clinkz_DeathPact : CDOTABaseAbility {
     FIELD(m_bGoToTargetPosition, bool);                     // bool (1)
     FIELD_BLOB(m_hSkeletonSummons, 24);                     // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x35162D8, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x351A158, 424 total) ---
 };
 
 } // namespace sdk

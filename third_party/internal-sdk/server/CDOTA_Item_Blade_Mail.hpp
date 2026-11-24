@@ -2,7 +2,7 @@
 // Class: CDOTA_Item_Blade_Mail (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ITEM_BLADE_MAIL_HPP
 #define ISDK_CDOTA_ITEM_BLADE_MAIL_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Item_Blade_Mail : CDOTA_Item {
     SCHEMA_CLASS("server.dll", "CDOTA_Item_Blade_Mail");
 
 
-    // --- Virtual functions (vtable RVA: 0x39774B0, 484 total) ---
+    // --- Virtual functions (vtable RVA: 0x397AC10, 484 total) ---
 };
 
 } // namespace sdk

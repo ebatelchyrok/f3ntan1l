@@ -2,7 +2,7 @@
 // Class: CMultiplayRules (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CGameRules
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CMULTIPLAYRULES_HPP
 #define ISDK_CMULTIPLAYRULES_HPP
@@ -16,7 +16,7 @@ struct CMultiplayRules : CGameRules {
     SCHEMA_CLASS("server.dll", "CMultiplayRules");
 
 
-    // --- Virtual functions (vtable RVA: 0x3CE0E70, 124 total) ---
+    // --- Virtual functions (vtable RVA: 0x3CE3A40, 124 total) ---
 };
 
 } // namespace sdk

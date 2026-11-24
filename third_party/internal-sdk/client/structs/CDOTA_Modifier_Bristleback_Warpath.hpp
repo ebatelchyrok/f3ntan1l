@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Bristleback_Warpath (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BRISTLEBACK_WARPATH_HPP
 #define ISDK_CDOTA_MODIFIER_BRISTLEBACK_WARPATH_HPP
@@ -23,7 +23,7 @@ struct CDOTA_Modifier_Bristleback_Warpath : CDOTA_Buff {
     FIELD(active_bonus_attack_percent, float);              // float32 (4)
     FIELD(active_bonus_movement_percent, float);            // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x43EEF48, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x43F17B8, 111 total) ---
 };
 
 } // namespace sdk

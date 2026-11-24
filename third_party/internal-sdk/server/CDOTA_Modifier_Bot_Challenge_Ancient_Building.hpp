@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Bot_Challenge_Ancient_Building (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BOT_CHALLENGE_ANCIENT_BUILDING_HPP
 #define ISDK_CDOTA_MODIFIER_BOT_CHALLENGE_ANCIENT_BUILDING_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Bot_Challenge_Ancient_Building : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Bot_Challenge_Ancient_Building");
 
 
-    // --- Virtual functions (vtable RVA: 0x3F18528, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F1B248, 125 total) ---
 };
 
 } // namespace sdk

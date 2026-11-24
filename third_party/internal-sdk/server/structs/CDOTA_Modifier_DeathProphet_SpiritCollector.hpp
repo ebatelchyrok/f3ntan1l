@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DeathProphet_SpiritCollector (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DEATHPROPHET_SPIRITCOLLECTOR_HPP
 #define ISDK_CDOTA_MODIFIER_DEATHPROPHET_SPIRITCOLLECTOR_HPP
@@ -17,7 +17,7 @@ struct CDOTA_Modifier_DeathProphet_SpiritCollector : CDOTA_Buff {
 
     FIELD_BLOB(m_vecDeadHeroes, 24);                        // CUtlVector< CHandle< CBaseEntity > > (24)
 
-    // --- Virtual functions (vtable RVA: 0x3319880, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33206C8, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_VoidSpirit_AetherRemnant_Unit (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VOIDSPIRIT_AETHERREMNANT_UNIT_HPP
 #define ISDK_CDOTA_MODIFIER_VOIDSPIRIT_AETHERREMNANT_UNIT_HPP
@@ -40,7 +40,7 @@ struct CDOTA_Modifier_VoidSpirit_AetherRemnant_Unit : CDOTA_Buff {
     FIELD(m_flRotation, float);                             // float32 (4)
     FIELD(m_hPartnerRemnant, CHandle);                      // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x3850578, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3853D28, 125 total) ---
 };
 
 } // namespace sdk

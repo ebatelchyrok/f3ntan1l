@@ -2,7 +2,7 @@
 // Class: CSurvivorsPowerUpDefinition_LagunaBlade (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CSurvivorsPowerUpDefinition_InstantAttack
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSURVIVORSPOWERUPDEFINITION_LAGUNABLADE_HPP
 #define ISDK_CSURVIVORSPOWERUPDEFINITION_LAGUNABLADE_HPP
@@ -17,7 +17,7 @@ struct CSurvivorsPowerUpDefinition_LagunaBlade : CSurvivorsPowerUpDefinition_Ins
 
     FIELD(m_nEliteExtraHit, int32_t);                       // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4FBE1B8, 6 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FBFE98, 6 total) ---
 };
 
 } // namespace sdk

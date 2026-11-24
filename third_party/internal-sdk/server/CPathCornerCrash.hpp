@@ -2,7 +2,7 @@
 // Class: CPathCornerCrash (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CPathCorner
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPATHCORNERCRASH_HPP
 #define ISDK_CPATHCORNERCRASH_HPP
@@ -16,7 +16,7 @@ struct CPathCornerCrash : CPathCorner {
     SCHEMA_CLASS("server.dll", "CPathCornerCrash");
 
 
-    // --- Virtual functions (vtable RVA: 0x3E54A38, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E57608, 236 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Miniboss_Minion_Deflecting_Shield_Aura (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MINIBOSS_MINION_DEFLECTING_SHIELD_AURA_HPP
 #define ISDK_CDOTA_MODIFIER_MINIBOSS_MINION_DEFLECTING_SHIELD_AURA_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_Miniboss_Minion_Deflecting_Shield_Aura : CDOTA_Buff {
     FIELD(m_hOwningItem, CHandle);                          // CHandle< CBaseEntity > (4)
     FIELD(m_hTarget, CHandle);                              // CHandle< CBaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x33CD1B0, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x33D2600, 125 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CCommentaryViewPosition (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CSprite
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CCOMMENTARYVIEWPOSITION_HPP
 #define ISDK_CCOMMENTARYVIEWPOSITION_HPP
@@ -16,7 +16,7 @@ struct CCommentaryViewPosition : CSprite {
     SCHEMA_CLASS("server.dll", "CCommentaryViewPosition");
 
 
-    // --- Virtual functions (vtable RVA: 0x3E19848, 281 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E1C4B8, 281 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_PhantomLancer_PhantomEdge (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_PHANTOMLANCER_PHANTOMEDGE_HPP
 #define ISDK_CDOTA_MODIFIER_PHANTOMLANCER_PHANTOMEDGE_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_PhantomLancer_PhantomEdge : CDOTA_Buff {
     FIELD(max_distance, int32_t);                           // int32 (4)
     FIELD(m_hTarget, CHandle);                              // CHandle< C_BaseEntity > (4)
 
-    // --- Virtual functions (vtable RVA: 0x40620C0, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4064D90, 111 total) ---
 };
 
 } // namespace sdk

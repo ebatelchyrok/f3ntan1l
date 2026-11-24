@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_StormSpirit_Overload (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_STORMSPIRIT_OVERLOAD_HPP
 #define ISDK_CDOTA_ABILITY_STORMSPIRIT_OVERLOAD_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Ability_StormSpirit_Overload : CDOTABaseAbility {
     FIELD(m_iAttackIndex, int32_t);                         // int32 (4)
     FIELD_BLOB(m_GlaiveInfo, 24);                           // CUtlVector< sGlaiveInfoStorm > (24)
 
-    // --- Virtual functions (vtable RVA: 0x32CC440, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x32D0460, 424 total) ---
 };
 
 } // namespace sdk

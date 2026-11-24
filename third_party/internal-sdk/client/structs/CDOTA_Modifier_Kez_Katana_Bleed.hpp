@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Kez_Katana_Bleed (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_KEZ_KATANA_BLEED_HPP
 #define ISDK_CDOTA_MODIFIER_KEZ_KATANA_BLEED_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Kez_Katana_Bleed : CDOTA_Buff {
     FIELD(m_nDamagePerTick, int32_t);                       // int32 (4)
     FIELD_BLOB(m_nBleedFXIndex, 4);                         // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x4483230, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4486250, 111 total) ---
 };
 
 } // namespace sdk

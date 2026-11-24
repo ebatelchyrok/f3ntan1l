@@ -2,7 +2,7 @@
 // Class: C_DOTA_Item_PowerTreads (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTA_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ITEM_POWERTREADS_HPP
 #define ISDK_C_DOTA_ITEM_POWERTREADS_HPP
@@ -18,7 +18,7 @@ struct C_DOTA_Item_PowerTreads : C_DOTA_Item {
     FIELD(m_iStat, int32_t);                                // int32 (4)
     FIELD_BLOB(nFXIndexTreads, 4);                          // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x46769A8, 407 total) ---
+    // --- Virtual functions (vtable RVA: 0x4679288, 407 total) ---
 };
 
 } // namespace sdk

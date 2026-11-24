@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Bloodseeker_Bloodbath (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_BLOODSEEKER_BLOODBATH_HPP
 #define ISDK_CDOTA_ABILITY_BLOODSEEKER_BLOODBATH_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Bloodseeker_Bloodbath : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_Bloodseeker_Bloodbath");
 
 
-    // --- Virtual functions (vtable RVA: 0x3FECAE8, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x3FEF768, 367 total) ---
 };
 
 } // namespace sdk

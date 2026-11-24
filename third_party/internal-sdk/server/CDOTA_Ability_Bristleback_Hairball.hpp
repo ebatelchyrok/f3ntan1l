@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Bristleback_Hairball (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_BRISTLEBACK_HAIRBALL_HPP
 #define ISDK_CDOTA_ABILITY_BRISTLEBACK_HAIRBALL_HPP
@@ -16,8 +16,8 @@ struct CDOTA_Ability_Bristleback_Hairball : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Bristleback_Hairball");
 
 
-    // --- Virtual functions (vtable RVA: 0x36D1878, 425 total) ---
-    VFUNC_RAW(424);                                         // sig: 40 53 48 83 EC 20 48 8B D9 E8 ? ? ? ? 84... reads: 0x4E8
+    // --- Virtual functions (vtable RVA: 0x36D5178, 425 total) ---
+    VFUNC_RAW(424);                                         // sig: 40 53 48 83 EC 20 48 8B D9 E8 ? ? ? ? 84...
 };
 
 } // namespace sdk

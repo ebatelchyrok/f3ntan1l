@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_BotChallenge_MeteorStaff_Land (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_BOTCHALLENGE_METEORSTAFF_LAND_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_BOTCHALLENGE_METEORSTAFF_LAND_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Item_BotChallenge_MeteorStaff_Land : CDOTA_Buff {
     FIELD(impact_radius, float);                            // float32 (4)
     FIELD(land_time, float);                                // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x42EA538, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x42ED0C8, 125 total) ---
 };
 
 } // namespace sdk

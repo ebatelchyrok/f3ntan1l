@@ -2,7 +2,7 @@
 // Class: CLightEntity (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseModelEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CLIGHTENTITY_HPP
 #define ISDK_CLIGHTENTITY_HPP
@@ -17,7 +17,7 @@ struct CLightEntity : CBaseModelEntity {
 
     FIELD_PTR(m_CLightComponent, void*);                    // CLightComponent* (8)
 
-    // --- Virtual functions (vtable RVA: 0x2FE9558, 281 total) ---
+    // --- Virtual functions (vtable RVA: 0x2FEC558, 281 total) ---
 };
 
 } // namespace sdk

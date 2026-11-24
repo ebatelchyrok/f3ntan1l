@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DragonKnight_DragonForm (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DRAGONKNIGHT_DRAGONFORM_HPP
 #define ISDK_CDOTA_MODIFIER_DRAGONKNIGHT_DRAGONFORM_HPP
@@ -34,7 +34,7 @@ struct CDOTA_Modifier_DragonKnight_DragonForm : CDOTA_Buff {
     FIELD(frost_duration, float);                           // float32 (4)
     FIELD_BLOB(m_nAmbientParticleFX, 4);                    // ParticleIndex_t (4)
 
-    // --- Virtual functions (vtable RVA: 0x4213170, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x42168D0, 111 total) ---
 };
 
 } // namespace sdk

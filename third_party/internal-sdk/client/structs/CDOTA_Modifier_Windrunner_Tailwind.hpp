@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Windrunner_Tailwind (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_WINDRUNNER_TAILWIND_HPP
 #define ISDK_CDOTA_MODIFIER_WINDRUNNER_TAILWIND_HPP
@@ -19,7 +19,7 @@ struct CDOTA_Modifier_Windrunner_Tailwind : CDOTA_Buff {
     FIELD(undispellable, int32_t);                          // int32 (4)
     FIELD(m_flTaperStartTime, float);                       // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4073398, 112 total) ---
+    // --- Virtual functions (vtable RVA: 0x4076068, 112 total) ---
 };
 
 } // namespace sdk

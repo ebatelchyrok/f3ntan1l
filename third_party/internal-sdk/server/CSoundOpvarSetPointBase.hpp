@@ -2,7 +2,7 @@
 // Class: CSoundOpvarSetPointBase (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CSOUNDOPVARSETPOINTBASE_HPP
 #define ISDK_CSOUNDOPVARSETPOINTBASE_HPP
@@ -28,7 +28,7 @@ struct CSoundOpvarSetPointBase : CBaseEntity {
     FIELD(m_bUseAutoCompare, bool);                         // bool (1)
     FIELD(m_bFastRefresh, bool);                            // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x3E7AF38, 237 total) ---
+    // --- Virtual functions (vtable RVA: 0x3E7DB08, 237 total) ---
     VFUNC_RAW(236);                                         // sig: C2 00 00 CC CC CC CC CC CC CC CC CC CC C...
 };
 

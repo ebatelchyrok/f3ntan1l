@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Wisp_Tether_Break (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_WISP_TETHER_BREAK_HPP
 #define ISDK_CDOTA_ABILITY_WISP_TETHER_BREAK_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Wisp_Tether_Break : CDOTABaseAbility {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Wisp_Tether_Break");
 
 
-    // --- Virtual functions (vtable RVA: 0x394CA30, 424 total) ---
+    // --- Virtual functions (vtable RVA: 0x3950190, 424 total) ---
 };
 
 } // namespace sdk

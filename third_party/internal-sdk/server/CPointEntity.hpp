@@ -2,7 +2,7 @@
 // Class: CPointEntity (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CBaseEntity
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPOINTENTITY_HPP
 #define ISDK_CPOINTENTITY_HPP
@@ -16,7 +16,7 @@ struct CPointEntity : CBaseEntity {
     SCHEMA_CLASS("server.dll", "CPointEntity");
 
 
-    // --- Virtual functions (vtable RVA: 0x2FCCA98, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x2FCFA98, 236 total) ---
 };
 
 } // namespace sdk

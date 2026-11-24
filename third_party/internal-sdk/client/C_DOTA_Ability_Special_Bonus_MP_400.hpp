@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_Special_Bonus_MP_400 (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_SPECIAL_BONUS_MP_400_HPP
 #define ISDK_C_DOTA_ABILITY_SPECIAL_BONUS_MP_400_HPP
@@ -16,7 +16,7 @@ struct C_DOTA_Ability_Special_Bonus_MP_400 : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "C_DOTA_Ability_Special_Bonus_MP_400");
 
 
-    // --- Virtual functions (vtable RVA: 0x4BF3990, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4BF5680, 366 total) ---
 };
 
 } // namespace sdk

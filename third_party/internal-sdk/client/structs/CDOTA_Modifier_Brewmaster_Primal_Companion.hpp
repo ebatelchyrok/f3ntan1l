@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Brewmaster_Primal_Companion (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_BREWMASTER_PRIMAL_COMPANION_HPP
 #define ISDK_CDOTA_MODIFIER_BREWMASTER_PRIMAL_COMPANION_HPP
@@ -25,7 +25,7 @@ struct CDOTA_Modifier_Brewmaster_Primal_Companion : CDOTA_Buff {
     FIELD(bonus_brewling_hp, int32_t);                      // int32 (4)
     FIELD(bonus_damage, int32_t);                           // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4241248, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4244580, 111 total) ---
 };
 
 } // namespace sdk

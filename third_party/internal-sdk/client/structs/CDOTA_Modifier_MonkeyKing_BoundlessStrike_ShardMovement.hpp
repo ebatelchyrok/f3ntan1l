@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_MonkeyKing_BoundlessStrike_ShardMovement (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_MONKEYKING_BOUNDLESSSTRIKE_SHARDMOVEMENT_HPP
 #define ISDK_CDOTA_MODIFIER_MONKEYKING_BOUNDLESSSTRIKE_SHARDMOVEMENT_HPP
@@ -21,7 +21,7 @@ struct CDOTA_Modifier_MonkeyKing_BoundlessStrike_ShardMovement : CDOTA_Buff {
     FIELD(max_horizontal_acceleration, int32_t);            // int32 (4)
     FIELD(spring_channel_pct, int32_t);                     // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x4481808, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x4484828, 111 total) ---
 };
 
 } // namespace sdk

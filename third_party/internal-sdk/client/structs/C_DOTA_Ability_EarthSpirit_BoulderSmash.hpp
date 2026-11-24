@@ -2,7 +2,7 @@
 // Class: C_DOTA_Ability_EarthSpirit_BoulderSmash (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_DOTA_ABILITY_EARTHSPIRIT_BOULDERSMASH_HPP
 #define ISDK_C_DOTA_ABILITY_EARTHSPIRIT_BOULDERSMASH_HPP
@@ -29,7 +29,7 @@ struct C_DOTA_Ability_EarthSpirit_BoulderSmash : C_DOTABaseAbility {
     FIELD(m_hTarget, CHandle);                              // CHandle< C_BaseEntity > (4)
     FIELD(m_bTargetStone, bool);                            // bool (1)
 
-    // --- Virtual functions (vtable RVA: 0x443DE08, 367 total) ---
+    // --- Virtual functions (vtable RVA: 0x44406C8, 367 total) ---
     VFUNC_RAW(366);                                         // sig: 40 53 48 83 EC 50 48 8B C2 48 8B D9 41 8...
 };
 

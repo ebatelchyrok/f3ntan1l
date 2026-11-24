@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Stacking_Gold_Rate_Boost (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_STACKING_GOLD_RATE_BOOST_HPP
 #define ISDK_CDOTA_MODIFIER_STACKING_GOLD_RATE_BOOST_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_Stacking_Gold_Rate_Boost : CDOTA_Buff {
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_Stacking_Gold_Rate_Boost");
 
 
-    // --- Virtual functions (vtable RVA: 0x3F89A98, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x3F8D0E8, 125 total) ---
 };
 
 } // namespace sdk

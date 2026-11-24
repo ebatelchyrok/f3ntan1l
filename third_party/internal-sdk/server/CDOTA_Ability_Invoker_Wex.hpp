@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Invoker_Wex (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Ability_Invoker_InvokableElement
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_INVOKER_WEX_HPP
 #define ISDK_CDOTA_ABILITY_INVOKER_WEX_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Invoker_Wex : CDOTA_Ability_Invoker_InvokableElement {
     SCHEMA_CLASS("server.dll", "CDOTA_Ability_Invoker_Wex");
 
 
-    // --- Virtual functions (vtable RVA: 0x3570DF8, 425 total) ---
+    // --- Virtual functions (vtable RVA: 0x3574C78, 425 total) ---
 };
 
 } // namespace sdk

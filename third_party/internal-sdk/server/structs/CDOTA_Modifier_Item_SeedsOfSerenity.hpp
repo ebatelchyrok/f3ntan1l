@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Item_SeedsOfSerenity (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff_Item
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_ITEM_SEEDSOFSERENITY_HPP
 #define ISDK_CDOTA_MODIFIER_ITEM_SEEDSOFSERENITY_HPP
@@ -18,7 +18,7 @@ struct CDOTA_Modifier_Item_SeedsOfSerenity : CDOTA_Buff_Item {
     FIELD(bonus_health, int32_t);                           // int32 (4)
     FIELD(bonus_health_regen, float);                       // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x3C2E890, 126 total) ---
+    // --- Virtual functions (vtable RVA: 0x3C32020, 126 total) ---
 };
 
 } // namespace sdk

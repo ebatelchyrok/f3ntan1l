@@ -2,7 +2,7 @@
 // Class: CPulseCell_ShmupWaitForDuration (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CPulseCell_BaseYieldingInflow
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CPULSECELL_SHMUPWAITFORDURATION_HPP
 #define ISDK_CPULSECELL_SHMUPWAITFORDURATION_HPP
@@ -17,7 +17,7 @@ struct CPulseCell_ShmupWaitForDuration : CPulseCell_BaseYieldingInflow {
 
     FIELD_BLOB(m_WakeResume, 72);                           // CPulse_ResumePoint (72)
 
-    // --- Virtual functions (vtable RVA: 0x4FB2C80, 23 total) ---
+    // --- Virtual functions (vtable RVA: 0x4FB4960, 23 total) ---
 };
 
 } // namespace sdk

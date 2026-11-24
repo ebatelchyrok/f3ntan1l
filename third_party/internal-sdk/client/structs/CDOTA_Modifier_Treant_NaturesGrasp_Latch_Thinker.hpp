@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_Treant_NaturesGrasp_Latch_Thinker (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_TREANT_NATURESGRASP_LATCH_THINKER_HPP
 #define ISDK_CDOTA_MODIFIER_TREANT_NATURESGRASP_LATCH_THINKER_HPP
@@ -15,9 +15,10 @@ namespace sdk {
 struct CDOTA_Modifier_Treant_NaturesGrasp_Latch_Thinker : CDOTA_Buff {
     SCHEMA_CLASS("client.dll", "CDOTA_Modifier_Treant_NaturesGrasp_Latch_Thinker");
 
+    FIELD(latch_range, float);                              // float32 (4)
     FIELD(initial_latch_delay, float);                      // float32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x458B340, 111 total) ---
+    // --- Virtual functions (vtable RVA: 0x458DC18, 111 total) ---
 };
 
 } // namespace sdk

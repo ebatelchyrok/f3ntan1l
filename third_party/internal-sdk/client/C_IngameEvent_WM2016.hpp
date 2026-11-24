@@ -2,7 +2,7 @@
 // Class: C_IngameEvent_WM2016 (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_IngameEvent_Base
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_C_INGAMEEVENT_WM2016_HPP
 #define ISDK_C_INGAMEEVENT_WM2016_HPP
@@ -16,7 +16,7 @@ struct C_IngameEvent_WM2016 : C_IngameEvent_Base {
     SCHEMA_CLASS("client.dll", "C_IngameEvent_WM2016");
 
 
-    // --- Virtual functions (vtable RVA: 0x4985030, 236 total) ---
+    // --- Virtual functions (vtable RVA: 0x4986D20, 236 total) ---
 };
 
 } // namespace sdk

@@ -2,7 +2,7 @@
 // Class: CNmContactEvent (runtime-resolved offsets)
 // Module: client.dll
 // Parent: CNmEvent
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CNMCONTACTEVENT_HPP
 #define ISDK_CNMCONTACTEVENT_HPP
@@ -17,7 +17,7 @@ struct CNmContactEvent {
     FIELD_BLOB(m_attachmentOrBoneID, 8);                    // CGlobalSymbol (8)
     FIELD_BLOB(m_audioInfo, 24);                            // NmContactAudioInfo_t (24)
 
-    // --- Virtual functions (vtable RVA: 0x50F1478, 9 total) ---
+    // --- Virtual functions (vtable RVA: 0x50F3168, 9 total) ---
 };
 
 } // namespace sdk

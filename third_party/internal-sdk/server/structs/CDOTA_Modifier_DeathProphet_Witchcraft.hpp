@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_DeathProphet_Witchcraft (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Buff
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_DEATHPROPHET_WITCHCRAFT_HPP
 #define ISDK_CDOTA_MODIFIER_DEATHPROPHET_WITCHCRAFT_HPP
@@ -20,7 +20,7 @@ struct CDOTA_Modifier_DeathProphet_Witchcraft : CDOTA_Buff {
     FIELD(attack_damage_pct, float);                        // float32 (4)
     FIELD(m_nSpiritDamage, int32_t);                        // int32 (4)
 
-    // --- Virtual functions (vtable RVA: 0x333C910, 128 total) ---
+    // --- Virtual functions (vtable RVA: 0x3308EC0, 128 total) ---
 };
 
 } // namespace sdk

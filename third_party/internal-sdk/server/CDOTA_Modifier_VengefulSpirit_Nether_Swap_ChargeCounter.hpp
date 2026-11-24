@@ -2,7 +2,7 @@
 // Class: CDOTA_Modifier_VengefulSpirit_Nether_Swap_ChargeCounter (runtime-resolved offsets)
 // Module: server.dll
 // Parent: CDOTA_Modifier_LegacyChargeCounter
-// Generated: 2026-11-19T00:07:56
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_MODIFIER_VENGEFULSPIRIT_NETHER_SWAP_CHARGECOUNTER_HPP
 #define ISDK_CDOTA_MODIFIER_VENGEFULSPIRIT_NETHER_SWAP_CHARGECOUNTER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Modifier_VengefulSpirit_Nether_Swap_ChargeCounter : CDOTA_Modifier_
     SCHEMA_CLASS("server.dll", "CDOTA_Modifier_VengefulSpirit_Nether_Swap_ChargeCounter");
 
 
-    // --- Virtual functions (vtable RVA: 0x32671A8, 125 total) ---
+    // --- Virtual functions (vtable RVA: 0x326B1F8, 125 total) ---
 };
 
 } // namespace sdk

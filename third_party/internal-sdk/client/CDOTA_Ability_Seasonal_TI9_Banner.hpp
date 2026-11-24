@@ -2,7 +2,7 @@
 // Class: CDOTA_Ability_Seasonal_TI9_Banner (runtime-resolved offsets)
 // Module: client.dll
 // Parent: C_DOTABaseAbility
-// Generated: 2026-11-19T07:00:43
+// Generated: 2026-11-24T10:06:57
 #pragma once
 #ifndef ISDK_CDOTA_ABILITY_SEASONAL_TI9_BANNER_HPP
 #define ISDK_CDOTA_ABILITY_SEASONAL_TI9_BANNER_HPP
@@ -16,7 +16,7 @@ struct CDOTA_Ability_Seasonal_TI9_Banner : C_DOTABaseAbility {
     SCHEMA_CLASS("client.dll", "CDOTA_Ability_Seasonal_TI9_Banner");
 
 
-    // --- Virtual functions (vtable RVA: 0x4B5D3D8, 366 total) ---
+    // --- Virtual functions (vtable RVA: 0x4B5F0A8, 366 total) ---
 };
 
 } // namespace sdk
