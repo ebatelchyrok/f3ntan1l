@@ -37,26 +37,26 @@ DEFAULT_PATTERNS = REPO_ROOT / "source2-dump" / "patterns.json"
 DEFAULT_CLIENT_DLL = Path(
     r"G:\SteamLibrary\steamapps\common\dota 2 beta\game\dota\bin\win64\client.dll"
 )
-DOC_SHA256 = "2c3cb9b7dd45d0b51fab36b9ee4272b68faf9257b07d224a46ba5fe23ffb4e71"
+DOC_SHA256 = "ae13447d2d1e66fb3b5aa84299ab079cc10a723d3d947c1155004cd7bb491e31"
 
 # name -> (documented anchor RVA, expected displacement, documented cluster)
 # Anchor RVAs come from docs/ida_contracts/entity_system.md section 9.2;
 # the cluster is the instruction sequence that must stay intact.
 ENTITY_FIXTURES = {
     "EntityChunkTableDisp": (
-        0x50C5B2,
+        0x50C582,
         0x10,
         "C1 FA 09 83 FA 3F",
         "index >> 9 ; cmp chunk, 0x3F",
     ),
     "EntityIdentityStride": (
-        0x50C5D1,
+        0x50C5A1,
         0x70,
         "81 E1 FF 01 00 00 48 6B C9 70",
         "index & 0x1FF ; imul stride, 0x70",
     ),
     "EntityIdentityHandleDisp": (
-        0x50C5E0,
+        0x50C5B0,
         0x10,
         "8B 49 10 81 E1 FF 7F 00 00",
         "handle at +0x10 ; index mask 0x7FFF",

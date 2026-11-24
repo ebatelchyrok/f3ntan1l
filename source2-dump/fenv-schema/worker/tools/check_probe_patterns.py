@@ -51,13 +51,13 @@ GAME_BIN = Path(r"G:\SteamLibrary\steamapps\common\dota 2 beta\game\dota\bin\win
 # name -> (module, documented anchor RVA). Fixtures copied from the contracts
 # named in patterns.json `probe_entries[].source`.
 PROBE_ANCHORS = {
-    "OrderQueueCount": ("client.dll", 0x1C1A181),
-    "OrderQueueEntries": ("client.dll", 0x1C1A21C),
-    "OrderQueueAppend": ("client.dll", 0x1C1A2BA),
-    "ProjectileSpawnCore": ("client.dll", 0x1BED250),
-    "NavMeshGetGroundHeight": ("server.dll", 0x2C94AE0),
-    "NavMeshGetNearestNav": ("server.dll", 0x2C96230),
-    "GameEntitySystem": ("client.dll", 0x18773BB),
+    "OrderQueueCount": ("client.dll", 0x1C19BD1),
+    "OrderQueueEntries": ("client.dll", 0x1C19C6C),
+    "OrderQueueAppend": ("client.dll", 0x1C19D0A),
+    "ProjectileSpawnCore": ("client.dll", 0x1BECDC0),
+    "NavMeshGetGroundHeight": ("server.dll", 0x2C949A0),
+    "NavMeshGetNearestNav": ("server.dll", 0x2C960F0),
+    "GameEntitySystem": ("client.dll", 0x1876F2B),
 }
 
 

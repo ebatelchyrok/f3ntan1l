@@ -655,9 +655,17 @@ on-disk PE image (section table → RVA, then Capstone 5.0.7 disassembly at inst
 function bounds from `.pdata`). It is *not* IDA output. The navsystem facts in sections 1-7 are
 `VERIFIED (IDA)` and are unaffected.
 
-### 9.1 The `dwGameEntitySystem` global (`VERIFIED (PE)`)
+### 9.1 The `dwGameEntitySystem` global (`VERIFIED (PE)` on build 6989; fresh note for 6993 below)
 
-The vendored signature still matches exactly once in each module:
+> Fresh build 6993 / SR 11269454 (2026-11-24): the 6989 site `0x1818773BB` is now padding
+> (`CC CC CC CC CC 40 57 ...`, point-read `fenv-rva-read.txt`). The unique pattern-A match moved to
+> `0x181876F2B` with site bytes `48 8B 1D 3E D9 EF 04 48 89 1D AF 02 B5 04 4C 63` (point-read MATCH).
+> File-only resolution (live-UNVERIFIED): `mov rbx,[rip+0x4EFD93E]` -> **`0x186774870`**,
+> mirror `mov [rip+0x4B502AF],rbx` -> `0x1863C71E8`. Pinned anchors now live in
+> `docs/ida_contracts/entity_system.md` (build 6993 header) and
+> `source2-dump/fenv-schema/worker/src/probe_patterns.hpp`. The table below is the preserved 6989 evidence.
+
+The vendored signature still matches exactly once in each module (build 6989):
 
 | Module | Pattern site | Resolution | Mirror store | First field read |
 |---|---|---|---|---|

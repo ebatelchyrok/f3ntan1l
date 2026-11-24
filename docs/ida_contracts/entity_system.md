@@ -1,4 +1,4 @@
-# Entity system contract — client.dll (Dota 2, 2026-11-21 build)
+# Entity system contract — client.dll (Dota 2, 2026-11-24 build)
 
 Status: **binary contract for the current build**, not a permanent ABI.
 All addresses are **module-relative RVAs** in `client.dll`; add the image base
@@ -27,10 +27,10 @@ Evidence tiers used below:
 | Item | Value |
 |---|---|
 | File | `game\dota\bin\win64\client.dll` |
-| Size | `109,381,784` bytes |
-| mtime | `2026-11-21 06:20:45` |
-| MD5 | `5b6009a79f836589280e6012ed0186d5` |
-| SHA-256 | `2c3cb9b7dd45d0b51fab36b9ee4272b68faf9257b07d224a46ba5fe23ffb4e71` |
+| Size | `109,376,152` bytes |
+| mtime | `2026-11-24 06:32:18` |
+| MD5 | `d92b3ee8be19bd244e9f122846cb3bf1` |
+| SHA-256 | `ae13447d2d1e66fb3b5aa84299ab079cc10a723d3d947c1155004cd7bb491e31` |
 | Image base | `0x180000000` |
 | Sections | `.text` RVA `0x1000` size `0x3D22B20`; `.rdata` `0x3D24000`; `.data` `0x5AD4000`; `.pdata` `0x684B000` |
 
@@ -51,7 +51,7 @@ static dump of the DLL cannot tell you their value.
 
 Evidence:
 
-- Read site, `0x18773BB`:
+- Read site, `0x1876F2B` (unique pattern match in build 6993/SR 11269454; was `0x18773BB` in build 6989):
   ```asm
   mov rbx, qword ptr [rip + 0x4EFE52E]   ; -> 0x67758F0
   mov qword ptr [rip + 0x4B50EDF], rbx   ; -> 0x63C82A8
@@ -77,7 +77,8 @@ Two independent published patterns resolve to the same RVA:
 
 | Pattern | Site | RIP target |
 |---|---|---|
-| `48 8B 1D ?? ?? ?? ?? 48 89 1D ?? ?? ?? ?? 4C 63 B3` | `0x18773BB` | `0x67758F0` |
+| `48 8B 1D ?? ?? ?? ?? 48 89 1D ?? ?? ?? ?? 4C 63 B3` | `0x18773BB` (build 6989) | `0x67758F0` (VERIFIED live in 6989) |
+| `48 8B 1D ?? ?? ?? ?? 48 89 1D ?? ?? ?? ?? 4C 63 B3` | `0x1876F2B` (build 6993/SR 11269454, unique pattern match) | computed `0x6774870` — COMPUTED from file bytes only, live-UNVERIFIED (global lives in uninitialized `.data` tail; confirm with live RPM before use) |
 | `48 89 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? CC` | `0x373D749` | `0x67758F0` |
 
 In this build `dwEntityList` and `dwGameEntitySystem` are the **same variable**.
@@ -181,11 +182,16 @@ is a no-op. This is the current live-entity blind spot.
 Actual instruction bytes for replacement probes:
 
 ```text
-0x50C5B2: C1 FA 09 83 FA 3F                 ; sar edx,9 ; cmp edx,0x3F
-0x50C5C1: 4D 8B 44 CA 10                    ; mov r8,[r10+rcx*8+0x10]
-0x50C5D1: 81 E1 FF 01 00 00 48 6B C9 70     ; and ecx,0x1FF ; imul rcx,rcx,0x70
-0x50C5E0: 8B 49 10 81 E1 FF 7F 00 00        ; mov ecx,[rcx+0x10] ; and ecx,0x7FFF
+0x50C582: C1 FA 09 83 FA 3F                 ; sar edx,9 ; cmp edx,0x3F
+0x50C591: 4D 8B 44 CA 10                    ; mov r8,[r10+rcx*8+0x10]
+0x50C5A1: 81 E1 FF 01 00 00 48 6B C9 70     ; and ecx,0x1FF ; imul rcx,rcx,0x70
+0x50C5B0: 8B 49 10 81 E1 FF 7F 00 00        ; mov ecx,[rcx+0x10] ; and ecx,0x7FFF
 ```
+
+The cluster moved `-0x30` relative to build 6989 (`0x50C5B2/0x50C591+0x30`/
+`0x50C5D1`/`0x50C5E0`); the bytes at the new anchors match the old cluster
+byte for byte (`fenv-anchor2-out.txt`: all three `MATCH` with disp
+`0x10`/`0x70`/`0x10`).
 
 The `48 6B C9 70` (imul with imm8) is the key difference from the old
 `48 69 ...` (imul with imm32) signature.
@@ -713,7 +719,7 @@ because it has no schema dependency.
 
 | RVA | What |
 |---:|---|
-| `0x18773BB` | GES global read in init path; pattern A |
+| `0x1876F2B` | GES global read in init path; pattern A (was `0x18773BB`) |
 | `0x373D749` | GES global write in constructor thunk; pattern B |
 | `0x3739816` | `[0x607B278] = GES` |
 | `0x3739824` | `[0x6026790] = GES+0x10` |
