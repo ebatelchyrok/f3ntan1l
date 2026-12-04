@@ -129,14 +129,17 @@ impl AbilityState {
         if let Some(canon_cls) = class_map.get(k_low.as_str()) {
             // Canonical path: pin the class (first raw wins) and merge into
             // the canonical meta. The class map is untouched: canonical
-            // abilities never become ability_map entries.
+            // abilities never become ability_map entries. The enum ident is
+            // resolved against the canonical roster (same as the map path):
+            // a raw PascalCase ident must never leak into AbilityId::.
+            let canon_enum = Self::ab_enum(&k_low, enum_ident, canonical);
             if !self.canon_meta.contains_key(*canon_cls) {
                 self.canon_order.push((*canon_cls).to_string());
                 self.canon_meta.insert(
                     canon_cls.to_string(),
                     AbilityMeta {
                         cpp_cls: (*canon_cls).to_string(),
-                        enum_ident: enum_ident.to_string(),
+                        enum_ident: canon_enum,
                         raw_name: raw.to_string(),
                         hero_folder: String::new(),
                         ..Default::default()
@@ -954,6 +957,36 @@ pub fn emit_ability_ids(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn canon_enum_ident_resolves_pinned_wrapper_names() {
+        // Pinned (canon_meta path) abilities must resolve to the canonical
+        // AbilityId enumerator, never to the raw PascalCase class ident
+        // (SAM-51: TinkerLaser -> AbilityId::Tinker_Laser, not TinkerLaser).
+        let canon = vec![
+            CanonicalAbility {
+                enum_ident: "Tinker_Laser".to_string(),
+                name: "tinker_laser".to_string(),
+            },
+            CanonicalAbility {
+                enum_ident: "Tinker_MarchOfTheMachines".to_string(),
+                name: "tinker_march_of_the_machines".to_string(),
+            },
+        ];
+        assert_eq!(
+            AbilityState::ab_enum("tinkerlaser", "TinkerLaser", &canon),
+            "Tinker_Laser"
+        );
+        assert_eq!(
+            AbilityState::ab_enum("tinkermarchofthemachines", "TinkerMarch", &canon),
+            "Tinker_MarchOfTheMachines"
+        );
+        // Unknown names fall back to the raw PascalCase ident.
+        assert_eq!(
+            AbilityState::ab_enum("some_new_ability", "SomeNewAbility", &canon),
+            "SomeNewAbility"
+        );
+    }
 
     #[test]
     fn wrapper_class_parses_or_falls_back_to_stem() {

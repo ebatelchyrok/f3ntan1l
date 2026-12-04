@@ -1580,7 +1580,10 @@ fn emit_ability_stems(
     // identical to emit_abilities so stems match the shards.
     let mut groups: Vec<(String, Vec<(String, Vec<String>)>)> = Vec::new();
     let mut group_idx: HashMap<String, usize> = HashMap::new();
-    for (_k, meta) in &disc.metas {
+    // canon_metas render exactly like discovered metas: pinned canonical
+    // abilities (class pins) get the same facades, otherwise the pin set
+    // silently drops them from the generated surface (SAM-51).
+    for (_k, meta) in disc.metas.iter().chain(disc.canon_metas.iter()) {
         let (gkey, body) =
             abilities::render_ability_class(meta, &sp_map, &tables, &kind_tables, &prev);
         match group_idx.get(&gkey).copied() {
@@ -1800,7 +1803,7 @@ fn emit_abilities(
     // Group classes (encounter order = sorted k_low), then shard.
     let mut groups: Vec<(String, Vec<(String, Vec<String>)>)> = Vec::new();
     let mut group_idx: HashMap<String, usize> = HashMap::new();
-    for (_k, meta) in &disc.metas {
+    for (_k, meta) in disc.metas.iter().chain(disc.canon_metas.iter()) {
         let (gkey, body) =
             abilities::render_ability_class(meta, &sp_map, &tables, &kind_tables, &prev);
         match group_idx.get(&gkey).copied() {
@@ -1838,7 +1841,7 @@ fn emit_abilities(
         umbrella.push('\n');
     }
     write_text_file(&format!("{out_dir}/abilities.gen.hpp"), &umbrella)?;
-    Ok(disc.metas.len())
+    Ok(disc.metas.len() + disc.canon_metas.len())
 }
 
 fn split_item_classes(lines: &[String]) -> Vec<(String, Vec<String>)> {

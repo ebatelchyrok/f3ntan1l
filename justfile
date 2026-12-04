@@ -351,6 +351,115 @@ gen-config-verify name="easy":
     Write-Host "ok {{name}} config matches committed header" -ForegroundColor Green
     exit 0
 
+# Wrapper ability-facade coverage (SAM-51). Every @WrapperClass ability in
+# third_party/wrapper-master.zip must resolve to a generated facade in
+# sdk/include/dota/generated/{abilities,heroes}/*.gen.hpp — directly by
+# normalized class name, or through canonicalAbilityClasses pins (norm ->
+# cls, e.g. tinkermarchofthemachines -> TinkerMarch). Anything else must be
+# listed in tools/codegen-cue/canonical_wrapper.cue
+# (wrapperCoverage.excludedAbilities) with a reason. Offline and
+# deterministic: compares the committed wrapper snapshot against the
+# committed headers. just wrapper-coverage-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+wrapper-coverage-check:
+    $ErrorActionPreference = 'Stop'
+    if (-not (Get-Command cue -ErrorAction SilentlyContinue)) { Write-Error "нет cue (go install cuelang.org/go/cmd/cue@latest)"; exit 1 }
+    $zip = 'third_party/wrapper-master.zip'
+    if (-not (Test-Path $zip)) { Write-Error "нет $zip"; exit 1 }
+    $exJson = Join-Path $env:TEMP 'wrapper-coverage-exclusions.json'
+    cue export ./tools/codegen-cue -e wrapperCoverage --out json -f -o $exJson
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $excluded = @((Get-Content $exJson -Raw | ConvertFrom-Json).excludedAbilities)
+    $pinsJson = Join-Path $env:TEMP 'wrapper-coverage-pins.json'
+    cue export ./tools/codegen-cue -e canonicalAbilityClasses --out json -f -o $pinsJson
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $pinmap = @{}
+    foreach ($p in (Get-Content $pinsJson -Raw | ConvertFrom-Json)) { $pinmap[$p.norm] = ($p.cls.ToLower() -replace '[^a-z0-9]', '') }
+    $tmp = Join-Path $env:TEMP 'wrapper-coverage'
+    $wroot = Join-Path $tmp 'w'
+    if (Test-Path $wroot) { Remove-Item $wroot -Recurse -Force }
+    Expand-Archive -Path $zip -DestinationPath $wroot -Force
+    $norm = { param($s) ($s.ToLower() -replace '[^a-z0-9]', '') }
+    $wrapper = Get-ChildItem (Join-Path $wroot 'wrapper-master/wrapper/Objects/Abilities') -Filter '*.ts' -Recurse | Where-Object { $_.Name -ne 'index.ts' -and $_.FullName -notmatch '\\Base\\' } | ForEach-Object { $m = Select-String -Path $_.FullName -Pattern '@WrapperClass\("([^"]+)"\)' | Select-Object -First 1; if ($m) { &$norm $m.Matches.Groups[1].Value } } | Sort-Object -Unique
+    $generated = Select-String -Path 'sdk/include/dota/generated/abilities/*.gen.hpp','sdk/include/dota/generated/heroes/*.gen.hpp' -Pattern '^class (\w+)' | ForEach-Object { &$norm $_.Matches.Groups[1].Value } | Sort-Object -Unique
+    $uncovered = @($wrapper | Where-Object {
+        $w = $_
+        if ($w -in $generated) { return $false }
+        if ($w -in $excluded) { return $false }
+        if ($pinmap.ContainsKey($w) -and ($pinmap[$w] -in $generated)) { return $false }
+        return $true
+    })
+    Remove-Item $wroot -Recurse -Force -ErrorAction SilentlyContinue
+    if ($uncovered.Count -gt 0) {
+        Write-Error ("wrapper-coverage-check FAIL: {0} wrapper abilities without generated facade: {1}" -f $uncovered.Count, ($uncovered -join ', '))
+        exit 1
+    }
+    Write-Host ("ok wrapper coverage: {0} wrapper abilities, all have generated facades ({1} excluded)" -f $wrapper.Count, $excluded.Count) -ForegroundColor Green
+    exit 0
+
+# Codegen input registry (SAM-49). Every codegen-rs CLI input must be listed
+# in tools/codegen-cue/canonical_inputs.cue with its single allowed source
+# (cue = curated CUE export; anything else = live dump/VPK, committed repo
+# file, legacy lua probe output, emitter pipeline, or plain CLI). Adding a
+# new --flag without a manifest entry fails here. just codegen-inputs-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+codegen-inputs-check:
+    $ErrorActionPreference = 'Stop'
+    if (-not (Get-Command cue -ErrorAction SilentlyContinue)) { Write-Error "нет cue (go install cuelang.org/go/cmd/cue@latest)"; exit 1 }
+    $manJson = Join-Path $env:TEMP 'codegen-inputs.json'
+    cue export ./tools/codegen-cue -e codegenInputs --out json -f -o $manJson
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $manifest = @((Get-Content $manJson -Raw | ConvertFrom-Json) | ForEach-Object { $_.flag })
+    $binary = @(Select-String -Path 'tools/codegen-rs/src/main.rs' -Pattern '"--([a-z-]+)" =>' | ForEach-Object { '--' + $_.Matches.Groups[1].Value } | Sort-Object -Unique)
+    $missing = @($binary | Where-Object { $_ -notin $manifest })
+    $stale = @($manifest | Where-Object { $_ -notin $binary })
+    if ($missing.Count -gt 0) { Write-Error ("codegen-inputs-check FAIL: undocumented codegen-rs inputs: {0}" -f ($missing -join ', ')); exit 1 }
+    if ($stale.Count -gt 0) { Write-Error ("codegen-inputs-check FAIL: manifest lists removed inputs: {0}" -f ($stale -join ', ')); exit 1 }
+    Write-Host ("ok codegen inputs registry: {0} flags, all sourced" -f $binary.Count) -ForegroundColor Green
+    exit 0
+
+# VScript API coverage (SAM-50). Every p*-disposition.tsv row marked `facade`
+# must resolve to an implemented symbol: `path::..::Symbol` rows must define
+# Symbol (callable) in that sdk header; `path:line` rows must mention the row
+# name near the pinned line. Offline and deterministic: compares the committed
+# sweep/disposition review against the committed headers. just vscript-coverage-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+vscript-coverage-check:
+    $ErrorActionPreference = 'Stop'
+    $rows = @()
+    foreach ($f in @('p1_disposition','p2_disposition','p3_disposition','p4_disposition','p5_disposition')) {
+        $rows += Import-Csv -Delimiter "`t" -Path "source2-dump/vscript-api/$f.tsv"
+    }
+    $fac = @($rows | Where-Object { $_.disposition -eq 'facade' })
+    $missing = @()
+    foreach ($r in $fac) {
+        $t = $r.target
+        if ($t -match '^(\S+\.hpp):(\d+)\s*(.*)$') {
+            $file = 'sdk/include/' + $Matches[1]
+            $ln = [int]$Matches[2]
+            if (-not (Test-Path $file)) { $missing += @($r.name + ' [missing file ' + $file + ']'); continue }
+            $ctx = Get-Content $file | Select-Object -Skip ([Math]::Max(0, $ln - 16)) -First 31
+            if (-not ($ctx -match ('\b' + [regex]::Escape($r.name) + '\b'))) { $missing += @($r.name + ' [not found near ' + $file + ':' + $ln + ']') }
+            continue
+        }
+        $head = ($t -split '[\s(]')[0]
+        $di = $head.IndexOf('::')
+        if ($di -lt 0) { $missing += @($r.name + ' [unparsable target]'); continue }
+        $file = 'sdk/include/' + $head.Substring(0, $di)
+        $sym = $head.Substring($head.LastIndexOf('::') + 2)
+        if ([string]::IsNullOrEmpty($sym)) { $missing += @($r.name + ' [empty symbol]'); continue }
+        if (-not (Test-Path $file)) { $missing += @($r.name + ' [missing file ' + $file + ']'); continue }
+        $pat = '\b' + [regex]::Escape($sym) + '\s*\('
+        $hit = Select-String -Path $file -Pattern $pat | Select-Object -First 1
+        if (-not $hit) { $missing += @($r.name + ' [no ' + $sym + '(...) in ' + $file + ']') }
+    }
+    if ($missing.Count -gt 0) {
+        Write-Error ("vscript-coverage-check FAIL: {0} facade rows without implementation: {1}" -f $missing.Count, (($missing | Select-Object -First 10) -join '; '))
+        exit 1
+    }
+    Write-Host ("ok vscript coverage: {0} facade rows implemented" -f $fac.Count) -ForegroundColor Green
+    exit 0
+
 # fn:: granularity budgets (SAM-39, SDK-DESIGN-RU.md ch. 5.3): tier source
 # totals must not grow, and conformant headers may only include the same or
 # a lower tier (foundation crt/mem always allowed). Pinned 2026-12-04;
