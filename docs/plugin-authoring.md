@@ -486,7 +486,7 @@ Hot reload: `FentanylSetHotReload(true)`, `FentanylPollHotReload()`, `FentanylRe
 - `Profiler`/`ScopedZone`.
 - `just build`, `just test`, `just verify` (COFF audit + hygiene + tests).
 - `python .agents/skills/fentanyl-sdk-engineering/scripts/verify_sdk_production.py`.
-- `just schema-check`, `just patterns-check`, `just codegen-baseline`.
+- `just codegen-rs-check` (cue + rust render + parity, детерминизм кодогена).
 
 ## 14. Анти-паттерны
 

@@ -1,9 +1,0 @@
-"DOTAAbilities"
-{
-    "axe_berserkers_call"
-    {
-        "BaseClass"        "ability_lua"
-        "AbilityBehavior"  "DOTA_ABILITY_BEHAVIOR_NO_TARGET"
-        "MaxLevel"         "4"
-    }
-}

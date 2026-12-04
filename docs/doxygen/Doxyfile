@@ -1,5 +1,6 @@
 # Doxygen config for Fentanyl SDK (paths relative to repository root).
-# Run: just docs  (calls tools/gen_api_docs.py)
+# Run: doxygen docs/doxygen/Doxyfile  (the `just docs` recipe was removed
+# with the Python layer; invoke Doxygen directly)
 
 PROJECT_NAME           = "Fentanyl SDK"
 PROJECT_BRIEF          = "Typed Dota 2 plugin API (COFF + Direct DLL)"

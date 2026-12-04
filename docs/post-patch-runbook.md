@@ -1,5 +1,15 @@
 # Post-patch runbook — loud, fail-closed recovery after a Dota 2 update
 
+> **TOOLCHAIN NOTE (2026-12).** The Python checker layer (`tools/check_*.py`,
+> `patch_preflight.py`, `just regen`/`just patch-check`, live VPK probes) was
+> removed with the Python toolchain; `dezlock` and `tools/fenv-codegen` are
+> gone too. Sections below that invoke them (§1 rows 0/1/3/4/5/6, §2.1 steps
+> 1/4/5, §2.3 steps 1–2, §2.4, §2.5 live part, §3 tooling) are **suspended**,
+> not green: live-drift detection has no oracle until emission moves to
+> `codegen-rs` and dumping to `fenv-schema`. What still works: `just
+> fenv-schema*` (dump), `just codegen-rs-check`, `just build`, `just test`,
+> `just hooks-smoke`, per-family `*-check` gates for orders/convars/concommands.
+
 **Scope.** What to do the moment `steam.inf` shows a new build. The SDK's promise
 is *fail-closed*: a stale signature or layout must break a gate or disable a
 probe, never silently return wrong data. This runbook is the ordered recovery

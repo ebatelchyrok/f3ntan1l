@@ -1,8 +1,0 @@
-"DOTAAbilityIDs"
-{
-    "abilities"
-    {
-        "axe_berserkers_call" "5001"
-        "item_blink"          "1"
-    }
-}

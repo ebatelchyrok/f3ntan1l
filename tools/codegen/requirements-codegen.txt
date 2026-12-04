@@ -1,7 +1,0 @@
-# Pinned template-layer dependencies (host/dev tooling only, never SDK).
-# Install: pip install -r tools/codegen/requirements-codegen.txt
-jinja2>=3.1
-# Optional libclang backend for classify_types --header (table backend
-# canonical_of always works without it). Needs a matching libclang.dll;
-# auto-detected next to clang.exe or via LIBCLANG_PATH.
-clang>=20

@@ -1,8 +1,0 @@
-"DOTAUnits"
-{
-    "npc_dota_creep_badguys_melee"
-    {
-        "BaseClass" "npc_dota_creature"
-        "Level"     "1"
-    }
-}

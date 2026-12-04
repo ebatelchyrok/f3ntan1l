@@ -1,5 +1,10 @@
 # Оптимизация сборки: области just, кэш sccache, Ninja
 
+> **TOOLCHAIN NOTE (2026-12).** `tools/fenv-codegen` и Python-слой удалены;
+> разделы ниже про `just build-codegen`, `just fenv-codegen-*` и Ninja-путь
+> кодогена — исторические (separate CMake/Ninja-сборка осталась только у
+> `source2-dump/fenv-schema`). Остальное (области, sccache, `-j 8`) актуально.
+
 Документ фиксирует, что и зачем изменено в build-infra, и какие числа получены
 на референсной машине. Все цифры — измеренные, не оценки.
 
@@ -15,7 +20,7 @@ CMake 4.2.1, Ninja (MSYS).
 | --- | --- | --- |
 | `just build` (`b`) | `//host:fentanyl_host`, `//plugins:all_plugins_dll`, `//plugins:all_plugins_coff`, `//tests/...` | то, что нужно плагин-разработчику |
 | `just build-all` | `//...` | всё дерево (включая кодоген и прочие host-утилиты) |
-| `just build-codegen` | `//tools/fenv-codegen:fenv-codegen` | только генератор |
+| `just build-codegen` | — | УДАЛЁН вместе с `tools/fenv-codegen` |
 | `just build-host`, `just build-plugins`, `just build-tests` | как раньше | узкие срезы |
 
 `just test` и `just verify` не менялись по семантике: `test` по-прежнему собирает

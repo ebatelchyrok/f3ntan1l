@@ -6,7 +6,7 @@
 - [Базовые игровые объекты](core-objects.md) — `CGameRules`, `CPlayerResource`, `CPlayerController`, `CInventory` и data-driven `dota::fields` script-surface.
 - [Оптимизация сборки](build-optimization.md) — области `just build*`, sccache, Ninja-путь для кодогена, sparse-профиль.
 - `script.hpp` — краткая карта API (внутри `sdk/include/dota/script.hpp`).
-- `just docs` / `just docs-full` — Doxygen-справочник по заголовкам.
+- Doxygen-справочник по заголовкам — напрямую `doxygen docs/doxygen/Doxyfile` (`just docs` удалён вместе с Python-слоем).
 
 Документация рассчитана на C++20 и плагины двух видов:
 
@@ -26,6 +26,7 @@
   `items.gen.hpp` — umbrella; тот же приём, что и для способностей;
 - `dota/generated/schema_enums_<module>.gen.hpp` — по модулю движка.
 
-Раскладку проверяет `just header-structure` (входит в `just verify`):
+Раскладка заморожена вместе с коммиченными заголовками (гейт
+`just header-structure` удалён вместе с Python-слоем):
 umbrella-заголовки не содержат определений классов, split-файлы не растут в
 мега-хедеры, число hero-файлов совпадает с `HeroId`.

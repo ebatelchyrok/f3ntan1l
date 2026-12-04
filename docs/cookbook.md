@@ -350,8 +350,7 @@ jobs по owner-token, но собственные скоупы нужно от�
 just build
 just test
 just verify
-just schema-check
-just patterns-check
+just codegen-rs-check
 ```
 
 `just verify` проверяет COFF-аудит (whitelist, отсутствие TLS /

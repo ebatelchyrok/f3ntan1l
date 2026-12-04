@@ -1,9 +1,0 @@
-"lang"
-{
-    "Language" "English"
-    "Tokens"
-    {
-        "DOTA_Tooltip_ability_axe_berserkers_call" "Berserker's Call"
-        "DOTA_Tooltip_npc_dota_hero_axe" "Axe"
-    }
-}
