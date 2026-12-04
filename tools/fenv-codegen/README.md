@@ -12,7 +12,7 @@ offset and never invents a C++ type.
 
 ```powershell
 just fenv-codegen-build        # CMake -> tools/fenv-codegen/build/bin/Release
-just fenv-codegen-self-test    # 263 checks, golden bytes + determinism
+just fenv-codegen-self-test    # 391 checks, golden bytes + determinism
 ```
 
 `--self-test` adds one more check when a schema dump with `_all-modules.json`
@@ -22,12 +22,12 @@ exact equality when the dump is complete (`schema` source `dump_json`): every
 shared row must match, and no committed row may be missing or extra
 (`mismatched`/`missing`/`extra` counters, not just `matched == compared`).
 Without a dump the check prints `SKIP` and does not fail; the row-set accounting
-itself is always exercised against the golden fixture. Three further checks
-compare the emitted event, payload-view and localization artifacts with the
-committed headers (`ids/keys/types/views`, `token/internal/kind`, code line by
-code line) and fail on any mismatched line, including when the input came from a
-VPK rebuild rather than the committed header; they print `SKIP` when those
-committed headers are absent. The domain emitters add nineteen checks (fixture
+itself is always exercised against the golden fixture. Four further checks
+compare the emitted event, payload-view, fire-builder and localization
+artifacts with the committed headers (`ids/keys/types/views/builders`,
+`token/internal/kind`, code line by code line) and fail on any mismatched
+line, including when the input came from a VPK rebuild rather than the
+committed header; they print `SKIP` when those committed headers are absent. The domain emitters add nineteen checks (fixture
 shapes, fixture canonical pins, synthetic recipes/talents/facets/classes, FNV
 recomputation, canonical-pin presence, pinned special types, Lua ability
 metadata, hero shard determinism and the committed-header parity gates); the
@@ -98,7 +98,7 @@ one family's emitter or checks no longer recompiles one ~28 s TU:
 | `selftest_runner.cpp` / `selftest_support.cpp` / `selftest.hpp` | self-test driver, shared `TestState`, golden fixture, helper predicates |
 | `selftest_core.cpp` | hash/canonical-type/JSON-writer contracts, golden manifest, normalize, degraded sources, `--emit-manifest` + `--check-drift` |
 | `selftest_schema.cpp` | `--emit schema-*` and schema registries/parity |
-| `selftest_events.cpp` | `--emit events|event-payloads|loc` and their parity |
+| `selftest_events.cpp` | `--emit events|event-payloads|event-fire|loc` and their parity |
 | `selftest_domain.cpp` | `--emit domain-ids|recipes|talents|facets|items|abilities|buffs|heroes|units-buildings` |
 | `selftest_gamedb.cpp` | `--emit game-database` (Lua value reader + emitter) |
 | `selftest_specials.cpp` | `--emit ability-specials|special-kinds` |
@@ -114,7 +114,7 @@ one family's emitter or checks no longer recompiles one ~28 s TU:
 
 The split is behaviour-preserving by contract: the self-test groups run in the
 original block order (`selftest_runner.cpp`), the check count and PASS/FAIL
-stream are stable (263 checks), and the emitted artifacts stay byte-identical
+stream are stable (391 checks), and the emitted artifacts stay byte-identical
 (the golden manifest compare inside `--self-test` and the byte-stability checks
 in every family enforce it).
 
@@ -127,7 +127,7 @@ fenv-codegen [options] <action>
   --emit-manifest        load IR, normalize, write manifest v2
   --check-drift          exit 1 when the manifest differs from the baseline
   --emit <family>        schema-fields|schema-arrays|schema-blobs|
-                         schema-strings|events|event-payloads|loc|
+                         schema-strings|events|event-payloads|event-fire|loc|
                          domain-ids|recipes|talents|facets|items|
                          abilities|buffs|heroes|units-buildings|
                          ability-specials|special-kinds|map|game-database|
@@ -249,11 +249,11 @@ nothing is dropped silently.
 
 ## Game-event and localization emitters
 
-`--emit events`, `--emit event-payloads` and `--emit loc` write
-`game_events.gen.hpp`, `game_event_payloads.gen.hpp` and `loc_tokens.gen.hpp`
-into `--out-dir` (default `tools/fenv-codegen/build/out`). The same guard
-refuses an `--out-dir` under `sdk/include`, so a run can never rewrite the
-shipped headers.
+`--emit events`, `--emit event-payloads`, `--emit event-fire` and `--emit loc`
+write `game_events.gen.hpp`, `game_event_payloads.gen.hpp`,
+`game_event_fire.gen.hpp` and `loc_tokens.gen.hpp` into `--out-dir` (default
+`tools/fenv-codegen/build/out`). The same guard refuses an `--out-dir` under
+`sdk/include`, so a run can never rewrite the shipped headers.
 
 Both event families read the normalized IR `events` table, which comes from
 `resource/game.gameevents` in the VPK / VPK snapshot or, without one, from the
@@ -271,6 +271,10 @@ a line-for-line port of `tools/gen_game_events.py`:
   identifier, and every event gets a payload `View` (identity + `Entity` even
   with no keys) plus `ViewFor`/`ViewOf` coverage and the `static_assert`
   mirror;
+- every event also gets a fire `Params` struct plus a `Fire()` builder: one
+  optional `fn::Option<T>` field per key (same order and member guard as the
+  `View`), packed in table key order through the typed `Make*` helpers, with
+  a per-event `static_assert` pinning the fire/payload key counts together;
 - a FNV-1a 32 collision between two event ids or two key names is fatal (the
   reference generator raises there too): the run reports the pair and exits `1`
   without writing the artifact.
@@ -388,7 +392,11 @@ data-driven core of `tools/gen_domain_sdk.py:write_game_database_header`:
 | `db::AbilitySpec` + `db::kAbilities` | `AbilityData.ABILITIES` values + `ThreatData` disable hints |
 | `db::HeroSpec` + `db::kHeroes` | `HeroData.HEROES` |
 | `db::ThreatSpec` + `db::kThreats` | `ThreatData.THREAT_PROFILE` / `THREAT_TETHER_RANGE` / `THREATS_ON_SELF` |
-| `FindItem/FindAbility/FindHero/FindThreat`, `ItemCost`, `ItemSaveKinds`, `ItemPushDistance`, `ItemSelfPushDistance`, `ThreatCounterMask`, `TetherBreakRange`, `LinkensPoppers`, `IsNuke/IsDisable/IsSave`, `IsNeutralItem`, `NeutralTier` | reads only the five tables above |
+| `db::RecipeSpec` + `db::kRecipes` | resolved VPK `ItemRequirements` alternatives |
+| `db::HeroTalentSpec` + `db::kHeroTalents` | hero `Ability10..17` slots |
+| `db::HeroFacetSpec` + `db::kHeroFacets` | hero/unit `Facets` blocks |
+| `FindItem/FindAbility/FindHero/FindThreat`, `ItemCost`, `ItemSaveKinds`, `ItemPushDistance`, `ItemSelfPushDistance`, `ThreatCounterMask`, `TetherBreakRange`, `LinkensPoppers`, `IsNuke/IsDisable/IsSave`, `IsNeutralItem`, `NeutralTier` | reads the item/ability/hero/threat tables above |
+| `RecipesFor/HasRecipe`, `RecipeCost`, `ComponentsOf`, `BuildCost`, `TalentsFor/HasTalent`, `FacetsFor/FindFacet` | reads the recipe/talent/facet tables above |
 
 The rich Lua reader lives in `src/lua_values.{hpp,cpp}`: it builds a small
 value tree (`nil|bool|number|string|table`, keyed fields plus the positional
@@ -402,22 +410,22 @@ reference `_parse_lua_table_src`, so `_num_first` / `_num_max` and the
 that is what keeps `modifier_skywrath_mage_mystic_flare` in `kThreats` on the
 current build.
 
-Recipes, talents and facets are **not** duplicated here: `--emit recipes`,
-`--emit talents` and `--emit facets` own `kRecipes` / `kHeroTalents` /
-`kHeroFacets`, so the four artifacts compose the reference header without two
-copies drifting. Rows are sorted by FNV id (poppers by priority/cost/id) and
-two runs over the same inputs produce identical bytes.
+Recipes, talents and facets are part of the composite artifact. Their struct
+and array blocks use the same renderers as `--emit recipes`, `--emit talents`
+and `--emit facets`, so standalone and composite output cannot drift in row
+formatting. Rows are sorted by FNV id (poppers by priority/cost/id) and two runs
+over the same inputs produce identical LF bytes with one trailing newline.
 
 `--self-test` double-renders the artifact, checks the typed rows against a
-hermetic fixture (item behavior/save kinds/geometry, ability values,
-hero attributes, threat counters, popper selection, fallback-only threats) and,
-with the real inputs, compares the five array counts with
+hermetic fixture (item behavior/save kinds/geometry, ability values, hero
+attributes, threat counters, popper selection, recipe/talent/facet rows,
+fallback-only threats) and, with the real inputs, compares all eight array
+counts and seven struct layouts with
 `sdk/include/dota/generated/game_database.gen.hpp`: on the current build that is
 `items 544/544`, `abilities 1949/1949`, `heroes 128/128`, `threats 260/260`,
-`poppers 36/36` with `0` mismatched struct lines (a full-input parity gate; a
-partial input only prints the drift). On the current data every emitted row is
-byte-identical to its committed counterpart, and the emitted file differs from
-the committed one only by the three tokens that live in the other artifacts.
+`poppers 36/36`, `recipes 138/138`, `talents 127/127`, `facets 339/339` with `0`
+mismatched struct lines (a full-input parity gate; a partial input only prints
+the drift).
 
 Documented gaps: the reference also embeds `FALLBACK_ITEMS`, `FALLBACK_HEROES`,
 `FALLBACK_SAVE_KINDS` and `FALLBACK_SAVE_GEOMETRY`; this emitter reads those

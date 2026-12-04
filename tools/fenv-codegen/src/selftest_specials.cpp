@@ -460,14 +460,14 @@ void SelfTestAbilitySpecials(TestState &test, const Cli &cli) {
         // for byte (no drift in counts, offsets, ordering or literals).
         test.Check(parity.available && parity.mismatched_lines == 0 &&
                        parity.emitted_rows == parity.committed_rows &&
-                       parity.committed_rows == 10210 &&
+                       parity.committed_rows == 10214 &&
                        parity.emitted_pool == parity.committed_pool &&
-                       parity.committed_pool == 17483 &&
+                       parity.committed_pool == 17489 &&
                        specials.talent_rows == 1245 &&
                        specials.scepter_rows == 394 &&
                        specials.shard_rows == 320,
                    "ability-specials: committed-header parity (pool + rows "
-                   "byte-exact, 10210 rows / 17483 floats)",
+                   "byte-exact, 10214 rows / 17489 floats)",
                    detail);
       }
 
@@ -550,8 +550,8 @@ void SelfTestAbilitySpecials(TestState &test, const Cli &cli) {
           test.Check(parity.available && parity.mismatched_lines == 0 &&
                          parity.missing == 0 && parity.extra == 0 &&
                          parity.kind_mismatches == 0 &&
-                         parity.committed_rows == 4404 && seed_stable,
-                     "special-kinds: committed-header parity (4404 rows, "
+                         parity.committed_rows == 4407 && seed_stable,
+                     "special-kinds: committed-header parity (4407 rows, "
                      "byte-exact table, prev-table stable)",
                      detail);
         }

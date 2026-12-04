@@ -18,9 +18,16 @@ __pycache__/
 *.pyc
 .ruff_cache/
 
+# Rust (cargo build trees; Cargo.lock of tool binaries stays committed)
+target/
+
 # Local logs and temporary artifacts
 *.log
 *.tmp
+
+# Session scratch (codegen/VPK emit dirs, logs, throwaway probes)
+.tmp/
+.dsh/
 
 # Doxygen output (just docs)
 docs/build/

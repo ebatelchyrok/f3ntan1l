@@ -314,8 +314,8 @@ public:
   LastPauseTime(uint32_t player_id) const noexcept {
     return ArrayAt<schema::FieldArrayId::m_nLastPauseTime>(player_id);
   }
-  [[nodiscard]] size_t PausesRemainingInto(
-      std::span<int32_t> out) const noexcept {
+  [[nodiscard]] size_t
+  PausesRemainingInto(std::span<int32_t> out) const noexcept {
     return ReadArrayInto<schema::FieldArrayId::m_nPausesRemaining>(out);
   }
 
@@ -329,8 +329,8 @@ public:
         HeroPickState());
   }
   [[nodiscard]] float HeroPickStateTransitionTime() const noexcept {
-    return ReadField<float>(
-        schema::FieldId::m_flHeroPickStateTransitionTime, 0.0f);
+    return ReadField<float>(schema::FieldId::m_flHeroPickStateTransitionTime,
+                            0.0f);
   }
   [[nodiscard]] int32_t AllDraftPhase() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nAllDraftPhase, 0);
@@ -342,16 +342,13 @@ public:
     return ReadField<int32_t>(schema::FieldId::m_nAbilityDraftPhase, 0);
   }
   [[nodiscard]] int32_t AbilityDraftRound() const noexcept {
-    return ReadField<int32_t>(
-        schema::FieldId::m_nAbilityDraftRoundNumber, 0);
+    return ReadField<int32_t>(schema::FieldId::m_nAbilityDraftRoundNumber, 0);
   }
   [[nodiscard]] int32_t AbilityDraftAdvanceSteps() const noexcept {
-    return ReadField<int32_t>(
-        schema::FieldId::m_nAbilityDraftAdvanceSteps, 0);
+    return ReadField<int32_t>(schema::FieldId::m_nAbilityDraftAdvanceSteps, 0);
   }
   [[nodiscard]] int32_t AbilityDraftPlayerTracker() const noexcept {
-    return ReadField<int32_t>(
-        schema::FieldId::m_nAbilityDraftPlayerTracker, 0);
+    return ReadField<int32_t>(schema::FieldId::m_nAbilityDraftPlayerTracker, 0);
   }
   [[nodiscard]] bool AbilityDraftCurrentPlayerPicked() const noexcept {
     return ReadField<bool>(
@@ -385,9 +382,9 @@ public:
   // no Schema_ReadField backing. This maps a caller-supplied match-vote
   // payload integer onto the generated DOTAMatchVote domain enum;
   // unknown values collapse to INVALID.
-  // NOTE: intentionally self-contained (mirrors dota::GameRules::DecodeMatchVote
-  // in query.hpp) so this header stays standalone and never depends on
-  // include order via the umbrella header.
+  // NOTE: intentionally self-contained (mirrors
+  // dota::GameRules::DecodeMatchVote in query.hpp) so this header stays
+  // standalone and never depends on include order via the umbrella header.
   [[nodiscard]] static schema_enum::server::DOTAMatchVote
   DecodeMatchVote(int32_t raw_vote) noexcept {
     using Vote = schema_enum::server::DOTAMatchVote;
@@ -449,6 +446,113 @@ public:
     return (detail::g_Api && detail::g_Api->Player_GetLocalID)
                ? detail::g_Api->Player_GetLocalID()
                : -1;
+  }
+
+  [[nodiscard]] PlayerResourceStatsAbi Stats(int32_t player_id) const noexcept {
+    PlayerResourceStatsAbi out{};
+    if (detail::g_Api && detail::g_Api->Player_GetResourceStats)
+      detail::g_Api->Player_GetResourceStats(player_id, &out);
+    return out;
+  }
+
+  [[nodiscard]] PlayerResourceSummaryAbi Summary() const noexcept {
+    PlayerResourceSummaryAbi out{};
+    if (detail::g_Api && detail::g_Api->Player_GetResourceSummary)
+      detail::g_Api->Player_GetResourceSummary(&out);
+    return out;
+  }
+
+  [[nodiscard]] int32_t GetPlayerCount() const noexcept {
+    return Summary().total_players;
+  }
+  [[nodiscard]] int32_t NumPlayers() const noexcept { return GetPlayerCount(); }
+  [[nodiscard]] int32_t GetTeamPlayerCount() const noexcept {
+    return Summary().team_players;
+  }
+  [[nodiscard]] int32_t NumTeamPlayers() const noexcept {
+    return GetTeamPlayerCount();
+  }
+  [[nodiscard]] bool HaveAllPlayersJoined() const noexcept {
+    const auto summary = Summary();
+    return summary.valid && summary.all_joined;
+  }
+
+  [[nodiscard]] int32_t
+  GetPlayerCountForTeam(Enum::TeamNum team) const noexcept {
+    if (team == Enum::TeamNum::None)
+      return 0;
+    CPlayer buf[kPlayerSlotCount]{};
+    const size_t n =
+        Players::AllInto(std::span<CPlayer>(buf, kPlayerSlotCount));
+    int32_t count = 0;
+    for (size_t i = 0; i < n; ++i)
+      count += buf[i].IsTeamPlayer() && buf[i].Team() == team ? 1 : 0;
+    return count;
+  }
+
+  [[nodiscard]] bool IsValidTeamPlayerID(int32_t player_id) const noexcept {
+    return Players::ById(player_id).IsTeamPlayer();
+  }
+
+  [[nodiscard]] int32_t GetNthPlayerIDOnTeam(Enum::TeamNum team,
+                                             int32_t nth) const noexcept {
+    if (team == Enum::TeamNum::None || nth < 0)
+      return -1;
+    CPlayer buf[kPlayerSlotCount]{};
+    const size_t n =
+        Players::AllInto(std::span<CPlayer>(buf, kPlayerSlotCount));
+    for (size_t i = 0; i < n; ++i) {
+      if (buf[i].Team() == team && buf[i].TeamSlot() == nth)
+        return buf[i].PlayerID();
+    }
+    return -1;
+  }
+
+  [[nodiscard]] bool IsHeroSelected(std::string_view hero_name) const noexcept {
+    return WhoSelectedHero(hero_name) >= 0;
+  }
+
+  [[nodiscard]] int32_t
+  WhoSelectedHero(std::string_view hero_name) const noexcept {
+    if (hero_name.empty())
+      return -1;
+    const int32_t wanted = static_cast<int32_t>(Hash(hero_name));
+    CPlayer buf[kPlayerSlotCount]{};
+    const size_t n =
+        Players::AllInto(std::span<CPlayer>(buf, kPlayerSlotCount));
+    for (size_t i = 0; i < n; ++i) {
+      if (buf[i].SelectedHeroID() == wanted)
+        return buf[i].PlayerID();
+    }
+    return -1;
+  }
+
+  [[nodiscard]] int32_t
+  GetNumCouriersForTeam(Enum::TeamNum team) const noexcept {
+    if (team == Enum::TeamNum::None)
+      return 0;
+    CCourier buf[32]{};
+    const size_t n = Couriers::AllInto(std::span<CCourier>(buf, 32));
+    int32_t count = 0;
+    for (size_t i = 0; i < n; ++i)
+      count += buf[i] && buf[i].GetTeamNum() == team ? 1 : 0;
+    return count;
+  }
+
+  [[nodiscard]] CCourier GetNthCourierForTeam(Enum::TeamNum team,
+                                              int32_t nth) const noexcept {
+    if (team == Enum::TeamNum::None || nth < 0)
+      return {};
+    CCourier buf[32]{};
+    const size_t n = Couriers::AllInto(std::span<CCourier>(buf, 32));
+    int32_t seen = 0;
+    for (size_t i = 0; i < n; ++i) {
+      if (!buf[i] || buf[i].GetTeamNum() != team)
+        continue;
+      if (seen++ == nth)
+        return buf[i];
+    }
+    return {};
   }
 
   // Typed per-player arrays (generated FieldArrayId, no magic stride/count).

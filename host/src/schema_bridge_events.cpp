@@ -1,4 +1,5 @@
 #include "ability_specials_lookup.hpp"
+#include "dota/generated/entity_scan_families.gen.hpp"
 #include "dota/generated/game_database.gen.hpp"
 #include "dota/generated/game_events.gen.hpp"
 #if __has_include("generated/localization.gen.hpp")
@@ -88,7 +89,7 @@ bool World_HasLineOfSight(dota::Vec3 from, dota::Vec3 to) {
 bool GameRules_IsPaused() {
   if (host::g_Mock.enabled)
     return host::g_Mock.game_paused;
-  dota::Handle rules = GameRules_GetSingleton(dota::Hash("C_DOTAGamerules"));
+  dota::Handle rules = GameRules_GetSingleton(dota::scan::kPinGamerules);
   if (!rules.IsValid())
     return false;
   bool paused = false;
@@ -482,6 +483,14 @@ size_t Events_CopyGame(dota::GameEventAbi *out, size_t max_count) {
 size_t Events_CopyGameEx(dota::GameEventExAbi *out, size_t max_count) {
   std::lock_guard<std::mutex> lock(host::g_FeedMtx);
   return host::g_FeedGameEx.Copy(out, max_count);
+}
+
+size_t Events_CopyGameExSince(dota::GameEventExAbi *out, size_t max_count,
+                              uint64_t *cursor) {
+  if (!out || !cursor)
+    return 0;
+  std::lock_guard<std::mutex> lock(host::g_FeedMtx);
+  return host::g_FeedGameEx.CopySince(out, max_count, cursor);
 }
 
 size_t Events_CopyGesture(dota::GestureEvent *out, size_t max_count) {

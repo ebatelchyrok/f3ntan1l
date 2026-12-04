@@ -38,6 +38,7 @@ void MockReset() {
   g_Mock.pending_attack_events.clear();
   g_Mock.economies.clear();
   g_Mock.player_identities.clear();
+  g_Mock.player_resource_stats.clear();
   g_Mock.team_stats.clear();
   g_Mock.quick_buy.clear();
   g_Mock.item_costs.clear();
@@ -535,6 +536,15 @@ void MockSetPlayerIdentity(const dota::PlayerInfoAbi *info) {
   record.has_identity = record.has_identity || record.name_hash != 0u ||
                         record.xuid != 0u || record.is_bot || record.is_hltv;
   g_Mock.player_identities[record.player_id] = record;
+}
+
+void MockSetPlayerResourceStats(const dota::PlayerResourceStatsAbi *info) {
+  if (!info || info->player_id < 0)
+    return;
+  std::lock_guard<std::mutex> mlock(g_Mock.mtx);
+  std::lock_guard<std::recursive_mutex> rlock(g_Runtime.mtx);
+  g_Mock.enabled = true;
+  g_Mock.player_resource_stats[info->player_id] = *info;
 }
 
 void MockSetTeamStats(const dota::TeamStatsAbi *info) {

@@ -14,7 +14,9 @@
  *      `GetNextConVar`, 44 handle -> `ConCommandBase*`), every call under
  *      SEH, and read the 56-byte record's name (`+0x00`), help (`+0x08`)
  *      and flags (`+0x10`) through SEH (contract §3.2, `cvarlist` handler;
- *      record layout from §3.2 `sub_1800761D0`);
+ *      record layout from §3.2 `sub_1800761D0`). Records are usually
+ *      heap-allocated: a 56-byte SEH readability probe plus strict name
+ *      validation admits them, image containment is not required.
  *   4. iterate 16-bit handles from `GetFirstConVar` until the `0xFFFF`
  *      terminator, chained with `GetNextConVar` (contract §3.2).
  *
@@ -105,7 +107,7 @@ struct ConVarStats {
   int first_failed = 0;
   int next_failed = 0;
   int handle_failed = 0;
-  int record_outside_image = 0;
+  int record_unreadable = 0;
   int name_unreadable = 0;
   int duplicate = 0;
   int iterations_capped = 0;

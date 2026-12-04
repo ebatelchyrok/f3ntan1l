@@ -55,7 +55,10 @@
 //   void OnGameEvent(const GameEventAbi&)
 //   void OnGameEventEx(const GameEventExAbi&)   typed game events (Ex ring);
 //              see dota/events.hpp: GameEventView, CopyRecent, FindRecent,
-//              ForEachRecent, BoundGameEventKey<GetInt/GetFloat/GetStringHash>
+//              ForEachRecent, Listen(cursor, visitor) subscriptions,
+//              BoundGameEventKey<GetInt/GetFloat/GetStringHash>;
+//              typed per-event posts: fire::<Event>::Fire({...}) from
+//              dota/generated/game_event_fire.gen.hpp (already included).
 //
 // Hero-only entry, when the plugin is registered with DOTA_HERO_SCRIPT:
 //   void OnUpdate(const heroes::YourHero& me)
@@ -210,6 +213,7 @@
 //   services.hpp             Render, GridNav, Http, Log
 //   menu_and_callbacks.hpp   menu widgets and which On* the host actually calls
 //   umbrella_parity.hpp      MiniMap, Particle, GameLocalizer
+//   vscript_global.hpp       safe client-VM Global math/query/debug facades
 //   detail/bridge_def.hpp    ABI. A new X() needs a host function and a version
 //   bump.
 

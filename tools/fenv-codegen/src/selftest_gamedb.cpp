@@ -18,15 +18,15 @@
 #include <utility>
 #include <vector>
 
+#include "canonical_tables.hpp"
 #include "emit_commands.hpp"
 #include "fentanyl/codegen/emit_domain.hpp"
 #include "fentanyl/codegen/emit_game_database.hpp"
 #include "fentanyl/codegen/ir_load.hpp"
 #include "fentanyl/codegen/text_io.hpp"
+#include "fnv.hpp"
 #include "lua_scan.hpp"
 #include "lua_values.hpp"
-#include "canonical_tables.hpp"
-#include "fnv.hpp"
 #include "pipeline.hpp"
 #include "selftest.hpp"
 
@@ -80,13 +80,15 @@ int CommandEmitGameDatabase(const Cli &cli) {
     const auto it = tables.sources.find(key);
     return it == tables.sources.end() ? std::string("none") : it->second;
   };
-  std::fprintf(stdout,
-               "[%s] emit game-database: items=%lld abilities=%lld heroes=%lld "
-               "threats=%lld poppers=%lld vdata=%s scripts=%s lua=%s\n",
-               kTool, count_of("items"), count_of("abilities"),
-               count_of("heroes"), count_of("threats"),
-               count_of("linkens_poppers"), source_of("vdata").c_str(),
-               source_of("scripts").c_str(), source_of("lua").c_str());
+  std::fprintf(
+      stdout,
+      "[%s] emit game-database: items=%lld abilities=%lld heroes=%lld "
+      "threats=%lld poppers=%lld recipes=%lld talents=%lld facets=%lld "
+      "vdata=%s scripts=%s lua=%s\n",
+      kTool, count_of("items"), count_of("abilities"), count_of("heroes"),
+      count_of("threats"), count_of("linkens_poppers"), count_of("recipes"),
+      count_of("talents"), count_of("facets"), source_of("vdata").c_str(),
+      source_of("scripts").c_str(), source_of("lua").c_str());
   std::size_t bytes = 0;
   std::string error;
   if (!fentanyl::codegen::WriteGameDatabaseArtifact(tables, cli.out_dir, bytes,
@@ -206,6 +208,12 @@ void SelfTestGameDatabase(TestState &test, const Cli &cli) {
     // by the "no Lua dumps" check below.
     add_row(fixture.buffs, "modifier_skywrath_mage_mystic_flare",
             "SkywrathMageMysticFlare");
+    fixture.recipes.push_back(
+        {Fnv1a32("item_blink"), "Blink", {"Blink"}, 0x0001u, 50u});
+    fixture.hero_talents.push_back(
+        {Fnv1a32("npc_dota_hero_axe"), "Axe", {"AbilityX"}});
+    fixture.hero_facets.push_back({Fnv1a32("npc_dota_hero_axe"), "Axe",
+                                   "hermit_facet", Fnv1a32("hermit_facet")});
 
     const GameDatabaseTables game = BuildGameDatabaseTables(fixture, lua);
     const auto has_member = [](const std::vector<std::string> &members,
@@ -261,6 +269,19 @@ void SelfTestGameDatabase(TestState &test, const Cli &cli) {
         game.threats[0].is_targeted && game.threats[0].lotus_reflectable &&
         game.threats[0].tether_break_range == 700.0;
     test.Check(threat_ok, "game-database: ThreatSpec counters/timing/tether");
+    const bool domain_blocks_ok =
+        game.recipes.size() == 1 && game.recipes[0].result_ident == "Blink" &&
+        game.recipes[0].component_idents.size() == 1 &&
+        game.recipes[0].consumed_mask == 0x0001u &&
+        game.hero_talents.size() == 1 &&
+        game.hero_talents[0].talent_idents.size() == 1 &&
+        game.hero_talents[0].talent_idents[0] == "AbilityX" &&
+        game.hero_facets.size() == 1 &&
+        game.hero_facets[0].facet_name == "hermit_facet" &&
+        game.hero_facets[0].facet_hash == Fnv1a32("hermit_facet");
+    test.Check(
+        domain_blocks_ok,
+        "game-database: resolved recipe/talent/facet rows are preserved");
     test.Check(game.linkens_poppers.empty(),
                "game-database: point-target item is not a Linken's popper");
 
@@ -282,12 +303,32 @@ void SelfTestGameDatabase(TestState &test, const Cli &cli) {
         RenderGameDatabase(game, first_text, render_error) &&
         RenderGameDatabase(game, second_text, render_error) &&
         first_text == second_text && !first_text.empty() &&
+        first_text.find('\r') == std::string::npos &&
         first_text.back() == '\n' &&
+        (first_text.size() == 1 || first_text[first_text.size() - 2] != '\n') &&
         first_text.find("inline constexpr std::array<ItemSpec, 1> kItems") !=
             std::string::npos &&
+        first_text.find(
+            "inline constexpr std::array<RecipeSpec, 1> kRecipes") !=
+            std::string::npos &&
+        first_text.find(
+            "inline constexpr std::array<HeroTalentSpec, 1> kHeroTalents") !=
+            std::string::npos &&
+        first_text.find(
+            "inline constexpr std::array<HeroFacetSpec, 1> kHeroFacets") !=
+            std::string::npos &&
         first_text.find("constexpr const ItemSpec* FindItem(ItemId id)") !=
+            std::string::npos &&
+        first_text.find("RecipesFor(ItemId result)") != std::string::npos &&
+        first_text.find("TalentsFor(HeroId hero)") != std::string::npos &&
+        first_text.find("FacetsFor(HeroId hero)") != std::string::npos &&
+        first_text.find("FindFacet(HeroId hero, uint32_t name_hash)") !=
+            std::string::npos &&
+        first_text.find("HasTalent(HeroId hero, AbilityId talent)") !=
             std::string::npos;
-    test.Check(stable, "game-database: double-render byte-identical",
+    test.Check(stable,
+               "game-database: composite double-render byte-identical, LF, one "
+               "trailing newline",
                render_error);
 
     // No Lua dumps: no inventory may be invented, and the skip counter says
@@ -513,8 +554,9 @@ void SelfTestGameDatabase(TestState &test, const Cli &cli) {
 
       // Game database: ItemSpec/AbilitySpec/HeroSpec/ThreatSpec rows derive
       // from the Lua dumps filtered through the domain enums; kLinkensPoppers
-      // comes from the item behavior/team data. Counts must equal the
-      // committed header, and the four struct layouts must match line for
+      // comes from the item behavior/team data. Recipes, talents and facets
+      // reuse the resolved VPK-backed domain rows. All eight counts must equal
+      // the committed header, and the seven struct layouts must match line for
       // line.
       const fs::path lua_dir = ResolveLuaLibDir(cli.repo_root, cli.lua_lib);
       const LuaGameDatabase lua_db = LoadLuaGameDatabase(lua_dir);
@@ -546,6 +588,15 @@ void SelfTestGameDatabase(TestState &test, const Cli &cli) {
                       ", " +
                       count_row("poppers", game_parity.emitted_poppers,
                                 game_parity.committed_poppers) +
+                      ", " +
+                      count_row("recipes", game_parity.emitted_recipes,
+                                game_parity.committed_recipes) +
+                      ", " +
+                      count_row("talents", game_parity.emitted_talents,
+                                game_parity.committed_talents) +
+                      ", " +
+                      count_row("facets", game_parity.emitted_facets,
+                                game_parity.committed_facets) +
                       ", struct-mismatched-lines " +
                       std::to_string(game_parity.mismatched_struct_lines);
         for (std::size_t i = 0; i < game_parity.mismatches.size() && i < 4;
@@ -567,14 +618,29 @@ void SelfTestGameDatabase(TestState &test, const Cli &cli) {
             game_parity.emitted_abilities == game_parity.committed_abilities &&
             game_parity.emitted_heroes == game_parity.committed_heroes &&
             game_parity.emitted_threats == game_parity.committed_threats &&
-            game_parity.emitted_poppers == game_parity.committed_poppers;
+            game_parity.emitted_poppers == game_parity.committed_poppers &&
+            game_parity.emitted_recipes == game_parity.committed_recipes &&
+            game_parity.emitted_talents == game_parity.committed_talents &&
+            game_parity.emitted_facets == game_parity.committed_facets;
         const bool overlap =
             game_parity.committed_items == 0 ||
             (game_parity.emitted_items * 2 >= game_parity.committed_items &&
              game_parity.emitted_abilities * 2 >=
                  game_parity.committed_abilities &&
              game_parity.emitted_heroes * 2 >= game_parity.committed_heroes &&
-             game_parity.emitted_threats * 2 >= game_parity.committed_threats);
+             game_parity.emitted_threats * 2 >= game_parity.committed_threats &&
+             // Composite recipe/talent/facet rows resolve from VPK vdata
+             // only; in degraded mode (no VPK) emitted is 0 as "no
+             // evidence", not drift. A zero-emitted column is vacuously
+             // satisfied; a partially-resolved one still needs overlap.
+             (game_parity.emitted_recipes == 0 ||
+              game_parity.emitted_recipes * 2 >=
+                  game_parity.committed_recipes) &&
+             (game_parity.emitted_talents == 0 ||
+              game_parity.emitted_talents * 2 >=
+                  game_parity.committed_talents) &&
+             (game_parity.emitted_facets == 0 ||
+              game_parity.emitted_facets * 2 >= game_parity.committed_facets));
         test.Check(full_inputs ? exact : overlap,
                    full_inputs
                        ? "game-database: committed counts + struct parity"

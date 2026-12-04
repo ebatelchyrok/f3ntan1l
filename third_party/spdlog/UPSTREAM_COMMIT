@@ -1,0 +1,14 @@
+# Vendored spdlog revisions
+#
+# Everything below is copied source, not a submodule: `git submodule status`
+# is deliberately untouched by this directory.
+#
+# Header-only usage (SPDLOG_COMPILED_LIB is never defined): only
+# include/spdlog/** is consumed by the build. Tests, benchmarks, examples
+# and build-system helpers were removed.
+#
+# --- spdlog -----------------------------------------------------------------
+# repository : https://github.com/gabime/spdlog
+# commit     : v1.17.0 (tag; pinned by kananlib's own cmake.toml)
+# license    : MIT (see LICENSE)
+# role       : logging macros used by kananlib (header-only)

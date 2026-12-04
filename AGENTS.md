@@ -39,3 +39,11 @@
   - конвейерную композицию через `operator|` (`fn::exec`);
   - алгебраические типы и сопоставление с образцом через `fn::Variant` + `fn::Match`.
 - Единственные допустимые макросы в SDK — служебный ABI X-Macro реестр `DOTA_SDK_API_TABLE(X)`, экспортные/TLS атрибуты и диагностические ассерты (`FN_ASSERT`).
+
+## Code Map
+- `src` - application source
+- `tests` - automated tests
+- `docs` - project documentation
+
+## Conventions
+- Use ESM `export` syntax for TypeScript enums.

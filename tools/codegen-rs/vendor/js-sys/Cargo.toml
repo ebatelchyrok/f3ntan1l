@@ -1,0 +1,10 @@
+[package]
+name = "js-sys"
+version = "0.3.107"
+edition = "2021"
+description = "Offline hermetic-build stub (never compiled on our targets; see vendor_sync.py)."
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+cfg-if = "=1.0.5"
+wasm-bindgen = "=0.2.130"

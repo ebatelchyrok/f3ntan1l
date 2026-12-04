@@ -5,9 +5,10 @@
  * module's own `CreateInterface`, walks every type scope, scans RTTI, writes
  * `%TEMP%\fenv-ir.json` and signals `%TEMP%\fenv-schema-done`. Then it unloads.
  *
- * There is no injector in this tree yet: the DLL only compiles and is exercised
- * by `fenv-walker-self-test`, which drives the same walker against a synthetic
- * in-memory scope.
+ * Delivery is `fenv-schema dump`: the host-side manual-map injector
+ * (`src/injector.cpp`, `--self-inject` covered without a game) maps this
+ * image into the client, the walker runs against the synthetic
+ * in-memory scope in `fenv-walker-self-test`.
  *
  * Read-only: no hooks, no patches, no writes into game memory.
  */

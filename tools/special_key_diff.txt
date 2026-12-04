@@ -1,5 +1,5 @@
 # SpecialKey diff vs previous domain_ids.gen.hpp (generated).
 # Lines marked NEW need canonical review + CANONICAL_SPECIAL_TYPE_BY_STR pin.
-# previous_members=4407 current_members=4407 new=0
+# previous_members=-1 current_members=4409 new=0
 
-# no new SpecialKey members
+# no previous header: everything is new, review skipped

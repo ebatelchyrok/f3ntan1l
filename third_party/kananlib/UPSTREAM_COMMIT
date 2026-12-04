@@ -1,0 +1,36 @@
+# Vendored kananlib revisions
+#
+# Everything below is copied source, not a submodule: `git submodule status`
+# is deliberately untouched by this directory.
+#
+# Layout mirrors the upstream repository (include/utility/...,
+# src/...), minus the test app, docs and build-system helpers, which this
+# repository replaces with Buck targets and its own checks.
+#
+# --- kananlib ---------------------------------------------------------------
+# repository : https://github.com/cursey/kananlib
+# commit     : 2fa8346776be711e9530ba88d3a6e74e18c0f6 (main, 2026-11-25)
+# license    : Boost Software License 1.0 (see LICENSE)
+# role       : binary analysis for the dumper (string anchors, pattern scan,
+#              MSVC RTTI walk, module enumeration, emulation)
+# note       : pinned at the 2026-11-25 main tip at vendoring time
+#              (2026-12-04).
+#
+# --- bddisasm (decode/emulation backend) ------------------------------------
+# repository : https://github.com/bitdefender/bddisasm
+# commit     : v1.37.0 (tag; pinned by kananlib's own cmake.toml)
+# license    : Apache-2.0 (see third_party/bddisasm/LICENSE)
+# note       : vendored at third_party/bddisasm, NOT nested here, so the
+#              decoder is addressable on its own.
+#
+# --- spdlog (kananlib logging) ----------------------------------------------
+# repository : https://github.com/gabime/spdlog
+# commit     : v1.17.0 (tag; pinned by kananlib's own cmake.toml)
+# license    : MIT (see third_party/spdlog/LICENSE)
+# note       : header-only usage (SPDLOG_COMPILED_LIB never defined);
+#              vendored at third_party/spdlog.
+#
+# --- DIA SDK ----------------------------------------------------------------
+# status     : deliberately NOT used (KANANLIB_USE_DIA_SDK stays off).
+#              Symbol-server resolution is out of scope for the dumper;
+#              src/PDB.cpp is present on disk but excluded from the build.

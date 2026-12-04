@@ -215,41 +215,37 @@ bool ParseCharArray(std::string_view name, std::int32_t &count) {
   return true;
 }
 
+bool IsCHandleBase(std::string_view base) {
+  return base.starts_with("CHandle<") || base == "CEntityHandle";
+}
+
+bool IsStringCarrierBase(std::string_view base) {
+  // Mirror-verified: dezlock records these element spellings as void*
+  // (FIELD_ARRAY(m_x, void*, N)), so the SDK sees uintptr_t elements.
+  return base == "CUtlString" || base == "CUtlSymbol" ||
+         base == "CUtlSymbolLarge" || base == "CUtlSymbolToken";
+}
+
 bool IsFixedArrayBaseChar(char c) {
   return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
          (c >= '0' && c <= '9') || c == '_' || c == ':' || c == '<' ||
          c == '>' || c == ',' || c == ' ';
 }
 
-// Python `_FIXED_ARRAY_RE` = ^([A-Za-z_][A-Za-z0-9_:<>, ]*)\[(\d+)\]$
-// with the additional guard `not base.endswith((">", "]"))`.
+// Trailing [N] groups, multiplied: Foo[8][4] -> base=Foo, count=32.
+// Mirrors the reference generator, which reads the same shape from the
+// dump comment (`// CHandle< CBaseEntity >[8][4] (128)`), because the
+// type spelling itself carries every dimension.
 bool ParseFixedArray(std::string_view name, std::string_view &base,
                      std::int32_t &count) {
-  if (!name.ends_with(']')) {
+  const std::size_t first = name.find('[');
+  if (first == std::string_view::npos || first == 0) {
     return false;
   }
-  const std::size_t open = name.rfind('[');
-  if (open == std::string_view::npos || open == 0) {
-    return false;
-  }
-  const std::string_view digits = name.substr(open + 1, name.size() - open - 2);
-  if (digits.empty()) {
-    return false;
-  }
-  std::int64_t value = 0;
-  for (const char c : digits) {
-    if (!IsDigit(c)) {
-      return false;
-    }
-    value = value * 10 + (c - '0');
-    if (value > 0x7FFFFFFF) {
-      return false;
-    }
-  }
-  const std::string_view candidate = name.substr(0, open);
-  const char first = candidate.front();
-  if (!((first >= 'A' && first <= 'Z') || (first >= 'a' && first <= 'z') ||
-        first == '_')) {
+  const std::string_view candidate = name.substr(0, first);
+  const char first_ch = candidate.front();
+  if (!((first_ch >= 'A' && first_ch <= 'Z') || (first_ch >= 'a' && first_ch <= 'z') ||
+      first_ch == '_')) {
     return false;
   }
   for (const char c : candidate) {
@@ -257,11 +253,40 @@ bool ParseFixedArray(std::string_view name, std::string_view &base,
       return false;
     }
   }
-  if (candidate.ends_with('>') || candidate.ends_with(']')) {
+  std::int64_t total = 1;
+  std::size_t groups = 0;
+  std::size_t pos = first;
+  while (pos < name.size()) {
+    if (name[pos] != '[') {
+      return false;
+    }
+    ++pos;
+    std::size_t close = pos;
+    while (close < name.size() && IsDigit(name[close])) {
+      ++close;
+    }
+    if (close == pos || close >= name.size() || name[close] != ']') {
+      return false;
+    }
+    std::int64_t value = 0;
+    for (std::size_t i = pos; i < close; ++i) {
+      value = value * 10 + (name[i] - '0');
+      if (value > 0x7FFFFFFF) {
+        return false;
+      }
+    }
+    if (value != 0 && total > 0x7FFFFFFF / value) {
+      return false;
+    }
+    total *= value;
+    ++groups;
+    pos = close + 1;
+  }
+  if (groups > 1 && !IsCHandleBase(candidate)) {
     return false;
   }
   base = candidate;
-  count = static_cast<std::int32_t>(value);
+  count = static_cast<std::int32_t>(total);
   return true;
 }
 
@@ -373,12 +398,11 @@ ClassifyType(const std::string &type_name,
   if (const TypeMapping *mapping = FindMapping(kAliasScalarTypes, name)) {
     return MakeType(TypeKind::Alias, mapping->cpp, mapping->size);
   }
-  if (name.starts_with("CHandle<") || name.starts_with("CEntityHandle")) {
-    // Project Handle is the 8-byte SDK value type; the dump wire size (4)
-    // stays in FieldIR::wire_size so readers can widen explicitly.
-    return MakeType(TypeKind::Handle, "Handle", 8);
-  }
   if (name.ends_with('*')) {
+    // Any pointer spelling becomes uintptr_t, mirroring the reference
+    // pipeline: dezlock already canonicalizes raw dump spellings to void*
+    // in the mirror headers Python reads (FIELD_PTR(m_x, void*)), so the
+    // raw spelling must not leak extra/missing rows.
     return MakeType(TypeKind::Pointer, "uintptr_t", 8);
   }
   if (name.starts_with("bitfield:")) {
@@ -396,6 +420,9 @@ ClassifyType(const std::string &type_name,
   std::string_view base;
   if (ParseFixedArray(name, base, count)) {
     CanonicalType element = ClassifyType(std::string(base), enum_sizes);
+    if (element.kind == TypeKind::Unknown && IsStringCarrierBase(base)) {
+      element = MakeType(TypeKind::Pointer, "uintptr_t", 8);
+    }
     CanonicalType type = MakeType(TypeKind::Array, {}, -1);
     if (element.size > 0) {
       type.size = element.size * count;
@@ -406,6 +433,11 @@ ClassifyType(const std::string &type_name,
     type.elements.push_back(std::move(element));
     type.count = count;
     return type;
+  }
+  if (name.starts_with("CHandle<") || name.starts_with("CEntityHandle")) {
+    // Project Handle is the 8-byte SDK value type; plain handles (no array
+    // brackets) stay scalar here. Array forms are classified above.
+    return MakeType(TypeKind::Handle, "Handle", 8);
   }
   if (name.find('<') != std::string_view::npos) {
     // CUtlVector<...>, CNetworkUtlVectorBase<...>, CUtlOrderedMap<...>, ...

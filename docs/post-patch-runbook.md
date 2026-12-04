@@ -71,9 +71,9 @@ all in one directory:
 | 5. Parity (live vs offline) | codegen-on-live output vs committed headers | **process step**, §2.5 | diff review |
 | 6. Live re-dump | injector + worker still map/collect | `patch_preflight.py` dump-probe (`fenv-schema dump --dry-run` when built, else source-mode PE + live-IR check) | PE invalid / artifact unreadable |
 
-`schema-check` reports **SKIP** when `source2-dump/schema-dump/` is absent — that
-is the underlying checker's documented warn+skip, not a pass. A SKIP is never
-printed as GREEN.
+`schema-check` reports **RED** when `source2-dump/schema-dump/` is absent or
+unreadable — without live evidence schema drift cannot be ruled out (fail-closed).
+A SKIP is never printed as GREEN; any SKIP makes the preflight exit 2.
 
 ---
 
@@ -398,8 +398,9 @@ netprops contract still describes this binary at the interface level.
 - **Future builds are untestable by definition.** Every gate proves the *current*
   binaries. A green run says nothing about the next patch; that is why the pin
   gate exists.
-- `schema-check` SKIPs on a machine without `source2-dump/schema-dump/` (the
-  worktree used for this run had none); it is not evidence of schema stability.
+- `schema-check` FAILs (exit 1) on a machine without a readable
+  `source2-dump/schema-dump/_all-modules.json`; missing evidence is not evidence
+  of schema stability.
 - Layer 2 (vtable slots / interface versions) has no preflight gate; it is only
   observable by running the injector and reading the worker log.
 - `class name at CEntityClass+0x08` is contract+runtime evidence (E4), not
@@ -410,3 +411,30 @@ netprops contract still describes this binary at the interface level.
   memory. On a loaded workstation the checker can die with `MemoryError`; the
   preflight reports that as RED "resource error, not signature drift" instead of
   a false drift verdict.
+- fenv-ir worker coverage gaps are restored from git HEAD by
+  `tools/render_internal_sdk.py` (`carried.json` manifest: 876 class headers +
+  76 enums in engine2/materialsystem2/panorama/rendersystemdx11/resourcesystem/
+  scenesystem/schemasystem/soundsystem/vphysics2, plus reclaimed-entry
+  reporting). The carry-over is byte-identical quiet only while the live dump
+  keeps missing the same names; a newly-appearing live row reclaims its slot
+  automatically. If the worker ever emits one of those names under a different
+  spelling, the mirror will carry a stale duplicate — the C++ schema-enums
+  parity gate (missing/extra row names) is the tripwire.
+- Netprops (`_netprops.hpp`, 7045 rows) come from live fenv-ir field/class
+  metadata only (MKV3/MNetwork/MProperty flags); the legacy dezlock count
+  (12129) additionally covered rtti/statics metadata the live worker does not
+  emit. Treat the live table as authoritative-but-partial, never as complete.
+- Legacy `source2-dump/schema-dump/dota2/_all-modules.json` (dezlock, 6993)
+  is stale and only a fallback: `tools/schema_manifest.py` and
+  `tools/import_schema.py --only netprops` prefer live `fenv-ir.json` whenever
+  present. Do not refresh the legacy file with dezlock-dump.exe on new patches
+  (it crashes); delete-or-replace it only via the fenv pipeline.
+- Incoming minimap pings have NO read side (`Events_CopyPings` does not
+  exist). Wire schema is known (`CDOTAUserMsg_LocationPing` /
+  `CDOTAMsg_LocationPing`, msg ids 477/481), but no live receive dispatcher
+  or readable ping-state field is verified: `Net_InterceptPacket` only
+  registers callbacks (no live producer), and the
+  `CGameMessageDelegateHook<...>::Dispatch` + installer (`sub_181BF7880`)
+  ABI, object ownership, threading and lifetime are unverified
+  (see `docs/ida_contracts/orders_projectiles_plan.md`). Do not add the ABI
+  row until the hook contract is proven by decompilation.

@@ -1,0 +1,20 @@
+# Vendored SafetyHook revisions
+#
+# Everything below is copied source, not a submodule: `git submodule status`
+# is deliberately untouched by this directory.
+#
+# Layout mirrors the upstream repository (include/safetyhook/...,
+# src/*.cpp), minus tests, examples, docs and build-system helpers, which
+# this repository replaces with Buck targets and its own smoke tests.
+#
+# --- SafetyHook -------------------------------------------------------------
+# repository : https://github.com/cursey/safetyhook
+# commit     : v0.7.0 (tag)
+# date       : 2026-06-15
+# license    : MIT (see LICENSE)
+# role       : function-entry (inline) and mid-function hooks (host-only)
+# note       : upstream publishes version tags; pinned to v0.7.0 at
+#              vendoring time (2026-12-04).
+# zydis      : NOT vendored here; SafetyHook v0.7.0 wants Zydis v4.1.0 API
+#              and builds against the vendored 4.1.1 in
+#              //third_party/PolyHook_2_0 (decoder API unchanged in 4.1.x).

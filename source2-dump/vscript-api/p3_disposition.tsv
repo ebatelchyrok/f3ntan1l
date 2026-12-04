@@ -1,0 +1,144 @@
+name	disposition	target
+AttackReady	facade	dota/entities.hpp::CNPC::AttackReady (entities.hpp:2062; CanAttack + TimeUntilNextAttack)
+BoundingRadius2D	facade	dota/entities.hpp::CNPC::BoundingRadius2D (entities.hpp:1974; Distance)
+CanEntityBeSeenByMyTeam	mapped	dota/query.hpp::World::IsPointVisible(entity.GetAbsOrigin())
+CanSellItems	facade	dota/entities.hpp::CNPC::CanSellItems (entities.hpp:1977)
+FindAbilityByName	mapped	dota/entities.hpp::CNPC::GetAbility / GetAbilityById
+FindAllModifiers	mapped	dota/entities.hpp::CNPC::ModifiersStream / ModifiersInto
+FindAllModifiersByName	mapped	dota/entities.hpp::CNPC::ModifiersStream + CModifier::NameHash/Is
+FindItemInInventory	mapped	dota/entities.hpp::CNPC::GetItem / GetItemById
+FindModifierByName	mapped	dota/entities.hpp::CNPC::GetModifier / GetModifierById
+FindModifierByNameAndCaster	mapped	dota/entities.hpp::CNPC::ModifiersStream + CModifier::GetCaster/NameHash
+GetAbilityCount	mapped	dota/entities.hpp::CNPC::AbilitiesStream().Size() / AbilitiesInto
+GetAcquisitionRange	held	no acquisition-range schema field or NPC_* ABI row
+GetAdditionalBattleMusicWeight	facade	dota/entities.hpp::CNPC::GetAdditionalBattleMusicWeight (entities.hpp:1980)
+GetAggroTarget	facade	dota/entities.hpp::CNPC::GetAggroTarget (entities.hpp:1983; m_hAggroTarget)
+GetAttackAnimationPoint	mapped	dota/entities.hpp::CNPC::AttackPoint
+GetAttackCapability	mapped	dota/entities.hpp::CNPC::AttackCapability
+GetAttackDamage	mapped	dota/entities.hpp::CNPC::AttackDamageMin/Max range; caller-owned RNG selects the value
+GetAttackRangeBuffer	facade	dota/entities.hpp::CNPC::GetAttackRangeBuffer (entities.hpp:1996; Distance)
+GetAttackSpeed	mapped	dota/entities.hpp::CNPC::AttackSpeed
+GetAttacksPerSecond	facade	dota/entities.hpp::CNPC::GetAttacksPerSecond (entities.hpp:2003; reciprocal SecondsPerAttack)
+GetAverageTrueAttackDamage	mapped	dota/entities.hpp::CNPC::EstimatedAttackDamageTo(target, false)
+GetBaseAttackRange	facade	dota/entities.hpp::CNPC::GetBaseAttackRange (entities.hpp:2000; m_flBaseAttackRange)
+GetBaseAttackTime	mapped	dota/entities.hpp::CNPC::BaseAttackTime
+GetBaseDamageMax	mapped	dota/entities.hpp::CNPC::BaseAttackDamageMax
+GetBaseDamageMin	mapped	dota/entities.hpp::CNPC::BaseAttackDamageMin
+GetBaseDayTimeVisionRange	facade	dota/entities.hpp::CNPC::GetBaseDayTimeVisionRange (entities.hpp:2014)
+GetBaseHealthRegen	facade	dota/entities.hpp::CNPC::GetBaseHealthRegen (entities.hpp:2022)
+GetBaseMagicalResistanceValue	facade	dota/entities.hpp::CNPC::GetBaseMagicalResistanceValue (entities.hpp:2025)
+GetBaseMaxHealth	facade	dota/entities.hpp::CNPC::GetBaseMaxHealth (entities.hpp:2028; Health)
+GetBaseMoveSpeed	held	m_flMoveSpeed is current speed; no distinct base-speed field/ABI
+GetBaseNightTimeVisionRange	facade	dota/entities.hpp::CNPC::GetBaseNightTimeVisionRange (entities.hpp:2018)
+GetBonusManaRegen	facade	dota/entities.hpp::CNPC::GetBonusManaRegen (entities.hpp:2032)
+GetCastRangeBonus	mapped	dota/entities.hpp::CNPC::CastRangeBonus
+GetCollisionPadding	facade	dota/entities.hpp::CNPC::GetCollisionPadding (entities.hpp:2035)
+GetCooldownReduction	held	m_iCooldownReduction and m_iCooldownReductionPct exist, but VM combination semantics are unverified
+GetCreationTime	facade	dota/entities.hpp::CNPC::GetCreationTime (entities.hpp:2042; Duration)
+GetCurrentActiveAbility	facade	dota/entities.hpp::CNPC::GetCurrentActiveAbility (entities.hpp:1992; m_hActiveAbility)
+GetCurrentVisionRange	mapped	dota/query.hpp::World::VisionRangeOf
+GetCursorCastTarget	facade	dota/entities.hpp::CNPC::GetCursorCastTarget (entities.hpp:1986; m_hCursorTarget)
+GetDayTimeVisionRange	held	no modified-day vision field/ABI; World::VisionRangeOf selects current day/night
+GetDeathXP	mapped	dota/entities.hpp::CNPC::XPBounty
+GetDisplayAttackSpeed	facade	dota/entities.hpp::CNPC::GetDisplayAttackSpeed (entities.hpp:2007)
+GetEvasion	held	modifier-property pieces exist, but total/unit semantics are unverified
+GetForceAttackTarget	facade	dota/entities.hpp::CNPC::GetForceAttackTarget (entities.hpp:1989; m_hForceAttackTarget)
+GetGoldBounty	mapped	dota/entities.hpp::CNPC::GoldBountyAvg
+GetHasteFactor	held	no haste-factor schema field or NPC_* ABI row
+GetHealthDeficit	mapped	dota/entities.hpp::CEntity::MissingHealth
+GetHealthPercent	mapped	dota/entities.hpp::CEntity::HealthPct
+GetHullRadius	mapped	dota/entities.hpp::CNPC::HullRadius
+GetIdealSpeed	held	no ideal-speed field/ABI; current GetMoveSpeed is not equivalent
+GetIdealSpeedNoSlows	held	no no-slow ideal-speed field/ABI
+GetIncreasedAttackSpeed	facade	dota/entities.hpp::CNPC::GetIncreasedAttackSpeed (entities.hpp:2010)
+GetInitialGoalEntity	facade	dota/entities.hpp::CNPC::GetInitialGoalEntity (entities.hpp:2082; m_hGoalEntity)
+GetInitialGoalPosition	facade	dota/entities.hpp::CNPC::GetInitialGoalPosition (entities.hpp:2085)
+GetLastAttackTime	facade	dota/entities.hpp::CNPC::GetLastAttackTime (entities.hpp:2045; Duration)
+GetLastDamageTime	facade	dota/entities.hpp::CNPC::GetLastDamageTime (entities.hpp:2048; Duration)
+GetLastIdleChangeTime	facade	dota/entities.hpp::CNPC::GetLastIdleChangeTime (entities.hpp:2051; Duration)
+GetMagicalArmorValue	mapped	dota/entities.hpp::CNPC::GetMagicalResistance
+GetMainControllingPlayer	facade	dota/entities.hpp::CNPC::GetMainControllingPlayer (entities.hpp:2088)
+GetManaPercent	mapped	dota/entities.hpp::CNPC::ManaPct
+GetMaximumGoldBounty	mapped	dota/entities.hpp::CNPC::GoldBountyMax
+GetMinimumGoldBounty	mapped	dota/entities.hpp::CNPC::GoldBountyMin
+GetModelRadius	held	no model-radius field/ABI; HullRadius is a different quantity
+GetModifierCount	mapped	dota/entities.hpp::CNPC::ModifiersStream().Size() / ModifiersInto
+GetModifierNameByIndex	mapped	dota/entities.hpp::CNPC::ModifiersStream()[index].GetName()
+GetModifierStackCount	mapped	dota/entities.hpp::CNPC::GetModifier(name).GetStackCount()
+GetMoveSpeedModifier	held	no verified two-argument move-speed modifier contract/ABI
+GetMustReachEachGoalEntity	facade	dota/entities.hpp::CNPC::GetMustReachEachGoalEntity (entities.hpp:2094)
+GetNeverMoveToClearSpace	facade	dota/entities.hpp::CNPC::GetNeverMoveToClearSpace (entities.hpp:2097)
+GetNightTimeVisionRange	held	no modified-night vision field/ABI; World::VisionRangeOf selects current day/night
+GetOpposingTeamNumber	facade	dota/entities.hpp::CNPC::GetOpposingTeamNumber (entities.hpp:2066)
+GetPaddedCollisionRadius	facade	dota/entities.hpp::CNPC::GetPaddedCollisionRadius (entities.hpp:2038; hull + padding)
+GetPhysicalArmorBaseValue	held	no distinct base-armor field; GetPhysicalArmor is total armor
+GetPhysicalArmorValue	mapped	dota/entities.hpp::CNPC::GetPhysicalArmor
+GetPlayerOwner	mapped	dota/entities.hpp::CEntity::GetOwner
+GetPlayerOwnerID	facade	dota/entities.hpp::CNPC::GetPlayerOwnerID (entities.hpp:2091)
+GetProjectileSpeed	mapped	dota/entities.hpp::CNPC::ProjectileSpeed
+GetRangeToUnit	mapped	dota/entities.hpp::CEntity::DistanceTo
+GetRangedProjectileName	held	no ranged-projectile-name field/ABI
+GetSecondsPerAttack	mapped	dota/entities.hpp::CNPC::SecondsPerAttack
+GetSpellAmplification	mapped	dota/entities.hpp::CNPC::SpellAmplification (fractional spell-amp capability)
+GetTotalPurchasedUpgradeGoldCost	held	no purchased-upgrade-gold schema field or ABI row
+GetUnitLabel	held	m_szUnitLabel is an undecoded symbol/pointer; no string ABI
+HasAbility	mapped	dota/entities.hpp::CNPC::GetAbility(name) / GetAbilityById truthiness
+HasAnyActiveAbilities	held	active-ability selection semantics are not verified
+HasAttackCapability	facade	dota/entities.hpp::CNPC::HasAttackCapability (entities.hpp:2104)
+HasFlyMovementCapability	facade	dota/entities.hpp::CNPC::HasFlyMovementCapability (entities.hpp:2107)
+HasFlyingVision	held	no flying-vision field/ABI
+HasGroundMovementCapability	facade	dota/entities.hpp::CNPC::HasGroundMovementCapability (entities.hpp:2112)
+HasInventory	facade	dota/entities.hpp::CNPC::HasInventory (entities.hpp:2100)
+HasItemInInventory	mapped	dota/entities.hpp::CNPC::GetItem(name) / HasItemById
+HasMovementCapability	facade	dota/entities.hpp::CNPC::HasMovementCapability (entities.hpp:2117)
+IsAttacking	held	no authoritative attacking boolean; target/time fields are insufficient
+IsAttackingEntity	held	no handle-argument attacking predicate/ABI
+IsBlind	facade	dota/entities.hpp::CNPC::IsBlind (entities.hpp:2121; modifier state 32)
+IsBlockDisabled	facade	dota/entities.hpp::CNPC::IsBlockDisabled (entities.hpp:2122; modifier state 12)
+IsCommandRestricted	facade	dota/entities.hpp::CNPC::IsCommandRestricted (entities.hpp:2125; modifier state 20)
+IsConsideredHero	mapped	dota/entities.hpp::CNPC::UnitTypeFlags + Enum::UnitTypeFlags::ConsideredHero
+IsControllableByAnyPlayer	held	controlling-player field exists, but non-bot player filtering is not available in entities.hpp
+IsCreature	facade	dota/entities.hpp::CNPC::IsCreature (entities.hpp:2175; UnitClassId::Creature)
+IsDeniable	mapped	dota/entities.hpp::CNPC::IsDenyable (existing denyability heuristic)
+IsDominated	facade	dota/entities.hpp::CNPC::IsDominated (entities.hpp:2128; modifier state 31)
+IsEvadeDisabled	facade	dota/entities.hpp::CNPC::IsEvadeDisabled (entities.hpp:2131; modifier state 13)
+IsFrozen	facade	dota/entities.hpp::CNPC::IsFrozen (entities.hpp:2134; modifier state 19)
+IsIdle	held	m_bIsIdle is server-only; no client host reader
+IsLowAttackPriority	facade	dota/entities.hpp::CNPC::IsLowAttackPriority (entities.hpp:2135; modifier state 22)
+IsMovementImpaired	held	no exact composite/field contract; rooted/stunned/hexed are only partial inputs
+IsMoving	mapped	dota/entities.hpp::CNPC::IsRunning
+IsNeutralUnitType	mapped	dota/entities.hpp::CNPC::IsNeutralCreep
+IsNightmared	facade	dota/entities.hpp::CNPC::IsNightmared (entities.hpp:2138; modifier state 11)
+IsOpposingTeam	facade	dota/entities.hpp::CNPC::IsOpposingTeam (entities.hpp:2074)
+IsOutOfGame	facade	dota/entities.hpp::CNPC::IsOutOfGame (entities.hpp:2141; modifier state 33)
+IsOwnedByAnyPlayer	held	owner ID exists, but non-bot player filtering is not available in entities.hpp
+IsPhantom	facade	dota/entities.hpp::CNPC::IsPhantom (entities.hpp:2163; m_bIsPhantom)
+IsPhantomBlocker	held	m_bIsPhantomBlocker is server-only; no client host reader
+IsPhased	held	no authoritative phased boolean; no-unit-collision is not equivalent
+IsPositionInRange	mapped	dota/entities.hpp::CEntity::IsInRange
+IsRangedAttacker	mapped	dota/entities.hpp::CNPC::IsRanged
+IsRealHero	facade	dota/entities.hpp::CNPC::IsRealHero (entities.hpp:2166; m_bIsRealHero)
+IsShrine	held	no shrine predicate field/ABI; world collection query is not per-unit equivalent
+IsSpeciallyDeniable	facade	dota/entities.hpp::CNPC::IsSpeciallyDeniable (entities.hpp:2144; modifier state 18)
+IsTempestDouble	held	no exact is-tempest-double field/predicate; clonable and generic clone are different
+IsUnableToMiss	facade	dota/entities.hpp::CNPC::IsUnableToMiss (entities.hpp:2147; modifier state 17)
+IsUnselectable	facade	dota/entities.hpp::CNPC::IsUnselectable (entities.hpp:2150; modifier state 14)
+IsUntargetable	facade	dota/entities.hpp::CNPC::IsUntargetable (entities.hpp:2153; modifier states 37-40)
+MakeIllusion	server	state-changing illusion creation; misbucketed READ
+MakePhantomBlocker	server	state-changing phantom-blocker creation; misbucketed READ
+MakeVisibleDueToAttack	server	visibility state mutation; misbucketed READ
+MakeVisibleToTeam	server	visibility state mutation; misbucketed READ
+NoHealthBar	held	no unit-level no-health-bar field/ABI; mutation buff is not general equivalent
+NoTeamMoveTo	held	no schema field or ABI row
+NoTeamSelect	held	no schema field or ABI row
+NoUnitCollision	held	no direct unit flag/ABI; modifier state is not a complete equivalent
+NotOnMinimap	mapped	dota/entities.hpp::CNPC::HasBuff<Modifier_NotOnMinimap>
+NotOnMinimapForEnemies	held	no exact enemy-only minimap flag/ABI
+PassivesDisabled	facade	dota/entities.hpp::CNPC::PassivesDisabled (entities.hpp:2159; modifier state 30)
+ProvidesVision	facade	dota/entities.hpp::CNPC::ProvidesVision (entities.hpp:2172; m_bPrevProvidesVision)
+Script_GetAttackRange	mapped	dota/entities.hpp::CNPC::GetAttackRange / AttackRange
+ShouldIdleAcquire	held	no schema field or ABI row
+TimeUntilNextAttack	facade	dota/entities.hpp::CNPC::TimeUntilNextAttack (entities.hpp:2054; Duration)
+TriggerModifierDodge	server	server-side trigger/probe with state effects; misbucketed READ
+TriggerSpellAbsorb	server	server-side absorb trigger/probe with ability handle; misbucketed READ
+UnitCanRespawn	facade	dota/entities.hpp::CNPC::UnitCanRespawn (entities.hpp:2169; m_bCanRespawn)

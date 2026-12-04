@@ -80,7 +80,7 @@ class GoldenManifestTest(unittest.TestCase):
         self.assertEqual(first, second)
 
     def test_schema_dump_id_matches_pinned_algorithm(self) -> None:
-        import schema_manifest
+        from lib import schema_manifest
 
         data = json.loads(
             (GOLDEN / "dump" / "_all-modules.json").read_text(encoding="utf-8")
@@ -89,7 +89,7 @@ class GoldenManifestTest(unittest.TestCase):
         self.assertEqual(_load_golden().meta.schema_dump_id, expected)
 
     def test_fnv_matches_project_hash(self) -> None:
-        import schema_manifest
+        from lib import schema_manifest
 
         for text in ("client.dll", "C_Foo", "", "dota_player_begin_cast"):
             self.assertEqual(fnv1a_32(text), schema_manifest.fnv1a_32(text))
@@ -252,7 +252,7 @@ class FallbackTest(unittest.TestCase):
             self.assertTrue(render_manifest(manifest).startswith("{"))
 
     def test_header_parser_matches_project_tool(self) -> None:
-        import check_schema_manifest
+        from check import check_schema_manifest
 
         path = FALLBACK / "third_party" / "internal-sdk" / "_schema_manifest.hpp"
         ours = parse_schema_manifest_header(path)

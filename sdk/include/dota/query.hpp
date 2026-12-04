@@ -828,6 +828,38 @@ inline void ExecuteCommand(std::string_view cmd) noexcept {
 
 } // namespace Engine
 
+namespace ConCommand {
+
+// Typed console-command invocation: the command name comes from the
+// generated registry (never a script-side literal). Extra arguments are
+// appended verbatim, exactly as the engine console would tokenize them.
+inline void Run(Enum::ConCommandId id) noexcept {
+  Engine::ExecuteCommand(ConCommandName(id));
+}
+
+inline void Run(Enum::ConCommandId id, std::string_view args) noexcept {
+  if (args.empty()) {
+    Run(id);
+    return;
+  }
+  char buf[256]{};
+  const std::string_view name = ConCommandName(id);
+  size_t n = name.size();
+  if (n >= sizeof(buf) - 1)
+    return;
+  for (size_t i = 0; i < n; ++i)
+    buf[i] = name[i];
+  buf[n++] = ' ';
+  const size_t room = sizeof(buf) - 1 - n;
+  const size_t m = args.size() < room ? args.size() : room;
+  for (size_t i = 0; i < m; ++i)
+    buf[n + i] = args[i];
+  buf[n + m] = '\0';
+  Engine::ExecuteCommand(std::string_view(buf, n + m));
+}
+
+} // namespace ConCommand
+
 namespace GameRules {
 
 inline float GetGameTime() noexcept {

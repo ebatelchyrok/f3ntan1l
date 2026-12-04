@@ -1,5 +1,6 @@
 # Fentanyl SDK — документация
 
+- [Лёгкий старт за 10 минут (без реверса)](dx_quickstart.md) — только `dota::dx`, копипаста + таблицы «хочу → код».
 - [Руководство автора плагинов](plugin-authoring.md) — модель мира, lifecycle, API, COFF, hot reload, UI, async, встроенные модули хоста.
 - [Кулинарная книга](cookbook.md) — готовые рецепты: ластхит, комбо, эвейд, руны, варды, покупки, UI, события.
 - [Базовые игровые объекты](core-objects.md) — `CGameRules`, `CPlayerResource`, `CPlayerController`, `CInventory` и data-driven `dota::fields` script-surface.
@@ -21,6 +22,8 @@
   `#include` (полная поверхность для того, кому нужны все герои);
 - `dota/generated/abilities/<group>.gen.hpp` — способности по hero-папке
   (крупные группы шардируются по бюджету строк), `abilities.gen.hpp` — umbrella;
+- `dota/generated/items/items__N.gen.hpp` — предметы шардами по бюджету строк,
+  `items.gen.hpp` — umbrella; тот же приём, что и для способностей;
 - `dota/generated/schema_enums_<module>.gen.hpp` — по модулю движка.
 
 Раскладку проверяет `just header-structure` (входит в `just verify`):

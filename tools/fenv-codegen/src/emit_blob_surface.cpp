@@ -72,12 +72,22 @@ bool ParseCommittedBlobSurface(const std::string &text,
       continue;
     }
     // The size comment is the `// <N>B ...` line directly above the decl.
+    // line: find the decl line start first, then take the whole line above it.
     std::int32_t size = -1;
-    const std::size_t line_begin =
+    const std::size_t decl_nl =
         text.rfind('\n', decl == 0 ? 0 : decl - 1);
+    const std::size_t decl_start =
+        decl_nl == std::string::npos ? 0 : decl_nl + 1;
+    std::size_t comment_begin = 0;
+    std::size_t comment_end =
+        decl_start == 0 ? std::string::npos : decl_start - 1;
+    if (comment_end != std::string::npos && comment_end > 0) {
+        const std::size_t prev_nl = text.rfind('\n', comment_end - 1);
+        comment_begin = prev_nl == std::string::npos ? 0 : prev_nl + 1;
+    }
     const std::string_view prev = std::string_view(text).substr(
-        line_begin == std::string::npos ? 0 : line_begin + 1,
-        decl - (line_begin == std::string::npos ? 0 : line_begin + 1));
+        comment_begin,
+        (comment_end == std::string::npos ? decl : comment_end) - comment_begin);
     const std::size_t comment = prev.find("//");
     if (comment != std::string_view::npos) {
       std::size_t digits = comment + 2;

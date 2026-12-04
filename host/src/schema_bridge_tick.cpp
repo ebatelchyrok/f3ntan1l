@@ -40,6 +40,7 @@
 #include "internal-sdk/client/structs/PlayerResourcePlayerTeamData_t.hpp"
 #include "internal-sdk/schema_runtime.hpp"
 
+#include "schema_bridge_internal.hpp"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -61,9 +62,9 @@
 #include <unordered_set>
 #include <vector>
 #include <winhttp.h>
-#include "schema_bridge_internal.hpp"
 
-// Split from schema_bridge.cpp (feat/host-split): byte-verbatim move, zero behavior change. // -> schema_bridge_tick.cpp
+// Split from schema_bridge.cpp (feat/host-split): byte-verbatim move, zero
+// behavior change. // -> schema_bridge_tick.cpp
 namespace host {
 // ==================== SchemaBridge ====================
 
@@ -107,6 +108,7 @@ void SchemaBridge::Shutdown() {
     g_Runtime.projectile_track = {};
     g_Runtime.economies.clear();
     g_Runtime.player_identity.clear();
+    g_Runtime.player_resource_stats.clear();
     g_Runtime.team_stats.clear();
     g_Runtime.team_handles.fill({});
     g_Runtime.data_non_spectator_handle = {};
@@ -257,6 +259,7 @@ void SchemaBridge::BeginTick(uint32_t tick_count, float frame_dt) {
       g_Runtime.wards.clear();
       g_Runtime.economies.clear();
       g_Runtime.player_identity.clear();
+      g_Runtime.player_resource_stats.clear();
       g_Runtime.team_stats.clear();
       g_Runtime.team_handles.fill({});
       g_Runtime.data_non_spectator_handle = {};

@@ -21,7 +21,9 @@
 //     kGameEventKeyNames are sorted by identifier/name;
 //   * every event in the table gets a payload View (identity + Entity even when
 //     the event carries no keys), plus ViewFor/ViewOf coverage for every
-//     GameEventId member.
+//     GameEventId member;
+//   * every event also gets a fire Params struct + Fire() builder (typed,
+//     optional per-key fields packed in table key order into the Ex ring).
 //
 // Everything is rendered from in-memory tables with an explicit sort, so two
 // runs over the same IR produce identical bytes. Artifacts are written under
@@ -40,12 +42,13 @@
 namespace fentanyl::codegen {
 
 enum class EventFamily : std::uint8_t {
-  Events = 0,   // game_events.gen.hpp
-  Payloads = 1, // game_event_payloads.gen.hpp
+  Events = 0,      // game_events.gen.hpp
+  Payloads = 1,    // game_event_payloads.gen.hpp
+  FireBuilders = 2, // game_event_fire.gen.hpp (typed Fire builders)
 };
 
 const char *ToString(EventFamily family) noexcept;
-// `events` / `event-payloads`.
+// `events` / `event-payloads` / `event-fire`.
 const char *EventFamilyFlag(EventFamily family) noexcept;
 const char *EventArtifactName(EventFamily family) noexcept;
 bool ParseEventFamily(std::string_view name, EventFamily &out) noexcept;

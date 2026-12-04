@@ -15,6 +15,14 @@
 //   events::CopyRecent(span);              // newest Ex events, caller buffer
 //   events::FindRecent(id, &out);          // newest Ex event with id
 //   events::ForEachRecent([&](GameEventView v) { ... });
+//   events::MakeInt(key, v);              // one payload slot (typed)
+//   events::Fire(id, entity, slots);       // post to the host queue
+// Typed per-event builders live in dota/generated/game_event_fire.gen.hpp:
+//   fire::DotaPlayerKill::Fire({.VictimUserid = fn::Option<int64_t>{7}});
+//   events::Listen(cursor, visitor);       // NEW events since cursor (advances
+//                                         // it); per-subscriber cursor, no
+//                                         // dupes, no TLS/statics
+//   events::Listen(id, cursor, visitor);   // Listen filtered by event id
 //
 // Compile-time checked access for a known event/key pair:
 //
@@ -200,6 +208,115 @@ inline void ForEachRecent(const fn::Fn<void(GameEventView)> &visitor) noexcept {
   const size_t n = CopyRecent(std::span<GameEventExAbi>(buf));
   for (size_t i = 0; i < n; ++i)
     visitor(GameEventView(&buf[i]));
+}
+
+// ---- Fire path (host Events_PostGameEx) ----
+//
+// Value constructors encode one GameEventValueAbi slot. String carries the
+// FNV-1a Hash32 in `i` (never a pointer); Bool/Byte/Short/Long/Player go in
+// `i`; Float goes in `f`; UInt64 is transported as int64. Key codes come
+// from the generated GameEventKey enum (hashes, same as the read path).
+inline GameEventValueAbi MakeValue(GameEventKey key, int64_t v,
+                                   GameEventKeyType type) noexcept {
+  GameEventValueAbi slot{};
+  slot.key_hash = static_cast<uint32_t>(key);
+  slot.type = static_cast<uint8_t>(type);
+  slot.i = v;
+  return slot;
+}
+
+inline GameEventValueAbi MakeInt(GameEventKey key, int32_t v) noexcept {
+  return MakeValue(key, v, GameEventKeyType::Long);
+}
+
+inline GameEventValueAbi MakeBool(GameEventKey key, bool v) noexcept {
+  return MakeValue(key, v ? 1 : 0, GameEventKeyType::Bool);
+}
+
+inline GameEventValueAbi MakeFloat(GameEventKey key, float v) noexcept {
+  GameEventValueAbi slot{};
+  slot.key_hash = static_cast<uint32_t>(key);
+  slot.type = static_cast<uint8_t>(GameEventKeyType::Float);
+  slot.f = v;
+  return slot;
+}
+
+inline GameEventValueAbi MakeStringHash(GameEventKey key, Hash32 v) noexcept {
+  return MakeValue(key, static_cast<int64_t>(v), GameEventKeyType::String);
+}
+
+inline GameEventValueAbi MakePlayer(GameEventKey key, int32_t player_id) noexcept {
+  return MakeValue(key, player_id, GameEventKeyType::Player);
+}
+
+inline GameEventValueAbi MakeUInt64(GameEventKey key, uint64_t v) noexcept {
+  return MakeValue(key, static_cast<int64_t>(v), GameEventKeyType::UInt64);
+}
+
+// Posts one event to the host queue. Returns false when the bridge is
+// absent or the payload exceeds kMaxGameEventValues; never touches TLS.
+inline bool Fire(GameEventId id, CEntity entity,
+                 std::span<const GameEventValueAbi> values) noexcept {
+  if (!detail::g_Api || !detail::g_Api->Events_PostGameEx)
+    return false;
+  if (values.size() > kMaxGameEventValues)
+    return false;
+  GameEventExAbi ev{};
+  ev.name = static_cast<Hash32>(id);
+  ev.entity = entity.Id();
+  ev.value_count = static_cast<uint8_t>(values.size());
+  for (size_t i = 0; i < values.size(); ++i)
+    ev.values[i] = values[i];
+  detail::g_Api->Events_PostGameEx(&ev);
+  return true;
+}
+
+// Convenience: fire a bare event with no entity or payload.
+inline bool Fire(GameEventId id) noexcept {
+  return Fire(id, CEntity{}, {});
+}
+
+// ---- Listen path (host Events_CopyGameExSince) ----
+//
+// Cursor subscriptions: the caller owns a uint64_t cursor (start 0); each
+// call delivers only events pushed after the cursor, oldest-first, and
+// advances it. Two listeners need two cursors: per-subscriber state, so one
+// subscriber never starves another (unlike a destructive drain). Never
+// repeats an event; events evicted from the host ring before the call are
+// skipped (the cursor jumps forward). No TLS, no statics, no allocation:
+// the traversal buffer is caller-owned (here: a stack snapshot).
+inline size_t ListenSince(std::span<GameEventExAbi> out,
+                          uint64_t &cursor) noexcept {
+  if (!detail::g_Api || !detail::g_Api->Events_CopyGameExSince || out.empty())
+    return 0;
+  return detail::g_Api->Events_CopyGameExSince(out.data(), out.size(),
+                                              &cursor);
+}
+
+// Visits events newer than cursor oldest-first through a caller-local
+// snapshot; advances cursor past everything delivered.
+inline void Listen(uint64_t &cursor,
+                   const fn::Fn<void(GameEventView)> &visitor) noexcept {
+  if (!visitor)
+    return;
+  GameEventExAbi buf[kGameEventExRingCap]{};
+  const size_t n = ListenSince(std::span<GameEventExAbi>(buf), cursor);
+  for (size_t i = 0; i < n; ++i)
+    visitor(GameEventView(&buf[i]));
+}
+
+// Listen filtered by event id. The cursor still advances past ALL buffered
+// events (including other ids), so a filtered listener never re-sees
+// skipped events on the next call.
+inline void Listen(GameEventId event, uint64_t &cursor,
+                   const fn::Fn<void(GameEventView)> &visitor) noexcept {
+  if (!visitor)
+    return;
+  const uint32_t want = static_cast<uint32_t>(event);
+  Listen(cursor, [&](GameEventView v) {
+    if (v.Id() == static_cast<GameEventId>(want))
+      visitor(v);
+  });
 }
 
 } // namespace dota::events

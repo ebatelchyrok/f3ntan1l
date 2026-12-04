@@ -199,6 +199,99 @@ bool Player_GetPlayerInfo(int32_t player_id, dota::PlayerInfoAbi *out_info) {
   return true;
 }
 
+bool Player_GetResourceStats(int32_t player_id,
+                             dota::PlayerResourceStatsAbi *out_stats) {
+  if (player_id < 0 || !out_stats)
+    return false;
+  {
+    std::lock_guard<std::mutex> mlock(host::g_Mock.mtx);
+    if (host::g_Mock.enabled) {
+      const auto it = host::g_Mock.player_resource_stats.find(player_id);
+      if (it == host::g_Mock.player_resource_stats.end())
+        return false;
+      *out_stats = it->second;
+      return true;
+    }
+  }
+  std::lock_guard<std::recursive_mutex> lock(host::g_Runtime.mtx);
+  const auto it = host::g_Runtime.player_resource_stats.find(player_id);
+  if (it == host::g_Runtime.player_resource_stats.end())
+    return false;
+  *out_stats = it->second;
+  return true;
+}
+
+bool Player_GetResourceSummary(dota::PlayerResourceSummaryAbi *out_summary) {
+  if (!out_summary)
+    return false;
+  *out_summary = {};
+  {
+    std::lock_guard<std::mutex> mlock(host::g_Mock.mtx);
+    if (host::g_Mock.enabled) {
+      std::unordered_map<int32_t, bool> joined{};
+      std::unordered_map<int32_t, dota::Enum::TeamNum> teams{};
+      for (const auto &[pid, info] : host::g_Mock.player_identities) {
+        joined[pid] = false;
+        teams[pid] = info.team;
+      }
+      for (const auto &[pid, econ] : host::g_Mock.economies) {
+        joined.try_emplace(pid, false);
+        teams[pid] = econ.team;
+      }
+      for (const auto &[pid, stats] : host::g_Mock.player_resource_stats) {
+        joined.try_emplace(pid, false);
+        joined[pid] =
+            dota::HasPlayerResourceStatValid(
+                stats.valid_mask, dota::PlayerResourceStatValid::Identity) &&
+            stats.fully_joined;
+      }
+      out_summary->valid = true;
+      out_summary->total_players = static_cast<int32_t>(joined.size());
+      out_summary->all_joined = !joined.empty();
+      for (const auto &[pid, is_joined] : joined) {
+        const auto team_it = teams.find(pid);
+        if (team_it != teams.end() &&
+            (team_it->second == dota::Enum::TeamNum::Radiant ||
+             team_it->second == dota::Enum::TeamNum::Dire))
+          ++out_summary->team_players;
+        out_summary->all_joined = out_summary->all_joined && is_joined;
+      }
+      return true;
+    }
+  }
+
+  std::lock_guard<std::recursive_mutex> lock(host::g_Runtime.mtx);
+  std::unordered_map<int32_t, bool> joined{};
+  std::unordered_map<int32_t, dota::Enum::TeamNum> teams{};
+  for (const auto &[pid, info] : host::g_Runtime.player_identity) {
+    joined[pid] = false;
+    teams[pid] = info.team;
+  }
+  for (const auto &econ : host::g_Runtime.economies) {
+    joined.try_emplace(econ.player_id, false);
+    teams[econ.player_id] = econ.team;
+  }
+  for (const auto &[pid, stats] : host::g_Runtime.player_resource_stats) {
+    joined.try_emplace(pid, false);
+    joined[pid] =
+        dota::HasPlayerResourceStatValid(
+            stats.valid_mask, dota::PlayerResourceStatValid::Identity) &&
+        stats.fully_joined;
+  }
+  out_summary->valid = host::g_Runtime.player_resource_ptr != nullptr;
+  out_summary->total_players = static_cast<int32_t>(joined.size());
+  out_summary->all_joined = !joined.empty();
+  for (const auto &[pid, is_joined] : joined) {
+    const auto team_it = teams.find(pid);
+    if (team_it != teams.end() &&
+        (team_it->second == dota::Enum::TeamNum::Radiant ||
+         team_it->second == dota::Enum::TeamNum::Dire))
+      ++out_summary->team_players;
+    out_summary->all_joined = out_summary->all_joined && is_joined;
+  }
+  return out_summary->valid;
+}
+
 bool Player_GetEconomyDiagnostics(dota::EconomyDiagnosticsAbi *out_diag) {
   if (!out_diag)
     return false;
@@ -412,8 +505,7 @@ size_t Projectiles_GetTracking(dota::TrackingProjectileAbi *out_buf,
   // M3 reconciliation point: expire stale/recycled handle_ids before serving.
   host::NoteProjectilesSeenLocked(host::g_Runtime.game_time);
   return CopyVecOutCappedSEH(host::g_Runtime.tracking_projectiles, out_buf,
-                             max_count,
-                             host::ProjectileTrackState::kStoreCap);
+                             max_count, host::ProjectileTrackState::kStoreCap);
 }
 
 size_t Projectiles_GetLinear(dota::LinearProjectileEventAbi *out_buf,
@@ -422,8 +514,7 @@ size_t Projectiles_GetLinear(dota::LinearProjectileEventAbi *out_buf,
   // M3 reconciliation point: expire stale/recycled handle_ids before serving.
   host::NoteProjectilesSeenLocked(host::g_Runtime.game_time);
   return CopyVecOutCappedSEH(host::g_Runtime.linear_projectiles, out_buf,
-                             max_count,
-                             host::ProjectileTrackState::kStoreCap);
+                             max_count, host::ProjectileTrackState::kStoreCap);
 }
 
 size_t Attacks_GetActive(dota::AttackEventAbi *out_buf, size_t max_count) {
@@ -633,11 +724,12 @@ void Camera_SetDistance(float dist) {
     host::g_Mock.cvar_floats[dota::Hash("dota_camera_distance")] = dist;
     return;
   }
-  // Live zoom write touches the engine controller (seh::WriteControllerCameraZoom
-  // performs a raw schema-field write on an UNVERIFIED field contract): the
-  // Elevated tier is required (same trust root as ConVar writes and Exec), and
-  // even an allowed call fails closed with loud accounting instead of writing.
-  // Callers must not hold g_Omni.mtx (NoteLiveDrop takes it internally).
+  // Live zoom write touches the engine controller
+  // (seh::WriteControllerCameraZoom performs a raw schema-field write on an
+  // UNVERIFIED field contract): the Elevated tier is required (same trust root
+  // as ConVar writes and Exec), and even an allowed call fails closed with loud
+  // accounting instead of writing. Callers must not hold g_Omni.mtx
+  // (NoteLiveDrop takes it internally).
   constexpr uint8_t kElevated =
       static_cast<uint8_t>(dota::Enum::PermissionTier::Elevated);
   if (Permission_GetTier() < kElevated) {
@@ -1062,8 +1154,8 @@ dota::RayCastResultAbi Trace_RayCastWorld(dota::Vec3 start, dota::Vec3 end,
   // Sentinel means "no terrain data" (see kTraceGroundHeightFailureZ):
   // skip the branch instead of inventing a ground hit at the stub default.
   float gz = Trace_GroundHeight({eff_end.x, eff_end.y});
-  if (!Trace_IsGroundHeightFailure(gz) && start.z > gz &&
-      eff_end.z <= gz && (start.z - eff_end.z) > 1e-3f) {
+  if (!Trace_IsGroundHeightFailure(gz) && start.z > gz && eff_end.z <= gz &&
+      (start.z - eff_end.z) > 1e-3f) {
     float tfrac =
         (std::clamp)((start.z - gz) / (start.z - eff_end.z), 0.0f, 1.0f);
     if (tfrac < best_t) {

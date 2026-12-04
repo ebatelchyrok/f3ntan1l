@@ -1,0 +1,391 @@
+//! SpecialKey value-type table: exact port of `write_special_kinds_header`
+//! + `infer_special_type` (pins, prev-header authority, naming heuristic).
+//!
+//! Only the `special_kinds.gen.hpp` bytes are ported. The discovery input
+//! is the same SpecialKey list as `--emit special-keys` (canonical table,
+//! wrapper TS, live VPK).
+
+use std::collections::{HashMap, HashSet};
+
+#[derive(Debug, serde::Deserialize)]
+pub struct TypePin {
+    pub key: String,
+    pub rtype: String,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DurationPair {
+    pub first: String,
+    pub second: String,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KindTables {
+    pub pins: Vec<TypePin>,
+    pub force_float: Vec<String>,
+    pub bool_prefixes: Vec<String>,
+    pub qualifiers: Vec<String>,
+    pub duration_nouns: Vec<String>,
+    pub duration_pairs: Vec<DurationPair>,
+    pub generic_excludes: Vec<String>,
+    pub distance_nouns: Vec<String>,
+}
+
+fn set_of(items: &[String]) -> HashSet<&str> {
+    items.iter().map(|s| s.as_str()).collect()
+}
+
+/// `re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", key)` then split on
+/// non-`[A-Za-z0-9]` runs, lowercased, empties dropped.
+fn tokenize(key: &str) -> Vec<String> {
+    let mut spaced = String::with_capacity(key.len() + 4);
+    let chars: Vec<char> = key.chars().collect();
+    for (i, &c) in chars.iter().enumerate() {
+        if i > 0 {
+            let p = chars[i - 1];
+            if (p.is_ascii_lowercase() || p.is_ascii_digit()) && c.is_ascii_uppercase() {
+                spaced.push('_');
+            }
+        }
+        spaced.push(c);
+    }
+    let lower = spaced.to_lowercase();
+    lower
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|f| !f.is_empty())
+        .map(|s| s.to_string())
+        .collect()
+}
+
+/// Mirror of `infer_special_type`: pins, prev table, naming heuristic.
+/// Returns the rtype string (`float`/`bool`/`Duration`/…).
+pub fn infer_special_type(
+    key: &str,
+    pins: &HashMap<&str, &str>,
+    prev: &HashMap<u32, String>,
+    t: &KindTables,
+) -> String {
+    if let Some(p) = pins.get(key) {
+        return p.to_string();
+    }
+    if let Some(p) = prev.get(&crate::fnv1a_32(key)) {
+        return p.clone();
+    }
+    let toks = tokenize(key);
+    if toks.is_empty() {
+        return "float".to_string();
+    }
+    let tset: HashSet<&str> = toks.iter().map(|s| s.as_str()).collect();
+    let force_float = set_of(&t.force_float);
+    let bool_prefixes = set_of(&t.bool_prefixes);
+    let qualifiers = set_of(&t.qualifiers);
+    let duration_nouns = set_of(&t.duration_nouns);
+    let generic_excludes = set_of(&t.generic_excludes);
+    let distance_nouns = set_of(&t.distance_nouns);
+    if tset.iter().any(|x| force_float.contains(x)) {
+        return "float".to_string();
+    }
+    if bool_prefixes.contains(toks[0].as_str()) {
+        return "bool".to_string();
+    }
+    let qual_tail: Vec<&str> = toks
+        .iter()
+        .map(|s| s.as_str())
+        .filter(|x| !qualifiers.contains(x))
+        .collect();
+    let qlast = qual_tail
+        .last()
+        .copied()
+        .unwrap_or(toks.last().unwrap().as_str());
+    let qpair: Vec<&str> = if qual_tail.len() >= 2 {
+        qual_tail[qual_tail.len() - 2..].to_vec()
+    } else {
+        Vec::new()
+    };
+    let in_pairs = t
+        .duration_pairs
+        .iter()
+        .any(|p| qpair.len() == 2 && p.first == qpair[0] && p.second == qpair[1]);
+    if duration_nouns.contains(qlast) || in_pairs {
+        if !tset.contains("regen") || qlast == "duration" {
+            return "Duration".to_string();
+        }
+    }
+    let no_duration = [
+        "damage", "dmg", "radius", "aoe", "range", "distance", "width", "length", "mana",
+        "manacost", "health", "hp", "heal", "regen",
+    ];
+    if tset.iter().any(|x| duration_nouns.contains(x))
+        && !tset.iter().any(|x| no_duration.contains(x))
+    {
+        return "Duration".to_string();
+    }
+    if tset.iter().any(|x| generic_excludes.contains(x)) {
+        return "float".to_string();
+    }
+    if distance_nouns.contains(qlast) || key.to_lowercase() == "area_of_effect" {
+        return "Distance".to_string();
+    }
+    let no_distance = [
+        "damage", "dmg", "duration", "cooldown", "delay", "time", "interval", "mana", "manacost",
+        "health", "hp", "heal", "regen",
+    ];
+    if tset.iter().any(|x| distance_nouns.contains(x))
+        && !tset.iter().any(|x| no_distance.contains(x))
+    {
+        return "Distance".to_string();
+    }
+    let no_damage_head = ["health", "hp", "heal", "mana", "manacost", "regen", "block"];
+    if (qlast == "damage" || qlast == "dmg" || key.to_lowercase().contains("damage_absorb"))
+        && !tset.iter().any(|x| no_damage_head.contains(x))
+    {
+        return "Damage".to_string();
+    }
+    let no_damage = [
+        "duration", "cooldown", "delay", "time", "interval", "radius", "aoe", "range", "distance",
+        "width", "length", "mana", "manacost", "health", "hp", "heal", "regen", "block",
+    ];
+    if (tset.contains("damage") || tset.contains("dmg"))
+        && !tset.iter().any(|x| no_damage.contains(x))
+    {
+        return "Damage".to_string();
+    }
+    let no_mana = [
+        "damage", "dmg", "duration", "cooldown", "delay", "time", "interval", "radius", "aoe",
+        "range", "distance", "width", "length", "health", "hp", "heal", "regen", "pool", "scepter",
+    ];
+    if (tset.contains("mana") || tset.contains("manacost"))
+        && !tset.iter().any(|x| no_mana.contains(x))
+    {
+        let mana_gain = [
+            "restore",
+            "gain",
+            "amount",
+            "cost",
+            "manacost",
+            "burned",
+            "burn",
+            "replenish",
+            "bonus",
+            "drain",
+        ];
+        if tset.iter().any(|x| mana_gain.contains(x)) {
+            return "Mana".to_string();
+        }
+    }
+    let no_health = [
+        "damage", "dmg", "duration", "cooldown", "delay", "time", "interval", "radius", "aoe",
+        "range", "distance", "width", "length", "mana", "manacost", "regen", "pool",
+    ];
+    if (tset.contains("health") || tset.contains("hp") || tset.contains("heal"))
+        && !tset.iter().any(|x| no_health.contains(x))
+    {
+        let health_gain = [
+            "restore",
+            "gain",
+            "amount",
+            "cost",
+            "sacrifice",
+            "lost",
+            "replenish",
+            "bonus",
+            "heal",
+            "additive",
+        ];
+        if tset.iter().any(|x| health_gain.contains(x)) {
+            return "Health".to_string();
+        }
+    }
+    "float".to_string()
+}
+
+/// rtype -> enum member (Python `kind_member`); unknown rtypes fail closed.
+pub fn member_for(rtype: &str) -> Result<&'static str, String> {
+    match rtype {
+        "float" => Ok("Float"),
+        "bool" => Ok("Bool"),
+        "Duration" => Ok("Duration"),
+        "Distance" => Ok("Distance"),
+        "Damage" => Ok("Damage"),
+        "Mana" => Ok("Mana"),
+        "Health" => Ok("Health"),
+        other => Err(format!("unknown SpecialKey rtype: {other}")),
+    }
+}
+
+/// member -> rtype (Python `_PREV_KIND_TO_RTYPE`); unknown members skipped.
+pub fn rtype_for_member(member: &str) -> Option<&'static str> {
+    match member {
+        "Float" => Some("float"),
+        "Bool" => Some("bool"),
+        "Duration" => Some("Duration"),
+        "Distance" => Some("Distance"),
+        "Damage" => Some("Damage"),
+        "Mana" => Some("Mana"),
+        "Health" => Some("Health"),
+        _ => None,
+    }
+}
+
+/// Mirror of `load_prev_special_kinds`: hash -> rtype from the previous
+/// table's `{0xHASHu, SpecialValueKind::Member}` rows.
+pub fn load_prev_kinds(path: Option<&str>) -> HashMap<u32, String> {
+    let mut out = HashMap::new();
+    let p = match path {
+        Some(p) => p,
+        None => return out,
+    };
+    let bytes = match std::fs::read(p) {
+        Ok(b) => b,
+        Err(_) => return out,
+    };
+    let text = crate::vpk::decode_ignore(&bytes);
+    let b = text.as_bytes();
+    let mut i = 0usize;
+    while i + 3 < b.len() {
+        if b[i] == b'{' && b[i + 1] == b'0' && (b[i + 2] == b'x' || b[i + 2] == b'X') {
+            if let Some(rest) = text.get(i + 3..) {
+                let mut hex = String::new();
+                for c in rest.chars().take(8) {
+                    if !c.is_ascii_hexdigit() {
+                        break;
+                    }
+                    hex.push(c);
+                }
+                if hex.len() == 8 {
+                    let tail = &rest[8..];
+                    let mut k = 0usize;
+                    let tb = tail.as_bytes();
+                    while k < tb.len() && (tb[k] as char).is_whitespace() {
+                        k += 1;
+                    }
+                    if tail[k..].starts_with('u') {
+                        k += 1;
+                        while k < tb.len() && (tb[k] as char).is_whitespace() {
+                            k += 1;
+                        }
+                        if tail[k..].starts_with(',') {
+                            k += 1;
+                            while k < tb.len() && (tb[k] as char).is_whitespace() {
+                                k += 1;
+                            }
+                            let marker = "SpecialValueKind::";
+                            if tail[k..].starts_with(marker) {
+                                let mstart = k + marker.len();
+                                let mut m = mstart;
+                                while m < tb.len()
+                                    && ((tb[m] as char).is_ascii_alphanumeric() || tb[m] == b'_')
+                                {
+                                    m += 1;
+                                }
+                                let member = &tail[mstart..m];
+                                if let (Some(rtype), Ok(h)) =
+                                    (rtype_for_member(member), u32::from_str_radix(&hex, 16))
+                                {
+                                    out.entry(h).or_insert_with(|| rtype.to_string());
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+const HEADER: &str = "#pragma once\n\n// Auto-generated by tools/gen/gen_domain_sdk.py - SpecialKey value-type table.\n\n#include \"dota/generated/domain_ids.gen.hpp\"\n#include \"dota/units.hpp\"\n#include <cstddef>\n#include <cstdint>\n\nnamespace dota {\n\nenum class SpecialValueKind : uint8_t {\n    Float = 0,\n    Bool,\n    Duration,\n    Distance,\n    Damage,\n    Mana,\n    Health,\n};\n\nstruct SpecialKindEntry {\n    uint32_t hash;\n    SpecialValueKind kind;\n};\n\ninline constexpr SpecialKindEntry kSpecialKinds[] = {";
+
+const TRAILER: &str = "};\n\nconstexpr SpecialValueKind FindSpecialKind(uint32_t h) noexcept {\n    size_t lo = 0;\n    size_t hi = sizeof(kSpecialKinds) / sizeof(kSpecialKinds[0]);\n    while (lo < hi) {\n        size_t mid = lo + ((hi - lo) >> 1);\n        uint32_t k = kSpecialKinds[mid].hash;\n        if (k < h) lo = mid + 1;\n        else if (k > h) hi = mid;\n        else return kSpecialKinds[mid].kind;\n    }\n    return SpecialValueKind::Float;\n}\n\ntemplate <SpecialValueKind K>\nstruct SpecialKindType {};\ntemplate <> struct SpecialKindType<SpecialValueKind::Float> { using Type = float; };\ntemplate <> struct SpecialKindType<SpecialValueKind::Bool> { using Type = bool; };\ntemplate <> struct SpecialKindType<SpecialValueKind::Duration> { using Type = Duration; };\ntemplate <> struct SpecialKindType<SpecialValueKind::Distance> { using Type = Distance; };\ntemplate <> struct SpecialKindType<SpecialValueKind::Damage> { using Type = Damage; };\ntemplate <> struct SpecialKindType<SpecialValueKind::Mana> { using Type = Mana; };\ntemplate <> struct SpecialKindType<SpecialValueKind::Health> { using Type = Health; };\n\ntemplate <SpecialKey Key>\nusing SpecialType = typename SpecialKindType<FindSpecialKind(static_cast<uint32_t>(Key))>::Type;\n\n} // namespace dota\n";
+
+/// Byte-exact `special_kinds.gen.hpp`: header, sorted `(hash, kind)` rows,
+/// binary-search + trait tail.
+pub fn emit_kinds(
+    raws: &[(String, String)],
+    tables: &KindTables,
+    prev: &HashMap<u32, String>,
+) -> Result<(String, usize), String> {
+    let pins: HashMap<&str, &str> = tables
+        .pins
+        .iter()
+        .map(|p| (p.key.as_str(), p.rtype.as_str()))
+        .collect();
+    let mut kind_rows: HashMap<u32, String> = HashMap::new();
+    for (_, kstr) in raws {
+        let h = crate::fnv1a_32(kstr);
+        if kind_rows.contains_key(&h) {
+            continue;
+        }
+        let rtype = infer_special_type(kstr, &pins, prev, tables);
+        // Unknown rtypes fail closed like the Python KeyError would.
+        kind_rows.insert(h, member_for(&rtype)?.to_string());
+    }
+    let mut hashes: Vec<u32> = kind_rows.keys().copied().collect();
+    hashes.sort();
+    let mut out = String::from(HEADER);
+    for h in &hashes {
+        out.push_str(&format!(
+            "\n    {{0x{h:08X}u, SpecialValueKind::{}}},",
+            kind_rows[h]
+        ));
+    }
+    out.push_str(&format!("\n{TRAILER}"));
+    Ok((out, hashes.len()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tables() -> KindTables {
+        KindTables {
+            pins: vec![TypePin {
+                key: "blink_range".to_string(),
+                rtype: "Distance".to_string(),
+            }],
+            force_float: vec![],
+            bool_prefixes: vec!["has".to_string(), "is".to_string()],
+            qualifiers: vec!["scepter".to_string()],
+            duration_nouns: vec!["duration".to_string(), "cooldown".to_string()],
+            duration_pairs: vec![],
+            generic_excludes: vec!["chance".to_string()],
+            distance_nouns: vec!["radius".to_string()],
+        }
+    }
+
+    #[test]
+    fn tokenize_mirrors_python_split() {
+        assert_eq!(tokenize("AbilityCooldown"), vec!["ability", "cooldown"]);
+        assert_eq!(tokenize("radius"), vec!["radius"]);
+        assert!(tokenize("!!!").is_empty());
+    }
+
+    #[test]
+    fn inference_prefers_pins_then_heuristics() {
+        let t = tables();
+        let pins: HashMap<&str, &str> = t
+            .pins
+            .iter()
+            .map(|p| (p.key.as_str(), p.rtype.as_str()))
+            .collect();
+        let prev = HashMap::new();
+        assert_eq!(
+            infer_special_type("blink_range", &pins, &prev, &t),
+            "Distance"
+        );
+        assert_eq!(infer_special_type("has_scepter", &pins, &prev, &t), "bool");
+        assert_eq!(
+            infer_special_type("stun_cooldown", &pins, &prev, &t),
+            "Duration"
+        );
+        assert_eq!(
+            infer_special_type("blast_radius", &pins, &prev, &t),
+            "Distance"
+        );
+        assert_eq!(infer_special_type("crit_chance", &pins, &prev, &t), "float");
+        assert_eq!(infer_special_type("mystery_xyz", &pins, &prev, &t), "float");
+    }
+}

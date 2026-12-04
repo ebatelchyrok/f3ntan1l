@@ -1,4 +1,5 @@
 #include "ability_specials_lookup.hpp"
+#include "dota/generated/entity_scan_families.gen.hpp"
 #include "dota/generated/game_database.gen.hpp"
 #include "dota/generated/game_events.gen.hpp"
 #if __has_include("generated/localization.gen.hpp")
@@ -127,16 +128,18 @@ dota::Handle GameRules_GetSingleton(dota::Hash32 singleton_name_hash) {
     return host::g_Runtime.local_hero;
   if (singleton_name_hash == dota::Hash("TempestDouble"))
     return host::g_Runtime.tempest_double;
+  // Short aliases ("GameRules", ...) are the plugin API contract and stay;
+  // engine class names come from the dump-derived census (just gen-routing).
   if (singleton_name_hash == dota::Hash("GameRules") ||
-      singleton_name_hash == dota::Hash("C_DOTAGamerules")) {
+      singleton_name_hash == dota::scan::kPinGamerules) {
     return host::g_Runtime.gamerules_handle;
   }
   if (singleton_name_hash == dota::Hash("PlayerResource") ||
-      singleton_name_hash == dota::Hash("C_DOTA_PlayerResource")) {
+      singleton_name_hash == dota::scan::kScanPlayerRes) {
     return host::g_Runtime.player_resource_handle;
   }
   if (singleton_name_hash == dota::Hash("LocalPlayerController") ||
-      singleton_name_hash == dota::Hash("C_DOTAPlayerController")) {
+      singleton_name_hash == dota::scan::kScanPlayerCtrl) {
     return host::g_Runtime.local_controller_handle;
   }
   return {};
@@ -424,7 +427,7 @@ bool Schema_IsA(dota::Handle target, dota::Hash32 /*mod_hash*/,
     }
     if (host::g_Runtime.buff_cache.find(target.raw) !=
         host::g_Runtime.buff_cache.end()) {
-      return class_hash == dota::Hash("CDOTA_Buff");
+      return class_hash == dota::scan::kPinBuff;
     }
     return false;
   }

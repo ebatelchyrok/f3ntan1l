@@ -6,833 +6,1805 @@
 
 namespace dota::abilities {
 
-class SpecialBonusUniqueMirana5 : public CAbilityBase {
+class SpecialBonusUniqueLoneDruidSpiritBearReturnChannel : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueMirana5;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueLoneDruidSpiritBearReturnChannel;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class SpecialBonusUniqueMirana6 : public CAbilityBase {
+class SpecialBonusUniqueMarciDisposeSlow : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueMirana6;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueMarciDisposeSlow;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class SpecialBonusUniqueMirana7 : public CAbilityBase {
+class SpecialBonusUniqueMarciGrappleDamage : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueMirana7;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueMarciGrappleDamage;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class SpecialBonusUniqueOmniknight3 : public CAbilityBase {
+class SpecialBonusUniqueMarciGrappleStunDuration_2 : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueOmniknight3;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueMarciGrappleStunDuration_2;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class SpecialBonusUniqueOmniknight6 : public CAbilityBase {
+class SpecialBonusUniqueMarciGuardianDamage : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueOmniknight6;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueMarciGuardianDamage;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class SpecialBonusUniqueOmniknight7 : public CAbilityBase {
+class SpecialBonusUniqueMarciLungeMovespeed : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueOmniknight7;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueMarciLungeMovespeed;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class SpecialBonusUniquePangolier : public CAbilityBase {
+class SpecialBonusUniqueMarciLungeRange : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePangolier;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueMarciLungeRange;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class SpecialBonusUniquePangolier3 : public CAbilityBase {
+class SpecialBonusUniqueMarciReboundRadius : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePangolier3;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueMarciReboundRadius;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class SpecialBonusUniquePangolier4 : public CAbilityBase {
+class SpecialBonusUniqueMarciUnleashExtendDuration : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePangolier4;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueMarciUnleashExtendDuration;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class SpecialBonusUniquePangolier5 : public CAbilityBase {
+class SpecialBonusUniqueMarciUnleashSpeed : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePangolier5;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueMarciUnleashSpeed;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class SpecialBonusUniquePangolier6 : public CAbilityBase {
+class SpecialBonusUniqueMiranaArrowDamage : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePangolier6;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueMiranaArrowDamage;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class SpecialBonusUniqueRubick3 : public CAbilityBase {
+class SpecialBonusUniqueOmniknight1 : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueRubick3;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueOmniknight1;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class SpecialBonusUniqueSniper4 : public CAbilityBase {
+class SpecialBonusUniqueOmniknight2 : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueSniper4;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueOmniknight2;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class SpecialBonusUniqueTerrorblade : public CAbilityBase {
+class SpecialBonusUniqueOmniknight4 : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueTerrorblade;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueOmniknight4;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class SpecialBonusUniqueUndying3 : public CAbilityBase {
+class SpecialBonusUniqueOmniknight5 : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueUndying3;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueOmniknight5;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class SpecialBonusUniqueVisage5 : public CAbilityBase {
+class SpecialBonusUniqueOmniknightGuardianAngelDuration : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueVisage5;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueOmniknightGuardianAngelDuration;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class SpecialBonusVision200 : public CAbilityBase {
+class SpecialBonusUniquePangolierLuckyshotArmor : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::SpecialBonusVision200;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePangolierLuckyshotArmor;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class SpectreShadowStep_2 : public CTargetedUnitAbility {
+class SpecialBonusUniquePangolierShieldCrashCooldown : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::SpectreShadowStep_2;
-    static constexpr bool kIsNuke = false;
-    static constexpr bool kIsDisable = false;
-    static constexpr bool kIsShield = false;
-    static constexpr bool kIsHealthRestore = false;
-    static constexpr bool kIsManaRestore = false;
-    using CTargetedUnitAbility::CTargetedUnitAbility;
-};
-class SpectreShadowstep : public CTargetedUnitAbility {
-public:
-    static constexpr AbilityId kId = AbilityId::SpectreShadowStep;
-    static constexpr bool kIsNuke = false;
-    static constexpr bool kIsDisable = false;
-    static constexpr bool kIsShield = false;
-    static constexpr bool kIsHealthRestore = false;
-    static constexpr bool kIsManaRestore = false;
-    using CTargetedUnitAbility::CTargetedUnitAbility;
-    Distance AbilityCastRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::AbilityCastRange, lvl); }
-    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
-    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
-    float IllusionDamageIncoming(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::IllusionDamageIncoming, lvl); }
-    float TooltipIllusionTotalDamageIncoming(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::TooltipIllusionTotalDamageIncoming, lvl); }
-    Damage IllusionOutgoingDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::IllusionOutgoingDamage, lvl); }
-    float IllusionEffectiveness(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::IllusionEffectiveness, lvl); }
-    float MoveSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MoveSpeed, lvl); }
-    float BonusMoveSpeedIllusionPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusMoveSpeedIllusionPct, lvl); }
-};
-class SpiritBreakerBullRush_2 : public CAbilityBase {
-public:
-    static constexpr AbilityId kId = AbilityId::SpiritBreakerBullRush_2;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePangolierShieldCrashCooldown;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class SpiritbreakerBullrush : public CAbilityBase {
+class SpecialBonusUniquePangolierShieldCrashHerostacks : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::SpiritBreakerBullRush;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePangolierShieldCrashHerostacks;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
-    Duration HeroDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::HeroDuration, lvl); }
-    Duration CreepDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::CreepDuration, lvl); }
-    float HeroMovespeedPercent(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HeroMovespeedPercent, lvl); }
-    float CreepMovespeedPercent(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::CreepMovespeedPercent, lvl); }
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class SpiritbreakerKnockbackamplficiation : public CAbilityBase {
+class SpecialBonusUniquePhoenix1 : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::SpiritBreakerKnockbackAmplficiation;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePhoenix1;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class Stoneofrecall : public CAbilityBase {
+class SpecialBonusUniquePhoenix2 : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::StoneOfRecall;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePhoenix2;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
-    Handle Thinker() const noexcept { return ReadField<Handle>(schema::FieldId::m_hThinker); } // m_hThinker
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class StoneOfRecallTeleport : public CTargetedUnitAbility {
+class SpecialBonusUniquePhoenix3 : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::StoneOfRecallTeleport;
-    static constexpr bool kIsNuke = false;
-    static constexpr bool kIsDisable = false;
-    static constexpr bool kIsShield = false;
-    static constexpr bool kIsHealthRestore = false;
-    static constexpr bool kIsManaRestore = false;
-    using CTargetedUnitAbility::CTargetedUnitAbility;
-    Handle Target() const noexcept { return ReadField<Handle>(schema::FieldId::m_hTarget); } // m_hTarget
-    float Field_FlChannelTime() const noexcept { return ReadField<float>(schema::FieldId::m_flChannelTime); } // m_flChannelTime
-    WorldPos EndLoc() const noexcept { return ReadField<WorldPos>(schema::FieldId::m_vEndLoc); } // m_vEndLoc
-};
-class SvenShieldbreaker : public CAbilityBase {
-public:
-    static constexpr AbilityId kId = AbilityId::SvenShieldbreaker;
-    static constexpr bool kIsNuke = false;
-    static constexpr bool kIsDisable = false;
-    static constexpr bool kIsShield = false;
-    static constexpr bool kIsHealthRestore = false;
-    static constexpr bool kIsManaRestore = false;
-    using CAbilityBase::CAbilityBase;
-};
-class TechiesMutuallyAssuredDestruction_2 : public CAbilityBase {
-public:
-    static constexpr AbilityId kId = AbilityId::TechiesMutuallyAssuredDestruction_2;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePhoenix3;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class TechiesSnareTrap_2 : public CTargetedPointAbility {
+class SpecialBonusUniquePhoenix4 : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::TechiesSnareTrap_2;
-    static constexpr bool kIsNuke = false;
-    static constexpr bool kIsDisable = false;
-    static constexpr bool kIsShield = false;
-    static constexpr bool kIsHealthRestore = false;
-    static constexpr bool kIsManaRestore = false;
-    using CTargetedPointAbility::CTargetedPointAbility;
-};
-class TechiesMutuallyassureddestruction : public CAbilityBase {
-public:
-    static constexpr AbilityId kId = AbilityId::TechiesMutuallyAssuredDestruction;
-    static constexpr bool kIsNuke = false;
-    static constexpr bool kIsDisable = false;
-    static constexpr bool kIsShield = false;
-    static constexpr bool kIsHealthRestore = false;
-    static constexpr bool kIsManaRestore = false;
-    using CAbilityBase::CAbilityBase;
-    float ActiveExplodeTime() const noexcept { return ReadField<float>(schema::FieldId::m_ActiveExplodeTime); } // m_ActiveExplodeTime
-    float PassiveExplodeTime() const noexcept { return ReadField<float>(schema::FieldId::m_PassiveExplodeTime); } // m_PassiveExplodeTime
-    Handle PassiveMAD() const noexcept { return ReadField<Handle>(schema::FieldId::m_hPassiveMAD); } // m_hPassiveMAD
-    int32_t AstParticle() const noexcept { return ReadField<int32_t>(schema::FieldId::m_castParticle); } // m_castParticle
-    float BonusManaAsManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusManaAsManaRegen, lvl); }
-    Distance Radius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius, lvl); }
-    Damage BaseDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BaseDamage, lvl); }
-    float MaxManaPctAsDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MaxManaPctAsDamage, lvl); }
-    float CurrentManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::CurrentManaRegen, lvl); }
-    Damage CurrentDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::CurrentDamage, lvl); }
-    Duration ExplosionDelay(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::ExplosionDelay, lvl); }
-    Duration AbilityCooldown(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::AbilityCooldown, lvl); }
-    Distance AbilityCastRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::AbilityCastRange, lvl); }
-    float TooltipHealthPips(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::TooltipHealthPips, lvl); }
-};
-class TechiesSnaretrap : public CTargetedPointAbility {
-public:
-    static constexpr AbilityId kId = AbilityId::TechiesSnareTrap;
-    static constexpr bool kIsNuke = false;
-    static constexpr bool kIsDisable = false;
-    static constexpr bool kIsShield = false;
-    static constexpr bool kIsHealthRestore = false;
-    static constexpr bool kIsManaRestore = false;
-    using CTargetedPointAbility::CTargetedPointAbility;
-    Handle Trap() const noexcept { return ReadField<Handle>(schema::FieldId::m_hTrap); } // m_hTrap
-    int32_t FXIndex() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nFXIndex); } // m_nFXIndex
-    Distance ActivationRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::ActivationRadius, lvl); }
-    Distance EffectRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::EffectRadius, lvl); }
-    float ActivationTime(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ActivationTime, lvl); }
-    Duration FadeTime(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::FadeTime, lvl); }
-    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
-    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
-    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
-    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
-    Duration DamageInterval(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::DamageInterval, lvl); }
-    Duration EffectDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::EffectDuration, lvl); }
-    float MoveSlowPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MoveSlowPct, lvl); }
-    float CastSlowPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::CastSlowPct, lvl); }
-};
-class TemplarAssassinInnerPeace_2 : public CAbilityBase {
-public:
-    static constexpr AbilityId kId = AbilityId::TemplarAssassinInnerPeace_2;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePhoenix4;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class TemplarAssassinMeditationEnd_2 : public CNoTargetAbility {
+class SpecialBonusUniquePhoenix5 : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::TemplarAssassinMeditationEnd_2;
-    static constexpr bool kIsNuke = false;
-    static constexpr bool kIsDisable = false;
-    static constexpr bool kIsShield = false;
-    static constexpr bool kIsHealthRestore = false;
-    static constexpr bool kIsManaRestore = false;
-    using CNoTargetAbility::CNoTargetAbility;
-};
-class TemplarAssassinHiddenGates : public CTargetedUnitAbility {
-public:
-    static constexpr AbilityId kId = AbilityId::TemplarAssassinHiddenGates;
-    static constexpr bool kIsNuke = false;
-    static constexpr bool kIsDisable = false;
-    static constexpr bool kIsShield = false;
-    static constexpr bool kIsHealthRestore = false;
-    static constexpr bool kIsManaRestore = false;
-    using CTargetedUnitAbility::CTargetedUnitAbility;
-    Handle Target() const noexcept { return ReadField<Handle>(schema::FieldId::m_hTarget); } // m_hTarget
-    float AnimationRate(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AnimationRate, lvl); }
-    Distance StopDistance(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::StopDistance, lvl); }
-};
-class TemplarassassinInnerpeace : public CAbilityBase {
-public:
-    static constexpr AbilityId kId = AbilityId::TemplarAssassinInnerPeace;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePhoenix5;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
-    Distance MaxAttackRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::MaxAttackRange, lvl); }
-    float MaxHpRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MaxHpRegen, lvl); }
-    float MaxManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MaxManaRegen, lvl); }
-    float TimeUntilMeditation(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::TimeUntilMeditation, lvl); }
-    float TimeUntilMaxBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::TimeUntilMaxBonus, lvl); }
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class TemplarAssassinMeditationend : public CNoTargetAbility {
+class SpecialBonusUniquePhoenix6 : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::TemplarAssassinMeditationEnd;
-    static constexpr bool kIsNuke = false;
-    static constexpr bool kIsDisable = false;
-    static constexpr bool kIsShield = false;
-    static constexpr bool kIsHealthRestore = false;
-    static constexpr bool kIsManaRestore = false;
-    using CNoTargetAbility::CNoTargetAbility;
-};
-class TemplarAssassinThirdEye : public CAbilityBase {
-public:
-    static constexpr AbilityId kId = AbilityId::TemplarAssassinThirdEye;
-    static constexpr bool kIsNuke = false;
-    static constexpr bool kIsDisable = false;
-    static constexpr bool kIsShield = false;
-    static constexpr bool kIsHealthRestore = false;
-    static constexpr bool kIsManaRestore = false;
-    using CAbilityBase::CAbilityBase;
-};
-class TidehunterLeviathanscatch : public CAbilityBase {
-public:
-    static constexpr AbilityId kId = AbilityId::TidehunterLeviathansCatch;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePhoenix6;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
-    float ModelScale(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ModelScale, lvl); }
-    Distance AttackRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::AttackRange, lvl); }
-    Distance AnchorSmashRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::AnchorSmashRadius, lvl); }
-    Duration FishDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::FishDuration, lvl); }
-    float FishStrengthGain(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::FishStrengthGain, lvl); }
-    Distance FishAttackRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::FishAttackRange, lvl); }
-    float FishDamageBlock(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::FishDamageBlock, lvl); }
-    Health FishHealthBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::FishHealthBonus, lvl); }
-    float FishModelScale(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::FishModelScale, lvl); }
-    Distance MaxFishSpawnDistance(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::MaxFishSpawnDistance, lvl); }
-    float HealthBarOffsetBase(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HealthBarOffsetBase, lvl); }
-    float HealthBarOffsetPerLevel(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HealthBarOffsetPerLevel, lvl); }
-    Health PermanentHealthGain(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::PermanentHealthGain, lvl); }
-    Distance PermanentAttackRangeGain(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::PermanentAttackRangeGain, lvl); }
-    float PermanentDamageBlockGain(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::PermanentDamageBlockGain, lvl); }
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class TinkerDeployTurrets_2 : public CTargetedPointAbility {
+class SpecialBonusUniquePhoenixBlindingSunMisschance : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::TinkerDeployTurrets_2;
-    static constexpr bool kIsNuke = false;
-    static constexpr bool kIsDisable = false;
-    static constexpr bool kIsShield = false;
-    static constexpr bool kIsHealthRestore = false;
-    static constexpr bool kIsManaRestore = false;
-    using CTargetedPointAbility::CTargetedPointAbility;
-};
-class TinkerDefensiveMatrix : public CAbilityBase {
-public:
-    static constexpr AbilityId kId = AbilityId::TinkerDefensiveMatrix;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePhoenixBlindingSunMisschance;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class TinkerDeployturrets : public CTargetedPointAbility {
+class SpecialBonusUniquePhoenixDiveDamage : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::TinkerDeployTurrets;
-    static constexpr bool kIsNuke = false;
-    static constexpr bool kIsDisable = false;
-    static constexpr bool kIsShield = false;
-    static constexpr bool kIsHealthRestore = false;
-    static constexpr bool kIsManaRestore = false;
-    using CTargetedPointAbility::CTargetedPointAbility;
-    WorldPos DashPosition() const noexcept { return ReadField<WorldPos>(schema::FieldId::m_vDashPosition); } // m_vDashPosition
-    WorldPos FacePosition() const noexcept { return ReadField<WorldPos>(schema::FieldId::m_vFacePosition); } // m_vFacePosition
-    WorldPos Endpoint() const noexcept { return ReadField<WorldPos>(schema::FieldId::m_vEndpoint); } // m_vEndpoint
-    WorldPos SlashDir() const noexcept { return ReadField<WorldPos>(schema::FieldId::m_vSlashDir); } // m_vSlashDir
-    WorldPos DashProjectileLocation() const noexcept { return ReadField<WorldPos>(schema::FieldId::m_vDashProjectileLocation); } // m_vDashProjectileLocation
-    Distance DropAoeRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::DropAoeRadius, lvl); }
-    Distance TurretPlacementRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::TurretPlacementRadius, lvl); }
-    Duration DropDelay(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::DropDelay, lvl); }
-    Duration DropKnockbackDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::DropKnockbackDuration, lvl); }
-    Duration DropKnockbackDurationTinker(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::DropKnockbackDurationTinker, lvl); }
-    Distance DropKnockbackDistance(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::DropKnockbackDistance, lvl); }
-    Distance DropKnockbackDistanceTinker(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::DropKnockbackDistanceTinker, lvl); }
-    float DropCount(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::DropCount, lvl); }
-    Duration DropInterval(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::DropInterval, lvl); }
-    float DropSpreadPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::DropSpreadPct, lvl); }
-    float TurretsPerDrop(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::TurretsPerDrop, lvl); }
-    float ExtraTurretsPerDrop(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ExtraTurretsPerDrop, lvl); }
-    Duration AbilityCooldown(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::AbilityCooldown, lvl); }
-    Damage DropDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::DropDamage, lvl); }
-    Damage MissileDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::MissileDamage, lvl); }
-    float MissileSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MissileSpeed, lvl); }
-    float TurretHp(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::TurretHp, lvl); }
-    Distance MissileTargetRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::MissileTargetRange, lvl); }
-    Distance MissileRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::MissileRange, lvl); }
-    Distance MissileWidth(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::MissileWidth, lvl); }
-    Duration TurretDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::TurretDuration, lvl); }
-    Duration MissileSpawnInterval(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::MissileSpawnInterval, lvl); }
-    Distance RadiusExplosion(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::RadiusExplosion, lvl); }
-    float SplashPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SplashPct, lvl); }
-    float ActivationTime(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ActivationTime, lvl); }
-};
-class TornadoTempest : public CAbilityBase {
-public:
-    static constexpr AbilityId kId = AbilityId::TornadoTempest;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePhoenixDiveDamage;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
-    Distance FarRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::FarRadius, lvl); }
-    float MovespeedSlow(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MovespeedSlow, lvl); }
-    float AttackspeedSlow(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AttackspeedSlow_2, lvl); }
-    Distance NearRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::NearRadius, lvl); }
-    Damage NearDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::NearDamage, lvl); }
-    Damage FarDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::FarDamage, lvl); }
-    float TickRate(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::TickRate, lvl); }
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class TreantSuperBloom_2 : public CNoTargetAbility {
+class SpecialBonusUniquePhoenixDyingLightDamage : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::TreantSuperBloom_2;
-    static constexpr bool kIsNuke = false;
-    static constexpr bool kIsDisable = false;
-    static constexpr bool kIsShield = false;
-    static constexpr bool kIsHealthRestore = false;
-    static constexpr bool kIsManaRestore = false;
-    using CNoTargetAbility::CNoTargetAbility;
-};
-class TreantLifebomb : public CAbilityBase {
-public:
-    static constexpr AbilityId kId = AbilityId::TreantLifeBomb;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePhoenixDyingLightDamage;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
-    Handle RMine() const noexcept { return ReadField<Handle>(schema::FieldId::m_hRMine); } // m_hRMine
-    int32_t FXIndex() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nFXIndex); } // m_nFXIndex
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class TreantSuperbloom : public CNoTargetAbility {
+class SpecialBonusUniquePrimalBeastOnslaughtDamage : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::TreantSuperBloom;
-    static constexpr bool kIsNuke = false;
-    static constexpr bool kIsDisable = false;
-    static constexpr bool kIsShield = false;
-    static constexpr bool kIsHealthRestore = false;
-    static constexpr bool kIsManaRestore = false;
-    using CNoTargetAbility::CNoTargetAbility;
-    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
-    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
-    float StrengthBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::StrengthBonus, lvl); }
-    float SplashPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SplashPct, lvl); }
-    Distance SplashRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::SplashRadius, lvl); }
-    float MovementSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MovementSpeed, lvl); }
-};
-class TwinGatePortalWarp : public CTargetedUnitAbility {
-public:
-    static constexpr AbilityId kId = AbilityId::TwinGatePortalWarp;
-    static constexpr bool kIsNuke = false;
-    static constexpr bool kIsDisable = false;
-    static constexpr bool kIsShield = false;
-    static constexpr bool kIsHealthRestore = false;
-    static constexpr bool kIsManaRestore = false;
-    using CTargetedUnitAbility::CTargetedUnitAbility;
-    Handle Target() const noexcept { return ReadField<Handle>(schema::FieldId::m_hTarget); } // m_hTarget
-    float AnimationRate(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AnimationRate, lvl); }
-    Distance StopDistance(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::StopDistance, lvl); }
-};
-class UndyingBite : public CTargetedUnitAbility {
-public:
-    static constexpr AbilityId kId = AbilityId::UndyingBite;
-    static constexpr bool kIsNuke = false;
-    static constexpr bool kIsDisable = false;
-    static constexpr bool kIsShield = false;
-    static constexpr bool kIsHealthRestore = false;
-    static constexpr bool kIsManaRestore = false;
-    using CTargetedUnitAbility::CTargetedUnitAbility;
-    Distance BonusAttackRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::BonusAttackRange, lvl); }
-    Distance MissDistance(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::MissDistance, lvl); }
-    Distance LungeDistance(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::LungeDistance, lvl); }
-    Duration LungeDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::LungeDuration, lvl); }
-    Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
-    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
-    Duration ZombieDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::ZombieDuration, lvl); }
-    float ZombieDamageReduction(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ZombieDamageReduction, lvl); }
-    float ZombieSlow(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ZombieSlow, lvl); }
-    Duration CreepZombieDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::CreepZombieDuration, lvl); }
-    float ZombieHealth(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ZombieHealth, lvl); }
-    Damage ZombieBonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::ZombieBonusDamage, lvl); }
-};
-class UpheavalurnReincarnation : public CAbilityBase {
-public:
-    static constexpr AbilityId kId = AbilityId::UpheavalUrnReincarnation;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePrimalBeastOnslaughtDamage;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class UrsaInnateMaul : public CAbilityBase {
+class SpecialBonusUniquePrimalBeastPulverizeDuration : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::UrsaInnateMaul;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePrimalBeastPulverizeDuration;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class VengefulspiritRevenge : public CAbilityBase {
+class SpecialBonusUniquePrimalBeastRoarDispells : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::VengefulSpiritRevenge;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePrimalBeastRoarDispells;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class VenomancerSnakebite : public CTargetedUnitAbility {
+class SpecialBonusUniquePrimalBeastTrampleAttackDamage : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::VenomancerSnakebite;
-    static constexpr bool kIsNuke = false;
-    static constexpr bool kIsDisable = false;
-    static constexpr bool kIsShield = false;
-    static constexpr bool kIsHealthRestore = false;
-    static constexpr bool kIsManaRestore = false;
-    using CTargetedUnitAbility::CTargetedUnitAbility;
-    Damage BaseDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BaseDamage, lvl); }
-    Damage TickDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::TickDamage, lvl); }
-    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
-    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
-    Duration DamageInterval(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::DamageInterval, lvl); }
-    float Undispellable(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Undispellable, lvl); }
-};
-class VisageSummonFamiliarsRecall_2 : public CNoTargetAbility {
-public:
-    static constexpr AbilityId kId = AbilityId::VisageSummonFamiliarsRecall_2;
-    static constexpr bool kIsNuke = false;
-    static constexpr bool kIsDisable = false;
-    static constexpr bool kIsShield = false;
-    static constexpr bool kIsHealthRestore = false;
-    static constexpr bool kIsManaRestore = false;
-    using CNoTargetAbility::CNoTargetAbility;
-};
-class VisageSummonfamiliarsRecall : public CNoTargetAbility {
-public:
-    static constexpr AbilityId kId = AbilityId::VisageSummonFamiliarsRecall;
-    static constexpr bool kIsNuke = false;
-    static constexpr bool kIsDisable = false;
-    static constexpr bool kIsShield = false;
-    static constexpr bool kIsHealthRestore = false;
-    static constexpr bool kIsManaRestore = false;
-    using CNoTargetAbility::CNoTargetAbility;
-    Duration RecallDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::RecallDuration, lvl); }
-};
-class VoidspiritVariantEquilibrium : public CAbilityBase {
-public:
-    static constexpr AbilityId kId = AbilityId::VoidSpiritVariantEquilibrium;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePrimalBeastTrampleAttackDamage;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class WeaverThreadsOfFate : public CAbilityBase {
+class SpecialBonusUniquePrimalBeastTrampleCooldown : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::WeaverThreadsOfFate;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePrimalBeastTrampleCooldown;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
-    Distance ThreadSetupDistance(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::ThreadSetupDistance, lvl); }
-    float ThreadSetupTime(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ThreadSetupTime, lvl); }
-    Duration EstablishedThreadDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::EstablishedThreadDuration, lvl); }
-    Distance EstablishedThreadBreakDistance(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::EstablishedThreadBreakDistance, lvl); }
-    float DamagePerThreadHero(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::DamagePerThreadHero, lvl); }
-    float DamagePerThreadCreep(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::DamagePerThreadCreep, lvl); }
-    Duration DeathLingerDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::DeathLingerDuration, lvl); }
-    Duration SlowDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::SlowDuration, lvl); }
-    float SlowPercent(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SlowPercent, lvl); }
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class WeaverTimelapseally : public CTargetedUnitAbility {
+class SpecialBonusUniquePrimalBeastTrampleMagicResist : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::WeaverTimeLapseAlly;
-    static constexpr bool kIsNuke = false;
-    static constexpr bool kIsDisable = false;
-    static constexpr bool kIsShield = false;
-    static constexpr bool kIsHealthRestore = false;
-    static constexpr bool kIsManaRestore = false;
-    using CTargetedUnitAbility::CTargetedUnitAbility;
-};
-class WindrunnerFocusfireEnd : public CAbilityBase {
-public:
-    static constexpr AbilityId kId = AbilityId::WindrunnerFocusFireEnd;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePrimalBeastTrampleMagicResist;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class WindrunnerTailwind : public CAbilityBase {
+class SpecialBonusUniquePrimalBeastTrampleUnslowable : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::WindrunnerTailwind;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePrimalBeastTrampleUnslowable;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
-    float MovespeedBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MovespeedBonus, lvl); }
-    Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
-    [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
-    float MaxMovespeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MaxMovespeed_2, lvl); }
-    bool AppliesOnAttack(int32_t lvl = -1) const noexcept { return ReadSpecial<bool>(SpecialKey::AppliesOnAttack, lvl); }
-    float Undispellable(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Undispellable, lvl); }
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class WinterWyvernEldwurmsEdda_2 : public CAbilityBase {
+class SpecialBonusUniquePrimalBeastUproarArmor : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::WinterWyvernEldwurmsEdda_2;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniquePrimalBeastUproarArmor;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class WinterWyvernAcceleratedLearning : public CAbilityBase {
+class SpecialBonusUniqueRingmasterBoxCastRange : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::WinterWyvernAcceleratedLearning;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueRingmasterBoxCastRange;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
-    float LevelsBetweenUpgrades(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::LevelsBetweenUpgrades, lvl); }
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class WinterWyvernBookwyrm : public CAbilityBase {
+class SpecialBonusUniqueRingmasterDaggerBleedAndSlowDuration : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::WinterWyvernBookwyrm;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueRingmasterDaggerBleedAndSlowDuration;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class WinterWyvernEldwurmsedda : public CAbilityBase {
+class SpecialBonusUniqueRingmasterDaggerImpactDamage : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::WinterWyvernEldwurmsEdda;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueRingmasterDaggerImpactDamage;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
-    float TooltipSeconds(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::TooltipSeconds, lvl); }
-    float TooltipIntPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::TooltipIntPct, lvl); }
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class WispEmpty1 : public CAbilityBase {
+class SpecialBonusUniqueRingmasterDaggerPenetrates : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::WispEmpty1;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueRingmasterDaggerPenetrates;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class WispEmpty2 : public CAbilityBase {
+class SpecialBonusUniqueRingmasterTheBoxStrongDispelAndFlying : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::WispEmpty2;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueRingmasterTheBoxStrongDispelAndFlying;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class WispEquilibrium : public CAbilityBase {
+class SpecialBonusUniqueRingmasterWheelRadius : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::WispEquilibrium;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueRingmasterWheelRadius;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
-    float DamageAmplification(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::DamageAmplification, lvl); }
-    float HealAmplification(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HealAmplification, lvl); }
-    float CurrentDamageAmp(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::CurrentDamageAmp, lvl); }
-    float CurrentHealAmp(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::CurrentHealAmp, lvl); }
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class WitchDoctorInnateVoodooJinx : public CAbilityBase {
+class SpecialBonusUniqueRingmasterWhipDamage : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::WitchDoctorInnateVoodooJinx;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueRingmasterWhipDamage;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class XpFountain : public CAbilityBase {
+class SpecialBonusUniqueRingmasterWhipDebuffImmunity : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::XPFountain;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueRingmasterWhipDebuffImmunity;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
-    Handle Thinker() const noexcept { return ReadField<Handle>(schema::FieldId::m_hThinker); } // m_hThinker
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class ZombieBerserk : public CAbilityBase {
+class SpecialBonusUniqueRingmasterWhipRadius : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::ZombieBerserk;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueRingmasterWhipRadius;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
-class ZuusThunderTrail : public CAbilityBase {
+class SpecialBonusUniqueWinterWyvern1 : public CAbilityBase {
 public:
-    static constexpr AbilityId kId = AbilityId::ZuusThunderTrail;
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueWinterWyvern1;
     static constexpr bool kIsNuke = false;
     static constexpr bool kIsDisable = false;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
     using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusUniqueWinterWyvern2 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueWinterWyvern2;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusUniqueWinterWyvern3 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueWinterWyvern3;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusUniqueWinterWyvern4 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueWinterWyvern4;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusUniqueWinterWyvern5 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueWinterWyvern5;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusUniqueWinterWyvern6 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueWinterWyvern6;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusUniqueWinterWyvern7 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusUniqueWinterWyvern7;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonus20Bash2 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonus20Bash2;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonus20Crit15 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonus20Crit15;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonus20Crit2 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonus20Crit2;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonus24Crit2 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonus24Crit2;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonus30Crit2 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonus30Crit2;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonus50Crit40 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonus50Crit40;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAgility10 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAgility10;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAgility100 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAgility100;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAgility12 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAgility12;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAgility13 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAgility13;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAgility14 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAgility14;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAgility15 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAgility15;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAgility16 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAgility16;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAgility20 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAgility20;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAgility25 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAgility25;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAgility30 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAgility30;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAgility40 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAgility40;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAgility5 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAgility5;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAgility6 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAgility6;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAgility7 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAgility7;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAgility8 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAgility8;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAgility80 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAgility80;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAgility81 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAgility81;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAgility9 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAgility9;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAgilityAndIntelligence6 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAgilityAndIntelligence6;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAllStats10 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAllStats10;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAllStats12 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAllStats12;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAllStats14 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAllStats14;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAllStats15 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAllStats15;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAllStats20 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAllStats20;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAllStats4 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAllStats4;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAllStats5 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAllStats5;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAllStats6 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAllStats6;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAllStats7 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAllStats7;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusAllStats8 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusAllStats8;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusArmor10 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusArmor10;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusArmor12 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusArmor12;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
+};
+class SpecialBonusArmor15 : public CAbilityBase {
+public:
+    static constexpr AbilityId kId = AbilityId::SpecialBonusArmor15;
+    static constexpr bool kIsNuke = false;
+    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsShield = false;
+    static constexpr bool kIsHealthRestore = false;
+    static constexpr bool kIsManaRestore = false;
+    using CAbilityBase::CAbilityBase;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
 } // namespace dota::abilities

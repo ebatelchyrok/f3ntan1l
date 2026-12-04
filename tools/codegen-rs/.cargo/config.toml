@@ -1,0 +1,8 @@
+# Committed cargo config: hermetic offline builds from the vendored tree.
+# `cargo build --offline` works out of the box; Buck genrules use the same
+# replacement with explicit flags (see tools/codegen-rs/BUCK).
+[source.crates-io]
+replace-with = "vendored-sources"
+
+[source.vendored-sources]
+directory = "vendor"

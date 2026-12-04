@@ -40,6 +40,27 @@ namespace detail {
 
 inline constexpr uint32_t kDefaultOrderTtlMs = 250u;
 
+// Modifier-state indices used by the BaseNPC VScript predicates. The public
+// Enum::ModifierState intentionally exposes only the common subset; these
+// named values keep the remaining engine bits typed and macro-free.
+inline constexpr Enum::ModifierState kNpcStateBlind{32};
+inline constexpr Enum::ModifierState kNpcStateBlockDisabled{12};
+inline constexpr Enum::ModifierState kNpcStateCommandRestricted{20};
+inline constexpr Enum::ModifierState kNpcStateDominated{31};
+inline constexpr Enum::ModifierState kNpcStateEvadeDisabled{13};
+inline constexpr Enum::ModifierState kNpcStateFrozen{19};
+inline constexpr Enum::ModifierState kNpcStateLowAttackPriority{22};
+inline constexpr Enum::ModifierState kNpcStateNightmared{11};
+inline constexpr Enum::ModifierState kNpcStateOutOfGame{33};
+inline constexpr Enum::ModifierState kNpcStateSpeciallyDeniable{18};
+inline constexpr Enum::ModifierState kNpcStateUnableToMiss{17};
+inline constexpr Enum::ModifierState kNpcStateUnselectable{14};
+inline constexpr Enum::ModifierState kNpcStateUntargetable{37};
+inline constexpr Enum::ModifierState kNpcStateUntargetableAllied{38};
+inline constexpr Enum::ModifierState kNpcStateUntargetableEnemy{39};
+inline constexpr Enum::ModifierState kNpcStateUntargetableSelf{40};
+inline constexpr Enum::ModifierState kNpcStatePassivesDisabled{30};
+
 template <typename WrapT, size_t Cap = 64, typename FnT>
 // COFF-safe core: writes into caller-provided storage, returns count.
 // No shared static buffer: safe under fn::par and re-entrant calls.
@@ -1948,6 +1969,213 @@ public:
            detail::g_Api->NPC_GetModifier(h_, name).IsValid();
   }
 
+  // ---- CDOTA_BaseNPC VScript getters backed by existing schema/ABI rows ----
+
+  Distance BoundingRadius2D() const noexcept {
+    return Distance{Field<schema::FieldId::m_flBoundingRadius>()};
+  }
+  bool CanSellItems() const noexcept {
+    return Field<schema::FieldId::m_bCanSellItems>();
+  }
+  float GetAdditionalBattleMusicWeight() const noexcept {
+    return Field<schema::FieldId::m_flAdditionalBattleMusicWeight>();
+  }
+  Handle GetAggroTarget() const noexcept {
+    return Field<schema::FieldId::m_hAggroTarget>();
+  }
+  Handle GetCursorCastTarget() const noexcept {
+    return Field<schema::FieldId::m_hCursorTarget>();
+  }
+  Handle GetForceAttackTarget() const noexcept {
+    return Field<schema::FieldId::m_hForceAttackTarget>();
+  }
+  CAbility GetCurrentActiveAbility() const noexcept {
+    return CAbility{Field<schema::FieldId::m_hActiveAbility>()};
+  }
+
+  Distance GetAttackRangeBuffer() const noexcept {
+    return Distance{
+        static_cast<float>(Field<schema::FieldId::m_iAttackRangeBuffer>())};
+  }
+  Distance GetBaseAttackRange() const noexcept {
+    return Distance{Field<schema::FieldId::m_flBaseAttackRange>()};
+  }
+  float GetAttacksPerSecond() const noexcept {
+    const float seconds = SecondsPerAttack().seconds;
+    return seconds > 0.0f ? 1.0f / seconds : 0.0f;
+  }
+  float GetDisplayAttackSpeed() const noexcept {
+    return static_cast<float>(BaseAttackSpeed()) * AttackSpeed();
+  }
+  float GetIncreasedAttackSpeed() const noexcept {
+    return (AttackSpeed() - 1.0f) * 100.0f;
+  }
+
+  Distance GetBaseDayTimeVisionRange() const noexcept {
+    return Distance{
+        static_cast<float>(Field<schema::FieldId::m_iDayTimeVisionRange>())};
+  }
+  Distance GetBaseNightTimeVisionRange() const noexcept {
+    return Distance{
+        static_cast<float>(Field<schema::FieldId::m_iNightTimeVisionRange>())};
+  }
+  float GetBaseHealthRegen() const noexcept {
+    return Field<schema::FieldId::m_flHealthRegen>();
+  }
+  float GetBaseMagicalResistanceValue() const noexcept {
+    return Field<schema::FieldId::m_flMagicalResistanceValue>();
+  }
+  dota::Health GetBaseMaxHealth() const noexcept {
+    return dota::Health{
+        static_cast<int32_t>(Field<schema::FieldId::m_flBaseMaxHealth>())};
+  }
+  float GetBonusManaRegen() const noexcept {
+    return Field<schema::FieldId::m_flManaRegenGain>();
+  }
+  Distance GetCollisionPadding() const noexcept {
+    return Distance{Field<schema::FieldId::m_flCollisionPadding>()};
+  }
+  Distance GetPaddedCollisionRadius() const noexcept {
+    return HullRadius() + GetCollisionPadding();
+  }
+
+  Duration GetCreationTime() const noexcept {
+    return Duration{Field<schema::FieldId::m_flCreationTime>()};
+  }
+  Duration GetLastAttackTime() const noexcept {
+    return Duration{Field<schema::FieldId::m_flLastAttackTime>()};
+  }
+  Duration GetLastDamageTime() const noexcept {
+    return Duration{Field<schema::FieldId::m_flLastDamageTime>()};
+  }
+  Duration GetLastIdleChangeTime() const noexcept {
+    return Duration{Field<schema::FieldId::m_flLastIdleChangeTime>()};
+  }
+  Duration TimeUntilNextAttack() const noexcept {
+    const float now = detail::g_Api && detail::g_Api->GameRules_GetGameTime
+                          ? detail::g_Api->GameRules_GetGameTime()
+                          : 0.0f;
+    const float ready =
+        GetLastAttackTime().seconds + SecondsPerAttack().seconds;
+    return Duration{ready > now ? ready - now : 0.0f};
+  }
+  bool AttackReady() const noexcept {
+    return CanAttack() && TimeUntilNextAttack().seconds <= 0.0f;
+  }
+
+  int32_t GetOpposingTeamNumber() const noexcept {
+    const Enum::TeamNum team = GetTeamNum();
+    if (team == Enum::TeamNum::Radiant)
+      return static_cast<int32_t>(Enum::TeamNum::Dire);
+    if (team == Enum::TeamNum::Dire)
+      return static_cast<int32_t>(Enum::TeamNum::Radiant);
+    return static_cast<int32_t>(Enum::TeamNum::None);
+  }
+  bool IsOpposingTeam(int32_t team_number) const noexcept {
+    return IsOpposingTeam(static_cast<Enum::TeamNum>(team_number));
+  }
+  bool IsOpposingTeam(Enum::TeamNum team) const noexcept {
+    return team != Enum::TeamNum::None && GetTeamNum() != team &&
+           GetTeamNum() != Enum::TeamNum::None;
+  }
+
+  Handle GetInitialGoalEntity() const noexcept {
+    return Field<schema::FieldId::m_hGoalEntity>();
+  }
+  Vec3 GetInitialGoalPosition() const noexcept {
+    return Vec3{Field<schema::FieldId::m_vInitialGoalPosition>()};
+  }
+  int32_t GetMainControllingPlayer() const noexcept {
+    return Field<schema::FieldId::m_nSoleControllingPlayer>();
+  }
+  int32_t GetPlayerOwnerID() const noexcept {
+    return Field<schema::FieldId::m_nPlayerOwnerID>();
+  }
+  bool GetMustReachEachGoalEntity() const noexcept {
+    return Field<schema::FieldId::m_bMustReachEachGoalEntity>();
+  }
+  bool GetNeverMoveToClearSpace() const noexcept {
+    return Field<schema::FieldId::m_bNeverMoveToClearSpace>();
+  }
+  bool HasInventory() const noexcept {
+    return Field<schema::FieldId::m_bHasInventory>();
+  }
+
+  bool HasAttackCapability() const noexcept {
+    return AttackCapability() != Enum::AttackCapability::None;
+  }
+  bool HasFlyMovementCapability() const noexcept {
+    return (Field<schema::FieldId::m_eMovementCapability>() &
+            static_cast<int32_t>(
+                Enum::UnitMoveCapability::DOTA_UNIT_CAP_MOVE_FLY)) != 0;
+  }
+  bool HasGroundMovementCapability() const noexcept {
+    return (Field<schema::FieldId::m_eMovementCapability>() &
+            static_cast<int32_t>(
+                Enum::UnitMoveCapability::DOTA_UNIT_CAP_MOVE_GROUND)) != 0;
+  }
+  bool HasMovementCapability() const noexcept {
+    return Field<schema::FieldId::m_eMovementCapability>() != 0;
+  }
+
+  bool IsBlind() const noexcept { return HasState(detail::kNpcStateBlind); }
+  bool IsBlockDisabled() const noexcept {
+    return HasState(detail::kNpcStateBlockDisabled);
+  }
+  bool IsCommandRestricted() const noexcept {
+    return HasState(detail::kNpcStateCommandRestricted);
+  }
+  bool IsDominated() const noexcept {
+    return HasState(detail::kNpcStateDominated);
+  }
+  bool IsEvadeDisabled() const noexcept {
+    return HasState(detail::kNpcStateEvadeDisabled);
+  }
+  bool IsFrozen() const noexcept { return HasState(detail::kNpcStateFrozen); }
+  bool IsLowAttackPriority() const noexcept {
+    return HasState(detail::kNpcStateLowAttackPriority);
+  }
+  bool IsNightmared() const noexcept {
+    return HasState(detail::kNpcStateNightmared);
+  }
+  bool IsOutOfGame() const noexcept {
+    return HasState(detail::kNpcStateOutOfGame);
+  }
+  bool IsSpeciallyDeniable() const noexcept {
+    return HasState(detail::kNpcStateSpeciallyDeniable);
+  }
+  bool IsUnableToMiss() const noexcept {
+    return HasState(detail::kNpcStateUnableToMiss);
+  }
+  bool IsUnselectable() const noexcept {
+    return HasState(detail::kNpcStateUnselectable);
+  }
+  bool IsUntargetable() const noexcept {
+    return HasState(detail::kNpcStateUntargetable) ||
+           HasState(detail::kNpcStateUntargetableAllied) ||
+           HasState(detail::kNpcStateUntargetableEnemy) ||
+           HasState(detail::kNpcStateUntargetableSelf);
+  }
+  bool PassivesDisabled() const noexcept {
+    return HasState(detail::kNpcStatePassivesDisabled);
+  }
+
+  bool IsPhantom() const noexcept {
+    return Field<schema::FieldId::m_bIsPhantom>();
+  }
+  bool IsRealHero() const noexcept {
+    return Field<schema::FieldId::m_bIsRealHero>();
+  }
+  bool UnitCanRespawn() const noexcept {
+    return Field<schema::FieldId::m_bCanRespawn>();
+  }
+  bool ProvidesVision() const noexcept {
+    return Field<schema::FieldId::m_bPrevProvidesVision>();
+  }
+  bool IsCreature() const noexcept {
+    return NameHash() == static_cast<Hash32>(UnitClassId::Creature);
+  }
+
 private:
   CAbility ResolveTreeCutter() const noexcept {
     static constexpr std::array<ItemId, 4> kCutterItems = {
@@ -2013,14 +2241,14 @@ public:
   void PickUpItem(CEntity physical_item, bool queue = false) const noexcept {
     if (!physical_item)
       return;
-    SubmitUnitOrder(OrderType::PickUpItem, physical_item.Id(),
+    SubmitUnitOrder(OrderType::PickupItem, physical_item.Id(),
                     physical_item.GetAbsOrigin(), queue, false,
                     Enum::OrderPriority::Move);
   }
   void PickUpRune(CEntity rune, bool queue = false) const noexcept {
     if (!rune)
       return;
-    SubmitUnitOrder(OrderType::PickUpRune, rune.Id(), rune.GetAbsOrigin(),
+    SubmitUnitOrder(OrderType::PickupRune, rune.Id(), rune.GetAbsOrigin(),
                     queue, false, Enum::OrderPriority::Move);
   }
   void CutTree(uint32_t tree_id, CAbility cutter = {},

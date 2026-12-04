@@ -1,4 +1,5 @@
 #include "ability_specials_lookup.hpp"
+#include "dota/generated/entity_scan_families.gen.hpp"
 #include "dota/generated/game_database.gen.hpp"
 #include "dota/generated/game_events.gen.hpp"
 #if __has_include("generated/localization.gen.hpp")
@@ -40,6 +41,7 @@
 #include "internal-sdk/client/structs/PlayerResourcePlayerTeamData_t.hpp"
 #include "internal-sdk/schema_runtime.hpp"
 
+#include "schema_bridge_internal.hpp"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -61,13 +63,12 @@
 #include <unordered_set>
 #include <vector>
 #include <winhttp.h>
-#include "schema_bridge_internal.hpp"
 
-// Split from schema_bridge.cpp (feat/host-split): byte-verbatim move, zero behavior change. // -> schema_bridge_world.cpp
+// Split from schema_bridge.cpp (feat/host-split): byte-verbatim move, zero
+// behavior change. // -> schema_bridge_world.cpp
 namespace host {
 // ==================== Live Source 2 World Traversal Helpers
 // ====================
-
 
 bool ReadGameRulesStateLiveSEH(void *gr_ptr, dota::Enum::GameState *out_state,
                                bool *out_day, bool *out_ns_night,
@@ -322,6 +323,10 @@ struct EconSchemaLayout {
   int32_t ptd_respawn_seconds = -1;
   int32_t ptd_custom_buyback = -1;
   int32_t ptd_last_buyback = -1;
+  int32_t ptd_selected_hero_id = -1;
+  int32_t ptd_can_repick = -1;
+  int32_t ptd_has_randomed = -1;
+  int32_t ptd_team_slot = -1;
 
   // PlayerResourcePlayerData_t
   int32_t pd_valid = -1;
@@ -340,6 +345,24 @@ struct EconSchemaLayout {
   int32_t dtp_earned_xp = -1;
   int32_t dtp_hero_damage = -1;
   int32_t dtp_tower_damage = -1;
+  int32_t dtp_last_hit_streak = -1;
+  int32_t dtp_last_hit_multikill = -1;
+  int32_t dtp_nearby_creep_deaths = -1;
+  int32_t dtp_claimed_denies = -1;
+  int32_t dtp_claimed_misses = -1;
+  int32_t dtp_misses = -1;
+  int32_t dtp_stuns = -1;
+  int32_t dtp_healing = -1;
+  int32_t dtp_tower_kills = -1;
+  int32_t dtp_roshan_kills = -1;
+  int32_t dtp_rune_pickups = -1;
+  int32_t dtp_gold_spent_support = -1;
+  int32_t dtp_gold_spent_consumables = -1;
+  int32_t dtp_gold_spent_items = -1;
+  int32_t dtp_gold_spent_buybacks = -1;
+  int32_t dtp_gold_lost_death = -1;
+  int32_t dtp_custom_buyback_cooldown = -1;
+  int32_t dtp_kills_per_opposing = -1;
 
   // C_Team / C_DOTATeam / C_BaseEntity
   int32_t team_score = -1;          // C_Team::m_iScore
@@ -388,6 +411,11 @@ const EconSchemaLayout &EnsureEconSchemaLayout() {
       off("PlayerResourcePlayerTeamData_t", "m_iCustomBuybackCost");
   L.ptd_last_buyback =
       off("PlayerResourcePlayerTeamData_t", "m_flLastBuybackTime");
+  L.ptd_selected_hero_id =
+      off("PlayerResourcePlayerTeamData_t", "m_nSelectedHeroID");
+  L.ptd_can_repick = off("PlayerResourcePlayerTeamData_t", "m_bCanRepick");
+  L.ptd_has_randomed = off("PlayerResourcePlayerTeamData_t", "m_bHasRandomed");
+  L.ptd_team_slot = off("PlayerResourcePlayerTeamData_t", "m_iTeamSlot");
 
   L.pd_valid = off("PlayerResourcePlayerData_t", "m_bIsValid");
   L.pd_steamid = off("PlayerResourcePlayerData_t", "m_iPlayerSteamID");
@@ -404,6 +432,28 @@ const EconSchemaLayout &EnsureEconSchemaLayout() {
   L.dtp_earned_xp = off("DataTeamPlayer_t", "m_iTotalEarnedXP");
   L.dtp_hero_damage = off("DataTeamPlayer_t", "m_flHeroDamage");
   L.dtp_tower_damage = off("DataTeamPlayer_t", "m_flTowerDamage");
+  L.dtp_last_hit_streak = off("DataTeamPlayer_t", "m_iLastHitStreak");
+  L.dtp_last_hit_multikill = off("DataTeamPlayer_t", "m_iLastHitMultikill");
+  L.dtp_nearby_creep_deaths =
+      off("DataTeamPlayer_t", "m_iNearbyCreepDeathCount");
+  L.dtp_claimed_denies = off("DataTeamPlayer_t", "m_iClaimedDenyCount");
+  L.dtp_claimed_misses = off("DataTeamPlayer_t", "m_iClaimedMissCount");
+  L.dtp_misses = off("DataTeamPlayer_t", "m_iMissCount");
+  L.dtp_stuns = off("DataTeamPlayer_t", "m_fStuns");
+  L.dtp_healing = off("DataTeamPlayer_t", "m_fHealing");
+  L.dtp_tower_kills = off("DataTeamPlayer_t", "m_iTowerKills");
+  L.dtp_roshan_kills = off("DataTeamPlayer_t", "m_iRoshanKills");
+  L.dtp_rune_pickups = off("DataTeamPlayer_t", "m_iRunePickups");
+  L.dtp_gold_spent_support = off("DataTeamPlayer_t", "m_iGoldSpentOnSupport");
+  L.dtp_gold_spent_consumables =
+      off("DataTeamPlayer_t", "m_iGoldSpentOnConsumables");
+  L.dtp_gold_spent_items = off("DataTeamPlayer_t", "m_iGoldSpentOnItems");
+  L.dtp_gold_spent_buybacks = off("DataTeamPlayer_t", "m_iGoldSpentOnBuybacks");
+  L.dtp_gold_lost_death = off("DataTeamPlayer_t", "m_iGoldLostToDeath");
+  L.dtp_custom_buyback_cooldown =
+      off("DataTeamPlayer_t", "m_flCustomBuybackCooldown");
+  L.dtp_kills_per_opposing =
+      off("DataTeamPlayer_t", "m_nKillsPerOpposingTeamMember");
 
   L.team_score = off("C_Team", "m_iScore");
   L.team_hero_kills = off("C_DOTATeam", "m_iHeroKills");
@@ -439,6 +489,21 @@ bool ReadI32At(uintptr_t base, int32_t off, int32_t *out,
 
 bool ReadI32At(uintptr_t base, int32_t off, int32_t *out) noexcept {
   return ReadI32At(base, off, out, nullptr);
+}
+
+bool ReadBoolAt(uintptr_t base, int32_t off, bool *out,
+                dota::EconomyDiagnosticsAbi *diag) noexcept {
+  if (off < 0 || !out) {
+    if (diag)
+      ++diag->unresolved_schema_offsets;
+    return false;
+  }
+  if (!sdk::schema::safe_read<bool>(base + static_cast<uintptr_t>(off), out)) {
+    if (diag)
+      ++diag->unverified_field_reads;
+    return false;
+  }
+  return true;
 }
 
 bool ReadF32At(uintptr_t base, int32_t off, float *out,
@@ -480,11 +545,17 @@ bool ReadU64At(uintptr_t base, int32_t off, uint64_t *out,
 bool ReadPlayerTeamDataElemSEH(uintptr_t elem, int32_t pid, float game_time,
                                const EconSchemaLayout &L,
                                dota::PlayerEconomyAbi *out,
+                               dota::PlayerResourceStatsAbi *out_stats,
                                dota::EconomyDiagnosticsAbi *diag) noexcept {
   if (!out)
     return false;
   *out = {};
   out->player_id = pid;
+  if (out_stats) {
+    if (out_stats->player_id != pid)
+      *out_stats = {};
+    out_stats->player_id = pid;
+  }
 
   uint32_t raw_hero = 0;
   bool hero_ok = false;
@@ -525,6 +596,28 @@ bool ReadPlayerTeamDataElemSEH(uintptr_t elem, int32_t pid, float game_time,
     out->buyback_cooldown = diff > 0.0f ? diff : 0.0f;
   }
 
+  if (out_stats) {
+    int32_t selected_hero_id = 0;
+    int32_t team_slot = -1;
+    bool can_repick = false;
+    bool has_randomed = false;
+    const bool draft_ok =
+        ReadI32At(elem, L.ptd_selected_hero_id, &selected_hero_id, diag) &&
+        ReadI32At(elem, L.ptd_team_slot, &team_slot, diag) &&
+        ReadI32At(elem, L.ptd_custom_buyback, &out_stats->custom_buyback_cost,
+                  diag) &&
+        ReadBoolAt(elem, L.ptd_can_repick, &can_repick, diag) &&
+        ReadBoolAt(elem, L.ptd_has_randomed, &has_randomed, diag);
+    if (draft_ok) {
+      out_stats->selected_hero_id = selected_hero_id;
+      out_stats->team_slot = team_slot;
+      out_stats->can_repick = can_repick;
+      out_stats->has_randomed = has_randomed;
+      out_stats->valid_mask |=
+          static_cast<uint32_t>(dota::PlayerResourceStatValid::Draft);
+    }
+  }
+
   const bool ok = kills_ok && deaths_ok && assists_ok;
   if (ok) {
     out->valid_mask |= static_cast<uint32_t>(dota::EconomyValid::TeamData);
@@ -539,6 +632,7 @@ bool ReadPlayerTeamDataElemSEH(uintptr_t elem, int32_t pid, float game_time,
 bool ReadDataTeamPlayerElemSEH(uintptr_t elem, const EconSchemaLayout &L,
                                uint64_t *out_steamid,
                                dota::PlayerEconomyAbi *out,
+                               dota::PlayerResourceStatsAbi *out_stats,
                                dota::EconomyDiagnosticsAbi *diag) noexcept {
   if (!out || !out_steamid)
     return false;
@@ -584,7 +678,128 @@ bool ReadDataTeamPlayerElemSEH(uintptr_t elem, const EconSchemaLayout &L,
     out->tower_damage = tower_dmg;
   }
 
+  if (out_stats) {
+    const bool scoreboard_ok =
+        ReadI32At(elem, L.dtp_last_hit_streak, &out_stats->last_hit_streak,
+                  diag) &&
+        ReadI32At(elem, L.dtp_last_hit_multikill,
+                  &out_stats->last_hit_multikill, diag) &&
+        ReadI32At(elem, L.dtp_nearby_creep_deaths,
+                  &out_stats->nearby_creep_deaths, diag) &&
+        ReadI32At(elem, L.dtp_claimed_denies, &out_stats->claimed_denies,
+                  diag) &&
+        ReadI32At(elem, L.dtp_claimed_misses, &out_stats->claimed_misses,
+                  diag) &&
+        ReadI32At(elem, L.dtp_misses, &out_stats->misses, diag);
+    if (scoreboard_ok)
+      out_stats->valid_mask |=
+          static_cast<uint32_t>(dota::PlayerResourceStatValid::Scoreboard);
+
+    const bool utility_ok =
+        ReadF32At(elem, L.dtp_healing, &out_stats->healing, diag) &&
+        ReadF32At(elem, L.dtp_stuns, &out_stats->stuns, diag) &&
+        ReadI32At(elem, L.dtp_tower_kills, &out_stats->tower_kills, diag) &&
+        ReadI32At(elem, L.dtp_roshan_kills, &out_stats->roshan_kills, diag) &&
+        ReadI32At(elem, L.dtp_rune_pickups, &out_stats->rune_pickups, diag);
+    if (utility_ok)
+      out_stats->valid_mask |=
+          static_cast<uint32_t>(dota::PlayerResourceStatValid::Utility);
+
+    const bool spending_ok =
+        ReadI32At(elem, L.dtp_gold_spent_support,
+                  &out_stats->gold_spent_on_support, diag) &&
+        ReadI32At(elem, L.dtp_gold_spent_consumables,
+                  &out_stats->gold_spent_on_consumables, diag) &&
+        ReadI32At(elem, L.dtp_gold_spent_items, &out_stats->gold_spent_on_items,
+                  diag) &&
+        ReadI32At(elem, L.dtp_gold_spent_buybacks,
+                  &out_stats->gold_spent_on_buybacks, diag) &&
+        ReadI32At(elem, L.dtp_gold_lost_death, &out_stats->gold_lost_to_death,
+                  diag) &&
+        ReadF32At(elem, L.dtp_custom_buyback_cooldown,
+                  &out_stats->custom_buyback_cooldown, diag);
+    if (spending_ok)
+      out_stats->valid_mask |=
+          static_cast<uint32_t>(dota::PlayerResourceStatValid::Spending);
+
+    bool kill_matrix_ok = L.dtp_kills_per_opposing >= 0;
+    for (size_t i = 0; i < 24; ++i) {
+      const int32_t field_offset =
+          L.dtp_kills_per_opposing >= 0
+              ? L.dtp_kills_per_opposing +
+                    static_cast<int32_t>(i * sizeof(int32_t))
+              : -1;
+      kill_matrix_ok =
+          kill_matrix_ok &&
+          ReadI32At(elem, field_offset,
+                    &out_stats->kills_per_opposing_team_member[i], diag);
+    }
+    if (kill_matrix_ok)
+      out_stats->valid_mask |=
+          static_cast<uint32_t>(dota::PlayerResourceStatValid::KillMatrix);
+  }
+
   return ReadU64At(elem, L.dtp_steamid, out_steamid, diag);
+}
+
+void MergePlayerResourceStatsLocked(dota::PlayerResourceStatsAbi &dst,
+                                    const dota::PlayerResourceStatsAbi &src) {
+  if (dst.player_id != src.player_id)
+    dst = {};
+  dst.player_id = src.player_id;
+  const uint32_t bits = src.valid_mask;
+  if (dota::HasPlayerResourceStatValid(
+          bits, dota::PlayerResourceStatValid::Identity)) {
+    if (!src.name.empty())
+      dst.name = src.name;
+    dst.fully_joined = src.fully_joined;
+    dst.fake_client = src.fake_client;
+    dst.broadcaster = src.broadcaster;
+    dst.broadcaster_channel = src.broadcaster_channel;
+    dst.broadcaster_channel_slot = src.broadcaster_channel_slot;
+    dst.connection_state = src.connection_state;
+  }
+  if (dota::HasPlayerResourceStatValid(bits,
+                                       dota::PlayerResourceStatValid::Draft)) {
+    dst.can_repick = src.can_repick;
+    dst.has_randomed = src.has_randomed;
+    dst.selected_hero_id = src.selected_hero_id;
+    dst.team_slot = src.team_slot;
+    dst.custom_buyback_cost = src.custom_buyback_cost;
+  }
+  if (dota::HasPlayerResourceStatValid(
+          bits, dota::PlayerResourceStatValid::Scoreboard)) {
+    dst.last_hit_streak = src.last_hit_streak;
+    dst.last_hit_multikill = src.last_hit_multikill;
+    dst.nearby_creep_deaths = src.nearby_creep_deaths;
+    dst.claimed_denies = src.claimed_denies;
+    dst.claimed_misses = src.claimed_misses;
+    dst.misses = src.misses;
+  }
+  if (dota::HasPlayerResourceStatValid(
+          bits, dota::PlayerResourceStatValid::Utility)) {
+    dst.healing = src.healing;
+    dst.stuns = src.stuns;
+    dst.tower_kills = src.tower_kills;
+    dst.roshan_kills = src.roshan_kills;
+    dst.rune_pickups = src.rune_pickups;
+  }
+  if (dota::HasPlayerResourceStatValid(
+          bits, dota::PlayerResourceStatValid::Spending)) {
+    dst.gold_spent_on_support = src.gold_spent_on_support;
+    dst.gold_spent_on_consumables = src.gold_spent_on_consumables;
+    dst.gold_spent_on_items = src.gold_spent_on_items;
+    dst.gold_spent_on_buybacks = src.gold_spent_on_buybacks;
+    dst.gold_lost_to_death = src.gold_lost_to_death;
+    dst.custom_buyback_cooldown = src.custom_buyback_cooldown;
+  }
+  if (dota::HasPlayerResourceStatValid(
+          bits, dota::PlayerResourceStatValid::KillMatrix)) {
+    for (size_t i = 0; i < 24; ++i)
+      dst.kills_per_opposing_team_member[i] =
+          src.kills_per_opposing_team_member[i];
+  }
+  dst.valid_mask |= bits;
 }
 
 // C_DOTATeam / C_Team scoreboard. `valid` requires every numeric field to have
@@ -689,10 +904,16 @@ void ReadTeamStatsFromRawSEH(void *raw, dota::Handle h,
 // Identity from a player controller. m_iszPlayerName is an inline char[128]
 // (CBasePlayerController.hpp), so no symbol-table lookup or pointer chase is
 // involved; m_steamID is the SteamID64 and m_bIsHLTV the spectator flag.
-void ReadPlayerControllerIdentitySEH(void *raw, int32_t pid,
-                                     dota::PlayerInfoAbi *out) noexcept {
+void ReadPlayerControllerIdentitySEH(
+    void *raw, int32_t pid, dota::PlayerInfoAbi *out,
+    dota::PlayerResourceStatsAbi *out_stats) noexcept {
   *out = {};
   out->player_id = pid;
+  if (out_stats) {
+    if (out_stats->player_id != pid)
+      *out_stats = {};
+    out_stats->player_id = pid;
+  }
   char name[128]{};
   bool got_name = false;
   __try {
@@ -710,6 +931,11 @@ void ReadPlayerControllerIdentitySEH(void *raw, int32_t pid,
   }
   if (got_name) {
     out->name_hash = dota::Hash(name);
+    if (out_stats) {
+      out_stats->name = host::InternString(name);
+      out_stats->valid_mask |=
+          static_cast<uint32_t>(dota::PlayerResourceStatValid::Identity);
+    }
   }
   out->has_identity = out->name_hash != 0u || out->xuid != 0u || out->is_hltv;
 }
@@ -717,16 +943,29 @@ void ReadPlayerControllerIdentitySEH(void *raw, int32_t pid,
 // Identity from C_DOTA_PlayerResource::m_vecPlayerData
 // (PlayerResourcePlayerData_t.hpp: m_bIsValid, m_iPlayerSteamID,
 // m_iPlayerTeam, m_bIsBot).
-bool ReadPlayerDataIdentitySEH(uintptr_t elem, int32_t pid,
-                               dota::PlayerInfoAbi *out) noexcept {
+bool ReadPlayerDataIdentitySEH(
+    uintptr_t elem, int32_t pid, dota::PlayerInfoAbi *out,
+    dota::PlayerResourceStatsAbi *out_stats) noexcept {
   *out = {};
   out->player_id = pid;
   bool valid = false;
+  bool fully_joined = false;
+  bool fake_client = false;
+  bool broadcaster = false;
+  uint32_t broadcaster_channel = 0;
+  uint32_t broadcaster_channel_slot = 0;
+  int32_t connection_state = 0;
   __try {
     auto *pd = reinterpret_cast<sdk::PlayerResourcePlayerData_t *>(elem);
     valid = pd->m_bIsValid();
     out->xuid = pd->m_iPlayerSteamID();
     out->is_bot = pd->m_bIsBot();
+    fully_joined = pd->m_bFullyJoinedServer();
+    fake_client = pd->m_bFakeClient();
+    broadcaster = pd->m_bIsBroadcaster();
+    broadcaster_channel = pd->m_iBroadcasterChannel();
+    broadcaster_channel_slot = pd->m_iBroadcasterChannelSlot();
+    connection_state = pd->m_iConnectionState();
     switch (pd->m_iPlayerTeam()) {
     case static_cast<int32_t>(dota::Enum::TeamNum::Radiant):
       out->team = dota::Enum::TeamNum::Radiant;
@@ -742,6 +981,21 @@ bool ReadPlayerDataIdentitySEH(uintptr_t elem, int32_t pid,
     }
   } __except (EXCEPTION_EXECUTE_HANDLER) {
     valid = false;
+  }
+  if (out_stats) {
+    if (out_stats->player_id != pid)
+      *out_stats = {};
+    out_stats->player_id = pid;
+    if (valid) {
+      out_stats->fully_joined = fully_joined;
+      out_stats->fake_client = fake_client;
+      out_stats->broadcaster = broadcaster;
+      out_stats->broadcaster_channel = broadcaster_channel;
+      out_stats->broadcaster_channel_slot = broadcaster_channel_slot;
+      out_stats->connection_state = connection_state;
+      out_stats->valid_mask |=
+          static_cast<uint32_t>(dota::PlayerResourceStatValid::Identity);
+    }
   }
   out->has_identity = valid && (out->xuid != 0u || out->is_bot);
   return valid;
@@ -820,22 +1074,25 @@ void ScanLiveEntityChunksLocked(uintptr_t client_base) {
   uint32_t stride = patterns::client::resolve_entity_identity_stride();
   uint32_t hdisp = patterns::client::resolve_entity_handle_disp();
 
-  dota::Hash32 hHero = dota::Hash("C_DOTA_BaseNPC_Hero");
-  dota::Hash32 hCreep = dota::Hash("C_DOTA_BaseNPC_Creep");
-  dota::Hash32 hTower = dota::Hash("C_DOTA_BaseNPC_Tower");
-  dota::Hash32 hBuilding = dota::Hash("C_DOTA_BaseNPC_Building");
-  dota::Hash32 hCourier = dota::Hash("C_DOTA_Unit_Courier");
-  dota::Hash32 hObsWard = dota::Hash("CDOTA_NPC_Observer_Ward");
-  dota::Hash32 hSentryWard = dota::Hash("CDOTA_NPC_Observer_Ward_TrueSight");
-  dota::Hash32 hRune = dota::Hash("C_DOTA_Item_Rune");
-  dota::Hash32 hPhysItem = dota::Hash("C_DOTA_Item_Physical");
-  dota::Hash32 hTempTree = dota::Hash("C_DOTA_TempTree");
-  dota::Hash32 hGameRulesPrx = dota::Hash("C_DOTAGamerulesProxy");
-  dota::Hash32 hPlayerRes = dota::Hash("C_DOTA_PlayerResource");
-  dota::Hash32 hPlayerCtrl = dota::Hash("C_DOTAPlayerController");
-  dota::Hash32 hNpcAdditive = dota::Hash("C_DOTA_BaseNPC_Additive");
-  dota::Hash32 hDotaTeam = dota::Hash("C_DOTATeam");
-  dota::Hash32 hDataNonSpectator = dota::Hash("C_DOTA_DataNonSpectator");
+  // Scan families: class names live only in tools/codegen/entity_families.json;
+  // the hashes below come from the dump-derived census via
+  // dota/generated/entity_scan_families.gen.hpp (just gen-routing).
+  dota::Hash32 hHero = dota::scan::kScanHero;
+  dota::Hash32 hCreep = dota::scan::kScanCreep;
+  dota::Hash32 hTower = dota::scan::kScanTower;
+  dota::Hash32 hBuilding = dota::scan::kScanBuilding;
+  dota::Hash32 hCourier = dota::scan::kScanCourier;
+  dota::Hash32 hObsWard = dota::scan::kScanObsWard;
+  dota::Hash32 hSentryWard = dota::scan::kScanSentryWard;
+  dota::Hash32 hRune = dota::scan::kScanRune;
+  dota::Hash32 hPhysItem = dota::scan::kScanPhysItem;
+  dota::Hash32 hTempTree = dota::scan::kScanTempTree;
+  dota::Hash32 hGameRulesPrx = dota::scan::kScanGameRulesPrx;
+  dota::Hash32 hPlayerRes = dota::scan::kScanPlayerRes;
+  dota::Hash32 hPlayerCtrl = dota::scan::kScanPlayerCtrl;
+  dota::Hash32 hNpcAdditive = dota::scan::kScanNpcAdditive;
+  dota::Hash32 hDotaTeam = dota::scan::kScanDotaTeam;
+  dota::Hash32 hDataNonSpectator = dota::scan::kScanDataNonSpectator;
 
   if (chunk_disp == 0 || stride == 0 || hdisp == 0)
     WarnEntityPatternsUnresolvedOnce();
@@ -924,7 +1181,8 @@ void ScanLiveEntityChunksLocked(uintptr_t client_base) {
           ReadLocalControllerInfoSEH(raw, &is_local, &pid, &tb, &assigned_hero);
           if (pid >= 0) {
             dota::PlayerInfoAbi ident{};
-            ReadPlayerControllerIdentitySEH(raw, pid, &ident);
+            auto &stats = g_Runtime.player_resource_stats[pid];
+            ReadPlayerControllerIdentitySEH(raw, pid, &ident, &stats);
             if (ident.has_identity)
               MergePlayerIdentityLocked(pid, ident);
           }
@@ -1097,7 +1355,8 @@ void ScanLiveEntityChunksLocked(uintptr_t client_base) {
           uintptr_t elem = data + static_cast<size_t>(pid) *
                                       static_cast<size_t>(econ_layout.pd_size);
           dota::PlayerInfoAbi ident{};
-          if (ReadPlayerDataIdentitySEH(elem, pid, &ident))
+          auto &stats = g_Runtime.player_resource_stats[pid];
+          if (ReadPlayerDataIdentitySEH(elem, pid, &ident, &stats))
             MergePlayerIdentityLocked(pid, ident);
           ++g_Runtime.econ_diag.player_data_records;
         }
@@ -1116,8 +1375,9 @@ void ScanLiveEntityChunksLocked(uintptr_t client_base) {
           uintptr_t elem = data + static_cast<size_t>(pid) *
                                       static_cast<size_t>(econ_layout.ptd_size);
           dota::PlayerEconomyAbi econ{};
+          auto &stats = g_Runtime.player_resource_stats[pid];
           if (!ReadPlayerTeamDataElemSEH(elem, pid, g_Runtime.game_time,
-                                         econ_layout, &econ,
+                                         econ_layout, &econ, &stats,
                                          &g_Runtime.econ_diag))
             continue;
           ++g_Runtime.econ_diag.player_team_data_records;
@@ -1165,8 +1425,10 @@ void ScanLiveEntityChunksLocked(uintptr_t client_base) {
 
         uint64_t steamid = 0;
         dota::PlayerEconomyAbi overlay{};
-        const bool steamid_ok = ReadDataTeamPlayerElemSEH(
-            elem, econ_layout, &steamid, &overlay, &g_Runtime.econ_diag);
+        dota::PlayerResourceStatsAbi stats_overlay{};
+        const bool steamid_ok =
+            ReadDataTeamPlayerElemSEH(elem, econ_layout, &steamid, &overlay,
+                                      &stats_overlay, &g_Runtime.econ_diag);
         auto sit =
             steamid_ok ? steamid_to_pid.find(steamid) : steamid_to_pid.end();
         if (sit == steamid_to_pid.end()) {
@@ -1177,6 +1439,9 @@ void ScanLiveEntityChunksLocked(uintptr_t client_base) {
           continue;
         }
         ++g_Runtime.econ_diag.data_team_joined;
+        stats_overlay.player_id = sit->second;
+        MergePlayerResourceStatsLocked(
+            g_Runtime.player_resource_stats[sit->second], stats_overlay);
 
         // Overlay onto the matching PlayerResource record. Only bits the
         // reader set are copied, so a partially resolved source can never
@@ -1300,7 +1565,6 @@ void UpdateFoWAwarenessLocked() {
     }
   }
 }
-
 
 // Lock-free replica of host_impl::HealthPred_IncomingDamage scoped for
 // BeginTick, where g_Runtime.mtx (+ g_Mock.mtx in mock mode) is already held:

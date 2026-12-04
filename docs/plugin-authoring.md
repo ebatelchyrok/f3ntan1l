@@ -298,6 +298,36 @@ void OnGameEvent(const GameEventExAbi& ev) {
 Типы ключей: String→`Hash32`, Bool/Byte/Short/Long/Player→int, Float→float.
 Если ключа нет — `fn::Option` пуст; не полагайтесь на конкретное событие в каждом патче.
 
+Подписки без повторов — курсор на подписчика (начинайте с `0`):
+
+```cpp
+uint64_t cursor = 0;  // состояние подписки, храните в плагине
+void OnUpdate(float) {
+  events::Listen(events::GameEventId::DotaPlayerKill, cursor,
+                 [&](events::GameEventView v) {
+    auto kill = events::From<events::payload::DotaPlayerKill::View>(v);
+    // ...
+  });
+}
+```
+
+Каждый вызов отдаёт только события новее курсора и двигает его; два
+подписчика с разными курсорами не отбирают события друг у друга. То же через
+сырой `events::ListenSince(span, cursor)` — буфер ваш (стек), без TLS.
+
+Типизированные посты — билдеры из `dota/generated/game_event_fire.gen.hpp`
+(уже в umbrella, COFF-safe): одно поле на ключ, неуказанные пропускаются.
+
+```cpp
+fire::DotaPlayerKill::Fire({
+    .Bounty = fn::Option<int64_t>{250},
+    .VictimUserid = fn::Option<int64_t>{7},
+});
+```
+
+Пары View/Params на событие всегда согласованы: расхождение ключ-состава
+одного артефакта без регенерации второго ломает сборку, а не матч.
+
 ## 8. UI
 
 ### Retained menu (работает и в COFF)

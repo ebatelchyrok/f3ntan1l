@@ -19,12 +19,15 @@
 //   * `db::ThreatSpec` + `kThreats`        (ThreatData.THREAT_PROFILE /
 //                                           THREAT_TETHER_RANGE /
 //                                           THREATS_ON_SELF)
-//   * the `Find*` / classification helpers that only read those tables.
+//   * `db::RecipeSpec` + `kRecipes`        (resolved item recipe graph)
+//   * `db::HeroTalentSpec` + `kHeroTalents` (Ability10..17 per hero)
+//   * `db::HeroFacetSpec` + `kHeroFacets`  (hero/unit Facets blocks)
+//   * the `Find*` / classification / recipe / talent / facet helpers that only
+//     read those tables.
 //
-// The recipe (`kRecipes`), talent (`kHeroTalents`) and facet (`kHeroFacets`)
-// blocks are deliberately *not* duplicated here: `--emit recipes`,
-// `--emit talents` and `--emit facets` own them, so a game build can compose
-// the reference header from the four artifacts without two copies drifting.
+// The recipe/talent/facet blocks share their renderers with `--emit recipes`,
+// `--emit talents` and `--emit facets`; the composite artifact does not
+// maintain a second copy of the row-formatting rules.
 //
 // Inputs: the resolved DomainTables (ItemId / AbilityId / HeroId / BuffId
 // enumerators, themselves derived from VPK scripts + schema classes + wrapper
@@ -151,13 +154,18 @@ struct GameDatabaseTables {
   std::vector<GameDatabaseAbilityRow> abilities; // sorted by hash
   std::vector<GameDatabaseHeroRow> heroes;       // sorted by hash
   std::vector<GameDatabaseThreatRow> threats;    // sorted by hash
+  std::vector<DomainRecipeRow> recipes;      // sorted by result/component id
+  std::vector<DomainTalentRow> hero_talents; // sorted by hero id
+  std::vector<DomainFacetRow> hero_facets;   // sorted by hero/facet hash
+  std::size_t recipe_component_slots = 4;
   std::map<std::string, std::int64_t> counts;
   std::map<std::string, std::int64_t> skips;
   std::map<std::string, std::string> sources; // domain vdata/scripts/lua
 };
 
-// Resolves the five tables from the domain enums and the Lua gameplay dumps.
-// Deterministic: enumeration order never influences the result.
+// Resolves the eight tables from the domain enums, VPK-backed domain rows and
+// Lua gameplay dumps. Deterministic: enumeration order never influences the
+// result.
 GameDatabaseTables BuildGameDatabaseTables(const DomainTables &domain,
                                            const LuaGameDatabase &lua);
 
@@ -168,8 +176,8 @@ bool WriteGameDatabaseArtifact(const GameDatabaseTables &tables,
                                const fs::path &out_dir,
                                std::size_t &bytes_written, std::string &error);
 
-// Counts of the five committed arrays vs the emitted ones. Row content is not
-// diffed: the reference emits the rows from the same Lua dumps with the same
+// Counts of the eight committed arrays vs the emitted ones. Row content is not
+// diffed here: the reference emits the rows from the same inputs with the same
 // typed structs, but formatting/float spelling is not a contract; the counts
 // and the deterministic double render are.
 struct GameDatabaseParity {
@@ -185,12 +193,18 @@ struct GameDatabaseParity {
   std::size_t emitted_threats = 0;
   std::size_t committed_poppers = 0;
   std::size_t emitted_poppers = 0;
+  std::size_t committed_recipes = 0;
+  std::size_t emitted_recipes = 0;
+  std::size_t committed_talents = 0;
+  std::size_t emitted_talents = 0;
+  std::size_t committed_facets = 0;
+  std::size_t emitted_facets = 0;
   std::size_t mismatched_struct_lines = 0; // struct ABI drift
   std::vector<std::string> mismatches;     // human readable, capped
 };
 
 // Reads <committed_dir>/game_database.gen.hpp and compares array counts plus
-// the ItemSpec/AbilitySpec/HeroSpec/ThreatSpec struct layouts.
+// all seven emitted spec struct layouts.
 GameDatabaseParity
 CheckCommittedGameDatabaseParity(const GameDatabaseTables &tables,
                                  const fs::path &committed_dir);

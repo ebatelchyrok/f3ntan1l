@@ -2,6 +2,7 @@
 
 #include "dota/engine_io.hpp"
 #include "dota/entities.hpp"
+#include "dota/generated/orders_issue.gen.hpp"
 #include "dota/player_economy.hpp"
 #include "dota/query.hpp"
 #include "dota/scene_gfx_gui.hpp"
@@ -154,43 +155,12 @@ IssueTagged(Enum::UnitOrder order, CEntity issuer, CEntity target = {},
   return SubmitTagged(req);
 }
 
-inline bool MoveTo(CEntity issuer, Vector pos, Hash32 tag_hash = 0,
-                   float dedup_window_sec = 0.05f) noexcept {
-  return IssueTagged(Enum::UnitOrder::MoveToPosition, issuer, {}, pos, {},
-                     tag_hash, Enum::OrderPriority::OrbwalkMove,
-                     dedup_window_sec);
-}
-
-inline bool AttackTarget(CEntity issuer, CEntity target, Hash32 tag_hash = 0,
-                         float dedup_window_sec = 0.05f) noexcept {
-  return IssueTagged(Enum::UnitOrder::AttackTarget, issuer, target, {}, {},
-                     tag_hash, Enum::OrderPriority::StandardCast,
-                     dedup_window_sec);
-}
-
-inline bool
-CastTarget(CAbility ab, CEntity issuer, CEntity target, Hash32 tag_hash = 0,
-           Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
-           float dedup_window_sec = 0.05f) noexcept {
-  return IssueTagged(Enum::UnitOrder::CastTarget, issuer, target, {}, ab,
-                     tag_hash, prio, dedup_window_sec);
-}
-
-inline bool
-CastPos(CAbility ab, CEntity issuer, Vector pos, Hash32 tag_hash = 0,
-        Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
-        float dedup_window_sec = 0.05f) noexcept {
-  return IssueTagged(Enum::UnitOrder::CastPosition, issuer, {}, pos, ab,
-                     tag_hash, prio, dedup_window_sec);
-}
-
-inline bool
-CastNoTarget(CAbility ab, CEntity issuer, Hash32 tag_hash = 0,
-             Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
-             float dedup_window_sec = 0.05f) noexcept {
-  return IssueTagged(Enum::UnitOrder::CastNoTarget, issuer, {}, {}, ab,
-                     tag_hash, prio, dedup_window_sec);
-}
+// Per-order typed submit helpers (MoveToPosition, AttackTarget, CastTarget,
+// CastPosition, CastNoTarget and 39 more) are generated in
+// dota/generated/orders_issue.gen.hpp from
+// tools/codegen-cue/canonical_orders.cue. The retired handwritten spelling
+// MoveTo survives as a thin generated wrapper; AttackTarget, CastTarget and
+// CastNoTarget keep their call shapes through new defaults.
 
 inline bool IsUnderManualOverride(CEntity unit,
                                   Duration window = Duration{0.35f}) noexcept {

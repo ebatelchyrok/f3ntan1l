@@ -7,18 +7,12 @@
 
 filegroup(
     name = "python_tools",
-    srcs = glob(["*.py"]),
+    srcs = glob(["gen/*.py", "check/*.py", "probe/*.py", "lib/*.py", "*.py"]),
     visibility = ["PUBLIC"],
 )
 
 export_file(
     name = "generate_omni_types",
-    src = "generate_omni_types.py",
-    visibility = ["PUBLIC"],
-)
-
-export_file(
-    name = "gen_domain_sdk",
-    src = "gen_domain_sdk.py",
+    src = "gen/generate_omni_types.py",
     visibility = ["PUBLIC"],
 )

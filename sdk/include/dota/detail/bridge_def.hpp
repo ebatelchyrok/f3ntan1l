@@ -1,5 +1,7 @@
 #pragma once
 
+#include "dota/player_resource_abi.hpp"
+
 // Single-Source X-Macro IDL declaring the unified ABI between Host DLL and
 // plugins (.dll / .obj COFF).
 
@@ -437,6 +439,10 @@
     (int32_t player_id, dota::PlayerEconomyAbi *out_econ))                     \
   X(bool, Player_GetPlayerInfo,                                                \
     (int32_t player_id, dota::PlayerInfoAbi *out_info))                        \
+  X(bool, Player_GetResourceStats,                                             \
+    (int32_t player_id, dota::PlayerResourceStatsAbi *out_stats))              \
+  X(bool, Player_GetResourceSummary,                                           \
+    (dota::PlayerResourceSummaryAbi * out_summary))                            \
   X(bool, Player_GetEconomyDiagnostics,                                        \
     (dota::EconomyDiagnosticsAbi * out_diag))                                  \
   X(bool, Team_GetStats,                                                       \
@@ -699,6 +705,8 @@
   X(size_t, Events_CopyText, (dota::TextInputEvent * out, size_t max_count))   \
   X(size_t, Events_CopyGame, (dota::GameEventAbi * out, size_t max_count))     \
   X(size_t, Events_CopyGameEx, (dota::GameEventExAbi * out, size_t max_count)) \
+  X(size_t, Events_CopyGameExSince,                                            \
+    (dota::GameEventExAbi * out, size_t max_count, uint64_t * cursor))         \
   X(size_t, Events_CopyGesture, (dota::GestureEvent * out, size_t max_count))  \
   X(size_t, Events_CopySpawned, (dota::Handle * out, size_t max_count))        \
   X(size_t, Events_CopyDying, (dota::Handle * out, size_t max_count))          \
@@ -784,18 +792,17 @@
   X(void, Ui_TableNextRow, ())                                                 \
   X(void, Ui_TableNextColumn, ())                                              \
   X(void, Ui_TableSetupColumn,                                                 \
-    (std::string_view label, uint32_t flags, float width))                      \
+    (std::string_view label, uint32_t flags, float width))                     \
                                                                                \
-  /* Hash-gated schema / interface / global / resource gates.                 \
+  /* Hash-gated schema / interface / global / resource gates.                  \
      Every address, vtable slot and module fact lives in the host; the SDK     \
      only names hashes. Interface_CallByHash dispatches through a host-only    \
-     slot map; unresolved method/interface hashes return false. */              \
+     slot map; unresolved method/interface hashes return false. */             \
   X(int32_t, Schema_ResolveOffsetByHash,                                       \
-    (dota::Hash32 mod_hash, dota::Hash32 class_hash,                           \
-     dota::Hash32 field_hash))                                                 \
+    (dota::Hash32 mod_hash, dota::Hash32 class_hash, dota::Hash32 field_hash)) \
   X(bool, Schema_GetStatic,                                                    \
-    (dota::Hash32 mod_hash, dota::Hash32 class_hash,                           \
-     dota::Hash32 field_hash, void *out_bytes, size_t size))                   \
+    (dota::Hash32 mod_hash, dota::Hash32 class_hash, dota::Hash32 field_hash,  \
+     void *out_bytes, size_t size))                                            \
   X(void *, Interface_Acquire, (dota::Hash32 interface_hash))                  \
   X(uint32_t, Interface_GetStatus, (dota::Hash32 interface_hash))              \
   X(bool, Interface_CallByHash,                                                \

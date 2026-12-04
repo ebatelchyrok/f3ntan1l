@@ -42,22 +42,33 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
+sys.path.insert(0, str(REPO_ROOT / "tools"))
+from lib.fentanyl_paths import dota_game_bin_dir as _dota_game_bin_dir
+
 DEFAULT_PATTERNS = REPO_ROOT / "source2-dump" / "patterns.json"
 DEFAULT_HEADER = (
     REPO_ROOT / "source2-dump" / "fenv-schema" / "worker" / "src" / "probe_patterns.hpp"
 )
-GAME_BIN = Path(r"G:\SteamLibrary\steamapps\common\dota 2 beta\game\dota\bin\win64")
+
+
+def _default_game_bin() -> Path | None:
+    return _dota_game_bin_dir()
+
+GAME_BIN = _default_game_bin()
 
 # name -> (module, documented anchor RVA). Fixtures copied from the contracts
 # named in patterns.json `probe_entries[].source`.
+# 7004 (SR 11300839): unique pattern matches moved vs 6996 (preflight
+# VERIFIED, same signatures and disp expectations). 6996 anchors were
+# 0x1C1A0C1/0x1C1A15C/0x1C1A1FA/0x1BED2B0/0x2C957C0/0x2C96F10/0x187741B.
 PROBE_ANCHORS = {
-    "OrderQueueCount": ("client.dll", 0x1C19BD1),
-    "OrderQueueEntries": ("client.dll", 0x1C19C6C),
-    "OrderQueueAppend": ("client.dll", 0x1C19D0A),
-    "ProjectileSpawnCore": ("client.dll", 0x1BECDC0),
-    "NavMeshGetGroundHeight": ("server.dll", 0x2C949A0),
-    "NavMeshGetNearestNav": ("server.dll", 0x2C960F0),
-    "GameEntitySystem": ("client.dll", 0x1876F2B),
+    "OrderQueueCount": ("client.dll", 0x1FA7021),
+    "OrderQueueEntries": ("client.dll", 0x1FA70BC),
+    "OrderQueueAppend": ("client.dll", 0x1FA715A),
+    "ProjectileSpawnCore": ("client.dll", 0x1F7C8F0),
+    "NavMeshGetGroundHeight": ("server.dll", 0x331E0B0),
+    "NavMeshGetNearestNav": ("server.dll", 0x331F800),
+    "GameEntitySystem": ("client.dll", 0x1C0267B),
 }
 
 
@@ -177,12 +188,20 @@ def main() -> int:
     parser.add_argument(
         "--client-dll",
         type=Path,
-        default=Path(os.environ.get("FENTANYL_CLIENT_DLL", GAME_BIN / "client.dll")),
+        default=(
+            Path(os.environ["FENTANYL_CLIENT_DLL"])
+            if os.environ.get("FENTANYL_CLIENT_DLL")
+            else (GAME_BIN / "client.dll" if GAME_BIN is not None else None)
+        ),
     )
     parser.add_argument(
         "--server-dll",
         type=Path,
-        default=Path(os.environ.get("FENTANYL_SERVER_DLL", GAME_BIN / "server.dll")),
+        default=(
+            Path(os.environ["FENTANYL_SERVER_DLL"])
+            if os.environ.get("FENTANYL_SERVER_DLL")
+            else (GAME_BIN / "server.dll" if GAME_BIN is not None else None)
+        ),
     )
     args = parser.parse_args()
 
@@ -219,12 +238,17 @@ def main() -> int:
         ("client.dll", args.client_dll),
         ("server.dll", args.server_dll),
     ):
-        if path.is_file():
+        if path is not None and path.is_file():
             images[module] = PeImage(path)
             digest = hashlib.sha256(images[module].data).hexdigest()
             print(f"{module}: {path} size={path.stat().st_size} sha256={digest}")
         else:
-            failures.append(f"{module} not found: {path}")
+            failures.append(
+                f"{module} not found: {path} "
+                "(set --client-dll/--server-dll, FENTANYL_CLIENT_DLL/ "
+                "FENTANYL_SERVER_DLL, FENTANYL_STEAM_DOTA_DIR or "
+                "FENTANYL_DOTA2_BIN_DIR)"
+            )
 
     for name, entry in sorted(probe_entries.items()):
         head = header_entries.get(name)

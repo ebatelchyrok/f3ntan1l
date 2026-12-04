@@ -1,0 +1,243 @@
+name	disposition	target
+ActiveSequenceDuration	mapped	dota/umbrella_parity.hpp::trackers::UnitAnimation(...).duration
+AddParticle	server	particle mutation on a buff; not a read
+AllowIllusionDuplicate	held	Lua modifier configuration callback; no schema field
+Attribute_GetFloatValue	held	attribute manager is an opaque blob; no generic attribute ABI
+Attribute_GetIntValue	held	attribute manager is an opaque blob; no generic attribute ABI
+CanAbilityBeUpgraded	mapped	dota/core_entities.hpp::CAbilityBase::CanUpgrade
+CanBeUsedOutOfInventory	facade	dota/vscript_entities.hpp::CanBeUsedOutOfInventory (vscript_entities.hpp:19)
+CanEarnGold	held	buyback gold-limit field is server-side; CanBuyback is not equivalent
+CanParentBeAutoAttacked	held	Lua modifier callback; no schema field
+CanUnitPickUp	server	Lua item authoring callback
+CastFilterResult	server	Lua ability cast-filter callback
+CastFilterResultLocation	server	Lua ability cast-filter callback
+CastFilterResultTarget	server	Lua ability cast-filter callback
+DecrementStackCount	server	stack-count mutation
+DestroyOnExpire	held	Lua modifier configuration callback; no schema field
+EyeAngles	facade	dota/vscript_entities.hpp::EyeAngles (vscript_entities.hpp:281)
+EyePosition	held	view-offset carrier is an opaque blob; no readable eye-position ABI
+FirstMoveChild	held	raw CGameSceneNode pointer has no safe entity-handle conversion
+ForceRefresh	server	modifier refresh/re-apply mutation
+GatherCriteria	held	response criteria are opaque; no query ABI
+GetAOERadius	mapped	dota/entities.hpp::CAbility::AoeRadius
+GetAbilityDamage	mapped	dota/entities.hpp::CAbility::RawSpellDamage
+GetAbilityDamageType	mapped	dota/entities.hpp::CAbility::DamageTypeOf
+GetAbilityIndex	mapped	dota/entities.hpp::CAbility::Snapshot().slot
+GetAbilityKeyValues	mapped	dota/entities.hpp::CAbility::VData
+GetAbilityName	mapped	dota/entities.hpp::CAbility::GetName
+GetAbilityTargetFlags	facade	dota/vscript_entities.hpp::GetAbilityTargetFlags (vscript_entities.hpp:23)
+GetAbilityTargetTeam	mapped	dota/entities.hpp::CAbility::TargetTeamOf
+GetAbilityTargetType	facade	dota/vscript_entities.hpp::GetAbilityTargetType (vscript_entities.hpp:27)
+GetAbilityType	facade	dota/vscript_entities.hpp::GetAbilityType (vscript_entities.hpp:31)
+GetAbsScale	facade	dota/vscript_entities.hpp::GetAbsScale (vscript_entities.hpp:273)
+GetAdditionalOwnedUnits	held	controlled-unit query is not an owned-unit table equivalent
+GetAgility	mapped	dota/entities.hpp::CHero::GetAgilityTotal
+GetAgilityGain	held	server-only attribute-gain field
+GetAmmoType	held	CTakeDamageInfo has no entity-handle ABI wrapper
+GetAngles	facade	dota/vscript_entities.hpp::GetAngles (vscript_entities.hpp:277)
+GetAnglesAsVector	facade	dota/vscript_entities.hpp::GetAnglesAsVector (vscript_entities.hpp:285)
+GetAngularVelocity	facade	dota/vscript_entities.hpp::GetAngularVelocity (vscript_entities.hpp:290)
+GetAnimationIgnoresModelScale	held	no client schema field or ABI row
+GetAssists	mapped	dota/player_economy.hpp::CPlayer::Assists
+GetAssociatedPrimaryAbilities	held	ability-draft association data is not exposed client-side
+GetAssociatedSecondaryAbilities	held	ability-draft association data is not exposed client-side
+GetAttachmentAngles	held	no attachment-angle ABI; attachment origin helper is position-only
+GetAttachmentForward	held	no attachment-forward ABI
+GetAttachmentOrigin	mapped	dota/entities.hpp::CNPC::AttachmentPos
+GetAttacker	held	server damage-info blob has no client reader
+GetAttributes	facade	dota/vscript_entities.hpp::GetAttributes (vscript_entities.hpp:190)
+GetAuraDuration	held	Lua callback value; no base-buff schema field
+GetAuraEntityReject	server	Lua authoring callback with entity argument
+GetAuraRadius	facade	dota/vscript_entities.hpp::GetAuraRadius (vscript_entities.hpp:194)
+GetAuraSearchFlags	facade	dota/vscript_entities.hpp::GetAuraSearchFlags (vscript_entities.hpp:198)
+GetAuraSearchTeam	facade	dota/vscript_entities.hpp::GetAuraSearchTeam (vscript_entities.hpp:202)
+GetAuraSearchType	facade	dota/vscript_entities.hpp::GetAuraSearchType (vscript_entities.hpp:207)
+GetAutoCastState	mapped	dota/entities.hpp::CAbility::AutoCastState / CAbilityBase::IsAutoCastEnabled
+GetBackswingTime	facade	dota/vscript_entities.hpp::GetBackswingTime (vscript_entities.hpp:35)
+GetBaseAgility	mapped	dota/entities.hpp::CHero::BaseAgility
+GetBaseDamage	held	no exact base-damage field; current/original/totalled damage differ
+GetBaseIntellect	mapped	dota/entities.hpp::CHero::BaseIntellect
+GetBaseManaRegen	facade	dota/vscript_entities.hpp::GetBaseManaRegen (vscript_entities.hpp:227)
+GetBaseStrength	mapped	dota/entities.hpp::CHero::BaseStrength
+GetBaseVelocity	held	no base-velocity field/ABI; absolute velocity is different
+GetBehavior	mapped	dota/entities.hpp::CAbility::Behavior
+GetBonusDamageFromPrimaryStat	held	no isolated primary-stat damage field; total bonus includes other sources
+GetBoundingMaxs	facade	dota/vscript_entities.hpp::GetBoundingMaxs (vscript_entities.hpp:300)
+GetBoundingMins	facade	dota/vscript_entities.hpp::GetBoundingMins (vscript_entities.hpp:304)
+GetBounds	facade	dota/vscript_entities.hpp::GetBounds (vscript_entities.hpp:308)
+GetBuybackCooldownTime	mapped	dota/player_economy.hpp::CPlayer::BuybackCooldown
+GetBuybackCost	mapped	dota/player_economy.hpp::CPlayer::BuybackCost
+GetBuybackGoldLimitTime	held	server-only buyback gold-limit field
+GetCastAnimation	server	Lua ability animation callback
+GetCenter	facade	dota/vscript_entities.hpp::GetCenter (vscript_entities.hpp:312)
+GetChannelAnimation	server	Lua ability animation callback
+GetChannelStartTime	facade	dota/vscript_entities.hpp::GetChannelStartTime (vscript_entities.hpp:39)
+GetChannelTime	mapped	dota/core_entities.hpp::CAbilityBase::ChannelTime
+GetChannelledManaCostPerSecond	held	KV-derived channel cost has no client field/ABI
+GetChildren	held	raw scene-node child/sibling pointers have no safe entity-handle conversion
+GetClass	facade	dota/vscript_entities.hpp::GetClass (vscript_entities.hpp:159)
+GetCloneSource	held	no ability-level clone-source field/ABI
+GetConceptRecipientType	held	announcer concept metadata has no client field/ABI
+GetContainer	held	no item-container relation field/ABI
+GetContext	held	response contexts are opaque; no context query ABI
+GetCooldownTime	mapped	dota/entities.hpp::CAbility::CooldownTotal
+GetCooldownTimeRemaining	mapped	dota/entities.hpp::CAbility::GetCooldown / CAbilityBase::Cooldown
+GetCurrentXP	mapped	dota/entities.hpp::CHero::CurrentXP
+GetCursorTarget	facade	dota/vscript_entities.hpp::GetCursorTarget (vscript_entities.hpp:44)
+GetCursorTargetingNothing	facade	dota/vscript_entities.hpp::GetCursorTargetingNothing (vscript_entities.hpp:48)
+GetCustomCastError	server	Lua ability cast-error callback
+GetCustomCastErrorLocation	server	Lua ability cast-error callback
+GetCustomCastErrorTarget	server	Lua ability cast-error callback
+GetCycle	facade	dota/vscript_entities.hpp::GetCycle (vscript_entities.hpp:377)
+GetDamage	mapped	dota/damage.hpp::DamageInstance::amount
+GetDamageCustom	held	CTakeDamageInfo has no entity-handle ABI wrapper
+GetDamageForce	held	CTakeDamageInfo has no entity-handle ABI wrapper
+GetDamagePosition	held	CTakeDamageInfo has no entity-handle ABI wrapper
+GetDamageType	mapped	dota/damage.hpp::DamageInstance::type
+GetDeathGoldCost	mapped	dota/player_economy.hpp::CPlayer::GoldLostToDeath
+GetDeaths	mapped	dota/player_economy.hpp::CPlayer::Deaths
+GetDenies	mapped	dota/player_economy.hpp::CPlayer::Denies
+GetEffectAttachType	held	Lua modifier particle callback; no schema field
+GetEffectName	held	Lua modifier particle name callback; no schema field
+GetEffectiveCooldown	held	awareness cooldown is an estimate, not the VM effective-cooldown contract
+GetElapsedTime	facade	dota/vscript_entities.hpp::GetElapsedTime (vscript_entities.hpp:165)
+GetForwardVector	facade	dota/vscript_entities.hpp::GetForwardVector (vscript_entities.hpp:317)
+GetGold	mapped	dota/player_economy.hpp::CPlayer::TotalGold
+GetGoldCost	held	no ability gold-cost field/ABI
+GetGoldCostForUpgrade	held	upgrade cost is server KV/gamerule state with no client field
+GetHeroEffectName	held	Lua modifier hero-effect callback; no schema field
+GetHeroLevelRequiredToUpgrade	facade	dota/vscript_entities.hpp::GetHeroLevelRequiredToUpgrade (vscript_entities.hpp:52)
+GetInflictor	mapped	dota/damage.hpp::DamageInstance::ability
+GetInitialCharges	facade	dota/vscript_entities.hpp::GetInitialCharges (vscript_entities.hpp:56)
+GetIntellect	mapped	dota/entities.hpp::CHero::GetIntellectTotal
+GetIntellectGain	held	server-only attribute-gain field
+GetIntrinsicModifierName	held	KV-derived modifier name has no client field/ABI
+GetItemSlot	mapped	dota/entities.hpp::CItem::Slot
+GetItemState	held	composite item-state enum has no exact client field/ABI
+GetKills	mapped	dota/player_economy.hpp::CPlayer::Kills
+GetLastAppliedTime	facade	dota/vscript_entities.hpp::GetLastAppliedTime (vscript_entities.hpp:181)
+GetLastHits	mapped	dota/player_economy.hpp::CPlayer::LastHits
+GetLevelSpecialValueFor	mapped	dota/core_entities.hpp::CAbilityBase::ReadSpecial / special::get
+GetLocalAngles	facade	dota/vscript_entities.hpp::GetLocalAngles (vscript_entities.hpp:332)
+GetLocalAngularVelocity	facade	dota/vscript_entities.hpp::GetLocalAngularVelocity (vscript_entities.hpp:296)
+GetLocalOrigin	facade	dota/vscript_entities.hpp::GetLocalOrigin (vscript_entities.hpp:336)
+GetLocalScale	facade	dota/vscript_entities.hpp::GetLocalScale (vscript_entities.hpp:341)
+GetLocalVelocity	mapped	dota/entities.hpp::CNPC::Velocity (NPC-only local velocity)
+GetMass	held	no entity mass field/ABI; unrelated mass fields belong to other classes
+GetMaxLevel	facade	dota/vscript_entities.hpp::GetMaxLevel (vscript_entities.hpp:60)
+GetModelName	held	pointer-backed model symbol has no SDK decode ABI
+GetModelScale	facade	dota/vscript_entities.hpp::GetModelScale (vscript_entities.hpp:345)
+GetModifierAura	held	pointer-backed symbol string has no SDK decode ABI
+GetModifierValue	facade	dota/vscript_entities.hpp::GetModifierValue (vscript_entities.hpp:64)
+GetModifierValueBonus	facade	dota/vscript_entities.hpp::GetModifierValueBonus (vscript_entities.hpp:68)
+GetMostRecentDamageTime	held	server-only most-recent-damage field
+GetMoveParent	held	raw scene-node parent pointer has no safe entity-handle conversion
+GetMultipleKillCount	held	server-only multikill field
+GetNumAttackers	held	server damage-info blob has no client reader
+GetNumItemsInInventory	mapped	dota/core_objects.hpp::CInventory::Count(false)
+GetNumItemsInStash	facade	dota/vscript_entities.hpp::GetNumItemsInStash (vscript_entities.hpp:231)
+GetOrigin	mapped	dota/entities.hpp::CEntity::GetAbsOrigin
+GetOriginalDamage	held	CTakeDamageInfo has no entity-handle ABI wrapper
+GetOwnerEntity	mapped	dota/entities.hpp::CEntity::GetOwner
+GetPlaybackRateOverride	held	no exact override field; related animation rates are not equivalent
+GetPrimaryAttribute	mapped	dota/entities.hpp::CHero::PrimaryAttribute
+GetPrimaryStatValue	facade	dota/vscript_entities.hpp::GetPrimaryStatValue (vscript_entities.hpp:214)
+GetPriority	held	Lua modifier callback; no schema field
+GetPurchaseTime	facade	dota/vscript_entities.hpp::GetPurchaseTime (vscript_entities.hpp:72)
+GetPurchaser	held	no current purchaser handle field/ABI
+GetReportedPosition	held	CTakeDamageInfo has no entity-handle ABI wrapper
+GetRespawnTime	mapped	dota/player_economy.hpp::CPlayer::RespawnSeconds
+GetRespawnsDisabled	facade	dota/vscript_entities.hpp::GetRespawnsDisabled (vscript_entities.hpp:240)
+GetRightVector	facade	dota/vscript_entities.hpp::GetRightVector (vscript_entities.hpp:322)
+GetRootMoveParent	held	no readable current-parent handle for hierarchy traversal
+GetSequence	held	only sequence hash/index is exposed; no sequence-name string ABI
+GetSerialNumber	facade	dota/vscript_entities.hpp::GetSerialNumber (vscript_entities.hpp:186)
+GetShareability	facade	dota/vscript_entities.hpp::GetShareability (vscript_entities.hpp:76)
+GetSharedCooldownName	held	pointer-backed shared-cooldown string has no SDK decode ABI
+GetSoundDuration	held	no sound-duration schema field or ABI row
+GetStatusEffectName	held	Lua modifier status-effect callback; no schema field
+GetStolenActivityModifier	facade	dota/vscript_entities.hpp::GetStolenActivityModifier (vscript_entities.hpp:80)
+GetStreak	mapped	dota/player_economy.hpp::CPlayer::Streak
+GetStrength	mapped	dota/entities.hpp::CHero::GetStrengthTotal
+GetStrengthGain	held	server-only attribute-gain field
+GetTeam	mapped	dota/entities.hpp::CEntity::GetTeamNum
+GetTeamNumber	mapped	dota/entities.hpp::CEntity::GetTeamNum
+GetTexture	held	Lua modifier icon callback; no schema field
+GetTimeUntilRespawn	mapped	dota/entities.hpp::CHero::RespawnRemaining
+GetTogglableWearable	held	server-only wearable handle array
+GetToggleState	mapped	dota/entities.hpp::CAbility::ToggleState / CAbilityBase::IsToggled
+GetUpVector	facade	dota/vscript_entities.hpp::GetUpVector (vscript_entities.hpp:327)
+GetUpgradeRecommended	facade	dota/vscript_entities.hpp::GetUpgradeRecommended (vscript_entities.hpp:84)
+GetVelocity	mapped	dota/vscript_global.hpp::GetPhysVelocity / dota/entities.hpp::CNPC::Velocity
+HasAnyAvailableInventorySpace	facade	dota/vscript_entities.hpp::HasAnyAvailableInventorySpace (vscript_entities.hpp:248)
+HasAttribute	held	attribute manager is an opaque blob; no generic attribute ABI
+HasDamageType	mapped	dota/damage.hpp::DamageInstance::type comparison
+HasFunction	held	Lua VM function reflection is unavailable
+HasOwnerAbandoned	held	no abandon flag in player identity/resource payloads
+HasRoomForItem	held	item-name/stash/sell composite has no exact client query
+HeroEffectPriority	held	Lua modifier callback; no schema field
+IncrementStackCount	server	stack-count mutation
+IsActivated	facade	dota/vscript_entities.hpp::IsActivated (vscript_entities.hpp:88)
+IsAlertableItem	facade	dota/vscript_entities.hpp::IsAlertableItem (vscript_entities.hpp:92)
+IsAttributeBonus	held	KV-derived flag has no client field/ABI
+IsAuraActiveOnDeath	held	bitfield blob has no readable FieldId/ABI
+IsCastOnPickup	facade	dota/vscript_entities.hpp::IsCastOnPickup (vscript_entities.hpp:96)
+IsCombinable	facade	dota/vscript_entities.hpp::IsCombinable (vscript_entities.hpp:100)
+IsCooldownReady	mapped	dota/entities.hpp::CAbility::IsReady
+IsCosmetic	held	only cosmetic-type enum fragments exist; no exact bool contract
+IsDroppable	facade	dota/vscript_entities.hpp::IsDroppable (vscript_entities.hpp:104)
+IsFullyCastable	mapped	dota/entities.hpp::CAbility::Judge / CheckCast
+IsHexDebuff	held	no base-buff hex-debuff field; parent unit state is not equivalent
+IsHiddenAbilityCastable	server	Lua ability castability callback
+IsHiddenWhenStolen	held	no combined hidden-when-stolen flag; separate states are not equivalent
+IsKillable	facade	dota/vscript_entities.hpp::IsKillable (vscript_entities.hpp:108)
+IsNPC	facade	dota/vscript_entities.hpp::IsNPC (vscript_entities.hpp:349)
+IsOwnersGoldEnough	held	composite owner-gold check lacks a single client field/ABI
+IsOwnersGoldEnoughForUpgrade	held	upgrade cost plus owner-gold composite is unavailable
+IsOwnersManaEnough	mapped	dota/entities.hpp::CAbility::IsCastable(owner_mana)
+IsPermanent	facade	dota/vscript_entities.hpp::IsPermanent (vscript_entities.hpp:112)
+IsPlayer	facade	dota/vscript_entities.hpp::IsPlayer (vscript_entities.hpp:353)
+IsPurchasable	facade	dota/vscript_entities.hpp::IsPurchasable (vscript_entities.hpp:116)
+IsPurgable	held	field exists only on DataDriven subclass, not base modifier
+IsPurgeException	held	Lua modifier callback; no schema field
+IsRecipeGenerated	held	recipe flags do not establish generated-recipe semantics
+IsRefreshable	held	refresh eligibility rule has no client field/ABI
+IsReincarnating	facade	dota/vscript_entities.hpp::IsReincarnating (vscript_entities.hpp:244)
+IsSequenceFinished	facade	dota/vscript_entities.hpp::IsSequenceFinished (vscript_entities.hpp:381)
+IsSharedWithTeammates	facade	dota/vscript_entities.hpp::IsSharedWithTeammates (vscript_entities.hpp:120)
+IsStackable	facade	dota/vscript_entities.hpp::IsStackable (vscript_entities.hpp:125)
+IsStashEnabled	held	field belongs to inventory object, not the hero handle
+IsStealable	facade	dota/vscript_entities.hpp::IsStealable (vscript_entities.hpp:129)
+IsStolen	facade	dota/vscript_entities.hpp::IsStolen (vscript_entities.hpp:133)
+IsStunDebuff	held	field exists only on DataDriven subclass, not base CDOTA_Buff
+IsTrained	mapped	dota/entities.hpp::CAbility::IsLearned
+NextMovePeer	held	raw scene-node sibling pointer has no safe entity-handle conversion
+NumModifiersUsingAbility	mapped	dota/entities.hpp::CNPC::ModifiersStream + CModifier::GetAbility
+OnCreated	server	Lua authoring callback
+OnDestroy	server	Lua authoring callback
+OnIntervalThink	server	Lua authoring callback
+OnRefresh	server	Lua authoring callback
+OnRemoved	server	Lua authoring callback
+OnStackCountChanged	server	Lua authoring callback
+PlaysDefaultAnimWhenStolen	held	animation/KV flag has no client field/ABI
+ProcsMagicStick	facade	dota/vscript_entities.hpp::ProcsMagicStick (vscript_entities.hpp:137)
+RefCountsModifiers	facade	dota/vscript_entities.hpp::RefCountsModifiers (vscript_entities.hpp:141)
+RemoveOnDeath	held	Lua modifier configuration callback; no schema field
+RequiresCharges	facade	dota/vscript_entities.hpp::RequiresCharges (vscript_entities.hpp:145)
+ResetToggleOnRespawn	held	respawn rule has no client field/ABI
+ScriptLookupAttachment	held	no typed attachment lookup ABI; string overload would violate zero-magic-strings
+SequenceDuration	held	no by-name sequence-duration ABI
+SetAngularVelocity	server	velocity mutation
+SetContextThink	server	think callback registration
+SetDuration	server	duration mutation
+SetStackCount	server	stack-count mutation
+SetVelocity	server	velocity mutation
+ShouldDoFlyHeightVisual	held	no client schema field or ABI row
+ShouldUseOverheadOffset	held	Lua modifier callback; no schema field
+ShouldUseResources	facade	dota/vscript_entities.hpp::ShouldUseResources (vscript_entities.hpp:149)
+StacksWithOtherOwners	facade	dota/vscript_entities.hpp::StacksWithOtherOwners (vscript_entities.hpp:153)
+StartIntervalThink	server	think-timer mutation
+StatusEffectPriority	held	Lua modifier callback; no schema field
+TransformPointEntityToWorld	facade	dota/vscript_entities.hpp::TransformPointEntityToWorld (vscript_entities.hpp:357)
+TransformPointWorldToEntity	facade	dota/vscript_entities.hpp::TransformPointWorldToEntity (vscript_entities.hpp:365)
+WillReincarnate	held	no exact field; reincarnation buff heuristic is not equivalent

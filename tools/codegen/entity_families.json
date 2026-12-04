@@ -1,0 +1,33 @@
+{
+  "_comment": "Entity scan families for ScanLiveEntityChunksLocked (host/src/schema_bridge_world.cpp). Single source of the class-name -> scan-family mapping: edit here + regen, never in host code. Each class must exist in the dump-derived census (sdk/include/dota/generated/entities_roles.gen.hpp); the generator fails closed otherwise. 'var' is the C++ suffix of the generated kScan<Var> constant.",
+  "families": [
+    {"family": "hero", "var": "Hero", "class": "C_DOTA_BaseNPC_Hero"},
+    {"family": "creep", "var": "Creep", "class": "C_DOTA_BaseNPC_Creep"},
+    {"family": "tower", "var": "Tower", "class": "C_DOTA_BaseNPC_Tower"},
+    {"family": "building", "var": "Building", "class": "C_DOTA_BaseNPC_Building"},
+    {"family": "courier", "var": "Courier", "class": "C_DOTA_Unit_Courier"},
+    {"family": "obs_ward", "var": "ObsWard", "class": "CDOTA_NPC_Observer_Ward"},
+    {"family": "sentry_ward", "var": "SentryWard", "class": "CDOTA_NPC_Observer_Ward_TrueSight"},
+    {"family": "rune", "var": "Rune", "class": "C_DOTA_Item_Rune"},
+    {"family": "phys_item", "var": "PhysItem", "class": "C_DOTA_Item_Physical"},
+    {"family": "temp_tree", "var": "TempTree", "class": "C_DOTA_TempTree"},
+    {"family": "gamerules_proxy", "var": "GameRulesPrx", "class": "C_DOTAGamerulesProxy"},
+    {"family": "player_resource", "var": "PlayerRes", "class": "C_DOTA_PlayerResource"},
+    {"family": "player_controller", "var": "PlayerCtrl", "class": "C_DOTAPlayerController"},
+    {"family": "npc_additive", "var": "NpcAdditive", "class": "C_DOTA_BaseNPC_Additive"},
+    {"family": "dota_team", "var": "DotaTeam", "class": "C_DOTATeam"},
+    {"family": "data_non_spectator", "var": "DataNonSpectator", "class": "C_DOTA_DataNonSpectator"}
+  ],
+  "_pins_comment": "Exact-name pins for singleton lookups and base-class checks (not scan families). Same fail-closed census verification, kPin<Var> constants.",
+  "pins": [
+    {"name": "gamerules", "var": "Gamerules", "class": "C_DOTAGamerules"},
+    {"name": "buff_base", "var": "Buff", "class": "CDOTA_Buff"},
+    {"name": "base_entity", "var": "BaseEntity", "class": "C_BaseEntity"},
+    {"name": "basenpc", "var": "BaseNPC", "class": "C_DOTA_BaseNPC"},
+    {"name": "nextbot", "var": "NextBot", "class": "C_NextBotCombatCharacter"},
+    {"name": "base_combat", "var": "BaseCombat", "class": "C_BaseCombatCharacter"},
+    {"name": "anim_graph", "var": "AnimGraph", "class": "CBaseAnimGraph"},
+    {"name": "base_model", "var": "BaseModel", "class": "C_BaseModelEntity"},
+    {"name": "base_ability", "var": "BaseAbility", "class": "C_DOTABaseAbility"}
+  ]
+}

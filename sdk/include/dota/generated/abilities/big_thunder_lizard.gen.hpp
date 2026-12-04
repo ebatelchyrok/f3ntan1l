@@ -18,6 +18,16 @@ public:
     float AttackspeedBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AttackspeedBonus, lvl); }
     Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 class BigThunderLizardSlam : public CNoTargetAbility {
 public:
@@ -37,6 +47,16 @@ public:
     float AttackSlowTooltip(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AttackSlowTooltip, lvl); }
     Duration NonHeroDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::NonHeroDuration, lvl); }
     Duration HeroDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::HeroDuration, lvl); }
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius, lvl); }
+    Duration EffectDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::NonHeroDuration, lvl); }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MovespeedSlow, lvl); }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 class BigThunderLizardWardrumsAura : public CAbilityBase {
 public:
@@ -50,6 +70,16 @@ public:
     Distance Radius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius, lvl); }
     float SpeedBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SpeedBonus, lvl); }
     float Accuracy(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Accuracy, lvl); }
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius, lvl); }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
 } // namespace dota::abilities

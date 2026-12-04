@@ -118,4 +118,73 @@ inline bool CommitCombo(CHero me, const ComboPlan &plan) noexcept {
   return true;
 }
 
+
+// ---- tick-by-tick execution: Sequencer ----
+// CommitCombo fires everything in one tick. Sequencer paces the same
+// plan across ticks: at most one step per tick, each step re-validated
+// and re-aimed at fire time, paced by cast point + settle delay.
+// POD, HotState-compatible: keep as a member, never a temporary.
+//   combo::Sequencer seq;
+//   seq.Start(me, target, pool);          // plans once, arms
+//   if (seq.Tick(me) != combo::SeqState::Idle) return;  // owns this tick
+
+enum class SeqState : uint8_t { Idle = 0, Waiting = 1, Fired = 2, Done = 3, Aborted = 4 };
+
+struct Sequencer {
+  ComboPlan plan{};
+  uint8_t next = 0;
+  float ready_at = 0.0f;
+  bool armed = false;
+
+  static constexpr Duration kSettleDelay{0.1f};
+
+  static float Now() noexcept {
+    return (detail::g_Api && detail::g_Api->GameRules_GetGameTime)
+               ? detail::g_Api->GameRules_GetGameTime()
+               : 0.0f;
+  }
+
+  void Start(CHero me, CNPC target, std::span<const CAbility> pool) noexcept {
+    Cancel();
+    if (auto p = PlanCombo(me, target, pool); p.HasValue()) {
+      plan = *p;
+      next = 0;
+      armed = true;
+      ready_at = Now();
+    }
+  }
+
+  SeqState Tick(CHero me) noexcept {
+    if (!armed) return SeqState::Idle;
+    if (!me || !me.IsAlive()) { armed = false; return SeqState::Aborted; }
+    const float now = Now();
+    if (now < ready_at) return SeqState::Waiting;
+    if (next >= plan.n) { armed = false; return SeqState::Done; }
+    const ComboStep step = plan.steps[next];
+    const CNPC tgt = step.target;
+    if (!step.spell || !tgt || !tgt.IsAlive()) { armed = false; return SeqState::Aborted; }
+    CastReport ok = step.spell.JudgeOn(me, tgt);
+    if (!ok && ok.fail == CastFail::Linken) {
+      if (!combat::TryPopLinkens(me, tgt)) { armed = false; return SeqState::Aborted; }
+      ok = step.spell.JudgeOn(me, tgt);
+    }
+    if (!ok) { armed = false; return SeqState::Aborted; }
+    constexpr auto kPrio = Enum::OrderPriority::ComboCast;
+    if (step.spell.IsUnitTarget()) {
+      step.spell.CastTarget(tgt, kPrio);
+    } else if (step.spell.IsPointTarget()) {
+      const Vector aim = tgt.PredictPos(step.spell.GetCastPoint(), true);
+      step.spell.CastPosition(aim, kPrio);
+    } else {
+      step.spell.CastNoTarget(kPrio);
+    }
+    ready_at = now + step.spell.GetCastPoint() + kSettleDelay.seconds;
+    ++next;
+    if (next >= plan.n) { armed = false; return SeqState::Done; }
+    return SeqState::Fired;
+  }
+
+  void Cancel() noexcept { armed = false; plan = ComboPlan{}; next = 0; ready_at = 0.0f; }
+  bool Active() const noexcept { return armed; }
+};
 } // namespace dota::combo

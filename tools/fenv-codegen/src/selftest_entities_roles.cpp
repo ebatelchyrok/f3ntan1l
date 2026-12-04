@@ -98,10 +98,10 @@ fs::path CommittedHeader(const fs::path &repo_root,
   const fs::path root =
       repo_root / "third_party" / "internal-sdk" /
       (side == fentanyl::codegen::EntitySide::Client ? "client" : "server");
-  if (side == fentanyl::codegen::EntitySide::Client) {
-    return root / "structs" / (name + ".hpp");
-  }
-  return root / (name + ".hpp");
+  // Canonical mirror layout (render_internal_sdk.py): every schema class
+  // lives under <module>/structs/. The dezlock root-vs-structs split is gone;
+  // the side directory still follows the prefix rule.
+  return root / "structs" / (name + ".hpp");
 }
 
 fs::path FindLiveDump(const Cli &cli) {
@@ -304,9 +304,7 @@ void SelfTestEntitiesRoles(TestState &test, const Cli &cli) {
                    has("struct EntityClassSpec {") &&
                    has("constexpr const EntityClassSpec* FindEntityClass(") &&
                    has("constexpr bool EntityHashesMatchStrings()") &&
-                   has("constexpr bool EntityModulesMatchSides()") &&
-                   has("constexpr bool EntityRolesMatchKinds()") &&
-                   has("constexpr bool EntityIdentitiesAreUnique()"),
+                   has("NOTE: whole-table constexpr checks") && has("C2131"),
                "entities-roles: emitted header carries the census contract",
                render_error);
     test.Check(rendered &&

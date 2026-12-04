@@ -107,8 +107,9 @@ The worker at runtime:
 1. resolves `CreateInterface("SchemaSystem_001")` from `schemasystem.dll`
    (`InstallSchemaBindings` is registration, never enumeration);
 2. walks every loaded module's type scope through `CSchemaSystem::vtable[13]`,
-   the class `CUtlTSHash` at scope `+0x0560` and the enum `CUtlTSHash` at
-   `+0x1DD0` (verified geometry, no probing);
+   the class `CUtlTSHash` at scope `+0x0560` and the enum `CUtlTSHash`
+   (candidate offsets plus a validated fallback scan, first live dump
+   evidence);
 3. resolves every class with the single verified `SchemaClassInfoData_t`
    layout (`+0x20` size, `+0x24` field count, `+0x30` fields, `+0x38` bases,
    `+0x48` static metadata) and field widths with `CSchemaType::vtable[3]`;
@@ -179,6 +180,24 @@ Manual-map caveats that are known and deliberate:
 - the image is mapped `PAGE_EXECUTE_READWRITE` (the stub writes relocations);
 - a manual map is invisible to the loader, so the worker's
   `FreeLibraryAndExitThread` cannot actually unload it.
+
+## Dump-state coverage
+
+Schema registration is state-dependent: a menu-state client registers
+fewer types than a client with a live match world. Three consecutive
+menu-state dumps of the same build were byte-identical (15690 classes)
+while a same-build dump taken with a match world up carried ~340 more
+(animation-graph nodes, voice containers, VMix descriptors, pulse
+cells: present in RTTI, absent from every walked scope at menu).
+Scope enumeration itself is complete (every dezlock schema module is
+represented, small scopes match 1:1), so the gap is registration
+state, not walker coverage.
+
+Practical rule: **full dumps are taken in-match** (demo hero or lobby
+is enough, the world must be spinning). Menu-state dumps are fine for
+smoke-testing the pipeline but must not replace committed headers.
+The dump log (`%TEMP%\fenv-schema-worker.log`) records per-scope class
+counts, so a state gap shows up as a census delta, not silence.
 
 ## Determinism
 

@@ -851,6 +851,8 @@ bool ParseFenvDump(const Json &doc, fenv::DumpIR &out, std::string &error) {
       fenv::EnumIR entry;
       entry.module = JsonStr(Member(raw, "module"));
       entry.name = JsonStr(Member(raw, "name"));
+      entry.size =
+          static_cast<std::uint8_t>(IntOr(Member(raw, "size"), 0));
       const Json &values = Member(raw, "values");
       if (values.is_array()) {
         for (const Json &value : values.get_ref<const Json::array_t &>()) {
@@ -1022,9 +1024,9 @@ SchemaBundle AdaptFenvDump(const fenv::DumpIR &ir, Skips &skips) {
       skips.Bump("enum_unnamed");
       continue;
     }
-    // fenv DumpIR v1 carries no enum width; 0 means "unknown width" and keeps
-    // the type classifier from inventing an underlying integer type.
-    const std::int32_t size = 0;
+    // A zero width means "unknown width" and keeps the type classifier from
+    // inventing an underlying integer type.
+    const std::int32_t size = static_cast<std::int32_t>(enum_ir.size);
     const auto it = enum_sizes.find(enum_ir.name);
     if (it == enum_sizes.end()) {
       enum_sizes[enum_ir.name] = size;
@@ -1154,7 +1156,7 @@ SchemaBundle AdaptFenvDump(const fenv::DumpIR &ir, Skips &skips) {
     enum_ir.name = raw_enum.name;
     enum_ir.hash = Fnv1a32(raw_enum.name);
     enum_ir.module = raw_enum.module;
-    enum_ir.size = 0; // fenv DumpIR v1 does not carry enum widths
+    enum_ir.size = static_cast<std::int32_t>(raw_enum.size);
     for (const fenv::EnumValueIR &raw_value : raw_enum.values) {
       if (raw_value.name.empty()) {
         continue;
@@ -1307,7 +1309,40 @@ SchemaBundle AdaptFenvDump(const fenv::DumpIR &ir, Skips &skips) {
     enumerators += static_cast<std::uint32_t>(enum_ir.values.size());
   }
   bundle.meta.total_enumerators = enumerators;
-  bundle.source = "dump_json";
+  // Fingerprint for the project's own live dumps: FNV-1a over the
+  // sorted (module, PE timestamp, class/enum counts) plus schema
+  // totals. Deterministic per game build (no wall-clock, no ASLR
+  // addresses), distinct per patch; the dezlock fingerprint above is
+  // untouched and stays bit-identical to tools/schema_manifest.py.
+  {
+    std::map<std::string, std::uint32_t> pe_time;
+    for (const fenv::ModuleIR &raw_module : ir.modules) {
+      pe_time[raw_module.name] = raw_module.pe_timestamp;
+    }
+    std::map<std::string, const ModuleIR *> by_name;
+    for (const ModuleIR &module : bundle.modules) {
+      by_name[module.name] = &module;
+    }
+    std::string canonical = "fenv_ir";
+    for (const auto &[name, module] : by_name) {
+      canonical.push_back('|');
+      canonical += name;
+      canonical.push_back(':');
+      canonical += std::to_string(pe_time[name]);
+      canonical.push_back(':');
+      canonical += std::to_string(module->class_count);
+      canonical.push_back(':');
+      canonical += std::to_string(module->enum_count);
+    }
+    canonical += "|totals:";
+    canonical += std::to_string(bundle.meta.total_classes);
+    canonical.push_back(':');
+    canonical += std::to_string(bundle.meta.total_enums);
+    canonical.push_back(':');
+    canonical += std::to_string(bundle.meta.total_fields);
+    bundle.meta.schema_dump_id = Fnv1a32(canonical);
+  }
+  bundle.source = "fenv_ir";
   // Live worker globals (CreateInterface-resolved singletons): identity only,
   // never addresses. fenv::GlobalKind enumerators numerically match the
   // codegen GlobalKind (Static=0, Pointer=1, Pattern=2).
@@ -2669,7 +2704,11 @@ LoadInterfaces(const fs::path &repo_root, bool allow_env, std::string &source) {
 // ---------------------------------------------------------------------------
 
 bool IsDumpDir(const fs::path &path) {
-  return PathIsDirectory(path / "internal-sdk");
+  // Either the legacy dezlock mirror or the project's own live dump marks a
+  // schema directory; the loader prefers a live fenv-ir.json and keeps
+  // _all-modules.json as the fallback.
+  return PathIsDirectory(path / "internal-sdk") ||
+         PathIsFile(path / std::string(kFenvIrJson));
 }
 
 fs::path EnvDirectory(const char *name) {
@@ -2829,6 +2868,220 @@ std::map<std::string, bool> EngineModules(const fs::path &repo_root) {
   return modules;
 }
 
+// ---------------------------------------------------------------------------
+// Mirror scope: the reference Python generator (tools/gen_domain_sdk.py
+// write_schema_fields_header) reads only the decompiled mirror headers:
+//
+//   <mirror>/*/structs/*.hpp plus <mirror>/client/*.hpp and
+//   <mirror>/server/*.hpp
+//
+// where <mirror> is <dump>/internal-sdk when present, else <dump> itself.
+// A raw _all-modules.json covers every dumped module, including subdirs the
+// mirror never decompiles (e.g. client/entities/) and root headers of
+// non-client/server modules. Comparing those rows against the committed
+// registries reports them as extra. The scope filter keeps the C++ pipeline
+// like-for-like with the committed headers: only (module, class) pairs
+// declared via SCHEMA_CLASS in the mirror survive. When no mirror headers
+// are found the scope is inactive and the full dump passes through.
+// ---------------------------------------------------------------------------
+
+struct MirrorScope {
+  std::set<std::string> classes; // lower(module) + sep + class
+  std::set<std::string> class_names; // any-module fallback for netprops
+  bool active = false;
+};
+
+constexpr char kScopeSep = static_cast<char>(31);
+
+std::string ScopeKey(const std::string &module, const std::string &cls) {
+  std::string key;
+  key.reserve(module.size() + cls.size() + 1);
+  for (char c : module) {
+    key.push_back(c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c);
+  }
+  key.push_back(kScopeSep);
+  key += cls;
+  return key;
+}
+
+void ParseScopeBuffer(std::string_view text, MirrorScope &scope) {
+  constexpr std::string_view kMarker = "SCHEMA_CLASS";
+  const char quote = static_cast<char>(34);
+  std::size_t pos = 0;
+  while (true) {
+    const std::size_t found = text.find(kMarker, pos);
+    if (found == std::string_view::npos) {
+      return;
+    }
+    const std::size_t open = text.find('(', found + kMarker.size());
+    if (open == std::string_view::npos) {
+      return;
+    }
+    const std::size_t close = text.find(')', open + 1);
+    if (close == std::string_view::npos) {
+      return;
+    }
+    // A prose mention of the marker (e.g. inside a comment) owns no string
+    // pair inside its own parens: skip the whole pair instead of pairing
+    // its quotes with a later declaration.
+    const std::size_t q1 = text.find(quote, open + 1);
+    std::size_t q2 = std::string_view::npos;
+    std::size_t q3 = std::string_view::npos;
+    std::size_t q4 = std::string_view::npos;
+    if (q1 != std::string_view::npos && q1 < close) {
+      q2 = text.find(quote, q1 + 1);
+    }
+    if (q2 != std::string_view::npos && q2 < close) {
+      q3 = text.find(quote, q2 + 1);
+    }
+    if (q3 != std::string_view::npos && q3 < close) {
+      q4 = text.find(quote, q3 + 1);
+    }
+    if (q4 == std::string_view::npos || q4 >= close) {
+      pos = close + 1;
+      continue;
+    }
+    std::string module(text.substr(q1 + 1, q2 - q1 - 1));
+    std::string cls(text.substr(q3 + 1, q4 - q3 - 1));
+    if (!module.empty() && !cls.empty()) {
+      scope.classes.insert(ScopeKey(module, cls));
+      scope.class_names.insert(std::move(cls));
+    }
+    pos = close + 1;
+  }
+}
+void ScanScopeDir(const fs::path &dir, MirrorScope &scope, bool &saw_files) {
+  std::error_code error;
+  fs::directory_iterator it(dir, error);
+  const fs::directory_iterator end;
+  if (error) {
+    return;
+  }
+  for (; it != end; it.increment(error)) {
+    if (error) {
+      break;
+    }
+    std::error_code file_error;
+    if (!it->is_regular_file(file_error) || file_error) {
+      continue;
+    }
+    if (it->path().extension().string() != ".hpp") {
+      continue;
+    }
+    saw_files = true;
+    std::string text;
+    std::string read_error;
+    if (!ReadTextFileUtf8(it->path(), text, read_error)) {
+      continue;
+    }
+    ParseScopeBuffer(std::string_view(text), scope);
+  }
+}
+
+MirrorScope LoadMirrorScope(const fs::path &dump_dir) {
+  MirrorScope scope;
+  if (dump_dir.empty()) {
+    return scope;
+  }
+  fs::path mirror = dump_dir / "internal-sdk";
+  if (!PathIsDirectory(mirror)) {
+    mirror = dump_dir;
+  }
+  if (!PathIsDirectory(mirror)) {
+    return scope;
+  }
+  bool saw_files = false;
+  {
+    std::error_code error;
+    fs::directory_iterator it(mirror, error);
+    const fs::directory_iterator end;
+    if (!error) {
+      for (; it != end; it.increment(error)) {
+        if (error) {
+          break;
+        }
+        std::error_code dir_error;
+        if (!it->is_directory(dir_error) || dir_error) {
+          continue;
+        }
+        const fs::path structs = it->path() / "structs";
+        if (!PathIsDirectory(structs)) {
+          continue;
+        }
+        ScanScopeDir(structs, scope, saw_files);
+      }
+    }
+  }
+  for (const char *sub : {"client", "server"}) {
+    const fs::path dir = mirror / sub;
+    if (!PathIsDirectory(dir)) {
+      continue;
+    }
+    ScanScopeDir(dir, scope, saw_files);
+  }
+  scope.active = saw_files && !scope.classes.empty();
+  return scope;
+}
+
+void ApplyMirrorScope(SchemaBundle &bundle, const MirrorScope &scope,
+                      Skips &skips) {
+  if (!scope.active) {
+    return;
+  }
+  std::vector<ClassIR> kept_classes;
+  kept_classes.reserve(bundle.classes.size());
+  for (const ClassIR &cls : bundle.classes) {
+    if (scope.classes.find(ScopeKey(cls.module, cls.name)) ==
+        scope.classes.end()) {
+      skips.Bump("class_out_of_scope");
+      continue;
+    }
+    kept_classes.push_back(cls);
+  }
+  bundle.classes = std::move(kept_classes);
+  std::vector<FieldIR> kept_fields;
+  kept_fields.reserve(bundle.fields.size());
+  for (const FieldIR &field : bundle.fields) {
+    if (scope.classes.find(ScopeKey(field.module, field.class_name)) ==
+        scope.classes.end()) {
+      skips.Bump("field_out_of_scope");
+      continue;
+    }
+    kept_fields.push_back(field);
+  }
+  bundle.fields = std::move(kept_fields);
+  std::vector<NetPropIR> kept_netprops;
+  kept_netprops.reserve(bundle.netprops.size());
+  for (const NetPropIR &row : bundle.netprops) {
+    if (scope.class_names.find(row.class_name) == scope.class_names.end()) {
+      skips.Bump("netprop_out_of_scope");
+      continue;
+    }
+    kept_netprops.push_back(row);
+  }
+  bundle.netprops = std::move(kept_netprops);
+  for (ModuleIR &module : bundle.modules) {
+    if (module.classes.empty()) {
+      continue;
+    }
+    std::vector<ClassIR> kept;
+    kept.reserve(module.classes.size());
+    std::int64_t field_count = 0;
+    for (const ClassIR &cls : module.classes) {
+      const std::string &mod = cls.module.empty() ? module.name : cls.module;
+      if (scope.classes.find(ScopeKey(mod, cls.name)) ==
+          scope.classes.end()) {
+        continue;
+      }
+      field_count += static_cast<std::int64_t>(cls.fields.size());
+      kept.push_back(cls);
+    }
+    module.classes = std::move(kept);
+    module.class_count = static_cast<std::int32_t>(module.classes.size());
+    module.field_count = static_cast<std::int32_t>(field_count);
+  }
+}
+
 } // namespace
 
 VpkSnapshot LoadVpkSnapshot(const LoadOptions &options) {
@@ -2869,7 +3122,30 @@ DumpIR LoadIr(const LoadOptions &options, DiagSink &diag) {
     Json document;
     bool parsed = false;
     bool saw_dump_file = false;
-    if (PathIsFile(all_modules)) {
+    // The project's own live dump (fenv-schema worker) is the primary schema
+    // source; dezlock's _all-modules.json stays as the fallback. A static
+    // (offline PE probe) fenv-ir.json is never a schema source and keeps the
+    // previous fallback behavior below.
+    bool have_fenv = false;
+    bool fenv_usable = false;
+    bool fenv_live = false;
+    fenv::DumpIR fenv_dump;
+    std::string fenv_error;
+    if (PathIsFile(fenv_ir)) {
+      have_fenv = true;
+      std::string fenv_text;
+      Json fenv_document;
+      fenv_usable =
+          ReadTextFileUtf8(fenv_ir, fenv_text, error) &&
+          ParseJson(fenv_text, fenv_document) && fenv_document.is_object() &&
+          ParseFenvDump(fenv_document, fenv_dump, fenv_error);
+      fenv_live = fenv_usable && fenv_dump.meta.mode == "live";
+    }
+    if (fenv_live) {
+      saw_dump_file = true;
+      parsed = true;
+      bundle = AdaptFenvDump(fenv_dump, skips);
+    } else if (PathIsFile(all_modules)) {
       saw_dump_file = true;
       if (ReadTextFileUtf8(all_modules, text, error) &&
           ParseJson(text, document) && document.is_object()) {
@@ -2879,69 +3155,61 @@ DumpIR LoadIr(const LoadOptions &options, DiagSink &diag) {
         skips.Bump("dump_json_unreadable");
         diag.Warn("cannot read " + PathForLog(all_modules) + "; falling back");
       }
-    } else if (PathIsFile(fenv_ir)) {
+    } else if (have_fenv) {
       saw_dump_file = true;
-      if (ReadTextFileUtf8(fenv_ir, text, error) && ParseJson(text, document) &&
-          document.is_object()) {
-        fenv::DumpIR dump;
-        std::string fenv_error;
-        if (ParseFenvDump(document, dump, fenv_error)) {
-          parsed = true;
-          if (dump.meta.mode == "live") {
-            bundle = AdaptFenvDump(dump, skips);
-          } else {
-            // The offline PE probe only fills modules/exports/interfaces; its
-            // schema collections are contractually empty and are never a live
-            // schema source. Keep the declared mode visible, count anything
-            // that would have been imported, and take the schema rows from the
-            // committed manifest header instead.
-            const std::int64_t ignored =
-                static_cast<std::int64_t>(dump.classes.size()) +
-                static_cast<std::int64_t>(dump.fields.size()) +
-                static_cast<std::int64_t>(dump.statics.size()) +
-                static_cast<std::int64_t>(dump.enums.size());
-            skips.Bump("fenv_ir_static_schema_ignored");
-            skips.Bump("fenv_static_schema_rows_ignored", ignored);
-            skips.Bump("fenv_static_netprops_ignored",
-                       static_cast<std::int64_t>(dump.netprops.size()));
-            diag.Warn(PathForLog(fenv_ir) + " carries meta.mode=" +
-                      (dump.meta.mode.empty() ? std::string("<empty>")
-                                              : dump.meta.mode) +
-                      "; its schema rows are not a live source - using the "
-                      "committed manifest header");
-            SchemaBundle fallback = LoadManifestHeader(repo_root, skips, diag);
-            // The probe still owns its module list: keep the schema counts from
-            // the header and add the probe-only modules (with unknown
-            // per-module detail) so their interfaces can be attached.
-            std::set<std::string> known_modules;
-            for (const ModuleIR &module : fallback.modules) {
-              known_modules.insert(module.name);
-            }
-            for (const fenv::ModuleIR &raw_module : dump.modules) {
-              if (!known_modules.insert(raw_module.name).second) {
-                continue;
-              }
-              ModuleIR module;
-              module.name = raw_module.name;
-              module.build = ModuleBuild::External;
-              module.class_count = -1; // no schema rows in a static probe
-              module.enum_count = -1;
-              module.field_count = -1;
-              module.vtable_count = -1;
-              fallback.modules.push_back(std::move(module));
-            }
-            for (const fenv::InterfaceIR &entry : dump.interfaces) {
-              fallback.interfaces_by_module[entry.module].push_back(entry.name);
-            }
-            bundle = std::move(fallback);
-          }
-        } else {
-          skips.Bump("dump_json_unreadable");
+      if (!fenv_usable) {
+        skips.Bump("dump_json_unreadable");
+        if (!fenv_error.empty()) {
           diag.Warn("rejecting " + PathForLog(fenv_ir) + ": " + fenv_error);
+        } else {
+          diag.Warn("cannot read " + PathForLog(fenv_ir) + "; falling back");
         }
       } else {
-        skips.Bump("dump_json_unreadable");
-        diag.Warn("cannot read " + PathForLog(fenv_ir) + "; falling back");
+        parsed = true;
+        // The offline PE probe only fills modules/exports/interfaces; its
+        // schema collections are contractually empty and are never a live
+        // schema source. Keep the declared mode visible, count anything
+        // that would have been imported, and take the schema rows from the
+        // committed manifest header instead.
+        const std::int64_t ignored =
+            static_cast<std::int64_t>(fenv_dump.classes.size()) +
+            static_cast<std::int64_t>(fenv_dump.fields.size()) +
+            static_cast<std::int64_t>(fenv_dump.statics.size()) +
+            static_cast<std::int64_t>(fenv_dump.enums.size());
+        skips.Bump("fenv_ir_static_schema_ignored");
+        skips.Bump("fenv_static_schema_rows_ignored", ignored);
+        skips.Bump("fenv_static_netprops_ignored",
+                   static_cast<std::int64_t>(fenv_dump.netprops.size()));
+        diag.Warn(PathForLog(fenv_ir) + " carries meta.mode=" +
+                  (fenv_dump.meta.mode.empty() ? std::string("<empty>")
+                                              : fenv_dump.meta.mode) +
+                  "; its schema rows are not a live source - using the "
+                  "committed manifest header");
+        SchemaBundle fallback = LoadManifestHeader(repo_root, skips, diag);
+        // The probe still owns its module list: keep the schema counts from
+        // the header and add the probe-only modules (with unknown
+        // per-module detail) so their interfaces can be attached.
+        std::set<std::string> known_modules;
+        for (const ModuleIR &module : fallback.modules) {
+          known_modules.insert(module.name);
+        }
+        for (const fenv::ModuleIR &raw_module : fenv_dump.modules) {
+          if (!known_modules.insert(raw_module.name).second) {
+            continue;
+          }
+          ModuleIR module;
+          module.name = raw_module.name;
+          module.build = ModuleBuild::External;
+          module.class_count = -1; // no schema rows in a static probe
+          module.enum_count = -1;
+          module.field_count = -1;
+          module.vtable_count = -1;
+          fallback.modules.push_back(std::move(module));
+        }
+        for (const fenv::InterfaceIR &entry : fenv_dump.interfaces) {
+          fallback.interfaces_by_module[entry.module].push_back(entry.name);
+        }
+        bundle = std::move(fallback);
       }
     }
     if (!parsed && !saw_dump_file) {
@@ -2951,12 +3219,24 @@ DumpIR LoadIr(const LoadOptions &options, DiagSink &diag) {
   if (!bundle.has_value()) {
     bundle = LoadManifestHeader(repo_root, skips, diag);
   }
+  // Like-for-like with the reference generator: a dezlock _all-modules.json
+  // covers every dumped module, but the committed registries derive from the
+  // decompiled mirror only. Filter out-of-scope classes/fields so parity
+  // compares the same row universe the Python pipeline emits.
+  if (bundle->source == "dump_json" && !dump_dir.empty()) {
+    const MirrorScope scope = LoadMirrorScope(dump_dir);
+    if (scope.active) {
+      ApplyMirrorScope(*bundle, scope, skips);
+    } else {
+      skips.Bump("mirror_scope_missing");
+    }
+  }
 
   std::map<std::string, std::vector<std::string>> interfaces;
   std::string interfaces_source = "none";
   if (!bundle->interfaces_by_module.empty()) {
     interfaces = bundle->interfaces_by_module;
-    interfaces_source = "dump_json";
+    interfaces_source = bundle->source;
     for (auto &[label, names] : interfaces) {
       (void)label;
       std::sort(names.begin(), names.end());
@@ -3071,14 +3351,13 @@ DumpIR LoadIr(const LoadOptions &options, DiagSink &diag) {
 
   MetaIR meta = bundle->meta;
   meta.sources["schema"] = bundle->source;
+  const bool live_dump = bundle->source == "dump_json" || bundle->source == "fenv_ir";
   meta.sources["netprops"] =
-      bundle->source == "dump_json"
-          ? "dump_json"
-          : (bundle->netprops.empty() ? "none" : "netprops_header");
+      live_dump ? bundle->source
+                : (bundle->netprops.empty() ? "none" : "netprops_header");
   meta.sources["globals"] =
-      bundle->source == "dump_json"
-          ? "dump_json"
-          : (bundle->globals.empty() ? "none" : "globals_header");
+      live_dump ? bundle->source
+                : (bundle->globals.empty() ? "none" : "globals_header");
   meta.sources["interfaces"] = interfaces_source;
   meta.sources["vdata"] = vpk_source;
   meta.sources["events"] = events_source;
@@ -3086,19 +3365,19 @@ DumpIR LoadIr(const LoadOptions &options, DiagSink &diag) {
   // Only announce an additive source when it actually contributed rows, so a
   // v1 dump keeps its existing manifest bytes.
   if (!bundle->slots.empty() || !bundle->static_accessors.empty()) {
-    meta.sources["slots"] = "dump_json";
+    meta.sources["slots"] = bundle->source;
   }
   if (!bundle->convars.empty()) {
-    meta.sources["convars"] = "dump_json";
+    meta.sources["convars"] = bundle->source;
   }
   if (!bundle->gameevents_ex.empty()) {
-    meta.sources["gameevents_ex"] = "dump_json";
+    meta.sources["gameevents_ex"] = bundle->source;
   }
   if (!bundle->resources.empty()) {
-    meta.sources["resources"] = "dump_json";
+    meta.sources["resources"] = bundle->source;
   }
   if (!bundle->huds.empty()) {
-    meta.sources["huds"] = "dump_json";
+    meta.sources["huds"] = bundle->source;
   }
   meta.skips = skips.counts;
 

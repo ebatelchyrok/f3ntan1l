@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(fenv-schema VERSION 0.1.0 LANGUAGES CXX)
+project(fenv-schema VERSION 0.1.0 LANGUAGES C CXX)
 
 # Standalone C++20 tool: reads game DLLs as bytes, never loads or executes them.
 # Build (Windows + MSVC x64):
@@ -93,6 +93,32 @@ function(fenv_apply_msvc_defaults target)
     endif()
 endfunction()
 
+# libhat (vendored at third_party/libhat): SIMD signature scanning used by
+# the worker's pattern_scan. Compiled here (not via Buck) so the worker DLL
+# keeps its single-toolchain (CMake + MSVC) build. Upstream defaults:
+# SSE + AVX512 scanners and the x86-64 scan hint on; AArch64 hint off
+# (Windows x64-only build; other arch/OS TUs are not compiled).
+set(LIBHAT_DIR "${CMAKE_SOURCE_DIR}/../../third_party/libhat")
+add_library(libhat STATIC
+    ${LIBHAT_DIR}/src/Scanner.cpp
+    ${LIBHAT_DIR}/src/System.cpp
+    ${LIBHAT_DIR}/src/arch/x86/AVX2.cpp
+    ${LIBHAT_DIR}/src/arch/x86/AVX512.cpp
+    ${LIBHAT_DIR}/src/arch/x86/SSE.cpp
+    ${LIBHAT_DIR}/src/arch/x86/System.cpp
+    ${LIBHAT_DIR}/src/os/win32/MemoryProtector.cpp
+    ${LIBHAT_DIR}/src/os/win32/Process.cpp
+    ${LIBHAT_DIR}/src/os/win32/Scanner.cpp
+    ${LIBHAT_DIR}/src/os/win32/System.cpp
+)
+target_include_directories(libhat PUBLIC ${LIBHAT_DIR}/include)
+target_compile_definitions(libhat PUBLIC
+    LIBHAT_FEATURE_SSE=1
+    LIBHAT_FEATURE_AVX512=1
+    LIBHAT_HINT_X86_64=1
+)
+fenv_apply_msvc_defaults(libhat)
+
 add_library(fenv_walker STATIC
     worker/src/schema_probe.cpp
     worker/src/seh_memory.cpp
@@ -125,6 +151,7 @@ target_include_directories(fenv_walker PUBLIC
     ${CMAKE_SOURCE_DIR}/worker/src
     ${CMAKE_SOURCE_DIR}/src       # ir_json.hpp
 )
+target_link_libraries(fenv_walker PUBLIC libhat)
 fenv_apply_msvc_defaults(fenv_walker)
 if(MSVC)
     target_link_libraries(fenv_walker PUBLIC Psapi)
@@ -138,10 +165,58 @@ set_target_properties(fenv-schema-worker PROPERTIES
     OUTPUT_NAME "fenv-schema-worker")
 fenv_apply_msvc_defaults(fenv-schema-worker)
 
+# kananlib (vendored at third_party/kananlib + bddisasm + spdlog): binary
+# analysis for future string-anchored/emulated probes. Linked ONLY into the
+# self-test binary, never into fenv-schema-worker.dll: bddisasm's tables
+# would bloat the injected DLL, and no shipped probe needs kananlib yet.
+# When a probe does, link it there too (same source list).
+set(KANANLIB_DIR "${CMAKE_SOURCE_DIR}/../../third_party/kananlib")
+set(BDDISASM_DIR "${CMAKE_SOURCE_DIR}/../../third_party/bddisasm")
+set(SPDLOG_DIR "${CMAKE_SOURCE_DIR}/../../third_party/spdlog")
+add_library(fenv_kananlib STATIC
+    ${KANANLIB_DIR}/src/Address.cpp
+    ${KANANLIB_DIR}/src/Config.cpp
+    ${KANANLIB_DIR}/src/Emulation.cpp
+    ${KANANLIB_DIR}/src/Input.cpp
+    ${KANANLIB_DIR}/src/Memory.cpp
+    ${KANANLIB_DIR}/src/Module.cpp
+    ${KANANLIB_DIR}/src/Patch.cpp
+    ${KANANLIB_DIR}/src/Pattern.cpp
+    ${KANANLIB_DIR}/src/Registry.cpp
+    ${KANANLIB_DIR}/src/RTTI.cpp
+    ${KANANLIB_DIR}/src/Scan.cpp
+    ${KANANLIB_DIR}/src/String.cpp
+    ${KANANLIB_DIR}/src/Thread.cpp
+    ${KANANLIB_DIR}/src/compat/WinCompat.cpp
+    ${BDDISASM_DIR}/bddisasm/bddisasm.c
+    ${BDDISASM_DIR}/bddisasm/bdformat.c
+    ${BDDISASM_DIR}/bddisasm/bdhelpers.c
+    ${BDDISASM_DIR}/bddisasm/crt.c
+    ${BDDISASM_DIR}/bdshemu/bdshemu.c
+)
+target_include_directories(fenv_kananlib PUBLIC
+    ${KANANLIB_DIR}/include
+    ${BDDISASM_DIR}/inc
+    ${BDDISASM_DIR}/bddisasm
+    ${BDDISASM_DIR}/bdshemu
+    ${SPDLOG_DIR}/include
+)
+# Mirrors upstream bddisasm CMake: use the CRT memset/vsnprintf shims.
+target_compile_definitions(fenv_kananlib PUBLIC
+    BDDISASM_HAS_VSNPRINTF
+    BDDISASM_HAS_MEMSET
+)
+fenv_apply_msvc_defaults(fenv_kananlib)
+# /EHa, not /EHsc: kananlib's KANANLIB_AV_TRY guards are plain
+# try/catch(...), which only catch access violations under /EHa.
+if(MSVC)
+    target_compile_options(fenv_kananlib PRIVATE /EHa)
+endif()
+
 add_executable(fenv-walker-self-test
     worker/test/walker_self_test.cpp
 )
-target_link_libraries(fenv-walker-self-test PRIVATE fenv_walker)
+target_link_libraries(fenv-walker-self-test PRIVATE fenv_walker fenv_kananlib)
 fenv_apply_msvc_defaults(fenv-walker-self-test)
 
 enable_testing()

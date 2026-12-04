@@ -34,6 +34,21 @@ Evidence tiers used below:
 | Image base | `0x180000000` |
 | Sections | `.text` RVA `0x1000` size `0x3D22B20`; `.rdata` `0x3D24000`; `.data` `0x5AD4000`; `.pdata` `0x684B000` |
 
+Build 7004 / SourceRevision `11300839` (ClientVersion = ServerVersion =
+`7004`, `VersionDate Dec 02 2026`; supersedes the 6993 geometry above):
+
+| Item | Value |
+|---|---|
+| File | `game\dota\bin\win64\client.dll` |
+| Size | `120,143,512` bytes |
+| mtime | `2026-12-03 16:07:45` |
+| SHA-256 | `168a577bca2ae36008a4787c1bd4b51bff42508b4b09feeb8251a4a1051c47c7` |
+| Image base | `0x180000000` |
+| Sections | `.text` RVA `0x1000` size `0x416FF00` |
+| File | `game\dota\bin\win64\server.dll` |
+| Size | `104,259,736` bytes |
+| SHA-256 | `06e13a61b5fcaade0954142567840fdc0746632a5f58c50b9ba8e826ba3c7e36` |
+
 `0x6774870` and the other globals below live in the **uninitialized tail of
 `.data` (`.data` VA `0x5AD3000` VS `0xD76DEC`, RAW `0x551600`: file holds zeros
 past `0x6022800`), so their file bytes are zero. They are runtime pointers only; a
@@ -54,6 +69,8 @@ outside the client.dll image) with `[base+0x63C71E8]` equal.
 
 Evidence:
 
+- Read site, `0x187741B` in 6996/SR 11274611 (unique pattern match, same
+  signature as 6993; live RPM verification pending — see §9.3).
 - Read site, `0x1876F2B` (unique pattern match in build 6993/SR 11269454; was `0x18773BB` in build 6989):
   ```asm
   mov rbx, qword ptr [rip + 0x4EFD93E]   ; -> 0x6774870
@@ -195,17 +212,31 @@ Consequence: `patterns::client::resolve_entity_chunk_disp()`,
 `0`; `ResolveEntityByIndexRaw()` returns `nullptr`; `ScanLiveEntityChunksLocked()`
 is a no-op. This is the current live-entity blind spot.
 
-Actual instruction bytes for replacement probes:
+Actual instruction bytes for replacement probes (6996 / SR 11274611
+anchors; verified by tools/check_entity_patterns.py on the installed
+client.dll — same bytes, same displacements as 6993):
 
 ```text
-0x50C582: C1 FA 09 83 FA 3F                 ; sar edx,9 ; cmp edx,0x3F
-0x50C591: 4D 8B 44 CA 10                    ; mov r8,[r10+rcx*8+0x10]
-0x50C5A1: 81 E1 FF 01 00 00 48 6B C9 70     ; and ecx,0x1FF ; imul rcx,rcx,0x70
-0x50C5B0: 8B 49 10 81 E1 FF 7F 00 00        ; mov ecx,[rcx+0x10] ; and ecx,0x7FFF
+0x50C912: C1 FA 09 83 FA 3F                 ; sar edx,9 ; cmp edx,0x3F
+0x50C921: 4D 8B 44 CA 10                    ; mov r8,[r10+rcx*8+0x10]
+0x50C931: 81 E1 FF 01 00 00 48 6B C9 70     ; and ecx,0x1FF ; imul rcx,rcx,0x70
+0x50C940: 8B 49 10 81 E1 FF 7F 00 00        ; mov ecx,[rcx+0x10] ; and ecx,0x7FFF
 ```
 
-The cluster moved `-0x30` relative to build 6989 (`0x50C5B2/0x50C591+0x30`/
-`0x50C5D1`/`0x50C5E0`); the bytes at the new anchors match the old cluster
+Build 7004 / SR 11300839 anchors (unique pattern matches in the installed
+`client.dll`, sha256 `168a577b…1c47c7`; independent semantic re-verification:
+same cluster bytes and same displacements `0x10`/`0x70`/`0x10` at the new
+sites — see `tools/check_entity_patterns.py` fixtures):
+
+```text
+0x5C6222: C1 FA 09 83 FA 3F                 ; sar edx,9 ; cmp edx,0x3F
+0x5C6231: 4D 8B 44 CA 10                    ; mov r8,[r10+rcx*8+0x10]
+0x5C6241: 81 E1 FF 01 00 00 48 6B C9 70     ; and ecx,0x1FF ; imul rcx,rcx,0x70
+0x5C6250: 8B 49 10 81 E1 FF 7F 00 00        ; mov ecx,[rcx+0x10] ; and ecx,0x7FFF
+```
+
+The cluster moved `+0x390` relative to build 6993 (`0x50C582/0x50C591`/
+`0x50C5A1`/`0x50C5B0`, themselves moved `-0x30` from 6989); the bytes at the new anchors match the old cluster
 byte for byte (`fenv-anchor2-out.txt`: all three `MATCH` with disp
 `0x10`/`0x70`/`0x10`).
 
@@ -738,7 +769,7 @@ because it has no schema dependency.
 
 | RVA | What |
 |---:|---|
-| `0x1876F2B` | GES global read in init path; pattern A (was `0x18773BB`) |
+| `0x187741B` | GES global read in init path; pattern A (was `0x1876F2B` in 6993, `0x18773BB` in 6989; 6996 = unique pattern match) |
 | `0x373D749` | GES global write in constructor thunk; pattern B (**6989 only**; STALE in 6993, writer UNRESOLVED) |
 | `0x3739816` | `[0x607B278] = GES` (6989; 6993 UNRESOLVED) |
 | `0x3739824` | `[0x6026790] = GES+0x10` (6989; 6993 UNRESOLVED) |

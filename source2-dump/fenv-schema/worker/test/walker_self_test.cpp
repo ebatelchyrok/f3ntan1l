@@ -18,6 +18,11 @@
  * counters, determinism and the presence of every ported feature.
  */
 #include "fenv/ir.hpp"
+
+#include <utility/Module.hpp>
+#include <utility/RTTI.hpp>
+#include <utility/Scan.hpp>
+
 #include "ir_builder.hpp"
 #include "ir_json.hpp"
 #include "convars_collector.hpp"
@@ -1315,6 +1320,18 @@ void BuildConVarImage(FakeImage &image, ConVarFixture &fixture) {
                help_second);
   image.SetU32(kCvarRecordSecond + fenv::worker::kCvarRecordFlagsOffset, 0u);
 }
+
+// kananlib self-check anchor: referenced by real (noinline) code below so
+// the string genuinely lives in .rdata with a code xref in .text.
+const char kKananAnchor[] = "FENV_KANANLIB_SELFTEST_ANCHOR_9f3c1d";
+
+#if defined(_MSC_VER)
+#define FENV_NOINLINE __declspec(noinline)
+#else
+#define FENV_NOINLINE __attribute__((noinline))
+#endif
+
+FENV_NOINLINE const char *KananAnchorUser() { return kKananAnchor; }
 
 } // namespace
 
@@ -2917,6 +2934,40 @@ int main(int argc, char **argv) {
                         null_collector.stats().singleton_missing == 1,
                     "convars: null host is a counted skip");
     }
+  }
+
+  // kananlib capability proof (vendored at third_party/kananlib): the same
+  // primitives future string-anchored/emulated probes will use, exercised
+  // against this very binary (no game modules loaded).
+  {
+    const HMODULE self = ::GetModuleHandleW(nullptr);
+    checker.Check(self != nullptr, "kananlib: own module handle resolves");
+
+    struct KananProbe {
+      virtual ~KananProbe() = default;
+      virtual int tag() const { return 7; }
+    };
+    // typeid().name() is the exact key find_vtable matches on (no guessing
+    // the mangled spelling).
+    const auto vtable = utility::rtti::find_vtable(self, typeid(KananProbe).name());
+    checker.Check(vtable.has_value(),
+                  "kananlib: find_vtable resolves a local class");
+    if (vtable.has_value()) {
+      KananProbe probe;
+      const auto vptr = *reinterpret_cast<std::uintptr_t*>(&probe);
+      checker.Check(*vtable == vptr,
+                    "kananlib: found vtable equals the live vptr");
+      const auto all = utility::rtti::find_all_vtables(self);
+      checker.Check(std::find(all.begin(), all.end(), vptr) != all.end(),
+                    "kananlib: find_all_vtables contains the live vptr");
+    }
+    // String anchor: kKananAnchor is referenced by real (noinline) code,
+    // so the lookup must resolve to a function inside this module.
+    checker.Check(utility::find_function_from_string_ref(self, kKananAnchor)
+                      .has_value(),
+                  "kananlib: string anchor resolves to a function");
+    checker.Check(std::strcmp(KananAnchorUser(), kKananAnchor) == 0,
+                  "kananlib: anchor string is really referenced");
   }
 
   std::printf("\n%d check(s) passed, %d failed\n", checker.passed,

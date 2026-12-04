@@ -1,0 +1,15 @@
+# Vendored bddisasm revisions
+#
+# Everything below is copied source, not a submodule: `git submodule status`
+# is deliberately untouched by this directory.
+#
+# Layout mirrors the upstream repository (inc/ public headers,
+# bddisasm/*.c decoder, bdshemu/*.c emulator, bddisasm/include/
+# pre-generated tables), minus tests, fuzzers, tools, bindings, docs and
+# build-system files, which this repository replaces with Buck targets.
+#
+# --- bddisasm ---------------------------------------------------------------
+# repository : https://github.com/bitdefender/bddisasm
+# commit     : v1.37.0 (tag; pinned by kananlib's own cmake.toml)
+# license    : Apache-2.0 (see LICENSE)
+# role       : x86 decoder/formatter + emulator backend for kananlib

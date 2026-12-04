@@ -1,0 +1,76 @@
+# third_party/kananlib/BUCK
+#
+# Vendored kananlib (binary analysis: pattern/string/RTTI scan, module
+# enumeration, emulation) - HOST-ONLY (CRT/STL/exceptions permitted).
+#
+# Must never be added to COFF (.obj) plugin targets: kananlib pulls in the
+# CRT, STL, Windows APIs and (optionally) spdlog/bddisasm, all of which
+# violate the CoffLoader purity audit. Only Direct-DLL host targets and host
+# test binaries may depend on this library.
+#
+# Deliberately excluded from the build (present on disk, see UPSTREAM_COMMIT
+# and README.fentanyl.md):
+#   src/PDB.cpp            - needs the DIA SDK (KANANLIB_USE_DIA_SDK off).
+#   src/PointerHook.cpp    - hooking belongs to safetyhook, not here.
+#   src/VtableHook.cpp     - hooking belongs to PolyHook, not here.
+# Hooking-adjacent surface (Patch) stays: it is also plain memory writing
+# used by analysis/probe tooling, not a hook primitive by itself.
+#
+# See README.fentanyl.md and UPSTREAM_COMMIT in this directory for provenance
+# and the update procedure.
+
+load(
+    "//bzl:dota_rules.bzl",
+    "DOTA_WINDOWS_PREPROCESSOR_FLAGS",
+)
+
+cxx_library(
+    name = "kananlib",
+    srcs = [
+        "src/Address.cpp",
+        "src/Config.cpp",
+        "src/Emulation.cpp",
+        "src/Input.cpp",
+        "src/Memory.cpp",
+        "src/Module.cpp",
+        "src/Patch.cpp",
+        "src/Pattern.cpp",
+        "src/Registry.cpp",
+        "src/RTTI.cpp",
+        "src/Scan.cpp",
+        "src/String.cpp",
+        "src/Thread.cpp",
+        "src/compat/WinCompat.cpp",
+    ],
+    headers = glob([
+        "include/utility/**/*.hpp",
+        "include/utility/**/*.h",
+        "include/utility/thirdparty/**/*",
+        "src/**/*.hpp",
+    ]),
+    # Upstream includes are rooted at include/ (`#include <utility/Scan.hpp>`),
+    # mapped here to the same logical path (cf. //third_party/PolyHook_2_0).
+    exported_headers = {
+        p[len("include/"):]: p
+        for p in glob(["include/utility/**/*.hpp"])
+    },
+    header_namespace = "",
+    preferred_linkage = "static",
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    compiler_flags = [
+        "/std:c++20",
+        "/utf-8",
+        "/O2",
+        "/Z7",
+        # /EHa, not /EHsc: kananlib's KANANLIB_AV_TRY guards are plain
+        # try/catch(...), which only catch access violations under /EHa.
+        # Without it the RTTI/string walks AV instead of skipping bad pages.
+        "/EHa",
+    ],
+    exported_deps = [
+        "//third_party/bddisasm:bddisasm",
+        "//third_party/bddisasm:bdshemu",
+        "//third_party/spdlog:spdlog",
+    ],
+    visibility = ["PUBLIC"],
+)

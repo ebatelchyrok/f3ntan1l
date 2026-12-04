@@ -1,0 +1,80 @@
+# third_party/bddisasm/BUCK
+#
+# Vendored Bitdefender disassembler + emulator (kananlib's decode/emulation
+# backend) - HOST-ONLY (CRT permitted).
+#
+# Must never be added to COFF (.obj) plugin targets. Only Direct-DLL host
+# targets and host test binaries may depend on these libraries.
+#
+# Two targets mirror upstream's CMake layout:
+#   :bddisasm  - decoder/formatter (bddisasm.c, bdformat.c, bdhelpers.c,
+#               crt.c) plus the pre-generated tables under bddisasm/include.
+#   :bdshemu   - instruction emulator (bdshemu.c), depends on :bddisasm.
+#
+# See README.fentanyl.md and UPSTREAM_COMMIT in this directory for provenance
+# and the update procedure.
+
+load(
+    "//bzl:dota_rules.bzl",
+    "DOTA_WINDOWS_PREPROCESSOR_FLAGS",
+)
+
+cxx_library(
+    name = "bddisasm",
+    srcs = [
+        "bddisasm/bddisasm.c",
+        "bddisasm/bdformat.c",
+        "bddisasm/bdhelpers.c",
+        "bddisasm/crt.c",
+    ],
+    headers = glob(["bddisasm/include/**/*.h"]),
+    exported_headers = {
+        p[len("inc/"):]: p
+        for p in glob(["inc/**/*.h"])
+    },
+    header_namespace = "",
+    # Upstream layout: public headers in inc/ (`#include <bddisasm.h>`),
+    # generated tables in bddisasm/include/ (included relatively).
+    include_directories = [
+        "inc",
+        "bddisasm",
+    ],
+    preferred_linkage = "static",
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    compiler_flags = [
+        "/O2",
+        "/Z7",
+    ],
+    # Mirrors upstream CMake: use the CRT memset/vsnprintf shims.
+    exported_preprocessor_flags = [
+        "-DBDDISASM_HAS_VSNPRINTF",
+        "-DBDDISASM_HAS_MEMSET",
+    ],
+    visibility = ["PUBLIC"],
+)
+
+cxx_library(
+    name = "bdshemu",
+    srcs = [
+        "bdshemu/bdshemu.c",
+    ],
+    headers = glob(["bddisasm/include/**/*.h"]),
+    exported_headers = {
+        p[len("inc/"):]: p
+        for p in glob(["inc/bdshemu.h"])
+    },
+    header_namespace = "",
+    include_directories = [
+        "inc",
+        "bddisasm",
+        "bdshemu",
+    ],
+    preferred_linkage = "static",
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    compiler_flags = [
+        "/O2",
+        "/Z7",
+    ],
+    exported_deps = [":bddisasm"],
+    visibility = ["PUBLIC"],
+)

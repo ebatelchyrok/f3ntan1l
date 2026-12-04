@@ -42,6 +42,38 @@ std::string RowKey(std::uint32_t hero, std::uint32_t name_hash,
 
 } // namespace
 
+void AppendFacetSpec(std::string &out) {
+  out += "// A selectable hero facet (name only; runtime id via "
+         "CHero::GetFacetID).\n";
+  out += "struct HeroFacetSpec {\n";
+  out += "    HeroId hero{};\n";
+  out += "    uint32_t name_hash = 0;\n";
+  out += "    const char *name = nullptr;\n";
+  out += "};\n";
+  out += "\n";
+}
+
+void AppendFacetTable(const std::vector<DomainFacetRow> &rows,
+                      std::string &out) {
+  out += "inline constexpr std::array<HeroFacetSpec, ";
+  out += std::to_string(rows.size());
+  out += "> kHeroFacets = {{\n";
+  static constexpr char kHex[] = "0123456789ABCDEF";
+  for (const DomainFacetRow &row : rows) {
+    out += "    {HeroId::";
+    out += row.hero_ident;
+    out += ", 0x";
+    for (int shift = 28; shift >= 0; shift -= 4) {
+      out.push_back(kHex[(row.facet_hash >> shift) & 0xFu]);
+    }
+    out += "u, \"";
+    out += EscapeCppString(row.facet_name);
+    out += "\"},\n";
+  }
+  out += "}};\n";
+  out += "\n";
+}
+
 bool RenderFacets(const DomainTables &tables, std::string &out,
                   std::string &error) {
   error.clear();
@@ -59,31 +91,8 @@ bool RenderFacets(const DomainTables &tables, std::string &out,
   out += "\n";
   out += "namespace dota::db {\n";
   out += "\n";
-  out += "// A selectable hero facet (name only; runtime id via "
-         "CHero::GetFacetID).\n";
-  out += "struct HeroFacetSpec {\n";
-  out += "    HeroId hero{};\n";
-  out += "    uint32_t name_hash = 0;\n";
-  out += "    const char *name = nullptr;\n";
-  out += "};\n";
-  out += "\n";
-  out += "inline constexpr std::array<HeroFacetSpec, ";
-  out += std::to_string(tables.hero_facets.size());
-  out += "> kHeroFacets = {{\n";
-  static constexpr char kHex[] = "0123456789ABCDEF";
-  for (const DomainFacetRow &row : tables.hero_facets) {
-    out += "    {HeroId::";
-    out += row.hero_ident;
-    out += ", 0x";
-    for (int shift = 28; shift >= 0; shift -= 4) {
-      out.push_back(kHex[(row.facet_hash >> shift) & 0xFu]);
-    }
-    out += "u, \"";
-    out += EscapeCppString(row.facet_name);
-    out += "\"},\n";
-  }
-  out += "}};\n";
-  out += "\n";
+  AppendFacetSpec(out);
+  AppendFacetTable(tables.hero_facets, out);
   out += "} // namespace dota::db\n";
   return true;
 }

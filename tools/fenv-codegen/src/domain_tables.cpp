@@ -3203,9 +3203,14 @@ DomainTables BuildDomainTables(const DumpIR &ir, const VpkSnapshot *snapshot,
       return false;
     };
     if (!ir.classes.empty()) {
-      source = "dump_json";
+      const auto schema_it = ir.meta.sources.find("schema");
+      source =
+          schema_it == ir.meta.sources.end() ? "dump_json" : schema_it->second;
       for (const ClassIR &class_ir : ir.classes) {
         const std::string &name = class_ir.name;
+        if (name.find(':') != std::string::npos) {
+          continue;
+        }
         if (!wanted(name) || name.find("_Hero_") != std::string::npos ||
             (name.size() >= 5 &&
              name.compare(name.size() - 5, 5, "_Hero") == 0)) {

@@ -1,0 +1,968 @@
+//! AbilityId discovery + emission: exact port of the ability slice of
+//! `discover_sources` (canonical table, class pins, wrapper abilities,
+//! schema header filenames, VPK abilities + talents, lua anames) and the
+//! AbilityId section of `write_domain_ids`.
+//!
+//! Only the section bytes are ported: `};`, blank, `enum AbilityId`,
+//! `///` doc lines, `Ident = 0xHASHu,` rows, `};`. Talents carry no docs.
+
+use crate::{discover, ident, items, kv, vpk};
+use std::collections::{HashMap, HashSet};
+
+#[derive(Debug, serde::Deserialize)]
+pub struct CanonicalAbility {
+    #[serde(rename = "enumIdent")]
+    pub enum_ident: String,
+    pub name: String,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[allow(dead_code)] // values feed future emitters; discovery needs the keys
+pub struct AbilityClassPin {
+    pub norm: String,
+    pub cls: String,
+}
+
+pub struct AbilityDiscoveryInputs<'a> {
+    pub canonical: &'a [CanonicalAbility],
+    pub class_pins: &'a [AbilityClassPin],
+    /// (enum, raw) SpecialKey pairs, seeded first like discover_sources.
+    pub special_keys: &'a [(String, String)],
+    pub wrapper_zip: Option<&'a str>,
+    pub vpk_dir: Option<&'a str>,
+    pub schema_roots: Vec<String>,
+    pub lua_anames: Vec<String>,
+    pub lua_behaviors: HashMap<String, Vec<String>>,
+    pub class_tables: Option<&'a crate::classes::ClassTables>,
+}
+
+/// Full `AbilityMeta` state for the class headers (roles, behaviors,
+/// fields, specials, folder, resolved enum).
+#[derive(Debug, Clone, Default)]
+pub struct AbilityMeta {
+    pub cpp_cls: String,
+    pub enum_ident: String,
+    pub raw_name: String,
+    pub hero_folder: String,
+    pub specials: Vec<String>,
+    pub roles: [bool; 5],
+    pub fields: Vec<crate::classes::SchemaFieldDef>,
+    pub behaviors: HashSet<String>,
+    pub base_cls: String,
+}
+
+impl AbilityMeta {
+    fn append_specials(&mut self, sps: &[String], special_set: &mut discover::SpecialSet) {
+        for sp in sps {
+            special_set.register(sp);
+            if !self.specials.iter().any(|s| s == sp) {
+                self.specials.push(sp.clone());
+            }
+        }
+    }
+}
+
+/// ensure_ability state: known raws/enums, the maps that feed the VPK-phase
+/// `ab_by_norm` lookup, plus the full per-class metas. `order` keeps
+/// first-insertion order (Python dict semantics) for hit resolution.
+pub struct AbilityState {
+    pub known_names: HashSet<String>,
+    pub known_enum_low: HashSet<String>,
+    pub ability_map: HashMap<String, AbilityMeta>,
+    pub order: Vec<String>,
+    pub canon_meta: HashMap<String, AbilityMeta>,
+    pub canon_order: Vec<String>,
+    pub specials: discover::SpecialSet,
+}
+
+impl AbilityState {}
+
+impl AbilityState {
+    fn new(canonical: &[CanonicalAbility], special_keys: &[(String, String)]) -> Self {
+        let mut st = Self {
+            known_names: HashSet::new(),
+            known_enum_low: HashSet::new(),
+            ability_map: HashMap::new(),
+            order: Vec::new(),
+            canon_meta: HashMap::new(),
+            canon_order: Vec::new(),
+            specials: discover::SpecialSet::new(),
+        };
+        for (name, raw) in special_keys {
+            st.specials.insert_canonical(name, raw);
+        }
+        for e in canonical {
+            st.known_names.insert(e.name.clone());
+            st.known_enum_low.insert(e.enum_ident.to_lowercase());
+        }
+        st
+    }
+
+    fn ab_enum(k_low: &str, enum_ident: &str, canonical: &[CanonicalAbility]) -> String {
+        for e in canonical {
+            if ident::to_pascal(&e.enum_ident).to_lowercase() == k_low
+                || e.name.replace('_', "") == k_low
+            {
+                return e.enum_ident.clone();
+            }
+        }
+        enum_ident.to_string()
+    }
+
+    /// Mirror of `ensure_ability`. Returns the (enum_ident, raw) pair when
+    /// a new extra_abilities row is appended.
+    #[allow(clippy::too_many_arguments)]
+    fn ensure(
+        &mut self,
+        raw: &str,
+        enum_ident: &str,
+        hero_folder: &str,
+        sps: &[String],
+        roles: [bool; 5],
+        fields: Vec<crate::classes::SchemaFieldDef>,
+        beh: HashSet<String>,
+        class_map: &HashMap<&str, &str>,
+        canonical: &[CanonicalAbility],
+    ) -> Option<(String, String)> {
+        let cpp = ident::sanitize_ident(&ident::to_pascal(raw));
+        let k_low = cpp.to_lowercase();
+        if let Some(canon_cls) = class_map.get(k_low.as_str()) {
+            // Canonical path: pin the class (first raw wins) and merge into
+            // the canonical meta. The class map is untouched: canonical
+            // abilities never become ability_map entries.
+            if !self.canon_meta.contains_key(*canon_cls) {
+                self.canon_order.push((*canon_cls).to_string());
+                self.canon_meta.insert(
+                    canon_cls.to_string(),
+                    AbilityMeta {
+                        cpp_cls: (*canon_cls).to_string(),
+                        enum_ident: enum_ident.to_string(),
+                        raw_name: raw.to_string(),
+                        hero_folder: String::new(),
+                        ..Default::default()
+                    },
+                );
+            }
+            let meta = self
+                .canon_meta
+                .get_mut(*canon_cls)
+                .expect("canonical meta present");
+            if !hero_folder.is_empty() && meta.hero_folder.is_empty() {
+                meta.hero_folder = hero_folder.to_string();
+            }
+            meta.append_specials(sps, &mut self.specials);
+            for i in 0..5 {
+                meta.roles[i] = meta.roles[i] || roles[i];
+            }
+            crate::classes::merge_fields(&mut meta.fields, &fields);
+            meta.behaviors.extend(beh);
+            return None;
+        }
+        let appended = if !self.known_names.contains(raw)
+            && !self.known_enum_low.contains(&enum_ident.to_lowercase())
+        {
+            self.known_names.insert(raw.to_string());
+            self.known_enum_low.insert(enum_ident.to_lowercase());
+            Some((enum_ident.to_string(), raw.to_string()))
+        } else {
+            None
+        };
+        let ab_enum = Self::ab_enum(&k_low, enum_ident, canonical);
+        if !self.ability_map.contains_key(&k_low) {
+            self.order.push(k_low.clone());
+        }
+        let entry = self
+            .ability_map
+            .entry(k_low)
+            .or_insert_with(|| AbilityMeta {
+                cpp_cls: cpp.clone(),
+                enum_ident: ab_enum,
+                raw_name: raw.to_string(),
+                hero_folder: String::new(),
+                ..Default::default()
+            });
+        if !hero_folder.is_empty() && entry.hero_folder.is_empty() {
+            entry.hero_folder = hero_folder.to_string();
+        }
+        entry.append_specials(sps, &mut self.specials);
+        for i in 0..5 {
+            entry.roles[i] = entry.roles[i] || roles[i];
+        }
+        crate::classes::merge_fields(&mut entry.fields, &fields);
+        entry.behaviors.extend(beh);
+        appended
+    }
+}
+
+fn is_word_byte(b: u8) -> bool {
+    (b as char).is_ascii_alphanumeric() || b == b'_'
+}
+
+/// Whole-word search (Python `\b...\b`, ASCII files in practice).
+fn has_word(text: &str, word: &str) -> bool {
+    let b = text.as_bytes();
+    let w = word.as_bytes();
+    if w.is_empty() || w.len() > b.len() {
+        return false;
+    }
+    let mut i = 0usize;
+    while i + w.len() <= b.len() {
+        if &b[i..i + w.len()] == w
+            && (i == 0 || !is_word_byte(b[i - 1]))
+            && (i + w.len() == b.len() || !is_word_byte(b[i + w.len()]))
+        {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+/// All `DOTA_ABILITY_BEHAVIOR_[A-Z0-9_]+` tokens with word boundaries.
+pub(crate) fn find_behaviors(text: &str) -> HashSet<String> {
+    const PREFIX: &str = "DOTA_ABILITY_BEHAVIOR_";
+    let b = text.as_bytes();
+    let mut out = HashSet::new();
+    let mut i = 0usize;
+    while i + PREFIX.len() <= b.len() {
+        if &b[i..i + PREFIX.len()] == PREFIX.as_bytes() && (i == 0 || !is_word_byte(b[i - 1])) {
+            let mut j = i + PREFIX.len();
+            while j < b.len()
+                && ((b[j] as char).is_ascii_uppercase()
+                    || (b[j] as char).is_ascii_digit()
+                    || b[j] == b'_')
+            {
+                j += 1;
+            }
+            if j > i + PREFIX.len() && (j == b.len() || !is_word_byte(b[j])) {
+                out.insert(text[i..j].to_string());
+                i = j;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+/// Mirror of `re.split(r"[|\s]+", beh_str)`: `|`/whitespace runs, stripped,
+/// empties dropped.
+fn split_beh(s: &str) -> HashSet<String> {
+    s.split(|c: char| c == '|' || c.is_whitespace())
+        .filter(|t| !t.trim().is_empty())
+        .map(|t| t.trim().to_string())
+        .collect()
+}
+
+pub struct WrapperAbility {
+    pub raw: String,
+    pub folder: String,
+    pub specials: Vec<String>,
+    pub roles: [bool; 5],
+    pub beh: HashSet<String>,
+}
+
+/// Mirror of the wrapper loop: raw name, hero folder, per-file specials,
+/// role flags and behavior tokens. `Abilities/Base/` skipped.
+fn wrapper_abilities(zip_path: &str) -> Result<Vec<WrapperAbility>, String> {
+    let file = std::fs::File::open(zip_path)
+        .map_err(|e| format!("cannot open wrapper zip {zip_path}: {e}"))?;
+    let mut zip = zip::ZipArchive::new(file)
+        .map_err(|e| format!("cannot open wrapper zip {zip_path}: {e}"))?;
+    let mut names: Vec<String> = Vec::new();
+    for s in zip.file_names() {
+        names.push(
+            s.map_err(|e| format!("bad zip name in {zip_path}: {e}"))?
+                .into_owned(),
+        );
+    }
+    names.sort();
+    const BASE: &str = "wrapper-master/wrapper/Objects/Abilities/";
+    let mut out = Vec::new();
+    for n in names {
+        if !n.starts_with(BASE) || !n.ends_with(".ts") {
+            continue;
+        }
+        if n.starts_with("wrapper-master/wrapper/Objects/Abilities/Base/") {
+            continue;
+        }
+        let stem = n.rsplit('/').next().unwrap_or(&n);
+        let stem = stem.strip_suffix(".ts").unwrap_or(stem);
+        let rel = &n[BASE.len()..];
+        let hfolder = if rel.contains('/') {
+            rel.split('/').next().unwrap_or("").to_string()
+        } else {
+            String::new()
+        };
+        let mut entry = zip
+            .by_name(&n)
+            .map_err(|e| format!("cannot read {n}: {e}"))?;
+        let mut buf = Vec::new();
+        use std::io::Read as _;
+        entry
+            .read_to_end(&mut buf)
+            .map_err(|e| format!("cannot read {n}: {e}"))?;
+        let text = vpk::decode_ignore(&buf);
+        let ab_raw = match wrapper_class(&text) {
+            Some(c) => c,
+            None => stem.to_string(),
+        };
+        out.push(WrapperAbility {
+            raw: ab_raw,
+            folder: hfolder,
+            specials: discover::find_get_special_value(&text),
+            roles: [
+                has_word(&text, "INuke"),
+                has_word(&text, "IDisable"),
+                has_word(&text, "IShield"),
+                has_word(&text, "IHealthRestore"),
+                has_word(&text, "IManaRestore"),
+            ],
+            beh: find_behaviors(&text),
+        });
+    }
+    Ok(out)
+}
+
+/// First `@WrapperClass("...")` match (closing `")` required, like the
+/// Python regex).
+fn wrapper_class(text: &str) -> Option<String> {
+    const PREFIX: &str = "@WrapperClass(\"";
+    let mut i = 0usize;
+    while let Some(p) = text[i..].find(PREFIX) {
+        let s = i + p + PREFIX.len();
+        if let Some(q) = text[s..].find('"') {
+            if text[s + q + 1..].starts_with(')') {
+                return Some(text[s..s + q].to_string());
+            }
+            i = s + q + 1;
+        } else {
+            return None;
+        }
+    }
+    None
+}
+
+/// VPK `npc_abilities.txt` + heroes + mono blocks (same collect as SpecialKey).
+fn vpk_abs_map(vpk_dir: &str) -> Result<kv::OrderedMap, String> {
+    let vpk = vpk::VpkDir::open(std::path::Path::new(vpk_dir))?;
+    let mut abs = kv::OrderedMap::new();
+    if let Ok(t) = vpk.read_text("scripts/npc/npc_abilities.txt") {
+        discover::collect_ability_blocks(&kv::parse(&t), &mut abs);
+    }
+    for rel in vpk.list("scripts/npc/heroes/") {
+        if let Ok(t) = vpk.read_text(&rel) {
+            discover::collect_ability_blocks(&kv::parse(&t), &mut abs);
+        }
+    }
+    if vpk.contains("scripts/npc/npc_heroes.txt") {
+        if let Ok(t) = vpk.read_text("scripts/npc/npc_heroes.txt") {
+            discover::collect_ability_blocks(&kv::parse(&t), &mut abs);
+        }
+    }
+    Ok(abs)
+}
+
+/// Flattened `npc_ability_ids.txt` keys (values are numeric ids).
+fn vpk_ability_id_names(vpk_dir: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let vpk = match vpk::VpkDir::open(std::path::Path::new(vpk_dir)) {
+        Ok(v) => v,
+        Err(_) => return out,
+    };
+    if !vpk.contains("scripts/npc/npc_ability_ids.txt") {
+        return out;
+    }
+    let text = match vpk.read_text("scripts/npc/npc_ability_ids.txt") {
+        Ok(t) => t,
+        Err(_) => return out,
+    };
+    let parsed = kv::parse(&text);
+    let root = match parsed.get("DOTAAbilityIDs") {
+        Some(kv::Kv::Table(t)) => t,
+        _ => return out,
+    };
+    fn walk(node: &kv::OrderedMap, out: &mut Vec<String>) {
+        for (k, v) in node.iter() {
+            match v {
+                kv::Kv::Table(t) => walk(t, out),
+                kv::Kv::Str(_) => out.push(k.to_string()),
+            }
+        }
+    }
+    walk(root, &mut out);
+    out
+}
+
+/// Full discovery: extras + talents in reference order, the whole
+/// ability_map with roles/behaviors/fields/specials, and the raw->enum
+/// map for the class headers.
+///
+/// `order` is ability_map insertion order (Python dict order) for
+/// `build_rich_ability_index` setdefault wins; `metas` is the same set
+/// sorted by key for the shard emitter. `canon_metas` is canonical
+/// insertion order with resolved base classes (heroes need it).
+pub struct AbilityDiscovery {
+    pub extras: Vec<(String, String)>,
+    pub talents: Vec<(String, String)>,
+    pub metas: Vec<(String, AbilityMeta)>,
+    pub order: Vec<String>,
+    pub canon_metas: Vec<(String, AbilityMeta)>,
+    pub special_str_to_enum: HashMap<String, String>,
+}
+
+fn vpk_beh(block: &kv::OrderedMap) -> HashSet<String> {
+    match block.get("AbilityBehavior") {
+        Some(kv::Kv::Str(s)) => split_beh(s),
+        _ => HashSet::new(),
+    }
+}
+
+pub fn discover_abilities(inp: &AbilityDiscoveryInputs) -> Result<AbilityDiscovery, String> {
+    let class_map: HashMap<&str, &str> = inp
+        .class_pins
+        .iter()
+        .map(|p| (p.norm.as_str(), p.cls.as_str()))
+        .collect();
+    let mut st = AbilityState::new(inp.canonical, inp.special_keys);
+    let mut extras: Vec<(String, String)> = Vec::new();
+
+    // 1. wrapper-master.zip abilities.
+    if let Some(z) = inp.wrapper_zip {
+        for w in wrapper_abilities(z)? {
+            let enum_ident = ident::sanitize_ident(&ident::to_pascal(&w.raw));
+            if let Some(row) = st.ensure(
+                &w.raw,
+                &enum_ident,
+                &w.folder,
+                &w.specials,
+                w.roles,
+                Vec::new(),
+                w.beh,
+                &class_map,
+                inp.canonical,
+            ) {
+                extras.push(row);
+            }
+        }
+    }
+
+    // 2. schema header filenames (per root: same sort scope as Python).
+    const AB_PATS: &[(&str, &str)] = &[
+        ("C_DOTA_Ability_", "C_DOTA_Ability_"),
+        ("CDOTA_Ability_", "CDOTA_Ability_"),
+    ];
+    for root in &inp.schema_roots {
+        let is_structs = {
+            let mut parts = root.rsplit('/');
+            match parts.next() {
+                Some("structs") => true,
+                _ => false,
+            }
+        };
+        for (stem, raw) in items::schema_stem_pairs(std::slice::from_ref(root), AB_PATS) {
+            let aname = raw.to_lowercase();
+            let enum_ident = ident::sanitize_ident(&ident::to_pascal(&raw));
+            if enum_ident.is_empty() {
+                continue;
+            }
+            let fields = if is_structs {
+                match (
+                    std::fs::read(format!("{root}/{stem}.hpp")),
+                    inp.class_tables,
+                ) {
+                    (Ok(bytes), Some(tables)) => {
+                        let text = vpk::decode_ignore(&bytes);
+                        crate::classes::parse_schema_fields(&text, tables)
+                    }
+                    _ => Vec::new(),
+                }
+            } else {
+                Vec::new()
+            };
+            if let Some(row) = st.ensure(
+                &aname,
+                &enum_ident,
+                "",
+                &[],
+                [false; 5],
+                fields,
+                HashSet::new(),
+                &class_map,
+                inp.canonical,
+            ) {
+                extras.push(row);
+            }
+        }
+    }
+
+    // ab_by_norm for the VPK phase: norm(raw)/cls.lower -> meta location,
+    // first-wins (ability_map insertion order, then canonical metas),
+    // plus shell canonical metas for the CANONICAL_ABILITIES backfill.
+    enum MetaLoc {
+        Map(String),
+        Canon(String),
+    }
+    let mut ab_by_norm: HashMap<String, MetaLoc> = HashMap::new();
+    for k in &st.order {
+        if let Some(m) = st.ability_map.get(k) {
+            ab_by_norm
+                .entry(items::norm_short(&m.raw_name))
+                .or_insert(MetaLoc::Map(k.clone()));
+            ab_by_norm
+                .entry(m.cpp_cls.to_lowercase())
+                .or_insert(MetaLoc::Map(k.clone()));
+        }
+    }
+    for c in &st.canon_order.clone() {
+        if let Some(m) = st.canon_meta.get(c) {
+            ab_by_norm
+                .entry(items::norm_short(&m.raw_name))
+                .or_insert(MetaLoc::Canon(c.clone()));
+            ab_by_norm
+                .entry(c.to_lowercase())
+                .or_insert(MetaLoc::Canon(c.clone()));
+        }
+    }
+    for e in inp.canonical {
+        // Mirror of the CANONICAL_ABILITIES backfill loop.
+        if let Some(c_cls) = class_map.get(items::norm_short(&e.name).as_str()) {
+            if !st.canon_meta.contains_key(*c_cls) {
+                let c_enum = inp
+                    .canonical
+                    .iter()
+                    .find(|x| x.name == e.name)
+                    .map(|x| x.enum_ident.clone())
+                    .unwrap_or_else(|| ident::sanitize_ident(&ident::to_pascal(&e.name)));
+                st.canon_order.push((*c_cls).to_string());
+                st.canon_meta.insert(
+                    (*c_cls).to_string(),
+                    AbilityMeta {
+                        cpp_cls: (*c_cls).to_string(),
+                        enum_ident: c_enum,
+                        raw_name: e.name.clone(),
+                        ..Default::default()
+                    },
+                );
+                ab_by_norm
+                    .entry(items::norm_short(&e.name))
+                    .or_insert(MetaLoc::Canon((*c_cls).to_string()));
+                ab_by_norm
+                    .entry(c_cls.to_lowercase())
+                    .or_insert(MetaLoc::Canon((*c_cls).to_string()));
+            }
+        }
+    }
+
+    // 3. VPK abilities + talents.
+    let mut talents: Vec<(String, String)> = Vec::new();
+    if let Some(dir) = inp.vpk_dir {
+        let abs = vpk_abs_map(dir)?;
+        let mut names: Vec<String> = abs
+            .iter()
+            .filter_map(|(k, _)| {
+                if k == "Version" || k == "ability_base" {
+                    None
+                } else {
+                    Some(k.to_string())
+                }
+            })
+            .collect();
+        names.sort();
+        for aname in names {
+            if aname.starts_with("special_bonus_") {
+                let ident = ident::sanitize_ident(&ident::to_pascal(&aname));
+                if !ident.is_empty() {
+                    talents.push((ident, aname));
+                }
+                continue;
+            }
+            let block = match abs.get(&aname) {
+                Some(kv::Kv::Table(b)) => b.clone(),
+                _ => continue,
+            };
+            // Specials register on every block, hit or miss.
+            let sps = discover::extract_kv_special_keys(&block);
+            for sp in &sps {
+                st.specials.register(sp);
+            }
+            let beh = vpk_beh(&block);
+            let nk = items::norm_short(&aname);
+            if let Some(loc) = ab_by_norm.get(&nk) {
+                // Meta hit: merge behaviors + new specials into the meta
+                // Python's ab_by_norm returns (map first, then canonical).
+                match loc {
+                    MetaLoc::Map(k) => {
+                        let k = k.clone();
+                        if let Some(meta) = st.ability_map.get_mut(&k) {
+                            meta.behaviors.extend(beh);
+                            meta.append_specials(&sps, &mut st.specials);
+                        }
+                    }
+                    MetaLoc::Canon(c) => {
+                        let c = c.clone();
+                        if let Some(meta) = st.canon_meta.get_mut(&c) {
+                            meta.behaviors.extend(beh);
+                            meta.append_specials(&sps, &mut st.specials);
+                        }
+                    }
+                }
+                continue;
+            }
+            let enum_ident = ident::sanitize_ident(&ident::to_pascal(&aname));
+            if enum_ident.is_empty() {
+                continue;
+            }
+            if let Some(row) = st.ensure(
+                &aname,
+                &enum_ident,
+                "",
+                &sps,
+                [false; 5],
+                Vec::new(),
+                beh.clone(),
+                &class_map,
+                inp.canonical,
+            ) {
+                extras.push(row);
+            }
+            // Python overwrites both keys with the new meta (no setdefault).
+            let cpp = ident::sanitize_ident(&ident::to_pascal(&aname));
+            let k_low = cpp.to_lowercase();
+            let loc = match class_map.get(k_low.as_str()) {
+                Some(c_cls) => MetaLoc::Canon((*c_cls).to_string()),
+                None => MetaLoc::Map(k_low),
+            };
+            ab_by_norm.insert(
+                items::norm_short(&aname),
+                match &loc {
+                    MetaLoc::Map(k) => MetaLoc::Map(k.clone()),
+                    MetaLoc::Canon(c) => MetaLoc::Canon(c.clone()),
+                },
+            );
+            ab_by_norm.insert(cpp.to_lowercase(), loc);
+        }
+        // 3b. talent completion from numeric ids.
+        let mut known_talent: HashSet<u32> =
+            talents.iter().map(|(_, a)| crate::fnv1a_32(a)).collect();
+        let mut id_names = vpk_ability_id_names(dir);
+        id_names.sort();
+        for ab_name in id_names {
+            if !ab_name.starts_with("special_bonus_") {
+                continue;
+            }
+            let h = crate::fnv1a_32(&ab_name);
+            if known_talent.contains(&h) {
+                continue;
+            }
+            let ident = ident::sanitize_ident(&ident::to_pascal(&ab_name));
+            if ident.is_empty() {
+                continue;
+            }
+            known_talent.insert(h);
+            talents.push((ident, ab_name));
+        }
+    }
+
+    // 4. lua abilities: behavior backfill for known metas, extras for new
+    // hashes, brand-new class metas for lua-only abilities (unique_ident
+    // cpp names, hence the `_2` classes).
+    {
+        let mut anames: Vec<String> = if inp.lua_behaviors.is_empty() {
+            let mut v = inp.lua_anames.clone();
+            v.sort();
+            v
+        } else {
+            let mut v: Vec<String> = inp.lua_behaviors.keys().cloned().collect();
+            v.sort();
+            v
+        };
+        let beh_map: HashMap<&str, &str> = inp
+            .class_tables
+            .map(|t| {
+                t.lua_behavior_flags
+                    .iter()
+                    .map(|e| (e.from.as_str(), e.to.as_str()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let mut known_hashes: HashSet<u32> = inp
+            .canonical
+            .iter()
+            .map(|e| crate::fnv1a_32(&e.name))
+            .chain(extras.iter().map(|(_, n)| crate::fnv1a_32(n)))
+            .collect();
+        let mut used_low: HashSet<String> = inp
+            .canonical
+            .iter()
+            .map(|e| e.enum_ident.to_lowercase())
+            .chain(
+                extras
+                    .iter()
+                    .map(|(c, _)| ident::sanitize_ident(c).to_lowercase()),
+            )
+            .collect();
+        let mut used_cls: HashSet<String> = st
+            .ability_map
+            .values()
+            .map(|m| m.cpp_cls.to_lowercase())
+            .chain(class_map.values().map(|c| c.to_lowercase()))
+            .collect();
+        for aname in anames {
+            let beh_list: &[String] = inp
+                .lua_behaviors
+                .get(&aname)
+                .map(|v| v.as_slice())
+                .unwrap_or(&[]);
+            let flags: HashSet<String> = beh_list
+                .iter()
+                .filter_map(|b| beh_map.get(b.as_str()).map(|f| f.to_string()))
+                .collect();
+            // Behavior backfill for known metas (flags replaced wholesale).
+            let k_low = aname.to_lowercase();
+            if let Some(meta) = st.ability_map.get_mut(&k_low) {
+                if meta.behaviors.is_empty() && !flags.is_empty() {
+                    meta.behaviors = flags.clone();
+                    meta.base_cls =
+                        crate::classes::classify_ability_base(&flags, false).to_string();
+                }
+            }
+            let h = crate::fnv1a_32(&aname);
+            if known_hashes.contains(&h) {
+                continue;
+            }
+            known_hashes.insert(h);
+            let enum_ident = items::unique_ident(
+                &ident::to_pascal(&aname),
+                &mut used_low,
+                &format!("Ab_{aname}"),
+            );
+            extras.push((enum_ident.clone(), aname.clone()));
+            if !st.ability_map.contains_key(&k_low)
+                && aname != "generic_hidden"
+                && aname != "ability_base"
+            {
+                let cpp =
+                    items::unique_ident(&enum_ident, &mut used_cls, &format!("{enum_ident}_Cls"));
+                let base_cls = crate::classes::classify_ability_base(&flags, false).to_string();
+                st.order.push(k_low.clone());
+                st.ability_map.insert(
+                    k_low,
+                    AbilityMeta {
+                        cpp_cls: cpp,
+                        enum_ident,
+                        raw_name: aname,
+                        behaviors: flags,
+                        base_cls,
+                        ..Default::default()
+                    },
+                );
+            }
+        }
+    }
+
+    // Base classes resolve after all behavior flags are merged (map and
+    // canonical metas alike; TinkerKeenTeleport is pinned explicitly).
+    for meta in st.ability_map.values_mut() {
+        meta.base_cls = crate::classes::classify_ability_base(&meta.behaviors, false).to_string();
+    }
+    for meta in st.canon_meta.values_mut() {
+        meta.base_cls = crate::classes::classify_ability_base(&meta.behaviors, false).to_string();
+    }
+    if let Some(meta) = st.canon_meta.get_mut("TinkerKeenTeleport") {
+        meta.base_cls = "CTargetedPointOrUnitAbility".to_string();
+    }
+    let mut metas: Vec<(String, AbilityMeta)> = st
+        .order
+        .iter()
+        .filter_map(|k| st.ability_map.get(k).map(|m| (k.clone(), m.clone())))
+        .collect();
+    metas.sort_by(|a, b| a.0.cmp(&b.0));
+    let canon_metas: Vec<(String, AbilityMeta)> = st
+        .canon_order
+        .iter()
+        .filter_map(|k| st.canon_meta.get(k).map(|m| (k.clone(), m.clone())))
+        .collect();
+    Ok(AbilityDiscovery {
+        extras,
+        talents,
+        metas,
+        order: st.order.clone(),
+        canon_metas,
+        special_str_to_enum: st.specials.str_to_enum(),
+    })
+}
+
+fn tf(b: bool) -> &'static str {
+    if b {
+        "true"
+    } else {
+        "false"
+    }
+}
+
+/// Mirror of `ability_group_key`: hero folder or `_shared`.
+pub fn ability_group_key(meta: &AbilityMeta) -> String {
+    let folder = meta.hero_folder.trim();
+    if folder.is_empty() {
+        return "_shared".to_string();
+    }
+    let g = crate::ident::sanitize_ident(&crate::ident::to_snake(folder)).to_lowercase();
+    if g.is_empty() {
+        "_shared".to_string()
+    } else {
+        g
+    }
+}
+
+/// One ability class body (without the shard wrapper).
+pub fn render_ability_class(
+    meta: &AbilityMeta,
+    sp_str_to_enum: &HashMap<String, String>,
+    tables: &crate::classes::ClassTables,
+    kinds: &crate::kinds::KindTables,
+    prev_kinds: &HashMap<u32, String>,
+) -> (String, Vec<String>) {
+    let mut used: HashSet<String> = HashSet::new();
+    used.insert(meta.cpp_cls.clone());
+    let base = if meta.base_cls.is_empty() {
+        "CAbilityBase"
+    } else {
+        meta.base_cls.as_str()
+    };
+    let mut lines = vec![
+        format!("class {} : public {} {{", meta.cpp_cls, base),
+        "public:".to_string(),
+        format!(
+            "    static constexpr AbilityId kId = AbilityId::{};",
+            meta.enum_ident
+        ),
+        format!("    static constexpr bool kIsNuke = {};", tf(meta.roles[0])),
+        format!(
+            "    static constexpr bool kIsDisable = {};",
+            tf(meta.roles[1])
+        ),
+        format!(
+            "    static constexpr bool kIsShield = {};",
+            tf(meta.roles[2])
+        ),
+        format!(
+            "    static constexpr bool kIsHealthRestore = {};",
+            tf(meta.roles[3])
+        ),
+        format!(
+            "    static constexpr bool kIsManaRestore = {};",
+            tf(meta.roles[4])
+        ),
+        format!("    using {base}::{base};"),
+    ];
+    if !meta.fields.is_empty() {
+        let reserved: HashSet<String> = tables.ability_base_reserved.iter().cloned().collect();
+        let win: HashSet<String> = tables.cpp_win_macros.iter().cloned().collect();
+        lines.extend(crate::classes::emit_schema_methods(
+            &meta.fields,
+            &reserved,
+            &mut used,
+            &win,
+            &tables.field_prefixes,
+            "    ",
+        ));
+    }
+    let pins: HashMap<&str, &str> = kinds
+        .pins
+        .iter()
+        .map(|p| (p.key.as_str(), p.rtype.as_str()))
+        .collect();
+    let infer = |sp: &str| crate::kinds::infer_special_type(sp, &pins, prev_kinds, kinds);
+    let reserved: HashSet<String> = tables.ability_base_reserved.iter().cloned().collect();
+    lines.extend(crate::classes::emit_special_methods(
+        &meta.specials,
+        sp_str_to_enum,
+        &mut used,
+        &reserved,
+        &infer,
+        None,
+        &tables.uniform_aliases,
+        "    ",
+    ));
+    lines.push("};".to_string());
+    (ability_group_key(meta), lines)
+}
+
+/// Byte-exact AbilityId section: `};`, blank, enum, doc/member rows, `};`.
+/// Talents carry no doc lines.
+pub fn emit_ability_ids(
+    canonical: &[CanonicalAbility],
+    disc: &AbilityDiscovery,
+    loc: &HashMap<u32, String>,
+) -> (String, usize) {
+    let mut out = String::from("};\n\nenum class AbilityId : uint32_t {");
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut count = 0usize;
+    for e in canonical {
+        seen.insert(e.enum_ident.to_lowercase());
+        if let Some(doc) = items::entity_doc(loc, "ability", &e.name) {
+            out.push_str("\n    ");
+            out.push_str(&doc);
+        }
+        out.push_str(&format!(
+            "\n    {} = 0x{:08X}u,",
+            e.enum_ident,
+            crate::fnv1a_32(&e.name)
+        ));
+        count += 1;
+    }
+    for (enum_ident, aname) in &disc.extras {
+        let ident_ = ident::sanitize_ident(enum_ident);
+        if seen.contains(&ident_.to_lowercase()) {
+            continue;
+        }
+        seen.insert(ident_.to_lowercase());
+        if let Some(doc) = items::entity_doc(loc, "ability", aname) {
+            out.push_str("\n    ");
+            out.push_str(&doc);
+        }
+        out.push_str(&format!(
+            "\n    {ident_} = 0x{:08X}u,",
+            crate::fnv1a_32(aname)
+        ));
+        count += 1;
+    }
+    let mut seen_hashes: HashSet<u32> = canonical
+        .iter()
+        .map(|e| crate::fnv1a_32(&e.name))
+        .chain(disc.extras.iter().map(|(_, a)| crate::fnv1a_32(a)))
+        .collect();
+    for (enum_ident, aname) in &disc.talents {
+        let ident_ = ident::sanitize_ident(enum_ident);
+        if ident_.is_empty() || seen.contains(&ident_.to_lowercase()) {
+            continue;
+        }
+        let h = crate::fnv1a_32(aname);
+        if seen_hashes.contains(&h) {
+            continue;
+        }
+        seen_hashes.insert(h);
+        seen.insert(ident_.to_lowercase());
+        out.push_str(&format!("\n    {ident_} = 0x{h:08X}u,"));
+        count += 1;
+    }
+    out.push_str("\n};");
+    (out, count)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wrapper_class_parses_or_falls_back_to_stem() {
+        assert_eq!(
+            wrapper_class("x = @WrapperClass(\"blink\") as Y;"),
+            Some("blink".to_string())
+        );
+        // Closing paren required, like the Python regex.
+        assert_eq!(wrapper_class("@WrapperClass(\"blink\" as Y;"), None);
+        assert_eq!(wrapper_class("no marker here"), None);
+    }
+}

@@ -42,7 +42,7 @@ void SelfTestIr(TestState &test, const GoldenFixture &fixture) {
     for (const FieldIR &field : ir.fields) {
       (field.is_static ? static_fields : instance_fields) += 1;
     }
-    test.Check(run.ok && SourceOf(ir, "schema") == "dump_json" &&
+    test.Check(run.ok && SourceOf(ir, "schema") == "fenv_ir" &&
                    ir.classes.size() == 2 && instance_fields == 3 &&
                    static_fields == 1 && ir.meta.total_fields == 3 &&
                    ir.meta.total_static_fields == 1 &&
@@ -142,11 +142,11 @@ void SelfTestIr(TestState &test, const GoldenFixture &fixture) {
                          ir.huds[0].base == "Panel" && ir.huds[0].verified;
     test.Check(run.ok && slots_ok && accessors_ok && convars_ok && events_ok &&
                    resources_ok && huds_ok &&
-                   SourceOf(ir, "slots") == "dump_json" &&
-                   SourceOf(ir, "convars") == "dump_json" &&
-                   SourceOf(ir, "gameevents_ex") == "dump_json" &&
-                   SourceOf(ir, "resources") == "dump_json" &&
-                   SourceOf(ir, "huds") == "dump_json",
+                   SourceOf(ir, "slots") == "fenv_ir" &&
+                   SourceOf(ir, "convars") == "fenv_ir" &&
+                   SourceOf(ir, "gameevents_ex") == "fenv_ir" &&
+                   SourceOf(ir, "resources") == "fenv_ir" &&
+                   SourceOf(ir, "huds") == "fenv_ir",
                "fenv-ir v2: additive collections survive parse/adapt/normalize",
                "slots=" + std::to_string(ir.slots.size()) +
                    " accessors=" + std::to_string(ir.static_accessors.size()) +
@@ -232,5 +232,38 @@ void SelfTestIr(TestState &test, const GoldenFixture &fixture) {
                    ? std::string("missing m_uint")
                    : "offset=" + std::to_string(unsigned_wide->offset) +
                          " size=" + std::to_string(unsigned_wide->wire_size));
+  }
+  // 18b. Mirror scope: only (module, class) pairs declared via SCHEMA_CLASS
+  // in <dump>/internal-sdk survive; the rest is filtered with loud skips.
+  {
+    using namespace fentanyl::codegen;
+    const fs::path root = golden.parent_path() / "scope";
+    const PipelineRun run = RunOnce(root, root / "dump", root / "missing-vpk",
+                                    root / "missing-cache");
+    const DumpIR &ir = run.normalized;
+    const auto skip_of = [&ir](const char *key) -> std::int64_t {
+      const auto it = ir.meta.skips.find(key);
+      return it == ir.meta.skips.end() ? 0 : it->second;
+    };
+    bool has_in_scope = false;
+    bool has_out_scope = false;
+    for (const ClassIR &cls : ir.classes) {
+      if (cls.name == "C_InScope") {
+        has_in_scope = true;
+      } else if (cls.name == "C_OutScope") {
+        has_out_scope = true;
+      }
+    }
+    const bool module_trimmed =
+        ir.modules.size() == 1 && ir.modules[0].name == "client.dll" &&
+        ir.modules[0].class_count == 1 && ir.modules[0].field_count == 1;
+    test.Check(run.ok && SourceOf(ir, "schema") == "dump_json" &&
+                   has_in_scope && !has_out_scope && ir.classes.size() == 1 &&
+                   ir.fields.size() == 1 &&
+                   ir.fields[0].name == "m_nValue" && module_trimmed &&
+                   skip_of("class_out_of_scope") == 1 &&
+                   skip_of("field_out_of_scope") == 1 &&
+                   skip_of("mirror_scope_missing") == 0,
+               "ir: mirror scope keeps SCHEMA_CLASS rows, drops the rest");
   }
 }

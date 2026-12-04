@@ -1,0 +1,65 @@
+# third_party/safetyhook/BUCK
+#
+# Vendored SafetyHook (inline + mid-function hooks) - HOST-ONLY (CRT/STL and
+# exceptions permitted; it throws safetyhook::Error on failure).
+#
+# Must never be added to COFF (.obj) plugin targets: SafetyHook emits
+# trampolines with a CRT, STL containers and C++ exceptions, all of which
+# violate the CoffLoader purity audit (LookupSafeCoffExternal whitelist,
+# no __CxxFrameHandler4 unwind tables). Only Direct-DLL host targets and host
+# test binaries may depend on this library.
+#
+# Split of duties (see docs; enforced by smoke tests, not by the build):
+#   - safetyhook  -> function-entry (inline) and mid-function hooks;
+#   - polyhook2   -> VMT and IAT hooks only (its detours stay unused).
+#
+# See README.fentanyl.md and UPSTREAM_COMMIT in this directory for provenance
+# and the update procedure.
+
+load(
+    "//bzl:dota_rules.bzl",
+    "DOTA_WINDOWS_PREPROCESSOR_FLAGS",
+)
+
+cxx_library(
+    name = "safetyhook",
+    # NOTE: src/mid_hook.x86_64-*.asm exist upstream as reference sources
+    # only; the assembled stubs are checked into mid_hook.cpp as byte
+    # arrays (asm_data), so no assembler runs in this build.
+    srcs = [
+        "src/allocator.cpp",
+        "src/easy.cpp",
+        "src/inline_hook.cpp",
+        "src/mid_hook.cpp",
+        "src/os.windows.cpp",
+        "src/utility.cpp",
+        "src/vmt_hook.cpp",
+    ],
+    headers = glob(["src/*.hpp"]),
+    # Upstream includes are rooted at include/ (`#include <safetyhook/...>`),
+    # mapped here to the same logical path (cf. //third_party/PolyHook_2_0).
+    exported_headers = {
+        p[len("include/"):]: p
+        for p in glob(["include/safetyhook/**/*.hpp"])
+    },
+    header_namespace = "",
+    preferred_linkage = "static",
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    # Upstream requires C++23 (std::expected in public headers). The pinned
+    # toolchain's cl.exe does not accept "/std:c++23" (D9002: falls back to
+    # C++14), so use c++latest, which enables the same library features.
+    # Consumers stay on C++20: the MSVC ABI is stable across the boundary.
+    compiler_flags = [
+        "/std:c++latest",
+        "/utf-8",
+        "/O2",
+        "/Z7",
+        "/EHsc",
+    ],
+    # Zydis is vendored once, under //third_party/PolyHook_2_0; SafetyHook
+    # v0.7.0 wants Zydis v4.1.0 API, which the vendored 4.1.1 provides
+    # (decoder API unchanged across 4.1.x). Kept non-exported: none of
+    # SafetyHook's public headers mention Zydis.
+    deps = ["//third_party/PolyHook_2_0:zydis"],
+    visibility = ["PUBLIC"],
+)

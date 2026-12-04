@@ -1,0 +1,83 @@
+name	disposition	target
+AreUnitsSharedWithPlayerID	held	m_UnitShareMasks exists, but the two-argument sharing semantics are not verified
+CanRepick	facade	dota/player_economy.hpp::CPlayer::CanRepick (player_economy.hpp:132)
+GetAegisPickups	held	server-only m_iAegisPickups; no client host reader
+GetBroadcasterChannel	facade	dota/player_economy.hpp::CPlayer::BroadcasterChannel (player_economy.hpp:110)
+GetBroadcasterChannelSlot	facade	dota/player_economy.hpp::CPlayer::BroadcasterChannelSlot (player_economy.hpp:117)
+GetClaimedDenies	facade	dota/player_economy.hpp::CPlayer::ClaimedDenies (player_economy.hpp:187)
+GetClaimedFarm	held	server-only m_flClaimedFarm; no client host reader
+GetClaimedMisses	facade	dota/player_economy.hpp::CPlayer::ClaimedMisses (player_economy.hpp:194)
+GetConnectionState	facade	dota/player_economy.hpp::CPlayer::ConnectionState (player_economy.hpp:124)
+GetCreepDamageTaken	held	server-only m_flCreepDamageTaken/m_flTotalCreepDamageTaken; no client host reader
+GetCustomBuybackCooldown	facade	dota/player_economy.hpp::CPlayer::CustomBuybackCooldown (player_economy.hpp:288)
+GetCustomBuybackCost	facade	dota/player_economy.hpp::CPlayer::CustomBuybackCost (player_economy.hpp:144; preserves zero override)
+GetCustomTeamAssignment	held	server-only m_iCustomTeamAssignments; no client host reader
+GetDamageDoneToHero	held	server-only damage matrix; client aggregate HeroDamage is not pair-equivalent
+GetEventPointsForPlayerID	held	m_vecPlayerEventData exists, but active-event selection semantics are unresolved
+GetEventPremiumPoints	held	m_vecPlayerEventData exists, but active-event selection semantics are unresolved
+GetEventRanks	held	unknown return plus nested/obsolete event-rank sources; no verified live reader
+GetGoldLostToDeath	facade	dota/player_economy.hpp::CPlayer::GoldLostToDeath (player_economy.hpp:273)
+GetGoldPerMin	mapped	dota/player_economy.hpp::CPlayer::GPM
+GetGoldSpentOnBuybacks	facade	dota/player_economy.hpp::CPlayer::GoldSpentOnBuybacks (player_economy.hpp:266)
+GetGoldSpentOnConsumables	facade	dota/player_economy.hpp::CPlayer::GoldSpentOnConsumables (player_economy.hpp:252)
+GetGoldSpentOnItems	facade	dota/player_economy.hpp::CPlayer::GoldSpentOnItems (player_economy.hpp:259)
+GetGoldSpentOnSupport	facade	dota/player_economy.hpp::CPlayer::GoldSpentOnSupport (player_economy.hpp:245)
+GetHealing	facade	dota/player_economy.hpp::CPlayer::Healing (player_economy.hpp:209)
+GetHeroDamageTaken	held	server-only m_flHeroDamageTaken/m_flTotalHeroDamageTaken; no client host reader
+GetKillsDoneToHero	facade	dota/player_economy.hpp::CPlayer::KillsDoneToHero (player_economy.hpp:296)
+GetLastHitMultikill	facade	dota/player_economy.hpp::CPlayer::LastHitMultikill (player_economy.hpp:173)
+GetLastHitStreak	facade	dota/player_economy.hpp::CPlayer::LastHitStreak (player_economy.hpp:166)
+GetMisses	facade	dota/player_economy.hpp::CPlayer::Misses (player_economy.hpp:201)
+GetNearbyCreepDeaths	facade	dota/player_economy.hpp::CPlayer::NearbyCreepDeaths (player_economy.hpp:180)
+GetNetWorth	mapped	dota/player_economy.hpp::CPlayer::NetWorth
+GetNthCourierForTeam	facade	dota/core_objects.hpp::CPlayerResource::GetNthCourierForTeam (core_objects.hpp:542)
+GetNthPlayerIDOnTeam	facade	dota/core_objects.hpp::CPlayerResource::GetNthPlayerIDOnTeam (core_objects.hpp:497)
+GetNumConsumablesPurchased	held	server-only m_iNumConsumablesPurchased; no client host reader
+GetNumCouriersForTeam	facade	dota/core_objects.hpp::CPlayerResource::GetNumCouriersForTeam (core_objects.hpp:531)
+GetNumItemsPurchased	held	server-only m_iNumItemsPurchased; no client host reader
+GetPartyID	held	no party-ID field in pinned client/server PlayerResource structs
+GetPlayer	mapped	dota/core_objects.hpp::CPlayerResource::Player / dota/player_economy.hpp::Players::ById
+GetPlayerCount	facade	dota/core_objects.hpp::CPlayerResource::GetPlayerCount (core_objects.hpp:465; identity-inclusive summary)
+GetPlayerCountForTeam	facade	dota/core_objects.hpp::CPlayerResource::GetPlayerCountForTeam (core_objects.hpp:481)
+GetPlayerLoadedCompletely	held	server-only m_bPlayerLoadedCompletely; no client host reader
+GetPlayerName	facade	dota/player_economy.hpp::CPlayer::PlayerName (player_economy.hpp:85; host-interned name)
+GetRawPlayerDamage	held	server-only m_flRawPlayerDamage; client aggregate hero damage is not equivalent
+GetReliableGold	mapped	dota/player_economy.hpp::CPlayer::ReliableGold
+GetRespawnSeconds	mapped	dota/player_economy.hpp::CPlayer::RespawnSeconds
+GetRoshanKills	facade	dota/player_economy.hpp::CPlayer::RoshanKills (player_economy.hpp:230)
+GetRunePickups	facade	dota/player_economy.hpp::CPlayer::RunePickups (player_economy.hpp:237)
+GetSelectedHeroEntity	mapped	dota/player_economy.hpp::CPlayer::AssignedHero
+GetSelectedHeroID	facade	dota/player_economy.hpp::CPlayer::SelectedHeroID (player_economy.hpp:151)
+GetSelectedHeroName	mapped	dota/player_economy.hpp::CPlayer::AssignedHero + dota/entities.hpp::CEntity::GetUnitName
+GetSteamAccountID	mapped	dota/player_economy.hpp::CPlayer::Info().xuid (low 32 bits)
+GetSteamID	mapped	dota/player_economy.hpp::CPlayer::Info().xuid
+GetStuns	facade	dota/player_economy.hpp::CPlayer::Stuns (player_economy.hpp:216; Duration)
+GetTeamKills	mapped	dota/match_objects.hpp::human::Team::HeroKills
+GetTeamPlayerCount	facade	dota/core_objects.hpp::CPlayerResource::GetTeamPlayerCount (core_objects.hpp:469)
+GetTimeOfLastConsumablePurchase	held	server-only m_flTimeOfLastConsumablePurchase; no client host reader
+GetTimeOfLastDeath	held	server-only m_flTimeOfLastDeath; no client host reader
+GetTimeOfLastItemPurchase	held	server-only m_flTimeOfLastItemPurchase; no client host reader
+GetTotalEarnedGold	mapped	dota/player_economy.hpp::CPlayer::TotalEarnedGold
+GetTotalEarnedXP	mapped	dota/player_economy.hpp::CPlayer::TotalEarnedXP
+GetTotalGoldSpent	facade	dota/player_economy.hpp::CPlayer::TotalGoldSpent (player_economy.hpp:280; derived four-part sum)
+GetTowerDamageTaken	held	server-only m_flTowerDamageTaken/m_flTotalTowerDamageTaken; no client host reader
+GetTowerKills	facade	dota/player_economy.hpp::CPlayer::TowerKills (player_economy.hpp:223)
+GetUnitShareMaskForPlayer	held	m_UnitShareMasks exists, but the two-argument mask semantics are not verified
+GetUnreliableGold	mapped	dota/player_economy.hpp::CPlayer::UnreliableGold
+GetXPPerMin	mapped	dota/player_economy.hpp::CPlayer::XPM
+HasCustomGameTicketForPlayerID	held	no custom-game-ticket field in pinned PlayerResource structs
+HasRandomed	facade	dota/player_economy.hpp::CPlayer::HasRandomed (player_economy.hpp:138)
+HasSelectedHero	mapped	dota/player_economy.hpp::CPlayer::AssignedHero().IsValid()
+HaveAllPlayersJoined	facade	dota/core_objects.hpp::CPlayerResource::HaveAllPlayersJoined (core_objects.hpp:475)
+IsBroadcaster	facade	dota/player_economy.hpp::CPlayer::IsBroadcaster (player_economy.hpp:104)
+IsDisableHelpSetForPlayerID	held	no player disable-help field in pinned PlayerResource structs
+IsFakeClient	facade	dota/player_economy.hpp::CPlayer::IsFakeClient (player_economy.hpp:98)
+IsHeroSelected	facade	dota/core_objects.hpp::CPlayerResource::IsHeroSelected (core_objects.hpp:511)
+IsHeroSharedWithPlayerID	held	m_UnitShareMasks exists, but hero-sharing semantics are not verified
+IsValidPlayer	mapped	dota/player_economy.hpp::CPlayer::IsValid
+IsValidPlayerID	mapped	dota/player_economy.hpp::Players::ById().IsValid()
+IsValidTeamPlayer	facade	dota/player_economy.hpp::CPlayer::IsTeamPlayer (player_economy.hpp:81)
+IsValidTeamPlayerID	facade	dota/core_objects.hpp::CPlayerResource::IsValidTeamPlayerID (core_objects.hpp:493)
+NumPlayers	facade	dota/core_objects.hpp::CPlayerResource::NumPlayers (core_objects.hpp:468)
+NumTeamPlayers	facade	dota/core_objects.hpp::CPlayerResource::NumTeamPlayers (core_objects.hpp:472)
+WhoSelectedHero	facade	dota/core_objects.hpp::CPlayerResource::WhoSelectedHero (core_objects.hpp:516)

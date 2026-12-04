@@ -24,20 +24,90 @@ cxx_binary(
     visibility = ["PUBLIC"],
 )
 
-# Host-only smoke test for the vendored PolyHook 2.0 static library.
-# It detours a function that lives in the test process itself; nothing outside
-# the process is touched. Must never be moved into a COFF/.obj target - the
-# PolyHook dependency uses CRT/STL/exceptions.
+# Host-only hooking smoke tests (in-process only; nothing outside the test
+# process is touched). Must never be moved into a COFF/.obj target - every
+# hooking dependency uses CRT/STL/exceptions.
+#
+# Duties split (enforced by what each binary exercises):
+#   safetyhook_smoke_test : safetyhook inline + mid-function hooks.
+#   polyhook_smoke_test   : PolyHook VMT hooks only.
+#   polyhook_iat_smoke    : PolyHook IAT hooks only.
+# PolyHook detours are deliberately NOT covered: function-entry inline hooks
+# belong to safetyhook.
 cxx_binary(
     name = "polyhook_smoke_test",
     srcs = [
         "polyhook_smoke_test.cpp",
-        "polyhook_smoke_target.cpp",
+        "hook_smoke_target.cpp",
     ],
-    headers = ["polyhook_smoke_target.hpp"],
+    headers = ["hook_smoke_target.hpp"],
     compiler_flags = DOTA_DLL_COMPILER_FLAGS,
     preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
     linker_flags = DOTA_DLL_LINKER_FLAGS,
     deps = ["//third_party/PolyHook_2_0:polyhook2"],
+    visibility = ["PUBLIC"],
+)
+
+cxx_binary(
+    name = "polyhook_iat_smoke",
+    srcs = ["polyhook_iat_smoke_test.cpp"],
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    linker_flags = DOTA_DLL_LINKER_FLAGS,
+    deps = ["//third_party/PolyHook_2_0:polyhook2"],
+    visibility = ["PUBLIC"],
+)
+
+cxx_binary(
+    name = "safetyhook_smoke_test",
+    srcs = [
+        "safetyhook_smoke_test.cpp",
+        "hook_smoke_target.cpp",
+    ],
+    headers = ["hook_smoke_target.hpp"],
+    # Same as DOTA_DLL_COMPILER_FLAGS but /std:c++latest: the test includes
+    # safetyhook's public headers, which require C++23 (std::expected).
+    # The pinned toolchain rejects "/std:c++23", hence c++latest.
+    compiler_flags = [
+        "/std:c++latest",
+        "/utf-8",
+        "/O2",
+        "/Z7",
+        "/EHsc",
+    ],
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    linker_flags = DOTA_DLL_LINKER_FLAGS,
+    deps = ["//third_party/safetyhook:safetyhook"],
+    visibility = ["PUBLIC"],
+)
+
+# McDota HardHooks pattern on the adopted stack: libhat resolves the anchor
+# and host::hooks::HardHook (tests/hard_hooks.hpp) owns the safetyhook
+# patch. Same host-only/COFF-free constraints as the other hooking binaries.
+cxx_binary(
+    name = "hardhooks_smoke_test",
+    srcs = [
+        "hardhooks_smoke_test.cpp",
+        "hook_smoke_target.cpp",
+    ],
+    headers = [
+        "hard_hooks.hpp",
+        "hook_smoke_target.hpp",
+    ],
+    # Same shape as safetyhook_smoke_test: libhat and safetyhook headers
+    # need C++23 (/std:c++latest on the pinned toolchain).
+    compiler_flags = [
+        "/std:c++latest",
+        "/utf-8",
+        "/O2",
+        "/Z7",
+        "/EHsc",
+    ],
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    linker_flags = DOTA_DLL_LINKER_FLAGS,
+    deps = [
+        "//third_party/libhat:libhat",
+        "//third_party/safetyhook:safetyhook",
+    ],
     visibility = ["PUBLIC"],
 )

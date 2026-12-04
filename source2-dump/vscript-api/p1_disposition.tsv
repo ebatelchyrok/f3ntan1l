@@ -1,0 +1,109 @@
+name	disposition	target
+AngleDiff	mapped	dota/units.hpp::AngleDeg::DeltaTo
+AppendToLogFile	mapped	dota/entities.hpp::Log::Info
+AxisAngleToQuaternion	facade	dota/vscript_global.hpp:302
+CalcClosestPointOnEntityOBB	facade	dota/vscript_global.hpp:410
+CalcDistanceBetweenEntityOBB	facade	dota/vscript_global.hpp:423
+CalcDistanceToLineSegment2D	mapped	dota/dx.hpp::ClosestPointOnSegment + types.hpp::Vec3::Dist2D
+CancelEntityIOEvents	server	Entity I/O queue mutation is server-authoritative
+CreateEffect	mapped	dota/services.hpp::CParticle::Create
+CreateHTTPRequest	held-server	No request-object ABI; Http::Request is one-shot
+CreateHTTPRequestScriptVM	held-server	No script-VM request-object ABI
+CrossVectors	mapped	dota/types.hpp::Vec3::Cross
+DebugBreak	held-server	No debugger-break ABI; Crt_Panic is not equivalent
+DebugDrawBox	facade	dota/vscript_global.hpp:450
+DebugDrawBoxDirection	facade	dota/vscript_global.hpp:469
+DebugDrawCircle	mapped	dota/services.hpp::Render::Circle3D
+DebugDrawClear	held-server	No debug-overlay clear ABI
+DebugDrawLine	mapped	dota/services.hpp::Render::Line3D
+DebugDrawLine_vCol	mapped	dota/services.hpp::Render::Line3D
+DebugDrawScreenTextLine	mapped	dota/services.hpp::Render::Text
+DebugDrawSphere	held-server	No sphere-overlay ABI
+DebugDrawText	facade	dota/vscript_global.hpp:496
+DebugScreenTextPretty	mapped	dota/services.hpp::Render::Text + Render::LoadFont
+DoIncludeScript	server	Executes a script in the VM
+DoScriptAssert	mapped	dota/entities.hpp::Log::Assert
+DoUniqueString	held-server	No VM unique-string state; mutable statics forbidden
+EmitSoundOn	server	Sound emission is a server/sim command
+EmitSoundOnClient	server	Sound emission is server/sim command
+EntIndexToHScript	facade	dota/vscript_global.hpp:391
+ExponentialDecay	facade	dota/vscript_global.hpp:343
+FireEntityIOInputNameOnly	server	Entity I/O input dispatch is server-authoritative
+FireEntityIOInputString	server	Entity I/O input dispatch is server-authoritative
+FireEntityIOInputVec	server	Entity I/O input dispatch is server-authoritative
+FireGameEvent	server	Game-event send/mutation is server authority
+FireGameEventLocal	server	Game-event send/mutation is server authority
+GetFrameCount	held-server	No engine frame-count ABI; GameRules_GetTick not equivalent
+GetListenServerHost	server	Listen-server host lookup is server-only
+GetLocalPlayerID	mapped	dota/core_objects.hpp::CPlayerResource::LocalPlayerID
+GetLocalPlayerTeam	mapped	dota/player_economy.hpp::CPlayer::Team via Players::Local()
+GetMapName	held-server	No map-name ABI/schema row
+GetMaxOutputDelay	held-server	No entity-output delay ABI/schema row
+GetPhysAngularVelocity	held-server	Opaque m_AngularVelocity blob only
+GetPhysVelocity	facade	dota/vscript_global.hpp:406
+InitLogFile	mapped	dota/entities.hpp::Log::Info
+IsClient	facade	dota/vscript_global.hpp:434 (compile-time CLIENT-VM slice fact)
+IsDedicatedServer	facade	dota/vscript_global.hpp:436 (false in CLIENT-VM slice)
+IsInToolsMode	held-server	No tools-mode ABI/schema row
+IsMarkedForDeletion	held-server	Opaque blob, no readable FieldId or ABI
+IsServer	facade	dota/vscript_global.hpp:435 (false in CLIENT-VM slice)
+IsValidEntity	facade	dota/vscript_global.hpp:397
+LerpVectors	mapped	dota/types.hpp::Vec3::Lerp
+LinkLuaModifier	server	Modifier linkage is server script-VM work
+ListenToGameEvent	mapped	dota/services.hpp::Runtime::Subscribe + ScopedHook/AutoWire
+LoadKeyValues	held-server	No KeyValues file parser/table ABI
+LoadKeyValuesFromString	held-server	No KeyValues string parser/table ABI
+LocalTime	held-server	No calendar-table ABI; Clocks::Real is scalar only
+MakeStringToken	held-server	No engine string-token ABI; FNV Hash not equivalent
+Msg	mapped	dota/entities.hpp::Log::Info
+PlayerInstanceFromIndex	mapped	dota/player_economy.hpp::Players::ById
+PrecacheEntityFromTable	server	Precache is server resource-registration
+PrecacheEntityListFromTable	server	Precache is server resource-registration
+PrintLinkedConsoleMessage	facade	dota/vscript_global.hpp:440 (no clickable-link ABI)
+RandomFloat	mapped	fn/rand.hpp::Pcg32::NextFloat
+RandomInt	mapped	fn/rand.hpp::Pcg32::Range
+RegisterSpawnGroupFilterProxy	server	Spawn-group filter registration is server sim
+ReloadMOTD	held-server	No MOTD reload ABI/schema row
+RemoveSpawnGroupFilterProxy	server	Spawn-group filter registration is server sim
+RotateOrientation	facade	dota/vscript_global.hpp:354
+RotatePosition	facade	dota/vscript_global.hpp:349
+RotateQuaternionByAxisAngle	facade	dota/vscript_global.hpp:318
+RotationDelta	facade	dota/vscript_global.hpp:359
+RotationDeltaAsAngularVelocity	facade	dota/vscript_global.hpp:363
+ScreenShake	server	Server-sim act
+SendToConsole	mapped	dota/query.hpp::Engine::ExecuteCommand
+SetOpvarFloatAll	server	Sound-opvar write is server state
+SetOpvarFloatPlayer	server	Sound-opvar write is server state
+SetPhysAngularVelocity	server	VPhysics state write is server-authoritative
+SetQuestName	server	Quest state is server-authored
+SetQuestPhase	server	Quest state is server-authored
+SetRenderingEnabled	server	Entity render-enable is server-authoritative
+SpawnEntityFromTableSynchronous	server	Entity spawn mutates simulation
+SpawnEntityGroupFromTable	server	Entity spawn mutates simulation
+SpawnEntityListFromTableAsynchronous	server	Entity spawn mutates simulation
+SpawnEntityListFromTableSynchronous	server	Entity spawn mutates simulation
+SplineQuaternions	facade	dota/vscript_global.hpp:335
+SplineVectors	facade	dota/vscript_global.hpp:331
+StartSoundEvent	server	Sound start is server/sim command
+StartSoundEventFromPosition	server	Sound start is server/sim command
+StartSoundEventFromPositionReliable	server	Sound start is server/sim command
+StartSoundEventFromPositionUnreliable	server	Sound start is server/sim command
+StartSoundEventReliable	server	Sound start is server/sim command
+StartSoundEventUnreliable	server	Sound start is server/sim command
+StopEffect	server	Stop-effect command excluded; CParticle::Destroy not equivalent
+StopListeningToAllGameEvents	mapped	dota/menu_and_callbacks.hpp::detail::CleanupPluginHooks
+StopListeningToGameEvent	mapped	dota/scoped_subs.hpp::ScopedHook::Release
+StopSoundEvent	server	Sound stop is server/sim command
+StopSoundOn	server	Sound stop is server/sim command
+TraceCollideable	held-server	No collideable trace ABI; RayCastWorld is line-only
+TraceHull	held-server	No hull trace ABI; RayCastWorld is line-only
+TraceLine	mapped	dota/engine_io.hpp::Trace::RayCastWorld
+UTIL_Remove	server	Entity destruction is server-authoritative
+UTIL_RemoveImmediate	server	Entity destruction is server-authoritative
+UnitFilter	held-server	Full flag semantics need unavailable data
+UnloadSpawnGroup	server	Spawn-group unload is server simulation
+UnloadSpawnGroupByHandle	server	Spawn-group unload is server simulation
+VectorToAngles	facade	dota/vscript_global.hpp:376
+Warning	mapped	dota/entities.hpp::Log::Warn
+cvar_getf	mapped	dota/engine_io.hpp::ConVar::GetFloat
+cvar_setf	mapped	dota/engine_io.hpp::ConVar::SetFloat

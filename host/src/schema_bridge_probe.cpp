@@ -1,4 +1,5 @@
 #include "ability_specials_lookup.hpp"
+#include "dota/generated/entity_scan_families.gen.hpp"
 #include "dota/generated/game_database.gen.hpp"
 #include "dota/generated/game_events.gen.hpp"
 #if __has_include("generated/localization.gen.hpp")
@@ -40,6 +41,7 @@
 #include "internal-sdk/client/structs/PlayerResourcePlayerTeamData_t.hpp"
 #include "internal-sdk/schema_runtime.hpp"
 
+#include "schema_bridge_internal.hpp"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -61,9 +63,9 @@
 #include <unordered_set>
 #include <vector>
 #include <winhttp.h>
-#include "schema_bridge_internal.hpp"
 
-// Split from schema_bridge.cpp (feat/host-split): byte-verbatim move, zero behavior change. // -> schema_bridge_probe.cpp
+// Split from schema_bridge.cpp (feat/host-split): byte-verbatim move, zero
+// behavior change. // -> schema_bridge_probe.cpp
 namespace host {
 // ==================== SEH-Isolated Leaf Helpers (no C++ destructors)
 // ====================
@@ -171,7 +173,6 @@ bool IsValidReadablePtrSEH(uintptr_t ptr) noexcept {
 
 // ==================== Dynamic SchemaSystem_001 Reflection Cache
 // ====================
-
 
 std::mutex g_DynSchemaMtx;
 std::unordered_map<const void *, DynamicClassMeta> g_DynClassCache;
@@ -387,8 +388,11 @@ bool MockClassIsA(std::string_view cls, dota::Hash32 target_hash) noexcept {
     return false;
   if (Hash(cls) == target_hash)
     return true;
+  // CEntityInstance is absent from every dump artifact (no schema record
+  // in dezlock output, census, or fenv live IR), so it stays an explicit
+  // literal: generating an unprovable constant would be worse. Mock path only.
   if (target_hash == Hash("CEntityInstance") ||
-      target_hash == Hash("C_BaseEntity"))
+      target_hash == dota::scan::kPinBaseEntity)
     return true;
 
   auto is_hero =
@@ -412,29 +416,31 @@ bool MockClassIsA(std::string_view cls, dota::Hash32 target_hash) noexcept {
       cls == "C_DOTA_BaseNPC_Watch_Tower" || cls == "C_DOTA_Unit_Twin_Gate" ||
       cls == "C_DOTA_Unit_Fountain" || cls == "C_DOTA_BaseNPC_Healer";
 
-  if (is_npc && (target_hash == Hash("C_DOTA_BaseNPC") ||
-                 target_hash == Hash("C_NextBotCombatCharacter") ||
-                 target_hash == Hash("C_BaseCombatCharacter") ||
+  // C_BaseFlex is absent from every dump artifact (see note above);
+  // mock path only.
+  if (is_npc && (target_hash == dota::scan::kPinBaseNPC ||
+                 target_hash == dota::scan::kPinNextBot ||
+                 target_hash == dota::scan::kPinBaseCombat ||
                  target_hash == Hash("C_BaseFlex") ||
-                 target_hash == Hash("CBaseAnimGraph") ||
-                 target_hash == Hash("C_BaseModelEntity"))) {
+                 target_hash == dota::scan::kPinAnimGraph ||
+                 target_hash == dota::scan::kPinBaseModel)) {
     return true;
   }
   if ((is_hero || is_courier || is_ward) &&
-      target_hash == Hash("C_DOTA_BaseNPC_Additive"))
+      target_hash == dota::scan::kScanNpcAdditive)
     return true;
-  if (is_hero && target_hash == Hash("C_DOTA_BaseNPC_Hero"))
+  if (is_hero && target_hash == dota::scan::kScanHero)
     return true;
-  if ((is_tower || is_fort) && target_hash == Hash("C_DOTA_BaseNPC_Building"))
+  if ((is_tower || is_fort) && target_hash == dota::scan::kScanBuilding)
     return true;
-  if (is_tower && target_hash == Hash("C_DOTA_BaseNPC_Tower"))
+  if (is_tower && target_hash == dota::scan::kScanTower)
     return true;
-  if (is_creep && target_hash == Hash("C_DOTA_BaseNPC_Creep"))
+  if (is_creep && target_hash == dota::scan::kScanCreep)
     return true;
   if (cls == "CDOTA_NPC_Observer_Ward_TrueSight" &&
-      target_hash == Hash("CDOTA_NPC_Observer_Ward"))
+      target_hash == dota::scan::kScanObsWard)
     return true;
-  if (cls == "C_DOTA_Item" && target_hash == Hash("C_DOTABaseAbility"))
+  if (cls == "C_DOTA_Item" && target_hash == dota::scan::kPinBaseAbility)
     return true;
   return false;
 }
@@ -1105,17 +1111,19 @@ CachedUnitBundle *GetOrBuildUnitBundle(dota::Handle h) {
     if (const DynamicClassMeta *cm = EnsureDynamicClassMetaLocked(ci)) {
       b.class_name = cm->name;
       b.class_hash = cm->name_hash;
-      if (cm->ancestor_hashes.count(dota::Hash("C_DOTA_BaseNPC_Hero")))
+      // Scan families come from the dump-derived census via
+      // dota/generated/entity_scan_families.gen.hpp (just gen-routing).
+      if (cm->ancestor_hashes.count(dota::scan::kScanHero))
         inferred_kind = dota::EntityKind::Hero;
-      else if (cm->ancestor_hashes.count(dota::Hash("C_DOTA_BaseNPC_Tower")))
+      else if (cm->ancestor_hashes.count(dota::scan::kScanTower))
         inferred_kind = dota::EntityKind::Tower;
-      else if (cm->ancestor_hashes.count(dota::Hash("C_DOTA_BaseNPC_Building")))
+      else if (cm->ancestor_hashes.count(dota::scan::kScanBuilding))
         inferred_kind = dota::EntityKind::Building;
-      else if (cm->ancestor_hashes.count(dota::Hash("C_DOTA_Unit_Courier")))
+      else if (cm->ancestor_hashes.count(dota::scan::kScanCourier))
         inferred_kind = dota::EntityKind::Courier;
-      else if (cm->ancestor_hashes.count(dota::Hash("CDOTA_NPC_Observer_Ward")))
+      else if (cm->ancestor_hashes.count(dota::scan::kScanObsWard))
         inferred_kind = dota::EntityKind::Ward;
-      else if (cm->ancestor_hashes.count(dota::Hash("C_DOTA_BaseNPC_Creep")))
+      else if (cm->ancestor_hashes.count(dota::scan::kScanCreep))
         inferred_kind = dota::EntityKind::Creep;
     }
   }
@@ -1458,6 +1466,7 @@ void SyncRuntimeFromMockLocked() {
       });
   // Mock runs have no live identity source; never leak a previous live record.
   g_Runtime.player_identity.clear();
+  g_Runtime.player_resource_stats.clear();
 
   // Mock census: the mock unit stream is the entity stream. Class hashes come
   // from the MockUnit record, so the same bounded table shape is exercised as
@@ -1597,14 +1606,13 @@ void NoteProjectilesSeenLocked(float now_game_time) {
     const size_t drop = g_Runtime.tracking_projectiles.size() - kCap;
     g_Runtime.tracking_projectiles.erase(
         g_Runtime.tracking_projectiles.begin(),
-        g_Runtime.tracking_projectiles.begin() +
-            static_cast<ptrdiff_t>(drop));
+        g_Runtime.tracking_projectiles.begin() + static_cast<ptrdiff_t>(drop));
   }
   if (g_Runtime.linear_projectiles.size() > kCap) {
     const size_t drop = g_Runtime.linear_projectiles.size() - kCap;
-    g_Runtime.linear_projectiles.erase(
-        g_Runtime.linear_projectiles.begin(),
-        g_Runtime.linear_projectiles.begin() + static_cast<ptrdiff_t>(drop));
+    g_Runtime.linear_projectiles.erase(g_Runtime.linear_projectiles.begin(),
+                                       g_Runtime.linear_projectiles.begin() +
+                                           static_cast<ptrdiff_t>(drop));
   }
 }
 

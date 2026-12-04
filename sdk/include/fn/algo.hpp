@@ -39,17 +39,17 @@ template <typename T, typename Cmp>
 constexpr void InsertionSortSpan(std::span<T> s, Cmp &&cmp) noexcept(
     std::is_nothrow_invocable_v<Cmp, const T &, const T &> &&
     std::is_nothrow_move_constructible_v<T> &&
-    noexcept(ShiftMove(s[0], s[0]))) {
+    noexcept(detail_algo::ShiftMove(s[0], s[0]))) {
   for (size_t i = 1; i < s.size(); ++i) {
     if (!cmp(s[i], s[i - 1]))
       continue;
     T key = std::move(s[i]);
     size_t j = i;
     do {
-      ShiftMove(s[j], s[j - 1]);
+      detail_algo::ShiftMove(s[j], s[j - 1]);
       --j;
     } while (j > 0 && cmp(key, s[j - 1]));
-    ShiftMove(s[j], key);
+    detail_algo::ShiftMove(s[j], key);
   }
 }
 
@@ -61,15 +61,15 @@ InplaceMerge(std::span<T> s, size_t lo, size_t mid, size_t hi,
              Cmp &&cmp) noexcept(std::is_nothrow_invocable_v<Cmp, const T &,
                                                              const T &> &&
                                  std::is_nothrow_move_constructible_v<T> &&
-                                 noexcept(ShiftMove(s[0], s[0]))) {
+                                 noexcept(detail_algo::ShiftMove(s[0], s[0]))) {
   size_t i = lo;
   size_t j = mid;
   while (i < j && j < hi) {
     if (cmp(s[j], s[i])) {
       T tmp = std::move(s[j]);
       for (size_t k = j; k > i; --k)
-        ShiftMove(s[k], s[k - 1]);
-      ShiftMove(s[i], tmp);
+        detail_algo::ShiftMove(s[k], s[k - 1]);
+      detail_algo::ShiftMove(s[i], tmp);
       ++i;
       ++j;
     } else {
@@ -82,7 +82,7 @@ template <typename T, typename Cmp>
 constexpr void MergeSortImpl(std::span<T> s, Cmp &&cmp) noexcept(
     std::is_nothrow_invocable_v<Cmp, const T &, const T &> &&
     std::is_nothrow_move_constructible_v<T> &&
-    noexcept(ShiftMove(s[0], s[0]))) {
+    noexcept(detail_algo::ShiftMove(s[0], s[0]))) {
   constexpr size_t kRun = 32;
   const size_t n = s.size();
   for (size_t base = 0; base < n; base += kRun) {
@@ -93,10 +93,10 @@ constexpr void MergeSortImpl(std::span<T> s, Cmp &&cmp) noexcept(
       T key = std::move(s[i]);
       size_t j = i;
       do {
-        ShiftMove(s[j], s[j - 1]);
+        detail_algo::ShiftMove(s[j], s[j - 1]);
         --j;
       } while (j > base && cmp(key, s[j - 1]));
-      ShiftMove(s[j], key);
+      detail_algo::ShiftMove(s[j], key);
     }
   }
   for (size_t width = kRun; width < n;) {
@@ -379,6 +379,147 @@ Unique(std::span<T> s) noexcept(noexcept(s[0] == s[1]) &&
   return w;
 }
 
+// ---- search: lower/upper bound + binary search (sorted spans) ----
+
+template <typename T, typename V, typename Cmp = Less>
+constexpr size_t LowerBound(std::span<const T> s, const V &v,
+                            Cmp cmp = {}) noexcept(noexcept(cmp(s[0], v))) {
+  size_t lo = 0, hi = s.size();
+  while (lo < hi) {
+    const size_t mid = lo + (hi - lo) / 2;
+    if (cmp(s[mid], v))
+      lo = mid + 1;
+    else
+      hi = mid;
+  }
+  return lo;
+}
+
+template <typename T, typename V, typename Cmp = Less>
+constexpr size_t UpperBound(std::span<const T> s, const V &v,
+                            Cmp cmp = {}) noexcept(noexcept(cmp(v, s[0]))) {
+  size_t lo = 0, hi = s.size();
+  while (lo < hi) {
+    const size_t mid = lo + (hi - lo) / 2;
+    if (cmp(v, s[mid]))
+      hi = mid;
+    else
+      lo = mid + 1;
+  }
+  return lo;
+}
+
+template <typename T, typename V, typename Cmp = Less>
+constexpr bool BinarySearch(std::span<const T> s, const V &v,
+                            Cmp cmp = {}) noexcept(noexcept(cmp(s[0], v))) {
+  const size_t i = LowerBound(s, v, cmp);
+  return i < s.size() && !cmp(s[i], v) && !cmp(v, s[i]);
+}
+
+// ---- partition: [first, mid) satisfies pred, returns mid ----
+
+template <typename T, typename Pred>
+constexpr size_t Partition(std::span<T> s, Pred &&pred) noexcept(
+    std::is_nothrow_invocable_v<Pred, const T &> &&
+    noexcept(detail_algo::ShiftMove(s[0], s[0]))) {
+  size_t w = 0;
+  for (size_t r = 0; r < s.size(); ++r) {
+    if (pred(s[r])) {
+      if (r != w)
+        detail_algo::ShiftMove(s[w], s[r]);
+      ++w;
+    }
+  }
+  return w;
+}
+
+// ---- extrema: index of min/max, s.size() when empty ----
+
+template <typename T, typename Cmp = Less>
+constexpr size_t MinElement(std::span<const T> s,
+                            Cmp cmp = {}) noexcept(noexcept(cmp(s[0], s[0]))) {
+  if (s.empty())
+    return 0;
+  size_t best = 0;
+  for (size_t i = 1; i < s.size(); ++i) {
+    if (cmp(s[i], s[best]))
+      best = i;
+  }
+  return best;
+}
+
+template <typename T, typename Cmp = Less>
+constexpr size_t MaxElement(std::span<const T> s,
+                            Cmp cmp = {}) noexcept(noexcept(cmp(s[0], s[0]))) {
+  if (s.empty())
+    return 0;
+  size_t best = 0;
+  for (size_t i = 1; i < s.size(); ++i) {
+    if (cmp(s[best], s[i]))
+      best = i;
+  }
+  return best;
+}
+
+// ---- binary heap over a span (priority queue without allocation): ----
+// MakeHeap once, then PopHeap (moves max to back, shrinks logical size)
+// and PushHeap (extends logical size by one) keep the invariant.
+
+template <typename T, typename Cmp = Less>
+constexpr void PushHeap(std::span<T> s, size_t n,
+                        Cmp cmp = {}) noexcept(noexcept(cmp(s[0], s[0])) &&
+                                             noexcept(detail_algo::ShiftMove(s[0], s[0]))) {
+  if (n == 0 || n > s.size())
+    return;
+  size_t i = n - 1;
+  while (i > 0) {
+    const size_t parent = (i - 1) / 2;
+    if (cmp(s[parent], s[i])) {
+      T tmp = std::move(s[i]);
+      detail_algo::ShiftMove(s[i], s[parent]);
+      detail_algo::ShiftMove(s[parent], tmp);
+      i = parent;
+    } else {
+      break;
+    }
+  }
+}
+
+template <typename T, typename Cmp = Less>
+constexpr void PopHeap(std::span<T> s, size_t n,
+                       Cmp cmp = {}) noexcept(noexcept(cmp(s[0], s[0])) &&
+                                            noexcept(detail_algo::ShiftMove(s[0], s[0]))) {
+  if (n <= 1 || n > s.size())
+    return;
+  T tmp = std::move(s[0]);
+  detail_algo::ShiftMove(s[0], s[n - 1]);
+  detail_algo::ShiftMove(s[n - 1], tmp);
+  size_t i = 0;
+  for (;;) {
+    const size_t left = 2 * i + 1;
+    const size_t right = left + 1;
+    size_t largest = i;
+    if (left < n - 1 && cmp(s[largest], s[left]))
+      largest = left;
+    if (right < n - 1 && cmp(s[largest], s[right]))
+      largest = right;
+    if (largest == i)
+      break;
+    T t2 = std::move(s[i]);
+    detail_algo::ShiftMove(s[i], s[largest]);
+    detail_algo::ShiftMove(s[largest], t2);
+    i = largest;
+  }
+}
+
+template <typename T, typename Cmp = Less>
+constexpr void MakeHeap(std::span<T> s,
+                        Cmp cmp = {}) noexcept(noexcept(cmp(s[0], s[0])) &&
+                                             noexcept(detail_algo::ShiftMove(s[0], s[0]))) {
+  for (size_t n = 2; n <= s.size(); ++n)
+    PushHeap(s, n, cmp);
+}
+
 } // namespace fn
 
 // Compile-time smoke: scalar helpers plus a stable sort over a tiny array.
@@ -412,3 +553,50 @@ constexpr bool AlgoUniqueSmoke() {
 
 static_assert(::fn::detail_smoke::AlgoSortSmoke(), "fn::StableSort smoke");
 static_assert(::fn::detail_smoke::AlgoUniqueSmoke(), "fn::Unique smoke");
+
+namespace fn::detail_smoke {
+
+constexpr bool AlgoSearchSmoke() {
+  int a[7] = {1, 2, 2, 4, 5, 5, 9};
+  const std::span<const int> s(a);
+  if (::fn::LowerBound(s, 2) != 1)
+    return false;
+  if (::fn::UpperBound(s, 5) != 6)
+    return false;
+  if (!::fn::BinarySearch(s, 4))
+    return false;
+  if (::fn::BinarySearch(s, 3))
+    return false;
+  if (::fn::MinElement(s) != 0)
+    return false;
+  if (::fn::MaxElement(s) != 6)
+    return false;
+  return true;
+}
+
+constexpr bool AlgoPartitionHeapSmoke() {
+  int a[6] = {5, 1, 4, 2, 3, 0};
+  const size_t mid =
+      ::fn::Partition(std::span<int>(a), [](const int &v) { return v < 3; });
+  if (mid != 3)
+    return false;
+  for (size_t i = 0; i < mid; ++i) {
+    if (!(a[i] < 3))
+      return false;
+  }
+  int h[5] = {3, 1, 4, 1, 5};
+  ::fn::MakeHeap(std::span<int>(h));
+  if (h[0] != 5)
+    return false;
+  ::fn::PopHeap(std::span<int>(h), 5);
+  if (h[4] != 5 || h[0] != 4)
+    return false;
+  ::fn::PushHeap(std::span<int>(h), 5);
+  return h[0] == 5;
+}
+
+} // namespace fn::detail_smoke
+
+static_assert(::fn::detail_smoke::AlgoSearchSmoke(), "fn search smoke");
+static_assert(::fn::detail_smoke::AlgoPartitionHeapSmoke(),
+              "fn partition/heap smoke");

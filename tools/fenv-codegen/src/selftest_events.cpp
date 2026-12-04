@@ -1,8 +1,8 @@
-// fenv-codegen: game events, event payloads and localization tokens
-// (--emit events|event-payloads|loc) plus their self-test.
+// fenv-codegen: game events, event payloads, fire builders, loc tokens
+// (--emit events|event-payloads|event-fire|loc) plus their self-test.
 //
 // Events and loc are both VPK-text registries rebuilt into deterministic
-// headers; the parity block covers events, payloads and loc together.
+// headers; the parity block covers events, payloads, fire and loc together.
 
 #include <algorithm>
 #include <array>
@@ -184,7 +184,8 @@ void SelfTestEvents(TestState &test, const Cli &cli,
 
     bool stable = true;
     for (const EventFamily family :
-         {EventFamily::Events, EventFamily::Payloads}) {
+         {EventFamily::Events, EventFamily::Payloads,
+          EventFamily::FireBuilders}) {
       std::string first_text;
       std::string second_text;
       std::string error;
@@ -213,6 +214,29 @@ void SelfTestEvents(TestState &test, const Cli &cli,
             payload_has("inline constexpr uint32_t kPayloadEventCount = 2u;") &&
             payload_has("inline constexpr uint32_t kPayloadKeySlotCount = 3u;"),
         "events: payload views cover every event (ViewFor/ViewOf)", error);
+
+    std::string fire_text;
+    const bool fire_rendered =
+        RenderEvents(EventFamily::FireBuilders, tables, fire_text, error);
+    const auto fire_has = [&fire_text](std::string_view needle) {
+      return fire_text.find(needle) != std::string::npos;
+    };
+    test.Check(
+        fire_rendered && fire_has("namespace DotaPlayerKill {") &&
+            fire_has("struct Params {") &&
+            fire_has("fn::Option<int64_t> PlayerID{};") &&
+            fire_has("fn::Option<bool> Flag{};") &&
+            fire_has("inline bool Fire(const Params& params) noexcept") &&
+            fire_has("MakeValue(GameEventKey::PlayerID, "
+                     "params.PlayerID.Value(), GameEventKeyType::Short)") &&
+            fire_has("MakeBool(GameEventKey::Flag, params.Flag.Value())") &&
+            fire_has("return ::dota::events::Fire(") &&
+            fire_has("static_assert(payload::DotaPlayerKill::kKeyCount == "
+                     "kKeyCount,") &&
+            fire_has("inline constexpr uint32_t kFireEventCount = 2u;") &&
+            fire_has("inline constexpr uint32_t kFireKeySlotCount = 3u;"),
+        "events: fire builders cover every event (Params/Fire/pack)",
+        error);
   }
 
   // 11. Game events: identifier contract (PascalCase + Python dedup order).
@@ -278,7 +302,8 @@ void SelfTestEvents(TestState &test, const Cli &cli,
     const fs::path committed =
         cli.repo_root / "sdk" / "include" / "dota" / "generated";
     if (!PathIsFile(committed / "game_events.gen.hpp") ||
-        !PathIsFile(committed / "game_event_payloads.gen.hpp")) {
+        !PathIsFile(committed / "game_event_payloads.gen.hpp") ||
+        !PathIsFile(committed / "game_event_fire.gen.hpp")) {
       std::fprintf(stdout,
                    "[%s] SKIP event parity: committed event headers missing\n",
                    kTool);
@@ -291,6 +316,8 @@ void SelfTestEvents(TestState &test, const Cli &cli,
           CheckCommittedEventParity(EventFamily::Events, tables, committed);
       const EventParity payload_parity =
           CheckCommittedEventParity(EventFamily::Payloads, tables, committed);
+      const EventParity fire_parity = CheckCommittedEventParity(
+          EventFamily::FireBuilders, tables, committed);
 
       std::string detail =
           "source=" + source + ", events " +
@@ -302,7 +329,8 @@ void SelfTestEvents(TestState &test, const Cli &cli,
           std::to_string(events_parity.committed_slots) +
           ", mismatched lines " +
           std::to_string(events_parity.mismatched_lines) + "+" +
-          std::to_string(payload_parity.mismatched_lines);
+          std::to_string(payload_parity.mismatched_lines) + "+" +
+          std::to_string(fire_parity.mismatched_lines);
       for (std::size_t i = 0; i < events_parity.mismatches.size() && i < 2;
            ++i) {
         detail += " | " + events_parity.mismatches[i];
@@ -311,22 +339,32 @@ void SelfTestEvents(TestState &test, const Cli &cli,
            ++i) {
         detail += " | " + payload_parity.mismatches[i];
       }
+      for (std::size_t i = 0; i < fire_parity.mismatches.size() && i < 2;
+           ++i) {
+        detail += " | " + fire_parity.mismatches[i];
+      }
       // The rendered artifacts are compared line for line regardless of where
       // the input came from: any mismatched line (or count drift, which
       // changes the line set) is a parity failure, not just a report.
       const bool ok =
           events_parity.available && payload_parity.available &&
-          tables.fatal.empty() && events_parity.emitted_events > 0 &&
+          fire_parity.available && tables.fatal.empty() &&
+          events_parity.emitted_events > 0 &&
           events_parity.mismatched_lines == 0 &&
           payload_parity.mismatched_lines == 0 &&
+          fire_parity.mismatched_lines == 0 &&
           events_parity.emitted_events == events_parity.committed_events &&
           events_parity.emitted_keys == events_parity.committed_keys &&
-          events_parity.emitted_slots == events_parity.committed_slots;
+          events_parity.emitted_slots == events_parity.committed_slots &&
+          fire_parity.emitted_events == fire_parity.committed_events &&
+          fire_parity.emitted_slots == fire_parity.committed_slots;
       if (events_parity.available) {
         std::fprintf(stdout, "[%s] event parity: %s\n", kTool, detail.c_str());
       }
-      test.Check(ok, "events: committed-header parity (ids/keys/types/views)",
-                 detail);
+      test.Check(
+          ok,
+          "events: committed-header parity (ids/keys/types/views/builders)",
+          detail);
     }
 
     if (!PathIsFile(committed / "loc_tokens.gen.hpp")) {

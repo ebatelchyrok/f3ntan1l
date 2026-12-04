@@ -1,0 +1,62 @@
+# third_party/libhat/BUCK
+#
+# Vendored libhat (header-first C++20 pattern scanner) - HOST-ONLY
+# (CRT/STL/exceptions permitted).
+#
+# Must never be added to COFF (.obj) plugin targets: libhat pulls in the
+# CRT, STL containers/algorithms (incl. parallel <execution>) and OS APIs,
+# all of which violate the CoffLoader purity audit. Only Direct-DLL host
+# targets and host test binaries may depend on this library.
+#
+# Windows x64 build only: the Linux/macOS and AArch64/ARM translation units
+# exist upstream but are not compiled here (their contents are #ifdef'd out
+# on Windows anyway; listing them would only add LNK4221 empty objects).
+#
+# See README.fentanyl.md and UPSTREAM_COMMIT in this directory for provenance
+# and the update procedure.
+
+load(
+    "//bzl:dota_rules.bzl",
+    "DOTA_WINDOWS_PREPROCESSOR_FLAGS",
+)
+
+cxx_library(
+    name = "libhat",
+    srcs = [
+        "src/Scanner.cpp",
+        "src/System.cpp",
+        "src/arch/x86/AVX2.cpp",
+        "src/arch/x86/AVX512.cpp",
+        "src/arch/x86/SSE.cpp",
+        "src/arch/x86/System.cpp",
+        "src/os/win32/MemoryProtector.cpp",
+        "src/os/win32/Process.cpp",
+        "src/os/win32/Scanner.cpp",
+        "src/os/win32/System.cpp",
+    ],
+    headers = glob(["src/**/*.hpp"]),
+    # Upstream includes are rooted at include/ (`#include <libhat/...>`),
+    # mapped here to the same logical path (cf. //third_party/PolyHook_2_0).
+    exported_headers = {
+        p[len("include/"):]: p
+        for p in glob(["include/libhat/**/*.hpp", "include/libhat/*.h"])
+    },
+    header_namespace = "",
+    preferred_linkage = "static",
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    compiler_flags = [
+        "/std:c++20",
+        "/utf-8",
+        "/O2",
+        "/Z7",
+        "/EHsc",
+    ],
+    # Feature set mirrors upstream CMake defaults: SSE + AVX512 scanners and
+    # the x86-64 scan hint. AArch64 hint intentionally off (x64-only build).
+    exported_preprocessor_flags = [
+        "-DLIBHAT_FEATURE_SSE=1",
+        "-DLIBHAT_FEATURE_AVX512=1",
+        "-DLIBHAT_HINT_X86_64=1",
+    ],
+    visibility = ["PUBLIC"],
+)

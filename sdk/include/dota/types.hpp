@@ -1,7 +1,10 @@
 #pragma once
 
 #include "dota/detail/spaces_types.hpp"
+#include "dota/generated/concommands.gen.hpp"
+#include "dota/generated/convars.gen.hpp"
 #include "dota/generated/omni_enums.hpp"
+#include "dota/generated/orders.gen.hpp"
 #include "dota/ui_types.hpp"
 
 #include <array>
@@ -323,6 +326,58 @@ inline constexpr float kTowerAttackRange = 900.0f;
 struct Vec4 {
   float x = 0.0f, y = 0.0f, z = 0.0f, w = 0.0f;
 };
+
+// Canonical unit quaternion value type. The default is identity; callers may
+// also pass non-unit values (the VM's axis-angle helper preserves axis scale).
+struct Quaternion {
+  float x = 0.0f;
+  float y = 0.0f;
+  float z = 0.0f;
+  float w = 1.0f;
+
+  constexpr Quaternion() noexcept = default;
+  constexpr Quaternion(float x_, float y_, float z_, float w_) noexcept
+      : x(x_), y(y_), z(z_), w(w_) {}
+
+  constexpr bool operator==(const Quaternion &) const noexcept = default;
+
+  constexpr Quaternion operator-() const noexcept { return {-x, -y, -z, -w}; }
+
+  constexpr Quaternion Conjugated() const noexcept { return {-x, -y, -z, w}; }
+
+  constexpr float Dot(const Quaternion &other) const noexcept {
+    return x * other.x + y * other.y + z * other.z + w * other.w;
+  }
+
+  constexpr Quaternion operator*(const Quaternion &other) const noexcept {
+    return {w * other.x + x * other.w + y * other.z - z * other.y,
+            w * other.y - x * other.z + y * other.w + z * other.x,
+            w * other.z + x * other.y - y * other.x + z * other.w,
+            w * other.w - x * other.x - y * other.y - z * other.z};
+  }
+
+  constexpr Quaternion operator*(float scale) const noexcept {
+    return {x * scale, y * scale, z * scale, w * scale};
+  }
+
+  constexpr Quaternion operator+(const Quaternion &other) const noexcept {
+    return {x + other.x, y + other.y, z + other.z, w + other.w};
+  }
+
+  Quaternion Normalized() const noexcept {
+    const float norm_sqr = Dot(*this);
+    if (!(norm_sqr > 1e-12f))
+      return {};
+    const float inverse_norm = 1.0f / std::sqrt(norm_sqr);
+    return {x * inverse_norm, y * inverse_norm, z * inverse_norm,
+            w * inverse_norm};
+  }
+};
+
+static_assert(sizeof(Quaternion) == 16,
+              "Quaternion must match the VM's four-float value layout");
+static_assert(std::is_trivially_copyable_v<Quaternion>,
+              "Quaternion must remain a COFF-safe value type");
 
 struct QAngle {
   float pitch = 0.0f;
@@ -673,50 +728,9 @@ enum class FontFamily : uint8_t {
   Default = 1,
 };
 
-enum class UnitOrder : uint32_t {
-  None = 0,
-  MoveToPosition = 1,
-  MoveToTarget = 2,
-  AttackMove = 3,
-  AttackTarget = 4,
-  CastPosition = 5,
-  CastTarget = 6,
-  CastTargetTree = 7,
-  CastNoTarget = 8,
-  CastToggle = 9,
-  HoldPosition = 10,
-  TrainAbility = 11,
-  DropItem = 12,
-  GiveItem = 13,
-  PickUpItem = 14,
-  PickUpRune = 15,
-  PurchaseItem = 16,
-  SellItem = 17,
-  DisassembleItem = 18,
-  MoveItem = 19,
-  CastToggleAuto = 20,
-  Stop = 21,
-  Taunt = 22,
-  Buyback = 23,
-  Glyph = 24,
-  EjectItemFromStash = 25,
-  CastRune = 26,
-  PingAbility = 27,
-  MoveToDirection = 28,
-  Patrol = 29,
-  VectorTargetPosition = 30,
-  Radar = 31,
-  SetItemCombineLock = 32,
-  Continue = 33,
-  VectorTargetCanceled = 34,
-  CastRiverPaint = 35,
-  PregameAdjustItemAssignment = 36,
-  DropItemAtFountain = 37,
-  TakeItemFromNeutralItemStash = 38,
-  MoveRelative = 39,
-  CastToggleAlt = 40,
-  ConsumeItem = 41
-};
+// UnitOrder lives in dota/generated/orders.gen.hpp (rendered from
+// tools/codegen-cue/canonical_orders.cue against the schema enum).
+// The generated enum owns all members, including post-patch additions.
 
 enum class GameState : int32_t {
   Init = 0,
@@ -1015,16 +1029,9 @@ enum class AttachmentId : uint32_t {
   Fx = Hash("attach_fx")
 };
 
-enum class ConVarId : uint32_t {
-  CameraDistance = Hash("dota_camera_distance"),
-  ForceRightClick = Hash("dota_force_right_click_attack"),
-  MinimapSize = Hash("dota_minimap_hero_size"),
-  HudFlip = Hash("dota_hud_flip"),
-  AbilityQuickCast = Hash("dota_quickcast_onkeydown"),
-  RenderQuality = Hash("mat_viewportscale"),
-  FpsMax = Hash("fps_max"),
-  SvCheats = Hash("sv_cheats")
-};
+// Enum::ConVarId, ConVarSpec, kConVarSpecs and the Find helpers live in
+// dota/generated/convars.gen.hpp (included at the top of this file).
+// The generated enum owns all members, including post-patch additions.
 
 // Permission tiers mirror the "sys_maxed" model: plugins start as User, may be
 // elevated through configuration, and only Maxed may touch cheat-protected
@@ -1098,48 +1105,11 @@ template <BitmaskEnum E> constexpr bool HasFlag(E value, E flag) noexcept {
 
 } // namespace Enum
 
-// Compile-time ConVar registry — the single place where ConVar names live.
-// The safe ABI layer (ConVar_FindVar/SetVar*) resolves names from here by
-// Hash32, so plugins and COFF modules never embed magic strings.
-struct ConVarSpec {
-  Enum::ConVarId id;
-  std::string_view name;
-  Hash32 parent = 0; // 0 == root ConVar
-  bool cheat_protected = false;
-};
-
-inline constexpr ConVarSpec kConVarSpecs[] = {
-    {Enum::ConVarId::CameraDistance, "dota_camera_distance", 0, false},
-    {Enum::ConVarId::ForceRightClick, "dota_force_right_click_attack", 0,
-     false},
-    {Enum::ConVarId::MinimapSize, "dota_minimap_hero_size", 0, false},
-    {Enum::ConVarId::HudFlip, "dota_hud_flip", 0, false},
-    {Enum::ConVarId::AbilityQuickCast, "dota_quickcast_onkeydown", 0, false},
-    {Enum::ConVarId::RenderQuality, "mat_viewportscale", 0, false},
-    {Enum::ConVarId::FpsMax, "fps_max", 0, false},
-    {Enum::ConVarId::SvCheats, "sv_cheats", 0, true},
-};
-
-constexpr const ConVarSpec *FindConVarSpec(Hash32 name_hash) noexcept {
-  for (const auto &spec : kConVarSpecs) {
-    if (static_cast<Hash32>(spec.id) == name_hash) {
-      return &spec;
-    }
-  }
-  return nullptr;
-}
-
-constexpr std::string_view ConVarName(Enum::ConVarId id) noexcept {
-  const ConVarSpec *spec = FindConVarSpec(static_cast<Hash32>(id));
-  return spec ? spec->name : std::string_view{};
-}
-
-constexpr bool IsConVarChildOf(Enum::ConVarId parent,
-                               Enum::ConVarId child) noexcept {
-  const ConVarSpec *spec = FindConVarSpec(static_cast<Hash32>(child));
-  return spec != nullptr && spec->parent != 0 &&
-         spec->parent == static_cast<Hash32>(parent);
-}
+// Compile-time ConVar registry (ConVarSpec, kConVarSpecs, FindConVarSpec,
+// ConVarName, IsConVarChildOf, ConVarKindOf) lives in
+// dota/generated/convars.gen.hpp — the single place where ConVar names
+// live. The safe ABI layer (ConVar_FindVar/SetVar*) resolves names from
+// here by Hash32, so plugins and COFF modules never embed magic strings.
 
 // Read-only ConVar enumeration payload (host fills caller-owned buffer).
 // Names resolve SDK-side via FindConVarSpec/ConVarName; hashes absent from
@@ -1933,6 +1903,7 @@ namespace sdk {
 using ::dota::CHandle;
 using ::dota::Color;
 using ::dota::QAngle;
+using ::dota::Quaternion;
 using ::dota::Rect;
 using ::dota::ScreenPoint;
 using ::dota::Vec2;

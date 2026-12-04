@@ -144,11 +144,11 @@ void LogConVarsBegin(bool host_available) {
 void LogConVarsDone(const ConVarStats &stats) {
   LogLine("convars: done rows=%d singleton_missing=%d vtable_unreadable=%d "
           "slots_missing=%d first_failed=%d next_failed=%d handle_failed=%d "
-          "record_outside_image=%d name_unreadable=%d duplicate=%d "
+          "record_unreadable=%d name_unreadable=%d duplicate=%d "
           "iterations_capped=%d",
           stats.rows, stats.singleton_missing, stats.vtable_unreadable,
           stats.slots_missing, stats.first_failed, stats.next_failed,
-          stats.handle_failed, stats.record_outside_image,
+          stats.handle_failed, stats.record_unreadable,
           stats.name_unreadable, stats.duplicate, stats.iterations_capped);
 }
 
@@ -242,13 +242,14 @@ void ConVarCollector::Collect(std::vector<fenv::ConVarIR> &out) {
     }
     const std::uintptr_t record_address =
         reinterpret_cast<std::uintptr_t>(record);
-    const LoadedModule *owner = ImageContaining(record_address);
-    // The 56-byte record must sit fully inside one image: a partial record
-    // would let the name/flags reads straddle an unmapped page.
-    if (owner == nullptr ||
-        record_address - owner->base + kCvarRecordSize > owner->size) {
-      ++stats_.record_outside_image;
-      LogLine("convars: skip=record-outside-image handle=%u", handle);
+    // ConVar records are usually heap-allocated, so image containment
+    // is not required. What matters is that all 56 bytes are readable
+    // (a partial record would let the name/flags reads straddle an
+    // unmapped page) and that the name validates below.
+    unsigned char probe[kCvarRecordSize] = {};
+    if (!ReadBytes(record_address, probe, sizeof(probe))) {
+      ++stats_.record_unreadable;
+      LogLine("convars: skip=record-unreadable handle=%u", handle);
       break;
     }
 

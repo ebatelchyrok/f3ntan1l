@@ -1,0 +1,17 @@
+# Vendored libhat revisions
+#
+# Everything below is copied source, not a submodule: `git submodule status`
+# is deliberately untouched by this directory.
+#
+# Layout mirrors the upstream repository (include/libhat/...,
+# src/...), minus tests, examples, benchmarks, tooling scripts and the
+# C bindings, which this repository does not use.
+#
+# --- libhat ---------------------------------------------------------------
+# repository : https://github.com/BasedInc/libhat
+# commit     : v0.11.1 (tag)
+# date       : 2026-07-18
+# license    : MIT (see LICENSE)
+# role       : SIMD pattern scanning over mapped game images (host-only)
+# note       : upstream publishes version tags; pinned to v0.11.1 at
+#              vendoring time (2026-12-04).

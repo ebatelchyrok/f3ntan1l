@@ -1,0 +1,8 @@
+[package]
+name = "r-efi"
+version = "6.0.0"
+edition = "2021"
+description = "Offline hermetic-build stub (never compiled on our targets; see vendor_sync.py)."
+license = "MIT OR Apache-2.0"
+
+[dependencies]

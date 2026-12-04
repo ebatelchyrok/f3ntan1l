@@ -2,6 +2,7 @@
 
 #include "coff_env.hpp"
 #include "dota/fentanyl.hpp"
+#include "dota/player_resource_abi.hpp"
 #include "manual_map.hpp"
 #include <Windows.h>
 #include <array>
@@ -120,6 +121,8 @@ struct MockWorldState {
 
   std::unordered_map<int32_t, dota::PlayerEconomyAbi> economies;
   std::unordered_map<int32_t, dota::PlayerInfoAbi> player_identities;
+  std::unordered_map<int32_t, dota::PlayerResourceStatsAbi>
+      player_resource_stats;
   // Keyed by static_cast<uint8_t>(dota::Enum::TeamNum).
   std::unordered_map<uint8_t, dota::TeamStatsAbi> team_stats;
   std::unordered_map<int32_t, std::vector<dota::Hash32>> quick_buy;
@@ -161,6 +164,7 @@ void MockAddTrackingProjectile(const dota::TrackingProjectileAbi *info);
 void MockAddAttack(const dota::AttackEventAbi *info);
 void MockSetPlayerEconomy(const dota::PlayerEconomyAbi *info);
 void MockSetPlayerIdentity(const dota::PlayerInfoAbi *info);
+void MockSetPlayerResourceStats(const dota::PlayerResourceStatsAbi *info);
 void MockSetTeamStats(const dota::TeamStatsAbi *info);
 void MockSetInput(dota::Vec2 screen_pos, dota::Vec3 world_pos,
                   uint64_t under_cursor_raw, uint32_t down_vk);
@@ -612,6 +616,8 @@ FENTANYL_HOST_API void
 FentanylMockSetPlayerEconomy(const dota::PlayerEconomyAbi *info);
 FENTANYL_HOST_API void
 FentanylMockSetPlayerIdentity(const dota::PlayerInfoAbi *info);
+FENTANYL_HOST_API void
+FentanylMockSetPlayerResourceStats(const dota::PlayerResourceStatsAbi *info);
 FENTANYL_HOST_API void FentanylMockSetInput(dota::Vec2 screen_pos,
                                             dota::Vec3 world_pos,
                                             uint64_t under_cursor_raw,

@@ -12,8 +12,8 @@ dota::schema_enum::animationsystem::AnimParamVectorType_t  # bound by 1 FieldIds
 dota::schema_enum::animationsystem::AnimScriptType  # engine module enum, no FieldId bound yet
 dota::schema_enum::animationsystem::AnimValueSource  # engine module enum, no FieldId bound yet
 dota::schema_enum::animationsystem::AnimVectorSource  # engine module enum, no FieldId bound yet
-dota::schema_enum::animationsystem::AnimationProcessingType_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::animationsystem::AnimationSnapshotType_t  # engine module enum, no FieldId bound yet
+dota::schema_enum::animationsystem::AnimationProcessingType_t  # bound by 1 FieldIds (m_processingType)
+dota::schema_enum::animationsystem::AnimationSnapshotType_t  # bound by 1 FieldIds (m_SnapshotType)
 dota::schema_enum::animationsystem::AnimationType_t  # bound by 1 FieldIds (m_nAnimationType)
 dota::schema_enum::animationsystem::BinaryNodeChildOption  # engine module enum, no FieldId bound yet
 dota::schema_enum::animationsystem::BinaryNodeTiming  # engine module enum, no FieldId bound yet
@@ -70,12 +70,12 @@ dota::schema_enum::animationsystem::JiggleBoneSimSpace  # engine module enum, no
 dota::schema_enum::animationsystem::JumpCorrectionMethod  # engine module enum, no FieldId bound yet
 dota::schema_enum::animationsystem::LinearRootMotionBlendMode_t  # bound by 1 FieldIds (m_eLinearRootMotionBlendMode)
 dota::schema_enum::animationsystem::MatterialAttributeTagType_t  # bound by 1 FieldIds (m_AttributeType)
-dota::schema_enum::animationsystem::MeshDrawPrimitiveFlags_t  # engine module enum, no FieldId bound yet
+dota::schema_enum::animationsystem::MeshDrawPrimitiveFlags_t  # bound by 1 FieldIds (m_nAdditionalMeshDrawPrimitiveFlags)
 dota::schema_enum::animationsystem::ModelBoneFlexComponent_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::animationsystem::ModelConfigAttachmentType_t  # bound by 1 FieldIds (m_AttachmentType)
 dota::schema_enum::animationsystem::ModelMeshBufferUsage_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::animationsystem::ModelSkeletonData_t_BoneFlags_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::animationsystem::MoodType_t  # engine module enum, no FieldId bound yet
+dota::schema_enum::animationsystem::MoodType_t  # bound by 1 FieldIds (m_nMoodType)
 dota::schema_enum::animationsystem::MorphBundleType_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::animationsystem::MorphFlexControllerRemapType_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::animationsystem::MovementCapability_t  # engine module enum, no FieldId bound yet
@@ -115,7 +115,7 @@ dota::schema_enum::animationsystem::ParticleFloatRandomMode_t  # bound by 1 Fiel
 dota::schema_enum::animationsystem::ParticleFloatRoundType_t  # bound by 1 FieldIds (m_nRoundType)
 dota::schema_enum::animationsystem::ParticleFloatType_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::animationsystem::ParticleModelType_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::animationsystem::ParticleSetMethod_t  # bound by 1 FieldIds (m_nBehindSetMethod)
+dota::schema_enum::animationsystem::ParticleSetMethod_t  # bound by 2 FieldIds (m_nBehindSetMethod, m_nSetMethod)
 dota::schema_enum::animationsystem::ParticleTransformType_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::animationsystem::ParticleVecType_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::animationsystem::PermModelInfo_t_FlagEnum  # engine module enum, no FieldId bound yet
@@ -148,7 +148,7 @@ dota::schema_enum::animationsystem::VPhysXBodyPart_t_VPhysXFlagEnum_t  # engine 
 dota::schema_enum::animationsystem::VPhysXConstraintParams_t_EnumFlags0_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::animationsystem::VPhysXJoint_t_Flags_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::animationsystem::VelocityMetricMode  # engine module enum, no FieldId bound yet
-dota::schema_enum::animationsystem::VertexAlbedoFormat_t  # engine module enum, no FieldId bound yet
+dota::schema_enum::animationsystem::VertexAlbedoFormat_t  # bound by 2 FieldIds (m_albedoFormat, m_emissiveFormat)
 dota::schema_enum::client::C_BaseCombatCharacter_WaterWakeMode_t  # bound by 1 FieldIds (m_nWaterWakeMode)
 dota::schema_enum::client::DOTAKeybindCommand_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::client::DOTAKeybindTemplate_t  # engine module enum, no FieldId bound yet
@@ -282,7 +282,7 @@ dota::schema_enum::particles::ParticleCollisionMask_t  # bound by 1 FieldIds (m_
 dota::schema_enum::particles::ParticleCollisionMode_t  # bound by 2 FieldIds (m_nCollisionMode, m_nCollisionModeMin)
 dota::schema_enum::particles::ParticleControlPointAxis_t  # bound by 1 FieldIds (m_nControlPointAxis)
 dota::schema_enum::particles::ParticleDepthFeatheringMode_t  # bound by 1 FieldIds (m_nFeatheringMode)
-dota::schema_enum::particles::ParticleDetailLevel_t  # engine module enum, no FieldId bound yet
+dota::schema_enum::particles::ParticleDetailLevel_t  # bound by 1 FieldIds (m_nDetailLevel)
 dota::schema_enum::particles::ParticleEndcapMode_t  # bound by 1 FieldIds (m_nOpEndCapState)
 dota::schema_enum::particles::ParticleEntityPos_t  # bound by 1 FieldIds (m_nPosition)
 dota::schema_enum::particles::ParticleFalloffFunction_t  # bound by 1 FieldIds (m_nFalloffFunction)
@@ -298,7 +298,7 @@ dota::schema_enum::particles::ParticleLightUnitChoiceList_t  # bound by 1 FieldI
 dota::schema_enum::particles::ParticleLightingQuality_t  # bound by 1 FieldIds (m_nLightingMode)
 dota::schema_enum::particles::ParticleLightnintBranchBehavior_t  # bound by 1 FieldIds (m_nBranchBehavior)
 dota::schema_enum::particles::ParticleLiquidContents_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::particles::ParticleMassMode_t  # engine module enum, no FieldId bound yet
+dota::schema_enum::particles::ParticleMassMode_t  # bound by 1 FieldIds (m_nMassMode)
 dota::schema_enum::particles::ParticleMultiSegmentCountSelection_t  # bound by 1 FieldIds (m_nSegCount)
 dota::schema_enum::particles::ParticleMultiSegmentInputSelection_t  # bound by 1 FieldIds (m_nInputType)
 dota::schema_enum::particles::ParticleMultiSegmentSpecialCharacter_t  # engine module enum, no FieldId bound yet
@@ -315,7 +315,7 @@ dota::schema_enum::particles::ParticleRotationLockType_t  # bound by 1 FieldIds 
 dota::schema_enum::particles::ParticleSelection_t  # bound by 1 FieldIds (m_nParticleSelection)
 dota::schema_enum::particles::ParticleSequenceCropOverride_t  # bound by 1 FieldIds (m_nCropTextureOverride)
 dota::schema_enum::particles::ParticleSortingChoiceList_t  # bound by 1 FieldIds (m_nSortMethod)
-dota::schema_enum::particles::ParticleTextureLayerBlendType_t  # engine module enum, no FieldId bound yet
+dota::schema_enum::particles::ParticleTextureLayerBlendType_t  # bound by 1 FieldIds (m_nTextureBlendMode)
 dota::schema_enum::particles::ParticleToolsState_t  # bound by 1 FieldIds (m_nToolsState)
 dota::schema_enum::particles::ParticleTopology_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::particles::ParticleTraceMissBehavior_t  # bound by 1 FieldIds (m_nTraceMissBehavior)
@@ -323,7 +323,7 @@ dota::schema_enum::particles::ParticleTraceSet_t  # bound by 1 FieldIds (m_nTrac
 dota::schema_enum::particles::ParticleVRHandChoiceList_t  # bound by 1 FieldIds (m_nHand)
 dota::schema_enum::particles::ParticleVolumetricSmokeCreationType_t  # bound by 1 FieldIds (m_nCreationType)
 dota::schema_enum::particles::ParticleVolumetricSmokeType_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::particles::PetGroundType_t  # engine module enum, no FieldId bound yet
+dota::schema_enum::particles::PetGroundType_t  # bound by 1 FieldIds (m_groundType)
 dota::schema_enum::particles::PulseBestOutflowRules_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::particles::PulseCursorCancelPriority_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::particles::PulseCursorWakePriority_t  # engine module enum, no FieldId bound yet
@@ -333,10 +333,10 @@ dota::schema_enum::particles::RenderModelSubModelFieldType_t  # bound by 1 Field
 dota::schema_enum::particles::ScalarExpressionType_t  # bound by 1 FieldIds (m_nExpression)
 dota::schema_enum::particles::SetStatisticExpressionType_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::particles::SnapshotIndexType_t  # bound by 1 FieldIds (m_nIndexType)
-dota::schema_enum::particles::SpriteCardPerParticleScale_t  # bound by 2 FieldIds (m_nPerParticleAlphaRefWindow, m_nPerParticleAlphaReference)
+dota::schema_enum::particles::SpriteCardPerParticleScale_t  # bound by 9 FieldIds (m_nPerParticleAlphaRefWindow, m_nPerParticleAlphaReference, m_nPerParticleBlend, m_nPerParticleDistortion, m_nPerParticleOffsetU +4 more)
 dota::schema_enum::particles::SpriteCardShaderType_t  # bound by 1 FieldIds (m_nShaderType)
-dota::schema_enum::particles::SpriteCardTextureChannel_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::particles::SpriteCardTextureType_t  # engine module enum, no FieldId bound yet
+dota::schema_enum::particles::SpriteCardTextureChannel_t  # bound by 1 FieldIds (m_nTextureChannels)
+dota::schema_enum::particles::SpriteCardTextureType_t  # bound by 1 FieldIds (m_nTextureType)
 dota::schema_enum::particles::StandardLightingAttenuationStyle_t  # bound by 1 FieldIds (m_nAttenuationStyle)
 dota::schema_enum::particles::TextureRepetitionMode_t  # bound by 1 FieldIds (m_nTextureRepetitionMode)
 dota::schema_enum::particles::VectorExpressionType_t  # engine module enum, no FieldId bound yet
@@ -356,24 +356,24 @@ dota::schema_enum::rendersystemdx11::InputLayoutVariation_t  # engine module enu
 dota::schema_enum::rendersystemdx11::RenderBufferFlags_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::rendersystemdx11::RenderMultisampleType_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::rendersystemdx11::RenderPrimitiveType_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::rendersystemdx11::RenderSlotType_t  # engine module enum, no FieldId bound yet
+dota::schema_enum::rendersystemdx11::RenderSlotType_t  # bound by 1 FieldIds (m_nSlotType)
 dota::schema_enum::rendersystemdx11::RsComparison_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::rendersystemdx11::RsCullMode_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::rendersystemdx11::RsFillMode_t  # engine module enum, no FieldId bound yet
+dota::schema_enum::rendersystemdx11::RsCullMode_t  # bound by 1 FieldIds (m_nCullMode)
+dota::schema_enum::rendersystemdx11::RsFillMode_t  # bound by 1 FieldIds (m_nFillMode)
 dota::schema_enum::rendersystemdx11::UpscalerType_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::resourcesystem::FuseVariableAccess_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::resourcesystem::FuseVariableType_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::resourcesystem::NoiseStreamModifier_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::resourcesystem::NoiseStreamTurbulence_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::resourcesystem::NoiseStreamType_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::scenesystem::AggregateInstanceStream_t  # engine module enum, no FieldId bound yet
+dota::schema_enum::scenesystem::AggregateInstanceStream_t  # bound by 1 FieldIds (m_instanceStreams)
 dota::schema_enum::scenesystem::DecalRtEncoding_t  # bound by 1 FieldIds (m_nRequiredDecalRtEncoding)
 dota::schema_enum::scenesystem::DisableShadows_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::scenesystem::ESceneObjectMeshletVisualization  # engine module enum, no FieldId bound yet
 dota::schema_enum::scenesystem::ESceneObjectVisualization  # engine module enum, no FieldId bound yet
 dota::schema_enum::scenesystem::ESceneViewDebugOverlaysListenerDataType_t  # bound by 1 FieldIds (m_etype)
 dota::schema_enum::scenesystem::ESilhouetteType_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::scenesystem::ObjectTypeFlags_t  # engine module enum, no FieldId bound yet
+dota::schema_enum::scenesystem::ObjectTypeFlags_t  # bound by 4 FieldIds (m_allFlags, m_anyFlags, m_nObjectTypeFlags, m_objectFlags)
 dota::schema_enum::scenesystem::RTProxyInstanceFlags_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::scenesystem::SceneStatsSections_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::schemasystem::ThreeState_t  # engine module enum, no FieldId bound yet
@@ -817,19 +817,19 @@ dota::schema_enum::soundsystem::EVsndPlaybackMode  # engine module enum, no Fiel
 dota::schema_enum::soundsystem::EVsndTriggerMode  # engine module enum, no FieldId bound yet
 dota::schema_enum::soundsystem::EWaveform  # engine module enum, no FieldId bound yet
 dota::schema_enum::soundsystem::PlayBackMode_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::soundsystem::SndBeatEventType_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::soundsystem::SndBeatKeyType_t  # engine module enum, no FieldId bound yet
+dota::schema_enum::soundsystem::SndBeatEventType_t  # bound by 2 FieldIds (m_playEventType, m_syncEventType)
+dota::schema_enum::soundsystem::SndBeatKeyType_t  # bound by 1 FieldIds (m_playKeyType)
 dota::schema_enum::soundsystem::SndBeatMidiStatusType_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::soundsystem::SndBeatSyncStartType_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::soundsystem::SndBeatSyncType_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::soundsystem::SndBeatTrackPlaybackType_t  # engine module enum, no FieldId bound yet
+dota::schema_enum::soundsystem::SndBeatSyncStartType_t  # bound by 1 FieldIds (m_syncStartType)
+dota::schema_enum::soundsystem::SndBeatSyncType_t  # bound by 1 FieldIds (m_syncType)
+dota::schema_enum::soundsystem::SndBeatTrackPlaybackType_t  # bound by 1 FieldIds (m_playbackType)
 dota::schema_enum::soundsystem::SndSeqInstrumentType_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::soundsystem::SosActionLimitSortType_t  # bound by 1 FieldIds (m_nSortType)
 dota::schema_enum::soundsystem::SosActionSetParamSortType_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::soundsystem::SosActionStopType_t  # bound by 1 FieldIds (m_nStopType)
 dota::schema_enum::soundsystem::SosEditItemType_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::soundsystem::SosGroupFieldBehavior_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::soundsystem::SosGroupType_t  # engine module enum, no FieldId bound yet
+dota::schema_enum::soundsystem::SosGroupFieldBehavior_t  # bound by 4 FieldIds (m_Behavior_EntIndex, m_Behavior_EventName, m_Behavior_Opvar, m_Behavior_String)
+dota::schema_enum::soundsystem::SosGroupType_t  # bound by 1 FieldIds (m_nGroupType)
 dota::schema_enum::soundsystem::VMixAutoControlType_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::soundsystem::VMixChannelOperation_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::soundsystem::VMixCompressorType_t  # engine module enum, no FieldId bound yet
@@ -850,4 +850,4 @@ dota::schema_enum::vphysics2::DynamicContinuousContactBehavior_t  # bound by 1 F
 dota::schema_enum::vphysics2::JointAxis_t  # engine module enum, no FieldId bound yet
 dota::schema_enum::vphysics2::JointMotion_t  # bound by 6 FieldIds (m_nAngularMotionX, m_nAngularMotionY, m_nAngularMotionZ, m_nLinearMotionX, m_nLinearMotionY +1 more)
 dota::schema_enum::vphysics2::PhysGenericShapeType_t  # engine module enum, no FieldId bound yet
-dota::schema_enum::vphysics2::PhysInterfaceId_t  # bound by 1 FieldIds (type)
+dota::schema_enum::vphysics2::PhysInterfaceId_t  # engine module enum, no FieldId bound yet

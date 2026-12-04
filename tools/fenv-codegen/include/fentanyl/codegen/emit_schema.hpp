@@ -154,6 +154,11 @@ struct SchemaParityFamily {
   // registry. They are only meaningful when the dump covers every module.
   std::size_t missing = 0;
   std::size_t extra = 0;
+  // First few names on each side (capped like mismatches) so a drift
+  // is diagnosable without re-running a diff: which rows are new,
+  // which committed rows the dump no longer yields.
+  std::vector<std::string> missing_names;
+  std::vector<std::string> extra_names;
   // Value mismatches on rows present on both sides (not capped like
   // `mismatches`), so a test can assert "exact match" without reading text.
   std::size_t mismatched = 0;

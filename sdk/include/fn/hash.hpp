@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string_view>
 #include <type_traits>
 
@@ -102,6 +103,81 @@ constexpr uint64_t HashCombine(uint64_t seed, std::string_view lane) noexcept {
   return HashCombine(seed, Fnv1a64(lane));
 }
 
+// ---- CRC32 (ISO 3309, zlib polynomial), table-driven, constexpr ----
+// For snapshot/checksum validation of packets and configs where FNV-1a
+// collision resistance is not the point — interoperability is.
+namespace detail_crc {
+inline constexpr uint32_t kPoly = 0xEDB88320u;
+constexpr uint32_t CrcStep(uint32_t crc, uint8_t byte) noexcept {
+  crc ^= byte;
+  for (int i = 0; i < 8; ++i)
+    crc = (crc & 1u) ? (crc >> 1) ^ kPoly : (crc >> 1);
+  return crc;
+}
+} // namespace detail_crc
+
+constexpr uint32_t Crc32(std::string_view s) noexcept {
+  uint32_t crc = 0xFFFFFFFFu;
+  for (char c : s)
+    crc = detail_crc::CrcStep(crc, static_cast<uint8_t>(c));
+  return crc ^ 0xFFFFFFFFu;
+}
+
+inline uint32_t Crc32Bytes(const void *data, size_t size) noexcept {
+  uint32_t crc = 0xFFFFFFFFu;
+  const auto *bytes = static_cast<const uint8_t *>(data);
+  for (size_t i = 0; i < size; ++i)
+    crc = detail_crc::CrcStep(crc, bytes[i]);
+  return crc ^ 0xFFFFFFFFu;
+}
+
+// ---- hex codec over caller buffers (snapshots, packet dumps, logs) ----
+constexpr char kHexDigits[] = "0123456789abcdef";
+
+// Encodes src bytes as lowercase hex into out[]. Returns chars that WOULD
+// be written (2 per byte); compare with out.size() for truncation check.
+inline size_t HexEncode(std::span<const uint8_t> src,
+                        std::span<char> out) noexcept {
+  size_t need = 0;
+  for (uint8_t b : src) {
+    if (need < out.size())
+      out[need] = kHexDigits[(b >> 4) & 0xFu];
+    ++need;
+    if (need < out.size())
+      out[need] = kHexDigits[b & 0xFu];
+    ++need;
+  }
+  return need;
+}
+
+constexpr int HexVal(char c) noexcept {
+  if (c >= '0' && c <= '9')
+    return c - '0';
+  if (c >= 'a' && c <= 'f')
+    return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F')
+    return c - 'A' + 10;
+  return -1;
+}
+
+// Decodes even-length hex view into out[]. Returns bytes written, or 0 on
+// malformed input (odd length, non-hex char) or empty out[].
+inline size_t HexDecode(std::string_view hex,
+                        std::span<uint8_t> out) noexcept {
+  if ((hex.size() & 1u) != 0u || out.empty())
+    return 0;
+  const size_t n = hex.size() / 2;
+  size_t w = 0;
+  for (size_t i = 0; i < n && w < out.size(); ++i, ++w) {
+    const int hi = HexVal(hex[2 * i]);
+    const int lo = HexVal(hex[2 * i + 1]);
+    if (hi < 0 || lo < 0)
+      return 0;
+    out[w] = static_cast<uint8_t>((hi << 4) | lo);
+  }
+  return (w == n) ? w : 0;
+}
+
 } // namespace fn
 
 // Compile-time smoke: FNV-1a of the empty input equals the offset basis.
@@ -113,3 +189,9 @@ static_assert(::fn::Fnv1a32("a") == 0xE40C292Cu, "fn::Fnv1a32 single byte");
 static_assert(::fn::Mix64(0ULL) == 0ULL, "fn::Mix64 zero stays zero");
 static_assert(::fn::HashCombine(0ULL, 0ULL) != 0ULL,
               "fn::HashCombine avalanches");
+static_assert(::fn::Crc32("123456789") == 0xCBF43926u,
+              "fn::Crc32 check value");
+static_assert(::fn::Crc32("") == 0u, "fn::Crc32 empty");
+static_assert(::fn::HexVal('f') == 15 && ::fn::HexVal('A') == 10 &&
+                  ::fn::HexVal('0') == 0 && ::fn::HexVal('x') < 0,
+              "fn::HexVal smoke");

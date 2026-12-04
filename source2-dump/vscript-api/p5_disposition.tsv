@@ -1,0 +1,251 @@
+name	disposition	target
+AddImpulseAtPosition	server	physics impulse mutation; no client body ABI
+AddOutput	server	entity I/O connection mutation
+AddResource	server	resource registration is server-authoritative
+AddVelocity	server	physics velocity mutation; no client body ABI
+AreWeatherEffectsDisabled	facade	dota/vscript_misc.hpp::AreWeatherEffectsDisabled (vscript_misc.hpp:19)
+Axis	mapped	dota/services.hpp::Render::Line3D (services.hpp:483), three rotated axis segments
+Box	mapped	dota/vscript_global.hpp::DebugDrawBox (vscript_global.hpp:450)
+BoxAngles	mapped	dota/vscript_global.hpp::DebugDrawBoxDirection (vscript_global.hpp:469)
+CanFindPath	mapped	dota/services.hpp::GridNav::BuildPath (services.hpp:372), non-empty result
+Capsule	mapped	dota/services.hpp::Render::Line3D + Render::Circle3D (services.hpp:473,483)
+CircleScreenOriented	held	no camera-facing world-circle primitive; screen radius projection is unmodeled
+CommandLineCheck	held	no command-line parser ABI or deterministic mock state
+CommandLineFloat	held	no command-line parser ABI or deterministic mock state
+CommandLineInt	held	no command-line parser ABI or deterministic mock state
+CommandLineStr	held	no command-line parser ABI or deterministic mock state
+Cone	mapped	dota/services.hpp::Render::Polyline3D + Render::Line3D (services.hpp:553,483)
+ConnectOutput	server	entity I/O connection mutation
+CreateParticle	server	particle creation is server-authoritative; dota/services.hpp::CParticle::Create (services.hpp:655) exists
+CreateParticleForPlayer	server	particle creation plus per-player visibility has no ABI
+CreateParticleForTeam	server	particle creation plus per-team visibility has no ABI
+Cross3D	mapped	dota/services.hpp::Render::Line3D (services.hpp:483), three axis segments
+Cross3DOriented	mapped	dota/services.hpp::Render::Line3D (services.hpp:483) + dota/vscript_global.hpp::RotatePosition (:349)
+DestroyParticle	server	particle destruction is a mutation; dota/services.hpp::CParticle::Destroy (services.hpp:690) exists
+DetachFromParent	server	scene hierarchy mutation
+DidMatchSignoutTimeOut	held	no signout-timeout field or ABI row
+DisconnectOutput	server	entity I/O disconnection mutation
+DisconnectRedirectedOutput	server	entity I/O disconnection mutation
+DoCleaveAttack	server	damage/effect command is server-authoritative
+DoEntFire	server	entity I/O dispatch is server-authoritative
+DoEntFireByInstanceHandle	server	entity I/O dispatch is server-authoritative
+DotProduct	mapped	dota/types.hpp::Vec3::Dot (types.hpp:229)
+DrawTickMarkedLine	mapped	dota/services.hpp::Render::Line3D (services.hpp:483), tick segments
+EntityAttachments	held	no attachment-table ABI; AttachmentPos is position-only
+EntityAxis	mapped	dota/services.hpp::Render::Line3D (services.hpp:483) from entity origin/angles
+EntityBounds	mapped	dota/vscript_global.hpp::DebugDrawBox (:450) + detail::ReadObb (:168)
+EntitySkeleton	held	no skeleton/bone-table ABI
+EntityText	mapped	dota/vscript_global.hpp::DebugDrawText (vscript_global.hpp:496)
+EstimateLength	held	scene interface descriptors exist but no length method ABI
+FilledRect2D	mapped	dota/services.hpp::Render::FilledRect (services.hpp:461)
+FindAllByClassname	held	no generic entity finder ABI; string key lacks typed zero-magic-string contract
+FindAllByClassnameWithin	held	no generic entity finder ABI; string key lacks typed zero-magic-string contract
+FindAllByModel	held	no generic entity finder ABI; model string decode is unavailable
+FindAllByName	held	no generic entity finder ABI; string key lacks typed zero-magic-string contract
+FindAllByNameWithin	held	no generic entity finder ABI; string key lacks typed zero-magic-string contract
+FindAllByTarget	held	no generic entity finder ABI; target string decode is unavailable
+FindAllInSphere	held	no generic entity sphere-query ABI
+FindByClassname	held	no generic entity finder ABI; string key lacks typed zero-magic-string contract
+FindByClassnameNearest	held	no generic entity finder ABI; string key lacks typed zero-magic-string contract
+FindByClassnameWithin	held	no generic entity finder ABI; string key lacks typed zero-magic-string contract
+FindByModel	held	no generic entity finder ABI; model string decode is unavailable
+FindByModelWithin	held	no generic entity finder ABI; model string decode is unavailable
+FindByName	held	no generic entity finder ABI; string key lacks typed zero-magic-string contract
+FindByNameNearest	held	no generic entity finder ABI; string key lacks typed zero-magic-string contract
+FindByNameWithin	held	no generic entity finder ABI; string key lacks typed zero-magic-string contract
+FindByTarget	held	no generic entity finder ABI; target string decode is unavailable
+FindClearRandomPositionAroundUnit	server	places/moves a unit in the simulation
+FindClearSpaceForUnit	server	places/moves a unit in the simulation
+FindInSphere	held	no generic entity sphere-query ABI
+FindNamedEntity	held	scene entity-reference resolution has no ABI
+FindPathLength	mapped	dota/services.hpp::GridNav::BuildPath (services.hpp:372), summed segment lengths
+FindUnitsInLine	held	no world-space line-query ABI with VScript team/type flags
+FireOutput	server	entity I/O dispatch is server-authoritative
+GetAbilityTextureName	held	Lua icon callback/pointer-backed string has no decode ABI
+GetAllHeroes	mapped	dota/query.hpp::Heroes::All (query.hpp:521)
+GetAllTreesAroundPoint	held	tree radius query exists, but bFullCollision semantics are not modeled
+GetAlwaysShowPlayerInventory	facade	dota/vscript_misc.hpp::GetAlwaysShowPlayerInventory (vscript_misc.hpp:24)
+GetAlwaysShowPlayerNames	facade	dota/vscript_misc.hpp::GetAlwaysShowPlayerNames (vscript_misc.hpp:29)
+GetAnnouncerDisabled	facade	dota/vscript_misc.hpp::GetAnnouncerDisabled (vscript_misc.hpp:33)
+GetAssignedHero	mapped	dota/player_economy.hpp::CPlayer::AssignedHero (player_economy.hpp:59)
+GetCameraDistanceOverride	facade	dota/vscript_misc.hpp::GetCameraDistanceOverride (vscript_misc.hpp:37)
+GetCastCount	mapped	dota/generated/abilities/_shared__7.gen.hpp::NianRoar::CastCount (_shared__7.gen.hpp:1101)
+GetCommandClient	held-server	no current command-issuer handle ABI
+GetContainedItem	mapped	dota/world_objects.hpp::CPhysicalItem::ContainedItem (world_objects.hpp:163)
+GetCustomAttributeDerivedStatValue	held	attribute-derived enum has no backing field/array or mock reader
+GetCustomBackpackCooldownPercent	facade	dota/vscript_misc.hpp::GetCustomBackpackCooldownPercent (vscript_misc.hpp:43)
+GetCustomBackpackSwapCooldown	facade	dota/vscript_misc.hpp::GetCustomBackpackSwapCooldown (vscript_misc.hpp:48)
+GetCustomBuybackCooldownEnabled	held	no pinned schema field or ABI row
+GetCustomBuybackCostEnabled	held	no pinned schema field or ABI row
+GetCustomGameDifficulty	facade	dota/vscript_misc.hpp::GetCustomGameDifficulty (vscript_misc.hpp:131)
+GetCustomGameTeamMaxPlayers	facade	dota/vscript_misc.hpp::GetCustomGameTeamMaxPlayers (vscript_misc.hpp:135)
+GetCustomGlyphCooldown	facade	dota/vscript_misc.hpp::GetCustomGlyphCooldown (vscript_misc.hpp:53)
+GetCustomHeroMaxLevel	held	no pinned schema field or ABI row
+GetCustomScanCooldown	facade	dota/vscript_misc.hpp::GetCustomScanCooldown (vscript_misc.hpp:57)
+GetDOTACommandClient	held-server	no current DOTA command-issuer handle ABI
+GetDebugName	mapped	dota/entities.hpp::CEntity::Name/ClassName (entities.hpp:494,152), name-first fallback
+GetDedicatedServerKey	held	no dedicated-server-key ABI
+GetDedicatedServerKeyV2	held	no dedicated-server-key ABI
+GetDifficulty	held	custom-difficulty field is not the generic difficulty contract
+GetDroppedItem	held	m_hDroppedItems is an opaque CUtlVector blob
+GetEntityHandle	mapped	dota/entities.hpp::CObject::GetHandle (entities.hpp:138)
+GetEntityIndex	mapped	dota/entities.hpp::CEntity::GetIndex (entities.hpp:474)
+GetEntityIndexForTreeId	mapped	dota/query.hpp::World::Trees (query.hpp:1265) + dota/world_objects.hpp::CTree::TreeId/Entity (:38,37)
+GetEquippedWeapons	held	no weapon handle/vector field or ABI row
+GetFixedRespawnTime	facade	dota/vscript_misc.hpp::GetFixedRespawnTime (vscript_misc.hpp:61)
+GetFogOfWarDisabled	facade	dota/vscript_misc.hpp::GetFogOfWarDisabled (vscript_misc.hpp:65)
+GetGameFrameTime	mapped	dota/query.hpp::GameRules::FrameTime (query.hpp:981)
+GetGameModeEntity	facade	dota/vscript_misc.hpp::GetGameModeEntity (vscript_misc.hpp:147)
+GetGameSessionConfigValue	held	no session-config lookup ABI or mock table
+GetGoldSoundDisabled	facade	dota/vscript_misc.hpp::GetGoldSoundDisabled (vscript_misc.hpp:69)
+GetGroundHeight	held	Trace::GroundHeight lacks the VM NPC hull-offset contract
+GetGroundPosition	held	Trace::SnapToGround lacks the VM NPC hull-offset contract
+GetHUDVisible	held	no pinned HUD-visibility field or ABI row
+GetHero	mapped	dota/query.hpp::Heroes::All (query.hpp:521) + UnitStream::operator[] (query.hpp:300)
+GetHeroCount	mapped	dota/query.hpp::Heroes::All().Size() (query.hpp:521,313)
+GetHeroDataByName_Script	mapped	dota/generated/game_database.gen.hpp::db::FindHero(Hash(name)) (game_database.gen.hpp:3777)
+GetHeroIDByName	mapped	dota/generated/game_database.gen.hpp::db::FindHero(Hash(name))->numeric_id (game_database.gen.hpp:119-142,3777)
+GetHeroNameByID	held	no numeric-id to hero-name string table
+GetHeroNameForUnitName	held	no hero-name string decode/table ABI
+GetHeroUnitNameByID	held	no numeric-id to internal unit-name table
+GetHorn	mapped	dota/generated/units_buildings.gen.hpp::Nian::Horn (units_buildings.gen.hpp:332)
+GetIntAttr	held	no entity integer-attribute ABI or mock map
+GetInvulnCount	mapped	dota/generated/units_buildings.gen.hpp::Building::InvulnCount (units_buildings.gen.hpp:684)
+GetItemCost	mapped	dota/player_economy.hpp::Shop::ItemCost(ItemId) (player_economy.hpp:795)
+GetItemDefOwnedCount	held	no item-definition ownership table ABI
+GetItemDefQuantity	held	no item-definition quantity table ABI
+GetItemName	held	m_szItemName is pointer-backed CUtlSymbolLarge with no decode ABI
+GetLinearProjectileLocation	held	linear event ABI has spawn origin/velocity but no current position
+GetLinearProjectileRadius	held	FoW radius is not the VM collision radius
+GetLinearProjectileVelocity	mapped	dota/prediction.hpp::LinearProjectile::Velocity (prediction.hpp:222)
+GetLobbyEventGameDetails	held	no lobby-event game-details table ABI
+GetLocalPlayer	mapped	dota/core_objects.hpp::CPlayerController::Local (core_objects.hpp:602)
+GetMatchSignoutComplete	facade	dota/vscript_misc.hpp::GetMatchSignoutComplete (vscript_misc.hpp:151)
+GetMaterialGroupHash	held	material-group name is pointer-backed; no hash/decode ABI
+GetMaterialGroupMask	held	m_MeshGroupMask belongs to nested CModelState; no typed entity path
+GetMaximumAttackSpeed	facade	dota/vscript_misc.hpp::GetMaximumAttackSpeed (vscript_misc.hpp:73)
+GetMinimumAttackSpeed	facade	dota/vscript_misc.hpp::GetMinimumAttackSpeed (vscript_misc.hpp:78)
+GetMotionPriority	held	no motion-modifier priority field; m_iPriority belongs to other classes
+GetNianTotalDamageTaken	held	no pinned field or ABI row
+GetOrCreatePrivateScriptScope	held	per-instance VM scope state has no ABI or mock store
+GetOrCreatePublicScriptScope	held	per-instance VM scope state has no ABI or mock store
+GetParticleReplacement	held	string-to-string particle KV replacement has no ABI
+GetPlayerCustomGameAccountRecord	held	script/account record has no schema field or ABI
+GetPrivateScriptScope	held	per-instance VM scope state has no ABI or mock store
+GetPublicScriptScope	held	per-instance VM scope state has no ABI or mock store
+GetRecommendedItemsDisabled	facade	dota/vscript_misc.hpp::GetRecommendedItemsDisabled (vscript_misc.hpp:83)
+GetRenderAlpha	facade	dota/vscript_misc.hpp::GetRenderAlpha (vscript_misc.hpp:177)
+GetRenderColor	facade	dota/vscript_misc.hpp::GetRenderColor (vscript_misc.hpp:170)
+GetRespawnTimeScale	facade	dota/vscript_misc.hpp::GetRespawnTimeScale (vscript_misc.hpp:88)
+GetShopType	mapped	dota/generated/units_buildings.gen.hpp::Shop::ShopType (units_buildings.gen.hpp:769)
+GetSpawnedEntities	held	m_SpawnedEntityHandles is an opaque CUtlVector blob
+GetStashPurchasingDisabled	facade	dota/vscript_misc.hpp::GetStashPurchasingDisabled (vscript_misc.hpp:92)
+GetStateTransitionTime	mapped	dota/query.hpp::GameRules::HeroPickStateTransitionTime (query.hpp:1025)
+GetStickyItemDisabled	facade	dota/vscript_misc.hpp::GetStickyItemDisabled (vscript_misc.hpp:96)
+GetStr	mapped	dota/engine_io.hpp::ConVar::GetString (engine_io.hpp:132)
+GetSubquest	facade	dota/vscript_misc.hpp::GetSubquest (vscript_misc.hpp:195)
+GetSubquestByName	facade	dota/vscript_misc.hpp::GetSubquestByName (vscript_misc.hpp:204)
+GetSystemDate	held	Clock_GetRealTime is scalar-only; no calendar/date formatter ABI
+GetSystemTime	held	Clock_GetRealTime is scalar-only; no wall-clock formatter ABI
+GetTableValue	mapped	dota/profiler.hpp::CustomNetTables::GetString/GetFloat/GetInt (profiler.hpp:5-24), typed scalar reads
+GetTail	mapped	dota/generated/units_buildings.gen.hpp::Nian::Tail (units_buildings.gen.hpp:331)
+GetTargetAOELocation	held	spatial AoE helper lacks the VM filter/flag contract
+GetTargetLinearLocation	held	spatial vector helper lacks the VM filter/flag contract
+GetTeamHeroKills	mapped	dota/human.hpp::ExactHeroKillsOf (human.hpp:202)
+GetTeamName	held	team-name symbol is pointer-backed with no decode ABI
+GetTimeOfDay	mapped	dota/query.hpp::GameRules::TimeOfDay (query.hpp:901)
+GetTopBarTeamValuesOverride	facade	dota/vscript_misc.hpp::GetTopBarTeamValuesOverride (vscript_misc.hpp:100)
+GetTopBarTeamValuesVisible	facade	dota/vscript_misc.hpp::GetTopBarTeamValuesVisible (vscript_misc.hpp:105)
+GetTowerBackdoorProtectionEnabled	facade	dota/vscript_misc.hpp::GetTowerBackdoorProtectionEnabled (vscript_misc.hpp:110)
+GetTrapTarget	mapped	dota/generated/units_buildings.gen.hpp::TrapWard::TrapTargetLocal (units_buildings.gen.hpp:550); world/local equivalence unverified
+GetTreeIdForEntityIndex	mapped	dota/query.hpp::World::Trees (query.hpp:1265) + dota/world_objects.hpp::CTree::Entity/TreeId (:37-38)
+GetUseCustomHeroLevels	facade	dota/vscript_misc.hpp::GetUseCustomHeroLevels (vscript_misc.hpp:115)
+GetValue	held	no KeyValues table/parser ABI
+GetWeaponCount	held	no weapon count field or ABI row
+GetWeatherWindDirection	facade	dota/vscript_misc.hpp::GetWeatherWindDirection (vscript_misc.hpp:155)
+GetWorldMaxX	held	no world-bounds ABI or schema field
+GetWorldMaxY	held	no world-bounds ABI or schema field
+GetWorldMinX	held	no world-bounds ABI or schema field
+GetWorldMinY	held	no world-bounds ABI or schema field
+GridPosToWorldCenterX	held	no grid-cell to world-center transform ABI or cell-size field
+GridPosToWorldCenterY	held	no grid-cell to world-center transform ABI or cell-size field
+HasTag	held	m_Tags is an opaque symbol vector; no symbol-to-string/membership ABI
+HideWorldLayer	server	world-layer visibility mutation
+HorzArrow	mapped	dota/services.hpp::Render::Line3D + Render::Polyline3D (services.hpp:483,553)
+IsAttachedToParent	held	body/scene-node parent pointer has no safe handle conversion
+IsBlocked	mapped	dota/services.hpp::GridNav::IsTraversable (services.hpp:368), negated
+IsBuybackEnabled	facade	dota/vscript_misc.hpp::IsBuybackEnabled (vscript_misc.hpp:119)
+IsChampion	mapped	dota/generated/units_buildings.gen.hpp::Creature::IsChampion (units_buildings.gen.hpp:150)
+IsCheatMode	held	sv_cheats/Permission state is not a verified server cheat-mode contract
+IsDaynightCycleDisabled	facade	dota/vscript_misc.hpp::IsDaynightCycleDisabled (vscript_misc.hpp:123)
+IsEnabled	facade	dota/vscript_misc.hpp::IsEnabled (vscript_misc.hpp:191)
+IsGamePaused	mapped	dota/query.hpp::GameRules::IsPaused (query.hpp:964)
+IsGrabbable	facade	dota/vscript_misc.hpp::IsGrabbable (vscript_misc.hpp:187)
+IsHeroRespawnEnabled	facade	dota/vscript_misc.hpp::IsHeroRespawnEnabled (vscript_misc.hpp:160)
+IsHornAlive	held	horn handle has no alive-state field; handle validity is only a proxy
+IsInBanPhase	held	no dedicated ban-phase field; hero-pick derivation is unverified
+IsInventoryEnabled	held	m_bInventoryEnabled exists only on a PhantomLancer subclass
+IsItemInWhiteList	held	no exact item-whitelist membership reader
+IsLocationVisible	mapped	dota/query.hpp::World::IsPointVisible (query.hpp:1402)
+IsNearbyTree	held	tree full-radius collision semantics are not modeled
+IsNoclipping	held	no noclip field/ABI; MOVETYPE_NOCLIP enum alone is insufficient
+IsPlayingBack	facade	dota/vscript_misc.hpp::IsPlayingBack (vscript_misc.hpp:183)
+IsPublicUniverse	held	no Steam-universe field or ABI
+IsTailAlive	held	tail handle has no alive-state field; handle validity is only a proxy
+IsTemporaryNight	facade	dota/vscript_misc.hpp::IsTemporaryNight (vscript_misc.hpp:164)
+IsTouching	held	trigger touching entities are an opaque handle vector; no membership reader
+MakeRandomHeroSelection	server	hero-selection mutation is server-authoritative
+MakeTeamLose	server	match/team state mutation is server-authoritative
+NumDroppedItems	held	m_hDroppedItems is an opaque CUtlVector blob
+OnHorizontalMotionInterrupted	server	Lua motion callback; no client ABI
+OnVerticalMotionInterrupted	server	Lua motion callback; no client ABI
+PlayerHasCustomGameHostPrivileges	held	no host-privilege field or ABI
+PopDebugOverlayScope	held	no debug-overlay stack/clear ABI
+PushAndClearDebugOverlayScope	held	no debug-overlay stack/clear ABI
+PushDebugOverlayScope	held	no debug-overlay stack/clear ABI
+QueryColor	held-server	CInfoData is server-only; token-keyed query has no client ABI/mock table
+QueryFloat	held-server	CInfoData is server-only; token-keyed query has no client ABI/mock table
+QueryInt	held-server	CInfoData is server-only; token-keyed query has no client ABI/mock table
+QueryNumber	held-server	CInfoData is server-only; token-keyed query has no client ABI/mock table
+QueryString	held-server	CInfoData is server-only; token-keyed query has no client ABI/mock table
+QueryVector	held-server	CInfoData is server-only; token-keyed query has no client ABI/mock table
+RandomVector	mapped	fn/rand.hpp::Pcg32::NextFloat (fn/rand.hpp:56) + unit-circle math
+RedirectOutput	server	entity I/O connection mutation
+RegisterCommand	server	console command registration is a mutation with no ABI row
+RegisterConvar	server	convar registration is a mutation with no ABI row
+ReleaseParticleIndex	server	particle index lifecycle mutation; no release ABI
+RemoveAllInScope	held	no debug-overlay scope/clear ABI
+RemoveSelf	server	entity destruction is server-authoritative
+RollPercentage	mapped	fn/rand.hpp::Pcg32::NextFloat01 (fn/rand.hpp:51), percentage comparison
+SetAnimation	server	animation mutation by string; no client ABI
+SetHTTPRequestAbsoluteTimeoutMS	held-server	no mutable request-object ABI; Http::Request is one-shot
+SetHTTPRequestGetOrPostParameter	held-server	no mutable request-object ABI; Http::Request is one-shot
+SetHTTPRequestHeaderValue	held-server	no mutable request-object ABI; Http::Request has no header parameter
+SetHTTPRequestNetworkActivityTimeout	held-server	no mutable request-object ABI; Http::Request is one-shot
+SetHTTPRequestRawPostBody	held-server	no mutable request-object ABI; Http::Request is one-shot
+SetIntAttr	server	entity attribute mutation
+SetMaterialGroup	server	material-group mutation by string; no client ABI
+SetMessage	server	world-text mutation by string; no client ABI
+SetParticleAlwaysSimulate	server	particle state mutation; no ABI row
+SetParticleControl	server	particle mutation; dota/services.hpp::CParticle::SetControlPoint (services.hpp:663) exists
+SetParticleControlEnt	server	particle mutation; dota/services.hpp::CParticle::SetControlPointEnt (services.hpp:669) exists
+SetParticleControlFallback	server	particle control mutation; no ABI row
+SetParticleControlForward	server	particle control mutation; no ABI row
+SetParticleControlOrientation	server	particle control mutation; no ABI row
+SetParticleControlOrientationFLU	server	particle control mutation; no ABI row
+SetParticleFoWProperties	server	particle FoW mutation; no ABI row
+SetParticleShouldCheckFoW	server	particle FoW mutation; no ABI row
+SetStr	server	convar mutation; dota/engine_io.hpp::ConVar::SetString (engine_io.hpp:182) exists
+ShowWorldLayer	server	world-layer visibility mutation
+SolidCone	mapped	dota/services.hpp::Render::Triangle + Render::Polyline3D (services.hpp:612,553)
+State_Get	mapped	dota/query.hpp::GameRules::State (query.hpp:866)
+SweptBox	mapped	dota/vscript_global.hpp::DebugDrawBox (:450) at both poses + dota/services.hpp::Render::Line3D (:483)
+UpdateHorizontalMotion	server	Lua motion update mutates the unit
+UpdateVerticalMotion	server	Lua motion update mutates the unit
+VectorAngles	mapped	dota/vscript_global.hpp::VectorToAngles (vscript_global.hpp:376)
+VectorText3D	mapped	dota/vscript_global.hpp::DebugDrawText (vscript_global.hpp:496)
+VertArrow	mapped	dota/services.hpp::Render::Line3D + Render::Polyline3D (services.hpp:483,553)
+WorldToGridPosX	held	no world-to-grid transform ABI or cell-size field
+WorldToGridPosY	held	no world-to-grid transform ABI or cell-size field
+YawArrow	mapped	dota/services.hpp::Render::Line3D + Render::Arc2D (services.hpp:483,507)
+entindex	mapped	dota/entities.hpp::CEntity::GetIndex (entities.hpp:474)

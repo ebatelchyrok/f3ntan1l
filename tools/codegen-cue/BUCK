@@ -1,0 +1,13 @@
+# tools/codegen-cue/BUCK
+#
+# Declarative routing IR (CUE): schema + base data + overlays. Host/dev
+# tooling input only. Validated by `just cue-check` (cue vet + export
+# determinism + overlay mechanics); consumed by `just codegen-rs-parity`
+# (Rust render) and `tools/gen_entity_routing.py` (fail-closed census
+# verifier, still the producer of the committed header).
+
+filegroup(
+    name = "cue_ir",
+    srcs = glob(["*.cue", "README.md", "overlays/*.cue", "overlays/*.md", "testdata/*.cue", "cue.mod/*"]),
+    visibility = ["PUBLIC"],
+)

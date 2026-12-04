@@ -113,3 +113,32 @@ strict mode (`--require-vpk`) or CI assertion.
 5. P1-4, P1-6, P1-5 — actuation depth.
 6. P0-2, P0-3 — live-research heavy; run in parallel with 1-5.
 7. P1-7, P1-8, P2 — codegen + docs; fold into `just verify`.
+
+## McDota reference (references/McDota-master) — what was adopted
+
+McDota is a Linux internal (13 VMT hooks + 2 inline hard-hooks via subhook,
+pattern-scanned addresses, protobuf packet inspection). No script engine of
+its own (Lua mentioned, unused). Adopted mapping:
+
+- **Inline/mid hooks → safetyhook**, not subhook. Surveyed subhook
+  (Zeex/subhook, C89, ~2 files, DISCONTINUED upstream): it brings nothing
+  safetyhook lacks, and subhook's remove/call/reinstall trampoline idiom is
+  racy. Deliberately NOT vendored; `//third_party/safetyhook` covers it.
+- **VMT/IAT hooks → PolyHook**, proven by `//tests:polyhook_smoke_test`
+  (VTableSwap) and `//tests:polyhook_iat_smoke` (own-IAT slot swap). The old
+  PolyHook detour smoke test was retired so detours stay unused.
+- **HardHooks pattern replicated 1:1** in `tests/hard_hooks.hpp` +
+  `//tests:hardhooks_smoke_test`: libhat pattern → exactly-once address →
+  safetyhook install/toggle/RAII, with a real trampoline call instead of
+  McDota's Remove/Call/Install race. Graduates to `host/src/` when the
+  first production consumer lands (GC protobuf interception is the
+  candidate: McDota's `Hard_BAsyncSendProto`/`DispatchPacket` equivalent).
+- **libhat** (`//third_party/libhat`) already replaced the worker's
+  hand-rolled byte loop (`fenv-schema/worker/src/pattern_scan.cpp`).
+- **kananlib** (`//third_party/kananlib` + bddisasm + spdlog): string
+  anchors, RTTI walk, emulation for future hook-target probes; proven by
+  the worker self-test (RTTI exact-match + string-anchor resolve).
+- McDota practices NOT adopted (out of scope on purpose): hardcoded VMT
+  indices (violates Zero-Hardcode; our `verify` gates do the staleness job
+  at build time instead of their runtime Integrity check), paint/panorama
+  render hooks, particle hooks (textures/particles excluded), sound hooks.

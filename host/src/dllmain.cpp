@@ -347,6 +347,11 @@ FentanylMockSetPlayerIdentity(const dota::PlayerInfoAbi *info) {
 }
 
 FENTANYL_HOST_API void
+FentanylMockSetPlayerResourceStats(const dota::PlayerResourceStatsAbi *info) {
+  host::MockSetPlayerResourceStats(info);
+}
+
+FENTANYL_HOST_API void
 FentanylMockSetTeamStats(const dota::TeamStatsAbi *info) {
   host::MockSetTeamStats(info);
 }

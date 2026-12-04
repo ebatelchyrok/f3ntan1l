@@ -1,5 +1,6 @@
 #include <dota/coff_caps.hpp>
 #include <dota/dota.hpp>
+#include <dota/generated/game_event_fire.gen.hpp>
 
 #include <Windows.h>
 #include <array>
@@ -66,6 +67,8 @@ struct HostBindings {
   void (*MockAddAttack)(const AttackEventAbi *info) = nullptr;
   void (*MockSetPlayerEconomy)(const PlayerEconomyAbi *info) = nullptr;
   void (*MockSetPlayerIdentity)(const PlayerInfoAbi *info) = nullptr;
+  void (*MockSetPlayerResourceStats)(const PlayerResourceStatsAbi *info) =
+      nullptr;
   void (*MockSetTeamStats)(const TeamStatsAbi *info) = nullptr;
   void (*MockSetInput)(Vec2 screen_pos, Vec3 world_pos,
                        uint64_t under_cursor_raw, uint32_t down_vk) = nullptr;
@@ -245,6 +248,8 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
                   h.MockSetPlayerEconomy) &&
          BindProc(h.module, "FentanylMockSetPlayerIdentity",
                   h.MockSetPlayerIdentity) &&
+         BindProc(h.module, "FentanylMockSetPlayerResourceStats",
+                  h.MockSetPlayerResourceStats) &&
          BindProc(h.module, "FentanylMockSetTeamStats", h.MockSetTeamStats) &&
          BindProc(h.module, "FentanylMockSetInput", h.MockSetInput) &&
          BindProc(h.module, "FentanylMockSetConVarFloat",
@@ -849,6 +854,89 @@ bool RunSuite1(const dota::detail::CoreApiTable *api) {
        << " F=" << 1.25f;
     CHECK(sb.View() == "K=-42 U=7 F=1.25");
 
+    // AppendFloatFmt: rounded, deterministic, no CRT
+    {
+      fn::StrBuf<64> f;
+      f.AppendFloatFmt(1.25f, 2);
+      CHECK(f.View() == "1.25");
+      f.Clear();
+      f.AppendFloatFmt(2.5f, 0);
+      CHECK(f.View() == "3");
+      f.Clear();
+      f.AppendFloatFmt(9.999f, 2);
+      CHECK(f.View() == "10.00");
+      f.Clear();
+      f.AppendFloatFmt(-0.5f, 1);
+      CHECK(f.View() == "-0.5");
+    }
+
+    // JsonWriter over StrBuf
+    {
+      fn::StrBuf<256> jb;
+      fn::JsonWriter<fn::StrBuf<256>> jw(jb);
+      jw.beginObject();
+      jw.key("name");
+      jw.value(std::string_view("lina \"inverse\""));
+      jw.key("hp");
+      jw.value(int32_t{1250});
+      jw.key("pct");
+      jw.value(0.625f, 2);
+      jw.key("alive");
+      jw.value(true);
+      jw.key("tags");
+      jw.beginArray();
+      jw.value(int32_t{1});
+      jw.value(int32_t{2});
+      jw.endArray();
+      jw.key("drop");
+      jw.null();
+      jw.endObject();
+      // SplitTo + Join (no heap, truncation-counted)
+      {
+        std::string_view parts[4]{};
+        size_t n =
+            fn::SplitTo("a,b,,c", ',', std::span<std::string_view>(parts, 4));
+        CHECK(n == 3u);
+        char joined[16]{};
+        size_t w = fn::Join(std::span<const std::string_view>(parts, 3), ';',
+                            std::span<char>(joined, 16));
+        CHECK(w == 5u);
+        CHECK(std::string_view(joined, w) == "a;b;c");
+      }
+
+      // FlatMap EraseIf: cooldown sweep
+      {
+        fn::FlatMap<uint32_t, float> cd;
+        cd.InsertOrAssign(7u, 1.5f);
+        cd.InsertOrAssign(9u, 0.0f);
+        cd.InsertOrAssign(11u, -2.0f);
+        const float now = 1.0f;
+        uint32_t gone =
+            cd.EraseIf([now](const uint32_t &, float &die_at) noexcept {
+              return die_at <= now;
+            });
+        CHECK(gone == 2u && cd.Size() == 1u && cd.Contains(7u));
+      }
+
+      // Hex round-trip
+      {
+        const uint8_t raw[3] = {0xDE, 0xAD, 0xBE};
+        char hex[8]{};
+        size_t hn = fn::HexEncode(std::span<const uint8_t>(raw, 3),
+                                  std::span<char>(hex, 8));
+        CHECK(hn == 6u);
+        uint8_t back[3]{};
+        size_t bn = fn::HexDecode(std::string_view(hex, 6),
+                                  std::span<uint8_t>(back, 3));
+        CHECK(bn == 3u && back[0] == 0xDE && back[1] == 0xAD &&
+              back[2] == 0xBE);
+      }
+
+      CHECK(jb.View() == "{\"name\":\"lina "
+                         "\\\"inverse\\\"\",\"hp\":1250,\"pct\":0.63,\"alive\":"
+                         "true,\"tags\":[1,2],\"drop\":null}");
+    }
+
     // EnumFlags
     fn::EnumFlags<SampleMask> flags(SampleMask::Read);
     flags |= SampleMask::Write;
@@ -914,6 +1002,94 @@ bool RunSuite2(const HostBindings &host,
   CHECK(World::TreesInRadius(me.GetAbsOrigin(), 20000_u).Size() >= 1u);
   CHECK(!Input::IsCaptured());
   CHECK(!World::IsPointVisible({0.0f, 0.0f, 128.0f}, Enum::TeamNum::Neutral));
+
+  // Client-VM Global math: exact axis-aligned values and boundary cases.
+  {
+    const Quaternion identity =
+        vscript::AxisAngleToQuaternion(Vec3{0.0f, 0.0f, 0.0f}, 90_deg);
+    CHECK(identity == Quaternion{});
+    const Quaternion zero_angle =
+        vscript::AxisAngleToQuaternion(Vec3{0.0f, 0.0f, 1.0f}, 0_deg);
+    CHECK(zero_angle == Quaternion{});
+    const Quaternion yaw90 =
+        vscript::AxisAngleToQuaternion(Vec3{0.0f, 0.0f, 1.0f}, 90_deg);
+    CHECK_NEAR(yaw90.x, 0.0f, 1e-6f);
+    CHECK_NEAR(yaw90.y, 0.0f, 1e-6f);
+    CHECK_NEAR(yaw90.z, 0.70710677f, 1e-6f);
+    CHECK_NEAR(yaw90.w, 0.70710677f, 1e-6f);
+    CHECK(vscript::RotateQuaternionByAxisAngle(
+              Quaternion{}, Vec3{0.0f, 0.0f, 1.0f}, 90_deg) == yaw90);
+
+    const Vec3 rotated = vscript::RotatePosition(
+        Vec3{1.0f, 0.0f, 0.0f}, QAngle{0.0f, 90.0f, 0.0f}, Vec3{});
+    CHECK_NEAR(rotated.x, 0.0f, 1e-6f);
+    CHECK_NEAR(rotated.y, 1.0f, 1e-6f);
+    CHECK_NEAR(rotated.z, 0.0f, 1e-6f);
+    const QAngle oriented =
+        vscript::RotateOrientation(QAngle{}, QAngle{0.0f, 90.0f, 0.0f});
+    CHECK_NEAR(oriented.pitch, 0.0f, 1e-6f);
+    CHECK_NEAR(oriented.yaw, 90.0f, 1e-6f);
+    CHECK_NEAR(oriented.roll, 0.0f, 1e-6f);
+
+    const QAngle delta = vscript::RotationDelta(QAngle{0.0f, 350.0f, 0.0f},
+                                                QAngle{0.0f, 10.0f, 0.0f});
+    CHECK_NEAR(delta.pitch, 0.0f, 1e-5f);
+    CHECK_NEAR(delta.yaw, 20.0f, 1e-4f);
+    CHECK_NEAR(delta.roll, 0.0f, 1e-5f);
+    const Vec3 angular = vscript::RotationDeltaAsAngularVelocity(
+        QAngle{0.0f, 350.0f, 0.0f}, QAngle{0.0f, 10.0f, 0.0f});
+    CHECK_NEAR(angular.x, 0.0f, 1e-5f);
+    CHECK_NEAR(angular.y, 0.0f, 1e-5f);
+    CHECK_NEAR(angular.z, 20.0f, 1e-4f);
+
+    const QAngle zero_angles = vscript::VectorToAngles(Vec3{});
+    CHECK(zero_angles.pitch == 90.0f && zero_angles.yaw == 0.0f &&
+          zero_angles.roll == 0.0f);
+    const QAngle up_angles = vscript::VectorToAngles(Vec3{0.0f, 0.0f, 1.0f});
+    CHECK(up_angles.pitch == 270.0f && up_angles.yaw == 0.0f &&
+          up_angles.roll == 0.0f);
+    const QAngle west_angles = vscript::VectorToAngles(Vec3{-1.0f, 0.0f, 0.0f});
+    CHECK(west_angles.pitch == 0.0f && west_angles.yaw == 180.0f &&
+          west_angles.roll == 0.0f);
+    const QAngle south_angles =
+        vscript::VectorToAngles(Vec3{0.0f, -1.0f, 0.0f});
+    CHECK(south_angles.pitch == 0.0f && south_angles.yaw == 270.0f &&
+          south_angles.roll == 0.0f);
+
+    CHECK(vscript::SplineVectors(Vec3{}, Vec3{10.0f, 20.0f, 30.0f}, 0.5f) ==
+          Vec3(5.0f, 10.0f, 15.0f));
+    CHECK(vscript::SplineVectors(Vec3{}, Vec3{10.0f, 20.0f, 30.0f}, -1.0f) ==
+          Vec3{});
+    CHECK(vscript::SplineVectors(Vec3{}, Vec3{10.0f, 20.0f, 30.0f}, 2.0f) ==
+          Vec3(10.0f, 20.0f, 30.0f));
+    const Quaternion halfway =
+        vscript::SplineQuaternions(Quaternion{}, yaw90, 0.5f);
+    CHECK_NEAR(halfway.z, 0.38268343f, 1e-6f);
+    CHECK_NEAR(halfway.w, 0.92387953f, 1e-6f);
+    CHECK(vscript::SplineQuaternions(Quaternion{}, Quaternion{0, 0, 0, -1},
+                                     0.5f) == Quaternion{});
+    CHECK_NEAR(vscript::ExponentialDecay(100.0f, 10.0f, 5.0f), 10.0f, 1e-4f);
+    CHECK_NEAR(vscript::ExponentialDecay(100.0f, 10.0f, 0.0f), 1.0f, 1e-6f);
+    CHECK_NEAR(vscript::ExponentialDecay(100.0f, 10.0f, 10.0f), 100.0f, 1e-4f);
+  }
+
+  // Client-VM context and debug output are deterministic smoke checks.
+  {
+    CHECK(vscript::IsClient());
+    CHECK(!vscript::IsServer());
+    CHECK(!vscript::IsDedicatedServer());
+    vscript::PrintLinkedConsoleMessage("global smoke", "echo smoke");
+    CHECK(api->Log_Write != nullptr);
+    vscript::DebugDrawBox(Vec3{}, Vec3{-1.0f, -1.0f, -1.0f},
+                          Vec3{1.0f, 1.0f, 1.0f}, 255, 0, 0, 255, 0.05_s);
+    vscript::DebugDrawBoxDirection(
+        Vec3{}, Vec3{-1.0f, -1.0f, -1.0f}, Vec3{1.0f, 1.0f, 1.0f},
+        Vec3{0.0f, 1.0f, 0.0f}, Vec3{0.0f, 1.0f, 0.0f}, 1.0f, 0.05_s);
+    vscript::DebugDrawText(me.GetAbsOrigin(), "global smoke", true, 0.05_s);
+    CHECK(api->Render_Line3D != nullptr);
+    CHECK(api->Render_Text != nullptr);
+  }
+
   int32_t stored = 0;
   CHECK(Config::Write(0xA11CE001u, 42));
   CHECK(Config::Read(0xA11CE001u, stored) && stored == 42);
@@ -987,6 +1163,18 @@ bool RunSuite2(const HostBindings &host,
     CHECK(ready.Id() == laguna.Id());
     CHECK(db::IsNuke(abilities::LinaLagunaBlade::kId));
     CHECK(dota::kit::EnemiesAround(*lina, 2000_u) >= 1);
+    CHECK(dx::EnemiesIf(*lina, 2000_u, [](const CHero &h) noexcept {
+            (void)h;
+            return true;
+          }).Size() >= 1u);
+    CHECK(dx::EnemiesIf(*lina, 2000_u, [](const CHero &h) noexcept {
+            (void)h;
+            return false;
+          }).Size() == 0u);
+    CHECK(dx::AlliesIf(*lina, 2000_u, [](const CHero &h) noexcept {
+            (void)h;
+            return true;
+          }).Size() >= 1u);
     CHECK(db::NeutralTier(ItemId::Blink) == 0);
     Vector stand =
         dota::kit::StandPoint(*lina, picked, dota::kit::MoveStyle::Away, 0.5f);
@@ -997,6 +1185,92 @@ bool RunSuite2(const HostBindings &host,
   CHECK(!laguna.WillKill(*lina, enemy_hero) || enemy_hero.GetHealth() <= 500);
   laguna.CastOn(enemy_hero);
 
+  // P4 ability/item getters: exact schema-field facade round-trips.
+  {
+    const CAbility ability(Handle{s.lsa});
+    const CItem item(Handle{s.blink});
+    SetSchema(host, s.lsa, "m_iAbilityTargetFlags", int32_t{3});
+    SetSchema(host, s.lsa, "m_iAbilityTargetType", int32_t{4});
+    SetSchema(host, s.lsa, "m_iAbilityType", int32_t{5});
+    SetSchema(host, s.lsa, "m_flBackswingTime", 0.75f);
+    SetSchema(host, s.lsa, "m_flChannelStartTime", 12.5f);
+    SetSchema(host, s.lsa, "m_hCursorTarget", ToCHandle(s.enemy_hero));
+    SetSchema(host, s.lsa, "m_bCursorTargetingNothing", true);
+    SetSchema(host, s.lsa, "m_iRequiredLevel", int32_t{6});
+    SetSchema(host, s.lsa, "m_iMaxLevel", int32_t{4});
+    SetSchema(host, s.lsa, "m_flModifierValue", 1.25f);
+    SetSchema(host, s.lsa, "m_flModifierValueBonus", 2.5f);
+    SetSchema(host, s.lsa, "m_nStolenActivity", int32_t{7});
+    SetSchema(host, s.lsa, "m_bUpgradeRecommended", true);
+    SetSchema(host, s.lsa, "m_bActivated", true);
+    SetSchema(host, s.lsa, "m_bIsSharedWithTeammates", true);
+    SetSchema(host, s.lsa, "m_bStealable", true);
+    SetSchema(host, s.lsa, "m_bStolen", true);
+    SetSchema(host, s.lsa, "m_bProcsMagicStick", true);
+    SetSchema(host, s.lsa, "m_bRefCountsModifiers", true);
+    SetSchema(host, s.lsa, "m_bShouldUseResources", true);
+
+    SetSchema(host, s.blink, "m_bCanBeUsedOutOfInventory", true);
+    SetSchema(host, s.blink, "m_iInitialCharges", int32_t{3});
+    SetSchema(host, s.blink, "m_flPurchaseTime", 10.5f);
+    SetSchema(host, s.blink, "m_iSharability", int32_t{2});
+    SetSchema(host, s.blink, "m_bAlertable", true);
+    SetSchema(host, s.blink, "m_bCastOnPickup", true);
+    SetSchema(host, s.blink, "m_bCombinable", true);
+    SetSchema(host, s.blink, "m_bDroppable", true);
+    SetSchema(host, s.blink, "m_bKillable", true);
+    SetSchema(host, s.blink, "m_bPermanent", true);
+    SetSchema(host, s.blink, "m_bPurchasable", true);
+    SetSchema(host, s.blink, "m_bStackable", true);
+    SetSchema(host, s.blink, "m_bRequiresCharges", true);
+    SetSchema(host, s.blink, "m_bStackWithOtherOwners", true);
+
+    CHECK(vscript::CanBeUsedOutOfInventory(item));
+    CHECK(vscript::GetAbilityTargetFlags(ability) == 3);
+    CHECK(vscript::GetAbilityTargetType(ability) == 4);
+    CHECK(vscript::GetAbilityType(ability) == 5);
+    CHECK(vscript::GetBackswingTime(ability) == 0.75_s);
+    CHECK(vscript::GetChannelStartTime(ability) == 12.5_s);
+    CHECK(vscript::GetCursorTarget(ability).Id() == Handle{s.enemy_hero});
+    CHECK(vscript::GetCursorTargetingNothing(ability));
+    CHECK(vscript::GetHeroLevelRequiredToUpgrade(ability) == 6);
+    CHECK(vscript::GetInitialCharges(item) == 3);
+    CHECK(vscript::GetMaxLevel(ability) == 4);
+    CHECK_NEAR(vscript::GetModifierValue(ability), 1.25f, 1e-6f);
+    CHECK_NEAR(vscript::GetModifierValueBonus(ability), 2.5f, 1e-6f);
+    CHECK(vscript::GetPurchaseTime(item) == 10.5_s);
+    CHECK(vscript::GetShareability(item) == 2);
+    CHECK(vscript::GetStolenActivityModifier(ability) == 7);
+    CHECK(vscript::GetUpgradeRecommended(ability));
+    CHECK(vscript::IsActivated(ability));
+    CHECK(vscript::IsAlertableItem(item));
+    CHECK(vscript::IsCastOnPickup(item));
+    CHECK(vscript::IsCombinable(item));
+    CHECK(vscript::IsDroppable(item));
+    CHECK(vscript::IsKillable(item));
+    CHECK(vscript::IsPermanent(item));
+    CHECK(vscript::IsPurchasable(item));
+    CHECK(vscript::IsSharedWithTeammates(ability));
+    CHECK(vscript::IsStackable(item));
+    CHECK(vscript::IsStealable(ability));
+    CHECK(vscript::IsStolen(ability));
+    CHECK(vscript::ProcsMagicStick(ability));
+    CHECK(vscript::RefCountsModifiers(ability));
+    CHECK(vscript::RequiresCharges(item));
+    CHECK(vscript::ShouldUseResources(ability));
+    CHECK(vscript::StacksWithOtherOwners(item));
+
+    const CAbility none_ability{};
+    const CItem none_item{};
+    CHECK(!vscript::CanBeUsedOutOfInventory(none_item));
+    CHECK(vscript::GetAbilityTargetFlags(none_ability) == 0);
+    CHECK(vscript::GetAbilityType(none_ability) == 0);
+    CHECK(vscript::GetBackswingTime(none_ability) == 0_s);
+    CHECK(vscript::GetInitialCharges(none_item) == 0);
+    CHECK(!vscript::IsActivated(none_ability));
+    CHECK(!vscript::IsStackable(none_item));
+  }
+
   // Buffs (CModifier / buffs::BottleRegen)
   CHECK(me.HasBuff<buffs::BottleRegen>());
   auto breg = me.GetBuff<buffs::BottleRegen>();
@@ -1004,12 +1278,144 @@ bool RunSuite2(const HostBindings &host,
   CHECK_NEAR(breg->FullDuration().seconds, 2.7f, 1e-3f);
   CHECK_NEAR(breg->Remaining().seconds, 2.7f, 1e-3f);
 
+  // P4 buff/modifier getters: schema-backed fields on the real mock buff.
+  {
+    const CModifier modifier(Handle{s.buff});
+    SetSchema(host, s.buff, "m_flCreationTime", 120.0f);
+    SetSchema(host, s.buff, "m_flLastAppliedTime", 121.5f);
+    SetSchema(host, s.buff, "m_iSerialNumber", int32_t{42});
+    SetSchema(host, s.buff, "m_iAttributes", int32_t{3});
+    SetSchema(host, s.buff, "m_flAuraRadius", 250.0f);
+    SetSchema(host, s.buff, "m_iAuraSearchFlags", int32_t{5});
+    SetSchema(host, s.buff, "m_iAuraSearchTeam", int16_t{2});
+    SetSchema(host, s.buff, "m_iAuraSearchType", int16_t{4});
+    CHECK(vscript::GetElapsedTime(modifier) == 5_s);
+    CHECK(vscript::GetLastAppliedTime(modifier) == 121.5_s);
+    CHECK(vscript::GetSerialNumber(modifier) == 42);
+    CHECK(vscript::GetAttributes(modifier) == 3);
+    CHECK(vscript::GetAuraRadius(modifier) == 250_u);
+    CHECK(vscript::GetAuraSearchFlags(modifier) == 5);
+    CHECK(vscript::GetAuraSearchTeam(modifier) == 2);
+    CHECK(vscript::GetAuraSearchType(modifier) == 4);
+    CHECK(vscript::GetClass(modifier) == "CDOTA_Buff");
+
+    const CModifier none{};
+    CHECK(vscript::GetElapsedTime(none) == 0_s);
+    CHECK(vscript::GetLastAppliedTime(none) == 0_s);
+    CHECK(vscript::GetSerialNumber(none) == 0);
+    CHECK(vscript::GetAttributes(none) == 0);
+    CHECK(vscript::GetAuraRadius(none) == 0_u);
+    CHECK(vscript::GetAuraSearchFlags(none) == 0);
+    CHECK(vscript::GetAuraSearchTeam(none) == 0);
+    CHECK(vscript::GetAuraSearchType(none) == 0);
+    CHECK(vscript::GetClass(none).empty());
+  }
+
   // Player Economy, Shop, Courier, TeamActions
   CPlayer lp = Players::Local();
   CHECK(lp.IsValid() && lp.TotalGold() == 2700_gold);
   CHECK(lp.BuybackSurplus() == 2300_gold);
   CHECK(lp.CanBuyback());
   lp.Buyback();
+
+  // P2 CDOTA_PlayerResource stat reads: deterministic mock payload round-trip.
+  {
+    PlayerResourceStatsAbi stats{};
+    stats.player_id = 0;
+    stats.valid_mask = Mask(PlayerResourceStatValid::Identity) |
+                       Mask(PlayerResourceStatValid::Draft) |
+                       Mask(PlayerResourceStatValid::Scoreboard) |
+                       Mask(PlayerResourceStatValid::Utility) |
+                       Mask(PlayerResourceStatValid::Spending) |
+                       Mask(PlayerResourceStatValid::KillMatrix);
+    stats.name = "MockPlayer";
+    stats.fully_joined = true;
+    stats.fake_client = true;
+    stats.broadcaster = true;
+    stats.broadcaster_channel = 7;
+    stats.broadcaster_channel_slot = 3;
+    stats.connection_state = 2;
+    stats.can_repick = true;
+    stats.has_randomed = true;
+    stats.selected_hero_id = static_cast<int32_t>(Hash("npc_dota_hero_lina"));
+    stats.team_slot = 0;
+    stats.custom_buyback_cost = 777;
+    stats.last_hit_streak = 11;
+    stats.last_hit_multikill = 2;
+    stats.nearby_creep_deaths = 13;
+    stats.claimed_denies = 5;
+    stats.claimed_misses = 6;
+    stats.misses = 8;
+    stats.healing = 1234.5f;
+    stats.stuns = 12.5f;
+    stats.tower_kills = 4;
+    stats.roshan_kills = 2;
+    stats.rune_pickups = 9;
+    stats.gold_spent_on_support = 101;
+    stats.gold_spent_on_consumables = 202;
+    stats.gold_spent_on_items = 303;
+    stats.gold_spent_on_buybacks = 404;
+    stats.gold_lost_to_death = 505;
+    stats.custom_buyback_cooldown = 7.25f;
+    stats.kills_per_opposing_team_member[1] = 4;
+    host.MockSetPlayerResourceStats(&stats);
+
+    CHECK(lp.PlayerName() == "MockPlayer");
+    CHECK(lp.FullyJoined());
+    CHECK(lp.IsFakeClient());
+    CHECK(lp.IsBroadcaster());
+    CHECK(lp.BroadcasterChannel() == 7u);
+    CHECK(lp.BroadcasterChannelSlot() == 3u);
+    CHECK(lp.ConnectionState() == 2);
+    CHECK(lp.CanRepick());
+    CHECK(lp.HasRandomed());
+    CHECK(lp.CustomBuybackCost() == 777_gold);
+    CHECK(lp.SelectedHeroID() == stats.selected_hero_id);
+    CHECK(lp.TeamSlot() == 0);
+    CHECK(lp.LastHitStreak() == 11);
+    CHECK(lp.LastHitMultikill() == 2);
+    CHECK(lp.NearbyCreepDeaths() == 13);
+    CHECK(lp.ClaimedDenies() == 5);
+    CHECK(lp.ClaimedMisses() == 6);
+    CHECK(lp.Misses() == 8);
+    CHECK_NEAR(lp.Healing(), 1234.5f, 1e-3f);
+    CHECK(lp.Stuns() == 12.5_s);
+    CHECK(lp.TowerKills() == 4);
+    CHECK(lp.RoshanKills() == 2);
+    CHECK(lp.RunePickups() == 9);
+    CHECK(lp.GoldSpentOnSupport() == 101_gold);
+    CHECK(lp.GoldSpentOnConsumables() == 202_gold);
+    CHECK(lp.GoldSpentOnItems() == 303_gold);
+    CHECK(lp.GoldSpentOnBuybacks() == 404_gold);
+    CHECK(lp.GoldLostToDeath() == 505_gold);
+    CHECK(lp.TotalGoldSpent() == 1010_gold);
+    CHECK(lp.CustomBuybackCooldown() == 7.25_s);
+    CHECK(lp.KillsDoneToHero(1) == 4);
+    CHECK(lp.KillsDoneToHero(-1) == 0);
+    CHECK(lp.KillsDoneToHero(24) == 0);
+
+    CPlayerResource pr = CPlayerResource::Get();
+    CHECK(pr.GetPlayerCount() == 1);
+    CHECK(pr.NumPlayers() == 1);
+    CHECK(pr.GetTeamPlayerCount() == 1);
+    CHECK(pr.NumTeamPlayers() == 1);
+    CHECK(pr.HaveAllPlayersJoined());
+    CHECK(pr.GetPlayerCountForTeam(Enum::TeamNum::Radiant) == 1);
+    CHECK(pr.GetPlayerCountForTeam(Enum::TeamNum::Dire) == 0);
+    CHECK(pr.IsValidTeamPlayerID(0));
+    CHECK(!pr.IsValidTeamPlayerID(-1));
+    CHECK(pr.GetNthPlayerIDOnTeam(Enum::TeamNum::Radiant, 0) == 0);
+    CHECK(pr.GetNthPlayerIDOnTeam(Enum::TeamNum::Radiant, 1) == -1);
+    CHECK(pr.IsHeroSelected("npc_dota_hero_lina"));
+    CHECK(!pr.IsHeroSelected("npc_dota_hero_never"));
+    CHECK(pr.WhoSelectedHero("npc_dota_hero_lina") == 0);
+    CHECK(pr.WhoSelectedHero("npc_dota_hero_never") == -1);
+    CHECK(pr.GetNumCouriersForTeam(Enum::TeamNum::Radiant) >= 1);
+    CHECK(pr.GetNumCouriersForTeam(Enum::TeamNum::Dire) == 0);
+    CHECK(pr.GetNthCourierForTeam(Enum::TeamNum::Radiant, 0).Id() ==
+          Handle{s.courier});
+    CHECK(!pr.GetNthCourierForTeam(Enum::TeamNum::Radiant, 1));
+  }
 
   CHECK(Shop::ItemCost(ItemId::Bottle) == 675_gold);
   CHECK(Shop::CanPurchase(ItemId::Bottle, me));
@@ -1042,6 +1448,272 @@ bool RunSuite2(const HostBindings &host,
   CHECK(World::Tormentors().Size() == 1u);
   CHECK(World::Watchers().Size() == 1u);
   CHECK(World::TwinGates().Size() == 1u);
+
+  // P3 CDOTA_BaseNPC getters: existing schema/ABI rows, exact mock values.
+  {
+    SetSchema(host, s.hero, "m_flBoundingRadius", 64.0f);
+    SetSchema(host, s.hero, "m_bCanSellItems", true);
+    SetSchema(host, s.hero, "m_flAdditionalBattleMusicWeight", 1.25f);
+    SetSchema(host, s.hero, "m_hAggroTarget", ToCHandle(s.enemy_hero));
+    SetSchema(host, s.hero, "m_hCursorTarget", ToCHandle(s.enemy_creep));
+    SetSchema(host, s.hero, "m_hForceAttackTarget", ToCHandle(s.enemy_tower));
+    SetSchema(host, s.hero, "m_hActiveAbility", ToCHandle(s.lsa));
+    SetSchema(host, s.hero, "m_iAttackRangeBuffer", int32_t{25});
+    SetSchema(host, s.hero, "m_flBaseAttackRange", 600.0f);
+    SetSchema(host, s.hero, "m_iDayTimeVisionRange", int32_t{1800});
+    SetSchema(host, s.hero, "m_iNightTimeVisionRange", int32_t{800});
+    SetSchema(host, s.hero, "m_flHealthRegen", 2.5f);
+    SetSchema(host, s.hero, "m_flMagicalResistanceValue", 0.25f);
+    SetSchema(host, s.hero, "m_flBaseMaxHealth", 1000.0f);
+    SetSchema(host, s.hero, "m_flManaRegenGain", 3.0f);
+    SetSchema(host, s.hero, "m_flCollisionPadding", 4.0f);
+    SetSchema(host, s.hero, "m_flCreationTime", 12.5f);
+    SetSchema(host, s.hero, "m_flLastAttackTime", 124.5f);
+    SetSchema(host, s.hero, "m_flLastDamageTime", 120.25f);
+    SetSchema(host, s.hero, "m_flLastIdleChangeTime", 121.75f);
+    SetSchema(host, s.hero, "m_hGoalEntity", ToCHandle(s.enemy_tower));
+    SetSchema(host, s.hero, "m_vInitialGoalPosition",
+              WorldPos{600.0f, 0.0f, 256.0f});
+    SetSchema(host, s.hero, "m_nSoleControllingPlayer", int32_t{0});
+    SetSchema(host, s.hero, "m_nPlayerOwnerID", int32_t{0});
+    SetSchema(host, s.hero, "m_bMustReachEachGoalEntity", true);
+    SetSchema(host, s.hero, "m_bNeverMoveToClearSpace", true);
+    SetSchema(host, s.hero, "m_bHasInventory", true);
+    SetSchema(
+        host, s.hero, "m_eMovementCapability",
+        static_cast<int32_t>(Enum::UnitMoveCapability::DOTA_UNIT_CAP_MOVE_FLY) |
+            static_cast<int32_t>(
+                Enum::UnitMoveCapability::DOTA_UNIT_CAP_MOVE_GROUND));
+    SetSchema(host, s.hero, "m_bIsPhantom", true);
+    SetSchema(host, s.hero, "m_bIsRealHero", true);
+    SetSchema(host, s.hero, "m_bCanRespawn", true);
+    SetSchema(host, s.hero, "m_bPrevProvidesVision", true);
+
+    CHECK(me.BoundingRadius2D() == 64_u);
+    CHECK(me.CanSellItems());
+    CHECK_NEAR(me.GetAdditionalBattleMusicWeight(), 1.25f, 1e-6f);
+    CHECK(me.GetAggroTarget() == Handle{s.enemy_hero});
+    CHECK(me.GetCursorCastTarget() == Handle{s.enemy_creep});
+    CHECK(me.GetForceAttackTarget() == Handle{s.enemy_tower});
+    CHECK(me.GetCurrentActiveAbility().Id() == Handle{s.lsa});
+    CHECK(me.GetAttackRangeBuffer() == 25_u);
+    CHECK(me.GetBaseAttackRange() == 600_u);
+    CHECK_NEAR(me.GetAttacksPerSecond(), 1.0f / me.SecondsPerAttack().seconds,
+               1e-6f);
+    CHECK_NEAR(me.GetDisplayAttackSpeed(),
+               static_cast<float>(me.BaseAttackSpeed()) * me.AttackSpeed(),
+               1e-6f);
+    CHECK_NEAR(me.GetIncreasedAttackSpeed(), (me.AttackSpeed() - 1.0f) * 100.0f,
+               1e-6f);
+    CHECK(me.GetBaseDayTimeVisionRange() == 1800_u);
+    CHECK(me.GetBaseNightTimeVisionRange() == 800_u);
+    CHECK_NEAR(me.GetBaseHealthRegen(), 2.5f, 1e-6f);
+    CHECK_NEAR(me.GetBaseMagicalResistanceValue(), 0.25f, 1e-6f);
+    CHECK(me.GetBaseMaxHealth() == 1000_hp);
+    CHECK_NEAR(me.GetBonusManaRegen(), 3.0f, 1e-6f);
+    CHECK(me.GetCollisionPadding() == 4_u);
+    CHECK(me.GetPaddedCollisionRadius() == me.HullRadius() + 4_u);
+    CHECK(me.GetCreationTime() == 12.5_s);
+    CHECK(me.GetLastAttackTime() == 124.5_s);
+    CHECK(me.GetLastDamageTime() == 120.25_s);
+    CHECK(me.GetLastIdleChangeTime() == 121.75_s);
+    CHECK_NEAR(me.TimeUntilNextAttack().seconds, 1.2f, 1e-5f);
+    CHECK(!me.AttackReady());
+    SetSchema(host, s.hero, "m_flLastAttackTime", 120.0f);
+    CHECK(me.TimeUntilNextAttack() == 0_s);
+    CHECK(me.AttackReady());
+    CHECK(me.GetOpposingTeamNumber() ==
+          static_cast<int32_t>(Enum::TeamNum::Dire));
+    CHECK(me.IsOpposingTeam(Enum::TeamNum::Dire));
+    CHECK(!me.IsOpposingTeam(Enum::TeamNum::Radiant));
+    CHECK(me.GetInitialGoalEntity() == Handle{s.enemy_tower});
+    CHECK(me.GetInitialGoalPosition() == Vec3(600.0f, 0.0f, 256.0f));
+    CHECK(me.GetMainControllingPlayer() == 0);
+    CHECK(me.GetPlayerOwnerID() == 0);
+    CHECK(me.GetMustReachEachGoalEntity());
+    CHECK(me.GetNeverMoveToClearSpace());
+    CHECK(me.HasInventory());
+    CHECK(me.HasAttackCapability());
+    CHECK(me.HasFlyMovementCapability());
+    CHECK(me.HasGroundMovementCapability());
+    CHECK(me.HasMovementCapability());
+    CHECK(me.IsPhantom());
+    CHECK(me.IsRealHero());
+    CHECK(me.UnitCanRespawn());
+    CHECK(me.ProvidesVision());
+    CHECK(!me.IsCreature());
+
+    const CNPC none{};
+    CHECK(none.BoundingRadius2D() == 0_u);
+    CHECK(!none.CanSellItems());
+    CHECK(none.GetBaseAttackRange() == 0_u);
+    CHECK(none.GetBaseMaxHealth() == 0_hp);
+    CHECK(none.GetCreationTime() == 0_s);
+    CHECK(!none.HasInventory());
+    CHECK(!none.HasMovementCapability());
+    CHECK(!none.IsBlind());
+    CHECK(!none.IsPhantom());
+    CHECK(!none.IsRealHero());
+    CHECK(!none.UnitCanRespawn());
+    CHECK(!none.ProvidesVision());
+  }
+
+  // P3 modifier-state predicates use the real NPC_HasState mask path.
+  {
+    HeroInfo state_info{};
+    state_info.kind = EntityKind::Creep;
+    state_info.name_hash = static_cast<Hash32>(UnitClassId::CreepLane);
+    state_info.team = Enum::TeamNum::Dire;
+    state_info.is_alive = true;
+    state_info.is_dormant = false;
+    state_info.pos = {340.0f, 80.0f, 128.0f};
+    state_info.hp = 120.0f;
+    state_info.max_hp = 550.0f;
+    state_info.armor = 0.0f;
+    state_info.move_speed = 325.0f;
+    state_info.attack_range = 100.0f;
+    uint64_t state_mask = 0;
+    state_mask |= 1ULL << static_cast<uint32_t>(detail::kNpcStateBlind);
+    state_mask |= 1ULL << static_cast<uint32_t>(detail::kNpcStateBlockDisabled);
+    state_mask |=
+        1ULL << static_cast<uint32_t>(detail::kNpcStateCommandRestricted);
+    state_mask |= 1ULL << static_cast<uint32_t>(detail::kNpcStateDominated);
+    state_mask |= 1ULL << static_cast<uint32_t>(detail::kNpcStateEvadeDisabled);
+    state_mask |= 1ULL << static_cast<uint32_t>(detail::kNpcStateFrozen);
+    state_mask |=
+        1ULL << static_cast<uint32_t>(detail::kNpcStateLowAttackPriority);
+    state_mask |= 1ULL << static_cast<uint32_t>(detail::kNpcStateNightmared);
+    state_mask |= 1ULL << static_cast<uint32_t>(detail::kNpcStateOutOfGame);
+    state_mask |=
+        1ULL << static_cast<uint32_t>(detail::kNpcStateSpeciallyDeniable);
+    state_mask |= 1ULL << static_cast<uint32_t>(detail::kNpcStateUnableToMiss);
+    state_mask |= 1ULL << static_cast<uint32_t>(detail::kNpcStateUnselectable);
+    state_mask |=
+        1ULL << static_cast<uint32_t>(detail::kNpcStateUntargetableEnemy);
+    state_mask |=
+        1ULL << static_cast<uint32_t>(detail::kNpcStatePassivesDisabled);
+    state_info.states = static_cast<UnitState>(state_mask);
+    host.MockUpdateUnit(s.enemy_creep, &state_info);
+    const CNPC state_npc(Handle{s.enemy_creep});
+    CHECK(state_npc.IsBlind());
+    CHECK(state_npc.IsBlockDisabled());
+    CHECK(state_npc.IsCommandRestricted());
+    CHECK(state_npc.IsDominated());
+    CHECK(state_npc.IsEvadeDisabled());
+    CHECK(state_npc.IsFrozen());
+    CHECK(state_npc.IsLowAttackPriority());
+    CHECK(state_npc.IsNightmared());
+    CHECK(state_npc.IsOutOfGame());
+    CHECK(state_npc.IsSpeciallyDeniable());
+    CHECK(state_npc.IsUnableToMiss());
+    CHECK(state_npc.IsUnselectable());
+    CHECK(state_npc.IsUntargetable());
+    CHECK(state_npc.PassivesDisabled());
+    state_info.name_hash = static_cast<Hash32>(UnitClassId::Creature);
+    host.MockUpdateUnit(s.enemy_creep, &state_info);
+    CHECK(state_npc.IsCreature());
+    state_info.name_hash = static_cast<Hash32>(UnitClassId::CreepLane);
+    host.MockUpdateUnit(s.enemy_creep, &state_info);
+    CHECK(!state_npc.IsCreature());
+  }
+
+  // P4 hero/entity getters: schema fields plus derived typed transforms.
+  {
+    for (int32_t slot = static_cast<int32_t>(Enum::InventorySlot::Slot3);
+         slot <= static_cast<int32_t>(Enum::InventorySlot::Slot6); ++slot) {
+      ActionInfo fill_info{};
+      fill_info.slot = static_cast<uint8_t>(slot);
+      fill_info.level = 1;
+      fill_info.is_learned = true;
+      fill_info.is_ready = true;
+      fill_info.behavior = Enum::AbilityBehavior::Item;
+      (void)host.MockAddAction(s.hero, &fill_info, "item_facade_fill", 0, 0);
+    }
+    ActionInfo stash_info{};
+    stash_info.slot = static_cast<uint8_t>(Enum::InventorySlot::Stash1);
+    stash_info.level = 1;
+    stash_info.is_learned = true;
+    stash_info.is_ready = true;
+    stash_info.behavior = Enum::AbilityBehavior::Item;
+    (void)host.MockAddAction(s.hero, &stash_info, "item_facade_stash", 0, 0);
+
+    SetSchema(host, s.hero, "m_iPrimaryAttribute", int32_t{3});
+    SetSchema(host, s.hero, "m_flManaRegen", 3.5f);
+    SetSchema(host, s.hero, "m_bScriptDisableRespawns", true);
+    SetSchema(host, s.hero, "m_bReincarnating", true);
+    CHECK_NEAR(vscript::GetPrimaryStatValue(me), me.GetIntellectTotal(), 1e-6f);
+    CHECK_NEAR(vscript::GetBaseManaRegen(me), 3.5f, 1e-6f);
+    CHECK(vscript::GetNumItemsInStash(me) == 1);
+    CHECK(vscript::GetRespawnsDisabled(me));
+    CHECK(vscript::IsReincarnating(me));
+    CHECK(!vscript::HasAnyAvailableInventorySpace(me));
+
+    SetSchema(host, s.hero, "m_flAbsScale", 2.0f);
+    SetSchema(host, s.hero, "m_angAbsRotation", QAngle{0.0f, 90.0f, 0.0f});
+    SetSchema(host, s.hero, "m_angRotation", QAngle{10.0f, 20.0f, 30.0f});
+    SetSchema(host, s.hero, "m_vecAngVelocity", QAngle{1.0f, 2.0f, 3.0f});
+    SetSchema(host, s.hero, "m_vecMaxs", WorldPos{4.0f, 5.0f, 6.0f});
+    SetSchema(host, s.hero, "m_vecMins", WorldPos{-4.0f, -5.0f, -6.0f});
+    SetSchema(host, s.hero, "m_vecWrappedLocalOrigin",
+              WorldPos{1.0f, 2.0f, 3.0f});
+    SetSchema(host, s.hero, "m_flScale", 0.5f);
+    SetSchema(host, s.hero, "m_flModelScale", 1.25f);
+    SetSchema(host, s.hero, "m_flCycle", 0.75f);
+    SetSchema(host, s.hero, "m_bSequenceFinished", true);
+
+    CHECK_NEAR(vscript::GetAbsScale(me), 2.0f, 1e-6f);
+    CHECK(vscript::GetAngles(me).yaw == 90.0f);
+    CHECK(vscript::EyeAngles(me).pitch == 10.0f);
+    CHECK(vscript::GetAnglesAsVector(me) == Vec3(0.0f, 90.0f, 0.0f));
+    CHECK(vscript::GetAngularVelocity(me) == Vec3(1.0f, 2.0f, 3.0f));
+    CHECK(vscript::GetLocalAngularVelocity(me) == Vec3(1.0f, 2.0f, 3.0f));
+    CHECK(vscript::GetBoundingMaxs(me) == Vec3(4.0f, 5.0f, 6.0f));
+    CHECK(vscript::GetBoundingMins(me) == Vec3(-4.0f, -5.0f, -6.0f));
+    const auto bounds = vscript::GetBounds(me);
+    CHECK(bounds.mins == Vec3(-4.0f, -5.0f, -6.0f));
+    CHECK(bounds.maxs == Vec3(4.0f, 5.0f, 6.0f));
+    CHECK(vscript::GetCenter(me) == me.GetAbsOrigin());
+    CHECK_NEAR(vscript::GetForwardVector(me).x, 0.0f, 1e-6f);
+    CHECK_NEAR(vscript::GetForwardVector(me).y, 1.0f, 1e-6f);
+    CHECK_NEAR(vscript::GetRightVector(me).x, -1.0f, 1e-6f);
+    CHECK_NEAR(vscript::GetUpVector(me).z, 1.0f, 1e-6f);
+    CHECK(vscript::GetLocalAngles(me).roll == 30.0f);
+    CHECK(vscript::GetLocalOrigin(me) == Vec3(1.0f, 2.0f, 3.0f));
+    CHECK_NEAR(vscript::GetLocalScale(me), 0.5f, 1e-6f);
+    CHECK_NEAR(vscript::GetModelScale(me), 1.25f, 1e-6f);
+    CHECK(vscript::IsNPC(me));
+    CHECK(!vscript::IsPlayer(me));
+    const Vec3 world_point =
+        vscript::TransformPointEntityToWorld(me, Vec3{1.0f, 0.0f, 0.0f});
+    CHECK_NEAR(world_point.x, 0.0f, 1e-5f);
+    CHECK_NEAR(world_point.y, 2.0f, 1e-5f);
+    CHECK_NEAR(world_point.z, me.GetAbsOrigin().z, 1e-5f);
+    const Vec3 local_point =
+        vscript::TransformPointWorldToEntity(me, world_point);
+    CHECK_NEAR(local_point.x, 1.0f, 1e-5f);
+    CHECK_NEAR(local_point.y, 0.0f, 1e-5f);
+    CHECK_NEAR(local_point.z, 0.0f, 1e-5f);
+    CHECK_NEAR(vscript::GetCycle(me), 0.75f, 1e-6f);
+    CHECK(vscript::IsSequenceFinished(me));
+
+    const CHero none_hero{};
+    CHECK(vscript::GetPrimaryStatValue(none_hero) == 0.0f);
+    CHECK(vscript::GetBaseManaRegen(none_hero) == 0.0f);
+    CHECK(vscript::GetNumItemsInStash(none_hero) == 0);
+    CHECK(!vscript::GetRespawnsDisabled(none_hero));
+    CHECK(!vscript::IsReincarnating(none_hero));
+    CHECK(!vscript::HasAnyAvailableInventorySpace(none_hero));
+    const CEntity none_entity{};
+    CHECK(vscript::GetAbsScale(none_entity) == 0.0f);
+    CHECK(vscript::GetAngles(none_entity).yaw == 0.0f);
+    CHECK(vscript::GetBoundingMaxs(none_entity) == Vec3{});
+    CHECK(vscript::GetBounds(none_entity).mins == Vec3{});
+    CHECK(vscript::GetLocalOrigin(none_entity) == Vec3{});
+    CHECK(!vscript::IsNPC(none_entity));
+    CHECK(!vscript::IsPlayer(none_entity));
+    CHECK(vscript::GetCycle(none_entity) == 0.0f);
+    CHECK(!vscript::IsSequenceFinished(none_entity));
+  }
 
   CHECK(GameRules::State() == Enum::GameState::GameInProgress);
   CHECK(GameRules::IsGameInProgress());
@@ -1088,10 +1760,15 @@ bool RunSuite2(const HostBindings &host,
   CHECK(Permission::SetTier(Enum::PermissionTier::Elevated));
   CHECK(Permission::CanWriteConVars());
   CHECK(!Permission::IsMaxed());
-  CHECK(ConVar::SetFloat(Enum::ConVarId::CameraDistance, 1111.0f));
-  CHECK_NEAR(ConVar::GetFloat(Enum::ConVarId::CameraDistance), 1111.0f, 1e-3f);
-  // Cheat-protected cvars stay locked below Maxed.
-  CHECK(!ConVar::SetInt(Enum::ConVarId::SvCheats, 1));
+  // dota_camera_distance carries FCVAR_CHEAT (0x4000) in the engine
+  // registration, so it stays locked below Maxed.
+  CHECK(!ConVar::SetFloat(Enum::ConVarId::CameraDistance, 1111.0f));
+  CHECK_NEAR(ConVar::GetFloat(Enum::ConVarId::CameraDistance), 1450.0f, 1e-3f);
+  // sv_cheats itself is not cheat-flagged (flags 0x400), so Elevated
+  // scripts may flip it while cheat convars stay denied.
+  CHECK(ConVar::SetInt(Enum::ConVarId::SvCheats, 1));
+  CHECK(Permission::IsSvCheatsEnabled());
+  CHECK(ConVar::SetInt(Enum::ConVarId::SvCheats, 0));
   CHECK(!Permission::IsSvCheatsEnabled());
 
   CHECK(Permission::SetTier(Enum::PermissionTier::Maxed));
@@ -1118,6 +1795,45 @@ bool RunSuite2(const HostBindings &host,
   auto rc_hit = Trace::RayCastWorld(WorldPos{0.0f, 0.0f, 128.0f},
                                     Vec3{1.0f, 1.0f, 0.0f}, 500_u);
   CHECK(rc_hit.hit);
+
+  // Client-VM Global entity queries: real MockWorld ABI/schema paths.
+  {
+    CHECK(vscript::IsValidEntity(me));
+    CHECK(!vscript::IsValidEntity(CEntity{}));
+    const CEntity by_index = vscript::EntIndexToHScript(me.GetIndex());
+    CHECK(by_index.Id() == me.Id());
+    CHECK(!vscript::EntIndexToHScript(-1));
+
+    SetSchema(host, s.hero, "m_vecAbsVelocity", WorldPos{10.0f, -20.0f, 30.0f});
+    CHECK(vscript::GetPhysVelocity(me) == Vec3(10.0f, -20.0f, 30.0f));
+
+    SetSchema(host, s.hero, "m_vPrecomputedOBBOrigin", WorldPos{});
+    SetSchema(host, s.hero, "m_vPrecomputedOBBExtent",
+              WorldPos{1.0f, 1.0f, 1.0f});
+    SetSchema(host, s.hero, "m_vPrecomputedOBBAngles", QAngle{});
+    SetSchema(host, s.enemy_hero, "m_vPrecomputedOBBOrigin",
+              WorldPos{4.0f, 0.0f, 0.0f});
+    SetSchema(host, s.enemy_hero, "m_vPrecomputedOBBExtent",
+              WorldPos{1.0f, 1.0f, 1.0f});
+    SetSchema(host, s.enemy_hero, "m_vPrecomputedOBBAngles", QAngle{});
+    const CEntity box_a(Handle{s.hero});
+    const CEntity box_b(Handle{s.enemy_hero});
+    CHECK(vscript::CalcClosestPointOnEntityOBB(box_a, Vec3{3.0f, 0.0f, 0.0f}) ==
+          Vec3(1.0f, 0.0f, 0.0f));
+    CHECK(vscript::CalcDistanceBetweenEntityOBB(box_a, box_b) == 2.0f);
+    SetSchema(host, s.enemy_hero, "m_vPrecomputedOBBOrigin",
+              WorldPos{1.0f, 0.0f, 0.0f});
+    CHECK(vscript::CalcDistanceBetweenEntityOBB(box_a, box_b) == 0.0f);
+    CHECK(vscript::CalcDistanceBetweenEntityOBB(box_a, CEntity{}) == -1.0f);
+
+    SetSchema(host, s.hero, "m_vPrecomputedOBBAngles",
+              QAngle{0.0f, 90.0f, 0.0f});
+    const Vec3 rotated_closest =
+        vscript::CalcClosestPointOnEntityOBB(box_a, Vec3{0.0f, 3.0f, 0.0f});
+    CHECK_NEAR(rotated_closest.x, 0.0f, 1e-5f);
+    CHECK_NEAR(rotated_closest.y, 1.0f, 1e-5f);
+    CHECK_NEAR(rotated_closest.z, 0.0f, 1e-5f);
+  }
 
   auto orders = PopAllOrders(host);
   CHECK(HasOrder(orders, Enum::UnitOrder::CastPosition));
@@ -1187,6 +1903,183 @@ bool RunSuite2(const HostBindings &host,
     saw_death = saw_death || dying[i].raw == s.enemy_hero;
   CHECK(saw_death);
 
+  // P5 heterogeneous reads: explicit mock handles for GameMode/GameRules plus
+  // schema-backed entity, scene, obstruction, panel, and quest fields.
+  {
+    const CEntity game_mode(Handle{s.hero});
+    SetSchema(host, s.hero, "m_bAreWeatherEffectsDisabled", true);
+    SetSchema(host, s.hero, "m_bAlwaysShowPlayerInventory", true);
+    SetSchema(host, s.hero, "m_bAlwaysShowPlayerNames", true);
+    SetSchema(host, s.hero, "m_bAnnouncerDisabled", true);
+    SetSchema(host, s.hero, "m_flCameraDistanceOverride", 1234.0f);
+    SetSchema(host, s.hero, "m_flCustomBackpackCooldownPercent", 0.75f);
+    SetSchema(host, s.hero, "m_flCustomBackpackSwapCooldown", 2.5f);
+    SetSchema(host, s.hero, "m_flCustomGlyphCooldown", 301.0f);
+    SetSchema(host, s.hero, "m_flCustomScanCooldown", 121.0f);
+    SetSchema(host, s.hero, "m_flFixedRespawnTime", 17.0f);
+    SetSchema(host, s.hero, "m_bFogOfWarDisabled", true);
+    SetSchema(host, s.hero, "m_bGoldSoundDisabled", true);
+    SetSchema(host, s.hero, "m_flMaximumAttackSpeed", 650.0f);
+    SetSchema(host, s.hero, "m_flMinimumAttackSpeed", 100.0f);
+    SetSchema(host, s.hero, "m_bRecommendedItemsDisabled", true);
+    SetSchema(host, s.hero, "m_flRespawnTimeScale", 1.25f);
+    SetSchema(host, s.hero, "m_bStashPurchasingDisabled", true);
+    SetSchema(host, s.hero, "m_bStickyItemDisabled", true);
+    SetSchema(host, s.hero, "m_bTopBarTeamValuesOverride", true);
+    SetSchema(host, s.hero, "m_bTopBarTeamValuesVisible", true);
+    SetSchema(host, s.hero, "m_bTowerBackdoorProtectionEnabled", true);
+    SetSchema(host, s.hero, "m_bUseCustomHeroLevels", true);
+    SetSchema(host, s.hero, "m_bBuybackEnabled", true);
+    SetSchema(host, s.hero, "m_bIsDaynightCycleDisabled", true);
+
+    CHECK(vscript::AreWeatherEffectsDisabled(game_mode));
+    CHECK(vscript::GetAlwaysShowPlayerInventory(game_mode));
+    CHECK(vscript::GetAlwaysShowPlayerNames(game_mode));
+    CHECK(vscript::GetAnnouncerDisabled(game_mode));
+    CHECK_NEAR(vscript::GetCameraDistanceOverride(game_mode), 1234.0f, 1e-6f);
+    CHECK_NEAR(vscript::GetCustomBackpackCooldownPercent(game_mode), 0.75f,
+               1e-6f);
+    CHECK_NEAR(vscript::GetCustomBackpackSwapCooldown(game_mode), 2.5f, 1e-6f);
+    CHECK_NEAR(vscript::GetCustomGlyphCooldown(game_mode), 301.0f, 1e-6f);
+    CHECK_NEAR(vscript::GetCustomScanCooldown(game_mode), 121.0f, 1e-6f);
+    CHECK_NEAR(vscript::GetFixedRespawnTime(game_mode), 17.0f, 1e-6f);
+    CHECK(vscript::GetFogOfWarDisabled(game_mode));
+    CHECK(vscript::GetGoldSoundDisabled(game_mode));
+    CHECK(vscript::GetMaximumAttackSpeed(game_mode) == 650);
+    CHECK(vscript::GetMinimumAttackSpeed(game_mode) == 100);
+    CHECK(vscript::GetRecommendedItemsDisabled(game_mode));
+    CHECK_NEAR(vscript::GetRespawnTimeScale(game_mode), 1.25f, 1e-6f);
+    CHECK(vscript::GetStashPurchasingDisabled(game_mode));
+    CHECK(vscript::GetStickyItemDisabled(game_mode));
+    CHECK(vscript::GetTopBarTeamValuesOverride(game_mode));
+    CHECK(vscript::GetTopBarTeamValuesVisible(game_mode));
+    CHECK(vscript::GetTowerBackdoorProtectionEnabled(game_mode));
+    CHECK(vscript::GetUseCustomHeroLevels(game_mode));
+    CHECK(vscript::IsBuybackEnabled(game_mode));
+    CHECK(vscript::IsDaynightCycleDisabled(game_mode));
+
+    const CGameRules rules(Handle{s.hero});
+    SetSchema(host, s.hero, "m_nCustomGameDifficulty", int32_t{3});
+    std::array<int32_t, 15> team_max_players{};
+    team_max_players[2] = 5;
+    SetSchema(host, s.hero, "m_CustomGameTeamMaxPlayers", team_max_players);
+    SetSchema(host, s.hero, "m_hGameModeEntity", ToCHandle(s.enemy_hero));
+    SetSchema(host, s.hero, "m_bMatchSignoutComplete", true);
+    SetSchema(host, s.hero, "m_vWeatherWindDirection",
+              WorldPos{1.0f, 2.0f, 3.0f});
+    SetSchema(host, s.hero, "m_bHeroRespawnEnabled", true);
+    SetSchema(host, s.hero, "m_bIsTemporaryNight", true);
+
+    CHECK(vscript::GetCustomGameDifficulty(rules) == 3);
+    CHECK(vscript::GetCustomGameTeamMaxPlayers(rules, 2) == 5);
+    CHECK(vscript::GetCustomGameTeamMaxPlayers(rules, 3) == 0);
+    CHECK(vscript::GetCustomGameTeamMaxPlayers(rules, 15) == 0);
+    CHECK(vscript::GetGameModeEntity(rules).Id().raw == s.enemy_hero);
+    CHECK(vscript::GetMatchSignoutComplete(rules));
+    CHECK(vscript::GetWeatherWindDirection(rules) == Vec3(1.0f, 2.0f, 3.0f));
+    CHECK(vscript::IsHeroRespawnEnabled(rules));
+    CHECK(vscript::IsTemporaryNight(rules));
+
+    const CEntity entity(Handle{s.hero});
+    SetSchema(host, s.hero, "m_clrRender", Color{10, 20, 30, 40});
+    SetSchema(host, s.hero, "m_bIsPlayingBack", true);
+    SetSchema(host, s.hero, "m_bGrabbable", true);
+    SetSchema(host, s.hero, "m_bEnabled", true);
+    CHECK(vscript::GetRenderColor(entity) == Vec3(10.0f, 20.0f, 30.0f));
+    CHECK(vscript::GetRenderAlpha(entity) == 40);
+    CHECK(vscript::IsPlayingBack(entity));
+    CHECK(vscript::IsGrabbable(entity));
+    CHECK(vscript::IsEnabled(entity));
+
+    const CEntity quest(Handle{s.hero});
+    std::array<CHandle, 8> subquests{};
+    subquests[1] = ToCHandle(s.enemy_hero);
+    SetSchema(host, s.hero, "m_hSubquests", subquests);
+    char subquest_name[256]{};
+    constexpr char kSubquestName[] = "p5_subquest";
+    for (size_t i = 0; i < sizeof(kSubquestName) - 1; ++i)
+      subquest_name[i] = kSubquestName[i];
+    SetSchema(host, s.enemy_hero, "m_pszSubquestName", subquest_name);
+    CHECK(vscript::GetSubquest(quest, 1).Id().raw == s.enemy_hero);
+    CHECK(!vscript::GetSubquest(quest, 0));
+    CHECK(!vscript::GetSubquest(quest, -1));
+    CHECK(!vscript::GetSubquest(quest, 8));
+    CHECK(vscript::GetSubquestByName(quest, "p5_subquest").Id().raw ==
+          s.enemy_hero);
+    CHECK(!vscript::GetSubquestByName(quest, "missing"));
+
+    const CEntity none_game_mode{};
+    CHECK(!vscript::AreWeatherEffectsDisabled(none_game_mode));
+    CHECK(!vscript::GetAlwaysShowPlayerInventory(none_game_mode));
+    CHECK(!vscript::GetAlwaysShowPlayerNames(none_game_mode));
+    CHECK(!vscript::GetAnnouncerDisabled(none_game_mode));
+    CHECK(vscript::GetCameraDistanceOverride(none_game_mode) == 0.0f);
+    CHECK(vscript::GetCustomBackpackCooldownPercent(none_game_mode) == 0.0f);
+    CHECK(vscript::GetCustomBackpackSwapCooldown(none_game_mode) == 0.0f);
+    CHECK(vscript::GetCustomGlyphCooldown(none_game_mode) == 0.0f);
+    CHECK(vscript::GetCustomScanCooldown(none_game_mode) == 0.0f);
+    CHECK(vscript::GetFixedRespawnTime(none_game_mode) == 0.0f);
+    CHECK(!vscript::GetFogOfWarDisabled(none_game_mode));
+    CHECK(!vscript::GetGoldSoundDisabled(none_game_mode));
+    CHECK(vscript::GetMaximumAttackSpeed(none_game_mode) == 0);
+    CHECK(vscript::GetMinimumAttackSpeed(none_game_mode) == 0);
+    CHECK(!vscript::GetRecommendedItemsDisabled(none_game_mode));
+    CHECK(vscript::GetRespawnTimeScale(none_game_mode) == 0.0f);
+    CHECK(!vscript::GetStashPurchasingDisabled(none_game_mode));
+    CHECK(!vscript::GetStickyItemDisabled(none_game_mode));
+    CHECK(!vscript::GetTopBarTeamValuesOverride(none_game_mode));
+    CHECK(!vscript::GetTopBarTeamValuesVisible(none_game_mode));
+    CHECK(!vscript::GetTowerBackdoorProtectionEnabled(none_game_mode));
+    CHECK(!vscript::GetUseCustomHeroLevels(none_game_mode));
+    CHECK(!vscript::IsBuybackEnabled(none_game_mode));
+    CHECK(!vscript::IsDaynightCycleDisabled(none_game_mode));
+
+    const CGameRules none_rules{};
+    CHECK(vscript::GetCustomGameDifficulty(none_rules) == 0);
+    CHECK(vscript::GetCustomGameTeamMaxPlayers(none_rules, 2) == 0);
+    CHECK(!vscript::GetGameModeEntity(none_rules));
+    CHECK(!vscript::GetMatchSignoutComplete(none_rules));
+    CHECK(vscript::GetWeatherWindDirection(none_rules) == Vec3{});
+    CHECK(!vscript::IsHeroRespawnEnabled(none_rules));
+    CHECK(!vscript::IsTemporaryNight(none_rules));
+
+    const CEntity none_entity{};
+    CHECK(vscript::GetRenderColor(none_entity) == Vec3{});
+    CHECK(vscript::GetRenderAlpha(none_entity) == 0);
+    CHECK(!vscript::IsPlayingBack(none_entity));
+    CHECK(!vscript::IsGrabbable(none_entity));
+    CHECK(!vscript::IsEnabled(none_entity));
+    CHECK(!vscript::GetSubquest(none_entity, 0));
+    CHECK(!vscript::GetSubquestByName(none_entity, "p5_subquest"));
+  }
+
+  // P2 zero-state: a fresh MockWorld must return zero/empty, never stale data.
+  {
+    host.MockReset();
+    const CPlayer none{};
+    CHECK(none.ResourceStats().valid_mask == 0u);
+    CHECK(none.PlayerName().empty());
+    CHECK(!none.FullyJoined());
+    CHECK(!none.CanRepick());
+    CHECK(none.CustomBuybackCost() == 0_gold);
+    CHECK(none.SelectedHeroID() == 0);
+    CHECK(none.LastHitStreak() == 0);
+    CHECK(none.Healing() == 0.0f);
+    CHECK(none.Stuns() == 0_s);
+    CHECK(none.TotalGoldSpent() == 0_gold);
+    CHECK(none.KillsDoneToHero(0) == 0);
+    const CPlayerResource empty = CPlayerResource::Get();
+    CHECK(empty.GetPlayerCount() == 0);
+    CHECK(empty.GetTeamPlayerCount() == 0);
+    CHECK(!empty.HaveAllPlayersJoined());
+    CHECK(empty.GetPlayerCountForTeam(Enum::TeamNum::Radiant) == 0);
+    CHECK(!empty.IsValidTeamPlayerID(0));
+    CHECK(empty.GetNthPlayerIDOnTeam(Enum::TeamNum::Radiant, 0) == -1);
+    CHECK(empty.WhoSelectedHero("npc_dota_hero_lina") == -1);
+    CHECK(empty.GetNumCouriersForTeam(Enum::TeamNum::Radiant) == 0);
+    CHECK(!empty.GetNthCourierForTeam(Enum::TeamNum::Radiant, 0));
+  }
+
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   std::printf("[Suite 2] PASSED\n");
   return true;
@@ -1211,7 +2104,7 @@ bool RunTestOmniLifecycle(const HostBindings &host,
   host.Draw();
 
   auto orders = PopAllOrders(host);
-  CHECK(HasOrder(orders, Enum::UnitOrder::PickUpRune));
+  CHECK(HasOrder(orders, Enum::UnitOrder::PickupRune));
   CHECK(HasOrder(orders, Enum::UnitOrder::CastPosition));
   CHECK(HasOrder(orders, Enum::UnitOrder::AttackTarget));
 
@@ -1322,7 +2215,7 @@ bool RunSafeAutoFarmerLifecycle(const HostBindings &host,
   host.Tick(32, 0.033f);
   host.Draw();
   auto orders2 = PopAllOrders(host);
-  CHECK(HasOrder(orders2, Enum::UnitOrder::PickUpRune));
+  CHECK(HasOrder(orders2, Enum::UnitOrder::PickupRune));
 
   // Spawn enemy tower targeting hero -> should issue DropTowerAggro
   // AttackTarget on allied_creep
@@ -1397,7 +2290,7 @@ bool RunSuite18(const HostBindings &host, const dota::detail::CoreApiTable *api,
   host.Draw();
 
   auto orders = PopAllOrders(host);
-  CHECK(HasOrder(orders, Enum::UnitOrder::PickUpRune));
+  CHECK(HasOrder(orders, Enum::UnitOrder::PickupRune));
   CHECK(HasOrder(orders, Enum::UnitOrder::CastPosition));
   CHECK(HasOrder(orders, Enum::UnitOrder::AttackTarget));
 
@@ -3957,6 +4850,44 @@ bool RunSuite13(const HostBindings &host,
     CHECK(combo::CommitCombo(lina, *plan));
   }
 
+  // 6. combo::Sequencer paces the same plan across ticks.
+  {
+    const CAbility pool[2] = {laguna, lsa};
+    combo::Sequencer seq;
+    CHECK(!seq.Active());
+    CHECK(seq.Tick(lina) == combo::SeqState::Idle);
+    host.MockSetActionCooldown(laguna_raw, 0.0f, 0.0f);
+    host.MockSetActionCooldown(lsa_raw, 0.0f, 0.0f);
+    seq.Start(CHero(lina.Id()), axe, pool);
+    CHECK(seq.Active());
+    CHECK(seq.Tick(lina) == combo::SeqState::Fired);
+    CHECK(seq.Tick(lina) == combo::SeqState::Waiting);
+    const float later = combo::Sequencer::Now() + 5.0f;
+    host.MockSetTime(later, later - 30.0f,
+                     static_cast<int32_t>(Enum::GameState::GameInProgress),
+                     true);
+    lina_info.mana = 600.0f;
+    host.MockUpdateUnit(lina_raw, &lina_info);
+    CHECK(seq.Tick(lina) == combo::SeqState::Done);
+    CHECK(!seq.Active());
+    CHECK(seq.Tick(lina) == combo::SeqState::Idle);
+  }
+
+  // 7. dx wards & runes: static spot + live ground, ward flow.
+  {
+    CHECK(World::WardSpots().size() == 100u);
+    const Vec3 spot = dx::WardSpotToPlace(Vector{0.0f, 0.0f, 0.0f});
+    const auto *ns = World::NearestWardSpot(Vec3{0.0f, 0.0f, 0.0f});
+    CHECK(ns != nullptr);
+    CHECK_NEAR(spot.x, ns->pos.x, 1e-3f);
+    CHECK_NEAR(spot.y, ns->pos.y, 1e-3f);
+    CHECK(!dx::HasWard(lina));
+    CHECK(!dx::TryWard(lina, Vector{100.0f, 0.0f, 0.0f}));
+    CHECK(dx::SecondsToRune() >= -1.0f);
+    CHECK(!dx::IsRussian());
+    CHECK(dx::Tr("x", "y") == "y");
+  }
+
   std::printf("[Suite 13] PASSED\n");
   return true;
 }
@@ -4969,6 +5900,48 @@ bool RunSuite17(const HostBindings &host,
     api->Hook_Unsubscribe(leg_sub);
   }
 
+  // 5c. events::Fire posts through the bridge; slots built with the
+  // Make* helpers round-trip with types intact.
+  {
+    using namespace dota::events;
+    const GameEventValueAbi slots[] = {
+        MakeStringHash(GameEventKey::Hero, Hash("npc_dota_hero_zuus")),
+        MakeInt(GameEventKey::Value, 250),
+        MakeFloat(GameEventKey::Gametime, 123.5f),
+        MakeBool(GameEventKey::PlayerId, true),
+        MakePlayer(GameEventKey::PlayerID, 3),
+        MakeUInt64(GameEventKey::SteamID, 76561198000000001ULL),
+    };
+    CHECK(Fire(GameEventId::DotaCombatlog, CEntity{},
+               std::span<const GameEventValueAbi>(slots)));
+    GameEventExAbi found{};
+    CHECK(FindRecent(GameEventId::DotaCombatlog, &found));
+    CHECK(found.value_count == 6);
+    CHECK(found.values[0].type ==
+          static_cast<uint8_t>(GameEventKeyType::String));
+    CHECK(found.values[2].type ==
+          static_cast<uint8_t>(GameEventKeyType::Float));
+    CHECK(found.values[3].type ==
+          static_cast<uint8_t>(GameEventKeyType::Bool));
+    const GameEventView view(&found);
+    const auto sh = view.StringHash(GameEventKey::Hero);
+    CHECK(sh.HasValue() && sh.Value() == Hash("npc_dota_hero_zuus"));
+    const auto iv = view.Int(GameEventKey::Value);
+    CHECK(iv.HasValue() && iv.Value() == 250);
+    const auto fl = view.Float(GameEventKey::Gametime);
+    CHECK(fl.HasValue());
+    CHECK_NEAR(fl.Value(), 123.5f, 1e-4f);
+    const auto pb = view.Int(GameEventKey::PlayerId);
+    CHECK(pb.HasValue() && pb.Value() == 1);
+    const auto pl = view.Int(GameEventKey::PlayerID);
+    CHECK(pl.HasValue() && pl.Value() == 3);
+    const auto st = view.Int(GameEventKey::SteamID);
+    CHECK(st.HasValue() && st.Value() == static_cast<int64_t>(76561198000000001ULL));
+    CHECK(Fire(GameEventId::DotaPauseEvent));
+    CHECK(FindRecent(GameEventId::DotaPauseEvent, &found));
+    CHECK(found.value_count == 0);
+  }
+
   // 6. value_count clamps to kMaxGameEventValues, never overruns.
   {
     GameEventExAbi big{};
@@ -4996,6 +5969,86 @@ bool RunSuite17(const HostBindings &host,
     CHECK(dota::events::CopyRecent(std::span<GameEventExAbi>(probe, 8)) == 0);
     GameEventAbi legacy[4]{};
     CHECK(feed::RecentGame(legacy, 4) == 0);
+  }
+
+  // 7b. Cursor subscriptions: ListenSince/Listen deliver each event once,
+  // oldest-first; independent cursors never starve each other.
+  {
+    using namespace dota::events;
+    CHECK(api->Events_CopyGameExSince != nullptr);
+    host.MockReset();
+    uint64_t a = 0, b = 0;
+    CHECK(Fire(GameEventId::DotaCombatlog));
+    CHECK(Fire(GameEventId::DotaPauseEvent));
+    CHECK(Fire(GameEventId::DotaCombatlog));
+    GameEventExAbi buf[8]{};
+    // Independent cursors both see the full batch, oldest-first.
+    CHECK(ListenSince(std::span<GameEventExAbi>(buf, 8), a) == 3);
+    CHECK(a != 0);
+    const uint64_t a_after = a;
+    CHECK(ListenSince(std::span<GameEventExAbi>(buf, 8), b) == 3);
+    CHECK(b == a_after);
+    CHECK(buf[0].name == static_cast<Hash32>(GameEventId::DotaCombatlog));
+    CHECK(buf[1].name == static_cast<Hash32>(GameEventId::DotaPauseEvent));
+    CHECK(buf[2].name == static_cast<Hash32>(GameEventId::DotaCombatlog));
+    // Drained cursor sees nothing new and does not move.
+    CHECK(ListenSince(std::span<GameEventExAbi>(buf, 8), a) == 0);
+    CHECK(a == a_after);
+    // One new event reaches both cursors exactly once.
+    CHECK(Fire(GameEventId::DotaPauseEvent));
+    CHECK(ListenSince(std::span<GameEventExAbi>(buf, 8), a) == 1);
+    CHECK(buf[0].name == static_cast<Hash32>(GameEventId::DotaPauseEvent));
+    CHECK(ListenSince(std::span<GameEventExAbi>(buf, 8), b) == 1);
+    CHECK(buf[0].name == static_cast<Hash32>(GameEventId::DotaPauseEvent));
+    // Empty buffer never touches the cursor.
+    const uint64_t b_after = b;
+    CHECK(ListenSince(std::span<GameEventExAbi>(buf, 0), b) == 0);
+    CHECK(b == b_after);
+    // Filtered Listen visits only the matching id but advances past all.
+    host.MockReset();
+    uint64_t c = 0;
+    CHECK(Fire(GameEventId::DotaCombatlog));
+    CHECK(Fire(GameEventId::DotaPauseEvent));
+    CHECK(Fire(GameEventId::DotaCombatlog));
+    size_t seen = 0;
+    Listen(GameEventId::DotaCombatlog, c, [&](GameEventView) { ++seen; });
+    CHECK(seen == 2);
+    CHECK(ListenSince(std::span<GameEventExAbi>(buf, 8), c) == 0);
+    // Unfiltered Listen drains through a snapshot, cursor included.
+    host.MockReset();
+    uint64_t d = 0;
+    CHECK(Fire(GameEventId::DotaPauseEvent));
+    size_t seen_all = 0;
+    GameEventId seen_id{};
+    Listen(d, [&](GameEventView v) {
+      ++seen_all;
+      seen_id = v.Id();
+    });
+    CHECK(seen_all == 1);
+    CHECK(seen_id == GameEventId::DotaPauseEvent);
+    CHECK(ListenSince(std::span<GameEventExAbi>(buf, 8), d) == 0);
+    const fn::Fn<void(GameEventView)> empty;
+    Listen(d, empty);
+  }
+
+  // 7c. Overflow: evicted prefix is skipped, the retained suffix arrives
+  // once, then the cursor stays put.
+  {
+    using namespace dota::events;
+    host.MockReset();
+    for (int i = 0; i < 8; ++i)
+      CHECK(Fire(GameEventId::DotaCombatlog));
+    for (int i = 0; i < 72; ++i)
+      CHECK(Fire(GameEventId::DotaPauseEvent));
+    uint64_t c = 0;
+    GameEventExAbi buf[kGameEventExRingCap]{};
+    const size_t n = ListenSince(std::span<GameEventExAbi>(buf), c);
+    // The documented ring contract: the newest kGameEventExRingCap survive.
+    CHECK(n == kGameEventExRingCap);
+    CHECK(c != 0);
+    for (size_t i = 0; i < n; ++i)
+      CHECK(buf[i].name == static_cast<Hash32>(GameEventId::DotaPauseEvent));
+    CHECK(ListenSince(std::span<GameEventExAbi>(buf), c) == 0);
   }
 
   std::printf("[Suite 17] PASSED\n");
@@ -5233,6 +6286,85 @@ bool RunSuite27(const HostBindings &host,
     CHECK_NEAR(tv.TreeX().Value(), 12.5f, 1e-4f);
     CHECK(tv.TreeY().HasValue());
     CHECK_NEAR(tv.TreeY().Value(), -4.0f, 1e-4f);
+  }
+
+  // 8. Typed Fire builders pack through the Make* helpers and round-trip
+  // through the payload view. Unset fields are omitted, never zero slots.
+  {
+    using namespace dota::events;
+    host.MockReset();
+    static_assert(fire::kFireEventCount == payload::kPayloadEventCount);
+    static_assert(fire::kFireKeySlotCount == payload::kPayloadKeySlotCount);
+    const fire::DotaPlayerKill::Params kill{
+        .Bounty = fn::Option<int64_t>{250},
+        .VictimUserid = fn::Option<int64_t>{7},
+    };
+    CHECK(fire::DotaPlayerKill::Fire(kill));
+    GameEventExAbi found_kill{};
+    CHECK(FindRecent(GameEventId::DotaPlayerKill, &found_kill));
+    CHECK(found_kill.value_count == 2);
+    auto kv = payload::DotaPlayerKill::View::From(&found_kill);
+    CHECK(kv.Valid());
+    const auto victim = kv.VictimUserid();
+    CHECK(victim.HasValue() && victim.Value() == 7);
+    const auto bounty = kv.Bounty();
+    CHECK(bounty.HasValue() && bounty.Value() == 250);
+    CHECK(!kv.Greevil().HasValue());
+
+    // Float packing through the dedicated helper.
+    const fire::TreeCut::Params cut{
+        .TreeX = fn::Option<float>{12.5f},
+        .TreeY = fn::Option<float>{-4.0f},
+    };
+    CHECK(fire::TreeCut::Fire(cut));
+    GameEventExAbi found_cut{};
+    CHECK(FindRecent(GameEventId::TreeCut, &found_cut));
+    CHECK(found_cut.value_count == 2);
+    auto cv = payload::TreeCut::View::From(&found_cut);
+    CHECK(cv.Valid());
+    CHECK(cv.TreeX().HasValue());
+    CHECK_NEAR(cv.TreeX().Value(), 12.5f, 1e-4f);
+    CHECK(cv.TreeY().HasValue());
+    CHECK_NEAR(cv.TreeY().Value(), -4.0f, 1e-4f);
+
+    // String + bool packing through the dedicated helpers.
+    const fire::AntiaddictionToast::Params toast{
+        .Duration = fn::Option<float>{5.0f},
+        .Message = fn::Option<Hash32>{Hash("toast_msg")},
+    };
+    CHECK(fire::AntiaddictionToast::Fire(toast));
+    GameEventExAbi found_toast{};
+    CHECK(FindRecent(GameEventId::AntiaddictionToast, &found_toast));
+    CHECK(found_toast.value_count == 2);
+    auto tv2 = payload::AntiaddictionToast::View::From(&found_toast);
+    CHECK(tv2.Valid());
+    CHECK(tv2.Message().HasValue());
+    CHECK(tv2.Message().Value() == Hash("toast_msg"));
+    CHECK(tv2.Duration().HasValue());
+    CHECK_NEAR(tv2.Duration().Value(), 5.0f, 1e-4f);
+
+    const fire::LastHit::Params lh{
+        .PlayerID = fn::Option<int64_t>{3},
+        .TowerKill = fn::Option<bool>{true},
+    };
+    CHECK(fire::LastHit::Fire(lh));
+    GameEventExAbi found_lh{};
+    CHECK(FindRecent(GameEventId::LastHit, &found_lh));
+    CHECK(found_lh.value_count == 2);
+    auto lhv = payload::LastHit::View::From(&found_lh);
+    CHECK(lhv.Valid());
+    const auto tw = lhv.TowerKill();
+    CHECK(tw.HasValue() && tw.Value() == true);
+    const auto pid = lhv.PlayerID();
+    CHECK(pid.HasValue() && pid.Value() == 3);
+    CHECK(!lhv.HeroKill().HasValue());
+
+    // Zero-key event: bare post through the same typed path.
+    const fire::TeamDataUpdated::Params bare{};
+    CHECK(fire::TeamDataUpdated::Fire(bare));
+    GameEventExAbi found_bare{};
+    CHECK(FindRecent(GameEventId::TeamDataUpdated, &found_bare));
+    CHECK(found_bare.value_count == 0);
   }
 
   std::printf("[Suite 27] PASSED\n");
@@ -6896,19 +8028,19 @@ bool RunSuite28(const HostBindings &host,
   CHECK(api->ConVar_Count() >= 8);
   const size_t base_count = ConVar::Count();
   CHECK(base_count >= 8);
-  ConVarInfoAbi infos[16]{};
-  CHECK(ConVar::EnumerateInto(std::span<ConVarInfoAbi>(infos, 16)) ==
+  ConVarInfoAbi infos[128]{};
+  CHECK(ConVar::EnumerateInto(std::span<ConVarInfoAbi>(infos, 128)) ==
         base_count);
   bool saw_cam = false, saw_cheats = false;
-  for (size_t i = 0; i < base_count && i < 16; ++i) {
+  for (size_t i = 0; i < base_count && i < 128; ++i) {
     if (infos[i].name_hash ==
         static_cast<Hash32>(Enum::ConVarId::CameraDistance)) {
       saw_cam = true;
-      CHECK(!infos[i].has_override && !infos[i].cheat_protected);
+      CHECK(!infos[i].has_override && infos[i].cheat_protected);
     }
     if (infos[i].name_hash == static_cast<Hash32>(Enum::ConVarId::SvCheats)) {
       saw_cheats = true;
-      CHECK(infos[i].cheat_protected);
+      CHECK(!infos[i].cheat_protected);
     }
   }
   CHECK(saw_cam && saw_cheats);
@@ -6917,11 +8049,11 @@ bool RunSuite28(const HostBindings &host,
 
   host.MockSetConVarFloat(Hash("dota_camera_distance"), 1400.0f);
   CHECK(ConVar::Count() == base_count); // registry size unchanged
-  CHECK(ConVar::EnumerateInto(std::span<ConVarInfoAbi>(infos, 16)) ==
+  CHECK(ConVar::EnumerateInto(std::span<ConVarInfoAbi>(infos, 128)) ==
         base_count);
   {
     bool cam_override = false;
-    for (size_t i = 0; i < base_count && i < 16; ++i) {
+    for (size_t i = 0; i < base_count && i < 128; ++i) {
       if (infos[i].name_hash ==
           static_cast<Hash32>(Enum::ConVarId::CameraDistance))
         cam_override = infos[i].has_override;
@@ -6930,11 +8062,11 @@ bool RunSuite28(const HostBindings &host,
   }
   host.MockSetConVarFloat(0x5EEDC0DEu, 1.0f); // session-local extra
   CHECK(ConVar::Count() == base_count + 1);
-  CHECK(ConVar::EnumerateInto(std::span<ConVarInfoAbi>(infos, 16)) ==
+  CHECK(ConVar::EnumerateInto(std::span<ConVarInfoAbi>(infos, 128)) ==
         base_count + 1);
   {
     bool saw_extra = false;
-    for (size_t i = 0; i < base_count + 1 && i < 16; ++i) {
+    for (size_t i = 0; i < base_count + 1 && i < 128; ++i) {
       if (infos[i].name_hash == static_cast<Hash32>(0x5EEDC0DEu)) {
         saw_extra = true;
         CHECK(infos[i].has_override && !infos[i].cheat_protected);
@@ -6942,6 +8074,24 @@ bool RunSuite28(const HostBindings &host,
     }
     CHECK(saw_extra);
   }
+
+  // --- ConCommand registry (generated, IDA-verified) + typed Run ---
+  CHECK(ConCommandName(Enum::ConCommandId::CameraCenter) ==
+        std::string_view("dota_camera_center"));
+  CHECK(ConCommandName(Enum::ConCommandId::DemoHero) ==
+        std::string_view("dota_demo_hero"));
+  CHECK(FindConCommandSpec(Hash("dota_courier_deliver"))->id ==
+        Enum::ConCommandId::CourierDeliver);
+  CHECK(!FindConCommandSpec(Hash("definitely_not_a_registered_command")));
+  CHECK(FindConCommandSpec(Hash("dota_minimap_create"))->cheat_protected);
+  CHECK(!FindConCommandSpec(Hash("dota_camera_set_position"))->cheat_protected);
+  CHECK(IsConCommandChildOf(Enum::ConCommandId::CameraCenter,
+                            Enum::ConCommandId::CameraCenter) == false);
+  // Run routes through the bridge without crashing; the mock host drops
+  // the command (no-op) below the Elevated tier, matching ExecuteCommand.
+  ConCommand::Run(Enum::ConCommandId::CameraCenter);
+  ConCommand::Run(Enum::ConCommandId::DemoHero, "npc_dota_hero_zuus");
+  ConCommand::Run(Enum::ConCommandId::CameraSetPosition, "0 0");
 
   std::printf("[Suite 28] PASSED (live Present/WndProc against real DXGI "
               "remains UNVERIFIED)\n");
@@ -8916,8 +10066,8 @@ bool RunSuite35(const HostBindings &host,
 
     size_t resp_sz = 0;
     uint32_t gc_resp = 0;
-    CHECK(!api->Net_RequestGC(kMsg, &out_payload, sizeof(out_payload),
-                               &gc_resp, &resp_sz));
+    CHECK(!api->Net_RequestGC(kMsg, &out_payload, sizeof(out_payload), &gc_resp,
+                              &resp_sz));
     CHECK(resp_sz == 0);
     // Mock GC observe path runs recv interceptors with an empty payload;
     // the tap guard rejects size-0 so no extra recv is counted.
@@ -9260,21 +10410,20 @@ bool RunSuite37(const HostBindings &host,
   pauses[3] = 1;
   pauses[5] = 2;
   host.MockSetSchemaField(s.hero, Hash("m_nPausesRemaining"), pauses,
-                           sizeof(pauses));
+                          sizeof(pauses));
   auto pr3 = rules.PausesRemaining(3);
   CHECK(pr3.HasValue() && pr3.Value() == 1);
   auto pr5 = rules.PausesRemaining(5);
   CHECK(pr5.HasValue() && pr5.Value() == 2);
   CHECK(!rules.PausesRemaining(64).HasValue());
   int32_t pauses_out[64]{};
-  CHECK(rules.PausesRemainingInto(std::span<int32_t>(pauses_out, 64)) ==
-        64u);
+  CHECK(rules.PausesRemainingInto(std::span<int32_t>(pauses_out, 64)) == 64u);
   CHECK(pauses_out[3] == 1 && pauses_out[5] == 2);
 
   float pause_times[64]{};
   pause_times[3] = 277.5f;
   host.MockSetSchemaField(s.hero, Hash("m_nLastPauseTime"), pause_times,
-                           sizeof(pause_times));
+                          sizeof(pause_times));
   auto lt3 = rules.LastPauseTime(3);
   CHECK(lt3.HasValue());
   CHECK_NEAR(lt3.Value(), 277.5f, 1e-3f);
@@ -9284,8 +10433,7 @@ bool RunSuite37(const HostBindings &host,
   SetSchema(host, s.hero, "m_nHeroPickState", int32_t{21});
   SetSchema(host, s.hero, "m_flHeroPickStateTransitionTime", 12.5f);
   CHECK(rules.HeroPickStateRaw() == 21);
-  CHECK(rules.HeroPickPhase() ==
-        HeroPick::DOTA_HEROPICK_STATE_CM_SELECT1);
+  CHECK(rules.HeroPickPhase() == HeroPick::DOTA_HEROPICK_STATE_CM_SELECT1);
   CHECK_NEAR(rules.HeroPickStateTransitionTime(), 12.5f, 1e-3f);
 
   SetSchema(host, s.hero, "m_nAllDraftPhase", int32_t{2});
@@ -9310,15 +10458,14 @@ bool RunSuite37(const HostBindings &host,
   SetSchema(host, s.hero, "m_nPlayerDraftActiveTeam", int32_t{2});
   SetSchema(host, s.hero, "m_fPlayerDraftChooseTime", 5.25f);
   CHECK(rules.IsPlayerDraft());
-  CHECK(rules.PlayerDraftPhase() ==
-        DraftPhase::DOTA_PLAYERDRAFT_STATE_DRAFT);
+  CHECK(rules.PlayerDraftPhase() == DraftPhase::DOTA_PLAYERDRAFT_STATE_DRAFT);
   CHECK(rules.PlayerDraftPick() == 9);
   CHECK(rules.PlayerDraftActiveTeam() == 2);
   CHECK_NEAR(rules.PlayerDraftChooseTime(), 5.25f, 1e-3f);
 
   float banks[2]{30.0f, 45.0f};
   host.MockSetSchemaField(s.hero, Hash("m_flPlayerDraftTimeBank"), banks,
-                           sizeof(banks));
+                          sizeof(banks));
   auto bank0 = rules.PlayerDraftTimeBank(0);
   auto bank1 = rules.PlayerDraftTimeBank(1);
   CHECK(bank0.HasValue() && bank1.HasValue());
@@ -9331,16 +10478,12 @@ bool RunSuite37(const HostBindings &host,
   CHECK(dota::CGameRules::DecodeMatchVote(2) == Vote::DOTAMatchVote_NEGATIVE);
   CHECK(dota::CGameRules::DecodeMatchVote(0) == Vote::DOTAMatchVote_INVALID);
   CHECK(dota::CGameRules::DecodeMatchVote(7) == Vote::DOTAMatchVote_INVALID);
-  CHECK(dota::CGameRules::DecodeMatchVote(-5) ==
-        Vote::DOTAMatchVote_INVALID);
+  CHECK(dota::CGameRules::DecodeMatchVote(-5) == Vote::DOTAMatchVote_INVALID);
   CHECK(dota::GameRules::DecodeMatchVote(1) == Vote::DOTAMatchVote_POSITIVE);
   CHECK(dota::GameRules::DecodeMatchVote(2) == Vote::DOTAMatchVote_NEGATIVE);
-  CHECK(dota::GameRules::DecodeMatchVote(99) ==
-        Vote::DOTAMatchVote_INVALID);
-  CHECK(human::GameRules::DecodeMatchVote(1) ==
-        Vote::DOTAMatchVote_POSITIVE);
-  CHECK(human::GameRules::DecodeMatchVote(0) ==
-        Vote::DOTAMatchVote_INVALID);
+  CHECK(dota::GameRules::DecodeMatchVote(99) == Vote::DOTAMatchVote_INVALID);
+  CHECK(human::GameRules::DecodeMatchVote(1) == Vote::DOTAMatchVote_POSITIVE);
+  CHECK(human::GameRules::DecodeMatchVote(0) == Vote::DOTAMatchVote_INVALID);
 
   // ---- Singleton facades: no live singleton in the mock, so every read
   // takes its documented empty default without crashing. ----

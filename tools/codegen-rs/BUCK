@@ -1,0 +1,30 @@
+# tools/codegen-rs/BUCK
+#
+# Rust + Askama renderer (pilot). Host/dev tooling only, never linked into
+# the SDK, host or plugins. The supported build is `just codegen-rs-build`
+# (cargo, locked deps via Cargo.lock); this target keeps the sources visible
+# to Buck like //tools:python_tools. A rust_binary target needs a prelude
+# Rust toolchain the repo does not configure yet (see toolchains/BUCK).
+
+filegroup(
+    name = "codegen_rs",
+    srcs = glob(["src/*.rs", "templates/*", "tests/**/*", "Cargo.toml", "Cargo.lock", "README.md", "BUCK", "buck-build.ps1", ".cargo/config.toml", "vendor/**/*", "vendor/**/.*", "vendor/**/.*/**/*"]),
+    visibility = ["PUBLIC"],
+)
+
+export_file(
+    name = "render_rs",
+    src = "src/main.rs",
+    visibility = ["PUBLIC"],
+)
+
+# Hermetic Rust binary via vendored cargo sources (no network, no registry).
+# The prelude in use has no Rust toolchain rules, so this genrule drives the
+# same locked offline build developers run (`just codegen-rs-build`), with
+# all paths derived from the script location (sandbox-layout independent).
+genrule(
+    name = "codegen_rs_bin",
+    srcs = [":codegen_rs"],
+    out = "codegen-rs.exe",
+    cmd = "pwsh -NoLogo -NoProfile -File %SRCS%\\buck-build.ps1 -SrcDir %SRCS% -Out %OUT%",
+)

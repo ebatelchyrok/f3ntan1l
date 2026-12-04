@@ -207,7 +207,7 @@ void PrintUsage(std::FILE *stream) {
       "  --check-drift          fail (exit 1) when the manifest drifted\n"
       "  --emit <family>        schema-fields|schema-arrays|schema-blobs|\n"
       "                         schema-strings|schema-enums|protobuf-fields|\n"
-      "                         events|event-payloads|loc|\n"
+      "                         events|event-payloads|event-fire|loc|\n"
       "                         domain-ids|recipes|talents|facets|items|\n"
       "                         abilities|buffs|heroes|units-buildings|\n"
       "                         ability-specials|special-kinds|map|hud|\n"

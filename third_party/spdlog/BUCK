@@ -1,0 +1,25 @@
+# third_party/spdlog/BUCK
+#
+# Vendored spdlog (header-only logging used by kananlib) - HOST-ONLY.
+#
+# Header-only usage: no compiled sources (SPDLOG_COMPILED_LIB is never
+# defined by consumers here). std::format-free logging macros degrade to
+# no-ops when <spdlog/spdlog.h> is absent; vendoring the headers keeps
+# kananlib's logging live instead.
+#
+# Must never be added to COFF (.obj) plugin targets (CRT/STL).
+# Only Direct-DLL host targets and host test binaries may depend on it.
+#
+# See README.fentanyl.md and UPSTREAM_COMMIT in this directory for provenance
+# and the update procedure.
+
+cxx_library(
+    name = "spdlog",
+    exported_headers = {
+        p[len("include/"):]: p
+        for p in glob(["include/**/*.h"])
+    },
+    header_namespace = "",
+    preferred_linkage = "static",
+    visibility = ["PUBLIC"],
+)

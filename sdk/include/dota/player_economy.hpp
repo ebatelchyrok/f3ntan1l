@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dota/entities.hpp"
+#include "dota/player_resource_abi.hpp"
 
 namespace dota {
 
@@ -67,6 +68,238 @@ public:
       return out;
     detail::g_Api->Player_GetPlayerInfo(econ_.player_id, &out);
     return out;
+  }
+
+  PlayerResourceStatsAbi ResourceStats() const noexcept {
+    PlayerResourceStatsAbi out{};
+    if (!IsValid() || !detail::g_Api || !detail::g_Api->Player_GetResourceStats)
+      return out;
+    detail::g_Api->Player_GetResourceStats(econ_.player_id, &out);
+    return out;
+  }
+
+  constexpr bool IsTeamPlayer() const noexcept {
+    return IsValid() && Team() != Enum::TeamNum::None;
+  }
+
+  std::string_view PlayerName() const noexcept {
+    const auto stats = ResourceStats();
+    return HasPlayerResourceStatValid(stats.valid_mask,
+                                      PlayerResourceStatValid::Identity)
+               ? stats.name
+               : std::string_view{};
+  }
+  bool FullyJoined() const noexcept {
+    const auto stats = ResourceStats();
+    return HasPlayerResourceStatValid(stats.valid_mask,
+                                      PlayerResourceStatValid::Identity) &&
+           stats.fully_joined;
+  }
+  bool IsFakeClient() const noexcept {
+    const auto stats = ResourceStats();
+    return HasPlayerResourceStatValid(stats.valid_mask,
+                                      PlayerResourceStatValid::Identity) &&
+           stats.fake_client;
+  }
+  bool IsBroadcaster() const noexcept {
+    const auto stats = ResourceStats();
+    return HasPlayerResourceStatValid(stats.valid_mask,
+                                      PlayerResourceStatValid::Identity) &&
+           stats.broadcaster;
+  }
+  uint32_t BroadcasterChannel() const noexcept {
+    const auto stats = ResourceStats();
+    return HasPlayerResourceStatValid(stats.valid_mask,
+                                      PlayerResourceStatValid::Identity)
+               ? stats.broadcaster_channel
+               : 0u;
+  }
+  uint32_t BroadcasterChannelSlot() const noexcept {
+    const auto stats = ResourceStats();
+    return HasPlayerResourceStatValid(stats.valid_mask,
+                                      PlayerResourceStatValid::Identity)
+               ? stats.broadcaster_channel_slot
+               : 0u;
+  }
+  int32_t ConnectionState() const noexcept {
+    const auto stats = ResourceStats();
+    return HasPlayerResourceStatValid(stats.valid_mask,
+                                      PlayerResourceStatValid::Identity)
+               ? stats.connection_state
+               : 0;
+  }
+
+  bool CanRepick() const noexcept {
+    const auto stats = ResourceStats();
+    return HasPlayerResourceStatValid(stats.valid_mask,
+                                      PlayerResourceStatValid::Draft) &&
+           stats.can_repick;
+  }
+  bool HasRandomed() const noexcept {
+    const auto stats = ResourceStats();
+    return HasPlayerResourceStatValid(stats.valid_mask,
+                                      PlayerResourceStatValid::Draft) &&
+           stats.has_randomed;
+  }
+  Gold CustomBuybackCost() const noexcept {
+    const auto stats = ResourceStats();
+    return Gold{HasPlayerResourceStatValid(stats.valid_mask,
+                                           PlayerResourceStatValid::Draft)
+                    ? stats.custom_buyback_cost
+                    : 0};
+  }
+  int32_t SelectedHeroID() const noexcept {
+    const auto stats = ResourceStats();
+    return HasPlayerResourceStatValid(stats.valid_mask,
+                                      PlayerResourceStatValid::Draft)
+               ? stats.selected_hero_id
+               : 0;
+  }
+  int32_t TeamSlot() const noexcept {
+    const auto stats = ResourceStats();
+    return HasPlayerResourceStatValid(stats.valid_mask,
+                                      PlayerResourceStatValid::Draft)
+               ? stats.team_slot
+               : -1;
+  }
+
+  int32_t LastHitStreak() const noexcept {
+    const auto stats = ResourceStats();
+    return HasPlayerResourceStatValid(stats.valid_mask,
+                                      PlayerResourceStatValid::Scoreboard)
+               ? stats.last_hit_streak
+               : 0;
+  }
+  int32_t LastHitMultikill() const noexcept {
+    const auto stats = ResourceStats();
+    return HasPlayerResourceStatValid(stats.valid_mask,
+                                      PlayerResourceStatValid::Scoreboard)
+               ? stats.last_hit_multikill
+               : 0;
+  }
+  int32_t NearbyCreepDeaths() const noexcept {
+    const auto stats = ResourceStats();
+    return HasPlayerResourceStatValid(stats.valid_mask,
+                                      PlayerResourceStatValid::Scoreboard)
+               ? stats.nearby_creep_deaths
+               : 0;
+  }
+  int32_t ClaimedDenies() const noexcept {
+    const auto stats = ResourceStats();
+    return HasPlayerResourceStatValid(stats.valid_mask,
+                                      PlayerResourceStatValid::Scoreboard)
+               ? stats.claimed_denies
+               : 0;
+  }
+  int32_t ClaimedMisses() const noexcept {
+    const auto stats = ResourceStats();
+    return HasPlayerResourceStatValid(stats.valid_mask,
+                                      PlayerResourceStatValid::Scoreboard)
+               ? stats.claimed_misses
+               : 0;
+  }
+  int32_t Misses() const noexcept {
+    const auto stats = ResourceStats();
+    return HasPlayerResourceStatValid(stats.valid_mask,
+                                      PlayerResourceStatValid::Scoreboard)
+               ? stats.misses
+               : 0;
+  }
+
+  float Healing() const noexcept {
+    const auto stats = ResourceStats();
+    return HasPlayerResourceStatValid(stats.valid_mask,
+                                      PlayerResourceStatValid::Utility)
+               ? stats.healing
+               : 0.0f;
+  }
+  Duration Stuns() const noexcept {
+    const auto stats = ResourceStats();
+    return Duration{HasPlayerResourceStatValid(stats.valid_mask,
+                                               PlayerResourceStatValid::Utility)
+                        ? stats.stuns
+                        : 0.0f};
+  }
+  int32_t TowerKills() const noexcept {
+    const auto stats = ResourceStats();
+    return HasPlayerResourceStatValid(stats.valid_mask,
+                                      PlayerResourceStatValid::Utility)
+               ? stats.tower_kills
+               : 0;
+  }
+  int32_t RoshanKills() const noexcept {
+    const auto stats = ResourceStats();
+    return HasPlayerResourceStatValid(stats.valid_mask,
+                                      PlayerResourceStatValid::Utility)
+               ? stats.roshan_kills
+               : 0;
+  }
+  int32_t RunePickups() const noexcept {
+    const auto stats = ResourceStats();
+    return HasPlayerResourceStatValid(stats.valid_mask,
+                                      PlayerResourceStatValid::Utility)
+               ? stats.rune_pickups
+               : 0;
+  }
+
+  Gold GoldSpentOnSupport() const noexcept {
+    const auto stats = ResourceStats();
+    return Gold{HasPlayerResourceStatValid(stats.valid_mask,
+                                           PlayerResourceStatValid::Spending)
+                    ? stats.gold_spent_on_support
+                    : 0};
+  }
+  Gold GoldSpentOnConsumables() const noexcept {
+    const auto stats = ResourceStats();
+    return Gold{HasPlayerResourceStatValid(stats.valid_mask,
+                                           PlayerResourceStatValid::Spending)
+                    ? stats.gold_spent_on_consumables
+                    : 0};
+  }
+  Gold GoldSpentOnItems() const noexcept {
+    const auto stats = ResourceStats();
+    return Gold{HasPlayerResourceStatValid(stats.valid_mask,
+                                           PlayerResourceStatValid::Spending)
+                    ? stats.gold_spent_on_items
+                    : 0};
+  }
+  Gold GoldSpentOnBuybacks() const noexcept {
+    const auto stats = ResourceStats();
+    return Gold{HasPlayerResourceStatValid(stats.valid_mask,
+                                           PlayerResourceStatValid::Spending)
+                    ? stats.gold_spent_on_buybacks
+                    : 0};
+  }
+  Gold GoldLostToDeath() const noexcept {
+    const auto stats = ResourceStats();
+    return Gold{HasPlayerResourceStatValid(stats.valid_mask,
+                                           PlayerResourceStatValid::Spending)
+                    ? stats.gold_lost_to_death
+                    : 0};
+  }
+  Gold TotalGoldSpent() const noexcept {
+    const auto stats = ResourceStats();
+    if (!HasPlayerResourceStatValid(stats.valid_mask,
+                                    PlayerResourceStatValid::Spending))
+      return {};
+    return Gold{stats.gold_spent_on_support + stats.gold_spent_on_consumables +
+                stats.gold_spent_on_items + stats.gold_spent_on_buybacks};
+  }
+  Duration CustomBuybackCooldown() const noexcept {
+    const auto stats = ResourceStats();
+    return Duration{HasPlayerResourceStatValid(
+                        stats.valid_mask, PlayerResourceStatValid::Spending)
+                        ? stats.custom_buyback_cooldown
+                        : 0.0f};
+  }
+
+  int32_t KillsDoneToHero(int32_t opposing_team_member) const noexcept {
+    const auto stats = ResourceStats();
+    if (!HasPlayerResourceStatValid(stats.valid_mask,
+                                    PlayerResourceStatValid::KillMatrix) ||
+        opposing_team_member < 0 || opposing_team_member >= 24)
+      return 0;
+    return stats.kills_per_opposing_team_member[opposing_team_member];
   }
 
   Handle CourierHandle() const noexcept {

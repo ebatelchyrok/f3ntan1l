@@ -388,6 +388,116 @@ inline size_t ToUpperCopy(std::string_view src, std::span<char> dst) noexcept {
   return n;
 }
 
+// ---- owned split / join over caller buffers (no heap) ----
+
+// Splits s on delim into out[], returns segment count (may exceed
+// out.size(); only the first out.size() are stored — compare with the
+// return to detect truncation). Empty segments skipped unless keep_empty.
+inline size_t SplitTo(std::string_view s, char delim,
+                      std::span<std::string_view> out,
+                      bool keep_empty = false) noexcept {
+  size_t total = 0;
+  size_t beg = 0;
+  for (size_t i = 0; i <= s.size(); ++i) {
+    if (i == s.size() || s[i] == delim) {
+      std::string_view seg = s.substr(beg, i - beg);
+      if (!seg.empty() || keep_empty) {
+        if (total < out.size())
+          out[total] = seg;
+        ++total;
+      }
+      beg = i + 1;
+    }
+  }
+  return total;
+}
+
+// Joins parts with delim into out[], returns bytes that WOULD be written
+// (compare with out.size() to detect truncation; always NUL-safe: never
+// writes past out.size(), never NUL-terminates — views only).
+// ---- fixed-point float formatting (no CRT, rounded, deterministic) ----
+
+inline size_t Join(std::span<const std::string_view> parts, char delim,
+                   std::span<char> out) noexcept {
+  size_t need = 0;
+  for (size_t p = 0; p < parts.size(); ++p) {
+    if (p > 0) {
+      if (need < out.size())
+        out[need] = delim;
+      ++need;
+    }
+    for (char c : parts[p]) {
+      if (need < out.size())
+        out[need] = c;
+      ++need;
+    }
+  }
+  return need;
+}
+
+// ---- minimal JSON writer over any StrBuf (HUD, configs, snapshots) ----
+template <typename Buf>
+struct JsonWriter {
+  Buf* b_ = nullptr;
+  uint8_t depth_ = 0;
+  bool first_[8]{};
+  bool expect_value_ = false;
+
+  JsonWriter() noexcept = default;
+  explicit JsonWriter(Buf& b) noexcept { reset(b); }
+
+  void reset(Buf& b) noexcept { b_ = &b; depth_ = 0; first_[0] = true; expect_value_ = false; }
+
+  void preValue() noexcept {
+    if (b_ == nullptr) return;
+    if (expect_value_) { expect_value_ = false; return; }
+    if (!first_[depth_]) b_->Append(",");
+    first_[depth_] = false;
+  }
+
+  void key(std::string_view k) noexcept {
+    if (b_ == nullptr) return;
+    preValue();
+    appendQuoted(k);
+    b_->Append(":");
+    expect_value_ = true;
+  }
+  void beginObject() noexcept { if (b_ == nullptr) return; preValue(); b_->Append("{"); if (depth_ < 7) { ++depth_; first_[depth_] = true; } }
+  void endObject() noexcept { if (b_ == nullptr) return; if (depth_ > 0) --depth_; b_->Append("}"); }
+  void beginArray() noexcept { if (b_ == nullptr) return; preValue(); b_->Append("["); if (depth_ < 7) { ++depth_; first_[depth_] = true; } }
+  void endArray() noexcept { if (b_ == nullptr) return; if (depth_ > 0) --depth_; b_->Append("]"); }
+  void value(std::string_view v) noexcept { if (b_ == nullptr) return; preValue(); appendQuoted(v); }
+  void value(int64_t v) noexcept { if (b_ == nullptr) return; preValue(); b_->AppendInt(v); }
+  void value(uint64_t v) noexcept { if (b_ == nullptr) return; preValue(); b_->AppendUInt(v); }
+  void value(int32_t v) noexcept { value(static_cast<int64_t>(v)); }
+  void value(uint32_t v) noexcept { value(static_cast<uint64_t>(v)); }
+  void value(float v, int prec = 2) noexcept { if (b_ == nullptr) return; preValue(); b_->AppendFloatFmt(v, prec); }
+  void value(double v, int prec = 2) noexcept { value(static_cast<float>(v), prec); }
+  void value(bool v) noexcept { if (b_ == nullptr) return; preValue(); b_->Append(v ? "true" : "false"); }
+  void null() noexcept { if (b_ == nullptr) return; preValue(); b_->Append("null"); }
+  void raw(std::string_view already_json) noexcept { if (b_ == nullptr) return; preValue(); b_->Append(already_json); }
+
+  void appendQuoted(std::string_view s) noexcept {
+    static constexpr char kH[] = "0123456789abcdef";
+    b_->Append("\"");
+    for (char c : s) {
+      if (c == '"') b_->Append("\\\"");
+      else if (c == '\\') b_->Append("\\\\");
+      else if (c == '\n') b_->Append("\\n");
+      else if (c == '\r') b_->Append("\\r");
+      else if (c == '\t') b_->Append("\\t");
+      else if (static_cast<unsigned char>(c) < 0x20) {
+        b_->Append("\\u00");
+        b_->Append(std::string_view(&kH[(c >> 4) & 0xF], 1));
+        b_->Append(std::string_view(&kH[c & 0xF], 1));
+      } else {
+        b_->Append(std::string_view(&c, 1));
+      }
+    }
+    b_->Append("\"");
+  }
+};
+
 } // namespace fn
 
 // Compile-time smoke: trimming, matching, and raw integer parsing.

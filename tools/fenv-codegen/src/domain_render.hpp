@@ -21,6 +21,18 @@ bool RenderTalents(const DomainTables &tables, std::string &out,
                    std::string &error);
 bool RenderFacets(const DomainTables &tables, std::string &out,
                   std::string &error);
+// Shared struct/array blocks. The standalone artifacts and the composite
+// game-database artifact use the same renderers so row formatting cannot drift.
+void AppendRecipeSpec(std::size_t component_slots, std::string &out);
+void AppendRecipeTable(const std::vector<DomainRecipeRow> &rows,
+                       std::size_t component_slots, std::string &out);
+void AppendTalentSpec(std::string &out);
+void AppendTalentTable(const std::vector<DomainTalentRow> &rows,
+                       std::string &out);
+void AppendFacetSpec(std::string &out);
+void AppendFacetTable(const std::vector<DomainFacetRow> &rows,
+                      std::string &out);
+
 bool RenderItems(const DomainTables &tables, std::string &out,
                  std::string &error);
 bool RenderAbilities(const DomainTables &tables, std::string &out,

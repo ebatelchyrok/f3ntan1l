@@ -16,15 +16,16 @@
  * and a scan that is not unique or whose displacement differs disables the
  * probe instead of using a stale value.
  *
- * Anchors (for review only, never compiled in — the check script asserts them):
- *   OrderQueueCount            client +0x1C19BD1  `mov edi,[r14+0x9A0]`
- *   OrderQueueEntries          client +0x1C19C6C  `shl rbx,6` / `add
- * rbx,[r14+0x9A8]` OrderQueueAppend           client +0x1C19D0A  `dec
+ * Anchors (for review only, never compiled in - the check script asserts them).
+ * 6996 (SR 11274611) unique pattern matches; signatures unchanged:
+ *   OrderQueueCount            client +0x1C1A0C1  `mov edi,[r14+0x9A0]`
+ *   OrderQueueEntries          client +0x1C1A15C  `shl rbx,6` / `add
+ * rbx,[r14+0x9A8]` OrderQueueAppend           client +0x1C1A1FA  `dec
  * [r14+0x9A0]` / `lea rcx,[r14+0x9A0]` ProjectileSpawnCore        client
- * +0x1BECDC0  `sub_181BECDC0` prologue NavMeshGetGroundHeight     server
- * +0x2C949A0  `CNavMesh::GetGroundHeight` NavMeshGetNearestNav       server
- * +0x2C960F0  `CNavMesh::GetNearestNav` GameEntitySystem           client
- * +0x1876F2B  mirror of `dwGameEntitySystem`
+ * +0x1BED2B0  prologue at the new anchor (was sub_181BECDC0 in 6993)
+ * NavMeshGetGroundHeight     server +0x2C957C0  `CNavMesh::GetGroundHeight`
+ * NavMeshGetNearestNav       server +0x2C96F10  `CNavMesh::GetNearestNav`
+ * GameEntitySystem           client +0x187741B  mirror of `dwGameEntitySystem`
  */
 #pragma once
 #ifndef FENV_WORKER_PROBE_PATTERNS_HPP

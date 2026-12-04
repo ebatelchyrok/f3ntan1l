@@ -88,10 +88,9 @@ std::string_view TrimAscii(std::string_view text) {
           text[begin] == '\r' || text[begin] == '\f' || text[begin] == '\v')) {
     ++begin;
   }
-  while (end > begin &&
-         (text[end - 1] == ' ' || text[end - 1] == '\t' ||
-          text[end - 1] == '\n' || text[end - 1] == '\r' ||
-          text[end - 1] == '\f' || text[end - 1] == '\v')) {
+  while (end > begin && (text[end - 1] == ' ' || text[end - 1] == '\t' ||
+                         text[end - 1] == '\n' || text[end - 1] == '\r' ||
+                         text[end - 1] == '\f' || text[end - 1] == '\v')) {
     --end;
   }
   return text.substr(begin, end - begin);
@@ -211,8 +210,8 @@ bool ParseEnumBlock(std::string_view header, std::size_t &at,
   std::size_t cursor = enum_at + 4;
   const auto skip_space = [&header](std::size_t &pos) {
     while (pos < header.size() &&
-           (header[pos] == ' ' || header[pos] == '\t' ||
-            header[pos] == '\n' || header[pos] == '\r')) {
+           (header[pos] == ' ' || header[pos] == '\t' || header[pos] == '\n' ||
+            header[pos] == '\r')) {
       ++pos;
     }
   };
@@ -272,10 +271,10 @@ bool ParseEnumBlock(std::string_view header, std::size_t &at,
   std::size_t line_begin = 0;
   while (line_begin <= body.size()) {
     const std::size_t line_end = body.find('\n', line_begin);
-    const std::string_view raw_line =
-        body.substr(line_begin, (line_end == std::string_view::npos
-                                     ? body.size()
-                                     : line_end) - line_begin);
+    const std::string_view raw_line = body.substr(
+        line_begin,
+        (line_end == std::string_view::npos ? body.size() : line_end) -
+            line_begin);
     std::string line(raw_line);
     const std::size_t comment = line.find("//");
     if (comment != std::string::npos) {
@@ -299,14 +298,12 @@ bool ParseEnumBlock(std::string_view header, std::size_t &at,
         ++pos;
       }
       if (!member.empty() && seen.insert(member).second) {
-        while (pos < line.size() &&
-               (line[pos] == ' ' || line[pos] == '\t')) {
+        while (pos < line.size() && (line[pos] == ' ' || line[pos] == '\t')) {
           ++pos;
         }
         if (pos < line.size() && line[pos] == '=') {
           ++pos;
-          while (pos < line.size() &&
-                 (line[pos] == ' ' || line[pos] == '\t')) {
+          while (pos < line.size() && (line[pos] == ' ' || line[pos] == '\t')) {
             ++pos;
           }
           std::string num = line.substr(pos);
@@ -484,9 +481,9 @@ SchemaEnumTables BuildSchemaEnumTables(const DumpIR &ir,
   (void)repo_root;
   SchemaEnumTables tables;
   // module stem -> sanitized name -> (underlying, members list in dump order)
-  std::map<std::string, std::map<std::string,
-                                 std::pair<std::string,
-                                           std::vector<SchemaEnumMember>>>>
+  std::map<std::string,
+           std::map<std::string,
+                    std::pair<std::string, std::vector<SchemaEnumMember>>>>
       by_module;
   std::map<std::string, std::int64_t> skips;
   for (const EnumIR &enum_ir : ir.enums) {
@@ -586,14 +583,12 @@ SchemaEnumTables BuildSchemaEnumTables(const DumpIR &ir,
       if ((module == "client" || module == "server") &&
           client_it != by_module.end() && server_it != by_module.end() &&
           client_it->second.count(name) != 0 &&
-          server_it->second.count(name) != 0 &&
-          shared.count(name) == 0) {
+          server_it->second.count(name) != 0 && shared.count(name) == 0) {
         emit_name = name + (module == "client" ? "_Client" : "_Server");
       }
       SchemaEnumDecl out_decl;
       out_decl.name = emit_name;
-      out_decl.underlying =
-          SchemaEnumWidth(decl.second, decl.first);
+      out_decl.underlying = SchemaEnumWidth(decl.second, decl.first);
       out_decl.members = decl.second;
       per_module[module].push_back(std::move(out_decl));
     }
@@ -640,7 +635,10 @@ SchemaEnumTables BuildSchemaEnumTables(const DumpIR &ir,
               return lhs.module < rhs.module;
             });
   const bool from_ir = !ir.enums.empty();
-  tables.source = from_ir ? "dump_json" : "none";
+  const auto schema_it = ir.meta.sources.find("schema");
+  const std::string schema_source =
+      schema_it == ir.meta.sources.end() ? "dump_json" : schema_it->second;
+  tables.source = from_ir ? schema_source : "none";
   tables.counts["schema_enum_emitted"] = emitted;
   tables.counts["schema_enum_modules"] =
       static_cast<std::int64_t>(tables.modules.size());
@@ -650,19 +648,19 @@ SchemaEnumTables BuildSchemaEnumTables(const DumpIR &ir,
   return tables;
 }
 
-bool LoadCommittedSchemaEnums(const fs::path &repo_root,
-                              SchemaEnumTables &out, std::string &error) {
+bool LoadCommittedSchemaEnums(const fs::path &repo_root, SchemaEnumTables &out,
+                              std::string &error) {
   error.clear();
   out = SchemaEnumTables{};
   const fs::path root = repo_root / "third_party" / "internal-sdk";
   if (!PathIsDirectory(root)) {
-    error = "third_party/internal-sdk directory is missing: " +
-            PathForLog(root);
+    error =
+        "third_party/internal-sdk directory is missing: " + PathForLog(root);
     return false;
   }
-  std::map<std::string, std::map<std::string,
-                                 std::pair<std::string,
-                                           std::vector<SchemaEnumMember>>>>
+  std::map<std::string,
+           std::map<std::string,
+                    std::pair<std::string, std::vector<SchemaEnumMember>>>>
       by_module;
   std::map<std::string, std::int64_t> skips;
   std::error_code iter_error;
@@ -749,8 +747,7 @@ bool LoadCommittedSchemaEnums(const fs::path &repo_root,
       if ((module == "client" || module == "server") &&
           client_it != by_module.end() && server_it != by_module.end() &&
           client_it->second.count(name) != 0 &&
-          server_it->second.count(name) != 0 &&
-          shared.count(name) == 0) {
+          server_it->second.count(name) != 0 && shared.count(name) == 0) {
         emit_name = name + (module == "client" ? "_Client" : "_Server");
       }
       SchemaEnumDecl out_decl;
@@ -964,16 +961,15 @@ bool ParseCommittedEnumsHeader(const std::string &text,
       ++cursor;
     }
     const std::size_t body_begin = text.find('{', cursor);
-    const std::size_t body_end =
-        body_begin == std::string::npos
-            ? std::string::npos
-            : text.find("};", body_begin);
+    const std::size_t body_end = body_begin == std::string::npos
+                                     ? std::string::npos
+                                     : text.find("};", body_begin);
     if (body_begin == std::string::npos || body_end == std::string::npos) {
       at = enum_at + 11;
       continue;
     }
-    const std::string_view body =
-        std::string_view(text).substr(body_begin + 1, body_end - body_begin - 1);
+    const std::string_view body = std::string_view(text).substr(
+        body_begin + 1, body_end - body_begin - 1);
     std::size_t members = 0;
     std::size_t scan = 0;
     while (scan < body.size()) {
@@ -1000,9 +996,8 @@ bool ParseCommittedEnumsHeader(const std::string &text,
 
 } // namespace
 
-SchemaEnumParity
-CheckCommittedSchemaEnumParity(const SchemaEnumTables &tables,
-                               const fs::path &committed_dir) {
+SchemaEnumParity CheckCommittedSchemaEnumParity(const SchemaEnumTables &tables,
+                                                const fs::path &committed_dir) {
   SchemaEnumParity parity;
   std::map<std::string, SchemaEnumParityEnum> committed;
   bool saw_umbrella = false;
@@ -1012,47 +1007,45 @@ CheckCommittedSchemaEnumParity(const SchemaEnumTables &tables,
     const fs::directory_iterator end;
     if (iter_error) {
       parity.available = false;
-      parity.reason =
-          "cannot read committed dir " + PathForLog(committed_dir);
+      parity.reason = "cannot read committed dir " + PathForLog(committed_dir);
       return parity;
     }
     for (; it != end; it.increment(iter_error)) {
-    if (iter_error) {
-      break;
-    }
-    const std::string name = it->path().filename().generic_string();
-    if (name == kSchemaEnumsUmbrellaName) {
-      saw_umbrella = true;
-      continue;
-    }
-    constexpr std::string_view kPrefix = "schema_enums_";
-    constexpr std::string_view kSuffix = ".gen.hpp";
-    if (name.size() <= kPrefix.size() + kSuffix.size() ||
-        name.substr(0, kPrefix.size()) != kPrefix ||
-        name.substr(name.size() - kSuffix.size()) != kSuffix) {
-      continue;
-    }
-    const std::string module =
-        name.substr(kPrefix.size(),
-                    name.size() - kPrefix.size() - kSuffix.size());
-    std::string text;
-    std::string error;
-    if (!ReadTextFileUtf8(it->path(), text, error)) {
-      parity.available = false;
-      parity.reason = "cannot read committed " + PathForLog(it->path());
-      return parity;
-    }
-    if (!ParseCommittedEnumsHeader(text, module, committed, error)) {
-      parity.available = false;
-      parity.reason = error;
-      return parity;
-    }
+      if (iter_error) {
+        break;
+      }
+      const std::string name = it->path().filename().generic_string();
+      if (name == kSchemaEnumsUmbrellaName) {
+        saw_umbrella = true;
+        continue;
+      }
+      constexpr std::string_view kPrefix = "schema_enums_";
+      constexpr std::string_view kSuffix = ".gen.hpp";
+      if (name.size() <= kPrefix.size() + kSuffix.size() ||
+          name.substr(0, kPrefix.size()) != kPrefix ||
+          name.substr(name.size() - kSuffix.size()) != kSuffix) {
+        continue;
+      }
+      const std::string module = name.substr(
+          kPrefix.size(), name.size() - kPrefix.size() - kSuffix.size());
+      std::string text;
+      std::string error;
+      if (!ReadTextFileUtf8(it->path(), text, error)) {
+        parity.available = false;
+        parity.reason = "cannot read committed " + PathForLog(it->path());
+        return parity;
+      }
+      if (!ParseCommittedEnumsHeader(text, module, committed, error)) {
+        parity.available = false;
+        parity.reason = error;
+        return parity;
+      }
     }
   }
   if (!saw_umbrella && committed.empty()) {
     parity.available = false;
-    parity.reason = "no committed schema_enums headers in " +
-                    PathForLog(committed_dir);
+    parity.reason =
+        "no committed schema_enums headers in " + PathForLog(committed_dir);
     return parity;
   }
   parity.available = true;
@@ -1082,6 +1075,9 @@ CheckCommittedSchemaEnumParity(const SchemaEnumTables &tables,
   for (const std::string &key : emitted_keys) {
     if (committed_keys.count(key) == 0) {
       ++parity.extra;
+      if (parity.mismatches.size() < 12) {
+        parity.mismatches.push_back("extra: " + key);
+      }
     }
   }
   {
@@ -1089,6 +1085,9 @@ CheckCommittedSchemaEnumParity(const SchemaEnumTables &tables,
     for (const std::string &key : committed_keys) {
       if (emitted_set.count(key) == 0) {
         ++parity.missing;
+        if (parity.mismatches.size() < 12) {
+          parity.mismatches.push_back("missing: " + key);
+        }
       }
     }
   }
@@ -1105,11 +1104,11 @@ CheckCommittedSchemaEnumParity(const SchemaEnumTables &tables,
     } else {
       ++parity.mismatched;
       if (parity.mismatches.size() < 12) {
-        parity.mismatches.push_back(
-            fqn + ": members/width mismatch (dump=" +
-            std::to_string(decl_ptr->members.size()) + "/" + emitted_width[fqn] +
-            ", committed=" + std::to_string(found->second.members) + "/" +
-            found->second.width + ")");
+        parity.mismatches.push_back(fqn + ": members/width mismatch (dump=" +
+                                    std::to_string(decl_ptr->members.size()) +
+                                    "/" + emitted_width[fqn] + ", committed=" +
+                                    std::to_string(found->second.members) +
+                                    "/" + found->second.width + ")");
       }
     }
   }

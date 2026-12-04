@@ -9,6 +9,8 @@
 
 #include <dota/script.hpp>
 
+#include <span>
+
 using namespace dota;
 using namespace dota::literals;
 
@@ -79,12 +81,14 @@ public:
       size_t n = 0;
       if (auto ult = me.Ultimate())
         pool[n++] = ult;
+      // Typed predicate on live snapshot: caller-owned buffer, no shared state.
       if (auto nuke = me.FindAbility(
               [](const CAbility &a) { return a.IsReady(); })) {
         if (n < 4)
           pool[n++] = *nuke;
       }
-      if (const auto plan = combo::PlanCombo(me, target, {pool, n})) {
+      if (const auto plan =
+              combo::PlanCombo(me, target, std::span<const CAbility>(pool, n))) {
         if (plan->kills || plan->total_dealt.value > 0.0f)
           combo::CommitCombo(me, *plan);
       }

@@ -16,6 +16,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -287,15 +288,30 @@ template <typename Key>
 void CountRowSets(SchemaParityFamily &family,
                   const std::set<Key> &committed_keys,
                   const std::vector<Key> &emitted_keys) {
+  constexpr std::size_t kNameCap = 8; // capped names for diagnostics
   for (const Key &key : emitted_keys) {
     if (committed_keys.count(key) == 0) {
       ++family.extra;
+      if (family.extra_names.size() < kNameCap) {
+        if constexpr (std::is_convertible_v<Key, std::string>) {
+          family.extra_names.emplace_back(key);
+        } else {
+          family.extra_names.push_back(std::to_string(key));
+        }
+      }
     }
   }
   std::set<Key> emitted_set(emitted_keys.begin(), emitted_keys.end());
   for (const Key &key : committed_keys) {
     if (emitted_set.count(key) == 0) {
       ++family.missing;
+      if (family.missing_names.size() < kNameCap) {
+        if constexpr (std::is_convertible_v<Key, std::string>) {
+          family.missing_names.emplace_back(key);
+        } else {
+          family.missing_names.push_back(std::to_string(key));
+        }
+      }
     }
   }
 }

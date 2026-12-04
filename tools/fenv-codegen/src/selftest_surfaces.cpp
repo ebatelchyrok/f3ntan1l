@@ -29,7 +29,7 @@
 
 namespace {
 
-// The 25 dump fields the committed script surface resolves, with the SDK
+// The 26 dump fields the committed script surface resolves, with the SDK
 // value spelling the reference registry uses. Mirrors the current dump so
 // the synthetic self-test IR carries representative scalar shapes.
 struct SyntheticSurfaceField {
@@ -55,6 +55,7 @@ constexpr SyntheticSurfaceField kSyntheticSurfaceFields[] = {
     {"m_flIntellect", "float", 4, false},
     {"m_flLastCastClickTime", "float", 4, false},
     {"m_iNightTimeVisionRange", "int32_t", 4, false},
+    {"night_vision", "int32_t", 4, false},
     {"m_iPrimaryAttribute", "int32_t", 4, false},
     {"m_flProjectileSpeed", "float", 4, false},
     {"m_iProjectileSpeed", "int32_t", 4, false},
@@ -211,6 +212,9 @@ void SelfTestScriptSurface(TestState &test, const Cli &cli) {
     ScriptSurfaceOverrides overrides;
     overrides.loaded = true;
     overrides.aliases["m_iProjectileSpeed"] = "ProjectileSpeedInt";
+    overrides.ordered.emplace_back("m_iProjectileSpeed", "ProjectileSpeedInt");
+    overrides.aliases["m_flProjectileSpeed"] = "ProjectileSpeed";
+    overrides.ordered.emplace_back("m_flProjectileSpeed", "ProjectileSpeed");
     std::vector<std::string> referenced = {"AttackPoint", "ProjectileSpeed",
                                            "ProjectileSpeedInt"};
     ScriptSurfaceTables tables;
@@ -246,6 +250,7 @@ void SelfTestScriptSurface(TestState &test, const Cli &cli) {
     ScriptSurfaceOverrides overrides;
     overrides.loaded = true;
     overrides.aliases["m_flMissing"] = "Missing";
+    overrides.ordered.emplace_back("m_flMissing", "Missing");
     ScriptSurfaceTables tables;
     std::string error;
     test.Check(!BuildScriptSurfaceTables(schema, overrides, {"AttackPoint"},
@@ -259,13 +264,14 @@ void SelfTestScriptSurface(TestState &test, const Cli &cli) {
       std::string nested_error;
       test.Check(!BuildScriptSurfaceTables(schema, good, {"Nope"}, tables,
                                            nested_error) &&
-                     !error.empty(),
+                     !nested_error.empty(),
                  "script-surface: referenced alias without a field fails");
     }
     {
       ScriptSurfaceOverrides bad_ident;
       bad_ident.loaded = true;
       bad_ident.aliases["m_flAttackPoint"] = "9lives";
+    bad_ident.ordered.emplace_back("m_flAttackPoint", "9lives");
       std::string nested_error;
       test.Check(!BuildScriptSurfaceTables(schema, bad_ident, {"AttackPoint"},
                                            tables, nested_error) &&
@@ -276,6 +282,7 @@ void SelfTestScriptSurface(TestState &test, const Cli &cli) {
       ScriptSurfaceOverrides api;
       api.loaded = true;
       api.aliases["m_flAttackPoint"] = "Read";
+    api.ordered.emplace_back("m_flAttackPoint", "Read");
       std::string nested_error;
       test.Check(!BuildScriptSurfaceTables(schema, api, {"AttackPoint"}, tables,
                                            nested_error) &&
@@ -291,6 +298,7 @@ void SelfTestScriptSurface(TestState &test, const Cli &cli) {
       ScriptSurfaceOverrides both;
       both.loaded = true;
       both.aliases["m_flImaginary"] = "AttackPoint";
+    both.ordered.emplace_back("m_flImaginary", "AttackPoint");
       std::string nested_error;
       test.Check(!BuildScriptSurfaceTables(two_schema, both,
                                            {"PointA", "AttackPoint"}, tables,

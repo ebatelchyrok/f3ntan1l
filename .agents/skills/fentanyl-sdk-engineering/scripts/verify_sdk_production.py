@@ -3,11 +3,10 @@
 Production verification gate for the Fentanyl C++20/23 Dual-Backend SDK.
 
 Stages:
-  1. Optional (--regen): regenerate typed domain headers via tools/gen_domain_sdk.py.
-  2. Static regex hygiene scan across sdk/include/ (no exceptions, RTTI, CRT STL, or hardcoded offsets).
-  3. Full Buck2 build: `buck2 build //... --show-output`.
-  4. COFF .obj audit on every `*_obj` target against host/src/coff_loader.cpp LookupSafeCoffExternal.
-  5. Headless test execution via //tests:fentanyl_sdk_tests with host/test/farmer .dll and .obj paths.
+  1. Static regex hygiene scan across sdk/include/ (no exceptions, RTTI, CRT STL, or hardcoded offsets).
+  2. Full Buck2 build: `buck2 build //... --show-output`.
+  3. COFF .obj audit on every `*_obj` target against host/src/coff_loader.cpp LookupSafeCoffExternal.
+  4. Headless test execution via //tests:fentanyl_sdk_tests with host/test/farmer .dll and .obj paths.
 """
 
 from __future__ import annotations
@@ -370,27 +369,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Verify Fentanyl SDK codegen, Buck2 build, COFF .obj purity, tests, and header hygiene."
     )
-    parser.add_argument(
-        "--regen",
-        action="store_true",
-        help="Import the newest dump and regenerate SDK headers before building.",
-    )
     args = parser.parse_args()
 
     repo_root = find_repo_root()
     print(f"[verify] Repository root: {repo_root}")
-
-    if args.regen:
-        for script, label in (
-            ("import_schema.py", "Import schema dump"),
-            ("gen_domain_sdk.py", "Regenerate domain SDK"),
-            ("generate_omni_types.py", "Regenerate enums"),
-        ):
-            run_step(
-                [sys.executable, str(repo_root / "tools" / script)],
-                cwd=repo_root,
-                label=label,
-            )
 
     hygiene_errors = run_hygiene_checks(repo_root / "sdk" / "include")
     if hygiene_errors:
@@ -401,7 +383,7 @@ def main() -> int:
     print("[verify] SDK hygiene check PASSED (0 violations in sdk/include/)")
 
     structure_proc = run_step(
-        [sys.executable, str(repo_root / "tools" / "check_header_structure.py")],
+        [sys.executable, str(repo_root / "tools" / "check" / "check_header_structure.py")],
         cwd=repo_root,
         label="Generated header structure (per-module/per-hero split)",
     )
