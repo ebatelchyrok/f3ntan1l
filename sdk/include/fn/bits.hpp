@@ -126,7 +126,7 @@ template <typename T> constexpr T NextPow2(T v) noexcept {
   return v + 1;
 }
 
-// The canonical flag set is fn::EnumFlags<E> in fn/core_stl.hpp.
+// The canonical flag set is fn::EnumFlags<E> in fn/enum_flags.hpp.
 // The helpers below cover raw enum-class bitmasks without a wrapper.
 template <typename E>
 constexpr std::underlying_type_t<E> EnumRaw(E e) noexcept {

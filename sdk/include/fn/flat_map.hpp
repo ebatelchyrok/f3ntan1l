@@ -1,0 +1,337 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
+#include <span>
+#include <type_traits>
+#include <utility>
+
+#include "fn/crt.hpp"
+#include "fn/mem.hpp"
+
+namespace fn {
+
+// ==================== 6. L1-FRIENDLY OPEN-ADDRESSING FLATMAP ====================
+template <typename K, typename V, typename MemPolicy = QuotaPolicy>
+class FlatMap {
+    enum class State : uint8_t { Empty = 0, Filled = 1, Tombstone = 2 };
+    struct Bucket {
+        K     key{};
+        V     val{};
+        State state = State::Empty;
+    };
+
+    Bucket*  buckets_ = nullptr;
+    uint32_t cap_     = 0;
+    uint32_t count_   = 0;
+    uint32_t used_slots_ = 0;
+
+    static uint64_t HashKey(const K& k) noexcept {
+        if constexpr (std::is_integral_v<K> || std::is_enum_v<K>) {
+            uint64_t x = static_cast<uint64_t>(k);
+            x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
+            return x ^ (x >> 27);
+        } else {
+            const auto* bytes = reinterpret_cast<const uint8_t*>(&k);
+            uint64_t h = 14695981039346656037ULL;
+            for (size_t i = 0; i < sizeof(K); ++i) {
+                h ^= bytes[i];
+                h *= 1099511628211ULL;
+            }
+            return h;
+        }
+    }
+
+    void Rehash(uint32_t new_cap) {
+        Bucket* next = static_cast<Bucket*>(MemPolicy::Alloc(new_cap * sizeof(Bucket), alignof(Bucket)));
+        for (uint32_t i = 0; i < new_cap; ++i) next[i].state = State::Empty;
+
+        uint32_t next_count = 0;
+        for (uint32_t i = 0; i < cap_; ++i) {
+            if (buckets_[i].state == State::Filled) {
+                uint32_t mask = new_cap - 1;
+                uint32_t idx  = static_cast<uint32_t>(HashKey(buckets_[i].key)) & mask;
+                while (next[idx].state == State::Filled) idx = (idx + 1) & mask;
+                ::new (&next[idx].key) K(std::move(buckets_[i].key));
+                ::new (&next[idx].val) V(std::move(buckets_[i].val));
+                next[idx].state = State::Filled;
+                buckets_[i].key.~K();
+                buckets_[i].val.~V();
+                ++next_count;
+            }
+        }
+        if (buckets_) MemPolicy::Free(buckets_, cap_ * sizeof(Bucket), alignof(Bucket));
+        buckets_    = next;
+        cap_        = new_cap;
+        count_      = next_count;
+        used_slots_ = next_count;
+    }
+
+    uint32_t ProbeForInsert(const K& key, bool& out_found) {
+        if (cap_ == 0 || (used_slots_ + 1) * 10 >= cap_ * 7) {
+            uint32_t next_c = cap_ == 0 ? 16 : (count_ * 2 >= cap_ ? cap_ * 2 : cap_);
+            Rehash(next_c);
+        }
+        uint32_t mask = cap_ - 1;
+        uint32_t idx  = static_cast<uint32_t>(HashKey(key)) & mask;
+        uint32_t first_tomb = UINT32_MAX;
+
+        while (buckets_[idx].state != State::Empty) {
+            if (buckets_[idx].state == State::Filled && buckets_[idx].key == key) {
+                out_found = true;
+                return idx;
+            }
+            if (buckets_[idx].state == State::Tombstone && first_tomb == UINT32_MAX) {
+                first_tomb = idx;
+            }
+            idx = (idx + 1) & mask;
+        }
+        out_found = false;
+        return (first_tomb != UINT32_MAX) ? first_tomb : idx;
+    }
+
+    template <typename... VArgs>
+    V& InitSlot(uint32_t target, const K& key, VArgs&&... args) {
+        if (buckets_[target].state == State::Empty) ++used_slots_;
+        ::new (&buckets_[target].key) K(key);
+        if constexpr (sizeof...(VArgs) == 0) {
+            ::new (&buckets_[target].val) V{};
+        } else {
+            ::new (&buckets_[target].val) V(std::forward<VArgs>(args)...);
+        }
+        buckets_[target].state = State::Filled;
+        ++count_;
+        return buckets_[target].val;
+    }
+
+public:
+    struct Entry {
+        const K& key;
+        V&       value;
+    };
+    struct ConstEntry {
+        const K& key;
+        const V& value;
+    };
+
+    template <bool IsConst>
+    class BasicIterator {
+        using BucketPtr = std::conditional_t<IsConst, const Bucket*, Bucket*>;
+        using RefType   = std::conditional_t<IsConst, ConstEntry, Entry>;
+
+        struct ArrowProxy {
+            RefType entry;
+            const RefType* operator->() const noexcept { return &entry; }
+        };
+
+        BucketPtr buckets_ = nullptr;
+        uint32_t  cap_     = 0;
+        uint32_t  idx_     = 0;
+
+        void SkipEmpty() noexcept {
+            while (idx_ < cap_ && buckets_[idx_].state != State::Filled) {
+                ++idx_;
+            }
+        }
+
+        friend class FlatMap;
+        friend class BasicIterator<true>;
+
+    public:
+        using iterator_category = std::forward_iterator_tag;
+        using iterator_concept  = std::forward_iterator_tag;
+        using value_type        = RefType;
+        using difference_type   = ptrdiff_t;
+        using reference         = RefType;
+        using pointer           = ArrowProxy;
+
+        constexpr BasicIterator() noexcept = default;
+        BasicIterator(BucketPtr buckets, uint32_t cap, uint32_t idx) noexcept
+            : buckets_(buckets), cap_(cap), idx_(idx) {
+            SkipEmpty();
+        }
+
+        template <bool OtherConst>
+        requires (IsConst && !OtherConst)
+        BasicIterator(const BasicIterator<OtherConst>& other) noexcept
+            : buckets_(other.buckets_), cap_(other.cap_), idx_(other.idx_) {}
+
+        RefType operator*() const noexcept {
+            FN_ASSERT(idx_ < cap_, "FlatMap iterator out of bounds");
+            return RefType{buckets_[idx_].key, buckets_[idx_].val};
+        }
+
+        ArrowProxy operator->() const noexcept {
+            return ArrowProxy{**this};
+        }
+
+        BasicIterator& operator++() noexcept {
+            if (idx_ < cap_) {
+                ++idx_;
+                SkipEmpty();
+            }
+            return *this;
+        }
+
+        BasicIterator operator++(int) noexcept {
+            BasicIterator tmp = *this;
+            ++(*this);
+            return tmp;
+        }
+
+        bool operator==(const BasicIterator& o) const noexcept {
+            return buckets_ == o.buckets_ && idx_ == o.idx_;
+        }
+    };
+
+    using Iterator      = BasicIterator<false>;
+    using ConstIterator = BasicIterator<true>;
+
+    constexpr FlatMap() noexcept = default;
+    ~FlatMap() noexcept {
+        Clear();
+        if (buckets_) MemPolicy::Free(buckets_, cap_ * sizeof(Bucket), alignof(Bucket));
+    }
+
+    FlatMap(const FlatMap&) = delete;
+    FlatMap& operator=(const FlatMap&) = delete;
+
+    void Clear() noexcept {
+        if (!buckets_) return;
+        for (uint32_t i = 0; i < cap_; ++i) {
+            if (buckets_[i].state == State::Filled) {
+                buckets_[i].key.~K();
+                buckets_[i].val.~V();
+            }
+            buckets_[i].state = State::Empty;
+        }
+        count_ = 0;
+        used_slots_ = 0;
+    }
+
+    V& operator[](const K& key) {
+        bool found = false;
+        uint32_t target = ProbeForInsert(key, found);
+        if (found) return buckets_[target].val;
+        return InitSlot(target, key);
+    }
+
+    V& InsertOrAssign(const K& key, V val) {
+        bool found = false;
+        uint32_t target = ProbeForInsert(key, found);
+        if (found) {
+            buckets_[target].val = std::move(val);
+            return buckets_[target].val;
+        }
+        return InitSlot(target, key, std::move(val));
+    }
+
+    V& GetOrInsert(const K& key, V default_val) {
+        bool found = false;
+        uint32_t target = ProbeForInsert(key, found);
+        if (found) return buckets_[target].val;
+        return InitSlot(target, key, std::move(default_val));
+    }
+
+    Iterator      begin() noexcept { return Iterator(buckets_, cap_, 0); }
+    Iterator      end() noexcept { return Iterator(buckets_, cap_, cap_); }
+    ConstIterator begin() const noexcept { return ConstIterator(buckets_, cap_, 0); }
+    ConstIterator end() const noexcept { return ConstIterator(buckets_, cap_, cap_); }
+    ConstIterator cbegin() const noexcept { return ConstIterator(buckets_, cap_, 0); }
+    ConstIterator cend() const noexcept { return ConstIterator(buckets_, cap_, cap_); }
+
+    template <typename FnT>
+    const FlatMap& ForEach(FnT&& fn) const noexcept(
+        std::is_invocable_v<FnT, const K&, const V&>
+            ? std::is_nothrow_invocable_v<FnT, const K&, const V&>
+            : std::is_nothrow_invocable_v<FnT, ConstEntry>) {
+        for (uint32_t i = 0; i < cap_; ++i) {
+            if (buckets_[i].state == State::Filled) {
+                if constexpr (std::is_invocable_v<FnT, const K&, const V&>) {
+                    fn(buckets_[i].key, buckets_[i].val);
+                } else {
+                    fn(ConstEntry{buckets_[i].key, buckets_[i].val});
+                }
+            }
+        }
+        return *this;
+    }
+
+    V* Find(const K& key) noexcept {
+        if (cap_ == 0) return nullptr;
+        uint32_t mask = cap_ - 1;
+        uint32_t idx  = static_cast<uint32_t>(HashKey(key)) & mask;
+        while (buckets_[idx].state != State::Empty) {
+            if (buckets_[idx].state == State::Filled && buckets_[idx].key == key) return &buckets_[idx].val;
+            idx = (idx + 1) & mask;
+        }
+        return nullptr;
+    }
+
+    const V* Find(const K& key) const noexcept {
+        if (cap_ == 0) return nullptr;
+        uint32_t mask = cap_ - 1;
+        uint32_t idx  = static_cast<uint32_t>(HashKey(key)) & mask;
+        while (buckets_[idx].state != State::Empty) {
+            if (buckets_[idx].state == State::Filled && buckets_[idx].key == key) return &buckets_[idx].val;
+            idx = (idx + 1) & mask;
+        }
+        return nullptr;
+    }
+
+    bool Contains(const K& key) const noexcept { return Find(key) != nullptr; }
+
+    bool Remove(const K& key) noexcept {
+        if (cap_ == 0) return false;
+        uint32_t mask = cap_ - 1;
+        uint32_t idx  = static_cast<uint32_t>(HashKey(key)) & mask;
+        while (buckets_[idx].state != State::Empty) {
+            if (buckets_[idx].state == State::Filled && buckets_[idx].key == key) {
+                buckets_[idx].key.~K();
+                buckets_[idx].val.~V();
+                buckets_[idx].state = State::Tombstone;
+                --count_;
+                return true;
+            }
+            idx = (idx + 1) & mask;
+        }
+        return false;
+    }
+
+    V GetOr(const K& key, V fallback) const noexcept {
+        const V* p = Find(key);
+        return p ? *p : std::move(fallback);
+    }
+
+    void Reserve(uint32_t min_cap) {
+        if (min_cap <= cap_) return;
+        uint32_t next_c = 16;
+        while (next_c < min_cap) next_c *= 2;
+        Rehash(next_c);
+    }
+
+    // Erase every entry satisfying pred (e.g. expired cooldowns).
+    // Returns removals. Iteration is index-based so erasure is safe.
+    template <typename Pred>
+    uint32_t EraseIf(Pred&& pred) noexcept(
+        std::is_nothrow_invocable_v<Pred, const K&, V&>) {
+        uint32_t removed = 0;
+        for (uint32_t i = 0; i < cap_; ++i) {
+            if (buckets_[i].state == State::Filled && pred(buckets_[i].key, buckets_[i].val)) {
+                buckets_[i].key.~K();
+                buckets_[i].val.~V();
+                buckets_[i].state = State::Tombstone;
+                --count_;
+                ++removed;
+            }
+        }
+        return removed;
+    }
+
+    uint32_t Size() const noexcept { return count_; }
+    bool     Empty() const noexcept { return count_ == 0; }
+    uint32_t Capacity() const noexcept { return cap_; }
+};
+
+} // namespace fn

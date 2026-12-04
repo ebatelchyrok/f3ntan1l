@@ -55,7 +55,7 @@
 #include "dota/units.hpp"
 #include "dota/vscript_global.hpp"
 #include "dota/world_objects.hpp"
-#include "fn/array_view.hpp"
+#include "fn/span.hpp"
 #include "fn/exec.hpp"
 #include "fn/ext.hpp"
 #include "fn/parallel.hpp"

@@ -351,6 +351,53 @@ gen-config-verify name="easy":
     Write-Host "ok {{name}} config matches committed header" -ForegroundColor Green
     exit 0
 
+# fn:: granularity budgets (SAM-39, SDK-DESIGN-RU.md ch. 5.3): tier source
+# totals must not grow, and conformant headers may only include the same or
+# a lower tier (foundation crt/mem always allowed). Pinned 2026-12-04;
+# design end-state targets are T0 <= 25KB, T0+T1 <= 70KB, all <= 120KB
+# (after str slimming, variant relocation, consumer migration). Grandfathered
+# umbrellas (core_stl.hpp facade, ext.hpp, str.hpp and other legacy
+# facade-consumers) are exempt by name until migrated.
+# just fn-budget-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+fn-budget-check:
+    $ErrorActionPreference = 'Stop'
+    $t0max = 92112
+    $t1max = 108851
+    $allmax = 296022
+    $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token')
+    $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch')
+    $t2 = @('exec','parallel','task')
+    $tier = @{}
+    foreach ($h in $t0) { $tier[$h] = 0 }
+    foreach ($h in $t1) { $tier[$h] = 1 }
+    foreach ($h in $t2) { $tier[$h] = 2 }
+    $tier['crt'] = -1; $tier['mem'] = -1
+    $exempt = @('core_stl','ext','str','fixed','algo','rand','parallel','task','scratch','bitset')
+    $s0 = 0; $s1 = 0
+    foreach ($h in ($t0 + $t1)) {
+        $f = "sdk/include/fn/$h.hpp"
+        if (-not (Test-Path $f)) { Write-Error "fn-budget-check FAIL: missing sdk/include/fn/$h.hpp"; exit 1 }
+        $s = (Get-Item $f).Length
+        if ($tier[$h] -le 0) { $s0 += $s } else { $s1 += $s }
+        $coreStl = Select-String -Path $f -Pattern '#include "fn/(core_stl|ext)\.hpp"' | Select-Object -First 1
+        if ($coreStl -and $exempt -notcontains $h) { Write-Error "fn-budget-check FAIL: conformant $h.hpp must not include the facade ($($coreStl.Line.Trim()))"; exit 1 }
+        $inc = Select-String -Path $f -Pattern '#include "fn/([a-z_]+)\.hpp"' | ForEach-Object { $_.Matches.Groups[1].Value } | Select-Object -Unique
+        foreach ($d in $inc) {
+            if ($d -eq 'core_stl' -or $d -eq 'ext') { continue }
+            if ($exempt -contains $h) { continue }
+            if (-not $tier.ContainsKey($d)) { Write-Error "fn-budget-check FAIL: $h.hpp includes untiered fn/$d.hpp"; exit 1 }
+            if ($tier[$d] -gt $tier[$h]) { Write-Error "fn-budget-check FAIL: tier $($tier[$h]) file $h.hpp includes higher-tier fn/$d.hpp"; exit 1 }
+        }
+    }
+    $all = (Get-ChildItem sdk/include/fn/*.hpp | Measure-Object Length -Sum).Sum
+    Write-Host ("fn tiers: T0={0} (max {1}), T1={2} (max {3}), all={4} (max {5})" -f $s0, $t0max, $s1, $t1max, $all, $allmax)
+    if ($s0 -gt $t0max) { Write-Error 'fn-budget-check FAIL: T0 source total grew'; exit 1 }
+    if ($s1 -gt $t1max) { Write-Error 'fn-budget-check FAIL: T1 source total grew'; exit 1 }
+    if ($all -gt $allmax) { Write-Error 'fn-budget-check FAIL: fn/ source total grew'; exit 1 }
+    Write-Host "ok fn budgets hold (T0+T1 tiers, include graph acyclic by tier)" -ForegroundColor Green
+    exit 0
+
 
 # Unit orders gate: Rust render must match the committed headers.
 # The CUE roster must equal the schema DOTA_UNIT_ORDER_* set exactly;

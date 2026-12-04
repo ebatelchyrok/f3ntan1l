@@ -28,7 +28,7 @@
 #include "dota/monitors.hpp"
 #include "dota/player_economy.hpp"
 #include "dota/query.hpp"
-#include "fn/array_view.hpp"
+#include "fn/span.hpp"
 
 namespace dota::human {
 

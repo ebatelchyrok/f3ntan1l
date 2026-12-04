@@ -51,11 +51,13 @@ cheapest team-awareness signal and are invisible today. Add poll + event feed.
 `OnGameSound` is push-only; no `RecentSounds`/`CopySounds`. Add poll for audio
 cues (smoke, rosh, teleports, item activations).
 
-### P1-3. Ten order facades + smoke + neutral-stash-take
-`MoveToTarget`, `Taunt`, `CastRune`, `PingAbility`, `Continue`, `VectorTargetCanceled`,
-`CastRiverPaint`, `PregameAdjustItemAssignment`, `MoveRelative`, `CastToggleAlt`
-are enum-only. Plus `ConsumeItem` (smoke) and order-38 neutral-stash-take.
-All are thin `Submit*Order` one-liners in `sdk/include/dota/entities.hpp`.
+### P1-3. Ten order facades + smoke + neutral-stash-take — DONE
+`MoveToUnit`/`MoveToTarget`, `Taunt`, `CastRune`, `PingAbility`, `Continue`,
+`VectorTargetCanceled`, `CastRiverPaint`, `PregameAdjustItemAssignment`,
+`MoveRelative`, `CastToggleAlt`, `ConsumeItem` (smoke, order 41) and neutral-
+stash-take (order 38, `TakeFromStash`) are all thin `Submit*Order` one-liners
+in `sdk/include/dota/entities.hpp`, covered by `orders_issue.gen.hpp`
+builders and the `orders` enums. Verified 2026-12 against SAM-34.
 
 ### P1-4. Talent picks + arbitrary purchase
 `TrainAbility` covers abilities; talent level-ups have no order

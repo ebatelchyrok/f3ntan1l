@@ -10534,6 +10534,37 @@ bool RunSuite37(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE 38: B2 order-emission mock loopback ============
+// SAM-30 step 0: the exact B2Probe path (MoveTo facade -> Order_Submit ->
+// MockPopOrders) must show count > 0 headless before any live run.
+bool RunSuite38(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 38] B2 mock loopback (MoveTo facade -> recorded queue)...\n");
+  (void)api;
+  host.MockReset();
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+  (void)PopAllOrders(host);
+
+  CHero me(Handle{s.hero});
+  CHECK(static_cast<bool>(me));
+  const Vector from = me.GetAbsOrigin();
+  const Vector dest{from.x + 300.0f, from.y, from.z};
+  me.MoveTo(dest, Enum::OrderPriority::Move);
+
+  OrderEvent got[4]{};
+  CHECK(host.MockPopOrders(got, 4) == 1);
+  CHECK(got[0].order == Enum::UnitOrder::MoveToPosition);
+  CHECK(got[0].issuer == me.Id());
+  CHECK(got[0].target_pos.x == dest.x);
+  CHECK(got[0].target_pos.y == dest.y);
+  // Drained queue stays empty: no dupes, no phantom orders.
+  CHECK(host.MockPopOrders(got, 4) == 0);
+
+  host.MockReset();
+  std::printf("[Suite 38] PASSED\n");
+  return true;
+}
+
 } // namespace
 } // namespace
 
@@ -10607,6 +10638,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite35(host, api);
   ok = ok && RunSuite36(host, api);
   ok = ok && RunSuite37(host, api);
+  ok = ok && RunSuite38(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

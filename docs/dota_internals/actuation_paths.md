@@ -317,3 +317,19 @@ m_iKills-diff vs entity_hurt reconciliation, 10-min projectile poll vs observed 
 - Damage: build Hurt/Killed on HP-diff + monotonic counters + game events only; no baked
   offsets (Schema runtime resolve); dota_combatlog names are not attribution.
 
+
+---
+
+## Re-anchor build 11305768 (2026-12-04, IDA headless worker, instance b2dbd868384)
+
+Byte-level re-verification of the order-queue/flusher anchors against
+client.dll 115 MB (game/dota/bin/win64), SourceRevision 11305768, VersionDate Dec 03 2026.
+Existing `probe_patterns.hpp` signatures match UNCHANGED — no pattern edits needed.
+
+- OrderQueueCount `41 8B BE ?? ?? ?? ?? 83 EF 01 0F 88 30 01 00 00`: tail unique (1 hit) at 0x181C1A188 `sub edi,1`; head `mov edi,[r14+9A0h]` at 0x181C1A181 (+0x9A0 intact).
+- OrderQueueAppend `41 FF 8E ?? ?? ?? ?? ...`: `dec dword ptr [r14+9A0h]` at 0x181C1A2BA (+0x9A0 intact).
+- OrderQueueEntries `... 49 03 9E A8 09 00 00`: unique (1 hit) at 0x181C1A223 `add rbx,[r14+9A8h]` (+0x9A8 intact, stride 0x40 confirmed in flusher loop `lea rdx,[rdx+40h]`).
+- Flusher prologue `push rdi; sub rsp,90h` at 0x181C2D570 (same RVA as 6989 doc); guard `cmp dword ptr [rcx+9A0h],0` unique at 0x181C2D579; Plat_FloatTime + rate-limit via `qword_1863FECE8`; seq scan `cmp [rdi+9C0h],ecx` / store `mov [rdi+9C0h],ecx`; per-entry `shl rcx,6; add rcx,[rdi+9A8h]; call sub_181758BF0`; send `call qword ptr [rax+138h]` at 0x181C2D78B; marker `SendUnitOrders` + `[rax+148h]`; `CNetMessagePB<350,CDOTAClientMsg_ExecuteOrders,14,0,1>` wrap; caller code-ref at 0x181C1B4BE (same as 6989 doc).
+- Function bounds (same IDA session): enqueue 0x181C191E0-0x181C1A6A7, flusher 0x181C2D570-0x181C2D7E2, caller 0x181C1B0D0-0x181C1B4C3 - all identical to the 6989 document. The code did not move between builds; only the game revision number changed.
+- Conclusion: queue/flusher layout (+0x9A0/+0x9A8/+0x9C0, stride 0x40) unchanged between the documented build and 11305768; only ASLR-agnostic RVAs were re-confirmed, none moved.
+
