@@ -2,7 +2,15 @@
 // Статус: НЕ СОБИРАЕТСЯ (падающий спек). Low-level там, где нужен контроль
 // (резолв, emission), core — доменная логика, high (query/exec/sim) —
 // поверх; каждая high-строка разложима в low-level (см. комментарии).
-// COMPILE-GATE: компиляция как плагин после G-T-03, G-P-01, G-E-01, G-SIM-01.
+// COMPILE-GATE: копия файла компилируется как плагин с -DSAM56_SPEC_GATE
+// после G-T-03, G-P-01, G-E-01, G-SIM-01.
+//
+// Защита от случайного подхвата сборкой — содержимым, а не только
+// расположением в docs/ (см. docs/sdk_ideal_gap.md §8): без SAM56_SPEC_GATE
+// файл не транслируется.
+#ifndef SAM56_SPEC_GATE
+#error "SAM-56 ideal spec: not a translation unit (see docs/sdk_ideal_gap.md)"
+#endif
 
 #include <dota/script.hpp>
 // #include <dota/query.hpp>   // сегодня: UnitStream без .par() (G-P-01)

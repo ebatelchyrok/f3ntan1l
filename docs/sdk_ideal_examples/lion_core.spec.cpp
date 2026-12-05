@@ -2,8 +2,15 @@
 // Статус: НЕ СОБИРАЕТСЯ (падающий спек). Только тонкие прозрачные доменные
 // типы: CHero/CAbility/World::/Distance/Seconds/Result — каждый метод виден
 // как обёртка над low-level. Запрещены: сырые verb'ы, exec/parallel/sim,
-// high-сахар. COMPILE-GATE: компиляция как плагин после G-T-01, G-T-04,
-// G-S-02, G-S-04.
+// high-сахар. COMPILE-GATE: копия файла компилируется как плагин
+// с -DSAM56_SPEC_GATE после G-T-01, G-T-04, G-S-02, G-S-04.
+//
+// Защита от случайного подхвата сборкой — содержимым, а не только
+// расположением в docs/ (см. docs/sdk_ideal_gap.md §8): без SAM56_SPEC_GATE
+// файл не транслируется.
+#ifndef SAM56_SPEC_GATE
+#error "SAM-56 ideal spec: not a translation unit (see docs/sdk_ideal_gap.md)"
+#endif
 //
 // Блокеры (см. docs/sdk_ideal_gap.md):
 //   B1 (G-T-01): Seconds — alias float; 0.25_s и Speed нет.

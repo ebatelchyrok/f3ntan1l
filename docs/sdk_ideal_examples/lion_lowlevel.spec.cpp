@@ -4,8 +4,16 @@
 //
 // Разрешён low-level слой + L1-данные кодогена (ID/enum'ы/Hash/хэндлы/verb'ы 1:1).
 // Запрещены core (CEntity/CHero/CAbility/World::/Duration/Distance) и high.
-// COMPILE-GATE (будущее): файл компилируется как plugins/lion_combo_lowlevel.cpp
+// COMPILE-GATE (будущее): копия файла компилируется как
+// plugins/lion_combo_lowlevel.cpp с -DSAM56_SPEC_GATE
 // после закрытия G-J-01, G-P-01, G-L-03.
+//
+// Защита от случайного подхвата сборкой — содержимым, а не только
+// расположением в docs/ (см. docs/sdk_ideal_gap.md §8): без SAM56_SPEC_GATE
+// файл не транслируется.
+#ifndef SAM56_SPEC_GATE
+#error "SAM-56 ideal spec: not a translation unit (see docs/sdk_ideal_gap.md)"
+#endif
 //
 // Блокеры (см. docs/sdk_ideal_gap.md):
 //   B1 (G-L-03): поиск Finger — только строкой (NPC_GetAbility(npc, name)) или
@@ -63,11 +71,13 @@ public:
       if (!api->Entity_IsAlive(buf[i])) continue;
       if (api->NPC_HasState(buf[i], Enum::ModifierState::MagicImmune)) continue;
       // B3: прямой Order_Submit без фазы Orders и без ExpectedState.
+      // Имена полей — по реальному ABI (см. types.hpp:1153):
+      // order/issuer/target_unit/ability, а не unit/target/type.
       OrderEvent ord{};
-      ord.unit = me_;
+      ord.order = Enum::UnitOrder::CastTarget;
+      ord.issuer = me_;
       ord.ability = finger_;
-      ord.target = buf[i];
-      ord.type = Enum::UnitOrder::CastTarget;
+      ord.target_unit = buf[i];
       api->Order_Submit(ord, /*priority=*/0, /*ttl_ms=*/50);
       return; // один ордер на тик — humanizer-гейт вручную
     }
