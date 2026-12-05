@@ -1,5 +1,8 @@
 # CD (SAM-70): артефакты на мердж в dev, релизный пакет на тег.
 # Только стандартный GITHUB_TOKEN, секретов в репозитории нет.
+# Состав dist: dist/bin — dll/exe/lib/pdb сборки + .obj COFF-плагинов
+# (//plugins:all_plugins_coff — loader-артефакт), dist/sdk-include — заголовки.
+# Установка тулчейна — в .github/actions/setup-buck2 и setup-sccache.
 
 name: cd
 
@@ -14,7 +17,9 @@ concurrency:
 
 env:
   BUCK2_VERSION: 2026-09-15
+  BUCK2_SHA256: 1f0619b285ee3cbdc562a38b70f2636f73e8233b2f5156aef93e9e8a00079e2c
   PYTHON_VERSION: '3.12'
+  SCCACHE_VERSION: 0.21.0
   SCCACHE_CACHE_SIZE: 25G
 
 jobs:
@@ -31,26 +36,16 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
-      - name: Install Buck2 (pinned)
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $url = "https://github.com/facebook/buck2/releases/download/${{ env.BUCK2_VERSION }}/buck2-x86_64-pc-windows-msvc.exe.zst"
-          Invoke-WebRequest -Uri $url -OutFile "$env:RUNNER_TEMP\buck2.exe.zst"
-          & 7z x "$env:RUNNER_TEMP\buck2.exe.zst" -o"$env:RUNNER_TEMP\buck2bin" -y | Out-Null
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $exe = Get-ChildItem "$env:RUNNER_TEMP\buck2bin" -Filter 'buck2*.exe' | Select-Object -First 1
-          if (-not $exe) { Write-Error 'buck2 asset did not expand'; exit 1 }
-          Move-Item -Path $exe.FullName -Destination "$env:RUNNER_TEMP\buck2bin\buck2.exe" -Force
-          "$env:RUNNER_TEMP\buck2bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+      - name: Install Buck2 (pinned + checksummed)
+        uses: ./.github/actions/setup-buck2
+        with:
+          version: ${{ env.BUCK2_VERSION }}
+          expected-sha256: ${{ env.BUCK2_SHA256 }}
 
-      - name: Install sccache
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          choco install sccache -y --no-progress
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          "SCCACHE_DIR=$env:RUNNER_TEMP\sccache" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Install sccache (pinned)
+        uses: ./.github/actions/setup-sccache
+        with:
+          version: ${{ env.SCCACHE_VERSION }}
 
       - name: Restore sccache cache
         uses: actions/cache@v4
@@ -75,7 +70,14 @@ jobs:
             $m = [regex]::Match($line, '^(?:root//|//)\S+\s+(.+)$')
             if (-not $m.Success) { continue }
             $p = $m.Groups[1].Value.Trim().Trim('"')
-            if ($p -match '\.(dll|pdb|exe|lib)$') { Copy-Item $p dist/bin/ -Force }
+            # .obj — loader-артефакт (COFF-плагины), часть поставки.
+            if ($p -match '\.(dll|pdb|exe|lib|obj)$') {
+              $dest = Join-Path 'dist/bin' ([IO.Path]::GetFileName($p))
+              if ((Test-Path -LiteralPath $dest) -and ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash)) {
+                Write-Error "artifact collision: $p -> $dest"; exit 1
+              }
+              Copy-Item -LiteralPath $p -Destination $dest -Force
+            }
           }
           Copy-Item sdk/include dist/sdk-include -Recurse -Force
           Get-ChildItem dist -Recurse | Select-Object FullName, Length
@@ -104,18 +106,11 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
-      - name: Install Buck2 (pinned)
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $url = "https://github.com/facebook/buck2/releases/download/${{ env.BUCK2_VERSION }}/buck2-x86_64-pc-windows-msvc.exe.zst"
-          Invoke-WebRequest -Uri $url -OutFile "$env:RUNNER_TEMP\buck2.exe.zst"
-          & 7z x "$env:RUNNER_TEMP\buck2.exe.zst" -o"$env:RUNNER_TEMP\buck2bin" -y | Out-Null
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $exe = Get-ChildItem "$env:RUNNER_TEMP\buck2bin" -Filter 'buck2*.exe' | Select-Object -First 1
-          if (-not $exe) { Write-Error 'buck2 asset did not expand'; exit 1 }
-          Move-Item -Path $exe.FullName -Destination "$env:RUNNER_TEMP\buck2bin\buck2.exe" -Force
-          "$env:RUNNER_TEMP\buck2bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+      - name: Install Buck2 (pinned + checksummed)
+        uses: ./.github/actions/setup-buck2
+        with:
+          version: ${{ env.BUCK2_VERSION }}
+          expected-sha256: ${{ env.BUCK2_SHA256 }}
 
       - name: Build + pack release
         shell: pwsh
@@ -131,7 +126,14 @@ jobs:
             $m = [regex]::Match($line, '^(?:root//|//)\S+\s+(.+)$')
             if (-not $m.Success) { continue }
             $p = $m.Groups[1].Value.Trim().Trim('"')
-            if ($p -match '\.(dll|pdb|exe|lib)$') { Copy-Item $p dist/bin/ -Force }
+            # .obj — loader-артефакт (COFF-плагины), часть поставки.
+            if ($p -match '\.(dll|pdb|exe|lib|obj)$') {
+              $dest = Join-Path 'dist/bin' ([IO.Path]::GetFileName($p))
+              if ((Test-Path -LiteralPath $dest) -and ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash)) {
+                Write-Error "artifact collision: $p -> $dest"; exit 1
+              }
+              Copy-Item -LiteralPath $p -Destination $dest -Force
+            }
           }
           Copy-Item sdk/include dist/sdk-include -Recurse -Force
           $prev = ''

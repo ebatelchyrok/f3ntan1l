@@ -7,21 +7,34 @@
 #   потребительского кода (cl.exe /std:c++20).
 # - obj-audit: ОТДЕЛЬНЫЙ чек аудита .obj на externals вне whitelist. Переиспользует
 #   load_safe_coff_externals/audit_coff_obj из verify_sdk_production.py 1:1 —
-#   тот же оракул, что и локальный just verify.
+#   тот же оракул, что и локальный just verify. Покрытие — ВСЕ .obj из
+#   --show-output (//plugins:all_plugins_coff — filegroup всех <plugin>_obj),
+#   новый плагин покрывается автоматически.
 #
-# Тулчейн (запинено здесь, точные версии из образа — в логе шага versions):
-# - раннер windows-2022 (VS2022, MSVC 19.4x) — фиксированная метка вместо
-#   плавающего windows-latest ради воспроизводимости;
-# - Buck2 BUCK2_VERSION с github.com/facebook/buck2 releases (bundled prelude);
+# Тулчейн (запинен; точные версии — в логе шага versions и шага SDK TU):
+# - раннер windows-2022 (VS2022) — фиксированная метка вместо плавающего
+#   windows-latest ради воспроизводимости; точная версия MSVC печатается
+#   баннером cl.exe в шаге SDK TU;
+# - Buck2 BUCK2_VERSION + BUCK2_SHA256 с github.com/meta/buck2 releases
+#   (digest из release API; сверяется Get-FileHash до распаковки);
 # - Python PYTHON_VERSION (actions/setup-python);
-# - sccache через choco (только ускоритель, вне пути корректности) + Actions
-#   cache каталога SCCACHE_DIR; ключ — от хэшей конфигов сборки, не исходников.
+# - sccache SCCACHE_VERSION через choco --version (только ускоритель, вне пути
+#   корректности) + Actions cache каталога SCCACHE_DIR; ключ — от хэшей
+#   конфигов сборки, не исходников.
+# - распаковка .zst — 7z с образа windows-2022 (Get-Command 7z, fallback
+#   C:\Program Files\7-Zip\7z.exe); без 7z установка падает явной ошибкой.
+# Установка тулчейна — в .github/actions/setup-buck2 и setup-sccache
+# (единое место пина; правится один раз, а не в каждом job).
+#
+# Свидетельства для приёмки (читаются из лога): версии тулчейна, число .obj
+# в аудите, sccache --show-stats в начале/конце (cold vs warm), зелёный/красный
+# исходы — на тестовом PR после пуша (в описание PR).
 
 name: ci-pr
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 concurrency:
   group: ci-pr-${{ github.ref }}
@@ -29,7 +42,9 @@ concurrency:
 
 env:
   BUCK2_VERSION: 2026-09-15
+  BUCK2_SHA256: 1f0619b285ee3cbdc562a38b70f2636f73e8233b2f5156aef93e9e8a00079e2c
   PYTHON_VERSION: '3.12'
+  SCCACHE_VERSION: 0.21.0
   SCCACHE_CACHE_SIZE: 25G
 
 jobs:
@@ -45,26 +60,16 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
-      - name: Install Buck2 (pinned)
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $url = "https://github.com/facebook/buck2/releases/download/${{ env.BUCK2_VERSION }}/buck2-x86_64-pc-windows-msvc.exe.zst"
-          Invoke-WebRequest -Uri $url -OutFile "$env:RUNNER_TEMP\buck2.exe.zst"
-          & 7z x "$env:RUNNER_TEMP\buck2.exe.zst" -o"$env:RUNNER_TEMP\buck2bin" -y | Out-Null
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $exe = Get-ChildItem "$env:RUNNER_TEMP\buck2bin" -Filter 'buck2*.exe' | Select-Object -First 1
-          if (-not $exe) { Write-Error 'buck2 asset did not expand'; exit 1 }
-          Move-Item -Path $exe.FullName -Destination "$env:RUNNER_TEMP\buck2bin\buck2.exe" -Force
-          "$env:RUNNER_TEMP\buck2bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+      - name: Install Buck2 (pinned + checksummed)
+        uses: ./.github/actions/setup-buck2
+        with:
+          version: ${{ env.BUCK2_VERSION }}
+          expected-sha256: ${{ env.BUCK2_SHA256 }}
 
-      - name: Install sccache
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          choco install sccache -y --no-progress
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          "SCCACHE_DIR=$env:RUNNER_TEMP\sccache" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Install sccache (pinned)
+        uses: ./.github/actions/setup-sccache
+        with:
+          version: ${{ env.SCCACHE_VERSION }}
 
       - name: Restore sccache cache
         uses: actions/cache@v4
@@ -97,12 +102,10 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          cl.exe
+          $banner = & cl.exe 2>&1 | Out-String
+          Write-Host $banner
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          @'
-          #include <sdk/foundation.hpp>
-          int main() { return 0; }
-          '@ | Out-File -FilePath "$env:RUNNER_TEMP\sdk_consumer_tu.cpp" -Encoding utf8
+          "#include <sdk/foundation.hpp>`nint main() { return 0; }`n" | Out-File -FilePath "$env:RUNNER_TEMP\sdk_consumer_tu.cpp" -Encoding utf8NoBOM -NoNewline
           cl.exe /nologo /std:c++20 /utf-8 /EHsc /I sdk/include /c "$env:RUNNER_TEMP\sdk_consumer_tu.cpp" /Fo:"$env:RUNNER_TEMP\sdk_consumer_tu.obj"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -122,26 +125,16 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
-      - name: Install Buck2 (pinned)
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $url = "https://github.com/facebook/buck2/releases/download/${{ env.BUCK2_VERSION }}/buck2-x86_64-pc-windows-msvc.exe.zst"
-          Invoke-WebRequest -Uri $url -OutFile "$env:RUNNER_TEMP\buck2.exe.zst"
-          & 7z x "$env:RUNNER_TEMP\buck2.exe.zst" -o"$env:RUNNER_TEMP\buck2bin" -y | Out-Null
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $exe = Get-ChildItem "$env:RUNNER_TEMP\buck2bin" -Filter 'buck2*.exe' | Select-Object -First 1
-          if (-not $exe) { Write-Error 'buck2 asset did not expand'; exit 1 }
-          Move-Item -Path $exe.FullName -Destination "$env:RUNNER_TEMP\buck2bin\buck2.exe" -Force
-          "$env:RUNNER_TEMP\buck2bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+      - name: Install Buck2 (pinned + checksummed)
+        uses: ./.github/actions/setup-buck2
+        with:
+          version: ${{ env.BUCK2_VERSION }}
+          expected-sha256: ${{ env.BUCK2_SHA256 }}
 
-      - name: Install sccache
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          choco install sccache -y --no-progress
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          "SCCACHE_DIR=$env:RUNNER_TEMP\sccache" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Install sccache (pinned)
+        uses: ./.github/actions/setup-sccache
+        with:
+          version: ${{ env.SCCACHE_VERSION }}
 
       - name: Restore sccache cache
         uses: actions/cache@v4
@@ -166,7 +159,10 @@ jobs:
           . ./tools/dev.ps1
           $buck = Find-Buck2
           if (-not $buck) { Write-Error 'buck2 not found'; exit 1 }
-          & $buck build -j 8 //tests:test_omni_plugin_obj //plugins:safe_auto_farmer_obj //plugins:all_plugins_coff --show-output | Out-File -FilePath "$env:RUNNER_TEMP\buck-show.txt" -Encoding utf8
+          # all_plugins_coff — filegroup всех <plugin>_obj (glob в plugins/BUCK):
+          # новый плагин покрыт без правок workflow. Аудит берёт ВСЕ .obj
+          # из --show-output (см. tools/ci/obj_audit.py).
+          & $buck build -j 8 //tests:test_omni_plugin_obj //plugins:all_plugins_coff --show-output | Out-File -FilePath "$env:RUNNER_TEMP\buck-show.txt" -Encoding utf8NoBOM
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Audit undefined externals against whitelist

@@ -1,0 +1,20 @@
+# Установка запиненного sccache (SAM-70). Единое место пина:
+# смена версии — только через input (дрейф копий по workflow исключён).
+name: setup-sccache
+description: Install pinned sccache via Chocolatey
+inputs:
+  version:
+    description: 'sccache Chocolatey version, e.g. 0.21.0'
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Install sccache (pinned)
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        choco install sccache --version=${{ inputs.version }} -y --no-progress
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        "SCCACHE_DIR=$env:RUNNER_TEMP\sccache" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+        sccache --version
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

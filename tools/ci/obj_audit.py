@@ -4,14 +4,27 @@
 verify_sdk_production.py 1:1 — тот же оракул, что и локальный `just verify`,
 но как отдельный чек без полной пересборки //... и прогона сьютов.
 
+Покрытие: ВСЕ .obj-файлы из `buck2 build --show-output`, независимо от имени
+таргета. `//plugins:all_plugins_coff` — это filegroup поверх всех
+`<plugin>_obj` (см. dota_plugins() в bzl/dota_rules.bzl, glob в plugins/BUCK),
+поэтому новый плагин попадает в аудит автоматически. Фильтр по суффиксу имени
+таргета (`*_obj`) здесь запрещён: filegroup-агрегат под него не подпадает
+и чек молча занижал бы покрытие.
+
+Строгость: каждая непустая строка --show-output обязана распарситься
+(parse_show_output); иначе чек падает с ошибкой, а не аудирует обрезанный
+список (например, при потере первой строки из-за BOM — файл читается как
+utf-8-sig, но несовпадение счётчиков всё равно ловится).
+
 Использование (из корня репозитория):
-  buck2 build //tests:test_omni_plugin_obj ... --show-output > show.txt
+  buck2 build //tests:test_omni_plugin_obj //plugins:all_plugins_coff --show-output > show.txt
   python tools/ci/obj_audit.py --show-output show.txt
 """
 
 import argparse
 import os
 import sys
+from pathlib import Path
 
 sys.path.insert(
     0,
@@ -38,24 +51,42 @@ def main() -> int:
     safe = v.load_safe_coff_externals(repo / "host" / "src" / "coff_loader.cpp")
     print(f"[obj-audit] whitelist entries: {len(safe)}")
 
-    with open(args.show_output, encoding="utf-8") as f:
-        outputs = v.parse_show_output(f.read(), repo)
-    obj_targets = sorted(
-        t for t in outputs if ":" in t and t.split(":", 1)[1].endswith("_obj")
-    )
-    if not obj_targets:
-        print("[obj-audit] ERROR: no *_obj targets in buck --show-output")
+    with open(args.show_output, encoding="utf-8-sig") as f:
+        text = f.read()
+    outputs = v.parse_show_output(text, repo)
+
+    raw_lines = [line.strip() for line in text.splitlines() if line.strip()]
+    parsed_total = sum(len(paths) for paths in outputs.values())
+    if parsed_total != len(raw_lines):
+        print(
+            "[obj-audit] ERROR: parsed "
+            f"{parsed_total} of {len(raw_lines)} non-empty --show-output "
+            "lines; refusing to audit partial coverage"
+        )
         return 1
 
+    obj_items = sorted(
+        (target, path)
+        for target, paths in outputs.items()
+        for path in paths
+        if path.suffix.lower() == ".obj"
+    )
+    if not obj_items:
+        print("[obj-audit] ERROR: no .obj outputs in buck --show-output")
+        return 1
+    print(
+        f"[obj-audit] auditing {len(obj_items)} .obj files "
+        f"from {len({t for t, _ in obj_items})} targets"
+    )
+
     failed = False
-    for t in obj_targets:
-        p = v.pick_output(outputs, t, ".obj")
-        errs = v.audit_coff_obj(p, safe)
+    for target, path in obj_items:
+        errs: list[str] = v.audit_coff_obj(Path(path), safe)
         if errs:
             failed = True
-            print(f"[obj-audit] FAIL {t} ({p}): " + "; ".join(errs))
+            print(f"[obj-audit] FAIL {target} ({path}): " + "; ".join(errs))
         else:
-            print(f"[obj-audit] OK {t} ({p.name})")
+            print(f"[obj-audit] OK {target} ({Path(path).name})")
     return 1 if failed else 0
 
 
