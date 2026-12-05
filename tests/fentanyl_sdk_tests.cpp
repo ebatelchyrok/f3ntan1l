@@ -10565,6 +10565,439 @@ bool RunSuite38(const HostBindings &host,
   return true;
 }
 
+bool RunSuite39(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 39] SAM-60 rayon layer: snapshots, par-query, fork-join, "
+              "speculate, phases...\n");
+  host.MockReset();
+  host.MockSetTime(50.0f, 20.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+  host.Tick(1, 0.033f);
+  dota::PhaseBeacon::SetCurrent(dota::TickPhase::Unknown);
+
+  // 1. Snapshot: acquire, exact byte cost, release. Columns are borrowed.
+  {
+    constexpr size_t kN = 200;
+    std::array<Handle, kN> h{};
+    std::array<Vec3, kN> pos{};
+    std::array<float, kN> hp{};
+    std::array<float, kN> mana{};
+    std::array<uint8_t, kN> team{};
+    std::array<uint32_t, kN> flags{};
+    for (size_t i = 0; i < kN; ++i) {
+      h[i] = Handle{static_cast<uint64_t>(i + 1)};
+      pos[i] = Vec3{static_cast<float>((i % 20) * 100 - 950),
+                    static_cast<float>((i / 20) * 100 - 450), 128.0f};
+      hp[i] = 500.0f;
+      mana[i] = 200.0f;
+      team[i] = static_cast<uint8_t>(i % 2);
+      flags[i] = SoAEntityView::kFlagAlive;
+    }
+    SoAEntityView cols{};
+    cols.handles = h.data();
+    cols.positions = pos.data();
+    cols.healths = hp.data();
+    cols.max_healths = nullptr; // absent column costs nothing
+    cols.manas = mana.data();
+    cols.teams = team.data();
+    cols.flags = flags.data();
+    cols.count = kN;
+
+    dota::SnapshotView snap;
+    snap.tick = api->GameRules_GetTick();
+    snap.cols = cols;
+    snap.has_tick = true;
+    CHECK(snap.IsValid() && snap.Size() == kN && !snap.IsExpired());
+
+    const dota::SpatialGrid::Bounds b = dota::SpatialGrid::Measure(cols);
+    CHECK(b.cells > 1 && b.cells < 4096);
+    const dota::SnapshotCost cost = dota::MeasureSnapshotCost(snap, b.cells);
+    const size_t expect_cols =
+        kN * (sizeof(Handle) + sizeof(Vec3) + sizeof(float) + sizeof(float) +
+              sizeof(uint8_t) + sizeof(uint32_t));
+    CHECK(cost.bytes_columns == expect_cols);
+    CHECK(cost.bytes_grid == b.cells * 4 + kN * 4);
+    CHECK(cost.bytes_total == cost.bytes_columns + cost.bytes_grid);
+    CHECK(cost.tick == snap.Tick());
+
+    snap.Release();
+    CHECK(!snap.IsValid() && snap.Size() == 0);
+
+    const dota::SnapshotView live = dota::World::Snapshot();
+    CHECK(live.IsValid());
+    CHECK(live.Tick() == api->GameRules_GetTick());
+  }
+
+  // 2. SpatialGrid matches scalar brute force; small buffers fail honestly.
+  {
+    constexpr size_t kN = 200;
+    std::array<Handle, kN> h{};
+    std::array<Vec3, kN> pos{};
+    std::array<uint32_t, kN> flags{};
+    for (size_t i = 0; i < kN; ++i) {
+      h[i] = Handle{static_cast<uint64_t>(i + 1)};
+      pos[i] = Vec3{static_cast<float>((i % 20) * 100 - 950),
+                    static_cast<float>((i / 20) * 100 - 450), 128.0f};
+      flags[i] = SoAEntityView::kFlagAlive;
+    }
+    SoAEntityView cols{};
+    cols.handles = h.data();
+    cols.positions = pos.data();
+    cols.flags = flags.data();
+    cols.count = kN;
+
+    const dota::SpatialGrid::Bounds b = dota::SpatialGrid::Measure(cols);
+    std::array<uint32_t, 4096> heads{};
+    std::array<uint32_t, 256> next{};
+    CHECK(b.cells <= heads.size());
+    dota::SpatialGrid grid;
+    CHECK(grid.Build(cols, std::span<uint32_t>(heads.data(), b.cells),
+                     std::span<uint32_t>(next.data(), next.size())));
+    CHECK(grid.IsBuilt());
+
+    const Vec3 centers[3] = {Vec3{0.0f, 0.0f, 128.0f},
+                             Vec3{-900.0f, -400.0f, 128.0f},
+                             Vec3{900.0f, 400.0f, 128.0f}};
+    const float radii[3] = {100.0f, 500.0f, 2000.0f};
+    for (int c = 0; c < 3; ++c) {
+      std::vector<Handle> brute;
+      const float r2 = radii[c] * radii[c];
+      for (size_t i = 0; i < kN; ++i) {
+        const float dx = pos[i].x - centers[c].x;
+        const float dy = pos[i].y - centers[c].y;
+        if (dx * dx + dy * dy <= r2)
+          brute.push_back(h[i]);
+      }
+      std::array<Handle, 256> out{};
+      const size_t n = grid.InRadius(
+          centers[c], radii[c], std::span<Handle>(out.data(), out.size()));
+      CHECK(n == brute.size());
+      for (size_t i = 0; i < n; ++i)
+        CHECK(out[i] == brute[i]);
+      CHECK(grid.CountInRadius(centers[c], radii[c]) == brute.size());
+
+      // Closest: scalar reference with smallest-index tiebreak.
+      bool cfound = false;
+      float cbest = 0.0f;
+      size_t cbesti = 0;
+      for (size_t i = 0; i < kN; ++i) {
+        const float dx = pos[i].x - centers[c].x;
+        const float dy = pos[i].y - centers[c].y;
+        const float d2 = dx * dx + dy * dy;
+        if (d2 <= r2 &&
+            (!cfound || d2 < cbest || (d2 == cbest && i < cbesti))) {
+          cfound = true;
+          cbest = d2;
+          cbesti = i;
+        }
+      }
+      const Handle cg = grid.ClosestInRadius(centers[c], radii[c], Handle{});
+      CHECK(cfound && cg == h[cbesti]);
+      if (brute.size() > 1) {
+        const Handle cg2 =
+            grid.ClosestInRadius(centers[c], radii[c], h[cbesti]);
+        CHECK(!(cg2 == h[cbesti]));
+      }
+    }
+
+    std::array<uint32_t, 2> tiny_heads{};
+    dota::SpatialGrid grid2;
+    CHECK(!grid2.Build(cols, std::span<uint32_t>(tiny_heads.data(), 2),
+                       std::span<uint32_t>(next.data(), next.size())));
+  }
+
+  // 3. ParQuery determinism: any batching == sequential, bit-for-bit.
+  {
+    std::array<int, 256> data{};
+    for (size_t i = 0; i < data.size(); ++i)
+      data[i] = static_cast<int>(i);
+    const std::span<const int> view{data.data(), data.size()};
+    auto even = [](const int &v) noexcept { return v % 2 == 0; };
+    auto ident = [](const int &v) noexcept { return v; };
+    auto plus = [](int a, int b) noexcept { return a + b; };
+    const int seq = dota::ParQuery<int>(view).filter(even).reduce(0, ident, plus);
+    // Sequential reference through a huge batch (no pool path).
+    const int seq2 =
+        dota::ParQuery<int>(view).filter(even).batch(1u << 30).reduce(0, ident, plus);
+    CHECK(seq == seq2);
+    for (size_t mb : {size_t{1}, size_t{2}, size_t{3}, size_t{7}, size_t{16},
+                      size_t{64}}) {
+      const int par = dota::ParQuery<int>(view)
+                          .filter(even)
+                          .batch(mb)
+                          .reduce(0, ident, plus);
+      CHECK(par == seq);
+    }
+    // map() terminals agree with the scalar mapping.
+    auto mapped = dota::ParQuery<int>(view)
+                      .filter(even)
+                      .map([](const int &v) noexcept { return v * 2 + 1; });
+    CHECK(mapped.reduce(0, plus) == seq * 2 + 128);
+    auto mcol = mapped.collect();
+    CHECK(mcol.Size() == 128);
+    for (uint32_t i = 0; i < mcol.Size(); ++i)
+      CHECK(mcol[i] == static_cast<int>(i * 2) * 2 + 1);
+
+    dota::ParQuery<int> qf{view};
+    CHECK(qf.count_if([](const int &v) noexcept { return v % 2 == 0; }) == 128);
+    auto fi = qf.find_index([](const int &v) noexcept { return v > 200; });
+    CHECK(fi.HasValue() && fi.Value() == 201);
+    CHECK(!qf.find_index([](const int &v) noexcept { return v > 1000; })
+               .HasValue());
+    auto mn = qf.min_by([](const int &v) noexcept {
+      return static_cast<float>((v * 37) % 50);
+    });
+    auto mx = qf.max_by([](const int &v) noexcept {
+      return static_cast<float>((v * 37) % 50);
+    });
+    CHECK(mn.HasValue() && mx.HasValue());
+    // Ties resolve to the smaller index: recompute scalarly and compare.
+    size_t best_min = 0, best_max = 0;
+    float bs_min = static_cast<float>((data[0] * 37) % 50);
+    float bs_max = bs_min;
+    for (size_t i = 1; i < data.size(); ++i) {
+      const float s = static_cast<float>((data[i] * 37) % 50);
+      if (s < bs_min) {
+        bs_min = s;
+        best_min = i;
+      }
+      if (s > bs_max) {
+        bs_max = s;
+        best_max = i;
+      }
+    }
+    CHECK(mn.Value() == data[best_min] && mx.Value() == data[best_max]);
+
+    std::array<int, 256> buf{};
+    const size_t wn =
+        qf.filter([](const int &v) noexcept { return v % 3 == 0; })
+            .collect_into(std::span<int>(buf.data(), buf.size()));
+    CHECK(wn == 86);
+    for (size_t i = 0; i < wn; ++i)
+      CHECK(buf[i] == static_cast<int>(i * 3));
+
+    auto sender = qf.filter([](const int &v) noexcept { return v % 4 == 0; })
+                      .collect_sender();
+    auto sres = SyncOffMain(std::move(sender));
+    CHECK(sres.IsOk() && sres.Value().Size() == 64);
+    for (uint32_t i = 0; i < sres.Value().Size(); ++i)
+      CHECK(sres.Value()[i] == static_cast<int>(i * 4));
+
+    // .par() bridge: same UnitStream, sequential Where vs parallel chain.
+    dota::UnitStream<int, 64> us;
+    for (int v = 1; v <= 10; ++v)
+      us.Push(v);
+    CHECK(us.Size() == 10);
+    CHECK(us.par().count() == 10);
+    CHECK(us.par().count_if([](const int &v) noexcept { return v % 2 == 0; }) ==
+          5);
+  }
+
+  // 4. Parallel algorithms: same permutation/counts as sequential references.
+  {
+    std::array<int, 200> data{};
+    for (size_t i = 0; i < data.size(); ++i)
+      data[i] = static_cast<int>((i * 37) % 50);
+    std::array<int, 200> ref = data;
+    fn::StableSort(std::span<int>(ref.data(), ref.size()));
+    for (size_t mb : {size_t{1}, size_t{8}, size_t{64}}) {
+      std::array<int, 200> work = data;
+      fn::par::par_sort(std::span<int>(work.data(), work.size()), fn::Less{},
+                        mb);
+      CHECK(work == ref);
+    }
+
+    std::array<int, 100> pin{};
+    for (size_t i = 0; i < pin.size(); ++i)
+      pin[i] = static_cast<int>(i);
+    std::array<int, 100> pout{};
+    for (size_t mb : {size_t{1}, size_t{3}, size_t{16}}) {
+      pout.fill(-1);
+      const size_t mid = fn::par::par_partition(
+          std::span<const int>(pin.data(), pin.size()),
+          std::span<int>(pout.data(), pout.size()),
+          [](const int &v) noexcept { return v % 2 == 0; }, mb);
+      CHECK(mid == 50);
+      for (size_t i = 0; i < 50; ++i)
+        CHECK(pout[i] == static_cast<int>(i * 2));
+      for (size_t i = 0; i < 50; ++i)
+        CHECK(pout[50 + i] == static_cast<int>(i * 2 + 1));
+    }
+
+    std::array<int, 64> mm{};
+    for (size_t i = 0; i < mm.size(); ++i)
+      mm[i] = static_cast<int>((i * 13) % 29);
+    mm[7] = -100;
+    mm[9] = -100; // tie: smaller index wins
+    mm[60] = 1000;
+    mm[61] = 1000; // tie: smaller index wins
+    auto mmr = fn::par::par_minmax(std::span<const int>(mm.data(), mm.size()),
+                                   fn::Less{}, 4);
+    CHECK(mmr.HasValue() && mmr->min_index == 7 && mmr->max_index == 60);
+
+    const size_t cnt = fn::par::par_count_if(
+        std::span<const int>(mm.data(), mm.size()),
+        [](const int &v) noexcept { return v >= 0; }, 4);
+    CHECK(cnt == fn::CountIf(std::span<int>(mm.data(), mm.size()),
+                             [](int &v) noexcept { return v >= 0; }));
+
+    std::array<float, 64> fl{};
+    for (size_t i = 0; i < fl.size(); ++i)
+      fl[i] = static_cast<float>(i + 1);
+    CHECK(fn::par::reduce_unordered_f32(
+              std::span<const float>(fl.data(), fl.size())) == 2080.0f);
+
+    // as_sender forms run on the pool and join off the game thread.
+    std::array<int, 64> ss{};
+    for (size_t i = 0; i < ss.size(); ++i)
+      ss[i] = static_cast<int>(63 - i);
+    auto ssort = dota::par_sort_sender(
+        std::span<int>(ss.data(), ss.size()), fn::Less{}, 8);
+    auto ssort_res = SyncOffMain(std::move(ssort));
+    CHECK(ssort_res.IsOk());
+    for (size_t i = 0; i < ss.size(); ++i)
+      CHECK(ss[i] == static_cast<int>(i));
+
+    auto scnt = dota::par_count_if_sender(
+        std::span<const int>(pin.data(), pin.size()),
+        [](const int &v) noexcept { return v % 2 == 0; }, 8);
+    auto scnt_res = SyncOffMain(std::move(scnt));
+    CHECK(scnt_res.IsOk() && scnt_res.Value() == 50);
+  }
+
+  // 5. Structured fork-join scope: everything spawned joins before return.
+  {
+    std::atomic<int> acc{0};
+    bool scope_ok = false;
+    std::thread th([&]() noexcept {
+      scope_ok = fn::par::scope(0x39ULL, [&](fn::par::Scope &sc) {
+        sc.Spawn(fn::exec::Just() |
+                 fn::exec::ContinuesOn(fn::exec::WorkerPool()) |
+                 fn::exec::Then([&]() noexcept { acc.fetch_add(1); }));
+        sc.Spawn(fn::exec::Just(41) |
+                 fn::exec::ContinuesOn(fn::exec::WorkerPool()) |
+                 fn::exec::Then([&](int v) noexcept {
+                   acc.fetch_add(v);
+                   return v;
+                 }));
+      });
+    });
+    th.join();
+    CHECK(scope_ok);
+    CHECK(acc.load() == 42);
+  }
+
+  // 6. Speculate: first confident wins, losers cancelled, waves save work.
+  {
+    fn::StopSource c0, c1, c2, c3;
+    bool ran[4] = {false, false, false, false};
+    auto v0 = fn::exec::speculate_variant(
+        [&](fn::StopToken) noexcept {
+          ran[0] = true;
+          return 0.5f;
+        },
+        &c0);
+    auto v1 = fn::exec::speculate_variant(
+        [&](fn::StopToken) noexcept {
+          ran[1] = true;
+          return 0.9f;
+        },
+        &c1);
+    auto v2 = fn::exec::speculate_variant(
+        [&](fn::StopToken) noexcept {
+          ran[2] = true;
+          return 0.95f;
+        },
+        &c2);
+    auto v3 = fn::exec::speculate_variant(
+        [&](fn::StopToken) noexcept {
+          ran[3] = true;
+          return 0.1f;
+        },
+        &c3);
+    const fn::exec::SpecOutcome w1 =
+        fn::exec::speculate(fn::exec::first_above(0.8f), size_t{2}, v0, v1, v2,
+                            v3);
+    CHECK(w1.decided && w1.index == 1);
+    CHECK(w1.score == 0.9f);
+    CHECK(ran[0] && ran[1] && !ran[2] && !ran[3]); // wave 2 never started
+    CHECK(c2.stop_requested() && c3.stop_requested());
+    CHECK(!c1.stop_requested()); // winner keeps its token
+
+    const fn::exec::SpecOutcome all =
+        fn::exec::speculate(fn::exec::first_above(0.8f), v0, v1, v2, v3);
+    CHECK(all.decided && all.index == 1 && all.score == 0.9f);
+
+    fn::StopSource d0, d1;
+    auto u0 = fn::exec::speculate_variant(
+        [](fn::StopToken) noexcept { return 0.2f; }, &d0);
+    auto u1 = fn::exec::speculate_variant(
+        [](fn::StopToken) noexcept { return 0.3f; }, &d1);
+    const fn::exec::SpecOutcome undec =
+        fn::exec::speculate(fn::exec::first_above(0.8f), u0, u1);
+    CHECK(!undec.decided && undec.index == 1 && undec.score == 0.3f);
+
+    const fn::exec::SpecOutcome sat = fn::exec::speculate(
+        fn::exec::first_satisfying([](float s) noexcept { return s < 0.4f; }),
+        u0, u1);
+    CHECK(sat.decided && sat.index == 0);
+  }
+
+  // 7. Phase gate: no order physically leaves before the Orders phase.
+  {
+    OrderEvent got[4]{};
+    (void)PopAllOrders(host);
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Think);
+    fn::Vec<OrderEvent> pending;
+    OrderEvent ev{};
+    ev.order = Enum::UnitOrder::MoveToPosition;
+    ev.issuer = Handle{7};
+    ev.target_pos = Vec3{100.0f, 200.0f, 128.0f};
+    CHECK(!dota::PhaseGate::SubmitPhased(ev, pending));
+    CHECK(pending.Size() == 1);
+    CHECK(dota::PhaseGate::FlushPhased(pending) == 0);
+    CHECK(host.MockPopOrders(got, 4) == 0);
+
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
+    CHECK(dota::PhaseGate::FlushPhased(pending) == 1);
+    CHECK(pending.Empty());
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].issuer.raw == 7);
+    CHECK(got[0].order == Enum::UnitOrder::MoveToPosition);
+
+    // Same through the exec scheduler: par-query result continued on
+    // Phase<Orders> cannot emit while the beacon is in Think.
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Think);
+    fn::Vec<OrderEvent> pend2;
+    fn::exec::AsyncSlot<int> slot;
+    auto phased = fn::exec::Schedule(dota::Phase<dota::TickPhase::Orders>()) |
+                  fn::exec::Then([&]() noexcept -> int {
+                    dota::PhaseGate::SubmitPhased(ev, pend2);
+                    return 1;
+                  });
+    CHECK(slot.Start(std::move(phased)));
+    for (int t = 0; t < 3 && slot.IsPending(); ++t)
+      host.Tick(200 + t, 0.033f);
+    CHECK(slot.IsPending()); // still deferred: Think, no emission
+    CHECK(host.MockPopOrders(got, 4) == 0);
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
+    for (int t = 0; t < 12 && slot.IsPending(); ++t)
+      host.Tick(300 + t, 0.033f);
+    CHECK(slot.IsReady());
+    auto pres = slot.TakeResult();
+    CHECK(pres.HasValue() && pres->IsOk() && pres->Value() == 1);
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(pend2.Empty()); // emitted immediately in Orders, nothing deferred
+
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Unknown);
+  }
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  host.MockReset();
+  std::printf("[Suite 39] PASSED\n");
+  return true;
+}
+
 } // namespace
 } // namespace
 
@@ -10639,6 +11072,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite36(host, api);
   ok = ok && RunSuite37(host, api);
   ok = ok && RunSuite38(host, api);
+  ok = ok && RunSuite39(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

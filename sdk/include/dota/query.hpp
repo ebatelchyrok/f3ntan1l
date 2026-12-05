@@ -10,6 +10,11 @@
 
 namespace dota {
 
+// Data-parallel цепочки (определены в dota/par_query.hpp). Нулевой предикат
+// и шаблон запроса — только имена: этот заголовок их не материализует.
+template <typename T> struct IdentityPred;
+template <typename T, typename Pred> class ParQuery;
+
 template <typename TUnit = CNPC, size_t MaxCap = 64> class UnitStream {
   std::array<TUnit, MaxCap> items_{};
   size_t count_ = 0;
@@ -312,6 +317,11 @@ public:
   auto end() const noexcept { return items_.begin() + count_; }
   size_t Size() const noexcept { return count_; }
   bool Empty() const noexcept { return count_ == 0; }
+
+  // Одна точка перехода в параллельную цепочку (dota/par_query.hpp):
+  // последовательные Where-интерфейсы остаются, .par() — тот же набор над
+  // тем же пулом. Кап стрима становится внутренним батчем, не лимитом.
+  ParQuery<TUnit, IdentityPred<TUnit>> par() const noexcept;
 };
 
 template <typename T, size_t MaxCap = 128> class ObjectStream {
@@ -419,6 +429,9 @@ public:
   auto end() const noexcept { return items_.begin() + count_; }
   size_t Size() const noexcept { return count_; }
   bool Empty() const noexcept { return count_ == 0; }
+
+  // Одна точка перехода в параллельную цепочку (dota/par_query.hpp).
+  ParQuery<T, IdentityPred<T>> par() const noexcept;
 };
 
 namespace detail {

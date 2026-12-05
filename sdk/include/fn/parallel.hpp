@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dota/detail/abi_autogen.hpp"
+#include "fn/algo.hpp"
 #include "fn/core_stl.hpp"
 
 #include <cstddef>
@@ -546,6 +547,252 @@ requires std::invocable<PredFn&, const T&>
 inline bool par_any(std::span<const T> items, PredFn&& pred_fn,
                     size_t min_batch = kDefaultMinBatch) noexcept {
     return par_find(items, std::forward<PredFn>(pred_fn), min_batch).HasValue();
+}
+
+// ==================== par_sort / par_partition / par_minmax / par_count_if ===
+// Deterministic parallel algorithms over spans. Same comparison/visit order
+// as the sequential counterparts for any batching: equal elements keep input
+// order (stable), ties resolve to the smaller index. Fall back to sequential
+// when the host pool is unavailable. No heap; scratch buffers are caller-side.
+
+// Parallel stable sort: run-sorting and every merge pass fan out over
+// disjoint ranges; the comparison sequence is fixed, so any worker schedule
+// (or the sequential fallback) yields the identical permutation.
+template <typename T, typename Cmp = ::fn::Less>
+requires std::invocable<Cmp&, const T&, const T&>
+inline void par_sort(std::span<T> items, Cmp cmp = Cmp{},
+                     size_t min_batch = kDefaultMinBatch) noexcept {
+    const size_t n = items.size();
+    if (n < 2)
+        return;
+    constexpr size_t kRun = 32;
+    const size_t nruns = (n + kRun - 1) / kRun;
+    ForIndex(nruns, min_batch, [items, &cmp](size_t r) noexcept {
+        const size_t lo = r * kRun;
+        size_t hi = lo + kRun;
+        if (hi > items.size())
+            hi = items.size();
+        ::fn::detail_algo::InsertionSortSpan(items.subspan(lo, hi - lo), cmp);
+    });
+    for (size_t width = kRun; width < n;) {
+        const size_t npairs = (n + 2 * width - 1) / (2 * width);
+        ForIndex(npairs, min_batch, [items, &cmp, width, n](size_t p) noexcept {
+            const size_t lo = p * 2 * width;
+            size_t mid = lo + width;
+            if (mid > n)
+                mid = n;
+            size_t hi = lo + 2 * width;
+            if (hi > n)
+                hi = n;
+            if (mid < hi)
+                ::fn::detail_algo::InplaceMerge(items, lo, mid, hi, cmp);
+        });
+        if (width > n / 2)
+            break;
+        width *= 2;
+    }
+}
+
+// Stable partition into a caller buffer: matching elements first (input
+// order kept on both sides). Returns the boundary. Two passes with per-batch
+// counts + prefix sums, so the output is schedule-independent.
+template <typename T, typename PredFn>
+requires std::invocable<PredFn&, const T&>
+inline size_t par_partition(std::span<const T> in, std::span<T> out,
+                            PredFn&& pred_fn,
+                            size_t min_batch = kDefaultMinBatch) noexcept {
+    const size_t n = in.size();
+    if (n == 0 || out.empty())
+        return 0;
+    const size_t m = n < out.size() ? n : out.size();
+    const size_t eff_min = min_batch > 0 ? min_batch : 1;
+    if (m <= eff_min || m <= 1 ||
+        !::dota::detail::g_Api || !::dota::detail::g_Api->Jobs_ParallelFor) {
+        size_t w = 0;
+        for (size_t i = 0; i < m; ++i) {
+            if (pred_fn(in[i])) {
+                out[w++] = in[i];
+            }
+        }
+        size_t w2 = w;
+        for (size_t i = 0; i < m; ++i) {
+            if (!pred_fn(in[i]))
+                out[w2++] = in[i];
+        }
+        return w;
+    }
+    const size_t batches = detail::ComputeBatches(m, eff_min);
+    const size_t chunk = (m + batches - 1) / batches;
+    size_t counts[kMaxBatches]{};
+    struct CountCtx {
+        const T* in_ptr;
+        size_t total;
+        size_t chunk;
+        size_t* counts;
+        PredFn& pred;
+        static void Run(void* raw, uint32_t b) noexcept {
+            auto* self = static_cast<CountCtx*>(raw);
+            const size_t beg = static_cast<size_t>(b) * self->chunk;
+            if (beg >= self->total)
+                return;
+            size_t end = beg + self->chunk;
+            if (end > self->total)
+                end = self->total;
+            size_t c = 0;
+            for (size_t i = beg; i < end; ++i) {
+                if (self->pred(self->in_ptr[i]))
+                    ++c;
+            }
+            self->counts[b] = c;
+        }
+    };
+    CountCtx cctx{in.data(), m, chunk, counts, pred_fn};
+    ::dota::detail::g_Api->Jobs_ParallelFor(
+        static_cast<uint32_t>(batches), &CountCtx::Run, &cctx);
+    // Prefix sums over batch true-counts; batch sizes for the false side.
+    size_t true_off[kMaxBatches]{};
+    size_t acc = 0;
+    for (size_t b = 0; b < batches; ++b) {
+        true_off[b] = acc;
+        acc += counts[b];
+    }
+    const size_t n_true = acc;
+    // Reuse counts[] as false-run write offsets: false items before batch b
+    // are (items before b) - (true items before b) = beg - true_off[b].
+    for (size_t b = 0; b < batches; ++b) {
+        const size_t beg = b * chunk;
+        counts[b] = n_true + beg - true_off[b];
+    }
+    struct WriteCtx {
+        const T* in_ptr;
+        T* out_ptr;
+        size_t total;
+        size_t chunk;
+        size_t* true_off;
+        size_t* false_off;
+        PredFn& pred;
+        static void Run(void* raw, uint32_t b) noexcept {
+            auto* self = static_cast<WriteCtx*>(raw);
+            const size_t beg = static_cast<size_t>(b) * self->chunk;
+            if (beg >= self->total)
+                return;
+            size_t end = beg + self->chunk;
+            if (end > self->total)
+                end = self->total;
+            size_t wt = self->true_off[b];
+            size_t wf = self->false_off[b];
+            for (size_t i = beg; i < end; ++i) {
+                if (self->pred(self->in_ptr[i]))
+                    self->out_ptr[wt++] = self->in_ptr[i];
+                else
+                    self->out_ptr[wf++] = self->in_ptr[i];
+            }
+        }
+    };
+    WriteCtx wctx{in.data(), out.data(), m, chunk, true_off, counts, pred_fn};
+    ::dota::detail::g_Api->Jobs_ParallelFor(
+        static_cast<uint32_t>(batches), &WriteCtx::Run, &wctx);
+    return n_true;
+}
+
+struct MinMaxIndex {
+    bool valid = false;
+    size_t min_index = 0;
+    size_t max_index = 0;
+};
+
+// Deterministic min+max in one pass: ties resolve to the smaller index,
+// so any schedule (or sequential fallback) returns the same pair.
+template <typename T, typename Cmp = ::fn::Less>
+requires std::invocable<Cmp&, const T&, const T&>
+inline Option<MinMaxIndex> par_minmax(std::span<const T> items, Cmp cmp = Cmp{},
+                                      size_t min_batch = kDefaultMinBatch) noexcept {
+    const size_t n = items.size();
+    if (n == 0)
+        return {};
+    const size_t eff_min = min_batch > 0 ? min_batch : 1;
+    if (n <= eff_min || n <= 1 ||
+        !::dota::detail::g_Api || !::dota::detail::g_Api->Jobs_ParallelFor) {
+        MinMaxIndex best{true, 0, 0};
+        for (size_t i = 1; i < n; ++i) {
+            if (cmp(items[i], items[best.min_index]))
+                best.min_index = i;
+            if (cmp(items[best.max_index], items[i]))
+                best.max_index = i;
+        }
+        return Option<MinMaxIndex>(best);
+    }
+    const size_t batches = detail::ComputeBatches(n, eff_min);
+    const size_t chunk = (n + batches - 1) / batches;
+    MinMaxIndex partials[kMaxBatches]{};
+    struct MinMaxCtx {
+        const T* in_ptr;
+        size_t total;
+        size_t chunk;
+        MinMaxIndex* partials;
+        Cmp& cmp;
+        static void Run(void* raw, uint32_t b) noexcept {
+            auto* self = static_cast<MinMaxCtx*>(raw);
+            const size_t beg = static_cast<size_t>(b) * self->chunk;
+            if (beg >= self->total)
+                return;
+            size_t end = beg + self->chunk;
+            if (end > self->total)
+                end = self->total;
+            MinMaxIndex local{true, beg, beg};
+            for (size_t i = beg + 1; i < end; ++i) {
+                if (self->cmp(self->in_ptr[i], self->in_ptr[local.min_index]))
+                    local.min_index = i;
+                if (self->cmp(self->in_ptr[local.max_index], self->in_ptr[i]))
+                    local.max_index = i;
+            }
+            self->partials[b] = local;
+        }
+    };
+    MinMaxCtx mctx{items.data(), n, chunk, partials, cmp};
+    ::dota::detail::g_Api->Jobs_ParallelFor(
+        static_cast<uint32_t>(batches), &MinMaxCtx::Run, &mctx);
+    MinMaxIndex overall{};
+    for (size_t b = 0; b < batches; ++b) {
+        if (!partials[b].valid)
+            continue;
+        if (!overall.valid) {
+            overall = partials[b];
+            continue;
+        }
+        if (cmp(items[partials[b].min_index], items[overall.min_index]) ||
+            (partials[b].min_index < overall.min_index &&
+             !cmp(items[overall.min_index], items[partials[b].min_index])))
+            overall.min_index = partials[b].min_index;
+        if (cmp(items[overall.max_index], items[partials[b].max_index]) ||
+            (partials[b].max_index < overall.max_index &&
+             !cmp(items[partials[b].max_index], items[overall.max_index])))
+            overall.max_index = partials[b].max_index;
+    }
+    if (!overall.valid)
+        return {};
+    return Option<MinMaxIndex>(overall);
+}
+
+template <typename T, typename PredFn>
+requires std::invocable<PredFn&, const T&>
+inline size_t par_count_if(std::span<const T> items, PredFn&& pred_fn,
+                           size_t min_batch = kDefaultMinBatch) noexcept {
+    return MapReduce(
+        items, size_t{0},
+        [&pred_fn](const T& v) noexcept -> size_t { return pred_fn(v) ? 1u : 0u; },
+        [](size_t a, size_t b) noexcept { return a + b; }, min_batch);
+}
+
+// Honest name for float summation: same tree mechanics as par_reduce, but the
+// contract disclaims bit-stability across batchings/pool versions. Bit-exact
+// float sums must use par_reduce with an ordered (e.g. Kahan) reducer.
+inline float reduce_unordered_f32(std::span<const float> items, float init = 0.0f,
+                                  size_t min_batch = kDefaultMinBatch) noexcept {
+    return MapReduce(
+        items, init,
+        [](const float& v) noexcept { return v; },
+        [](float a, float b) noexcept { return a + b; }, min_batch);
 }
 
 } // namespace fn::par
