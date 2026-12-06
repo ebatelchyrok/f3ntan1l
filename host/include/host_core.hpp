@@ -172,7 +172,7 @@ void MockSetConVarFloat(uint32_t cvar_hash, float val);
 size_t MockPopOrders(dota::OrderEvent *out_orders, size_t max_count);
 void MockUpdateUnit(uint64_t handle_raw, const dota::HeroInfo *info);
 void MockSetActionCooldown(uint64_t action_raw, float cd_rem, float cd_max);
-void CancelJobsByOwner(uint64_t owner_token) noexcept;
+bool CancelJobsByOwner(uint64_t owner_token) noexcept;
 // Quota/ownership primitives shared with the COFF controlled loader.
 // CoffEnvironment is fully defined via coff_env.hpp (included above).
 void *QuotaAllocForEnv(CoffEnvironment *env, size_t size,
@@ -348,6 +348,10 @@ class ModuleManager {
   std::vector<ManualMapModule> manual_modules_;
   bool hot_reload_enabled_ = false;
   uint64_t last_poll_ms_ = 0;
+  // Карантин unload (§6.4 Р7): module_id → тик следующей попытки reload.
+  // Пока задачи owner живы, повторный опрос не должен снова вставать в
+  // 10-секундное дренирование на каждой итерации.
+  std::unordered_map<uint64_t, uint64_t> quarantine_retry_ms_;
 
 public:
   bool LoadPlugin(const std::wstring &path);
@@ -372,8 +376,10 @@ public:
   // Hot reload: watch loaded modules and re-resolve them on change.
   void EnableHotReload(bool enable);
   // Force-reload one module now (also used for DLLs via unload+load).
-  // Returns false when plugin code is on the stack (caller retries later)
-  // or when the reload fails (old generation already unloaded).
+  // Returns false when plugin code is on the stack (caller retries later),
+  // when the reload fails (old generation already unloaded), or on
+  // quarantine (§6.4 Р7: owner tasks still live — old generation stays
+  // loaded, caller retries after they drain).
   bool ReloadPlugin(const std::wstring &path);
   // Reload every watched module whose file changed. Returns reload count.
   // Debounced: re-stats at most every 200 ms.
@@ -398,7 +404,7 @@ public:
 private:
   void UnloadManualLocked();
   bool ReloadCoffAt(size_t index);
-  void UnloadCoffAt(size_t index);
+  bool UnloadCoffAt(size_t index);
 };
 
 class SchemaBridge {
@@ -532,6 +538,15 @@ FENTANYL_HOST_API void FentanylDraw();
 FENTANYL_HOST_API uint64_t FentanylGetRenderCallCount();
 FENTANYL_HOST_API void FentanylResetRenderTelemetry();
 FENTANYL_HOST_API uint64_t FentanylGetMainTickJobDrainCount();
+// --- Jobs pool config (host-only, бенч-кривая SAM-57 §12) ---
+// Без CoreApiTable и без bump версии: настройка N воркеров (4–10) до старта
+// пула и перезапуск пула для бенч-прогонов. SetWorkerCount после старта —
+// false без эффекта (как HostJobSystem::SetWorkerCount); N<4/N>10 — тоже
+// false. Бенч-базлайн N=1 — только через ForTest-крюк ниже.
+// Тестовый крюк, вне бенчей не использовать.
+FENTANYL_HOST_API bool FentanylJobsSetWorkerCount(uint32_t n);
+FENTANYL_HOST_API bool FentanylJobsSetWorkerCountForTest(uint32_t n);
+FENTANYL_HOST_API void FentanylJobsRestartPool();
 
 // --- Engine interface resolver (host-only, additive exports) ---
 // No CoreApiTable entry and no kCurrentApiVersion bump: resolution is host
