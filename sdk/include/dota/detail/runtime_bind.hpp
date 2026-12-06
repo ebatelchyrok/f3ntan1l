@@ -12,10 +12,12 @@ inline ::fn::CrtApi            g_BoundFnCrt{};
 inline double BoundNanoTime() noexcept {
     // Negative when the host clock is unavailable (mirrors
     // exec::detail::ExecNowSec): callers must not mistake "no clock" for the
-    // epoch. Consumer audit (SAM-61): fn::NowSeconds() FN_ASSERTs on a
-    // negative reading (loud abort, never silent 0.0); exec::SyncWaitTimeout,
-    // JoinHandle::Join and Scope::JoinAll guard `t0 >= 0.0` and spin
-    // unbounded without a clock. No other NanoTime consumers exist.
+    // epoch. Consumer audit (SAM-61, all direct NanoTime readers):
+    // fn/time.hpp NowSeconds() FN_ASSERTs on a negative reading (loud abort,
+    // never silent 0.0); fn/exec.hpp ExecNowSec() is the only other reader
+    // and its 3 spin sites (SyncWaitTimeout, JoinHandle::Join, Scope::JoinAll)
+    // guard `t0 >= 0.0`, spinning unbounded without a clock. No other
+    // NanoTime consumers exist.
     return (g_Api && g_Api->Clock_GetRealTime) ? static_cast<double>(g_Api->Clock_GetRealTime()) : -1.0;
 }
 
