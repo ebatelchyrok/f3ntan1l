@@ -21,6 +21,7 @@
 #include "dota/entities.hpp"
 #include "dota/generated/orders.gen.hpp"
 #include "dota/types.hpp"
+#include "fn/exec.hpp"
 #include "fn/result.hpp"
 
 namespace dota::orders {
@@ -228,6 +229,48 @@ ResolveStage(OrderStageEvent &ev) noexcept {
   if (r.IsOk())
     ev.tag = r.Value().tag;
   return r;
+}
+
+// Async submit (SAM-59): the same Submit deferred to the next game tick,
+// awaitable from a dota::Task coroutine. Completes with the Submit result as
+// a VALUE (both Ok receipt and Err validation travel the value channel; the
+// sender never emits transport SetError), so `co_await` yields
+// Result<OrderReceipt, OrderError> directly. Low-level equivalent:
+//   orders::Submit(builder, ttl) called from a GameTick dispatch.
+struct SubmitSender : fn::exec::detail::SenderTag {
+  using value_type = fn::Result<OrderReceipt, OrderError>;
+  static constexpr bool kNeedsMainTick = true;
+
+  OrderBuilder builder{};
+  uint32_t ttl_ms = detail::kDefaultOrderTtlMs;
+
+  template <typename Rcvr> struct Op {
+    OrderBuilder builder{};
+    uint32_t ttl_ms = detail::kDefaultOrderTtlMs;
+    Rcvr rcvr;
+
+    void Start() noexcept {
+      fn::exec::GameTick().Enqueue(&Dispatch, this);
+    }
+
+    static void Dispatch(void *ctx) noexcept {
+      auto *self = static_cast<Op *>(ctx);
+      self->rcvr.SetValue(Submit(self->builder, self->ttl_ms));
+    }
+  };
+
+  template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
+    return Op<Rcvr>{builder, ttl_ms, std::move(rcvr)};
+  }
+  template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) const &noexcept {
+    return Op<Rcvr>{builder, ttl_ms, std::move(rcvr)};
+  }
+};
+
+inline SubmitSender
+SubmitAsync(const OrderBuilder &b,
+            uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
+  return SubmitSender{b, ttl_ms};
 }
 
 } // namespace dota::orders

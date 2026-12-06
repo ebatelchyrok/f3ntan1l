@@ -22,6 +22,7 @@
 #include "dota/units.hpp"
 #include "fn/core_stl.hpp"
 #include "fn/exec.hpp"
+#include "fn/stop_token.hpp"
 
 #include <atomic>
 #include <cstddef>
@@ -148,6 +149,10 @@ class Scope {
 
   Entry entries_[16]{};
   uint8_t count_ = 0;
+  // SAM-59: the single cancellation mechanism. The owner calls Stop() on
+  // unload/hot reload; spawned jobs poll Token() at safe points. Receivers
+  // do not consume it automatically (poll it where the job can stop).
+  StopSource stop_{};
 
   void DestroyAt(uint8_t idx) noexcept {
     Entry &e = entries_[idx];
@@ -202,7 +207,11 @@ public:
     return true;
   }
 
+  StopToken Token() const noexcept { return stop_.token(); }
+  StopSource &Stop() noexcept { return stop_; }
+
   void CancelAll() noexcept {
+    stop_.request_stop();
     for (uint8_t i = 0; i < count_; ++i) {
       if (entries_[i].cancel && !entries_[i].cancelled) {
         entries_[i].cancel(entries_[i].ctx);
@@ -234,9 +243,12 @@ public:
   bool JoinAll() noexcept { return JoinAll(dota::Duration{30.0f}); }
 
   // Cancel everything and release all entries. Non-blocking with respect
-  // to running jobs: their results are dropped on completion.
+  // to running jobs: their results are dropped on completion. Resets the
+  // stop flag so the Scope is reusable after Clear (CancelAll alone stays
+  // stopped until Clear).
   void Clear() noexcept {
     CancelAll();
+    stop_.reset();
     for (uint8_t i = 0; i < count_; ++i) {
       DestroyAt(i);
     }

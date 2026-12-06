@@ -52,7 +52,6 @@
 #include "dota/spaces.hpp"
 #include "dota/tactical_intelligence.hpp"
 #include "dota/targeting.hpp"
-#include "dota/task_scope.hpp"
 #include "dota/threat.hpp"
 #include "dota/ui_overlay.hpp"
 #include "dota/umbrella_parity.hpp"
