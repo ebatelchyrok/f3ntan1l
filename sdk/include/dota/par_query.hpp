@@ -32,10 +32,11 @@ namespace dota {
 
 // Строка снапшота: индекс + заимствованный вид (память колонок — хоста,
 // пина нет: живёт тик + 1 grace). Только чтения колонок — никаких verb'ов,
-// поэтому безопасна на воркерах. Sender-цепочки поверх строк дренировать,
-// пока вид жив: отложенный на следующий тик sender прочтёт ротированные
-// буферы. Живые хэндлы перед действием перепроверяются (serial), здесь —
-// только чтение проекции.
+// поэтому безопасна на воркерах при синхронном чтении, пока вызывающий
+// держит вид. Sender-цепочки поверх строк ЗАПРЕЩЕНЫ: collect_sender для
+// SnapRow удалён из API (static_assert ниже) — отложенный на следующий тик
+// sender прочтёт ротированные буферы хоста. Живые хэндлы перед действием
+// перепроверяются (serial), здесь — только чтение проекции.
 struct SnapRow {
     const SoAEntityView* cols = nullptr;
     uint32_t index = 0;
@@ -249,9 +250,14 @@ public:
     // Sender-вариант: счёт на пуле, результат — на текущем продолжении.
     // Не блокирует игровой поток: scope.spawn(q.collect_sender() |
     // continues_on(GameTick()) | then(use)). Спан захватывается по значению
-    // для позднего исполнения: над строками снапшота дренировать, пока вид
-    // жив (тик + 1 grace), — пина памяти хоста нет.
+    // для позднего исполнения. Для строк снапшота ЗАПРЕЩЁН (ловится типом):
+    // SnapRow заимствует колонки хоста без пина — используйте блокирующий
+    // collect(), пока вызывающий держит вид.
     auto collect_sender() const noexcept {
+        static_assert(!std::is_same_v<std::decay_t<T>, SnapRow>,
+                      "dota::ParQuery<SnapRow>::collect_sender forbidden: "
+                      "SnapRow borrows host columns without a pin; use "
+                      "blocking collect() while the caller holds the view");
         ParQuery self = *this;
         return ::fn::exec::Just() |
                ::fn::exec::ContinuesOn(::fn::exec::WorkerPool()) |
@@ -505,9 +511,15 @@ public:
         return out;
     }
 
-    // Тот же захват спана для позднего исполнения: над строками снапшота —
-    // дренировать, пока вид жив (тик + 1 grace), пина памяти хоста нет.
+    // Тот же захват спана для позднего исполнения. Для строк снапшота
+    // ЗАПРЕЩЁН (ловится типом): входной спан SnapRow заимствует колонки
+    // хоста без пина — используйте блокирующий collect(), пока вызывающий
+    // держит вид.
     auto collect_sender() const noexcept {
+        static_assert(!std::is_same_v<std::decay_t<T>, SnapRow>,
+                      "dota::MappedQuery<SnapRow>::collect_sender forbidden: "
+                      "SnapRow borrows host columns without a pin; use "
+                      "blocking collect() while the caller holds the view");
         MappedQuery self = *this;
         return ::fn::exec::Just() |
                ::fn::exec::ContinuesOn(::fn::exec::WorkerPool()) |
@@ -681,6 +693,9 @@ inline size_t SnapRowsInRadius(const SnapshotView& snap,
 template <typename T, typename Cmp = ::fn::Less>
 inline auto par_sort_sender(std::span<T> items, Cmp cmp = Cmp{},
                             size_t min_batch = ::fn::par::kDefaultMinBatch) noexcept {
+    static_assert(!std::is_same_v<std::decay_t<T>, SnapRow>,
+                  "dota::par_sort_sender<SnapRow> forbidden: SnapRow borrows "
+                  "host columns without a pin");
     return ::fn::exec::Schedule(::fn::exec::WorkerPool()) |
            ::fn::exec::Then([items, cmp, min_batch]() mutable noexcept {
                ::fn::par::par_sort(items, cmp, min_batch);
@@ -691,6 +706,9 @@ template <typename T, typename PredFn>
 inline auto par_partition_sender(std::span<const T> in, std::span<T> out,
                                  PredFn pred_fn,
                                  size_t min_batch = ::fn::par::kDefaultMinBatch) noexcept {
+    static_assert(!std::is_same_v<std::decay_t<T>, SnapRow>,
+                  "dota::par_partition_sender<SnapRow> forbidden: SnapRow "
+                  "borrows host columns without a pin");
     return ::fn::exec::Schedule(::fn::exec::WorkerPool()) |
            ::fn::exec::Then([in, out, pred_fn, min_batch]() mutable noexcept {
                return ::fn::par::par_partition(in, out, pred_fn, min_batch);
@@ -700,6 +718,9 @@ inline auto par_partition_sender(std::span<const T> in, std::span<T> out,
 template <typename T, typename Cmp = ::fn::Less>
 inline auto par_minmax_sender(std::span<const T> items, Cmp cmp = Cmp{},
                               size_t min_batch = ::fn::par::kDefaultMinBatch) noexcept {
+    static_assert(!std::is_same_v<std::decay_t<T>, SnapRow>,
+                  "dota::par_minmax_sender<SnapRow> forbidden: SnapRow borrows "
+                  "host columns without a pin");
     return ::fn::exec::Schedule(::fn::exec::WorkerPool()) |
            ::fn::exec::Then([items, cmp, min_batch]() mutable noexcept {
                return ::fn::par::par_minmax(items, cmp, min_batch);
@@ -709,6 +730,9 @@ inline auto par_minmax_sender(std::span<const T> items, Cmp cmp = Cmp{},
 template <typename T, typename PredFn>
 inline auto par_count_if_sender(std::span<const T> items, PredFn pred_fn,
                                 size_t min_batch = ::fn::par::kDefaultMinBatch) noexcept {
+    static_assert(!std::is_same_v<std::decay_t<T>, SnapRow>,
+                  "dota::par_count_if_sender<SnapRow> forbidden: SnapRow "
+                  "borrows host columns without a pin");
     return ::fn::exec::Schedule(::fn::exec::WorkerPool()) |
            ::fn::exec::Then([items, pred_fn, min_batch]() mutable noexcept {
                return ::fn::par::par_count_if(items, pred_fn, min_batch);

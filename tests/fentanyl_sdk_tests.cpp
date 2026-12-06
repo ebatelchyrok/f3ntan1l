@@ -11893,8 +11893,9 @@ bool RunSuite41(const HostBindings &host,
     // Гейт честности: без верба пула всё молча идёт последовательно —
     // такой прогон обязан падать, а не притворяться проверкой детерминизма.
     CHECK(api->Jobs_ParallelFor != nullptr);
-    // "1 воркер" — осознанно последовательный эталон (путь без пула),
-    // "10 воркеров" — реально 10 батчей через верб пула.
+    // "1" — осознанно последовательный эталон (путь без пула), "10" —
+    // 10 батчей через верб пула (вербы PoolInfo нет, число живых воркеров
+    // мок не доказывает — см. проверку посещённых батчей ниже).
     CHECK(fn::par::detail::ComputeBatches(256, 1u << 30) == 1);
     CHECK(fn::par::detail::ComputeBatches(256, 26) == 10);
     std::array<int, 256> data{};
@@ -11944,6 +11945,21 @@ bool RunSuite41(const HostBindings &host,
                       .find_index([](const int &v) noexcept { return v > 200; });
       CHECK(fi1.HasValue() && fi10.HasValue());
       CHECK(fi1.Value() == 201 && fi10.Value() == 201);
+      // Верб пула реально диспатчит все 10 батчей (атомарный учёт
+      // посещённых батчей через ForIndex), а не молча идёт последовательно.
+      // Честная граница: мок исполняет батчи последовательно, поэтому это
+      // доказательство batch-independence (инвариантности к расписанию), а не
+      // конкурентных краж; кражи и 1-vs-10 живых воркеров — за владельцем.
+      {
+        std::atomic<bool> visited[10]{};
+        for (auto& v : visited)
+          v.store(false, std::memory_order_relaxed);
+        fn::par::ForIndex(10, 1, [&](size_t b) noexcept {
+          visited[b].store(true, std::memory_order_relaxed);
+        });
+        for (size_t b = 0; b < 10; ++b)
+          CHECK(visited[b].load(std::memory_order_relaxed));
+      }
     }
     // map() terminals agree with the scalar mapping.
     auto mapped = dota::ParQuery<int>(view)
@@ -12203,6 +12219,38 @@ bool RunSuite41(const HostBindings &host,
         fn::exec::speculate(fn::exec::first_above(0.8f), v0, v1, v2, v3, v4);
     CHECK(all.decided && all.index == 1 && all.score == 0.9f);
 
+    // CancelLosers с cancel == nullptr для БЕГУЩЕГО проигравшего: вариант без
+    // источника стартует в той же волне и проигрывает — отмена пропускается
+    // без падения, флаг победителя не тронут.
+    {
+      fn::StopSource e0, e1;
+      std::atomic<bool> ran_n[3] = {false, false, false};
+      auto n0 = fn::exec::speculate_variant(
+          [&](fn::StopToken) noexcept {
+            ran_n[0].store(true, std::memory_order_relaxed);
+            return 0.9f;
+          },
+          &e0);
+      auto n1 = fn::exec::speculate_variant([&](fn::StopToken) noexcept {
+        ran_n[1].store(true, std::memory_order_relaxed);
+        return 0.1f;
+      });
+      auto n2 = fn::exec::speculate_variant(
+          [&](fn::StopToken) noexcept {
+            ran_n[2].store(true, std::memory_order_relaxed);
+            return 0.2f;
+          },
+          &e1);
+      const fn::exec::SpecOutcome nres =
+          fn::exec::speculate(fn::exec::first_above(0.8f), n0, n1, n2);
+      CHECK(nres.decided && nres.index == 0 && nres.score == 0.9f);
+      CHECK(ran_n[0].load(std::memory_order_relaxed) &&
+            ran_n[1].load(std::memory_order_relaxed) &&
+            ran_n[2].load(std::memory_order_relaxed));
+      CHECK(!e0.stop_requested()); // winner keeps its token
+      CHECK(e1.stop_requested());  // loser with source cancelled
+    }
+
     fn::StopSource d0, d1;
     auto u0 = fn::exec::speculate_variant(
         [](fn::StopToken) noexcept { return 0.2f; }, &d0);
@@ -12234,8 +12282,8 @@ bool RunSuite41(const HostBindings &host,
       CHECK(sres.Value().decided && sres.Value().index == 1);
       CHECK(sres.Value().score == 0.95f);
     }
-    // snapshot-bound оценка: блокирующая (вид держит вызывающий) и
-    // sender-форма (варианты-сендеры читают только снапшот).
+    // snapshot-bound оценка: только блокирующая (вид держит вызывающий;
+    // sender-форма запрещена и удалена — нет хост-пина, см. speculate.hpp).
     {
       dota::SnapshotView snap0;
       snap0.tick = api->GameRules_GetTick();
@@ -12252,11 +12300,8 @@ bool RunSuite41(const HostBindings &host,
       const fn::exec::SpecOutcome gout = fn::exec::speculate_snapshot(
           fn::exec::first_above(0.8f), snap0, size_t{0}, g0, g1);
       CHECK(gout.decided && gout.index == 0 && gout.score == 0.9f);
-      auto gsnd = fn::exec::speculate_sender(fn::exec::first_above(0.8f),
-                                             snap0, size_t{0}, g0, g1);
-      auto gres = SyncOffMain(std::move(gsnd));
-      CHECK(gres.IsOk());
-      CHECK(gres.Value().decided && gres.Value().index == 0);
+      // snapshot-bound speculate_sender удалён (= delete): отложенное чтение
+      // вида с воркера читало бы ротированные буферы хоста.
       snap0.Release();
     }
   }
@@ -12357,7 +12402,9 @@ bool RunSuite41(const HostBindings &host,
   }
 
   // 8. Hero-scoring benchmark: par-scoring over all snapshot heroes,
-  // emulating 4 workers via 4 batches. Bit-for-bit equal to sequential.
+  // 4 batches via the pool verb (mock runs them sequentially).
+  // Bit-for-bit equal to sequential. Регресс-сторож, а не доказательство
+  // укладки в бюджет тика на 4 живых воркерах — живой замер за владельцем.
   {
     constexpr size_t kN = 200;
     std::array<Handle, kN> h{};
@@ -12406,18 +12453,18 @@ bool RunSuite41(const HostBindings &host,
     fn::Vec<dota::SnapRow> rows_par;
     dota::FillSnapRowsPar(hero_snap, rows_par);
     const float scored_4 = dota::ParFromSpan(rows_par.AsSpan())
-                               .batch(50) // 200/50 = 4 batches ~= 4 workers
+                               .batch(50) // 200/50 = 4 batches via pool verb
                                .reduce(0.0f, threat, add);
     const long long us =
         std::chrono::duration_cast<std::chrono::microseconds>(
             std::chrono::steady_clock::now() - t0)
             .count();
-    std::printf("[Suite 41] hero scoring (4 workers): %lld us (rows=%zu "
-                "score=%.1f)\n",
+    std::printf("[Suite 41] hero scoring (4 batches, mock pool): %lld us "
+                "(rows=%zu score=%.1f)\n",
                 us, static_cast<size_t>(rows_par.Size()),
                 static_cast<double>(scored_4));
     CHECK(scored_4 == seq); // ordered reduce: 4 batches == sequential
-    CHECK(us < 100000);     // регресс-гейт (100 мс), не перф-бюджет
+    CHECK(us < 100000);     // регресс-гейт (100 мс), не бюджет тика 16/33 мс
     hero_snap.Release();
     CHECK(!hero_snap.IsValid());
   }
