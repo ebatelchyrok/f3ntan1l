@@ -476,8 +476,16 @@ vscript-coverage-check:
 
 # fn:: granularity budgets (SAM-39/SAM-61, SDK-DESIGN-RU.md ch. 5.3): tier
 # source totals must not grow, and every tiered header may only include the
-# same or a lower tier (foundation crt/mem always allowed). SAM-61 removed
-# all exemptions: no tiered header includes an umbrella; ext.hpp is deleted.
+# same or a lower tier (foundation crt/mem always allowed), proven over the
+# TRANSITIVE closure: including a header must not pull more than its tier,
+# directly or indirectly. SAM-61 removed all exemptions: no tiered header
+# includes an umbrella; ext.hpp is deleted. $all intentionally pins the TOTAL
+# fn/ source size (every fn/*.hpp: tiered plus the grandfathered core_stl.hpp
+# umbrella, untiered variant.hpp and the ext.hpp tombstone) as an anti-growth
+# pin, not a tier budget — "variant вне тирового учёта" (docs/fn_runtime.md
+# §2) covers the T0/T1 sums and the tier rule, which stay tiered-only.
+# The grandfathered core_stl.hpp itself is pinned to T0+T1+variant, and
+# dota/omni.hpp must use granular fn/ headers (no umbrella edge).
 # Pins: T0 92112 + time.hpp (1818B measured) + churn slack = 96256;
 # T1 unchanged (no T1 additions); all 296022 + time.hpp + math.hpp (1056B
 # measured) + churn slack = 300118. Design end-state targets are T0 <= 25KB,
@@ -500,6 +508,10 @@ fn-budget-check:
     foreach ($h in $t2) { $tier[$h] = 2 }
     $tier['crt'] = -1; $tier['mem'] = -1
     $s0 = 0; $s1 = 0
+    $deps = @{}
+    foreach ($h in ($t0 + $t1 + $t2)) {
+        $deps[$h] = @(Select-String -Path "sdk/include/fn/$h.hpp" -Pattern '#include "fn/([a-z_]+)\.hpp"' | ForEach-Object { $_.Matches.Groups[1].Value } | Select-Object -Unique)
+    }
     foreach ($h in ($t0 + $t1 + $t2)) {
         $f = "sdk/include/fn/$h.hpp"
         if (-not (Test-Path $f)) { Write-Error "fn-budget-check FAIL: missing sdk/include/fn/$h.hpp"; exit 1 }
@@ -507,13 +519,33 @@ fn-budget-check:
         if ($tier[$h] -le 0) { $s0 += $s } elseif ($tier[$h] -eq 1) { $s1 += $s }
         $umbrella = Select-String -Path $f -Pattern '#include "fn/(core_stl|ext)\.hpp"' | Select-Object -First 1
         if ($umbrella) { Write-Error "fn-budget-check FAIL: tiered $h.hpp must not include an umbrella ($($umbrella.Line.Trim()))"; exit 1 }
-        $inc = Select-String -Path $f -Pattern '#include "fn/([a-z_]+)\.hpp"' | ForEach-Object { $_.Matches.Groups[1].Value } | Select-Object -Unique
-        foreach ($d in $inc) {
+        $seen = @{}
+        $queue = [System.Collections.Generic.List[string]]::new()
+        $queue.Add($h)
+        $qi = 0
+        while ($qi -lt $queue.Count) {
+            $cur = $queue[$qi]; $qi++
+            if ($seen.ContainsKey($cur)) { continue }
+            $seen[$cur] = $true
+            if ($deps.ContainsKey($cur)) {
+                foreach ($d in $deps[$cur]) { if (-not $seen.ContainsKey($d)) { $queue.Add($d) } }
+            }
+        }
+        $seen.Remove($h)
+        foreach ($d in $seen.Keys) {
             if ($d -eq 'core_stl' -or $d -eq 'ext') { continue }
-            if (-not $tier.ContainsKey($d)) { Write-Error "fn-budget-check FAIL: $h.hpp includes untiered fn/$d.hpp"; exit 1 }
-            if ($tier[$d] -gt $tier[$h]) { Write-Error "fn-budget-check FAIL: tier $($tier[$h]) file $h.hpp includes higher-tier fn/$d.hpp"; exit 1 }
+            if (-not $tier.ContainsKey($d)) { Write-Error "fn-budget-check FAIL: $h.hpp pulls untiered fn/$d.hpp transitively"; exit 1 }
+            if ($tier[$d] -gt $tier[$h]) { Write-Error "fn-budget-check FAIL: tier $($tier[$h]) file $h.hpp pulls higher-tier fn/$d.hpp transitively"; exit 1 }
         }
     }
+    $grandfathered = @(Select-String -Path 'sdk/include/fn/core_stl.hpp' -Pattern '#include "fn/([a-z_]+)\.hpp"' | ForEach-Object { $_.Matches.Groups[1].Value } | Select-Object -Unique)
+    foreach ($d in $grandfathered) {
+        if ($d -eq 'variant') { continue }
+        if (-not $tier.ContainsKey($d)) { Write-Error "fn-budget-check FAIL: grandfathered core_stl.hpp pulls untiered fn/$d.hpp"; exit 1 }
+        if ($tier[$d] -gt 1) { Write-Error "fn-budget-check FAIL: grandfathered core_stl.hpp must stay within T0+T1, pulls tier $($tier[$d]) fn/$d.hpp"; exit 1 }
+    }
+    $omniUmbrella = Select-String -Path 'sdk/include/dota/omni.hpp' -Pattern '#include "(fn/core_stl|nx/core_stl|fn/ext)\.hpp"' | Select-Object -First 1
+    if ($omniUmbrella) { Write-Error "fn-budget-check FAIL: dota/omni.hpp must use granular fn/ headers, not an umbrella ($($omniUmbrella.Line.Trim()))"; exit 1 }
     $all = (Get-ChildItem sdk/include/fn/*.hpp | Measure-Object Length -Sum).Sum
     Write-Host ("fn tiers: T0={0} (max {1}), T1={2} (max {3}), all={4} (max {5})" -f $s0, $t0max, $s1, $t1max, $all, $allmax)
     if ($s0 -gt $t0max) { Write-Error 'fn-budget-check FAIL: T0 source total grew'; exit 1 }

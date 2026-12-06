@@ -12,7 +12,8 @@
 // includes only its own tier or a lower one (T0 core < T1 containers+algo <
 // T2 exec+math; fn/crt.hpp + fn/mem.hpp are foundation, always allowed).
 // Umbrellas that pull more than one tier are banned; this file is the only
-// grandfathered one (see docs/fn_runtime.md).
+// grandfathered one (see docs/fn_runtime.md); dota/omni.hpp is granular
+// since SAM-61 round 1 (rest stays for non-migrated dota/ headers).
 //
 // Known deviations from ch. 5.3 (tracked, not silent):
 // - variant.hpp stays public: its only in-tree consumers today are the test

@@ -71,5 +71,19 @@
 #include "fn/speculate.hpp"
 #include "fn/stop_token.hpp"
 #include "fn/task.hpp"
-#include "nx/core_stl.hpp"
+// Granular fn/ surface (SAM-61): the exact former core_stl.hpp umbrella
+// content, listed explicitly — no umbrella edge. dota/omni.hpp stays a
+// dota-level convenience aggregate; it must not pull fn/ umbrellas
+// (fn/core_stl.hpp, nx/core_stl.hpp, fn/ext.hpp), enforced by fn-budget-check.
+#include "fn/fn.hpp"
+#include "fn/vec.hpp"
+#include "fn/flat_map.hpp"
+#include "fn/strbuf.hpp"
+#include "fn/sleeper.hpp"
+#include "fn/ring_buffer.hpp"
+#include "fn/scratch_kv.hpp"
+#include "fn/variant.hpp"
 #include "sdk/foundation.hpp"
+
+// Backward-compat alias (AGENTS.md): nx:: is fn:: under another name.
+namespace nx = ::fn;

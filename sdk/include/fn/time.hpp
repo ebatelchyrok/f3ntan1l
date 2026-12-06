@@ -3,23 +3,36 @@
 // fn:: one-shot deadlines over the CrtApi wall clock (no <chrono>, no TLS,
 // no allocations). Sleeper (fn/sleeper.hpp) is the game-time cooldown gate
 // ("every N sec"); Deadline is the timeout/budget check ("until T").
+// Wall seconds come from CrtApi::NanoTime; game-time deadlines live in
+// Sleeper, never here.
 //
-// Clocks: wall seconds from CrtApi::NanoTime (the host reports seconds).
-// Game-time deadlines intentionally live in Sleeper, not here.
+// Clock contract: wall-clock reads require InitCrt with NanoTime. HasClock()
+// probes it; NowSeconds()/After()/Expired()/Remaining() FN_ASSERT without it
+// (same loud contract as fn/math — a silent 0.0 would turn After(60) on a
+// dead clock into At(60), which never expires). At/ExpiredAt/RemainingAt are
+// pure constexpr and need no host. ExecNowSec instead returns a -1.0 sentinel
+// (its call sites spin unbounded without a clock); time.hpp has no fallback.
 
 #include "fn/crt.hpp"
 
 namespace fn {
 
-// Seconds on the host wall clock; 0.0 when the CrtApi table is absent.
-inline double NowSeconds() noexcept {
-  return (detail::g_Crt && detail::g_Crt->NanoTime) ? detail::g_Crt->NanoTime()
-                                                   : 0.0;
+// True when the CrtApi table with a NanoTime verb is bound.
+inline bool HasClock() noexcept {
+  return detail::g_Crt && detail::g_Crt->NanoTime;
 }
 
-// One-shot deadline: poll Expired()/Remaining() in the hot loop. The At()
-// constructors are pure and constexpr so budget math stays unit-testable
-// without a host; only After() reads the clock.
+// Host wall-clock seconds. Aborts when the table, the NanoTime verb, or the
+// host clock behind it is absent (missing clock != epoch).
+inline double NowSeconds() noexcept {
+  FN_ASSERT(HasClock(), "fn::CrtApi::NanoTime not initialized");
+  const double now = detail::g_Crt->NanoTime();
+  FN_ASSERT(now >= 0.0, "fn::CrtApi::NanoTime unavailable");
+  return now;
+}
+
+// One-shot deadline: poll Expired()/Remaining() in the hot loop. At() is
+// pure constexpr (unit-testable without a host); only After() reads the clock.
 class Deadline {
   double at_ = 0.0;
 
@@ -36,6 +49,7 @@ public:
   }
 
   constexpr bool ExpiredAt(double now) const noexcept { return now >= at_; }
+  // Signed: negative after expiry (overshoot == lateness, no clamp).
   constexpr double RemainingAt(double now) const noexcept {
     return at_ - now;
   }

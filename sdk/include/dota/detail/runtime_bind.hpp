@@ -10,7 +10,10 @@ inline ::sdk::HostRuntimeTable g_BoundHostRt{};
 inline ::fn::CrtApi            g_BoundFnCrt{};
 
 inline double BoundNanoTime() noexcept {
-    return (g_Api && g_Api->Clock_GetRealTime) ? static_cast<double>(g_Api->Clock_GetRealTime()) : 0.0;
+    // Negative when the host clock is unavailable (mirrors
+    // exec::detail::ExecNowSec): callers must not mistake "no clock" for the
+    // epoch. fn::NowSeconds() treats a negative reading as a dead clock.
+    return (g_Api && g_Api->Clock_GetRealTime) ? static_cast<double>(g_Api->Clock_GetRealTime()) : -1.0;
 }
 
 inline float BoundGameTime() noexcept {

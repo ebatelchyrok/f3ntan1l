@@ -4,6 +4,9 @@
 // <cmath> lowers to host-CRT calls on some configs, which the .obj audit
 // rejects as externals outside the whitelist). Thin wrappers, no hidden
 // state — the low-level layer is the CrtApi table call itself.
+//
+// Binding contract: InitCrt with the Math verb required; unbound calls
+// FN_ASSERT (no COFF math imports outside the whitelist; fn_runtime.md §1).
 
 #include "fn/crt.hpp"
 

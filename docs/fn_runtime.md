@@ -27,7 +27,7 @@
 | `fn/bits.hpp` | `PopCount/CLZ/CTZ/Rotl/Rotr` | нет |
 | `fn/stop_token.hpp` | `StopSource`/`StopToken` (POD-указатель) | нет |
 | `fn/sleeper.hpp` | `Sleeper`/`Interval`, `FN_ONCE_EVERY` (game-time) | нет |
-| `fn/time.hpp` | `Deadline` (wall-clock), `NowSeconds()` | нет |
+| `fn/time.hpp` | `Deadline` (wall-clock), `NowSeconds()`/`HasClock()` (часы требуют `InitCrt`+`NanoTime`, иначе `FN_ASSERT`; `Remaining` знаковый, без клампа) | нет |
 
 ### T1 containers+algo — по надобности; аллокации только через политики типов
 
@@ -54,7 +54,7 @@
 | `fn/parallel.hpp` | `par::` bulk/for/map-reduce/`BestBy`/`par_find`/`par_minmax` поверх Jobs ABI |
 | `fn/task.hpp` | `JoinHandle`, `Scope`, `spawn` (structured concurrency) |
 | `fn/speculate.hpp` | `speculate(policy, variants...)` — детерминированный выбор первого (SAM-60) |
-| `fn/math.hpp` | `Sqrt/Sin/Cos/Atan2` 1:1 над CrtApi (без `<cmath>` в COFF) |
+| `fn/math.hpp` | `Sqrt/Sin/Cos/Atan2` 1:1 над CrtApi (без `<cmath>` в COFF; требуют `InitCrt`, иначе `FN_ASSERT`) |
 
 ## 2. Отклонения (в рантайме, против буквы §5.3 — осознанно)
 
@@ -65,13 +65,17 @@
 - `str.hpp` не ужа́т: `Split/Join/JsonWriter` живут здесь, хотя §5.2 выводит
   их в хост/`detail`. Причина: единственный потребитель — тесты; переносу нужен
   несуществующий test→host include-край. Вывод — вместе с ним.
-- `fn/core_stl.hpp` — тонкий (45 строк) compat-зонтик для `dota/`-потребителей,
-  не монолит. Миграция 15 `dota/`-заголовков на granular-инклюды — отдельный
-  шаг, требующий прогона сборки.
+- `fn/core_stl.hpp` — тонкий compat-зонтик для немигрировавших `dota/`-
+  потребителей, не монолит. `dota/omni.hpp` уже переведён на гранулярные
+  инклюды (ровно поверхность зонтика + алиас `nx`); объём самого зонтика
+  прибит гейтом (только T0+T1+variant). Миграция остальных `dota/`-заголовков —
+  отдельный шаг, требующий прогона сборки.
 - † `fn/variant.hpp` вне тирового учёта гейта до переноса в exec: ни один
   tiered-заголовок его не включает (только зонтик `core_stl.hpp`), поэтому
   проверка untiered-инклюдов его не касается; попадание в T1-сумму потребовало
-  бы перезакрепления пина вслепую — отложено до переноса.
+  бы перезакрепления пина вслепую — отложено до переноса. `$all`-сумма гейта
+  при этом намеренно покрывает все `fn/*.hpp`, включая `variant.hpp` и
+  `core_stl.hpp` (антирост-пин общего размера, не тировый бюджет).
 
 ## 3. Осознанные исключения (не входят — по критерию §5.2)
 
@@ -105,7 +109,7 @@
 
 ## 5. Слои: low-level ↔ core ↔ high-level (поправка владельца 2026-12-06)
 
-- **Low-level (первоклассный):** прямые вызовы `CrtApi` (`InitCrt` + таблица),
+- **Low-level (первоклассный):** прямые вызовы `CrtApi` (`InitCrt` + таблица через `fn::CrtApiTable()`),
   ручные `QuotaAlloc`-буферы, сырые verb'ы. Ничего не спрятано: любой метод core
   разворачивается в видимую low-level последовательность.
 - **Core (нормальная разработка):** заголовки §1 — тонкие прозрачные типы,
@@ -119,10 +123,11 @@
 
 ```cpp
 // (a) целиком low-level: сырые часы + таблица CRT, ручная арифметика.
-float now = fn::detail::g_Crt->GameTime();
+const fn::CrtApi* crt = fn::CrtApiTable();
+float now = crt->GameTime();
 if (now >= next_at_) {
   next_at_ = now + 0.5f;
-  float len = fn::detail::g_Crt->Sqrt(dx * dx + dy * dy);
+  float len = crt->Sqrt(dx * dx + dy * dy);
   if (len >= 1.0f) { dx /= len; dy /= len; }
 }
 // (б) целиком core: те же операции именованными типами.
@@ -144,5 +149,6 @@ if (auto camp = Camps::NearestUnclear(me.GetAbsOrigin());
 с задачами гл. 6), весь `fn::` ~290 КБ. Цели достижимы только вместе с
 выводом `str`-утилит и `Variant` (§2) и миграцией потребителей — то есть
 не в одну задачу. До тех пор `just fn-budget-check` держит антирост-пины
-(включая `time.hpp`/`math.hpp` SAM-61) и граф включений по тирам; `verify`
+(включая `time.hpp`/`math.hpp` SAM-61) и граф включений по тирам, включая
+транзитивное замыкание; `verify`
 плюс аудит `.obj` ловят externals вне whitelist.
