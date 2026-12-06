@@ -56,35 +56,33 @@ class IndustrialShowcase {
     Render::FontHandle    font_ = Render::LoadSystemFont(
         Enum::FontFamily::MuseoSansEx, Enum::FontCreate::AntiAlias, Enum::FontWeight::Medium);
 
-    // SAM-59: host Planner intent verbs have no SDK wrapper anymore — the L0
-    // verb is called directly (same transport, same arbitration). Channel bits
-    // mirror the verb's mask: Movement=1, Rotation=2, CastAnimation=4,
-    // InstantAction=8. Scope id 0: no planner scope; reload cancels via
-    // stop_ + orbwalk_ destruction instead of scope preemption.
-    static void SubmitIntentL0(const CNPC& unit, uint8_t channels, int32_t priority,
-                               const OrderEvent& order) noexcept {
-        if (detail::g_Api && detail::g_Api->Planner_SubmitIntent) {
-            detail::g_Api->Planner_SubmitIntent(unit.Id(), channels, priority, 0, order);
-        }
-    }
-
+    // SAM-59: the orbwalk action queue is expressed in the single
+    // concurrency model — core order builders emitted as senders and awaited
+    // in this same linear coroutine (SubmitAsync completes on the next game
+    // tick with Result<OrderReceipt, OrderError> as its value). No second
+    // model, no scope-0 Planner bypass. L0 equivalent of each emission:
+    //   orders::Submit(builder)  // Orders_SubmitTagged on the GameTick
+    // Core Submit validates against the generated descriptor table
+    // (MoveToPosition needs Pos, CastNoTarget needs Ability) instead of
+    // claiming Planner channels, so reload cancels via stop_ + orbwalk_
+    // destruction — no scope preemption involved.
     Task<void> RunOrbwalkMicro(CHero me, CHero target, fn::StopToken stop) {
         while (!stop.stop_requested() && me.IsAlive() && target.IsAlive()) {
             if (auto phase = me.Item<items::PhaseBoots>(); phase && phase->CanTrigger()) {
-                OrderEvent ev{};
-                ev.order = OrderType::CastNoTarget;
-                ev.issuer = me.Id();
-                ev.ability = phase->Id();
-                ev.execute_fast = true;
-                SubmitIntentL0(me, 8, static_cast<int32_t>(Enum::OrderPriority::InstantPhase), ev);
+                orders::OrderBuilder trigger{};
+                trigger.order = Enum::UnitOrder::CastNoTarget;
+                trigger.issuer = me;
+                trigger.ability = phase->RawAbility();
+                trigger.priority = Enum::OrderPriority::InstantPhase;
+                (void)co_await orders::SubmitAsync(trigger);
             }
             WorldPos move_goal = target.GetAbsOrigin();
-            OrderEvent mv{};
-            mv.order = OrderType::MoveToPosition;
-            mv.issuer = me.Id();
-            mv.target_pos = Vec3{move_goal.x, move_goal.y, move_goal.z};
-            SubmitIntentL0(me, 1 | 2,
-                           static_cast<int32_t>(Enum::OrderPriority::OrbwalkMove), mv);
+            orders::OrderBuilder step{};
+            step.order = Enum::UnitOrder::MoveToPosition;
+            step.issuer = me;
+            step.pos = move_goal;
+            step.priority = Enum::OrderPriority::OrbwalkMove;
+            (void)co_await orders::SubmitAsync(step);
             FlightRecorder::RecordDecision(
                 "orbwalk_step", me, move_goal, static_cast<uint8_t>(1 | 8),
                 static_cast<uint16_t>(Enum::OrderPriority::OrbwalkMove));

@@ -7,6 +7,7 @@
 #include "fn/stop_token.hpp"
 
 #include <array>
+#include <atomic>
 #include <coroutine>
 #include <cstdint>
 #include <new>
@@ -147,8 +148,10 @@ struct PromiseMemBase {
 
 // ---- co_await over fn::exec senders (SAM-59) ----
 //
-// A Task coroutine may co_await ANY exec sender. The awaiter moves the sender
-// into a quota-allocated block that also owns the operation state:
+// A Task coroutine may co_await any GameTick-affine exec sender
+// (kNeedsMainTick; enforced by static_assert in await_transform). The awaiter
+// moves the sender into a quota-allocated block that also owns the operation
+// state:
 //
 //   plain sender (value V)             -> await_resume gives Result<V, ExecError>
 //   domain sender (value Result<U, E>) -> await_resume gives Result<U, E> as-is
@@ -159,24 +162,27 @@ struct PromiseMemBase {
 // StopToken, or an owner abandon parks the frame until the owner destroys the
 // Task. Same drain rule as exec::AsyncSlot: after abandon, pump one game tick
 // so the queued dispatch can release the block (quota stays balanced).
-// Game-thread only: completions run on the GameTick pump; do not await
-// pool-affine senders from a Task stepped on the game thread.
+// Game-thread only: completions run on the GameTick pump; pool-affine senders
+// are rejected by a static_assert in await_transform (see below).
 
 struct TaskPromiseBase;
 
 struct AwaitHead {
     std::coroutine_handle<> handle{};
     fn::StopToken stop{};
-    uint32_t refs = 2; // owner (promise) + in-flight op
-    bool cancelled = false;
-    bool suspended = false;
-    bool ready = false;
+    // Atomics, mirroring exec::SlotShared: the owner side (Task::Step/Cancel
+    // on the game thread) races the completion side (GameTick dispatch; and
+    // any scheduler the sender is bound to) on refs/cancelled/ready.
+    std::atomic<uint32_t> refs{2}; // owner (promise) + in-flight op
+    std::atomic<bool> cancelled{false};
+    std::atomic<bool> suspended{false};
+    std::atomic<bool> ready{false};
     void (*destroy)(AwaitHead*) noexcept = nullptr;
 };
 
 inline void ReleaseAwaitRef(AwaitHead* b) noexcept {
     if (!b) return;
-    if (--b->refs == 0) {
+    if (b->refs.fetch_sub(1u, std::memory_order_acq_rel) == 1u) {
         auto d = b->destroy;
         if (d) d(b);
     }
@@ -191,22 +197,23 @@ struct AwaitBlock : AwaitHead {
 template <typename R>
 inline void AwaitPark(AwaitBlock<R>* b) noexcept {
     if (!b) return;
-    b->cancelled = true;
-    b->ready = false;
+    b->cancelled.store(true, std::memory_order_release);
+    b->ready.store(false, std::memory_order_release);
     ReleaseAwaitRef(b); // op ref; the owner ref is released by abandon/resume
 }
 
 // Shared tail: deliver a value unless stopped/cancelled (then park instead).
 template <typename R>
 inline void AwaitComplete(AwaitBlock<R>* b, R r) noexcept {
-    if (!b || b->cancelled || b->stop.stop_requested()) {
+    if (!b || b->cancelled.load(std::memory_order_acquire) ||
+        b->stop.stop_requested()) {
         AwaitPark(b);
         return;
     }
     b->result = fn::Option<R>(std::move(r));
-    b->ready = true;
-    const bool go = b->suspended;
-    b->suspended = false;
+    b->ready.store(true, std::memory_order_release);
+    const bool go =
+        b->suspended.exchange(false, std::memory_order_acq_rel);
     ReleaseAwaitRef(b); // op ref
     if (go) b->handle.resume();
 }
@@ -222,7 +229,8 @@ struct PlainAwaitReceiver {
     // burning ticks after the owner abandoned us. Foreign receivers (e.g. the
     // exec AsyncSlot) simply lack this method and keep old behavior.
     bool Abandoned() const noexcept {
-        return !b || b->cancelled || b->stop.stop_requested();
+        return !b || b->cancelled.load(std::memory_order_acquire) ||
+               b->stop.stop_requested();
     }
 
     void SetValue() noexcept requires std::is_void_v<V> {
@@ -247,7 +255,8 @@ struct DomainAwaitReceiver {
     AwaitBlock<R>* b = nullptr;
 
     bool Abandoned() const noexcept {
-        return !b || b->cancelled || b->stop.stop_requested();
+        return !b || b->cancelled.load(std::memory_order_acquire) ||
+               b->stop.stop_requested();
     }
 
     void SetValue(R&& r) noexcept { AwaitComplete(b, std::move(r)); }
@@ -350,17 +359,18 @@ struct SenderAwaiter {
         b->destroy = &BlockT::Destroy;
         b->op.Emplace(std::move(b->sender).Connect(Rcvr{b}));
         b->op.Ptr()->Start();
-        if (b->ready) {
+        if (b->ready.load(std::memory_order_acquire)) {
             inline_result = std::move(b->result);
             b->result.Reset();
             ReleaseAwaitRef(b); // owner ref (the op ref went out in Complete)
             return false;
         }
-        if (b->cancelled || stop.stop_requested()) {
+        if (b->cancelled.load(std::memory_order_acquire) ||
+            stop.stop_requested()) {
             ReleaseAwaitRef(b); // owner ref; nothing queued, nothing to resume
             return true;
         }
-        b->suspended = true;
+        b->suspended.store(true, std::memory_order_release);
         if (pending_slot) *pending_slot = b;
         block = b;
         suspended = true;
@@ -394,7 +404,7 @@ struct TaskPromiseBase : PromiseMemBase {
 
     void AbandonPending() noexcept {
         if (pending) {
-            pending->cancelled = true;
+            pending->cancelled.store(true, std::memory_order_release);
             AwaitHead* b = pending;
             pending = nullptr;
             ReleaseAwaitRef(b); // owner ref; the queued dispatch frees the rest
@@ -421,6 +431,14 @@ struct TaskPromiseBase : PromiseMemBase {
         requires fn::exec::detail::IsSender<std::remove_cvref_t<S>>
     auto await_transform(S s) noexcept {
         using Ds = std::remove_cvref_t<S>;
+        // Affinity is enforced, not commented: a Task is stepped on the game
+        // thread and its completions resume the coroutine frame there, so
+        // only GameTick-affine senders may be awaited. Pool-affine senders
+        // (ContinuesOn(WorkerPool()), bulk/parallel work) complete on a
+        // worker and must go through fn::Scope/JoinHandle instead.
+        static_assert(Ds::kNeedsMainTick,
+                      "dota::Task may only co_await GameTick-affine senders "
+                      "(kNeedsMainTick); offload pool work via fn::Scope");
         using V = typename Ds::value_type;
         if constexpr (IsDomainValue<V>::value) {
             return SenderAwaiter<Ds, V, true>{std::move(s), stop, &pending};

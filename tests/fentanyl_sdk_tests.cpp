@@ -3442,6 +3442,25 @@ bool RunSuite7(const HostBindings &host, const dota::detail::CoreApiTable *api,
       stoppable.Cancel();
       host.Tick(++tick_no, 0.033f);
 
+      // Reload/unload with a pending await (SAM-59 blocker 3): Step enqueues
+      // the first dispatch, Cancel abandons the frame while the dispatch is
+      // still queued (the OnUnload path), then ticks drain the queue. The
+      // queued dispatch must observe the abandon, park without resuming, and
+      // free the block: no stale resume, quota delta zero.
+      {
+        const size_t quota_before = api->Crt_GetQuotaUsedBytes();
+        bool unload_done = false;
+        auto pending_unload = WaitThreeTicksTask(&unload_done);
+        pending_unload.Step();
+        CHECK(pending_unload.IsRunning() && !unload_done);
+        pending_unload.Cancel();
+        for (int i = 0; i < 5; ++i) {
+          host.Tick(++tick_no, 0.033f);
+        }
+        CHECK(!unload_done);
+        CHECK(api->Crt_GetQuotaUsedBytes() == quota_before);
+      }
+
       // orders::SubmitAsync: receipt on the next tick, validation as value.
       {
         orders::OrderBuilder b{};
