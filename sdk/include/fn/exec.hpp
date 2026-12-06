@@ -43,6 +43,7 @@ enum class Lane : uint8_t { Critical = 0, Default = 1, Background = 2 };
 struct WorkerPoolScheduler {
     static constexpr bool kIsMainTick = false;
     static constexpr Affinity kAffinity = Affinity::Pool;
+    // Informational: the Draw gate is behavioral (PhaseGate, SAM-60).
     static constexpr bool kCanEmitOrders = false;  // pool threads never emit
     static constexpr Lane kLane = Lane::Default;
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
@@ -67,6 +68,7 @@ constexpr WorkerPoolScheduler WorkerPool() noexcept { return {}; }
 struct GameTickScheduler {
     static constexpr bool kIsMainTick = true;
     static constexpr Affinity kAffinity = Affinity::MainTick;
+    // Informational: the Draw gate is behavioral (PhaseGate, SAM-60).
     static constexpr bool kCanEmitOrders = true;
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         EnqueueOwned(fn, ctx, ::dota::detail::g_PluginOwnerToken);
@@ -95,6 +97,7 @@ template <Lane L>
 struct LaneScheduler {
     static constexpr bool kIsMainTick = false;
     static constexpr Affinity kAffinity = Affinity::Pool;
+    // Informational: the Draw gate is behavioral (PhaseGate, SAM-60).
     static constexpr bool kCanEmitOrders = false;
     static constexpr Lane kLane = L;
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
@@ -126,6 +129,7 @@ constexpr LaneScheduler<L> LanePool() noexcept {
 struct SnapshotScheduler {
     static constexpr bool kIsMainTick = false;
     static constexpr Affinity kAffinity = Affinity::Any;
+    // Informational: the Draw gate is behavioral (PhaseGate, SAM-60).
     static constexpr bool kCanEmitOrders = false;
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         EnqueueOwned(fn, ctx, ::dota::detail::g_PluginOwnerToken);
@@ -173,7 +177,8 @@ inline double ExecNowSec() noexcept;
 
 // Event backpressure policy (design M5). Consumed by EventBuffer and, later,
 // by the event-subscription chain (.on().buffer().subscribe, outside exec).
-// Draw-phase senders must not emit orders by type: see kCanEmitOrders.
+// Draw-phase senders must not emit orders — enforced behaviorally by the
+// PhaseGate (SAM-60), not by type; kCanEmitOrders is informational.
 enum class Overflow : uint8_t {
     DropOldest = 0,  // keep newest N, drop the head
     DropNewest = 1,  // keep first N, drop arrivals while full
@@ -181,12 +186,15 @@ enum class Overflow : uint8_t {
     CoalesceByKey = 3,  // merge by entity key, keep latest per key
 };
 
-// Typed domain errors (CastError, OrderError, ...) cross into the exec error
-// channel via this mapping: ExecError passes through, any other error type
-// maps to Failed by default. Specialize/overload for a domain enum to keep
-// more detail (e.g. map specific codes to InvalidArg/Timeout). Then/UponError
-// callables may return ::fn::Result<T, DomainError> and JustError accepts a
-// domain value — the mapped ExecError is what downstream SetError observes.
+// Error channel (§1): the wire error type of every exec sender in SAM-58 is
+// ExecError. Typed domain errors (CastError, OrderError, ...) cross into the
+// channel via this mapping at the entry points — JustError(E) and Then /
+// UponError callables returning ::fn::Result<T, DomainError>. ExecError
+// passes through, any other error type maps to Failed by default; overload
+// ToExecError for a domain enum to keep more detail (e.g. map specific codes
+// to InvalidArg/Timeout). Per-sender error-type variance (sender<T, E> with a
+// domain E on the wire) is deferred: it needs an owner decision and a full
+// rework of every op/receiver, so it stays out of this step.
 inline ExecError ToExecError(ExecError e) noexcept { return e; }
 
 template <typename E>
@@ -225,6 +233,11 @@ struct TickQuantum {
 // Jobs_CancelByOwner, which covers already-enqueued jobs). WithStop overrides
 // the default for a subtree. One instance program-wide (inline function
 // local); header-only, no TLS, no heap — COFF-safe.
+// Known gap (§3): schedulers check stop before task start, but there is no
+// per-task Jobs_YieldNow stop/deadline poll yet — that verb arrives with
+// Jobs ABI v2 ([2/8]). Until then long tasks poll Env::stop (or the default
+// token) at their own safe points; non-polling tasks still cancel honestly
+// at the next adapter boundary via the Redirect* guards.
 inline std::atomic<bool>& DefaultStopFlag() noexcept {
     static std::atomic<bool> flag{false};
     return flag;
@@ -782,12 +795,19 @@ struct ContinuesOnOp {
     StateT   state;
     ChildOpT child_op;
 
+    // Env is seeded before the child Connect: the child snapshots it in its
+    // own ctor, so filling it in the body would arrive too late (round-2).
+    static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
+
     template <typename C, typename S, typename R>
     ContinuesOnOp(C&& c, S&& s, R&& r) noexcept
-        : state{std::forward<S>(s), std::forward<R>(r)},
-          child_op(std::forward<C>(c).Connect(RcvrT{&state})) {
-        state.env = GetEnvOf(state.rcvr);
-    }
+        : ContinuesOnOp(std::forward<C>(c), std::forward<S>(s),
+                         std::forward<R>(r), SeedEnv(r)) {}
+
+    template <typename C, typename S, typename R>
+    ContinuesOnOp(C&& c, S&& s, R&& r, const Env& e) noexcept
+        : state{std::forward<S>(s), std::forward<R>(r), e},
+          child_op(std::forward<C>(c).Connect(RcvrT{&state})) {}
 
     ContinuesOnOp(const ContinuesOnOp&) = delete;
     ContinuesOnOp& operator=(const ContinuesOnOp&) = delete;
@@ -951,12 +971,19 @@ struct ThenOp {
     StateT   state;
     ChildOpT child_op;
 
+    // Env is seeded before the child Connect: the child snapshots it in its
+    // own ctor, so filling it in the body would arrive too late (round-2).
+    static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
+
     template <typename C, typename F, typename R>
     ThenOp(C&& c, F&& f, R&& r) noexcept
-        : state{std::forward<F>(f), std::forward<R>(r)},
-          child_op(std::forward<C>(c).Connect(RcvrT{&state})) {
-        state.env = GetEnvOf(state.rcvr);
-    }
+        : ThenOp(std::forward<C>(c), std::forward<F>(f), std::forward<R>(r),
+                 SeedEnv(r)) {}
+
+    template <typename C, typename F, typename R>
+    ThenOp(C&& c, F&& f, R&& r, const Env& e) noexcept
+        : state{std::forward<F>(f), std::forward<R>(r), e},
+          child_op(std::forward<C>(c).Connect(RcvrT{&state})) {}
 
     ThenOp(const ThenOp&) = delete;
     ThenOp& operator=(const ThenOp&) = delete;
@@ -1088,12 +1115,20 @@ struct BulkOp {
     StateT   state;
     ChildOpT child_op;
 
+    // Env is seeded before the child Connect: the child snapshots it in its
+    // own ctor, so filling it in the body would arrive too late (round-2).
+    static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
+
     template <typename C, typename F, typename R>
     BulkOp(C&& c, size_t cnt, size_t min_b, F&& f, R&& r) noexcept
-        : state{cnt, min_b, std::forward<F>(f), std::forward<R>(r)},
-          child_op(std::forward<C>(c).Connect(RcvrT{&state})) {
-        state.env = GetEnvOf(state.rcvr);
-    }
+        : BulkOp(std::forward<C>(c), cnt, min_b, std::forward<F>(f),
+                 std::forward<R>(r), SeedEnv(r)) {}
+
+    template <typename C, typename F, typename R>
+    BulkOp(C&& c, size_t cnt, size_t min_b, F&& f, R&& r,
+           const Env& e) noexcept
+        : state{cnt, min_b, std::forward<F>(f), std::forward<R>(r), e},
+          child_op(std::forward<C>(c).Connect(RcvrT{&state})) {}
 
     BulkOp(const BulkOp&) = delete;
     BulkOp& operator=(const BulkOp&) = delete;
@@ -1302,13 +1337,20 @@ struct WhenAllOp {
     Op1T   op1;
     Op2T   op2;
 
+    // Env is seeded before the child Connects: each arm snapshots it in its
+    // own ctor, so filling it in the body would arrive too late (round-2).
+    static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
+
     template <typename A, typename B, typename R>
     WhenAllOp(A&& a, B&& b, R&& r) noexcept
-        : state{std::forward<R>(r)},
+        : WhenAllOp(std::forward<A>(a), std::forward<B>(b), std::forward<R>(r),
+                    SeedEnv(r)) {}
+
+    template <typename A, typename B, typename R>
+    WhenAllOp(A&& a, B&& b, R&& r, const Env& e) noexcept
+        : state{std::forward<R>(r), e},
           op1(std::forward<A>(a).Connect(Rcvr0{&state})),
-          op2(std::forward<B>(b).Connect(Rcvr1{&state})) {
-        state.env = GetEnvOf(state.rcvr);
-    }
+          op2(std::forward<B>(b).Connect(Rcvr1{&state})) {}
 
     WhenAllOp(const WhenAllOp&) = delete;
     WhenAllOp& operator=(const WhenAllOp&) = delete;
@@ -2187,12 +2229,19 @@ struct UponErrorOp {
     StateT   state;
     ChildOpT child_op;
 
+    // Env is seeded before the child Connect: the child snapshots it in its
+    // own ctor, so filling it in the body would arrive too late (round-2).
+    static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
+
     template <typename C, typename F, typename R>
     UponErrorOp(C&& c, F&& f, R&& r) noexcept
-        : state{std::forward<F>(f), std::forward<R>(r)},
-          child_op(std::forward<C>(c).Connect(RcvrT{&state})) {
-        state.env = GetEnvOf(state.rcvr);
-    }
+        : UponErrorOp(std::forward<C>(c), std::forward<F>(f),
+                      std::forward<R>(r), SeedEnv(r)) {}
+
+    template <typename C, typename F, typename R>
+    UponErrorOp(C&& c, F&& f, R&& r, const Env& e) noexcept
+        : state{std::forward<F>(f), std::forward<R>(r), e},
+          child_op(std::forward<C>(c).Connect(RcvrT{&state})) {}
 
     UponErrorOp(const UponErrorOp&) = delete;
     UponErrorOp& operator=(const UponErrorOp&) = delete;
@@ -2214,12 +2263,19 @@ struct UponStoppedOp {
     StateT   state;
     ChildOpT child_op;
 
+    // Env is seeded before the child Connect: the child snapshots it in its
+    // own ctor, so filling it in the body would arrive too late (round-2).
+    static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
+
     template <typename C, typename F, typename R>
     UponStoppedOp(C&& c, F&& f, R&& r) noexcept
-        : state{std::forward<F>(f), std::forward<R>(r)},
-          child_op(std::forward<C>(c).Connect(RcvrT{&state})) {
-        state.env = GetEnvOf(state.rcvr);
-    }
+        : UponStoppedOp(std::forward<C>(c), std::forward<F>(f),
+                        std::forward<R>(r), SeedEnv(r)) {}
+
+    template <typename C, typename F, typename R>
+    UponStoppedOp(C&& c, F&& f, R&& r, const Env& e) noexcept
+        : state{std::forward<F>(f), std::forward<R>(r), e},
+          child_op(std::forward<C>(c).Connect(RcvrT{&state})) {}
 
     UponStoppedOp(const UponStoppedOp&) = delete;
     UponStoppedOp& operator=(const UponStoppedOp&) = delete;
@@ -2528,13 +2584,18 @@ struct LetErrorSender : SenderTag {
         struct Op {
             StateT   state;
             ChildOpT child_op;
+            // Env is seeded before the child Connect (round-2): the child
+            // snapshots it in its own ctor.
+            static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
             template <typename C, typename F, typename R>
             Op(C&& c, F&& f, R&& r) noexcept
-                : state{std::forward<F>(f), std::forward<R>(r)},
+                : Op(std::forward<C>(c), std::forward<F>(f),
+                     std::forward<R>(r), SeedEnv(r)) {}
+            template <typename C, typename F, typename R>
+            Op(C&& c, F&& f, R&& r, const Env& e) noexcept
+                : state{std::forward<F>(f), std::forward<R>(r), e},
                   child_op(std::forward<C>(c).Connect(
-                      LetErrorReceiver<StateT, ChildVal>{&state})) {
-                state.env = GetEnvOf(state.rcvr);
-            }
+                      LetErrorReceiver<StateT, ChildVal>{&state})) {}
             Op(const Op&) = delete;
             Op& operator=(const Op&) = delete;
             Op(Op&&) = delete;
@@ -2556,13 +2617,18 @@ struct LetErrorSender : SenderTag {
         struct Op {
             StateT   state;
             ChildOpT child_op;
+            // Env is seeded before the child Connect (round-2): the child
+            // snapshots it in its own ctor.
+            static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
             template <typename C, typename F, typename R>
             Op(C&& c, F&& f, R&& r) noexcept
-                : state{std::forward<F>(f), std::forward<R>(r)},
+                : Op(std::forward<C>(c), std::forward<F>(f),
+                     std::forward<R>(r), SeedEnv(r)) {}
+            template <typename C, typename F, typename R>
+            Op(C&& c, F&& f, R&& r, const Env& e) noexcept
+                : state{std::forward<F>(f), std::forward<R>(r), e},
                   child_op(std::forward<C>(c).Connect(
-                      LetErrorReceiver<StateT, ChildVal>{&state})) {
-                state.env = GetEnvOf(state.rcvr);
-            }
+                      LetErrorReceiver<StateT, ChildVal>{&state})) {}
             Op(const Op&) = delete;
             Op& operator=(const Op&) = delete;
             Op(Op&&) = delete;
@@ -2598,13 +2664,18 @@ struct LetStoppedSender : SenderTag {
         struct Op {
             StateT   state;
             ChildOpT child_op;
+            // Env is seeded before the child Connect (round-2): the child
+            // snapshots it in its own ctor.
+            static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
             template <typename C, typename F, typename R>
             Op(C&& c, F&& f, R&& r) noexcept
-                : state{std::forward<F>(f), std::forward<R>(r)},
+                : Op(std::forward<C>(c), std::forward<F>(f),
+                     std::forward<R>(r), SeedEnv(r)) {}
+            template <typename C, typename F, typename R>
+            Op(C&& c, F&& f, R&& r, const Env& e) noexcept
+                : state{std::forward<F>(f), std::forward<R>(r), e},
                   child_op(std::forward<C>(c).Connect(
-                      LetStoppedReceiver<StateT, ChildVal>{&state})) {
-                state.env = GetEnvOf(state.rcvr);
-            }
+                      LetStoppedReceiver<StateT, ChildVal>{&state})) {}
             Op(const Op&) = delete;
             Op& operator=(const Op&) = delete;
             Op(Op&&) = delete;
@@ -2626,13 +2697,18 @@ struct LetStoppedSender : SenderTag {
         struct Op {
             StateT   state;
             ChildOpT child_op;
+            // Env is seeded before the child Connect (round-2): the child
+            // snapshots it in its own ctor.
+            static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
             template <typename C, typename F, typename R>
             Op(C&& c, F&& f, R&& r) noexcept
-                : state{std::forward<F>(f), std::forward<R>(r)},
+                : Op(std::forward<C>(c), std::forward<F>(f),
+                     std::forward<R>(r), SeedEnv(r)) {}
+            template <typename C, typename F, typename R>
+            Op(C&& c, F&& f, R&& r, const Env& e) noexcept
+                : state{std::forward<F>(f), std::forward<R>(r), e},
                   child_op(std::forward<C>(c).Connect(
-                      LetStoppedReceiver<StateT, ChildVal>{&state})) {
-                state.env = GetEnvOf(state.rcvr);
-            }
+                      LetStoppedReceiver<StateT, ChildVal>{&state})) {}
             Op(const Op&) = delete;
             Op& operator=(const Op&) = delete;
             Op(Op&&) = delete;
@@ -2656,12 +2732,19 @@ struct LetValueOp {
     StateT   state;
     ChildOpT child_op;
 
+    // Env is seeded before the child Connect: the child snapshots it in its
+    // own ctor, so filling it in the body would arrive too late (round-2).
+    static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
+
     template <typename C, typename F, typename R>
     LetValueOp(C&& c, F&& f, R&& r) noexcept
-        : state{std::forward<F>(f), std::forward<R>(r)},
-          child_op(std::forward<C>(c).Connect(RcvrT{&state})) {
-        state.env = GetEnvOf(state.rcvr);
-    }
+        : LetValueOp(std::forward<C>(c), std::forward<F>(f),
+                     std::forward<R>(r), SeedEnv(r)) {}
+
+    template <typename C, typename F, typename R>
+    LetValueOp(C&& c, F&& f, R&& r, const Env& e) noexcept
+        : state{std::forward<F>(f), std::forward<R>(r), e},
+          child_op(std::forward<C>(c).Connect(RcvrT{&state})) {}
 
     LetValueOp(const LetValueOp&) = delete;
     LetValueOp& operator=(const LetValueOp&) = delete;
@@ -2821,12 +2904,19 @@ struct StartsOnOp {
     StateT   state;
     ChildOpT child_op;
 
+    // Env is seeded before the child Connect: the child snapshots it in its
+    // own ctor, so filling it in the body would arrive too late (round-2).
+    static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
+
     template <typename C, typename S, typename R>
     StartsOnOp(C&& c, S&& s, R&& r) noexcept
-        : state{std::forward<S>(s), std::forward<R>(r)},
-          child_op(std::forward<C>(c).Connect(RcvrT{&state})) {
-        state.env = GetEnvOf(state.rcvr);
-    }
+        : StartsOnOp(std::forward<C>(c), std::forward<S>(s),
+                     std::forward<R>(r), SeedEnv(r)) {}
+
+    template <typename C, typename S, typename R>
+    StartsOnOp(C&& c, S&& s, R&& r, const Env& e) noexcept
+        : state{std::forward<S>(s), std::forward<R>(r), e},
+          child_op(std::forward<C>(c).Connect(RcvrT{&state})) {}
 
     StartsOnOp(const StartsOnOp&) = delete;
     StartsOnOp& operator=(const StartsOnOp&) = delete;
@@ -2958,19 +3048,29 @@ struct WithEnvOp {
     StateT   state;
     ChildOpT child_op;
 
-    template <typename C, typename P, typename R>
-    WithEnvOp(C&& c, const EnvPatch& p, R&& r) noexcept
-        : state{{}, std::forward<R>(r)},
-          child_op(std::forward<C>(c).Connect(RcvrT{&state})) {
-        state.env = GetEnvOf(state.rcvr);
-        if (p.has_stop) state.env.stop = p.stop;
-        if (p.has_deadline) state.env.deadline_sec = p.deadline_sec;
+    // The patch is applied to the seeded env BEFORE the child Connect: the
+    // child snapshots the patched env in its own ctor (round-2).
+    static Env SeedEnv(const Rcvr& r, const EnvPatch& p) noexcept {
+        Env e = GetEnvOf(r);
+        if (p.has_stop) e.stop = p.stop;
+        if (p.has_deadline) e.deadline_sec = p.deadline_sec;
         if (p.has_rel_deadline) {
             const double now = ExecNowSec();
-            state.env.deadline_sec = now >= 0.0 ? now + p.deadline_sec : -1.0;
+            e.deadline_sec = now >= 0.0 ? now + p.deadline_sec : -1.0;
         }
-        if (p.has_quantum) state.env.quantum = p.quantum;
+        if (p.has_quantum) e.quantum = p.quantum;
+        return e;
     }
+
+    template <typename C, typename P, typename R>
+    WithEnvOp(C&& c, const EnvPatch& p, R&& r) noexcept
+        : WithEnvOp(std::forward<C>(c), p, std::forward<R>(r),
+                    SeedEnv(r, p)) {}
+
+    template <typename C, typename R>
+    WithEnvOp(C&& c, const EnvPatch&, R&& r, const Env& e) noexcept
+        : state{e, std::forward<R>(r)},
+          child_op(std::forward<C>(c).Connect(RcvrT{&state})) {}
 
     WithEnvOp(const WithEnvOp&) = delete;
     WithEnvOp& operator=(const WithEnvOp&) = delete;
@@ -3072,12 +3172,19 @@ struct StoppedAsErrorOp {
     StateT   state;
     ChildOpT child_op;
 
+    // Env is seeded before the child Connect: the child snapshots it in its
+    // own ctor, so filling it in the body would arrive too late (round-2).
+    static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
+
     template <typename C, typename R>
     StoppedAsErrorOp(C&& c, R&& r) noexcept
-        : state{{}, std::forward<R>(r)},
-          child_op(std::forward<C>(c).Connect(RcvrT{&state})) {
-        state.env = GetEnvOf(state.rcvr);
-    }
+        : StoppedAsErrorOp(std::forward<C>(c), std::forward<R>(r),
+                            SeedEnv(r)) {}
+
+    template <typename C, typename R>
+    StoppedAsErrorOp(C&& c, R&& r, const Env& e) noexcept
+        : state{e, std::forward<R>(r)},
+          child_op(std::forward<C>(c).Connect(RcvrT{&state})) {}
 
     StoppedAsErrorOp(const StoppedAsErrorOp&) = delete;
     StoppedAsErrorOp& operator=(const StoppedAsErrorOp&) = delete;
@@ -3162,12 +3269,19 @@ struct StoppedAsOptionalOp {
     StateT   state;
     ChildOpT child_op;
 
+    // Env is seeded before the child Connect: the child snapshots it in its
+    // own ctor, so filling it in the body would arrive too late (round-2).
+    static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
+
     template <typename C, typename R>
     StoppedAsOptionalOp(C&& c, R&& r) noexcept
-        : state{{}, std::forward<R>(r)},
-          child_op(std::forward<C>(c).Connect(RcvrT{&state})) {
-        state.env = GetEnvOf(state.rcvr);
-    }
+        : StoppedAsOptionalOp(std::forward<C>(c), std::forward<R>(r),
+                              SeedEnv(r)) {}
+
+    template <typename C, typename R>
+    StoppedAsOptionalOp(C&& c, R&& r, const Env& e) noexcept
+        : state{e, std::forward<R>(r)},
+          child_op(std::forward<C>(c).Connect(RcvrT{&state})) {}
 
     StoppedAsOptionalOp(const StoppedAsOptionalOp&) = delete;
     StoppedAsOptionalOp& operator=(const StoppedAsOptionalOp&) = delete;
@@ -3326,9 +3440,10 @@ namespace detail {
 // set_error(DeadlineExceeded) instead; error/stopped pass through. Deadline
 // and tick budget are one mechanism: both compare against ExecNowSec().
 // This is a cooperative deadline checked at channel entry, not a preemptive
-// timer: a sender that never completes still never delivers. The
-// (sender, duration, sched) overload applies the same deadline and hops
-// delivery onto sched (deadline + continues_on).
+// timer: a sender that never completes never times out (no watchdog thread —
+// hanging chains are a documented non-goal). The (sender, duration, sched)
+// overload applies the same deadline and hops delivery onto sched (deadline
+// + continues_on).
 // Low-level equivalent: with_deadline(sec) + map an expired value to error.
 template <typename StateT, typename ChildVal>
 struct TimeoutReceiver {
@@ -3372,20 +3487,30 @@ struct TimeoutOp {
     StateT   state;
     ChildOpT child_op;
 
-    template <typename C, typename R>
-    TimeoutOp(C&& c, double sec, R&& r) noexcept
-        : state{{}, std::forward<R>(r)},
-          child_op(std::forward<C>(c).Connect(RcvrT{&state})) {
-        state.env = GetEnvOf(state.rcvr);
+    // The deadline is folded into the seeded env BEFORE the child Connect:
+    // the child snapshots it in its own ctor (round-2).
+    static Env SeedEnv(const Rcvr& r, double sec) noexcept {
+        Env e = GetEnvOf(r);
         if (sec >= 0.0) {
             const double now = ExecNowSec();
             const double abs = now >= 0.0 ? now + sec : -1.0;
             if (abs >= 0.0 &&
-                (state.env.deadline_sec < 0.0 || abs < state.env.deadline_sec)) {
-                state.env.deadline_sec = abs;
+                (e.deadline_sec < 0.0 || abs < e.deadline_sec)) {
+                e.deadline_sec = abs;
             }
         }
+        return e;
     }
+
+    template <typename C, typename R>
+    TimeoutOp(C&& c, double sec, R&& r) noexcept
+        : TimeoutOp(std::forward<C>(c), sec, std::forward<R>(r),
+                    SeedEnv(r, sec)) {}
+
+    template <typename C, typename R>
+    TimeoutOp(C&& c, double, R&& r, const Env& e) noexcept
+        : state{e, std::forward<R>(r)},
+          child_op(std::forward<C>(c).Connect(RcvrT{&state})) {}
 
     TimeoutOp(const TimeoutOp&) = delete;
     TimeoutOp& operator=(const TimeoutOp&) = delete;
@@ -3785,13 +3910,20 @@ struct WhenAnyOpNImpl<Rcvr, std::index_sequence<Is...>, Ss...> {
         std::declval<WhenAnyReceiver<StateT, Is>>()))...>
         ops;
 
+    // Env is seeded before the child Connects: each arm snapshots it in its
+    // own ctor, so filling it in the body would arrive too late (round-2).
+    static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
+
     template <typename R, typename... As>
     WhenAnyOpNImpl(R&& r, As&&... as) noexcept
-        : state{std::forward<R>(r)},
+        : WhenAnyOpNImpl(std::forward<R>(r), SeedEnv(r),
+                         std::forward<As>(as)...) {}
+
+    template <typename R, typename... As>
+    WhenAnyOpNImpl(R&& r, const Env& e, As&&... as) noexcept
+        : state{std::forward<R>(r), e},
           ops{std::forward<As>(as).Connect(
-              WhenAnyReceiver<StateT, Is>{&state})...} {
-        state.env = GetEnvOf(state.rcvr);
-    }
+              WhenAnyReceiver<StateT, Is>{&state})...} {}
 
     WhenAnyOpNImpl(const WhenAnyOpNImpl&) = delete;
     WhenAnyOpNImpl& operator=(const WhenAnyOpNImpl&) = delete;
