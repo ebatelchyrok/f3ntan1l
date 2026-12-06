@@ -43,7 +43,9 @@ enum class Lane : uint8_t { Critical = 0, Default = 1, Background = 2 };
 struct WorkerPoolScheduler {
     static constexpr bool kIsMainTick = false;
     static constexpr Affinity kAffinity = Affinity::Pool;
-    // Informational: the Draw gate is behavioral (PhaseGate, SAM-60).
+    // Draw ban (task §5): no exec-internal order emission exists, so there is
+    // no static consumer here by design; runtime enforcement is dota::PhaseGate
+    // (SAM-60: Dispatch/SubmitPhased/FlushPhased admit Orders only).
     static constexpr bool kCanEmitOrders = false;  // pool threads never emit
     static constexpr Lane kLane = Lane::Default;
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
@@ -68,7 +70,9 @@ constexpr WorkerPoolScheduler WorkerPool() noexcept { return {}; }
 struct GameTickScheduler {
     static constexpr bool kIsMainTick = true;
     static constexpr Affinity kAffinity = Affinity::MainTick;
-    // Informational: the Draw gate is behavioral (PhaseGate, SAM-60).
+    // Draw ban (task §5): no exec-internal order emission exists, so there is
+    // no static consumer here by design; runtime enforcement is dota::PhaseGate
+    // (SAM-60: Dispatch/SubmitPhased/FlushPhased admit Orders only).
     static constexpr bool kCanEmitOrders = true;
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         EnqueueOwned(fn, ctx, ::dota::detail::g_PluginOwnerToken);
@@ -97,7 +101,9 @@ template <Lane L>
 struct LaneScheduler {
     static constexpr bool kIsMainTick = false;
     static constexpr Affinity kAffinity = Affinity::Pool;
-    // Informational: the Draw gate is behavioral (PhaseGate, SAM-60).
+    // Draw ban (task §5): no exec-internal order emission exists, so there is
+    // no static consumer here by design; runtime enforcement is dota::PhaseGate
+    // (SAM-60: Dispatch/SubmitPhased/FlushPhased admit Orders only).
     static constexpr bool kCanEmitOrders = false;
     static constexpr Lane kLane = L;
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
@@ -129,7 +135,9 @@ constexpr LaneScheduler<L> LanePool() noexcept {
 struct SnapshotScheduler {
     static constexpr bool kIsMainTick = false;
     static constexpr Affinity kAffinity = Affinity::Any;
-    // Informational: the Draw gate is behavioral (PhaseGate, SAM-60).
+    // Draw ban (task §5): no exec-internal order emission exists, so there is
+    // no static consumer here by design; runtime enforcement is dota::PhaseGate
+    // (SAM-60: Dispatch/SubmitPhased/FlushPhased admit Orders only).
     static constexpr bool kCanEmitOrders = false;
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         EnqueueOwned(fn, ctx, ::dota::detail::g_PluginOwnerToken);
@@ -152,8 +160,9 @@ constexpr SnapshotScheduler Snapshot() noexcept { return {}; }
 
 // Tick-phase schedulers live in dota::PhaseScheduler<P> (dota/phase.hpp) to
 // keep the phase beacon next to the order gate; they model IsScheduler
-// structurally (Enqueue + kIsMainTick). Phase<P> orders affinity comes from
-// there; kCanEmitOrders is true only for P == Orders (checked at the gate).
+// structurally (Enqueue + kIsMainTick). Phase<P> order emission comes from
+// there; PhaseScheduler carries kCanEmitOrders (= (P == Orders)) next to the
+// PhaseGate that enforces the Draw ban at runtime (SAM-60).
 
 namespace detail {
 
@@ -171,14 +180,22 @@ concept IsScheduler = requires(Sched& s, void (*fn)(void*) noexcept, void* ctx) 
     s.Enqueue(fn, ctx);
 };
 
+// Typed sender (task §1: sender<T, E>): every exec sender declares its wire
+// error type. In SAM-58 it is ExecError on all senders, machine-checked at
+// the AnySender/AsyncSlot boundaries; domain errors enter at the factories
+// and cross via ToExecError (see the §1 note below).
+template <typename T>
+concept IsTypedSender = IsSender<T> && requires { typename T::error_type; };
+
 // Forward: Seconds since host boot via the controlled CRT clock; defined
 // with the pipe machinery below. Negative when the clock is unavailable.
 inline double ExecNowSec() noexcept;
 
 // Event backpressure policy (design M5). Consumed by EventBuffer and, later,
 // by the event-subscription chain (.on().buffer().subscribe, outside exec).
-// Draw-phase senders must not emit orders — enforced behaviorally by the
-// PhaseGate (SAM-60), not by type; kCanEmitOrders is informational.
+// Draw-phase senders must not emit orders — enforced at runtime by
+// dota::PhaseGate (SAM-60, explicit transfer); kCanEmitOrders names the
+// capability next to the gate, it is not itself the enforcement.
 enum class Overflow : uint8_t {
     DropOldest = 0,  // keep newest N, drop the head
     DropNewest = 1,  // keep first N, drop arrivals while full
@@ -186,15 +203,21 @@ enum class Overflow : uint8_t {
     CoalesceByKey = 3,  // merge by entity key, keep latest per key
 };
 
-// Error channel (§1): the wire error type of every exec sender in SAM-58 is
-// ExecError. Typed domain errors (CastError, OrderError, ...) cross into the
-// channel via this mapping at the entry points — JustError(E) and Then /
-// UponError callables returning ::fn::Result<T, DomainError>. ExecError
-// passes through, any other error type maps to Failed by default; overload
-// ToExecError for a domain enum to keep more detail (e.g. map specific codes
-// to InvalidArg/Timeout). Per-sender error-type variance (sender<T, E> with a
-// domain E on the wire) is deferred: it needs an owner decision and a full
-// rework of every op/receiver, so it stays out of this step.
+// Error channel (§1: sender<T, E>): every exec sender declares its wire
+// error type as `error_type` (see IsTypedSender); in SAM-58 it is ExecError
+// on all senders, machine-checked at the AnySender/AsyncSlot boundaries.
+// Typed domain errors (CastError, OrderError, ...) enter at the boundaries —
+// JustError(E) and Then / UponError callables returning
+// ::fn::Result<T, DomainError> — and cross into the channel through the
+// mapping below. ExecError passes through, any other error type maps to
+// Failed by default; overload ToExecError for a domain enum to keep more
+// detail (e.g. map specific codes to InvalidArg/Timeout).
+// Owner decision pending (round-1 review): full per-sender E variance —
+// whether E stays a closed domain-enum set or an open template parameter,
+// and the E-combination rules for multi-arm adapters (when_all/when_any/
+// let_error/let_stopped/split) — needs an owner ruling plus a rework of
+// every op/receiver, so a domain E stays mapped (not native) on the wire
+// in this step.
 inline ExecError ToExecError(ExecError e) noexcept { return e; }
 
 template <typename E>
@@ -600,6 +623,7 @@ struct JustVoidOp {
 template <typename T>
 struct JustSender : SenderTag {
     using value_type = T;
+    using error_type = ExecError;
     static constexpr bool kNeedsMainTick = false;
     static constexpr bool kIsIdempotent = true;
     T val;
@@ -619,6 +643,7 @@ struct JustSender : SenderTag {
 template <>
 struct JustSender<void> : SenderTag {
     using value_type = void;
+    using error_type = ExecError;
     static constexpr bool kNeedsMainTick = false;
     static constexpr bool kIsIdempotent = true;
 
@@ -675,6 +700,7 @@ struct ScheduleOp {
 template <typename Sched>
 struct ScheduleSender : SenderTag {
     using value_type = void;
+    using error_type = ExecError;
     static constexpr bool kNeedsMainTick = Sched::kIsMainTick;
     static constexpr bool kIsIdempotent = true;
     Sched sched;
@@ -822,6 +848,7 @@ struct ContinuesOnOp {
 template <typename Child, typename Sched>
 struct ContinuesOnSender : SenderTag {
     using value_type = typename Child::value_type;
+    using error_type = ExecError;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick ||
         std::remove_cvref_t<Sched>::kIsMainTick;
@@ -999,6 +1026,7 @@ template <typename Child, typename Fn>
 struct ThenSender : SenderTag {
     using raw_ret_t  = typename ThenInvokeTraits<Fn, typename Child::value_type>::raw_invoke_t;
     using value_type = typename UnwrapExecValue<raw_ret_t>::type;
+    using error_type = ExecError;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick;
     // Then runs arbitrary author code: never implicitly idempotent. Wrap with
@@ -1143,6 +1171,7 @@ struct BulkOp {
 template <typename Child, typename Fn>
 struct BulkSender : SenderTag {
     using value_type = typename Child::value_type;
+    using error_type = ExecError;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick;
     // Bulk runs author code per index: never implicitly idempotent.
@@ -1368,6 +1397,7 @@ struct WhenAllSender : SenderTag {
     using R1         = typename S1::value_type;
     using R2         = typename S2::value_type;
     using value_type = typename decltype(DeduceWhenAllValueType<R1, R2>())::type;
+    using error_type = ExecError;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<S1>::kNeedsMainTick ||
         std::remove_cvref_t<S2>::kNeedsMainTick;
@@ -1880,6 +1910,14 @@ public:
     requires detail::IsSender<std::remove_cvref_t<Sender>>
     bool Start(Sender&& sender, detail::Env env) noexcept {
         using SenderVal = typename std::remove_cvref_t<Sender>::value_type;
+        static_assert(detail::IsTypedSender<std::remove_cvref_t<Sender>>,
+                      "fn::exec terminal requires a typed sender (sender<T, E>): "
+                      "the sender must declare 'using error_type = ...'");
+        static_assert(std::is_same_v<typename std::remove_cvref_t<Sender>::error_type,
+                                     ExecError>,
+                      "SAM-58 wire is ExecError: map domain errors via ToExecError at "
+                      "the boundary (per-sender E variance needs an Owner decision, "
+                      "see the error-channel note)");
         if constexpr (std::is_void_v<T>) {
             static_assert(std::is_void_v<SenderVal>,
                           "AsyncSlot<void> requires a sender with void value_type");
@@ -1959,6 +1997,7 @@ struct JustErrorOp {
 
 struct JustErrorSender : SenderTag {
     using value_type = void;
+    using error_type = ExecError;
     static constexpr bool kNeedsMainTick = false;
     static constexpr bool kIsIdempotent = true;
     ExecError err = ExecError::Failed;
@@ -1991,6 +2030,7 @@ struct JustStoppedOp {
 
 struct JustStoppedSender : SenderTag {
     using value_type = void;
+    using error_type = ExecError;
     static constexpr bool kNeedsMainTick = false;
     static constexpr bool kIsIdempotent = true;
 
@@ -2039,6 +2079,7 @@ struct ReadEnvOp {
 template <typename Query>
 struct ReadEnvSender : SenderTag {
     using value_type = std::remove_cvref_t<std::invoke_result_t<Query, const Env&>>;
+    using error_type = ExecError;
     static constexpr bool kNeedsMainTick = false;
     // The query is arbitrary author code: never implicitly idempotent.
     static constexpr bool kIsIdempotent = false;
@@ -2121,6 +2162,7 @@ struct UponErrorReceiver {
 template <typename Child, typename Fn>
 struct UponErrorSender : SenderTag {
     using value_type = typename Child::value_type;
+    using error_type = ExecError;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick;
     static constexpr bool kIsIdempotent = false;
@@ -2200,6 +2242,7 @@ struct UponStoppedReceiver {
 template <typename Child, typename Fn>
 struct UponStoppedSender : SenderTag {
     using value_type = typename Child::value_type;
+    using error_type = ExecError;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick;
     static constexpr bool kIsIdempotent = false;
@@ -2460,6 +2503,7 @@ struct LetValueSender : SenderTag {
     using ChildVal    = typename Child::value_type;
     using NextSenderT = typename LetNextSender<Fn, ChildVal>::type;
     using value_type  = typename NextSenderT::value_type;
+    using error_type  = ExecError;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick ||
         std::remove_cvref_t<NextSenderT>::kNeedsMainTick;
@@ -2566,6 +2610,7 @@ struct LetErrorSender : SenderTag {
     static_assert(std::is_same_v<typename NextSenderT::value_type, ChildVal>,
                   "fn::exec::let_error recovery sender must deliver the same value_type");
     using value_type = ChildVal;
+    using error_type = ExecError;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick ||
         std::remove_cvref_t<NextSenderT>::kNeedsMainTick;
@@ -2646,6 +2691,7 @@ struct LetStoppedSender : SenderTag {
     static_assert(std::is_same_v<typename NextSenderT::value_type, ChildVal>,
                   "fn::exec::let_stopped recovery sender must deliver the same value_type");
     using value_type = ChildVal;
+    using error_type = ExecError;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick ||
         std::remove_cvref_t<NextSenderT>::kNeedsMainTick;
@@ -2946,6 +2992,7 @@ struct StartsOnOp {
 template <typename Child, typename Sched>
 struct StartsOnSender : SenderTag {
     using value_type = typename Child::value_type;
+    using error_type = ExecError;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick ||
         std::remove_cvref_t<Sched>::kIsMainTick;
@@ -3085,6 +3132,7 @@ struct WithEnvOp {
 template <typename Child>
 struct WithEnvSender : SenderTag {
     using value_type = typename Child::value_type;
+    using error_type = ExecError;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick;
     static constexpr bool kIsIdempotent =
@@ -3199,6 +3247,7 @@ struct StoppedAsErrorOp {
 template <typename Child>
 struct StoppedAsErrorSender : SenderTag {
     using value_type = typename Child::value_type;
+    using error_type = ExecError;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick;
     static constexpr bool kIsIdempotent =
@@ -3298,6 +3347,7 @@ struct StoppedAsOptionalSender : SenderTag {
     using ChildVal = typename Child::value_type;
     using value_type =
         std::conditional_t<std::is_void_v<ChildVal>, bool, ::fn::Option<ChildVal>>;
+    using error_type = ExecError;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick;
     static constexpr bool kIsIdempotent =
@@ -3533,6 +3583,7 @@ struct TimeoutOp {
 template <typename Child>
 struct TimeoutSender : SenderTag {
     using value_type = typename Child::value_type;
+    using error_type = ExecError;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick;
     static constexpr bool kIsIdempotent =
@@ -3677,6 +3728,7 @@ struct RetryOp {
 template <typename Child>
 struct RetrySender : SenderTag {
     using value_type = typename Child::value_type;
+    using error_type = ExecError;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick;
     // Retrying an idempotent chain keeps it idempotent.
@@ -3711,6 +3763,7 @@ struct RetrySender : SenderTag {
 template <typename Child>
 struct AsIdempotentSender : SenderTag {
     using value_type = typename Child::value_type;
+    using error_type = ExecError;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick;
     static constexpr bool kIsIdempotent = true;
@@ -3949,6 +4002,7 @@ struct WhenAnyNonVoid {
 template <typename... Ss>
 struct WhenAnySenderN : SenderTag {
     using value_type = ::fn::Variant<typename Ss::value_type...>;
+    using error_type = ExecError;
     static constexpr bool kNeedsMainTick =
         (std::remove_cvref_t<Ss>::kNeedsMainTick || ...);
     static constexpr bool kIsIdempotent =
@@ -4379,6 +4433,7 @@ struct SplitWaiterOp {
 template <typename Child>
 struct SplitSender : SenderTag {
     using value_type = typename Child::value_type;
+    using error_type = ExecError;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick;
     static constexpr bool kIsIdempotent =
@@ -4466,6 +4521,17 @@ template <typename T>
 struct AnyBoxVTable {
     void* (*connect)(void* box, AnyReceiverErased<T> out, size_t* bytes,
                       size_t* align, uint8_t* kind) noexcept = nullptr;
+    // Borrowed connect (AnySender::Connect() const&): the box stays owned by
+    // the sender. The borrow op type differs from OpT, so the shared
+    // start/destroy_op entries cannot serve it — the connect outputs per-op
+    // start/destroy thunks instead. Returns nullptr (thunks untouched) when
+    // the erased sender has no const& Connect — the op Start then fails with
+    // Failed (see ConnectBorrow).
+    void* (*connect_borrow)(const void* box, AnyReceiverErased<T> out,
+                            size_t* bytes, size_t* align, uint8_t* kind,
+                            void (**start_fn)(void*) noexcept,
+                            void (**destroy_fn)(void*) noexcept) noexcept =
+        nullptr;
     void (*start)(void* op) noexcept = nullptr;
     void (*destroy_op)(void* op) noexcept = nullptr;
     void (*destroy_box)(void* box) noexcept = nullptr;
@@ -4546,6 +4612,51 @@ struct AnyBox {
         return ::new (raw) OpT(std::move(self->snd).Connect(fwd));
     }
 
+    // Borrowed connect for AnySender::Connect() const&: connects the stored
+    // sender by const& instead of stealing it. The borrow op type differs
+    // from OpT, so the per-op start/destroy thunks go through the out-params
+    // (the shared StartBox/DestroyOpBox cast to OpT and cannot serve it).
+    // Inner senders without a const& Connect return nullptr here
+    // (type-erasure cannot test borrowability at compile time); the op Start
+    // maps that to Failed.
+    static void* ConnectBorrow(const void* box, AnyReceiverErased<T> out,
+                               size_t* bytes, size_t* align, uint8_t* kind,
+                               void (**start_fn)(void*) noexcept,
+                               void (**destroy_fn)(void*) noexcept) noexcept {
+        *start_fn   = nullptr;
+        *destroy_fn = nullptr;
+        auto* self  = static_cast<const AnyBox*>(box);
+        if constexpr (requires {
+                          std::declval<const SenderT&>().Connect(
+                              std::declval<Forward>());
+                      }) {
+            using BorrowOpT = decltype(std::declval<const SenderT&>().Connect(
+                std::declval<Forward>()));
+            uint8_t actual = 0;
+            void*   raw =
+                ExecAlloc(sizeof(BorrowOpT), alignof(BorrowOpT), actual);
+            if (!raw) return nullptr;
+            Forward fwd{out};
+            fwd.env = out.get_env(out.ctx);
+            *bytes  = sizeof(BorrowOpT);
+            *align  = alignof(BorrowOpT);
+            *kind   = actual;
+            *start_fn = [](void* op) noexcept {
+                static_cast<BorrowOpT*>(op)->Start();
+            };
+            *destroy_fn = [](void* op) noexcept {
+                static_cast<BorrowOpT*>(op)->~BorrowOpT();
+            };
+            return ::new (raw) BorrowOpT(self->snd.Connect(fwd));
+        } else {
+            (void)out;
+            (void)bytes;
+            (void)align;
+            (void)kind;
+            return nullptr;
+        }
+    }
+
     static void StartBox(void* op) noexcept {
         static_cast<OpT*>(op)->Start();
     }
@@ -4560,7 +4671,8 @@ struct AnyBox {
     }
 
     static const AnyBoxVTable<T>& VTable() noexcept {
-        static constexpr AnyBoxVTable<T> vt{&ConnectBox, &StartBox, &DestroyOpBox,
+        static constexpr AnyBoxVTable<T> vt{&ConnectBox, &ConnectBorrow,
+                                            &StartBox, &DestroyOpBox,
                                             &DestroyBoxSelf};
         return vt;
     }
@@ -4603,6 +4715,47 @@ struct AnyBox<void, SenderT> {
         return ::new (raw) OpT(std::move(self->snd).Connect(fwd));
     }
 
+    // Borrowed connect for AnySender::Connect() const& (void erasure): same
+    // contract as the T version above (per-op thunks via out-params: the
+    // borrow op type differs from OpT).
+    static void* ConnectBorrow(const void* box, AnyReceiverErased<void> out,
+                               size_t* bytes, size_t* align, uint8_t* kind,
+                               void (**start_fn)(void*) noexcept,
+                               void (**destroy_fn)(void*) noexcept) noexcept {
+        *start_fn   = nullptr;
+        *destroy_fn = nullptr;
+        auto* self  = static_cast<const AnyBox*>(box);
+        if constexpr (requires {
+                          std::declval<const SenderT&>().Connect(
+                              std::declval<Forward>());
+                      }) {
+            using BorrowOpT = decltype(std::declval<const SenderT&>().Connect(
+                std::declval<Forward>()));
+            uint8_t actual = 0;
+            void*   raw =
+                ExecAlloc(sizeof(BorrowOpT), alignof(BorrowOpT), actual);
+            if (!raw) return nullptr;
+            Forward fwd{out};
+            fwd.env = out.get_env(out.ctx);
+            *bytes  = sizeof(BorrowOpT);
+            *align  = alignof(BorrowOpT);
+            *kind   = actual;
+            *start_fn = [](void* op) noexcept {
+                static_cast<BorrowOpT*>(op)->Start();
+            };
+            *destroy_fn = [](void* op) noexcept {
+                static_cast<BorrowOpT*>(op)->~BorrowOpT();
+            };
+            return ::new (raw) BorrowOpT(self->snd.Connect(fwd));
+        } else {
+            (void)out;
+            (void)bytes;
+            (void)align;
+            (void)kind;
+            return nullptr;
+        }
+    }
+
     static void StartBox(void* op) noexcept {
         static_cast<OpT*>(op)->Start();
     }
@@ -4617,7 +4770,8 @@ struct AnyBox<void, SenderT> {
     }
 
     static const AnyBoxVTable<void>& VTable() noexcept {
-        static constexpr AnyBoxVTable<void> vt{&ConnectBox, &StartBox, &DestroyOpBox,
+        static constexpr AnyBoxVTable<void> vt{&ConnectBox, &ConnectBorrow,
+                                               &StartBox, &DestroyOpBox,
                                                &DestroyBoxSelf};
         return vt;
     }
@@ -4627,24 +4781,34 @@ template <typename T, typename Rcvr>
 struct AnySenderOp {
     // Owns the erased sender box (stolen from AnySender at Connect): the op
     // is self-contained, so a temporary or moved-from sender can never leave
-    // a dangling box behind a deferred Start (e.g. AsyncSlot/Tick).
+    // a dangling box behind a deferred Start (e.g. AsyncSlot/Tick). Const&
+    // borrows (owns_box == false) are the exception: they reference the
+    // sender's box, so the sender must outlive the op — the same contract as
+    // every other const& Connect.
     void*                  box       = nullptr;
     const AnyBoxVTable<T>* vt        = nullptr;
     size_t                 box_bytes = 0;
     size_t                 box_align = 0;
     uint8_t                box_kind  = 0;
+    // False for const& borrows (AnySender::Connect() const&): the box stays
+    // owned by the sender, the op only detaches from it.
+    bool                   owns_box  = true;
     Rcvr                   rcvr;
     Env                    env{};
     void*                  inner       = nullptr;
     size_t                 inner_bytes = 0;
     size_t                 inner_align = 0;
     uint8_t                inner_kind  = 0;
+    // Destroy thunk for inner: vt->destroy_op for stolen boxes, the borrow
+    // thunk from connect_borrow otherwise (the borrow op type differs from
+    // OpT, so the vtable entry cannot serve it). Null until Start connects.
+    void (*inner_destroy)(void*) noexcept = nullptr;
 
     template <typename R>
     AnySenderOp(void* b, const AnyBoxVTable<T>* v, size_t bb, size_t ba,
-                uint8_t bk, R&& r) noexcept
+                uint8_t bk, R&& r, bool own_box = true) noexcept
         : box(b), vt(v), box_bytes(bb), box_align(ba), box_kind(bk),
-          rcvr(std::forward<R>(r)) {
+          owns_box(own_box), rcvr(std::forward<R>(r)) {
         env = GetEnvOf(rcvr);
     }
 
@@ -4660,7 +4824,13 @@ struct AnySenderOp {
 
     void FreeInner() noexcept {
         if (inner) {
-            vt->destroy_op(inner);
+            // Borrowed ops (const& Connect) run a different op type than OpT:
+            // destroy through the thunk captured at connect time.
+            if (inner_destroy) {
+                inner_destroy(inner);
+            } else {
+                vt->destroy_op(inner);
+            }
             ExecFree(inner, inner_bytes, inner_align, inner_kind);
             inner = nullptr;
         }
@@ -4668,8 +4838,10 @@ struct AnySenderOp {
 
     void FreeBox() noexcept {
         if (box) {
-            vt->destroy_box(box);
-            ExecFree(box, box_bytes, box_align, box_kind);
+            if (owns_box) {
+                vt->destroy_box(box);
+                ExecFree(box, box_bytes, box_align, box_kind);
+            }
             box = nullptr;
             // vt points at static vtable storage: keep it for destroy_op.
         }
@@ -4688,16 +4860,35 @@ struct AnySenderOp {
             rcvr.SetError(ExecError::Failed);
             return;
         }
-        inner = vt->connect(box, EraseReceiver<T>(&rcvr), &inner_bytes,
-                            &inner_align, &inner_kind);
+        void (*start_fn)(void*) noexcept = vt->start;
+        if (owns_box) {
+            inner = vt->connect(box, EraseReceiver<T>(&rcvr), &inner_bytes,
+                                &inner_align, &inner_kind);
+            inner_destroy = vt->destroy_op;
+        } else {
+            // Borrowed box (const& Connect): connect without stealing; the
+            // sender keeps owning (and destroying) its box. The borrow op
+            // type differs from OpT, so start/destroy thunks come from the
+            // connect itself.
+            start_fn      = nullptr;
+            inner_destroy = nullptr;
+            if (vt->connect_borrow) {
+                inner = vt->connect_borrow(box, EraseReceiver<T>(&rcvr),
+                                           &inner_bytes, &inner_align,
+                                           &inner_kind, &start_fn,
+                                           &inner_destroy);
+            } else {
+                inner = nullptr;
+            }
+        }
         // The box is only needed to connect: release it right away so the
         // op never borrows sender storage past Start.
         FreeBox();
-        if (!inner) {
+        if (!inner || !start_fn || !inner_destroy) {
             rcvr.SetError(ExecError::Failed);
             return;
         }
-        vt->start(inner);
+        start_fn(inner);
     }
 };
 
@@ -4713,6 +4904,7 @@ class AnySender : detail::SenderTag {
 
   public:
     using value_type = T;
+    using error_type = ExecError;  // erasure boundary: ExecError wire (see §1 note)
     static constexpr bool kNeedsMainTick = true;  // erased: assume anywhere
     static constexpr bool kIsIdempotent = false;  // erased: conservative
 
@@ -4722,6 +4914,13 @@ class AnySender : detail::SenderTag {
     requires detail::IsSender<std::remove_cvref_t<Sender>>
     explicit AnySender(Sender&& s) noexcept {
         using SenderT = std::remove_cvref_t<Sender>;
+        static_assert(detail::IsTypedSender<SenderT>,
+                      "fn::exec::AnySender requires a typed sender (sender<T, E>): "
+                      "the sender must declare 'using error_type = ...'");
+        static_assert(std::is_same_v<typename SenderT::error_type, ExecError>,
+                      "fn::exec::AnySender erases to the ExecError wire: map domain "
+                      "errors via ToExecError (per-sender E variance needs an Owner "
+                      "decision, see the error-channel note)");
         using BoxT    = detail::AnyBox<T, SenderT>;
         uint8_t kind  = 0;
         void*   raw   = detail::ExecAlloc(sizeof(BoxT), alignof(BoxT), kind);
@@ -4780,6 +4979,16 @@ class AnySender : detail::SenderTag {
         box_ = nullptr;
         vt_  = nullptr;
         return op;
+    }
+
+    // Borrow: the op references box_ without stealing it; the sender must
+    // outlive the op and its Start (same contract as every other const&
+    // Connect). Inner senders without a const& Connect fail at Start with
+    // Failed — type-erasure cannot test borrowability at compile time.
+    template <typename Rcvr>
+    auto Connect(Rcvr rcvr) const& noexcept {
+        return detail::AnySenderOp<T, Rcvr>(box_, vt_, bytes_, align_, kind_,
+                                            std::move(rcvr), false);
     }
 };
 

@@ -3401,6 +3401,24 @@ bool RunSuite6b(const HostBindings &host,
     CHECK(rs.IsErr() && rs.Error() == fn::exec::ExecError::Cancelled);
   }
 
+  // Round-1 review: typed senders (sender<T, E>) declare error_type
+  // (ExecError on the SAM-58 wire); lvalue AnySender connects by borrow —
+  // the op references the box, the sender keeps owning it.
+  {
+    static_assert(fn::exec::detail::IsTypedSender<decltype(fn::exec::Just(1))>);
+    static_assert(std::is_same_v<decltype(fn::exec::Just(1))::error_type,
+                                 fn::exec::ExecError>);
+    static_assert(fn::exec::detail::IsTypedSender<decltype(
+                  fn::exec::Schedule(fn::exec::WorkerPool()) |
+                  fn::exec::Then([]() noexcept {}))>);
+    fn::exec::AnySender<int> erased{fn::exec::Just(11)};
+    fn::exec::AsyncSlot<int> slot;
+    CHECK(slot.Start(erased));  // lvalue: borrow, not steal
+    CHECK(static_cast<bool>(erased));
+    auto taken = slot.TakeResult();
+    CHECK(taken.HasValue() && taken->IsOk() && taken->Value() == 11);
+  }
+
   // Blockers 1+2+4: every quota box above (AnySender connect, detached
   // block, split waiters) must be freed by now.
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
