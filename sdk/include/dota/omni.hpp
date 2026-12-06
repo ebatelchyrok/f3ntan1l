@@ -26,6 +26,8 @@
 #include "dota/generated/items.gen.hpp"
 #include "dota/generated/game_event_fire.gen.hpp"
 #include "dota/map_data.hpp"
+#include "dota/par_query.hpp"
+#include "dota/phase.hpp"
 #if __has_include("dota/generated/loc_tokens.gen.hpp")
 #include "dota/generated/loc_tokens.gen.hpp"
 #endif
@@ -36,6 +38,7 @@
 #include "dota/map_aware.hpp"
 #include "dota/match_objects.hpp"
 #include "dota/menu_and_callbacks.hpp"
+#include "dota/orders.hpp"
 #include "dota/play.hpp"
 #include "dota/player_economy.hpp"
 #include "dota/prediction.hpp"
@@ -45,6 +48,7 @@
 #include "dota/save_select.hpp"
 #include "dota/sdk.hpp"
 #include "dota/simd_soa.hpp"
+#include "dota/snapshot.hpp"
 #include "dota/spaces.hpp"
 #include "dota/tactical_intelligence.hpp"
 #include "dota/targeting.hpp"
@@ -59,6 +63,7 @@
 #include "fn/exec.hpp"
 #include "fn/ext.hpp"
 #include "fn/parallel.hpp"
+#include "fn/speculate.hpp"
 #include "fn/stop_token.hpp"
 #include "fn/task.hpp"
 #include "nx/core_stl.hpp"

@@ -319,6 +319,12 @@ struct TestPaths {
   std::filesystem::path test_obj;
   std::filesystem::path farmer_dll;
   std::filesystem::path farmer_obj;
+  std::filesystem::path sam68_tinker_dll;
+  std::filesystem::path sam68_tinker_obj;
+  std::filesystem::path sam68_stacker_dll;
+  std::filesystem::path sam68_stacker_obj;
+  std::filesystem::path sam68_ward_dll;
+  std::filesystem::path sam68_ward_obj;
 };
 
 std::filesystem::path FindArtifactFallback(const std::filesystem::path &exe_dir,
@@ -367,6 +373,18 @@ bool ParseArgs(int argc, char **argv, TestPaths &out) {
       out.farmer_dll = argv[++i];
     else if (arg == "--farmer-obj")
       out.farmer_obj = argv[++i];
+    else if (arg == "--sam68-tinker-dll")
+      out.sam68_tinker_dll = argv[++i];
+    else if (arg == "--sam68-tinker-obj")
+      out.sam68_tinker_obj = argv[++i];
+    else if (arg == "--sam68-stacker-dll")
+      out.sam68_stacker_dll = argv[++i];
+    else if (arg == "--sam68-stacker-obj")
+      out.sam68_stacker_obj = argv[++i];
+    else if (arg == "--sam68-ward-dll")
+      out.sam68_ward_dll = argv[++i];
+    else if (arg == "--sam68-ward-obj")
+      out.sam68_ward_obj = argv[++i];
   }
 
   wchar_t exe_buf[MAX_PATH]{};
@@ -383,6 +401,21 @@ bool ParseArgs(int argc, char **argv, TestPaths &out) {
     out.farmer_dll = FindArtifactFallback(exe_dir, "safe_auto_farmer_dll.dll");
   if (out.farmer_obj.empty())
     out.farmer_obj = FindArtifactFallback(exe_dir, "safe_auto_farmer.cpp.obj");
+  if (out.sam68_tinker_dll.empty())
+    out.sam68_tinker_dll =
+        FindArtifactFallback(exe_dir, "sam68_tinker_farm_dll.dll");
+  if (out.sam68_tinker_obj.empty())
+    out.sam68_tinker_obj =
+        FindArtifactFallback(exe_dir, "sam68_tinker_farm.cpp.obj");
+  if (out.sam68_stacker_dll.empty())
+    out.sam68_stacker_dll = FindArtifactFallback(exe_dir, "sam68_stacker_dll.dll");
+  if (out.sam68_stacker_obj.empty())
+    out.sam68_stacker_obj =
+        FindArtifactFallback(exe_dir, "sam68_stacker.cpp.obj");
+  if (out.sam68_ward_dll.empty())
+    out.sam68_ward_dll = FindArtifactFallback(exe_dir, "sam68_ward_tri_dll.dll");
+  if (out.sam68_ward_obj.empty())
+    out.sam68_ward_obj = FindArtifactFallback(exe_dir, "sam68_ward_tri.cpp.obj");
 
   return !out.host_dll.empty() && !out.test_dll.empty() &&
          !out.test_obj.empty() && !out.farmer_obj.empty();
@@ -2268,6 +2301,240 @@ bool RunSafeAutoFarmerLifecycle(const HostBindings &host,
   std::printf("[%s] PASSED (last-hit + rune pickup + tower de-aggro verified, "
               "quota=0 after unload)\n",
               label);
+  return true;
+}
+
+// ==================== SAM-68: Tinker farm/combo port ====================
+// Wave of lane creeps in March range, no threats: expect a CastPosition
+// order from the March ability (no string names, no hand tables — the port
+// resolves everything through GameIR/codegen IDs).
+
+bool RunSam68TinkerFarm(const HostBindings &host,
+                        const std::filesystem::path &plugin_path,
+                        const char *label) {
+  std::printf("[%s] Tinker farm: %ls\n", label, plugin_path.c_str());
+  host.MockReset();
+  host.MockSetTime(200.0f, 170.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo hero_info{};
+  hero_info.kind = EntityKind::Hero;
+  hero_info.team = Enum::TeamNum::Radiant;
+  hero_info.is_alive = true;
+  hero_info.is_dormant = false;
+  hero_info.pos = {0.0f, 0.0f, 128.0f};
+  hero_info.hp = 900.0f;
+  hero_info.max_hp = 900.0f;
+  hero_info.mana = 600.0f;
+  hero_info.max_mana = 700.0f;
+  hero_info.move_speed = 300.0f;
+  hero_info.attack_range = 600.0f;
+  hero_info.level = 12;
+  uint64_t hero = host.MockSpawnUnit(&hero_info, "npc_dota_hero_tinker",
+                                     "C_DOTA_BaseNPC_Hero", true);
+
+  ActionInfo march_info{};
+  march_info.slot = 0;
+  march_info.level = 4;
+  march_info.is_learned = true;
+  march_info.is_ready = true;
+  march_info.mana_cost = 100.0f;
+  march_info.cast_range = 900.0f;
+  march_info.behavior =
+      Enum::AbilityBehavior::Point | Enum::AbilityBehavior::AoE;
+  uint64_t march_h = host.MockAddAction(hero, &march_info,
+                                        "tinker_march_of_the_machines", 0, 0);
+  host.MockSetSpecialValue(
+      march_h, static_cast<uint32_t>(SpecialKey::Radius), 300.0f);
+  host.MockSetSpecialValue(
+      march_h, static_cast<uint32_t>(SpecialKey::Damage), 40.0f);
+
+  ActionInfo rearm_info{};
+  rearm_info.slot = 1;
+  rearm_info.level = 3;
+  rearm_info.is_learned = true;
+  rearm_info.is_ready = true;
+  rearm_info.mana_cost = 200.0f;
+  rearm_info.behavior = Enum::AbilityBehavior::NoTarget;
+  host.MockAddAction(hero, &rearm_info, "tinker_rearm", 0, 0);
+
+  ActionInfo laser_info{};
+  laser_info.slot = 2;
+  laser_info.level = 4;
+  laser_info.is_learned = true;
+  laser_info.is_ready = true;
+  laser_info.mana_cost = 100.0f;
+  laser_info.cast_range = 625.0f;
+  laser_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  host.MockAddAction(hero, &laser_info, "tinker_laser", 0, 0);
+
+  const float creep_pos[4][2] = {
+      {300.0f, 0.0f}, {340.0f, 20.0f}, {310.0f, -30.0f}, {360.0f, 10.0f}};
+  for (int i = 0; i < 4; ++i) {
+    HeroInfo creep_info{};
+    creep_info.kind = EntityKind::Creep;
+    creep_info.name_hash = static_cast<Hash32>(UnitClassId::CreepLane);
+    creep_info.team = Enum::TeamNum::Dire;
+    creep_info.is_alive = true;
+    creep_info.is_dormant = false;
+    creep_info.pos = {creep_pos[i][0], creep_pos[i][1], 128.0f};
+    creep_info.hp = 300.0f;
+    creep_info.max_hp = 550.0f;
+    host.MockSpawnUnit(&creep_info, "C_DOTA_BaseNPC_Creep_Lane",
+                       "C_DOTA_BaseNPC_Creep_Lane", false);
+  }
+
+  CHECK(host.LoadPlugin(plugin_path.c_str()));
+  host.Tick(40, 0.033f);
+  host.Tick(41, 0.033f);
+  host.Draw();
+  auto orders = PopAllOrders(host);
+  CHECK(HasOrder(orders, Enum::UnitOrder::CastPosition));
+  bool march_fired = false;
+  for (const auto &o : orders) {
+    if (o.order == Enum::UnitOrder::CastPosition &&
+        o.ability.raw == march_h) {
+      march_fired = true;
+      break;
+    }
+  }
+  CHECK(march_fired);
+
+  host.UnloadAll();
+  host.Tick(42, 0.033f);
+  host.Draw();
+  std::printf("[%s] PASSED (March volley on clustered wave)\n", label);
+  return true;
+}
+
+// ==================== SAM-68: Stacker port ====================
+// Mock clock inside the stack window (:53-:55.5): a neutral camp with a
+// creep must produce an AttackTarget pull order, then a retreat MoveTo.
+
+bool RunSam68Stacker(const HostBindings &host,
+                     const std::filesystem::path &plugin_path,
+                     const char *label) {
+  std::printf("[%s] Stacker: %ls\n", label, plugin_path.c_str());
+  host.MockReset();
+  // Dota time 113.5s -> minute 1, phase 53.5s: inside the stack window.
+  host.MockSetTime(150.0f, 113.5f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo hero_info{};
+  hero_info.kind = EntityKind::Hero;
+  hero_info.team = Enum::TeamNum::Radiant;
+  hero_info.is_alive = true;
+  hero_info.is_dormant = false;
+  hero_info.pos = {3200.0f, -3800.0f, 128.0f};
+  hero_info.hp = 900.0f;
+  hero_info.max_hp = 900.0f;
+  hero_info.mana = 400.0f;
+  hero_info.max_mana = 400.0f;
+  hero_info.move_speed = 300.0f;
+  hero_info.attack_range = 600.0f;
+  hero_info.level = 6;
+  host.MockSpawnUnit(&hero_info, "npc_dota_hero_lina",
+                     "C_DOTA_BaseNPC_Hero", true);
+
+  HeroInfo creep_info{};
+  creep_info.kind = EntityKind::Creep;
+  creep_info.name_hash = static_cast<Hash32>(UnitClassId::CreepNeutral);
+  creep_info.team = Enum::TeamNum::Neutral;
+  creep_info.is_alive = true;
+  creep_info.is_dormant = false;
+  creep_info.pos = {3200.0f, -4500.0f, 128.0f};
+  creep_info.hp = 800.0f;
+  creep_info.max_hp = 800.0f;
+  host.MockSpawnUnit(&creep_info, "C_DOTA_BaseNPC_Creep_Neutral",
+                     "C_DOTA_BaseNPC_Creep_Neutral", false);
+
+  CHECK(host.LoadPlugin(plugin_path.c_str()));
+  host.Tick(50, 0.033f);
+  host.Draw();
+  auto orders = PopAllOrders(host);
+  CHECK(HasOrder(orders, Enum::UnitOrder::AttackTarget));
+
+  host.UnloadAll();
+  host.Tick(51, 0.033f);
+  host.Draw();
+  std::printf("[%s] PASSED (stack-window pull ordered)\n", label);
+  return true;
+}
+
+// ==================== SAM-68: WardTriangulator port ====================
+// Visible enemy hero + observer ward in inventory: the port must plant the
+// ward (CastPosition) at a codegen ward spot covering the last-seen enemy.
+
+bool RunSam68WardTri(const HostBindings &host,
+                     const std::filesystem::path &plugin_path,
+                     const char *label) {
+  std::printf("[%s] WardTri: %ls\n", label, plugin_path.c_str());
+  host.MockReset();
+  host.MockSetTime(300.0f, 270.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo hero_info{};
+  hero_info.kind = EntityKind::Hero;
+  hero_info.team = Enum::TeamNum::Radiant;
+  hero_info.is_alive = true;
+  hero_info.is_dormant = false;
+  hero_info.pos = {0.0f, 0.0f, 128.0f};
+  hero_info.hp = 900.0f;
+  hero_info.max_hp = 900.0f;
+  hero_info.mana = 400.0f;
+  hero_info.max_mana = 400.0f;
+  hero_info.move_speed = 300.0f;
+  hero_info.attack_range = 600.0f;
+  hero_info.level = 6;
+  uint64_t hero = host.MockSpawnUnit(&hero_info, "npc_dota_hero_lina",
+                                     "C_DOTA_BaseNPC_Hero", true);
+
+  ActionInfo ward_info{};
+  ward_info.slot = 0;
+  ward_info.level = 1;
+  ward_info.is_learned = true;
+  ward_info.is_ready = true;
+  ward_info.behavior =
+      Enum::AbilityBehavior::Point | Enum::AbilityBehavior::Item;
+  host.MockAddAction(hero, &ward_info, "item_ward_observer", 2, 0);
+
+  HeroInfo enemy_info{};
+  enemy_info.kind = EntityKind::Hero;
+  enemy_info.team = Enum::TeamNum::Dire;
+  enemy_info.is_alive = true;
+  enemy_info.is_dormant = false;
+  enemy_info.pos = {1000.0f, 0.0f, 128.0f};
+  enemy_info.hp = 800.0f;
+  enemy_info.max_hp = 800.0f;
+  enemy_info.mana = 300.0f;
+  enemy_info.max_mana = 300.0f;
+  enemy_info.move_speed = 300.0f;
+  host.MockSpawnUnit(&enemy_info, "npc_dota_hero_axe",
+                     "C_DOTA_BaseNPC_Hero", false);
+
+  CHECK(host.LoadPlugin(plugin_path.c_str()));
+  host.Tick(60, 0.033f);
+  host.Tick(61, 0.033f);
+  host.Draw();
+  auto orders = PopAllOrders(host);
+  CHECK(HasOrder(orders, Enum::UnitOrder::CastPosition));
+  bool covers_enemy = false;
+  for (const auto &o : orders) {
+    if (o.order != Enum::UnitOrder::CastPosition)
+      continue;
+    const float dx = o.target_pos.x - 1000.0f;
+    const float dy = o.target_pos.y - 0.0f;
+    if (dx * dx + dy * dy <= 1600.0f * 1600.0f) {
+      covers_enemy = true;
+      break;
+    }
+  }
+  CHECK(covers_enemy);
+
+  host.UnloadAll();
+  host.Tick(62, 0.033f);
+  host.Draw();
+  std::printf("[%s] PASSED (ward planted over last-seen enemy)\n", label);
   return true;
 }
 
@@ -10565,6 +10832,920 @@ bool RunSuite38(const HostBindings &host,
   return true;
 }
 
+bool RunSuite39(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 39] SAM-60 rayon layer: snapshots, par-query, fork-join, "
+              "speculate, phases...\n");
+  host.MockReset();
+  host.MockSetTime(50.0f, 20.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+  host.Tick(1, 0.033f);
+  dota::PhaseBeacon::SetCurrent(dota::TickPhase::Unknown);
+
+  // 1. Snapshot: acquire, exact byte cost, release. Columns are borrowed.
+  {
+    constexpr size_t kN = 200;
+    std::array<Handle, kN> h{};
+    std::array<Vec3, kN> pos{};
+    std::array<float, kN> hp{};
+    std::array<float, kN> mana{};
+    std::array<uint8_t, kN> team{};
+    std::array<uint32_t, kN> flags{};
+    for (size_t i = 0; i < kN; ++i) {
+      h[i] = Handle{static_cast<uint64_t>(i + 1)};
+      pos[i] = Vec3{static_cast<float>((i % 20) * 100 - 950),
+                    static_cast<float>((i / 20) * 100 - 450), 128.0f};
+      hp[i] = 500.0f;
+      mana[i] = 200.0f;
+      team[i] = static_cast<uint8_t>(i % 2);
+      flags[i] = SoAEntityView::kFlagAlive;
+    }
+    SoAEntityView cols{};
+    cols.handles = h.data();
+    cols.positions = pos.data();
+    cols.healths = hp.data();
+    cols.max_healths = nullptr; // absent column costs nothing
+    cols.manas = mana.data();
+    cols.teams = team.data();
+    cols.flags = flags.data();
+    cols.count = kN;
+
+    dota::SnapshotView snap;
+    snap.tick = api->GameRules_GetTick();
+    snap.cols = cols;
+    snap.has_tick = true;
+    CHECK(snap.IsValid() && snap.Size() == kN && !snap.IsExpired());
+
+    const dota::SpatialGrid::Bounds b = dota::SpatialGrid::Measure(cols);
+    CHECK(b.cells > 1 && b.cells < 4096);
+    const dota::SnapshotCost cost = dota::MeasureSnapshotCost(snap, b.cells);
+    const size_t expect_cols =
+        kN * (sizeof(Handle) + sizeof(Vec3) + sizeof(float) + sizeof(float) +
+              sizeof(uint8_t) + sizeof(uint32_t));
+    CHECK(cost.bytes_columns == expect_cols);
+    CHECK(cost.bytes_grid == b.cells * 4 + kN * 4);
+    CHECK(cost.bytes_total == cost.bytes_columns + cost.bytes_grid);
+    CHECK(cost.tick == snap.Tick());
+
+    snap.Release();
+    CHECK(!snap.IsValid() && snap.Size() == 0);
+
+    // Acquire/Release-счётчик (SDK-эмуляция Jobs_SnapshotAcquire/Release):
+    // живые снапшоты разрешают чтение с воркеров, Release снимает.
+    const int base_acq =
+        dota::detail_snapshot::ActiveSnapshots().load(std::memory_order_acquire);
+    dota::SnapshotView live = dota::World::Snapshot();
+    CHECK(live.IsValid());
+    CHECK(live.Tick() == api->GameRules_GetTick());
+    CHECK(dota::detail_snapshot::ActiveSnapshots().load(
+              std::memory_order_acquire) == base_acq + 1);
+    dota::SnapshotView live2 = dota::SnapshotAcquire();
+    CHECK(live2.IsValid());
+    CHECK(dota::detail_snapshot::ActiveSnapshots().load(
+              std::memory_order_acquire) == base_acq + 2);
+    dota::SnapshotRelease(live2);
+    CHECK(!live2.IsValid());
+    CHECK(dota::detail_snapshot::ActiveSnapshots().load(
+              std::memory_order_acquire) == base_acq + 1);
+    dota::SnapshotRelease(live);
+    CHECK(!live.IsValid());
+    CHECK(dota::detail_snapshot::ActiveSnapshots().load(
+              std::memory_order_acquire) == base_acq);
+
+    // Тик-кост снапшота+грида: время, не только байты (методика гейта —
+    // docs/sam60_rayon_snapshot.md; локально фактажем служит печать мкс).
+    {
+      const auto t0 = std::chrono::steady_clock::now();
+      dota::SnapshotView s2 = dota::World::Snapshot();
+      dota::SpatialGrid g2;
+      const dota::SpatialGrid::Bounds bb =
+          dota::SpatialGrid::Measure(s2.cols);
+      std::array<uint32_t, 4096> hh{};
+      std::array<uint32_t, 512> nn{};
+      if (s2.Size() > 0 && bb.cells <= hh.size() && s2.Size() <= nn.size()) {
+        CHECK(g2.Build(s2.cols,
+                       std::span<uint32_t>(hh.data(), bb.cells),
+                       std::span<uint32_t>(nn.data(), s2.Size())));
+      }
+      const dota::SnapshotCost tc = dota::MeasureSnapshotCost(s2, bb.cells);
+      dota::SnapshotRelease(s2);
+      const long long us =
+          std::chrono::duration_cast<std::chrono::microseconds>(
+              std::chrono::steady_clock::now() - t0)
+              .count();
+      std::printf("[Suite 39] snapshot+grid tick cost: %lld us (rows=%zu "
+                  "cells=%zu bytes=%zu)\n",
+                  us, tc.rows, bb.cells, tc.bytes_total);
+      CHECK(us < 100000); // регресс-гейт (100 мс), не перф-бюджет
+    }
+
+    // Полный мид (эмуляция): сотни сущностей + тысячи проджектайлов.
+    {
+      constexpr size_t kBig = 3000;
+      std::vector<Handle> bh(kBig);
+      std::vector<Vec3> bpos(kBig);
+      std::vector<float> bhp(kBig, 500.0f), bmaxhp(kBig, 1000.0f),
+          bmana(kBig, 200.0f);
+      std::vector<uint8_t> bteam(kBig);
+      std::vector<uint32_t> bflags(kBig, SoAEntityView::kFlagAlive);
+      for (size_t i = 0; i < kBig; ++i) {
+        bh[i] = Handle{static_cast<uint64_t>(i + 1)};
+        bpos[i] = Vec3{static_cast<float>((i % 100) * 40 - 2000),
+                       static_cast<float>((i / 100) * 40 - 600), 128.0f};
+        bteam[i] = static_cast<uint8_t>(i % 2);
+      }
+      SoAEntityView bcols{};
+      bcols.handles = bh.data();
+      bcols.positions = bpos.data();
+      bcols.healths = bhp.data();
+      bcols.max_healths = bmaxhp.data();
+      bcols.manas = bmana.data();
+      bcols.teams = bteam.data();
+      bcols.flags = bflags.data();
+      bcols.count = kBig;
+      dota::SnapshotView big;
+      big.tick = api->GameRules_GetTick();
+      big.cols = bcols;
+      big.has_tick = true;
+      const auto t0 = std::chrono::steady_clock::now();
+      const dota::SpatialGrid::Bounds bnd =
+          dota::SpatialGrid::Measure(bcols);
+      std::vector<uint32_t> hbuf(bnd.cells), nbuf(kBig);
+      dota::SpatialGrid bgrid;
+      CHECK(bgrid.Build(bcols, std::span<uint32_t>(hbuf.data(), hbuf.size()),
+                        std::span<uint32_t>(nbuf.data(), nbuf.size())));
+      std::vector<uint32_t> hbuf2(bnd.cells), nbuf2(kBig);
+      dota::SpatialGrid bgrid2;
+      CHECK(bgrid2.BuildPar(
+          bcols, std::span<uint32_t>(hbuf2.data(), hbuf2.size()),
+          std::span<uint32_t>(nbuf2.data(), nbuf2.size())));
+      CHECK(hbuf == hbuf2); // пул-билд бит-в-бит равен последовательному
+      CHECK(nbuf == nbuf2);
+      const dota::SnapshotCost bcost = dota::MeasureSnapshotCost(big, bnd.cells);
+      const size_t expect_big =
+          kBig * (sizeof(Handle) + sizeof(Vec3) + sizeof(float) +
+                  sizeof(float) + sizeof(float) + sizeof(uint8_t) +
+                  sizeof(uint32_t));
+      CHECK(bcost.bytes_columns == expect_big);
+      CHECK(bcost.bytes_grid == bnd.cells * 4 + kBig * 4);
+      CHECK(bcost.bytes_total == bcost.bytes_columns + bcost.bytes_grid);
+      // Query поверх грида: SnapRowsInRadius + par-цепочка по колонкам.
+      fn::Vec<dota::SnapRow> grows;
+      const size_t nm = dota::SnapRowsInRadius(big, bgrid, Vec3{0, 0, 128},
+                                               500.0f, grows);
+      CHECK(nm == grows.Size() && nm > 0);
+      for (uint32_t i = 1; i < grows.Size(); ++i)
+        CHECK(grows[i - 1].index <= grows[i].index); // восходящий порядок
+      fn::Vec<dota::SnapRow> prows;
+      dota::FillSnapRows(big, prows);
+      CHECK(prows.Size() == kBig);
+      fn::Vec<dota::SnapRow> prows_par;
+      dota::FillSnapRowsPar(big, prows_par);
+      CHECK(prows_par.Size() == kBig);
+      for (uint32_t i = 0; i < prows_par.Size(); ++i)
+        CHECK(prows_par[i].index == i);
+      const long long bus =
+          std::chrono::duration_cast<std::chrono::microseconds>(
+              std::chrono::steady_clock::now() - t0)
+              .count();
+      std::printf("[Suite 39] full-mid snapshot+grid: %lld us (rows=%zu "
+                  "cells=%zu bytes=%zu)\n",
+                  bus, bcost.rows, bnd.cells, bcost.bytes_total);
+      CHECK(bus < 100000);
+      big.Release();
+      CHECK(!big.IsValid());
+    }
+  }
+
+  // 2. SpatialGrid matches scalar brute force; small buffers fail honestly.
+  {
+    constexpr size_t kN = 200;
+    std::array<Handle, kN> h{};
+    std::array<Vec3, kN> pos{};
+    std::array<uint32_t, kN> flags{};
+    for (size_t i = 0; i < kN; ++i) {
+      h[i] = Handle{static_cast<uint64_t>(i + 1)};
+      pos[i] = Vec3{static_cast<float>((i % 20) * 100 - 950),
+                    static_cast<float>((i / 20) * 100 - 450), 128.0f};
+      flags[i] = SoAEntityView::kFlagAlive;
+    }
+    SoAEntityView cols{};
+    cols.handles = h.data();
+    cols.positions = pos.data();
+    cols.flags = flags.data();
+    cols.count = kN;
+
+    const dota::SpatialGrid::Bounds b = dota::SpatialGrid::Measure(cols);
+    std::array<uint32_t, 4096> heads{};
+    std::array<uint32_t, 256> next{};
+    CHECK(b.cells <= heads.size());
+    dota::SpatialGrid grid;
+    CHECK(grid.Build(cols, std::span<uint32_t>(heads.data(), b.cells),
+                     std::span<uint32_t>(next.data(), next.size())));
+    CHECK(grid.IsBuilt());
+
+    // Пул-билд бит-в-бит равен последовательному на той же сцене.
+    dota::SpatialGrid grid_par;
+    std::array<uint32_t, 4096> heads_par{};
+    std::array<uint32_t, 256> next_par{};
+    CHECK(grid_par.BuildPar(
+        cols, std::span<uint32_t>(heads_par.data(), b.cells),
+        std::span<uint32_t>(next_par.data(), next.size())));
+    CHECK(grid_par.IsBuilt());
+    for (size_t i = 0; i < b.cells; ++i)
+      CHECK(heads_par[i] == heads[i]);
+    for (size_t i = 0; i < kN; ++i)
+      CHECK(next_par[i] == next[i]);
+
+    const Vec3 centers[3] = {Vec3{0.0f, 0.0f, 128.0f},
+                             Vec3{-900.0f, -400.0f, 128.0f},
+                             Vec3{900.0f, 400.0f, 128.0f}};
+    const float radii[3] = {100.0f, 500.0f, 2000.0f};
+    for (int c = 0; c < 3; ++c) {
+      std::vector<Handle> brute;
+      const float r2 = radii[c] * radii[c];
+      for (size_t i = 0; i < kN; ++i) {
+        const float dx = pos[i].x - centers[c].x;
+        const float dy = pos[i].y - centers[c].y;
+        if (dx * dx + dy * dy <= r2)
+          brute.push_back(h[i]);
+      }
+      std::array<Handle, 256> out{};
+      const size_t n = grid.InRadius(
+          centers[c], radii[c], std::span<Handle>(out.data(), out.size()));
+      CHECK(n == brute.size());
+      for (size_t i = 0; i < n; ++i)
+        CHECK(out[i] == brute[i]);
+      CHECK(grid.CountInRadius(centers[c], radii[c]) == brute.size());
+
+      // Строки грида — восходящие и попиксельно равны brute-force порядку
+      // (включая радиус 2000 на весь мир).
+      std::array<uint32_t, 256> rrows{};
+      const size_t nr = grid.RowsInRadius(
+          centers[c], radii[c],
+          std::span<uint32_t>(rrows.data(), rrows.size()));
+      CHECK(nr == brute.size());
+      for (size_t i = 1; i < nr; ++i)
+        CHECK(rrows[i - 1] < rrows[i]);
+      for (size_t i = 0; i < nr; ++i)
+        CHECK(h[rrows[i]] == brute[i]);
+
+      // Closest: scalar reference with smallest-index tiebreak.
+      bool cfound = false;
+      float cbest = 0.0f;
+      size_t cbesti = 0;
+      for (size_t i = 0; i < kN; ++i) {
+        const float dx = pos[i].x - centers[c].x;
+        const float dy = pos[i].y - centers[c].y;
+        const float d2 = dx * dx + dy * dy;
+        if (d2 <= r2 &&
+            (!cfound || d2 < cbest || (d2 == cbest && i < cbesti))) {
+          cfound = true;
+          cbest = d2;
+          cbesti = i;
+        }
+      }
+      const Handle cg = grid.ClosestInRadius(centers[c], radii[c], Handle{});
+      CHECK(cfound && cg == h[cbesti]);
+      if (brute.size() > 1) {
+        const Handle cg2 =
+            grid.ClosestInRadius(centers[c], radii[c], h[cbesti]);
+        CHECK(!(cg2 == h[cbesti]));
+      }
+    }
+
+    std::array<uint32_t, 2> tiny_heads{};
+    dota::SpatialGrid grid2;
+    CHECK(!grid2.Build(cols, std::span<uint32_t>(tiny_heads.data(), 2),
+                       std::span<uint32_t>(next.data(), next.size())));
+  }
+
+  // 3. ParQuery determinism: any batching == sequential, bit-for-bit.
+  {
+    std::array<int, 256> data{};
+    for (size_t i = 0; i < data.size(); ++i)
+      data[i] = static_cast<int>(i);
+    const std::span<const int> view{data.data(), data.size()};
+    auto even = [](const int &v) noexcept { return v % 2 == 0; };
+    auto ident = [](const int &v) noexcept { return v; };
+    auto plus = [](int a, int b) noexcept { return a + b; };
+    const int seq = dota::ParQuery<int>(view).filter(even).reduce(0, ident, plus);
+    // Sequential reference through a huge batch (no pool path).
+    const int seq2 =
+        dota::ParQuery<int>(view).filter(even).batch(1u << 30).reduce(0, ident, plus);
+    CHECK(seq == seq2);
+    for (size_t mb : {size_t{1}, size_t{2}, size_t{3}, size_t{7}, size_t{16},
+                      size_t{64}}) {
+      const int par = dota::ParQuery<int>(view)
+                          .filter(even)
+                          .batch(mb)
+                          .reduce(0, ident, plus);
+      CHECK(par == seq);
+    }
+    // 1 против 10 воркеров бит-в-бит: верба PoolInfo нет, число воркеров
+    // эмулируется батчингом (1 батч ≈ 1 воркер, 10 батчей ≈ 10 воркеров).
+    {
+      const int one_worker = dota::ParQuery<int>(view)
+                                 .filter(even)
+                                 .batch(1u << 30)
+                                 .reduce(0, ident, plus);
+      CHECK(one_worker == seq);
+      const int ten_workers = dota::ParQuery<int>(view)
+                                  .filter(even)
+                                  .batch(26) // 256/26 → 10 батчей
+                                  .reduce(0, ident, plus);
+      CHECK(ten_workers == seq);
+      CHECK(dota::ParQuery<int>(view).filter(even).batch(26).count() == 128);
+      auto w1 = dota::ParQuery<int>(view).filter(even).batch(1u << 30).collect();
+      auto w10 = dota::ParQuery<int>(view).filter(even).batch(26).collect();
+      CHECK(w1.Size() == 128 && w10.Size() == 128);
+      for (uint32_t i = 0; i < 128; ++i)
+        CHECK(w1[i] == w10[i]);
+      auto fi1 = dota::ParQuery<int>(view)
+                     .batch(1u << 30)
+                     .find_index([](const int &v) noexcept { return v > 200; });
+      auto fi10 = dota::ParQuery<int>(view)
+                      .batch(26)
+                      .find_index([](const int &v) noexcept { return v > 200; });
+      CHECK(fi1.HasValue() && fi10.HasValue());
+      CHECK(fi1.Value() == 201 && fi10.Value() == 201);
+    }
+    // map() terminals agree with the scalar mapping.
+    auto mapped = dota::ParQuery<int>(view)
+                      .filter(even)
+                      .map([](const int &v) noexcept { return v * 2 + 1; });
+    CHECK(mapped.reduce(0, plus) == seq * 2 + 128);
+    auto mcol = mapped.collect();
+    CHECK(mcol.Size() == 128);
+    for (uint32_t i = 0; i < mcol.Size(); ++i)
+      CHECK(mcol[i] == static_cast<int>(i * 2) * 2 + 1);
+
+    dota::ParQuery<int> qf{view};
+    CHECK(qf.count_if([](const int &v) noexcept { return v % 2 == 0; }) == 128);
+    auto fi = qf.find_index([](const int &v) noexcept { return v > 200; });
+    CHECK(fi.HasValue() && fi.Value() == 201);
+    CHECK(!qf.find_index([](const int &v) noexcept { return v > 1000; })
+               .HasValue());
+    auto mn = qf.min_by([](const int &v) noexcept {
+      return static_cast<float>((v * 37) % 50);
+    });
+    auto mx = qf.max_by([](const int &v) noexcept {
+      return static_cast<float>((v * 37) % 50);
+    });
+    CHECK(mn.HasValue() && mx.HasValue());
+    // Ties resolve to the smaller index: recompute scalarly and compare.
+    size_t best_min = 0, best_max = 0;
+    float bs_min = static_cast<float>((data[0] * 37) % 50);
+    float bs_max = bs_min;
+    for (size_t i = 1; i < data.size(); ++i) {
+      const float s = static_cast<float>((data[i] * 37) % 50);
+      if (s < bs_min) {
+        bs_min = s;
+        best_min = i;
+      }
+      if (s > bs_max) {
+        bs_max = s;
+        best_max = i;
+      }
+    }
+    CHECK(mn.Value() == data[best_min] && mx.Value() == data[best_max]);
+
+    std::array<int, 256> buf{};
+    const size_t wn =
+        qf.filter([](const int &v) noexcept { return v % 3 == 0; })
+            .collect_into(std::span<int>(buf.data(), buf.size()));
+    CHECK(wn == 86);
+    for (size_t i = 0; i < wn; ++i)
+      CHECK(buf[i] == static_cast<int>(i * 3));
+
+    auto sender = qf.filter([](const int &v) noexcept { return v % 4 == 0; })
+                      .collect_sender();
+    auto sres = SyncOffMain(std::move(sender));
+    CHECK(sres.IsOk() && sres.Value().Size() == 64);
+    for (uint32_t i = 0; i < sres.Value().Size(); ++i)
+      CHECK(sres.Value()[i] == static_cast<int>(i * 4));
+
+    // .par() bridge: same UnitStream, sequential Where vs parallel chain.
+    dota::UnitStream<int, 64> us;
+    for (int v = 1; v <= 10; ++v)
+      us.Push(v);
+    CHECK(us.Size() == 10);
+    CHECK(!us.Overflowed());
+    CHECK(us.par().count() == 10);
+    CHECK(us.par().count_if([](const int &v) noexcept { return v % 2 == 0; }) ==
+          5);
+    // Кап верба виден, а не молчалив: сверх 64 — дроп + Overflowed(), .par()
+    // покрывает только буферизованный префикс.
+    dota::UnitStream<int, 64> capped;
+    for (int v = 1; v <= 200; ++v)
+      CHECK(capped.Push(v) == (v <= 64));
+    CHECK(capped.Size() == 64);
+    CHECK(capped.Overflowed());
+    CHECK(capped.par().count() == 64);
+    // Полный набор без капа — ParFromSpan (сотни элементов сверх 64/128).
+    std::array<int, 200> full{};
+    for (size_t i = 0; i < full.size(); ++i)
+      full[i] = static_cast<int>(i + 1);
+    auto qfull = dota::ParFromSpan(
+        std::span<const int>(full.data(), full.size()));
+    CHECK(qfull.count() == 200);
+    CHECK(qfull.count_if([](const int &v) noexcept { return v % 2 == 0; }) ==
+          100);
+    CHECK(qfull.reduce(0, ident, plus) == 20100);
+    auto cfull = qfull.filter([](const int &v) noexcept { return v % 2 == 0; })
+                     .collect();
+    CHECK(cfull.Size() == 100);
+    for (uint32_t i = 0; i < cfull.Size(); ++i)
+      CHECK(cfull[i] == static_cast<int>(i + 1) * 2);
+    dota::ObjectStream<int, 128> os;
+    for (int v = 1; v <= 200; ++v)
+      os.Push(v);
+    CHECK(os.Size() == 128);
+    CHECK(os.Overflowed());
+    CHECK(os.par().count() == 128);
+  }
+
+  // 4. Parallel algorithms: same permutation/counts as sequential references.
+  {
+    std::array<int, 200> data{};
+    for (size_t i = 0; i < data.size(); ++i)
+      data[i] = static_cast<int>((i * 37) % 50);
+    std::array<int, 200> ref = data;
+    fn::StableSort(std::span<int>(ref.data(), ref.size()));
+    for (size_t mb : {size_t{1}, size_t{8}, size_t{64}}) {
+      std::array<int, 200> work = data;
+      fn::par::par_sort(std::span<int>(work.data(), work.size()), fn::Less{},
+                        mb);
+      CHECK(work == ref);
+    }
+
+    std::array<int, 100> pin{};
+    for (size_t i = 0; i < pin.size(); ++i)
+      pin[i] = static_cast<int>(i);
+    std::array<int, 100> pout{};
+    for (size_t mb : {size_t{1}, size_t{3}, size_t{16}}) {
+      pout.fill(-1);
+      const size_t mid = fn::par::par_partition(
+          std::span<const int>(pin.data(), pin.size()),
+          std::span<int>(pout.data(), pout.size()),
+          [](const int &v) noexcept { return v % 2 == 0; }, mb);
+      CHECK(mid == 50);
+      for (size_t i = 0; i < 50; ++i)
+        CHECK(pout[i] == static_cast<int>(i * 2));
+      for (size_t i = 0; i < 50; ++i)
+        CHECK(pout[50 + i] == static_cast<int>(i * 2 + 1));
+    }
+
+    std::array<int, 64> mm{};
+    for (size_t i = 0; i < mm.size(); ++i)
+      mm[i] = static_cast<int>((i * 13) % 29);
+    mm[7] = -100;
+    mm[9] = -100; // tie: smaller index wins
+    mm[60] = 1000;
+    mm[61] = 1000; // tie: smaller index wins
+    auto mmr = fn::par::par_minmax(std::span<const int>(mm.data(), mm.size()),
+                                   fn::Less{}, 4);
+    CHECK(mmr.HasValue() && mmr->min_index == 7 && mmr->max_index == 60);
+
+    const size_t cnt = fn::par::par_count_if(
+        std::span<const int>(mm.data(), mm.size()),
+        [](const int &v) noexcept { return v >= 0; }, 4);
+    CHECK(cnt == fn::CountIf(std::span<int>(mm.data(), mm.size()),
+                             [](int &v) noexcept { return v >= 0; }));
+
+    std::array<float, 64> fl{};
+    for (size_t i = 0; i < fl.size(); ++i)
+      fl[i] = static_cast<float>(i + 1);
+    CHECK(fn::par::reduce_unordered_f32(
+              std::span<const float>(fl.data(), fl.size())) == 2080.0f);
+
+    // as_sender forms run on the pool and join off the game thread.
+    std::array<int, 64> ss{};
+    for (size_t i = 0; i < ss.size(); ++i)
+      ss[i] = static_cast<int>(63 - i);
+    auto ssort = dota::par_sort_sender(
+        std::span<int>(ss.data(), ss.size()), fn::Less{}, 8);
+    auto ssort_res = SyncOffMain(std::move(ssort));
+    CHECK(ssort_res.IsOk());
+    for (size_t i = 0; i < ss.size(); ++i)
+      CHECK(ss[i] == static_cast<int>(i));
+
+    auto scnt = dota::par_count_if_sender(
+        std::span<const int>(pin.data(), pin.size()),
+        [](const int &v) noexcept { return v % 2 == 0; }, 8);
+    auto scnt_res = SyncOffMain(std::move(scnt));
+    CHECK(scnt_res.IsOk() && scnt_res.Value() == 50);
+  }
+
+  // 5. Structured fork-join scope: everything spawned joins before return.
+  {
+    std::atomic<int> acc{0};
+    bool scope_ok = false;
+    std::thread th([&]() noexcept {
+      scope_ok = fn::par::scope(0x39ULL, [&](fn::par::Scope &sc) {
+        sc.Spawn(fn::exec::Just() |
+                 fn::exec::ContinuesOn(fn::exec::WorkerPool()) |
+                 fn::exec::Then([&]() noexcept { acc.fetch_add(1); }));
+        sc.Spawn(fn::exec::Just(41) |
+                 fn::exec::ContinuesOn(fn::exec::WorkerPool()) |
+                 fn::exec::Then([&](int v) noexcept {
+                   acc.fetch_add(v);
+                   return v;
+                 }));
+      });
+    });
+    th.join();
+    CHECK(scope_ok);
+    CHECK(acc.load() == 42);
+
+    // fn::par::join — именованная точка Jobs_Join2 (эмуляция через
+    // ParallelFor(2) до заводки верба; Join — алиас того же join).
+    {
+      auto jr = fn::par::join([]() noexcept { return 20; },
+                              []() noexcept { return 22; });
+      CHECK(jr._0 + jr._1 == 42);
+      auto jr2 = fn::par::Join([]() noexcept { return 20; },
+                               []() noexcept { return 22; });
+      CHECK(jr2._0 == 20 && jr2._1 == 22);
+      int tag_a = 0, tag_b = 0;
+      fn::par::join([&]() noexcept { tag_a = 1; }, [&]() noexcept { tag_b = 2; });
+      CHECK(tag_a == 1 && tag_b == 2);
+      const int only_a =
+          fn::par::join([]() noexcept { return 7; }, []() noexcept {});
+      CHECK(only_a == 7);
+    }
+  }
+
+  // 6. Speculate: first confident wins, losers cancelled, waves save work.
+  {
+    fn::StopSource c0, c1, c2, c3;
+    // atomic: флаги ставятся воркерами пула, читаются после барьера волны.
+    std::atomic<bool> ran[4] = {false, false, false, false};
+    auto v0 = fn::exec::speculate_variant(
+        [&](fn::StopToken) noexcept {
+          ran[0].store(true, std::memory_order_relaxed);
+          return 0.5f;
+        },
+        &c0);
+    auto v1 = fn::exec::speculate_variant(
+        [&](fn::StopToken) noexcept {
+          ran[1].store(true, std::memory_order_relaxed);
+          return 0.9f;
+        },
+        &c1);
+    auto v2 = fn::exec::speculate_variant(
+        [&](fn::StopToken) noexcept {
+          ran[2].store(true, std::memory_order_relaxed);
+          return 0.95f;
+        },
+        &c2);
+    auto v3 = fn::exec::speculate_variant(
+        [&](fn::StopToken) noexcept {
+          ran[3].store(true, std::memory_order_relaxed);
+          return 0.1f;
+        },
+        &c3);
+    const fn::exec::SpecOutcome w1 =
+        fn::exec::speculate(fn::exec::first_above(0.8f), size_t{2}, v0, v1, v2,
+                            v3);
+    CHECK(w1.decided && w1.index == 1);
+    CHECK(w1.score == 0.9f);
+    CHECK(ran[0].load(std::memory_order_relaxed) &&
+          ran[1].load(std::memory_order_relaxed) &&
+          !ran[2].load(std::memory_order_relaxed) &&
+          !ran[3].load(std::memory_order_relaxed)); // wave 2 never started
+    CHECK(c2.stop_requested() && c3.stop_requested());
+    CHECK(!c1.stop_requested()); // winner keeps its token
+
+    const fn::exec::SpecOutcome all =
+        fn::exec::speculate(fn::exec::first_above(0.8f), v0, v1, v2, v3);
+    CHECK(all.decided && all.index == 1 && all.score == 0.9f);
+
+    fn::StopSource d0, d1;
+    auto u0 = fn::exec::speculate_variant(
+        [](fn::StopToken) noexcept { return 0.2f; }, &d0);
+    auto u1 = fn::exec::speculate_variant(
+        [](fn::StopToken) noexcept { return 0.3f; }, &d1);
+    const fn::exec::SpecOutcome undec =
+        fn::exec::speculate(fn::exec::first_above(0.8f), u0, u1);
+    CHECK(!undec.decided && undec.index == 1 && undec.score == 0.3f);
+
+    const fn::exec::SpecOutcome sat = fn::exec::speculate(
+        fn::exec::first_satisfying([](float s) noexcept { return s < 0.4f; }),
+        u0, u1);
+    CHECK(sat.decided && sat.index == 0);
+
+    // sender-формы: не блокируют вызывающего, та же политика и отмены волн.
+    {
+      fn::StopSource s0, s1;
+      auto w0 = fn::exec::speculate_variant(
+          [](fn::StopToken t) noexcept {
+            return t.stop_requested() ? -1.0f : 0.4f;
+          },
+          &s0);
+      auto w1 = fn::exec::speculate_variant(
+          [](fn::StopToken) noexcept { return 0.95f; }, &s1);
+      auto snd = fn::exec::speculate_sender(fn::exec::first_above(0.8f),
+                                            size_t{2}, w0, w1);
+      auto sres = SyncOffMain(std::move(snd));
+      CHECK(sres.IsOk());
+      CHECK(sres.Value().decided && sres.Value().index == 1);
+      CHECK(sres.Value().score == 0.95f);
+    }
+    // snapshot-bound варианты-сендеры: оценка читает только снапшот.
+    {
+      dota::SnapshotView snap0;
+      snap0.tick = api->GameRules_GetTick();
+      snap0.has_tick = true;
+      fn::StopSource t0, t1;
+      auto g0 = fn::exec::speculate_variant(
+          [](const dota::SnapshotView &snap,
+             fn::StopToken) noexcept -> float {
+            return static_cast<float>(snap.Size()) + 0.9f;
+          },
+          &t0);
+      auto g1 = fn::exec::speculate_variant(
+          [](fn::StopToken) noexcept { return 0.1f; }, &t1);
+      auto gsnd = fn::exec::speculate_sender(fn::exec::first_above(0.8f),
+                                             snap0, size_t{0}, g0, g1);
+      auto gres = SyncOffMain(std::move(gsnd));
+      CHECK(gres.IsOk());
+      CHECK(gres.Value().decided && gres.Value().index == 0);
+      snap0.Release();
+    }
+  }
+
+  // 7. Phase gate: no order physically leaves before the Orders phase.
+  {
+    OrderEvent got[4]{};
+    (void)PopAllOrders(host);
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Think);
+    fn::Vec<OrderEvent> pending;
+    OrderEvent ev{};
+    ev.order = Enum::UnitOrder::MoveToPosition;
+    ev.issuer = Handle{7};
+    ev.target_pos = Vec3{100.0f, 200.0f, 128.0f};
+    CHECK(!dota::PhaseGate::SubmitPhased(ev, pending));
+    CHECK(pending.Size() == 1);
+    CHECK(dota::PhaseGate::FlushPhased(pending) == 0);
+    CHECK(host.MockPopOrders(got, 4) == 0);
+
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
+    CHECK(dota::PhaseGate::FlushPhased(pending) == 1);
+    CHECK(pending.Empty());
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].issuer.raw == 7);
+    CHECK(got[0].order == Enum::UnitOrder::MoveToPosition);
+
+    // Same through the exec scheduler: par-query result continued on
+    // Phase<Orders> cannot emit while the beacon is in Think.
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Think);
+    fn::Vec<OrderEvent> pend2;
+    fn::exec::AsyncSlot<int> slot;
+    auto phased = fn::exec::Schedule(dota::Phase<dota::TickPhase::Orders>()) |
+                  fn::exec::Then([&]() noexcept -> int {
+                    dota::PhaseGate::SubmitPhased(ev, pend2);
+                    return 1;
+                  });
+    CHECK(slot.Start(std::move(phased)));
+    for (int t = 0; t < 3 && slot.IsPending(); ++t)
+      host.Tick(200 + t, 0.033f);
+    CHECK(slot.IsPending()); // still deferred: Think, no emission
+    CHECK(host.MockPopOrders(got, 4) == 0);
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
+    for (int t = 0; t < 12 && slot.IsPending(); ++t)
+      host.Tick(300 + t, 0.033f);
+    CHECK(slot.IsReady());
+    auto pres = slot.TakeResult();
+    CHECK(pres.HasValue() && pres->IsOk() && pres->Value() == 1);
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(pend2.Empty()); // emitted immediately in Orders, nothing deferred
+
+    // par-query в цепочке фаз: collect_sender() на пуле, emit — только в
+    // Orders через continues_on(Phase<Orders>()). Раньше Orders физически
+    // ничего не уходит, хотя скоринг уже посчитан.
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Think);
+    {
+      std::array<int, 32> pdata{};
+      for (size_t i = 0; i < pdata.size(); ++i)
+        pdata[i] = static_cast<int>(i);
+      fn::Vec<OrderEvent> pend3;
+      OrderEvent ev3{};
+      ev3.order = Enum::UnitOrder::MoveToPosition;
+      ev3.issuer = Handle{9};
+      ev3.target_pos = Vec3{10.0f, 20.0f, 128.0f};
+      auto pq = dota::ParFromSpan(
+          std::span<const int>(pdata.data(), pdata.size()));
+      fn::exec::AsyncSlot<int> slot3;
+      auto chained =
+          pq.filter([](const int &v) noexcept { return v % 2 == 0; })
+              .collect_sender() |
+          fn::exec::ContinuesOn(dota::Phase<dota::TickPhase::Orders>()) |
+          fn::exec::Then([&](fn::Vec<int> found) noexcept -> int {
+            int r = 0;
+            for (uint32_t i = 0; i < found.Size(); ++i)
+              r += found[i];
+            // Сумма чётных 0..30 = 240: emit только если скоринг сошёлся.
+            if (r == 240)
+              dota::PhaseGate::SubmitPhased(ev3, pend3);
+            return r;
+          });
+      CHECK(slot3.Start(std::move(chained)));
+      for (int t = 0; t < 3 && slot3.IsPending(); ++t)
+        host.Tick(400 + t, 0.033f);
+      CHECK(slot3.IsPending()); // Think: скоринг готов, emit запрещён
+      CHECK(host.MockPopOrders(got, 4) == 0);
+      CHECK(pend3.Size() == 0);
+      dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
+      for (int t = 0; t < 12 && slot3.IsPending(); ++t)
+        host.Tick(500 + t, 0.033f);
+      CHECK(slot3.IsReady());
+      auto r3 = slot3.TakeResult();
+      CHECK(r3.HasValue() && r3->IsOk() && r3->Value() == 240);
+      CHECK(host.MockPopOrders(got, 4) == 1);
+      CHECK(got[0].issuer.raw == 9);
+      CHECK(pend3.Empty()); // в Orders — сразу emit, без отложенных
+    }
+
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Unknown);
+  }
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  host.MockReset();
+  std::printf("[Suite 39] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE 40: SAM-65 reference practices, idealized ===
+//
+// Each adopted practice is exercised here on MockWorld; the suite reads as
+// the usage example for the ideal form. P1/P2/P5/P6/P7 are new SDK surface
+// from SAM-65; P3/P4/P8 pin already-landed surface (SAM-60/SAM-62) so it
+// cannot regress silently.
+bool RunSuite40(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 40] SAM-65 reference practices (OrderTag/Decision, "
+              "gated policy, query, guards, serial, derived, specials)...\n");
+  host.MockReset();
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+  (void)PopAllOrders(host);
+  const CNPC me(Handle{s.hero});
+  const CNPC enemy(Handle{s.enemy_hero});
+  CHECK(static_cast<bool>(me) && static_cast<bool>(enemy));
+
+  auto move_to = [&](float x, float y) {
+    orders::OrderBuilder b{};
+    b.order = Enum::UnitOrder::MoveToPosition;
+    b.issuer = me.Id();
+    b.pos = WorldPos{x, y, 128.0f};
+    return b;
+  };
+
+  // P1: OrderTag + OrderDecision (Allow / Veto / Rewrite as values).
+  {
+    OrderTag t0 = orders::NextTag(3);
+    OrderTag t1 = orders::NextTag(3);
+    CHECK(t0.IsValid() && t1.IsValid() && !(t0 == t1));
+
+    orders::OrderStageEvent veto_ev =
+        orders::ReviewOrder(move_to(100.0f, 200.0f), true, false);
+    CHECK(veto_ev.stage == orders::OrderDecision::Veto);
+    auto veto_r = orders::ResolveStage(veto_ev);
+    CHECK(!veto_r.IsOk() &&
+          veto_r.Error() == orders::OrderError::Vetoed);
+    OrderEvent got[4]{};
+    CHECK(host.MockPopOrders(got, 4) == 0); // veto: host untouched
+
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
+    orders::OrderStageEvent allow_ev =
+        orders::ReviewOrder(move_to(100.0f, 200.0f), false, false);
+    CHECK(allow_ev.stage == orders::OrderDecision::Allow);
+    auto ok_r = orders::ResolveStage(allow_ev);
+    CHECK(ok_r.IsOk() && ok_r.Value().tag.IsValid());
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].order == Enum::UnitOrder::MoveToPosition);
+
+    orders::OrderStageEvent rw_ev =
+        orders::ReviewOrder(move_to(100.0f, 200.0f), false, false);
+    rw_ev.stage = orders::OrderDecision::Rewrite;
+    rw_ev.proposal.pos = WorldPos{300.0f, 300.0f, 128.0f};
+    CHECK(orders::ResolveStage(rw_ev).IsOk());
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].target_pos.x == 300.0f);
+  }
+
+  // P2: Humanizer-as-platform — one gated submit (phase + budget +
+  // manual override + foreign claim), fail-closed with a reason.
+  {
+    (void)PopAllOrders(host);
+    const orders::OrderGatePolicy policy{};
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Think);
+    auto phased =
+        orders::SubmitGated(move_to(110.0f, 210.0f), policy, false, false, 8);
+    CHECK(!phased.IsOk() &&
+          phased.Error() == orders::OrderError::WrongPhase);
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
+    auto spent = orders::SubmitGated(move_to(110.0f, 210.0f), policy, false,
+                                     false, 0);
+    CHECK(!spent.IsOk() &&
+          spent.Error() == orders::OrderError::BudgetExhausted);
+    auto over = orders::SubmitGated(move_to(110.0f, 210.0f), policy, true,
+                                    false, 8);
+    CHECK(!over.IsOk() && over.Error() == orders::OrderError::Vetoed);
+    auto claimed = orders::SubmitGated(move_to(110.0f, 210.0f), policy, false,
+                                       true, 8);
+    CHECK(!claimed.IsOk() && claimed.Error() == orders::OrderError::Vetoed);
+    OrderEvent got[4]{};
+    CHECK(host.MockPopOrders(got, 4) == 0); // four gates, zero emissions
+    auto ok = orders::SubmitGated(move_to(110.0f, 210.0f), policy, false,
+                                  false, 8);
+    CHECK(ok.IsOk() && ok.Value().tag.IsValid());
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].target_pos.x == 110.0f);
+  }
+
+  // P5: low-level stays first-class — raw tagged verb and typed core submit
+  // compose over the same transport, no hidden path.
+  {
+    (void)PopAllOrders(host);
+    CHECK(orders::IssueTagged(Enum::UnitOrder::MoveToPosition, me, {},
+                              Vector{500.0f, 500.0f, 128.0f}, {}, 7u));
+    OrderEvent got[4]{};
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].target_pos.x == 500.0f);
+  }
+
+  // P3: one query protocol — UnitStream with radius over the same handles.
+  {
+    UnitStream<CNPC, 64> foes;
+    CHECK(foes.Push(me));
+    CHECK(foes.Push(enemy));
+    auto found = foes.EnemiesOf(me).Alive().ClosestTo(me.GetAbsOrigin());
+    CHECK(found.HasValue() && found->Id() == enemy.Id());
+
+    UnitStream<CNPC, 64> near;
+    CHECK(near.Push(me));
+    CHECK(near.Push(enemy));
+    near.InRadiusOf(me, Distance{500.0f}); // hero at 0,0 — enemy at 420
+    CHECK(near.Size() == 2);
+    UnitStream<CNPC, 64> tight;
+    CHECK(tight.Push(me));
+    CHECK(tight.Push(enemy));
+    tight.InRadiusOf(me, Distance{100.0f});
+    CHECK(tight.Size() == 1 && tight[0].Id() == me.Id());
+  }
+
+  // P4+P8: compile-time guards + generated typed specials, no strings.
+  {
+    const CAbility lsa_abil(Handle{s.lsa});
+    CHECK(lsa_abil.Is(AbilityId::LinaLightStrikeArray));
+    auto lsa_t = lsa_abil.As<abilities::LinaLightStrikeArray>();
+    CHECK(lsa_t.HasValue()); // Option narrowing instead of a runtime guard
+    CHECK(lsa_t->LightStrikeArrayDamage() == 180_dmg);
+    CHECK(lsa_t->LightStrikeArrayStunDuration() == 1.9_s);
+    CHECK(lsa_t->LightStrikeArrayAoe() == 250_u);
+    CHECK(lsa_t->DamageDealt() == 180.0f);
+    auto not_lsa = CAbility(Handle{s.blink}).As<abilities::LinaLightStrikeArray>();
+    CHECK(!not_lsa.HasValue());
+  }
+
+  // P7: derived state computed once from one snapshot.
+  {
+    static_assert(DeriveVitals(nullptr).pct == 0.0f);
+    static_assert(DeriveVitals(nullptr).mana_pct == 0.0f);
+    const VitalDerived v = DeriveVitals(me.Snapshot());
+    CHECK(v.alive);
+    CHECK(v.hp == 850.0f && v.max_hp == 1000.0f);
+    CHECK_NEAR(v.pct, 0.85f, 1e-6f);
+    CHECK_NEAR(v.mana_pct, 600.0f / 700.0f, 1e-6f);
+
+    const CAbility lsa_abil(Handle{s.lsa});
+    const Duration delay =
+        lsa_abil.DeliveryDelay(me, WorldPos{420.0f, 0.0f, 128.0f});
+    CHECK(delay.seconds >= 0.45f); // cast point, plus turn + half ping
+    CHECK(delay.seconds < 0.45f + 2.0f);
+  }
+
+  // P6: serial-checked handles — despawn resolves to null/Option, never UB.
+  {
+    CHECK(me.IsLive());
+    CHECK(CAbility(Handle{s.lsa}).IsLive());
+    CHECK(CModifier(Handle{s.buff}).IsLive());
+    host.MockDestroyEntity(s.enemy_hero);
+    host.Tick(900, 0.033f);
+    const CEntity ghost(Handle{s.enemy_hero});
+    CHECK(static_cast<bool>(ghost)); // still a well-formed handle...
+    CHECK(!ghost.IsLive());          // ...but serial-checked as dead
+    CHECK(ghost.Snapshot() == nullptr);
+  }
+
+  dota::PhaseBeacon::SetCurrent(dota::TickPhase::Unknown);
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  host.MockReset();
+  std::printf("[Suite 40] PASSED\n");
+  return true;
+}
+
 } // namespace
 } // namespace
 
@@ -10572,7 +11753,9 @@ int main(int argc, char **argv) {
   TestPaths paths{};
   if (!ParseArgs(argc, argv, paths)) {
     std::fprintf(stderr, "[ERROR] Missing required paths. Pass --host-dll "
-                         "--test-dll --test-obj --farmer-dll --farmer-obj.\n");
+                         "--test-dll --test-obj --farmer-dll --farmer-obj "
+                         "[--sam68-tinker-dll --sam68-stacker-dll "
+                         "--sam68-ward-dll].\n");
     return 1;
   }
 
@@ -10601,6 +11784,30 @@ int main(int argc, char **argv) {
   if (!paths.farmer_dll.empty()) {
     ok = ok && RunSafeAutoFarmerLifecycle(host, api, paths.farmer_dll,
                                           "Suite 3b / Farmer DLL");
+  }
+  if (!paths.sam68_tinker_dll.empty()) {
+    ok = ok && RunSam68TinkerFarm(host, api, paths.sam68_tinker_dll,
+                                  "Suite SAM-68a / Tinker farm DLL");
+  }
+  if (!paths.sam68_stacker_dll.empty()) {
+    ok = ok && RunSam68Stacker(host, api, paths.sam68_stacker_dll,
+                               "Suite SAM-68b / Stacker DLL");
+  }
+  if (!paths.sam68_ward_dll.empty()) {
+    ok = ok && RunSam68WardTri(host, api, paths.sam68_ward_dll,
+                               "Suite SAM-68c / WardTri DLL");
+  }
+  if (!paths.sam68_tinker_obj.empty()) {
+    ok = ok && RunSam68TinkerFarm(host, api, paths.sam68_tinker_obj,
+                                  "Suite SAM-68a / COFF OBJ Tinker farm");
+  }
+  if (!paths.sam68_stacker_obj.empty()) {
+    ok = ok && RunSam68Stacker(host, api, paths.sam68_stacker_obj,
+                               "Suite SAM-68b / COFF OBJ Stacker");
+  }
+  if (!paths.sam68_ward_obj.empty()) {
+    ok = ok && RunSam68WardTri(host, api, paths.sam68_ward_obj,
+                               "Suite SAM-68c / COFF OBJ WardTri");
   }
   ok = ok && RunTestOmniLifecycle(host, api, paths.test_obj,
                                   "Suite 4a / COFF OBJ TestOmni", true);
@@ -10639,6 +11846,8 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite36(host, api);
   ok = ok && RunSuite37(host, api);
   ok = ok && RunSuite38(host, api);
+  ok = ok && RunSuite39(host, api);
+  ok = ok && RunSuite40(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);
