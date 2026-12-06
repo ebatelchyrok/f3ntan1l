@@ -11898,6 +11898,14 @@ bool RunSuite41(const HostBindings &host,
 
   // 3. ParQuery determinism: any batching == sequential, bit-for-bit.
   {
+    // Гейт честности: без верба пула всё молча идёт последовательно —
+    // такой прогон обязан падать, а не притворяться проверкой детерминизма.
+    CHECK(api->Jobs_ParallelFor != nullptr);
+    // "1" — осознанно последовательный эталон (путь без пула), "10" —
+    // 10 батчей через верб пула (вербы PoolInfo нет, число живых воркеров
+    // мок не доказывает — см. проверку посещённых батчей ниже).
+    CHECK(fn::par::detail::ComputeBatches(256, 1u << 30) == 1);
+    CHECK(fn::par::detail::ComputeBatches(256, 26) == 10);
     std::array<int, 256> data{};
     for (size_t i = 0; i < data.size(); ++i)
       data[i] = static_cast<int>(i);
@@ -11945,6 +11953,21 @@ bool RunSuite41(const HostBindings &host,
                       .find_index([](const int &v) noexcept { return v > 200; });
       CHECK(fi1.HasValue() && fi10.HasValue());
       CHECK(fi1.Value() == 201 && fi10.Value() == 201);
+      // Верб пула реально диспатчит все 10 батчей (атомарный учёт
+      // посещённых батчей через ForIndex), а не молча идёт последовательно.
+      // Честная граница: мок исполняет батчи последовательно, поэтому это
+      // доказательство batch-independence (инвариантности к расписанию), а не
+      // конкурентных краж; кражи и 1-vs-10 живых воркеров — за владельцем.
+      {
+        std::atomic<bool> visited[10]{};
+        for (auto& v : visited)
+          v.store(false, std::memory_order_relaxed);
+        fn::par::ForIndex(10, 1, [&](size_t b) noexcept {
+          visited[b].store(true, std::memory_order_relaxed);
+        });
+        for (size_t b = 0; b < 10; ++b)
+          CHECK(visited[b].load(std::memory_order_relaxed));
+      }
     }
     // map() terminals agree with the scalar mapping.
     auto mapped = dota::ParQuery<int>(view)
@@ -12156,7 +12179,7 @@ bool RunSuite41(const HostBindings &host,
   {
     fn::StopSource c0, c1, c2, c3;
     // atomic: флаги ставятся воркерами пула, читаются после барьера волны.
-    std::atomic<bool> ran[4] = {false, false, false, false};
+    std::atomic<bool> ran[5] = {false, false, false, false, false};
     auto v0 = fn::exec::speculate_variant(
         [&](fn::StopToken) noexcept {
           ran[0].store(true, std::memory_order_relaxed);
@@ -12181,21 +12204,60 @@ bool RunSuite41(const HostBindings &host,
           return 0.1f;
         },
         &c3);
+    // Без источника: отменить некому (cancel == nullptr пропускается),
+    // но волна 2 и так не стартует — флаг обязан остаться false.
+    auto v4 = fn::exec::speculate_variant([&](fn::StopToken) noexcept {
+      ran[4].store(true, std::memory_order_relaxed);
+      return 0.99f;
+    });
     const fn::exec::SpecOutcome w1 =
         fn::exec::speculate(fn::exec::first_above(0.8f), size_t{2}, v0, v1, v2,
-                            v3);
+                            v3, v4);
     CHECK(w1.decided && w1.index == 1);
     CHECK(w1.score == 0.9f);
     CHECK(ran[0].load(std::memory_order_relaxed) &&
           ran[1].load(std::memory_order_relaxed) &&
           !ran[2].load(std::memory_order_relaxed) &&
-          !ran[3].load(std::memory_order_relaxed)); // wave 2 never started
+          !ran[3].load(std::memory_order_relaxed) &&
+          !ran[4].load(std::memory_order_relaxed)); // wave 2 never started
     CHECK(c2.stop_requested() && c3.stop_requested());
     CHECK(!c1.stop_requested()); // winner keeps its token
 
     const fn::exec::SpecOutcome all =
-        fn::exec::speculate(fn::exec::first_above(0.8f), v0, v1, v2, v3);
+        fn::exec::speculate(fn::exec::first_above(0.8f), v0, v1, v2, v3, v4);
     CHECK(all.decided && all.index == 1 && all.score == 0.9f);
+
+    // CancelLosers с cancel == nullptr для БЕГУЩЕГО проигравшего: вариант без
+    // источника стартует в той же волне и проигрывает — отмена пропускается
+    // без падения, флаг победителя не тронут.
+    {
+      fn::StopSource e0, e1;
+      std::atomic<bool> ran_n[3] = {false, false, false};
+      auto n0 = fn::exec::speculate_variant(
+          [&](fn::StopToken) noexcept {
+            ran_n[0].store(true, std::memory_order_relaxed);
+            return 0.9f;
+          },
+          &e0);
+      auto n1 = fn::exec::speculate_variant([&](fn::StopToken) noexcept {
+        ran_n[1].store(true, std::memory_order_relaxed);
+        return 0.1f;
+      });
+      auto n2 = fn::exec::speculate_variant(
+          [&](fn::StopToken) noexcept {
+            ran_n[2].store(true, std::memory_order_relaxed);
+            return 0.2f;
+          },
+          &e1);
+      const fn::exec::SpecOutcome nres =
+          fn::exec::speculate(fn::exec::first_above(0.8f), n0, n1, n2);
+      CHECK(nres.decided && nres.index == 0 && nres.score == 0.9f);
+      CHECK(ran_n[0].load(std::memory_order_relaxed) &&
+            ran_n[1].load(std::memory_order_relaxed) &&
+            ran_n[2].load(std::memory_order_relaxed));
+      CHECK(!e0.stop_requested()); // winner keeps its token
+      CHECK(e1.stop_requested());  // loser with source cancelled
+    }
 
     fn::StopSource d0, d1;
     auto u0 = fn::exec::speculate_variant(
@@ -12228,7 +12290,8 @@ bool RunSuite41(const HostBindings &host,
       CHECK(sres.Value().decided && sres.Value().index == 1);
       CHECK(sres.Value().score == 0.95f);
     }
-    // snapshot-bound варианты-сендеры: оценка читает только снапшот.
+    // snapshot-bound оценка: только блокирующая (вид держит вызывающий;
+    // sender-форма запрещена и удалена — нет хост-пина, см. speculate.hpp).
     {
       dota::SnapshotView snap0;
       snap0.tick = api->GameRules_GetTick();
@@ -12242,11 +12305,11 @@ bool RunSuite41(const HostBindings &host,
           &t0);
       auto g1 = fn::exec::speculate_variant(
           [](fn::StopToken) noexcept { return 0.1f; }, &t1);
-      auto gsnd = fn::exec::speculate_sender(fn::exec::first_above(0.8f),
-                                             snap0, size_t{0}, g0, g1);
-      auto gres = SyncOffMain(std::move(gsnd));
-      CHECK(gres.IsOk());
-      CHECK(gres.Value().decided && gres.Value().index == 0);
+      const fn::exec::SpecOutcome gout = fn::exec::speculate_snapshot(
+          fn::exec::first_above(0.8f), snap0, size_t{0}, g0, g1);
+      CHECK(gout.decided && gout.index == 0 && gout.score == 0.9f);
+      // snapshot-bound speculate_sender удалён (= delete): отложенное чтение
+      // вида с воркера читало бы ротированные буферы хоста.
       snap0.Release();
     }
   }
@@ -12344,6 +12407,74 @@ bool RunSuite41(const HostBindings &host,
     }
 
     dota::PhaseBeacon::SetCurrent(dota::TickPhase::Unknown);
+  }
+
+  // 8. Hero-scoring benchmark: par-scoring over all snapshot heroes,
+  // 4 batches via the pool verb (mock runs them sequentially).
+  // Bit-for-bit equal to sequential. Регресс-сторож, а не доказательство
+  // укладки в бюджет тика на 4 живых воркерах — живой замер за владельцем.
+  {
+    constexpr size_t kN = 200;
+    std::array<Handle, kN> h{};
+    std::array<Vec3, kN> pos{};
+    std::array<float, kN> hp{};
+    std::array<float, kN> mana{};
+    std::array<uint8_t, kN> team{};
+    std::array<uint32_t, kN> flags{};
+    for (size_t i = 0; i < kN; ++i) {
+      h[i] = Handle{static_cast<uint64_t>(i + 1)};
+      pos[i] = Vec3{static_cast<float>((i % 20) * 100 - 950),
+                    static_cast<float>((i / 20) * 100 - 450), 128.0f};
+      hp[i] = 500.0f + static_cast<float>(i);
+      mana[i] = 200.0f;
+      team[i] = static_cast<uint8_t>(i % 2);
+      flags[i] = SoAEntityView::kFlagAlive | SoAEntityView::kFlagHero;
+    }
+    SoAEntityView cols{};
+    cols.handles = h.data();
+    cols.positions = pos.data();
+    cols.healths = hp.data();
+    cols.max_healths = nullptr;
+    cols.manas = mana.data();
+    cols.teams = team.data();
+    cols.flags = flags.data();
+    cols.count = kN;
+    dota::SnapshotView hero_snap;
+    hero_snap.tick = api->GameRules_GetTick();
+    hero_snap.cols = cols;
+    hero_snap.has_tick = true;
+    // Гейт честности: 4 батча обязаны идти через верб пула, иначе бенч
+    // молча последовательный и равенство ни о чём не говорит.
+    CHECK(api->Jobs_ParallelFor != nullptr);
+    CHECK(fn::par::detail::ComputeBatches(kN, 50) == 4);
+    const Vec3 base{0.0f, 0.0f, 128.0f};
+    auto threat = [base](const dota::SnapRow &r) noexcept {
+      const float dx = r.Pos().x - base.x, dy = r.Pos().y - base.y;
+      return r.Hp() * 0.5f + r.Mana() * 0.3f - (dx * dx + dy * dy) * 0.0001f;
+    };
+    auto add = [](float a, float b) noexcept { return a + b; };
+    fn::Vec<dota::SnapRow> rows;
+    dota::FillSnapRows(hero_snap, rows);
+    const float seq =
+        dota::ParFromSpan(rows.AsSpan()).reduce(0.0f, threat, add);
+    const auto t0 = std::chrono::steady_clock::now();
+    fn::Vec<dota::SnapRow> rows_par;
+    dota::FillSnapRowsPar(hero_snap, rows_par);
+    const float scored_4 = dota::ParFromSpan(rows_par.AsSpan())
+                               .batch(50) // 200/50 = 4 batches via pool verb
+                               .reduce(0.0f, threat, add);
+    const long long us =
+        std::chrono::duration_cast<std::chrono::microseconds>(
+            std::chrono::steady_clock::now() - t0)
+            .count();
+    std::printf("[Suite 41] hero scoring (4 batches, mock pool): %lld us "
+                "(rows=%zu score=%.1f)\n",
+                us, static_cast<size_t>(rows_par.Size()),
+                static_cast<double>(scored_4));
+    CHECK(scored_4 == seq); // ordered reduce: 4 batches == sequential
+    CHECK(us < 100000);     // регресс-гейт (100 мс), не бюджет тика 16/33 мс
+    hero_snap.Release();
+    CHECK(!hero_snap.IsValid());
   }
 
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
