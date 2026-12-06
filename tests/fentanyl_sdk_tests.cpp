@@ -10855,6 +10855,13 @@ bool RunSuite39(const HostBindings &host,
 
   // 3. ParQuery determinism: any batching == sequential, bit-for-bit.
   {
+    // Гейт честности: без верба пула всё молча идёт последовательно —
+    // такой прогон обязан падать, а не притворяться проверкой детерминизма.
+    CHECK(api->Jobs_ParallelFor != nullptr);
+    // "1 воркер" — осознанно последовательный эталон (путь без пула),
+    // "10 воркеров" — реально 10 батчей через верб пула.
+    CHECK(fn::par::detail::ComputeBatches(256, 1u << 30) == 1);
+    CHECK(fn::par::detail::ComputeBatches(256, 26) == 10);
     std::array<int, 256> data{};
     for (size_t i = 0; i < data.size(); ++i)
       data[i] = static_cast<int>(i);
@@ -11113,7 +11120,7 @@ bool RunSuite39(const HostBindings &host,
   {
     fn::StopSource c0, c1, c2, c3;
     // atomic: флаги ставятся воркерами пула, читаются после барьера волны.
-    std::atomic<bool> ran[4] = {false, false, false, false};
+    std::atomic<bool> ran[5] = {false, false, false, false, false};
     auto v0 = fn::exec::speculate_variant(
         [&](fn::StopToken) noexcept {
           ran[0].store(true, std::memory_order_relaxed);
@@ -11138,20 +11145,27 @@ bool RunSuite39(const HostBindings &host,
           return 0.1f;
         },
         &c3);
+    // Без источника: отменить некому (cancel == nullptr пропускается),
+    // но волна 2 и так не стартует — флаг обязан остаться false.
+    auto v4 = fn::exec::speculate_variant([&](fn::StopToken) noexcept {
+      ran[4].store(true, std::memory_order_relaxed);
+      return 0.99f;
+    });
     const fn::exec::SpecOutcome w1 =
         fn::exec::speculate(fn::exec::first_above(0.8f), size_t{2}, v0, v1, v2,
-                            v3);
+                            v3, v4);
     CHECK(w1.decided && w1.index == 1);
     CHECK(w1.score == 0.9f);
     CHECK(ran[0].load(std::memory_order_relaxed) &&
           ran[1].load(std::memory_order_relaxed) &&
           !ran[2].load(std::memory_order_relaxed) &&
-          !ran[3].load(std::memory_order_relaxed)); // wave 2 never started
+          !ran[3].load(std::memory_order_relaxed) &&
+          !ran[4].load(std::memory_order_relaxed)); // wave 2 never started
     CHECK(c2.stop_requested() && c3.stop_requested());
     CHECK(!c1.stop_requested()); // winner keeps its token
 
     const fn::exec::SpecOutcome all =
-        fn::exec::speculate(fn::exec::first_above(0.8f), v0, v1, v2, v3);
+        fn::exec::speculate(fn::exec::first_above(0.8f), v0, v1, v2, v3, v4);
     CHECK(all.decided && all.index == 1 && all.score == 0.9f);
 
     fn::StopSource d0, d1;
@@ -11185,7 +11199,9 @@ bool RunSuite39(const HostBindings &host,
       CHECK(sres.Value().decided && sres.Value().index == 1);
       CHECK(sres.Value().score == 0.95f);
     }
-    // snapshot-bound варианты-сендеры: оценка читает только снапшот.
+    // snapshot-bound оценка — только блокирующая: вид держит вызывающий.
+    // sender-форма со снапшотом запрещена (пул исполнил бы позже на
+    // ротированных буферах хоста).
     {
       dota::SnapshotView snap0;
       snap0.tick = api->GameRules_GetTick();
@@ -11199,11 +11215,9 @@ bool RunSuite39(const HostBindings &host,
           &t0);
       auto g1 = fn::exec::speculate_variant(
           [](fn::StopToken) noexcept { return 0.1f; }, &t1);
-      auto gsnd = fn::exec::speculate_sender(fn::exec::first_above(0.8f),
-                                             snap0, size_t{0}, g0, g1);
-      auto gres = SyncOffMain(std::move(gsnd));
-      CHECK(gres.IsOk());
-      CHECK(gres.Value().decided && gres.Value().index == 0);
+      const fn::exec::SpecOutcome gout = fn::exec::speculate_snapshot(
+          fn::exec::first_above(0.8f), snap0, size_t{0}, g0, g1);
+      CHECK(gout.decided && gout.index == 0 && gout.score == 0.9f);
       snap0.Release();
     }
   }
@@ -11335,6 +11349,10 @@ bool RunSuite39(const HostBindings &host,
     hero_snap.tick = api->GameRules_GetTick();
     hero_snap.cols = cols;
     hero_snap.has_tick = true;
+    // Гейт честности: 4 батча обязаны идти через верб пула, иначе бенч
+    // молча последовательный и равенство ни о чём не говорит.
+    CHECK(api->Jobs_ParallelFor != nullptr);
+    CHECK(fn::par::detail::ComputeBatches(kN, 50) == 4);
     const Vec3 base{0.0f, 0.0f, 128.0f};
     auto threat = [base](const dota::SnapRow &r) noexcept {
       const float dx = r.Pos().x - base.x, dy = r.Pos().y - base.y;
