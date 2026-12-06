@@ -1045,10 +1045,10 @@ bool RunSuite2(const HostBindings &host,
   CHECK(!me.IsWaitingToSpawn());
   CHECK(!me.Shields().BlocksSingleTarget());
   CHECK(me.Sheet().level == 6);
-  CHECK_NEAR(World::GroundZ(me.Pos()), 128.0f, 1.0f);
+  CHECK_NEAR(World::GroundZ(me.Pos().ValueOr(Vector{})), 128.0f, 1.0f);
   CHECK(!GameRules::IsPaused());
   CHECK_NEAR(GameRules::FrameTime().seconds, 0.033f, 1e-3f);
-  CHECK(World::TreesInRadius(me.Pos(), 20000_u).Size() >= 1u);
+  CHECK(World::TreesInRadius(me.Pos().ValueOr(Vector{}), 20000_u).Size() >= 1u);
   CHECK(!Input::IsCaptured());
   CHECK(!World::IsPointVisible({0.0f, 0.0f, 128.0f}, Enum::TeamNum::Neutral));
 
@@ -1134,7 +1134,7 @@ bool RunSuite2(const HostBindings &host,
     vscript::DebugDrawBoxDirection(
         Vec3{}, Vec3{-1.0f, -1.0f, -1.0f}, Vec3{1.0f, 1.0f, 1.0f},
         Vec3{0.0f, 1.0f, 0.0f}, Vec3{0.0f, 1.0f, 0.0f}, 1.0f, 0.05_s);
-    vscript::DebugDrawText(me.Pos(), "global smoke", true, 0.05_s);
+    vscript::DebugDrawText(me.Pos().ValueOr(Vector{}), "global smoke", true, 0.05_s);
     CHECK(api->Render_Line3D != nullptr);
     CHECK(api->Render_Text != nullptr);
   }
@@ -1189,7 +1189,7 @@ bool RunSuite2(const HostBindings &host,
   auto fight = play::Fight(me, enemy_hero);
   CHECK(fight.in_range && fight.hits_to_kill >= 1);
   CHECK(fight.time_to_kill.seconds > 0.0f);
-  CHECK(play::LaneOf(me.Pos()) == play::LaneId::Mid);
+  CHECK(play::LaneOf(me.Pos().ValueOr(Vector{})) == play::LaneId::Mid);
   CHECK(play::LaneOf(Vector{-4000.0f, 4000.0f, 128.0f}) == play::LaneId::Top);
   CHECK(play::InConeOf(me, enemy_hero, 30_deg, 2000_u));
   CHECK(play::RankOf(laguna) == play::DispelRank::None);
@@ -1231,7 +1231,7 @@ bool RunSuite2(const HostBindings &host,
   }
   CHECK(laguna.DamageTypeOf() == Enum::DamageType::Magical);
   CHECK(laguna.AoeRadius() >= 0.0f);
-  CHECK(!laguna.WillKill(*lina, enemy_hero) || enemy_hero.Health() <= 500);
+  CHECK(!laguna.WillKill(*lina, enemy_hero) || enemy_hero.Health().ValueOr(0) <= 500);
   laguna.CastOn(enemy_hero);
 
   // P4 ability/item getters: exact schema-field facade round-trips.
@@ -1719,7 +1719,7 @@ bool RunSuite2(const HostBindings &host,
     const auto bounds = vscript::GetBounds(me);
     CHECK(bounds.mins == Vec3(-4.0f, -5.0f, -6.0f));
     CHECK(bounds.maxs == Vec3(4.0f, 5.0f, 6.0f));
-    CHECK(vscript::GetCenter(me) == me.Pos());
+    CHECK(vscript::GetCenter(me) == me.Pos().ValueOr(Vector{}));
     CHECK_NEAR(vscript::GetForwardVector(me).x, 0.0f, 1e-6f);
     CHECK_NEAR(vscript::GetForwardVector(me).y, 1.0f, 1e-6f);
     CHECK_NEAR(vscript::GetRightVector(me).x, -1.0f, 1e-6f);
@@ -1734,7 +1734,7 @@ bool RunSuite2(const HostBindings &host,
         vscript::TransformPointEntityToWorld(me, Vec3{1.0f, 0.0f, 0.0f});
     CHECK_NEAR(world_point.x, 0.0f, 1e-5f);
     CHECK_NEAR(world_point.y, 2.0f, 1e-5f);
-    CHECK_NEAR(world_point.z, me.Pos().z, 1e-5f);
+    CHECK_NEAR(world_point.z, me.Pos().ValueOr(Vector{}).z, 1e-5f);
     const Vec3 local_point =
         vscript::TransformPointWorldToEntity(me, world_point);
     CHECK_NEAR(local_point.x, 1.0f, 1e-5f);
@@ -1777,7 +1777,7 @@ bool RunSuite2(const HostBindings &host,
   CHECK(Projectiles::IncomingToStream(enemy_creep).size() == 1u);
   const float pred_hp = HealthPrediction::PredictHP(
       enemy_creep, me.AttackLandingTime(enemy_creep));
-  CHECK(pred_hp < static_cast<float>(enemy_creep.Health()));
+  CHECK(pred_hp < static_cast<float>(enemy_creep.Health().ValueOr(0)));
   CHECK(HealthPrediction::CanLastHitAfterTowerHit(me, enemy_creep));
 
   CHECK(Aggro::IsTargetedByTower(me));
@@ -4106,7 +4106,7 @@ bool RunSuite8(const HostBindings &host,
   CHECK(me.HasShard());
   CHECK(me_hero.TalentIsLearned(0) && !me_hero.TalentIsLearned(1));
   CHECK(me.IsInRangeOfShop(Enum::ShopType::Home, true));
-  CHECK(me.AttachmentPos(Enum::AttachmentId::HitLoc).z > me.Pos().z);
+  CHECK(me.AttachmentPos(Enum::AttachmentId::HitLoc).z > me.Pos().ValueOr(Vector{}).z);
 
   PlayerEconomyAbi pe{};
   pe.player_id = 0;
@@ -4148,7 +4148,7 @@ bool RunSuite8(const HostBindings &host,
     Render::CenteredNotification("Phase 3 Active", 1.5_s);
     MiniMap::Ping({0.0f, 0.0f, 128.0f}, Enum::PingType::Danger);
     MiniMap::DrawCircle({100.0f, 100.0f, 128.0f}, Color::Red(), 8.0f);
-    MiniMap::DrawHeroIcon(HeroId::Meepo, me.Pos(), Color::White(),
+    MiniMap::DrawHeroIcon(HeroId::Meepo, me.Pos().ValueOr(Vector{}), Color::White(),
                           24.0f);
     (void)MiniMap::IsCursorOnMinimap();
   }
@@ -4295,7 +4295,7 @@ bool RunSuite9(const HostBindings &host,
                                 "C_DOTA_BaseNPC_Creep_Lane", false)});
   const std::array<CNPC, 2> creeps{c1, c2};
   const std::array<CNPC, 1> bonus_h{e1};
-  auto line = aim::BestLineAim(me.Pos(), creeps, 1000_u, 150_u, 0.0_s,
+  auto line = aim::BestLineAim(me.Pos().ValueOr(Vector{}), creeps, 1000_u, 150_u, 0.0_s,
                                {}, bonus_h);
   CHECK(line.valid && line.primary_hits == 2 && line.bonus_hits == 1);
 
@@ -4385,7 +4385,7 @@ bool RunSuite9(const HostBindings &host,
   host.MockUpdateUnit(e1_raw, &e1_info);
   {
     auto push_task =
-        saves::TurnThenSelfPush(me, CItem(Handle{fs_raw}), e1.Pos());
+        saves::TurnThenSelfPush(me, CItem(Handle{fs_raw}), e1.Pos().ValueOr(Vector{}));
     int guard_steps = 0;
     while (push_task.IsRunning() && guard_steps++ < 32) {
       t += 0.03f;
@@ -5761,10 +5761,10 @@ bool RunSuite16(const HostBindings &host,
   CHECK(n_r >= 1);
   CHero hbuf[32]{};
   const size_t n_h = Heroes::InRadiusInto(
-      lina.Pos(), 2000.0f, Team::Radiant, Enum::TeamType::Both,
+      lina.Pos().ValueOr(Vector{}), 2000.0f, Team::Radiant, Enum::TeamType::Both,
       std::span<CHero>(hbuf, 32), true, true);
   const auto hstream = Heroes::InRadiusStream(
-      lina.Pos(), 2000.0f, Team::Radiant, Enum::TeamType::Both, true, true);
+      lina.Pos().ValueOr(Vector{}), 2000.0f, Team::Radiant, Enum::TeamType::Both, true, true);
   CHECK(hstream.Size() == n_h);
 
   // 2. fn::par workers: disjoint caller buffers, no shared static.
@@ -5847,9 +5847,9 @@ bool RunSuite16(const HostBindings &host,
   const size_t n_cb = Camps::AllInto(std::span<CCampBox>(cbuf, 8));
   CHECK(Camps::AllStream().Size() >= n_cb);
   CCampBox crbuf[8]{};
-  const size_t n_cr = Camps::InRadiusInto(lina.Pos(), Distance{4000.0f},
+  const size_t n_cr = Camps::InRadiusInto(lina.Pos().ValueOr(Vector{}), Distance{4000.0f},
                                           std::span<CCampBox>(crbuf, 8));
-  CHECK(Camps::InRadiusStream(lina.Pos(), Distance{4000.0f}).Size() == n_cr);
+  CHECK(Camps::InRadiusStream(lina.Pos().ValueOr(Vector{}), Distance{4000.0f}).Size() == n_cr);
   LaneWaveInfoAbi wvbuf[8]{};
   const size_t n_w = lane::WavesInto(std::span<LaneWaveInfoAbi>(wvbuf, 8));
   CHECK(lane::WavesStream().Size() >= n_w);
@@ -5919,7 +5919,7 @@ bool RunSuite16(const HostBindings &host,
     auto creeps = World::Creeps();
     CNPC nuke_targets[64]{};
     const auto sol = Spatial::BestCircleAoEInto(
-        lina.Pos(), Distance{600.0f}, Distance{300.0f}, creeps,
+        lina.Pos().ValueOr(Vector{}), Distance{600.0f}, Distance{300.0f}, creeps,
         std::span<CNPC>(nuke_targets, 64));
     CHECK(sol.targets.data() >= nuke_targets &&
           sol.targets.data() <= nuke_targets + 64);
@@ -9628,7 +9628,7 @@ bool RunSuite32(const HostBindings &host,
     // IsUnderEnemyTower adds its default 150-unit safety buffer, so the
     // fallback branch (900 + 150 = 1050) and the live branch (700 + 150 =
     // 850) must both use the canonical radius.
-    const Vector fallback_pos = CNPC(Handle{fallback_tower}).Pos();
+    const Vector fallback_pos = CNPC(Handle{fallback_tower}).Pos().ValueOr(Vector{});
     CHECK(World::IsUnderEnemyTower(fallback_pos + Vector{1000.0f, 0.0f, 0.0f},
                                    me));
     CHECK(!World::IsUnderEnemyTower(fallback_pos + Vector{1100.0f, 0.0f, 0.0f},
@@ -9638,7 +9638,7 @@ bool RunSuite32(const HostBindings &host,
     CHECK(!World::IsUnderEnemyTower(fallback_pos + Vector{0.0f, 950.0f, 0.0f},
                                     me, Distance{0.0f}));
 
-    const Vector live_pos = CNPC(Handle{live_tower}).Pos();
+    const Vector live_pos = CNPC(Handle{live_tower}).Pos().ValueOr(Vector{});
     CHECK(World::IsUnderEnemyTower(live_pos + Vector{800.0f, 0.0f, 0.0f}, me));
     CHECK(!World::IsUnderEnemyTower(live_pos + Vector{900.0f, 0.0f, 0.0f}, me));
 
@@ -10828,7 +10828,7 @@ bool RunSuite38(const HostBindings &host,
 
   CHero me(Handle{s.hero});
   CHECK(static_cast<bool>(me));
-  const Vector from = me.Pos();
+  const Vector from = me.Pos().ValueOr(Vector{});
   const Vector dest{from.x + 300.0f, from.y, from.z};
   me.MoveTo(dest, Enum::OrderPriority::Move);
 
@@ -11756,7 +11756,7 @@ bool RunSuite40Sam63(const HostBindings &host,
     Sam63MapAware etalon;
     etalon.OnUpdate();
     // Оракулы — те же SDK-данные, что читает эталон.
-    const Vector here = me.Pos();
+    const Vector here = me.Pos().ValueOr(Vector{});
     const Vector home = World::AlliedFountainPos(me);
     const bool tp_danger =
         (here.Dist2D(seen[0].end_pos) + home.Dist2D(seen[0].end_pos)) <
@@ -11970,7 +11970,7 @@ bool RunSuite40Sam65(const HostBindings &host,
     UnitStream<CNPC, 64> foes;
     CHECK(foes.Push(me));
     CHECK(foes.Push(enemy));
-    auto found = foes.EnemiesOf(me).Alive().ClosestTo(me.Pos());
+    auto found = foes.EnemiesOf(me).Alive().ClosestTo(me.Pos().ValueOr(Vector{}));
     CHECK(found.HasValue() && found->Id() == enemy.Id());
 
     UnitStream<CNPC, 64> near;

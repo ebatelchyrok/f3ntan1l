@@ -113,6 +113,16 @@ inline std::string_view ClassName(Handle h) noexcept {
              : std::string_view{};
 }
 
+// Рантайм-имя объекта 1:1 (тот же верб, что у
+// CEntity/CAbility/CModifier::NameHash): Hash32 кодоген-ID (AbilityId/BuffId/
+// HeroId/UnitClassId). Строк нет — сравнение только с константами кодогена.
+inline Hash32 NameHash(Handle h) noexcept {
+  return (h.IsValid() && detail::g_Api &&
+          detail::g_Api->Data_GetRuntimeNameHash)
+             ? detail::g_Api->Data_GetRuntimeNameHash(h)
+             : Hash32{0};
+}
+
 // ---- вербы 1:1: прямой order emission, без посредников ----
 
 inline void EmitOrder(const OrderEvent &ev, int32_t priority,

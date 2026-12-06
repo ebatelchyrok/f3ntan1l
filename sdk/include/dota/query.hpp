@@ -412,7 +412,7 @@ public:
       count_ = 0;
       return *this;
     }
-    return InRadius(center_ent.Pos(), radius.units);
+    return InRadius(center_ent.Pos().ValueOr(Vector{}), radius.units);
   }
 
   nx::Option<T> ClosestTo(Vector pt) const noexcept {
@@ -424,7 +424,7 @@ public:
   nx::Option<T> ClosestTo(CEntity ref) const noexcept {
     if (!ref)
       return {};
-    return ClosestTo(ref.Pos());
+    return ClosestTo(ref.Pos().ValueOr(Vector{}));
   }
 
   nx::Option<T> First() const noexcept {

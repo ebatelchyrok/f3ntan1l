@@ -26,8 +26,8 @@ public:
     size_t n = snap.cols.count;
     if (n > 256)
       n = 256;
-    const float my_hp = static_cast<float>(me.Health());
-    const Vector here = me.Pos();
+    const float my_hp = static_cast<float>(me.Health().ValueOr(0));
+    const Vector here = me.Pos().ValueOr(Vector{});
 
     // Параллельный скоринг строк снапшота: только чтение колонок,
     // disjoint-слоты выхода. Детерминирован: порядок строк восходящий.

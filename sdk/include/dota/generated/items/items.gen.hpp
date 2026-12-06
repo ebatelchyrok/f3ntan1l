@@ -19,7 +19,7 @@ public:
         if (!CanCast()) return false;
         CNPC owner = Owner();
         if (!owner) return false;
-        WorldPos cur = owner.Pos();
+        WorldPos cur = owner.Pos().ValueOr(Vector{});
         float max_r = MaxBlinkRange().units;
         if (max_r <= 0.0f) max_r = 1200.0f;
         float clamp_r = ClampRange().units;

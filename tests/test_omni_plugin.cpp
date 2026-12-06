@@ -45,7 +45,7 @@ inline fn::Result<TargetAdvice, const char*> EvaluatePhase2Target(
     if (tgt.IsInRange(me, me.AttackRange())) {
         co_return TargetAdvice{tgt};
     }
-    co_return TargetAdvice{WorldPos{tgt.Pos()}};
+    co_return TargetAdvice{WorldPos{tgt.Pos().ValueOr(Vector{})}};
 }
 
 } // namespace
@@ -111,12 +111,12 @@ public:
 
         fn::Defer tick_guard([this, me]() noexcept {
             ++reload_stats_->total_ticks;
-            last_hero_pos_ = me.Pos();
+            last_hero_pos_ = me.Pos().ValueOr(Vector{});
         });
 
         dota::ScratchScope tick_scratch;
         const size_t nearby_count = dota::simd::CountInRadius2D(
-            World::SoA(), me.Pos(), TestPluginTuning::kScanRadius);
+            World::SoA(), me.Pos().ValueOr(Vector{}), TestPluginTuning::kScanRadius);
         reload_stats_->last_nearby = nearby_count;
         auto* scratch_probe = tick_scratch.Alloc<uint32_t>(4);
         if (scratch_probe) {
@@ -188,7 +188,7 @@ public:
         }
 
         WorldPos cursor_pos = Input::CursorWorldPos();
-        last_los_           = Trace::HasLineOfSight(me.Pos(), cursor_pos, false);
+        last_los_           = Trace::HasLineOfSight(me.Pos().ValueOr(Vector{}), cursor_pos, false);
         last_tower_aggro_   = Aggro::IsTargetedByTower(me);
 
         // Pick enemy target (dota::combat preferred, fallback creep)
@@ -221,7 +221,7 @@ public:
 
         // Deterministic Order 2: BlinkTowards
         if (auto blink = me.Item<items::BlinkDagger>(); blink && blink->CanCast()) {
-            WorldPos blink_dest = target_opt ? WorldPos(target_opt->Pos()) : cursor_pos;
+            WorldPos blink_dest = target_opt ? WorldPos(target_opt->Pos().ValueOr(Vector{})) : cursor_pos;
             blink->BlinkTowards(blink_dest);
         }
 
@@ -235,8 +235,8 @@ public:
                 Distance aoe = lsa.LightStrikeArrayAoe();
                 Damage   dmg = lsa.LightStrikeArrayDamage();
                 Duration stn = lsa.LightStrikeArrayStunDuration();
-                if (aoe.IsPositive() && dmg.IsPositive() && stn.IsPositive() && lsa.CanCastAt(target_opt->Pos())) {
-                    lsa.CastAt(target_opt->Pos());
+                if (aoe.IsPositive() && dmg.IsPositive() && stn.IsPositive() && lsa.CanCastAt(target_opt->Pos().ValueOr(Vector{}))) {
+                    lsa.CastAt(target_opt->Pos().ValueOr(Vector{}));
                 }
             }
 
@@ -264,7 +264,7 @@ public:
         CHero me = World::LocalHero();
         if (!me || !me.IsAlive()) return;
 
-        Draw::Circle3D(me.Pos(), TestPluginTuning::kRingRadius, Color::Cyan(), 2.0f);
+        Draw::Circle3D(me.Pos().ValueOr(Vector{}), TestPluginTuning::kRingRadius, Color::Cyan(), 2.0f);
         Render::ProgressRing(
             TestPluginTuning::kRingHudPos,
             TestPluginTuning::kRingHudRadius,

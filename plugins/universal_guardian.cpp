@@ -22,7 +22,7 @@ public:
         if (alert.victim == me) {
             const auto guard_escapes = me.QueryCapabilitiesVec<traits::IDisplacement>(true);
             for (const traits::IDisplacement& esc : guard_escapes) {
-                Vector safe_pos = Spatial::FindSafestPointInDisc(me.Pos(), esc.MaxReach());
+                Vector safe_pos = Spatial::FindSafestPointInDisc(me.Pos().ValueOr(Vector{}), esc.MaxReach());
                 esc.ability.Cast(safe_pos);
                 return;
             }

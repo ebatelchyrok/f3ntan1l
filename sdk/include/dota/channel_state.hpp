@@ -65,7 +65,8 @@ inline ChannelVerdict GateChannel(CHero me, CAbility ch,
     return ChannelVerdict::Cancel;
   }
   if (me.HealthPct() < 0.25f &&
-      World::EnemyHeroesNearCount(me.Pos(), me, Distance{800.0f}) >
+      World::EnemyHeroesNearCount(me.Pos().ValueOr(Vector{}), me,
+                                          Distance{800.0f}) >
           0) {
     return ChannelVerdict::Cancel;
   }

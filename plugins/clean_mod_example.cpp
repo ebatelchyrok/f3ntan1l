@@ -79,7 +79,7 @@ public:
       return;
 
     if (flags_.Has(DefenseFlags::TrackPos))
-      pos_history_.Push(me.Pos());
+      pos_history_.Push(me.Pos().ValueOr(Vector{}));
 
     // 1. Periodic diagnostic on scratch memory, no heap allocations.
     if (log_throttle_.TryAcquire(cfg_.log_interval)) {
@@ -121,8 +121,8 @@ public:
 
     CHero target = *pick;
     last_seen_hp_.InsertOrAssign(static_cast<uint32_t>(target.Index()),
-                                 static_cast<float>(target.Health()));
-    if (target.Health() > cfg_.hp_cut.value)
+                                 static_cast<float>(target.Health().ValueOr(0)));
+    if (target.Health().ValueOr(0) > cfg_.hp_cut.value)
       return;
     if (auto hex = me.Item<items::Sheepstick>()) {
       if (hex->CanCastOn(target))

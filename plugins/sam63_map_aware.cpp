@@ -33,7 +33,7 @@ public:
         continue;
       if (tp.hero.Team() == me.Team())
         continue;
-      const Vector here = me.Pos();
+      const Vector here = me.Pos().ValueOr(Vector{});
       const Vector home = World::AlliedFountainPos(me);
       const float d = here.Dist2D(tp.end_pos) + home.Dist2D(tp.end_pos);
       if (d < here.Dist2D(home) + 1200.0f)
@@ -42,7 +42,7 @@ public:
     tp_cursor_ = n;
 
     const Vector home = World::AlliedFountainPos(me);
-    const Vector here = me.Pos();
+    const Vector here = me.Pos().ValueOr(Vector{});
     const map_aware::DangerField field = map_aware::PathDanger(here, home);
     if (field.score < 3.0f && !tp_danger)
       return;

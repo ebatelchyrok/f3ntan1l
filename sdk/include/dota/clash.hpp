@@ -44,7 +44,7 @@ inline ClashVerdict EvalClash(CEntity center, std::span<const CAbility> allies,
     if (!ab) {
       continue;
     }
-    sim.InjectAction(ab.Id(), center.Id(), center.Pos());
+    sim.InjectAction(ab.Id(), center.Id(), center.Pos().ValueOr(Vector{}));
     ++injected;
   }
   sim.Step(Duration{3.0f}, adv_lvl);

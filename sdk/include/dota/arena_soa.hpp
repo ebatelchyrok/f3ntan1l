@@ -114,7 +114,8 @@ inline constexpr auto RealHeroes = std::views::filter([](const auto& h) {
 inline auto Within(WorldPos center, float radius) {
     const float r2 = radius * radius;
     return std::views::filter([center, r2](const auto& u) {
-        WorldPos p = u.Pos();
+        const Vector uv = u.Pos().ValueOr(Vector{});
+        const WorldPos p{uv.x, uv.y, uv.z};
         float dx = p.x - center.x, dy = p.y - center.y;
         return (dx * dx + dy * dy) <= r2;
     });

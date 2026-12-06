@@ -15,6 +15,28 @@ class Sam63ThreatParLow {
   float scores_[256]{};
   uint8_t tagged_[256]{};
 
+  // sqrt без libm: Ньютон со сведением аргумента к [1,4) сходится за
+  // фиксированные 6 итераций на любых игровых дистанциях — та же формула
+  // скоринга 1/(1+d/1200), что у core-эталона, без приближений.
+  static float LowSqrt(float r) noexcept {
+    if (r <= 0.0f)
+      return 0.0f;
+    float g = r;
+    float scale = 1.0f;
+    while (g >= 4.0f) {
+      g *= 0.25f;
+      scale *= 2.0f;
+    }
+    while (g < 1.0f) {
+      g *= 4.0f;
+      scale *= 0.5f;
+    }
+    float y = g * 0.5f;
+    for (int k = 0; k < 6; ++k)
+      y = 0.5f * (y + g / y);
+    return y * scale;
+  }
+
 public:
   void OnUpdate() {
     const Handle me = low::LocalHero();
@@ -38,20 +60,7 @@ public:
         const Vec3 p = snap.cols.positions[i];
         const float dx = p.x - here.x;
         const float dy = p.y - here.y;
-        const float d = dx * dx + dy * dy;
-        float dist = 0.0f;
-        // sqrt-free: сравниваем с порогом через квадраты ниже; здесь
-        // нормировка 1/(1+d/1200) — через приближение длин.
-        float approx = 0.0f;
-        {
-          float x = d;
-          float r = x > 0.0f ? x : 0.0f;
-          // Один шаг Ньютона от грубой оценки: достаточно для скоринга.
-          float g = r > 1.0f ? r * 0.5f : 1.0f;
-          g = 0.5f * (g + r / (g > 1e-6f ? g : 1.0f));
-          approx = g;
-          dist = approx;
-        }
+        const float dist = LowSqrt(dx * dx + dy * dy);
         s = (my_hp > 0.0f ? (1.0f - hp / (my_hp + 1.0f)) : 0.0f) *
             (1.0f / (1.0f + dist / 1200.0f));
       }

@@ -59,7 +59,7 @@ private:
     void ExecuteStep(heroes::Tinker me, CHero target) {
         if (auto blink = me.Item<items::BlinkDagger>(); blink && blink->CanCast()) {
             if (me.Dist2D(target) > me.Laser().CastRange()) {
-                blink->BlinkTowards(target.Pos());
+                blink->BlinkTowards(target.Pos().ValueOr(Vector{}));
                 return;
             }
         }

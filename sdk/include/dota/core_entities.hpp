@@ -764,16 +764,6 @@ inline bool IsInRangeOfShop(const CNPC &npc,
 inline bool HasState(const CNPC &npc, Enum::ModifierState st) noexcept {
   return npc.HasState(st);
 }
-inline CItem GetItemById(const CNPC &npc, ItemId id,
-                         bool only_active = true) noexcept {
-  return npc.GetItemById(static_cast<Hash32>(id), only_active);
-}
-inline CAbility GetAbilityById(const CNPC &npc, AbilityId id) noexcept {
-  return npc.GetAbilityById(static_cast<Hash32>(id));
-}
-inline CModifier GetModifierById(const CNPC &npc, BuffId id) noexcept {
-  return npc.GetModifierById(static_cast<Hash32>(id));
-}
 } // namespace NPC
 
 namespace Hero {
@@ -790,13 +780,9 @@ inline bool IsReady(const CAbility &ab) noexcept { return ab.IsReady(); }
 inline bool IsCastable(const CAbility &ab, float mana) noexcept {
   return ab.IsCastable(mana);
 }
-inline CNPC GetOwnerNPC(const CAbility &ab) noexcept {
-  return ab.GetOwnerNPC();
-}
 } // namespace Ability
 
 namespace Item {
-inline int32_t GetCost(const CItem &it) noexcept { return it.GetCost(); }
 inline int32_t Slot(const CItem &it) noexcept { return it.Slot(); }
 inline bool IsCombineLocked(const CItem &it) noexcept {
   return it.IsCombineLocked();

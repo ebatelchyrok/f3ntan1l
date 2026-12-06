@@ -67,7 +67,7 @@ inline fn::Option<CItem> BestSaveFor(CHero me, CNPC ally,
     if (!it || !it.IsReady() || !it.InActiveSlot()) {
       continue;
     }
-    if (it.ManaCost() > me.Mana()) {
+    if (it.ManaCost() > me.Mana().ValueOr(0.0f)) {
       continue;
     }
     const Enum::SaveKind kinds =
@@ -109,7 +109,7 @@ inline fn::Option<CItem> BestDispel(CHero me, bool need_strong) noexcept {
     if (!it || !it.IsReady() || !it.InActiveSlot()) {
       continue;
     }
-    if (it.ManaCost() > me.Mana()) {
+    if (it.ManaCost() > me.Mana().ValueOr(0.0f)) {
       continue;
     }
     float score = detail_save_select::RankSave(sv);

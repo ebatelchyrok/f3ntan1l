@@ -173,7 +173,7 @@ inline size_t CNPC::QueryCapabilitiesInto(std::span<TraitT> out, bool only_casta
     }
     if (count > 64) count = 64;
 
-    float mana = Mana();
+    float mana = Mana().ValueOr(0.0f);
     size_t out_n = 0;
     for (size_t i = 0; i < count && out_n < out.size(); ++i) {
         CAbility ab(ab_handles[i]);
