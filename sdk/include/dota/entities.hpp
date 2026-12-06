@@ -101,6 +101,16 @@ inline float MagicalDamageMultiplier(float resistance) noexcept {
   return mult < 0.05f ? 0.05f : mult;
 }
 
+// String-key special lookup (SAM-62: public CAbility API is SpecialKey-typed
+// only; the string form lives here for migration/debug code, never as a
+// method). Same verb, same fallback: unbound bridge or invalid handle = 0.
+inline float EvalSpecialByName(Handle h, std::string_view key,
+                               int32_t lvl = -1) noexcept {
+  return (h.IsValid() && g_Api && g_Api->Data_EvalAbilitySpecial)
+             ? g_Api->Data_EvalAbilitySpecial(h, Hash(key), lvl)
+             : 0.0f;
+}
+
 } // namespace detail
 
 class CNPC;
@@ -1140,23 +1150,8 @@ public:
                      h_, static_cast<Hash32>(key), lvl)
                : 0.0f;
   }
-  [[deprecated("Use typed ItemId/AbilityId/BuffId/SpecialKey or generated "
-               "dota:: classes instead of magic strings")]]
-  float Special(std::string_view key, int32_t lvl = -1) const noexcept {
-    return (h_.IsValid() && detail::g_Api &&
-            detail::g_Api->Data_EvalAbilitySpecial)
-               ? detail::g_Api->Data_EvalAbilitySpecial(h_, Hash(key), lvl)
-               : 0.0f;
-  }
-  [[deprecated("Use typed ItemId/AbilityId/BuffId/SpecialKey or generated "
-               "dota:: classes instead of magic strings")]]
-  float GetSpecialValueFor(std::string_view key,
-                           int32_t lvl = -1) const noexcept {
-    return (h_.IsValid() && detail::g_Api &&
-            detail::g_Api->Data_EvalAbilitySpecial)
-               ? detail::g_Api->Data_EvalAbilitySpecial(h_, Hash(key), lvl)
-               : 0.0f;
-  }
+  // String-key lookup lives in detail::EvalSpecialByName (SAM-62: public
+  // API is SpecialKey-typed only).
   const AbilityVData *VData() const noexcept {
     return detail::g_Api ? detail::g_Api->Data_FindAbilityVData(GetName())
                          : nullptr;
@@ -1645,7 +1640,7 @@ public:
     return AngleDeg{0.0f};
   }
   Vector Forward2D() const noexcept {
-    float rad = Yaw().ToRadians();
+    float rad = Yaw().AsRadians().value();
     return Vector{std::cos(rad), std::sin(rad), 0.0f};
   }
   Vector PosInFront(Distance dist) const noexcept {
