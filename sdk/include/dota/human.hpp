@@ -134,7 +134,7 @@ inline fn::Option<CNPC> KillableBy(CNPC attacker,
       continue;
     if (!attacker.CanOneShotByAttack(creep, safety))
       continue;
-    const int32_t hp = creep.Health();
+    const int32_t hp = creep.Health().ValueOr(0);
     if (!best || hp < best_hp) {
       best = creep;
       best_hp = hp;
@@ -159,7 +159,7 @@ inline fn::Option<CNPC> DenyableBy(CNPC attacker,
       continue;
     if (!attacker.CanOneShotByAttack(creep, safety))
       continue;
-    const int32_t hp = creep.Health();
+    const int32_t hp = creep.Health().ValueOr(0);
     if (!best || hp < best_hp) {
       best = creep;
       best_hp = hp;

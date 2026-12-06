@@ -69,7 +69,7 @@ inline float SampleDanger(Vector p, Enum::TeamNum local_team,
         // Canonical fallback (dota::map); a live attack-range read wins.
         range = ::dota::map::kTowerAttackRange;
       }
-      if (p.IsInRange2D(t.Pos(), range + kTowerPad)) {
+      if (p.IsInRange2D(t.Pos().ValueOr(Vector{}), range + kTowerPad)) {
         danger += 3.0f;
       }
     }
@@ -94,7 +94,7 @@ inline float SampleDanger(Vector p, Enum::TeamNum local_team,
       }
       continue;
     }
-    const float d = p.Dist2D(e.Pos());
+    const float d = p.Dist2D(e.Pos().ValueOr(Vector{}));
     if (d < kHeroRadius) {
       danger += 2.0f * (1.0f - d / kHeroRadius);
     }
@@ -221,7 +221,7 @@ inline fn::Option<ObjectiveTimer> NextObjective(CHero me) noexcept {
   if (!me) {
     return {};
   }
-  const Vector here = me.Pos();
+  const Vector here = me.Pos().ValueOr(Vector{});
 
   std::array<CRune, 32> runes{};
   size_t n = 0;

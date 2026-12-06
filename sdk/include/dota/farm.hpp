@@ -59,12 +59,13 @@ inline fn::Option<LastHitPlan> BestLastHit(CNPC me) noexcept {
       }
       if (!have || wait.seconds < best.wait.seconds ||
           (wait.seconds == best.wait.seconds &&
-           creep.Health() < best.creep.Health())) {
+           creep.Health().ValueOr(0) < best.creep.Health().ValueOr(0))) {
         best = LastHitPlan{creep, wait, expected, false};
         have = true;
       }
     } else if (HealthPrediction::CanLastHitAfterTowerHit(me, creep)) {
-      if (!tower_have || creep.Health() < tower_best.creep.Health()) {
+      if (!tower_have || creep.Health().ValueOr(0) <
+                                   tower_best.creep.Health().ValueOr(0)) {
         tower_best = LastHitPlan{creep, Duration{0.0f}, expected, true};
         tower_have = true;
       }
@@ -87,7 +88,7 @@ inline fn::Option<Vector> SafeFarmSpot(CHero me, Distance radius = Distance{
   if (!me || !me.IsAlive()) {
     return {};
   }
-  const Vector here = me.Pos();
+  const Vector here = me.Pos().ValueOr(Vector{});
   bool have = false;
   Vector best{};
   float best_d = 0.0f;

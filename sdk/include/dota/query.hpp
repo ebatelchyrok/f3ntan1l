@@ -88,7 +88,7 @@ public:
     }
     float r2 = radius * radius;
     return Where([center, r2](const TUnit &u) {
-      return u.Pos().DistanceSqr2D(center) <= r2;
+      return u.Pos().ValueOr(Vector{}).DistanceSqr2D(center) <= r2;
     });
   }
 
@@ -101,7 +101,7 @@ public:
       count_ = 0;
       return *this;
     }
-    return InRadius(center_ent.Pos(), radius.units);
+    return InRadius(center_ent.Pos().ValueOr(Vector{}), radius.units);
   }
 
   UnitStream &ExcludeIllusions() noexcept {
@@ -173,7 +173,7 @@ public:
 
   UnitStream &BelowHealthPct(float pct_0_to_1) noexcept {
     return Where([pct_0_to_1](const TUnit &u) {
-      return u.MaxHealth() > 0 && u.HealthPct() < pct_0_to_1;
+      return u.MaxHealth().ValueOr(0) > 0 && u.HealthPct() < pct_0_to_1;
     });
   }
 
@@ -240,19 +240,19 @@ public:
 
   nx::Option<TUnit> ClosestTo(Vector pt) const noexcept {
     return MinOptionBy([pt](const TUnit &u) noexcept {
-      return u.Pos().DistanceSqr2D(pt);
+      return u.Pos().ValueOr(Vector{}).DistanceSqr2D(pt);
     });
   }
 
   nx::Option<TUnit> ClosestTo(CEntity ref) const noexcept {
     if (!ref)
       return {};
-    return ClosestTo(ref.Pos());
+    return ClosestTo(ref.Pos().ValueOr(Vector{}));
   }
 
   nx::Option<TUnit> LowestHP() const noexcept {
     return MinOptionBy([](const TUnit &u) noexcept {
-      return static_cast<float>(u.Health());
+      return static_cast<float>(u.Health().ValueOr(0));
     });
   }
 
@@ -262,7 +262,7 @@ public:
       if constexpr (requires { u.EffectiveHP(dmg_type); }) {
         return u.EffectiveHP(dmg_type);
       } else {
-        return static_cast<float>(u.Health());
+        return static_cast<float>(u.Health().ValueOr(0));
       }
     });
   }
@@ -1402,8 +1402,8 @@ inline bool IsUnderEnemyTower(Vector pos, CEntity me,
                 float tr = t.AttackRange().units;
                 if (tr <= 0.0f)
                   tr = ::dota::map::kTowerAttackRange;
-                return t.Pos().IsInRange2D(pos,
-                                           tr + safety_buffer.units);
+                return t.Pos().ValueOr(Vector{}).IsInRange2D(
+                    pos, tr + safety_buffer.units);
               })
               .Empty();
 }
@@ -1477,8 +1477,8 @@ inline bool IsPointVisible(Vector pos,
   });
   for (const CHero &hero : heroes) {
     float range = static_cast<float>(VisionRangeOf(hero));
-    if (hero.Pos().IsInRange2D(pos, range) &&
-        HasLineOfSight(hero.Pos(), pos))
+    if (hero.Pos().ValueOr(Vector{}).IsInRange2D(pos, range) &&
+        HasLineOfSight(hero.Pos().ValueOr(Vector{}), pos))
       return true;
   }
   return false;

@@ -93,11 +93,12 @@ inline RetreatVerdict ShouldRetreat(CHero me) noexcept {
     return out;
   }
   const float hp_pct = me.HealthPct();
-  const float hp = static_cast<float>(me.Health());
+  const float hp = static_cast<float>(me.Health().ValueOr(0));
   const Damage incoming = HealthPrediction::IncomingDamage(me, Duration{1.0f});
-  const size_t enemies_near =
-      World::EnemyHeroesNearCount(me.Pos(), me, Distance{1200.0f});
-  const bool under_tower = World::IsUnderEnemyTower(me.Pos(), me);
+  const size_t enemies_near = World::EnemyHeroesNearCount(
+      me.Pos().ValueOr(Vector{}), me, Distance{1200.0f});
+  const bool under_tower =
+      World::IsUnderEnemyTower(me.Pos().ValueOr(Vector{}), me);
 
   // First castable shield/save item, if any.
   const auto threat_saves = me.QueryCapabilitiesVec<traits::IShieldOrSave>(true);

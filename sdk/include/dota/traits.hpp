@@ -43,7 +43,8 @@ struct INuke {
         if (projectile_speed > 1.0f) {
             CNPC owner = ability.GetOwnerNPC();
             if (owner) {
-                delay += owner.Pos().Dist2D(target_pos) / projectile_speed;
+                delay += owner.Pos().ValueOr(Vector{}).Dist2D(target_pos) /
+                         projectile_speed;
             }
         }
         return delay;

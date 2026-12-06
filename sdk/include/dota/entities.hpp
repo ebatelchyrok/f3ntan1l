@@ -559,89 +559,89 @@ public:
   }
 
   // Канон чтения состояния — существительное (SAM-63 §4.2).
-  int32_t Health() const noexcept {
+  // §4.4: полуинициализированная сущность (фаза Spawning) — пусто, а не 0:
+  // канон возвращает Option при отсутствии данных, единственное имя.
+  fn::Option<int32_t> Health() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_BaseEntity>())
-      return p->m_iHealth();
+      return fn::Option<int32_t>{p->m_iHealth()};
 #endif
-    return detail::g_Api ? detail::g_Api->Entity_GetHealth(h_) : 0;
+    if (!IsLive())
+      return {};
+    return fn::Option<int32_t>{detail::g_Api
+                                  ? detail::g_Api->Entity_GetHealth(h_)
+                                  : 0};
   }
 
-  int32_t MaxHealth() const noexcept {
+  fn::Option<int32_t> MaxHealth() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_BaseEntity>())
-      return p->m_iMaxHealth();
+      return fn::Option<int32_t>{p->m_iMaxHealth()};
 #endif
-    return detail::g_Api ? detail::g_Api->Entity_GetMaxHealth(h_) : 0;
+    if (!IsLive())
+      return {};
+    return fn::Option<int32_t>{detail::g_Api
+                                  ? detail::g_Api->Entity_GetMaxHealth(h_)
+                                  : 0};
   }
   float HealthPct() const noexcept {
-    int32_t max_hp = MaxHealth();
+    int32_t max_hp = MaxHealth().ValueOr(0);
     if (max_hp <= 0)
       return 0.0f;
-    float pct = static_cast<float>(Health()) / static_cast<float>(max_hp);
+    float pct = static_cast<float>(Health().ValueOr(0)) /
+                static_cast<float>(max_hp);
     return pct < 0.0f ? 0.0f : (pct > 1.0f ? 1.0f : pct);
   }
   int32_t MissingHealth() const noexcept {
-    int32_t diff = MaxHealth() - Health();
+    int32_t diff = MaxHealth().ValueOr(0) - Health().ValueOr(0);
     return diff > 0 ? diff : 0;
   }
   ::dota::Health CurrentHealth() const noexcept {
-    return ::dota::Health{Health()};
+    return ::dota::Health{Health().ValueOr(0)};
   }
   ::dota::Health MissingHealthTyped() const noexcept {
     return ::dota::Health{MissingHealth()};
   }
 
-  // §4.4: полуинициализированная сущность (фаза Spawning) — пусто, а не 0.
-  // Hot-path Health()/MaxHealth() намеренно возвращают 0 без данных;
-  // проверяйте Try* там, где сущность может быть ещё не заспавнена.
-  fn::Option<int32_t> TryHealth() const noexcept {
-    if (!IsLive())
-      return {};
-    return fn::Option<int32_t>{Health()};
-  }
-  fn::Option<int32_t> TryMaxHealth() const noexcept {
-    if (!IsLive())
-      return {};
-    return fn::Option<int32_t>{MaxHealth()};
-  }
-
-  Vector Pos() const noexcept {
+  fn::Option<Vector> Pos() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_BaseEntity>()) {
       if (auto *sn =
               static_cast<::sdk::CGameSceneNode *>(p->m_pGameSceneNode())) {
-        return sn->m_vecAbsOrigin();
+        return fn::Option<Vector>{sn->m_vecAbsOrigin()};
       }
     }
 #endif
-    return detail::g_Api ? detail::g_Api->Entity_GetAbsOrigin(h_) : Vector{};
-  }
-
-  // §4.4: позиция может отсутствовать до OnNpcSpawned — пусто, а не нулевой вектор.
-  fn::Option<Vector> TryPos() const noexcept {
     if (!IsLive())
       return {};
-    return fn::Option<Vector>{Pos()};
+    return fn::Option<Vector>{detail::g_Api
+                                 ? detail::g_Api->Entity_GetAbsOrigin(h_)
+                                 : Vector{}};
   }
 
   float Dist2D(CEntity other) const noexcept {
-    return Pos().Dist2D(other.Pos());
+    return Pos().ValueOr(Vector{}).Dist2D(other.Pos().ValueOr(Vector{}));
   }
   Distance DistanceTo(CEntity other) const noexcept {
     return Distance{Dist2D(other)};
   }
   Distance DistanceTo(Vector pos) const noexcept {
-    return Distance{Pos().Dist2D(pos)};
+    return Distance{Pos().ValueOr(Vector{}).Dist2D(pos)};
   }
   bool IsInRange(Vector pos, float r) const noexcept {
-    return h_.IsValid() && r >= 0.0f && Pos().IsInRange2D(pos, r);
+    if (!h_.IsValid() || r < 0.0f)
+      return false;
+    const fn::Option<Vector> p = Pos();
+    return p.HasValue() && p->IsInRange2D(pos, r);
   }
   bool IsInRange(Vector pos, Distance r) const noexcept {
     return IsInRange(pos, r.units);
   }
   bool IsInRange(CEntity other, float r) const noexcept {
-    return other.h_.IsValid() && IsInRange(other.Pos(), r);
+    if (!other.h_.IsValid())
+      return false;
+    const fn::Option<Vector> p = other.Pos();
+    return p.HasValue() && IsInRange(*p, r);
   }
   bool IsInRange(CEntity other, Distance r) const noexcept {
     return IsInRange(other, r.units);
@@ -1523,45 +1523,43 @@ class CNPC : public CEntity {
 public:
   using CEntity::CEntity;
 
-  float Mana() const noexcept {
+  // §4.4: мана может отсутствовать до OnNpcSpawned — пусто, а не 0.
+  fn::Option<float> Mana() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
-      return p->m_flMana();
+      return fn::Option<float>{p->m_flMana()};
 #endif
-    return detail::g_Api ? detail::g_Api->NPC_GetMana(h_) : 0.0f;
+    if (!IsLive())
+      return {};
+    return fn::Option<float>{detail::g_Api ? detail::g_Api->NPC_GetMana(h_)
+                                           : 0.0f};
   }
-  float MaxMana() const noexcept {
+  fn::Option<float> MaxMana() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
-      return p->m_flMaxMana();
+      return fn::Option<float>{p->m_flMaxMana()};
 #endif
-    return detail::g_Api ? detail::g_Api->NPC_GetMaxMana(h_) : 0.0f;
+    if (!IsLive())
+      return {};
+    return fn::Option<float>{detail::g_Api ? detail::g_Api->NPC_GetMaxMana(h_)
+                                           : 0.0f};
   }
   float ManaPct() const noexcept {
-    float max_m = MaxMana();
+    float max_m = MaxMana().ValueOr(0.0f);
     if (max_m <= 0.0f)
       return 0.0f;
-    float pct = Mana() / max_m;
+    float pct = Mana().ValueOr(0.0f) / max_m;
     return pct < 0.0f ? 0.0f : (pct > 1.0f ? 1.0f : pct);
   }
   float MissingMana() const noexcept {
-    float diff = MaxMana() - Mana();
+    float diff = MaxMana().ValueOr(0.0f) - Mana().ValueOr(0.0f);
     return diff > 0.0f ? diff : 0.0f;
   }
-  ::dota::Mana CurrentMana() const noexcept { return ::dota::Mana{Mana()}; }
+  ::dota::Mana CurrentMana() const noexcept {
+    return ::dota::Mana{Mana().ValueOr(0.0f)};
+  }
   ::dota::Mana MissingManaTyped() const noexcept {
     return ::dota::Mana{MissingMana()};
-  }
-  // §4.4: мана может отсутствовать до OnNpcSpawned — пусто, а не 0.
-  fn::Option<float> TryMana() const noexcept {
-    if (!IsLive())
-      return {};
-    return fn::Option<float>{Mana()};
-  }
-  fn::Option<float> TryMaxMana() const noexcept {
-    if (!IsLive())
-      return {};
-    return fn::Option<float>{MaxMana()};
   }
   float GetManaRegen() const noexcept {
     return detail::g_Api ? detail::g_Api->NPC_GetManaRegen(h_) : 0.0f;
@@ -1592,7 +1590,7 @@ public:
 
   float EffectiveHP(
       Enum::DamageType dmg_type = Enum::DamageType::Physical) const noexcept {
-    float hp = static_cast<float>(Health());
+    float hp = static_cast<float>(Health().ValueOr(0));
     if (hp <= 0.0f)
       return 0.0f;
     float barrier = GetBarrier(dmg_type);
@@ -1661,14 +1659,14 @@ public:
     return Vector{std::cos(rad), std::sin(rad), 0.0f};
   }
   Vector PosInFront(Distance dist) const noexcept {
-    return Pos() + Forward2D() * dist.units;
+    return Pos().ValueOr(Vector{}) + Forward2D() * dist.units;
   }
   bool IsFacing(CEntity target,
                 AngleDeg max_half_angle = AngleDeg{45.0f}) const noexcept {
     if (!h_.IsValid() || !target.Id().IsValid())
       return false;
-    Vector my_pos = Pos();
-    Vector tgt_pos = target.Pos();
+    Vector my_pos = Pos().ValueOr(Vector{});
+    Vector tgt_pos = target.Pos().ValueOr(Vector{});
     if (my_pos.DistanceSqr2D(tgt_pos) <= 1e-6f)
       return true;
     AngleDeg to_target{my_pos.AngleTo2D(tgt_pos)};
@@ -1746,7 +1744,7 @@ public:
 
   Vector BonePos(std::string_view bone_or_attachment) const noexcept {
     return detail::g_Api ? detail::g_Api->NPC_GetBonePos(h_, bone_or_attachment)
-                         : Pos();
+                         : Pos().ValueOr(Vector{});
   }
 
   [[deprecated("Use typed ItemId/AbilityId/BuffId/SpecialKey or generated "
@@ -1969,7 +1967,7 @@ public:
   Vec3 PredictPos(float time_ahead, bool clamp_path = false) const noexcept {
     return (detail::g_Api && detail::g_Api->NPC_PredictPos)
                ? detail::g_Api->NPC_PredictPos(h_, time_ahead, clamp_path)
-               : Pos();
+               : Pos().ValueOr(Vector{});
   }
   std::span<const ActionInfo> AllActions() const noexcept {
     return (detail::g_Api && detail::g_Api->NPC_GetAllActions)
@@ -2270,14 +2268,15 @@ public:
     if (!physical_item)
       return;
     SubmitUnitOrder(OrderType::PickupItem, physical_item.Id(),
-                    physical_item.Pos(), queue, false,
+                    physical_item.Pos().ValueOr(Vector{}), queue, false,
                     Enum::OrderPriority::Move);
   }
   void PickUpRune(CEntity rune, bool queue = false) const noexcept {
     if (!rune)
       return;
-    SubmitUnitOrder(OrderType::PickupRune, rune.Id(), rune.Pos(),
-                    queue, false, Enum::OrderPriority::Move);
+    SubmitUnitOrder(OrderType::PickupRune, rune.Id(),
+                    rune.Pos().ValueOr(Vector{}), queue, false,
+                    Enum::OrderPriority::Move);
   }
   void CutTree(uint32_t tree_id, CAbility cutter = {},
                bool queue = false) const noexcept {
@@ -2295,7 +2294,7 @@ public:
       cutter = ResolveTreeCutter();
     int32_t idx = temp_tree.Index();
     SubmitUnitOrder(OrderType::CastTargetTree, temp_tree.Id(),
-                    temp_tree.Pos(), queue, false,
+                    temp_tree.Pos().ValueOr(Vector{}), queue, false,
                     Enum::OrderPriority::StandardCast, cutter.Id(),
                     idx > 0 ? idx : 0);
   }
@@ -2571,7 +2570,7 @@ public:
   Duration TurnTime(WorldPos target) const noexcept {
     if (!h_.IsValid())
       return Duration{0.0f};
-    Vector my_pos = Pos();
+    Vector my_pos = Pos().ValueOr(Vector{});
     Vector tgt_pos{target.x, target.y, target.z};
     if (my_pos.DistanceSqr2D(tgt_pos) <= 1e-6f)
       return Duration{0.0f};
@@ -2733,7 +2732,7 @@ public:
     }
     float eff_dmg =
         (EstimatedAttackDamageTo(target, true) - safety_margin).value;
-    return static_cast<float>(target.Health()) <= eff_dmg;
+    return static_cast<float>(target.Health().ValueOr(0)) <= eff_dmg;
   }
   bool IsDenyable() const noexcept { return IsAlive() && HealthPct() < 0.5f; }
   int32_t GoldBountyMin() const noexcept {
@@ -2787,7 +2786,7 @@ public:
             detail::g_Api->NPC_GetAttachmentPosById)
                ? detail::g_Api->NPC_GetAttachmentPosById(
                      h_, static_cast<Hash32>(attach))
-               : Pos();
+               : Pos().ValueOr(Vector{});
   }
   bool HasScepter() const noexcept {
     return (h_.IsValid() && detail::g_Api && detail::g_Api->NPC_HasScepter)
@@ -2946,7 +2945,7 @@ public:
     if (!CanUseItems() || !target || !target.IsAlive() ||
         target.IsInvulnerable())
       return {};
-    const float mana = Mana();
+    const float mana = Mana().ValueOr(0.0f);
     for (ItemId id : db::LinkensPoppers()) {
       CItem it = GetItemById(static_cast<Hash32>(id), true);
       if (!it || !it.InActiveSlot() || !it.IsReady())
@@ -3136,9 +3135,9 @@ inline size_t CEntity::GetHeroesInRadiusInto(std::span<CHero> out, float radius,
   if (!detail::g_Api || !detail::g_Api->Heroes_InRadius || out.empty())
     return 0;
   Handle raw_buf[64]{};
-  size_t n =
-      detail::g_Api->Heroes_InRadius(Pos(), radius, Team(), type,
-                                     omit_illusions, omit_dormant, raw_buf, 64);
+  size_t n = detail::g_Api->Heroes_InRadius(
+      Pos().ValueOr(Vector{}), radius, Team(), type, omit_illusions,
+      omit_dormant, raw_buf, 64);
   if (n > 64)
     n = 64;
   if (n > out.size())
@@ -3228,7 +3227,8 @@ inline AttackClock CNPC::MeasureAttack(const CEntity &target) const noexcept {
   clock.seconds_per_attack = SecondsPerAttack();
   clock.point = AttackPoint();
   clock.projectile_speed = ProjectileSpeed();
-  clock.turn = target ? TurnTime(target.Pos()) : Duration{0.0f};
+  clock.turn =
+      target ? TurnTime(target.Pos().ValueOr(Vector{})) : Duration{0.0f};
   if (IsRanged() && clock.projectile_speed > 1.0f && target) {
     clock.projectile =
         Duration{DistanceTo(target).units / clock.projectile_speed};
@@ -3301,10 +3301,11 @@ inline CastReport CAbility::Judge(const CNPC &caster) const noexcept {
     return CastReport{IsItemAbility() ? CastFail::Muted : CastFail::Silenced};
   if (Cooldown() > 0.05f)
     return CastReport{CastFail::Cooldown};
-  if (ManaCost() > caster.Mana() + 0.01f)
+  if (ManaCost() > caster.Mana().ValueOr(0.0f) + 0.01f)
     return CastReport{CastFail::NoMana};
   float hp_cost = HealthCost();
-  if (hp_cost > 0.0f && hp_cost >= static_cast<float>(caster.Health()))
+  if (hp_cost > 0.0f &&
+      hp_cost >= static_cast<float>(caster.Health().ValueOr(0)))
     return CastReport{CastFail::NoHealth};
   if (caster.IsChannellingAbility() && !IsChannelling())
     return CastReport{CastFail::Channeling};
@@ -3351,7 +3352,7 @@ inline bool CAbility::WillKill(const CNPC &caster,
   if (!target.IsAlive() || target.IsUnkillable() || target.IsInvulnerable())
     return false;
   return DealtTo(caster, target).dealt.value + 0.5f >=
-         static_cast<float>(target.Health());
+         static_cast<float>(target.Health().ValueOr(0));
 }
 
 inline CastError CAbility::CheckCast(const CNPC &caster,

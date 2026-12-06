@@ -121,7 +121,7 @@ inline Vector EmulateAttachment(
     Enum::GameActivity activity,
     float cycle_0_to_1,
     int32_t variant = 0) noexcept {
-    if (!detail::g_Api || !detail::g_Api->Anim_EmulateAttachment) return unit.Pos();
+    if (!detail::g_Api || !detail::g_Api->Anim_EmulateAttachment) return unit.Pos().ValueOr(Vector{});
     return detail::g_Api->Anim_EmulateAttachment(unit.Id(), attach_name, activity, cycle_0_to_1, variant);
 }
 

@@ -48,7 +48,8 @@ protected:
     Distance rng = CastRange();
     if (rng.units > 0.0f) {
       CNPC own = Owner();
-      if (own && own.Pos().Dist2D(pos) > rng.units + buffer.units)
+      if (own && own.Pos().ValueOr(Vector{}).Dist2D(pos) >
+                     rng.units + buffer.units)
         return false;
     }
     return true;
@@ -57,7 +58,7 @@ protected:
   bool CanCastOnUnit(const CNPC &target, Distance buffer) const noexcept {
     if (!target || !target.IsAlive())
       return false;
-    return CanCastAtPos(target.Pos(), buffer);
+    return CanCastAtPos(target.Pos().ValueOr(Vector{}), buffer);
   }
 
   bool CastAtPredictedImpl(const CNPC &target, Enum::OrderPriority prio,
@@ -253,13 +254,14 @@ public:
                 static_cast<int32_t>(prio));
   }
   void Cast(const CNPC &target, bool queue = false) const noexcept {
-    SubmitOrder(OrderType::CastTarget, target.Id(), target.Pos(),
-                queue);
+    SubmitOrder(OrderType::CastTarget, target.Id(),
+                Vec3{target.Pos().ValueOr(Vector{})}, queue);
   }
   void Cast(const CNPC &target, Enum::OrderPriority prio,
             bool queue = false) const noexcept {
-    SubmitOrder(OrderType::CastTarget, target.Id(), target.Pos(),
-                queue, static_cast<int32_t>(prio));
+    SubmitOrder(OrderType::CastTarget, target.Id(),
+                Vec3{target.Pos().ValueOr(Vector{})}, queue,
+                static_cast<int32_t>(prio));
   }
   bool CastSmart(const CNPC &target,
                  Enum::OrderPriority prio =
@@ -363,13 +365,14 @@ public:
   }
 
   void CastOn(const CNPC &target, bool queue = false) const noexcept {
-    SubmitOrder(OrderType::CastTarget, target.Id(), target.Pos(),
-                queue);
+    SubmitOrder(OrderType::CastTarget, target.Id(),
+                Vec3{target.Pos().ValueOr(Vector{})}, queue);
   }
   void CastOn(const CNPC &target, Enum::OrderPriority prio,
               bool queue = false) const noexcept {
-    SubmitOrder(OrderType::CastTarget, target.Id(), target.Pos(),
-                queue, static_cast<int32_t>(prio));
+    SubmitOrder(OrderType::CastTarget, target.Id(),
+                Vec3{target.Pos().ValueOr(Vector{})}, queue,
+                static_cast<int32_t>(prio));
   }
 };
 
@@ -428,13 +431,14 @@ public:
     return CastAtPredictedImpl(target, prio, queue);
   }
   void CastOn(const CNPC &target, bool queue = false) const noexcept {
-    SubmitOrder(OrderType::CastTarget, target.Id(), target.Pos(),
-                queue);
+    SubmitOrder(OrderType::CastTarget, target.Id(),
+                Vec3{target.Pos().ValueOr(Vector{})}, queue);
   }
   void CastOn(const CNPC &target, Enum::OrderPriority prio,
               bool queue = false) const noexcept {
-    SubmitOrder(OrderType::CastTarget, target.Id(), target.Pos(),
-                queue, static_cast<int32_t>(prio));
+    SubmitOrder(OrderType::CastTarget, target.Id(),
+                Vec3{target.Pos().ValueOr(Vector{})}, queue,
+                static_cast<int32_t>(prio));
   }
 };
 

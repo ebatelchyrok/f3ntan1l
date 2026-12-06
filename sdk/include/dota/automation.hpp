@@ -100,10 +100,10 @@ inline bool Accept(const CNPC &actor, const CNPC &unit, const TargetQuery &query
   if (!query.allow_linken && unit.IsLinkensProtected())
     return false;
   if (!query.allow_under_tower &&
-      World::IsUnderEnemyTower(unit.Pos(), actor))
+      World::IsUnderEnemyTower(unit.Pos().ValueOr(Vector{}), actor))
     return false;
   if (!query.allow_fog &&
-      !World::IsPointVisible(unit.Pos(), actor.Team()))
+      !World::IsPointVisible(unit.Pos().ValueOr(Vector{}), actor.Team()))
     return false;
   return actor.DistanceTo(unit) <= query.radius;
 }
@@ -112,13 +112,13 @@ inline float Score(const CNPC &actor, const CNPC &unit, TargetStyle style) noexc
   switch (style) {
   case TargetStyle::Cursor: {
     WorldPos cursor = Input::CursorWorldPos();
-    Vector at = unit.Pos();
+    Vector at = unit.Pos().ValueOr(Vector{});
     float dx = cursor.x - at.x;
     float dy = cursor.y - at.y;
     return dx * dx + dy * dy;
   }
   case TargetStyle::LowestHp:
-    return static_cast<float>(unit.Health());
+    return static_cast<float>(unit.Health().ValueOr(0));
   case TargetStyle::FastestKill:
     return play::Fight(actor, unit).time_to_kill.seconds;
   case TargetStyle::Locked:
@@ -214,10 +214,10 @@ inline CAbility FirstReady(const CNPC &actor, const CNPC &target,
 
 inline Vector StandPoint(const CNPC &actor, const CNPC &enemy, MoveStyle style,
                          float keep) noexcept {
-  Vector me = actor ? actor.Pos() : Vector{};
+  Vector me = actor ? actor.Pos().ValueOr(Vector{}) : Vector{};
   switch (style) {
   case MoveStyle::ToEnemy:
-    return enemy ? enemy.Pos() : me;
+    return enemy ? enemy.Pos().ValueOr(Vector{}) : me;
   case MoveStyle::ToCursor: {
     WorldPos cursor = Input::CursorWorldPos();
     return Vector{cursor.x, cursor.y, cursor.z};
@@ -231,7 +231,7 @@ inline Vector StandPoint(const CNPC &actor, const CNPC &enemy, MoveStyle style,
     keep = 0.0f;
   if (keep > 1.0f)
     keep = 1.0f;
-  Vector them = enemy ? enemy.Pos() : me;
+  Vector them = enemy ? enemy.Pos().ValueOr(Vector{}) : me;
   Vector away = me - them;
   if (away.length_2d_sqr() < 1.0f)
     away = actor ? actor.Forward2D() : Vector{1.0f, 0.0f, 0.0f};
@@ -247,7 +247,7 @@ inline Vector SpawnPoint(const CNPC &caster, const CNPC &enemy, SpawnAt where) n
     return Vector{cursor.x, cursor.y, cursor.z};
   }
   case SpawnAt::OnSelf:
-    return caster ? caster.Pos() : Vector{};
+    return caster ? caster.Pos().ValueOr(Vector{}) : Vector{};
   case SpawnAt::TowardEnemy:
     break;
   }

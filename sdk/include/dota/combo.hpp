@@ -48,7 +48,7 @@ PlanCombo(CHero me, CNPC target, std::span<const CAbility> pool) noexcept {
     return {};
   }
   ComboPlan plan{};
-  float mana = me.Mana();
+  float mana = me.Mana().ValueOr(0.0f);
   float t = 0.0f;
 
   for (const CAbility &spell : pool) {
@@ -67,7 +67,7 @@ PlanCombo(CHero me, CNPC target, std::span<const CAbility> pool) noexcept {
     if (!(dealt.value > 0.0f)) {
       continue;
     }
-    Vector aim = target.Pos();
+    Vector aim = target.Pos().ValueOr(Vector{});
     if (spell.IsPointTarget() && !spell.IsUnitTarget()) {
       aim = target.PredictPos(spell.CastPoint(), true);
     }
@@ -81,7 +81,7 @@ PlanCombo(CHero me, CNPC target, std::span<const CAbility> pool) noexcept {
     return {};
   }
   plan.total = Duration{t};
-  const float pool_hp = static_cast<float>(target.Health()) +
+  const float pool_hp = static_cast<float>(target.Health().ValueOr(0)) +
                         target.GetBarrier(Enum::DamageType::Magical) +
                         target.GetBarrier(Enum::DamageType::Physical);
   plan.kills = plan.total_dealt.value + 0.5f >= pool_hp;

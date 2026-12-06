@@ -64,18 +64,18 @@ inline bool Ready(const CNPC &me) noexcept {
 
 // ---------- readings (no Schema in hands) ----------
 
-inline int Hp(const CEntity &u) noexcept { return u.Health(); }
-inline int MaxHp(const CEntity &u) noexcept { return u.MaxHealth(); }
+inline int Hp(const CEntity &u) noexcept { return u.Health().ValueOr(0); }
+inline int MaxHp(const CEntity &u) noexcept { return u.MaxHealth().ValueOr(0); }
 inline float HpPct(const CEntity &u) noexcept { return u.HealthPct(); }
-inline float Mp(const CNPC &u) noexcept { return u.Mana(); }
-inline float MaxMp(const CNPC &u) noexcept { return u.MaxMana(); }
+inline float Mp(const CNPC &u) noexcept { return u.Mana().ValueOr(0.0f); }
+inline float MaxMp(const CNPC &u) noexcept { return u.MaxMana().ValueOr(0.0f); }
 inline float MpPct(const CNPC &u) noexcept { return u.ManaPct(); }
 
 inline float Dist2D(const CEntity &a, const CEntity &b) noexcept {
-  return a.Pos().Dist2D(b.Pos());
+  return a.Pos().ValueOr(Vector{}).Dist2D(b.Pos().ValueOr(Vector{}));
 }
 inline float Dist2D(const CEntity &a, Vector b) noexcept {
-  return a.Pos().Dist2D(b);
+  return a.Pos().ValueOr(Vector{}).Dist2D(b);
 }
 
 // Float-friendly range check: dx::InRange(me, target, 1200.0f).
@@ -91,7 +91,7 @@ inline bool InRange(const CEntity &a, const CEntity &b, Distance r) noexcept {
 inline bool InRange(const CEntity &a, Vector pos, float radius_units) noexcept {
   if (!a || radius_units < 0.0f)
     return false;
-  return a.Pos().Dist2D(pos) <= radius_units;
+  return a.Pos().ValueOr(Vector{}).Dist2D(pos) <= radius_units;
 }
 
 // ---------- world one-liners ----------
@@ -102,7 +102,7 @@ inline UnitStream<CHero, 32> Enemies(const CEntity &me,
   UnitStream<CHero, 32> s = World::Heroes();
   s.EnemiesOf(me).Alive().NotDormant().ExcludeIllusions();
   if (radius_units >= 0.0f && me)
-    s.InRadius(me.Pos(), radius_units);
+    s.InRadius(me.Pos().ValueOr(Vector{}), radius_units);
   return s;
 }
 inline UnitStream<CHero, 32> Enemies(const CEntity &me, Distance r) noexcept {
@@ -113,14 +113,14 @@ inline UnitStream<CHero, 32> Allies(const CEntity &me,
   UnitStream<CHero, 32> s = World::Heroes();
   s.AlliesOf(me).Alive().NotDormant();
   if (radius_units >= 0.0f && me)
-    s.InRadius(me.Pos(), radius_units);
+    s.InRadius(me.Pos().ValueOr(Vector{}), radius_units);
   return s;
 }
 inline size_t EnemiesNear(const CEntity &me,
                           float radius_units = 1200.0f) noexcept {
   if (!me)
     return 0;
-  return World::EnemyHeroesNearCount(me.Pos(), me,
+  return World::EnemyHeroesNearCount(me.Pos().ValueOr(Vector{}), me,
                                      Distance{radius_units});
 }
 
@@ -284,7 +284,7 @@ inline bool TryCastAt(const CNPC &me, AbilityId id, Vector pos,
   if (!Ready(me))
     return false;
   CAbility ab = me.GetAbilityById(static_cast<Hash32>(id));
-  if (!ab || !ab.IsReady() || !ab.IsCastable(me.Mana()))
+  if (!ab || !ab.IsReady() || !ab.IsCastable(me.Mana().ValueOr(0.0f)))
     return false;
   ab.Cast(pos, queue);
   return true;
@@ -451,7 +451,7 @@ inline Vec3 LeadTarget(const CNPC &target, float delay_sec,
 inline Vec3 AimWithCastPoint(const CAbility &spell, const CNPC &target,
                              float extra_sec = 0.12f) noexcept {
   if (!spell || !target)
-    return target ? target.Pos() : Vec3{};
+    return target ? Vec3{target.Pos().ValueOr(Vector{})} : Vec3{};
   return LeadTarget(target, spell.CastPoint(), extra_sec);
 }
 // Closest point on segment AB to P (2D). For hook/dodge geometry.

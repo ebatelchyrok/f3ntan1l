@@ -62,7 +62,8 @@ public:
   }
 
   Distance DistanceTo(CEntity other) const noexcept {
-    return other ? DistanceTo(other.Pos()) : Distance{0.0f};
+    return other ? DistanceTo(other.Pos().ValueOr(Vector{}))
+                 : Distance{0.0f};
   }
   Distance DistanceTo(Vector pt) const noexcept {
     return Distance{raw_.pos.Dist2D(pt)};
@@ -130,7 +131,8 @@ public:
   }
 
   Distance DistanceTo(CEntity other) const noexcept {
-    return other ? DistanceTo(other.Pos()) : Distance{0.0f};
+    return other ? DistanceTo(other.Pos().ValueOr(Vector{}))
+                 : Distance{0.0f};
   }
   Distance DistanceTo(Vector pt) const noexcept {
     return Distance{raw_.pos.Dist2D(pt)};
@@ -180,7 +182,8 @@ public:
   }
 
   Distance DistanceTo(CEntity other) const noexcept {
-    return other ? DistanceTo(other.Pos()) : Distance{0.0f};
+    return other ? DistanceTo(other.Pos().ValueOr(Vector{}))
+                 : Distance{0.0f};
   }
   Distance DistanceTo(Vector pt) const noexcept {
     return Distance{raw_.pos.Dist2D(pt)};
@@ -247,7 +250,8 @@ public:
   }
 
   Distance DistanceTo(CEntity other) const noexcept {
-    return other ? DistanceTo(other.Pos()) : Distance{0.0f};
+    return other ? DistanceTo(other.Pos().ValueOr(Vector{}))
+                 : Distance{0.0f};
   }
   Distance DistanceTo(Vector pt) const noexcept {
     return Distance{raw_.pos.Dist2D(pt)};
@@ -303,7 +307,8 @@ public:
   }
 
   Distance DistanceTo(CEntity other) const noexcept {
-    return other ? DistanceTo(other.Pos()) : Distance{0.0f};
+    return other ? DistanceTo(other.Pos().ValueOr(Vector{}))
+                 : Distance{0.0f};
   }
   Distance DistanceTo(Vector pt) const noexcept {
     return Distance{raw_.pos.Dist2D(pt)};
@@ -504,7 +509,8 @@ public:
 
   float DistTo(Vector pos) const noexcept { return data_.center.Dist2D(pos); }
   float DistTo(CEntity ent) const noexcept {
-    return ent.IsValid() ? data_.center.Dist2D(ent.Pos()) : 1e9f;
+    return ent.IsValid() ? data_.center.Dist2D(ent.Pos().ValueOr(Vector{}))
+                         : 1e9f;
   }
 };
 
