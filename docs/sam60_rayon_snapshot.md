@@ -11,7 +11,7 @@ ScopeEnter/PoolInfo` помечены комментариями в коде.
 | `sdk/include/dota/snapshot.hpp` | core | `SnapshotView`, `World::Snapshot()`, `SnapshotAcquire`/`SnapshotRelease`, `AssertSnapshotReadable`, `SnapshotScheduler`, `SnapshotCost`/`MeasureSnapshotCost`, `SpatialGrid` (ячейка 256, `Build`/`BuildPar`, `RowsInRadius`) |
 | `sdk/include/dota/phase.hpp` | core/opt-in | `TickPhase`, `PhaseBeacon` (строгий `Unknown`), `PhaseScheduler<P>`, `PhaseGate`, `StaticGatePool` |
 | `sdk/include/dota/par_query.hpp` | core/opt-in | `ParQuery<T>`, `ParFromSpan`, `MappedQuery`, `SnapRow`/`FillSnapRows`/`FillSnapRowsPar`/`SnapRowsInRadius`, `par_sort_sender` и др. |
-| `sdk/include/fn/speculate.hpp` | opt-in | `fn::exec::speculate`, `speculate_snapshot` (блокирующий; sender-формы со снапшотом нет), `first_above`/`first_satisfying` |
+| `sdk/include/fn/speculate.hpp` | opt-in | `fn::exec::speculate`, `speculate_snapshot` (блокирующий), `speculate_sender` (в т.ч. snapshot-bound), `first_above`/`first_satisfying` |
 | `sdk/include/fn/parallel.hpp` | core | `fn::par::join` (точка `Jobs_Join2`, `Join` — алиас), `par_sort/par_partition/par_minmax/par_count_if`, `reduce_unordered_f32` |
 | `sdk/include/fn/task.hpp` | core | `fn::par::scope` поверх `fn::Scope` |
 
@@ -39,11 +39,11 @@ Query «враги в радиусе, топ по угрозе»:
 - opt-in: `fn::exec::speculate(first_above(0.85f), vA, vB, vC)` —
   волны на пуле, первый уверенный выигрывает; `request_stop` — только
   вручную переданным `StopSource` и только между волнами (внутри волны
-  вытеснения нет); вариант без источника отменить некому.
-  С игрового потока — `speculate_sender(...)` без снапшота; snapshot —
-  только блокирующий `speculate_snapshot(pol, snap, ...)` (вид держит
-  вызывающий; sender-форма запрещена — пул исполнил бы позже на
-  ротированных буферах).
+  вытеснения нет; вариант без источника отменить некому).
+  С игрового потока — `speculate_sender(...)` без снапшота (варианты обязаны
+  владеть своими данными) либо snapshot-bound `speculate_sender(pol, snap,
+  ...)`; snapshot — также блокирующий `speculate_snapshot(pol, snap, ...)`
+  (вид держит вызывающий).
 
 ## Точная стоимость снапшота (байты + время на тик)
 
@@ -55,7 +55,7 @@ bytes_columns = rows * (8*has_handles + 12*has_pos + 4*has_hp + 4*has_maxhp
 bytes_grid    = cells * 4 + rows * 4
 ```
 
-Эталон из Suite39 (все колонки кроме max_hp, 200 строк, 32 ячейки):
+Эталон из Suite41 (все колонки кроме max_hp, 200 строк, 32 ячейки):
 `columns = 200*33 = 6600 Б`, `grid = 928 Б`, `total = 7528 Б`.
 
 Тик-кост (время) меряется в том же тесте, а не отложен в CI: `steady_clock`
@@ -74,7 +74,7 @@ bytes_grid    = cells * 4 + rows * 4
 37 Б/строка + линовка), малые радиусы — k-way merge цепочек, большие —
 восходящий скан (см. `SpatialGrid::ForEachRowInRadius`).
 
-## Гейты (что проверяет Suite39)
+## Гейты (что проверяет Suite41)
 
 - Байты: формула выше на 200 строках и на 3000 строках полного мида;
   время: печать мкс + регресс-порог 100 мс на живой и полной сцене.
@@ -103,11 +103,10 @@ bytes_grid    = cells * 4 + rows * 4
   значениях и на void-лямбдах. Проверено.
 - Спекуляция: волны, незапуск лишних волн; отмена — только вручную
   переданным `StopSource` и только между волнами (вариант без источника
-  отменить некому — покрыт тестом); флаги — atomic; sender-форма
-  (`speculate_sender` без снапшота) через `SyncOffMain` — то же решение
-  без блокировки вызывающего; snapshot — только блокирующий
-  `speculate_snapshot` (sender-форма запрещена: пул исполнил бы позже на
-  ротированных буферах). Проверено.
+  отменить некому — покрыт тестом); флаги — atomic; sender-формы
+  (`speculate_sender` без снапшота и snapshot-bound `(snap, tok)`) через
+  `SyncOffMain` — то же решение без блокировки вызывающего; snapshot —
+  также блокирующий `speculate_snapshot`. Проверено.
 - Фазы (строго): маяк Think → `SubmitPhased` откладывает,
   `MockPopOrders == 0`; `Unknown` — тоже не фаза (defer, не emit);
   `Schedule(Phase<Orders>())` после 3 тиков Think всё ещё pending,
@@ -137,16 +136,17 @@ bytes_grid    = cells * 4 + rows * 4
 - `speculate` — волновая (не вытесняющая): отмена — только вручную
   переданным `StopSource` и только между волнами; внутри волны длинные
   оценки сворачиваются сами через проверки токена; волны по умолчанию —
-  одна; с игрового потока — только `speculate_sender` без снапшота;
-  snapshot — только блокирующий `speculate_snapshot` (sender-форма
-  запрещена: нет хост-пина данных, вид живёт тик + 1 grace).
+  одна; с игрового потока — `speculate_sender` без снапшота (варианты
+  обязаны владеть своими данными) либо snapshot-bound `speculate_sender`
+  (варианты-сендеры на снапшоте, пул свободен между волнами);
+  snapshot — также блокирующий `speculate_snapshot` (вид живёт тик + 1
+  grace, нет хост-пина данных).
 - `ParQuery::collect()`/`MappedQuery` — двухпроходные параллельные
   (`count` + параллельная запись по смещениям, порядок индексный);
   исполнение вне игрового потока — через `collect_sender`.
   `collect_sender` захватывает спан для позднего исполнения на пуле: над
   строками снапшота (`SnapRow` заимствует колонки хоста, пина нет) цепочку
-  дренировать, пока вид жив (тик + 1 grace), — тот же резон, что запрет
-  sender-формы `speculate_snapshot`.
+  дренировать, пока вид жив (тик + 1 grace).
 - Фазы строгие: `Unknown` — не фаза (defer, не emit); фазы не ведутся —
   выставить маяк в `Orders` явно. Deferral не зависит от квоты
   (статический пул обёрток `StaticGatePool`).

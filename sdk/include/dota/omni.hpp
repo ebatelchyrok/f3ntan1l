@@ -38,6 +38,7 @@
 #include "dota/map_aware.hpp"
 #include "dota/match_objects.hpp"
 #include "dota/menu_and_callbacks.hpp"
+#include "dota/orders.hpp"
 #include "dota/play.hpp"
 #include "dota/player_economy.hpp"
 #include "dota/prediction.hpp"

@@ -3,10 +3,10 @@
 // SAM-60: speculative evaluation (M3), generic-примитив без привязки к симуляции.
 //
 // Low-level слой: fn::par::ForIndex по вариантам вручную + свои StopSource.
-// Core: fn::exec::speculate(policy, variants...), snapshot-bound —
-// speculate_snapshot(policy, snap, variants...) — только блокирующий:
-// sender-форма со снапшотом запрещена (вид живёт тик + 1 grace, пул
-// исполнил бы позже на ротированных буферах хоста).
+// Core: fn::exec::speculate(policy, variants...); snapshot-bound —
+// speculate_snapshot(policy, snap, variants...) — блокирующий, и
+// speculate_sender(policy, snap, wave, variants...) — sender-форма
+// (варианты читают только колонки снапшота, вид живёт тик + 1 grace).
 // High-level: привязка к sim::World — задача SAM-41, здесь только примитив.
 //
 // Low-level эквивалент (без этого заголовка):
@@ -164,9 +164,9 @@ inline void CancelLosers(const Tuple& tup, size_t winner,
 // проигравших (только переданные вручную StopSource, см. CancelLosers),
 // дальше не считаем, бюджет пула освобождён. wave = размер волны
 // (0/all = все сразу). Блокирует вызывающего: с игрового потока —
-// только speculate_sender без снапшота (варианты обязаны владеть своими
-// данными); snapshot-варианты — только блокирующий speculate_snapshot,
-// пока вызывающий держит вид.
+// speculate_sender без снапшота (варианты обязаны владеть своими данными)
+// либо snapshot-bound speculate_sender; snapshot-варианты — также
+// блокирующий speculate_snapshot, пока вызывающий держит вид.
 template <typename Policy, typename... Vs>
 inline SpecOutcome speculate(Policy pol, size_t wave, const Vs&... vs) noexcept {
     constexpr size_t kN = sizeof...(Vs);
@@ -211,13 +211,13 @@ inline SpecOutcome speculate(Policy pol, const Vs&... vs) noexcept {
     return speculate(pol, size_t{0}, vs...);
 }
 
-// Волны поверх снапшота (ядро блокирующего speculate_snapshot): каждая
-// волна — отдельный ForIndex-барьер на пуле, бюджет пула между волнами
-// освобождён (состояние волны — стек вызывающего). Выбор политики —
+// Волны поверх снапшота (общее ядро speculate_snapshot и snapshot-bound
+// speculate_sender): каждая волна — отдельный ForIndex-барьер на пуле,
+// бюджет пула между волнами освобождён (состояние волны — стек вызывающего,
+// слоты вариант-сендеров не держатся между волнами). Выбор политики —
 // в индексном порядке, request_stop — только переданным вручную StopSource
-// (см. CancelLosers). Sender-формы здесь нет сознательно: вид заимствует
-// память хоста и живёт тик + 1 grace, а пул исполнил бы sender позже —
-// на ротированных буферах следующего тика.
+// (см. CancelLosers). Вид заимствует память хоста (тик + 1 grace): sender
+// дренировать, пока вид жив.
 template <typename Policy, typename Tuple, size_t... I>
 inline SpecOutcome RunSnapWaves(Policy pol, const ::dota::SnapshotView& snap,
                                 const Tuple& tup, size_t wave,
@@ -262,8 +262,9 @@ inline SpecOutcome RunSnapWaves(Policy pol, const ::dota::SnapshotView& snap,
 // блокируется: speculate_sender(...) | continues_on(GameTick()) | then(use).
 // Варианты сверх wave — не стартуют (волна не началась), бюджет пула
 // освобождён между волнами. Варианты обязаны владеть своими данными
-// (захват по значению): вид снапшота сюда передавать нельзя — его память
-// принадлежит хосту и ротируется следующим тиком (см. speculate_snapshot).
+// (захват по значению): вид снапшота в эту перегрузку передавать нельзя —
+// его память принадлежит хосту и ротируется следующим тиком (для снапшота —
+// snapshot-bound speculate_sender / блокирующий speculate_snapshot ниже).
 template <typename Policy, typename... Vs>
 inline auto speculate_sender(Policy pol, size_t wave, const Vs&... vs) noexcept {
     auto tup = std::make_tuple(vs...);
@@ -282,8 +283,8 @@ inline auto speculate_sender(Policy pol, const Vs&... vs) noexcept {
     return speculate_sender(pol, size_t{0}, vs...);
 }
 
-// Snapshot-bound оценка — только блокирующая: волны считаются здесь и
-// сейчас, пока вызывающий держит вид (колонки принадлежат хосту).
+// Snapshot-bound оценка — блокирующая: волны считаются здесь и сейчас,
+// пока вызывающий держит вид (колонки принадлежат хосту).
 // Арность варианта — float(StopToken) или float(const SnapshotView&,
 // StopToken); выбор и отмены — как в speculate().
 template <typename Policy, typename... Vs>
@@ -300,6 +301,27 @@ inline SpecOutcome speculate_snapshot(Policy pol,
                                       const ::dota::SnapshotView& snap,
                                       const Vs&... vs) noexcept {
     return speculate_snapshot(pol, snap, size_t{0}, vs...);
+}
+
+// Snapshot-bound sender-форма: варианты-сендеры на снапшоте — оценка читает
+// только колонки снапшота (worker-safe), verb'ов нет. Арность варианта —
+// float(StopToken) или float(const SnapshotView&, StopToken).
+// Sender дренировать, пока вид жив (тик + 1 grace).
+template <typename Policy, typename... Vs>
+inline auto speculate_sender(Policy pol, const ::dota::SnapshotView& snap,
+                             size_t wave, const Vs&... vs) noexcept {
+    auto tup = std::make_tuple(vs...);
+    return ::fn::exec::Schedule(::fn::exec::WorkerPool()) |
+           ::fn::exec::Then([pol, snap, tup, wave]() mutable noexcept {
+               return RunSnapWaves(pol, snap, tup, wave,
+                                   std::make_index_sequence<sizeof...(Vs)>{});
+           });
+}
+
+template <typename Policy, typename... Vs>
+inline auto speculate_sender(Policy pol, const ::dota::SnapshotView& snap,
+                             const Vs&... vs) noexcept {
+    return speculate_sender(pol, snap, size_t{0}, vs...);
 }
 
 } // namespace fn::exec

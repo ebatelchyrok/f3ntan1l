@@ -312,6 +312,8 @@ public:
       return Mana{raw};
     else if constexpr (std::is_same_v<T, Health>)
       return Health{static_cast<int32_t>(raw)};
+    else if constexpr (std::is_same_v<T, Percent>)
+      return Percent{raw};
     else
       return static_cast<T>(raw);
   }

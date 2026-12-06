@@ -1,6 +1,7 @@
 #include <dota/coff_caps.hpp>
 #include <dota/dota.hpp>
 #include <dota/generated/game_event_fire.gen.hpp>
+#include <dota/net_messages.hpp>
 
 #include <Windows.h>
 #include <array>
@@ -319,6 +320,12 @@ struct TestPaths {
   std::filesystem::path test_obj;
   std::filesystem::path farmer_dll;
   std::filesystem::path farmer_obj;
+  std::filesystem::path sam68_tinker_dll;
+  std::filesystem::path sam68_tinker_obj;
+  std::filesystem::path sam68_stacker_dll;
+  std::filesystem::path sam68_stacker_obj;
+  std::filesystem::path sam68_ward_dll;
+  std::filesystem::path sam68_ward_obj;
 };
 
 std::filesystem::path FindArtifactFallback(const std::filesystem::path &exe_dir,
@@ -367,6 +374,18 @@ bool ParseArgs(int argc, char **argv, TestPaths &out) {
       out.farmer_dll = argv[++i];
     else if (arg == "--farmer-obj")
       out.farmer_obj = argv[++i];
+    else if (arg == "--sam68-tinker-dll")
+      out.sam68_tinker_dll = argv[++i];
+    else if (arg == "--sam68-tinker-obj")
+      out.sam68_tinker_obj = argv[++i];
+    else if (arg == "--sam68-stacker-dll")
+      out.sam68_stacker_dll = argv[++i];
+    else if (arg == "--sam68-stacker-obj")
+      out.sam68_stacker_obj = argv[++i];
+    else if (arg == "--sam68-ward-dll")
+      out.sam68_ward_dll = argv[++i];
+    else if (arg == "--sam68-ward-obj")
+      out.sam68_ward_obj = argv[++i];
   }
 
   wchar_t exe_buf[MAX_PATH]{};
@@ -383,6 +402,21 @@ bool ParseArgs(int argc, char **argv, TestPaths &out) {
     out.farmer_dll = FindArtifactFallback(exe_dir, "safe_auto_farmer_dll.dll");
   if (out.farmer_obj.empty())
     out.farmer_obj = FindArtifactFallback(exe_dir, "safe_auto_farmer.cpp.obj");
+  if (out.sam68_tinker_dll.empty())
+    out.sam68_tinker_dll =
+        FindArtifactFallback(exe_dir, "sam68_tinker_farm_dll.dll");
+  if (out.sam68_tinker_obj.empty())
+    out.sam68_tinker_obj =
+        FindArtifactFallback(exe_dir, "sam68_tinker_farm.cpp.obj");
+  if (out.sam68_stacker_dll.empty())
+    out.sam68_stacker_dll = FindArtifactFallback(exe_dir, "sam68_stacker_dll.dll");
+  if (out.sam68_stacker_obj.empty())
+    out.sam68_stacker_obj =
+        FindArtifactFallback(exe_dir, "sam68_stacker.cpp.obj");
+  if (out.sam68_ward_dll.empty())
+    out.sam68_ward_dll = FindArtifactFallback(exe_dir, "sam68_ward_tri_dll.dll");
+  if (out.sam68_ward_obj.empty())
+    out.sam68_ward_obj = FindArtifactFallback(exe_dir, "sam68_ward_tri.cpp.obj");
 
   return !out.host_dll.empty() && !out.test_dll.empty() &&
          !out.test_obj.empty() && !out.farmer_obj.empty();
@@ -2271,6 +2305,240 @@ bool RunSafeAutoFarmerLifecycle(const HostBindings &host,
   return true;
 }
 
+// ==================== SAM-68: Tinker farm/combo port ====================
+// Wave of lane creeps in March range, no threats: expect a CastPosition
+// order from the March ability (no string names, no hand tables — the port
+// resolves everything through GameIR/codegen IDs).
+
+bool RunSam68TinkerFarm(const HostBindings &host,
+                        const std::filesystem::path &plugin_path,
+                        const char *label) {
+  std::printf("[%s] Tinker farm: %ls\n", label, plugin_path.c_str());
+  host.MockReset();
+  host.MockSetTime(200.0f, 170.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo hero_info{};
+  hero_info.kind = EntityKind::Hero;
+  hero_info.team = Enum::TeamNum::Radiant;
+  hero_info.is_alive = true;
+  hero_info.is_dormant = false;
+  hero_info.pos = {0.0f, 0.0f, 128.0f};
+  hero_info.hp = 900.0f;
+  hero_info.max_hp = 900.0f;
+  hero_info.mana = 600.0f;
+  hero_info.max_mana = 700.0f;
+  hero_info.move_speed = 300.0f;
+  hero_info.attack_range = 600.0f;
+  hero_info.level = 12;
+  uint64_t hero = host.MockSpawnUnit(&hero_info, "npc_dota_hero_tinker",
+                                     "C_DOTA_BaseNPC_Hero", true);
+
+  ActionInfo march_info{};
+  march_info.slot = 0;
+  march_info.level = 4;
+  march_info.is_learned = true;
+  march_info.is_ready = true;
+  march_info.mana_cost = 100.0f;
+  march_info.cast_range = 900.0f;
+  march_info.behavior =
+      Enum::AbilityBehavior::Point | Enum::AbilityBehavior::AoE;
+  uint64_t march_h = host.MockAddAction(hero, &march_info,
+                                        "tinker_march_of_the_machines", 0, 0);
+  host.MockSetSpecialValue(
+      march_h, static_cast<uint32_t>(SpecialKey::Radius), 300.0f);
+  host.MockSetSpecialValue(
+      march_h, static_cast<uint32_t>(SpecialKey::Damage), 40.0f);
+
+  ActionInfo rearm_info{};
+  rearm_info.slot = 1;
+  rearm_info.level = 3;
+  rearm_info.is_learned = true;
+  rearm_info.is_ready = true;
+  rearm_info.mana_cost = 200.0f;
+  rearm_info.behavior = Enum::AbilityBehavior::NoTarget;
+  host.MockAddAction(hero, &rearm_info, "tinker_rearm", 0, 0);
+
+  ActionInfo laser_info{};
+  laser_info.slot = 2;
+  laser_info.level = 4;
+  laser_info.is_learned = true;
+  laser_info.is_ready = true;
+  laser_info.mana_cost = 100.0f;
+  laser_info.cast_range = 625.0f;
+  laser_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  host.MockAddAction(hero, &laser_info, "tinker_laser", 0, 0);
+
+  const float creep_pos[4][2] = {
+      {300.0f, 0.0f}, {340.0f, 20.0f}, {310.0f, -30.0f}, {360.0f, 10.0f}};
+  for (int i = 0; i < 4; ++i) {
+    HeroInfo creep_info{};
+    creep_info.kind = EntityKind::Creep;
+    creep_info.name_hash = static_cast<Hash32>(UnitClassId::CreepLane);
+    creep_info.team = Enum::TeamNum::Dire;
+    creep_info.is_alive = true;
+    creep_info.is_dormant = false;
+    creep_info.pos = {creep_pos[i][0], creep_pos[i][1], 128.0f};
+    creep_info.hp = 300.0f;
+    creep_info.max_hp = 550.0f;
+    host.MockSpawnUnit(&creep_info, "C_DOTA_BaseNPC_Creep_Lane",
+                       "C_DOTA_BaseNPC_Creep_Lane", false);
+  }
+
+  CHECK(host.LoadPlugin(plugin_path.c_str()));
+  host.Tick(40, 0.033f);
+  host.Tick(41, 0.033f);
+  host.Draw();
+  auto orders = PopAllOrders(host);
+  CHECK(HasOrder(orders, Enum::UnitOrder::CastPosition));
+  bool march_fired = false;
+  for (const auto &o : orders) {
+    if (o.order == Enum::UnitOrder::CastPosition &&
+        o.ability.raw == march_h) {
+      march_fired = true;
+      break;
+    }
+  }
+  CHECK(march_fired);
+
+  host.UnloadAll();
+  host.Tick(42, 0.033f);
+  host.Draw();
+  std::printf("[%s] PASSED (March volley on clustered wave)\n", label);
+  return true;
+}
+
+// ==================== SAM-68: Stacker port ====================
+// Mock clock inside the stack window (:53-:55.5): a neutral camp with a
+// creep must produce an AttackTarget pull order, then a retreat MoveTo.
+
+bool RunSam68Stacker(const HostBindings &host,
+                     const std::filesystem::path &plugin_path,
+                     const char *label) {
+  std::printf("[%s] Stacker: %ls\n", label, plugin_path.c_str());
+  host.MockReset();
+  // Dota time 113.5s -> minute 1, phase 53.5s: inside the stack window.
+  host.MockSetTime(150.0f, 113.5f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo hero_info{};
+  hero_info.kind = EntityKind::Hero;
+  hero_info.team = Enum::TeamNum::Radiant;
+  hero_info.is_alive = true;
+  hero_info.is_dormant = false;
+  hero_info.pos = {3200.0f, -3800.0f, 128.0f};
+  hero_info.hp = 900.0f;
+  hero_info.max_hp = 900.0f;
+  hero_info.mana = 400.0f;
+  hero_info.max_mana = 400.0f;
+  hero_info.move_speed = 300.0f;
+  hero_info.attack_range = 600.0f;
+  hero_info.level = 6;
+  host.MockSpawnUnit(&hero_info, "npc_dota_hero_lina",
+                     "C_DOTA_BaseNPC_Hero", true);
+
+  HeroInfo creep_info{};
+  creep_info.kind = EntityKind::Creep;
+  creep_info.name_hash = static_cast<Hash32>(UnitClassId::CreepNeutral);
+  creep_info.team = Enum::TeamNum::Neutral;
+  creep_info.is_alive = true;
+  creep_info.is_dormant = false;
+  creep_info.pos = {3200.0f, -4500.0f, 128.0f};
+  creep_info.hp = 800.0f;
+  creep_info.max_hp = 800.0f;
+  host.MockSpawnUnit(&creep_info, "C_DOTA_BaseNPC_Creep_Neutral",
+                     "C_DOTA_BaseNPC_Creep_Neutral", false);
+
+  CHECK(host.LoadPlugin(plugin_path.c_str()));
+  host.Tick(50, 0.033f);
+  host.Draw();
+  auto orders = PopAllOrders(host);
+  CHECK(HasOrder(orders, Enum::UnitOrder::AttackTarget));
+
+  host.UnloadAll();
+  host.Tick(51, 0.033f);
+  host.Draw();
+  std::printf("[%s] PASSED (stack-window pull ordered)\n", label);
+  return true;
+}
+
+// ==================== SAM-68: WardTriangulator port ====================
+// Visible enemy hero + observer ward in inventory: the port must plant the
+// ward (CastPosition) at a codegen ward spot covering the last-seen enemy.
+
+bool RunSam68WardTri(const HostBindings &host,
+                     const std::filesystem::path &plugin_path,
+                     const char *label) {
+  std::printf("[%s] WardTri: %ls\n", label, plugin_path.c_str());
+  host.MockReset();
+  host.MockSetTime(300.0f, 270.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo hero_info{};
+  hero_info.kind = EntityKind::Hero;
+  hero_info.team = Enum::TeamNum::Radiant;
+  hero_info.is_alive = true;
+  hero_info.is_dormant = false;
+  hero_info.pos = {0.0f, 0.0f, 128.0f};
+  hero_info.hp = 900.0f;
+  hero_info.max_hp = 900.0f;
+  hero_info.mana = 400.0f;
+  hero_info.max_mana = 400.0f;
+  hero_info.move_speed = 300.0f;
+  hero_info.attack_range = 600.0f;
+  hero_info.level = 6;
+  uint64_t hero = host.MockSpawnUnit(&hero_info, "npc_dota_hero_lina",
+                                     "C_DOTA_BaseNPC_Hero", true);
+
+  ActionInfo ward_info{};
+  ward_info.slot = 0;
+  ward_info.level = 1;
+  ward_info.is_learned = true;
+  ward_info.is_ready = true;
+  ward_info.behavior =
+      Enum::AbilityBehavior::Point | Enum::AbilityBehavior::Item;
+  host.MockAddAction(hero, &ward_info, "item_ward_observer", 2, 0);
+
+  HeroInfo enemy_info{};
+  enemy_info.kind = EntityKind::Hero;
+  enemy_info.team = Enum::TeamNum::Dire;
+  enemy_info.is_alive = true;
+  enemy_info.is_dormant = false;
+  enemy_info.pos = {1000.0f, 0.0f, 128.0f};
+  enemy_info.hp = 800.0f;
+  enemy_info.max_hp = 800.0f;
+  enemy_info.mana = 300.0f;
+  enemy_info.max_mana = 300.0f;
+  enemy_info.move_speed = 300.0f;
+  host.MockSpawnUnit(&enemy_info, "npc_dota_hero_axe",
+                     "C_DOTA_BaseNPC_Hero", false);
+
+  CHECK(host.LoadPlugin(plugin_path.c_str()));
+  host.Tick(60, 0.033f);
+  host.Tick(61, 0.033f);
+  host.Draw();
+  auto orders = PopAllOrders(host);
+  CHECK(HasOrder(orders, Enum::UnitOrder::CastPosition));
+  bool covers_enemy = false;
+  for (const auto &o : orders) {
+    if (o.order != Enum::UnitOrder::CastPosition)
+      continue;
+    const float dx = o.target_pos.x - 1000.0f;
+    const float dy = o.target_pos.y - 0.0f;
+    if (dx * dx + dy * dy <= 1600.0f * 1600.0f) {
+      covers_enemy = true;
+      break;
+    }
+  }
+  CHECK(covers_enemy);
+
+  host.UnloadAll();
+  host.Tick(62, 0.033f);
+  host.Draw();
+  std::printf("[%s] PASSED (ward planted over last-seen enemy)\n", label);
+  return true;
+}
+
 // ==================== SUITE 18: Manual-Map DLL Loader ====================
 // Same observable behavior as Suite 3 (Direct DLL) but through
 // FentanylLoadPluginManual: no LoadLibrary, no shadow copy. The CRT-linked
@@ -2911,6 +3179,730 @@ bool RunSuite6(const HostBindings &host,
 
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   std::printf("[Suite 6] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE 6b: fn::exec review blockers (SAM-58) ============
+// Adapter x completion-channel matrix for the let/upon family, plus
+// regressions for the PR #15 blockers: AnySender alloc accounting, detached
+// lifetime/owner, env through type-erasure, split result under lock.
+bool RunSuite6b(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 6b] fn::exec blockers: AnySender/Detached/Split/Env...\n");
+  host.MockReset();
+  host.MockSetTime(50.0f, 20.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+
+  // Non-void sender that fails on the value channel (Then unwraps Result).
+  auto fail_int = []() {
+    return fn::exec::Just(5) | fn::exec::Then([](int) noexcept {
+             return fn::Result<int, fn::exec::ExecError>::MakeErr(
+                 fn::exec::ExecError::Failed);
+           });
+  };
+
+  // let_value x value+error+stopped.
+  {
+    auto r = SyncOffMain(fn::exec::Just(5) |
+                         fn::exec::LetValue([](int v) noexcept {
+                           return fn::exec::Just(v * 2);
+                         }));
+    CHECK(r.IsOk() && r.Value() == 10);
+    auto r_err =
+        SyncOffMain(fail_int() | fn::exec::LetValue([](int v) noexcept {
+                      return fn::exec::Just(v);
+                    }));
+    CHECK(r_err.IsErr() && r_err.Error() == fn::exec::ExecError::Failed);
+    auto r_stop = SyncOffMain(fn::exec::JustStopped() |
+                              fn::exec::LetValue([]() noexcept {
+                                return fn::exec::Just(1);
+                              }));
+    CHECK(r_stop.IsErr() &&
+          r_stop.Error() == fn::exec::ExecError::Cancelled);
+  }
+
+  // let_error x value+error+stopped.
+  {
+    auto r = SyncOffMain(fn::exec::Just(5) |
+                         fn::exec::LetError([](fn::exec::ExecError) noexcept {
+                           return fn::exec::Just(-1);
+                         }));
+    CHECK(r.IsOk() && r.Value() == 5);
+    auto r_err =
+        SyncOffMain(fail_int() |
+                    fn::exec::LetError([](fn::exec::ExecError e) noexcept {
+                      return fn::exec::Just(
+                          e == fn::exec::ExecError::Failed ? 7 : -7);
+                    }));
+    CHECK(r_err.IsOk() && r_err.Value() == 7);
+    auto r_stop = SyncOffMain(fn::exec::JustStopped() |
+                              fn::exec::LetError([](fn::exec::ExecError) noexcept {
+                                return fn::exec::Just();
+                              }));
+    CHECK(r_stop.IsErr() &&
+          r_stop.Error() == fn::exec::ExecError::Cancelled);
+  }
+
+  // let_stopped x value+error+stopped.
+  {
+    auto r = SyncOffMain(fn::exec::Just(5) |
+                         fn::exec::LetStopped([]() noexcept {
+                           return fn::exec::Just(-1);
+                         }));
+    CHECK(r.IsOk() && r.Value() == 5);
+    auto r_err =
+        SyncOffMain(fail_int() | fn::exec::LetStopped([]() noexcept {
+                      return fn::exec::Just(-1);
+                    }));
+    CHECK(r_err.IsErr() && r_err.Error() == fn::exec::ExecError::Failed);
+    auto r_stop = SyncOffMain(fn::exec::JustStopped() |
+                              fn::exec::LetStopped([]() noexcept {
+                                return fn::exec::Just(9);
+                              }));
+    CHECK(r_stop.IsOk() && r_stop.Value() == 9);
+  }
+
+  // upon_error x value+error+stopped (fn must yield the value type).
+  {
+    bool called = false;
+    auto r = SyncOffMain(fn::exec::Just(5) |
+                         fn::exec::UponError(
+                             [&called](fn::exec::ExecError) noexcept {
+                               called = true;
+                               return -1;
+                             }));
+    CHECK(r.IsOk() && r.Value() == 5 && !called);
+    auto r_err = SyncOffMain(fail_int() |
+                             fn::exec::UponError(
+                                 [](fn::exec::ExecError e) noexcept {
+                                   return e == fn::exec::ExecError::Failed
+                                              ? -2
+                                              : -3;
+                                 }));
+    CHECK(r_err.IsOk() && r_err.Value() == -2);
+    bool uecalled = false;
+    auto r_stop = SyncOffMain(
+        fn::exec::JustStopped() |
+        fn::exec::UponError([&uecalled](fn::exec::ExecError) noexcept {
+          uecalled = true;
+        }));
+    CHECK(r_stop.IsErr() &&
+          r_stop.Error() == fn::exec::ExecError::Cancelled && !uecalled);
+  }
+
+  // upon_stopped x value+error+stopped; stopped_as_error/optional.
+  {
+    bool called = false;
+    auto r = SyncOffMain(fn::exec::Just(5) |
+                         fn::exec::UponStopped([&called]() noexcept {
+                           called = true;
+                           return -1;
+                         }));
+    CHECK(r.IsOk() && r.Value() == 5 && !called);
+    auto r_err =
+        SyncOffMain(fail_int() | fn::exec::UponStopped([]() noexcept {
+                      return -1;
+                    }));
+    CHECK(r_err.IsErr() && r_err.Error() == fn::exec::ExecError::Failed);
+    bool scalled = false;
+    auto r_sstop = SyncOffMain(
+        fn::exec::JustStopped() |
+        fn::exec::UponStopped([&scalled]() noexcept { scalled = true; }));
+    CHECK(r_sstop.IsOk() && scalled);
+    auto r_se = SyncOffMain(fn::exec::JustStopped() |
+                            fn::exec::StoppedAsError());
+    CHECK(r_se.IsErr() && r_se.Error() == fn::exec::ExecError::Cancelled);
+    auto r_sev =
+        SyncOffMain(fn::exec::Just(5) | fn::exec::StoppedAsError());
+    CHECK(r_sev.IsOk() && r_sev.Value() == 5);
+    auto r_so =
+        SyncOffMain(fn::exec::Just(5) | fn::exec::StoppedAsOptional());
+    CHECK(r_so.IsOk() && r_so.Value().HasValue() && r_so.Value().Value() == 5);
+    // Void upstream maps to bool: false for stopped.
+    auto r_sos = SyncOffMain(fn::exec::JustStopped() |
+                             fn::exec::StoppedAsOptional());
+    CHECK(r_sos.IsOk() && r_sos.Value() == false);
+  }
+
+  // read_env observes Env; a requested stop redirects to stopped.
+  {
+    auto r = SyncOffMain(fn::exec::ReadEnv(
+        [](const auto &e) noexcept -> int {
+          return e.stop.stop_requested() ? 10 : 1;
+        }));
+    CHECK(r.IsOk() && r.Value() == 1);
+    fn::StopSource src;
+    src.request_stop();
+    auto r_stop = SyncOffMain(fn::exec::WithStop(
+        fn::exec::ReadEnv([](const auto &) noexcept -> int { return 1; }),
+        src.token()));
+    CHECK(r_stop.IsErr() &&
+          r_stop.Error() == fn::exec::ExecError::Cancelled);
+  }
+
+  // Blocker 3: stop-token/deadline/owner survive AnySender type-erasure.
+  // The token is requested after Start; the GameTick dispatch must still see
+  // it through Forward::GetEnv (EmptyEnv there would run the chain).
+  {
+    fn::StopSource src;
+    fn::exec::AsyncSlot<int32_t> slot;
+    fn::exec::AnySender<int32_t> erased{
+        fn::exec::Schedule(fn::exec::GameTick()) |
+        fn::exec::Then([]() noexcept -> int32_t { return 7; })};
+    CHECK(slot.Start(fn::exec::WithStop(std::move(erased), src.token())));
+    src.request_stop();
+    host.Tick(200, 0.033f);
+    auto taken = slot.TakeResult();
+    CHECK(taken.HasValue() && taken->IsErr() &&
+          taken->Error() == fn::exec::ExecError::Cancelled);
+  }
+
+  // Blocker 2: StartDetached runs the chain and frees the quota block
+  // (the old code never destroyed it and dropped the owner token).
+  {
+    std::atomic<int32_t> detached_sum{0};
+    const bool launched = fn::exec::StartDetached(
+        fn::exec::Just(40) | fn::exec::ContinuesOn(fn::exec::WorkerPool()) |
+        fn::exec::Then([&detached_sum](int v) noexcept {
+          detached_sum.fetch_add(v + 2, std::memory_order_relaxed);
+        }));
+    CHECK(launched);
+    uint64_t spins = 0;
+    while (detached_sum.load(std::memory_order_acquire) == 0 && spins < 5000) {
+      Sleep(1);
+      ++spins;
+    }
+    CHECK(detached_sum.load(std::memory_order_relaxed) == 42);
+  }
+
+  // Blocker 4: split shares one result with every waiter, error included;
+  // a waiter under a requested stop sees stopped.
+  {
+    auto shared = fn::exec::Split(fn::exec::Just(42));
+    auto second = shared;
+    auto r1 = SyncOffMain(std::move(shared));
+    auto r2 = SyncOffMain(std::move(second));
+    CHECK(r1.IsOk() && r1.Value() == 42);
+    CHECK(r2.IsOk() && r2.Value() == 42);
+
+    auto eshared = fn::exec::Split(fail_int());
+    auto esecond = eshared;
+    auto re1 = SyncOffMain(std::move(eshared));
+    auto re2 = SyncOffMain(std::move(esecond));
+    CHECK(re1.IsErr() && re1.Error() == fn::exec::ExecError::Failed);
+    CHECK(re2.IsErr() && re2.Error() == fn::exec::ExecError::Failed);
+
+    fn::StopSource src;
+    src.request_stop();
+    auto sshared = fn::exec::Split(fn::exec::Just(1));
+    auto rs = SyncOffMain(
+        fn::exec::WithStop(std::move(sshared), src.token()),
+        dota::Duration{5.0f});
+    CHECK(rs.IsErr() && rs.Error() == fn::exec::ExecError::Cancelled);
+  }
+
+  // Round-1 review: typed senders (sender<T, E>) declare error_type
+  // (ExecError on built-in adapters; factories/erasure/terminals carry any
+  // wire E — see Suite 6d); lvalue AnySender connects by borrow —
+  // the op references the box, the sender keeps owning it.
+  {
+    static_assert(fn::exec::detail::IsTypedSender<decltype(fn::exec::Just(1))>);
+    static_assert(std::is_same_v<decltype(fn::exec::Just(1))::error_type,
+                                 fn::exec::ExecError>);
+    static_assert(fn::exec::detail::IsTypedSender<decltype(
+                  fn::exec::Schedule(fn::exec::WorkerPool()) |
+                  fn::exec::Then([]() noexcept {}))>);
+    fn::exec::AnySender<int> erased{fn::exec::Just(11)};
+    fn::exec::AsyncSlot<int> slot;
+    CHECK(slot.Start(erased));  // lvalue: borrow, not steal
+    CHECK(static_cast<bool>(erased));
+    auto taken = slot.TakeResult();
+    CHECK(taken.HasValue() && taken->IsOk() && taken->Value() == 11);
+  }
+
+  // Blockers 1+2+4: every quota box above (AnySender connect, detached
+  // block, split waiters) must be freed by now.
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 6b] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE 6c: fn::exec coverage — variadic joins, full
+// adapter x channel matrix, scope cancel, tick budget ====================
+bool RunSuite6c(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 6c] fn::exec: variadic joins, matrix, cancel, budget...\n");
+  host.MockReset();
+  host.MockSetTime(50.0f, 20.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+
+  auto fail_int = []() {
+    return fn::exec::Just(5) | fn::exec::Then([](int) noexcept {
+             return fn::Result<int, fn::exec::ExecError>::MakeErr(
+                 fn::exec::ExecError::Failed);
+           });
+  };
+
+  // 1. when_all N-ary: 5, 7 (void-mixed), 8 arms; error; stopped.
+  {
+    auto w5 = fn::exec::WhenAll(fn::exec::Just(1), fn::exec::Just(2),
+                                fn::exec::Just(3), fn::exec::Just(4),
+                                fn::exec::Just(5));
+    auto r5 = SyncOffMain(std::move(w5));
+    CHECK(r5.IsOk() && r5.Value()._0 == 1 && r5.Value()._1 == 2 &&
+          r5.Value()._2 == 3 && r5.Value()._3 == 4 && r5.Value()._4 == 5);
+
+    auto w7 = fn::exec::WhenAll(fn::exec::Just(1), fn::exec::Just(),
+                                fn::exec::Just(3), fn::exec::Just(),
+                                fn::exec::Just(5), fn::exec::Just(6),
+                                fn::exec::Just(7));
+    auto r7 = SyncOffMain(std::move(w7));
+    CHECK(r7.IsOk() && r7.Value()._0 == 1 && r7.Value()._1 == 3 &&
+          r7.Value()._2 == 5 && r7.Value()._3 == 6 && r7.Value()._4 == 7);
+
+    auto w8 = fn::exec::WhenAll(fn::exec::Just(1), fn::exec::Just(2),
+                                fn::exec::Just(3), fn::exec::Just(4),
+                                fn::exec::Just(5), fn::exec::Just(6),
+                                fn::exec::Just(7), fn::exec::Just(8));
+    auto r8 = SyncOffMain(std::move(w8));
+    CHECK(r8.IsOk() && r8.Value()._0 == 1 && r8.Value()._1 == 2 &&
+          r8.Value()._2 == 3 && r8.Value()._3 == 4 && r8.Value()._4 == 5 &&
+          r8.Value()._5 == 6 && r8.Value()._6 == 7 && r8.Value()._7 == 8);
+
+    auto we =
+        fn::exec::WhenAll(fn::exec::Just(1), fail_int(), fn::exec::Just(3));
+    auto re = SyncOffMain(std::move(we));
+    CHECK(re.IsErr() && re.Error() == fn::exec::ExecError::Failed);
+
+    auto ws = fn::exec::WhenAll(fn::exec::Just(1), fn::exec::JustStopped(),
+                                fn::exec::Just(3));
+    auto rs = SyncOffMain(std::move(ws));
+    CHECK(rs.IsErr() && rs.Error() == fn::exec::ExecError::Cancelled);
+  }
+
+  // 2. when_any N-ary: 2 arms, 5 arms, mixed types, error/stopped winners.
+  // All arms complete inline, so the lowest arm index always wins.
+  {
+    auto a2 = fn::exec::WhenAny(fn::exec::Just(1), fn::exec::Just(2));
+    auto r2 = SyncOffMain(std::move(a2));
+    CHECK(r2.IsOk() && r2.Value().Index() == 0);
+
+    auto a5 = fn::exec::WhenAny(fn::exec::Just(1), fn::exec::Just(2),
+                                fn::exec::Just(3), fn::exec::Just(4),
+                                fn::exec::Just(5));
+    auto r5 = SyncOffMain(std::move(a5));
+    CHECK(r5.IsOk() && r5.Value().Index() == 0);
+
+    auto am = fn::exec::WhenAny(fn::exec::Just(10), fn::exec::Just(2.5f));
+    auto rm = SyncOffMain(std::move(am));
+    CHECK(rm.IsOk() && rm.Value().Is<int>() && *rm.Value().Ptr<int>() == 10);
+
+    auto ae = fn::exec::WhenAny(fail_int(), fn::exec::Just(2));
+    auto re = SyncOffMain(std::move(ae));
+    CHECK(re.IsErr() && re.Error() == fn::exec::ExecError::Failed);
+
+    auto as = fn::exec::WhenAny(fn::exec::JustStopped(), fn::exec::Just(2));
+    auto rsv = SyncOffMain(std::move(as));
+    CHECK(rsv.IsErr() && rsv.Error() == fn::exec::ExecError::Cancelled);
+  }
+
+  // 3. retry x value/error/stopped; timeout x value/error/stopped/fires.
+  {
+    std::atomic<int> attempts{0};
+    auto flaky = [&]() {
+      return fn::exec::AsIdempotent(
+          fn::exec::Just(0) | fn::exec::Then([&attempts](int) noexcept {
+            const int n = attempts.fetch_add(1, std::memory_order_relaxed) + 1;
+            if (n < 3) {
+              return fn::Result<int, fn::exec::ExecError>::MakeErr(
+                  fn::exec::ExecError::Failed);
+            }
+            return fn::Result<int, fn::exec::ExecError>::MakeOk(n * 10);
+          }));
+    };
+    auto rr = SyncOffMain(
+        fn::exec::Retry(flaky(), fn::exec::detail::RetryPolicy{5}));
+    CHECK(rr.IsOk() && rr.Value() == 30 && attempts.load() == 3);
+
+    std::atomic<int> always{0};
+    auto always_fail = fn::exec::AsIdempotent(
+        fn::exec::Just(0) | fn::exec::Then([&always](int) noexcept {
+          always.fetch_add(1, std::memory_order_relaxed);
+          return fn::Result<int, fn::exec::ExecError>::MakeErr(
+              fn::exec::ExecError::Failed);
+        }));
+    auto rf = SyncOffMain(fn::exec::Retry(std::move(always_fail),
+                                          fn::exec::detail::RetryPolicy{3}));
+    CHECK(rf.IsErr() && rf.Error() == fn::exec::ExecError::Failed &&
+          always.load() == 3);
+
+    auto rstop = SyncOffMain(fn::exec::Retry(
+        fn::exec::AsIdempotent(fn::exec::JustStopped())));
+    CHECK(rstop.IsErr() &&
+          rstop.Error() == fn::exec::ExecError::Cancelled);
+
+    auto tv = SyncOffMain(
+        fn::exec::Timeout(fn::exec::Just(5), dota::Duration{30.0f}));
+    CHECK(tv.IsOk() && tv.Value() == 5);
+    auto te = SyncOffMain(
+        fn::exec::Timeout(fail_int(), dota::Duration{30.0f}));
+    CHECK(te.IsErr() && te.Error() == fn::exec::ExecError::Failed);
+    auto ts = SyncOffMain(
+        fn::exec::Timeout(fn::exec::JustStopped(), dota::Duration{30.0f}));
+    CHECK(ts.IsErr() && ts.Error() == fn::exec::ExecError::Cancelled);
+    // Already-past deadline: Timeout fires without any waiting.
+    auto tf = SyncOffMain(fn::exec::Timeout(
+        fn::exec::WithDeadline(fn::exec::Just(5), dota::Duration{-1.0f}),
+        dota::Duration{30.0f}));
+    CHECK(tf.IsErr() && tf.Error() == fn::exec::ExecError::DeadlineExceeded);
+  }
+
+  // 4. bulk / schedule / starts_on / on; just_error/just_stopped direct.
+  {
+    std::atomic<int> bulk_err_ran{0};
+    auto be = SyncOffMain(fail_int() |
+                          fn::exec::Bulk(4, 1, [&](size_t, int &) noexcept {
+                            bulk_err_ran.fetch_add(
+                                1, std::memory_order_relaxed);
+                          }));
+    CHECK(be.IsErr() && be.Error() == fn::exec::ExecError::Failed &&
+          bulk_err_ran.load() == 0);
+
+    fn::StopSource bsrc;
+    bsrc.request_stop();
+    std::atomic<int> bulk_stop_ran{0};
+    auto bs = SyncOffMain(fn::exec::WithStop(
+        fn::exec::Just(9) | fn::exec::Bulk(4, 1, [&](size_t, int &) noexcept {
+          bulk_stop_ran.fetch_add(1, std::memory_order_relaxed);
+        }),
+        bsrc.token()));
+    CHECK(bs.IsErr() && bs.Error() == fn::exec::ExecError::Cancelled &&
+          bulk_stop_ran.load() == 0);
+
+    fn::StopSource ssrc;
+    ssrc.request_stop();
+    fn::exec::AsyncSlot<int> sslot;
+    CHECK(sslot.Start(fn::exec::WithStop(
+        fn::exec::Schedule(fn::exec::GameTick()) |
+            fn::exec::Then([]() noexcept -> int { return 1; }),
+        ssrc.token())));
+    host.Tick(300, 0.033f);
+    auto sst = sslot.TakeResult();
+    CHECK(sst.HasValue() && sst->IsErr() &&
+          sst->Error() == fn::exec::ExecError::Cancelled);
+
+    fn::exec::AsyncSlot<int> tick_slot;
+    auto s = fn::exec::StartsOn(fn::exec::GameTick(), fn::exec::Just(3)) |
+             fn::exec::Then([](int v) noexcept { return v * 2; });
+    CHECK(tick_slot.Start(std::move(s)));
+    host.Tick(301, 0.033f);
+    auto st = tick_slot.TakeResult();
+    CHECK(st.HasValue() && st->IsOk() && st->Value() == 6);
+
+    auto on_r = SyncOffMain(fn::exec::On(
+        fn::exec::WorkerPool(),
+        fn::exec::Just(4) |
+            fn::exec::Then([](int v) noexcept { return v + 1; })));
+    CHECK(on_r.IsOk() && on_r.Value() == 5);
+    auto starts_r = SyncOffMain(
+        fn::exec::StartsOn(fn::exec::WorkerPool(), fn::exec::Just(7)));
+    CHECK(starts_r.IsOk() && starts_r.Value() == 7);
+
+    auto je = SyncOffMain(fn::exec::JustError(fn::exec::ExecError::Failed));
+    CHECK(je.IsErr() && je.Error() == fn::exec::ExecError::Failed);
+    auto js = SyncOffMain(fn::exec::JustStopped());
+    CHECK(js.IsErr() && js.Error() == fn::exec::ExecError::Cancelled);
+  }
+
+  // 5. Scope cancel is deterministic: a pre-requested stop never runs the
+  // body; fn::Scope cancels pending GameTick chains and drops results.
+  {
+    fn::StopSource src;
+    src.request_stop();
+    std::atomic<int> ran{0};
+    fn::exec::AsyncSlot<int> slot;
+    CHECK(slot.Start(fn::exec::WithStop(
+        fn::exec::Just(1) | fn::exec::Then([&ran](int v) noexcept {
+          ran.fetch_add(1, std::memory_order_relaxed);
+          return v;
+        }),
+        src.token())));
+    CHECK(ran.load(std::memory_order_relaxed) == 0);
+    auto taken = slot.TakeResult();
+    CHECK(taken.HasValue() && taken->IsErr() &&
+          taken->Error() == fn::exec::ExecError::Cancelled);
+
+    fn::Scope scope;
+    std::atomic<int> g1{0}, g2{0};
+    CHECK(scope.Spawn(fn::exec::Schedule(fn::exec::GameTick()) |
+                      fn::exec::Then([&g1]() noexcept -> int {
+                        g1.fetch_add(1, std::memory_order_relaxed);
+                        return 1;
+                      })));
+    CHECK(scope.Spawn(fn::exec::Schedule(fn::exec::GameTick()) |
+                      fn::exec::Then([&g2]() noexcept -> int {
+                        g2.fetch_add(1, std::memory_order_relaxed);
+                        return 2;
+                      })));
+    CHECK(!scope.PollReady());
+    scope.CancelAll();
+    CHECK(scope.PollReady());
+    host.Tick(302, 0.033f);
+    // Run-to-completion still executes bodies, but results are dropped.
+    CHECK(g1.load() == 1 && g2.load() == 1);
+    CHECK(scope.PollReady());
+  }
+
+  // 6. Tick budget: an over-budget continuation defers to the next tick
+  // instead of breaching it; a fresh budget runs a synthetic overload.
+  {
+    const double now = fn::exec::detail::ExecNowSec();
+    if (now >= 0.0) {
+      fn::exec::detail::TickQuantum q;
+      q.tick_start_sec = now - 10.0;  // deeply over the 2 ms budget
+      q.tick           = 41;
+      // Fake main-tick scheduler: records enqueues instead of touching the
+      // host, so the deferral boundary is exact with no timing involved.
+      struct Probe {
+        int enqueues = 0;
+        void *last_ctx = nullptr;
+        void (*last_fn)(void *) noexcept = nullptr;
+      };
+      struct FakeSched {
+        static constexpr bool kIsMainTick = true;
+        Probe *probe = nullptr;
+        void Enqueue(void (*fn)(void *) noexcept, void *ctx) noexcept {
+          if (probe) {
+            ++probe->enqueues;
+            probe->last_fn  = fn;
+            probe->last_ctx = ctx;
+          }
+        }
+      };
+      Probe     probe;
+      FakeSched sched{&probe};
+      fn::exec::detail::Env env{};
+      env.quantum = &q;
+      fn::exec::AsyncSlot<int> slot;
+      CHECK(slot.Start(fn::exec::Schedule(sched) |
+                           fn::exec::Then([]() noexcept -> int { return 1; }),
+                       env));
+      CHECK(probe.enqueues == 1 && probe.last_fn && !slot.IsReady());
+      // Over budget: dispatch re-enqueues instead of running the body.
+      probe.last_fn(probe.last_ctx);
+      CHECK(probe.enqueues == 2 && !slot.IsReady());
+      // Fresh budget: the same dispatch runs inline to completion.
+      q.NextTick(fn::exec::detail::ExecNowSec(), 42);
+      probe.last_fn(probe.last_ctx);
+      CHECK(slot.IsReady());
+      auto taken = slot.TakeResult();
+      CHECK(taken.HasValue() && taken->IsOk() && taken->Value() == 1);
+      CHECK(probe.enqueues == 2);
+    } else {
+      // No clock on this host: over-budget is unknowable, deferral never
+      // triggers — nothing to assert (documented IsExpired/OverBudget rule).
+      std::printf("[Suite 6c] no host clock, budget-deferral skipped\n");
+    }
+
+    // Synthetic overload under a fresh budget: everything runs this tick.
+    // (A generous budget keeps the test exact: the mock world's own tick
+    // cost is wall-clock outside this test's control. The boundary itself
+    // is pinned by the fake scheduler above.)
+    {
+      fn::exec::detail::TickQuantum q;
+      q.budget_ns = 500000000;
+      q.NextTick(fn::exec::detail::ExecNowSec(), 43);
+      constexpr int      kChains = 32;
+      std::atomic<int>   ran{0};
+      fn::exec::AsyncSlot<int> slots[kChains];
+      for (int i = 0; i < kChains; ++i) {
+        CHECK(slots[i].Start(fn::exec::Schedule(fn::exec::GameTick()) |
+                                 fn::exec::WithTickQuantum(q) |
+                                 fn::exec::Then([&ran]() noexcept -> int {
+                                   ran.fetch_add(1, std::memory_order_relaxed);
+                                   return 1;
+                                 })));
+      }
+      host.Tick(303, 0.033f);
+      CHECK(ran.load(std::memory_order_relaxed) == kChains);
+      for (int i = 0; i < kChains; ++i) {
+        CHECK(slots[i].IsReady());
+      }
+    }
+  }
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 6c] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE 6d: domain wire errors — sender<T, E> ====================
+// Round-2 review: factories (JustError), type-erasure (AnySender) and
+// terminals (AsyncSlot/SyncWait) preserve a domain wire E end to end —
+// CastError::BadCast arrives as BadCast, never collapsed to Failed.
+namespace {
+// Minimal domain-error value sender for Suite 6d: sender<int, CastError>.
+struct DomainIntSender : fn::exec::detail::SenderTag {
+  using value_type = int;
+  using error_type = fn::exec::CastError;
+  static constexpr bool kNeedsMainTick = false;
+  static constexpr bool kIsIdempotent = true;
+  int v = 0;
+
+  explicit DomainIntSender(int vv) noexcept : v(vv) {}
+
+  template <typename Rcvr>
+  struct Op {
+    int  v;
+    Rcvr rcvr;
+    fn::exec::detail::Env env{};
+
+    template <typename R>
+    Op(int vv, R&& r) noexcept : v(vv), rcvr(std::forward<R>(r)) {
+      env = fn::exec::detail::GetEnvOf(rcvr);
+    }
+
+    Op(const Op&) = delete;
+    Op& operator=(const Op&) = delete;
+    Op(Op&&) = delete;
+    Op& operator=(Op&&) = delete;
+
+    void Start() noexcept {
+      if (fn::exec::detail::IsStopRequested(env)) {
+        rcvr.SetStopped();
+        return;
+      }
+      rcvr.SetValue(v);
+    }
+  };
+
+  template <typename Rcvr>
+  Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
+    return Op<Rcvr>{v, std::move(rcvr)};
+  }
+
+  template <typename Rcvr>
+  Op<Rcvr> Connect(Rcvr rcvr) const& noexcept {
+    return Op<Rcvr>{v, std::move(rcvr)};
+  }
+};
+
+// SyncOffMain for a generic wire E (mirrors the ExecError-only helper above:
+// SyncWait* must not run on the main thread).
+template <typename Sender>
+auto DomainSyncOffMain(Sender&& s, dota::Duration timeout = dota::Duration{30.0f}) {
+  using S = std::remove_cvref_t<Sender>;
+  using R = fn::Result<typename S::value_type, typename S::error_type>;
+  auto boxed = std::make_shared<std::optional<S>>(std::move(s));
+  R out = R::MakeErr(typename S::error_type{});
+  std::thread th([boxed, &out, timeout]() noexcept {
+    if (boxed && *boxed) {
+      out = fn::exec::SyncWaitTimeout(std::move(**boxed), timeout);
+    }
+  });
+  th.join();
+  return out;
+}
+}  // namespace
+
+bool RunSuite6d(const HostBindings& host,
+                const dota::detail::CoreApiTable* api) {
+  std::printf("[Suite 6d] fn::exec: domain wire errors (sender<T,E>)...\n");
+  host.MockReset();
+  host.MockSetTime(50.0f, 20.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+
+  // 1. Factories carry the domain E natively (no ToExecError collapse):
+  //    compile-time wire contract.
+  static_assert(fn::exec::detail::IsWireError<fn::exec::CastError>);
+  static_assert(fn::exec::detail::IsWireError<fn::exec::OrderError>);
+  static_assert(std::is_same_v<decltype(fn::exec::JustError(
+                                   fn::exec::CastError::BadCast))::error_type,
+                               fn::exec::CastError>);
+  static_assert(std::is_same_v<decltype(fn::exec::JustError(
+                                   fn::exec::OrderError::BadOrder))::error_type,
+                               fn::exec::OrderError>);
+  static_assert(fn::exec::detail::IsTypedSender<DomainIntSender>);
+  static_assert(std::is_same_v<DomainIntSender::error_type,
+                               fn::exec::CastError>);
+  // Control-code mapping: Cancelled stays Cancelled on a domain wire, any
+  // other ExecError control code degrades to the domain Failed; ExecError
+  // itself is the identity. Adapter-side ToExecError still collapses to
+  // Failed (documented lossy boundary, unchanged).
+  static_assert(fn::exec::detail::ToWireError<fn::exec::CastError>(
+                    fn::exec::ExecError::Cancelled) ==
+                fn::exec::CastError::Cancelled);
+  static_assert(fn::exec::detail::ToWireError<fn::exec::CastError>(
+                    fn::exec::ExecError::Timeout) ==
+                fn::exec::CastError::Failed);
+  static_assert(fn::exec::detail::ToWireError<fn::exec::ExecError>(
+                    fn::exec::ExecError::Timeout) ==
+                fn::exec::ExecError::Timeout);
+  static_assert(fn::exec::detail::ToExecError(
+                    fn::exec::CastError::BadCast) ==
+                fn::exec::ExecError::Failed);
+
+  // 2. AsyncSlot preserves a domain error end to end (was: Failed).
+  {
+    fn::exec::AsyncSlot<void, fn::exec::CastError> slot;
+    CHECK(slot.Start(fn::exec::JustError(fn::exec::CastError::BadCast)));
+    auto taken = slot.TakeResult();
+    CHECK(taken.HasValue() && taken->IsErr() &&
+          taken->Error() == fn::exec::CastError::BadCast);
+  }
+
+  // 3. AsyncSlot carries a domain value sender (value channel + wire E).
+  {
+    fn::exec::AsyncSlot<int, fn::exec::CastError> slot;
+    CHECK(slot.Start(DomainIntSender{7}));
+    auto taken = slot.TakeResult();
+    CHECK(taken.HasValue() && taken->IsOk() && taken->Value() == 7);
+  }
+
+  // 4. AnySender erases a domain sender and AsyncSlot receives it, both via
+  //    move-steal and via const& borrow — quota-neutral.
+  {
+    fn::exec::AnySender<int, fn::exec::CastError> erased{DomainIntSender{11}};
+    fn::exec::AsyncSlot<int, fn::exec::CastError> slot;
+    CHECK(slot.Start(erased));  // lvalue: borrow, not steal
+    CHECK(static_cast<bool>(erased));
+    auto taken = slot.TakeResult();
+    CHECK(taken.HasValue() && taken->IsOk() && taken->Value() == 11);
+
+    fn::exec::AnySender<void, fn::exec::CastError> everrored{
+        fn::exec::JustError(fn::exec::CastError::BadCast)};
+    fn::exec::AsyncSlot<void, fn::exec::CastError> eslot;
+    CHECK(eslot.Start(std::move(everrored)));  // rvalue: steal
+    CHECK(!static_cast<bool>(everrored));
+    auto etaken = eslot.TakeResult();
+    CHECK(etaken.HasValue() && etaken->IsErr() &&
+          etaken->Error() == fn::exec::CastError::BadCast);
+  }
+
+  // 5. SyncWaitTimeout preserves a domain error (OrderError), off the main
+  //    thread like every other SyncWait* driver; AsyncSlot receives an
+  //    OrderError-erased sender inline (erasure path, no SyncWait needed —
+  //    AnySender erases kNeedsMainTick=true, so SyncWait* refuses it by
+  //    design, same as for the ExecError channel).
+  {
+    auto r = DomainSyncOffMain(
+        fn::exec::JustError(fn::exec::OrderError::BadOrder));
+    CHECK(r.IsErr() && r.Error() == fn::exec::OrderError::BadOrder);
+
+    fn::exec::AnySender<void, fn::exec::OrderError> oerased{
+        fn::exec::JustError(fn::exec::OrderError::BadOrder)};
+    fn::exec::AsyncSlot<void, fn::exec::OrderError> oslot;
+    CHECK(oslot.Start(std::move(oerased)));
+    auto otaken = oslot.TakeResult();
+    CHECK(otaken.HasValue() && otaken->IsErr() &&
+          otaken->Error() == fn::exec::OrderError::BadOrder);
+  }
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 6d] PASSED\n");
   return true;
 }
 
@@ -10565,9 +11557,52 @@ bool RunSuite38(const HostBindings &host,
   return true;
 }
 
-bool RunSuite39(const HostBindings &host,
+// ==================== SUITE 39: SpecialKey kind coverage (SAM-62 P8) ====
+// Measures the share of untagged (Float-fallback) SpecialKey rows in the
+// generated kSpecialKinds table. Informational only: a high Float share
+// means most specials still read as raw float and follow-up tag work from
+// KV-names is warranted, not a build failure.
+bool RunSuite39() {
+  std::printf("[Suite 39] SpecialKey kind coverage (P8 measurement)...\n");
+  static_assert(SpecialValueKind::Percent != SpecialValueKind::Float);
+  static_assert(
+      std::is_same_v<SpecialKindType<SpecialValueKind::Percent>::Type,
+                     Percent>);
+  const size_t total = sizeof(kSpecialKinds) / sizeof(kSpecialKinds[0]);
+  CHECK(total > 0);
+  size_t untagged = 0;
+  size_t percent = 0;
+  for (const auto &e : kSpecialKinds) {
+    if (e.kind == SpecialValueKind::Float)
+      ++untagged;
+    else if (e.kind == SpecialValueKind::Percent)
+      ++percent;
+  }
+  // SAM-62 P8 gate: Percent must be live (pinned `*_pct` keys), not dead.
+  CHECK(percent > 0);
+  const double pct =
+      static_cast<double>(untagged) * 100.0 / static_cast<double>(total);
+  const size_t tagged = total - untagged;
+  const double tagged_pct = 100.0 - pct;
+  std::printf("[Suite 39] kSpecialKinds rows=%zu untagged(Float)=%zu (%.1f%%); "
+              "Percent rows=%zu read as dota::Percent\n",
+              total, untagged, pct, percent);
+  // SAM-62 P8 acceptance (SDK-DESIGN-RU R8): the untagged share on real data
+  // decides follow-up tag work from KV-names/linked-data when it stays above
+  // 30-40%. Printed every run so the PR/CI log carries the measured share.
+  std::printf("[Suite 39] tagged(non-Float)=%zu (%.1f%%)\n", tagged,
+              tagged_pct);
+  std::printf("[Suite 39 kinds] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE 41 (SAM-60 rayon layer): snapshots, =========
+// par-query, fork-join, speculate, phases (dev). Numbered 41 for a unique
+// suite number (Suite 39 measures the generated kSpecialKinds table).
+// Both run from main().
+bool RunSuite41(const HostBindings &host,
                 const dota::detail::CoreApiTable *api) {
-  std::printf("[Suite 39] SAM-60 rayon layer: snapshots, par-query, fork-join, "
+  std::printf("[Suite 41] SAM-60 rayon layer: snapshots, par-query, fork-join, "
               "speculate, phases...\n");
   host.MockReset();
   host.MockSetTime(50.0f, 20.0f,
@@ -10666,7 +11701,7 @@ bool RunSuite39(const HostBindings &host,
           std::chrono::duration_cast<std::chrono::microseconds>(
               std::chrono::steady_clock::now() - t0)
               .count();
-      std::printf("[Suite 39] snapshot+grid tick cost: %lld us (rows=%zu "
+      std::printf("[Suite 41] snapshot+grid tick cost: %lld us (rows=%zu "
                   "cells=%zu bytes=%zu)\n",
                   us, tc.rows, bb.cells, tc.bytes_total);
       CHECK(us < 100000); // регресс-гейт (100 мс), не перф-бюджет
@@ -10741,7 +11776,7 @@ bool RunSuite39(const HostBindings &host,
           std::chrono::duration_cast<std::chrono::microseconds>(
               std::chrono::steady_clock::now() - t0)
               .count();
-      std::printf("[Suite 39] full-mid snapshot+grid: %lld us (rows=%zu "
+      std::printf("[Suite 41] full-mid snapshot+grid: %lld us (rows=%zu "
                   "cells=%zu bytes=%zu)\n",
                   bus, bcost.rows, bnd.cells, bcost.bytes_total);
       CHECK(bus < 100000);
@@ -11199,9 +12234,8 @@ bool RunSuite39(const HostBindings &host,
       CHECK(sres.Value().decided && sres.Value().index == 1);
       CHECK(sres.Value().score == 0.95f);
     }
-    // snapshot-bound оценка — только блокирующая: вид держит вызывающий.
-    // sender-форма со снапшотом запрещена (пул исполнил бы позже на
-    // ротированных буферах хоста).
+    // snapshot-bound оценка: блокирующая (вид держит вызывающий) и
+    // sender-форма (варианты-сендеры читают только снапшот).
     {
       dota::SnapshotView snap0;
       snap0.tick = api->GameRules_GetTick();
@@ -11218,6 +12252,11 @@ bool RunSuite39(const HostBindings &host,
       const fn::exec::SpecOutcome gout = fn::exec::speculate_snapshot(
           fn::exec::first_above(0.8f), snap0, size_t{0}, g0, g1);
       CHECK(gout.decided && gout.index == 0 && gout.score == 0.9f);
+      auto gsnd = fn::exec::speculate_sender(fn::exec::first_above(0.8f),
+                                             snap0, size_t{0}, g0, g1);
+      auto gres = SyncOffMain(std::move(gsnd));
+      CHECK(gres.IsOk());
+      CHECK(gres.Value().decided && gres.Value().index == 0);
       snap0.Release();
     }
   }
@@ -11373,7 +12412,7 @@ bool RunSuite39(const HostBindings &host,
         std::chrono::duration_cast<std::chrono::microseconds>(
             std::chrono::steady_clock::now() - t0)
             .count();
-    std::printf("[Suite 39] hero scoring (4 workers): %lld us (rows=%zu "
+    std::printf("[Suite 41] hero scoring (4 workers): %lld us (rows=%zu "
                 "score=%.1f)\n",
                 us, static_cast<size_t>(rows_par.Size()),
                 static_cast<double>(scored_4));
@@ -11385,7 +12424,439 @@ bool RunSuite39(const HostBindings &host,
 
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   host.MockReset();
-  std::printf("[Suite 39] PASSED\n");
+  std::printf("[Suite 41] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE 40 (SAM-62 verb coverage) ====================
+// Runs as RunSuite40Sam62: dev already defines RunSuite40 (SAM-65 reference
+// practices) with the same signature. Both run from main().
+// Every new SAM-62 public method maps to L0 verbs and has a MockWorld test
+// (SDK-DESIGN-RU §2.4 verb-coverage gate): Orders::Submit/SubmitWithTag/
+// ReviewOrder/ResolveStage, netmsg MoveOrder/CastTargetOrder/GcMessage::Send
+// (ToAbi + Send) and events::ListenAs.
+bool RunSuite40Sam62(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 40] SAM-62 verb coverage (orders/netmsg/events)...\n");
+  host.MockReset();
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+  (void)PopAllOrders(host);
+
+  CHero me(Handle{s.hero});
+  CHECK(static_cast<bool>(me));
+  CEntity foe{Handle{s.enemy_hero}};
+  CHECK(foe.IsValid());
+  CAbility laguna{Handle{s.laguna}};
+  CHECK(laguna.IsValid());
+
+  // 1. Orders::Submit: MoveToPosition to a nonzero pos, then to map center.
+  {
+    orders::OrderBuilder b{};
+    b.order = Enum::UnitOrder::MoveToPosition;
+    b.issuer = me;
+    b.pos = WorldPos{500.0f, -200.0f, 128.0f};
+    auto rc = orders::Submit(b);
+    CHECK(rc.IsOk());
+    CHECK(rc.Value().tag.IsValid());
+    CHECK(rc.Value().order == Enum::UnitOrder::MoveToPosition);
+    auto got = PopAllOrders(host);
+    CHECK(got.size() == 1);
+    CHECK(got[0].order == Enum::UnitOrder::MoveToPosition);
+    CHECK(got[0].issuer == me.Id());
+    CHECK(got[0].target_pos.x == 500.0f);
+    CHECK(got[0].target_pos.y == -200.0f);
+
+    // WorldPos{0,0,0} is a reachable map point (mid-river), not a missing
+    // position: it must submit, never BadPosition.
+    orders::OrderBuilder mid{};
+    mid.order = Enum::UnitOrder::MoveToPosition;
+    mid.issuer = me;
+    mid.pos = WorldPos{0.0f, 0.0f, 0.0f};
+    auto mid_rc = orders::Submit(mid);
+    CHECK(mid_rc.IsOk());
+    auto mid_got = PopAllOrders(host);
+    CHECK(mid_got.size() == 1);
+    CHECK(mid_got[0].target_pos.x == 0.0f);
+    CHECK(mid_got[0].target_pos.y == 0.0f);
+  }
+
+  // 2. Orders::SubmitWithTag: fail-closed validation + custom ttl + tag echo.
+  {
+    // Missing pos for a kOrderArgPos verb, missing direction for kOrderArgDir.
+    orders::OrderBuilder no_pos{};
+    no_pos.order = Enum::UnitOrder::MoveToPosition;
+    no_pos.issuer = me;
+    CHECK(orders::SubmitWithTag(no_pos, orders::NextTag()).Error() ==
+          orders::OrderError::BadPosition);
+    CHECK(PopAllOrders(host).empty());
+
+    orders::OrderBuilder no_dir{};
+    no_dir.order = Enum::UnitOrder::MoveToDirection;
+    no_dir.issuer = me;
+    no_dir.pos = WorldPos{100.0f, 100.0f, 128.0f};
+    CHECK(orders::SubmitWithTag(no_dir, orders::NextTag()).Error() ==
+          orders::OrderError::BadDirection);
+    CHECK(PopAllOrders(host).empty());
+
+    // VectorTargetPosition with both fields submits.
+    orders::OrderBuilder vec{};
+    vec.order = Enum::UnitOrder::VectorTargetPosition;
+    vec.issuer = me;
+    vec.pos = WorldPos{100.0f, 100.0f, 128.0f};
+    vec.direction = WorldPos{1.0f, 0.0f, 0.0f};
+    CHECK(orders::Submit(vec).IsOk());
+    CHECK(PopAllOrders(host).size() == 1);
+
+    // Missing target/ability for CastTarget; None/unknown order; bad issuer.
+    orders::OrderBuilder no_target{};
+    no_target.order = Enum::UnitOrder::CastTarget;
+    no_target.issuer = me;
+    no_target.ability = laguna;
+    CHECK(orders::SubmitWithTag(no_target, orders::NextTag()).Error() ==
+          orders::OrderError::BadTarget);
+
+    orders::OrderBuilder no_ability{};
+    no_ability.order = Enum::UnitOrder::CastTarget;
+    no_ability.issuer = me;
+    no_ability.target = foe;
+    CHECK(orders::SubmitWithTag(no_ability, orders::NextTag()).Error() ==
+          orders::OrderError::BadAbility);
+
+    orders::OrderBuilder none{};
+    none.order = Enum::UnitOrder::None;
+    none.issuer = me;
+    CHECK(orders::SubmitWithTag(none, orders::NextTag()).Error() ==
+          orders::OrderError::BadOrder);
+
+    orders::OrderBuilder unknown{};
+    unknown.order = static_cast<Enum::UnitOrder>(0xDEAD);
+    unknown.issuer = me;
+    CHECK(orders::SubmitWithTag(unknown, orders::NextTag()).Error() ==
+          orders::OrderError::BadOrder);
+
+    orders::OrderBuilder no_issuer{};
+    no_issuer.order = Enum::UnitOrder::HoldPosition;
+    CHECK(orders::SubmitWithTag(no_issuer, orders::NextTag()).Error() ==
+          orders::OrderError::BadIssuer);
+    CHECK(PopAllOrders(host).empty());
+
+    // HoldPosition takes no args: submits with no pos set.
+    orders::OrderBuilder hold{};
+    hold.order = Enum::UnitOrder::HoldPosition;
+    hold.issuer = me;
+    auto hold_rc = orders::Submit(hold);
+    CHECK(hold_rc.IsOk());
+    auto hold_got = PopAllOrders(host);
+    CHECK(hold_got.size() == 1);
+    CHECK(hold_got[0].order == Enum::UnitOrder::HoldPosition);
+
+    // Custom ttl + explicit tag: receipt echoes the tag, ToAbi packs it.
+    orders::OrderBuilder ttl{};
+    ttl.order = Enum::UnitOrder::MoveToPosition;
+    ttl.issuer = me;
+    ttl.pos = WorldPos{10.0f, 20.0f, 128.0f};
+    const orders::OrderTag tag = orders::NextTag(7);
+    auto ttl_rc = orders::SubmitWithTag(ttl, tag, 4242);
+    CHECK(ttl_rc.IsOk());
+    CHECK(ttl_rc.Value().tag == tag);
+    const TaggedOrderAbi raw = ttl.ToAbi(tag, 4242);
+    CHECK(raw.ttl_ms == 4242);
+    CHECK(raw.tag_hash == orders::TagHash(tag));
+    CHECK(raw.order.target_pos.x == 10.0f);
+    CHECK(ttl.ToAbi(tag).ttl_ms == dota::detail::kDefaultOrderTtlMs);
+    CHECK(PopAllOrders(host).size() == 1);
+  }
+
+  // 3. ReviewOrder/ResolveStage: Allow submits, Veto drops, Rewrite mutates.
+  {
+    orders::OrderBuilder b{};
+    b.order = Enum::UnitOrder::MoveToPosition;
+    b.issuer = me;
+    b.pos = WorldPos{300.0f, 0.0f, 128.0f};
+
+    auto allow = orders::ReviewOrder(b, false, false);
+    CHECK(allow.stage == orders::OrderStage::Allow);
+    CHECK(allow.tag.IsValid());
+    auto allow_rc = orders::ResolveStage(allow);
+    CHECK(allow_rc.IsOk());
+    CHECK(allow_rc.Value().tag == allow.tag);
+    auto allow_got = PopAllOrders(host);
+    CHECK(allow_got.size() == 1);
+    CHECK(allow_got[0].target_pos.x == 300.0f);
+
+    auto veto_manual = orders::ReviewOrder(b, true, false);
+    CHECK(veto_manual.stage == orders::OrderStage::Veto);
+    CHECK(orders::ResolveStage(veto_manual).Error() ==
+          orders::OrderError::Vetoed);
+
+    auto veto_claim = orders::ReviewOrder(b, false, true);
+    CHECK(veto_claim.stage == orders::OrderStage::Veto);
+    CHECK(orders::ResolveStage(veto_claim).Error() ==
+          orders::OrderError::Vetoed);
+    CHECK(PopAllOrders(host).empty());
+
+    auto rewrite = orders::ReviewOrder(b, false, false);
+    rewrite.stage = orders::OrderStage::Rewrite;
+    rewrite.proposal.pos = WorldPos{600.0f, 0.0f, 128.0f};
+    CHECK(orders::ResolveStage(rewrite).IsOk());
+    auto rewrite_got = PopAllOrders(host);
+    CHECK(rewrite_got.size() == 1);
+    CHECK(rewrite_got[0].target_pos.x == 600.0f);
+  }
+
+  // 4. netmsg: MoveOrder/CastTargetOrder ToAbi + Send, GcMessage fail-closed.
+  {
+    netmsg::MoveOrder mv{};
+    mv.issuer = me.Id();
+    mv.pos = WorldPos{10.0f, 20.0f, 128.0f};
+    const StructuredOrderAbi mv_abi = mv.ToAbi();
+    CHECK(mv_abi.order == Enum::UnitOrder::MoveToPosition);
+    CHECK(mv_abi.issuer_count == 1);
+    CHECK(mv_abi.issuers[0] == me.Id());
+    CHECK(mv_abi.position.x == 10.0f);
+    CHECK(mv_abi.position.y == 20.0f);
+    mv.Send();
+    auto mv_got = PopAllOrders(host);
+    CHECK(mv_got.size() == 1);
+    CHECK(mv_got[0].order == Enum::UnitOrder::MoveToPosition);
+    CHECK(mv_got[0].issuer == me.Id());
+    CHECK(mv_got[0].target_pos.x == 10.0f);
+
+    netmsg::CastTargetOrder ct{};
+    ct.issuer = me.Id();
+    ct.target = foe.Id();
+    ct.ability = laguna.Id();
+    const StructuredOrderAbi ct_abi = ct.ToAbi();
+    CHECK(ct_abi.order == Enum::UnitOrder::CastTarget);
+    CHECK(ct_abi.target == foe.Id());
+    CHECK(ct_abi.ability == laguna.Id());
+    ct.Send();
+    auto ct_got = PopAllOrders(host);
+    CHECK(ct_got.size() == 1);
+    CHECK(ct_got[0].order == Enum::UnitOrder::CastTarget);
+    CHECK(ct_got[0].target_unit == foe.Id());
+    CHECK(ct_got[0].ability == laguna.Id());
+
+    // MockWorld has no GC corpus: Send reports failure without side effects.
+    netmsg::GcMessage<0xABCDEF01u, 8, 64> gc{};
+    gc.request[0] = 0x42;
+    CHECK(!gc.Send());
+    CHECK(gc.response_size == 0);
+  }
+
+  // 5. events::ListenAs: filtered by payload View, cursor advances past all.
+  {
+    GameEventExAbi kill{};
+    kill.name = static_cast<Hash32>(events::GameEventId::DotaPlayerKill);
+    kill.entity = me.Id();
+    kill.value_count = 1;
+    kill.values[0].key_hash =
+        static_cast<uint32_t>(events::GameEventKey::Bounty);
+    kill.values[0].type =
+        static_cast<uint8_t>(events::GameEventKeyType::Short);
+    kill.values[0].i = 300;
+    api->Events_PostGameEx(&kill);
+
+    GameEventExAbi decoy{};
+    decoy.name = static_cast<Hash32>(events::GameEventId::PlayerConnect);
+    decoy.entity = me.Id();
+    decoy.value_count = 0;
+    api->Events_PostGameEx(&decoy);
+
+    uint64_t cursor = 0;
+    int visits = 0;
+    int64_t bounty_seen = -1;
+    events::ListenAs<events::payload::DotaPlayerKill::View>(
+        cursor, [&](events::payload::DotaPlayerKill::View v) {
+          ++visits;
+          auto bounty = v.Bounty();
+          if (bounty.HasValue())
+            bounty_seen = bounty.Value();
+        });
+    CHECK(visits == 1);
+    CHECK(bounty_seen == 300);
+
+    int revisits = 0;
+    events::ListenAs<events::payload::DotaPlayerKill::View>(
+        cursor, [&](events::payload::DotaPlayerKill::View v) {
+          (void)v;
+          ++revisits;
+        });
+    CHECK(revisits == 0);
+  }
+
+  host.MockReset();
+  std::printf("[Suite 40 SAM-62] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE 40: SAM-65 reference practices, idealized ===
+//
+// Each adopted practice is exercised here on MockWorld; the suite reads as
+// the usage example for the ideal form. P1/P2/P5/P6/P7 are new SDK surface
+// from SAM-65; P3/P4/P8 pin already-landed surface (SAM-60/SAM-62) so it
+// cannot regress silently.
+bool RunSuite40(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 40] SAM-65 reference practices (OrderTag/Decision, "
+              "gated policy, query, guards, serial, derived, specials)...\n");
+  host.MockReset();
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+  (void)PopAllOrders(host);
+  const CNPC me(Handle{s.hero});
+  const CNPC enemy(Handle{s.enemy_hero});
+  CHECK(static_cast<bool>(me) && static_cast<bool>(enemy));
+
+  auto move_to = [&](float x, float y) {
+    orders::OrderBuilder b{};
+    b.order = Enum::UnitOrder::MoveToPosition;
+    b.issuer = me.Id();
+    b.pos = WorldPos{x, y, 128.0f};
+    return b;
+  };
+
+  // P1: OrderTag + OrderDecision (Allow / Veto / Rewrite as values).
+  {
+    OrderTag t0 = orders::NextTag(3);
+    OrderTag t1 = orders::NextTag(3);
+    CHECK(t0.IsValid() && t1.IsValid() && !(t0 == t1));
+
+    orders::OrderStageEvent veto_ev =
+        orders::ReviewOrder(move_to(100.0f, 200.0f), true, false);
+    CHECK(veto_ev.stage == orders::OrderDecision::Veto);
+    auto veto_r = orders::ResolveStage(veto_ev);
+    CHECK(!veto_r.IsOk() &&
+          veto_r.Error() == orders::OrderError::Vetoed);
+    OrderEvent got[4]{};
+    CHECK(host.MockPopOrders(got, 4) == 0); // veto: host untouched
+
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
+    orders::OrderStageEvent allow_ev =
+        orders::ReviewOrder(move_to(100.0f, 200.0f), false, false);
+    CHECK(allow_ev.stage == orders::OrderDecision::Allow);
+    auto ok_r = orders::ResolveStage(allow_ev);
+    CHECK(ok_r.IsOk() && ok_r.Value().tag.IsValid());
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].order == Enum::UnitOrder::MoveToPosition);
+
+    orders::OrderStageEvent rw_ev =
+        orders::ReviewOrder(move_to(100.0f, 200.0f), false, false);
+    rw_ev.stage = orders::OrderDecision::Rewrite;
+    rw_ev.proposal.pos = WorldPos{300.0f, 300.0f, 128.0f};
+    CHECK(orders::ResolveStage(rw_ev).IsOk());
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].target_pos.x == 300.0f);
+  }
+
+  // P2: Humanizer-as-platform — one gated submit (phase + budget +
+  // manual override + foreign claim), fail-closed with a reason.
+  {
+    (void)PopAllOrders(host);
+    const orders::OrderGatePolicy policy{};
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Think);
+    auto phased =
+        orders::SubmitGated(move_to(110.0f, 210.0f), policy, false, false, 8);
+    CHECK(!phased.IsOk() &&
+          phased.Error() == orders::OrderError::WrongPhase);
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
+    auto spent = orders::SubmitGated(move_to(110.0f, 210.0f), policy, false,
+                                     false, 0);
+    CHECK(!spent.IsOk() &&
+          spent.Error() == orders::OrderError::BudgetExhausted);
+    auto over = orders::SubmitGated(move_to(110.0f, 210.0f), policy, true,
+                                    false, 8);
+    CHECK(!over.IsOk() && over.Error() == orders::OrderError::Vetoed);
+    auto claimed = orders::SubmitGated(move_to(110.0f, 210.0f), policy, false,
+                                       true, 8);
+    CHECK(!claimed.IsOk() && claimed.Error() == orders::OrderError::Vetoed);
+    OrderEvent got[4]{};
+    CHECK(host.MockPopOrders(got, 4) == 0); // four gates, zero emissions
+    auto ok = orders::SubmitGated(move_to(110.0f, 210.0f), policy, false,
+                                  false, 8);
+    CHECK(ok.IsOk() && ok.Value().tag.IsValid());
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].target_pos.x == 110.0f);
+  }
+
+  // P5: low-level stays first-class — raw tagged verb and typed core submit
+  // compose over the same transport, no hidden path.
+  {
+    (void)PopAllOrders(host);
+    CHECK(orders::IssueTagged(Enum::UnitOrder::MoveToPosition, me, {},
+                              Vector{500.0f, 500.0f, 128.0f}, {}, 7u));
+    OrderEvent got[4]{};
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].target_pos.x == 500.0f);
+  }
+
+  // P3: one query protocol — UnitStream with radius over the same handles.
+  {
+    UnitStream<CNPC, 64> foes;
+    CHECK(foes.Push(me));
+    CHECK(foes.Push(enemy));
+    auto found = foes.EnemiesOf(me).Alive().ClosestTo(me.GetAbsOrigin());
+    CHECK(found.HasValue() && found->Id() == enemy.Id());
+
+    UnitStream<CNPC, 64> near;
+    CHECK(near.Push(me));
+    CHECK(near.Push(enemy));
+    near.InRadiusOf(me, Distance{500.0f}); // hero at 0,0 — enemy at 420
+    CHECK(near.Size() == 2);
+    UnitStream<CNPC, 64> tight;
+    CHECK(tight.Push(me));
+    CHECK(tight.Push(enemy));
+    tight.InRadiusOf(me, Distance{100.0f});
+    CHECK(tight.Size() == 1 && tight[0].Id() == me.Id());
+  }
+
+  // P4+P8: compile-time guards + generated typed specials, no strings.
+  {
+    const CAbility lsa_abil(Handle{s.lsa});
+    CHECK(lsa_abil.Is(AbilityId::LinaLightStrikeArray));
+    auto lsa_t = lsa_abil.As<abilities::LinaLightStrikeArray>();
+    CHECK(lsa_t.HasValue()); // Option narrowing instead of a runtime guard
+    CHECK(lsa_t->LightStrikeArrayDamage() == 180_dmg);
+    CHECK(lsa_t->LightStrikeArrayStunDuration() == 1.9_s);
+    CHECK(lsa_t->LightStrikeArrayAoe() == 250_u);
+    CHECK(lsa_t->DamageDealt() == 180.0f);
+    auto not_lsa = CAbility(Handle{s.blink}).As<abilities::LinaLightStrikeArray>();
+    CHECK(!not_lsa.HasValue());
+  }
+
+  // P7: derived state computed once from one snapshot.
+  {
+    static_assert(DeriveVitals(nullptr).pct == 0.0f);
+    static_assert(DeriveVitals(nullptr).mana_pct == 0.0f);
+    const VitalDerived v = DeriveVitals(me.Snapshot());
+    CHECK(v.alive);
+    CHECK(v.hp == 850.0f && v.max_hp == 1000.0f);
+    CHECK_NEAR(v.pct, 0.85f, 1e-6f);
+    CHECK_NEAR(v.mana_pct, 600.0f / 700.0f, 1e-6f);
+
+    const CAbility lsa_abil(Handle{s.lsa});
+    const Duration delay =
+        lsa_abil.DeliveryDelay(me, WorldPos{420.0f, 0.0f, 128.0f});
+    CHECK(delay.seconds >= 0.45f); // cast point, plus turn + half ping
+    CHECK(delay.seconds < 0.45f + 2.0f);
+  }
+
+  // P6: serial-checked handles — despawn resolves to null/Option, never UB.
+  {
+    CHECK(me.IsLive());
+    CHECK(CAbility(Handle{s.lsa}).IsLive());
+    CHECK(CModifier(Handle{s.buff}).IsLive());
+    host.MockDestroyEntity(s.enemy_hero);
+    host.Tick(900, 0.033f);
+    const CEntity ghost(Handle{s.enemy_hero});
+    CHECK(static_cast<bool>(ghost)); // still a well-formed handle...
+    CHECK(!ghost.IsLive());          // ...but serial-checked as dead
+    CHECK(ghost.Snapshot() == nullptr);
+  }
+
+  dota::PhaseBeacon::SetCurrent(dota::TickPhase::Unknown);
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  host.MockReset();
+  std::printf("[Suite 40] PASSED\n");
   return true;
 }
 
@@ -11396,7 +12867,9 @@ int main(int argc, char **argv) {
   TestPaths paths{};
   if (!ParseArgs(argc, argv, paths)) {
     std::fprintf(stderr, "[ERROR] Missing required paths. Pass --host-dll "
-                         "--test-dll --test-obj --farmer-dll --farmer-obj.\n");
+                         "--test-dll --test-obj --farmer-dll --farmer-obj "
+                         "[--sam68-tinker-dll --sam68-stacker-dll "
+                         "--sam68-ward-dll].\n");
     return 1;
   }
 
@@ -11426,12 +12899,39 @@ int main(int argc, char **argv) {
     ok = ok && RunSafeAutoFarmerLifecycle(host, api, paths.farmer_dll,
                                           "Suite 3b / Farmer DLL");
   }
+  if (!paths.sam68_tinker_dll.empty()) {
+    ok = ok && RunSam68TinkerFarm(host, api, paths.sam68_tinker_dll,
+                                  "Suite SAM-68a / Tinker farm DLL");
+  }
+  if (!paths.sam68_stacker_dll.empty()) {
+    ok = ok && RunSam68Stacker(host, api, paths.sam68_stacker_dll,
+                               "Suite SAM-68b / Stacker DLL");
+  }
+  if (!paths.sam68_ward_dll.empty()) {
+    ok = ok && RunSam68WardTri(host, api, paths.sam68_ward_dll,
+                               "Suite SAM-68c / WardTri DLL");
+  }
+  if (!paths.sam68_tinker_obj.empty()) {
+    ok = ok && RunSam68TinkerFarm(host, api, paths.sam68_tinker_obj,
+                                  "Suite SAM-68a / COFF OBJ Tinker farm");
+  }
+  if (!paths.sam68_stacker_obj.empty()) {
+    ok = ok && RunSam68Stacker(host, api, paths.sam68_stacker_obj,
+                               "Suite SAM-68b / COFF OBJ Stacker");
+  }
+  if (!paths.sam68_ward_obj.empty()) {
+    ok = ok && RunSam68WardTri(host, api, paths.sam68_ward_obj,
+                               "Suite SAM-68c / COFF OBJ WardTri");
+  }
   ok = ok && RunTestOmniLifecycle(host, api, paths.test_obj,
                                   "Suite 4a / COFF OBJ TestOmni", true);
   ok = ok && RunSafeAutoFarmerLifecycle(host, api, paths.farmer_obj,
                                         "Suite 4b / COFF OBJ SafeAutoFarmer");
   ok = ok && RunSuite5(host, api);
   ok = ok && RunSuite6(host, api);
+  ok = ok && RunSuite6b(host, api);
+  ok = ok && RunSuite6c(host, api);
+  ok = ok && RunSuite6d(host, api);
   ok = ok && RunSuite7(host, api, paths.test_obj);
   ok = ok && RunSuite8(host, api);
   ok = ok && RunSuite9(host, api);
@@ -11463,7 +12963,10 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite36(host, api);
   ok = ok && RunSuite37(host, api);
   ok = ok && RunSuite38(host, api);
-  ok = ok && RunSuite39(host, api);
+  ok = ok && RunSuite39();
+  ok = ok && RunSuite41(host, api);
+  ok = ok && RunSuite40Sam62(host, api);
+  ok = ok && RunSuite40(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

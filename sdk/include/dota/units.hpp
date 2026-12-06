@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dota/detail/spaces_types.hpp"
+#include "dota/types.hpp"
 
 #include <cmath>
 #include <compare>
@@ -42,6 +43,9 @@ struct Duration {
     constexpr Duration() noexcept = default;
     constexpr explicit Duration(float s) noexcept : seconds(s) {}
     constexpr Duration(GameDur d) noexcept : seconds(d.seconds) {}
+    // Scalar-clock projection (SAM-62 §3.1): the only Seconds conversion.
+    constexpr explicit Duration(Seconds s) noexcept : seconds(s.value()) {}
+    constexpr Seconds ToSeconds() const noexcept { return Seconds{seconds}; }
 
     constexpr Duration operator+(Duration o) const noexcept { return Duration{seconds + o.seconds}; }
     constexpr Duration operator-(Duration o) const noexcept { return Duration{seconds - o.seconds}; }
@@ -73,7 +77,12 @@ struct AngleDeg {
     constexpr AngleDeg() noexcept = default;
     constexpr explicit AngleDeg(float deg) noexcept : degrees(deg) {}
 
-    constexpr float ToRadians() const noexcept { return degrees * (3.1415926535f / 180.0f); }
+    // Opaque-angle projections (SAM-62 §3.1): the only Radians conversions.
+    constexpr explicit AngleDeg(Radians r) noexcept
+        : degrees(r.value() * (180.0f / 3.1415926535f)) {}
+    constexpr Radians AsRadians() const noexcept {
+      return Radians{degrees * (3.1415926535f / 180.0f)};
+    }
     constexpr AngleDeg operator-() const noexcept { return AngleDeg{-degrees}; }
     constexpr AngleDeg operator+(AngleDeg o) const noexcept { return AngleDeg{degrees + o.degrees}; }
     constexpr AngleDeg operator-(AngleDeg o) const noexcept { return AngleDeg{degrees - o.degrees}; }
@@ -186,6 +195,36 @@ struct Damage {
     friend constexpr auto operator<=>(Damage a, float b) noexcept { return a.value <=> b; }
 };
 
+// Semantic tag for `*_percent` / `*Pct` KV specials (SAM-62 §2.3, P8):
+// a 0..100 percentage, never a raw ratio. Reads through ReadSpecial<Percent>
+// and SpecialKindType<SpecialValueKind::Percent>::Type.
+struct Percent {
+    float value = 0.0f;
+
+    constexpr Percent() noexcept = default;
+    constexpr explicit Percent(float v) noexcept : value(v) {}
+
+    constexpr float ToRatio() const noexcept { return value / 100.0f; }
+    static constexpr Percent FromRatio(float r) noexcept { return Percent{r * 100.0f}; }
+
+    constexpr Percent operator+(Percent o) const noexcept { return Percent{value + o.value}; }
+    constexpr Percent operator-(Percent o) const noexcept { return Percent{value - o.value}; }
+    constexpr Percent operator*(float k) const noexcept { return Percent{value * k}; }
+    constexpr Percent operator/(float k) const noexcept { return k != 0.0f ? Percent{value / k} : Percent{}; }
+    constexpr Percent& operator+=(Percent o) noexcept { value += o.value; return *this; }
+    constexpr Percent& operator-=(Percent o) noexcept { value -= o.value; return *this; }
+    constexpr Percent& operator*=(float k) noexcept { value *= k; return *this; }
+    constexpr Percent& operator/=(float k) noexcept { value = (k != 0.0f) ? (value / k) : 0.0f; return *this; }
+
+    constexpr bool IsPositive() const noexcept { return value > 0.0f; }
+    constexpr explicit operator bool() const noexcept { return IsPositive(); }
+
+    constexpr bool operator==(const Percent&) const = default;
+    constexpr auto operator<=>(const Percent&) const = default;
+    friend constexpr bool operator==(Percent a, float b) noexcept { return a.value == b; }
+    friend constexpr auto operator<=>(Percent a, float b) noexcept { return a.value <=> b; }
+};
+
 struct Gold {
     int32_t amount = 0;
 
@@ -238,6 +277,9 @@ consteval Mana     operator""_mp(unsigned long long v) noexcept { return Mana{st
 consteval Health   operator""_hp(unsigned long long v) noexcept { return Health{static_cast<int32_t>(v)}; }
 consteval Damage   operator""_dmg(long double v) noexcept { return Damage{static_cast<float>(v)}; }
 consteval Damage   operator""_dmg(unsigned long long v) noexcept { return Damage{static_cast<float>(v)}; }
+
+consteval Percent  operator""_pct(long double v) noexcept { return Percent{static_cast<float>(v)}; }
+consteval Percent  operator""_pct(unsigned long long v) noexcept { return Percent{static_cast<float>(v)}; }
 constexpr Gold     operator""_gold(unsigned long long v) noexcept { return Gold{static_cast<int32_t>(v)}; }
 
 } // namespace literals
