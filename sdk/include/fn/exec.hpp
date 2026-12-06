@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <emmintrin.h>
 #include <new>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 
@@ -1089,6 +1090,15 @@ consteval auto DeduceWhenAllValueType() noexcept {
     }
 }
 
+// Non-void arms of an N-ary WhenAll: each contributes exactly one Tuple
+// slot (void arms are absorbed by the 2-ary step). Tuple capacity (8,
+// shared with Just/Zip) is the only structural bound — no overload ladder.
+template <typename... Ss>
+inline constexpr size_t NonVoidArmCount =
+    ((std::is_void_v<typename std::remove_cvref_t<Ss>::value_type> ? 0u
+                                                                   : 1u) +
+     ... + 0u);
+
 template <typename R1, typename R2, typename Rcvr>
 struct WhenAllState {
     Rcvr                  rcvr;
@@ -1456,34 +1466,76 @@ constexpr auto operator|(Sender&& s, Closure&& c) noexcept {
     return std::forward<Closure>(c)(std::forward<Sender>(s));
 }
 
-// N-ary WhenAll (3-4) is built by nesting the tested 2-ary sender and
-// flattening one level: WhenAll(a, b, c) = Then(WhenAll(WhenAll(a, b), c)).
-// Only the left-nested shape Tuple<Tuple<..>, X> needs flattening; every
-// other 2-ary collapse (void absorption, scalar passthrough) is already
-// flat, so a single by-value fallback covers them.
-struct WhenAllFlatten3 {
-    void operator()() const noexcept {}
-    template <typename A, typename B, typename C>
-    Tuple<A, B, C> operator()(Tuple<Tuple<A, B>, C>&& t) const noexcept {
-        return Tuple<A, B, C>{std::move(t._0._0), std::move(t._0._1),
-                              std::move(t._1)};
-    }
-    template <typename V> V operator()(V v) const noexcept { return v; }
+// N-ary WhenAll folds the tested 2-ary sender left, flattening one level
+// per step: WhenAll(a, b, c) = Then(WhenAll(WhenAll(a, b), c), FlattenLeft).
+// Only the left-nested shape Tuple<Tuple<As...>, B> needs flattening; void
+// absorption never wraps, so every other shape (void, scalars, flat tuples
+// after a void arm) passes through untouched. Spread via the Tuple's own
+// ToStdTuple — no per-arity overload ladder.
+// Low-level equivalent: 2-ary join, then re-pack one nesting level.
+template <typename T>
+struct FlattenLeft1 {
+    using type = T;
 };
 
-struct WhenAllFlatten4 {
+template <typename... As, typename B>
+struct FlattenLeft1<Tuple<Tuple<As...>, B>> {
+    static_assert(sizeof...(As) < 8,
+                  "fn::exec::WhenAll result needs a wider Tuple: extend "
+                  "fn::Tuple before adding a 9th non-void arm");
+    using type = Tuple<As..., B>;
+};
+
+template <typename T>
+struct IsLeftNestedTuple : std::false_type {};
+
+template <typename... As, typename B>
+struct IsLeftNestedTuple<Tuple<Tuple<As...>, B>> : std::true_type {};
+
+// Fully-peeled result type: Tuple<Tuple<As...>, B> -> Tuple<As..., B>,
+// applied until flat. Anything else is already a final shape (void,
+// scalars, flat tuples after a void arm).
+template <typename T>
+struct FlattenAllT {
+    using type = T;
+};
+
+template <typename... As, typename B>
+struct FlattenAllT<Tuple<Tuple<As...>, B>> {
+    using type = typename FlattenAllT<Tuple<As..., B>>::type;
+};
+
+template <typename Tup>
+constexpr auto FlattenNested(Tup&& t) noexcept ->
+    typename FlattenLeft1<std::decay_t<Tup>>::type {
+    using Flat = typename FlattenLeft1<std::decay_t<Tup>>::type;
+    auto tail = std::move(t._1);
+    return std::apply(
+        [moved = std::move(tail)](auto&&... as) mutable noexcept -> Flat {
+            return Flat{std::forward<decltype(as)>(as)...,
+                        std::move(moved)};
+        },
+        std::move(t._0).ToStdTuple());
+}
+
+// Full left-nest peel: the raw fold nests once per non-void arm after the
+// first, so one Then re-applies the one-level step until the Tuple is flat.
+template <typename Tup>
+constexpr auto FlattenAll(Tup&& t) noexcept ->
+    typename FlattenAllT<std::decay_t<Tup>>::type {
+    if constexpr (IsLeftNestedTuple<std::decay_t<Tup>>::value) {
+        return FlattenAll(FlattenNested(std::forward<Tup>(t)));
+    } else {
+        return std::forward<Tup>(t);
+    }
+}
+
+struct WhenAllFlattenLeft {
     void operator()() const noexcept {}
-    template <typename A, typename B, typename C>
-    Tuple<A, B, C> operator()(Tuple<Tuple<A, B>, C>&& t) const noexcept {
-        return Tuple<A, B, C>{std::move(t._0._0), std::move(t._0._1),
-                              std::move(t._1)};
+    template <typename T>
+    auto operator()(T&& t) const noexcept {
+        return FlattenAll(std::forward<T>(t));
     }
-    template <typename A, typename B, typename C, typename D>
-    Tuple<A, B, C, D> operator()(Tuple<Tuple<A, B, C>, D>&& t) const noexcept {
-        return Tuple<A, B, C, D>{std::move(t._0._0), std::move(t._0._1),
-                                 std::move(t._0._2), std::move(t._1)};
-    }
-    template <typename V> V operator()(V v) const noexcept { return v; }
 };
 
 // Seconds since host boot via the controlled CRT clock (Clock_GetRealTime).
@@ -1581,26 +1633,34 @@ constexpr auto WhenAll(S1&& s1, S2&& s2) noexcept {
         {}, std::forward<S1>(s1), std::forward<S2>(s2)};
 }
 
-template <typename S1, typename S2, typename S3>
-requires (detail::IsSender<std::remove_cvref_t<S1>> &&
-          detail::IsSender<std::remove_cvref_t<S2>> &&
-          detail::IsSender<std::remove_cvref_t<S3>>)
-constexpr auto WhenAll(S1&& s1, S2&& s2, S3&& s3) noexcept {
-    return Then(WhenAll(WhenAll(std::forward<S1>(s1), std::forward<S2>(s2)),
-                        std::forward<S3>(s3)),
-                detail::WhenAllFlatten3{});
+namespace detail {
+// Raw left fold over the 2-ary sender, no flattening: the single Then in
+// the factory below peels the whole left nest via FlattenAll.
+template <typename A, typename B>
+constexpr auto WhenAllRaw(A&& a, B&& b) noexcept {
+    return WhenAll(std::forward<A>(a), std::forward<B>(b));
 }
 
-template <typename S1, typename S2, typename S3, typename S4>
+template <typename A, typename B, typename C, typename... Rest>
+constexpr auto WhenAllRaw(A&& a, B&& b, C&& c, Rest&&... rest) noexcept {
+    return WhenAllRaw(WhenAll(std::forward<A>(a), std::forward<B>(b)),
+                      std::forward<C>(c), std::forward<Rest>(rest)...);
+}
+} // namespace detail
+
+template <typename S1, typename S2, typename... Rest>
 requires (detail::IsSender<std::remove_cvref_t<S1>> &&
           detail::IsSender<std::remove_cvref_t<S2>> &&
-          detail::IsSender<std::remove_cvref_t<S3>> &&
-          detail::IsSender<std::remove_cvref_t<S4>>)
-constexpr auto WhenAll(S1&& s1, S2&& s2, S3&& s3, S4&& s4) noexcept {
-    return Then(WhenAll(WhenAll(std::forward<S1>(s1), std::forward<S2>(s2),
-                                std::forward<S3>(s3)),
-                        std::forward<S4>(s4)),
-                detail::WhenAllFlatten4{});
+          (detail::IsSender<std::remove_cvref_t<Rest>> && ...) &&
+          (sizeof...(Rest) > 0))
+constexpr auto WhenAll(S1&& s1, S2&& s2, Rest&&... rest) noexcept {
+    static_assert(detail::NonVoidArmCount<S1, S2, Rest...> <= 8,
+                  "fn::exec::WhenAll holds at most 8 non-void senders "
+                  "(fn::Tuple capacity, same as Just/Zip)");
+    return Then(detail::WhenAllRaw(std::forward<S1>(s1),
+                                   std::forward<S2>(s2),
+                                   std::forward<Rest>(rest)...),
+                detail::WhenAllFlattenLeft{});
 }
 
 template <typename T = void> class AsyncSlot;
@@ -3479,133 +3539,7 @@ constexpr auto AsIdempotent(Sender&& s) noexcept {
 
 namespace detail {
 
-// ==================== 14. WhenAll 5-8 / WhenAny ====================
-// N-ary WhenAll (5-8) nests the tested 2-ary sender exactly like 3-4 and
-// flattens one level per arity. The honest ceiling is fn::Tuple (8
-// alternatives): "no ceiling of 4" from the design, not an unbounded pack.
-struct WhenAllFlatten5 {
-    void operator()() const noexcept {}
-    template <typename A, typename B, typename C, typename D, typename E>
-    Tuple<A, B, C, D, E> operator()(Tuple<Tuple<A, B, C, D>, E>&& t) const noexcept {
-        return Tuple<A, B, C, D, E>{std::move(t._0._0), std::move(t._0._1),
-                                    std::move(t._0._2), std::move(t._0._3),
-                                    std::move(t._1)};
-    }
-    template <typename V> V operator()(V v) const noexcept { return v; }
-};
-
-struct WhenAllFlatten6 {
-    void operator()() const noexcept {}
-    template <typename A, typename B, typename C, typename D, typename E, typename F>
-    Tuple<A, B, C, D, E, F> operator()(
-        Tuple<Tuple<A, B, C, D, E>, F>&& t) const noexcept {
-        return Tuple<A, B, C, D, E, F>{std::move(t._0._0), std::move(t._0._1),
-                                       std::move(t._0._2), std::move(t._0._3),
-                                       std::move(t._0._4), std::move(t._1)};
-    }
-    template <typename V> V operator()(V v) const noexcept { return v; }
-};
-
-struct WhenAllFlatten7 {
-    void operator()() const noexcept {}
-    template <typename A, typename B, typename C, typename D, typename E, typename F,
-              typename G>
-    Tuple<A, B, C, D, E, F, G> operator()(
-        Tuple<Tuple<A, B, C, D, E, F>, G>&& t) const noexcept {
-        return Tuple<A, B, C, D, E, F, G>{std::move(t._0._0), std::move(t._0._1),
-                                          std::move(t._0._2), std::move(t._0._3),
-                                          std::move(t._0._4), std::move(t._0._5),
-                                          std::move(t._1)};
-    }
-    template <typename V> V operator()(V v) const noexcept { return v; }
-};
-
-struct WhenAllFlatten8 {
-    void operator()() const noexcept {}
-    template <typename A, typename B, typename C, typename D, typename E, typename F,
-              typename G, typename H>
-    Tuple<A, B, C, D, E, F, G, H> operator()(
-        Tuple<Tuple<A, B, C, D, E, F, G>, H>&& t) const noexcept {
-        return Tuple<A, B, C, D, E, F, G, H>{
-            std::move(t._0._0), std::move(t._0._1), std::move(t._0._2),
-            std::move(t._0._3), std::move(t._0._4), std::move(t._0._5),
-            std::move(t._0._6), std::move(t._1)};
-    }
-    template <typename V> V operator()(V v) const noexcept { return v; }
-};
-
-} // namespace detail
-
-template <typename S1, typename S2, typename S3, typename S4, typename S5>
-requires (detail::IsSender<std::remove_cvref_t<S1>> &&
-          detail::IsSender<std::remove_cvref_t<S2>> &&
-          detail::IsSender<std::remove_cvref_t<S3>> &&
-          detail::IsSender<std::remove_cvref_t<S4>> &&
-          detail::IsSender<std::remove_cvref_t<S5>>)
-constexpr auto WhenAll(S1&& s1, S2&& s2, S3&& s3, S4&& s4, S5&& s5) noexcept {
-    return Then(WhenAll(WhenAll(std::forward<S1>(s1), std::forward<S2>(s2),
-                                std::forward<S3>(s3), std::forward<S4>(s4)),
-                        std::forward<S5>(s5)),
-                detail::WhenAllFlatten5{});
-}
-
-template <typename S1, typename S2, typename S3, typename S4, typename S5,
-          typename S6>
-requires (detail::IsSender<std::remove_cvref_t<S1>> &&
-          detail::IsSender<std::remove_cvref_t<S2>> &&
-          detail::IsSender<std::remove_cvref_t<S3>> &&
-          detail::IsSender<std::remove_cvref_t<S4>> &&
-          detail::IsSender<std::remove_cvref_t<S5>> &&
-          detail::IsSender<std::remove_cvref_t<S6>>)
-constexpr auto WhenAll(S1&& s1, S2&& s2, S3&& s3, S4&& s4, S5&& s5,
-                       S6&& s6) noexcept {
-    return Then(WhenAll(WhenAll(std::forward<S1>(s1), std::forward<S2>(s2),
-                                std::forward<S3>(s3), std::forward<S4>(s4),
-                                std::forward<S5>(s5)),
-                        std::forward<S6>(s6)),
-                detail::WhenAllFlatten6{});
-}
-
-template <typename S1, typename S2, typename S3, typename S4, typename S5,
-          typename S6, typename S7>
-requires (detail::IsSender<std::remove_cvref_t<S1>> &&
-          detail::IsSender<std::remove_cvref_t<S2>> &&
-          detail::IsSender<std::remove_cvref_t<S3>> &&
-          detail::IsSender<std::remove_cvref_t<S4>> &&
-          detail::IsSender<std::remove_cvref_t<S5>> &&
-          detail::IsSender<std::remove_cvref_t<S6>> &&
-          detail::IsSender<std::remove_cvref_t<S7>>)
-constexpr auto WhenAll(S1&& s1, S2&& s2, S3&& s3, S4&& s4, S5&& s5, S6&& s6,
-                       S7&& s7) noexcept {
-    return Then(WhenAll(WhenAll(std::forward<S1>(s1), std::forward<S2>(s2),
-                                std::forward<S3>(s3), std::forward<S4>(s4),
-                                std::forward<S5>(s5), std::forward<S6>(s6)),
-                        std::forward<S7>(s7)),
-                detail::WhenAllFlatten7{});
-}
-
-template <typename S1, typename S2, typename S3, typename S4, typename S5,
-          typename S6, typename S7, typename S8>
-requires (detail::IsSender<std::remove_cvref_t<S1>> &&
-          detail::IsSender<std::remove_cvref_t<S2>> &&
-          detail::IsSender<std::remove_cvref_t<S3>> &&
-          detail::IsSender<std::remove_cvref_t<S4>> &&
-          detail::IsSender<std::remove_cvref_t<S5>> &&
-          detail::IsSender<std::remove_cvref_t<S6>> &&
-          detail::IsSender<std::remove_cvref_t<S7>> &&
-          detail::IsSender<std::remove_cvref_t<S8>>)
-constexpr auto WhenAll(S1&& s1, S2&& s2, S3&& s3, S4&& s4, S5&& s5, S6&& s6,
-                       S7&& s7, S8&& s8) noexcept {
-    return Then(WhenAll(WhenAll(std::forward<S1>(s1), std::forward<S2>(s2),
-                                std::forward<S3>(s3), std::forward<S4>(s4),
-                                std::forward<S5>(s5), std::forward<S6>(s6),
-                                std::forward<S7>(s7)),
-                        std::forward<S8>(s8)),
-                detail::WhenAllFlatten8{});
-}
-
-namespace detail {
-
+// ==================== 14. WhenAny (variadic, flat Variant) ====================
 // when_any: first completion on ANY channel wins (value/error/stopped);
 // losers are dropped. Value type is Variant<Vs...> — arms must be non-void
 // (map void arms with Then to a tag) and unambiguously convertible (tag arms
@@ -3663,145 +3597,80 @@ struct WhenAnyReceiver {
     }
 };
 
-template <typename V1, typename V2, typename Rcvr>
-struct WhenAnyState2 {
-    Rcvr                 rcvr;
-    Env                  env{};
-    std::atomic<uint32_t> won{0};
-    using VariantT = ::fn::Variant<V1, V2>;
+// Heterogeneous op chain: Start runs every arm; the first completion on
+// any channel wins through the shared atomic. No Tuple anywhere, so arms
+// are unbounded (Variant holds 1..255 alternatives).
+template <typename... Ops>
+struct WhenAnyOpList;
+template <>
+struct WhenAnyOpList<> {
+    void Start() noexcept {}
+};
+template <typename Op, typename... Rest>
+struct WhenAnyOpList<Op, Rest...> {
+    Op                         op;
+    WhenAnyOpList<Rest...> rest;
+    void Start() noexcept {
+        op.Start();
+        rest.Start();
+    }
 };
 
-template <typename V1, typename V2, typename V3, typename Rcvr>
-struct WhenAnyState3 {
-    Rcvr                 rcvr;
-    Env                  env{};
-    std::atomic<uint32_t> won{0};
-    using VariantT = ::fn::Variant<V1, V2, V3>;
+// Heterogeneous sender bundle: fn::Tuple caps at 8, a cons-list has no cap.
+template <typename... Ss>
+struct WhenAnySenders;
+template <>
+struct WhenAnySenders<> {};
+template <typename S, typename... Rest>
+struct WhenAnySenders<S, Rest...> {
+    S                        head;
+    WhenAnySenders<Rest...> tail;
 };
 
-template <typename V1, typename V2, typename V3, typename V4, typename Rcvr>
-struct WhenAnyState4 {
-    Rcvr                 rcvr;
-    Env                  env{};
+template <size_t I, typename L>
+auto& WhenAnySenderAt(L& l) noexcept {
+    if constexpr (I == 0) {
+        return l.head;
+    } else {
+        return WhenAnySenderAt<I - 1>(l.tail);
+    }
+}
+
+template <typename Rcvr, typename... Vs>
+struct WhenAnyStateN {
+    Rcvr                  rcvr;
+    Env                   env{};
     std::atomic<uint32_t> won{0};
-    using VariantT = ::fn::Variant<V1, V2, V3, V4>;
+    using VariantT = ::fn::Variant<Vs...>;
 };
 
-template <typename S1, typename S2, typename Rcvr>
-struct WhenAnyOp2 {
-    using V1     = typename std::remove_cvref_t<S1>::value_type;
-    using V2     = typename std::remove_cvref_t<S2>::value_type;
-    using StateT = WhenAnyState2<V1, V2, Rcvr>;
-    using Op1T   = decltype(std::declval<S1>().Connect(
-        std::declval<WhenAnyReceiver<StateT, 0>>()));
-    using Op2T = decltype(std::declval<S2>().Connect(
-        std::declval<WhenAnyReceiver<StateT, 1>>()));
+template <typename Rcvr, typename Seq, typename... Ss>
+struct WhenAnyOpNImpl;
 
+template <typename Rcvr, size_t... Is, typename... Ss>
+struct WhenAnyOpNImpl<Rcvr, std::index_sequence<Is...>, Ss...> {
+    using StateT =
+        WhenAnyStateN<Rcvr,
+                      typename std::remove_cvref_t<Ss>::value_type...>;
     StateT state;
-    Op1T   op1;
-    Op2T   op2;
+    WhenAnyOpList<decltype(std::declval<Ss>().Connect(
+        std::declval<WhenAnyReceiver<StateT, Is>>()))...>
+        ops;
 
-    template <typename A, typename B, typename R>
-    WhenAnyOp2(A&& a, B&& b, R&& r) noexcept
+    template <typename R, typename... As>
+    WhenAnyOpNImpl(R&& r, As&&... as) noexcept
         : state{std::forward<R>(r)},
-          op1(std::forward<A>(a).Connect(WhenAnyReceiver<StateT, 0>{&state})),
-          op2(std::forward<B>(b).Connect(WhenAnyReceiver<StateT, 1>{&state})) {
+          ops{std::forward<As>(as).Connect(
+              WhenAnyReceiver<StateT, Is>{&state})...} {
         state.env = GetEnvOf(state.rcvr);
     }
 
-    WhenAnyOp2(const WhenAnyOp2&) = delete;
-    WhenAnyOp2& operator=(const WhenAnyOp2&) = delete;
-    WhenAnyOp2(WhenAnyOp2&&) = delete;
-    WhenAnyOp2& operator=(WhenAnyOp2&&) = delete;
+    WhenAnyOpNImpl(const WhenAnyOpNImpl&) = delete;
+    WhenAnyOpNImpl& operator=(const WhenAnyOpNImpl&) = delete;
+    WhenAnyOpNImpl(WhenAnyOpNImpl&&) = delete;
+    WhenAnyOpNImpl& operator=(WhenAnyOpNImpl&&) = delete;
 
-    void Start() noexcept {
-        op1.Start();
-        op2.Start();
-    }
-};
-
-template <typename S1, typename S2, typename S3, typename Rcvr>
-struct WhenAnyOp3 {
-    using V1     = typename std::remove_cvref_t<S1>::value_type;
-    using V2     = typename std::remove_cvref_t<S2>::value_type;
-    using V3     = typename std::remove_cvref_t<S3>::value_type;
-    using StateT = WhenAnyState3<V1, V2, V3, Rcvr>;
-    using Op1T   = decltype(std::declval<S1>().Connect(
-        std::declval<WhenAnyReceiver<StateT, 0>>()));
-    using Op2T = decltype(std::declval<S2>().Connect(
-        std::declval<WhenAnyReceiver<StateT, 1>>()));
-    using Op3T = decltype(std::declval<S3>().Connect(
-        std::declval<WhenAnyReceiver<StateT, 2>>()));
-
-    StateT state;
-    Op1T   op1;
-    Op2T   op2;
-    Op3T   op3;
-
-    template <typename A, typename B, typename C, typename R>
-    WhenAnyOp3(A&& a, B&& b, C&& c, R&& r) noexcept
-        : state{std::forward<R>(r)},
-          op1(std::forward<A>(a).Connect(WhenAnyReceiver<StateT, 0>{&state})),
-          op2(std::forward<B>(b).Connect(WhenAnyReceiver<StateT, 1>{&state})),
-          op3(std::forward<C>(c).Connect(WhenAnyReceiver<StateT, 2>{&state})) {
-        state.env = GetEnvOf(state.rcvr);
-    }
-
-    WhenAnyOp3(const WhenAnyOp3&) = delete;
-    WhenAnyOp3& operator=(const WhenAnyOp3&) = delete;
-    WhenAnyOp3(WhenAnyOp3&&) = delete;
-    WhenAnyOp3& operator=(WhenAnyOp3&&) = delete;
-
-    void Start() noexcept {
-        op1.Start();
-        op2.Start();
-        op3.Start();
-    }
-};
-
-template <typename S1, typename S2, typename S3, typename S4, typename Rcvr>
-struct WhenAnyOp4 {
-    using V1     = typename std::remove_cvref_t<S1>::value_type;
-    using V2     = typename std::remove_cvref_t<S2>::value_type;
-    using V3     = typename std::remove_cvref_t<S3>::value_type;
-    using V4     = typename std::remove_cvref_t<S4>::value_type;
-    using StateT = WhenAnyState4<V1, V2, V3, V4, Rcvr>;
-    using Op1T   = decltype(std::declval<S1>().Connect(
-        std::declval<WhenAnyReceiver<StateT, 0>>()));
-    using Op2T = decltype(std::declval<S2>().Connect(
-        std::declval<WhenAnyReceiver<StateT, 1>>()));
-    using Op3T = decltype(std::declval<S3>().Connect(
-        std::declval<WhenAnyReceiver<StateT, 2>>()));
-    using Op4T = decltype(std::declval<S4>().Connect(
-        std::declval<WhenAnyReceiver<StateT, 3>>()));
-
-    StateT state;
-    Op1T   op1;
-    Op2T   op2;
-    Op3T   op3;
-    Op4T   op4;
-
-    template <typename A, typename B, typename C, typename D, typename R>
-    WhenAnyOp4(A&& a, B&& b, C&& c, D&& d, R&& r) noexcept
-        : state{std::forward<R>(r)},
-          op1(std::forward<A>(a).Connect(WhenAnyReceiver<StateT, 0>{&state})),
-          op2(std::forward<B>(b).Connect(WhenAnyReceiver<StateT, 1>{&state})),
-          op3(std::forward<C>(c).Connect(WhenAnyReceiver<StateT, 2>{&state})),
-          op4(std::forward<D>(d).Connect(WhenAnyReceiver<StateT, 3>{&state})) {
-        state.env = GetEnvOf(state.rcvr);
-    }
-
-    WhenAnyOp4(const WhenAnyOp4&) = delete;
-    WhenAnyOp4& operator=(const WhenAnyOp4&) = delete;
-    WhenAnyOp4(WhenAnyOp4&&) = delete;
-    WhenAnyOp4& operator=(WhenAnyOp4&&) = delete;
-
-    void Start() noexcept {
-        op1.Start();
-        op2.Start();
-        op3.Start();
-        op4.Start();
-    }
+    void Start() noexcept { ops.Start(); }
 };
 
 template <typename... Vs>
@@ -3809,147 +3678,57 @@ struct WhenAnyNonVoid {
     static constexpr bool value = (!std::is_void_v<Vs> && ...);
 };
 
-template <typename S1, typename S2>
-struct WhenAnySender2 : SenderTag {
-    using V1         = typename S1::value_type;
-    using V2         = typename S2::value_type;
-    using value_type = ::fn::Variant<V1, V2>;
+template <typename... Ss>
+struct WhenAnySenderN : SenderTag {
+    using value_type = ::fn::Variant<typename Ss::value_type...>;
     static constexpr bool kNeedsMainTick =
-        std::remove_cvref_t<S1>::kNeedsMainTick ||
-        std::remove_cvref_t<S2>::kNeedsMainTick;
+        (std::remove_cvref_t<Ss>::kNeedsMainTick || ...);
     static constexpr bool kIsIdempotent =
-        SenderIsIdempotent<std::remove_cvref_t<S1>>::value &&
-        SenderIsIdempotent<std::remove_cvref_t<S2>>::value;
-    static_assert(WhenAnyNonVoid<V1, V2>::value,
+        (SenderIsIdempotent<std::remove_cvref_t<Ss>>::value && ...);
+    static_assert(WhenAnyNonVoid<typename Ss::value_type...>::value,
                   "fn::exec::when_any needs non-void arms: map void senders "
                   "with Then to a tag value first");
-    S1 s1;
-    S2 s2;
+    WhenAnySenders<Ss...> arms;
 
     template <typename Rcvr>
-    WhenAnyOp2<S1&&, S2&&, Rcvr> Connect(Rcvr rcvr) && noexcept {
-        return WhenAnyOp2<S1&&, S2&&, Rcvr>(std::move(s1), std::move(s2),
-                                            std::move(rcvr));
+    auto Connect(Rcvr rcvr) && noexcept {
+        return ConnectImpl(std::move(rcvr),
+                           std::index_sequence_for<Ss...>{});
+    }
+
+    template <typename Rcvr, size_t... Is>
+    auto ConnectImpl(Rcvr rcvr, std::index_sequence<Is...>) && noexcept {
+        return WhenAnyOpNImpl<Rcvr, std::index_sequence<Is...>, Ss...>(
+            std::move(rcvr), std::move(WhenAnySenderAt<Is>(arms))...);
     }
 
     template <typename Rcvr>
-    requires (std::is_copy_constructible_v<S1> && std::is_copy_constructible_v<S2>)
-    WhenAnyOp2<const S1&, const S2&, Rcvr> Connect(Rcvr rcvr) const& noexcept {
-        return WhenAnyOp2<const S1&, const S2&, Rcvr>(s1, s2, std::move(rcvr));
-    }
-};
-
-template <typename S1, typename S2, typename S3>
-struct WhenAnySender3 : SenderTag {
-    using V1         = typename S1::value_type;
-    using V2         = typename S2::value_type;
-    using V3         = typename S3::value_type;
-    using value_type = ::fn::Variant<V1, V2, V3>;
-    static constexpr bool kNeedsMainTick =
-        std::remove_cvref_t<S1>::kNeedsMainTick ||
-        std::remove_cvref_t<S2>::kNeedsMainTick ||
-        std::remove_cvref_t<S3>::kNeedsMainTick;
-    static constexpr bool kIsIdempotent =
-        SenderIsIdempotent<std::remove_cvref_t<S1>>::value &&
-        SenderIsIdempotent<std::remove_cvref_t<S2>>::value &&
-        SenderIsIdempotent<std::remove_cvref_t<S3>>::value;
-    static_assert(WhenAnyNonVoid<V1, V2, V3>::value,
-                  "fn::exec::when_any needs non-void arms: map void senders "
-                  "with Then to a tag value first");
-    S1 s1;
-    S2 s2;
-    S3 s3;
-
-    template <typename Rcvr>
-    WhenAnyOp3<S1&&, S2&&, S3&&, Rcvr> Connect(Rcvr rcvr) && noexcept {
-        return WhenAnyOp3<S1&&, S2&&, S3&&, Rcvr>(std::move(s1), std::move(s2),
-                                                  std::move(s3), std::move(rcvr));
+    requires ((std::is_copy_constructible_v<Ss> && ...))
+    auto Connect(Rcvr rcvr) const& noexcept {
+        return ConnectImplConst(std::move(rcvr),
+                                std::index_sequence_for<Ss...>{});
     }
 
-    template <typename Rcvr>
-    requires (std::is_copy_constructible_v<S1> && std::is_copy_constructible_v<S2> &&
-              std::is_copy_constructible_v<S3>)
-    WhenAnyOp3<const S1&, const S2&, const S3&, Rcvr> Connect(
-        Rcvr rcvr) const& noexcept {
-        return WhenAnyOp3<const S1&, const S2&, const S3&, Rcvr>(
-            s1, s2, s3, std::move(rcvr));
-    }
-};
-
-template <typename S1, typename S2, typename S3, typename S4>
-struct WhenAnySender4 : SenderTag {
-    using V1         = typename S1::value_type;
-    using V2         = typename S2::value_type;
-    using V3         = typename S3::value_type;
-    using V4         = typename S4::value_type;
-    using value_type = ::fn::Variant<V1, V2, V3, V4>;
-    static constexpr bool kNeedsMainTick =
-        std::remove_cvref_t<S1>::kNeedsMainTick ||
-        std::remove_cvref_t<S2>::kNeedsMainTick ||
-        std::remove_cvref_t<S3>::kNeedsMainTick ||
-        std::remove_cvref_t<S4>::kNeedsMainTick;
-    static constexpr bool kIsIdempotent =
-        SenderIsIdempotent<std::remove_cvref_t<S1>>::value &&
-        SenderIsIdempotent<std::remove_cvref_t<S2>>::value &&
-        SenderIsIdempotent<std::remove_cvref_t<S3>>::value &&
-        SenderIsIdempotent<std::remove_cvref_t<S4>>::value;
-    static_assert(WhenAnyNonVoid<V1, V2, V3, V4>::value,
-                  "fn::exec::when_any needs non-void arms: map void senders "
-                  "with Then to a tag value first");
-    S1 s1;
-    S2 s2;
-    S3 s3;
-    S4 s4;
-
-    template <typename Rcvr>
-    WhenAnyOp4<S1&&, S2&&, S3&&, S4&&, Rcvr> Connect(Rcvr rcvr) && noexcept {
-        return WhenAnyOp4<S1&&, S2&&, S3&&, S4&&, Rcvr>(
-            std::move(s1), std::move(s2), std::move(s3), std::move(s4),
-            std::move(rcvr));
-    }
-
-    template <typename Rcvr>
-    requires (std::is_copy_constructible_v<S1> && std::is_copy_constructible_v<S2> &&
-              std::is_copy_constructible_v<S3> && std::is_copy_constructible_v<S4>)
-    WhenAnyOp4<const S1&, const S2&, const S3&, const S4&, Rcvr> Connect(
-        Rcvr rcvr) const& noexcept {
-        return WhenAnyOp4<const S1&, const S2&, const S3&, const S4&, Rcvr>(
-            s1, s2, s3, s4, std::move(rcvr));
+    template <typename Rcvr, size_t... Is>
+    auto ConnectImplConst(Rcvr rcvr,
+                          std::index_sequence<Is...>) const noexcept {
+        return WhenAnyOpNImpl<Rcvr, std::index_sequence<Is...>,
+                                   const Ss&...>(
+            std::move(rcvr), WhenAnySenderAt<Is>(arms)...);
     }
 };
 
 } // namespace detail
 
-template <typename S1, typename S2>
-requires (detail::IsSender<std::remove_cvref_t<S1>> &&
-          detail::IsSender<std::remove_cvref_t<S2>>)
-constexpr auto WhenAny(S1&& s1, S2&& s2) noexcept {
-    return detail::WhenAnySender2<std::decay_t<S1>, std::decay_t<S2>>{
-        {}, std::forward<S1>(s1), std::forward<S2>(s2)};
-}
-
-template <typename S1, typename S2, typename S3>
+template <typename S1, typename S2, typename... Rest>
 requires (detail::IsSender<std::remove_cvref_t<S1>> &&
           detail::IsSender<std::remove_cvref_t<S2>> &&
-          detail::IsSender<std::remove_cvref_t<S3>>)
-constexpr auto WhenAny(S1&& s1, S2&& s2, S3&& s3) noexcept {
-    return detail::WhenAnySender3<std::decay_t<S1>, std::decay_t<S2>,
-                                  std::decay_t<S3>>{{},
-                                                    std::forward<S1>(s1),
-                                                    std::forward<S2>(s2),
-                                                    std::forward<S3>(s3)};
-}
-
-template <typename S1, typename S2, typename S3, typename S4>
-requires (detail::IsSender<std::remove_cvref_t<S1>> &&
-          detail::IsSender<std::remove_cvref_t<S2>> &&
-          detail::IsSender<std::remove_cvref_t<S3>> &&
-          detail::IsSender<std::remove_cvref_t<S4>>)
-constexpr auto WhenAny(S1&& s1, S2&& s2, S3&& s3, S4&& s4) noexcept {
-    return detail::WhenAnySender4<std::decay_t<S1>, std::decay_t<S2>,
-                                  std::decay_t<S3>, std::decay_t<S4>>{
-        {}, std::forward<S1>(s1), std::forward<S2>(s2), std::forward<S3>(s3),
-        std::forward<S4>(s4)};
+          (detail::IsSender<std::remove_cvref_t<Rest>> && ...))
+constexpr auto WhenAny(S1&& s1, S2&& s2, Rest&&... rest) noexcept {
+    return detail::WhenAnySenderN<std::decay_t<S1>, std::decay_t<S2>,
+                                  std::decay_t<Rest>...>{
+        {}, {std::forward<S1>(s1), std::forward<S2>(s2),
+             std::forward<Rest>(rest)...}};
 }
 
 namespace detail {
@@ -4035,27 +3814,23 @@ struct SplitFanOut {
 
     template <typename U>
     void SetValue(U&& v) noexcept {
-        sh->result = Result<typename SplitShared<Child>::ValueT, ExecError>::MakeOk(
-            std::forward<U>(v));
-        sh->Drain();
+        sh->Complete(Result<typename SplitShared<Child>::ValueT, ExecError>::MakeOk(
+            std::forward<U>(v)));
     }
 
     void SetValue() noexcept {
-        sh->result =
-            Result<typename SplitShared<Child>::ValueT, ExecError>::MakeOk();
-        sh->Drain();
+        sh->Complete(
+            Result<typename SplitShared<Child>::ValueT, ExecError>::MakeOk());
     }
 
     void SetError(ExecError e) noexcept {
-        sh->result =
-            Result<typename SplitShared<Child>::ValueT, ExecError>::MakeErr(e);
-        sh->Drain();
+        sh->Complete(
+            Result<typename SplitShared<Child>::ValueT, ExecError>::MakeErr(e));
     }
 
     void SetStopped() noexcept {
-        sh->result = Result<typename SplitShared<Child>::ValueT, ExecError>::MakeErr(
-            ExecError::Cancelled);
-        sh->Drain();
+        sh->Complete(Result<typename SplitShared<Child>::ValueT, ExecError>::MakeErr(
+            ExecError::Cancelled));
     }
 };
 
@@ -4116,10 +3891,11 @@ struct SplitShared {
         }
     }
 
-    void Drain() noexcept {
+    void Complete(Result<ValueT, ExecError> r) noexcept {
         SplitWaiterBase<ValueT>* batch[kMaxWaiters]{};
         uint8_t                  n = 0;
         Lock();
+        result = std::move(r);
         for (uint8_t i = 0; i < count; ++i) {
             if (waiters[i] && waiters[i]->live) {
                 batch[n++]      = waiters[i];
@@ -4373,7 +4149,8 @@ struct AnyForward {
 
 template <typename T>
 struct AnyBoxVTable {
-    void* (*connect)(void* box, AnyReceiverErased<T> out) noexcept = nullptr;
+    void* (*connect)(void* box, AnyReceiverErased<T> out, size_t* bytes,
+                      size_t* align, uint8_t* kind) noexcept = nullptr;
     void (*start)(void* op) noexcept = nullptr;
     void (*destroy_op)(void* op) noexcept = nullptr;
     void (*destroy_box)(void* box) noexcept = nullptr;
@@ -4404,8 +4181,10 @@ struct AnyBox {
 
     struct Forward {
         AnyReceiverErased<T> out;
-        const Env& GetEnv() const noexcept { return EmptyEnv(); }
-        Env EnvCopy() const noexcept { return out.get_env(out.ctx); }
+        Env                  env{};
+        // Env snapshot from the erased downstream receiver (stop/deadline/
+        // owner survive type-erasure); captured once in ConnectBox.
+        const Env& GetEnv() const noexcept { return env; }
         template <typename U>
         void SetValue(U&& v) noexcept {
             out.set_value(out.ctx, T(std::forward<U>(v)));
@@ -4419,12 +4198,18 @@ struct AnyBox {
 
     using OpT = decltype(std::declval<SenderT>().Connect(std::declval<Forward>()));
 
-    static void* ConnectBox(void* box, AnyReceiverErased<T> out) noexcept {
+    static void* ConnectBox(void* box, AnyReceiverErased<T> out, size_t* bytes,
+                            size_t* align, uint8_t* kind) noexcept {
         auto* self = static_cast<AnyBox*>(box);
-        uint8_t kind = 0;
-        void*   raw  = ExecAlloc(sizeof(OpT), alignof(OpT), kind);
+        uint8_t actual = 0;
+        void*   raw   = ExecAlloc(sizeof(OpT), alignof(OpT), actual);
         if (!raw) return nullptr;
-        return ::new (raw) OpT(std::move(self->snd).Connect(Forward{out}));
+        Forward fwd{out};
+        fwd.env = out.get_env(out.ctx);
+        *bytes  = sizeof(OpT);
+        *align  = alignof(OpT);
+        *kind   = actual;
+        return ::new (raw) OpT(std::move(self->snd).Connect(fwd));
     }
 
     static void StartBox(void* op) noexcept {
@@ -4453,8 +4238,10 @@ struct AnySenderOp {
     const AnyBoxVTable<T>*   vt;
     Rcvr                     rcvr;
     Env                      env{};
-    void*                    inner = nullptr;
-    uint8_t                  inner_kind = 0;
+    void*                    inner       = nullptr;
+    size_t                   inner_bytes = 0;
+    size_t                   inner_align = 0;
+    uint8_t                  inner_kind  = 0;
 
     template <typename B, typename V, typename R>
     AnySenderOp(B b, V v, R&& r) noexcept
@@ -4470,7 +4257,7 @@ struct AnySenderOp {
     ~AnySenderOp() noexcept {
         if (inner) {
             vt->destroy_op(inner);
-            ExecFree(inner, 0, 0, inner_kind);
+            ExecFree(inner, inner_bytes, inner_align, inner_kind);
         }
     }
 
@@ -4483,7 +4270,8 @@ struct AnySenderOp {
             rcvr.SetError(ExecError::DeadlineExceeded);
             return;
         }
-        inner = vt->connect(box, EraseReceiver<T>(&rcvr));
+        inner = vt->connect(box, EraseReceiver<T>(&rcvr), &inner_bytes,
+                            &inner_align, &inner_kind);
         if (!inner) {
             rcvr.SetError(ExecError::Failed);
             return;
@@ -4576,32 +4364,54 @@ requires detail::IsSender<std::remove_cvref_t<Sender>>
 bool StartDetached(Sender&& s, uint64_t owner = 0) noexcept {
     using SenderT = std::remove_cvref_t<Sender>;
     using ValueT  = typename SenderT::value_type;
+    // Terminal receiver: drops the result, then releases the quota block.
+    // Carries Env (owner stamped by StartDetached) so schedulers route via
+    // EnqueueVia; 0 falls back to the module token there.
     struct Drop {
-        const Env& GetEnv() const noexcept { return detail::EmptyEnv(); }
+        void* ctx = nullptr;
+        void (*release)(void* ctx) noexcept = nullptr;
+        detail::Env env{};
+        const detail::Env& GetEnv() const noexcept { return env; }
         template <typename U>
         requires (!std::is_void_v<ValueT>)
-        void SetValue(U&&) noexcept {}
-        void SetValue() noexcept requires std::is_void_v<ValueT> {}
-        void SetError(ExecError) noexcept {}
-        void SetStopped() noexcept {}
+        void SetValue(U&&) noexcept { release(ctx); }
+        void SetValue() noexcept requires std::is_void_v<ValueT> { release(ctx); }
+        void SetError(ExecError) noexcept { release(ctx); }
+        void SetStopped() noexcept { release(ctx); }
     };
     using OpT = decltype(std::declval<SenderT>().Connect(std::declval<Drop>()));
     struct Block {
-        OpT op;
-        static void Destroy(Block* b) noexcept {
-            b->~Block();
+        std::atomic<uint32_t> refs{2};  // launcher + terminal signal
+        size_t                bytes = 0;
+        size_t                align = 0;
+        uint8_t               kind  = 0;
+        OpT                   op;
+        template <typename S>
+        Block(S&& src, void* self, detail::Env e, size_t b, size_t a,
+              uint8_t k) noexcept
+            : bytes(b), align(a), kind(k),
+              op(std::forward<S>(src).Connect(Drop{self, &Release, e})) {}
+        static void Release(void* ctx) noexcept {
+            auto* blk = static_cast<Block*>(ctx);
+            if (blk->refs.fetch_sub(1u, std::memory_order_acq_rel) == 1u) {
+                const size_t  bytes = blk->bytes;
+                const size_t  align = blk->align;
+                const uint8_t kind  = blk->kind;
+                blk->~Block();
+                detail::ExecFree(blk, bytes, align, kind);
+            }
         }
     };
+    detail::Env env{};
+    env.owner = owner;
     uint8_t kind = 0;
     void*   raw  = detail::ExecAlloc(sizeof(Block), alignof(Block), kind);
     if (!raw) return false;
-    auto* b = ::new (raw) Block{std::forward<Sender>(s).Connect(Drop{})};
-    // Owner rides the Env only when the chain reads it; schedulers use the
-    // module token otherwise (EnqueueVia default). Detached chains cannot
-    // take Env from a downstream receiver, so owner applies to schedulers
-    // created after this point only via WithEnv — documented limitation.
-    (void)owner;
+    auto* b = static_cast<Block*>(raw);
+    ::new (raw) Block{std::forward<Sender>(s), b, env, sizeof(Block),
+                      alignof(Block), kind};
     b->op.Start();
+    Block::Release(b);
     return true;
 }
 
