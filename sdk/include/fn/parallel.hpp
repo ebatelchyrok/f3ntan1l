@@ -2,7 +2,7 @@
 
 #include "dota/detail/abi_autogen.hpp"
 #include "fn/algo.hpp"
-#include "fn/core_stl.hpp"
+#include "fn/option.hpp"
 
 #include <cstddef>
 #include <cstdint>

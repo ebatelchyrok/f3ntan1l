@@ -3,7 +3,10 @@
 #include "dota/detail/spaces_types.hpp"
 #include "dota/types.hpp"
 
-#include <cmath>
+// NOTE: <cmath> здесь был избыточен (в заголовке нет ни одного std::-вызова;
+// Vec-математика с <cmath> живёт в dota/types.hpp, который включён выше).
+// fn:: T2-заголовки тянут Duration отсюда, не из <cmath>.
+
 #include <compare>
 #include <cstdint>
 
