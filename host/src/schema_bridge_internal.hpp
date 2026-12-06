@@ -1204,7 +1204,8 @@ class HostJobSystem {
   uint64_t next_job_id_ = 1;
   uint64_t next_scope_id_ = 1;
   uint64_t next_snap_id_ = 1;
-  uint32_t configured_workers_ = 0; // 0 = default; иначе SetWorkerCount
+  // 0 = default; иначе SetWorkerCount (4–10) или SetWorkerCountForTest (1–10).
+  uint32_t configured_workers_ = 0;
   std::atomic<uint32_t> pool_tick_{0};
   std::atomic<uint64_t> tick_start_ns_{0};
   std::atomic<uint64_t> tick_budget_ns_{33333333ULL};
@@ -1239,8 +1240,11 @@ class HostJobSystem {
   }
 
   uint32_t TargetWorkerCountLocked() const noexcept {
-    if (configured_workers_ >= kMinWorkers &&
-        configured_workers_ <= kMaxWorkers) {
+    // 1 – kMaxWorkers: продовый SetWorkerCount пропускает только 4–10, а
+    // тестовый крюк SetWorkerCountForTest — 1–10, поэтому configured 1–3
+    // означает бенч-базлайн (§12) и обязан учитываться, а не подменяться
+    // дефолтом. 0 = не настроено → DefaultWorkerCount().
+    if (configured_workers_ >= 1 && configured_workers_ <= kMaxWorkers) {
       return configured_workers_;
     }
     return DefaultWorkerCount();

@@ -12048,8 +12048,12 @@ bool RunSuite57_JobsV2(const HostBindings &host,
     CHECK(api->Jobs_Spawn(&d) == 0); // невалидная полоса: отказ, как LaneSubmit
     d.lane = static_cast<uint8_t>(dota::Lane::Default);
 
-    const int kBg = 40;
-    const int kBgMs = 50;
+    // Бэклог Background намеренно больше максимума воркеров (16 > 10), чтобы
+    // Critical обгонял занятую очередь, но без лишних секунд wall-time: 40×50мс
+    // на загруженном стенде лишь растягивают прогон, порядок полос строгий
+    // (Critical первый глобально) и от объёма бэклога не зависит.
+    const int kBg = 16;
+    const int kBgMs = 20;
     g_bg_done.store(0, std::memory_order_release);
     std::atomic<int> seq{0};
     int seq_crit = -1, seq_probe = -1;
@@ -12059,7 +12063,7 @@ bool RunSuite57_JobsV2(const HostBindings &host,
     db.ctx = const_cast<int *>(&kBgMs);
     db.owner_token = 0x5709ULL;
     db.lane = static_cast<uint8_t>(dota::Lane::Background);
-    uint64_t bg[40];
+    uint64_t bg[kBg];
     for (int i = 0; i < kBg; ++i) {
       bg[i] = api->Jobs_LaneSubmit(static_cast<uint8_t>(dota::Lane::Background), &db);
       CHECK(bg[i] != 0);
