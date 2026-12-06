@@ -49,8 +49,62 @@ namespace dota {
 using Hash32 = uint32_t;
 using Hash64 = uint64_t;
 using TopicId = Hash64;
-using Seconds = float;
-using Radians = float;
+
+// Opaque strong time/angle scalars (SAM-62 §3.1). Construction from float is
+// explicit and extraction is only via .value() at the verb boundary
+// (detail:: or the L0 bridge call). No implicit float conversion, no mixed
+// DimensionA + DimensionB arithmetic: Distance + Seconds does not compile.
+// Same-type arithmetic/comparison only. Explicit conversions between the
+// three clock/scalar times (Seconds <-> Duration <-> GameDur) and between
+// Radians <-> AngleDeg are the only cross-type projections.
+struct Seconds {
+  float v = 0.0f;
+
+  constexpr Seconds() noexcept = default;
+  constexpr explicit Seconds(float s) noexcept : v(s) {}
+
+  constexpr float value() const noexcept { return v; }
+
+  constexpr Seconds operator+(Seconds o) const noexcept { return Seconds{v + o.v}; }
+  constexpr Seconds operator-(Seconds o) const noexcept { return Seconds{v - o.v}; }
+  constexpr Seconds operator*(float k) const noexcept { return Seconds{v * k}; }
+  constexpr Seconds operator/(float k) const noexcept {
+    return k != 0.0f ? Seconds{v / k} : Seconds{};
+  }
+  constexpr Seconds &operator+=(Seconds o) noexcept { v += o.v; return *this; }
+  constexpr Seconds &operator-=(Seconds o) noexcept { v -= o.v; return *this; }
+
+  constexpr bool operator==(const Seconds &) const noexcept = default;
+  constexpr bool operator<(Seconds o) const noexcept { return v < o.v; }
+  constexpr bool operator<=(Seconds o) const noexcept { return v <= o.v; }
+  constexpr bool operator>(Seconds o) const noexcept { return v > o.v; }
+  constexpr bool operator>=(Seconds o) const noexcept { return v >= o.v; }
+};
+
+struct Radians {
+  float v = 0.0f;
+
+  constexpr Radians() noexcept = default;
+  constexpr explicit Radians(float r) noexcept : v(r) {}
+
+  constexpr float value() const noexcept { return v; }
+
+  constexpr Radians operator+(Radians o) const noexcept { return Radians{v + o.v}; }
+  constexpr Radians operator-(Radians o) const noexcept { return Radians{v - o.v}; }
+  constexpr Radians operator-() const noexcept { return Radians{-v}; }
+  constexpr Radians operator*(float k) const noexcept { return Radians{v * k}; }
+  constexpr Radians operator/(float k) const noexcept {
+    return k != 0.0f ? Radians{v / k} : Radians{};
+  }
+  constexpr Radians &operator+=(Radians o) noexcept { v += o.v; return *this; }
+  constexpr Radians &operator-=(Radians o) noexcept { v -= o.v; return *this; }
+
+  constexpr bool operator==(const Radians &) const noexcept = default;
+  constexpr bool operator<(Radians o) const noexcept { return v < o.v; }
+  constexpr bool operator<=(Radians o) const noexcept { return v <= o.v; }
+  constexpr bool operator>(Radians o) const noexcept { return v > o.v; }
+  constexpr bool operator>=(Radians o) const noexcept { return v >= o.v; }
+};
 
 constexpr Hash32 Hash(std::string_view s) noexcept {
   Hash32 h = 2166136261u;

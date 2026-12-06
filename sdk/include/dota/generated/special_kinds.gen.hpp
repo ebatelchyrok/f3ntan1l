@@ -20,6 +20,10 @@ enum class SpecialValueKind : uint8_t {
     Damage,
     Mana,
     Health,
+    // SAM-62 P8: `*_percent` / `*Pct` KV specials. Appended last so existing
+    // enumerator values are stable; emitted by hand until the table moves to
+    // codegen-rs (frozen-generator note at the file head applies).
+    Percent,
 };
 
 struct SpecialKindEntry {
@@ -4459,6 +4463,7 @@ template <> struct SpecialKindType<SpecialValueKind::Distance> { using Type = Di
 template <> struct SpecialKindType<SpecialValueKind::Damage> { using Type = Damage; };
 template <> struct SpecialKindType<SpecialValueKind::Mana> { using Type = Mana; };
 template <> struct SpecialKindType<SpecialValueKind::Health> { using Type = Health; };
+template <> struct SpecialKindType<SpecialValueKind::Percent> { using Type = Percent; };
 
 template <SpecialKey Key>
 using SpecialType = typename SpecialKindType<FindSpecialKind(static_cast<uint32_t>(Key))>::Type;

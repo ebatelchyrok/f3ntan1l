@@ -1,0 +1,233 @@
+#pragma once
+
+// Unified core order path (SAM-62 §3.4).
+//
+// Layer model (owner amendment: no facades, facades banned as wrappers):
+//   L0 low-level  — detail::g_Api->Orders_SubmitTagged / Order_Submit verbs,
+//                   TaggedOrderAbi / OrderEvent raw structs. Nothing hidden.
+//   L1 core here  — OrderTag, OrderBuilder, Orders::Submit, OrderStageEvent.
+//                   Every function below is a thin transparent wrapper over L0:
+//                   no hidden allocation, no hidden state except the per-module
+//                   tag sequence counter (game thread only, see NextTag).
+//   L2 opt-in     — combo/query/humanizer sugar elsewhere, never the only path.
+//                   Anything L2 does decomposes into Submit calls shown here.
+//
+// Transport note: Submit goes through Orders_SubmitTagged, the same transport
+// as orders::SubmitTagged / IssueTagged (umbrella_parity.hpp). The direct
+// Order_Submit call sites in entities.hpp / core_entities.hpp stay on their
+// verb: switching transports blind needs a live-game check by the owner, so
+// they are documented as the L0 direct path, not silently rerouted.
+
+#include "dota/entities.hpp"
+#include "dota/generated/orders.gen.hpp"
+#include "dota/types.hpp"
+#include "fn/result.hpp"
+
+namespace dota::orders {
+
+// Strong order tag, assigned by the SDK (SAM-62 §3.4). `module` is the
+// caller plugin slot (0 = unspecified); `seq` is assigned by Submit via
+// NextTag and is unique per module until the 32-bit counter wraps or the
+// module reloads (documented, not hidden: see NextTag).
+struct OrderTag {
+  uint32_t module = 0;
+  uint32_t seq = 0;
+
+  constexpr bool IsValid() const noexcept { return seq != 0; }
+  constexpr bool operator==(const OrderTag &) const noexcept = default;
+};
+
+// Monotonic per-module sequence source. Game thread only (the game loop is
+// single-threaded); a hot reload restarts the sequence, which is safe
+// because dedup/override keys are (module, seq) pairs scoped by ttl.
+inline uint32_t NextOrderSeq() noexcept {
+  static uint32_t s_seq = 0;
+  return ++s_seq;
+}
+
+inline OrderTag NextTag(uint32_t module = 0) noexcept {
+  return OrderTag{module, NextOrderSeq()};
+}
+
+// Packs an SDK tag into the ABI tag_hash slot. The mix keeps module identity
+// visible to arbitration while spreading sequential seq values; collisions
+// only ever merge dedup windows, never fabricate orders.
+inline Hash32 TagHash(OrderTag tag) noexcept {
+  uint32_t h = 2166136261u;
+  h ^= tag.module;
+  h *= 16777619u;
+  h ^= tag.seq;
+  h *= 16777619u;
+  return h != 0u ? h : 1u;
+}
+
+// Designated-init order description (SAM-62 §3.4). No boolean tails: every
+// field is named at the call site. Positions are WorldPos (the verb's own
+// space); the .value()/projection to the ABI Vec3 happens only in Submit.
+struct OrderBuilder {
+  Enum::UnitOrder order = Enum::UnitOrder::None;
+  CEntity issuer{};
+  CEntity target{};
+  WorldPos pos{};
+  WorldPos direction{};
+  CAbility ability{};
+  int32_t num = 0;
+  Enum::OrderPriority priority = Enum::OrderPriority::StandardCast;
+  Duration dedup_window = Duration{0.05f};
+  bool queue = false;
+  bool show_effects = true;
+  bool force_minimap = false;
+  uint32_t module = 0;
+
+  // Low-level equivalent, exposed so authors can bypass Submit and talk to
+  // the L0 verb directly with byte-identical content.
+  TaggedOrderAbi ToAbi(OrderTag tag) const noexcept {
+    TaggedOrderAbi req{};
+    req.order.order = order;
+    req.order.issuer = issuer.Id();
+    req.order.target_unit = target.Id();
+    req.order.target_pos = Vec3{pos.x, pos.y, pos.z};
+    req.order.ability = ability.Id();
+    req.order.queue = queue;
+    req.order.is_from_script = true;
+    req.order.vector_direction = Vec3{direction.x, direction.y, direction.z};
+    req.order.int_param = num;
+    req.order.show_effects = show_effects;
+    req.tag_hash = TagHash(tag);
+    req.priority = static_cast<int32_t>(priority);
+    req.ttl_ms = detail::kDefaultOrderTtlMs;
+    req.dedup_window_sec = dedup_window.ToSeconds().value();
+    req.force_minimap = force_minimap;
+    return req;
+  }
+};
+
+enum class OrderError : uint8_t {
+  NoBridge = 0,   // host Orders_SubmitTagged verb absent (MockWorld: unbound)
+  BadOrder,       // UnitOrder::None or unknown id
+  BadIssuer,      // issuer handle invalid
+  BadTarget,      // verb requires a target (see kOrderDescriptors) but none
+  BadAbility,     // verb requires an ability but none
+  Vetoed,         // dropped by ResolveStage, never reached the host
+};
+
+struct OrderReceipt {
+  OrderTag tag{};
+  Enum::UnitOrder order = Enum::UnitOrder::None;
+};
+
+// Looks up the required-arg bitmask for an order id from the generated
+// descriptor table (dota/generated/orders.gen.hpp, same IR source as the
+// per-order helpers). Returns 0xFF for unknown ids (fail-closed: the game
+// may have removed the verb, see Submit).
+inline uint8_t RequiredArgs(Enum::UnitOrder order) noexcept {
+  for (const auto &d : Enum::kOrderDescriptors) {
+    if (d.id == order)
+      return d.args;
+  }
+  return 0xFFu;
+}
+
+// The descriptor row itself, or nullptr for unknown ids.
+inline const Enum::OrderDescriptor *
+FindDescriptor(Enum::UnitOrder order) noexcept {
+  for (const auto &d : Enum::kOrderDescriptors) {
+    if (d.id == order)
+      return &d;
+  }
+  return nullptr;
+}
+
+namespace detail_orders {
+
+inline bool PublishesTarget(uint8_t args) noexcept {
+  return (args & Enum::kOrderArgTarget) != 0;
+}
+inline bool PublishesAbility(uint8_t args) noexcept {
+  return (args & Enum::kOrderArgAbility) != 0;
+}
+
+} // namespace detail_orders
+
+// The single core submit (SAM-62 §3.4). Validates the builder against the
+// generated descriptor table, assigns the SDK tag, and emits through the L0
+// Orders_SubmitTagged verb. Returns the receipt on acceptance, never throws.
+inline fn::Result<OrderReceipt, OrderError>
+Submit(const OrderBuilder &b, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
+  if (!detail::g_Api || !detail::g_Api->Orders_SubmitTagged)
+    return fn::Result<OrderReceipt, OrderError>::MakeErr(OrderError::NoBridge);
+  if (b.order == Enum::UnitOrder::None)
+    return fn::Result<OrderReceipt, OrderError>::MakeErr(OrderError::BadOrder);
+  if (!b.issuer.IsValid())
+    return fn::Result<OrderReceipt, OrderError>::MakeErr(OrderError::BadIssuer);
+  // Unknown order id: not in the generated roster, refuse rather than emit
+  // a verb the game update may have removed (fail-closed patch behavior).
+  const uint8_t args = RequiredArgs(b.order);
+  if (args == 0xFFu)
+    return fn::Result<OrderReceipt, OrderError>::MakeErr(OrderError::BadOrder);
+  if (detail_orders::PublishesTarget(args) && !b.target.IsValid())
+    return fn::Result<OrderReceipt, OrderError>::MakeErr(OrderError::BadTarget);
+  if (detail_orders::PublishesAbility(args) && !b.ability.IsValid())
+    return fn::Result<OrderReceipt, OrderError>::MakeErr(OrderError::BadAbility);
+  const OrderTag tag = NextTag(b.module);
+  TaggedOrderAbi req = b.ToAbi(tag);
+  req.ttl_ms = ttl_ms;
+  if (!detail::g_Api->Orders_SubmitTagged(req))
+    return fn::Result<OrderReceipt, OrderError>::MakeErr(OrderError::NoBridge);
+  return fn::Result<OrderReceipt, OrderError>::MakeOk(OrderReceipt{tag, b.order});
+}
+
+// ---- Order stages: typed Allow / Veto / Rewrite events with tag --------
+//
+// A stage is a value the author computes before Submit: Allow passes the
+// proposal through, Veto drops it (ResolveStage reports OrderError::Vetoed
+// without touching the host), Rewrite submits the mutated proposal.
+// No new ABI: stages are plain data over the existing Submit path.
+
+enum class OrderStage : uint8_t {
+  Allow = 0,
+  Veto,
+  Rewrite,
+};
+
+struct OrderStageEvent {
+  OrderTag tag{};
+  OrderBuilder proposal{};
+  OrderStage stage = OrderStage::Allow;
+  const char *reason = nullptr; // static text only, may be null
+};
+
+// Pure stage policy over existing arbitration state: under manual override
+// or a foreign claim the order is vetoed, otherwise allowed. Inputs are
+// explicit booleans (call orders::IsUnderManualOverride / IsUnitClaimedByOther
+// from umbrella_parity.hpp to obtain them); this header stays dependency-free.
+inline OrderStageEvent ReviewOrder(const OrderBuilder &proposal,
+                                  bool under_manual_override,
+                                  bool claimed_by_other) noexcept {
+  OrderStageEvent ev{};
+  ev.proposal = proposal;
+  if (under_manual_override) {
+    ev.stage = OrderStage::Veto;
+    ev.reason = "manual override";
+  } else if (claimed_by_other) {
+    ev.stage = OrderStage::Veto;
+    ev.reason = "claimed by other";
+  } else {
+    ev.stage = OrderStage::Allow;
+  }
+  return ev;
+}
+
+inline fn::Result<OrderReceipt, OrderError>
+ResolveStage(OrderStageEvent &ev) noexcept {
+  if (ev.stage == OrderStage::Veto)
+    return fn::Result<OrderReceipt, OrderError>::MakeErr(OrderError::Vetoed);
+  // Rewrite and Allow both submit the (possibly mutated) proposal; the tag
+  // is assigned once, here, so the receipt matches the emitted order.
+  fn::Result<OrderReceipt, OrderError> r = Submit(ev.proposal);
+  if (r.IsOk())
+    ev.tag = r.Value().tag;
+  return r;
+}
+
+} // namespace dota::orders
