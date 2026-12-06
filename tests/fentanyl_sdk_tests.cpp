@@ -3181,6 +3181,543 @@ bool RunSuite6(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE 6b: fn::exec review blockers (SAM-58) ============
+// Adapter x completion-channel matrix for the let/upon family, plus
+// regressions for the PR #15 blockers: AnySender alloc accounting, detached
+// lifetime/owner, env through type-erasure, split result under lock.
+bool RunSuite6b(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 6b] fn::exec blockers: AnySender/Detached/Split/Env...\n");
+  host.MockReset();
+  host.MockSetTime(50.0f, 20.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+
+  // Non-void sender that fails on the value channel (Then unwraps Result).
+  auto fail_int = []() {
+    return fn::exec::Just(5) | fn::exec::Then([](int) noexcept {
+             return fn::Result<int, fn::exec::ExecError>::MakeErr(
+                 fn::exec::ExecError::Failed);
+           });
+  };
+
+  // let_value x value+error+stopped.
+  {
+    auto r = SyncOffMain(fn::exec::Just(5) |
+                         fn::exec::LetValue([](int v) noexcept {
+                           return fn::exec::Just(v * 2);
+                         }));
+    CHECK(r.IsOk() && r.Value() == 10);
+    auto r_err =
+        SyncOffMain(fail_int() | fn::exec::LetValue([](int v) noexcept {
+                      return fn::exec::Just(v);
+                    }));
+    CHECK(r_err.IsErr() && r_err.Error() == fn::exec::ExecError::Failed);
+    auto r_stop = SyncOffMain(fn::exec::JustStopped() |
+                              fn::exec::LetValue([]() noexcept {
+                                return fn::exec::Just(1);
+                              }));
+    CHECK(r_stop.IsErr() &&
+          r_stop.Error() == fn::exec::ExecError::Cancelled);
+  }
+
+  // let_error x value+error+stopped.
+  {
+    auto r = SyncOffMain(fn::exec::Just(5) |
+                         fn::exec::LetError([](fn::exec::ExecError) noexcept {
+                           return fn::exec::Just(-1);
+                         }));
+    CHECK(r.IsOk() && r.Value() == 5);
+    auto r_err =
+        SyncOffMain(fail_int() |
+                    fn::exec::LetError([](fn::exec::ExecError e) noexcept {
+                      return fn::exec::Just(
+                          e == fn::exec::ExecError::Failed ? 7 : -7);
+                    }));
+    CHECK(r_err.IsOk() && r_err.Value() == 7);
+    auto r_stop = SyncOffMain(fn::exec::JustStopped() |
+                              fn::exec::LetError([](fn::exec::ExecError) noexcept {
+                                return fn::exec::Just();
+                              }));
+    CHECK(r_stop.IsErr() &&
+          r_stop.Error() == fn::exec::ExecError::Cancelled);
+  }
+
+  // let_stopped x value+error+stopped.
+  {
+    auto r = SyncOffMain(fn::exec::Just(5) |
+                         fn::exec::LetStopped([]() noexcept {
+                           return fn::exec::Just(-1);
+                         }));
+    CHECK(r.IsOk() && r.Value() == 5);
+    auto r_err =
+        SyncOffMain(fail_int() | fn::exec::LetStopped([]() noexcept {
+                      return fn::exec::Just(-1);
+                    }));
+    CHECK(r_err.IsErr() && r_err.Error() == fn::exec::ExecError::Failed);
+    auto r_stop = SyncOffMain(fn::exec::JustStopped() |
+                              fn::exec::LetStopped([]() noexcept {
+                                return fn::exec::Just(9);
+                              }));
+    CHECK(r_stop.IsOk() && r_stop.Value() == 9);
+  }
+
+  // upon_error x value+error+stopped (fn must yield the value type).
+  {
+    bool called = false;
+    auto r = SyncOffMain(fn::exec::Just(5) |
+                         fn::exec::UponError(
+                             [&called](fn::exec::ExecError) noexcept {
+                               called = true;
+                               return -1;
+                             }));
+    CHECK(r.IsOk() && r.Value() == 5 && !called);
+    auto r_err = SyncOffMain(fail_int() |
+                             fn::exec::UponError(
+                                 [](fn::exec::ExecError e) noexcept {
+                                   return e == fn::exec::ExecError::Failed
+                                              ? -2
+                                              : -3;
+                                 }));
+    CHECK(r_err.IsOk() && r_err.Value() == -2);
+    bool uecalled = false;
+    auto r_stop = SyncOffMain(
+        fn::exec::JustStopped() |
+        fn::exec::UponError([&uecalled](fn::exec::ExecError) noexcept {
+          uecalled = true;
+        }));
+    CHECK(r_stop.IsErr() &&
+          r_stop.Error() == fn::exec::ExecError::Cancelled && !uecalled);
+  }
+
+  // upon_stopped x value+error+stopped; stopped_as_error/optional.
+  {
+    bool called = false;
+    auto r = SyncOffMain(fn::exec::Just(5) |
+                         fn::exec::UponStopped([&called]() noexcept {
+                           called = true;
+                           return -1;
+                         }));
+    CHECK(r.IsOk() && r.Value() == 5 && !called);
+    auto r_err =
+        SyncOffMain(fail_int() | fn::exec::UponStopped([]() noexcept {
+                      return -1;
+                    }));
+    CHECK(r_err.IsErr() && r_err.Error() == fn::exec::ExecError::Failed);
+    bool scalled = false;
+    auto r_sstop = SyncOffMain(
+        fn::exec::JustStopped() |
+        fn::exec::UponStopped([&scalled]() noexcept { scalled = true; }));
+    CHECK(r_sstop.IsOk() && scalled);
+    auto r_se = SyncOffMain(fn::exec::JustStopped() |
+                            fn::exec::StoppedAsError());
+    CHECK(r_se.IsErr() && r_se.Error() == fn::exec::ExecError::Cancelled);
+    auto r_sev =
+        SyncOffMain(fn::exec::Just(5) | fn::exec::StoppedAsError());
+    CHECK(r_sev.IsOk() && r_sev.Value() == 5);
+    auto r_so =
+        SyncOffMain(fn::exec::Just(5) | fn::exec::StoppedAsOptional());
+    CHECK(r_so.IsOk() && r_so.Value().HasValue() && r_so.Value().Value() == 5);
+    // Void upstream maps to bool: false for stopped.
+    auto r_sos = SyncOffMain(fn::exec::JustStopped() |
+                             fn::exec::StoppedAsOptional());
+    CHECK(r_sos.IsOk() && r_sos.Value() == false);
+  }
+
+  // read_env observes Env; a requested stop redirects to stopped.
+  {
+    auto r = SyncOffMain(fn::exec::ReadEnv(
+        [](const auto &e) noexcept -> int {
+          return e.stop.stop_requested() ? 10 : 1;
+        }));
+    CHECK(r.IsOk() && r.Value() == 1);
+    fn::StopSource src;
+    src.request_stop();
+    auto r_stop = SyncOffMain(fn::exec::WithStop(
+        fn::exec::ReadEnv([](const auto &) noexcept -> int { return 1; }),
+        src.token()));
+    CHECK(r_stop.IsErr() &&
+          r_stop.Error() == fn::exec::ExecError::Cancelled);
+  }
+
+  // Blocker 3: stop-token/deadline/owner survive AnySender type-erasure.
+  // The token is requested after Start; the GameTick dispatch must still see
+  // it through Forward::GetEnv (EmptyEnv there would run the chain).
+  {
+    fn::StopSource src;
+    fn::exec::AsyncSlot<int32_t> slot;
+    fn::exec::AnySender<int32_t> erased{
+        fn::exec::Schedule(fn::exec::GameTick()) |
+        fn::exec::Then([]() noexcept -> int32_t { return 7; })};
+    CHECK(slot.Start(fn::exec::WithStop(std::move(erased), src.token())));
+    src.request_stop();
+    host.Tick(200, 0.033f);
+    auto taken = slot.TakeResult();
+    CHECK(taken.HasValue() && taken->IsErr() &&
+          taken->Error() == fn::exec::ExecError::Cancelled);
+  }
+
+  // Blocker 2: StartDetached runs the chain and frees the quota block
+  // (the old code never destroyed it and dropped the owner token).
+  {
+    std::atomic<int32_t> detached_sum{0};
+    const bool launched = fn::exec::StartDetached(
+        fn::exec::Just(40) | fn::exec::ContinuesOn(fn::exec::WorkerPool()) |
+        fn::exec::Then([&detached_sum](int v) noexcept {
+          detached_sum.fetch_add(v + 2, std::memory_order_relaxed);
+        }));
+    CHECK(launched);
+    uint64_t spins = 0;
+    while (detached_sum.load(std::memory_order_acquire) == 0 && spins < 5000) {
+      Sleep(1);
+      ++spins;
+    }
+    CHECK(detached_sum.load(std::memory_order_relaxed) == 42);
+  }
+
+  // Blocker 4: split shares one result with every waiter, error included;
+  // a waiter under a requested stop sees stopped.
+  {
+    auto shared = fn::exec::Split(fn::exec::Just(42));
+    auto second = shared;
+    auto r1 = SyncOffMain(std::move(shared));
+    auto r2 = SyncOffMain(std::move(second));
+    CHECK(r1.IsOk() && r1.Value() == 42);
+    CHECK(r2.IsOk() && r2.Value() == 42);
+
+    auto eshared = fn::exec::Split(fail_int());
+    auto esecond = eshared;
+    auto re1 = SyncOffMain(std::move(eshared));
+    auto re2 = SyncOffMain(std::move(esecond));
+    CHECK(re1.IsErr() && re1.Error() == fn::exec::ExecError::Failed);
+    CHECK(re2.IsErr() && re2.Error() == fn::exec::ExecError::Failed);
+
+    fn::StopSource src;
+    src.request_stop();
+    auto sshared = fn::exec::Split(fn::exec::Just(1));
+    auto rs = SyncOffMain(
+        fn::exec::WithStop(std::move(sshared), src.token()),
+        dota::Duration{5.0f});
+    CHECK(rs.IsErr() && rs.Error() == fn::exec::ExecError::Cancelled);
+  }
+
+  // Blockers 1+2+4: every quota box above (AnySender connect, detached
+  // block, split waiters) must be freed by now.
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 6b] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE 6c: fn::exec coverage — variadic joins, full
+// adapter x channel matrix, scope cancel, tick budget ====================
+bool RunSuite6c(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 6c] fn::exec: variadic joins, matrix, cancel, budget...\n");
+  host.MockReset();
+  host.MockSetTime(50.0f, 20.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+
+  auto fail_int = []() {
+    return fn::exec::Just(5) | fn::exec::Then([](int) noexcept {
+             return fn::Result<int, fn::exec::ExecError>::MakeErr(
+                 fn::exec::ExecError::Failed);
+           });
+  };
+
+  // 1. when_all N-ary: 5, 7 (void-mixed), 8 arms; error; stopped.
+  {
+    auto w5 = fn::exec::WhenAll(fn::exec::Just(1), fn::exec::Just(2),
+                                fn::exec::Just(3), fn::exec::Just(4),
+                                fn::exec::Just(5));
+    auto r5 = SyncOffMain(std::move(w5));
+    CHECK(r5.IsOk() && r5.Value()._0 == 1 && r5.Value()._1 == 2 &&
+          r5.Value()._2 == 3 && r5.Value()._3 == 4 && r5.Value()._4 == 5);
+
+    auto w7 = fn::exec::WhenAll(fn::exec::Just(1), fn::exec::Just(),
+                                fn::exec::Just(3), fn::exec::Just(),
+                                fn::exec::Just(5), fn::exec::Just(6),
+                                fn::exec::Just(7));
+    auto r7 = SyncOffMain(std::move(w7));
+    CHECK(r7.IsOk() && r7.Value()._0 == 1 && r7.Value()._1 == 3 &&
+          r7.Value()._2 == 5 && r7.Value()._3 == 6 && r7.Value()._4 == 7);
+
+    auto w8 = fn::exec::WhenAll(fn::exec::Just(1), fn::exec::Just(2),
+                                fn::exec::Just(3), fn::exec::Just(4),
+                                fn::exec::Just(5), fn::exec::Just(6),
+                                fn::exec::Just(7), fn::exec::Just(8));
+    auto r8 = SyncOffMain(std::move(w8));
+    CHECK(r8.IsOk() && r8.Value()._0 == 1 && r8.Value()._1 == 2 &&
+          r8.Value()._2 == 3 && r8.Value()._3 == 4 && r8.Value()._4 == 5 &&
+          r8.Value()._5 == 6 && r8.Value()._6 == 7 && r8.Value()._7 == 8);
+
+    auto we =
+        fn::exec::WhenAll(fn::exec::Just(1), fail_int(), fn::exec::Just(3));
+    auto re = SyncOffMain(std::move(we));
+    CHECK(re.IsErr() && re.Error() == fn::exec::ExecError::Failed);
+
+    auto ws = fn::exec::WhenAll(fn::exec::Just(1), fn::exec::JustStopped(),
+                                fn::exec::Just(3));
+    auto rs = SyncOffMain(std::move(ws));
+    CHECK(rs.IsErr() && rs.Error() == fn::exec::ExecError::Cancelled);
+  }
+
+  // 2. when_any N-ary: 2 arms, 5 arms, mixed types, error/stopped winners.
+  // All arms complete inline, so the lowest arm index always wins.
+  {
+    auto a2 = fn::exec::WhenAny(fn::exec::Just(1), fn::exec::Just(2));
+    auto r2 = SyncOffMain(std::move(a2));
+    CHECK(r2.IsOk() && r2.Value().Index() == 0);
+
+    auto a5 = fn::exec::WhenAny(fn::exec::Just(1), fn::exec::Just(2),
+                                fn::exec::Just(3), fn::exec::Just(4),
+                                fn::exec::Just(5));
+    auto r5 = SyncOffMain(std::move(a5));
+    CHECK(r5.IsOk() && r5.Value().Index() == 0);
+
+    auto am = fn::exec::WhenAny(fn::exec::Just(10), fn::exec::Just(2.5f));
+    auto rm = SyncOffMain(std::move(am));
+    CHECK(rm.IsOk() && rm.Value().Is<int>() && *rm.Value().Ptr<int>() == 10);
+
+    auto ae = fn::exec::WhenAny(fail_int(), fn::exec::Just(2));
+    auto re = SyncOffMain(std::move(ae));
+    CHECK(re.IsErr() && re.Error() == fn::exec::ExecError::Failed);
+
+    auto as = fn::exec::WhenAny(fn::exec::JustStopped(), fn::exec::Just(2));
+    auto rsv = SyncOffMain(std::move(as));
+    CHECK(rsv.IsErr() && rsv.Error() == fn::exec::ExecError::Cancelled);
+  }
+
+  // 3. retry x value/error/stopped; timeout x value/error/stopped/fires.
+  {
+    std::atomic<int> attempts{0};
+    auto flaky = [&]() {
+      return fn::exec::AsIdempotent(
+          fn::exec::Just(0) | fn::exec::Then([&attempts](int) noexcept {
+            const int n = attempts.fetch_add(1, std::memory_order_relaxed) + 1;
+            if (n < 3) {
+              return fn::Result<int, fn::exec::ExecError>::MakeErr(
+                  fn::exec::ExecError::Failed);
+            }
+            return fn::Result<int, fn::exec::ExecError>::MakeOk(n * 10);
+          }));
+    };
+    auto rr = SyncOffMain(
+        fn::exec::Retry(flaky(), fn::exec::detail::RetryPolicy{5}));
+    CHECK(rr.IsOk() && rr.Value() == 30 && attempts.load() == 3);
+
+    std::atomic<int> always{0};
+    auto always_fail = fn::exec::AsIdempotent(
+        fn::exec::Just(0) | fn::exec::Then([&always](int) noexcept {
+          always.fetch_add(1, std::memory_order_relaxed);
+          return fn::Result<int, fn::exec::ExecError>::MakeErr(
+              fn::exec::ExecError::Failed);
+        }));
+    auto rf = SyncOffMain(fn::exec::Retry(std::move(always_fail),
+                                          fn::exec::detail::RetryPolicy{3}));
+    CHECK(rf.IsErr() && rf.Error() == fn::exec::ExecError::Failed &&
+          always.load() == 3);
+
+    auto rstop = SyncOffMain(fn::exec::Retry(
+        fn::exec::AsIdempotent(fn::exec::JustStopped())));
+    CHECK(rstop.IsErr() &&
+          rstop.Error() == fn::exec::ExecError::Cancelled);
+
+    auto tv = SyncOffMain(
+        fn::exec::Timeout(fn::exec::Just(5), dota::Duration{30.0f}));
+    CHECK(tv.IsOk() && tv.Value() == 5);
+    auto te = SyncOffMain(
+        fn::exec::Timeout(fail_int(), dota::Duration{30.0f}));
+    CHECK(te.IsErr() && te.Error() == fn::exec::ExecError::Failed);
+    auto ts = SyncOffMain(
+        fn::exec::Timeout(fn::exec::JustStopped(), dota::Duration{30.0f}));
+    CHECK(ts.IsErr() && ts.Error() == fn::exec::ExecError::Cancelled);
+    // Already-past deadline: Timeout fires without any waiting.
+    auto tf = SyncOffMain(fn::exec::Timeout(
+        fn::exec::WithDeadline(fn::exec::Just(5), dota::Duration{-1.0f}),
+        dota::Duration{30.0f}));
+    CHECK(tf.IsErr() && tf.Error() == fn::exec::ExecError::DeadlineExceeded);
+  }
+
+  // 4. bulk / schedule / starts_on / on; just_error/just_stopped direct.
+  {
+    std::atomic<int> bulk_err_ran{0};
+    auto be = SyncOffMain(fail_int() |
+                          fn::exec::Bulk(4, 1, [&](size_t, int &) noexcept {
+                            bulk_err_ran.fetch_add(
+                                1, std::memory_order_relaxed);
+                          }));
+    CHECK(be.IsErr() && be.Error() == fn::exec::ExecError::Failed &&
+          bulk_err_ran.load() == 0);
+
+    fn::StopSource bsrc;
+    bsrc.request_stop();
+    std::atomic<int> bulk_stop_ran{0};
+    auto bs = SyncOffMain(fn::exec::WithStop(
+        fn::exec::Just(9) | fn::exec::Bulk(4, 1, [&](size_t, int &) noexcept {
+          bulk_stop_ran.fetch_add(1, std::memory_order_relaxed);
+        }),
+        bsrc.token()));
+    CHECK(bs.IsErr() && bs.Error() == fn::exec::ExecError::Cancelled &&
+          bulk_stop_ran.load() == 0);
+
+    fn::StopSource ssrc;
+    ssrc.request_stop();
+    fn::exec::AsyncSlot<int> sslot;
+    CHECK(sslot.Start(fn::exec::WithStop(
+        fn::exec::Schedule(fn::exec::GameTick()) |
+            fn::exec::Then([]() noexcept -> int { return 1; }),
+        ssrc.token())));
+    host.Tick(300, 0.033f);
+    auto sst = sslot.TakeResult();
+    CHECK(sst.HasValue() && sst->IsErr() &&
+          sst->Error() == fn::exec::ExecError::Cancelled);
+
+    fn::exec::AsyncSlot<int> tick_slot;
+    auto s = fn::exec::StartsOn(fn::exec::GameTick(), fn::exec::Just(3)) |
+             fn::exec::Then([](int v) noexcept { return v * 2; });
+    CHECK(tick_slot.Start(std::move(s)));
+    host.Tick(301, 0.033f);
+    auto st = tick_slot.TakeResult();
+    CHECK(st.HasValue() && st->IsOk() && st->Value() == 6);
+
+    auto on_r = SyncOffMain(fn::exec::On(
+        fn::exec::WorkerPool(),
+        fn::exec::Just(4) |
+            fn::exec::Then([](int v) noexcept { return v + 1; })));
+    CHECK(on_r.IsOk() && on_r.Value() == 5);
+    auto starts_r = SyncOffMain(
+        fn::exec::StartsOn(fn::exec::WorkerPool(), fn::exec::Just(7)));
+    CHECK(starts_r.IsOk() && starts_r.Value() == 7);
+
+    auto je = SyncOffMain(fn::exec::JustError(fn::exec::ExecError::Failed));
+    CHECK(je.IsErr() && je.Error() == fn::exec::ExecError::Failed);
+    auto js = SyncOffMain(fn::exec::JustStopped());
+    CHECK(js.IsErr() && js.Error() == fn::exec::ExecError::Cancelled);
+  }
+
+  // 5. Scope cancel is deterministic: a pre-requested stop never runs the
+  // body; fn::Scope cancels pending GameTick chains and drops results.
+  {
+    fn::StopSource src;
+    src.request_stop();
+    std::atomic<int> ran{0};
+    fn::exec::AsyncSlot<int> slot;
+    CHECK(slot.Start(fn::exec::WithStop(
+        fn::exec::Just(1) | fn::exec::Then([&ran](int v) noexcept {
+          ran.fetch_add(1, std::memory_order_relaxed);
+          return v;
+        }),
+        src.token())));
+    CHECK(ran.load(std::memory_order_relaxed) == 0);
+    auto taken = slot.TakeResult();
+    CHECK(taken.HasValue() && taken->IsErr() &&
+          taken->Error() == fn::exec::ExecError::Cancelled);
+
+    fn::Scope scope;
+    std::atomic<int> g1{0}, g2{0};
+    CHECK(scope.Spawn(fn::exec::Schedule(fn::exec::GameTick()) |
+                      fn::exec::Then([&g1]() noexcept -> int {
+                        g1.fetch_add(1, std::memory_order_relaxed);
+                        return 1;
+                      })));
+    CHECK(scope.Spawn(fn::exec::Schedule(fn::exec::GameTick()) |
+                      fn::exec::Then([&g2]() noexcept -> int {
+                        g2.fetch_add(1, std::memory_order_relaxed);
+                        return 2;
+                      })));
+    CHECK(!scope.PollReady());
+    scope.CancelAll();
+    CHECK(scope.PollReady());
+    host.Tick(302, 0.033f);
+    // Run-to-completion still executes bodies, but results are dropped.
+    CHECK(g1.load() == 1 && g2.load() == 1);
+    CHECK(scope.PollReady());
+  }
+
+  // 6. Tick budget: an over-budget continuation defers to the next tick
+  // instead of breaching it; a fresh budget runs a synthetic overload.
+  {
+    const double now = fn::exec::detail::ExecNowSec();
+    if (now >= 0.0) {
+      fn::exec::detail::TickQuantum q;
+      q.tick_start_sec = now - 10.0;  // deeply over the 2 ms budget
+      q.tick           = 41;
+      // Fake main-tick scheduler: records enqueues instead of touching the
+      // host, so the deferral boundary is exact with no timing involved.
+      struct Probe {
+        int enqueues = 0;
+        void *last_ctx = nullptr;
+        void (*last_fn)(void *) noexcept = nullptr;
+      };
+      struct FakeSched {
+        static constexpr bool kIsMainTick = true;
+        Probe *probe = nullptr;
+        void Enqueue(void (*fn)(void *) noexcept, void *ctx) noexcept {
+          if (probe) {
+            ++probe->enqueues;
+            probe->last_fn  = fn;
+            probe->last_ctx = ctx;
+          }
+        }
+      };
+      Probe     probe;
+      FakeSched sched{&probe};
+      fn::exec::detail::Env env{};
+      env.quantum = &q;
+      fn::exec::AsyncSlot<int> slot;
+      CHECK(slot.Start(fn::exec::Schedule(sched) |
+                           fn::exec::Then([]() noexcept -> int { return 1; }),
+                       env));
+      CHECK(probe.enqueues == 1 && probe.last_fn && !slot.IsReady());
+      // Over budget: dispatch re-enqueues instead of running the body.
+      probe.last_fn(probe.last_ctx);
+      CHECK(probe.enqueues == 2 && !slot.IsReady());
+      // Fresh budget: the same dispatch runs inline to completion.
+      q.NextTick(fn::exec::detail::ExecNowSec(), 42);
+      probe.last_fn(probe.last_ctx);
+      CHECK(slot.IsReady());
+      auto taken = slot.TakeResult();
+      CHECK(taken.HasValue() && taken->IsOk() && taken->Value() == 1);
+      CHECK(probe.enqueues == 2);
+    } else {
+      // No clock on this host: over-budget is unknowable, deferral never
+      // triggers — nothing to assert (documented IsExpired/OverBudget rule).
+      std::printf("[Suite 6c] no host clock, budget-deferral skipped\n");
+    }
+
+    // Synthetic overload under a fresh budget: everything runs this tick.
+    // (A generous budget keeps the test exact: the mock world's own tick
+    // cost is wall-clock outside this test's control. The boundary itself
+    // is pinned by the fake scheduler above.)
+    {
+      fn::exec::detail::TickQuantum q;
+      q.budget_ns = 500000000;
+      q.NextTick(fn::exec::detail::ExecNowSec(), 43);
+      constexpr int      kChains = 32;
+      std::atomic<int>   ran{0};
+      fn::exec::AsyncSlot<int> slots[kChains];
+      for (int i = 0; i < kChains; ++i) {
+        CHECK(slots[i].Start(fn::exec::Schedule(fn::exec::GameTick()) |
+                                 fn::exec::WithTickQuantum(q) |
+                                 fn::exec::Then([&ran]() noexcept -> int {
+                                   ran.fetch_add(1, std::memory_order_relaxed);
+                                   return 1;
+                                 })));
+      }
+      host.Tick(303, 0.033f);
+      CHECK(ran.load(std::memory_order_relaxed) == kChains);
+      for (int i = 0; i < kChains; ++i) {
+        CHECK(slots[i].IsReady());
+      }
+    }
+  }
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 6c] PASSED\n");
+  return true;
+}
+
 // ==================== SUITE 7: Async Coroutines, Combat, Menu/Config, Render,
 // Awareness & HotState ====================
 
@@ -11815,6 +12352,8 @@ int main(int argc, char **argv) {
                                         "Suite 4b / COFF OBJ SafeAutoFarmer");
   ok = ok && RunSuite5(host, api);
   ok = ok && RunSuite6(host, api);
+  ok = ok && RunSuite6b(host, api);
+  ok = ok && RunSuite6c(host, api);
   ok = ok && RunSuite7(host, api, paths.test_obj);
   ok = ok && RunSuite8(host, api);
   ok = ok && RunSuite9(host, api);
