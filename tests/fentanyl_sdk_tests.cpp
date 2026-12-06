@@ -3402,7 +3402,8 @@ bool RunSuite6b(const HostBindings &host,
   }
 
   // Round-1 review: typed senders (sender<T, E>) declare error_type
-  // (ExecError on the SAM-58 wire); lvalue AnySender connects by borrow —
+  // (ExecError on built-in adapters; factories/erasure/terminals carry any
+  // wire E — see Suite 6d); lvalue AnySender connects by borrow —
   // the op references the box, the sender keeps owning it.
   {
     static_assert(fn::exec::detail::IsTypedSender<decltype(fn::exec::Just(1))>);
@@ -3733,6 +3734,174 @@ bool RunSuite6c(const HostBindings &host,
 
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   std::printf("[Suite 6c] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE 6d: domain wire errors — sender<T, E> ====================
+// Round-2 review: factories (JustError), type-erasure (AnySender) and
+// terminals (AsyncSlot/SyncWait) preserve a domain wire E end to end —
+// CastError::BadCast arrives as BadCast, never collapsed to Failed.
+namespace {
+// Minimal domain-error value sender for Suite 6d: sender<int, CastError>.
+struct DomainIntSender : fn::exec::detail::SenderTag {
+  using value_type = int;
+  using error_type = fn::exec::CastError;
+  static constexpr bool kNeedsMainTick = false;
+  static constexpr bool kIsIdempotent = true;
+  int v = 0;
+
+  explicit DomainIntSender(int vv) noexcept : v(vv) {}
+
+  template <typename Rcvr>
+  struct Op {
+    int  v;
+    Rcvr rcvr;
+    fn::exec::detail::Env env{};
+
+    template <typename R>
+    Op(int vv, R&& r) noexcept : v(vv), rcvr(std::forward<R>(r)) {
+      env = fn::exec::detail::GetEnvOf(rcvr);
+    }
+
+    Op(const Op&) = delete;
+    Op& operator=(const Op&) = delete;
+    Op(Op&&) = delete;
+    Op& operator=(Op&&) = delete;
+
+    void Start() noexcept {
+      if (fn::exec::detail::IsStopRequested(env)) {
+        rcvr.SetStopped();
+        return;
+      }
+      rcvr.SetValue(v);
+    }
+  };
+
+  template <typename Rcvr>
+  Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
+    return Op<Rcvr>{v, std::move(rcvr)};
+  }
+
+  template <typename Rcvr>
+  Op<Rcvr> Connect(Rcvr rcvr) const& noexcept {
+    return Op<Rcvr>{v, std::move(rcvr)};
+  }
+};
+
+// SyncOffMain for a generic wire E (mirrors the ExecError-only helper above:
+// SyncWait* must not run on the main thread).
+template <typename Sender>
+auto DomainSyncOffMain(Sender&& s, dota::Duration timeout = dota::Duration{30.0f}) {
+  using S = std::remove_cvref_t<Sender>;
+  using R = fn::Result<typename S::value_type, typename S::error_type>;
+  auto boxed = std::make_shared<std::optional<S>>(std::move(s));
+  R out = R::MakeErr(typename S::error_type{});
+  std::thread th([boxed, &out, timeout]() noexcept {
+    if (boxed && *boxed) {
+      out = fn::exec::SyncWaitTimeout(std::move(**boxed), timeout);
+    }
+  });
+  th.join();
+  return out;
+}
+}  // namespace
+
+bool RunSuite6d(const HostBindings& host,
+                const dota::detail::CoreApiTable* api) {
+  std::printf("[Suite 6d] fn::exec: domain wire errors (sender<T,E>)...\n");
+  host.MockReset();
+  host.MockSetTime(50.0f, 20.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+
+  // 1. Factories carry the domain E natively (no ToExecError collapse):
+  //    compile-time wire contract.
+  static_assert(fn::exec::detail::IsWireError<fn::exec::CastError>);
+  static_assert(fn::exec::detail::IsWireError<fn::exec::OrderError>);
+  static_assert(std::is_same_v<decltype(fn::exec::JustError(
+                                   fn::exec::CastError::BadCast))::error_type,
+                               fn::exec::CastError>);
+  static_assert(std::is_same_v<decltype(fn::exec::JustError(
+                                   fn::exec::OrderError::BadOrder))::error_type,
+                               fn::exec::OrderError>);
+  static_assert(fn::exec::detail::IsTypedSender<DomainIntSender>);
+  static_assert(std::is_same_v<DomainIntSender::error_type,
+                               fn::exec::CastError>);
+  // Control-code mapping: Cancelled stays Cancelled on a domain wire, any
+  // other ExecError control code degrades to the domain Failed; ExecError
+  // itself is the identity. Adapter-side ToExecError still collapses to
+  // Failed (documented lossy boundary, unchanged).
+  static_assert(fn::exec::detail::ToWireError<fn::exec::CastError>(
+                    fn::exec::ExecError::Cancelled) ==
+                fn::exec::CastError::Cancelled);
+  static_assert(fn::exec::detail::ToWireError<fn::exec::CastError>(
+                    fn::exec::ExecError::Timeout) ==
+                fn::exec::CastError::Failed);
+  static_assert(fn::exec::detail::ToWireError<fn::exec::ExecError>(
+                    fn::exec::ExecError::Timeout) ==
+                fn::exec::ExecError::Timeout);
+  static_assert(fn::exec::detail::ToExecError(
+                    fn::exec::CastError::BadCast) ==
+                fn::exec::ExecError::Failed);
+
+  // 2. AsyncSlot preserves a domain error end to end (was: Failed).
+  {
+    fn::exec::AsyncSlot<void, fn::exec::CastError> slot;
+    CHECK(slot.Start(fn::exec::JustError(fn::exec::CastError::BadCast)));
+    auto taken = slot.TakeResult();
+    CHECK(taken.HasValue() && taken->IsErr() &&
+          taken->Error() == fn::exec::CastError::BadCast);
+  }
+
+  // 3. AsyncSlot carries a domain value sender (value channel + wire E).
+  {
+    fn::exec::AsyncSlot<int, fn::exec::CastError> slot;
+    CHECK(slot.Start(DomainIntSender{7}));
+    auto taken = slot.TakeResult();
+    CHECK(taken.HasValue() && taken->IsOk() && taken->Value() == 7);
+  }
+
+  // 4. AnySender erases a domain sender and AsyncSlot receives it, both via
+  //    move-steal and via const& borrow — quota-neutral.
+  {
+    fn::exec::AnySender<int, fn::exec::CastError> erased{DomainIntSender{11}};
+    fn::exec::AsyncSlot<int, fn::exec::CastError> slot;
+    CHECK(slot.Start(erased));  // lvalue: borrow, not steal
+    CHECK(static_cast<bool>(erased));
+    auto taken = slot.TakeResult();
+    CHECK(taken.HasValue() && taken->IsOk() && taken->Value() == 11);
+
+    fn::exec::AnySender<void, fn::exec::CastError> everrored{
+        fn::exec::JustError(fn::exec::CastError::BadCast)};
+    fn::exec::AsyncSlot<void, fn::exec::CastError> eslot;
+    CHECK(eslot.Start(std::move(everrored)));  // rvalue: steal
+    CHECK(!static_cast<bool>(everrored));
+    auto etaken = eslot.TakeResult();
+    CHECK(etaken.HasValue() && etaken->IsErr() &&
+          etaken->Error() == fn::exec::CastError::BadCast);
+  }
+
+  // 5. SyncWaitTimeout preserves a domain error (OrderError), off the main
+  //    thread like every other SyncWait* driver; AsyncSlot receives an
+  //    OrderError-erased sender inline (erasure path, no SyncWait needed —
+  //    AnySender erases kNeedsMainTick=true, so SyncWait* refuses it by
+  //    design, same as for the ExecError channel).
+  {
+    auto r = DomainSyncOffMain(
+        fn::exec::JustError(fn::exec::OrderError::BadOrder));
+    CHECK(r.IsErr() && r.Error() == fn::exec::OrderError::BadOrder);
+
+    fn::exec::AnySender<void, fn::exec::OrderError> oerased{
+        fn::exec::JustError(fn::exec::OrderError::BadOrder)};
+    fn::exec::AsyncSlot<void, fn::exec::OrderError> oslot;
+    CHECK(oslot.Start(std::move(oerased)));
+    auto otaken = oslot.TakeResult();
+    CHECK(otaken.HasValue() && otaken->IsErr() &&
+          otaken->Error() == fn::exec::OrderError::BadOrder);
+  }
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 6d] PASSED\n");
   return true;
 }
 
@@ -12202,6 +12371,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite6(host, api);
   ok = ok && RunSuite6b(host, api);
   ok = ok && RunSuite6c(host, api);
+  ok = ok && RunSuite6d(host, api);
   ok = ok && RunSuite7(host, api, paths.test_obj);
   ok = ok && RunSuite8(host, api);
   ok = ok && RunSuite9(host, api);

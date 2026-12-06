@@ -31,6 +31,26 @@ enum class ExecError : uint32_t {
     Overflow         = 7,
 };
 
+// Domain error vocab (task §1: sender<T, E> carries a domain E, not
+// necessarily ExecError). Domain enums share the channel prefix
+// (None/Cancelled/Failed) so the stopped channel and the ExecError control
+// mapping (detail::ToWireError) have a well-defined target on every wire;
+// codes past Failed are domain-specific and never collapse into each other
+// on a native domain wire.
+enum class CastError : uint32_t {
+    None      = 0,
+    Cancelled = 1,  // stopped at a terminal/erasure boundary
+    Failed    = 2,
+    BadCast   = 3,  // value cannot be represented in the target type
+};
+
+enum class OrderError : uint32_t {
+    None      = 0,
+    Cancelled = 1,  // stopped at a terminal/erasure boundary
+    Failed    = 2,
+    BadOrder  = 3,  // order rejected (stale, wrong phase, illegal args)
+};
+
 // Scheduler affinity (part of the scheduler type, SAM-58 §5 / design 6.2).
 // Host-side enqueue checks (Jobs ABI v2, [2/8]) turn a violation into
 // set_error(WrongThread); until then this is the machine-checked vocabulary.
@@ -181,11 +201,23 @@ concept IsScheduler = requires(Sched& s, void (*fn)(void*) noexcept, void* ctx) 
 };
 
 // Typed sender (task §1: sender<T, E>): every exec sender declares its wire
-// error type. In SAM-58 it is ExecError on all senders, machine-checked at
-// the AnySender/AsyncSlot boundaries; domain errors enter at the factories
-// and cross via ToExecError (see the §1 note below).
+// error type via `error_type`. Built-in adapters speak the ExecError channel;
+// factories, type-erasure and terminals are generic over E, so domain errors
+// (CastError/OrderError/...) travel natively (see the §1 note below).
 template <typename T>
 concept IsTypedSender = IsSender<T> && requires { typename T::error_type; };
+
+// Wire error of S, or ExecError when S is untyped: keeps terminal failure
+// diagnostics on the static_asserts below instead of a substitution failure
+// in the trailing return type.
+template <typename S, typename = void>
+struct WireErrorOrExec {
+    using type = ExecError;
+};
+template <typename S>
+struct WireErrorOrExec<S, std::void_t<typename S::error_type>> {
+    using type = typename S::error_type;
+};
 
 // Forward: Seconds since host boot via the controlled CRT clock; defined
 // with the pipe machinery below. Negative when the clock is unavailable.
@@ -204,25 +236,61 @@ enum class Overflow : uint8_t {
 };
 
 // Error channel (§1: sender<T, E>): every exec sender declares its wire
-// error type as `error_type` (see IsTypedSender); in SAM-58 it is ExecError
-// on all senders, machine-checked at the AnySender/AsyncSlot boundaries.
-// Typed domain errors (CastError, OrderError, ...) enter at the boundaries —
-// JustError(E) and Then / UponError callables returning
-// ::fn::Result<T, DomainError> — and cross into the channel through the
-// mapping below. ExecError passes through, any other error type maps to
-// Failed by default; overload ToExecError for a domain enum to keep more
-// detail (e.g. map specific codes to InvalidArg/Timeout).
-// Owner decision pending (round-1 review): full per-sender E variance —
-// whether E stays a closed domain-enum set or an open template parameter,
-// and the E-combination rules for multi-arm adapters (when_all/when_any/
-// let_error/let_stopped/split) — needs an owner ruling plus a rework of
-// every op/receiver, so a domain E stays mapped (not native) on the wire
-// in this step.
-inline ExecError ToExecError(ExecError e) noexcept { return e; }
+// error type as `error_type` (see IsTypedSender).
+//  - Domain errors are first-class on the wire: JustError(E) builds a native
+//    sender<void, E>; AnySender<T, E>, AsyncSlot<T, E> and SyncWait* preserve
+//    E end to end (CastError::BadCast arrives as BadCast, never as Failed).
+//    Domain enums satisfy IsWireError (the None/Cancelled/Failed prefix feeds
+//    the stopped channel and the control-code mapping below).
+//  - Built-in adapters (Then/ContinuesOn/Upon*/Let*/When*/Split/...) still
+//    speak the ExecError channel: their `error_type` is ExecError and their
+//    receivers produce ExecError control codes. Feeding a domain-E sender
+//    into an adapter is a compile-time error by structure (no silent
+//    collapse). Per-sender E variance *inside* adapters — the E-combination
+//    rules for multi-arm when_all/when_any/let_error and the adapter-side E
+//    mapping — still needs an Owner decision plus a rework of every
+//    receiver, so it stays out of this step (same scope as round 1).
+//  - ToExecError survives only for the ExecError-channel adapter internals
+//    (Then/Upon* unwrapping author Result<U, E>); it is no longer on the
+//    factory/erasure/terminal path. ToWireError maps ExecError control codes
+//    onto a domain wire (Cancelled stays Cancelled, the rest degrade to the
+//    domain Failed — those codes can only originate inside ExecError-channel
+//    machinery, never on a native domain wire).
+//
+// Domain wire-error contract: a domain error enum shares the channel prefix
+// (None/Cancelled/Failed) so the stopped channel and the ExecError control
+// mapping have a well-defined target on every wire E.
+template <typename E>
+concept IsWireError = std::is_enum_v<E> && requires {
+    { E::None } -> std::convertible_to<E>;
+    { E::Cancelled } -> std::convertible_to<E>;
+    { E::Failed } -> std::convertible_to<E>;
+};
+
+// Control-code mapping ExecError -> wire E. Identity for ExecError; on a
+// domain wire Cancelled stays Cancelled and every other control code degrades
+// to the domain Failed (see the §1 note above for why nothing else can occur
+// there natively).
+template <typename E>
+constexpr E ToWireError(ExecError e) noexcept {
+    if constexpr (std::is_same_v<E, ExecError>) {
+        return e;
+    } else {
+        static_assert(IsWireError<E>,
+                      "domain wire errors must provide None/Cancelled/Failed");
+        switch (e) {
+            case ExecError::None: return E::None;
+            case ExecError::Cancelled: return E::Cancelled;
+            default: return E::Failed;
+        }
+    }
+}
+
+inline constexpr ExecError ToExecError(ExecError e) noexcept { return e; }
 
 template <typename E>
 requires (!std::is_same_v<std::remove_cvref_t<E>, ExecError>)
-inline ExecError ToExecError(const E&) noexcept {
+inline constexpr ExecError ToExecError(const E&) noexcept {
     return ExecError::Failed;
 }
 
@@ -1504,12 +1572,12 @@ enum class SlotStatus : uint8_t {
     Ready   = 2,
 };
 
-template <typename T>
+template <typename T, typename E = ExecError>
 struct SlotShared {
     std::atomic<uint32_t>             refs{2};
     std::atomic<uint8_t>              status{static_cast<uint8_t>(SlotStatus::Pending)};
     std::atomic<bool>                 cancelled{false};
-    Option<Result<T, ExecError>>      result{};
+    Option<Result<T, E>>              result{};
     void*                             raw_block   = nullptr;
     size_t                            alloc_bytes = 0;
     size_t                            alloc_align = 0;
@@ -1517,8 +1585,8 @@ struct SlotShared {
     void (*destroy_fn)(void* block, size_t bytes, size_t align, uint8_t kind) noexcept = nullptr;
 };
 
-template <typename T>
-inline void ReleaseSlotShared(SlotShared<T>* s) noexcept {
+template <typename T, typename E>
+inline void ReleaseSlotShared(SlotShared<T, E>* s) noexcept {
     if (!s) return;
     if (s->refs.fetch_sub(1u, std::memory_order_acq_rel) == 1u) {
         void* const  raw   = s->raw_block;
@@ -1532,9 +1600,9 @@ inline void ReleaseSlotShared(SlotShared<T>* s) noexcept {
     }
 }
 
-template <typename T>
+template <typename T, typename E = ExecError>
 struct SlotReceiver {
-    SlotShared<T>* shared;
+    SlotShared<T, E>* shared;
     Env env{};
 
     const Env& GetEnv() const noexcept { return env; }
@@ -1543,7 +1611,7 @@ struct SlotReceiver {
     requires (!std::is_void_v<T>)
     void SetValue(U&& v) noexcept {
         if (!shared->cancelled.load(std::memory_order_acquire)) {
-            shared->result = Result<T, ExecError>::MakeOk(std::forward<U>(v));
+            shared->result = Result<T, E>::MakeOk(std::forward<U>(v));
             shared->status.store(static_cast<uint8_t>(SlotStatus::Ready), std::memory_order_release);
         }
         ReleaseSlotShared(shared);
@@ -1551,15 +1619,15 @@ struct SlotReceiver {
 
     void SetValue() noexcept requires std::is_void_v<T> {
         if (!shared->cancelled.load(std::memory_order_acquire)) {
-            shared->result = Result<void, ExecError>::MakeOk();
+            shared->result = Result<void, E>::MakeOk();
             shared->status.store(static_cast<uint8_t>(SlotStatus::Ready), std::memory_order_release);
         }
         ReleaseSlotShared(shared);
     }
 
-    void SetError(ExecError err) noexcept {
+    void SetError(E err) noexcept {
         if (!shared->cancelled.load(std::memory_order_acquire)) {
-            shared->result = Result<T, ExecError>::MakeErr(err);
+            shared->result = Result<T, E>::MakeErr(err);
             shared->status.store(static_cast<uint8_t>(SlotStatus::Ready), std::memory_order_release);
         }
         ReleaseSlotShared(shared);
@@ -1567,17 +1635,18 @@ struct SlotReceiver {
 
     void SetStopped() noexcept {
         if (!shared->cancelled.load(std::memory_order_acquire)) {
-            shared->result = Result<T, ExecError>::MakeErr(ExecError::Cancelled);
+            shared->result =
+                Result<T, E>::MakeErr(ToWireError<E>(ExecError::Cancelled));
             shared->status.store(static_cast<uint8_t>(SlotStatus::Ready), std::memory_order_release);
         }
         ReleaseSlotShared(shared);
     }
 };
 
-template <typename T, typename SenderArg>
+template <typename T, typename E, typename SenderArg>
 struct TypedSlotBlock {
-    SlotShared<T> shared{};
-    using OpT = decltype(std::declval<SenderArg>().Connect(std::declval<SlotReceiver<T>>()));
+    SlotShared<T, E> shared{};
+    using OpT = decltype(std::declval<SenderArg>().Connect(std::declval<SlotReceiver<T, E>>()));
     OpT op;
 
     explicit TypedSlotBlock(SenderArg s, size_t bytes, size_t align, uint8_t kind,
@@ -1591,8 +1660,8 @@ struct TypedSlotBlock {
         shared.destroy_fn  = &Destroy;
     }
 
-    static auto ConnectWithEnv(SenderArg s, SlotShared<T>* sh, Env env) noexcept {
-        SlotReceiver<T> rec{sh};
+    static auto ConnectWithEnv(SenderArg s, SlotShared<T, E>* sh, Env env) noexcept {
+        SlotReceiver<T, E> rec{sh};
         rec.env = env;
         return std::forward<SenderArg>(s).Connect(rec);
     }
@@ -1808,29 +1877,42 @@ constexpr auto WhenAll(S1&& s1, S2&& s2, Rest&&... rest) noexcept {
                 detail::WhenAllFlattenLeft{});
 }
 
-template <typename T = void> class AsyncSlot;
+template <typename T = void, typename E = ExecError> class AsyncSlot;
 
 // ==================== Consumers: SyncWaitTimeout, SyncWait & AsyncSlot ====================
+// Terminals preserve the sender wire error (§1: sender<T, E>): the result is
+// Result<ValueT, ErrT>, ExecError control codes (timeout) map via ToWireError.
 template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 inline auto SyncWaitTimeout(Sender&& s, dota::Duration timeout,
                             detail::Env env = {}) noexcept
-    -> Result<typename std::remove_cvref_t<Sender>::value_type, ExecError> {
-    static_assert(!std::remove_cvref_t<Sender>::kNeedsMainTick,
+    -> Result<typename std::remove_cvref_t<Sender>::value_type,
+              typename detail::WireErrorOrExec<
+                  std::remove_cvref_t<Sender>>::type> {
+    using SenderT = std::remove_cvref_t<Sender>;
+    static_assert(detail::IsTypedSender<SenderT>,
+                  "fn::exec terminal requires a typed sender (sender<T, E>): "
+                  "the sender must declare 'using error_type = ...'");
+    static_assert(detail::IsWireError<typename SenderT::error_type>,
+                  "fn::exec terminal wire error must satisfy IsWireError "
+                  "(None/Cancelled/Failed enumerators)");
+    static_assert(!SenderT::kNeedsMainTick,
                   "fn::exec::SyncWait* cannot drive GameTick senders; use "
                   "AsyncSlot and drain them with host.Tick");
     if (::dota::detail::g_Api && ::dota::detail::g_Api->Jobs_IsMainThread &&
         ::dota::detail::g_Api->Jobs_IsMainThread()) {
         FN_ASSERT(false, "fn::exec::SyncWait* must not run on the main thread");
     }
-    using ValueT = typename std::remove_cvref_t<Sender>::value_type;
+    using ValueT = typename SenderT::value_type;
+    using ErrT   = typename SenderT::error_type;
     // Heap-backed slot (refcounted): on timeout we Cancel() and return while
     // an in-flight producer still holds its ref. Its late completion only
     // drops the result and frees the block, so a timeout can never leave a
     // dangling receiver behind (unlike a stack-allocated op).
-    AsyncSlot<ValueT> slot;
+    AsyncSlot<ValueT, ErrT> slot;
     if (!slot.Start(std::forward<Sender>(s), env)) {
-        return Result<ValueT, ExecError>::MakeErr(ExecError::Failed);
+        return Result<ValueT, ErrT>::MakeErr(
+            detail::ToWireError<ErrT>(ExecError::Failed));
     }
     const double t0 = detail::ExecNowSec();
     const double budget =
@@ -1841,7 +1923,8 @@ inline auto SyncWaitTimeout(Sender&& s, dota::Duration timeout,
         if (t0 >= 0.0 && budget >= 0.0) {
             if (detail::ExecNowSec() - t0 >= budget) {
                 slot.Cancel();
-                return Result<ValueT, ExecError>::MakeErr(ExecError::Timeout);
+                return Result<ValueT, ErrT>::MakeErr(
+                    detail::ToWireError<ErrT>(ExecError::Timeout));
             }
         }
         _mm_pause();
@@ -1850,7 +1933,8 @@ inline auto SyncWaitTimeout(Sender&& s, dota::Duration timeout,
     if (taken.HasValue()) {
         return std::move(taken.Value());
     }
-    return Result<ValueT, ExecError>::MakeErr(ExecError::Failed);
+    return Result<ValueT, ErrT>::MakeErr(
+        detail::ToWireError<ErrT>(ExecError::Failed));
 }
 
 // Legacy entry point, kept for compatibility: bounded at 30 s so a wedged
@@ -1861,13 +1945,15 @@ inline auto SyncWaitTimeout(Sender&& s, dota::Duration timeout,
 template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 inline auto SyncWait(Sender&& s) noexcept
-    -> Result<typename std::remove_cvref_t<Sender>::value_type, ExecError> {
+    -> Result<typename std::remove_cvref_t<Sender>::value_type,
+              typename detail::WireErrorOrExec<
+                  std::remove_cvref_t<Sender>>::type> {
     return SyncWaitTimeout(std::forward<Sender>(s), dota::Duration{30.0f});
 }
 
-template <typename T = void>
+template <typename T, typename E>
 class AsyncSlot {
-    detail::SlotShared<T>* state_ = nullptr;
+    detail::SlotShared<T, E>* state_ = nullptr;
 
     void ReleaseState() noexcept {
         if (state_) {
@@ -1909,15 +1995,18 @@ public:
     template <typename Sender>
     requires detail::IsSender<std::remove_cvref_t<Sender>>
     bool Start(Sender&& sender, detail::Env env) noexcept {
-        using SenderVal = typename std::remove_cvref_t<Sender>::value_type;
-        static_assert(detail::IsTypedSender<std::remove_cvref_t<Sender>>,
+        using SenderT   = std::remove_cvref_t<Sender>;
+        using SenderVal = typename SenderT::value_type;
+        static_assert(detail::IsTypedSender<SenderT>,
                       "fn::exec terminal requires a typed sender (sender<T, E>): "
                       "the sender must declare 'using error_type = ...'");
-        static_assert(std::is_same_v<typename std::remove_cvref_t<Sender>::error_type,
-                                     ExecError>,
-                      "SAM-58 wire is ExecError: map domain errors via ToExecError at "
-                      "the boundary (per-sender E variance needs an Owner decision, "
-                      "see the error-channel note)");
+        static_assert(detail::IsWireError<E>,
+                      "fn::exec::AsyncSlot<T, E> wire error must satisfy "
+                      "IsWireError (None/Cancelled/Failed enumerators)");
+        static_assert(std::is_same_v<typename SenderT::error_type, E>,
+                      "fn::exec::AsyncSlot<T, E> requires a sender<T2, E> with "
+                      "the same wire error: domain errors travel through "
+                      "matching terminals (see the §1 error-channel note)");
         if constexpr (std::is_void_v<T>) {
             static_assert(std::is_void_v<SenderVal>,
                           "AsyncSlot<void> requires a sender with void value_type");
@@ -1929,7 +2018,7 @@ public:
         if (IsPending()) return false;
         ReleaseState();
 
-        using BlockT = detail::TypedSlotBlock<T, Sender&&>;
+        using BlockT = detail::TypedSlotBlock<T, E, Sender&&>;
         uint8_t kind = 0u;
         void* raw = detail::ExecAlloc(sizeof(BlockT), alignof(BlockT), kind);
         if (!raw) return false;
@@ -1950,9 +2039,9 @@ public:
                state_->status.load(std::memory_order_acquire) == static_cast<uint8_t>(detail::SlotStatus::Ready);
     }
 
-    Option<Result<T, ExecError>> TakeResult() noexcept {
+    Option<Result<T, E>> TakeResult() noexcept {
         if (!IsReady()) return {};
-        Option<Result<T, ExecError>> out(std::move(state_->result));
+        Option<Result<T, E>> out(std::move(state_->result));
         state_->result.Reset();
         ReleaseState();
         return out;
@@ -1970,14 +2059,14 @@ namespace detail {
 // ==================== 9. JustError / JustStopped / ReadEnv ====================
 // Low-level equivalents: rcvr.SetError(e) / rcvr.SetStopped() /
 // rcvr.SetValue(query(GetEnvOf(rcvr))).
-template <typename Rcvr>
+template <typename E, typename Rcvr>
 struct JustErrorOp {
-    ExecError err;
+    E         err;
     Rcvr      rcvr;
     Env       env{};
 
     template <typename R>
-    JustErrorOp(ExecError e, R&& r) noexcept : err(e), rcvr(std::forward<R>(r)) {
+    JustErrorOp(E e, R&& r) noexcept : err(e), rcvr(std::forward<R>(r)) {
         env = GetEnvOf(rcvr);
     }
 
@@ -1995,16 +2084,19 @@ struct JustErrorOp {
     }
 };
 
+// Native domain-error factory sender (§1: sender<void, E>): the error crosses
+// the channel as E, never mapped. E = ExecError keeps the legacy channel.
+template <typename E = ExecError>
 struct JustErrorSender : SenderTag {
     using value_type = void;
-    using error_type = ExecError;
+    using error_type = E;
     static constexpr bool kNeedsMainTick = false;
     static constexpr bool kIsIdempotent = true;
-    ExecError err = ExecError::Failed;
+    E err = E::Failed;
 
     template <typename Rcvr>
-    JustErrorOp<Rcvr> Connect(Rcvr rcvr) const noexcept {
-        return JustErrorOp<Rcvr>{err, std::move(rcvr)};
+    JustErrorOp<E, Rcvr> Connect(Rcvr rcvr) const noexcept {
+        return JustErrorOp<E, Rcvr>{err, std::move(rcvr)};
     }
 };
 
@@ -2369,15 +2461,12 @@ struct UponStoppedClosure : ClosureTag {
 } // namespace detail
 
 // ==================== Factories: just_error / just_stopped / read_env ====================
-inline constexpr auto JustError(ExecError e) noexcept {
-    return detail::JustErrorSender{{}, e};
-}
-
-// Domain errors enter the channel mapped (Failed by default, ToExecError).
+// Domain errors travel natively (§1: sender<void, E>): JustError(BadCast) is
+// a sender<void, CastError>; JustError(Failed) keeps the ExecError channel.
 template <typename E>
-requires (!std::is_same_v<std::remove_cvref_t<E>, ExecError>)
+requires detail::IsWireError<E>
 inline constexpr auto JustError(E e) noexcept {
-    return detail::JustErrorSender{{}, ToExecError(e)};
+    return detail::JustErrorSender<E>{{}, e};
 }
 
 inline constexpr auto JustStopped() noexcept {
@@ -4489,27 +4578,28 @@ struct SplitSharedDestroy {
 namespace detail {
 
 // ==================== 16. AnySender / start_detached ====================
-// AnySender<T>: explicit type-erasure at module boundaries (plugin API that
+// AnySender<T, E>: explicit type-erasure at module boundaries (plugin API that
 // stores a sender without naming its type). Quota box per erase + one per
 // connect — the documented price, never hidden. T must be void or
-// copy/move-constructible; upstream value_type must convert to T.
-template <typename T>
+// copy/move-constructible; upstream value_type must convert to T. E is the
+// preserved wire error (§1: sender<T, E>); ExecError keeps the legacy channel.
+template <typename T, typename E = ExecError>
 struct AnyReceiverErased {
     void* ctx = nullptr;
-    void (*set_value)(void*, T) noexcept   = nullptr;
-    void (*set_error)(void*, ExecError) noexcept = nullptr;
-    void (*set_stopped)(void*) noexcept    = nullptr;
-    Env (*get_env)(const void*) noexcept   = nullptr;
+    void (*set_value)(void*, T) noexcept = nullptr;
+    void (*set_error)(void*, E) noexcept = nullptr;
+    void (*set_stopped)(void*) noexcept  = nullptr;
+    Env (*get_env)(const void*) noexcept = nullptr;
 };
 
 // void has no value to pass: the erased channel is a nullary callback.
-template <>
-struct AnyReceiverErased<void> {
+template <typename E>
+struct AnyReceiverErased<void, E> {
     void* ctx = nullptr;
-    void (*set_value)(void*) noexcept      = nullptr;
-    void (*set_error)(void*, ExecError) noexcept = nullptr;
-    void (*set_stopped)(void*) noexcept    = nullptr;
-    Env (*get_env)(const void*) noexcept   = nullptr;
+    void (*set_value)(void*) noexcept    = nullptr;
+    void (*set_error)(void*, E) noexcept = nullptr;
+    void (*set_stopped)(void*) noexcept  = nullptr;
+    Env (*get_env)(const void*) noexcept = nullptr;
 };
 
 template <typename T, typename Rcvr>
@@ -4517,9 +4607,9 @@ struct AnyForward {
     Rcvr* downstream;
 };
 
-template <typename T>
+template <typename T, typename E = ExecError>
 struct AnyBoxVTable {
-    void* (*connect)(void* box, AnyReceiverErased<T> out, size_t* bytes,
+    void* (*connect)(void* box, AnyReceiverErased<T, E> out, size_t* bytes,
                       size_t* align, uint8_t* kind) noexcept = nullptr;
     // Borrowed connect (AnySender::Connect() const&): the box stays owned by
     // the sender. The borrow op type differs from OpT, so the shared
@@ -4527,7 +4617,7 @@ struct AnyBoxVTable {
     // start/destroy thunks instead. Returns nullptr (thunks untouched) when
     // the erased sender has no const& Connect — the op Start then fails with
     // Failed (see ConnectBorrow).
-    void* (*connect_borrow)(const void* box, AnyReceiverErased<T> out,
+    void* (*connect_borrow)(const void* box, AnyReceiverErased<T, E> out,
                             size_t* bytes, size_t* align, uint8_t* kind,
                             void (**start_fn)(void*) noexcept,
                             void (**destroy_fn)(void*) noexcept) noexcept =
@@ -4537,14 +4627,17 @@ struct AnyBoxVTable {
     void (*destroy_box)(void* box) noexcept = nullptr;
 };
 
-template <typename T, typename Rcvr>
-AnyReceiverErased<T> EraseReceiver(Rcvr* r) noexcept {
-    AnyReceiverErased<T> e{};
+// Non-void T only: the void channel has its own nullary overload below (the
+// primary AnyReceiverErased<T, E> has no valid set_value for T = void).
+template <typename T, typename E, typename Rcvr>
+requires (!std::is_void_v<T>)
+AnyReceiverErased<T, E> EraseReceiver(Rcvr* r) noexcept {
+    AnyReceiverErased<T, E> e{};
     e.ctx = r;
     e.set_value = [](void* c, T v) noexcept {
         static_cast<Rcvr*>(c)->SetValue(std::move(v));
     };
-    e.set_error = [](void* c, ExecError er) noexcept {
+    e.set_error = [](void* c, E er) noexcept {
         static_cast<Rcvr*>(c)->SetError(er);
     };
     e.set_stopped = [](void* c) noexcept {
@@ -4556,14 +4649,14 @@ AnyReceiverErased<T> EraseReceiver(Rcvr* r) noexcept {
     return e;
 }
 
-template <typename Rcvr>
-AnyReceiverErased<void> EraseReceiver<void>(Rcvr* r) noexcept {
-    AnyReceiverErased<void> e{};
+template <typename E, typename Rcvr>
+AnyReceiverErased<void, E> EraseReceiver(Rcvr* r) noexcept {
+    AnyReceiverErased<void, E> e{};
     e.ctx = r;
     e.set_value = [](void* c) noexcept {
         static_cast<Rcvr*>(c)->SetValue();
     };
-    e.set_error = [](void* c, ExecError er) noexcept {
+    e.set_error = [](void* c, E er) noexcept {
         static_cast<Rcvr*>(c)->SetError(er);
     };
     e.set_stopped = [](void* c) noexcept {
@@ -4575,13 +4668,13 @@ AnyReceiverErased<void> EraseReceiver<void>(Rcvr* r) noexcept {
     return e;
 }
 
-template <typename T, typename SenderT>
+template <typename T, typename E, typename SenderT>
 struct AnyBox {
     SenderT snd;
 
     struct Forward {
-        AnyReceiverErased<T> out;
-        Env                  env{};
+        AnyReceiverErased<T, E> out;
+        Env                     env{};
         // Env snapshot from the erased downstream receiver (stop/deadline/
         // owner survive type-erasure); captured once in ConnectBox.
         const Env& GetEnv() const noexcept { return env; }
@@ -4592,13 +4685,13 @@ struct AnyBox {
         void SetValue() noexcept requires std::is_void_v<T> {
             out.set_value(out.ctx, T{});
         }
-        void SetError(ExecError e) noexcept { out.set_error(out.ctx, e); }
+        void SetError(E e) noexcept { out.set_error(out.ctx, e); }
         void SetStopped() noexcept { out.set_stopped(out.ctx); }
     };
 
     using OpT = decltype(std::declval<SenderT>().Connect(std::declval<Forward>()));
 
-    static void* ConnectBox(void* box, AnyReceiverErased<T> out, size_t* bytes,
+    static void* ConnectBox(void* box, AnyReceiverErased<T, E> out, size_t* bytes,
                             size_t* align, uint8_t* kind) noexcept {
         auto* self = static_cast<AnyBox*>(box);
         uint8_t actual = 0;
@@ -4619,7 +4712,7 @@ struct AnyBox {
     // Inner senders without a const& Connect return nullptr here
     // (type-erasure cannot test borrowability at compile time); the op Start
     // maps that to Failed.
-    static void* ConnectBorrow(const void* box, AnyReceiverErased<T> out,
+    static void* ConnectBorrow(const void* box, AnyReceiverErased<T, E> out,
                                size_t* bytes, size_t* align, uint8_t* kind,
                                void (**start_fn)(void*) noexcept,
                                void (**destroy_fn)(void*) noexcept) noexcept {
@@ -4670,23 +4763,23 @@ struct AnyBox {
         self->~AnyBox();
     }
 
-    static const AnyBoxVTable<T>& VTable() noexcept {
-        static constexpr AnyBoxVTable<T> vt{&ConnectBox, &ConnectBorrow,
-                                            &StartBox, &DestroyOpBox,
-                                            &DestroyBoxSelf};
+    static const AnyBoxVTable<T, E>& VTable() noexcept {
+        static constexpr AnyBoxVTable<T, E> vt{&ConnectBox, &ConnectBorrow,
+                                               &StartBox, &DestroyOpBox,
+                                               &DestroyBoxSelf};
         return vt;
     }
 };
 
 // void erasure: upstream values (if any) are dropped at the boundary, the
 // downstream nullary SetValue fires instead.
-template <typename SenderT>
-struct AnyBox<void, SenderT> {
+template <typename E, typename SenderT>
+struct AnyBox<void, E, SenderT> {
     SenderT snd;
 
     struct Forward {
-        AnyReceiverErased<void> out;
-        Env                     env{};
+        AnyReceiverErased<void, E> out;
+        Env                        env{};
         // Env snapshot from the erased downstream receiver (stop/deadline/
         // owner survive type-erasure); captured once in ConnectBox.
         const Env& GetEnv() const noexcept { return env; }
@@ -4695,13 +4788,13 @@ struct AnyBox<void, SenderT> {
             out.set_value(out.ctx);
         }
         void SetValue() noexcept { out.set_value(out.ctx); }
-        void SetError(ExecError e) noexcept { out.set_error(out.ctx, e); }
+        void SetError(E e) noexcept { out.set_error(out.ctx, e); }
         void SetStopped() noexcept { out.set_stopped(out.ctx); }
     };
 
     using OpT = decltype(std::declval<SenderT>().Connect(std::declval<Forward>()));
 
-    static void* ConnectBox(void* box, AnyReceiverErased<void> out, size_t* bytes,
+    static void* ConnectBox(void* box, AnyReceiverErased<void, E> out, size_t* bytes,
                             size_t* align, uint8_t* kind) noexcept {
         auto* self = static_cast<AnyBox*>(box);
         uint8_t actual = 0;
@@ -4718,7 +4811,7 @@ struct AnyBox<void, SenderT> {
     // Borrowed connect for AnySender::Connect() const& (void erasure): same
     // contract as the T version above (per-op thunks via out-params: the
     // borrow op type differs from OpT).
-    static void* ConnectBorrow(const void* box, AnyReceiverErased<void> out,
+    static void* ConnectBorrow(const void* box, AnyReceiverErased<void, E> out,
                                size_t* bytes, size_t* align, uint8_t* kind,
                                void (**start_fn)(void*) noexcept,
                                void (**destroy_fn)(void*) noexcept) noexcept {
@@ -4769,15 +4862,15 @@ struct AnyBox<void, SenderT> {
         self->~AnyBox();
     }
 
-    static const AnyBoxVTable<void>& VTable() noexcept {
-        static constexpr AnyBoxVTable<void> vt{&ConnectBox, &ConnectBorrow,
-                                               &StartBox, &DestroyOpBox,
-                                               &DestroyBoxSelf};
+    static const AnyBoxVTable<void, E>& VTable() noexcept {
+        static constexpr AnyBoxVTable<void, E> vt{&ConnectBox, &ConnectBorrow,
+                                                  &StartBox, &DestroyOpBox,
+                                                  &DestroyBoxSelf};
         return vt;
     }
 };
 
-template <typename T, typename Rcvr>
+template <typename T, typename E, typename Rcvr>
 struct AnySenderOp {
     // Owns the erased sender box (stolen from AnySender at Connect): the op
     // is self-contained, so a temporary or moved-from sender can never leave
@@ -4785,8 +4878,8 @@ struct AnySenderOp {
     // borrows (owns_box == false) are the exception: they reference the
     // sender's box, so the sender must outlive the op — the same contract as
     // every other const& Connect.
-    void*                  box       = nullptr;
-    const AnyBoxVTable<T>* vt        = nullptr;
+    void*                     box = nullptr;
+    const AnyBoxVTable<T, E>* vt  = nullptr;
     size_t                 box_bytes = 0;
     size_t                 box_align = 0;
     uint8_t                box_kind  = 0;
@@ -4805,11 +4898,21 @@ struct AnySenderOp {
     void (*inner_destroy)(void*) noexcept = nullptr;
 
     template <typename R>
-    AnySenderOp(void* b, const AnyBoxVTable<T>* v, size_t bb, size_t ba,
+    AnySenderOp(void* b, const AnyBoxVTable<T, E>* v, size_t bb, size_t ba,
                 uint8_t bk, R&& r, bool own_box = true) noexcept
         : box(b), vt(v), box_bytes(bb), box_align(ba), box_kind(bk),
           owns_box(own_box), rcvr(std::forward<R>(r)) {
         env = GetEnvOf(rcvr);
+    }
+
+    // Erased downstream receiver for the inner connect: the void channel is
+    // nullary, so it needs the dedicated EraseReceiver<E> overload.
+    static auto Erase(Rcvr* r) noexcept {
+        if constexpr (std::is_void_v<T>) {
+            return EraseReceiver<E>(r);
+        } else {
+            return EraseReceiver<T, E>(r);
+        }
     }
 
     AnySenderOp(const AnySenderOp&) = delete;
@@ -4853,16 +4956,16 @@ struct AnySenderOp {
             return;
         }
         if (IsExpired(env)) {
-            rcvr.SetError(ExecError::DeadlineExceeded);
+            rcvr.SetError(ToWireError<E>(ExecError::DeadlineExceeded));
             return;
         }
         if (!box || !vt) {
-            rcvr.SetError(ExecError::Failed);
+            rcvr.SetError(ToWireError<E>(ExecError::Failed));
             return;
         }
         void (*start_fn)(void*) noexcept = vt->start;
         if (owns_box) {
-            inner = vt->connect(box, EraseReceiver<T>(&rcvr), &inner_bytes,
+            inner = vt->connect(box, Erase(&rcvr), &inner_bytes,
                                 &inner_align, &inner_kind);
             inner_destroy = vt->destroy_op;
         } else {
@@ -4873,7 +4976,7 @@ struct AnySenderOp {
             start_fn      = nullptr;
             inner_destroy = nullptr;
             if (vt->connect_borrow) {
-                inner = vt->connect_borrow(box, EraseReceiver<T>(&rcvr),
+                inner = vt->connect_borrow(box, Erase(&rcvr),
                                            &inner_bytes, &inner_align,
                                            &inner_kind, &start_fn,
                                            &inner_destroy);
@@ -4885,7 +4988,7 @@ struct AnySenderOp {
         // op never borrows sender storage past Start.
         FreeBox();
         if (!inner || !start_fn || !inner_destroy) {
-            rcvr.SetError(ExecError::Failed);
+            rcvr.SetError(ToWireError<E>(ExecError::Failed));
             return;
         }
         start_fn(inner);
@@ -4894,17 +4997,17 @@ struct AnySenderOp {
 
 } // namespace detail
 
-template <typename T>
+template <typename T, typename E = ExecError>
 class AnySender : detail::SenderTag {
-    void*                            box_ = nullptr;
-    const detail::AnyBoxVTable<T>*   vt_  = nullptr;
-    size_t                           bytes_ = 0;
-    size_t                           align_ = 0;
-    uint8_t                          kind_  = 0;
+    void*                               box_ = nullptr;
+    const detail::AnyBoxVTable<T, E>*   vt_  = nullptr;
+    size_t                              bytes_ = 0;
+    size_t                              align_ = 0;
+    uint8_t                             kind_  = 0;
 
   public:
     using value_type = T;
-    using error_type = ExecError;  // erasure boundary: ExecError wire (see §1 note)
+    using error_type = E;  // erasure boundary preserves the wire E (see §1 note)
     static constexpr bool kNeedsMainTick = true;  // erased: assume anywhere
     static constexpr bool kIsIdempotent = false;  // erased: conservative
 
@@ -4917,11 +5020,15 @@ class AnySender : detail::SenderTag {
         static_assert(detail::IsTypedSender<SenderT>,
                       "fn::exec::AnySender requires a typed sender (sender<T, E>): "
                       "the sender must declare 'using error_type = ...'");
-        static_assert(std::is_same_v<typename SenderT::error_type, ExecError>,
-                      "fn::exec::AnySender erases to the ExecError wire: map domain "
-                      "errors via ToExecError (per-sender E variance needs an Owner "
-                      "decision, see the error-channel note)");
-        using BoxT    = detail::AnyBox<T, SenderT>;
+        static_assert(detail::IsWireError<E>,
+                      "fn::exec::AnySender<T, E> wire error must satisfy "
+                      "IsWireError (None/Cancelled/Failed enumerators)");
+        static_assert(std::is_same_v<typename SenderT::error_type, E>,
+                      "fn::exec::AnySender<T, E> erases a sender<T2, E> with the "
+                      "same wire error: domain errors cross natively, "
+                      "ExecError-channel adapters do not mix (see the §1 "
+                      "error-channel note)");
+        using BoxT    = detail::AnyBox<T, E, SenderT>;
         uint8_t kind  = 0;
         void*   raw   = detail::ExecAlloc(sizeof(BoxT), alignof(BoxT), kind);
         if (!raw) return;
@@ -4974,8 +5081,8 @@ class AnySender : detail::SenderTag {
     auto Connect(Rcvr rcvr) && noexcept {
         // Transfer box ownership into the op: after Connect the sender is
         // empty and the op is self-contained (no borrow of sender storage).
-        auto op = detail::AnySenderOp<T, Rcvr>(box_, vt_, bytes_, align_,
-                                               kind_, std::move(rcvr));
+        auto op = detail::AnySenderOp<T, E, Rcvr>(box_, vt_, bytes_, align_,
+                                                  kind_, std::move(rcvr));
         box_ = nullptr;
         vt_  = nullptr;
         return op;
@@ -4987,8 +5094,8 @@ class AnySender : detail::SenderTag {
     // Failed — type-erasure cannot test borrowability at compile time.
     template <typename Rcvr>
     auto Connect(Rcvr rcvr) const& noexcept {
-        return detail::AnySenderOp<T, Rcvr>(box_, vt_, bytes_, align_, kind_,
-                                            std::move(rcvr), false);
+        return detail::AnySenderOp<T, E, Rcvr>(box_, vt_, bytes_, align_, kind_,
+                                               std::move(rcvr), false);
     }
 };
 
@@ -5012,7 +5119,8 @@ bool StartDetached(Sender&& s, uint64_t owner = 0) noexcept {
         requires (!std::is_void_v<ValueT>)
         void SetValue(U&&) noexcept { release(ctx); }
         void SetValue() noexcept requires std::is_void_v<ValueT> { release(ctx); }
-        void SetError(ExecError) noexcept { release(ctx); }
+        template <typename Err>
+        void SetError(Err) noexcept { release(ctx); }
         void SetStopped() noexcept { release(ctx); }
     };
     using OpT = decltype(std::declval<SenderT>().Connect(std::declval<Drop>()));
