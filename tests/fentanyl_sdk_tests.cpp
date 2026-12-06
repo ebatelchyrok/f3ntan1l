@@ -3232,6 +3232,40 @@ dota::Task<void> StoppableWaitTask(bool *post_await_ran) noexcept {
     *post_await_ran = true;
 }
 
+// Round-2 coverage: pending CastSender / SubmitSender cancelled before the
+// queued dispatch runs (unload path for domain senders).
+dota::Task<void> PendingCastUnloadTask(CAbility abil, Vector pos,
+                                       bool *out_ran) noexcept {
+  auto r = co_await abil.CastVerified(pos);
+  if (r.IsOk() && out_ran)
+    *out_ran = true;
+}
+
+dota::Task<void> PendingSubmitUnloadTask(orders::OrderBuilder b,
+                                         bool *out_ran) noexcept {
+  auto r = co_await orders::SubmitAsync(b);
+  if (r.IsOk() && out_ran)
+    *out_ran = true;
+}
+
+// Round-2 coverage: Task-in-Task composition (ChildAwaiter) and inline-sync
+// senders (Just / Then-over-Just need no tick to complete).
+dota::Task<int> ChildValueTask() noexcept {
+  auto r = co_await dota::WaitTicks{1};
+  co_return r.IsOk() ? 41 : -1;
+}
+
+dota::Task<int> ParentValueTask() noexcept {
+  const int v = co_await ChildValueTask();
+  co_return v + 1;
+}
+
+dota::Task<int> SyncSenderTask() noexcept {
+  auto r = co_await (
+      fn::exec::Just(7) | fn::exec::Then([](int x) noexcept { return x * 6; }));
+  co_return r.IsOk() ? r.Value() : -1;
+}
+
 bool RunSuite7(const HostBindings &host, const dota::detail::CoreApiTable *api,
                const std::filesystem::path &test_obj_path) {
   std::printf("[Suite 7] Tick Coroutines, Combat, Rich Menu/Config, Render, "
@@ -3459,6 +3493,63 @@ bool RunSuite7(const HostBindings &host, const dota::detail::CoreApiTable *api,
         }
         CHECK(!unload_done);
         CHECK(api->Crt_GetQuotaUsedBytes() == quota_before);
+      }
+
+      // Reload/unload with a pending CastSender: Cancel before the queued
+      // dispatch runs must emit no order (Abandoned() gate in
+      // CastSender::Dispatch), never resume, and free the block.
+      {
+        const size_t quota_before = api->Crt_GetQuotaUsedBytes();
+        (void)PopAllOrders(host);
+        bool cast_ran = false;
+        auto pending_cast = PendingCastUnloadTask(
+            CAbility(Handle{lsa_raw}), Vec3{300.0f, 0.0f, 128.0f}, &cast_ran);
+        pending_cast.Step();
+        CHECK(pending_cast.IsRunning() && !cast_ran);
+        pending_cast.Cancel();
+        host.Tick(++tick_no, 0.033f);
+        CHECK(!cast_ran);
+        CHECK(!HasOrder(PopAllOrders(host), Enum::UnitOrder::CastPosition));
+        CHECK(api->Crt_GetQuotaUsedBytes() == quota_before);
+      }
+
+      // Reload/unload with a pending SubmitSender: same park path through
+      // the DomainAwaitReceiver gate in SubmitSender::Dispatch — no order
+      // is submitted after Cancel.
+      {
+        const size_t quota_before = api->Crt_GetQuotaUsedBytes();
+        (void)PopAllOrders(host);
+        orders::OrderBuilder b{};
+        b.order = Enum::UnitOrder::MoveToPosition;
+        b.issuer = CEntity(Handle{hero_raw});
+        bool submit_ran = false;
+        auto pending_submit = PendingSubmitUnloadTask(b, &submit_ran);
+        pending_submit.Step();
+        CHECK(pending_submit.IsRunning() && !submit_ran);
+        pending_submit.Cancel();
+        host.Tick(++tick_no, 0.033f);
+        CHECK(!submit_ran);
+        CHECK(!HasOrder(PopAllOrders(host), Enum::UnitOrder::MoveToPosition));
+        CHECK(api->Crt_GetQuotaUsedBytes() == quota_before);
+      }
+
+      // Task-in-Task composition: the parent awaits a child Task
+      // (ChildAwaiter path in await_transform) and observes its value.
+      {
+        auto parent = ParentValueTask();
+        for (int i = 0; i < 8 && parent.IsRunning(); ++i) {
+          parent.Step();
+          host.Tick(++tick_no, 0.033f);
+        }
+        CHECK(parent.IsDone() && parent.Result() == 42);
+      }
+
+      // Inline-sync sender awaited from a Task: Just / Then-over-Just
+      // complete inside Start on the stepping thread, no tick required.
+      {
+        auto sync_task = SyncSenderTask();
+        sync_task.Step();
+        CHECK(sync_task.IsDone() && sync_task.Result() == 42);
       }
 
       // orders::SubmitAsync: receipt on the next tick, validation as value.

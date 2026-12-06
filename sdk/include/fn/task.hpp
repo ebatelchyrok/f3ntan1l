@@ -9,6 +9,8 @@
 // fn::par::Scope below), so there is no enter/exit call to route through:
 // ownership is the plugin owner token captured by the exec senders, and
 // cancellation is the shared StopSource all entries poll at safe points.
+// Spawn-after-stop is rejected, mirroring async_scope: once request_stop()
+// fired, Spawn returns false without starting anything.
 //
 // JoinHandle<T> owns one AsyncSlot<T>: spawn it with any sender, then
 // join() (bounded blocking) or try_join() (non-blocking). Scope owns up to
@@ -196,6 +198,13 @@ public:
     requires exec::detail::IsSender<std::remove_cvref_t<Sender>>
   bool Spawn(Sender &&sender) noexcept {
     using S = std::remove_cvref_t<Sender>;
+    // async_scope binding: the scope StopSource is the senders' stop token.
+    // Spawn-after-stop is rejected (nothing starts, no slot is consumed);
+    // in-flight entries observe CancelAll via AsyncSlot::Cancel, and the
+    // detached-sender rule holds: pool work goes through senders that carry
+    // the plugin owner token, never as bare detached threads.
+    if (stop_.stop_requested())
+      return false;
     if (count_ >= kMaxEntries)
       return false;
     using T = typename S::value_type;
