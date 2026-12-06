@@ -393,10 +393,13 @@ inline auto join(FnA&& a, FnB&& b) noexcept {
     // с helping (ожидающий воркер ворует чужую работу). Low-level эквивалент:
     // Jobs_Spawn(descA) + Jobs_Spawn(descB) + Jobs_Join2(ha, hb).
     if (api && api->Jobs_Spawn && api->Jobs_Join2) {
+        // Join-ветви — обычный Default: join не тик-критичен и не должен
+        // конкурировать с Critical-полосой (полоса задаётся явно, не дефолтом).
         dota::JobsTaskDesc da{};
         da.fn = +[](void* p) { CtxT::Run(p, 0u); };
         da.ctx = &ctx;
         da.owner_token = ::dota::detail::g_PluginOwnerToken;
+        da.lane = static_cast<uint8_t>(dota::Lane::Default);
         dota::JobsTaskDesc db = da;
         db.fn = +[](void* p) { CtxT::Run(p, 1u); };
         const uint64_t ha = api->Jobs_Spawn(&da);

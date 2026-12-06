@@ -83,6 +83,8 @@ inline void snapshot_release(SnapHandle snap) noexcept {
     detail::g_Api->Jobs_SnapshotRelease(snap);
 }
 
+// LaneSubmit: полоса — явный параметр (единственный источник правды),
+// desc.lane игнорируется хостом. Spawn, наоборот, читает desc.lane.
 inline JobHandle lane_submit(Lane lane, const JobsTaskDesc& desc) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_LaneSubmit)
         return kInvalidJob;
@@ -119,6 +121,10 @@ struct TaskDesc : JobsTaskDesc {
             d.state_size = size;
             for (uint8_t i = 0; i < size; ++i)
                 d.state[i] = static_cast<const uint8_t*>(bytes)[i];
+        } else if (size > 64) {
+            // Не молчим: хост отклонит state_size > 64 (вернёт kInvalidJob),
+            // поэтому помечаем дескриптор невалидным сразу.
+            d.fn = nullptr;
         }
         return d;
     }
@@ -152,7 +158,8 @@ inline void wait(JobHandle a, JobHandle b) noexcept {
 struct Scope {
     ScopeId id = kInvalidScope;
 
-    static Scope Enter(uint64_t owner) noexcept {
+    // [[nodiscard]]: забытый Exit() оставляет host-запись до CancelByOwner.
+    [[nodiscard]] static Scope Enter(uint64_t owner) noexcept {
         Scope s{};
         s.id = ll::scope_enter(owner);
         return s;

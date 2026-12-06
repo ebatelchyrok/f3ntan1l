@@ -1,6 +1,7 @@
 #include "builtin/registry.hpp"
 #include "engine_bridge.hpp"
 #include "host_core.hpp"
+#include "schema_bridge_internal.hpp"
 
 #include <cstdio>
 #include <cstring>
@@ -115,6 +116,16 @@ FENTANYL_HOST_API void FentanylResetRenderTelemetry() {
 
 FENTANYL_HOST_API uint64_t FentanylGetMainTickJobDrainCount() {
   return host::GetMainTickJobDrainCount();
+}
+
+FENTANYL_HOST_API bool FentanylJobsSetWorkerCount(uint32_t n) {
+  return host::g_JobSystem.SetWorkerCount(n);
+}
+
+FENTANYL_HOST_API void FentanylJobsRestartPool() {
+  // Только quiescent-вызов (бенчи): in-flight ParallelFor/batch на чужом стеке
+  // teardown-путь отпускает принудительно, поэтому рестарт — строго в покое.
+  host::g_JobSystem.Shutdown(false, false);
 }
 
 FENTANYL_HOST_API int FentanylEngineInterfaceResolve(uint32_t interface_id,

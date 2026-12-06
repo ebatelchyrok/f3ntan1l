@@ -837,6 +837,7 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
     api->Jobs_PoolInfo = nullptr;
     api->Jobs_Spawn = nullptr;
     api->Jobs_Join2 = nullptr;
+    api->Jobs_IsMainThread = nullptr;
     api->Jobs_ScopeEnter = nullptr;
     api->Jobs_ScopeExit = nullptr;
     api->Jobs_YieldNow = nullptr;

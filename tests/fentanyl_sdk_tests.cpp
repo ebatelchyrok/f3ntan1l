@@ -38,6 +38,8 @@ struct HostBindings {
   uint64_t (*GetRenderCallCount)() = nullptr;
   void (*ResetRenderTelemetry)() = nullptr;
   uint64_t (*GetMainTickJobDrainCount)() = nullptr;
+  bool (*JobsSetWorkerCount)(uint32_t n) = nullptr;
+  void (*JobsRestartPool)() = nullptr;
 
   void (*MockReset)() = nullptr;
   void (*MockSetTime)(float game_time, float dota_time, int32_t game_state,
@@ -225,6 +227,9 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
                   h.ResetRenderTelemetry) &&
          BindProc(h.module, "FentanylGetMainTickJobDrainCount",
                   h.GetMainTickJobDrainCount) &&
+         BindProc(h.module, "FentanylJobsSetWorkerCount",
+                  h.JobsSetWorkerCount) &&
+         BindProc(h.module, "FentanylJobsRestartPool", h.JobsRestartPool) &&
          BindProc(h.module, "FentanylMockReset", h.MockReset) &&
          BindProc(h.module, "FentanylMockSetTime", h.MockSetTime) &&
          BindProc(h.module, "FentanylMockSpawnUnit", h.MockSpawnUnit) &&
@@ -12057,19 +12062,28 @@ bool RunSuite57_JobsV2(const HostBindings &host,
     CHECK(idle);
   }
 
-  // 12. Бенч: кривая SoA-батчей + overhead spawn (печать; полная кривая
-  // 1/4/6/10 воркеров — живая проверка владельца: N задаётся хостом до старта).
+  // 12. Бенч: кривая SoA-батчей на 1/4/6/10 воркерах + overhead spawn.
+  // N задаётся хостом (FentanylJobsSetWorkerCount до старта пула), пул
+  // перезапускается между точками (FentanylJobsRestartPool, строго в покое:
+  // §11 выше дождался idle, каждая точка синхронна — Join/ParallelFor ждут).
   {
-    dota::JobsPoolInfo pi{};
-    api->Jobs_PoolInfo(&pi);
-    std::atomic<int64_t> sum{0};
-    SumCtx ctx{&sum};
-    const uint64_t t0 = GetTickCount64();
-    api->Jobs_ParallelFor(200000, &SumItemThunk, &ctx);
-    const uint64_t dt = GetTickCount64() - t0;
-    CHECK(sum.load(std::memory_order_acquire) == 19999900000LL);
-    std::printf("[Suite 57] bench: workers=%u parallel_for_200k=%llums\n",
-                pi.worker_count, static_cast<unsigned long long>(dt));
+    const uint32_t kNs[] = {1, 4, 6, 10};
+    std::printf("[Suite 57] bench: SoA curve (workers -> parallel_for_200k ms)\n");
+    for (uint32_t n : kNs) {
+      host.JobsRestartPool();
+      CHECK(host.JobsSetWorkerCount(n));
+      dota::JobsPoolInfo pi{};
+      api->Jobs_PoolInfo(&pi); // стартует пул с N
+      CHECK(pi.worker_count == n);
+      std::atomic<int64_t> sum{0};
+      SumCtx ctx{&sum};
+      const uint64_t t0 = GetTickCount64();
+      api->Jobs_ParallelFor(200000, &SumItemThunk, &ctx);
+      const uint64_t dt = GetTickCount64() - t0;
+      CHECK(sum.load(std::memory_order_acquire) == 19999900000LL);
+      std::printf("[Suite 57] bench: workers=%u parallel_for_200k=%llums\n",
+                  n, static_cast<unsigned long long>(dt));
+    }
 
     std::atomic<int> done{0};
     CountCtx cctx{&done};
@@ -12108,6 +12122,7 @@ bool RunSuite57_JobsV2(const HostBindings &host,
     CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_SnapshotAcquire") == nullptr);
     CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_SnapshotRelease") == nullptr);
     CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_LaneSubmit") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_IsMainThread") == nullptr);
     host.UnloadAll();
   }
 

@@ -55,7 +55,9 @@ struct JobsTaskDesc {
   const volatile uint32_t* stop_flag = nullptr;
   uint64_t owner_token = 0;   // owner-scope модуля (unload/reload, учёт)
   uint32_t deadline_tick = 0; // 0 = без дедлайна (тик хоста GameRules_GetTick)
-  uint8_t lane = 0;           // dota::Lane как uint8_t (Critical=0 …)
+  // Дефолт — Default(1): zero-init через {} не даёт Critical. Сырой memset(0)
+  // по-прежнему означает Critical(0) — низкоуровневый код задаёт полосу явно.
+  uint8_t lane = 1;           // dota::Lane как uint8_t (Critical=0 …)
   uint8_t state_size = 0;     // 0..64
   uint8_t reserved[2]{};
   uint8_t state[64]{};
