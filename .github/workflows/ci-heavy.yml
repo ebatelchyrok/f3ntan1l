@@ -2,6 +2,9 @@
 #
 # Триггеры: workflow_dispatch, nightly-расписание, лейбл `ci-heavy` на PR.
 # Существующие just-гейты вызываются напрямую (переиспользование рецептов).
+# Сторонние actions запинены LITERAL commit SHA прямо в uses: (тег рядом);
+# env в uses: ЗАПРЕЩЁН (контекст недоступен → Invalid workflow file,
+# прогон падает за секунду с 0 jobs).
 #
 # Точки подключения будущих гейтов (приедут своими задачами):
 # - SAM-62 parity/no-handwritten кодоген: уже покрыт job codegen-gates
@@ -43,14 +46,8 @@ env:
   SCCACHE_VERSION: 0.21.0
   SCCACHE_SHA256: 1a2b19e68170ce500784a9d252c2a63eeca37fe5649bccb6a6bc681072241a34
   SCCACHE_CACHE_SIZE: 25G
-  # Пины сторонних actions — commit SHA (тег в комментарии для читаемости).
-  # SHAs сверены с GitHub API 2026-12-06; msvc-dev-cmd без GPG-подписи.
-  ACTIONS_CHECKOUT_SHA: 11d5960a326750d5838078e36cf38b85af677262 # v4
-  ACTIONS_SETUP_PYTHON_SHA: a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-  ACTIONS_SETUP_GO_SHA: 40f1582b2485089dde7abd97c1529aa768e1baff # v5
-  ACTIONS_CACHE_SHA: 0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-  EXTRACTIONS_SETUP_JUST_SHA: f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
-  ILAMMY_MSVC_DEV_CMD_SHA: 0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
+  # Пины сторонних actions — literal commit SHA прямо в uses: ниже
+  # (тег в комментарии для читаемости). SHAs сверены с GitHub API 2026-12-06.
 
 jobs:
   codegen-gates:
@@ -61,20 +58,20 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@${{ env.ACTIONS_CHECKOUT_SHA }} # v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Python
-        uses: actions/setup-python@${{ env.ACTIONS_SETUP_PYTHON_SHA }} # v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Setup just (pinned)
-        uses: extractions/setup-just@${{ env.EXTRACTIONS_SETUP_JUST_SHA }} # v3
+        uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
         with:
           just-version: ${{ env.JUST_VERSION }}
 
       - name: Setup Go (pinned)
-        uses: actions/setup-go@${{ env.ACTIONS_SETUP_GO_SHA }} # v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version: ${{ env.GO_VERSION }}
 
@@ -161,10 +158,10 @@ jobs:
       actions: write
     steps:
       - name: Checkout
-        uses: actions/checkout@${{ env.ACTIONS_CHECKOUT_SHA }} # v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup just (pinned)
-        uses: extractions/setup-just@${{ env.EXTRACTIONS_SETUP_JUST_SHA }} # v3
+        uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
         with:
           just-version: ${{ env.JUST_VERSION }}
 
@@ -175,7 +172,7 @@ jobs:
           expected-sha256: ${{ env.SCCACHE_SHA256 }}
 
       - name: Restore sccache cache
-        uses: actions/cache@${{ env.ACTIONS_CACHE_SHA }} # v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ runner.temp }}\sccache
           key: sccache-${{ runner.os }}-fenvschema-${{ hashFiles('source2-dump/fenv-schema/**', '.github/workflows/ci-heavy.yml') }}
@@ -190,7 +187,7 @@ jobs:
           sccache --version
 
       - name: Setup MSVC env
-        uses: ilammy/msvc-dev-cmd@${{ env.ILAMMY_MSVC_DEV_CMD_SHA }} # v1
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
 
       - name: MSVC version
         shell: pwsh
@@ -215,10 +212,10 @@ jobs:
       actions: write
     steps:
       - name: Checkout
-        uses: actions/checkout@${{ env.ACTIONS_CHECKOUT_SHA }} # v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup just (pinned)
-        uses: extractions/setup-just@${{ env.EXTRACTIONS_SETUP_JUST_SHA }} # v3
+        uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
         with:
           just-version: ${{ env.JUST_VERSION }}
 
@@ -235,7 +232,7 @@ jobs:
           expected-sha256: ${{ env.SCCACHE_SHA256 }}
 
       - name: Restore sccache cache
-        uses: actions/cache@${{ env.ACTIONS_CACHE_SHA }} # v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ runner.temp }}\sccache
           key: sccache-${{ runner.os }}-buck-${{ env.BUCK2_VERSION }}-${{ hashFiles('.buckconfig', 'bzl/**', 'toolchains/**', 'justfile', '.github/workflows/ci-heavy.yml') }}

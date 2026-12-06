@@ -21,16 +21,20 @@
 # - sccache SCCACHE_VERSION из релиза mozilla/sccache (SHA256 сверяется,
 #   ускоритель вне пути корректности) + Actions cache каталога SCCACHE_DIR;
 #   ключ — от хэшей конфигов сборки, не исходников. Сторонние actions
-#   запинены на commit SHA (тег — в комментарии рядом).
+#   запинены LITERAL commit SHA прямо в uses: (тег — в комментарии рядом).
+#   env в uses: ЗАПРЕЩЁН (контекст недоступен → Invalid workflow file,
+#   прогон падает за секунду с 0 jobs и 0 чеков на PR).
 # - распаковка buck2 .zst — 7z с образа windows-2022 (Get-Command 7z,
 #   fallback C:\Program Files\7-Zip\7z.exe); sccache .zip — штатный
 #   Expand-Archive. Без распаковщика установка падает явной ошибкой.
 # Установка тулчейна — в .github/actions/setup-buck2 и setup-sccache
 # (единое место пина; правится один раз, а не в каждом job).
 #
-# Свидетельства для приёмки (читаются из лога): версии тулчейна, число .obj
-# в аудите, sccache --show-stats в начале/конце (cold vs warm), зелёный/красный
-# исходы — на тестовом PR после пуша (в описание PR).
+# Свидетельства для приёмки (читаются из лога, в тело PR после пуша):
+# build-test: шаги Toolchain versions, Cache state (cache-hit cold vs warm),
+# sccache stats в начале/конце; obj-audit: "[obj-audit] auditing N .obj
+# files from M targets" + OK по каждому .obj; зелёный/красный исходы —
+# на тестовом PR (чистый = зелёный, намеренно сломанный тест = красный).
 
 name: ci-pr
 
@@ -49,12 +53,8 @@ env:
   SCCACHE_VERSION: 0.21.0
   SCCACHE_SHA256: 1a2b19e68170ce500784a9d252c2a63eeca37fe5649bccb6a6bc681072241a34
   SCCACHE_CACHE_SIZE: 25G
-  # Пины сторонних actions — commit SHA (тег в комментарии для читаемости).
-  # SHAs сверены с GitHub API 2026-12-06; msvc-dev-cmd без GPG-подписи.
-  ACTIONS_CHECKOUT_SHA: 11d5960a326750d5838078e36cf38b85af677262 # v4
-  ACTIONS_SETUP_PYTHON_SHA: a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-  ACTIONS_CACHE_SHA: 0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-  ILAMMY_MSVC_DEV_CMD_SHA: 0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
+  # Пины сторонних actions — literal commit SHA прямо в uses: ниже
+  # (тег в комментарии для читаемости). SHAs сверены с GitHub API 2026-12-06.
 
 jobs:
   build-test:
@@ -65,10 +65,10 @@ jobs:
       actions: write
     steps:
       - name: Checkout
-        uses: actions/checkout@${{ env.ACTIONS_CHECKOUT_SHA }} # v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Python
-        uses: actions/setup-python@${{ env.ACTIONS_SETUP_PYTHON_SHA }} # v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
@@ -86,7 +86,7 @@ jobs:
 
       - name: Restore sccache cache
         id: sccache-cache
-        uses: actions/cache@${{ env.ACTIONS_CACHE_SHA }} # v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ runner.temp }}\sccache
           key: sccache-${{ runner.os }}-buck-${{ env.BUCK2_VERSION }}-${{ hashFiles('.buckconfig', 'bzl/**', 'toolchains/**', 'justfile', '.github/workflows/ci-pr.yml') }}
@@ -119,7 +119,7 @@ jobs:
       # PATH — without vcvars the genrule fails with "linker `link.exe`
       # not found" and `buck2 build //...` exits non-zero.
       - name: Setup MSVC env
-        uses: ilammy/msvc-dev-cmd@${{ env.ILAMMY_MSVC_DEV_CMD_SHA }} # v1
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
 
       - name: verify (hygiene + build + COFF audit + tests)
         shell: pwsh
@@ -151,10 +151,10 @@ jobs:
       actions: write
     steps:
       - name: Checkout
-        uses: actions/checkout@${{ env.ACTIONS_CHECKOUT_SHA }} # v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Python
-        uses: actions/setup-python@${{ env.ACTIONS_SETUP_PYTHON_SHA }} # v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
@@ -172,7 +172,7 @@ jobs:
 
       - name: Restore sccache cache
         id: sccache-cache
-        uses: actions/cache@${{ env.ACTIONS_CACHE_SHA }} # v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ runner.temp }}\sccache
           key: sccache-${{ runner.os }}-buck-${{ env.BUCK2_VERSION }}-${{ hashFiles('.buckconfig', 'bzl/**', 'toolchains/**', 'justfile', '.github/workflows/ci-pr.yml') }}
