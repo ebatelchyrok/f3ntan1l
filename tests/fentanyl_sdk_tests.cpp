@@ -11579,8 +11579,8 @@ bool RunSuite39(const HostBindings &host,
 // SDK call chains each etalon runs (query -> typed hero -> pool -> Sequencer,
 // BestLastHit -> AttackTarget, TeleportsInto cursor -> PathDanger ->
 // low::EmitOrder, SnapshotNow -> par_for scoring -> ShouldRetreat).
-bool RunSuite40(const HostBindings &host,
-                const dota::detail::CoreApiTable *api) {
+bool RunSuite40Sam63(const HostBindings &host,
+                     const dota::detail::CoreApiTable *api) {
   std::printf("[Suite 40] SAM-63 etalons (lion combo / farm / map-aware / "
               "threat par + low)...\n");
   (void)api;
@@ -11824,6 +11824,170 @@ bool RunSuite40(const HostBindings &host,
     CHECK(got[0].issuer == me.Id());
   }
 
+// ==================== SUITE 40b: SAM-65 reference practices, idealized ===
+//
+// Each adopted practice is exercised here on MockWorld; the suite reads as
+// the usage example for the ideal form. P1/P2/P5/P6/P7 are new SDK surface
+// from SAM-65; P3/P4/P8 pin already-landed surface (SAM-60/SAM-62) so it
+// cannot regress silently.
+bool RunSuite40Sam65(const HostBindings &host,
+                     const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 40] SAM-65 reference practices (OrderTag/Decision, "
+              "gated policy, query, guards, serial, derived, specials)...\n");
+  host.MockReset();
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+  (void)PopAllOrders(host);
+  const CNPC me(Handle{s.hero});
+  const CNPC enemy(Handle{s.enemy_hero});
+  CHECK(static_cast<bool>(me) && static_cast<bool>(enemy));
+
+  auto move_to = [&](float x, float y) {
+    orders::OrderBuilder b{};
+    b.order = Enum::UnitOrder::MoveToPosition;
+    b.issuer = me.Id();
+    b.pos = WorldPos{x, y, 128.0f};
+    return b;
+  };
+
+  // P1: OrderTag + OrderDecision (Allow / Veto / Rewrite as values).
+  {
+    OrderTag t0 = orders::NextTag(3);
+    OrderTag t1 = orders::NextTag(3);
+    CHECK(t0.IsValid() && t1.IsValid() && !(t0 == t1));
+
+    orders::OrderStageEvent veto_ev =
+        orders::ReviewOrder(move_to(100.0f, 200.0f), true, false);
+    CHECK(veto_ev.stage == orders::OrderDecision::Veto);
+    auto veto_r = orders::ResolveStage(veto_ev);
+    CHECK(!veto_r.IsOk() &&
+          veto_r.Error() == orders::OrderError::Vetoed);
+    OrderEvent got[4]{};
+    CHECK(host.MockPopOrders(got, 4) == 0); // veto: host untouched
+
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
+    orders::OrderStageEvent allow_ev =
+        orders::ReviewOrder(move_to(100.0f, 200.0f), false, false);
+    CHECK(allow_ev.stage == orders::OrderDecision::Allow);
+    auto ok_r = orders::ResolveStage(allow_ev);
+    CHECK(ok_r.IsOk() && ok_r.Value().tag.IsValid());
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].order == Enum::UnitOrder::MoveToPosition);
+
+    orders::OrderStageEvent rw_ev =
+        orders::ReviewOrder(move_to(100.0f, 200.0f), false, false);
+    rw_ev.stage = orders::OrderDecision::Rewrite;
+    rw_ev.proposal.pos = WorldPos{300.0f, 300.0f, 128.0f};
+    CHECK(orders::ResolveStage(rw_ev).IsOk());
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].target_pos.x == 300.0f);
+  }
+
+  // P2: Humanizer-as-platform — one gated submit (phase + budget +
+  // manual override + foreign claim), fail-closed with a reason.
+  {
+    (void)PopAllOrders(host);
+    const orders::OrderGatePolicy policy{};
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Think);
+    auto phased =
+        orders::SubmitGated(move_to(110.0f, 210.0f), policy, false, false, 8);
+    CHECK(!phased.IsOk() &&
+          phased.Error() == orders::OrderError::WrongPhase);
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
+    auto spent = orders::SubmitGated(move_to(110.0f, 210.0f), policy, false,
+                                     false, 0);
+    CHECK(!spent.IsOk() &&
+          spent.Error() == orders::OrderError::BudgetExhausted);
+    auto over = orders::SubmitGated(move_to(110.0f, 210.0f), policy, true,
+                                    false, 8);
+    CHECK(!over.IsOk() && over.Error() == orders::OrderError::Vetoed);
+    auto claimed = orders::SubmitGated(move_to(110.0f, 210.0f), policy, false,
+                                       true, 8);
+    CHECK(!claimed.IsOk() && claimed.Error() == orders::OrderError::Vetoed);
+    OrderEvent got[4]{};
+    CHECK(host.MockPopOrders(got, 4) == 0); // four gates, zero emissions
+    auto ok = orders::SubmitGated(move_to(110.0f, 210.0f), policy, false,
+                                  false, 8);
+    CHECK(ok.IsOk() && ok.Value().tag.IsValid());
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].target_pos.x == 110.0f);
+  }
+
+  // P5: low-level stays first-class — raw tagged verb and typed core submit
+  // compose over the same transport, no hidden path.
+  {
+    (void)PopAllOrders(host);
+    CHECK(orders::IssueTagged(Enum::UnitOrder::MoveToPosition, me, {},
+                              Vector{500.0f, 500.0f, 128.0f}, {}, 7u));
+    OrderEvent got[4]{};
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].target_pos.x == 500.0f);
+  }
+
+  // P3: one query protocol — UnitStream with radius over the same handles.
+  {
+    UnitStream<CNPC, 64> foes;
+    CHECK(foes.Push(me));
+    CHECK(foes.Push(enemy));
+    auto found = foes.EnemiesOf(me).Alive().ClosestTo(me.GetAbsOrigin());
+    CHECK(found.HasValue() && found->Id() == enemy.Id());
+
+    UnitStream<CNPC, 64> near;
+    CHECK(near.Push(me));
+    CHECK(near.Push(enemy));
+    near.InRadiusOf(me, Distance{500.0f}); // hero at 0,0 — enemy at 420
+    CHECK(near.Size() == 2);
+    UnitStream<CNPC, 64> tight;
+    CHECK(tight.Push(me));
+    CHECK(tight.Push(enemy));
+    tight.InRadiusOf(me, Distance{100.0f});
+    CHECK(tight.Size() == 1 && tight[0].Id() == me.Id());
+  }
+
+  // P4+P8: compile-time guards + generated typed specials, no strings.
+  {
+    const CAbility lsa_abil(Handle{s.lsa});
+    CHECK(lsa_abil.Is(AbilityId::LinaLightStrikeArray));
+    auto lsa_t = lsa_abil.As<abilities::LinaLightStrikeArray>();
+    CHECK(lsa_t.HasValue()); // Option narrowing instead of a runtime guard
+    CHECK(lsa_t->LightStrikeArrayDamage() == 180_dmg);
+    CHECK(lsa_t->LightStrikeArrayStunDuration() == 1.9_s);
+    CHECK(lsa_t->LightStrikeArrayAoe() == 250_u);
+    CHECK(lsa_t->DamageDealt() == 180.0f);
+    auto not_lsa = CAbility(Handle{s.blink}).As<abilities::LinaLightStrikeArray>();
+    CHECK(!not_lsa.HasValue());
+  }
+
+  // P7: derived state computed once from one snapshot.
+  {
+    static_assert(DeriveVitals(nullptr).pct == 0.0f);
+    static_assert(DeriveVitals(nullptr).mana_pct == 0.0f);
+    const VitalDerived v = DeriveVitals(me.Snapshot());
+    CHECK(v.alive);
+    CHECK(v.hp == 850.0f && v.max_hp == 1000.0f);
+    CHECK_NEAR(v.pct, 0.85f, 1e-6f);
+    CHECK_NEAR(v.mana_pct, 600.0f / 700.0f, 1e-6f);
+
+    const CAbility lsa_abil(Handle{s.lsa});
+    const Duration delay =
+        lsa_abil.DeliveryDelay(me, WorldPos{420.0f, 0.0f, 128.0f});
+    CHECK(delay.seconds >= 0.45f); // cast point, plus turn + half ping
+    CHECK(delay.seconds < 0.45f + 2.0f);
+  }
+
+  // P6: serial-checked handles — despawn resolves to null/Option, never UB.
+  {
+    CHECK(me.IsLive());
+    CHECK(CAbility(Handle{s.lsa}).IsLive());
+    CHECK(CModifier(Handle{s.buff}).IsLive());
+    host.MockDestroyEntity(s.enemy_hero);
+    host.Tick(900, 0.033f);
+    const CEntity ghost(Handle{s.enemy_hero});
+    CHECK(static_cast<bool>(ghost)); // still a well-formed handle...
+    CHECK(!ghost.IsLive());          // ...but serial-checked as dead
+    CHECK(ghost.Snapshot() == nullptr);
+  }
+
+  dota::PhaseBeacon::SetCurrent(dota::TickPhase::Unknown);
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   host.MockReset();
   std::printf("[Suite 40] PASSED\n");
@@ -11931,7 +12095,8 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite37(host, api);
   ok = ok && RunSuite38(host, api);
   ok = ok && RunSuite39(host, api);
-  ok = ok && RunSuite40(host, api);
+  ok = ok && RunSuite40Sam63(host, api);
+  ok = ok && RunSuite40Sam65(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);
