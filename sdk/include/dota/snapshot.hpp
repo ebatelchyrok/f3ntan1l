@@ -53,6 +53,8 @@ struct SnapshotView {
     SoAEntityView cols{};
     bool has_tick = false;
 
+    uint64_t host_snap_ = 0; // SAM-57: ручка Jobs_SnapshotAcquire (0 = верба нет)
+
     bool IsValid() const noexcept { return has_tick; }
     size_t Size() const noexcept { return cols.count; }
     uint32_t Tick() const noexcept { return tick; }
@@ -67,8 +69,13 @@ struct SnapshotView {
     }
 
     void Release() noexcept {
-        // Точка подключения Jobs_SnapshotRelease, когда хост его заведёт:
-        // сейчас снимаем SDK-регистрацию и инвалидируем вид.
+        // SAM-57: Jobs_SnapshotRelease, когда верб есть; иначе только
+        // SDK-регистрация. Инвалидация вида — в обоих случаях.
+        if (host_snap_ != 0) {
+            if (detail::g_Api && detail::g_Api->Jobs_SnapshotRelease)
+                detail::g_Api->Jobs_SnapshotRelease(host_snap_);
+            host_snap_ = 0;
+        }
         if (owns_) {
             owns_ = false;
             detail_snapshot::ActiveSnapshots().fetch_sub(
@@ -90,6 +97,9 @@ namespace World {
 
 // Захват снапшота в начале тика. Только читаемые SoA-колонки, не весь мир.
 // Регистрирует снапшот как живой (см. SnapshotAcquire); пара — Release().
+// SAM-57: при наличии верба дополнительно берётся host-ручка
+// Jobs_SnapshotAcquire (интерфейс; наполнение — задача [5/8]); SDK-счётчик
+// живых снапшотов движется в обоих случаях (на нём стоят тесты).
 inline SnapshotView Snapshot() noexcept {
     SnapshotView snap;
     if (!detail::g_Api)
@@ -103,6 +113,8 @@ inline SnapshotView Snapshot() noexcept {
     snap.cols = detail::g_Api->World_GetSoAView();
     snap.has_tick = true;
     snap.owns_ = true;
+    if (detail::g_Api->Jobs_SnapshotAcquire)
+        snap.host_snap_ = detail::g_Api->Jobs_SnapshotAcquire(snap.tick);
     detail_snapshot::ActiveSnapshots().fetch_add(1,
                                                  std::memory_order_acq_rel);
     return snap;

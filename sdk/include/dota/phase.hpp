@@ -166,6 +166,11 @@ struct PhaseGateOp {
 template <TickPhase P>
 struct PhaseScheduler {
     static constexpr bool kIsMainTick = true;
+    // Order-emission capability (task SAM-58 §5): only the Orders phase may
+    // emit. This constant names the capability next to the gate; enforcement
+    // itself is runtime in PhaseGate (Dispatch/SubmitPhased/FlushPhased admit
+    // Orders only, SAM-60) — there is no exec-internal static consumer.
+    static constexpr bool kCanEmitOrders = (P == TickPhase::Orders);
     static constexpr uint8_t kMaxRetries = 8;
 
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {

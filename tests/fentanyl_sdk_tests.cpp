@@ -40,6 +40,9 @@ struct HostBindings {
   uint64_t (*GetRenderCallCount)() = nullptr;
   void (*ResetRenderTelemetry)() = nullptr;
   uint64_t (*GetMainTickJobDrainCount)() = nullptr;
+  bool (*JobsSetWorkerCount)(uint32_t n) = nullptr;
+  bool (*JobsSetWorkerCountForTest)(uint32_t n) = nullptr;
+  void (*JobsRestartPool)() = nullptr;
 
   void (*MockReset)() = nullptr;
   void (*MockSetTime)(float game_time, float dota_time, int32_t game_state,
@@ -227,6 +230,11 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
                   h.ResetRenderTelemetry) &&
          BindProc(h.module, "FentanylGetMainTickJobDrainCount",
                   h.GetMainTickJobDrainCount) &&
+         BindProc(h.module, "FentanylJobsSetWorkerCount",
+                  h.JobsSetWorkerCount) &&
+         BindProc(h.module, "FentanylJobsSetWorkerCountForTest",
+                  h.JobsSetWorkerCountForTest) &&
+         BindProc(h.module, "FentanylJobsRestartPool", h.JobsRestartPool) &&
          BindProc(h.module, "FentanylMockReset", h.MockReset) &&
          BindProc(h.module, "FentanylMockSetTime", h.MockSetTime) &&
          BindProc(h.module, "FentanylMockSpawnUnit", h.MockSpawnUnit) &&
@@ -3180,6 +3188,730 @@ bool RunSuite6(const HostBindings &host,
 
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   std::printf("[Suite 6] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE 6b: fn::exec review blockers (SAM-58) ============
+// Adapter x completion-channel matrix for the let/upon family, plus
+// regressions for the PR #15 blockers: AnySender alloc accounting, detached
+// lifetime/owner, env through type-erasure, split result under lock.
+bool RunSuite6b(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 6b] fn::exec blockers: AnySender/Detached/Split/Env...\n");
+  host.MockReset();
+  host.MockSetTime(50.0f, 20.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+
+  // Non-void sender that fails on the value channel (Then unwraps Result).
+  auto fail_int = []() {
+    return fn::exec::Just(5) | fn::exec::Then([](int) noexcept {
+             return fn::Result<int, fn::exec::ExecError>::MakeErr(
+                 fn::exec::ExecError::Failed);
+           });
+  };
+
+  // let_value x value+error+stopped.
+  {
+    auto r = SyncOffMain(fn::exec::Just(5) |
+                         fn::exec::LetValue([](int v) noexcept {
+                           return fn::exec::Just(v * 2);
+                         }));
+    CHECK(r.IsOk() && r.Value() == 10);
+    auto r_err =
+        SyncOffMain(fail_int() | fn::exec::LetValue([](int v) noexcept {
+                      return fn::exec::Just(v);
+                    }));
+    CHECK(r_err.IsErr() && r_err.Error() == fn::exec::ExecError::Failed);
+    auto r_stop = SyncOffMain(fn::exec::JustStopped() |
+                              fn::exec::LetValue([]() noexcept {
+                                return fn::exec::Just(1);
+                              }));
+    CHECK(r_stop.IsErr() &&
+          r_stop.Error() == fn::exec::ExecError::Cancelled);
+  }
+
+  // let_error x value+error+stopped.
+  {
+    auto r = SyncOffMain(fn::exec::Just(5) |
+                         fn::exec::LetError([](fn::exec::ExecError) noexcept {
+                           return fn::exec::Just(-1);
+                         }));
+    CHECK(r.IsOk() && r.Value() == 5);
+    auto r_err =
+        SyncOffMain(fail_int() |
+                    fn::exec::LetError([](fn::exec::ExecError e) noexcept {
+                      return fn::exec::Just(
+                          e == fn::exec::ExecError::Failed ? 7 : -7);
+                    }));
+    CHECK(r_err.IsOk() && r_err.Value() == 7);
+    auto r_stop = SyncOffMain(fn::exec::JustStopped() |
+                              fn::exec::LetError([](fn::exec::ExecError) noexcept {
+                                return fn::exec::Just();
+                              }));
+    CHECK(r_stop.IsErr() &&
+          r_stop.Error() == fn::exec::ExecError::Cancelled);
+  }
+
+  // let_stopped x value+error+stopped.
+  {
+    auto r = SyncOffMain(fn::exec::Just(5) |
+                         fn::exec::LetStopped([]() noexcept {
+                           return fn::exec::Just(-1);
+                         }));
+    CHECK(r.IsOk() && r.Value() == 5);
+    auto r_err =
+        SyncOffMain(fail_int() | fn::exec::LetStopped([]() noexcept {
+                      return fn::exec::Just(-1);
+                    }));
+    CHECK(r_err.IsErr() && r_err.Error() == fn::exec::ExecError::Failed);
+    auto r_stop = SyncOffMain(fn::exec::JustStopped() |
+                              fn::exec::LetStopped([]() noexcept {
+                                return fn::exec::Just(9);
+                              }));
+    CHECK(r_stop.IsOk() && r_stop.Value() == 9);
+  }
+
+  // upon_error x value+error+stopped (fn must yield the value type).
+  {
+    bool called = false;
+    auto r = SyncOffMain(fn::exec::Just(5) |
+                         fn::exec::UponError(
+                             [&called](fn::exec::ExecError) noexcept {
+                               called = true;
+                               return -1;
+                             }));
+    CHECK(r.IsOk() && r.Value() == 5 && !called);
+    auto r_err = SyncOffMain(fail_int() |
+                             fn::exec::UponError(
+                                 [](fn::exec::ExecError e) noexcept {
+                                   return e == fn::exec::ExecError::Failed
+                                              ? -2
+                                              : -3;
+                                 }));
+    CHECK(r_err.IsOk() && r_err.Value() == -2);
+    bool uecalled = false;
+    auto r_stop = SyncOffMain(
+        fn::exec::JustStopped() |
+        fn::exec::UponError([&uecalled](fn::exec::ExecError) noexcept {
+          uecalled = true;
+        }));
+    CHECK(r_stop.IsErr() &&
+          r_stop.Error() == fn::exec::ExecError::Cancelled && !uecalled);
+  }
+
+  // upon_stopped x value+error+stopped; stopped_as_error/optional.
+  {
+    bool called = false;
+    auto r = SyncOffMain(fn::exec::Just(5) |
+                         fn::exec::UponStopped([&called]() noexcept {
+                           called = true;
+                           return -1;
+                         }));
+    CHECK(r.IsOk() && r.Value() == 5 && !called);
+    auto r_err =
+        SyncOffMain(fail_int() | fn::exec::UponStopped([]() noexcept {
+                      return -1;
+                    }));
+    CHECK(r_err.IsErr() && r_err.Error() == fn::exec::ExecError::Failed);
+    bool scalled = false;
+    auto r_sstop = SyncOffMain(
+        fn::exec::JustStopped() |
+        fn::exec::UponStopped([&scalled]() noexcept { scalled = true; }));
+    CHECK(r_sstop.IsOk() && scalled);
+    auto r_se = SyncOffMain(fn::exec::JustStopped() |
+                            fn::exec::StoppedAsError());
+    CHECK(r_se.IsErr() && r_se.Error() == fn::exec::ExecError::Cancelled);
+    auto r_sev =
+        SyncOffMain(fn::exec::Just(5) | fn::exec::StoppedAsError());
+    CHECK(r_sev.IsOk() && r_sev.Value() == 5);
+    auto r_so =
+        SyncOffMain(fn::exec::Just(5) | fn::exec::StoppedAsOptional());
+    CHECK(r_so.IsOk() && r_so.Value().HasValue() && r_so.Value().Value() == 5);
+    // Void upstream maps to bool: false for stopped.
+    auto r_sos = SyncOffMain(fn::exec::JustStopped() |
+                             fn::exec::StoppedAsOptional());
+    CHECK(r_sos.IsOk() && r_sos.Value() == false);
+  }
+
+  // read_env observes Env; a requested stop redirects to stopped.
+  {
+    auto r = SyncOffMain(fn::exec::ReadEnv(
+        [](const auto &e) noexcept -> int {
+          return e.stop.stop_requested() ? 10 : 1;
+        }));
+    CHECK(r.IsOk() && r.Value() == 1);
+    fn::StopSource src;
+    src.request_stop();
+    auto r_stop = SyncOffMain(fn::exec::WithStop(
+        fn::exec::ReadEnv([](const auto &) noexcept -> int { return 1; }),
+        src.token()));
+    CHECK(r_stop.IsErr() &&
+          r_stop.Error() == fn::exec::ExecError::Cancelled);
+  }
+
+  // Blocker 3: stop-token/deadline/owner survive AnySender type-erasure.
+  // The token is requested after Start; the GameTick dispatch must still see
+  // it through Forward::GetEnv (EmptyEnv there would run the chain).
+  {
+    fn::StopSource src;
+    fn::exec::AsyncSlot<int32_t> slot;
+    fn::exec::AnySender<int32_t> erased{
+        fn::exec::Schedule(fn::exec::GameTick()) |
+        fn::exec::Then([]() noexcept -> int32_t { return 7; })};
+    CHECK(slot.Start(fn::exec::WithStop(std::move(erased), src.token())));
+    src.request_stop();
+    host.Tick(200, 0.033f);
+    auto taken = slot.TakeResult();
+    CHECK(taken.HasValue() && taken->IsErr() &&
+          taken->Error() == fn::exec::ExecError::Cancelled);
+  }
+
+  // Blocker 2: StartDetached runs the chain and frees the quota block
+  // (the old code never destroyed it and dropped the owner token).
+  {
+    std::atomic<int32_t> detached_sum{0};
+    const bool launched = fn::exec::StartDetached(
+        fn::exec::Just(40) | fn::exec::ContinuesOn(fn::exec::WorkerPool()) |
+        fn::exec::Then([&detached_sum](int v) noexcept {
+          detached_sum.fetch_add(v + 2, std::memory_order_relaxed);
+        }));
+    CHECK(launched);
+    uint64_t spins = 0;
+    while (detached_sum.load(std::memory_order_acquire) == 0 && spins < 5000) {
+      Sleep(1);
+      ++spins;
+    }
+    CHECK(detached_sum.load(std::memory_order_relaxed) == 42);
+  }
+
+  // Blocker 4: split shares one result with every waiter, error included;
+  // a waiter under a requested stop sees stopped.
+  {
+    auto shared = fn::exec::Split(fn::exec::Just(42));
+    auto second = shared;
+    auto r1 = SyncOffMain(std::move(shared));
+    auto r2 = SyncOffMain(std::move(second));
+    CHECK(r1.IsOk() && r1.Value() == 42);
+    CHECK(r2.IsOk() && r2.Value() == 42);
+
+    auto eshared = fn::exec::Split(fail_int());
+    auto esecond = eshared;
+    auto re1 = SyncOffMain(std::move(eshared));
+    auto re2 = SyncOffMain(std::move(esecond));
+    CHECK(re1.IsErr() && re1.Error() == fn::exec::ExecError::Failed);
+    CHECK(re2.IsErr() && re2.Error() == fn::exec::ExecError::Failed);
+
+    fn::StopSource src;
+    src.request_stop();
+    auto sshared = fn::exec::Split(fn::exec::Just(1));
+    auto rs = SyncOffMain(
+        fn::exec::WithStop(std::move(sshared), src.token()),
+        dota::Duration{5.0f});
+    CHECK(rs.IsErr() && rs.Error() == fn::exec::ExecError::Cancelled);
+  }
+
+  // Round-1 review: typed senders (sender<T, E>) declare error_type
+  // (ExecError on built-in adapters; factories/erasure/terminals carry any
+  // wire E — see Suite 6d); lvalue AnySender connects by borrow —
+  // the op references the box, the sender keeps owning it.
+  {
+    static_assert(fn::exec::detail::IsTypedSender<decltype(fn::exec::Just(1))>);
+    static_assert(std::is_same_v<decltype(fn::exec::Just(1))::error_type,
+                                 fn::exec::ExecError>);
+    static_assert(fn::exec::detail::IsTypedSender<decltype(
+                  fn::exec::Schedule(fn::exec::WorkerPool()) |
+                  fn::exec::Then([]() noexcept {}))>);
+    fn::exec::AnySender<int> erased{fn::exec::Just(11)};
+    fn::exec::AsyncSlot<int> slot;
+    CHECK(slot.Start(erased));  // lvalue: borrow, not steal
+    CHECK(static_cast<bool>(erased));
+    auto taken = slot.TakeResult();
+    CHECK(taken.HasValue() && taken->IsOk() && taken->Value() == 11);
+  }
+
+  // Blockers 1+2+4: every quota box above (AnySender connect, detached
+  // block, split waiters) must be freed by now.
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 6b] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE 6c: fn::exec coverage — variadic joins, full
+// adapter x channel matrix, scope cancel, tick budget ====================
+bool RunSuite6c(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 6c] fn::exec: variadic joins, matrix, cancel, budget...\n");
+  host.MockReset();
+  host.MockSetTime(50.0f, 20.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+
+  auto fail_int = []() {
+    return fn::exec::Just(5) | fn::exec::Then([](int) noexcept {
+             return fn::Result<int, fn::exec::ExecError>::MakeErr(
+                 fn::exec::ExecError::Failed);
+           });
+  };
+
+  // 1. when_all N-ary: 5, 7 (void-mixed), 8 arms; error; stopped.
+  {
+    auto w5 = fn::exec::WhenAll(fn::exec::Just(1), fn::exec::Just(2),
+                                fn::exec::Just(3), fn::exec::Just(4),
+                                fn::exec::Just(5));
+    auto r5 = SyncOffMain(std::move(w5));
+    CHECK(r5.IsOk() && r5.Value()._0 == 1 && r5.Value()._1 == 2 &&
+          r5.Value()._2 == 3 && r5.Value()._3 == 4 && r5.Value()._4 == 5);
+
+    auto w7 = fn::exec::WhenAll(fn::exec::Just(1), fn::exec::Just(),
+                                fn::exec::Just(3), fn::exec::Just(),
+                                fn::exec::Just(5), fn::exec::Just(6),
+                                fn::exec::Just(7));
+    auto r7 = SyncOffMain(std::move(w7));
+    CHECK(r7.IsOk() && r7.Value()._0 == 1 && r7.Value()._1 == 3 &&
+          r7.Value()._2 == 5 && r7.Value()._3 == 6 && r7.Value()._4 == 7);
+
+    auto w8 = fn::exec::WhenAll(fn::exec::Just(1), fn::exec::Just(2),
+                                fn::exec::Just(3), fn::exec::Just(4),
+                                fn::exec::Just(5), fn::exec::Just(6),
+                                fn::exec::Just(7), fn::exec::Just(8));
+    auto r8 = SyncOffMain(std::move(w8));
+    CHECK(r8.IsOk() && r8.Value()._0 == 1 && r8.Value()._1 == 2 &&
+          r8.Value()._2 == 3 && r8.Value()._3 == 4 && r8.Value()._4 == 5 &&
+          r8.Value()._5 == 6 && r8.Value()._6 == 7 && r8.Value()._7 == 8);
+
+    auto we =
+        fn::exec::WhenAll(fn::exec::Just(1), fail_int(), fn::exec::Just(3));
+    auto re = SyncOffMain(std::move(we));
+    CHECK(re.IsErr() && re.Error() == fn::exec::ExecError::Failed);
+
+    auto ws = fn::exec::WhenAll(fn::exec::Just(1), fn::exec::JustStopped(),
+                                fn::exec::Just(3));
+    auto rs = SyncOffMain(std::move(ws));
+    CHECK(rs.IsErr() && rs.Error() == fn::exec::ExecError::Cancelled);
+  }
+
+  // 2. when_any N-ary: 2 arms, 5 arms, mixed types, error/stopped winners.
+  // All arms complete inline, so the lowest arm index always wins.
+  {
+    auto a2 = fn::exec::WhenAny(fn::exec::Just(1), fn::exec::Just(2));
+    auto r2 = SyncOffMain(std::move(a2));
+    CHECK(r2.IsOk() && r2.Value().Index() == 0);
+
+    auto a5 = fn::exec::WhenAny(fn::exec::Just(1), fn::exec::Just(2),
+                                fn::exec::Just(3), fn::exec::Just(4),
+                                fn::exec::Just(5));
+    auto r5 = SyncOffMain(std::move(a5));
+    CHECK(r5.IsOk() && r5.Value().Index() == 0);
+
+    auto am = fn::exec::WhenAny(fn::exec::Just(10), fn::exec::Just(2.5f));
+    auto rm = SyncOffMain(std::move(am));
+    CHECK(rm.IsOk() && rm.Value().Is<int>() && *rm.Value().Ptr<int>() == 10);
+
+    auto ae = fn::exec::WhenAny(fail_int(), fn::exec::Just(2));
+    auto re = SyncOffMain(std::move(ae));
+    CHECK(re.IsErr() && re.Error() == fn::exec::ExecError::Failed);
+
+    auto as = fn::exec::WhenAny(fn::exec::JustStopped(), fn::exec::Just(2));
+    auto rsv = SyncOffMain(std::move(as));
+    CHECK(rsv.IsErr() && rsv.Error() == fn::exec::ExecError::Cancelled);
+  }
+
+  // 3. retry x value/error/stopped; timeout x value/error/stopped/fires.
+  {
+    std::atomic<int> attempts{0};
+    auto flaky = [&]() {
+      return fn::exec::AsIdempotent(
+          fn::exec::Just(0) | fn::exec::Then([&attempts](int) noexcept {
+            const int n = attempts.fetch_add(1, std::memory_order_relaxed) + 1;
+            if (n < 3) {
+              return fn::Result<int, fn::exec::ExecError>::MakeErr(
+                  fn::exec::ExecError::Failed);
+            }
+            return fn::Result<int, fn::exec::ExecError>::MakeOk(n * 10);
+          }));
+    };
+    auto rr = SyncOffMain(
+        fn::exec::Retry(flaky(), fn::exec::detail::RetryPolicy{5}));
+    CHECK(rr.IsOk() && rr.Value() == 30 && attempts.load() == 3);
+
+    std::atomic<int> always{0};
+    auto always_fail = fn::exec::AsIdempotent(
+        fn::exec::Just(0) | fn::exec::Then([&always](int) noexcept {
+          always.fetch_add(1, std::memory_order_relaxed);
+          return fn::Result<int, fn::exec::ExecError>::MakeErr(
+              fn::exec::ExecError::Failed);
+        }));
+    auto rf = SyncOffMain(fn::exec::Retry(std::move(always_fail),
+                                          fn::exec::detail::RetryPolicy{3}));
+    CHECK(rf.IsErr() && rf.Error() == fn::exec::ExecError::Failed &&
+          always.load() == 3);
+
+    auto rstop = SyncOffMain(fn::exec::Retry(
+        fn::exec::AsIdempotent(fn::exec::JustStopped())));
+    CHECK(rstop.IsErr() &&
+          rstop.Error() == fn::exec::ExecError::Cancelled);
+
+    auto tv = SyncOffMain(
+        fn::exec::Timeout(fn::exec::Just(5), dota::Duration{30.0f}));
+    CHECK(tv.IsOk() && tv.Value() == 5);
+    auto te = SyncOffMain(
+        fn::exec::Timeout(fail_int(), dota::Duration{30.0f}));
+    CHECK(te.IsErr() && te.Error() == fn::exec::ExecError::Failed);
+    auto ts = SyncOffMain(
+        fn::exec::Timeout(fn::exec::JustStopped(), dota::Duration{30.0f}));
+    CHECK(ts.IsErr() && ts.Error() == fn::exec::ExecError::Cancelled);
+    // Already-past deadline: Timeout fires without any waiting.
+    auto tf = SyncOffMain(fn::exec::Timeout(
+        fn::exec::WithDeadline(fn::exec::Just(5), dota::Duration{-1.0f}),
+        dota::Duration{30.0f}));
+    CHECK(tf.IsErr() && tf.Error() == fn::exec::ExecError::DeadlineExceeded);
+  }
+
+  // 4. bulk / schedule / starts_on / on; just_error/just_stopped direct.
+  {
+    std::atomic<int> bulk_err_ran{0};
+    auto be = SyncOffMain(fail_int() |
+                          fn::exec::Bulk(4, 1, [&](size_t, int &) noexcept {
+                            bulk_err_ran.fetch_add(
+                                1, std::memory_order_relaxed);
+                          }));
+    CHECK(be.IsErr() && be.Error() == fn::exec::ExecError::Failed &&
+          bulk_err_ran.load() == 0);
+
+    fn::StopSource bsrc;
+    bsrc.request_stop();
+    std::atomic<int> bulk_stop_ran{0};
+    auto bs = SyncOffMain(fn::exec::WithStop(
+        fn::exec::Just(9) | fn::exec::Bulk(4, 1, [&](size_t, int &) noexcept {
+          bulk_stop_ran.fetch_add(1, std::memory_order_relaxed);
+        }),
+        bsrc.token()));
+    CHECK(bs.IsErr() && bs.Error() == fn::exec::ExecError::Cancelled &&
+          bulk_stop_ran.load() == 0);
+
+    fn::StopSource ssrc;
+    ssrc.request_stop();
+    fn::exec::AsyncSlot<int> sslot;
+    CHECK(sslot.Start(fn::exec::WithStop(
+        fn::exec::Schedule(fn::exec::GameTick()) |
+            fn::exec::Then([]() noexcept -> int { return 1; }),
+        ssrc.token())));
+    host.Tick(300, 0.033f);
+    auto sst = sslot.TakeResult();
+    CHECK(sst.HasValue() && sst->IsErr() &&
+          sst->Error() == fn::exec::ExecError::Cancelled);
+
+    fn::exec::AsyncSlot<int> tick_slot;
+    auto s = fn::exec::StartsOn(fn::exec::GameTick(), fn::exec::Just(3)) |
+             fn::exec::Then([](int v) noexcept { return v * 2; });
+    CHECK(tick_slot.Start(std::move(s)));
+    host.Tick(301, 0.033f);
+    auto st = tick_slot.TakeResult();
+    CHECK(st.HasValue() && st->IsOk() && st->Value() == 6);
+
+    auto on_r = SyncOffMain(fn::exec::On(
+        fn::exec::WorkerPool(),
+        fn::exec::Just(4) |
+            fn::exec::Then([](int v) noexcept { return v + 1; })));
+    CHECK(on_r.IsOk() && on_r.Value() == 5);
+    auto starts_r = SyncOffMain(
+        fn::exec::StartsOn(fn::exec::WorkerPool(), fn::exec::Just(7)));
+    CHECK(starts_r.IsOk() && starts_r.Value() == 7);
+
+    auto je = SyncOffMain(fn::exec::JustError(fn::exec::ExecError::Failed));
+    CHECK(je.IsErr() && je.Error() == fn::exec::ExecError::Failed);
+    auto js = SyncOffMain(fn::exec::JustStopped());
+    CHECK(js.IsErr() && js.Error() == fn::exec::ExecError::Cancelled);
+  }
+
+  // 5. Scope cancel is deterministic: a pre-requested stop never runs the
+  // body; fn::Scope cancels pending GameTick chains and drops results.
+  {
+    fn::StopSource src;
+    src.request_stop();
+    std::atomic<int> ran{0};
+    fn::exec::AsyncSlot<int> slot;
+    CHECK(slot.Start(fn::exec::WithStop(
+        fn::exec::Just(1) | fn::exec::Then([&ran](int v) noexcept {
+          ran.fetch_add(1, std::memory_order_relaxed);
+          return v;
+        }),
+        src.token())));
+    CHECK(ran.load(std::memory_order_relaxed) == 0);
+    auto taken = slot.TakeResult();
+    CHECK(taken.HasValue() && taken->IsErr() &&
+          taken->Error() == fn::exec::ExecError::Cancelled);
+
+    fn::Scope scope;
+    std::atomic<int> g1{0}, g2{0};
+    CHECK(scope.Spawn(fn::exec::Schedule(fn::exec::GameTick()) |
+                      fn::exec::Then([&g1]() noexcept -> int {
+                        g1.fetch_add(1, std::memory_order_relaxed);
+                        return 1;
+                      })));
+    CHECK(scope.Spawn(fn::exec::Schedule(fn::exec::GameTick()) |
+                      fn::exec::Then([&g2]() noexcept -> int {
+                        g2.fetch_add(1, std::memory_order_relaxed);
+                        return 2;
+                      })));
+    CHECK(!scope.PollReady());
+    scope.CancelAll();
+    CHECK(scope.PollReady());
+    host.Tick(302, 0.033f);
+    // Run-to-completion still executes bodies, but results are dropped.
+    CHECK(g1.load() == 1 && g2.load() == 1);
+    CHECK(scope.PollReady());
+  }
+
+  // 6. Tick budget: an over-budget continuation defers to the next tick
+  // instead of breaching it; a fresh budget runs a synthetic overload.
+  {
+    const double now = fn::exec::detail::ExecNowSec();
+    if (now >= 0.0) {
+      fn::exec::detail::TickQuantum q;
+      q.tick_start_sec = now - 10.0;  // deeply over the 2 ms budget
+      q.tick           = 41;
+      // Fake main-tick scheduler: records enqueues instead of touching the
+      // host, so the deferral boundary is exact with no timing involved.
+      struct Probe {
+        int enqueues = 0;
+        void *last_ctx = nullptr;
+        void (*last_fn)(void *) noexcept = nullptr;
+      };
+      struct FakeSched {
+        static constexpr bool kIsMainTick = true;
+        Probe *probe = nullptr;
+        void Enqueue(void (*fn)(void *) noexcept, void *ctx) noexcept {
+          if (probe) {
+            ++probe->enqueues;
+            probe->last_fn  = fn;
+            probe->last_ctx = ctx;
+          }
+        }
+      };
+      Probe     probe;
+      FakeSched sched{&probe};
+      fn::exec::detail::Env env{};
+      env.quantum = &q;
+      fn::exec::AsyncSlot<int> slot;
+      CHECK(slot.Start(fn::exec::Schedule(sched) |
+                           fn::exec::Then([]() noexcept -> int { return 1; }),
+                       env));
+      CHECK(probe.enqueues == 1 && probe.last_fn && !slot.IsReady());
+      // Over budget: dispatch re-enqueues instead of running the body.
+      probe.last_fn(probe.last_ctx);
+      CHECK(probe.enqueues == 2 && !slot.IsReady());
+      // Fresh budget: the same dispatch runs inline to completion.
+      q.NextTick(fn::exec::detail::ExecNowSec(), 42);
+      probe.last_fn(probe.last_ctx);
+      CHECK(slot.IsReady());
+      auto taken = slot.TakeResult();
+      CHECK(taken.HasValue() && taken->IsOk() && taken->Value() == 1);
+      CHECK(probe.enqueues == 2);
+    } else {
+      // No clock on this host: over-budget is unknowable, deferral never
+      // triggers — nothing to assert (documented IsExpired/OverBudget rule).
+      std::printf("[Suite 6c] no host clock, budget-deferral skipped\n");
+    }
+
+    // Synthetic overload under a fresh budget: everything runs this tick.
+    // (A generous budget keeps the test exact: the mock world's own tick
+    // cost is wall-clock outside this test's control. The boundary itself
+    // is pinned by the fake scheduler above.)
+    {
+      fn::exec::detail::TickQuantum q;
+      q.budget_ns = 500000000;
+      q.NextTick(fn::exec::detail::ExecNowSec(), 43);
+      constexpr int      kChains = 32;
+      std::atomic<int>   ran{0};
+      fn::exec::AsyncSlot<int> slots[kChains];
+      for (int i = 0; i < kChains; ++i) {
+        CHECK(slots[i].Start(fn::exec::Schedule(fn::exec::GameTick()) |
+                                 fn::exec::WithTickQuantum(q) |
+                                 fn::exec::Then([&ran]() noexcept -> int {
+                                   ran.fetch_add(1, std::memory_order_relaxed);
+                                   return 1;
+                                 })));
+      }
+      host.Tick(303, 0.033f);
+      CHECK(ran.load(std::memory_order_relaxed) == kChains);
+      for (int i = 0; i < kChains; ++i) {
+        CHECK(slots[i].IsReady());
+      }
+    }
+  }
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 6c] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE 6d: domain wire errors — sender<T, E> ====================
+// Round-2 review: factories (JustError), type-erasure (AnySender) and
+// terminals (AsyncSlot/SyncWait) preserve a domain wire E end to end —
+// CastError::BadCast arrives as BadCast, never collapsed to Failed.
+namespace {
+// Minimal domain-error value sender for Suite 6d: sender<int, CastError>.
+struct DomainIntSender : fn::exec::detail::SenderTag {
+  using value_type = int;
+  using error_type = fn::exec::CastError;
+  static constexpr bool kNeedsMainTick = false;
+  static constexpr bool kIsIdempotent = true;
+  int v = 0;
+
+  explicit DomainIntSender(int vv) noexcept : v(vv) {}
+
+  template <typename Rcvr>
+  struct Op {
+    int  v;
+    Rcvr rcvr;
+    fn::exec::detail::Env env{};
+
+    template <typename R>
+    Op(int vv, R&& r) noexcept : v(vv), rcvr(std::forward<R>(r)) {
+      env = fn::exec::detail::GetEnvOf(rcvr);
+    }
+
+    Op(const Op&) = delete;
+    Op& operator=(const Op&) = delete;
+    Op(Op&&) = delete;
+    Op& operator=(Op&&) = delete;
+
+    void Start() noexcept {
+      if (fn::exec::detail::IsStopRequested(env)) {
+        rcvr.SetStopped();
+        return;
+      }
+      rcvr.SetValue(v);
+    }
+  };
+
+  template <typename Rcvr>
+  Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
+    return Op<Rcvr>{v, std::move(rcvr)};
+  }
+
+  template <typename Rcvr>
+  Op<Rcvr> Connect(Rcvr rcvr) const& noexcept {
+    return Op<Rcvr>{v, std::move(rcvr)};
+  }
+};
+
+// SyncOffMain for a generic wire E (mirrors the ExecError-only helper above:
+// SyncWait* must not run on the main thread).
+template <typename Sender>
+auto DomainSyncOffMain(Sender&& s, dota::Duration timeout = dota::Duration{30.0f}) {
+  using S = std::remove_cvref_t<Sender>;
+  using R = fn::Result<typename S::value_type, typename S::error_type>;
+  auto boxed = std::make_shared<std::optional<S>>(std::move(s));
+  R out = R::MakeErr(typename S::error_type{});
+  std::thread th([boxed, &out, timeout]() noexcept {
+    if (boxed && *boxed) {
+      out = fn::exec::SyncWaitTimeout(std::move(**boxed), timeout);
+    }
+  });
+  th.join();
+  return out;
+}
+}  // namespace
+
+bool RunSuite6d(const HostBindings& host,
+                const dota::detail::CoreApiTable* api) {
+  std::printf("[Suite 6d] fn::exec: domain wire errors (sender<T,E>)...\n");
+  host.MockReset();
+  host.MockSetTime(50.0f, 20.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+
+  // 1. Factories carry the domain E natively (no ToExecError collapse):
+  //    compile-time wire contract.
+  static_assert(fn::exec::detail::IsWireError<fn::exec::CastError>);
+  static_assert(fn::exec::detail::IsWireError<fn::exec::OrderError>);
+  static_assert(std::is_same_v<decltype(fn::exec::JustError(
+                                   fn::exec::CastError::BadCast))::error_type,
+                               fn::exec::CastError>);
+  static_assert(std::is_same_v<decltype(fn::exec::JustError(
+                                   fn::exec::OrderError::BadOrder))::error_type,
+                               fn::exec::OrderError>);
+  static_assert(fn::exec::detail::IsTypedSender<DomainIntSender>);
+  static_assert(std::is_same_v<DomainIntSender::error_type,
+                               fn::exec::CastError>);
+  // Control-code mapping: Cancelled stays Cancelled on a domain wire, any
+  // other ExecError control code degrades to the domain Failed; ExecError
+  // itself is the identity. Adapter-side ToExecError still collapses to
+  // Failed (documented lossy boundary, unchanged).
+  static_assert(fn::exec::detail::ToWireError<fn::exec::CastError>(
+                    fn::exec::ExecError::Cancelled) ==
+                fn::exec::CastError::Cancelled);
+  static_assert(fn::exec::detail::ToWireError<fn::exec::CastError>(
+                    fn::exec::ExecError::Timeout) ==
+                fn::exec::CastError::Failed);
+  static_assert(fn::exec::detail::ToWireError<fn::exec::ExecError>(
+                    fn::exec::ExecError::Timeout) ==
+                fn::exec::ExecError::Timeout);
+  static_assert(fn::exec::detail::ToExecError(
+                    fn::exec::CastError::BadCast) ==
+                fn::exec::ExecError::Failed);
+
+  // 2. AsyncSlot preserves a domain error end to end (was: Failed).
+  {
+    fn::exec::AsyncSlot<void, fn::exec::CastError> slot;
+    CHECK(slot.Start(fn::exec::JustError(fn::exec::CastError::BadCast)));
+    auto taken = slot.TakeResult();
+    CHECK(taken.HasValue() && taken->IsErr() &&
+          taken->Error() == fn::exec::CastError::BadCast);
+  }
+
+  // 3. AsyncSlot carries a domain value sender (value channel + wire E).
+  {
+    fn::exec::AsyncSlot<int, fn::exec::CastError> slot;
+    CHECK(slot.Start(DomainIntSender{7}));
+    auto taken = slot.TakeResult();
+    CHECK(taken.HasValue() && taken->IsOk() && taken->Value() == 7);
+  }
+
+  // 4. AnySender erases a domain sender and AsyncSlot receives it, both via
+  //    move-steal and via const& borrow — quota-neutral.
+  {
+    fn::exec::AnySender<int, fn::exec::CastError> erased{DomainIntSender{11}};
+    fn::exec::AsyncSlot<int, fn::exec::CastError> slot;
+    CHECK(slot.Start(erased));  // lvalue: borrow, not steal
+    CHECK(static_cast<bool>(erased));
+    auto taken = slot.TakeResult();
+    CHECK(taken.HasValue() && taken->IsOk() && taken->Value() == 11);
+
+    fn::exec::AnySender<void, fn::exec::CastError> everrored{
+        fn::exec::JustError(fn::exec::CastError::BadCast)};
+    fn::exec::AsyncSlot<void, fn::exec::CastError> eslot;
+    CHECK(eslot.Start(std::move(everrored)));  // rvalue: steal
+    CHECK(!static_cast<bool>(everrored));
+    auto etaken = eslot.TakeResult();
+    CHECK(etaken.HasValue() && etaken->IsErr() &&
+          etaken->Error() == fn::exec::CastError::BadCast);
+  }
+
+  // 5. SyncWaitTimeout preserves a domain error (OrderError), off the main
+  //    thread like every other SyncWait* driver; AsyncSlot receives an
+  //    OrderError-erased sender inline (erasure path, no SyncWait needed —
+  //    AnySender erases kNeedsMainTick=true, so SyncWait* refuses it by
+  //    design, same as for the ExecError channel).
+  {
+    auto r = DomainSyncOffMain(
+        fn::exec::JustError(fn::exec::OrderError::BadOrder));
+    CHECK(r.IsErr() && r.Error() == fn::exec::OrderError::BadOrder);
+
+    fn::exec::AnySender<void, fn::exec::OrderError> oerased{
+        fn::exec::JustError(fn::exec::OrderError::BadOrder)};
+    fn::exec::AsyncSlot<void, fn::exec::OrderError> oslot;
+    CHECK(oslot.Start(std::move(oerased)));
+    auto otaken = oslot.TakeResult();
+    CHECK(otaken.HasValue() && otaken->IsErr() &&
+          otaken->Error() == fn::exec::OrderError::BadOrder);
+  }
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 6d] PASSED\n");
   return true;
 }
 
@@ -12112,6 +12844,533 @@ bool RunSuite42(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE 57: SAM-57 Jobs ABI v2 ====================
+// Хост-пул: work stealing, 4–10 воркеров, полосы, 14 логических вербов
+// (17 указателей), capability-фильтр kCapJobs.
+
+namespace suite57 {
+
+struct CountCtx {
+  std::atomic<int> *out = nullptr;
+};
+
+void CountThunk(void *ctx) noexcept {
+  auto *c = static_cast<CountCtx *>(ctx);
+  c->out->fetch_add(1, std::memory_order_acq_rel);
+}
+
+std::atomic<int> g_inline_seen{-1};
+
+void InlineThunk(void *p) noexcept {
+  int v = 0;
+  std::memcpy(&v, p, sizeof(v));
+  g_inline_seen.store(v, std::memory_order_release);
+}
+
+struct NestedCtx {
+  const dota::detail::CoreApiTable *api = nullptr;
+  std::atomic<int> *done = nullptr;
+};
+
+void NestedInnerThunk(void *ctx) noexcept {
+  static_cast<std::atomic<int> *>(ctx)->fetch_add(1, std::memory_order_acq_rel);
+}
+
+void NestedOuterThunk(void *ctx) noexcept {
+  auto *c = static_cast<NestedCtx *>(ctx);
+  dota::JobsTaskDesc d{};
+  d.fn = &NestedInnerThunk;
+  d.ctx = c->done;
+  d.owner_token = 0x57EEULL;
+  const uint64_t a = c->api->Jobs_Spawn(&d);
+  const uint64_t b = c->api->Jobs_Spawn(&d);
+  c->api->Jobs_Join2(a, b); // воркер-путь Join2: helping вместо ожидания
+}
+
+std::atomic<int> g_yield_seen{-2};
+
+void YieldThunk(void *ctx) noexcept {
+  (void)ctx;
+  const bool stop = dota::detail::g_Api && dota::detail::g_Api->Jobs_YieldNow &&
+                    dota::detail::g_Api->Jobs_YieldNow();
+  g_yield_seen.store(stop ? 1 : 0, std::memory_order_release);
+}
+
+struct SeqCtx {
+  std::atomic<int> *seq = nullptr;
+  int *out = nullptr;
+};
+
+void SeqThunk(void *ctx) noexcept {
+  auto *c = static_cast<SeqCtx *>(ctx);
+  *c->out = c->seq->fetch_add(1, std::memory_order_acq_rel);
+}
+
+std::atomic<int> g_bg_done{0};
+
+void BgSleepThunk(void *ctx) noexcept {
+  Sleep(static_cast<DWORD>(*static_cast<const int *>(ctx)));
+  g_bg_done.fetch_add(1, std::memory_order_acq_rel);
+}
+
+struct SumCtx {
+  std::atomic<int64_t> *sum = nullptr;
+};
+
+void SumItemThunk(void *ctx, uint32_t idx) noexcept {
+  static_cast<SumCtx *>(ctx)->sum->fetch_add(static_cast<int64_t>(idx),
+                                             std::memory_order_relaxed);
+}
+
+// SoA-батч (§12): один слот выхода на индекс, plain store без атомарного
+// RMW — меряем масштабирование батчей, а не contention одного атомика.
+struct SoACtx {
+  uint64_t *out = nullptr;
+};
+
+void SoAWriteThunk(void *ctx, uint32_t idx) noexcept {
+  static_cast<SoACtx *>(ctx)->out[idx] = static_cast<uint64_t>(idx);
+}
+
+// Некооперативная задача для карантин-ветки ScopeExit (§8b): висит на gate,
+// stop-флаг хоста игнорирует — ScopeExit обязан вернуть false (таймаут).
+struct GateCtx {
+  std::atomic<int> *gate = nullptr; // 0 = висеть, 1 = отпустить
+  std::atomic<int> *started = nullptr;
+  std::atomic<int> *done = nullptr;
+};
+
+void GateThunk(void *ctx) noexcept {
+  auto *c = static_cast<GateCtx *>(ctx);
+  c->started->fetch_add(1, std::memory_order_acq_rel);
+  while (c->gate->load(std::memory_order_acquire) == 0)
+    Sleep(1);
+  c->done->fetch_add(1, std::memory_order_acq_rel);
+}
+
+bool WaitEq(const std::atomic<int> &f, int want, uint64_t timeout_ms) {
+  const uint64_t t0 = GetTickCount64();
+  while (f.load(std::memory_order_acquire) != want) {
+    if (GetTickCount64() - t0 > timeout_ms)
+      return false;
+    Sleep(1);
+  }
+  return true;
+}
+
+} // namespace suite57
+
+bool RunSuite57_JobsV2(const HostBindings &host,
+                       const dota::detail::CoreApiTable *api,
+                       const std::filesystem::path &test_obj) {
+  using namespace suite57;
+  std::printf("[Suite 57] SAM-57 host pool: work stealing, lanes, Jobs ABI "
+              "v2...\n");
+
+  // 1. Все 14 логических вербов (17 указателей) на месте при полном caps
+  // (round-1: +Jobs_ParallelForEx с min_batch-подсказкой п.5).
+  CHECK(api->Jobs_ParallelFor != nullptr);
+  CHECK(api->Jobs_ParallelForEx != nullptr);
+  CHECK(api->Jobs_EnqueueAsync != nullptr);
+  CHECK(api->Jobs_EnqueueMainTick != nullptr);
+  CHECK(api->Jobs_CancelByOwner != nullptr);
+  CHECK(api->Jobs_IsMainThread != nullptr);
+  CHECK(api->Jobs_PoolInfo != nullptr);
+  CHECK(api->Jobs_Spawn != nullptr);
+  CHECK(api->Jobs_Join2 != nullptr);
+  CHECK(api->Jobs_ScopeEnter != nullptr);
+  CHECK(api->Jobs_ScopeExit != nullptr);
+  CHECK(api->Jobs_YieldNow != nullptr);
+  CHECK(api->Jobs_NowNs != nullptr);
+  CHECK(api->Jobs_TickRemainingNs != nullptr);
+  CHECK(api->Jobs_SnapshotAcquire != nullptr);
+  CHECK(api->Jobs_SnapshotRelease != nullptr);
+  CHECK(api->Jobs_LaneSubmit != nullptr);
+
+  // 2. PoolInfo: 4–10 воркеров, игровой поток вне пула.
+  {
+    dota::JobsPoolInfo pi{};
+    api->Jobs_PoolInfo(&pi);
+    CHECK(pi.worker_count >= 4 && pi.worker_count <= 10);
+    CHECK(pi.is_main_thread == 1);
+    CHECK(pi.is_worker_thread == 0);
+    CHECK(pi.worker_index == dota::kNoWorker);
+    std::printf("[Suite 57] pool workers=%u\n", pi.worker_count);
+  }
+
+  // 3. Spawn + Join2 (сторонний поток), inline-state 64Б.
+  {
+    std::atomic<int> done{0};
+    CountCtx ctx{&done};
+    dota::JobsTaskDesc d{};
+    d.fn = &CountThunk;
+    d.ctx = &ctx;
+    d.owner_token = 0x5701ULL;
+    const uint64_t ha = api->Jobs_Spawn(&d);
+    const uint64_t hb = api->Jobs_Spawn(&d);
+    CHECK(ha != 0 && hb != 0 && ha != hb);
+    api->Jobs_Join2(ha, hb);
+    CHECK(done.load(std::memory_order_acquire) == 2);
+    api->Jobs_Join2(0, 0); // пустые handle — no-op
+
+    g_inline_seen.store(-1, std::memory_order_release);
+    dota::JobsTaskDesc di{};
+    di.fn = &InlineThunk;
+    di.owner_token = 0x5701ULL;
+    const int want = 0x12345678;
+    std::memcpy(di.state, &want, sizeof(want));
+    di.state_size = sizeof(want);
+    const uint64_t hi = api->Jobs_Spawn(&di);
+    CHECK(hi != 0);
+    api->Jobs_Join2(hi, 0);
+    CHECK(WaitEq(g_inline_seen, want, 10000));
+  }
+
+  // 4. Join2 с воркера: helping, без дедлока.
+  {
+    std::atomic<int> done{0};
+    NestedCtx ctx{api, &done};
+    dota::JobsTaskDesc d{};
+    d.fn = &NestedOuterThunk;
+    d.ctx = &ctx;
+    d.owner_token = 0x57EEULL;
+    const uint64_t h = api->Jobs_Spawn(&d);
+    CHECK(h != 0);
+    api->Jobs_Join2(h, 0);
+    CHECK(done.load(std::memory_order_acquire) == 2);
+  }
+
+  // 5. YieldNow: без флага — false; с поднятым stop — true.
+  {
+    g_yield_seen.store(-2, std::memory_order_release);
+    dota::JobsTaskDesc d{};
+    d.fn = &YieldThunk;
+    d.ctx = nullptr;
+    d.owner_token = 0x5705ULL;
+    api->Jobs_Join2(api->Jobs_Spawn(&d), 0);
+    CHECK(WaitEq(g_yield_seen, 0, 10000));
+
+    volatile uint32_t stop = 1;
+    d.fn = &YieldThunk;
+    d.stop_flag = &stop;
+    g_yield_seen.store(-2, std::memory_order_release);
+    api->Jobs_Join2(api->Jobs_Spawn(&d), 0);
+    CHECK(WaitEq(g_yield_seen, 1, 10000));
+  }
+
+  // 6. Часы: монотонность + остаток бюджета тика.
+  {
+    host.Tick(5701, 0.033f);
+    const uint64_t t1 = api->Jobs_NowNs();
+    const uint64_t t2 = api->Jobs_NowNs();
+    CHECK(t1 != 0 && t2 >= t1);
+    const uint64_t rem = api->Jobs_TickRemainingNs();
+    CHECK(rem <= 34000000ULL);
+  }
+
+  // 7. Снапшот-реестр (интерфейс М2): acquire/release, 0 — no-op.
+  {
+    const uint64_t s1 = api->Jobs_SnapshotAcquire(5701);
+    const uint64_t s2 = api->Jobs_SnapshotAcquire(0);
+    CHECK(s1 != 0 && s2 != 0 && s1 != s2);
+    api->Jobs_SnapshotRelease(s1);
+    api->Jobs_SnapshotRelease(s2);
+    api->Jobs_SnapshotRelease(0);
+    api->Jobs_SnapshotRelease(s1); // повторный release — no-op
+  }
+
+  // 8. ScopeEnter/Exit: вход, привязка задач, идемпотентный выход.
+  {
+    const uint64_t scope = api->Jobs_ScopeEnter(0x5708ULL);
+    CHECK(scope != 0);
+    CHECK(api->Jobs_ScopeEnter(0) == 0);
+    std::atomic<int> done{0};
+    CountCtx ctx{&done};
+    dota::JobsTaskDesc d{};
+    d.fn = &CountThunk;
+    d.ctx = &ctx;
+    d.owner_token = 0x5708ULL;
+    api->Jobs_Join2(api->Jobs_Spawn(&d), 0);
+    CHECK(done.load(std::memory_order_acquire) == 1);
+    CHECK(api->Jobs_ScopeExit(scope)); // дренирован — true
+    CHECK(api->Jobs_ScopeExit(scope)); // идемпотентно — true
+    CHECK(api->Jobs_ScopeExit(0));
+    CHECK(api->Jobs_ScopeExit(0xDEADULL));
+  }
+
+  // 8b. Карантин ScopeExit: зависшая некооперативная задача → false
+  // (таймаут хоста); unload после false запрещён, повторный Exit после
+  // завершения задачи и CancelByOwner добивают scope.
+  {
+    const uint64_t scope = api->Jobs_ScopeEnter(0x5708ULL);
+    CHECK(scope != 0);
+    std::atomic<int> gate{0};
+    std::atomic<int> started{0};
+    std::atomic<int> tdone{0};
+    GateCtx gctx{&gate, &started, &tdone};
+    dota::JobsTaskDesc d{};
+    d.fn = &GateThunk;
+    d.ctx = &gctx;
+    d.owner_token = 0x5708ULL;
+    const uint64_t h = api->Jobs_Spawn(&d);
+    CHECK(h != 0);
+    CHECK(WaitEq(started, 1, 10000)); // задача точно исполняется, не в очереди
+    CHECK(!api->Jobs_ScopeExit(scope)); // карантин: задача жива (~10с)
+    gate.store(1, std::memory_order_release);
+    api->Jobs_Join2(h, 0);
+    CHECK(tdone.load(std::memory_order_acquire) == 1);
+    CHECK(api->Jobs_ScopeExit(scope)); // дренирован — true
+    CHECK(api->Jobs_ScopeExit(scope)); // идемпотентно — true
+    api->Jobs_CancelByOwner(0x5708ULL); // добивает остатки учёта owner
+    dota::JobsPoolInfo pi{};
+    api->Jobs_PoolInfo(&pi);
+    CHECK(pi.queued_total == 0 && pi.active_total == 0);
+  }
+
+  // 9. LaneSubmit: невалидная полоса — 0; Critical обгоняет Background.
+  {
+    dota::JobsTaskDesc d{};
+    d.fn = &CountThunk;
+    d.owner_token = 0x5709ULL;
+    CHECK(api->Jobs_LaneSubmit(3, &d) == 0);
+    CHECK(api->Jobs_LaneSubmit(9, &d) == 0);
+    d.lane = 3;
+    CHECK(api->Jobs_Spawn(&d) == 0); // невалидная полоса: отказ, как LaneSubmit
+    d.lane = static_cast<uint8_t>(dota::Lane::Default);
+
+    // Бэклог Background намеренно больше максимума воркеров (16 > 10), чтобы
+    // Critical обгонял занятую очередь, но без лишних секунд wall-time: 40×50мс
+    // на загруженном стенде лишь растягивают прогон, порядок полос строгий
+    // (Critical первый глобально) и от объёма бэклога не зависит.
+    const int kBg = 16;
+    const int kBgMs = 20;
+    g_bg_done.store(0, std::memory_order_release);
+    std::atomic<int> seq{0};
+    int seq_crit = -1, seq_probe = -1;
+    SeqCtx cctx{&seq, &seq_crit}, pctx{&seq, &seq_probe};
+    dota::JobsTaskDesc db{};
+    db.fn = &BgSleepThunk;
+    db.ctx = const_cast<int *>(&kBgMs);
+    db.owner_token = 0x5709ULL;
+    db.lane = static_cast<uint8_t>(dota::Lane::Background);
+    uint64_t bg[kBg];
+    for (int i = 0; i < kBg; ++i) {
+      bg[i] = api->Jobs_LaneSubmit(static_cast<uint8_t>(dota::Lane::Background), &db);
+      CHECK(bg[i] != 0);
+    }
+    dota::JobsTaskDesc dc{};
+    dc.fn = &SeqThunk;
+    dc.ctx = &cctx;
+    dc.owner_token = 0x5709ULL;
+    const uint64_t hcrit = api->Jobs_LaneSubmit(
+        static_cast<uint8_t>(dota::Lane::Critical), &dc);
+    dota::JobsTaskDesc dp{};
+    dp.fn = &SeqThunk;
+    dp.ctx = &pctx;
+    dp.owner_token = 0x5709ULL;
+    const uint64_t hprobe = api->Jobs_LaneSubmit(
+        static_cast<uint8_t>(dota::Lane::Background), &dp);
+    CHECK(hcrit != 0 && hprobe != 0);
+    api->Jobs_Join2(hcrit, hprobe);
+    CHECK(seq_crit >= 0 && seq_probe >= 0 && seq_crit < seq_probe);
+    for (int i = 0; i < kBg; ++i)
+      api->Jobs_Join2(bg[i], 0);
+    CHECK(g_bg_done.load(std::memory_order_acquire) == kBg);
+  }
+
+  // 10. ParallelFor со splitting: точная сумма на 100k (порядок не важен).
+  {
+    std::atomic<int64_t> sum{0};
+    SumCtx ctx{&sum};
+    api->Jobs_ParallelFor(100000, &SumItemThunk, &ctx);
+    CHECK(sum.load(std::memory_order_acquire) == 4999950000LL);
+  }
+
+  // 10b. Jobs_ParallelForEx: min_batch-подсказка п.5 — та же точная сумма,
+  // верб присутствует, грубый hint не ломает учёт (батч тот же быстрый путь).
+  {
+    CHECK(api->Jobs_ParallelForEx != nullptr);
+    std::atomic<int64_t> sum{0};
+    SumCtx ctx{&sum};
+    api->Jobs_ParallelForEx(100000, &SumItemThunk, &ctx, 8192);
+    CHECK(sum.load(std::memory_order_acquire) == 4999950000LL);
+    sum.store(0, std::memory_order_release);
+    api->Jobs_ParallelForEx(100000, &SumItemThunk, &ctx, 0); // 0 = эвристика
+    CHECK(sum.load(std::memory_order_acquire) == 4999950000LL);
+  }
+
+  // 11. Reload под нагрузкой: CancelByOwner возвращается, учёт — нули.
+  {
+    constexpr uint64_t kOwner = 0x5711ULL;
+    const int kTasks = 32;
+    const int kMs = 30;
+    for (int i = 0; i < kTasks; ++i) {
+      dota::JobsTaskDesc d{};
+      d.fn = &BgSleepThunk;
+      d.ctx = const_cast<int *>(&kMs);
+      d.owner_token = kOwner;
+      CHECK(api->Jobs_Spawn(&d) != 0);
+    }
+    std::atomic<int> cancel_done{0};
+    std::thread canceller([api, &cancel_done]() noexcept {
+      api->Jobs_CancelByOwner(kOwner);
+      cancel_done.store(1, std::memory_order_release);
+    });
+    CHECK(WaitEq(cancel_done, 1, 30000));
+    canceller.join();
+    bool idle = false;
+    const uint64_t t0 = GetTickCount64();
+    while (GetTickCount64() - t0 < 5000) {
+      dota::JobsPoolInfo pi{};
+      api->Jobs_PoolInfo(&pi);
+      if (pi.queued_total == 0 && pi.active_total == 0) {
+        idle = true;
+        break;
+      }
+      Sleep(5);
+    }
+    CHECK(idle);
+    // 11b. Реальный reload под нагрузкой: выгрузка/перезагрузка модуля после
+    // дренирования, пул снова отдаёт вербы с корректным числом воркеров.
+    host.UnloadAll();
+    CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll, 0));
+    {
+      dota::JobsPoolInfo pi{};
+      api->Jobs_PoolInfo(&pi);
+      CHECK(pi.worker_count >= 4 && pi.worker_count <= 10);
+    }
+  }
+
+  // 11c. Карантин CancelByOwner: зависший owner без scope — дренирование
+  // с таймаутом (§6.4 Р7), а не вечное молчание: верб возвращается несмотря
+  // на живую задачу (диагностика in-flight — в дебаг-канале хоста),
+  // повторный CancelByOwner после завершения добивает учёт.
+  {
+    constexpr uint64_t kOwnerQ = 0x5713ULL;
+    std::atomic<int> gate{0};
+    std::atomic<int> started{0};
+    std::atomic<int> tdone{0};
+    GateCtx gctx{&gate, &started, &tdone};
+    dota::JobsTaskDesc d{};
+    d.fn = &GateThunk;
+    d.ctx = &gctx;
+    d.owner_token = kOwnerQ;
+    const uint64_t h = api->Jobs_Spawn(&d);
+    CHECK(h != 0);
+    CHECK(WaitEq(started, 1, 10000)); // задача исполняется, не в очереди
+    std::atomic<int> cancel_done{0};
+    std::thread canceller([api, &cancel_done]() noexcept {
+      api->Jobs_CancelByOwner(kOwnerQ); // таймаут ~10с, задача жива
+      cancel_done.store(1, std::memory_order_release);
+    });
+    CHECK(WaitEq(cancel_done, 1, 45000)); // вернулся, а не висит вечно
+    gate.store(1, std::memory_order_release);
+    canceller.join();
+    api->Jobs_Join2(h, 0);
+    CHECK(tdone.load(std::memory_order_acquire) == 1);
+    api->Jobs_CancelByOwner(kOwnerQ); // добивает карантинный учёт owner
+    dota::JobsPoolInfo pi{};
+    api->Jobs_PoolInfo(&pi);
+    CHECK(pi.queued_total == 0 && pi.active_total == 0);
+  }
+
+  // 12. Бенч: кривая SoA-батчей на 1/4/6/10 воркерах + overhead spawn.
+  // Продовый диапазон — 4–10 (SetWorkerCount вне его возвращает false);
+  // N=1 — бейзлайн через тестовый крюк ForTest. Пул перезапускается между
+  // точками (FentanylJobsRestartPool, строго в покое: §11 выше дождался
+  // idle, каждая точка синхронна — Join/ParallelFor ждут). Нагрузка —
+  // SoA-батч: plain store по слоту на индекс + редукция на вызывающем
+  // (без contention одного атомика).
+  {
+    host.JobsRestartPool();
+    CHECK(!host.JobsSetWorkerCount(0));  // ниже 4–10: отказ, не кламп
+    CHECK(!host.JobsSetWorkerCount(1));  // бейзлайн — только через ForTest
+    CHECK(!host.JobsSetWorkerCount(3));  // ниже 4–10: отказ, не кламп
+    CHECK(!host.JobsSetWorkerCount(11)); // выше 10: отказ
+    CHECK(host.JobsSetWorkerCount(6));   // валидный диапазон — true
+    const uint32_t kNs[] = {1, 4, 6, 10};
+    std::printf("[Suite 57] bench: SoA curve (workers -> parallel_for_200k ms)\n");
+    // Кривая — артефакт приёмки: каждая точка проверяется на корректность
+    // (сумма), а сводная строка `curve workers=... ms=...` — машиночитаемый
+    // артефакт для diff/CI-грепа. Временных CHECK'ов намеренно нет: пороги
+    // по wall-clock флакуют на загруженном стенде.
+    uint64_t curve_ms[4]{};
+    for (size_t pi_n = 0; pi_n < 4; ++pi_n) {
+      const uint32_t n = kNs[pi_n];
+      host.JobsRestartPool();
+      CHECK(host.JobsSetWorkerCountForTest(n));
+      dota::JobsPoolInfo pi{};
+      api->Jobs_PoolInfo(&pi); // стартует пул с N
+      CHECK(pi.worker_count == n);
+      constexpr uint32_t kCount = 200000;
+      std::vector<uint64_t> soa(kCount, 0);
+      SoACtx soa_ctx{soa.data()};
+      const uint64_t t0 = GetTickCount64();
+      api->Jobs_ParallelFor(kCount, &SoAWriteThunk, &soa_ctx);
+      const uint64_t dt = GetTickCount64() - t0;
+      uint64_t sum = 0;
+      for (uint32_t i = 0; i < kCount; ++i)
+        sum += soa[i];
+      CHECK(sum == 19999900000ULL);
+      curve_ms[pi_n] = dt;
+      std::printf("[Suite 57] bench: workers=%u parallel_for_200k=%llums\n",
+                  n, static_cast<unsigned long long>(dt));
+    }
+    std::printf("[Suite 57] curve workers=1,4,6,10 ms=%llu,%llu,%llu,%llu\n",
+                static_cast<unsigned long long>(curve_ms[0]),
+                static_cast<unsigned long long>(curve_ms[1]),
+                static_cast<unsigned long long>(curve_ms[2]),
+                static_cast<unsigned long long>(curve_ms[3]));
+
+    std::atomic<int> done{0};
+    CountCtx cctx{&done};
+    dota::JobsTaskDesc d{};
+    d.fn = &CountThunk;
+    d.ctx = &cctx;
+    d.owner_token = 0x5712ULL;
+    const int kRounds = 1000;
+    const uint64_t s0 = GetTickCount64();
+    for (int i = 0; i < kRounds; ++i)
+      api->Jobs_Join2(api->Jobs_Spawn(&d), 0);
+    const uint64_t sdt = GetTickCount64() - s0;
+    CHECK(done.load(std::memory_order_acquire) == kRounds);
+    std::printf("[Suite 57] bench: %d x spawn+join2 = %llums (%.1fus/op)\n",
+                kRounds, static_cast<unsigned long long>(sdt),
+                static_cast<double>(sdt) * 1000.0 / kRounds);
+    // Санитарный порог, а не замер: ловит патологию (>10мс/оп), но не флакует
+    // на загруженной CI-машине, где 1мс/оп не гарантирована стендом.
+    CHECK(sdt < 10 * static_cast<uint64_t>(kRounds));
+  }
+
+  // 13. Capability-фильтр: без kCapJobs все Jobs-указатели занулены.
+  {
+    host.UnloadAll();
+    const uint64_t kNoJobs = dota::coff::kCapAll & ~dota::coff::kCapJobs;
+    CHECK(host.LoadPluginEx(test_obj.c_str(), kNoJobs, 0));
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_ParallelFor") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_ParallelForEx") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_EnqueueAsync") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_CancelByOwner") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_PoolInfo") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_Spawn") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_Join2") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_ScopeEnter") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_ScopeExit") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_YieldNow") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_NowNs") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_TickRemainingNs") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_SnapshotAcquire") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_SnapshotRelease") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_LaneSubmit") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_IsMainThread") == nullptr);
+    host.UnloadAll();
+  }
+
+  host.MockReset();
+  std::printf("[Suite 57] PASSED\n");
+  return true;
+}
+
 } // namespace
 } // namespace
 
@@ -12181,6 +13440,9 @@ int main(int argc, char **argv) {
                                         "Suite 4b / COFF OBJ SafeAutoFarmer");
   ok = ok && RunSuite5(host, api);
   ok = ok && RunSuite6(host, api);
+  ok = ok && RunSuite6b(host, api);
+  ok = ok && RunSuite6c(host, api);
+  ok = ok && RunSuite6d(host, api);
   ok = ok && RunSuite7(host, api, paths.test_obj);
   ok = ok && RunSuite8(host, api);
   ok = ok && RunSuite9(host, api);
@@ -12217,6 +13479,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite40Sam62(host, api);
   ok = ok && RunSuite40(host, api);
   ok = ok && RunSuite42(host, api);
+  ok = ok && RunSuite57_JobsV2(host, api, paths.test_obj);
 
   host.ShutdownHost();
   FreeLibrary(host.module);
