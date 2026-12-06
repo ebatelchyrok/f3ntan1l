@@ -612,3 +612,17 @@ concommands-check:
 # committed-compare gate covers them until the emission moves to codegen-rs.
 # The Rust emitters stay available; per-gate live verification is suspended
 # (the Python oracles are gone with the Python layer).
+
+# SAM-66 reference-practice bans (light contour). No cue/cargo needed:
+# stdlib-only python over the hand-written surface + negative fixtures that
+# must FAIL their gate. SAM-70 plugs this recipe into the heavy contour.
+# just refgate-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+refgate-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/refgate/refgate.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/refgate/refgate.py --negatives
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host "ok refgate-check (gates green, negatives red)" -ForegroundColor Green
+    exit 0
