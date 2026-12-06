@@ -419,7 +419,7 @@ class SafeAutoFarmer {
             if (nuke.raw_damage_override < FarmTuning::kMinNukeHpThreshold && !nuke.ability.IsReady()) {
                 continue;
             }
-            float raw_r = nuke.ability.GetCastRange();
+            float raw_r = nuke.ability.CastRange().units;
             Distance cast_r{raw_r > 0.0f ? raw_r : FarmTuning::kDefaultNukeRange.units};
             CNPC nuke_targets[64]{};
             auto sol = Spatial::BestCircleAoEInto(me.Pos(), cast_r, FarmTuning::kDefaultNukeAoERadius, creeps,

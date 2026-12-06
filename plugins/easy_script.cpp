@@ -64,7 +64,7 @@ public:
     if (!config_.enabled_.Get()) return;
     CHero me = dx::MyHero();
     if (!dx::Ready(me)) return;
-    Render::Circle3D(me.GetAbsOrigin(), Distance{config_.radius_.Get()},
+    Render::Circle3D(me.Pos(), Distance{config_.radius_.Get()},
                      Color{80, 180, 255, 160});
   }
 };

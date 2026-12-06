@@ -63,7 +63,7 @@ inline bool TryDeny(const CNPC &me, float radius_units = 700.0f,
   auto creeps = World::Creeps();
   creeps.AlliesOf(me).Alive().NotDormant().DenyableBy(me);
   if (me)
-    creeps.InRadius(me.GetAbsOrigin(), radius_units);
+    creeps.InRadius(me.Pos(), radius_units);
   for (const CNPC &c : creeps) {
     if (!c)
       continue;

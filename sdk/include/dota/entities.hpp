@@ -1090,11 +1090,11 @@ public:
   DamagePacket DealtTo(const CNPC &caster, const CNPC &target) const noexcept;
   bool WillKill(const CNPC &caster, const CNPC &target) const noexcept;
   // ---- Human-friendly thin aliases over the above (no new ABI) ----
-  Mana Cost() const noexcept { return Mana{GetManaCost()}; }
+  Mana Cost() const noexcept { return Mana{ManaCost()}; }
   Duration CooldownRemaining() const noexcept {
-    return Duration{GetCooldown()};
+    return Duration{Cooldown()};
   }
-  Distance Range() const noexcept { return Distance{GetCastRange()}; }
+  Distance Range() const noexcept { return Distance{CastRange().units}; }
   // Typed readiness verdict over Judge/JudgeOn (owner = caster overloads).
   // Defined out-of-line below (needs complete CNPC).
   CastError CheckCast(const CNPC &caster, const CNPC &target) const noexcept;
@@ -1697,7 +1697,7 @@ public:
 
   Vector BonePos(std::string_view bone_or_attachment) const noexcept {
     return detail::g_Api ? detail::g_Api->NPC_GetBonePos(h_, bone_or_attachment)
-                         : GetAbsOrigin();
+                         : Pos();
   }
 
   [[deprecated("Use typed ItemId/AbilityId/BuffId/SpecialKey or generated "
@@ -1920,7 +1920,7 @@ public:
   Vec3 PredictPos(float time_ahead, bool clamp_path = false) const noexcept {
     return (detail::g_Api && detail::g_Api->NPC_PredictPos)
                ? detail::g_Api->NPC_PredictPos(h_, time_ahead, clamp_path)
-               : GetAbsOrigin();
+               : Pos();
   }
   std::span<const ActionInfo> AllActions() const noexcept {
     return (detail::g_Api && detail::g_Api->NPC_GetAllActions)
@@ -2043,7 +2043,7 @@ public:
   }
 
   int32_t GetOpposingTeamNumber() const noexcept {
-    const Enum::TeamNum team = GetTeamNum();
+    const Enum::TeamNum team = Team();
     if (team == Enum::TeamNum::Radiant)
       return static_cast<int32_t>(Enum::TeamNum::Dire);
     if (team == Enum::TeamNum::Dire)
@@ -2054,8 +2054,8 @@ public:
     return IsOpposingTeam(static_cast<Enum::TeamNum>(team_number));
   }
   bool IsOpposingTeam(Enum::TeamNum team) const noexcept {
-    return team != Enum::TeamNum::None && GetTeamNum() != team &&
-           GetTeamNum() != Enum::TeamNum::None;
+    return team != Enum::TeamNum::None && Team() != team &&
+           Team() != Enum::TeamNum::None;
   }
 
   Handle GetInitialGoalEntity() const noexcept {
@@ -2399,7 +2399,7 @@ public:
   }
   bool IsRanged() const noexcept {
     return AttackCapability() == Enum::AttackCapability::Ranged ||
-           GetAttackRange() > 200;
+           AttackRange() > Distance{200.0f};
   }
   bool IsMelee() const noexcept { return !IsRanged(); }
   bool IsAncient() const noexcept {
@@ -2407,7 +2407,7 @@ public:
                             false);
   }
   bool IsNeutralCreep() const noexcept {
-    if (GetTeamNum() == Enum::TeamNum::Neutral)
+    if (Team() == Enum::TeamNum::Neutral)
       return true;
     DOTA_NPC_SCHEMA_READ_ID(bool, m_bIsNeutralUnitType(),
                             schema::FieldId::m_bIsNeutralUnitType, false);
@@ -2522,7 +2522,7 @@ public:
   Duration TurnTime(WorldPos target) const noexcept {
     if (!h_.IsValid())
       return Duration{0.0f};
-    Vector my_pos = GetAbsOrigin();
+    Vector my_pos = Pos();
     Vector tgt_pos{target.x, target.y, target.z};
     if (my_pos.DistanceSqr2D(tgt_pos) <= 1e-6f)
       return Duration{0.0f};
@@ -2738,7 +2738,7 @@ public:
             detail::g_Api->NPC_GetAttachmentPosById)
                ? detail::g_Api->NPC_GetAttachmentPosById(
                      h_, static_cast<Hash32>(attach))
-               : GetAbsOrigin();
+               : Pos();
   }
   bool HasScepter() const noexcept {
     return (h_.IsValid() && detail::g_Api && detail::g_Api->NPC_HasScepter)
@@ -2823,7 +2823,7 @@ public:
   // ("npc_dota_hero_<name>:n"), falling back to Localizer_FindNpcName and
   // finally the internal unit name (e.g. "npc_dota_hero_lina"). Hides
   // CEntity::Name (which returns the internal string_view); use
-  // GetUnitName() for the internal name.
+  // CEntity::Name() for the internal name.
   fn::Option<std::string_view> Name() const noexcept {
     if (!Id().IsValid())
       return {};
@@ -2836,7 +2836,7 @@ public:
       if (!s.empty())
         return s;
     }
-    std::string_view internal = GetUnitName();
+    std::string_view internal = CEntity::Name();
     if (!internal.empty())
       return internal;
     return {};
@@ -3088,7 +3088,7 @@ inline size_t CEntity::GetHeroesInRadiusInto(std::span<CHero> out, float radius,
     return 0;
   Handle raw_buf[64]{};
   size_t n =
-      detail::g_Api->Heroes_InRadius(GetAbsOrigin(), radius, GetTeamNum(), type,
+      detail::g_Api->Heroes_InRadius(Pos(), radius, Team(), type,
                                      omit_illusions, omit_dormant, raw_buf, 64);
   if (n > 64)
     n = 64;

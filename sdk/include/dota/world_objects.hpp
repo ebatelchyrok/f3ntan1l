@@ -370,7 +370,7 @@ public:
     if (t == static_cast<int32_t>(Enum::TeamNum::Radiant) ||
         t == static_cast<int32_t>(Enum::TeamNum::Dire))
       return static_cast<Enum::TeamNum>(t);
-    return GetTeamNum();
+    return Team();
   }
   bool HasShield() const noexcept {
     return HasModifierById(
@@ -413,7 +413,7 @@ public:
       if (mt >= 0)
         return static_cast<Enum::TeamNum>(mt);
     }
-    return GetTeamNum();
+    return Team();
   }
 
   bool IsCaptured() const noexcept {

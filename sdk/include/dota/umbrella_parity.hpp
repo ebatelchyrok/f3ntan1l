@@ -318,7 +318,7 @@ public:
 
   float DistTo(Vector pos) const noexcept { return data_.center.Dist2D(pos); }
   float DistTo(CEntity ent) const noexcept {
-    return ent.IsValid() ? data_.center.Dist2D(ent.GetAbsOrigin()) : 1e9f;
+    return ent.IsValid() ? data_.center.Dist2D(ent.Pos()) : 1e9f;
   }
 };
 
@@ -793,14 +793,6 @@ inline bool IsInRangeOfShop(const CNPC &npc,
 inline bool HasState(const CNPC &npc, Enum::ModifierState st) noexcept {
   return npc.HasState(st);
 }
-inline float GetMana(const CNPC &npc) noexcept { return npc.GetMana(); }
-inline float GetMaxMana(const CNPC &npc) noexcept { return npc.GetMaxMana(); }
-inline float GetMoveSpeed(const CNPC &npc) noexcept {
-  return npc.GetMoveSpeed();
-}
-inline int32_t GetAttackRange(const CNPC &npc) noexcept {
-  return npc.GetAttackRange();
-}
 inline float GetPhysicalArmor(const CNPC &npc) noexcept {
   return npc.GetPhysicalArmor();
 }
@@ -832,22 +824,9 @@ inline int32_t GetCurrentLevel(const CHero &hero) noexcept {
 } // namespace Hero
 
 namespace Ability {
-inline int32_t GetLevel(const CAbility &ab) noexcept { return ab.GetLevel(); }
 inline bool IsReady(const CAbility &ab) noexcept { return ab.IsReady(); }
 inline bool IsCastable(const CAbility &ab, float mana) noexcept {
   return ab.IsCastable(mana);
-}
-inline float GetCooldown(const CAbility &ab) noexcept {
-  return ab.GetCooldown();
-}
-inline float GetManaCost(const CAbility &ab) noexcept {
-  return ab.GetManaCost();
-}
-inline float GetCastRange(const CAbility &ab) noexcept {
-  return ab.GetCastRange();
-}
-inline float GetCastPoint(const CAbility &ab) noexcept {
-  return ab.GetCastPoint();
 }
 inline CNPC GetOwnerNPC(const CAbility &ab) noexcept {
   return ab.GetOwnerNPC();
@@ -855,9 +834,6 @@ inline CNPC GetOwnerNPC(const CAbility &ab) noexcept {
 } // namespace Ability
 
 namespace Item {
-inline int32_t GetCurrentCharges(const CItem &it) noexcept {
-  return it.GetCurrentCharges();
-}
 inline int32_t GetCost(const CItem &it) noexcept { return it.GetCost(); }
 inline int32_t Slot(const CItem &it) noexcept { return it.Slot(); }
 inline bool IsCombineLocked(const CItem &it) noexcept {

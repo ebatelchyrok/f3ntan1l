@@ -56,7 +56,7 @@ public:
 
   // Bind an explicit C_DOTATeam entity for exact scoreboard reads.
   static Team FromHandle(dota::Handle team_entity) noexcept {
-    const Enum::TeamNum t = dota::CEntity(team_entity).GetTeamNum();
+    const Enum::TeamNum t = dota::CEntity(team_entity).Team();
     return Team(t, team_entity);
   }
 

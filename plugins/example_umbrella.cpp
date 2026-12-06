@@ -84,7 +84,7 @@ public:
         if (!global_switch_ || !my_hero_ || !vbe_render_) return;
         if (!my_hero_.IsVisibleToEnemies()) return;
 
-        Vector origin = my_hero_.GetAbsOrigin();
+        Vector origin = my_hero_.Pos();
         Vector pos = origin.WithZ(origin.z + static_cast<float>(my_hero_.GetHealthBarOffset()));
         if (auto render_pos = Draw::WorldToScreen(pos)) {
             Vec2 text_size = Render::TextSize(font_, VbeLabelStyle::kFontSize, VbeLabelStyle::kLabel);

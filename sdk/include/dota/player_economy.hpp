@@ -17,7 +17,7 @@ inline Enum::TeamNum ResolveTeam(Enum::TeamNum team) noexcept {
   if (team != Enum::TeamNum::None)
     return team;
   if (Handle lh = ResolveLocalHeroHandle(); lh.IsValid()) {
-    Enum::TeamNum t = CEntity(lh).GetTeamNum();
+    Enum::TeamNum t = CEntity(lh).Team();
     if (t != Enum::TeamNum::None)
       return t;
   }
@@ -325,7 +325,7 @@ public:
         return buf[i];
       }
       if (!team_fallback.IsValid() && !owner_h.IsValid() && sole_ctrl < 0 &&
-          econ_.team != Enum::TeamNum::None && c.GetTeamNum() == econ_.team) {
+          econ_.team != Enum::TeamNum::None && c.Team() == econ_.team) {
         team_fallback = buf[i];
       }
     }
@@ -677,7 +677,7 @@ inline CPlayer Local() noexcept {
   fallback.player_id = id;
   fallback.hero = lh;
   if (lh.IsValid())
-    fallback.team = CEntity(lh).GetTeamNum();
+    fallback.team = CEntity(lh).Team();
   return CPlayer(fallback);
 }
 
@@ -970,7 +970,7 @@ inline size_t AlliedInto(std::span<CCourier> out) noexcept {
   const size_t n = AllInto(std::span<CCourier>(buf, 32));
   size_t out_n = 0;
   for (size_t i = 0; i < n && out_n < out.size(); ++i) {
-    if (buf[i] && buf[i].GetTeamNum() == my_team) {
+    if (buf[i] && buf[i].Team() == my_team) {
       out[out_n++] = buf[i];
     }
   }
@@ -1020,10 +1020,10 @@ inline CCourier Local() noexcept {
       if (buf[i] && buf[i].GetOwner().Id() == lh)
         return buf[i];
     }
-    Enum::TeamNum my_team = CEntity(lh).GetTeamNum();
+    Enum::TeamNum my_team = CEntity(lh).Team();
     if (my_team != Enum::TeamNum::None) {
       for (size_t i = 0; i < n; ++i) {
-        if (buf[i] && buf[i].GetTeamNum() == my_team)
+        if (buf[i] && buf[i].Team() == my_team)
           return buf[i];
       }
     }
