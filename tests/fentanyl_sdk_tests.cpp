@@ -3184,30 +3184,52 @@ bool RunSuite6(const HostBindings &host,
 // ==================== SUITE 7: Async Coroutines, Combat, Menu/Config, Render,
 // Awareness & HotState ====================
 
-dota::async::Task<void> WaitThreeTicksTask(bool *out_done) noexcept {
-  co_await dota::async::WaitTicks{3};
-  if (out_done)
+dota::Task<void> WaitThreeTicksTask(bool *out_done) noexcept {
+  auto r = co_await dota::WaitTicks{3};
+  if (r.IsOk() && out_done)
     *out_done = true;
 }
 
-dota::async::Task<void> WaitDurationTask(bool *out_step1,
-                                         bool *out_step2) noexcept {
-  co_await dota::async::WaitSeconds{1.0f};
-  if (out_step1)
+dota::Task<void> WaitDurationTask(bool *out_step1,
+                                  bool *out_step2) noexcept {
+  auto r1 = co_await dota::WaitSeconds{1.0f};
+  if (r1.IsOk() && out_step1)
     *out_step1 = true;
-  co_await dota::async::WaitDuration{0.5_s};
-  if (out_step2)
+  auto r2 = co_await dota::WaitDuration{0.5_s};
+  if (r2.IsOk() && out_step2)
     *out_step2 = true;
 }
 
-dota::async::Task<void> WaitUntilTask(const bool *flag_ptr, Duration timeout,
-                                      bool *out_res, bool *out_done) noexcept {
-  const bool ok = co_await dota::async::WaitUntil(
-      [flag_ptr]() noexcept { return *flag_ptr; }, timeout);
+dota::Task<void> WaitUntilTask(const bool *flag_ptr, Duration timeout,
+                               bool *out_res, bool *out_done) noexcept {
+  auto r = co_await dota::WaitUntil([flag_ptr]() noexcept { return *flag_ptr; },
+                                    timeout);
   if (out_res)
-    *out_res = ok;
+    *out_res = r.IsOk() && r.Value();
   if (out_done)
     *out_done = true;
+}
+
+// SAM-59 acceptance: linear combo over senders (cast -> await -> cast), no
+// callback pyramids. Returns false on the first CastError.
+dota::Task<bool> ComboCastTask(CAbility abil, Vector pos, CAbility finisher,
+                              Vector fpos, bool *saw_second) noexcept {
+  auto r1 = co_await abil.CastVerified(pos);
+  if (r1.IsErr())
+    co_return false;
+  auto w = co_await dota::WaitTicks{1};
+  if (w.IsErr())
+    co_return false;
+  auto r2 = co_await finisher.CastVerified(fpos);
+  if (saw_second)
+    *saw_second = r2.IsOk();
+  co_return r2.IsOk();
+}
+
+dota::Task<void> StoppableWaitTask(bool *post_await_ran) noexcept {
+  auto r = co_await dota::WaitTicks{5};
+  if (r.IsOk() && post_await_ran)
+    *post_await_ran = true;
 }
 
 bool RunSuite7(const HostBindings &host, const dota::detail::CoreApiTable *api,
@@ -3216,8 +3238,8 @@ bool RunSuite7(const HostBindings &host, const dota::detail::CoreApiTable *api,
               "Awareness & HotState...\n");
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
 
-  // 1. dota::async: TaskScope, WaitTicks, WaitSeconds/WaitDuration, WaitUntil,
-  // CastNoBackswing
+  // 1. dota::async over senders: Task co_await on WaitTicks/WaitSeconds/
+  // WaitDuration/WaitUntil, combo cast sender, CastNoBackswing
   {
     host.MockReset();
     float t = 500.0f;
@@ -3255,102 +3277,194 @@ bool RunSuite7(const HostBindings &host, const dota::detail::CoreApiTable *api,
     (void)PopAllOrders(host);
 
     {
-      dota::async::TaskScope scope;
+      // SAM-59: coroutines are syntax over senders now — one model. Each
+      // Step enqueues on GameTickScheduler, host.Tick drains one dispatch.
+      uint32_t tick_no = 1;
+      auto pump = [&](auto &task, int n) {
+        for (int i = 0; i < n && task.IsRunning(); ++i) {
+          task.Step();
+          host.Tick(++tick_no, 0.033f);
+        }
+      };
+      auto set_time = [&](float nt) {
+        t = nt;
+        host.MockSetTime(t, t - 30.0f,
+                         static_cast<int32_t>(Enum::GameState::GameInProgress),
+                         true);
+      };
+
       bool tick3_done = false;
-      scope.Spawn("wait_3_ticks", WaitThreeTicksTask(&tick3_done),
-                  Enum::OrderPriority::ComboCast);
-      CHECK(!tick3_done && scope.ActiveCount() == 1u);
-      scope.Tick();
-      CHECK(!tick3_done && scope.ActiveCount() == 1u);
-      scope.Tick();
-      CHECK(!tick3_done && scope.ActiveCount() == 1u);
-      scope.Tick();
-      CHECK(tick3_done && scope.ActiveCount() == 0u);
+      auto wait3 = WaitThreeTicksTask(&tick3_done);
+      wait3.Step();
+      CHECK(!tick3_done && wait3.IsRunning());
+      pump(wait3, 2);
+      CHECK(!tick3_done && wait3.IsRunning());
+      pump(wait3, 1);
+      CHECK(tick3_done && wait3.IsDone());
 
       bool step1 = false;
       bool step2 = false;
-      scope.Spawn("wait_dur", WaitDurationTask(&step1, &step2), 100);
-      CHECK(!step1 && !step2 && scope.ActiveCount() == 1u);
-      t += 0.5f;
-      host.MockSetTime(t, t - 30.0f,
-                       static_cast<int32_t>(Enum::GameState::GameInProgress),
-                       true);
-      scope.Tick();
+      auto wdur = WaitDurationTask(&step1, &step2);
+      wdur.Step();
+      CHECK(!step1 && !step2 && wdur.IsRunning());
+      set_time(t + 0.5f);
+      pump(wdur, 1);
       CHECK(!step1 && !step2);
-      t += 0.55f;
-      host.MockSetTime(t, t - 30.0f,
-                       static_cast<int32_t>(Enum::GameState::GameInProgress),
-                       true);
-      scope.Tick();
-      CHECK(step1 && !step2 && scope.ActiveCount() == 1u);
-      t += 0.30f;
-      host.MockSetTime(t, t - 30.0f,
-                       static_cast<int32_t>(Enum::GameState::GameInProgress),
-                       true);
-      scope.Tick();
+      set_time(t + 0.55f);
+      pump(wdur, 1);
+      CHECK(step1 && !step2 && wdur.IsRunning());
+      set_time(t + 0.30f);
+      pump(wdur, 1);
       CHECK(!step2);
-      t += 0.25f;
-      host.MockSetTime(t, t - 30.0f,
-                       static_cast<int32_t>(Enum::GameState::GameInProgress),
-                       true);
-      scope.Tick();
-      CHECK(step2 && scope.ActiveCount() == 0u);
+      set_time(t + 0.25f);
+      pump(wdur, 1);
+      CHECK(step2 && wdur.IsDone());
 
       bool flag_ok = false;
       bool wu_ok_res = false;
       bool wu_ok_done = false;
-      scope.Spawn("wu_ok",
-                  WaitUntilTask(&flag_ok, 2.0_s, &wu_ok_res, &wu_ok_done));
-      t += 0.10f;
-      host.MockSetTime(t, t - 30.0f,
-                       static_cast<int32_t>(Enum::GameState::GameInProgress),
-                       true);
-      scope.Tick();
+      auto wuok = WaitUntilTask(&flag_ok, 2.0_s, &wu_ok_res, &wu_ok_done);
+      wuok.Step();
+      set_time(t + 0.10f);
+      pump(wuok, 1);
       CHECK(!wu_ok_done);
       flag_ok = true;
-      t += 0.10f;
-      host.MockSetTime(t, t - 30.0f,
-                       static_cast<int32_t>(Enum::GameState::GameInProgress),
-                       true);
-      scope.Tick();
-      CHECK(wu_ok_done && wu_ok_res && scope.ActiveCount() == 0u);
+      set_time(t + 0.10f);
+      pump(wuok, 1);
+      CHECK(wu_ok_done && wu_ok_res && wuok.IsDone());
 
       const bool flag_never = false;
       bool wu_to_res = true;
       bool wu_to_done = false;
-      scope.Spawn("wu_timeout",
-                  WaitUntilTask(&flag_never, 1.0_s, &wu_to_res, &wu_to_done));
-      t += 0.50f;
-      host.MockSetTime(t, t - 30.0f,
-                       static_cast<int32_t>(Enum::GameState::GameInProgress),
-                       true);
-      scope.Tick();
+      auto wuto = WaitUntilTask(&flag_never, 1.0_s, &wu_to_res, &wu_to_done);
+      wuto.Step();
+      set_time(t + 0.50f);
+      pump(wuto, 1);
       CHECK(!wu_to_done);
-      t += 0.60f;
-      host.MockSetTime(t, t - 30.0f,
-                       static_cast<int32_t>(Enum::GameState::GameInProgress),
-                       true);
-      scope.Tick();
-      CHECK(wu_to_done && !wu_to_res && scope.ActiveCount() == 0u);
+      set_time(t + 0.60f);
+      pump(wuto, 1);
+      CHECK(wu_to_done && !wu_to_res && wuto.IsDone());
 
       auto cast_task = dota::async::CastNoBackswing(CHero(Handle{hero_raw}),
                                                     CAbility(Handle{lsa_raw}),
                                                     Vec3{300.0f, 0.0f, 128.0f});
-      CHECK(cast_task.Step());
+      cast_task.Step();
+      host.Tick(++tick_no, 0.033f);
+      CHECK(cast_task.IsRunning());
       CHECK(HasOrder(PopAllOrders(host), Enum::UnitOrder::CastPosition));
-      t += 0.20f;
-      host.MockSetTime(t, t - 30.0f,
-                       static_cast<int32_t>(Enum::GameState::GameInProgress),
-                       true);
-      CHECK(cast_task.Step());
+      set_time(t + 0.20f);
+      cast_task.Step();
+      host.Tick(++tick_no, 0.033f);
+      CHECK(cast_task.IsRunning());
       CHECK(!HasOrder(PopAllOrders(host), Enum::UnitOrder::HoldPosition));
-      t += 0.30f;
-      host.MockSetTime(t, t - 30.0f,
-                       static_cast<int32_t>(Enum::GameState::GameInProgress),
-                       true);
-      CHECK(!cast_task.Step());
+      set_time(t + 0.30f);
+      cast_task.Step();
+      host.Tick(++tick_no, 0.033f);
       CHECK(cast_task.IsDone() && cast_task.Result() == true);
       CHECK(HasOrder(PopAllOrders(host), Enum::UnitOrder::HoldPosition));
+
+      // Combo over senders: cast -> await -> cast, CastError branch, stop.
+      (void)PopAllOrders(host);
+      bool saw_second = false;
+      auto combo = ComboCastTask(CAbility(Handle{lsa_raw}), Vec3{300.0f, 0.0f, 128.0f},
+                                CAbility(Handle{lsa_raw}), Vec3{350.0f, 0.0f, 128.0f},
+                                &saw_second);
+      for (int i = 0; i < 12 && combo.IsRunning(); ++i) {
+        combo.Step();
+        host.Tick(++tick_no, 0.033f);
+      }
+      CHECK(combo.IsDone() && combo.Result() == true && saw_second);
+      {
+        int casts = 0;
+        for (const auto &o : PopAllOrders(host)) {
+          if (o.order == Enum::UnitOrder::CastPosition)
+            ++casts;
+        }
+        CHECK(casts == 2);
+      }
+
+      // CastError branch inside the linear combo: unleveled finisher emits
+      // nothing and the coroutine returns false instead of nesting callbacks.
+      ActionInfo dead_info{};
+      dead_info.slot = 2;
+      dead_info.level = 0;
+      dead_info.is_learned = false;
+      dead_info.is_ready = true;
+      dead_info.mana_cost = 100.0f;
+      dead_info.cast_range = 625.0f;
+      dead_info.cast_point = 0.45f;
+      dead_info.behavior =
+          Enum::AbilityBehavior::Point | Enum::AbilityBehavior::AoE;
+      const uint64_t bad_raw = host.MockAddAction(
+          hero_raw, &dead_info, "lina_dragon_slave", 0, 0);
+      (void)PopAllOrders(host);
+      bool saw_err_second = true;
+      auto combo_err =
+          ComboCastTask(CAbility(Handle{lsa_raw}), Vec3{300.0f, 0.0f, 128.0f},
+                        CAbility(Handle{bad_raw}), Vec3{350.0f, 0.0f, 128.0f},
+                        &saw_err_second);
+      for (int i = 0; i < 12 && combo_err.IsRunning(); ++i) {
+        combo_err.Step();
+        host.Tick(++tick_no, 0.033f);
+      }
+      CHECK(combo_err.IsDone() && combo_err.Result() == false && !saw_err_second);
+      {
+        int casts = 0;
+        for (const auto &o : PopAllOrders(host)) {
+          if (o.order == Enum::UnitOrder::CastPosition)
+            ++casts;
+        }
+        CHECK(casts == 1);
+      }
+
+      // Domain sender standalone: invalid target never emits, error travels
+      // the value channel (no transport SetError).
+      auto bad = CAbility(Handle{lsa_raw}).CastVerified(CNPC{});
+      fn::exec::AsyncSlot<fn::Result<bool, CastError>> bad_slot;
+      CHECK(bad_slot.Start(std::move(bad)));
+      host.Tick(++tick_no, 0.033f);
+      auto bad_res = bad_slot.TakeResult();
+      CHECK(bad_res.HasValue() && bad_res->IsOk() && bad_res->Value().IsErr() &&
+            bad_res->Value().Error() == CastError::InvalidTarget);
+
+      // StopToken cancel: parked mid-await, never resumed, quota balanced.
+      fn::StopSource stop;
+      bool post_ran = false;
+      auto stoppable = StoppableWaitTask(&post_ran);
+      stoppable.SetStopToken(stop.token());
+      stoppable.Step();
+      CHECK(stoppable.IsRunning() && !post_ran);
+      stop.request_stop();
+      for (int i = 0; i < 7; ++i) {
+        host.Tick(++tick_no, 0.033f);
+      }
+      CHECK(stoppable.IsRunning() && !post_ran);
+      stoppable.Cancel();
+      host.Tick(++tick_no, 0.033f);
+
+      // orders::SubmitAsync: receipt on the next tick, validation as value.
+      {
+        orders::OrderBuilder b{};
+        b.order = Enum::UnitOrder::MoveToPosition;
+        b.issuer = CEntity(Handle{hero_raw});
+        fn::exec::AsyncSlot<fn::Result<orders::OrderReceipt, orders::OrderError>> slot;
+        CHECK(slot.Start(orders::SubmitAsync(b)));
+        CHECK(slot.IsPending());
+        host.Tick(++tick_no, 0.033f);
+        auto r = slot.TakeResult();
+        CHECK(r.HasValue() && r->IsOk() && r->Value().IsOk() &&
+              r->Value().Value().tag.IsValid());
+      }
+      {
+        orders::OrderBuilder bad_b{};
+        bad_b.order = Enum::UnitOrder::None;
+        bad_b.issuer = CEntity(Handle{hero_raw});
+        fn::exec::AsyncSlot<fn::Result<orders::OrderReceipt, orders::OrderError>> slot;
+        CHECK(slot.Start(orders::SubmitAsync(bad_b)));
+        host.Tick(++tick_no, 0.033f);
+        auto r = slot.TakeResult();
+        CHECK(r.HasValue() && r->IsOk() && r->Value().IsErr());
+      }
     }
     CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   }

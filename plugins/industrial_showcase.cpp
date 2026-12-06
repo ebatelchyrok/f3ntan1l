@@ -48,25 +48,45 @@ class IndustrialShowcase {
     }};
     rx::BakedCanvas canvas_{rx::BakedCanvas::Create("industrial_hud_badge", ShowcaseConfig::kCanvasSize)};
 
-    async::TaskScope      scope_{};
+    fn::StopSource      stop_{};
+    Task<void>          orbwalk_{};
     GuardTelemetryService telemetry_{};
     GameTime              last_decision_gt_{0.0f};
     EngineTime            last_heartbeat_et_{0.0f};
     Render::FontHandle    font_ = Render::LoadSystemFont(
         Enum::FontFamily::MuseoSansEx, Enum::FontCreate::AntiAlias, Enum::FontWeight::Medium);
 
-    async::CancelToken token_ = scope_.Token();
+    // SAM-59: host Planner intent verbs have no SDK wrapper anymore — the L0
+    // verb is called directly (same transport, same arbitration). Channel bits
+    // mirror the verb's mask: Movement=1, Rotation=2, CastAnimation=4,
+    // InstantAction=8. Scope id 0: no planner scope; reload cancels via
+    // stop_ + orbwalk_ destruction instead of scope preemption.
+    static void SubmitIntentL0(const CNPC& unit, uint8_t channels, int32_t priority,
+                               const OrderEvent& order) noexcept {
+        if (detail::g_Api && detail::g_Api->Planner_SubmitIntent) {
+            detail::g_Api->Planner_SubmitIntent(unit.Id(), channels, priority, 0, order);
+        }
+    }
 
-    Task<void> RunOrbwalkMicro(CHero me, CHero target) {
-        while (token_ && me.IsAlive() && target.IsAlive()) {
+    Task<void> RunOrbwalkMicro(CHero me, CHero target, fn::StopToken stop) {
+        while (!stop.stop_requested() && me.IsAlive() && target.IsAlive()) {
             if (auto phase = me.Item<items::PhaseBoots>(); phase && phase->CanTrigger()) {
-                async::ActionPlanner::CastInstant(me, *phase, Enum::OrderPriority::InstantPhase, scope_);
+                OrderEvent ev{};
+                ev.order = OrderType::CastNoTarget;
+                ev.issuer = me.Id();
+                ev.ability = phase->Id();
+                ev.execute_fast = true;
+                SubmitIntentL0(me, 8, static_cast<int32_t>(Enum::OrderPriority::InstantPhase), ev);
             }
             WorldPos move_goal = target.GetAbsOrigin();
-            async::ActionPlanner::MoveTo(me, move_goal, Enum::OrderPriority::OrbwalkMove, scope_);
+            OrderEvent mv{};
+            mv.order = OrderType::MoveToPosition;
+            mv.issuer = me.Id();
+            mv.target_pos = Vec3{move_goal.x, move_goal.y, move_goal.z};
+            SubmitIntentL0(me, 1 | 2,
+                           static_cast<int32_t>(Enum::OrderPriority::OrbwalkMove), mv);
             FlightRecorder::RecordDecision(
-                "orbwalk_step", me, move_goal,
-                static_cast<uint8_t>(async::ResourceChannel::Movement | async::ResourceChannel::InstantAction),
+                "orbwalk_step", me, move_goal, static_cast<uint8_t>(1 | 8),
                 static_cast<uint16_t>(Enum::OrderPriority::OrbwalkMove));
             co_await WaitTicks{1};
         }
@@ -82,7 +102,7 @@ public:
 
     void OnUpdate() {
         DOTA_ZONE_SCOPED();
-        scope_.Tick();
+        if (orbwalk_.IsRunning()) orbwalk_.Step();
 
         GameTime now_g = Clocks::Game();
         EngineTime now_e = Clocks::Engine();
@@ -92,7 +112,7 @@ public:
 
         CHero me = World::LocalHero();
         if (!me || !me.IsAlive()) {
-            scope_.CancelAll();
+            orbwalk_.Cancel();
             return;
         }
 
@@ -108,11 +128,12 @@ public:
             if (count < scratch.size()) {
                 scratch[count++] = enemy.GetAbsOrigin();
             }
-            if (scope_.ActiveCount() == 0) {
-                scope_.SpawnGuarded(
-                    [me, enemy]() noexcept { return me.IsAlive() && enemy.IsAlive(); },
-                    RunOrbwalkMicro(me, enemy),
-                    Enum::OrderPriority::OrbwalkMove);
+            if (!orbwalk_.IsRunning()) {
+                if (!me.IsAlive() || !enemy.IsAlive()) continue;
+                stop_.reset();
+                orbwalk_ = RunOrbwalkMicro(me, enemy, stop_.token());
+                orbwalk_.SetStopToken(stop_.token());
+                orbwalk_.Step();
             }
         }
 

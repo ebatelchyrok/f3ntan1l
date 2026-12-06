@@ -19,7 +19,7 @@ public:
   }
 
   void OnUnload() {
-    scope_.CancelAll(); // TaskScope RAII + host-sweep подписок
+    combo_.Cancel(); // отмена корутины + host-sweep подписок
   }
 
   void OnUpdate() {
@@ -35,7 +35,8 @@ public:
 
 private:
   CMenuSwitch enabled_{};
-  async::TaskScope scope_{};
+  fn::StopSource stop_{};
+  Task<void> combo_{};
   void Tick(CHero me);
 };
 
@@ -328,14 +329,16 @@ bool OnLoad() {
 
 ```cpp
 class MyPlugin {
-  async::TaskScope scope_{};
+  fn::StopSource stop_{};
+  Task<void> combo_{};
   ScopedHook hurt_watch_{};
 
 public:
   void OnUnload() {
-    scope_.CancelAll(); // + Planner_ReleaseScope внутри
+    stop_.request_stop(); // единственный механизм отмены (см. Task::Step)
+    combo_.Cancel();
     hurt_watch_.Release(); // RAII и так отпишет; явно для порядка
-    // Не трогать UI/orders из фоновых задач после CancelAll.
+    // Не трогать UI/orders из фоновых задач после request_stop.
   }
 };
 ```

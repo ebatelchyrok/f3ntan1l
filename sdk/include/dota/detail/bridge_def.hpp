@@ -353,7 +353,7 @@
   X(bool, DevTools_IsInspectorOpen, ())                                        \
   X(void, DevTools_SetInspectorOpen, (bool open))                              \
                                                                                \
-  /* Industrial C++20/23 Architecture: Clocks, FrameArena, SoA, ActionPlanner, \
+  /* Industrial C++20/23 Architecture: Clocks, FrameArena, SoA, order intents, \
    * SemVer, FlightRecorder */                                                 \
   X(float, Clock_GetEngineTime, ())                                            \
   X(float, Clock_GetRealTime, ())                                              \
