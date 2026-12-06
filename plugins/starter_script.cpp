@@ -110,7 +110,7 @@ public:
     if (!enabled_.Get())
       return;
     // Radius preview so the configured value is visible in game.
-    Render::Circle3D(me.GetAbsOrigin(), Distance{radius_.Get()},
+    Render::Circle3D(me.Pos(), Distance{radius_.Get()},
                      Color{80, 180, 255, 160});
   }
 };

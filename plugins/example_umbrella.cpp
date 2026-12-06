@@ -98,7 +98,7 @@ public:
     void OnParticleCreate(const ParticleCreateEvent& data) {
         if (!global_switch_ || !particle_notif_) return;
         if (data.entityForModifiers) {
-            [[maybe_unused]] auto unit_name = data.entityForModifiers.GetUnitName();
+            [[maybe_unused]] auto unit_name = data.entityForModifiers.Name();
         }
     }
 

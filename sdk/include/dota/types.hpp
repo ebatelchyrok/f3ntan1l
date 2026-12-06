@@ -361,7 +361,7 @@ using Vector = Vec3;
 // Canonical map geometry (single source of truth).
 //
 // Facades (query/prediction/map_aware/services) must not re-declare these
-// values: a live CNPC::GetAttackRange() always wins, and the constants below
+// values: a live CNPC::AttackRange() always wins, and the constants below
 // are the documented fallback for reads that return 0 / are unavailable
 // (headless or mock paths). Changing a number here changes every consumer.
 // ---------------------------------------------------------------------------

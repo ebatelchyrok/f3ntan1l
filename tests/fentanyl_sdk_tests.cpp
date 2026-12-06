@@ -11574,6 +11574,262 @@ bool RunSuite39(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE 40: SAM-63 reference scripts ====================
+// The four sam63_* reference plugins, line-for-line on MockWorld: the exact
+// SDK call chains each etalon runs (query -> typed hero -> pool -> Sequencer,
+// BestLastHit -> AttackTarget, TeleportsInto cursor -> PathDanger ->
+// low::EmitOrder, SnapshotNow -> par_for scoring -> ShouldRetreat).
+bool RunSuite40(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 40] SAM-63 etalons (lion combo / farm / map-aware / "
+              "threat par + low)...\n");
+  (void)api;
+  host.MockReset();
+  host.MockSetTime(300.0f, 270.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo lion_info{};
+  lion_info.kind = EntityKind::Hero;
+  lion_info.team = Team::Radiant;
+  lion_info.is_alive = true;
+  lion_info.is_dormant = false;
+  lion_info.pos = {0.0f, 0.0f, 128.0f};
+  lion_info.hp = 850.0f;
+  lion_info.max_hp = 1000.0f;
+  lion_info.mana = 600.0f;
+  lion_info.max_mana = 700.0f;
+  lion_info.move_speed = 300.0f;
+  lion_info.attack_range = 670;
+  lion_info.level = 6;
+  const uint64_t lion_raw = host.MockSpawnUnit(&lion_info, "npc_dota_hero_lion",
+                                               "C_DOTA_BaseNPC_Hero", true);
+  SetSchema(host, lion_raw, "m_iDamageMin", int32_t{55});
+  SetSchema(host, lion_raw, "m_iDamageMax", int32_t{65});
+  SetSchema(host, lion_raw, "m_iDamageBonus", int32_t{5});
+
+  ActionInfo voodoo_info{};
+  voodoo_info.slot = 0;
+  voodoo_info.level = 1;
+  voodoo_info.is_learned = true;
+  voodoo_info.is_ready = true;
+  voodoo_info.mana_cost = 100.0f;
+  voodoo_info.cast_range = 600.0f;
+  voodoo_info.cast_point = 0.3f;
+  voodoo_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  const uint64_t voodoo_raw =
+      host.MockAddAction(lion_raw, &voodoo_info, "lion_voodoo", 0, 0);
+
+  ActionInfo impale_info{};
+  impale_info.slot = 1;
+  impale_info.level = 1;
+  impale_info.is_learned = true;
+  impale_info.is_ready = true;
+  impale_info.mana_cost = 100.0f;
+  impale_info.cast_range = 600.0f;
+  impale_info.cast_point = 0.3f;
+  impale_info.behavior =
+      Enum::AbilityBehavior::Point | Enum::AbilityBehavior::AoE;
+  const uint64_t impale_raw =
+      host.MockAddAction(lion_raw, &impale_info, "lion_impale", 0, 0);
+
+  ActionInfo finger_info{};
+  finger_info.slot = 3;
+  finger_info.level = 1;
+  finger_info.is_learned = true;
+  finger_info.is_ready = true;
+  finger_info.mana_cost = 200.0f;
+  finger_info.cast_range = 900.0f;
+  finger_info.cast_point = 0.3f;
+  finger_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  const uint64_t finger_raw =
+      host.MockAddAction(lion_raw, &finger_info, "lion_finger_of_death", 0, 0);
+  host.MockSetSpecialValue(finger_raw,
+                           static_cast<uint32_t>(SpecialKey::Damage), 600.0f);
+  host.MockSetActionCooldown(voodoo_raw, 0.0f, 0.0f);
+  host.MockSetActionCooldown(impale_raw, 0.0f, 0.0f);
+  host.MockSetActionCooldown(finger_raw, 0.0f, 0.0f);
+
+  HeroInfo axe_info{};
+  axe_info.kind = EntityKind::Hero;
+  axe_info.team = Team::Dire;
+  axe_info.is_alive = true;
+  axe_info.is_dormant = false;
+  axe_info.pos = {420.0f, 0.0f, 128.0f};
+  axe_info.hp = 700.0f;
+  axe_info.max_hp = 1000.0f;
+  axe_info.mana = 300.0f;
+  axe_info.max_mana = 300.0f;
+  axe_info.move_speed = 310.0f;
+  axe_info.attack_range = 150;
+  axe_info.level = 6;
+  const uint64_t axe_raw = host.MockSpawnUnit(&axe_info, "npc_dota_hero_axe",
+                                              "C_DOTA_BaseNPC_Hero", false);
+
+  HeroInfo creep_info{};
+  creep_info.kind = EntityKind::Creep;
+  creep_info.name_hash = static_cast<Hash32>(UnitClassId::CreepLane);
+  creep_info.team = Team::Dire;
+  creep_info.is_alive = true;
+  creep_info.is_dormant = false;
+  creep_info.pos = {340.0f, 80.0f, 128.0f};
+  creep_info.hp = 40.0f;
+  creep_info.max_hp = 550.0f;
+  creep_info.armor = 0.0f;
+  creep_info.move_speed = 325.0f;
+  creep_info.attack_range = 100;
+  const uint64_t creep_raw =
+      host.MockSpawnUnit(&creep_info, "C_DOTA_BaseNPC_Creep_Lane",
+                         "C_DOTA_BaseNPC_Creep_Lane", false);
+  host.Tick(1, 0.033f);
+
+  // (a) sam63_lion_combo.cpp: LocalHero -> As<Lion> -> enemy chain ->
+  // ClosestTo -> pool -> Sequencer Start/Tick.
+  {
+    CHero me = World::LocalHero();
+    CHECK(static_cast<bool>(me));
+    CHECK(me.Id() == Handle{lion_raw});
+    heroes::Lion typed = me.As<heroes::Lion>().ValueOr(heroes::Lion{});
+    CHECK(static_cast<bool>(typed));
+
+    auto enemies =
+        World::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions();
+    auto target = enemies.ClosestTo(me);
+    CHECK(target.HasValue());
+    CHECK(target->Id() == Handle{axe_raw});
+
+    CAbility pool[3] = {
+        typed.Voodoo().RawAbility(),
+        typed.Impale().RawAbility(),
+        typed.FingerOfDeath().RawAbility(),
+    };
+    combo::Sequencer seq;
+    CHECK(!seq.Active());
+    seq.Start(typed, *target, std::span<const CAbility>(pool, 3));
+    CHECK(seq.Active());
+    CHECK(seq.Tick(typed) == combo::SeqState::Fired);
+    OrderEvent got[4]{};
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].issuer == me.Id());
+    CHECK(seq.Tick(typed) == combo::SeqState::Waiting);
+  }
+
+  // (b) sam63_farm_assist.cpp: BestLastHit -> AttackTarget, one order.
+  {
+    CHero me = World::LocalHero();
+    CHECK(static_cast<bool>(me.CanAttack()));
+    const fn::Option<farm::LastHitPlan> plan = farm::BestLastHit(me);
+    CHECK(plan.HasValue());
+    CHECK(plan->creep.Id() == Handle{creep_raw});
+    me.AttackTarget(plan->creep, Enum::OrderPriority::StandardCast);
+    OrderEvent got[4]{};
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].order == Enum::UnitOrder::AttackTarget);
+    CHECK(got[0].target_unit == Handle{creep_raw});
+  }
+
+  // (c) sam63_map_aware.cpp: TeleportsInto cursor -> PathDanger determinism
+  // -> low::EmitOrder MoveToPosition loopback.
+  {
+    uint64_t cursor = 0;
+    monitors::TeleportInfo tps[16]{};
+    const size_t n = monitors::GetActiveTeleportsInto(
+        std::span<monitors::TeleportInfo>(tps, 16));
+    const size_t from = cursor < n ? static_cast<size_t>(cursor) : n;
+    for (size_t i = from; i < n; ++i) {
+      (void)tps[i];
+    }
+    cursor = n;
+    CHECK(cursor == n);
+
+    const Vector a{0.0f, 0.0f, 128.0f};
+    const Vector b{800.0f, 0.0f, 128.0f};
+    const map_aware::DangerField f1 = map_aware::PathDanger(a, b);
+    const map_aware::DangerField f2 = map_aware::PathDanger(a, b);
+    CHECK(f1 == f2);
+    CHECK(f1.score >= 0.0f);
+
+    CHero me = World::LocalHero();
+    OrderEvent ev{};
+    ev.order = OrderType::MoveToPosition;
+    ev.issuer = me.Id();
+    ev.target_pos = Vec3{f1.safest.x, f1.safest.y, f1.safest.z};
+    ev.queue = false;
+    ev.is_from_script = true;
+    low::EmitOrder(ev, (int32_t)Enum::OrderPriority::EscapeMove, 250);
+    OrderEvent got[4]{};
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].order == Enum::UnitOrder::MoveToPosition);
+    CHECK(got[0].issuer == me.Id());
+  }
+
+  // (d) sam63_threat_par.cpp: SnapshotNow -> par_for scoring (deterministic)
+  // -> wound -> ShouldRetreat -> low::EmitOrder loopback.
+  {
+    CHero me = World::LocalHero();
+    const low::SnapshotTick snap = low::SnapshotNow();
+    CHECK(snap.has_tick);
+    CHECK(snap.cols.count >= 2);
+
+    if (snap.cols.healths && snap.cols.positions) {
+      size_t n = snap.cols.count;
+      if (n > 64)
+        n = 64;
+      const float my_hp = static_cast<float>(me.Health());
+      const Vector here = me.Pos();
+      float s1[64]{};
+      float s2[64]{};
+      auto run = [&](float *out) noexcept {
+        fn::par::par_for(n, [&](size_t i) noexcept {
+          const float hp = snap.cols.healths[i];
+          float s = 0.0f;
+          if (hp > 0) {
+            const Vec3 p = snap.cols.positions[i];
+            const float d = here.Dist2D(Vector{p.x, p.y, p.z});
+            s = (my_hp > 0.0f ? (1.0f - hp / (my_hp + 1.0f)) : 0.0f) *
+                (1.0f / (1.0f + d / 1200.0f));
+          }
+          out[i] = s;
+        });
+      };
+      run(s1);
+      run(s2);
+      size_t alive = 0;
+      for (size_t i = 0; i < n; ++i) {
+        CHECK(s1[i] == s2[i]);
+        CHECK(s1[i] >= 0.0f);
+        if (snap.cols.healths[i] > 0.0f)
+          ++alive;
+      }
+      CHECK(alive >= 2);
+    }
+
+    HeroInfo hurt = lion_info;
+    hurt.hp = 150.0f;
+    host.MockUpdateUnit(lion_raw, &hurt);
+    const threat::RetreatVerdict verdict =
+        threat::ShouldRetreat(CHero(Handle{lion_raw}));
+    CHECK(verdict.retreat);
+
+    OrderEvent ev{};
+    ev.order = OrderType::MoveToPosition;
+    ev.issuer = me.Id();
+    const Vector home = World::AlliedFountainPos(me);
+    ev.target_pos = Vec3{home.x, home.y, home.z};
+    ev.queue = false;
+    ev.is_from_script = true;
+    low::EmitOrder(ev, (int32_t)Enum::OrderPriority::EscapeMove, 250);
+    OrderEvent got[4]{};
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].order == Enum::UnitOrder::MoveToPosition);
+    CHECK(got[0].issuer == me.Id());
+  }
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  host.MockReset();
+  std::printf("[Suite 40] PASSED\n");
+  return true;
+}
+
 } // namespace
 } // namespace
 
@@ -11675,6 +11931,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite37(host, api);
   ok = ok && RunSuite38(host, api);
   ok = ok && RunSuite39(host, api);
+  ok = ok && RunSuite40(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

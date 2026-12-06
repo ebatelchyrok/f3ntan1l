@@ -135,7 +135,7 @@ class Sam68TinkerFarm {
         if (wave.Empty()) return 0.0f;
         const CNPC anchor = *wave.begin();
         SimWorld sim = SimWorld::Capture(anchor, TinkerFarmTuning::kMarchScanRadius.units);
-        const Vector ap = anchor.GetAbsOrigin();
+        const Vector ap = anchor.Pos();
         sim.InjectAction(march.Id(), anchor.Id(), Vec3{ap.x, ap.y, ap.z});
         sim.Step(TinkerFarmTuning::kSimHorizon);
         const EvalMetrics m = sim.Evaluate(anchor);

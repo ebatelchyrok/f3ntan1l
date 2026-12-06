@@ -7,7 +7,7 @@
 // Uses only already-exposed surfaces: World::{LaneCreeps,
 // IsPositionSafeForFarming, EnemyHeroesNearCount,
 // HasIncomingEnemyTeleportNear}, HealthPrediction::{ CanKillWithAttack,
-// OptimalAttackWaitTime, CanLastHitAfterTowerHit }, Tower::GetAttackTarget,
+// OptimalAttackWaitTime, CanLastHitAfterTowerHit }, AsTower().AttackTarget(),
 // CNPC::EstimatedAttackDamageTo. No new ABI.
 
 #include "dota/entities.hpp"

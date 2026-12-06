@@ -171,6 +171,10 @@ void OnKeyEvent(const KeyEventAbi&);
 - `OnUpdate`/`OnDraw`/`OnFrame` — **main/render thread**; здесь можно `Order_Submit`, `Menu_*`, `Ui_*`, `Render_*`.
 - Worker-задачи (`fn::par`, `fn::spawn`) **не должны** трогать orders/UI/menu/render; только собирать данные, commit — на main tick.
 - `OnUnload` обязан быть безопасным: SDK отписывает hooks/menu/net, отменяет jobs по owner-token, но ваши `HotState`-указатели не должны ссылаться на код модуля.
+- Спавн (§4.4): `OnEntityCreate` приходит в фазе Spawning — часть полей ещё
+  пуста, это тип, а не сноска: чтения, способные отсутствовать, возвращают
+  `fn::Option` (`low::GetField`, `TryRead`, `As<T>`). Полный доступ — только
+  с `OnNpcSpawned`; там сущность уже валидна (`if (unit)` достаточно).
 
 ## 4. Запросы к миру
 

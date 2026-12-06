@@ -3,7 +3,7 @@
 // Greedy spell-combo planning over existing ABI data.
 //
 // Uses only already-exposed surfaces: CAbility::{JudgeOn, DealtTo,
-// GetCastPoint, GetCastRange, GetManaCost, IsReady, CastSmart / CastTarget /
+// CastPoint, CastRange, ManaCost, IsReady, CastSmart / CastTarget /
 // CastPosition / CastNoTarget}, CNPC::PredictPos, CHero::BestLinkensPopper. No
 // new ABI. Hard cap of 8 steps, fixed-size stack array, no allocations.
 //
