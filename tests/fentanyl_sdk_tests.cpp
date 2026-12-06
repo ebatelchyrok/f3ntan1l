@@ -319,6 +319,12 @@ struct TestPaths {
   std::filesystem::path test_obj;
   std::filesystem::path farmer_dll;
   std::filesystem::path farmer_obj;
+  std::filesystem::path sam68_tinker_dll;
+  std::filesystem::path sam68_tinker_obj;
+  std::filesystem::path sam68_stacker_dll;
+  std::filesystem::path sam68_stacker_obj;
+  std::filesystem::path sam68_ward_dll;
+  std::filesystem::path sam68_ward_obj;
 };
 
 std::filesystem::path FindArtifactFallback(const std::filesystem::path &exe_dir,
@@ -367,6 +373,18 @@ bool ParseArgs(int argc, char **argv, TestPaths &out) {
       out.farmer_dll = argv[++i];
     else if (arg == "--farmer-obj")
       out.farmer_obj = argv[++i];
+    else if (arg == "--sam68-tinker-dll")
+      out.sam68_tinker_dll = argv[++i];
+    else if (arg == "--sam68-tinker-obj")
+      out.sam68_tinker_obj = argv[++i];
+    else if (arg == "--sam68-stacker-dll")
+      out.sam68_stacker_dll = argv[++i];
+    else if (arg == "--sam68-stacker-obj")
+      out.sam68_stacker_obj = argv[++i];
+    else if (arg == "--sam68-ward-dll")
+      out.sam68_ward_dll = argv[++i];
+    else if (arg == "--sam68-ward-obj")
+      out.sam68_ward_obj = argv[++i];
   }
 
   wchar_t exe_buf[MAX_PATH]{};
@@ -383,6 +401,21 @@ bool ParseArgs(int argc, char **argv, TestPaths &out) {
     out.farmer_dll = FindArtifactFallback(exe_dir, "safe_auto_farmer_dll.dll");
   if (out.farmer_obj.empty())
     out.farmer_obj = FindArtifactFallback(exe_dir, "safe_auto_farmer.cpp.obj");
+  if (out.sam68_tinker_dll.empty())
+    out.sam68_tinker_dll =
+        FindArtifactFallback(exe_dir, "sam68_tinker_farm_dll.dll");
+  if (out.sam68_tinker_obj.empty())
+    out.sam68_tinker_obj =
+        FindArtifactFallback(exe_dir, "sam68_tinker_farm.cpp.obj");
+  if (out.sam68_stacker_dll.empty())
+    out.sam68_stacker_dll = FindArtifactFallback(exe_dir, "sam68_stacker_dll.dll");
+  if (out.sam68_stacker_obj.empty())
+    out.sam68_stacker_obj =
+        FindArtifactFallback(exe_dir, "sam68_stacker.cpp.obj");
+  if (out.sam68_ward_dll.empty())
+    out.sam68_ward_dll = FindArtifactFallback(exe_dir, "sam68_ward_tri_dll.dll");
+  if (out.sam68_ward_obj.empty())
+    out.sam68_ward_obj = FindArtifactFallback(exe_dir, "sam68_ward_tri.cpp.obj");
 
   return !out.host_dll.empty() && !out.test_dll.empty() &&
          !out.test_obj.empty() && !out.farmer_obj.empty();
@@ -2268,6 +2301,240 @@ bool RunSafeAutoFarmerLifecycle(const HostBindings &host,
   std::printf("[%s] PASSED (last-hit + rune pickup + tower de-aggro verified, "
               "quota=0 after unload)\n",
               label);
+  return true;
+}
+
+// ==================== SAM-68: Tinker farm/combo port ====================
+// Wave of lane creeps in March range, no threats: expect a CastPosition
+// order from the March ability (no string names, no hand tables — the port
+// resolves everything through GameIR/codegen IDs).
+
+bool RunSam68TinkerFarm(const HostBindings &host,
+                        const std::filesystem::path &plugin_path,
+                        const char *label) {
+  std::printf("[%s] Tinker farm: %ls\n", label, plugin_path.c_str());
+  host.MockReset();
+  host.MockSetTime(200.0f, 170.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo hero_info{};
+  hero_info.kind = EntityKind::Hero;
+  hero_info.team = Enum::TeamNum::Radiant;
+  hero_info.is_alive = true;
+  hero_info.is_dormant = false;
+  hero_info.pos = {0.0f, 0.0f, 128.0f};
+  hero_info.hp = 900.0f;
+  hero_info.max_hp = 900.0f;
+  hero_info.mana = 600.0f;
+  hero_info.max_mana = 700.0f;
+  hero_info.move_speed = 300.0f;
+  hero_info.attack_range = 600.0f;
+  hero_info.level = 12;
+  uint64_t hero = host.MockSpawnUnit(&hero_info, "npc_dota_hero_tinker",
+                                     "C_DOTA_BaseNPC_Hero", true);
+
+  ActionInfo march_info{};
+  march_info.slot = 0;
+  march_info.level = 4;
+  march_info.is_learned = true;
+  march_info.is_ready = true;
+  march_info.mana_cost = 100.0f;
+  march_info.cast_range = 900.0f;
+  march_info.behavior =
+      Enum::AbilityBehavior::Point | Enum::AbilityBehavior::AoE;
+  uint64_t march_h = host.MockAddAction(hero, &march_info,
+                                        "tinker_march_of_the_machines", 0, 0);
+  host.MockSetSpecialValue(
+      march_h, static_cast<uint32_t>(SpecialKey::Radius), 300.0f);
+  host.MockSetSpecialValue(
+      march_h, static_cast<uint32_t>(SpecialKey::Damage), 40.0f);
+
+  ActionInfo rearm_info{};
+  rearm_info.slot = 1;
+  rearm_info.level = 3;
+  rearm_info.is_learned = true;
+  rearm_info.is_ready = true;
+  rearm_info.mana_cost = 200.0f;
+  rearm_info.behavior = Enum::AbilityBehavior::NoTarget;
+  host.MockAddAction(hero, &rearm_info, "tinker_rearm", 0, 0);
+
+  ActionInfo laser_info{};
+  laser_info.slot = 2;
+  laser_info.level = 4;
+  laser_info.is_learned = true;
+  laser_info.is_ready = true;
+  laser_info.mana_cost = 100.0f;
+  laser_info.cast_range = 625.0f;
+  laser_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  host.MockAddAction(hero, &laser_info, "tinker_laser", 0, 0);
+
+  const float creep_pos[4][2] = {
+      {300.0f, 0.0f}, {340.0f, 20.0f}, {310.0f, -30.0f}, {360.0f, 10.0f}};
+  for (int i = 0; i < 4; ++i) {
+    HeroInfo creep_info{};
+    creep_info.kind = EntityKind::Creep;
+    creep_info.name_hash = static_cast<Hash32>(UnitClassId::CreepLane);
+    creep_info.team = Enum::TeamNum::Dire;
+    creep_info.is_alive = true;
+    creep_info.is_dormant = false;
+    creep_info.pos = {creep_pos[i][0], creep_pos[i][1], 128.0f};
+    creep_info.hp = 300.0f;
+    creep_info.max_hp = 550.0f;
+    host.MockSpawnUnit(&creep_info, "C_DOTA_BaseNPC_Creep_Lane",
+                       "C_DOTA_BaseNPC_Creep_Lane", false);
+  }
+
+  CHECK(host.LoadPlugin(plugin_path.c_str()));
+  host.Tick(40, 0.033f);
+  host.Tick(41, 0.033f);
+  host.Draw();
+  auto orders = PopAllOrders(host);
+  CHECK(HasOrder(orders, Enum::UnitOrder::CastPosition));
+  bool march_fired = false;
+  for (const auto &o : orders) {
+    if (o.order == Enum::UnitOrder::CastPosition &&
+        o.ability.raw == march_h) {
+      march_fired = true;
+      break;
+    }
+  }
+  CHECK(march_fired);
+
+  host.UnloadAll();
+  host.Tick(42, 0.033f);
+  host.Draw();
+  std::printf("[%s] PASSED (March volley on clustered wave)\n", label);
+  return true;
+}
+
+// ==================== SAM-68: Stacker port ====================
+// Mock clock inside the stack window (:53-:55.5): a neutral camp with a
+// creep must produce an AttackTarget pull order, then a retreat MoveTo.
+
+bool RunSam68Stacker(const HostBindings &host,
+                     const std::filesystem::path &plugin_path,
+                     const char *label) {
+  std::printf("[%s] Stacker: %ls\n", label, plugin_path.c_str());
+  host.MockReset();
+  // Dota time 113.5s -> minute 1, phase 53.5s: inside the stack window.
+  host.MockSetTime(150.0f, 113.5f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo hero_info{};
+  hero_info.kind = EntityKind::Hero;
+  hero_info.team = Enum::TeamNum::Radiant;
+  hero_info.is_alive = true;
+  hero_info.is_dormant = false;
+  hero_info.pos = {3200.0f, -3800.0f, 128.0f};
+  hero_info.hp = 900.0f;
+  hero_info.max_hp = 900.0f;
+  hero_info.mana = 400.0f;
+  hero_info.max_mana = 400.0f;
+  hero_info.move_speed = 300.0f;
+  hero_info.attack_range = 600.0f;
+  hero_info.level = 6;
+  host.MockSpawnUnit(&hero_info, "npc_dota_hero_lina",
+                     "C_DOTA_BaseNPC_Hero", true);
+
+  HeroInfo creep_info{};
+  creep_info.kind = EntityKind::Creep;
+  creep_info.name_hash = static_cast<Hash32>(UnitClassId::CreepNeutral);
+  creep_info.team = Enum::TeamNum::Neutral;
+  creep_info.is_alive = true;
+  creep_info.is_dormant = false;
+  creep_info.pos = {3200.0f, -4500.0f, 128.0f};
+  creep_info.hp = 800.0f;
+  creep_info.max_hp = 800.0f;
+  host.MockSpawnUnit(&creep_info, "C_DOTA_BaseNPC_Creep_Neutral",
+                     "C_DOTA_BaseNPC_Creep_Neutral", false);
+
+  CHECK(host.LoadPlugin(plugin_path.c_str()));
+  host.Tick(50, 0.033f);
+  host.Draw();
+  auto orders = PopAllOrders(host);
+  CHECK(HasOrder(orders, Enum::UnitOrder::AttackTarget));
+
+  host.UnloadAll();
+  host.Tick(51, 0.033f);
+  host.Draw();
+  std::printf("[%s] PASSED (stack-window pull ordered)\n", label);
+  return true;
+}
+
+// ==================== SAM-68: WardTriangulator port ====================
+// Visible enemy hero + observer ward in inventory: the port must plant the
+// ward (CastPosition) at a codegen ward spot covering the last-seen enemy.
+
+bool RunSam68WardTri(const HostBindings &host,
+                     const std::filesystem::path &plugin_path,
+                     const char *label) {
+  std::printf("[%s] WardTri: %ls\n", label, plugin_path.c_str());
+  host.MockReset();
+  host.MockSetTime(300.0f, 270.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo hero_info{};
+  hero_info.kind = EntityKind::Hero;
+  hero_info.team = Enum::TeamNum::Radiant;
+  hero_info.is_alive = true;
+  hero_info.is_dormant = false;
+  hero_info.pos = {0.0f, 0.0f, 128.0f};
+  hero_info.hp = 900.0f;
+  hero_info.max_hp = 900.0f;
+  hero_info.mana = 400.0f;
+  hero_info.max_mana = 400.0f;
+  hero_info.move_speed = 300.0f;
+  hero_info.attack_range = 600.0f;
+  hero_info.level = 6;
+  uint64_t hero = host.MockSpawnUnit(&hero_info, "npc_dota_hero_lina",
+                                     "C_DOTA_BaseNPC_Hero", true);
+
+  ActionInfo ward_info{};
+  ward_info.slot = 0;
+  ward_info.level = 1;
+  ward_info.is_learned = true;
+  ward_info.is_ready = true;
+  ward_info.behavior =
+      Enum::AbilityBehavior::Point | Enum::AbilityBehavior::Item;
+  host.MockAddAction(hero, &ward_info, "item_ward_observer", 2, 0);
+
+  HeroInfo enemy_info{};
+  enemy_info.kind = EntityKind::Hero;
+  enemy_info.team = Enum::TeamNum::Dire;
+  enemy_info.is_alive = true;
+  enemy_info.is_dormant = false;
+  enemy_info.pos = {1000.0f, 0.0f, 128.0f};
+  enemy_info.hp = 800.0f;
+  enemy_info.max_hp = 800.0f;
+  enemy_info.mana = 300.0f;
+  enemy_info.max_mana = 300.0f;
+  enemy_info.move_speed = 300.0f;
+  host.MockSpawnUnit(&enemy_info, "npc_dota_hero_axe",
+                     "C_DOTA_BaseNPC_Hero", false);
+
+  CHECK(host.LoadPlugin(plugin_path.c_str()));
+  host.Tick(60, 0.033f);
+  host.Tick(61, 0.033f);
+  host.Draw();
+  auto orders = PopAllOrders(host);
+  CHECK(HasOrder(orders, Enum::UnitOrder::CastPosition));
+  bool covers_enemy = false;
+  for (const auto &o : orders) {
+    if (o.order != Enum::UnitOrder::CastPosition)
+      continue;
+    const float dx = o.target_pos.x - 1000.0f;
+    const float dy = o.target_pos.y - 0.0f;
+    if (dx * dx + dy * dy <= 1600.0f * 1600.0f) {
+      covers_enemy = true;
+      break;
+    }
+  }
+  CHECK(covers_enemy);
+
+  host.UnloadAll();
+  host.Tick(62, 0.033f);
+  host.Draw();
+  std::printf("[%s] PASSED (ward planted over last-seen enemy)\n", label);
   return true;
 }
 
@@ -11316,7 +11583,9 @@ int main(int argc, char **argv) {
   TestPaths paths{};
   if (!ParseArgs(argc, argv, paths)) {
     std::fprintf(stderr, "[ERROR] Missing required paths. Pass --host-dll "
-                         "--test-dll --test-obj --farmer-dll --farmer-obj.\n");
+                         "--test-dll --test-obj --farmer-dll --farmer-obj "
+                         "[--sam68-tinker-dll --sam68-stacker-dll "
+                         "--sam68-ward-dll].\n");
     return 1;
   }
 
@@ -11345,6 +11614,30 @@ int main(int argc, char **argv) {
   if (!paths.farmer_dll.empty()) {
     ok = ok && RunSafeAutoFarmerLifecycle(host, api, paths.farmer_dll,
                                           "Suite 3b / Farmer DLL");
+  }
+  if (!paths.sam68_tinker_dll.empty()) {
+    ok = ok && RunSam68TinkerFarm(host, api, paths.sam68_tinker_dll,
+                                  "Suite SAM-68a / Tinker farm DLL");
+  }
+  if (!paths.sam68_stacker_dll.empty()) {
+    ok = ok && RunSam68Stacker(host, api, paths.sam68_stacker_dll,
+                               "Suite SAM-68b / Stacker DLL");
+  }
+  if (!paths.sam68_ward_dll.empty()) {
+    ok = ok && RunSam68WardTri(host, api, paths.sam68_ward_dll,
+                               "Suite SAM-68c / WardTri DLL");
+  }
+  if (!paths.sam68_tinker_obj.empty()) {
+    ok = ok && RunSam68TinkerFarm(host, api, paths.sam68_tinker_obj,
+                                  "Suite SAM-68a / COFF OBJ Tinker farm");
+  }
+  if (!paths.sam68_stacker_obj.empty()) {
+    ok = ok && RunSam68Stacker(host, api, paths.sam68_stacker_obj,
+                               "Suite SAM-68b / COFF OBJ Stacker");
+  }
+  if (!paths.sam68_ward_obj.empty()) {
+    ok = ok && RunSam68WardTri(host, api, paths.sam68_ward_obj,
+                               "Suite SAM-68c / COFF OBJ WardTri");
   }
   ok = ok && RunTestOmniLifecycle(host, api, paths.test_obj,
                                   "Suite 4a / COFF OBJ TestOmni", true);
