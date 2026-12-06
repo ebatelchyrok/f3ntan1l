@@ -1029,10 +1029,10 @@ bool RunSuite2(const HostBindings &host,
   CHECK(!me.IsWaitingToSpawn());
   CHECK(!me.Shields().BlocksSingleTarget());
   CHECK(me.Sheet().level == 6);
-  CHECK_NEAR(World::GroundZ(me.GetAbsOrigin()), 128.0f, 1.0f);
+  CHECK_NEAR(World::GroundZ(me.Pos()), 128.0f, 1.0f);
   CHECK(!GameRules::IsPaused());
   CHECK_NEAR(GameRules::FrameTime().seconds, 0.033f, 1e-3f);
-  CHECK(World::TreesInRadius(me.GetAbsOrigin(), 20000_u).Size() >= 1u);
+  CHECK(World::TreesInRadius(me.Pos(), 20000_u).Size() >= 1u);
   CHECK(!Input::IsCaptured());
   CHECK(!World::IsPointVisible({0.0f, 0.0f, 128.0f}, Enum::TeamNum::Neutral));
 
@@ -1118,7 +1118,7 @@ bool RunSuite2(const HostBindings &host,
     vscript::DebugDrawBoxDirection(
         Vec3{}, Vec3{-1.0f, -1.0f, -1.0f}, Vec3{1.0f, 1.0f, 1.0f},
         Vec3{0.0f, 1.0f, 0.0f}, Vec3{0.0f, 1.0f, 0.0f}, 1.0f, 0.05_s);
-    vscript::DebugDrawText(me.GetAbsOrigin(), "global smoke", true, 0.05_s);
+    vscript::DebugDrawText(me.Pos(), "global smoke", true, 0.05_s);
     CHECK(api->Render_Line3D != nullptr);
     CHECK(api->Render_Text != nullptr);
   }
@@ -1173,7 +1173,7 @@ bool RunSuite2(const HostBindings &host,
   auto fight = play::Fight(me, enemy_hero);
   CHECK(fight.in_range && fight.hits_to_kill >= 1);
   CHECK(fight.time_to_kill.seconds > 0.0f);
-  CHECK(play::LaneOf(me.GetAbsOrigin()) == play::LaneId::Mid);
+  CHECK(play::LaneOf(me.Pos()) == play::LaneId::Mid);
   CHECK(play::LaneOf(Vector{-4000.0f, 4000.0f, 128.0f}) == play::LaneId::Top);
   CHECK(play::InConeOf(me, enemy_hero, 30_deg, 2000_u));
   CHECK(play::RankOf(laguna) == play::DispelRank::None);
@@ -1215,7 +1215,7 @@ bool RunSuite2(const HostBindings &host,
   }
   CHECK(laguna.DamageTypeOf() == Enum::DamageType::Magical);
   CHECK(laguna.AoeRadius() >= 0.0f);
-  CHECK(!laguna.WillKill(*lina, enemy_hero) || enemy_hero.GetHealth() <= 500);
+  CHECK(!laguna.WillKill(*lina, enemy_hero) || enemy_hero.Health() <= 500);
   laguna.CastOn(enemy_hero);
 
   // P4 ability/item getters: exact schema-field facade round-trips.
@@ -1428,9 +1428,7 @@ bool RunSuite2(const HostBindings &host,
     CHECK(lp.KillsDoneToHero(24) == 0);
 
     CPlayerResource pr = CPlayerResource::Get();
-    CHECK(pr.GetPlayerCount() == 1);
     CHECK(pr.NumPlayers() == 1);
-    CHECK(pr.GetTeamPlayerCount() == 1);
     CHECK(pr.NumTeamPlayers() == 1);
     CHECK(pr.HaveAllPlayersJoined());
     CHECK(pr.GetPlayerCountForTeam(Enum::TeamNum::Radiant) == 1);
@@ -1705,7 +1703,7 @@ bool RunSuite2(const HostBindings &host,
     const auto bounds = vscript::GetBounds(me);
     CHECK(bounds.mins == Vec3(-4.0f, -5.0f, -6.0f));
     CHECK(bounds.maxs == Vec3(4.0f, 5.0f, 6.0f));
-    CHECK(vscript::GetCenter(me) == me.GetAbsOrigin());
+    CHECK(vscript::GetCenter(me) == me.Pos());
     CHECK_NEAR(vscript::GetForwardVector(me).x, 0.0f, 1e-6f);
     CHECK_NEAR(vscript::GetForwardVector(me).y, 1.0f, 1e-6f);
     CHECK_NEAR(vscript::GetRightVector(me).x, -1.0f, 1e-6f);
@@ -1720,7 +1718,7 @@ bool RunSuite2(const HostBindings &host,
         vscript::TransformPointEntityToWorld(me, Vec3{1.0f, 0.0f, 0.0f});
     CHECK_NEAR(world_point.x, 0.0f, 1e-5f);
     CHECK_NEAR(world_point.y, 2.0f, 1e-5f);
-    CHECK_NEAR(world_point.z, me.GetAbsOrigin().z, 1e-5f);
+    CHECK_NEAR(world_point.z, me.Pos().z, 1e-5f);
     const Vec3 local_point =
         vscript::TransformPointWorldToEntity(me, world_point);
     CHECK_NEAR(local_point.x, 1.0f, 1e-5f);
@@ -1763,7 +1761,7 @@ bool RunSuite2(const HostBindings &host,
   CHECK(Projectiles::IncomingToStream(enemy_creep).size() == 1u);
   const float pred_hp = HealthPrediction::PredictHP(
       enemy_creep, me.AttackLandingTime(enemy_creep));
-  CHECK(pred_hp < static_cast<float>(enemy_creep.GetHealth()));
+  CHECK(pred_hp < static_cast<float>(enemy_creep.Health()));
   CHECK(HealthPrediction::CanLastHitAfterTowerHit(me, enemy_creep));
 
   CHECK(Aggro::IsTargetedByTower(me));
@@ -1833,7 +1831,7 @@ bool RunSuite2(const HostBindings &host,
   {
     CHECK(vscript::IsValidEntity(me));
     CHECK(!vscript::IsValidEntity(CEntity{}));
-    const CEntity by_index = vscript::EntIndexToHScript(me.GetIndex());
+    const CEntity by_index = vscript::EntIndexToHScript(me.Index());
     CHECK(by_index.Id() == me.Id());
     CHECK(!vscript::EntIndexToHScript(-1));
 
@@ -2102,8 +2100,8 @@ bool RunSuite2(const HostBindings &host,
     CHECK(none.TotalGoldSpent() == 0_gold);
     CHECK(none.KillsDoneToHero(0) == 0);
     const CPlayerResource empty = CPlayerResource::Get();
-    CHECK(empty.GetPlayerCount() == 0);
-    CHECK(empty.GetTeamPlayerCount() == 0);
+    CHECK(empty.NumPlayers() == 0);
+    CHECK(empty.NumTeamPlayers() == 0);
     CHECK(!empty.HaveAllPlayersJoined());
     CHECK(empty.GetPlayerCountForTeam(Enum::TeamNum::Radiant) == 0);
     CHECK(!empty.IsValidTeamPlayerID(0));
@@ -4018,7 +4016,7 @@ bool RunSuite8(const HostBindings &host,
                      static_cast<int32_t>(Enum::RuneType::DoubleDamage));
   CItem bottle_it(Handle{bottle_raw});
   CHECK(bottle_it.AsBottle().HasRune());
-  CHECK(Bottle::GetRuneType(bottle_it) == Enum::RuneType::DoubleDamage);
+  CHECK(bottle_it.AsBottle().RuneType() == Enum::RuneType::DoubleDamage);
 
   it_act.slot = 1;
   const uint64_t treads_raw =
@@ -4027,7 +4025,7 @@ bool RunSuite8(const HostBindings &host,
                      static_cast<int32_t>(Enum::Attribute::Agility));
   CHECK(CItem(Handle{treads_raw}).AsPowerTreads().Stat() ==
         Enum::Attribute::Agility);
-  CHECK(PowerTreads::GetStat(CItem(Handle{treads_raw})) ==
+  CHECK(CItem(Handle{treads_raw}).AsPowerTreads().Stat() ==
         Enum::Attribute::Agility);
 
   it_act.slot = 2;
@@ -4073,13 +4071,13 @@ bool RunSuite8(const HostBindings &host,
   CHECK(tower_npc.IsStructure());
   CHECK(Enum::HasFlag(tower_npc.UnitTypeFlags(), Enum::UnitTypeFlags::Tower));
   CHECK(tower_npc.AsTower().AttackTarget() == enemy);
-  CHECK(Tower::GetAttackTarget(tower_npc) == enemy);
+  CHECK(tower_npc.AsTower().AttackTarget() == enemy);
   // Both attack-target fields are 4-byte wire CHandles; the primary wins and
   // the tower-specific fallback still resolves once it is cleared.
   SetSchema<CHandle>(host, tower_raw, "m_hAttackTarget", CHandle{});
   SetSchema<CHandle>(host, tower_raw, "m_hTowerAttackTarget",
                      ToCHandle(me.Id().raw));
-  CHECK(Tower::GetAttackTarget(tower_npc) == me);
+  CHECK(tower_npc.AsTower().AttackTarget() == me);
 
   host.MockAddBuff(me_raw, "modifier_item_ultimate_scepter", -1.0f, 0.0f, 1,
                    false, me_raw, 0);
@@ -4088,11 +4086,11 @@ bool RunSuite8(const HostBindings &host,
   host.MockAddBuff(me_raw, "modifier_stunned", 2.0f, t + 2.0f, 1, true,
                    enemy_raw, 0);
   SetSchema<uint32_t>(host, me_raw, "m_iTalentBitmask", 1u);
-  CHECK(me.HasScepter() && NPC::HasScepter(me));
-  CHECK(me.HasShard() && NPC::HasShard(me));
+  CHECK(me.HasScepter());
+  CHECK(me.HasShard());
   CHECK(me_hero.TalentIsLearned(0) && !me_hero.TalentIsLearned(1));
   CHECK(me.IsInRangeOfShop(Enum::ShopType::Home, true));
-  CHECK(me.AttachmentPos(Enum::AttachmentId::HitLoc).z > me.GetAbsOrigin().z);
+  CHECK(me.AttachmentPos(Enum::AttachmentId::HitLoc).z > me.Pos().z);
 
   PlayerEconomyAbi pe{};
   pe.player_id = 0;
@@ -4100,7 +4098,7 @@ bool RunSuite8(const HostBindings &host,
   pe.hero = me.Id();
   host.MockSetPlayerEconomy(&pe);
   Engine::SetQuickBuy(ItemId::Blink, true);
-  CPlayer lp = Player::Local();
+  CPlayer lp = Players::Local();
   CHECK(lp.QuickBuyItemsValue().size() == 1 &&
         lp.QuickBuyItemsValue()[0] == ItemId::Blink);
   CHECK(lp.NeutralInfo().player_id == 0);
@@ -4134,7 +4132,7 @@ bool RunSuite8(const HostBindings &host,
     Render::CenteredNotification("Phase 3 Active", 1.5_s);
     MiniMap::Ping({0.0f, 0.0f, 128.0f}, Enum::PingType::Danger);
     MiniMap::DrawCircle({100.0f, 100.0f, 128.0f}, Color::Red(), 8.0f);
-    MiniMap::DrawHeroIcon(HeroId::Meepo, me.GetAbsOrigin(), Color::White(),
+    MiniMap::DrawHeroIcon(HeroId::Meepo, me.Pos(), Color::White(),
                           24.0f);
     (void)MiniMap::IsCursorOnMinimap();
   }
@@ -4281,7 +4279,7 @@ bool RunSuite9(const HostBindings &host,
                                 "C_DOTA_BaseNPC_Creep_Lane", false)});
   const std::array<CNPC, 2> creeps{c1, c2};
   const std::array<CNPC, 1> bonus_h{e1};
-  auto line = aim::BestLineAim(me.GetAbsOrigin(), creeps, 1000_u, 150_u, 0.0_s,
+  auto line = aim::BestLineAim(me.Pos(), creeps, 1000_u, 150_u, 0.0_s,
                                {}, bonus_h);
   CHECK(line.valid && line.primary_hits == 2 && line.bonus_hits == 1);
 
@@ -4371,7 +4369,7 @@ bool RunSuite9(const HostBindings &host,
   host.MockUpdateUnit(e1_raw, &e1_info);
   {
     auto push_task =
-        saves::TurnThenSelfPush(me, CItem(Handle{fs_raw}), e1.GetAbsOrigin());
+        saves::TurnThenSelfPush(me, CItem(Handle{fs_raw}), e1.Pos());
     int guard_steps = 0;
     while (push_task.IsRunning() && guard_steps++ < 32) {
       t += 0.03f;
@@ -9384,7 +9382,7 @@ bool RunSuite31(const HostBindings &host,
 
     CItem bottle = inv.InSlot(Enum::InventorySlot::Slot2);
     CHECK(static_cast<bool>(bottle));
-    CHECK(bottle.GetCurrentCharges() == 3);
+    CHECK(bottle.Charges() == 3);
     CHECK(inv.Charges(Enum::InventorySlot::Slot2) == 3);
     CHECK(inv.Has(ItemId::Bottle));
     CHECK(!inv.Has(ItemId::Sheepstick));
@@ -9614,7 +9612,7 @@ bool RunSuite32(const HostBindings &host,
     // IsUnderEnemyTower adds its default 150-unit safety buffer, so the
     // fallback branch (900 + 150 = 1050) and the live branch (700 + 150 =
     // 850) must both use the canonical radius.
-    const Vector fallback_pos = CNPC(Handle{fallback_tower}).GetAbsOrigin();
+    const Vector fallback_pos = CNPC(Handle{fallback_tower}).Pos();
     CHECK(World::IsUnderEnemyTower(fallback_pos + Vector{1000.0f, 0.0f, 0.0f},
                                    me));
     CHECK(!World::IsUnderEnemyTower(fallback_pos + Vector{1100.0f, 0.0f, 0.0f},
@@ -9624,7 +9622,7 @@ bool RunSuite32(const HostBindings &host,
     CHECK(!World::IsUnderEnemyTower(fallback_pos + Vector{0.0f, 950.0f, 0.0f},
                                     me, Distance{0.0f}));
 
-    const Vector live_pos = CNPC(Handle{live_tower}).GetAbsOrigin();
+    const Vector live_pos = CNPC(Handle{live_tower}).Pos();
     CHECK(World::IsUnderEnemyTower(live_pos + Vector{800.0f, 0.0f, 0.0f}, me));
     CHECK(!World::IsUnderEnemyTower(live_pos + Vector{900.0f, 0.0f, 0.0f}, me));
 
@@ -10814,7 +10812,7 @@ bool RunSuite38(const HostBindings &host,
 
   CHero me(Handle{s.hero});
   CHECK(static_cast<bool>(me));
-  const Vector from = me.GetAbsOrigin();
+  const Vector from = me.Pos();
   const Vector dest{from.x + 300.0f, from.y, from.z};
   me.MoveTo(dest, Enum::OrderPriority::Move);
 

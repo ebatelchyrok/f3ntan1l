@@ -4,33 +4,71 @@
 
 > Статус: SDK активно развивается. Часть live-функций (DX11 overlay, engine-backed ConVar, `.vents_c` map payload) помечена как UNVERIFIED/BLOCKED — см. раздел «Ограничения».
 
-## 1. Быстрый старт
+## 1. Быстрый старт — эталон (а): комбо Lion целиком
+
+Три равноправных слоя (SAM-63, поправка владельца): **low** (`dota/low.hpp` —
+прямой типизированный доступ: поля get/set, вербы 1:1, хэндлы, оффсеты,
+сырые события, `low::EmitOrder`; ничего не прячет), **core** (тонкие доменные
+типы: `CHero/CNPC/CAbility/...` — каждая строка разворачивается в low),
+**high** (opt-in сахар: `combo/farm/map_aware/threat/dx` — каждая операция
+разложима в low, см. комментарий `Low-level эквивалент` в каждом заголовке).
+Эталон ниже — core-стиль; ту же логику можно написать целиком на low или
+смесью в той же строке — без борьбы с API.
 
 ```cpp
-#include <dota/script.hpp>
+#include <dota/omni.hpp>
 
-class MyPlugin {
+using namespace dota;
+
+class Sam63LionCombo {
+  combo::Sequencer seq_; // POD, живёт в плагине (HotState-compatible)
+
 public:
-  bool OnLoad() {
-    // вызвано при загрузке модуля
-    return true;
-  }
+  void OnUpdate() {
+    CHero me = World::LocalHero();
+    if (!me || !me.IsAlive())
+      return;
+    heroes::Lion lion = me.As<heroes::Lion>().ValueOr(heroes::Lion{});
+    if (!lion)
+      return;
 
-  void OnUnload() {
-    // отписки/меню/jobs освобождаются автоматически, но свои ресурсы — здесь
-  }
+    auto enemies =
+        World::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions();
+    auto target = enemies.ClosestTo(me);
+    if (!target.HasValue())
+      return;
 
-  void OnUpdate(float dt) {
-    // главный тик; здесь безопасно читать мир и отдавать приказы
-  }
-
-  void OnDraw() {
-    // 2D/3D отрисовка и UI
+    // Пул в порядке приоритета автора: Voodoo -> Impale -> Finger.
+    CAbility pool[3] = {
+        lion.Voodoo().RawAbility(),
+        lion.Impale().RawAbility(),
+        lion.FingerOfDeath().RawAbility(),
+    };
+    seq_.Start(lion, *target, std::span<const CAbility>(pool, 3));
+    seq_.Tick(lion); // один шаг в тик: re-validate + re-aim + cast point
   }
 };
 
-DOTA_SCRIPT(MyPlugin)
+DOTA_SCRIPT(Sam63LionCombo)
 ```
+
+Разбор:
+
+1. `World::LocalHero()` — локальный герой; `As<heroes::Lion>()` — пусто,
+   если вы не на Lion (ноль строк-имён: `HeroId`/`AbilityId` из кодогена).
+2. `World::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions()` —
+   выборка без ручных перечислений сущностей; `ClosestTo(me)` — цель.
+3. Пул — порядок автора; `combo::PlanCombo` внутри `Start` держит ману и
+   `JudgeOn`, считает `t_land` по cast point; `Tick` валидирует шаг заново,
+   целится предиктом и жмёт `CastOn/CastPosition/CastNoTarget` с приоритетом
+   `ComboCast` (Linken — через `combat::TryPopLinkens`).
+4. Low-эквивалент шага: `OrderEvent` + `low::EmitOrder` (см. комментарий в
+   `plugins/sam63_lion_combo.cpp`); core здесь — обозримая обёртка над ним.
+
+Остальные эталоны — в `plugins/`: `sam63_farm_assist.cpp` (б, last-hit),
+`sam63_map_aware.cpp` (в, backpressure-подписки), `sam63_threat_par.cpp`
+(г, par-скоринг по снапшоту). Паритет с Umbrella — в
+`tools/check/parity_coverage.md`.
 
 Сборка: положите `.cpp` в `plugins/`, затем `just build` (собирает все плагины) или `just build-plugins`.
 В примерах ниже предполагается `using namespace dota;` (или явные `dota::`/`fn::`/`human::`).

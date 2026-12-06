@@ -1,6 +1,8 @@
 #pragma once
 
-// Last-hit and farm-spot facades over existing ABI data.
+// Last-hit and farm-spot helpers over existing ABI data (opt-in, SAM-63).
+// Low-level эквивалент: те же чтения через low::GetField/low::SnapshotNow,
+// выдача атаки через low::EmitOrder (см. dota/low.hpp).
 //
 // Uses only already-exposed surfaces: World::{LaneCreeps,
 // IsPositionSafeForFarming, EnemyHeroesNearCount,
@@ -57,12 +59,12 @@ inline fn::Option<LastHitPlan> BestLastHit(CNPC me) noexcept {
       }
       if (!have || wait.seconds < best.wait.seconds ||
           (wait.seconds == best.wait.seconds &&
-           creep.GetHealth() < best.creep.GetHealth())) {
+           creep.Health() < best.creep.Health())) {
         best = LastHitPlan{creep, wait, expected, false};
         have = true;
       }
     } else if (HealthPrediction::CanLastHitAfterTowerHit(me, creep)) {
-      if (!tower_have || creep.GetHealth() < tower_best.creep.GetHealth()) {
+      if (!tower_have || creep.Health() < tower_best.creep.Health()) {
         tower_best = LastHitPlan{creep, Duration{0.0f}, expected, true};
         tower_have = true;
       }
@@ -85,7 +87,7 @@ inline fn::Option<Vector> SafeFarmSpot(CHero me, Distance radius = Distance{
   if (!me || !me.IsAlive()) {
     return {};
   }
-  const Vector here = me.GetAbsOrigin();
+  const Vector here = me.Pos();
   bool have = false;
   Vector best{};
   float best_d = 0.0f;

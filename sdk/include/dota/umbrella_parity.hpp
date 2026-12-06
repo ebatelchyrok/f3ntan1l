@@ -1,5 +1,12 @@
 #pragma once
 
+// Совместимый шим (SAM-63 §4.3): паритет — тест и документ, а не заголовок.
+// Канонические дома: радиус-запросы — dota/query.hpp (UnitStream/ObjectStream),
+// ордера и humanizer — dota/orders.hpp + dota/human.hpp + dota/services.hpp,
+// трекеры/лагеря/волны/обёртки — dota/monitors.hpp + dota/world_objects.hpp.
+// Новых сущностей сюда не добавлять; новые авторы идут в канонические места.
+// Проверяемый чек-лист: tools/check/parity_coverage.md.
+
 #include "dota/engine_io.hpp"
 #include "dota/entities.hpp"
 #include "dota/generated/orders_issue.gen.hpp"
@@ -552,7 +559,7 @@ public:
     return RuneType() != Enum::RuneType::Invalid;
   }
   bool IsEmpty() const noexcept {
-    return GetCurrentCharges() <= 0 && !HasRune();
+    return Charges() <= 0 && !HasRune();
   }
 };
 static_assert(sizeof(CBottle) == sizeof(CItem) &&
@@ -678,7 +685,7 @@ public:
       return false;
     if (respect_backdoor && HasBackdoorProtection())
       return false;
-    const float rng = static_cast<float>(GetAttackRange());
+    const float rng = AttackRange().units;
     if (rng <= 0.0f)
       return false;
     return IsInRange(unit, Distance{rng} + buffer);

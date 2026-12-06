@@ -129,7 +129,7 @@ inline float ScoreCandidate(CHero me, CHero enemy, HuntRole role,
   case HuntRole::SplitPush: {
     // Prefer isolated targets: distance-weighted, nearby help penalized.
     const float dist = me.DistanceTo(enemy).units;
-    const size_t help = World::EnemyHeroesNearCount(enemy.GetAbsOrigin(), me,
+    const size_t help = World::EnemyHeroesNearCount(enemy.Pos(), me,
                                                     Distance{1200.0f});
     score = base * 0.3f - burst * 0.3f + dist * 0.4f +
             static_cast<float>(help) * 500.0f;

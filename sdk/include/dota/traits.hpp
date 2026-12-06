@@ -39,7 +39,7 @@ struct INuke {
 
     float TimeToImpact(Vector target_pos) const noexcept {
         if (!ability) return 0.0f;
-        float delay = cast_delay > 0.0f ? cast_delay : ability.GetCastPoint();
+        float delay = cast_delay > 0.0f ? cast_delay : ability.CastPoint();
         if (projectile_speed > 1.0f) {
             CNPC owner = ability.GetOwnerNPC();
             if (owner) {

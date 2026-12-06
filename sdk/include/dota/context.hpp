@@ -219,7 +219,7 @@ inline bool CastSmart(
         return true;
     }
     if (Enum::HasFlag(beh, Enum::AbilityBehavior::Point) && target) {
-        ab.CastPosition(target.GetAbsOrigin(), prio, queue);
+        ab.CastPosition(target.Pos(), prio, queue);
         return true;
     }
     if (Enum::HasFlag(beh, Enum::AbilityBehavior::NoTarget)) {

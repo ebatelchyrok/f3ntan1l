@@ -1,8 +1,10 @@
 #pragma once
 
-// dota::dx — Level1 sugar for newcomers (Russian-first DX).
+// dota::dx — opt-in сахар поверх core/low (SAM-63, Russian-first DX).
 //
 // Goal: write Dota 2 scripts without knowing Source 2 reverse engineering.
+// Каждая однострочная операция разложима в low 1:1 (low::GetField /
+// low::EmitOrder, см. dota/low.hpp): сахар — никогда не единственный путь.
 //
 // This header is part of the ONE single-level typed API — not a "beginner
 // track". Everything here composes the same strict dota::/fn:: core
@@ -63,18 +65,18 @@ inline bool Ready(const CNPC &me) noexcept {
 
 // ---------- readings (no Schema in hands) ----------
 
-inline int Hp(const CEntity &u) noexcept { return u.GetHealth(); }
-inline int MaxHp(const CEntity &u) noexcept { return u.GetMaxHealth(); }
+inline int Hp(const CEntity &u) noexcept { return u.Health(); }
+inline int MaxHp(const CEntity &u) noexcept { return u.MaxHealth(); }
 inline float HpPct(const CEntity &u) noexcept { return u.HealthPct(); }
-inline float Mp(const CNPC &u) noexcept { return u.GetMana(); }
-inline float MaxMp(const CNPC &u) noexcept { return u.GetMaxMana(); }
+inline float Mp(const CNPC &u) noexcept { return u.Mana(); }
+inline float MaxMp(const CNPC &u) noexcept { return u.MaxMana(); }
 inline float MpPct(const CNPC &u) noexcept { return u.ManaPct(); }
 
 inline float Dist2D(const CEntity &a, const CEntity &b) noexcept {
-  return a.GetAbsOrigin().Dist2D(b.GetAbsOrigin());
+  return a.Pos().Dist2D(b.Pos());
 }
 inline float Dist2D(const CEntity &a, Vector b) noexcept {
-  return a.GetAbsOrigin().Dist2D(b);
+  return a.Pos().Dist2D(b);
 }
 
 // Float-friendly range check: dx::InRange(me, target, 1200.0f).
@@ -90,7 +92,7 @@ inline bool InRange(const CEntity &a, const CEntity &b, Distance r) noexcept {
 inline bool InRange(const CEntity &a, Vector pos, float radius_units) noexcept {
   if (!a || radius_units < 0.0f)
     return false;
-  return a.GetAbsOrigin().Dist2D(pos) <= radius_units;
+  return a.Pos().Dist2D(pos) <= radius_units;
 }
 
 // ---------- world one-liners ----------
@@ -101,7 +103,7 @@ inline UnitStream<CHero, 32> Enemies(const CEntity &me,
   UnitStream<CHero, 32> s = World::Heroes();
   s.EnemiesOf(me).Alive().NotDormant().ExcludeIllusions();
   if (radius_units >= 0.0f && me)
-    s.InRadius(me.GetAbsOrigin(), radius_units);
+    s.InRadius(me.Pos(), radius_units);
   return s;
 }
 inline UnitStream<CHero, 32> Enemies(const CEntity &me, Distance r) noexcept {
@@ -112,14 +114,14 @@ inline UnitStream<CHero, 32> Allies(const CEntity &me,
   UnitStream<CHero, 32> s = World::Heroes();
   s.AlliesOf(me).Alive().NotDormant();
   if (radius_units >= 0.0f && me)
-    s.InRadius(me.GetAbsOrigin(), radius_units);
+    s.InRadius(me.Pos(), radius_units);
   return s;
 }
 inline size_t EnemiesNear(const CEntity &me,
                           float radius_units = 1200.0f) noexcept {
   if (!me)
     return 0;
-  return World::EnemyHeroesNearCount(me.GetAbsOrigin(), me,
+  return World::EnemyHeroesNearCount(me.Pos(), me,
                                      Distance{radius_units});
 }
 
@@ -283,7 +285,7 @@ inline bool TryCastAt(const CNPC &me, AbilityId id, Vector pos,
   if (!Ready(me))
     return false;
   CAbility ab = me.GetAbilityById(static_cast<Hash32>(id));
-  if (!ab || !ab.IsReady() || !ab.IsCastable(me.GetMana()))
+  if (!ab || !ab.IsReady() || !ab.IsCastable(me.Mana()))
     return false;
   ab.Cast(pos, queue);
   return true;
@@ -413,7 +415,7 @@ inline fn::Option<CRune> NearestRune(Vector pos) noexcept {
   for (const CRune &r : runes) {
     if (!r)
       continue;
-    const float d = pos.Dist2D(r.GetAbsOrigin());
+    const float d = pos.Dist2D(r.Pos());
     if (!best.HasValue() || d < best_d) {
       best = r;
       best_d = d;
@@ -450,8 +452,8 @@ inline Vec3 LeadTarget(const CNPC &target, float delay_sec,
 inline Vec3 AimWithCastPoint(const CAbility &spell, const CNPC &target,
                              float extra_sec = 0.12f) noexcept {
   if (!spell || !target)
-    return target ? target.GetAbsOrigin() : Vec3{};
-  return LeadTarget(target, spell.GetCastPoint(), extra_sec);
+    return target ? target.Pos() : Vec3{};
+  return LeadTarget(target, spell.CastPoint(), extra_sec);
 }
 // Closest point on segment AB to P (2D). For hook/dodge geometry.
 inline Vec3 ClosestPointOnSegment(Vector a, Vector b, Vector p) noexcept {

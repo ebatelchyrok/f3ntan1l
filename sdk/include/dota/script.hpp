@@ -232,7 +232,7 @@ inline Duration Ping() noexcept { return Duration{GameRules::GetPing()}; }
 inline uint32_t Tick() noexcept { return GameRules::GetTick(); }
 
 inline size_t EnemyHeroesNear(const CEntity &me, Distance radius) noexcept {
-  return World::EnemyHeroesNearCount(me.GetAbsOrigin(), me, radius);
+  return World::EnemyHeroesNearCount(me.Pos(), me, radius);
 }
 
 // Fires once per period. Keep it as a member, not a temporary.

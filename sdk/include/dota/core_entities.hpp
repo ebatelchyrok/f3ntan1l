@@ -186,8 +186,7 @@ public:
                         ? detail::g_Api->Ability_GetCooldownTotal(h_)
                         : 0.0f};
   }
-  int32_t Charges() const noexcept { return GetCurrentCharges(); }
-  int32_t GetCurrentCharges() const noexcept {
+  int32_t Charges() const noexcept {
     return (detail::g_Api && detail::g_Api->Ability_GetCurrentCharges)
                ? detail::g_Api->Ability_GetCurrentCharges(h_)
                : 0;
@@ -199,7 +198,7 @@ public:
   }
   bool HasCharge() const noexcept {
     const int32_t max_c = MaxCharges();
-    return max_c <= 0 || GetCurrentCharges() > 0;
+    return max_c <= 0 || Charges() > 0;
   }
   Mana ManaCost() const noexcept {
     return Mana{(detail::g_Api && detail::g_Api->Ability_GetManaCost)
@@ -249,12 +248,12 @@ public:
                 static_cast<int32_t>(prio));
   }
   void Cast(const CNPC &target, bool queue = false) const noexcept {
-    SubmitOrder(OrderType::CastTarget, target.Id(), target.GetAbsOrigin(),
+    SubmitOrder(OrderType::CastTarget, target.Id(), target.Pos(),
                 queue);
   }
   void Cast(const CNPC &target, Enum::OrderPriority prio,
             bool queue = false) const noexcept {
-    SubmitOrder(OrderType::CastTarget, target.Id(), target.GetAbsOrigin(),
+    SubmitOrder(OrderType::CastTarget, target.Id(), target.Pos(),
                 queue, static_cast<int32_t>(prio));
   }
   bool CastSmart(const CNPC &target,
@@ -359,12 +358,12 @@ public:
   }
 
   void CastOn(const CNPC &target, bool queue = false) const noexcept {
-    SubmitOrder(OrderType::CastTarget, target.Id(), target.GetAbsOrigin(),
+    SubmitOrder(OrderType::CastTarget, target.Id(), target.Pos(),
                 queue);
   }
   void CastOn(const CNPC &target, Enum::OrderPriority prio,
               bool queue = false) const noexcept {
-    SubmitOrder(OrderType::CastTarget, target.Id(), target.GetAbsOrigin(),
+    SubmitOrder(OrderType::CastTarget, target.Id(), target.Pos(),
                 queue, static_cast<int32_t>(prio));
   }
 };
@@ -424,12 +423,12 @@ public:
     return CastAtPredictedImpl(target, prio, queue);
   }
   void CastOn(const CNPC &target, bool queue = false) const noexcept {
-    SubmitOrder(OrderType::CastTarget, target.Id(), target.GetAbsOrigin(),
+    SubmitOrder(OrderType::CastTarget, target.Id(), target.Pos(),
                 queue);
   }
   void CastOn(const CNPC &target, Enum::OrderPriority prio,
               bool queue = false) const noexcept {
-    SubmitOrder(OrderType::CastTarget, target.Id(), target.GetAbsOrigin(),
+    SubmitOrder(OrderType::CastTarget, target.Id(), target.Pos(),
                 queue, static_cast<int32_t>(prio));
   }
 };

@@ -1,0 +1,47 @@
+// SAM-63 эталон (а): комбо Lion из главы 10 — как есть, без упрощений.
+//
+// Только публичный SDK: core (combo::PlanCombo/CommitCombo + typed Lion),
+// high-сахар отсутствует, low-эквивалент — в комментарии ниже. Ноль
+// строк-имён игры (AbilityId/типы из кодогена), ноль ручных перечислений
+// сущностей (World::Heroes-цепочка), асинхронности нет — один тик = один план.
+
+#include <dota/omni.hpp>
+
+using namespace dota;
+
+class Sam63LionCombo {
+  combo::Sequencer seq_{};
+
+public:
+  void OnUpdate() {
+    CHero me = World::LocalHero();
+    if (!me || !me.IsAlive())
+      return;
+    heroes::Lion lion = me.As<heroes::Lion>().ValueOr(heroes::Lion{});
+    if (!lion)
+      return;
+
+    auto enemies =
+        World::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions();
+    auto target = enemies.ClosestTo(me);
+    if (!target.HasValue())
+      return;
+
+    // Пул в порядке приоритета автора: Voodoo -> Impale -> Finger.
+    CAbility pool[3] = {
+        lion.Voodoo().RawAbility(),
+        lion.Impale().RawAbility(),
+        lion.FingerOfDeath().RawAbility(),
+    };
+    seq_.Start(lion, *target,
+               std::span<const CAbility>(pool, 3));
+    seq_.Tick(lion);
+  }
+};
+
+// Low-level эквивалент выдачи шага (без combo.hpp):
+//   OrderEvent ev{}; ev.order = OrderType::CastTarget; ev.issuer = me.Id();
+//   ev.ability = spell.Id(); ev.target_unit = tgt.Id(); ev.queue = false;
+//   low::EmitOrder(ev, (int32_t)Enum::OrderPriority::ComboCast, 250);
+
+DOTA_SCRIPT(Sam63LionCombo)
