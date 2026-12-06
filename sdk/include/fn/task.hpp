@@ -250,14 +250,24 @@ namespace par {
 // outside senders. All scope.Spawn(...) senders are joined (or cancelled) on
 // scope exit, so no task outlives the owner token — compatible with unload.
 // Joining blocks: call from a worker/thread, never from the game thread
-// (AssertNotMainThread trips otherwise). Host Jobs_ScopeEnter/Exit verbs do
-// not exist yet — owner linkage is the plugin owner token via exec senders.
+// (AssertNotMainThread trips otherwise). Host Jobs_ScopeEnter/Exit verbs link
+// the scope to the owner token when present (SAM-57).
 class Scope {
 public:
-    explicit Scope(uint64_t owner) noexcept : owner_(owner) {}
+    // SAM-57: structured scope поверх Jobs_ScopeEnter/Exit: хост гарантирует,
+    // что unload/reload ждёт или отменяет все задачи scope. Без вербов —
+    // прежний fn::Scope + owner-токен (совместимость).
+    explicit Scope(uint64_t owner) noexcept : owner_(owner) {
+        if (auto* api = ::dota::detail::g_Api; api && api->Jobs_ScopeEnter)
+            scope_ = api->Jobs_ScopeEnter(owner);
+    }
 
     Scope(const Scope&) = delete;
     Scope& operator=(const Scope&) = delete;
+
+    // Деструктор не дренирует (как dota::jobs::Scope): незакрытый host-scope
+    // подбирает CancelByOwner при unload. Скрытый блок до 10с здесь запрещён.
+    ~Scope() noexcept { scope_ = 0; }
 
     template <typename Sender>
     requires exec::detail::IsSender<std::remove_cvref_t<Sender>>
@@ -268,17 +278,34 @@ public:
     void CancelAll() noexcept { inner_.CancelAll(); }
     bool PollReady() const noexcept { return inner_.PollReady(); }
 
+    // false = карантин хоста (задачи scope живы): unload запрещён, повторный
+    // JoinAll или CancelByOwner при unload добьёт scope.
     bool JoinAll(dota::Duration timeout) noexcept {
         AssertNotMainThread("fn::par::Scope::JoinAll must not run on main thread");
-        return inner_.JoinAll(timeout);
+        const bool ok = inner_.JoinAll(timeout);
+        const bool host_ok = ExitHostScope(); // дренирует scope хоста (до 10с)
+        return ok && host_ok;
     }
 
     bool JoinAll() noexcept { return JoinAll(dota::Duration{30.0f}); }
 
     uint64_t Owner() const noexcept { return owner_; }
+    uint64_t HostScope() const noexcept { return scope_; }
 
 private:
+    bool ExitHostScope() noexcept {
+        if (scope_ == 0)
+            return true;
+        bool ok = true;
+        if (auto* api = ::dota::detail::g_Api; api && api->Jobs_ScopeExit)
+            ok = api->Jobs_ScopeExit(scope_);
+        if (ok)
+            scope_ = 0; // карантин: scope_ сохранён для повтора
+        return ok;
+    }
+
     uint64_t owner_ = 0;
+    uint64_t scope_ = 0;
     ::fn::Scope inner_{};
 };
 

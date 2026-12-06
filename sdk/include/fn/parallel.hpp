@@ -388,11 +388,33 @@ inline auto join(FnA&& a, FnB&& b) noexcept {
     using RetB = typename CtxT::RetB;
 
     CtxT ctx{a, b};
-    // Точка подключения Jobs_Join2: когда хост заведёт верб парного join,
-    // обе лямбды уедут в него напрямую вместо эмуляции через ParallelFor(2).
-    if (::dota::detail::g_Api && ::dota::detail::g_Api->Jobs_ParallelFor) {
+    auto* api = ::dota::detail::g_Api;
+    // SAM-57: Jobs_Join2 — две ветви уходят двумя Spawn, ожидание — Join2
+    // с helping (ожидающий воркер ворует чужую работу). Low-level эквивалент:
+    // Jobs_Spawn(descA) + Jobs_Spawn(descB) + Jobs_Join2(ha, hb).
+    if (api && api->Jobs_Spawn && api->Jobs_Join2) {
+        dota::JobsTaskDesc da{};
+        da.fn = +[](void* p) { CtxT::Run(p, 0u); };
+        da.ctx = &ctx;
+        da.owner_token = ::dota::detail::g_PluginOwnerToken;
+        dota::JobsTaskDesc db = da;
+        db.fn = +[](void* p) { CtxT::Run(p, 1u); };
+        const uint64_t ha = api->Jobs_Spawn(&da);
+        const uint64_t hb = api->Jobs_Spawn(&db);
+        if (ha != 0 && hb != 0) {
+            api->Jobs_Join2(ha, hb);
+        } else {
+            // Пул недоступен: честный инлайн вместо потерянных ветвей.
+            if (ha == 0)
+                CtxT::Run(&ctx, 0u);
+            if (hb == 0)
+                CtxT::Run(&ctx, 1u);
+            if (ha != 0 || hb != 0)
+                api->Jobs_Join2(ha, hb);
+        }
+    } else if (api && api->Jobs_ParallelFor) {
         void (*thunk)(void*, uint32_t) = &CtxT::Run;
-        ::dota::detail::g_Api->Jobs_ParallelFor(2u, thunk, &ctx);
+        api->Jobs_ParallelFor(2u, thunk, &ctx);
     } else {
         CtxT::Run(&ctx, 0u);
         CtxT::Run(&ctx, 1u);

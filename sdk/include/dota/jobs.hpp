@@ -1,0 +1,208 @@
+#pragma once
+
+// SAM-57: Jobs ABI v2 — три равноправных слоя, без фасадов.
+//
+// Поправка владельца: никаких толстых фасадов. Каждый слой ниже — полный:
+// эталонный скрипт пишется (а) целиком на low-level, (б) целиком на core,
+// (в) смесью — без костылей.
+//
+// Слой 1 — low-level (`dota::jobs::ll`): прямые типизированные вызовы вербов
+// 1:1, хэндлы и их внутренности открыты (dota::JobsTaskDesc, dota::Lane,
+// dota::JobsPoolInfo из <dota/jobs_abi.hpp>).
+// Слой 2 — core (`dota::jobs`): тонкие прозрачные типы над тем же ABI
+// (видно, во что разворачивается; ноль скрытых аллокаций и состояния).
+// Слой 3 — opt-in (`dota::jobs::opt`): сахар поверх; каждая операция снабжена
+// low-level эквивалентом в комментарии.
+
+#include "dota/detail/abi_autogen.hpp"
+#include "dota/jobs_abi.hpp"
+
+namespace dota::jobs::ll {
+
+// Тонкая 1:1 обёртка: верб есть — вызываем, нет — честный fallback (false/0).
+inline bool pool_info(JobsPoolInfo* out) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Jobs_PoolInfo || !out)
+        return false;
+    detail::g_Api->Jobs_PoolInfo(out);
+    return true;
+}
+
+inline JobHandle spawn(const JobsTaskDesc& desc) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Jobs_Spawn)
+        return kInvalidJob;
+    return detail::g_Api->Jobs_Spawn(&desc);
+}
+
+inline void join2(JobHandle a, JobHandle b) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Jobs_Join2)
+        return;
+    detail::g_Api->Jobs_Join2(a, b);
+}
+
+inline ScopeId scope_enter(uint64_t owner_token) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Jobs_ScopeEnter)
+        return kInvalidScope;
+    return detail::g_Api->Jobs_ScopeEnter(owner_token);
+}
+
+// true = scope дренирован и закрыт; false = карантин хоста (задачи живы):
+// память плагина освобождать и выгружать модуль нельзя, добьёт CancelByOwner.
+inline bool scope_exit(ScopeId scope) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Jobs_ScopeExit)
+        return true; // пула нет — дренировать нечего
+    return detail::g_Api->Jobs_ScopeExit(scope);
+}
+
+inline bool yield_now() noexcept {
+    if (!detail::g_Api || !detail::g_Api->Jobs_YieldNow)
+        return false;
+    return detail::g_Api->Jobs_YieldNow();
+}
+
+inline uint64_t now_ns() noexcept {
+    if (!detail::g_Api || !detail::g_Api->Jobs_NowNs)
+        return 0;
+    return detail::g_Api->Jobs_NowNs();
+}
+
+inline uint64_t tick_remaining_ns() noexcept {
+    if (!detail::g_Api || !detail::g_Api->Jobs_TickRemainingNs)
+        return 0;
+    return detail::g_Api->Jobs_TickRemainingNs();
+}
+
+inline SnapHandle snapshot_acquire(uint32_t tick) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Jobs_SnapshotAcquire)
+        return kInvalidSnap;
+    return detail::g_Api->Jobs_SnapshotAcquire(tick);
+}
+
+inline void snapshot_release(SnapHandle snap) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Jobs_SnapshotRelease)
+        return;
+    detail::g_Api->Jobs_SnapshotRelease(snap);
+}
+
+inline JobHandle lane_submit(Lane lane, const JobsTaskDesc& desc) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Jobs_LaneSubmit)
+        return kInvalidJob;
+    return detail::g_Api->Jobs_LaneSubmit(static_cast<uint8_t>(lane), &desc);
+}
+
+} // namespace dota::jobs::ll
+
+namespace dota::jobs {
+
+// Core: те же вербы, тот же ABI-под. TaskDesc — JobsTaskDesc с именованными
+// конструкторами (развёртка видна: каждое поле задаётся явно, как в struct).
+struct TaskDesc : JobsTaskDesc {
+    // Задача на внешнем ctx (памятью владеет модуль).
+    static TaskDesc Single(void (*fn)(void*), void* ctx,
+                           uint64_t owner) noexcept {
+        TaskDesc d{};
+        d.fn = fn;
+        d.ctx = ctx;
+        d.owner_token = owner;
+        d.lane = static_cast<uint8_t>(Lane::Default);
+        return d;
+    }
+    // Задача с inline-состоянием (до 64 байт; хост копирует в узел, ctx не нужен).
+    // Low-level эквивалент: заполнить state/state_size вручную.
+    static TaskDesc Inline(void (*fn)(void*), const void* bytes, uint8_t size,
+                           uint64_t owner) noexcept {
+        TaskDesc d{};
+        d.fn = fn;
+        d.ctx = nullptr;
+        d.owner_token = owner;
+        d.lane = static_cast<uint8_t>(Lane::Default);
+        if (bytes && size > 0 && size <= 64) {
+            d.state_size = size;
+            for (uint8_t i = 0; i < size; ++i)
+                d.state[i] = static_cast<const uint8_t*>(bytes)[i];
+        }
+        return d;
+    }
+
+    TaskDesc& OnLane(Lane lane) noexcept {
+        this->lane = static_cast<uint8_t>(lane);
+        return *this;
+    }
+    TaskDesc& WithDeadline(uint32_t tick) noexcept {
+        this->deadline_tick = tick;
+        return *this;
+    }
+    TaskDesc& WithStop(const volatile uint32_t* flag) noexcept {
+        this->stop_flag = flag;
+        return *this;
+    }
+};
+
+inline constexpr Lane kCritical = Lane::Critical;
+inline constexpr Lane kDefault = Lane::Default;
+inline constexpr Lane kBackground = Lane::Background;
+
+// Core-ожидание пары (видно: прямой Jobs_Join2; 0 = пустой handle).
+inline void wait(JobHandle a, JobHandle b) noexcept {
+    ll::join2(a, b);
+}
+
+// Core-scope: явные Enter/Exit, никакой магии в деструкторе — выход всегда
+// виден в коде (scope.Exit()). Незакрытый scope подбирает CancelByOwner.
+// Exit возвращает false при карантине: задачи живы, unload запрещён.
+struct Scope {
+    ScopeId id = kInvalidScope;
+
+    static Scope Enter(uint64_t owner) noexcept {
+        Scope s{};
+        s.id = ll::scope_enter(owner);
+        return s;
+    }
+    bool Exit() noexcept {
+        if (id == kInvalidScope)
+            return true;
+        if (!ll::scope_exit(id))
+            return false; // карантин: id сохранён для повтора
+        id = kInvalidScope;
+        return true;
+    }
+};
+
+} // namespace dota::jobs
+
+namespace dota::jobs::opt {
+
+// Opt-in сахар. Low-level эквивалент каждого — в комментарии (требование слоёв).
+
+// Критичная задача (результат нужен в этом тике).
+// Эквивалент: TaskDesc::Single(fn, ctx, owner).OnLane(Lane::Critical) + ll::spawn.
+inline JobHandle critical(void (*fn)(void*), void* ctx,
+                          uint64_t owner) noexcept {
+    TaskDesc d = TaskDesc::Single(fn, ctx, owner).OnLane(Lane::Critical);
+    return ll::spawn(d);
+}
+
+// Фоновая задача (идёт при пустых остальных, первая жертва отмены).
+// Эквивалент: TaskDesc::Single(fn, ctx, owner).OnLane(Lane::Background) + ll::spawn.
+inline JobHandle background(void (*fn)(void*), void* ctx,
+                            uint64_t owner) noexcept {
+    TaskDesc d = TaskDesc::Single(fn, ctx, owner).OnLane(Lane::Background);
+    return ll::spawn(d);
+}
+
+// Уступка внутри длинной задачи: выполнить чужое + проверить stop/дедлайн.
+// Эквивалент: if (ll::yield_now()) return; // сворачиваемся
+inline bool yield_if_needed() noexcept {
+    return ll::yield_now();
+}
+
+// Structured scope вокруг f: вход, работа, дренированный выход.
+// Эквивалент: auto s = Scope::Enter(owner); f(s); s.Exit();
+// Возвращает false при карантине (задачи живы, unload запрещён).
+template <typename Fn>
+inline bool with_scope(uint64_t owner, Fn& f) noexcept {
+    Scope s = Scope::Enter(owner);
+    f(s);
+    return s.Exit();
+}
+
+} // namespace dota::jobs::opt

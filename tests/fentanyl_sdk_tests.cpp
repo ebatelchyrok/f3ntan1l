@@ -11746,6 +11746,376 @@ bool RunSuite40(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE 57: SAM-57 Jobs ABI v2 ====================
+// Хост-пул: work stealing, 4–10 воркеров, полосы, 13 логических вербов
+// (16 указателей), capability-фильтр kCapJobs.
+
+namespace suite57 {
+
+struct CountCtx {
+  std::atomic<int> *out = nullptr;
+};
+
+void CountThunk(void *ctx) noexcept {
+  auto *c = static_cast<CountCtx *>(ctx);
+  c->out->fetch_add(1, std::memory_order_acq_rel);
+}
+
+std::atomic<int> g_inline_seen{-1};
+
+void InlineThunk(void *p) noexcept {
+  int v = 0;
+  std::memcpy(&v, p, sizeof(v));
+  g_inline_seen.store(v, std::memory_order_release);
+}
+
+struct NestedCtx {
+  const dota::detail::CoreApiTable *api = nullptr;
+  std::atomic<int> *done = nullptr;
+};
+
+void NestedInnerThunk(void *ctx) noexcept {
+  static_cast<std::atomic<int> *>(ctx)->fetch_add(1, std::memory_order_acq_rel);
+}
+
+void NestedOuterThunk(void *ctx) noexcept {
+  auto *c = static_cast<NestedCtx *>(ctx);
+  dota::JobsTaskDesc d{};
+  d.fn = &NestedInnerThunk;
+  d.ctx = c->done;
+  d.owner_token = 0x57EEULL;
+  const uint64_t a = c->api->Jobs_Spawn(&d);
+  const uint64_t b = c->api->Jobs_Spawn(&d);
+  c->api->Jobs_Join2(a, b); // воркер-путь Join2: helping вместо ожидания
+}
+
+std::atomic<int> g_yield_seen{-2};
+
+void YieldThunk(void *ctx) noexcept {
+  (void)ctx;
+  const bool stop = dota::detail::g_Api && dota::detail::g_Api->Jobs_YieldNow &&
+                    dota::detail::g_Api->Jobs_YieldNow();
+  g_yield_seen.store(stop ? 1 : 0, std::memory_order_release);
+}
+
+struct SeqCtx {
+  std::atomic<int> *seq = nullptr;
+  int *out = nullptr;
+};
+
+void SeqThunk(void *ctx) noexcept {
+  auto *c = static_cast<SeqCtx *>(ctx);
+  *c->out = c->seq->fetch_add(1, std::memory_order_acq_rel);
+}
+
+std::atomic<int> g_bg_done{0};
+
+void BgSleepThunk(void *ctx) noexcept {
+  Sleep(static_cast<DWORD>(*static_cast<const int *>(ctx)));
+  g_bg_done.fetch_add(1, std::memory_order_acq_rel);
+}
+
+struct SumCtx {
+  std::atomic<int64_t> *sum = nullptr;
+};
+
+void SumItemThunk(void *ctx, uint32_t idx) noexcept {
+  static_cast<SumCtx *>(ctx)->sum->fetch_add(static_cast<int64_t>(idx),
+                                             std::memory_order_relaxed);
+}
+
+bool WaitEq(const std::atomic<int> &f, int want, uint64_t timeout_ms) {
+  const uint64_t t0 = GetTickCount64();
+  while (f.load(std::memory_order_acquire) != want) {
+    if (GetTickCount64() - t0 > timeout_ms)
+      return false;
+    Sleep(1);
+  }
+  return true;
+}
+
+} // namespace suite57
+
+bool RunSuite57_JobsV2(const HostBindings &host,
+                       const dota::detail::CoreApiTable *api,
+                       const std::filesystem::path &test_obj) {
+  using namespace suite57;
+  std::printf("[Suite 57] SAM-57 host pool: work stealing, lanes, Jobs ABI "
+              "v2...\n");
+
+  // 1. Все 13 логических вербов (16 указателей) на месте при полном caps.
+  CHECK(api->Jobs_ParallelFor != nullptr);
+  CHECK(api->Jobs_EnqueueAsync != nullptr);
+  CHECK(api->Jobs_EnqueueMainTick != nullptr);
+  CHECK(api->Jobs_CancelByOwner != nullptr);
+  CHECK(api->Jobs_IsMainThread != nullptr);
+  CHECK(api->Jobs_PoolInfo != nullptr);
+  CHECK(api->Jobs_Spawn != nullptr);
+  CHECK(api->Jobs_Join2 != nullptr);
+  CHECK(api->Jobs_ScopeEnter != nullptr);
+  CHECK(api->Jobs_ScopeExit != nullptr);
+  CHECK(api->Jobs_YieldNow != nullptr);
+  CHECK(api->Jobs_NowNs != nullptr);
+  CHECK(api->Jobs_TickRemainingNs != nullptr);
+  CHECK(api->Jobs_SnapshotAcquire != nullptr);
+  CHECK(api->Jobs_SnapshotRelease != nullptr);
+  CHECK(api->Jobs_LaneSubmit != nullptr);
+
+  // 2. PoolInfo: 4–10 воркеров, игровой поток вне пула.
+  {
+    dota::JobsPoolInfo pi{};
+    api->Jobs_PoolInfo(&pi);
+    CHECK(pi.worker_count >= 4 && pi.worker_count <= 10);
+    CHECK(pi.is_main_thread == 1);
+    CHECK(pi.is_worker_thread == 0);
+    CHECK(pi.worker_index == dota::kNoWorker);
+    std::printf("[Suite 57] pool workers=%u\n", pi.worker_count);
+  }
+
+  // 3. Spawn + Join2 (сторонний поток), inline-state 64Б.
+  {
+    std::atomic<int> done{0};
+    CountCtx ctx{&done};
+    dota::JobsTaskDesc d{};
+    d.fn = &CountThunk;
+    d.ctx = &ctx;
+    d.owner_token = 0x5701ULL;
+    const uint64_t ha = api->Jobs_Spawn(&d);
+    const uint64_t hb = api->Jobs_Spawn(&d);
+    CHECK(ha != 0 && hb != 0 && ha != hb);
+    api->Jobs_Join2(ha, hb);
+    CHECK(done.load(std::memory_order_acquire) == 2);
+    api->Jobs_Join2(0, 0); // пустые handle — no-op
+
+    g_inline_seen.store(-1, std::memory_order_release);
+    dota::JobsTaskDesc di{};
+    di.fn = &InlineThunk;
+    di.owner_token = 0x5701ULL;
+    const int want = 0x12345678;
+    std::memcpy(di.state, &want, sizeof(want));
+    di.state_size = sizeof(want);
+    const uint64_t hi = api->Jobs_Spawn(&di);
+    CHECK(hi != 0);
+    api->Jobs_Join2(hi, 0);
+    CHECK(WaitEq(g_inline_seen, want, 10000));
+  }
+
+  // 4. Join2 с воркера: helping, без дедлока.
+  {
+    std::atomic<int> done{0};
+    NestedCtx ctx{api, &done};
+    dota::JobsTaskDesc d{};
+    d.fn = &NestedOuterThunk;
+    d.ctx = &ctx;
+    d.owner_token = 0x57EEULL;
+    const uint64_t h = api->Jobs_Spawn(&d);
+    CHECK(h != 0);
+    api->Jobs_Join2(h, 0);
+    CHECK(done.load(std::memory_order_acquire) == 2);
+  }
+
+  // 5. YieldNow: без флага — false; с поднятым stop — true.
+  {
+    g_yield_seen.store(-2, std::memory_order_release);
+    dota::JobsTaskDesc d{};
+    d.fn = &YieldThunk;
+    d.ctx = nullptr;
+    d.owner_token = 0x5705ULL;
+    api->Jobs_Join2(api->Jobs_Spawn(&d), 0);
+    CHECK(WaitEq(g_yield_seen, 0, 10000));
+
+    volatile uint32_t stop = 1;
+    d.fn = &YieldThunk;
+    d.stop_flag = &stop;
+    g_yield_seen.store(-2, std::memory_order_release);
+    api->Jobs_Join2(api->Jobs_Spawn(&d), 0);
+    CHECK(WaitEq(g_yield_seen, 1, 10000));
+  }
+
+  // 6. Часы: монотонность + остаток бюджета тика.
+  {
+    host.Tick(5701, 0.033f);
+    const uint64_t t1 = api->Jobs_NowNs();
+    const uint64_t t2 = api->Jobs_NowNs();
+    CHECK(t1 != 0 && t2 >= t1);
+    const uint64_t rem = api->Jobs_TickRemainingNs();
+    CHECK(rem <= 34000000ULL);
+  }
+
+  // 7. Снапшот-реестр (интерфейс М2): acquire/release, 0 — no-op.
+  {
+    const uint64_t s1 = api->Jobs_SnapshotAcquire(5701);
+    const uint64_t s2 = api->Jobs_SnapshotAcquire(0);
+    CHECK(s1 != 0 && s2 != 0 && s1 != s2);
+    api->Jobs_SnapshotRelease(s1);
+    api->Jobs_SnapshotRelease(s2);
+    api->Jobs_SnapshotRelease(0);
+    api->Jobs_SnapshotRelease(s1); // повторный release — no-op
+  }
+
+  // 8. ScopeEnter/Exit: вход, привязка задач, идемпотентный выход.
+  {
+    const uint64_t scope = api->Jobs_ScopeEnter(0x5708ULL);
+    CHECK(scope != 0);
+    CHECK(api->Jobs_ScopeEnter(0) == 0);
+    std::atomic<int> done{0};
+    CountCtx ctx{&done};
+    dota::JobsTaskDesc d{};
+    d.fn = &CountThunk;
+    d.ctx = &ctx;
+    d.owner_token = 0x5708ULL;
+    api->Jobs_Join2(api->Jobs_Spawn(&d), 0);
+    CHECK(done.load(std::memory_order_acquire) == 1);
+    CHECK(api->Jobs_ScopeExit(scope)); // дренирован — true
+    CHECK(api->Jobs_ScopeExit(scope)); // идемпотентно — true
+    CHECK(api->Jobs_ScopeExit(0));
+    CHECK(api->Jobs_ScopeExit(0xDEADULL));
+  }
+
+  // 9. LaneSubmit: невалидная полоса — 0; Critical обгоняет Background.
+  {
+    dota::JobsTaskDesc d{};
+    d.fn = &CountThunk;
+    d.owner_token = 0x5709ULL;
+    CHECK(api->Jobs_LaneSubmit(3, &d) == 0);
+    CHECK(api->Jobs_LaneSubmit(9, &d) == 0);
+
+    const int kBg = 40;
+    const int kBgMs = 50;
+    g_bg_done.store(0, std::memory_order_release);
+    std::atomic<int> seq{0};
+    int seq_crit = -1, seq_probe = -1;
+    SeqCtx cctx{&seq, &seq_crit}, pctx{&seq, &seq_probe};
+    dota::JobsTaskDesc db{};
+    db.fn = &BgSleepThunk;
+    db.ctx = const_cast<int *>(&kBgMs);
+    db.owner_token = 0x5709ULL;
+    db.lane = static_cast<uint8_t>(dota::Lane::Background);
+    uint64_t bg[40];
+    for (int i = 0; i < kBg; ++i) {
+      bg[i] = api->Jobs_LaneSubmit(static_cast<uint8_t>(dota::Lane::Background), &db);
+      CHECK(bg[i] != 0);
+    }
+    dota::JobsTaskDesc dc{};
+    dc.fn = &SeqThunk;
+    dc.ctx = &cctx;
+    dc.owner_token = 0x5709ULL;
+    const uint64_t hcrit = api->Jobs_LaneSubmit(
+        static_cast<uint8_t>(dota::Lane::Critical), &dc);
+    dota::JobsTaskDesc dp{};
+    dp.fn = &SeqThunk;
+    dp.ctx = &pctx;
+    dp.owner_token = 0x5709ULL;
+    const uint64_t hprobe = api->Jobs_LaneSubmit(
+        static_cast<uint8_t>(dota::Lane::Background), &dp);
+    CHECK(hcrit != 0 && hprobe != 0);
+    api->Jobs_Join2(hcrit, hprobe);
+    CHECK(seq_crit >= 0 && seq_probe >= 0 && seq_crit < seq_probe);
+    for (int i = 0; i < kBg; ++i)
+      api->Jobs_Join2(bg[i], 0);
+    CHECK(g_bg_done.load(std::memory_order_acquire) == kBg);
+  }
+
+  // 10. ParallelFor со splitting: точная сумма на 100k (порядок не важен).
+  {
+    std::atomic<int64_t> sum{0};
+    SumCtx ctx{&sum};
+    api->Jobs_ParallelFor(100000, &SumItemThunk, &ctx);
+    CHECK(sum.load(std::memory_order_acquire) == 4999950000LL);
+  }
+
+  // 11. Reload под нагрузкой: CancelByOwner возвращается, учёт — нули.
+  {
+    constexpr uint64_t kOwner = 0x5711ULL;
+    const int kTasks = 32;
+    const int kMs = 30;
+    for (int i = 0; i < kTasks; ++i) {
+      dota::JobsTaskDesc d{};
+      d.fn = &BgSleepThunk;
+      d.ctx = const_cast<int *>(&kMs);
+      d.owner_token = kOwner;
+      CHECK(api->Jobs_Spawn(&d) != 0);
+    }
+    std::atomic<int> cancel_done{0};
+    std::thread canceller([api, &cancel_done]() noexcept {
+      api->Jobs_CancelByOwner(kOwner);
+      cancel_done.store(1, std::memory_order_release);
+    });
+    CHECK(WaitEq(cancel_done, 1, 30000));
+    canceller.join();
+    bool idle = false;
+    const uint64_t t0 = GetTickCount64();
+    while (GetTickCount64() - t0 < 5000) {
+      dota::JobsPoolInfo pi{};
+      api->Jobs_PoolInfo(&pi);
+      if (pi.queued_total == 0 && pi.active_total == 0) {
+        idle = true;
+        break;
+      }
+      Sleep(5);
+    }
+    CHECK(idle);
+  }
+
+  // 12. Бенч: кривая SoA-батчей + overhead spawn (печать; полная кривая
+  // 1/4/6/10 воркеров — живая проверка владельца: N задаётся хостом до старта).
+  {
+    dota::JobsPoolInfo pi{};
+    api->Jobs_PoolInfo(&pi);
+    std::atomic<int64_t> sum{0};
+    SumCtx ctx{&sum};
+    const uint64_t t0 = GetTickCount64();
+    api->Jobs_ParallelFor(200000, &SumItemThunk, &ctx);
+    const uint64_t dt = GetTickCount64() - t0;
+    CHECK(sum.load(std::memory_order_acquire) == 19999900000LL);
+    std::printf("[Suite 57] bench: workers=%u parallel_for_200k=%llums\n",
+                pi.worker_count, static_cast<unsigned long long>(dt));
+
+    std::atomic<int> done{0};
+    CountCtx cctx{&done};
+    dota::JobsTaskDesc d{};
+    d.fn = &CountThunk;
+    d.ctx = &cctx;
+    d.owner_token = 0x5712ULL;
+    const int kRounds = 1000;
+    const uint64_t s0 = GetTickCount64();
+    for (int i = 0; i < kRounds; ++i)
+      api->Jobs_Join2(api->Jobs_Spawn(&d), 0);
+    const uint64_t sdt = GetTickCount64() - s0;
+    CHECK(done.load(std::memory_order_acquire) == kRounds);
+    std::printf("[Suite 57] bench: %d x spawn+join2 = %llums (%.1fus/op)\n",
+                kRounds, static_cast<unsigned long long>(sdt),
+                static_cast<double>(sdt) * 1000.0 / kRounds);
+    CHECK(sdt < static_cast<uint64_t>(kRounds)); // <1мс/оп с запасом
+  }
+
+  // 13. Capability-фильтр: без kCapJobs все Jobs-указатели занулены.
+  {
+    host.UnloadAll();
+    const uint64_t kNoJobs = dota::coff::kCapAll & ~dota::coff::kCapJobs;
+    CHECK(host.LoadPluginEx(test_obj.c_str(), kNoJobs, 0));
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_ParallelFor") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_EnqueueAsync") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_CancelByOwner") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_PoolInfo") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_Spawn") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_Join2") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_ScopeEnter") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_ScopeExit") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_YieldNow") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_NowNs") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_TickRemainingNs") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_SnapshotAcquire") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_SnapshotRelease") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_LaneSubmit") == nullptr);
+    host.UnloadAll();
+  }
+
+  host.MockReset();
+  std::printf("[Suite 57] PASSED\n");
+  return true;
+}
+
 } // namespace
 } // namespace
 
@@ -11848,6 +12218,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite38(host, api);
   ok = ok && RunSuite39(host, api);
   ok = ok && RunSuite40(host, api);
+  ok = ok && RunSuite57_JobsV2(host, api, paths.test_obj);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

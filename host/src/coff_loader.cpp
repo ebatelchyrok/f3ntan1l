@@ -834,6 +834,17 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
     api->Jobs_EnqueueAsync = nullptr;
     api->Jobs_EnqueueMainTick = nullptr;
     api->Jobs_CancelByOwner = nullptr;
+    api->Jobs_PoolInfo = nullptr;
+    api->Jobs_Spawn = nullptr;
+    api->Jobs_Join2 = nullptr;
+    api->Jobs_ScopeEnter = nullptr;
+    api->Jobs_ScopeExit = nullptr;
+    api->Jobs_YieldNow = nullptr;
+    api->Jobs_NowNs = nullptr;
+    api->Jobs_TickRemainingNs = nullptr;
+    api->Jobs_SnapshotAcquire = nullptr;
+    api->Jobs_SnapshotRelease = nullptr;
+    api->Jobs_LaneSubmit = nullptr;
     api->Planner_SubmitIntent = nullptr;
     api->Planner_IsScopePreempted = nullptr;
     api->Planner_ReleaseScope = nullptr;
