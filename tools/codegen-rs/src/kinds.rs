@@ -578,4 +578,77 @@ mod tests {
         assert_eq!(infer_special_type("crit_chance", &pins, &prev, &t), "float");
         assert_eq!(infer_special_type("mystery_xyz", &pins, &prev, &t), "float");
     }
+
+    #[test]
+    fn emit_kinds_golden_shape_sorted_and_deterministic() {
+        // Byte-shape golden for the full emit_kinds chain (hermetic, no VPK):
+        // rows sorted by hash (the FindSpecialKind binary-search contract),
+        // HEADER/TRAILER wiring, the Percent enumerator + trait emitted by
+        // the generator template itself (never by hand-editing the .gen.hpp),
+        // and byte-identical reruns (the pipeline renders twice).
+        let t = KindTables {
+            pins: vec![
+                TypePin { key: "damage_pct".to_string(), rtype: "Percent".to_string() },
+                TypePin { key: "blink_range".to_string(), rtype: "Distance".to_string() },
+            ],
+            force_float: vec![],
+            bool_prefixes: vec!["has".to_string()],
+            qualifiers: vec![],
+            duration_nouns: vec!["cooldown".to_string()],
+            duration_pairs: vec![],
+            generic_excludes: vec![],
+            distance_nouns: vec!["radius".to_string()],
+        };
+        let raws = vec![
+            ("DamagePct".to_string(), "damage_pct".to_string()),
+            ("SplashPct".to_string(), "splash_pct".to_string()),
+            ("BlinkRange".to_string(), "blink_range".to_string()),
+            ("StunCooldown".to_string(), "stun_cooldown".to_string()),
+            ("HasScepter".to_string(), "has_scepter".to_string()),
+        ];
+        let mut prev = HashMap::new();
+        prev.insert(crate::fnv1a_32("splash_pct"), "float".to_string());
+        let (out, n) = emit_kinds(&raws, &t, &prev).unwrap();
+        assert_eq!(n, raws.len());
+        let (out2, n2) = emit_kinds(&raws, &t, &prev).unwrap();
+        assert_eq!((out.clone(), n), (out2, n2));
+        // Template wiring: enum member and trait come from HEADER/TRAILER.
+        assert!(out.starts_with(HEADER));
+        assert!(out.ends_with(TRAILER));
+        assert!(out.contains("    Percent,\n"));
+        assert!(out.contains(
+            "SpecialKindType<SpecialValueKind::Percent> { using Type = Percent; }"
+        ));
+        // Row contract: `{0xHASHu, SpecialValueKind::Kind},` lines, strictly
+        // ascending by hash between HEADER and TRAILER.
+        let body = &out[HEADER.len()..out.len() - TRAILER.len()];
+        let mut hashes: Vec<u32> = Vec::new();
+        for line in body.lines() {
+            let line = line.trim();
+            if line.is_empty() {
+                continue;
+            }
+            assert!(line.starts_with("{0x") && line.ends_with("},"), "row shape: {line}");
+            hashes.push(u32::from_str_radix(&line[3..11], 16).unwrap());
+        }
+        assert_eq!(hashes.len(), raws.len());
+        let mut sorted = hashes.clone();
+        sorted.sort_unstable();
+        assert_eq!(hashes, sorted, "rows must be sorted by hash");
+        // Kind mapping for this corpus: pin, suffix-beats-stale-prev, pin,
+        // duration noun, bool prefix.
+        for (raw, member) in [
+            ("damage_pct", "Percent"),
+            ("splash_pct", "Percent"),
+            ("blink_range", "Distance"),
+            ("stun_cooldown", "Duration"),
+            ("has_scepter", "Bool"),
+        ] {
+            let h = crate::fnv1a_32(raw);
+            assert!(
+                out.contains(&format!("{{0x{h:08X}u, SpecialValueKind::{member}}}")),
+                "key {raw} must render as {member}"
+            );
+        }
+    }
 }
