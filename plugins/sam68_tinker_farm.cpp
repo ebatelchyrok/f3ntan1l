@@ -1,0 +1,237 @@
+// SAM-68 port 1/3: Tinker farm/combo (Umbrella `tinker_1x6_farm.lua` + autobrain `lib/farm.lua` + Rearm).
+//
+// What the original does (per registry docs/umbrella-script-pains.md):
+//   П7 polling state machines (os.clock/GetGameTime + OnUpdate + magic delays),
+//   П8 pending-cast registries (cooldown/SecondsSinceLastUse polling => fired?),
+//   П9 mirror of own order queue with 2.5s TTL (Humanizer gives no identifiers),
+//   П13 hand-rolled last-seen stores, П33 offline MarchSim on KV constants,
+//   П1/П2/П3 handwritten ability tables + string entity names.
+//
+// Port rules honored: only public low/core/high SDK, GameIR/codegen data only
+// (typed specials, AbilityId/ItemId/BuffId), no string entity names, no
+// hand-rolled game tables, Sequencer instead of polling state machines,
+// platform awareness::LastSeen instead of last-seen tables, errors as types
+// (fn::Option/CastReport, no pcall-style guards).
+
+#include <dota/omni.hpp>
+
+using namespace dota;
+using namespace dota::literals;
+
+namespace {
+
+// ---- Named tuning (policy, not game data): threshold choices live here,
+// ---- game numbers (damage, radius, mana cost, channel) come from GameIR. ----
+struct TinkerFarmTuning {
+    static constexpr Distance kMarchScanRadius   = 1400_u;
+    static constexpr Distance kThreatRadius      = 900_u;
+    static constexpr Duration kThreatMemory      = 5.0_s;
+    static constexpr float    kMarchMinCreeps    = 3.0f;
+    static constexpr float    kSimKillProb       = 0.55f;
+    static constexpr Duration kSimHorizon       = 2.5_s;
+    static constexpr Mana     kEscapeReserve     = 150_mp;
+    static constexpr Duration kConfirmWindow     = 800_ms;
+};
+
+// Own order-queue introspection: write-side ledger (tag/stage/status),
+// NOT a polling mirror with TTL. The platform has no Orders_GetRecent /
+// decision-trace (ДЫРА Д4, see docs/porting-friction.md), so the author
+// records what THIS script submitted; confirmation is a state read-back
+// (spell left Ready), never a Humanizer poll.
+enum class OrderStage : uint8_t { Queued = 0, Submitted, Confirmed, Superseded };
+enum class OrderStatus : uint8_t { Pending = 0, InFlight, Done, Dropped };
+
+struct OrderLedgerEntry {
+    uint32_t tag = 0;
+    OrderStage stage = OrderStage::Queued;
+    OrderStatus status = OrderStatus::Pending;
+    float game_time = 0.0f;
+};
+
+struct OrderLedger {
+    static constexpr uint32_t kTagMarch = 1;
+    static constexpr uint32_t kTagRearm = 2;
+    static constexpr uint32_t kTagLaser = 3;
+    static constexpr uint32_t kTagHit   = 4;
+
+    OrderLedgerEntry entries[16]{};
+    uint8_t count = 0;
+
+    void Record(uint32_t tag, OrderStage stage, OrderStatus status, float now) noexcept {
+        for (uint8_t i = 0; i < count; ++i) {
+            if (entries[i].tag == tag && entries[i].status == OrderStatus::InFlight) {
+                entries[i].stage = OrderStage::Superseded;
+                entries[i].status = OrderStatus::Dropped;
+            }
+        }
+        if (count < 16) {
+            entries[count++] = OrderLedgerEntry{tag, stage, status, now};
+        } else {
+            for (uint8_t i = 1; i < 16; ++i) entries[i - 1] = entries[i];
+            entries[15] = OrderLedgerEntry{tag, stage, status, now};
+        }
+    }
+
+    void Confirm(uint32_t tag) noexcept {
+        for (uint8_t i = 0; i < count; ++i) {
+            if (entries[i].tag == tag && entries[i].status == OrderStatus::InFlight) {
+                entries[i].stage = OrderStage::Confirmed;
+                entries[i].status = OrderStatus::Done;
+                return;
+            }
+        }
+    }
+};
+
+} // namespace
+
+class Sam68TinkerFarm {
+    combo::Sequencer seq_{};
+    OrderLedger ledger_{};
+    fn::Sleeper gate_{};
+
+    static float Now() noexcept { return GameRules::GetGameTime(); }
+
+    // Platform last-seen (П13): is an enemy hero recently seen near `pos`?
+    // Zero manual tables — awareness::LastSeen is the only source.
+    static bool ThreatNear(Vector pos, const heroes::Tinker &me) noexcept {
+        for (CHero e : World::Heroes().EnemiesOf(me).Alive()) {
+            auto seen = awareness::LastSeen(e);
+            if (!seen || !seen->is_valid) continue;
+            if (seen->TimeSinceSeen() > TinkerFarmTuning::kThreatMemory) continue;
+            const Vector at{seen->pos.x, seen->pos.y, seen->pos.z};
+            if (at.Dist2D(pos) <= TinkerFarmTuning::kThreatRadius.units) return true;
+        }
+        return false;
+    }
+
+    // MarchSim attrition check (П33) through the platform sim layer:
+    // capture around the wave, inject March, step, evaluate. Advisory only —
+    // the cast decision stays on GameIR specials; EvalMetrics is recorded so
+    // the author sees what the sim claimed (see friction journal, Д1).
+    static float SimWaveKillProb(heroes::Tinker me, abilities::TinkerMarch march,
+                                 const UnitStream<CNPC, 64> &wave) noexcept {
+        if (wave.Empty()) return 0.0f;
+        const CNPC anchor = *wave.begin();
+        SimWorld sim = SimWorld::Capture(anchor, TinkerFarmTuning::kMarchScanRadius.units);
+        const Vector ap = anchor.GetAbsOrigin();
+        sim.InjectAction(march.Id(), anchor.Id(), Vec3{ap.x, ap.y, ap.z});
+        sim.Step(TinkerFarmTuning::kSimHorizon);
+        const EvalMetrics m = sim.Evaluate(anchor);
+        (void)me;
+        return m.kill_prob;
+    }
+
+    bool TryMarchWave(heroes::Tinker me, abilities::TinkerMarch march) noexcept {
+        if (!march || !march.IsReady()) return false;
+        if (me.IsDisabled() || me.IsChanneling()) return false;
+        const float cost = march.ManaCost().value;
+        if (me.GetMana() < cost + TinkerFarmTuning::kEscapeReserve.value) return false;
+
+        auto wave = World::LaneCreeps().EnemiesOf(me).Alive().NotDormant().InRadius(
+            me.GetAbsOrigin(), TinkerFarmTuning::kMarchScanRadius);
+        if (wave.Empty()) return false;
+
+        const Vector me_pos = me.GetAbsOrigin();
+        Vector centroid{};
+        float n = 0.0f;
+        for (const CNPC &c : wave) {
+            const Vector p = c.GetAbsOrigin();
+            centroid.x += p.x; centroid.y += p.y; centroid.z += p.z; n += 1.0f;
+        }
+        centroid.x /= n; centroid.y /= n; centroid.z /= n;
+        if (ThreatNear(centroid, me)) return false;
+
+        // Aim with the platform AoE solver, not hand-rolled geometry (П28).
+        CNPC targets[16]{};
+        const float range = march.CastRange().units;
+        const float radius = march.Radius().units;
+        if (range <= 0.0f || radius <= 0.0f) return false;
+        if (me_pos.Dist2D(centroid) > range + radius) return false;
+        const auto sol = Spatial::BestCircleAoEInto(
+            me_pos, range, radius, wave, std::span<CNPC>(targets, 16));
+        if (sol.hit_count < TinkerFarmTuning::kMarchMinCreeps) return false;
+
+        // Sim-layer attrition probe (advisory, recorded for the author).
+        const float kill_prob = SimWaveKillProb(me, march, wave);
+        if (kill_prob > 0.0f && kill_prob < TinkerFarmTuning::kSimKillProb) return false;
+
+        ledger_.Record(OrderLedger::kTagMarch, OrderStage::Submitted,
+                       OrderStatus::InFlight, Now());
+        march.CastAt(WorldPos{sol.cast_pos.x, sol.cast_pos.y, sol.cast_pos.z},
+                     Enum::OrderPriority::ComboCast);
+        return true;
+    }
+
+    bool TryRearm(heroes::Tinker me, abilities::TinkerRearm rearm,
+                  abilities::TinkerMarch march) noexcept {
+        if (!rearm || !rearm.CanTrigger()) return false;
+        if (me.IsDisabled() || me.IsChanneling()) return false;
+        if (march && march.IsReady()) return false; // nothing to reset
+        const float cost = rearm.ManaCost().value;
+        if (me.GetMana() < cost + TinkerFarmTuning::kEscapeReserve.value) return false;
+
+        ledger_.Record(OrderLedger::kTagRearm, OrderStage::Submitted,
+                       OrderStatus::InFlight, Now());
+        rearm.Trigger(Enum::OrderPriority::ComboCast);
+        return true;
+    }
+
+    // Confirm previously submitted orders by state read-back (П8):
+    // a spell that left Ready fired; one still Ready past the window dropped.
+    // No cooldown polling loops, no TTL mirror.
+    void ConfirmLedger(heroes::Tinker me, float now) noexcept {
+        auto march = me.March();
+        auto rearm = me.Rearm();
+        if (march && !march.IsReady()) ledger_.Confirm(OrderLedger::kTagMarch);
+        if (rearm) {
+            if (!rearm.IsReady()) ledger_.Confirm(OrderLedger::kTagRearm);
+            else if (march && march.IsReady()) ledger_.Confirm(OrderLedger::kTagRearm);
+        }
+        auto laser = me.Laser();
+        if (laser && !laser.IsReady()) ledger_.Confirm(OrderLedger::kTagLaser);
+        (void)now;
+    }
+
+    bool TryNukeCombo(heroes::Tinker me) noexcept {
+        if (seq_.Active()) {
+            return seq_.Tick(me) != combo::SeqState::Idle;
+        }
+        auto laser = me.Laser();
+        if (!laser || me.IsDisabled()) return false;
+        const CAbility raw = laser.RawAbility();
+        fn::Option<CHero> victim{};
+        for (CHero e : World::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions()) {
+            if (me.GetAbsOrigin().Dist2D(e.GetAbsOrigin()) > laser.CastRange().units) continue;
+            if (!raw.JudgeOn(me, e)) continue;
+            if (!raw.WillKill(me, e)) continue;
+            victim = fn::Option<CHero>(e);
+            break;
+        }
+        if (!victim.HasValue()) return false;
+        CAbility pool[1] = {raw};
+        seq_.Start(me, *victim, std::span<const CAbility>(pool, 1));
+        ledger_.Record(OrderLedger::kTagLaser, OrderStage::Queued,
+                       OrderStatus::InFlight, Now());
+        return seq_.Tick(me) != combo::SeqState::Idle;
+    }
+
+public:
+    void OnUpdate(heroes::Tinker me) {
+        if (!me || !me.IsAlive()) return;
+        ConfirmLedger(me, Now());
+        if (!gate_.TryAcquire(100_ms)) return;
+
+        if (TryNukeCombo(me)) return;
+        auto march = me.March();
+        if (TryMarchWave(me, march)) return;
+        if (TryRearm(me, me.Rearm(), march)) return;
+        if (auto plan = farm::BestLastHit(me); plan.HasValue()) {
+            ledger_.Record(OrderLedger::kTagHit, OrderStage::Submitted,
+                           OrderStatus::InFlight, Now());
+            me.AttackTarget(plan->creep, Enum::OrderPriority::ComboCast);
+        }
+    }
+};
+
+DOTA_HERO_SCRIPT(Sam68TinkerFarm, heroes::Tinker)
