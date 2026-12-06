@@ -333,6 +333,11 @@ void Jobs_ParallelFor(uint32_t count, void (*fn)(void *ctx, uint32_t idx),
   host::g_JobSystem.ParallelFor(count, fn, ctx);
 }
 
+void Jobs_ParallelForEx(uint32_t count, void (*fn)(void *ctx, uint32_t idx),
+                         void *ctx, uint32_t min_batch) {
+  host::g_JobSystem.ParallelFor(count, fn, ctx, min_batch);
+}
+
 void Jobs_EnqueueAsync(void (*fn)(void *ctx), void *ctx, uint64_t owner_token) {
   if (owner_token != 0) {
     if (auto *env = host::ResolveCallerCoffEnv())
@@ -354,7 +359,9 @@ void Jobs_CancelByOwner(uint64_t owner_token) {
   LARGE_INTEGER qpf{}, t0{};
   QueryPerformanceFrequency(&qpf);
   QueryPerformanceCounter(&t0);
-  host::g_JobSystem.CancelByOwner(owner_token);
+  // Верб намеренно void (ABI стабилен): карантин виден в диагностике ниже,
+  // unload-путь хоста опрашивает bool напрямую через CancelJobsByOwner.
+  const bool drained = host::g_JobSystem.CancelByOwner(owner_token);
   LARGE_INTEGER t1{};
   QueryPerformanceCounter(&t1);
   const uint64_t elapsed_us =
@@ -363,9 +370,11 @@ void Jobs_CancelByOwner(uint64_t owner_token) {
                          : 0ULL;
   char msg[192]{};
   std::snprintf(msg, sizeof(msg),
-                "[Fentanyl] CancelByOwner owner=0x%llX elapsed_us=%llu\n",
+                "[Fentanyl] CancelByOwner owner=0x%llX elapsed_us=%llu "
+                "quarantined=%d\n",
                 static_cast<unsigned long long>(owner_token),
-                static_cast<unsigned long long>(elapsed_us));
+                static_cast<unsigned long long>(elapsed_us),
+                drained ? 0 : 1);
   OutputDebugStringA(msg);
   dota::FlightRecordEntry rec{};
   rec.tick = host::g_Runtime.tick_count;

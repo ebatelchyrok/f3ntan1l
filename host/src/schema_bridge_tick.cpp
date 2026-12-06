@@ -1007,9 +1007,12 @@ void SweepQuotaForModule(CoffEnvironment *env) noexcept {
     _aligned_free(p);
 }
 
-void CancelJobsByOwner(uint64_t owner_token) noexcept {
+// true = owner дренирован, модуль можно выгружать; false = карантин
+// (§6.4 Р7): задачи живы, память плагина и образ трогать нельзя.
+bool CancelJobsByOwner(uint64_t owner_token) noexcept {
   if (owner_token != 0)
-    g_JobSystem.CancelByOwner(owner_token);
+    return g_JobSystem.CancelByOwner(owner_token);
+  return true;
 }
 
 // Erase every widget created by module_id in ids (callbacks cleared first

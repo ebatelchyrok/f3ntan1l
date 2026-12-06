@@ -47,10 +47,27 @@ inline ScopeId scope_enter(uint64_t owner_token) noexcept {
 
 // true = scope дренирован и закрыт; false = карантин хоста (задачи живы):
 // память плагина освобождать и выгружать модуль нельзя, добьёт CancelByOwner.
+// Пула/верба нет → true: дренировать нечего (задач без пула не существует),
+// карантин возможен только когда верб есть и вернул false.
 inline bool scope_exit(ScopeId scope) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_ScopeExit)
-        return true; // пула нет — дренировать нечего
+        return true;
     return detail::g_Api->Jobs_ScopeExit(scope);
+}
+
+// Сырой ParallelFor с min_batch-подсказкой (п.5): вор хоста не делит интервал
+// мельче min_batch; 0 = эвристика хоста. Без верба Ex — честный fallback на
+// старый Jobs_ParallelFor (подсказка игнорируется, семантика та же).
+inline void parallel_for_ex(uint32_t count, void (*fn)(void* ctx, uint32_t idx),
+                            void* ctx, uint32_t min_batch) noexcept {
+    if (!detail::g_Api)
+        return;
+    if (detail::g_Api->Jobs_ParallelForEx) {
+        detail::g_Api->Jobs_ParallelForEx(count, fn, ctx, min_batch);
+        return;
+    }
+    if (detail::g_Api->Jobs_ParallelFor)
+        detail::g_Api->Jobs_ParallelFor(count, fn, ctx);
 }
 
 inline bool yield_now() noexcept {

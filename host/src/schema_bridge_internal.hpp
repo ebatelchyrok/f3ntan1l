@@ -552,6 +552,10 @@ struct RangeBatch {
   void *ctx = nullptr;
   uint32_t count = 0;
   uint32_t grain = 1;
+  // Пол stealing-сплита из min_batch-подсказки плагина (п.5): вор не делит
+  // интервал мельче min_batch. Стартовую нарезку не грубит — крупные батчи
+  // всё равно раздаются многим ворам, мельче hint не дробимся.
+  uint32_t min_batch = 0;
   uint64_t owner_token = 0;
   std::atomic<uint32_t> done{0};
   std::mutex mtx;
@@ -711,10 +715,13 @@ struct ActiveJobExec {
   void (*fn)(void *ctx) = nullptr;
   uint64_t enqueue_ns = 0;
   // Точный ключ Single-узла (уникален на пул); 0 — нет узла (main-tick,
-  // ParallelFor-срезы вызывающего). Снятие по wait_id вместо кортежа
-  // (tid, fn, enqueue_ns, owner): два одинаковых Single на одном потоке
+  // ParallelFor-срезы вызывающего, Range-срезы). Снятие по wait_id вместо
+  // кортежа, а без узла — по расширенному кортежу (tid, fn, enqueue_ns,
+  // owner, scope, lane, slice): два одинаковых Single на одном потоке
   // (вложенный Join2-helping) в пределах одного тика SteadyNs больше не
-  // снимают чужую запись.
+  // снимают чужую запись; классы записей без узла (main-tick/helper/Range)
+  // и чужие owner/scope больше не пересекаются. Ключ диагностический:
+  // остаточное окно — один поток и один тик SteadyNs.
   uint64_t wait_id = 0;
 };
 
@@ -1164,6 +1171,9 @@ class HostJobSystem {
   static constexpr uint32_t kMaxWorkers = 10;
   static constexpr int kStealTries = 4;
   static constexpr uint64_t kScopeDrainTimeoutNs = 10'000'000'000ULL;
+  // Таймаут owner-дренирования (§6.4 Р7): тот же бюджет, что у scope —
+  // зависший owner без scope не блокирует reload/unload навсегда.
+  static constexpr uint64_t kOwnerDrainTimeoutNs = 10'000'000'000ULL;
   static constexpr uint64_t kDrainDiagThresholdNs = 500'000'000ULL;
   // Потолок waits_: сверх него SubmitDesc подбирает завершённые (done) записи,
   // оставленные fire-and-forget без Join2. In-flight записи не трогаем.
@@ -1330,11 +1340,14 @@ class HostJobSystem {
     std::lock_guard<std::mutex> lock(mtx_);
     for (size_t i = active_execs_.size(); i > 0; --i) {
       const ActiveJobExec &c = active_execs_[i - 1];
-      const bool match = (e.wait_id != 0)
-                                 ? (c.tid == e.tid && c.wait_id == e.wait_id)
-                                 : (c.tid == e.tid && c.fn == e.fn &&
-                                    c.enqueue_ns == e.enqueue_ns &&
-                                    c.owner_token == e.owner_token);
+      const bool match =
+          (e.wait_id != 0)
+              ? (c.tid == e.tid && c.wait_id == e.wait_id)
+              : (c.tid == e.tid && c.fn == e.fn &&
+                 c.enqueue_ns == e.enqueue_ns &&
+                 c.owner_token == e.owner_token &&
+                 c.scope_id == e.scope_id && c.lane == e.lane &&
+                 c.parallel_slice == e.parallel_slice);
       if (match) {
         active_execs_.erase(active_execs_.begin() +
                             static_cast<ptrdiff_t>(i - 1));
@@ -1508,7 +1521,9 @@ class HostJobSystem {
     }
     uint32_t lo = n->range_lo;
     uint32_t hi = n->range_hi;
-    const uint32_t split_min = batch->grain * 4u + 1u;
+    uint32_t split_min = batch->grain * 4u + 1u;
+    if (batch->min_batch > split_min)
+      split_min = batch->min_batch;
     while (hi - lo > split_min) {
       const uint32_t mid = lo + (hi - lo) / 2u;
       JobNode *rest = AllocNode();
@@ -1672,8 +1687,11 @@ public:
              g_HostProcessTerminating.load(std::memory_order_acquire));
   }
 
+  // min_batch (п.5, Jobs_ParallelForEx): пол разреза при stealing-сплите —
+  // вор не делит интервал мельче min_batch. 0 = эвристика хоста (как раньше,
+  // путь Jobs_ParallelFor без изменений).
   void ParallelFor(uint32_t count, void (*fn)(void *ctx, uint32_t idx),
-                   void *ctx) {
+                   void *ctx, uint32_t min_batch = 0) {
     if (!fn || count == 0)
       return;
     if (tl_InWorkerThread || count == 1 ||
@@ -1702,6 +1720,7 @@ public:
       if (n_workers > 0 && !stopping_.load(std::memory_order_acquire)) {
         // Стартовый grain по числу сущностей (§6.1): воры делят дальше сами.
         batch.grain = (std::max)(1u, count / ((n_workers + 1u) * 4u));
+        batch.min_batch = min_batch;
       }
       live_batches_.insert(&batch);
     }
@@ -2076,11 +2095,16 @@ public:
     }
   }
 
-  void CancelByOwner(uint64_t owner_token) {
+  // true = owner дренирован, учёт зачищен, unload разрешён. false =
+  // карантин: таймаут вышел, а задачи с ctx в памяти плагина ещё живы —
+  // stop уже запрошен, флаги/скоупы/ожидания оставлены как есть, память
+  // плагина освобождать и выгружать модуль нельзя (добьёт повторный
+  // CancelByOwner после завершения задач). Диагностика in-flight — при
+  // таймауте (§6.4 Р7), а не только после успешного дренирования.
+  bool CancelByOwner(uint64_t owner_token) {
     // Reload = request_stop по owner-scope → дренирование → unload (§6.4 Р7).
     // Run-to-completion для активной работы; queued-работа сбрасывается с
-    // точным учётом. Бессрочно, как раньше: вызывающий не должен выгружать
-    // модуль с живыми задачами. Диагностика — при дренировании дольше 500мс.
+    // точным учётом.
     const uint64_t t0 = SteadyNs();
     {
       std::lock_guard<std::mutex> lock(mtx_);
@@ -2096,11 +2120,18 @@ public:
       if (parked_ > 0)
         work_cv_.notify_all();
     }
-    DrainOwner(owner_token, 0, 0);
+    // Дренирование с таймаутом (§6.4 Р7): зависший owner без scope больше
+    // не блокирует reload/unload навсегда и молча.
+    const bool ok = DrainOwner(owner_token, 0, kOwnerDrainTimeoutNs, false);
     if (g_HostProcessTerminating.load(std::memory_order_acquire))
-      return;
+      return true;
     {
       std::lock_guard<std::mutex> lock(mtx_);
+      if (!ok) {
+        LogInflightLocked(owner_token, 0);
+        cancel_cv_.notify_all();
+        return false; // карантин: cancelled_owners_/скоупы живы, unload запрещён
+      }
       for (auto it = waits_.begin(); it != waits_.end();) {
         if (it->second->owner_token == owner_token)
           it = waits_.erase(it);
@@ -2118,6 +2149,7 @@ public:
       cancelled_owners_.erase(owner_token);
       if (SteadyNs() - t0 > kDrainDiagThresholdNs)
         LogInflightLocked(owner_token, 0);
+      return true;
     }
   }
 
@@ -2188,14 +2220,13 @@ public:
     {
       std::lock_guard<std::mutex> lock(mtx_);
       stopping_.store(true, std::memory_order_release);
-      // Teardown-путь: ожидающие ParallelFor отпускаем принудительно
-      // (батчи на стеках вызывающих; новых запусков в этом состоянии нет).
-      for (RangeBatch *batch : live_batches_) {
-        if (batch)
-          batch->CreditDone(batch->count);
-      }
-      live_batches_.clear();
-      // Ожидающие Join2 отпускаем: записи помечаем выполненными.
+      // Teardown-путь: стековые RangeBatch живых вызывающих здесь НЕ трогаем.
+      // CreditDone до join воркеров — UAF: вызывающий ParallelFor вернулся бы
+      // и разрушил стековый батч, пока воркеры ещё исполняют разрезы на нём.
+      // Донесение учёта — только после join (ниже), когда ни один поток
+      // срезы больше не исполняет.
+      // Ожидающие Join2 отпускаем: записи — host heap (не стеки), пометка
+      // выполненными безопасна в любой момент teardown.
       for (auto &kv : waits_)
         kv.second->MarkDone();
       to_join = std::move(workers_);
@@ -2215,22 +2246,47 @@ public:
         if (t.joinable())
           t.join();
       }
-      // Воркеры остановлены: бросаем остатки очередей без учёта (батчи и
-      // ожидания мёртвых стеков трогать нельзя — teardown-путь). Деки тоже
-      // пересоздаём при следующем EnsureStartedLocked: join гарантирует, что
-      // воркеры их больше не читают (detach-путь выше деки сохраняет).
+      // Воркеры остановлены (join выше): ни один поток срезы больше не
+      // исполняет, поэтому остатки Range донести до живых стековых батчей
+      // безопасно, а Single-записи бросаем без учёта, как раньше (батчей и
+      // ожиданий мёртвых стеков больше нет: join дождался всех исполнителей).
+      // Деки пересоздаём при следующем EnsureStartedLocked: join гарантирует,
+      // что воркеры их больше не читают (detach-путь выше деки сохраняет).
       {
         std::lock_guard<std::mutex> lock(mtx_);
         for (auto &dq : deques_) {
-          while (JobNode *n = dq->PopBottom())
+          while (JobNode *n = dq->PopBottom()) {
+            if (n->kind == JobNode::Kind::Range && n->batch) {
+              const uint32_t len =
+                  n->range_hi > n->range_lo ? n->range_hi - n->range_lo : 0;
+              n->batch->CreditDone(len);
+            }
             AbandonNode(n);
+          }
         }
         deques_.clear();
         for (auto &q : injector_) {
-          for (JobNode *n : q)
+          for (JobNode *n : q) {
+            if (n->kind == JobNode::Kind::Range && n->batch) {
+              const uint32_t len =
+                  n->range_hi > n->range_lo ? n->range_hi - n->range_lo : 0;
+              n->batch->CreditDone(len);
+            }
             AbandonNode(n);
+          }
           q.clear();
         }
+        // Живые вызывающие ParallelFor ждут на done_cv своих стековых батчей:
+        // все индексы либо исполнены, либо донесены выше — отпускаем явно.
+        // Воркеров уже нет, batch* касается только сам вызывающий.
+        for (RangeBatch *batch : live_batches_) {
+          if (!batch)
+            continue;
+          std::lock_guard<std::mutex> block(batch->mtx);
+          batch->finished = true;
+          batch->done_cv.notify_all();
+        }
+        live_batches_.clear();
         main_tick_queue_.clear();
         waits_.clear();
         scopes_.clear();
@@ -2876,6 +2932,8 @@ dota::EvalMetrics Sim_Evaluate(const void *buf_8kb, dota::Handle /*target*/,
                                const dota::RiskProfile &prof); // L7516
 void Jobs_ParallelFor(uint32_t count, void (*fn)(void *ctx, uint32_t idx),
                       void *ctx); // L7528
+void Jobs_ParallelForEx(uint32_t count, void (*fn)(void *ctx, uint32_t idx),
+                         void *ctx, uint32_t min_batch); // SAM-57 round-1
 void Jobs_EnqueueAsync(void (*fn)(void *ctx), void *ctx,
                        uint64_t owner_token); // L7533
 void Jobs_EnqueueMainTick(void (*fn)(void *ctx), void *ctx,

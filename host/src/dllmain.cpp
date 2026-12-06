@@ -127,8 +127,9 @@ FENTANYL_HOST_API bool FentanylJobsSetWorkerCountForTest(uint32_t n) {
 }
 
 FENTANYL_HOST_API void FentanylJobsRestartPool() {
-  // Только quiescent-вызов (бенчи): in-flight ParallelFor/batch на чужом стеке
-  // teardown-путь отпускает принудительно, поэтому рестарт — строго в покое.
+  // Только quiescent-вызов (бенчи): стековые RangeBatch живых вызывающих
+  // teardown-путь отпускает лишь после join воркеров, а при detach — вообще
+  // не трогает (force-CreditDone чужого стека — UAF). Рестарт — строго в покое.
   host::g_JobSystem.Shutdown(false, false);
 }
 
