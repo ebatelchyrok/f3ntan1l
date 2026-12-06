@@ -210,6 +210,150 @@ def pick_output(
     return candidates[0]
 
 
+COFF_OBJECTS_DIRNAME = "__objects__"
+
+# Группы dota_plugin: :<name>_dll + :<name>_coff + :<name>_obj.
+COFF_GROUP_KINDS: tuple[str, ...] = ("_dll", "_coff", "_obj")
+
+# Агрегаты без собственных объектов; в группы не входят.
+COFF_AGGREGATE_TARGETS: frozenset[str] = frozenset(
+    {
+        "//plugins:all_plugins_dll",
+        "//plugins:all_plugins_coff",
+    }
+)
+
+
+def coff_group_key(target: str) -> tuple[str, str, str] | None:
+    """Разобрать нормализованный таргет в (package, base, kind).
+
+    `//plugins:safe_auto_farmer_coff` -> (`//plugins`, `safe_auto_farmer`,
+    `_coff`). None для не-dota_plugin таргетов и агрегатов.
+    """
+    t = normalize_target(target)
+    if t in COFF_AGGREGATE_TARGETS:
+        return None
+    if ":" not in t:
+        return None
+    package, name = t.split(":", 1)
+    for kind in COFF_GROUP_KINDS:
+        if name.endswith(kind) and len(name) > len(kind):
+            return (package, name[: -len(kind)], kind)
+    return None
+
+
+def discover_coff_groups(
+    outputs: dict[str, list[Path]], packages: tuple[str, ...]
+) -> dict[tuple[str, str], dict[str, str]]:
+    """Сгруппировать dota_plugin-выходы по (package, имя плагина).
+
+    Новые плагины подхватываются автоматически (через `//plugins/...` в
+    show-output); цели вне dota_plugin под суффикс не подпадают.
+    """
+    groups: dict[tuple[str, str], dict[str, str]] = {}
+    for target in outputs:
+        key = coff_group_key(target)
+        if key is None:
+            continue
+        package, base, kind = key
+        if package not in packages:
+            continue
+        groups.setdefault((package, base), {})[kind] = normalize_target(target)
+    return groups
+
+
+def resolve_group_obj(
+    outputs: dict[str, list[Path]],
+    package: str,
+    base: str,
+    group: dict[str, str],
+) -> Path:
+    """Разрешить единственный COFF .obj одной dota_plugin-группы.
+
+    Объединение (без дублей): (a) .obj-строки show-output под ключами
+    группы `_obj` / `_coff` и (б) `__objects__/*.obj` рядом с sibling
+    `_coff`-библиотекой. show-output НЕ отдаёт строк для `:name_obj`-алиасов
+    (`:coff[objects]`) и filegroup поверх них (у цепочки нет DefaultInfo
+    default outputs): билд завершается с кодом 0 и пустым листингом. Сами
+    объекты при этом скомпилированы и материализованы (иначе не собрался бы
+    архив `:name_coff`, у которого default output есть всегда), лежат в
+    `<target-dir>/__objects__/` (prelude `_OBJECTS_FOLDER`).
+
+    Ровно один .obj на группу (single-source инвариант dota_plugin); иначе —
+    громкая ошибка, а не молча суженный аудит.
+    """
+    candidates: list[Path] = []
+    for kind in ("_obj", "_coff"):
+        target = group.get(kind)
+        if not target:
+            continue
+        for p in outputs.get(target, []):
+            if p.suffix.lower() == ".obj":
+                candidates.append(p)
+    coff_target = group.get("_coff")
+    if coff_target is None:
+        raise RuntimeError(
+            f"{package}:{base}: no _coff build output "
+            f"(have kinds {sorted(group)}); refusing to audit a plugin "
+            "without its COFF static library"
+        )
+    lib_outputs = outputs.get(coff_target, [])
+    if len(lib_outputs) != 1:
+        raise RuntimeError(
+            f"{coff_target} must map to exactly one build output, "
+            f"got {len(lib_outputs)}"
+        )
+    obj_dir = lib_outputs[0].parent / COFF_OBJECTS_DIRNAME
+    if not obj_dir.is_dir():
+        try:
+            siblings = sorted(p.name for p in lib_outputs[0].parent.iterdir())
+        except OSError:
+            siblings = []
+        raise RuntimeError(
+            f"{coff_target}: missing {COFF_OBJECTS_DIRNAME} directory under "
+            f"{lib_outputs[0].parent} (contents: {siblings}); "
+            "the _coff objects were not materialized"
+        )
+    derived = sorted(obj_dir.glob("*.obj"))
+    if len(derived) != 1:
+        raise RuntimeError(
+            f"{coff_target} must map to exactly one .obj "
+            f"(dota_plugin single-source invariant), got {len(derived)}: "
+            f"{[p.name for p in derived]}"
+        )
+    candidates.extend(derived)
+    uniq: list[Path] = []
+    seen: set[str] = set()
+    for p in candidates:
+        key = str(p.resolve())
+        if key not in seen:
+            seen.add(key)
+            uniq.append(p)
+    if len(uniq) != 1:
+        raise RuntimeError(
+            f"{package}:{base}: expected exactly one COFF .obj, "
+            f"got {len(uniq)}: {[str(p) for p in uniq]}"
+        )
+    return uniq[0]
+
+
+def resolve_required_obj(outputs: dict[str, list[Path]], obj_target: str) -> Path:
+    """Разрешить REQUIRED-запись `//pkg:name_obj` в файл .obj."""
+    t = normalize_target(obj_target)
+    if ":" not in t or not t.split(":", 1)[1].endswith("_obj"):
+        raise RuntimeError(f"not an _obj target: {obj_target}")
+    package, name = t.split(":", 1)
+    base = name[: -len("_obj")]
+    groups = discover_coff_groups(outputs, (package,))
+    group = groups.get((package, base))
+    if group is None:
+        raise RuntimeError(
+            f"Missing Buck2 output for required target {obj_target} "
+            f"(no _dll/_coff/_obj lines for {package}:{base})"
+        )
+    return resolve_group_obj(outputs, package, base, group)
+
+
 def load_safe_coff_externals(coff_loader_path: Path) -> set[str]:
     text = coff_loader_path.read_text(encoding="utf-8", errors="replace")
     allowed: set[str] = set()
@@ -405,33 +549,35 @@ def main() -> int:
 
     resolved: dict[str, Path] = {}
     for target, ext in REQUIRED_TARGETS:
-        p = pick_output(outputs, target, ext)
+        if ext == ".obj":
+            # :<name>_obj — alias на :<name>_coff[objects]; show-output строк
+            # для него не отдаёт (см. resolve_group_obj), путь выводится из
+            # sibling :<name>_coff-библиотеки.
+            p = resolve_required_obj(outputs, target)
+        else:
+            p = pick_output(outputs, target, ext)
         if not p.exists():
             raise RuntimeError(f"Output path for {target} does not exist: {p}")
         resolved[target] = p
         print(f"[verify] Output {target} -> {p}")
 
-    obj_targets = sorted(
-        t for t in outputs if ":" in t and t.split(":", 1)[1].endswith("_obj")
-    )
-    if not obj_targets:
-        raise RuntimeError("No *_obj targets found in buck2 build --show-output")
+    groups = discover_coff_groups(outputs, ("//plugins", "//tests"))
+    if not groups:
+        raise RuntimeError(
+            "No COFF plugin groups found in buck2 build --show-output"
+        )
 
     safe_externals = load_safe_coff_externals(
         repo_root / "host" / "src" / "coff_loader.cpp"
     )
     coff_failures: list[tuple[str, Path, list[str]]] = []
-    for t in obj_targets:
-        # Гейт инварианта dota_plugin (SAM-70): :<name>_obj — это всегда ровно
-        # один .obj. Молча брать первый из нескольких нельзя: аудит занизил
+    for package, base in sorted(groups):
+        # Гейт инварианта dota_plugin (SAM-70): :<name>_coff собирается ровно из одного
+        # исходника — resolve_group_obj требует ровно один .obj на группу и громко
+        # падает иначе. Молча брать первый из нескольких нельзя: аудит занизил
         # бы покрытие.
-        obj_paths = [p for p in outputs[t] if p.suffix.lower() == ".obj"]
-        if len(obj_paths) != 1:
-            raise RuntimeError(
-                f"{t} must map to exactly one .obj "
-                f"(dota_plugin single-source invariant), got {len(obj_paths)}"
-            )
-        obj_path = obj_paths[0]
+        t = f"{package}:{base}"
+        obj_path = resolve_group_obj(outputs, package, base, groups[(package, base)])
         errs = audit_coff_obj(obj_path, safe_externals)
         if errs:
             coff_failures.append((t, obj_path, errs))
@@ -460,7 +606,7 @@ def main() -> int:
     run_step(test_cmd, cwd=repo_root, label="Run fentanyl_sdk_tests")
 
     print(
-        f"[verify] ALL CHECKS PASSED ({len(obj_targets)} COFF .obj audited, tests green, hygiene clean)"
+        f"[verify] ALL CHECKS PASSED ({len(groups)} COFF .obj audited, tests green, hygiene clean)"
     )
     return 0
 

@@ -203,14 +203,21 @@ jobs:
           # it can lose the first connections (WSAECONNRESET) and fail the
           # build (see Start-SccacheServer in tools/dev.ps1).
           Start-SccacheServer
-          # all_plugins_coff — filegroup всех <plugin>_obj (glob в plugins/BUCK):
-          # новый плагин покрыт без правок workflow. Аудит берёт ВСЕ .obj
-          # из --show-output (см. tools/ci/obj_audit.py).
+          # Строим настоящие :<name>_coff static-библиотеки + //plugins/...
+          # (все плагины без ручного списка: новый покрыт автоматически).
+          # Аудит выводит .obj из sibling :<name>_coff (см. tools/ci/obj_audit.py):
+          # show-output НЕ отдаёт строк для :<name>_obj-алиасов (:coff[objects])
+          # и filegroup поверх них (у цепочки нет DefaultInfo default outputs),
+          # поэтому их сборка завершается с кодом 0 и пустым листингом, а строгий
+          # парсер падает как "no .obj outputs".
           # НЕ писать через Out-File: он переносит строки по ширине консоли
           # (~80) и ломает strict-парсер show-output; Set-Content не переносит.
-          $show = @(& $buck build -j 8 //tests:test_omni_plugin_obj //plugins:all_plugins_coff --show-output)
+          $show = @(& $buck build -j 8 '//tests:test_omni_plugin_coff' '//plugins/...' --show-output)
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $show | Set-Content -Path "$env:RUNNER_TEMP\buck-show.txt" -Encoding utf8NoBOM
+          if (-not $show -or $show.Count -eq 0) { Write-Error 'buck --show-output is empty: no build outputs captured'; exit 1 }
+          Write-Host ("[obj-audit] buck --show-output lines: {0}" -f $show.Count)
+          $show | Select-Object -First 40 | ForEach-Object { Write-Host ("[obj-audit] show-output: {0}" -f $_) }
 
       - name: Audit undefined externals against whitelist
         shell: pwsh

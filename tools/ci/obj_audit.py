@@ -1,16 +1,20 @@
 """CI-вход аудита COFF .obj на externals вне whitelist (SAM-70).
 
-Переиспользует load_safe_coff_externals/audit_coff_obj из
-verify_sdk_production.py 1:1 — тот же оракул, что и локальный `just verify`,
-но как отдельный чек без полной пересборки //... и прогона сьютов.
+Переиспользует load_safe_coff_externals/audit_coff_obj/discover_coff_groups/
+resolve_group_obj из verify_sdk_production.py 1:1 — тот же оракул, что и
+локальный `just verify`, но как отдельный чек без полной пересборки //... и
+прогона сьютов.
 
-Покрытие: ВСЕ .obj-файлы из `buck2 build --show-output`, независимо от имени
-таргета. `//plugins:all_plugins_coff` — это filegroup поверх всех
-`<plugin>_obj` (см. dota_plugins() в bzl/dota_rules.bzl, glob в plugins/BUCK),
-поэтому новый плагин попадает в аудит автоматически. Фильтр покрытия по
-суффиксу имени таргета (`*_obj`) здесь запрещён: filegroup-агрегат под него
-не подпадает и чек молча занижал бы покрытие. Единственное разрешённое
-использование суффикса — гейт single-source (ровно один .obj на *_obj-таргет).
+Покрытие: один .obj на каждую dota_plugin-группу (`:<name>_dll` +
+`:<name>_coff` + `:<name>_obj`) из пакетов //plugins и //tests. Новый плагин
+попадает в аудит автоматически (через `//plugins/...` в show-output, без
+ручного списка). Фильтр покрытия по суффиксу имени таргета (`*_obj`) здесь
+запрещён: show-output НЕ отдаёт строк для `:name_obj`-алиасов
+(`:coff[objects]`) и filegroup поверх них, и чек молча занижал бы покрытие
+до нуля. Путь .obj выводится из sibling `:name_coff`-библиотеки (у неё
+default output есть всегда): `<target-dir>/__objects__/*.obj`.
+Единственное разрешённое использование суффиксов — гейты single-source
+(ровно один .obj на группу) и пропуск агрегатов `all_plugins_*`.
 
 Строгость: каждая непустая строка --show-output обязана распарситься
 (parse_show_output); иначе чек падает с ошибкой, а не аудирует обрезанный
@@ -18,7 +22,7 @@ verify_sdk_production.py 1:1 — тот же оракул, что и локал�
 utf-8-sig, но несовпадение счётчиков всё равно ловится).
 
 Использование (из корня репозитория):
-  buck2 build //tests:test_omni_plugin_obj //plugins:all_plugins_coff --show-output > show.txt
+  buck2 build //tests:test_omni_plugin_coff //plugins/... --show-output > show.txt
   python tools/ci/obj_audit.py --show-output show.txt
 """
 
@@ -68,40 +72,49 @@ def main() -> int:
             print(f"[obj-audit] UNPARSED: {line}")
         return 1
 
-    # Гейт инварианта dota_plugin (SAM-70): :<name>_obj — alias ровно на один
-    # .obj (:<name>_coff[objects] одноисходниковой библиотеки). Больше одного
-    # .obj под *_obj-таргетом = сломан инвариант single-source.
-    single_src_violations = sorted(
-        f"{t}: {len([p for p in paths if p.suffix.lower() == '.obj'])} .obj files"
-        for t, paths in outputs.items()
-        if t.split(":")[-1].endswith("_obj")
-        and len([p for p in paths if p.suffix.lower() == ".obj"]) != 1
-    )
-    if single_src_violations:
+    # Группы dota_plugin вместо сырого перебора .obj-строк: show-output не
+    # отдаёт строк для :name_obj-алиасов и filegroup поверх них (см. модульный
+    # docstring), поэтому покрытие строится от :name_coff-библиотек.
+    groups = v.discover_coff_groups(outputs, ("//plugins", "//tests"))
+    if ("//tests", "test_omni_plugin") not in groups:
         print(
-            "[obj-audit] ERROR: *_obj target must map to exactly one .obj "
-            "(dota_plugin single-source invariant):"
+            "[obj-audit] ERROR: missing //tests:test_omni_plugin_coff "
+            "in buck --show-output"
         )
-        for item in single_src_violations:
-            print(f"[obj-audit] SINGLE-SOURCE VIOLATION: {item}")
+        return 1
+    if not [g for g in groups if g[0] == "//plugins"]:
+        print(
+            "[obj-audit] ERROR: no plugin COFF groups (//plugins:*) "
+            "in buck --show-output"
+        )
         return 1
 
-    obj_items = sorted(
-        (target, path)
-        for target, paths in outputs.items()
-        for path in paths
-        if path.suffix.lower() == ".obj"
-    )
-    if not obj_items:
+    resolved: list[tuple[str, Path]] = []
+    resolution_errors: list[str] = []
+    for package, base in sorted(groups):
+        try:
+            obj_path = v.resolve_group_obj(
+                outputs, package, base, groups[(package, base)]
+            )
+        except RuntimeError as exc:
+            resolution_errors.append(str(exc))
+            continue
+        resolved.append((f"{package}:{base}", obj_path))
+    if resolution_errors:
+        print("[obj-audit] ERROR: failed to resolve COFF .obj for some groups:")
+        for err in resolution_errors:
+            print(f"[obj-audit] RESOLUTION FAILURE: {err}")
+        return 1
+    if not resolved:
         print("[obj-audit] ERROR: no .obj outputs in buck --show-output")
         return 1
     print(
-        f"[obj-audit] auditing {len(obj_items)} .obj files "
-        f"from {len({t for t, _ in obj_items})} targets"
+        f"[obj-audit] auditing {len(resolved)} .obj files "
+        f"from {len({t for t, _ in resolved})} targets"
     )
 
     failed = False
-    for target, path in obj_items:
+    for target, path in resolved:
         errs: list[str] = v.audit_coff_obj(Path(path), safe)
         if errs:
             failed = True
