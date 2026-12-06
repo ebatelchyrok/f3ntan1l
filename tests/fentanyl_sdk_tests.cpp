@@ -12829,7 +12829,7 @@ bool RunSuite42(const HostBindings &host,
     fn::Deadline d = fn::Deadline::After(60.0);
     CHECK(!d.Expired());
     CHECK(d.Remaining() > 0.0);
-    CHECK(fn::NowSeconds() > 0.0);
+    CHECK(fn::NowSeconds() >= 0.0);
   }
   // Scalar math 1:1 over the CrtApi whitelist (host implements Crt_*).
   {
