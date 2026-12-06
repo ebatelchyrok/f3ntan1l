@@ -20,7 +20,10 @@ public:
     const CNPC creep = plan->creep;
     if (!creep || !creep.IsAlive())
       return;
-    // Tower-aware выжидание уже внутри plan->wait; бьём следующим ударом.
+    // plan->wait — время до оптимального удара (OptimalAttackWaitTime):
+    // при wait > 0 удар сейчас промахнётся/не добьёт — ждём этот тик.
+    if (plan->wait.seconds > 0.25f)
+      return;
     me.AttackTarget(creep, Enum::OrderPriority::StandardCast);
   }
 };

@@ -2,6 +2,11 @@
 
 #include "dota/entities.hpp"
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+
 namespace dota {
 
 namespace detail_world {
@@ -464,5 +469,173 @@ public:
         detail::kDefaultOrderTtlMs);
   }
 };
+
+// Канонический дом лагерей и особых сущностей (SAM-63 §4.3): перенесено из
+// umbrella_parity.hpp. CCampBox/Camps/CustomEntities поверх Camp_*/
+// CustomEntities_* верб; только Into/Stream варианты.
+
+class CCampBox {
+  CampBoxInfoAbi data_{};
+
+public:
+  constexpr CCampBox() noexcept = default;
+  constexpr explicit CCampBox(const CampBoxInfoAbi &abi) noexcept
+      : data_(abi) {}
+
+  constexpr uint32_t Id() const noexcept { return data_.id; }
+  constexpr Enum::CampTier Tier() const noexcept {
+    return static_cast<Enum::CampTier>(data_.tier);
+  }
+  constexpr Vector Center() const noexcept { return data_.center; }
+  constexpr Vector BoxMin() const noexcept { return data_.box_min; }
+  constexpr Vector BoxMax() const noexcept { return data_.box_max; }
+  constexpr int32_t KnownStacks() const noexcept { return data_.known_stacks; }
+  constexpr bool IsKnownClear() const noexcept { return data_.is_known_clear; }
+  constexpr bool IsEmpty() const noexcept {
+    return data_.is_known_clear || data_.known_stacks == 0;
+  }
+  constexpr bool IsStacked() const noexcept { return data_.known_stacks > 1; }
+  constexpr explicit operator bool() const noexcept { return data_.id != 0u; }
+
+  constexpr bool Contains(Vector pos) const noexcept {
+    return pos.x >= data_.box_min.x && pos.x <= data_.box_max.x &&
+           pos.y >= data_.box_min.y && pos.y <= data_.box_max.y;
+  }
+
+  float DistTo(Vector pos) const noexcept { return data_.center.Dist2D(pos); }
+  float DistTo(CEntity ent) const noexcept {
+    return ent.IsValid() ? data_.center.Dist2D(ent.Pos()) : 1e9f;
+  }
+};
+
+namespace Camps {
+
+// COFF-safe core: writes into caller-provided storage, returns count.
+inline size_t AllInto(std::span<CCampBox> out) noexcept {
+  if (!detail::g_Api || !detail::g_Api->Camp_GetBoxes || out.empty())
+    return 0;
+  CampBoxInfoAbi raw[32]{};
+  size_t n = detail::g_Api->Camp_GetBoxes(raw, 32);
+  if (n > 32)
+    n = 32;
+  if (n > out.size())
+    n = out.size();
+  for (size_t i = 0; i < n; ++i)
+    out[i] = CCampBox(raw[i]);
+  return n;
+}
+
+// Value variant: fully caller-owned, no aliasing across calls.
+inline fn::Vec<CCampBox, 32> AllStream() noexcept {
+  fn::Vec<CCampBox, 32> s;
+  CCampBox buf[32]{};
+  const size_t n = AllInto(std::span<CCampBox>(buf, 32));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+[[deprecated("Use Camps::AllInto(out) or Camps::AllStream(): shared static "
+             "buffer is racy under fn::par")]]
+inline std::span<const CCampBox> All() noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
+  DOTA_SCRATCH_TLS std::array<CCampBox, 32> s_boxes{};
+  const size_t n = AllInto(std::span<CCampBox>(s_boxes.data(), 32));
+  return {s_boxes.data(), n};
+}
+
+// COFF-safe core: writes into caller-provided storage, returns count.
+inline size_t InRadiusInto(Vector center, Distance radius,
+                           std::span<CCampBox> out) noexcept {
+  if (out.empty())
+    return 0;
+  CCampBox buf[32]{};
+  const size_t n = AllInto(std::span<CCampBox>(buf, 32));
+  size_t count = 0;
+  for (size_t i = 0; i < n && count < out.size(); ++i) {
+    if (buf[i].DistTo(center) <= radius.units) {
+      out[count++] = buf[i];
+    }
+  }
+  return count;
+}
+
+// Value variant: fully caller-owned, no aliasing across calls.
+inline fn::Vec<CCampBox, 32> InRadiusStream(Vector center,
+                                            Distance radius) noexcept {
+  fn::Vec<CCampBox, 32> s;
+  CCampBox buf[32]{};
+  const size_t n = InRadiusInto(center, radius, std::span<CCampBox>(buf, 32));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+[[deprecated("Use Camps::InRadiusInto(center, radius, out) or "
+             "Camps::InRadiusStream(center, radius): shared static buffer is "
+             "racy under fn::par")]]
+inline std::span<const CCampBox> InRadius(Vector center,
+                                          Distance radius) noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
+  DOTA_SCRATCH_TLS std::array<CCampBox, 32> s_filtered{};
+  const size_t n = InRadiusInto(
+      center, radius, std::span<CCampBox>(s_filtered.data(), 32));
+  return {s_filtered.data(), n};
+}
+
+inline fn::Option<CCampBox> NearestUnclear(Vector from) noexcept {
+  fn::Option<CCampBox> best{};
+  float best_dist = 1e9f;
+  CCampBox buf[32]{};
+  const size_t n = AllInto(std::span<CCampBox>(buf, 32));
+  for (size_t i = 0; i < n; ++i) {
+    if (buf[i].IsKnownClear())
+      continue;
+    float d = buf[i].DistTo(from);
+    if (d < best_dist) {
+      best_dist = d;
+      best = buf[i];
+    }
+  }
+  return best;
+}
+
+} // namespace Camps
+
+namespace Camp = Camps;
+
+namespace CustomEntities {
+
+inline CNPC GetSpiritBear(CEntity owner = {}) noexcept {
+  return (detail::g_Api && detail::g_Api->CustomEntities_GetSpiritBear)
+             ? CNPC(detail::g_Api->CustomEntities_GetSpiritBear(owner.Id()))
+             : CNPC{};
+}
+
+inline CHero GetTempestDouble(CEntity owner = {}) noexcept {
+  return (detail::g_Api && detail::g_Api->CustomEntities_GetTempestDouble)
+             ? CHero(detail::g_Api->CustomEntities_GetTempestDouble(owner.Id()))
+             : CHero{};
+}
+
+inline CHero GetVengeIllusion(CEntity owner = {}) noexcept {
+  return (detail::g_Api && detail::g_Api->CustomEntities_GetVengeIllusion)
+             ? CHero(detail::g_Api->CustomEntities_GetVengeIllusion(owner.Id()))
+             : CHero{};
+}
+
+inline CNPC GetTetheredUnit(CEntity owner = {}) noexcept {
+  return (detail::g_Api && detail::g_Api->CustomEntities_GetTetheredUnit)
+             ? CNPC(detail::g_Api->CustomEntities_GetTetheredUnit(owner.Id()))
+             : CNPC{};
+}
+
+inline int32_t GetMeepoIndex(CEntity hero = {}) noexcept {
+  return (detail::g_Api && detail::g_Api->CustomEntities_GetMeepoIndex)
+             ? detail::g_Api->CustomEntities_GetMeepoIndex(hero.Id())
+             : -1;
+}
+
+} // namespace CustomEntities
 
 } // namespace dota

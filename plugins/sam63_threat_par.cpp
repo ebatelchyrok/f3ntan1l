@@ -45,9 +45,16 @@ public:
       tagged_[i] = s > 0.5f ? 1u : 0u;
     });
 
-    // Решение поверх threat:: — тем же путём, что ручной скоринг выше.
+    // Решение — поверх par-скоринга выше: лучший индекс читается из
+    // scores_/tagged_ (посчитаны par_for), threat:: — подтверждение.
+    size_t best = 0;
+    for (size_t i = 1; i < n; ++i) {
+      if (scores_[i] > scores_[best])
+        best = i;
+    }
+    const bool par_says_retreat = tagged_[best] != 0u;
     const threat::RetreatVerdict verdict = threat::ShouldRetreat(me);
-    if (verdict.retreat) {
+    if (par_says_retreat || verdict.retreat) {
       const Vector home = World::AlliedFountainPos(me);
       OrderEvent ev{};
       ev.order = OrderType::MoveToPosition;

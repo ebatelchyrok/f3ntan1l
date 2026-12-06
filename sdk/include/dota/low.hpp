@@ -13,10 +13,10 @@
 // верхнего слоя обязана быть разложимой в это.
 //
 // Low-level эквиваленты (канонично):
-//   поле:  low::GetField<float>(h, "m_flMana") / low::SetField(h, hash, v)
+//   поле:  low::GetField<float>(h, low::kClientMod(), Hash("m_flMana"))
 //   верб:  low::EmitOrder(ev, prio, ttl) == Order_Submit 1:1
-//   срез:  low::SoA tick = low::SnapshotTick()
-//   класс: low::IsA(h, "CDOTA_Unit_Hero_Lion")
+//   срез:  low::SnapshotTick tick = low::SnapshotNow()
+//   класс: low::IsA(h, low::kClientMod(), Hash("CDOTA_Unit_Hero_Lion"))
 //
 // Спавн и полуинициализированные сущности (§4.4): событие создания приходит
 // в фазе Spawning (OnEntityCreate — часть полей ещё пуста), полный доступ —
@@ -34,12 +34,31 @@ namespace dota::low {
 // ---- поля схемы: чтение/запись 1:1 (Hash32, цепочки, оффсеты из GameIR) ----
 
 // Оффсет поля из GameIR; -1 когда хост не знает пару (модуль, класс, поле).
+// CoreApiTable принимает const char* (NUL-terminated): string_view
+// копируется в стековый буфер, никакого кэша здесь.
 inline int32_t Offset(std::string_view module, std::string_view cls,
                       std::string_view field) noexcept {
   if (!detail::g_Api || !detail::g_Api->Schema_ResolveOffset)
     return -1;
-  // CoreApiTable хранит имена как std::string_view — никакого кэша здесь.
-  return detail::g_Api->Schema_ResolveOffset(module, cls, field);
+  if (module.size() >= 64 || cls.size() >= 128 || field.size() >= 128)
+    return -1;
+  char mod_buf[64]{};
+  char cls_buf[128]{};
+  char field_buf[128]{};
+  for (size_t i = 0; i < module.size(); ++i)
+    mod_buf[i] = module[i];
+  for (size_t i = 0; i < cls.size(); ++i)
+    cls_buf[i] = cls[i];
+  for (size_t i = 0; i < field.size(); ++i)
+    field_buf[i] = field[i];
+  return detail::g_Api->Schema_ResolveOffset(mod_buf, cls_buf, field_buf);
+}
+
+// Hash-точный вариант без копирования: 1:1 к Schema_ResolveOffsetByHash.
+inline int32_t OffsetByHash(Hash32 mod, Hash32 cls, Hash32 field) noexcept {
+  if (!detail::g_Api || !detail::g_Api->Schema_ResolveOffsetByHash)
+    return -1;
+  return detail::g_Api->Schema_ResolveOffsetByHash(mod, cls, field);
 }
 
 template <typename T>
@@ -102,8 +121,9 @@ inline void EmitOrder(const OrderEvent &ev, int32_t priority,
     detail::g_Api->Order_Submit(ev, priority, ttl_ms);
 }
 
-// Такой же прямой сабмит, как CAbilityBase::SubmitOrder внутри core:
-// core лишь подставляет issuer/ability/позицию, верб тот же.
+// Канонический low-верб выдачи способности: core SubmitAbilityOrder/
+// SubmitItemOrder/CommitCombo собираются в этот же OrderEvent и идут
+// через low::EmitOrder — одна точка, дрейфа магии слоя в слой нет.
 inline void EmitAbilityOrder(Handle issuer, Handle ability, OrderType order,
                              Handle target_unit, Vec3 target_pos, bool queue,
                              int32_t priority, uint32_t ttl_ms) noexcept {
@@ -140,6 +160,132 @@ inline SnapshotTick SnapshotNow() noexcept {
   s.cols = detail::g_Api->World_GetSoAView();
   s.has_tick = true;
   return s;
+}
+
+// ---- запросы мира 1:1 (те же вербы, что у core World::*) ----
+
+inline Handle LocalHero() noexcept {
+  return (detail::g_Api && detail::g_Api->Heroes_GetLocal)
+             ? detail::g_Api->Heroes_GetLocal()
+             : Handle{};
+}
+
+// COFF-safe core: пишет в caller-буфер, возвращает count.
+inline size_t HeroesInRadiusInto(Vec3 center, float radius, Enum::TeamNum team,
+                                 Enum::TeamType type, std::span<Handle> out,
+                                 bool omit_illusions = true,
+                                 bool omit_dormant = true) noexcept {
+  if (!detail::g_Api || !detail::g_Api->Heroes_InRadius || out.empty())
+    return 0;
+  size_t n = detail::g_Api->Heroes_InRadius(center, radius, team, type,
+                                           omit_illusions, omit_dormant,
+                                           out.data(), out.size());
+  return n > out.size() ? out.size() : n;
+}
+
+inline size_t CreepsInto(std::span<Handle> out) noexcept {
+  if (!detail::g_Api || !detail::g_Api->World_GetCreeps || out.empty())
+    return 0;
+  size_t n = detail::g_Api->World_GetCreeps(out.data(), out.size());
+  return n > out.size() ? out.size() : n;
+}
+
+inline size_t AbilitiesInto(Handle npc, std::span<Handle> out) noexcept {
+  if (!npc.IsValid() || !detail::g_Api || !detail::g_Api->NPC_GetAbilities ||
+      out.empty())
+    return 0;
+  size_t n = detail::g_Api->NPC_GetAbilities(npc, out.data(), out.size());
+  return n > out.size() ? out.size() : n;
+}
+
+// ---- состояние юнита 1:1 (те же вербы, что у CEntity/CNPC) ----
+
+inline bool UnitAlive(Handle h) noexcept {
+  return (detail::g_Api && detail::g_Api->Entity_IsAlive)
+             ? detail::g_Api->Entity_IsAlive(h)
+             : false;
+}
+
+inline bool UnitDormant(Handle h) noexcept {
+  return (detail::g_Api && detail::g_Api->Entity_IsDormant)
+             ? detail::g_Api->Entity_IsDormant(h)
+             : true;
+}
+
+inline Enum::TeamNum UnitTeam(Handle h) noexcept {
+  return (detail::g_Api && detail::g_Api->Entity_GetTeamNum)
+             ? detail::g_Api->Entity_GetTeamNum(h)
+             : Enum::TeamNum::None;
+}
+
+inline Vec3 UnitPos(Handle h) noexcept {
+  return (detail::g_Api && detail::g_Api->Entity_GetAbsOrigin)
+             ? detail::g_Api->Entity_GetAbsOrigin(h)
+             : Vec3{};
+}
+
+inline int32_t UnitHealth(Handle h) noexcept {
+  return (detail::g_Api && detail::g_Api->Entity_GetHealth)
+             ? detail::g_Api->Entity_GetHealth(h)
+             : 0;
+}
+
+inline float NpcMana(Handle h) noexcept {
+  return (detail::g_Api && detail::g_Api->NPC_GetMana)
+             ? detail::g_Api->NPC_GetMana(h)
+             : 0.0f;
+}
+
+inline float NpcMaxMana(Handle h) noexcept {
+  return (detail::g_Api && detail::g_Api->NPC_GetMaxMana)
+             ? detail::g_Api->NPC_GetMaxMana(h)
+             : 0.0f;
+}
+
+// ---- состояние способностей 1:1 (те же вербы, что у CAbility) ----
+
+inline bool AbilityReady(Handle ab) noexcept {
+  return (detail::g_Api && detail::g_Api->Ability_IsReady)
+             ? detail::g_Api->Ability_IsReady(ab)
+             : false;
+}
+
+inline bool AbilityIsCastable(Handle ab, float owner_mana) noexcept {
+  return (detail::g_Api && detail::g_Api->Ability_IsCastable)
+             ? detail::g_Api->Ability_IsCastable(ab, owner_mana)
+             : false;
+}
+
+inline float AbilityCost(Handle ab) noexcept {
+  return (detail::g_Api && detail::g_Api->Ability_GetManaCost)
+             ? detail::g_Api->Ability_GetManaCost(ab)
+             : 0.0f;
+}
+
+inline float AbilityRange(Handle ab) noexcept {
+  return (detail::g_Api && detail::g_Api->Ability_GetCastRange)
+             ? detail::g_Api->Ability_GetCastRange(ab)
+             : 0.0f;
+}
+
+inline float AbilityCastPoint(Handle ab) noexcept {
+  return (detail::g_Api && detail::g_Api->Ability_GetCastPoint)
+             ? detail::g_Api->Ability_GetCastPoint(ab)
+             : 0.0f;
+}
+
+// ---- навигация и предсказание 1:1 ----
+
+inline bool Traversable(Vec3 pos) noexcept {
+  return (detail::g_Api && detail::g_Api->GridNav_IsTraversable)
+             ? detail::g_Api->GridNav_IsTraversable(pos)
+             : false;
+}
+
+inline float PredictHp(Handle target, float ahead_sec) noexcept {
+  return (detail::g_Api && detail::g_Api->HealthPred_PredictHP)
+             ? detail::g_Api->HealthPred_PredictHP(target, ahead_sec)
+             : 0.0f;
 }
 
 } // namespace dota::low

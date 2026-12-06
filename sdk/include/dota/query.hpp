@@ -1605,4 +1605,17 @@ inline size_t EntitiesInto(Hash32 class_hash, std::span<Handle> out) noexcept {
 
 } // namespace Census
 
+// Плоский фасад Player::GetSelectedUnitsStream — тело здесь: только тут
+// одновременно полны UnitStream (этот заголовок) и Players/CPlayer
+// (dota/player_economy.hpp). Объявление — в player_economy.hpp.
+inline UnitStream<CNPC, 64> Player::GetSelectedUnitsStream() noexcept {
+  UnitStream<CNPC, 64> s;
+  CNPC buf[64]{};
+  const size_t n = GetSelectedUnitsInto(std::span<CNPC>(buf, 64));
+  for (size_t i = 0; i < n; ++i)
+    if (!s.Push(buf[i]))
+      break;
+  return s;
+}
+
 } // namespace dota

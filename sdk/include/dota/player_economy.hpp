@@ -790,6 +790,39 @@ inline std::span<const CPlayer> Enemies() noexcept {
 
 } // namespace Players
 
+// Канонический дом плоского фасада Player (SAM-63 §4.3): перенесено из
+// umbrella_parity.hpp. Тонкие обёртки поверх CPlayer/Players, без нового ABI.
+namespace Player {
+inline CPlayer Local() noexcept { return Players::Local(); }
+inline CPlayer ById(int32_t id) noexcept { return Players::ById(id); }
+inline PlayerNeutralInfoAbi GetNeutralInfo(const CPlayer &p) noexcept {
+  return p.NeutralInfo();
+}
+// COFF-safe core: writes into caller-provided storage, returns count.
+inline size_t GetSelectedUnitsInto(std::span<CNPC> out) noexcept {
+  return Players::Local().SelectedUnitsInto(out);
+}
+// Value variant: fully caller-owned, no aliasing across calls.
+// Определение — в dota/query.hpp (там полны UnitStream и CPlayer).
+inline UnitStream<CNPC, 64> GetSelectedUnitsStream() noexcept;
+[[deprecated("Use Player::GetSelectedUnitsInto(out) or "
+             "Player::GetSelectedUnitsStream(): shared static buffer is racy "
+             "under fn::par")]]
+inline std::span<const CNPC> GetSelectedUnits() noexcept {
+  return Players::Local().SelectedUnits();
+}
+inline void AddSelectedUnit(const CNPC &unit) noexcept {
+  Players::Local().AddSelectedUnit(unit);
+}
+inline void ClearSelectedUnits() noexcept {
+  Players::Local().ClearSelectedUnits();
+}
+inline CNPC GetQueryUnit() noexcept { return Players::Local().QueryUnit(); }
+inline void SetQueryUnit(const CNPC &unit) noexcept {
+  Players::Local().SetQueryUnit(unit);
+}
+} // namespace Player
+
 namespace Shop {
 
 inline Gold ItemCost(ItemId id) noexcept {

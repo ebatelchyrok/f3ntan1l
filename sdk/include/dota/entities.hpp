@@ -511,8 +511,8 @@ public:
   // (and an empty Option at every As<T>() site), never UB.
   bool IsLive() const noexcept { return Snapshot() != nullptr; }
 
-  Enum::TeamNum Team() const noexcept { return GetTeamNum(); }
-  Enum::TeamNum GetTeamNum() const noexcept {
+  // Канон §4.2: единственное имя — Team(); GetTeamNum удалён.
+  Enum::TeamNum Team() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_BaseEntity>()) {
       return static_cast<Enum::TeamNum>(p->m_iTeamNum());
@@ -592,6 +592,20 @@ public:
     return ::dota::Health{MissingHealth()};
   }
 
+  // §4.4: полуинициализированная сущность (фаза Spawning) — пусто, а не 0.
+  // Hot-path Health()/MaxHealth() намеренно возвращают 0 без данных;
+  // проверяйте Try* там, где сущность может быть ещё не заспавнена.
+  fn::Option<int32_t> TryHealth() const noexcept {
+    if (!IsLive())
+      return {};
+    return fn::Option<int32_t>{Health()};
+  }
+  fn::Option<int32_t> TryMaxHealth() const noexcept {
+    if (!IsLive())
+      return {};
+    return fn::Option<int32_t>{MaxHealth()};
+  }
+
   Vector Pos() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_BaseEntity>()) {
@@ -602,6 +616,13 @@ public:
     }
 #endif
     return detail::g_Api ? detail::g_Api->Entity_GetAbsOrigin(h_) : Vector{};
+  }
+
+  // §4.4: позиция может отсутствовать до OnNpcSpawned — пусто, а не нулевой вектор.
+  fn::Option<Vector> TryPos() const noexcept {
+    if (!IsLive())
+      return {};
+    return fn::Option<Vector>{Pos()};
   }
 
   float Dist2D(CEntity other) const noexcept {
@@ -1111,7 +1132,7 @@ public:
   Duration CooldownRemaining() const noexcept {
     return Duration{Cooldown()};
   }
-  Distance Range() const noexcept { return Distance{CastRange().units}; }
+  Distance Range() const noexcept { return Distance{CastRange()}; }
   // Typed readiness verdict over Judge/JudgeOn (owner = caster overloads).
   // Defined out-of-line below (needs complete CNPC).
   CastError CheckCast(const CNPC &caster, const CNPC &target) const noexcept;
@@ -1530,6 +1551,17 @@ public:
   ::dota::Mana CurrentMana() const noexcept { return ::dota::Mana{Mana()}; }
   ::dota::Mana MissingManaTyped() const noexcept {
     return ::dota::Mana{MissingMana()};
+  }
+  // §4.4: мана может отсутствовать до OnNpcSpawned — пусто, а не 0.
+  fn::Option<float> TryMana() const noexcept {
+    if (!IsLive())
+      return {};
+    return fn::Option<float>{Mana()};
+  }
+  fn::Option<float> TryMaxMana() const noexcept {
+    if (!IsLive())
+      return {};
+    return fn::Option<float>{MaxMana()};
   }
   float GetManaRegen() const noexcept {
     return detail::g_Api ? detail::g_Api->NPC_GetManaRegen(h_) : 0.0f;
@@ -3242,7 +3274,7 @@ inline DamagePacket CNPC::ApplyDamage(const CNPC &target, Damage raw,
 
 inline Duration CAbility::DeliveryDelay(const CNPC &caster,
                                           WorldPos target) const noexcept {
-  float point = GetCastPoint();
+  float point = CastPoint();
   float turn = caster ? caster.TurnTime(target).seconds : 0.0f;
   float ping = (detail::g_Api && detail::g_Api->GameRules_GetPing)
                    ? detail::g_Api->GameRules_GetPing()

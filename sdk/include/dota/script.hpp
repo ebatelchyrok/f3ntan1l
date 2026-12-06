@@ -209,10 +209,10 @@
 //   fog, trees, towers play.hpp                 Fight, When, Commit, lanes
 //   automation.hpp           kit:: queries; they do not issue orders
 //   combat.hpp               Orbwalker
-//   engine_io.hpp            Input, Camera, ConVar, shop-open
-//   services.hpp             Render, GridNav, Http, Log
+//   engine_io.hpp            Input, Camera, ConVar, shop-open, MiniMap, Chat,
+//                            GameLocalizer, Engine::SetQuickBuy, Panorama-enum
+//   services.hpp             Render (+extras), GridNav, Http, Log, Particle
 //   menu_and_callbacks.hpp   menu widgets and which On* the host actually calls
-//   umbrella_parity.hpp      MiniMap, Particle, GameLocalizer
 //   vscript_global.hpp       safe client-VM Global math/query/debug facades
 //   detail/bridge_def.hpp    ABI. A new X() needs a host function and a version
 //   bump.

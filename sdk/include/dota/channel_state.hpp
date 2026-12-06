@@ -16,9 +16,9 @@
 //            hard-CC'd, or HP-critical with enemies on top of `me`.
 
 #include "dota/entities.hpp"
+#include "dota/monitors.hpp"
 #include "dota/query.hpp"
 #include "dota/tactical_intelligence.hpp"
-#include "dota/umbrella_parity.hpp"
 
 #include <cstdint>
 

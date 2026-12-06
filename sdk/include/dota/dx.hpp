@@ -6,13 +6,13 @@
 // Каждая однострочная операция разложима в low 1:1 (low::GetField /
 // low::EmitOrder, см. dota/low.hpp): сахар — никогда не единственный путь.
 //
-// This header is part of the ONE single-level typed API — not a "beginner
-// track". Everything here composes the same strict dota::/fn:: core
-// (Handle value types, ItemId/AbilityId/BuffId, Option/Result) into
+// This header is part of the typed API alongside core and low — not a
+// "beginner track". Everything here composes the same strict dota::/fn::
+// core (Handle value types, ItemId/AbilityId/BuffId, Option/Result) into
 // one-liners with float-friendly overloads. No strings, no std, no
 // exceptions, no macros, no new ABI functions: header-only inline + noexcept
-// over the existing CoreApiTable. Raw Hash32/Schema is host internals,
-// not a user level.
+// over the existing CoreApiTable. Low (dota/low.hpp: Hash32/schema fields,
+// raw verbs) stays first-class: every dx one-liner decomposes into it.
 //
 //   #include <dota/script.hpp>   // dx comes with it via omni
 //   using namespace dota;
@@ -36,7 +36,6 @@
 #include "dota/menu_and_callbacks.hpp"
 #include "dota/player_economy.hpp"
 #include "dota/query.hpp"
-#include "dota/umbrella_parity.hpp"
 
 namespace dota::dx {
 

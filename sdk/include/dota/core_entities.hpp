@@ -5,6 +5,11 @@
 #include "dota/generated/special_kinds.gen.hpp"
 #include "dota/units.hpp"
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+
 namespace dota {
 
 // Strongly-typed ability & item base keeping pure 8-byte Handle footprint (0
@@ -559,5 +564,313 @@ public:
 };
 
 #undef DOTA_ITEM_COMMON_METHODS
+
+// Канонический дом особых обёрток (SAM-63 §4.3): перенесено из
+// umbrella_parity.hpp. CBottle/CPowerTreads/CVambrace/CTierToken/
+// CDrunkenBrawler/CTower + As* + плоские фасады — только тонкие методы
+// поверх существующих верб, без нового ABI.
+
+class CBottle : public CItem {
+public:
+  static constexpr ItemId kId = ItemId::Bottle;
+  using CItem::CItem;
+
+  Enum::RuneType RuneType() const noexcept {
+    return (h_.IsValid() && detail::g_Api &&
+            detail::g_Api->Item_GetBottleRuneType)
+               ? detail::g_Api->Item_GetBottleRuneType(h_)
+               : Enum::RuneType::Invalid;
+  }
+  bool HasRune() const noexcept {
+    return RuneType() != Enum::RuneType::Invalid;
+  }
+  bool IsEmpty() const noexcept {
+    return Charges() <= 0 && !HasRune();
+  }
+};
+static_assert(sizeof(CBottle) == sizeof(CItem) &&
+              std::is_trivially_copyable_v<CBottle>);
+
+class CPowerTreads : public CItem {
+public:
+  static constexpr ItemId kId = ItemId::PowerTreads;
+  using CItem::CItem;
+
+  Enum::Attribute Stat() const noexcept {
+    return (h_.IsValid() && detail::g_Api &&
+            detail::g_Api->Item_GetPowerTreadsStat)
+               ? detail::g_Api->Item_GetPowerTreadsStat(h_)
+               : Enum::Attribute::Strength;
+  }
+};
+static_assert(sizeof(CPowerTreads) == sizeof(CItem) &&
+              std::is_trivially_copyable_v<CPowerTreads>);
+
+class CVambrace : public CItem {
+public:
+  static constexpr ItemId kId = ItemId::Vambrace;
+  using CItem::CItem;
+
+  Enum::Attribute Stat() const noexcept {
+    return (h_.IsValid() && detail::g_Api &&
+            detail::g_Api->Item_GetVambraceStat)
+               ? detail::g_Api->Item_GetVambraceStat(h_)
+               : Enum::Attribute::Strength;
+  }
+};
+static_assert(sizeof(CVambrace) == sizeof(CItem) &&
+              std::is_trivially_copyable_v<CVambrace>);
+
+class CTierToken : public CItem {
+public:
+  static constexpr ItemId kId = ItemId::TierToken;
+  using CItem::CItem;
+
+  // COFF-safe core: writes into caller-provided storage, returns count.
+  size_t ChoicesInto(std::span<ItemId> out) const noexcept {
+    if (!h_.IsValid() || !detail::g_Api ||
+        !detail::g_Api->Item_GetTierTokenChoices || out.empty())
+      return 0;
+    Hash32 raw[8]{};
+    size_t n = detail::g_Api->Item_GetTierTokenChoices(h_, raw, 8);
+    if (n > 8)
+      n = 8;
+    if (n > out.size())
+      n = out.size();
+    for (size_t i = 0; i < n; ++i)
+      out[i] = static_cast<ItemId>(raw[i]);
+    return n;
+  }
+  // Value variant: fully caller-owned, no aliasing across calls.
+  fn::Vec<ItemId, 8> ChoicesValue() const noexcept {
+    fn::Vec<ItemId, 8> s;
+    ItemId buf[8]{};
+    const size_t n = ChoicesInto(std::span<ItemId>(buf, 8));
+    for (size_t i = 0; i < n; ++i)
+      s.Push(buf[i]);
+    return s;
+  }
+  [[deprecated("Use ChoicesInto(out) or ChoicesValue(): shared static buffer "
+               "is racy under fn::par")]]
+  std::span<const ItemId> Choices() const noexcept {
+    // legacy: shared static buffer, kept for source compatibility only.
+    DOTA_SCRATCH_TLS std::array<ItemId, 8> s_choices{};
+    const size_t n =
+        ChoicesInto(std::span<ItemId>(s_choices.data(), s_choices.size()));
+    return {s_choices.data(), n};
+  }
+};
+static_assert(sizeof(CTierToken) == sizeof(CItem) &&
+              std::is_trivially_copyable_v<CTierToken>);
+
+class CDrunkenBrawler : public CAbility {
+public:
+  static constexpr AbilityId kId = AbilityId::BrewmasterDrunkenBrawler;
+  using CAbility::CAbility;
+
+  Enum::DrunkenBrawlerState State() const noexcept {
+    return (h_.IsValid() && detail::g_Api &&
+            detail::g_Api->Ability_GetDrunkenBrawlerState)
+               ? detail::g_Api->Ability_GetDrunkenBrawlerState(h_)
+               : Enum::DrunkenBrawlerState::Earth;
+  }
+};
+static_assert(sizeof(CDrunkenBrawler) == sizeof(CAbility) &&
+              std::is_trivially_copyable_v<CDrunkenBrawler>);
+
+class CTower : public CNPC {
+public:
+  static constexpr UnitClassId kClassId = UnitClassId::Tower;
+  using CNPC::CNPC;
+
+  CNPC AttackTarget() const noexcept {
+    return (h_.IsValid() && detail::g_Api &&
+            detail::g_Api->Tower_GetAttackTarget)
+               ? CNPC(detail::g_Api->Tower_GetAttackTarget(h_))
+               : CNPC{};
+  }
+  // Backdoor state rides the tower's own modifiers (no new ABI): any of
+  // the three `Modifier_BackdoorProtection*` buffs means damage is gated.
+  // Example: `if (tower.HasBackdoorProtection()) skip_dive;`
+  bool HasBackdoorProtection() const noexcept {
+    return *this &&
+           (HasModifierById(
+                static_cast<Hash32>(BuffId::Modifier_BackdoorProtection)) ||
+            HasModifierById(static_cast<Hash32>(
+                BuffId::Modifier_BackdoorProtectionActive)) ||
+            HasModifierById(static_cast<Hash32>(
+                BuffId::Modifier_BackdoorProtectionInBase)));
+  }
+  // True when this tower is alive, hostile to `unit`, and `unit` stands
+  // inside its attack range plus `buffer` (backdoor-checked when
+  // `respect_backdoor` is set: a protected tower threatens nothing).
+  // Example: `if (tower.Threatens(hero)) kite_out;`
+  bool Threatens(const CNPC &unit, Distance buffer = Distance{0.0f},
+                 bool respect_backdoor = true) const noexcept {
+    if (!*this || !unit || !IsAlive() || !IsEnemy(unit))
+      return false;
+    if (respect_backdoor && HasBackdoorProtection())
+      return false;
+    const float rng = AttackRange().units;
+    if (rng <= 0.0f)
+      return false;
+    return IsInRange(unit, Distance{rng} + buffer);
+  }
+};
+static_assert(sizeof(CTower) == sizeof(CNPC) &&
+              std::is_trivially_copyable_v<CTower>);
+
+inline CDrunkenBrawler CAbility::AsDrunkenBrawler() const noexcept {
+  return Is(AbilityId::BrewmasterDrunkenBrawler) ? CDrunkenBrawler(h_)
+                                                 : CDrunkenBrawler{};
+}
+inline CBottle CItem::AsBottle() const noexcept {
+  return (IsItem(ItemId::Bottle) || IsItem(ItemId::EmptyBottle)) ? CBottle(h_)
+                                                                 : CBottle{};
+}
+inline CPowerTreads CItem::AsPowerTreads() const noexcept {
+  return IsItem(ItemId::PowerTreads) ? CPowerTreads(h_) : CPowerTreads{};
+}
+inline CVambrace CItem::AsVambrace() const noexcept {
+  return IsItem(ItemId::Vambrace) ? CVambrace(h_) : CVambrace{};
+}
+inline CTierToken CItem::AsTierToken() const noexcept {
+  if (!h_.IsValid())
+    return {};
+  if (IsItem(ItemId::TierToken) || IsItem(ItemId::Tier1Token) ||
+      IsItem(ItemId::Tier2Token) || IsItem(ItemId::Tier3Token) ||
+      IsItem(ItemId::Tier4Token) || IsItem(ItemId::Tier5Token)) {
+    return CTierToken(h_);
+  }
+  return {};
+}
+inline CTower CNPC::AsTower() const noexcept {
+  return Enum::HasFlag(UnitTypeFlags(), Enum::UnitTypeFlags::Tower) ? CTower(h_)
+                                                                    : CTower{};
+}
+
+namespace Bottle {
+inline Enum::RuneType GetRuneType(const CItem &bottle) noexcept {
+  return CBottle(bottle.Id()).RuneType();
+}
+} // namespace Bottle
+
+namespace PowerTreads {
+inline Enum::Attribute GetStat(const CItem &treads) noexcept {
+  return CPowerTreads(treads.Id()).Stat();
+}
+} // namespace PowerTreads
+
+namespace Vambrace {
+inline Enum::Attribute GetStat(const CItem &vambrace) noexcept {
+  return CVambrace(vambrace.Id()).Stat();
+}
+} // namespace Vambrace
+
+namespace TierToken {
+// COFF-safe core: writes into caller-provided storage, returns count.
+inline size_t GetChoicesInto(const CItem &token,
+                             std::span<ItemId> out) noexcept {
+  return CTierToken(token.Id()).ChoicesInto(out);
+}
+// Value variant: fully caller-owned, no aliasing across calls.
+inline fn::Vec<ItemId, 8> GetChoicesValue(const CItem &token) noexcept {
+  return CTierToken(token.Id()).ChoicesValue();
+}
+[[deprecated("Use TierToken::GetChoicesInto(token, out) or "
+             "TierToken::GetChoicesValue(token): shared static buffer is "
+             "racy under fn::par")]]
+inline std::span<const ItemId> GetChoices(const CItem &token) noexcept {
+  return CTierToken(token.Id()).Choices();
+}
+} // namespace TierToken
+
+namespace DrunkenBrawler {
+inline Enum::DrunkenBrawlerState GetState(const CAbility &ability) noexcept {
+  return CDrunkenBrawler(ability.Id()).State();
+}
+} // namespace DrunkenBrawler
+
+namespace Tower {
+inline CNPC GetAttackTarget(const CNPC &tower) noexcept {
+  return CTower(tower.Id()).AttackTarget();
+}
+} // namespace Tower
+
+namespace NPC {
+inline Enum::UnitTypeFlags GetUnitTypeFlags(const CNPC &npc) noexcept {
+  return npc.UnitTypeFlags();
+}
+inline float GetStateDuration(const CNPC &npc,
+                              Enum::ModifierState st) noexcept {
+  return npc.StateDuration(st).seconds;
+}
+inline Vector GetAttachmentPos(const CNPC &npc,
+                               Enum::AttachmentId id) noexcept {
+  return npc.AttachmentPos(id);
+}
+inline bool HasScepter(const CNPC &npc) noexcept { return npc.HasScepter(); }
+inline bool HasShard(const CNPC &npc) noexcept { return npc.HasShard(); }
+inline bool IsInRangeOfShop(const CNPC &npc,
+                            Enum::ShopType shop = Enum::ShopType::None,
+                            bool specific = false) noexcept {
+  return npc.IsInRangeOfShop(shop, specific);
+}
+inline bool HasState(const CNPC &npc, Enum::ModifierState st) noexcept {
+  return npc.HasState(st);
+}
+inline float GetPhysicalArmor(const CNPC &npc) noexcept {
+  return npc.GetPhysicalArmor();
+}
+inline float GetMagicalResistance(const CNPC &npc) noexcept {
+  return npc.GetMagicalResistance();
+}
+inline CItem GetItemById(const CNPC &npc, ItemId id,
+                         bool only_active = true) noexcept {
+  return npc.GetItemById(static_cast<Hash32>(id), only_active);
+}
+inline CAbility GetAbilityById(const CNPC &npc, AbilityId id) noexcept {
+  return npc.GetAbilityById(static_cast<Hash32>(id));
+}
+inline CModifier GetModifierById(const CNPC &npc, BuffId id) noexcept {
+  return npc.GetModifierById(static_cast<Hash32>(id));
+}
+} // namespace NPC
+
+namespace Hero {
+inline bool TalentIsLearned(const CHero &hero, int32_t talent_idx) noexcept {
+  return hero.TalentIsLearned(talent_idx);
+}
+inline int32_t GetPlayerID(const CHero &hero) noexcept {
+  return hero.PlayerID();
+}
+inline int32_t GetCurrentLevel(const CHero &hero) noexcept {
+  return hero.GetCurrentLevel();
+}
+} // namespace Hero
+
+namespace Ability {
+inline bool IsReady(const CAbility &ab) noexcept { return ab.IsReady(); }
+inline bool IsCastable(const CAbility &ab, float mana) noexcept {
+  return ab.IsCastable(mana);
+}
+inline CNPC GetOwnerNPC(const CAbility &ab) noexcept {
+  return ab.GetOwnerNPC();
+}
+} // namespace Ability
+
+namespace Item {
+inline int32_t GetCost(const CItem &it) noexcept { return it.GetCost(); }
+inline int32_t Slot(const CItem &it) noexcept { return it.Slot(); }
+inline bool IsCombineLocked(const CItem &it) noexcept {
+  return it.IsCombineLocked();
+}
+inline bool IsDisassemblable(const CItem &it) noexcept {
+  return it.IsDisassemblable();
+}
+inline bool IsItemEnabled(const CItem &it) noexcept {
+  return it.IsItemEnabled();
+}
+} // namespace Item
 
 } // namespace dota

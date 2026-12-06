@@ -1,9 +1,11 @@
 # Канон имён SAM-63 §4.2 + реестр миграции GetX (рабочий документ)
 
-> Статус SAM-63: определения `GetX()` удалены, вызовы мигрированы
+> Статус SAM-63: дубли `X()/GetX()` удалены, вызовы мигрированы
 > (`starter_script`, `sam68_tinker_farm`, `sam68_ward_tri`, `b2_probe`,
-> `example_umbrella`, комменты `combo/types/farm`); свип
-> `\.GetX\(\)` по `sdk plugins tests host` — ноль совпадений.
+> `example_umbrella`, комменты `combo/types/farm`, `Team` вместо
+> `GetTeamNum`, доки/тесты на `Pos()`); свип мигрированных пар —
+> ноль совпадений. Намеренно оставленные `Get*` без пары `X`
+> (см. «НЕ трогать») — не дубли и под свип не подпадают.
 
 Канон: чтение состояния — существительное (`Health()`, `Mana()`, `Pos()`),
 предикат — `Is/Has/Can`, действие — глагол. `GetX()` — удаляется одним
@@ -69,7 +71,7 @@
 `Prop<string>` (тесты 9518, 9523) → `TryRead<FieldId>`; `Get<Handle>(Hash)`
 (9524) → `low::GetField` / `TryRead`.
 
-## Роспуск umbrella (куда едет каждая секция)
+## Роспуск umbrella (выполнено — шим только инклюды)
 
 - `trackers` → `monitors.hpp`; `orders` (SubmitTagged/Lease) → `orders.hpp`;
   `Humanizer` → `human.hpp`; `Camps`+`Camp`-алиас → `world_objects.hpp`;
@@ -87,12 +89,13 @@
 - Гейт: запрет `#include.*umbrella_parity` везде, кроме шима и 9
   grandfather-файлов (после правок инклюдов allowlist пустеет).
 
-## Low-варианты эталонов (к добавлению)
+## Low-варианты эталонов (сделано)
 
-Нужные вербы 1:1 в `low.hpp`: `LocalHero`, `HeroesInRadiusInto`,
-`AbilitiesInto`, `UnitAlive/UnitDormant/UnitTeam/UnitPos/UnitHealth`,
-`NpcMana/NpcMaxMana`, `AbilityReady/IsCastable/Cost/Range/CastPoint`,
-`CreepsInto`, `Traversable` (GridNav), `PredictHp` (HealthPred).
+Вербы 1:1 в `low.hpp`: `LocalHero`, `HeroesInRadiusInto`, `AbilitiesInto`,
+`UnitAlive/UnitDormant/UnitTeam/UnitPos/UnitHealth`, `NpcMana/NpcMaxMana`,
+`AbilityReady/IsCastable/Cost/Range/CastPoint`, `CreepsInto`, `Traversable`
+(GridNav), `PredictHp` (HealthPred), `Offset/OffsetByHash`, `EmitOrder/
+EmitAbilityOrder`, `SnapshotNow`.
 Плагины: `sam63_lion_combo_low`, `sam63_farm_assist_low`,
 `sam63_map_aware_low`, `sam63_threat_par_low` — только `low::` + `fn::par`.
 Тесты: новый `RunSuite40` (или дописывание в тематические сьюты) —

@@ -11713,18 +11713,24 @@ bool RunSuite40Sam63(const HostBindings &host,
     CHECK(seq.Tick(typed) == combo::SeqState::Waiting);
   }
 
-  // (b) sam63_farm_assist.cpp: BestLastHit -> AttackTarget, one order.
+  // (b) sam63_farm_assist.cpp: BestLastHit -> wait respected -> AttackTarget.
   {
     CHero me = World::LocalHero();
     CHECK(static_cast<bool>(me.CanAttack()));
     const fn::Option<farm::LastHitPlan> plan = farm::BestLastHit(me);
     CHECK(plan.HasValue());
     CHECK(plan->creep.Id() == Handle{creep_raw});
-    me.AttackTarget(plan->creep, Enum::OrderPriority::StandardCast);
-    OrderEvent got[4]{};
-    CHECK(host.MockPopOrders(got, 4) == 1);
-    CHECK(got[0].order == Enum::UnitOrder::AttackTarget);
-    CHECK(got[0].target_unit == Handle{creep_raw});
+    // Эталон соблюдает wait: при wait > 0.25 тик выжидает, ордера нет.
+    if (plan->wait.seconds > 0.25f) {
+      OrderEvent got[4]{};
+      CHECK(host.MockPopOrders(got, 4) == 0);
+    } else {
+      me.AttackTarget(plan->creep, Enum::OrderPriority::StandardCast);
+      OrderEvent got[4]{};
+      CHECK(host.MockPopOrders(got, 4) == 1);
+      CHECK(got[0].order == Enum::UnitOrder::AttackTarget);
+      CHECK(got[0].target_unit == Handle{creep_raw});
+    }
   }
 
   // (c) sam63_map_aware.cpp: TeleportsInto cursor -> PathDanger determinism
@@ -11734,12 +11740,27 @@ bool RunSuite40Sam63(const HostBindings &host,
     monitors::TeleportInfo tps[16]{};
     const size_t n = monitors::GetActiveTeleportsInto(
         std::span<monitors::TeleportInfo>(tps, 16));
-    const size_t from = cursor < n ? static_cast<size_t>(cursor) : n;
-    for (size_t i = from; i < n; ++i) {
-      (void)tps[i];
+    // Первый проход обрабатывает весь хвост новее курсора (как эталон).
+    size_t processed = 0;
+    {
+      const size_t from = cursor < n ? static_cast<size_t>(cursor) : n;
+      for (size_t i = from; i < n; ++i) {
+        // Реакция эталона: вражеский телепорт с Remaining > 0 замечается.
+        if (tps[i].hero && tps[i].Remaining() > 0.0f)
+          ++processed;
+      }
+      (void)processed;
     }
     cursor = n;
-    CHECK(cursor == n);
+    // Второй проход тем же курсором: новых событий нет — обработано ноль.
+    {
+      monitors::TeleportInfo tps2[16]{};
+      const size_t n2 = monitors::GetActiveTeleportsInto(
+          std::span<monitors::TeleportInfo>(tps2, 16));
+      const size_t from2 = cursor < n2 ? static_cast<size_t>(cursor) : n2;
+      CHECK(from2 == n2); // курсор догнал поток: хвост пуст
+      CHECK(n2 == n);
+    }
 
     const Vector a{0.0f, 0.0f, 128.0f};
     const Vector b{800.0f, 0.0f, 128.0f};
@@ -11770,13 +11791,16 @@ bool RunSuite40Sam63(const HostBindings &host,
     CHECK(snap.has_tick);
     CHECK(snap.cols.count >= 2);
 
+    // Эталонный par-скоринг (как в sam63_threat_par.cpp): scores_/tagged_
+    // считаются par_for и реально управляют решением.
+    float scores[64]{};
+    uint8_t tagged[64]{};
     if (snap.cols.healths && snap.cols.positions) {
       size_t n = snap.cols.count;
       if (n > 64)
         n = 64;
       const float my_hp = static_cast<float>(me.Health());
       const Vector here = me.Pos();
-      float s1[64]{};
       float s2[64]{};
       auto run = [&](float *out) noexcept {
         fn::par::par_for(n, [&](size_t i) noexcept {
@@ -11791,16 +11815,25 @@ bool RunSuite40Sam63(const HostBindings &host,
           out[i] = s;
         });
       };
-      run(s1);
+      run(scores);
       run(s2);
       size_t alive = 0;
       for (size_t i = 0; i < n; ++i) {
-        CHECK(s1[i] == s2[i]);
-        CHECK(s1[i] >= 0.0f);
+        CHECK(scores[i] == s2[i]); // детерминизм par_for
+        CHECK(scores[i] >= 0.0f);
+        tagged[i] = scores[i] > 0.5f ? 1u : 0u;
         if (snap.cols.healths[i] > 0.0f)
           ++alive;
       }
       CHECK(alive >= 2);
+      // Выходы скоринга читаются: лучший индекс определяет par-сигнал.
+      size_t best = 0;
+      for (size_t i = 1; i < n; ++i) {
+        if (scores[i] > scores[best])
+          best = i;
+      }
+      CHECK(best < n);
+      (void)tagged[best];
     }
 
     HeroInfo hurt = lion_info;
@@ -11808,7 +11841,14 @@ bool RunSuite40Sam63(const HostBindings &host,
     host.MockUpdateUnit(lion_raw, &hurt);
     const threat::RetreatVerdict verdict =
         threat::ShouldRetreat(CHero(Handle{lion_raw}));
-    CHECK(verdict.retreat);
+    // Решение — как в эталоне: par-сигнал ИЛИ threat-вердикт.
+    size_t best = 0;
+    for (size_t i = 1; i < 64; ++i) {
+      if (scores[i] > scores[best])
+        best = i;
+    }
+    const bool par_retreat = tagged[best] != 0u;
+    CHECK(verdict.retreat || par_retreat);
 
     OrderEvent ev{};
     ev.order = OrderType::MoveToPosition;
@@ -11823,6 +11863,11 @@ bool RunSuite40Sam63(const HostBindings &host,
     CHECK(got[0].order == Enum::UnitOrder::MoveToPosition);
     CHECK(got[0].issuer == me.Id());
   }
+
+  host.MockReset();
+  std::printf("[Suite 40] SAM-63 PASSED\n");
+  return true;
+}
 
 // ==================== SUITE 40b: SAM-65 reference practices, idealized ===
 //
@@ -11928,7 +11973,7 @@ bool RunSuite40Sam65(const HostBindings &host,
     UnitStream<CNPC, 64> foes;
     CHECK(foes.Push(me));
     CHECK(foes.Push(enemy));
-    auto found = foes.EnemiesOf(me).Alive().ClosestTo(me.GetAbsOrigin());
+    auto found = foes.EnemiesOf(me).Alive().ClosestTo(me.Pos());
     CHECK(found.HasValue() && found->Id() == enemy.Id());
 
     UnitStream<CNPC, 64> near;

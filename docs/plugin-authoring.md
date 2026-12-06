@@ -22,6 +22,7 @@ using namespace dota;
 
 class Sam63LionCombo {
   combo::Sequencer seq_; // POD, живёт в плагине (HotState-compatible)
+  Handle cur_target_{};
 
 public:
   void OnUpdate() {
@@ -44,7 +45,12 @@ public:
         lion.Impale().RawAbility(),
         lion.FingerOfDeath().RawAbility(),
     };
-    seq_.Start(lion, *target, std::span<const CAbility>(pool, 3));
+    // Start — один раз на цель: каждый тик перепланировал бы комбо и вечно
+    // стрелял первым шагом, не доходя до Finger.
+    if (!seq_.Active() || cur_target_ != target->Id()) {
+      seq_.Start(lion, *target, std::span<const CAbility>(pool, 3));
+      cur_target_ = target->Id();
+    }
     seq_.Tick(lion); // один шаг в тик: re-validate + re-aim + cast point
   }
 };
@@ -193,8 +199,8 @@ for (CNPC creep : World::LaneCreeps().InRadiusOf(me, 900_u)) {
 auto towers  = World::Towers();
 auto runes   = World::Runes();
 auto wards   = World::Wards();
-auto camps   = Camps::All();
-auto trees   = World::TreesInRadius(me.GetAbsOrigin(), 400_u);
+auto camps   = Camps::AllStream();
+auto trees   = World::TreesInRadius(me.Pos(), 400_u);
 ```
 
 Доступны `World::Heroes/Creeps/LaneCreeps/NeutralCreeps/Towers/Buildings/Couriers/Wards/Runes/DroppedItems/Thinkers/LotusPools/WisdomShrines/TwinGates/Tormentors/Watchers`.
@@ -206,9 +212,9 @@ auto trees   = World::TreesInRadius(me.GetAbsOrigin(), 400_u);
 
 ```cpp
 Distance d = me.DistanceTo(target);
-bool visible = World::IsPointVisible(target.GetAbsOrigin(), me.GetTeamNum());
-bool los     = World::HasLineOfSight(me.GetAbsOrigin(), target.GetAbsOrigin());
-auto path    = GridNav::BuildPath(me.GetAbsOrigin(), target.GetAbsOrigin());
+bool visible = World::IsPointVisible(target.Pos(), me.Team());
+bool los     = World::HasLineOfSight(me.Pos(), target.Pos());
+auto path    = GridNav::BuildPath(me.Pos(), target.Pos());
 ```
 
 ## 5. Способности, предметы, модификаторы

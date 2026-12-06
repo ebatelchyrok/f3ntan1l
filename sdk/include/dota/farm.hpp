@@ -13,7 +13,7 @@
 #include "dota/entities.hpp"
 #include "dota/prediction.hpp"
 #include "dota/query.hpp"
-#include "dota/umbrella_parity.hpp"
+#include "dota/world_objects.hpp"
 
 namespace dota::farm {
 

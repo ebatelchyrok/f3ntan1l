@@ -56,7 +56,6 @@
 #include "dota/task_scope.hpp"
 #include "dota/threat.hpp"
 #include "dota/ui_overlay.hpp"
-#include "dota/umbrella_parity.hpp"
 #include "dota/units.hpp"
 #include "dota/vscript_global.hpp"
 #include "dota/world_objects.hpp"

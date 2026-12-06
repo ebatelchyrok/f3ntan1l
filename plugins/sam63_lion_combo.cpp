@@ -11,6 +11,7 @@ using namespace dota;
 
 class Sam63LionCombo {
   combo::Sequencer seq_{};
+  Handle cur_target_{};
 
 public:
   void OnUpdate() {
@@ -33,8 +34,13 @@ public:
         lion.Impale().RawAbility(),
         lion.FingerOfDeath().RawAbility(),
     };
-    seq_.Start(lion, *target,
-               std::span<const CAbility>(pool, 3));
+    // Sequencer планирует один раз и шагает по тикам: Start каждый тик
+    // перепланировал бы комбо и вечно стрелял первым шагом до Finger.
+    if (!seq_.Active() || cur_target_ != target->Id()) {
+      seq_.Start(lion, *target,
+                 std::span<const CAbility>(pool, 3));
+      cur_target_ = target->Id();
+    }
     seq_.Tick(lion);
   }
 };

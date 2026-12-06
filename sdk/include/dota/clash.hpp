@@ -13,6 +13,7 @@
 #include "dota/entities.hpp"
 #include "dota/services.hpp"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -56,3 +57,91 @@ inline ClashVerdict EvalClash(CEntity center, std::span<const CAbility> allies,
 }
 
 } // namespace dota::clash
+
+// Канонический дом волн линий (SAM-63 §4.3): перенесено из umbrella_parity.hpp.
+// Lane wave & clash intelligence поверх Lane_* верб.
+namespace dota {
+namespace lane {
+
+// COFF-safe core: writes into caller-provided storage, returns count.
+inline size_t WavesInto(std::span<LaneWaveInfoAbi> out) noexcept {
+  if (!detail::g_Api || !detail::g_Api->Lane_GetWaves || out.empty())
+    return 0;
+  size_t n = detail::g_Api->Lane_GetWaves(out.data(), out.size());
+  if (n > out.size())
+    n = out.size();
+  return n;
+}
+
+// Value variant: fully caller-owned, no aliasing across calls.
+inline fn::Vec<LaneWaveInfoAbi, 32> WavesStream() noexcept {
+  fn::Vec<LaneWaveInfoAbi, 32> s;
+  s.Reserve(32);
+  LaneWaveInfoAbi buf[32]{};
+  const size_t n = WavesInto(std::span<LaneWaveInfoAbi>(buf, 32));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+[[deprecated("Use lane::WavesInto(out) or lane::WavesStream(): shared static "
+             "buffer is racy under fn::par")]]
+inline std::span<const LaneWaveInfoAbi> Waves() noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
+  DOTA_SCRATCH_TLS std::array<LaneWaveInfoAbi, 32> s_waves{};
+  const size_t n =
+      WavesInto(std::span<LaneWaveInfoAbi>(s_waves.data(), s_waves.size()));
+  return {s_waves.data(), n};
+}
+
+// COFF-safe core: writes into caller-provided storage, returns count.
+inline size_t WavesInto(Enum::LaneId lane_id,
+                        std::span<LaneWaveInfoAbi> out) noexcept {
+  if (out.empty())
+    return 0;
+  LaneWaveInfoAbi buf[32]{};
+  const size_t n = WavesInto(std::span<LaneWaveInfoAbi>(buf, 32));
+  size_t count = 0;
+  for (size_t i = 0; i < n && count < out.size(); ++i) {
+    if (buf[i].lane == lane_id) {
+      out[count++] = buf[i];
+    }
+  }
+  return count;
+}
+
+// Value variant: fully caller-owned, no aliasing across calls.
+inline fn::Vec<LaneWaveInfoAbi, 32>
+WavesStream(Enum::LaneId lane_id) noexcept {
+  fn::Vec<LaneWaveInfoAbi, 32> s;
+  LaneWaveInfoAbi buf[32]{};
+  const size_t n =
+      WavesInto(lane_id, std::span<LaneWaveInfoAbi>(buf, 32));
+  for (size_t i = 0; i < n; ++i)
+    s.Push(buf[i]);
+  return s;
+}
+
+[[deprecated("Use lane::WavesInto(lane, out) or lane::WavesStream(lane): "
+             "shared static buffer is racy under fn::par")]]
+inline std::span<const LaneWaveInfoAbi> Waves(Enum::LaneId lane_id) noexcept {
+  // legacy: shared static buffer, kept for source compatibility only.
+  DOTA_SCRATCH_TLS std::array<LaneWaveInfoAbi, 32> s_filtered{};
+  const size_t n = WavesInto(
+      lane_id, std::span<LaneWaveInfoAbi>(s_filtered.data(), 32));
+  return {s_filtered.data(), n};
+}
+
+inline LaneClashPredictionAbi PredictClash(Enum::LaneId lane_id) noexcept {
+  if (!detail::g_Api || !detail::g_Api->Lane_PredictClash) {
+    return LaneClashPredictionAbi{.lane = lane_id};
+  }
+  return detail::g_Api->Lane_PredictClash(lane_id);
+}
+
+constexpr Vector MirrorPos(Vector pos) noexcept {
+  return {-pos.x, -pos.y, pos.z};
+}
+
+} // namespace lane
+} // namespace dota
