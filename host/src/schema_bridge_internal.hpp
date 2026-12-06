@@ -710,6 +710,12 @@ struct ActiveJobExec {
   uint8_t lane = 1;
   void (*fn)(void *ctx) = nullptr;
   uint64_t enqueue_ns = 0;
+  // Точный ключ Single-узла (уникален на пул); 0 — нет узла (main-tick,
+  // ParallelFor-срезы вызывающего). Снятие по wait_id вместо кортежа
+  // (tid, fn, enqueue_ns, owner): два одинаковых Single на одном потоке
+  // (вложенный Join2-helping) в пределах одного тика SteadyNs больше не
+  // снимают чужую запись.
+  uint64_t wait_id = 0;
 };
 
 // moved verbatim: schema_bridge.cpp:1471-1477
@@ -1223,19 +1229,36 @@ class HostJobSystem {
   }
 
   uint32_t TargetWorkerCountLocked() const noexcept {
-    if (configured_workers_ >= 1 && configured_workers_ <= kMaxWorkers) {
+    if (configured_workers_ >= kMinWorkers &&
+        configured_workers_ <= kMaxWorkers) {
       return configured_workers_;
     }
     return DefaultWorkerCount();
   }
 
-  // Хост-конфигурация N до старта (1–10; дефолт DefaultWorkerCount 4–10).
-  // N=1 — бейзлайн для бенч-кривой (§12). После старта — false, без эффекта.
+  // Хост-конфигурация N до старта (4–10; дефолт DefaultWorkerCount 4–10).
+  // Вне диапазона — false без эффекта. N=1 — только бенч-базлайн §12 через
+  // тестовый крюк SetWorkerCountForTest; продовый хост на N<4 не
+  // конфигурируется. После старта — false, без эффекта.
   bool SetWorkerCount(uint32_t n) {
     std::lock_guard<std::mutex> lock(mtx_);
     if (started_)
       return false;
-    configured_workers_ = (std::clamp)(n, 1u, kMaxWorkers);
+    if (n < kMinWorkers || n > kMaxWorkers)
+      return false;
+    configured_workers_ = n;
+    return true;
+  }
+
+  // Тестовый крюк для бенч-базлайна N=1 (§12): 1–10, вне тестов не
+  // использовать. После старта — false, без эффекта.
+  bool SetWorkerCountForTest(uint32_t n) {
+    std::lock_guard<std::mutex> lock(mtx_);
+    if (started_)
+      return false;
+    if (n < 1 || n > kMaxWorkers)
+      return false;
+    configured_workers_ = n;
     return true;
   }
 
@@ -1273,11 +1296,16 @@ class HostJobSystem {
     return new (std::nothrow) JobNode();
   }
 
+  // Сброс узла — строго под mtx_: CountOwned/CountScope дренировщика читают
+  // owner_token/scope_id узлов в деках под тем же mtx_; сброс до лока —
+  // формальная гонка (скан мог увидеть полуобнулённый узел). Повторное
+  // использование узла из freelist тоже требует mtx_ (AllocNode), поэтому
+  // инвариант «поля узла стабильны вне mtx_» держится.
   void FreeNode(JobNode *n) {
     if (!n)
       return;
-    *n = JobNode{};
     std::lock_guard<std::mutex> lock(mtx_);
+    *n = JobNode{};
     if (node_free_.size() < 4096) {
       node_free_.push_back(n);
     } else {
@@ -1302,8 +1330,12 @@ class HostJobSystem {
     std::lock_guard<std::mutex> lock(mtx_);
     for (size_t i = active_execs_.size(); i > 0; --i) {
       const ActiveJobExec &c = active_execs_[i - 1];
-      if (c.tid == e.tid && c.fn == e.fn && c.enqueue_ns == e.enqueue_ns &&
-          c.owner_token == e.owner_token) {
+      const bool match = (e.wait_id != 0)
+                                 ? (c.tid == e.tid && c.wait_id == e.wait_id)
+                                 : (c.tid == e.tid && c.fn == e.fn &&
+                                    c.enqueue_ns == e.enqueue_ns &&
+                                    c.owner_token == e.owner_token);
+      if (match) {
         active_execs_.erase(active_execs_.begin() +
                             static_cast<ptrdiff_t>(i - 1));
         cancel_cv_.notify_all();
@@ -1525,7 +1557,23 @@ class HostJobSystem {
       std::lock_guard<std::mutex> lock(mtx_);
       hard_cancelled = IsCancelledLocked(n->owner_token) ||
                        IsScopeExitingLocked(n->scope_id);
+      // Мягкий stop scope (как в Jobs_YieldNow): задача с поднятым флагом до
+      // старта не исполняется — сбрасывается с точным учётом, а не
+      // выполняется полностью.
+      if (!hard_cancelled && n->scope_id != 0) {
+        auto it = scopes_.find(n->scope_id);
+        if (it != scopes_.end() &&
+            it->second.stop_requested.load(std::memory_order_acquire) != 0)
+          hard_cancelled = true;
+      }
     }
+    // Кооперативные границы (зеркало Jobs_YieldNow): stop уже поднят или
+    // дедлайн прошёл до старта — не исполняем.
+    if (!hard_cancelled && n->stop_flag && *n->stop_flag != 0)
+      hard_cancelled = true;
+    if (!hard_cancelled && n->deadline_tick != 0 &&
+        pool_tick_.load(std::memory_order_acquire) > n->deadline_tick)
+      hard_cancelled = true;
     if (hard_cancelled) {
       DropNode(n);
       return;
@@ -1538,6 +1586,7 @@ class HostJobSystem {
     exec.lane = n->lane;
     exec.fn = (n->kind == JobNode::Kind::Range) ? nullptr : n->fn;
     exec.enqueue_ns = n->enqueue_ns;
+    exec.wait_id = n->wait_id; // точный ключ снятия (Range: 0 → кортеж)
     PushActiveExec(exec);
 
     JobNode *prev_node = tl_CurrentNode;
@@ -1769,16 +1818,16 @@ public:
     main_tick_queue_.push_back(item);
   }
 
-  // Evicts queued work owned by owner_token. Erasing a queued
-  // ParallelSlice also retires its pending-worker slot so the owning
-  // ParallelFor's done_cv accounting stays exact. Returns evicted count.
-  size_t EvictOwnedLocked(uint64_t owner_token) {
+  // Общий цикл выселения из injector (под mtx_): предикат выбирает узлы
+  // (owner vs scope). Учёт — как за выполненные (batch/scope/wait), сброс —
+  // вручную в freelist (FreeNode лочит mtx_, мы уже под ним).
+  // Background-полоса первая (первая жертва отмены, §6.7-М4), затем остальные.
+  template <typename Pred> size_t EvictIfLocked(Pred &&match) {
     size_t erased = 0;
-    // Background-полоса первая (первая жертва отмены, §6.7-М4), затем остальные.
     for (size_t lane = 2; lane < 3; --lane) {
       auto &q = injector_[lane];
       for (auto it = q.begin(); it != q.end();) {
-        if ((*it)->owner_token == owner_token) {
+        if (match(*it)) {
           JobNode *n = *it;
           it = q.erase(it);
           if (n->kind == JobNode::Kind::Range && n->batch) {
@@ -1787,8 +1836,6 @@ public:
             n->batch->CreditDone(len);
           }
           CompleteSingleLocked(n);
-          // FreeNode лочит mtx_: выходим из ручной дисциплины через AbandonNode
-          // + возврат в freelist здесь же (мы уже под mtx_).
           *n = JobNode{};
           node_free_.push_back(n);
           ++erased;
@@ -1799,6 +1846,16 @@ public:
       if (lane == 0)
         break;
     }
+    return erased;
+  }
+
+  // Evicts queued work owned by owner_token. Erasing a queued
+  // ParallelSlice also retires its pending-worker slot so the owning
+  // ParallelFor's done_cv accounting stays exact. Returns evicted count.
+  size_t EvictOwnedLocked(uint64_t owner_token) {
+    size_t erased = EvictIfLocked([owner_token](const JobNode *n) {
+      return n->owner_token == owner_token;
+    });
     auto mt_new_end =
         std::remove_if(main_tick_queue_.begin(), main_tick_queue_.end(),
                        [owner_token](const MainTickJobItem &j) {
@@ -1851,6 +1908,32 @@ public:
         return true;
     }
     return false;
+  }
+
+  // Жёсткий учёт scope: active растёт в RetainScopeLocked (submit/сплит) и
+  // падает в CompleteSingleLocked (finish/drop/evict) — всё под mtx_, поэтому
+  // active==0 означает «нет неудавленных узлов scope» даже между приписыванием
+  // scope и постановкой в очередь (это окно сканы очередей не видят).
+  // Собственные active_execs_ вызывающего вычитаются: дренировщик внутри
+  // своей же задачи сходится, как HasOwned*Locked (исключают self_tid), —
+  // иначе ScopeExit из собственной задачи всегда уходил бы в карантин.
+  bool ScopeQuietLocked(uint64_t scope_id,
+                        const std::thread::id &self_tid) const {
+    if (scope_id == 0)
+      return true;
+    uint32_t self_n = 0;
+    for (const auto &act : active_execs_) {
+      if (act.tid == self_tid && act.scope_id == scope_id)
+        ++self_n;
+    }
+    auto it = scopes_.find(scope_id);
+    const uint32_t active =
+        (it != scopes_.end())
+            ? it->second.active.load(std::memory_order_acquire)
+            : 0;
+    return active <= self_n &&
+           !HasOwnedScopeActiveLocked(scope_id, self_tid) &&
+           !HasOwnedScopeQueuedLocked(scope_id);
   }
 
   // Покой scope: injector + деки воркеров. Деки сканируются под mtx_
@@ -1942,24 +2025,8 @@ public:
   // владельца). Узлы scope в деках воркеров сбрасываются при взятии через
   // exiting_scopes_-флаг (RunNode -> DropNode), как cancelled_owners_ для owner.
   void EvictScopeLocked(uint64_t scope_id) {
-    for (auto &q : injector_) {
-      for (auto it = q.begin(); it != q.end();) {
-        if ((*it)->scope_id == scope_id) {
-          JobNode *n = *it;
-          it = q.erase(it);
-          if (n->kind == JobNode::Kind::Range && n->batch) {
-            const uint32_t len =
-                n->range_hi > n->range_lo ? n->range_hi - n->range_lo : 0;
-            n->batch->CreditDone(len);
-          }
-          CompleteSingleLocked(n);
-          *n = JobNode{};
-          node_free_.push_back(n);
-        } else {
-          ++it;
-        }
-      }
-    }
+    (void)EvictIfLocked(
+        [scope_id](const JobNode *n) { return n->scope_id == scope_id; });
   }
 
   // Общий дренирующий цикл: выселение + ожидание active + двойная проверка
@@ -1986,8 +2053,7 @@ public:
                            !HasOwnedInjectorLocked(owner_token) &&
                            !HasOwnedDequeLocked(owner_token));
         const bool done =
-            owner_quiet && !HasOwnedScopeActiveLocked(scope_id, self_tid) &&
-            !HasOwnedScopeQueuedLocked(scope_id);
+            owner_quiet && ScopeQuietLocked(scope_id, self_tid);
         if (done) {
           if (++quiet_passes >= 2)
             return true;
@@ -2002,8 +2068,7 @@ public:
                              !HasOwnedInjectorLocked(owner_token) &&
                              !HasOwnedDequeLocked(owner_token));
           return g_HostProcessTerminating.load(std::memory_order_acquire) ||
-                 (q && !HasOwnedScopeActiveLocked(scope_id, self_tid) &&
-                  !HasOwnedScopeQueuedLocked(scope_id));
+                 (q && ScopeQuietLocked(scope_id, self_tid));
         });
         if (g_HostProcessTerminating.load(std::memory_order_acquire))
           return true;
@@ -2455,11 +2520,12 @@ public:
     return id;
   }
 
+  // Невалидная полоса — честный отказ (0), как LaneSubmit: тихого маппинга
+  // в Default нет, SubmitDesc отклоняет lane>2.
   uint64_t Spawn(const dota::JobsTaskDesc *desc) {
-    if (!desc)
+    if (!desc || desc->lane > 2)
       return 0;
-    const uint8_t lane = desc->lane > 2 ? 1 : desc->lane;
-    return SubmitDesc(desc, lane);
+    return SubmitDesc(desc, desc->lane);
   }
 
   // Полоса — явный параметр (побеждает desc->lane); Spawn читает desc->lane.

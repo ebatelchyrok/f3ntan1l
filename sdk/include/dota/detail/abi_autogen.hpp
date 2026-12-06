@@ -6,7 +6,9 @@
 
 namespace dota::detail {
 
-inline constexpr uint32_t kCurrentApiVersion = 0x0011'0000u;
+// SAM-57: Jobs ABI v2 — новые вербы append-only (AGENTS.md §4: расширение
+// таблицы только с инкрементом версии).
+inline constexpr uint32_t kCurrentApiVersion = 0x0012'0000u;
 
 struct CoreApiTable {
   uint32_t version = kCurrentApiVersion;

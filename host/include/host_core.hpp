@@ -533,10 +533,13 @@ FENTANYL_HOST_API uint64_t FentanylGetRenderCallCount();
 FENTANYL_HOST_API void FentanylResetRenderTelemetry();
 FENTANYL_HOST_API uint64_t FentanylGetMainTickJobDrainCount();
 // --- Jobs pool config (host-only, бенч-кривая SAM-57 §12) ---
-// Без CoreApiTable и без bump версии: настройка N воркеров (1–10) до старта
+// Без CoreApiTable и без bump версии: настройка N воркеров (4–10) до старта
 // пула и перезапуск пула для бенч-прогонов. SetWorkerCount после старта —
-// false без эффекта (как HostJobSystem::SetWorkerCount).
+// false без эффекта (как HostJobSystem::SetWorkerCount); N<4/N>10 — тоже
+// false. Бенч-базлайн N=1 — только через ForTest-крюк ниже.
+// Тестовый крюк, вне бенчей не использовать.
 FENTANYL_HOST_API bool FentanylJobsSetWorkerCount(uint32_t n);
+FENTANYL_HOST_API bool FentanylJobsSetWorkerCountForTest(uint32_t n);
 FENTANYL_HOST_API void FentanylJobsRestartPool();
 
 // --- Engine interface resolver (host-only, additive exports) ---

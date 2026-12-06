@@ -39,6 +39,7 @@ struct HostBindings {
   void (*ResetRenderTelemetry)() = nullptr;
   uint64_t (*GetMainTickJobDrainCount)() = nullptr;
   bool (*JobsSetWorkerCount)(uint32_t n) = nullptr;
+  bool (*JobsSetWorkerCountForTest)(uint32_t n) = nullptr;
   void (*JobsRestartPool)() = nullptr;
 
   void (*MockReset)() = nullptr;
@@ -229,6 +230,8 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
                   h.GetMainTickJobDrainCount) &&
          BindProc(h.module, "FentanylJobsSetWorkerCount",
                   h.JobsSetWorkerCount) &&
+         BindProc(h.module, "FentanylJobsSetWorkerCountForTest",
+                  h.JobsSetWorkerCountForTest) &&
          BindProc(h.module, "FentanylJobsRestartPool", h.JobsRestartPool) &&
          BindProc(h.module, "FentanylMockReset", h.MockReset) &&
          BindProc(h.module, "FentanylMockSetTime", h.MockSetTime) &&
@@ -11829,6 +11832,32 @@ void SumItemThunk(void *ctx, uint32_t idx) noexcept {
                                              std::memory_order_relaxed);
 }
 
+// SoA-батч (§12): один слот выхода на индекс, plain store без атомарного
+// RMW — меряем масштабирование батчей, а не contention одного атомика.
+struct SoACtx {
+  uint64_t *out = nullptr;
+};
+
+void SoAWriteThunk(void *ctx, uint32_t idx) noexcept {
+  static_cast<SoACtx *>(ctx)->out[idx] = static_cast<uint64_t>(idx);
+}
+
+// Некооперативная задача для карантин-ветки ScopeExit (§8b): висит на gate,
+// stop-флаг хоста игнорирует — ScopeExit обязан вернуть false (таймаут).
+struct GateCtx {
+  std::atomic<int> *gate = nullptr; // 0 = висеть, 1 = отпустить
+  std::atomic<int> *started = nullptr;
+  std::atomic<int> *done = nullptr;
+};
+
+void GateThunk(void *ctx) noexcept {
+  auto *c = static_cast<GateCtx *>(ctx);
+  c->started->fetch_add(1, std::memory_order_acq_rel);
+  while (c->gate->load(std::memory_order_acquire) == 0)
+    Sleep(1);
+  c->done->fetch_add(1, std::memory_order_acq_rel);
+}
+
 bool WaitEq(const std::atomic<int> &f, int want, uint64_t timeout_ms) {
   const uint64_t t0 = GetTickCount64();
   while (f.load(std::memory_order_acquire) != want) {
@@ -11977,6 +12006,35 @@ bool RunSuite57_JobsV2(const HostBindings &host,
     CHECK(api->Jobs_ScopeExit(0xDEADULL));
   }
 
+  // 8b. Карантин ScopeExit: зависшая некооперативная задача → false
+  // (таймаут хоста); unload после false запрещён, повторный Exit после
+  // завершения задачи и CancelByOwner добивают scope.
+  {
+    const uint64_t scope = api->Jobs_ScopeEnter(0x5708ULL);
+    CHECK(scope != 0);
+    std::atomic<int> gate{0};
+    std::atomic<int> started{0};
+    std::atomic<int> tdone{0};
+    GateCtx gctx{&gate, &started, &tdone};
+    dota::JobsTaskDesc d{};
+    d.fn = &GateThunk;
+    d.ctx = &gctx;
+    d.owner_token = 0x5708ULL;
+    const uint64_t h = api->Jobs_Spawn(&d);
+    CHECK(h != 0);
+    CHECK(WaitEq(started, 1, 10000)); // задача точно исполняется, не в очереди
+    CHECK(!api->Jobs_ScopeExit(scope)); // карантин: задача жива (~10с)
+    gate.store(1, std::memory_order_release);
+    api->Jobs_Join2(h, 0);
+    CHECK(tdone.load(std::memory_order_acquire) == 1);
+    CHECK(api->Jobs_ScopeExit(scope)); // дренирован — true
+    CHECK(api->Jobs_ScopeExit(scope)); // идемпотентно — true
+    api->Jobs_CancelByOwner(0x5708ULL); // добивает остатки учёта owner
+    dota::JobsPoolInfo pi{};
+    api->Jobs_PoolInfo(&pi);
+    CHECK(pi.queued_total == 0 && pi.active_total == 0);
+  }
+
   // 9. LaneSubmit: невалидная полоса — 0; Critical обгоняет Background.
   {
     dota::JobsTaskDesc d{};
@@ -11984,6 +12042,9 @@ bool RunSuite57_JobsV2(const HostBindings &host,
     d.owner_token = 0x5709ULL;
     CHECK(api->Jobs_LaneSubmit(3, &d) == 0);
     CHECK(api->Jobs_LaneSubmit(9, &d) == 0);
+    d.lane = 3;
+    CHECK(api->Jobs_Spawn(&d) == 0); // невалидная полоса: отказ, как LaneSubmit
+    d.lane = static_cast<uint8_t>(dota::Lane::Default);
 
     const int kBg = 40;
     const int kBgMs = 50;
@@ -12060,27 +12121,49 @@ bool RunSuite57_JobsV2(const HostBindings &host,
       Sleep(5);
     }
     CHECK(idle);
+    // 11b. Реальный reload под нагрузкой: выгрузка/перезагрузка модуля после
+    // дренирования, пул снова отдаёт вербы с корректным числом воркеров.
+    host.UnloadAll();
+    CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll, 0));
+    {
+      dota::JobsPoolInfo pi{};
+      api->Jobs_PoolInfo(&pi);
+      CHECK(pi.worker_count >= 4 && pi.worker_count <= 10);
+    }
   }
 
   // 12. Бенч: кривая SoA-батчей на 1/4/6/10 воркерах + overhead spawn.
-  // N задаётся хостом (FentanylJobsSetWorkerCount до старта пула), пул
-  // перезапускается между точками (FentanylJobsRestartPool, строго в покое:
-  // §11 выше дождался idle, каждая точка синхронна — Join/ParallelFor ждут).
+  // Продовый диапазон — 4–10 (SetWorkerCount вне его возвращает false);
+  // N=1 — бейзлайн через тестовый крюк ForTest. Пул перезапускается между
+  // точками (FentanylJobsRestartPool, строго в покое: §11 выше дождался
+  // idle, каждая точка синхронна — Join/ParallelFor ждут). Нагрузка —
+  // SoA-батч: plain store по слоту на индекс + редукция на вызывающем
+  // (без contention одного атомика).
   {
+    host.JobsRestartPool();
+    CHECK(!host.JobsSetWorkerCount(0));  // ниже 4–10: отказ, не кламп
+    CHECK(!host.JobsSetWorkerCount(1));  // бейзлайн — только через ForTest
+    CHECK(!host.JobsSetWorkerCount(3));  // ниже 4–10: отказ, не кламп
+    CHECK(!host.JobsSetWorkerCount(11)); // выше 10: отказ
+    CHECK(host.JobsSetWorkerCount(6));   // валидный диапазон — true
     const uint32_t kNs[] = {1, 4, 6, 10};
     std::printf("[Suite 57] bench: SoA curve (workers -> parallel_for_200k ms)\n");
     for (uint32_t n : kNs) {
       host.JobsRestartPool();
-      CHECK(host.JobsSetWorkerCount(n));
+      CHECK(host.JobsSetWorkerCountForTest(n));
       dota::JobsPoolInfo pi{};
       api->Jobs_PoolInfo(&pi); // стартует пул с N
       CHECK(pi.worker_count == n);
-      std::atomic<int64_t> sum{0};
-      SumCtx ctx{&sum};
+      constexpr uint32_t kCount = 200000;
+      std::vector<uint64_t> soa(kCount, 0);
+      SoACtx soa_ctx{soa.data()};
       const uint64_t t0 = GetTickCount64();
-      api->Jobs_ParallelFor(200000, &SumItemThunk, &ctx);
+      api->Jobs_ParallelFor(kCount, &SoAWriteThunk, &soa_ctx);
       const uint64_t dt = GetTickCount64() - t0;
-      CHECK(sum.load(std::memory_order_acquire) == 19999900000LL);
+      uint64_t sum = 0;
+      for (uint32_t i = 0; i < kCount; ++i)
+        sum += soa[i];
+      CHECK(sum == 19999900000ULL);
       std::printf("[Suite 57] bench: workers=%u parallel_for_200k=%llums\n",
                   n, static_cast<unsigned long long>(dt));
     }

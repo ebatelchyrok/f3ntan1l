@@ -174,6 +174,39 @@ struct Scope {
     }
 };
 
+// Core-тонкие обёртки над ll (критерий слоёв (б) поправки владельца):
+// эталонный скрипт пишется целиком на core без спуска в low-level.
+// Развёртка каждой — прямой вызов одноимённого ll-верба, ноль скрытого
+// состояния (видно, во что разворачивается).
+inline bool pool_info(JobsPoolInfo& out) noexcept {
+    return ll::pool_info(&out);
+}
+
+inline bool yield_now() noexcept {
+    return ll::yield_now();
+}
+
+inline uint64_t now_ns() noexcept {
+    return ll::now_ns();
+}
+
+inline uint64_t tick_remaining_ns() noexcept {
+    return ll::tick_remaining_ns();
+}
+
+inline SnapHandle snapshot_acquire(uint32_t tick) noexcept {
+    return ll::snapshot_acquire(tick);
+}
+
+inline void snapshot_release(SnapHandle snap) noexcept {
+    ll::snapshot_release(snap);
+}
+
+// Полоса — явный параметр (единственный источник правды), как ll.
+inline JobHandle lane_submit(Lane lane, const JobsTaskDesc& desc) noexcept {
+    return ll::lane_submit(lane, desc);
+}
+
 } // namespace dota::jobs
 
 namespace dota::jobs::opt {

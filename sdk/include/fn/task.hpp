@@ -265,12 +265,13 @@ public:
     Scope(const Scope&) = delete;
     Scope& operator=(const Scope&) = delete;
 
-    // Деструктор закрывает host-scope (structured drain через Jobs_ScopeExit,
-    // повторный выход идемпотентен на хосте): иначе host-запись и стек
-    // owner_scopes_ утекают, а TopScopeLocked приписывает новые задачи
-    // мёртвому scope. Без JoinAll — блокирует до таймаута хоста (карантин
-    // вместо UAF); явный JoinAll до деструктора — без сюрпризов.
-    ~Scope() noexcept { (void)ExitHostScope(); }
+    // Деструктор НЕ трогает хост: Jobs_ScopeExit дренирует до таймаута хоста
+    // (10с), скрытый блок в noexcept-деструкторе запрещён — контракт
+    // «never blocks», как у dota::jobs::Scope без магии в деструкторе.
+    // Незакрытый scope подбирает CancelByOwner при unload (host стирает
+    // запись scope и стек owner_scopes_); результат карантина (false) и
+    // повторный выход — только через явный JoinAll.
+    ~Scope() noexcept = default;
 
     template <typename Sender>
     requires exec::detail::IsSender<std::remove_cvref_t<Sender>>
