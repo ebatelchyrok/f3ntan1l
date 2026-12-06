@@ -1,6 +1,7 @@
 # Ты — независимый ревьюер. Раунд 3. Стадия разведки: код НЕ править, вердикт по существу — позже.
 
 Задача SAM-63: [8/8] Нативный DX без фасадов: слои low/core/high, контроль не кастрирован, эталонные скрипты любой сложности
+Задача SAM-57: [2/8] Хост-пул: work stealing, 4–10 потоков, приоритеты, Jobs ABI v2 (уже в `dev`, merged — сохранено ниже)
 Целевая ветка PR: `dev`. Дифф большой — читать его целиком не нужно и вредно: прочитай ровно столько, сколько нужно ТЕБЕ для уверенного вердикта.
 
 ## ⚠ ПОПРАВКА ВЛАДЕЛЬЦА (2026-12-06, обязательна, отменяет противоречащие места ниже)
@@ -18,6 +19,8 @@
 ---
 
 ## Цель
+
+### SAM-63 [8/8] — Нативный DX (этот PR)
 
 Финальная фаза набора: разработка COFF-скрипта ощущается как нативная разработка кода Dota 2. Дизайн — главы 1, 4 и 10 целевого документа ([SAM-35](https://linear.app/samariums/issue/SAM-35/epic-sdk-v2-celevoj-dizajn)). Закрывает эпик.
 
@@ -37,6 +40,26 @@
 * Gap-карта \[1/8\] закрыта построчно: каждый разрыв — PR этого набора или «осознанно не делаем» от владельца.
 * Комментарий в эпике: итоговая сводка набора (что стало идеалом, что осталось на живую проверку владельца).
 
+### SAM-57 [2/8] — Хост-пул (уже в `dev`, merged)
+
+Главная хост-библиотека поднимает единый work-stealing пул, через который работает весь параллелизм плагинов. Дизайн — глава 6.1 (+ 6.4, 6.7-М4) целевого документа ([SAM-35](https://linear.app/samariums/issue/SAM-35/epic-sdk-v2-celevoj-dizajn)). Расширяет [SAM-36](https://linear.app/samariums/issue/SAM-36/sdk-work-stealing-pul-i-jobs-abi-5-13-verbov).
+
+## Работа
+
+1. **Пул в хосте.** N воркеров настраивается хостом в диапазоне **4–10** (по умолчанию `min(hw_concurrency - 1, 8)`, но не ниже 4 и не выше 10; игровой поток в пул не входит). У каждого воркера — Chase-Lev deque: владелец push/pop с одного конца (LIFO — кэш-локальность, глубина fork-join), воры steal с противоположного (FIFO — крадётся самая крупная задача). Глобальная MPMC injector-очередь для задач извне пула (игровой поток, колбэки событий, другие модули). Выбор жертвы — random victim до K попыток, затем парковка на condvar с work-announcement, без спин-ожидания и thundering herd.
+2. **Задача** — type-erased узел фиксированного размера: fn-ptr + inline-буфер состояния до 64 байт, owner-токен модуля, **приоритет**, stop-токен, дедлайн. Сверх буфера — аллокация из пула узлов хоста, не из квоты плагина. Через Jobs ABI ходят только opaque handle + thunk модуля; C++-объекты границу COFF не пересекают.
+3. **Приоритеты / полосы (М4).** Три полосы: `Lane::Critical` (результат нужен в этом тике), `Lane::Default`, `Lane::Background` (исполняется только при пустых остальных, первая жертва отмены). Полоса — поле task_desc и свойство сендера в задачах \[3/8\]/\[5/8\].
+4. **Jobs ABI v2:** к существующим 5 verb'ам добавить `Jobs_PoolInfo`, `Jobs_Spawn`, `Jobs_Join2` (rayon join: ожидающий воркер сам ворует и исполняет), `Jobs_ScopeEnter/ScopeExit` (structured scope модуля), `Jobs_YieldNow`, `Jobs_NowNs/Jobs_TickRemainingNs`, `Jobs_SnapshotAcquire/Release` (интерфейс; наполнение снапшота — задача \[5/8\]), `Jobs_LaneSubmit`. Итого Jobs-группа 13 verb'ов, capability `kCapJobs`. Открытый вопрос Р5 дизайна (отдельный `JobsApiTable*` vs рост `CoreApiTable`) решить до написания verb'ов и зафиксировать решением в комментарии issue.
+5. **Гранулярность.** `Jobs_ParallelFor` остаётся быстрым путём: хост режет диапазоны адаптивно (стартовая эвристика по стоимости/числу сущностей), вор при краже диапазона делит его пополам (splitting); плагин задаёт только `min_batch`-подсказку.
+6. **Unload/reload (6.4, Р7).** Reload = `request_stop` по owner-scope → дренирование задач модуля с таймаутом → unload. Диагностика in-flight: при таймауте хост называет scope и задачи, которые не остановились; «reload иногда просто не работает» без диагностики — не приёмка. После unload учёт задач модуля у хоста = 0.
+
+## Критерии приёмки
+
+* Бенчмарк-сьют пула: масштабирование SoA-батчей на 1/4/6/10 воркерах (кривая в PR), overhead spawn на задачу измерен.
+* Тест: reload под нагрузкой пула не падает и не зависает; после unload задач модуля не остаётся.
+* Тест полос: Background-задача не задерживает Critical при занятом пуле.
+* Все 13 Jobs-verb'ов покрыты MockWorld-тестами; capability-фильтрация работает (без `kCapJobs` указатели занулены).
+
 ## Правила для автономного агента (общие для всех задач набора)
 
 * Источник правды по дизайну — целевой документ SDK (777 строк, 13 глав), целиком залитый комментариями в [SAM-35](https://linear.app/samariums/issue/SAM-35/epic-sdk-v2-celevoj-dizajn), файл в репозитории владельца: `docs/` проекта и разборы референсов Umbrella / Melonity / Octarine (wrapper-master) / VScript. Перед работой прочитать релевантные главы целиком, не по оглавлению.
@@ -49,6 +72,8 @@
 ## Комментарии к задаче
 ### samariums · 2026-12-05
 Поправка владельца (2026-12-06): фасадная модель SDK отменена. В начало описания добавлена обязательная поправка: три равноправных публичных слоя (low-level первоклассный и открытый, core — тонкий и прозрачный, high — opt-in сахар), никаких capability-стен вокруг сырого доступа и никаких толстых генерируемых обёрток, прячущих внутренности. При противоречии между поправкой и остальным текстом задачи действует поправка.
+### samariums · 2026-12-06
+Ревью владельца (Muse, 2026-12-06, PR #18): REQUEST_CHANGES, задача возвращена в Todo. Блокеры: (1) Chase-Lev deque — буфер buf_ неатомарный, Steal/PushBottom/CountOwned дают data race/UB; слоты должны быть std::atomic<JobNode*> (relaxed). (2) ScopeExit после таймаута 10с отпускает живые задачи с ctx в память плагина — UAF при reload; нужен жёсткий отказ в unload до дренирования или quarantine. (3) ~Scope()/JoinAll — скрытый блок до 10с в деструкторе, противоречит соседнему dota::jobs::Scope. Плюс: зелёного CI у PR нет.
 
 ---
 
@@ -59,9 +84,10 @@
 
 ### samariums · 2026-12-06
 Проверка 2026-12-06 вечер. PR f3ntan1l #12: dirty, ревью бота — CHANGES_REQUESTED, сборка/тесты не запускались, пересечение эталонов с SAM-62. В Todo.
+Проверка 2026-12-06 вечер (поручение Олега: успешное — в мерж, остальное — в Todo). PR f3ntan1l #18: mergeable_state=clean, head cc64d60, НО последнее ревью бота — CHANGES_REQUESTED, CI-чеков 0. Блокеры ревью Muse: Chase-Lev deque (неатомарный буфер, data race/UB), ScopeExit после 10с отпускает живые задачи → UAF при reload. В мерж не идёт, доработать.
 
 ## Находки прошлых раундов
-### Раунд 1
+### Раунд 1 — SAM-63 (этот PR)
 ### Часть 1/3
 VERDICT: REQUEST_CHANGES
 [critical] sdk/include/dota/entities.hpp:3245 — `GetCastPoint()` удалён канон-миграцией (теперь `CastPoint()`), вызов не обновлён; `CAbility::DeliveryDelay` не соберётся и ломает любой TU, включающий `entities.hpp`.
@@ -101,6 +127,42 @@ VERDICT: REQUEST_CHANGES
 VERDICT: REQUEST_CHANGES
 [major] tests/fentanyl_sdk_tests.cpp:11582 — RunSuite40Sam63 по-прежнему не исполняет коды эталонов Sam63*::OnUpdate, а вручную повторяет цепочки (LocalHero/As/Sequencer/BestLastHit/PathDanger/par_for), гарды и ветки wait/курсора обходятся копии логики; гейт «эталоны проходят MockWorld-тесты» не доказан.
 [major] sdk/include/dota/entities.hpp:598 — Health()/MaxHealth()/Pos()/Mana() по-прежнему возвращают дефолты (0/нулевой вектор) при полуинициализированной сущности, а Option отдаётся лишь в opt-in TryHealth/TryPos/TryMana; требование §4.4 «аксессоры возвращают Option при отсутствии д
+
+### Раунд 1–2 — SAM-57 (сторона `dev`, merged)
+
+[major] host/src/schema_bridge_internal.hpp:2099 — CancelByOwner дренирует задачи owner бессрочно (DrainOwner(timeout=0)) и пишет диагностику in-flight (LogInflightLocked, строка 2120) только после успешного дренирования: зависший owner без scope навсегда блокирует reload/unload без таймаута и без именования scope и задач, что прямо противоречит §6.4 Р7 (дренирование с таймаутом + диагностика). ScopeExit карантинит, owner-путь — нет.
+
+### Часть 2/3
+VERDICT: REQUEST_CHANGES
+[major] host/src/schema_bridge_internal.hpp:2099 — CancelByOwner дренирует с timeout_ns=0 (бесконечно), а LogInflightLocked вызывается только после успешного дренирования (host/src/schema_bridge_internal.hpp:2119-2120), поэтому зависший reload висит молча навсегда без диагностики; требование «дренирование с таймаутом + именование scope/задач при таймауте» (§6.4, п.6) не выполнено на пути `UnloadAll → CancelJobsByOwner → CancelByOwner` (host/src/schema_bridge_tick.cpp:1010).
+[minor] sdk/include/dota/detail/bridge_def.hpp:186 — сырой Jobs_ParallelFor не принимает `min_batch`-подсказку из п.5 (hint живёт только в `fn::par` поверх батчингом), плагин на low-level не может её задать.
+[minor] tests/fentanyl_sdk_tests.cpp:12135 — кривая 1/4/6/10 и overhead только печатаются в stdout теста; артефакта с кривой в diff нет, пункт приёмки «кривая в PR» по diff не проверяется.
+[minor] host/src/schema_bridge_internal.hpp:2193 — Shutdown принудительно CreditDone всем live-батчам: вызывающий ParallelFor может вернуться и разрушить стековый RangeBatch, пока воркеры ещё исполняют разрезы на нём (UAF-окно teardown-пути).
+
+### Часть 3/3
+VERDICT: APPROVE
+
+Всё три блокера прошлого ревью в дереве исправлены: [schema_bridge_internal.hpp](/home/muse/worktrees/SAM-57/host/src/schema_bridge_internal.hpp:581) slots `atomic<JobNode*>`, `CountOwned/CountScope` — атомарные load'ы, `ScopeExit` возвращает `false` с карантином (тест 8b), деструкторы `dota::jobs::Scope` и `fn::par::Scope` хост не трогают. Две ошибки компиляции автора (static_assert 104, in-place `JobScope`) тоже внесены. Критических и major-находок не нашёл, по существу пул соответствует задаче: Chase-Lev LIFO/FIFO, MPMC injector с тремя полосами, random victim + condvar без спина, `kCapJobs` глушит все 16 verb'ов. Остальное — minor и стиль:
+[minor] tests/fentanyl_sdk_tests.cpp:12193 — assert `sdt < kRounds` (<1 нс/оп) зависит от скорости стенда, флакий в CI по построению
+[minor] tests/fentanyl_sdk_tests.cpp:12050 — тест полос структурно хрупок (нить 40×50мс vs Critical); возможен flake на загруженной машине
+[minor] host/src/dllmain.cpp:125 — `FentanylJobsSetWorkerCountForTest` (N=1) экспортирован в продовый бинарь рядом с продовым SetWorkerCount; тестовый крюк в релизе
+[minor] host/src/schema_bridge_internal.hpp:2268 — `PoolInfo` как сайд-эффект стартует пул (`EnsureStartedLocked`), чтение состояния создаёт потоки
+[minor] host/src/schema_bridge_internal.hpp:2367 — `ScopeExit` на неизвестный scope возвращает
+
+### Раунд 2
+Ревьюер сам выбрал, что читать: 16 из 16 файлов (остальное по его разведке для вердикта не нужно).
+
+### Часть 1/2
+VERDICT: REQUEST_CHANGES
+[major] host/src/schema_bridge_internal.hpp:1241 — `TargetWorkerCountLocked()` возвращает `configured_workers_` только при 4–10, поэтому тестовый бейзлайн N=1 из `SetWorkerCountForTest()` молча подменяется `DefaultWorkerCount()` (≥4): пункт приёмки «кривая на 1/4/6/10» не выполним, а тест бенча `CHECK(pi.worker_count == n)` при N=1 обязан упасть.
+
+### Часть 2/2
+VERDICT: REQUEST_CHANGES
+[major] [schema_bridge_internal.hpp:1241](/home/muse/worktrees/SAM-57/host/src/schema_bridge_internal.hpp:1241) + [schema_bridge_internal.hpp:1265](/home/muse/worktrees/SAM-57/host/src/schema_bridge_internal.hpp:1265) — `TargetWorkerCountLocked` игнорирует configured 1–3, поэтому `SetWorkerCountForTest(1)` не даёт N=1, бейзлайн 1/4/6/10 стартует не с 1 и тест падает на проверке числа воркеров.
+[minor] [fentanyl_sdk_tests.cpp:12051](/home/muse/worktrees/SAM-57/tests/fentanyl_sdk_tests.cpp:12051) — тест полос остаётся структурно хрупким (40 фоновых задач по 50 мс против Critical); возможны флаки на загруженном стенде.
+[minor] [dllmain.cpp:125](/home/muse/worktrees/SAM-57/host/src/dllmain.cpp:125) — тестовый крюк `FentanylJobsSetWorkerCountForTest` экспортирован в продовый бинарь без build-условности.
+[minor] [schema_bridge_internal.hpp:2324](/home/muse/worktrees/SAM-57/host/src/schema_bridge_internal.hpp:2324) — `PoolInfo` стартует пул через `EnsureStartedLocked`, чтение состояния создаёт потоки.
+[minor] [schema_bridge_internal.hpp:2423](/home/muse/worktrees/SAM-57/host/src/schema_bridge_internal.hpp:2423) — `ScopeExit` на неизвестный scope возвращает true, скрывая чужие/устаревшие id.
 
 Проверь по текущему diff, что эти находки закрыты. НЕ поднимай заново то, что уже исправлено. REQUEST_CHANGES — только за по-прежнему открытые или новые critical/major.
 
@@ -142,8 +204,33 @@ SAM-62 уже в дереве (orders L0/L1/L2, units, types) — эти фай�
    Открытые пункты: живой-проверки быть не может — в отчёте пункт
    «нужна живая проверка владельца» для поведения эталонов в игре.
 
+# PLAN.md — SAM-57 [2/8] хост-пул (служебный, в коммит не попадет)
+
+## Статус ветки
+Продолжение прошлой попытки. Ревью владельца (PR #18, REQUEST_CHANGES):
+блокеры (1) неатомарный buf_ в Chase-Lev deque, (2) ScopeExit отпускает
+живые задачи после таймаута (UAF), (3) скрытый блок в ~Scope()/JoinAll.
+Проверка кода: все три уже исправлены в дереве (atomic<JobNode*> слоты,
+карантин ScopeExit=false, ~Scope не блокирует). CI-чеков 0 — дерево,
+видимо, ни разу не собиралось.
+
+## Найдено при инспекции (ошибки компиляции — вероятная причина отсутствия CI)
+1. `sdk/include/dota/jobs_abi.hpp:66` — `static_assert(sizeof == 96)`,
+   фактический размер JobsTaskDesc = 104 (8+8+8+8+4+1+1+2+64).
+   Править assert на 104 (inline-буфер 64 по задаче, ужимать структуру нельзя).
+2. `host/src/schema_bridge_internal.hpp:2348` — `scopes_[id] = scope;`
+   копирует JobScope с std::atomic (deleted copy, C2280). Править на
+   конструирование записи на месте (ссылка + store 0).
+
+## Шаги
+- [x] Инспекция: пул, deque, ScopeExit, слои jobs.hpp, тесты suite57, фильтры kCapJobs
+- [x] Фикс static_assert 96 -> 104
+- [x] Фикс ScopeEnter: in-place JobScope
+- [x] Контрольный просмотр diff-регионов (сборка/тесты — только в GitHub Actions)
+
 
 ## Состав PR (git diff --stat против `dev`)
+### SAM-63 (этот PR)
 ```
  docs/plugin-authoring.md                       |   94 +-
  plugins/b2_probe.cpp                           |    4 +-
@@ -211,6 +298,28 @@ SAM-62 уже в дереве (orders L0/L1/L2, units, types) — эти фай�
  tools/check/parity_coverage.md                 |   28 +
  tools/codegen-rs/src/items.rs                  |    2 +-
  65 files changed, 2871 insertions(+), 1612 deletions(-)
+```
+
+### SAM-57 (уже в `dev`, merged)
+```
+ TASK-SURVEY-2.md                        |  138 +++
+ docs/SDK-DESIGN-RU.md                   |    3 +-
+ host/include/host_core.hpp              |   23 +-
+ host/src/coff_loader.cpp                |   55 +-
+ host/src/dllmain.cpp                    |   16 +
+ host/src/schema_bridge.cpp              |    3 +
+ host/src/schema_bridge_abi_services.cpp |   65 +-
+ host/src/schema_bridge_internal.hpp     | 1664 +++++++++++++++++++++++++++----
+ host/src/schema_bridge_tick.cpp         |    9 +-
+ sdk/include/dota/detail/abi_autogen.hpp |    5 +-
+ sdk/include/dota/detail/bridge_def.hpp  |   27 +-
+ sdk/include/dota/jobs.hpp               |  265 +++++
+ sdk/include/dota/jobs_abi.hpp           |   68 ++
+ sdk/include/dota/snapshot.hpp           |   16 +-
+ sdk/include/fn/parallel.hpp             |   33 +-
+ sdk/include/fn/task.hpp                 |   39 +-
+ tests/fentanyl_sdk_tests.cpp            |  536 ++++++++++
+ 17 files changed, 2716 insertions(+), 249 deletions(-)
 
 ```
 

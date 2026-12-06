@@ -413,7 +413,7 @@ private:
         float dl = std::hypot(dx, dy);
         if (dl <= 1.0f) return aim;
 
-        float rad = theta.ToRadians();
+        float rad = theta.AsRadians().value();
         float ct = std::cos(rad), st = std::sin(rad);
         float ux = dx / dl, uy = dy / dl;
         float d  = (std::min)(maxr, dl);
@@ -429,7 +429,7 @@ private:
         if (ul < 1.0f) { ux = 1.0f; uy = 0.0f; } else { ux /= ul; uy /= ul; }
 
         AngleDeg spin{90.0f * static_cast<float>(cast_idx)};
-        float rad = spin.ToRadians();
+        float rad = spin.AsRadians().value();
         float rx = ux * std::cos(rad) - uy * std::sin(rad);
         float ry = ux * std::sin(rad) + uy * std::cos(rad);
         return {me_pos.x + rx * kMultiWOffset, me_pos.y + ry * kMultiWOffset, aim.z};
