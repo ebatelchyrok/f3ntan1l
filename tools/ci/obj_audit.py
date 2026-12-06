@@ -7,9 +7,10 @@ verify_sdk_production.py 1:1 — тот же оракул, что и локал�
 Покрытие: ВСЕ .obj-файлы из `buck2 build --show-output`, независимо от имени
 таргета. `//plugins:all_plugins_coff` — это filegroup поверх всех
 `<plugin>_obj` (см. dota_plugins() в bzl/dota_rules.bzl, glob в plugins/BUCK),
-поэтому новый плагин попадает в аудит автоматически. Фильтр по суффиксу имени
-таргета (`*_obj`) здесь запрещён: filegroup-агрегат под него не подпадает
-и чек молча занижал бы покрытие.
+поэтому новый плагин попадает в аудит автоматически. Фильтр покрытия по
+суффиксу имени таргета (`*_obj`) здесь запрещён: filegroup-агрегат под него
+не подпадает и чек молча занижал бы покрытие. Единственное разрешённое
+использование суффикса — гейт single-source (ровно один .obj на *_obj-таргет).
 
 Строгость: каждая непустая строка --show-output обязана распарситься
 (parse_show_output); иначе чек падает с ошибкой, а не аудирует обрезанный
@@ -61,8 +62,28 @@ def main() -> int:
         print(
             "[obj-audit] ERROR: parsed "
             f"{parsed_total} of {len(raw_lines)} non-empty --show-output "
-            "lines; refusing to audit partial coverage"
+            "lines; refusing to audit partial coverage. Unparsed lines:"
         )
+        for line in raw_lines[:20]:
+            print(f"[obj-audit] UNPARSED: {line}")
+        return 1
+
+    # Гейт инварианта dota_plugin (SAM-70): :<name>_obj — alias ровно на один
+    # .obj (:<name>_coff[objects] одноисходниковой библиотеки). Больше одного
+    # .obj под *_obj-таргетом = сломан инвариант single-source.
+    single_src_violations = sorted(
+        f"{t}: {len([p for p in paths if p.suffix.lower() == '.obj'])} .obj files"
+        for t, paths in outputs.items()
+        if t.split(":")[-1].endswith("_obj")
+        and len([p for p in paths if p.suffix.lower() == ".obj"]) != 1
+    )
+    if single_src_violations:
+        print(
+            "[obj-audit] ERROR: *_obj target must map to exactly one .obj "
+            "(dota_plugin single-source invariant):"
+        )
+        for item in single_src_violations:
+            print(f"[obj-audit] SINGLE-SOURCE VIOLATION: {item}")
         return 1
 
     obj_items = sorted(

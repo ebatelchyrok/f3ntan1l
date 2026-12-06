@@ -67,14 +67,22 @@ def dota_plugin(name: str, src = None, deps: list[str] = []):
       :<name>_obj -> the .obj of _coff (each _coff lib compiles exactly
         one source, so the whole `objects` sub-target is that one .obj)
 
-    Invariant: _coff libs MUST stay single-source. A per-file key like
-    `[objects][foo.cpp.obj]` would be needed for multi-source libs, but the
-    prelude keys that dict by full artifact short_path
+    Invariant: _coff libs MUST stay single-source (enforced by the fail()
+    on `src` below and by the one-.obj-per-*_obj gate in
+    tools/ci/obj_audit.py). A per-file key like `[objects][foo.cpp.obj]`
+    would be needed for multi-source libs, but the prelude keys that dict
+    by full artifact short_path
     (`<pkg>/__<lib>__/__objects__/<src>.obj`), not by bare filename, so a
     hardcoded per-file key never resolves.
     """
 
     actual_src = src if src else name + ".cpp"
+
+    # Гейт инварианта (SAM-70): :<name>_coff собирается ровно из одного
+    # исходника, поэтому :<name>_obj (alias на :<name>_coff[objects]) — это
+    # всегда один .obj; аудит COFF (tools/ci/obj_audit.py) на это полагается.
+    if type(actual_src) != "string" or not actual_src.endswith(".cpp"):
+        fail("dota_plugin: src must be a single .cpp file, got: " + str(actual_src))
 
     native.cxx_library(
         name = name + "_dll",

@@ -422,7 +422,16 @@ def main() -> int:
     )
     coff_failures: list[tuple[str, Path, list[str]]] = []
     for t in obj_targets:
-        obj_path = pick_output(outputs, t, ".obj")
+        # Гейт инварианта dota_plugin (SAM-70): :<name>_obj — это всегда ровно
+        # один .obj. Молча брать первый из нескольких нельзя: аудит занизил
+        # бы покрытие.
+        obj_paths = [p for p in outputs[t] if p.suffix.lower() == ".obj"]
+        if len(obj_paths) != 1:
+            raise RuntimeError(
+                f"{t} must map to exactly one .obj "
+                f"(dota_plugin single-source invariant), got {len(obj_paths)}"
+            )
+        obj_path = obj_paths[0]
         errs = audit_coff_obj(obj_path, safe_externals)
         if errs:
             coff_failures.append((t, obj_path, errs))
