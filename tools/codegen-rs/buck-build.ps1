@@ -1,19 +1,32 @@
 # Buck hermetic build for codegen-rs: cargo --offline from the vendored tree.
 # Usage (genrule only; developers use `just codegen-rs-build`):
-#   pwsh -NoLogo -NoProfile -File buck-build.ps1 [-SrcDir <crate sources>] -Out <codegen-rs.exe path>
-# Without -SrcDir the script's own directory is the crate root.
+#   pwsh -NoLogo -NoProfile -File buck-build.ps1 [-SrcDir <crate sources> | -SrcMarker <file inside crate root>] -Out <codegen-rs.exe path>
+# Without -SrcDir/-SrcMarker the script's own directory is the crate root
+# (dev-loop fallback only: under Buck2 $PSScriptRoot is the materialized
+# script's own dir, NOT the crate root — the genrule passes -SrcMarker).
 # Sources are copied to scratch first: the sandbox may expose them read-only
 # (or as store symlinks), while cargo always needs a writable tree next to
 # Cargo.toml. Network is never touched (--offline --frozen + vendor/).
 param(
     [Parameter(Mandatory = $false)][string]$SrcDir = "",
+    [Parameter(Mandatory = $false)][string]$SrcMarker = "",
     [Parameter(Mandatory = $true)][string]$Out
 )
 $ErrorActionPreference = 'Stop'
 
-# Default crate root is the script's own directory: the genrule materializes
-# buck-build.ps1 next to Cargo.toml/src/vendor, so $PSScriptRoot is the root.
-if ([string]::IsNullOrWhiteSpace($SrcDir)) { $SrcDir = $PSScriptRoot }
+# Crate root resolution: explicit dir wins; otherwise derive it from a marker
+# file inside the root (the genrule passes $(location :crate_toml), i.e. the
+# materialized Cargo.toml). $PSScriptRoot is only a dev-loop fallback.
+if ([string]::IsNullOrWhiteSpace($SrcDir)) {
+    if (-not [string]::IsNullOrWhiteSpace($SrcMarker)) {
+        $SrcDir = Split-Path -Parent $SrcMarker
+    } else {
+        $SrcDir = $PSScriptRoot
+    }
+}
+# $(location ...) may expand to a cell-relative path while the action runs
+# elsewhere: anchor it exactly like $Out below.
+if (-not [IO.Path]::IsPathRooted($SrcDir)) { $SrcDir = Join-Path (Get-Location).Path $SrcDir }
 
 # Buck passes $OUT relative to the action working directory, but this script
 # Push-Locations into scratch below: pin it to an absolute path first.

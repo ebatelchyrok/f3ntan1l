@@ -64,7 +64,14 @@ def dota_plugin(name: str, src = None, deps: list[str] = []):
     Build one plugin source in both supported modes:
       :<name>_dll -> DirectBackend shared library + PDB
       :<name>_coff -> CRT-free COFF library for hot reload
-      :<name>_obj -> the exact .obj selected from _coff[objects]
+      :<name>_obj -> the .obj of _coff (each _coff lib compiles exactly
+        one source, so the whole `objects` sub-target is that one .obj)
+
+    Invariant: _coff libs MUST stay single-source. A per-file key like
+    `[objects][foo.cpp.obj]` would be needed for multi-source libs, but the
+    prelude keys that dict by full artifact short_path
+    (`<pkg>/__<lib>__/__objects__/<src>.obj`), not by bare filename, so a
+    hardcoded per-file key never resolves.
     """
 
     actual_src = src if src else name + ".cpp"
@@ -92,7 +99,7 @@ def dota_plugin(name: str, src = None, deps: list[str] = []):
 
     native.alias(
         name = name + "_obj",
-        actual = ":" + name + "_coff[objects][" + actual_src + ".obj]",
+        actual = ":" + name + "_coff[objects]",
         visibility = ["PUBLIC"],
     )
 
