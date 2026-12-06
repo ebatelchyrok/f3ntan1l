@@ -57,8 +57,12 @@ public:
     if (!danger)
       return;
 
-    // Точка отхода: в сторону фонтана, только по проходимой клетке.
-    Vec3 away{here.x * 2.0f, here.y * 2.0f, here.z};
+    // Точка отхода: свой фонтан (каноническая геометрия dota::map, без core),
+    // только по проходимой клетке, иначе остаёмся на месте.
+    const Vector fountain = (my_team == Enum::TeamNum::Dire)
+                                ? dota::map::kDireFountain
+                                : dota::map::kRadiantFountain;
+    Vec3 away{fountain.x, fountain.y, fountain.z};
     if (!low::Traversable(away))
       away = here;
     low::EmitOrder(OrderEvent{

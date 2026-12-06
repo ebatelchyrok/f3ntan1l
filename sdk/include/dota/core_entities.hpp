@@ -749,66 +749,7 @@ inline CTower CNPC::AsTower() const noexcept {
                                                                     : CTower{};
 }
 
-namespace Bottle {
-inline Enum::RuneType GetRuneType(const CItem &bottle) noexcept {
-  return CBottle(bottle.Id()).RuneType();
-}
-} // namespace Bottle
-
-namespace PowerTreads {
-inline Enum::Attribute GetStat(const CItem &treads) noexcept {
-  return CPowerTreads(treads.Id()).Stat();
-}
-} // namespace PowerTreads
-
-namespace Vambrace {
-inline Enum::Attribute GetStat(const CItem &vambrace) noexcept {
-  return CVambrace(vambrace.Id()).Stat();
-}
-} // namespace Vambrace
-
-namespace TierToken {
-// COFF-safe core: writes into caller-provided storage, returns count.
-inline size_t GetChoicesInto(const CItem &token,
-                             std::span<ItemId> out) noexcept {
-  return CTierToken(token.Id()).ChoicesInto(out);
-}
-// Value variant: fully caller-owned, no aliasing across calls.
-inline fn::Vec<ItemId, 8> GetChoicesValue(const CItem &token) noexcept {
-  return CTierToken(token.Id()).ChoicesValue();
-}
-[[deprecated("Use TierToken::GetChoicesInto(token, out) or "
-             "TierToken::GetChoicesValue(token): shared static buffer is "
-             "racy under fn::par")]]
-inline std::span<const ItemId> GetChoices(const CItem &token) noexcept {
-  return CTierToken(token.Id()).Choices();
-}
-} // namespace TierToken
-
-namespace DrunkenBrawler {
-inline Enum::DrunkenBrawlerState GetState(const CAbility &ability) noexcept {
-  return CDrunkenBrawler(ability.Id()).State();
-}
-} // namespace DrunkenBrawler
-
-namespace Tower {
-inline CNPC GetAttackTarget(const CNPC &tower) noexcept {
-  return CTower(tower.Id()).AttackTarget();
-}
-} // namespace Tower
-
 namespace NPC {
-inline Enum::UnitTypeFlags GetUnitTypeFlags(const CNPC &npc) noexcept {
-  return npc.UnitTypeFlags();
-}
-inline float GetStateDuration(const CNPC &npc,
-                              Enum::ModifierState st) noexcept {
-  return npc.StateDuration(st).seconds;
-}
-inline Vector GetAttachmentPos(const CNPC &npc,
-                               Enum::AttachmentId id) noexcept {
-  return npc.AttachmentPos(id);
-}
 inline bool HasScepter(const CNPC &npc) noexcept { return npc.HasScepter(); }
 inline bool HasShard(const CNPC &npc) noexcept { return npc.HasShard(); }
 inline bool IsInRangeOfShop(const CNPC &npc,
@@ -818,12 +759,6 @@ inline bool IsInRangeOfShop(const CNPC &npc,
 }
 inline bool HasState(const CNPC &npc, Enum::ModifierState st) noexcept {
   return npc.HasState(st);
-}
-inline float GetPhysicalArmor(const CNPC &npc) noexcept {
-  return npc.GetPhysicalArmor();
-}
-inline float GetMagicalResistance(const CNPC &npc) noexcept {
-  return npc.GetMagicalResistance();
 }
 inline CItem GetItemById(const CNPC &npc, ItemId id,
                          bool only_active = true) noexcept {
@@ -841,11 +776,8 @@ namespace Hero {
 inline bool TalentIsLearned(const CHero &hero, int32_t talent_idx) noexcept {
   return hero.TalentIsLearned(talent_idx);
 }
-inline int32_t GetPlayerID(const CHero &hero) noexcept {
+inline int32_t PlayerID(const CHero &hero) noexcept {
   return hero.PlayerID();
-}
-inline int32_t GetCurrentLevel(const CHero &hero) noexcept {
-  return hero.GetCurrentLevel();
 }
 } // namespace Hero
 

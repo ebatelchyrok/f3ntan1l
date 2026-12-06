@@ -20,6 +20,22 @@
 #include <type_traits>
 #include <vector>
 
+// SAM-63 suite 40 исполняет код эталонов, а не его копию: классы плагинов
+// включаются прямо в TU. DOTA_SCRIPT нейтрализован (точки входа плагинов
+// здесь не нужны и конфликтовали бы в одной TU), остаются только классы
+// с OnUpdate.
+#undef DOTA_SCRIPT
+#define DOTA_SCRIPT(C)
+#include "../plugins/sam63_lion_combo.cpp"
+#include "../plugins/sam63_farm_assist.cpp"
+#include "../plugins/sam63_map_aware.cpp"
+#include "../plugins/sam63_threat_par.cpp"
+#include "../plugins/sam63_lion_combo_low.cpp"
+#include "../plugins/sam63_farm_assist_low.cpp"
+#include "../plugins/sam63_map_aware_low.cpp"
+#include "../plugins/sam63_threat_par_low.cpp"
+#undef DOTA_SCRIPT
+
 namespace {
 
 using namespace dota;
@@ -11575,10 +11591,11 @@ bool RunSuite39(const HostBindings &host,
 }
 
 // ==================== SUITE 40: SAM-63 reference scripts ====================
-// The four sam63_* reference plugins, line-for-line on MockWorld: the exact
-// SDK call chains each etalon runs (query -> typed hero -> pool -> Sequencer,
-// BestLastHit -> AttackTarget, TeleportsInto cursor -> PathDanger ->
-// low::EmitOrder, SnapshotNow -> par_for scoring -> ShouldRetreat).
+// Все 8 sam63_*-эталонов (4 core + 4 low) исполняются здесь напрямую:
+// классы плагинов включены в TU (DOTA_SCRIPT нейтрализован), каждый блок
+// вызывает Sam63*::OnUpdate на MockWorld и проверяет ордера. Оракулы —
+// те же SDK-вызовы, что потребляет эталон (BestLastHit, PathDanger,
+// ShouldRetreat), а не копии его логики.
 bool RunSuite40Sam63(const HostBindings &host,
                      const dota::detail::CoreApiTable *api) {
   std::printf("[Suite 40] SAM-63 etalons (lion combo / farm / map-aware / "
@@ -11682,186 +11699,166 @@ bool RunSuite40Sam63(const HostBindings &host,
                          "C_DOTA_BaseNPC_Creep_Lane", false);
   host.Tick(1, 0.033f);
 
-  // (a) sam63_lion_combo.cpp: LocalHero -> As<Lion> -> enemy chain ->
-  // ClosestTo -> pool -> Sequencer Start/Tick.
+  // (a) sam63_lion_combo.cpp: исполняется код эталона (Sequencer внутри).
   {
+    (void)PopAllOrders(host);
     CHero me = World::LocalHero();
     CHECK(static_cast<bool>(me));
     CHECK(me.Id() == Handle{lion_raw});
-    heroes::Lion typed = me.As<heroes::Lion>().ValueOr(heroes::Lion{});
-    CHECK(static_cast<bool>(typed));
-
-    auto enemies =
-        World::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions();
-    auto target = enemies.ClosestTo(me);
-    CHECK(target.HasValue());
-    CHECK(target->Id() == Handle{axe_raw});
-
-    CAbility pool[3] = {
-        typed.Voodoo().RawAbility(),
-        typed.Impale().RawAbility(),
-        typed.FingerOfDeath().RawAbility(),
-    };
-    combo::Sequencer seq;
-    CHECK(!seq.Active());
-    seq.Start(typed, *target, std::span<const CAbility>(pool, 3));
-    CHECK(seq.Active());
-    CHECK(seq.Tick(typed) == combo::SeqState::Fired);
+    Sam63LionCombo etalon;
+    etalon.OnUpdate(); // Start + первый шаг Sequencer: один ордер комбо.
     OrderEvent got[4]{};
     CHECK(host.MockPopOrders(got, 4) == 1);
     CHECK(got[0].issuer == me.Id());
-    CHECK(seq.Tick(typed) == combo::SeqState::Waiting);
+    CHECK(got[0].target_unit == Handle{axe_raw});
+    etalon.OnUpdate(); // Второй тик: Sequencer ждёт — новых ордеров нет.
+    CHECK(host.MockPopOrders(got, 4) == 0);
   }
 
-  // (b) sam63_farm_assist.cpp: BestLastHit -> wait respected -> AttackTarget.
+  // (b) sam63_farm_assist.cpp: исполняется код эталона; ожидание —
+  // по оракулу farm::BestLastHit (тот же API, что потребляет эталон).
   {
+    (void)PopAllOrders(host);
     CHero me = World::LocalHero();
     CHECK(static_cast<bool>(me.CanAttack()));
     const fn::Option<farm::LastHitPlan> plan = farm::BestLastHit(me);
     CHECK(plan.HasValue());
     CHECK(plan->creep.Id() == Handle{creep_raw});
-    // Эталон соблюдает wait: при wait > 0.25 тик выжидает, ордера нет.
+    Sam63FarmAssist etalon;
+    etalon.OnUpdate();
+    OrderEvent got[4]{};
     if (plan->wait.seconds > 0.25f) {
-      OrderEvent got[4]{};
+      // wait соблюдён кодом эталона: удар сейчас промахнётся — ордера нет.
       CHECK(host.MockPopOrders(got, 4) == 0);
     } else {
-      me.AttackTarget(plan->creep, Enum::OrderPriority::StandardCast);
-      OrderEvent got[4]{};
       CHECK(host.MockPopOrders(got, 4) == 1);
       CHECK(got[0].order == Enum::UnitOrder::AttackTarget);
       CHECK(got[0].target_unit == Handle{creep_raw});
     }
   }
 
-  // (c) sam63_map_aware.cpp: TeleportsInto cursor -> PathDanger determinism
-  // -> low::EmitOrder MoveToPosition loopback.
+  // (c) sam63_map_aware.cpp: исполняется код эталона. Телепорт врага
+  // создаётся по-настоящему (бафф modifier_teleporting, как в сьюте 11),
+  // поэтому backpressure-курсор обрабатывает непустой хвост.
   {
-    uint64_t cursor = 0;
-    monitors::TeleportInfo tps[16]{};
-    const size_t n = monitors::GetActiveTeleportsInto(
-        std::span<monitors::TeleportInfo>(tps, 16));
-    // Первый проход обрабатывает весь хвост новее курсора (как эталон).
-    size_t processed = 0;
-    {
-      const size_t from = cursor < n ? static_cast<size_t>(cursor) : n;
-      for (size_t i = from; i < n; ++i) {
-        // Реакция эталона: вражеский телепорт с Remaining > 0 замечается.
-        if (tps[i].hero && tps[i].Remaining() > 0.0f)
-          ++processed;
-      }
-      (void)processed;
-    }
-    cursor = n;
-    // Второй проход тем же курсором: новых событий нет — обработано ноль.
-    {
-      monitors::TeleportInfo tps2[16]{};
-      const size_t n2 = monitors::GetActiveTeleportsInto(
-          std::span<monitors::TeleportInfo>(tps2, 16));
-      const size_t from2 = cursor < n2 ? static_cast<size_t>(cursor) : n2;
-      CHECK(from2 == n2); // курсор догнал поток: хвост пуст
-      CHECK(n2 == n);
-    }
-
-    const Vector a{0.0f, 0.0f, 128.0f};
-    const Vector b{800.0f, 0.0f, 128.0f};
-    const map_aware::DangerField f1 = map_aware::PathDanger(a, b);
-    const map_aware::DangerField f2 = map_aware::PathDanger(a, b);
-    CHECK(f1 == f2);
-    CHECK(f1.score >= 0.0f);
-
+    (void)PopAllOrders(host);
     CHero me = World::LocalHero();
-    OrderEvent ev{};
-    ev.order = OrderType::MoveToPosition;
-    ev.issuer = me.Id();
-    ev.target_pos = Vec3{f1.safest.x, f1.safest.y, f1.safest.z};
-    ev.queue = false;
-    ev.is_from_script = true;
-    low::EmitOrder(ev, (int32_t)Enum::OrderPriority::EscapeMove, 250);
+    const uint64_t tp_buff = host.MockAddBuff(axe_raw, "modifier_teleporting",
+                                             3.0f, 303.0f, 1, false, 0, 0);
+    host.Tick(2, 0.033f);
+    monitors::TeleportInfo seen[16]{};
+    const size_t n_seen = monitors::GetActiveTeleportsInto(
+        std::span<monitors::TeleportInfo>(seen, 16));
+    CHECK(n_seen == 1); // хвост телепортов непуст
+    CHECK(seen[0].hero.Id() == Handle{axe_raw});
+    CHECK(seen[0].Remaining() > 0.0f);
+
+    Sam63MapAware etalon;
+    etalon.OnUpdate();
+    // Оракулы — те же SDK-данные, что читает эталон.
+    const Vector here = me.Pos();
+    const Vector home = World::AlliedFountainPos(me);
+    const bool tp_danger =
+        (here.Dist2D(seen[0].end_pos) + home.Dist2D(seen[0].end_pos)) <
+        here.Dist2D(home) + 1200.0f;
+    const map_aware::DangerField field = map_aware::PathDanger(here, home);
+    const map_aware::DangerField field2 = map_aware::PathDanger(here, home);
+    CHECK(field == field2); // детерминизм PathDanger
+    const bool expect_order = (field.score >= 3.0f) || tp_danger;
+    OrderEvent got[4]{};
+    CHECK(host.MockPopOrders(got, 4) == (expect_order ? 1u : 0u));
+    if (expect_order) {
+      CHECK(got[0].order == Enum::UnitOrder::MoveToPosition);
+      CHECK(got[0].issuer == me.Id());
+      CHECK_NEAR(got[0].target_pos.x, field.safest.x, 1e-3f);
+      CHECK_NEAR(got[0].target_pos.y, field.safest.y, 1e-3f);
+    }
+    // Backpressure: повторный тик без новых событий — курсор уже догнал
+    // хвост, новых ордеров нет.
+    etalon.OnUpdate();
+    CHECK(host.MockPopOrders(got, 4) == 0);
+    // Хвост опустел (бафф снят) — эталон молчит.
+    host.MockDestroyEntity(tp_buff);
+    host.Tick(3, 0.033f);
+    CHECK(monitors::GetActiveTeleportsInto(
+              std::span<monitors::TeleportInfo>(seen, 16)) == 0);
+    etalon.OnUpdate();
+    CHECK(host.MockPopOrders(got, 4) == 0);
+  }
+
+  // (d) sam63_threat_par.cpp: исполняется код эталона. При полном HP
+  // threat-вердикт спокоен, а par-скоринг метит крипа — ордер отхода
+  // доказывает, что решение ведёт именно скоринг-вывод, а не вердикт.
+  {
+    (void)PopAllOrders(host);
+    CHero me = World::LocalHero();
+    const threat::RetreatVerdict calm = threat::ShouldRetreat(me);
+    CHECK(!calm.retreat); // полное HP: вердикт спокоен
+    Sam63ThreatPar etalon;
+    etalon.OnUpdate();
     OrderEvent got[4]{};
     CHECK(host.MockPopOrders(got, 4) == 1);
     CHECK(got[0].order == Enum::UnitOrder::MoveToPosition);
     CHECK(got[0].issuer == me.Id());
-  }
-
-  // (d) sam63_threat_par.cpp: SnapshotNow -> par_for scoring (deterministic)
-  // -> wound -> ShouldRetreat -> low::EmitOrder loopback.
-  {
-    CHero me = World::LocalHero();
-    const low::SnapshotTick snap = low::SnapshotNow();
-    CHECK(snap.has_tick);
-    CHECK(snap.cols.count >= 2);
-
-    // Эталонный par-скоринг (как в sam63_threat_par.cpp): scores_/tagged_
-    // считаются par_for и реально управляют решением.
-    float scores[64]{};
-    uint8_t tagged[64]{};
-    if (snap.cols.healths && snap.cols.positions) {
-      size_t n = snap.cols.count;
-      if (n > 64)
-        n = 64;
-      const float my_hp = static_cast<float>(me.Health());
-      const Vector here = me.Pos();
-      float s2[64]{};
-      auto run = [&](float *out) noexcept {
-        fn::par::par_for(n, [&](size_t i) noexcept {
-          const float hp = snap.cols.healths[i];
-          float s = 0.0f;
-          if (hp > 0) {
-            const Vec3 p = snap.cols.positions[i];
-            const float d = here.Dist2D(Vector{p.x, p.y, p.z});
-            s = (my_hp > 0.0f ? (1.0f - hp / (my_hp + 1.0f)) : 0.0f) *
-                (1.0f / (1.0f + d / 1200.0f));
-          }
-          out[i] = s;
-        });
-      };
-      run(scores);
-      run(s2);
-      size_t alive = 0;
-      for (size_t i = 0; i < n; ++i) {
-        CHECK(scores[i] == s2[i]); // детерминизм par_for
-        CHECK(scores[i] >= 0.0f);
-        tagged[i] = scores[i] > 0.5f ? 1u : 0u;
-        if (snap.cols.healths[i] > 0.0f)
-          ++alive;
-      }
-      CHECK(alive >= 2);
-      // Выходы скоринга читаются: лучший индекс определяет par-сигнал.
-      size_t best = 0;
-      for (size_t i = 1; i < n; ++i) {
-        if (scores[i] > scores[best])
-          best = i;
-      }
-      CHECK(best < n);
-      (void)tagged[best];
-    }
+    const Vector home = World::AlliedFountainPos(me);
+    CHECK_NEAR(got[0].target_pos.x, home.x, 1e-3f);
+    CHECK_NEAR(got[0].target_pos.y, home.y, 1e-3f);
 
     HeroInfo hurt = lion_info;
     hurt.hp = 150.0f;
     host.MockUpdateUnit(lion_raw, &hurt);
-    const threat::RetreatVerdict verdict =
+    // Раненый: threat-вердикт тоже за отход — ордер снова к фонтану.
+    const threat::RetreatVerdict wounded =
         threat::ShouldRetreat(CHero(Handle{lion_raw}));
-    // Решение — как в эталоне: par-сигнал ИЛИ threat-вердикт.
-    size_t best = 0;
-    for (size_t i = 1; i < 64; ++i) {
-      if (scores[i] > scores[best])
-        best = i;
-    }
-    const bool par_retreat = tagged[best] != 0u;
-    CHECK(verdict.retreat || par_retreat);
-
-    OrderEvent ev{};
-    ev.order = OrderType::MoveToPosition;
-    ev.issuer = me.Id();
-    const Vector home = World::AlliedFountainPos(me);
-    ev.target_pos = Vec3{home.x, home.y, home.z};
-    ev.queue = false;
-    ev.is_from_script = true;
-    low::EmitOrder(ev, (int32_t)Enum::OrderPriority::EscapeMove, 250);
-    OrderEvent got[4]{};
+    CHECK(wounded.retreat);
+    etalon.OnUpdate();
     CHECK(host.MockPopOrders(got, 4) == 1);
     CHECK(got[0].order == Enum::UnitOrder::MoveToPosition);
     CHECK(got[0].issuer == me.Id());
+    CHECK_NEAR(got[0].target_pos.x, home.x, 1e-3f);
+    CHECK_NEAR(got[0].target_pos.y, home.y, 1e-3f);
+  }
+
+  // (e) low-эталоны: исполняется код всех четырёх *_low.cpp.
+  {
+    (void)PopAllOrders(host);
+    CHero me = World::LocalHero();
+
+    Sam63LionComboLow low_combo;
+    low_combo.OnUpdate(); // axe в 420u: первое готовое в радиусе — по врагу.
+    OrderEvent got[4]{};
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].order == Enum::UnitOrder::CastTarget);
+    CHECK(got[0].issuer == Handle{lion_raw});
+    CHECK(got[0].target_unit == Handle{axe_raw});
+
+    // Крип подтягивается в радиус добивания low-эталона (200u).
+    HeroInfo near = creep_info;
+    near.pos = {150.0f, 0.0f, 128.0f};
+    host.MockUpdateUnit(creep_raw, &near);
+    Sam63FarmAssistLow low_farm;
+    low_farm.OnUpdate(); // hp 40 <= 75, PredictHp > 0 — добиваем.
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].order == Enum::UnitOrder::AttackTarget);
+    CHECK(got[0].issuer == Handle{lion_raw});
+    CHECK(got[0].target_unit == Handle{creep_raw});
+
+    const Vector home = World::AlliedFountainPos(me);
+    Sam63MapAwareLow low_map;
+    low_map.OnUpdate(); // вражеский герой в 420u < 800 — отход к фонтану.
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].order == Enum::UnitOrder::MoveToPosition);
+    CHECK(got[0].issuer == Handle{lion_raw});
+    CHECK_NEAR(got[0].target_pos.x, home.x, 1e-3f);
+    CHECK_NEAR(got[0].target_pos.y, home.y, 1e-3f);
+
+    Sam63ThreatParLow low_threat;
+    low_threat.OnUpdate(); // par-скоринг метит крипа — отход к фонтану.
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].order == Enum::UnitOrder::MoveToPosition);
+    CHECK(got[0].issuer == Handle{lion_raw});
+    CHECK_NEAR(got[0].target_pos.x, home.x, 1e-3f);
+    CHECK_NEAR(got[0].target_pos.y, home.y, 1e-3f);
   }
 
   host.MockReset();

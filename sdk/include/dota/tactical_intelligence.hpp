@@ -1120,7 +1120,7 @@ inline fn::Option<ChannelThreatInfo> FindChannelBreaker(
 
             if (awareness::EstimatedCooldown(ab).seconds > 0.1f) continue;
 
-            float cr = ab.CastRange().units;
+            float cr = ab.CastRange();
             if (cr <= 0.0f && ab_spec && ab_spec->cast_range > 0.0f) {
                 cr = ab_spec->cast_range;
             }

@@ -67,8 +67,17 @@ public:
     if (tagged_[best] == 0u)
       return;
 
+    // Отход — к своему фонтану (каноническая геометрия dota::map, без core),
+    // только по проходимой клетке, иначе остаёмся на месте.
+    const Enum::TeamNum my_team = low::UnitTeam(me);
+    const Vector fountain = (my_team == Enum::TeamNum::Dire)
+                                ? dota::map::kDireFountain
+                                : dota::map::kRadiantFountain;
+    Vec3 away{fountain.x, fountain.y, fountain.z};
+    if (!low::Traversable(away))
+      away = here;
     low::EmitAbilityOrder(me, Handle{}, OrderType::MoveToPosition, Handle{},
-                          Vec3{here.x * 2.0f, here.y * 2.0f, here.z}, false,
+                          away, false,
                           (int32_t)Enum::OrderPriority::EscapeMove, 250);
   }
 };
