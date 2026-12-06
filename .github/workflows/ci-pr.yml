@@ -206,8 +206,11 @@ jobs:
           # all_plugins_coff — filegroup всех <plugin>_obj (glob в plugins/BUCK):
           # новый плагин покрыт без правок workflow. Аудит берёт ВСЕ .obj
           # из --show-output (см. tools/ci/obj_audit.py).
-          & $buck build -j 8 //tests:test_omni_plugin_obj //plugins:all_plugins_coff --show-output | Out-File -FilePath "$env:RUNNER_TEMP\buck-show.txt" -Encoding utf8NoBOM
+          # НЕ писать через Out-File: он переносит строки по ширине консоли
+          # (~80) и ломает strict-парсер show-output; Set-Content не переносит.
+          $show = @(& $buck build -j 8 //tests:test_omni_plugin_obj //plugins:all_plugins_coff --show-output)
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $show | Set-Content -Path "$env:RUNNER_TEMP\buck-show.txt" -Encoding utf8NoBOM
 
       - name: Audit undefined externals against whitelist
         shell: pwsh

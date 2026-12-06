@@ -150,7 +150,8 @@ jobs:
           $prev = ''
           try { $prev = (git describe --tags --abbrev=0 HEAD^ 2>$null).Trim() } catch {}
           $range = if ($prev) { "$prev..HEAD" } else { 'HEAD' }
-          git log $range --pretty=format:'- %h %s' | Out-File -FilePath CHANGELOG.txt -Encoding utf8
+          # Set-Content, не Out-File: длинные темы коммитов нельзя переносить.
+          git log $range --pretty=format:'- %h %s' | Set-Content -Path CHANGELOG.txt -Encoding utf8
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Compress-Archive -Path dist/* -DestinationPath "fentanyl-${{ github.ref_name }}.zip" -Force
 
