@@ -91,6 +91,12 @@ jobs:
           sccache --version
           sccache --show-stats
 
+      - name: Start sccache server (avoid first-action spawn race)
+        shell: pwsh
+        run: |
+          . ./tools/dev.ps1
+          Start-SccacheServer
+
       - name: verify (hygiene + build + COFF audit + tests)
         shell: pwsh
         run: |
@@ -165,6 +171,10 @@ jobs:
           . ./tools/dev.ps1
           $buck = Find-Buck2
           if (-not $buck) { Write-Error 'buck2 not found'; exit 1 }
+          # Pre-start the server: ~8 parallel cl.exe wrappers racing to spawn
+          # it can lose the first connections (WSAECONNRESET) and fail the
+          # build (see Start-SccacheServer in tools/dev.ps1).
+          Start-SccacheServer
           # all_plugins_coff — filegroup всех <plugin>_obj (glob в plugins/BUCK):
           # новый плагин покрыт без правок workflow. Аудит берёт ВСЕ .obj
           # из --show-output (см. tools/ci/obj_audit.py).

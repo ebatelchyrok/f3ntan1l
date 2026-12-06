@@ -18,13 +18,22 @@ export_file(
     visibility = ["PUBLIC"],
 )
 
+export_file(
+    name = "buck_build_ps1",
+    src = "buck-build.ps1",
+    visibility = ["PUBLIC"],
+)
+
 # Hermetic Rust binary via vendored cargo sources (no network, no registry).
 # The prelude in use has no Rust toolchain rules, so this genrule drives the
-# same locked offline build developers run (`just codegen-rs-build`), with
-# all paths derived from the script location (sandbox-layout independent).
+# same locked offline build developers run (`just codegen-rs-build`).
+# Buck2 expands $OUT / $(location ...) itself; cmd.exe-style %SRCS%/%OUT%
+# would arrive literally under pwsh and fail. The script derives the crate
+# root from its own location ($PSScriptRoot), so only single-file locations
+# are expanded here (never the whole vendor tree as $SRCS).
 genrule(
     name = "codegen_rs_bin",
     srcs = [":codegen_rs"],
     out = "codegen-rs.exe",
-    cmd = "pwsh -NoLogo -NoProfile -File %SRCS%\\buck-build.ps1 -SrcDir %SRCS% -Out %OUT%",
+    cmd = "pwsh -NoLogo -NoProfile -File $(location :buck_build_ps1) -Out $OUT",
 )
