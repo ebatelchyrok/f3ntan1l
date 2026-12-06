@@ -135,6 +135,8 @@ void SchemaBridge::Shutdown() {
 }
 
 void SchemaBridge::BeginTick(uint32_t tick_count, float frame_dt) {
+  // SAM-57: тик пула (бюджет тика для Jobs_TickRemainingNs, метка снапшотов).
+  g_JobSystem.BeginTick(tick_count, frame_dt);
   // Lazy engine interface resolution: the only production trigger. Never in
   // DllMain, so a missing module / faulting CreateInterface cannot break
   // attach; failures are retried with a coarse tick backoff.

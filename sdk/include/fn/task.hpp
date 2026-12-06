@@ -254,10 +254,18 @@ namespace par {
 // not exist yet — owner linkage is the plugin owner token via exec senders.
 class Scope {
 public:
-    explicit Scope(uint64_t owner) noexcept : owner_(owner) {}
+    // SAM-57: structured scope поверх Jobs_ScopeEnter/Exit, когда вербы есть:
+    // хост гарантирует, что unload/reload ждёт или отменяет все задачи scope.
+    // Без вербов — прежний fn::Scope + owner-токен (совместимость).
+    explicit Scope(uint64_t owner) noexcept : owner_(owner) {
+        if (auto* api = ::dota::detail::g_Api; api && api->Jobs_ScopeEnter)
+            scope_ = api->Jobs_ScopeEnter(owner);
+    }
 
     Scope(const Scope&) = delete;
     Scope& operator=(const Scope&) = delete;
+
+    ~Scope() noexcept { ExitHostScope(); }
 
     template <typename Sender>
     requires exec::detail::IsSender<std::remove_cvref_t<Sender>>
@@ -270,15 +278,27 @@ public:
 
     bool JoinAll(dota::Duration timeout) noexcept {
         AssertNotMainThread("fn::par::Scope::JoinAll must not run on main thread");
-        return inner_.JoinAll(timeout);
+        const bool ok = inner_.JoinAll(timeout);
+        ExitHostScope(); // дренирует scope хоста (до 10с); гарантия scope
+        return ok;
     }
 
     bool JoinAll() noexcept { return JoinAll(dota::Duration{30.0f}); }
 
     uint64_t Owner() const noexcept { return owner_; }
+    uint64_t HostScope() const noexcept { return scope_; }
 
 private:
+    void ExitHostScope() noexcept {
+        if (scope_ != 0) {
+            if (auto* api = ::dota::detail::g_Api; api && api->Jobs_ScopeExit)
+                api->Jobs_ScopeExit(scope_);
+            scope_ = 0;
+        }
+    }
+
     uint64_t owner_ = 0;
+    uint64_t scope_ = 0;
     ::fn::Scope inner_{};
 };
 

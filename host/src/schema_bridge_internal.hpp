@@ -10,9 +10,12 @@
 #error "schema_bridge_internal.hpp is host-only (DOTA_HOST_BUILD)."
 #endif
 
+#include "dota/jobs_abi.hpp"
 #include "host_core.hpp"
+#include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
@@ -23,6 +26,7 @@
 #include <malloc.h>
 #include <memory>
 #include <mutex>
+#include <random>
 #include <span>
 #include <string>
 #include <string_view>
@@ -511,27 +515,162 @@ struct IndustrialState {
   size_t recorder_count = 0;
 };
 
-// moved verbatim: schema_bridge.cpp:888-922
-struct ParallelBatch {
+// SAM-57: work-stealing pool primitives (§6.1, §6.7-М4).
+// Type-erased узел задачи фиксированного размера: fn + ctx либо inline-state
+// (до 64 байт, копируется хостом), owner-токен, полоса, stop-флаг, дедлайн.
+// Узлы живут в пуле хоста (freelist + new fallback), никогда в квоте плагина;
+// границу COFF пересекают только opaque handle + thunk модуля.
+struct RangeBatch;
+
+struct JobNode {
+  enum class Kind : uint8_t { Single = 0, Range = 1 };
+  Kind kind = Kind::Single;
+  void (*fn)(void *ctx) = nullptr;
+  void *ctx = nullptr;
+  uint8_t inline_state[64]{};
+  uint8_t inline_size = 0;
+  const volatile uint32_t *stop_flag = nullptr;
+  uint64_t owner_token = 0;
+  uint64_t scope_id = 0; // scope Jobs_ScopeEnter владельца, 0 = вне scope
+  uint64_t wait_id = 0;  // запись ожидания Jobs_Spawn/Join2, 0 = fire-and-forget
+  uint32_t deadline_tick = 0; // 0 = без дедлайна (тики хоста)
+  uint8_t lane = 1;           // dota::Lane как uint8_t (0=Critical…)
+  // Kind::Range: полуинтервал [range_lo, range_hi), батч для учёта.
+  void (*range_fn)(void *ctx, uint32_t idx) = nullptr;
+  void *range_ctx = nullptr;
+  uint32_t range_lo = 0;
+  uint32_t range_hi = 0;
+  RangeBatch *batch = nullptr;
+  uint64_t enqueue_ns = 0; // возраст для диагностики in-flight
+};
+
+// Диапазонный батч Jobs_ParallelFor: стартовый grain — по числу сущностей,
+// далее split пополам при краже (см. HostJobSystem::RunRange). Каждый индекс
+// зачитывается ровно один раз: исполнением либо сбросом при отмене.
+struct RangeBatch {
   void (*fn)(void *ctx, uint32_t idx) = nullptr;
   void *ctx = nullptr;
   uint32_t count = 0;
   uint32_t grain = 1;
-  std::atomic<uint32_t> next_idx{0};
-  uint32_t active_or_pending_workers = 0;
-  std::condition_variable done_cv;
-  // Owner snapshot taken from tl_CurrentOwner at ParallelFor entry.
-  // 0 = unattributed: CancelByOwner waits for such slices conservatively.
   uint64_t owner_token = 0;
+  std::atomic<uint32_t> done{0};
+  std::mutex mtx;
+  std::condition_variable done_cv;
+  bool finished = false; // под mtx
+  void CreditDone(uint32_t n) {
+    const uint32_t prev = done.fetch_add(n, std::memory_order_acq_rel);
+    if (prev + n >= count) {
+      std::lock_guard<std::mutex> lock(mtx);
+      if (!finished) {
+        finished = true;
+        done_cv.notify_all();
+      }
+    }
+  }
 };
 
-struct AsyncJobItem {
-  enum class Kind : uint8_t { Single = 0, ParallelSlice = 1 };
-  Kind kind = Kind::Single;
+// Bounded Chase-Lev deque (single owner, multi thieves), без роста:
+// PushBottom/PopBottom — владелец (LIFO), Steal — воры (FIFO, CAS по top).
+// Переполнение PushBottom возвращает false — вызывающий маршрутизирует узел
+// в injector. Пустой PopBottom/Steal — nullptr (гонка CAS тоже nullptr).
+class ChaseLevDeque {
+  static constexpr int64_t kCap = 2048;
+  static constexpr int64_t kMask = kCap - 1;
+  std::array<JobNode *, 2048> buf_{};
+  alignas(64) std::atomic<int64_t> top_{0};
+  alignas(64) std::atomic<int64_t> bottom_{0};
+
+public:
+  bool PushBottom(JobNode *n) {
+    const int64_t b = bottom_.load(std::memory_order_relaxed);
+    const int64_t t = top_.load(std::memory_order_acquire);
+    if (b - t >= kCap)
+      return false;
+    buf_[static_cast<size_t>(b & kMask)] = n;
+    bottom_.store(b + 1, std::memory_order_release);
+    return true;
+  }
+  JobNode *PopBottom() {
+    int64_t b = bottom_.load(std::memory_order_relaxed) - 1;
+    bottom_.store(b, std::memory_order_seq_cst);
+    const int64_t t = top_.load(std::memory_order_seq_cst);
+    if (t <= b) {
+      JobNode *n = buf_[static_cast<size_t>(b & kMask)];
+      if (t == b) {
+        int64_t expect = t;
+        if (!top_.compare_exchange_strong(expect, t + 1,
+                                          std::memory_order_seq_cst,
+                                          std::memory_order_relaxed)) {
+          n = nullptr;
+        }
+        bottom_.store(t + 1, std::memory_order_relaxed);
+      }
+      return n;
+    }
+    bottom_.store(t, std::memory_order_relaxed);
+    return nullptr;
+  }
+  JobNode *Steal() {
+    int64_t t = top_.load(std::memory_order_acquire);
+    const int64_t b = bottom_.load(std::memory_order_acquire);
+    if (t >= b)
+      return nullptr;
+    JobNode *n = buf_[static_cast<size_t>(t & kMask)];
+    if (!top_.compare_exchange_strong(t, t + 1, std::memory_order_seq_cst,
+                                      std::memory_order_relaxed)) {
+      return nullptr;
+    }
+    return n;
+  }
+  // Диагностический gauge (может врать под гонкой; точен в покое).
+  int64_t SizeApprox() const {
+    const int64_t d = bottom_.load(std::memory_order_relaxed) -
+                      top_.load(std::memory_order_relaxed);
+    return d > 0 ? d : 0;
+  }
+  // Подсчёт чужих узлов для диагностики (указатели валидны всегда: узлы из
+  // пула хоста, освобождение — только возврат в freelist, не free).
+  size_t CountOwned(uint64_t owner) const {
+    const int64_t t = top_.load(std::memory_order_acquire);
+    const int64_t b = bottom_.load(std::memory_order_acquire);
+    size_t n = 0;
+    for (int64_t i = t; i < b; ++i) {
+      JobNode *node = buf_[static_cast<size_t>(i & kMask)];
+      if (node && node->owner_token == owner)
+        ++n;
+    }
+    return n;
+  }
+};
+
+// Запись ожидания Jobs_Spawn/Jobs_Join2 (host heap, не квота плагина).
+// Несоединённые записи подбирает ScopeExit/CancelByOwner/Shutdown.
+struct JobWait {
+  std::atomic<bool> done{false};
+  std::mutex mtx;
+  std::condition_variable cv;
   uint64_t owner_token = 0;
-  void (*fn)(void *ctx) = nullptr;
-  void *ctx = nullptr;
-  ParallelBatch *batch = nullptr;
+  uint64_t scope_id = 0;
+  void MarkDone() {
+    if (!done.exchange(true, std::memory_order_acq_rel)) {
+      std::lock_guard<std::mutex> lock(mtx);
+      cv.notify_all();
+    }
+  }
+};
+
+// Structured scope модуля (Jobs_ScopeEnter/Exit): stop_requested — мягкий
+// (кооперативный, виден в Jobs_YieldNow), счётчик active — жёсткий учёт.
+struct JobScope {
+  uint64_t id = 0;
+  uint64_t owner_token = 0;
+  std::atomic<uint32_t> stop_requested{0};
+  std::atomic<uint32_t> active{0};
+};
+
+struct SnapEntry {
+  uint32_t tick = 0;
+  uint32_t refs = 0; // интерфейс §6.7-М2; наполнение данными — задача [5/8]
 };
 
 struct MainTickJobItem {
@@ -544,8 +683,12 @@ struct MainTickJobItem {
 struct ActiveJobExec {
   std::thread::id tid{};
   uint64_t owner_token = 0;
-  // True for ParallelFor slices (owner may be 0 = unattributed).
+  uint64_t scope_id = 0;
+  // True для ParallelFor-срезов и помощи Join2 (owner может быть 0).
   bool parallel_slice = false;
+  uint8_t lane = 1;
+  void (*fn)(void *ctx) = nullptr;
+  uint64_t enqueue_ns = 0;
 };
 
 // moved verbatim: schema_bridge.cpp:1471-1477
@@ -741,6 +884,9 @@ extern thread_local uint8_t *tl_WorkerScratchPtr;
 extern thread_local size_t tl_WorkerOffset;
 extern thread_local bool tl_InWorkerThread;
 extern thread_local uint64_t tl_CurrentOwner;
+// SAM-57: индекс воркера пула (-1 вне пула) и исполняемый узел (YieldNow).
+extern thread_local int tl_WorkerIndex;
+extern thread_local JobNode *tl_CurrentNode;
 extern HostJobSystem g_JobSystem;
 extern std::mutex g_DynSchemaMtx;
 extern std::unordered_map<const void *, DynamicClassMeta> g_DynClassCache;
@@ -983,14 +1129,42 @@ void UninterceptNetForModule(
 // Method bodies see the externs/declarations above.
 // moved verbatim: schema_bridge.cpp:924-1405
 class HostJobSystem {
-  std::mutex mtx_;
+  // SAM-57: work-stealing пул (§6.1): 4–10 воркеров (игровой поток вне пула),
+  // у каждого Chase-Lev deque (owner LIFO / steal FIFO), глобальный MPMC
+  // injector с тремя полосами, парковка на condvar без спина и thundering
+  // herd (notify_one при инъекции, notify_all при fork).
+  static constexpr uint32_t kMinWorkers = 4;
+  static constexpr uint32_t kMaxWorkers = 10;
+  static constexpr int kStealTries = 4;
+  static constexpr uint64_t kScopeDrainTimeoutNs = 10'000'000'000ULL;
+  static constexpr uint64_t kDrainDiagThresholdNs = 500'000'000ULL;
+
+  mutable std::mutex mtx_;
   std::condition_variable work_cv_;
   std::condition_variable cancel_cv_;
   std::vector<std::thread> workers_;
-  std::deque<AsyncJobItem> async_queue_;
+  std::vector<std::unique_ptr<ChaseLevDeque>> deques_;
+  // MPMC injector: индекс = dota::Lane (0=Critical, 1=Default, 2=Background).
+  std::array<std::deque<JobNode *>, 3> injector_;
+  uint32_t parked_ = 0; // под mtx_: сколько воркеров спит на work_cv_
   std::deque<MainTickJobItem> main_tick_queue_;
   std::vector<ActiveJobExec> active_execs_;
+  std::unordered_map<uint64_t, std::shared_ptr<JobWait>> waits_;
+  std::unordered_map<uint64_t, JobScope> scopes_; // scope_id -> scope
+  // owner -> стек scope (вершина — текущий; задачи владельца приписываются ей)
+  std::unordered_map<uint64_t, std::vector<uint64_t>> owner_scopes_;
+  std::unordered_map<uint64_t, SnapEntry> snaps_;
+  std::unordered_map<uint64_t, bool> cancelled_owners_; // жёсткая отмена: drop
+  std::vector<JobNode *> node_free_; // пул узлов хоста (не квота плагина)
+  std::unordered_set<RangeBatch *> live_batches_; // force-finish в Shutdown
   uint64_t next_main_seq_ = 1;
+  uint64_t next_job_id_ = 1;
+  uint64_t next_scope_id_ = 1;
+  uint64_t next_snap_id_ = 1;
+  uint32_t configured_workers_ = 0; // 0 = default; иначе SetWorkerCount
+  std::atomic<uint32_t> pool_tick_{0};
+  std::atomic<uint64_t> tick_start_ns_{0};
+  std::atomic<uint64_t> tick_budget_ns_{33333333ULL};
   std::atomic<uint64_t> main_tick_drained_count_{0};
   // Latch of the thread that drives DrainMainTickJobs (the game/main
   // thread). Refreshed on every drain; also latched by the first thread
@@ -1004,6 +1178,39 @@ class HostJobSystem {
   struct alignas(64) WorkerScratchBlock {
     std::array<uint8_t, kWorkerScratchCap> data{};
   };
+
+  static uint64_t SteadyNs() noexcept {
+    return static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now().time_since_epoch())
+            .count());
+  }
+
+  // SAM-57: default min(hw-1, 8), но не ниже 4 и не выше 10.
+  static uint32_t DefaultWorkerCount() noexcept {
+    const uint32_t hw = std::thread::hardware_concurrency();
+    uint32_t base = hw == 0 ? 6u : (hw > 1u ? hw - 1u : 1u);
+    if (base > 8u)
+      base = 8u;
+    return (std::clamp)(base, kMinWorkers, kMaxWorkers);
+  }
+
+  uint32_t TargetWorkerCountLocked() const noexcept {
+    if (configured_workers_ >= kMinWorkers &&
+        configured_workers_ <= kMaxWorkers) {
+      return configured_workers_;
+    }
+    return DefaultWorkerCount();
+  }
+
+  // Хост-конфигурация N до старта (4–10). После старта — false, без эффекта.
+  bool SetWorkerCount(uint32_t n) {
+    std::lock_guard<std::mutex> lock(mtx_);
+    if (started_)
+      return false;
+    configured_workers_ = (std::clamp)(n, kMinWorkers, kMaxWorkers);
+    return true;
+  }
 
   void EnsureStartedLocked() {
     if (!main_tid_set_) {
@@ -1019,106 +1226,338 @@ class HostJobSystem {
                            reinterpret_cast<LPCWSTR>(&GetSchemaBridge), &mod)) {
       self_module_ = mod;
     }
-    uint32_t hw = std::thread::hardware_concurrency();
-    uint32_t n = (std::clamp)(hw > 0 ? hw - 1u : 1u, 1u, 8u);
+    const uint32_t n = TargetWorkerCountLocked();
     started_ = true;
     workers_.reserve(n);
+    deques_.reserve(n);
     for (uint32_t i = 0; i < n; ++i) {
-      workers_.emplace_back([this]() { WorkerLoop(); });
+      deques_.emplace_back(new ChaseLevDeque());
+      workers_.emplace_back([this, i]() { WorkerLoop(i); });
     }
   }
 
-  void EraseActiveExecLocked(std::thread::id tid, uint64_t owner_token,
-                             bool parallel_slice) {
+  JobNode *AllocNode() {
+    std::lock_guard<std::mutex> lock(mtx_);
+    if (!node_free_.empty()) {
+      JobNode *n = node_free_.back();
+      node_free_.pop_back();
+      return n;
+    }
+    return new (std::nothrow) JobNode();
+  }
+
+  void FreeNode(JobNode *n) {
+    if (!n)
+      return;
+    *n = JobNode{};
+    std::lock_guard<std::mutex> lock(mtx_);
+    if (node_free_.size() < 4096) {
+      node_free_.push_back(n);
+    } else {
+      delete n;
+    }
+  }
+
+  // Без учёта (только Shutdown: батчи/ожидания мёртвых стеков трогать нельзя).
+  void AbandonNode(JobNode *n) {
+    if (!n)
+      return;
+    *n = JobNode{};
+    node_free_.push_back(n);
+  }
+
+  void PushActiveExec(const ActiveJobExec &e) {
+    std::lock_guard<std::mutex> lock(mtx_);
+    active_execs_.push_back(e);
+  }
+
+  void EraseActiveExec(const ActiveJobExec &e) {
+    std::lock_guard<std::mutex> lock(mtx_);
     for (size_t i = active_execs_.size(); i > 0; --i) {
-      if (active_execs_[i - 1].tid == tid &&
-          active_execs_[i - 1].owner_token == owner_token &&
-          active_execs_[i - 1].parallel_slice == parallel_slice) {
+      const ActiveJobExec &c = active_execs_[i - 1];
+      if (c.tid == e.tid && c.fn == e.fn && c.enqueue_ns == e.enqueue_ns &&
+          c.owner_token == e.owner_token) {
         active_execs_.erase(active_execs_.begin() +
                             static_cast<ptrdiff_t>(i - 1));
-        break;
+        cancel_cv_.notify_all();
+        return;
       }
     }
   }
 
-  void WorkerLoop() {
+  // Вершина scope-стека владельца (под mtx_).
+  uint64_t TopScopeLocked(uint64_t owner) const {
+    if (owner == 0)
+      return 0;
+    auto it = owner_scopes_.find(owner);
+    if (it == owner_scopes_.end() || it->second.empty())
+      return 0;
+    return it->second.back();
+  }
+
+  bool IsCancelledLocked(uint64_t owner) const {
+    return owner != 0 && cancelled_owners_.find(owner) != cancelled_owners_.end();
+  }
+
+  // Полосы: Critical(0) > Default(1) > Background(2). Background идёт только
+  // при пустых остальных (проверяется порядком обхода).
+  JobNode *InjectorPopLocked() {
+    for (size_t lane = 0; lane < 3; ++lane) {
+      auto &q = injector_[lane];
+      if (!q.empty()) {
+        JobNode *n = q.front();
+        q.pop_front();
+        return n;
+      }
+    }
+    return nullptr;
+  }
+
+  JobNode *InjectorPop() {
+    std::lock_guard<std::mutex> lock(mtx_);
+    return InjectorPopLocked();
+  }
+
+  // Random victim, до kStealTries попыток (steal FIFO — крадётся самая
+  // крупная/старая задача). Возвращает nullptr при пустом пуле.
+  JobNode *TrySteal(uint32_t self, std::mt19937 &rng) {
+    const size_t n = deques_.size();
+    if (n <= 1)
+      return nullptr;
+    std::uniform_int_distribution<size_t> pick(0, n - 1);
+    for (int k = 0; k < kStealTries; ++k) {
+      const size_t victim = pick(rng);
+      if (victim == self)
+        continue;
+      if (JobNode *stolen = deques_[victim]->Steal())
+        return stolen;
+    }
+    return nullptr;
+  }
+
+  // Маршрутизация узла: Default с воркера — в свой дек (LIFO-локальность),
+  // Critical/Background и всё извне пула — в injector (точный порядок полос).
+  // Scope приписывается по вершине стека владельца на момент submit'а.
+  void SubmitNode(JobNode *n) {
+    {
+      std::lock_guard<std::mutex> lock(mtx_);
+      const uint64_t scope = TopScopeLocked(n->owner_token);
+      n->scope_id = scope;
+      if (scope != 0) {
+        auto it = scopes_.find(scope);
+        if (it != scopes_.end())
+          it->second.active.fetch_add(1, std::memory_order_relaxed);
+        else
+          n->scope_id = 0;
+      }
+    }
+    bool to_deque = false;
+    if (n->lane == 1 && tl_WorkerIndex >= 0 &&
+        static_cast<size_t>(tl_WorkerIndex) < deques_.size()) {
+      to_deque = deques_[static_cast<size_t>(tl_WorkerIndex)]->PushBottom(n);
+    }
+    {
+      std::lock_guard<std::mutex> lock(mtx_);
+      if (!to_deque)
+        injector_[n->lane > 2 ? 1 : n->lane].push_back(n);
+      // Work-announcement: будим одного спящего (без thundering herd).
+      if (parked_ > 0)
+        work_cv_.notify_one();
+    }
+  }
+
+  // Учёт завершения Single-узла: ожидание Join2 + счётчик scope + будильники.
+  // Вызывается под mtx_.
+  void CompleteSingleLocked(JobNode *n) {
+    if (n->wait_id != 0) {
+      auto it = waits_.find(n->wait_id);
+      if (it != waits_.end())
+        it->second->MarkDone();
+    }
+    if (n->scope_id != 0) {
+      auto it = scopes_.find(n->scope_id);
+      if (it != scopes_.end())
+        it->second.active.fetch_sub(1, std::memory_order_acq_rel);
+    }
+    cancel_cv_.notify_all();
+  }
+
+  // Сброс узла (жёсткая отмена владельца): выполнение пропускается, учёт
+  // (JoinWait/batch/scope) проводится как за выполненный.
+  void DropNode(JobNode *n) {
+    if (!n)
+      return;
+    if (n->kind == JobNode::Kind::Range && n->batch) {
+      const uint32_t len =
+          n->range_hi > n->range_lo ? n->range_hi - n->range_lo : 0;
+      n->batch->CreditDone(len);
+    }
+    {
+      std::lock_guard<std::mutex> lock(mtx_);
+      CompleteSingleLocked(n);
+    }
+    FreeNode(n);
+  }
+
+  // Исполнение диапазона с adaptive splitting: большой интервал делится
+  // пополам (остаток — в свой дек / injector), выполняется своя половина.
+  void RunRange(JobNode *n) {
+    RangeBatch *batch = n->batch;
+    if (!batch) {
+      std::lock_guard<std::mutex> lock(mtx_);
+      CompleteSingleLocked(n);
+      return;
+    }
+    uint32_t lo = n->range_lo;
+    uint32_t hi = n->range_hi;
+    const uint32_t split_min = batch->grain * 4u + 1u;
+    while (hi - lo > split_min) {
+      const uint32_t mid = lo + (hi - lo) / 2u;
+      JobNode *rest = AllocNode();
+      if (!rest)
+        break;
+      *rest = JobNode{};
+      rest->kind = JobNode::Kind::Range;
+      rest->range_fn = n->range_fn;
+      rest->range_ctx = n->range_ctx;
+      rest->range_lo = mid;
+      rest->range_hi = hi;
+      rest->batch = batch;
+      rest->owner_token = n->owner_token;
+      rest->scope_id = n->scope_id;
+      rest->lane = n->lane;
+      rest->deadline_tick = n->deadline_tick;
+      rest->enqueue_ns = n->enqueue_ns;
+      if (rest->scope_id != 0) {
+        std::lock_guard<std::mutex> lock(mtx_);
+        auto it = scopes_.find(rest->scope_id);
+        if (it != scopes_.end())
+          it->second.active.fetch_add(1, std::memory_order_relaxed);
+        else
+          rest->scope_id = 0;
+      }
+      bool to_deque = false;
+      if (tl_WorkerIndex >= 0 &&
+          static_cast<size_t>(tl_WorkerIndex) < deques_.size()) {
+        to_deque = deques_[static_cast<size_t>(tl_WorkerIndex)]->PushBottom(rest);
+      }
+      {
+        std::lock_guard<std::mutex> lock(mtx_);
+        if (!to_deque)
+          injector_[rest->lane > 2 ? 1 : rest->lane].push_back(rest);
+        if (parked_ > 0)
+          work_cv_.notify_all(); // каскад при fork
+      }
+      hi = mid;
+    }
+    for (uint32_t i = lo; i < hi; ++i) {
+      InvokeJobParItemSEH(n->range_fn, n->range_ctx, i);
+      tl_WorkerOffset = 0;
+    }
+    batch->CreditDone(hi - lo);
+    {
+      std::lock_guard<std::mutex> lock(mtx_);
+      if (n->scope_id != 0) {
+        auto it = scopes_.find(n->scope_id);
+        if (it != scopes_.end())
+          it->second.active.fetch_sub(1, std::memory_order_acq_rel);
+      }
+      cancel_cv_.notify_all();
+    }
+  }
+
+  void RunNode(JobNode *n) {
+    if (!n)
+      return;
+    bool hard_cancelled = false;
+    {
+      std::lock_guard<std::mutex> lock(mtx_);
+      hard_cancelled = IsCancelledLocked(n->owner_token);
+    }
+    if (hard_cancelled) {
+      DropNode(n);
+      return;
+    }
+    ActiveJobExec exec{};
+    exec.tid = std::this_thread::get_id();
+    exec.owner_token = n->owner_token;
+    exec.scope_id = n->scope_id;
+    exec.parallel_slice = (n->kind == JobNode::Kind::Range);
+    exec.lane = n->lane;
+    exec.fn = (n->kind == JobNode::Kind::Range) ? nullptr : n->fn;
+    exec.enqueue_ns = n->enqueue_ns;
+    PushActiveExec(exec);
+
+    JobNode *prev_node = tl_CurrentNode;
+    const uint64_t prev_owner = tl_CurrentOwner;
+    tl_CurrentNode = n;
+    tl_CurrentOwner = n->owner_token;
+    tl_WorkerOffset = 0;
+    if (n->kind == JobNode::Kind::Single) {
+      if (n->fn) {
+        void *arg = (n->inline_size != 0) ? static_cast<void *>(n->inline_state)
+                                         : n->ctx;
+        InvokeJobVoidSEH(n->fn, arg);
+      }
+      tl_WorkerOffset = 0;
+      {
+        std::lock_guard<std::mutex> lock(mtx_);
+        CompleteSingleLocked(n);
+      }
+    } else {
+      RunRange(n);
+    }
+    tl_CurrentNode = prev_node;
+    tl_CurrentOwner = prev_owner;
+    EraseActiveExec(exec);
+    FreeNode(n);
+  }
+
+  void WorkerLoop(uint32_t self) {
     auto scratch = std::make_unique<WorkerScratchBlock>();
     tl_WorkerScratchPtr = scratch->data.data();
     tl_WorkerOffset = 0;
     tl_InWorkerThread = true;
+    tl_WorkerIndex = static_cast<int>(self);
+    std::mt19937 rng(self * 2654435761u + 0x9E3779B9u);
 
     for (;;) {
-      AsyncJobItem item{};
+      if (JobNode *n = deques_[self]->PopBottom()) { // owner LIFO
+        RunNode(n);
+        continue;
+      }
+      if (JobNode *n = TrySteal(self, rng)) { // воры FIFO
+        RunNode(n);
+        continue;
+      }
+      if (JobNode *n = InjectorPop()) { // внешний мир, порядок полос
+        RunNode(n);
+        continue;
+      }
+      // Парковка: финальный свип уже сделан выше (pop/steal/injector), ждём
+      // work-announcement без спина. Предикат перепроверяет дек и injector
+      // под mtx_, поэтому потерянных побудок нет.
       {
         std::unique_lock<std::mutex> lock(mtx_);
-        work_cv_.wait(lock, [this]() {
-          return stopping_.load(std::memory_order_acquire) ||
-                 !async_queue_.empty();
-        });
-        if (stopping_.load(std::memory_order_acquire) && async_queue_.empty()) {
+        if (stopping_.load(std::memory_order_acquire))
           break;
-        }
-        item = async_queue_.front();
-        async_queue_.pop_front();
-        if (item.kind == AsyncJobItem::Kind::Single) {
-          active_execs_.push_back(
-              {std::this_thread::get_id(), item.owner_token, false});
-        } else if (item.kind == AsyncJobItem::Kind::ParallelSlice &&
-                   item.batch) {
-          // Track parallel slices like Single jobs so CancelByOwner waits
-          // for them. The batch outlives this entry: the ParallelFor caller
-          // stays blocked until active_or_pending_workers reaches zero.
-          active_execs_.push_back(
-              {std::this_thread::get_id(), item.batch->owner_token, true});
-        }
-      }
-
-      tl_WorkerOffset = 0;
-      if (item.kind == AsyncJobItem::Kind::Single) {
-        if (item.fn) {
-          tl_CurrentOwner = item.owner_token;
-          InvokeJobVoidSEH(item.fn, item.ctx);
-          tl_CurrentOwner = 0;
-        }
-        tl_WorkerOffset = 0;
-        {
-          std::lock_guard<std::mutex> lock(mtx_);
-          EraseActiveExecLocked(std::this_thread::get_id(), item.owner_token,
-                                false);
-          cancel_cv_.notify_all();
-        }
-      } else if (item.kind == AsyncJobItem::Kind::ParallelSlice && item.batch) {
-        ParallelBatch *batch = item.batch;
-        for (;;) {
-          uint32_t beg = batch->next_idx.fetch_add(batch->grain,
-                                                   std::memory_order_relaxed);
-          if (beg >= batch->count)
-            break;
-          uint32_t end = (std::min)(batch->count, beg + batch->grain);
-          for (uint32_t i = beg; i < end; ++i) {
-            InvokeJobParItemSEH(batch->fn, batch->ctx, i);
-            tl_WorkerOffset = 0;
-          }
-        }
-        tl_WorkerOffset = 0;
-        {
-          std::lock_guard<std::mutex> lock(mtx_);
-          EraseActiveExecLocked(std::this_thread::get_id(), batch->owner_token,
-                                true);
-          if (batch->active_or_pending_workers > 0) {
-            --batch->active_or_pending_workers;
-          }
-          if (batch->active_or_pending_workers == 0) {
-            batch->done_cv.notify_all();
-          }
-          cancel_cv_.notify_all();
-        }
+        if (!injector_[0].empty() || !injector_[1].empty() ||
+            !injector_[2].empty() || deques_[self]->SizeApprox() > 0)
+          continue;
+        ++parked_;
+        work_cv_.wait(lock, [this, self]() {
+          return stopping_.load(std::memory_order_acquire) ||
+                 !injector_[0].empty() || !injector_[1].empty() ||
+                 !injector_[2].empty() || deques_[self]->SizeApprox() > 0;
+        });
+        --parked_;
       }
     }
 
     tl_WorkerScratchPtr = nullptr;
     tl_WorkerOffset = 0;
     tl_InWorkerThread = false;
+    tl_WorkerIndex = -1;
   }
 
 public:
@@ -1141,7 +1580,7 @@ public:
       return;
     }
 
-    ParallelBatch batch{};
+    RangeBatch batch{};
     batch.fn = fn;
     batch.ctx = ctx;
     batch.count = count;
@@ -1150,89 +1589,113 @@ public:
     // plugin ParallelFor calls from inside a job are attributable.
     // Direct calls from unowned threads stay 0 (unattributed).
     batch.owner_token = tl_CurrentOwner;
-    uint32_t queued_helpers = 0;
     {
       std::lock_guard<std::mutex> lock(mtx_);
       EnsureStartedLocked();
-      uint32_t n_workers = static_cast<uint32_t>(workers_.size());
+      const uint32_t n_workers = static_cast<uint32_t>(workers_.size());
       if (n_workers > 0 && !stopping_.load(std::memory_order_acquire)) {
+        // Стартовый grain по числу сущностей (§6.1): воры делят дальше сами.
         batch.grain = (std::max)(1u, count / ((n_workers + 1u) * 4u));
-        uint32_t max_tasks = (count + batch.grain - 1u) / batch.grain;
-        queued_helpers =
-            (std::min)(n_workers, max_tasks > 1u ? max_tasks - 1u : 0u);
-        batch.active_or_pending_workers = queued_helpers;
-        for (uint32_t w = 0; w < queued_helpers; ++w) {
-          AsyncJobItem item{};
-          item.kind = AsyncJobItem::Kind::ParallelSlice;
-          item.owner_token = batch.owner_token;
-          item.batch = &batch;
-          async_queue_.push_front(item);
-        }
       }
+      live_batches_.insert(&batch);
     }
-    if (queued_helpers > 0) {
-      work_cv_.notify_all();
-    }
-
-    for (;;) {
-      uint32_t beg =
-          batch.next_idx.fetch_add(batch.grain, std::memory_order_relaxed);
-      if (beg >= count)
+    // Начальная нарезка крупными чанками в injector (Default); воры и
+    // помогающий вызывающий делят их пополам при краже/взятии.
+    const uint32_t chunk = batch.grain * 4u + 1u;
+    for (uint32_t lo = 0; lo < count; lo += chunk) {
+      JobNode *n = AllocNode();
+      if (!n) {
+        // Пул узлов исчерпан (практически недостижимо): остаток — инлайн,
+        // учёт — напрямую, без потери индексов.
+        for (uint32_t i = lo; i < count; ++i)
+          InvokeJobParItemSEH(fn, ctx, i);
+        batch.CreditDone(count - lo);
         break;
-      uint32_t end = (std::min)(count, beg + batch.grain);
-      for (uint32_t i = beg; i < end; ++i) {
-        InvokeJobParItemSEH(fn, ctx, i);
       }
+      *n = JobNode{};
+      n->kind = JobNode::Kind::Range;
+      n->range_fn = fn;
+      n->range_ctx = ctx;
+      n->range_lo = lo;
+      n->range_hi = (std::min)(count, lo + chunk);
+      n->batch = &batch;
+      n->owner_token = batch.owner_token;
+      n->lane = 1;
+      n->enqueue_ns = SteadyNs();
+      SubmitNode(n);
+    }
+    {
+      std::lock_guard<std::mutex> lock(mtx_);
+      work_cv_.notify_all(); // каскад при fork
     }
 
-    if (queued_helpers > 0) {
-      std::unique_lock<std::mutex> lock(mtx_);
-      for (auto it = async_queue_.begin(); it != async_queue_.end();) {
-        if (it->kind == AsyncJobItem::Kind::ParallelSlice &&
-            it->batch == &batch) {
-          it = async_queue_.erase(it);
-          if (batch.active_or_pending_workers > 0) {
-            --batch.active_or_pending_workers;
-          }
-        } else {
-          ++it;
-        }
+    // Помогающий вызывающий: исполняет чужую работу вместо ожидания, как в
+    // rayon join. Регистрируемся в active, чтобы CancelByOwner видел и нас
+    // (иначе срез вызывающего невидим для дренирования при unload).
+    ActiveJobExec help_exec{};
+    help_exec.tid = std::this_thread::get_id();
+    help_exec.owner_token = batch.owner_token;
+    help_exec.parallel_slice = true;
+    help_exec.lane = 1;
+    help_exec.fn = nullptr;
+    help_exec.enqueue_ns = SteadyNs();
+    PushActiveExec(help_exec);
+    for (;;) {
+      bool finished = false;
+      {
+        std::lock_guard<std::mutex> lock(batch.mtx);
+        finished = batch.finished;
       }
-      batch.done_cv.wait(
-          lock, [&batch]() { return batch.active_or_pending_workers == 0; });
+      if (finished)
+        break;
+      if (JobNode *n = HelpOnce()) {
+        RunNode(n);
+        continue;
+      }
+      std::unique_lock<std::mutex> lock(batch.mtx);
+      batch.done_cv.wait_for(lock, std::chrono::milliseconds(1),
+                             [&batch]() { return batch.finished; });
     }
+    {
+      std::lock_guard<std::mutex> lock(mtx_);
+      live_batches_.erase(&batch);
+    }
+    EraseActiveExec(help_exec);
   }
 
+  // Старый путь Jobs_EnqueueAsync поверх Spawn: полоса Default, без inline-state.
   void EnqueueAsync(void (*fn)(void *ctx), void *ctx, uint64_t owner_token) {
     if (!fn || g_InDllDetach.load(std::memory_order_acquire))
       return;
     // Decide under the lock, invoke outside it: running plugin code while
     // holding mtx_ would serialize the pool and risk lock-order inversion
     // with jobs that re-enter the job system.
-    bool run_inline = false;
+    bool pool_empty = false;
     {
       std::lock_guard<std::mutex> lock(mtx_);
       if (stopping_.load(std::memory_order_acquire))
         return;
       EnsureStartedLocked();
-      if (workers_.empty()) {
-        run_inline = true;
-      } else {
-        AsyncJobItem item{};
-        item.kind = AsyncJobItem::Kind::Single;
-        item.owner_token = owner_token;
-        item.fn = fn;
-        item.ctx = ctx;
-        async_queue_.push_back(item);
-      }
+      pool_empty = workers_.empty();
     }
-    if (run_inline) {
+    JobNode *n = pool_empty ? nullptr : AllocNode();
+    if (!n) {
+      // Пул не стартовал (detach/shutdown): инлайн, как раньше.
+      JobNode *prev_node = tl_CurrentNode;
+      tl_CurrentNode = nullptr;
       tl_CurrentOwner = owner_token;
       InvokeJobVoidSEH(fn, ctx);
       tl_CurrentOwner = 0;
-    } else {
-      work_cv_.notify_one();
+      tl_CurrentNode = prev_node;
+      return;
     }
+    *n = JobNode{};
+    n->fn = fn;
+    n->ctx = ctx;
+    n->owner_token = owner_token;
+    n->lane = 1;
+    n->enqueue_ns = SteadyNs();
+    SubmitNode(n);
   }
 
   void EnqueueMainTick(void (*fn)(void *ctx), void *ctx, uint64_t owner_token) {
@@ -1252,28 +1715,32 @@ public:
   // Evicts queued work owned by owner_token. Erasing a queued
   // ParallelSlice also retires its pending-worker slot so the owning
   // ParallelFor's done_cv accounting stays exact. Returns evicted count.
-  size_t EraseQueuedOwnedLocked(uint64_t owner_token) {
+  size_t EvictOwnedLocked(uint64_t owner_token) {
     size_t erased = 0;
-    for (auto it = async_queue_.begin(); it != async_queue_.end();) {
-      const bool owned_single = it->kind == AsyncJobItem::Kind::Single &&
-                                it->owner_token == owner_token;
-      const bool owned_slice = it->kind == AsyncJobItem::Kind::ParallelSlice &&
-                               it->batch &&
-                               it->batch->owner_token == owner_token;
-      if (owned_single || owned_slice) {
-        if (owned_slice) {
-          if (it->batch->active_or_pending_workers > 0) {
-            --it->batch->active_or_pending_workers;
+    // Background-полоса первая (первая жертва отмены, §6.7-М4), затем остальные.
+    for (size_t lane = 2; lane < 3; --lane) {
+      auto &q = injector_[lane];
+      for (auto it = q.begin(); it != q.end();) {
+        if ((*it)->owner_token == owner_token) {
+          JobNode *n = *it;
+          it = q.erase(it);
+          if (n->kind == JobNode::Kind::Range && n->batch) {
+            const uint32_t len =
+                n->range_hi > n->range_lo ? n->range_hi - n->range_lo : 0;
+            n->batch->CreditDone(len);
           }
-          if (it->batch->active_or_pending_workers == 0) {
-            it->batch->done_cv.notify_all();
-          }
+          CompleteSingleLocked(n);
+          // FreeNode лочит mtx_: выходим из ручной дисциплины через AbandonNode
+          // + возврат в freelist здесь же (мы уже под mtx_).
+          *n = JobNode{};
+          node_free_.push_back(n);
+          ++erased;
+        } else {
+          ++it;
         }
-        it = async_queue_.erase(it);
-        ++erased;
-      } else {
-        ++it;
       }
+      if (lane == 0)
+        break;
     }
     auto mt_new_end =
         std::remove_if(main_tick_queue_.begin(), main_tick_queue_.end(),
@@ -1286,14 +1753,13 @@ public:
     return erased;
   }
 
-  // True while owner_token still has in-flight work visible to a thread
-  // other than self_tid: active Singles of the owner, active slices
-  // attributed to the owner, or unattributed (owner 0) active slices.
-  // Unattributed slices are stack-bound synchronous ParallelFor work that
-  // must finish before any module unload, so they are waited on
-  // conservatively.
-  bool HasOwnedInflightLocked(uint64_t owner_token,
-                              const std::thread::id &self_tid) const {
+  // True, пока у owner_token есть активная работа, видимая не только потоку
+  // self_tid: активные Singles владельца + активные срезы, приписанные
+  // владельцу, + неприписанные (owner 0) срезы. Неприписанные — стековый
+  // синхронный ParallelFor, обязанный завершиться до unload: ждём
+  // консервативно (наследие прежней семантики).
+  bool HasOwnedActiveLocked(uint64_t owner_token,
+                            const std::thread::id &self_tid) const {
     for (const auto &act : active_execs_) {
       if (act.tid == self_tid)
         continue;
@@ -1307,54 +1773,203 @@ public:
     return false;
   }
 
-  bool HasOwnedQueuedLocked(uint64_t owner_token) const {
-    for (const auto &j : async_queue_) {
-      if (j.kind == AsyncJobItem::Kind::Single && j.owner_token == owner_token)
-        return true;
-      if (j.kind == AsyncJobItem::Kind::ParallelSlice && j.batch &&
-          j.batch->owner_token == owner_token)
-        return true;
+  bool HasOwnedInjectorLocked(uint64_t owner_token) const {
+    for (const auto &q : injector_) {
+      for (const JobNode *n : q) {
+        if (n && n->owner_token == owner_token)
+          return true;
+      }
     }
-    for (const auto &j : main_tick_queue_) {
-      if (j.owner_token == owner_token)
+    return false;
+  }
+
+  bool HasOwnedScopeActiveLocked(uint64_t scope_id,
+                                 const std::thread::id &self_tid) const {
+    if (scope_id == 0)
+      return false;
+    for (const auto &act : active_execs_) {
+      if (act.tid == self_tid)
+        continue;
+      if (act.scope_id == scope_id)
         return true;
     }
     return false;
   }
 
-  void CancelByOwner(uint64_t owner_token) {
-    // Run-to-completion by design: evict queued work, then wait for active
-    // work. The loop closes the enqueue-after-cancel race: a job that
-    // enqueues follow-up work for the same owner while we wait is picked up
-    // by the next pass instead of leaking past OnUnload. No timeout return:
-    // callers must not unload a module with live jobs.
-    const auto self_tid = std::this_thread::get_id();
-    uint64_t erased_total = 0;
-    uint32_t passes = 0;
-    for (;;) {
-      ++passes;
-      size_t erased = 0;
-      {
-        std::lock_guard<std::mutex> lock(mtx_);
-        erased = EraseQueuedOwnedLocked(owner_token);
-        erased_total += erased;
+  bool HasOwnedScopeQueuedLocked(uint64_t scope_id) const {
+    if (scope_id == 0)
+      return false;
+    for (const auto &q : injector_) {
+      for (const JobNode *n : q) {
+        if (n && n->scope_id == scope_id)
+          return true;
       }
+    }
+    return false;
+  }
+
+  // Диагностика in-flight (§6.4 Р7): при зависшем дренировании хост называет
+  // scope и задачи, которые не остановились, — вместо немого «reload иногда
+  // просто не работает». Строка в дебаг-канал + запись FlightRecorder.
+  // Вызывается под mtx_.
+  void LogInflightLocked(uint64_t owner_token, uint64_t scope_id) {
+    char msg[256]{};
+    std::snprintf(msg, sizeof(msg),
+                  "[Fentanyl] Jobs drain stuck: owner=0x%llX scope=0x%llX "
+                  "workers=%zu parked=%u\n",
+                  static_cast<unsigned long long>(owner_token),
+                  static_cast<unsigned long long>(scope_id), workers_.size(),
+                  parked_);
+    OutputDebugStringA(msg);
+    size_t shown = 0;
+    for (const auto &act : active_execs_) {
+      if (shown >= 16)
+        break;
+      if ((owner_token != 0 && act.owner_token != owner_token) ||
+          (scope_id != 0 && act.scope_id != scope_id))
+        continue;
+      char line[256]{};
+      std::snprintf(
+          line, sizeof(line),
+          "[Fentanyl]   active fn=%p owner=0x%llX scope=0x%llX lane=%u "
+          "slice=%d age_ns=%llu\n",
+          act.fn, static_cast<unsigned long long>(act.owner_token),
+          static_cast<unsigned long long>(act.scope_id), act.lane,
+          act.parallel_slice ? 1 : 0,
+          static_cast<unsigned long long>(SteadyNs() - act.enqueue_ns));
+      OutputDebugStringA(line);
+      ++shown;
+    }
+    for (const auto &dq : deques_) {
+      const int64_t approx = dq->SizeApprox();
+      if (approx == 0)
+        continue;
+      char line[160]{};
+      std::snprintf(line, sizeof(line),
+                    "[Fentanyl]   deque approx=%lld queued (owner=0x%llX: %zu)\n",
+                    static_cast<long long>(approx),
+                    static_cast<unsigned long long>(owner_token),
+                    owner_token != 0 ? dq->CountOwned(owner_token)
+                                     : static_cast<size_t>(0));
+      OutputDebugStringA(line);
+    }
+    dota::FlightRecordEntry rec{};
+    rec.tick = pool_tick_.load(std::memory_order_relaxed);
+    rec.game_time = 0.0f;
+    rec.category = 2; // Preempt: owner-scoped drain on the unload path
+    rec.tag_hash = static_cast<uint32_t>(owner_token ^ (owner_token >> 32) ^
+                                         scope_id ^ (scope_id >> 32));
+    RecordInternalLocked(rec);
+  }
+
+  // Выселяет только узлы scope (ScopeExit не трогает чужую работу владельца).
+  void EvictScopeLocked(uint64_t scope_id) {
+    for (auto &q : injector_) {
+      for (auto it = q.begin(); it != q.end();) {
+        if ((*it)->scope_id == scope_id) {
+          JobNode *n = *it;
+          it = q.erase(it);
+          if (n->kind == JobNode::Kind::Range && n->batch) {
+            const uint32_t len =
+                n->range_hi > n->range_lo ? n->range_hi - n->range_lo : 0;
+            n->batch->CreditDone(len);
+          }
+          CompleteSingleLocked(n);
+          *n = JobNode{};
+          node_free_.push_back(n);
+        } else {
+          ++it;
+        }
+      }
+    }
+  }
+
+  // Общий дренирующий цикл: выселение + ожидание active + двойная проверка
+  // покоя (закрывает enqueue-after-cancel гонку, как раньше). timeout_ns=0 —
+  // бесконечно. Узлы в деках сбрасываются воркерами при взятии
+  // (cancelled-флаг), каждое завершение будит cancel_cv_, цикл сходится.
+  // Возвращает true, если покой наступил до таймаута. scope_only=true —
+  // режим ScopeExit: чужую работу владельца не трогаем.
+  bool DrainOwner(uint64_t owner_token, uint64_t scope_id, uint64_t timeout_ns,
+                  bool scope_only = false) {
+    const auto self_tid = std::this_thread::get_id();
+    const uint64_t t0 = SteadyNs();
+    uint32_t quiet_passes = 0;
+    for (;;) {
       {
         std::unique_lock<std::mutex> lock(mtx_);
-        cancel_cv_.wait(lock, [&]() {
-          if (g_HostProcessTerminating.load(std::memory_order_acquire))
+        if (scope_only)
+          EvictScopeLocked(scope_id);
+        else
+          EvictOwnedLocked(owner_token);
+        const bool owner_quiet =
+            scope_only || (!HasOwnedActiveLocked(owner_token, self_tid) &&
+                           !HasOwnedInjectorLocked(owner_token));
+        const bool done =
+            owner_quiet && !HasOwnedScopeActiveLocked(scope_id, self_tid) &&
+            !HasOwnedScopeQueuedLocked(scope_id);
+        if (done) {
+          if (++quiet_passes >= 2)
             return true;
-          return !HasOwnedInflightLocked(owner_token, self_tid);
+        } else {
+          quiet_passes = 0;
+        }
+        if (timeout_ns != 0 && SteadyNs() - t0 > timeout_ns)
+          return false;
+        cancel_cv_.wait_for(lock, std::chrono::milliseconds(5), [&]() {
+          const bool q =
+              scope_only || (!HasOwnedActiveLocked(owner_token, self_tid) &&
+                             !HasOwnedInjectorLocked(owner_token));
+          return g_HostProcessTerminating.load(std::memory_order_acquire) ||
+                 (q && !HasOwnedScopeActiveLocked(scope_id, self_tid) &&
+                  !HasOwnedScopeQueuedLocked(scope_id));
         });
+        if (g_HostProcessTerminating.load(std::memory_order_acquire))
+          return true;
       }
-      if (g_HostProcessTerminating.load(std::memory_order_acquire))
-        break;
-      {
-        std::lock_guard<std::mutex> lock(mtx_);
-        if (erased == 0 && !HasOwnedQueuedLocked(owner_token) &&
-            !HasOwnedInflightLocked(owner_token, self_tid))
-          break;
+    }
+  }
+
+  void CancelByOwner(uint64_t owner_token) {
+    // Reload = request_stop по owner-scope → дренирование → unload (§6.4 Р7).
+    // Run-to-completion для активной работы; queued-работа сбрасывается с
+    // точным учётом. Бессрочно, как раньше: вызывающий не должен выгружать
+    // модуль с живыми задачами. Диагностика — при дренировании дольше 500мс.
+    const uint64_t t0 = SteadyNs();
+    {
+      std::lock_guard<std::mutex> lock(mtx_);
+      auto it = owner_scopes_.find(owner_token);
+      if (it != owner_scopes_.end()) {
+        for (uint64_t scope : it->second) {
+          auto s = scopes_.find(scope);
+          if (s != scopes_.end())
+            s->second.stop_requested.store(1, std::memory_order_release);
+        }
       }
+      cancelled_owners_[owner_token] = true;
+      if (parked_ > 0)
+        work_cv_.notify_all();
+    }
+    DrainOwner(owner_token, 0, 0);
+    if (g_HostProcessTerminating.load(std::memory_order_acquire))
+      return;
+    {
+      std::lock_guard<std::mutex> lock(mtx_);
+      for (auto it = waits_.begin(); it != waits_.end();) {
+        if (it->second->owner_token == owner_token)
+          it = waits_.erase(it);
+        else
+          ++it;
+      }
+      auto os = owner_scopes_.find(owner_token);
+      if (os != owner_scopes_.end()) {
+        for (uint64_t scope : os->second)
+          scopes_.erase(scope);
+        owner_scopes_.erase(os);
+      }
+      cancelled_owners_.erase(owner_token);
+      if (SteadyNs() - t0 > kDrainDiagThresholdNs)
+        LogInflightLocked(owner_token, 0);
     }
   }
 
@@ -1377,6 +1992,7 @@ public:
     }
     for (;;) {
       MainTickJobItem job{};
+      ActiveJobExec exec{};
       {
         std::lock_guard<std::mutex> lock(mtx_);
         if (main_tick_queue_.empty() ||
@@ -1385,23 +2001,26 @@ public:
         }
         job = main_tick_queue_.front();
         main_tick_queue_.pop_front();
-        active_execs_.push_back(
-            {std::this_thread::get_id(), job.owner_token, false});
+        exec.tid = std::this_thread::get_id();
+        exec.owner_token = job.owner_token;
+        exec.parallel_slice = false;
+        exec.lane = 1;
+        exec.fn = job.fn;
+        exec.enqueue_ns = SteadyNs();
+        active_execs_.push_back(exec);
       }
 
+      // Main-tick задачи — не узлы пула: YieldNow внутри них — false.
+      JobNode *prev_node = tl_CurrentNode;
+      tl_CurrentNode = nullptr;
       if (job.fn) {
         tl_CurrentOwner = job.owner_token;
         InvokeJobVoidSEH(job.fn, job.ctx);
         tl_CurrentOwner = 0;
       }
+      tl_CurrentNode = prev_node;
       main_tick_drained_count_.fetch_add(1, std::memory_order_relaxed);
-
-      {
-        std::lock_guard<std::mutex> lock(mtx_);
-        EraseActiveExecLocked(std::this_thread::get_id(), job.owner_token,
-                              false);
-        cancel_cv_.notify_all();
-      }
+      EraseActiveExec(exec);
     }
   }
 
@@ -1421,20 +2040,20 @@ public:
     {
       std::lock_guard<std::mutex> lock(mtx_);
       stopping_.store(true, std::memory_order_release);
-      for (auto &item : async_queue_) {
-        if (item.kind == AsyncJobItem::Kind::ParallelSlice && item.batch) {
-          if (item.batch->active_or_pending_workers > 0) {
-            --item.batch->active_or_pending_workers;
-          }
-          if (item.batch->active_or_pending_workers == 0) {
-            item.batch->done_cv.notify_all();
-          }
-        }
+      // Teardown-путь: ожидающие ParallelFor отпускаем принудительно
+      // (батчи на стеках вызывающих; новых запусков в этом состоянии нет).
+      for (RangeBatch *batch : live_batches_) {
+        if (batch)
+          batch->CreditDone(batch->count);
       }
-      async_queue_.clear();
-      main_tick_queue_.clear();
+      live_batches_.clear();
+      // Ожидающие Join2 отпускаем: записи помечаем выполненными.
+      for (auto &kv : waits_)
+        kv.second->MarkDone();
       to_join = std::move(workers_);
       workers_.clear();
+      // Деки не трогаем: воркеры (включая detached) могут дочитывать их при
+      // выходе; деки живут до деструктора HostJobSystem.
       started_ = false;
       mod_to_free = self_module_;
       self_module_ = nullptr;
@@ -1448,6 +2067,23 @@ public:
         if (t.joinable())
           t.join();
       }
+      // Воркеры остановлены: бросаем остатки очередей без учёта (батчи и
+      // ожидания мёртвых стеков трогать нельзя — teardown-путь).
+      {
+        std::lock_guard<std::mutex> lock(mtx_);
+        for (auto &q : injector_) {
+          for (JobNode *n : q)
+            AbandonNode(n);
+          q.clear();
+        }
+        main_tick_queue_.clear();
+        waits_.clear();
+        scopes_.clear();
+        owner_scopes_.clear();
+        snaps_.clear();
+        cancelled_owners_.clear();
+        active_execs_.clear();
+      }
       if (mod_to_free) {
         FreeLibrary(mod_to_free);
       }
@@ -1458,6 +2094,340 @@ public:
           t.detach();
       }
     }
+  }
+
+  // ---- SAM-57: Jobs ABI v2 (§6.1, §6.4, §6.7-М4) ----
+
+  uint32_t WorkerCount() const {
+    std::lock_guard<std::mutex> lock(mtx_);
+    return static_cast<uint32_t>(workers_.size());
+  }
+
+  void PoolInfo(dota::JobsPoolInfo *out) {
+    if (!out)
+      return;
+    dota::JobsPoolInfo info{};
+    {
+      std::lock_guard<std::mutex> lock(mtx_);
+      EnsureStartedLocked();
+      info.worker_count = static_cast<uint32_t>(workers_.size());
+      info.queued_total = 0;
+      for (const auto &q : injector_)
+        info.queued_total += static_cast<uint32_t>(q.size());
+      for (const auto &dq : deques_) {
+        const int64_t approx = dq->SizeApprox();
+        if (approx > 0)
+          info.queued_total += static_cast<uint32_t>(approx);
+      }
+      info.active_total = static_cast<uint32_t>(active_execs_.size());
+    }
+    info.worker_index = (tl_WorkerIndex >= 0)
+                            ? static_cast<uint32_t>(tl_WorkerIndex)
+                            : dota::kNoWorker;
+    info.is_worker_thread = (tl_WorkerIndex >= 0) ? 1 : 0;
+    info.is_main_thread = IsMainThread() ? 1 : 0;
+    *out = info;
+  }
+
+  void BeginTick(uint32_t tick, float frame_dt) {
+    pool_tick_.store(tick, std::memory_order_release);
+    tick_start_ns_.store(SteadyNs(), std::memory_order_release);
+    uint64_t budget = 33333333ULL;
+    if (frame_dt > 0.0f && frame_dt < 1.0f)
+      budget = static_cast<uint64_t>(static_cast<double>(frame_dt) * 1e9);
+    tick_budget_ns_.store(budget, std::memory_order_release);
+  }
+
+  uint64_t NowNs() noexcept { return SteadyNs(); }
+
+  uint64_t TickRemainingNs() noexcept {
+    const uint64_t start = tick_start_ns_.load(std::memory_order_acquire);
+    if (start == 0)
+      return tick_budget_ns_.load(std::memory_order_acquire);
+    const uint64_t budget = tick_budget_ns_.load(std::memory_order_acquire);
+    const uint64_t now = SteadyNs();
+    if (now - start >= budget)
+      return 0;
+    return budget - (now - start);
+  }
+
+  uint64_t SnapshotAcquire(uint32_t tick) {
+    std::lock_guard<std::mutex> lock(mtx_);
+    const uint32_t t = tick != 0 ? tick : pool_tick_.load(std::memory_order_acquire);
+    if (next_snap_id_ == 0)
+      next_snap_id_ = 1;
+    const uint64_t id = next_snap_id_++;
+    snaps_[id] = SnapEntry{t, 1};
+    return id;
+  }
+
+  void SnapshotRelease(uint64_t snap_handle) {
+    if (snap_handle == 0)
+      return;
+    std::lock_guard<std::mutex> lock(mtx_);
+    auto it = snaps_.find(snap_handle);
+    if (it == snaps_.end())
+      return;
+    if (it->second.refs > 1) {
+      --it->second.refs;
+    } else {
+      snaps_.erase(it);
+    }
+  }
+
+  uint64_t ScopeEnter(uint64_t owner_token) {
+    if (owner_token == 0 ||
+        g_InDllDetach.load(std::memory_order_acquire))
+      return 0;
+    std::lock_guard<std::mutex> lock(mtx_);
+    if (stopping_.load(std::memory_order_acquire))
+      return 0;
+    EnsureStartedLocked();
+    if (next_scope_id_ == 0)
+      next_scope_id_ = 1;
+    const uint64_t id = next_scope_id_++;
+    JobScope scope{};
+    scope.id = id;
+    scope.owner_token = owner_token;
+    scopes_[id] = scope;
+    owner_scopes_[owner_token].push_back(id);
+    return id;
+  }
+
+  void ScopeExit(uint64_t scope_id) {
+    if (scope_id == 0)
+      return;
+    uint64_t owner = 0;
+    {
+      std::lock_guard<std::mutex> lock(mtx_);
+      auto it = scopes_.find(scope_id);
+      if (it == scopes_.end())
+        return; // идемпотентно: повторный выход или чужой scope
+      owner = it->second.owner_token;
+      it->second.stop_requested.store(1, std::memory_order_release);
+    }
+    // Дренирование с таймаутом (§6.4 Р7): ждём кооперативного завершения,
+    // при таймауте называем зависших через LogInflightLocked и возвращаемся —
+    // reload работает с диагностикой, а не висит немо.
+    const bool ok = DrainOwner(owner, scope_id, kScopeDrainTimeoutNs, true);
+    {
+      std::lock_guard<std::mutex> lock(mtx_);
+      for (auto it = waits_.begin(); it != waits_.end();) {
+        if (it->second->scope_id == scope_id)
+          it = waits_.erase(it);
+        else
+          ++it;
+      }
+      scopes_.erase(scope_id);
+      auto os = owner_scopes_.find(owner);
+      if (os != owner_scopes_.end()) {
+        auto &stack = os->second;
+        stack.erase(std::remove(stack.begin(), stack.end(), scope_id),
+                    stack.end());
+        if (stack.empty())
+          owner_scopes_.erase(os);
+      }
+      if (!ok)
+        LogInflightLocked(owner, scope_id);
+      cancel_cv_.notify_all();
+    }
+  }
+
+  std::shared_ptr<JobWait> FindWaitLocked(uint64_t id) {
+    if (id == 0)
+      return nullptr;
+    auto it = waits_.find(id);
+    return it != waits_.end() ? it->second : nullptr;
+  }
+
+  // Неблокирующая попытка взять чужую работу (для helping: Join2, YieldNow,
+  // помогающий вызывающий ParallelFor).
+  JobNode *HelpOnce() {
+    if (tl_WorkerIndex >= 0 &&
+        static_cast<size_t>(tl_WorkerIndex) < deques_.size()) {
+      if (JobNode *n = deques_[static_cast<size_t>(tl_WorkerIndex)]->PopBottom())
+        return n;
+      std::mt19937 rng(static_cast<uint32_t>(
+          SteadyNs() + static_cast<uint64_t>(tl_WorkerIndex) * 0x9E3779B9ULL));
+      if (JobNode *n =
+              TrySteal(static_cast<uint32_t>(tl_WorkerIndex), rng))
+        return n;
+    } else if (!deques_.empty()) {
+      std::mt19937 rng(static_cast<uint32_t>(
+          SteadyNs() ^ (static_cast<uint64_t>(
+                            std::hash<std::thread::id>{}(std::this_thread::get_id())) &
+                        0xFFFFFFFFULL)));
+      std::uniform_int_distribution<size_t> pick(0, deques_.size() - 1);
+      for (int k = 0; k < kStealTries; ++k) {
+        if (JobNode *n = deques_[pick(rng)]->Steal())
+          return n;
+      }
+    }
+    return InjectorPop();
+  }
+
+  uint64_t SubmitDesc(const dota::JobsTaskDesc *desc, uint8_t lane) {
+    if (!desc || !desc->fn || lane > 2 || desc->state_size > 64)
+      return 0;
+    if (g_InDllDetach.load(std::memory_order_acquire))
+      return 0;
+    {
+      std::lock_guard<std::mutex> lock(mtx_);
+      if (stopping_.load(std::memory_order_acquire))
+        return 0;
+      EnsureStartedLocked();
+      if (workers_.empty()) {
+        // Пул недоступен: честный отказ (0 = не запущено), не тихий дроп
+        // с handle, за которым ничего нет.
+        return 0;
+      }
+    }
+    JobNode *n = AllocNode();
+    if (!n)
+      return 0;
+    *n = JobNode{};
+    n->fn = desc->fn;
+    if (desc->state_size != 0) {
+      std::memcpy(n->inline_state, desc->state, desc->state_size);
+      n->inline_size = desc->state_size;
+      n->ctx = nullptr;
+    } else {
+      n->ctx = desc->ctx;
+    }
+    n->stop_flag = desc->stop_flag;
+    n->owner_token = desc->owner_token;
+    n->deadline_tick = desc->deadline_tick;
+    n->lane = lane;
+    n->enqueue_ns = SteadyNs();
+    // Всё под одним локом: wait-запись, приписывание scope и постановка в
+    // очередь атомарны относительно CancelByOwner/ScopeExit — handle не может
+    // потерять свой узел между созданием и постановкой.
+    uint64_t id = 0;
+    bool to_deque = false;
+    {
+      std::lock_guard<std::mutex> lock(mtx_);
+      if (stopping_.load(std::memory_order_acquire)) {
+        *n = JobNode{};
+        if (node_free_.size() < 4096)
+          node_free_.push_back(n);
+        else
+          delete n;
+        return 0;
+      }
+      if (next_job_id_ == 0)
+        next_job_id_ = 1;
+      id = next_job_id_++;
+      auto wait = std::make_shared<JobWait>();
+      wait->owner_token = desc->owner_token;
+      waits_[id] = wait;
+      n->wait_id = id;
+      const uint64_t scope = TopScopeLocked(n->owner_token);
+      n->scope_id = scope;
+      if (scope != 0) {
+        auto it = scopes_.find(scope);
+        if (it != scopes_.end()) {
+          it->second.active.fetch_add(1, std::memory_order_relaxed);
+          wait->scope_id = scope;
+        } else {
+          n->scope_id = 0;
+        }
+      }
+      if (n->lane == 1 && tl_WorkerIndex >= 0 &&
+          static_cast<size_t>(tl_WorkerIndex) < deques_.size()) {
+        to_deque = deques_[static_cast<size_t>(tl_WorkerIndex)]->PushBottom(n);
+      }
+      if (!to_deque)
+        injector_[n->lane > 2 ? 1 : n->lane].push_back(n);
+      if (parked_ > 0)
+        work_cv_.notify_one();
+    }
+    return id;
+  }
+
+  uint64_t Spawn(const dota::JobsTaskDesc *desc) {
+    if (!desc)
+      return 0;
+    const uint8_t lane = desc->lane > 2 ? 1 : desc->lane;
+    return SubmitDesc(desc, lane);
+  }
+
+  uint64_t LaneSubmit(uint8_t lane, const dota::JobsTaskDesc *desc) {
+    if (lane > 2)
+      return 0;
+    return SubmitDesc(desc, lane);
+  }
+
+  // Rayon join: ожидающий воркер сам ворует и исполняет чужую работу, пока
+  // пара не завершится; не-воркер ждёт блокирующе. 0 = пустой handle (no-op).
+  void Join2(uint64_t a, uint64_t b) {
+    std::shared_ptr<JobWait> wa;
+    std::shared_ptr<JobWait> wb;
+    {
+      std::lock_guard<std::mutex> lock(mtx_);
+      wa = FindWaitLocked(a);
+      wb = (b != a) ? FindWaitLocked(b) : wa;
+    }
+    if (!wa && !wb)
+      return;
+    if (tl_WorkerIndex >= 0) {
+      for (;;) {
+        const bool da = !wa || wa->done.load(std::memory_order_acquire);
+        const bool db = !wb || wb->done.load(std::memory_order_acquire);
+        if (da && db)
+          break;
+        if (JobNode *n = HelpOnce()) {
+          RunNode(n);
+          continue;
+        }
+        std::shared_ptr<JobWait> pend = !da ? wa : wb;
+        if (pend) {
+          std::unique_lock<std::mutex> lock(pend->mtx);
+          pend->cv.wait_for(lock, std::chrono::milliseconds(1),
+                            [&pend]() {
+                              return pend->done.load(std::memory_order_acquire);
+                            });
+        }
+      }
+    } else {
+      for (const auto &w : {wa, wb}) {
+        if (!w)
+          continue;
+        std::unique_lock<std::mutex> lock(w->mtx);
+        w->cv.wait(lock,
+                   [&w]() { return w->done.load(std::memory_order_acquire); });
+      }
+    }
+    {
+      std::lock_guard<std::mutex> lock(mtx_);
+      if (a != 0)
+        waits_.erase(a);
+      if (b != 0 && b != a)
+        waits_.erase(b);
+    }
+  }
+
+  // Кооперативная уступка внутри длинной задачи: исполняет один чужой узел
+  // (если есть) и проверяет stop/дедлайн. Возвращает true, когда плагину пора
+  // сворачиваться. Вне задачи пула — false.
+  bool YieldNow() {
+    JobNode *n = tl_CurrentNode;
+    if (!n)
+      return false;
+    if (JobNode *other = HelpOnce())
+      RunNode(other);
+    if (n->stop_flag && *n->stop_flag != 0)
+      return true;
+    if (n->deadline_tick != 0 &&
+        pool_tick_.load(std::memory_order_acquire) > n->deadline_tick)
+      return true;
+    if (n->scope_id != 0) {
+      std::lock_guard<std::mutex> lock(mtx_);
+      auto it = scopes_.find(n->scope_id);
+      if (it != scopes_.end() &&
+          it->second.stop_requested.load(std::memory_order_acquire) != 0)
+        return true;
+    }
+    return false;
   }
 
   uint64_t MainTickDrainCount() const noexcept {
@@ -1732,6 +2702,18 @@ void Jobs_EnqueueMainTick(void (*fn)(void *ctx), void *ctx,
                           uint64_t owner_token); // L7541
 void Jobs_CancelByOwner(uint64_t owner_token);   // L7550
 bool Jobs_IsMainThread();                        // L7576
+// SAM-57: Jobs ABI v2 (реализация в schema_bridge_abi_services.cpp).
+void Jobs_PoolInfo(dota::JobsPoolInfo *out);
+uint64_t Jobs_Spawn(const dota::JobsTaskDesc *desc);
+void Jobs_Join2(uint64_t a, uint64_t b);
+uint64_t Jobs_ScopeEnter(uint64_t owner_token);
+void Jobs_ScopeExit(uint64_t scope_id);
+bool Jobs_YieldNow();
+uint64_t Jobs_NowNs();
+uint64_t Jobs_TickRemainingNs();
+uint64_t Jobs_SnapshotAcquire(uint32_t tick);
+void Jobs_SnapshotRelease(uint64_t snap_handle);
+uint64_t Jobs_LaneSubmit(uint8_t lane, const dota::JobsTaskDesc *desc);
 int32_t Render_LoadFont(std::string_view /*name*/, uint32_t /*flags*/,
                         int32_t /*weight*/);                  // L7578
 dota::Vec2 Render_ScreenSize();                               // L7583

@@ -378,6 +378,56 @@ void Jobs_CancelByOwner(uint64_t owner_token) {
 
 bool Jobs_IsMainThread() { return host::g_JobSystem.IsMainThread(); }
 
+// ---- SAM-57: Jobs ABI v2 (§6.1, §6.7-М4). Тонкие обёртки: COFF-контракт
+// (без исключений/RTTI/TLS) держится здесь, учёт и исполнение — в пуле хоста.
+void Jobs_PoolInfo(dota::JobsPoolInfo *out) {
+  host::g_JobSystem.PoolInfo(out);
+}
+
+uint64_t Jobs_Spawn(const dota::JobsTaskDesc *desc) {
+  if (desc && desc->owner_token != 0) {
+    if (auto *env = host::ResolveCallerCoffEnv())
+      env->owner_token.store(desc->owner_token, std::memory_order_relaxed);
+  }
+  return host::g_JobSystem.Spawn(desc);
+}
+
+void Jobs_Join2(uint64_t a, uint64_t b) {
+  host::g_JobSystem.Join2(a, b);
+}
+
+uint64_t Jobs_ScopeEnter(uint64_t owner_token) {
+  return host::g_JobSystem.ScopeEnter(owner_token);
+}
+
+void Jobs_ScopeExit(uint64_t scope_id) {
+  host::g_JobSystem.ScopeExit(scope_id);
+}
+
+bool Jobs_YieldNow() { return host::g_JobSystem.YieldNow(); }
+
+uint64_t Jobs_NowNs() { return host::g_JobSystem.NowNs(); }
+
+uint64_t Jobs_TickRemainingNs() {
+  return host::g_JobSystem.TickRemainingNs();
+}
+
+uint64_t Jobs_SnapshotAcquire(uint32_t tick) {
+  return host::g_JobSystem.SnapshotAcquire(tick);
+}
+
+void Jobs_SnapshotRelease(uint64_t snap_handle) {
+  host::g_JobSystem.SnapshotRelease(snap_handle);
+}
+
+uint64_t Jobs_LaneSubmit(uint8_t lane, const dota::JobsTaskDesc *desc) {
+  if (desc && desc->owner_token != 0) {
+    if (auto *env = host::ResolveCallerCoffEnv())
+      env->owner_token.store(desc->owner_token, std::memory_order_relaxed);
+  }
+  return host::g_JobSystem.LaneSubmit(lane, desc);
+}
+
 int32_t Render_LoadFont(std::string_view /*name*/, uint32_t /*flags*/,
                         int32_t /*weight*/) {
   return 1;
