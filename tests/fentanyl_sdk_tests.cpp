@@ -11303,6 +11303,68 @@ bool RunSuite39(const HostBindings &host,
     dota::PhaseBeacon::SetCurrent(dota::TickPhase::Unknown);
   }
 
+  // 8. Hero-scoring benchmark: par-scoring over all snapshot heroes,
+  // emulating 4 workers via 4 batches. Bit-for-bit equal to sequential.
+  {
+    constexpr size_t kN = 200;
+    std::array<Handle, kN> h{};
+    std::array<Vec3, kN> pos{};
+    std::array<float, kN> hp{};
+    std::array<float, kN> mana{};
+    std::array<uint8_t, kN> team{};
+    std::array<uint32_t, kN> flags{};
+    for (size_t i = 0; i < kN; ++i) {
+      h[i] = Handle{static_cast<uint64_t>(i + 1)};
+      pos[i] = Vec3{static_cast<float>((i % 20) * 100 - 950),
+                    static_cast<float>((i / 20) * 100 - 450), 128.0f};
+      hp[i] = 500.0f + static_cast<float>(i);
+      mana[i] = 200.0f;
+      team[i] = static_cast<uint8_t>(i % 2);
+      flags[i] = SoAEntityView::kFlagAlive | SoAEntityView::kFlagHero;
+    }
+    SoAEntityView cols{};
+    cols.handles = h.data();
+    cols.positions = pos.data();
+    cols.healths = hp.data();
+    cols.max_healths = nullptr;
+    cols.manas = mana.data();
+    cols.teams = team.data();
+    cols.flags = flags.data();
+    cols.count = kN;
+    dota::SnapshotView hero_snap;
+    hero_snap.tick = api->GameRules_GetTick();
+    hero_snap.cols = cols;
+    hero_snap.has_tick = true;
+    const Vec3 base{0.0f, 0.0f, 128.0f};
+    auto threat = [base](const dota::SnapRow &r) noexcept {
+      const float dx = r.Pos().x - base.x, dy = r.Pos().y - base.y;
+      return r.Hp() * 0.5f + r.Mana() * 0.3f - (dx * dx + dy * dy) * 0.0001f;
+    };
+    auto add = [](float a, float b) noexcept { return a + b; };
+    fn::Vec<dota::SnapRow> rows;
+    dota::FillSnapRows(hero_snap, rows);
+    const float seq =
+        dota::ParFromSpan(rows.AsSpan()).reduce(0.0f, threat, add);
+    const auto t0 = std::chrono::steady_clock::now();
+    fn::Vec<dota::SnapRow> rows_par;
+    dota::FillSnapRowsPar(hero_snap, rows_par);
+    const float scored_4 = dota::ParFromSpan(rows_par.AsSpan())
+                               .batch(50) // 200/50 = 4 batches ~= 4 workers
+                               .reduce(0.0f, threat, add);
+    const long long us =
+        std::chrono::duration_cast<std::chrono::microseconds>(
+            std::chrono::steady_clock::now() - t0)
+            .count();
+    std::printf("[Suite 39] hero scoring (4 workers): %lld us (rows=%zu "
+                "score=%.1f)\n",
+                us, static_cast<size_t>(rows_par.Size()),
+                static_cast<double>(scored_4));
+    CHECK(scored_4 == seq); // ordered reduce: 4 batches == sequential
+    CHECK(us < 100000);     // регресс-гейт (100 мс), не перф-бюджет
+    hero_snap.Release();
+    CHECK(!hero_snap.IsValid());
+  }
+
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   host.MockReset();
   std::printf("[Suite 39] PASSED\n");
