@@ -500,12 +500,13 @@ vscript-coverage-check:
 # TRANSITIVE closure: including a header must not pull more than its tier,
 # directly or indirectly. SAM-61 removed all exemptions: no tiered header
 # includes an umbrella; ext.hpp is deleted. $all intentionally pins the TOTAL
-# fn/ source size (every fn/*.hpp: tiered plus the grandfathered core_stl.hpp
-# umbrella, untiered variant.hpp and the ext.hpp tombstone) as an anti-growth
+# fn/ source size (every fn/*.hpp: tiered plus the tombstones and
+# untiered variant.hpp) as an anti-growth
 # pin, not a tier budget — "variant вне тирового учёта" (docs/fn_runtime.md
 # §2) covers the T0/T1 sums and the tier rule, which stay tiered-only.
-# The grandfathered core_stl.hpp itself is pinned to T0+T1+variant, and
-# dota/omni.hpp must use granular fn/ headers (no umbrella edge).
+# Umbrella edges are banned repo-wide: no sdk header may include
+# fn/core_stl.hpp or nx/core_stl.hpp (both are tombstones, like ext.hpp);
+# dota/omni.hpp lists the full granular surface explicitly.
 # Direct <cmath>/<cstdio>/<algorithm>/<random>/<iostream> in fn/ headers is
 # banned (round 2): scalar math via fn/math.hpp, strings via fn/strbuf.hpp,
 # algorithms via fn/algo.hpp; the fn T2 dota/ edge stays abi_autogen.hpp
@@ -515,6 +516,9 @@ vscript-coverage-check:
 # measured) + churn slack = 300118. Design end-state targets are T0 <= 25KB,
 # T0+T1 <= 70KB, all <= 120KB (needs str slimming, variant relocation,
 # consumer migration — tracked in docs/fn_runtime.md §2/§6, not this task).
+# Conscious acceptance (owner review 2026-12-06, PR #13): ratchet pins stay
+# until that follow-up lands; design-target pins now would fail the gate
+# against measured facts (~94KB T0 / ~293KB all).
 # The check prints actuals: re-pin exact numbers from CI output if red.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
@@ -564,12 +568,16 @@ fn-budget-check:
             if ($tier[$d] -gt $tier[$h]) { Write-Error "fn-budget-check FAIL: tier $($tier[$h]) file $h.hpp pulls higher-tier fn/$d.hpp transitively"; exit 1 }
         }
     }
-    $grandfathered = @(Select-String -Path 'sdk/include/fn/core_stl.hpp' -Pattern '#include "fn/([a-z_]+)\.hpp"' | ForEach-Object { $_.Matches.Groups[1].Value } | Select-Object -Unique)
-    foreach ($d in $grandfathered) {
-        if ($d -eq 'variant') { continue }
-        if (-not $tier.ContainsKey($d)) { Write-Error "fn-budget-check FAIL: grandfathered core_stl.hpp pulls untiered fn/$d.hpp"; exit 1 }
-        if ($tier[$d] -gt 1) { Write-Error "fn-budget-check FAIL: grandfathered core_stl.hpp must stay within T0+T1, pulls tier $($tier[$d]) fn/$d.hpp"; exit 1 }
+    $tombstoned = @('sdk/include/fn/core_stl.hpp', 'sdk/include/nx/core_stl.hpp', 'sdk/include/fn/ext.hpp')
+    foreach ($t in $tombstoned) {
+        if (-not (Test-Path $t)) { Write-Error "fn-budget-check FAIL: missing tombstone $t"; exit 1 }
+        $tombErr = Select-String -Path $t -Pattern '#error' | Select-Object -First 1
+        if (-not $tombErr) { Write-Error "fn-budget-check FAIL: $t must stay a tombstone (#error, no re-exports)"; exit 1 }
+        $tombInc = Select-String -Path $t -Pattern '#include "fn/[a-z_]+\.hpp"' | Select-Object -First 1
+        if ($tombInc) { Write-Error "fn-budget-check FAIL: tombstone $t must not include fn/ headers ($($tombInc.Line.Trim()))"; exit 1 }
     }
+    $umbrellaUsers = @(Get-ChildItem sdk/include -Filter *.hpp -Recurse | Select-String -Pattern '#include\s+"(fn|nx)/core_stl\.hpp"')
+    if ($umbrellaUsers.Count -ne 0) { Write-Error ("fn-budget-check FAIL: umbrella include banned, use granular fn/ headers: " + $umbrellaUsers[0].Path + ":" + $umbrellaUsers[0].LineNumber + " " + $umbrellaUsers[0].Line.Trim()); exit 1 }
     $omniUmbrella = Select-String -Path 'sdk/include/dota/omni.hpp' -Pattern '#include "(fn/core_stl|nx/core_stl|fn/ext)\.hpp"' | Select-Object -First 1
     if ($omniUmbrella) { Write-Error "fn-budget-check FAIL: dota/omni.hpp must use granular fn/ headers, not an umbrella ($($omniUmbrella.Line.Trim()))"; exit 1 }
     $all = (Get-ChildItem sdk/include/fn/*.hpp | Measure-Object Length -Sum).Sum

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "dota/entities.hpp"
-#include "fn/core_stl.hpp"
+#include "fn/option.hpp"
 
 #include <array>
 #include <coroutine>

@@ -783,10 +783,10 @@ std::vector<OrderEvent> PopAllOrders(const HostBindings &host) {
   return out;
 }
 
-// ==================== SUITE 1: fn::core_stl + Quota Heap ====================
+// ==================== SUITE 1: fn:: granular T0/T1 + Quota Heap ====================
 
 bool RunSuite1(const dota::detail::CoreApiTable *api) {
-  std::printf("[Suite 1] fn::core_stl + Quota Heap...\n");
+  std::printf("[Suite 1] fn:: granular T0/T1 + Quota Heap...\n");
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
 
   {
@@ -12053,9 +12053,13 @@ bool RunSuite40(const HostBindings &host,
   return true;
 }
 
-bool RunSuite40(const HostBindings &host,
+// ==================== SUITE 42 (SAM-61 time + math) ====================
+//
+// Runs as RunSuite42: dev already defines RunSuite40 (SAM-65 reference
+// practices) with the same signature. Both run from main().
+bool RunSuite42(const HostBindings &host,
                 const dota::detail::CoreApiTable *api) {
-  std::printf("[Suite 40] SAM-61 fn:: time + math...\n");
+  std::printf("[Suite 42] SAM-61 fn:: time + math...\n");
   (void)host;
   (void)api;
   // Deadline: pure budget math (no host clock needed).
@@ -12104,7 +12108,7 @@ bool RunSuite40(const HostBindings &host,
     CHECK_NEAR(fn::Atan2(0.0f, 1.0f), 0.0f, 1e-6f);
     CHECK_NEAR(fn::Atan2(1.0f, 0.0f), 1.5707963f, 1e-4f);
   }
-  std::printf("[Suite 40] PASSED\n");
+  std::printf("[Suite 42] PASSED\n");
   return true;
 }
 
@@ -12212,6 +12216,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite41(host, api);
   ok = ok && RunSuite40Sam62(host, api);
   ok = ok && RunSuite40(host, api);
+  ok = ok && RunSuite42(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

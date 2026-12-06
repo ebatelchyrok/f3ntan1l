@@ -72,9 +72,10 @@
 #include "fn/stop_token.hpp"
 #include "fn/task.hpp"
 // Granular fn/ surface (SAM-61): the exact former core_stl.hpp umbrella
-// content, listed explicitly — no umbrella edge. dota/omni.hpp stays a
-// dota-level convenience aggregate; it must not pull fn/ umbrellas
-// (fn/core_stl.hpp, nx/core_stl.hpp, fn/ext.hpp), enforced by fn-budget-check.
+// content, listed explicitly — no umbrella edge (umbrellas removed in
+// round 1: fn/core_stl.hpp, nx/core_stl.hpp and fn/ext.hpp are tombstones).
+// dota/omni.hpp stays a dota-level convenience aggregate, enforced by
+// fn-budget-check (umbrella-include ban plus tier closure).
 #include "fn/fn.hpp"
 #include "fn/vec.hpp"
 #include "fn/flat_map.hpp"

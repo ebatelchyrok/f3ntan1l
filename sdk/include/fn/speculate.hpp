@@ -24,9 +24,10 @@
 
 // Forward-only: snapshot-перегрузки ниже принимают SnapshotView только по
 // ссылке (вариант читает вид, verb'ов нет). Полная dota/snapshot.hpp здесь
-// запрещена: она тянет fn/core_stl.hpp (зонтик) и ломает тировое замыкание
-// T2 (см. just fn-budget-check). Вызывающий snapshot-формы уже имеет полный
-// тип (вид получают через World::Snapshot()).
+// запрещена: тир T2 не включает dota/-заголовки (только abi_autogen.hpp и
+// units.hpp), иначе ломается тировое замыкание (см. just fn-budget-check).
+// Вызывающий snapshot-формы уже имеет полный тип (вид получают через
+// World::Snapshot()).
 namespace dota { struct SnapshotView; }
 
 namespace fn::exec {

@@ -6,7 +6,8 @@
 #include "dota/query.hpp"
 #include "dota/services.hpp"
 #include "dota/umbrella_parity.hpp"
-#include "fn/core_stl.hpp"
+#include "fn/option.hpp"
+#include "fn/vec.hpp"
 
 #include <array>
 #include <cmath>

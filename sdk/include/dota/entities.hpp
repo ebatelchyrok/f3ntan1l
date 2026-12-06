@@ -10,7 +10,9 @@
 #include "dota/generated/script_surface.gen.hpp"
 #include "dota/schema_proxy.hpp"
 #include "dota/units.hpp"
-#include "fn/core_stl.hpp"
+#include "fn/option.hpp"
+#include "fn/result.hpp"
+#include "fn/vec.hpp"
 
 #if __has_include("dota/generated/loc_tokens.gen.hpp")
 #include "dota/generated/loc_tokens.gen.hpp"

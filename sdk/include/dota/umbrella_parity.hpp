@@ -7,7 +7,8 @@
 #include "dota/query.hpp"
 #include "dota/scene_gfx_gui.hpp"
 #include "dota/services.hpp"
-#include "fn/core_stl.hpp"
+#include "fn/option.hpp"
+#include "fn/vec.hpp"
 
 namespace dota {
 
