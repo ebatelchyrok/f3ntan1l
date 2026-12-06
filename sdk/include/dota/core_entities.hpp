@@ -753,46 +753,4 @@ inline CTower CNPC::AsTower() const noexcept {
                                                                     : CTower{};
 }
 
-namespace NPC {
-inline bool HasScepter(const CNPC &npc) noexcept { return npc.HasScepter(); }
-inline bool HasShard(const CNPC &npc) noexcept { return npc.HasShard(); }
-inline bool IsInRangeOfShop(const CNPC &npc,
-                            Enum::ShopType shop = Enum::ShopType::None,
-                            bool specific = false) noexcept {
-  return npc.IsInRangeOfShop(shop, specific);
-}
-inline bool HasState(const CNPC &npc, Enum::ModifierState st) noexcept {
-  return npc.HasState(st);
-}
-} // namespace NPC
-
-namespace Hero {
-inline bool TalentIsLearned(const CHero &hero, int32_t talent_idx) noexcept {
-  return hero.TalentIsLearned(talent_idx);
-}
-inline int32_t PlayerID(const CHero &hero) noexcept {
-  return hero.PlayerID();
-}
-} // namespace Hero
-
-namespace Ability {
-inline bool IsReady(const CAbility &ab) noexcept { return ab.IsReady(); }
-inline bool IsCastable(const CAbility &ab, float mana) noexcept {
-  return ab.IsCastable(mana);
-}
-} // namespace Ability
-
-namespace Item {
-inline int32_t Slot(const CItem &it) noexcept { return it.Slot(); }
-inline bool IsCombineLocked(const CItem &it) noexcept {
-  return it.IsCombineLocked();
-}
-inline bool IsDisassemblable(const CItem &it) noexcept {
-  return it.IsDisassemblable();
-}
-inline bool IsItemEnabled(const CItem &it) noexcept {
-  return it.IsItemEnabled();
-}
-} // namespace Item
-
 } // namespace dota
