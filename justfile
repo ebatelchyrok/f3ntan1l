@@ -178,7 +178,13 @@ test:
         '//tests:test_omni_plugin_dll',
         '//tests:test_omni_plugin_obj',
         '//plugins:safe_auto_farmer_dll',
-        '//plugins:safe_auto_farmer_obj'
+        '//plugins:safe_auto_farmer_obj',
+        '//plugins:sam68_tinker_farm_dll',
+        '//plugins:sam68_tinker_farm_obj',
+        '//plugins:sam68_stacker_dll',
+        '//plugins:sam68_stacker_obj',
+        '//plugins:sam68_ward_tri_dll',
+        '//plugins:sam68_ward_tri_obj'
     )
     $lines = & $buck build @targets --show-output
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -199,7 +205,13 @@ test:
         --test-dll   (Output '//tests:test_omni_plugin_dll') `
         --test-obj   (Output '//tests:test_omni_plugin_obj') `
         --farmer-dll (Output '//plugins:safe_auto_farmer_dll') `
-        --farmer-obj (Output '//plugins:safe_auto_farmer_obj')
+        --farmer-obj (Output '//plugins:safe_auto_farmer_obj') `
+        --sam68-tinker-dll  (Output '//plugins:sam68_tinker_farm_dll') `
+        --sam68-tinker-obj  (Output '//plugins:sam68_tinker_farm_obj') `
+        --sam68-stacker-dll (Output '//plugins:sam68_stacker_dll') `
+        --sam68-stacker-obj (Output '//plugins:sam68_stacker_obj') `
+        --sam68-ward-dll    (Output '//plugins:sam68_ward_tri_dll') `
+        --sam68-ward-obj    (Output '//plugins:sam68_ward_tri_obj')
     exit $LASTEXITCODE
 
 
@@ -747,4 +759,18 @@ no-handwritten-check:
     }
     if ($enumHits.Count -gt 0) { Write-Error ('no-handwritten-check FAIL: hand-written enums duplicating IR: ' + (($enumHits | Select-Object -First 10) -join '; ')); exit 1 }
     Write-Host ("ok no-handwritten: {0} generated headers marked, {1} IR names clean, {2} sdk headers enum-clean" -f $gen.Count, $names.Count, $sdkFiles.Count) -ForegroundColor Green
+    exit 0
+
+# SAM-66 reference-practice bans (light contour). No cue/cargo needed:
+# stdlib-only python over the hand-written surface + negative fixtures that
+# must FAIL their gate. SAM-70 plugs this recipe into the heavy contour.
+# just refgate-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+refgate-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/refgate/refgate.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/refgate/refgate.py --negatives
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host "ok refgate-check (gates green, negatives red)" -ForegroundColor Green
     exit 0

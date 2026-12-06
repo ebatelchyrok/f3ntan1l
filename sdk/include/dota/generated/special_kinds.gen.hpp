@@ -25,7 +25,8 @@ enum class SpecialValueKind : uint8_t {
     // SAM-62 P8: `*_percent` / `*Pct` KV specials. Appended last so existing
     // enumerator values are stable; emitted by this generator (Percent pins
     // in specialKindTables win, then the `*_percent` / `*Pct` heuristic
-    // over the prev table, then the naming heuristic).
+    // over the prev table, then the naming heuristic; previously
+    // hand-maintained until the table moved to codegen-rs).
     Percent,
 };
 

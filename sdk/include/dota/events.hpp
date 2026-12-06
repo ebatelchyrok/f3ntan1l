@@ -337,4 +337,21 @@ inline void ListenAs(uint64_t &cursor,
   });
 }
 
+// Subscribe by payload type (SAM-62 §2.3, event template). The filter key is
+// PayloadView::kEvent from dota/generated/game_event_payloads.gen.hpp, so a
+// renamed/removed event fails at compile time instead of silently matching
+// nothing. Low-level equivalent: Listen(GameEventId, cursor, visitor).
+// Only views that pass Valid() (id match) reach the visitor.
+template <typename PayloadView>
+inline void ListenAs(uint64_t &cursor,
+                     const fn::Fn<void(typename PayloadView::View)> &visitor) noexcept {
+  if (!visitor)
+    return;
+  Listen(PayloadView::kEvent, cursor, [&](GameEventView v) {
+    const auto view = PayloadView::View::From(v.Raw());
+    if (view.Valid())
+      visitor(view);
+  });
+}
+
 } // namespace dota::events

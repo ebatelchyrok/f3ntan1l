@@ -520,6 +520,12 @@ public:
     return detail::g_Api->Entity_GetSnapshot(h_);
   }
 
+  // Serial-checked liveness: the host keyed every cache on the full handle
+  // (index + serial), so a despawned entity resolves to null instead of
+  // aliasing a recycled index. Use-after-despawn is a null snapshot here
+  // (and an empty Option at every As<T>() site), never UB.
+  bool IsLive() const noexcept { return Snapshot() != nullptr; }
+
   Enum::TeamNum Team() const noexcept { return GetTeamNum(); }
   Enum::TeamNum GetTeamNum() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
@@ -745,6 +751,9 @@ public:
                ? detail::g_Api->Data_GetRuntimeNameHash(h_)
                : 0u;
   }
+  // Buff caches are keyed on the full handle (index + serial): an expired
+  // modifier unregisters, so a stale handle hashes to 0 here.
+  bool IsLive() const noexcept { return NameHash() != 0u; }
   bool Is(BuffId id) const noexcept {
     return h_.IsValid() && NameHash() == static_cast<Hash32>(id);
   }
@@ -885,6 +894,9 @@ public:
                ? detail::g_Api->Ability_GetSnapshot(h_)
                : nullptr;
   }
+  // Same serial contract as CEntity::IsLive, over the action cache: a spent
+  // or removed ability resolves to null, reads fall back to 0 downstream.
+  bool IsLive() const noexcept { return Snapshot() != nullptr; }
   Hash32 NameHash() const noexcept {
     if (const auto *snap = Snapshot(); snap && snap->name_hash != 0)
       return snap->name_hash;
@@ -1053,6 +1065,10 @@ public:
   float GetCastPoint() const noexcept {
     return detail::g_Api ? detail::g_Api->Ability_GetCastPoint(h_) : 0.0f;
   }
+  // Full delivery delay of this cast from now: cast point + caster turn +
+  // half ping. One core computation instead of per-script math (defined
+  // after CNPC, whose TurnTime it uses).
+  Duration DeliveryDelay(const CNPC &caster, WorldPos target) const noexcept;
   bool ToggleState() const noexcept { return Field<fields::ToggleState>(); }
   bool AutoCastState() const noexcept { return Field<fields::AutoCastState>(); }
   Duration ChargeRestoreRemaining() const noexcept {
@@ -3238,6 +3254,18 @@ inline DamagePacket CNPC::ApplyDamage(const CNPC &target, Damage raw,
     after -= barrier;
   packet.dealt = Damage{after > 0.0f ? after : 0.0f};
   return packet;
+}
+
+inline Duration CAbility::DeliveryDelay(const CNPC &caster,
+                                          WorldPos target) const noexcept {
+  float point = GetCastPoint();
+  float turn = caster ? caster.TurnTime(target).seconds : 0.0f;
+  float ping = (detail::g_Api && detail::g_Api->GameRules_GetPing)
+                   ? detail::g_Api->GameRules_GetPing()
+                   : 0.0f;
+  float total = (point > 0.0f ? point : 0.0f) + (turn > 0.0f ? turn : 0.0f) +
+                (ping > 0.0f ? ping * 0.5f : 0.0f);
+  return Duration{total};
 }
 
 inline CastReport CAbility::Judge(const CNPC &caster) const noexcept {

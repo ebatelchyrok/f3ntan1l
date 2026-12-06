@@ -244,4 +244,56 @@ public:
   }
 };
 
+namespace par {
+
+// Structured scope (rayon-style): the only permitted "bare" parallelism
+// outside senders. All scope.Spawn(...) senders are joined (or cancelled) on
+// scope exit, so no task outlives the owner token — compatible with unload.
+// Joining blocks: call from a worker/thread, never from the game thread
+// (AssertNotMainThread trips otherwise). Host Jobs_ScopeEnter/Exit verbs do
+// not exist yet — owner linkage is the plugin owner token via exec senders.
+class Scope {
+public:
+    explicit Scope(uint64_t owner) noexcept : owner_(owner) {}
+
+    Scope(const Scope&) = delete;
+    Scope& operator=(const Scope&) = delete;
+
+    template <typename Sender>
+    requires exec::detail::IsSender<std::remove_cvref_t<Sender>>
+    bool Spawn(Sender&& sender) noexcept {
+        return inner_.Spawn(std::forward<Sender>(sender));
+    }
+
+    void CancelAll() noexcept { inner_.CancelAll(); }
+    bool PollReady() const noexcept { return inner_.PollReady(); }
+
+    bool JoinAll(dota::Duration timeout) noexcept {
+        AssertNotMainThread("fn::par::Scope::JoinAll must not run on main thread");
+        return inner_.JoinAll(timeout);
+    }
+
+    bool JoinAll() noexcept { return JoinAll(dota::Duration{30.0f}); }
+
+    uint64_t Owner() const noexcept { return owner_; }
+
+private:
+    uint64_t owner_ = 0;
+    ::fn::Scope inner_{};
+};
+
+// Structured fork-join: f receives a Scope&, all spawned work completes (or
+// is cancelled with timeout) before scope() returns. Returns true when every
+// spawned sender finished.
+template <typename Fn>
+requires std::invocable<Fn&, Scope&>
+inline bool scope(uint64_t owner, Fn&& f,
+                  dota::Duration timeout = dota::Duration{30.0f}) noexcept {
+    Scope s(owner);
+    f(s);
+    return s.JoinAll(timeout);
+}
+
+} // namespace par
+
 } // namespace fn

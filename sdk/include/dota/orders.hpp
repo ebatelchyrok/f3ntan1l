@@ -20,6 +20,7 @@
 
 #include "dota/entities.hpp"
 #include "dota/generated/orders.gen.hpp"
+#include "dota/phase.hpp"
 #include "dota/types.hpp"
 #include "fn/result.hpp"
 
@@ -127,6 +128,8 @@ enum class OrderError : uint8_t {
   Denied,         // verb present but host refused: dedup window or a
                   // higher-priority lease/arbitration won (see
                   // host/src/detail/umbrella_phase3.inl)
+  WrongPhase,     // SubmitGated outside TickPhase::Orders (emitted never)
+  BudgetExhausted, // Humanizer tick budget spent (OrdersCanBeCastedThisTick)
 };
 
 struct OrderReceipt {
@@ -218,23 +221,26 @@ Submit(const OrderBuilder &b, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noex
   return SubmitWithTag(b, NextTag(b.module), ttl_ms);
 }
 
-// ---- Order stages: typed Allow / Veto / Rewrite events with tag --------
+// ---- Order decisions: typed Allow / Veto / Rewrite events with tag -----
 //
-// A stage is a value the author computes before Submit: Allow passes the
+// A decision is a value the author computes before Submit: Allow passes the
 // proposal through, Veto drops it (ResolveStage reports OrderError::Vetoed
 // without touching the host), Rewrite submits the mutated proposal.
-// No new ABI: stages are plain data over the existing Submit path.
+// No new ABI: decisions are plain data over the existing Submit path.
+// (OrderStage is the old name, kept as an alias.)
 
-enum class OrderStage : uint8_t {
+enum class OrderDecision : uint8_t {
   Allow = 0,
   Veto,
   Rewrite,
 };
 
+using OrderStage = OrderDecision;
+
 struct OrderStageEvent {
   OrderTag tag{};
   OrderBuilder proposal{};
-  OrderStage stage = OrderStage::Allow;
+  OrderDecision stage = OrderDecision::Allow;
   const char *reason = nullptr; // static text only, may be null
 };
 
@@ -251,20 +257,20 @@ inline OrderStageEvent ReviewOrder(const OrderBuilder &proposal,
   ev.tag = NextTag(proposal.module);
   ev.proposal = proposal;
   if (under_manual_override) {
-    ev.stage = OrderStage::Veto;
+    ev.stage = OrderDecision::Veto;
     ev.reason = "manual override";
   } else if (claimed_by_other) {
-    ev.stage = OrderStage::Veto;
+    ev.stage = OrderDecision::Veto;
     ev.reason = "claimed by other";
   } else {
-    ev.stage = OrderStage::Allow;
+    ev.stage = OrderDecision::Allow;
   }
   return ev;
 }
 
 inline fn::Result<OrderReceipt, OrderError>
 ResolveStage(OrderStageEvent &ev) noexcept {
-  if (ev.stage == OrderStage::Veto)
+  if (ev.stage == OrderDecision::Veto)
     return fn::Result<OrderReceipt, OrderError>::MakeErr(OrderError::Vetoed);
   // Rewrite and Allow both submit the (possibly mutated) proposal with the
   // event's tag (minted by ReviewOrder, or here for hand-built events), so
@@ -272,6 +278,37 @@ ResolveStage(OrderStageEvent &ev) noexcept {
   if (!ev.tag.IsValid())
     ev.tag = NextTag(ev.proposal.module);
   return SubmitWithTag(ev.proposal, ev.tag);
+}
+
+// ---- Humanizer-as-platform: one order policy, gated on Orders phase -----
+//
+// Every gate an order must pass — phase, Humanizer tick budget, manual
+// override, foreign claim — composed in this single function. Inputs are
+// explicit values (call IsUnderManualOverride / IsUnitClaimedByOther from
+// umbrella_parity.hpp and Humanizer::OrdersCanBeCastedThisTick to obtain
+// them); this header stays dependency-free, like ReviewOrder above.
+// Fail-closed: any failed gate returns its reason, the host is untouched.
+
+struct OrderGatePolicy {
+  bool require_orders_phase = true;
+  Duration manual_window = Duration{0.35f}; // informational: pass the matching read
+  int32_t min_budget = 1; // minimum Humanizer budget left to emit
+};
+
+inline fn::Result<OrderReceipt, OrderError>
+SubmitGated(const OrderBuilder &proposal, const OrderGatePolicy &policy,
+            bool under_manual_override, bool claimed_by_other,
+            int32_t budget_left) noexcept {
+  if (policy.require_orders_phase &&
+      PhaseBeacon::Current() != TickPhase::Orders)
+    return fn::Result<OrderReceipt, OrderError>::MakeErr(
+        OrderError::WrongPhase);
+  if (budget_left < policy.min_budget)
+    return fn::Result<OrderReceipt, OrderError>::MakeErr(
+        OrderError::BudgetExhausted);
+  OrderStageEvent ev =
+      ReviewOrder(proposal, under_manual_override, claimed_by_other);
+  return ResolveStage(ev);
 }
 
 } // namespace dota::orders

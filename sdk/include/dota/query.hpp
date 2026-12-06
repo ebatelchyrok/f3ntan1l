@@ -10,9 +10,15 @@
 
 namespace dota {
 
+// Data-parallel цепочки (определены в dota/par_query.hpp). Нулевой предикат
+// и шаблон запроса — только имена: этот заголовок их не материализует.
+template <typename T> struct IdentityPred;
+template <typename T, typename Pred> class ParQuery;
+
 template <typename TUnit = CNPC, size_t MaxCap = 64> class UnitStream {
   std::array<TUnit, MaxCap> items_{};
   size_t count_ = 0;
+  bool overflowed_ = false;
 
   template <typename ScoreFn>
   nx::Option<TUnit> MinOptionBy(ScoreFn &&score_fn) const noexcept {
@@ -33,10 +39,22 @@ template <typename TUnit = CNPC, size_t MaxCap = 64> class UnitStream {
 public:
   constexpr UnitStream() noexcept = default;
 
-  void Push(TUnit u) noexcept {
-    if (count_ < MaxCap && static_cast<bool>(u))
-      items_[count_++] = u;
+  // Кап верба: сверх MaxCap дропает и ставит Overflowed() (не молча).
+  // Возвращает false, если элемент не влез или пустой.
+  bool Push(TUnit u) noexcept {
+    if (!static_cast<bool>(u))
+      return false;
+    if (count_ >= MaxCap) {
+      overflowed_ = true;
+      return false;
+    }
+    items_[count_++] = u;
+    return true;
   }
+
+  // true = часть выборки отрезана капом: .par() покрывает только префикс.
+  // Полный набор без капа — dota::ParFromSpan над спаном вызывающего.
+  bool Overflowed() const noexcept { return overflowed_; }
 
   UnitStream &EnemiesOf(CEntity me) noexcept {
     auto my_team = me.GetTeamNum();
@@ -312,11 +330,18 @@ public:
   auto end() const noexcept { return items_.begin() + count_; }
   size_t Size() const noexcept { return count_; }
   bool Empty() const noexcept { return count_ == 0; }
+
+  // Одна точка перехода в параллельную цепочку (dota/par_query.hpp):
+  // последовательные Where-интерфейсы остаются, .par() — тот же набор над
+  // тем же пулом. Покрывает буферизованный префикс (см. Overflowed());
+  // полный набор без капа — dota::ParFromSpan.
+  ParQuery<TUnit, IdentityPred<TUnit>> par() const noexcept;
 };
 
 template <typename T, size_t MaxCap = 128> class ObjectStream {
   std::array<T, MaxCap> items_{};
   size_t count_ = 0;
+  bool overflowed_ = false;
 
   static Vector ExtractPos(const T &obj) noexcept {
     if constexpr (requires { obj.Pos(); }) {
@@ -345,10 +370,21 @@ template <typename T, size_t MaxCap = 128> class ObjectStream {
 public:
   constexpr ObjectStream() noexcept = default;
 
-  void Push(const T &obj) noexcept {
-    if (count_ < MaxCap && static_cast<bool>(obj))
-      items_[count_++] = obj;
+  // Кап верба: сверх MaxCap дропает и ставит Overflowed() (не молча).
+  bool Push(const T &obj) noexcept {
+    if (!static_cast<bool>(obj))
+      return false;
+    if (count_ >= MaxCap) {
+      overflowed_ = true;
+      return false;
+    }
+    items_[count_++] = obj;
+    return true;
   }
+
+  // true = часть выборки отрезана капом: .par() покрывает только префикс.
+  // Полный набор без капа — dota::ParFromSpan над спаном вызывающего.
+  bool Overflowed() const noexcept { return overflowed_; }
 
   template <typename Pred> ObjectStream &Where(Pred &&pred) noexcept {
     size_t write_idx = 0;
@@ -419,6 +455,9 @@ public:
   auto end() const noexcept { return items_.begin() + count_; }
   size_t Size() const noexcept { return count_; }
   bool Empty() const noexcept { return count_ == 0; }
+
+  // Одна точка перехода в параллельную цепочку (dota/par_query.hpp).
+  ParQuery<T, IdentityPred<T>> par() const noexcept;
 };
 
 namespace detail {
