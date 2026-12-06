@@ -271,7 +271,8 @@ def resolve_group_obj(
     """Разрешить единственный COFF .obj одной dota_plugin-группы.
 
     Объединение (без дублей): (a) .obj-строки show-output под ключами
-    группы `_obj` / `_coff` и (б) `__objects__/*.obj` рядом с sibling
+    группы `_obj` / `_coff` и (б) рекурсивно `__objects__/**/*.obj` рядом
+    с sibling
     `_coff`-библиотекой. show-output НЕ отдаёт строк для `:name_obj`-алиасов
     (`:coff[objects]`) и filegroup поверх них (у цепочки нет DefaultInfo
     default outputs): билд завершается с кодом 0 и пустым листингом. Сами
@@ -314,12 +315,15 @@ def resolve_group_obj(
             f"{lib_outputs[0].parent} (contents: {siblings}); "
             "the _coff objects were not materialized"
         )
-    derived = sorted(obj_dir.glob("*.obj"))
+    # Рекурсивно: prelude именует объекты по qualified short_path
+    # (<pkg>/<src>.cpp.obj), поэтому .obj лежит во вложенном каталоге,
+    # а не плоско. Инвариант тот же — ровно один .obj на группу.
+    derived = sorted(obj_dir.rglob("*.obj"))
     if len(derived) != 1:
         raise RuntimeError(
             f"{coff_target} must map to exactly one .obj "
             f"(dota_plugin single-source invariant), got {len(derived)}: "
-            f"{[p.name for p in derived]}"
+            f"{[str(p.relative_to(obj_dir)) for p in derived]}"
         )
     candidates.extend(derived)
     uniq: list[Path] = []

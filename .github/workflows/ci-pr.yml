@@ -212,7 +212,9 @@ jobs:
           # парсер падает как "no .obj outputs".
           # НЕ писать через Out-File: он переносит строки по ширине консоли
           # (~80) и ломает strict-парсер show-output; Set-Content не переносит.
-          $show = @(& $buck build -j 8 '//tests:test_omni_plugin_coff' '//plugins/...' --show-output)
+          # -j4 как в verify: -j8 на холодных параллельных линковках
+          # регулярно упирается в память раннера и роняет шаг.
+          $show = @(& $buck build -j 4 '//tests:test_omni_plugin_coff' '//plugins/...' --show-output)
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $show | Set-Content -Path "$env:RUNNER_TEMP\buck-show.txt" -Encoding utf8NoBOM
           if (-not $show -or $show.Count -eq 0) { Write-Error 'buck --show-output is empty: no build outputs captured'; exit 1 }

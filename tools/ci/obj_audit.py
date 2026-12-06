@@ -12,7 +12,8 @@ resolve_group_obj из verify_sdk_production.py 1:1 — тот же оракул
 запрещён: show-output НЕ отдаёт строк для `:name_obj`-алиасов
 (`:coff[objects]`) и filegroup поверх них, и чек молча занижал бы покрытие
 до нуля. Путь .obj выводится из sibling `:name_coff`-библиотеки (у неё
-default output есть всегда): `<target-dir>/__objects__/*.obj`.
+default output есть всегда): рекурсивно `<target-dir>/__objects__/**/*.obj`
+(prelude именует объекты по qualified short_path, плоско не лежит).
 Единственное разрешённое использование суффиксов — гейты single-source
 (ровно один .obj на группу) и пропуск агрегатов `all_plugins_*`.
 
