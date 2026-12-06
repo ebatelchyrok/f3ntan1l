@@ -1,0 +1,61 @@
+# SAM-66 grandfather allowlist: violations that predate the gates.
+# Format: GATE | path-substring | symbol-regex | reason
+# Empty path-substring = any file. A gate with no entry here must be clean.
+# Rule: entries are added only by review, with a dated reason and (for
+# policy tables) a migration note. New code must NOT extend this file.
+
+# G1a: stringly-typed domain lookups. All deprecated; removal is allowed,
+# re-adding (even deprecated) is not.
+G1a | sdk/include/dota/entities.hpp | ^(Special|GetSpecialValueFor|Item|GetItem|Ability|GetAbility|Buff|GetModifier|HasModifier)$ | deprecated string overloads, typed ID/template overloads are canonical (P4)
+G1a | sdk/include/sdk/traits.hpp | ^Special$ | legacy sdk:: layer, deprecated 2026-12-06 to match entities.hpp (P4)
+G1a | sdk/include/dota/core_objects.hpp | ^(WhoSelectedHero|IsHeroSelected)$ | lobby selection by engine name string; typed HeroId overload is an S2 follow-up (П22)
+
+# G2: boolean tails / long positional option lists (options = named structs).
+G2 | sdk/include/dota/query.hpp | ^(InRadiusInto|InRadiusStream|InRadius)$ | pinned radius-filter tail (omit_illusions/omit_dormant); new filters use UnitStream chains (П3)
+G2 | sdk/include/dota/context.hpp | ^DotaTime$ | pregame/negative clock flags, grandfathered (Д3 will subsume)
+G2 | sdk/include/dota/query.hpp | ^GetDOTATime$ | pregame/negative clock flags, grandfathered (Д3 will subsume)
+G2 | sdk/include/dota/entities.hpp | ^(GetHeroesInRadiusInto|GetHeroesInRadiusStream|GetHeroesInRadius|SubmitAbilityOrder|SubmitUnitOrder|CastNoTarget|CastPosition|CastTarget)$ | pinned cast/query tails; OrderBuilder/Submit is the struct path for new emits (П7-П10)
+G2 | sdk/include/dota/scene_gfx_gui.hpp | ^SetFogClip$ | render debug flags, not domain options
+G2 | sdk/include/dota/orders.hpp | ^SubmitGated$ | explicit gate values by design (dependency-free header); struct migration is an S2 follow-up (П9)
+G2 | sdk/include/dota/umbrella_parity.hpp | ^IssueTagged$ | L0 verb, dependency-free; core path is OrderBuilder/Submit (П10)
+G2 | sdk/include/dota/dx.hpp | ^TryWard$ | sentry/queue probe flags on the opt-in dx layer
+G2 | sdk/include/dota/reliability.hpp | ^RecordDecision$ | decision-trace writer (tag/actor/pos/channel/prio); host-owned sink (П31/Д4)
+
+# G3a: -1 sentinels. New fallible APIs return fn::Result/fn::Option.
+G3a | sdk/include/dota/core_objects.hpp | ^(GetNthPlayerIDOnTeam|WhoSelectedHero)$ | player-id lookup, -1 = absent (tests pin == -1); Option-returning overload is an S2 follow-up (П22)
+G3a | sdk/include/dota/dx.hpp | ^SecondsToRune$ | documented sentinel (<0 = unknown), opt-in dx sugar (П17)
+G3a | sdk/include/dota/entities.hpp | lambda:slot_of | local ranking key inside a lambda, not an API sentinel (П6)
+G3a | sdk/include/fn/hash.hpp | ^HexVal$ | char-class probe, -1 = not-a-digit; fallible path is HexDecode (0-on-error)
+G3a | sdk/include/fn/exec.hpp | ^ExecNowSec$ | documented sentinel in detail::, negative = clock unavailable (exotic-host fallback)
+
+# G3b: nullptr returns. Public fallible APIs return fn::Option.
+G3b | sdk/include/dota/entity_map.hpp | ^FindSlot$ | internal hash-map probe; public path returns size/bool
+G3b | sdk/include/dota/engine_io.hpp | ^CommandBase$ | low-level engine probe (CvarProbe); typed ConVar facade is the public path
+G3b | sdk/include/dota/orders.hpp | ^FindDescriptor$ | unknown-id table lookup, fail-closed; typed path via RequiredArgs/Submit (П9)
+G3b | sdk/include/dota/events.hpp | ^FindSlot$ | private slot probe; public path returns fn::Option (П18)
+G3b | sdk/include/dota/async.hpp | ^AllocCoroBytes$ | allocator fallback chain, nullptr = try next tier (no exceptions by contract)
+G3b | sdk/include/dota/phase.hpp | ^Alloc$ | quota-exhausted static-pool fallback; phase check survives either tier (SAM-60)
+
+# G10math: the one canonical mitigation site; copies are banned (П5/П24).
+G10math | sdk/include/dota/entities.hpp | PhysicalDamageMultiplier|MagicalDamageMultiplier | canonical armor/magic mitigation (detail::); any other 0.06 is a hand-rolled formula
+
+# G5: mutable static state (game-thread-owned singletons, owner model).
+G5 | sdk/include/dota/orders.hpp | ^s_seq$ | per-module order tag counter, game thread only (П9)
+G5 | sdk/include/dota/phase.hpp | ^s_phase_$ | PhaseBeacon game-thread beacon, strict Unknown (SAM-60)
+G5 | sdk/include/dota/phase.hpp | ^s$ | StaticGatePool quota-independent slots, atomic Guard (SAM-60)
+
+# G6case: handwritten switch tables over codegen IDs.
+G6case | sdk/include/dota/tactical_intelligence.hpp | ^ItemId:: | policy table over ItemId (threat taxonomy); migrate to GameIR data in SAM-62 follow-up (П6)
+
+# G8a: raw order-verb call sites. L0 is first-class but pinned: new files use
+# orders::Submit/SubmitGated (or the typed Cast*/MoveTo wrappers); a new raw
+# site needs a review entry here with its phase contract.
+G8a | sdk/include/dota/orders.hpp |  | core Submit path (TaggedOrderAbi transport)
+G8a | sdk/include/dota/entities.hpp |  | L0 direct path, documented in orders.hpp (SubmitAbilityOrder/Cast*)
+G8a | sdk/include/dota/core_entities.hpp |  | L0 direct path (SubmitOrder/Cast*)
+G8a | sdk/include/dota/world_objects.hpp |  | L0 direct path (PickUp/Warp/MoveTo)
+G8a | sdk/include/dota/player_economy.hpp |  | L0 direct path (Buyback/courier verbs)
+G8a | sdk/include/dota/umbrella_parity.hpp |  | L0 parity path (SubmitTagged/IssueTagged)
+G8a | sdk/include/dota/context.hpp |  | L0 direct path
+G8a | sdk/include/dota/phase.hpp |  | PhaseGate deferral redispatch (checked at dispatch)
+G8a | sdk/include/dota/detail/bridge_def.hpp |  | ABI table declaration, not a call site
