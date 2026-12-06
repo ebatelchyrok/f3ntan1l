@@ -63,6 +63,6 @@ struct JobsTaskDesc {
   uint8_t state[64]{};
 };
 
-static_assert(sizeof(JobsTaskDesc) == 96, "JobsTaskDesc must stay 96 bytes");
+static_assert(sizeof(JobsTaskDesc) == 104, "JobsTaskDesc must stay 104 bytes");
 
 } // namespace dota

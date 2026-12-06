@@ -2342,10 +2342,12 @@ public:
     if (next_scope_id_ == 0)
       next_scope_id_ = 1;
     const uint64_t id = next_scope_id_++;
-    JobScope scope{};
-    scope.id = id;
-    scope.owner_token = owner_token;
-    scopes_[id] = scope;
+    // JobScope некопируем (атомики): запись конструируется на месте.
+    JobScope &slot = scopes_[id];
+    slot.id = id;
+    slot.owner_token = owner_token;
+    slot.stop_requested.store(0, std::memory_order_relaxed);
+    slot.active.store(0, std::memory_order_relaxed);
     owner_scopes_[owner_token].push_back(id);
     return id;
   }
