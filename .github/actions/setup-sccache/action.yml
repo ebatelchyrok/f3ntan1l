@@ -50,5 +50,5 @@ runs:
         }
         $bindir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
         "SCCACHE_DIR=$env:RUNNER_TEMP\sccache" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-        sccache --version
+        & (Join-Path $bindir 'sccache.exe') --version
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
