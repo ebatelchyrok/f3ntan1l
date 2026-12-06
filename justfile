@@ -257,7 +257,7 @@ cue-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $tmp = Join-Path $env:TEMP 'cue-check'
     New-Item -ItemType Directory -Force $tmp | Out-Null
-    foreach ($e in @('canonicalSpecialKeys','canonicalItems','canonicalAbilities','canonicalAbilityClasses','canonicalHeroes','canonicalBuffs','specialKindTables','classTables','schemaTables','gameTables','unitTables','canonicalOrders','canonicalConvars','canonicalConCommands','routing','manifests')) {
+    foreach ($e in @('canonicalSpecialKeys','canonicalItems','canonicalAbilities','canonicalAbilityClasses','canonicalHeroes','canonicalBuffs','specialKindTables','classTables','schemaTables','gameTables','unitTables','canonicalOrders','canonicalConvars','canonicalConCommands','routing','manifests','gameIR')) {
         cue export ./tools/codegen-cue -e $e --out json -f -o (Join-Path $tmp ($e + '.json'))
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
@@ -289,7 +289,10 @@ codegen-rs-parity:
     Write-Host "ok parity byte-exact vs entity_scan_families.gen.hpp" -ForegroundColor Green
     exit 0
 
-# Full Rust codegen gate: cue-check + build + tests + parity.
+# Full Rust codegen gate, hermetic: cue-check + build + tests + parity +
+# no-handwritten. Без игровых файлов: special-kinds-check (живой VPK-oracle)
+# сюда НЕ входит — см. just codegen-rs-check-full для машин с игрой
+# (R1: hermetic-гейты нельзя было прогнать без FENTANYL_VPK_DIR).
 # just codegen-rs-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 codegen-rs-check:
@@ -302,11 +305,23 @@ codegen-rs-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just codegen-rs-parity
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    just special-kinds-check
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just gen-config-verify
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    Write-Host "ok codegen-rs-check (cue + build + tests + parity + gen-config + special-kinds)" -ForegroundColor Green
+    just no-handwritten-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host "ok codegen-rs-check (cue + build + tests + parity + gen-config + no-handwritten)" -ForegroundColor Green
+    exit 0
+
+# Full gate для машин с игрой: hermetic-цепочка + живой VPK-oracle.
+# just codegen-rs-check-full
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+codegen-rs-check-full:
+    $ErrorActionPreference = 'Stop'
+    just codegen-rs-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just special-kinds-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host "ok codegen-rs-check-full (codegen-rs-check + special-kinds)" -ForegroundColor Green
     exit 0
 
 # Script config: CUE manifest -> typed dota::script::config struct.
@@ -601,6 +616,9 @@ concommands-check:
 # oracle the gate FAILS loudly (a silent SKIP leaves parity unprotected).
 # The hermetic coverage for this family is `just codegen-rs-test` (kinds
 # golden unit tests incl. Percent) plus Suite 39 (P8 untagged-share).
+# NOTE (R1): после перестановки эвристики Percent над prev-таблицей рендер
+# меняет Float→Percent для корпуса *_percent — регенерируй заголовок с VPK
+# и коммить: --check покажет точный дифф.
 # just special-kinds-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 special-kinds-check:
@@ -631,7 +649,102 @@ special-kinds-check:
 # are frozen: their generator (tools/fenv-codegen) was removed, so no
 # committed-compare gate covers them until the emission moves to codegen-rs.
 # special_kinds.gen.hpp already moved (tools/codegen-rs --emit special-kinds):
-# just special-kinds-check covers it where the VPK oracle exists; hermetic
+# just special-kinds-check covers it where the VPK oracle exists (вне
+# hermetic-цепочки: см. just codegen-rs-check-full); hermetic
 # coverage is codegen-rs-test (kinds golden unit tests) plus Suite 39.
 # The Rust emitters stay available; per-gate live verification is suspended
 # (the Python oracles are gone with the Python layer).
+
+# Единый GameIR-слепок (SAM-62 §2.4): экспорт версионируемого IR-артефакта
+# из tools/codegen-cue/game_ir.cue. Hermetic: только CUE, без игровых файлов.
+# just gameir-export [out]
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+gameir-export out="gameir.json":
+    $ErrorActionPreference = 'Stop'
+    if (-not (Get-Command cue -ErrorAction SilentlyContinue)) { Write-Error "нет cue (go install cuelang.org/go/cmd/cue@latest)"; exit 1 }
+    cue export ./tools/codegen-cue -e gameIR --out json -f -o {{out}}
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host "ok gameIR exported to {{out}}" -ForegroundColor Green
+    exit 0
+
+# IR-diff для patch-check (SAM-62 §2.4): что изменилось между двумя
+# GameIR-слепками (старый/новый патч): добавленные (+) и удалённые (-)
+# ветви как плоские path=value строки. Hermetic: два JSON-файла, без игры.
+# Шаг патч-флоу: снять слепок до обновления игры, снять после, прогнать дифф —
+# вывод и есть список изменений SDK вместо ручного аудита.
+# just gameir-diff <old.json> <new.json>
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+gameir-diff old new:
+    $ErrorActionPreference = 'Stop'
+    foreach ($f in @('{{old}}', '{{new}}')) { if (-not (Test-Path $f)) { Write-Error "нет $f (сначала just gameir-export)"; exit 1 } }
+    function Flat($v, $p) {
+        if ($v -is [System.Collections.IDictionary]) {
+            foreach ($k in ($v.Keys | Sort-Object)) { Flat $v[$k] ($p + '/' + $k) }
+        } elseif (($v -is [System.Collections.IEnumerable]) -and -not ($v -is [string])) {
+            $i = 0
+            foreach ($e in $v) { Flat $e ($p + '/' + $i); $i++ }
+        } else {
+            "$p=$v"
+        }
+    }
+    $a = @(Flat (Get-Content '{{old}}' -Raw | ConvertFrom-Json -Depth 64) '' | Sort-Object)
+    $b = @(Flat (Get-Content '{{new}}' -Raw | ConvertFrom-Json -Depth 64) '' | Sort-Object)
+    $d = @(Compare-Object $a $b)
+    if ($d.Count -gt 0) {
+        $d | ForEach-Object { Write-Host ("{0} {1}" -f $_.SideIndicator, $_.InputObject) }
+        Write-Error 'gameir-diff FAIL: snapshots differ (<= только в старом, => только в новом)'
+        exit 1
+    }
+    Write-Host 'ok gameIR snapshots identical' -ForegroundColor Green
+    exit 0
+
+# No-handwritten-entities gate (SDK-DESIGN-RU §2.4): сгенерированные заголовки
+# несут маркер машинного вывода; вне generated/ запрещены строковые литералы,
+# совпадающие с составными IR-именами (абилити/спешлы/герои/предметы/баффы из
+# canonical*.cue), и ручные enum'ы, дублирующие IR-перечисления из
+# generated/domain_ids.gen.hpp. Hermetic: только закоммиченные файлы.
+# Однословные значения ("damage", "radius") не гейтятся: это обычные
+# английские слова, а не имена сущностей. Ручной enum: только объявления с
+# начала строки, имя enumerator'а длиной 10+, порог 5+ совпадений в одном
+# теле. Изолированные пересечения (RuneType/InventorySlot/UnitState дают
+# 0-1: Haste/Bounty/Shield/TeleportScroll/MagicImmune) гейт не триггерят,
+# а продублированный вручную enum состоит из десятков длинных записей.
+# just no-handwritten-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+no-handwritten-check:
+    $ErrorActionPreference = 'Stop'
+    # 1. Маркер: каждый .gen.hpp — машинный вывод.
+    $gen = @(Get-ChildItem 'sdk/include/dota/generated' -Filter '*.gen.hpp' -Recurse)
+    if ($gen.Count -eq 0) { Write-Error 'no-handwritten-check FAIL: no generated headers found'; exit 1 }
+    $unmarked = @($gen | Where-Object { -not (Select-String -Path $_.FullName -Pattern 'Auto-generated|Generated by|DO NOT EDIT' -Quiet) })
+    if ($unmarked.Count -gt 0) { Write-Error ('no-handwritten-check FAIL: generated headers without machine-output marker: ' + (($unmarked | ForEach-Object { $_.Name }) -join ', ')); exit 1 }
+    # 2. Составные IR-имена как строковые литералы вне generated/.
+    $cueFiles = @('tools/codegen-cue/canonical_special_keys.cue', 'tools/codegen-cue/canonical_abilities.cue', 'tools/codegen-cue/canonical_heroes.cue', 'tools/codegen-cue/canonical_items.cue', 'tools/codegen-cue/canonical_buffs.cue')
+    $names = @($cueFiles | Where-Object { Test-Path $_ } | ForEach-Object { Select-String -Path $_ -Pattern '(name|value): "([^"]+)"' -AllMatches } | ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[2].Value } | Where-Object { $_ -like '*_*' } | Sort-Object -Unique)
+    $sdkFiles = @(Get-ChildItem 'sdk/include/dota' -Filter '*.hpp' -Recurse | Where-Object { $_.FullName -notmatch '[\\/]generated[\\/]' })
+    $litHits = @()
+    foreach ($f in $sdkFiles) {
+        $lits = @{ }
+        foreach ($m in (Select-String -Path $f.FullName -Pattern '"([^"]+)"' -AllMatches)) {
+            foreach ($g in $m.Matches) { $lits[$g.Groups[1].Value] = $true }
+        }
+        foreach ($n in $names) {
+            if ($lits.ContainsKey($n)) { $litHits += @($f.Name + ': "' + $n + '"') }
+        }
+    }
+    if ($litHits.Count -gt 0) { Write-Error ('no-handwritten-check FAIL: IR names as string literals outside generated/: ' + (($litHits | Select-Object -First 10) -join '; ')); exit 1 }
+    # 3. Ручные enum'ы, дублирующие IR: длинный enumerator из domain_ids,
+    # порог 5+ в одном теле (изолированные пересечения каркаса дают 0-1).
+    $irEnums = @(Select-String -Path 'sdk/include/dota/generated/domain_ids.gen.hpp' -Pattern '^\s{4}(\w{10,})\s*=' | ForEach-Object { $_.Matches.Groups[1].Value } | Sort-Object -Unique)
+    $enumHits = @()
+    foreach ($f in $sdkFiles) {
+        $blocks = @([IO.File]::ReadAllText($f.FullName) | Select-String -Pattern '(?m)^\s*enum\s+class\s+\w+[^{]*\{([^}]*)\}' -AllMatches | ForEach-Object { $_.Matches })
+        foreach ($b in $blocks) {
+            $body = $b.Groups[1].Value
+            $count = @($irEnums | Where-Object { $body -match ('\b' + $_ + '\b') }).Count
+            if ($count -ge 5) { $enumHits += @($f.Name + ': ' + $count + ' IR enumerators') }
+        }
+    }
+    if ($enumHits.Count -gt 0) { Write-Error ('no-handwritten-check FAIL: hand-written enums duplicating IR: ' + (($enumHits | Select-Object -First 10) -join '; ')); exit 1 }
+    Write-Host ("ok no-handwritten: {0} generated headers marked, {1} IR names clean, {2} sdk headers enum-clean" -f $gen.Count, $names.Count, $sdkFiles.Count) -ForegroundColor Green
+    exit 0

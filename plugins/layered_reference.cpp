@@ -74,13 +74,25 @@ inline bool ReadyNukeInRange(Handle me, Handle enemy, float dist,
   return false;
 }
 
-// Direct order emission, no SDK tag/validation layer.
-// Upper layers (CAbility::CastTarget, Orders::Submit) pack these same bytes.
+// Direct order emission, no SDK tag/validation layer: raw counter, local tag
+// mix, raw verb. Upper layers (CAbility::CastTarget, Orders::Submit) pack
+// these same bytes; this path must not call orders:: helpers, so the layer
+// boundary holds by construction, not by comment. The mix mirrors
+// orders::TagHash for module 0 (same FNV spread, same dedup-window merge
+// behavior on collision); only the sequence source is local.
+inline uint32_t NextLowLevelSeq() noexcept {
+  static uint32_t s_seq = 0;
+  return ++s_seq;
+}
+
 inline void EmitTagged(Enum::UnitOrder kind, Handle me, Handle target,
                        Handle ability, Vec3 pos) {
   if (!detail::g_Api || !detail::g_Api->Orders_SubmitTagged)
     return;
-  const orders::OrderTag tag = orders::NextTag();
+  const uint32_t seq = NextLowLevelSeq();
+  uint32_t h = 2166136261u;
+  h ^= seq;
+  h *= 16777619u;
   TaggedOrderAbi req{};
   req.order.order = static_cast<OrderType>(kind);
   req.order.issuer = me;
@@ -88,7 +100,7 @@ inline void EmitTagged(Enum::UnitOrder kind, Handle me, Handle target,
   req.order.target_pos = pos;
   req.order.ability = ability;
   req.order.is_from_script = true;
-  req.tag_hash = orders::TagHash(tag);
+  req.tag_hash = h != 0u ? h : 1u;
   req.ttl_ms = detail::kDefaultOrderTtlMs;
   detail::g_Api->Orders_SubmitTagged(req);
 }

@@ -1,6 +1,7 @@
 #include <dota/coff_caps.hpp>
 #include <dota/dota.hpp>
 #include <dota/generated/game_event_fire.gen.hpp>
+#include <dota/net_messages.hpp>
 
 #include <Windows.h>
 #include <array>
@@ -10597,6 +10598,266 @@ bool RunSuite39() {
   return true;
 }
 
+// ==================== SUITE 40: SAM-62 verb coverage ====================
+// Every new SAM-62 public method maps to L0 verbs and has a MockWorld test
+// (SDK-DESIGN-RU §2.4 verb-coverage gate): Orders::Submit/SubmitWithTag/
+// ReviewOrder/ResolveStage, netmsg MoveOrder/CastTargetOrder/GcMessage::Send
+// (ToAbi + Send) and events::ListenAs.
+bool RunSuite40(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 40] SAM-62 verb coverage (orders/netmsg/events)...\n");
+  host.MockReset();
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+  (void)PopAllOrders(host);
+
+  CHero me(Handle{s.hero});
+  CHECK(static_cast<bool>(me));
+  CEntity foe{Handle{s.enemy_hero}};
+  CHECK(foe.IsValid());
+  CAbility laguna{Handle{s.laguna}};
+  CHECK(laguna.IsValid());
+
+  // 1. Orders::Submit: MoveToPosition to a nonzero pos, then to map center.
+  {
+    orders::OrderBuilder b{};
+    b.order = Enum::UnitOrder::MoveToPosition;
+    b.issuer = me;
+    b.pos = WorldPos{500.0f, -200.0f, 128.0f};
+    auto rc = orders::Submit(b);
+    CHECK(rc.IsOk());
+    CHECK(rc.Value().tag.IsValid());
+    CHECK(rc.Value().order == Enum::UnitOrder::MoveToPosition);
+    auto got = PopAllOrders(host);
+    CHECK(got.size() == 1);
+    CHECK(got[0].order == Enum::UnitOrder::MoveToPosition);
+    CHECK(got[0].issuer == me.Id());
+    CHECK(got[0].target_pos.x == 500.0f);
+    CHECK(got[0].target_pos.y == -200.0f);
+
+    // WorldPos{0,0,0} is a reachable map point (mid-river), not a missing
+    // position: it must submit, never BadPosition.
+    orders::OrderBuilder mid{};
+    mid.order = Enum::UnitOrder::MoveToPosition;
+    mid.issuer = me;
+    mid.pos = WorldPos{0.0f, 0.0f, 0.0f};
+    auto mid_rc = orders::Submit(mid);
+    CHECK(mid_rc.IsOk());
+    auto mid_got = PopAllOrders(host);
+    CHECK(mid_got.size() == 1);
+    CHECK(mid_got[0].target_pos.x == 0.0f);
+    CHECK(mid_got[0].target_pos.y == 0.0f);
+  }
+
+  // 2. Orders::SubmitWithTag: fail-closed validation + custom ttl + tag echo.
+  {
+    // Missing pos for a kOrderArgPos verb, missing direction for kOrderArgDir.
+    orders::OrderBuilder no_pos{};
+    no_pos.order = Enum::UnitOrder::MoveToPosition;
+    no_pos.issuer = me;
+    CHECK(orders::SubmitWithTag(no_pos, orders::NextTag()).Error() ==
+          orders::OrderError::BadPosition);
+    CHECK(PopAllOrders(host).empty());
+
+    orders::OrderBuilder no_dir{};
+    no_dir.order = Enum::UnitOrder::MoveToDirection;
+    no_dir.issuer = me;
+    no_dir.pos = WorldPos{100.0f, 100.0f, 128.0f};
+    CHECK(orders::SubmitWithTag(no_dir, orders::NextTag()).Error() ==
+          orders::OrderError::BadDirection);
+    CHECK(PopAllOrders(host).empty());
+
+    // VectorTargetPosition with both fields submits.
+    orders::OrderBuilder vec{};
+    vec.order = Enum::UnitOrder::VectorTargetPosition;
+    vec.issuer = me;
+    vec.pos = WorldPos{100.0f, 100.0f, 128.0f};
+    vec.direction = WorldPos{1.0f, 0.0f, 0.0f};
+    CHECK(orders::Submit(vec).IsOk());
+    CHECK(PopAllOrders(host).size() == 1);
+
+    // Missing target/ability for CastTarget; None/unknown order; bad issuer.
+    orders::OrderBuilder no_target{};
+    no_target.order = Enum::UnitOrder::CastTarget;
+    no_target.issuer = me;
+    no_target.ability = laguna;
+    CHECK(orders::SubmitWithTag(no_target, orders::NextTag()).Error() ==
+          orders::OrderError::BadTarget);
+
+    orders::OrderBuilder no_ability{};
+    no_ability.order = Enum::UnitOrder::CastTarget;
+    no_ability.issuer = me;
+    no_ability.target = foe;
+    CHECK(orders::SubmitWithTag(no_ability, orders::NextTag()).Error() ==
+          orders::OrderError::BadAbility);
+
+    orders::OrderBuilder none{};
+    none.order = Enum::UnitOrder::None;
+    none.issuer = me;
+    CHECK(orders::SubmitWithTag(none, orders::NextTag()).Error() ==
+          orders::OrderError::BadOrder);
+
+    orders::OrderBuilder unknown{};
+    unknown.order = static_cast<Enum::UnitOrder>(0xDEAD);
+    unknown.issuer = me;
+    CHECK(orders::SubmitWithTag(unknown, orders::NextTag()).Error() ==
+          orders::OrderError::BadOrder);
+
+    orders::OrderBuilder no_issuer{};
+    no_issuer.order = Enum::UnitOrder::HoldPosition;
+    CHECK(orders::SubmitWithTag(no_issuer, orders::NextTag()).Error() ==
+          orders::OrderError::BadIssuer);
+    CHECK(PopAllOrders(host).empty());
+
+    // HoldPosition takes no args: submits with no pos set.
+    orders::OrderBuilder hold{};
+    hold.order = Enum::UnitOrder::HoldPosition;
+    hold.issuer = me;
+    auto hold_rc = orders::Submit(hold);
+    CHECK(hold_rc.IsOk());
+    auto hold_got = PopAllOrders(host);
+    CHECK(hold_got.size() == 1);
+    CHECK(hold_got[0].order == Enum::UnitOrder::HoldPosition);
+
+    // Custom ttl + explicit tag: receipt echoes the tag, ToAbi packs it.
+    orders::OrderBuilder ttl{};
+    ttl.order = Enum::UnitOrder::MoveToPosition;
+    ttl.issuer = me;
+    ttl.pos = WorldPos{10.0f, 20.0f, 128.0f};
+    const orders::OrderTag tag = orders::NextTag(7);
+    auto ttl_rc = orders::SubmitWithTag(ttl, tag, 4242);
+    CHECK(ttl_rc.IsOk());
+    CHECK(ttl_rc.Value().tag == tag);
+    const TaggedOrderAbi raw = ttl.ToAbi(tag, 4242);
+    CHECK(raw.ttl_ms == 4242);
+    CHECK(raw.tag_hash == orders::TagHash(tag));
+    CHECK(raw.order.target_pos.x == 10.0f);
+    CHECK(ttl.ToAbi(tag).ttl_ms == dota::detail::kDefaultOrderTtlMs);
+    CHECK(PopAllOrders(host).size() == 1);
+  }
+
+  // 3. ReviewOrder/ResolveStage: Allow submits, Veto drops, Rewrite mutates.
+  {
+    orders::OrderBuilder b{};
+    b.order = Enum::UnitOrder::MoveToPosition;
+    b.issuer = me;
+    b.pos = WorldPos{300.0f, 0.0f, 128.0f};
+
+    auto allow = orders::ReviewOrder(b, false, false);
+    CHECK(allow.stage == orders::OrderStage::Allow);
+    CHECK(allow.tag.IsValid());
+    auto allow_rc = orders::ResolveStage(allow);
+    CHECK(allow_rc.IsOk());
+    CHECK(allow_rc.Value().tag == allow.tag);
+    auto allow_got = PopAllOrders(host);
+    CHECK(allow_got.size() == 1);
+    CHECK(allow_got[0].target_pos.x == 300.0f);
+
+    auto veto_manual = orders::ReviewOrder(b, true, false);
+    CHECK(veto_manual.stage == orders::OrderStage::Veto);
+    CHECK(orders::ResolveStage(veto_manual).Error() ==
+          orders::OrderError::Vetoed);
+
+    auto veto_claim = orders::ReviewOrder(b, false, true);
+    CHECK(veto_claim.stage == orders::OrderStage::Veto);
+    CHECK(orders::ResolveStage(veto_claim).Error() ==
+          orders::OrderError::Vetoed);
+    CHECK(PopAllOrders(host).empty());
+
+    auto rewrite = orders::ReviewOrder(b, false, false);
+    rewrite.stage = orders::OrderStage::Rewrite;
+    rewrite.proposal.pos = WorldPos{600.0f, 0.0f, 128.0f};
+    CHECK(orders::ResolveStage(rewrite).IsOk());
+    auto rewrite_got = PopAllOrders(host);
+    CHECK(rewrite_got.size() == 1);
+    CHECK(rewrite_got[0].target_pos.x == 600.0f);
+  }
+
+  // 4. netmsg: MoveOrder/CastTargetOrder ToAbi + Send, GcMessage fail-closed.
+  {
+    netmsg::MoveOrder mv{};
+    mv.issuer = me.Id();
+    mv.pos = WorldPos{10.0f, 20.0f, 128.0f};
+    const StructuredOrderAbi mv_abi = mv.ToAbi();
+    CHECK(mv_abi.order == Enum::UnitOrder::MoveToPosition);
+    CHECK(mv_abi.issuer_count == 1);
+    CHECK(mv_abi.issuers[0] == me.Id());
+    CHECK(mv_abi.position.x == 10.0f);
+    CHECK(mv_abi.position.y == 20.0f);
+    mv.Send();
+    auto mv_got = PopAllOrders(host);
+    CHECK(mv_got.size() == 1);
+    CHECK(mv_got[0].order == Enum::UnitOrder::MoveToPosition);
+    CHECK(mv_got[0].issuer == me.Id());
+    CHECK(mv_got[0].target_pos.x == 10.0f);
+
+    netmsg::CastTargetOrder ct{};
+    ct.issuer = me.Id();
+    ct.target = foe.Id();
+    ct.ability = laguna.Id();
+    const StructuredOrderAbi ct_abi = ct.ToAbi();
+    CHECK(ct_abi.order == Enum::UnitOrder::CastTarget);
+    CHECK(ct_abi.target == foe.Id());
+    CHECK(ct_abi.ability == laguna.Id());
+    ct.Send();
+    auto ct_got = PopAllOrders(host);
+    CHECK(ct_got.size() == 1);
+    CHECK(ct_got[0].order == Enum::UnitOrder::CastTarget);
+    CHECK(ct_got[0].target_unit == foe.Id());
+    CHECK(ct_got[0].ability == laguna.Id());
+
+    // MockWorld has no GC corpus: Send reports failure without side effects.
+    netmsg::GcMessage<0xABCDEF01u, 8, 64> gc{};
+    gc.request[0] = 0x42;
+    CHECK(!gc.Send());
+    CHECK(gc.response_size == 0);
+  }
+
+  // 5. events::ListenAs: filtered by payload View, cursor advances past all.
+  {
+    GameEventExAbi kill{};
+    kill.name = static_cast<Hash32>(events::GameEventId::DotaPlayerKill);
+    kill.entity = me.Id();
+    kill.value_count = 1;
+    kill.values[0].key_hash =
+        static_cast<uint32_t>(events::GameEventKey::Bounty);
+    kill.values[0].type =
+        static_cast<uint8_t>(events::GameEventKeyType::Short);
+    kill.values[0].i = 300;
+    api->Events_PostGameEx(&kill);
+
+    GameEventExAbi decoy{};
+    decoy.name = static_cast<Hash32>(events::GameEventId::PlayerConnect);
+    decoy.entity = me.Id();
+    decoy.value_count = 0;
+    api->Events_PostGameEx(&decoy);
+
+    uint64_t cursor = 0;
+    int visits = 0;
+    int64_t bounty_seen = -1;
+    events::ListenAs<events::payload::DotaPlayerKill::View>(
+        cursor, [&](events::payload::DotaPlayerKill::View v) {
+          ++visits;
+          auto bounty = v.Bounty();
+          if (bounty.HasValue())
+            bounty_seen = bounty.Value();
+        });
+    CHECK(visits == 1);
+    CHECK(bounty_seen == 300);
+
+    int revisits = 0;
+    events::ListenAs<events::payload::DotaPlayerKill::View>(
+        cursor, [&](events::payload::DotaPlayerKill::View v) {
+          (void)v;
+          ++revisits;
+        });
+    CHECK(revisits == 0);
+  }
+
+  host.MockReset();
+  std::printf("[Suite 40] PASSED\n");
+  return true;
+}
+
 } // namespace
 } // namespace
 
@@ -10672,6 +10933,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite37(host, api);
   ok = ok && RunSuite38(host, api);
   ok = ok && RunSuite39();
+  ok = ok && RunSuite40(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);
