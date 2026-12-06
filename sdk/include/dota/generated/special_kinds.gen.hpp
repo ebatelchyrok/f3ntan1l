@@ -21,8 +21,8 @@ enum class SpecialValueKind : uint8_t {
     Mana,
     Health,
     // SAM-62 P8: `*_percent` / `*Pct` KV specials. Appended last so existing
-    // enumerator values are stable; emitted by hand until the table moves to
-    // codegen-rs (frozen-generator note at the file head applies).
+    // enumerator values are stable; emitted by this generator (Percent pins
+    // in specialKindTables win, then the `*_percent` / `*Pct` heuristic).
     Percent,
 };
 
@@ -1016,7 +1016,7 @@ inline constexpr SpecialKindEntry kSpecialKinds[] = {
     {0x36C4A727u, SpecialValueKind::Float},
     {0x36CF2BAAu, SpecialValueKind::Float},
     {0x36EAE728u, SpecialValueKind::Float},
-    {0x36FF0C90u, SpecialValueKind::Float},
+    {0x36FF0C90u, SpecialValueKind::Percent},
     {0x37027941u, SpecialValueKind::Distance},
     {0x3706B738u, SpecialValueKind::Float},
     {0x370E2EEAu, SpecialValueKind::Float},
@@ -3173,7 +3173,7 @@ inline constexpr SpecialKindEntry kSpecialKinds[] = {
     {0xB3A9C65Fu, SpecialValueKind::Float},
     {0xB3E338ACu, SpecialValueKind::Float},
     {0xB3F2296Fu, SpecialValueKind::Duration},
-    {0xB4086E48u, SpecialValueKind::Float},
+    {0xB4086E48u, SpecialValueKind::Percent},
     {0xB40B2EC0u, SpecialValueKind::Duration},
     {0xB42D0209u, SpecialValueKind::Duration},
     {0xB436079Eu, SpecialValueKind::Float},

@@ -597,8 +597,8 @@ concommands-check:
     exit 0
 
 # SpecialKey kind table gate: Rust render must match the committed header.
-# Full discovery needs the game VPK dir (FENTANYL_VPK_DIR); without it the
-# gate reports SKIP (live oracle suspended, same as other VPK-backed gates).
+# Full discovery needs the game VPK dir (FENTANYL_VPK_DIR); without the
+# oracle the gate FAILS loudly (a silent SKIP leaves parity unprotected).
 # The hermetic coverage for this family is `just codegen-rs-test` (kinds
 # golden unit tests incl. Percent) plus Suite 39 (P8 untagged-share).
 # just special-kinds-check
@@ -607,7 +607,7 @@ special-kinds-check:
     $ErrorActionPreference = 'Stop'
     if (-not (Get-Command cue -ErrorAction SilentlyContinue)) { Write-Error "нет cue (go install cuelang.org/go/cmd/cue@latest)"; exit 1 }
     $vpk = $env:FENTANYL_VPK_DIR
-    if (-not $vpk -or -not (Test-Path $vpk)) { Write-Host 'skip special-kinds-check (no FENTANYL_VPK_DIR)'; exit 0 }
+    if (-not $vpk -or -not (Test-Path $vpk)) { Write-Error 'special-kinds-check FAIL: no FENTANYL_VPK_DIR oracle, parity cannot be verified'; exit 1 }
     just codegen-rs-build
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $tmp = Join-Path $env:TEMP 'special-kinds-check'

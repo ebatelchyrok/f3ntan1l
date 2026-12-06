@@ -10579,15 +10579,20 @@ bool RunSuite39() {
   const size_t total = sizeof(kSpecialKinds) / sizeof(kSpecialKinds[0]);
   CHECK(total > 0);
   size_t untagged = 0;
+  size_t percent = 0;
   for (const auto &e : kSpecialKinds) {
     if (e.kind == SpecialValueKind::Float)
       ++untagged;
+    else if (e.kind == SpecialValueKind::Percent)
+      ++percent;
   }
+  // SAM-62 P8 gate: Percent must be live (pinned `*_pct` keys), not dead.
+  CHECK(percent > 0);
   const double pct =
       static_cast<double>(untagged) * 100.0 / static_cast<double>(total);
   std::printf("[Suite 39] kSpecialKinds rows=%zu untagged(Float)=%zu (%.1f%%); "
-              "Percent rows read as dota::Percent\n",
-              total, untagged, pct);
+              "Percent rows=%zu read as dota::Percent\n",
+              total, untagged, pct, percent);
   std::printf("[Suite 39] PASSED\n");
   return true;
 }

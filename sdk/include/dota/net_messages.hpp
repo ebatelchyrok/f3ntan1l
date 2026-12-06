@@ -87,7 +87,10 @@ struct GcMessage {
   bool Send() noexcept {
     if (!detail::g_Api || !detail::g_Api->Net_RequestGC)
       return false;
-    size_t out_size = 0;
+    // In/out capacity contract (same as net::RequestGC): the host reads the
+    // initial value as the response buffer capacity, so seed it. The
+    // post-call check below is only a backstop, it cannot prevent overflow.
+    size_t out_size = kRespSize;
     const bool ok = detail::g_Api->Net_RequestGC(
         kMessageId, request, kReqSize, response, &out_size);
     response_size = ok ? out_size : 0;
