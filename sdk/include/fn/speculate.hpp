@@ -11,7 +11,6 @@
 //   float score[N]; fn::par::ForIndex(N, 1, [&](size_t i){ score[i] = f[i](cancel[i].token()); });
 //   // детерминированный выбор первого подходящего в индексном порядке.
 
-#include "dota/snapshot.hpp"
 #include "fn/exec.hpp"
 #include "fn/parallel.hpp"
 #include "fn/stop_token.hpp"
@@ -22,6 +21,13 @@
 #include <tuple>
 #include <type_traits>
 #include <utility>
+
+// Forward-only: snapshot-перегрузки ниже принимают SnapshotView только по
+// ссылке (вариант читает вид, verb'ов нет). Полная dota/snapshot.hpp здесь
+// запрещена: она тянет fn/core_stl.hpp (зонтик) и ломает тировое замыкание
+// T2 (см. just fn-budget-check). Вызывающий snapshot-формы уже имеет полный
+// тип (вид получают через World::Snapshot()).
+namespace dota { struct SnapshotView; }
 
 namespace fn::exec {
 

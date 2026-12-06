@@ -486,6 +486,10 @@ vscript-coverage-check:
 # §2) covers the T0/T1 sums and the tier rule, which stay tiered-only.
 # The grandfathered core_stl.hpp itself is pinned to T0+T1+variant, and
 # dota/omni.hpp must use granular fn/ headers (no umbrella edge).
+# Direct <cmath>/<cstdio>/<algorithm>/<random>/<iostream> in fn/ headers is
+# banned (round 2): scalar math via fn/math.hpp, strings via fn/strbuf.hpp,
+# algorithms via fn/algo.hpp; the fn T2 dota/ edge stays abi_autogen.hpp
+# (Jobs ABI) + units.hpp (Duration timeouts).
 # Pins: T0 92112 + time.hpp (1818B measured) + churn slack = 96256;
 # T1 unchanged (no T1 additions); all 296022 + time.hpp + math.hpp (1056B
 # measured) + churn slack = 300118. Design end-state targets are T0 <= 25KB,
@@ -519,6 +523,8 @@ fn-budget-check:
         if ($tier[$h] -le 0) { $s0 += $s } elseif ($tier[$h] -eq 1) { $s1 += $s }
         $umbrella = Select-String -Path $f -Pattern '#include "fn/(core_stl|ext)\.hpp"' | Select-Object -First 1
         if ($umbrella) { Write-Error "fn-budget-check FAIL: tiered $h.hpp must not include an umbrella ($($umbrella.Line.Trim()))"; exit 1 }
+        $sysBad = Select-String -Path $f -Pattern '#include <(cmath|cstdio|algorithm|random|iostream)>' | Select-Object -First 1
+        if ($sysBad) { Write-Error "fn-budget-check FAIL: tiered $h.hpp must not include <$($sysBad.Matches.Groups[1].Value)> directly (use fn/math.hpp, fn/strbuf.hpp, fn/algo.hpp)"; exit 1 }
         $seen = @{}
         $queue = [System.Collections.Generic.List[string]]::new()
         $queue.Add($h)

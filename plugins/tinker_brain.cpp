@@ -1,10 +1,11 @@
 #include <dota/omni.hpp>
 #include <sdk/tinker_services.hpp>
 
-#include <algorithm>
+#include <fn/algo.hpp>
+#include <fn/math.hpp>
+#include <fn/strbuf.hpp>
+
 #include <array>
-#include <cmath>
-#include <cstdio>
 
 using namespace dota;
 using namespace dota::literals;
@@ -219,7 +220,7 @@ private:
             m += (gain > 0.0f) ? gain : TinkerBrainPolicy::kArcaneManaFallback.value;
         }
         if (auto sr = me.Item<items::SoulRing>(); sr && CanUseItem(me, *sr)) {
-            int32_t max_hp = (std::max)(1, me.MaxHealth());
+            int32_t max_hp = (fn::Max)(1, me.MaxHealth());
             if (static_cast<float>(me.Health()) >= static_cast<float>(max_hp) * TinkerBrainPolicy::kSoulRingMinHpFrac) {
                 m += TinkerBrainPolicy::kSoulRingMana.value;
             }
@@ -232,13 +233,13 @@ private:
         if (lvl < 1) return 0.0f;
         float per_robot = march_.DamagePerRobot();
         if (per_robot <= 0.0f) {
-            per_robot = TinkerBrainPolicy::kMarchTableDmg[std::clamp(lvl - 1, 0, 3)];
+            per_robot = TinkerBrainPolicy::kMarchTableDmg[fn::Clamp(lvl - 1, 0, 3)];
         }
         return per_robot * TinkerBrainPolicy::kMarchRobotsPerCast * (1.0f + me.SpellAmplification());
     }
 
     float RearmChannelTime() const noexcept {
-        int32_t lvl = std::clamp(rearm_.Level(), 1, 3);
+        int32_t lvl = fn::Clamp(rearm_.Level(), 1, 3);
         return kRearmChannel[lvl - 1];
     }
 
@@ -359,7 +360,7 @@ private:
         float kc = keen_.ManaCost()  > 0.0f ? keen_.ManaCost().value  : TinkerBrainPolicy::kKeenCostFallback.value;
         float mc = march_.ManaCost() > 0.0f ? march_.ManaCost().value : TinkerBrainPolicy::kMarchCostFallback.value;
         float rc = rearm_.ManaCost() > 0.0f ? rearm_.ManaCost().value : TinkerBrainPolicy::kRearmCostFallback.value;
-        float chain = CanCastSpell(me, march_) ? mc : (std::max)(ui_escape_mana_.Get() + rc, rc + mc);
+        float chain = CanCastSpell(me, march_) ? mc : (fn::Max)(ui_escape_mana_.Get() + rc, rc + mc);
         float short_mana = chain - (me.Mana() - kc);
 
         if (short_mana > 0.0f) {
@@ -409,13 +410,13 @@ private:
         float maxr = kMarchCastRange - TinkerBrainPolicy::kMarchRangeBuffer.units;
         AngleDeg theta{(w_arm_ == 2) ? kWXArmB : kWXArmA};
         float dx = aim.x - me_pos.x, dy = aim.y - me_pos.y;
-        float dl = std::hypot(dx, dy);
+        float dl = fn::Sqrt(dx * dx + dy * dy);
         if (dl <= 1.0f) return aim;
 
         float rad = theta.ToRadians();
-        float ct = std::cos(rad), st = std::sin(rad);
+        float ct = fn::Cos(rad), st = fn::Sin(rad);
         float ux = dx / dl, uy = dy / dl;
-        float d  = (std::min)(maxr, dl);
+        float d  = (fn::Min)(maxr, dl);
         return {me_pos.x + (ux * ct - uy * st) * d, me_pos.y + (ux * st + uy * ct) * d, aim.z};
     }
 
@@ -424,13 +425,13 @@ private:
         Vec3 aim = ss.aim;
         float ux = ss.paired ? (ss.partner_center.x - aim.x) : (aim.x - me_pos.x);
         float uy = ss.paired ? (ss.partner_center.y - aim.y) : (aim.y - me_pos.y);
-        float ul = std::hypot(ux, uy);
+        float ul = fn::Sqrt(ux * ux + uy * uy);
         if (ul < 1.0f) { ux = 1.0f; uy = 0.0f; } else { ux /= ul; uy /= ul; }
 
         AngleDeg spin{90.0f * static_cast<float>(cast_idx)};
         float rad = spin.ToRadians();
-        float rx = ux * std::cos(rad) - uy * std::sin(rad);
-        float ry = ux * std::sin(rad) + uy * std::cos(rad);
+        float rx = ux * fn::Cos(rad) - uy * fn::Sin(rad);
+        float ry = ux * fn::Sin(rad) + uy * fn::Cos(rad);
         return {me_pos.x + rx * kMultiWOffset, me_pos.y + ry * kMultiWOffset, aim.z};
     }
 
@@ -439,8 +440,8 @@ private:
         if (!bottle || !CanUseItem(me, *bottle) || bottle->Charges() <= 0) return;
 
         bool at_fountain = me.Pos().Dist2D(srv_->FriendlyFountainPos()) < TinkerBrainPolicy::kFountainOuterRadius.units;
-        float max_hp     = static_cast<float>((std::max)(1, me.MaxHealth()));
-        float max_mana   = (std::max)(1.0f, me.MaxMana());
+        float max_hp     = static_cast<float>((fn::Max)(1, me.MaxHealth()));
+        float max_mana   = (fn::Max)(1.0f, me.MaxMana());
 
         if (at_fountain) {
             if (me.Mana() < max_mana - TinkerBrainPolicy::kFountainRefillEps ||
@@ -474,7 +475,7 @@ private:
                 return;
             }
         }
-        float max_hp = static_cast<float>((std::max)(1, me.MaxHealth()));
+        float max_hp = static_cast<float>((fn::Max)(1, me.MaxHealth()));
         if (fsm_ == FSMState::Engage &&
             deficit >= TinkerBrainPolicy::kSoulRingMana.value &&
             static_cast<float>(me.Health()) >= max_hp * TinkerBrainPolicy::kSoulRingMinHpFrac) {
@@ -485,7 +486,7 @@ private:
     }
 
     bool HandlePanic(heroes::Tinker me, float now_t) {
-        float max_hp = static_cast<float>((std::max)(1, me.MaxHealth()));
+        float max_hp = static_cast<float>((fn::Max)(1, me.MaxHealth()));
         float frac = static_cast<float>(me.Health()) / max_hp;
 
         if (frac < kPanicHp) {
@@ -571,11 +572,11 @@ private:
         if (spot_.stand_spot.paired) {
             float ux = spot_.stand_spot.partner_center.x - spot_.center.x;
             float uy = spot_.stand_spot.partner_center.y - spot_.center.y;
-            float ul = (std::max)(1.0f, std::hypot(ux, uy));
+            float ul = (fn::Max)(1.0f, fn::Sqrt(ux * ux + uy * uy));
             ux /= ul; uy /= ul;
             float ox = me.Pos().x - aim.x, oy = me.Pos().y - aim.y;
-            float along = std::abs(ox * ux + oy * uy);
-            float perp  = std::abs(-ox * uy + oy * ux);
+            float along = fn::Abs(ox * ux + oy * uy);
+            float perp  = fn::Abs(-ox * uy + oy * ux);
             engage_ok = (d <= kArriveDist) || (along <= kBoxAlong && perp <= kBoxPerp);
         } else {
             engage_ok = (d <= kArriveDist) || (me.Pos().Dist2D(aim) <= kEngageCoverDist);
@@ -631,12 +632,12 @@ private:
 
         float dref = me.Pos().Dist2D(spot_.stand_spot.aim);
 
-        if (std::abs(me.Pos().x - wg_prev_hero_.x) + std::abs(me.Pos().y - wg_prev_hero_.y) > TinkerBrainPolicy::kWaveJitterEps.units) {
+        if (fn::Abs(me.Pos().x - wg_prev_hero_.x) + fn::Abs(me.Pos().y - wg_prev_hero_.y) > TinkerBrainPolicy::kWaveJitterEps.units) {
             wg_samples_ = 0;
             wg_close_ema_ = 0.0f;
         } else if (now_t > wg_prev_t_ && wg_prev_t_ > 0.0f) {
             float rate = (wg_prev_dref_ - dref) / (now_t - wg_prev_t_);
-            if (std::abs(rate) <= TinkerBrainPolicy::kSpeedClamp) {
+            if (fn::Abs(rate) <= TinkerBrainPolicy::kSpeedClamp) {
                 wg_close_ema_ = (wg_samples_ > 0)
                     ? (wg_close_ema_ * TinkerBrainPolicy::kEmaKeep + rate * TinkerBrainPolicy::kEmaNew)
                     : rate;
@@ -679,7 +680,7 @@ private:
             Vec3 threat_pos{};
             if (srv_->ChannelThreatNear(me.Pos(), &threat_pos)) {
                 float dx = me.Pos().x - threat_pos.x, dy = me.Pos().y - threat_pos.y;
-                float dl = (std::max)(1.0f, std::hypot(dx, dy));
+                float dl = (fn::Max)(1.0f, fn::Sqrt(dx * dx + dy * dy));
                 float step = TinkerBrainPolicy::kThreatRetreatDist.units;
                 orders_->SubmitMoveTo(me, {me.Pos().x + dx / dl * step, me.Pos().y + dy / dl * step, me.Pos().z}, Enum::OrderPriority::StandardCast);
                 return;
@@ -745,7 +746,7 @@ private:
 
         uint8_t budget = MarchesForTier(spot_.Tier());
         if (spot_.stand_spot.paired) {
-            budget = (std::max)(budget, MarchesForTier(spot_.PartnerTier()));
+            budget = (fn::Max)(budget, MarchesForTier(spot_.PartnerTier()));
             if (spot_.stand_spot.is_clip_pair) budget += TinkerBrainPolicy::kClipPairBonusCasts;
         }
         if (march_casts_ >= budget) {
@@ -800,7 +801,7 @@ private:
             }
         }
 
-        uint8_t wbudget = (std::min)({spot_.shove_casts, static_cast<uint8_t>(ui_wave_max_w_.Get()), uint8_t{2}});
+        uint8_t wbudget = (fn::Min)((fn::Min)(spot_.shove_casts, static_cast<uint8_t>(ui_wave_max_w_.Get())), uint8_t{2});
         if (march_casts_ >= wbudget) {
             EngageReplan();
             return;
@@ -850,7 +851,7 @@ private:
 
         Vec3 fpos = srv_->FriendlyFountainPos();
         float dx = fpos.x - spot_.center.x, dy = fpos.y - spot_.center.y;
-        float dl = (std::max)(1.0f, std::hypot(dx, dy));
+        float dl = (fn::Max)(1.0f, fn::Sqrt(dx * dx + dy * dy));
         float flee = TinkerBrainPolicy::kStackFleeDist.units;
         orders_->SubmitMoveTo(me, {spot_.center.x + dx / dl * flee, spot_.center.y + dy / dl * flee, me.Pos().z}, Enum::OrderPriority::Refill);
     }
@@ -860,8 +861,8 @@ private:
         float dist_fountain = me.Pos().Dist2D(fpos);
         bool in_fountain = dist_fountain < TinkerBrainPolicy::kFountainInnerRadius.units;
 
-        float max_hp   = static_cast<float>((std::max)(1, me.MaxHealth()));
-        float max_mana = (std::max)(1.0f, me.MaxMana());
+        float max_hp   = static_cast<float>((fn::Max)(1, me.MaxHealth()));
+        float max_mana = (fn::Max)(1.0f, me.MaxMana());
 
         if (in_fountain) {
             if (!CanCastSpell(me, keen_) && fountain_rearms_ < TinkerBrainPolicy::kMaxFountainRearms) {
@@ -870,7 +871,7 @@ private:
                     return;
                 }
             }
-            float mthresh = (std::min)(max_mana, (std::max)(max_mana * kRefillFrac, ui_escape_mana_.Get()));
+            float mthresh = (fn::Min)(max_mana, (fn::Max)(max_mana * kRefillFrac, ui_escape_mana_.Get()));
             if (static_cast<float>(me.Health()) >= max_hp * kRefillFrac && me.Mana() >= mthresh) {
                 fountain_rearms_ = 0;
                 fsm_ = FSMState::Decide;
@@ -920,10 +921,10 @@ private:
         }
         if (auto scr = Draw::WorldToScreen(me.Pos())) {
             static constexpr std::array<const char*, 4> kStateNames = {"DECIDE", "MOVE", "ENGAGE", "RETURN"};
-            char buf[64];
-            std::snprintf(buf, sizeof(buf), "TINKER [%s] | MP: %.0f",
-                          kStateNames[static_cast<size_t>(fsm_)], me.Mana());
-            Draw::Text(*scr, buf, Color::TinkerText(), TinkerBrainPolicy::kOverlayFontSize);
+            fn::StrBuf<64> sb;
+            sb << "TINKER [" << kStateNames[static_cast<size_t>(fsm_)] << "] | MP: ";
+            sb.AppendFloatFmt(me.Mana(), 0);
+            Draw::Text(*scr, sb.View(), Color::TinkerText(), TinkerBrainPolicy::kOverlayFontSize);
         }
     }
 };

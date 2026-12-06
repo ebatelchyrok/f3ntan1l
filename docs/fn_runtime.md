@@ -10,6 +10,14 @@
 
 Правило: заголовок включает только свой тир или ниже; `fn/crt.hpp` +
 `fn/mem.hpp` — фундамент, разрешены всем. Проверка: `just fn-budget-check`.
+Граница с `dota/`: T2 (`exec`/`parallel`/`task`/`speculate`) вправе включать
+только `dota/detail/abi_autogen.hpp` (Jobs ABI) и `dota/units.hpp` (`Duration`
+таймаутов; собственный `<cmath>` `units.hpp` убран — остался только через
+`dota/types.hpp` с Vec-математикой хоста). Сам `fn::`-код `<cmath>` не
+вызывает никогда: скалярная математика — только через `fn/math.hpp`
+(гейт банит прямые `<cmath>`/`<cstdio>`/`<algorithm>` в `fn/`, `.obj`-аудит
+ловит externals); полный вывод `Duration` в лёгкий `dota/detail`-тип —
+follow-up, требующий прогона сборки.
 
 ### T0 core — всегда; не аллоцирует вообще
 
@@ -26,7 +34,6 @@
 | `fn/hash.hpp` | FNV-1a 32/64, `HashValue`, `HexEncode/HexDecode` | нет |
 | `fn/bits.hpp` | `PopCount/CLZ/CTZ/Rotl/Rotr` | нет |
 | `fn/stop_token.hpp` | `StopSource`/`StopToken` (POD-указатель) | нет |
-| `fn/sleeper.hpp` | `Sleeper`/`Interval`, `FN_ONCE_EVERY` (game-time) | нет |
 | `fn/time.hpp` | `Deadline` (wall-clock), `NowSeconds()`/`HasClock()` (часы требуют `InitCrt`+`NanoTime`, иначе `FN_ASSERT`; `Remaining` знаковый, без клампа) | нет |
 
 ### T1 containers+algo — по надобности; аллокации только через политики типов
@@ -44,6 +51,7 @@
 | `fn/rand.hpp` | `Pcg32`, `Range/Shuffle/NextFloat` | нет |
 | `fn/scratch.hpp` | `ScratchAllocSpan`, `ScratchVec` (арена тика, LIFO) | арена хоста |
 | `fn/scratch_kv.hpp` | `KvNode` (парсинг KV без аллокаций) | нет |
+| `fn/sleeper.hpp` | `Sleeper`/`Interval`, `FN_ONCE_EVERY` (game-time) | нет |
 | `fn/variant.hpp` | `Variant` + `Overload` (см. отклонения †) | нет |
 
 ### T2 exec+math — асинхронность/математика; не аллоцирует на операцию
@@ -66,10 +74,13 @@
   их в хост/`detail`. Причина: единственный потребитель — тесты; переносу нужен
   несуществующий test→host include-край. Вывод — вместе с ним.
 - `fn/core_stl.hpp` — тонкий compat-зонтик для немигрировавших `dota/`-
-  потребителей, не монолит. `dota/omni.hpp` уже переведён на гранулярные
-  инклюды (ровно поверхность зонтика + алиас `nx`); объём самого зонтика
-  прибит гейтом (только T0+T1+variant). Миграция остальных `dota/`-заголовков —
-  отдельный шаг, требующий прогона сборки.
+  потребителей, не монолит. `dota/omni.hpp` переведён на гранулярные
+  инклюды напрямую (ровно поверхность зонтика + алиас `nx`, проверяет
+  `fn-budget-check`); транзитивно зонтик ещё приходит через оставшиеся
+  немигрировавшие `dota/`-заголовки (`runtime_bind.hpp` отвязан в этом
+  раунде). Объём самого зонтика прибит гейтом (только T0+T1+variant).
+  Миграция остальных `dota/`-заголовков — отдельный шаг, требующий
+  прогона сборки.
 - † `fn/variant.hpp` вне тирового учёта гейта до переноса в exec: ни один
   tiered-заголовок его не включает (только зонтик `core_stl.hpp`), поэтому
   проверка untiered-инклюдов его не касается; попадание в T1-сумму потребовало
@@ -145,10 +156,12 @@ if (auto camp = Camps::NearestUnclear(me.GetAbsOrigin());
 ## 6. Бюджеты и гейты
 
 Дизайн-цели (§5.3): T0 ≤ 25 КБ, T0+T1 ≤ 70 КБ, весь `fn::` ≤ 120 КБ.
-Факт: T0 ~90 КБ (корутинная машинерия `Option`/`Result` под exec — shared cost
-с задачами гл. 6), весь `fn::` ~290 КБ. Цели достижимы только вместе с
+Факт (антирост-пины `just fn-budget-check`, T0 ≤ 96256 Б ≈ 94 КБ, весь
+`fn/` ≤ 300118 Б ≈ 293 КБ; T0 раздут корутинной машинерией `Option`/`Result`
+под exec — shared cost с задачами гл. 6). Цели достижимы только вместе с
 выводом `str`-утилит и `Variant` (§2) и миграцией потребителей — то есть
-не в одну задачу. До тех пор `just fn-budget-check` держит антирост-пины
-(включая `time.hpp`/`math.hpp` SAM-61) и граф включений по тирам, включая
-транзитивное замыкание; `verify`
+не в одну задачу (follow-up: вывод `str`/`Variant`, миграция `dota/`-
+потребителей с зонтика). До тех пор `just fn-budget-check` держит
+антирост-пины (включая `time.hpp`/`math.hpp` SAM-61) и граф включений по
+тирам, включая транзитивное замыкание; `verify`
 плюс аудит `.obj` ловят externals вне whitelist.

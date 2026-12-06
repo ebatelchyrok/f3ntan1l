@@ -2,7 +2,7 @@
 
 #include "dota/detail/abi_autogen.hpp"
 #include "sdk/foundation.hpp"
-#include "fn/core_stl.hpp"
+#include "fn/crt.hpp"
 
 namespace dota::detail {
 
