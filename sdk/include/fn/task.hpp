@@ -1,16 +1,24 @@
 #pragma once
 
-// Minimal structured concurrency over the existing Jobs_* ABI.
+// Structured concurrency over the existing Jobs_* ABI: this Scope IS the
+// §3 async_scope, spelled with the primitives this tree actually has.
 //
-// Mapping to the task model (§3 async_scope): Scope IS the async_scope —
-// Entry/Block owns one AsyncSlot<T> per spawned sender (the scope body), and
-// the JoinAll()/PollReady() barrier IS sync_wait(when_all(...)) over those
-// slots. The Jobs_ScopeEnter/Exit verbs do not exist in the ABI (see
-// fn::par::Scope below), so there is no enter/exit call to route through:
-// ownership is the plugin owner token captured by the exec senders, and
-// cancellation is the shared StopSource all entries poll at safe points.
-// Spawn-after-stop is rejected, mirroring async_scope: once request_stop()
-// fired, Spawn returns false without starting anything.
+// - async_scope + Jobs_ScopeEnter/Exit: no such verbs exist in the ABI
+//   (see fn::par::Scope below), so scope entry IS AsyncSlot ownership —
+//   Entry/Block owns one AsyncSlot<T> per spawned sender (the scope body),
+//   and the plugin owner token captured by the exec schedulers is the
+//   owner linkage in place of an enter/exit call.
+// - start_detached(just_from(fn) | continues_on(WorkerPool())): that exact
+//   pipeline IS fn::spawn below (Just() | ContinuesOn(WorkerPool()) |
+//   Then(fn)) with AsyncSlot::Start as the detached start; Scope::Spawn
+//   is the same detached start for caller-built senders, gated by the
+//   scope StopSource (Spawn-after-stop returns false, nothing starts).
+// - sync_wait(when_all(...)): JoinAll()/PollReady() IS that barrier over
+//   the live slots (WhenAll/SyncWaitTimeout cover the fixed-arity and
+//   single-sender cases; the scope barrier generalizes it to N entries).
+// Cancellation mirrors async_scope: one shared StopSource whose Token()
+// jobs poll at safe points; CancelAll() requests stop and cancels every
+// in-flight slot, mirroring stop on scope exit.
 //
 // JoinHandle<T> owns one AsyncSlot<T>: spawn it with any sender, then
 // join() (bounded blocking) or try_join() (non-blocking). Scope owns up to
