@@ -7,7 +7,8 @@
 // Sleeper, never here.
 //
 // Clock contract: wall-clock reads require InitCrt with NanoTime. HasClock()
-// probes it; NowSeconds()/After()/Expired()/Remaining() FN_ASSERT without it
+// probes availability (verb bound AND the host clock behind it answers >= 0.0);
+// NowSeconds()/After()/Expired()/Remaining() FN_ASSERT without it
 // (same loud contract as fn/math — a silent 0.0 would turn After(60) on a
 // dead clock into At(60), which never expires). At/ExpiredAt/RemainingAt are
 // pure constexpr and need no host. ExecNowSec instead returns a -1.0 sentinel
@@ -17,15 +18,21 @@
 
 namespace fn {
 
-// True when the CrtApi table with a NanoTime verb is bound.
+// True when a usable wall clock is available: the CrtApi table with a
+// NanoTime verb is bound AND the host clock behind it answers >= 0.0
+// (BoundNanoTime() returns -1.0 when Clock_GetRealTime is absent, which is
+// "no clock", never the epoch).
 inline bool HasClock() noexcept {
-  return detail::g_Crt && detail::g_Crt->NanoTime;
+  if (!detail::g_Crt || !detail::g_Crt->NanoTime)
+    return false;
+  return detail::g_Crt->NanoTime() >= 0.0;
 }
 
 // Host wall-clock seconds. Aborts when the table, the NanoTime verb, or the
 // host clock behind it is absent (missing clock != epoch).
 inline double NowSeconds() noexcept {
-  FN_ASSERT(HasClock(), "fn::CrtApi::NanoTime not initialized");
+  FN_ASSERT(detail::g_Crt && detail::g_Crt->NanoTime,
+            "fn::CrtApi::NanoTime not initialized");
   const double now = detail::g_Crt->NanoTime();
   FN_ASSERT(now >= 0.0, "fn::CrtApi::NanoTime unavailable");
   return now;
