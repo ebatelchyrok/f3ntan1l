@@ -81,6 +81,27 @@ struct OrderLedger {
             }
         }
     }
+
+    // Drop InFlight entries stuck past the confirm window (order lost by the
+    // game, never confirmed by read-back). Keeps `game_time` a live field.
+    void ExpireStale(float now, float window_seconds) noexcept {
+        for (uint8_t i = 0; i < count; ++i) {
+            if (entries[i].status == OrderStatus::InFlight &&
+                now - entries[i].game_time > window_seconds) {
+                entries[i].stage = OrderStage::Superseded;
+                entries[i].status = OrderStatus::Dropped;
+            }
+        }
+    }
+
+    // Reader for the author: latest entry for `tag` (tag/stage/status/time),
+    // or nullptr when the tag was never recorded.
+    const OrderLedgerEntry *Find(uint32_t tag) const noexcept {
+        for (uint8_t i = count; i > 0; --i) {
+            if (entries[i - 1].tag == tag) return &entries[i - 1];
+        }
+        return nullptr;
+    }
 };
 
 } // namespace
@@ -109,7 +130,7 @@ class Sam68TinkerFarm {
     // capture around the wave, inject March, step, evaluate. Advisory only —
     // the cast decision stays on GameIR specials; EvalMetrics is recorded so
     // the author sees what the sim claimed (see friction journal, Д1).
-    static float SimWaveKillProb(heroes::Tinker me, abilities::TinkerMarch march,
+    static float SimWaveKillProb(abilities::TinkerMarch march,
                                  const UnitStream<CNPC, 64> &wave) noexcept {
         if (wave.Empty()) return 0.0f;
         const CNPC anchor = *wave.begin();
@@ -118,7 +139,6 @@ class Sam68TinkerFarm {
         sim.InjectAction(march.Id(), anchor.Id(), Vec3{ap.x, ap.y, ap.z});
         sim.Step(TinkerFarmTuning::kSimHorizon);
         const EvalMetrics m = sim.Evaluate(anchor);
-        (void)me;
         return m.kill_prob;
     }
 
@@ -153,7 +173,10 @@ class Sam68TinkerFarm {
         if (sol.hit_count < TinkerFarmTuning::kMarchMinCreeps) return false;
 
         // Sim-layer attrition probe (advisory, recorded for the author).
-        const float kill_prob = SimWaveKillProb(me, march, wave);
+        // kill_prob <= 0 is "sim gave no signal" (mock/degenerate backend:
+        // Evaluate returns {} when the Sim API is unwired) — never veto on
+        // that. A real low prediction below the floor vetoes the cast.
+        const float kill_prob = SimWaveKillProb(march, wave);
         if (kill_prob > 0.0f && kill_prob < TinkerFarmTuning::kSimKillProb) return false;
 
         ledger_.Record(OrderLedger::kTagMarch, OrderStage::Submitted,
@@ -190,7 +213,7 @@ class Sam68TinkerFarm {
         }
         auto laser = me.Laser();
         if (laser && !laser.IsReady()) ledger_.Confirm(OrderLedger::kTagLaser);
-        (void)now;
+        ledger_.ExpireStale(now, TinkerFarmTuning::kConfirmWindow.seconds);
     }
 
     bool TryNukeCombo(heroes::Tinker me) noexcept {
@@ -227,6 +250,9 @@ public:
         if (TryMarchWave(me, march)) return;
         if (TryRearm(me, me.Rearm(), march)) return;
         if (auto plan = farm::BestLastHit(me); plan.HasValue()) {
+            // Cookbook §1: strike only when the wait has elapsed (wait <= 0);
+            // early attacks whiff the wave and lose the CS.
+            if (plan->wait.seconds > 0.0f) return;
             ledger_.Record(OrderLedger::kTagHit, OrderStage::Submitted,
                            OrderStatus::InFlight, Now());
             me.AttackTarget(plan->creep, Enum::OrderPriority::ComboCast);

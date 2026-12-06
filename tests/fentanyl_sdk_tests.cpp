@@ -320,8 +320,11 @@ struct TestPaths {
   std::filesystem::path farmer_dll;
   std::filesystem::path farmer_obj;
   std::filesystem::path sam68_tinker_dll;
+  std::filesystem::path sam68_tinker_obj;
   std::filesystem::path sam68_stacker_dll;
+  std::filesystem::path sam68_stacker_obj;
   std::filesystem::path sam68_ward_dll;
+  std::filesystem::path sam68_ward_obj;
 };
 
 std::filesystem::path FindArtifactFallback(const std::filesystem::path &exe_dir,
@@ -372,10 +375,16 @@ bool ParseArgs(int argc, char **argv, TestPaths &out) {
       out.farmer_obj = argv[++i];
     else if (arg == "--sam68-tinker-dll")
       out.sam68_tinker_dll = argv[++i];
+    else if (arg == "--sam68-tinker-obj")
+      out.sam68_tinker_obj = argv[++i];
     else if (arg == "--sam68-stacker-dll")
       out.sam68_stacker_dll = argv[++i];
+    else if (arg == "--sam68-stacker-obj")
+      out.sam68_stacker_obj = argv[++i];
     else if (arg == "--sam68-ward-dll")
       out.sam68_ward_dll = argv[++i];
+    else if (arg == "--sam68-ward-obj")
+      out.sam68_ward_obj = argv[++i];
   }
 
   wchar_t exe_buf[MAX_PATH]{};
@@ -395,10 +404,18 @@ bool ParseArgs(int argc, char **argv, TestPaths &out) {
   if (out.sam68_tinker_dll.empty())
     out.sam68_tinker_dll =
         FindArtifactFallback(exe_dir, "sam68_tinker_farm_dll.dll");
+  if (out.sam68_tinker_obj.empty())
+    out.sam68_tinker_obj =
+        FindArtifactFallback(exe_dir, "sam68_tinker_farm.cpp.obj");
   if (out.sam68_stacker_dll.empty())
     out.sam68_stacker_dll = FindArtifactFallback(exe_dir, "sam68_stacker_dll.dll");
+  if (out.sam68_stacker_obj.empty())
+    out.sam68_stacker_obj =
+        FindArtifactFallback(exe_dir, "sam68_stacker.cpp.obj");
   if (out.sam68_ward_dll.empty())
     out.sam68_ward_dll = FindArtifactFallback(exe_dir, "sam68_ward_tri_dll.dll");
+  if (out.sam68_ward_obj.empty())
+    out.sam68_ward_obj = FindArtifactFallback(exe_dir, "sam68_ward_tri.cpp.obj");
 
   return !out.host_dll.empty() && !out.test_dll.empty() &&
          !out.test_obj.empty() && !out.farmer_obj.empty();
@@ -10865,6 +10882,18 @@ int main(int argc, char **argv) {
   if (!paths.sam68_ward_dll.empty()) {
     ok = ok && RunSam68WardTri(host, api, paths.sam68_ward_dll,
                                "Suite SAM-68c / WardTri DLL");
+  }
+  if (!paths.sam68_tinker_obj.empty()) {
+    ok = ok && RunSam68TinkerFarm(host, api, paths.sam68_tinker_obj,
+                                  "Suite SAM-68a / COFF OBJ Tinker farm");
+  }
+  if (!paths.sam68_stacker_obj.empty()) {
+    ok = ok && RunSam68Stacker(host, api, paths.sam68_stacker_obj,
+                               "Suite SAM-68b / COFF OBJ Stacker");
+  }
+  if (!paths.sam68_ward_obj.empty()) {
+    ok = ok && RunSam68WardTri(host, api, paths.sam68_ward_obj,
+                               "Suite SAM-68c / COFF OBJ WardTri");
   }
   ok = ok && RunTestOmniLifecycle(host, api, paths.test_obj,
                                   "Suite 4a / COFF OBJ TestOmni", true);

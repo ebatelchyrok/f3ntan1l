@@ -30,6 +30,7 @@ struct StackerTuning {
     static constexpr Distance kCampScanRadius = 1600_u;
     static constexpr Distance kExitDistance   = 550_u;
     static constexpr Duration kOrderGap        = 500_ms;
+    static constexpr Duration kPullRetryDelay  = 1.0_s;
 };
 
 } // namespace
@@ -37,6 +38,8 @@ struct StackerTuning {
 class Sam68Stacker {
     fn::Sleeper gate_{};
     int32_t stacked_minute_ = -1;
+    Handle pulled_ = {};
+    float pulled_at_ = 0.0f;
 
     static int32_t CurrentMinute() noexcept {
         return static_cast<int32_t>(GameRules::GetDOTATime() / 60.0f);
@@ -63,8 +66,18 @@ public:
         if (!neutral) return;
 
         const int32_t minute = CurrentMinute();
+        const float now = GameRules::GetDOTATime();
         if (stacked_minute_ == minute) {
-            // Already pulled this minute: leave the box so the camp spawns.
+            // Same neutral still boxed long after the attack: the pull order
+            // never engaged — retry the pull instead of retreating on a miss.
+            if (neutral->Id() == pulled_ &&
+                now - pulled_at_ > StackerTuning::kPullRetryDelay.seconds) {
+                if (!gate_.TryAcquire(StackerTuning::kOrderGap)) return;
+                pulled_at_ = now;
+                me.AttackTarget(*neutral, Enum::OrderPriority::StandardCast);
+                return;
+            }
+            // Pull issued this minute: leave the box so the camp spawns.
             if (!gate_.TryAcquire(StackerTuning::kOrderGap)) return;
             Vector dir{center.x - me.GetAbsOrigin().x, center.y - me.GetAbsOrigin().y, 0.0f};
             const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y);
@@ -82,8 +95,12 @@ public:
         }
 
         if (!gate_.TryAcquire(StackerTuning::kOrderGap)) return;
-        stacked_minute_ = minute;
         me.AttackTarget(*neutral, Enum::OrderPriority::StandardCast);
+        // No delivery confirmation exists (void order): the minute mark means
+        // "pull issued", so it is set only after the order went out.
+        pulled_ = neutral->Id();
+        pulled_at_ = now;
+        stacked_minute_ = minute;
     }
 };
 
