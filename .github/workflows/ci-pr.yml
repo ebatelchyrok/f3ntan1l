@@ -97,15 +97,20 @@ jobs:
           . ./tools/dev.ps1
           Start-SccacheServer
 
+      # MSVC env MUST precede verify: buck's own C++ toolchain locates VS via
+      # vswhere, but the //tools/codegen-rs:codegen_rs_bin genrule shells out
+      # to `cargo build` (windows-msvc), and rustc links via link.exe from
+      # PATH — without vcvars the genrule fails with "linker `link.exe`
+      # not found" and `buck2 build //...` exits non-zero.
+      - name: Setup MSVC env
+        uses: ilammy/msvc-dev-cmd@v1
+
       - name: verify (hygiene + build + COFF audit + tests)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           python .agents/skills/fentanyl-sdk-engineering/scripts/verify_sdk_production.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Setup MSVC env
-        uses: ilammy/msvc-dev-cmd@v1
 
       - name: SDK headers as consumer TU
         shell: pwsh
