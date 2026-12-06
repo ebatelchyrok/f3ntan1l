@@ -109,6 +109,11 @@ enum class OrderError : uint8_t {
   BadTarget,      // verb requires a target (see kOrderDescriptors) but none
   BadAbility,     // verb requires an ability but none
   Vetoed,         // dropped by ResolveStage, never reached the host
+  BadPosition,    // verb requires a ground pos (kOrderArgPos) but pos is zero
+  BadDirection,   // verb requires a facing (kOrderArgDir) but direction is zero
+  Denied,         // verb present but host refused: dedup window or a
+                  // higher-priority lease/arbitration won (see
+                  // host/src/detail/umbrella_phase3.inl)
 };
 
 struct OrderReceipt {
@@ -146,14 +151,22 @@ inline bool PublishesTarget(uint8_t args) noexcept {
 inline bool PublishesAbility(uint8_t args) noexcept {
   return (args & Enum::kOrderArgAbility) != 0;
 }
+inline bool PublishesPosition(uint8_t args) noexcept {
+  return (args & Enum::kOrderArgPos) != 0;
+}
+inline bool PublishesDirection(uint8_t args) noexcept {
+  return (args & Enum::kOrderArgDir) != 0;
+}
 
 } // namespace detail_orders
 
 // The single core submit (SAM-62 §3.4). Validates the builder against the
-// generated descriptor table, assigns the SDK tag, and emits through the L0
-// Orders_SubmitTagged verb. Returns the receipt on acceptance, never throws.
+// generated descriptor table, emits through the L0 Orders_SubmitTagged verb
+// with the caller-provided tag, and returns the receipt on acceptance, never
+// throws. Use Submit for the common path (it mints the tag for you).
 inline fn::Result<OrderReceipt, OrderError>
-Submit(const OrderBuilder &b, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
+SubmitWithTag(const OrderBuilder &b, OrderTag tag,
+              uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
   if (!detail::g_Api || !detail::g_Api->Orders_SubmitTagged)
     return fn::Result<OrderReceipt, OrderError>::MakeErr(OrderError::NoBridge);
   if (b.order == Enum::UnitOrder::None)
@@ -169,12 +182,27 @@ Submit(const OrderBuilder &b, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noex
     return fn::Result<OrderReceipt, OrderError>::MakeErr(OrderError::BadTarget);
   if (detail_orders::PublishesAbility(args) && !b.ability.IsValid())
     return fn::Result<OrderReceipt, OrderError>::MakeErr(OrderError::BadAbility);
-  const OrderTag tag = NextTag(b.module);
+  // Every kOrderArgPos/kOrderArgDir bit is enforced: a zero vector means
+  // "not provided" (map center (0,0,0) is not a reachable ground point and
+  // a zero facing is meaningless), so it fails closed instead of emitting
+  // a junk order. kOrderArgNum has no fail-closed sentinel: 0 is a legal
+  // int_param payload (combine-lock flag, stash slot 0), so presence cannot
+  // be inferred from the value and no value check applies.
+  if (detail_orders::PublishesPosition(args) && b.pos == WorldPos{})
+    return fn::Result<OrderReceipt, OrderError>::MakeErr(OrderError::BadPosition);
+  if (detail_orders::PublishesDirection(args) && b.direction == WorldPos{})
+    return fn::Result<OrderReceipt, OrderError>::MakeErr(OrderError::BadDirection);
   TaggedOrderAbi req = b.ToAbi(tag);
   req.ttl_ms = ttl_ms;
   if (!detail::g_Api->Orders_SubmitTagged(req))
-    return fn::Result<OrderReceipt, OrderError>::MakeErr(OrderError::NoBridge);
+    return fn::Result<OrderReceipt, OrderError>::MakeErr(OrderError::Denied);
   return fn::Result<OrderReceipt, OrderError>::MakeOk(OrderReceipt{tag, b.order});
+}
+
+// Mint-a-tag Submit: assigns the SDK tag, then follows SubmitWithTag.
+inline fn::Result<OrderReceipt, OrderError>
+Submit(const OrderBuilder &b, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
+  return SubmitWithTag(b, NextTag(b.module), ttl_ms);
 }
 
 // ---- Order stages: typed Allow / Veto / Rewrite events with tag --------
@@ -205,6 +233,9 @@ inline OrderStageEvent ReviewOrder(const OrderBuilder &proposal,
                                   bool under_manual_override,
                                   bool claimed_by_other) noexcept {
   OrderStageEvent ev{};
+  // Mint the tag up front so the event is never observed with an invalid
+  // tag; ResolveStage reuses it for the emitted order (assigned once).
+  ev.tag = NextTag(proposal.module);
   ev.proposal = proposal;
   if (under_manual_override) {
     ev.stage = OrderStage::Veto;
@@ -222,12 +253,12 @@ inline fn::Result<OrderReceipt, OrderError>
 ResolveStage(OrderStageEvent &ev) noexcept {
   if (ev.stage == OrderStage::Veto)
     return fn::Result<OrderReceipt, OrderError>::MakeErr(OrderError::Vetoed);
-  // Rewrite and Allow both submit the (possibly mutated) proposal; the tag
-  // is assigned once, here, so the receipt matches the emitted order.
-  fn::Result<OrderReceipt, OrderError> r = Submit(ev.proposal);
-  if (r.IsOk())
-    ev.tag = r.Value().tag;
-  return r;
+  // Rewrite and Allow both submit the (possibly mutated) proposal with the
+  // event's tag (minted by ReviewOrder, or here for hand-built events), so
+  // the receipt matches the emitted order.
+  if (!ev.tag.IsValid())
+    ev.tag = NextTag(ev.proposal.module);
+  return SubmitWithTag(ev.proposal, ev.tag);
 }
 
 } // namespace dota::orders

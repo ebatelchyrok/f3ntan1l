@@ -1624,7 +1624,7 @@ public:
     return AngleDeg{0.0f};
   }
   Vector Forward2D() const noexcept {
-    float rad = Yaw().ToRadians();
+    float rad = Yaw().AsRadians().value();
     return Vector{std::cos(rad), std::sin(rad), 0.0f};
   }
   Vector PosInFront(Distance dist) const noexcept {

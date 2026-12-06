@@ -10565,6 +10565,33 @@ bool RunSuite38(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE 39: SpecialKey kind coverage (SAM-62 P8) ====
+// Measures the share of untagged (Float-fallback) SpecialKey rows in the
+// generated kSpecialKinds table. Informational only: a high Float share
+// means most specials still read as raw float and follow-up tag work from
+// KV-names is warranted, not a build failure.
+bool RunSuite39() {
+  std::printf("[Suite 39] SpecialKey kind coverage (P8 measurement)...\n");
+  static_assert(SpecialValueKind::Percent != SpecialValueKind::Float);
+  static_assert(
+      std::is_same_v<SpecialKindType<SpecialValueKind::Percent>::Type,
+                     Percent>);
+  const size_t total = sizeof(kSpecialKinds) / sizeof(kSpecialKinds[0]);
+  CHECK(total > 0);
+  size_t untagged = 0;
+  for (const auto &e : kSpecialKinds) {
+    if (e.kind == SpecialValueKind::Float)
+      ++untagged;
+  }
+  const double pct =
+      static_cast<double>(untagged) * 100.0 / static_cast<double>(total);
+  std::printf("[Suite 39] kSpecialKinds rows=%zu untagged(Float)=%zu (%.1f%%); "
+              "Percent rows read as dota::Percent\n",
+              total, untagged, pct);
+  std::printf("[Suite 39] PASSED\n");
+  return true;
+}
+
 } // namespace
 } // namespace
 
@@ -10639,6 +10666,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite36(host, api);
   ok = ok && RunSuite37(host, api);
   ok = ok && RunSuite38(host, api);
+  ok = ok && RunSuite39();
 
   host.ShutdownHost();
   FreeLibrary(host.module);

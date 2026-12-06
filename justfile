@@ -302,9 +302,11 @@ codegen-rs-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just codegen-rs-parity
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just special-kinds-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just gen-config-verify
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    Write-Host "ok codegen-rs-check (cue + build + tests + parity + gen-config)" -ForegroundColor Green
+    Write-Host "ok codegen-rs-check (cue + build + tests + parity + gen-config + special-kinds)" -ForegroundColor Green
     exit 0
 
 # Script config: CUE manifest -> typed dota::script::config struct.
@@ -594,9 +596,42 @@ concommands-check:
     Write-Host "ok concommands match committed header" -ForegroundColor Green
     exit 0
 
-# NOTE: special_kinds.gen.hpp, ability_specials.gen.hpp, game_events.gen.hpp,
+# SpecialKey kind table gate: Rust render must match the committed header.
+# Full discovery needs the game VPK dir (FENTANYL_VPK_DIR); without it the
+# gate reports SKIP (live oracle suspended, same as other VPK-backed gates).
+# The hermetic coverage for this family is `just codegen-rs-test` (kinds
+# golden unit tests incl. Percent) plus Suite 39 (P8 untagged-share).
+# just special-kinds-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+special-kinds-check:
+    $ErrorActionPreference = 'Stop'
+    if (-not (Get-Command cue -ErrorAction SilentlyContinue)) { Write-Error "нет cue (go install cuelang.org/go/cmd/cue@latest)"; exit 1 }
+    $vpk = $env:FENTANYL_VPK_DIR
+    if (-not $vpk -or -not (Test-Path $vpk)) { Write-Host 'skip special-kinds-check (no FENTANYL_VPK_DIR)'; exit 0 }
+    just codegen-rs-build
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $tmp = Join-Path $env:TEMP 'special-kinds-check'
+    New-Item -ItemType Directory -Force $tmp | Out-Null
+    $canonJson = Join-Path $tmp 'canonical_special_keys.json'
+    cue export ./tools/codegen-cue -e canonicalSpecialKeys --out json -f -o $canonJson
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $kindsJson = Join-Path $tmp 'special_kind_tables.json'
+    cue export ./tools/codegen-cue -e specialKindTables --out json -f -o $kindsJson
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $exe = 'tools/codegen-rs/target/debug/codegen-rs'
+    if ($IsWindows) { $exe += '.exe' }
+    $prev = 'sdk/include/dota/generated/special_kinds.gen.hpp'
+    & $exe --emit special-kinds --canonical $canonJson --wrapper-zip 'third_party/wrapper-master.zip' --vpk-dir $vpk --canonical-kinds $kindsJson --prev-kinds $prev --out $prev --check --strict
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host 'ok special kinds match committed header' -ForegroundColor Green
+    exit 0
+
+# NOTE: ability_specials.gen.hpp, game_events.gen.hpp,
 # game_event_payloads.gen.hpp, game_event_fire.gen.hpp and loc_tokens.gen.hpp
 # are frozen: their generator (tools/fenv-codegen) was removed, so no
 # committed-compare gate covers them until the emission moves to codegen-rs.
+# special_kinds.gen.hpp already moved (tools/codegen-rs --emit special-kinds):
+# just special-kinds-check covers it where the VPK oracle exists; hermetic
+# coverage is codegen-rs-test (kinds golden unit tests) plus Suite 39.
 # The Rust emitters stay available; per-gate live verification is suspended
 # (the Python oracles are gone with the Python layer).

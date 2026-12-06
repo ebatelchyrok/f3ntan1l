@@ -11,6 +11,7 @@
 
 #include "dota/detail/bridge_def.hpp"
 #include "dota/generated/protobuf_fields.gen.hpp"
+#include "dota/net.hpp"
 #include "dota/types.hpp"
 
 namespace dota::netmsg {
@@ -33,10 +34,16 @@ struct MoveOrder {
     return ord;
   }
 
+  // Reuses net::Issue (same verb, same bytes); ToAbi above stays as the
+  // low-level hand-packing equivalent.
   void Send() const noexcept {
-    if (!detail::g_Api || !detail::g_Api->Net_IssueStructuredOrder)
-      return;
-    detail::g_Api->Net_IssueStructuredOrder(ToAbi(), priority);
+    const CNPC npc{issuer};
+    net::Issue(net::StructuredOrder{
+        .order = Enum::UnitOrder::MoveToPosition,
+        .issuers = std::span<const CNPC>(&npc, 1),
+        .position = Vector{pos},
+        .queue = queue,
+    }, priority);
   }
 };
 
@@ -49,10 +56,11 @@ struct CastTargetOrder {
 
   StructuredOrderAbi ToAbi() const noexcept {
     StructuredOrderAbi ord{};
-    ord.unit_index = 0;
-    ord.order_type = static_cast<int32_t>(Enum::UnitOrder::CastTarget);
-    ord.target_index = static_cast<int32_t>(target.Index());
-    ord.ability_index = static_cast<int32_t>(ability.Index());
+    ord.order = Enum::UnitOrder::CastTarget;
+    ord.issuers[0] = issuer;
+    ord.issuer_count = 1;
+    ord.target = target;
+    ord.ability = ability;
     ord.queue = queue;
     return ord;
   }
@@ -66,7 +74,9 @@ struct CastTargetOrder {
 
 // ---- GC message: typed request/response over Net_RequestGC ------------
 // Field numbers are the GameIR protobuf constants (proto::*_fields), never
-// string keys. Fixed-size buffer: no allocation on the hot path.
+// string keys. Fixed-size buffer: no allocation on the hot path. Sync
+// counterpart of net::RequestGC (same verb): a coroutine Task cannot serve
+// sync callers, so this owns fixed request/response buffers instead.
 template <uint32_t kMsgId, size_t kReqSize, size_t kRespSize>
 struct GcMessage {
   static constexpr uint32_t kMessageId = kMsgId;
