@@ -1,6 +1,8 @@
 #pragma once
 
-// Threat evaluation facades over existing ABI data.
+// Threat evaluation helpers over existing ABI data (opt-in, SAM-63).
+// Low-level эквивалент: HealthPrediction-вербы + low::SnapshotNow,
+// тяжёлый скоринг — fn::par::par_for поверх колонок снапшота.
 //
 // Uses only already-exposed surfaces: HealthPrediction::IncomingDamage,
 // trackers::RecentDamage (Trackers_GetRecentDamage), Projectiles::IncomingTo,

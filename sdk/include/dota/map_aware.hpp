@@ -1,6 +1,8 @@
 #pragma once
 
-// Map-awareness facades: path danger, ward spots, next objective.
+// Map-awareness helpers: path danger, ward spots, next objective (opt-in, SAM-63).
+// Low-level эквивалент: low::SnapshotNow + low::GetField + GridNav-вербы,
+// подписки — курсорные Listen/ListenSince, выдача — low::EmitOrder.
 //
 // Uses only already-exposed surfaces: awareness::GetLastSeen (via LastSeen),
 // monitors::GetActiveTeleports, GridNav::IsTraversable, World towers / heroes

@@ -1,8 +1,10 @@
 #pragma once
 
-// dota::dx — Level1 sugar for newcomers (Russian-first DX).
+// dota::dx — opt-in сахар поверх core/low (SAM-63, Russian-first DX).
 //
 // Goal: write Dota 2 scripts without knowing Source 2 reverse engineering.
+// Каждая однострочная операция разложима в low 1:1 (low::GetField /
+// low::EmitOrder, см. dota/low.hpp): сахар — никогда не единственный путь.
 //
 // This header is part of the ONE single-level typed API — not a "beginner
 // track". Everything here composes the same strict dota::/fn:: core

@@ -1,6 +1,8 @@
 #pragma once
 
-// Last-hit and farm-spot facades over existing ABI data.
+// Last-hit and farm-spot helpers over existing ABI data (opt-in, SAM-63).
+// Low-level эквивалент: те же чтения через low::GetField/low::SnapshotNow,
+// выдача атаки через low::EmitOrder (см. dota/low.hpp).
 //
 // Uses only already-exposed surfaces: World::{LaneCreeps,
 // IsPositionSafeForFarming, EnemyHeroesNearCount,

@@ -6,6 +6,11 @@
 // GetCastPoint, GetCastRange, GetManaCost, IsReady, CastSmart / CastTarget /
 // CastPosition / CastNoTarget}, CNPC::PredictPos, CHero::BestLinkensPopper. No
 // new ABI. Hard cap of 8 steps, fixed-size stack array, no allocations.
+//
+// Opt-in сахар (SAM-63): разложим в low 1:1 — чтение полей через
+// low::GetField, оценка теми же вербами, выдача через low::EmitOrder
+// (см. dota/low.hpp). Core-методы ниже — обозримые обёртки без скрытого
+// состояния: спуститься слоем ниже можно в той же строке логики.
 
 #include "dota/combat.hpp"
 #include "dota/entities.hpp"

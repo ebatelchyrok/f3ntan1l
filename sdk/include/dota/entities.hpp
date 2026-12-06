@@ -557,6 +557,8 @@ public:
     return detail::g_Api ? detail::g_Api->Entity_IsDormant(h_) : true;
   }
 
+  // Канон чтения состояния — существительное (SAM-63 §4.2): Health().
+  // GetHealth() — совместимый алиас той же строки логики, не второй путь.
   int32_t Health() const noexcept { return GetHealth(); }
   int32_t GetHealth() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)

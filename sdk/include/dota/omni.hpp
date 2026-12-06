@@ -18,6 +18,7 @@
 #include "dota/engine_io.hpp"
 #include "dota/entity_map.hpp"
 #include "dota/events.hpp"
+#include "dota/low.hpp"
 #include "dota/farm.hpp"
 #include "dota/generated/abilities.gen.hpp"
 #include "dota/generated/buffs.gen.hpp"
