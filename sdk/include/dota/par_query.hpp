@@ -7,7 +7,8 @@
 // Core: ParQuery<T> — тонкая оболочка над тем же пулом (видно, во что
 // разворачивается каждый терминал: двухпроходные батчи fn::par::ForIndex).
 // High-level opt-in: collect_sender()/as_sender-обёртки, цепочки .filter.map.
-// Кап стрима (64/128) — размер внутреннего батча, не лимит результата:
+// Кап стрима (64/128) — кап верба: Push сверх капа дропает и ставит
+// Overflowed(). Без капа — dota::ParFromSpan над спаном вызывающего;
 // collect() растёт через fn::Vec, collect_into() честно режет по буферу.
 //
 // Low-level эквивалент цепочки (без этого заголовка):
@@ -219,14 +220,22 @@ public:
     }
 
     // Материализация в растущий Vec. Порядок индексный, реаллокаций нет
-    // (размер известен заранее); сам проход последовательный — параллелизм
-    // цепочки живёт в reduce()/collect_sender(), а не в копировании.
+    // (размер известен заранее из параллельного count()); само копирование —
+    // двухпроходное параллельное через collect_into.
     ::fn::Vec<T> collect() const {
         ::fn::Vec<T> out;
         const size_t n = count();
         if (n == 0)
             return out;
         out.Reserve(n < 0xFFFFFFFFu ? static_cast<uint32_t>(n) : 0xFFFFFFFFu);
+        if constexpr (std::is_default_constructible_v<T>) {
+            if (UsesPool() && n > 1) {
+                for (size_t i = 0; i < n; ++i)
+                    out.Push(T{});
+                collect_into(out.AsMutSpan());
+                return out;
+            }
+        }
         for (size_t i = 0; i < items_.size(); ++i) {
             if (pred_(items_[i]))
                 out.Push(items_[i]);
@@ -396,21 +405,94 @@ public:
         : items_(items), pred_(std::move(pred)), map_fn_(std::move(map_fn)),
           min_batch_(min_batch) {}
 
+    size_t count() const noexcept {
+        if (items_.empty())
+            return 0;
+        if (!UsesPool()) {
+            size_t c = 0;
+            for (size_t i = 0; i < items_.size(); ++i)
+                if (pred_(items_[i]))
+                    ++c;
+            return c;
+        }
+        const size_t batches = BatchCount();
+        const size_t chunk = Chunk(batches);
+        size_t counts[::fn::par::kMaxBatches]{};
+        return detail_pq::BatchMatchCounts(items_, pred_, counts, batches,
+                                           chunk);
+    }
+
+    // Двухпроходной параллельный сбор: подсчёт совпадений по батчам, затем
+    // параллельная запись map-результатов по префикс-смещениям. Порядок —
+    // индексный, результат бит-в-бит равен последовательному.
     size_t collect_into(std::span<U> out) const noexcept {
         if (items_.empty() || out.empty())
             return 0;
-        size_t w = 0;
-        // map-цепочки короткие и дешёвые на элемент: последовательный
-        // индексный проход; параллелится через reduce()/collect_sender().
-        for (size_t i = 0; i < items_.size() && w < out.size(); ++i) {
-            if (pred_(items_[i]))
-                out[w++] = map_fn_(items_[i]);
+        if (!UsesPool()) {
+            size_t w = 0;
+            for (size_t i = 0; i < items_.size() && w < out.size(); ++i) {
+                if (pred_(items_[i]))
+                    out[w++] = map_fn_(items_[i]);
+            }
+            return w;
         }
-        return w;
+        const size_t batches = BatchCount();
+        const size_t chunk = Chunk(batches);
+        size_t counts[::fn::par::kMaxBatches]{};
+        detail_pq::BatchMatchCounts(items_, pred_, counts, batches, chunk);
+        size_t off[::fn::par::kMaxBatches]{};
+        size_t acc = 0;
+        for (size_t b = 0; b < batches; ++b) {
+            off[b] = acc;
+            acc += counts[b];
+        }
+        const size_t total = acc < out.size() ? acc : out.size();
+        struct Ctx {
+            const T* in_ptr;
+            U* out_ptr;
+            size_t total_items;
+            size_t chunk;
+            size_t* off;
+            size_t cap;
+            const Pred* pred;
+            const MapFn* map_fn;
+            static void Run(void* raw, uint32_t b) noexcept {
+                auto* self = static_cast<Ctx*>(raw);
+                const size_t beg = static_cast<size_t>(b) * self->chunk;
+                if (beg >= self->total_items)
+                    return;
+                size_t end = beg + self->chunk;
+                if (end > self->total_items)
+                    end = self->total_items;
+                size_t w = self->off[b];
+                for (size_t i = beg; i < end && w < self->cap; ++i) {
+                    if ((*self->pred)(self->in_ptr[i]))
+                        self->out_ptr[w++] = (*self->map_fn)(self->in_ptr[i]);
+                }
+            }
+        };
+        Ctx ctx{items_.data(), out.data(), items_.size(), chunk, off,
+                out.size(), &pred_, &map_fn_};
+        ::fn::par::ForIndex(batches, [&ctx](size_t b) noexcept {
+            Ctx::Run(&ctx, static_cast<uint32_t>(b));
+        });
+        return total;
     }
 
     ::fn::Vec<U> collect() const {
         ::fn::Vec<U> out;
+        const size_t n = count();
+        if (n == 0)
+            return out;
+        out.Reserve(n < 0xFFFFFFFFu ? static_cast<uint32_t>(n) : 0xFFFFFFFFu);
+        if constexpr (std::is_default_constructible_v<U>) {
+            if (UsesPool() && n > 1) {
+                for (size_t i = 0; i < n; ++i)
+                    out.Push(U{});
+                collect_into(out.AsMutSpan());
+                return out;
+            }
+        }
         for (size_t i = 0; i < items_.size(); ++i) {
             if (pred_(items_[i]))
                 out.Push(map_fn_(items_[i]));
@@ -425,8 +507,58 @@ public:
                ::fn::exec::Then([self]() mutable { return self.collect(); });
     }
 
+    // Ordered reduce поверх map: побатчличные локальные свёртки на пуле,
+    // сборка в индексном порядке — бит-в-бит равен последовательному.
     template <typename IdentityT, typename ReduceFn>
     IdentityT reduce(IdentityT init, ReduceFn reduce_fn) const noexcept {
+        if (items_.empty())
+            return init;
+        if constexpr (std::is_default_constructible_v<IdentityT> &&
+                      std::is_copy_assignable_v<IdentityT>) {
+            if (UsesPool() && items_.size() > 1) {
+                const size_t batches = BatchCount();
+                const size_t chunk = Chunk(batches);
+                IdentityT partials[::fn::par::kMaxBatches];
+                for (size_t b = 0; b < batches; ++b)
+                    partials[b] = init;
+                struct Ctx {
+                    const T* in_ptr;
+                    size_t total;
+                    size_t chunk;
+                    IdentityT* partials;
+                    const Pred* pred;
+                    const MapFn* map_fn;
+                    const ReduceFn* reduce_fn;
+                    static void Run(void* raw, uint32_t b) noexcept {
+                        auto* self = static_cast<Ctx*>(raw);
+                        const size_t beg = static_cast<size_t>(b) * self->chunk;
+                        if (beg >= self->total)
+                            return;
+                        size_t end = beg + self->chunk;
+                        if (end > self->total)
+                            end = self->total;
+                        IdentityT local = self->partials[b];
+                        for (size_t i = beg; i < end; ++i) {
+                            if ((*self->pred)(self->in_ptr[i]))
+                                local = (*self->reduce_fn)(
+                                    local, (*self->map_fn)(self->in_ptr[i]));
+                        }
+                        self->partials[b] = std::move(local);
+                    }
+                };
+                Ctx ctx{items_.data(), items_.size(), chunk, partials,
+                        &pred_, &map_fn_, &reduce_fn};
+                ::fn::par::ForIndex(batches, [&ctx](size_t b) noexcept {
+                    Ctx::Run(&ctx, static_cast<uint32_t>(b));
+                });
+                IdentityT acc = init;
+                for (size_t b = 0; b < batches; ++b) {
+                    if (b * chunk < items_.size())
+                        acc = reduce_fn(acc, partials[b]);
+                }
+                return acc;
+            }
+        }
         IdentityT acc = init;
         for (size_t i = 0; i < items_.size(); ++i) {
             if (pred_(items_[i]))
@@ -436,6 +568,21 @@ public:
     }
 
 private:
+    bool UsesPool() const noexcept {
+        const size_t eff = min_batch_ > 0 ? min_batch_ : 1;
+        return items_.size() > eff && items_.size() > 1 &&
+               ::dota::detail::g_Api && ::dota::detail::g_Api->Jobs_ParallelFor;
+    }
+
+    size_t BatchCount() const noexcept {
+        const size_t eff = min_batch_ > 0 ? min_batch_ : 1;
+        return ::fn::par::detail::ComputeBatches(items_.size(), eff);
+    }
+
+    size_t Chunk(size_t batches) const noexcept {
+        return (items_.size() + batches - 1) / batches;
+    }
+
     std::span<const T> items_{};
     Pred pred_{};
     MapFn map_fn_{};
@@ -450,10 +597,24 @@ inline auto ParQuery<T, Pred>::map(MapFn map_fn) const noexcept {
                                              min_batch_);
 }
 
+// Некэппированный вход в par-цепочки: ParQuery напрямую над спаном
+// вызывающего, без стримовых капов 64/128. Кап стрима — свойство верба
+// (хост отдаёт не более MaxCap хэндлов за вызов), а не лимит запроса:
+// полный набор собирается вызывающим (повторные Into-вызовы / свой буфер),
+// затем один ParFromSpan покрывает его целиком.
+template <typename T>
+inline ParQuery<T, IdentityPred<T>> ParFromSpan(
+    std::span<const T> items,
+    size_t min_batch = ::fn::par::kDefaultMinBatch) noexcept {
+    return ParQuery<T, IdentityPred<T>>(items, min_batch);
+}
+
 // Строки снапшота как par-источник. Строка — POD (вид + индекс), хранилище
 // строк — у вызывающего: FillSnapRows(snap, rows) одним линейным проходом,
-// дальше ParQuery<SnapRow>(rows.AsSpan()) — цепочки только по колонкам,
-// verb'ов нет, воркеры безопасны. Живые хэндлы перед действием перепроверить.
+// FillSnapRowsPar — тем же проходом на пуле (индексы независимы, порядок
+// индексный). Дальше ParQuery<SnapRow>(rows.AsSpan()) — цепочки только по
+// колонкам, verb'ов нет, воркеры безопасны. Живые хэндлы перед действием
+// перепроверить.
 //
 // Low-level эквивалент: цикл по SoAEntityView.count с чтением cols.*[i].
 inline void FillSnapRows(const SnapshotView& snap, ::fn::Vec<SnapRow>& out) {
@@ -464,6 +625,48 @@ inline void FillSnapRows(const SnapshotView& snap, ::fn::Vec<SnapRow>& out) {
     out.Reserve(n < 0xFFFFFFFFu ? static_cast<uint32_t>(n) : 0xFFFFFFFFu);
     for (uint32_t i = 0; i < static_cast<uint32_t>(n); ++i)
         out.Push(SnapRow{&snap.cols, i});
+}
+
+// Пул-вариант: индекс строки i независим от остальных, запись —
+// в фиксированный слот (без гонок), порядок индексный.
+inline void FillSnapRowsPar(const SnapshotView& snap, ::fn::Vec<SnapRow>& out) {
+    out.Clear();
+    const size_t n = snap.Size();
+    if (n == 0)
+        return;
+    out.Reserve(n < 0xFFFFFFFFu ? static_cast<uint32_t>(n) : 0xFFFFFFFFu);
+    for (uint32_t i = 0; i < static_cast<uint32_t>(n); ++i)
+        out.Push(SnapRow{});
+    std::span<SnapRow> dst = out.AsMutSpan();
+    const SoAEntityView* cols = &snap.cols;
+    ::fn::par::ForIndex(n, [dst, cols](size_t i) noexcept {
+        dst[i] = SnapRow{cols, static_cast<uint32_t>(i)};
+    });
+}
+
+// Query поверх грида: кандидаты берутся из SpatialGrid::RowsInRadius
+// (grid-ускорение вместо линейного скана всех строк), дальше — обычный
+// ParQuery<SnapRow> только по колонкам снапшота. Возвращает число строк
+// в out, порядок — возрастание индексов (порядок грида).
+inline size_t SnapRowsInRadius(const SnapshotView& snap,
+                               const SpatialGrid& grid, Vec3 center,
+                               float radius, ::fn::Vec<SnapRow>& out) {
+    out.Clear();
+    if (!grid.IsBuilt() || radius < 0.0f)
+        return 0;
+    const size_t n = snap.Size();
+    if (n == 0)
+        return 0;
+    // Индексный scratch вызывающего: grid пишет строки сюда, затем SnapRow.
+    ::fn::Vec<uint32_t> rows;
+    rows.Reserve(n < 0xFFFFFFFFu ? static_cast<uint32_t>(n) : 0xFFFFFFFFu);
+    for (uint32_t i = 0; i < static_cast<uint32_t>(n); ++i)
+        rows.Push(0u);
+    const size_t m = grid.RowsInRadius(center, radius, rows.AsMutSpan());
+    out.Reserve(m < 0xFFFFFFFFu ? static_cast<uint32_t>(m) : 0xFFFFFFFFu);
+    for (size_t k = 0; k < m; ++k)
+        out.Push(SnapRow{&snap.cols, rows[k]});
+    return m;
 }
 
 // Параллельные алгоритмы как сендеры (as_sender-формы): счёт на пуле,
@@ -506,8 +709,9 @@ inline auto par_count_if_sender(std::span<const T> items, PredFn pred_fn,
 }
 
 // Определения .par() для стримов (объявлены в dota/query.hpp): та же выборка,
-// одна точка перехода в параллельный ParQuery. Кап стрима становится
-// внутренним батчем, не лимитом результата.
+// одна точка перехода в параллельный ParQuery. Покрывает буферизованный
+// префикс стрима (кап верба виден через Overflowed()); полный набор без капа —
+// через dota::ParFromSpan над спаном вызывающего.
 template <typename TUnit, size_t MaxCap>
 inline ParQuery<TUnit, IdentityPred<TUnit>>
 UnitStream<TUnit, MaxCap>::par() const noexcept {

@@ -10623,9 +10623,131 @@ bool RunSuite39(const HostBindings &host,
     snap.Release();
     CHECK(!snap.IsValid() && snap.Size() == 0);
 
-    const dota::SnapshotView live = dota::World::Snapshot();
+    // Acquire/Release-счётчик (SDK-эмуляция Jobs_SnapshotAcquire/Release):
+    // живые снапшоты разрешают чтение с воркеров, Release снимает.
+    const int base_acq =
+        dota::detail_snapshot::ActiveSnapshots().load(std::memory_order_acquire);
+    dota::SnapshotView live = dota::World::Snapshot();
     CHECK(live.IsValid());
     CHECK(live.Tick() == api->GameRules_GetTick());
+    CHECK(dota::detail_snapshot::ActiveSnapshots().load(
+              std::memory_order_acquire) == base_acq + 1);
+    dota::SnapshotView live2 = dota::SnapshotAcquire();
+    CHECK(live2.IsValid());
+    CHECK(dota::detail_snapshot::ActiveSnapshots().load(
+              std::memory_order_acquire) == base_acq + 2);
+    dota::SnapshotRelease(live2);
+    CHECK(!live2.IsValid());
+    CHECK(dota::detail_snapshot::ActiveSnapshots().load(
+              std::memory_order_acquire) == base_acq + 1);
+    dota::SnapshotRelease(live);
+    CHECK(!live.IsValid());
+    CHECK(dota::detail_snapshot::ActiveSnapshots().load(
+              std::memory_order_acquire) == base_acq);
+
+    // Тик-кост снапшота+грида: время, не только байты (методика гейта —
+    // docs/sam60_rayon_snapshot.md; локально фактажем служит печать мкс).
+    {
+      const auto t0 = std::chrono::steady_clock::now();
+      dota::SnapshotView s2 = dota::World::Snapshot();
+      dota::SpatialGrid g2;
+      const dota::SpatialGrid::Bounds bb =
+          dota::SpatialGrid::Measure(s2.cols);
+      std::array<uint32_t, 4096> hh{};
+      std::array<uint32_t, 512> nn{};
+      if (s2.Size() > 0 && bb.cells <= hh.size() && s2.Size() <= nn.size()) {
+        CHECK(g2.Build(s2.cols,
+                       std::span<uint32_t>(hh.data(), bb.cells),
+                       std::span<uint32_t>(nn.data(), s2.Size())));
+      }
+      const dota::SnapshotCost tc = dota::MeasureSnapshotCost(s2, bb.cells);
+      dota::SnapshotRelease(s2);
+      const long long us =
+          std::chrono::duration_cast<std::chrono::microseconds>(
+              std::chrono::steady_clock::now() - t0)
+              .count();
+      std::printf("[Suite 39] snapshot+grid tick cost: %lld us (rows=%zu "
+                  "cells=%zu bytes=%zu)\n",
+                  us, tc.rows, bb.cells, tc.bytes_total);
+      CHECK(us < 100000); // регресс-гейт (100 мс), не перф-бюджет
+    }
+
+    // Полный мид (эмуляция): сотни сущностей + тысячи проджектайлов.
+    {
+      constexpr size_t kBig = 3000;
+      std::vector<Handle> bh(kBig);
+      std::vector<Vec3> bpos(kBig);
+      std::vector<float> bhp(kBig, 500.0f), bmaxhp(kBig, 1000.0f),
+          bmana(kBig, 200.0f);
+      std::vector<uint8_t> bteam(kBig);
+      std::vector<uint32_t> bflags(kBig, SoAEntityView::kFlagAlive);
+      for (size_t i = 0; i < kBig; ++i) {
+        bh[i] = Handle{static_cast<uint64_t>(i + 1)};
+        bpos[i] = Vec3{static_cast<float>((i % 100) * 40 - 2000),
+                       static_cast<float>((i / 100) * 40 - 600), 128.0f};
+        bteam[i] = static_cast<uint8_t>(i % 2);
+      }
+      SoAEntityView bcols{};
+      bcols.handles = bh.data();
+      bcols.positions = bpos.data();
+      bcols.healths = bhp.data();
+      bcols.max_healths = bmaxhp.data();
+      bcols.manas = bmana.data();
+      bcols.teams = bteam.data();
+      bcols.flags = bflags.data();
+      bcols.count = kBig;
+      dota::SnapshotView big;
+      big.tick = api->GameRules_GetTick();
+      big.cols = bcols;
+      big.has_tick = true;
+      const auto t0 = std::chrono::steady_clock::now();
+      const dota::SpatialGrid::Bounds bnd =
+          dota::SpatialGrid::Measure(bcols);
+      std::vector<uint32_t> hbuf(bnd.cells), nbuf(kBig);
+      dota::SpatialGrid bgrid;
+      CHECK(bgrid.Build(bcols, std::span<uint32_t>(hbuf.data(), hbuf.size()),
+                        std::span<uint32_t>(nbuf.data(), nbuf.size())));
+      std::vector<uint32_t> hbuf2(bnd.cells), nbuf2(kBig);
+      dota::SpatialGrid bgrid2;
+      CHECK(bgrid2.BuildPar(
+          bcols, std::span<uint32_t>(hbuf2.data(), hbuf2.size()),
+          std::span<uint32_t>(nbuf2.data(), nbuf2.size())));
+      CHECK(hbuf == hbuf2); // пул-билд бит-в-бит равен последовательному
+      CHECK(nbuf == nbuf2);
+      const dota::SnapshotCost bcost = dota::MeasureSnapshotCost(big, bnd.cells);
+      const size_t expect_big =
+          kBig * (sizeof(Handle) + sizeof(Vec3) + sizeof(float) +
+                  sizeof(float) + sizeof(float) + sizeof(uint8_t) +
+                  sizeof(uint32_t));
+      CHECK(bcost.bytes_columns == expect_big);
+      CHECK(bcost.bytes_grid == bnd.cells * 4 + kBig * 4);
+      CHECK(bcost.bytes_total == bcost.bytes_columns + bcost.bytes_grid);
+      // Query поверх грида: SnapRowsInRadius + par-цепочка по колонкам.
+      fn::Vec<dota::SnapRow> grows;
+      const size_t nm = dota::SnapRowsInRadius(big, bgrid, Vec3{0, 0, 128},
+                                               500.0f, grows);
+      CHECK(nm == grows.Size() && nm > 0);
+      for (uint32_t i = 1; i < grows.Size(); ++i)
+        CHECK(grows[i - 1].index <= grows[i].index); // восходящий порядок
+      fn::Vec<dota::SnapRow> prows;
+      dota::FillSnapRows(big, prows);
+      CHECK(prows.Size() == kBig);
+      fn::Vec<dota::SnapRow> prows_par;
+      dota::FillSnapRowsPar(big, prows_par);
+      CHECK(prows_par.Size() == kBig);
+      for (uint32_t i = 0; i < prows_par.Size(); ++i)
+        CHECK(prows_par[i].index == i);
+      const long long bus =
+          std::chrono::duration_cast<std::chrono::microseconds>(
+              std::chrono::steady_clock::now() - t0)
+              .count();
+      std::printf("[Suite 39] full-mid snapshot+grid: %lld us (rows=%zu "
+                  "cells=%zu bytes=%zu)\n",
+                  bus, bcost.rows, bnd.cells, bcost.bytes_total);
+      CHECK(bus < 100000);
+      big.Release();
+      CHECK(!big.IsValid());
+    }
   }
 
   // 2. SpatialGrid matches scalar brute force; small buffers fail honestly.
@@ -10655,6 +10777,19 @@ bool RunSuite39(const HostBindings &host,
                      std::span<uint32_t>(next.data(), next.size())));
     CHECK(grid.IsBuilt());
 
+    // Пул-билд бит-в-бит равен последовательному на той же сцене.
+    dota::SpatialGrid grid_par;
+    std::array<uint32_t, 4096> heads_par{};
+    std::array<uint32_t, 256> next_par{};
+    CHECK(grid_par.BuildPar(
+        cols, std::span<uint32_t>(heads_par.data(), b.cells),
+        std::span<uint32_t>(next_par.data(), next.size())));
+    CHECK(grid_par.IsBuilt());
+    for (size_t i = 0; i < b.cells; ++i)
+      CHECK(heads_par[i] == heads[i]);
+    for (size_t i = 0; i < kN; ++i)
+      CHECK(next_par[i] == next[i]);
+
     const Vec3 centers[3] = {Vec3{0.0f, 0.0f, 128.0f},
                              Vec3{-900.0f, -400.0f, 128.0f},
                              Vec3{900.0f, 400.0f, 128.0f}};
@@ -10675,6 +10810,18 @@ bool RunSuite39(const HostBindings &host,
       for (size_t i = 0; i < n; ++i)
         CHECK(out[i] == brute[i]);
       CHECK(grid.CountInRadius(centers[c], radii[c]) == brute.size());
+
+      // Строки грида — восходящие и попиксельно равны brute-force порядку
+      // (включая радиус 2000 на весь мир).
+      std::array<uint32_t, 256> rrows{};
+      const size_t nr = grid.RowsInRadius(
+          centers[c], radii[c],
+          std::span<uint32_t>(rrows.data(), rrows.size()));
+      CHECK(nr == brute.size());
+      for (size_t i = 1; i < nr; ++i)
+        CHECK(rrows[i - 1] < rrows[i]);
+      for (size_t i = 0; i < nr; ++i)
+        CHECK(h[rrows[i]] == brute[i]);
 
       // Closest: scalar reference with smallest-index tiebreak.
       bool cfound = false;
@@ -10727,6 +10874,34 @@ bool RunSuite39(const HostBindings &host,
                           .batch(mb)
                           .reduce(0, ident, plus);
       CHECK(par == seq);
+    }
+    // 1 против 10 воркеров бит-в-бит: верба PoolInfo нет, число воркеров
+    // эмулируется батчингом (1 батч ≈ 1 воркер, 10 батчей ≈ 10 воркеров).
+    {
+      const int one_worker = dota::ParQuery<int>(view)
+                                 .filter(even)
+                                 .batch(1u << 30)
+                                 .reduce(0, ident, plus);
+      CHECK(one_worker == seq);
+      const int ten_workers = dota::ParQuery<int>(view)
+                                  .filter(even)
+                                  .batch(26) // 256/26 → 10 батчей
+                                  .reduce(0, ident, plus);
+      CHECK(ten_workers == seq);
+      CHECK(dota::ParQuery<int>(view).filter(even).batch(26).count() == 128);
+      auto w1 = dota::ParQuery<int>(view).filter(even).batch(1u << 30).collect();
+      auto w10 = dota::ParQuery<int>(view).filter(even).batch(26).collect();
+      CHECK(w1.Size() == 128 && w10.Size() == 128);
+      for (uint32_t i = 0; i < 128; ++i)
+        CHECK(w1[i] == w10[i]);
+      auto fi1 = dota::ParQuery<int>(view)
+                     .batch(1u << 30)
+                     .find_index([](const int &v) noexcept { return v > 200; });
+      auto fi10 = dota::ParQuery<int>(view)
+                      .batch(26)
+                      .find_index([](const int &v) noexcept { return v > 200; });
+      CHECK(fi1.HasValue() && fi10.HasValue());
+      CHECK(fi1.Value() == 201 && fi10.Value() == 201);
     }
     // map() terminals agree with the scalar mapping.
     auto mapped = dota::ParQuery<int>(view)
@@ -10788,9 +10963,39 @@ bool RunSuite39(const HostBindings &host,
     for (int v = 1; v <= 10; ++v)
       us.Push(v);
     CHECK(us.Size() == 10);
+    CHECK(!us.Overflowed());
     CHECK(us.par().count() == 10);
     CHECK(us.par().count_if([](const int &v) noexcept { return v % 2 == 0; }) ==
           5);
+    // Кап верба виден, а не молчалив: сверх 64 — дроп + Overflowed(), .par()
+    // покрывает только буферизованный префикс.
+    dota::UnitStream<int, 64> capped;
+    for (int v = 1; v <= 200; ++v)
+      CHECK(capped.Push(v) == (v <= 64));
+    CHECK(capped.Size() == 64);
+    CHECK(capped.Overflowed());
+    CHECK(capped.par().count() == 64);
+    // Полный набор без капа — ParFromSpan (сотни элементов сверх 64/128).
+    std::array<int, 200> full{};
+    for (size_t i = 0; i < full.size(); ++i)
+      full[i] = static_cast<int>(i + 1);
+    auto qfull = dota::ParFromSpan(
+        std::span<const int>(full.data(), full.size()));
+    CHECK(qfull.count() == 200);
+    CHECK(qfull.count_if([](const int &v) noexcept { return v % 2 == 0; }) ==
+          100);
+    CHECK(qfull.reduce(0, ident, plus) == 20100);
+    auto cfull = qfull.filter([](const int &v) noexcept { return v % 2 == 0; })
+                     .collect();
+    CHECK(cfull.Size() == 100);
+    for (uint32_t i = 0; i < cfull.Size(); ++i)
+      CHECK(cfull[i] == static_cast<int>(i + 1) * 2);
+    dota::ObjectStream<int, 128> os;
+    for (int v = 1; v <= 200; ++v)
+      os.Push(v);
+    CHECK(os.Size() == 128);
+    CHECK(os.Overflowed());
+    CHECK(os.par().count() == 128);
   }
 
   // 4. Parallel algorithms: same permutation/counts as sequential references.
@@ -10885,33 +11090,51 @@ bool RunSuite39(const HostBindings &host,
     th.join();
     CHECK(scope_ok);
     CHECK(acc.load() == 42);
+
+    // fn::par::join — именованная точка Jobs_Join2 (эмуляция через
+    // ParallelFor(2) до заводки верба; Join — алиас того же join).
+    {
+      auto jr = fn::par::join([]() noexcept { return 20; },
+                              []() noexcept { return 22; });
+      CHECK(jr._0 + jr._1 == 42);
+      auto jr2 = fn::par::Join([]() noexcept { return 20; },
+                               []() noexcept { return 22; });
+      CHECK(jr2._0 == 20 && jr2._1 == 22);
+      int tag_a = 0, tag_b = 0;
+      fn::par::join([&]() noexcept { tag_a = 1; }, [&]() noexcept { tag_b = 2; });
+      CHECK(tag_a == 1 && tag_b == 2);
+      const int only_a =
+          fn::par::join([]() noexcept { return 7; }, []() noexcept {});
+      CHECK(only_a == 7);
+    }
   }
 
   // 6. Speculate: first confident wins, losers cancelled, waves save work.
   {
     fn::StopSource c0, c1, c2, c3;
-    bool ran[4] = {false, false, false, false};
+    // atomic: флаги ставятся воркерами пула, читаются после барьера волны.
+    std::atomic<bool> ran[4] = {false, false, false, false};
     auto v0 = fn::exec::speculate_variant(
         [&](fn::StopToken) noexcept {
-          ran[0] = true;
+          ran[0].store(true, std::memory_order_relaxed);
           return 0.5f;
         },
         &c0);
     auto v1 = fn::exec::speculate_variant(
         [&](fn::StopToken) noexcept {
-          ran[1] = true;
+          ran[1].store(true, std::memory_order_relaxed);
           return 0.9f;
         },
         &c1);
     auto v2 = fn::exec::speculate_variant(
         [&](fn::StopToken) noexcept {
-          ran[2] = true;
+          ran[2].store(true, std::memory_order_relaxed);
           return 0.95f;
         },
         &c2);
     auto v3 = fn::exec::speculate_variant(
         [&](fn::StopToken) noexcept {
-          ran[3] = true;
+          ran[3].store(true, std::memory_order_relaxed);
           return 0.1f;
         },
         &c3);
@@ -10920,7 +11143,10 @@ bool RunSuite39(const HostBindings &host,
                             v3);
     CHECK(w1.decided && w1.index == 1);
     CHECK(w1.score == 0.9f);
-    CHECK(ran[0] && ran[1] && !ran[2] && !ran[3]); // wave 2 never started
+    CHECK(ran[0].load(std::memory_order_relaxed) &&
+          ran[1].load(std::memory_order_relaxed) &&
+          !ran[2].load(std::memory_order_relaxed) &&
+          !ran[3].load(std::memory_order_relaxed)); // wave 2 never started
     CHECK(c2.stop_requested() && c3.stop_requested());
     CHECK(!c1.stop_requested()); // winner keeps its token
 
@@ -10941,6 +11167,45 @@ bool RunSuite39(const HostBindings &host,
         fn::exec::first_satisfying([](float s) noexcept { return s < 0.4f; }),
         u0, u1);
     CHECK(sat.decided && sat.index == 0);
+
+    // sender-формы: не блокируют вызывающего, та же политика и отмены волн.
+    {
+      fn::StopSource s0, s1;
+      auto w0 = fn::exec::speculate_variant(
+          [](fn::StopToken t) noexcept {
+            return t.stop_requested() ? -1.0f : 0.4f;
+          },
+          &s0);
+      auto w1 = fn::exec::speculate_variant(
+          [](fn::StopToken) noexcept { return 0.95f; }, &s1);
+      auto snd = fn::exec::speculate_sender(fn::exec::first_above(0.8f),
+                                            size_t{2}, w0, w1);
+      auto sres = SyncOffMain(std::move(snd));
+      CHECK(sres.IsOk());
+      CHECK(sres.Value().decided && sres.Value().index == 1);
+      CHECK(sres.Value().score == 0.95f);
+    }
+    // snapshot-bound варианты-сендеры: оценка читает только снапшот.
+    {
+      dota::SnapshotView snap0;
+      snap0.tick = api->GameRules_GetTick();
+      snap0.has_tick = true;
+      fn::StopSource t0, t1;
+      auto g0 = fn::exec::speculate_variant(
+          [](const dota::SnapshotView &snap,
+             fn::StopToken) noexcept -> float {
+            return static_cast<float>(snap.Size()) + 0.9f;
+          },
+          &t0);
+      auto g1 = fn::exec::speculate_variant(
+          [](fn::StopToken) noexcept { return 0.1f; }, &t1);
+      auto gsnd = fn::exec::speculate_sender(fn::exec::first_above(0.8f),
+                                             snap0, size_t{0}, g0, g1);
+      auto gres = SyncOffMain(std::move(gsnd));
+      CHECK(gres.IsOk());
+      CHECK(gres.Value().decided && gres.Value().index == 0);
+      snap0.Release();
+    }
   }
 
   // 7. Phase gate: no order physically leaves before the Orders phase.
@@ -10988,6 +11253,52 @@ bool RunSuite39(const HostBindings &host,
     CHECK(pres.HasValue() && pres->IsOk() && pres->Value() == 1);
     CHECK(host.MockPopOrders(got, 4) == 1);
     CHECK(pend2.Empty()); // emitted immediately in Orders, nothing deferred
+
+    // par-query в цепочке фаз: collect_sender() на пуле, emit — только в
+    // Orders через continues_on(Phase<Orders>()). Раньше Orders физически
+    // ничего не уходит, хотя скоринг уже посчитан.
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Think);
+    {
+      std::array<int, 32> pdata{};
+      for (size_t i = 0; i < pdata.size(); ++i)
+        pdata[i] = static_cast<int>(i);
+      fn::Vec<OrderEvent> pend3;
+      OrderEvent ev3{};
+      ev3.order = Enum::UnitOrder::MoveToPosition;
+      ev3.issuer = Handle{9};
+      ev3.target_pos = Vec3{10.0f, 20.0f, 128.0f};
+      auto pq = dota::ParFromSpan(
+          std::span<const int>(pdata.data(), pdata.size()));
+      fn::exec::AsyncSlot<int> slot3;
+      auto chained =
+          pq.filter([](const int &v) noexcept { return v % 2 == 0; })
+              .collect_sender() |
+          fn::exec::ContinuesOn(dota::Phase<dota::TickPhase::Orders>()) |
+          fn::exec::Then([&](fn::Vec<int> found) noexcept -> int {
+            int r = 0;
+            for (uint32_t i = 0; i < found.Size(); ++i)
+              r += found[i];
+            // Сумма чётных 0..30 = 240: emit только если скоринг сошёлся.
+            if (r == 240)
+              dota::PhaseGate::SubmitPhased(ev3, pend3);
+            return r;
+          });
+      CHECK(slot3.Start(std::move(chained)));
+      for (int t = 0; t < 3 && slot3.IsPending(); ++t)
+        host.Tick(400 + t, 0.033f);
+      CHECK(slot3.IsPending()); // Think: скоринг готов, emit запрещён
+      CHECK(host.MockPopOrders(got, 4) == 0);
+      CHECK(pend3.Size() == 0);
+      dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
+      for (int t = 0; t < 12 && slot3.IsPending(); ++t)
+        host.Tick(500 + t, 0.033f);
+      CHECK(slot3.IsReady());
+      auto r3 = slot3.TakeResult();
+      CHECK(r3.HasValue() && r3->IsOk() && r3->Value() == 240);
+      CHECK(host.MockPopOrders(got, 4) == 1);
+      CHECK(got[0].issuer.raw == 9);
+      CHECK(pend3.Empty()); // в Orders — сразу emit, без отложенных
+    }
 
     dota::PhaseBeacon::SetCurrent(dota::TickPhase::Unknown);
   }

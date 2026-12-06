@@ -8,11 +8,11 @@ ScopeEnter/PoolInfo` помечены комментариями в коде.
 
 | Файл | Слой | Что внутри |
 |---|---|---|
-| `sdk/include/dota/snapshot.hpp` | core | `SnapshotView`, `World::Snapshot()`, `SnapshotScheduler`, `SnapshotCost`/`MeasureSnapshotCost`, `SpatialGrid` (ячейка 256) |
-| `sdk/include/dota/phase.hpp` | core/opt-in | `TickPhase`, `PhaseBeacon`, `PhaseScheduler<P>`, `PhaseGate` |
-| `sdk/include/dota/par_query.hpp` | core/opt-in | `ParQuery<T>`, `MappedQuery`, `SnapRow`/`FillSnapRows`, `par_sort_sender` и др. |
-| `sdk/include/fn/speculate.hpp` | opt-in | `fn::exec::speculate`, `first_above`/`first_satisfying` |
-| `sdk/include/fn/parallel.hpp` | core | `par_sort/par_partition/par_minmax/par_count_if`, `reduce_unordered_f32` |
+| `sdk/include/dota/snapshot.hpp` | core | `SnapshotView`, `World::Snapshot()`, `SnapshotAcquire`/`SnapshotRelease`, `AssertSnapshotReadable`, `SnapshotScheduler`, `SnapshotCost`/`MeasureSnapshotCost`, `SpatialGrid` (ячейка 256, `Build`/`BuildPar`, `RowsInRadius`) |
+| `sdk/include/dota/phase.hpp` | core/opt-in | `TickPhase`, `PhaseBeacon` (строгий `Unknown`), `PhaseScheduler<P>`, `PhaseGate`, `StaticGatePool` |
+| `sdk/include/dota/par_query.hpp` | core/opt-in | `ParQuery<T>`, `ParFromSpan`, `MappedQuery`, `SnapRow`/`FillSnapRows`/`FillSnapRowsPar`/`SnapRowsInRadius`, `par_sort_sender` и др. |
+| `sdk/include/fn/speculate.hpp` | opt-in | `fn::exec::speculate`, `speculate_sender` (в т.ч. snapshot-bound), `first_above`/`first_satisfying` |
+| `sdk/include/fn/parallel.hpp` | core | `fn::par::join` (точка `Jobs_Join2`, `Join` — алиас), `par_sort/par_partition/par_minmax/par_count_if`, `reduce_unordered_f32` |
 | `sdk/include/fn/task.hpp` | core | `fn::par::scope` поверх `fn::Scope` |
 
 ## Три слоя на каждом примере
@@ -37,9 +37,11 @@ Query «враги в радиусе, топ по угрозе»:
 
 - low-level: `fn::StopSource c[N]` + `fn::par::ForIndex` по вариантам.
 - opt-in: `fn::exec::speculate(first_above(0.85f), vA, vB, vC)` —
-  волны на пуле, первый уверенный выигрывает, остальным `request_stop`.
+  волны на пуле, первый уверенный выигрывает, остальным `request_stop`;
+  с игрового потока — `speculate_sender(...)` (тот же результат sender'ом,
+  варианты-сендеры читают только снапшот).
 
-## Точная стоимость снапшота (байты, не оценки)
+## Точная стоимость снапшота (байты + время на тик)
 
 `MeasureSnapshotCost` считает только присутствующие колонки:
 
@@ -51,36 +53,79 @@ bytes_grid    = cells * 4 + rows * 4
 
 Эталон из Suite39 (все колонки кроме max_hp, 200 строк, 32 ячейки):
 `columns = 200*33 = 6600 Б`, `grid = 928 Б`, `total = 7528 Б`.
-Тайминги в мкс — гейт CI/live (методика: `Clock_GetRealTime` вокруг
-`World::Snapshot()` + `SpatialGrid::Build` на полном миде; бюджет тика —
-порог в тесте, а не константа в SDK). Локально не мерялось: машина слабая,
-сборка и замеры — в GitHub Actions после открытия PR.
 
-## Гейты (что проверяет Suite39, что осталось)
+Тик-кост (время) меряется в том же тесте, а не отложен в CI: `steady_clock`
+вокруг `World::Snapshot()` + `SpatialGrid::Measure/Build` на живом виде
+мока и вокруг `Measure + Build + BuildPar + SnapRowsInRadius` на эмуляции
+полного мида (3000 строк: сотни сущностей + тысячи проджектайлов,
+`bytes_columns = 3000*37 = 111000 Б` при всех колонках). Факт — печать мкс
+в логе Suite39 (`snapshot+grid tick cost`, `full-mid snapshot+grid`);
+гейт — регресс-порог 100 мс на каждую фазу (ловит регрессию алгоритма, не
+перф-бюджет тика: бюджет тика задаёт хост, в SDK константы нет).
 
+Методика переноса на живой мид (владелец): те же две точки — вокруг
+`World::Snapshot()` и вокруг `SpatialGrid::BuildPar` — на реальном миде
+под живой игрой; сверять `bytes_total` с формулой выше и мкс с логом мока.
+Ожидаемый порядок: полный мид — единицы миллисекунд (один линейный проход
+37 Б/строка + линовка), малые радиусы — k-way merge цепочек, большие —
+восходящий скан (см. `SpatialGrid::ForEachRowInRadius`).
+
+## Гейты (что проверяет Suite39)
+
+- Байты: формула выше на 200 строках и на 3000 строках полного мида;
+  время: печать мкс + регресс-порог 100 мс на живой и полной сцене.
 - Детерминизм: `reduce` на батчах 1/2/3/7/16/64 бит-в-бит равен
-  последовательному; `par_sort` равен `fn::StableSort` поэлементно
+  последовательному; отдельно 1 батч (≈1 воркер) против 10 батчей
+  (≈10 воркеров, верба `PoolInfo` нет) — бит-в-бит, включая `collect` и
+  `find_index`; `par_sort` равен `fn::StableSort` поэлементно
   (включая стабильность); `par_find` — минимальный индекс. Проверено.
-- Фазы: маяк Think → `SubmitPhased` откладывает, `MockPopOrders == 0`;
-  маяк Orders → выдача; `Schedule(Phase<Orders>())` после 3 тиков Think
-  всё ещё pending без ордеров, после перехода в Orders — emit ровно один.
-  Проверено на моке.
-- Бенчмарк par-скоринга на 4 воркерах — гейт CI/live: число воркеров
-  задаёт хост (`PoolInfo` верба нет), локально — min_batch-sweep выше.
-- Живая проверка владельца: реальный мид (сотни сущностей, тысячи
-  проджектайлов) — числа снапшота+грида в тик, поведение фаз под живой
-  игрой, пул из 6–7 воркеров вместо мок-пула.
+- Капы: `Push` сверх 64/128 дропает, ставит `Overflowed()` и честно
+  возвращает `false`; `.par()` покрывает буферизованный префикс;
+  полный набор без капа — `ParFromSpan` (200 элементов в тесте).
+  Проверено.
+- Снапшот: `SnapshotAcquire`/`SnapshotRelease` двигают счётчик живых
+  снапшотов (2 → 1 → 0 в тесте); `Release()` инвалидирует вид;
+  чтение с воркера без живого снапшота — `FN_ASSERT`. Проверено.
+- Грид: `BuildPar` бит-в-бит равен `Build` (heads/next поэлементно);
+  `RowsInRadius`/`InRadius` — строго восходящий порядок строк, попиксельно
+  равен brute-force (включая радиус 2000 на весь мир); query поверх грида —
+  `SnapRowsInRadius` + `ParQuery<SnapRow>`, `FillSnapRowsPar` == `FillSnapRows`.
+  Проверено.
+- fork-join: `fn::par::join` (точка `Jobs_Join2`, `Join` — алиас) на
+  значениях и на void-лямбдах. Проверено.
+- Спекуляция: волны, отмены проигравших, незапуск лишних волн; флаги —
+  atomic; sender-формы (`speculate_sender`, в т.ч. snapshot-bound
+  `(snap, tok)`) через `SyncOffMain` — то же решение без блокировки
+  вызывающего. Проверено.
+- Фазы (строго): маяк Think → `SubmitPhased` откладывает,
+  `MockPopOrders == 0`; `Unknown` — тоже не фаза (defer, не emit);
+  `Schedule(Phase<Orders>())` после 3 тиков Think всё ещё pending,
+  после перехода в Orders — emit ровно один; та же цепочка с par-query
+  (`collect_sender() | continues_on(Phase<Orders>()) | then(emit)`):
+  скоринг 240 посчитан на пуле, ордер ушёл только в Orders.
+  Квота на гарантию не влияет (статический пул обёрток). Проверено на моке.
+- Остаток за владельцем: живой мид под игрой — числа тик-коста,
+  поведение фаз, пул из 6–7 воркеров вместо мок-пула.
 
 ## Честные отличия от целевого дизайна
 
-- Новых Jobs-вербов нет: `join` — на `Jobs_ParallelFor(2)`, снапшот берётся
-  из `World_GetSoAView` (поле `tick` — из `GameRules_GetTick`), scope —
-  `fn::Scope` + owner-токен плагина. Вербы `Join2/SnapshotAcquire/LaneSubmit`
-  — будущий апгрейд без смены поверхности.
+- Новых Jobs-вербов нет: `fn::par::join` — на `Jobs_ParallelFor(2)` (точка
+  `Jobs_Join2` помечена в коде), снапшот берётся из `World_GetSoAView`
+  (поле `tick` — из `GameRules_GetTick`), acquire/release — SDK-счётчик
+  живых снапшотов (точка `Jobs_SnapshotAcquire/Release`), scope —
+  `fn::Scope` + owner-токен плагина. Вербы `Join2/SnapshotAcquire/Release/
+  ScopeEnter/PoolInfo` — будущий апгрейд без смены поверхности.
 - `SpatialGrid::Build` — один линейный проход (37 Б/строка читается один
-  раз); пул-билд при больших мирах — точка `ForIndex`, не обязательство.
+  раз); `BuildPar` считает ячейки на пуле (`ForIndex`), линовка индексная —
+  цепочки бит-в-бит равны. Радиус-запросы возвращают строки по возрастанию
+  (k-way merge малых прямоугольников, иначе восходящий скан).
 - `speculate` — волновая (не вытесняющая): отмена действует между волнами
-  и внутри длинных оценок через токен; волны по умолчанию — одна.
-- `ParQuery::collect()` материализуется последовательно (индексно,
-  без реаллокаций); параллельны скоринг (`reduce`) и исполнение вне
-  игрового потока (`collect_sender`).
+  и внутри длинных оценок через токен; волны по умолчанию — одна; с игрового
+  потока — только `speculate_sender` (варианты-сендеры на снапшоте, пул
+  свободен между волнами).
+- `ParQuery::collect()`/`MappedQuery` — двухпроходные параллельные
+  (`count` + параллельная запись по смещениям, порядок индексный);
+  исполнение вне игрового потока — через `collect_sender`.
+- Фазы строгие: `Unknown` — не фаза (defer, не emit); фазы не ведутся —
+  выставить маяк в `Orders` явно. Deferral не зависит от квоты
+  (статический пул обёрток `StaticGatePool`).

@@ -382,12 +382,14 @@ inline auto BestBy(
 
 template <typename FnA, typename FnB>
 requires (std::invocable<FnA&> && std::invocable<FnB&>)
-inline auto Join(FnA&& a, FnB&& b) noexcept {
+inline auto join(FnA&& a, FnB&& b) noexcept {
     using CtxT = detail::JoinCtx<std::remove_reference_t<FnA>, std::remove_reference_t<FnB>>;
     using RetA = typename CtxT::RetA;
     using RetB = typename CtxT::RetB;
 
     CtxT ctx{a, b};
+    // Точка подключения Jobs_Join2: когда хост заведёт верб парного join,
+    // обе лямбды уедут в него напрямую вместо эмуляции через ParallelFor(2).
     if (::dota::detail::g_Api && ::dota::detail::g_Api->Jobs_ParallelFor) {
         void (*thunk)(void*, uint32_t) = &CtxT::Run;
         ::dota::detail::g_Api->Jobs_ParallelFor(2u, thunk, &ctx);
@@ -405,6 +407,13 @@ inline auto Join(FnA&& a, FnB&& b) noexcept {
     } else {
         return Tuple<RetA, RetB>{ctx.slot_a.Take(), ctx.slot_b.Take()};
     }
+}
+
+// Алиас исторического имени: Join(a, b) == join(a, b).
+template <typename FnA, typename FnB>
+requires (std::invocable<FnA&> && std::invocable<FnB&>)
+inline auto Join(FnA&& a, FnB&& b) noexcept {
+    return join(std::forward<FnA>(a), std::forward<FnB>(b));
 }
 
 // ==================== Rayon-lite: par_for / par_map / par_reduce /
