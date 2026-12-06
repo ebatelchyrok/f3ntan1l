@@ -573,10 +573,12 @@ struct RangeBatch {
 // PushBottom/PopBottom — владелец (LIFO), Steal — воры (FIFO, CAS по top).
 // Переполнение PushBottom возвращает false — вызывающий маршрутизирует узел
 // в injector. Пустой PopBottom/Steal — nullptr (гонка CAS тоже nullptr).
+// Слоты buf_ — atomic (relaxed): владелец пишет слот конкурентно с чтением
+// воров; упорядоченность даёт пара top_/bottom_ (классика Chase-Lev).
 class ChaseLevDeque {
   static constexpr int64_t kCap = 2048;
   static constexpr int64_t kMask = kCap - 1;
-  std::array<JobNode *, 2048> buf_{};
+  std::array<std::atomic<JobNode *>, 2048> buf_{};
   alignas(64) std::atomic<int64_t> top_{0};
   alignas(64) std::atomic<int64_t> bottom_{0};
 
@@ -586,7 +588,7 @@ public:
     const int64_t t = top_.load(std::memory_order_acquire);
     if (b - t >= kCap)
       return false;
-    buf_[static_cast<size_t>(b & kMask)] = n;
+    buf_[static_cast<size_t>(b & kMask)].store(n, std::memory_order_relaxed);
     bottom_.store(b + 1, std::memory_order_release);
     return true;
   }
@@ -595,7 +597,7 @@ public:
     bottom_.store(b, std::memory_order_seq_cst);
     const int64_t t = top_.load(std::memory_order_seq_cst);
     if (t <= b) {
-      JobNode *n = buf_[static_cast<size_t>(b & kMask)];
+      JobNode *n = buf_[static_cast<size_t>(b & kMask)].load(std::memory_order_relaxed);
       if (t == b) {
         int64_t expect = t;
         if (!top_.compare_exchange_strong(expect, t + 1,
@@ -615,7 +617,7 @@ public:
     const int64_t b = bottom_.load(std::memory_order_acquire);
     if (t >= b)
       return nullptr;
-    JobNode *n = buf_[static_cast<size_t>(t & kMask)];
+    JobNode *n = buf_[static_cast<size_t>(t & kMask)].load(std::memory_order_relaxed);
     if (!top_.compare_exchange_strong(t, t + 1, std::memory_order_seq_cst,
                                       std::memory_order_relaxed)) {
       return nullptr;
@@ -635,7 +637,8 @@ public:
     const int64_t b = bottom_.load(std::memory_order_acquire);
     size_t n = 0;
     for (int64_t i = t; i < b; ++i) {
-      JobNode *node = buf_[static_cast<size_t>(i & kMask)];
+      JobNode *node =
+          buf_[static_cast<size_t>(i & kMask)].load(std::memory_order_relaxed);
       if (node && node->owner_token == owner)
         ++n;
     }
@@ -2194,22 +2197,32 @@ public:
     return id;
   }
 
-  void ScopeExit(uint64_t scope_id) {
+  // true = scope дренирован и закрыт. false = карантин: таймаут вышел, а
+  // задачи с ctx в памяти плагина ещё живы — scope, счётчики и ожидания
+  // оставлены как есть (stop уже запрошен), unload/reload обязан дождаться
+  // CancelByOwner, освобождать память плагина и выгружать модуль нельзя.
+  bool ScopeExit(uint64_t scope_id) {
     if (scope_id == 0)
-      return;
+      return true;
     uint64_t owner = 0;
     {
       std::lock_guard<std::mutex> lock(mtx_);
       auto it = scopes_.find(scope_id);
       if (it == scopes_.end())
-        return; // идемпотентно: повторный выход или чужой scope
+        return true; // идемпотентно: повторный выход или чужой scope
       owner = it->second.owner_token;
       it->second.stop_requested.store(1, std::memory_order_release);
     }
-    // Дренирование с таймаутом (§6.4 Р7): ждём кооперативного завершения,
-    // при таймауте называем зависших через LogInflightLocked и возвращаемся —
-    // reload работает с диагностикой, а не висит немо.
+    // Дренирование с таймаутом (§6.4 Р7): ждём кооперативного завершения.
+    // Карантин вместо освобождения: возврат при живых задачах — это UAF при
+    // reload, поэтому неуспех не стирает scope, а запрещает unload.
     const bool ok = DrainOwner(owner, scope_id, kScopeDrainTimeoutNs, true);
+    if (!ok) {
+      std::lock_guard<std::mutex> lock(mtx_);
+      LogInflightLocked(owner, scope_id);
+      cancel_cv_.notify_all();
+      return false;
+    }
     {
       std::lock_guard<std::mutex> lock(mtx_);
       for (auto it = waits_.begin(); it != waits_.end();) {
@@ -2227,10 +2240,9 @@ public:
         if (stack.empty())
           owner_scopes_.erase(os);
       }
-      if (!ok)
-        LogInflightLocked(owner, scope_id);
       cancel_cv_.notify_all();
     }
+    return true;
   }
 
   std::shared_ptr<JobWait> FindWaitLocked(uint64_t id) {
@@ -2707,7 +2719,7 @@ void Jobs_PoolInfo(dota::JobsPoolInfo *out);
 uint64_t Jobs_Spawn(const dota::JobsTaskDesc *desc);
 void Jobs_Join2(uint64_t a, uint64_t b);
 uint64_t Jobs_ScopeEnter(uint64_t owner_token);
-void Jobs_ScopeExit(uint64_t scope_id);
+bool Jobs_ScopeExit(uint64_t scope_id);
 bool Jobs_YieldNow();
 uint64_t Jobs_NowNs();
 uint64_t Jobs_TickRemainingNs();

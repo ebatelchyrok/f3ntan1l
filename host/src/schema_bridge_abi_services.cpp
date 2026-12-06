@@ -400,8 +400,8 @@ uint64_t Jobs_ScopeEnter(uint64_t owner_token) {
   return host::g_JobSystem.ScopeEnter(owner_token);
 }
 
-void Jobs_ScopeExit(uint64_t scope_id) {
-  host::g_JobSystem.ScopeExit(scope_id);
+bool Jobs_ScopeExit(uint64_t scope_id) {
+  return host::g_JobSystem.ScopeExit(scope_id);
 }
 
 bool Jobs_YieldNow() { return host::g_JobSystem.YieldNow(); }

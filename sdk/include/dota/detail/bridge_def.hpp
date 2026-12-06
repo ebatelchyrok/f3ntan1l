@@ -825,7 +825,7 @@
   X(uint64_t, Jobs_Spawn, (const dota::JobsTaskDesc *desc))                   \
   X(void, Jobs_Join2, (uint64_t a, uint64_t b))                                \
   X(uint64_t, Jobs_ScopeEnter, (uint64_t owner_token))                        \
-  X(void, Jobs_ScopeExit, (uint64_t scope_id))                                 \
+  X(bool, Jobs_ScopeExit, (uint64_t scope_id))                                 \
   X(bool, Jobs_YieldNow, ())                                                  \
   X(uint64_t, Jobs_NowNs, ())                                                 \
   X(uint64_t, Jobs_TickRemainingNs, ())                                       \

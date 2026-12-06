@@ -11966,10 +11966,10 @@ bool RunSuite57_JobsV2(const HostBindings &host,
     d.owner_token = 0x5708ULL;
     api->Jobs_Join2(api->Jobs_Spawn(&d), 0);
     CHECK(done.load(std::memory_order_acquire) == 1);
-    api->Jobs_ScopeExit(scope);
-    api->Jobs_ScopeExit(scope); // идемпотентно
-    api->Jobs_ScopeExit(0);
-    api->Jobs_ScopeExit(0xDEADULL);
+    CHECK(api->Jobs_ScopeExit(scope)); // дренирован — true
+    CHECK(api->Jobs_ScopeExit(scope)); // идемпотентно — true
+    CHECK(api->Jobs_ScopeExit(0));
+    CHECK(api->Jobs_ScopeExit(0xDEADULL));
   }
 
   // 9. LaneSubmit: невалидная полоса — 0; Critical обгоняет Background.

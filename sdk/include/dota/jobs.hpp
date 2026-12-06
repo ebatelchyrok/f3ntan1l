@@ -45,10 +45,12 @@ inline ScopeId scope_enter(uint64_t owner_token) noexcept {
     return detail::g_Api->Jobs_ScopeEnter(owner_token);
 }
 
-inline void scope_exit(ScopeId scope) noexcept {
+// true = scope дренирован и закрыт; false = карантин хоста (задачи живы):
+// память плагина освобождать и выгружать модуль нельзя, добьёт CancelByOwner.
+inline bool scope_exit(ScopeId scope) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_ScopeExit)
-        return;
-    detail::g_Api->Jobs_ScopeExit(scope);
+        return true; // пула нет — дренировать нечего
+    return detail::g_Api->Jobs_ScopeExit(scope);
 }
 
 inline bool yield_now() noexcept {
@@ -146,6 +148,7 @@ inline void wait(JobHandle a, JobHandle b) noexcept {
 
 // Core-scope: явные Enter/Exit, никакой магии в деструкторе — выход всегда
 // виден в коде (scope.Exit()). Незакрытый scope подбирает CancelByOwner.
+// Exit возвращает false при карантине: задачи живы, unload запрещён.
 struct Scope {
     ScopeId id = kInvalidScope;
 
@@ -154,11 +157,13 @@ struct Scope {
         s.id = ll::scope_enter(owner);
         return s;
     }
-    void Exit() noexcept {
-        if (id != kInvalidScope) {
-            ll::scope_exit(id);
-            id = kInvalidScope;
-        }
+    bool Exit() noexcept {
+        if (id == kInvalidScope)
+            return true;
+        if (!ll::scope_exit(id))
+            return false; // карантин: id сохранён для повтора
+        id = kInvalidScope;
+        return true;
     }
 };
 
@@ -192,11 +197,12 @@ inline bool yield_if_needed() noexcept {
 
 // Structured scope вокруг f: вход, работа, дренированный выход.
 // Эквивалент: auto s = Scope::Enter(owner); f(s); s.Exit();
+// Возвращает false при карантине (задачи живы, unload запрещён).
 template <typename Fn>
-inline void with_scope(uint64_t owner, Fn& f) noexcept {
+inline bool with_scope(uint64_t owner, Fn& f) noexcept {
     Scope s = Scope::Enter(owner);
     f(s);
-    s.Exit();
+    return s.Exit();
 }
 
 } // namespace dota::jobs::opt
