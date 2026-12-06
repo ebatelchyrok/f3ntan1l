@@ -80,7 +80,6 @@ struct AngleDeg {
     constexpr AngleDeg() noexcept = default;
     constexpr explicit AngleDeg(float deg) noexcept : degrees(deg) {}
 
-    constexpr float ToRadians() const noexcept { return degrees * (3.1415926535f / 180.0f); }
     // Opaque-angle projections (SAM-62 §3.1): the only Radians conversions.
     constexpr explicit AngleDeg(Radians r) noexcept
         : degrees(r.value() * (180.0f / 3.1415926535f)) {}

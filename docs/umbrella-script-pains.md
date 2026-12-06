@@ -39,6 +39,30 @@
 | 4 | `scripts.rar` | Архив владельца | Нераскрыт | В окружении Muse не открылся [П]; на дедике распаковать и включить в корпус перед S2 |
 | 5 | Каталог script-manager (`catalog.json` → `https://raw.githubusercontent.com/4uJIuH/umbrella-scripts/main/scripts/manager/catalog.json`): `control_ally.lua` (10 409 строк), `incoming_damage_hud.lua` (1 846), `fog_of_war_predictor.lua` (1 486), `dynamic_island_dota.lua` (12 733+), `invoker_ss.lua` (10 273), `self_play_bot__last_hit.lua` (713), `enemy_cooldowns.lua` (470), `tinker_auto_farm__damage.lua` (345), `musicui.lua` (127 793), `achievements.lua`, `ai_chat_responder.lua`, `techies_brain.lua`, `ArcWardenWavePusher.lua`, `mana_void_killer.lua`, `dota1x6_pack.lua`, `meepo_v2.lua`, `beastmaster_razorbacks.lua`, `auto_stack`, `auto_spark.lua`, `courier_build_route.lua`, `self_play_bot__roshan.lua`, `qLocalizer` (вшит в 62 файла), `ulib` (вендорится в 3 пакета) и др. | 241 скрипт → 508 Lua-файлов, успешно 240/241 | 558 965 строк, 54 МБ [К] | Включать в реестр наравне с loose-паком |
 
+### Проверка наличия пака в репозитории и статус пофайлового инвентаря
+
+Поиск по именам файлов пака в репозитории и в /tmp совпадений не дал: `Tinker.lua`, `pl_v2.lua`, `cooldown.lua`, `Bottle_Tracker.lua`, `courier_inv.lua`, `fpsboost_s.lua`, `qLocalizer.lua`, `show_me_xp.lua`, `script_manager.lua`, `script-pack-deep-dive.md`, `report-*.md`, `catalog.json`, `*autobrain*`, `*script*pack*`, владельческие `*.zip`/`scripts.rar`. Широкий проход по `**/*.zip`/`**/*.rar` владельческих архивов не показал (в выдаче посторонний `third_party/wrapper-master.zip`). Маркеры содержимого пака (`OnPrepareUnitOrders`, `version_marker`, `musicui`, `GetOrderQueue`) встречаются только в наших docs/TASK/плагинах — чужих Lua-файлов в репозитории нет. Размеры/строки по несуществующим здесь файлам не восстанавливаю: выдумывать улики нельзя.
+
+| Часть пака | Что должно быть в инвентаре | Статус |
+|---|---|---|
+| 34 loose-файла | имя, байты и строки каждого файла | Файлов нет в репозитории; брать из отчёта П/дедика |
+| autobrain master + 0.1.415 | состав обоих zip и дельта версий | Zip нет в репозитории; проект считать один раз, дельта зафиксирована ниже |
+| `scripts.rar` | состав после распаковки | Архива нет в репозитории; распаковать и включить на дедике |
+| каталог script-manager | 241 скрипт / 508 файлов, успешно 240/241 | Дампа нет в репозитории; брать из отчёта К |
+
+Как снять недостающее на дедике, где пак есть:
+
+```sh
+PACK_DIR=/path/to/owner-pack
+find "$PACK_DIR" -maxdepth 2 -type f \( -name '*.lua' -o -name '*.txt' -o -name '*.zip' -o -name '*.rar' \) -print | sort
+find "$PACK_DIR" -maxdepth 1 -type f \( -name '*.lua' -o -name '*.txt' \) -print0 | sort -z | xargs -0 wc -l -c
+mkdir -p /tmp/sam67-pack/scripts-rar /tmp/sam67-pack/autobrain-master /tmp/sam67-pack/autobrain-0.1.415
+unrar x "$PACK_DIR/scripts.rar" /tmp/sam67-pack/scripts-rar/
+unzip -q "$PACK_DIR"/*autobrain*master*.zip -d /tmp/sam67-pack/autobrain-master
+unzip -q "$PACK_DIR"/*autobrain*0.1.415*.zip -d /tmp/sam67-pack/autobrain-0.1.415
+find /tmp/sam67-pack -type f -print0 | sort -z | xargs -0 wc -l -c
+```
+
 ### Autobrain master vs 0.1.415: один проект, расхождения версий (что автору пришлось чинить)
 
 Дельта версий по changelog (400+ версий) и коду [Г1] — сама по себе улика цены боли:
@@ -528,7 +552,7 @@ to print since it was added» [Г1].
 | Д2 | Сервисы наблюдения: last-seen трекер (позиция/время/источник типом) + кулдауны врагов с уверенностью (значение/момент/estimate-флаг) + таймлайн игроков и курьера | П13, П14, П15, П21, П22 | Нет: только мгновенные чтения и «maphack»-имена | ДЫРА: нужна новая задача |
 | Д3 | Игровые часы и объектные таймеры как данные: волны по линиям, кемпы/руны, статус Рошана (окно min–max), Aegis (носитель, истечение) — состояние + события | П16, П17, П22 | `map_data.gen.hpp`/`map_data.hpp` — только вард-споты, остальное честные nullptr | ДЫРА: нужна новая задача (добить `map_data` + часы) |
 | Д4 | Decision-trace и структурированный лог платформы: события решений с причинами («гейт отказал по X», «ордер ушёл/не ушёл»), изоляция ошибок колбэков | П8, П9, П30, П31 | Нет: только `Log.Write` как строка в никуда | ДЫРА: нужна новая задача |
-| Д5 | Типизированная персистентность модуля (структуры, миграции) как сервис хоста + типизированная межмодульная шина и декларативные привязки меню (`BindEnabled`) | П32, П35 | Config-скаляры; `InterceptContext` — только для пакетов | ДЫРА: нужна новая задача |
+| Д5 | Типизированная персистентность модуля (структуры, миграции) как сервис хоста + типизированная межмодульная шина и декларативные привязки меню (`BindEnabled`) | П32, П35 | Config-скаляры; `InterceptContext<OrderPayload>` есть, но без тега источника/OrderTag | ДЫРА: нужна новая задача |
 | Д6 | Дистрибуция и версионирование модулей на уровне хоста (манифест, зависимости, обновления) + контракт рантайм-лимитов с диагностикой | П29, П34, П36 | Нет: версионирование — копии файлов и мёртвые маркеры | ДЫРА: нужна новая задача |
 | Д7 | Честный предикат годности каста с типизированной причиной + результат каста как тип (покрытие П8/П11 одним механизмом, если SAM-58/59 его не закрывают) | П8, П11 | `fn::Result`/`fn::Option` есть; применения к кастам нет | Условная ДЫРА: решить в S2, покрыто ли SAM-58/59 |
 
@@ -550,8 +574,8 @@ SAM-61): **есть** (механизм в репо, добить покрыти
 | 2 | `autobrain/lib/geometry.lua`, 24 `Dist2D`-диалекта, 3 intercept-реализации (П26, П28) | 24 файла [О2] | `dx::Dist2D`/`InRange` (`dota/dx.hpp`), `Spatial::BestCircleAoE*` (`dota/services.hpp`) | частично (нет intercept/ETA) → Д1 |
 | 3 | `autobrain/lib/dedup.lua` (frame-dedup с редизайном), pending-cast реестры 8 файлов (П8, П9) | 8 файлов, ≥3 реализации | Нет платформенного дедупа/реестра подтверждений | нет → Д4 |
 | 4 | `autobrain/lib/channel_gate.lua`, ручные таймеры/флаги, `nextUpdate`/`updateDelay` (П7) | 279 / 1 196 поллингов; 41 / 313 `OnUpdate` | `dota/async.hpp`, `fn/task.hpp`, `fn/sleeper.hpp` (задел) | частично → SAM-58/59 |
-| 5 | `autobrain/lib/order.lua` (зеркало очереди TTL 2.5 с, humanizer-гонка), `Order.Wire` chaining (П9, П10, П35) | 1 lib + 79 перехватчиков `OnPrepareUnitOrders` | `InterceptContext` (`dota/services.hpp`) — только пакеты | частично → SAM-58/59 или Д7 |
-| 6 | `autobrain/lib/timing.lua` (вердикты строками), `lib/threat_data.lua` 4 176 строк, `UNKILLABLE_MODIFIERS`, `DamageTypeOverride`, `KillStealDeny` 15 (П4, П6, П33) | 4 176 строк таксономии | Типизированных future-state/таксономий нет; `buffs.gen.hpp` — только ID | нет → Д1 |
+| 5 | `autobrain/lib/order.lua` (зеркало очереди TTL 2.5 с, humanizer-гонка), `Order.Wire` chaining (П9, П10, П35) | 1 lib + 79 перехватчиков `OnPrepareUnitOrders` | `InterceptContext<OrderPayload>` (`dota/menu_and_callbacks.hpp:1065`) есть, но без тега источника/OrderTag | частично → SAM-58/59 или Д7 |
+| 6 | `autobrain/lib/timing.lua` (вердикты строками), `lib/threat_data.lua` 4 176 строк, `UNKILLABLE_MODIFIERS`, `DamageTypeOverride`, `KillStealDeny` 15 (П4, П6, П33) | 4 176 строк таксономии | Типизированных future-state/таксономий нет; `buffs.gen.hpp` — типизированные обёртки без атрибутов (dispell/pierces/delivery) | нет → Д1 |
 | 7 | `autobrain/lib/lane.lua` ~1 500 строк, `Schedule.*`, `InterceptETA`, `NextWaveArrival` (П16, П26) | ~1 500 строк | `map_data.*` — только вард-споты | нет → Д3 |
 | 8 | `autobrain/lib/march_sim.lua` + `tools/run_tests.lua`, `UpdateCreepDPS`, `ledger`/`contest` (П26, П33) | 713-строчный last-hit + симулятор | Нет sim-слоя | нет → Д1 (+SAM-41) |
 | 9 | `autobrain/lib/signal.lua` (module-singleton вместо `_G`), `recentSelfReplies` 8 (П21, П35) | 1 шина-костыль | Нет межмодульной шины | нет → Д5 |
@@ -572,10 +596,10 @@ SAM-62: GameIR, типы, прямой доступ к полям спешлов
 
 | # | Данные авторов (где лежат) | Состав полей | Объём [по отчётам] | Кодоген в репо | Покрытие |
 |---|---|---|---|---|---|
-| 1 | Абилки: 422 таблицы в `Tinker.lua`; `lib/ability_data.lua` 592 КБ; `SPELL_DMG` 510 записей + 17 OVERRIDES | cooldown/mana/cast_point/specials по уровням; спешл-ключ + тип агрегации (`t`/`avg`) + scaling (missingHP/mana, beams, primary-attr) | 592 КБ + 510 + 17 | `abilities/*.gen.hpp`, `ability_specials.gen.hpp`, `special_kinds.gen.hpp` | частично (ID есть — нет тип+агрегация+scaling как данных) → SAM-62 |
-| 2 | Герои: 399 записей в `Tinker.lua`; `lib/hero_data.lua` 133 КБ | базовые статы, таланты, фасетки | 133 КБ + 399 | `heroes/*.gen.hpp`, `all_heroes.gen.hpp` | частично (каркас есть — сверить поля талантов/фасеток в S2) → SAM-62 |
+| 1 | Абилки: 422 таблицы в `Tinker.lua`; `lib/ability_data.lua` 592 КБ; `SPELL_DMG` 510 записей + 17 OVERRIDES | cooldown/mana/cast_point/specials по уровням; спешл-ключ + тип агрегации (`t`/`avg`) + scaling (missingHP/mana, beams, primary-attr) | 592 КБ + 510 + 17 | `abilities/*.gen.hpp`, `ability_specials.gen.hpp`, `special_kinds.gen.hpp` | частично (ID и `SpecialValueKind` значения есть — нет правила агрегации, типа и scaling-семантики как данных) → SAM-62 |
+| 2 | Герои: 399 записей в `Tinker.lua`; `lib/hero_data.lua` 133 КБ | базовые статы, таланты, фасетки | 133 КБ + 399 | `heroes/*.gen.hpp` + `heroes/all_heroes.gen.hpp` (сводный индекс) | частично (каркас есть — сверить поля талантов/фасеток в S2) → SAM-62 |
 | 3 | Предметы: `lib/item_data.lua` 161 КБ; каталог Quelling в last-hit; 497 уникальных строковых имён | статы/кулдауны/спешлы предметов; бонусы (Quelling) | 161 КБ | `items/items*.gen.hpp`, `items.gen.hpp` | частично → SAM-62 |
-| 4 | Модификаторы: 2 083 литерала / 742 уникальных; `threat_data` 4 176 строк; `UNKILLABLE_MODIFIERS`; `DamageTypeOverride`; `KillStealDeny` 15 | имя → severity, чем снимается (dispell), pierces, delivery; неубиваемость; тип урона-оверрайд | 4 176 + 742 | `buffs.gen.hpp` — только ID | нет атрибутов → SAM-62 (генерируемые атрибуты данными) |
+| 4 | Модификаторы: 2 083 литерала / 742 уникальных; `threat_data` 4 176 строк; `UNKILLABLE_MODIFIERS`; `DamageTypeOverride`; `KillStealDeny` 15 | имя → severity, чем снимается (dispell), pierces, delivery; неубиваемость; тип урона-оверрайд | 4 176 + 742 | `buffs.gen.hpp` — типизированные обёртки без атрибутов | нет атрибутов (dispellable/pierces/delivery) → SAM-62 (генерируемые атрибуты данными) |
 | 5 | Мировые координаты: кемпы, маршруты (`courier_river_route_mvp`), пуллы/стаки, варды, руны, ворота | именованная точка + радиус/коробка + расписание | 237 loose + 398 каталог (1 665 `Vector(` full) | `map_data.gen.hpp` — только вард-споты | частично → SAM-62 + Д3 |
 | 6 | Авторская семантика поверх данных (НЕ данные игры — отдельный слой): severity угроз, `drop_kinds`, `sunSplitCount`, `LETHAL_MARGIN`, `SMOKE_DEDUPE_WINDOW = 8`, `lead = 40 мс`, `WAVE_PHASE = 17`, `+0.25` к респавну, `or 900` к скорости снаряда, `SAMPLES >= 3 → ±4%` | эвристики/магические константы | точечно по боли | Нет (и не должно быть данными) | Не в GameIR: это политики/пороги — в S2 решить, что из них становится параметром сервиса, а что запретом (SAM-66) |
 
@@ -601,12 +625,4 @@ SAM-62: GameIR, типы, прямой доступ к полям спешлов
 единственное изменение). Открытые пункты перед S2: распаковать `scripts.rar` и прогнать
 методики grep; сверить Д1–Д7 с живыми текстами SAM-56..66 в Linear; составить запреты рефов
 для SAM-66 (строки, ручные формулы, UI-скрейпинг, дубли хелперов).*
-
-
-
-
-
-
-
-
 

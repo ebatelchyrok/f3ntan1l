@@ -58,8 +58,6 @@ using TopicId = Hash64;
 // three clock/scalar times (Seconds <-> Duration <-> GameDur) and between
 // Radians <-> AngleDeg are the only cross-type projections.
 struct Seconds {
-  float v = 0.0f;
-
   constexpr Seconds() noexcept = default;
   constexpr explicit Seconds(float s) noexcept : v(s) {}
 
@@ -79,11 +77,12 @@ struct Seconds {
   constexpr bool operator<=(Seconds o) const noexcept { return v <= o.v; }
   constexpr bool operator>(Seconds o) const noexcept { return v > o.v; }
   constexpr bool operator>=(Seconds o) const noexcept { return v >= o.v; }
+
+ private:
+  float v = 0.0f;
 };
 
 struct Radians {
-  float v = 0.0f;
-
   constexpr Radians() noexcept = default;
   constexpr explicit Radians(float r) noexcept : v(r) {}
 
@@ -104,6 +103,9 @@ struct Radians {
   constexpr bool operator<=(Radians o) const noexcept { return v <= o.v; }
   constexpr bool operator>(Radians o) const noexcept { return v > o.v; }
   constexpr bool operator>=(Radians o) const noexcept { return v >= o.v; }
+
+ private:
+  float v = 0.0f;
 };
 
 constexpr Hash32 Hash(std::string_view s) noexcept {
@@ -1272,6 +1274,36 @@ struct HeroInfo {
 
 using UnitInfo = HeroInfo;
 using EntityInfo = HeroInfo;
+
+// Derived vitals computed ONCE from a single snapshot (core layer): one
+// read of hp/max_hp/mana/max_mana, percentages derived locally — instead of
+// N independent raw reads scattered per call site. Pass the pointer from
+// CEntity::Snapshot(); null reads as all-zero, never UB.
+struct VitalDerived {
+  float hp = 0.0f;
+  float max_hp = 0.0f;
+  float pct = 0.0f; // 0..1, 0 when max_hp <= 0
+  float mana = 0.0f;
+  float max_mana = 0.0f;
+  float mana_pct = 0.0f; // 0..1, 0 when max_mana <= 0
+  bool alive = false;
+
+  constexpr bool operator==(const VitalDerived &) const noexcept = default;
+};
+
+constexpr VitalDerived DeriveVitals(const HeroInfo *snap) noexcept {
+  VitalDerived d{};
+  if (!snap)
+    return d;
+  d.hp = snap->hp;
+  d.max_hp = snap->max_hp;
+  d.pct = snap->HealthPct();
+  d.mana = snap->mana;
+  d.max_mana = snap->max_mana;
+  d.mana_pct = snap->ManaPct();
+  d.alive = snap->is_alive;
+  return d;
+}
 
 struct ActionInfo {
   Handle id{};

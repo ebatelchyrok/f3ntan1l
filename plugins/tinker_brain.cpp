@@ -413,7 +413,7 @@ private:
         float dl = fn::Sqrt(dx * dx + dy * dy);
         if (dl <= 1.0f) return aim;
 
-        float rad = theta.ToRadians();
+        float rad = theta.AsRadians().value();
         float ct = fn::Cos(rad), st = fn::Sin(rad);
         float ux = dx / dl, uy = dy / dl;
         float d  = (fn::Min)(maxr, dl);
@@ -429,7 +429,7 @@ private:
         if (ul < 1.0f) { ux = 1.0f; uy = 0.0f; } else { ux /= ul; uy /= ul; }
 
         AngleDeg spin{90.0f * static_cast<float>(cast_idx)};
-        float rad = spin.ToRadians();
+        float rad = spin.AsRadians().value();
         float rx = ux * fn::Cos(rad) - uy * fn::Sin(rad);
         float ry = ux * fn::Sin(rad) + uy * fn::Cos(rad);
         return {me_pos.x + rx * kMultiWOffset, me_pos.y + ry * kMultiWOffset, aim.z};

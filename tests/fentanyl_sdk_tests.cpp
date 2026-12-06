@@ -2,6 +2,7 @@
 #include <dota/dota.hpp>
 #include <dota/generated/game_event_fire.gen.hpp>
 #include <fn/math.hpp>
+#include <dota/net_messages.hpp>
 
 #include <Windows.h>
 #include <array>
@@ -10833,9 +10834,52 @@ bool RunSuite38(const HostBindings &host,
   return true;
 }
 
-bool RunSuite39(const HostBindings &host,
+// ==================== SUITE 39: SpecialKey kind coverage (SAM-62 P8) ====
+// Measures the share of untagged (Float-fallback) SpecialKey rows in the
+// generated kSpecialKinds table. Informational only: a high Float share
+// means most specials still read as raw float and follow-up tag work from
+// KV-names is warranted, not a build failure.
+bool RunSuite39() {
+  std::printf("[Suite 39] SpecialKey kind coverage (P8 measurement)...\n");
+  static_assert(SpecialValueKind::Percent != SpecialValueKind::Float);
+  static_assert(
+      std::is_same_v<SpecialKindType<SpecialValueKind::Percent>::Type,
+                     Percent>);
+  const size_t total = sizeof(kSpecialKinds) / sizeof(kSpecialKinds[0]);
+  CHECK(total > 0);
+  size_t untagged = 0;
+  size_t percent = 0;
+  for (const auto &e : kSpecialKinds) {
+    if (e.kind == SpecialValueKind::Float)
+      ++untagged;
+    else if (e.kind == SpecialValueKind::Percent)
+      ++percent;
+  }
+  // SAM-62 P8 gate: Percent must be live (pinned `*_pct` keys), not dead.
+  CHECK(percent > 0);
+  const double pct =
+      static_cast<double>(untagged) * 100.0 / static_cast<double>(total);
+  const size_t tagged = total - untagged;
+  const double tagged_pct = 100.0 - pct;
+  std::printf("[Suite 39] kSpecialKinds rows=%zu untagged(Float)=%zu (%.1f%%); "
+              "Percent rows=%zu read as dota::Percent\n",
+              total, untagged, pct, percent);
+  // SAM-62 P8 acceptance (SDK-DESIGN-RU R8): the untagged share on real data
+  // decides follow-up tag work from KV-names/linked-data when it stays above
+  // 30-40%. Printed every run so the PR/CI log carries the measured share.
+  std::printf("[Suite 39] tagged(non-Float)=%zu (%.1f%%)\n", tagged,
+              tagged_pct);
+  std::printf("[Suite 39 kinds] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE 41 (SAM-60 rayon layer): snapshots, =========
+// par-query, fork-join, speculate, phases (dev). Numbered 41 for a unique
+// suite number (Suite 39 measures the generated kSpecialKinds table).
+// Both run from main().
+bool RunSuite41(const HostBindings &host,
                 const dota::detail::CoreApiTable *api) {
-  std::printf("[Suite 39] SAM-60 rayon layer: snapshots, par-query, fork-join, "
+  std::printf("[Suite 41] SAM-60 rayon layer: snapshots, par-query, fork-join, "
               "speculate, phases...\n");
   host.MockReset();
   host.MockSetTime(50.0f, 20.0f,
@@ -10934,7 +10978,7 @@ bool RunSuite39(const HostBindings &host,
           std::chrono::duration_cast<std::chrono::microseconds>(
               std::chrono::steady_clock::now() - t0)
               .count();
-      std::printf("[Suite 39] snapshot+grid tick cost: %lld us (rows=%zu "
+      std::printf("[Suite 41] snapshot+grid tick cost: %lld us (rows=%zu "
                   "cells=%zu bytes=%zu)\n",
                   us, tc.rows, bb.cells, tc.bytes_total);
       CHECK(us < 100000); // регресс-гейт (100 мс), не перф-бюджет
@@ -11009,7 +11053,7 @@ bool RunSuite39(const HostBindings &host,
           std::chrono::duration_cast<std::chrono::microseconds>(
               std::chrono::steady_clock::now() - t0)
               .count();
-      std::printf("[Suite 39] full-mid snapshot+grid: %lld us (rows=%zu "
+      std::printf("[Suite 41] full-mid snapshot+grid: %lld us (rows=%zu "
                   "cells=%zu bytes=%zu)\n",
                   bus, bcost.rows, bnd.cells, bcost.bytes_total);
       CHECK(bus < 100000);
@@ -11573,7 +11617,439 @@ bool RunSuite39(const HostBindings &host,
 
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   host.MockReset();
-  std::printf("[Suite 39] PASSED\n");
+  std::printf("[Suite 41] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE 40 (SAM-62 verb coverage) ====================
+// Runs as RunSuite40Sam62: dev already defines RunSuite40 (SAM-65 reference
+// practices) with the same signature. Both run from main().
+// Every new SAM-62 public method maps to L0 verbs and has a MockWorld test
+// (SDK-DESIGN-RU §2.4 verb-coverage gate): Orders::Submit/SubmitWithTag/
+// ReviewOrder/ResolveStage, netmsg MoveOrder/CastTargetOrder/GcMessage::Send
+// (ToAbi + Send) and events::ListenAs.
+bool RunSuite40Sam62(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 40] SAM-62 verb coverage (orders/netmsg/events)...\n");
+  host.MockReset();
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+  (void)PopAllOrders(host);
+
+  CHero me(Handle{s.hero});
+  CHECK(static_cast<bool>(me));
+  CEntity foe{Handle{s.enemy_hero}};
+  CHECK(foe.IsValid());
+  CAbility laguna{Handle{s.laguna}};
+  CHECK(laguna.IsValid());
+
+  // 1. Orders::Submit: MoveToPosition to a nonzero pos, then to map center.
+  {
+    orders::OrderBuilder b{};
+    b.order = Enum::UnitOrder::MoveToPosition;
+    b.issuer = me;
+    b.pos = WorldPos{500.0f, -200.0f, 128.0f};
+    auto rc = orders::Submit(b);
+    CHECK(rc.IsOk());
+    CHECK(rc.Value().tag.IsValid());
+    CHECK(rc.Value().order == Enum::UnitOrder::MoveToPosition);
+    auto got = PopAllOrders(host);
+    CHECK(got.size() == 1);
+    CHECK(got[0].order == Enum::UnitOrder::MoveToPosition);
+    CHECK(got[0].issuer == me.Id());
+    CHECK(got[0].target_pos.x == 500.0f);
+    CHECK(got[0].target_pos.y == -200.0f);
+
+    // WorldPos{0,0,0} is a reachable map point (mid-river), not a missing
+    // position: it must submit, never BadPosition.
+    orders::OrderBuilder mid{};
+    mid.order = Enum::UnitOrder::MoveToPosition;
+    mid.issuer = me;
+    mid.pos = WorldPos{0.0f, 0.0f, 0.0f};
+    auto mid_rc = orders::Submit(mid);
+    CHECK(mid_rc.IsOk());
+    auto mid_got = PopAllOrders(host);
+    CHECK(mid_got.size() == 1);
+    CHECK(mid_got[0].target_pos.x == 0.0f);
+    CHECK(mid_got[0].target_pos.y == 0.0f);
+  }
+
+  // 2. Orders::SubmitWithTag: fail-closed validation + custom ttl + tag echo.
+  {
+    // Missing pos for a kOrderArgPos verb, missing direction for kOrderArgDir.
+    orders::OrderBuilder no_pos{};
+    no_pos.order = Enum::UnitOrder::MoveToPosition;
+    no_pos.issuer = me;
+    CHECK(orders::SubmitWithTag(no_pos, orders::NextTag()).Error() ==
+          orders::OrderError::BadPosition);
+    CHECK(PopAllOrders(host).empty());
+
+    orders::OrderBuilder no_dir{};
+    no_dir.order = Enum::UnitOrder::MoveToDirection;
+    no_dir.issuer = me;
+    no_dir.pos = WorldPos{100.0f, 100.0f, 128.0f};
+    CHECK(orders::SubmitWithTag(no_dir, orders::NextTag()).Error() ==
+          orders::OrderError::BadDirection);
+    CHECK(PopAllOrders(host).empty());
+
+    // VectorTargetPosition with both fields submits.
+    orders::OrderBuilder vec{};
+    vec.order = Enum::UnitOrder::VectorTargetPosition;
+    vec.issuer = me;
+    vec.pos = WorldPos{100.0f, 100.0f, 128.0f};
+    vec.direction = WorldPos{1.0f, 0.0f, 0.0f};
+    CHECK(orders::Submit(vec).IsOk());
+    CHECK(PopAllOrders(host).size() == 1);
+
+    // Missing target/ability for CastTarget; None/unknown order; bad issuer.
+    orders::OrderBuilder no_target{};
+    no_target.order = Enum::UnitOrder::CastTarget;
+    no_target.issuer = me;
+    no_target.ability = laguna;
+    CHECK(orders::SubmitWithTag(no_target, orders::NextTag()).Error() ==
+          orders::OrderError::BadTarget);
+
+    orders::OrderBuilder no_ability{};
+    no_ability.order = Enum::UnitOrder::CastTarget;
+    no_ability.issuer = me;
+    no_ability.target = foe;
+    CHECK(orders::SubmitWithTag(no_ability, orders::NextTag()).Error() ==
+          orders::OrderError::BadAbility);
+
+    orders::OrderBuilder none{};
+    none.order = Enum::UnitOrder::None;
+    none.issuer = me;
+    CHECK(orders::SubmitWithTag(none, orders::NextTag()).Error() ==
+          orders::OrderError::BadOrder);
+
+    orders::OrderBuilder unknown{};
+    unknown.order = static_cast<Enum::UnitOrder>(0xDEAD);
+    unknown.issuer = me;
+    CHECK(orders::SubmitWithTag(unknown, orders::NextTag()).Error() ==
+          orders::OrderError::BadOrder);
+
+    orders::OrderBuilder no_issuer{};
+    no_issuer.order = Enum::UnitOrder::HoldPosition;
+    CHECK(orders::SubmitWithTag(no_issuer, orders::NextTag()).Error() ==
+          orders::OrderError::BadIssuer);
+    CHECK(PopAllOrders(host).empty());
+
+    // HoldPosition takes no args: submits with no pos set.
+    orders::OrderBuilder hold{};
+    hold.order = Enum::UnitOrder::HoldPosition;
+    hold.issuer = me;
+    auto hold_rc = orders::Submit(hold);
+    CHECK(hold_rc.IsOk());
+    auto hold_got = PopAllOrders(host);
+    CHECK(hold_got.size() == 1);
+    CHECK(hold_got[0].order == Enum::UnitOrder::HoldPosition);
+
+    // Custom ttl + explicit tag: receipt echoes the tag, ToAbi packs it.
+    orders::OrderBuilder ttl{};
+    ttl.order = Enum::UnitOrder::MoveToPosition;
+    ttl.issuer = me;
+    ttl.pos = WorldPos{10.0f, 20.0f, 128.0f};
+    const orders::OrderTag tag = orders::NextTag(7);
+    auto ttl_rc = orders::SubmitWithTag(ttl, tag, 4242);
+    CHECK(ttl_rc.IsOk());
+    CHECK(ttl_rc.Value().tag == tag);
+    const TaggedOrderAbi raw = ttl.ToAbi(tag, 4242);
+    CHECK(raw.ttl_ms == 4242);
+    CHECK(raw.tag_hash == orders::TagHash(tag));
+    CHECK(raw.order.target_pos.x == 10.0f);
+    CHECK(ttl.ToAbi(tag).ttl_ms == dota::detail::kDefaultOrderTtlMs);
+    CHECK(PopAllOrders(host).size() == 1);
+  }
+
+  // 3. ReviewOrder/ResolveStage: Allow submits, Veto drops, Rewrite mutates.
+  {
+    orders::OrderBuilder b{};
+    b.order = Enum::UnitOrder::MoveToPosition;
+    b.issuer = me;
+    b.pos = WorldPos{300.0f, 0.0f, 128.0f};
+
+    auto allow = orders::ReviewOrder(b, false, false);
+    CHECK(allow.stage == orders::OrderStage::Allow);
+    CHECK(allow.tag.IsValid());
+    auto allow_rc = orders::ResolveStage(allow);
+    CHECK(allow_rc.IsOk());
+    CHECK(allow_rc.Value().tag == allow.tag);
+    auto allow_got = PopAllOrders(host);
+    CHECK(allow_got.size() == 1);
+    CHECK(allow_got[0].target_pos.x == 300.0f);
+
+    auto veto_manual = orders::ReviewOrder(b, true, false);
+    CHECK(veto_manual.stage == orders::OrderStage::Veto);
+    CHECK(orders::ResolveStage(veto_manual).Error() ==
+          orders::OrderError::Vetoed);
+
+    auto veto_claim = orders::ReviewOrder(b, false, true);
+    CHECK(veto_claim.stage == orders::OrderStage::Veto);
+    CHECK(orders::ResolveStage(veto_claim).Error() ==
+          orders::OrderError::Vetoed);
+    CHECK(PopAllOrders(host).empty());
+
+    auto rewrite = orders::ReviewOrder(b, false, false);
+    rewrite.stage = orders::OrderStage::Rewrite;
+    rewrite.proposal.pos = WorldPos{600.0f, 0.0f, 128.0f};
+    CHECK(orders::ResolveStage(rewrite).IsOk());
+    auto rewrite_got = PopAllOrders(host);
+    CHECK(rewrite_got.size() == 1);
+    CHECK(rewrite_got[0].target_pos.x == 600.0f);
+  }
+
+  // 4. netmsg: MoveOrder/CastTargetOrder ToAbi + Send, GcMessage fail-closed.
+  {
+    netmsg::MoveOrder mv{};
+    mv.issuer = me.Id();
+    mv.pos = WorldPos{10.0f, 20.0f, 128.0f};
+    const StructuredOrderAbi mv_abi = mv.ToAbi();
+    CHECK(mv_abi.order == Enum::UnitOrder::MoveToPosition);
+    CHECK(mv_abi.issuer_count == 1);
+    CHECK(mv_abi.issuers[0] == me.Id());
+    CHECK(mv_abi.position.x == 10.0f);
+    CHECK(mv_abi.position.y == 20.0f);
+    mv.Send();
+    auto mv_got = PopAllOrders(host);
+    CHECK(mv_got.size() == 1);
+    CHECK(mv_got[0].order == Enum::UnitOrder::MoveToPosition);
+    CHECK(mv_got[0].issuer == me.Id());
+    CHECK(mv_got[0].target_pos.x == 10.0f);
+
+    netmsg::CastTargetOrder ct{};
+    ct.issuer = me.Id();
+    ct.target = foe.Id();
+    ct.ability = laguna.Id();
+    const StructuredOrderAbi ct_abi = ct.ToAbi();
+    CHECK(ct_abi.order == Enum::UnitOrder::CastTarget);
+    CHECK(ct_abi.target == foe.Id());
+    CHECK(ct_abi.ability == laguna.Id());
+    ct.Send();
+    auto ct_got = PopAllOrders(host);
+    CHECK(ct_got.size() == 1);
+    CHECK(ct_got[0].order == Enum::UnitOrder::CastTarget);
+    CHECK(ct_got[0].target_unit == foe.Id());
+    CHECK(ct_got[0].ability == laguna.Id());
+
+    // MockWorld has no GC corpus: Send reports failure without side effects.
+    netmsg::GcMessage<0xABCDEF01u, 8, 64> gc{};
+    gc.request[0] = 0x42;
+    CHECK(!gc.Send());
+    CHECK(gc.response_size == 0);
+  }
+
+  // 5. events::ListenAs: filtered by payload View, cursor advances past all.
+  {
+    GameEventExAbi kill{};
+    kill.name = static_cast<Hash32>(events::GameEventId::DotaPlayerKill);
+    kill.entity = me.Id();
+    kill.value_count = 1;
+    kill.values[0].key_hash =
+        static_cast<uint32_t>(events::GameEventKey::Bounty);
+    kill.values[0].type =
+        static_cast<uint8_t>(events::GameEventKeyType::Short);
+    kill.values[0].i = 300;
+    api->Events_PostGameEx(&kill);
+
+    GameEventExAbi decoy{};
+    decoy.name = static_cast<Hash32>(events::GameEventId::PlayerConnect);
+    decoy.entity = me.Id();
+    decoy.value_count = 0;
+    api->Events_PostGameEx(&decoy);
+
+    uint64_t cursor = 0;
+    int visits = 0;
+    int64_t bounty_seen = -1;
+    events::ListenAs<events::payload::DotaPlayerKill::View>(
+        cursor, [&](events::payload::DotaPlayerKill::View v) {
+          ++visits;
+          auto bounty = v.Bounty();
+          if (bounty.HasValue())
+            bounty_seen = bounty.Value();
+        });
+    CHECK(visits == 1);
+    CHECK(bounty_seen == 300);
+
+    int revisits = 0;
+    events::ListenAs<events::payload::DotaPlayerKill::View>(
+        cursor, [&](events::payload::DotaPlayerKill::View v) {
+          (void)v;
+          ++revisits;
+        });
+    CHECK(revisits == 0);
+  }
+
+  host.MockReset();
+  std::printf("[Suite 40 SAM-62] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE 40: SAM-65 reference practices, idealized ===
+//
+// Each adopted practice is exercised here on MockWorld; the suite reads as
+// the usage example for the ideal form. P1/P2/P5/P6/P7 are new SDK surface
+// from SAM-65; P3/P4/P8 pin already-landed surface (SAM-60/SAM-62) so it
+// cannot regress silently.
+bool RunSuite40(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 40] SAM-65 reference practices (OrderTag/Decision, "
+              "gated policy, query, guards, serial, derived, specials)...\n");
+  host.MockReset();
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+  (void)PopAllOrders(host);
+  const CNPC me(Handle{s.hero});
+  const CNPC enemy(Handle{s.enemy_hero});
+  CHECK(static_cast<bool>(me) && static_cast<bool>(enemy));
+
+  auto move_to = [&](float x, float y) {
+    orders::OrderBuilder b{};
+    b.order = Enum::UnitOrder::MoveToPosition;
+    b.issuer = me.Id();
+    b.pos = WorldPos{x, y, 128.0f};
+    return b;
+  };
+
+  // P1: OrderTag + OrderDecision (Allow / Veto / Rewrite as values).
+  {
+    OrderTag t0 = orders::NextTag(3);
+    OrderTag t1 = orders::NextTag(3);
+    CHECK(t0.IsValid() && t1.IsValid() && !(t0 == t1));
+
+    orders::OrderStageEvent veto_ev =
+        orders::ReviewOrder(move_to(100.0f, 200.0f), true, false);
+    CHECK(veto_ev.stage == orders::OrderDecision::Veto);
+    auto veto_r = orders::ResolveStage(veto_ev);
+    CHECK(!veto_r.IsOk() &&
+          veto_r.Error() == orders::OrderError::Vetoed);
+    OrderEvent got[4]{};
+    CHECK(host.MockPopOrders(got, 4) == 0); // veto: host untouched
+
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
+    orders::OrderStageEvent allow_ev =
+        orders::ReviewOrder(move_to(100.0f, 200.0f), false, false);
+    CHECK(allow_ev.stage == orders::OrderDecision::Allow);
+    auto ok_r = orders::ResolveStage(allow_ev);
+    CHECK(ok_r.IsOk() && ok_r.Value().tag.IsValid());
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].order == Enum::UnitOrder::MoveToPosition);
+
+    orders::OrderStageEvent rw_ev =
+        orders::ReviewOrder(move_to(100.0f, 200.0f), false, false);
+    rw_ev.stage = orders::OrderDecision::Rewrite;
+    rw_ev.proposal.pos = WorldPos{300.0f, 300.0f, 128.0f};
+    CHECK(orders::ResolveStage(rw_ev).IsOk());
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].target_pos.x == 300.0f);
+  }
+
+  // P2: Humanizer-as-platform — one gated submit (phase + budget +
+  // manual override + foreign claim), fail-closed with a reason.
+  {
+    (void)PopAllOrders(host);
+    const orders::OrderGatePolicy policy{};
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Think);
+    auto phased =
+        orders::SubmitGated(move_to(110.0f, 210.0f), policy, false, false, 8);
+    CHECK(!phased.IsOk() &&
+          phased.Error() == orders::OrderError::WrongPhase);
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
+    auto spent = orders::SubmitGated(move_to(110.0f, 210.0f), policy, false,
+                                     false, 0);
+    CHECK(!spent.IsOk() &&
+          spent.Error() == orders::OrderError::BudgetExhausted);
+    auto over = orders::SubmitGated(move_to(110.0f, 210.0f), policy, true,
+                                    false, 8);
+    CHECK(!over.IsOk() && over.Error() == orders::OrderError::Vetoed);
+    auto claimed = orders::SubmitGated(move_to(110.0f, 210.0f), policy, false,
+                                       true, 8);
+    CHECK(!claimed.IsOk() && claimed.Error() == orders::OrderError::Vetoed);
+    OrderEvent got[4]{};
+    CHECK(host.MockPopOrders(got, 4) == 0); // four gates, zero emissions
+    auto ok = orders::SubmitGated(move_to(110.0f, 210.0f), policy, false,
+                                  false, 8);
+    CHECK(ok.IsOk() && ok.Value().tag.IsValid());
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].target_pos.x == 110.0f);
+  }
+
+  // P5: low-level stays first-class — raw tagged verb and typed core submit
+  // compose over the same transport, no hidden path.
+  {
+    (void)PopAllOrders(host);
+    CHECK(orders::IssueTagged(Enum::UnitOrder::MoveToPosition, me, {},
+                              Vector{500.0f, 500.0f, 128.0f}, {}, 7u));
+    OrderEvent got[4]{};
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].target_pos.x == 500.0f);
+  }
+
+  // P3: one query protocol — UnitStream with radius over the same handles.
+  {
+    UnitStream<CNPC, 64> foes;
+    CHECK(foes.Push(me));
+    CHECK(foes.Push(enemy));
+    auto found = foes.EnemiesOf(me).Alive().ClosestTo(me.GetAbsOrigin());
+    CHECK(found.HasValue() && found->Id() == enemy.Id());
+
+    UnitStream<CNPC, 64> near;
+    CHECK(near.Push(me));
+    CHECK(near.Push(enemy));
+    near.InRadiusOf(me, Distance{500.0f}); // hero at 0,0 — enemy at 420
+    CHECK(near.Size() == 2);
+    UnitStream<CNPC, 64> tight;
+    CHECK(tight.Push(me));
+    CHECK(tight.Push(enemy));
+    tight.InRadiusOf(me, Distance{100.0f});
+    CHECK(tight.Size() == 1 && tight[0].Id() == me.Id());
+  }
+
+  // P4+P8: compile-time guards + generated typed specials, no strings.
+  {
+    const CAbility lsa_abil(Handle{s.lsa});
+    CHECK(lsa_abil.Is(AbilityId::LinaLightStrikeArray));
+    auto lsa_t = lsa_abil.As<abilities::LinaLightStrikeArray>();
+    CHECK(lsa_t.HasValue()); // Option narrowing instead of a runtime guard
+    CHECK(lsa_t->LightStrikeArrayDamage() == 180_dmg);
+    CHECK(lsa_t->LightStrikeArrayStunDuration() == 1.9_s);
+    CHECK(lsa_t->LightStrikeArrayAoe() == 250_u);
+    CHECK(lsa_t->DamageDealt() == 180.0f);
+    auto not_lsa = CAbility(Handle{s.blink}).As<abilities::LinaLightStrikeArray>();
+    CHECK(!not_lsa.HasValue());
+  }
+
+  // P7: derived state computed once from one snapshot.
+  {
+    static_assert(DeriveVitals(nullptr).pct == 0.0f);
+    static_assert(DeriveVitals(nullptr).mana_pct == 0.0f);
+    const VitalDerived v = DeriveVitals(me.Snapshot());
+    CHECK(v.alive);
+    CHECK(v.hp == 850.0f && v.max_hp == 1000.0f);
+    CHECK_NEAR(v.pct, 0.85f, 1e-6f);
+    CHECK_NEAR(v.mana_pct, 600.0f / 700.0f, 1e-6f);
+
+    const CAbility lsa_abil(Handle{s.lsa});
+    const Duration delay =
+        lsa_abil.DeliveryDelay(me, WorldPos{420.0f, 0.0f, 128.0f});
+    CHECK(delay.seconds >= 0.45f); // cast point, plus turn + half ping
+    CHECK(delay.seconds < 0.45f + 2.0f);
+  }
+
+  // P6: serial-checked handles — despawn resolves to null/Option, never UB.
+  {
+    CHECK(me.IsLive());
+    CHECK(CAbility(Handle{s.lsa}).IsLive());
+    CHECK(CModifier(Handle{s.buff}).IsLive());
+    host.MockDestroyEntity(s.enemy_hero);
+    host.Tick(900, 0.033f);
+    const CEntity ghost(Handle{s.enemy_hero});
+    CHECK(static_cast<bool>(ghost)); // still a well-formed handle...
+    CHECK(!ghost.IsLive());          // ...but serial-checked as dead
+    CHECK(ghost.Snapshot() == nullptr);
+  }
+
+  dota::PhaseBeacon::SetCurrent(dota::TickPhase::Unknown);
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  host.MockReset();
+  std::printf("[Suite 40] PASSED\n");
   return true;
 }
 
@@ -11732,7 +12208,9 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite36(host, api);
   ok = ok && RunSuite37(host, api);
   ok = ok && RunSuite38(host, api);
-  ok = ok && RunSuite39(host, api);
+  ok = ok && RunSuite39();
+  ok = ok && RunSuite41(host, api);
+  ok = ok && RunSuite40Sam62(host, api);
   ok = ok && RunSuite40(host, api);
 
   host.ShutdownHost();
