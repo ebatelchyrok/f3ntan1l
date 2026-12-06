@@ -264,7 +264,8 @@
 - Источник: `TASK.md §3` («Humanizer как платформа»); вторично — реестр П9:
   «Layer def forces `execute_fast=true` (Layer 2 must beat the humanizer)» — скрипт
   обгоняет собственный humanizer платформы; и наш код: `Order_SetHumanizerMode` —
-  пока пустая заглушка (`host/src/schema_bridge_abi_services.cpp:210-213`,
+  retained-заглушка: режим сохраняется, на live-путь не влияет (enforcement нет,
+  слот инъекции UNVERIFIED; `host/src/schema_bridge_abi_services.cpp:210-216`,
   `docs/ida_contracts/orders_projectiles_plan.md` A12).
 - Вердикт: **лучшая** (идея); нынешнее состояние у нас — заглушка, у Umbrella —
   соперник скрипта, а не сервис.
