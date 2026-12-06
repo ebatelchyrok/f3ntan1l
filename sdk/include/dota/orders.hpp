@@ -185,6 +185,10 @@ SubmitWithTag(const OrderBuilder &b, OrderTag tag,
               uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
   if (!detail::g_Api || !detail::g_Api->Orders_SubmitTagged)
     return fn::Result<OrderReceipt, OrderError>::MakeErr(OrderError::NoBridge);
+  // Fail-closed tag: seq=0 is never minted by NextTag; reject instead of
+  // emitting an untraceable order (reachable only from the SDK itself).
+  if (!tag.IsValid())
+    return fn::Result<OrderReceipt, OrderError>::MakeErr(OrderError::BadOrder);
   if (b.order == Enum::UnitOrder::None)
     return fn::Result<OrderReceipt, OrderError>::MakeErr(OrderError::BadOrder);
   if (!b.issuer.IsValid())

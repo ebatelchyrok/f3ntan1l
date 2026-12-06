@@ -10858,20 +10858,27 @@ bool RunSuite39() {
   CHECK(percent > 0);
   const double pct =
       static_cast<double>(untagged) * 100.0 / static_cast<double>(total);
+  const size_t tagged = total - untagged;
+  const double tagged_pct = 100.0 - pct;
   std::printf("[Suite 39] kSpecialKinds rows=%zu untagged(Float)=%zu (%.1f%%); "
               "Percent rows=%zu read as dota::Percent\n",
               total, untagged, pct, percent);
+  // SAM-62 P8 acceptance (SDK-DESIGN-RU R8): the untagged share on real data
+  // decides follow-up tag work from KV-names/linked-data when it stays above
+  // 30-40%. Printed every run so the PR/CI log carries the measured share.
+  std::printf("[Suite 39] tagged(non-Float)=%zu (%.1f%%)\n", tagged,
+              tagged_pct);
   std::printf("[Suite 39 kinds] PASSED\n");
   return true;
 }
 
-// ==================== SUITE 39 (SAM-60 rayon layer): snapshots, =========
-// par-query, fork-join, speculate, phases (dev). Overload of the kinds
-// suite above: this one drives MockWorld, the other measures the
-// generated kSpecialKinds table. Both run from main().
-bool RunSuite39(const HostBindings &host,
+// ==================== SUITE 41 (SAM-60 rayon layer): snapshots, =========
+// par-query, fork-join, speculate, phases (dev). Numbered 41 for a unique
+// suite number (Suite 39 measures the generated kSpecialKinds table).
+// Both run from main().
+bool RunSuite41(const HostBindings &host,
                 const dota::detail::CoreApiTable *api) {
-  std::printf("[Suite 39] SAM-60 rayon layer: snapshots, par-query, fork-join, "
+  std::printf("[Suite 41] SAM-60 rayon layer: snapshots, par-query, fork-join, "
               "speculate, phases...\n");
   host.MockReset();
   host.MockSetTime(50.0f, 20.0f,
@@ -10970,7 +10977,7 @@ bool RunSuite39(const HostBindings &host,
           std::chrono::duration_cast<std::chrono::microseconds>(
               std::chrono::steady_clock::now() - t0)
               .count();
-      std::printf("[Suite 39] snapshot+grid tick cost: %lld us (rows=%zu "
+      std::printf("[Suite 41] snapshot+grid tick cost: %lld us (rows=%zu "
                   "cells=%zu bytes=%zu)\n",
                   us, tc.rows, bb.cells, tc.bytes_total);
       CHECK(us < 100000); // регресс-гейт (100 мс), не перф-бюджет
@@ -11045,7 +11052,7 @@ bool RunSuite39(const HostBindings &host,
           std::chrono::duration_cast<std::chrono::microseconds>(
               std::chrono::steady_clock::now() - t0)
               .count();
-      std::printf("[Suite 39] full-mid snapshot+grid: %lld us (rows=%zu "
+      std::printf("[Suite 41] full-mid snapshot+grid: %lld us (rows=%zu "
                   "cells=%zu bytes=%zu)\n",
                   bus, bcost.rows, bnd.cells, bcost.bytes_total);
       CHECK(bus < 100000);
@@ -11609,7 +11616,7 @@ bool RunSuite39(const HostBindings &host,
 
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   host.MockReset();
-  std::printf("[Suite 39] PASSED\n");
+  std::printf("[Suite 41] PASSED\n");
   return true;
 }
 
@@ -12146,7 +12153,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite37(host, api);
   ok = ok && RunSuite38(host, api);
   ok = ok && RunSuite39();
-  ok = ok && RunSuite39(host, api);
+  ok = ok && RunSuite41(host, api);
   ok = ok && RunSuite40Sam62(host, api);
   ok = ok && RunSuite40(host, api);
 

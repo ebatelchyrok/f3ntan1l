@@ -302,9 +302,10 @@ codegen-rs-parity:
     exit 0
 
 # Full Rust codegen gate, hermetic: cue-check + build + tests + parity +
-# no-handwritten. Без игровых файлов: special-kinds-check (живой VPK-oracle)
-# сюда НЕ входит — см. just codegen-rs-check-full для машин с игрой
-# (R1: hermetic-гейты нельзя было прогнать без FENTANYL_VPK_DIR).
+# percent-parity + gen-config + no-handwritten. Без игровых файлов:
+# special-kinds-check (живой VPK-oracle) сюда НЕ входит — см. just
+# codegen-rs-check-full для машин с игрой; P8-инвариант Percent-корпуса
+# hermetic-проверяется через special-kinds-percent-check ниже.
 # just codegen-rs-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 codegen-rs-check:
@@ -317,11 +318,13 @@ codegen-rs-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just codegen-rs-parity
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just special-kinds-percent-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just gen-config-verify
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just no-handwritten-check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    Write-Host "ok codegen-rs-check (cue + build + tests + parity + gen-config + no-handwritten)" -ForegroundColor Green
+    Write-Host "ok codegen-rs-check (cue + build + tests + parity + percent-parity + gen-config + no-handwritten)" -ForegroundColor Green
     exit 0
 
 # Full gate для машин с игрой: hermetic-цепочка + живой VPK-oracle.
@@ -628,9 +631,11 @@ concommands-check:
 # oracle the gate FAILS loudly (a silent SKIP leaves parity unprotected).
 # The hermetic coverage for this family is `just codegen-rs-test` (kinds
 # golden unit tests incl. Percent) plus Suite 39 (P8 untagged-share).
-# NOTE (R1): после перестановки эвристики Percent над prev-таблицей рендер
-# меняет Float→Percent для корпуса *_percent — регенерируй заголовок с VPK
-# и коммить: --check покажет точный дифф.
+# NOTE (R1, round-1 review): эвристика Percent стоит над prev-таблицей, и
+# заголовок приведён к выходу генератора (весь *_percent/*Pct-корпус —
+# Percent; инвариант держит hermetic-гейт special-kinds-percent-check ниже).
+# Байт-точный паритет с VPK-oracle по-прежнему проверяет special-kinds-check
+# в codegen-rs-check-full: при смене игровых данных --check покажет дифф.
 # just special-kinds-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 special-kinds-check:
@@ -654,6 +659,59 @@ special-kinds-check:
     & $exe --emit special-kinds --canonical $canonJson --wrapper-zip 'third_party/wrapper-master.zip' --vpk-dir $vpk --canonical-kinds $kindsJson --prev-kinds $prev --out $prev --check --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host 'ok special kinds match committed header' -ForegroundColor Green
+    exit 0
+
+# Percent-parity gate, hermetic (SAM-62 P8/R1, round-1 review). The full
+# special-kinds regen needs the live VPK oracle (see special-kinds-check in
+# codegen-rs-check-full), but the P8 invariant — every SpecialKey whose name
+# ends in Pct/Percent/Percentage/Perc renders as Percent — is checkable from
+# committed files only: the SpecialKey enum in domain_ids.gen.hpp names the
+# corpus, kSpecialKinds in special_kinds.gen.hpp carries the kinds. Both the
+# generator rule (kinds.rs: percent suffix beats the prev table, pins win)
+# and this gate derive the expected set the same way (trailing Pct-word,
+# optional _N collision suffix, same pins), so a green gate means the
+# committed header carries the Percent corpus. Also prints the kind
+# distribution (untagged Float share = R8 acceptance input, measured here in
+# CI on every run). Hermetic: only committed headers, no game files.
+# just special-kinds-percent-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+special-kinds-percent-check:
+    $ErrorActionPreference = 'Stop'
+    $dom = [IO.File]::ReadAllText('sdk/include/dota/generated/domain_ids.gen.hpp')
+    $m = [regex]::Match($dom, 'enum class SpecialKey : uint32_t \{(.*?)\};', [System.Text.RegularExpressions.RegexOptions]::Singleline)
+    if (-not $m.Success) { Write-Error 'special-kinds-percent-check FAIL: no SpecialKey enum in domain_ids'; exit 1 }
+    $expected = @{}
+    foreach ($r in [regex]::Matches($m.Groups[1].Value, '(\w+)\s*=\s*0x([0-9A-Fa-f]{8})u')) {
+        $ident = $r.Groups[1].Value
+        $base = $ident -replace '_[0-9]+$', ''
+        if ($base -cmatch '(Pct|Percent|Percentage|Perc)$') { $expected[$r.Groups[2].Value.ToUpper()] = $ident }
+    }
+    if ($expected.Count -eq 0) { Write-Error 'special-kinds-percent-check FAIL: no Pct/Percent names parsed'; exit 1 }
+    $kinds = [IO.File]::ReadAllText('sdk/include/dota/generated/special_kinds.gen.hpp')
+    $rows = @{}
+    foreach ($r in [regex]::Matches($kinds, '\{0x([0-9A-Fa-f]{8})u,\s*SpecialValueKind::(\w+)\}')) {
+        $rows[$r.Groups[1].Value.ToUpper()] = $r.Groups[2].Value
+    }
+    $total = $rows.Count
+    if ($total -eq 0) { Write-Error 'special-kinds-percent-check FAIL: no kSpecialKinds rows parsed'; exit 1 }
+    $counts = @{}
+    foreach ($k in $rows.Values) { $counts[$k] = ([int]$counts[$k]) + 1 }
+    $float = [int]$counts['Float']
+    $pctN = [int]$counts['Percent']
+    $tagged = $total - $float
+    Write-Host ('special-kinds: rows={0} untagged(Float)={1} ({2:0.0}%); tagged(non-Float)={3} ({4:0.0}%); Percent={5}' -f $total, $float, (100.0*$float/$total), $tagged, (100.0*$tagged/$total), $pctN)
+    $bad = @($expected.Keys | Where-Object { $rows[$_] -ne 'Percent' })
+    if ($bad.Count -gt 0) {
+        $show = ($bad | Select-Object -First 8) -join ', '
+        Write-Error ('special-kinds-percent-check FAIL: {0} Pct/Percent-named keys are not Percent in the committed header (e.g. 0x{1}); regen with VPK: just special-kinds-check' -f $bad.Count, $show)
+        exit 1
+    }
+    $extra = @($rows.Keys | Where-Object { $rows[$_] -eq 'Percent' -and -not $expected.ContainsKey($_) })
+    if ($extra.Count -gt 0) {
+        Write-Error ('special-kinds-percent-check FAIL: {0} Percent rows without a Pct/Percent name (e.g. 0x{1}); header diverges from the generator rule' -f $extra.Count, (($extra | Select-Object -First 8) -join ', '))
+        exit 1
+    }
+    Write-Host ('ok special-kinds percent parity: {0} Pct/Percent-named keys all Percent' -f $expected.Count)
     exit 0
 
 # NOTE: ability_specials.gen.hpp, game_events.gen.hpp,
@@ -683,7 +741,8 @@ gameir-export out="gameir.json":
 # GameIR-слепками (старый/новый патч): добавленные (+) и удалённые (-)
 # ветви как плоские path=value строки. Hermetic: два JSON-файла, без игры.
 # Шаг патч-флоу: снять слепок до обновления игры, снять после, прогнать дифф —
-# вывод и есть список изменений SDK вместо ручного аудита.
+# вывод и есть список изменений SDK вместо ручного аудита. Это репорт, а не
+# гейт: exit 0 и при различиях (гейт упал бы на каждом патче игры).
 # just gameir-diff <old.json> <new.json>
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 gameir-diff old new:
@@ -704,8 +763,8 @@ gameir-diff old new:
     $d = @(Compare-Object $a $b)
     if ($d.Count -gt 0) {
         $d | ForEach-Object { Write-Host ("{0} {1}" -f $_.SideIndicator, $_.InputObject) }
-        Write-Error 'gameir-diff FAIL: snapshots differ (<= только в старом, => только в новом)'
-        exit 1
+        Write-Host ('gameir-diff: {0} differing line(s), report above (<= only in old, => only in new)' -f $d.Count)
+        exit 0
     }
     Write-Host 'ok gameIR snapshots identical' -ForegroundColor Green
     exit 0

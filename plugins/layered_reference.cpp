@@ -77,9 +77,9 @@ inline bool ReadyNukeInRange(Handle me, Handle enemy, float dist,
 // Direct order emission, no SDK tag/validation layer: raw counter, local tag
 // mix, raw verb. Upper layers (CAbility::CastTarget, Orders::Submit) pack
 // these same bytes; this path must not call orders:: helpers, so the layer
-// boundary holds by construction, not by comment. The mix mirrors
-// orders::TagHash for module 0 (same FNV spread, same dedup-window merge
-// behavior on collision); only the sequence source is local.
+// boundary holds by construction, not by comment. The mix is byte-identical
+// to orders::TagHash for module 0 (same two FNV steps, same dedup-window
+// merge behavior on collision); only the sequence source is local.
 inline uint32_t NextLowLevelSeq() noexcept {
   static uint32_t s_seq = 0;
   return ++s_seq;
@@ -90,7 +90,11 @@ inline void EmitTagged(Enum::UnitOrder kind, Handle me, Handle target,
   if (!detail::g_Api || !detail::g_Api->Orders_SubmitTagged)
     return;
   const uint32_t seq = NextLowLevelSeq();
+  // orders::TagHash{module 0, seq} step for step (module slot mixed first,
+  // exactly like the L1 Submit path, so tag bytes match across layers).
   uint32_t h = 2166136261u;
+  h ^= 0u; // module 0 (unspecified slot)
+  h *= 16777619u;
   h ^= seq;
   h *= 16777619u;
   TaggedOrderAbi req{};

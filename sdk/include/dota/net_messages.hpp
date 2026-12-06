@@ -65,10 +65,20 @@ struct CastTargetOrder {
     return ord;
   }
 
+  // Same L0 transport as MoveOrder above: net::Issue over
+  // Net_IssueStructuredOrder in the same tick logic line. ToAbi above stays
+  // as the low-level hand-packing equivalent.
   void Send() const noexcept {
-    if (!detail::g_Api || !detail::g_Api->Net_IssueStructuredOrder)
-      return;
-    detail::g_Api->Net_IssueStructuredOrder(ToAbi(), priority);
+    const CNPC npc{issuer};
+    const CEntity tgt{target};
+    const CAbility abil{ability};
+    net::Issue(net::StructuredOrder{
+        .order = Enum::UnitOrder::CastTarget,
+        .issuers = std::span<const CNPC>(&npc, 1),
+        .target = tgt,
+        .ability = abil,
+        .queue = queue,
+    }, priority);
   }
 };
 
@@ -93,7 +103,9 @@ struct GcMessage {
     size_t out_size = kRespSize;
     const bool ok = detail::g_Api->Net_RequestGC(
         kMessageId, request, kReqSize, response, &out_size);
-    response_size = ok ? out_size : 0;
+    // Fail-closed on host overrun: a recalculated size past the cap reports
+    // 0 instead of a bogus byte count, and Send still returns false.
+    response_size = (ok && out_size <= kRespSize) ? out_size : 0;
     return ok && out_size <= kRespSize;
   }
 };
