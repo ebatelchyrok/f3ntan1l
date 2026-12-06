@@ -414,7 +414,7 @@ inline fn::Option<CRune> NearestRune(Vector pos) noexcept {
   for (const CRune &r : runes) {
     if (!r)
       continue;
-    const float d = pos.Dist2D(r.Pos());
+    const float d = pos.Dist2D(r.Pos().ValueOr(Vector{}));
     if (!best.HasValue() || d < best_d) {
       best = r;
       best_d = d;

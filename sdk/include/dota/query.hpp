@@ -344,7 +344,7 @@ template <typename T, size_t MaxCap = 128> class ObjectStream {
   bool overflowed_ = false;
 
   static Vector ExtractPos(const T &obj) noexcept {
-    return Vector(obj.Pos());
+    return obj.Pos().ValueOr(Vector{});
   }
 
   template <typename ScoreFn>
