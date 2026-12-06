@@ -2,8 +2,10 @@
 
 #include "dota/detail/abi_autogen.hpp"
 #include "dota/units.hpp"
-#include "fn/core_stl.hpp"
+#include "fn/crt.hpp"
+#include "fn/option.hpp"
 #include "fn/parallel.hpp"
+#include "fn/result.hpp"
 
 #include <atomic>
 #include <cstddef>

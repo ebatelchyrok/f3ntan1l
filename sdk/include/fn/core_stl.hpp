@@ -1,37 +1,29 @@
 #pragma once
 
-// fn:: micro-STL — granular headers behind one facade.
+// fn:: compatibility umbrella (legacy entry point, SAM-61).
 //
-// Tiers (SAM-39 / SDK-DESIGN-RU.md ch. 5.2–5.3; a module earns its own
-// header when it is used by 2+ subsystems or would otherwise bloat a
-// >500-line cluster; single-use helpers stay in their owner's detail::):
-//   core:        crt, mem, option, result, span (ArrayView), fn (T0
-//                re-export + Fn), defer, enum_flags (+ hash, bits,
-//                stop_token — pre-existing standalone headers; mem/crt
-//                are the unlisted foundation)
-//   containers:  vec, flat_map, strbuf, ring_buffer, scratch_kv
-//                (vec needs option; strbuf/scratch_kv need vec)
-//   exec + math: fn/exec.hpp, fn/parallel.hpp, fn/task.hpp, fn/fixed.hpp,
-//                fn/rand.hpp, ... (separate headers, depend on this
-//                facade, never the other way round)
+// New code includes granular headers directly — one concept per header
+// (fn/option.hpp, fn/result.hpp, fn/span.hpp, ...); this umbrella exists
+// only for the dota/ consumers that have not migrated yet and is NOT
+// extended with new re-exports. No C++ exceptions, no RTTI, no CRT beyond
+// the fn::CrtApi table — COFF-safe by construction.
 //
-// Include this facade (as before) or any granular header directly: every
-// granular header is self-contained (includes what it uses) and carries no
-// new dependencies versus the split it came from. No C++
-// exceptions, no RTTI, no CRT beyond the fn::CrtApi table — COFF-safe by
-// construction, same as before the split.
+// Tier rule (SAM-61, enforced by `just fn-budget-check`): a granular header
+// includes only its own tier or a lower one (T0 core < T1 containers+algo <
+// T2 exec+math; fn/crt.hpp + fn/mem.hpp are foundation, always allowed).
+// Umbrellas that pull more than one tier are banned; this file is the only
+// grandfathered one (see docs/fn_runtime.md).
 //
 // Known deviations from ch. 5.3 (tracked, not silent):
-// - variant.hpp stays public: its only in-tree consumer today is the test
-//   suite; exec does not use it yet. Moves into exec internals once the
-//   sender model (ch. 6.2) consumes it.
-// - str.hpp is not slimmed yet: Trim/Split/Join/JsonWriter are used only by
+// - variant.hpp stays public: its only in-tree consumers today are the test
+//   suite and the test plugin; exec does not use it yet. Moves into exec
+//   internals once the sender model (ch. 6.2) consumes it.
+// - str.hpp is not slimmed yet: Split/Join/JsonWriter are used only by
 //   tests today; moving them to a host detail header needs a test->host
 //   include edge that does not exist yet.
-// - core_stl.hpp itself remains a full re-export until dota/ consumers
-//   migrate to granular includes (gated by fn-budget-check below).
-// - sleeper.hpp keeps its name (design lists time.hpp without specifying
-//   contents); rename when time.hpp gets a defined payload.
+// - sleeper.hpp keeps its name (design lists time.hpp for the T0 slot);
+//   fn/time.hpp now holds the Deadline payload, Sleeper stays as the
+//   game-time cooldown gate next to it.
 
 #include "fn/fn.hpp"
 #include "fn/vec.hpp"

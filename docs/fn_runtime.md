@@ -1,0 +1,148 @@
+# fn:: runtime v2 — состав, тиры, заимствования, исключения
+
+Источник: `SDK-DESIGN-RU.md` гл. 5 (критерий включения §5.2, тиры §5.3).
+Статус SAM-61: монолит-контент разобран (SAM-39), зонтичные включения из
+гранулярных заголовков убраны, `fn/ext.hpp` удалён (tombstone), остались
+`fn/time.hpp` + `fn/math.hpp`. Единственный grandfathered-зонтик —
+`fn/core_stl.hpp` (только для немигрировавших `dota/`-потребителей).
+
+## 1. Состав по тирам
+
+Правило: заголовок включает только свой тир или ниже; `fn/crt.hpp` +
+`fn/mem.hpp` — фундамент, разрешены всем. Проверка: `just fn-budget-check`.
+
+### T0 core — всегда; не аллоцирует вообще
+
+| Заголовок | Понятие | Аллокации |
+|---|---|---|
+| `fn/crt.hpp` | `CrtApi` (Quota/Scratch/Time/Format/Math/Panic), `FN_ASSERT`, `InitCrt` | нет |
+| `fn/mem.hpp` | `QuotaPolicy`, `ScratchPolicy`, coro-frame alloc | точка входа политик |
+| `fn/option.hpp` | `Option<T>` + `Map/Filter/AndThen/OrElse/Tap`, `Tuple` (для exec), `Ok/Err`, `co_await` | нет |
+| `fn/result.hpp` | `Result<T,E>` + `Map/MapErr/AndThen/OrElse/Tap/TapErr`, `co_await` | нет |
+| `fn/span.hpp` | `ArrayView<T>` (ptr+size, trivially copyable) | нет |
+| `fn/fn.hpp` | `Fn<R(Args...)>` (SBO-делегат 32 байта) + тонкий реэкспорт T0 | нет |
+| `fn/defer.hpp` | `Defer` (scope guard, CTAD) | нет |
+| `fn/enum_flags.hpp` | `EnumFlags<E>` | нет |
+| `fn/hash.hpp` | FNV-1a 32/64, `HashValue`, `HexEncode/HexDecode` | нет |
+| `fn/bits.hpp` | `PopCount/CLZ/CTZ/Rotl/Rotr` | нет |
+| `fn/stop_token.hpp` | `StopSource`/`StopToken` (POD-указатель) | нет |
+| `fn/sleeper.hpp` | `Sleeper`/`Interval`, `FN_ONCE_EVERY` (game-time) | нет |
+| `fn/time.hpp` | `Deadline` (wall-clock), `NowSeconds()` | нет |
+
+### T1 containers+algo — по надобности; аллокации только через политики типов
+
+| Заголовок | Понятие | Политика |
+|---|---|---|
+| `fn/vec.hpp` | `Vec<T,N,Policy>`, `SmallVec` (=Quota), `TempVec` (=Scratch) | в типе |
+| `fn/flat_map.hpp` | `FlatMap<K,V,Policy>` (open addressing) | в типе |
+| `fn/fixed.hpp` | `FixedSet/Map/Stack/Queue<N>` (без роста, fail — `false`/`nullptr`) | нет |
+| `fn/ring_buffer.hpp` | `RingBuffer<T,Cap>` | нет |
+| `fn/bitset.hpp` | `FixedBitset<N>` | нет |
+| `fn/strbuf.hpp` | `FormatFloat`, `StrBuf<N>`, `Str`, `Format` над `CrtApi::FormatStr` | Quota/нет |
+| `fn/str.hpp` | Trim/Split/Join/Parse*/case (views, без аллокаций) | нет |
+| `fn/algo.hpp` | sort/find/transform/heap/partition/`Clamp/Lerp` над span (stable) | нет |
+| `fn/rand.hpp` | `Pcg32`, `Range/Shuffle/NextFloat` | нет |
+| `fn/scratch.hpp` | `ScratchAllocSpan`, `ScratchVec` (арена тика, LIFO) | арена хоста |
+| `fn/scratch_kv.hpp` | `KvNode` (парсинг KV без аллокаций) | нет |
+| `fn/variant.hpp` | `Variant` + `Overload` (см. отклонения †) | нет |
+
+### T2 exec+math — асинхронность/математика; не аллоцирует на операцию
+
+| Заголовок | Понятие |
+|---|---|
+| `fn/exec.hpp` | сендеры P2300-подмножества, `SyncWait`, планировщики GameTick/WorkerPool |
+| `fn/parallel.hpp` | `par::` bulk/for/map-reduce/`BestBy`/`par_find`/`par_minmax` поверх Jobs ABI |
+| `fn/task.hpp` | `JoinHandle`, `Scope`, `spawn` (structured concurrency) |
+| `fn/speculate.hpp` | `speculate(policy, variants...)` — детерминированный выбор первого (SAM-60) |
+| `fn/math.hpp` | `Sqrt/Sin/Cos/Atan2` 1:1 над CrtApi (без `<cmath>` в COFF) |
+
+## 2. Отклонения (в рантайме, против буквы §5.3 — осознанно)
+
+- `variant.hpp` публичен, хотя §5.3 оставляет Variant только внутри exec:
+  потребители — тесты и тестовый плагин (`TargetAdvice`); перенос внутрь exec
+  до появления потребителя в сендерах сломает их вслепую. Перенос — когда exec
+  реально потребует Variant.
+- `str.hpp` не ужа́т: `Split/Join/JsonWriter` живут здесь, хотя §5.2 выводит
+  их в хост/`detail`. Причина: единственный потребитель — тесты; переносу нужен
+  несуществующий test→host include-край. Вывод — вместе с ним.
+- `fn/core_stl.hpp` — тонкий (45 строк) compat-зонтик для `dota/`-потребителей,
+  не монолит. Миграция 15 `dota/`-заголовков на granular-инклюды — отдельный
+  шаг, требующий прогона сборки.
+- † `fn/variant.hpp` вне тирового учёта гейта до переноса в exec: ни один
+  tiered-заголовок его не включает (только зонтик `core_stl.hpp`), поэтому
+  проверка untiered-инклюдов его не касается; попадание в T1-сумму потребовало
+  бы перезакрепления пина вслепую — отложено до переноса.
+
+## 3. Осознанные исключения (не входят — по критерию §5.2)
+
+| Кандидат | Почему не входит |
+|---|---|
+| Адаптеры span (`enumerate/zip/chain/windows/chunks`) | Ни один сценарий эталонов/гл. 6–8 не требует ленивых view: цикл по span + `par::` покрывают; удобство без сценария — не критерий |
+| Ease-кривые/интерполяции | Сценария нет (humanizer — в L3/сахар SMT-других задач); `Clamp/Lerp` в `algo.hpp` покрывают гейны/бленды |
+| Распределения сверх `Range/Shuffle/NextFloat` (Bernoulli/normal/exp) | Компонуются в одну строку на месте; сценария под именованный примитив нет |
+| Лог-обёртка | В `CrtApi` нет `Log`-верба — sink отсутствует, обёртке не на чем стоять |
+| Профилировочные счётчики тика | Та же причина: считать некуда отдавать без транспорта хоста |
+| Широкое форматирование/парсинг (`printf/scanf/iostream`-уровень) | Вне whitelist CRT; покрыто `StrBuf::Format` + `FormatFloat` |
+| `<cmath>/<cstdio>/<algorithm>` в COFF напрямую | Ловится аудитом `.obj` (externals вне whitelist); замены: `fn/math.hpp`, `StrBuf`, `fn/algo.hpp` |
+| Исключения/RTTI/TLS/global-конструкторы | Запрещены COFF-контрактом как класс |
+
+## 4. Заимствования — честно
+
+| Механизм | Откуда | Наша форма в COFF-ограничениях | Почему так |
+|---|---|---|---|
+| `Option/Result` + комбинаторы | Rust | Значения (без `std::optional`), `noexcept`, `co_await` вместо `?` | `?` нет без исключений; await — нулевой оверхед в корутинах задач |
+| `Fn` SBO-делегат | `std::function` | 32-байтный inline-буфер, без кучи/RTTI | Куча запрещена квотой тика, RTTI — контрактом |
+| `FlatMap` | robin_hood/F14 | Упрощённый open addressing + tombstones, политика в типе | Полный SwissTable не влезает в бюджет тира |
+| `Pcg32` | семейство PCG (O'Neill) | Только генератор + равномерные индексы/шаффл | Минимум под детерминированные роллы; без `<random>` (тянет CRT) |
+| Сендеры/адаптеры | P2300/`std::execution` | Подмножество без исключений/RTTI/TLS, `ExecError` вместо `exception_ptr` | Полный P2300 требует типовой инфраструктуры с аллокациями |
+| `StopToken` | P2300 `stop_token` | POD-указатель на `atomic<bool>` владельца | Токен копируется в джобы; владение — только у источника плагина |
+| `Defer` | Go `defer` | RAII-класс + CTAD, без макроса | Макросы пользователю запрещены (гигиена поверхности) |
+| `Sleeper`/`Deadline` | game-loop cooldowns / deadline-aware scheduling (§6.1, §6.6) | Game-time гейт + wall-дедлайн над `CrtApi` | Два часовых домена игры нельзя смешивать молча |
+| `ScratchVec`/арена | bump/frame-арены | LIFO + watermark хоста, graceful `Result` | Квота тика, свип при unload — owner-модель хоста |
+| `StableSort`/хип | libc++-алгоритмы | In-place, stable, `noexcept`-условный | Аллокациям в T1 здесь не место |
+
+Заимствование ради моды без сценария — не включается (см. §3).
+
+## 5. Слои: low-level ↔ core ↔ high-level (поправка владельца 2026-12-06)
+
+- **Low-level (первоклассный):** прямые вызовы `CrtApi` (`InitCrt` + таблица),
+  ручные `QuotaAlloc`-буферы, сырые verb'ы. Ничего не спрятано: любой метод core
+  разворачивается в видимую low-level последовательность.
+- **Core (нормальная разработка):** заголовки §1 — тонкие прозрачные типы,
+  ноль скрытых аллокаций/состояния.
+- **High-level (строго opt-in):** `exec`/`parallel`/`task`/`speculate`,
+  query-цепочки `dota::`. Каждая операция имеет low-level эквивалент (примеры
+  ниже) — сахар никогда не единственный путь.
+
+Тройной пример — гейт кулдауна + нормализация направления (один смысл,
+три записи; так пишется эталонный скрипт в любом из слоёв):
+
+```cpp
+// (a) целиком low-level: сырые часы + таблица CRT, ручная арифметика.
+float now = fn::detail::g_Crt->GameTime();
+if (now >= next_at_) {
+  next_at_ = now + 0.5f;
+  float len = fn::detail::g_Crt->Sqrt(dx * dx + dy * dy);
+  if (len >= 1.0f) { dx /= len; dy /= len; }
+}
+// (б) целиком core: те же операции именованными типами.
+if (gate_.TryAcquire(0.5f)) {
+  float len = fn::Sqrt(dx * dx + dy * dy);
+  if (len >= 1.0f) { dx /= len; dy /= len; }
+}
+// (в) смесь: доменный запрос + core-гейт в одной строке логики
+// (имена — из эталона sam68_stacker: Camps, Sleeper-гейт, MoveTo).
+if (auto camp = Camps::NearestUnclear(me.GetAbsOrigin());
+    camp && gate_.TryAcquire(StackerTuning::kOrderGap))
+  me.MoveTo(camp->Center(), Enum::OrderPriority::StandardCast);
+```
+
+## 6. Бюджеты и гейты
+
+Дизайн-цели (§5.3): T0 ≤ 25 КБ, T0+T1 ≤ 70 КБ, весь `fn::` ≤ 120 КБ.
+Факт: T0 ~90 КБ (корутинная машинерия `Option`/`Result` под exec — shared cost
+с задачами гл. 6), весь `fn::` ~290 КБ. Цели достижимы только вместе с
+выводом `str`-утилит и `Variant` (§2) и миграцией потребителей — то есть
+не в одну задачу. До тех пор `just fn-budget-check` держит антирост-пины
+(включая `time.hpp`/`math.hpp` SAM-61) и граф включений по тирам; `verify`
+плюс аудит `.obj` ловят externals вне whitelist.

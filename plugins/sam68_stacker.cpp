@@ -19,7 +19,7 @@
 
 #include <dota/omni.hpp>
 
-#include <cmath>
+#include <fn/math.hpp>
 
 using namespace dota;
 using namespace dota::literals;
@@ -80,7 +80,7 @@ public:
             // Pull issued this minute: leave the box so the camp spawns.
             if (!gate_.TryAcquire(StackerTuning::kOrderGap)) return;
             Vector dir{center.x - me.GetAbsOrigin().x, center.y - me.GetAbsOrigin().y, 0.0f};
-            const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y);
+            const float len = fn::Sqrt(dir.x * dir.x + dir.y * dir.y);
             if (len < 1.0f) {
                 dir = Vector{1.0f, 0.0f, 0.0f};
             } else {

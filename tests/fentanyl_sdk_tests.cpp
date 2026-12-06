@@ -1,6 +1,7 @@
 #include <dota/coff_caps.hpp>
 #include <dota/dota.hpp>
 #include <dota/generated/game_event_fire.gen.hpp>
+#include <fn/math.hpp>
 
 #include <Windows.h>
 #include <array>
@@ -11576,6 +11577,38 @@ bool RunSuite39(const HostBindings &host,
   return true;
 }
 
+bool RunSuite40(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 40] SAM-61 fn:: time + math...\n");
+  (void)host;
+  (void)api;
+  // Deadline: pure budget math (no host clock needed).
+  {
+    constexpr fn::Deadline d = fn::Deadline::At(10.0);
+    CHECK(!d.ExpiredAt(9.9));
+    CHECK(d.ExpiredAt(10.0));
+    CHECK(d.RemainingAt(4.0) == 6.0);
+  }
+  // Deadline against the host wall clock (bound via InitControlledRuntimes).
+  {
+    fn::Deadline d = fn::Deadline::After(60.0);
+    CHECK(!d.Expired());
+    CHECK(d.Remaining() > 0.0);
+    CHECK(fn::NowSeconds() > 0.0);
+  }
+  // Scalar math 1:1 over the CrtApi whitelist (host implements Crt_*).
+  {
+    CHECK_NEAR(fn::Sqrt(4.0f), 2.0f, 1e-5f);
+    CHECK_NEAR(fn::Sqrt(2.0f), 1.4142135f, 1e-5f);
+    CHECK_NEAR(fn::Sin(0.0f), 0.0f, 1e-6f);
+    CHECK_NEAR(fn::Cos(0.0f), 1.0f, 1e-6f);
+    CHECK_NEAR(fn::Atan2(0.0f, 1.0f), 0.0f, 1e-6f);
+    CHECK_NEAR(fn::Atan2(1.0f, 0.0f), 1.5707963f, 1e-4f);
+  }
+  std::printf("[Suite 40] PASSED\n");
+  return true;
+}
+
 } // namespace
 } // namespace
 
@@ -11677,6 +11710,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite37(host, api);
   ok = ok && RunSuite38(host, api);
   ok = ok && RunSuite39(host, api);
+  ok = ok && RunSuite40(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);
