@@ -3371,6 +3371,14 @@ constexpr auto StartsOn(Sender&& s, Sched sched) noexcept {
         {}, std::forward<Sender>(s), std::move(sched)};
 }
 
+// P2300 order (mirrors On(sched, sender) below): scheduler first.
+template <typename Sched, typename Sender>
+requires detail::IsSender<std::remove_cvref_t<Sender>>
+constexpr auto StartsOn(Sched sched, Sender&& s) noexcept {
+    return detail::StartsOnSender<std::decay_t<Sender>, std::decay_t<Sched>>{
+        {}, std::forward<Sender>(s), std::move(sched)};
+}
+
 // on(sched, sender) = starts_on(sched) + continues_on(sched): subscription and
 // delivery both on sched. Low-level equivalent is exactly that composition.
 template <typename Sched, typename Sender>
