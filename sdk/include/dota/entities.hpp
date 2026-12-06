@@ -135,7 +135,6 @@ public:
 #endif
 
   constexpr Handle Id() const noexcept { return h_; }
-  constexpr Handle GetHandle() const noexcept { return h_; }
   constexpr uint64_t HandleRaw() const noexcept { return h_.raw; }
   constexpr bool IsValid() const noexcept { return h_.IsValid(); }
   constexpr explicit operator bool() const noexcept { return h_.IsValid(); }
@@ -470,30 +469,26 @@ class CEntity : public CObject {
 public:
   using CObject::CObject;
 
-  int32_t Index() const noexcept { return GetIndex(); }
-  int32_t GetIndex() const noexcept {
+  int32_t Index() const noexcept {
     return detail::g_Api ? detail::g_Api->Entity_GetIndex(h_) : -1;
   }
 
-  EntityKind Kind() const noexcept { return GetKind(); }
-  EntityKind GetKind() const noexcept {
+  EntityKind Kind() const noexcept {
     return (detail::g_Api && detail::g_Api->Entity_GetKind)
                ? detail::g_Api->Entity_GetKind(h_)
                : EntityKind::Unknown;
   }
-  bool IsHero() const noexcept { return GetKind() == EntityKind::Hero; }
-  bool IsCreep() const noexcept { return GetKind() == EntityKind::Creep; }
-  bool IsTower() const noexcept { return GetKind() == EntityKind::Tower; }
-  bool IsBuilding() const noexcept { return GetKind() == EntityKind::Building; }
-  bool IsWard() const noexcept { return GetKind() == EntityKind::Ward; }
-  bool IsCourier() const noexcept { return GetKind() == EntityKind::Courier; }
-  bool IsRune() const noexcept { return GetKind() == EntityKind::Rune; }
-  bool IsTree() const noexcept { return GetKind() == EntityKind::Tree; }
-  bool IsOther() const noexcept { return GetKind() == EntityKind::Unknown; }
+  bool IsHero() const noexcept { return Kind() == EntityKind::Hero; }
+  bool IsCreep() const noexcept { return Kind() == EntityKind::Creep; }
+  bool IsTower() const noexcept { return Kind() == EntityKind::Tower; }
+  bool IsBuilding() const noexcept { return Kind() == EntityKind::Building; }
+  bool IsWard() const noexcept { return Kind() == EntityKind::Ward; }
+  bool IsCourier() const noexcept { return Kind() == EntityKind::Courier; }
+  bool IsRune() const noexcept { return Kind() == EntityKind::Rune; }
+  bool IsTree() const noexcept { return Kind() == EntityKind::Tree; }
+  bool IsOther() const noexcept { return Kind() == EntityKind::Unknown; }
 
-  std::string_view Name() const noexcept { return GetUnitName(); }
-  std::string_view GetClassName() const noexcept { return ClassName(); }
-  std::string_view GetUnitName() const noexcept {
+  std::string_view Name() const noexcept {
     return detail::g_Api ? detail::g_Api->Entity_GetUnitName(h_)
                          : std::string_view{};
   }
@@ -510,8 +505,7 @@ public:
     return detail::g_Api->Entity_GetSnapshot(h_);
   }
 
-  Enum::TeamNum Team() const noexcept { return GetTeamNum(); }
-  Enum::TeamNum GetTeamNum() const noexcept {
+  Enum::TeamNum Team() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_BaseEntity>()) {
       return static_cast<Enum::TeamNum>(p->m_iTeamNum());
@@ -522,17 +516,17 @@ public:
   }
 
   bool IsSameTeam(CEntity other) const noexcept {
-    return GetTeamNum() == other.GetTeamNum();
+    return Team() == other.Team();
   }
   bool IsEnemy(CEntity other) const noexcept {
-    Enum::TeamNum my_team = GetTeamNum();
-    Enum::TeamNum other_team = other.GetTeamNum();
+    Enum::TeamNum my_team = Team();
+    Enum::TeamNum other_team = other.Team();
     return my_team != Enum::TeamNum::None &&
            other_team != Enum::TeamNum::None && my_team != other_team;
   }
   bool IsAlly(CEntity other) const noexcept {
-    Enum::TeamNum my_team = GetTeamNum();
-    Enum::TeamNum other_team = other.GetTeamNum();
+    Enum::TeamNum my_team = Team();
+    Enum::TeamNum other_team = other.Team();
     return my_team != Enum::TeamNum::None && my_team == other_team;
   }
 
@@ -557,10 +551,8 @@ public:
     return detail::g_Api ? detail::g_Api->Entity_IsDormant(h_) : true;
   }
 
-  // Канон чтения состояния — существительное (SAM-63 §4.2): Health().
-  // GetHealth() — совместимый алиас той же строки логики, не второй путь.
-  int32_t Health() const noexcept { return GetHealth(); }
-  int32_t GetHealth() const noexcept {
+  // Канон чтения состояния — существительное (SAM-63 §4.2).
+  int32_t Health() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_BaseEntity>())
       return p->m_iHealth();
@@ -568,8 +560,7 @@ public:
     return detail::g_Api ? detail::g_Api->Entity_GetHealth(h_) : 0;
   }
 
-  int32_t MaxHealth() const noexcept { return GetMaxHealth(); }
-  int32_t GetMaxHealth() const noexcept {
+  int32_t MaxHealth() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_BaseEntity>())
       return p->m_iMaxHealth();
@@ -577,25 +568,24 @@ public:
     return detail::g_Api ? detail::g_Api->Entity_GetMaxHealth(h_) : 0;
   }
   float HealthPct() const noexcept {
-    int32_t max_hp = GetMaxHealth();
+    int32_t max_hp = MaxHealth();
     if (max_hp <= 0)
       return 0.0f;
-    float pct = static_cast<float>(GetHealth()) / static_cast<float>(max_hp);
+    float pct = static_cast<float>(Health()) / static_cast<float>(max_hp);
     return pct < 0.0f ? 0.0f : (pct > 1.0f ? 1.0f : pct);
   }
   int32_t MissingHealth() const noexcept {
-    int32_t diff = GetMaxHealth() - GetHealth();
+    int32_t diff = MaxHealth() - Health();
     return diff > 0 ? diff : 0;
   }
   ::dota::Health CurrentHealth() const noexcept {
-    return ::dota::Health{GetHealth()};
+    return ::dota::Health{Health()};
   }
   ::dota::Health MissingHealthTyped() const noexcept {
     return ::dota::Health{MissingHealth()};
   }
 
-  Vector Pos() const noexcept { return GetAbsOrigin(); }
-  Vector GetAbsOrigin() const noexcept {
+  Vector Pos() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_BaseEntity>()) {
       if (auto *sn =
@@ -608,22 +598,22 @@ public:
   }
 
   float Dist2D(CEntity other) const noexcept {
-    return GetAbsOrigin().Dist2D(other.GetAbsOrigin());
+    return Pos().Dist2D(other.Pos());
   }
   Distance DistanceTo(CEntity other) const noexcept {
     return Distance{Dist2D(other)};
   }
   Distance DistanceTo(Vector pos) const noexcept {
-    return Distance{GetAbsOrigin().Dist2D(pos)};
+    return Distance{Pos().Dist2D(pos)};
   }
   bool IsInRange(Vector pos, float r) const noexcept {
-    return h_.IsValid() && r >= 0.0f && GetAbsOrigin().IsInRange2D(pos, r);
+    return h_.IsValid() && r >= 0.0f && Pos().IsInRange2D(pos, r);
   }
   bool IsInRange(Vector pos, Distance r) const noexcept {
     return IsInRange(pos, r.units);
   }
   bool IsInRange(CEntity other, float r) const noexcept {
-    return other.h_.IsValid() && IsInRange(other.GetAbsOrigin(), r);
+    return other.h_.IsValid() && IsInRange(other.Pos(), r);
   }
   bool IsInRange(CEntity other, Distance r) const noexcept {
     return IsInRange(other, r.units);
@@ -762,7 +752,6 @@ public:
   bool IsDebuff() const noexcept {
     return detail::g_Api ? detail::g_Api->Modifier_IsDebuff(h_) : false;
   }
-  inline CNPC GetAuraOwner() const noexcept;
   inline CNPC AuraOwner() const noexcept;
   float CreationTime() const noexcept { return Field<fields::CreationTime>(); }
   bool IsAura() const noexcept {
@@ -977,15 +966,14 @@ public:
   bool IsItemAbility() const noexcept {
     return HasBehavior(Enum::AbilityBehavior::Item);
   }
-  int32_t Level() const noexcept { return GetLevel(); }
-  bool IsLearned() const noexcept { return GetLevel() > 0; }
-  int32_t GetLevel() const noexcept {
+  int32_t Level() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_DOTABaseAbility>())
       return p->m_iLevel();
 #endif
     return detail::g_Api ? detail::g_Api->Ability_GetLevel(h_) : 0;
   }
+  bool IsLearned() const noexcept { return Level() > 0; }
 
   bool IsReady() const noexcept {
     return detail::g_Api ? detail::g_Api->Ability_IsReady(h_) : false;
@@ -1011,15 +999,13 @@ public:
 #endif
     return detail::g_Api ? detail::g_Api->Ability_IsHidden(h_) : false;
   }
-  float Cooldown() const noexcept { return GetCooldown(); }
-  float GetCooldown() const noexcept {
+  float Cooldown() const noexcept {
     return detail::g_Api ? detail::g_Api->Ability_GetCooldown(h_) : 0.0f;
   }
   float CooldownTotal() const noexcept {
     return detail::g_Api ? detail::g_Api->Ability_GetCooldownTotal(h_) : 0.0f;
   }
-  int32_t Charges() const noexcept { return GetCurrentCharges(); }
-  int32_t GetCurrentCharges() const noexcept {
+  int32_t Charges() const noexcept {
     return detail::g_Api ? detail::g_Api->Ability_GetCurrentCharges(h_) : 0;
   }
   int32_t MaxCharges() const noexcept {
@@ -1027,22 +1013,19 @@ public:
   }
   bool HasCharge() const noexcept {
     const int32_t max_c = MaxCharges();
-    return max_c <= 0 || GetCurrentCharges() > 0;
+    return max_c <= 0 || Charges() > 0;
   }
-  float ManaCost() const noexcept { return GetManaCost(); }
-  float GetManaCost() const noexcept {
+  float ManaCost() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_DOTABaseAbility>())
       return static_cast<float>(p->m_iManaCost());
 #endif
     return detail::g_Api ? detail::g_Api->Ability_GetManaCost(h_) : 0.0f;
   }
-  float CastRange() const noexcept { return GetCastRange(); }
-  float GetCastRange() const noexcept {
+  float CastRange() const noexcept {
     return detail::g_Api ? detail::g_Api->Ability_GetCastRange(h_) : 0.0f;
   }
-  float CastPoint() const noexcept { return GetCastPoint(); }
-  float GetCastPoint() const noexcept {
+  float CastPoint() const noexcept {
     return detail::g_Api ? detail::g_Api->Ability_GetCastPoint(h_) : 0.0f;
   }
   bool ToggleState() const noexcept { return Field<fields::ToggleState>(); }
@@ -1295,8 +1278,7 @@ class CItem : public CAbility {
 public:
   using CAbility::CAbility;
 
-  int32_t Charges() const noexcept { return GetCurrentCharges(); }
-  int32_t GetCurrentCharges() const noexcept {
+  int32_t Charges() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_DOTA_Item>())
       return p->m_iCurrentCharges();
@@ -1503,16 +1485,14 @@ class CNPC : public CEntity {
 public:
   using CEntity::CEntity;
 
-  float Mana() const noexcept { return GetMana(); }
-  float GetMana() const noexcept {
+  float Mana() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
       return p->m_flMana();
 #endif
     return detail::g_Api ? detail::g_Api->NPC_GetMana(h_) : 0.0f;
   }
-  float MaxMana() const noexcept { return GetMaxMana(); }
-  float GetMaxMana() const noexcept {
+  float MaxMana() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
       return p->m_flMaxMana();
@@ -1520,17 +1500,17 @@ public:
     return detail::g_Api ? detail::g_Api->NPC_GetMaxMana(h_) : 0.0f;
   }
   float ManaPct() const noexcept {
-    float max_m = GetMaxMana();
+    float max_m = MaxMana();
     if (max_m <= 0.0f)
       return 0.0f;
-    float pct = GetMana() / max_m;
+    float pct = Mana() / max_m;
     return pct < 0.0f ? 0.0f : (pct > 1.0f ? 1.0f : pct);
   }
   float MissingMana() const noexcept {
-    float diff = GetMaxMana() - GetMana();
+    float diff = MaxMana() - Mana();
     return diff > 0.0f ? diff : 0.0f;
   }
-  ::dota::Mana CurrentMana() const noexcept { return ::dota::Mana{GetMana()}; }
+  ::dota::Mana CurrentMana() const noexcept { return ::dota::Mana{Mana()}; }
   ::dota::Mana MissingManaTyped() const noexcept {
     return ::dota::Mana{MissingMana()};
   }
@@ -1563,7 +1543,7 @@ public:
 
   float EffectiveHP(
       Enum::DamageType dmg_type = Enum::DamageType::Physical) const noexcept {
-    float hp = static_cast<float>(GetHealth());
+    float hp = static_cast<float>(Health());
     if (hp <= 0.0f)
       return 0.0f;
     float barrier = GetBarrier(dmg_type);
@@ -1595,23 +1575,20 @@ public:
   std::span<const TraitT>
   QueryCapabilities(bool only_castable = true) const noexcept;
 
-  float MoveSpeed() const noexcept { return GetMoveSpeed(); }
-  float GetMoveSpeed() const noexcept {
+  float MoveSpeed() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
       return static_cast<float>(p->m_iMoveSpeed());
 #endif
     return detail::g_Api ? detail::g_Api->NPC_GetMoveSpeed(h_) : 0.0f;
   }
-  int32_t GetAttackRange() const noexcept {
+  Distance AttackRange() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
-      return p->m_iAttackRange();
+      return Distance{static_cast<float>(p->m_iAttackRange())};
 #endif
-    return detail::g_Api ? detail::g_Api->NPC_GetAttackRange(h_) : 0;
-  }
-  Distance AttackRange() const noexcept {
-    return Distance{static_cast<float>(GetAttackRange())};
+    return Distance{static_cast<float>(
+        detail::g_Api ? detail::g_Api->NPC_GetAttackRange(h_) : 0)};
   }
   bool IsInAttackRange(CEntity target,
                        Distance extra_buffer = Distance{0.0f}) const noexcept {
@@ -1635,14 +1612,14 @@ public:
     return Vector{std::cos(rad), std::sin(rad), 0.0f};
   }
   Vector PosInFront(Distance dist) const noexcept {
-    return GetAbsOrigin() + Forward2D() * dist.units;
+    return Pos() + Forward2D() * dist.units;
   }
   bool IsFacing(CEntity target,
                 AngleDeg max_half_angle = AngleDeg{45.0f}) const noexcept {
     if (!h_.IsValid() || !target.Id().IsValid())
       return false;
-    Vector my_pos = GetAbsOrigin();
-    Vector tgt_pos = target.GetAbsOrigin();
+    Vector my_pos = Pos();
+    Vector tgt_pos = target.Pos();
     if (my_pos.DistanceSqr2D(tgt_pos) <= 1e-6f)
       return true;
     AngleDeg to_target{my_pos.AngleTo2D(tgt_pos)};
@@ -2244,13 +2221,13 @@ public:
     if (!physical_item)
       return;
     SubmitUnitOrder(OrderType::PickupItem, physical_item.Id(),
-                    physical_item.GetAbsOrigin(), queue, false,
+                    physical_item.Pos(), queue, false,
                     Enum::OrderPriority::Move);
   }
   void PickUpRune(CEntity rune, bool queue = false) const noexcept {
     if (!rune)
       return;
-    SubmitUnitOrder(OrderType::PickupRune, rune.Id(), rune.GetAbsOrigin(),
+    SubmitUnitOrder(OrderType::PickupRune, rune.Id(), rune.Pos(),
                     queue, false, Enum::OrderPriority::Move);
   }
   void CutTree(uint32_t tree_id, CAbility cutter = {},
@@ -2267,9 +2244,9 @@ public:
       return;
     if (!cutter)
       cutter = ResolveTreeCutter();
-    int32_t idx = temp_tree.GetIndex();
+    int32_t idx = temp_tree.Index();
     SubmitUnitOrder(OrderType::CastTargetTree, temp_tree.Id(),
-                    temp_tree.GetAbsOrigin(), queue, false,
+                    temp_tree.Pos(), queue, false,
                     Enum::OrderPriority::StandardCast, cutter.Id(),
                     idx > 0 ? idx : 0);
   }
@@ -2707,7 +2684,7 @@ public:
     }
     float eff_dmg =
         (EstimatedAttackDamageTo(target, true) - safety_margin).value;
-    return static_cast<float>(target.GetHealth()) <= eff_dmg;
+    return static_cast<float>(target.Health()) <= eff_dmg;
   }
   bool IsDenyable() const noexcept { return IsAlive() && HealthPct() < 0.5f; }
   int32_t GoldBountyMin() const noexcept {
@@ -2920,14 +2897,14 @@ public:
     if (!CanUseItems() || !target || !target.IsAlive() ||
         target.IsInvulnerable())
       return {};
-    const float mana = GetMana();
+    const float mana = Mana();
     for (ItemId id : db::LinkensPoppers()) {
       CItem it = GetItemById(static_cast<Hash32>(id), true);
       if (!it || !it.InActiveSlot() || !it.IsReady())
         continue;
-      if (it.GetManaCost() > mana)
+      if (it.ManaCost() > mana)
         continue;
-      float cr = it.GetCastRange();
+      float cr = it.CastRange();
       if (cr <= 0.0f) {
         if (const auto *ispec = db::FindItem(id);
             ispec && ispec->cast_range > 0.0f) {
@@ -3046,12 +3023,11 @@ inline CNPC CModifier::GetCaster() const noexcept {
 inline CNPC CModifier::GetParent() const noexcept {
   return detail::g_Api ? CNPC(detail::g_Api->Modifier_GetParent(h_)) : CNPC{};
 }
-inline CNPC CModifier::GetAuraOwner() const noexcept {
+inline CNPC CModifier::AuraOwner() const noexcept {
   return (detail::g_Api && detail::g_Api->Modifier_GetAuraOwner)
              ? CNPC(detail::g_Api->Modifier_GetAuraOwner(h_))
              : CNPC{};
 }
-inline CNPC CModifier::AuraOwner() const noexcept { return GetAuraOwner(); }
 inline CNPC CAbility::GetOwnerNPC() const noexcept {
   return detail::g_Api ? CNPC(detail::g_Api->Ability_GetOwnerNPC(h_)) : CNPC{};
 }
@@ -3203,7 +3179,7 @@ inline AttackClock CNPC::MeasureAttack(const CEntity &target) const noexcept {
   clock.seconds_per_attack = SecondsPerAttack();
   clock.point = AttackPoint();
   clock.projectile_speed = ProjectileSpeed();
-  clock.turn = target ? TurnTime(target.GetAbsOrigin()) : Duration{0.0f};
+  clock.turn = target ? TurnTime(target.Pos()) : Duration{0.0f};
   if (IsRanged() && clock.projectile_speed > 1.0f && target) {
     clock.projectile =
         Duration{DistanceTo(target).units / clock.projectile_speed};
@@ -3256,18 +3232,18 @@ inline CastReport CAbility::Judge(const CNPC &caster) const noexcept {
     return CastReport{CastFail::Passive};
   if (IsHidden())
     return CastReport{CastFail::Hidden};
-  if (GetLevel() <= 0 && !IsItemAbility())
+  if (Level() <= 0 && !IsItemAbility())
     return CastReport{CastFail::NotLearned};
   if (caster.IsStunned() || caster.IsHexed())
     return CastReport{CastFail::Stunned};
   if (IsItemAbility() ? !caster.CanUseItems() : caster.IsSilenced())
     return CastReport{IsItemAbility() ? CastFail::Muted : CastFail::Silenced};
-  if (GetCooldown() > 0.05f)
+  if (Cooldown() > 0.05f)
     return CastReport{CastFail::Cooldown};
-  if (GetManaCost() > caster.GetMana() + 0.01f)
+  if (ManaCost() > caster.Mana() + 0.01f)
     return CastReport{CastFail::NoMana};
   float hp_cost = HealthCost();
-  if (hp_cost > 0.0f && hp_cost >= static_cast<float>(caster.GetHealth()))
+  if (hp_cost > 0.0f && hp_cost >= static_cast<float>(caster.Health()))
     return CastReport{CastFail::NoHealth};
   if (caster.IsChannellingAbility() && !IsChannelling())
     return CastReport{CastFail::Channeling};
@@ -3298,7 +3274,7 @@ inline CastReport CAbility::JudgeOn(const CNPC &caster, const CNPC &target,
     return CastReport{CastFail::Linken};
   if (IsUnitTarget() && (shield.lotus || shield.counterspell))
     return CastReport{CastFail::Lotus};
-  float range = GetCastRange();
+  float range = CastRange();
   if (range > 0.0f && caster.DistanceTo(target).units > range + buffer.units)
     return CastReport{CastFail::OutOfRange};
   return CastReport{CastFail::Ready};
@@ -3314,7 +3290,7 @@ inline bool CAbility::WillKill(const CNPC &caster,
   if (!target.IsAlive() || target.IsUnkillable() || target.IsInvulnerable())
     return false;
   return DealtTo(caster, target).dealt.value + 0.5f >=
-         static_cast<float>(target.GetHealth());
+         static_cast<float>(target.Health());
 }
 
 inline CastError CAbility::CheckCast(const CNPC &caster,

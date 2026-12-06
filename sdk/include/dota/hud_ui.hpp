@@ -71,7 +71,7 @@ inline LayoutBox ResolveAnchor(HudAnchor anchor, int32_t index_or_handle = 0) no
             float sc = DpiScale();
             CNPC unit(Handle{static_cast<uint64_t>(index_or_handle)});
             if (!unit) unit = Heroes::GetLocal();
-            Vec3 pos = unit.GetAbsOrigin() + Vec3{0.0f, 0.0f, static_cast<float>(unit.GetHealthBarOffset())};
+            Vec3 pos = unit.Pos() + Vec3{0.0f, 0.0f, static_cast<float>(unit.GetHealthBarOffset())};
             if (auto sp = Project::ToScreen(WorldPos{pos.x, pos.y, pos.z})) {
                 float hw = 54.0f * sc;
                 float hh = 18.0f * sc;

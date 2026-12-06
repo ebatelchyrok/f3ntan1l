@@ -47,11 +47,11 @@ inline float ScoreCandidate(
             const float interval = self.BaseAttackTime().seconds / safe_aspd;
             float per_hit = self.EstimatedAttackDamageTo(enemy, false).value;
             if (per_hit < 1.0f) per_hit = 1.0f;
-            const float hp_pool = static_cast<float>(enemy.GetHealth()) +
+            const float hp_pool = static_cast<float>(enemy.Health()) +
                                   enemy.GetBarrier(Enum::DamageType::Physical);
             const float dist_beyond_range =
-                self.Pos().Dist2D(enemy.Pos()) - static_cast<float>(self.GetAttackRange());
-            const float ms = self.GetMoveSpeed();
+                self.Pos().Dist2D(enemy.Pos()) - self.AttackRange().units;
+            const float ms = self.MoveSpeed();
             const float approach =
                 dist_beyond_range > 0.0f
                     ? (dist_beyond_range / (ms > 100.0f ? ms : 300.0f))

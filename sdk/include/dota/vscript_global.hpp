@@ -398,7 +398,7 @@ inline bool IsValidEntity(CEntity entity) noexcept {
   if (!::dota::detail::g_Api || !::dota::detail::g_Api->Entity_FromIndex ||
       !::dota::detail::g_Api->Entity_GetIndex || !entity.IsValid())
     return false;
-  const int32_t index = entity.GetIndex();
+  const int32_t index = entity.Index();
   return index >= 0 &&
          ::dota::detail::g_Api->Entity_FromIndex(index).raw == entity.Id().raw;
 }

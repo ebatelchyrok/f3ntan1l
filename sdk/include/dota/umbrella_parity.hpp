@@ -559,7 +559,7 @@ public:
     return RuneType() != Enum::RuneType::Invalid;
   }
   bool IsEmpty() const noexcept {
-    return GetCurrentCharges() <= 0 && !HasRune();
+    return Charges() <= 0 && !HasRune();
   }
 };
 static_assert(sizeof(CBottle) == sizeof(CItem) &&
@@ -685,7 +685,7 @@ public:
       return false;
     if (respect_backdoor && HasBackdoorProtection())
       return false;
-    const float rng = static_cast<float>(GetAttackRange());
+    const float rng = AttackRange().units;
     if (rng <= 0.0f)
       return false;
     return IsInRange(unit, Distance{rng} + buffer);

@@ -18,7 +18,7 @@ struct CCamp {
 
     Distance DistanceTo(Vector pt) const noexcept { return Distance{pos.Dist2D(pt)}; }
     Distance DistanceTo(CEntity ent) const noexcept {
-        return ent ? DistanceTo(ent.GetAbsOrigin()) : Distance{0.0f};
+        return ent ? DistanceTo(ent.Pos()) : Distance{0.0f};
     }
 };
 

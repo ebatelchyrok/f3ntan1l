@@ -37,7 +37,6 @@ public:
   CEntity Entity() const noexcept { return CEntity(raw_.id); }
   constexpr uint32_t TreeId() const noexcept { return raw_.tree_id; }
   constexpr Vector Pos() const noexcept { return raw_.pos; }
-  constexpr Vector GetAbsOrigin() const noexcept { return raw_.pos; }
   constexpr bool IsStanding() const noexcept { return raw_.is_alive; }
   constexpr bool IsActive() const noexcept { return IsStanding(); }
   constexpr bool IsTemporary() const noexcept { return raw_.is_temp; }
@@ -58,7 +57,7 @@ public:
   }
 
   Distance DistanceTo(CEntity other) const noexcept {
-    return other ? DistanceTo(other.GetAbsOrigin()) : Distance{0.0f};
+    return other ? DistanceTo(other.Pos()) : Distance{0.0f};
   }
   Distance DistanceTo(Vector pt) const noexcept {
     return Distance{raw_.pos.Dist2D(pt)};
@@ -107,7 +106,6 @@ public:
     return raw_.type == Enum::RuneType::Shield;
   }
   constexpr Vector Pos() const noexcept { return raw_.pos; }
-  constexpr Vector GetAbsOrigin() const noexcept { return raw_.pos; }
   constexpr float SpawnTime() const noexcept { return raw_.spawn_time; }
   constexpr const RuneInfoAbi &Abi() const noexcept { return raw_; }
 
@@ -127,7 +125,7 @@ public:
   }
 
   Distance DistanceTo(CEntity other) const noexcept {
-    return other ? DistanceTo(other.GetAbsOrigin()) : Distance{0.0f};
+    return other ? DistanceTo(other.Pos()) : Distance{0.0f};
   }
   Distance DistanceTo(Vector pt) const noexcept {
     return Distance{raw_.pos.Dist2D(pt)};
@@ -156,7 +154,6 @@ public:
   constexpr Handle Id() const noexcept { return raw_.id; }
   CEntity Entity() const noexcept { return CEntity(raw_.id); }
   constexpr Vector Pos() const noexcept { return raw_.pos; }
-  constexpr Vector GetAbsOrigin() const noexcept { return raw_.pos; }
   constexpr float DropTime() const noexcept { return raw_.spawn_time; }
   constexpr const PhysicalItemInfoAbi &Abi() const noexcept { return raw_; }
 
@@ -178,7 +175,7 @@ public:
   }
 
   Distance DistanceTo(CEntity other) const noexcept {
-    return other ? DistanceTo(other.GetAbsOrigin()) : Distance{0.0f};
+    return other ? DistanceTo(other.Pos()) : Distance{0.0f};
   }
   Distance DistanceTo(Vector pt) const noexcept {
     return Distance{raw_.pos.Dist2D(pt)};
@@ -213,18 +210,17 @@ public:
     return static_cast<BuffId>(raw_.modifier_hash);
   }
   constexpr Vector Pos() const noexcept { return raw_.pos; }
-  constexpr Vector GetAbsOrigin() const noexcept { return raw_.pos; }
   constexpr Distance Radius() const noexcept { return Distance{raw_.radius}; }
   constexpr float CreateTime() const noexcept { return raw_.create_time; }
   constexpr const ThinkerInfoAbi &Abi() const noexcept { return raw_; }
 
   Enum::TeamNum Team() const noexcept {
     if (CNPC c = Caster(); c) {
-      Enum::TeamNum t = c.GetTeamNum();
+      Enum::TeamNum t = c.Team();
       if (t != Enum::TeamNum::None)
         return t;
     }
-    return raw_.id.IsValid() ? Entity().GetTeamNum() : Enum::TeamNum::None;
+    return raw_.id.IsValid() ? Entity().Team() : Enum::TeamNum::None;
   }
 
   Duration Remaining() const noexcept {
@@ -240,13 +236,13 @@ public:
     if (!unit)
       return false;
     Enum::TeamNum my_team = Team();
-    Enum::TeamNum other_team = unit.GetTeamNum();
+    Enum::TeamNum other_team = unit.Team();
     return my_team != Enum::TeamNum::None &&
            other_team != Enum::TeamNum::None && my_team != other_team;
   }
 
   Distance DistanceTo(CEntity other) const noexcept {
-    return other ? DistanceTo(other.GetAbsOrigin()) : Distance{0.0f};
+    return other ? DistanceTo(other.Pos()) : Distance{0.0f};
   }
   Distance DistanceTo(Vector pt) const noexcept {
     return Distance{raw_.pos.Dist2D(pt)};
@@ -274,7 +270,6 @@ public:
   CNPC Owner() const noexcept { return CNPC(raw_.owner); }
   constexpr Enum::TeamNum Team() const noexcept { return raw_.team; }
   constexpr Vector Pos() const noexcept { return raw_.pos; }
-  constexpr Vector GetAbsOrigin() const noexcept { return raw_.pos; }
   constexpr bool IsObserver() const noexcept { return !raw_.is_sentry; }
   constexpr bool IsSentry() const noexcept { return raw_.is_sentry; }
   constexpr float SpawnTime() const noexcept { return raw_.spawn_time; }
@@ -297,13 +292,13 @@ public:
   bool IsEnemyOf(CEntity unit) const noexcept {
     if (!unit)
       return false;
-    Enum::TeamNum other = unit.GetTeamNum();
+    Enum::TeamNum other = unit.Team();
     return raw_.team != Enum::TeamNum::None && other != Enum::TeamNum::None &&
            raw_.team != other;
   }
 
   Distance DistanceTo(CEntity other) const noexcept {
-    return other ? DistanceTo(other.GetAbsOrigin()) : Distance{0.0f};
+    return other ? DistanceTo(other.Pos()) : Distance{0.0f};
   }
   Distance DistanceTo(Vector pt) const noexcept {
     return Distance{raw_.pos.Dist2D(pt)};
@@ -462,7 +457,7 @@ public:
     ev.order = OrderType::MoveToTarget;
     ev.issuer = unit.Id();
     ev.target_unit = h_;
-    ev.target_pos = GetAbsOrigin();
+    ev.target_pos = Pos();
     ev.queue = queue;
     detail::g_Api->Order_Submit(
         ev, static_cast<int32_t>(Enum::OrderPriority::StandardCast),
