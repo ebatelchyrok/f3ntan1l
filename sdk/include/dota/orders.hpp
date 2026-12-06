@@ -255,6 +255,12 @@ struct SubmitSender : fn::exec::detail::SenderTag {
 
     static void Dispatch(void *ctx) noexcept {
       auto *self = static_cast<Op *>(ctx);
+      if constexpr (requires(const Rcvr &r) { r.Abandoned(); }) {
+        if (self->rcvr.Abandoned()) {
+          self->rcvr.SetStopped();
+          return;
+        }
+      }
       self->rcvr.SetValue(Submit(self->builder, self->ttl_ms));
     }
   };

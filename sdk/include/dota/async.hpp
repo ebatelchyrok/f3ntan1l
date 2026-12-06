@@ -149,7 +149,10 @@ struct PromiseMemBase {
 // ---- co_await over fn::exec senders (SAM-59) ----
 //
 // A Task coroutine may co_await any GameTick-affine exec sender
-// (kNeedsMainTick; enforced by static_assert in await_transform). The awaiter
+// (kNeedsMainTick) or any inline-sync sender (Just and pure Then/WhenAll
+// compositions over Just, which complete inside Start() on the calling
+// thread; see IsInlineSyncSender). Pool-affine senders are rejected by the
+// static_assert in await_transform. The awaiter
 // moves the sender into a quota-allocated block that also owns the operation
 // state:
 //
@@ -280,6 +283,25 @@ struct UnwrapDomain<fn::Result<U, E>> {
     using error = E;
 };
 
+// Inline-sync senders complete inside Start() on the calling (game) thread,
+// so awaiting them never hops threads and never resumes the frame elsewhere:
+// Just, and Then/WhenAll compositions that stay over Just. Every other
+// deferred sender (Schedule/ContinuesOn/Bulk, any pool hop) must be
+// GameTick-affine (kNeedsMainTick) to be awaited from a Task.
+template <typename S>
+struct IsInlineSyncSender : std::false_type {};
+template <typename T>
+struct IsInlineSyncSender<fn::exec::JustSender<T>> : std::true_type {};
+template <>
+struct IsInlineSyncSender<fn::exec::JustSender<void>> : std::true_type {};
+template <typename C, typename F>
+struct IsInlineSyncSender<fn::exec::ThenSender<C, F>>
+    : IsInlineSyncSender<std::remove_cvref_t<C>> {};
+template <typename S1, typename S2>
+struct IsInlineSyncSender<fn::exec::WhenAllSender<S1, S2>>
+    : std::bool_constant<IsInlineSyncSender<std::remove_cvref_t<S1>>::value &&
+                         IsInlineSyncSender<std::remove_cvref_t<S2>>::value> {};
+
 template <typename Sender, typename R, bool Domain>
 struct AwaitOpBlock;
 
@@ -331,6 +353,7 @@ struct SenderAwaiter {
     Sender sender;
     fn::StopToken stop{};
     AwaitHead** pending_slot = nullptr;
+    TaskPromiseBase* owner = nullptr;
     AwaitBlock<R>* block = nullptr;
     fn::Option<R> inline_result{};
     bool suspended = false;
@@ -341,7 +364,12 @@ struct SenderAwaiter {
         static_assert(std::is_move_constructible_v<R>,
                       "co_awaited sender value must be movable");
         // Pre-stopped: park without starting anything; the owner destroys us.
-        if (stop.stop_requested()) return true;
+        // No block exists, so record the park on the promise itself: Step()
+        // must not resume into await_resume with an empty inline_result.
+        if (stop.stop_requested()) {
+            if (owner) owner->await_parked = true;
+            return true;
+        }
         void* raw = AllocCoroBytes(sizeof(BlockT), alignof(BlockT));
         if (!raw) {
             // OOM with no domain value to invent: plain senders report
@@ -351,6 +379,7 @@ struct SenderAwaiter {
                     fn::Option<R>(R::MakeErr(fn::exec::ExecError::Failed));
                 return false;
             }
+            if (owner) owner->await_parked = true;
             return true;
         }
         auto* b = ::new (raw) BlockT(std::move(sender));
@@ -367,7 +396,14 @@ struct SenderAwaiter {
         }
         if (b->cancelled.load(std::memory_order_acquire) ||
             stop.stop_requested()) {
-            ReleaseAwaitRef(b); // owner ref; nothing queued, nothing to resume
+            // Start completed synchronously into a stop (SetStopped parks and
+            // already released the op ref): keep the block alive as parked so
+            // Step() sees pending and never resumes into await_resume. The
+            // owner ref goes out with AbandonPending on destroy.
+            b->suspended.store(true, std::memory_order_release);
+            if (pending_slot) *pending_slot = b;
+            block = b;
+            suspended = true;
             return true;
         }
         b->suspended.store(true, std::memory_order_release);
@@ -378,6 +414,9 @@ struct SenderAwaiter {
     }
 
     R await_resume() noexcept {
+        // Parked frames (await_parked, or a parked block in pending) never
+        // resume: Step()/StepChildHandle return early and the owner destroys
+        // the frame. Reaching here always means a value is present.
         if (suspended && block) {
             R out = std::move(block->result.Value());
             block->result.Reset();
@@ -397,6 +436,10 @@ struct SenderAwaiter {
 struct TaskPromiseBase : PromiseMemBase {
     fn::StopToken stop{};
     AwaitHead* pending = nullptr;
+    // Parked with no op block (pre-stopped await, OOM on a domain sender):
+    // no value will ever arrive; Step() must not resume, the owner destroys
+    // the frame. Game-thread only, like the rest of the promise state.
+    bool await_parked = false;
     bool (*child_step)(void*) = nullptr;
     void* child_ctx = nullptr;
 
@@ -433,23 +476,30 @@ struct TaskPromiseBase : PromiseMemBase {
         using Ds = std::remove_cvref_t<S>;
         // Affinity is enforced, not commented: a Task is stepped on the game
         // thread and its completions resume the coroutine frame there, so
-        // only GameTick-affine senders may be awaited. Pool-affine senders
-        // (ContinuesOn(WorkerPool()), bulk/parallel work) complete on a
-        // worker and must go through fn::Scope/JoinHandle instead.
-        static_assert(Ds::kNeedsMainTick,
+        // only GameTick-affine senders and inline-sync senders (Just and pure
+        // Then/WhenAll compositions over Just, see IsInlineSyncSender) may be
+        // awaited. Pool-affine senders (ContinuesOn(WorkerPool()),
+        // bulk/parallel work) complete on a worker and must go through
+        // fn::Scope/JoinHandle instead.
+        static_assert(Ds::kNeedsMainTick ||
+                          IsInlineSyncSender<Ds>::value,
                       "dota::Task may only co_await GameTick-affine senders "
-                      "(kNeedsMainTick); offload pool work via fn::Scope");
+                      "(kNeedsMainTick) or inline-sync senders (Just and pure "
+                      "Then/WhenAll compositions over Just); offload pool "
+                      "work via fn::Scope");
         using V = typename Ds::value_type;
         if constexpr (IsDomainValue<V>::value) {
-            return SenderAwaiter<Ds, V, true>{std::move(s), stop, &pending};
+            return SenderAwaiter<Ds, V, true>{std::move(s), stop, &pending,
+                                             this};
         } else {
             using R = fn::Result<V, fn::exec::ExecError>;
-            return SenderAwaiter<Ds, R, false>{std::move(s), stop, &pending};
+            return SenderAwaiter<Ds, R, false>{std::move(s), stop, &pending,
+                                              this};
         }
     }
 
     template <typename A>
-        requires (!fn::exec::detail::IsSender<std::remove_cvref_t<A>>::value)
+        requires (!fn::exec::detail::IsSender<std::remove_cvref_t<A>>)
     decltype(auto) await_transform(A&& a) noexcept {
         return std::forward<A>(a);
     }
@@ -465,7 +515,7 @@ inline bool StepChildHandle(void* p) noexcept {
         *static_cast<HandleT*>(p) = {};
         return false;
     }
-    if (pr.pending) return true;
+    if (pr.pending || pr.await_parked) return true;
     if (pr.child_step) {
         if (pr.child_step(pr.child_ctx)) return true;
         pr.child_step = nullptr;
@@ -693,6 +743,12 @@ struct CastSender : fn::exec::detail::SenderTag {
 
         static void Dispatch(void* ctx) noexcept {
             auto* self = static_cast<Op*>(ctx);
+            if constexpr (requires(const Rcvr& r) { r.Abandoned(); }) {
+                if (self->rcvr.Abandoned()) {
+                    self->rcvr.SetStopped();
+                    return;
+                }
+            }
             using R = fn::Result<bool, CastError>;
             if (!self->ability) {
                 self->rcvr.SetValue(R::MakeErr(CastError::NotReady));
@@ -783,7 +839,10 @@ public:
             Cancel();
             return false;
         }
-        if (pr.pending) return true; // async sender op in flight; Tick resumes us
+        // Async op in flight, or parked with no block (pre-stopped/OOM):
+        // Tick resumes us, or the owner destroys us. Never resume here:
+        // await_resume would read an empty inline_result.
+        if (pr.pending || pr.await_parked) return true;
         if (pr.child_step) {
             if (pr.child_step(pr.child_ctx)) return true;
             pr.child_step = nullptr;
@@ -904,7 +963,10 @@ public:
             Cancel();
             return false;
         }
-        if (pr.pending) return true; // async sender op in flight; Tick resumes us
+        // Async op in flight, or parked with no block (pre-stopped/OOM):
+        // Tick resumes us, or the owner destroys us. Never resume here:
+        // await_resume would read an empty inline_result.
+        if (pr.pending || pr.await_parked) return true;
         if (pr.child_step) {
             if (pr.child_step(pr.child_ctx)) return true;
             pr.child_step = nullptr;

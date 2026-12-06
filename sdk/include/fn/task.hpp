@@ -2,6 +2,14 @@
 
 // Minimal structured concurrency over the existing Jobs_* ABI.
 //
+// Mapping to the task model (§3 async_scope): Scope IS the async_scope —
+// Entry/Block owns one AsyncSlot<T> per spawned sender (the scope body), and
+// the JoinAll()/PollReady() barrier IS sync_wait(when_all(...)) over those
+// slots. The Jobs_ScopeEnter/Exit verbs do not exist in the ABI (see
+// fn::par::Scope below), so there is no enter/exit call to route through:
+// ownership is the plugin owner token captured by the exec senders, and
+// cancellation is the shared StopSource all entries poll at safe points.
+//
 // JoinHandle<T> owns one AsyncSlot<T>: spawn it with any sender, then
 // join() (bounded blocking) or try_join() (non-blocking). Scope owns up to
 // 16 type-erased handles: spawn barriers with JoinAll(), cancel everything
