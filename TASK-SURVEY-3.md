@@ -41,6 +41,7 @@
 * Комментарий в эпике: итоговая сводка набора (что стало идеалом, что осталось на живую проверку владельца).
 
 ### SAM-57 [2/8] — Хост-пул (уже в `dev`, merged)
+
 Главная хост-библиотека поднимает единый work-stealing пул, через который работает весь параллелизм плагинов. Дизайн — глава 6.1 (+ 6.4, 6.7-М4) целевого документа ([SAM-35](https://linear.app/samariums/issue/SAM-35/epic-sdk-v2-celevoj-dizajn)). Расширяет [SAM-36](https://linear.app/samariums/issue/SAM-36/sdk-work-stealing-pul-i-jobs-abi-5-13-verbov).
 
 ## Работа
@@ -77,12 +78,6 @@
 ---
 
 ### samariums · 2026-12-06
-Проверка 2026-12-06 вечер (поручение Олега: успешное — в мерж, остальное — в Todo). PR f3ntan1l #18: mergeable_state=clean, head cc64d60, НО последнее ревью бота — CHANGES_REQUESTED, CI-чеков 0. Блокеры ревью Muse: Chase-Lev deque (неатомарный буфер, data race/UB), ScopeExit после 10с отпускает живые задачи → UAF при reload. В мерж не идёт, доработать.
-
-## Находки прошлых раундов
-### Раунд 1
-### Часть 1/3
-VERDICT: REQUEST_CHANGES
 Ревью владельца (Muse, 2026-12-06, PR #12): REQUEST_CHANGES, задача возвращена в Todo. Блокеры: (1) PR dirty; сборка и тесты не запускались вообще — нужен зелёный CI. (2) Пересечение эталонных скриптов с SAM-62 (#11, layered_reference) — порядок мержа зафиксировать, конфликты разрулить. (3) По диффу подтвердить: umbrella_parity.hpp — шим совместимости, а не фасад; low:: — строго 1:1 над вербами без скрытой логики.
 
 ---
@@ -134,6 +129,7 @@ VERDICT: REQUEST_CHANGES
 [major] sdk/include/dota/entities.hpp:598 — Health()/MaxHealth()/Pos()/Mana() по-прежнему возвращают дефолты (0/нулевой вектор) при полуинициализированной сущности, а Option отдаётся лишь в opt-in TryHealth/TryPos/TryMana; требование §4.4 «аксессоры возвращают Option при отсутствии д
 
 ### Раунд 1–2 — SAM-57 (сторона `dev`, merged)
+
 [major] host/src/schema_bridge_internal.hpp:2099 — CancelByOwner дренирует задачи owner бессрочно (DrainOwner(timeout=0)) и пишет диагностику in-flight (LogInflightLocked, строка 2120) только после успешного дренирования: зависший owner без scope навсегда блокирует reload/unload без таймаута и без именования scope и задач, что прямо противоречит §6.4 Р7 (дренирование с таймаутом + диагностика). ScopeExit карантинит, owner-путь — нет.
 
 ### Часть 2/3
