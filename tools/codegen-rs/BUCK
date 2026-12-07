@@ -24,27 +24,23 @@ export_file(
     visibility = ["PUBLIC"],
 )
 
-# Single-file marker for the crate root: Buck2 materializes every
-# $(location ...) in its own output dir (see the __buck_build_ps1__ vs
-# __codegen_rs__ split in `buck2 build --show-output`), so the script must
-# NOT assume $PSScriptRoot is the crate root. The script derives SrcDir
-# from this marker's parent dir instead.
-export_file(
-    name = "crate_toml",
-    src = "Cargo.toml",
-    visibility = ["PUBLIC"],
-)
-
 # Hermetic Rust binary via vendored cargo sources (no network, no registry).
 # The prelude in use has no Rust toolchain rules, so this genrule drives the
 # same locked offline build developers run (`just codegen-rs-build`).
 # Buck2 expands $OUT / $(location ...) itself; cmd.exe-style %SRCS%/%OUT%
 # would arrive literally under pwsh and fail. Only single-file locations
-# are expanded here (never the whole vendor tree as $SRCS); the crate root
-# is located via :crate_toml, not via the script's own directory.
+# are expanded here (never the whole vendor tree as $SRCS). The crate root
+# is located via a file INSIDE the :codegen_rs filegroup:
+# $(location :codegen_rs[Cargo.toml]) materializes alongside its siblings
+# (src/, vendor/, templates/), so the marker's parent dir IS the crate root.
+# A lone export_file marker must NOT be used here: Buck2 materializes every
+# $(location ...) in its own output dir (see the __buck_build_ps1__ vs
+# __codegen_rs__ split in `buck2 build --show-output`), so Split-Path on a
+# lone file's location would yield a dir containing only that file, the copy
+# below would grab a single Cargo.toml, and the vendor check would fail.
 genrule(
     name = "codegen_rs_bin",
-    srcs = [":codegen_rs", ":buck_build_ps1", ":crate_toml"],
+    srcs = [":codegen_rs", ":buck_build_ps1"],
     out = "codegen-rs.exe",
-    cmd = "pwsh -NoLogo -NoProfile -File $(location :buck_build_ps1) -SrcMarker $(location :crate_toml) -Out $OUT",
+    cmd = "pwsh -NoLogo -NoProfile -File $(location :buck_build_ps1) -SrcMarker $(location :codegen_rs[Cargo.toml]) -Out $OUT",
 )

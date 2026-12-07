@@ -2994,7 +2994,7 @@ namespace detail {
 // ==================== 12. StartsOn / Env injection / StoppedAs* ====================
 // starts_on(sched): subscription (child Start) happens on sched. The delivery
 // stays wherever the child delivers — pair with continues_on to hop back.
-// Low-level equivalent: sched.Enqueue(run child Start, ctx).
+// Low-level equivalent: sched.Enqueue(run child.Start, ctx).
 template <typename Sched, typename Rcvr>
 struct StartsOnState {
     Sched sched;
