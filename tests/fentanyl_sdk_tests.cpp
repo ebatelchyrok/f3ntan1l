@@ -3905,6 +3905,112 @@ bool RunSuite6d(const HostBindings& host,
   return true;
 }
 
+// ==================== SUITE 6e: fn::exec backpressure (§7) + Draw ban (§5) ===
+bool RunSuite6e(const HostBindings& host,
+                const dota::detail::CoreApiTable* api) {
+  std::printf("[Suite 6e] fn::exec: EventBuffer policies + Draw ban...\n");
+  host.MockReset();
+  host.MockSetTime(50.0f, 20.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  const auto saved_phase = dota::PhaseBeacon::Current();
+
+  // §5 Draw ban: type-level (concept) + value-level. Only the Orders phase
+  // carries the emission capability; Draw/Think/pool schedulers do not.
+  static_assert(fn::exec::detail::CanEmitOrders<
+                dota::PhaseScheduler<dota::TickPhase::Orders>>);
+  static_assert(!fn::exec::detail::CanEmitOrders<
+                dota::PhaseScheduler<dota::TickPhase::Draw>>);
+  static_assert(!fn::exec::detail::CanEmitOrders<
+                dota::PhaseScheduler<dota::TickPhase::Think>>);
+  static_assert(
+      !fn::exec::detail::CanEmitOrders<fn::exec::WorkerPoolScheduler>);
+  CHECK(dota::PhaseScheduler<dota::TickPhase::Orders>::kCanEmitOrders);
+  CHECK(!dota::PhaseScheduler<dota::TickPhase::Draw>::kCanEmitOrders);
+
+  // PhaseGate defers outside Orders without emitting (the beacon never reads
+  // Orders in this block, so no Order_Submit fires).
+  struct TinyPending {
+    OrderEvent items[4]{};
+    size_t n = 0;
+    void Push(const OrderEvent& e) {
+      if (n < 4) items[n++] = e;
+    }
+    size_t Size() const { return n; }
+    const OrderEvent& operator[](size_t i) const { return items[i]; }
+    void Clear() { n = 0; }
+  };
+  {
+    TinyPending pend;
+    OrderEvent ev{};
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Draw);
+    CHECK(!dota::PhaseGate::SubmitPhased(ev, pend));
+    CHECK(pend.Size() == 1);
+    CHECK(dota::PhaseGate::FlushPhased(pend) == 0);
+    CHECK(pend.Size() == 1);  // queue intact: nothing emitted outside Orders
+  }
+
+  // §7 EventBuffer: DropOldest keeps the newest N.
+  {
+    fn::exec::EventBuffer<int> b(2, fn::exec::Overflow::DropOldest);
+    CHECK(static_cast<bool>(b));
+    CHECK(b.Push(1) && b.Push(2) && b.Push(3));
+    CHECK(b.Size() == 2 && b.Dropped() == 1);
+    int v = 0;
+    CHECK(b.Pop(v) && v == 2);
+    CHECK(b.Pop(v) && v == 3);
+    CHECK(!b.Pop(v) && b.Empty());
+  }
+
+  // DropNewest keeps the first N (the late arrival counts as dropped).
+  {
+    fn::exec::EventBuffer<int> b(2, fn::exec::Overflow::DropNewest);
+    CHECK(b.Push(1) && b.Push(2) && b.Push(3));
+    CHECK(b.Size() == 2 && b.Dropped() == 1);
+    int v = 0;
+    CHECK(b.Pop(v) && v == 1);
+    CHECK(b.Pop(v) && v == 2);
+  }
+
+  // Fail rejects loudly: Push fails, LastError is Overflow.
+  {
+    fn::exec::EventBuffer<int> b(1, fn::exec::Overflow::Fail);
+    CHECK(b.Push(1));
+    CHECK(!b.Push(2));
+    CHECK(b.LastError() == fn::exec::ExecError::Overflow);
+    CHECK(b.Dropped() == 1 && b.Size() == 1);
+    int v = 0;
+    CHECK(b.Pop(v) && v == 1);
+  }
+
+  // KeyedEventBuffer: CoalesceByKey merges by entity key, latest wins; a new
+  // key on a full buffer evicts the oldest.
+  {
+    struct KeyedEv {
+      int key = 0;
+      int val = 0;
+    };
+    auto keyfn = [](const KeyedEv& e) noexcept { return e.key; };
+    fn::exec::KeyedEventBuffer<KeyedEv, int, decltype(keyfn)> b(
+        2, keyfn, fn::exec::Overflow::CoalesceByKey);
+    CHECK(static_cast<bool>(b));
+    CHECK(b.Push(KeyedEv{1, 10}) && b.Push(KeyedEv{2, 20}));
+    CHECK(b.Push(KeyedEv{1, 11}));  // same key: overwrite, not dropped
+    CHECK(b.Size() == 2 && b.Dropped() == 0);
+    CHECK(b.Push(KeyedEv{3, 30}));  // new key on a full buffer: evict oldest
+    CHECK(b.Size() == 2 && b.Dropped() == 1);
+    KeyedEv e{};
+    CHECK(b.Pop(e) && e.key == 2 && e.val == 20);
+    CHECK(b.Pop(e) && e.key == 3 && e.val == 30);
+    CHECK(!b.Pop(e));
+  }
+
+  dota::PhaseBeacon::SetCurrent(saved_phase);
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 6e] PASSED\n");
+  return true;
+}
+
 // ==================== SUITE 7: Async Coroutines, Combat, Menu/Config, Render,
 // Awareness & HotState ====================
 
@@ -12372,6 +12478,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite6b(host, api);
   ok = ok && RunSuite6c(host, api);
   ok = ok && RunSuite6d(host, api);
+  ok = ok && RunSuite6e(host, api);
   ok = ok && RunSuite7(host, api, paths.test_obj);
   ok = ok && RunSuite8(host, api);
   ok = ok && RunSuite9(host, api);

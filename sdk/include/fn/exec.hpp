@@ -63,8 +63,8 @@ enum class Lane : uint8_t { Critical = 0, Default = 1, Background = 2 };
 struct WorkerPoolScheduler {
     static constexpr bool kIsMainTick = false;
     static constexpr Affinity kAffinity = Affinity::Pool;
-    // Draw ban (task §5): no exec-internal order emission exists, so there is
-    // no static consumer here by design; runtime enforcement is dota::PhaseGate
+    // Draw ban (§5): order emission sites are constrained on
+    // detail::CanEmitOrders; runtime enforcement is dota::PhaseGate
     // (SAM-60: Dispatch/SubmitPhased/FlushPhased admit Orders only).
     static constexpr bool kCanEmitOrders = false;  // pool threads never emit
     static constexpr Lane kLane = Lane::Default;
@@ -90,9 +90,9 @@ constexpr WorkerPoolScheduler WorkerPool() noexcept { return {}; }
 struct GameTickScheduler {
     static constexpr bool kIsMainTick = true;
     static constexpr Affinity kAffinity = Affinity::MainTick;
-    // Draw ban (task §5): no exec-internal order emission exists, so there is
-    // no static consumer here by design; runtime enforcement is dota::PhaseGate
-    // (SAM-60: Dispatch/SubmitPhased/FlushPhased admit Orders only).
+    // Draw ban (§5): order emission sites are constrained on
+    // detail::CanEmitOrders (dota::PhaseScheduler<Draw> does not satisfy
+    // it); runtime enforcement is dota::PhaseGate (SAM-60).
     static constexpr bool kCanEmitOrders = true;
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         EnqueueOwned(fn, ctx, ::dota::detail::g_PluginOwnerToken);
@@ -121,8 +121,8 @@ template <Lane L>
 struct LaneScheduler {
     static constexpr bool kIsMainTick = false;
     static constexpr Affinity kAffinity = Affinity::Pool;
-    // Draw ban (task §5): no exec-internal order emission exists, so there is
-    // no static consumer here by design; runtime enforcement is dota::PhaseGate
+    // Draw ban (§5): order emission sites are constrained on
+    // detail::CanEmitOrders; runtime enforcement is dota::PhaseGate
     // (SAM-60: Dispatch/SubmitPhased/FlushPhased admit Orders only).
     static constexpr bool kCanEmitOrders = false;
     static constexpr Lane kLane = L;
@@ -155,8 +155,8 @@ constexpr LaneScheduler<L> LanePool() noexcept {
 struct SnapshotScheduler {
     static constexpr bool kIsMainTick = false;
     static constexpr Affinity kAffinity = Affinity::Any;
-    // Draw ban (task §5): no exec-internal order emission exists, so there is
-    // no static consumer here by design; runtime enforcement is dota::PhaseGate
+    // Draw ban (§5): order emission sites are constrained on
+    // detail::CanEmitOrders; runtime enforcement is dota::PhaseGate
     // (SAM-60: Dispatch/SubmitPhased/FlushPhased admit Orders only).
     static constexpr bool kCanEmitOrders = false;
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
@@ -180,9 +180,10 @@ constexpr SnapshotScheduler Snapshot() noexcept { return {}; }
 
 // Tick-phase schedulers live in dota::PhaseScheduler<P> (dota/phase.hpp) to
 // keep the phase beacon next to the order gate; they model IsScheduler
-// structurally (Enqueue + kIsMainTick). Phase<P> order emission comes from
-// there; PhaseScheduler carries kCanEmitOrders (= (P == Orders)) next to the
-// PhaseGate that enforces the Draw ban at runtime (SAM-60).
+// structurally (Enqueue + kIsMainTick). PhaseScheduler carries
+// kCanEmitOrders (= (P == Orders)); order emission sites constrain on
+// detail::CanEmitOrders and the PhaseGate enforces the Draw ban at runtime
+// (SAM-60).
 
 namespace detail {
 
@@ -199,6 +200,15 @@ template <typename Sched>
 concept IsScheduler = requires(Sched& s, void (*fn)(void*) noexcept, void* ctx) {
     s.Enqueue(fn, ctx);
 };
+
+// Order-emission capability (§5): a scheduler that may emit orders names
+// `kCanEmitOrders == true` (GameTick, dota::PhaseScheduler<Orders>);
+// Draw/Think/pool/snapshot schedulers name false, and runtime enforcement
+// stays in dota::PhaseGate (Dispatch/SubmitPhased/FlushPhased admit Orders
+// only). Constrain order emission sites on this concept so a Draw-phase
+// chain fails to compile instead of emitting in the wrong phase.
+template <typename Sched>
+concept CanEmitOrders = IsScheduler<Sched> && Sched::kCanEmitOrders;
 
 // Typed sender (task §1: sender<T, E>): every exec sender declares its wire
 // error type via `error_type`. Built-in adapters speak the ExecError channel;
@@ -225,9 +235,9 @@ inline double ExecNowSec() noexcept;
 
 // Event backpressure policy (design M5). Consumed by EventBuffer and, later,
 // by the event-subscription chain (.on().buffer().subscribe, outside exec).
-// Draw-phase senders must not emit orders — enforced at runtime by
-// dota::PhaseGate (SAM-60, explicit transfer); kCanEmitOrders names the
-// capability next to the gate, it is not itself the enforcement.
+// Draw-phase senders must not emit orders — order emission sites are
+// constrained on detail::CanEmitOrders and enforced at runtime by
+// dota::PhaseGate (SAM-60, explicit transfer).
 enum class Overflow : uint8_t {
     DropOldest = 0,  // keep newest N, drop the head
     DropNewest = 1,  // keep first N, drop arrivals while full
@@ -242,14 +252,16 @@ enum class Overflow : uint8_t {
 //    E end to end (CastError::BadCast arrives as BadCast, never as Failed).
 //    Domain enums satisfy IsWireError (the None/Cancelled/Failed prefix feeds
 //    the stopped channel and the control-code mapping below).
-//  - Built-in adapters (Then/ContinuesOn/Upon*/Let*/When*/Split/...) still
-//    speak the ExecError channel: their `error_type` is ExecError and their
+//  - Built-in adapters (Then/ContinuesOn/Upon*/Let*/When*/Split/...) speak
+//    the ExecError channel only: their `error_type` is ExecError and their
 //    receivers produce ExecError control codes. Feeding a domain-E sender
 //    into an adapter is a compile-time error by structure (no silent
-//    collapse). Per-sender E variance *inside* adapters — the E-combination
-//    rules for multi-arm when_all/when_any/let_error and the adapter-side E
-//    mapping — still needs an Owner decision plus a rework of every
-//    receiver, so it stays out of this step (same scope as round 1).
+//    collapse) — this is the recorded SAM-58 decision, not a placeholder:
+//    E-variance inside adapters (E-combination rules for multi-arm
+//    when_all/when_any/let_error and adapter-side E mapping) stays
+//    out of scope for this step, same as round 1, because it would rework
+//    every receiver. Domain wires travel via factories, AnySender,
+//    AsyncSlot and the SyncWait* terminals, which are generic over E.
 //  - ToExecError survives only for the ExecError-channel adapter internals
 //    (Then/Upon* unwrapping author Result<U, E>); it is no longer on the
 //    factory/erasure/terminal path. ToWireError maps ExecError control codes
@@ -4327,6 +4339,11 @@ struct SplitShared {
 
     void Complete(Result<ValueT, ExecError> r) noexcept {
         if (done.exchange(true, std::memory_order_acq_rel)) return;
+        // Self-guard: the first waiter's callback may destroy the last
+        // SplitSender / SplitWaiterOp holding this block while the batch
+        // below still reads `result` through `val`. Hold one ref for the
+        // duration of the delivery.
+        refs.fetch_add(1u, std::memory_order_relaxed);
         SplitWaiterBase<ValueT>* batch[kMaxWaiters]{};
         uint8_t                  n = 0;
         bool                     has_value = false;
@@ -4347,10 +4364,13 @@ struct SplitShared {
             batch[i]->complete(batch[i]->ctx, has_value, val, err, false);
             ReleaseSplitWaiter(batch[i]);
         }
+        ReleaseSplitShared(this);
     }
 
     void CompleteStopped() noexcept {
         if (done.exchange(true, std::memory_order_acq_rel)) return;
+        // Self-guard: same lifetime hazard as Complete above.
+        refs.fetch_add(1u, std::memory_order_relaxed);
         SplitWaiterBase<ValueT>* batch[kMaxWaiters]{};
         uint8_t                  n = 0;
         Lock();
@@ -4362,6 +4382,7 @@ struct SplitShared {
                                ExecError::None, true);
             ReleaseSplitWaiter(batch[i]);
         }
+        ReleaseSplitShared(this);
     }
 
     enum class AttachResult : uint8_t { Full = 0, Attached = 1, Replay = 2 };

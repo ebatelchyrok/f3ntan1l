@@ -167,9 +167,9 @@ template <TickPhase P>
 struct PhaseScheduler {
     static constexpr bool kIsMainTick = true;
     // Order-emission capability (task SAM-58 §5): only the Orders phase may
-    // emit. This constant names the capability next to the gate; enforcement
-    // itself is runtime in PhaseGate (Dispatch/SubmitPhased/FlushPhased admit
-    // Orders only, SAM-60) — there is no exec-internal static consumer.
+    // emit. Order emission sites constrain on fn::exec::detail::CanEmitOrders
+    // (a Draw-phase chain fails to compile); runtime enforcement is in
+    // PhaseGate (Dispatch/SubmitPhased/FlushPhased admit Orders only, SAM-60).
     static constexpr bool kCanEmitOrders = (P == TickPhase::Orders);
     static constexpr uint8_t kMaxRetries = 8;
 
@@ -189,6 +189,16 @@ struct PhaseScheduler {
 
     constexpr bool operator==(const PhaseScheduler&) const noexcept = default;
 };
+
+// Draw ban (§5) as a type-level fact: only Orders carries the emission
+// capability; every other phase (Draw included) does not. Order emission
+// sites additionally constrain on fn::exec::detail::CanEmitOrders.
+static_assert(PhaseScheduler<TickPhase::Orders>::kCanEmitOrders,
+              "only the Orders phase may emit orders");
+static_assert(!PhaseScheduler<TickPhase::Draw>::kCanEmitOrders,
+              "Draw-phase chains must not emit orders");
+static_assert(!PhaseScheduler<TickPhase::Think>::kCanEmitOrders,
+              "Think-phase chains must not emit orders");
 
 template <TickPhase P>
 constexpr PhaseScheduler<P> Phase() noexcept {
