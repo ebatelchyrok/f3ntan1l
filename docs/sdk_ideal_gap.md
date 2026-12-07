@@ -48,7 +48,7 @@
 | G-L-01 | GameIR как единый вход генераторов (§2.1) | ❌ НЕТ | Поиск `GameIR\|game_ir` по `sdk/include` + `tools/codegen-rs/src` — 0 совпадений. Генераторы читают дампы напрямую: `tools/codegen-rs/src/main.rs`, `specials.rs`, `convars.rs`, `concommands.rs` | Нет версионируемого IR-артефакта schema+KV+events+protobuf+patterns; IR-diff патча игры невозможен |
 | G-L-02 | L0 частично генерируется (verb'ы чтения полей/событий из IR, §2.2) | 🟡 ЧАСТИЧНО | `bridge_def.hpp` — единый X-macro реестр (как требует дизайн); schema-verb'ы ручные: `Schema_ReadField`, `Schema_WriteClientField`, `Schema_GetContainerSize` ([bridge_def.hpp](sdk/include/dota/detail/bridge_def.hpp:26)) | Ни один verb не генерируется из данных; добавление поля = ручная правка реестра |
 | G-L-03 | L1: enum'ы/ID генерируются, «ни одной ручной строки» (§2.2) | 🟡 ЧАСТИЧНО | `generated/domain_ids.gen.hpp` (`LionFingerOfDeath`, `Modifier_LionFingerOfDeath`), `generated/game_database.gen.hpp` (KV-разбор Lion: `abilities` + `BuffId` + linked-флаги) | Ручные дубли поверх IR: `Special_Damage` как deprecated-дубль `DamageValue` ([lion.gen.hpp](sdk/include/dota/generated/abilities/lion.gen.hpp:21)); строковые входы verb'ов живы (`NPC_GetAbility(npc, name)`, `NPC_GetItem(npc, name)` [bridge_def.hpp](sdk/include/dota/detail/bridge_def.hpp:102)) |
-| G-L-04 | Три публичных слоя разделены (§2.2 + поправка) | ❌ НЕТ | Low-level утоплен в core-классах: `CEntity::Raw()`, `RawSchema()`, `VCall()`, `CallVFunc()`, `Get(Hash32)`, `ReadBlob()`, `WriteClientField()` — всё в публичном [entities.hpp](sdk/include/dota/entities.hpp:160) (`Raw` 160, `RawSchema` 171, `VCall` 176, `CallVFunc` 187, `Get(Hash32)` 225, `WriteClientField` 276, `ReadBlob` 388). Отдельного `detail/raw` нет; `coff_caps.hpp` существует, но стены вокруг сырого доступа нет (по поправке её и не должно быть — разрыв в **разделении**, а не в запрете: сырое и доменное смешано в одном классе) | НетMarkers слоёв: нельзя написать «целиком low-level» vs «целиком core» — имена пересекаются в одних классах |
+| G-L-04 | Три публичных слоя разделены (§2.2 + поправка) | ✅ ЕСТЬ (SAM-63) | Сырое вынесено из доменных классов: `dota::detail::raw` ([raw.hpp](sdk/include/dota/detail/raw.hpp:1): `Get/Set/ReadBlob/UtlVector/ResolveRaw/VCall/CallVFunc`), host-only резолв — [entities.hpp](sdk/include/dota/entities.hpp:83) (`detail::DirectRawPtr`, не метод доменного типа); публичных `Raw()/VCall()/CallVFunc()/Get(Hash32)/ReadBlob()/WriteClientField()` у `CObject` больше нет. Слои именованы: low ([low.hpp](sdk/include/dota/low.hpp:1)), core (тонкие типы), high (opt-in сахар). Low-only эталоны: `plugins/sam63_lion_combo_low.cpp`, `sam63_farm_assist_low.cpp`, `sam63_map_aware_low.cpp`, `sam63_threat_par_low.cpp` | Закрыт набором [8/8] (SAM-63, раунд 1) |
 | G-L-05 | Гейты кодогена: parity / no-handwritten / verb-coverage / IR-diff (§2.4) | 🟡 ЧАСТИЧНО | `justfile`/`REPO-MAP.md`: `codegen-rs-parity/check`, `wrapper-coverage-check`, `vscript-coverage-check`, `fn-budget-check` существуют как рецепты | Нет no-handwritten-entities линтера (ручные `Special_Damage`-дубли и строковые входы компилируются молча), нет verb-coverage гейта (публичный метод без verb-покрытия собирается), нет IR-diff (нет IR — см. G-L-01) |
 
 ## 2. Типизация (гл. 3)
@@ -64,7 +64,7 @@
 
 | ID | Пункт дизайна | Статус | Доказательство | Разрыв |
 |---|---|---|---|---|
-| G-S-01 | Сырое отделено от доменного (§4.1) | ❌ НЕТ | См. G-L-04: `Raw/VCall/CallVFunc/Get(Hash32)/ReadBlob/WriteClientField` в публичном `CEntity`; `*Abi` в колбэках: `OnEntityHurt(const EntityHurtEventAbi&)`, `OnEntityKilled(const EntityKilledEventAbi&)` ([script.hpp](sdk/include/dota/script.hpp:24)); `TeamStats::Abi()`, `events.hpp:75 Raw()` | По поправке сырое не прячется за capability, но обязано жить в **отдельных именах** low-level слоя, а не методами доменного `CEntity`. Сейчас слои неразличимы |
+| G-S-01 | Сырое отделено от доменного (§4.1) | ✅ ЕСТЬ (SAM-63) | Сырых методов у доменных типов нет (см. G-L-04). Колбэки принимают домен: `EntityHurtEvent/EntityKilledEvent`, `UnitAnimationState`, `TrackedParticle`, `SoundEvent`, `KeyEvent`, `events::GameEventView` ([script.hpp](sdk/include/dota/script.hpp:21)); `*Abi` — только wire-формат, декодируется на границе AutoWire ([menu_and_callbacks.hpp](sdk/include/dota/menu_and_callbacks.hpp:861)); allowlist G11 очищен от grandfather-записей ([allowlist.txt](tools/refgate/allowlist.txt:67)) | Закрыт набором [8/8] (SAM-63, раунд 1) |
 | G-S-02 | Одно каноническое имя (§4.2) | 🟡 ЧАСТИЧНО | Дубли зафиксированы кодом: `Special_Damage` vs `DamageValue` ([lion.gen.hpp](sdk/include/dota/generated/abilities/lion.gen.hpp:21)), `GetX()`-стиль (`GetTeamNum`, `GetAbsOrigin`, `GetMana`) рядом с существительными (`IsAlive`, `DistanceTo`) | Нет линтера `X()/GetX()`; мажорного переименования не было |
 | G-S-03 | `umbrella_parity.hpp` → чек-лист в `tools/check/` (§4.3) | ✅ ЕСТЬ | Шим — только инклюды домов ([umbrella_parity.hpp](sdk/include/dota/umbrella_parity.hpp:1)); чек-лист — [tools/check/parity_coverage.md](tools/check/parity_coverage.md) с колонкой «Проверено» (гейт G12 + `just test`); запрет инклюдов — гейт G12 в `tools/refgate/refgate.py` (allowlist пуст) | Закрыто набором [8/8]: роспуск + машиночитаемый гейт; живая проверка не требуется |
 | G-S-04 | Жизненный цикл без сносок: фаза Spawning vs полный доступ (§4.4) | ❌ НЕТ | События создания: `OnEntityCreate(CEntity)`, `OnNpcSpawned(CNPC)` ([script.hpp](sdk/include/dota/script.hpp:22)); фаз/типов `Spawning` нет, аксессоры полей возвращают fallback-нули, а не `Option` (см. `ReadSchemaField<T>(…, 0.0f)`-стиль в [world_objects.hpp](sdk/include/dota/world_objects.hpp:396)) | Автор не может отличить «поля ещё нет» от «поле равно нулю» |
@@ -243,4 +243,35 @@ scope.spawn(owned
 и `docs/sdk_ideal_examples/*.spec.cpp` (спецификации: лежат вне `plugins/`
 и содержат `#error`-гвард — сборка только с `SAM56_SPEC_GATE`, build'ом не собираются).
 `PLAN.md` — служебный, в коммит не входит.
+
+## 13. Построчные решения раунда SAM-63 (2026-12-07)
+
+Каждый разрыв §1–§9 — закрыт здесь, привязан к набору [2/8]–[8/8] (§11)
+или осознанно не делается. Закрытые в SAM-63 строки помечены в таблицах выше.
+
+| ID | Решение |
+|---|---|
+| G-L-04 | ✅ Закрыт в SAM-63 (строка обновлена выше) |
+| G-S-01 | ✅ Закрыт в SAM-63 (строка обновлена выше) |
+| G-S-03 | ✅ Был и остаётся закрыт |
+| G-S-04 | 🟡 Частично закрыт в SAM-63: «нет данных — пусто, а не 0» проведено в core (`Pos/Health/Mana` → `fn::Option`) и low (`UnitPos/UnitHealth/NpcMana/NpcMaxMana` → `fn::Option`, [low.hpp](sdk/include/dota/low.hpp:273); `SnapshotNow` различает «среза нет» по `has_tick`). Остаток — фазы Spawning/полный доступ (`onSpawned`) → набор [8/8] |
+| G-E-01 | 🟡 Частично закрыт: сендеры/планировщики/буферы есть (`Just/Then/LetValue/LetError/UponError/Timeout/Retry/Split/WhenAll/WhenAny/StartsOn/On/ContinuesOn/SyncWait` [exec.hpp](sdk/include/fn/exec.hpp:1770); `EventBuffer` + `Overflow::CoalesceByKey` [exec.hpp](sdk/include/fn/exec.hpp:5189); `LaneScheduler/SnapshotScheduler` [exec.hpp](sdk/include/fn/exec.hpp:121), `PhaseScheduler` [phase.hpp](sdk/include/dota/phase.hpp:167)); эталоны (в)/(г) их потребляют. Остаток — типизированная ошибка `E`/`set_error(E)` → набор [5/8] |
+| G-P-01 | 🟡 Частично закрыт: `SnapshotView` [snapshot.hpp](sdk/include/dota/snapshot.hpp:51), `UnitStream::par()` → `ParQuery` + `collect_sender()` [par_query.hpp](sdk/include/dota/par_query.hpp:715), backpressure-буферы (см. G-E-01) — эталон (г) на них. Остаток — `speculate`/lane-интеграция → набор [6/8] |
+| G-T-03 | 🟡 Частично закрыт: типизированные payload-view + посты `fire::<Event>::Fire` есть; подписки — push-колбэки + курсорные `events::Listen/ListenAs` ([events.hpp](sdk/include/dota/events.hpp:279)). Остаток — цепочка `events.on<T>().buffer().subscribe` → набор [3/8] |
+| G-C-01 | 🟡 Остаток — слияние `Scope/ActionPlanner`/корутин на exec → набор [5/8] |
+| G-L-01, G-L-02, G-L-05, G-T-01, G-T-02, G-T-04, G-S-02 | По §11: наборы [2/8] (типы/гигиена), [3/8] (GameIR/генераторы/гейты), [8/8] (ордера end-to-end). Мажорного переименования `GetX()` в SAM-63 осознанно нет (G-S-02 — source-compat) |
+| G-J-01 | Набор [4/8] (пул и Jobs ABI v2) |
+| G-F-01, G-F-02 | Набор [5/8] вопросом (разбор `core_stl` по тирам) / поштучный аудит состава |
+| G-M-01, G-M-02, G-M-03 | Набор [6/8] (математика; GridNav-часть уже есть) |
+| G-SIM-01 | Набор [7/8] (симуляция) |
+| Эталон Lion: «асинхронности нет» | Осознанно: комбо шагает синхронно по тикам (Sequencer); асинхронность набора — эталоны (в) сендер-конвейер и (г) `.par()`/сендер |
+| `_low`-эталоны на `fn::par::par_for` / `SnapshotNow` | Осознанно: для low-слоя `fn::par` — канонический примитив ([par_query.hpp](sdk/include/dota/par_query.hpp:14)) |
+
+## 14. Итоговая сводка (эпик SAM-55)
+
+После раунда 1 закрыты: G-L-04, G-S-01, G-S-03; частично: G-S-04, G-E-01, G-P-01, G-T-03, G-C-01.
+Открытые разрывы распределены по наборам [2/8]–[8/8] (§11, §13 выше) — ни один
+не остался без решения «PR набора / осознанно не делаем». Блокеры владельца:
+§4.1 (сырьё в `detail`, доменные колбэки), gap-построчность и эталоны (в)/(г) —
+закрыты в SAM-63; `TASK-SURVEY-*.md` — вынести из diff (владелец, п.6).
 

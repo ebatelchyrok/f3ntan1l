@@ -880,6 +880,42 @@ struct PrepareOrderEvent {
   bool showEffects = true;
 };
 
+// Домен §4.1 (SAM-63): автор получает домен, *Abi — только wire-формат
+// на границе AutoWire (декодируется здесь же). Новых *Abi-колбэков
+// не добавлять (гейт G11).
+struct SoundEvent {
+  Hash32 sound_hash = 0;
+  CEntity source{};
+  Vec3 pos{};
+  float volume = 1.0f;
+  float game_time = 0.0f;
+  uint32_t guid = 0;
+};
+
+struct UnitAnimationState {
+  CNPC unit{};
+  Enum::GameActivity activity = Enum::GameActivity::Idle;
+  int32_t sequence_variant = 0;
+  float playback_rate = 1.0f;
+  float cast_point = 0.0f;
+  float start_time = 0.0f;
+  float duration = 0.0f;
+  Hash32 sequence_hash = 0;
+  bool is_active = false;
+};
+
+struct TrackedParticle {
+  int32_t index = -1;
+  Hash32 name_hash = 0;
+  CEntity entity{};
+  CEntity modifier_entity{};
+  Enum::ParticleAttachment attach_type = Enum::ParticleAttachment::AbsOrigin;
+  std::array<Vec3, 16> cp{};
+  uint16_t cp_mask = 0;
+  float create_time = 0.0f;
+  bool active = false;
+};
+
 struct OrderPayload {
   OrderType type = OrderType::None;
   CNPC issuer{};
@@ -1271,15 +1307,19 @@ void AutoWireCallbacks(ScriptT *instance, int32_t priority = 500) noexcept {
         instance, priority);
   }
 
-  if constexpr (requires(const SoundEventAbi &snd) {
+  // Domain branch (§4.1): new code receives SoundEvent.
+  if constexpr (requires(const SoundEvent &snd) {
                   instance->OnGameSound(snd);
                 }) {
     SubscribeTrackedHook(
         Topic::OnGameSound,
         [](void *p, const void *payload, size_t sz) -> Enum::Flow {
           if (payload && sz >= sizeof(SoundEventAbi)) {
-            static_cast<ScriptT *>(p)->OnGameSound(
-                *static_cast<const SoundEventAbi *>(payload));
+            const auto *raw = static_cast<const SoundEventAbi *>(payload);
+            const SoundEvent ev{raw->sound_hash, CEntity(raw->source),
+                               raw->pos, raw->volume, raw->game_time,
+                               raw->guid};
+            static_cast<ScriptT *>(p)->OnGameSound(ev);
           }
           return Enum::Flow::Continue;
         },
@@ -1342,23 +1382,6 @@ void AutoWireCallbacks(ScriptT *instance, int32_t priority = 500) noexcept {
         instance, priority);
   }
 
-  // Legacy Abi passthrough (grandfathered, gate G11): old code keeps
-  // working, new subscribers use the domain branch above.
-  if constexpr (requires(const EntityHurtEventAbi &ev) {
-                  instance->OnEntityHurt(ev);
-                }) {
-    SubscribeTrackedHook(
-        Topic::OnEntityHurt,
-        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
-          if (payload && sz >= sizeof(EntityHurtEventAbi)) {
-            static_cast<ScriptT *>(p)->OnEntityHurt(
-                *static_cast<const EntityHurtEventAbi *>(payload));
-          }
-          return Enum::Flow::Continue;
-        },
-        instance, priority);
-  }
-
   // Domain branch (§4.1): new code receives EntityKilledEvent.
   if constexpr (requires(const EntityKilledEvent &ev) {
                   instance->OnEntityKilled(ev);
@@ -1380,76 +1403,80 @@ void AutoWireCallbacks(ScriptT *instance, int32_t priority = 500) noexcept {
         instance, priority);
   }
 
-  // Legacy Abi passthrough (grandfathered, gate G11).
-  if constexpr (requires(const EntityKilledEventAbi &ev) {
-                  instance->OnEntityKilled(ev);
-                }) {
-    SubscribeTrackedHook(
-        Topic::OnEntityKilled,
-        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
-          if (payload && sz >= sizeof(EntityKilledEventAbi)) {
-            static_cast<ScriptT *>(p)->OnEntityKilled(
-                *static_cast<const EntityKilledEventAbi *>(payload));
-          }
-          return Enum::Flow::Continue;
-        },
-        instance, priority);
-  }
-
-  if constexpr (requires(const UnitAnimationStateAbi &st) {
+  // Domain branches (§4.1): new code receives UnitAnimationState /
+  // TrackedParticle (decoded from the Abi wire format at the boundary).
+  if constexpr (requires(const UnitAnimationState &st) {
                   instance->OnUnitAnimation(st);
                 }) {
     SubscribeTrackedHook(
         Topic::OnUnitAnimation,
         [](void *p, const void *payload, size_t sz) -> Enum::Flow {
           if (payload && sz >= sizeof(UnitAnimationStateAbi)) {
-            static_cast<ScriptT *>(p)->OnUnitAnimation(
-                *static_cast<const UnitAnimationStateAbi *>(payload));
+            const auto *raw =
+                static_cast<const UnitAnimationStateAbi *>(payload);
+            const UnitAnimationState st{
+                CNPC(raw->unit), raw->activity, raw->sequence_variant,
+                raw->playback_rate, raw->cast_point, raw->start_time,
+                raw->duration, raw->sequence_hash, raw->is_active};
+            static_cast<ScriptT *>(p)->OnUnitAnimation(st);
           }
           return Enum::Flow::Continue;
         },
         instance, priority);
   }
 
-  if constexpr (requires(const UnitAnimationStateAbi &st) {
+  if constexpr (requires(const UnitAnimationState &st) {
                   instance->OnUnitAnimationEnd(st);
                 }) {
     SubscribeTrackedHook(
         Topic::OnUnitAnimationEnd,
         [](void *p, const void *payload, size_t sz) -> Enum::Flow {
           if (payload && sz >= sizeof(UnitAnimationStateAbi)) {
-            static_cast<ScriptT *>(p)->OnUnitAnimationEnd(
-                *static_cast<const UnitAnimationStateAbi *>(payload));
+            const auto *raw =
+                static_cast<const UnitAnimationStateAbi *>(payload);
+            const UnitAnimationState st{
+                CNPC(raw->unit), raw->activity, raw->sequence_variant,
+                raw->playback_rate, raw->cast_point, raw->start_time,
+                raw->duration, raw->sequence_hash, raw->is_active};
+            static_cast<ScriptT *>(p)->OnUnitAnimationEnd(st);
           }
           return Enum::Flow::Continue;
         },
         instance, priority);
   }
 
-  if constexpr (requires(const TrackedParticleAbi &tp) {
+  if constexpr (requires(const TrackedParticle &tp) {
                   instance->OnParticleUpdate(tp);
                 }) {
     SubscribeTrackedHook(
         Topic::OnParticleUpdate,
         [](void *p, const void *payload, size_t sz) -> Enum::Flow {
           if (payload && sz >= sizeof(TrackedParticleAbi)) {
-            static_cast<ScriptT *>(p)->OnParticleUpdate(
-                *static_cast<const TrackedParticleAbi *>(payload));
+            const auto *raw = static_cast<const TrackedParticleAbi *>(payload);
+            const TrackedParticle tp{
+                raw->index, raw->name_hash, CEntity(raw->entity),
+                CEntity(raw->modifier_entity), raw->attach_type, raw->cp,
+                raw->cp_mask, raw->create_time, raw->active};
+            static_cast<ScriptT *>(p)->OnParticleUpdate(tp);
           }
           return Enum::Flow::Continue;
         },
         instance, priority);
   }
 
-  if constexpr (requires(const TrackedParticleAbi &tp) {
+  if constexpr (requires(const TrackedParticle &tp) {
                   instance->OnParticleDestroy(tp);
                 }) {
     SubscribeTrackedHook(
         Topic::OnParticleDestroy,
         [](void *p, const void *payload, size_t sz) -> Enum::Flow {
           if (payload && sz >= sizeof(TrackedParticleAbi)) {
-            static_cast<ScriptT *>(p)->OnParticleDestroy(
-                *static_cast<const TrackedParticleAbi *>(payload));
+            const auto *raw = static_cast<const TrackedParticleAbi *>(payload);
+            const TrackedParticle tp{
+                raw->index, raw->name_hash, CEntity(raw->entity),
+                CEntity(raw->modifier_entity), raw->attach_type, raw->cp,
+                raw->cp_mask, raw->create_time, raw->active};
+            static_cast<ScriptT *>(p)->OnParticleDestroy(tp);
           }
           return Enum::Flow::Continue;
         },
@@ -1585,18 +1612,6 @@ void AutoWireCallbacks(ScriptT *instance, int32_t priority = 500) noexcept {
         instance, priority);
   }
 
-  if constexpr (requires(const GameEventAbi &ev) { instance->OnGameEvent(ev); }) {
-    SubscribeTrackedHook(
-        Topic::OnGameEvent,
-        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
-          if (payload && sz >= sizeof(GameEventAbi))
-            static_cast<ScriptT *>(p)->OnGameEvent(
-                *static_cast<const GameEventAbi *>(payload));
-          return Enum::Flow::Continue;
-        },
-        instance, priority);
-  }
-
   // Domain branch (§4.1): new code receives the typed payload view
   // (events::GameEventView, same object the polling path uses).
   if constexpr (requires(const events::GameEventView &v) {
@@ -1610,21 +1625,6 @@ void AutoWireCallbacks(ScriptT *instance, int32_t priority = 500) noexcept {
                 static_cast<const GameEventExAbi *>(payload));
             static_cast<ScriptT *>(p)->OnGameEventEx(v);
           }
-          return Enum::Flow::Continue;
-        },
-        instance, priority);
-  }
-
-  // Legacy Abi passthrough (grandfathered, gate G11).
-  if constexpr (requires(const GameEventExAbi &ev) {
-                  instance->OnGameEventEx(ev);
-                }) {
-    SubscribeTrackedHook(
-        Topic::OnGameEventEx,
-        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
-          if (payload && sz >= sizeof(GameEventExAbi))
-            static_cast<ScriptT *>(p)->OnGameEventEx(
-                *static_cast<const GameEventExAbi *>(payload));
           return Enum::Flow::Continue;
         },
         instance, priority);
@@ -1647,21 +1647,6 @@ void AutoWireCallbacks(ScriptT *instance, int32_t priority = 500) noexcept {
         instance, priority);
   }
 
-  // Legacy Abi passthrough (grandfathered, gate G11).
-  if constexpr (requires(const KeyEventAbi &kev) {
-                  instance->OnKeyEvent(kev);
-                }) {
-    SubscribeTrackedHook(
-        Topic::OnKeyEvent,
-        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
-          if (payload && sz >= sizeof(KeyEventAbi)) {
-            static_cast<ScriptT *>(p)->OnKeyEvent(
-                *static_cast<const KeyEventAbi *>(payload));
-          }
-          return Enum::Flow::Continue;
-        },
-        instance, priority);
-  }
 }
 
 template <typename ScriptT, typename HeroT>

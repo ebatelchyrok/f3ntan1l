@@ -27,7 +27,7 @@ public:
         !snap.cols.flags)
       return;
 
-    const Vec3 here = low::UnitPos(me);
+    const Vec3 here = low::UnitPos(me).ValueOr(Vec3{});
     const Enum::TeamNum my_team = low::UnitTeam(me);
     size_t n = snap.cols.count;
     if (n > 256)

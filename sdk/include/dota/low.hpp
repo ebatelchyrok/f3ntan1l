@@ -82,11 +82,15 @@ template <typename T>
 inline fn::Option<T> GetField(Handle h, Hash32 mod, Hash32 field) noexcept {
   if (!h.IsValid() || !detail::g_Api || !detail::g_Api->Schema_ReadField)
     return {};
+  // Wire-конверсия (4-байт CHandle -> 8-байт Handle, Vec3 -> WorldPos)
+  // — через detail::ReadSchemaFieldByChain: прямой sizeof(T)-копипаст
+  // усекал бы Handle/WorldPos. Чтение 1:1 с тем же вербом, без магии.
   const Hash32 path[1] = {field};
-  T out{};
-  if (detail::g_Api->Schema_ReadField(h, mod, std::span<const Hash32>(path, 1),
-                                      &out, sizeof(T)))
-    return fn::Option<T>{out};
+  bool ok = false;
+  const T v = detail::ReadSchemaFieldByChain<T>(
+      h, mod, std::span<const Hash32>(path, 1), T{}, &ok);
+  if (ok)
+    return fn::Option<T>{v};
   return {};
 }
 
@@ -96,9 +100,11 @@ inline fn::Option<T> GetField(Handle h, Hash32 mod,
   if (!h.IsValid() || !detail::g_Api || !detail::g_Api->Schema_ReadField ||
       chain.empty())
     return {};
-  T out{};
-  if (detail::g_Api->Schema_ReadField(h, mod, chain, &out, sizeof(T)))
-    return fn::Option<T>{out};
+  bool ok = false;
+  const T v =
+      detail::ReadSchemaFieldByChain<T>(h, mod, chain, T{}, &ok);
+  if (ok)
+    return fn::Option<T>{v};
   return {};
 }
 
@@ -108,9 +114,10 @@ inline bool SetField(Handle h, Hash32 mod, Hash32 field,
   if (!h.IsValid() || !detail::g_Api ||
       !detail::g_Api->Schema_WriteClientField)
     return false;
+  // Та же wire-конверсия, что у чтения: Handle пишется 4-байтным CHandle.
   const Hash32 path[1] = {field};
-  return detail::g_Api->Schema_WriteClientField(
-      h, mod, std::span<const Hash32>(path, 1), &val, sizeof(T));
+  return detail::WriteSchemaFieldByChain<T>(
+      h, mod, std::span<const Hash32>(path, 1), val);
 }
 
 // Имя модуля по умолчанию — клиентская схема, как у CObject.
@@ -200,8 +207,10 @@ inline SnapshotTick SnapshotNow() noexcept {
     s.tick = detail::g_Api->GameRules_GetTick();
   else
     return s;
-  if (!detail::g_Api->World_GetSoAView)
+  if (!detail::g_Api->World_GetSoAView) {
+    s.tick = 0; // тик без колонок — не срез: has_tick=false без мусора в tick
     return s;
+  }
   s.cols = detail::g_Api->World_GetSoAView();
   s.has_tick = true;
   return s;
@@ -263,28 +272,30 @@ inline Enum::TeamNum UnitTeam(Handle h) noexcept {
              : Enum::TeamNum::None;
 }
 
-inline Vec3 UnitPos(Handle h) noexcept {
-  return (detail::g_Api && detail::g_Api->Entity_GetAbsOrigin)
-             ? detail::g_Api->Entity_GetAbsOrigin(h)
-             : Vec3{};
+// §4.4: отсутствующие данные — пустой Option, а не правдоподобный ноль
+// (та же семантика, что у core Pos()/Health()/Mana(): нет данных — пусто).
+inline fn::Option<Vec3> UnitPos(Handle h) noexcept {
+  if (!h.IsValid() || !detail::g_Api || !detail::g_Api->Entity_GetAbsOrigin)
+    return {};
+  return fn::Option<Vec3>{detail::g_Api->Entity_GetAbsOrigin(h)};
 }
 
-inline int32_t UnitHealth(Handle h) noexcept {
-  return (detail::g_Api && detail::g_Api->Entity_GetHealth)
-             ? detail::g_Api->Entity_GetHealth(h)
-             : 0;
+inline fn::Option<int32_t> UnitHealth(Handle h) noexcept {
+  if (!h.IsValid() || !detail::g_Api || !detail::g_Api->Entity_GetHealth)
+    return {};
+  return fn::Option<int32_t>{detail::g_Api->Entity_GetHealth(h)};
 }
 
-inline float NpcMana(Handle h) noexcept {
-  return (detail::g_Api && detail::g_Api->NPC_GetMana)
-             ? detail::g_Api->NPC_GetMana(h)
-             : 0.0f;
+inline fn::Option<float> NpcMana(Handle h) noexcept {
+  if (!h.IsValid() || !detail::g_Api || !detail::g_Api->NPC_GetMana)
+    return {};
+  return fn::Option<float>{detail::g_Api->NPC_GetMana(h)};
 }
 
-inline float NpcMaxMana(Handle h) noexcept {
-  return (detail::g_Api && detail::g_Api->NPC_GetMaxMana)
-             ? detail::g_Api->NPC_GetMaxMana(h)
-             : 0.0f;
+inline fn::Option<float> NpcMaxMana(Handle h) noexcept {
+  if (!h.IsValid() || !detail::g_Api || !detail::g_Api->NPC_GetMaxMana)
+    return {};
+  return fn::Option<float>{detail::g_Api->NPC_GetMaxMana(h)};
 }
 
 // ---- состояние способностей 1:1 (те же вербы, что у CAbility) ----
@@ -347,6 +358,8 @@ inline float NpcArmor(Handle h) noexcept {
 }
 
 // Публичные low-имена канонической митигации (формула выше, в detail::).
+// Каноническая формула, гейт G10math: единственное место формулы во всём
+// SDK — этот слой; копии в core/high запрещены гейтом.
 inline float PhysicalDamageMultiplier(float armor) noexcept {
   return detail::PhysicalDamageMultiplier(armor);
 }
@@ -365,7 +378,7 @@ inline Vec3 PredictPos(Handle h, float ahead_sec,
                        bool clamp_path = false) noexcept {
   return (detail::g_Api && detail::g_Api->NPC_PredictPos)
              ? detail::g_Api->NPC_PredictPos(h, ahead_sec, clamp_path)
-             : UnitPos(h);
+             : UnitPos(h).ValueOr(Vec3{});
 }
 
 // ---- навигация и предсказание 1:1 ----

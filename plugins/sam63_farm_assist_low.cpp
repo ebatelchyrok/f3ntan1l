@@ -41,7 +41,7 @@ public:
     const Handle me = low::LocalHero();
     if (!me.IsValid() || !low::UnitAlive(me))
       return;
-    const Vec3 here = low::UnitPos(me);
+    const Vec3 here = low::UnitPos(me).ValueOr(Vec3{});
     const Enum::TeamNum my_team = low::UnitTeam(me);
 
     Handle buf[64]{};
@@ -53,12 +53,12 @@ public:
       const Handle c = buf[i];
       if (!low::UnitAlive(c) || low::UnitTeam(c) == my_team)
         continue;
-      const Vec3 p = low::UnitPos(c);
+      const Vec3 p = low::UnitPos(c).ValueOr(Vec3{});
       const float dx = p.x - here.x;
       const float dy = p.y - here.y;
       if (dx * dx + dy * dy > 200.0f * 200.0f)
         continue;
-      const int32_t hp = low::UnitHealth(c);
+      const int32_t hp = low::UnitHealth(c).ValueOr(0);
       // wait: входящий урон (башня) добьёт сам — удар сейчас лишний.
       const float predicted = low::PredictHp(c, 0.35f);
       if (predicted <= 0.0f && hp > 0)

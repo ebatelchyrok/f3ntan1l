@@ -118,7 +118,7 @@
 `GetField/SetField`, `EmitOrder/EmitAbilityOrder`, `SnapshotNow`.
 Плагины: `sam63_lion_combo_low`, `sam63_farm_assist_low`,
 `sam63_map_aware_low`, `sam63_threat_par_low` — только `low::` + `fn::par`
-(+ кодоген-ID и канонический мат-хелпер `detail::PhysicalDamageMultiplier`).
+(+ кодоген-ID и канонический мат-хелпер `low::PhysicalDamageMultiplier`).
 Тесты: `RunSuite40Sam63` в `tests/fentanyl_sdk_tests.cpp` (8 блоков:
 core (а/б/в/г) + low (а/б/в/г) на MockWorld, ордера через `MockPopOrders`,
 оракулы — те же SDK-вызовы, что потребляет эталон, а не копии его логики).
