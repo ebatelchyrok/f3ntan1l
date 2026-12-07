@@ -3426,8 +3426,8 @@ bool RunSuite6b(const HostBindings &host,
   }
 
   // Round-1 review: typed senders (sender<T, E>) declare error_type
-  // (ExecError on built-in adapters; factories/erasure/terminals carry any
-  // wire E — see Suite 6d); lvalue AnySender connects by borrow —
+  // (factories, adapters, erasure and terminals all propagate the wire E —
+  // see Suite 6d); lvalue AnySender connects by borrow —
   // the op references the box, the sender keeps owning it.
   {
     static_assert(fn::exec::detail::IsTypedSender<decltype(fn::exec::Just(1))>);
@@ -3853,8 +3853,9 @@ bool RunSuite6d(const HostBindings& host,
                                fn::exec::CastError>);
   // Control-code mapping: Cancelled stays Cancelled on a domain wire, any
   // other ExecError control code degrades to the domain Failed; ExecError
-  // itself is the identity. Adapter-side ToExecError still collapses to
-  // Failed (documented lossy boundary, unchanged).
+  // itself is the identity. Cross-domain author errors (Then/Upon* returning
+  // Result<U, E2> with E2 off the wire) still degrade to the wire Failed
+  // (documented lossy boundary, unchanged).
   static_assert(fn::exec::detail::ToWireError<fn::exec::CastError>(
                     fn::exec::ExecError::Cancelled) ==
                 fn::exec::CastError::Cancelled);
@@ -3922,6 +3923,83 @@ bool RunSuite6d(const HostBindings& host,
     auto otaken = oslot.TakeResult();
     CHECK(otaken.HasValue() && otaken->IsErr() &&
           otaken->Error() == fn::exec::OrderError::BadOrder);
+  }
+
+  // 6. Adapters propagate the domain wire E (§1: sender<T, E>): value and
+  //    error channels flow through unchanged — never collapsed to Failed.
+  {
+    static_assert(std::is_same_v<decltype(fn::exec::Then(
+                                        DomainIntSender{1},
+                                        [](int v) noexcept { return v + 1; }))::
+                                        error_type,
+                                    fn::exec::CastError>);
+    static_assert(std::is_same_v<decltype(fn::exec::WhenAll(
+                                        DomainIntSender{1},
+                                        DomainIntSender{2}))::error_type,
+                                    fn::exec::CastError>);
+    static_assert(std::is_same_v<decltype(fn::exec::Split(
+                                      DomainIntSender{1}))::error_type,
+                                  fn::exec::CastError>);
+
+    auto r_then = DomainSyncOffMain(fn::exec::Then(
+        DomainIntSender{41}, [](int v) noexcept { return v + 1; }));
+    CHECK(r_then.IsOk() && r_then.Value() == 42);
+
+    auto r_terr = DomainSyncOffMain(
+        fn::exec::JustError(fn::exec::CastError::BadCast) |
+        fn::exec::Then([] noexcept { return 1; }));
+    CHECK(r_terr.IsErr() &&
+          r_terr.Error() == fn::exec::CastError::BadCast);
+
+    auto r_co = DomainSyncOffMain(fn::exec::ContinuesOn(
+        DomainIntSender{7}, fn::exec::WorkerPool()));
+    CHECK(r_co.IsOk() && r_co.Value() == 7);
+
+    auto r_all = DomainSyncOffMain(fn::exec::WhenAll(
+        DomainIntSender{1}, DomainIntSender{2}));
+    CHECK(r_all.IsOk() && r_all.Value()._0 == 1 && r_all.Value()._1 == 2);
+
+    auto r_any = DomainSyncOffMain(fn::exec::WhenAny(
+        DomainIntSender{1},
+        fn::exec::Then(DomainIntSender{2},
+                       [](int v) noexcept { return v * 2.5; })));
+    CHECK(r_any.IsOk() && r_any.Value().Index() == 0u);
+    const double won =
+        r_any.Value().Match([](auto x) noexcept {
+          return static_cast<double>(x);
+        });
+    CHECK(won == 1.0);
+
+    auto shared = fn::exec::Split(DomainIntSender{7});
+    auto second = shared;
+    auto r_s1 = DomainSyncOffMain(std::move(shared));
+    auto r_s2 = DomainSyncOffMain(std::move(second));
+    CHECK(r_s1.IsOk() && r_s1.Value() == 7);
+    CHECK(r_s2.IsOk() && r_s2.Value() == 7);
+
+    auto r_ue = DomainSyncOffMain(
+        fn::exec::JustError(fn::exec::CastError::BadCast) |
+        fn::exec::UponError([](fn::exec::CastError e) noexcept {
+          return e == fn::exec::CastError::BadCast ? 42 : -1;
+        }));
+    CHECK(r_ue.IsOk() && r_ue.Value() == 42);
+
+    auto r_le = DomainSyncOffMain(
+        fn::exec::JustError(fn::exec::CastError::BadCast) |
+        fn::exec::LetError([](fn::exec::CastError) noexcept {
+          return fn::exec::Just(7);
+        }));
+    CHECK(r_le.IsOk() && r_le.Value() == 7);
+
+    auto r_lv = DomainSyncOffMain(
+        DomainIntSender{1} | fn::exec::LetValue([](int v) noexcept {
+          return DomainIntSender{v + 1};
+        }));
+    CHECK(r_lv.IsOk() && r_lv.Value() == 2);
+
+    auto r_to = DomainSyncOffMain(fn::exec::Timeout(
+        DomainIntSender{5}, dota::Duration{30.0f}));
+    CHECK(r_to.IsOk() && r_to.Value() == 5);
   }
 
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
