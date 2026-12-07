@@ -1,0 +1,333 @@
+# Ты — независимый ревьюер. Раунд 3. Стадия разведки: код НЕ править, вердикт по существу — позже.
+
+Задача SAM-63: [8/8] Нативный DX без фасадов: слои low/core/high, контроль не кастрирован, эталонные скрипты любой сложности
+Задача SAM-57: [2/8] Хост-пул: work stealing, 4–10 потоков, приоритеты, Jobs ABI v2 (уже в `dev`, merged — сохранено ниже)
+Целевая ветка PR: `dev`. Дифф большой — читать его целиком не нужно и вредно: прочитай ровно столько, сколько нужно ТЕБЕ для уверенного вердикта.
+
+## ⚠ ПОПРАВКА ВЛАДЕЛЬЦА (2026-12-06, обязательна, отменяет противоречащие места ниже)
+
+**Никаких «фасадов» как идеологии SDK.** Владелец прямо отверг фасадный подход: толстые сгенерированные классы-обёртки, прячущие внутренности и сводящие разработку к уровню игрушки, — запрещены как целевая модель. Ниже по тексту слова «фасад/фасады» читать как отменённые; где задача строилась на них — действует эта поправка.
+
+**Целевая модель — компромисс low-level ↔ нормальная разработка, три равноправных публичных слоя:**
+
+1. **Low-level слой — первоклассный, не escape-hatch.** Прямой типизированный доступ ко всему: поля схемы (чтение/запись), verb'ы тонкой обёрткой 1:1, хэндлы и их внутренности, offset'ы и константы из GameIR, сырые структуры событий/сообщений, прямой order emission. Никаких capability-стен и «detail:: за замком» для автора плагина внутри его песочницы: COFF-контракт и безопасность хоста остаются, но API ничего не прячет. Автор может сделать вручную всё, что делает любой верхний слой.
+2. **Core-слой нормальной разработки.** Тонкие прозрачные доменные типы и методы: каждый метод — обозримая обёртка над low-level (видно, во что разворачивается; ноль скрытых аллокаций, скрытого состояния и магии), сильные типы и генерируемые данные (enum'ы, ID, аксессоры полей как прямые get/set, спешлы как типизированные данные). Это удобство, а не опека: автор всегда может спуститься слоем ниже в той же строке логики.
+3. **High-level помощники — строго opt-in.** Query-цепочки, комбо-примитивы, симуляция, humanizer и т.п. — сахар поверх, никогда не единственный путь. Любая операция верхнего слоя обязана быть разложимой: документация показывает её low-level эквивалент.
+
+**Критерий приёмки по слоям:** эталонный скрипт можно написать (а) целиком на low-level, (б) целиком на core, (в) смесью — без костылей и без борьбы с API в каждом случае.
+
+---
+
+## Цель
+
+### SAM-63 [8/8] — Нативный DX (этот PR)
+
+Финальная фаза набора: разработка COFF-скрипта ощущается как нативная разработка кода Dota 2. Дизайн — главы 1, 4 и 10 целевого документа ([SAM-35](https://linear.app/samariums/issue/SAM-35/epic-sdk-v2-celevoj-dizajn)). Закрывает эпик.
+
+## Работа
+
+1. **Гигиена поверхности (§4.1).** Из публичных классов уходит всё сырое: `Get(Hash32)`, `ReadField/WriteClientField`, `ReadBlob`, `Raw/RawSchema`, `VCall/CallVFunc`, `*Abi`-структуры в колбэках. Всё это переезжает в `dota::detail::raw(...)` за capability `kCapRaw` (без неё verb-указатели занулены существующим механизмом фильтрации; заголовок `detail/raw.hpp` не включается транзитивно из публичных). Колбэки получают доменные структуры событий. Гейт-линтер: в публичных заголовках запрещены суффикс `Abi`, тип `Hash32`, `void*` вне `detail/`.
+2. **Одно каноническое имя (§4.2).** Чтение состояния — существительное (`Mana()`, `Health()`), предикат — `Is/Has/Can`, действие — глагол. Дубли `GetX()` удаляются одним мажорным переходом; линтер запрещает сосуществование `X()` и `GetX()` в одном классе.
+3. `umbrella_parity.hpp` **— распустить (§4.3).** Паритет — тест и документ, не заголовок: нужные авторам функции переносятся в канонические доменные места (радиус-запросы — в query, humanizer — в сервис ордеров), чек-лист переезжает в `tools/check/` как верифицируемый список покрытия (пункт Umbrella-API → наш метод или «осознанно не делаем»).
+4. **Контроль без кастрации.** Полный контроль автора сохраняется осознанно: `detail::` даёт сырой доступ за capability; сендеры/пул не прячут affinity, приоритеты и бюджеты — они типизированы и настраиваемы; ни одного «магического» пути, который нельзя обойти документированным способом. Полуинициализированные сущности — тип, а не сноска (§4.4): событие создания приходит в фазе `Spawning`, полный доступ — с `onSpawned`, аксессоры возвращают `Option` при отсутствии данных.
+5. **Эталонные скрипты — финальный экзамен SDK.** Все эталоны из \[1/8\] реализуются полностью и живут в примерах репозитория: (а) комбо Lion из главы 10 — как есть, без упрощений; (б) farm/last-hit помощник; (в) map-awareness с backpressure-подписками; (г) тяжёлый par-скоринг угроз по снапшоту. Требования к каждому: только публичный SDK (без `detail::`, кроме явно оговорённых мест), ноль строк-имён игры, ноль ручных перечислений сущностей, асинхронность — сендерами/корутинами, параллелизм — `.par()`/scope. Не пишется эталон — это баг SDK, а не эталона: чинится SDK в этой задаче, эталон не упрощается.
+6. **Документация автора плагина** (`docs/plugin-authoring.md`) переписывается под итоговый API по эталонам: быстрый старт = эталон (а) целиком с разбором.
+
+## Критерии приёмки (gate эпика)
+
+* Все 4 эталона собираются и проходят MockWorld-тесты; линтеры поверхности зелёны.
+* Чек-лист паритета в `tools/check/`: ни одного пункта «есть у них, нет у нас» без решения.
+* Gap-карта \[1/8\] закрыта построчно: каждый разрыв — PR этого набора или «осознанно не делаем» от владельца.
+* Комментарий в эпике: итоговая сводка набора (что стало идеалом, что осталось на живую проверку владельца).
+
+### SAM-57 [2/8] — Хост-пул (уже в `dev`, merged)
+
+Главная хост-библиотека поднимает единый work-stealing пул, через который работает весь параллелизм плагинов. Дизайн — глава 6.1 (+ 6.4, 6.7-М4) целевого документа ([SAM-35](https://linear.app/samariums/issue/SAM-35/epic-sdk-v2-celevoj-dizajn)). Расширяет [SAM-36](https://linear.app/samariums/issue/SAM-36/sdk-work-stealing-pul-i-jobs-abi-5-13-verbov).
+
+## Работа
+
+1. **Пул в хосте.** N воркеров настраивается хостом в диапазоне **4–10** (по умолчанию `min(hw_concurrency - 1, 8)`, но не ниже 4 и не выше 10; игровой поток в пул не входит). У каждого воркера — Chase-Lev deque: владелец push/pop с одного конца (LIFO — кэш-локальность, глубина fork-join), воры steal с противоположного (FIFO — крадётся самая крупная задача). Глобальная MPMC injector-очередь для задач извне пула (игровой поток, колбэки событий, другие модули). Выбор жертвы — random victim до K попыток, затем парковка на condvar с work-announcement, без спин-ожидания и thundering herd.
+2. **Задача** — type-erased узел фиксированного размера: fn-ptr + inline-буфер состояния до 64 байт, owner-токен модуля, **приоритет**, stop-токен, дедлайн. Сверх буфера — аллокация из пула узлов хоста, не из квоты плагина. Через Jobs ABI ходят только opaque handle + thunk модуля; C++-объекты границу COFF не пересекают.
+3. **Приоритеты / полосы (М4).** Три полосы: `Lane::Critical` (результат нужен в этом тике), `Lane::Default`, `Lane::Background` (исполняется только при пустых остальных, первая жертва отмены). Полоса — поле task_desc и свойство сендера в задачах \[3/8\]/\[5/8\].
+4. **Jobs ABI v2:** к существующим 5 verb'ам добавить `Jobs_PoolInfo`, `Jobs_Spawn`, `Jobs_Join2` (rayon join: ожидающий воркер сам ворует и исполняет), `Jobs_ScopeEnter/ScopeExit` (structured scope модуля), `Jobs_YieldNow`, `Jobs_NowNs/Jobs_TickRemainingNs`, `Jobs_SnapshotAcquire/Release` (интерфейс; наполнение снапшота — задача \[5/8\]), `Jobs_LaneSubmit`. Итого Jobs-группа 13 verb'ов, capability `kCapJobs`. Открытый вопрос Р5 дизайна (отдельный `JobsApiTable*` vs рост `CoreApiTable`) решить до написания verb'ов и зафиксировать решением в комментарии issue.
+5. **Гранулярность.** `Jobs_ParallelFor` остаётся быстрым путём: хост режет диапазоны адаптивно (стартовая эвристика по стоимости/числу сущностей), вор при краже диапазона делит его пополам (splitting); плагин задаёт только `min_batch`-подсказку.
+6. **Unload/reload (6.4, Р7).** Reload = `request_stop` по owner-scope → дренирование задач модуля с таймаутом → unload. Диагностика in-flight: при таймауте хост называет scope и задачи, которые не остановились; «reload иногда просто не работает» без диагностики — не приёмка. После unload учёт задач модуля у хоста = 0.
+
+## Критерии приёмки
+
+* Бенчмарк-сьют пула: масштабирование SoA-батчей на 1/4/6/10 воркерах (кривая в PR), overhead spawn на задачу измерен.
+* Тест: reload под нагрузкой пула не падает и не зависает; после unload задач модуля не остаётся.
+* Тест полос: Background-задача не задерживает Critical при занятом пуле.
+* Все 13 Jobs-verb'ов покрыты MockWorld-тестами; capability-фильтрация работает (без `kCapJobs` указатели занулены).
+
+## Правила для автономного агента (общие для всех задач набора)
+
+* Источник правды по дизайну — целевой документ SDK (777 строк, 13 глав), целиком залитый комментариями в [SAM-35](https://linear.app/samariums/issue/SAM-35/epic-sdk-v2-celevoj-dizajn), файл в репозитории владельца: `docs/` проекта и разборы референсов Umbrella / Melonity / Octarine (wrapper-master) / VScript. Перед работой прочитать релевантные главы целиком, не по оглавлению.
+* Архитектура платформы НЕ пересматривается и альтернативы не предлагаются: C++-плагины → COFF → host loader/core → `CoreApiTable`; COFF-контракт как данность: без исключений, без RTTI, без TLS, whitelist externals, квота хипа 16 MiB на модуль, capability-фильтрация таблицы, hot reload. Игровой поток один; сырой ABI и хуки — host-only.
+* Дисциплина кода — ponytail (full): наименьшее изменение, полностью решающее задачу; лестница YAGNI → stdlib/`fn::` → существующий механизм платформы → минимум кода. Никаких костылей и заглушек, возвращающих правдоподобные значения: платформа чего-то не умеет — тип это показывает (`Option` / `Result<_, NotProven>` / отсутствие capability).
+* Перед работой проверить скиллы в `~/skills/` и следовать подходящим; если скилла под подзадачу нет — искать через мета-скиллы (find-skills / universal-skill-finder), проверять найденное перед установкой.
+* Каждый PR: сборка + существующие сьюты зелёны, аудит `.obj` на externals вне whitelist, новые публичные методы — с тестами на MockWorld. Done ставит только владелец; итог задачи — PR + комментарий в issue с тем, что сделано, какими гейтами проверено и что осталось.
+* Живая игра агенту недоступна: всё, что требует live-проверки, оформляется как MockWorld/офлайн-гейт + явный пункт «нужна живая проверка владельца» в комментарии, а не как тихая заглушка.
+
+## Комментарии к задаче
+### samariums · 2026-12-05
+Поправка владельца (2026-12-06): фасадная модель SDK отменена. В начало описания добавлена обязательная поправка: три равноправных публичных слоя (low-level первоклассный и открытый, core — тонкий и прозрачный, high — opt-in сахар), никаких capability-стен вокруг сырого доступа и никаких толстых генерируемых обёрток, прячущих внутренности. При противоречии между поправкой и остальным текстом задачи действует поправка.
+### samariums · 2026-12-06
+Ревью владельца (Muse, 2026-12-06, PR #18): REQUEST_CHANGES, задача возвращена в Todo. Блокеры: (1) Chase-Lev deque — буфер buf_ неатомарный, Steal/PushBottom/CountOwned дают data race/UB; слоты должны быть std::atomic<JobNode*> (relaxed). (2) ScopeExit после таймаута 10с отпускает живые задачи с ctx в память плагина — UAF при reload; нужен жёсткий отказ в unload до дренирования или quarantine. (3) ~Scope()/JoinAll — скрытый блок до 10с в деструкторе, противоречит соседнему dota::jobs::Scope. Плюс: зелёного CI у PR нет.
+
+---
+
+### samariums · 2026-12-06
+Ревью владельца (Muse, 2026-12-06, PR #12): REQUEST_CHANGES, задача возвращена в Todo. Блокеры: (1) PR dirty; сборка и тесты не запускались вообще — нужен зелёный CI. (2) Пересечение эталонных скриптов с SAM-62 (#11, layered_reference) — порядок мержа зафиксировать, конфликты разрулить. (3) По диффу подтвердить: umbrella_parity.hpp — шим совместимости, а не фасад; low:: — строго 1:1 над вербами без скрытой логики.
+
+---
+
+### samariums · 2026-12-06
+Проверка 2026-12-06 вечер. PR f3ntan1l #12: dirty, ревью бота — CHANGES_REQUESTED, сборка/тесты не запускались, пересечение эталонов с SAM-62. В Todo.
+Проверка 2026-12-06 вечер (поручение Олега: успешное — в мерж, остальное — в Todo). PR f3ntan1l #18: mergeable_state=clean, head cc64d60, НО последнее ревью бота — CHANGES_REQUESTED, CI-чеков 0. Блокеры ревью Muse: Chase-Lev deque (неатомарный буфер, data race/UB), ScopeExit после 10с отпускает живые задачи → UAF при reload. В мерж не идёт, доработать.
+
+## Находки прошлых раундов
+### Раунд 1 — SAM-63 (этот PR)
+### Часть 1/3
+VERDICT: REQUEST_CHANGES
+[critical] sdk/include/dota/entities.hpp:3245 — `GetCastPoint()` удалён канон-миграцией (теперь `CastPoint()`), вызов не обновлён; `CAbility::DeliveryDelay` не соберётся и ломает любой TU, включающий `entities.hpp`.
+[major] sdk/include/dota/entities.hpp:514 — `Team()` и `GetTeamNum()` сосуществуют; §4.2 запрещает пару `X()/GetX()` в одном классе, а `tools/check/canon_names.md` ложно фиксирует миграцию как завершённую.
+[major] plugins/sam63_farm_assist.cpp:24 — игнорируется `plan->wait` от `farm::BestLastHit`: при `wait>0` эталон всё равно бьёт немедленно и промахивается, комментарий в стр. 23 прямо признаёт несоблюдённый `wait`.
+[major] plugins/sam63_threat_par.cpp:34 — `scores_/tagged_` вычисляются `fn::par::par_for`, но никогда не читаются; решение берётся только из `threat::ShouldRetreat`, эталон (г) не является рабочим тяжёлым par-скорингом угроз.
+[major] plugins/sam63_map_aware.cpp:28 — backpressure-цикл `for(...){(void)tps[i];}` — пустышка: курсор ни на что не влияет, подписки не обрабатываются, требование эталона (в) не выполнено.
+[major] tests/fentanyl_sdk_tests.cpp:11730 — `RunSuite40Sam63` не исполняет `OnUpdate` эталонов, а вручную повторяет цепочки и обходит гарды (`field.score<3`, `wait`, скоры); gate «эталоны проходят MockWorld-тесты» не доказан.
+[major] TASK-CONFLICT-1.md:1 — инструкция поллера по merge-конфликту закоммичены в корень репозитория; файл должен исчезнуть, а не ехать в PR.
+[minor] sdk/include/dota/low.hpp:16 — каноничный low-эквивалент `GetField<float>(h,"m_flMana")` строковым литералом не соберётся: фактическая сигнатура — `(Handle,Hash32,Hash32)` (то же для `IsA`).
+
+### Часть 2/3
+VERDICT: REQUEST_CHANGES
+[critical] sdk/include/dota/entities.hpp:1114 — `Range(){return Distance{CastRange().units};}`: CastRange() возвращает float, у float нет поля units — не компилируется.
+[critical] sdk/include/dota/low.hpp:37 — `Offset(string_view,string_view,string_view)` вызывает Schema_ResolveOffset (const char*,const char*,const char*) — string_view не конвертируется в const char*, не компилируется; обещан 1:1, факт — битый вызов.
+[critical] tests/fentanyl_sdk_tests.cpp:11825 — RunSuite40Sam63 не имеет `return true;` и закрывающей `}`: дальше идёт определение RunSuite40Sam65 внутри тела — файл не собирается.
+[major] sdk/include/dota/entities.hpp:514 — Team() делегирует GetTeamNum(), оба живут в одном классе: канон §4.2 (одно имя, X вместо GetX) и собственный canon_names.md:18-20 нарушены, утверждение о нулевом свипе ложно.
+[major] sdk/include/dota/entities.hpp:566 — core-аксессоры (Health/Mana/Pos/…) возвращают дефолты (0/пустой Vector), а не Option при полуинициализированной сущности: требование §4.4 не выполнено, закрыто только комментарием в low.hpp.
+[major] sdk/include/dota/umbrella_parity.hpp:27 — §4.3 не сделан: тела trackers/orders/Humanizer/Camps остаются в шиме, канонические дома пусты (ActiveParticlesInto есть только в шиме), распуска нет, условия ревью #3 не выполнено.
+[major] tool
+
+### Раунд 2
+### Часть 1/6
+VERDICT: REQUEST_CHANGES
+[critical] plugins/safe_auto_farmer.cpp:422 — `nuke.ability.CastRange().units`: `INuke::ability` это `CAbility` ([traits.hpp](/home/muse/worktrees/SAM-63/sdk/include/dota/traits.hpp:11)), а `CAbility::CastRange()` возвращает `float` ([entities.hpp](/home/muse/worktrees/SAM-63/sdk/include/dota/entities.hpp:1059)) — у `float` нет поля `units`, TU не соберётся; это новая ошибка миграции `GetCastRange()` → `CastRange().units` в этом diff.
+[critical] sdk/include/dota/tactical_intelligence.hpp:1123 — `ab.CastRange().units`: `ab` объявлен как `const CAbility&` (стр. 1100), тот же `float`-`CastRange()` — не компилируется (`.units` есть только у `CAbilityBase::CastRange()`, возвращающего `Distance`).
+[major] tests/fentanyl_sdk_tests.cpp:11582 — `RunSuite40Sam63` по-прежнему не исполняет `OnUpdate` эталонов: в тестах нет ни одного обращения к `Sam63*` классам, сьют вручную повторяет цепочки (`World::LocalHero` → `As<Lion>` → `Sequencer`, `BestLastHit`, `PathDanger`, par-скоринг) и штатные гарды, поэтому gate «все 4 эталона проходят MockWorld-тесты» не доказан — находка раунда 1 не закрыта.
+
+### Часть 2/6
+VERDICT: REQUEST_CHANGES
+[major] tests/fentanyl_sdk_tests.cpp:11582 — RunSuite40Sam63 по-прежнему не исполняет Sam63*::OnUpdate, а вручную повторяет цепочки эталонов, поэтому гейт «эталоны проходят MockWorld-тесты» не доказан; проверки (c)/(d) пусты (пустой хвост телепортов проходит тривиально, `verdict.retreat || par_retreat` не доказывает влияние скоринг-вывода, low::EmitOrder выдаётся безусловно).
+[major] sdk/include/dota/entities.hpp:562 — §4.4 не закрыт: Health()/Mana()/Pos() по-прежнему возвращают 0/пустой вектор при отсутствии данных (признано комментарием на стр. 595–597), а TryHealth()/TryMana()/TryPos() — второе имя, а не канонический Option-аксессор из задачи.
+[minor] sdk/include/dota/core_entities.hpp:753 — плоские алиасы Bottle::GetRuneType/PowerTreads::GetStat/NPC::GetPhysicalArmor и др. дублируют канонные RuneType()/Stat()/GetPhysicalArmor() вторым именем с префиксом Get, вопреки духу §4.2 (одно имя) и поправке владельца о запрете фасадов.
+[minor] plugins/sam63_threat_par_low.cpp:70 — «отход» ведёт в Vec3{here.x*2.0f, ...} — зеркалирование собственной позиции через начало координат, а не к фонтану/безопасной точке, поэтому low-эталон (г) не является рабочей декомпозицией core-решения.
+
+### Часть 3/6
+VERDICT: REQUEST_CHANGES
+[major] tests/fentanyl_sdk_tests.cpp:11582 — RunSuite40Sam63 по-прежнему не исполняет коды эталонов Sam63*::OnUpdate, а вручную повторяет цепочки (LocalHero/As/Sequencer/BestLastHit/PathDanger/par_for), гарды и ветки wait/курсора обходятся копии логики; гейт «эталоны проходят MockWorld-тесты» не доказан.
+[major] sdk/include/dota/entities.hpp:598 — Health()/MaxHealth()/Pos()/Mana() по-прежнему возвращают дефолты (0/нулевой вектор) при полуинициализированной сущности, а Option отдаётся лишь в opt-in TryHealth/TryPos/TryMana; требование §4.4 «аксессоры возвращают Option при отсутствии д
+
+### Раунд 1–2 — SAM-57 (сторона `dev`, merged)
+
+[major] host/src/schema_bridge_internal.hpp:2099 — CancelByOwner дренирует задачи owner бессрочно (DrainOwner(timeout=0)) и пишет диагностику in-flight (LogInflightLocked, строка 2120) только после успешного дренирования: зависший owner без scope навсегда блокирует reload/unload без таймаута и без именования scope и задач, что прямо противоречит §6.4 Р7 (дренирование с таймаутом + диагностика). ScopeExit карантинит, owner-путь — нет.
+
+### Часть 2/3
+VERDICT: REQUEST_CHANGES
+[major] host/src/schema_bridge_internal.hpp:2099 — CancelByOwner дренирует с timeout_ns=0 (бесконечно), а LogInflightLocked вызывается только после успешного дренирования (host/src/schema_bridge_internal.hpp:2119-2120), поэтому зависший reload висит молча навсегда без диагностики; требование «дренирование с таймаутом + именование scope/задач при таймауте» (§6.4, п.6) не выполнено на пути `UnloadAll → CancelJobsByOwner → CancelByOwner` (host/src/schema_bridge_tick.cpp:1010).
+[minor] sdk/include/dota/detail/bridge_def.hpp:186 — сырой Jobs_ParallelFor не принимает `min_batch`-подсказку из п.5 (hint живёт только в `fn::par` поверх батчингом), плагин на low-level не может её задать.
+[minor] tests/fentanyl_sdk_tests.cpp:12135 — кривая 1/4/6/10 и overhead только печатаются в stdout теста; артефакта с кривой в diff нет, пункт приёмки «кривая в PR» по diff не проверяется.
+[minor] host/src/schema_bridge_internal.hpp:2193 — Shutdown принудительно CreditDone всем live-батчам: вызывающий ParallelFor может вернуться и разрушить стековый RangeBatch, пока воркеры ещё исполняют разрезы на нём (UAF-окно teardown-пути).
+
+### Часть 3/3
+VERDICT: APPROVE
+
+Всё три блокера прошлого ревью в дереве исправлены: [schema_bridge_internal.hpp](/home/muse/worktrees/SAM-57/host/src/schema_bridge_internal.hpp:581) slots `atomic<JobNode*>`, `CountOwned/CountScope` — атомарные load'ы, `ScopeExit` возвращает `false` с карантином (тест 8b), деструкторы `dota::jobs::Scope` и `fn::par::Scope` хост не трогают. Две ошибки компиляции автора (static_assert 104, in-place `JobScope`) тоже внесены. Критических и major-находок не нашёл, по существу пул соответствует задаче: Chase-Lev LIFO/FIFO, MPMC injector с тремя полосами, random victim + condvar без спина, `kCapJobs` глушит все 16 verb'ов. Остальное — minor и стиль:
+[minor] tests/fentanyl_sdk_tests.cpp:12193 — assert `sdt < kRounds` (<1 нс/оп) зависит от скорости стенда, флакий в CI по построению
+[minor] tests/fentanyl_sdk_tests.cpp:12050 — тест полос структурно хрупок (нить 40×50мс vs Critical); возможен flake на загруженной машине
+[minor] host/src/dllmain.cpp:125 — `FentanylJobsSetWorkerCountForTest` (N=1) экспортирован в продовый бинарь рядом с продовым SetWorkerCount; тестовый крюк в релизе
+[minor] host/src/schema_bridge_internal.hpp:2268 — `PoolInfo` как сайд-эффект стартует пул (`EnsureStartedLocked`), чтение состояния создаёт потоки
+[minor] host/src/schema_bridge_internal.hpp:2367 — `ScopeExit` на неизвестный scope возвращает
+
+### Раунд 2
+Ревьюер сам выбрал, что читать: 16 из 16 файлов (остальное по его разведке для вердикта не нужно).
+
+### Часть 1/2
+VERDICT: REQUEST_CHANGES
+[major] host/src/schema_bridge_internal.hpp:1241 — `TargetWorkerCountLocked()` возвращает `configured_workers_` только при 4–10, поэтому тестовый бейзлайн N=1 из `SetWorkerCountForTest()` молча подменяется `DefaultWorkerCount()` (≥4): пункт приёмки «кривая на 1/4/6/10» не выполним, а тест бенча `CHECK(pi.worker_count == n)` при N=1 обязан упасть.
+
+### Часть 2/2
+VERDICT: REQUEST_CHANGES
+[major] [schema_bridge_internal.hpp:1241](/home/muse/worktrees/SAM-57/host/src/schema_bridge_internal.hpp:1241) + [schema_bridge_internal.hpp:1265](/home/muse/worktrees/SAM-57/host/src/schema_bridge_internal.hpp:1265) — `TargetWorkerCountLocked` игнорирует configured 1–3, поэтому `SetWorkerCountForTest(1)` не даёт N=1, бейзлайн 1/4/6/10 стартует не с 1 и тест падает на проверке числа воркеров.
+[minor] [fentanyl_sdk_tests.cpp:12051](/home/muse/worktrees/SAM-57/tests/fentanyl_sdk_tests.cpp:12051) — тест полос остаётся структурно хрупким (40 фоновых задач по 50 мс против Critical); возможны флаки на загруженном стенде.
+[minor] [dllmain.cpp:125](/home/muse/worktrees/SAM-57/host/src/dllmain.cpp:125) — тестовый крюк `FentanylJobsSetWorkerCountForTest` экспортирован в продовый бинарь без build-условности.
+[minor] [schema_bridge_internal.hpp:2324](/home/muse/worktrees/SAM-57/host/src/schema_bridge_internal.hpp:2324) — `PoolInfo` стартует пул через `EnsureStartedLocked`, чтение состояния создаёт потоки.
+[minor] [schema_bridge_internal.hpp:2423](/home/muse/worktrees/SAM-57/host/src/schema_bridge_internal.hpp:2423) — `ScopeExit` на неизвестный scope возвращает true, скрывая чужие/устаревшие id.
+
+Проверь по текущему diff, что эти находки закрыты. НЕ поднимай заново то, что уже исправлено. REQUEST_CHANGES — только за по-прежнему открытые или новые critical/major.
+
+## План автора (PLAN.md)
+# SAM-63 — план (2026-12-06, продолжение; shell мёртв: только правки, CI у поллера)
+
+Контекст: поправка владельца отменяет фасады и kCapRaw-стены; три публичных
+слоя low/core/high. umbrella_parity.hpp — шим (не трогать структуру).
+SAM-62 уже в дереве (orders L0/L1/L2, units, types) — эти файлы не трогать.
+
+Что уже сделано прошлой попыткой (не переделывать):
+- low.hpp (публичный low 1:1), omni включает low + combo/farm/map_aware/threat
+- 4 эталона в plugins/sam63_*.cpp, docs/plugin-authoring.md, parity_coverage.md
+- Канон-имена в классах (GetX-дубли удалены), OnEntityCreate/OnNpcSpawned есть
+
+Остаток (проверено чтением кода, без сборки):
+1. [x] Разбор: GetX() удалены, но 5 вызовов в плагинах сломаны (красный CI):
+   starter_script:113, sam68_tinker_farm:138, sam68_ward_tri:62+77,
+   b2_probe:73+105; плюс example_umbrella:101 GetUnitName; плюс stale-комменты
+   combo.hpp:5-7, types.hpp:363-366, farm.hpp:10.
+2. [x] Миграция п.1: GetAbsOrigin→Pos, GetTeamNum→Team, GetUnitName→Name
+   (семантика 1:1, те же вербы). Stale-комменты → канон. Финальный свип
+   GetX по sdk/plugins/tests/host — ноль совпадений.
+3. [x] RunSuite40 в tests/fentanyl_sdk_tests.cpp + вызов в main:
+   (a) Lion: LocalHero→As<Lion>→EnemiesOf-цепочка→ClosestTo→pool→Sequencer
+       Start/Tick(Fired,Waiting)→MockPopOrders≥1, issuer==me.
+   (b) Farm: BestLastHit→creep match→AttackTarget→1 ордер AttackTarget.
+   (c) Map-aware: TeleportsInto+курсор→PathDanger детерминирован→
+       low::EmitOrder→MoveToPosition loopback.
+   (d) Threat: SnapshotNow(has_tick,count)→par_for скоринг детерминирован→
+       ранение→ShouldRetreat→EscapeMove loopback.
+   Все символы сверены с заголовками и моком (SoA, MockAddAction,
+   MockUpdateUnit, MockSetActionCooldown, HasOrder/PopAllOrders).
+4. [x] Док: короткий Spawning-нюанс (§4.4) в plugin-authoring.md; статус
+   в tools/check/canon_names.md (миграция выполнена).
+5. [ ] НЕ делать (сознательно): detail/raw.hpp+kCapRaw (отменено поправкой),
+   роспуск umbrella-секций (шим подтверждён ревью), правки файлов SAM-62,
+   новые OBJ-plumbing/гейты (нетранзитивный риск без сборки).
+   Открытые пункты: живой-проверки быть не может — в отчёте пункт
+   «нужна живая проверка владельца» для поведения эталонов в игре.
+
+# PLAN.md — SAM-57 [2/8] хост-пул (служебный, в коммит не попадет)
+
+## Статус ветки
+Продолжение прошлой попытки. Ревью владельца (PR #18, REQUEST_CHANGES):
+блокеры (1) неатомарный buf_ в Chase-Lev deque, (2) ScopeExit отпускает
+живые задачи после таймаута (UAF), (3) скрытый блок в ~Scope()/JoinAll.
+Проверка кода: все три уже исправлены в дереве (atomic<JobNode*> слоты,
+карантин ScopeExit=false, ~Scope не блокирует). CI-чеков 0 — дерево,
+видимо, ни разу не собиралось.
+
+## Найдено при инспекции (ошибки компиляции — вероятная причина отсутствия CI)
+1. `sdk/include/dota/jobs_abi.hpp:66` — `static_assert(sizeof == 96)`,
+   фактический размер JobsTaskDesc = 104 (8+8+8+8+4+1+1+2+64).
+   Править assert на 104 (inline-буфер 64 по задаче, ужимать структуру нельзя).
+2. `host/src/schema_bridge_internal.hpp:2348` — `scopes_[id] = scope;`
+   копирует JobScope с std::atomic (deleted copy, C2280). Править на
+   конструирование записи на месте (ссылка + store 0).
+
+## Шаги
+- [x] Инспекция: пул, deque, ScopeExit, слои jobs.hpp, тесты suite57, фильтры kCapJobs
+- [x] Фикс static_assert 96 -> 104
+- [x] Фикс ScopeEnter: in-place JobScope
+- [x] Контрольный просмотр diff-регионов (сборка/тесты — только в GitHub Actions)
+
+
+## Состав PR (git diff --stat против `dev`)
+### SAM-63 (этот PR)
+```
+ docs/plugin-authoring.md                       |   94 +-
+ plugins/b2_probe.cpp                           |    4 +-
+ plugins/clean_mod_example.cpp                  |    6 +-
+ plugins/easy_script.cpp                        |    2 +-
+ plugins/example_umbrella.cpp                   |    4 +-
+ plugins/first_script.cpp                       |    2 +-
+ plugins/hud_augmenter.cpp                      |    2 +-
+ plugins/industrial_showcase.cpp                |    8 +-
+ plugins/safe_auto_farmer.cpp                   |    2 +-
+ plugins/sam63_farm_assist.cpp                  |   35 +
+ plugins/sam63_farm_assist_low.cpp              |   57 ++
+ plugins/sam63_lion_combo.cpp                   |   53 ++
+ plugins/sam63_lion_combo_low.cpp               |   70 ++
+ plugins/sam63_map_aware.cpp                    |   66 ++
+ plugins/sam63_map_aware_low.cpp                |   79 ++
+ plugins/sam63_threat_par.cpp                   |   70 ++
+ plugins/sam63_threat_par_low.cpp               |   85 ++
+ plugins/sam68_stacker.cpp                      |    8 +-
+ plugins/sam68_tinker_farm.cpp                  |   14 +-
+ plugins/sam68_ward_tri.cpp                     |    4 +-
+ plugins/starter_script.cpp                     |    2 +-
+ sdk/include/dota/arena_soa.hpp                 |    4 +-
+ sdk/include/dota/automation.hpp                |   18 +-
+ sdk/include/dota/channel_state.hpp             |    6 +-
+ sdk/include/dota/clash.hpp                     |   91 +-
+ sdk/include/dota/combat.hpp                    |    6 +-
+ sdk/include/dota/combo.hpp                     |   23 +-
+ sdk/include/dota/context.hpp                   |    3 +-
+ sdk/include/dota/core_entities.hpp             |  262 ++++-
+ sdk/include/dota/core_objects.hpp              |   16 +-
+ sdk/include/dota/damage.hpp                    |   14 +-
+ sdk/include/dota/dx.hpp                        |   43 +-
+ sdk/include/dota/dx_combo.hpp                  |    2 +-
+ sdk/include/dota/engine_io.hpp                 |  163 +++-
+ sdk/include/dota/entities.hpp                  |  229 ++---
+ sdk/include/dota/farm.hpp                      |   14 +-
+ sdk/include/dota/generated/items/items.gen.hpp |    2 +-
+ sdk/include/dota/hud_ui.hpp                    |    2 +-
+ sdk/include/dota/human.hpp                     |   48 +-
+ sdk/include/dota/low.hpp                       |  291 ++++++
+ sdk/include/dota/map_aware.hpp                 |   24 +-
+ sdk/include/dota/match_objects.hpp             |    2 +-
+ sdk/include/dota/monitors.hpp                  |  121 ++-
+ sdk/include/dota/omni.hpp                      |    2 +-
+ sdk/include/dota/orders.hpp                    |  128 ++-
+ sdk/include/dota/play.hpp                      |   16 +-
+ sdk/include/dota/player_economy.hpp            |   45 +-
+ sdk/include/dota/prediction.hpp                |   28 +-
+ sdk/include/dota/query.hpp                     |   61 +-
+ sdk/include/dota/save_select.hpp               |    6 +-
+ sdk/include/dota/script.hpp                    |    8 +-
+ sdk/include/dota/services.hpp                  |  148 +++
+ sdk/include/dota/tactical_intelligence.hpp     |   51 +-
+ sdk/include/dota/targeting.hpp                 |    2 +-
+ sdk/include/dota/threat.hpp                    |   16 +-
+ sdk/include/dota/traits.hpp                    |    4 +-
+ sdk/include/dota/types.hpp                     |    2 +-
+ sdk/include/dota/umbrella_parity.hpp           | 1213 +-----------------------
+ sdk/include/dota/vscript_entities.hpp          |    6 +-
+ sdk/include/dota/vscript_global.hpp            |    2 +-
+ sdk/include/dota/world_objects.hpp             |  202 +++-
+ tests/fentanyl_sdk_tests.cpp                   |  357 ++++++-
+ tools/check/canon_names.md                     |  105 ++
+ tools/check/parity_coverage.md                 |   28 +
+ tools/codegen-rs/src/items.rs                  |    2 +-
+ 65 files changed, 2871 insertions(+), 1612 deletions(-)
+```
+
+### SAM-57 (уже в `dev`, merged)
+```
+ TASK-SURVEY-2.md                        |  138 +++
+ docs/SDK-DESIGN-RU.md                   |    3 +-
+ host/include/host_core.hpp              |   23 +-
+ host/src/coff_loader.cpp                |   55 +-
+ host/src/dllmain.cpp                    |   16 +
+ host/src/schema_bridge.cpp              |    3 +
+ host/src/schema_bridge_abi_services.cpp |   65 +-
+ host/src/schema_bridge_internal.hpp     | 1664 +++++++++++++++++++++++++++----
+ host/src/schema_bridge_tick.cpp         |    9 +-
+ sdk/include/dota/detail/abi_autogen.hpp |    5 +-
+ sdk/include/dota/detail/bridge_def.hpp  |   27 +-
+ sdk/include/dota/jobs.hpp               |  265 +++++
+ sdk/include/dota/jobs_abi.hpp           |   68 ++
+ sdk/include/dota/snapshot.hpp           |   16 +-
+ sdk/include/fn/parallel.hpp             |   33 +-
+ sdk/include/fn/task.hpp                 |   39 +-
+ tests/fentanyl_sdk_tests.cpp            |  536 ++++++++++
+ 17 files changed, 2716 insertions(+), 249 deletions(-)
+
+```
+
+## Что сделать
+Составь список файлов, которые тебе реально нужны для вердикта по этой задаче. Формат — только строки вида:
+`NEED: <путь>` — файл целиком, или `NEED: <папка/>` — все файлы папки.
+- Проси всё, где есть исполняемая логика, конфиги, workflows, миграции, и всё, что задача прямо называет.
+- Смело пропускай: сгенерированный код, пачки данных и ассетов, чистые переименования, вендорщину (third_party), если задача её не трогает, тесты-фикстуры без логики.
+- Сомневаешься — проси: цена лишнего файла ниже цены пропущенного бага.
+- Если по составу и задаче вердикт очевиден без чтения кода — можно сразу вердикт в обычном формате ревью: первая строка `VERDICT: APPROVE` или `VERDICT: REQUEST_CHANGES`, дальше находки.
+Без прозы: только строки NEED и/или вердикт-блок.

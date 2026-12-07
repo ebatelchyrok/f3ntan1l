@@ -39,11 +39,12 @@ struct INuke {
 
     float TimeToImpact(Vector target_pos) const noexcept {
         if (!ability) return 0.0f;
-        float delay = cast_delay > 0.0f ? cast_delay : ability.GetCastPoint();
+        float delay = cast_delay > 0.0f ? cast_delay : ability.CastPoint();
         if (projectile_speed > 1.0f) {
             CNPC owner = ability.GetOwnerNPC();
             if (owner) {
-                delay += owner.Pos().Dist2D(target_pos) / projectile_speed;
+                delay += owner.Pos().ValueOr(Vector{}).Dist2D(target_pos) /
+                         projectile_speed;
             }
         }
         return delay;
@@ -172,7 +173,7 @@ inline size_t CNPC::QueryCapabilitiesInto(std::span<TraitT> out, bool only_casta
     }
     if (count > 64) count = 64;
 
-    float mana = GetMana();
+    float mana = Mana().ValueOr(0.0f);
     size_t out_n = 0;
     for (size_t i = 0; i < count && out_n < out.size(); ++i) {
         CAbility ab(ab_handles[i]);

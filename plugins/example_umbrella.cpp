@@ -84,7 +84,7 @@ public:
         if (!global_switch_ || !my_hero_ || !vbe_render_) return;
         if (!my_hero_.IsVisibleToEnemies()) return;
 
-        Vector origin = my_hero_.GetAbsOrigin();
+        Vector origin = my_hero_.Pos().ValueOr(Vector{});
         Vector pos = origin.WithZ(origin.z + static_cast<float>(my_hero_.GetHealthBarOffset()));
         if (auto render_pos = Draw::WorldToScreen(pos)) {
             Vec2 text_size = Render::TextSize(font_, VbeLabelStyle::kFontSize, VbeLabelStyle::kLabel);
@@ -98,7 +98,7 @@ public:
     void OnParticleCreate(const ParticleCreateEvent& data) {
         if (!global_switch_ || !particle_notif_) return;
         if (data.entityForModifiers) {
-            [[maybe_unused]] auto unit_name = data.entityForModifiers.GetUnitName();
+            [[maybe_unused]] auto unit_name = data.entityForModifiers.Name();
         }
     }
 
