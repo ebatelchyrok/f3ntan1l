@@ -32,6 +32,15 @@ REQUIRED_TARGETS: tuple[tuple[str, str], ...] = (
     ("//tests:test_omni_plugin_obj", ".obj"),
     ("//plugins:safe_auto_farmer_dll", ".dll"),
     ("//plugins:safe_auto_farmer_obj", ".obj"),
+    # SAM-68 сьюты — те же флаги, что `just test`: полный прогон явный,
+    # а не через FindArtifactFallback (тот молча пропускает сьюты, если
+    # раскладка buck-out не совпала с подстроками поиска).
+    ("//plugins:sam68_tinker_farm_dll", ".dll"),
+    ("//plugins:sam68_tinker_farm_obj", ".obj"),
+    ("//plugins:sam68_stacker_dll", ".dll"),
+    ("//plugins:sam68_stacker_obj", ".obj"),
+    ("//plugins:sam68_ward_tri_dll", ".dll"),
+    ("//plugins:sam68_ward_tri_obj", ".obj"),
 )
 
 
@@ -606,6 +615,18 @@ def main() -> int:
         str(resolved["//plugins:safe_auto_farmer_dll"]),
         "--farmer-obj",
         str(resolved["//plugins:safe_auto_farmer_obj"]),
+        "--sam68-tinker-dll",
+        str(resolved["//plugins:sam68_tinker_farm_dll"]),
+        "--sam68-tinker-obj",
+        str(resolved["//plugins:sam68_tinker_farm_obj"]),
+        "--sam68-stacker-dll",
+        str(resolved["//plugins:sam68_stacker_dll"]),
+        "--sam68-stacker-obj",
+        str(resolved["//plugins:sam68_stacker_obj"]),
+        "--sam68-ward-dll",
+        str(resolved["//plugins:sam68_ward_tri_dll"]),
+        "--sam68-ward-obj",
+        str(resolved["//plugins:sam68_ward_tri_obj"]),
     ]
     run_step(test_cmd, cwd=repo_root, label="Run fentanyl_sdk_tests")
 
