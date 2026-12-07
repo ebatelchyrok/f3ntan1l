@@ -17,10 +17,13 @@ default output есть всегда): рекурсивно `<target-dir>/__obje
 Единственное разрешённое использование суффиксов — гейты single-source
 (ровно один .obj на группу) и пропуск агрегатов `all_plugins_*`.
 
-Строгость: каждая непустая строка --show-output обязана распарситься
-(parse_show_output); иначе чек падает с ошибкой, а не аудирует обрезанный
-список (например, при потере первой строки из-за BOM — файл читается как
-utf-8-sig, но несовпадение счётчиков всё равно ловится).
+Строгость (без ложных падений на шуме stdout): ожидаемое множество групп
+//plugins выводится из `plugins/*.cpp` (ровно один .cpp на группу по
+инварианту dota_plugin) и сверяется ТОЧНО — недостача (обрезанный список)
+и лишнее (неизвестный таргет) валят чек. Непарсящиеся строки show-output
+печатаются как WARNING, а не ошибка: gates покрытия выше ловят любую потерю
+группы, а повреждённый путь — громкую ошибку резолва ниже (несуществующий
+каталог `__objects__`, дубли lib-выходов). Файл читается как utf-8-sig.
 
 Использование (из корня репозитория):
   buck2 build //tests:test_omni_plugin_coff //plugins/... --show-output > show.txt
@@ -61,17 +64,17 @@ def main() -> int:
         text = f.read()
     outputs = v.parse_show_output(text, repo)
 
-    raw_lines = [line.strip() for line in text.splitlines() if line.strip()]
-    parsed_total = sum(len(paths) for paths in outputs.values())
-    if parsed_total != len(raw_lines):
-        print(
-            "[obj-audit] ERROR: parsed "
-            f"{parsed_total} of {len(raw_lines)} non-empty --show-output "
-            "lines; refusing to audit partial coverage. Unparsed lines:"
-        )
-        for line in raw_lines[:20]:
-            print(f"[obj-audit] UNPARSED: {line}")
-        return 1
+    # Шум stdout (не пары `<target> <path>`) — только WARNING: точное
+    # покрытие ниже ловит любую потерю группы, так что молча обрезанный
+    # аудит невозможен, а ложного красного на мусоре buck2 больше нет.
+    parsed_targets = set(outputs)
+    for line in text.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        parts = s.split(None, 1)
+        if len(parts) != 2 or v.normalize_target(parts[0]) not in parsed_targets:
+            print(f"[obj-audit] WARNING: unparsed --show-output line: {s}")
 
     # Группы dota_plugin вместо сырого перебора .obj-строк: show-output не
     # отдаёт строк для :name_obj-алиасов и filegroup поверх них (см. модульный
@@ -83,11 +86,26 @@ def main() -> int:
             "in buck --show-output"
         )
         return 1
-    if not [g for g in groups if g[0] == "//plugins"]:
+    # Точное покрытие //plugins: ожидаемое множество — это ровно *.cpp
+    # каталога (dota_plugin: один исходник = одна группа). Недостача =
+    # обрезанный show-output, лишнее = неизвестный таргет; оба валят чек.
+    expected_plugins = sorted(
+        p.stem for p in (repo / "plugins").glob("*.cpp") if p.is_file()
+    )
+    if not expected_plugins:
+        print("[obj-audit] ERROR: no plugin sources in plugins/*.cpp")
+        return 1
+    actual_plugins = sorted(
+        base for (package, base) in groups if package == "//plugins"
+    )
+    if actual_plugins != expected_plugins:
         print(
-            "[obj-audit] ERROR: no plugin COFF groups (//plugins:*) "
-            "in buck --show-output"
+            "[obj-audit] ERROR: plugin COFF group mismatch: "
+            f"expected {len(expected_plugins)} from plugins/*.cpp, "
+            f"got {len(actual_plugins)} in buck --show-output"
         )
+        print(f"[obj-audit] missing: {sorted(set(expected_plugins) - set(actual_plugins))}")
+        print(f"[obj-audit] unexpected: {sorted(set(actual_plugins) - set(expected_plugins))}")
         return 1
 
     resolved: list[tuple[str, Path]] = []

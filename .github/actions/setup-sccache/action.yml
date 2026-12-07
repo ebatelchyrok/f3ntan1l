@@ -27,19 +27,22 @@ runs:
           try {
             Invoke-WebRequest -Uri $url -OutFile $dst
             $downloaded = $true
-            break
           } catch {
-            if ($i -eq 3) { throw }
-            Write-Host "sccache download attempt $i failed, retrying..."
-            Start-Sleep -Seconds (5 * $i)
+            Write-Host "sccache download attempt $i failed: $($_.Exception.Message)"
+            $downloaded = $false
           }
+          if ($downloaded) {
+            $size = (Get-Item -LiteralPath $dst).Length
+            $actual = (Get-FileHash -Path $dst -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -eq $expected) { break }
+            Write-Host "sccache checksum mismatch (attempt $i): expected $expected, got $actual (bytes: $size); redownloading..."
+            $downloaded = $false
+            Remove-Item -LiteralPath $dst -Force -ErrorAction SilentlyContinue
+          }
+          if ($i -eq 3) { break }
+          Start-Sleep -Seconds (5 * $i)
         }
-        if (-not $downloaded) { Write-Error "sccache download failed: $url"; exit 1 }
-        $actual = (Get-FileHash -Path $dst -Algorithm SHA256).Hash.ToLowerInvariant()
-        if ($actual -ne $expected) {
-          Write-Error "sccache checksum mismatch for $asset ($version): expected $expected, got $actual"
-          exit 1
-        }
+        if (-not $downloaded) { Write-Error "sccache download failed after 3 attempts: $url"; exit 1 }
         $bindir = Join-Path $env:RUNNER_TEMP 'sccachebin'
         New-Item -ItemType Directory -Force $bindir | Out-Null
         Expand-Archive -LiteralPath $dst -DestinationPath $bindir -Force
