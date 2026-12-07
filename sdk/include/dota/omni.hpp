@@ -86,5 +86,6 @@
 #include "fn/variant.hpp"
 #include "sdk/foundation.hpp"
 
-// Backward-compat alias (AGENTS.md): nx:: is fn:: under another name.
-namespace nx = ::fn;
+// NOTE: the backward-compat alias `namespace nx = ::fn` (AGENTS.md) lives in
+// dota/entities.hpp — the common root of all nx:: users — so it precedes
+// every use even for direct includes bypassing this aggregate.

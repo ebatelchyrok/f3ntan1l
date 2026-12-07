@@ -14,6 +14,12 @@
 #include "fn/result.hpp"
 #include "fn/vec.hpp"
 
+// Backward-compat alias (AGENTS.md): nx:: is fn:: under another name.
+// Defined here — the common root of all dota/ headers using nx:: — so the
+// alias is visible before every use, including direct includes that bypass
+// dota/omni.hpp (arena_soa.hpp, query.hpp, generated heroes).
+namespace nx = ::fn;
+
 #if __has_include("dota/generated/loc_tokens.gen.hpp")
 #include "dota/generated/loc_tokens.gen.hpp"
 #define FENTANYL_HAS_LOC_TOKENS 1
