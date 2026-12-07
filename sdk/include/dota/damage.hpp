@@ -111,7 +111,7 @@ inline DamageReport EvalDamage(CNPC src, CAbility spell, CNPC dst) noexcept {
     if (raw.value > 0.0f) {
       rep.raw = raw;
       rep.dealt = raw;
-      const int32_t hp = dst.GetHealth();
+      const int32_t hp = dst.Health().ValueOr(0);
       const float rest = static_cast<float>(hp) - raw.value;
       rep.hp_after = Health{rest > 0.0f ? static_cast<int32_t>(rest) : 0};
       // Host-side effective value already nets out amp / resist /
@@ -119,7 +119,7 @@ inline DamageReport EvalDamage(CNPC src, CAbility spell, CNPC dst) noexcept {
       rep.blocked_by_barrier = false;
       rep.valid = true;
       if (spell.WillKill(src, dst)) {
-        rep.ttk = Duration{spell.GetCastPoint()};
+        rep.ttk = Duration{spell.CastPoint()};
       } else {
         rep.ttk = Duration{-1.0f};
       }
@@ -134,14 +134,14 @@ inline DamageReport EvalDamage(CNPC src, CAbility spell, CNPC dst) noexcept {
 
   const DamagePacket pkt = src.ApplyDamage(dst, raw, rep.type);
   rep.dealt = pkt.dealt;
-  const int32_t hp = dst.GetHealth();
+  const int32_t hp = dst.Health().ValueOr(0);
   const float rest = static_cast<float>(hp) - pkt.dealt.value;
   rep.hp_after = Health{rest > 0.0f ? static_cast<int32_t>(rest) : 0};
   rep.blocked_by_barrier =
       dst.GetBarrier(rep.type) > 0.0f && pkt.dealt.value < pkt.amplified.value;
   rep.valid = true;
   if (spell.WillKill(src, dst)) {
-    rep.ttk = Duration{spell.GetCastPoint()};
+    rep.ttk = Duration{spell.CastPoint()};
   } else {
     // Sentinel: this single cast does not kill; see TimeToKill for
     // multi-source estimates.
@@ -167,7 +167,7 @@ inline Duration TimeToKill(CNPC src, CNPC dst,
       dst.IsUnkillable()) {
     return Duration{kNoKill};
   }
-  const float hp_pool = static_cast<float>(dst.GetHealth()) +
+  const float hp_pool = static_cast<float>(dst.Health().ValueOr(0)) +
                         dst.GetBarrier(Enum::DamageType::Physical);
 
   float spell_total = 0.0f;
@@ -180,7 +180,7 @@ inline Duration TimeToKill(CNPC src, CNPC dst,
       continue;
     }
     spell_total += spell.DealtTo(src, dst).dealt.value;
-    cast_time += spell.GetCastPoint();
+    cast_time += spell.CastPoint();
   }
 
   const float remaining = hp_pool - spell_total;
@@ -230,7 +230,7 @@ inline DamageReport EvalDamageInstance(const DamageInstance &in) noexcept {
   const DamagePacket pkt =
       in.attacker.ApplyDamage(in.victim, in.amount, in.type);
   rep.dealt = pkt.dealt;
-  const int32_t hp = in.victim.GetHealth();
+  const int32_t hp = in.victim.Health().ValueOr(0);
   const float rest = static_cast<float>(hp) - pkt.dealt.value;
   rep.hp_after = Health{rest > 0.0f ? static_cast<int32_t>(rest) : 0};
   rep.blocked_by_barrier = in.victim.GetBarrier(in.type) > 0.0f &&

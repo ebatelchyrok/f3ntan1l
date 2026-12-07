@@ -430,6 +430,9 @@ thread_local bool tl_InWorkerThread = false;
 // into the batch so CancelByOwner can wait for attributable slices.
 // 0 = unattributed (direct ParallelFor call from an unowned thread).
 thread_local uint64_t tl_CurrentOwner = 0;
+// SAM-57: индекс воркера пула (-1 вне пула) и исполняемый узел (YieldNow).
+thread_local int tl_WorkerIndex = -1;
+thread_local JobNode *tl_CurrentNode = nullptr;
 
 std::atomic<bool> g_InDllDetach{false};
 std::atomic<bool> g_HostProcessTerminating{false};

@@ -1,6 +1,8 @@
 #pragma once
 
-// Map-awareness facades: path danger, ward spots, next objective.
+// Map-awareness helpers: path danger, ward spots, next objective (opt-in, SAM-63).
+// Low-level эквивалент: low::SnapshotNow + low::GetField + GridNav-вербы,
+// подписки — курсорные Listen/ListenSince, выдача — low::EmitOrder.
 //
 // Uses only already-exposed surfaces: awareness::GetLastSeen (via LastSeen),
 // monitors::GetActiveTeleports, GridNav::IsTraversable, World towers / heroes
@@ -16,9 +18,9 @@
 // future spawn spots have no ABI source (documented simplification).
 
 #include "dota/awareness.hpp"
+#include "dota/monitors.hpp"
 #include "dota/query.hpp"
 #include "dota/services.hpp"
-#include "dota/umbrella_parity.hpp"
 
 #include <array>
 #include <cmath>
@@ -57,17 +59,17 @@ inline float SampleDanger(Vector p, Enum::TeamNum local_team,
       if (!t || !t.IsAlive()) {
         continue;
       }
-      const Enum::TeamNum tt = t.GetTeamNum();
+      const Enum::TeamNum tt = t.Team();
       if (local_team != Enum::TeamNum::None &&
           (tt == local_team || tt == Enum::TeamNum::None)) {
         continue;
       }
-      float range = static_cast<float>(t.GetAttackRange());
+      float range = t.AttackRange().units;
       if (range <= 0.0f) {
         // Canonical fallback (dota::map); a live attack-range read wins.
         range = ::dota::map::kTowerAttackRange;
       }
-      if (p.IsInRange2D(t.GetAbsOrigin(), range + kTowerPad)) {
+      if (p.IsInRange2D(t.Pos().ValueOr(Vector{}), range + kTowerPad)) {
         danger += 3.0f;
       }
     }
@@ -78,7 +80,7 @@ inline float SampleDanger(Vector p, Enum::TeamNum local_team,
     if (!e || !e.IsAlive()) {
       continue;
     }
-    const Enum::TeamNum et = e.GetTeamNum();
+    const Enum::TeamNum et = e.Team();
     if (local_team != Enum::TeamNum::None &&
         (et == local_team || et == Enum::TeamNum::None)) {
       continue;
@@ -92,7 +94,7 @@ inline float SampleDanger(Vector p, Enum::TeamNum local_team,
       }
       continue;
     }
-    const float d = p.Dist2D(e.GetAbsOrigin());
+    const float d = p.Dist2D(e.Pos().ValueOr(Vector{}));
     if (d < kHeroRadius) {
       danger += 2.0f * (1.0f - d / kHeroRadius);
     }
@@ -105,7 +107,7 @@ inline float SampleDanger(Vector p, Enum::TeamNum local_team,
       continue;
     }
     if (local_team != Enum::TeamNum::None &&
-        tp.hero.GetTeamNum() == local_team) {
+        tp.hero.Team() == local_team) {
       continue;
     }
     if (p.IsInRange2D(tp.end_pos, kTeleportRadius)) {
@@ -125,7 +127,7 @@ inline DangerField PathDanger(Vector a, Vector b) noexcept {
 
   const CHero local = World::LocalHero();
   const Enum::TeamNum local_team =
-      local ? local.GetTeamNum() : Enum::TeamNum::None;
+      local ? local.Team() : Enum::TeamNum::None;
 
   std::array<monitors::TeleportInfo, 16> tps{};
   const size_t tp_n = monitors::GetActiveTeleportsInto(
@@ -161,7 +163,7 @@ inline fn::Option<Vector> WardSpot(Vector zone, bool sentry) noexcept {
 
   const CHero local = World::LocalHero();
   const Enum::TeamNum local_team =
-      local ? local.GetTeamNum() : Enum::TeamNum::None;
+      local ? local.Team() : Enum::TeamNum::None;
 
   fn::Option<Vector> best{};
   float best_score = 0.0f;
@@ -184,7 +186,7 @@ inline fn::Option<Vector> WardSpot(Vector zone, bool sentry) noexcept {
         if (local_team != Enum::TeamNum::None && w.Team() == local_team) {
           continue;
         }
-        score += cand.Dist2D(w.Pos()) * 0.25f;
+        score += cand.Dist2D(w.Pos().ValueOr(Vector{})) * 0.25f;
       }
     }
     if (!best.HasValue() || score > best_score) {
@@ -219,7 +221,7 @@ inline fn::Option<ObjectiveTimer> NextObjective(CHero me) noexcept {
   if (!me) {
     return {};
   }
-  const Vector here = me.GetAbsOrigin();
+  const Vector here = me.Pos().ValueOr(Vector{});
 
   std::array<CRune, 32> runes{};
   size_t n = 0;
@@ -233,15 +235,16 @@ inline fn::Option<ObjectiveTimer> NextObjective(CHero me) noexcept {
   }
   if (n > 0) {
     size_t bi = 0;
-    float bd = runes[0].Pos().Dist2D(here);
+    float bd = runes[0].Pos().ValueOr(Vector{}).Dist2D(here);
     for (size_t i = 1; i < n; ++i) {
-      const float d = runes[i].Pos().Dist2D(here);
+      const float d = runes[i].Pos().ValueOr(Vector{}).Dist2D(here);
       if (d < bd) {
         bd = d;
         bi = i;
       }
     }
-    return ObjectiveTimer{runes[bi].Type(), Duration{0.0f}, runes[bi].Pos()};
+    return ObjectiveTimer{runes[bi].Type(), Duration{0.0f},
+                          runes[bi].Pos().ValueOr(Vector{})};
   }
 
   const Duration bounty = GameRules::NextBountyRuneIn();

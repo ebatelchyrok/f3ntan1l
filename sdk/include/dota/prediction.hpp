@@ -39,8 +39,8 @@ inline constexpr Hash32 kTowerAttackTargetField =
 inline bool AreHostileOrUnknown(CEntity a, CEntity b) noexcept {
   if (!a || !b)
     return true;
-  Enum::TeamNum ta = a.GetTeamNum();
-  Enum::TeamNum tb = b.GetTeamNum();
+  Enum::TeamNum ta = a.Team();
+  Enum::TeamNum tb = b.Team();
   if (ta == Enum::TeamNum::None || tb == Enum::TeamNum::None)
     return true;
   return ta != tb;
@@ -49,8 +49,8 @@ inline bool AreHostileOrUnknown(CEntity a, CEntity b) noexcept {
 inline bool AreAlliedOrUnknown(CEntity a, CEntity b) noexcept {
   if (!a || !b)
     return false;
-  Enum::TeamNum ta = a.GetTeamNum();
-  Enum::TeamNum tb = b.GetTeamNum();
+  Enum::TeamNum ta = a.Team();
+  Enum::TeamNum tb = b.Team();
   if (ta == Enum::TeamNum::None || tb == Enum::TeamNum::None)
     return true;
   return ta == tb;
@@ -120,7 +120,8 @@ public:
   }
 
   Distance DistanceTo(CEntity ent) const noexcept {
-    return ent ? Distance{raw_.pos.Dist2D(ent.GetAbsOrigin())} : Distance{0.0f};
+    return ent ? Distance{raw_.pos.Dist2D(ent.Pos().ValueOr(Vector{}))}
+               : Distance{0.0f};
   }
 
   Distance DistanceTo(Vector pos) const noexcept {
@@ -131,7 +132,7 @@ public:
     if (raw_.speed <= detail_pred::Config::kDefaultMinSpeed)
       return Duration{0.0f};
     CNPC tgt = Target();
-    Vector dst = tgt ? tgt.GetAbsOrigin() : raw_.target_pos;
+    Vector dst = tgt ? tgt.Pos().ValueOr(Vector{}) : raw_.target_pos;
     return Duration{raw_.pos.Dist2D(dst) / raw_.speed};
   }
 
@@ -141,7 +142,8 @@ public:
     float now = detail_pred::NowGameTime();
     if (raw_.speed > detail_pred::Config::kDefaultMinSpeed &&
         raw_.source.IsValid()) {
-      float elapsed = Source().GetAbsOrigin().Dist2D(raw_.pos) / raw_.speed;
+      float elapsed =
+          Source().Pos().ValueOr(Vector{}).Dist2D(raw_.pos) / raw_.speed;
       float est = now - elapsed;
       return est > 0.0f ? est : 0.0f;
     }
@@ -243,7 +245,7 @@ public:
     const float vy = b.y - a.y;
     const float len_sq = vx * vx + vy * vy;
 
-    const Vector p = unit.GetAbsOrigin();
+    const Vector p = unit.Pos().ValueOr(Vector{});
     float t = 0.0f;
     if (len_sq > 1e-5f) {
       t = ((p.x - a.x) * vx + (p.y - a.y) * vy) / len_sq;
@@ -606,7 +608,7 @@ inline float PredictHP(const CNPC &target, Duration ahead) noexcept {
     return detail::g_Api->HealthPred_PredictHP(target.Id(), ahead.seconds);
   }
   float dt = ahead.seconds > 0.0f ? ahead.seconds : 0.0f;
-  float hp = static_cast<float>(target.GetHealth()) +
+  float hp = static_cast<float>(target.Health().ValueOr(0)) +
              target.GetHealthRegen() * dt - IncomingDamage(target, ahead).value;
   return hp > 0.0f ? hp : 0.0f;
 }
@@ -753,10 +755,11 @@ inline bool CanLastHitAfterTowerHit(const CNPC &attacker,
         best_tower = tw;
         break;
       }
-      float rng = static_cast<float>(tw.GetAttackRange());
+      float rng = tw.AttackRange().units;
       if (rng <= 0.0f)
         rng = detail_pred::Config::kDefaultTowerRange;
-      float d2 = tw.GetAbsOrigin().DistanceSqr2D(creep.GetAbsOrigin());
+      float d2 = tw.Pos().ValueOr(Vector{}).DistanceSqr2D(
+          creep.Pos().ValueOr(Vector{}));
       if (d2 <= rng * rng && d2 < best_dist_sq) {
         best_dist_sq = d2;
         best_tower = tw;
@@ -770,7 +773,7 @@ inline bool CanLastHitAfterTowerHit(const CNPC &attacker,
   if (tower_dmg <= 0.0f)
     return false;
   const float hp_after_tower =
-      static_cast<float>(creep.GetHealth()) - tower_dmg;
+      static_cast<float>(creep.Health().ValueOr(0)) - tower_dmg;
   const float my_dmg = attacker.EstimatedAttackDamageTo(creep, true).value;
   return hp_after_tower > 0.0f && hp_after_tower <= my_dmg;
 }
@@ -875,7 +878,7 @@ inline bool TriggerCreepAggro(const CNPC &me, const CNPC &enemy_hero) noexcept {
   ev.order = Enum::UnitOrder::AttackTarget;
   ev.issuer = me.Id();
   ev.target_unit = enemy_hero.Id();
-  ev.target_pos = enemy_hero.GetAbsOrigin();
+  ev.target_pos = enemy_hero.Pos().ValueOr(Vector{});
   ev.execute_fast = true;
   detail::g_Api->Order_Submit(
       ev, static_cast<int32_t>(Enum::OrderPriority::StandardCast),
@@ -896,7 +899,7 @@ inline bool DropTowerAggro(const CNPC &me, const CNPC &allied_unit) noexcept {
   ev.order = Enum::UnitOrder::AttackTarget;
   ev.issuer = me.Id();
   ev.target_unit = allied_unit.Id();
-  ev.target_pos = allied_unit.GetAbsOrigin();
+  ev.target_pos = allied_unit.Pos().ValueOr(Vector{});
   ev.execute_fast = true;
   detail::g_Api->Order_Submit(
       ev, static_cast<int32_t>(Enum::OrderPriority::EscapeMove),

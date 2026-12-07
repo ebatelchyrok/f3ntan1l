@@ -30,7 +30,7 @@ class HudAugmenter {
             CAbility ab = enemy.GetAbilityInSlot(slot);
             if (!ab || ab.Level() <= 0) continue;
 
-            Duration cd{ab.GetCooldown()};
+            Duration cd{ab.Cooldown()};
             auto idx = static_cast<size_t>(slot);
             Vec2 cell_min = origin + Vec2(static_cast<float>(idx) * CooldownBarLayout::kCellPitchX,
                                           CooldownBarLayout::kCellOffsetY);
