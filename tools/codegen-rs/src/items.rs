@@ -365,7 +365,7 @@ fn hardcoded_item_methods(cls: &str, used: &mut HashSet<String>) -> Vec<String> 
             "        if (!CanCast()) return false;",
             "        CNPC owner = Owner();",
             "        if (!owner) return false;",
-            "        WorldPos cur = owner.GetAbsOrigin();",
+            "        WorldPos cur = owner.Pos();",
             "        float max_r = MaxBlinkRange().units;",
             "        if (max_r <= 0.0f) max_r = 1200.0f;",
             "        float clamp_r = ClampRange().units;",

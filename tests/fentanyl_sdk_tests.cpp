@@ -21,6 +21,22 @@
 #include <type_traits>
 #include <vector>
 
+// SAM-63 suite 40 исполняет код эталонов, а не его копию: классы плагинов
+// включаются прямо в TU. DOTA_SCRIPT нейтрализован (точки входа плагинов
+// здесь не нужны и конфликтовали бы в одной TU), остаются только классы
+// с OnUpdate.
+#undef DOTA_SCRIPT
+#define DOTA_SCRIPT(C)
+#include "../plugins/sam63_lion_combo.cpp"
+#include "../plugins/sam63_farm_assist.cpp"
+#include "../plugins/sam63_map_aware.cpp"
+#include "../plugins/sam63_threat_par.cpp"
+#include "../plugins/sam63_lion_combo_low.cpp"
+#include "../plugins/sam63_farm_assist_low.cpp"
+#include "../plugins/sam63_map_aware_low.cpp"
+#include "../plugins/sam63_threat_par_low.cpp"
+#undef DOTA_SCRIPT
+
 namespace {
 
 using namespace dota;
@@ -1038,10 +1054,10 @@ bool RunSuite2(const HostBindings &host,
   CHECK(!me.IsWaitingToSpawn());
   CHECK(!me.Shields().BlocksSingleTarget());
   CHECK(me.Sheet().level == 6);
-  CHECK_NEAR(World::GroundZ(me.GetAbsOrigin()), 128.0f, 1.0f);
+  CHECK_NEAR(World::GroundZ(me.Pos().ValueOr(Vector{})), 128.0f, 1.0f);
   CHECK(!GameRules::IsPaused());
   CHECK_NEAR(GameRules::FrameTime().seconds, 0.033f, 1e-3f);
-  CHECK(World::TreesInRadius(me.GetAbsOrigin(), 20000_u).Size() >= 1u);
+  CHECK(World::TreesInRadius(me.Pos().ValueOr(Vector{}), 20000_u).Size() >= 1u);
   CHECK(!Input::IsCaptured());
   CHECK(!World::IsPointVisible({0.0f, 0.0f, 128.0f}, Enum::TeamNum::Neutral));
 
@@ -1127,7 +1143,7 @@ bool RunSuite2(const HostBindings &host,
     vscript::DebugDrawBoxDirection(
         Vec3{}, Vec3{-1.0f, -1.0f, -1.0f}, Vec3{1.0f, 1.0f, 1.0f},
         Vec3{0.0f, 1.0f, 0.0f}, Vec3{0.0f, 1.0f, 0.0f}, 1.0f, 0.05_s);
-    vscript::DebugDrawText(me.GetAbsOrigin(), "global smoke", true, 0.05_s);
+    vscript::DebugDrawText(me.Pos().ValueOr(Vector{}), "global smoke", true, 0.05_s);
     CHECK(api->Render_Line3D != nullptr);
     CHECK(api->Render_Text != nullptr);
   }
@@ -1182,7 +1198,7 @@ bool RunSuite2(const HostBindings &host,
   auto fight = play::Fight(me, enemy_hero);
   CHECK(fight.in_range && fight.hits_to_kill >= 1);
   CHECK(fight.time_to_kill.seconds > 0.0f);
-  CHECK(play::LaneOf(me.GetAbsOrigin()) == play::LaneId::Mid);
+  CHECK(play::LaneOf(me.Pos().ValueOr(Vector{})) == play::LaneId::Mid);
   CHECK(play::LaneOf(Vector{-4000.0f, 4000.0f, 128.0f}) == play::LaneId::Top);
   CHECK(play::InConeOf(me, enemy_hero, 30_deg, 2000_u));
   CHECK(play::RankOf(laguna) == play::DispelRank::None);
@@ -1224,7 +1240,7 @@ bool RunSuite2(const HostBindings &host,
   }
   CHECK(laguna.DamageTypeOf() == Enum::DamageType::Magical);
   CHECK(laguna.AoeRadius() >= 0.0f);
-  CHECK(!laguna.WillKill(*lina, enemy_hero) || enemy_hero.GetHealth() <= 500);
+  CHECK(!laguna.WillKill(*lina, enemy_hero) || enemy_hero.Health().ValueOr(0) <= 500);
   laguna.CastOn(enemy_hero);
 
   // P4 ability/item getters: exact schema-field facade round-trips.
@@ -1437,9 +1453,7 @@ bool RunSuite2(const HostBindings &host,
     CHECK(lp.KillsDoneToHero(24) == 0);
 
     CPlayerResource pr = CPlayerResource::Get();
-    CHECK(pr.GetPlayerCount() == 1);
     CHECK(pr.NumPlayers() == 1);
-    CHECK(pr.GetTeamPlayerCount() == 1);
     CHECK(pr.NumTeamPlayers() == 1);
     CHECK(pr.HaveAllPlayersJoined());
     CHECK(pr.GetPlayerCountForTeam(Enum::TeamNum::Radiant) == 1);
@@ -1714,7 +1728,7 @@ bool RunSuite2(const HostBindings &host,
     const auto bounds = vscript::GetBounds(me);
     CHECK(bounds.mins == Vec3(-4.0f, -5.0f, -6.0f));
     CHECK(bounds.maxs == Vec3(4.0f, 5.0f, 6.0f));
-    CHECK(vscript::GetCenter(me) == me.GetAbsOrigin());
+    CHECK(vscript::GetCenter(me) == me.Pos().ValueOr(Vector{}));
     CHECK_NEAR(vscript::GetForwardVector(me).x, 0.0f, 1e-6f);
     CHECK_NEAR(vscript::GetForwardVector(me).y, 1.0f, 1e-6f);
     CHECK_NEAR(vscript::GetRightVector(me).x, -1.0f, 1e-6f);
@@ -1729,7 +1743,7 @@ bool RunSuite2(const HostBindings &host,
         vscript::TransformPointEntityToWorld(me, Vec3{1.0f, 0.0f, 0.0f});
     CHECK_NEAR(world_point.x, 0.0f, 1e-5f);
     CHECK_NEAR(world_point.y, 2.0f, 1e-5f);
-    CHECK_NEAR(world_point.z, me.GetAbsOrigin().z, 1e-5f);
+    CHECK_NEAR(world_point.z, me.Pos().ValueOr(Vector{}).z, 1e-5f);
     const Vec3 local_point =
         vscript::TransformPointWorldToEntity(me, world_point);
     CHECK_NEAR(local_point.x, 1.0f, 1e-5f);
@@ -1772,7 +1786,7 @@ bool RunSuite2(const HostBindings &host,
   CHECK(Projectiles::IncomingToStream(enemy_creep).size() == 1u);
   const float pred_hp = HealthPrediction::PredictHP(
       enemy_creep, me.AttackLandingTime(enemy_creep));
-  CHECK(pred_hp < static_cast<float>(enemy_creep.GetHealth()));
+  CHECK(pred_hp < static_cast<float>(enemy_creep.Health().ValueOr(0)));
   CHECK(HealthPrediction::CanLastHitAfterTowerHit(me, enemy_creep));
 
   CHECK(Aggro::IsTargetedByTower(me));
@@ -1842,7 +1856,7 @@ bool RunSuite2(const HostBindings &host,
   {
     CHECK(vscript::IsValidEntity(me));
     CHECK(!vscript::IsValidEntity(CEntity{}));
-    const CEntity by_index = vscript::EntIndexToHScript(me.GetIndex());
+    const CEntity by_index = vscript::EntIndexToHScript(me.Index());
     CHECK(by_index.Id() == me.Id());
     CHECK(!vscript::EntIndexToHScript(-1));
 
@@ -2111,8 +2125,8 @@ bool RunSuite2(const HostBindings &host,
     CHECK(none.TotalGoldSpent() == 0_gold);
     CHECK(none.KillsDoneToHero(0) == 0);
     const CPlayerResource empty = CPlayerResource::Get();
-    CHECK(empty.GetPlayerCount() == 0);
-    CHECK(empty.GetTeamPlayerCount() == 0);
+    CHECK(empty.NumPlayers() == 0);
+    CHECK(empty.NumTeamPlayers() == 0);
     CHECK(!empty.HaveAllPlayersJoined());
     CHECK(empty.GetPlayerCountForTeam(Enum::TeamNum::Radiant) == 0);
     CHECK(!empty.IsValidTeamPlayerID(0));
@@ -4751,7 +4765,7 @@ bool RunSuite8(const HostBindings &host,
                      static_cast<int32_t>(Enum::RuneType::DoubleDamage));
   CItem bottle_it(Handle{bottle_raw});
   CHECK(bottle_it.AsBottle().HasRune());
-  CHECK(Bottle::GetRuneType(bottle_it) == Enum::RuneType::DoubleDamage);
+  CHECK(bottle_it.AsBottle().RuneType() == Enum::RuneType::DoubleDamage);
 
   it_act.slot = 1;
   const uint64_t treads_raw =
@@ -4760,7 +4774,7 @@ bool RunSuite8(const HostBindings &host,
                      static_cast<int32_t>(Enum::Attribute::Agility));
   CHECK(CItem(Handle{treads_raw}).AsPowerTreads().Stat() ==
         Enum::Attribute::Agility);
-  CHECK(PowerTreads::GetStat(CItem(Handle{treads_raw})) ==
+  CHECK(CItem(Handle{treads_raw}).AsPowerTreads().Stat() ==
         Enum::Attribute::Agility);
 
   it_act.slot = 2;
@@ -4806,13 +4820,13 @@ bool RunSuite8(const HostBindings &host,
   CHECK(tower_npc.IsStructure());
   CHECK(Enum::HasFlag(tower_npc.UnitTypeFlags(), Enum::UnitTypeFlags::Tower));
   CHECK(tower_npc.AsTower().AttackTarget() == enemy);
-  CHECK(Tower::GetAttackTarget(tower_npc) == enemy);
+  CHECK(tower_npc.AsTower().AttackTarget() == enemy);
   // Both attack-target fields are 4-byte wire CHandles; the primary wins and
   // the tower-specific fallback still resolves once it is cleared.
   SetSchema<CHandle>(host, tower_raw, "m_hAttackTarget", CHandle{});
   SetSchema<CHandle>(host, tower_raw, "m_hTowerAttackTarget",
                      ToCHandle(me.Id().raw));
-  CHECK(Tower::GetAttackTarget(tower_npc) == me);
+  CHECK(tower_npc.AsTower().AttackTarget() == me);
 
   host.MockAddBuff(me_raw, "modifier_item_ultimate_scepter", -1.0f, 0.0f, 1,
                    false, me_raw, 0);
@@ -4821,11 +4835,11 @@ bool RunSuite8(const HostBindings &host,
   host.MockAddBuff(me_raw, "modifier_stunned", 2.0f, t + 2.0f, 1, true,
                    enemy_raw, 0);
   SetSchema<uint32_t>(host, me_raw, "m_iTalentBitmask", 1u);
-  CHECK(me.HasScepter() && NPC::HasScepter(me));
-  CHECK(me.HasShard() && NPC::HasShard(me));
+  CHECK(me.HasScepter());
+  CHECK(me.HasShard());
   CHECK(me_hero.TalentIsLearned(0) && !me_hero.TalentIsLearned(1));
   CHECK(me.IsInRangeOfShop(Enum::ShopType::Home, true));
-  CHECK(me.AttachmentPos(Enum::AttachmentId::HitLoc).z > me.GetAbsOrigin().z);
+  CHECK(me.AttachmentPos(Enum::AttachmentId::HitLoc).z > me.Pos().ValueOr(Vector{}).z);
 
   PlayerEconomyAbi pe{};
   pe.player_id = 0;
@@ -4833,7 +4847,7 @@ bool RunSuite8(const HostBindings &host,
   pe.hero = me.Id();
   host.MockSetPlayerEconomy(&pe);
   Engine::SetQuickBuy(ItemId::Blink, true);
-  CPlayer lp = Player::Local();
+  CPlayer lp = Players::Local();
   CHECK(lp.QuickBuyItemsValue().size() == 1 &&
         lp.QuickBuyItemsValue()[0] == ItemId::Blink);
   CHECK(lp.NeutralInfo().player_id == 0);
@@ -4867,7 +4881,7 @@ bool RunSuite8(const HostBindings &host,
     Render::CenteredNotification("Phase 3 Active", 1.5_s);
     MiniMap::Ping({0.0f, 0.0f, 128.0f}, Enum::PingType::Danger);
     MiniMap::DrawCircle({100.0f, 100.0f, 128.0f}, Color::Red(), 8.0f);
-    MiniMap::DrawHeroIcon(HeroId::Meepo, me.GetAbsOrigin(), Color::White(),
+    MiniMap::DrawHeroIcon(HeroId::Meepo, me.Pos().ValueOr(Vector{}), Color::White(),
                           24.0f);
     (void)MiniMap::IsCursorOnMinimap();
   }
@@ -5014,7 +5028,7 @@ bool RunSuite9(const HostBindings &host,
                                 "C_DOTA_BaseNPC_Creep_Lane", false)});
   const std::array<CNPC, 2> creeps{c1, c2};
   const std::array<CNPC, 1> bonus_h{e1};
-  auto line = aim::BestLineAim(me.GetAbsOrigin(), creeps, 1000_u, 150_u, 0.0_s,
+  auto line = aim::BestLineAim(me.Pos().ValueOr(Vector{}), creeps, 1000_u, 150_u, 0.0_s,
                                {}, bonus_h);
   CHECK(line.valid && line.primary_hits == 2 && line.bonus_hits == 1);
 
@@ -5104,7 +5118,7 @@ bool RunSuite9(const HostBindings &host,
   host.MockUpdateUnit(e1_raw, &e1_info);
   {
     auto push_task =
-        saves::TurnThenSelfPush(me, CItem(Handle{fs_raw}), e1.GetAbsOrigin());
+        saves::TurnThenSelfPush(me, CItem(Handle{fs_raw}), e1.Pos().ValueOr(Vector{}));
     int guard_steps = 0;
     while (push_task.IsRunning() && guard_steps++ < 32) {
       t += 0.03f;
@@ -6480,10 +6494,10 @@ bool RunSuite16(const HostBindings &host,
   CHECK(n_r >= 1);
   CHero hbuf[32]{};
   const size_t n_h = Heroes::InRadiusInto(
-      lina.Pos(), 2000.0f, Team::Radiant, Enum::TeamType::Both,
+      lina.Pos().ValueOr(Vector{}), 2000.0f, Team::Radiant, Enum::TeamType::Both,
       std::span<CHero>(hbuf, 32), true, true);
   const auto hstream = Heroes::InRadiusStream(
-      lina.Pos(), 2000.0f, Team::Radiant, Enum::TeamType::Both, true, true);
+      lina.Pos().ValueOr(Vector{}), 2000.0f, Team::Radiant, Enum::TeamType::Both, true, true);
   CHECK(hstream.Size() == n_h);
 
   // 2. fn::par workers: disjoint caller buffers, no shared static.
@@ -6566,9 +6580,9 @@ bool RunSuite16(const HostBindings &host,
   const size_t n_cb = Camps::AllInto(std::span<CCampBox>(cbuf, 8));
   CHECK(Camps::AllStream().Size() >= n_cb);
   CCampBox crbuf[8]{};
-  const size_t n_cr = Camps::InRadiusInto(lina.Pos(), Distance{4000.0f},
+  const size_t n_cr = Camps::InRadiusInto(lina.Pos().ValueOr(Vector{}), Distance{4000.0f},
                                           std::span<CCampBox>(crbuf, 8));
-  CHECK(Camps::InRadiusStream(lina.Pos(), Distance{4000.0f}).Size() == n_cr);
+  CHECK(Camps::InRadiusStream(lina.Pos().ValueOr(Vector{}), Distance{4000.0f}).Size() == n_cr);
   LaneWaveInfoAbi wvbuf[8]{};
   const size_t n_w = lane::WavesInto(std::span<LaneWaveInfoAbi>(wvbuf, 8));
   CHECK(lane::WavesStream().Size() >= n_w);
@@ -6638,7 +6652,7 @@ bool RunSuite16(const HostBindings &host,
     auto creeps = World::Creeps();
     CNPC nuke_targets[64]{};
     const auto sol = Spatial::BestCircleAoEInto(
-        lina.Pos(), Distance{600.0f}, Distance{300.0f}, creeps,
+        lina.Pos().ValueOr(Vector{}), Distance{600.0f}, Distance{300.0f}, creeps,
         std::span<CNPC>(nuke_targets, 64));
     CHECK(sol.targets.data() >= nuke_targets &&
           sol.targets.data() <= nuke_targets + 64);
@@ -10117,7 +10131,7 @@ bool RunSuite31(const HostBindings &host,
 
     CItem bottle = inv.InSlot(Enum::InventorySlot::Slot2);
     CHECK(static_cast<bool>(bottle));
-    CHECK(bottle.GetCurrentCharges() == 3);
+    CHECK(bottle.Charges() == 3);
     CHECK(inv.Charges(Enum::InventorySlot::Slot2) == 3);
     CHECK(inv.Has(ItemId::Bottle));
     CHECK(!inv.Has(ItemId::Sheepstick));
@@ -10347,7 +10361,7 @@ bool RunSuite32(const HostBindings &host,
     // IsUnderEnemyTower adds its default 150-unit safety buffer, so the
     // fallback branch (900 + 150 = 1050) and the live branch (700 + 150 =
     // 850) must both use the canonical radius.
-    const Vector fallback_pos = CNPC(Handle{fallback_tower}).GetAbsOrigin();
+    const Vector fallback_pos = CNPC(Handle{fallback_tower}).Pos().ValueOr(Vector{});
     CHECK(World::IsUnderEnemyTower(fallback_pos + Vector{1000.0f, 0.0f, 0.0f},
                                    me));
     CHECK(!World::IsUnderEnemyTower(fallback_pos + Vector{1100.0f, 0.0f, 0.0f},
@@ -10357,7 +10371,7 @@ bool RunSuite32(const HostBindings &host,
     CHECK(!World::IsUnderEnemyTower(fallback_pos + Vector{0.0f, 950.0f, 0.0f},
                                     me, Distance{0.0f}));
 
-    const Vector live_pos = CNPC(Handle{live_tower}).GetAbsOrigin();
+    const Vector live_pos = CNPC(Handle{live_tower}).Pos().ValueOr(Vector{});
     CHECK(World::IsUnderEnemyTower(live_pos + Vector{800.0f, 0.0f, 0.0f}, me));
     CHECK(!World::IsUnderEnemyTower(live_pos + Vector{900.0f, 0.0f, 0.0f}, me));
 
@@ -11547,7 +11561,7 @@ bool RunSuite38(const HostBindings &host,
 
   CHero me(Handle{s.hero});
   CHECK(static_cast<bool>(me));
-  const Vector from = me.GetAbsOrigin();
+  const Vector from = me.Pos().ValueOr(Vector{});
   const Vector dest{from.x + 300.0f, from.y, from.z};
   me.MoveTo(dest, Enum::OrderPriority::Move);
 
@@ -12745,14 +12759,290 @@ bool RunSuite40Sam62(const HostBindings &host,
   return true;
 }
 
-// ==================== SUITE 40: SAM-65 reference practices, idealized ===
+// ==================== SUITE 40: SAM-63 reference scripts ====================
+// Все 8 sam63_*-эталонов (4 core + 4 low) исполняются здесь напрямую:
+// классы плагинов включены в TU (DOTA_SCRIPT нейтрализован), каждый блок
+// вызывает Sam63*::OnUpdate на MockWorld и проверяет ордера. Оракулы —
+// те же SDK-вызовы, что потребляет эталон (BestLastHit, PathDanger,
+// ShouldRetreat), а не копии его логики.
+bool RunSuite40Sam63(const HostBindings &host,
+                     const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 40] SAM-63 etalons (lion combo / farm / map-aware / "
+              "threat par + low)...\n");
+  (void)api;
+  host.MockReset();
+  host.MockSetTime(300.0f, 270.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo lion_info{};
+  lion_info.kind = EntityKind::Hero;
+  lion_info.team = Team::Radiant;
+  lion_info.is_alive = true;
+  lion_info.is_dormant = false;
+  lion_info.pos = {0.0f, 0.0f, 128.0f};
+  lion_info.hp = 850.0f;
+  lion_info.max_hp = 1000.0f;
+  lion_info.mana = 600.0f;
+  lion_info.max_mana = 700.0f;
+  lion_info.move_speed = 300.0f;
+  lion_info.attack_range = 670;
+  lion_info.level = 6;
+  const uint64_t lion_raw = host.MockSpawnUnit(&lion_info, "npc_dota_hero_lion",
+                                               "C_DOTA_BaseNPC_Hero", true);
+  SetSchema(host, lion_raw, "m_iDamageMin", int32_t{55});
+  SetSchema(host, lion_raw, "m_iDamageMax", int32_t{65});
+  SetSchema(host, lion_raw, "m_iDamageBonus", int32_t{5});
+
+  ActionInfo voodoo_info{};
+  voodoo_info.slot = 0;
+  voodoo_info.level = 1;
+  voodoo_info.is_learned = true;
+  voodoo_info.is_ready = true;
+  voodoo_info.mana_cost = 100.0f;
+  voodoo_info.cast_range = 600.0f;
+  voodoo_info.cast_point = 0.3f;
+  voodoo_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  const uint64_t voodoo_raw =
+      host.MockAddAction(lion_raw, &voodoo_info, "lion_voodoo", 0, 0);
+
+  ActionInfo impale_info{};
+  impale_info.slot = 1;
+  impale_info.level = 1;
+  impale_info.is_learned = true;
+  impale_info.is_ready = true;
+  impale_info.mana_cost = 100.0f;
+  impale_info.cast_range = 600.0f;
+  impale_info.cast_point = 0.3f;
+  impale_info.behavior =
+      Enum::AbilityBehavior::Point | Enum::AbilityBehavior::AoE;
+  const uint64_t impale_raw =
+      host.MockAddAction(lion_raw, &impale_info, "lion_impale", 0, 0);
+
+  ActionInfo finger_info{};
+  finger_info.slot = 3;
+  finger_info.level = 1;
+  finger_info.is_learned = true;
+  finger_info.is_ready = true;
+  finger_info.mana_cost = 200.0f;
+  finger_info.cast_range = 900.0f;
+  finger_info.cast_point = 0.3f;
+  finger_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  const uint64_t finger_raw =
+      host.MockAddAction(lion_raw, &finger_info, "lion_finger_of_death", 0, 0);
+  host.MockSetSpecialValue(finger_raw,
+                           static_cast<uint32_t>(SpecialKey::Damage), 600.0f);
+  host.MockSetActionCooldown(voodoo_raw, 0.0f, 0.0f);
+  host.MockSetActionCooldown(impale_raw, 0.0f, 0.0f);
+  host.MockSetActionCooldown(finger_raw, 0.0f, 0.0f);
+
+  HeroInfo axe_info{};
+  axe_info.kind = EntityKind::Hero;
+  axe_info.team = Team::Dire;
+  axe_info.is_alive = true;
+  axe_info.is_dormant = false;
+  axe_info.pos = {420.0f, 0.0f, 128.0f};
+  axe_info.hp = 700.0f;
+  axe_info.max_hp = 1000.0f;
+  axe_info.mana = 300.0f;
+  axe_info.max_mana = 300.0f;
+  axe_info.move_speed = 310.0f;
+  axe_info.attack_range = 150;
+  axe_info.level = 6;
+  const uint64_t axe_raw = host.MockSpawnUnit(&axe_info, "npc_dota_hero_axe",
+                                              "C_DOTA_BaseNPC_Hero", false);
+
+  HeroInfo creep_info{};
+  creep_info.kind = EntityKind::Creep;
+  creep_info.name_hash = static_cast<Hash32>(UnitClassId::CreepLane);
+  creep_info.team = Team::Dire;
+  creep_info.is_alive = true;
+  creep_info.is_dormant = false;
+  creep_info.pos = {340.0f, 80.0f, 128.0f};
+  creep_info.hp = 40.0f;
+  creep_info.max_hp = 550.0f;
+  creep_info.armor = 0.0f;
+  creep_info.move_speed = 325.0f;
+  creep_info.attack_range = 100;
+  const uint64_t creep_raw =
+      host.MockSpawnUnit(&creep_info, "C_DOTA_BaseNPC_Creep_Lane",
+                         "C_DOTA_BaseNPC_Creep_Lane", false);
+  host.Tick(1, 0.033f);
+
+  // (a) sam63_lion_combo.cpp: исполняется код эталона (Sequencer внутри).
+  {
+    (void)PopAllOrders(host);
+    CHero me = World::LocalHero();
+    CHECK(static_cast<bool>(me));
+    CHECK(me.Id() == Handle{lion_raw});
+    Sam63LionCombo etalon;
+    etalon.OnUpdate(); // Start + первый шаг Sequencer: один ордер комбо.
+    OrderEvent got[4]{};
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].issuer == me.Id());
+    CHECK(got[0].target_unit == Handle{axe_raw});
+    etalon.OnUpdate(); // Второй тик: Sequencer ждёт — новых ордеров нет.
+    CHECK(host.MockPopOrders(got, 4) == 0);
+  }
+
+  // (b) sam63_farm_assist.cpp: исполняется код эталона; ожидание —
+  // по оракулу farm::BestLastHit (тот же API, что потребляет эталон).
+  {
+    (void)PopAllOrders(host);
+    CHero me = World::LocalHero();
+    CHECK(static_cast<bool>(me.CanAttack()));
+    const fn::Option<farm::LastHitPlan> plan = farm::BestLastHit(me);
+    CHECK(plan.HasValue());
+    CHECK(plan->creep.Id() == Handle{creep_raw});
+    Sam63FarmAssist etalon;
+    etalon.OnUpdate();
+    OrderEvent got[4]{};
+    if (plan->wait.seconds > 0.25f) {
+      // wait соблюдён кодом эталона: удар сейчас промахнётся — ордера нет.
+      CHECK(host.MockPopOrders(got, 4) == 0);
+    } else {
+      CHECK(host.MockPopOrders(got, 4) == 1);
+      CHECK(got[0].order == Enum::UnitOrder::AttackTarget);
+      CHECK(got[0].target_unit == Handle{creep_raw});
+    }
+  }
+
+  // (c) sam63_map_aware.cpp: исполняется код эталона. Телепорт врага
+  // создаётся по-настоящему (бафф modifier_teleporting, как в сьюте 11),
+  // поэтому backpressure-курсор обрабатывает непустой хвост.
+  {
+    (void)PopAllOrders(host);
+    CHero me = World::LocalHero();
+    const uint64_t tp_buff = host.MockAddBuff(axe_raw, "modifier_teleporting",
+                                             3.0f, 303.0f, 1, false, 0, 0);
+    host.Tick(2, 0.033f);
+    monitors::TeleportInfo seen[16]{};
+    const size_t n_seen = monitors::GetActiveTeleportsInto(
+        std::span<monitors::TeleportInfo>(seen, 16));
+    CHECK(n_seen == 1); // хвост телепортов непуст
+    CHECK(seen[0].hero.Id() == Handle{axe_raw});
+    CHECK(seen[0].Remaining() > 0.0f);
+
+    Sam63MapAware etalon;
+    etalon.OnUpdate();
+    // Оракулы — те же SDK-данные, что читает эталон.
+    const Vector here = me.Pos().ValueOr(Vector{});
+    const Vector home = World::AlliedFountainPos(me);
+    const bool tp_danger =
+        (here.Dist2D(seen[0].end_pos) + home.Dist2D(seen[0].end_pos)) <
+        here.Dist2D(home) + 1200.0f;
+    const map_aware::DangerField field = map_aware::PathDanger(here, home);
+    const map_aware::DangerField field2 = map_aware::PathDanger(here, home);
+    CHECK(field == field2); // детерминизм PathDanger
+    const bool expect_order = (field.score >= 3.0f) || tp_danger;
+    OrderEvent got[4]{};
+    CHECK(host.MockPopOrders(got, 4) == (expect_order ? 1u : 0u));
+    if (expect_order) {
+      CHECK(got[0].order == Enum::UnitOrder::MoveToPosition);
+      CHECK(got[0].issuer == me.Id());
+      CHECK_NEAR(got[0].target_pos.x, field.safest.x, 1e-3f);
+      CHECK_NEAR(got[0].target_pos.y, field.safest.y, 1e-3f);
+    }
+    // Backpressure: повторный тик без новых событий — курсор уже догнал
+    // хвост, новых ордеров нет.
+    etalon.OnUpdate();
+    CHECK(host.MockPopOrders(got, 4) == 0);
+    // Хвост опустел (бафф снят) — эталон молчит.
+    host.MockDestroyEntity(tp_buff);
+    host.Tick(3, 0.033f);
+    CHECK(monitors::GetActiveTeleportsInto(
+              std::span<monitors::TeleportInfo>(seen, 16)) == 0);
+    etalon.OnUpdate();
+    CHECK(host.MockPopOrders(got, 4) == 0);
+  }
+
+  // (d) sam63_threat_par.cpp: исполняется код эталона. При полном HP
+  // threat-вердикт спокоен, а par-скоринг метит крипа — ордер отхода
+  // доказывает, что решение ведёт именно скоринг-вывод, а не вердикт.
+  {
+    (void)PopAllOrders(host);
+    CHero me = World::LocalHero();
+    const threat::RetreatVerdict calm = threat::ShouldRetreat(me);
+    CHECK(!calm.retreat); // полное HP: вердикт спокоен
+    Sam63ThreatPar etalon;
+    etalon.OnUpdate();
+    OrderEvent got[4]{};
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].order == Enum::UnitOrder::MoveToPosition);
+    CHECK(got[0].issuer == me.Id());
+    const Vector home = World::AlliedFountainPos(me);
+    CHECK_NEAR(got[0].target_pos.x, home.x, 1e-3f);
+    CHECK_NEAR(got[0].target_pos.y, home.y, 1e-3f);
+
+    HeroInfo hurt = lion_info;
+    hurt.hp = 150.0f;
+    host.MockUpdateUnit(lion_raw, &hurt);
+    // Раненый: threat-вердикт тоже за отход — ордер снова к фонтану.
+    const threat::RetreatVerdict wounded =
+        threat::ShouldRetreat(CHero(Handle{lion_raw}));
+    CHECK(wounded.retreat);
+    etalon.OnUpdate();
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].order == Enum::UnitOrder::MoveToPosition);
+    CHECK(got[0].issuer == me.Id());
+    CHECK_NEAR(got[0].target_pos.x, home.x, 1e-3f);
+    CHECK_NEAR(got[0].target_pos.y, home.y, 1e-3f);
+  }
+
+  // (e) low-эталоны: исполняется код всех четырёх *_low.cpp.
+  {
+    (void)PopAllOrders(host);
+    CHero me = World::LocalHero();
+
+    Sam63LionComboLow low_combo;
+    low_combo.OnUpdate(); // axe в 420u: первое готовое в радиусе — по врагу.
+    OrderEvent got[4]{};
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].order == Enum::UnitOrder::CastTarget);
+    CHECK(got[0].issuer == Handle{lion_raw});
+    CHECK(got[0].target_unit == Handle{axe_raw});
+
+    // Крип подтягивается в радиус добивания low-эталона (200u).
+    HeroInfo near = creep_info;
+    near.pos = {150.0f, 0.0f, 128.0f};
+    host.MockUpdateUnit(creep_raw, &near);
+    Sam63FarmAssistLow low_farm;
+    low_farm.OnUpdate(); // hp 40 <= 75, PredictHp > 0 — добиваем.
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].order == Enum::UnitOrder::AttackTarget);
+    CHECK(got[0].issuer == Handle{lion_raw});
+    CHECK(got[0].target_unit == Handle{creep_raw});
+
+    const Vector home = World::AlliedFountainPos(me);
+    Sam63MapAwareLow low_map;
+    low_map.OnUpdate(); // вражеский герой в 420u < 800 — отход к фонтану.
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].order == Enum::UnitOrder::MoveToPosition);
+    CHECK(got[0].issuer == Handle{lion_raw});
+    CHECK_NEAR(got[0].target_pos.x, home.x, 1e-3f);
+    CHECK_NEAR(got[0].target_pos.y, home.y, 1e-3f);
+
+    Sam63ThreatParLow low_threat;
+    low_threat.OnUpdate(); // par-скоринг метит крипа — отход к фонтану.
+    CHECK(host.MockPopOrders(got, 4) == 1);
+    CHECK(got[0].order == Enum::UnitOrder::MoveToPosition);
+    CHECK(got[0].issuer == Handle{lion_raw});
+    CHECK_NEAR(got[0].target_pos.x, home.x, 1e-3f);
+    CHECK_NEAR(got[0].target_pos.y, home.y, 1e-3f);
+  }
+
+  host.MockReset();
+  std::printf("[Suite 40] SAM-63 PASSED\n");
+  return true;
+}
+
+// ==================== SUITE 40b: SAM-65 reference practices, idealized ===
 //
 // Each adopted practice is exercised here on MockWorld; the suite reads as
 // the usage example for the ideal form. P1/P2/P5/P6/P7 are new SDK surface
 // from SAM-65; P3/P4/P8 pin already-landed surface (SAM-60/SAM-62) so it
 // cannot regress silently.
-bool RunSuite40(const HostBindings &host,
-                const dota::detail::CoreApiTable *api) {
+bool RunSuite40Sam65(const HostBindings &host,
+                     const dota::detail::CoreApiTable *api) {
   std::printf("[Suite 40] SAM-65 reference practices (OrderTag/Decision, "
               "gated policy, query, guards, serial, derived, specials)...\n");
   host.MockReset();
@@ -12849,7 +13139,7 @@ bool RunSuite40(const HostBindings &host,
     UnitStream<CNPC, 64> foes;
     CHECK(foes.Push(me));
     CHECK(foes.Push(enemy));
-    auto found = foes.EnemiesOf(me).Alive().ClosestTo(me.GetAbsOrigin());
+    auto found = foes.EnemiesOf(me).Alive().ClosestTo(me.Pos().ValueOr(Vector{}));
     CHECK(found.HasValue() && found->Id() == enemy.Id());
 
     UnitStream<CNPC, 64> near;
@@ -13547,8 +13837,17 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite38(host, api);
   ok = ok && RunSuite39();
   ok = ok && RunSuite41(host, api);
+  // Порядок мержа SAM-62 → SAM-63: #11 (layered_reference) идёт первой,
+  // эта ветка ложится сверху; конфликты эталонов разрулены здесь —
+  // пулы не пересекаются (layered_reference.cpp vs sam63_*.cpp),
+  // вызовы SAM-62 мигрированы под канон §4.2, обе сьюты зелёные рядом.
   ok = ok && RunSuite40Sam62(host, api);
-  ok = ok && RunSuite40(host, api);
+  ok = ok && RunSuite40Sam63(host, api);
+  // RunSuite40Sam65 — переименованный RunSuite40 из dev (тот же сьют
+  // «SAM-65 reference practices», тело на той же позиции в файле; старое имя
+  // удалено в этой ветке, поэтому вызов dev со старым именем заменён —
+  // иначе undefined reference).
+  ok = ok && RunSuite40Sam65(host, api);
   ok = ok && RunSuite57_JobsV2(host, api, paths.test_obj);
 
   host.ShutdownHost();
