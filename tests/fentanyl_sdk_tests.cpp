@@ -13560,7 +13560,9 @@ bool RunSuite57_JobsV2(const HostBindings &host,
     CHECK(sum.load(std::memory_order_acquire) == 4999950000LL);
   }
 
-  // 11. Reload под нагрузкой: CancelByOwner возвращается, учёт — нули.
+  // 11. Reload под нагрузкой: выгрузка/перезагрузка БЕЗ предварительного
+  // дренирования — пул не падает и не виснет; CancelByOwner возвращается,
+  // после него учёт — нули.
   {
     constexpr uint64_t kOwner = 0x5711ULL;
     const int kTasks = 32;
@@ -13571,6 +13573,16 @@ bool RunSuite57_JobsV2(const HostBindings &host,
       d.ctx = const_cast<int *>(&kMs);
       d.owner_token = kOwner;
       CHECK(api->Jobs_Spawn(&d) != 0);
+    }
+    // 11b. Реальный reload под нагрузкой: задачи ещё в полёте, unload+load
+    // идут сразу — без CancelByOwner заранее (старый вариант выгружал уже
+    // idle-модуль и нагрузки не проверял).
+    host.UnloadAll();
+    CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll, 0));
+    {
+      dota::JobsPoolInfo pi{};
+      api->Jobs_PoolInfo(&pi);
+      CHECK(pi.worker_count >= 4 && pi.worker_count <= 10);
     }
     std::atomic<int> cancel_done{0};
     std::thread canceller([api, &cancel_done]() noexcept {
@@ -13633,6 +13645,150 @@ bool RunSuite57_JobsV2(const HostBindings &host,
     dota::JobsPoolInfo pi{};
     api->Jobs_PoolInfo(&pi);
     CHECK(pi.queued_total == 0 && pi.active_total == 0);
+  }
+
+  // 11d. Карантин модуля: живая задача owner'а запрещает unload — модуль
+  // остаётся загружен, OnUnload не вызван (иначе UAF: ctx живых задач смотрит
+  // в память плагина); повтор после дренирования — успех с ровно одним
+  // OnUnload, учёт нули (§6.4 Р7, поправка 2026-12-07). 11d-bis ниже —
+  // карантин ПОСЛЕ OnUnload (второй Cancel) и флаг однократности
+  // on_unload_called: повтор после дренирования пропускает OnUnload.
+  {
+    host.UnloadAll();
+    CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll, 0));
+
+    // Зеркало TestOmniPlugin::QuarantineCtl: layout 1:1 (HotState-тег — та же
+    // формула от sizeof/alignof, меняются только синхронно). Поля остаются
+    // plain uint32_t/uint64_t (HotState требует trivially copyable), доступ
+    // из тестового потока — только через std::atomic_ref (иначе data race
+    // с плагином/воркером, §11d).
+    struct QuarantineCtlMirror {
+      uint32_t request = 0;
+      uint32_t spawned = 0;
+      uint32_t gate = 0;
+      uint32_t started = 0;
+      uint32_t done = 0;
+      uint32_t unload_spawn = 0; // one-shot для OnUnload (§11d-bis)
+      uint64_t handle = 0;
+    };
+    struct UnloadCountMirror {
+      uint32_t n = 0;
+    };
+    constexpr uint64_t kQOwner = 0x5714ULL; // == kQuarantineOwner плагина
+    auto tag_of = [](size_t sz, size_t al) {
+      return static_cast<uint32_t>((sz * 2654435761ULL) ^ al);
+    };
+    bool existed = false;
+    auto *ctl = static_cast<QuarantineCtlMirror *>(api->HotState_GetOrCreate(
+        Hash64Str("TestOmniPlugin/JobQuarantine"), sizeof(QuarantineCtlMirror),
+        alignof(QuarantineCtlMirror),
+        tag_of(sizeof(QuarantineCtlMirror), alignof(QuarantineCtlMirror)),
+        &existed));
+    CHECK(ctl != nullptr);
+    auto *uc = static_cast<UnloadCountMirror *>(api->HotState_GetOrCreate(
+        Hash64Str("TestOmniPlugin/UnloadCount"), sizeof(UnloadCountMirror),
+        alignof(UnloadCountMirror),
+        tag_of(sizeof(UnloadCountMirror), alignof(UnloadCountMirror)),
+        &existed));
+    CHECK(uc != nullptr);
+    const uint32_t n0 =
+        std::atomic_ref<uint32_t>{uc->n}.load(std::memory_order_acquire);
+    std::atomic_ref<uint32_t>{ctl->request}.store(1, std::memory_order_release); // one-shot: плагин создаст гейт-задачу на OnEntityCreate
+    std::atomic_ref<uint32_t>{ctl->spawned}.store(0, std::memory_order_release);
+    std::atomic_ref<uint32_t>{ctl->gate}.store(0, std::memory_order_release);
+    std::atomic_ref<uint32_t>{ctl->started}.store(0, std::memory_order_release);
+    std::atomic_ref<uint32_t>{ctl->done}.store(0, std::memory_order_release);
+    std::atomic_ref<uint64_t>{ctl->handle}.store(0, std::memory_order_release);
+
+    HeroInfo qinfo{};
+    qinfo.kind = EntityKind::Creep;
+    qinfo.name_hash = static_cast<Hash32>(UnitClassId::CreepLane);
+    qinfo.team = Enum::TeamNum::Dire;
+    qinfo.is_alive = true;
+    qinfo.is_dormant = false;
+    qinfo.pos = {340.0f, 80.0f, 128.0f};
+    qinfo.hp = 120.0f;
+    qinfo.max_hp = 550.0f;
+    CHECK(host.MockSpawnUnit(&qinfo, "C_DOTA_BaseNPC_Creep_Lane",
+                             "C_DOTA_BaseNPC_Creep_Lane", false) != 0);
+    host.Tick(5714, 0.033f); // диспатч OnEntityCreate → спавн гейт-задачи
+    bool spawned = false, started = false;
+    const uint64_t qt0 = GetTickCount64();
+    while (GetTickCount64() - qt0 < 10000) {
+      if (std::atomic_ref<uint32_t>{ctl->spawned}.load(std::memory_order_acquire) != 0)
+        spawned = true;
+      if (std::atomic_ref<uint32_t>{ctl->started}.load(std::memory_order_acquire) != 0) { // задача исполняется, а не в очереди (иначе
+        started = true;        // дренировщик выселит её и карантина не будет)
+        break;
+      }
+      Sleep(1);
+    }
+    CHECK(spawned && started);
+    CHECK(std::atomic_ref<uint64_t>{ctl->handle}.load(std::memory_order_acquire) != 0);
+
+    host.UnloadAll(); // карантин (~10с): дренирование упрётся в гейт-задачу
+    CHECK(host.CoffModuleStats(test_obj.c_str(), nullptr, nullptr, nullptr,
+                               nullptr, nullptr, nullptr)); // модуль жив
+    CHECK(std::atomic_ref<uint32_t>{uc->n}.load(std::memory_order_acquire) == n0); // OnUnload при карантине НЕ вызван (UAF-фикс)
+    {
+      dota::JobsPoolInfo pi{};
+      api->Jobs_PoolInfo(&pi);
+      CHECK(pi.active_total + pi.queued_total >= 1); // гейт-задача жива
+    }
+    std::atomic_ref<uint32_t>{ctl->gate}.store(1, std::memory_order_release);
+    api->Jobs_Join2(std::atomic_ref<uint64_t>{ctl->handle}.load(std::memory_order_acquire), 0);
+    CHECK(std::atomic_ref<uint32_t>{ctl->done}.load(std::memory_order_acquire) == 1);
+    host.UnloadAll(); // успех: дренировано → OnUnload → free
+    CHECK(!host.CoffModuleStats(test_obj.c_str(), nullptr, nullptr, nullptr,
+                                nullptr, nullptr, nullptr)); // модуль ушёл
+    CHECK(std::atomic_ref<uint32_t>{uc->n}.load(std::memory_order_acquire) == n0 + 1); // OnUnload ровно один на выгрузку
+    api->Jobs_CancelByOwner(kQOwner); // добивает остатки учёта owner
+    {
+      dota::JobsPoolInfo pi{};
+      api->Jobs_PoolInfo(&pi);
+      CHECK(pi.queued_total == 0 && pi.active_total == 0);
+    }
+    CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll, 0));
+
+    // 11d-bis. Карантин ПОСЛЕ OnUnload: OnUnload one-shot'ом спавнит гейт-задачу
+    // owner'а и дожидается её старта, поэтому первый CancelJobsByOwner чист,
+    // OnUnload вызывается, а второй Cancel (coff_loader.cpp:1658) упирается в
+    // живую задачу → карантин с уже вызванным OnUnload. Повтор после
+    // дренирования обязан пропустить OnUnload (флаг on_unload_called) — иначе
+    // двойной OnUnload на одну выгрузку.
+    const uint32_t n1 =
+        std::atomic_ref<uint32_t>{uc->n}.load(std::memory_order_acquire);
+    std::atomic_ref<uint32_t>{ctl->spawned}.store(0, std::memory_order_release);
+    std::atomic_ref<uint32_t>{ctl->gate}.store(0, std::memory_order_release);
+    std::atomic_ref<uint32_t>{ctl->started}.store(0, std::memory_order_release);
+    std::atomic_ref<uint32_t>{ctl->done}.store(0, std::memory_order_release);
+    std::atomic_ref<uint64_t>{ctl->handle}.store(0, std::memory_order_release);
+    std::atomic_ref<uint32_t>{ctl->unload_spawn}.store(1, std::memory_order_release);
+    host.UnloadAll(); // первый Cancel чист → OnUnload (n1+1, спавн+старт гейта) → второй Cancel в карантин (~10с)
+    CHECK(host.CoffModuleStats(test_obj.c_str(), nullptr, nullptr, nullptr,
+                               nullptr, nullptr, nullptr)); // модуль жив: выгружать из-под живой задачи — UAF
+    CHECK(std::atomic_ref<uint32_t>{uc->n}.load(std::memory_order_acquire) == n1 + 1); // OnUnload был ровно один
+    CHECK(std::atomic_ref<uint32_t>{ctl->started}.load(std::memory_order_acquire) == 1); // гейт активен, не queued
+    CHECK(std::atomic_ref<uint64_t>{ctl->handle}.load(std::memory_order_acquire) != 0);
+    {
+      dota::JobsPoolInfo pi{};
+      api->Jobs_PoolInfo(&pi);
+      CHECK(pi.active_total + pi.queued_total >= 1); // гейт-задача из OnUnload жива
+    }
+    std::atomic_ref<uint32_t>{ctl->gate}.store(1, std::memory_order_release);
+    api->Jobs_Join2(std::atomic_ref<uint64_t>{ctl->handle}.load(std::memory_order_acquire), 0);
+    CHECK(std::atomic_ref<uint32_t>{ctl->done}.load(std::memory_order_acquire) == 1);
+    host.UnloadAll(); // дренировано: успех БЕЗ второго OnUnload (флаг on_unload_called)
+    CHECK(!host.CoffModuleStats(test_obj.c_str(), nullptr, nullptr, nullptr,
+                                nullptr, nullptr, nullptr)); // модуль ушёл
+    CHECK(std::atomic_ref<uint32_t>{uc->n}.load(std::memory_order_acquire) == n1 + 1); // без флага было бы n1+2
+    api->Jobs_CancelByOwner(kQOwner); // добивает остатки учёта owner
+    {
+      dota::JobsPoolInfo pi{};
+      api->Jobs_PoolInfo(&pi);
+      CHECK(pi.queued_total == 0 && pi.active_total == 0);
+    }
+    CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll, 0));
   }
 
   // 12. Бенч: кривая SoA-батчей на 1/4/6/10 воркерах + overhead spawn.
