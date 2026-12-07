@@ -334,9 +334,14 @@ class MyPlugin {
   ScopedHook hurt_watch_{};
 
 public:
+  bool OnLoad() {
+    combo_.SetStopToken(stop_.token()); // Step() свернёт задачу в Cancel по stop
+    return true;
+  }
+
   void OnUnload() {
-    stop_.request_stop(); // единственный механизм отмены (см. Task::Step)
-    combo_.Cancel();
+    stop_.request_stop(); // кооперативный сигнал задачам, опрашивающим stop-токен
+    combo_.Cancel(); // бросок кадра + abandon pending-диспатча (см. Task::Step/Cancel)
     hurt_watch_.Release(); // RAII и так отпишет; явно для порядка
     // Не трогать UI/orders из фоновых задач после request_stop.
   }

@@ -98,6 +98,11 @@ public:
         return true;
     }
 
+    void OnUnload() {
+        stop_.request_stop(); // кооперативный сигнал orbwalk-циклу на stop-токен
+        orbwalk_.Cancel(); // бросок кадра + abandon pending-диспатча (см. Task::Step/Cancel)
+    }
+
     void OnUpdate() {
         DOTA_ZONE_SCOPED();
         if (orbwalk_.IsRunning()) orbwalk_.Step();

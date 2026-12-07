@@ -4221,7 +4221,11 @@ bool RunSuite7(const HostBindings &host, const dota::detail::CoreApiTable *api,
         host.Tick(++tick_no, 0.033f);
       }
       CHECK(stoppable.IsRunning() && !post_ran);
-      stoppable.Cancel();
+      // Step() on a stop-requested Task folds into Cancel (the Step->Cancel
+      // branch); the parked frame never resumes into await_resume.
+      stoppable.Step();
+      CHECK(!stoppable.IsRunning() && !post_ran);
+      stoppable.Cancel(); // no-op after the Step fold; kept for symmetry
       host.Tick(++tick_no, 0.033f);
 
       // Reload/unload with a pending await (SAM-59 blocker 3): Step enqueues
