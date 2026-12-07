@@ -72,7 +72,9 @@ jobs:
           . ./tools/dev.ps1
           $buck = Find-Buck2
           if (-not $buck) { Write-Error 'buck2 not found'; exit 1 }
-          $lines = @(& $buck build -j 8 //host:fentanyl_host //plugins:all_plugins_dll //plugins:all_plugins_coff --show-output)
+          # -j 4: -j 8 на холодных параллельных линковках регулярно
+          # упирается в память раннера (тот же OOM-риск, что в PR-контуре).
+          $lines = @(& $buck build -j 4 //host:fentanyl_host //plugins:all_plugins_dll //plugins:all_plugins_coff --show-output)
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force dist/bin | Out-Null
           foreach ($line in $lines) {
@@ -128,7 +130,8 @@ jobs:
           . ./tools/dev.ps1
           $buck = Find-Buck2
           if (-not $buck) { Write-Error 'buck2 not found'; exit 1 }
-          $lines = @(& $buck build -j 8 //host:fentanyl_host //plugins:all_plugins_dll //plugins:all_plugins_coff --show-output)
+          # -j 4: тот же OOM-риск холодных параллельных линковок, что в PR-контуре.
+          $lines = @(& $buck build -j 4 //host:fentanyl_host //plugins:all_plugins_dll //plugins:all_plugins_coff --show-output)
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force dist/bin | Out-Null
           foreach ($line in $lines) {
@@ -147,9 +150,14 @@ jobs:
           Copy-Item sdk/include dist/sdk-include -Recurse -Force
           $prev = ''
           try { $prev = (git describe --tags --abbrev=0 HEAD^ 2>$null).Trim() } catch {}
-          $range = if ($prev) { "$prev..HEAD" } else { 'HEAD' }
+          # Нет прошлого тега (первый релиз): диапазон 'HEAD' слил бы в
+          # CHANGELOG всю историю — берём последние 20 коммитов.
           # Set-Content, не Out-File: длинные темы коммитов нельзя переносить.
-          git log $range --pretty=format:'- %h %s' | Set-Content -Path CHANGELOG.txt -Encoding utf8
+          if ($prev) {
+            git log "$prev..HEAD" --pretty=format:'- %h %s' | Set-Content -Path CHANGELOG.txt -Encoding utf8
+          } else {
+            git log -n 20 --pretty=format:'- %h %s' HEAD | Set-Content -Path CHANGELOG.txt -Encoding utf8
+          }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Compress-Archive -Path dist/* -DestinationPath "fentanyl-${{ github.ref_name }}.zip" -Force
 

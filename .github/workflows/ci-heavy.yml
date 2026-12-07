@@ -40,7 +40,7 @@ env:
   BUCK2_VERSION: 2026-09-15
   BUCK2_SHA256: 1f0619b285ee3cbdc562a38b70f2636f73e8233b2f5156aef93e9e8a00079e2c
   JUST_VERSION: 1.36.0
-  GO_VERSION: '1.24'
+  GO_VERSION: '1.24.13'
   CUE_VERSION: v0.18.0
   PYTHON_VERSION: '3.12'
   SCCACHE_VERSION: 0.21.0
@@ -75,10 +75,17 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
 
-      # go install сверяет модули через GOSUMDB/GOPROXY по умолчанию —
-      # это и есть верификация cue (без choco/ручных чексумм).
+      # go install сверяет модуль cue через GOSUMDB/GOPROXY (фиксированы
+      # явно ниже, не значениями по умолчанию раннера) — это и есть
+      # верификация cue: версия запинена тегом, хэш — суммой sumdb.
+      # Остаточный риск vs SHA-пинами buck2/sccache: отдельного
+      # bin-чексумма нет; смена версии — только через CUE_VERSION выше.
       - name: Install cue (pinned via Go)
         shell: pwsh
+        env:
+          GOPROXY: https://proxy.golang.org,direct
+          GOSUMDB: sum.golang.org
+          GOFLAGS: -mod=readonly
         run: |
           $ErrorActionPreference = 'Stop'
           go install cuelang.org/go/cmd/cue@${{ env.CUE_VERSION }}

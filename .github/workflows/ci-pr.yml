@@ -1,4 +1,9 @@
-# Быстрый PR-контур (SAM-70): реальная сборка и тесты на каждый PR.
+# Быстрый PR-контур (SAM-70) — ОТКЛЮЧЁН как PR-триггер (раунд ревью 1/7):
+# единственным быстрым контуром на каждый PR остался ci.yml (там теперь
+# just verify + consumer TU + hooks-smoke + отдельный obj-audit), чтобы
+# каждый PR не платил двойные billed-минуты и не давал дубль-сигналы
+# поллеру. Этот файл оставлен только для ручного запуска
+# (workflow_dispatch): джобы ниже не тронуты.
 #
 # Что проверяет:
 # - build-test: hygiene/scratch-гейты, полная сборка Buck2 (//...), аудит всех
@@ -39,8 +44,7 @@
 name: ci-pr
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
 
 concurrency:
   group: ci-pr-${{ github.ref }}
