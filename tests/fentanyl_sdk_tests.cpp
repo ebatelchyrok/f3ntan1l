@@ -3575,6 +3575,20 @@ bool RunSuite7(const HostBindings &host, const dota::detail::CoreApiTable *api,
         auto r = slot.TakeResult();
         CHECK(r.HasValue() && r->IsOk() && r->Value().IsErr());
       }
+      // rx::WhenChanged over GameTickScheduler: silent while the version is
+      // unchanged, ready on the first tick after Set. Low-level equivalent:
+      // a GameTick dispatch comparing Signal::Version() to a snapshot.
+      {
+        dota::rx::Signal<int> sig(1);
+        fn::exec::AsyncSlot<void> slot;
+        CHECK(slot.Start(dota::rx::WhenChanged(sig)));
+        host.Tick(++tick_no, 0.033f);
+        CHECK(slot.IsPending());
+        sig.Set(2);
+        host.Tick(++tick_no, 0.033f);
+        auto r = slot.TakeResult();
+        CHECK(r.HasValue() && r->IsOk());
+      }
     }
     CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   }
