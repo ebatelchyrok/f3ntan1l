@@ -1,16 +1,15 @@
 // SAM-63 эталон (б-low): last-hit целиком на low.
 //
-// Только low:: + кодоген-ID (поля схемы, ноль строк-имён):
+// Только low:: + кодоген-ID (поля схемы, ноль строк-имён, ноль detail::):
 // LocalHero/CreepsInto/UnitAlive/UnitTeam/UnitPos/UnitHealth/PredictHp +
 // EmitOrder. wait-семантика — та же, что у farm::BestLastHit:
 // удар с упреждением бьёт впустую, тик выжидаем (см. sam63_farm_assist.cpp).
 // Порог добивания — та же оценка, что core EstimatedAttackDamageTo:
 // min+bonus через low::GetField (хэши полей из кодогена, имён нет),
-// броня через low::NpcArmor, множитель — канонический
-// detail::PhysicalDamageMultiplier (единственное место формулы, гейт G10math).
+// броня через low::NpcArmor, множитель — low::PhysicalDamageMultiplier
+// (каноническая формула, гейт G10math).
 
 #include "dota/generated/schema_fields.gen.hpp"
-#include <dota/entities.hpp> // только detail::PhysicalDamageMultiplier (G10math)
 #include <dota/low.hpp>
 
 using namespace dota;
@@ -33,7 +32,7 @@ class Sam63FarmAssistLow {
     if (raw <= 0.0f)
       return 0.0f;
     const float mult =
-        detail::PhysicalDamageMultiplier(low::NpcArmor(creep));
+        low::PhysicalDamageMultiplier(low::NpcArmor(creep));
     return raw * mult;
   }
 

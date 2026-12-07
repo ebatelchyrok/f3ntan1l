@@ -252,10 +252,10 @@ if (me.Has<buffs::Modifier_Stunned>()) {
 Типизированные special-значения:
 
 ```cpp
-Damage dmg = finger.Damage();          // или Special_Damage() как deprecated alias
-Duration cd = finger.Cooldown();
-Distance range = finger.CastRange();
-float splash = finger.SplashRadius();
+Damage dmg = finger.DamageValue();     // или Special_Damage() как deprecated alias
+Duration cd = finger.AbilityCooldown();
+Distance range = finger.AbilityCastRange();
+Distance splash = finger.SplashRadius();
 ```
 
 `CAbility::CanCast(target)` возвращает `fn::Result<bool, CastError>`; проверяйте `IsOk()`/`Value()`.

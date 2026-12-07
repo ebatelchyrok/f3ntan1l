@@ -29,6 +29,23 @@
 
 #include <span>
 
+namespace dota::detail {
+
+// Каноническая митигация урона — единственное место формулы (гейт G10math).
+// Переехало из entities.hpp: low-слой — первоклассный публичный доступ,
+// detail:: здесь только неймспейс, не capability-стена.
+inline float PhysicalDamageMultiplier(float armor) noexcept {
+  float mult = 1.0f - (0.06f * armor) / (1.0f + 0.06f * std::fabs(armor));
+  return mult < 0.05f ? 0.05f : mult;
+}
+
+inline float MagicalDamageMultiplier(float resistance) noexcept {
+  float mult = 1.0f - resistance;
+  return mult < 0.05f ? 0.05f : mult;
+}
+
+} // namespace dota::detail
+
 namespace dota::low {
 
 // ---- поля схемы: чтение/запись 1:1 (Hash32, цепочки, оффсеты из GameIR) ----
@@ -327,6 +344,15 @@ inline float NpcArmor(Handle h) noexcept {
   return (detail::g_Api && detail::g_Api->NPC_GetPhysicalArmor)
              ? detail::g_Api->NPC_GetPhysicalArmor(h)
              : 0.0f;
+}
+
+// Публичные low-имена канонической митигации (формула выше, в detail::).
+inline float PhysicalDamageMultiplier(float armor) noexcept {
+  return detail::PhysicalDamageMultiplier(armor);
+}
+
+inline float MagicalDamageMultiplier(float resistance) noexcept {
+  return detail::MagicalDamageMultiplier(resistance);
 }
 
 inline float HullRadius(Handle h) noexcept {

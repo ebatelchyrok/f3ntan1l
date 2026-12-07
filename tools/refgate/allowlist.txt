@@ -39,7 +39,9 @@ G3b | sdk/include/dota/async.hpp | ^AllocCoroBytes$ | allocator fallback chain, 
 G3b | sdk/include/dota/phase.hpp | ^Alloc$ | quota-exhausted static-pool fallback; phase check survives either tier (SAM-60)
 
 # G10math: the one canonical mitigation site; copies are banned (П5/П24).
-G10math | sdk/include/dota/entities.hpp | PhysicalDamageMultiplier|MagicalDamageMultiplier | canonical armor/magic mitigation (detail::); any other 0.06 is a hand-rolled formula
+# SAM-63: canonical site moved entities.hpp -> low.hpp (detail:: defs +
+# low:: public names); entities.hpp only calls them.
+G10math | sdk/include/dota/low.hpp | PhysicalDamageMultiplier|MagicalDamageMultiplier | canonical armor/magic mitigation (detail::); any other 0.06 is a hand-rolled formula
 
 # G5: mutable static state (game-thread-owned singletons, owner model).
 G5 | sdk/include/dota/orders.hpp | ^s_seq$ | per-module order tag counter, game thread only (П9)

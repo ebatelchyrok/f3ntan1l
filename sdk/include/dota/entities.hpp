@@ -8,6 +8,7 @@
 #include "dota/generated/schema_fields.gen.hpp"
 #include "dota/generated/schema_strings.gen.hpp"
 #include "dota/generated/script_surface.gen.hpp"
+#include "dota/low.hpp"
 #include "dota/schema_proxy.hpp"
 #include "dota/units.hpp"
 #include "fn/core_stl.hpp"
@@ -91,15 +92,8 @@ inline std::span<const WrapT> FetchNpcHandles(Handle h, FnT fn) noexcept {
   return {s_buf.data(), n};
 }
 
-inline float PhysicalDamageMultiplier(float armor) noexcept {
-  float mult = 1.0f - (0.06f * armor) / (1.0f + 0.06f * std::fabs(armor));
-  return mult < 0.05f ? 0.05f : mult;
-}
-
-inline float MagicalDamageMultiplier(float resistance) noexcept {
-  float mult = 1.0f - resistance;
-  return mult < 0.05f ? 0.05f : mult;
-}
+// Каноническая митигация живёт в dota/low.hpp (detail:: + low:: имена);
+// здесь только использования (см. CNPC::EstimatedAttackDamageTo ниже).
 
 // String-key special lookup (SAM-62: public CAbility API is SpecialKey-typed
 // only; the string form lives here for migration/debug code, never as a
