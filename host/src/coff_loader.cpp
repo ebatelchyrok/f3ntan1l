@@ -831,9 +831,22 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
   }
   if ((caps & kCapJobs) == 0) {
     api->Jobs_ParallelFor = nullptr;
+    api->Jobs_ParallelForEx = nullptr;
     api->Jobs_EnqueueAsync = nullptr;
     api->Jobs_EnqueueMainTick = nullptr;
     api->Jobs_CancelByOwner = nullptr;
+    api->Jobs_PoolInfo = nullptr;
+    api->Jobs_Spawn = nullptr;
+    api->Jobs_Join2 = nullptr;
+    api->Jobs_IsMainThread = nullptr;
+    api->Jobs_ScopeEnter = nullptr;
+    api->Jobs_ScopeExit = nullptr;
+    api->Jobs_YieldNow = nullptr;
+    api->Jobs_NowNs = nullptr;
+    api->Jobs_TickRemainingNs = nullptr;
+    api->Jobs_SnapshotAcquire = nullptr;
+    api->Jobs_SnapshotRelease = nullptr;
+    api->Jobs_LaneSubmit = nullptr;
     api->Planner_SubmitIntent = nullptr;
     api->Planner_IsScopePreempted = nullptr;
     api->Planner_ReleaseScope = nullptr;
@@ -1618,9 +1631,12 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
   return false;
 }
 
-void ModuleManager::UnloadCoffAt(size_t index) {
+// true = модуль выгружен; false = карантин (§6.4 Р7): задачи owner живы,
+// образ и память плагина не тронуты, модуль остаётся загруженным —
+// повторный unload/reload после завершения задач добьёт дренирование.
+bool ModuleManager::UnloadCoffAt(size_t index) {
   if (index >= coff_modules_.size())
-    return;
+    return true;
   CoffModule &mod = *coff_modules_[index];
   {
     PluginDispatchGuard guard(&mod.env);
@@ -1628,12 +1644,15 @@ void ModuleManager::UnloadCoffAt(size_t index) {
       CallOnUnloadSEH(mod.image.callbacks.OnUnload,
                       mod.image.callbacks.instance, &mod.env);
   }
-  CancelJobsByOwner(mod.env.owner_token.load(std::memory_order_relaxed));
+  if (!CancelJobsByOwner(mod.env.owner_token.load(std::memory_order_relaxed)))
+    return false; // карантин: выгружать образ из-под живых задач — UAF
+  quarantine_retry_ms_.erase(mod.env.module_id);
   ClearCoffOwnership(&mod.env);
   SweepQuotaForModule(&mod.env);
   FreeMappedImage(mod.image);
   mod.env.api.reset();
   mod.loaded = false;
+  return true;
 }
 
 bool ModuleManager::ReloadCoffAt(size_t index) {
@@ -1665,7 +1684,14 @@ bool ModuleManager::ReloadCoffAt(size_t index) {
   if (!read_ok || bytes_read != raw.size())
     return false;
 
-  UnloadCoffAt(index);
+  if (!UnloadCoffAt(index)) {
+    // Карантин: старое поколение остаётся активным до дренирования.
+    // Откладываем повторную попытку, чтобы опрос не вставал в дренирование
+    // на каждой итерации (§6.4 Р7).
+    quarantine_retry_ms_[module_id] = GetTickCount64() + 30'000ULL;
+    return false;
+  }
+  quarantine_retry_ms_.erase(module_id);
 
   // Reload in place into the already-stable CoffModule: quota records and the
   // private API copy must keep pointing at this exact CoffEnvironment.
@@ -1742,11 +1768,21 @@ int ModuleManager::PollHotReload() {
   int changed = 0;
   for (size_t i = 0; i < coff_modules_.size();) {
     if (coff_modules_[i]->loaded && coff_modules_[i]->env.watched) {
+      const auto qr = quarantine_retry_ms_.find(
+          coff_modules_[i]->env.module_id);
+      if (qr != quarantine_retry_ms_.end() && now < qr->second) {
+        ++i; // карантин §6.4 Р7: следующая попытка — по таймеру выше
+        continue;
+      }
       FileSnap snap = SnapshotFile(coff_modules_[i]->env.path);
       if (SnapChanged(snap, coff_modules_[i]->env)) {
         if (ReloadCoffAt(i)) {
           ++changed;
           ++i;
+          continue;
+        }
+        if (i < coff_modules_.size() && coff_modules_[i]->loaded) {
+          ++i; // карантин: слот жив, повтор — по таймеру quarantine_retry_ms_
           continue;
         }
         // Reload failed: slot erased, do not advance.
@@ -1881,9 +1917,14 @@ bool ModuleManager::IsMenuWidgetTrackedElsewhere(uint64_t self_module_id,
 void ModuleManager::UnloadAll() {
   std::lock_guard<std::recursive_mutex> lock(mtx_);
   UnloadManualLocked();
-  for (size_t i = 0; i < coff_modules_.size(); ++i)
-    UnloadCoffAt(i);
-  coff_modules_.clear();
+  // Карантин (§6.4 Р7): модули с живыми задачами остаются загруженными,
+  // стираются только чисто выгруженные.
+  for (size_t i = 0; i < coff_modules_.size();) {
+    if (UnloadCoffAt(i))
+      coff_modules_.erase(coff_modules_.begin() + static_cast<ptrdiff_t>(i));
+    else
+      ++i;
+  }
 
   for (auto &d : dll_modules_) {
     if (d.callbacks.OnUnload) {

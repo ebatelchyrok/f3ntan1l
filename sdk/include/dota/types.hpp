@@ -58,8 +58,6 @@ using TopicId = Hash64;
 // three clock/scalar times (Seconds <-> Duration <-> GameDur) and between
 // Radians <-> AngleDeg are the only cross-type projections.
 struct Seconds {
-  float v = 0.0f;
-
   constexpr Seconds() noexcept = default;
   constexpr explicit Seconds(float s) noexcept : v(s) {}
 
@@ -79,11 +77,12 @@ struct Seconds {
   constexpr bool operator<=(Seconds o) const noexcept { return v <= o.v; }
   constexpr bool operator>(Seconds o) const noexcept { return v > o.v; }
   constexpr bool operator>=(Seconds o) const noexcept { return v >= o.v; }
+
+ private:
+  float v = 0.0f;
 };
 
 struct Radians {
-  float v = 0.0f;
-
   constexpr Radians() noexcept = default;
   constexpr explicit Radians(float r) noexcept : v(r) {}
 
@@ -104,6 +103,9 @@ struct Radians {
   constexpr bool operator<=(Radians o) const noexcept { return v <= o.v; }
   constexpr bool operator>(Radians o) const noexcept { return v > o.v; }
   constexpr bool operator>=(Radians o) const noexcept { return v >= o.v; }
+
+ private:
+  float v = 0.0f;
 };
 
 constexpr Hash32 Hash(std::string_view s) noexcept {
@@ -361,7 +363,7 @@ using Vector = Vec3;
 // Canonical map geometry (single source of truth).
 //
 // Facades (query/prediction/map_aware/services) must not re-declare these
-// values: a live CNPC::GetAttackRange() always wins, and the constants below
+// values: a live CNPC::AttackRange() always wins, and the constants below
 // are the documented fallback for reads that return 0 / are unavailable
 // (headless or mock paths). Changing a number here changes every consumer.
 // ---------------------------------------------------------------------------
@@ -1807,6 +1809,14 @@ struct EntityKilledEventAbi {
 };
 
 struct KeyEventAbi {
+  Enum::KeyCode key = Enum::KeyCode::None;
+  Enum::KeyEvent event = Enum::KeyEvent::KeyDown;
+};
+
+// Доменная структура колбэка OnKeyEvent (§4.1, SAM-63): автор получает
+// домен, Abi-транспорт остаётся только на границе AutoWire (legacy-ветка,
+// гейт G11).
+struct KeyEvent {
   Enum::KeyCode key = Enum::KeyCode::None;
   Enum::KeyEvent event = Enum::KeyEvent::KeyDown;
 };

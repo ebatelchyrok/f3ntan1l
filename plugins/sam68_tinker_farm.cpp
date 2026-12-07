@@ -135,7 +135,7 @@ class Sam68TinkerFarm {
         if (wave.Empty()) return 0.0f;
         const CNPC anchor = *wave.begin();
         SimWorld sim = SimWorld::Capture(anchor, TinkerFarmTuning::kMarchScanRadius.units);
-        const Vector ap = anchor.GetAbsOrigin();
+        const Vector ap = anchor.Pos().ValueOr(Vector{});
         sim.InjectAction(march.Id(), anchor.Id(), Vec3{ap.x, ap.y, ap.z});
         sim.Step(TinkerFarmTuning::kSimHorizon);
         const EvalMetrics m = sim.Evaluate(anchor);
@@ -146,17 +146,17 @@ class Sam68TinkerFarm {
         if (!march || !march.IsReady()) return false;
         if (me.IsDisabled() || me.IsChanneling()) return false;
         const float cost = march.ManaCost().value;
-        if (me.GetMana() < cost + TinkerFarmTuning::kEscapeReserve.value) return false;
+        if (me.Mana().ValueOr(0.0f) < cost + TinkerFarmTuning::kEscapeReserve.value) return false;
 
         auto wave = World::LaneCreeps().EnemiesOf(me).Alive().NotDormant().InRadius(
-            me.GetAbsOrigin(), TinkerFarmTuning::kMarchScanRadius);
+            me.Pos().ValueOr(Vector{}), TinkerFarmTuning::kMarchScanRadius);
         if (wave.Empty()) return false;
 
-        const Vector me_pos = me.GetAbsOrigin();
+        const Vector me_pos = me.Pos().ValueOr(Vector{});
         Vector centroid{};
         float n = 0.0f;
         for (const CNPC &c : wave) {
-            const Vector p = c.GetAbsOrigin();
+            const Vector p = c.Pos().ValueOr(Vector{});
             centroid.x += p.x; centroid.y += p.y; centroid.z += p.z; n += 1.0f;
         }
         centroid.x /= n; centroid.y /= n; centroid.z /= n;
@@ -192,7 +192,7 @@ class Sam68TinkerFarm {
         if (me.IsDisabled() || me.IsChanneling()) return false;
         if (march && march.IsReady()) return false; // nothing to reset
         const float cost = rearm.ManaCost().value;
-        if (me.GetMana() < cost + TinkerFarmTuning::kEscapeReserve.value) return false;
+        if (me.Mana().ValueOr(0.0f) < cost + TinkerFarmTuning::kEscapeReserve.value) return false;
 
         ledger_.Record(OrderLedger::kTagRearm, OrderStage::Submitted,
                        OrderStatus::InFlight, Now());
@@ -225,7 +225,7 @@ class Sam68TinkerFarm {
         const CAbility raw = laser.RawAbility();
         fn::Option<CHero> victim{};
         for (CHero e : World::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions()) {
-            if (me.GetAbsOrigin().Dist2D(e.GetAbsOrigin()) > laser.CastRange().units) continue;
+            if (me.Pos().ValueOr(Vector{}).Dist2D(e.Pos().ValueOr(Vector{})) > laser.CastRange().units) continue;
             if (!raw.JudgeOn(me, e)) continue;
             if (!raw.WillKill(me, e)) continue;
             victim = fn::Option<CHero>(e);

@@ -21,8 +21,8 @@
 // World events. The argument types are the ones AutoWire already binds.
 //   void OnEntityCreate(CEntity)
 //   void OnEntityDestroy(CEntity)
-//   void OnEntityHurt(const EntityHurtEventAbi&)
-//   void OnEntityKilled(const EntityKilledEventAbi&)
+//   void OnEntityHurt(const EntityHurtEvent&)
+//   void OnEntityKilled(const EntityKilledEvent&)
 //   void OnModifierCreate(CNPC parent, CModifier)
 //   void OnModifierDestroy(CNPC parent, CModifier)
 //   void OnParticleCreate(const ParticleCreateEvent&)
@@ -42,7 +42,7 @@
 //   void OnFoWCampActivity(monitors::CCamp camp, CHero enemy, Vector pos)
 //   void OnGameSound(const SoundEventAbi&)
 //   void OnGameStateChange(Enum::GameState old_st, Enum::GameState new_st)
-//   void OnKeyEvent(const KeyEventAbi&)
+//   void OnKeyEvent(const KeyEvent&)
 //   void OnUpdateEx(float dt)
 //   void OnNpcSpawned(CNPC)  OnNpcDying(CNPC)
 //   void OnSetDormant(CNPC, bool dormant)
@@ -52,8 +52,8 @@
 //   void OnChat(const ChatLineEvent&)
 //   void OnOverhead(const OverheadEvent&)
 //   void OnTextInput(const TextInputEvent&)
-//   void OnGameEvent(const GameEventAbi&)
-//   void OnGameEventEx(const GameEventExAbi&)   typed game events (Ex ring);
+//   void OnGameEvent(const GameEventAbi&)              legacy, см. Ex ниже
+//   void OnGameEventEx(const events::GameEventView&) typed game events (Ex ring);
 //              see dota/events.hpp: GameEventView, CopyRecent, FindRecent,
 //              ForEachRecent, Listen(cursor, visitor) subscriptions,
 //              BoundGameEventKey<GetInt/GetFloat/GetStringHash>;
@@ -209,10 +209,10 @@
 //   fog, trees, towers play.hpp                 Fight, When, Commit, lanes
 //   automation.hpp           kit:: queries; they do not issue orders
 //   combat.hpp               Orbwalker
-//   engine_io.hpp            Input, Camera, ConVar, shop-open
-//   services.hpp             Render, GridNav, Http, Log
+//   engine_io.hpp            Input, Camera, ConVar, shop-open, MiniMap, Chat,
+//                            GameLocalizer, Engine::SetQuickBuy, Panorama-enum
+//   services.hpp             Render (+extras), GridNav, Http, Log, Particle
 //   menu_and_callbacks.hpp   menu widgets and which On* the host actually calls
-//   umbrella_parity.hpp      MiniMap, Particle, GameLocalizer
 //   vscript_global.hpp       safe client-VM Global math/query/debug facades
 //   detail/bridge_def.hpp    ABI. A new X() needs a host function and a version
 //   bump.
@@ -232,7 +232,7 @@ inline Duration Ping() noexcept { return Duration{GameRules::GetPing()}; }
 inline uint32_t Tick() noexcept { return GameRules::GetTick(); }
 
 inline size_t EnemyHeroesNear(const CEntity &me, Distance radius) noexcept {
-  return World::EnemyHeroesNearCount(me.GetAbsOrigin(), me, radius);
+  return World::EnemyHeroesNearCount(me.Pos().ValueOr(Vector{}), me, radius);
 }
 
 // Fires once per period. Keep it as a member, not a temporary.

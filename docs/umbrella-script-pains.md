@@ -84,6 +84,30 @@ unzip -q "$PACK_DIR"/*autobrain*0.1.415*.zip -d /tmp/sam67-pack/autobrain-0.1.41
 find /tmp/sam67-pack -type f -print0 | sort -z | xargs -0 wc -l -c
 ```
 
+### Проверка наличия пака в репозитории и статус пофайлового инвентаря
+
+Поиск по именам файлов пака в репозитории и в /tmp совпадений не дал: `Tinker.lua`, `pl_v2.lua`, `cooldown.lua`, `Bottle_Tracker.lua`, `courier_inv.lua`, `fpsboost_s.lua`, `qLocalizer.lua`, `show_me_xp.lua`, `script_manager.lua`, `script-pack-deep-dive.md`, `report-*.md`, `catalog.json`, `*autobrain*`, `*script*pack*`, владельческие `*.zip`/`scripts.rar`. Широкий проход по `**/*.zip`/`**/*.rar` владельческих архивов не показал (в выдаче посторонний `third_party/wrapper-master.zip`). Маркеры содержимого пака (`OnPrepareUnitOrders`, `version_marker`, `musicui`, `GetOrderQueue`) встречаются только в наших docs/TASK/плагинах — чужих Lua-файлов в репозитории нет. Размеры/строки по несуществующим здесь файлам не восстанавливаю: выдумывать улики нельзя.
+
+| Часть пака | Что должно быть в инвентаре | Статус |
+|---|---|---|
+| 34 loose-файла | имя, байты и строки каждого файла | Файлов нет в репозитории; брать из отчёта П/дедика |
+| autobrain master + 0.1.415 | состав обоих zip и дельта версий | Zip нет в репозитории; проект считать один раз, дельта зафиксирована ниже |
+| `scripts.rar` | состав после распаковки | Архива нет в репозитории; распаковать и включить на дедике |
+| каталог script-manager | 241 скрипт / 508 файлов, успешно 240/241 | Дампа нет в репозитории; брать из отчёта К |
+
+Как снять недостающее на дедике, где пак есть:
+
+```sh
+PACK_DIR=/path/to/owner-pack
+find "$PACK_DIR" -maxdepth 2 -type f \( -name '*.lua' -o -name '*.txt' -o -name '*.zip' -o -name '*.rar' \) -print | sort
+find "$PACK_DIR" -maxdepth 1 -type f \( -name '*.lua' -o -name '*.txt' \) -print0 | sort -z | xargs -0 wc -l -c
+mkdir -p /tmp/sam67-pack/scripts-rar /tmp/sam67-pack/autobrain-master /tmp/sam67-pack/autobrain-0.1.415
+unrar x "$PACK_DIR/scripts.rar" /tmp/sam67-pack/scripts-rar/
+unzip -q "$PACK_DIR"/*autobrain*master*.zip -d /tmp/sam67-pack/autobrain-master
+unzip -q "$PACK_DIR"/*autobrain*0.1.415*.zip -d /tmp/sam67-pack/autobrain-0.1.415
+find /tmp/sam67-pack -type f -print0 | sort -z | xargs -0 wc -l -c
+```
+
 ### Autobrain master vs 0.1.415: один проект, расхождения версий (что автору пришлось чинить)
 
 Дельта версий по changelog (400+ версий) и коду [Г1] — сама по себе улика цены боли:
@@ -724,8 +748,8 @@ SAM-62: GameIR, типы, прямой доступ к полям спешлов
 пометка `[файл целиком]`); противоречия сняты (musicui — RAR, не монолит; dynamic_island —
 16 461 строк; «313» — файлов; П7/П20 и П36/П15 разведены кросс-ссылками); П11 переписана
 со значениями счётчиков; антидоты П9/П20/П30 получили номера; итог §2 — «26 болей».
-Открытые пункты (за дедиком/владельцем, не за этим PR): §0 — пофайловый инвентарь
-(команды в §0; либо снятие требования владельцем); сверить Д1–Д7 с живыми текстами
-SAM-56..66 в Linear; составить запреты рефов для SAM-66 (строки, ручные формулы,
-UI-скрейпинг, дубли хелперов).*
+Открытые пункты перед S2 (за дедиком/владельцем, не за этим PR): §0 — пофайловый инвентарь
+(команды в §0; либо снятие требования владельцем); распаковать `scripts.rar` и прогнать
+методики grep на дедике; сверить Д1–Д7 с живыми текстами SAM-56..66 в Linear; составить
+запреты рефов для SAM-66 (строки, ручные формулы, UI-скрейпинг, дубли хелперов).*
 
