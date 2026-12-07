@@ -19,8 +19,6 @@
 
 #include <dota/omni.hpp>
 
-#include <fn/math.hpp>
-
 #include <cmath>
 
 using namespace dota;
