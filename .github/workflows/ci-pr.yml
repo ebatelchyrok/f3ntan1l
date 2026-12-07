@@ -192,6 +192,23 @@ jobs:
           python --version
           sccache --version
 
+      - name: Canary (one _coff + _dll, fast-fail with short log)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          . ./tools/dev.ps1
+          $buck = Find-Buck2
+          if (-not $buck) { Write-Error 'buck2 not found'; exit 1 }
+          # Диагностический гейт попытки 1 (SAM-70): собирает ровно три маленькие
+          # цели теми же тулчейном/флагами/зависимостями, но лог короткий — первая
+          # ошибка компиляции видна в хвосте целиком, а не обрезана. Успех канарейки
+          # + провал полной сборки = сбой уже не в компиляции одной TU (ресурсы/OOM
+          # или резолв паттерна //plugins/...). Ничего не ослабляет: цели — подмножество
+          # основной сборки ниже.
+          Start-SccacheServer
+          & $buck build -j 4 '//plugins:safe_auto_farmer_coff' '//plugins:safe_auto_farmer_dll' '//tests:test_omni_plugin_coff' --show-output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Build COFF objects
         shell: pwsh
         run: |
