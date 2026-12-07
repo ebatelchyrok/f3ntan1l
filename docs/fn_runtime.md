@@ -79,12 +79,16 @@ follow-up, требующий прогона сборки.
   как `fn/ext.hpp`); compat-зонтика больше нет. Все `dota/`-потребители
   (`snapshot.hpp`, `phase.hpp`, `entities.hpp`, `async.hpp`, `combat.hpp`,
   `human.hpp`, `par_query.hpp`, `arena_soa.hpp`, `entity_map.hpp`,
-  `tactical_intelligence.hpp`, `awareness.hpp`, `umbrella_parity.hpp`,
+  `tactical_intelligence.hpp`, `awareness.hpp`, `low.hpp`,
   `generated/game_event_payloads.gen.hpp`) включают гранулярные заголовки
   напрямую; плюс `events.hpp` + `fn/fn.hpp`, `vscript_global.hpp` /
   `menu_and_callbacks.hpp` / `engine_io.hpp` + `fn/strbuf.hpp`.
-  `dota/omni.hpp` перечисляет полную гранулярную поверхность;
-  umbrella-инклюды запрещены гейтом (`just fn-budget-check`).
+  `dota/omni.hpp` перечисляет полную гранулярную поверхность.
+  `umbrella_parity.hpp` в списке нет: это include-only шим поверх домов
+  `dota/*` (ноль `fn/`-инклюдов), а не потребитель гранулярных заголовков;
+  зонтики `fn/core_stl.hpp` / `nx/core_stl.hpp` / `fn/ext.hpp` запрещены
+  гейтом `just fn-budget-check`, инклюды самого шима `umbrella_parity.hpp` —
+  refgate G12 (`just refgate-check`).
 - † `fn/variant.hpp` вне тирового учёта гейта до переноса в exec: ни один
   tiered-заголовок его не включает (единственный включатель —
   `dota/omni.hpp:86`; зонтик `core_stl.hpp` — tombstone), поэтому

@@ -510,7 +510,8 @@ vscript-coverage-check:
 # Direct <cmath>/<cstdio>/<algorithm>/<random>/<iostream> in fn/ headers is
 # banned (round 2): scalar math via fn/math.hpp, strings via fn/strbuf.hpp,
 # algorithms via fn/algo.hpp; the fn T2 dota/ edge stays abi_autogen.hpp
-# (Jobs ABI) + units.hpp (Duration timeouts).
+# (Jobs ABI) + units.hpp (Duration timeouts), enforced by the T2 dota/ edge
+# check below (exact per-header allowlist, not just a prefix).
 # Pins: T0 92112 + time.hpp (1818B measured) + churn slack = 96256;
 # T1 unchanged (no T1 additions); all 296022 + time.hpp + math.hpp (1056B
 # measured) + churn slack = 300118. Design end-state targets are T0 <= 25KB,
@@ -580,6 +581,12 @@ fn-budget-check:
     if ($umbrellaUsers.Count -ne 0) { Write-Error ("fn-budget-check FAIL: umbrella include banned, use granular fn/ headers: " + $umbrellaUsers[0].Path + ":" + $umbrellaUsers[0].LineNumber + " " + $umbrellaUsers[0].Line.Trim()); exit 1 }
     $omniUmbrella = Select-String -Path 'sdk/include/dota/omni.hpp' -Pattern '#include "(fn/core_stl|nx/core_stl|fn/ext)\.hpp"' | Select-Object -First 1
     if ($omniUmbrella) { Write-Error "fn-budget-check FAIL: dota/omni.hpp must use granular fn/ headers, not an umbrella ($($omniUmbrella.Line.Trim()))"; exit 1 }
+    $t2dota = @{ exec = @('dota/detail/abi_autogen.hpp', 'dota/units.hpp'); parallel = @('dota/detail/abi_autogen.hpp'); task = @('dota/detail/abi_autogen.hpp', 'dota/units.hpp'); speculate = @(); math = @() }
+    foreach ($h in $t2) {
+        $got = @(Select-String -Path "sdk/include/fn/$h.hpp" -Pattern '#include "(dota/[^"]+)"' | ForEach-Object { $_.Matches.Groups[1].Value } | Select-Object -Unique | Sort-Object)
+        $want = @($t2dota[$h] | Sort-Object)
+        if (Compare-Object $got $want) { Write-Error ("fn-budget-check FAIL: T2 $h.hpp dota/ edge must stay [" + ($want -join ', ') + "] (got [" + ($got -join ', ') + "])"); exit 1 }
+    }
     $all = (Get-ChildItem sdk/include/fn/*.hpp | Measure-Object Length -Sum).Sum
     Write-Host ("fn tiers: T0={0} (max {1}), T1={2} (max {3}), all={4} (max {5})" -f $s0, $t0max, $s1, $t1max, $all, $allmax)
     if ($s0 -gt $t0max) { Write-Error 'fn-budget-check FAIL: T0 source total grew'; exit 1 }
