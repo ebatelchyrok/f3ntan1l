@@ -4,33 +4,77 @@
 
 > Статус: SDK активно развивается. Часть live-функций (DX11 overlay, engine-backed ConVar, `.vents_c` map payload) помечена как UNVERIFIED/BLOCKED — см. раздел «Ограничения».
 
-## 1. Быстрый старт
+## 1. Быстрый старт — эталон (а): комбо Lion целиком
+
+Три равноправных слоя (SAM-63, поправка владельца): **low** (`dota/low.hpp` —
+прямой типизированный доступ: поля get/set, вербы 1:1, хэндлы, оффсеты,
+сырые события, `low::EmitOrder`; ничего не прячет), **core** (тонкие доменные
+типы: `CHero/CNPC/CAbility/...` — каждая строка разворачивается в low),
+**high** (opt-in сахар: `combo/farm/map_aware/threat/dx` — каждая операция
+разложима в low, см. комментарий `Low-level эквивалент` в каждом заголовке).
+Эталон ниже — core-стиль; ту же логику можно написать целиком на low или
+смесью в той же строке — без борьбы с API.
 
 ```cpp
-#include <dota/script.hpp>
+#include <dota/omni.hpp>
 
-class MyPlugin {
+using namespace dota;
+
+class Sam63LionCombo {
+  combo::Sequencer seq_; // POD, живёт в плагине (HotState-compatible)
+  Handle cur_target_{};
+
 public:
-  bool OnLoad() {
-    // вызвано при загрузке модуля
-    return true;
-  }
+  void OnUpdate() {
+    CHero me = World::LocalHero();
+    if (!me || !me.IsAlive())
+      return;
+    heroes::Lion lion = me.As<heroes::Lion>().ValueOr(heroes::Lion{});
+    if (!lion)
+      return;
 
-  void OnUnload() {
-    // отписки/меню/jobs освобождаются автоматически, но свои ресурсы — здесь
-  }
+    auto enemies =
+        World::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions();
+    auto target = enemies.ClosestTo(me);
+    if (!target.HasValue())
+      return;
 
-  void OnUpdate(float dt) {
-    // главный тик; здесь безопасно читать мир и отдавать приказы
-  }
-
-  void OnDraw() {
-    // 2D/3D отрисовка и UI
+    // Пул в порядке приоритета автора: Voodoo -> Impale -> Finger.
+    CAbility pool[3] = {
+        lion.Voodoo().RawAbility(),
+        lion.Impale().RawAbility(),
+        lion.FingerOfDeath().RawAbility(),
+    };
+    // Start — один раз на цель: каждый тик перепланировал бы комбо и вечно
+    // стрелял первым шагом, не доходя до Finger.
+    if (!seq_.Active() || cur_target_ != target->Id()) {
+      seq_.Start(lion, *target, std::span<const CAbility>(pool, 3));
+      cur_target_ = target->Id();
+    }
+    seq_.Tick(lion); // один шаг в тик: re-validate + re-aim + cast point
   }
 };
 
-DOTA_SCRIPT(MyPlugin)
+DOTA_SCRIPT(Sam63LionCombo)
 ```
+
+Разбор:
+
+1. `World::LocalHero()` — локальный герой; `As<heroes::Lion>()` — пусто,
+   если вы не на Lion (ноль строк-имён: `HeroId`/`AbilityId` из кодогена).
+2. `World::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions()` —
+   выборка без ручных перечислений сущностей; `ClosestTo(me)` — цель.
+3. Пул — порядок автора; `combo::PlanCombo` внутри `Start` держит ману и
+   `JudgeOn`, считает `t_land` по cast point; `Tick` валидирует шаг заново,
+   целится предиктом и жмёт `CastOn/CastPosition/CastNoTarget` с приоритетом
+   `ComboCast` (Linken — через `combat::TryPopLinkens`).
+4. Low-эквивалент шага: `OrderEvent` + `low::EmitOrder` (см. комментарий в
+   `plugins/sam63_lion_combo.cpp`); core здесь — обозримая обёртка над ним.
+
+Остальные эталоны — в `plugins/`: `sam63_farm_assist.cpp` (б, last-hit),
+`sam63_map_aware.cpp` (в, backpressure-подписки), `sam63_threat_par.cpp`
+(г, par-скоринг по снапшоту). Паритет с Umbrella — в
+`tools/check/parity_coverage.md`.
 
 Сборка: положите `.cpp` в `plugins/`, затем `just build` (собирает все плагины) или `just build-plugins`.
 В примерах ниже предполагается `using namespace dota;` (или явные `dota::`/`fn::`/`human::`).
@@ -104,8 +148,8 @@ void OnGameEnd();
 
 void OnEntityCreate(CEntity);
 void OnEntityDestroy(CEntity);
-void OnEntityHurt(const EntityHurtEventAbi&);
-void OnEntityKilled(const EntityKilledEventAbi&);
+void OnEntityHurt(const EntityHurtEvent&);
+void OnEntityKilled(const EntityKilledEvent&);
 void OnNpcSpawned(CNPC);
 void OnNpcDying(CNPC);
 void OnModifierCreate(CNPC, CModifier);
@@ -114,18 +158,19 @@ void OnModifierUpdate(CNPC, CModifier);
 void OnUnitInventoryUpdated(CNPC);
 void OnTeleportChanged(const monitors::TeleportInfo&, bool started);
 void OnRoshanChanged(const monitors::RoshanStatus&);
-void OnFocusFire(const FocusFireAlertAbi&);
+void OnFocusFire(const monitors::FocusFireAlert&);
 void OnFoWCampActivity(monitors::CCamp, CHero, Vector);
 void OnLinearProjectileCreate(const monitors::LinearProjectileEvent&);
 void OnLinearProjectileDestroy(uint32_t handle_id);
 void OnTrackingProjectile(const TrackingProjectile&);
 void OnAttackStart(const AttackRecord&);
-void OnUnitAnimation(const UnitAnimationStateAbi&);
+void OnUnitAnimation(const UnitAnimationStateAbi&); // legacy Abi, домен — в планах §4.1
 void OnParticleCreate(const ParticleCreateEvent&);
 void OnGameStateChange(Enum::GameState old_st, Enum::GameState new_st);
-void OnGameEvent(const GameEventExAbi&); // typed payload views — см. §7
+void OnGameEventEx(const events::GameEventView&); // typed payload views — см. §7
+void OnGameEvent(const GameEventAbi&); // legacy транспорт, см. §7
 void OnChat(const ChatLineEvent&);
-void OnKeyEvent(const KeyEventAbi&);
+void OnKeyEvent(const KeyEvent&);
 ```
 
 Правила:
@@ -133,6 +178,10 @@ void OnKeyEvent(const KeyEventAbi&);
 - `OnUpdate`/`OnDraw`/`OnFrame` — **main/render thread**; здесь можно `Order_Submit`, `Menu_*`, `Ui_*`, `Render_*`.
 - Worker-задачи (`fn::par`, `fn::spawn`) **не должны** трогать orders/UI/menu/render; только собирать данные, commit — на main tick.
 - `OnUnload` обязан быть безопасным: SDK отписывает hooks/menu/net, отменяет jobs по owner-token, но ваши `HotState`-указатели не должны ссылаться на код модуля.
+- Спавн (§4.4): `OnEntityCreate` приходит в фазе Spawning — часть полей ещё
+  пуста, это тип, а не сноска: чтения, способные отсутствовать, возвращают
+  `fn::Option` (`low::GetField`, `TryRead`, `As<T>`). Полный доступ — только
+  с `OnNpcSpawned`; там сущность уже валидна (`if (unit)` достаточно).
 
 ## 4. Запросы к миру
 
@@ -151,8 +200,8 @@ for (CNPC creep : World::LaneCreeps().InRadiusOf(me, 900_u)) {
 auto towers  = World::Towers();
 auto runes   = World::Runes();
 auto wards   = World::Wards();
-auto camps   = Camps::All();
-auto trees   = World::TreesInRadius(me.GetAbsOrigin(), 400_u);
+auto camps   = Camps::AllStream();
+auto trees   = World::TreesInRadius(me.Pos(), 400_u);
 ```
 
 Доступны `World::Heroes/Creeps/LaneCreeps/NeutralCreeps/Towers/Buildings/Couriers/Wards/Runes/DroppedItems/Thinkers/LotusPools/WisdomShrines/TwinGates/Tormentors/Watchers`.
@@ -164,9 +213,9 @@ auto trees   = World::TreesInRadius(me.GetAbsOrigin(), 400_u);
 
 ```cpp
 Distance d = me.DistanceTo(target);
-bool visible = World::IsPointVisible(target.GetAbsOrigin(), me.GetTeamNum());
-bool los     = World::HasLineOfSight(me.GetAbsOrigin(), target.GetAbsOrigin());
-auto path    = GridNav::BuildPath(me.GetAbsOrigin(), target.GetAbsOrigin());
+bool visible = World::IsPointVisible(target.Pos(), me.Team());
+bool los     = World::HasLineOfSight(me.Pos(), target.Pos());
+auto path    = GridNav::BuildPath(me.Pos(), target.Pos());
 ```
 
 ## 5. Способности, предметы, модификаторы
@@ -283,12 +332,12 @@ Live-источника netchannel в текущей сборке нет: live �
 ## 7. Типизированные game events
 
 ```cpp
-void OnGameEvent(const GameEventExAbi& ev) {
-  if (ev.name == static_cast<uint32_t>(GameEventId::DotaPlayerKill)) {
-    auto v = events::payload::DotaPlayerKill::View::From(&ev);
-    if (auto victim = v.VictimUserid())
+void OnGameEventEx(const events::GameEventView& v) {
+  if (v.Id() == GameEventId::DotaPlayerKill) {
+    auto kill = events::From<events::payload::DotaPlayerKill::View>(v);
+    if (auto victim = kill.VictimUserid())
       Log::Info("victim userid");
-    if (auto killer = v.Killer1Userid())
+    if (auto killer = kill.Killer1Userid())
       Log::Info("killer userid");
   }
 }

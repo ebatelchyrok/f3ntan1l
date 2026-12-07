@@ -3457,123 +3457,165 @@ struct StoppedAsOptionalSender : SenderTag {
     requires (std::is_copy_constructible_v<Child>)
     StoppedAsOptionalOp<const Child&, Rcvr> Connect(Rcvr rcvr) const& noexcept {
         return StoppedAsOptionalOp<const Child&, Rcvr>(child, std::move(rcvr));
+    }
+};
+
+struct StoppedAsErrorClosure : ClosureTag {
+    template <typename Sender>
+    requires IsSender<std::remove_cvref_t<Sender>>
+    constexpr auto operator()(Sender&& s) const {
+        return StoppedAsErrorSender<std::decay_t<Sender>>{{}, std::forward<Sender>(s)};
+    }
+};
+
+// Named patch setters so With* factories stay constexpr (no local types).
+struct StopSetter {
+    ::fn::StopToken t;
+    void operator()(EnvPatch& p) const noexcept {
+        p.stop     = t;
+        p.has_stop = true;
+    }
+};
+
+struct DeadlineSetter {
+    double rel_sec;
+    void operator()(EnvPatch& p) const noexcept {
+        p.deadline_sec     = rel_sec;
+        p.has_rel_deadline = true;
+    }
+};
+
+struct QuantumSetter {
+    TickQuantum* qp;
+    void operator()(EnvPatch& p) const noexcept {
+        p.quantum     = qp;
+        p.has_quantum = true;
+    }
+};
+
+struct StoppedAsOptionalClosure : ClosureTag {
+    template <typename Sender>
+    requires IsSender<std::remove_cvref_t<Sender>>
+    constexpr auto operator()(Sender&& s) const {
+        return StoppedAsOptionalSender<std::decay_t<Sender>>{{}, std::forward<Sender>(s)};
+    }
+};
 
 } // namespace detail
 
-// ==================== Factories: just_error / just_stopped / read_env ====================
-// Domain errors travel natively (§1: sender<void, E>): JustError(BadCast) is
-// a sender<void, CastError>; JustError(Failed) keeps the ExecError channel.
-template <typename E>
-requires detail::IsWireError<E>
-inline constexpr auto JustError(E e) noexcept {
-    return detail::JustErrorSender<E>{{}, e};
+template <typename Sched>
+constexpr auto StartsOn(Sched sched) noexcept {
+    return detail::StartsOnClosure<std::decay_t<Sched>>{{}, std::move(sched)};
 }
 
-inline constexpr auto JustStopped() noexcept {
-    return detail::JustStoppedSender{};
-}
-
-template <typename Query>
-constexpr auto ReadEnv(Query&& q) noexcept {
-    return detail::ReadEnvSender<std::decay_t<Query>>{{}, std::forward<Query>(q)};
-}
-
-template <typename Fn>
-constexpr auto UponError(Fn&& fn) noexcept {
-    return detail::UponErrorClosure<std::decay_t<Fn>>{{}, std::forward<Fn>(fn)};
-}
-
-template <typename Sender, typename Fn>
+template <typename Sender, typename Sched>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
-constexpr auto UponError(Sender&& s, Fn&& fn) noexcept {
-    return detail::UponErrorSender<std::decay_t<Sender>, std::decay_t<Fn>>{
-        {}, std::forward<Sender>(s), std::forward<Fn>(fn)};
+constexpr auto StartsOn(Sender&& s, Sched sched) noexcept {
+    return detail::StartsOnSender<std::decay_t<Sender>, std::decay_t<Sched>>{
+        {}, std::forward<Sender>(s), std::move(sched)};
 }
 
-template <typename Fn>
-constexpr auto UponStopped(Fn&& fn) noexcept {
-    return detail::UponStoppedClosure<std::decay_t<Fn>>{{}, std::forward<Fn>(fn)};
-}
-
-template <typename Sender, typename Fn>
+// P2300 order (mirrors On(sched, sender) below): scheduler first.
+template <typename Sched, typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
-constexpr auto UponStopped(Sender&& s, Fn&& fn) noexcept {
-    return detail::UponStoppedSender<std::decay_t<Sender>, std::decay_t<Fn>>{
-        {}, std::forward<Sender>(s), std::forward<Fn>(fn)};
+constexpr auto StartsOn(Sched sched, Sender&& s) noexcept {
+    return detail::StartsOnSender<std::decay_t<Sender>, std::decay_t<Sched>>{
+        {}, std::forward<Sender>(s), std::move(sched)};
+}
+
+// on(sched, sender) = starts_on(sched) + continues_on(sched): subscription and
+// delivery both on sched. Low-level equivalent is exactly that composition.
+template <typename Sched, typename Sender>
+requires detail::IsSender<std::remove_cvref_t<Sender>>
+constexpr auto On(Sched sched, Sender&& s) noexcept {
+    return ContinuesOn(StartsOn(std::forward<Sender>(s), sched), sched);
+}
+
+inline constexpr auto WithStop(::fn::StopToken tok) noexcept {
+    return detail::WithEnvClosure<detail::StopSetter>{{}, detail::StopSetter{tok}};
+}
+
+template <typename Sender>
+requires detail::IsSender<std::remove_cvref_t<Sender>>
+constexpr auto WithStop(Sender&& s, ::fn::StopToken tok) noexcept {
+    return std::forward<Sender>(s) | WithStop(tok);
+}
+
+inline constexpr auto WithDeadline(dota::Duration d) noexcept {
+    return detail::WithEnvClosure<detail::DeadlineSetter>{
+        {}, detail::DeadlineSetter{static_cast<double>(d.seconds)}};
+}
+
+template <typename Sender>
+requires detail::IsSender<std::remove_cvref_t<Sender>>
+constexpr auto WithDeadline(Sender&& s, dota::Duration d) noexcept {
+    return std::forward<Sender>(s) | WithDeadline(d);
+}
+
+inline auto WithTickQuantum(detail::TickQuantum& q) noexcept {
+    return detail::WithEnvClosure<detail::QuantumSetter>{{},
+                                                        detail::QuantumSetter{&q}};
+}
+
+template <typename Sender>
+requires detail::IsSender<std::remove_cvref_t<Sender>>
+constexpr auto WithTickQuantum(Sender&& s, detail::TickQuantum& q) noexcept {
+    return std::forward<Sender>(s) | WithTickQuantum(q);
+}
+
+inline constexpr auto StoppedAsError() noexcept {
+    return detail::StoppedAsErrorClosure{};
+}
+
+template <typename Sender>
+requires detail::IsSender<std::remove_cvref_t<Sender>>
+constexpr auto StoppedAsError(Sender&& s) noexcept {
+    return detail::StoppedAsErrorSender<std::decay_t<Sender>>{{},
+                                                              std::forward<Sender>(s)};
+}
+
+inline constexpr auto StoppedAsOptional() noexcept {
+    return detail::StoppedAsOptionalClosure{};
+}
+
+template <typename Sender>
+requires detail::IsSender<std::remove_cvref_t<Sender>>
+constexpr auto StoppedAsOptional(Sender&& s) noexcept {
+    return detail::StoppedAsOptionalSender<std::decay_t<Sender>>{{},
+                                                                 std::forward<Sender>(s)};
 }
 
 namespace detail {
 
-// ==================== 11. LetValue / LetError / LetStopped ====================
-// let_value(f): value channel -> f(v) -> new sender, connected downstream.
-// f takes the value (no tuple unpacking: multi-value chains pass the Tuple
-// itself — low-level equivalent: connect f(v) with the downstream receiver
-// and start it inline). Error/stopped pass through. Inner op-state lives in
-// an inline ValueSlot: no quota, no std::function.
-template <typename Fn, typename ChildVal>
-struct LetNextSender {
-    static_assert(std::is_invocable_v<Fn&, ChildVal&&> ||
-                      std::is_invocable_v<Fn&, ChildVal&>,
-                  "fn::exec::let_* function must accept the upstream value");
-    static consteval auto Deduce() noexcept {
-        if constexpr (std::is_invocable_v<Fn&, ChildVal&&>) {
-            return std::type_identity<std::invoke_result_t<Fn&, ChildVal&&>>{};
-        } else {
-            return std::type_identity<std::invoke_result_t<Fn&, ChildVal&>>{};
-        }
-    }
-    using type = std::remove_cvref_t<typename decltype(Deduce())::type>;
-    static_assert(IsSender<type>,
-                  "fn::exec::let_* function must return a sender");
-};
-
-template <typename Fn>
-struct LetNextSender<Fn, void> {
-    using type = std::remove_cvref_t<std::invoke_result_t<Fn&>>;
-    static_assert(IsSender<type>,
-                  "fn::exec::let_* function must return a sender");
-};
-
-template <typename Fn, typename Rcvr, typename InnerOpT>
-struct LetState {
-    Fn   fn;
-    Rcvr rcvr;
-    Env  env{};
-    ValueSlot<InnerOpT> inner{};
-};
-
+// ==================== 13. Timeout / Retry / AsIdempotent ====================
+// timeout(sec): value arriving past the deadline becomes
+// set_error(DeadlineExceeded) instead; error/stopped pass through. Deadline
+// and tick budget are one mechanism: both compare against ExecNowSec().
+// This is a cooperative deadline checked at channel entry, not a preemptive
+// timer: a sender that never completes never times out (no watchdog thread —
+// hanging chains are a documented non-goal). The (sender, duration, sched)
+// overload applies the same deadline and hops delivery onto sched (deadline
+// + continues_on).
+// Low-level equivalent: with_deadline(sec) + map an expired value to error.
 template <typename StateT, typename ChildVal>
-struct LetValueReceiver {
+struct TimeoutReceiver {
     StateT* state;
 
     const Env& GetEnv() const noexcept { return state->env; }
 
-    template <typename V>
-    void SetValue(V&& v) noexcept {
+    template <typename U>
+    void SetValue(U&& v) noexcept {
         if (RedirectValueEntry(state)) return;
-        using FnT         = decltype(state->fn);
-        using NextSenderT = typename LetNextSender<FnT, ChildVal>::type;
-        NextSenderT next = [&]() noexcept {
-            if constexpr (std::is_void_v<ChildVal>) {
-                return state->fn();
-            } else if constexpr (std::is_invocable_v<FnT&, ChildVal&&>) {
-                return state->fn(std::forward<V>(v));
-            } else {
-                ChildVal tmp(std::forward<V>(v));
-                return state->fn(tmp);
-            }
-        }();
-        state->inner.Emplace(std::move(next).Connect(state->rcvr));
-        state->inner.Ptr()->Start();
+        if constexpr (std::is_void_v<ChildVal>) {
+            state->rcvr.SetValue();
+        } else {
+            state->rcvr.SetValue(std::forward<U>(v));
+        }
     }
 
     void SetValue() noexcept requires std::is_void_v<ChildVal> {
         if (RedirectValueEntry(state)) return;
-        using FnT         = decltype(state->fn);
-        using NextSenderT = typename LetNextSender<FnT, ChildVal>::type;
-        NextSenderT next = state->fn();
-        state->inner.Emplace(std::move(next).Connect(state->rcvr));
-        state->inner.Ptr()->Start();
+        state->rcvr.SetValue();
     }
 
     void SetError(ExecError e) noexcept {
@@ -3587,116 +3629,2029 @@ struct LetValueReceiver {
     }
 };
 
-template <typename Child, typename Fn>
-struct LetValueSender : SenderTag {
-    using ChildVal    = typename Child::value_type;
-    using NextSenderT = typename LetNextSender<Fn, ChildVal>::type;
-    using value_type  = typename NextSenderT::value_type;
-    using error_type  = ExecError;
+template <typename Child, typename Rcvr>
+struct TimeoutOp {
+    using ChildVal = typename std::remove_cvref_t<Child>::value_type;
+    using StateT   = WithEnvState<Rcvr>;
+    using RcvrT    = TimeoutReceiver<StateT, ChildVal>;
+    using ChildOpT = decltype(std::declval<Child>().Connect(std::declval<RcvrT>()));
+
+    StateT   state;
+    ChildOpT child_op;
+
+    // The deadline is folded into the seeded env BEFORE the child Connect:
+    // the child snapshots it in its own ctor (round-2).
+    static Env SeedEnv(const Rcvr& r, double sec) noexcept {
+        Env e = GetEnvOf(r);
+        if (sec >= 0.0) {
+            const double now = ExecNowSec();
+            const double abs = now >= 0.0 ? now + sec : -1.0;
+            if (abs >= 0.0 &&
+                (e.deadline_sec < 0.0 || abs < e.deadline_sec)) {
+                e.deadline_sec = abs;
+            }
+        }
+        return e;
+    }
+
+    template <typename C, typename R>
+    TimeoutOp(C&& c, double sec, R&& r) noexcept
+        : TimeoutOp(std::forward<C>(c), sec, std::forward<R>(r),
+                    SeedEnv(r, sec)) {}
+
+    template <typename C, typename R>
+    TimeoutOp(C&& c, double, R&& r, const Env& e) noexcept
+        : state{e, std::forward<R>(r)},
+          child_op(std::forward<C>(c).Connect(RcvrT{&state})) {}
+
+    TimeoutOp(const TimeoutOp&) = delete;
+    TimeoutOp& operator=(const TimeoutOp&) = delete;
+    TimeoutOp(TimeoutOp&&) = delete;
+    TimeoutOp& operator=(TimeoutOp&&) = delete;
+
+    void Start() noexcept {
+        child_op.Start();
+    }
+};
+
+template <typename Child>
+struct TimeoutSender : SenderTag {
+    using value_type = typename Child::value_type;
+    using error_type = ExecError;
     static constexpr bool kNeedsMainTick =
-        std::remove_cvref_t<Child>::kNeedsMainTick ||
-        std::remove_cvref_t<NextSenderT>::kNeedsMainTick;
-    // f is arbitrary author code: never implicitly idempotent.
-    static constexpr bool kIsIdempotent = false;
-    Child child;
-    Fn    fn;
+        std::remove_cvref_t<Child>::kNeedsMainTick;
+    static constexpr bool kIsIdempotent =
+        SenderIsIdempotent<std::remove_cvref_t<Child>>::value;
+    Child  child;
+    double seconds = -1.0;
+
+    template <typename Rcvr>
+    TimeoutOp<Child&&, Rcvr> Connect(Rcvr rcvr) && noexcept {
+        return TimeoutOp<Child&&, Rcvr>(std::move(child), seconds, std::move(rcvr));
+    }
+
+    template <typename Rcvr>
+    requires (std::is_copy_constructible_v<Child>)
+    TimeoutOp<const Child&, Rcvr> Connect(Rcvr rcvr) const& noexcept {
+        return TimeoutOp<const Child&, Rcvr>(child, seconds, std::move(rcvr));
+    }
+};
+
+struct RetryPolicy {
+    uint8_t max_attempts = 3;  // total tries, clamped to >= 1 at Start
+};
+
+// retry(policy): re-subscribes to a copy of the child while attempts remain.
+// Child must be copy-connectable and kIsIdempotent. Two inline op slots
+// alternate; a synchronous failure chain never recurses: SetError inside
+// Start only records the retry and Start's loop re-subscribes after that
+// attempt's Start has returned, so no slot is destroyed underneath its own
+// (or its grandparent's) Start frame. Memory cost is 2x the child op, no
+// quota, no heap. Only the error channel retries; value/stopped deliver
+// immediately. Low-level equivalent: on SetError with attempts left, Connect
+// a fresh copy and Start it.
+template <typename OpT>
+struct RetryReceiver {
+    OpT* op;
+
+    const Env& GetEnv() const noexcept { return op->env; }
+
+    template <typename U>
+    void SetValue(U&& v) noexcept {
+        if (RedirectValueEntry(op)) return;
+        op->rcvr.SetValue(std::forward<U>(v));
+    }
+
+    void SetValue() noexcept {
+        if (RedirectValueEntry(op)) return;
+        op->rcvr.SetValue();
+    }
+
+    void SetError(ExecError e) noexcept {
+        OpT* const self = op;
+        if (IsStopRequested(self->env)) {
+            self->rcvr.SetStopped();
+            return;
+        }
+        if (self->left > 1 && !IsExpired(self->env)) {
+            --self->left;
+            if (self->in_start) {
+                // Synchronous completion inside RetryOp::Start: record the
+                // retry and unwind. Start's loop re-subscribes after this
+                // op's Start has returned, so no slot is destroyed while its
+                // own Start frame (or its grandparent's) is still on stack.
+                self->retry_pending = true;
+                return;
+            }
+            self->Reconnect();
+            self->slots[self->cur].Ptr()->Start();
+            return;
+        }
+        self->rcvr.SetError(e);
+    }
+
+    void SetStopped() noexcept {
+        if (RedirectTerminalEntry(op)) return;
+        op->rcvr.SetStopped();
+    }
+};
+
+template <typename Child, typename Rcvr>
+struct RetryOp {
+    using RcvrT    = RetryReceiver<RetryOp>;
+    using ChildOpT = decltype(std::declval<const Child&>().Connect(
+        std::declval<RcvrT>()));
+
+    RetryPolicy pol{};
+    uint8_t     left = 1;
+    uint8_t     cur  = 0;
+    bool        in_start     = false;  // Start loop owns re-subscription
+    bool        retry_pending = false;  // sync SetError asked for one more try
+    Child       child;
+    Rcvr        rcvr;
+    Env         env{};
+    ValueSlot<ChildOpT> slots[2]{};
+
+    template <typename C, typename P, typename R>
+    RetryOp(C&& c, P&& p, R&& r) noexcept
+        : pol(std::forward<P>(p)), child(std::forward<C>(c)),
+          rcvr(std::forward<R>(r)) {
+        env = GetEnvOf(rcvr);
+    }
+
+    RetryOp(const RetryOp&) = delete;
+    RetryOp& operator=(const RetryOp&) = delete;
+    RetryOp(RetryOp&&) = delete;
+    RetryOp& operator=(RetryOp&&) = delete;
+
+    void Reconnect() noexcept {
+        cur ^= 1u;
+        slots[cur].Emplace(static_cast<const Child&>(child).Connect(RcvrT{this}));
+    }
+
+    void Start() noexcept {
+        left = pol.max_attempts < 1u ? 1u : pol.max_attempts;
+        if (IsStopRequested(env)) {
+            rcvr.SetStopped();
+            return;
+        }
+        if (IsExpired(env)) {
+            rcvr.SetError(ExecError::DeadlineExceeded);
+            return;
+        }
+        cur      = 0;
+        in_start = true;
+        slots[0].Emplace(static_cast<const Child&>(child).Connect(RcvrT{this}));
+        for (;;) {
+            retry_pending = false;
+            slots[cur].Ptr()->Start();
+            if (!retry_pending) break;
+            // The just-finished attempt returned synchronously: its Start
+            // frame is gone, so the slot can be recycled. Alternate slots
+            // to keep the async path (Reconnect from a late completion)
+            // symmetric with the sync loop.
+            slots[cur].Reset();
+            cur ^= 1u;
+            slots[cur].Emplace(
+                static_cast<const Child&>(child).Connect(RcvrT{this}));
+        }
+        in_start = false;
+    }
+};
+
+template <typename Child>
+struct RetrySender : SenderTag {
+    using value_type = typename Child::value_type;
+    using error_type = ExecError;
+    static constexpr bool kNeedsMainTick =
+        std::remove_cvref_t<Child>::kNeedsMainTick;
+    // Retrying an idempotent chain keeps it idempotent.
+    static constexpr bool kIsIdempotent =
+        SenderIsIdempotent<std::remove_cvref_t<Child>>::value;
+    Child       child;
+    RetryPolicy pol{};
 
     template <typename Rcvr>
     auto Connect(Rcvr rcvr) && noexcept {
-        return LetValueOp<Child&&, Fn, Rcvr>(std::move(child), std::move(fn),
-                                             std::move(rcvr));
+        static_assert(std::is_copy_constructible_v<Child>,
+                      "fn::exec::retry needs a copy-connectable sender");
+        static_assert(SenderIsIdempotent<std::remove_cvref_t<Child>>::value,
+                      "fn::exec::retry is only for idempotent senders: wrap "
+                      "verified side-effect-free chains with as_idempotent()");
+        return RetryOp<Child&&, Rcvr>(std::move(child), pol, std::move(rcvr));
     }
 
     template <typename Rcvr>
-    requires (std::is_copy_constructible_v<Child> && std::is_copy_constructible_v<Fn>)
+    requires (std::is_copy_constructible_v<Child>)
     auto Connect(Rcvr rcvr) const& noexcept {
-        return LetValueOp<const Child&, Fn, Rcvr>(child, fn, std::move(rcvr));
+        static_assert(SenderIsIdempotent<std::remove_cvref_t<Child>>::value,
+                      "fn::exec::retry is only for idempotent senders: wrap "
+                      "verified side-effect-free chains with as_idempotent()");
+        return RetryOp<const Child&, Rcvr>(child, pol, std::move(rcvr));
     }
 };
 
-// let_error(f): error channel -> f(e) -> new sender. Value/stopped untouched.
-// The recovery sender must deliver the same value_type (it connects to the
-// same downstream receiver) — enforced below.
-template <typename StateT, typename ChildVal>
-struct LetErrorReceiver {
-    StateT* state;
-
-    const Env& GetEnv() const noexcept { return state->env; }
-
-    template <typename U>
-    void SetValue(U&& v) noexcept {
-        if (RedirectValueEntry(state)) return;
-        if constexpr (std::is_void_v<ChildVal>) {
-            state->rcvr.SetValue();
-        } else {
-            state->rcvr.SetValue(std::forward<U>(v));
-        }
-    }
-
-    void SetValue() noexcept requires std::is_void_v<ChildVal> {
-        if (RedirectValueEntry(state)) return;
-        state->rcvr.SetValue();
-    }
-
-    void SetError(ExecError e) noexcept {
-        if (RedirectTerminalEntry(state)) return;
-        using FnT         = decltype(state->fn);
-        using NextSenderT = typename LetNextSender<FnT, ExecError>::type;
-        static_assert(std::is_invocable_v<FnT&, ExecError>,
-                      "fn::exec::let_error function must accept ExecError");
-        NextSenderT next = state->fn(e);
-        state->inner.Emplace(std::move(next).Connect(state->rcvr));
-        state->inner.Ptr()->Start();
-    }
-
-    void SetStopped() noexcept {
-        if (RedirectTerminalEntry(state)) return;
-        state->rcvr.SetStopped();
-    }
-};
-
-// let_stopped(f): stopped channel -> f() -> new sender. Value/error untouched.
-template <typename StateT, typename ChildVal>
-struct LetStoppedReceiver {
-    StateT* state;
-
-    const Env& GetEnv() const noexcept { return state->env; }
-
-    template <typename U>
-    void SetValue(U&& v) noexcept {
-        if (RedirectValueEntry(state)) return;
-        if constexpr (std::is_void_v<ChildVal>) {
-            state->rcvr.SetValue();
-        } else {
-            state->rcvr.SetValue(std::forward<U>(v));
-        }
-    }
-
-    void SetValue() noexcept requires std::is_void_v<ChildVal> {
-        if (RedirectValueEntry(state)) return;
-        state->rcvr.SetValue();
-    }
-
-    void SetError(ExecError e) noexcept {
-        if (RedirectTerminalEntry(state)) return;
-        state->rcvr.SetError(e);
-    }
-
-    void SetStopped() noexcept {
-        if (RedirectTerminalEntry(state)) return;
-        using FnT         = decltype(state->fn);
-        using NextSenderT = typename LetNextSender<FnT, void>::type;
-        NextSenderT next = state->fn();
-        state->inner.Emplace(std::move(next).Connect(state->rcvr));
-        state->inner.Ptr()->Start();
-    }
-};
-
-template <typename Child, typename Fn>
-struct LetErrorSender : SenderTag {
-    using ChildVal    = typename Child::value_type;
-    using NextSenderT = typename LetNextSender<Fn, ExecError>::type;
-    static_assert(std::is_same_v<typename NextSenderT::value_type, ChildVal>,
-                  "fn::exec::let_error recovery sender must deliver the same value_type");
-    using value_type = ChildVal;
+// as_idempotent: explicit author assertion that a chain is safe to re-run.
+// Zero runtime effect — only flips the trait retry() requires.
+// Low-level equivalent: nothing; same chain, author-checked.
+template <typename Child>
+struct AsIdempotentSender : SenderTag {
+    using value_type = typename Child::value_type;
     using error_type = ExecError;
+    static constexpr bool kNeedsMainTick =
+        std::remove_cvref_t<Child>::kNeedsMainTick;
+    static constexpr bool kIsIdempotent = true;
+    Child child;
+
+    template <typename Rcvr>
+    auto Connect(Rcvr rcvr) && noexcept {
+        return std::move(child).Connect(std::move(rcvr));
+    }
+
+    template <typename Rcvr>
+    requires (std::is_copy_constructible_v<Child>)
+    auto Connect(Rcvr rcvr) const& noexcept {
+        return child.Connect(std::move(rcvr));
+    }
+};
+
+struct TimeoutClosure : ClosureTag {
+    double seconds = -1.0;
+
+    template <typename Sender>
+    requires IsSender<std::remove_cvref_t<Sender>>
+    constexpr auto operator()(Sender&& s) const {
+        return TimeoutSender<std::decay_t<Sender>>{{}, std::forward<Sender>(s),
+                                                   seconds};
+    }
+};
+
+struct RetryClosure : ClosureTag {
+    RetryPolicy pol{};
+
+    template <typename Sender>
+    requires IsSender<std::remove_cvref_t<Sender>>
+    constexpr auto operator()(Sender&& s) const {
+        return RetrySender<std::decay_t<Sender>>{{}, std::forward<Sender>(s), pol};
+    }
+};
+
+struct AsIdempotentClosure : ClosureTag {
+    template <typename Sender>
+    requires IsSender<std::remove_cvref_t<Sender>>
+    constexpr auto operator()(Sender&& s) const {
+        return AsIdempotentSender<std::decay_t<Sender>>{{}, std::forward<Sender>(s)};
+    }
+};
+
+} // namespace detail
+
+inline constexpr auto Timeout(dota::Duration d) noexcept {
+    return detail::TimeoutClosure{{}, static_cast<double>(d.seconds)};
+}
+
+template <typename Sender>
+requires detail::IsSender<std::remove_cvref_t<Sender>>
+constexpr auto Timeout(Sender&& s, dota::Duration d) noexcept {
+    return detail::TimeoutSender<std::decay_t<Sender>>{{}, std::forward<Sender>(s),
+                                                       static_cast<double>(d.seconds)};
+}
+
+template <typename Sender, typename Sched>
+requires detail::IsSender<std::remove_cvref_t<Sender>>
+constexpr auto Timeout(Sender&& s, dota::Duration d, Sched sched) noexcept {
+    return ContinuesOn(Timeout(std::forward<Sender>(s), d), sched);
+}
+
+inline constexpr auto Retry(detail::RetryPolicy pol = {}) noexcept {
+    return detail::RetryClosure{{}, pol};
+}
+
+template <typename Sender>
+requires detail::IsSender<std::remove_cvref_t<Sender>>
+constexpr auto Retry(Sender&& s, detail::RetryPolicy pol = {}) noexcept {
+    return detail::RetrySender<std::decay_t<Sender>>{{}, std::forward<Sender>(s),
+                                                      pol};
+}
+
+inline constexpr auto AsIdempotent() noexcept {
+    return detail::AsIdempotentClosure{};
+}
+
+template <typename Sender>
+requires detail::IsSender<std::remove_cvref_t<Sender>>
+constexpr auto AsIdempotent(Sender&& s) noexcept {
+    return detail::AsIdempotentSender<std::decay_t<Sender>>{{},
+                                                            std::forward<Sender>(s)};
+}
+
+namespace detail {
+
+// ==================== 14. WhenAny (variadic, flat Variant) ====================
+// when_any: first completion on ANY channel wins (value/error/stopped);
+// losers are dropped. Value type is Variant<Vs...> — arms must be non-void
+// (map void arms with Then to a tag) and unambiguously convertible (tag arms
+// with Then when two arms share a type). Ties on one thread resolve to the
+// lowest arm index (Start order); across threads the race is honest.
+// Low-level equivalent: atomic won-flag + deliver-first.
+template <typename StateT, size_t Idx>
+struct WhenAnyReceiver {
+    StateT* state;
+
+    const Env& GetEnv() const noexcept { return state->env; }
+
+    bool TryWinValue(ExecError* err_out) noexcept {
+        if (IsStopRequested(state->env)) return TryWinStopped();
+        if (IsExpired(state->env)) {
+            *err_out = ExecError::DeadlineExceeded;
+            return TryWinError(*err_out);
+        }
+        return false;
+    }
+
+    bool TryWinError(ExecError e) noexcept {
+        if (IsStopRequested(state->env)) return TryWinStopped();
+        if (state->won.exchange(1u, std::memory_order_acq_rel) == 0u) {
+            state->rcvr.SetError(e);
+            return true;
+        }
+        return false;
+    }
+
+    bool TryWinStopped() noexcept {
+        if (state->won.exchange(1u, std::memory_order_acq_rel) == 0u) {
+            state->rcvr.SetStopped();
+            return true;
+        }
+        return false;
+    }
+
+    template <typename U>
+    void SetValue(U&& v) noexcept {
+        ExecError err = ExecError::None;
+        if (TryWinValue(&err)) return;
+        if (err != ExecError::None) return;  // expired: error already won
+        if (state->won.exchange(1u, std::memory_order_acq_rel) == 0u) {
+            state->rcvr.SetValue(typename StateT::VariantT{std::forward<U>(v)});
+        }
+    }
+
+    void SetError(ExecError e) noexcept {
+        (void)TryWinError(e);
+    }
+
+    void SetStopped() noexcept {
+        (void)TryWinStopped();
+    }
+};
+
+// Heterogeneous op chain: Start runs every arm; the first completion on
+// any channel wins through the shared atomic. No Tuple anywhere, so arms
+// are unbounded (Variant holds 1..255 alternatives).
+template <typename... Ops>
+struct WhenAnyOpList;
+template <>
+struct WhenAnyOpList<> {
+    void Start() noexcept {}
+};
+template <typename Op, typename... Rest>
+struct WhenAnyOpList<Op, Rest...> {
+    Op                         op;
+    WhenAnyOpList<Rest...> rest;
+    void Start() noexcept {
+        op.Start();
+        rest.Start();
+    }
+};
+
+// Heterogeneous sender bundle: fn::Tuple caps at 8, a cons-list has no cap.
+template <typename... Ss>
+struct WhenAnySenders;
+template <>
+struct WhenAnySenders<> {};
+template <typename S, typename... Rest>
+struct WhenAnySenders<S, Rest...> {
+    S                        head;
+    WhenAnySenders<Rest...> tail;
+};
+
+template <size_t I, typename L>
+auto& WhenAnySenderAt(L& l) noexcept {
+    if constexpr (I == 0) {
+        return l.head;
+    } else {
+        return WhenAnySenderAt<I - 1>(l.tail);
+    }
+}
+
+template <typename Rcvr, typename... Vs>
+struct WhenAnyStateN {
+    Rcvr                  rcvr;
+    Env                   env{};
+    std::atomic<uint32_t> won{0};
+    using VariantT = ::fn::Variant<Vs...>;
+};
+
+template <typename Rcvr, typename Seq, typename... Ss>
+struct WhenAnyOpNImpl;
+
+template <typename Rcvr, size_t... Is, typename... Ss>
+struct WhenAnyOpNImpl<Rcvr, std::index_sequence<Is...>, Ss...> {
+    using StateT =
+        WhenAnyStateN<Rcvr,
+                      typename std::remove_cvref_t<Ss>::value_type...>;
+    StateT state;
+    WhenAnyOpList<decltype(std::declval<Ss>().Connect(
+        std::declval<WhenAnyReceiver<StateT, Is>>()))...>
+        ops;
+
+    // Env is seeded before the child Connects: each arm snapshots it in its
+    // own ctor, so filling it in the body would arrive too late (round-2).
+    static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
+
+    template <typename R, typename... As>
+    WhenAnyOpNImpl(R&& r, As&&... as) noexcept
+        : WhenAnyOpNImpl(std::forward<R>(r), SeedEnv(r),
+                         std::forward<As>(as)...) {}
+
+    template <typename R, typename... As>
+    WhenAnyOpNImpl(R&& r, const Env& e, As&&... as) noexcept
+        : state{std::forward<R>(r), e},
+          ops{std::forward<As>(as).Connect(
+              WhenAnyReceiver<StateT, Is>{&state})...} {}
+
+    WhenAnyOpNImpl(const WhenAnyOpNImpl&) = delete;
+    WhenAnyOpNImpl& operator=(const WhenAnyOpNImpl&) = delete;
+    WhenAnyOpNImpl(WhenAnyOpNImpl&&) = delete;
+    WhenAnyOpNImpl& operator=(WhenAnyOpNImpl&&) = delete;
+
+    void Start() noexcept { ops.Start(); }
+};
+
+template <typename... Vs>
+struct WhenAnyNonVoid {
+    static constexpr bool value = (!std::is_void_v<Vs> && ...);
+};
+
+template <typename... Ss>
+struct WhenAnySenderN : SenderTag {
+    using value_type = ::fn::Variant<typename Ss::value_type...>;
+    using error_type = ExecError;
+    static constexpr bool kNeedsMainTick =
+        (std::remove_cvref_t<Ss>::kNeedsMainTick || ...);
+    static constexpr bool kIsIdempotent =
+        (SenderIsIdempotent<std::remove_cvref_t<Ss>>::value && ...);
+    static_assert(WhenAnyNonVoid<typename Ss::value_type...>::value,
+                  "fn::exec::when_any needs non-void arms: map void senders "
+                  "with Then to a tag value first");
+    WhenAnySenders<Ss...> arms;
+
+    template <typename Rcvr>
+    auto Connect(Rcvr rcvr) && noexcept {
+        return ConnectImpl(std::move(rcvr),
+                           std::index_sequence_for<Ss...>{});
+    }
+
+    template <typename Rcvr, size_t... Is>
+    auto ConnectImpl(Rcvr rcvr, std::index_sequence<Is...>) && noexcept {
+        return WhenAnyOpNImpl<Rcvr, std::index_sequence<Is...>, Ss...>(
+            std::move(rcvr), std::move(WhenAnySenderAt<Is>(arms))...);
+    }
+
+    template <typename Rcvr>
+    requires ((std::is_copy_constructible_v<Ss> && ...))
+    auto Connect(Rcvr rcvr) const& noexcept {
+        return ConnectImplConst(std::move(rcvr),
+                                std::index_sequence_for<Ss...>{});
+    }
+
+    template <typename Rcvr, size_t... Is>
+    auto ConnectImplConst(Rcvr rcvr,
+                          std::index_sequence<Is...>) const noexcept {
+        return WhenAnyOpNImpl<Rcvr, std::index_sequence<Is...>,
+                                   const Ss&...>(
+            std::move(rcvr), WhenAnySenderAt<Is>(arms)...);
+    }
+};
+
+} // namespace detail
+
+template <typename S1, typename S2, typename... Rest>
+requires (detail::IsSender<std::remove_cvref_t<S1>> &&
+          detail::IsSender<std::remove_cvref_t<S2>> &&
+          (detail::IsSender<std::remove_cvref_t<Rest>> && ...))
+constexpr auto WhenAny(S1&& s1, S2&& s2, Rest&&... rest) noexcept {
+    return detail::WhenAnySenderN<std::decay_t<S1>, std::decay_t<S2>,
+                                  std::decay_t<Rest>...>{
+        {}, {std::forward<S1>(s1), std::forward<S2>(s2),
+             std::forward<Rest>(rest)...}};
+}
+
+namespace detail {
+
+// ==================== 15. Split (multicast) ====================
+// split(sender): one upstream execution, many downstream consumers. The
+// result is shared (copied per waiter — T must be copyable). Explicit quota
+// box: the shared control block plus one refcounted waiter state per
+// consumer. Bounded fan-out (8 waiters; the 9th Start sees
+// set_error(Overflow)). Waiters that arrive after completion replay inline.
+// Non-void values only: void chains already have scope barriers; tag them
+// with Then first. Low-level equivalent: refcounted shared result +
+// per-consumer replay.
+template <typename T>
+struct SplitWaiterBase {
+    std::atomic<uint32_t> refs{2};  // owner op + shared list (or deliver)
+    bool                  live = true;  // under the shared spinlock
+    void*                 ctx  = nullptr;
+    void (*complete)(void* ctx, bool has_value, const T* val, ExecError err,
+                     bool stopped) noexcept = nullptr;
+    void (*destroy_typed)(SplitWaiterBase<T>*) noexcept = nullptr;
+    size_t  bytes = 0;
+    size_t  align = 0;
+    uint8_t kind  = 0;
+    Env     env{};
+};
+
+template <typename T>
+inline void ReleaseSplitWaiter(SplitWaiterBase<T>* w) noexcept {
+    if (!w) return;
+    if (w->refs.fetch_sub(1u, std::memory_order_acq_rel) == 1u) {
+        const size_t  bytes = w->bytes;
+        const size_t  align = w->align;
+        const uint8_t kind  = w->kind;
+        auto*         dfn   = w->destroy_typed;
+        if (dfn) dfn(w);
+        else w->~SplitWaiterBase<T>();
+        ExecFree(w, bytes, align, kind);
+    }
+}
+
+template <typename T, typename Rcvr>
+struct SplitWaiterTyped {
+    SplitWaiterBase<T> base{};
+    Rcvr               rcvr;
+
+    static void Complete(void* ctx, bool has_value, const T* val, ExecError err,
+                         bool stopped) noexcept {
+        auto* self = static_cast<SplitWaiterTyped*>(ctx);
+        if (IsStopRequested(self->base.env)) {
+            self->rcvr.SetStopped();
+            return;
+        }
+        if (IsExpired(self->base.env)) {
+            self->rcvr.SetError(ExecError::DeadlineExceeded);
+            return;
+        }
+        if (stopped) {
+            self->rcvr.SetStopped();
+        } else if (err != ExecError::None) {
+            self->rcvr.SetError(err);
+        } else {
+            self->rcvr.SetValue(*val);
+        }
+    }
+
+    static void DestroyTyped(SplitWaiterBase<T>* b) noexcept {
+        static_cast<SplitWaiterTyped*>(b)->~SplitWaiterTyped();
+    }
+};
+
+template <typename Child>
+struct SplitShared;
+
+template <typename Child>
+inline void ReleaseSplitShared(SplitShared<Child>* s) noexcept;
+
+template <typename Child>
+struct SplitFanOut {
+    SplitShared<Child>* sh;
+
+    const Env& GetEnv() const noexcept { return sh->env; }
+
+    template <typename U>
+    void SetValue(U&& v) noexcept {
+        sh->Complete(Result<typename SplitShared<Child>::ValueT, ExecError>::MakeOk(
+            std::forward<U>(v)));
+    }
+
+    void SetValue() noexcept {
+        sh->Complete(
+            Result<typename SplitShared<Child>::ValueT, ExecError>::MakeOk());
+    }
+
+    void SetError(ExecError e) noexcept {
+        sh->Complete(
+            Result<typename SplitShared<Child>::ValueT, ExecError>::MakeErr(e));
+    }
+
+    void SetStopped() noexcept {
+        sh->CompleteStopped();
+    }
+};
+
+template <typename Child>
+struct SplitShared {
+    using ValueT = typename std::remove_cvref_t<Child>::value_type;
+    static_assert(!std::is_void_v<ValueT>,
+                  "fn::exec::split shares a value: void chains use scope "
+                  "barriers; map to a tag with Then first");
+    static_assert(std::is_copy_constructible_v<ValueT>,
+                  "fn::exec::split shares the result by copy: T must be "
+                  "copy-constructible");
+
+    static constexpr uint8_t kMaxWaiters = 8;
+
+    std::atomic<uint32_t> refs{1};
+    std::atomic<uint32_t> started{0};
+    std::atomic<bool>     ready{false};
+    // Exactly-once guard: a second upstream terminal (contract violation)
+    // is ignored instead of racing the stored result.
+    std::atomic<bool>     done{false};
+    Option<Result<ValueT, ExecError>> result{};
+    // Set only by CompleteStopped under the lock: stopped is its own
+    // channel, never aliased to Err(Cancelled).
+    bool stopped_result = false;
+    Env env{};
+    Child child;
+    using OpT = decltype(std::declval<Child>().Connect(
+        std::declval<SplitFanOut<Child>>()));
+    OpT op;
+
+    void*   raw_block   = nullptr;
+    size_t  alloc_bytes = 0;
+    size_t  alloc_align = 0;
+    uint8_t alloc_kind  = 0;
+    void (*destroy_fn)(void* block, size_t bytes, size_t align,
+                       uint8_t kind) noexcept = nullptr;
+
+    std::atomic_flag                     lock = ATOMIC_FLAG_INIT;
+    SplitWaiterBase<ValueT>*             waiters[kMaxWaiters]{};
+    uint8_t                              count = 0;
+
+    template <typename C>
+    explicit SplitShared(C&& c, Env e) noexcept
+        : env(e), child(std::forward<C>(c)),
+          op(std::move(child).Connect(SplitFanOut<Child>{this})) {}
+
+    SplitShared(const SplitShared&) = delete;
+    SplitShared& operator=(const SplitShared&) = delete;
+
+    ~SplitShared() noexcept = default;
+
+    void Lock() noexcept {
+        while (lock.test_and_set(std::memory_order_acquire)) {
+            _mm_pause();
+        }
+    }
+
+    void Unlock() noexcept { lock.clear(std::memory_order_release); }
+
+    void Launch() noexcept {
+        if (started.exchange(1u, std::memory_order_acq_rel) == 0u) {
+            op.Start();
+        }
+    }
+
+    // Shared drain: collect the waiter batch under the lock, then deliver
+    // without holding it. The outcome snapshot is captured under the lock
+    // too, so Complete never reads the stored result after Unlock.
+    void DrainLocked(SplitWaiterBase<ValueT>** batch, uint8_t& n) noexcept {
+        n = 0;
+        for (uint8_t i = 0; i < count; ++i) {
+            if (waiters[i] && waiters[i]->live) {
+                batch[n++]       = waiters[i];
+                waiters[i]->live = false;
+            } else if (waiters[i]) {
+                ReleaseSplitWaiter(waiters[i]);
+            }
+            waiters[i] = nullptr;
+        }
+        count = 0;
+        ready.store(true, std::memory_order_release);
+    }
+
+    void Complete(Result<ValueT, ExecError> r) noexcept {
+        if (done.exchange(true, std::memory_order_acq_rel)) return;
+        SplitWaiterBase<ValueT>* batch[kMaxWaiters]{};
+        uint8_t                  n = 0;
+        bool                     has_value = false;
+        const ValueT*            val       = nullptr;
+        ExecError                err       = ExecError::None;
+        Lock();
+        result         = std::move(r);
+        stopped_result = false;
+        const Result<ValueT, ExecError>& res = result.Value();
+        has_value = res.IsOk();
+        val       = has_value ? &res.Value() : nullptr;
+        err       = has_value ? ExecError::None : res.Error();
+        DrainLocked(batch, n);
+        Unlock();
+        // An upstream Err(Cancelled) stays on the error channel: stopped is
+        // only produced by CompleteStopped below.
+        for (uint8_t i = 0; i < n; ++i) {
+            batch[i]->complete(batch[i]->ctx, has_value, val, err, false);
+            ReleaseSplitWaiter(batch[i]);
+        }
+    }
+
+    void CompleteStopped() noexcept {
+        if (done.exchange(true, std::memory_order_acq_rel)) return;
+        SplitWaiterBase<ValueT>* batch[kMaxWaiters]{};
+        uint8_t                  n = 0;
+        Lock();
+        stopped_result = true;
+        DrainLocked(batch, n);
+        Unlock();
+        for (uint8_t i = 0; i < n; ++i) {
+            batch[i]->complete(batch[i]->ctx, false, nullptr,
+                               ExecError::None, true);
+            ReleaseSplitWaiter(batch[i]);
+        }
+    }
+
+    enum class AttachResult : uint8_t { Full = 0, Attached = 1, Replay = 2 };
+
+    // Full: report Overflow. Attached: completion will deliver. Replay: the
+    // result completed concurrently — deliver inline from the caller.
+    AttachResult Attach(SplitWaiterBase<ValueT>* w) noexcept {
+        Lock();
+        if (ready.load(std::memory_order_acquire)) {
+            Unlock();
+            return AttachResult::Replay;
+        }
+        if (count >= kMaxWaiters) {
+            Unlock();
+            return AttachResult::Full;
+        }
+        waiters[count++] = w;
+        Unlock();
+        return AttachResult::Attached;
+    }
+
+    void Detach(SplitWaiterBase<ValueT>* w) noexcept {
+        Lock();
+        for (uint8_t i = 0; i < count; ++i) {
+            if (waiters[i] == w) {
+                waiters[i]->live = false;
+                waiters[i]        = nullptr;
+                for (uint8_t j = i; j + 1 < count; ++j) {
+                    waiters[j] = waiters[j + 1];
+                }
+                waiters[count - 1] = nullptr;
+                --count;
+                Unlock();
+                ReleaseSplitWaiter(w);
+                return;
+            }
+        }
+        Unlock();
+    }
+};
+
+template <typename Child>
+inline void ReleaseSplitShared(SplitShared<Child>* s) noexcept {
+    if (!s) return;
+    if (s->refs.fetch_sub(1u, std::memory_order_acq_rel) == 1u) {
+        void*  raw   = s->raw_block;
+        size_t bytes = s->alloc_bytes;
+        size_t align = s->alloc_align;
+        uint8_t kind = s->alloc_kind;
+        auto*  dfn   = s->destroy_fn;
+        if (dfn) dfn(raw, bytes, align, kind);
+    }
+}
+
+template <typename Child, typename Rcvr>
+struct SplitWaiterOp {
+    using ValueT = typename std::remove_cvref_t<Child>::value_type;
+
+    SplitShared<Child>*        sh;
+    Rcvr                       rcvr;
+    Env                        env{};
+    SplitWaiterBase<ValueT>*   mine = nullptr;
+
+    template <typename R>
+    SplitWaiterOp(SplitShared<Child>* s, R&& r) noexcept
+        : sh(s), rcvr(std::forward<R>(r)) {
+        if (sh) sh->refs.fetch_add(1u, std::memory_order_relaxed);
+        env = GetEnvOf(rcvr);
+    }
+
+    SplitWaiterOp(const SplitWaiterOp&) = delete;
+    SplitWaiterOp& operator=(const SplitWaiterOp&) = delete;
+    SplitWaiterOp(SplitWaiterOp&&) = delete;
+    SplitWaiterOp& operator=(SplitWaiterOp&&) = delete;
+
+    ~SplitWaiterOp() noexcept {
+        if (mine) {
+            if (sh) sh->Detach(mine);
+            ReleaseSplitWaiter(mine);
+            mine = nullptr;
+        }
+        ReleaseSplitShared(sh);
+    }
+
+    void Replay() noexcept {
+        if (IsStopRequested(env)) {
+            rcvr.SetStopped();
+            return;
+        }
+        if (IsExpired(env)) {
+            rcvr.SetError(ExecError::DeadlineExceeded);
+            return;
+        }
+        // Stopped is its own channel: only CompleteStopped sets it, so an
+        // upstream Err(Cancelled) replays as an error, never as stopped.
+        if (sh->stopped_result) {
+            rcvr.SetStopped();
+            return;
+        }
+        const auto& res = sh->result.Value();
+        if (res.IsOk()) {
+            rcvr.SetValue(res.Value());
+        } else {
+            rcvr.SetError(res.Error());
+        }
+    }
+
+    void Start() noexcept {
+        if (!sh) {
+            rcvr.SetError(ExecError::Failed);
+            return;
+        }
+        if (IsStopRequested(env)) {
+            rcvr.SetStopped();
+            return;
+        }
+        if (IsExpired(env)) {
+            rcvr.SetError(ExecError::DeadlineExceeded);
+            return;
+        }
+        if (sh->ready.load(std::memory_order_acquire)) {
+            Replay();
+            return;
+        }
+        using Typed = SplitWaiterTyped<ValueT, Rcvr>;
+        uint8_t kind = 0;
+        void*   raw  = ExecAlloc(sizeof(Typed), alignof(Typed), kind);
+        if (!raw) {
+            rcvr.SetError(ExecError::Failed);
+            return;
+        }
+        auto* tw = ::new (raw) Typed{{}, rcvr};
+        tw->base.ctx           = tw;
+        tw->base.complete      = &Typed::Complete;
+        tw->base.destroy_typed = &Typed::DestroyTyped;
+        tw->base.bytes         = sizeof(Typed);
+        tw->base.align         = alignof(Typed);
+        tw->base.kind          = kind;
+        tw->base.env           = env;
+        const auto ar = sh->Attach(&tw->base);
+        if (ar == SplitShared<Child>::AttachResult::Full) {
+            tw->~Typed();
+            ExecFree(raw, sizeof(Typed), alignof(Typed), kind);
+            rcvr.SetError(ExecError::Overflow);
+            return;
+        }
+        if (ar == SplitShared<Child>::AttachResult::Replay) {
+            tw->~Typed();
+            ExecFree(raw, sizeof(Typed), alignof(Typed), kind);
+            Replay();
+            return;
+        }
+        mine = &tw->base;
+        sh->Launch();
+    }
+};
+
+template <typename Child>
+struct SplitSender : SenderTag {
+    using value_type = typename Child::value_type;
+    using error_type = ExecError;
+    static constexpr bool kNeedsMainTick =
+        std::remove_cvref_t<Child>::kNeedsMainTick;
+    static constexpr bool kIsIdempotent =
+        SenderIsIdempotent<std::remove_cvref_t<Child>>::value;
+
+    SplitShared<Child>* sh = nullptr;
+
+    explicit SplitSender(SplitShared<Child>* s) noexcept : sh(s) {}
+
+    SplitSender(const SplitSender& o) noexcept : sh(o.sh) {
+        if (sh) sh->refs.fetch_add(1u, std::memory_order_relaxed);
+    }
+
+    SplitSender& operator=(const SplitSender& o) noexcept {
+        if (this != &o) {
+            ReleaseSplitShared(sh);
+            sh = o.sh;
+            if (sh) sh->refs.fetch_add(1u, std::memory_order_relaxed);
+        }
+        return *this;
+    }
+
+    SplitSender(SplitSender&& o) noexcept : sh(o.sh) { o.sh = nullptr; }
+
+    SplitSender& operator=(SplitSender&& o) noexcept {
+        if (this != &o) {
+            ReleaseSplitShared(sh);
+            sh   = o.sh;
+            o.sh = nullptr;
+        }
+        return *this;
+    }
+
+    ~SplitSender() noexcept { ReleaseSplitShared(sh); }
+
+    template <typename Rcvr>
+    SplitWaiterOp<Child, Rcvr> Connect(Rcvr rcvr) const noexcept {
+        return SplitWaiterOp<Child, Rcvr>{sh, std::move(rcvr)};
+    }
+};
+
+template <typename Child>
+struct SplitSharedDestroy {
+    static void Run(void* block, size_t bytes, size_t align,
+                    uint8_t kind) noexcept {
+        static_cast<SplitShared<Child>*>(block)->~SplitShared<Child>();
+        ExecFree(block, bytes, align, kind);
+    }
+};
+
+} // namespace detail
+
+namespace detail {
+
+// ==================== 16. AnySender / start_detached ====================
+// AnySender<T, E>: explicit type-erasure at module boundaries (plugin API that
+// stores a sender without naming its type). Quota box per erase + one per
+// connect — the documented price, never hidden. T must be void or
+// copy/move-constructible; upstream value_type must convert to T. E is the
+// preserved wire error (§1: sender<T, E>); ExecError keeps the legacy channel.
+template <typename T, typename E = ExecError>
+struct AnyReceiverErased {
+    void* ctx = nullptr;
+    void (*set_value)(void*, T) noexcept = nullptr;
+    void (*set_error)(void*, E) noexcept = nullptr;
+    void (*set_stopped)(void*) noexcept  = nullptr;
+    Env (*get_env)(const void*) noexcept = nullptr;
+};
+
+// void has no value to pass: the erased channel is a nullary callback.
+template <typename E>
+struct AnyReceiverErased<void, E> {
+    void* ctx = nullptr;
+    void (*set_value)(void*) noexcept    = nullptr;
+    void (*set_error)(void*, E) noexcept = nullptr;
+    void (*set_stopped)(void*) noexcept  = nullptr;
+    Env (*get_env)(const void*) noexcept = nullptr;
+};
+
+template <typename T, typename Rcvr>
+struct AnyForward {
+    Rcvr* downstream;
+};
+
+template <typename T, typename E = ExecError>
+struct AnyBoxVTable {
+    void* (*connect)(void* box, AnyReceiverErased<T, E> out, size_t* bytes,
+                      size_t* align, uint8_t* kind) noexcept = nullptr;
+    // Borrowed connect (AnySender::Connect() const&): the box stays owned by
+    // the sender. The borrow op type differs from OpT, so the shared
+    // start/destroy_op entries cannot serve it — the connect outputs per-op
+    // start/destroy thunks instead. Returns nullptr (thunks untouched) when
+    // the erased sender has no const& Connect — the op Start then fails with
+    // Failed (see ConnectBorrow).
+    void* (*connect_borrow)(const void* box, AnyReceiverErased<T, E> out,
+                            size_t* bytes, size_t* align, uint8_t* kind,
+                            void (**start_fn)(void*) noexcept,
+                            void (**destroy_fn)(void*) noexcept) noexcept =
+        nullptr;
+    void (*start)(void* op) noexcept = nullptr;
+    void (*destroy_op)(void* op) noexcept = nullptr;
+    void (*destroy_box)(void* box) noexcept = nullptr;
+};
+
+// Non-void T only: the void channel has its own nullary overload below (the
+// primary AnyReceiverErased<T, E> has no valid set_value for T = void).
+template <typename T, typename E, typename Rcvr>
+requires (!std::is_void_v<T>)
+AnyReceiverErased<T, E> EraseReceiver(Rcvr* r) noexcept {
+    AnyReceiverErased<T, E> e{};
+    e.ctx = r;
+    e.set_value = [](void* c, T v) noexcept {
+        static_cast<Rcvr*>(c)->SetValue(std::move(v));
+    };
+    e.set_error = [](void* c, E er) noexcept {
+        static_cast<Rcvr*>(c)->SetError(er);
+    };
+    e.set_stopped = [](void* c) noexcept {
+        static_cast<Rcvr*>(c)->SetStopped();
+    };
+    e.get_env = [](const void* c) noexcept -> Env {
+        return GetEnvOf(*static_cast<const Rcvr*>(c));
+    };
+    return e;
+}
+
+template <typename E, typename Rcvr>
+AnyReceiverErased<void, E> EraseReceiver(Rcvr* r) noexcept {
+    AnyReceiverErased<void, E> e{};
+    e.ctx = r;
+    e.set_value = [](void* c) noexcept {
+        static_cast<Rcvr*>(c)->SetValue();
+    };
+    e.set_error = [](void* c, E er) noexcept {
+        static_cast<Rcvr*>(c)->SetError(er);
+    };
+    e.set_stopped = [](void* c) noexcept {
+        static_cast<Rcvr*>(c)->SetStopped();
+    };
+    e.get_env = [](const void* c) noexcept -> Env {
+        return GetEnvOf(*static_cast<const Rcvr*>(c));
+    };
+    return e;
+}
+
+template <typename T, typename E, typename SenderT>
+struct AnyBox {
+    SenderT snd;
+
+    struct Forward {
+        AnyReceiverErased<T, E> out;
+        Env                     env{};
+        // Env snapshot from the erased downstream receiver (stop/deadline/
+        // owner survive type-erasure); captured once in ConnectBox.
+        const Env& GetEnv() const noexcept { return env; }
+        template <typename U>
+        void SetValue(U&& v) noexcept {
+            out.set_value(out.ctx, T(std::forward<U>(v)));
+        }
+        void SetValue() noexcept requires std::is_void_v<T> {
+            out.set_value(out.ctx, T{});
+        }
+        void SetError(E e) noexcept { out.set_error(out.ctx, e); }
+        void SetStopped() noexcept { out.set_stopped(out.ctx); }
+    };
+
+    using OpT = decltype(std::declval<SenderT>().Connect(std::declval<Forward>()));
+
+    static void* ConnectBox(void* box, AnyReceiverErased<T, E> out, size_t* bytes,
+                            size_t* align, uint8_t* kind) noexcept {
+        auto* self = static_cast<AnyBox*>(box);
+        uint8_t actual = 0;
+        void*   raw   = ExecAlloc(sizeof(OpT), alignof(OpT), actual);
+        if (!raw) return nullptr;
+        Forward fwd{out};
+        fwd.env = out.get_env(out.ctx);
+        *bytes  = sizeof(OpT);
+        *align  = alignof(OpT);
+        *kind   = actual;
+        return ::new (raw) OpT(std::move(self->snd).Connect(fwd));
+    }
+
+    // Borrowed connect for AnySender::Connect() const&: connects the stored
+    // sender by const& instead of stealing it. The borrow op type differs
+    // from OpT, so the per-op start/destroy thunks go through the out-params
+    // (the shared StartBox/DestroyOpBox cast to OpT and cannot serve it).
+    // Inner senders without a const& Connect return nullptr here
+    // (type-erasure cannot test borrowability at compile time); the op Start
+    // maps that to Failed.
+    static void* ConnectBorrow(const void* box, AnyReceiverErased<T, E> out,
+                               size_t* bytes, size_t* align, uint8_t* kind,
+                               void (**start_fn)(void*) noexcept,
+                               void (**destroy_fn)(void*) noexcept) noexcept {
+        *start_fn   = nullptr;
+        *destroy_fn = nullptr;
+        auto* self  = static_cast<const AnyBox*>(box);
+        if constexpr (requires {
+                          std::declval<const SenderT&>().Connect(
+                              std::declval<Forward>());
+                      }) {
+            using BorrowOpT = decltype(std::declval<const SenderT&>().Connect(
+                std::declval<Forward>()));
+            uint8_t actual = 0;
+            void*   raw =
+                ExecAlloc(sizeof(BorrowOpT), alignof(BorrowOpT), actual);
+            if (!raw) return nullptr;
+            Forward fwd{out};
+            fwd.env = out.get_env(out.ctx);
+            *bytes  = sizeof(BorrowOpT);
+            *align  = alignof(BorrowOpT);
+            *kind   = actual;
+            *start_fn = [](void* op) noexcept {
+                static_cast<BorrowOpT*>(op)->Start();
+            };
+            *destroy_fn = [](void* op) noexcept {
+                static_cast<BorrowOpT*>(op)->~BorrowOpT();
+            };
+            return ::new (raw) BorrowOpT(self->snd.Connect(fwd));
+        } else {
+            (void)out;
+            (void)bytes;
+            (void)align;
+            (void)kind;
+            return nullptr;
+        }
+    }
+
+    static void StartBox(void* op) noexcept {
+        static_cast<OpT*>(op)->Start();
+    }
+
+    static void DestroyOpBox(void* op) noexcept {
+        static_cast<OpT*>(op)->~OpT();
+    }
+
+    static void DestroyBoxSelf(void* box) noexcept {
+        auto* self = static_cast<AnyBox*>(box);
+        self->~AnyBox();
+    }
+
+    static const AnyBoxVTable<T, E>& VTable() noexcept {
+        static constexpr AnyBoxVTable<T, E> vt{&ConnectBox, &ConnectBorrow,
+                                               &StartBox, &DestroyOpBox,
+                                               &DestroyBoxSelf};
+        return vt;
+    }
+};
+
+// void erasure: upstream values (if any) are dropped at the boundary, the
+// downstream nullary SetValue fires instead.
+template <typename E, typename SenderT>
+struct AnyBox<void, E, SenderT> {
+    SenderT snd;
+
+    struct Forward {
+        AnyReceiverErased<void, E> out;
+        Env                        env{};
+        // Env snapshot from the erased downstream receiver (stop/deadline/
+        // owner survive type-erasure); captured once in ConnectBox.
+        const Env& GetEnv() const noexcept { return env; }
+        template <typename U>
+        void SetValue(U&&) noexcept {
+            out.set_value(out.ctx);
+        }
+        void SetValue() noexcept { out.set_value(out.ctx); }
+        void SetError(E e) noexcept { out.set_error(out.ctx, e); }
+        void SetStopped() noexcept { out.set_stopped(out.ctx); }
+    };
+
+    using OpT = decltype(std::declval<SenderT>().Connect(std::declval<Forward>()));
+
+    static void* ConnectBox(void* box, AnyReceiverErased<void, E> out, size_t* bytes,
+                            size_t* align, uint8_t* kind) noexcept {
+        auto* self = static_cast<AnyBox*>(box);
+        uint8_t actual = 0;
+        void*   raw   = ExecAlloc(sizeof(OpT), alignof(OpT), actual);
+        if (!raw) return nullptr;
+        Forward fwd{out};
+        fwd.env = out.get_env(out.ctx);
+        *bytes  = sizeof(OpT);
+        *align  = alignof(OpT);
+        *kind   = actual;
+        return ::new (raw) OpT(std::move(self->snd).Connect(fwd));
+    }
+
+    // Borrowed connect for AnySender::Connect() const& (void erasure): same
+    // contract as the T version above (per-op thunks via out-params: the
+    // borrow op type differs from OpT).
+    static void* ConnectBorrow(const void* box, AnyReceiverErased<void, E> out,
+                               size_t* bytes, size_t* align, uint8_t* kind,
+                               void (**start_fn)(void*) noexcept,
+                               void (**destroy_fn)(void*) noexcept) noexcept {
+        *start_fn   = nullptr;
+        *destroy_fn = nullptr;
+        auto* self  = static_cast<const AnyBox*>(box);
+        if constexpr (requires {
+                          std::declval<const SenderT&>().Connect(
+                              std::declval<Forward>());
+                      }) {
+            using BorrowOpT = decltype(std::declval<const SenderT&>().Connect(
+                std::declval<Forward>()));
+            uint8_t actual = 0;
+            void*   raw =
+                ExecAlloc(sizeof(BorrowOpT), alignof(BorrowOpT), actual);
+            if (!raw) return nullptr;
+            Forward fwd{out};
+            fwd.env = out.get_env(out.ctx);
+            *bytes  = sizeof(BorrowOpT);
+            *align  = alignof(BorrowOpT);
+            *kind   = actual;
+            *start_fn = [](void* op) noexcept {
+                static_cast<BorrowOpT*>(op)->Start();
+            };
+            *destroy_fn = [](void* op) noexcept {
+                static_cast<BorrowOpT*>(op)->~BorrowOpT();
+            };
+            return ::new (raw) BorrowOpT(self->snd.Connect(fwd));
+        } else {
+            (void)out;
+            (void)bytes;
+            (void)align;
+            (void)kind;
+            return nullptr;
+        }
+    }
+
+    static void StartBox(void* op) noexcept {
+        static_cast<OpT*>(op)->Start();
+    }
+
+    static void DestroyOpBox(void* op) noexcept {
+        static_cast<OpT*>(op)->~OpT();
+    }
+
+    static void DestroyBoxSelf(void* box) noexcept {
+        auto* self = static_cast<AnyBox*>(box);
+        self->~AnyBox();
+    }
+
+    static const AnyBoxVTable<void, E>& VTable() noexcept {
+        static constexpr AnyBoxVTable<void, E> vt{&ConnectBox, &ConnectBorrow,
+                                                  &StartBox, &DestroyOpBox,
+                                                  &DestroyBoxSelf};
+        return vt;
+    }
+};
+
+template <typename T, typename E, typename Rcvr>
+struct AnySenderOp {
+    // Owns the erased sender box (stolen from AnySender at Connect): the op
+    // is self-contained, so a temporary or moved-from sender can never leave
+    // a dangling box behind a deferred Start (e.g. AsyncSlot/Tick). Const&
+    // borrows (owns_box == false) are the exception: they reference the
+    // sender's box, so the sender must outlive the op — the same contract as
+    // every other const& Connect.
+    void*                     box = nullptr;
+    const AnyBoxVTable<T, E>* vt  = nullptr;
+    size_t                 box_bytes = 0;
+    size_t                 box_align = 0;
+    uint8_t                box_kind  = 0;
+    // False for const& borrows (AnySender::Connect() const&): the box stays
+    // owned by the sender, the op only detaches from it.
+    bool                   owns_box  = true;
+    Rcvr                   rcvr;
+    Env                    env{};
+    void*                  inner       = nullptr;
+    size_t                 inner_bytes = 0;
+    size_t                 inner_align = 0;
+    uint8_t                inner_kind  = 0;
+    // Destroy thunk for inner: vt->destroy_op for stolen boxes, the borrow
+    // thunk from connect_borrow otherwise (the borrow op type differs from
+    // OpT, so the vtable entry cannot serve it). Null until Start connects.
+    void (*inner_destroy)(void*) noexcept = nullptr;
+
+    template <typename R>
+    AnySenderOp(void* b, const AnyBoxVTable<T, E>* v, size_t bb, size_t ba,
+                uint8_t bk, R&& r, bool own_box = true) noexcept
+        : box(b), vt(v), box_bytes(bb), box_align(ba), box_kind(bk),
+          owns_box(own_box), rcvr(std::forward<R>(r)) {
+        env = GetEnvOf(rcvr);
+    }
+
+    // Erased downstream receiver for the inner connect: the void channel is
+    // nullary, so it needs the dedicated EraseReceiver<E> overload.
+    static auto Erase(Rcvr* r) noexcept {
+        if constexpr (std::is_void_v<T>) {
+            return EraseReceiver<E>(r);
+        } else {
+            return EraseReceiver<T, E>(r);
+        }
+    }
+
+    AnySenderOp(const AnySenderOp&) = delete;
+    AnySenderOp& operator=(const AnySenderOp&) = delete;
+    AnySenderOp(AnySenderOp&&) = delete;
+    AnySenderOp& operator=(AnySenderOp&&) = delete;
+
+    ~AnySenderOp() noexcept {
+        FreeInner();
+        FreeBox();
+    }
+
+    void FreeInner() noexcept {
+        if (inner) {
+            // Borrowed ops (const& Connect) run a different op type than OpT:
+            // destroy through the thunk captured at connect time.
+            if (inner_destroy) {
+                inner_destroy(inner);
+            } else {
+                vt->destroy_op(inner);
+            }
+            ExecFree(inner, inner_bytes, inner_align, inner_kind);
+            inner = nullptr;
+        }
+    }
+
+    void FreeBox() noexcept {
+        if (box) {
+            if (owns_box) {
+                vt->destroy_box(box);
+                ExecFree(box, box_bytes, box_align, box_kind);
+            }
+            box = nullptr;
+            // vt points at static vtable storage: keep it for destroy_op.
+        }
+    }
+
+    void Start() noexcept {
+        if (IsStopRequested(env)) {
+            rcvr.SetStopped();
+            return;
+        }
+        if (IsExpired(env)) {
+            rcvr.SetError(ToWireError<E>(ExecError::DeadlineExceeded));
+            return;
+        }
+        if (!box || !vt) {
+            rcvr.SetError(ToWireError<E>(ExecError::Failed));
+            return;
+        }
+        void (*start_fn)(void*) noexcept = vt->start;
+        if (owns_box) {
+            inner = vt->connect(box, Erase(&rcvr), &inner_bytes,
+                                &inner_align, &inner_kind);
+            inner_destroy = vt->destroy_op;
+        } else {
+            // Borrowed box (const& Connect): connect without stealing; the
+            // sender keeps owning (and destroying) its box. The borrow op
+            // type differs from OpT, so start/destroy thunks come from the
+            // connect itself.
+            start_fn      = nullptr;
+            inner_destroy = nullptr;
+            if (vt->connect_borrow) {
+                inner = vt->connect_borrow(box, Erase(&rcvr),
+                                           &inner_bytes, &inner_align,
+                                           &inner_kind, &start_fn,
+                                           &inner_destroy);
+            } else {
+                inner = nullptr;
+            }
+        }
+        // The box is only needed to connect: release it right away so the
+        // op never borrows sender storage past Start.
+        FreeBox();
+        if (!inner || !start_fn || !inner_destroy) {
+            rcvr.SetError(ToWireError<E>(ExecError::Failed));
+            return;
+        }
+        start_fn(inner);
+    }
+};
+
+} // namespace detail
+
+template <typename T, typename E = ExecError>
+class AnySender : detail::SenderTag {
+    void*                               box_ = nullptr;
+    const detail::AnyBoxVTable<T, E>*   vt_  = nullptr;
+    size_t                              bytes_ = 0;
+    size_t                              align_ = 0;
+    uint8_t                             kind_  = 0;
+
+  public:
+    using value_type = T;
+    using error_type = E;  // erasure boundary preserves the wire E (see §1 note)
+    static constexpr bool kNeedsMainTick = true;  // erased: assume anywhere
+    static constexpr bool kIsIdempotent = false;  // erased: conservative
+
+    constexpr AnySender() noexcept = default;
+
+    template <typename Sender>
+    requires detail::IsSender<std::remove_cvref_t<Sender>>
+    explicit AnySender(Sender&& s) noexcept {
+        using SenderT = std::remove_cvref_t<Sender>;
+        static_assert(detail::IsTypedSender<SenderT>,
+                      "fn::exec::AnySender requires a typed sender (sender<T, E>): "
+                      "the sender must declare 'using error_type = ...'");
+        static_assert(detail::IsWireError<E>,
+                      "fn::exec::AnySender<T, E> wire error must satisfy "
+                      "IsWireError (None/Cancelled/Failed enumerators)");
+        static_assert(std::is_same_v<typename SenderT::error_type, E>,
+                      "fn::exec::AnySender<T, E> erases a sender<T2, E> with the "
+                      "same wire error: domain errors cross natively, "
+                      "ExecError-channel adapters do not mix (see the §1 "
+                      "error-channel note)");
+        using BoxT    = detail::AnyBox<T, E, SenderT>;
+        uint8_t kind  = 0;
+        void*   raw   = detail::ExecAlloc(sizeof(BoxT), alignof(BoxT), kind);
+        if (!raw) return;
+        ::new (raw) BoxT{std::forward<Sender>(s)};
+        box_   = raw;
+        vt_    = &BoxT::VTable();
+        bytes_ = sizeof(BoxT);
+        align_ = alignof(BoxT);
+        kind_  = kind;
+    }
+
+    AnySender(const AnySender&) = delete;
+    AnySender& operator=(const AnySender&) = delete;
+
+    AnySender(AnySender&& o) noexcept
+        : box_(o.box_), vt_(o.vt_), bytes_(o.bytes_), align_(o.align_),
+          kind_(o.kind_) {
+        o.box_ = nullptr;
+        o.vt_  = nullptr;
+    }
+
+    AnySender& operator=(AnySender&& o) noexcept {
+        if (this != &o) {
+            Reset();
+            box_   = o.box_;
+            vt_    = o.vt_;
+            bytes_ = o.bytes_;
+            align_ = o.align_;
+            kind_  = o.kind_;
+            o.box_ = nullptr;
+            o.vt_  = nullptr;
+        }
+        return *this;
+    }
+
+    ~AnySender() noexcept { Reset(); }
+
+    void Reset() noexcept {
+        if (box_) {
+            vt_->destroy_box(box_);
+            detail::ExecFree(box_, bytes_, align_, kind_);
+            box_ = nullptr;
+            vt_  = nullptr;
+        }
+    }
+
+    explicit operator bool() const noexcept { return box_ != nullptr; }
+
+    template <typename Rcvr>
+    auto Connect(Rcvr rcvr) && noexcept {
+        // Transfer box ownership into the op: after Connect the sender is
+        // empty and the op is self-contained (no borrow of sender storage).
+        auto op = detail::AnySenderOp<T, E, Rcvr>(box_, vt_, bytes_, align_,
+                                                  kind_, std::move(rcvr));
+        box_ = nullptr;
+        vt_  = nullptr;
+        return op;
+    }
+
+    // Borrow: the op references box_ without stealing it; the sender must
+    // outlive the op and its Start (same contract as every other const&
+    // Connect). Inner senders without a const& Connect fail at Start with
+    // Failed — type-erasure cannot test borrowability at compile time.
+    template <typename Rcvr>
+    auto Connect(Rcvr rcvr) const& noexcept {
+        return detail::AnySenderOp<T, E, Rcvr>(box_, vt_, bytes_, align_, kind_,
+                                               std::move(rcvr), false);
+    }
+};
+
+// start_detached(sender, owner): fire-and-forget on a quota box. The result
+// is dropped; the block frees itself at completion. Owner token overrides
+// Env (0 = module token). Low-level equivalent: quota box + upstream Start.
+template <typename Sender>
+requires detail::IsSender<std::remove_cvref_t<Sender>>
+bool StartDetached(Sender&& s, uint64_t owner = 0) noexcept {
+    using SenderT = std::remove_cvref_t<Sender>;
+    using ValueT  = typename SenderT::value_type;
+    // Terminal receiver: drops the result, then releases the quota block.
+    // Carries Env (owner stamped by StartDetached) so schedulers route via
+    // EnqueueVia; 0 falls back to the module token there.
+    struct Drop {
+        void* ctx = nullptr;
+        void (*release)(void* ctx) noexcept = nullptr;
+        detail::Env env{};
+        const detail::Env& GetEnv() const noexcept { return env; }
+        template <typename U>
+        requires (!std::is_void_v<ValueT>)
+        void SetValue(U&&) noexcept { release(ctx); }
+        void SetValue() noexcept requires std::is_void_v<ValueT> { release(ctx); }
+        template <typename Err>
+        void SetError(Err) noexcept { release(ctx); }
+        void SetStopped() noexcept { release(ctx); }
+    };
+    using OpT = decltype(std::declval<SenderT>().Connect(std::declval<Drop>()));
+    struct Block {
+        std::atomic<uint32_t> refs{2};  // launcher + terminal signal
+        size_t                bytes = 0;
+        size_t                align = 0;
+        uint8_t               kind  = 0;
+        OpT                   op;
+        template <typename S>
+        Block(S&& src, void* self, detail::Env e, size_t b, size_t a,
+              uint8_t k) noexcept
+            : bytes(b), align(a), kind(k),
+              op(std::forward<S>(src).Connect(Drop{self, &Release, e})) {}
+        static void Release(void* ctx) noexcept {
+            auto* blk = static_cast<Block*>(ctx);
+            if (blk->refs.fetch_sub(1u, std::memory_order_acq_rel) == 1u) {
+                const size_t  bytes = blk->bytes;
+                const size_t  align = blk->align;
+                const uint8_t kind  = blk->kind;
+                blk->~Block();
+                detail::ExecFree(blk, bytes, align, kind);
+            }
+        }
+    };
+    detail::Env env{};
+    env.owner = owner;
+    uint8_t kind = 0;
+    void*   raw  = detail::ExecAlloc(sizeof(Block), alignof(Block), kind);
+    if (!raw) return false;
+    auto* b = static_cast<Block*>(raw);
+    ::new (raw) Block{std::forward<Sender>(s), b, env, sizeof(Block),
+                      alignof(Block), kind};
+    b->op.Start();
+    Block::Release(b);
+    return true;
+}
+
+template <typename Sender>
+requires detail::IsSender<std::remove_cvref_t<Sender>>
+auto Split(Sender&& s, detail::Env env = {}) noexcept {
+    using Child  = std::decay_t<Sender>;
+    using Shared = detail::SplitShared<Child>;
+    uint8_t kind = 0;
+    void*   raw  = detail::ExecAlloc(sizeof(Shared), alignof(Shared), kind);
+    if (!raw) return detail::SplitSender<Child>{nullptr};
+    auto* sh = ::new (raw) Shared(std::forward<Sender>(s), env);
+    sh->raw_block   = raw;
+    sh->alloc_bytes = sizeof(Shared);
+    sh->alloc_align = alignof(Shared);
+    sh->alloc_kind  = kind;
+    sh->destroy_fn  = &detail::SplitSharedDestroy<Child>::Run;
+    return detail::SplitSender<Child>{sh};
+}
+
+namespace detail {
+
+// Ring slot helper for EventBuffer (raw storage, only live slots hold a T).
+template <typename T>
+inline void EventDestroyAt(T* buf, size_t i) noexcept {
+    buf[i].~T();
+}
+
+} // namespace detail
+
+// ==================== 17. Event backpressure: EventBuffer ====================
+// Bounded event queue honoring the Overflow policy (§7, design M5). The
+// subscription chain maps onto it directly: producers Push here (backpressure
+// applies at Push); `.on(sched)` drains on a scheduler —
+// `Schedule(sched) | Then([&] { T e; while (buf.Pop(e)) consume(e); })`;
+// `.buffer(N, policy)` is this object with capacity N; `.subscribe` is the
+// consumer loop. Single logical owner (drain on the tick); Push/Pop take a
+// spinlock so a pool producer can still report without external sync.
+// Quota-backed (ExecAlloc), no exceptions, COFF-safe. Use KeyedEventBuffer
+// for CoalesceByKey (merge by entity key, latest wins).
+template <typename T>
+class EventBuffer {
+    static_assert(std::is_nothrow_move_constructible_v<T>,
+                  "fn::exec::EventBuffer requires nothrow move-constructible T");
+    static_assert(std::is_nothrow_move_assignable_v<T>,
+                  "fn::exec::EventBuffer requires nothrow move-assignable T");
+    static_assert(std::is_nothrow_destructible_v<T>,
+                  "fn::exec::EventBuffer requires nothrow destructible T");
+
+    T*                      buf_     = nullptr;
+    size_t                  cap_     = 0;
+    size_t                  head_    = 0;
+    size_t                  count_   = 0;
+    size_t                  dropped_ = 0;
+    size_t                  bytes_   = 0;
+    size_t                  align_   = 0;
+    uint8_t                 kind_    = 0;
+    Overflow                pol_     = Overflow::DropOldest;
+    ExecError               last_    = ExecError::None;
+    mutable std::atomic_flag lock_   = ATOMIC_FLAG_INIT;
+
+    void Lock() const noexcept {
+        while (lock_.test_and_set(std::memory_order_acquire)) {
+            _mm_pause();
+        }
+    }
+
+    void Unlock() const noexcept { lock_.clear(std::memory_order_release); }
+
+    void ClearLocked() noexcept {
+        for (size_t i = 0; i < count_; ++i) {
+            detail::EventDestroyAt(buf_, (head_ + i) % cap_);
+        }
+        head_  = 0;
+        count_ = 0;
+    }
+
+    void FreeLocked() noexcept {
+        ClearLocked();
+        detail::ExecFree(buf_, bytes_, align_, kind_);
+        buf_ = nullptr;
+        cap_ = 0;
+    }
+
+  public:
+    EventBuffer() noexcept = default;
+
+    explicit EventBuffer(size_t cap, Overflow pol = Overflow::DropOldest) noexcept
+        : pol_(pol) {
+        Init(cap, pol);
+    }
+
+    EventBuffer(const EventBuffer&) = delete;
+    EventBuffer& operator=(const EventBuffer&) = delete;
+
+    EventBuffer(EventBuffer&& o) noexcept { *this = std::move(o); }
+
+    EventBuffer& operator=(EventBuffer&& o) noexcept {
+        if (this != &o) {
+            Lock();
+            FreeLocked();
+            buf_     = o.buf_;
+            cap_     = o.cap_;
+            head_    = o.head_;
+            count_   = o.count_;
+            dropped_ = o.dropped_;
+            bytes_   = o.bytes_;
+            align_   = o.align_;
+            kind_    = o.kind_;
+            pol_     = o.pol_;
+            last_    = o.last_;
+            o.buf_   = nullptr;
+            o.cap_   = 0;
+            o.head_  = 0;
+            o.count_ = 0;
+            Unlock();
+            o.dropped_ = 0;
+        }
+        return *this;
+    }
+
+    ~EventBuffer() noexcept {
+        if (buf_) {
+            Lock();
+            FreeLocked();
+            Unlock();
+        }
+    }
+
+    bool Init(size_t cap, Overflow pol = Overflow::DropOldest) noexcept {
+        Lock();
+        FreeLocked();
+        pol_ = pol;
+        if (cap == 0) {
+            last_ = ExecError::InvalidArg;
+            Unlock();
+            return false;
+        }
+        uint8_t kind = 0;
+        void*   raw  = detail::ExecAlloc(cap * sizeof(T), alignof(T), kind);
+        if (!raw) {
+            last_ = ExecError::Failed;
+            Unlock();
+            return false;
+        }
+        buf_   = static_cast<T*>(raw);
+        cap_   = cap;
+        bytes_ = cap * sizeof(T);
+        align_ = alignof(T);
+        kind_  = kind;
+        Unlock();
+        return true;
+    }
+
+    explicit operator bool() const noexcept { return buf_ != nullptr; }
+
+    // Push applies the Overflow policy when full: DropOldest evicts the head,
+    // DropNewest keeps the first N (arrival counted as dropped), Fail rejects
+    // with Overflow. A raw buffer has no key function, so CoalesceByKey
+    // falls back to DropOldest — use KeyedEventBuffer to merge by key.
+    bool Push(T v) noexcept {
+        Lock();
+        if (!buf_) {
+            last_ = ExecError::Failed;
+            Unlock();
+            return false;
+        }
+        if (count_ < cap_) {
+            ::new (static_cast<void*>(&buf_[(head_ + count_) % cap_]))
+                T(std::move(v));
+            ++count_;
+            Unlock();
+            return true;
+        }
+        switch (pol_) {
+            case Overflow::DropNewest:
+                ++dropped_;
+                Unlock();
+                return true;
+            case Overflow::Fail:
+                ++dropped_;
+                last_ = ExecError::Overflow;
+                Unlock();
+                return false;
+            case Overflow::DropOldest:
+            case Overflow::CoalesceByKey:
+                detail::EventDestroyAt(buf_, head_);
+                ::new (static_cast<void*>(&buf_[head_])) T(std::move(v));
+                head_ = (head_ + 1) % cap_;
+                ++dropped_;
+                Unlock();
+                return true;
+        }
+        ++dropped_;
+        Unlock();
+        return true;
+    }
+
+    bool Pop(T& out) noexcept {
+        Lock();
+        if (count_ == 0) {
+            Unlock();
+            return false;
+        }
+        out = std::move(buf_[head_]);
+        detail::EventDestroyAt(buf_, head_);
+        head_ = (head_ + 1) % cap_;
+        --count_;
+        Unlock();
+        return true;
+    }
+
+    ::fn::Option<T> TryPop() noexcept {
+        Lock();
+        if (count_ == 0) {
+            Unlock();
+            return {};
+        }
+        T v(std::move(buf_[head_]));
+        detail::EventDestroyAt(buf_, head_);
+        head_ = (head_ + 1) % cap_;
+        --count_;
+        Unlock();
+        return ::fn::Option<T>(std::move(v));
+    }
+
+    void Clear() noexcept {
+        Lock();
+        ClearLocked();
+        Unlock();
+    }
+
+    size_t Size() const noexcept {
+        Lock();
+        const size_t n = count_;
+        Unlock();
+        return n;
+    }
+    size_t Capacity() const noexcept {
+        Lock();
+        const size_t n = cap_;
+        Unlock();
+        return n;
+    }
+    size_t Dropped() const noexcept {
+        Lock();
+        const size_t n = dropped_;
+        Unlock();
+        return n;
+    }
+    ExecError LastError() const noexcept {
+        Lock();
+        const ExecError e = last_;
+        Unlock();
+        return e;
+    }
+    Overflow Policy() const noexcept {
+        Lock();
+        const Overflow p = pol_;
+        Unlock();
+        return p;
+    }
+    bool Empty() const noexcept {
+        Lock();
+        const bool e = count_ == 0;
+        Unlock();
+        return e;
+    }
+    bool Full() const noexcept {
+        Lock();
+        const bool f = cap_ > 0 && count_ >= cap_;
+        Unlock();
+        return f;
+    }
+};
+
+template <typename T, typename Key, typename KeyFn>
+class KeyedEventBuffer {
+    static_assert(std::is_nothrow_move_constructible_v<T>,
+                  "fn::exec::KeyedEventBuffer requires nothrow move-constructible T");
+    static_assert(std::is_nothrow_move_assignable_v<T>,
+                  "fn::exec::KeyedEventBuffer requires nothrow move-assignable T");
+    static_assert(std::is_nothrow_destructible_v<T>,
+                  "fn::exec::KeyedEventBuffer requires nothrow destructible T");
+    static_assert(std::is_copy_constructible_v<Key>,
+                  "fn::exec::KeyedEventBuffer requires copy-constructible Key");
+    static_assert(std::is_nothrow_move_assignable_v<Key>,
+                  "fn::exec::KeyedEventBuffer requires nothrow move-assignable Key");
+    static_assert(std::is_nothrow_destructible_v<Key>,
+                  "fn::exec::KeyedEventBuffer requires nothrow destructible Key");
+
+    struct Entry {
+        Key key{};
+        T   val;
+    };
+
+    Entry*                  buf_     = nullptr;
+    size_t                  cap_     = 0;
+    size_t                  count_   = 0;
+    size_t                  dropped_ = 0;
+    size_t                  bytes_   = 0;
+    size_t                  align_   = 0;
+    uint8_t                 kind_    = 0;
+    Overflow                pol_     = Overflow::DropOldest;
+    ExecError               last_    = ExecError::None;
+    KeyFn                   keyfn_{};
+    mutable std::atomic_flag lock_   = ATOMIC_FLAG_INIT;
+
+    void Lock() const noexcept {
+        while (lock_.test_and_set(std::memory_order_acquire)) {
+            _mm_pause();
+        }
+    }
+
+    void Unlock() const noexcept { lock_.clear(std::memory_order_release); }
+
+    void ClearLocked() noexcept {
+        for (size_t i = 0; i < count_; ++i) {
+            buf_[i].~Entry();
+        }
+        count_ = 0;
+    }
+
+  public:
+    KeyedEventBuffer() noexcept = default;
+
+    explicit KeyedEventBuffer(size_t cap, KeyFn kf,
+                              Overflow pol = Overflow::DropOldest) noexcept
+        : keyfn_(kf) {
+        Init(cap, pol);
+    }
+
+    KeyedEventBuffer(const KeyedEventBuffer&) = delete;
+    KeyedEventBuffer& operator=(const KeyedEventBuffer&) = delete;
+    KeyedEventBuffer(KeyedEventBuffer&&) = delete;
+    KeyedEventBuffer& operator=(KeyedEventBuffer&&) = delete;
+
+    ~KeyedEventBuffer() noexcept {
+        if (buf_) {
+            Lock();
+            ClearLocked();
+            detail::ExecFree(buf_, bytes_, align_, kind_);
+            Unlock();
+        }
+    }
+
+    bool Init(size_t cap, Overflow pol = Overflow::DropOldest) noexcept {
+        if (cap == 0 || buf_ != nullptr) return buf_ != nullptr && cap > 0;
+        pol_ = pol;
+        uint8_t kind = 0;
+        void*   raw  = detail::ExecAlloc(cap * sizeof(Entry), alignof(Entry),
+                                         kind);
+        if (!raw) {
+            last_ = ExecError::Failed;
+            return false;
+        }
+        buf_   = static_cast<Entry*>(raw);
+        cap_   = cap;
+        bytes_ = cap * sizeof(Entry);
+        align_ = alignof(Entry);
+        kind_  = kind;
+        return true;
+    }
+
+    explicit operator bool() const noexcept { return buf_ != nullptr; }
+
+    // CoalesceByKey: an arrival whose key is already queued overwrites the
+    // stored value (latest wins), never counts as dropped. New keys on a
+    // full buffer follow the Overflow policy (default: evict oldest).
+    bool Push(T v) noexcept {
+        Lock();
+        if (!buf_) {
+            last_ = ExecError::Failed;
+            Unlock();
+            return false;
+        }
+        const Key k = keyfn_(v);
+        for (size_t i = 0; i < count_; ++i) {
+            if (buf_[i].key == k) {
+                buf_[i].val = std::move(v);
+                Unlock();
+                return true;
+            }
+        }
+        if (count_ < cap_) {
+            ::new (static_cast<void*>(&buf_[count_])) Entry{k, std::move(v)};
+            ++count_;
+            Unlock();
+            return true;
+        }
+        switch (pol_) {
+            case Overflow::DropNewest:
+                ++dropped_;
+                Unlock();
+                return true;
+            case Overflow::Fail:
+                ++dropped_;
+                last_ = ExecError::Overflow;
+                Unlock();
+                return false;
+            case Overflow::DropOldest:
+            case Overflow::CoalesceByKey:
+                buf_[0].~Entry();
+                for (size_t i = 1; i < count_; ++i) {
+                    buf_[i - 1] = std::move(buf_[i]);
+                }
+                buf_[count_ - 1].~Entry();
+                ::new (static_cast<void*>(&buf_[count_ - 1]))
+                    Entry{k, std::move(v)};
+                ++dropped_;
+                Unlock();
+                return true;
+        }
+        ++dropped_;
+        Unlock();
+        return true;
+    }
+
+    bool Pop(T& out) noexcept {
+        Lock();
+        if (count_ == 0) {
+            Unlock();
+            return false;
+        }
+        out = std::move(buf_[0].val);
+        buf_[0].~Entry();
+        for (size_t i = 1; i < count_; ++i) {
+            buf_[i - 1] = std::move(buf_[i]);
+        }
+        // The last slot still holds a moved-from Entry: destroy it.
+        buf_[count_ - 1].~Entry();
+        --count_;
+        Unlock();
+        return true;
+    }
+
+    void Clear() noexcept {
+        Lock();
+        ClearLocked();
+        Unlock();
+    }
+
+    size_t Size() const noexcept {
+        Lock();
+        const size_t n = count_;
+        Unlock();
+        return n;
+    }
+    size_t Capacity() const noexcept {
+        Lock();
+        const size_t n = cap_;
+        Unlock();
+        return n;
+    }
+    size_t Dropped() const noexcept {
+        Lock();
+        const size_t n = dropped_;
+        Unlock();
+        return n;
+    }
+    ExecError LastError() const noexcept {
+        Lock();
+        const ExecError e = last_;
+        Unlock();
+        return e;
+    }
+    bool Empty() const noexcept {
+        Lock();
+        const bool e = count_ == 0;
+        Unlock();
+        return e;
+    }
+    bool Full() const noexcept {
+        Lock();
+        const bool f = cap_ > 0 && count_ >= cap_;
+        Unlock();
+        return f;
+    }
+};
+
+template <typename T>
+inline EventBuffer<T> MakeEventBuffer(size_t cap,
+                                      Overflow pol = Overflow::DropOldest) noexcept {
+    return EventBuffer<T>(cap, pol);
+}
+
+template <typename T, typename Key, typename KeyFn>
+inline KeyedEventBuffer<T, Key, KeyFn>
+MakeKeyedEventBuffer(size_t cap, KeyFn keyfn,
+                     Overflow pol = Overflow::DropOldest) noexcept {
+    return KeyedEventBuffer<T, Key, KeyFn>(cap, keyfn, pol);
+}
+
+} // namespace fn::exec

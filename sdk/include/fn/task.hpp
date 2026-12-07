@@ -244,4 +244,87 @@ public:
   }
 };
 
+namespace par {
+
+// Structured scope (rayon-style): the only permitted "bare" parallelism
+// outside senders. All scope.Spawn(...) senders are joined (or cancelled) on
+// scope exit, so no task outlives the owner token — compatible with unload.
+// Joining blocks: call from a worker/thread, never from the game thread
+// (AssertNotMainThread trips otherwise). Host Jobs_ScopeEnter/Exit verbs link
+// the scope to the owner token when present (SAM-57).
+class Scope {
+public:
+    // SAM-57: structured scope поверх Jobs_ScopeEnter/Exit: хост гарантирует,
+    // что unload/reload ждёт или отменяет все задачи scope. Без вербов —
+    // прежний fn::Scope + owner-токен (совместимость).
+    explicit Scope(uint64_t owner) noexcept : owner_(owner) {
+        if (auto* api = ::dota::detail::g_Api; api && api->Jobs_ScopeEnter)
+            scope_ = api->Jobs_ScopeEnter(owner);
+    }
+
+    Scope(const Scope&) = delete;
+    Scope& operator=(const Scope&) = delete;
+
+    // Деструктор НЕ трогает хост: Jobs_ScopeExit дренирует до таймаута хоста
+    // (10с), скрытый блок в noexcept-деструкторе запрещён — контракт
+    // «never blocks», как у dota::jobs::Scope без магии в деструкторе.
+    // Незакрытый scope подбирает CancelByOwner при unload (host стирает
+    // запись scope и стек owner_scopes_); результат карантина (false) и
+    // повторный выход — только через явный JoinAll.
+    ~Scope() noexcept = default;
+
+    template <typename Sender>
+    requires exec::detail::IsSender<std::remove_cvref_t<Sender>>
+    bool Spawn(Sender&& sender) noexcept {
+        return inner_.Spawn(std::forward<Sender>(sender));
+    }
+
+    void CancelAll() noexcept { inner_.CancelAll(); }
+    bool PollReady() const noexcept { return inner_.PollReady(); }
+
+    // false = карантин хоста (задачи scope живы): unload запрещён, повторный
+    // JoinAll или CancelByOwner при unload добьёт scope.
+    bool JoinAll(dota::Duration timeout) noexcept {
+        AssertNotMainThread("fn::par::Scope::JoinAll must not run on main thread");
+        const bool ok = inner_.JoinAll(timeout);
+        const bool host_ok = ExitHostScope(); // дренирует scope хоста (до 10с)
+        return ok && host_ok;
+    }
+
+    bool JoinAll() noexcept { return JoinAll(dota::Duration{30.0f}); }
+
+    uint64_t Owner() const noexcept { return owner_; }
+    uint64_t HostScope() const noexcept { return scope_; }
+
+private:
+    bool ExitHostScope() noexcept {
+        if (scope_ == 0)
+            return true;
+        bool ok = true;
+        if (auto* api = ::dota::detail::g_Api; api && api->Jobs_ScopeExit)
+            ok = api->Jobs_ScopeExit(scope_);
+        if (ok)
+            scope_ = 0; // карантин: scope_ сохранён для повтора
+        return ok;
+    }
+
+    uint64_t owner_ = 0;
+    uint64_t scope_ = 0;
+    ::fn::Scope inner_{};
+};
+
+// Structured fork-join: f receives a Scope&, all spawned work completes (or
+// is cancelled with timeout) before scope() returns. Returns true when every
+// spawned sender finished.
+template <typename Fn>
+requires std::invocable<Fn&, Scope&>
+inline bool scope(uint64_t owner, Fn&& f,
+                  dota::Duration timeout = dota::Duration{30.0f}) noexcept {
+    Scope s(owner);
+    f(s);
+    return s.JoinAll(timeout);
+}
+
+} // namespace par
+
 } // namespace fn

@@ -70,7 +70,7 @@ public:
       return;
     }
     const float dt = script::Time() - t_issue_;
-    const Vector now = me.GetAbsOrigin();
+    const Vector now = me.Pos().ValueOr(Vector{});
     if (tick_ % 15 == 0 || dt >= 5.0f) {
       const float dx = now.x - from_.x;
       const float dy = now.y - from_.y;
@@ -102,7 +102,7 @@ private:
     CHero me = script::Me();
     if (!me || !me.IsAlive())
       return;
-    from_ = me.GetAbsOrigin();
+    from_ = me.Pos().ValueOr(Vector{});
     dest_ = Vector{from_.x + 300.0f, from_.y, from_.z};
     t_issue_ = script::Time();
     tick_ = 0;

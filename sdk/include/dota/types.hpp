@@ -49,8 +49,64 @@ namespace dota {
 using Hash32 = uint32_t;
 using Hash64 = uint64_t;
 using TopicId = Hash64;
-using Seconds = float;
-using Radians = float;
+
+// Opaque strong time/angle scalars (SAM-62 §3.1). Construction from float is
+// explicit and extraction is only via .value() at the verb boundary
+// (detail:: or the L0 bridge call). No implicit float conversion, no mixed
+// DimensionA + DimensionB arithmetic: Distance + Seconds does not compile.
+// Same-type arithmetic/comparison only. Explicit conversions between the
+// three clock/scalar times (Seconds <-> Duration <-> GameDur) and between
+// Radians <-> AngleDeg are the only cross-type projections.
+struct Seconds {
+  constexpr Seconds() noexcept = default;
+  constexpr explicit Seconds(float s) noexcept : v(s) {}
+
+  constexpr float value() const noexcept { return v; }
+
+  constexpr Seconds operator+(Seconds o) const noexcept { return Seconds{v + o.v}; }
+  constexpr Seconds operator-(Seconds o) const noexcept { return Seconds{v - o.v}; }
+  constexpr Seconds operator*(float k) const noexcept { return Seconds{v * k}; }
+  constexpr Seconds operator/(float k) const noexcept {
+    return k != 0.0f ? Seconds{v / k} : Seconds{};
+  }
+  constexpr Seconds &operator+=(Seconds o) noexcept { v += o.v; return *this; }
+  constexpr Seconds &operator-=(Seconds o) noexcept { v -= o.v; return *this; }
+
+  constexpr bool operator==(const Seconds &) const noexcept = default;
+  constexpr bool operator<(Seconds o) const noexcept { return v < o.v; }
+  constexpr bool operator<=(Seconds o) const noexcept { return v <= o.v; }
+  constexpr bool operator>(Seconds o) const noexcept { return v > o.v; }
+  constexpr bool operator>=(Seconds o) const noexcept { return v >= o.v; }
+
+ private:
+  float v = 0.0f;
+};
+
+struct Radians {
+  constexpr Radians() noexcept = default;
+  constexpr explicit Radians(float r) noexcept : v(r) {}
+
+  constexpr float value() const noexcept { return v; }
+
+  constexpr Radians operator+(Radians o) const noexcept { return Radians{v + o.v}; }
+  constexpr Radians operator-(Radians o) const noexcept { return Radians{v - o.v}; }
+  constexpr Radians operator-() const noexcept { return Radians{-v}; }
+  constexpr Radians operator*(float k) const noexcept { return Radians{v * k}; }
+  constexpr Radians operator/(float k) const noexcept {
+    return k != 0.0f ? Radians{v / k} : Radians{};
+  }
+  constexpr Radians &operator+=(Radians o) noexcept { v += o.v; return *this; }
+  constexpr Radians &operator-=(Radians o) noexcept { v -= o.v; return *this; }
+
+  constexpr bool operator==(const Radians &) const noexcept = default;
+  constexpr bool operator<(Radians o) const noexcept { return v < o.v; }
+  constexpr bool operator<=(Radians o) const noexcept { return v <= o.v; }
+  constexpr bool operator>(Radians o) const noexcept { return v > o.v; }
+  constexpr bool operator>=(Radians o) const noexcept { return v >= o.v; }
+
+ private:
+  float v = 0.0f;
+};
 
 constexpr Hash32 Hash(std::string_view s) noexcept {
   Hash32 h = 2166136261u;
@@ -307,7 +363,7 @@ using Vector = Vec3;
 // Canonical map geometry (single source of truth).
 //
 // Facades (query/prediction/map_aware/services) must not re-declare these
-// values: a live CNPC::GetAttackRange() always wins, and the constants below
+// values: a live CNPC::AttackRange() always wins, and the constants below
 // are the documented fallback for reads that return 0 / are unavailable
 // (headless or mock paths). Changing a number here changes every consumer.
 // ---------------------------------------------------------------------------
@@ -1219,6 +1275,36 @@ struct HeroInfo {
 using UnitInfo = HeroInfo;
 using EntityInfo = HeroInfo;
 
+// Derived vitals computed ONCE from a single snapshot (core layer): one
+// read of hp/max_hp/mana/max_mana, percentages derived locally — instead of
+// N independent raw reads scattered per call site. Pass the pointer from
+// CEntity::Snapshot(); null reads as all-zero, never UB.
+struct VitalDerived {
+  float hp = 0.0f;
+  float max_hp = 0.0f;
+  float pct = 0.0f; // 0..1, 0 when max_hp <= 0
+  float mana = 0.0f;
+  float max_mana = 0.0f;
+  float mana_pct = 0.0f; // 0..1, 0 when max_mana <= 0
+  bool alive = false;
+
+  constexpr bool operator==(const VitalDerived &) const noexcept = default;
+};
+
+constexpr VitalDerived DeriveVitals(const HeroInfo *snap) noexcept {
+  VitalDerived d{};
+  if (!snap)
+    return d;
+  d.hp = snap->hp;
+  d.max_hp = snap->max_hp;
+  d.pct = snap->HealthPct();
+  d.mana = snap->mana;
+  d.max_mana = snap->max_mana;
+  d.mana_pct = snap->ManaPct();
+  d.alive = snap->is_alive;
+  return d;
+}
+
 struct ActionInfo {
   Handle id{};
   Handle owner{};
@@ -1723,6 +1809,14 @@ struct EntityKilledEventAbi {
 };
 
 struct KeyEventAbi {
+  Enum::KeyCode key = Enum::KeyCode::None;
+  Enum::KeyEvent event = Enum::KeyEvent::KeyDown;
+};
+
+// Доменная структура колбэка OnKeyEvent (§4.1, SAM-63): автор получает
+// домен, Abi-транспорт остаётся только на границе AutoWire (legacy-ветка,
+// гейт G11).
+struct KeyEvent {
   Enum::KeyCode key = Enum::KeyCode::None;
   Enum::KeyEvent event = Enum::KeyEvent::KeyDown;
 };

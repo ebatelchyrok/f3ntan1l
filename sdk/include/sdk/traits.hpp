@@ -122,6 +122,8 @@ public:
         return !owner.HasState(UnitState::Stunned) && !owner.HasState(UnitState::Hexed);
     }
 
+    [[deprecated("Use typed ItemId/AbilityId/BuffId/SpecialKey or generated "
+               "dota:: classes instead of magic strings")]]
     float Special(std::string_view key) const noexcept {
         return g_Host && g_Host->data ? g_Host->data->EvalAbilitySpecial(h_, Hash(key), -1) : 0.0f;
     }

@@ -10,7 +10,6 @@
 #include "dota/prediction.hpp"
 #include "dota/query.hpp"
 #include "dota/tactical_intelligence.hpp"
-#include "dota/umbrella_parity.hpp"
 #include "dota/world_objects.hpp"
 
 namespace dota::ctx {
@@ -219,7 +218,7 @@ inline bool CastSmart(
         return true;
     }
     if (Enum::HasFlag(beh, Enum::AbilityBehavior::Point) && target) {
-        ab.CastPosition(target.GetAbsOrigin(), prio, queue);
+        ab.CastPosition(target.Pos().ValueOr(Vector{}), prio, queue);
         return true;
     }
     if (Enum::HasFlag(beh, Enum::AbilityBehavior::NoTarget)) {

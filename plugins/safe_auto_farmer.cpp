@@ -257,7 +257,7 @@ class SafeAutoFarmer {
 
         phase_           = FarmPhase::TowerDeaggro;
         has_active_goal_ = true;
-        active_goal_     = allied_creep->Pos();
+        active_goal_     = allied_creep->Pos().ValueOr(Vector{});
         if (action_limiter_.TryAcquire(Duration{order_throttle_.Get()})) {
             Aggro::DropTowerAggro(me, *allied_creep);
             ++session_stats_->orders_issued;
@@ -268,7 +268,7 @@ class SafeAutoFarmer {
     bool TryRetreat(const CHero& me, Distance hero_danger) noexcept {
         const bool low_hp = me.HealthPct() < FarmTuning::kRetreatHpRatio;
         const bool unsafe = !World::IsPositionSafeForFarming(
-            me.Pos(), me, hero_danger, FarmTuning::kTpDangerRadius, FarmTuning::kTowerSafetyBuffer);
+            me.Pos().ValueOr(Vector{}), me, hero_danger, FarmTuning::kTpDangerRadius, FarmTuning::kTowerSafetyBuffer);
         if (!low_hp && !unsafe) return false;
 
         phase_ = FarmPhase::Retreat;
@@ -389,7 +389,7 @@ class SafeAutoFarmer {
 
     bool TryStackWindowPull(const CHero& me) noexcept {
         if (!allow_stack_.Get() || !GameRules::IsInStackPullWindow()) return false;
-        const Vector my_pos = me.Pos();
+        const Vector my_pos = me.Pos().ValueOr(Vector{});
         for (const auto& camp : monitors::GetNeutralCampsStream()) {
             if (camp.DistanceTo(my_pos) <= FarmTuning::kCampStackSearch) {
                 phase_          = FarmPhase::StackPull;
@@ -419,10 +419,10 @@ class SafeAutoFarmer {
             if (nuke.raw_damage_override < FarmTuning::kMinNukeHpThreshold && !nuke.ability.IsReady()) {
                 continue;
             }
-            float raw_r = nuke.ability.GetCastRange();
+            float raw_r = nuke.ability.CastRange();
             Distance cast_r{raw_r > 0.0f ? raw_r : FarmTuning::kDefaultNukeRange.units};
             CNPC nuke_targets[64]{};
-            auto sol = Spatial::BestCircleAoEInto(me.Pos(), cast_r, FarmTuning::kDefaultNukeAoERadius, creeps,
+            auto sol = Spatial::BestCircleAoEInto(me.Pos().ValueOr(Vector{}), cast_r, FarmTuning::kDefaultNukeAoERadius, creeps,
                                                   std::span<CNPC>(nuke_targets, 64));
             if (sol.hit_count >= FarmTuning::kMinAoENukeCreeps) {
                 phase_ = World::NeutralCreeps().InRadiusOf(me, scan_r).Empty()
@@ -475,7 +475,7 @@ class SafeAutoFarmer {
     bool TryRotateToSafeCamp(const CHero& me, Distance hero_danger, FarmMode mode) noexcept {
         const float now = GameRules::GetGameTime();
         const int32_t lvl = me.GetCurrentLevel();
-        const Vector my_pos = me.Pos();
+        const Vector my_pos = me.Pos().ValueOr(Vector{});
 
         const monitors::CCamp* best_camp = nullptr;
         float best_score = -1e9f;
@@ -599,12 +599,12 @@ public:
         dota::ScratchScope tick_scratch;
         const SoAEntityView soa = World::SoA();
         last_nearby_density_ = dota::simd::CountInRadius2D(
-            soa, me.Pos(), scan_r,
+            soa, me.Pos().ValueOr(Vector{}), scan_r,
             SoAEntityView::kFlagAlive, SoAEntityView::kFlagDormant);
         auto nearby_buf = tick_scratch.AllocSpan<Handle>(16);
         if (!nearby_buf.empty()) {
             (void)dota::simd::CollectInRadius2D(
-                soa, me.Pos(), scan_r, nearby_buf.data(), nearby_buf.size(),
+                soa, me.Pos().ValueOr(Vector{}), scan_r, nearby_buf.data(), nearby_buf.size(),
                 SoAEntityView::kFlagAlive, SoAEntityView::kFlagDormant);
         }
 
@@ -634,7 +634,7 @@ public:
 
         Color col = PhaseColor(phase_);
         if (has_active_goal_) {
-            Draw::Line3D(me.Pos(), active_goal_, col, 2.0f);
+            Draw::Line3D(me.Pos().ValueOr(Vector{}), active_goal_, col, 2.0f);
             Draw::Circle3D(active_goal_, FarmTuning::kCampDrawRadius, col, 2.0f);
         }
 

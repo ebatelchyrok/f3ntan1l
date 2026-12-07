@@ -910,4 +910,152 @@ struct ITinkerBrainService {
     bool   (*DispatchSaveOnModifier)(Handle target_npc, Handle modifier, Handle caster) = nullptr;
 };
 
+// Канонический дом Render-дополнений и Particle (SAM-63 §4.3): перенесено из
+// umbrella_parity.hpp. Render-экстры поверх Render_* верб, Particle — тонкий
+// фасад поверх CParticle; нового ABI нет.
+
+namespace Render {
+
+inline void RoundedProgressRect(Vec2 start, Vec2 end, Color col, float pct,
+                                float rounding = 4.0f,
+                                float thickness = 2.0f) noexcept {
+  if (detail::g_Api && detail::g_Api->Render_RoundedProgressRect) {
+    detail::g_Api->Render_RoundedProgressRect(start, end, col, pct, rounding,
+                                              thickness);
+  }
+}
+
+inline void ShadowRect(Vec2 start, Vec2 end, Color col, float thickness = 8.0f,
+                       float rounding = 4.0f) noexcept {
+  if (detail::g_Api && detail::g_Api->Render_ShadowRect) {
+    detail::g_Api->Render_ShadowRect(start, end, col, thickness, rounding);
+  }
+}
+
+inline void ShadowCircle(Vec2 center, float radius, Color col,
+                         float thickness = 8.0f) noexcept {
+  if (detail::g_Api && detail::g_Api->Render_ShadowCircle) {
+    detail::g_Api->Render_ShadowCircle(center, radius, col, thickness);
+  }
+}
+
+inline void PushClip(Vec2 start, Vec2 end, bool intersect = true) noexcept {
+  if (detail::g_Api && detail::g_Api->Render_PushClip) {
+    detail::g_Api->Render_PushClip(start, end, intersect);
+  }
+}
+
+inline void PopClip() noexcept {
+  if (detail::g_Api && detail::g_Api->Render_PopClip) {
+    detail::g_Api->Render_PopClip();
+  }
+}
+
+inline void SetGlobalAlpha(float alpha) noexcept {
+  if (detail::g_Api && detail::g_Api->Render_SetGlobalAlpha) {
+    detail::g_Api->Render_SetGlobalAlpha(alpha);
+  }
+}
+
+inline void ResetGlobalAlpha() noexcept {
+  if (detail::g_Api && detail::g_Api->Render_ResetGlobalAlpha) {
+    detail::g_Api->Render_ResetGlobalAlpha();
+  }
+}
+
+inline void CenteredNotification(std::string_view text,
+                                 float duration_sec = 2.5f) noexcept {
+  if (detail::g_Api && detail::g_Api->Render_CenteredNotification) {
+    detail::g_Api->Render_CenteredNotification(text, duration_sec);
+  }
+}
+
+inline void CenteredNotification(std::string_view text, Duration dur) noexcept {
+  CenteredNotification(text, dur.seconds);
+}
+
+class ClipGuard {
+  bool active_ = false;
+
+public:
+  explicit ClipGuard(Vec2 start, Vec2 end, bool intersect = true) noexcept
+      : active_(true) {
+    PushClip(start, end, intersect);
+  }
+  ClipGuard(const ClipGuard &) = delete;
+  ClipGuard &operator=(const ClipGuard &) = delete;
+  ClipGuard(ClipGuard &&other) noexcept : active_(other.active_) {
+    other.active_ = false;
+  }
+  ~ClipGuard() noexcept {
+    if (active_)
+      PopClip();
+  }
+};
+
+class AlphaGuard {
+  bool active_ = false;
+
+public:
+  explicit AlphaGuard(float alpha) noexcept : active_(true) {
+    SetGlobalAlpha(alpha);
+  }
+  AlphaGuard(const AlphaGuard &) = delete;
+  AlphaGuard &operator=(const AlphaGuard &) = delete;
+  AlphaGuard(AlphaGuard &&other) noexcept : active_(other.active_) {
+    other.active_ = false;
+  }
+  ~AlphaGuard() noexcept {
+    if (active_)
+      ResetGlobalAlpha();
+  }
+};
+
+} // namespace Render
+
+using RenderClipGuard = Render::ClipGuard;
+using RenderAlphaGuard = Render::AlphaGuard;
+
+namespace Particle {
+
+inline CParticle Create(std::string_view vpcf, Enum::ParticleAttachment attach,
+                        CEntity owner = {}) noexcept {
+  return CParticle::Create(vpcf, attach, owner);
+}
+
+inline void SetControlPoint(int32_t index, int32_t cp, Vector val) noexcept {
+  if (index > 0 && detail::g_Api &&
+      detail::g_Api->Particle_SetControlPoint) {
+    detail::g_Api->Particle_SetControlPoint(index, cp, val);
+  }
+}
+
+inline void
+SetControlPointEnt(int32_t index, int32_t cp, CEntity ent,
+                   Enum::ParticleAttachment attach,
+                   Enum::AttachmentId attach_id = Enum::AttachmentId::Origin,
+                   Vector offset = {}, bool lock_orient = false) noexcept {
+  if (index > 0 && detail::g_Api &&
+      detail::g_Api->Particle_SetControlPointEnt) {
+    detail::g_Api->Particle_SetControlPointEnt(index, cp, ent.Id(), attach,
+                                               static_cast<Hash32>(attach_id),
+                                               offset, lock_orient);
+  }
+}
+
+inline void SetShouldDraw(int32_t index, bool should_draw) noexcept {
+  if (index > 0 && detail::g_Api &&
+      detail::g_Api->Particle_SetShouldDraw) {
+    detail::g_Api->Particle_SetShouldDraw(index, should_draw);
+  }
+}
+
+inline void Destroy(int32_t index) noexcept {
+  if (index > 0 && detail::g_Api && detail::g_Api->Particle_Destroy) {
+    detail::g_Api->Particle_Destroy(index);
+  }
+}
+
+} // namespace Particle
+
 } // namespace dota
