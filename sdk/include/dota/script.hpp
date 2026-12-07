@@ -21,8 +21,8 @@
 // World events. The argument types are the ones AutoWire already binds.
 //   void OnEntityCreate(CEntity)
 //   void OnEntityDestroy(CEntity)
-//   void OnEntityHurt(const EntityHurtEventAbi&)
-//   void OnEntityKilled(const EntityKilledEventAbi&)
+//   void OnEntityHurt(const EntityHurtEvent&)
+//   void OnEntityKilled(const EntityKilledEvent&)
 //   void OnModifierCreate(CNPC parent, CModifier)
 //   void OnModifierDestroy(CNPC parent, CModifier)
 //   void OnParticleCreate(const ParticleCreateEvent&)
@@ -42,7 +42,7 @@
 //   void OnFoWCampActivity(monitors::CCamp camp, CHero enemy, Vector pos)
 //   void OnGameSound(const SoundEventAbi&)
 //   void OnGameStateChange(Enum::GameState old_st, Enum::GameState new_st)
-//   void OnKeyEvent(const KeyEventAbi&)
+//   void OnKeyEvent(const KeyEvent&)
 //   void OnUpdateEx(float dt)
 //   void OnNpcSpawned(CNPC)  OnNpcDying(CNPC)
 //   void OnSetDormant(CNPC, bool dormant)
@@ -52,8 +52,8 @@
 //   void OnChat(const ChatLineEvent&)
 //   void OnOverhead(const OverheadEvent&)
 //   void OnTextInput(const TextInputEvent&)
-//   void OnGameEvent(const GameEventAbi&)
-//   void OnGameEventEx(const GameEventExAbi&)   typed game events (Ex ring);
+//   void OnGameEvent(const GameEventAbi&)              legacy, см. Ex ниже
+//   void OnGameEventEx(const events::GameEventView&) typed game events (Ex ring);
 //              see dota/events.hpp: GameEventView, CopyRecent, FindRecent,
 //              ForEachRecent, Listen(cursor, visitor) subscriptions,
 //              BoundGameEventKey<GetInt/GetFloat/GetStringHash>;

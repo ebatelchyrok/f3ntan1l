@@ -1,4 +1,9 @@
 // Layered reference (SAM-62, owner amendment: no facades as ideology).
+// Порядок мержа с SAM-63 (#12 поверх #11, layered_reference): SAM-62 идёт
+// первой (этот файл — её эталон), SAM-63 ложится сверху и мигрирует её
+// вызовы под канон §4.2 (GetAbsOrigin → Pos().ValueOr): конфликтов пулов
+// нет (sam63_* — отдельные файлы), сьюты сосуществуют (RunSuite40Sam62 +
+// RunSuite40Sam63, см. tests/fentanyl_sdk_tests.cpp).
 // The same tick logic — chase the nearest living enemy hero, cast the first
 // ready unit-target nuke when in range, else close distance — written three
 // times, once per public layer:
@@ -165,7 +170,7 @@ inline void Tick() {
     nuke->CastTarget(target); // low-level: EmitTagged(CastTarget, ...) above
     return;
   }
-  const Vector p = target.GetAbsOrigin();
+  const Vector p = target.Pos().ValueOr(Vector{});
   me.MoveTo(p); // low-level: EmitTagged(MoveToPosition, ...) above
 }
 
@@ -209,7 +214,7 @@ inline void Tick() {
     b.ability = nukes.Value();
   } else {
     b.order = Enum::UnitOrder::MoveToPosition;
-    const Vector p = target.GetAbsOrigin();
+    const Vector p = target.Pos().ValueOr(Vector{});
     b.pos = WorldPos{p.x, p.y, p.z};
   }
   b.issuer = me;

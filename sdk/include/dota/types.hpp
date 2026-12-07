@@ -1813,6 +1813,14 @@ struct KeyEventAbi {
   Enum::KeyEvent event = Enum::KeyEvent::KeyDown;
 };
 
+// Доменная структура колбэка OnKeyEvent (§4.1, SAM-63): автор получает
+// домен, Abi-транспорт остаётся только на границе AutoWire (legacy-ветка,
+// гейт G11).
+struct KeyEvent {
+  Enum::KeyCode key = Enum::KeyCode::None;
+  Enum::KeyEvent event = Enum::KeyEvent::KeyDown;
+};
+
 struct TaggedOrderAbi {
   OrderEvent order{};
   Hash32 tag_hash = 0;

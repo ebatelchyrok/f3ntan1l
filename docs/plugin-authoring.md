@@ -148,8 +148,8 @@ void OnGameEnd();
 
 void OnEntityCreate(CEntity);
 void OnEntityDestroy(CEntity);
-void OnEntityHurt(const EntityHurtEventAbi&);
-void OnEntityKilled(const EntityKilledEventAbi&);
+void OnEntityHurt(const EntityHurtEvent&);
+void OnEntityKilled(const EntityKilledEvent&);
 void OnNpcSpawned(CNPC);
 void OnNpcDying(CNPC);
 void OnModifierCreate(CNPC, CModifier);
@@ -158,18 +158,19 @@ void OnModifierUpdate(CNPC, CModifier);
 void OnUnitInventoryUpdated(CNPC);
 void OnTeleportChanged(const monitors::TeleportInfo&, bool started);
 void OnRoshanChanged(const monitors::RoshanStatus&);
-void OnFocusFire(const FocusFireAlertAbi&);
+void OnFocusFire(const monitors::FocusFireAlert&);
 void OnFoWCampActivity(monitors::CCamp, CHero, Vector);
 void OnLinearProjectileCreate(const monitors::LinearProjectileEvent&);
 void OnLinearProjectileDestroy(uint32_t handle_id);
 void OnTrackingProjectile(const TrackingProjectile&);
 void OnAttackStart(const AttackRecord&);
-void OnUnitAnimation(const UnitAnimationStateAbi&);
+void OnUnitAnimation(const UnitAnimationStateAbi&); // legacy Abi, домен — в планах §4.1
 void OnParticleCreate(const ParticleCreateEvent&);
 void OnGameStateChange(Enum::GameState old_st, Enum::GameState new_st);
-void OnGameEvent(const GameEventExAbi&); // typed payload views — см. §7
+void OnGameEventEx(const events::GameEventView&); // typed payload views — см. §7
+void OnGameEvent(const GameEventAbi&); // legacy транспорт, см. §7
 void OnChat(const ChatLineEvent&);
-void OnKeyEvent(const KeyEventAbi&);
+void OnKeyEvent(const KeyEvent&);
 ```
 
 Правила:
@@ -331,12 +332,12 @@ Live-источника netchannel в текущей сборке нет: live �
 ## 7. Типизированные game events
 
 ```cpp
-void OnGameEvent(const GameEventExAbi& ev) {
-  if (ev.name == static_cast<uint32_t>(GameEventId::DotaPlayerKill)) {
-    auto v = events::payload::DotaPlayerKill::View::From(&ev);
-    if (auto victim = v.VictimUserid())
+void OnGameEventEx(const events::GameEventView& v) {
+  if (v.Id() == GameEventId::DotaPlayerKill) {
+    auto kill = events::From<events::payload::DotaPlayerKill::View>(v);
+    if (auto victim = kill.VictimUserid())
       Log::Info("victim userid");
-    if (auto killer = v.Killer1Userid())
+    if (auto killer = kill.Killer1Userid())
       Log::Info("killer userid");
   }
 }

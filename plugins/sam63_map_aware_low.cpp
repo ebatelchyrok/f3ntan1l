@@ -65,14 +65,15 @@ public:
     Vec3 away{fountain.x, fountain.y, fountain.z};
     if (!low::Traversable(away))
       away = here;
-    low::EmitOrder(OrderEvent{
-                       .order = OrderType::MoveToPosition,
-                       .issuer = me,
-                       .target_pos = away,
-                       .queue = false,
-                       .is_from_script = true,
-                   },
-                   (int32_t)Enum::OrderPriority::EscapeMove, 250);
+    OrderEvent ev{};
+    ev.order = OrderType::MoveToPosition;
+    ev.issuer = me;
+    ev.target_pos = away;
+    ev.queue = false;
+    ev.is_from_script = true;
+    ev.show_effects = true;
+    ev.execute_fast = false;
+    low::EmitOrder(ev, (int32_t)Enum::OrderPriority::EscapeMove, 250);
   }
 };
 

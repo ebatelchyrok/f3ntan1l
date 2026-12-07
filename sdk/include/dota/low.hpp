@@ -134,6 +134,17 @@ inline void EmitOrder(const OrderEvent &ev, int32_t priority,
 // Канонический low-верб выдачи способности: core SubmitAbilityOrder/
 // SubmitItemOrder/CommitCombo собираются в этот же OrderEvent и идут
 // через low::EmitOrder — одна точка, дрейфа магии слоя в слой нет.
+//
+// Побайтовая эквивалентность core-пути по умолчанию
+// (CAbility::SubmitAbilityOrder, entities.hpp): order/ability/
+// target_unit/target_pos/queue — из аргументов; issuer — аргумент
+// вызывающего (предусловие: владелец способности, как Ability_GetOwnerNPC
+// у core); is_from_script — true (дефолт OrderEvent); show_effects —
+// true (= !push при push=false);
+// execute_fast — false (= дефолт перегрузок Cast*/Submit*); ttl —
+// kDefaultOrderTtlMs=250 у core, здесь задаётся явно. Недефолтные флаги
+// (execute_fast=true, show_effects=false) — только через low::EmitOrder
+// с собранным вручную OrderEvent, без посредников.
 inline void EmitAbilityOrder(Handle issuer, Handle ability, OrderType order,
                              Handle target_unit, Vec3 target_pos, bool queue,
                              int32_t priority, uint32_t ttl_ms) noexcept {
@@ -146,6 +157,7 @@ inline void EmitAbilityOrder(Handle issuer, Handle ability, OrderType order,
   ev.queue = queue;
   ev.is_from_script = true;
   ev.show_effects = true;
+  ev.execute_fast = false;
   EmitOrder(ev, priority, ttl_ms);
 }
 
@@ -157,6 +169,12 @@ struct SnapshotTick {
   bool has_tick = false;
 };
 
+// Контракт: has_tick=true означает полный срез (тик + SoA-колонки).
+// tick без колонок и колонки без тика бесполезны по отдельности, поэтому
+// частичный результат не возвращается: has_tick=false без cols — это
+// «снимка нет» в обоих случаях (нет верба тика или нет верба среза).
+// Пустой, но валидный срез (tick есть, сущностей 0) — это has_tick=true
+// при cols.count==0; вызывающий различает их по has_tick/cols.count.
 inline SnapshotTick SnapshotNow() noexcept {
   SnapshotTick s;
   if (!detail::g_Api)
@@ -282,6 +300,46 @@ inline float AbilityCastPoint(Handle ab) noexcept {
   return (detail::g_Api && detail::g_Api->Ability_GetCastPoint)
              ? detail::g_Api->Ability_GetCastPoint(ab)
              : 0.0f;
+}
+
+// ---- состояние и инвентарь 1:1 (те же вербы, что у CNPC) ----
+
+inline bool HasState(Handle h, Enum::ModifierState state) noexcept {
+  return (detail::g_Api && detail::g_Api->NPC_HasState)
+             ? detail::g_Api->NPC_HasState(h, state)
+             : false;
+}
+
+inline bool HasModifier(Handle h, Hash32 buff_id) noexcept {
+  return (detail::g_Api && detail::g_Api->NPC_HasModifierById)
+             ? detail::g_Api->NPC_HasModifierById(h, buff_id)
+             : false;
+}
+
+inline Handle ItemById(Handle npc, Hash32 item_id,
+                       bool only_active_slots = true) noexcept {
+  return (npc.IsValid() && detail::g_Api && detail::g_Api->NPC_GetItemById)
+             ? detail::g_Api->NPC_GetItemById(npc, item_id, only_active_slots)
+             : Handle{};
+}
+
+inline float NpcArmor(Handle h) noexcept {
+  return (detail::g_Api && detail::g_Api->NPC_GetPhysicalArmor)
+             ? detail::g_Api->NPC_GetPhysicalArmor(h)
+             : 0.0f;
+}
+
+inline float HullRadius(Handle h) noexcept {
+  return (detail::g_Api && detail::g_Api->NPC_GetHullRadius)
+             ? detail::g_Api->NPC_GetHullRadius(h)
+             : 32.0f;
+}
+
+inline Vec3 PredictPos(Handle h, float ahead_sec,
+                       bool clamp_path = false) noexcept {
+  return (detail::g_Api && detail::g_Api->NPC_PredictPos)
+             ? detail::g_Api->NPC_PredictPos(h, ahead_sec, clamp_path)
+             : UnitPos(h);
 }
 
 // ---- навигация и предсказание 1:1 ----

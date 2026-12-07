@@ -519,7 +519,22 @@ public:
   // (index + serial), so a despawned entity resolves to null instead of
   // aliasing a recycled index. Use-after-despawn is a null snapshot here
   // (and an empty Option at every As<T>() site), never UB.
-  bool IsLive() const noexcept { return Snapshot() != nullptr; }
+  // SAM-63 §4.4/1:1: when the host does not implement the snapshot verb
+  // there is no serial to check — liveness falls back to the same plain
+  // Entity_IsAlive verb that low::UnitAlive reads, instead of reporting
+  // every live entity as empty. No API, no datum: "no data" stays an empty
+  // Option downstream, never 0.
+  bool IsLive() const noexcept {
+    if (!h_.IsValid())
+      return false;
+    if (!detail::g_Api)
+      return false;
+    if (!detail::g_Api->Entity_GetSnapshot) {
+      return detail::g_Api->Entity_IsAlive ? detail::g_Api->Entity_IsAlive(h_)
+                                           : true;
+    }
+    return Snapshot() != nullptr;
+  }
 
   // Канон §4.2: единственное имя — Team(); GetTeamNum удалён.
   Enum::TeamNum Team() const noexcept {
@@ -576,11 +591,14 @@ public:
     if (auto *p = Raw<::sdk::C_BaseEntity>())
       return fn::Option<int32_t>{p->m_iHealth()};
 #endif
+    // 1:1 over the same Entity_GetHealth verb that low::UnitHealth reads:
+    // invalid handle, missing API, or missing verb is "no data" (empty),
+    // never 0 inside the Option.
+    if (!h_.IsValid() || !detail::g_Api || !detail::g_Api->Entity_GetHealth)
+      return {};
     if (!IsLive())
       return {};
-    return fn::Option<int32_t>{detail::g_Api
-                                  ? detail::g_Api->Entity_GetHealth(h_)
-                                  : 0};
+    return fn::Option<int32_t>{detail::g_Api->Entity_GetHealth(h_)};
   }
 
   fn::Option<int32_t> MaxHealth() const noexcept {
@@ -588,11 +606,12 @@ public:
     if (auto *p = Raw<::sdk::C_BaseEntity>())
       return fn::Option<int32_t>{p->m_iMaxHealth()};
 #endif
+    // Same 1:1 contract as Health() above.
+    if (!h_.IsValid() || !detail::g_Api || !detail::g_Api->Entity_GetMaxHealth)
+      return {};
     if (!IsLive())
       return {};
-    return fn::Option<int32_t>{detail::g_Api
-                                  ? detail::g_Api->Entity_GetMaxHealth(h_)
-                                  : 0};
+    return fn::Option<int32_t>{detail::g_Api->Entity_GetMaxHealth(h_)};
   }
   float HealthPct() const noexcept {
     int32_t max_hp = MaxHealth().ValueOr(0);
@@ -622,11 +641,12 @@ public:
       }
     }
 #endif
+    // 1:1 over the same Entity_GetAbsOrigin verb that low::UnitPos reads.
+    if (!h_.IsValid() || !detail::g_Api || !detail::g_Api->Entity_GetAbsOrigin)
+      return {};
     if (!IsLive())
       return {};
-    return fn::Option<Vector>{detail::g_Api
-                                 ? detail::g_Api->Entity_GetAbsOrigin(h_)
-                                 : Vector{}};
+    return fn::Option<Vector>{detail::g_Api->Entity_GetAbsOrigin(h_)};
   }
 
   float Dist2D(CEntity other) const noexcept {
@@ -1524,20 +1544,23 @@ public:
     if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
       return fn::Option<float>{p->m_flMana()};
 #endif
+    if (!h_.IsValid() || !detail::g_Api || !detail::g_Api->NPC_GetMana)
+      return {};
     if (!IsLive())
       return {};
-    return fn::Option<float>{detail::g_Api ? detail::g_Api->NPC_GetMana(h_)
-                                           : 0.0f};
+    return fn::Option<float>{detail::g_Api->NPC_GetMana(h_)};
   }
+  // 1:1 over the same NPC_GetMaxMana verb that low::NpcMaxMana reads.
   fn::Option<float> MaxMana() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
       return fn::Option<float>{p->m_flMaxMana()};
 #endif
+    if (!h_.IsValid() || !detail::g_Api || !detail::g_Api->NPC_GetMaxMana)
+      return {};
     if (!IsLive())
       return {};
-    return fn::Option<float>{detail::g_Api ? detail::g_Api->NPC_GetMaxMana(h_)
-                                           : 0.0f};
+    return fn::Option<float>{detail::g_Api->NPC_GetMaxMana(h_)};
   }
   float ManaPct() const noexcept {
     float max_m = MaxMana().ValueOr(0.0f);
@@ -3371,6 +3394,26 @@ inline fn::Result<bool, CastError>
 CAbility::CanCast(const CNPC &target) const noexcept {
   return CanCast(GetOwnerNPC(), target);
 }
+
+// Доменные структуры колбэков (§4.1, SAM-63): авторские OnEntityHurt /
+// OnEntityKilled получают домен, а не Abi-транспорт. AutoWire
+// (menu_and_callbacks.hpp) строит их из EntityHurtEventAbi /
+// EntityKilledEventAbi на границе; Abi-ветки там же — legacy для старого
+// кода, новые подписчики используют эти структуры (гейт G11).
+struct EntityHurtEvent {
+  CEntity source{};
+  CEntity target{};
+  CAbility ability{};
+  float damage = 0.0f;
+  float game_time = 0.0f;
+};
+
+struct EntityKilledEvent {
+  CEntity source{};
+  CEntity target{};
+  CAbility ability{};
+  float game_time = 0.0f;
+};
 
 class Storage {
 public:

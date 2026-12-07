@@ -940,12 +940,12 @@ inline bool IsGameInProgress() noexcept {
   return State() == Enum::GameState::GameInProgress;
 }
 
+// Канон §4.2: единственное имя — Mode(); GetGameMode удалён (раунд 1).
 inline Enum::GameMode Mode() noexcept {
   return (detail::g_Api && detail::g_Api->GameRules_GetGameMode)
              ? detail::g_Api->GameRules_GetGameMode()
              : Enum::GameMode::None;
 }
-inline Enum::GameMode GetGameMode() noexcept { return Mode(); }
 
 inline bool IsDaytime() noexcept {
   return (detail::g_Api && detail::g_Api->GameRules_IsDaytime)

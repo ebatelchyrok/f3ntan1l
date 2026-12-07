@@ -13706,6 +13706,10 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite38(host, api);
   ok = ok && RunSuite39();
   ok = ok && RunSuite41(host, api);
+  // Порядок мержа SAM-62 → SAM-63: #11 (layered_reference) идёт первой,
+  // эта ветка ложится сверху; конфликты эталонов разрулены здесь —
+  // пулы не пересекаются (layered_reference.cpp vs sam63_*.cpp),
+  // вызовы SAM-62 мигрированы под канон §4.2, обе сьюты зелёные рядом.
   ok = ok && RunSuite40Sam62(host, api);
   ok = ok && RunSuite40Sam63(host, api);
   // RunSuite40Sam65 — переименованный RunSuite40 из dev (тот же сьют

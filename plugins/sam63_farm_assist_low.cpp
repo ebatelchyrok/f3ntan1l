@@ -1,16 +1,42 @@
 // SAM-63 эталон (б-low): last-hit целиком на low.
 //
-// Только low:: : LocalHero/CreepsInto/UnitAlive/UnitTeam/UnitPos/UnitHealth/
-// PredictHp + EmitOrder. wait-семантика — та же, что у farm::BestLastHit:
+// Только low:: + кодоген-ID (поля схемы, ноль строк-имён):
+// LocalHero/CreepsInto/UnitAlive/UnitTeam/UnitPos/UnitHealth/PredictHp +
+// EmitOrder. wait-семантика — та же, что у farm::BestLastHit:
 // удар с упреждением бьёт впустую, тик выжидаем (см. sam63_farm_assist.cpp).
-// Порог добивания здесь — inline-оценка (75 hp / 200u): точный урон атаки
-// считает core farm::EstimatedAttackDamageTo.
+// Порог добивания — та же оценка, что core EstimatedAttackDamageTo:
+// min+bonus через low::GetField (хэши полей из кодогена, имён нет),
+// броня через low::NpcArmor, множитель — канонический
+// detail::PhysicalDamageMultiplier (единственное место формулы, гейт G10math).
 
+#include "dota/generated/schema_fields.gen.hpp"
+#include <dota/entities.hpp> // только detail::PhysicalDamageMultiplier (G10math)
 #include <dota/low.hpp>
 
 using namespace dota;
 
 class Sam63FarmAssistLow {
+  // Оценка урона атаки 1:1 с CNPC::EstimatedAttackDamageTo(use_min_damage).
+  static float EstimatedAttackDamage(Handle me, Handle creep) noexcept {
+    const Hash32 mod = low::kClientMod();
+    const int32_t dmin =
+        low::GetField<int32_t>(
+            me, mod,
+            schema::FieldTrait<schema::FieldId::m_iDamageMin>::kHash)
+            .ValueOr(0);
+    const int32_t bonus =
+        low::GetField<int32_t>(
+            me, mod,
+            schema::FieldTrait<schema::FieldId::m_iDamageBonus>::kHash)
+            .ValueOr(0);
+    const float raw = static_cast<float>(dmin + bonus);
+    if (raw <= 0.0f)
+      return 0.0f;
+    const float mult =
+        detail::PhysicalDamageMultiplier(low::NpcArmor(creep));
+    return raw * mult;
+  }
+
 public:
   void OnUpdate() {
     const Handle me = low::LocalHero();
@@ -38,7 +64,8 @@ public:
       const float predicted = low::PredictHp(c, 0.35f);
       if (predicted <= 0.0f && hp > 0)
         continue;
-      if (hp > 75)
+      // Добиваем, только если оценка урона покрывает HP — как core.
+      if (static_cast<float>(hp) > EstimatedAttackDamage(me, c))
         continue;
       if (!have || hp < best_hp) {
         best = c;
