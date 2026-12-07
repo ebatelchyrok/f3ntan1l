@@ -4029,6 +4029,30 @@ bool RunSuite6e(const HostBindings& host,
     CHECK(!b.Pop(e));
   }
 
+  // §7 subscription chain: `.buffer(N, policy)` is the EventBuffer above;
+  // `.on(sched)` drains it on a scheduler; `.subscribe` is the consumer
+  // loop (the §17 recipe). Drain exactly once: every pushed event is
+  // consumed and the buffer stays empty afterwards.
+  {
+    fn::exec::EventBuffer<int> sub(4, fn::exec::Overflow::DropOldest);
+    CHECK(sub.Push(10) && sub.Push(20) && sub.Push(30));
+    int drained_sum = 0;
+    int drained_n   = 0;
+    auto sub_r = SyncOffMain(fn::exec::On(
+        fn::exec::WorkerPool(),
+        fn::exec::Just(0) | fn::exec::Then([&](int) noexcept {
+          int e = 0;
+          while (sub.Pop(e)) {
+            drained_sum += e;
+            ++drained_n;
+          }
+          return drained_n;
+        })));
+    CHECK(sub_r.IsOk() && sub_r.Value() == 3);
+    CHECK(drained_sum == 60 && drained_n == 3);
+    CHECK(sub.Empty());
+  }
+
   dota::PhaseBeacon::SetCurrent(saved_phase);
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   std::printf("[Suite 6e] PASSED\n");

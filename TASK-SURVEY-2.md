@@ -230,7 +230,6 @@ VERDICT: APPROVE
  sdk/include/fn/exec.hpp      | 4350 +++++++++++++++++++++++++++++++++++++++++-
  tests/fentanyl_sdk_tests.cpp |  557 ++++++
  3 files changed, 4835 insertions(+), 77 deletions(-)
-
 ```
 
 ## Что сделать

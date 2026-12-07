@@ -283,11 +283,15 @@ enum class Overflow : uint8_t {
 //    the ExecError channel only: their `error_type` is ExecError and their
 //    receivers take ExecError, so feeding a domain-E sender into an adapter
 //    is a compile-time error by structure (scoped enums do not convert —
-//    no silent collapse). E-variance inside adapters (E-combination rules
-//    for multi-arm when_all/when_any/let_error and adapter-side E mapping)
-//    is out of scope for this step: it needs an Owner decision plus a rework
-//    of every receiver. Domain wires travel via factories, AnySender,
-//    AsyncSlot and the SyncWait* terminals, which are generic over E.
+//    no silent collapse). This is the recorded SAM-58 scope decision:
+//    adapter-side E-variance (E-combination rules for multi-arm
+//    when_all/when_any/let_error and adapter-side E mapping) transfers to
+//    SAM-60 explicitly, where the phased emission verbs land next to the
+//    E-combining receivers; the open point there is whether multi-arm
+//    adapters require one common wire E or map arm errors. Domain wires
+//    travel via factories, AnySender, AsyncSlot and the SyncWait*
+//    terminals, which are generic over E (machine-checked below and at the
+//    erasure boundary).
 //  - ToExecError survives only for the ExecError-channel adapter internals
 //    (Then/Upon* unwrapping author Result<U, E>); it is no longer on the
 //    factory/erasure/terminal path. ToWireError maps ExecError control codes
@@ -331,6 +335,21 @@ requires (!std::is_same_v<std::remove_cvref_t<E>, ExecError>)
 inline constexpr ExecError ToExecError(const E&) noexcept {
     return ExecError::Failed;
 }
+
+// Mapping contract, machine-checked (§1): ExecError is the identity wire;
+// a domain wire keeps Cancelled/None and degrades every other control code
+// to the domain Failed (those codes can only originate inside
+// ExecError-channel machinery, never on a native domain wire).
+static_assert(IsWireError<ExecError> && IsWireError<CastError> &&
+              IsWireError<OrderError>);
+static_assert(ToWireError<ExecError>(ExecError::WrongThread) ==
+              ExecError::WrongThread);
+static_assert(ToWireError<CastError>(ExecError::Cancelled) ==
+              CastError::Cancelled);
+static_assert(ToWireError<CastError>(ExecError::Timeout) == CastError::Failed);
+static_assert(ToWireError<OrderError>(ExecError::DeadlineExceeded) ==
+              OrderError::Failed);
+static_assert(ToWireError<OrderError>(ExecError::None) == OrderError::None);
 
 // Per-module game-thread quantum (design 6.6). Owned explicitly by the module
 // (member/HotState slot) — no hidden global state. The plugin tick driver
@@ -5156,6 +5175,22 @@ class AnySender : detail::SenderTag {
                                                std::move(rcvr), false);
     }
 };
+
+// §1 wire-E locks (SAM-58 contract, machine-checked): factories and erasure
+// preserve the domain wire end to end; the ExecError channel of the
+// pass-through adapters is the scope recorded in the §1 note above
+// (adapter E-variance is the explicit SAM-60 transfer).
+static_assert(std::is_same_v<detail::JustErrorSender<CastError>::error_type, CastError>,
+              "domain factories keep the wire E (sender<T, E>)");
+static_assert(std::is_same_v<detail::WireErrorOrExec<detail::JustErrorSender<OrderError>>::type,
+                             OrderError>,
+              "typed senders keep E, untyped ones fall back to ExecError");
+static_assert(std::is_same_v<AnySender<int, CastError>::error_type, CastError>,
+              "erasure boundary preserves the wire E");
+static_assert(std::is_same_v<detail::ContinuesOnSender<detail::JustSender<int>,
+                                                       detail::WorkerPoolScheduler>::error_type,
+                             ExecError>,
+              "SAM-58 adapters speak the ExecError channel (explicit SAM-60 transfer)");
 
 // start_detached(sender, owner): fire-and-forget on a quota box. The result
 // is dropped; the block frees itself at completion. Owner token overrides
