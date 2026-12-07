@@ -754,7 +754,7 @@ inline void *CommandBase(uint16_t handle) noexcept {
 } // namespace CvarProbe
 
 // Named Localize, not Localizer: dota::Localizer is an alias of GameLocalizer
-// in umbrella_parity.hpp, and a namespace alias cannot be reopened.
+// (same header below), and a namespace alias cannot be reopened.
 namespace Localize {
 
 // Returns a token translation. On a miss the engine echoes the input token
@@ -854,9 +854,8 @@ inline bool SetCursorBias(void *hwnd, float x, float y, float scale_x,
 
 } // namespace Input
 
-// Named ParticleFx, not Particle: dota::Particle is defined in
-// umbrella_parity.hpp, which is included after this header, so reopening it
-// would need types that do not exist yet. The facade returns the engine's
+// Named ParticleFx, not Particle: dota::Particle lives in dota/services.hpp
+// (canonical home since SAM-63 §4.3). The facade returns the engine's
 // particle-effect id (0 on failure); wrap it with dota::CParticle at the call
 // site when a typed handle is wanted.
 namespace ParticleFx {
@@ -902,5 +901,161 @@ inline bool CreateCollection(const char *name, void *&out_effect) noexcept {
 }
 
 } // namespace ParticleFx
+
+// Канонический дом Engine::SetQuickBuy + Panorama-enum + MiniMap/Chat/
+// GameLocalizer (SAM-63 §4.3): перенесено из umbrella_parity.hpp.
+// Тонкие вербы поверх существующих Engine_*/Panorama_*/MiniMap_*/Chat_*
+// вызовов; нового ABI нет.
+
+namespace Engine {
+
+inline void SetQuickBuy(ItemId id, bool reset = true) noexcept {
+  if (detail::g_Api && detail::g_Api->Engine_SetQuickBuy) {
+    detail::g_Api->Engine_SetQuickBuy(static_cast<Hash32>(id), reset);
+  }
+}
+
+} // namespace Engine
+
+namespace Panorama {
+
+inline bool IsPanelVisible(Enum::PanelId id) noexcept {
+  return IsPanelVisible(static_cast<Hash32>(id));
+}
+
+inline Rect GetPanelRect(Enum::PanelId id) noexcept {
+  return GetPanelRect(static_cast<Hash32>(id));
+}
+
+} // namespace Panorama
+
+namespace MiniMap {
+
+inline void Ping(Vector world_pos,
+                 Enum::PingType type = Enum::PingType::Normal) noexcept {
+  if (detail::g_Api && detail::g_Api->MiniMap_Ping) {
+    detail::g_Api->MiniMap_Ping(world_pos, type);
+  }
+}
+
+inline void DrawCircle(Vector world_pos, Color col,
+                       float size = 6.0f) noexcept {
+  if (detail::g_Api && detail::g_Api->MiniMap_DrawCircle) {
+    detail::g_Api->MiniMap_DrawCircle(world_pos, col, size);
+  }
+}
+
+inline void Line(Vector from, Vector to, Color col,
+                 float thickness = 2.0f) noexcept {
+  if (detail::g_Api && detail::g_Api->MiniMap_DrawLine) {
+    detail::g_Api->MiniMap_DrawLine(from, to, col, thickness);
+    return;
+  }
+  DrawCircle(from, col, thickness);
+  DrawCircle(to, col, thickness);
+}
+
+inline void DrawHeroIcon(HeroId hero_id, Vector world_pos,
+                         Color col = Color::White(),
+                         float size = 24.0f) noexcept {
+  if (detail::g_Api && detail::g_Api->MiniMap_DrawHeroIcon) {
+    detail::g_Api->MiniMap_DrawHeroIcon(static_cast<Hash32>(hero_id), world_pos,
+                                        col, size);
+  }
+}
+
+inline bool IsCursorOnMinimap() noexcept {
+  return (detail::g_Api && detail::g_Api->MiniMap_IsCursorOnMinimap)
+             ? detail::g_Api->MiniMap_IsCursorOnMinimap()
+             : false;
+}
+
+inline Vec2 WorldToMinimap(Vector world_pos) noexcept {
+  return (detail::g_Api && detail::g_Api->Gui_WorldToMinimap)
+             ? detail::g_Api->Gui_WorldToMinimap(world_pos)
+             : Vec2{};
+}
+
+inline Vector MinimapToWorld(Vec2 screen_pt) noexcept {
+  return (detail::g_Api && detail::g_Api->Gui_MinimapToWorld)
+             ? detail::g_Api->Gui_MinimapToWorld(screen_pt)
+             : Vector{};
+}
+
+} // namespace MiniMap
+
+namespace GameLocalizer {
+
+inline std::string_view FindToken(Hash32 token_hash) noexcept {
+  return (detail::g_Api && detail::g_Api->Localizer_FindToken)
+             ? detail::g_Api->Localizer_FindToken(token_hash)
+             : std::string_view{};
+}
+
+inline std::string_view FindAbilityName(AbilityId id) noexcept {
+  return (detail::g_Api && detail::g_Api->Localizer_FindAbilityName)
+             ? detail::g_Api->Localizer_FindAbilityName(static_cast<Hash32>(id))
+             : std::string_view{};
+}
+
+inline std::string_view FindItemName(ItemId id) noexcept {
+  return (detail::g_Api && detail::g_Api->Localizer_FindItemName)
+             ? detail::g_Api->Localizer_FindItemName(static_cast<Hash32>(id))
+             : std::string_view{};
+}
+
+inline std::string_view FindNpcName(HeroId id) noexcept {
+  return (detail::g_Api && detail::g_Api->Localizer_FindNpcName)
+             ? detail::g_Api->Localizer_FindNpcName(static_cast<Hash32>(id))
+             : std::string_view{};
+}
+
+inline std::string_view FindNpcName(UnitClassId id) noexcept {
+  return (detail::g_Api && detail::g_Api->Localizer_FindNpcName)
+             ? detail::g_Api->Localizer_FindNpcName(static_cast<Hash32>(id))
+             : std::string_view{};
+}
+
+} // namespace GameLocalizer
+
+namespace Localizer = GameLocalizer;
+
+namespace Chat {
+
+inline void PrintClient(std::string_view channel,
+                        std::string_view text) noexcept {
+  if (detail::g_Api && detail::g_Api->Chat_PrintClient) {
+    detail::g_Api->Chat_PrintClient(channel, text);
+  }
+}
+
+inline void Say(std::string_view channel, std::string_view text) noexcept {
+  if (detail::g_Api && detail::g_Api->Chat_Say) {
+    detail::g_Api->Chat_Say(channel, text);
+  }
+}
+
+inline void PrintClient(Enum::ChatChannel channel,
+                        std::string_view text) noexcept {
+  PrintClient(Enum::ChatChannelName(channel), text);
+}
+
+inline void Say(Enum::ChatChannel channel, std::string_view text) noexcept {
+  Say(Enum::ChatChannelName(channel), text);
+}
+
+inline void Roll(int32_t min_val, int32_t max_val) noexcept {
+  if (detail::g_Api && detail::g_Api->Chat_Roll) {
+    detail::g_Api->Chat_Roll(min_val, max_val);
+  }
+}
+
+inline void Flip() noexcept {
+  if (detail::g_Api && detail::g_Api->Chat_Flip) {
+    detail::g_Api->Chat_Flip();
+  }
+}
+
+} // namespace Chat
 
 } // namespace dota

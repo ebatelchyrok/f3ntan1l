@@ -2,6 +2,7 @@
 
 #include "dota/async.hpp"
 #include "dota/detail/runtime_bind.hpp"
+#include "dota/events.hpp"
 #include "dota/monitors.hpp"
 #include "dota/net.hpp"
 #include "dota/prediction.hpp"
@@ -1322,6 +1323,28 @@ void AutoWireCallbacks(ScriptT *instance, int32_t priority = 500) noexcept {
         instance, priority);
   }
 
+  // Domain branch (§4.1): new code receives EntityHurtEvent.
+  if constexpr (requires(const EntityHurtEvent &ev) {
+                  instance->OnEntityHurt(ev);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnEntityHurt,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(EntityHurtEventAbi)) {
+            const auto *raw = static_cast<const EntityHurtEventAbi *>(payload);
+            const EntityHurtEvent ev{CEntity(raw->source),
+                                     CEntity(raw->target),
+                                     CAbility(raw->ability), raw->damage,
+                                     raw->game_time};
+            static_cast<ScriptT *>(p)->OnEntityHurt(ev);
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  // Legacy Abi passthrough (grandfathered, gate G11): old code keeps
+  // working, new subscribers use the domain branch above.
   if constexpr (requires(const EntityHurtEventAbi &ev) {
                   instance->OnEntityHurt(ev);
                 }) {
@@ -1337,6 +1360,28 @@ void AutoWireCallbacks(ScriptT *instance, int32_t priority = 500) noexcept {
         instance, priority);
   }
 
+  // Domain branch (§4.1): new code receives EntityKilledEvent.
+  if constexpr (requires(const EntityKilledEvent &ev) {
+                  instance->OnEntityKilled(ev);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnEntityKilled,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(EntityKilledEventAbi)) {
+            const auto *raw =
+                static_cast<const EntityKilledEventAbi *>(payload);
+            const EntityKilledEvent ev{CEntity(raw->source),
+                                       CEntity(raw->target),
+                                       CAbility(raw->ability),
+                                       raw->game_time};
+            static_cast<ScriptT *>(p)->OnEntityKilled(ev);
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  // Legacy Abi passthrough (grandfathered, gate G11).
   if constexpr (requires(const EntityKilledEventAbi &ev) {
                   instance->OnEntityKilled(ev);
                 }) {
@@ -1553,6 +1598,25 @@ void AutoWireCallbacks(ScriptT *instance, int32_t priority = 500) noexcept {
         instance, priority);
   }
 
+  // Domain branch (§4.1): new code receives the typed payload view
+  // (events::GameEventView, same object the polling path uses).
+  if constexpr (requires(const events::GameEventView &v) {
+                  instance->OnGameEventEx(v);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnGameEventEx,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(GameEventExAbi)) {
+            const events::GameEventView v(
+                static_cast<const GameEventExAbi *>(payload));
+            static_cast<ScriptT *>(p)->OnGameEventEx(v);
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  // Legacy Abi passthrough (grandfathered, gate G11).
   if constexpr (requires(const GameEventExAbi &ev) {
                   instance->OnGameEventEx(ev);
                 }) {
@@ -1567,6 +1631,24 @@ void AutoWireCallbacks(ScriptT *instance, int32_t priority = 500) noexcept {
         instance, priority);
   }
 
+  // Domain branch (§4.1): new code receives KeyEvent.
+  if constexpr (requires(const KeyEvent &kev) {
+                  instance->OnKeyEvent(kev);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnKeyEvent,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(KeyEventAbi)) {
+            const auto *raw = static_cast<const KeyEventAbi *>(payload);
+            const KeyEvent kev{raw->key, raw->event};
+            static_cast<ScriptT *>(p)->OnKeyEvent(kev);
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  }
+
+  // Legacy Abi passthrough (grandfathered, gate G11).
   if constexpr (requires(const KeyEventAbi &kev) {
                   instance->OnKeyEvent(kev);
                 }) {

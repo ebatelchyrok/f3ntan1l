@@ -51,15 +51,15 @@ public:
         if (!me || !me.IsAlive() || !me.CanAttack()) return;
         if (!GameRules::IsInStackPullWindow()) return;
 
-        auto camp = Camps::NearestUnclear(me.GetAbsOrigin());
+        auto camp = Camps::NearestUnclear(me.Pos().ValueOr(Vector{}));
         if (!camp) return;
         if (camp->DistTo(me) > StackerTuning::kCampScanRadius) return;
 
         const Vector center = camp->Center();
         fn::Option<CNPC> neutral{};
         for (CNPC c : World::NeutralCreeps().Alive().CanBeAttacked()) {
-            if (!camp->Contains(c.GetAbsOrigin())) continue;
-            if (!neutral.HasValue() || c.GetHealth() < neutral->GetHealth()) {
+            if (!camp->Contains(c.Pos().ValueOr(Vector{}))) continue;
+            if (!neutral.HasValue() || c.Health().ValueOr(0) < neutral->Health().ValueOr(0)) {
                 neutral = fn::Option<CNPC>(c);
             }
         }
@@ -79,7 +79,8 @@ public:
             }
             // Pull issued this minute: leave the box so the camp spawns.
             if (!gate_.TryAcquire(StackerTuning::kOrderGap)) return;
-            Vector dir{center.x - me.GetAbsOrigin().x, center.y - me.GetAbsOrigin().y, 0.0f};
+            const Vector me_pos = me.Pos().ValueOr(Vector{});
+            Vector dir{center.x - me_pos.x, center.y - me_pos.y, 0.0f};
             const float len = fn::Sqrt(dir.x * dir.x + dir.y * dir.y);
             if (len < 1.0f) {
                 dir = Vector{1.0f, 0.0f, 0.0f};

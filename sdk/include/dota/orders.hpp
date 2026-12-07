@@ -13,10 +13,11 @@
 //                   Anything L2 does decomposes into Submit calls shown here.
 //
 // Transport note: Submit goes through Orders_SubmitTagged, the same transport
-// as orders::SubmitTagged / IssueTagged (umbrella_parity.hpp). The direct
-// Order_Submit call sites in entities.hpp / core_entities.hpp stay on their
-// verb: switching transports blind needs a live-game check by the owner, so
-// they are documented as the L0 direct path, not silently rerouted.
+// as orders::SubmitTagged / IssueTagged (same header, canonical home since
+// SAM-63 §4.3). The direct Order_Submit call sites in entities.hpp /
+// core_entities.hpp stay on their verb: switching transports blind needs a
+// live-game check by the owner, so they are documented as the L0 direct
+// path, not silently rerouted.
 
 #include "dota/entities.hpp"
 #include "dota/generated/orders.gen.hpp"
@@ -250,8 +251,9 @@ struct OrderStageEvent {
 
 // Pure stage policy over existing arbitration state: under manual override
 // or a foreign claim the order is vetoed, otherwise allowed. Inputs are
-// explicit booleans (call orders::IsUnderManualOverride / IsUnitClaimedByOther
-// from umbrella_parity.hpp to obtain them); this header stays dependency-free.
+// explicit booleans (call orders::IsUnderManualOverride /
+// IsUnitClaimedByOther above to obtain them); this header stays
+// dependency-free.
 inline OrderStageEvent ReviewOrder(const OrderBuilder &proposal,
                                   bool under_manual_override,
                                   bool claimed_by_other) noexcept {
@@ -288,8 +290,8 @@ ResolveStage(OrderStageEvent &ev) noexcept {
 //
 // Every gate an order must pass — phase, Humanizer tick budget, manual
 // override, foreign claim — composed in this single function. Inputs are
-// explicit values (call IsUnderManualOverride / IsUnitClaimedByOther from
-// umbrella_parity.hpp and Humanizer::OrdersCanBeCastedThisTick to obtain
+// explicit values (call IsUnderManualOverride / IsUnitClaimedByOther above
+// and Humanizer::OrdersCanBeCastedThisTick (dota/human.hpp) to obtain
 // them); this header stays dependency-free, like ReviewOrder above.
 // Fail-closed: any failed gate returns its reason, the host is untouched.
 
@@ -298,6 +300,116 @@ struct OrderGatePolicy {
   Duration manual_window = Duration{0.35f}; // informational: pass the matching read
   int32_t min_budget = 1; // minimum Humanizer budget left to emit
 };
+
+inline bool SubmitTagged(const TaggedOrderAbi &ord) noexcept {
+  if (!detail::g_Api || !detail::g_Api->Orders_SubmitTagged)
+    return false;
+  return detail::g_Api->Orders_SubmitTagged(ord);
+}
+
+inline bool
+IssueTagged(Enum::UnitOrder order, CEntity issuer, CEntity target = {},
+            Vector pos = {}, CAbility ability = {}, Hash32 tag_hash = 0,
+            Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
+            float dedup_window_sec = 0.05f, bool queue = false,
+            bool force_minimap = false) noexcept {
+  TaggedOrderAbi req{};
+  req.order.order = order;
+  req.order.issuer = issuer.Id();
+  req.order.target_unit = target.Id();
+  req.order.target_pos = pos;
+  req.order.ability = ability.Id();
+  req.order.queue = queue;
+  req.order.is_from_script = true;
+  req.tag_hash = tag_hash;
+  req.priority = static_cast<int32_t>(prio);
+  req.ttl_ms = detail::kDefaultOrderTtlMs;
+  req.dedup_window_sec = dedup_window_sec;
+  req.force_minimap = force_minimap;
+  return SubmitTagged(req);
+}
+
+// Per-order typed submit helpers (MoveToPosition, AttackTarget, CastTarget,
+// CastPosition, CastNoTarget and 39 more) are generated in
+// dota/generated/orders_issue.gen.hpp from
+// tools/codegen-cue/canonical_orders.cue. The retired handwritten spelling
+// MoveTo survives as a thin generated wrapper; AttackTarget, CastTarget and
+// CastNoTarget keep their call shapes through new defaults.
+
+inline bool IsUnderManualOverride(CEntity unit,
+                                  Duration window = Duration{0.35f}) noexcept {
+  if (!unit.IsValid() || !detail::g_Api ||
+      !detail::g_Api->Orders_IsUnderManualOverride)
+    return false;
+  return detail::g_Api->Orders_IsUnderManualOverride(unit.Id(), window.seconds);
+}
+
+inline bool ClaimUnit(CEntity unit, uint64_t owner_token, int32_t priority,
+                      Duration duration = Duration{0.25f}) noexcept {
+  if (!unit.IsValid() || !detail::g_Api || !detail::g_Api->Orders_ClaimUnit)
+    return false;
+  return detail::g_Api->Orders_ClaimUnit(unit.Id(), owner_token, priority,
+                                         duration.seconds);
+}
+
+inline void ReleaseUnit(CEntity unit, uint64_t owner_token) noexcept {
+  if (unit.IsValid() && detail::g_Api && detail::g_Api->Orders_ReleaseUnit) {
+    detail::g_Api->Orders_ReleaseUnit(unit.Id(), owner_token);
+  }
+}
+
+inline bool IsUnitClaimedByOther(CEntity unit, uint64_t owner_token) noexcept {
+  if (!unit.IsValid() || !detail::g_Api ||
+      !detail::g_Api->Orders_IsUnitClaimedByOther)
+    return false;
+  return detail::g_Api->Orders_IsUnitClaimedByOther(unit.Id(), owner_token);
+}
+
+class UnitLeaseGuard {
+  CEntity unit_{};
+  uint64_t owner_token_ = 0;
+  bool acquired_ = false;
+
+public:
+  UnitLeaseGuard() noexcept = default;
+  UnitLeaseGuard(CEntity unit, uint64_t owner_token, int32_t priority,
+                 Duration duration = Duration{0.25f}) noexcept
+      : unit_(unit), owner_token_(owner_token) {
+    acquired_ = ClaimUnit(unit_, owner_token_, priority, duration);
+  }
+  UnitLeaseGuard(const UnitLeaseGuard &) = delete;
+  UnitLeaseGuard &operator=(const UnitLeaseGuard &) = delete;
+  UnitLeaseGuard(UnitLeaseGuard &&other) noexcept
+      : unit_(other.unit_), owner_token_(other.owner_token_),
+        acquired_(other.acquired_) {
+    other.acquired_ = false;
+  }
+  UnitLeaseGuard &operator=(UnitLeaseGuard &&other) noexcept {
+    if (this != &other) {
+      Release();
+      unit_ = other.unit_;
+      owner_token_ = other.owner_token_;
+      acquired_ = other.acquired_;
+      other.acquired_ = false;
+    }
+    return *this;
+  }
+  ~UnitLeaseGuard() noexcept { Release(); }
+
+  bool Acquired() const noexcept { return acquired_; }
+  explicit operator bool() const noexcept { return acquired_; }
+
+  void Release() noexcept {
+    if (acquired_) {
+      ReleaseUnit(unit_, owner_token_);
+      acquired_ = false;
+    }
+  }
+};
+
+// ---- Humanizer-as-platform: one order policy, gated on Orders phase -----
+// (канонический дом SubmitTagged/IssueTagged/арбитража выше — перенесено
+// из umbrella_parity.hpp, SAM-63 §4.3)
 
 inline fn::Result<OrderReceipt, OrderError>
 SubmitGated(const OrderBuilder &proposal, const OrderGatePolicy &policy,

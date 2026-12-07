@@ -3,9 +3,11 @@
 #include "dota/async.hpp"
 #include "dota/awareness.hpp"
 #include "dota/entities.hpp"
+#include "dota/monitors.hpp"
 #include "dota/query.hpp"
 #include "dota/services.hpp"
 #include "dota/umbrella_parity.hpp"
+#include "dota/world_objects.hpp"
 #include "fn/option.hpp"
 #include "fn/vec.hpp"
 
@@ -107,7 +109,7 @@ public:
         TrackSlot* slot = FindOrAllocSlot(unit.HandleRaw());
         if (!slot) return;
 
-        Vec3 cur_pos = unit.GetAbsOrigin();
+        Vec3 cur_pos = unit.Pos().ValueOr(Vector{});
         if (slot->count > 0) {
             const Sample& prev = slot->Newest();
             float gap = now_time - prev.t;
@@ -136,7 +138,7 @@ public:
 
     Vector PredictPos(const CNPC& target, Duration lead) const noexcept {
         if (!target) return {};
-        Vector tpos = target.GetAbsOrigin();
+        Vector tpos = target.Pos().ValueOr(Vector{});
         if (lead.seconds <= 0.0f) return tpos;
         if (target.IsStunned() || target.IsRooted() || target.IsHexed()) {
             return tpos;
@@ -245,7 +247,7 @@ inline AoEPlacement BestCircleCenter(
     for (const CNPC& u : units) {
         if (!u || !u.IsAlive() || n >= kMaxUnits) continue;
         preds[n] = PredictPos(u, lead);
-        hps[n]   = static_cast<float>(u.GetHealth());
+        hps[n]   = static_cast<float>(u.Health().ValueOr(0));
         ++n;
     }
     if (n == 0) return best;
@@ -340,7 +342,7 @@ inline LinePlacement BestLineAim(
     for (const CNPC& u : primary_units) {
         if (!u || !u.IsAlive() || pn >= kMaxUnits) continue;
         p_preds[pn] = PredictPos(u, lead);
-        p_hps[pn]   = static_cast<float>(u.GetHealth());
+        p_hps[pn]   = static_cast<float>(u.Health().ValueOr(0));
         ++pn;
     }
     if (pn == 0) return best;
@@ -722,7 +724,7 @@ public:
                 if (elapsed < kCoalesceFloorSec) {
                     return false;
                 }
-                bool cd_spent = save_item && save_item.GetCooldown() > 0.0f;
+                bool cd_spent = save_item && save_item.Cooldown() > 0.0f;
                 if (cd_spent || elapsed >= kGiveUpWindowSec) {
                     s.acquired_at = now_time;
                     s.expire_at   = now_time + ClampTtl(ttl.seconds);
@@ -761,8 +763,8 @@ inline fn::Option<Vector> PickSafeEscapeDest(
     Vector threat_origin,
     Distance push_dist) noexcept {
     if (!me || push_dist.units <= 0.0f) return {};
-    Vector me_pos = me.GetAbsOrigin();
-    Enum::TeamNum my_team = me.GetTeamNum();
+    Vector me_pos = me.Pos().ValueOr(Vector{});
+    Enum::TeamNum my_team = me.Team();
     auto all_heroes = Heroes::All();
 
     constexpr size_t kSteps = 16;
@@ -782,8 +784,8 @@ inline fn::Option<Vector> PickSafeEscapeDest(
         float score = cand.Dist2D(threat_origin);
         float min_enemy_d = 4000.0f;
         for (const CHero& e : all_heroes) {
-            if (!e || !e.IsAlive() || e.IsDormant() || e.GetTeamNum() == my_team) continue;
-            float d = cand.Dist2D(e.GetAbsOrigin());
+            if (!e || !e.IsAlive() || e.IsDormant() || e.Team() == my_team) continue;
+            float d = cand.Dist2D(e.Pos().ValueOr(Vector{}));
             if (d < min_enemy_d) min_enemy_d = d;
         }
         score += 0.5f * min_enemy_d;
@@ -805,7 +807,8 @@ inline bool ExecuteItemSave(
     (void)threat_buff;
     if (!me || !me.IsAlive() || !me.CanUseItems()) return false;
     CItem it = me.GetItemById(static_cast<Hash32>(item_id), true);
-    if (!it || !it.InActiveSlot() || !it.IsReady() || it.GetManaCost() > me.GetMana()) {
+    if (!it || !it.InActiveSlot() || !it.IsReady() ||
+        it.ManaCost() > me.Mana().ValueOr(0.0f)) {
         return false;
     }
 
@@ -861,7 +864,7 @@ inline bool ExecuteItemSave(
 
         case ItemId::HurricanePike:
             if (threat_caster && threat_caster.IsAlive() &&
-                threat_caster.GetTeamNum() != me.GetTeamNum() &&
+                threat_caster.Team() != me.Team() &&
                 !threat_caster.IsMagicImmune() &&
                 me.DistanceTo(threat_caster).units <= 400.0f) {
                 it.CastTarget(threat_caster, kPrio);
@@ -879,9 +882,10 @@ inline bool ExecuteItemSave(
         case ItemId::SuperArcaneBlink:
         case ItemId::SuperOverwhelmingBlink: {
             if (trackers::RecentDamage(me, Duration{3.0f}) > 0.0f) return false;
-            Vector threat_pos = threat_caster
-                                    ? threat_caster.GetAbsOrigin()
-                                    : (me.GetAbsOrigin() + me.Forward2D() * 400.0f);
+            Vector threat_pos =
+                threat_caster
+                    ? threat_caster.Pos().ValueOr(Vector{})
+                    : (me.Pos().ValueOr(Vector{}) + me.Forward2D() * 400.0f);
             auto dest = PickSafeEscapeDest(me, threat_pos, defense::ItemPushDistance(item_id));
             if (!dest.HasValue()) return false;
             it.CastPosition(*dest, kPrio);
@@ -898,7 +902,7 @@ inline Task<bool> TurnThenSelfPush(CHero me, CItem push_item, Vector threat_orig
         co_return false;
     }
     auto safe = PickSafeEscapeDest(me, threat_origin, Distance{600.0f});
-    Vector me_pos = me.GetAbsOrigin();
+    Vector me_pos = me.Pos().ValueOr(Vector{});
     Vector dest = safe.HasValue() ? *safe : (me_pos + threat_origin.DirTo2D(me_pos) * 600.0f);
     AngleDeg desired_yaw{me_pos.AngleTo2D(dest)};
     if (std::fabs(me.Yaw().DeltaTo(desired_yaw).degrees) > 20.0f) {
@@ -963,7 +967,7 @@ inline float EscapeReadiness(const CNPC& target, Duration window) noexcept {
     if (!target || !target.IsAlive()) return 0.0f;
     if (target.IsInvulnerable() || target.IsMagicImmune()) return 1.0f;
 
-    float mana = target.GetMana();
+    float mana = target.Mana().ValueOr(0.0f);
     float hp_frac = target.HealthPct();
     float best = 0.0f;
 
@@ -972,7 +976,7 @@ inline float EscapeReadiness(const CNPC& target, Duration window) noexcept {
         if (!it || !it.InActiveSlot()) continue;
         if (spec.passive) {
             if (hp_frac > spec.hp_trigger_frac) continue;
-        } else if (it.GetManaCost() > mana) {
+        } else if (it.ManaCost() > mana) {
             continue;
         }
         float cd = awareness::EstimatedCooldown(it).seconds;
@@ -997,7 +1001,7 @@ inline InvulnPrediction WillBeInvulnIn(const CNPC& target, Duration window) noex
         return InvulnPrediction{InvulnStatus::StateActive, ItemId{}, 1.0f};
     }
 
-    float mana = target.GetMana();
+    float mana = target.Mana().ValueOr(0.0f);
     float hp_frac = target.HealthPct();
     float ready_score = EscapeReadiness(target, window);
 
@@ -1006,7 +1010,7 @@ inline InvulnPrediction WillBeInvulnIn(const CNPC& target, Duration window) noex
         if (!it || !it.InActiveSlot()) continue;
         if (spec.passive) {
             if (hp_frac > spec.hp_trigger_frac) continue;
-        } else if (it.GetManaCost() > mana) {
+        } else if (it.ManaCost() > mana) {
             continue;
         }
         float cd = awareness::EstimatedCooldown(it).seconds;
@@ -1078,17 +1082,17 @@ inline fn::Option<ChannelThreatInfo> FindChannelBreaker(
     Distance extra_buffer = Distance{150.0f}) noexcept {
     if (!me || !me.IsAlive()) return {};
 
-    Enum::TeamNum my_team = me.GetTeamNum();
-    Vector me_pos = me.GetAbsOrigin();
+    Enum::TeamNum my_team = me.Team();
+    Vector me_pos = me.Pos().ValueOr(Vector{});
 
     const auto all_enemies = Heroes::All();
     for (const CHero& enemy : all_enemies) {
-        if (!enemy || !enemy.IsAlive() || enemy.GetTeamNum() == my_team ||
+        if (!enemy || !enemy.IsAlive() || enemy.Team() == my_team ||
             enemy.IsIllusion() || enemy.IsClone()) {
             continue;
         }
 
-        Vector epos = enemy.GetAbsOrigin();
+        Vector epos = enemy.Pos().ValueOr(Vector{});
         if (enemy.IsDormant()) {
             auto ls = awareness::LastSeen(enemy);
             if (!ls.HasValue() || ls->fow_duration > 8.0f) continue;
@@ -1098,7 +1102,7 @@ inline fn::Option<ChannelThreatInfo> FindChannelBreaker(
         int32_t enemy_lvl = enemy.GetCurrentLevel();
         const auto enemy_abs = enemy.AbilitiesStream();
         for (const CAbility& ab : enemy_abs) {
-            if (!ab || ab.GetLevel() <= 0) continue;
+            if (!ab || ab.Level() <= 0) continue;
 
             const ActionInfo* snap = ab.Snapshot();
             if (snap && snap->slot == 5 && enemy_lvl > 0 && enemy_lvl < 6) continue;
@@ -1120,7 +1124,7 @@ inline fn::Option<ChannelThreatInfo> FindChannelBreaker(
 
             if (awareness::EstimatedCooldown(ab).seconds > 0.1f) continue;
 
-            float cr = ab.GetCastRange();
+            float cr = ab.CastRange();
             if (cr <= 0.0f && ab_spec && ab_spec->cast_range > 0.0f) {
                 cr = ab_spec->cast_range;
             }

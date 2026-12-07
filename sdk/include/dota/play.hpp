@@ -64,7 +64,7 @@ inline bool InCone(const CNPC &from, Vector point, AngleDeg half,
     return false;
   if (from.DistanceTo(point).units > range.units)
     return false;
-  Vector origin = from.GetAbsOrigin();
+  Vector origin = from.Pos().ValueOr(Vector{});
   if (origin.DistanceSqr2D(point) <= 1.0f)
     return true;
   AngleDeg toward{origin.AngleTo2D(point)};
@@ -84,7 +84,7 @@ inline bool IsBehind(const CNPC &unit, Vector point,
                      AngleDeg rear = AngleDeg{70.0f}) noexcept {
   if (!unit)
     return false;
-  Vector origin = unit.GetAbsOrigin();
+  Vector origin = unit.Pos().ValueOr(Vector{});
   if (origin.DistanceSqr2D(point) <= 1.0f)
     return false;
   AngleDeg to_point{origin.AngleTo2D(point)};
@@ -115,8 +115,8 @@ inline Arrival When(const CAbility &spell, const CNPC &caster,
   Arrival arrival{};
   if (!spell || !caster || !target)
     return arrival;
-  arrival.cast_point = Duration{spell.GetCastPoint()};
-  arrival.turn = caster.TimeToFace(target.GetAbsOrigin());
+  arrival.cast_point = Duration{spell.CastPoint()};
+  arrival.turn = caster.TimeToFace(target.Pos().ValueOr(Vector{}));
   float speed = 0.0f;
   if (const auto *spec =
           db::FindAbility(static_cast<AbilityId>(spell.NameHash())))
@@ -133,20 +133,20 @@ inline Engagement Fight(const CNPC &self, const CNPC &target) noexcept {
   Engagement fight{};
   if (!self || !target || !target.IsAlive())
     return fight;
-  float range = static_cast<float>(self.GetAttackRange());
+  float range = self.AttackRange().units;
   float gap = self.DistanceTo(target).units - range;
   if (gap < 0.0f)
     gap = 0.0f;
   fight.gap = Distance{gap};
   fight.in_range = gap <= 1.0f;
-  float move = self.GetMoveSpeed();
+  float move = self.MoveSpeed();
   if (move < 100.0f)
     move = 100.0f;
   fight.time_to_range = Duration{gap / move};
 
   Damage hit = self.TrueDamage(target, false);
   float per_hit = hit.value > 1.0f ? hit.value : 1.0f;
-  float pool = static_cast<float>(target.GetHealth()) +
+  float pool = static_cast<float>(target.Health().ValueOr(0)) +
                target.GetBarrier(Enum::DamageType::Physical);
   int32_t hits = static_cast<int32_t>((pool + per_hit - 0.01f) / per_hit);
   if (hits < 1)
@@ -158,7 +158,7 @@ inline Engagement Fight(const CNPC &self, const CNPC &target) noexcept {
 
   Damage back = target.TrueDamage(self, false);
   float per_back = back.value > 1.0f ? back.value : 1.0f;
-  float my_pool = static_cast<float>(self.GetHealth()) +
+  float my_pool = static_cast<float>(self.Health().ValueOr(0)) +
                   self.GetBarrier(Enum::DamageType::Physical);
   int32_t back_hits =
       static_cast<int32_t>((my_pool + per_back - 0.01f) / per_back);
