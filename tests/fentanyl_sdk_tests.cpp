@@ -13650,7 +13650,9 @@ bool RunSuite57_JobsV2(const HostBindings &host,
   // 11d. Карантин модуля: живая задача owner'а запрещает unload — модуль
   // остаётся загружен, OnUnload не вызван (иначе UAF: ctx живых задач смотрит
   // в память плагина); повтор после дренирования — успех с ровно одним
-  // OnUnload, учёт нули (§6.4 Р7, поправка 2026-12-07).
+  // OnUnload, учёт нули (§6.4 Р7, поправка 2026-12-07). 11d-bis ниже —
+  // карантин ПОСЛЕ OnUnload (второй Cancel) и флаг однократности
+  // on_unload_called: повтор после дренирования пропускает OnUnload.
   {
     host.UnloadAll();
     CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll, 0));
@@ -13666,6 +13668,7 @@ bool RunSuite57_JobsV2(const HostBindings &host,
       uint32_t gate = 0;
       uint32_t started = 0;
       uint32_t done = 0;
+      uint32_t unload_spawn = 0; // one-shot для OnUnload (§11d-bis)
       uint64_t handle = 0;
     };
     struct UnloadCountMirror {
@@ -13739,6 +13742,46 @@ bool RunSuite57_JobsV2(const HostBindings &host,
     CHECK(!host.CoffModuleStats(test_obj.c_str(), nullptr, nullptr, nullptr,
                                 nullptr, nullptr, nullptr)); // модуль ушёл
     CHECK(std::atomic_ref<uint32_t>{uc->n}.load(std::memory_order_acquire) == n0 + 1); // OnUnload ровно один на выгрузку
+    api->Jobs_CancelByOwner(kQOwner); // добивает остатки учёта owner
+    {
+      dota::JobsPoolInfo pi{};
+      api->Jobs_PoolInfo(&pi);
+      CHECK(pi.queued_total == 0 && pi.active_total == 0);
+    }
+    CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll, 0));
+
+    // 11d-bis. Карантин ПОСЛЕ OnUnload: OnUnload one-shot'ом спавнит гейт-задачу
+    // owner'а и дожидается её старта, поэтому первый CancelJobsByOwner чист,
+    // OnUnload вызывается, а второй Cancel (coff_loader.cpp:1658) упирается в
+    // живую задачу → карантин с уже вызванным OnUnload. Повтор после
+    // дренирования обязан пропустить OnUnload (флаг on_unload_called) — иначе
+    // двойной OnUnload на одну выгрузку.
+    const uint32_t n1 =
+        std::atomic_ref<uint32_t>{uc->n}.load(std::memory_order_acquire);
+    std::atomic_ref<uint32_t>{ctl->spawned}.store(0, std::memory_order_release);
+    std::atomic_ref<uint32_t>{ctl->gate}.store(0, std::memory_order_release);
+    std::atomic_ref<uint32_t>{ctl->started}.store(0, std::memory_order_release);
+    std::atomic_ref<uint32_t>{ctl->done}.store(0, std::memory_order_release);
+    std::atomic_ref<uint64_t>{ctl->handle}.store(0, std::memory_order_release);
+    std::atomic_ref<uint32_t>{ctl->unload_spawn}.store(1, std::memory_order_release);
+    host.UnloadAll(); // первый Cancel чист → OnUnload (n1+1, спавн+старт гейта) → второй Cancel в карантин (~10с)
+    CHECK(host.CoffModuleStats(test_obj.c_str(), nullptr, nullptr, nullptr,
+                               nullptr, nullptr, nullptr)); // модуль жив: выгружать из-под живой задачи — UAF
+    CHECK(std::atomic_ref<uint32_t>{uc->n}.load(std::memory_order_acquire) == n1 + 1); // OnUnload был ровно один
+    CHECK(std::atomic_ref<uint32_t>{ctl->started}.load(std::memory_order_acquire) == 1); // гейт активен, не queued
+    CHECK(std::atomic_ref<uint64_t>{ctl->handle}.load(std::memory_order_acquire) != 0);
+    {
+      dota::JobsPoolInfo pi{};
+      api->Jobs_PoolInfo(&pi);
+      CHECK(pi.active_total + pi.queued_total >= 1); // гейт-задача из OnUnload жива
+    }
+    std::atomic_ref<uint32_t>{ctl->gate}.store(1, std::memory_order_release);
+    api->Jobs_Join2(std::atomic_ref<uint64_t>{ctl->handle}.load(std::memory_order_acquire), 0);
+    CHECK(std::atomic_ref<uint32_t>{ctl->done}.load(std::memory_order_acquire) == 1);
+    host.UnloadAll(); // дренировано: успех БЕЗ второго OnUnload (флаг on_unload_called)
+    CHECK(!host.CoffModuleStats(test_obj.c_str(), nullptr, nullptr, nullptr,
+                                nullptr, nullptr, nullptr)); // модуль ушёл
+    CHECK(std::atomic_ref<uint32_t>{uc->n}.load(std::memory_order_acquire) == n1 + 1); // без флага было бы n1+2
     api->Jobs_CancelByOwner(kQOwner); // добивает остатки учёта owner
     {
       dota::JobsPoolInfo pi{};

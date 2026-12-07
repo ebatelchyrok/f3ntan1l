@@ -40,6 +40,7 @@ struct QuarantineCtl {
     uint32_t gate    = 0; // тест → задача: 1 = отпустить
     uint32_t started = 0; // задача → тест: исполняется на воркере
     uint32_t done    = 0; // задача → тест: завершена
+    uint32_t unload_spawn = 0; // тест → OnUnload: one-shot спавн гейт-задачи из OnUnload (§11d-bis)
     uint64_t handle  = 0; // плагин → тест: JobHandle гейт-задачи
 };
 struct UnloadCount {
@@ -121,6 +122,29 @@ public:
 
     void OnUnload() {
         std::atomic_ref<uint32_t>{unload_count_->n}.fetch_add(1, std::memory_order_acq_rel);
+        // SAM-57 §11d-bis: one-shot спавн гейт-задачи owner'а из OnUnload.
+        // Задача обязана СТАРТОВАТЬ до возврата: queued-узел второй
+        // CancelJobsByOwner в UnloadCoffAt выселит (EvictOwnedLocked) и
+        // карантина-после-OnUnload не будет — только активная задача держит
+        // дренирование до таймаута. Ждём started с верхней границей по now_ns
+        // (YieldNow вне воркера — false без инлайн-исполнения, дедлока нет);
+        // при истечении границы — выходим, дальше решает тест (CHECK, не hang).
+        QuarantineCtl& uctl = quarantine_ctl_.Get();
+        if (std::atomic_ref<uint32_t>{uctl.unload_spawn}.exchange(0, std::memory_order_acq_rel) != 0) {
+            dota::JobsTaskDesc d{};
+            d.fn          = &QuarantineGateThunk;
+            d.ctx         = &uctl;
+            d.owner_token = kQuarantineOwner;
+            const uint64_t h = dota::jobs::ll::spawn(d);
+            std::atomic_ref<uint64_t>{uctl.handle}.store(h, std::memory_order_release);
+            std::atomic_ref<uint32_t>{uctl.spawned}.store(1, std::memory_order_release);
+            const uint64_t t0 = dota::jobs::ll::now_ns();
+            while (std::atomic_ref<uint32_t>{uctl.started}.load(std::memory_order_acquire) == 0) {
+                (void)dota::jobs::ll::yield_now();
+                if (dota::jobs::ll::now_ns() - t0 > 10'000'000'000ULL)
+                    break;
+            }
+        }
         observed_entities_.Clear();
     }
 
