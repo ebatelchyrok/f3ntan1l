@@ -149,8 +149,14 @@ public:
     if (const auto *snap = RawAbility().Snapshot())
       return snap->is_toggled;
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = RawAbility().Raw<::sdk::C_DOTABaseAbility>())
-      return p->m_bToggleState();
+    // Former CObject::Raw<T> (SAM-63 §4.1: raw lives in detail/raw.hpp,
+    // which public headers must not include transitively): inline the same
+    // Schema_ResolveRawPtr null/validity contract here; host-only path.
+    if (RawAbility().Id().IsValid() && detail::g_Api &&
+        detail::g_Api->Schema_ResolveRawPtr)
+      if (auto *p = static_cast<::sdk::C_DOTABaseAbility *>(
+              detail::g_Api->Schema_ResolveRawPtr(RawAbility().Id())))
+        return p->m_bToggleState();
 #endif
     return ReadSchemaField<bool>(schema::FieldTrait<fields::ToggleState>::kHash,
                                  false);
@@ -159,8 +165,12 @@ public:
     if (const auto *snap = RawAbility().Snapshot())
       return snap->is_autocast;
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = RawAbility().Raw<::sdk::C_DOTABaseAbility>())
-      return p->m_bAutoCastState();
+    // Former CObject::Raw<T> (see IsToggled above): same inline contract.
+    if (RawAbility().Id().IsValid() && detail::g_Api &&
+        detail::g_Api->Schema_ResolveRawPtr)
+      if (auto *p = static_cast<::sdk::C_DOTABaseAbility *>(
+              detail::g_Api->Schema_ResolveRawPtr(RawAbility().Id())))
+        return p->m_bAutoCastState();
 #endif
     return ReadSchemaField<bool>(
         schema::FieldTrait<fields::AutoCastState>::kHash, false);
@@ -571,8 +581,8 @@ public:
 
 // Канонический дом особых обёрток (SAM-63 §4.3): перенесено из
 // umbrella_parity.hpp. CBottle/CPowerTreads/CVambrace/CTierToken/
-// CDrunkenBrawler/CTower + As* + плоские фасады — только тонкие методы
-// поверх существующих верб, без нового ABI.
+// CDrunkenBrawler/CTower + As* + тонкие алиасы (не фасады: каждый метод —
+// обозримая обёртка над вербом, без скрытого состояния) — без нового ABI.
 
 class CBottle : public CItem {
 public:

@@ -10,6 +10,7 @@
 
 #include "dota/generated/schema_fields.gen.hpp"
 #include "dota/field_traits.hpp"
+#include "dota/low.hpp"
 #include <optional>
 
 namespace dota::fields {
@@ -149,7 +150,10 @@ template <schema::FieldId Id, typename ObjectT>
 Write(const ObjectT &object,
       const typename schema::FieldTrait<Id>::ValueType &value) noexcept {
   static_assert(schema::FieldTrait<Id>::kKnown, "unknown schema FieldId");
-  return object.template WriteClientField<Id>(value);
+  // SAM-63 §4.1: the write verb moved out of CObject; the typed surface
+  // delegates to low::SetField with the object's own module scope.
+  return ::dota::low::SetField(object.Id(), object.ModuleScope(),
+                               schema::FieldTrait<Id>::kHash, value);
 }
 
 } // namespace dota::fields

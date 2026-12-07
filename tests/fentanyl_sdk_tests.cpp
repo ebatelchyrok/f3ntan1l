@@ -1,4 +1,5 @@
 #include <dota/coff_caps.hpp>
+#include <dota/detail/raw.hpp>
 #include <dota/dota.hpp>
 #include <dota/generated/game_event_fire.gen.hpp>
 #include <dota/net_messages.hpp>
@@ -5276,7 +5277,7 @@ bool RunSuite10(const HostBindings &host,
   auto max_hp_opt = me.TryRead<schema::FieldId::m_iMaxHealth>();
   CHECK(max_hp_opt.has_value() && *max_hp_opt == 1200);
   CHECK(me.ReadField<int32_t>(schema::FieldId::m_iHealth) == 777);
-  CHECK(me.WriteClientField<schema::FieldId::m_flTurnRate>(0.85f));
+  CHECK(fields::Write<schema::FieldId::m_flTurnRate>(me, 0.85f));
   CHECK_NEAR(me.Read<schema::FieldId::m_flTurnRate>(), 0.85f, 1e-4f);
   CHECK_NEAR(me.TurnRate(), 0.85f, 1e-4f);
 
@@ -5364,9 +5365,11 @@ bool RunSuite10(const HostBindings &host,
     };
     AuraUnitsBlob blob{nullptr, 4, 4, 3};
     SetSchema(host, me_raw, "m_hAuraUnits", blob);
-    const auto bytes = me.ReadBlob<schema::blob::m_hAuraUnits>();
+    const auto bytes =
+        detail::raw::ReadBlob<schema::blob::m_hAuraUnits>(me.Id(), me.ModuleScope());
     CHECK(sizeof(bytes.data) == 24);
-    const auto header = me.UtlVector<schema::blob::m_hAuraUnits>();
+    const auto header = detail::raw::UtlVector<schema::blob::m_hAuraUnits>(
+        me.Id(), me.ModuleScope());
     CHECK(header.HasValue());
     CHECK(header.Value().size == 3);
     CHECK(header.Value().allocation_count == 4);
@@ -10268,13 +10271,15 @@ bool RunSuite32(const HostBindings &host,
 
     // A missing field falls back instead of returning truncated bytes.
     CHECK(me.Prop<Handle>("m_hFentanylMissingField").Get().raw == 0u);
-    CHECK(me.Get<Handle>(Hash("m_hFentanylMissingField")) == std::nullopt);
+    CHECK(detail::raw::Get<Handle>(me.Id(), me.ModuleScope(),
+                                       Hash("m_hFentanylMissingField")) ==
+          std::nullopt);
 
     // Writers emit the 4-byte wire CHandle and round-trip through the reader.
     const uint64_t raw2 = (uint64_t{3} << 32) | 77u;
     CHECK(ref.Set(Handle{raw2}));
     CHECK(me.Read<schema::FieldId::m_hOwnerEntity>() == Handle{raw2});
-    CHECK(me.WriteClientField<schema::FieldId::m_hOwnerEntity>(expect));
+    CHECK(fields::Write<schema::FieldId::m_hOwnerEntity>(me, expect));
     CHECK(me.Read<schema::FieldId::m_hOwnerEntity>() == expect);
   }
 

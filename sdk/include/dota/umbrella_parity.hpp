@@ -9,8 +9,8 @@
 //     Camp/CustomEntities
 //   lane              -> dota/clash.hpp
 //   CBottle/.../      -> dota/core_entities.hpp
-//     CTower + As* + плоские фасады
-//   Player (фасад)    -> dota/player_economy.hpp (+ тело Stream в query.hpp)
+//     CTower + As* + тонкие алиасы (не фасады: прозрачные обёртки над вербами)
+//   Player (алиас)    -> dota/player_economy.hpp (+ тело Stream в query.hpp)
 //   Engine::SetQuickBuy,
 //   Panorama-enum,       -> dota/engine_io.hpp
 //   MiniMap/Chat/

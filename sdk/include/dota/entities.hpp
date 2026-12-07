@@ -139,6 +139,7 @@ public:
 #endif
 
   constexpr Handle Id() const noexcept { return h_; }
+  constexpr Hash32 ModuleScope() const noexcept { return mod_; }
   constexpr uint64_t HandleRaw() const noexcept { return h_.raw; }
   constexpr bool IsValid() const noexcept { return h_.IsValid(); }
   constexpr explicit operator bool() const noexcept { return h_.IsValid(); }
@@ -158,40 +159,9 @@ public:
     return detail::g_Api->Schema_GetClassName(h_);
   }
 
-#if defined(DOTA_BACKEND_DIRECT)
-  template <typename RawSdkType = ::sdk::C_BaseEntity>
-  RawSdkType *Raw() const noexcept {
-    if (!detail::g_Api || !detail::g_Api->Schema_ResolveRawPtr || !h_.IsValid())
-      return nullptr;
-    return static_cast<RawSdkType *>(detail::g_Api->Schema_ResolveRawPtr(h_));
-  }
-
-  template <typename SchemaClass> const SchemaClass *Schema() const noexcept {
-    return Raw<const SchemaClass>();
-  }
-
-  template <typename RawSchemaClass>
-  RawSchemaClass *RawSchema() const noexcept {
-    return Raw<RawSchemaClass>();
-  }
-
-  template <typename Ret, typename... Args>
-  Ret VCall(uint32_t vmt_idx, Args &&...args) const noexcept {
-    void *inst = Raw<void>();
-    if (!inst)
-      return Ret{};
-    auto vtable = *static_cast<void ***>(inst);
-    using Fn = Ret(__fastcall *)(void *, Args...);
-    return reinterpret_cast<Fn>(vtable[vmt_idx])(inst,
-                                                 std::forward<Args>(args)...);
-  }
-
-  template <typename Ret, typename... Args>
-  Ret CallVFunc(size_t vtable_index, Args... args) const noexcept {
-    return VCall<Ret>(static_cast<uint32_t>(vtable_index),
-                      std::forward<Args>(args)...);
-  }
-#endif
+  // Low-level raw surface lives in dota/detail/raw.hpp (SAM-63 §4.1):
+  // engine pointers and vtable calls are not methods of the domain type.
+  // Include <dota/detail/raw.hpp> explicitly where raw access is intended.
 
   FieldProxy operator[](std::string_view field_name) const noexcept {
     return FieldProxy(h_, mod_, Hash(field_name));
@@ -211,51 +181,33 @@ public:
     return Prop<T>(first_field, nested_fields...);
   }
 
-  template <typename T, size_t N>
-  std::optional<T> Get(const Hash32 (&path)[N]) const noexcept {
-    // Wire-size conversion (4-byte CHandle -> 8-byte Handle, Vec3 ->
-    // WorldPos) is owned by detail::ReadSchemaFieldByChain; copying sizeof(T)
-    // bytes straight into the result truncated Handle fields before.
-    bool ok = false;
-    const T value = detail::ReadSchemaFieldByChain<T>(
-        h_, mod_, std::span<const Hash32>(path, N), T{}, &ok);
-    if (ok)
-      return value;
-    return std::nullopt;
-  }
-
-  template <typename T>
-  std::optional<T> Get(Hash32 single_field) const noexcept {
-    const Hash32 path[1] = {single_field};
-    return Get<T>(path);
-  }
-
-  template <typename T>
-  bool SetClient(Hash32 single_field, const T &val) const noexcept {
-    const Hash32 path[1] = {single_field};
-    // Handle fields are 4-byte CHandles on the wire; write through the same
-    // conversion the readers use.
-    return detail::WriteSchemaFieldByChain<T>(
-        h_, mod_, std::span<const Hash32>(path, 1), val);
-  }
+  // Hash32-path reads/writes moved to dota::detail::raw (SAM-63 §4.1):
+  // raw::Get<T>(Id(), ModuleScope(), path), raw::Set<T>(Id(), ModuleScope(),
+  // hash, v). Core keeps only FieldId-typed accessors below.
 
   template <schema::FieldId Id,
             typename T = typename schema::FieldTrait<Id>::ValueType>
   std::optional<T> TryRead() const noexcept {
-    return Get<T>(static_cast<Hash32>(Id));
+    bool ok = false;
+    const Hash32 path[1] = {static_cast<Hash32>(Id)};
+    const T v = detail::ReadSchemaFieldByChain<T>(
+        h_, mod_, std::span<const Hash32>(path, 1), T{}, &ok);
+    if (ok)
+      return v;
+    return std::nullopt;
   }
 
   template <schema::FieldId Id,
             typename T = typename schema::FieldTrait<Id>::ValueType>
   T Read(T fallback = T{}) const noexcept {
-    auto v = Get<T>(static_cast<Hash32>(Id));
-    return v.has_value() ? *v : fallback;
+    return detail::ReadSchemaFieldByHash<T>(h_, mod_, static_cast<Hash32>(Id),
+                                            fallback);
   }
 
   template <typename T>
   T ReadField(schema::FieldId id, T fallback = T{}) const noexcept {
-    auto v = Get<T>(static_cast<Hash32>(id));
-    return v.has_value() ? *v : fallback;
+    return detail::ReadSchemaFieldByHash<T>(h_, mod_, static_cast<Hash32>(id),
+                                            fallback);
   }
 
   // Enum-typed schema field read. Only enum-bound ids compile
@@ -268,21 +220,13 @@ public:
     static_assert(schema::FieldTrait<Id>::kIsEnum,
                   "ReadEnum requires an enum-bound FieldId");
     using Val = typename schema::FieldTrait<Id>::ValueType;
-    auto v = Get<Val>(static_cast<Hash32>(Id));
-    if (!v.has_value())
+    bool ok = false;
+    const Hash32 path[1] = {static_cast<Hash32>(Id)};
+    const Val v = detail::ReadSchemaFieldByChain<Val>(
+        h_, mod_, std::span<const Hash32>(path, 1), Val{}, &ok);
+    if (!ok)
       return fn::Option<Raw>{};
-    return fn::Option<Raw>{static_cast<Raw>(*v)};
-  }
-
-  template <schema::FieldId Id,
-            typename T = typename schema::FieldTrait<Id>::ValueType>
-  bool WriteClientField(const T &val) const noexcept {
-    return SetClient<T>(static_cast<Hash32>(Id), val);
-  }
-
-  template <typename T>
-  bool WriteClientField(schema::FieldId id, const T &val) const noexcept {
-    return SetClient<T>(static_cast<Hash32>(id), val);
+    return fn::Option<Raw>{static_cast<Raw>(v)};
   }
 
   // ---- Fixed inline FIELD_ARRAY accessors -------------------------------
@@ -386,32 +330,9 @@ public:
     return out;
   }
 
-  // ---- Opaque FIELD_BLOB overlays ---------------------------------------
-
-  template <uint32_t Name> schema::BlobBytes<Name> ReadBlob() const noexcept {
-    schema::BlobBytes<Name> out{};
-    if (!detail::g_Api || !detail::g_Api->Schema_ReadField)
-      return out;
-    const Hash32 path[1] = {Name};
-    detail::g_Api->Schema_ReadField(h_, mod_, path, out.data, sizeof(out.data));
-    return out;
-  }
-
-  // Decode the CUtlVector header (data pointer + counts) of a vector blob.
-  // Element bytes still live in engine memory; only the header is copied.
-  template <uint32_t Name>
-  fn::Option<schema::UtlVectorHeader> UtlVector() const noexcept {
-    static_assert(schema::BlobTrait<Name>::kKnown, "unknown BLOB name");
-    static_assert(schema::BlobTrait<Name>::kKind == schema::BlobKind::UtlVector,
-                  "BLOB is not a CUtlVector overlay");
-    auto bytes = ReadBlob<Name>();
-    static_assert(sizeof(bytes.data) >= sizeof(schema::UtlVectorHeader));
-    schema::UtlVectorHeader hdr{};
-    uint8_t *dst = reinterpret_cast<uint8_t *>(&hdr);
-    for (size_t i = 0; i < sizeof(hdr); ++i)
-      dst[i] = bytes.data[i];
-    return fn::Option<schema::UtlVectorHeader>{hdr};
-  }
+  // Opaque FIELD_BLOB overlays moved to dota::detail::raw (SAM-63 §4.1):
+  // raw::ReadBlob<Name>(Id(), ModuleScope()),
+  // raw::UtlVector<Name>(Id(), ModuleScope()).
 
   // ---- String-typed fields ----------------------------------------------
   // Inline char[N] arrays copy out NUL-terminated text (no CRT, no heap).

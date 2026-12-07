@@ -262,11 +262,14 @@ obj.ReadStringInto<schema::FieldArrayId::m_iszPlayerName>(name, sizeof(name));
 // дереференс остаётся на стороне движка.
 uintptr_t ptr = obj.StringPointer<schema::FieldId::m_iszPrivateVScripts>();
 
-// BLOB > 8 байт: точный размер из дампа + грубый kind.
-if (auto blob = obj.ReadBlob<schema::blob::m_hAuraUnits>()) {
-  (void)blob;
-}
-if (auto vec = obj.UtlVector<schema::blob::m_hAuraUnits>())
+// BLOB > 8 байт: точный размер из дампа + грубый kind. Блобы — сырой слой:
+// публичные классы их не отдают, только dota::detail::raw (SAM-63 §4.1).
+#include <dota/detail/raw.hpp>
+auto blob = dota::detail::raw::ReadBlob<schema::blob::m_hAuraUnits>(
+    obj.Id(), obj.ModuleScope());
+(void)blob;
+if (auto vec = dota::detail::raw::UtlVector<schema::blob::m_hAuraUnits>(
+        obj.Id(), obj.ModuleScope()))
   (void)vec->size;
 ```
 
