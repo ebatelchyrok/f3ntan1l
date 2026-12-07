@@ -1652,6 +1652,8 @@ bool ModuleManager::UnloadCoffAt(size_t index) {
       CallOnUnloadSEH(mod.image.callbacks.OnUnload,
                       mod.image.callbacks.instance, &mod.env);
   }
+  if (!CancelJobsByOwner(mod.env.owner_token.load(std::memory_order_relaxed)))
+    return false; // карантин: выгружать образ из-под живых задач — UAF
   quarantine_retry_ms_.erase(mod.env.module_id);
   ClearCoffOwnership(&mod.env);
   SweepQuotaForModule(&mod.env);

@@ -34,7 +34,7 @@ public:
     CHero me = script::Me();
     if (!me || !me.IsAlive())
       return;
-    Render::Circle3D(me.GetAbsOrigin(), 1200_u, Color{80, 180, 255, 160});
+    Render::Circle3D(me.Pos().ValueOr(Vector{}), 1200_u, Color{80, 180, 255, 160});
   }
 };
 

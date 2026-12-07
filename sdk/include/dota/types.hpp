@@ -363,7 +363,7 @@ using Vector = Vec3;
 // Canonical map geometry (single source of truth).
 //
 // Facades (query/prediction/map_aware/services) must not re-declare these
-// values: a live CNPC::GetAttackRange() always wins, and the constants below
+// values: a live CNPC::AttackRange() always wins, and the constants below
 // are the documented fallback for reads that return 0 / are unavailable
 // (headless or mock paths). Changing a number here changes every consumer.
 // ---------------------------------------------------------------------------
@@ -1809,6 +1809,14 @@ struct EntityKilledEventAbi {
 };
 
 struct KeyEventAbi {
+  Enum::KeyCode key = Enum::KeyCode::None;
+  Enum::KeyEvent event = Enum::KeyEvent::KeyDown;
+};
+
+// Доменная структура колбэка OnKeyEvent (§4.1, SAM-63): автор получает
+// домен, Abi-транспорт остаётся только на границе AutoWire (legacy-ветка,
+// гейт G11).
+struct KeyEvent {
   Enum::KeyCode key = Enum::KeyCode::None;
   Enum::KeyEvent event = Enum::KeyEvent::KeyDown;
 };

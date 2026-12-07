@@ -3,9 +3,14 @@
 // Greedy spell-combo planning over existing ABI data.
 //
 // Uses only already-exposed surfaces: CAbility::{JudgeOn, DealtTo,
-// GetCastPoint, GetCastRange, GetManaCost, IsReady, CastSmart / CastTarget /
+// CastPoint, CastRange, ManaCost, IsReady, CastSmart / CastTarget /
 // CastPosition / CastNoTarget}, CNPC::PredictPos, CHero::BestLinkensPopper. No
 // new ABI. Hard cap of 8 steps, fixed-size stack array, no allocations.
+//
+// Opt-in сахар (SAM-63): разложим в low 1:1 — чтение полей через
+// low::GetField, оценка теми же вербами, выдача через low::EmitOrder
+// (см. dota/low.hpp). Core-методы ниже — обозримые обёртки без скрытого
+// состояния: спуститься слоем ниже можно в той же строке логики.
 
 #include "dota/combat.hpp"
 #include "dota/entities.hpp"
@@ -43,14 +48,14 @@ PlanCombo(CHero me, CNPC target, std::span<const CAbility> pool) noexcept {
     return {};
   }
   ComboPlan plan{};
-  float mana = me.GetMana();
+  float mana = me.Mana().ValueOr(0.0f);
   float t = 0.0f;
 
   for (const CAbility &spell : pool) {
     if (plan.n >= 8 || !spell) {
       continue;
     }
-    const float cost = spell.GetManaCost();
+    const float cost = spell.ManaCost();
     if (cost > mana + 0.01f) {
       continue;
     }
@@ -62,11 +67,11 @@ PlanCombo(CHero me, CNPC target, std::span<const CAbility> pool) noexcept {
     if (!(dealt.value > 0.0f)) {
       continue;
     }
-    Vector aim = target.GetAbsOrigin();
+    Vector aim = target.Pos().ValueOr(Vector{});
     if (spell.IsPointTarget() && !spell.IsUnitTarget()) {
-      aim = target.PredictPos(spell.GetCastPoint(), true);
+      aim = target.PredictPos(spell.CastPoint(), true);
     }
-    t += spell.GetCastPoint();
+    t += spell.CastPoint();
     plan.steps[plan.n++] = ComboStep{spell, target, aim, Duration{t}};
     plan.cost += Mana{cost};
     plan.total_dealt += dealt;
@@ -76,7 +81,7 @@ PlanCombo(CHero me, CNPC target, std::span<const CAbility> pool) noexcept {
     return {};
   }
   plan.total = Duration{t};
-  const float pool_hp = static_cast<float>(target.GetHealth()) +
+  const float pool_hp = static_cast<float>(target.Health().ValueOr(0)) +
                         target.GetBarrier(Enum::DamageType::Magical) +
                         target.GetBarrier(Enum::DamageType::Physical);
   plan.kills = plan.total_dealt.value + 0.5f >= pool_hp;
@@ -173,12 +178,12 @@ struct Sequencer {
     if (step.spell.IsUnitTarget()) {
       step.spell.CastTarget(tgt, kPrio);
     } else if (step.spell.IsPointTarget()) {
-      const Vector aim = tgt.PredictPos(step.spell.GetCastPoint(), true);
+      const Vector aim = tgt.PredictPos(step.spell.CastPoint(), true);
       step.spell.CastPosition(aim, kPrio);
     } else {
       step.spell.CastNoTarget(kPrio);
     }
-    ready_at = now + step.spell.GetCastPoint() + kSettleDelay.seconds;
+    ready_at = now + step.spell.CastPoint() + kSettleDelay.seconds;
     ++next;
     if (next >= plan.n) { armed = false; return SeqState::Done; }
     return SeqState::Fired;

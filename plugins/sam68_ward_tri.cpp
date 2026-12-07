@@ -59,7 +59,7 @@ class Sam68WardTri {
         for (const CWard &w : World::Wards()) {
             if (!w) continue;
             if (w.Team() != own_team) continue; // enemy ward never blocks our plant
-            if (w.GetAbsOrigin().Dist2D(spot) <= WardTriTuning::kReplantRadius.units) {
+            if (w.Pos().Dist2D(spot) <= WardTriTuning::kReplantRadius.units) {
                 return true;
             }
         }
@@ -74,7 +74,7 @@ public:
         const map_data::MapWardSpot *best = nullptr;
         float best_score = WardTriTuning::kMinScore;
         for (const auto &spot : World::WardSpots()) {
-            if (CoveredByOwnWard(spot.pos, me.GetTeamNum())) continue;
+            if (CoveredByOwnWard(spot.pos, me.Team())) continue;
             const float s = SpotScore(spot);
             if (s > best_score) {
                 best_score = s;
