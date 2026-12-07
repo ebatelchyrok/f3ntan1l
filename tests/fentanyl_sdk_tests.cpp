@@ -3426,8 +3426,8 @@ bool RunSuite6b(const HostBindings &host,
   }
 
   // Round-1 review: typed senders (sender<T, E>) declare error_type
-  // (ExecError on built-in adapters; factories/erasure/terminals carry any
-  // wire E — see Suite 6d); lvalue AnySender connects by borrow —
+  // (factories, adapters, erasure and terminals all propagate the wire E —
+  // see Suite 6d); lvalue AnySender connects by borrow —
   // the op references the box, the sender keeps owning it.
   {
     static_assert(fn::exec::detail::IsTypedSender<decltype(fn::exec::Just(1))>);
@@ -3853,8 +3853,9 @@ bool RunSuite6d(const HostBindings& host,
                                fn::exec::CastError>);
   // Control-code mapping: Cancelled stays Cancelled on a domain wire, any
   // other ExecError control code degrades to the domain Failed; ExecError
-  // itself is the identity. Adapter-side ToExecError still collapses to
-  // Failed (documented lossy boundary, unchanged).
+  // itself is the identity. Cross-domain author errors (Then/Upon* returning
+  // Result<U, E2> with E2 off the wire) still degrade to the wire Failed
+  // (documented lossy boundary, unchanged).
   static_assert(fn::exec::detail::ToWireError<fn::exec::CastError>(
                     fn::exec::ExecError::Cancelled) ==
                 fn::exec::CastError::Cancelled);
@@ -3924,8 +3925,215 @@ bool RunSuite6d(const HostBindings& host,
           otaken->Error() == fn::exec::OrderError::BadOrder);
   }
 
+  // 6. Adapters propagate the domain wire E (§1: sender<T, E>): value and
+  //    error channels flow through unchanged — never collapsed to Failed.
+  {
+    static_assert(std::is_same_v<decltype(fn::exec::Then(
+                                        DomainIntSender{1},
+                                        [](int v) noexcept { return v + 1; }))::
+                                        error_type,
+                                    fn::exec::CastError>);
+    static_assert(std::is_same_v<decltype(fn::exec::WhenAll(
+                                        DomainIntSender{1},
+                                        DomainIntSender{2}))::error_type,
+                                    fn::exec::CastError>);
+    static_assert(std::is_same_v<decltype(fn::exec::Split(
+                                      DomainIntSender{1}))::error_type,
+                                  fn::exec::CastError>);
+
+    auto r_then = DomainSyncOffMain(fn::exec::Then(
+        DomainIntSender{41}, [](int v) noexcept { return v + 1; }));
+    CHECK(r_then.IsOk() && r_then.Value() == 42);
+
+    auto r_terr = DomainSyncOffMain(
+        fn::exec::JustError(fn::exec::CastError::BadCast) |
+        fn::exec::Then([] noexcept { return 1; }));
+    CHECK(r_terr.IsErr() &&
+          r_terr.Error() == fn::exec::CastError::BadCast);
+
+    auto r_co = DomainSyncOffMain(fn::exec::ContinuesOn(
+        DomainIntSender{7}, fn::exec::WorkerPool()));
+    CHECK(r_co.IsOk() && r_co.Value() == 7);
+
+    auto r_all = DomainSyncOffMain(fn::exec::WhenAll(
+        DomainIntSender{1}, DomainIntSender{2}));
+    CHECK(r_all.IsOk() && r_all.Value()._0 == 1 && r_all.Value()._1 == 2);
+
+    auto r_any = DomainSyncOffMain(fn::exec::WhenAny(
+        DomainIntSender{1},
+        fn::exec::Then(DomainIntSender{2},
+                       [](int v) noexcept { return v * 2.5; })));
+    CHECK(r_any.IsOk() && r_any.Value().Index() == 0u);
+    const double won =
+        r_any.Value().Match([](auto x) noexcept {
+          return static_cast<double>(x);
+        });
+    CHECK(won == 1.0);
+
+    auto shared = fn::exec::Split(DomainIntSender{7});
+    auto second = shared;
+    auto r_s1 = DomainSyncOffMain(std::move(shared));
+    auto r_s2 = DomainSyncOffMain(std::move(second));
+    CHECK(r_s1.IsOk() && r_s1.Value() == 7);
+    CHECK(r_s2.IsOk() && r_s2.Value() == 7);
+
+    auto r_ue = DomainSyncOffMain(
+        fn::exec::JustError(fn::exec::CastError::BadCast) |
+        fn::exec::UponError([](fn::exec::CastError e) noexcept {
+          return e == fn::exec::CastError::BadCast ? 42 : -1;
+        }));
+    CHECK(r_ue.IsOk() && r_ue.Value() == 42);
+
+    auto r_le = DomainSyncOffMain(
+        fn::exec::JustError(fn::exec::CastError::BadCast) |
+        fn::exec::LetError([](fn::exec::CastError) noexcept {
+          return fn::exec::Just(7);
+        }));
+    CHECK(r_le.IsOk() && r_le.Value() == 7);
+
+    auto r_lv = DomainSyncOffMain(
+        DomainIntSender{1} | fn::exec::LetValue([](int v) noexcept {
+          return DomainIntSender{v + 1};
+        }));
+    CHECK(r_lv.IsOk() && r_lv.Value() == 2);
+
+    auto r_to = DomainSyncOffMain(fn::exec::Timeout(
+        DomainIntSender{5}, dota::Duration{30.0f}));
+    CHECK(r_to.IsOk() && r_to.Value() == 5);
+  }
+
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   std::printf("[Suite 6d] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE 6e: fn::exec backpressure (§7) + Draw ban (§5) ===
+bool RunSuite6e(const HostBindings& host,
+                const dota::detail::CoreApiTable* api) {
+  std::printf("[Suite 6e] fn::exec: EventBuffer policies + Draw ban...\n");
+  host.MockReset();
+  host.MockSetTime(50.0f, 20.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  const auto saved_phase = dota::PhaseBeacon::Current();
+
+  // §5 Draw ban: type-level (concept) + value-level. Only the Orders phase
+  // carries the emission capability; Draw/Think/pool schedulers do not.
+  static_assert(fn::exec::detail::CanEmitOrders<
+                dota::PhaseScheduler<dota::TickPhase::Orders>>);
+  static_assert(!fn::exec::detail::CanEmitOrders<
+                dota::PhaseScheduler<dota::TickPhase::Draw>>);
+  static_assert(!fn::exec::detail::CanEmitOrders<
+                dota::PhaseScheduler<dota::TickPhase::Think>>);
+  static_assert(
+      !fn::exec::detail::CanEmitOrders<fn::exec::WorkerPoolScheduler>);
+  CHECK(dota::PhaseScheduler<dota::TickPhase::Orders>::kCanEmitOrders);
+  CHECK(!dota::PhaseScheduler<dota::TickPhase::Draw>::kCanEmitOrders);
+
+  // PhaseGate defers outside Orders without emitting (the beacon never reads
+  // Orders in this block, so no Order_Submit fires).
+  struct TinyPending {
+    OrderEvent items[4]{};
+    size_t n = 0;
+    void Push(const OrderEvent& e) {
+      if (n < 4) items[n++] = e;
+    }
+    size_t Size() const { return n; }
+    const OrderEvent& operator[](size_t i) const { return items[i]; }
+    void Clear() { n = 0; }
+  };
+  {
+    TinyPending pend;
+    OrderEvent ev{};
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Draw);
+    CHECK(!dota::PhaseGate::SubmitPhased(ev, pend));
+    CHECK(pend.Size() == 1);
+    CHECK(dota::PhaseGate::FlushPhased(pend) == 0);
+    CHECK(pend.Size() == 1);  // queue intact: nothing emitted outside Orders
+  }
+
+  // §7 EventBuffer: DropOldest keeps the newest N.
+  {
+    fn::exec::EventBuffer<int> b(2, fn::exec::Overflow::DropOldest);
+    CHECK(static_cast<bool>(b));
+    CHECK(b.Push(1) && b.Push(2) && b.Push(3));
+    CHECK(b.Size() == 2 && b.Dropped() == 1);
+    int v = 0;
+    CHECK(b.Pop(v) && v == 2);
+    CHECK(b.Pop(v) && v == 3);
+    CHECK(!b.Pop(v) && b.Empty());
+  }
+
+  // DropNewest keeps the first N (the late arrival counts as dropped).
+  {
+    fn::exec::EventBuffer<int> b(2, fn::exec::Overflow::DropNewest);
+    CHECK(b.Push(1) && b.Push(2) && b.Push(3));
+    CHECK(b.Size() == 2 && b.Dropped() == 1);
+    int v = 0;
+    CHECK(b.Pop(v) && v == 1);
+    CHECK(b.Pop(v) && v == 2);
+  }
+
+  // Fail rejects loudly: Push fails, LastError is Overflow.
+  {
+    fn::exec::EventBuffer<int> b(1, fn::exec::Overflow::Fail);
+    CHECK(b.Push(1));
+    CHECK(!b.Push(2));
+    CHECK(b.LastError() == fn::exec::ExecError::Overflow);
+    CHECK(b.Dropped() == 1 && b.Size() == 1);
+    int v = 0;
+    CHECK(b.Pop(v) && v == 1);
+  }
+
+  // KeyedEventBuffer: CoalesceByKey merges by entity key, latest wins; a new
+  // key on a full buffer evicts the oldest.
+  {
+    struct KeyedEv {
+      int key = 0;
+      int val = 0;
+    };
+    auto keyfn = [](const KeyedEv& e) noexcept { return e.key; };
+    fn::exec::KeyedEventBuffer<KeyedEv, int, decltype(keyfn)> b(
+        2, keyfn, fn::exec::Overflow::CoalesceByKey);
+    CHECK(static_cast<bool>(b));
+    CHECK(b.Push(KeyedEv{1, 10}) && b.Push(KeyedEv{2, 20}));
+    CHECK(b.Push(KeyedEv{1, 11}));  // same key: overwrite, not dropped
+    CHECK(b.Size() == 2 && b.Dropped() == 0);
+    CHECK(b.Push(KeyedEv{3, 30}));  // new key on a full buffer: evict oldest
+    CHECK(b.Size() == 2 && b.Dropped() == 1);
+    KeyedEv e{};
+    CHECK(b.Pop(e) && e.key == 2 && e.val == 20);
+    CHECK(b.Pop(e) && e.key == 3 && e.val == 30);
+    CHECK(!b.Pop(e));
+  }
+
+  // §7 subscription chain: `.buffer(N, policy)` is the EventBuffer above;
+  // `.on(sched)` drains it on a scheduler; `.subscribe` is the consumer
+  // loop (the §17 recipe). Drain exactly once: every pushed event is
+  // consumed and the buffer stays empty afterwards.
+  {
+    fn::exec::EventBuffer<int> sub(4, fn::exec::Overflow::DropOldest);
+    CHECK(sub.Push(10) && sub.Push(20) && sub.Push(30));
+    int drained_sum = 0;
+    int drained_n   = 0;
+    auto sub_r = SyncOffMain(fn::exec::On(
+        fn::exec::WorkerPool(),
+        fn::exec::Just(0) | fn::exec::Then([&](int) noexcept {
+          int e = 0;
+          while (sub.Pop(e)) {
+            drained_sum += e;
+            ++drained_n;
+          }
+          return drained_n;
+        })));
+    CHECK(sub_r.IsOk() && sub_r.Value() == 3);
+    CHECK(drained_sum == 60 && drained_n == 3);
+    CHECK(sub.Empty());
+  }
+
+  dota::PhaseBeacon::SetCurrent(saved_phase);
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 6e] PASSED\n");
   return true;
 }
 
@@ -14214,6 +14422,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite6b(host, api);
   ok = ok && RunSuite6c(host, api);
   ok = ok && RunSuite6d(host, api);
+  ok = ok && RunSuite6e(host, api);
   ok = ok && RunSuite7(host, api, paths.test_obj);
   ok = ok && RunSuite8(host, api);
   ok = ok && RunSuite9(host, api);
