@@ -167,8 +167,9 @@ template <TickPhase P>
 struct PhaseScheduler {
     static constexpr bool kIsMainTick = true;
     // Order-emission capability (task SAM-58 §5): only the Orders phase may
-    // emit. Order emission sites constrain on fn::exec::detail::CanEmitOrders
-    // (a Draw-phase chain fails to compile); runtime enforcement is in
+    // emit. This constant names the capability next to the gate; order
+    // emission sites constrain on fn::exec::detail::CanEmitOrders (a
+    // Draw-phase chain fails to compile); runtime enforcement is in
     // PhaseGate (Dispatch/SubmitPhased/FlushPhased admit Orders only, SAM-60).
     static constexpr bool kCanEmitOrders = (P == TickPhase::Orders);
     static constexpr uint8_t kMaxRetries = 8;

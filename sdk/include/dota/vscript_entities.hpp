@@ -311,7 +311,7 @@ inline EntityBounds GetBounds(const CEntity &entity) noexcept {
 
 inline Vec3 GetCenter(const CEntity &entity) noexcept {
   const EntityBounds bounds = GetBounds(entity);
-  return entity.GetAbsOrigin() + (bounds.mins + bounds.maxs) * 0.5f;
+  return entity.Pos().ValueOr(Vector{}) + (bounds.mins + bounds.maxs) * 0.5f;
 }
 
 inline Vec3 GetForwardVector(const CEntity &entity) noexcept {
@@ -357,7 +357,7 @@ inline bool IsPlayer(const CEntity &entity) noexcept {
 inline Vec3 TransformPointEntityToWorld(const CEntity &entity,
                                         Vec3 point) noexcept {
   const float scale = GetAbsScale(entity);
-  return entity.GetAbsOrigin() +
+  return entity.Pos().ValueOr(Vector{}) +
          detail::RotateVector(detail::QuaternionFromAngles(GetAngles(entity)),
                               point * scale);
 }
@@ -369,7 +369,7 @@ inline Vec3 TransformPointWorldToEntity(const CEntity &entity,
     return {};
   const Quaternion inverse =
       detail::QuaternionFromAngles(GetAngles(entity)).Conjugated().Normalized();
-  return detail::RotateVector(inverse, point - entity.GetAbsOrigin()) / scale;
+  return detail::RotateVector(inverse, point - entity.Pos().ValueOr(Vector{})) / scale;
 }
 
 // ---- CBaseAnimating -------------------------------------------------------

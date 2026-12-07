@@ -1,4 +1,7 @@
 #include <dota/dota.hpp>
+#include <dota/jobs.hpp>
+
+#include <atomic>
 
 using namespace dota;
 using namespace dota::literals;
@@ -27,6 +30,36 @@ struct OmniReloadStats {
     size_t   last_nearby  = 0;
 };
 
+// SAM-57 §11d: one-shot unload-quarantine gate. Layout — зеркало
+// suite57::QuarantineCtl в fentanyl_sdk_tests.cpp (HotState-тег считается от
+// sizeof/alignof, меняются только синхронно).
+inline constexpr uint64_t kQuarantineOwner = 0x5714ULL;
+struct QuarantineCtl {
+    uint32_t request = 0; // тест → плагин: создать гейт-задачу (one-shot)
+    uint32_t spawned = 0; // плагин → тест: задача создана
+    uint32_t gate    = 0; // тест → задача: 1 = отпустить
+    uint32_t started = 0; // задача → тест: исполняется на воркере
+    uint32_t done    = 0; // задача → тест: завершена
+    uint32_t unload_spawn = 0; // тест → OnUnload: one-shot спавн гейт-задачи из OnUnload (§11d-bis)
+    uint64_t handle  = 0; // плагин → тест: JobHandle гейт-задачи
+};
+struct UnloadCount {
+    uint32_t n = 0; // сколько раз вызван OnUnload (карантин — 0 до успеха)
+};
+
+// Некооперативная задача: stop-флаг хоста игнорирует (карантин держится до
+// gate=1), пулу помогает через yield_now — воркер не клинит, CPU не жжёт.
+// Синхронизация с тестовым потоком — через atomic_ref: plain-доступ к этим
+// полям из разных потоков был бы data race (§11d).
+inline void QuarantineGateThunk(void* ctx) noexcept {
+    auto* ctl = static_cast<QuarantineCtl*>(ctx);
+    std::atomic_ref<uint32_t>{ctl->started}.store(1, std::memory_order_release);
+    while (std::atomic_ref<uint32_t>{ctl->gate}.load(std::memory_order_acquire) == 0) {
+        (void)dota::jobs::ll::yield_now();
+    }
+    std::atomic_ref<uint32_t>{ctl->done}.store(1, std::memory_order_release);
+}
+
 using TargetAdvice = fn::Variant<CNPC, WorldPos, int32_t>;
 
 inline fn::Result<TargetAdvice, const char*> EvaluatePhase2Target(
@@ -45,7 +78,7 @@ inline fn::Result<TargetAdvice, const char*> EvaluatePhase2Target(
     if (tgt.IsInRange(me, me.AttackRange())) {
         co_return TargetAdvice{tgt};
     }
-    co_return TargetAdvice{WorldPos{tgt.Pos()}};
+    co_return TargetAdvice{WorldPos{tgt.Pos().ValueOr(Vector{})}};
 }
 
 } // namespace
@@ -56,6 +89,8 @@ class TestOmniPlugin {
     CMenuSwitch enabled_  = grp_.Switch("Enable Test Omni", true, ui::Icon::Check);
 
     dota::HotState<OmniReloadStats> reload_stats_{"TestOmniPlugin/ReloadStats"};
+    dota::HotState<QuarantineCtl> quarantine_ctl_{"TestOmniPlugin/JobQuarantine"};
+    dota::HotState<UnloadCount> unload_count_{"TestOmniPlugin/UnloadCount"};
     fn::Vec<uint64_t, 2> observed_entities_{};
     uint32_t             menu_cb_hits_       = 0;
     uint32_t             projectile_hits_    = 0;
@@ -86,12 +121,54 @@ public:
     }
 
     void OnUnload() {
+        std::atomic_ref<uint32_t>{unload_count_->n}.fetch_add(1, std::memory_order_acq_rel);
+        // SAM-57 §11d-bis: one-shot спавн гейт-задачи owner'а из OnUnload.
+        // Задача обязана СТАРТОВАТЬ до возврата: queued-узел второй
+        // CancelJobsByOwner в UnloadCoffAt выселит (EvictOwnedLocked) и
+        // карантина-после-OnUnload не будет — только активная задача держит
+        // дренирование до таймаута. Ждём started с верхней границей по now_ns
+        // (YieldNow вне воркера — false без инлайн-исполнения, дедлока нет);
+        // при истечении границы — выходим, дальше решает тест (CHECK, не hang).
+        QuarantineCtl& uctl = quarantine_ctl_.Get();
+        if (std::atomic_ref<uint32_t>{uctl.unload_spawn}.exchange(0, std::memory_order_acq_rel) != 0) {
+            dota::JobsTaskDesc d{};
+            d.fn          = &QuarantineGateThunk;
+            d.ctx         = &uctl;
+            d.owner_token = kQuarantineOwner;
+            const uint64_t h = dota::jobs::ll::spawn(d);
+            std::atomic_ref<uint64_t>{uctl.handle}.store(h, std::memory_order_release);
+            std::atomic_ref<uint32_t>{uctl.spawned}.store(1, std::memory_order_release);
+            const uint64_t t0 = dota::jobs::ll::now_ns();
+            while (std::atomic_ref<uint32_t>{uctl.started}.load(std::memory_order_acquire) == 0) {
+                (void)dota::jobs::ll::yield_now();
+                if (dota::jobs::ll::now_ns() - t0 > 10'000'000'000ULL)
+                    break;
+            }
+        }
         observed_entities_.Clear();
     }
 
     void OnEntityCreate(CEntity ent) {
         if (ent && observed_entities_.Size() < 16u) {
             observed_entities_.Push(ent.HandleRaw());
+        }
+        // SAM-57 §11d: one-shot гейт карантина. Тест выставляет request через
+        // HotState и дёргает Tick; задача наследует owner модуля через верб
+        // (ResolveCallerCoffEnv), ctx — процесс-глобальный HotState (живёт
+        // дольше выгрузки, UAF исключён конструктивно).
+        QuarantineCtl& ctl = quarantine_ctl_.Get();
+        // Кросс-поточные поля — только через atomic_ref (тест пишет
+        // request/gate и читает spawned/started/done/handle, §11d).
+        if (std::atomic_ref<uint32_t>{ctl.request}.load(std::memory_order_acquire) != 0 &&
+            std::atomic_ref<uint32_t>{ctl.spawned}.load(std::memory_order_acquire) == 0) {
+            std::atomic_ref<uint32_t>{ctl.spawned}.store(1, std::memory_order_release);
+            std::atomic_ref<uint32_t>{ctl.request}.store(0, std::memory_order_release);
+            dota::JobsTaskDesc d{};
+            d.fn          = &QuarantineGateThunk;
+            d.ctx         = &ctl;
+            d.owner_token = kQuarantineOwner;
+            const uint64_t h = dota::jobs::ll::spawn(d);
+            std::atomic_ref<uint64_t>{ctl.handle}.store(h, std::memory_order_release);
         }
     }
 
@@ -111,12 +188,12 @@ public:
 
         fn::Defer tick_guard([this, me]() noexcept {
             ++reload_stats_->total_ticks;
-            last_hero_pos_ = me.Pos();
+            last_hero_pos_ = me.Pos().ValueOr(Vector{});
         });
 
         dota::ScratchScope tick_scratch;
         const size_t nearby_count = dota::simd::CountInRadius2D(
-            World::SoA(), me.Pos(), TestPluginTuning::kScanRadius);
+            World::SoA(), me.Pos().ValueOr(Vector{}), TestPluginTuning::kScanRadius);
         reload_stats_->last_nearby = nearby_count;
         auto* scratch_probe = tick_scratch.Alloc<uint32_t>(4);
         if (scratch_probe) {
@@ -188,7 +265,7 @@ public:
         }
 
         WorldPos cursor_pos = Input::CursorWorldPos();
-        last_los_           = Trace::HasLineOfSight(me.Pos(), cursor_pos, false);
+        last_los_           = Trace::HasLineOfSight(me.Pos().ValueOr(Vector{}), cursor_pos, false);
         last_tower_aggro_   = Aggro::IsTargetedByTower(me);
 
         // Pick enemy target (dota::combat preferred, fallback creep)
@@ -221,7 +298,7 @@ public:
 
         // Deterministic Order 2: BlinkTowards
         if (auto blink = me.Item<items::BlinkDagger>(); blink && blink->CanCast()) {
-            WorldPos blink_dest = target_opt ? WorldPos(target_opt->Pos()) : cursor_pos;
+            WorldPos blink_dest = target_opt ? WorldPos(target_opt->Pos().ValueOr(Vector{})) : cursor_pos;
             blink->BlinkTowards(blink_dest);
         }
 
@@ -235,8 +312,8 @@ public:
                 Distance aoe = lsa.LightStrikeArrayAoe();
                 Damage   dmg = lsa.LightStrikeArrayDamage();
                 Duration stn = lsa.LightStrikeArrayStunDuration();
-                if (aoe.IsPositive() && dmg.IsPositive() && stn.IsPositive() && lsa.CanCastAt(target_opt->Pos())) {
-                    lsa.CastAt(target_opt->Pos());
+                if (aoe.IsPositive() && dmg.IsPositive() && stn.IsPositive() && lsa.CanCastAt(target_opt->Pos().ValueOr(Vector{}))) {
+                    lsa.CastAt(target_opt->Pos().ValueOr(Vector{}));
                 }
             }
 
@@ -264,7 +341,7 @@ public:
         CHero me = World::LocalHero();
         if (!me || !me.IsAlive()) return;
 
-        Draw::Circle3D(me.Pos(), TestPluginTuning::kRingRadius, Color::Cyan(), 2.0f);
+        Draw::Circle3D(me.Pos().ValueOr(Vector{}), TestPluginTuning::kRingRadius, Color::Cyan(), 2.0f);
         Render::ProgressRing(
             TestPluginTuning::kRingHudPos,
             TestPluginTuning::kRingHudRadius,

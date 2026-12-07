@@ -63,8 +63,9 @@ enum class Lane : uint8_t { Critical = 0, Default = 1, Background = 2 };
 struct WorkerPoolScheduler {
     static constexpr bool kIsMainTick = false;
     static constexpr Affinity kAffinity = Affinity::Pool;
-    // Draw ban (§5): order emission sites are constrained on
-    // detail::CanEmitOrders; runtime enforcement is dota::PhaseGate
+    // Draw ban (task §5): no exec-internal order emission exists; order
+    // emission sites are constrained on detail::CanEmitOrders and runtime
+    // enforcement is dota::PhaseGate
     // (SAM-60: Dispatch/SubmitPhased/FlushPhased admit Orders only).
     static constexpr bool kCanEmitOrders = false;  // pool threads never emit
     static constexpr Lane kLane = Lane::Default;
@@ -90,9 +91,11 @@ constexpr WorkerPoolScheduler WorkerPool() noexcept { return {}; }
 struct GameTickScheduler {
     static constexpr bool kIsMainTick = true;
     static constexpr Affinity kAffinity = Affinity::MainTick;
-    // Draw ban (§5): order emission sites are constrained on
-    // detail::CanEmitOrders (dota::PhaseScheduler<Draw> does not satisfy
-    // it); runtime enforcement is dota::PhaseGate (SAM-60).
+    // Draw ban (task §5): no exec-internal order emission exists; order
+    // emission sites are constrained on detail::CanEmitOrders
+    // (dota::PhaseScheduler<Draw> does not satisfy it); runtime enforcement
+    // is dota::PhaseGate (SAM-60: Dispatch/SubmitPhased/FlushPhased admit
+    // Orders only).
     static constexpr bool kCanEmitOrders = true;
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         EnqueueOwned(fn, ctx, ::dota::detail::g_PluginOwnerToken);
@@ -121,8 +124,9 @@ template <Lane L>
 struct LaneScheduler {
     static constexpr bool kIsMainTick = false;
     static constexpr Affinity kAffinity = Affinity::Pool;
-    // Draw ban (§5): order emission sites are constrained on
-    // detail::CanEmitOrders; runtime enforcement is dota::PhaseGate
+    // Draw ban (task §5): no exec-internal order emission exists; order
+    // emission sites are constrained on detail::CanEmitOrders and runtime
+    // enforcement is dota::PhaseGate
     // (SAM-60: Dispatch/SubmitPhased/FlushPhased admit Orders only).
     static constexpr bool kCanEmitOrders = false;
     static constexpr Lane kLane = L;
@@ -155,8 +159,9 @@ constexpr LaneScheduler<L> LanePool() noexcept {
 struct SnapshotScheduler {
     static constexpr bool kIsMainTick = false;
     static constexpr Affinity kAffinity = Affinity::Any;
-    // Draw ban (§5): order emission sites are constrained on
-    // detail::CanEmitOrders; runtime enforcement is dota::PhaseGate
+    // Draw ban (task §5): no exec-internal order emission exists; order
+    // emission sites are constrained on detail::CanEmitOrders and runtime
+    // enforcement is dota::PhaseGate
     // (SAM-60: Dispatch/SubmitPhased/FlushPhased admit Orders only).
     static constexpr bool kCanEmitOrders = false;
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
@@ -180,10 +185,10 @@ constexpr SnapshotScheduler Snapshot() noexcept { return {}; }
 
 // Tick-phase schedulers live in dota::PhaseScheduler<P> (dota/phase.hpp) to
 // keep the phase beacon next to the order gate; they model IsScheduler
-// structurally (Enqueue + kIsMainTick). PhaseScheduler carries
-// kCanEmitOrders (= (P == Orders)); order emission sites constrain on
-// detail::CanEmitOrders and the PhaseGate enforces the Draw ban at runtime
-// (SAM-60).
+// structurally (Enqueue + kIsMainTick). Phase<P> order emission comes from
+// there; PhaseScheduler carries kCanEmitOrders (= (P == Orders)) next to the
+// PhaseGate that enforces the Draw ban at runtime (SAM-60); order emission
+// sites constrain on detail::CanEmitOrders.
 
 namespace detail {
 
@@ -201,12 +206,12 @@ concept IsScheduler = requires(Sched& s, void (*fn)(void*) noexcept, void* ctx) 
     s.Enqueue(fn, ctx);
 };
 
-// Order-emission capability (§5): a scheduler that may emit orders names
+// Order-emission capability (task §5): a scheduler that may emit orders names
 // `kCanEmitOrders == true` (GameTick, dota::PhaseScheduler<Orders>);
 // Draw/Think/pool/snapshot schedulers name false, and runtime enforcement
 // stays in dota::PhaseGate (Dispatch/SubmitPhased/FlushPhased admit Orders
-// only). Constrain order emission sites on this concept so a Draw-phase
-// chain fails to compile instead of emitting in the wrong phase.
+// only, SAM-60). Constrain order emission sites on this concept so a
+// Draw-phase chain fails to compile instead of emitting in the wrong phase.
 template <typename Sched>
 concept CanEmitOrders = IsScheduler<Sched> && Sched::kCanEmitOrders;
 
@@ -237,7 +242,8 @@ inline double ExecNowSec() noexcept;
 // by the event-subscription chain (.on().buffer().subscribe, outside exec).
 // Draw-phase senders must not emit orders — order emission sites are
 // constrained on detail::CanEmitOrders and enforced at runtime by
-// dota::PhaseGate (SAM-60, explicit transfer).
+// dota::PhaseGate (SAM-60, explicit transfer); kCanEmitOrders names the
+// capability next to the gate.
 enum class Overflow : uint8_t {
     DropOldest = 0,  // keep newest N, drop the head
     DropNewest = 1,  // keep first N, drop arrivals while full
@@ -259,9 +265,10 @@ enum class Overflow : uint8_t {
 //    collapse) — this is the recorded SAM-58 decision, not a placeholder:
 //    E-variance inside adapters (E-combination rules for multi-arm
 //    when_all/when_any/let_error and adapter-side E mapping) stays
-//    out of scope for this step, same as round 1, because it would rework
-//    every receiver. Domain wires travel via factories, AnySender,
-//    AsyncSlot and the SyncWait* terminals, which are generic over E.
+//    out of scope for this step, same as round 1: it still needs an Owner
+//    decision plus a rework of every receiver. Domain wires travel via
+//    factories, AnySender, AsyncSlot and the SyncWait* terminals, which
+//    are generic over E.
 //  - ToExecError survives only for the ExecError-channel adapter internals
 //    (Then/Upon* unwrapping author Result<U, E>); it is no longer on the
 //    factory/erasure/terminal path. ToWireError maps ExecError control codes
