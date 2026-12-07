@@ -1,4 +1,5 @@
 #include <dota/dota.hpp>
+#include <dota/jobs.hpp>
 
 using namespace dota;
 using namespace dota::literals;
@@ -26,6 +27,33 @@ struct OmniReloadStats {
     uint32_t total_ticks  = 0;
     size_t   last_nearby  = 0;
 };
+
+// SAM-57 §11d: one-shot unload-quarantine gate. Layout — зеркало
+// suite57::QuarantineCtl в fentanyl_sdk_tests.cpp (HotState-тег считается от
+// sizeof/alignof, меняются только синхронно).
+inline constexpr uint64_t kQuarantineOwner = 0x5714ULL;
+struct QuarantineCtl {
+    uint32_t request = 0; // тест → плагин: создать гейт-задачу (one-shot)
+    uint32_t spawned = 0; // плагин → тест: задача создана
+    uint32_t gate    = 0; // тест → задача: 1 = отпустить
+    uint32_t started = 0; // задача → тест: исполняется на воркере
+    uint32_t done    = 0; // задача → тест: завершена
+    uint64_t handle  = 0; // плагин → тест: JobHandle гейт-задачи
+};
+struct UnloadCount {
+    uint32_t n = 0; // сколько раз вызван OnUnload (карантин — 0 до успеха)
+};
+
+// Некооперативная задача: stop-флаг хоста игнорирует (карантин держится до
+// gate=1), пулу помогает через yield_now — воркер не клинит, CPU не жжёт.
+inline void QuarantineGateThunk(void* ctx) noexcept {
+    auto* ctl = static_cast<QuarantineCtl*>(ctx);
+    ctl->started = 1;
+    while (ctl->gate == 0) {
+        (void)dota::jobs::ll::yield_now();
+    }
+    ctl->done = 1;
+}
 
 using TargetAdvice = fn::Variant<CNPC, WorldPos, int32_t>;
 
@@ -56,6 +84,8 @@ class TestOmniPlugin {
     CMenuSwitch enabled_  = grp_.Switch("Enable Test Omni", true, ui::Icon::Check);
 
     dota::HotState<OmniReloadStats> reload_stats_{"TestOmniPlugin/ReloadStats"};
+    dota::HotState<QuarantineCtl> quarantine_ctl_{"TestOmniPlugin/JobQuarantine"};
+    dota::HotState<UnloadCount> unload_count_{"TestOmniPlugin/UnloadCount"};
     fn::Vec<uint64_t, 2> observed_entities_{};
     uint32_t             menu_cb_hits_       = 0;
     uint32_t             projectile_hits_    = 0;
@@ -86,12 +116,27 @@ public:
     }
 
     void OnUnload() {
+        ++unload_count_->n;
         observed_entities_.Clear();
     }
 
     void OnEntityCreate(CEntity ent) {
         if (ent && observed_entities_.Size() < 16u) {
             observed_entities_.Push(ent.HandleRaw());
+        }
+        // SAM-57 §11d: one-shot гейт карантина. Тест выставляет request через
+        // HotState и дёргает Tick; задача наследует owner модуля через верб
+        // (ResolveCallerCoffEnv), ctx — процесс-глобальный HotState (живёт
+        // дольше выгрузки, UAF исключён конструктивно).
+        QuarantineCtl& ctl = quarantine_ctl_.Get();
+        if (ctl.request != 0 && ctl.spawned == 0) {
+            ctl.spawned = 1;
+            ctl.request = 0;
+            dota::JobsTaskDesc d{};
+            d.fn          = &QuarantineGateThunk;
+            d.ctx         = &ctl;
+            d.owner_token = kQuarantineOwner;
+            ctl.handle    = dota::jobs::ll::spawn(d);
         }
     }
 

@@ -13139,7 +13139,8 @@ bool RunSuite57_JobsV2(const HostBindings &host,
     CHECK(sum.load(std::memory_order_acquire) == 4999950000LL);
   }
 
-  // 11. Reload под нагрузкой: CancelByOwner возвращается, учёт — нули.
+  // 11. Reload под нагрузкой: выгрузка/перезагрузка БЕЗ предварительного
+  // дренирования — пул не падает и не виснет; после CancelByOwner учёт — нули.
   {
     constexpr uint64_t kOwner = 0x5711ULL;
     const int kTasks = 32;
@@ -13150,6 +13151,16 @@ bool RunSuite57_JobsV2(const HostBindings &host,
       d.ctx = const_cast<int *>(&kMs);
       d.owner_token = kOwner;
       CHECK(api->Jobs_Spawn(&d) != 0);
+    }
+    // 11b. Реальный reload под нагрузкой: задачи ещё в полёте, unload+load
+    // идут сразу — без CancelByOwner заранее (старый вариант выгружал уже
+    // idle-модуль и нагрузки не проверял).
+    host.UnloadAll();
+    CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll, 0));
+    {
+      dota::JobsPoolInfo pi{};
+      api->Jobs_PoolInfo(&pi);
+      CHECK(pi.worker_count >= 4 && pi.worker_count <= 10);
     }
     std::atomic<int> cancel_done{0};
     std::thread canceller([api, &cancel_done]() noexcept {
@@ -13170,15 +13181,6 @@ bool RunSuite57_JobsV2(const HostBindings &host,
       Sleep(5);
     }
     CHECK(idle);
-    // 11b. Реальный reload под нагрузкой: выгрузка/перезагрузка модуля после
-    // дренирования, пул снова отдаёт вербы с корректным числом воркеров.
-    host.UnloadAll();
-    CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll, 0));
-    {
-      dota::JobsPoolInfo pi{};
-      api->Jobs_PoolInfo(&pi);
-      CHECK(pi.worker_count >= 4 && pi.worker_count <= 10);
-    }
   }
 
   // 11c. Карантин CancelByOwner: зависший owner без scope — дренирование
@@ -13212,6 +13214,103 @@ bool RunSuite57_JobsV2(const HostBindings &host,
     dota::JobsPoolInfo pi{};
     api->Jobs_PoolInfo(&pi);
     CHECK(pi.queued_total == 0 && pi.active_total == 0);
+  }
+
+  // 11d. Карантин модуля: живая задача owner'а запрещает unload — модуль
+  // остаётся загружен, OnUnload не вызван (иначе UAF: ctx живых задач смотрит
+  // в память плагина); повтор после дренирования — успех с ровно одним
+  // OnUnload, учёт нули (§6.4 Р7, поправка 2026-12-07).
+  {
+    host.UnloadAll();
+    CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll, 0));
+
+    // Зеркало TestOmniPlugin::QuarantineCtl: layout 1:1 (HotState-тег — та же
+    // формула от sizeof/alignof, меняются только синхронно).
+    struct QuarantineCtlMirror {
+      uint32_t request = 0;
+      uint32_t spawned = 0;
+      uint32_t gate = 0;
+      uint32_t started = 0;
+      uint32_t done = 0;
+      uint64_t handle = 0;
+    };
+    struct UnloadCountMirror {
+      uint32_t n = 0;
+    };
+    constexpr uint64_t kQOwner = 0x5714ULL; // == kQuarantineOwner плагина
+    auto tag_of = [](size_t sz, size_t al) {
+      return static_cast<uint32_t>((sz * 2654435761ULL) ^ al);
+    };
+    bool existed = false;
+    auto *ctl = static_cast<QuarantineCtlMirror *>(api->HotState_GetOrCreate(
+        Hash64Str("TestOmniPlugin/JobQuarantine"), sizeof(QuarantineCtlMirror),
+        alignof(QuarantineCtlMirror),
+        tag_of(sizeof(QuarantineCtlMirror), alignof(QuarantineCtlMirror)),
+        &existed));
+    CHECK(ctl != nullptr);
+    auto *uc = static_cast<UnloadCountMirror *>(api->HotState_GetOrCreate(
+        Hash64Str("TestOmniPlugin/UnloadCount"), sizeof(UnloadCountMirror),
+        alignof(UnloadCountMirror),
+        tag_of(sizeof(UnloadCountMirror), alignof(UnloadCountMirror)),
+        &existed));
+    CHECK(uc != nullptr);
+    const uint32_t n0 = uc->n;
+    ctl->request = 1; // one-shot: плагин создаст гейт-задачу на OnEntityCreate
+    ctl->spawned = 0;
+    ctl->gate = 0;
+    ctl->started = 0;
+    ctl->done = 0;
+    ctl->handle = 0;
+
+    HeroInfo qinfo{};
+    qinfo.kind = EntityKind::Creep;
+    qinfo.name_hash = static_cast<Hash32>(UnitClassId::CreepLane);
+    qinfo.team = Enum::TeamNum::Dire;
+    qinfo.is_alive = true;
+    qinfo.is_dormant = false;
+    qinfo.pos = {340.0f, 80.0f, 128.0f};
+    qinfo.hp = 120.0f;
+    qinfo.max_hp = 550.0f;
+    CHECK(host.MockSpawnUnit(&qinfo, "C_DOTA_BaseNPC_Creep_Lane",
+                             "C_DOTA_BaseNPC_Creep_Lane", false) != 0);
+    host.Tick(5714, 0.033f); // диспатч OnEntityCreate → спавн гейт-задачи
+    bool spawned = false, started = false;
+    const uint64_t qt0 = GetTickCount64();
+    while (GetTickCount64() - qt0 < 10000) {
+      if (ctl->spawned != 0)
+        spawned = true;
+      if (ctl->started != 0) { // задача исполняется, а не в очереди (иначе
+        started = true;        // дренировщик выселит её и карантина не будет)
+        break;
+      }
+      Sleep(1);
+    }
+    CHECK(spawned && started);
+    CHECK(ctl->handle != 0);
+
+    host.UnloadAll(); // карантин (~10с): дренирование упрётся в гейт-задачу
+    CHECK(host.CoffModuleStats(test_obj.c_str(), nullptr, nullptr, nullptr,
+                               nullptr, nullptr, nullptr)); // модуль жив
+    CHECK(uc->n == n0); // OnUnload при карантине НЕ вызван (UAF-фикс)
+    {
+      dota::JobsPoolInfo pi{};
+      api->Jobs_PoolInfo(&pi);
+      CHECK(pi.active_total + pi.queued_total >= 1); // гейт-задача жива
+    }
+    ctl->gate = 1;
+    api->Jobs_Join2(ctl->handle, 0);
+    CHECK(ctl->done == 1);
+    host.UnloadAll(); // успех: дренировано → OnUnload → free
+    CHECK(!host.CoffModuleStats(test_obj.c_str(), nullptr, nullptr, nullptr,
+                                nullptr, nullptr, nullptr)); // модуль ушёл
+    CHECK(uc->n == n0 + 1); // OnUnload ровно один на выгрузку
+    api->Jobs_CancelByOwner(kQOwner); // добивает остатки учёта owner
+    {
+      dota::JobsPoolInfo pi{};
+      api->Jobs_PoolInfo(&pi);
+      CHECK(pi.queued_total == 0 && pi.active_total == 0);
+    }
+    CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll, 0));
   }
 
   // 12. Бенч: кривая SoA-батчей на 1/4/6/10 воркерах + overhead spawn.

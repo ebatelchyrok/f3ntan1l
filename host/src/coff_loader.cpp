@@ -1634,18 +1634,24 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
 // true = модуль выгружен; false = карантин (§6.4 Р7): задачи owner живы,
 // образ и память плагина не тронуты, модуль остаётся загруженным —
 // повторный unload/reload после завершения задач добьёт дренирование.
+//
+// Порядок обязателен: сначала дренирование, затем OnUnload, затем free.
+// OnUnload до дренирования — UAF (плагин освобождает состояние, на которое
+// ссылаются ctx живых задач), а повторная попытка вызвала бы OnUnload второй
+// раз. Карантин возвращается ДО OnUnload, поэтому успешный OnUnload ровно
+// один на выгрузку структурно, без флага unloading.
 bool ModuleManager::UnloadCoffAt(size_t index) {
   if (index >= coff_modules_.size())
     return true;
   CoffModule &mod = *coff_modules_[index];
+  if (!CancelJobsByOwner(mod.env.owner_token.load(std::memory_order_relaxed)))
+    return false; // карантин: OnUnload не вызван, образ и память не тронуты
   {
     PluginDispatchGuard guard(&mod.env);
     if (mod.image.callbacks.OnUnload)
       CallOnUnloadSEH(mod.image.callbacks.OnUnload,
                       mod.image.callbacks.instance, &mod.env);
   }
-  if (!CancelJobsByOwner(mod.env.owner_token.load(std::memory_order_relaxed)))
-    return false; // карантин: выгружать образ из-под живых задач — UAF
   quarantine_retry_ms_.erase(mod.env.module_id);
   ClearCoffOwnership(&mod.env);
   SweepQuotaForModule(&mod.env);
@@ -1918,12 +1924,21 @@ void ModuleManager::UnloadAll() {
   std::lock_guard<std::recursive_mutex> lock(mtx_);
   UnloadManualLocked();
   // Карантин (§6.4 Р7): модули с живыми задачами остаются загруженными,
-  // стираются только чисто выгруженные.
+  // стираются только чисто выгруженные. Карантин не молчит: причина видна в
+  // дебаг-канале (OnUnload для таких модулей не вызывался, повторный
+  // UnloadAll/Reload добьёт выгрузку после дренирования).
   for (size_t i = 0; i < coff_modules_.size();) {
     if (UnloadCoffAt(i))
       coff_modules_.erase(coff_modules_.begin() + static_cast<ptrdiff_t>(i));
-    else
+    else {
+      char note[256]{};
+      std::snprintf(note, sizeof(note),
+                    "[Fentanyl] UnloadAll: module '%ls' quarantined (owner "
+                    "tasks still live, OnUnload deferred)\n",
+                    coff_modules_[i]->env.path.c_str());
+      OutputDebugStringA(note);
       ++i;
+    }
   }
 
   for (auto &d : dll_modules_) {
