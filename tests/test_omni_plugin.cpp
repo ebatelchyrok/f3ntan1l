@@ -1,6 +1,8 @@
 #include <dota/dota.hpp>
 #include <dota/jobs.hpp>
 
+#include <atomic>
+
 using namespace dota;
 using namespace dota::literals;
 
@@ -46,13 +48,15 @@ struct UnloadCount {
 
 // Некооперативная задача: stop-флаг хоста игнорирует (карантин держится до
 // gate=1), пулу помогает через yield_now — воркер не клинит, CPU не жжёт.
+// Синхронизация с тестовым потоком — через atomic_ref: plain-доступ к этим
+// полям из разных потоков был бы data race (§11d).
 inline void QuarantineGateThunk(void* ctx) noexcept {
     auto* ctl = static_cast<QuarantineCtl*>(ctx);
-    ctl->started = 1;
-    while (ctl->gate == 0) {
+    std::atomic_ref<uint32_t>{ctl->started}.store(1, std::memory_order_release);
+    while (std::atomic_ref<uint32_t>{ctl->gate}.load(std::memory_order_acquire) == 0) {
         (void)dota::jobs::ll::yield_now();
     }
-    ctl->done = 1;
+    std::atomic_ref<uint32_t>{ctl->done}.store(1, std::memory_order_release);
 }
 
 using TargetAdvice = fn::Variant<CNPC, WorldPos, int32_t>;
@@ -116,7 +120,7 @@ public:
     }
 
     void OnUnload() {
-        ++unload_count_->n;
+        std::atomic_ref<uint32_t>{unload_count_->n}.fetch_add(1, std::memory_order_acq_rel);
         observed_entities_.Clear();
     }
 
@@ -129,14 +133,18 @@ public:
         // (ResolveCallerCoffEnv), ctx — процесс-глобальный HotState (живёт
         // дольше выгрузки, UAF исключён конструктивно).
         QuarantineCtl& ctl = quarantine_ctl_.Get();
-        if (ctl.request != 0 && ctl.spawned == 0) {
-            ctl.spawned = 1;
-            ctl.request = 0;
+        // Кросс-поточные поля — только через atomic_ref (тест пишет
+        // request/gate и читает spawned/started/done/handle, §11d).
+        if (std::atomic_ref<uint32_t>{ctl.request}.load(std::memory_order_acquire) != 0 &&
+            std::atomic_ref<uint32_t>{ctl.spawned}.load(std::memory_order_acquire) == 0) {
+            std::atomic_ref<uint32_t>{ctl.spawned}.store(1, std::memory_order_release);
+            std::atomic_ref<uint32_t>{ctl.request}.store(0, std::memory_order_release);
             dota::JobsTaskDesc d{};
             d.fn          = &QuarantineGateThunk;
             d.ctx         = &ctl;
             d.owner_token = kQuarantineOwner;
-            ctl.handle    = dota::jobs::ll::spawn(d);
+            const uint64_t h = dota::jobs::ll::spawn(d);
+            std::atomic_ref<uint64_t>{ctl.handle}.store(h, std::memory_order_release);
         }
     }
 
