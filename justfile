@@ -305,7 +305,8 @@ codegen-rs-parity:
 # percent-parity + gen-config + no-handwritten + frozen-headers + gameir +
 # verb-coverage + gc-messages. Без игровых файлов: special-kinds-check (живой VPK-oracle),
 # ability-specials-check (VPK) и protobuf-check (живой дамп) сюда НЕ входят —
-# см. just codegen-rs-check-full для машин с игрой.
+# см. just codegen-rs-check-full для машин с игрой; P8-инвариант Percent-корпуса
+# hermetic-проверяется через special-kinds-percent-check ниже.
 # just codegen-rs-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 codegen-rs-check:
@@ -1062,6 +1063,9 @@ verb-coverage-check:
     }
     Write-Host ('ok verb coverage: {0} API symbols, {1} tested, {2} pure-excluded' -f $derived.Count, $tested.Count, $excluded.Count) -ForegroundColor Green
     exit 0
+
+# The Rust emitters stay available; per-gate live verification is suspended
+# (the Python oracles are gone with the Python layer).
 
 # SAM-66 reference-practice bans (light contour). No cue/cargo needed:
 # stdlib-only python over the hand-written surface + negative fixtures that

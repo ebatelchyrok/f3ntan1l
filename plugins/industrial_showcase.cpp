@@ -62,7 +62,7 @@ class IndustrialShowcase {
             if (auto phase = me.Item<items::PhaseBoots>(); phase && phase->CanTrigger()) {
                 async::ActionPlanner::CastInstant(me, *phase, Enum::OrderPriority::InstantPhase, scope_);
             }
-            WorldPos move_goal = target.GetAbsOrigin();
+            WorldPos move_goal = target.Pos().ValueOr(Vector{});
             async::ActionPlanner::MoveTo(me, move_goal, Enum::OrderPriority::OrbwalkMove, scope_);
             FlightRecorder::RecordDecision(
                 "orbwalk_step", me, move_goal,
@@ -96,7 +96,7 @@ public:
             return;
         }
 
-        WorldPos my_pos = me.GetAbsOrigin();
+        WorldPos my_pos = me.Pos().ValueOr(Vector{});
         auto scratch = FrameArena::AllocSpan<WorldPos>(ShowcaseConfig::kMaxScratchTargets);
         size_t count = 0;
 
@@ -106,7 +106,7 @@ public:
                                | query::RealHeroes
                                | query::Within(my_pos, ShowcaseConfig::kEnemyScanRadius.units)) {
             if (count < scratch.size()) {
-                scratch[count++] = enemy.GetAbsOrigin();
+                scratch[count++] = enemy.Pos().ValueOr(Vector{});
             }
             if (scope_.ActiveCount() == 0) {
                 scope_.SpawnGuarded(
@@ -131,7 +131,7 @@ public:
     void OnDraw() {
         DOTA_ZONE_SCOPED();
         for (CHero enemy : World::EnemyHeroes() | query::Alive | query::RealHeroes) {
-            WorldPos wp = enemy.GetAbsOrigin();
+            WorldPos wp = enemy.Pos().ValueOr(Vector{});
             if (auto sp = Project::ToScreen(wp)) {
                 ui::LayoutBox slot = ui::ResolveAnchor(ui::HudAnchor::TopBarHeroSlot, enemy.PlayerID());
                 ui::LayoutBox padded = slot.Pad(ShowcaseConfig::kSlotPadding);
@@ -143,7 +143,7 @@ public:
                                        Vec2{right_box.max.x, right_box.max.y + ShowcaseConfig::kBadgeHeight},
                                        c, ShowcaseConfig::kBadgeRounding);
                     char buf[24]{};
-                    std::snprintf(buf, sizeof(buf), "HP %d", enemy.Health());
+                    std::snprintf(buf, sizeof(buf), "HP %d", enemy.Health().ValueOr(0));
                     Render::Text(font_, ShowcaseConfig::kFontSize, buf,
                                  Vec2{sp->x, sp->y - ShowcaseConfig::kHpLabelOffsetY}, Color::White());
                 });

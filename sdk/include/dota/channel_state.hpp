@@ -16,9 +16,9 @@
 //            hard-CC'd, or HP-critical with enemies on top of `me`.
 
 #include "dota/entities.hpp"
+#include "dota/monitors.hpp"
 #include "dota/query.hpp"
 #include "dota/tactical_intelligence.hpp"
-#include "dota/umbrella_parity.hpp"
 
 #include <cstdint>
 
@@ -49,7 +49,7 @@ inline ChannelVerdict GateChannel(CHero me, CAbility ch,
   }
 
   // Time-based reaction buffer -> distance buffer at current move speed.
-  const float ms = me.GetMoveSpeed();
+  const float ms = me.MoveSpeed();
   const float buf = 150.0f + (ms > 0.0f ? ms : 300.0f) *
                                  (extra.seconds > 0.0f ? extra.seconds : 0.0f);
   const bool safe = ChannelGate::IsSafeToChannel(me, Distance{buf});
@@ -65,7 +65,8 @@ inline ChannelVerdict GateChannel(CHero me, CAbility ch,
     return ChannelVerdict::Cancel;
   }
   if (me.HealthPct() < 0.25f &&
-      World::EnemyHeroesNearCount(me.GetAbsOrigin(), me, Distance{800.0f}) >
+      World::EnemyHeroesNearCount(me.Pos().ValueOr(Vector{}), me,
+                                          Distance{800.0f}) >
           0) {
     return ChannelVerdict::Cancel;
   }

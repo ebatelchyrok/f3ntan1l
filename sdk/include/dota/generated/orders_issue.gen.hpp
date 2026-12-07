@@ -8,9 +8,9 @@
 
 namespace dota::orders {
 
-// Forward declaration: defined in dota/umbrella_parity.hpp (host
-// arbitration entry point). Declared here so the generated helpers below
-// do not depend on umbrella include order.
+// Forward declaration: defined in dota/orders.hpp (canonical home since
+// SAM-63, sec. 4.3; umbrella_parity.hpp is only a compat shim). Declared
+// here so the generated helpers below do not depend on include order.
 inline bool SubmitTagged(const TaggedOrderAbi &ord) noexcept;
 
 // None (DOTA_UNIT_ORDER_NONE): No-op placeholder.

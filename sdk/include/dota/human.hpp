@@ -36,9 +36,10 @@
 #include "dota/match_objects.hpp"
 #include "dota/menu_and_callbacks.hpp"
 #include "dota/play.hpp"
+#include "dota/generated/orders_issue.gen.hpp"
+#include "dota/orders.hpp"
 #include "dota/query.hpp"
 #include "dota/services.hpp"
-#include "dota/umbrella_parity.hpp"
 #include "fn/core_stl.hpp"
 
 #include <cstddef>
@@ -133,7 +134,7 @@ inline fn::Option<CNPC> KillableBy(CNPC attacker,
       continue;
     if (!attacker.CanOneShotByAttack(creep, safety))
       continue;
-    const int32_t hp = creep.Health();
+    const int32_t hp = creep.Health().ValueOr(0);
     if (!best || hp < best_hp) {
       best = creep;
       best_hp = hp;
@@ -158,7 +159,7 @@ inline fn::Option<CNPC> DenyableBy(CNPC attacker,
       continue;
     if (!attacker.CanOneShotByAttack(creep, safety))
       continue;
-    const int32_t hp = creep.Health();
+    const int32_t hp = creep.Health().ValueOr(0);
     if (!best || hp < best_hp) {
       best = creep;
       best_hp = hp;
@@ -351,3 +352,48 @@ inline size_t EnemiesInto(CNPC me, std::span<CNPC> out,
 }
 
 } // namespace dota::human
+
+// Канонический дом Humanizer (SAM-63 §4.3): перенесено из umbrella_parity.hpp.
+// Server-side bounds & budget поверх Humanizer_* верб.
+namespace dota {
+namespace Humanizer {
+
+inline bool IsInServerCameraBounds(Vector pos) noexcept {
+  return (detail::g_Api && detail::g_Api->Humanizer_IsInServerCameraBounds)
+             ? detail::g_Api->Humanizer_IsInServerCameraBounds(pos)
+             : false;
+}
+
+inline Vector GetServerCameraPos() noexcept {
+  return (detail::g_Api && detail::g_Api->Humanizer_GetServerCameraPos)
+             ? detail::g_Api->Humanizer_GetServerCameraPos()
+             : Vector{};
+}
+
+inline Vector GetServerCursorPos() noexcept {
+  return (detail::g_Api && detail::g_Api->Humanizer_GetServerCursorPos)
+             ? detail::g_Api->Humanizer_GetServerCursorPos()
+             : Vector{};
+}
+
+inline bool IsSafeTarget(CEntity ent) noexcept {
+  return (ent.IsValid() && detail::g_Api &&
+          detail::g_Api->Humanizer_IsSafeTarget)
+             ? detail::g_Api->Humanizer_IsSafeTarget(ent.Id())
+             : false;
+}
+
+inline bool IsSafeToCastOrder() noexcept {
+  return (detail::g_Api && detail::g_Api->Humanizer_IsSafeToCastOrder)
+             ? detail::g_Api->Humanizer_IsSafeToCastOrder()
+             : false;
+}
+
+inline int32_t OrdersCanBeCastedThisTick() noexcept {
+  return (detail::g_Api && detail::g_Api->Humanizer_OrdersCanBeCastedThisTick)
+             ? detail::g_Api->Humanizer_OrdersCanBeCastedThisTick()
+             : 0;
+}
+
+} // namespace Humanizer
+} // namespace dota

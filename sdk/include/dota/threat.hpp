@@ -1,6 +1,8 @@
 #pragma once
 
-// Threat evaluation facades over existing ABI data.
+// Threat evaluation helpers over existing ABI data (opt-in, SAM-63).
+// Low-level эквивалент: HealthPrediction-вербы + low::SnapshotNow,
+// тяжёлый скоринг — fn::par::par_for поверх колонок снапшота.
 //
 // Uses only already-exposed surfaces: HealthPrediction::IncomingDamage,
 // trackers::RecentDamage (Trackers_GetRecentDamage), Projectiles::IncomingTo,
@@ -9,9 +11,9 @@
 
 #include "dota/entities.hpp"
 #include "dota/prediction.hpp"
+#include "dota/monitors.hpp"
 #include "dota/query.hpp"
 #include "dota/traits.hpp"
-#include "dota/umbrella_parity.hpp"
 
 namespace dota::threat {
 
@@ -49,8 +51,8 @@ inline ThreatReport EvalThreat(CNPC me,
     if (src.Id() == me.Id()) {
       return;
     }
-    Enum::TeamNum a = me.GetTeamNum();
-    Enum::TeamNum b = src.GetTeamNum();
+    Enum::TeamNum a = me.Team();
+    Enum::TeamNum b = src.Team();
     if (a != Enum::TeamNum::None && b != Enum::TeamNum::None && a == b) {
       return;
     }
@@ -91,11 +93,12 @@ inline RetreatVerdict ShouldRetreat(CHero me) noexcept {
     return out;
   }
   const float hp_pct = me.HealthPct();
-  const float hp = static_cast<float>(me.GetHealth());
+  const float hp = static_cast<float>(me.Health().ValueOr(0));
   const Damage incoming = HealthPrediction::IncomingDamage(me, Duration{1.0f});
-  const size_t enemies_near =
-      World::EnemyHeroesNearCount(me.GetAbsOrigin(), me, Distance{1200.0f});
-  const bool under_tower = World::IsUnderEnemyTower(me.GetAbsOrigin(), me);
+  const size_t enemies_near = World::EnemyHeroesNearCount(
+      me.Pos().ValueOr(Vector{}), me, Distance{1200.0f});
+  const bool under_tower =
+      World::IsUnderEnemyTower(me.Pos().ValueOr(Vector{}), me);
 
   // First castable shield/save item, if any.
   const auto threat_saves = me.QueryCapabilitiesVec<traits::IShieldOrSave>(true);

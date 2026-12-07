@@ -262,6 +262,30 @@ G10_SCRAPE_RE = re.compile(
     r"(?<![A-Za-z0-9_:])GetByName\s*\(\s*\""
 )
 
+# G11: Abi in callback wiring (SAM-63 §4.1). New subscribers take domain
+# types (EntityHurtEvent, EntityKilledEvent, KeyEvent,
+# events::GameEventView, monitors::*); Abi requires()/doc lines left in the
+# tree are legacy and must each carry an allowlist entry.
+G11_DOC_RE = re.compile(r"^\s*//\s*void (On[A-Za-z0-9_]+)\(.*Abi")
+G11_HOOK_RE = re.compile(r"->On([A-Za-z0-9_]+)\s*\(")
+
+# G12: umbrella_parity.hpp is an include-only compat shim (SAM-63 §4.3).
+G12_INC_RE = re.compile(r"#\s*include\b.*umbrella_parity")
+
+# G13: removed X()/GetX() coexistence (SAM-63 §4.2). Bare identifiers from
+# this list must not come back as definitions or call sites; verb-prefixed
+# ABI names (Entity_GetHealth, Modifier_GetAuraOwner, ...) and comments do
+# not match by construction (identifier-boundary match on stripped code).
+G13_REMOVED = (
+    "GetHandle|GetIndex|GetKind|GetUnitName|GetClassName|GetTeamNum|"
+    "GetHealth|GetMaxHealth|GetAbsOrigin|GetLevel|GetCooldown|"
+    "GetCurrentCharges|GetManaCost|GetCastRange|GetCastPoint|"
+    "GetMana|GetMaxMana|GetMoveSpeed|GetAttackRange|GetAuraOwner|"
+    "GetPlayerCount|GetGameMode"
+)
+G13_RE = re.compile(
+    r"(?<![A-Za-z0-9_:])(?:%s)(?![A-Za-z0-9_])" % G13_REMOVED)
+
 
 def ns_excluded(stack):
     return any(s.lower() in G2_SKIP_NS for s in stack)
@@ -443,6 +467,47 @@ def check_file(path, entries, gate_filter=""):
                             "new code emits via orders::Submit/SubmitGated "
                             "or the typed Cast*/MoveTo wrappers")
 
+    # ---- G11 Abi in callback wiring (SAM-63 §4.1) ----
+    if not gate_filter or gate_filter == "G11":
+        for idx, line in enumerate(nocom_lines, start=1):
+            if "requires(" in line and "Abi" in line:
+                hook = "?"
+                for k in range(idx - 1, min(len(nocom_lines), idx + 6)):
+                    m = G11_HOOK_RE.search(nocom_lines[k])
+                    if m:
+                        hook = "On" + m.group(1)
+                        break
+                yield from emit("G11", idx, hook,
+                                "Abi-typed callback wiring: new subscribers "
+                                "take the domain type, Abi branches are "
+                                "legacy-only")
+        # Doc lines live in comments: scan the raw text, not the
+        # comment-stripped view (pattern is comment-anchored).
+        for idx, line in enumerate(raw.splitlines(), start=1):
+            m = G11_DOC_RE.match(line)
+            if m:
+                yield from emit("G11", idx, m.group(1),
+                                "Abi-typed callback in author docs: document "
+                                "the domain type, keep Abi only as legacy")
+
+    # ---- G12 umbrella_parity include ban (SAM-63 §4.3) ----
+    if not gate_filter or gate_filter == "G12":
+        for idx, line in enumerate(nocom_lines, start=1):
+            if G12_INC_RE.search(line):
+                yield from emit("G12", idx, rel,
+                                "umbrella_parity is an include-only shim: "
+                                "canonical homes include domains directly")
+
+    # ---- G13 removed GetX names stay removed (SAM-63 §4.2) ----
+    if not gate_filter or gate_filter == "G13":
+        for idx, line in enumerate(code_lines, start=1):
+            m = G13_RE.search(line)
+            if m:
+                yield from emit("G13", idx, m.group(0),
+                                "removed GetX name is back: the canonical "
+                                "name is the noun, see "
+                                "tools/check/canon_names.md")
+
 
 def check_affinity_proof(entries):
     """G8b: the WrongPhase negative-path proof must exist in tests."""
@@ -476,6 +541,9 @@ NEG_EXPECT = {
     "g9-typo.bad.hpp": "G9",
     "g10-math.bad.hpp": "G10math",
     "g10-scrape.bad.hpp": "G10scrape",
+    "g11-abi.bad.hpp": "G11",
+    "g12-umbrella.bad.hpp": "G12",
+    "g13-getx.bad.hpp": "G13",
 }
 
 
