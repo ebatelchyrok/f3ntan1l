@@ -1,6 +1,7 @@
 #include <dota/coff_caps.hpp>
 #include <dota/dota.hpp>
 #include <dota/generated/game_event_fire.gen.hpp>
+#include <dota/generated/protobuf_messages.gen.hpp>
 #include <dota/net_messages.hpp>
 
 #include <Windows.h>
@@ -11626,7 +11627,8 @@ bool RunSuite41(const HostBindings &host,
 // Every new SAM-62 public method maps to L0 verbs and has a MockWorld test
 // (SDK-DESIGN-RU §2.4 verb-coverage gate): Orders::Submit/SubmitWithTag/
 // ReviewOrder/ResolveStage, netmsg MoveOrder/CastTargetOrder/GcMessage::Send
-// (ToAbi + Send) and events::ListenAs.
+// (ToAbi + Send), gcmsg per-message Call (same Send, id pinned by the type)
+// and events::ListenAs.
 bool RunSuite40Sam62(const HostBindings &host,
                     const dota::detail::CoreApiTable *api) {
   std::printf("[Suite 40] SAM-62 verb coverage (orders/netmsg/events)...\n");
@@ -11834,6 +11836,16 @@ bool RunSuite40Sam62(const HostBindings &host,
     gc.request[0] = 0x42;
     CHECK(!gc.Send());
     CHECK(gc.response_size == 0);
+
+    // Per-message GC structs: same GcMessage pattern, id pinned by the type.
+    // Low-level equivalent: netmsg::GcMessage<kMsgId, 8, 64> by hand.
+    gcmsg::CMsgGCMatchDetailsRequest::Call<8, 64> details{};
+    details.request[0] = 0x42;
+    CHECK(!details.Send());
+    CHECK(details.response_size == 0);
+    // Pinned route id (EDOTAGCMsg::k_EMsgGCMatchDetailsRequest = 7095):
+    // a game update renumbering it fails here, not silently in production.
+    static_assert(gcmsg::CMsgGCMatchDetailsRequest::kMsgId == 7095u);
   }
 
   // 5. events::ListenAs: filtered by payload View, cursor advances past all.
