@@ -1634,15 +1634,26 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
 // true = модуль выгружен; false = карантин (§6.4 Р7): задачи owner живы,
 // образ и память плагина не тронуты, модуль остаётся загруженным —
 // повторный unload/reload после завершения задач добьёт дренирование.
+//
+// Порядок обязателен: сначала дренирование, затем OnUnload (ровно один раз
+// за выгрузку, флаг on_unload_called), затем free. OnUnload до дренирования —
+// UAF (плагин освобождает состояние, на которое ссылаются ctx живых задач).
+// Карантин до OnUnload возвращается с невызванным OnUnload; карантин после
+// OnUnload (OnUnload сам спавнит задачу owner'а или гонка спавна между
+// дренированием и free) возвращается с уже вызванным OnUnload — повторная
+// попытка пропускает OnUnload и только добирает дренирование.
 bool ModuleManager::UnloadCoffAt(size_t index) {
   if (index >= coff_modules_.size())
     return true;
   CoffModule &mod = *coff_modules_[index];
-  {
+  if (!CancelJobsByOwner(mod.env.owner_token.load(std::memory_order_relaxed)))
+    return false; // карантин: OnUnload не вызван, образ и память не тронуты
+  if (!mod.on_unload_called) {
     PluginDispatchGuard guard(&mod.env);
     if (mod.image.callbacks.OnUnload)
       CallOnUnloadSEH(mod.image.callbacks.OnUnload,
                       mod.image.callbacks.instance, &mod.env);
+    mod.on_unload_called = true;
   }
   if (!CancelJobsByOwner(mod.env.owner_token.load(std::memory_order_relaxed)))
     return false; // карантин: выгружать образ из-под живых задач — UAF
@@ -1712,6 +1723,7 @@ bool ModuleManager::ReloadCoffAt(size_t index) {
     coff_modules_.erase(coff_modules_.begin() + static_cast<ptrdiff_t>(index));
     return false;
   }
+  slot.on_unload_called = false; // новое поколение — новый OnUnload
   slot.loaded = true;
   return true;
 }
@@ -1918,12 +1930,24 @@ void ModuleManager::UnloadAll() {
   std::lock_guard<std::recursive_mutex> lock(mtx_);
   UnloadManualLocked();
   // Карантин (§6.4 Р7): модули с живыми задачами остаются загруженными,
-  // стираются только чисто выгруженные.
+  // стираются только чисто выгруженные. Карантин не молчит: причина видна в
+  // дебаг-канале (OnUnload для таких модулей либо отложен, либо уже вызван
+  // ровно один раз — повторный UnloadAll/Reload добьёт выгрузку без
+  // повторного OnUnload).
   for (size_t i = 0; i < coff_modules_.size();) {
     if (UnloadCoffAt(i))
       coff_modules_.erase(coff_modules_.begin() + static_cast<ptrdiff_t>(i));
-    else
+    else {
+      char note[256]{};
+      std::snprintf(note, sizeof(note),
+                    "[Fentanyl] UnloadAll: module '%ls' quarantined (owner "
+                    "tasks still live, OnUnload %s)\n",
+                    coff_modules_[i]->env.path.c_str(),
+                    coff_modules_[i]->on_unload_called ? "already called once"
+                                                      : "deferred");
+      OutputDebugStringA(note);
       ++i;
+    }
   }
 
   for (auto &d : dll_modules_) {

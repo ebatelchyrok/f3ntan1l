@@ -304,9 +304,10 @@ codegen-rs-parity:
     exit 0
 
 # Full Rust codegen gate, hermetic: cue-check + build + tests + parity +
-# percent-parity + gen-config + no-handwritten. Без игровых файлов:
-# special-kinds-check (живой VPK-oracle) сюда НЕ входит — см. just
-# codegen-rs-check-full для машин с игрой; P8-инвариант Percent-корпуса
+# percent-parity + gen-config + no-handwritten + frozen-headers + gameir +
+# verb-coverage + gc-messages. Без игровых файлов: special-kinds-check (живой VPK-oracle),
+# ability-specials-check (VPK) и protobuf-check (живой дамп) сюда НЕ входят —
+# см. just codegen-rs-check-full для машин с игрой; P8-инвариант Percent-корпуса
 # hermetic-проверяется через special-kinds-percent-check ниже.
 # just codegen-rs-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
@@ -326,10 +327,18 @@ codegen-rs-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just no-handwritten-check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    Write-Host "ok codegen-rs-check (cue + build + tests + parity + percent-parity + gen-config + no-handwritten)" -ForegroundColor Green
+    just frozen-headers-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just gameir-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just verb-coverage-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just gc-messages-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host "ok codegen-rs-check (cue + build + tests + parity + percent-parity + gen-config + no-handwritten + frozen + gameir + verbs + gcmsg)" -ForegroundColor Green
     exit 0
 
-# Full gate для машин с игрой: hermetic-цепочка + живой VPK-oracle.
+# Full gate для машин с игрой: hermetic-цепочка + живые oracle (VPK и дамп).
 # just codegen-rs-check-full
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 codegen-rs-check-full:
@@ -338,7 +347,11 @@ codegen-rs-check-full:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just special-kinds-check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    Write-Host "ok codegen-rs-check-full (codegen-rs-check + special-kinds)" -ForegroundColor Green
+    just ability-specials-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just protobuf-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host "ok codegen-rs-check-full (codegen-rs-check + special-kinds + ability-specials + protobuf)" -ForegroundColor Green
     exit 0
 
 # Script config: CUE manifest -> typed dota::script::config struct.
@@ -717,69 +730,166 @@ special-kinds-check:
     Write-Host 'ok special kinds match committed header' -ForegroundColor Green
     exit 0
 
-# Percent-parity gate, hermetic (SAM-62 P8/R1, round-1 review). The full
+# Ability-specials value table gate: Rust render must match the committed header.
+# Full discovery reads the game VPK (FENTANYL_VPK_DIR); without the oracle the
+# gate FAILS loudly (a silent SKIP leaves parity unprotected). The committed
+# header may be CRLF while the render is LF: compare normalized (same recipe
+# as codegen-rs-parity) — the gate pins content, not line endings.
+# just ability-specials-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+ability-specials-check:
+    $ErrorActionPreference = 'Stop'
+    $vpk = $env:FENTANYL_VPK_DIR
+    if (-not $vpk -or -not (Test-Path $vpk)) { Write-Error 'ability-specials-check FAIL: no FENTANYL_VPK_DIR oracle, parity cannot be verified'; exit 1 }
+    just codegen-rs-build
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $tmp = Join-Path $env:TEMP 'ability-specials-check'
+    New-Item -ItemType Directory -Force $tmp | Out-Null
+    $exe = 'tools/codegen-rs/target/debug/codegen-rs'
+    if ($IsWindows) { $exe += '.exe' }
+    $rsOut = Join-Path $tmp 'rs_ability_specials.gen.hpp'
+    & $exe --emit ability-specials --vpk-dir $vpk --out $rsOut --strict
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/ability_specials.gen.hpp')
+    if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'ability-specials-check FAIL: Rust render differs from committed header'; exit 1 }
+    Write-Host 'ok ability specials match committed header' -ForegroundColor Green
+    exit 0
+
+# Protobuf field table gate: Rust render must match the committed header.
+# Input is the live schema dump (FENTANYL_DUMP_DIR: schema-dump tree carrying
+# sdk/client/_protobuf and sdk/server/_protobuf); without it the gate FAILS
+# loudly. The committed header is CRLF while the render is LF: compare
+# normalized (same recipe as codegen-rs-parity) — content parity, not bytes.
+# just protobuf-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+protobuf-check:
+    $ErrorActionPreference = 'Stop'
+    $dump = $env:FENTANYL_DUMP_DIR
+    if (-not $dump -or -not (Test-Path $dump)) { Write-Error 'protobuf-check FAIL: no FENTANYL_DUMP_DIR oracle, parity cannot be verified'; exit 1 }
+    just codegen-rs-build
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $tmp = Join-Path $env:TEMP 'protobuf-check'
+    New-Item -ItemType Directory -Force $tmp | Out-Null
+    $exe = 'tools/codegen-rs/target/debug/codegen-rs'
+    if ($IsWindows) { $exe += '.exe' }
+    $rsOut = Join-Path $tmp 'rs_protobuf_fields.gen.hpp'
+    & $exe --emit protobuf --dump-dir $dump --out $rsOut --strict
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/protobuf_fields.gen.hpp')
+    if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'protobuf-check FAIL: Rust render differs from committed header'; exit 1 }
+    Write-Host 'ok protobuf fields match committed header' -ForegroundColor Green
+    exit 0
+
+# Per-message GC structs gate: Rust render must match the committed header.
+# The roster (tools/codegen-cue/gc_messages.cue) pins each GameIR message to
+# its L0 route id; the emitter joins it against the committed snapshots
+# (protobuf_fields + schema_enums_server) and fails closed when either side
+# drifts. Hermetic: only committed files, no game data.
+# just gc-messages-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+gc-messages-check:
+    $ErrorActionPreference = 'Stop'
+    if (-not (Get-Command cue -ErrorAction SilentlyContinue)) { Write-Error "нет cue (go install cuelang.org/go/cmd/cue@latest)"; exit 1 }
+    just codegen-rs-build
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $tmp = Join-Path $env:TEMP 'gc-messages-check'
+    New-Item -ItemType Directory -Force $tmp | Out-Null
+    $rosterJson = Join-Path $tmp 'gc_messages.json'
+    cue export ./tools/codegen-cue -e gcMessages --out json -f -o $rosterJson
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $exe = 'tools/codegen-rs/target/debug/codegen-rs'
+    if ($IsWindows) { $exe += '.exe' }
+    $rsOut = Join-Path $tmp 'rs_protobuf_messages.gen.hpp'
+    & $exe --emit gc-messages --gc-messages $rosterJson --protobuf-fields 'sdk/include/dota/generated/protobuf_fields.gen.hpp' --schema-enums 'sdk/include/dota/generated/schema_enums_server.gen.hpp' --out $rsOut --strict
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/protobuf_messages.gen.hpp')
+    if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'gc-messages-check FAIL: Rust render differs from committed header'; exit 1 }
+    Write-Host 'ok gc messages match committed header' -ForegroundColor Green
+    exit 0
+
+# Percent-parity gate, hermetic (SAM-62 P8/R1, round-2 review). The full
 # special-kinds regen needs the live VPK oracle (see special-kinds-check in
-# codegen-rs-check-full), but the P8 invariant — every SpecialKey whose name
-# ends in Pct/Percent/Percentage/Perc renders as Percent — is checkable from
-# committed files only: the SpecialKey enum in domain_ids.gen.hpp names the
-# corpus, kSpecialKinds in special_kinds.gen.hpp carries the kinds. Both the
-# generator rule (kinds.rs: percent suffix beats the prev table, pins win)
-# and this gate derive the expected set the same way (trailing Pct-word,
-# optional _N collision suffix, same pins), so a green gate means the
-# committed header carries the Percent corpus. Also prints the kind
+# codegen-rs-check-full). The previous ident-regex version of this gate was
+# NOT equivalent to the generator: it never read pins, and it stripped `_N`
+# collision suffixes that the generator tokenizer treats as a trailing token
+# (`foo_percent_2` classifies as float, the gate demanded Percent: false
+# red). This version does not guess names at all: it runs the generator
+# itself (codegen-rs --emit special-kinds) on the hermetic corpus (canonical
+# + wrapper-if-present + pins + the committed prev table, no live VPK) and
+# requires every emitted row to exist byte-equal in the committed header.
+# Equivalent to the generator by construction. Also prints the kind
 # distribution (untagged Float share = R8 acceptance input, measured here in
-# CI on every run). Hermetic: only committed headers, no game files.
+# CI on every run). VPK-only rows are not covered here: special-kinds-check
+# in codegen-rs-check-full owns them.
 # just special-kinds-percent-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 special-kinds-percent-check:
     $ErrorActionPreference = 'Stop'
-    $dom = [IO.File]::ReadAllText('sdk/include/dota/generated/domain_ids.gen.hpp')
-    $m = [regex]::Match($dom, 'enum class SpecialKey : uint32_t \{(.*?)\};', [System.Text.RegularExpressions.RegexOptions]::Singleline)
-    if (-not $m.Success) { Write-Error 'special-kinds-percent-check FAIL: no SpecialKey enum in domain_ids'; exit 1 }
-    $expected = @{}
-    foreach ($r in [regex]::Matches($m.Groups[1].Value, '(\w+)\s*=\s*0x([0-9A-Fa-f]{8})u')) {
-        $ident = $r.Groups[1].Value
-        $base = $ident -replace '_[0-9]+$', ''
-        if ($base -cmatch '(Pct|Percent|Percentage|Perc)$') { $expected[$r.Groups[2].Value.ToUpper()] = $ident }
+    if (-not (Get-Command cue -ErrorAction SilentlyContinue)) { Write-Error "нет cue (go install cuelang.org/go/cmd/cue@latest)"; exit 1 }
+    just codegen-rs-build
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $tmp = Join-Path $env:TEMP 'special-kinds-percent'
+    New-Item -ItemType Directory -Force $tmp | Out-Null
+    $canonJson = Join-Path $tmp 'canonical_special_keys.json'
+    cue export ./tools/codegen-cue -e canonicalSpecialKeys --out json -f -o $canonJson
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $kindsJson = Join-Path $tmp 'special_kind_tables.json'
+    cue export ./tools/codegen-cue -e specialKindTables --out json -f -o $kindsJson
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $exe = 'tools/codegen-rs/target/debug/codegen-rs'
+    if ($IsWindows) { $exe += '.exe' }
+    $prev = 'sdk/include/dota/generated/special_kinds.gen.hpp'
+    $rsOut = Join-Path $tmp 'rs_special_kinds.gen.hpp'
+    $emitArgs = @('--emit', 'special-kinds', '--canonical', $canonJson, '--canonical-kinds', $kindsJson, '--prev-kinds', $prev, '--out', $rsOut, '--strict')
+    if (Test-Path 'third_party/wrapper-master.zip') { $emitArgs += @('--wrapper-zip', 'third_party/wrapper-master.zip') }
+    & $exe @emitArgs
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    function Rows($file) {
+        $rows = @{}
+        foreach ($r in [regex]::Matches([IO.File]::ReadAllText($file), '\{0x([0-9A-Fa-f]{8})u,\s*SpecialValueKind::(\w+)\}')) {
+            $rows[$r.Groups[1].Value.ToUpper()] = $r.Groups[2].Value
+        }
+        return $rows
     }
-    if ($expected.Count -eq 0) { Write-Error 'special-kinds-percent-check FAIL: no Pct/Percent names parsed'; exit 1 }
-    $kinds = [IO.File]::ReadAllText('sdk/include/dota/generated/special_kinds.gen.hpp')
-    $rows = @{}
-    foreach ($r in [regex]::Matches($kinds, '\{0x([0-9A-Fa-f]{8})u,\s*SpecialValueKind::(\w+)\}')) {
-        $rows[$r.Groups[1].Value.ToUpper()] = $r.Groups[2].Value
+    $emit = Rows $rsOut
+    if ($emit.Count -eq 0) { Write-Error 'special-kinds-percent-check FAIL: generator emitted no rows'; exit 1 }
+    $committed = Rows $prev
+    if ($committed.Count -eq 0) { Write-Error 'special-kinds-percent-check FAIL: no kSpecialKinds rows parsed'; exit 1 }
+    $missing = @($emit.Keys | Where-Object { -not $committed.ContainsKey($_) })
+    if ($missing.Count -gt 0) {
+        Write-Error ('special-kinds-percent-check FAIL: {0} emitted rows missing from the committed header (e.g. 0x{1}); regen with VPK: just special-kinds-check' -f $missing.Count, (($missing | Select-Object -First 8) -join ', '))
+        exit 1
     }
-    $total = $rows.Count
-    if ($total -eq 0) { Write-Error 'special-kinds-percent-check FAIL: no kSpecialKinds rows parsed'; exit 1 }
+    $drift = @($emit.Keys | Where-Object { $committed[$_] -ne $emit[$_] })
+    if ($drift.Count -gt 0) {
+        Write-Error ('special-kinds-percent-check FAIL: {0} emitted rows differ from the committed header (e.g. 0x{1}); regen with VPK: just special-kinds-check' -f $drift.Count, (($drift | Select-Object -First 8) -join ', '))
+        exit 1
+    }
+    $total = $committed.Count
     $counts = @{}
-    foreach ($k in $rows.Values) { $counts[$k] = ([int]$counts[$k]) + 1 }
+    foreach ($k in $committed.Values) { $counts[$k] = ([int]$counts[$k]) + 1 }
     $float = [int]$counts['Float']
     $pctN = [int]$counts['Percent']
     $tagged = $total - $float
-    Write-Host ('special-kinds: rows={0} untagged(Float)={1} ({2:0.0}%); tagged(non-Float)={3} ({4:0.0}%); Percent={5}' -f $total, $float, (100.0*$float/$total), $tagged, (100.0*$tagged/$total), $pctN)
-    $bad = @($expected.Keys | Where-Object { $rows[$_] -ne 'Percent' })
-    if ($bad.Count -gt 0) {
-        $show = ($bad | Select-Object -First 8) -join ', '
-        Write-Error ('special-kinds-percent-check FAIL: {0} Pct/Percent-named keys are not Percent in the committed header (e.g. 0x{1}); regen with VPK: just special-kinds-check' -f $bad.Count, $show)
-        exit 1
-    }
-    $extra = @($rows.Keys | Where-Object { $rows[$_] -eq 'Percent' -and -not $expected.ContainsKey($_) })
-    if ($extra.Count -gt 0) {
-        Write-Error ('special-kinds-percent-check FAIL: {0} Percent rows without a Pct/Percent name (e.g. 0x{1}); header diverges from the generator rule' -f $extra.Count, (($extra | Select-Object -First 8) -join ', '))
-        exit 1
-    }
-    Write-Host ('ok special-kinds percent parity: {0} Pct/Percent-named keys all Percent' -f $expected.Count)
+    Write-Host ('special-kinds: hermetic-emitted={0} rows={1} untagged(Float)={2} ({3:0.0}%); tagged(non-Float)={4} ({5:0.0}%); Percent={6}' -f $emit.Count, $total, $float, (100.0*$float/$total), $tagged, (100.0*$tagged/$total), $pctN)
+    Write-Host ('ok special-kinds subset parity: {0} hermetic rows all match the committed header' -f $emit.Count)
     exit 0
 
-# NOTE: ability_specials.gen.hpp, game_events.gen.hpp,
+# NOTE: ability_specials.gen.hpp has a live-oracle parity gate below
+# (just ability-specials-check on FENTANYL_VPK_DIR, in codegen-rs-check-full),
+# and protobuf_fields.gen.hpp has one on the live schema dump
+# (just protobuf-check on FENTANYL_DUMP_DIR, also in -full). game_events.gen.hpp,
 # game_event_payloads.gen.hpp, game_event_fire.gen.hpp and loc_tokens.gen.hpp
-# are frozen: their generator (tools/fenv-codegen) was removed, so no
-# committed-compare gate covers them until the emission moves to codegen-rs.
+# are still frozen: their generator (tools/fenv-codegen) was removed and
+# codegen-rs has no emitters for them yet, so no render-compare gate can cover
+# them until the emission moves. Until then just frozen-headers-check pins
+# their trio-consistency (payload/fire namespace and kEvent agreement with
+# GameEventId, loc entry count and order); a hand-edit breaking agreement
+# fails. Porting these four emitters to codegen-rs stays open work (SAM-62).
 # special_kinds.gen.hpp already moved (tools/codegen-rs --emit special-kinds):
 # just special-kinds-check covers it where the VPK oracle exists (вне
 # hermetic-цепочки: см. just codegen-rs-check-full); hermetic
 # coverage is codegen-rs-test (kinds golden unit tests) plus Suite 39.
-# The Rust emitters stay available; per-gate live verification is suspended
-# (the Python oracles are gone with the Python layer).
 
 # Единый GameIR-слепок (SAM-62 §2.4): экспорт версионируемого IR-артефакта
 # из tools/codegen-cue/game_ir.cue. Hermetic: только CUE, без игровых файлов.
@@ -814,8 +924,8 @@ gameir-diff old new:
             "$p=$v"
         }
     }
-    $a = @(Flat (Get-Content '{{old}}' -Raw | ConvertFrom-Json -Depth 64) '' | Sort-Object)
-    $b = @(Flat (Get-Content '{{new}}' -Raw | ConvertFrom-Json -Depth 64) '' | Sort-Object)
+    $a = @(Flat (Get-Content '{{old}}' -Raw | ConvertFrom-Json -Depth 64 -AsHashtable) '' | Sort-Object)
+    $b = @(Flat (Get-Content '{{new}}' -Raw | ConvertFrom-Json -Depth 64 -AsHashtable) '' | Sort-Object)
     $d = @(Compare-Object $a $b)
     if ($d.Count -gt 0) {
         $d | ForEach-Object { Write-Host ("{0} {1}" -f $_.SideIndicator, $_.InputObject) }
@@ -823,6 +933,42 @@ gameir-diff old new:
         exit 0
     }
     Write-Host 'ok gameIR snapshots identical' -ForegroundColor Green
+    exit 0
+
+# GameIR artifact gate (SAM-62 §2.4): the exported gameIR JSON is the single
+# versioned codegen artifact. Fails when the export drifts: wrong version, a
+# source missing kind/origin/ref/note, or an empty table (an empty table would
+# make downstream gates vacuous). Hermetic: only the CUE export, no game files.
+# just gameir-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+gameir-check:
+    $ErrorActionPreference = 'Stop'
+    if (-not (Get-Command cue -ErrorAction SilentlyContinue)) { Write-Error "нет cue (go install cuelang.org/go/cmd/cue@latest)"; exit 1 }
+    $tmp = Join-Path $env:TEMP 'gameir-check'
+    New-Item -ItemType Directory -Force $tmp | Out-Null
+    $gir = Join-Path $tmp 'gameir.json'
+    cue export ./tools/codegen-cue -e gameIR --out json -f -o $gir
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $ir = Get-Content $gir -Raw | ConvertFrom-Json -Depth 64 -AsHashtable
+    if ($ir['version'] -ne 1) { Write-Error ('gameir-check FAIL: gameIR version={0}, want 1' -f $ir['version']); exit 1 }
+    foreach ($s in @('schema', 'kv', 'events', 'protobuf', 'patterns')) {
+        if (-not $ir['sources'].ContainsKey($s)) { Write-Error ("gameir-check FAIL: gameIR.sources missing '{0}'" -f $s); exit 1 }
+        foreach ($f in @('kind', 'origin', 'ref', 'note')) {
+            if ([string]::IsNullOrEmpty($ir['sources'][$s][$f])) { Write-Error ("gameir-check FAIL: gameIR.sources.{0} has empty {1}" -f $s, $f); exit 1 }
+        }
+    }
+    function Size($v) {
+        if ($null -eq $v) { return 0 }
+        if ($v -is [System.Collections.IDictionary]) { return $v.Count }
+        if (($v -is [System.Collections.IEnumerable]) -and -not ($v -is [string])) { return @($v).Count }
+        return 1
+    }
+    $tables = $ir['tables']
+    foreach ($t in @('orders', 'convars', 'concommands', 'specialKeys', 'specialKindTables', 'routing', 'manifests')) {
+        if (-not $tables.ContainsKey($t)) { Write-Error ("gameir-check FAIL: gameIR.tables missing '{0}'" -f $t); exit 1 }
+        if ((Size $tables[$t]) -eq 0) { Write-Error ("gameir-check FAIL: gameIR.tables.{0} is empty" -f $t); exit 1 }
+    }
+    Write-Host "ok gameIR v1: 5 sources pinned, 7 tables non-empty" -ForegroundColor Green
     exit 0
 
 # No-handwritten-entities gate (SDK-DESIGN-RU §2.4): сгенерированные заголовки
@@ -847,7 +993,11 @@ no-handwritten-check:
     if ($unmarked.Count -gt 0) { Write-Error ('no-handwritten-check FAIL: generated headers without machine-output marker: ' + (($unmarked | ForEach-Object { $_.Name }) -join ', ')); exit 1 }
     # 2. Составные IR-имена как строковые литералы вне generated/.
     $cueFiles = @('tools/codegen-cue/canonical_special_keys.cue', 'tools/codegen-cue/canonical_abilities.cue', 'tools/codegen-cue/canonical_heroes.cue', 'tools/codegen-cue/canonical_items.cue', 'tools/codegen-cue/canonical_buffs.cue')
-    $names = @($cueFiles | Where-Object { Test-Path $_ } | ForEach-Object { Select-String -Path $_ -Pattern '(name|value): "([^"]+)"' -AllMatches } | ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[2].Value } | Where-Object { $_ -like '*_*' } | Sort-Object -Unique)
+    $missingCue = @($cueFiles | Where-Object { -not (Test-Path $_) })
+    if ($missingCue.Count -gt 0) { Write-Error ('no-handwritten-check FAIL: missing curated cue inputs: ' + ($missingCue -join ', ')); exit 1 }
+    $names = @($cueFiles | ForEach-Object { Select-String -Path $_ -Pattern '(name|value): "([^"]+)"' -AllMatches } | ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[2].Value } | Where-Object { $_ -like '*_*' } | Sort-Object -Unique)
+    # Non-vacuous: an empty IR-name list would let any literal through.
+    if ($names.Count -eq 0) { Write-Error 'no-handwritten-check FAIL: no compound IR names parsed from cue inputs'; exit 1 }
     $sdkFiles = @(Get-ChildItem 'sdk/include/dota' -Filter '*.hpp' -Recurse | Where-Object { $_.FullName -notmatch '[\\/]generated[\\/]' })
     $litHits = @()
     foreach ($f in $sdkFiles) {
@@ -863,6 +1013,8 @@ no-handwritten-check:
     # 3. Ручные enum'ы, дублирующие IR: длинный enumerator из domain_ids,
     # порог 5+ в одном теле (изолированные пересечения каркаса дают 0-1).
     $irEnums = @(Select-String -Path 'sdk/include/dota/generated/domain_ids.gen.hpp' -Pattern '^\s{4}(\w{10,})\s*=' | ForEach-Object { $_.Matches.Groups[1].Value } | Sort-Object -Unique)
+    # Non-vacuous: no IR enumerators parsed means the duplication scan below is blind.
+    if ($irEnums.Count -eq 0) { Write-Error 'no-handwritten-check FAIL: no IR enumerators parsed from domain_ids'; exit 1 }
     $enumHits = @()
     foreach ($f in $sdkFiles) {
         $blocks = @([IO.File]::ReadAllText($f.FullName) | Select-String -Pattern '(?m)^\s*enum\s+class\s+\w+[^{]*\{([^}]*)\}' -AllMatches | ForEach-Object { $_.Matches })
@@ -875,6 +1027,101 @@ no-handwritten-check:
     if ($enumHits.Count -gt 0) { Write-Error ('no-handwritten-check FAIL: hand-written enums duplicating IR: ' + (($enumHits | Select-Object -First 10) -join '; ')); exit 1 }
     Write-Host ("ok no-handwritten: {0} generated headers marked, {1} IR names clean, {2} sdk headers enum-clean" -f $gen.Count, $names.Count, $sdkFiles.Count) -ForegroundColor Green
     exit 0
+
+# Frozen event/loc headers consistency gate (SAM-62 §2.4). game_events.gen.hpp,
+# game_event_payloads.gen.hpp, game_event_fire.gen.hpp and loc_tokens.gen.hpp
+# are frozen (their fenv-codegen emitters have no codegen-rs port yet), so no
+# render-compare gate can cover them. This gate pins what a hand-edit would
+# break and what the compiler cannot see: fire/payload namespace sets agree,
+# every payload/fire namespace has its kEvent in GameEventId, every payload
+# namespace carries one View, every fire namespace carries one Fire builder,
+# and loc kEntries count matches its array bound with rows ordered by
+# (kind, internal_hash) as FindByKind's binary search requires. A dropped or
+# renamed event in one file still compiles when nothing references it — this
+# gate catches exactly that. Hermetic: only committed headers.
+# just frozen-headers-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+frozen-headers-check:
+    $ErrorActionPreference = 'Stop'
+    $evDir = 'sdk/include/dota/generated'
+    $events = [IO.File]::ReadAllText((Join-Path $evDir 'game_events.gen.hpp')) -replace "`r`n","`n"
+    $ids = @{}
+    foreach ($r in [regex]::Matches($events, '(?m)^\s{4}(\w+)\s*=\s*0x[0-9A-Fa-f]{8}u,')) { $ids[$r.Groups[1].Value] = $true }
+    if ($ids.Count -eq 0) { Write-Error 'frozen-headers-check FAIL: no GameEventId members parsed'; exit 1 }
+    $pay = [IO.File]::ReadAllText((Join-Path $evDir 'game_event_payloads.gen.hpp')) -replace "`r`n","`n"
+    $fire = [IO.File]::ReadAllText((Join-Path $evDir 'game_event_fire.gen.hpp')) -replace "`r`n","`n"
+    $payNs = @([regex]::Matches($pay, '(?m)^namespace (\w+) \{') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -ne 'detail' } | Sort-Object -Unique)
+    $fireNs = @([regex]::Matches($fire, '(?m)^namespace (\w+) \{') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    if ($payNs.Count -eq 0 -or $fireNs.Count -eq 0) { Write-Error 'frozen-headers-check FAIL: no payload/fire namespaces parsed'; exit 1 }
+    $nsDiff = @(Compare-Object $payNs $fireNs)
+    if ($nsDiff.Count -gt 0) { Write-Error ('frozen-headers-check FAIL: payload/fire namespace mismatch: ' + (($nsDiff | Select-Object -First 8 | ForEach-Object { $_.InputObject }) -join ', ')); exit 1 }
+    foreach ($pair in @(@($pay, 'payload'), @($fire, 'fire'))) {
+        $ke = @([regex]::Matches($pair[0], 'kEvent = GameEventId::(\w+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+        $kd = @(Compare-Object $payNs $ke)
+        if ($kd.Count -gt 0) { Write-Error ('frozen-headers-check FAIL: {0} kEvent set disagrees with namespaces: ' -f $pair[1] + (($kd | Select-Object -First 8 | ForEach-Object { $_.InputObject }) -join ', ')); exit 1 }
+        $unknown = @($ke | Where-Object { -not $ids.ContainsKey($_) })
+        if ($unknown.Count -gt 0) { Write-Error ('frozen-headers-check FAIL: {0} kEvent without GameEventId member: ' -f $pair[1] + ($unknown -join ', ')); exit 1 }
+    }
+    $views = ([regex]::Matches($pay, 'struct View \{')).Count
+    if ($views -ne $payNs.Count) { Write-Error ('frozen-headers-check FAIL: payload Views={0}, namespaces={1}' -f $views, $payNs.Count); exit 1 }
+    $fires = ([regex]::Matches($fire, 'inline bool Fire\(')).Count
+    if ($fires -ne $fireNs.Count) { Write-Error ('frozen-headers-check FAIL: fire builders={0}, namespaces={1}' -f $fires, $fireNs.Count); exit 1 }
+    $loc = [IO.File]::ReadAllText((Join-Path $evDir 'loc_tokens.gen.hpp')) -replace "`r`n","`n"
+    $m = [regex]::Match($loc, 'std::array<Entry, (\d+)>')
+    if (-not $m.Success) { Write-Error 'frozen-headers-check FAIL: no kEntries array bound parsed'; exit 1 }
+    $want = [int]$m.Groups[1].Value
+    $rows = @([regex]::Matches($loc, '(?m)^\s*\{0x([0-9A-Fa-f]+)u,\s*0x([0-9A-Fa-f]+)u,\s*(\d+)u\},?\r?$'))
+    if ($rows.Count -ne $want) { Write-Error ('frozen-headers-check FAIL: loc rows={0}, array bound={1}' -f $rows.Count, $want); exit 1 }
+    $prevKey = -1
+    foreach ($r in $rows) {
+        $key = ([uint64]$r.Groups[3].Value -shl 32) -bor [Convert]::ToUInt32($r.Groups[2].Value, 16)
+        if ($key -lt $prevKey) { Write-Error 'frozen-headers-check FAIL: loc rows not ordered by (kind, internal_hash)'; exit 1 }
+        $prevKey = $key
+    }
+    Write-Host ('ok frozen headers: {0} events agree (payload/fire/ids), loc rows={1} ordered' -f $payNs.Count, $want) -ForegroundColor Green
+    exit 0
+
+# Verb-coverage gate (SDK-DESIGN-RU §2.4, SAM-62): every public SAM-62 API entry
+# point maps to L0 verb(s) and has a MockWorld test. The covered set is exact,
+# not guessed: all `^inline` functions of orders.hpp, all structs and their
+# Send/ToAbi members of net_messages.hpp, plus the typed event listeners
+# Listen/ListenAs of events.hpp. Each name is either tested (referenced by
+# tests/fentanyl_sdk_tests.cpp, Suites 39/40) or listed in $excluded with the
+# reason it carries no verb (pure helper over generated tables). A new public
+# method breaks the set equality below until it is tested or excluded with
+# reason, so coverage cannot silently rot. Hermetic: committed headers + tests.
+# just verb-coverage-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+verb-coverage-check:
+    $ErrorActionPreference = 'Stop'
+    $ordersH = [IO.File]::ReadAllText('sdk/include/dota/orders.hpp') -replace "`r`n","`n"
+    $netH = [IO.File]::ReadAllText('sdk/include/dota/net_messages.hpp') -replace "`r`n","`n"
+    $eventsH = [IO.File]::ReadAllText('sdk/include/dota/events.hpp') -replace "`r`n","`n"
+    $tests = [IO.File]::ReadAllText('tests/fentanyl_sdk_tests.cpp') -replace "`r`n","`n"
+    $fns = @([regex]::Matches($ordersH, '(?m)^inline\s[^(]*?\b(\w+)\s*\(') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    $structs = @([regex]::Matches($netH, '(?m)^struct (\w+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    $members = @([regex]::Matches($netH, '(?m)^\s{2}\w[\w:<>,\s&*]*?\b(Send|ToAbi)\s*\(') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    $derived = @($fns + $structs + $members + @('Listen', 'ListenAs') | Sort-Object -Unique)
+    if ($derived.Count -eq 0) { Write-Error 'verb-coverage-check FAIL: derived API set is empty'; exit 1 }
+    # Tested entry points: L0-verb-touching or packing surface, all named in Suites 39/40.
+    $tested = @('SubmitWithTag', 'Submit', 'ReviewOrder', 'ResolveStage', 'SubmitGated', 'NextTag', 'TagHash', 'ToAbi', 'MoveOrder', 'CastTargetOrder', 'GcMessage', 'Send', 'Listen', 'ListenAs')
+    # Pure helpers over generated tables: no verb call, intentionally untested on MockWorld.
+    $excluded = @('NextOrderSeq', 'RequiredArgs', 'FindDescriptor', 'PublishesTarget', 'PublishesAbility', 'PublishesPosition', 'PublishesDirection')
+    $new = @($derived | Where-Object { ($tested -notcontains $_) -and ($excluded -notcontains $_) })
+    if ($new.Count -gt 0) { Write-Error ('verb-coverage-check FAIL: uncovered public API (test it in Suites 39/40 or exclude with reason): ' + ($new -join ', ')); exit 1 }
+    foreach ($s in $tested) {
+        $inHeaders = ($ordersH -match ('\b' + $s + '\b')) -or ($netH -match ('\b' + $s + '\b')) -or ($eventsH -match ('\b' + $s + '\b'))
+        if (-not $inHeaders) { Write-Error ("verb-coverage-check FAIL: tested symbol '{0}' not defined in any API header (renamed?)" -f $s); exit 1 }
+        if ($tests -notmatch ('\b' + $s + '\b')) { Write-Error ("verb-coverage-check FAIL: '{0}' has no MockWorld test reference" -f $s); exit 1 }
+    }
+    foreach ($s in $excluded) {
+        if ($ordersH -notmatch ('\b' + $s + '\b')) { Write-Error ("verb-coverage-check FAIL: excluded symbol '{0}' not defined in orders.hpp (renamed?)" -f $s); exit 1 }
+    }
+    Write-Host ('ok verb coverage: {0} API symbols, {1} tested, {2} pure-excluded' -f $derived.Count, $tested.Count, $excluded.Count) -ForegroundColor Green
+    exit 0
+
+# The Rust emitters stay available; per-gate live verification is suspended
+# (the Python oracles are gone with the Python layer).
 
 # SAM-66 reference-practice bans (light contour). No cue/cargo needed:
 # stdlib-only python over the hand-written surface + negative fixtures that

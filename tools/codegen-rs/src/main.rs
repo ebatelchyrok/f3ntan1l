@@ -25,6 +25,7 @@ mod convars;
 mod discover;
 mod engine;
 mod gamedb;
+mod gcmsgs;
 mod heroes;
 #[allow(dead_code)] // ident is wired up by the SpecialKey discovery pass
 mod ident;
@@ -438,6 +439,8 @@ struct Args {
     suggested_out: Option<String>,
     lua_gamedb: Option<String>,
     game_tables: Option<String>,
+    gc_messages: Option<String>,
+    protobuf_fields: Option<String>,
     domain_ids: Option<String>,
     unit_tables: Option<String>,
     orders: Option<String>,
@@ -483,6 +486,8 @@ fn parse_args() -> Result<Args, String> {
     let mut suggested_out: Option<String> = None;
     let mut lua_gamedb: Option<String> = None;
     let mut game_tables: Option<String> = None;
+    let mut gc_messages: Option<String> = None;
+    let mut protobuf_fields: Option<String> = None;
     let mut domain_ids: Option<String> = None;
     let mut unit_tables: Option<String> = None;
     let mut orders: Option<String> = None;
@@ -528,6 +533,8 @@ fn parse_args() -> Result<Args, String> {
             "--suggested-out" => suggested_out = rest.next(),
             "--lua-gamedb" => lua_gamedb = rest.next(),
             "--game-tables" => game_tables = rest.next(),
+            "--gc-messages" => gc_messages = rest.next(),
+            "--protobuf-fields" => protobuf_fields = rest.next(),
             "--domain-ids" => domain_ids = rest.next(),
             "--unit-tables" => unit_tables = rest.next(),
             "--orders" => orders = rest.next(),
@@ -598,6 +605,8 @@ fn parse_args() -> Result<Args, String> {
         suggested_out,
         lua_gamedb,
         game_tables,
+        gc_messages,
+        protobuf_fields,
         domain_ids,
         unit_tables,
         orders,
@@ -2399,6 +2408,14 @@ fn run() -> Result<(), String> {
         let text = emit_protobuf(args.dump_dir.clone())?;
         write_or_check(&args.out, &text, text.len(), args.strict, args.check)?;
         return Ok(());
+    }
+    if args.emit == "gc-messages" {
+        let (text, count) = gcmsgs::emit_gc_messages(
+            args.gc_messages.clone(),
+            args.protobuf_fields.clone(),
+            args.schema_enums.clone(),
+        )?;
+        return write_or_check(&args.out, &text, count, args.strict, args.check);
     }
     if args.emit == "ability-stems" {
         let stems = emit_ability_stems(

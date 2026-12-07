@@ -250,7 +250,11 @@ namespace par {
 
 // Structured scope (rayon-style): the only permitted "bare" parallelism
 // outside senders. All scope.Spawn(...) senders are joined (or cancelled) on
-// scope exit, so no task outlives the owner token — compatible with unload.
+// scope exit. Quarantine caveat (SAM-57 §6.4 Р7): if the host reports
+// ScopeExit/CancelByOwner false, live tasks OUTLIVE the exit call — unload
+// safety comes from the module staying loaded (unload is forbidden until
+// they drain), not from task absence. Never unload on false; retry JoinAll
+// or let CancelByOwner finish the scope.
 // Joining blocks: call from a worker/thread, never from the game thread
 // (AssertNotMainThread trips otherwise). Host Jobs_ScopeEnter/Exit verbs link
 // the scope to the owner token when present (SAM-57).

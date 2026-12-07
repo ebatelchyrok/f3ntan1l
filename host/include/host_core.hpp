@@ -332,6 +332,11 @@ struct CoffModule {
   CoffEnvironment env;
   CoffLoader::LoadedCoff image;
   bool loaded = false;
+  // SAM-57 §6.4 Р7: OnUnload вызывается ровно один раз за выгрузку. Второй
+  // CancelJobsByOwner после OnUnload может вернуть карантин (OnUnload сам
+  // спавнит задачу owner'а или гонка спавна) — повторный UnloadCoffAt обязан
+  // пропустить уже вызванный OnUnload и только добрить дренирование.
+  bool on_unload_called = false;
 };
 
 class ModuleManager {
