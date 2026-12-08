@@ -27,6 +27,7 @@
 #include "fn/result.hpp"
 
 #include <optional>
+#include <type_traits>
 
 namespace dota::orders {
 
@@ -475,5 +476,175 @@ SubmitAsync(const OrderBuilder &b,
             uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
   return SubmitSender{b, ttl_ms};
 }
+
+// ---- SAM-75 Part C: typed order factories (opt-in high layer) --------------
+//
+//   co_await orders::draft::CastNoTarget(me, phase)
+//       .Priority<Enum::OrderPriority::InstantPhase>()
+//       .Tag<SugarModule::Orbwalk>()
+//       .SubmitAsync();
+//   orders::draft::Move(me, pos).Queue().Ttl(300_ms).Submit();
+//
+// Low-level equivalent (ручной OrderBuilder + Submit, те же байты; транспорт —
+// тот же Orders_SubmitTagged, прямые Order_Submit call-site'ы не трогаем):
+//
+//   orders::OrderBuilder b{};
+//   b.order = Enum::UnitOrder::CastNoTarget; b.issuer = me; b.ability = phase;
+//   b.priority = Enum::OrderPriority::InstantPhase; b.module = 11;
+//   const auto rc = orders::Submit(b);  // или co_await orders::SubmitAsync(b)
+//
+// Имена: фабрики живут в orders::draft::, потому что короткие имена
+// CastTarget/CastPosition/CastNoTarget/Stop уже заняты сгенерированными
+// fire-and-forget хелперами (orders_issue.gen.hpp, правки generated руками
+// запрещены, прогон кодогена — отдельным шагом владельца). Параллельного
+// транспорта/валидации нет: Draft компонует тот же OrderBuilder и тот же
+// Submit/SubmitAsync.
+//
+// Draft<Kind> содержит только поля, допустимые для этого ордера: наличие
+// Target/Ability/Pos/Dir проверяется requires по generated-дескриптору
+// (Enum::FindOrderDescriptor), поэтому CastNoTarget(...).Target(x) не
+// компилируется. Draft — значение: копируется, Builder() показывает собранные
+// поля, скрытого состояния и аллокаций нет.
+namespace draft_detail {
+
+template <Enum::UnitOrder K> consteval uint8_t ArgsOf() noexcept {
+  const auto *d = Enum::FindOrderDescriptor(K);
+  return d != nullptr ? d->args : 0xFFu;
+}
+template <Enum::UnitOrder K>
+concept HasTarget = (ArgsOf<K>() & Enum::kOrderArgTarget) != 0u;
+template <Enum::UnitOrder K>
+concept HasAbility = (ArgsOf<K>() & Enum::kOrderArgAbility) != 0u;
+template <Enum::UnitOrder K>
+concept HasPos = (ArgsOf<K>() & Enum::kOrderArgPos) != 0u;
+template <Enum::UnitOrder K>
+concept HasDir = (ArgsOf<K>() & Enum::kOrderArgDir) != 0u;
+
+} // namespace draft_detail
+
+namespace draft {
+
+template <Enum::UnitOrder Kind> struct Draft {
+  OrderBuilder builder{};
+  uint32_t ttl_ms = detail::kDefaultOrderTtlMs;
+
+  Draft &Queue(bool q = true) noexcept {
+    builder.queue = q;
+    return *this;
+  }
+  template <Enum::OrderPriority P> Draft &Priority() noexcept {
+    builder.priority = P;
+    return *this;
+  }
+  Draft &Priority(Enum::OrderPriority p) noexcept {
+    builder.priority = p;
+    return *this;
+  }
+  // NTTP-вариант: .Tag<SugarModule::Orbwalk>() (любая константа,
+  // приводимая к uint32_t) либо runtime .Tag(module)/.Tag(OrderTag).
+  template <auto M>
+    requires(std::is_constructible_v<uint32_t, decltype(M)>)
+  Draft &Tag() noexcept {
+    builder.module = static_cast<uint32_t>(M);
+    return *this;
+  }
+  Draft &Tag(uint32_t m) noexcept {
+    builder.module = m;
+    return *this;
+  }
+  Draft &Tag(OrderTag t) noexcept {
+    builder.module = t.module;
+    return *this;
+  }
+  Draft &Ttl(Duration d) noexcept {
+    ttl_ms = d.seconds >= 0.0f
+                 ? static_cast<uint32_t>(d.seconds * 1000.0f)
+                 : 0u;
+    return *this;
+  }
+  Draft &Target(CEntity t) noexcept
+    requires(draft_detail::HasTarget<Kind>) {
+    builder.target = t;
+    return *this;
+  }
+  Draft &Ability(CAbility a) noexcept
+    requires(draft_detail::HasAbility<Kind>) {
+    builder.ability = a;
+    return *this;
+  }
+  Draft &Pos(WorldPos p) noexcept requires(draft_detail::HasPos<Kind>) {
+    builder.pos = p;
+    return *this;
+  }
+  Draft &Dir(WorldPos d) noexcept requires(draft_detail::HasDir<Kind>) {
+    builder.direction = d;
+    return *this;
+  }
+  const OrderBuilder &Builder() const noexcept { return builder; }
+  fn::Result<OrderReceipt, OrderError> Submit() const noexcept {
+    return ::dota::orders::Submit(builder, ttl_ms);
+  }
+  SubmitSender SubmitAsync() const noexcept {
+    return ::dota::orders::SubmitAsync(builder, ttl_ms);
+  }
+};
+
+inline Draft<Enum::UnitOrder::MoveToPosition> Move(CEntity issuer,
+                                                  WorldPos pos) noexcept {
+  Draft<Enum::UnitOrder::MoveToPosition> d{};
+  d.builder.order = Enum::UnitOrder::MoveToPosition;
+  d.builder.issuer = issuer;
+  d.builder.pos = pos;
+  return d;
+}
+inline Draft<Enum::UnitOrder::AttackTarget> Attack(CEntity issuer,
+                                                  CEntity target) noexcept {
+  Draft<Enum::UnitOrder::AttackTarget> d{};
+  d.builder.order = Enum::UnitOrder::AttackTarget;
+  d.builder.issuer = issuer;
+  d.builder.target = target;
+  return d;
+}
+inline Draft<Enum::UnitOrder::CastTarget> CastTarget(CEntity issuer,
+                                                    CAbility ability,
+                                                    CEntity target) noexcept {
+  Draft<Enum::UnitOrder::CastTarget> d{};
+  d.builder.order = Enum::UnitOrder::CastTarget;
+  d.builder.issuer = issuer;
+  d.builder.ability = ability;
+  d.builder.target = target;
+  return d;
+}
+inline Draft<Enum::UnitOrder::CastPosition>
+CastPosition(CEntity issuer, CAbility ability, WorldPos pos) noexcept {
+  Draft<Enum::UnitOrder::CastPosition> d{};
+  d.builder.order = Enum::UnitOrder::CastPosition;
+  d.builder.issuer = issuer;
+  d.builder.ability = ability;
+  d.builder.pos = pos;
+  return d;
+}
+inline Draft<Enum::UnitOrder::CastNoTarget>
+CastNoTarget(CEntity issuer, CAbility ability) noexcept {
+  Draft<Enum::UnitOrder::CastNoTarget> d{};
+  d.builder.order = Enum::UnitOrder::CastNoTarget;
+  d.builder.issuer = issuer;
+  d.builder.ability = ability;
+  return d;
+}
+inline Draft<Enum::UnitOrder::HoldPosition> Hold(CEntity issuer) noexcept {
+  Draft<Enum::UnitOrder::HoldPosition> d{};
+  d.builder.order = Enum::UnitOrder::HoldPosition;
+  d.builder.issuer = issuer;
+  return d;
+}
+inline Draft<Enum::UnitOrder::Stop> Stop(CEntity issuer) noexcept {
+  Draft<Enum::UnitOrder::Stop> d{};
+  d.builder.order = Enum::UnitOrder::Stop;
+  d.builder.issuer = issuer;
+  return d;
+}
+
+} // namespace draft
 
 } // namespace dota::orders

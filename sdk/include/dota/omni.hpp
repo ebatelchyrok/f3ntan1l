@@ -42,6 +42,7 @@
 #include "dota/orders.hpp"
 #include "dota/play.hpp"
 #include "dota/player_economy.hpp"
+#include "dota/pred.hpp"
 #include "dota/prediction.hpp"
 #include "dota/registries.hpp"
 #include "dota/reliability.hpp"
@@ -75,6 +76,9 @@
 // round 1: fn/core_stl.hpp, nx/core_stl.hpp and fn/ext.hpp are tombstones).
 // dota/omni.hpp stays a dota-level convenience aggregate, enforced by
 // fn-budget-check (umbrella-include ban plus tier closure).
+// fn/temporal.hpp merged from origin/dev (SAM-75); nx/core_stl.hpp edge from
+// dev not restored — it is a SAM-61 round-1 tombstone (#error), its content
+// is already covered by the granular list above.
 #include "fn/fn.hpp"
 #include "fn/vec.hpp"
 #include "fn/flat_map.hpp"
@@ -85,6 +89,7 @@
 #include "fn/variant.hpp"
 #include "fn/math.hpp"
 #include "fn/time.hpp"
+#include "fn/temporal.hpp"
 #include "sdk/foundation.hpp"
 
 // NOTE: the backward-compat alias `namespace nx = ::fn` (AGENTS.md) lives in
