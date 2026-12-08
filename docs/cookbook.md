@@ -61,7 +61,7 @@ void Tick(CHero me) {
   }
 
   // Денай союзного крипа ниже 15% HP в радиусе атаки.
-  const Distance range{static_cast<float>(me.GetAttackRange())};
+  const Distance range = me.AttackRange();
   for (CNPC creep : World::LaneCreeps().AlliesOf(me).Alive()) {
     if (creep.HealthPct() < 0.15f &&
         me.DistanceTo(creep).units <= range.units) {
@@ -124,7 +124,7 @@ void Tick(CHero me) {
   if (verdict.save.HasValue() && verdict.save->IsReady())
     verdict.save->CastTarget(me, Enum::OrderPriority::ComboCast);
 
-  auto danger = map_aware::PathDanger(me.GetAbsOrigin(),
+  auto danger = map_aware::PathDanger(me.Pos().ValueOr(Vector{}),
                                       World::AlliedFountainPos(me));
   me.MoveTo(danger.safest);
 }
@@ -147,7 +147,7 @@ void Tick(CHero me) {
 
   // WardSpot — эвристика без ABI-базы вард-спотов (UNVERIFIED):
   // кольцо сэмплов вокруг zone, фильтр IsTraversable + HasLineOfSight.
-  if (auto spot = map_aware::WardSpot(me.GetAbsOrigin(), false)) {
+  if (auto spot = map_aware::WardSpot(me.Pos().ValueOr(Vector{}), false)) {
     if (auto ward = me.Item<items::ObserverWard>()) {
       if (ward->CanCastAt(*spot))
         script::CastAtIfReady(*ward, *spot);
@@ -299,7 +299,7 @@ for (size_t i = 1; i < enemies.Size(); ++i) {
 }
 
 if (enemies.Size() > 0 &&
-    score[best] >= static_cast<float>(enemies[best].GetHealth())) {
+    score[best] >= static_cast<float>(enemies[best].Health().ValueOr(0))) {
   if (auto ult = me.Ultimate())
     script::CastIfReady(ult, enemies[best]);
 }

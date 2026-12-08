@@ -5355,8 +5355,8 @@ bool RunSuite8(const HostBindings &host,
     uint32_t hurts = 0;
     uint32_t keys = 0;
     void OnFrame() { ++frames; }
-    void OnEntityHurt(const EntityHurtEventAbi &) { ++hurts; }
-    void OnKeyEvent(const KeyEventAbi &ev) {
+    void OnEntityHurt(const EntityHurtEvent &) { ++hurts; }
+    void OnKeyEvent(const KeyEvent &ev) {
       if (ev.key == Enum::KeyCode::Space && ev.event == Enum::KeyEvent::KeyDown)
         ++keys;
     }

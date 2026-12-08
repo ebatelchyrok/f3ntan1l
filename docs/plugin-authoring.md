@@ -164,14 +164,11 @@ void OnLinearProjectileCreate(const monitors::LinearProjectileEvent&);
 void OnLinearProjectileDestroy(uint32_t handle_id);
 void OnTrackingProjectile(const TrackingProjectile&);
 void OnAttackStart(const AttackRecord&);
-void OnUnitAnimation(const UnitAnimationState&); // домен §4.1 (wire: UnitAnimationStateAbi)
+void OnUnitAnimation(const UnitAnimationState&); // домен §4.1 (Abi — только wire на границе)
 void OnUnitAnimationEnd(const UnitAnimationState&);
 void OnParticleCreate(const ParticleCreateEvent&);
 void OnGameStateChange(Enum::GameState old_st, Enum::GameState new_st);
 void OnGameEventEx(const events::GameEventView&); // typed payload views — см. §7
-// legacy Abi (гейт G11, канон — доменные строки выше):
-void OnUnitAnimation(const UnitAnimationStateAbi&); // legacy Abi, домен — в планах §4.1
-void OnGameEvent(const GameEventAbi&); // legacy транспорт, см. §7
 void OnChat(const ChatLineEvent&);
 void OnKeyEvent(const KeyEvent&);
 ```
@@ -181,10 +178,12 @@ void OnKeyEvent(const KeyEvent&);
 - `OnUpdate`/`OnDraw`/`OnFrame` — **main/render thread**; здесь можно `Order_Submit`, `Menu_*`, `Ui_*`, `Render_*`.
 - Worker-задачи (`fn::par`, `fn::spawn`) **не должны** трогать orders/UI/menu/render; только собирать данные, commit — на main tick.
 - `OnUnload` обязан быть безопасным: SDK отписывает hooks/menu/net, отменяет jobs по owner-token, но ваши `HotState`-указатели не должны ссылаться на код модуля.
-- Спавн (§4.4): `OnEntityCreate` приходит в фазе Spawning — часть полей ещё
-  пуста, это тип, а не сноска: чтения, способные отсутствовать, возвращают
-  `fn::Option` (`low::GetField`, `TryRead`, `As<T>`). Полный доступ — только
-  с `OnNpcSpawned`; там сущность уже валидна (`if (unit)` достаточно).
+- Спавн (§4.4, тип `dota::SpawnPhase`, а не сноска): `OnEntityCreate`
+  приходит в фазе `Spawning` — часть полей ещё пуста, чтения, способные
+  отсутствовать, возвращают `fn::Option` (`low::GetField`, `TryRead`, `As<T>`,
+  `Pos`/`Health`/`Mana`). Полный доступ — только с onSpawned: `OnNpcSpawned`
+  (там сущность уже валидна, `if (unit)` достаточно) либо курсорная подписка
+  `events::ListenAs<payload::NpcSpawned::View>`.
 
 ## 4. Запросы к миру
 
