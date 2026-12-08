@@ -2,8 +2,9 @@
 
 #include "dota/cast_types.hpp"
 #include "dota/entities.hpp"
-#include "fn/core_stl.hpp"
 #include "fn/exec.hpp"
+#include "fn/option.hpp"
+#include "fn/result.hpp"
 #include "fn/stop_token.hpp"
 
 #include <array>

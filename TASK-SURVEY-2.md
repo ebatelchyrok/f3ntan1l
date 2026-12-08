@@ -1,7 +1,6 @@
 # Ты — независимый ревьюер. Раунд 2. Стадия разведки: код НЕ править, вердикт по существу — позже.
 
-Задача SAM-57: [2/8] Хост-пул: work stealing, 4–10 потоков, приоритеты, Jobs ABI v2
-Задача SAM-58: [3/8] fn::exec — полная P2300-модель: три канала, let/upon, split, stop-token, schedulers
+Задача SAM-61: [6/8] fn:: CRT/STL — полный набор для любых скриптов, по критерию включения, без перегруза
 Целевая ветка PR: `dev`. Дифф большой — читать его целиком не нужно и вредно: прочитай ровно столько, сколько нужно ТЕБЕ для уверенного вердикта.
 
 ## ⚠ ПОПРАВКА ВЛАДЕЛЬЦА (2026-12-06, обязательна, отменяет противоречащие места ниже)
@@ -20,54 +19,25 @@
 
 ## Цель
 
-### SAM-57 [2/8] — Хост-пул
+Собственный проброшенный CRT/STL (`fn::`) доводится до состояния «автору скрипта любой сложности не нужно изобретать базовые вещи и не нужно тащить чужой STL в COFF». Дизайн — глава 5 целевого документа ([SAM-35](https://linear.app/samariums/issue/SAM-35/epic-sdk-v2-celevoj-dizajn)). Расширяет [SAM-39](https://linear.app/samariums/issue/SAM-39/sdk-fn-v2-granulyarnost-vmesto-monolita-core-stlhpp).
 
-Главная хост-библиотека поднимает единый work-stealing пул, через который работает весь параллелизм плагинов. Дизайн — глава 6.1 (+ 6.4, 6.7-М4) целевого документа ([SAM-35](https://linear.app/samariums/issue/SAM-35/epic-sdk-v2-celevoj-dizajn)). Расширяет [SAM-36](https://linear.app/samariums/issue/SAM-36/sdk-work-stealing-pul-i-jobs-abi-5-13-verbov).
+## Жёсткая рамка: критерий включения (§5.2)
 
-### SAM-58 [3/8] — fn::exec
-
-`fn::exec` — единая модель асинхронности уровня C++26 `std::execution` (P2300), реализуемая в COFF-контракте (без исключений/RTTI/TLS). Дизайн — главы 6.2 и 6.6 (+ 6.7-М1/М5) целевого документа ([SAM-35](https://linear.app/samariums/issue/SAM-35/epic-sdk-v2-celevoj-dizajn)). Расширяет [SAM-37](https://linear.app/samariums/issue/SAM-37/sdk-senders-polnaya-model-fnexec-i-sliyanie-tryoh-mirov-konkurentnosti).
+Вещь попадает в `fn::` v2, только если выполняется ВСЁ: (1) нужна в горячем пути плагина или в ABI-контракте (возвращается из verb'ов, входит в сигнатуры SDK); (2) её нельзя получить из SDK-типов (второй вектор при живом `dota::Vec3` запрещён); (3) не требует исключений, RTTI, TLS, глобальных конструкторов и не тянет CRT сверх whitelist `CrtApi`; (4) детерминированно укладывается в квоту модуля, ресурсы — только в owner-модели хоста (свип при unload). Не проходит — выводится: `JsonWriter` и широкое форматирование/парсинг строк — в тулчейн/хост и `detail`-утилиты; `Variant/Tuple` общего назначения — только там, где нужны внутри exec.
 
 ## Работа
 
-### SAM-57 [2/8] — Пул в хосте
-
-1. **Пул в хосте.** N воркеров настраивается хостом в диапазоне **4–10** (по умолчанию `min(hw_concurrency - 1, 8)`, но не ниже 4 и не выше 10; игровой поток в пул не входит). У каждого воркера — Chase-Lev deque: владелец push/pop с одного конца (LIFO — кэш-локальность, глубина fork-join), воры steal с противоположного (FIFO — крадётся самая крупная задача). Глобальная MPMC injector-очередь для задач извне пула (игровой поток, колбэки событий, другие модули). Выбор жертвы — random victim до K попыток, затем парковка на condvar с work-announcement, без спин-ожидания и thundering herd.
-2. **Задача** — type-erased узел фиксированного размера: fn-ptr + inline-буфер состояния до 64 байт, owner-токен модуля, **приоритет**, stop-токен, дедлайн. Сверх буфера — аллокация из пула узлов хоста, не из квоты плагина. Через Jobs ABI ходят только opaque handle + thunk модуля; C++-объекты границу COFF не пересекают.
-3. **Приоритеты / полосы (М4).** Три полосы: `Lane::Critical` (результат нужен в этом тике), `Lane::Default`, `Lane::Background` (исполняется только при пустых остальных, первая жертва отмены). Полоса — поле task_desc и свойство сендера в задачах \[3/8\]/\[5/8\].
-4. **Jobs ABI v2:** к существующим 5 verb'ам добавить `Jobs_PoolInfo`, `Jobs_Spawn`, `Jobs_Join2` (rayon join: ожидающий воркер сам ворует и исполняет), `Jobs_ScopeEnter/ScopeExit` (structured scope модуля), `Jobs_YieldNow`, `Jobs_NowNs/Jobs_TickRemainingNs`, `Jobs_SnapshotAcquire/Release` (интерфейс; наполнение снапшота — задача \[5/8\]), `Jobs_LaneSubmit`. Итого Jobs-группа 13 verb'ов, capability `kCapJobs`. Открытый вопрос Р5 дизайна (отдельный `JobsApiTable*` vs рост `CoreApiTable`) решить до написания verb'ов и зафиксировать решением в комментарии issue.
-5. **Гранулярность.** `Jobs_ParallelFor` остаётся быстрым путём: хост режет диапазоны адаптивно (стартовая эвристика по стоимости/числу сущностей), вор при краже диапазона делит его пополам (splitting); плагин задаёт только `min_batch`-подсказку.
-6. **Unload/reload (6.4, Р7).** Reload = `request_stop` по owner-scope → дренирование задач модуля с таймаутом → unload. Диагностика in-flight: при таймауте хост называет scope и задачи, которые не остановились; «reload иногда просто не работает» без диагностики — не приёмка. После unload учёт задач модуля у хоста = 0.
-
-### SAM-58 [3/8] — fn::exec
-
-1. **Три канала завершения — обязательно.** Receiver получает ровно одно из `set_value(...)` / `set_error(E)` / `set_stopped()`. Ошибка типизирована параметром сендера (`sender<T, E>`), не обязательно `ExecError`: доменные сендеры несут `CastError`/`OrderError`. `Result`-завёртка — только на терминальных адаптерах.
-2. **Состав** (к существующим Just/Schedule/ContinuesOn/Then/Bulk добавить): фабрики `just_error`, `just_stopped`, `read_env`; адаптеры `upon_error`, `upon_stopped`, `let_value`, `let_error`, `let_stopped`, `starts_on`, `on(sched, sender)`, `when_all` **variadic без потолка 4**, `when_any`, `split` (multicast, результат шарится), `stopped_as_error`, `stopped_as_optional`, `timeout(Seconds, sched)` как адаптер, `retry(policy)` только для idempotent. Терминалы: `sync_wait`, `sync_wait_timeout`, `start_detached(s, owner)`.
-3. **StopToken — сквозной.** Часть env каждого сендера (`get_stop_token(receiver.env)`): каждый адаптер пробрасывает вниз; планировщики проверяют перед стартом задачи и на `Jobs_YieldNow`; отмена кооперативная и честная (не проверяющая токен задача доводится до конца, результат уходит в `set_stopped`). Источник по умолчанию — owner-scope модуля: unload/reload дёргает `request_stop` на всех scope — это единственный обещанный платформой механизм отмены.
-4. **Operation state без аллокаций.** `connect` возвращает op-state по значению; цепочка собирается в единый тип на этапе connect; inline-буфер для мелких цепочек; quota-аллокация — только при явном `split`/боксе; никакого `std::function` на шаг. `AnySender<T,E>` — явный инструмент type-erasure на границах, не скрытая цена (риск Р1 дизайна: бюджет инстанцирований в COFF измеряется, а не предполагается).
-5. **Schedulers как типы** с affinity в типе: `GameTickScheduler`, `WorkerPoolScheduler`, `LaneScheduler<Lane>`, `PhaseScheduler<Phase>` (фазы тика М1: PreUpdate/Think/Orders/PostOrders/Draw), `SnapshotScheduler`. Хост проверяет affinity при enqueue: сендер игрового потока на воркере = `set_error(ExecError::WrongThread)` в debug, не UB. Draw-сендеры не могут выдавать ордера по типу.
-6. **Бюджеты тика (6.6).** Мягкий бюджет модуля на игровом потоке (по умолчанию 2 мс/тик на continuations); сендер, не влезающий в остаток, **переносится на следующий тик**, а не прорывает бюджет. Дедлайн и `timeout` — один механизм (`Jobs_TickRemainingNs` + проверки на границах адаптеров). Открытый вопрос Р6 (глобальный бюджет всех плагинов + деление) — предложить политику хоста в комментарии issue до реализации.
-7. **Event backpressure (М5)** как часть модели доставки: подписка объявляет `.on(scheduler)`, `.buffer(N, Overflow::DropOldest|CoalesceBy<Key>|Fail)`; высокочастотные события сливаются по ключу сущности.
-
-## Зависимости
-
-Пул и Jobs ABI v2 — задача \[2/8\]. До неё допустима работа против MockWorld-реализации verb'ов.
+1. **Разбор монолита.** `core_stl.hpp` (134 КБ / 3528 строк) разбирается на гранулярные заголовки по одному понятию, три тира (§5.3): T0 core (option/result/span/fn/defer/enum_flags/hash/bits/stop_token/time) всегда; T1 containers+algo по надобности; T2 exec+math. Агрегаторов-монолитов нет; включение одного заголовка не тянет транзитивно больше своего тира.
+2. **Бюджеты с гейтом.** T0 ≤ 25 КБ исходника суммарно, T0+T1 ≤ 70 КБ, весь `fn::` v2 ≤ 120 КБ; CI считает размер и граф включений — перешагнувший заголовок = fail. Отдельный гейт: инстанцирования не порождают externals вне whitelist (существующий аудит `.obj`).
+3. **Добор недостающего — по сценариям, не по фантазии.** Сначала список сценариев скриптов/автоматизаций (из эталонов \[1/8\] и глав 6–8): что каждый реально дёргает из рантайма. Кандидаты на добор сверять со списком: комбинаторы `Option`/`Result` (`map/and_then/filter/unwrap_or_else`, стиль Rust), итераторные адаптеры над span (`enumerate/zip/chain/windows/chunks` — ленивые, без аллокаций), `SmallVec`, `RingBuffer`, `FixedMap/Set/Queue/Stack`, `BitSet`, сортировки и алгоритмы над span, `Pcg32` + распределения, скалярная математика (clamp/lerp/ease/интерполяции), время и дедлайны, `defer`/scope-guards, форматирование уровня `FormatStr` из `CrtApi`, диагностика для разработки (assert с сообщением, лог-обёртка, профилировочные счётчики тика). Каждый кандидат: проходит критерий — в набор с тестом; не проходит — в список осознанных исключений в `docs/fn_runtime.md` с причиной.
+4. **Заимствования оформлять честно.** В `docs/fn_runtime.md`: таблица «механизм → откуда (Rust/P2300/rayon/Go/…) → наша форма в COFF-ограничениях → почему именно так». Заимствование ради моды без сценария — не включать.
+5. **Аллокационная дисциплина — контракт тиров.** T0 не аллоцирует вообще; T1 — только через политики Quota/Scratch/Fixed; T2 не аллоцирует на операцию. Политики видны в типах (`Vec` с политикой), а не в комментариях.
 
 ## Критерии приёмки
 
-### SAM-57 [2/8]
-
-* Бенчмарк-сьют пула: масштабирование SoA-батчей на 1/4/6/10 воркерах (кривая в PR), overhead spawn на задачу измерен.
-* Тест: reload под нагрузкой пула не падает и не зависает; после unload задач модуля не остаётся.
-* Тест полос: Background-задача не задерживает Critical при занятом пуле.
-* Все 13 Jobs-verb'ов покрыты MockWorld-тестами; capability-фильтрация работает (без `kCapJobs` указатели занулены).
-
-### SAM-58 [3/8]
-
-* Сьют композиции: каждый адаптер × каждый канал завершения (value/error/stopped) — тесты зелёны.
-* Тест отмены: stop на scope останавливает цепочки детерминированно; тест бюджета: очередь GameTick-сендеров под синтетической перегрузкой не прорывает бюджет тика.
-* Аудит `.obj`: ни одного exception-external; размер инстанцирований exec в эталонном плагине измерен и в PR.
-* `dota::TaskScope/ActionPlanner` НЕ трогать здесь — их слияние делается в \[4/8\] поверх готового exec.
+* Монолита нет; бюджеты и граф включений гейтятся в CI и зелёны.
+* `docs/fn_runtime.md`: полный состав по тирам, таблица заимствований, список осознанных исключений.
+* Каждый заголовок T0/T1 — с юнит-тестами; эталонные плагины \[1/8\] не используют ничего вне `fn::` + SDK для базовой работы.
 
 ## Правила для автономного агента (общие для всех задач набора)
 
@@ -80,156 +50,107 @@
 
 ## Комментарии к задаче
 ### samariums · 2026-12-06
-Ревью владельца (Muse, 2026-12-06, PR #18): REQUEST_CHANGES, задача возвращена в Todo. Блокеры: (1) Chase-Lev deque — буфер buf_ неатомарный, Steal/PushBottom/CountOwned дают data race/UB; слоты должны быть std::atomic<JobNode*> (relaxed). (2) ScopeExit после таймаута 10с отпускает живые задачи с ctx в память плагина — UAF при reload; нужен жёсткий отказ в unload до дренирования или quarantine. (3) ~Scope()/JoinAll — скрытый блок до 10с в деструкторе, противоречит соседнему dota::jobs::Scope. Плюс: зелёного CI у PR нет.
-
-Ревью владельца (Muse, 2026-12-06, PR #15): REQUEST_CHANGES, задача возвращена в Todo. Блокеры: (1) AnySenderOp освобождает op-state через ExecFree(inner, 0, 0), inner_kind никогда не присваивается — битый учёт квоты/не тот пул. (2) StartDetached гарантированно течёт: Block::Destroy никто не вызывает, owner глушится (void)owner. (3) AnyBox::Forward::GetEnv() возвращает EmptyEnv вместо env источника — через AnySender теряются stop-token/deadline/owner. (4) SplitShared::result пишется вне spinlock. (5) +3307 строк и ноль тестов — нужны тесты. Плюс: зелёного CI нет.
+Ревью владельца (Muse, 2026-12-06, PR #13): REQUEST_CHANGES (уже была Todo). Формальный APPROVE бота поллера этим ревью superseded. Блокеры: (1) PR dirty. (2) Сборка не гонялась при снятии зонтичных инклюдов с 9 заголовков и массовой замене std::→fn:: — нужен зелёный CI. (3) Пины бюджетов подняты (T0 92112→96256, all →300118) вместо дизайн-целей T0 ≤25КБ / весь fn ≤120КБ (факт ~94КБ/~293КБ) — anti-growth pin принимать осознанно, не молча. (4) BoundNanoTime() теперь −1.0 вместо 0.0 при отсутствии часов — проверить всех потребителей, не только fn::NowSeconds. (5) speculate.hpp: SnapshotView forward-declared как struct — сверить class-key с реальным объявлением (MSVC C4099).
 
 ---
 
 ### samariums · 2026-12-06
-Проверка 2026-12-06 вечер (поручение Олега: успешное — в мерж, остальное — в Todo). PR f3ntan1l #18: mergeable_state=clean, head cc64d60, НО последнее ревью бота — CHANGES_REQUESTED, CI-чеков 0. Блокеры ревью Muse: Chase-Lev deque (неатомарный буфер, data race/UB), ScopeExit после 10с отпускает живые задачи → UAF при reload. В мерж не идёт, доработать.
-
-Проверка 2026-12-06 вечер. PR f3ntan1l #15: clean, head f379f16, НО последнее ревью бота — CHANGES_REQUESTED, CI 0. Блокеры: AnySenderOp освобождает с size=0 / inner_kind не присваивается, StartDetached течёт, AnySender теряет Env (stop-token/deadline), тестов нет. В Todo на доработку.
+Проверка 2026-12-06 вечер. PR f3ntan1l #13: dirty — мерж невозможен, несмотря на APPROVE бота (он расходится с ревью Muse). Блокеры: сборка не гонялась после снятия зонтичных инклюдов, бюджеты подняты вместо дизайн-целей (~94КБ при цели T0 ≤25КБ), BoundNanoTime −1.0 вместо 0.0. Rebase + фиксы. В Todo.
 
 ## Находки прошлых раундов
 ### Раунд 1
-### Часть 1/3 (SAM-57)
+Ревьюер сам выбрал, что читать: 24 из 50 файлов (остальное по его разведке для вердикта не нужно).
+
+### Часть 1/1
 VERDICT: REQUEST_CHANGES
-[major] host/src/schema_bridge_internal.hpp:2099 — CancelByOwner дренирует задачи owner бессрочно (DrainOwner(timeout=0)) и пишет диагностику in-flight (LogInflightLocked, строка 2120) только после успешного дренирования: зависший owner без scope навсегда блокирует reload/unload без таймаута и без именования scope и задач, что прямо противоречит §6.4 Р7 (дренирование с таймаутом + диагностика). ScopeExit карантинит, owner-путь — нет.
-
-### Часть 2/3 (SAM-57)
-VERDICT: REQUEST_CHANGES
-[major] host/src/schema_bridge_internal.hpp:2099 — CancelByOwner дренирует с timeout_ns=0 (бесконечно), а LogInflightLocked вызывается только после успешного дренирования (host/src/schema_bridge_internal.hpp:2119-2120), поэтому зависший reload висит молча навсегда без диагностики; требование «дренирование с таймаутом + именование scope/задач при таймауте» (§6.4, п.6) не выполнено на пути `UnloadAll → CancelJobsByOwner → CancelByOwner` (host/src/schema_bridge_tick.cpp:1010).
-[minor] sdk/include/dota/detail/bridge_def.hpp:186 — сырой Jobs_ParallelFor не принимает `min_batch`-подсказку из п.5 (hint живёт только в `fn::par` поверх батчингом), плагин на low-level не может её задать.
-[minor] tests/fentanyl_sdk_tests.cpp:12135 — кривая 1/4/6/10 и overhead только печатаются в stdout теста; артефакта с кривой в diff нет, пункт приёмки «кривая в PR» по diff не проверяется.
-[minor] host/src/schema_bridge_internal.hpp:2193 — Shutdown принудительно CreditDone всем live-батчам: вызывающий ParallelFor может вернуться и разрушить стековый RangeBatch, пока воркеры ещё исполняют разрезы на нём (UAF-окно teardown-пути).
-
-### Часть 3/3 (SAM-57)
-VERDICT: APPROVE
-
-Всё три блокера прошлого ревью в дереве исправлены: [schema_bridge_internal.hpp](/home/muse/worktrees/SAM-57/host/src/schema_bridge_internal.hpp:581) slots `atomic<JobNode*>`, `CountOwned/CountScope` — атомарные load'ы, `ScopeExit` возвращает `false` с карантином (тест 8b), деструкторы `dota::jobs::Scope` и `fn::par::Scope` хост не трогают. Две ошибки компиляции автора (static_assert 104, in-place `JobScope`) тоже внесены. Критических и major-находок не нашёл, по существу пул соответствует задаче: Chase-Lev LIFO/FIFO, MPMC injector с тремя полосами, random victim + condvar без спина, `kCapJobs` глушит все 16 verb'ов. Остальное — minor и стиль:
-[minor] tests/fentanyl_sdk_tests.cpp:12193 — assert `sdt < kRounds` (<1 нс/оп) зависит от скорости стенда, флакий в CI по построению
-[minor] tests/fentanyl_sdk_tests.cpp:12050 — тест полос структурно хрупок (нить 40×50мс vs Critical); возможен flake на загруженной машине
-[minor] host/src/dllmain.cpp:125 — `FentanylJobsSetWorkerCountForTest` (N=1) экспортирован в продовый бинарь рядом с продовым SetWorkerCount; тестовый крюк в релизе
-[minor] host/src/schema_bridge_internal.hpp:2268 — `PoolInfo` как сайд-эффект стартует пул (`EnsureStartedLocked`), чтение состояния создаёт потоки
-[minor] host/src/schema_bridge_internal.hpp:2367 — `ScopeExit` на неизвестный scope возвращает
-
-### Часть 1/2 (SAM-58)
-VERDICT: REQUEST_CHANGES
-[major] sdk/include/fn/exec.hpp:182 — §1 задачи требует typed `sender<T,E>` (доменные `CastError`/`OrderError` на проводе); код фиксирует wire-error как только `ExecError`, доменные ошибки схлопываются в `Failed` через `ToExecError` — отклонение от задачи, нужен Owner decision или реализация.
-[major] тесты/CI — локальная сборка и зелёный CI не подтверждены в diff (автор проверял только чтением; песочница сборки недоступна): по AGENTS.md «сборка + сьюты зелёны» остаются открытым гейтом.
-[minor] критерии приёмки «аудит .obj на externals + замер инстанцирований exec в PR» в этом diff отсутствуют (PLAN откладывает пунктом в комментарий PR) — без них приёмка формально не закрыта.
-[minor] sdk/include/fn/exec.hpp:25 — host-side affinity-check §5 и `Jobs_TickRemainingNs` §6/`Jobs_YieldNow` §3 отсутствуют (отложены на [2/8], deps допускает MockWorld; гэп задокументирован) — по приёмке тест бюджета есть только на фейк-шедулере, без хостового пути.
-[minor] sdk/include/fn/exec.hpp:1704 — `WhenAll` ограничен 8 non-void arms (Tuple-ёмкость) при формулировке «variadic без потолка 4» — ок по высоте, но потолок есть; задокументирован, краш на compile-time.
-[minor] sdk/include/fn/exec.hpp:4107 — `Split`/`WhenAny` отвергают void-цепочки (static_assert) — требование multicast для void не покрыто; workaround (Then-tag) документирован.
-[minor] sdk/include/fn/exec.hpp:4775 — `AnySender::Connect` только `&&`: lvalue-сендер не коннектится (у остальных сендеров есть `const&`-перегрузка).
-
-Проверка блокеров раунда 1 (все закрыты в diff): `AnySenderOp::FreeInner` с `inner_bytes/align/kind` (exec.hpp:4661) + `inner_kind` присваивается из `vt->connect` (exec.hpp:4691); `StartDetached` — refcount `Release` + `ExecFree` + `env.owner` (exec.hpp:4821); `AnyBox::Forward::GetEnv` — снапшот `env` из `out.get_env` (exec.hpp:4542); `SplitShared::result` пишется под spinlock с снапшотом до `Unlock` (exec.hpp:4192). `StartsOn(sched, sender)` добавлена (exec.hpp:3377), тесты на строках 3577/3590 `fentanyl_sdk_tests.cpp` компилируемо вызовут её. Suite 6/6b/6c существуют (строки 2909/3190/3415), сводка матрицы каждый адаптер × канал присутствует; `TaskScope/ActionPlanner` в diff не тронуты; слова-фасады нет, low-level эквиваленты указаны по адаптерам — поправка владельца соблюдена.
-
-### Часть 2/2 (SAM-58)
-VERDICT: APPROVE
-[minor] sdk/include/fn/exec.hpp:47,72,101,133,181 — Draw-sender ban on order emission («не могут выдавать ордера по типу», п.5 задачи) не реализован типом: `kCanEmitOrders` — чисто информативная константа, зависящая от внешний PhaseGate (SAM-60); в этом PR ни один вызов её не потребляет (нужен потребитель/статический gate, либо явный перенос в задачу SAM-60).
-[minor] sdk/include/fn/exec.hpp:1-5200 — Аудит `.obj` (whitelist externals) и замер инстанцирований exec в эталонном плагине отсутствуют; это гейт приёмки («измерен и в PR»), нужен как артефакт/комментарий PR.
-[minor] Блокеры PR #15 в дереве исправлены и подтверждены чтением: AnySenderOp
+[critical] sdk/include/fn/exec.hpp:4203 — `using VariantT = ::fn::Variant<Vs...>` (и `value_type` на 4268) используют `fn::Variant` без `#include "fn/variant.hpp"` (инклуды 3–8: crt/option/parallel/result); после демонтажа зонтиков гранулярный `exec.hpp` не самодостаточен, а в `dota/omni.hpp:62` он идёт раньше `fn/variant.hpp:85` — TU через omni/гранулярно ломаются на lookup `::fn::Variant`, а гейт `justfile:554-583` это не ловит (зависимость без инклуда); из-за этого же неверно `docs/fn_runtime.md:92-94` («ни один tiered-заголовок его не включает»).
+[major] docs/fn_runtime.md:167 — бюджеты §5.3 не выполнены: T0 ≈94 КБ при цели ≤25 КБ, весь `fn/` ≈293 КБ при цели ≤120 КБ; пины `justfile:541-543` (96256/300118) — антирост, а не дизайн-цели, гейт зелёный как антирост, но критерий из работы не закрыт (вне follow-up `str`/`Variant` прогон до целей не доводится).
+[minor] sdk/include/dota/omni.hpp:61 — «полная гранулярная поверхность» неполна: `fn/math.hpp` (и прямой `fn/time.hpp`) в списке нет (time лишь транзитивно через `fn/fn.hpp:78`), потребители через omni без прямого инклуда math не получают.
+[minor] plugins/tinker_brain.cpp:415 — `std::hypot` + `#include <cmath>` остались (аналогично 430, 577, 688, 860; `plugins/sam68_stacker.cpp:84`), в `fn/math.hpp` нет `Hypot` — коффи-миграция скалярной математики неполна (хост даёт `hypotf` как Math-ext, поэтому это не externals-fail, а пробел покрытия `fn::`).
 
 Проверь по текущему diff, что эти находки закрыты. НЕ поднимай заново то, что уже исправлено. REQUEST_CHANGES — только за по-прежнему открытые или новые critical/major.
 
 ## План автора (PLAN.md)
-# PLAN.md — SAM-57 [2/8] хост-пул (служебный, в коммит не попадет)
+# SAM-61 — план (служебный, в коммит не попадает)
 
-## Статус ветки
-Продолжение прошлой попытки. Ревью владельца (PR #18, REQUEST_CHANGES):
-блокеры (1) неатомарный buf_ в Chase-Lev deque, (2) ScopeExit отпускает
-живые задачи после таймаута (UAF), (3) скрытый блок в ~Scope()/JoinAll.
-Проверка кода: все три уже исправлены в дереве (atomic<JobNode*> слоты,
-карантин ScopeExit=false, ~Scope не блокирует). CI-чеков 0 — дерево,
-видимо, ни разу не собиралось.
+Контекст: ветка содержит коммиты прошлой попытки (PR #13); ревью владельца
+2026-12-06 — REQUEST_CHANGES, 5 блокеров. Shell недоступен (bubblewrap сломан)
+и сборка/тесты локально запрещены правилами — проверка только чтением кода,
+зелёный CI даст поллер после PR.
 
-## Найдено при инспекции (ошибки компиляции — вероятная причина отсутствия CI)
-1. `sdk/include/dota/jobs_abi.hpp:66` — `static_assert(sizeof == 96)`,
-   фактический размер JobsTaskDesc = 104 (8+8+8+8+4+1+1+2+64).
-   Править assert на 104 (inline-буфер 64 по задаче, ужимать структуру нельзя).
-2. `host/src/schema_bridge_internal.hpp:2348` — `scopes_[id] = scope;`
-   копирует JobScope с std::atomic (deleted copy, C2280). Править на
-   конструирование записи на месте (ссылка + store 0).
-
-## Шаги
-- [x] Инспекция: пул, deque, ScopeExit, слои jobs.hpp, тесты suite57, фильтры kCapJobs
-- [x] Фикс static_assert 96 -> 104
-- [x] Фикс ScopeEnter: in-place JobScope
-- [x] Контрольный просмотр diff-регионов (сборка/тесты — только в GitHub Actions)
-
-# PLAN.md — SAM-58 [3/8] fn::exec (служебный, в коммит не входит)
-
-## Обследование (выполнено)
-- `sdk/include/fn/exec.hpp` (~5200 строк): три канала, фабрики
-  (just/just_error/just_stopped/read_env), адаптеры (Then/Bulk/ContinuesOn/
-  UponError/UponStopped/LetValue/LetError/LetStopped/StartsOn/On/WhenAll-variadic/
-  WhenAny/Split/StoppedAsError/StoppedAsOptional/Timeout/Retry/AsIdempotent),
-  терминалы (SyncWait/SyncWaitTimeout/AsyncSlot/StartDetached/AnySender),
-  StopToken (WithStop, DefaultStopSource), schedulers (GameTick/WorkerPool/
-  Lane/Snapshot + PhaseScheduler в `dota/phase.hpp`), TickQuantum-бюджет,
-  EventBuffer/KeyedEventBuffer. Low-level эквиваленты задокументированы
-  у каждого адаптера (требование поправки владельца о разложимости).
-- 4 блокера ревью PR #15 в дереве уже исправлены: AnySenderOp хранит
-  inner_bytes/align/kind; StartDetached — refcount-освобождение Block;
-  Forward::GetEnv возвращает env источника; SplitShared пишет result под lock.
-- Тесты есть: Suite 6/6b/6c в `tests/fentanyl_sdk_tests.cpp`, вызваны из main
-  (строки ~12184-12186). Ноль TODO/FIXME в exec.hpp, слова «facade» нет.
-- `dota::TaskScope/ActionPlanner` не трогаю (запретная зона [4/8]).
-
-## Найденный дефект (блокер сборки CI)
-- Тесты Suite 6c вызывают `StartsOn(sched, sender)` (2 места: строки 3577,
-  3590) — порядок P2300 и соседнего `On(sched, sender)`. В заголовке была
-  только форма `StartsOn(sender, sched)` + closure. Без второй перегрузки
-  это жёсткая ошибка компиляции (constraint IsSender не выполнен для
-  шедулера) — вероятная причина «зелёного CI нет».
-
-## Правка
-- [x] Добавить в `sdk/include/fn/exec.hpp` перегрузку
-  `StartsOn(Sched sched, Sender&& s)` (зеркало существующей, тот же
-  `StartsOnSender`; неоднозначности нет — перегрузки различаются
-  позицией IsSender-аргумента).
-
-## Проверено чтением кода (сборка/тесты — только в CI, машина слабая)
-- Все имена/арности, используемые Suite 6/6b/6c, сверены с объявлениями.
-- `kNeedsMainTick`: SyncOffMain/SyncWait вызываются только для цепочек
-  без main-tick; GameTick-цепочки идут через AsyncSlot + host.Tick.
-- SplitSender копируемый; quota-баланс (`Crt_GetQuotaUsedBytes() == 0`)
-  asserted в конце каждого сьюта.
-
-## Осталось (не моё: поллер/CI/владелец)
-- Открыть PR (поллер), дождаться зелёного GitHub Actions.
-- Аудит .obj на externals + замер инстанцирований exec в эталонном
-  плагине — пунктом в комментарий PR.
-- Живая проверка владельца (MockWorld-гейты есть, live недоступна).
+- [x] 1. Прочитать поправку владельца (слои low-level/core/opt-in), ponytail-скилл.
+- [x] 2. Блокер (5) speculate.hpp class-key: forward `struct SnapshotView`
+      == реальному `struct SnapshotView` (dota/snapshot.hpp:51) — C4099 нет,
+      правок не нужно.
+- [x] 3. Блокер (4) BoundNanoTime −1.0: полный аудит потребителей.
+      NanoTime-читатели: time.hpp HasClock/NowSeconds, exec.hpp ExecNowSec.
+      Потребители ExecNowSec: SyncWaitTimeout/SyncWait, JoinHandle::Join,
+      Scope::JoinAll (t0>=0), IsExpired, OverBudget/TickOverBudget,
+      with_deadline/timeout-сиды. Все держат −1.0. Отдельно: dota/spaces.hpp
+      Clocks::Real читает сырой верб напрямую (свой 0.0f-фолбэк,
+      внутри дерева вызовов нет) — вне blast radius.
+- [ ] 4. Правка: дополнить аудит-комментарий в runtime_bind.hpp полным
+      списком потребителей (сейчас перечислены только 3 спин-сайта).
+- [ ] 5. Правка: docs/fn_runtime.md §6 — убрать вводящее «подтверждено ревью»,
+      пины — антирост-мера, зафиксированная по итогам REQUEST_CHANGES.
+- [ ] 6. Блокеры (1)(2): dirty-PR/rebase и зелёный CI — за поллером
+      (мне запрещены git-операции и локальная сборка); итог — комментарий
+      для поллера в финальном отчёте.
 
 
 ## Состав PR (git diff --stat против `dev`)
 ```
-# SAM-57 [2/8] — хост-пул
- docs/SDK-DESIGN-RU.md                   |    3 +-
- host/include/host_core.hpp              |   23 +-
- host/src/coff_loader.cpp                |   55 +-
- host/src/dllmain.cpp                    |   16 +
- host/src/schema_bridge.cpp              |    3 +
- host/src/schema_bridge_abi_services.cpp |   65 +-
- host/src/schema_bridge_internal.hpp     | 1660 +++++++++++++++++++++++++++----
- host/src/schema_bridge_tick.cpp         |    9 +-
- sdk/include/dota/detail/abi_autogen.hpp |    5 +-
- sdk/include/dota/detail/bridge_def.hpp  |   27 +-
- sdk/include/dota/jobs.hpp               |  265 +++++
- sdk/include/dota/jobs_abi.hpp           |   68 ++
- sdk/include/dota/snapshot.hpp           |   16 +-
- sdk/include/fn/parallel.hpp             |   33 +-
- sdk/include/fn/task.hpp                 |   39 +-
- tests/fentanyl_sdk_tests.cpp            |  532 ++++++++++
- 16 files changed, 2570 insertions(+), 249 deletions(-)
-# SAM-58 [3/8] — fn::exec
- sdk/include/dota/phase.hpp   |    5 +
- sdk/include/fn/exec.hpp      | 4350 +++++++++++++++++++++++++++++++++++++++++-
- tests/fentanyl_sdk_tests.cpp |  557 ++++++
- 3 files changed, 4835 insertions(+), 77 deletions(-)
+ TASK-SURVEY-1.md                                   | 220 +++++-------
+ TASK-SURVEY-2.md                                   | 293 +++++++---------
+ TASK-SURVEY-3.md                                   | 384 +++++++--------------
+ TASK-SURVEY-4.md                                   | 305 ++++++++--------
+ TASK-SURVEY-5.md                                   | 331 ++++++++----------
+ TASK-SURVEY-6.md                                   | 340 +++++++++---------
+ docs/fn_runtime.md                                 | 186 ++++++++++
+ justfile                                           | 103 ++++--
+ plugins/sam68_stacker.cpp                          |   4 +-
+ plugins/tinker_brain.cpp                           |  67 ++--
+ sdk/include/dota/arena_soa.hpp                     |   2 +-
+ sdk/include/dota/async.hpp                         |   3 +-
+ sdk/include/dota/awareness.hpp                     |   2 +-
+ sdk/include/dota/combat.hpp                        |   2 +-
+ sdk/include/dota/detail/runtime_bind.hpp           |  18 +-
+ sdk/include/dota/engine_io.hpp                     |   1 +
+ sdk/include/dota/entities.hpp                      |  10 +-
+ sdk/include/dota/entity_map.hpp                    |   4 +-
+ sdk/include/dota/events.hpp                        |   1 +
+ .../dota/generated/game_event_payloads.gen.hpp     |   4 +-
+ sdk/include/dota/human.hpp                         |   4 +-
+ sdk/include/dota/low.hpp                           |   2 +-
+ sdk/include/dota/match_objects.hpp                 |   2 +
+ sdk/include/dota/menu_and_callbacks.hpp            |   1 +
+ sdk/include/dota/omni.hpp                          |  27 +-
+ sdk/include/dota/par_query.hpp                     |   3 +-
+ sdk/include/dota/phase.hpp                         |   2 +-
+ sdk/include/dota/snapshot.hpp                      |   2 +-
+ sdk/include/dota/tactical_intelligence.hpp         |   3 +-
+ sdk/include/dota/units.hpp                         |   5 +-
+ sdk/include/dota/vscript_global.hpp                |   1 +
+ sdk/include/fn/algo.hpp                            |   2 +-
+ sdk/include/fn/bitset.hpp                          |   2 +-
+ sdk/include/fn/core_stl.hpp                        |  50 +--
+ sdk/include/fn/crt.hpp                             |   3 +
+ sdk/include/fn/exec.hpp                            |   5 +-
+ sdk/include/fn/ext.hpp                             |  22 +-
+ sdk/include/fn/fixed.hpp                           |   1 -
+ sdk/include/fn/fn.hpp                              |   1 +
+ sdk/include/fn/math.hpp                            |  53 +++
+ sdk/include/fn/parallel.hpp                        |   2 +-
+ sdk/include/fn/rand.hpp                            |   2 -
+ sdk/include/fn/scratch.hpp                         |   2 +-
+ sdk/include/fn/speculate.hpp                       |   9 +-
+ sdk/include/fn/str.hpp                             |   2 +-
+ sdk/include/fn/task.hpp                            |   4 +-
+ sdk/include/fn/time.hpp                            |  74 ++++
+ sdk/include/nx/core_stl.hpp                        |   9 +-
+ tests/fentanyl_sdk_tests.cpp                       |  68 +++-
+ 49 files changed, 1405 insertions(+), 1238 deletions(-)
+
 ```
 
 ## Что сделать

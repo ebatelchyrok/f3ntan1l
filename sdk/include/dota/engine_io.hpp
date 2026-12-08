@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dota/entities.hpp"
+#include "fn/strbuf.hpp"
 
 #include <cstdint>
 #include <string_view>

@@ -7,6 +7,7 @@
 #include "dota/net.hpp"
 #include "dota/prediction.hpp"
 #include "dota/services.hpp"
+#include "fn/strbuf.hpp"
 
 #include <initializer_list>
 #include <ranges>

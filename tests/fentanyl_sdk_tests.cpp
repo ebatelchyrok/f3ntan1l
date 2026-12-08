@@ -3,6 +3,7 @@
 #include <dota/generated/game_event_fire.gen.hpp>
 #include <dota/generated/protobuf_messages.gen.hpp>
 #include <dota/net_messages.hpp>
+#include <fn/math.hpp>
 
 #include <Windows.h>
 #include <array>
@@ -807,10 +808,10 @@ std::vector<OrderEvent> PopAllOrders(const HostBindings &host) {
   return out;
 }
 
-// ==================== SUITE 1: fn::core_stl + Quota Heap ====================
+// ==================== SUITE 1: fn:: granular T0/T1 + Quota Heap ====================
 
 bool RunSuite1(const dota::detail::CoreApiTable *api) {
-  std::printf("[Suite 1] fn::core_stl + Quota Heap...\n");
+  std::printf("[Suite 1] fn:: granular T0/T1 + Quota Heap...\n");
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
 
   {
@@ -13667,6 +13668,68 @@ bool RunSuite40Sam65(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE 42 (SAM-61 time + math) ====================
+//
+// Runs as RunSuite42: dev already defines RunSuite40 (SAM-65 reference
+// practices) with the same signature. Both run from main().
+bool RunSuite42(const HostBindings &host,
+                const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 42] SAM-61 fn:: time + math...\n");
+  (void)host;
+  (void)api;
+  // Deadline: pure budget math (no host clock needed).
+  {
+    constexpr fn::Deadline d = fn::Deadline::At(10.0);
+    CHECK(!d.ExpiredAt(9.9));
+    CHECK(d.ExpiredAt(10.0));
+    CHECK(d.RemainingAt(4.0) == 6.0);
+  }
+  // Default (primordial) deadline: at_ == 0.0, expired at any non-negative
+  // clock; pure math, no host needed. Remaining stays signed (no clamp).
+  {
+    constexpr fn::Deadline d{};
+    CHECK(d.ExpiredAt(0.0));
+    CHECK(!d.ExpiredAt(-1.0));
+    CHECK(d.RemainingAt(0.0) == 0.0);
+    CHECK(d.RemainingAt(5.0) == -5.0);
+  }
+  // Clock presence probe: bound in this suite (InitControlledRuntimes ran in
+  // main before any suite). The table is restored BEFORE every CHECK: CHECK
+  // aborts the suite on failure, so the binding must be whole again first.
+  // After()/NowSeconds()/math on a dead clock abort by design (FN_ASSERT) and
+  // stay uncovered — probing them would kill the runner, not test it.
+  {
+    const fn::CrtApi* saved = fn::CrtApiTable();
+    CHECK(saved != nullptr);
+    fn::InitCrt(nullptr);
+    const bool unbound_seen = !fn::HasClock();
+    fn::InitCrt(saved);
+    CHECK(unbound_seen);
+    CHECK(fn::HasClock());
+  }
+  // Deadline against the host wall clock (bound via InitControlledRuntimes).
+  {
+    fn::Deadline d = fn::Deadline::After(60.0);
+    CHECK(!d.Expired());
+    CHECK(d.Remaining() > 0.0);
+    CHECK(fn::NowSeconds() >= 0.0);
+  }
+  // Scalar math 1:1 over the CrtApi whitelist (host implements Crt_*).
+  {
+    CHECK_NEAR(fn::Sqrt(4.0f), 2.0f, 1e-5f);
+    CHECK_NEAR(fn::Sqrt(2.0f), 1.4142135f, 1e-5f);
+    CHECK_NEAR(fn::Sin(0.0f), 0.0f, 1e-6f);
+    CHECK_NEAR(fn::Cos(0.0f), 1.0f, 1e-6f);
+    CHECK_NEAR(fn::Atan2(0.0f, 1.0f), 0.0f, 1e-6f);
+    CHECK_NEAR(fn::Atan2(1.0f, 0.0f), 1.5707963f, 1e-4f);
+    CHECK_NEAR(fn::Hypot(3.0f, 4.0f), 5.0f, 1e-5f);
+    CHECK_NEAR(fn::Hypot(0.0f, 0.0f), 0.0f, 1e-6f);
+    CHECK_NEAR(fn::Hypot(3e19f, 4e19f), 5e19f, 5e13f);
+  }
+  std::printf("[Suite 42] PASSED\n");
+  return true;
+}
+
 // ==================== SUITE 57: SAM-57 Jobs ABI v2 ====================
 // Хост-пул: work stealing, 4–10 воркеров, полосы, 14 логических вербов
 // (17 указателей), capability-фильтр kCapJobs.
@@ -14873,6 +14936,7 @@ int main(int argc, char **argv) {
   // пулы не пересекаются (layered_reference.cpp vs sam63_*.cpp),
   // вызовы SAM-62 мигрированы под канон §4.2, обе сьюты зелёные рядом.
   ok = ok && RunSuite40Sam62(host, api);
+  ok = ok && RunSuite42(host, api);
   ok = ok && RunSuite40Sam63(host, api);
   // RunSuite40Sam65 — переименованный RunSuite40 из dev (тот же сьют
   // «SAM-65 reference practices», тело на той же позиции в файле; старое имя
