@@ -433,6 +433,65 @@ constexpr size_t Partition(std::span<T> s, Pred &&pred) noexcept(
   return w;
 }
 
+// ---- score extrema (SAM-76, high sugar): argmax/argmin by projected score ----
+//
+// Low-level equivalent — ручной best-цикл, как в plugins/starter_script.cpp:59-66
+// или plugins/sam68_ward_tri.cpp:74-83:
+//
+//   const T *best = nullptr; float best_s = 0.0f; bool have = false;
+//   for (const T &e : s) {
+//     const float v = score(e);
+//     if (!have || best_s < v) { best = &e; best_s = v; have = true; }
+//   }
+//
+// Sugar чинит три класса ошибок ручного цикла: (1) пустой спан даёт nullptr,
+// а не индекс 0 (индексные MinElement/MaxElement ниже возвращают 0 на пустом
+// спане — взятие span[0] после них OOB); (2) NaN-скор никогда не побеждает —
+// такие элементы пропускаются (та же политика, что у dota::human::BestByOption
+// и fn::par::BestBy); (3) направление живёт в имени (MaxOf/MinOf), а не в знаке
+// сравнения, который легко перевернуть. Ничьи выигрывает первый элемент
+// (stable, как сортировки выше). Компонуется с dota::pred-проекциями
+// (MaxOf(creeps, pred::hp_pct)) и со стримами через AsSpan().
+template <typename T, typename ScoreFn>
+constexpr const T *MaxOf(std::span<const T> s, ScoreFn &&score) noexcept(
+    noexcept(score(s[0])) && noexcept(score(s[0]) < score(s[0]))) {
+  using S = std::remove_cvref_t<decltype(score(s[0]))>;
+  S best_s{};
+  const T *best = nullptr;
+  for (const T &e : s) {
+    S v = score(e);
+    if constexpr (std::is_floating_point_v<S>) {
+      if (!(v == v))
+        continue; // NaN never wins, even as the only score
+    }
+    if (best == nullptr || best_s < v) {
+      best = &e;
+      best_s = v;
+    }
+  }
+  return best;
+}
+
+template <typename T, typename ScoreFn>
+constexpr const T *MinOf(std::span<const T> s, ScoreFn &&score) noexcept(
+    noexcept(score(s[0])) && noexcept(score(s[0]) < score(s[0]))) {
+  using S = std::remove_cvref_t<decltype(score(s[0]))>;
+  S best_s{};
+  const T *best = nullptr;
+  for (const T &e : s) {
+    S v = score(e);
+    if constexpr (std::is_floating_point_v<S>) {
+      if (!(v == v))
+        continue; // NaN never wins, even as the only score
+    }
+    if (best == nullptr || v < best_s) {
+      best = &e;
+      best_s = v;
+    }
+  }
+  return best;
+}
+
 // ---- extrema: index of min/max, s.size() when empty ----
 
 template <typename T, typename Cmp = Less>
