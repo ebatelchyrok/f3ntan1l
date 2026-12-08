@@ -10,7 +10,9 @@
 // ровно один раз. Дедуп повторных доставок (push + poll видят один
 // телепорт) — identity seen-set (герой + точка выхода), сдвиг индексов
 // хвоста его не обманывает. Тяжёлых аллокаций нет, решение — сендером
-// в fn::Scope (inline-sync), выдача — low::EmitOrder напрямую.
+// выдача — low::EmitOrder напрямую с игрового потока (affinity-закон:
+// CanEmitOrders<WorkerPoolScheduler> == false; Just|Then-театр прошлого
+// варианта убран, scope не нужен — незавершённых работ между тиками нет).
 
 #include <dota/omni.hpp>
 
@@ -33,7 +35,6 @@ class Sam63MapAware {
     float y = 0.0f;
   };
   fn::exec::EventBuffer<TpSample> buf_{16, fn::exec::Overflow::DropOldest};
-  fn::Scope scope_{};
   SeenTp seen_[16]{};
   size_t seen_n_ = 0;
   float last_nudge_ = -1e9f;
@@ -98,7 +99,7 @@ class Sam63MapAware {
   }
 
 public:
-  void OnUnload() { scope_.Clear(); }
+  void OnUnload() {}
 
   // Push-сторона подписки (живая игра): декодированный домен с границы.
   void OnTeleportChanged(const monitors::TeleportInfo &tp, bool started) {
@@ -140,13 +141,8 @@ public:
       return;
     last_nudge_ = now;
 
-    // Решение — сендером в scope (inline-sync: завершается в Spawn).
-    auto emit = fn::exec::Just() | fn::exec::Then([this, me, field]() noexcept {
-                  EmitNudge(me, field);
-                });
-    if (!scope_.Spawn(std::move(emit)))
-      EmitNudge(me, field);
-    scope_.Clear();
+    // Решение — напрямую с игрового потока (affinity-закон, см. шапку).
+    EmitNudge(me, field);
   }
 };
 

@@ -5819,12 +5819,21 @@ bool RunSuite10(const HostBindings &host,
     SetSchema(host, me_raw, "m_hAuraUnits", blob);
     const auto bytes =
         detail::raw::ReadBlob<schema::blob::m_hAuraUnits>(me.Id(), me.ModuleScope());
-    CHECK(sizeof(bytes.data) == 24);
+    // §4.4/П10: успешное чтение — непустой Option, а не правдоподобные нули.
+    CHECK(bytes.HasValue());
+    CHECK(sizeof(bytes.Value().data) == 24);
     const auto header = detail::raw::UtlVector<schema::blob::m_hAuraUnits>(
         me.Id(), me.ModuleScope());
     CHECK(header.HasValue());
     CHECK(header.Value().size == 3);
     CHECK(header.Value().allocation_count == 4);
+    // Нет данных — пусто, а не 0: невалидный хэндл даёт пустой Option.
+    CHECK(!detail::raw::ReadBlob<schema::blob::m_hAuraUnits>(Handle{},
+                                                             me.ModuleScope())
+               .HasValue());
+    CHECK(!detail::raw::UtlVector<schema::blob::m_hAuraUnits>(Handle{},
+                                                              me.ModuleScope())
+               .HasValue());
   }
 
   // Unified dota::ctx facade

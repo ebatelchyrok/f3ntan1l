@@ -886,6 +886,8 @@ struct PrepareOrderEvent {
 // на границе AutoWire (декодируется здесь же). Abi-типизированных колбэков
 // автора нет (гейт G11 запрещает requires(Abi) и Abi-строки в авторских
 // доках); остатки Abi в топиках — транспорт для прямых подписчиков.
+// Hash32 ниже — не сырой доступ, а кодоген-ID (звук/сиквенс/частица,
+// 1:1 с game_database/dump; low-валюта по поправке владельца 2026-12-06).
 struct SoundEvent {
   Hash32 sound_hash = 0;
   CEntity source{};
@@ -959,6 +961,24 @@ public:
 };
 
 namespace detail {
+
+// Единые декодеры Abi-wire -> домен (раунд ревью-1: четыре подписки ниже
+// дублировали эти поля вручную — риск дрейфа; порядок полей сверен с
+// SoundEventAbi/UnitAnimationStateAbi/TrackedParticleAbi в types.hpp).
+inline UnitAnimationState
+DecodeUnitAnimationState(const UnitAnimationStateAbi *raw) noexcept {
+  return UnitAnimationState{CNPC(raw->unit), raw->activity,
+                            raw->sequence_variant, raw->playback_rate,
+                            raw->cast_point, raw->start_time, raw->duration,
+                            raw->sequence_hash, raw->is_active};
+}
+
+inline TrackedParticle
+DecodeTrackedParticle(const TrackedParticleAbi *raw) noexcept {
+  return TrackedParticle{raw->index, raw->name_hash, CEntity(raw->entity),
+                         CEntity(raw->modifier_entity), raw->attach_type,
+                         raw->cp, raw->cp_mask, raw->create_time, raw->active};
+}
 
 template <typename ScriptT>
 void AutoWireCallbacks(ScriptT *instance, int32_t priority = 500) noexcept {
@@ -1439,11 +1459,8 @@ void AutoWireCallbacks(ScriptT *instance, int32_t priority = 500) noexcept {
           if (payload && sz >= sizeof(UnitAnimationStateAbi)) {
             const auto *raw =
                 static_cast<const UnitAnimationStateAbi *>(payload);
-            const UnitAnimationState st{
-                CNPC(raw->unit), raw->activity, raw->sequence_variant,
-                raw->playback_rate, raw->cast_point, raw->start_time,
-                raw->duration, raw->sequence_hash, raw->is_active};
-            static_cast<ScriptT *>(p)->OnUnitAnimation(st);
+            static_cast<ScriptT *>(p)->OnUnitAnimation(
+                DecodeUnitAnimationState(raw));
           }
           return Enum::Flow::Continue;
         },
@@ -1459,11 +1476,8 @@ void AutoWireCallbacks(ScriptT *instance, int32_t priority = 500) noexcept {
           if (payload && sz >= sizeof(UnitAnimationStateAbi)) {
             const auto *raw =
                 static_cast<const UnitAnimationStateAbi *>(payload);
-            const UnitAnimationState st{
-                CNPC(raw->unit), raw->activity, raw->sequence_variant,
-                raw->playback_rate, raw->cast_point, raw->start_time,
-                raw->duration, raw->sequence_hash, raw->is_active};
-            static_cast<ScriptT *>(p)->OnUnitAnimationEnd(st);
+            static_cast<ScriptT *>(p)->OnUnitAnimationEnd(
+                DecodeUnitAnimationState(raw));
           }
           return Enum::Flow::Continue;
         },
@@ -1478,11 +1492,8 @@ void AutoWireCallbacks(ScriptT *instance, int32_t priority = 500) noexcept {
         [](void *p, const void *payload, size_t sz) -> Enum::Flow {
           if (payload && sz >= sizeof(TrackedParticleAbi)) {
             const auto *raw = static_cast<const TrackedParticleAbi *>(payload);
-            const TrackedParticle tp{
-                raw->index, raw->name_hash, CEntity(raw->entity),
-                CEntity(raw->modifier_entity), raw->attach_type, raw->cp,
-                raw->cp_mask, raw->create_time, raw->active};
-            static_cast<ScriptT *>(p)->OnParticleUpdate(tp);
+            static_cast<ScriptT *>(p)->OnParticleUpdate(
+                DecodeTrackedParticle(raw));
           }
           return Enum::Flow::Continue;
         },
@@ -1497,11 +1508,8 @@ void AutoWireCallbacks(ScriptT *instance, int32_t priority = 500) noexcept {
         [](void *p, const void *payload, size_t sz) -> Enum::Flow {
           if (payload && sz >= sizeof(TrackedParticleAbi)) {
             const auto *raw = static_cast<const TrackedParticleAbi *>(payload);
-            const TrackedParticle tp{
-                raw->index, raw->name_hash, CEntity(raw->entity),
-                CEntity(raw->modifier_entity), raw->attach_type, raw->cp,
-                raw->cp_mask, raw->create_time, raw->active};
-            static_cast<ScriptT *>(p)->OnParticleDestroy(tp);
+            static_cast<ScriptT *>(p)->OnParticleDestroy(
+                DecodeTrackedParticle(raw));
           }
           return Enum::Flow::Continue;
         },

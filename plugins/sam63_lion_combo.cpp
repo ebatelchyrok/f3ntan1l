@@ -3,10 +3,12 @@
 // Только публичный SDK: core (combo::Sequencer + typed Lion),
 // high-сахар отсутствует, low-эквивалент — в комментарии ниже. Ноль
 // строк-имён игры (AbilityId/типы из кодогена), ноль ручных перечислений
-// сущностей (World::Heroes-цепочка). Асинхронность — сендер-конвейер тика
-// (fn::exec::Just/Then) в fn::Scope: завершается inline в Spawn, поэтому
-// детерминирован и не блокирует игровой поток; параллелизм — .par()
-// (ParQuery) при отборе кандидатов в caller-буфер.
+// сущностей (World::Heroes-цепочка). Параллелизм — настоящий: отбор
+// кандидатов — .par() (ParQuery) в caller-буфер, выбор ближайшей — серийно
+// по индексному порядку (детерминирован). Шаг комбо идёт напрямую на игровом
+// потоке — осознанно, по закону affinity (CanEmitOrders<WorkerPoolScheduler>
+// == false; Just|Then-театр прошлого варианта убран, scope не нужен:
+// незавершённых работ между тиками нет).
 
 #include <dota/omni.hpp>
 
@@ -14,7 +16,6 @@ using namespace dota;
 
 class Sam63LionCombo {
   combo::Sequencer seq_{};
-  fn::Scope scope_{};
   Handle cur_target_{};
 
   void StepCombo(heroes::Lion lion, CNPC target) noexcept {
@@ -37,7 +38,7 @@ class Sam63LionCombo {
   }
 
 public:
-  void OnUnload() { scope_.Clear(); }
+  void OnUnload() {}
 
   void OnUpdate() {
     CHero me = World::LocalHero();
@@ -67,15 +68,9 @@ public:
     }
     const CNPC target = buf[best];
 
-    // Шаг комбо — сендером в scope (inline-sync: завершается в Spawn;
-    // scope даёт границу жизни и отмену при выгрузке; fallback при
-    // переполнении scope — тот же шаг напрямую).
-    auto tick = fn::exec::Just() | fn::exec::Then([this, lion, target]() noexcept {
-                  StepCombo(lion, target);
-                });
-    if (!scope_.Spawn(std::move(tick)))
-      StepCombo(lion, target);
-    scope_.Clear();
+    // Шаг комбо — напрямую: Sequencer уже шагает по тикам, ордера уходят
+    // с игрового потока (affinity-закон, см. шапку).
+    StepCombo(lion, target);
   }
 };
 

@@ -73,14 +73,20 @@ bool Set(Handle h, Hash32 mod, Hash32 single_field, const T &val) noexcept {
 
 // ---- opaque FIELD_BLOB оверлеи (бывшие CObject::ReadBlob/UtlVector) ----
 
-template <uint32_t Name> schema::BlobBytes<Name> ReadBlob(Handle h,
-                                                          Hash32 mod) noexcept {
+// SAM-63 §4.4/П10: нет данных — пусто, а не 0. Нулевой BlobBytes как
+// «успешное чтение» запрещён: без API/верба, при невалидном хэндле или
+// неуспешном чтении возвращается пустой Option, а не заполненные нули.
+template <uint32_t Name>
+fn::Option<schema::BlobBytes<Name>> ReadBlob(Handle h, Hash32 mod) noexcept {
+  fn::Option<schema::BlobBytes<Name>> empty{};
+  if (!h.IsValid() || !detail::g_Api || !detail::g_Api->Schema_ReadField)
+    return empty;
   schema::BlobBytes<Name> out{};
-  if (!detail::g_Api || !detail::g_Api->Schema_ReadField)
-    return out;
   const Hash32 path[1] = {Name};
-  detail::g_Api->Schema_ReadField(h, mod, path, out.data, sizeof(out.data));
-  return out;
+  if (!detail::g_Api->Schema_ReadField(h, mod, path, out.data,
+                                       sizeof(out.data)))
+    return empty;
+  return fn::Option<schema::BlobBytes<Name>>{out};
 }
 
 // Decode the CUtlVector header (data pointer + counts) of a vector blob.
@@ -92,16 +98,29 @@ fn::Option<schema::UtlVectorHeader> UtlVector(Handle h,
   static_assert(schema::BlobTrait<Name>::kKind == schema::BlobKind::UtlVector,
                 "BLOB is not a CUtlVector overlay");
   auto bytes = ReadBlob<Name>(h, mod);
-  static_assert(sizeof(bytes.data) >= sizeof(schema::UtlVectorHeader));
+  if (!bytes.HasValue())
+    return fn::Option<schema::UtlVectorHeader>{};
+  static_assert(sizeof(bytes.Value().data) >=
+                sizeof(schema::UtlVectorHeader));
   schema::UtlVectorHeader hdr{};
+  const uint8_t *src = bytes.Value().data;
   uint8_t *dst = reinterpret_cast<uint8_t *>(&hdr);
   for (size_t i = 0; i < sizeof(hdr); ++i)
-    dst[i] = bytes.data[i];
+    dst[i] = src[i];
   return fn::Option<schema::UtlVectorHeader>{hdr};
 }
 
 #if defined(DOTA_BACKEND_DIRECT)
 // ---- host-only engine-указатели (бывшие CObject::Raw/VCall/CallVFunc) ----
+
+// Обратное направление: engine-указатель -> Handle (бывший конструктор
+// CObject(const void*), удалён из доменного типа по §4.1: сырой void*
+// живёт только здесь). Нет API/верба или нулевой указатель — пустой Handle.
+inline Handle HandleFromRawPtr(const void *raw_ptr) noexcept {
+  if (!raw_ptr || !detail::g_Api || !detail::g_Api->Schema_HandleFromRawPtr)
+    return Handle{};
+  return detail::g_Api->Schema_HandleFromRawPtr(raw_ptr);
+}
 
 template <typename RawSchemaClass = ::sdk::C_BaseEntity>
 RawSchemaClass *ResolveRaw(Handle h) noexcept {

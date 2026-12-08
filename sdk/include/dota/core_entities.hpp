@@ -149,14 +149,12 @@ public:
     if (const auto *snap = RawAbility().Snapshot())
       return snap->is_toggled;
 #if defined(DOTA_BACKEND_DIRECT)
-    // Former CObject::Raw<T> (SAM-63 §4.1: raw lives in detail/raw.hpp,
-    // which public headers must not include transitively): inline the same
-    // Schema_ResolveRawPtr null/validity contract here; host-only path.
-    if (RawAbility().Id().IsValid() && detail::g_Api &&
-        detail::g_Api->Schema_ResolveRawPtr)
-      if (auto *p = static_cast<::sdk::C_DOTABaseAbility *>(
-              detail::g_Api->Schema_ResolveRawPtr(RawAbility().Id())))
-        return p->m_bToggleState();
+    // Host-only fast path — канонический detail::raw::ResolveRaw
+    // (dota/detail/raw.hpp; raw.hpp подтянут через entities.hpp только под
+    // DOTA_BACKEND_DIRECT, в COFF-сборке его здесь нет).
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTABaseAbility>(
+            RawAbility().Id()))
+      return p->m_bToggleState();
 #endif
     return ReadSchemaField<bool>(schema::FieldTrait<fields::ToggleState>::kHash,
                                  false);
@@ -165,12 +163,11 @@ public:
     if (const auto *snap = RawAbility().Snapshot())
       return snap->is_autocast;
 #if defined(DOTA_BACKEND_DIRECT)
-    // Former CObject::Raw<T> (see IsToggled above): same inline contract.
-    if (RawAbility().Id().IsValid() && detail::g_Api &&
-        detail::g_Api->Schema_ResolveRawPtr)
-      if (auto *p = static_cast<::sdk::C_DOTABaseAbility *>(
-              detail::g_Api->Schema_ResolveRawPtr(RawAbility().Id())))
-        return p->m_bAutoCastState();
+    // Host-only fast path — канонический detail::raw::ResolveRaw
+    // (см. IsToggled выше).
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTABaseAbility>(
+            RawAbility().Id()))
+      return p->m_bAutoCastState();
 #endif
     return ReadSchemaField<bool>(
         schema::FieldTrait<fields::AutoCastState>::kHash, false);
@@ -302,12 +299,16 @@ public:
     return RawAbility().RawSpellDamage();
   }
 
+  // Сырой Hash32-путь чтения (low-валюта по поправке владельца 2026-12-06;
+  // новым местам — detail::raw::Get / FieldId-обёртки CObject в entities.hpp).
   template <typename T>
   T ReadSchemaField(Hash32 field_hash, T fallback = T{}) const noexcept {
     return detail::ReadSchemaFieldByHash<T>(h_, Hash("client"), field_hash,
                                             fallback);
   }
 
+  // Core-обёртка над сырым чтением выше: только типизированный FieldId.
+  // Имя сохранено ради совместимости (см. CObject::ReadField в entities.hpp).
   template <typename T>
   T ReadField(schema::FieldId id, T fallback = T{}) const noexcept {
     return ReadSchemaField<T>(static_cast<Hash32>(id), fallback);

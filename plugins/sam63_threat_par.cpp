@@ -4,17 +4,26 @@
 // par-источник (dota::SnapRow + ParFromSpan/.par().filter().collect_into —
 // та же точка Jobs_ParallelFor, что у par_query, воркеры читают только
 // колонки), решение — threat:: helpers. Ноль строк-имён, ноль ручных
-// перечислений. Асинхронность — сендер-конвейер решения (fn::exec::Just/Then)
-// в fn::Scope (inline-sync: завершается в Spawn, детерминирован).
+// перечислений.
+//
+// Параллелизм — настоящий и полный: и отбор живых строк, и сам скоринг идут
+// через пул (ParFromSpan-фильтр + fn::par::par_for поверх caller-буферов;
+// детерминирован: каждый индекс пишется ровно одним воркером, редукция —
+// восходящая). Выдача синхронна на игровом потоке — осознанно, по закону
+// affinity (CanEmitOrders<WorkerPoolScheduler> == false; SyncWait* на главном
+// потоке запрещён). Прошлый вариант держал серийный скоринг и Just|Then-театр
+// (завершался inline в Spawn) — оба пункта исправлены.
+// Замечание про sender-цепочки поверх строк снапшота: для SnapRow они
+// запрещены static_assert'ом (par_query.hpp: пар без пина хост-колонок), —
+// блокирующий par-join внутри тика здесь и есть каноническая форма.
 
 #include <dota/omni.hpp>
+#include <fn/parallel.hpp>
 
 using namespace dota;
 using namespace dota::literals;
 
 class Sam63ThreatPar {
-  fn::Scope scope_{};
-
   void EmitRetreat(CHero me, const Vector &home) noexcept {
     OrderEvent ev{};
     ev.order = OrderType::MoveToPosition;
@@ -26,7 +35,7 @@ class Sam63ThreatPar {
   }
 
 public:
-  void OnUnload() { scope_.Clear(); }
+  void OnUnload() {}
 
   void OnUpdate() {
     CHero me = World::LocalHero();
@@ -49,8 +58,7 @@ public:
     for (size_t i = 0; i < n; ++i)
       rows[i] = SnapRow{&snap.cols, static_cast<uint32_t>(i)};
 
-    // Параллельный отбор (.par) живых строк в caller-буфер; скоринг дальше —
-    // серийно по индексному порядку (детерминирован: порядок восходящий).
+    // Параллельный отбор (.par) живых строк в caller-буфер.
     const auto *positions = snap.cols.positions;
     SnapRow live[256]{};
     const size_t n_live =
@@ -60,18 +68,23 @@ public:
             })
             .collect_into(std::span<SnapRow>(live, 256));
 
+    // Параллельный скоринг отобранных строк: индекс i пишет только воркер i.
     float scores[256]{};
-    for (size_t i = 0; i < n_live; ++i) {
-      const Vec3 sp = live[i].Pos();
-      const float d = here.Dist2D(Vector{sp.x, sp.y, sp.z});
-      const float ratio = my_hp > 0.0f
-                              ? (1.0f - live[i].Hp() / (my_hp + 1.0f))
-                              : 0.0f;
-      scores[i] = ratio * (1.0f / (1.0f + d / 1200.0f));
-    }
+    fn::par::par_for(n_live, [&](size_t i) noexcept {
+      const float hp = live[i].Hp();
+      float s = 0.0f;
+      if (hp > 0.0f) {
+        const Vec3 sp = live[i].Pos();
+        const float d = here.Dist2D(Vector{sp.x, sp.y, sp.z});
+        const float ratio = my_hp > 0.0f
+                                ? (1.0f - hp / (my_hp + 1.0f))
+                                : 0.0f;
+        s = ratio * (1.0f / (1.0f + d / 1200.0f));
+      }
+      scores[i] = s;
+    });
 
-    // Решение — поверх par-скоринга выше: лучший индекс читается из
-    // scores (посчитаны .par-отбором выше), threat:: — подтверждение.
+    // Серийная восходящая редукция: лучший индекс детерминирован.
     bool par_says_retreat = false;
     if (n_live > 0) {
       size_t best = 0;
@@ -84,13 +97,7 @@ public:
     const threat::RetreatVerdict verdict = threat::ShouldRetreat(me);
     if (par_says_retreat || verdict.retreat) {
       const Vector home = World::AlliedFountainPos(me);
-      // Выдача — сендером в scope (inline-sync: завершается в Spawn).
-      auto emit = fn::exec::Just() | fn::exec::Then([this, me, home]() noexcept {
-                    EmitRetreat(me, home);
-                  });
-      if (!scope_.Spawn(std::move(emit)))
-        EmitRetreat(me, home);
-      scope_.Clear();
+      EmitRetreat(me, home);
     }
   }
 };

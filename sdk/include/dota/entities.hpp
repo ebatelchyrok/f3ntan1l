@@ -36,6 +36,9 @@ namespace nx = ::fn;
 #include "internal-sdk/client/structs/C_DOTA_BaseNPC.hpp"
 #include "internal-sdk/client/structs/C_DOTA_BaseNPC_Hero.hpp"
 #include "internal-sdk/client/structs/C_DOTA_Item.hpp"
+// Канонический дом сырого (§4.1): только host-only сборка; COFF-сборка
+// плагина этот include не видит, доменный тип сырого не держит.
+#include "dota/detail/raw.hpp"
 #endif
 
 namespace dota {
@@ -88,18 +91,11 @@ inline size_t FetchNpcHandlesInto(Handle h, FnT fn,
   return n;
 }
 
-#if defined(DOTA_BACKEND_DIRECT)
-// SAM-63 §4.1: host-only engine-pointer resolve. Сырое живёт здесь (detail),
-// а не методами доменного типа; тот же null/validity-контракт, что у
-// detail::raw::ResolveRaw (raw.hpp), без транзитивного включения raw.hpp
-// из этого публичного заголовка.
-template <typename RawSchemaClass>
-RawSchemaClass *DirectRawPtr(Handle h) noexcept {
-  if (!h.IsValid() || !g_Api || !g_Api->Schema_ResolveRawPtr)
-    return nullptr;
-  return static_cast<RawSchemaClass *>(g_Api->Schema_ResolveRawPtr(h));
-}
-#endif
+// SAM-63 §4.1: host-only engine-pointer resolve живёт только в
+// dota::detail::raw::ResolveRaw (detail/raw.hpp, канонический дом).
+// Дубликат отсюда удалён (раунд ревью-1): ниже используется
+// detail::raw::ResolveRaw напрямую, raw.hpp включается только под
+// DOTA_BACKEND_DIRECT — в COFF-сборке плагина его здесь нет.
 
 template <typename WrapT, size_t Cap = 64, typename FnT>
 [[deprecated("Use detail::FetchNpcHandlesInto(h, fn, out) or "
@@ -152,12 +148,11 @@ public:
                     Hash32 module_scope = Hash("client")) noexcept
       : h_(h), mod_(module_scope) {}
 
-#if defined(DOTA_BACKEND_DIRECT)
-  explicit CObject(const void *raw_engine_ptr) noexcept
-      : h_(detail::g_Api && detail::g_Api->Schema_HandleFromRawPtr
-               ? detail::g_Api->Schema_HandleFromRawPtr(raw_engine_ptr)
-               : Handle{}) {}
-#endif
+  // Сырой void* в доменном типе запрещён (§4.1, раунд ревью-1):
+  // engine-указатель -> Handle — только detail::raw::HandleFromRawPtr
+  // (dota/detail/raw.hpp, host-only). Бывший конструктор
+  // CObject(const void*) удалён; без изменений поведения для
+  // Handle-конструирования выше.
 
   constexpr Handle Id() const noexcept { return h_; }
   // Hash32 — валюта low-слоя (первоклассный по поправке владельца
@@ -206,7 +201,10 @@ public:
 
   // Hash32-path reads/writes moved to dota::detail::raw (SAM-63 §4.1):
   // raw::Get<T>(Id(), ModuleScope(), path), raw::Set<T>(Id(), ModuleScope(),
-  // hash, v). Core keeps only FieldId-typed accessors below.
+  // hash, v) — тот же verb 1:1. Core-обёртки ниже принимают только
+  // типизированный schema::FieldId (не сырой Hash32/void*): это именованный
+  // остаток raw-чтения, намеренно оставленный именем Read* для совместимости
+  // с ~30 существующими вызовами и кодогеном (раунд ревью-1, minor).
 
   template <schema::FieldId Id,
             typename T = typename schema::FieldTrait<Id>::ValueType>
@@ -227,6 +225,10 @@ public:
                                             fallback);
   }
 
+  // Core-обёртка над raw-чтением (см. комментарий выше): принимает только
+  // типизированный FieldId, сырой Hash32 сюда не проходит. Имя ReadField
+  // сохранено как raw-остаток ради совместимости (переименование ломает
+  // десятки вызовов и кодоген); новые места — через raw::Get или TryRead.
   template <typename T>
   T ReadField(schema::FieldId id, T fallback = T{}) const noexcept {
     return detail::ReadSchemaFieldByHash<T>(h_, mod_, static_cast<Hash32>(id),
@@ -477,7 +479,7 @@ public:
   // Канон §4.2: единственное имя — Team(); GetTeamNum удалён.
   Enum::TeamNum Team() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_BaseEntity>(h_)) {
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_)) {
       return static_cast<Enum::TeamNum>(p->m_iTeamNum());
     }
 #endif
@@ -502,7 +504,7 @@ public:
 
   bool IsAlive() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_BaseEntity>(h_)) {
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_)) {
       return p->m_lifeState() == 0 && p->m_iHealth() > 0;
     }
 #endif
@@ -511,7 +513,7 @@ public:
 
   bool IsDormant() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_BaseEntity>(h_)) {
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_)) {
       if (auto *sn =
               static_cast<::sdk::CGameSceneNode *>(p->m_pGameSceneNode())) {
         return sn->m_bDormant();
@@ -526,7 +528,7 @@ public:
   // канон возвращает Option при отсутствии данных, единственное имя.
   fn::Option<int32_t> Health() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_BaseEntity>(h_))
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_))
       return fn::Option<int32_t>{p->m_iHealth()};
 #endif
     // 1:1 over the same Entity_GetHealth verb that low::UnitHealth reads:
@@ -541,7 +543,7 @@ public:
 
   fn::Option<int32_t> MaxHealth() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_BaseEntity>(h_))
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_))
       return fn::Option<int32_t>{p->m_iMaxHealth()};
 #endif
     // Same 1:1 contract as Health() above.
@@ -572,7 +574,7 @@ public:
 
   fn::Option<Vector> Pos() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_BaseEntity>(h_)) {
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_)) {
       if (auto *sn =
               static_cast<::sdk::CGameSceneNode *>(p->m_pGameSceneNode())) {
         return fn::Option<Vector>{sn->m_vecAbsOrigin()};
@@ -672,6 +674,11 @@ public:
       Distance radius, Enum::TeamType type = Enum::TeamType::Enemy,
       bool omit_illusions = true, bool omit_dormant = true) const noexcept;
 
+  // Low-валюта Hash32 (поправка владельца 2026-12-06): сырой путь чтения
+  // для мест, где FieldId ещё не типизирован (внутренние вызовы ниже,
+  // макросы DOTA_NPC_SCHEMA_READ, query/world_objects). Каноника для нового
+  // кода — detail::raw::Get<T>(Id(), ModuleScope(), path) либо FieldId-обёртки
+  // CObject (TryRead/Read/ReadField выше); см. раунд ревью-1, minor.
   template <typename T>
   T ReadSchemaField(Hash32 field_hash, T fallback = T{}) const noexcept {
     return detail::ReadSchemaFieldByHash<T>(h_, mod_, field_hash, fallback);
@@ -695,6 +702,8 @@ public:
   constexpr explicit operator bool() const noexcept { return h_.IsValid(); }
   constexpr bool operator==(const CModifier &) const noexcept = default;
 
+  // Тот же сырой Hash32-путь, что у CEntity выше (low-валюта по поправке
+  // владельца; новым местам — raw::Get / FieldId-обёртки CObject).
   template <typename T>
   T ReadSchemaField(Hash32 field_hash, T fallback = T{}) const noexcept {
     return detail::ReadSchemaFieldByHash<T>(h_, Hash("client"), field_hash,
@@ -970,7 +979,7 @@ public:
   }
   int32_t Level() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_DOTABaseAbility>(h_))
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTABaseAbility>(h_))
       return p->m_iLevel();
 #endif
     return detail::g_Api ? detail::g_Api->Ability_GetLevel(h_) : 0;
@@ -989,14 +998,14 @@ public:
   }
   bool IsInAbilityPhase() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_DOTABaseAbility>(h_))
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTABaseAbility>(h_))
       return p->m_bInAbilityPhase();
 #endif
     return detail::g_Api ? detail::g_Api->Ability_IsInAbilityPhase(h_) : false;
   }
   bool IsHidden() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_DOTABaseAbility>(h_))
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTABaseAbility>(h_))
       return p->m_bHidden();
 #endif
     return detail::g_Api ? detail::g_Api->Ability_IsHidden(h_) : false;
@@ -1019,7 +1028,7 @@ public:
   }
   float ManaCost() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_DOTABaseAbility>(h_))
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTABaseAbility>(h_))
       return static_cast<float>(p->m_iManaCost());
 #endif
     return detail::g_Api ? detail::g_Api->Ability_GetManaCost(h_) : 0.0f;
@@ -1271,7 +1280,7 @@ public:
 
   int32_t Charges() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_DOTA_Item>(h_))
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_Item>(h_))
       return p->m_iCurrentCharges();
 #endif
     return detail::g_Api ? detail::g_Api->Item_GetCurrentCharges(h_) : 0;
@@ -1479,7 +1488,7 @@ public:
   // §4.4: мана может отсутствовать до OnNpcSpawned — пусто, а не 0.
   fn::Option<float> Mana() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_DOTA_BaseNPC>(h_))
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
       return fn::Option<float>{p->m_flMana()};
 #endif
     if (!h_.IsValid() || !detail::g_Api || !detail::g_Api->NPC_GetMana)
@@ -1491,7 +1500,7 @@ public:
   // 1:1 over the same NPC_GetMaxMana verb that low::NpcMaxMana reads.
   fn::Option<float> MaxMana() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_DOTA_BaseNPC>(h_))
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
       return fn::Option<float>{p->m_flMaxMana()};
 #endif
     if (!h_.IsValid() || !detail::g_Api || !detail::g_Api->NPC_GetMaxMana)
@@ -1576,14 +1585,14 @@ public:
 
   float MoveSpeed() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_DOTA_BaseNPC>(h_))
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
       return static_cast<float>(p->m_iMoveSpeed());
 #endif
     return detail::g_Api ? detail::g_Api->NPC_GetMoveSpeed(h_) : 0.0f;
   }
   Distance AttackRange() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_DOTA_BaseNPC>(h_))
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
       return Distance{static_cast<float>(p->m_iAttackRange())};
 #endif
     return Distance{static_cast<float>(
@@ -1595,7 +1604,7 @@ public:
   }
   AngleDeg Yaw() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_BaseEntity>(h_)) {
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_)) {
       if (auto *sn =
               static_cast<::sdk::CGameSceneNode *>(p->m_pGameSceneNode())) {
         return AngleDeg{sn->m_angAbsRotation().yaw};
@@ -1685,7 +1694,7 @@ public:
   }
   bool IsIllusion() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_DOTA_BaseNPC>(h_))
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
       return p->m_bIsIllusion();
 #endif
     return detail::g_Api ? detail::g_Api->NPC_IsIllusion(h_) : false;
@@ -2370,7 +2379,7 @@ public:
 
 #if defined(DOTA_BACKEND_DIRECT)
 #define DOTA_NPC_SCHEMA_READ(T, MemberCall, FieldNameStr, Fallback)            \
-  if (auto *p = ::dota::detail::DirectRawPtr<::sdk::C_DOTA_BaseNPC>(h_))        \
+  if (auto *p = ::dota::detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))     \
     return static_cast<T>(p->MemberCall);                                      \
   static constexpr Hash32 kFieldHash = Hash(FieldNameStr);                     \
   return ReadSchemaField<T>(kFieldHash, Fallback);
@@ -2382,7 +2391,7 @@ public:
 
 #if defined(DOTA_BACKEND_DIRECT)
 #define DOTA_NPC_SCHEMA_READ_ID(T, MemberCall, Id, Fallback)                   \
-  if (auto *p = ::dota::detail::DirectRawPtr<::sdk::C_DOTA_BaseNPC>(h_))        \
+  if (auto *p = ::dota::detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))      \
     return static_cast<T>(p->MemberCall);                                      \
   static constexpr Hash32 kFieldHash = schema::FieldTrait<Id>::kHash;          \
   return ReadSchemaField<T>(kFieldHash, Fallback);
@@ -2437,7 +2446,7 @@ public:
     static constexpr Hash32 kHash =
         schema::FieldTrait<schema::FieldId::m_iDamageMin>::kHash;
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_DOTA_BaseNPC>(h_))
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
       return Damage{static_cast<float>(p->m_iDamageMin())};
 #endif
     return Damage{static_cast<float>(ReadSchemaField<int32_t>(kHash, 0))};
@@ -2446,7 +2455,7 @@ public:
     static constexpr Hash32 kHash =
         schema::FieldTrait<schema::FieldId::m_iDamageMax>::kHash;
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_DOTA_BaseNPC>(h_))
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
       return Damage{static_cast<float>(p->m_iDamageMax())};
 #endif
     return Damage{static_cast<float>(ReadSchemaField<int32_t>(kHash, 0))};
@@ -2455,7 +2464,7 @@ public:
     static constexpr Hash32 kHash =
         schema::FieldTrait<schema::FieldId::m_iDamageBonus>::kHash;
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_DOTA_BaseNPC>(h_))
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
       return Damage{static_cast<float>(p->m_iDamageBonus())};
 #endif
     return Damage{static_cast<float>(ReadSchemaField<int32_t>(kHash, 0))};
@@ -2475,7 +2484,7 @@ public:
         schema::FieldTrait<schema::FieldId::m_flBaseAttackTime>::kHash;
     float bat = 0.0f;
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_DOTA_BaseNPC>(h_))
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
       bat = p->m_flBaseAttackTime();
     else
 #endif
@@ -2488,7 +2497,7 @@ public:
         schema::FieldTrait<schema::FieldId::m_iBaseAttackSpeed>::kHash;
     int32_t bas = 0;
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_DOTA_BaseNPC>(h_))
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
       bas = p->m_iBaseAttackSpeed();
     else
 #endif
@@ -2765,7 +2774,7 @@ public:
 
   int32_t GetCurrentLevel() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_DOTA_BaseNPC_Hero>(h_))
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC_Hero>(h_))
       return p->m_iCurrentLevel();
 #endif
     return detail::g_Api ? detail::g_Api->Hero_GetCurrentLevel(h_) : 0;
@@ -2775,21 +2784,21 @@ public:
   }
   float GetStrengthTotal() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_DOTA_BaseNPC_Hero>(h_))
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC_Hero>(h_))
       return p->m_flStrengthTotal();
 #endif
     return detail::g_Api ? detail::g_Api->Hero_GetStrengthTotal(h_) : 0.0f;
   }
   float GetAgilityTotal() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_DOTA_BaseNPC_Hero>(h_))
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC_Hero>(h_))
       return p->m_flAgilityTotal();
 #endif
     return detail::g_Api ? detail::g_Api->Hero_GetAgilityTotal(h_) : 0.0f;
   }
   float GetIntellectTotal() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::DirectRawPtr<::sdk::C_DOTA_BaseNPC_Hero>(h_))
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC_Hero>(h_))
       return p->m_flIntellectTotal();
 #endif
     return detail::g_Api ? detail::g_Api->Hero_GetIntellectTotal(h_) : 0.0f;
