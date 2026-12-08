@@ -293,11 +293,14 @@ struct TaskPromiseBase : PromiseMemBase {
 
 template <typename HandleT>
 inline bool StepChildHandle(void* p) noexcept {
-    auto h = *static_cast<HandleT*>(p);
-    if (!h || h.done()) return false;
-    if (!h.promise().ShouldResumeNow()) return true;
-    h.resume();
-    return !h.done();
+    // NOTE (MSVC): keep the handle type explicit here. `auto h` deduced from
+    // a dereferenced cast to a dependent type breaks cl.exe parsing (C2988
+    // cascade); an explicit pointer spells the same operations MSVC accepts.
+    HandleT* hp = static_cast<HandleT*>(p);
+    if (hp == nullptr || !(*hp) || hp->done()) return false;
+    if (!hp->promise().ShouldResumeNow()) return true;
+    hp->resume();
+    return !hp->done();
 }
 
 } // namespace detail_async
