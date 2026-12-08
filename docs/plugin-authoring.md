@@ -164,11 +164,11 @@ void OnLinearProjectileCreate(const monitors::LinearProjectileEvent&);
 void OnLinearProjectileDestroy(uint32_t handle_id);
 void OnTrackingProjectile(const TrackingProjectile&);
 void OnAttackStart(const AttackRecord&);
-void OnUnitAnimation(const UnitAnimationStateAbi&); // legacy Abi, домен — в планах §4.1
+void OnUnitAnimation(const UnitAnimationState&); // домен §4.1 (wire: UnitAnimationStateAbi)
+void OnUnitAnimationEnd(const UnitAnimationState&);
 void OnParticleCreate(const ParticleCreateEvent&);
 void OnGameStateChange(Enum::GameState old_st, Enum::GameState new_st);
 void OnGameEventEx(const events::GameEventView&); // typed payload views — см. §7
-void OnGameEvent(const GameEventAbi&); // legacy транспорт, см. §7
 void OnChat(const ChatLineEvent&);
 void OnKeyEvent(const KeyEvent&);
 ```
@@ -225,24 +225,26 @@ auto path    = GridNav::BuildPath(here, there);
 ## 5. Способности, предметы, модификаторы
 
 ```cpp
-// Типизированная способность (класс сгенерирован)
+// Типизированная способность (класс сгенерирован).
+// Result-вердикт живёт на CAbility: RawAbility() — та же способность,
+// тонкая обёртка 1:1 над вербами (см. поправку о слоях в §1).
 auto finger = me.GetAbility<abilities::LionFingerOfDeath>();
 if (finger) {
-  auto can = finger.CanCast(target);
+  auto can = finger.RawAbility().CanCast(target);
   if (can.IsOk() && can.Value())
     finger.CastOn(target);
 }
 
-// Ультимейт любого героя
+// Ультимейт любого героя (здесь уже CAbility)
 if (auto ult = me.Ultimate()) {
   auto can = ult.CanCast(target);
   if (can.IsOk() && can.Value())
-    ult.CastOn(target);
+    ult.CastTarget(target);
 }
 
 // Предмет (Item<T> возвращает fn::Option — доступ через ->)
 if (auto hex = me.Item<items::Sheepstick>()) {
-  auto can = hex->CanCast(target);
+  auto can = hex->RawAbility().CanCast(target);
   if (can.IsOk() && can.Value())
     hex->CastOn(target);
 }
@@ -257,9 +259,9 @@ if (me.Has<buffs::Modifier_Stunned>()) {
 
 ```cpp
 Damage dmg = finger.DamageValue();     // или Special_Damage() как deprecated alias
-Duration cd = finger.AbilityCooldown();
-Distance range = finger.AbilityCastRange();
-Distance splash = finger.SplashRadius();
+Duration cd = finger.Cooldown();         // живое оставшееся КД (база CAbilityBase)
+Distance range = finger.CastRange();     // живая дальность (база CAbilityBase)
+Distance splash = finger.SplashRadius(); // спешл из KV (сгенерирован)
 ```
 
 `CAbility::CanCast(target)` возвращает `fn::Result<bool, CastError>`; проверяйте `IsOk()`/`Value()`.
@@ -342,7 +344,7 @@ Live-источника netchannel в текущей сборке нет: live �
 
 ```cpp
 void OnGameEventEx(const events::GameEventView& v) {
-  if (v.Id() == GameEventId::DotaPlayerKill) {
+  if (v.Id() == events::GameEventId::DotaPlayerKill) {
     auto kill = events::From<events::payload::DotaPlayerKill::View>(v);
     if (auto victim = kill.VictimUserid())
       Log::Info("victim userid");
@@ -352,7 +354,7 @@ void OnGameEventEx(const events::GameEventView& v) {
 }
 ```
 
-Для polling: `events::CopyRecent(span)`, `events::ForEachRecent(fn::Fn<void(GameEventView)>)`.
+Для polling: `events::CopyRecent(span)`, `events::ForEachRecent(fn::Fn<void(events::GameEventView)>)`.
 Типы ключей: String→`Hash32`, Bool/Byte/Short/Long/Player→int, Float→float.
 Если ключа нет — `fn::Option` пуст; не полагайтесь на конкретное событие в каждом патче.
 
@@ -377,7 +379,7 @@ void OnUpdate(float) {
 (уже в umbrella, COFF-safe): одно поле на ключ, неуказанные пропускаются.
 
 ```cpp
-fire::DotaPlayerKill::Fire({
+events::fire::DotaPlayerKill::Fire({
     .Bounty = fn::Option<int64_t>{250},
     .VictimUserid = fn::Option<int64_t>{7},
 });
@@ -391,18 +393,25 @@ fire::DotaPlayerKill::Fire({
 ### Retained menu (работает и в COFF)
 
 ```cpp
-bool OnLoad() {
-  // Menu::Create возвращает CMenuTab; виджеты живут в CMenuGroup.
-  auto tab = Menu::Create("MyPlugin", "Main", "General");
-  auto group = tab.CreateGroup("General");
-  auto enabled = group.Switch("Enabled", true);
-  auto radius  = group.SliderDistance("Radius", 900_u, 1200_u, 1200_u);
-  return true;
-}
+class MyPlugin {
+  CMenuSwitch enabled_{};
+  CMenuSliderFloat radius_{};
 
-void OnUpdate(float) {
-  if (enabled.Get()) { /* ... */ }
-}
+public:
+  bool OnLoad() {
+    // Menu::Create возвращает CMenuTab; виджеты живут в CMenuGroup.
+    // Хэндлы — члены класса: локалки OnLoad не дожили бы до OnUpdate.
+    CMenuTab tab = Menu::Create("MyPlugin", "Main", "General");
+    CMenuGroup group = tab.CreateGroup("General");
+    enabled_ = group.Switch("Enabled", true);
+    radius_ = group.SliderDistance("Radius", 900_u, 1200_u, 1200_u);
+    return true;
+  }
+
+  void OnUpdate(float) {
+    if (enabled_.Get()) { /* ... radius_.Get() ... */ }
+  }
+};
 ```
 
 Поддерживаются `Switch`, `Slider`, `SliderFloat`, `Combo`, `MultiSelect`, `PriorityList`, `ColorPicker`, `KeyBind`, `Text`, `Button`.
@@ -411,18 +420,24 @@ void OnUpdate(float) {
 ### Immediate `dota::ui` (COFF-safe)
 
 ```cpp
-void OnDraw() {
-  if (auto w = ui::Window("My Plugin")) {
-    ui::Text("Hello");
-    if (ui::Button("Go").pressed) { /* ... */ }
-    ui::Checkbox("Enabled", enabled_);
-    ui::SliderFloat("Radius", &radius_, 100.0f, 2000.0f);
-    if (ui::TreeNode("Advanced")) {
-      ui::Text("...");
-      ui::TreePop();
+class MyPluginUi {
+  bool enabled_ = false;
+  float radius_ = 1200.0f;
+
+public:
+  void OnDraw() {
+    if (auto w = ui::Window("My Plugin")) {
+      ui::Text("Hello");
+      if (ui::Button("Go").pressed) { /* ... */ }
+      ui::Checkbox("Enabled", enabled_);
+      ui::SliderFloat("Radius", &radius_, 100.0f, 2000.0f);
+      if (ui::TreeNode("Advanced")) {
+        ui::Text("...");
+        ui::TreePop();
+      }
     }
   }
-}
+};
 ```
 
 `ui::Window/Child/Tree/StyleColor/StyleVar/Table` — RAII. Не вызывайте `Ui_*` вне `OnDraw`/`OnFrame`; вне кадра это no-op.
