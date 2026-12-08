@@ -60,6 +60,9 @@ inline void InitCrt(const CrtApi* crt) noexcept {
     detail::g_Crt = crt;
 }
 
+// Public low-level CrtApi access (owner amendment 2026-12-06).
+inline const CrtApi* CrtApiTable() noexcept { return detail::g_Crt; }
+
 #define FN_ASSERT(cond, msg) \
     do { \
         if (!(cond)) [[unlikely]] { \

@@ -2,7 +2,7 @@
 
 #include "dota/query.hpp"
 #include "dota/spaces.hpp"
-#include "fn/core_stl.hpp"
+#include "fn/vec.hpp"
 
 #include <new>
 #include <ranges>

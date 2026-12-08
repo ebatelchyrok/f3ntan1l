@@ -602,7 +602,60 @@ Hot reload: `FentanylSetHotReload(true)`, `FentanylPollHotReload()`, `FentanylRe
 | параллельно | `fn::par::par_for/par_reduce/par_find` |
 | hot reload | `fn::HotState<T>`, `FentanylSetHotReload` |
 
-## 16. Ограничения (важно)
+## 16. Opt-in сахар: pred / temporal / draft (SAM-75)
+
+Строго opt-in high-слой: каждая строка разложима до core/low эквивалента в
+той же строке логики; low/core не кастрируются. Состояние — только явными
+членами скрипта (HotState-compatible POD), без `static`, аллокаций,
+исключений и новых ABI-вербов. Эталон рядом: `plugins/sam75_sugar_reference.cpp`
+(сахар + core-версия той же логики).
+
+Условия и скоринг выражением (`dota/pred.hpp`, `using namespace dota::pred`):
+
+```cpp
+auto target = Enemies(me, 1200_u)
+    .Where(alive && visible && !magic_immune
+           && hp_pct < 40_pct && dist(me) < 900_u)
+    .MinBy(dist(me) / 1200_u + hp_pct);
+```
+
+`alive/visible/magic_immune/...` — чтение core-методов (`IsAlive`,
+`!IsDormant`, `IsMagicImmune`, ...); `hp_pct` — `Percent` через
+`Percent::FromRatio(HealthPct())`; сравнения только same-kind
+(`hp_pct < 900_u` не компилируется); скор — float, веса пишет автор, `threat`
+вне скоупа (per-unit threat-сервиса в SDK нет). Лямбды в `Where/BestBy`
+продолжают работать, то же выражение работает в `.par()`-цепочке.
+
+Темпоральное состояние (`fn/temporal.hpp`, часы — те же, что у `fn::Sleeper`):
+
+```cpp
+fn::Hysteresis retreat{35_pct, 55_pct}; // член скрипта, не temporary
+fn::Edge danger_edge;
+fn::Latch<CHero> lock{2.0_s};
+
+if (danger_edge.Rising(near > 0)) { /* фронт, первый вызов молчит */ }
+if (retreat.Update(hp_pct_of_me)) { /* отступление без флипа */ }
+auto held = lock.Hold(pick, alive && visible); // держать, пока живо и видно
+```
+
+Фабрики ордеров (`orders::draft::`, тот же `OrderBuilder` + `Submit`):
+
+```cpp
+co_await orders::draft::CastNoTarget(me, phase)
+    .Priority<Enum::OrderPriority::InstantPhase>()
+    .Tag<MyModule::Orbwalk>()
+    .Ttl(300_ms)
+    .SubmitAsync();
+orders::draft::Move(me, pos).Queue().Submit(); // sync-терминал
+```
+
+`Draft<Kind>` содержит только допустимые поля (`CastNoTarget(...).Target(x)`
+не компилируется); `Submit`/`SubmitAsync` — существующий транспорт
+`Orders_SubmitTagged`. Короткие имена `CastTarget/.../Stop` заняты
+сгенерированными хелперами, поэтому фабрики — в `orders::draft::`
+(прогон кодогена — отдельным шагом владельца).
+
+## 17. Ограничения (важно)
 
 - **Live DX11 Present/WndProc** и реальный ввод/device-loss не проверялись в CI (headless).
 - **Engine-backed ConVar** (`ICvar`) — нет паттернов/layout; read-only registry/override, live значения — fallback.

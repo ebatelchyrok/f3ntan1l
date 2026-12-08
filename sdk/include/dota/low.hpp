@@ -25,7 +25,7 @@
 
 #include "dota/detail/abi_autogen.hpp"
 #include "dota/types.hpp"
-#include "fn/core_stl.hpp"
+#include "fn/option.hpp"
 
 #include <span>
 

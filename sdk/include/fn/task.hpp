@@ -38,8 +38,10 @@
 
 #include "dota/detail/abi_autogen.hpp"
 #include "dota/units.hpp"
-#include "fn/core_stl.hpp"
+#include "fn/crt.hpp"
 #include "fn/exec.hpp"
+#include "fn/option.hpp"
+#include "fn/result.hpp"
 #include "fn/stop_token.hpp"
 
 #include <atomic>
