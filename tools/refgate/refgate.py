@@ -272,6 +272,14 @@ G11_HOOK_RE = re.compile(r"->On([A-Za-z0-9_]+)\s*\(")
 # G12: umbrella_parity.hpp is an include-only compat shim (SAM-63 §4.3).
 G12_INC_RE = re.compile(r"#\s*include\b.*umbrella_parity")
 
+# G15: raw Hash32-keyed reads on domain types are gone (SAM-63 §4.1). The
+# only raw readers are detail::ReadSchemaFieldByChain/ByHash,
+# detail::raw::Get/Set and low::GetField/SetField; domain classes expose
+# only typed FieldId wrappers (ReadField/TryRead/Read/Field). The negative
+# lookbehind keeps detail::-qualified helpers (ReadSchemaFieldByHash and
+# friends have no '<'/'(' right after 'ReadSchemaField' anyway) silent.
+G15_RAW_RE = re.compile(r"(?<![A-Za-z0-9_:])ReadSchemaField\s*[<(]")
+
 # G13: removed X()/GetX() coexistence (SAM-63 §4.2). Bare identifiers from
 # this list must not come back as definitions or call sites; verb-prefixed
 # ABI names (Entity_GetHealth, Modifier_GetAuraOwner, ...) and comments do
@@ -508,6 +516,16 @@ def check_file(path, entries, gate_filter=""):
                                 "name is the noun, see "
                                 "tools/check/canon_names.md")
 
+    # ---- G15 raw Hash32 reads on domain types stay removed (SAM-63 §4.1) ----
+    if not gate_filter or gate_filter == "G15":
+        for idx, line in enumerate(code_lines, start=1):
+            m = G15_RAW_RE.search(line)
+            if m:
+                yield from emit("G15", idx, "ReadSchemaField",
+                                "raw Hash32-keyed read on a domain type: use "
+                                "the typed ReadField(FieldId) wrapper, "
+                                "low::GetField, or detail::raw::Get")
+
 
 def check_affinity_proof(entries):
     """G8b: the WrongPhase negative-path proof must exist in tests."""
@@ -544,6 +562,7 @@ NEG_EXPECT = {
     "g11-abi.bad.hpp": "G11",
     "g12-umbrella.bad.hpp": "G12",
     "g13-getx.bad.hpp": "G13",
+    "g15-raw.bad.hpp": "G15",
 }
 
 

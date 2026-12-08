@@ -156,8 +156,7 @@ public:
             RawAbility().Id()))
       return p->m_bToggleState();
 #endif
-    return ReadSchemaField<bool>(schema::FieldTrait<fields::ToggleState>::kHash,
-                                 false);
+    return ReadField<bool>(fields::ToggleState, false);
   }
   bool IsAutoCastEnabled() const noexcept {
     if (const auto *snap = RawAbility().Snapshot())
@@ -169,8 +168,7 @@ public:
             RawAbility().Id()))
       return p->m_bAutoCastState();
 #endif
-    return ReadSchemaField<bool>(
-        schema::FieldTrait<fields::AutoCastState>::kHash, false);
+    return ReadField<bool>(fields::AutoCastState, false);
   }
   bool CanUpgrade() const noexcept {
     if (!h_.IsValid() || !detail::g_Api)
@@ -299,19 +297,13 @@ public:
     return RawAbility().RawSpellDamage();
   }
 
-  // Сырой Hash32-путь чтения (low-валюта по поправке владельца 2026-12-06;
-  // новым местам — detail::raw::Get / FieldId-обёртки CObject в entities.hpp).
-  template <typename T>
-  T ReadSchemaField(Hash32 field_hash, T fallback = T{}) const noexcept {
-    return detail::ReadSchemaFieldByHash<T>(h_, Hash("client"), field_hash,
-                                            fallback);
-  }
-
-  // Core-обёртка над сырым чтением выше: только типизированный FieldId.
-  // Имя сохранено ради совместимости (см. CObject::ReadField в entities.hpp).
+  // Типизированное чтение поля (§4.1): только schema::FieldId; hash-каст
+  // — один, внутри detail::. Untyped-путь — low::GetField /
+  // detail::raw::Get, не метод этого класса.
   template <typename T>
   T ReadField(schema::FieldId id, T fallback = T{}) const noexcept {
-    return ReadSchemaField<T>(static_cast<Hash32>(id), fallback);
+    return detail::ReadSchemaFieldByHash<T>(h_, Hash("client"),
+                                            static_cast<Hash32>(id), fallback);
   }
 
   template <typename T>

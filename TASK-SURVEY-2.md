@@ -69,89 +69,105 @@
 
 ## Находки прошлых раундов
 ### Раунд 1
+Ревьюер сам выбрал, что читать: 27 из 45 файлов (остальное по его разведке для вердикта не нужно).
+
+### Часть 1/2
 VERDICT: REQUEST_CHANGES
-[major] TASK-CONFLICT-1.md:1 + TASK-SURVEY-1.md:60 — служебные файлы в diff против dev, владелец прямо требовал убрать (п.6); PR остаётся dirty.
-[major] tools/refgate/allowlist.txt:67 — G11 Abi-allowlist жив (строки 70–86), §4.1 требует запрета *Abi в колбэках; docs/sdk_ideal_gap.md:67 ложно утверждает «allowlist G11 очищен».
-[major] sdk/include/dota/menu_and_callbacks.hpp:1657 — legacy Abi-колбэки сохранены (`OnGameEvent(GameEventAbi)`, `OnUnitAnimation(UnitAnimationStateAbi)`), плюс docs/plugin-authoring.md:173 и sdk/include/dota/script.hpp:55 документируют Abi как публичный путь вместо вывода из поверхности.
-[major] plugins/sam63_map_aware.cpp:38 — эталон (в) реализован polling'ом `OnUpdate` + seen-set, а не backpressure-подписками `buffer().subscribe`; блокер владельца (2026-12-07 п.4) не закрыт.
-[major] plugins/sam63_lion_combo.cpp:6 — нет асинхронности сендерами/корутинами и `.par()`/scope ни в одном из 4 эталонов: синхронные `OnUpdate`, `plugins/sam63_threat_par.cpp:35` на `fn::par::par_for`; задача п.5 требует сендеры/корутины + `.par()`/scope для каждого, gap-карта это признаёт (§13, G-E-01/G-P-01).
-[major] docs/sdk_ideal_gap.md:70 — §4.4 не выполнено: фаза Spawning/`onSpawned` отсутствует, только `OnEntityCreate/OnNpcSpawned` без фаз; остаток отнесён к «набору [8/8]», т.е. к самому SAM-63.
-[major] docs/sdk_ideal_gap.md:68 — противоречие §4.2: карта заявляет «мажорного переименования GetX() не было», а tools/check/canon_names.md:3 заявляет «дубли удалены, гейт G13»; docs/cookbook.md:127,150,302 до сих пор показывают `.GetHealth()`/`.GetAbsOrigin()`, т.е. некомпилируемые примеры (блокер п.5).
-[major] docs/sdk_ideal_gap.md:48 — gap-карта не закрыта построчно: G-L-01, G-L-02, G-L-05, G-T-01, G-T-02, G-T-04, G-F-01, G-C-01, G-M-01–03, G-SIM-01 остаются ❌/🟡 и разбросаны на наборы [2/8]–[8/8] из финального [8/8]; критерий приёмки эпика не выполнен.
-[minor] sdk/include/dota/umbrella_parity.hpp:1 — заголовок-шим оставлен вопреки букве п.3 «распустить, паритет — тест и документ, не заголовок» (согласуется с идеей шима владельца, но не с текстом задачи).
-[minor] sdk/include/dota/low.hpp:124 — `Hash32` в публичных заголовках против буквы гейта п.1; автор корректно следовала поправке владельца (low первоклассный), но задача и поправка тут противоречат друг другу — нужен вердикт владельца.
+[major] sdk/include/dota/entities.hpp:156 — публичный `CObject(const void*)` и `ModuleScope(): Hash32` (165), `TryRead/Read/ReadField/ReadSchemaField` (211,231,675) держат сырой Hash32/void* в доменном типе: §4.1 требует их только `detail::raw` + гейт-запрет Hash32/void*/Abi вне detail.
+[major] sdk/include/dota/entities.hpp:91 — `detail::DirectRawPtr` дублирует `detail::raw::ResolveRaw` прямо в публичном заголовке (core_entities.hpp:155 тоже инлайнит ResolveRawPtr): сырьё живёт не в `detail/raw.hpp` и включается транзитивно, слои не разделены.
+[major] sdk/include/dota/detail/raw.hpp:76 — `ReadBlob` возвращает нулевой `BlobBytes` при отсутствии API/верба (правдоподобный ноль, обход §4.4 «пусто, а не 0», П10): должен возвращать Option/статус, а не заполненные нули.
+[major] docs/sdk_ideal_gap.md:147 — §13/§14: G-L-01, G-L-02, G-L-03, G-L-05, G-T-01, G-T-02, G-T-04, G-F-01, G-F-02, G-J-01, остатки G-E-01/G-P-01/G-T-03, G-M-03 — «осознанно не делаем… эпик-решение в PR набора-владельца» без решения владельца: критерий «gap-карта закрыта построчно» не выполнен.
+[major] plugins/sam63_farm_assist.cpp:39 — «async» через `Just|Then` в `Scope::Spawn` inline-sync + sync fallback: реальном параллелизма/асинхронности нет, требование эталонов (sender async, .par) выполнено формально, но не по существу (ср. sam63_threat_par.cpp:52 — .par только фильтр, скоринг секвентальный).
+[major] TASK-SURVEY-*.md в корне ветки (TASK-SURVEY-1/2/3/4/5/6, TASK-REVIEW-1-1 поиском найдены) — служебный мусор в diff против dev (блокер владельца п.6, не удалён).
+
+### Часть 2/2
+VERDICT: REQUEST_CHANGES
+[major] TASK-SURVEY-1.md:1 — PR против dev оставляет 6 файлов TASK-SURVEY-1..6.md в корне (в diff — изменены, не удалены; ~1,5k строк survey-churn): блокер 2026-12-07 п.6 требует убрать их из корня dev, сейчас PR снова тащит их в dev; нужен `git rm` в самом diff, а не пост-акция поллера (PLAN признаёт и делегирует, но diff так и содержит их).
+[minor] sdk/include/dota/entities.hpp:230 — `CObject::ReadField(schema::FieldId)` и `sdk/include/dota/core_entities.hpp:311` `ReadField/ReadSchemaField` остались публичными, тогда как `WriteClientField` уехал в `fields::Write`/`low::SetField`: асимметрия §4.1 (чтение-сырьё частично в core; по поправке core-обёртки допустимы, но имя `ReadField` как raw-остаток стоит переименовать/задокументировать).
+[minor] sdk/include/dota/menu_and_callbacks.hpp:889 — домены `SoundEvent::sound_hash`, `UnitAnimationState::sequence_hash`, `TrackedParticle::name_hash` несут сырой `Hash32` авторам (§4.1 запрещал `Hash32` в публичных заголовках; поправка благословляет его как валюту low, но core-домен всё равно течёт хэшем — стоило бы именованных ID или явного пометочного комментария, что это кодоген-ID, а не сырой доступ).
+[minor] plugins/sam63_farm_assist_low.cpp:40, plugins/sam63_map_aware_low.cpp:39 — low-варианты синхронны и без
 
 Проверь по текущему diff, что эти находки закрыты. НЕ поднимай заново то, что уже исправлено. REQUEST_CHANGES — только за по-прежнему открытые или новые critical/major.
 
 ## План автора (PLAN.md)
-# SAM-63 — план (раунд 2, по ревью владельца 2026-12-07, head 15e53afd)
+# PLAN.md — SAM-63 (служебный, в коммит не входит)
 
-Блокеры владельца и статус в дереве:
-1. Кодоген vs файл (`items.rs` BlinkTowards) — В ДЕРЕВЕ УЖЕ СХОДИТСЯ:
-   генератор и `items.gen.hpp:22` оба `Vec3 cur = owner.Pos().ValueOr(Vec3{});`.
-   Осталось проверить соседние хардкоды (Bottle/PowerTreads/CastAt/CanCast/WaitTicks)
-   и зафиксировать.
-2. Gap-карта — §§13–14 в `docs/sdk_ideal_gap.md` уже есть (построчные решения +
-   итог SAM-55). Проверить полноту против замечания, при необходимости дополнить.
-3. §4.1: allowlist без G11-записей, сырьё в `detail/raw.hpp`; доменные колбэки
-   в AutoWire. Проверить, что в публичных заголовках нет `*Abi`-колбэков,
-   `Get(Hash32)`, `VCall`; при необходимости ужесточить гейт.
-4. Эталоны: core (а/б/в/г) + low (а/б/в/г) на месте, без `detail::`,
-   сендеры в (в)/(г), backpressure-буфер в (в). Сверить с текстом задачи
-   (только публичный SDK, ноль строк-имён) и поправить расхождения.
-5. `docs/plugin-authoring.md` — найти и починить некомпилируемые места:
-   уже найдены `OnUnitAnimation(...Abi)` (домен: `UnitAnimationState`)
-   и `OnGameEvent(GameEventAbi)` (не завайрен — только `OnGameEventEx`+View).
-   Далее — построчная сверка сниппетов с заголовками.
-6. `TASK-SURVEY-*.md` в корне — удалить из diff. Средств удаления файла
-   у агента нет (только read/write/edit, shell сломан): оставить пункт поллеру.
+## Статус окружения
+- shell (`muse.bash`) недоступен: bubblewrap `Can't mount proc`, повтор запрещён.
+  Работа — только файловыми инструментами (read/search/write/edit).
+  Сборка/тесты по правилам раунда и так уезжают в CI после пуша поллера.
+- `git log`/diff недоступны (нужен shell); состояние восстанавливалось чтением дерева.
 
-Шаги:
-- [x] Разведка: gap-карта, parity-чеклист, canon_names, эталоны, raw/low слои
-- [x] Ponytail SKILL.md прочитан; работать по нему (full)
-- [x] Сверка кодогена items: генератор и шарды сходятся (ValueOr), соседи
-      (Bottle/PowerTreads/CastAt/Trigger/WaitTicks/Vec3/WorldPos) существуют
-- [x] Правки `docs/plugin-authoring.md`: §3 Abi-колбэки → домен, §5
-      CanCast/Cooldown/CastRange/CastTarget через RawAbility/базу, §7
-      events::fire/events::GameEventId, §8 виджеты-члены + ui-класс с членами
-- [x] Эталоны: ноль `detail::`, ноль строк-имён игры (только комментарии)
-- [x] entities.hpp: убран вводящий в заблуждение коммент про Abi-ветки
-- [ ] Поллеру: удалить TASK-SURVEY-*.md из корня (средств удаления у агента
-      нет); итог в SAM-55 — комментарием в Linear; CI — после PR
+## Шаги
+1. [x] Разобрать состояние ветки и блокеры ревью 2026-12-07 (6 шт.) — чтением дерева.
+2. [x] Блокер 1 (кодоген `items.rs:368` vs `items.gen.hpp:22`): расхождения НЕТ —
+   генератор и сгенерённый файл оба `Vec3 cur = owner.Pos().ValueOr(Vec3{});`.
+   Правок не требуется; регресс держит CI (`codegen-rs-check`).
+3. [x] Блокер 2 (gap-карта): закрыта в дереве — `docs/sdk_ideal_gap.md` §13
+   (построчные решения) + §14 (сводка уровня эпика). Итог в Linear SAM-55 —
+   за поллером (мне запрещена запись в Linear).
+4. [x] Блокер 3 (§4.1): сырьё в `detail::` (`DirectRawPtr` — функция неймспейса,
+   не метод доменного типа; `*Abi` — только wire на границе AutoWire).
+   Публичный `Hash32` — валюта low-слоя по поправке владельца (комментарий
+   в `low.hpp:51-53`), не «узаконивание». Allowlist без новых сырых записей
+   (G11 — 0 записей, G8a — только L0-пути). Правок не требуется.
+5. [x] Блокер 4 (эталоны): `low::PhysicalDamageMultiplier` (не `detail::`),
+   сендеры `Just|Then` в `fn::Scope`, backpressure — bounded `EventBuffer`
+   (DropOldest) + drain-цикл; threat_par — `SnapshotNow` + `.par()`/sender.
+   Проверены `sam63_map_aware.cpp`, `sam63_threat_par*.cpp`,
+   `sam63_lion_combo.cpp` (low-эквивалент в комментарии), `sam63_farm_assist_low.cpp`.
+6. [x] Блокер 5 (доки): `plugin-authoring.md` — все символы квик-старта
+   сверены с кодом (`omni.hpp` агрегат, `DOTA_SCRIPT`, AutoWire zero-arg
+   `OnUpdate`, `World::LocalHero/Heroes`-цепочка, `As<Option>`, `fn::Option`
+   API, `combo::Sequencer`, `heroes::Lion`, `script.hpp` → `omni.hpp`).
+   Правок не требуется.
+7. [ ] Блокер 6 (мусор в корне): `TASK-SURVEY-1..6.md` на месте; удалить нечем
+   (нет shell, нет delete-инструмента). → Поллеру: `git rm TASK-SURVEY-*.md`
+   (файлов `TASK-REVIEW-*.md` в корне нет).
+
+## Итог
+Кодовых правок не вносилось: 5 из 6 блокеров уже закрыты в дереве раундами 1–3,
+проверено чтением. Остаток — `git rm` мусора поллером + CI + комментарий в эпике.
 
 
 ## Состав PR (git diff --stat против `dev`)
 ```
- TASK-CONFLICT-2.md                                |   4 +-
- TASK-SURVEY-1.md                                  | 240 +++++++++++++++++++++-
- docs/cookbook.md                                  |  21 +-
- docs/plugin-authoring.md                          | 138 ++++++++-----
- docs/sdk_ideal_gap.md                             |  57 +++--
- plugins/sam63_farm_assist.cpp                     |  31 ++-
- plugins/sam63_farm_assist_low.cpp                 |  15 +-
- plugins/sam63_lion_combo.cpp                      |  70 +++++--
+ TASK-CONFLICT-2.md                                |  18 -
+ TASK-REVIEW-2-1.md                                | 990 ----------------------
+ TASK-SURVEY-1.md                                  | 194 +++--
+ TASK-SURVEY-2.md                                  | 200 ++---
+ TASK-SURVEY-3.md                                  | 246 +++---
+ TASK-SURVEY-4.md                                  | 268 +++---
+ TASK-SURVEY-5.md                                  | 294 +++----
+ TASK-SURVEY-6.md                                  | 300 ++++---
+ docs/cookbook.md                                  |  45 +-
+ docs/plugin-authoring.md                          | 138 +--
+ docs/sdk_ideal_gap.md                             |  73 +-
+ plugins/sam63_farm_assist.cpp                     | 116 ++-
+ plugins/sam63_farm_assist_low.cpp                 |  19 +-
+ plugins/sam63_lion_combo.cpp                      |  65 +-
  plugins/sam63_lion_combo_low.cpp                  |   8 +-
- plugins/sam63_map_aware.cpp                       | 130 ++++++++----
- plugins/sam63_map_aware_low.cpp                   |   2 +-
- plugins/sam63_threat_par.cpp                      |  96 ++++++---
+ plugins/sam63_map_aware.cpp                       | 126 ++-
+ plugins/sam63_map_aware_low.cpp                   |  16 +-
+ plugins/sam63_threat_par.cpp                      |  99 ++-
  plugins/sam63_threat_par_low.cpp                  |   5 +-
- sdk/include/dota/core_entities.hpp                |  22 +-
- sdk/include/dota/detail/raw.hpp                   | 131 ++++++++++++
- sdk/include/dota/entities.hpp                     | 230 +++++++--------------
+ sdk/include/dota/core_entities.hpp                |  19 +-
+ sdk/include/dota/detail/raw.hpp                   | 150 ++++
+ sdk/include/dota/entities.hpp                     | 253 ++----
  sdk/include/dota/generated/items/items.gen.hpp    |   2 +-
  sdk/include/dota/generated/script_surface.gen.hpp |   6 +-
- sdk/include/dota/low.hpp                          |  94 ++++++---
- sdk/include/dota/menu_and_callbacks.hpp           | 169 +++++++--------
- sdk/include/dota/phase.hpp                        |  15 ++
- sdk/include/dota/script.hpp                       |  17 +-
+ sdk/include/dota/low.hpp                          |  96 ++-
+ sdk/include/dota/menu_and_callbacks.hpp           | 214 +++--
+ sdk/include/dota/phase.hpp                        |  17 +
+ sdk/include/dota/script.hpp                       |  19 +-
  sdk/include/dota/umbrella_parity.hpp              |   4 +-
- tests/fentanyl_sdk_tests.cpp                      |  19 +-
+ tests/fentanyl_sdk_tests.cpp                      |  70 +-
  tools/check/canon_names.md                        |   3 +-
  tools/check/parity_coverage.md                    |   4 +-
  tools/codegen-rs/src/items.rs                     |   2 +-
  tools/codegen-rs/src/schema.rs                    |   6 +-
- tools/refgate/allowlist.txt                       |  28 +--
- 29 files changed, 1059 insertions(+), 510 deletions(-)
+ tools/refgate/allowlist.txt                       |  28 +-
+ 35 files changed, 1820 insertions(+), 2293 deletions(-)
 
 ```
 

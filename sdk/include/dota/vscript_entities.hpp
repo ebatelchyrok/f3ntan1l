@@ -169,8 +169,8 @@ inline Duration GetElapsedTime(const CModifier &modifier) noexcept {
       ::dota::detail::g_Api && ::dota::detail::g_Api->GameRules_GetGameTime
           ? ::dota::detail::g_Api->GameRules_GetGameTime()
           : 0.0f;
-  const float created = modifier.ReadSchemaField<float>(
-      schema::FieldTrait<schema::FieldId::m_flCreationTime>::kHash,
+  const float created = modifier.ReadField<float>(
+      schema::FieldId::m_flCreationTime,
       std::numeric_limits<float>::quiet_NaN());
   if (!(created == created))
     return {};

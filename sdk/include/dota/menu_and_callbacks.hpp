@@ -889,7 +889,7 @@ struct PrepareOrderEvent {
 // Hash32 ниже — не сырой доступ, а кодоген-ID (звук/сиквенс/частица,
 // 1:1 с game_database/dump; low-валюта по поправке владельца 2026-12-06).
 struct SoundEvent {
-  Hash32 sound_hash = 0;
+  Hash32 sound_hash = 0; // кодоген-ID звука (1:1 с game_database/dump), не сырой доступ
   CEntity source{};
   Vec3 pos{};
   float volume = 1.0f;
@@ -905,13 +905,13 @@ struct UnitAnimationState {
   float cast_point = 0.0f;
   float start_time = 0.0f;
   float duration = 0.0f;
-  Hash32 sequence_hash = 0;
+  Hash32 sequence_hash = 0; // кодоген-ID сиквенса (1:1 с dump), не сырой доступ
   bool is_active = false;
 };
 
 struct TrackedParticle {
   int32_t index = -1;
-  Hash32 name_hash = 0;
+  Hash32 name_hash = 0; // кодоген-ID частицы (1:1 с dump), не сырой доступ
   CEntity entity{};
   CEntity modifier_entity{};
   Enum::ParticleAttachment attach_type = Enum::ParticleAttachment::AbsOrigin;

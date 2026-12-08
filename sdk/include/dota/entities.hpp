@@ -177,34 +177,14 @@ public:
     return detail::g_Api->Schema_GetClassName(h_);
   }
 
-  // Low-level raw surface lives in dota/detail/raw.hpp (SAM-63 §4.1):
-  // engine pointers and vtable calls are not methods of the domain type.
-  // Include <dota/detail/raw.hpp> explicitly where raw access is intended.
-
-  FieldProxy operator[](std::string_view field_name) const noexcept {
-    return FieldProxy(h_, mod_, Hash(field_name));
-  }
-
-  template <typename T, typename... PathStr>
-  SchemaFieldRef<T> Prop(std::string_view first_field,
-                         PathStr... nested_fields) const noexcept {
-    const std::array<Hash32, 1 + sizeof...(PathStr)> chain{
-        Hash(first_field), Hash(std::string_view(nested_fields))...};
-    return SchemaFieldRef<T>(h_, mod_, chain);
-  }
-
-  template <typename T, typename... PathStr>
-  SchemaFieldRef<T> Field(std::string_view first_field,
-                          PathStr... nested_fields) const noexcept {
-    return Prop<T>(first_field, nested_fields...);
-  }
-
-  // Hash32-path reads/writes moved to dota::detail::raw (SAM-63 §4.1):
-  // raw::Get<T>(Id(), ModuleScope(), path), raw::Set<T>(Id(), ModuleScope(),
-  // hash, v) — тот же verb 1:1. Core-обёртки ниже принимают только
-  // типизированный schema::FieldId (не сырой Hash32/void*): это именованный
-  // остаток raw-чтения, намеренно оставленный именем Read* для совместимости
-  // с ~30 существующими вызовами и кодогеном (раунд ревью-1, minor).
+  // Raw surface lives outside the domain type (SAM-63 §4.1): engine
+  // pointers and vtable calls are host-only `dota::detail::raw`
+  // (dota/detail/raw.hpp, DOTA_BACKEND_DIRECT); untyped field access is
+  // `dota::low::GetField` (dota/low.hpp, typeless Hash32 currency of the
+  // low layer) or `dota::detail::raw::Get`. No string-keyed or Hash32-keyed
+  // readers on this class: the wrappers below accept only the typed
+  // schema::FieldId, so every author-visible read names its field at the
+  // type level and the hash cast happens once inside detail::.
 
   template <schema::FieldId Id,
             typename T = typename schema::FieldTrait<Id>::ValueType>
@@ -225,10 +205,9 @@ public:
                                             fallback);
   }
 
-  // Core-обёртка над raw-чтением (см. комментарий выше): принимает только
-  // типизированный FieldId, сырой Hash32 сюда не проходит. Имя ReadField
-  // сохранено как raw-остаток ради совместимости (переименование ломает
-  // десятки вызовов и кодоген); новые места — через raw::Get или TryRead.
+  // Каноническое типизированное чтение (§4.1): принимает только
+  // schema::FieldId, сырой Hash32/строка сюда не проходят. Untyped-путь —
+  // low::GetField / detail::raw::Get.
   template <typename T>
   T ReadField(schema::FieldId id, T fallback = T{}) const noexcept {
     return detail::ReadSchemaFieldByHash<T>(h_, mod_, static_cast<Hash32>(id),
@@ -674,21 +653,11 @@ public:
       Distance radius, Enum::TeamType type = Enum::TeamType::Enemy,
       bool omit_illusions = true, bool omit_dormant = true) const noexcept;
 
-  // Low-валюта Hash32 (поправка владельца 2026-12-06): сырой путь чтения
-  // для мест, где FieldId ещё не типизирован (внутренние вызовы ниже,
-  // макросы DOTA_NPC_SCHEMA_READ, query/world_objects). Каноника для нового
-  // кода — detail::raw::Get<T>(Id(), ModuleScope(), path) либо FieldId-обёртки
-  // CObject (TryRead/Read/ReadField выше); см. раунд ревью-1, minor.
-  template <typename T>
-  T ReadSchemaField(Hash32 field_hash, T fallback = T{}) const noexcept {
-    return detail::ReadSchemaFieldByHash<T>(h_, mod_, field_hash, fallback);
-  }
-
+  // Типизированное чтение поля (§4.1): только schema::FieldId.
+  // Untyped-путь — low::GetField / detail::raw::Get, не метод этого класса.
   template <schema::FieldId Id>
   typename schema::FieldTrait<Id>::ValueType Field() const noexcept {
-    using T = typename schema::FieldTrait<Id>::ValueType;
-    static_assert(schema::FieldTrait<Id>::kKnown);
-    return ReadSchemaField<T>(schema::FieldTrait<Id>::kHash, T{});
+    return Read<Id>();
   }
 };
 
@@ -702,24 +671,20 @@ public:
   constexpr explicit operator bool() const noexcept { return h_.IsValid(); }
   constexpr bool operator==(const CModifier &) const noexcept = default;
 
-  // Тот же сырой Hash32-путь, что у CEntity выше (low-валюта по поправке
-  // владельца; новым местам — raw::Get / FieldId-обёртки CObject).
-  template <typename T>
-  T ReadSchemaField(Hash32 field_hash, T fallback = T{}) const noexcept {
-    return detail::ReadSchemaFieldByHash<T>(h_, Hash("client"), field_hash,
-                                            fallback);
-  }
-
+  // Типизированное чтение поля (§4.1): только schema::FieldId; hash-каст
+  // — один, внутри detail::. Untyped-путь — low::GetField /
+  // detail::raw::Get, не метод этого класса.
   template <typename T>
   T ReadField(schema::FieldId id, T fallback = T{}) const noexcept {
-    return ReadSchemaField<T>(static_cast<Hash32>(id), fallback);
+    return detail::ReadSchemaFieldByHash<T>(h_, Hash("client"),
+                                            static_cast<Hash32>(id), fallback);
   }
 
   template <schema::FieldId Id>
   typename schema::FieldTrait<Id>::ValueType Field() const noexcept {
     using T = typename schema::FieldTrait<Id>::ValueType;
     static_assert(schema::FieldTrait<Id>::kKnown);
-    return ReadSchemaField<T>(schema::FieldTrait<Id>::kHash, T{});
+    return ReadField<T>(Id, T{});
   }
 
   std::string_view GetName() const noexcept {
@@ -2353,16 +2318,16 @@ public:
   // Server-only field: returns an empty Handle on client builds and whenever
   // the host cannot serve it — never a stale target.
   Handle AttackTarget() const noexcept {
-    static constexpr Hash32 kHash =
-        schema::FieldTrait<schema::FieldId::m_hAttackTarget>::kHash;
-    return ReadSchemaField<Handle>(kHash, Handle{});
+    return ReadField<Handle>(schema::FieldId::m_hAttackTarget, Handle{});
   }
 
   // Current queued order overlay (m_CurrentQueuedOrder, 64-byte BLOB read
   // into QueuedOrder). Server-only: zeroed overlay when unavailable.
+  // BLOB-константа именованная (schema::blob), untyped Hash32/строк в API
+  // нет; чтение — прямым detail::-вызовом, не методом доменного типа.
   QueuedOrder CurrentOrder() const noexcept {
-    return ReadSchemaField<QueuedOrder>(schema::blob::m_CurrentQueuedOrder,
-                                        QueuedOrder{});
+    return detail::ReadSchemaFieldByHash<QueuedOrder>(
+        h_, mod_, schema::blob::m_CurrentQueuedOrder, QueuedOrder{});
   }
 
   void HoldPosition(bool queue = false) const noexcept {
@@ -2377,28 +2342,17 @@ public:
     return static_cast<bool>(As<TargetT>());
   }
 
-#if defined(DOTA_BACKEND_DIRECT)
-#define DOTA_NPC_SCHEMA_READ(T, MemberCall, FieldNameStr, Fallback)            \
-  if (auto *p = ::dota::detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))     \
-    return static_cast<T>(p->MemberCall);                                      \
-  static constexpr Hash32 kFieldHash = Hash(FieldNameStr);                     \
-  return ReadSchemaField<T>(kFieldHash, Fallback);
-#else
-#define DOTA_NPC_SCHEMA_READ(T, MemberCall, FieldNameStr, Fallback)            \
-  static constexpr Hash32 kFieldHash = Hash(FieldNameStr);                     \
-  return ReadSchemaField<T>(kFieldHash, Fallback);
-#endif
-
+// Строковая версия DOTA_NPC_SCHEMA_READ удалена (§4.1): сырых строковых
+// входов в доменных типах больше нет. Единственная версия — _ID, только
+// типизированный schema::FieldId (Fallback — значение при отсутствии данных).
 #if defined(DOTA_BACKEND_DIRECT)
 #define DOTA_NPC_SCHEMA_READ_ID(T, MemberCall, Id, Fallback)                   \
   if (auto *p = ::dota::detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))      \
     return static_cast<T>(p->MemberCall);                                      \
-  static constexpr Hash32 kFieldHash = schema::FieldTrait<Id>::kHash;          \
-  return ReadSchemaField<T>(kFieldHash, Fallback);
+  return ReadField<T>(Id, Fallback);
 #else
 #define DOTA_NPC_SCHEMA_READ_ID(T, MemberCall, Id, Fallback)                   \
-  static constexpr Hash32 kFieldHash = schema::FieldTrait<Id>::kHash;          \
-  return ReadSchemaField<T>(kFieldHash, Fallback);
+  return ReadField<T>(Id, Fallback);
 #endif
 
   Enum::AttackCapability AttackCapability() const noexcept {
@@ -2443,31 +2397,28 @@ public:
   }
 
   Damage BaseAttackDamageMin() const noexcept {
-    static constexpr Hash32 kHash =
-        schema::FieldTrait<schema::FieldId::m_iDamageMin>::kHash;
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
       return Damage{static_cast<float>(p->m_iDamageMin())};
 #endif
-    return Damage{static_cast<float>(ReadSchemaField<int32_t>(kHash, 0))};
+    return Damage{static_cast<float>(
+        ReadField<int32_t>(schema::FieldId::m_iDamageMin, 0))};
   }
   Damage BaseAttackDamageMax() const noexcept {
-    static constexpr Hash32 kHash =
-        schema::FieldTrait<schema::FieldId::m_iDamageMax>::kHash;
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
       return Damage{static_cast<float>(p->m_iDamageMax())};
 #endif
-    return Damage{static_cast<float>(ReadSchemaField<int32_t>(kHash, 0))};
+    return Damage{static_cast<float>(
+        ReadField<int32_t>(schema::FieldId::m_iDamageMax, 0))};
   }
   Damage BonusAttackDamage() const noexcept {
-    static constexpr Hash32 kHash =
-        schema::FieldTrait<schema::FieldId::m_iDamageBonus>::kHash;
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
       return Damage{static_cast<float>(p->m_iDamageBonus())};
 #endif
-    return Damage{static_cast<float>(ReadSchemaField<int32_t>(kHash, 0))};
+    return Damage{static_cast<float>(
+        ReadField<int32_t>(schema::FieldId::m_iDamageBonus, 0))};
   }
   Damage AttackDamageMin() const noexcept {
     return BaseAttackDamageMin() + BonusAttackDamage();
@@ -2480,28 +2431,25 @@ public:
   }
   Duration BaseAttackTime() const noexcept {
     static constexpr float kDefaultBat = 1.7f;
-    static constexpr Hash32 kHash =
-        schema::FieldTrait<schema::FieldId::m_flBaseAttackTime>::kHash;
     float bat = 0.0f;
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
       bat = p->m_flBaseAttackTime();
     else
 #endif
-      bat = ReadSchemaField<float>(kHash, kDefaultBat);
+      bat = ReadField<float>(schema::FieldId::m_flBaseAttackTime, kDefaultBat);
     return Duration{bat > 0.05f ? bat : kDefaultBat};
   }
   int32_t BaseAttackSpeed() const noexcept {
     static constexpr int32_t kDefaultBaseAttackSpeed = 100;
-    static constexpr Hash32 kHash =
-        schema::FieldTrait<schema::FieldId::m_iBaseAttackSpeed>::kHash;
     int32_t bas = 0;
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
       bas = p->m_iBaseAttackSpeed();
     else
 #endif
-      bas = ReadSchemaField<int32_t>(kHash, kDefaultBaseAttackSpeed);
+      bas = ReadField<int32_t>(schema::FieldId::m_iBaseAttackSpeed,
+                               kDefaultBaseAttackSpeed);
     return bas > 0 ? bas : kDefaultBaseAttackSpeed;
   }
   float AttackSpeed() const noexcept {
@@ -2517,9 +2465,7 @@ public:
   }
   float TurnRate() const noexcept {
     static constexpr float kDefaultTurnRate = 0.6f;
-    static constexpr Hash32 kHash =
-        schema::FieldTrait<schema::FieldId::m_flTurnRate>::kHash;
-    float tr = ReadSchemaField<float>(kHash, 0.0f);
+    float tr = ReadField<float>(schema::FieldId::m_flTurnRate, 0.0f);
     if (tr > 0.0f)
       return tr;
     if (const auto *hspec = db::FindHero(static_cast<HeroId>(NameHash()))) {

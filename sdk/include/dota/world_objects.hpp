@@ -50,15 +50,13 @@ public:
   bool IsMangoTree() const noexcept {
     if (!raw_.is_temp || !raw_.id.IsValid())
       return false;
-    return Entity().ReadSchemaField<bool>(
-        schema::FieldTrait<schema::FieldId::m_bIsMangoTree>::kHash, false);
+    return Entity().ReadField<bool>(schema::FieldId::m_bIsMangoTree, false);
   }
 
   float ExpireTime() const noexcept {
     if (!raw_.is_temp || !raw_.id.IsValid())
       return 0.0f;
-    return Entity().ReadSchemaField<float>(
-        schema::FieldTrait<schema::FieldId::m_fExpireTime>::kHash, 0.0f);
+    return Entity().ReadField<float>(schema::FieldId::m_fExpireTime, 0.0f);
   }
 
   Distance DistanceTo(CEntity other) const noexcept {
@@ -169,8 +167,8 @@ public:
       return CItem(raw_.item_handle);
     if (!raw_.id.IsValid())
       return CItem{};
-    return CItem(Entity().ReadSchemaField<Handle>(
-        schema::FieldTrait<schema::FieldId::m_hItem>::kHash, Handle{}));
+    return CItem(
+        Entity().ReadField<Handle>(schema::FieldId::m_hItem, Handle{}));
   }
 
   ItemId ItemType() const noexcept {
@@ -323,31 +321,27 @@ public:
   using CNPC::CNPC;
 
   int32_t LotusCount() const noexcept {
-    int32_t c = ReadSchemaField<int32_t>(
-        schema::FieldTrait<schema::FieldId::m_nLotusCount>::kHash, -1);
+    int32_t c =
+        ReadField<int32_t>(schema::FieldId::m_nLotusCount, -1);
     if (c >= 0)
       return c;
     if (CModifier m = GetModifierById(
             static_cast<Hash32>(BuffId::Modifier_PassiveLotusPool))) {
-      return m.ReadSchemaField<int32_t>(
-          schema::FieldTrait<schema::FieldId::m_nLotusesAvailable>::kHash, 0);
+      return m.ReadField<int32_t>(schema::FieldId::m_nLotusesAvailable, 0);
     }
     return 0;
   }
 
   int32_t MaxLotuses() const noexcept {
-    return ReadSchemaField<int32_t>(
-        schema::FieldTrait<schema::FieldId::m_nLotusMax>::kHash, 6);
+    return ReadField<int32_t>(schema::FieldId::m_nLotusMax, 6);
   }
 
   bool HasLotuses() const noexcept { return LotusCount() > 0; }
   bool InVision() const noexcept {
-    return ReadSchemaField<bool>(
-        schema::FieldTrait<schema::FieldId::m_bInVision>::kHash, false);
+    return ReadField<bool>(schema::FieldId::m_bInVision, false);
   }
   int32_t Intervals() const noexcept {
-    return ReadSchemaField<int32_t>(
-        schema::FieldTrait<schema::FieldId::m_nIntervals>::kHash, 0);
+    return ReadField<int32_t>(schema::FieldId::m_nIntervals, 0);
   }
 };
 
@@ -357,15 +351,13 @@ public:
   using CNPC::CNPC;
 
   bool IsActive() const noexcept {
-    return ReadSchemaField<bool>(Hash("m_bActive"), false);
+    return ReadField<bool>(schema::FieldId::m_bActive, false);
   }
   bool IsBeingGranted() const noexcept {
-    return ReadSchemaField<bool>(
-        schema::FieldTrait<schema::FieldId::m_bIsBeingGranted>::kHash, false);
+    return ReadField<bool>(schema::FieldId::m_bIsBeingGranted, false);
   }
   int32_t Intervals() const noexcept {
-    return ReadSchemaField<int32_t>(
-        schema::FieldTrait<schema::FieldId::m_nIntervals>::kHash, 0);
+    return ReadField<int32_t>(schema::FieldId::m_nIntervals, 0);
   }
 };
 
@@ -375,8 +367,8 @@ public:
   using CNPC::CNPC;
 
   Enum::TeamNum VisualTeam() const noexcept {
-    int32_t t = ReadSchemaField<int32_t>(
-        schema::FieldTrait<schema::FieldId::m_nVisualTeam>::kHash, -1);
+    int32_t t =
+        ReadField<int32_t>(schema::FieldId::m_nVisualTeam, -1);
     if (t == static_cast<int32_t>(Enum::TeamNum::Radiant) ||
         t == static_cast<int32_t>(Enum::TeamNum::Dire))
       return static_cast<Enum::TeamNum>(t);
@@ -398,7 +390,7 @@ public:
   float ShieldAbsorbed() const noexcept {
     CModifier m = GetModifierById(
         static_cast<Hash32>(BuffId::Modifier_MinibossUnyieldingShield));
-    return m ? m.ReadSchemaField<float>(Hash("m_flDamageAbsorbed"), 0.0f)
+    return m ? m.ReadField<float>(schema::FieldId::m_flDamageAbsorbed, 0.0f)
              : 0.0f;
   }
   float BarrierAmount() const noexcept {
@@ -412,14 +404,13 @@ public:
   using CNPC::CNPC;
 
   Enum::TeamNum OwningTeam() const noexcept {
-    int32_t t = ReadSchemaField<int32_t>(
-        schema::FieldTrait<schema::FieldId::m_nCurrentOwningTeam>::kHash, -1);
+    int32_t t = ReadField<int32_t>(schema::FieldId::m_nCurrentOwningTeam, -1);
     if (t >= 0)
       return static_cast<Enum::TeamNum>(t);
     if (CModifier m = GetModifierById(
             static_cast<Hash32>(BuffId::Modifier_WatcherState))) {
-      int32_t mt = m.ReadSchemaField<int32_t>(
-          schema::FieldTrait<schema::FieldId::m_nOwningTeamNumber>::kHash, -1);
+      int32_t mt =
+          m.ReadField<int32_t>(schema::FieldId::m_nOwningTeamNumber, -1);
       if (mt >= 0)
         return static_cast<Enum::TeamNum>(mt);
     }
@@ -436,12 +427,10 @@ public:
   }
 
   bool CanBeCaptured() const noexcept {
-    return ReadSchemaField<bool>(
-        schema::FieldTrait<schema::FieldId::m_bCanBeCaptured>::kHash, false);
+    return ReadField<bool>(schema::FieldId::m_bCanBeCaptured, false);
   }
   int32_t CurrentActivity() const noexcept {
-    return ReadSchemaField<int32_t>(
-        schema::FieldTrait<schema::FieldId::m_nCurrentActivity>::kHash, 0);
+    return ReadField<int32_t>(schema::FieldId::m_nCurrentActivity, 0);
   }
 };
 
@@ -451,8 +440,8 @@ public:
   using CNPC::CNPC;
 
   CTwinGate OtherPortal() const noexcept {
-    return CTwinGate(ReadSchemaField<Handle>(
-        schema::FieldTrait<schema::FieldId::m_hOtherPortal>::kHash, Handle{}));
+    return CTwinGate(
+        ReadField<Handle>(schema::FieldId::m_hOtherPortal, Handle{}));
   }
 
   bool CanWarp() const noexcept {

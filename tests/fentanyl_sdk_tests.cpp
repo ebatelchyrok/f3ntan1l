@@ -10723,22 +10723,26 @@ bool RunSuite32(const HostBindings &host,
     CHECK(opt.has_value() && *opt == expect);
     CHECK(me.ReadField<Handle>(schema::FieldId::m_hOwnerEntity) == expect);
 
-    // SchemaFieldRef (Prop<T>) and FieldProxy (obj["field"]) readers.
-    // NOTE: CEntity/CNPC define Field<Id>(), which hides
-    // CObject::Field<T>(name); the string-path accessor is Prop<T>.
-    auto ref = me.Prop<Handle>("m_hOwnerEntity");
-    CHECK(ref.Get() == expect);
-    CHECK(static_cast<Handle>(me["m_hOwnerEntity"]) == expect);
+    // Untyped readers (§4.1): detail::raw::Get / dota::low::GetField.
+    // The typed path is covered by Read/TryRead/ReadField above.
+    CHECK(detail::raw::Get<Handle>(me.Id(), me.ModuleScope(),
+                                       Hash("m_hOwnerEntity")) == expect);
+    CHECK(low::GetField<Handle>(me.Id(), me.ModuleScope(),
+                                     Hash("m_hOwnerEntity"))
+              .ValueOr(Handle{}) == expect);
 
     // A missing field falls back instead of returning truncated bytes.
-    CHECK(me.Prop<Handle>("m_hFentanylMissingField").Get().raw == 0u);
+    CHECK(detail::raw::Get<Handle>(me.Id(), me.ModuleScope(),
+                                       Hash("m_hFentanylMissingField"))
+              .value_or(Handle{})
+              .raw == 0u);
     CHECK(detail::raw::Get<Handle>(me.Id(), me.ModuleScope(),
                                        Hash("m_hFentanylMissingField")) ==
           std::nullopt);
 
     // Writers emit the 4-byte wire CHandle and round-trip through the reader.
     const uint64_t raw2 = (uint64_t{3} << 32) | 77u;
-    CHECK(ref.Set(Handle{raw2}));
+    CHECK(fields::Write<schema::FieldId::m_hOwnerEntity>(me, Handle{raw2}));
     CHECK(me.Read<schema::FieldId::m_hOwnerEntity>() == Handle{raw2});
     CHECK(fields::Write<schema::FieldId::m_hOwnerEntity>(me, expect));
     CHECK(me.Read<schema::FieldId::m_hOwnerEntity>() == expect);

@@ -456,7 +456,7 @@ pub fn render_buffs_header(
             used.insert("IsTargetAlone".to_string());
             lines.extend([
                 "    bool IsTargetAlone() const noexcept {".to_string(),
-                "        return ReadSchemaField<float>(Hash(\"m_flSoloBonus\"), 1.0f) > 0.0f;"
+                "        return low::GetField<float>(Id(), low::kClientMod(), Hash(\"m_flSoloBonus\")).ValueOr(1.0f) > 0.0f;"
                     .to_string(),
                 "    }".to_string(),
             ]);
