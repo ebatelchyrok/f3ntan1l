@@ -61,11 +61,37 @@
 #include "dota/world_objects.hpp"
 #include "fn/span.hpp"
 #include "fn/exec.hpp"
-#include "fn/ext.hpp"
+#include "fn/algo.hpp"
+#include "fn/bitset.hpp"
+#include "fn/fixed.hpp"
+#include "fn/rand.hpp"
+#include "fn/scratch.hpp"
+#include "fn/str.hpp"
 #include "fn/parallel.hpp"
 #include "fn/speculate.hpp"
 #include "fn/stop_token.hpp"
 #include "fn/task.hpp"
+// Granular fn/ surface (SAM-61): the exact former core_stl.hpp umbrella
+// content, listed explicitly — no umbrella edge (umbrellas removed in
+// round 1: fn/core_stl.hpp, nx/core_stl.hpp and fn/ext.hpp are tombstones).
+// dota/omni.hpp stays a dota-level convenience aggregate, enforced by
+// fn-budget-check (umbrella-include ban plus tier closure).
+// fn/temporal.hpp merged from origin/dev (SAM-75); nx/core_stl.hpp edge from
+// dev not restored — it is a SAM-61 round-1 tombstone (#error), its content
+// is already covered by the granular list above.
+#include "fn/fn.hpp"
+#include "fn/vec.hpp"
+#include "fn/flat_map.hpp"
+#include "fn/strbuf.hpp"
+#include "fn/sleeper.hpp"
+#include "fn/ring_buffer.hpp"
+#include "fn/scratch_kv.hpp"
+#include "fn/variant.hpp"
+#include "fn/math.hpp"
+#include "fn/time.hpp"
 #include "fn/temporal.hpp"
-#include "nx/core_stl.hpp"
 #include "sdk/foundation.hpp"
+
+// NOTE: the backward-compat alias `namespace nx = ::fn` (AGENTS.md) lives in
+// dota/entities.hpp — the common root of all nx:: users — so it precedes
+// every use even for direct includes bypassing this aggregate.

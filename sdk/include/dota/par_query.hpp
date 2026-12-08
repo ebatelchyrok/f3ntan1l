@@ -17,8 +17,9 @@
 #include "dota/detail/abi_autogen.hpp"
 #include "dota/query.hpp"
 #include "dota/snapshot.hpp"
-#include "fn/core_stl.hpp"
+#include "fn/algo.hpp"
 #include "fn/exec.hpp"
+#include "fn/option.hpp"
 #include "fn/parallel.hpp"
 #include "fn/vec.hpp"
 

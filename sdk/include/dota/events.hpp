@@ -38,6 +38,7 @@
 #include "dota/entities.hpp"
 #include "dota/generated/game_event_payloads.gen.hpp"
 #include "dota/generated/game_events.gen.hpp"
+#include "fn/fn.hpp"
 
 #include <cstddef>
 #include <cstdint>

@@ -4,7 +4,7 @@
 // Header-only, no heap, no CRT/STL algorithms, noexcept where the element
 // operations permit. Sorting is stable: equal elements keep their order.
 
-#include "fn/core_stl.hpp"
+#include "fn/option.hpp"
 
 #include <cstddef>
 #include <span>

@@ -5,7 +5,6 @@
 // the type. Insert past capacity fails gracefully (false / nullptr) instead
 // of growing.
 
-#include "fn/core_stl.hpp"
 #include "fn/hash.hpp"
 
 #include <cstddef>
