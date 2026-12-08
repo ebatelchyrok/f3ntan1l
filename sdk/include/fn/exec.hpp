@@ -5115,17 +5115,18 @@ bool StartDetached(Sender&& s, uint64_t owner = 0) noexcept {
     // Terminal receiver: drops the result, then releases the quota block.
     // Carries Env (owner stamped by StartDetached) so schedulers route via
     // EnqueueVia; 0 falls back to the module token there.
+    // MSVC C2951: local classes cannot have member templates; the exact
+    // connected types suffice (the value/error are dropped, never stored).
+    using ErrT = typename detail::WireErrorOrExec<SenderT>::type;
+    using VArg = std::conditional_t<std::is_void_v<ValueT>, char, ValueT>;
     struct Drop {
         void* ctx = nullptr;
         void (*release)(void* ctx) noexcept = nullptr;
         detail::Env env{};
         const detail::Env& GetEnv() const noexcept { return env; }
-        template <typename U>
-        requires (!std::is_void_v<ValueT>)
-        void SetValue(U&&) noexcept { release(ctx); }
+        void SetValue(const VArg&) noexcept requires (!std::is_void_v<ValueT>) { release(ctx); }
         void SetValue() noexcept requires std::is_void_v<ValueT> { release(ctx); }
-        template <typename Err>
-        void SetError(Err) noexcept { release(ctx); }
+        void SetError(ErrT) noexcept { release(ctx); }
         void SetStopped() noexcept { release(ctx); }
     };
     using OpT = decltype(std::declval<SenderT>().Connect(std::declval<Drop>()));
@@ -5135,11 +5136,12 @@ bool StartDetached(Sender&& s, uint64_t owner = 0) noexcept {
         size_t                align = 0;
         uint8_t               kind  = 0;
         OpT                   op;
-        template <typename S>
-        Block(S&& src, void* self, detail::Env e, size_t b, size_t a,
+        // MSVC C2951: local classes cannot have member templates; the exact
+        // connected type suffices (constructed once below with Sender).
+        Block(Sender&& src, void* self, detail::Env e, size_t b, size_t a,
               uint8_t k) noexcept
             : bytes(b), align(a), kind(k),
-              op(std::forward<S>(src).Connect(Drop{self, &Release, e})) {}
+              op(std::forward<Sender>(src).Connect(Drop{self, &Release, e})) {}
         static void Release(void* ctx) noexcept {
             auto* blk = static_cast<Block*>(ctx);
             if (blk->refs.fetch_sub(1u, std::memory_order_acq_rel) == 1u) {
