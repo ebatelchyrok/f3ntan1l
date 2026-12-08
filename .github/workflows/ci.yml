@@ -164,12 +164,16 @@ jobs:
           version: ${{ env.SCCACHE_VERSION }}
           expected-sha256: ${{ env.SCCACHE_SHA256 }}
 
+      # Свой ключ: оба job бегут параллельно и сейвят кэш в конце —
+      # общий ключ давал гонку save (побеждает последний, лишний billed-
+      # трафик аплоада). restore-keys всё равно подхватывает тёплый кэш
+      # build-test как fallback.
       - name: Restore sccache cache
         id: sccache-cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ runner.temp }}\sccache
-          key: sccache-${{ runner.os }}-buck-${{ env.BUCK2_VERSION }}-${{ hashFiles('.buckconfig', 'bzl/**', 'toolchains/**', 'justfile', '.github/workflows/ci.yml') }}
+          key: sccache-${{ runner.os }}-buck-objaudit-${{ env.BUCK2_VERSION }}-${{ hashFiles('.buckconfig', 'bzl/**', 'toolchains/**', 'justfile', '.github/workflows/ci.yml') }}
           restore-keys: |
             sccache-${{ runner.os }}-buck-${{ env.BUCK2_VERSION }}-
             sccache-${{ runner.os }}-

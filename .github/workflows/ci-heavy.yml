@@ -27,10 +27,11 @@ on:
   schedule:
     - cron: '0 3 * * *'
   pull_request:
-    # labeled — старт по метке ci-heavy; synchronize/reopened — перезапуск
-    # гейтов на пуш в уже помеченный PR (иначе проверки протухают).
+    # labeled — старт по метке ci-heavy; opened — PR, открытый сразу с меткой
+    # (иначе такой PR ждёт следующего push); synchronize/reopened —
+    # перезапуск гейтов на пуш в уже помеченный PR (иначе проверки протухают).
     # Job-уровень if всё равно требует метку ci-heavy для PR-событий.
-    types: [labeled, synchronize, reopened]
+    types: [labeled, opened, synchronize, reopened]
 
 concurrency:
   group: ci-heavy-${{ github.ref }}
@@ -92,6 +93,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "$(go env GOPATH)\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
+      # MSVC env MUST precede the codegen gates: just codegen-rs-check shells
+      # out to `cargo build`/`cargo test` (windows-msvc), and rustc links via
+      # link.exe from PATH — without vcvars the gate fails with "linker
+      # `link.exe` not found" (тот же комментарий в ci.yml/ci-pr.yml).
+      - name: Setup MSVC env
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
+
       - name: Toolchain versions
         shell: pwsh
         run: |
@@ -101,6 +109,9 @@ jobs:
           rustc --version
           cue version
           python --version
+          $banner = & cl.exe 2>&1 | Out-String
+          Write-Host $banner
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: cue-check
         shell: pwsh
@@ -212,7 +223,10 @@ jobs:
 
   hooks-smoke:
     name: hooking smoke tests
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci-heavy')
+    # Только nightly/dispatch: на помеченном PR тот же just hooks-smoke уже
+    # гоняет быстрый контур ci.yml — второй прогон здесь платил бы billed-
+    # минуты дважды за один дым.
+    if: github.event_name != 'pull_request'
     runs-on: windows-2022
     permissions:
       contents: read

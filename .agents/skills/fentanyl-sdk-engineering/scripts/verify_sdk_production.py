@@ -476,9 +476,13 @@ def audit_coff_obj(obj_path: Path, safe_externals: set[str]) -> list[str]:
     if bad_undef:
         errors.append(f"disallowed undefined externals: {bad_undef}")
 
-    # Section rules mirror AuditParsed in host/src/coff_loader.cpp: the audit
-    # must reject what the loader rejects (TLS, nonzero .CRT$XCU payload,
-    # extended relocation counts), otherwise green here != loadable there.
+    # Section rules mirror AuditParsed in host/src/coff_loader.cpp step by
+    # step: the audit must reject what the loader rejects, otherwise green
+    # here != loadable there. Order matters: AuditParsed does NOT skip a
+    # section after the .CRT$XCU payload check (zero payload is tolerated
+    # but the section still goes through the overflow/truncation/reloc-type
+    # checks), and it checks relocations whenever NumberOfRelocations != 0
+    # even if PointerToRelocations == 0 (reading offset 0, usually a reject).
     bad_relocs: set[int] = set()
     for si in range(nsec):
         hdr = data[sec_off + si * 40 : sec_off + (si + 1) * 40]
@@ -504,19 +508,19 @@ def audit_coff_obj(obj_path: Path, safe_externals: set[str]) -> list[str]:
                     f"section '{sname}' rejected: non-zero .CRT$XCU payload means "
                     "dynamic initialization the loader would silently skip"
                 )
-            continue
+            # No continue: like AuditParsed, a tolerated (zero-payload) .CRT$XCU
+            # section still goes through the overflow/truncation/reloc checks.
         if sec_chars & IMAGE_SCN_LNK_NRELOC_OVFL:
             errors.append(
                 f"section '{sname}' uses extended relocation counts (unsupported)"
             )
             continue
-        if nrel == 0 or ptr_rel == 0:
+        if nrel == 0:
             continue
-        rel_count = nrel
-        if ptr_rel + rel_count * 10 > len(data):
-            errors.append(f"section {si} relocation table out of bounds")
+        if ptr_rel + nrel * 10 > len(data):
+            errors.append(f"section '{sname}' has a truncated relocation table")
             continue
-        for ri in range(rel_count):
+        for ri in range(nrel):
             _rva, _rsym, rtype = struct.unpack_from("<IIH", data, ptr_rel + ri * 10)
             if rtype not in VALID_AMD64_RELOCS:
                 bad_relocs.add(rtype)
