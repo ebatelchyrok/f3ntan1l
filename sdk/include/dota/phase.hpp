@@ -44,8 +44,9 @@ enum class TickPhase : uint8_t {
 // events::ListenAs<payload::NpcSpawned::View>; для остальных сущностей —
 // первое появление всех полей (low::GetField/TryRead возвращают Option).
 // Тип, а не сноска: AutoWire доставляет создание узким типом (гейт G7:
-// OnEntityCreate — CEntity, OnNpcSpawned — CNPC), а фаза выражена этим
-// enum'ом в доках и сигнатурах.
+// OnEntityCreate — CEntity, OnNpcSpawned — CNPC); в сигнатурах фаза закодирована
+// выбором колбэка (OnEntityCreate = Spawning, OnNpcSpawned = onSpawned),
+// а этот enum выражает фазу в доках и low-коде.
 enum class SpawnPhase : uint8_t {
     Spawning = 0, // OnEntityCreate: поля частично пусты, чтения — Option
     Spawned = 1,  // onSpawned (OnNpcSpawned): полный доступ к полям

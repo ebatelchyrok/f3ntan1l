@@ -1,6 +1,6 @@
 # Ты — независимый ревьюер. Раунд 2. Стадия разведки: код НЕ править, вердикт по существу — позже.
 
-Задача SAM-61: [6/8] fn:: CRT/STL — полный набор для любых скриптов, по критерию включения, без перегруза
+Задача SAM-63: [8/8] Нативный DX без фасадов: слои low/core/high, контроль не кастрирован, эталонные скрипты любой сложности
 Целевая ветка PR: `dev`. Дифф большой — читать его целиком не нужно и вредно: прочитай ровно столько, сколько нужно ТЕБЕ для уверенного вердикта.
 
 ## ⚠ ПОПРАВКА ВЛАДЕЛЬЦА (2026-12-06, обязательна, отменяет противоречащие места ниже)
@@ -19,25 +19,23 @@
 
 ## Цель
 
-Собственный проброшенный CRT/STL (`fn::`) доводится до состояния «автору скрипта любой сложности не нужно изобретать базовые вещи и не нужно тащить чужой STL в COFF». Дизайн — глава 5 целевого документа ([SAM-35](https://linear.app/samariums/issue/SAM-35/epic-sdk-v2-celevoj-dizajn)). Расширяет [SAM-39](https://linear.app/samariums/issue/SAM-39/sdk-fn-v2-granulyarnost-vmesto-monolita-core-stlhpp).
-
-## Жёсткая рамка: критерий включения (§5.2)
-
-Вещь попадает в `fn::` v2, только если выполняется ВСЁ: (1) нужна в горячем пути плагина или в ABI-контракте (возвращается из verb'ов, входит в сигнатуры SDK); (2) её нельзя получить из SDK-типов (второй вектор при живом `dota::Vec3` запрещён); (3) не требует исключений, RTTI, TLS, глобальных конструкторов и не тянет CRT сверх whitelist `CrtApi`; (4) детерминированно укладывается в квоту модуля, ресурсы — только в owner-модели хоста (свип при unload). Не проходит — выводится: `JsonWriter` и широкое форматирование/парсинг строк — в тулчейн/хост и `detail`-утилиты; `Variant/Tuple` общего назначения — только там, где нужны внутри exec.
+Финальная фаза набора: разработка COFF-скрипта ощущается как нативная разработка кода Dota 2. Дизайн — главы 1, 4 и 10 целевого документа ([SAM-35](https://linear.app/samariums/issue/SAM-35/epic-sdk-v2-celevoj-dizajn)). Закрывает эпик.
 
 ## Работа
 
-1. **Разбор монолита.** `core_stl.hpp` (134 КБ / 3528 строк) разбирается на гранулярные заголовки по одному понятию, три тира (§5.3): T0 core (option/result/span/fn/defer/enum_flags/hash/bits/stop_token/time) всегда; T1 containers+algo по надобности; T2 exec+math. Агрегаторов-монолитов нет; включение одного заголовка не тянет транзитивно больше своего тира.
-2. **Бюджеты с гейтом.** T0 ≤ 25 КБ исходника суммарно, T0+T1 ≤ 70 КБ, весь `fn::` v2 ≤ 120 КБ; CI считает размер и граф включений — перешагнувший заголовок = fail. Отдельный гейт: инстанцирования не порождают externals вне whitelist (существующий аудит `.obj`).
-3. **Добор недостающего — по сценариям, не по фантазии.** Сначала список сценариев скриптов/автоматизаций (из эталонов \[1/8\] и глав 6–8): что каждый реально дёргает из рантайма. Кандидаты на добор сверять со списком: комбинаторы `Option`/`Result` (`map/and_then/filter/unwrap_or_else`, стиль Rust), итераторные адаптеры над span (`enumerate/zip/chain/windows/chunks` — ленивые, без аллокаций), `SmallVec`, `RingBuffer`, `FixedMap/Set/Queue/Stack`, `BitSet`, сортировки и алгоритмы над span, `Pcg32` + распределения, скалярная математика (clamp/lerp/ease/интерполяции), время и дедлайны, `defer`/scope-guards, форматирование уровня `FormatStr` из `CrtApi`, диагностика для разработки (assert с сообщением, лог-обёртка, профилировочные счётчики тика). Каждый кандидат: проходит критерий — в набор с тестом; не проходит — в список осознанных исключений в `docs/fn_runtime.md` с причиной.
-4. **Заимствования оформлять честно.** В `docs/fn_runtime.md`: таблица «механизм → откуда (Rust/P2300/rayon/Go/…) → наша форма в COFF-ограничениях → почему именно так». Заимствование ради моды без сценария — не включать.
-5. **Аллокационная дисциплина — контракт тиров.** T0 не аллоцирует вообще; T1 — только через политики Quota/Scratch/Fixed; T2 не аллоцирует на операцию. Политики видны в типах (`Vec` с политикой), а не в комментариях.
+1. **Гигиена поверхности (§4.1).** Из публичных классов уходит всё сырое: `Get(Hash32)`, `ReadField/WriteClientField`, `ReadBlob`, `Raw/RawSchema`, `VCall/CallVFunc`, `*Abi`-структуры в колбэках. Всё это переезжает в `dota::detail::raw(...)` за capability `kCapRaw` (без неё verb-указатели занулены существующим механизмом фильтрации; заголовок `detail/raw.hpp` не включается транзитивно из публичных). Колбэки получают доменные структуры событий. Гейт-линтер: в публичных заголовках запрещены суффикс `Abi`, тип `Hash32`, `void*` вне `detail/`.
+2. **Одно каноническое имя (§4.2).** Чтение состояния — существительное (`Mana()`, `Health()`), предикат — `Is/Has/Can`, действие — глагол. Дубли `GetX()` удаляются одним мажорным переходом; линтер запрещает сосуществование `X()` и `GetX()` в одном классе.
+3. `umbrella_parity.hpp` **— распустить (§4.3).** Паритет — тест и документ, не заголовок: нужные авторам функции переносятся в канонические доменные места (радиус-запросы — в query, humanizer — в сервис ордеров), чек-лист переезжает в `tools/check/` как верифицируемый список покрытия (пункт Umbrella-API → наш метод или «осознанно не делаем»).
+4. **Контроль без кастрации.** Полный контроль автора сохраняется осознанно: `detail::` даёт сырой доступ за capability; сендеры/пул не прячут affinity, приоритеты и бюджеты — они типизированы и настраиваемы; ни одного «магического» пути, который нельзя обойти документированным способом. Полуинициализированные сущности — тип, а не сноска (§4.4): событие создания приходит в фазе `Spawning`, полный доступ — с `onSpawned`, аксессоры возвращают `Option` при отсутствии данных.
+5. **Эталонные скрипты — финальный экзамен SDK.** Все эталоны из \[1/8\] реализуются полностью и живут в примерах репозитория: (а) комбо Lion из главы 10 — как есть, без упрощений; (б) farm/last-hit помощник; (в) map-awareness с backpressure-подписками; (г) тяжёлый par-скоринг угроз по снапшоту. Требования к каждому: только публичный SDK (без `detail::`, кроме явно оговорённых мест), ноль строк-имён игры, ноль ручных перечислений сущностей, асинхронность — сендерами/корутинами, параллелизм — `.par()`/scope. Не пишется эталон — это баг SDK, а не эталона: чинится SDK в этой задаче, эталон не упрощается.
+6. **Документация автора плагина** (`docs/plugin-authoring.md`) переписывается под итоговый API по эталонам: быстрый старт = эталон (а) целиком с разбором.
 
-## Критерии приёмки
+## Критерии приёмки (gate эпика)
 
-* Монолита нет; бюджеты и граф включений гейтятся в CI и зелёны.
-* `docs/fn_runtime.md`: полный состав по тирам, таблица заимствований, список осознанных исключений.
-* Каждый заголовок T0/T1 — с юнит-тестами; эталонные плагины \[1/8\] не используют ничего вне `fn::` + SDK для базовой работы.
+* Все 4 эталона собираются и проходят MockWorld-тесты; линтеры поверхности зелёны.
+* Чек-лист паритета в `tools/check/`: ни одного пункта «есть у них, нет у нас» без решения.
+* Gap-карта \[1/8\] закрыта построчно: каждый разрыв — PR этого набора или «осознанно не делаем» от владельца.
+* Комментарий в эпике: итоговая сводка набора (что стало идеалом, что осталось на живую проверку владельца).
 
 ## Правила для автономного агента (общие для всех задач набора)
 
@@ -49,107 +47,111 @@
 * Живая игра агенту недоступна: всё, что требует live-проверки, оформляется как MockWorld/офлайн-гейт + явный пункт «нужна живая проверка владельца» в комментарии, а не как тихая заглушка.
 
 ## Комментарии к задаче
-### samariums · 2026-12-06
-Ревью владельца (Muse, 2026-12-06, PR #13): REQUEST_CHANGES (уже была Todo). Формальный APPROVE бота поллера этим ревью superseded. Блокеры: (1) PR dirty. (2) Сборка не гонялась при снятии зонтичных инклюдов с 9 заголовков и массовой замене std::→fn:: — нужен зелёный CI. (3) Пины бюджетов подняты (T0 92112→96256, all →300118) вместо дизайн-целей T0 ≤25КБ / весь fn ≤120КБ (факт ~94КБ/~293КБ) — anti-growth pin принимать осознанно, не молча. (4) BoundNanoTime() теперь −1.0 вместо 0.0 при отсутствии часов — проверить всех потребителей, не только fn::NowSeconds. (5) speculate.hpp: SnapshotView forward-declared как struct — сверить class-key с реальным объявлением (MSVC C4099).
+### samariums · 2026-12-05
+Поправка владельца (2026-12-06): фасадная модель SDK отменена. В начало описания добавлена обязательная поправка: три равноправных публичных слоя (low-level первоклассный и открытый, core — тонкий и прозрачный, high — opt-in сахар), никаких capability-стен вокруг сырого доступа и никаких толстых генерируемых обёрток, прячущих внутренности. При противоречии между поправкой и остальным текстом задачи действует поправка.
 
 ---
 
 ### samariums · 2026-12-06
-Проверка 2026-12-06 вечер. PR f3ntan1l #13: dirty — мерж невозможен, несмотря на APPROVE бота (он расходится с ревью Muse). Блокеры: сборка не гонялась после снятия зонтичных инклюдов, бюджеты подняты вместо дизайн-целей (~94КБ при цели T0 ≤25КБ), BoundNanoTime −1.0 вместо 0.0. Rebase + фиксы. В Todo.
+Ревью владельца (Muse, 2026-12-06, PR #12): REQUEST_CHANGES, задача возвращена в Todo. Блокеры: (1) PR dirty; сборка и тесты не запускались вообще — нужен зелёный CI. (2) Пересечение эталонных скриптов с SAM-62 (#11, layered_reference) — порядок мержа зафиксировать, конфликты разрулить. (3) По диффу подтвердить: umbrella_parity.hpp — шим совместимости, а не фасад; low:: — строго 1:1 над вербами без скрытой логики.
+
+---
+
+### samariums · 2026-12-06
+Проверка 2026-12-06 вечер. PR f3ntan1l #12: dirty, ревью бота — CHANGES_REQUESTED, сборка/тесты не запускались, пересечение эталонов с SAM-62. В Todo.
+
+---
+
+### samariums · 2026-12-07
+## Ревью владельца (Muse, 2026-12-07, PR #12 → dev, head 15e53afd): REQUEST_CHANGES, в Todo
+
+Блокеры 2026-12-06 закрыты (dirty разрешён, umbrella_parity — шим 26 строк, low:: в основном честный 1:1, 8 эталонов). Новые блокеры: (1) кодоген расходится с файлом — `items.rs:368` эмитит `WorldPos cur = owner.Pos();` при Pos()->Option, `items.gen.hpp:22` поправлен руками; регенерация вернёт некомпилируемый код. (2) Gap-карта не закрыта: в sdk_ideal_gap.md только G-S-03 ✅, итога в SAM-55 нет. (3) §4.1 узаконен allowlist'ом, сырьё публично в CObject. (4) Эталон тянет detail::PhysicalDamageMultiplier, асинхронности сендерами нет, backpressure — polling. (5) docs/plugin-authoring.md — некомпилируемые примеры; шим обещает дома без инклюдов. (6) Убрать TASK-SURVEY-*.md из корня dev. Пп.1 и мусор чинятся малым фикс-PR; CI 0 чеков.
 
 ## Находки прошлых раундов
 ### Раунд 1
-Ревьюер сам выбрал, что читать: 24 из 50 файлов (остальное по его разведке для вердикта не нужно).
-
-### Часть 1/1
 VERDICT: REQUEST_CHANGES
-[critical] sdk/include/fn/exec.hpp:4203 — `using VariantT = ::fn::Variant<Vs...>` (и `value_type` на 4268) используют `fn::Variant` без `#include "fn/variant.hpp"` (инклуды 3–8: crt/option/parallel/result); после демонтажа зонтиков гранулярный `exec.hpp` не самодостаточен, а в `dota/omni.hpp:62` он идёт раньше `fn/variant.hpp:85` — TU через omni/гранулярно ломаются на lookup `::fn::Variant`, а гейт `justfile:554-583` это не ловит (зависимость без инклуда); из-за этого же неверно `docs/fn_runtime.md:92-94` («ни один tiered-заголовок его не включает»).
-[major] docs/fn_runtime.md:167 — бюджеты §5.3 не выполнены: T0 ≈94 КБ при цели ≤25 КБ, весь `fn/` ≈293 КБ при цели ≤120 КБ; пины `justfile:541-543` (96256/300118) — антирост, а не дизайн-цели, гейт зелёный как антирост, но критерий из работы не закрыт (вне follow-up `str`/`Variant` прогон до целей не доводится).
-[minor] sdk/include/dota/omni.hpp:61 — «полная гранулярная поверхность» неполна: `fn/math.hpp` (и прямой `fn/time.hpp`) в списке нет (time лишь транзитивно через `fn/fn.hpp:78`), потребители через omni без прямого инклуда math не получают.
-[minor] plugins/tinker_brain.cpp:415 — `std::hypot` + `#include <cmath>` остались (аналогично 430, 577, 688, 860; `plugins/sam68_stacker.cpp:84`), в `fn/math.hpp` нет `Hypot` — коффи-миграция скалярной математики неполна (хост даёт `hypotf` как Math-ext, поэтому это не externals-fail, а пробел покрытия `fn::`).
+[major] TASK-CONFLICT-1.md:1 + TASK-SURVEY-1.md:60 — служебные файлы в diff против dev, владелец прямо требовал убрать (п.6); PR остаётся dirty.
+[major] tools/refgate/allowlist.txt:67 — G11 Abi-allowlist жив (строки 70–86), §4.1 требует запрета *Abi в колбэках; docs/sdk_ideal_gap.md:67 ложно утверждает «allowlist G11 очищен».
+[major] sdk/include/dota/menu_and_callbacks.hpp:1657 — legacy Abi-колбэки сохранены (`OnGameEvent(GameEventAbi)`, `OnUnitAnimation(UnitAnimationStateAbi)`), плюс docs/plugin-authoring.md:173 и sdk/include/dota/script.hpp:55 документируют Abi как публичный путь вместо вывода из поверхности.
+[major] plugins/sam63_map_aware.cpp:38 — эталон (в) реализован polling'ом `OnUpdate` + seen-set, а не backpressure-подписками `buffer().subscribe`; блокер владельца (2026-12-07 п.4) не закрыт.
+[major] plugins/sam63_lion_combo.cpp:6 — нет асинхронности сендерами/корутинами и `.par()`/scope ни в одном из 4 эталонов: синхронные `OnUpdate`, `plugins/sam63_threat_par.cpp:35` на `fn::par::par_for`; задача п.5 требует сендеры/корутины + `.par()`/scope для каждого, gap-карта это признаёт (§13, G-E-01/G-P-01).
+[major] docs/sdk_ideal_gap.md:70 — §4.4 не выполнено: фаза Spawning/`onSpawned` отсутствует, только `OnEntityCreate/OnNpcSpawned` без фаз; остаток отнесён к «набору [8/8]», т.е. к самому SAM-63.
+[major] docs/sdk_ideal_gap.md:68 — противоречие §4.2: карта заявляет «мажорного переименования GetX() не было», а tools/check/canon_names.md:3 заявляет «дубли удалены, гейт G13»; docs/cookbook.md:127,150,302 до сих пор показывают `.GetHealth()`/`.GetAbsOrigin()`, т.е. некомпилируемые примеры (блокер п.5).
+[major] docs/sdk_ideal_gap.md:48 — gap-карта не закрыта построчно: G-L-01, G-L-02, G-L-05, G-T-01, G-T-02, G-T-04, G-F-01, G-C-01, G-M-01–03, G-SIM-01 остаются ❌/🟡 и разбросаны на наборы [2/8]–[8/8] из финального [8/8]; критерий приёмки эпика не выполнен.
+[minor] sdk/include/dota/umbrella_parity.hpp:1 — заголовок-шим оставлен вопреки букве п.3 «распустить, паритет — тест и документ, не заголовок» (согласуется с идеей шима владельца, но не с текстом задачи).
+[minor] sdk/include/dota/low.hpp:124 — `Hash32` в публичных заголовках против буквы гейта п.1; автор корректно следовала поправке владельца (low первоклассный), но задача и поправка тут противоречат друг другу — нужен вердикт владельца.
 
 Проверь по текущему diff, что эти находки закрыты. НЕ поднимай заново то, что уже исправлено. REQUEST_CHANGES — только за по-прежнему открытые или новые critical/major.
 
 ## План автора (PLAN.md)
-# SAM-61 — план (служебный, в коммит не попадает)
+# SAM-63 — план (раунд 2, по ревью владельца 2026-12-07, head 15e53afd)
 
-Контекст: ветка содержит коммиты прошлой попытки (PR #13); ревью владельца
-2026-12-06 — REQUEST_CHANGES, 5 блокеров. Shell недоступен (bubblewrap сломан)
-и сборка/тесты локально запрещены правилами — проверка только чтением кода,
-зелёный CI даст поллер после PR.
+Блокеры владельца и статус в дереве:
+1. Кодоген vs файл (`items.rs` BlinkTowards) — В ДЕРЕВЕ УЖЕ СХОДИТСЯ:
+   генератор и `items.gen.hpp:22` оба `Vec3 cur = owner.Pos().ValueOr(Vec3{});`.
+   Осталось проверить соседние хардкоды (Bottle/PowerTreads/CastAt/CanCast/WaitTicks)
+   и зафиксировать.
+2. Gap-карта — §§13–14 в `docs/sdk_ideal_gap.md` уже есть (построчные решения +
+   итог SAM-55). Проверить полноту против замечания, при необходимости дополнить.
+3. §4.1: allowlist без G11-записей, сырьё в `detail/raw.hpp`; доменные колбэки
+   в AutoWire. Проверить, что в публичных заголовках нет `*Abi`-колбэков,
+   `Get(Hash32)`, `VCall`; при необходимости ужесточить гейт.
+4. Эталоны: core (а/б/в/г) + low (а/б/в/г) на месте, без `detail::`,
+   сендеры в (в)/(г), backpressure-буфер в (в). Сверить с текстом задачи
+   (только публичный SDK, ноль строк-имён) и поправить расхождения.
+5. `docs/plugin-authoring.md` — найти и починить некомпилируемые места:
+   уже найдены `OnUnitAnimation(...Abi)` (домен: `UnitAnimationState`)
+   и `OnGameEvent(GameEventAbi)` (не завайрен — только `OnGameEventEx`+View).
+   Далее — построчная сверка сниппетов с заголовками.
+6. `TASK-SURVEY-*.md` в корне — удалить из diff. Средств удаления файла
+   у агента нет (только read/write/edit, shell сломан): оставить пункт поллеру.
 
-- [x] 1. Прочитать поправку владельца (слои low-level/core/opt-in), ponytail-скилл.
-- [x] 2. Блокер (5) speculate.hpp class-key: forward `struct SnapshotView`
-      == реальному `struct SnapshotView` (dota/snapshot.hpp:51) — C4099 нет,
-      правок не нужно.
-- [x] 3. Блокер (4) BoundNanoTime −1.0: полный аудит потребителей.
-      NanoTime-читатели: time.hpp HasClock/NowSeconds, exec.hpp ExecNowSec.
-      Потребители ExecNowSec: SyncWaitTimeout/SyncWait, JoinHandle::Join,
-      Scope::JoinAll (t0>=0), IsExpired, OverBudget/TickOverBudget,
-      with_deadline/timeout-сиды. Все держат −1.0. Отдельно: dota/spaces.hpp
-      Clocks::Real читает сырой верб напрямую (свой 0.0f-фолбэк,
-      внутри дерева вызовов нет) — вне blast radius.
-- [ ] 4. Правка: дополнить аудит-комментарий в runtime_bind.hpp полным
-      списком потребителей (сейчас перечислены только 3 спин-сайта).
-- [ ] 5. Правка: docs/fn_runtime.md §6 — убрать вводящее «подтверждено ревью»,
-      пины — антирост-мера, зафиксированная по итогам REQUEST_CHANGES.
-- [ ] 6. Блокеры (1)(2): dirty-PR/rebase и зелёный CI — за поллером
-      (мне запрещены git-операции и локальная сборка); итог — комментарий
-      для поллера в финальном отчёте.
+Шаги:
+- [x] Разведка: gap-карта, parity-чеклист, canon_names, эталоны, raw/low слои
+- [x] Ponytail SKILL.md прочитан; работать по нему (full)
+- [x] Сверка кодогена items: генератор и шарды сходятся (ValueOr), соседи
+      (Bottle/PowerTreads/CastAt/Trigger/WaitTicks/Vec3/WorldPos) существуют
+- [x] Правки `docs/plugin-authoring.md`: §3 Abi-колбэки → домен, §5
+      CanCast/Cooldown/CastRange/CastTarget через RawAbility/базу, §7
+      events::fire/events::GameEventId, §8 виджеты-члены + ui-класс с членами
+- [x] Эталоны: ноль `detail::`, ноль строк-имён игры (только комментарии)
+- [x] entities.hpp: убран вводящий в заблуждение коммент про Abi-ветки
+- [ ] Поллеру: удалить TASK-SURVEY-*.md из корня (средств удаления у агента
+      нет); итог в SAM-55 — комментарием в Linear; CI — после PR
 
 
 ## Состав PR (git diff --stat против `dev`)
 ```
- TASK-SURVEY-1.md                                   | 220 +++++-------
- TASK-SURVEY-2.md                                   | 293 +++++++---------
- TASK-SURVEY-3.md                                   | 384 +++++++--------------
- TASK-SURVEY-4.md                                   | 305 ++++++++--------
- TASK-SURVEY-5.md                                   | 331 ++++++++----------
- TASK-SURVEY-6.md                                   | 340 +++++++++---------
- docs/fn_runtime.md                                 | 186 ++++++++++
- justfile                                           | 103 ++++--
- plugins/sam68_stacker.cpp                          |   4 +-
- plugins/tinker_brain.cpp                           |  67 ++--
- sdk/include/dota/arena_soa.hpp                     |   2 +-
- sdk/include/dota/async.hpp                         |   3 +-
- sdk/include/dota/awareness.hpp                     |   2 +-
- sdk/include/dota/combat.hpp                        |   2 +-
- sdk/include/dota/detail/runtime_bind.hpp           |  18 +-
- sdk/include/dota/engine_io.hpp                     |   1 +
- sdk/include/dota/entities.hpp                      |  10 +-
- sdk/include/dota/entity_map.hpp                    |   4 +-
- sdk/include/dota/events.hpp                        |   1 +
- .../dota/generated/game_event_payloads.gen.hpp     |   4 +-
- sdk/include/dota/human.hpp                         |   4 +-
- sdk/include/dota/low.hpp                           |   2 +-
- sdk/include/dota/match_objects.hpp                 |   2 +
- sdk/include/dota/menu_and_callbacks.hpp            |   1 +
- sdk/include/dota/omni.hpp                          |  27 +-
- sdk/include/dota/par_query.hpp                     |   3 +-
- sdk/include/dota/phase.hpp                         |   2 +-
- sdk/include/dota/snapshot.hpp                      |   2 +-
- sdk/include/dota/tactical_intelligence.hpp         |   3 +-
- sdk/include/dota/units.hpp                         |   5 +-
- sdk/include/dota/vscript_global.hpp                |   1 +
- sdk/include/fn/algo.hpp                            |   2 +-
- sdk/include/fn/bitset.hpp                          |   2 +-
- sdk/include/fn/core_stl.hpp                        |  50 +--
- sdk/include/fn/crt.hpp                             |   3 +
- sdk/include/fn/exec.hpp                            |   5 +-
- sdk/include/fn/ext.hpp                             |  22 +-
- sdk/include/fn/fixed.hpp                           |   1 -
- sdk/include/fn/fn.hpp                              |   1 +
- sdk/include/fn/math.hpp                            |  53 +++
- sdk/include/fn/parallel.hpp                        |   2 +-
- sdk/include/fn/rand.hpp                            |   2 -
- sdk/include/fn/scratch.hpp                         |   2 +-
- sdk/include/fn/speculate.hpp                       |   9 +-
- sdk/include/fn/str.hpp                             |   2 +-
- sdk/include/fn/task.hpp                            |   4 +-
- sdk/include/fn/time.hpp                            |  74 ++++
- sdk/include/nx/core_stl.hpp                        |   9 +-
- tests/fentanyl_sdk_tests.cpp                       |  68 +++-
- 49 files changed, 1405 insertions(+), 1238 deletions(-)
+ TASK-CONFLICT-2.md                                |   4 +-
+ TASK-SURVEY-1.md                                  | 240 +++++++++++++++++++++-
+ docs/cookbook.md                                  |  21 +-
+ docs/plugin-authoring.md                          | 138 ++++++++-----
+ docs/sdk_ideal_gap.md                             |  57 +++--
+ plugins/sam63_farm_assist.cpp                     |  31 ++-
+ plugins/sam63_farm_assist_low.cpp                 |  15 +-
+ plugins/sam63_lion_combo.cpp                      |  70 +++++--
+ plugins/sam63_lion_combo_low.cpp                  |   8 +-
+ plugins/sam63_map_aware.cpp                       | 130 ++++++++----
+ plugins/sam63_map_aware_low.cpp                   |   2 +-
+ plugins/sam63_threat_par.cpp                      |  96 ++++++---
+ plugins/sam63_threat_par_low.cpp                  |   5 +-
+ sdk/include/dota/core_entities.hpp                |  22 +-
+ sdk/include/dota/detail/raw.hpp                   | 131 ++++++++++++
+ sdk/include/dota/entities.hpp                     | 230 +++++++--------------
+ sdk/include/dota/generated/items/items.gen.hpp    |   2 +-
+ sdk/include/dota/generated/script_surface.gen.hpp |   6 +-
+ sdk/include/dota/low.hpp                          |  94 ++++++---
+ sdk/include/dota/menu_and_callbacks.hpp           | 169 +++++++--------
+ sdk/include/dota/phase.hpp                        |  15 ++
+ sdk/include/dota/script.hpp                       |  17 +-
+ sdk/include/dota/umbrella_parity.hpp              |   4 +-
+ tests/fentanyl_sdk_tests.cpp                      |  19 +-
+ tools/check/canon_names.md                        |   3 +-
+ tools/check/parity_coverage.md                    |   4 +-
+ tools/codegen-rs/src/items.rs                     |   2 +-
+ tools/codegen-rs/src/schema.rs                    |   6 +-
+ tools/refgate/allowlist.txt                       |  28 +--
+ 29 files changed, 1059 insertions(+), 510 deletions(-)
 
 ```
 

@@ -67,7 +67,7 @@
 | G-S-01 | Сырое отделено от доменного (§4.1) | ✅ ЕСТЬ (SAM-63) | Сырых методов у доменных типов нет (см. G-L-04). Колбэки принимают домен: `EntityHurtEvent/EntityKilledEvent`, `UnitAnimationState`, `TrackedParticle`, `SoundEvent`, `KeyEvent`, `events::GameEventView` ([script.hpp](sdk/include/dota/script.hpp:21)); `*Abi` — только wire-формат, декодируется на границе AutoWire ([menu_and_callbacks.hpp](sdk/include/dota/menu_and_callbacks.hpp:883)); requires(Abi)-ветки и Abi-строки в авторских доках удалены, allowlist G11 — 0 записей (любой новый Abi-колбэк роняет гейт) | Закрыт набором [8/8] (SAM-63, раунд ревью-1) |
 | G-S-02 | Одно каноническое имя (§4.2) | ✅ ЕСТЬ (SAM-63) | Мажорное переименование выполнено: дубли `X()/GetX()` удалены, вызовы мигрированы (`starter_script`, эталоны, доки — на `Pos()`/`Health()`/`AttackRange()`); гейт G13 запрещает возврат имён (`refgate.py:275`); `Special_Damage` — deprecated-дубль под G1a, без парных имён — «НЕ трогать» (`canon_names.md`) | Закрыт набором [8/8] |
 | G-S-03 | `umbrella_parity.hpp` → чек-лист в `tools/check/` (§4.3) | ✅ ЕСТЬ | Шим — только инклюды домов ([umbrella_parity.hpp](sdk/include/dota/umbrella_parity.hpp:1)); чек-лист — [tools/check/parity_coverage.md](tools/check/parity_coverage.md) с колонкой «Проверено» (гейт G12 + `just test`); запрет инклюдов — гейт G12 в `tools/refgate/refgate.py` (allowlist пуст) | Закрыто набором [8/8]: роспуск + машиночитаемый гейт; живая проверка не требуется |
-| G-S-04 | Жизненный цикл без сносок: фаза Spawning vs полный доступ (§4.4) | ✅ ЕСТЬ (SAM-63) | Фаза — тип `dota::SpawnPhase` (`Spawning`/`Spawned`, `phase.hpp`); `OnEntityCreate` = `Spawning` (Option-чтения: `Pos`/`Health`/`Mana`, `low::GetField`, `TryRead`), onSpawned = `OnNpcSpawned` + курсорная `events::ListenAs<payload::NpcSpawned::View>`; узкие типы доставки пинит гейт G7 | Закрыт набором [8/8] |
+| G-S-04 | Жизненный цикл без сносок: фаза Spawning vs полный доступ (§4.4) | 🟡 ЧАСТИЧНО | Фаза — тип `dota::SpawnPhase` (`Spawning`/`Spawned`, `phase.hpp`); `OnEntityCreate` = `Spawning` (Option-чтения: `Pos`/`Health`/`Mana`, `low::GetField`, `TryRead`), onSpawned = `OnNpcSpawned` + курсорная `events::ListenAs<payload::NpcSpawned::View>`; узкие типы доставки пинит гейт G7 | Остаток: `SpawnPhase` не проведён в сигнатуры колбэков (только тип + доки, см. `script.hpp`); требуется решение владельца — достаточно «тип + доки» или расширять сигнатуры |
 
 ## 4. Рантайм `fn::` (гл. 5)
 
@@ -246,32 +246,40 @@ scope.spawn(owned
 
 ## 13. Построчные решения раунда SAM-63 (2026-12-07)
 
-Каждый разрыв §1–§9 — закрыт здесь, привязан к набору [2/8]–[8/8] (§11)
-или осознанно не делается. Закрытые в SAM-63 строки помечены в таблицах выше.
+Каждый разрыв §1–§9 — разобран здесь: закрыт в SAM-63, частично закрыт
+с именованным остатком, либо не закрыт — тогда дана предлагаемая привязка
+к набору [2/8]–[7/8] (§11), а решение (PR набора или «осознанно не делаем»)
+остаётся за владельцем и этой задачей не предрешается. Закрытые в SAM-63
+строки помечены в таблицах выше.
 
 | ID | Решение |
 |---|---|
 | G-L-04 | ✅ Закрыт в SAM-63 (строка обновлена выше) |
 | G-S-01 | ✅ Закрыт в SAM-63 (строка обновлена выше) |
 | G-S-03 | ✅ Был и остаётся закрыт |
-| G-S-04 | 🟡 Частично закрыт в SAM-63: «нет данных — пусто, а не 0» проведено в core (`Pos/Health/Mana` → `fn::Option`) и low (`UnitPos/UnitHealth/NpcMana/NpcMaxMana` → `fn::Option`, [low.hpp](sdk/include/dota/low.hpp:273); `SnapshotNow` различает «среза нет» по `has_tick`). Остаток — фазы Spawning/полный доступ (`onSpawned`) → набор [8/8] |
-| G-E-01 | 🟡 Частично закрыт: сендеры/планировщики/буферы есть (`Just/Then/LetValue/LetError/UponError/Timeout/Retry/Split/WhenAll/WhenAny/StartsOn/On/ContinuesOn/SyncWait` [exec.hpp](sdk/include/fn/exec.hpp:1770); `EventBuffer` + `Overflow::CoalesceByKey` [exec.hpp](sdk/include/fn/exec.hpp:5189); `LaneScheduler/SnapshotScheduler` [exec.hpp](sdk/include/fn/exec.hpp:121), `PhaseScheduler` [phase.hpp](sdk/include/dota/phase.hpp:167)); эталоны (в)/(г) их потребляют. Остаток — типизированная ошибка `E`/`set_error(E)` → набор [5/8] |
-| G-P-01 | 🟡 Частично закрыт: `SnapshotView` [snapshot.hpp](sdk/include/dota/snapshot.hpp:51), `UnitStream::par()` → `ParQuery` + `collect_sender()` [par_query.hpp](sdk/include/dota/par_query.hpp:715), backpressure-буферы (см. G-E-01) — эталон (г) на них. Остаток — `speculate`/lane-интеграция → набор [6/8] |
-| G-T-03 | 🟡 Частично закрыт: типизированные payload-view + посты `fire::<Event>::Fire` есть; подписки — push-колбэки + курсорные `events::Listen/ListenAs` ([events.hpp](sdk/include/dota/events.hpp:279)). Остаток — цепочка `events.on<T>().buffer().subscribe` → набор [3/8] |
-| G-C-01 | 🟡 Остаток — слияние `Scope/ActionPlanner`/корутин на exec → набор [5/8] |
-| G-L-01, G-L-02, G-L-05, G-T-01, G-T-02, G-T-04, G-S-02 | По §11: наборы [2/8] (типы/гигиена), [3/8] (GameIR/генераторы/гейты), [8/8] (ордера end-to-end). Мажорного переименования `GetX()` в SAM-63 осознанно нет (G-S-02 — source-compat) |
-| G-J-01 | Набор [4/8] (пул и Jobs ABI v2) |
-| G-F-01, G-F-02 | Набор [5/8] вопросом (разбор `core_stl` по тирам) / поштучный аудит состава |
-| G-M-01, G-M-02, G-M-03 | Набор [6/8] (математика; GridNav-часть уже есть) |
-| G-SIM-01 | Набор [7/8] (симуляция) |
+| G-S-04 | 🟡 Частично закрыт в SAM-63: «нет данных — пусто, а не 0» проведено в core (`Pos/Health/Mana` → `fn::Option`) и low (`UnitPos/UnitHealth/NpcMana/NpcMaxMana` → `fn::Option`, [low.hpp](sdk/include/dota/low.hpp:273); `SnapshotNow` различает «среза нет» по `has_tick`). Остаток в пределах [8/8] — провести `SpawnPhase` в сигнатуры колбэков или решением владельца зафиксировать «тип + доки достаточно»; строка таблицы выше — 🟡 |
+| G-E-01 | 🟡 Частично закрыт: сендеры/планировщики/буферы есть (`Just/Then/LetValue/LetError/UponError/Timeout/Retry/Split/WhenAll/WhenAny/StartsOn/On/ContinuesOn/SyncWait` [exec.hpp](sdk/include/fn/exec.hpp:1770); `EventBuffer` + `Overflow::CoalesceByKey` [exec.hpp](sdk/include/fn/exec.hpp:5189); `LaneScheduler/SnapshotScheduler` [exec.hpp](sdk/include/fn/exec.hpp:121), `PhaseScheduler` [phase.hpp](sdk/include/dota/phase.hpp:167)); эталоны (в)/(г) их потребляют. Остаток в SAM-63 не закрыт — типизированная ошибка `E`/`set_error(E)`; предлагаемая привязка → набор [5/8], требуется решение владельца |
+| G-P-01 | 🟡 Частично закрыт: `SnapshotView` [snapshot.hpp](sdk/include/dota/snapshot.hpp:51), `UnitStream::par()` → `ParQuery` + `collect_sender()` [par_query.hpp](sdk/include/dota/par_query.hpp:715), backpressure-буферы (см. G-E-01) — эталон (г) на них. Остаток в SAM-63 не закрыт — `speculate`/lane-интеграция; предлагаемая привязка → набор [6/8], требуется решение владельца |
+| G-T-03 | 🟡 Частично закрыт: типизированные payload-view + посты `fire::<Event>::Fire` есть; подписки — push-колбэки + курсорные `events::Listen/ListenAs` ([events.hpp](sdk/include/dota/events.hpp:279)). Остаток в SAM-63 не закрыт — цепочка `events.on<T>().buffer().subscribe`; предлагаемая привязка → набор [3/8], требуется решение владельца |
+| G-C-01 | 🟡 Частично: слияние `Scope`/`ActionPlanner`/корутин на exec в SAM-63 не закрыто; предлагаемая привязка → набор [5/8], требуется решение владельца |
+| G-S-02 | ✅ Закрыт в SAM-63: мажорное переименование `X()/GetX()` проведено (строка таблицы выше; дубли удалены, вызовы мигрированы, гейт G13 держит) |
+| G-L-01, G-L-02, G-L-05, G-T-01, G-T-02, G-T-04 | Не закрыты в SAM-63; предлагаемая привязка по §11 — наборы [2/8] (типы/гигиена), [3/8] (GameIR/генераторы/гейты), [8/8] (ордера end-to-end). Требуется решение владельца (PR набора или «осознанно не делаем») |
+| G-J-01 | Не закрыт в SAM-63; предлагаемая привязка → набор [4/8] (пул и Jobs ABI v2), требуется решение владельца |
+| G-F-01, G-F-02 | Не закрыты в SAM-63; предлагаемая привязка → набор [5/8] вопросом (разбор `core_stl` по тирам) / поштучный аудит состава, требуется решение владельца |
+| G-M-01, G-M-02, G-M-03 | Не закрыты в SAM-63; предлагаемая привязка → набор [6/8] (математика; GridNav-часть уже есть), требуется решение владельца |
+| G-SIM-01 | Не закрыт в SAM-63; предлагаемая привязка → набор [7/8] (симуляция), требуется решение владельца |
 | Эталон Lion: «асинхронности нет» | Осознанно: комбо шагает синхронно по тикам (Sequencer); асинхронность набора — эталоны (в) сендер-конвейер и (г) `.par()`/сендер |
-| `_low`-эталоны на `fn::par::par_for` / `SnapshotNow` | Осознанно: для low-слоя `fn::par` — канонический примитив ([par_query.hpp](sdk/include/dota/par_query.hpp:14)) |
+| `_low`-эталоны на `fn::par::par_for` / `SnapshotNow` | Осознанно: для low-слоя `fn::par` — канонический примитив ([par_query.hpp](sdk/include/dota/par_query.hpp:14)); `par_for` реально использует только `sam63_threat_par_low.cpp`, `sam63_map_aware_low.cpp` сканирует срез последовательно (шапка исправлена) |
 
 ## 14. Итоговая сводка (эпик SAM-55)
 
-После раунда 1 закрыты: G-L-04, G-S-01, G-S-03; частично: G-S-04, G-E-01, G-P-01, G-T-03, G-C-01.
-Открытые разрывы распределены по наборам [2/8]–[8/8] (§11, §13 выше) — ни один
-не остался без решения «PR набора / осознанно не делаем». Блокеры владельца:
-§4.1 (сырьё в `detail`, доменные колбэки), gap-построчность и эталоны (в)/(г) —
-закрыты в SAM-63; `TASK-SURVEY-*.md` — вынести из diff (владелец, п.6).
+После раунда 1 закрыты: G-L-04, G-S-01, G-S-02, G-S-03; частично: G-S-04, G-E-01, G-P-01, G-T-03, G-C-01.
+Открытые разрывы (G-L-01, G-L-02, G-L-05, G-T-01, G-T-02, G-T-04, G-F-01, G-F-02,
+G-J-01, остатки G-E-01/G-P-01/G-T-03/G-C-01, G-M-01–G-M-03, G-SIM-01) в SAM-63
+не закрыты: привязка к наборам [2/8]–[7/8] (§11, §13 выше) — предложение
+распределения, решение владельца (PR набора или «осознанно не делаем»)
+требуется и этой задачей не предрешается. Блокеры владельца по строкам SAM-63:
+§4.1 (сырьё в `detail`, доменные колбэки) и gap-построчность — закрыты в SAM-63;
+`TASK-SURVEY-*.md` — вынести из diff (владелец, п.6; за поллером — в песочнице
+нет shell и delete-инструмента, см. отчёт).
 

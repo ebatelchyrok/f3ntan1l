@@ -216,18 +216,17 @@ void OnDraw() {
 ## 7. Типизированные события
 
 ```cpp
-void OnGameEventEx(const GameEventExAbi &ex) {
-  events::GameEventView view(&ex);
-  switch (view.Id()) {
+void OnGameEventEx(const events::GameEventView &v) {
+  switch (v.Id()) {
   case events::GameEventId::DotaPlayerKill: {
-    auto v = view.As<events::payload::DotaPlayerKill::View>();
-    if (auto victim = v.VictimUserid())
+    auto kill = v.As<events::payload::DotaPlayerKill::View>();
+    if (auto victim = kill.VictimUserid())
       Log::Info("kill detected");
     break;
   }
   case events::GameEventId::DotaRunePickup: {
-    auto v = view.As<events::payload::DotaRunePickup::View>();
-    if (auto rune = v.Rune())
+    auto rune = v.As<events::payload::DotaRunePickup::View>();
+    if (auto runeHash = rune.Rune())
       Log::Info("rune picked");
     break;
   }
@@ -236,6 +235,11 @@ void OnGameEventEx(const GameEventExAbi &ex) {
   }
 }
 ```
+
+`GameEventExAbi` руками не разбираем: Abi — wire-формат кольца, его декодирует
+граница AutoWire (`menu_and_callbacks.hpp`); авторский колбэк принимает готовый
+`events::GameEventView` (тот же объект, что отдаёт polling через
+`events::CopyRecent`/`ForEachRecent`).
 
 Строки из ABI — только `Hash32`, имена резолвить через `GameLocalizer`,
 указатели не хранить.
@@ -388,7 +392,9 @@ just codegen-rs-check
 
 ## 14. RAII-подписки: ручные хуки без утечек
 
-`On*`-методы подписывает AutoWire. Ручной `Hook_Subscribe` вне AutoWire
+`On*`-методы подписывает AutoWire. Предпочтительный путь автора для урона —
+доменный колбэк `void OnEntityHurt(const EntityHurtEvent &)` (подписывает
+AutoWire, §4.1; Abi внутрь не проникает). Ручной `Hook_Subscribe` вне AutoWire
 берите в `dota::ScopedHook`: деструктор отписывается ровно один раз, пустой
 хендл — no-op, повторная отписка безопасна (хост стирает id по совпадению,
 отсутствие id ничего не удаляет).
@@ -424,6 +430,8 @@ public:
 - `Leak()` — только если осознанно отдаёте id на host-sweep выгрузки.
 - Пакетные перехваты — `dota::ScopedNetTap<Msg>` / `ScopedNetRecv<Msg>`:
   тот же RAII поверх `Net_InterceptPacket` / `Net_UninterceptPacket`.
+- `EntityHurtEventAbi` в примере выше — wire-формат на границе подписки, не
+  авторский API: в обычных плагинах урон — через `OnEntityHurt(EntityHurtEvent)`.
 
 ## 15. Ошибки без макросов: fn::Result / fn::Option
 
