@@ -133,7 +133,7 @@ class CTierToken;
 class CDrunkenBrawler;
 class CTower;
 class CInventory;
-struct VerifiedCastAwaitable;
+struct CastSender;
 
 class CObject {
 protected:
@@ -1306,8 +1306,8 @@ public:
                        static_cast<int32_t>(prio));
   }
 
-  inline VerifiedCastAwaitable CastVerified(Vector pos = {}) const noexcept;
-  inline VerifiedCastAwaitable CastVerified(const CNPC &target) const noexcept;
+  inline CastSender CastVerified(Vector pos = {}) const noexcept;
+  inline CastSender CastVerified(const CNPC &target) const noexcept;
   inline CDrunkenBrawler AsDrunkenBrawler() const noexcept;
 };
 
