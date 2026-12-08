@@ -64,9 +64,23 @@ G8a | sdk/include/dota/context.hpp |  | L0 direct path
 G8a | sdk/include/dota/phase.hpp |  | PhaseGate deferral redispatch (checked at dispatch)
 G8a | sdk/include/dota/detail/bridge_def.hpp |  | ABI table declaration, not a call site
 
-# G11: Abi-typed callback wiring (SAM-63 §4.1). REMOVED in round 1:
-# author callbacks take domain types only (EntityHurtEvent,
-# EntityKilledEvent, UnitAnimationState, TrackedParticle, SoundEvent,
-# KeyEvent, events::GameEventView); *Abi stays a wire-only format decoded
-# at the AutoWire boundary. No grandfather entries: any new Abi-typed
-# callback wiring must FAIL this gate.
+# G11: Abi-typed callback wiring (SAM-63 §4.1). Domain branches are
+# canonical; these requires() lines are legacy passthrough for old plugins.
+# New Abi-typed callback wiring must FAIL this gate (no new entry).
+G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnGameSound$ | legacy Abi passthrough, domain not yet modeled (§4.1 remainder)
+G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnEntityHurt$ | legacy Abi passthrough; domain branch (EntityHurtEvent) is canonical
+G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnEntityKilled$ | legacy Abi passthrough; domain branch (EntityKilledEvent) is canonical
+G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnUnitAnimation$ | legacy Abi passthrough, domain not yet modeled (§4.1 remainder)
+G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnUnitAnimationEnd$ | legacy Abi passthrough, domain not yet modeled (§4.1 remainder)
+G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnParticleUpdate$ | legacy Abi passthrough, domain not yet modeled (§4.1 remainder)
+G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnParticleDestroy$ | legacy Abi passthrough, domain not yet modeled (§4.1 remainder)
+G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnGameEvent$ | legacy Abi transport; canonical path is OnGameEventEx(events::GameEventView)
+G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnGameEventEx$ | legacy Abi passthrough; domain branch (events::GameEventView) is canonical
+G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnKeyEvent$ | legacy Abi passthrough; domain branch (KeyEvent) is canonical
+# G11 author-doc register: remaining Abi surface in script.hpp docs (§4.1).
+G11 | sdk/include/dota/script.hpp | ^OnParticleUpdate$ | author-doc register of remaining Abi surface (§4.1 remainder)
+G11 | sdk/include/dota/script.hpp | ^OnParticleDestroy$ | author-doc register of remaining Abi surface (§4.1 remainder)
+G11 | sdk/include/dota/script.hpp | ^OnUnitAnimation$ | author-doc register of remaining Abi surface (§4.1 remainder)
+G11 | sdk/include/dota/script.hpp | ^OnUnitAnimationEnd$ | author-doc register of remaining Abi surface (§4.1 remainder)
+G11 | sdk/include/dota/script.hpp | ^OnGameSound$ | author-doc register of remaining Abi surface (§4.1 remainder)
+G11 | sdk/include/dota/script.hpp | ^OnGameEvent$ | author-doc legacy marker; canonical is OnGameEventEx(events::GameEventView)

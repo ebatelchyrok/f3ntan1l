@@ -52,6 +52,7 @@
 //   void OnChat(const ChatLineEvent&)
 //   void OnOverhead(const OverheadEvent&)
 //   void OnTextInput(const TextInputEvent&)
+//   void OnGameEvent(const GameEventAbi&)              legacy, см. Ex ниже
 //   void OnGameEventEx(const events::GameEventView&) typed game events (Ex ring);
 //              see dota/events.hpp: GameEventView, CopyRecent, FindRecent,
 //              ForEachRecent, Listen(cursor, visitor) subscriptions,

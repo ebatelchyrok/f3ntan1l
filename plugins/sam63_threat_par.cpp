@@ -1,10 +1,8 @@
 // SAM-63 эталон (г): тяжёлый par-скоринг угроз по снапшоту.
 //
-// Только публичный SDK: срез low::SnapshotNow, скоринг — цепочкой .par()
-// (UnitStream::par → ParQuery, та же точка Jobs_ParallelFor, что у par_query)
-// как сендер collect_sender + SyncWait: счёт на пуле, сбор в индексном
-// порядке, детерминирован. Решение — threat:: helpers. Ноль строк-имён,
-// ноль ручных перечислений.
+// Только публичный SDK: срез low::SnapshotNow, скоринг — fn::par::par_for
+// поверх колонок снапшота (та же точка Jobs_ParallelFor, что у par_query),
+// решение — threat:: helpers. Ноль строк-имён, ноль ручных перечислений.
 
 #include <dota/omni.hpp>
 
@@ -12,6 +10,9 @@ using namespace dota;
 using namespace dota::literals;
 
 class Sam63ThreatPar {
+  float scores_[256]{};
+  uint8_t tagged_[256]{};
+
 public:
   void OnUpdate() {
     CHero me = World::LocalHero();
@@ -19,46 +20,40 @@ public:
       return;
 
     const low::SnapshotTick snap = low::SnapshotNow();
-    if (!snap.has_tick || snap.cols.count == 0)
+    if (!snap.has_tick || snap.cols.count == 0 || !snap.cols.healths)
       return;
 
+    size_t n = snap.cols.count;
+    if (n > 256)
+      n = 256;
     const float my_hp =
         static_cast<float>(me.Health().ValueOr(0));
     const Vector here = me.Pos().ValueOr(Vector{});
 
-    // Параллелизм — один .par(): фильтр + map в скоры, collect_sender —
-    // сендер на пуле. Детерминирован: сборка в индексном порядке.
-    auto res = fn::exec::SyncWait(
-        World::Heroes()
-            .EnemiesOf(me)
-            .Alive()
-            .NotDormant()
-            .ExcludeIllusions()
-            .par()
-            .map([here, my_hp](const CHero& h) noexcept {
-              float s = 0.0f;
-              const float hp = static_cast<float>(h.Health().ValueOr(0));
-              if (hp > 0.0f) {
-                const Vector p = h.Pos().ValueOr(Vector{});
-                const float d = here.Dist2D(p);
-                s = (my_hp > 0.0f ? (1.0f - hp / (my_hp + 1.0f)) : 0.0f) *
-                    (1.0f / (1.0f + d / 1200.0f));
-              }
-              return s;
-            })
-            .collect_sender());
-    if (!res.IsOk())
-      return;
-    const fn::Vec<float>& scores = res.Value();
-    if (scores.Size() == 0)
-      return;
+    // Параллельный скоринг строк снапшота: только чтение колонок,
+    // disjoint-слоты выхода. Детерминирован: порядок строк восходящий.
+    fn::par::par_for(n, [&](size_t i) noexcept {
+      const auto hp = snap.cols.healths[i];
+      float s = 0.0f;
+      if (hp > 0 && snap.cols.positions) {
+        const auto p = snap.cols.positions[i];
+        const float d = here.Dist2D(Vector{p.x, p.y, p.z});
+        s = (my_hp > 0.0f ? (1.0f - static_cast<float>(hp) / (my_hp + 1.0f))
+                          : 0.0f) *
+            (1.0f / (1.0f + d / 1200.0f));
+      }
+      scores_[i] = s;
+      tagged_[i] = s > 0.5f ? 1u : 0u;
+    });
 
+    // Решение — поверх par-скоринга выше: лучший индекс читается из
+    // scores_/tagged_ (посчитаны par_for), threat:: — подтверждение.
     size_t best = 0;
-    for (uint32_t i = 1; i < scores.Size(); ++i) {
-      if (scores[i] > scores[best])
+    for (size_t i = 1; i < n; ++i) {
+      if (scores_[i] > scores_[best])
         best = i;
     }
-    const bool par_says_retreat = scores[best] > 0.5f;
+    const bool par_says_retreat = tagged_[best] != 0u;
     const threat::RetreatVerdict verdict = threat::ShouldRetreat(me);
     if (par_says_retreat || verdict.retreat) {
       const Vector home = World::AlliedFountainPos(me);

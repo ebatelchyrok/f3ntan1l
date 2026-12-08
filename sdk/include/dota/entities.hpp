@@ -132,7 +132,7 @@ class CTierToken;
 class CDrunkenBrawler;
 class CTower;
 class CInventory;
-struct VerifiedCastAwaitable;
+struct CastSender;
 
 class CObject {
 protected:
@@ -1226,8 +1226,8 @@ public:
                        static_cast<int32_t>(prio));
   }
 
-  inline VerifiedCastAwaitable CastVerified(Vector pos = {}) const noexcept;
-  inline VerifiedCastAwaitable CastVerified(const CNPC &target) const noexcept;
+  inline CastSender CastVerified(Vector pos = {}) const noexcept;
+  inline CastSender CastVerified(const CNPC &target) const noexcept;
   inline CDrunkenBrawler AsDrunkenBrawler() const noexcept;
 };
 
@@ -3322,8 +3322,8 @@ CAbility::CanCast(const CNPC &target) const noexcept {
 // Доменные структуры колбэков (§4.1, SAM-63): авторские OnEntityHurt /
 // OnEntityKilled получают домен, а не Abi-транспорт. AutoWire
 // (menu_and_callbacks.hpp) строит их из EntityHurtEventAbi /
-// EntityKilledEventAbi на границе; подписных Abi-веток нет —
-// *Abi только wire-формат декодирования (гейт G11).
+// EntityKilledEventAbi на границе; Abi-ветки там же — legacy для старого
+// кода, новые подписчики используют эти структуры (гейт G11).
 struct EntityHurtEvent {
   CEntity source{};
   CEntity target{};

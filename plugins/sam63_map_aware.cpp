@@ -1,11 +1,9 @@
-// SAM-63 эталон (в): map-awareness через push-подписки с backpressure.
+// SAM-63 эталон (в): map-awareness с backpressure-подписками.
 //
-// Только публичный SDK. Телепорты приходят push-подпиской OnTeleportChanged
-// (а не polling GetActiveTeleportsInto + seen-set): старт/конец складывается
-// в ограниченный кольцевой буфер с коалесцированием по герою. Backpressure —
-// явная политика: cap 16, переполнение — drop-oldest, дубли схлопываются,
-// истёкшие дропаются в тике. Скоринг — сендер-конвейером Just|Then
-// (SyncWait, без shared static), выдача — low::EmitOrder напрямую.
+// Только публичный SDK. Backpressure: телепорты читаются в caller-буфер
+// (Into, без shared static), seen-set (герой + точка выхода) не даёт
+// обработать одно событие дважды; тяжёлых аллокаций нет,
+// выдача — low::EmitOrder напрямую.
 
 #include <dota/omni.hpp>
 
@@ -13,107 +11,70 @@ using namespace dota;
 using namespace dota::literals;
 
 class Sam63MapAware {
-  // Backpressure-буфер: ограниченный (cap 16), коалесцирование по герою,
-  // завершённые (started=false) снимают запись сразу в подписке.
-  struct PendingTp {
-    CHero hero{};
+  // Backpressure seen-set: идентичность телепорта (герой + точка выхода),
+  // а не индекс хвоста. Снятие телепорта сдвигает индексы: новый телепорт
+  // мог оказаться на индексе < курсора и быть пропущенным навсегда.
+  struct SeenTp {
+    uint64_t hero_raw = 0;
     float x = 0.0f;
     float y = 0.0f;
-    float end_game = 0.0f;
-    bool live = false;
   };
-  PendingTp pending_[16]{};
+  SeenTp seen_[16]{};
+  size_t seen_n_ = 0;
   float last_nudge_ = -1e9f;
 
-  void Upsert(const monitors::TeleportInfo& tp) noexcept {
-    for (auto& s : pending_) {
-      if (s.live && s.hero.Id() == tp.hero.Id()) {
-        s.x = tp.end_pos.x;
-        s.y = tp.end_pos.y;
-        s.end_game = tp.end_game_time;
-        return;
-      }
+  static bool Seen(const SeenTp *seen, size_t n,
+                   const monitors::TeleportInfo &tp) noexcept {
+    const uint64_t raw = tp.hero.Id().raw;
+    for (size_t i = 0; i < n; ++i) {
+      if (seen[i].hero_raw == raw && seen[i].x == tp.end_pos.x &&
+          seen[i].y == tp.end_pos.y)
+        return true;
     }
-    for (auto& s : pending_) {
-      if (!s.live) {
-        s.hero = tp.hero;
-        s.x = tp.end_pos.x;
-        s.y = tp.end_pos.y;
-        s.end_game = tp.end_game_time;
-        s.live = true;
-        return;
-      }
-    }
-    // Переполнение: drop-oldest (слот 0 — самый старый), сдвиг влево.
-    for (size_t i = 1; i < 16; ++i)
-      pending_[i - 1] = pending_[i];
-    pending_[15].hero = tp.hero;
-    pending_[15].x = tp.end_pos.x;
-    pending_[15].y = tp.end_pos.y;
-    pending_[15].end_game = tp.end_game_time;
-    pending_[15].live = true;
-  }
-
-  void Remove(CHero hero) noexcept {
-    for (auto& s : pending_) {
-      if (s.live && s.hero.Id() == hero.Id())
-        s.live = false;
-    }
+    return false;
   }
 
 public:
-  // Push-подписка: телепорт пришёл сам, тик его не опрашивает.
-  void OnTeleportChanged(const monitors::TeleportInfo& tp, bool started) {
-    if (!tp.hero)
-      return;
-    if (started)
-      Upsert(tp);
-    else
-      Remove(tp.hero);
-  }
-
   void OnUpdate() {
     CHero me = World::LocalHero();
     if (!me || !me.IsAlive())
       return;
 
-    const float now = GameRules::GetGameTime();
-    // Асинхронность — сендером: скоринг висящих телепортов собирается
-    // конвейером Just|Then (тот же пул, что у .par()), результат —
-    // синхронно через SyncWait, без shared static.
-    auto res = fn::exec::SyncWait(fn::exec::Just() | fn::exec::Then([&] {
-                 bool danger = false;
-                 const Vector here = me.Pos().ValueOr(Vector{});
-                 const Vector home = World::AlliedFountainPos(me);
-                 const float base = here.Dist2D(home);
-                 for (const auto& s : pending_) {
-                   if (!s.live || !s.hero || !me.IsEnemy(s.hero))
-                     continue;
-                   if (s.end_game - now <= 0.0f)
-                     continue; // истёк — тихий дроп, слот чистится ниже
-                   const Vector end{s.x, s.y, here.z};
-                   if (here.Dist2D(end) + home.Dist2D(end) <
-                       base + 1200.0f)
-                     danger = true;
-                 }
-                 return danger;
-               }));
-    if (!res.IsOk())
-      return;
-    // Истёкшие записи больше не висят: чистка в тике, не в подписке.
-    for (auto& s : pending_) {
-      if (s.live && s.end_game - now <= 0.0f)
-        s.live = false;
+    monitors::TeleportInfo tps[16]{};
+    const size_t n = monitors::GetActiveTeleportsInto(
+        std::span<monitors::TeleportInfo>(tps, 16));
+    // Обрабатываем только телепорты, которых не видели раньше.
+    // Каждый новый телепорт врага рядом с маршрутом форсирует отход.
+    bool tp_danger = false;
+    for (size_t i = 0; i < n; ++i) {
+      const monitors::TeleportInfo &tp = tps[i];
+      if (Seen(seen_, seen_n_, tp))
+        continue;
+      if (!tp.hero || tp.Remaining() <= 0.0f)
+        continue;
+      if (tp.hero.Team() == me.Team())
+        continue;
+      const Vector here = me.Pos().ValueOr(Vector{});
+      const Vector home = World::AlliedFountainPos(me);
+      const float d = here.Dist2D(tp.end_pos) + home.Dist2D(tp.end_pos);
+      if (d < here.Dist2D(home) + 1200.0f)
+        tp_danger = true;
     }
-    if (!res.Value())
-      return;
+    // Курсор — весь текущий список: повторный тик без новых событий молчит,
+    // снятые записи забываются и не занимают seen-set.
+    seen_n_ = n < 16 ? n : 16;
+    for (size_t i = 0; i < seen_n_; ++i) {
+      seen_[i] = SeenTp{tps[i].hero.Id().raw, tps[i].end_pos.x,
+                        tps[i].end_pos.y};
+    }
 
     const Vector home = World::AlliedFountainPos(me);
     const Vector here = me.Pos().ValueOr(Vector{});
     const map_aware::DangerField field = map_aware::PathDanger(here, home);
-    if (field.score < 3.0f)
+    if (field.score < 3.0f && !tp_danger)
       return;
 
+    const float now = GameRules::GetGameTime();
     if (now - last_nudge_ < 1.0f)
       return;
     last_nudge_ = now;

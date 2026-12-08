@@ -60,6 +60,8 @@
 ### samariums · 2026-12-06
 Проверка 2026-12-06 вечер. PR f3ntan1l #12: dirty, ревью бота — CHANGES_REQUESTED, сборка/тесты не запускались, пересечение эталонов с SAM-62. В Todo.
 
+--- merge: ниже оба варианта плана автора (HEAD — раунд §4.1 кодом,
+origin/dev — раунд orders.rs); оба сохранены, актуальный — HEAD ---
 ---
 
 ### samariums · 2026-12-07
@@ -207,6 +209,120 @@
  tools/refgate/negatives/g13-getx.bad.hpp          |    5 +
  tools/refgate/refgate.py                          |   68 +
  92 files changed, 4956 insertions(+), 5690 deletions(-)
+--- конец HEAD-плана; ниже dev-вариант плана (orders.rs) ---
+## План автора (PLAN.md, dev-вариант)
+# PLAN.md — SAM-63 (служебный, в коммит не попадает)
+
+## Статус входа (проверено чтением кода, без сборки)
+- low.hpp — первоклассный low 1:1, без скрытой логики и capability-стен.
+- umbrella_parity.hpp — шим только из инклюдов, ноль инклюдеров в дереве.
+- GetX/X-дублей нет (только комментарии); ReadField/VCall публичны — так
+  велит поправка владельца (API ничего не прячет).
+- 8 эталонов sam63_* (+low) в plugins/, включены в tests TU (DOTA_SCRIPT
+  нейтрализован), исполняются в RunSuite40Sam63.
+- docs/plugin-authoring.md переписан под 3 слоя; parity_coverage.md: 0 открытых.
+- layered_reference.cpp (SAM-62) — отдельный файл/класс/сьют, пересечений нет.
+
+## Остаток (эта попытка)
+1. Stale-ссылка на umbrella как дом: `tools/codegen-rs/src/orders.rs:13`
+   (док) и `:263` (шаблон `issue_hpp`), продукт
+   `sdk/include/dota/generated/orders_issue.gen.hpp:11-13`.
+   SubmitTagged определён в `dota/orders.hpp:304`. Править парой
+   шаблон+продукт, иначе `just orders-check` покраснеет.
+2. ASCII-only в generated-комментарии (файл сейчас чистый ASCII).
+3. Проверка поиском: ноль `umbrella_parity`-инклюдов, ноль GetX-определений,
+   поля OrderEvent/SoAEntityView и вербы low:: на месте.
+4. Итоговый отчёт (без сборки: машина слабая, CI — после PR поллера).
+
+## Выполнено
+- [x] Аудит поверхности и план
+- [x] Правка orders.rs (док + шаблон) и orders_issue.gen.hpp (продукт)
+- [ ] Отчёт
+
+
+## Состав PR (git diff --stat против `dev`)
+```
+ TASK-CONFLICT-1.md                              |   18 -
+ TASK-REVIEW-3-1.md                              | 3010 -----------------------
+ TASK-REVIEW-3-2.md                              |  730 ------
+ TASK-SURVEY-3.md                                |  183 +-
+ TASK-SURVEY-4.md                                |  241 ++
+ TASK-SURVEY-5.md                                |  265 ++
+ TASK-SURVEY-6.md                                |  267 ++
+ docs/plugin-authoring.md                        |   94 +-
+ plugins/b2_probe.cpp                            |    4 +-
+ plugins/clean_mod_example.cpp                   |    6 +-
+ plugins/easy_script.cpp                         |    2 +-
+ plugins/example_umbrella.cpp                    |    4 +-
+ plugins/first_script.cpp                        |    2 +-
+ plugins/hud_augmenter.cpp                       |    2 +-
+ plugins/industrial_showcase.cpp                 |   10 +-
+ plugins/safe_auto_farmer.cpp                    |   18 +-
+ plugins/sam63_farm_assist.cpp                   |   35 +
+ plugins/sam63_farm_assist_low.cpp               |   57 +
+ plugins/sam63_lion_combo.cpp                    |   53 +
+ plugins/sam63_lion_combo_low.cpp                |  115 +
+ plugins/sam63_map_aware.cpp                     |   66 +
+ plugins/sam63_map_aware_low.cpp                 |   79 +
+ plugins/sam63_threat_par.cpp                    |   70 +
+ plugins/sam63_threat_par_low.cpp                |   94 +
+ plugins/sam68_stacker.cpp                       |    9 +-
+ plugins/sam68_tinker_farm.cpp                   |   14 +-
+ plugins/sam68_ward_tri.cpp                      |    4 +-
+ plugins/starter_script.cpp                      |    2 +-
+ plugins/tinker_brain.cpp                        |  153 +-
+ plugins/tinker_typed_controller.cpp             |    2 +-
+ plugins/universal_guardian.cpp                  |    2 +-
+ sdk/include/dota/arena_soa.hpp                  |    7 +-
+ sdk/include/dota/automation.hpp                 |   18 +-
+ sdk/include/dota/channel_state.hpp              |    7 +-
+ sdk/include/dota/clash.hpp                      |   91 +-
+ sdk/include/dota/combat.hpp                     |   25 +-
+ sdk/include/dota/combo.hpp                      |   23 +-
+ sdk/include/dota/context.hpp                    |    3 +-
+ sdk/include/dota/core_entities.hpp              |  226 +-
+ sdk/include/dota/core_objects.hpp               |   16 +-
+ sdk/include/dota/damage.hpp                     |   14 +-
+ sdk/include/dota/dx.hpp                         |   43 +-
+ sdk/include/dota/dx_combo.hpp                   |    2 +-
+ sdk/include/dota/engine_io.hpp                  |  163 +-
+ sdk/include/dota/entities.hpp                   |  256 +-
+ sdk/include/dota/farm.hpp                       |   15 +-
+ sdk/include/dota/generated/items/items.gen.hpp  |    2 +-
+ sdk/include/dota/generated/orders_issue.gen.hpp |    6 +-
+ sdk/include/dota/hud_ui.hpp                     |    2 +-
+ sdk/include/dota/human.hpp                      |   52 +-
+ sdk/include/dota/low.hpp                        |  301 +++
+ sdk/include/dota/map_aware.hpp                  |   33 +-
+ sdk/include/dota/match_objects.hpp              |    2 +-
+ sdk/include/dota/monitors.hpp                   |  121 +-
+ sdk/include/dota/nav_anim.hpp                   |    2 +-
+ sdk/include/dota/omni.hpp                       |    2 +-
+ sdk/include/dota/orders.hpp                     |  128 +-
+ sdk/include/dota/play.hpp                       |   16 +-
+ sdk/include/dota/player_economy.hpp             |   45 +-
+ sdk/include/dota/prediction.hpp                 |   31 +-
+ sdk/include/dota/query.hpp                      |   61 +-
+ sdk/include/dota/save_select.hpp                |    6 +-
+ sdk/include/dota/script.hpp                     |    8 +-
+ sdk/include/dota/services.hpp                   |  148 ++
+ sdk/include/dota/tactical_intelligence.hpp      |   55 +-
+ sdk/include/dota/targeting.hpp                  |    4 +-
+ sdk/include/dota/threat.hpp                     |   19 +-
+ sdk/include/dota/traits.hpp                     |    7 +-
+ sdk/include/dota/types.hpp                      |    2 +-
+ sdk/include/dota/umbrella_parity.hpp            | 1213 +--------
+ sdk/include/dota/vscript_entities.hpp           |    6 +-
+ sdk/include/dota/vscript_global.hpp             |    2 +-
+ sdk/include/dota/world_objects.hpp              |  208 +-
+ tests/fentanyl_sdk_tests.cpp                    |  371 ++-
+ tests/test_omni_plugin.cpp                      |   16 +-
+ tools/check/canon_names.md                      |  105 +
+ tools/check/parity_coverage.md                  |   28 +
+ tools/codegen-rs/src/items.rs                   |    2 +-
+ tools/codegen-rs/src/orders.rs                  |    4 +-
+ 79 files changed, 4014 insertions(+), 5514 deletions(-)
+--- конец dev-варианта плана ---
 
 ```
 

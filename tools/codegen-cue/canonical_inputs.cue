@@ -34,6 +34,8 @@ codegenInputs: [
     {flag: "--schema-tables", note: "schema-dump derived JSON (live game dump)", source: "live-dump"},
     {flag: "--unit-tables", note: "schema-dump derived JSON (live game dump)", source: "live-dump"},
     {flag: "--game-tables", note: "schema-dump derived JSON (live game dump)", source: "live-dump"},
+    {flag: "--gc-messages", note: "gcMessages export (per-message GC roster)", source: "cue"},
+    {flag: "--protobuf-fields", note: "committed protobuf_fields.gen.hpp snapshot", source: "repo"},
     {flag: "--domain-ids", note: "domain-ids JSON (live game-database emit only)", source: "live-dump"},
     {flag: "--lua-abilities", note: "deleted lua probe output — unavailable, no new consumers", source: "legacy-lua"},
     {flag: "--lua-behaviors", note: "deleted lua probe output — unavailable, no new consumers", source: "legacy-lua"},

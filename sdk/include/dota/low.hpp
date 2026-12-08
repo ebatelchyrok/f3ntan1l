@@ -297,6 +297,7 @@ inline fn::Option<float> NpcMaxMana(Handle h) noexcept {
     return {};
   return fn::Option<float>{detail::g_Api->NPC_GetMaxMana(h)};
 }
+}
 
 // ---- состояние способностей 1:1 (те же вербы, что у CAbility) ----
 

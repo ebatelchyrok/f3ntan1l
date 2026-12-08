@@ -169,6 +169,9 @@ void OnUnitAnimationEnd(const UnitAnimationState&);
 void OnParticleCreate(const ParticleCreateEvent&);
 void OnGameStateChange(Enum::GameState old_st, Enum::GameState new_st);
 void OnGameEventEx(const events::GameEventView&); // typed payload views — см. §7
+// legacy Abi (гейт G11, канон — доменные строки выше):
+void OnUnitAnimation(const UnitAnimationStateAbi&); // legacy Abi, домен — в планах §4.1
+void OnGameEvent(const GameEventAbi&); // legacy транспорт, см. §7
 void OnChat(const ChatLineEvent&);
 void OnKeyEvent(const KeyEvent&);
 ```
