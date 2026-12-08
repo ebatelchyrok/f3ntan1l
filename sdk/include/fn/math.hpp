@@ -36,4 +36,18 @@ inline float Atan2(float y, float x) noexcept {
   return detail::g_Crt->Atan2(y, x);
 }
 
+// Overflow-safe hypotenuse composed over the Sqrt verb (CrtApi has no Hypot
+// verb, and <cmath> is banned in COFF): scaled so x*x can never overflow —
+// hypotf-equivalent for finite inputs, unlike Sqrt(x*x + y*y).
+inline float Hypot(float x, float y) noexcept {
+  FN_ASSERT(detail::g_Crt && detail::g_Crt->Sqrt,
+            "fn::CrtApi::Sqrt not initialized");
+  float ax = x < 0.0f ? -x : x;
+  float ay = y < 0.0f ? -y : y;
+  float m = ax > ay ? ax : ay;
+  if (m == 0.0f) return 0.0f;
+  float r = (ax < ay ? ax : ay) / m;
+  return m * detail::g_Crt->Sqrt(1.0f + r * r);
+}
+
 } // namespace fn

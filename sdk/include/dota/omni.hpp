@@ -83,6 +83,8 @@
 #include "fn/ring_buffer.hpp"
 #include "fn/scratch_kv.hpp"
 #include "fn/variant.hpp"
+#include "fn/math.hpp"
+#include "fn/time.hpp"
 #include "sdk/foundation.hpp"
 
 // NOTE: the backward-compat alias `namespace nx = ::fn` (AGENTS.md) lives in

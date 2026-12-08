@@ -58,100 +58,86 @@
 Проверка 2026-12-06 вечер. PR f3ntan1l #13: dirty — мерж невозможен, несмотря на APPROVE бота (он расходится с ревью Muse). Блокеры: сборка не гонялась после снятия зонтичных инклюдов, бюджеты подняты вместо дизайн-целей (~94КБ при цели T0 ≤25КБ), BoundNanoTime −1.0 вместо 0.0. Rebase + фиксы. В Todo.
 
 ## План автора (PLAN.md)
-# PLAN.md — SAM-61 (служебный, в коммит не включать)
+# SAM-61 — план (служебный, в коммит не попадает)
 
-## Статус
-Продолжение прошлой попытки (PR #13, REQUEST_CHANGES владельца 2026-12-06).
-Shell сломан (bubblewrap), сборка локально запрещена правилами — проверка чтением кода.
-Кодовых правок не потребовалось: все 5 блокеров уже закрыты в дереве (проверено ниже).
+Контекст: ветка содержит коммиты прошлой попытки (PR #13); ревью владельца
+2026-12-06 — REQUEST_CHANGES, 5 блокеров. Shell недоступен (bubblewrap сломан)
+и сборка/тесты локально запрещены правилами — проверка только чтением кода,
+зелёный CI даст поллер после PR.
 
-## Шаг 1. Блокеры ревью — ПРОВЕРЕНО, закрыты в дереве
-- [x] (1) PR dirty — процессное, за поллером (rebase/merge), не код.
-- [x] (2) Сборка после снятия зонтиков — локально запрещена; статически:
-      umbrella-инклюдов в `sdk/include` нет, прямых `<cmath>/<cstdio>/<algorithm>/`
-      `<random>/<iostream>` в `fn/` нет. Зелёный CI — за GitHub Actions после PR.
-- [x] (3) Пины бюджетов — осознанный антирост, задокументирован:
-      `docs/fn_runtime.md` §6 + комментарии `justfile:497-523`. Без правок.
-- [x] (4) `BoundNanoTime() = -1.0` — аудит всех читателей `->NanoTime`:
-      только `fn/time.hpp` (HasClock пробует `>= 0.0`, NowSeconds `FN_ASSERT >= 0.0`)
-      и `fn/exec.hpp:1761` ExecNowSec (сентинел; 3 spin-сайта гардят `t0 >= 0.0`:
-      exec SyncWaitTimeout + task JoinHandle::Join + task Scope::JoinAll).
-      Других читателей нет. Без правок.
-- [x] (5) `speculate.hpp:31` forward `struct SnapshotView` == `struct SnapshotView`
-      в `dota/snapshot.hpp:51`, C4099 нет. `par_query.hpp` берёт полный тип
-      через `dota/snapshot.hpp:19`. Без правок.
-
-## Шаг 2. Добор fn:: — DONE (проверка, без добора)
-Состав/тиры/заимствования/исключения/слои — в `docs/fn_runtime.md` (§1–§5).
-Новых сценариев из эталонов [1/8] / гл. 6–8, требующих новых примитивов,
-чтением не выявлено; раздув запрещён критерием §5.2. Новых заголовков нет.
-
-## Шаг 3. Слои — DONE (проверка)
-`fn::CrtApiTable()` первоклассный (crt.hpp:64); `math.hpp`/`time.hpp` — тонкие
-1:1 обёртки с FN_ASSERT; тройной пример low-level/core/смесь — дока §5;
-`speculate.hpp:9-12` даёт low-level эквивалент. Без правок.
-
-## Шаг 4. Верификация — чтением кода (сборка/тесты — CI после PR)
-- [x] Тесты: HasClock зонд unbound/bound + `NowSeconds() >= 0.0`
-      (tests/fentanyl_sdk_tests.cpp:12818-12832); RunSuite42 в файле.
-- [x] Tombstones `fn/core_stl.hpp`, `fn/ext.hpp`, `nx/core_stl.hpp` с `#error`.
-- [ ] Нужна живая проверка владельца: зелёный CI (build + `fn-budget-check`
-      + аудит `.obj` + сьюты). За поллером/Actions.
-- [ ] Поллеру: PR dirty + `TASK-SURVEY-*.md` на диске — убрать из diff
-      (`git rm`, не коммитить служебное). Не моё: нет shell, удаление чужих
-      файлов запрещено.
+- [x] 1. Прочитать поправку владельца (слои low-level/core/opt-in), ponytail-скилл.
+- [x] 2. Блокер (5) speculate.hpp class-key: forward `struct SnapshotView`
+      == реальному `struct SnapshotView` (dota/snapshot.hpp:51) — C4099 нет,
+      правок не нужно.
+- [x] 3. Блокер (4) BoundNanoTime −1.0: полный аудит потребителей.
+      NanoTime-читатели: time.hpp HasClock/NowSeconds, exec.hpp ExecNowSec.
+      Потребители ExecNowSec: SyncWaitTimeout/SyncWait, JoinHandle::Join,
+      Scope::JoinAll (t0>=0), IsExpired, OverBudget/TickOverBudget,
+      with_deadline/timeout-сиды. Все держат −1.0. Отдельно: dota/spaces.hpp
+      Clocks::Real читает сырой верб напрямую (свой 0.0f-фолбэк,
+      внутри дерева вызовов нет) — вне blast radius.
+- [ ] 4. Правка: дополнить аудит-комментарий в runtime_bind.hpp полным
+      списком потребителей (сейчас перечислены только 3 спин-сайта).
+- [ ] 5. Правка: docs/fn_runtime.md §6 — убрать вводящее «подтверждено ревью»,
+      пины — антирост-мера, зафиксированная по итогам REQUEST_CHANGES.
+- [ ] 6. Блокеры (1)(2): dirty-PR/rebase и зелёный CI — за поллером
+      (мне запрещены git-операции и локальная сборка); итог — комментарий
+      для поллера в финальном отчёте.
 
 
 ## Состав PR (git diff --stat против `dev`)
 ```
- TASK-CONFLICT-1.md                                 |  27 ++++
- TASK-SURVEY-3.md                                   | 163 +++++++++++++------
- TASK-SURVEY-4.md                                   | 145 +++++++++++++++++
- TASK-SURVEY-5.md                                   | 160 ++++++++++++++++++
- TASK-SURVEY-6.md                                   | 180 +++++++++++++++++++++
- docs/fn_runtime.md                                 | 175 ++++++++++++++++++++
- justfile                                           |  93 ++++++++---
- plugins/sam68_stacker.cpp                          |   4 +-
- plugins/tinker_brain.cpp                           |  67 ++++----
+ TASK-CONFLICT-1.md                                 |  19 +
+ TASK-SURVEY-1.md                                   | 234 ++++++-------
+ TASK-SURVEY-2.md                                   | 293 +++++++---------
+ TASK-SURVEY-3.md                                   | 384 +++++++--------------
+ TASK-SURVEY-4.md                                   | 305 ++++++++--------
+ TASK-SURVEY-5.md                                   | 331 ++++++++----------
+ TASK-SURVEY-6.md                                   | 340 +++++++++---------
+ docs/fn_runtime.md                                 | 179 ++++++++++
+ justfile                                           | 100 ++++--
+ plugins/sam68_stacker.cpp                          |   2 +-
+ plugins/tinker_brain.cpp                           |  62 ++--
  sdk/include/dota/arena_soa.hpp                     |   2 +-
- sdk/include/dota/async.hpp                         |   2 +-
+ sdk/include/dota/async.hpp                         |   3 +-
  sdk/include/dota/awareness.hpp                     |   2 +-
  sdk/include/dota/combat.hpp                        |   2 +-
- sdk/include/dota/detail/runtime_bind.hpp           |  12 +-
+ sdk/include/dota/detail/runtime_bind.hpp           |  18 +-
  sdk/include/dota/engine_io.hpp                     |   1 +
- sdk/include/dota/entities.hpp                      |   4 +-
+ sdk/include/dota/entities.hpp                      |  10 +-
  sdk/include/dota/entity_map.hpp                    |   4 +-
  sdk/include/dota/events.hpp                        |   1 +
  .../dota/generated/game_event_payloads.gen.hpp     |   4 +-
  sdk/include/dota/human.hpp                         |   4 +-
+ sdk/include/dota/low.hpp                           |   2 +-
  sdk/include/dota/match_objects.hpp                 |   2 +
  sdk/include/dota/menu_and_callbacks.hpp            |   1 +
- sdk/include/dota/omni.hpp                          |  24 ++-
+ sdk/include/dota/omni.hpp                          |  25 +-
  sdk/include/dota/par_query.hpp                     |   3 +-
  sdk/include/dota/phase.hpp                         |   2 +-
  sdk/include/dota/snapshot.hpp                      |   2 +-
- sdk/include/dota/tactical_intelligence.hpp         |   4 +-
+ sdk/include/dota/tactical_intelligence.hpp         |   3 +-
  sdk/include/dota/units.hpp                         |   5 +-
  sdk/include/dota/vscript_global.hpp                |   1 +
  sdk/include/fn/algo.hpp                            |   2 +-
  sdk/include/fn/bitset.hpp                          |   2 +-
- sdk/include/fn/core_stl.hpp                        |  50 +-----
+ sdk/include/fn/core_stl.hpp                        |  50 +--
  sdk/include/fn/crt.hpp                             |   3 +
  sdk/include/fn/exec.hpp                            |   4 +-
- sdk/include/fn/ext.hpp                             |  22 ++-
+ sdk/include/fn/ext.hpp                             |  22 +-
  sdk/include/fn/fixed.hpp                           |   1 -
  sdk/include/fn/fn.hpp                              |   1 +
- sdk/include/fn/math.hpp                            |  39 +++++
+ sdk/include/fn/math.hpp                            |  39 +++
  sdk/include/fn/parallel.hpp                        |   2 +-
  sdk/include/fn/rand.hpp                            |   2 -
  sdk/include/fn/scratch.hpp                         |   2 +-
  sdk/include/fn/speculate.hpp                       |   9 +-
  sdk/include/fn/str.hpp                             |   2 +-
  sdk/include/fn/task.hpp                            |   4 +-
- sdk/include/fn/time.hpp                            |  74 +++++++++
+ sdk/include/fn/time.hpp                            |  74 ++++
  sdk/include/nx/core_stl.hpp                        |   9 +-
- tests/fentanyl_sdk_tests.cpp                       |  65 +++++++-
- 47 files changed, 1196 insertions(+), 193 deletions(-)
+ tests/fentanyl_sdk_tests.cpp                       |  65 +++-
+ 50 files changed, 1406 insertions(+), 1233 deletions(-)
 
 ```
 

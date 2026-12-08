@@ -6,6 +6,7 @@
 #include "fn/option.hpp"
 #include "fn/parallel.hpp"
 #include "fn/result.hpp"
+#include "fn/variant.hpp"
 
 #include <atomic>
 #include <cstddef>

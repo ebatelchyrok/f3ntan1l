@@ -19,7 +19,7 @@
 
 #include <dota/omni.hpp>
 
-#include <cmath>
+#include <fn/math.hpp>
 
 using namespace dota;
 using namespace dota::literals;
@@ -81,7 +81,7 @@ public:
             if (!gate_.TryAcquire(StackerTuning::kOrderGap)) return;
             const Vector me_pos = me.Pos().ValueOr(Vector{});
             Vector dir{center.x - me_pos.x, center.y - me_pos.y, 0.0f};
-            const float len = std::hypot(dir.x, dir.y);
+            const float len = fn::Hypot(dir.x, dir.y);
             if (len < 1.0f) {
                 dir = Vector{1.0f, 0.0f, 0.0f};
             } else {

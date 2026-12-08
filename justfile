@@ -516,7 +516,8 @@ vscript-coverage-check:
 # fn/ source size (every fn/*.hpp: tiered plus the tombstones and
 # untiered variant.hpp) as an anti-growth
 # pin, not a tier budget — "variant вне тирового учёта" (docs/fn_runtime.md
-# §2) covers the T0/T1 sums and the tier rule, which stay tiered-only.
+# §2) covers the T0/T1 sums (tiered-only); the transitive tier-closure check
+# exempts the untiered variant edge (sole tiered includer: fn/exec.hpp).
 # Umbrella edges are banned repo-wide: no sdk header may include
 # fn/core_stl.hpp or nx/core_stl.hpp (both are tombstones, like ext.hpp);
 # dota/omni.hpp lists the full granular surface explicitly.
@@ -577,7 +578,7 @@ fn-budget-check:
         }
         $seen.Remove($h)
         foreach ($d in $seen.Keys) {
-            if ($d -eq 'core_stl' -or $d -eq 'ext') { continue }
+            if ($d -eq 'core_stl' -or $d -eq 'ext' -or $d -eq 'variant') { continue }
             if (-not $tier.ContainsKey($d)) { Write-Error "fn-budget-check FAIL: $h.hpp pulls untiered fn/$d.hpp transitively"; exit 1 }
             if ($tier[$d] -gt $tier[$h]) { Write-Error "fn-budget-check FAIL: tier $($tier[$h]) file $h.hpp pulls higher-tier fn/$d.hpp transitively"; exit 1 }
         }

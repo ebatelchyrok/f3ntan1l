@@ -13722,6 +13722,9 @@ bool RunSuite42(const HostBindings &host,
     CHECK_NEAR(fn::Cos(0.0f), 1.0f, 1e-6f);
     CHECK_NEAR(fn::Atan2(0.0f, 1.0f), 0.0f, 1e-6f);
     CHECK_NEAR(fn::Atan2(1.0f, 0.0f), 1.5707963f, 1e-4f);
+    CHECK_NEAR(fn::Hypot(3.0f, 4.0f), 5.0f, 1e-5f);
+    CHECK_NEAR(fn::Hypot(0.0f, 0.0f), 0.0f, 1e-6f);
+    CHECK_NEAR(fn::Hypot(3e19f, 4e19f), 5e19f, 5e13f);
   }
   std::printf("[Suite 42] PASSED\n");
   return true;

@@ -6,7 +6,6 @@
 #include <fn/strbuf.hpp>
 
 #include <array>
-#include <cmath>
 
 using namespace dota;
 using namespace dota::literals;
@@ -412,7 +411,7 @@ private:
         float maxr = kMarchCastRange - TinkerBrainPolicy::kMarchRangeBuffer.units;
         AngleDeg theta{(w_arm_ == 2) ? kWXArmB : kWXArmA};
         float dx = aim.x - me_pos.x, dy = aim.y - me_pos.y;
-        float dl = std::hypot(dx, dy);
+        float dl = fn::Hypot(dx, dy);
         if (dl <= 1.0f) return aim;
 
         float rad = theta.AsRadians().value();
@@ -427,7 +426,7 @@ private:
         Vec3 aim = ss.aim;
         float ux = ss.paired ? (ss.partner_center.x - aim.x) : (aim.x - me_pos.x);
         float uy = ss.paired ? (ss.partner_center.y - aim.y) : (aim.y - me_pos.y);
-        float ul = std::hypot(ux, uy);
+        float ul = fn::Hypot(ux, uy);
         if (ul < 1.0f) { ux = 1.0f; uy = 0.0f; } else { ux /= ul; uy /= ul; }
 
         AngleDeg spin{90.0f * static_cast<float>(cast_idx)};
@@ -574,7 +573,7 @@ private:
         if (spot_.stand_spot.paired) {
             float ux = spot_.stand_spot.partner_center.x - spot_.center.x;
             float uy = spot_.stand_spot.partner_center.y - spot_.center.y;
-            float ul = (fn::Max)(1.0f, std::hypot(ux, uy));
+            float ul = (fn::Max)(1.0f, fn::Hypot(ux, uy));
             ux /= ul; uy /= ul;
             const Vector me_pos = me.Pos().ValueOr(Vector{});
             float ox = me_pos.x - aim.x, oy = me_pos.y - aim.y;
@@ -685,7 +684,7 @@ private:
             if (srv_->ChannelThreatNear(me.Pos().ValueOr(Vector{}), &threat_pos)) {
                 const Vector me_pos_t = me.Pos().ValueOr(Vector{});
                 float dx = me_pos_t.x - threat_pos.x, dy = me_pos_t.y - threat_pos.y;
-                float dl = (fn::Max)(1.0f, std::hypot(dx, dy));
+                float dl = (fn::Max)(1.0f, fn::Hypot(dx, dy));
                 float step = TinkerBrainPolicy::kThreatRetreatDist.units;
                 orders_->SubmitMoveTo(me, {me_pos_t.x + dx / dl * step, me_pos_t.y + dy / dl * step, me_pos_t.z}, Enum::OrderPriority::StandardCast);
                 return;
@@ -857,7 +856,7 @@ private:
 
         Vec3 fpos = srv_->FriendlyFountainPos();
         float dx = fpos.x - spot_.center.x, dy = fpos.y - spot_.center.y;
-        float dl = (fn::Max)(1.0f, std::hypot(dx, dy));
+        float dl = (fn::Max)(1.0f, fn::Hypot(dx, dy));
         float flee = TinkerBrainPolicy::kStackFleeDist.units;
         orders_->SubmitMoveTo(me, {spot_.center.x + dx / dl * flee, spot_.center.y + dy / dl * flee, me.Pos().ValueOr(Vector{}).z}, Enum::OrderPriority::Refill);
     }
