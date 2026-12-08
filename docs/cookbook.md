@@ -414,6 +414,8 @@ public:
       }
       return dota::Enum::Flow::Continue;
     };
+    // Ручной путь вне AutoWire; штатный авторский путь — доменный колбэк
+    // `OnEntityHurt(const EntityHurtEvent &)` (см. начало §14).
     hurt_watch_ = dota::ScopedHook(dota::Topic::OnEntityHurt, cb);
     return hurt_watch_.HasValue();
   }
