@@ -21,6 +21,7 @@
 // World events. The argument types are the ones AutoWire already binds.
 //   void OnEntityCreate(CEntity)   // фаза Spawning (dota::SpawnPhase):
 //                                  // часть полей ещё пуста, чтения — Option
+//   void OnEntityCreate(CEntity, SpawnPhase)  // та же доставка + фаза в сигнатуре
 //   void OnEntityDestroy(CEntity)
 //   void OnEntityHurt(const EntityHurtEvent&)
 //   void OnEntityKilled(const EntityKilledEvent&)
@@ -47,6 +48,7 @@
 //   void OnUpdateEx(float dt)
 //   void OnNpcSpawned(CNPC)  OnNpcDying(CNPC)   // onSpawned: полный доступ,
 //                                              // сущность валидна (if (unit))
+//   void OnNpcSpawned(CNPC, SpawnPhase)        // та же доставка + фаза в сигнатуре
 //   void OnSetDormant(CNPC, bool dormant)
 //   void OnModifierUpdate(CNPC parent, CModifier)
 //   void OnUnitAddGesture(const GestureEvent&)

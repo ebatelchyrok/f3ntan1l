@@ -5,6 +5,7 @@
 #include "dota/events.hpp"
 #include "dota/monitors.hpp"
 #include "dota/net.hpp"
+#include "dota/phase.hpp"
 #include "dota/prediction.hpp"
 #include "dota/services.hpp"
 #include "fn/strbuf.hpp"
@@ -995,7 +996,29 @@ void AutoWireCallbacks(ScriptT *instance, int32_t priority = 500) noexcept {
         instance, priority);
   }
 
-  if constexpr (requires(CEntity e) { instance->OnEntityCreate(e); }) {
+  // §4.4 (SAM-63): фаза — в доставке, а не в сноске. OnEntityCreate =
+  // Spawning: часть полей ещё пуста, чтения — Option, а не нули. Форма с
+  // фазой предпочтительна; одноаргументная сохранена для совместимости.
+  if constexpr (requires(CEntity e, SpawnPhase ph) {
+                  instance->OnEntityCreate(e, ph);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnEntityCreate,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(CEntity)) {
+            static_cast<ScriptT *>(p)->OnEntityCreate(
+                *static_cast<const CEntity *>(payload), SpawnPhase::Spawning);
+          } else if (payload && sz >= sizeof(Handle)) {
+            static_cast<ScriptT *>(p)->OnEntityCreate(
+                CEntity(*static_cast<const Handle *>(payload)),
+                SpawnPhase::Spawning);
+          }
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  } else if constexpr (requires(CEntity e) {
+                        instance->OnEntityCreate(e);
+                      }) {
     SubscribeTrackedHook(
         Topic::OnEntityCreate,
         [](void *p, const void *payload, size_t sz) -> Enum::Flow {
@@ -1498,7 +1521,25 @@ void AutoWireCallbacks(ScriptT *instance, int32_t priority = 500) noexcept {
         instance, priority);
   }
 
-  if constexpr (requires(CNPC unit) { instance->OnNpcSpawned(unit); }) {
+  // §4.4 (SAM-63): onSpawned — это OnNpcSpawned с полным доступом
+  // (сущность валидна, `if (unit)` достаточно). Форма с фазой
+  // предпочтительна; одноаргументная сохранена для совместимости.
+  if constexpr (requires(CNPC unit, SpawnPhase ph) {
+                  instance->OnNpcSpawned(unit, ph);
+                }) {
+    SubscribeTrackedHook(
+        Topic::OnNpcSpawned,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(Handle))
+            static_cast<ScriptT *>(p)->OnNpcSpawned(
+                CNPC(*static_cast<const Handle *>(payload)),
+                SpawnPhase::Spawned);
+          return Enum::Flow::Continue;
+        },
+        instance, priority);
+  } else if constexpr (requires(CNPC unit) {
+                         instance->OnNpcSpawned(unit);
+                       }) {
     SubscribeTrackedHook(
         Topic::OnNpcSpawned,
         [](void *p, const void *payload, size_t sz) -> Enum::Flow {

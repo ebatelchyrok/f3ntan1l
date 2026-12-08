@@ -13498,6 +13498,46 @@ bool RunSuite40Sam63(const HostBindings &host,
     CHECK_NEAR(got[0].target_pos.y, home.y, 1e-3f);
   }
 
+  // (f) §4.4: SpawnPhase — в доставке, а не в сноске. Двухаргументные
+  // OnEntityCreate(CEntity, SpawnPhase) = Spawning, OnNpcSpawned(CNPC,
+  // SpawnPhase) = Spawned; одноаргументные формы по-прежнему завайрены.
+  {
+    struct SpawnPhaseRx {
+      uint32_t created = 0;
+      uint32_t spawned = 0;
+      SpawnPhase last_create = SpawnPhase::Spawned;
+      SpawnPhase last_spawn = SpawnPhase::Spawning;
+      void OnEntityCreate(CEntity, SpawnPhase ph) {
+        ++created;
+        last_create = ph;
+      }
+      void OnNpcSpawned(CNPC, SpawnPhase ph) {
+        ++spawned;
+        last_spawn = ph;
+      }
+    } rx{};
+    detail::AutoWireCallbacks(&rx);
+    const CEntity ent(Handle{creep_raw});
+    api->Hook_Publish(Topic::OnEntityCreate, &ent, sizeof(ent));
+    const Handle npc{axe_raw};
+    api->Hook_Publish(Topic::OnNpcSpawned, &npc, sizeof(npc));
+    CHECK(rx.created == 1 && rx.last_create == SpawnPhase::Spawning);
+    CHECK(rx.spawned == 1 && rx.last_spawn == SpawnPhase::Spawned);
+    detail::CleanupPluginHooks();
+
+    struct SpawnLegacyRx {
+      uint32_t created = 0;
+      uint32_t spawned = 0;
+      void OnEntityCreate(CEntity) { ++created; }
+      void OnNpcSpawned(CNPC) { ++spawned; }
+    } legacy{};
+    detail::AutoWireCallbacks(&legacy);
+    api->Hook_Publish(Topic::OnEntityCreate, &ent, sizeof(ent));
+    api->Hook_Publish(Topic::OnNpcSpawned, &npc, sizeof(npc));
+    CHECK(legacy.created == 1 && legacy.spawned == 1);
+    detail::CleanupPluginHooks();
+  }
+
   host.MockReset();
   std::printf("[Suite 40] SAM-63 PASSED\n");
   return true;

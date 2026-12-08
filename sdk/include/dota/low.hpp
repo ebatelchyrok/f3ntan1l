@@ -49,6 +49,8 @@ inline float MagicalDamageMultiplier(float resistance) noexcept {
 namespace dota::low {
 
 // ---- поля схемы: чтение/запись 1:1 (Hash32, цепочки, оффсеты из GameIR) ----
+// Hash32 здесь — валюта самого low-слоя (первоклассный по поправке владельца
+// 2026-12-06); гейт §4.1 запрещает Hash32 в доменных типах, а не здесь.
 
 // Оффсет поля из GameIR; -1 когда хост не знает пару (модуль, класс, поле).
 // CoreApiTable принимает const char* (NUL-terminated): string_view
