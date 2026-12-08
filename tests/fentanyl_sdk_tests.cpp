@@ -1,4 +1,5 @@
 #include <dota/coff_caps.hpp>
+#include <dota/detail/raw.hpp>
 #include <dota/dota.hpp>
 #include <dota/generated/game_event_fire.gen.hpp>
 #include <dota/generated/protobuf_messages.gen.hpp>
@@ -5355,8 +5356,8 @@ bool RunSuite8(const HostBindings &host,
     uint32_t hurts = 0;
     uint32_t keys = 0;
     void OnFrame() { ++frames; }
-    void OnEntityHurt(const EntityHurtEventAbi &) { ++hurts; }
-    void OnKeyEvent(const KeyEventAbi &ev) {
+    void OnEntityHurt(const EntityHurtEvent &) { ++hurts; }
+    void OnKeyEvent(const KeyEvent &ev) {
       if (ev.key == Enum::KeyCode::Space && ev.event == Enum::KeyEvent::KeyDown)
         ++keys;
     }
@@ -5728,7 +5729,7 @@ bool RunSuite10(const HostBindings &host,
   auto max_hp_opt = me.TryRead<schema::FieldId::m_iMaxHealth>();
   CHECK(max_hp_opt.has_value() && *max_hp_opt == 1200);
   CHECK(me.ReadField<int32_t>(schema::FieldId::m_iHealth) == 777);
-  CHECK(me.WriteClientField<schema::FieldId::m_flTurnRate>(0.85f));
+  CHECK(fields::Write<schema::FieldId::m_flTurnRate>(me, 0.85f));
   CHECK_NEAR(me.Read<schema::FieldId::m_flTurnRate>(), 0.85f, 1e-4f);
   CHECK_NEAR(me.TurnRate(), 0.85f, 1e-4f);
 
@@ -5816,12 +5817,23 @@ bool RunSuite10(const HostBindings &host,
     };
     AuraUnitsBlob blob{nullptr, 4, 4, 3};
     SetSchema(host, me_raw, "m_hAuraUnits", blob);
-    const auto bytes = me.ReadBlob<schema::blob::m_hAuraUnits>();
-    CHECK(sizeof(bytes.data) == 24);
-    const auto header = me.UtlVector<schema::blob::m_hAuraUnits>();
+    const auto bytes =
+        detail::raw::ReadBlob<schema::blob::m_hAuraUnits>(me.Id(), me.ModuleScope());
+    // §4.4/П10: успешное чтение — непустой Option, а не правдоподобные нули.
+    CHECK(bytes.HasValue());
+    CHECK(sizeof(bytes.Value().data) == 24);
+    const auto header = detail::raw::UtlVector<schema::blob::m_hAuraUnits>(
+        me.Id(), me.ModuleScope());
     CHECK(header.HasValue());
     CHECK(header.Value().size == 3);
     CHECK(header.Value().allocation_count == 4);
+    // Нет данных — пусто, а не 0: невалидный хэндл даёт пустой Option.
+    CHECK(!detail::raw::ReadBlob<schema::blob::m_hAuraUnits>(Handle{},
+                                                             me.ModuleScope())
+               .HasValue());
+    CHECK(!detail::raw::UtlVector<schema::blob::m_hAuraUnits>(Handle{},
+                                                              me.ModuleScope())
+               .HasValue());
   }
 
   // Unified dota::ctx facade
@@ -10711,22 +10723,28 @@ bool RunSuite32(const HostBindings &host,
     CHECK(opt.has_value() && *opt == expect);
     CHECK(me.ReadField<Handle>(schema::FieldId::m_hOwnerEntity) == expect);
 
-    // SchemaFieldRef (Prop<T>) and FieldProxy (obj["field"]) readers.
-    // NOTE: CEntity/CNPC define Field<Id>(), which hides
-    // CObject::Field<T>(name); the string-path accessor is Prop<T>.
-    auto ref = me.Prop<Handle>("m_hOwnerEntity");
-    CHECK(ref.Get() == expect);
-    CHECK(static_cast<Handle>(me["m_hOwnerEntity"]) == expect);
+    // Untyped readers (§4.1): detail::raw::Get / dota::low::GetField.
+    // The typed path is covered by Read/TryRead/ReadField above.
+    CHECK(detail::raw::Get<Handle>(me.Id(), me.ModuleScope(),
+                                       Hash("m_hOwnerEntity")) == expect);
+    CHECK(low::GetField<Handle>(me.Id(), me.ModuleScope(),
+                                     Hash("m_hOwnerEntity"))
+              .ValueOr(Handle{}) == expect);
 
     // A missing field falls back instead of returning truncated bytes.
-    CHECK(me.Prop<Handle>("m_hFentanylMissingField").Get().raw == 0u);
-    CHECK(me.Get<Handle>(Hash("m_hFentanylMissingField")) == std::nullopt);
+    CHECK(detail::raw::Get<Handle>(me.Id(), me.ModuleScope(),
+                                       Hash("m_hFentanylMissingField"))
+              .value_or(Handle{})
+              .raw == 0u);
+    CHECK(detail::raw::Get<Handle>(me.Id(), me.ModuleScope(),
+                                       Hash("m_hFentanylMissingField")) ==
+          std::nullopt);
 
     // Writers emit the 4-byte wire CHandle and round-trip through the reader.
     const uint64_t raw2 = (uint64_t{3} << 32) | 77u;
-    CHECK(ref.Set(Handle{raw2}));
+    CHECK(fields::Write<schema::FieldId::m_hOwnerEntity>(me, Handle{raw2}));
     CHECK(me.Read<schema::FieldId::m_hOwnerEntity>() == Handle{raw2});
-    CHECK(me.WriteClientField<schema::FieldId::m_hOwnerEntity>(expect));
+    CHECK(fields::Write<schema::FieldId::m_hOwnerEntity>(me, expect));
     CHECK(me.Read<schema::FieldId::m_hOwnerEntity>() == expect);
   }
 
@@ -13491,6 +13509,46 @@ bool RunSuite40Sam63(const HostBindings &host,
     CHECK(got[0].issuer == Handle{lion_raw});
     CHECK_NEAR(got[0].target_pos.x, home.x, 1e-3f);
     CHECK_NEAR(got[0].target_pos.y, home.y, 1e-3f);
+  }
+
+  // (f) §4.4: SpawnPhase — в доставке, а не в сноске. Двухаргументные
+  // OnEntityCreate(CEntity, SpawnPhase) = Spawning, OnNpcSpawned(CNPC,
+  // SpawnPhase) = Spawned; одноаргументные формы по-прежнему завайрены.
+  {
+    struct SpawnPhaseRx {
+      uint32_t created = 0;
+      uint32_t spawned = 0;
+      SpawnPhase last_create = SpawnPhase::Spawned;
+      SpawnPhase last_spawn = SpawnPhase::Spawning;
+      void OnEntityCreate(CEntity, SpawnPhase ph) {
+        ++created;
+        last_create = ph;
+      }
+      void OnNpcSpawned(CNPC, SpawnPhase ph) {
+        ++spawned;
+        last_spawn = ph;
+      }
+    } rx{};
+    detail::AutoWireCallbacks(&rx);
+    const CEntity ent(Handle{creep_raw});
+    api->Hook_Publish(Topic::OnEntityCreate, &ent, sizeof(ent));
+    const Handle npc{axe_raw};
+    api->Hook_Publish(Topic::OnNpcSpawned, &npc, sizeof(npc));
+    CHECK(rx.created == 1 && rx.last_create == SpawnPhase::Spawning);
+    CHECK(rx.spawned == 1 && rx.last_spawn == SpawnPhase::Spawned);
+    detail::CleanupPluginHooks();
+
+    struct SpawnLegacyRx {
+      uint32_t created = 0;
+      uint32_t spawned = 0;
+      void OnEntityCreate(CEntity) { ++created; }
+      void OnNpcSpawned(CNPC) { ++spawned; }
+    } legacy{};
+    detail::AutoWireCallbacks(&legacy);
+    api->Hook_Publish(Topic::OnEntityCreate, &ent, sizeof(ent));
+    api->Hook_Publish(Topic::OnNpcSpawned, &npc, sizeof(npc));
+    CHECK(legacy.created == 1 && legacy.spawned == 1);
+    detail::CleanupPluginHooks();
   }
 
   host.MockReset();

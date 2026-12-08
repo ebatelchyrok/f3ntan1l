@@ -50,8 +50,9 @@ public:
     size_t n = snap.cols.count;
     if (n > 256)
       n = 256;
-    const float my_hp = static_cast<float>(low::UnitHealth(me));
-    const Vec3 here = low::UnitPos(me);
+    const float my_hp =
+        static_cast<float>(low::UnitHealth(me).ValueOr(0));
+    const Vec3 here = low::UnitPos(me).ValueOr(Vec3{});
 
     fn::par::par_for(n, [&](size_t i) noexcept {
       const float hp = snap.cols.healths[i];

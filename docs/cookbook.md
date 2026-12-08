@@ -61,7 +61,7 @@ void Tick(CHero me) {
   }
 
   // Денай союзного крипа ниже 15% HP в радиусе атаки.
-  const Distance range{static_cast<float>(me.GetAttackRange())};
+  const Distance range = me.AttackRange();
   for (CNPC creep : World::LaneCreeps().AlliesOf(me).Alive()) {
     if (creep.HealthPct() < 0.15f &&
         me.DistanceTo(creep).units <= range.units) {
@@ -124,7 +124,7 @@ void Tick(CHero me) {
   if (verdict.save.HasValue() && verdict.save->IsReady())
     verdict.save->CastTarget(me, Enum::OrderPriority::ComboCast);
 
-  auto danger = map_aware::PathDanger(me.GetAbsOrigin(),
+  auto danger = map_aware::PathDanger(me.Pos().ValueOr(Vector{}),
                                       World::AlliedFountainPos(me));
   me.MoveTo(danger.safest);
 }
@@ -147,7 +147,7 @@ void Tick(CHero me) {
 
   // WardSpot — эвристика без ABI-базы вард-спотов (UNVERIFIED):
   // кольцо сэмплов вокруг zone, фильтр IsTraversable + HasLineOfSight.
-  if (auto spot = map_aware::WardSpot(me.GetAbsOrigin(), false)) {
+  if (auto spot = map_aware::WardSpot(me.Pos().ValueOr(Vector{}), false)) {
     if (auto ward = me.Item<items::ObserverWard>()) {
       if (ward->CanCastAt(*spot))
         script::CastAtIfReady(*ward, *spot);
@@ -216,18 +216,17 @@ void OnDraw() {
 ## 7. Типизированные события
 
 ```cpp
-void OnGameEventEx(const GameEventExAbi &ex) {
-  events::GameEventView view(&ex);
-  switch (view.Id()) {
+void OnGameEventEx(const events::GameEventView &v) {
+  switch (v.Id()) {
   case events::GameEventId::DotaPlayerKill: {
-    auto v = view.As<events::payload::DotaPlayerKill::View>();
-    if (auto victim = v.VictimUserid())
+    auto kill = v.As<events::payload::DotaPlayerKill::View>();
+    if (auto victim = kill.VictimUserid())
       Log::Info("kill detected");
     break;
   }
   case events::GameEventId::DotaRunePickup: {
-    auto v = view.As<events::payload::DotaRunePickup::View>();
-    if (auto rune = v.Rune())
+    auto rune = v.As<events::payload::DotaRunePickup::View>();
+    if (auto runeHash = rune.Rune())
       Log::Info("rune picked");
     break;
   }
@@ -236,6 +235,11 @@ void OnGameEventEx(const GameEventExAbi &ex) {
   }
 }
 ```
+
+`GameEventExAbi` руками не разбираем: Abi — wire-формат кольца, его декодирует
+граница AutoWire (`menu_and_callbacks.hpp`); авторский колбэк принимает готовый
+`events::GameEventView` (тот же объект, что отдаёт polling через
+`events::CopyRecent`/`ForEachRecent`).
 
 Строки из ABI — только `Hash32`, имена резолвить через `GameLocalizer`,
 указатели не хранить.
@@ -263,11 +267,14 @@ obj.ReadStringInto<schema::FieldArrayId::m_iszPlayerName>(name, sizeof(name));
 // дереференс остаётся на стороне движка.
 uintptr_t ptr = obj.StringPointer<schema::FieldId::m_iszPrivateVScripts>();
 
-// BLOB > 8 байт: точный размер из дампа + грубый kind.
-if (auto blob = obj.ReadBlob<schema::blob::m_hAuraUnits>()) {
-  (void)blob;
-}
-if (auto vec = obj.UtlVector<schema::blob::m_hAuraUnits>())
+// BLOB > 8 байт: точный размер из дампа + грубый kind. Блобы — сырой слой:
+// публичные классы их не отдают, только dota::detail::raw (SAM-63 §4.1).
+#include <dota/detail/raw.hpp>
+auto blob = dota::detail::raw::ReadBlob<schema::blob::m_hAuraUnits>(
+    obj.Id(), obj.ModuleScope());
+(void)blob;
+if (auto vec = dota::detail::raw::UtlVector<schema::blob::m_hAuraUnits>(
+        obj.Id(), obj.ModuleScope()))
   (void)vec->size;
 ```
 
@@ -296,7 +303,7 @@ for (size_t i = 1; i < enemies.Size(); ++i) {
 }
 
 if (enemies.Size() > 0 &&
-    score[best] >= static_cast<float>(enemies[best].GetHealth())) {
+    score[best] >= static_cast<float>(enemies[best].Health().ValueOr(0))) {
   if (auto ult = me.Ultimate())
     script::CastIfReady(ult, enemies[best]);
 }
@@ -385,7 +392,9 @@ just codegen-rs-check
 
 ## 14. RAII-подписки: ручные хуки без утечек
 
-`On*`-методы подписывает AutoWire. Ручной `Hook_Subscribe` вне AutoWire
+`On*`-методы подписывает AutoWire. Предпочтительный путь автора для урона —
+доменный колбэк `void OnEntityHurt(const EntityHurtEvent &)` (подписывает
+AutoWire, §4.1; Abi внутрь не проникает). Ручной `Hook_Subscribe` вне AutoWire
 берите в `dota::ScopedHook`: деструктор отписывается ровно один раз, пустой
 хендл — no-op, повторная отписка безопасна (хост стирает id по совпадению,
 отсутствие id ничего не удаляет).
@@ -405,6 +414,8 @@ public:
       }
       return dota::Enum::Flow::Continue;
     };
+    // Ручной путь вне AutoWire; штатный авторский путь — доменный колбэк
+    // `OnEntityHurt(const EntityHurtEvent &)` (см. начало §14).
     hurt_watch_ = dota::ScopedHook(dota::Topic::OnEntityHurt, cb);
     return hurt_watch_.HasValue();
   }
@@ -421,6 +432,8 @@ public:
 - `Leak()` — только если осознанно отдаёте id на host-sweep выгрузки.
 - Пакетные перехваты — `dota::ScopedNetTap<Msg>` / `ScopedNetRecv<Msg>`:
   тот же RAII поверх `Net_InterceptPacket` / `Net_UninterceptPacket`.
+- `EntityHurtEventAbi` в примере выше — wire-формат на границе подписки, не
+  авторский API: в обычных плагинах урон — через `OnEntityHurt(EntityHurtEvent)`.
 
 ## 15. Ошибки без макросов: fn::Result / fn::Option
 

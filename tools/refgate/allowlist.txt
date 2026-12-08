@@ -39,7 +39,9 @@ G3b | sdk/include/dota/async.hpp | ^AllocCoroBytes$ | allocator fallback chain, 
 G3b | sdk/include/dota/phase.hpp | ^Alloc$ | quota-exhausted static-pool fallback; phase check survives either tier (SAM-60)
 
 # G10math: the one canonical mitigation site; copies are banned (П5/П24).
-G10math | sdk/include/dota/entities.hpp | PhysicalDamageMultiplier|MagicalDamageMultiplier | canonical armor/magic mitigation (detail::); any other 0.06 is a hand-rolled formula
+# SAM-63: canonical site moved entities.hpp -> low.hpp (detail:: defs +
+# low:: public names); entities.hpp only calls them.
+G10math | sdk/include/dota/low.hpp | PhysicalDamageMultiplier|MagicalDamageMultiplier | canonical armor/magic mitigation (detail::); any other 0.06 is a hand-rolled formula
 
 # G5: mutable static state (game-thread-owned singletons, owner model).
 G5 | sdk/include/dota/orders.hpp | ^s_seq$ | per-module order tag counter, game thread only (П9)
@@ -62,23 +64,7 @@ G8a | sdk/include/dota/context.hpp |  | L0 direct path
 G8a | sdk/include/dota/phase.hpp |  | PhaseGate deferral redispatch (checked at dispatch)
 G8a | sdk/include/dota/detail/bridge_def.hpp |  | ABI table declaration, not a call site
 
-# G11: Abi-typed callback wiring (SAM-63 §4.1). Domain branches are
-# canonical; these requires() lines are legacy passthrough for old plugins.
-# New Abi-typed callback wiring must FAIL this gate (no new entry).
-G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnGameSound$ | legacy Abi passthrough, domain not yet modeled (§4.1 remainder)
-G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnEntityHurt$ | legacy Abi passthrough; domain branch (EntityHurtEvent) is canonical
-G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnEntityKilled$ | legacy Abi passthrough; domain branch (EntityKilledEvent) is canonical
-G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnUnitAnimation$ | legacy Abi passthrough, domain not yet modeled (§4.1 remainder)
-G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnUnitAnimationEnd$ | legacy Abi passthrough, domain not yet modeled (§4.1 remainder)
-G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnParticleUpdate$ | legacy Abi passthrough, domain not yet modeled (§4.1 remainder)
-G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnParticleDestroy$ | legacy Abi passthrough, domain not yet modeled (§4.1 remainder)
-G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnGameEvent$ | legacy Abi transport; canonical path is OnGameEventEx(events::GameEventView)
-G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnGameEventEx$ | legacy Abi passthrough; domain branch (events::GameEventView) is canonical
-G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnKeyEvent$ | legacy Abi passthrough; domain branch (KeyEvent) is canonical
-# G11 author-doc register: remaining Abi surface in script.hpp docs (§4.1).
-G11 | sdk/include/dota/script.hpp | ^OnParticleUpdate$ | author-doc register of remaining Abi surface (§4.1 remainder)
-G11 | sdk/include/dota/script.hpp | ^OnParticleDestroy$ | author-doc register of remaining Abi surface (§4.1 remainder)
-G11 | sdk/include/dota/script.hpp | ^OnUnitAnimation$ | author-doc register of remaining Abi surface (§4.1 remainder)
-G11 | sdk/include/dota/script.hpp | ^OnUnitAnimationEnd$ | author-doc register of remaining Abi surface (§4.1 remainder)
-G11 | sdk/include/dota/script.hpp | ^OnGameSound$ | author-doc register of remaining Abi surface (§4.1 remainder)
-G11 | sdk/include/dota/script.hpp | ^OnGameEvent$ | author-doc legacy marker; canonical is OnGameEventEx(events::GameEventView)
+# G11: Abi-typed callback wiring (SAM-63 §4.1). Cleared in review round 1:
+# legacy requires(Abi) branches removed from menu_and_callbacks.hpp, the
+# author-doc Abi line removed from script.hpp; authors bind domain types.
+# This gate has no entries: any new Abi-typed callback wiring FAILS it.

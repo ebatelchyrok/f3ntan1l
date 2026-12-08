@@ -99,9 +99,9 @@ public:
         low::HasState(me, Enum::ModifierState::Silenced)) {
       return;
     }
-    const Vec3 here = low::UnitPos(me);
+    const Vec3 here = low::UnitPos(me).ValueOr(Vec3{});
     const Enum::TeamNum my_team = low::UnitTeam(me);
-    const float my_mana = low::NpcMana(me);
+    const float my_mana = low::NpcMana(me).ValueOr(0.0f);
 
     // Ближайший живой враг в 1200: тот же верб, что у World::Heroes().
     Handle buf[32]{};
@@ -113,7 +113,7 @@ public:
     for (size_t i = 0; i < n; ++i) {
       if (!low::UnitAlive(buf[i]) || low::UnitDormant(buf[i]))
         continue;
-      const Vec3 p = low::UnitPos(buf[i]);
+      const Vec3 p = low::UnitPos(buf[i]).ValueOr(Vec3{});
       const float dx = p.x - here.x;
       const float dy = p.y - here.y;
       const float d = dx * dx + dy * dy;
@@ -150,7 +150,7 @@ public:
       return;
     if (low::AbilityCost(cur) > my_mana + 0.01f)
       return;
-    const Vec3 tp = low::UnitPos(target);
+    const Vec3 tp = low::UnitPos(target).ValueOr(Vec3{});
     const float dx = tp.x - here.x;
     const float dy = tp.y - here.y;
     const float dist2 = dx * dx + dy * dy;

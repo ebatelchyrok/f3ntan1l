@@ -750,8 +750,8 @@ inline bool CanLastHitAfterTowerHit(const CNPC &attacker,
         continue;
       if (!detail_pred::AreHostileOrUnknown(tw, creep))
         continue;
-      if (tw.ReadSchemaField<Handle>(detail_pred::kTowerAttackTargetField) ==
-          creep.Id()) {
+      if (tw.ReadField<Handle>(schema::FieldId::m_hTowerAttackTarget,
+                                 Handle{}) == creep.Id()) {
         best_tower = tw;
         break;
       }
@@ -825,8 +825,8 @@ inline size_t UnitsTargetingInto(const CNPC &unit,
     for (size_t i = 0; i < n; ++i) {
       CNPC tw(towers[i]);
       if (tw && tw.IsAlive() &&
-          tw.ReadSchemaField<Handle>(detail_pred::kTowerAttackTargetField) ==
-              unit.Id()) {
+          tw.ReadField<Handle>(schema::FieldId::m_hTowerAttackTarget,
+                                 Handle{}) == unit.Id()) {
         push_unique(tw);
       }
     }

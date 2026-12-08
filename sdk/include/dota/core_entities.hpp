@@ -149,21 +149,26 @@ public:
     if (const auto *snap = RawAbility().Snapshot())
       return snap->is_toggled;
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = RawAbility().Raw<::sdk::C_DOTABaseAbility>())
+    // Host-only fast path — канонический detail::raw::ResolveRaw
+    // (dota/detail/raw.hpp; raw.hpp подтянут через entities.hpp только под
+    // DOTA_BACKEND_DIRECT, в COFF-сборке его здесь нет).
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTABaseAbility>(
+            RawAbility().Id()))
       return p->m_bToggleState();
 #endif
-    return ReadSchemaField<bool>(schema::FieldTrait<fields::ToggleState>::kHash,
-                                 false);
+    return ReadField<bool>(fields::ToggleState, false);
   }
   bool IsAutoCastEnabled() const noexcept {
     if (const auto *snap = RawAbility().Snapshot())
       return snap->is_autocast;
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = RawAbility().Raw<::sdk::C_DOTABaseAbility>())
+    // Host-only fast path — канонический detail::raw::ResolveRaw
+    // (см. IsToggled выше).
+    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTABaseAbility>(
+            RawAbility().Id()))
       return p->m_bAutoCastState();
 #endif
-    return ReadSchemaField<bool>(
-        schema::FieldTrait<fields::AutoCastState>::kHash, false);
+    return ReadField<bool>(fields::AutoCastState, false);
   }
   bool CanUpgrade() const noexcept {
     if (!h_.IsValid() || !detail::g_Api)
@@ -292,15 +297,13 @@ public:
     return RawAbility().RawSpellDamage();
   }
 
-  template <typename T>
-  T ReadSchemaField(Hash32 field_hash, T fallback = T{}) const noexcept {
-    return detail::ReadSchemaFieldByHash<T>(h_, Hash("client"), field_hash,
-                                            fallback);
-  }
-
+  // Типизированное чтение поля (§4.1): только schema::FieldId; hash-каст
+  // — один, внутри detail::. Untyped-путь — low::GetField /
+  // detail::raw::Get, не метод этого класса.
   template <typename T>
   T ReadField(schema::FieldId id, T fallback = T{}) const noexcept {
-    return ReadSchemaField<T>(static_cast<Hash32>(id), fallback);
+    return detail::ReadSchemaFieldByHash<T>(h_, Hash("client"),
+                                            static_cast<Hash32>(id), fallback);
   }
 
   template <typename T>
@@ -571,8 +574,8 @@ public:
 
 // Канонический дом особых обёрток (SAM-63 §4.3): перенесено из
 // umbrella_parity.hpp. CBottle/CPowerTreads/CVambrace/CTierToken/
-// CDrunkenBrawler/CTower + As* + плоские фасады — только тонкие методы
-// поверх существующих верб, без нового ABI.
+// CDrunkenBrawler/CTower + As* + тонкие алиасы (не фасады: каждый метод —
+// обозримая обёртка над вербом, без скрытого состояния) — без нового ABI.
 
 class CBottle : public CItem {
 public:

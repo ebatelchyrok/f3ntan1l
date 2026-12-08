@@ -18,8 +18,8 @@
 | CustomEntities::GetSpiritBear/GetTempestDouble/GetVengeIllusion/GetTetheredUnit/GetMeepoIndex | `dota/world_objects.hpp` (перегрузки с `CEntity`; базовые — в `dota/query.hpp`) | дом: `sdk/include/dota/world_objects.hpp`; гейт G12 | покрыто |
 | lane::WavesInto/WavesStream/PredictClash/MirrorPos | `dota/clash.hpp` | дом: `sdk/include/dota/clash.hpp`; гейт G12 | покрыто |
 | CBottle/CPowerTreads/CVambrace/CTierToken/CDrunkenBrawler/CTower + As* | `dota/core_entities.hpp` | дом: `sdk/include/dota/core_entities.hpp`; гейт G12 | покрыто |
-| NPC::*/Hero::*/Ability::*/Item::* плоские обёртки | методы `CNPC/CHero/CAbility/CItem` напрямую; тонкие алиасы — в `dota/core_entities.hpp` (`NPC/Hero/Ability/Item`) | дом: `sdk/include/dota/core_entities.hpp`, `sdk/include/dota/entities.hpp`; гейт G12 | покрыто |
-| Player::* плоский фасад | тонкий алиас над `Players::*` в `dota/player_economy.hpp` (совместимость, новых алиасов не добавлять) | дом: `sdk/include/dota/player_economy.hpp`; гейт G12 | покрыто (алиас) |
+| NPC::*/Hero::*/Ability::*/Item::* короткие имена | методы `CNPC/CHero/CAbility/CItem` напрямую; тонкие алиасы — в `dota/core_entities.hpp` (`NPC/Hero/Ability/Item`) | дом: `sdk/include/dota/core_entities.hpp`, `sdk/include/dota/entities.hpp`; гейт G12 | покрыто |
+| Player::* короткое имя | тонкий алиас над `Players::*` в `dota/player_economy.hpp` (совместимость, новых алиасов не добавлять) | дом: `sdk/include/dota/player_economy.hpp`; гейт G12 | покрыто (алиас) |
 | Engine::SetQuickBuy | `dota/engine_io.hpp` (`dota::Engine`) | дом: `sdk/include/dota/engine_io.hpp`; гейт G12 | покрыто |
 | Panorama Enum-перегрузки | `dota/engine_io.hpp` (`dota::Panorama`) | дом: `sdk/include/dota/engine_io.hpp`; гейт G12 | покрыто |
 | MiniMap/Chat/GameLocalizer/Localizer | `dota/engine_io.hpp` | дом: `sdk/include/dota/engine_io.hpp`; гейт G12 | покрыто |

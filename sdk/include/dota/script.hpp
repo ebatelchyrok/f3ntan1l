@@ -19,32 +19,36 @@
 //   void OnGameEnd()
 //
 // World events. The argument types are the ones AutoWire already binds.
-//   void OnEntityCreate(CEntity)
+//   void OnEntityCreate(CEntity)   // фаза Spawning (dota::SpawnPhase):
+//                                  // часть полей ещё пуста, чтения — Option
+//   void OnEntityCreate(CEntity, SpawnPhase)  // та же доставка + фаза в сигнатуре
 //   void OnEntityDestroy(CEntity)
 //   void OnEntityHurt(const EntityHurtEvent&)
 //   void OnEntityKilled(const EntityKilledEvent&)
 //   void OnModifierCreate(CNPC parent, CModifier)
 //   void OnModifierDestroy(CNPC parent, CModifier)
 //   void OnParticleCreate(const ParticleCreateEvent&)
-//   void OnParticleUpdate(const TrackedParticleAbi&)
-//   void OnParticleDestroy(const TrackedParticleAbi&)
+//   void OnParticleUpdate(const TrackedParticle&)
+//   void OnParticleDestroy(const TrackedParticle&)
 //   void OnLinearProjectileCreate(const monitors::LinearProjectileEvent&)
 //   void OnLinearProjectileDestroy(uint32_t handle_id)
 //   void OnTrackingProjectile(const TrackingProjectile&)
 //   void OnAttackStart(const AttackRecord&)
-//   void OnUnitAnimation(const UnitAnimationStateAbi&)
-//   void OnUnitAnimationEnd(const UnitAnimationStateAbi&)
+//   void OnUnitAnimation(const UnitAnimationState&)
+//   void OnUnitAnimationEnd(const UnitAnimationState&)
 //   bool OnPrepareUnitOrders(PrepareOrderEvent&)     return false to swallow
 //   void OnOrderIntercept(InterceptContext<OrderPayload>&)
 //   void OnTeleportChanged(const monitors::TeleportInfo&, bool started)
 //   void OnRoshanChanged(const monitors::RoshanStatus&)
 //   void OnFocusFire(const monitors::FocusFireAlert&)
 //   void OnFoWCampActivity(monitors::CCamp camp, CHero enemy, Vector pos)
-//   void OnGameSound(const SoundEventAbi&)
+//   void OnGameSound(const SoundEvent&)
 //   void OnGameStateChange(Enum::GameState old_st, Enum::GameState new_st)
 //   void OnKeyEvent(const KeyEvent&)
 //   void OnUpdateEx(float dt)
-//   void OnNpcSpawned(CNPC)  OnNpcDying(CNPC)
+//   void OnNpcSpawned(CNPC)  OnNpcDying(CNPC)   // onSpawned: полный доступ,
+//                                              // сущность валидна (if (unit))
+//   void OnNpcSpawned(CNPC, SpawnPhase)        // та же доставка + фаза в сигнатуре
 //   void OnSetDormant(CNPC, bool dormant)
 //   void OnModifierUpdate(CNPC parent, CModifier)
 //   void OnUnitAddGesture(const GestureEvent&)
@@ -52,7 +56,6 @@
 //   void OnChat(const ChatLineEvent&)
 //   void OnOverhead(const OverheadEvent&)
 //   void OnTextInput(const TextInputEvent&)
-//   void OnGameEvent(const GameEventAbi&)              legacy, см. Ex ниже
 //   void OnGameEventEx(const events::GameEventView&) typed game events (Ex ring);
 //              see dota/events.hpp: GameEventView, CopyRecent, FindRecent,
 //              ForEachRecent, Listen(cursor, visitor) subscriptions,

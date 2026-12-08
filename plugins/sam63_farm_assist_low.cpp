@@ -1,16 +1,17 @@
-// SAM-63 эталон (б-low): last-hit целиком на low.
+// SAM-63 эталон (б-low): last-hit целиком на low. Намеренно синхронен:
+// маленький серийный перебор (десятки крипов) дешевле распараллеливания,
+// параллелизм набора покрывает core-вариант (б) par-скорингом; см. §13.
 //
-// Только low:: + кодоген-ID (поля схемы, ноль строк-имён):
+// Только low:: + кодоген-ID (поля схемы, ноль строк-имён, ноль detail::):
 // LocalHero/CreepsInto/UnitAlive/UnitTeam/UnitPos/UnitHealth/PredictHp +
 // EmitOrder. wait-семантика — та же, что у farm::BestLastHit:
 // удар с упреждением бьёт впустую, тик выжидаем (см. sam63_farm_assist.cpp).
 // Порог добивания — та же оценка, что core EstimatedAttackDamageTo:
 // min+bonus через low::GetField (хэши полей из кодогена, имён нет),
-// броня через low::NpcArmor, множитель — канонический
-// detail::PhysicalDamageMultiplier (единственное место формулы, гейт G10math).
+// броня через low::NpcArmor, множитель — low::PhysicalDamageMultiplier
+// (каноническая формула, гейт G10math).
 
 #include "dota/generated/schema_fields.gen.hpp"
-#include <dota/entities.hpp> // только detail::PhysicalDamageMultiplier (G10math)
 #include <dota/low.hpp>
 
 using namespace dota;
@@ -33,7 +34,7 @@ class Sam63FarmAssistLow {
     if (raw <= 0.0f)
       return 0.0f;
     const float mult =
-        detail::PhysicalDamageMultiplier(low::NpcArmor(creep));
+        low::PhysicalDamageMultiplier(low::NpcArmor(creep));
     return raw * mult;
   }
 
@@ -42,7 +43,7 @@ public:
     const Handle me = low::LocalHero();
     if (!me.IsValid() || !low::UnitAlive(me))
       return;
-    const Vec3 here = low::UnitPos(me);
+    const Vec3 here = low::UnitPos(me).ValueOr(Vec3{});
     const Enum::TeamNum my_team = low::UnitTeam(me);
 
     Handle buf[64]{};
@@ -54,12 +55,12 @@ public:
       const Handle c = buf[i];
       if (!low::UnitAlive(c) || low::UnitTeam(c) == my_team)
         continue;
-      const Vec3 p = low::UnitPos(c);
+      const Vec3 p = low::UnitPos(c).ValueOr(Vec3{});
       const float dx = p.x - here.x;
       const float dy = p.y - here.y;
       if (dx * dx + dy * dy > 200.0f * 200.0f)
         continue;
-      const int32_t hp = low::UnitHealth(c);
+      const int32_t hp = low::UnitHealth(c).ValueOr(0);
       // wait: входящий урон (башня) добьёт сам — удар сейчас лишний.
       const float predicted = low::PredictHp(c, 0.35f);
       if (predicted <= 0.0f && hp > 0)

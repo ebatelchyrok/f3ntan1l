@@ -318,9 +318,8 @@ public:
       if (econ_.hero.IsValid() && owner_h == econ_.hero) {
         return buf[i];
       }
-      int32_t sole_ctrl = c.ReadSchemaField<int32_t>(
-          schema::FieldTrait<schema::FieldId::m_nSoleControllingPlayer>::kHash,
-          -1);
+      int32_t sole_ctrl = c.ReadField<int32_t>(
+          schema::FieldId::m_nSoleControllingPlayer, -1);
       if (sole_ctrl == econ_.player_id) {
         return buf[i];
       }
@@ -375,8 +374,8 @@ public:
     CHero h = AssignedHero();
     if (!h || h.IsAlive())
       return Duration{0.0f};
-    float respawn_at = h.ReadSchemaField<float>(
-        schema::FieldTrait<schema::FieldId::m_flRespawnTime>::kHash, 0.0f);
+    float respawn_at =
+        h.ReadField<float>(schema::FieldId::m_flRespawnTime, 0.0f);
     if (respawn_at <= 0.0f)
       return Duration{0.0f};
     float now = (detail::g_Api && detail::g_Api->GameRules_GetGameTime)
@@ -919,8 +918,8 @@ public:
     if (detail::g_Api->Courier_GetState) {
       return detail::g_Api->Courier_GetState(h_);
     }
-    return static_cast<Enum::CourierState>(ReadSchemaField<int32_t>(
-        schema::FieldTrait<schema::FieldId::m_nCourierState>::kHash, -1));
+    return static_cast<Enum::CourierState>(
+        ReadField<int32_t>(schema::FieldId::m_nCourierState, -1));
   }
 
   bool IsFlying() const noexcept {
@@ -929,8 +928,7 @@ public:
     if (detail::g_Api->Courier_IsFlying) {
       return detail::g_Api->Courier_IsFlying(h_);
     }
-    return ReadSchemaField<bool>(
-        schema::FieldTrait<schema::FieldId::m_bFlyingCourier>::kHash, false);
+    return ReadField<bool>(schema::FieldId::m_bFlyingCourier, false);
   }
 
   Duration RespawnRemaining() const noexcept {
@@ -940,8 +938,8 @@ public:
       float rem = detail::g_Api->Courier_GetRespawnTime(h_);
       return Duration{rem > 0.0f ? rem : 0.0f};
     }
-    float respawn_at = ReadSchemaField<float>(
-        schema::FieldTrait<schema::FieldId::m_flRespawnTime>::kHash, 0.0f);
+    float respawn_at =
+        ReadField<float>(schema::FieldId::m_flRespawnTime, 0.0f);
     if (respawn_at <= 0.0f)
       return Duration{0.0f};
     float now = detail::g_Api->GameRules_GetGameTime
