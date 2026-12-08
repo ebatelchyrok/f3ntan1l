@@ -1335,6 +1335,7 @@ struct BulkSender : SenderTag {
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick;
     // Bulk runs author code per index: never implicitly idempotent.
+
     static constexpr bool kIsIdempotent = false;
 
     Child  child;
@@ -2357,6 +2358,12 @@ struct UponErrorReceiver {
     }
 };
 
+// MSVC C7568: no two-phase ADL rescue, so the op templates must be declared
+// before the senders that name them. Pure declarations, no behavior change.
+template <typename Child, typename Fn, typename Rcvr> struct UponErrorOp;
+template <typename Child, typename Fn, typename Rcvr> struct UponStoppedOp;
+template <typename Child, typename Fn, typename Rcvr> struct LetValueOp;
+
 template <typename Child, typename Fn>
 struct UponErrorSender : SenderTag {
     using value_type = typename Child::value_type;
@@ -2843,20 +2850,20 @@ struct LetErrorSender : SenderTag {
         using RcvrT    = LetErrorReceiver<StateT, ChildVal>;
         using ChildOpT = decltype(std::declval<Child&&>().Connect(
             std::declval<RcvrT>()));
+        // MSVC C2951: local classes cannot have member templates; the exact
+        // connected types suffice, so the constructors are not templates.
         struct Op {
             StateT   state;
             ChildOpT child_op;
             // Env is seeded before the child Connect (round-2): the child
             // snapshots it in its own ctor.
             static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
-            template <typename C, typename F, typename R>
-            Op(C&& c, F&& f, R&& r) noexcept
-                : Op(std::forward<C>(c), std::forward<F>(f),
-                     std::forward<R>(r), SeedEnv(r)) {}
-            template <typename C, typename F, typename R>
-            Op(C&& c, F&& f, R&& r, const Env& e) noexcept
-                : state{std::forward<F>(f), std::forward<R>(r), e},
-                  child_op(std::forward<C>(c).Connect(
+            Op(Child&& c, Fn&& f, Rcvr&& r) noexcept
+                : Op(std::forward<Child>(c), std::forward<Fn>(f),
+                     std::forward<Rcvr>(r), SeedEnv(r)) {}
+            Op(Child&& c, Fn&& f, Rcvr&& r, const Env& e) noexcept
+                : state{std::forward<Fn>(f), std::forward<Rcvr>(r), e},
+                  child_op(std::forward<Child>(c).Connect(
                       LetErrorReceiver<StateT, ChildVal>{&state})) {}
             Op(const Op&) = delete;
             Op& operator=(const Op&) = delete;
@@ -2877,20 +2884,19 @@ struct LetErrorSender : SenderTag {
         using RcvrT    = LetErrorReceiver<StateT, ChildVal>;
         using ChildOpT = decltype(std::declval<const Child&>().Connect(
             std::declval<RcvrT>()));
+        // MSVC C2951: local classes cannot have member templates; the exact
+        // connected types suffice, so the constructors are not templates.
         struct Op {
             StateT   state;
             ChildOpT child_op;
             // Env is seeded before the child Connect (round-2): the child
             // snapshots it in its own ctor.
             static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
-            template <typename C, typename F, typename R>
-            Op(C&& c, F&& f, R&& r) noexcept
-                : Op(std::forward<C>(c), std::forward<F>(f),
-                     std::forward<R>(r), SeedEnv(r)) {}
-            template <typename C, typename F, typename R>
-            Op(C&& c, F&& f, R&& r, const Env& e) noexcept
-                : state{std::forward<F>(f), std::forward<R>(r), e},
-                  child_op(std::forward<C>(c).Connect(
+            Op(const Child& c, const Fn& f, Rcvr&& r) noexcept
+                : Op(c, f, std::forward<Rcvr>(r), SeedEnv(r)) {}
+            Op(const Child& c, const Fn& f, Rcvr&& r, const Env& e) noexcept
+                : state{f, std::forward<Rcvr>(r), e},
+                  child_op(c.Connect(
                       LetErrorReceiver<StateT, ChildVal>{&state})) {}
             Op(const Op&) = delete;
             Op& operator=(const Op&) = delete;
@@ -2932,20 +2938,20 @@ struct LetStoppedSender : SenderTag {
         using RcvrT    = LetStoppedReceiver<StateT, ChildVal>;
         using ChildOpT = decltype(std::declval<Child&&>().Connect(
             std::declval<RcvrT>()));
+        // MSVC C2951: local classes cannot have member templates; the exact
+        // connected types suffice, so the constructors are not templates.
         struct Op {
             StateT   state;
             ChildOpT child_op;
             // Env is seeded before the child Connect (round-2): the child
             // snapshots it in its own ctor.
             static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
-            template <typename C, typename F, typename R>
-            Op(C&& c, F&& f, R&& r) noexcept
-                : Op(std::forward<C>(c), std::forward<F>(f),
-                     std::forward<R>(r), SeedEnv(r)) {}
-            template <typename C, typename F, typename R>
-            Op(C&& c, F&& f, R&& r, const Env& e) noexcept
-                : state{std::forward<F>(f), std::forward<R>(r), e},
-                  child_op(std::forward<C>(c).Connect(
+            Op(Child&& c, Fn&& f, Rcvr&& r) noexcept
+                : Op(std::forward<Child>(c), std::forward<Fn>(f),
+                     std::forward<Rcvr>(r), SeedEnv(r)) {}
+            Op(Child&& c, Fn&& f, Rcvr&& r, const Env& e) noexcept
+                : state{std::forward<Fn>(f), std::forward<Rcvr>(r), e},
+                  child_op(std::forward<Child>(c).Connect(
                       LetStoppedReceiver<StateT, ChildVal>{&state})) {}
             Op(const Op&) = delete;
             Op& operator=(const Op&) = delete;
@@ -2966,20 +2972,19 @@ struct LetStoppedSender : SenderTag {
         using RcvrT    = LetStoppedReceiver<StateT, ChildVal>;
         using ChildOpT = decltype(std::declval<const Child&>().Connect(
             std::declval<RcvrT>()));
+        // MSVC C2951: local classes cannot have member templates; the exact
+        // connected types suffice, so the constructors are not templates.
         struct Op {
             StateT   state;
             ChildOpT child_op;
             // Env is seeded before the child Connect (round-2): the child
             // snapshots it in its own ctor.
             static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
-            template <typename C, typename F, typename R>
-            Op(C&& c, F&& f, R&& r) noexcept
-                : Op(std::forward<C>(c), std::forward<F>(f),
-                     std::forward<R>(r), SeedEnv(r)) {}
-            template <typename C, typename F, typename R>
-            Op(C&& c, F&& f, R&& r, const Env& e) noexcept
-                : state{std::forward<F>(f), std::forward<R>(r), e},
-                  child_op(std::forward<C>(c).Connect(
+            Op(const Child& c, const Fn& f, Rcvr&& r) noexcept
+                : Op(c, f, std::forward<Rcvr>(r), SeedEnv(r)) {}
+            Op(const Child& c, const Fn& f, Rcvr&& r, const Env& e) noexcept
+                : state{f, std::forward<Rcvr>(r), e},
+                  child_op(c.Connect(
                       LetStoppedReceiver<StateT, ChildVal>{&state})) {}
             Op(const Op&) = delete;
             Op& operator=(const Op&) = delete;
@@ -5350,17 +5355,18 @@ bool StartDetached(Sender&& s, uint64_t owner = 0) noexcept {
     // Terminal receiver: drops the result, then releases the quota block.
     // Carries Env (owner stamped by StartDetached) so schedulers route via
     // EnqueueVia; 0 falls back to the module token there.
+    // MSVC C2951: local classes cannot have member templates; the exact
+    // connected types suffice (the value/error are dropped, never stored).
+    using ErrT = typename detail::WireErrorOrExec<SenderT>::type;
+    using VArg = std::conditional_t<std::is_void_v<ValueT>, char, ValueT>;
     struct Drop {
         void* ctx = nullptr;
         void (*release)(void* ctx) noexcept = nullptr;
         detail::Env env{};
         const detail::Env& GetEnv() const noexcept { return env; }
-        template <typename U>
-        requires (!std::is_void_v<ValueT>)
-        void SetValue(U&&) noexcept { release(ctx); }
+        void SetValue(const VArg&) noexcept requires (!std::is_void_v<ValueT>) { release(ctx); }
         void SetValue() noexcept requires std::is_void_v<ValueT> { release(ctx); }
-        template <typename Err>
-        void SetError(Err) noexcept { release(ctx); }
+        void SetError(ErrT) noexcept { release(ctx); }
         void SetStopped() noexcept { release(ctx); }
     };
     using OpT = decltype(std::declval<SenderT>().Connect(std::declval<Drop>()));
@@ -5370,11 +5376,12 @@ bool StartDetached(Sender&& s, uint64_t owner = 0) noexcept {
         size_t                align = 0;
         uint8_t               kind  = 0;
         OpT                   op;
-        template <typename S>
-        Block(S&& src, void* self, detail::Env e, size_t b, size_t a,
+        // MSVC C2951: local classes cannot have member templates; the exact
+        // connected type suffices (constructed once below with Sender).
+        Block(Sender&& src, void* self, detail::Env e, size_t b, size_t a,
               uint8_t k) noexcept
             : bytes(b), align(a), kind(k),
-              op(std::forward<S>(src).Connect(Drop{self, &Release, e})) {}
+              op(std::forward<Sender>(src).Connect(Drop{self, &Release, e})) {}
         static void Release(void* ctx) noexcept {
             auto* blk = static_cast<Block*>(ctx);
             if (blk->refs.fetch_sub(1u, std::memory_order_acq_rel) == 1u) {

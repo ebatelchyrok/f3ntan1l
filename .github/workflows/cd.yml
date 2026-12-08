@@ -1,0 +1,171 @@
+# CD (SAM-70): артефакты на мердж в dev, релизный пакет на тег.
+# Только стандартный GITHUB_TOKEN, секретов в репозитории нет.
+# Состав dist: dist/bin — dll/exe/lib/pdb сборки + .obj COFF-плагинов
+# (//plugins:all_plugins_coff — loader-артефакт), dist/sdk-include — заголовки.
+# Установка тулчейна — в .github/actions/setup-buck2 и setup-sccache.
+# Сторонние actions запинены LITERAL commit SHA прямо в uses: (тег рядом);
+# env в uses: ЗАПРЕЩЁН (контекст недоступен → Invalid workflow file).
+
+name: cd
+
+on:
+  push:
+    branches: [dev]
+    tags: ['v*']
+
+concurrency:
+  group: cd-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  BUCK2_VERSION: 2026-09-15
+  BUCK2_SHA256: 1f0619b285ee3cbdc562a38b70f2636f73e8233b2f5156aef93e9e8a00079e2c
+  PYTHON_VERSION: '3.12'
+  SCCACHE_VERSION: 0.21.0
+  SCCACHE_SHA256: 1a2b19e68170ce500784a9d252c2a63eeca37fe5649bccb6a6bc681072241a34
+  SCCACHE_CACHE_SIZE: 25G
+  # Пины сторонних actions — literal commit SHA прямо в uses: ниже
+  # (тег в комментарии для читаемости). SHAs сверены с GitHub API 2026-12-06.
+
+jobs:
+  artifacts:
+    name: dev artifacts
+    if: github.ref == 'refs/heads/dev'
+    runs-on: windows-2022
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install Buck2 (pinned + checksummed)
+        uses: ./.github/actions/setup-buck2
+        with:
+          version: ${{ env.BUCK2_VERSION }}
+          expected-sha256: ${{ env.BUCK2_SHA256 }}
+
+      - name: Install sccache (pinned + checksummed)
+        uses: ./.github/actions/setup-sccache
+        with:
+          version: ${{ env.SCCACHE_VERSION }}
+          expected-sha256: ${{ env.SCCACHE_SHA256 }}
+
+      - name: Restore sccache cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}\sccache
+          key: sccache-${{ runner.os }}-buck-${{ env.BUCK2_VERSION }}-${{ hashFiles('.buckconfig', 'bzl/**', 'toolchains/**', 'justfile', '.github/workflows/cd.yml') }}
+          restore-keys: |
+            sccache-${{ runner.os }}-buck-${{ env.BUCK2_VERSION }}-
+            sccache-${{ runner.os }}-
+
+      - name: Build + collect dist
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          . ./tools/dev.ps1
+          $buck = Find-Buck2
+          if (-not $buck) { Write-Error 'buck2 not found'; exit 1 }
+          # -j 4: -j 8 на холодных параллельных линковках регулярно
+          # упирается в память раннера (тот же OOM-риск, что в PR-контуре).
+          $lines = @(& $buck build -j 4 //host:fentanyl_host //plugins:all_plugins_dll //plugins:all_plugins_coff --show-output)
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force dist/bin | Out-Null
+          foreach ($line in $lines) {
+            $m = [regex]::Match($line, '^(?:root//|//)\S+\s+(.+)$')
+            if (-not $m.Success) { continue }
+            $p = $m.Groups[1].Value.Trim().Trim('"')
+            # .obj — loader-артефакт (COFF-плагины), часть поставки.
+            if ($p -match '\.(dll|pdb|exe|lib|obj)$') {
+              $dest = Join-Path 'dist/bin' ([IO.Path]::GetFileName($p))
+              if ((Test-Path -LiteralPath $dest) -and ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash)) {
+                Write-Error "artifact collision: $p -> $dest"; exit 1
+              }
+              Copy-Item -LiteralPath $p -Destination $dest -Force
+            }
+          }
+          Copy-Item sdk/include dist/sdk-include -Recurse -Force
+          Get-ChildItem dist -Recurse | Select-Object FullName, Length
+
+      - name: Upload dev artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fentanyl-dev-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    name: tagged release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-2022
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout (full history for changelog)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install Buck2 (pinned + checksummed)
+        uses: ./.github/actions/setup-buck2
+        with:
+          version: ${{ env.BUCK2_VERSION }}
+          expected-sha256: ${{ env.BUCK2_SHA256 }}
+
+      - name: Build + pack release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          . ./tools/dev.ps1
+          $buck = Find-Buck2
+          if (-not $buck) { Write-Error 'buck2 not found'; exit 1 }
+          # -j 4: тот же OOM-риск холодных параллельных линковок, что в PR-контуре.
+          $lines = @(& $buck build -j 4 //host:fentanyl_host //plugins:all_plugins_dll //plugins:all_plugins_coff --show-output)
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force dist/bin | Out-Null
+          foreach ($line in $lines) {
+            $m = [regex]::Match($line, '^(?:root//|//)\S+\s+(.+)$')
+            if (-not $m.Success) { continue }
+            $p = $m.Groups[1].Value.Trim().Trim('"')
+            # .obj — loader-артефакт (COFF-плагины), часть поставки.
+            if ($p -match '\.(dll|pdb|exe|lib|obj)$') {
+              $dest = Join-Path 'dist/bin' ([IO.Path]::GetFileName($p))
+              if ((Test-Path -LiteralPath $dest) -and ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash)) {
+                Write-Error "artifact collision: $p -> $dest"; exit 1
+              }
+              Copy-Item -LiteralPath $p -Destination $dest -Force
+            }
+          }
+          Copy-Item sdk/include dist/sdk-include -Recurse -Force
+          $prev = ''
+          try { $prev = (git describe --tags --abbrev=0 HEAD^ 2>$null).Trim() } catch {}
+          # Нет прошлого тега (первый релиз): диапазон 'HEAD' слил бы в
+          # CHANGELOG всю историю — берём последние 20 коммитов.
+          # Set-Content, не Out-File: длинные темы коммитов нельзя переносить.
+          if ($prev) {
+            git log "$prev..HEAD" --pretty=format:'- %h %s' | Set-Content -Path CHANGELOG.txt -Encoding utf8
+          } else {
+            git log -n 20 --pretty=format:'- %h %s' HEAD | Set-Content -Path CHANGELOG.txt -Encoding utf8
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path dist/* -DestinationPath "fentanyl-${{ github.ref_name }}.zip" -Force
+
+      - name: Create GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          gh release create "${{ github.ref_name }}" "fentanyl-${{ github.ref_name }}.zip" --title "${{ github.ref_name }}" --notes-file CHANGELOG.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

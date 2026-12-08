@@ -74,6 +74,7 @@ fixtures + vendored crates), mirroring `//tools:python_tools`. The binary
 itself builds in Buck too: `//tools/codegen-rs:codegen_rs_bin` is a genrule
 that runs the same locked offline cargo build developers run
 (`cargo build --offline --locked --frozen` against `vendor/`, all paths
-derived from the script location). A prelude `rust_binary` is intentionally
+derived from the crate-root marker — a file inside the `:codegen_rs`
+filegroup tree, never the script location). A prelude `rust_binary` is intentionally
 not used: the bundled prelude has no Rust toolchain rules, and the genrule
 keeps the hermetic build without one.

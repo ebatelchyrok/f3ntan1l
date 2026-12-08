@@ -1,0 +1,57 @@
+# Установка запиненного sccache (SAM-70). Единое место пина:
+# смена версии — только через inputs (версия + SHA256 ассета релиза
+# mozilla/sccache; дрейф копий по workflow исключён).
+name: setup-sccache
+description: Install pinned sccache from mozilla/sccache release with SHA256 check
+inputs:
+  version:
+    description: 'sccache release version, e.g. 0.21.0'
+    required: true
+  expected-sha256:
+    description: 'SHA256 digest of the windows-msvc .zip asset (release API digest)'
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Install sccache (pinned + checksummed)
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $version = '${{ inputs.version }}'
+        $expected = '${{ inputs.expected-sha256 }}'.ToLowerInvariant()
+        $asset = "sccache-v$version-x86_64-pc-windows-msvc.zip"
+        $url = "https://github.com/mozilla/sccache/releases/download/v$version/$asset"
+        $dst = Join-Path $env:RUNNER_TEMP 'sccache.zip'
+        $downloaded = $false
+        for ($i = 1; $i -le 3; $i++) {
+          try {
+            Invoke-WebRequest -Uri $url -OutFile $dst
+            $downloaded = $true
+          } catch {
+            Write-Host "sccache download attempt $i failed: $($_.Exception.Message)"
+            $downloaded = $false
+          }
+          if ($downloaded) {
+            $size = (Get-Item -LiteralPath $dst).Length
+            $actual = (Get-FileHash -Path $dst -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -eq $expected) { break }
+            Write-Host "sccache checksum mismatch (attempt $i): expected $expected, got $actual (bytes: $size); redownloading..."
+            $downloaded = $false
+            Remove-Item -LiteralPath $dst -Force -ErrorAction SilentlyContinue
+          }
+          if ($i -eq 3) { break }
+          Start-Sleep -Seconds (5 * $i)
+        }
+        if (-not $downloaded) { Write-Error "sccache download failed after 3 attempts: $url"; exit 1 }
+        $bindir = Join-Path $env:RUNNER_TEMP 'sccachebin'
+        New-Item -ItemType Directory -Force $bindir | Out-Null
+        Expand-Archive -LiteralPath $dst -DestinationPath $bindir -Force
+        $exe = Get-ChildItem $bindir -Recurse -Filter 'sccache.exe' | Select-Object -First 1
+        if (-not $exe) { Write-Error 'sccache asset did not expand to sccache.exe'; exit 1 }
+        if ($exe.DirectoryName -ne $bindir) {
+          Move-Item -Path $exe.FullName -Destination (Join-Path $bindir 'sccache.exe') -Force
+        }
+        $bindir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+        "SCCACHE_DIR=$env:RUNNER_TEMP\sccache" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+        & (Join-Path $bindir 'sccache.exe') --version
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

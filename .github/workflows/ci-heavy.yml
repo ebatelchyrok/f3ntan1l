@@ -1,0 +1,261 @@
+# Тяжёлый контур (SAM-70): расширенные гейты — по лейблу, nightly и вручную.
+#
+# Триггеры: workflow_dispatch, nightly-расписание, лейбл `ci-heavy` на PR.
+# Существующие just-гейты вызываются напрямую (переиспользование рецептов).
+# Сторонние actions запинены LITERAL commit SHA прямо в uses: (тег рядом);
+# env в uses: ЗАПРЕЩЁН (контекст недоступен → Invalid workflow file,
+# прогон падает за секунду с 0 jobs).
+#
+# Точки подключения будущих гейтов (приедут своими задачами):
+# - SAM-62 parity/no-handwritten кодоген: уже покрыт job codegen-gates
+#   (codegen-rs-check/parity, gen-config-verify, orders/convars/concommands,
+#   wrapper-coverage, codegen-inputs, vscript-coverage, fn-budget).
+# - SAM-60 детерминизм бит-в-бит (rayon-слой, par/query, fork-join, speculate):
+#   новый job `determinism-gates` в этот файл, рядом с codegen-gates.
+# - SAM-66 CI-гейты запрещённых практик референсов: новый job
+#   `ref-practices-gates` в этот файл (runs-on: windows-2022; запуск — тот же
+#   if по лейблу `ci-heavy` / workflow_dispatch / nightly; контекст —
+#   just-рецепты из justfile).
+#   Стыковочный комментарий с именем job'а и нужным контекстом владелец SAM-66
+#   публикует в задаче SAM-66, а текст стыковки для поллера — в описании PR,
+#   открывающего этот workflow. Этот файл резервирует только место и триггеры.
+
+name: ci-heavy
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * *'
+  pull_request:
+    # labeled — старт по метке ci-heavy; synchronize/reopened — перезапуск
+    # гейтов на пуш в уже помеченный PR (иначе проверки протухают).
+    # Job-уровень if всё равно требует метку ci-heavy для PR-событий.
+    types: [labeled, synchronize, reopened]
+
+concurrency:
+  group: ci-heavy-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  BUCK2_VERSION: 2026-09-15
+  BUCK2_SHA256: 1f0619b285ee3cbdc562a38b70f2636f73e8233b2f5156aef93e9e8a00079e2c
+  JUST_VERSION: 1.36.0
+  GO_VERSION: '1.24.13'
+  CUE_VERSION: v0.18.0
+  PYTHON_VERSION: '3.12'
+  SCCACHE_VERSION: 0.21.0
+  SCCACHE_SHA256: 1a2b19e68170ce500784a9d252c2a63eeca37fe5649bccb6a6bc681072241a34
+  SCCACHE_CACHE_SIZE: 25G
+  # Пины сторонних actions — literal commit SHA прямо в uses: ниже
+  # (тег в комментарии для читаемости). SHAs сверены с GitHub API 2026-12-06.
+
+jobs:
+  codegen-gates:
+    name: codegen parity + registry gates
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci-heavy')
+    runs-on: windows-2022
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Setup just (pinned)
+        uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
+        with:
+          just-version: ${{ env.JUST_VERSION }}
+
+      - name: Setup Go (pinned)
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      # go install сверяет модуль cue через GOSUMDB/GOPROXY (фиксированы
+      # явно ниже, не значениями по умолчанию раннера) — это и есть
+      # верификация cue: версия запинена тегом, хэш — суммой sumdb.
+      # Остаточный риск vs SHA-пинами buck2/sccache: отдельного
+      # bin-чексумма нет; смена версии — только через CUE_VERSION выше.
+      - name: Install cue (pinned via Go)
+        shell: pwsh
+        env:
+          GOPROXY: https://proxy.golang.org,direct
+          GOSUMDB: sum.golang.org
+          GOFLAGS: -mod=readonly
+        run: |
+          $ErrorActionPreference = 'Stop'
+          go install cuelang.org/go/cmd/cue@${{ env.CUE_VERSION }}
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "$(go env GOPATH)\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: Toolchain versions
+        shell: pwsh
+        run: |
+          just --version
+          go version
+          cargo --version
+          rustc --version
+          cue version
+          python --version
+
+      - name: cue-check
+        shell: pwsh
+        run: |
+          just cue-check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: codegen-rs-check (cue + build + tests + parity + gen-config)
+        shell: pwsh
+        run: |
+          just codegen-rs-check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: orders-check
+        shell: pwsh
+        run: |
+          just orders-check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: convars-check
+        shell: pwsh
+        run: |
+          just convars-check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: concommands-check
+        shell: pwsh
+        run: |
+          just concommands-check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: wrapper-coverage-check
+        shell: pwsh
+        run: |
+          just wrapper-coverage-check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: codegen-inputs-check
+        shell: pwsh
+        run: |
+          just codegen-inputs-check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: vscript-coverage-check
+        shell: pwsh
+        run: |
+          just vscript-coverage-check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: fn-budget-check
+        shell: pwsh
+        run: |
+          just fn-budget-check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  fenv-schema:
+    name: fenv-schema cmake build
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci-heavy')
+    runs-on: windows-2022
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup just (pinned)
+        uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
+        with:
+          just-version: ${{ env.JUST_VERSION }}
+
+      - name: Install sccache (pinned + checksummed)
+        uses: ./.github/actions/setup-sccache
+        with:
+          version: ${{ env.SCCACHE_VERSION }}
+          expected-sha256: ${{ env.SCCACHE_SHA256 }}
+
+      - name: Restore sccache cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}\sccache
+          key: sccache-${{ runner.os }}-fenvschema-${{ hashFiles('source2-dump/fenv-schema/**', '.github/workflows/ci-heavy.yml') }}
+          restore-keys: |
+            sccache-${{ runner.os }}-fenvschema-
+
+      - name: Toolchain versions
+        shell: pwsh
+        run: |
+          just --version
+          cmake --version
+          sccache --version
+
+      - name: Setup MSVC env
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
+
+      - name: MSVC version
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $banner = & cl.exe 2>&1 | Out-String
+          Write-Host $banner
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: fenv-schema-build
+        shell: pwsh
+        run: |
+          just fenv-schema-build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  hooks-smoke:
+    name: hooking smoke tests
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci-heavy')
+    runs-on: windows-2022
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup just (pinned)
+        uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
+        with:
+          just-version: ${{ env.JUST_VERSION }}
+
+      - name: Install Buck2 (pinned + checksummed)
+        uses: ./.github/actions/setup-buck2
+        with:
+          version: ${{ env.BUCK2_VERSION }}
+          expected-sha256: ${{ env.BUCK2_SHA256 }}
+
+      - name: Install sccache (pinned + checksummed)
+        uses: ./.github/actions/setup-sccache
+        with:
+          version: ${{ env.SCCACHE_VERSION }}
+          expected-sha256: ${{ env.SCCACHE_SHA256 }}
+
+      - name: Restore sccache cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}\sccache
+          key: sccache-${{ runner.os }}-buck-${{ env.BUCK2_VERSION }}-${{ hashFiles('.buckconfig', 'bzl/**', 'toolchains/**', 'justfile', '.github/workflows/ci-heavy.yml') }}
+          restore-keys: |
+            sccache-${{ runner.os }}-buck-${{ env.BUCK2_VERSION }}-
+            sccache-${{ runner.os }}-
+
+      - name: Toolchain versions
+        shell: pwsh
+        run: |
+          just --version
+          buck2 --version
+          sccache --version
+
+      - name: hooks-smoke
+        shell: pwsh
+        run: |
+          just hooks-smoke
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

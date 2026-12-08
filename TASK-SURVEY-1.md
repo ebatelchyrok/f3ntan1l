@@ -92,6 +92,22 @@
 
 ## Состав PR (git diff --stat против `dev`)
 ```
+ .../scripts/verify_sdk_production.py               |  177 +-
+ .github/actions/setup-buck2/action.yml             |   57 +
+ .github/actions/setup-sccache/action.yml           |   57 +
+ .github/workflows/cd.yml                           |  163 ++
+ .github/workflows/ci-heavy.yml                     |  254 ++
+ .github/workflows/ci-pr.yml                        |  250 ++
+ .github/workflows/ci.yml                           |  195 ++
+ TASK.md                                            |   42 -
+ bzl/dota_rules.bzl                                 |   19 +-
+ sdk/include/fn/exec.hpp                            | 2568 +++++++++++++++++++-
+ tests/BUCK                                         |   12 +
+ tests/sdk_consumer.cpp                             |    8 +
+ tools/ci/obj_audit.py                              |  147 ++
+ tools/codegen-rs/BUCK                              |   28 +-
+ tools/codegen-rs/buck-build.ps1                    |   22 +-
+ 15 files changed, 3833 insertions(+), 166 deletions(-)
  TASK-CONFLICT-1.md                              |   18 -
  TASK-REVIEW-3-1.md                              | 3010 -----------------------
  TASK-REVIEW-3-2.md                              |  730 ------

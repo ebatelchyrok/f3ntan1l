@@ -23,6 +23,7 @@ IMAGE_FILE_MACHINE_AMD64 = 0x8664
 IMAGE_SYM_UNDEFINED = 0
 IMAGE_SYM_CLASS_EXTERNAL = 2
 IMAGE_SCN_LNK_NRELOC_OVFL = 0x01000000
+IMAGE_SCN_CNT_UNINITIALIZED_DATA = 0x80
 VALID_AMD64_RELOCS = {0, 1, 3, 4, 5, 6, 7, 8, 9}
 
 REQUIRED_TARGETS: tuple[tuple[str, str], ...] = (
@@ -32,6 +33,15 @@ REQUIRED_TARGETS: tuple[tuple[str, str], ...] = (
     ("//tests:test_omni_plugin_obj", ".obj"),
     ("//plugins:safe_auto_farmer_dll", ".dll"),
     ("//plugins:safe_auto_farmer_obj", ".obj"),
+    # SAM-68 сьюты — те же флаги, что `just test`: полный прогон явный,
+    # а не через FindArtifactFallback (тот молча пропускает сьюты, если
+    # раскладка buck-out не совпала с подстроками поиска).
+    ("//plugins:sam68_tinker_farm_dll", ".dll"),
+    ("//plugins:sam68_tinker_farm_obj", ".obj"),
+    ("//plugins:sam68_stacker_dll", ".dll"),
+    ("//plugins:sam68_stacker_obj", ".obj"),
+    ("//plugins:sam68_ward_tri_dll", ".dll"),
+    ("//plugins:sam68_ward_tri_obj", ".obj"),
 )
 
 
@@ -210,6 +220,154 @@ def pick_output(
     return candidates[0]
 
 
+COFF_OBJECTS_DIRNAME = "__objects__"
+
+# Группы dota_plugin: :<name>_dll + :<name>_coff + :<name>_obj.
+COFF_GROUP_KINDS: tuple[str, ...] = ("_dll", "_coff", "_obj")
+
+# Агрегаты без собственных объектов; в группы не входят.
+COFF_AGGREGATE_TARGETS: frozenset[str] = frozenset(
+    {
+        "//plugins:all_plugins_dll",
+        "//plugins:all_plugins_coff",
+    }
+)
+
+
+def coff_group_key(target: str) -> tuple[str, str, str] | None:
+    """Разобрать нормализованный таргет в (package, base, kind).
+
+    `//plugins:safe_auto_farmer_coff` -> (`//plugins`, `safe_auto_farmer`,
+    `_coff`). None для не-dota_plugin таргетов и агрегатов.
+    """
+    t = normalize_target(target)
+    if t in COFF_AGGREGATE_TARGETS:
+        return None
+    if ":" not in t:
+        return None
+    package, name = t.split(":", 1)
+    for kind in COFF_GROUP_KINDS:
+        if name.endswith(kind) and len(name) > len(kind):
+            return (package, name[: -len(kind)], kind)
+    return None
+
+
+def discover_coff_groups(
+    outputs: dict[str, list[Path]], packages: tuple[str, ...]
+) -> dict[tuple[str, str], dict[str, str]]:
+    """Сгруппировать dota_plugin-выходы по (package, имя плагина).
+
+    Новые плагины подхватываются автоматически (через `//plugins/...` в
+    show-output); цели вне dota_plugin под суффикс не подпадают.
+    """
+    groups: dict[tuple[str, str], dict[str, str]] = {}
+    for target in outputs:
+        key = coff_group_key(target)
+        if key is None:
+            continue
+        package, base, kind = key
+        if package not in packages:
+            continue
+        groups.setdefault((package, base), {})[kind] = normalize_target(target)
+    return groups
+
+
+def resolve_group_obj(
+    outputs: dict[str, list[Path]],
+    package: str,
+    base: str,
+    group: dict[str, str],
+) -> Path:
+    """Разрешить единственный COFF .obj одной dota_plugin-группы.
+
+    Объединение (без дублей): (a) .obj-строки show-output под ключами
+    группы `_obj` / `_coff` и (б) рекурсивно `__objects__/**/*.obj` рядом
+    с sibling
+    `_coff`-библиотекой. show-output НЕ отдаёт строк для `:name_obj`-алиасов
+    (`:coff[objects]`) и filegroup поверх них (у цепочки нет DefaultInfo
+    default outputs): билд завершается с кодом 0 и пустым листингом. Сами
+    объекты при этом скомпилированы и материализованы (иначе не собрался бы
+    архив `:name_coff`, у которого default output есть всегда), лежат в
+    `<target-dir>/__objects__/` (prelude `_OBJECTS_FOLDER`).
+
+    Ровно один .obj на группу (single-source инвариант dota_plugin); иначе —
+    громкая ошибка, а не молча суженный аудит.
+    """
+    candidates: list[Path] = []
+    for kind in ("_obj", "_coff"):
+        target = group.get(kind)
+        if not target:
+            continue
+        for p in outputs.get(target, []):
+            if p.suffix.lower() == ".obj":
+                candidates.append(p)
+    coff_target = group.get("_coff")
+    if coff_target is None:
+        raise RuntimeError(
+            f"{package}:{base}: no _coff build output "
+            f"(have kinds {sorted(group)}); refusing to audit a plugin "
+            "without its COFF static library"
+        )
+    lib_outputs = outputs.get(coff_target, [])
+    if len(lib_outputs) != 1:
+        raise RuntimeError(
+            f"{coff_target} must map to exactly one build output, "
+            f"got {len(lib_outputs)}"
+        )
+    obj_dir = lib_outputs[0].parent / COFF_OBJECTS_DIRNAME
+    if not obj_dir.is_dir():
+        try:
+            siblings = sorted(p.name for p in lib_outputs[0].parent.iterdir())
+        except OSError:
+            siblings = []
+        raise RuntimeError(
+            f"{coff_target}: missing {COFF_OBJECTS_DIRNAME} directory under "
+            f"{lib_outputs[0].parent} (contents: {siblings}); "
+            "the _coff objects were not materialized"
+        )
+    # Рекурсивно: prelude именует объекты по qualified short_path
+    # (<pkg>/<src>.cpp.obj), поэтому .obj лежит во вложенном каталоге,
+    # а не плоско. Инвариант тот же — ровно один .obj на группу.
+    derived = sorted(obj_dir.rglob("*.obj"))
+    if len(derived) != 1:
+        raise RuntimeError(
+            f"{coff_target} must map to exactly one .obj "
+            f"(dota_plugin single-source invariant), got {len(derived)}: "
+            f"{[str(p.relative_to(obj_dir)) for p in derived]}"
+        )
+    candidates.extend(derived)
+    uniq: list[Path] = []
+    seen: set[str] = set()
+    for p in candidates:
+        key = str(p.resolve())
+        if key not in seen:
+            seen.add(key)
+            uniq.append(p)
+    if len(uniq) != 1:
+        raise RuntimeError(
+            f"{package}:{base}: expected exactly one COFF .obj, "
+            f"got {len(uniq)}: {[str(p) for p in uniq]}"
+        )
+    return uniq[0]
+
+
+def resolve_required_obj(outputs: dict[str, list[Path]], obj_target: str) -> Path:
+    """Разрешить REQUIRED-запись `//pkg:name_obj` в файл .obj."""
+    t = normalize_target(obj_target)
+    if ":" not in t or not t.split(":", 1)[1].endswith("_obj"):
+        raise RuntimeError(f"not an _obj target: {obj_target}")
+    package, name = t.split(":", 1)
+    base = name[: -len("_obj")]
+    groups = discover_coff_groups(outputs, (package,))
+    group = groups.get((package, base))
+    if group is None:
+        raise RuntimeError(
+            f"Missing Buck2 output for required target {obj_target} "
+            f"(no _dll/_coff/_obj lines for {package}:{base})"
+        )
+    return resolve_group_obj(outputs, package, base, group)
+
+
 def load_safe_coff_externals(coff_loader_path: Path) -> set[str]:
     text = coff_loader_path.read_text(encoding="utf-8", errors="replace")
     allowed: set[str] = set()
@@ -293,9 +451,13 @@ def audit_coff_obj(obj_path: Path, safe_externals: set[str]) -> list[str]:
         name = read_coff_symbol_name(sym, str_tab)
         if "__CxxFrameHandler4" in name:
             has_cxx_frame_handler4 = True
-        if 1 <= sec_num <= nsec and storage_class == IMAGE_SYM_CLASS_EXTERNAL and name:
+        # Как AuditParsed: только EXTERNAL-класс; weak/static-неопределённые
+        # символы лоадер игнорирует, их должен игнорировать и аудит.
+        if storage_class != IMAGE_SYM_CLASS_EXTERNAL or not name:
+            pass
+        elif 1 <= sec_num <= nsec:
             defined_externals.add(name)
-        elif sec_num == IMAGE_SYM_UNDEFINED and name:
+        elif sec_num == IMAGE_SYM_UNDEFINED:
             undefined_syms.append(name)
         i += 1 + num_aux
 
@@ -314,26 +476,47 @@ def audit_coff_obj(obj_path: Path, safe_externals: set[str]) -> list[str]:
     if bad_undef:
         errors.append(f"disallowed undefined externals: {bad_undef}")
 
+    # Section rules mirror AuditParsed in host/src/coff_loader.cpp: the audit
+    # must reject what the loader rejects (TLS, nonzero .CRT$XCU payload,
+    # extended relocation counts), otherwise green here != loadable there.
     bad_relocs: set[int] = set()
     for si in range(nsec):
         hdr = data[sec_off + si * 40 : sec_off + (si + 1) * 40]
-        _sname, _vsz, _va, _rawsz, _praw, ptr_rel, _plin, nrel, _nlin, sec_chars = (
+        raw_name, _vsz, _va, raw_sz, raw_ptr, ptr_rel, _plin, nrel, _nlin, sec_chars = (
             struct.unpack_from("<8sIIIIIIHHI", hdr, 0)
         )
+        sname = raw_name.split(b"\x00", 1)[0].decode("utf-8", "replace")
+        if (
+            sname == ".tls"
+            or sname.startswith(".tls$")
+            or sname in ("$TSS", ".tdata", ".tbss")
+        ):
+            errors.append(f"section '{sname}' rejected: COFF modules must not carry TLS")
+            continue
+        if sname.startswith(".CRT$XCU"):
+            if (
+                raw_ptr != 0
+                and raw_ptr + raw_sz <= len(data)
+                and (sec_chars & IMAGE_SCN_CNT_UNINITIALIZED_DATA) == 0
+                and any(b != 0 for b in data[raw_ptr : raw_ptr + raw_sz])
+            ):
+                errors.append(
+                    f"section '{sname}' rejected: non-zero .CRT$XCU payload means "
+                    "dynamic initialization the loader would silently skip"
+                )
+            continue
+        if sec_chars & IMAGE_SCN_LNK_NRELOC_OVFL:
+            errors.append(
+                f"section '{sname}' uses extended relocation counts (unsupported)"
+            )
+            continue
         if nrel == 0 or ptr_rel == 0:
             continue
         rel_count = nrel
-        rel_start = 0
-        if nrel == 0xFFFF and (sec_chars & IMAGE_SCN_LNK_NRELOC_OVFL) != 0:
-            if ptr_rel + 10 > len(data):
-                errors.append(f"section {si} overflow relocation header out of bounds")
-                continue
-            rel_count = struct.unpack_from("<I", data, ptr_rel)[0]
-            rel_start = 1
         if ptr_rel + rel_count * 10 > len(data):
             errors.append(f"section {si} relocation table out of bounds")
             continue
-        for ri in range(rel_start, rel_count):
+        for ri in range(rel_count):
             _rva, _rsym, rtype = struct.unpack_from("<IIH", data, ptr_rel + ri * 10)
             if rtype not in VALID_AMD64_RELOCS:
                 bad_relocs.add(rtype)
@@ -405,24 +588,35 @@ def main() -> int:
 
     resolved: dict[str, Path] = {}
     for target, ext in REQUIRED_TARGETS:
-        p = pick_output(outputs, target, ext)
+        if ext == ".obj":
+            # :<name>_obj — alias на :<name>_coff[objects]; show-output строк
+            # для него не отдаёт (см. resolve_group_obj), путь выводится из
+            # sibling :<name>_coff-библиотеки.
+            p = resolve_required_obj(outputs, target)
+        else:
+            p = pick_output(outputs, target, ext)
         if not p.exists():
             raise RuntimeError(f"Output path for {target} does not exist: {p}")
         resolved[target] = p
         print(f"[verify] Output {target} -> {p}")
 
-    obj_targets = sorted(
-        t for t in outputs if ":" in t and t.split(":", 1)[1].endswith("_obj")
-    )
-    if not obj_targets:
-        raise RuntimeError("No *_obj targets found in buck2 build --show-output")
+    groups = discover_coff_groups(outputs, ("//plugins", "//tests"))
+    if not groups:
+        raise RuntimeError(
+            "No COFF plugin groups found in buck2 build --show-output"
+        )
 
     safe_externals = load_safe_coff_externals(
         repo_root / "host" / "src" / "coff_loader.cpp"
     )
     coff_failures: list[tuple[str, Path, list[str]]] = []
-    for t in obj_targets:
-        obj_path = pick_output(outputs, t, ".obj")
+    for package, base in sorted(groups):
+        # Гейт инварианта dota_plugin (SAM-70): :<name>_coff собирается ровно из одного
+        # исходника — resolve_group_obj требует ровно один .obj на группу и громко
+        # падает иначе. Молча брать первый из нескольких нельзя: аудит занизил
+        # бы покрытие.
+        t = f"{package}:{base}"
+        obj_path = resolve_group_obj(outputs, package, base, groups[(package, base)])
         errs = audit_coff_obj(obj_path, safe_externals)
         if errs:
             coff_failures.append((t, obj_path, errs))
@@ -447,11 +641,23 @@ def main() -> int:
         str(resolved["//plugins:safe_auto_farmer_dll"]),
         "--farmer-obj",
         str(resolved["//plugins:safe_auto_farmer_obj"]),
+        "--sam68-tinker-dll",
+        str(resolved["//plugins:sam68_tinker_farm_dll"]),
+        "--sam68-tinker-obj",
+        str(resolved["//plugins:sam68_tinker_farm_obj"]),
+        "--sam68-stacker-dll",
+        str(resolved["//plugins:sam68_stacker_dll"]),
+        "--sam68-stacker-obj",
+        str(resolved["//plugins:sam68_stacker_obj"]),
+        "--sam68-ward-dll",
+        str(resolved["//plugins:sam68_ward_tri_dll"]),
+        "--sam68-ward-obj",
+        str(resolved["//plugins:sam68_ward_tri_obj"]),
     ]
     run_step(test_cmd, cwd=repo_root, label="Run fentanyl_sdk_tests")
 
     print(
-        f"[verify] ALL CHECKS PASSED ({len(obj_targets)} COFF .obj audited, tests green, hygiene clean)"
+        f"[verify] ALL CHECKS PASSED ({len(groups)} COFF .obj audited, tests green, hygiene clean)"
     )
     return 0
 
