@@ -54,7 +54,7 @@ class Sam76SugarReference {
                     .NotDormant()
                     .ExcludeIllusions()
                     .InRadiusOf(me, Sam76Tuning::kFoeRadius);
-    const CHero *near = fn::MinOf(foes.AsSpan(), [&](const CHero &e) noexcept {
+    const CHero near = foes.MinBy([&](const CHero &e) noexcept {
       return my_pos.Dist2D(e.Pos().ValueOr(Vector{}));
     });
     (void)near;
@@ -155,15 +155,17 @@ class Sam76SugarReference {
       blink_.CastPosition(safe, Enum::OrderPriority::EscapeMove);
       confirm_.Arm(Sam76Tuning::kConfirmWindow);
     }
-    switch (confirm_.Poll([&] { return blink_ && !blink_.IsReady(); })) {
-    case fn::ConfirmState::Ready:
-      Log::Info("sam76: blink confirmed");
-      break;
-    case fn::ConfirmState::Expired:
-      Log::Info("sam76: blink lost");
-      break;
-    case fn::ConfirmState::Waiting:
-      break;
+    if (confirm_.Armed()) {
+      switch (confirm_.Poll([&] { return blink_ && !blink_.IsReady(); })) {
+      case fn::ConfirmState::Ready:
+        Log::Info("sam76: blink confirmed");
+        break;
+      case fn::ConfirmState::Expired:
+        Log::Info("sam76: blink lost");
+        break;
+      case fn::ConfirmState::Waiting:
+        break;
+      }
     }
   }
 
@@ -182,7 +184,7 @@ class Sam76SugarReference {
     }
     blink_ = dx::Item(me, ItemId::BlinkDagger, true);
     const float now = GameRules::GetGameTime();
-    if (threat && blink_ && blink_.IsReady()) {
+    if (dep_cast_ && threat && blink_ && blink_.IsReady()) {
       const Vector safe = World::AlliedFountainPos(me);
       blink_.CastPosition(safe, Enum::OrderPriority::EscapeMove);
       core_armed_ = true;

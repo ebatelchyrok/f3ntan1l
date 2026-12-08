@@ -27,6 +27,8 @@
 #include "dota/units.hpp"
 #include "fn/crt.hpp"
 
+#include <type_traits>
+
 namespace fn {
 
 namespace temporal_detail {
@@ -213,7 +215,8 @@ public:
     due_ = temporal_detail::Now() + window.seconds;
     armed_ = true;
   }
-  template <typename Pred> ConfirmState Poll(Pred &&verify) noexcept {
+  template <typename Pred>
+  ConfirmState Poll(Pred &&verify) noexcept(std::is_nothrow_invocable_v<Pred>) {
     if (!armed_) {
       return ConfirmState::Expired;
     }

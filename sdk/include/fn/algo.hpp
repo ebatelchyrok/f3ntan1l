@@ -452,6 +452,14 @@ constexpr size_t Partition(std::span<T> s, Pred &&pred) noexcept(
 // сравнения, который легко перевернуть. Ничьи выигрывает первый элемент
 // (stable, как сортировки выше). Компонуется с dota::pred-проекциями
 // (MaxOf(creeps, pred::hp_pct)) и со стримами через AsSpan().
+//
+// Время жизни: возврат — указатель ВНУТРЬ переданного спана, он жив не дольше
+// спана. Стрим обязательно привязать к именованной переменной и только потом
+// брать AsSpan() (как в тестах: `auto foes = ...; MinOf(foes.AsSpan(), ...)`);
+// `MinOf(World::Heroes().EnemiesOf(me).Alive().AsSpan(), ...)` — висячий
+// указатель сразу по окончании выражения (временный стрим мёртв, спан и
+// указатель — вместе с ним). Скор уже считает UnitStream::BestBy/MinBy —
+// использовать их, а не этот дубль через AsSpan().
 template <typename T, typename ScoreFn>
 constexpr const T *MaxOf(std::span<const T> s, ScoreFn &&score) noexcept(
     noexcept(score(s[0])) && noexcept(score(s[0]) < score(s[0]))) {

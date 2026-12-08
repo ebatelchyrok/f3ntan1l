@@ -14963,7 +14963,7 @@ bool RunSuite76Sam76(const HostBindings &host,
     CHECK(c.Poll([] { return true; }) ==
           fn::ConfirmState::Expired); // без Arm — Expired
     CHECK(!c.Armed());
-    c.Arm(1.0f);
+    c.Arm(Duration{1.0f});
     CHECK(c.Armed() && static_cast<bool>(c));
     CHECK(c.Poll([] { return false; }) ==
           fn::ConfirmState::Waiting);
@@ -14972,7 +14972,7 @@ bool RunSuite76Sam76(const HostBindings &host,
           fn::ConfirmState::Ready);
     CHECK(!c.Armed()); // окно снято подтверждением
     // Ручной due-слот рядом: те же часы, то же окно — то же решение.
-    c.Arm(1.0f);
+    c.Arm(Duration{1.0f});
     bool m_armed = true;
     const float m_due = 601.0f;
     host.MockSetTime(601.5f, 571.5f,
