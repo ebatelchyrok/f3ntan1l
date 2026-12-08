@@ -23,6 +23,7 @@ IMAGE_FILE_MACHINE_AMD64 = 0x8664
 IMAGE_SYM_UNDEFINED = 0
 IMAGE_SYM_CLASS_EXTERNAL = 2
 IMAGE_SCN_LNK_NRELOC_OVFL = 0x01000000
+IMAGE_SCN_CNT_UNINITIALIZED_DATA = 0x80
 VALID_AMD64_RELOCS = {0, 1, 3, 4, 5, 6, 7, 8, 9}
 
 REQUIRED_TARGETS: tuple[tuple[str, str], ...] = (
@@ -450,9 +451,13 @@ def audit_coff_obj(obj_path: Path, safe_externals: set[str]) -> list[str]:
         name = read_coff_symbol_name(sym, str_tab)
         if "__CxxFrameHandler4" in name:
             has_cxx_frame_handler4 = True
-        if 1 <= sec_num <= nsec and storage_class == IMAGE_SYM_CLASS_EXTERNAL and name:
+        # Как AuditParsed: только EXTERNAL-класс; weak/static-неопределённые
+        # символы лоадер игнорирует, их должен игнорировать и аудит.
+        if storage_class != IMAGE_SYM_CLASS_EXTERNAL or not name:
+            pass
+        elif 1 <= sec_num <= nsec:
             defined_externals.add(name)
-        elif sec_num == IMAGE_SYM_UNDEFINED and name:
+        elif sec_num == IMAGE_SYM_UNDEFINED:
             undefined_syms.append(name)
         i += 1 + num_aux
 
@@ -471,26 +476,47 @@ def audit_coff_obj(obj_path: Path, safe_externals: set[str]) -> list[str]:
     if bad_undef:
         errors.append(f"disallowed undefined externals: {bad_undef}")
 
+    # Section rules mirror AuditParsed in host/src/coff_loader.cpp: the audit
+    # must reject what the loader rejects (TLS, nonzero .CRT$XCU payload,
+    # extended relocation counts), otherwise green here != loadable there.
     bad_relocs: set[int] = set()
     for si in range(nsec):
         hdr = data[sec_off + si * 40 : sec_off + (si + 1) * 40]
-        _sname, _vsz, _va, _rawsz, _praw, ptr_rel, _plin, nrel, _nlin, sec_chars = (
+        raw_name, _vsz, _va, raw_sz, raw_ptr, ptr_rel, _plin, nrel, _nlin, sec_chars = (
             struct.unpack_from("<8sIIIIIIHHI", hdr, 0)
         )
+        sname = raw_name.split(b"\x00", 1)[0].decode("utf-8", "replace")
+        if (
+            sname == ".tls"
+            or sname.startswith(".tls$")
+            or sname in ("$TSS", ".tdata", ".tbss")
+        ):
+            errors.append(f"section '{sname}' rejected: COFF modules must not carry TLS")
+            continue
+        if sname.startswith(".CRT$XCU"):
+            if (
+                raw_ptr != 0
+                and raw_ptr + raw_sz <= len(data)
+                and (sec_chars & IMAGE_SCN_CNT_UNINITIALIZED_DATA) == 0
+                and any(b != 0 for b in data[raw_ptr : raw_ptr + raw_sz])
+            ):
+                errors.append(
+                    f"section '{sname}' rejected: non-zero .CRT$XCU payload means "
+                    "dynamic initialization the loader would silently skip"
+                )
+            continue
+        if sec_chars & IMAGE_SCN_LNK_NRELOC_OVFL:
+            errors.append(
+                f"section '{sname}' uses extended relocation counts (unsupported)"
+            )
+            continue
         if nrel == 0 or ptr_rel == 0:
             continue
         rel_count = nrel
-        rel_start = 0
-        if nrel == 0xFFFF and (sec_chars & IMAGE_SCN_LNK_NRELOC_OVFL) != 0:
-            if ptr_rel + 10 > len(data):
-                errors.append(f"section {si} overflow relocation header out of bounds")
-                continue
-            rel_count = struct.unpack_from("<I", data, ptr_rel)[0]
-            rel_start = 1
         if ptr_rel + rel_count * 10 > len(data):
             errors.append(f"section {si} relocation table out of bounds")
             continue
-        for ri in range(rel_start, rel_count):
+        for ri in range(rel_count):
             _rva, _rsym, rtype = struct.unpack_from("<IIH", data, ptr_rel + ri * 10)
             if rtype not in VALID_AMD64_RELOCS:
                 bad_relocs.add(rtype)

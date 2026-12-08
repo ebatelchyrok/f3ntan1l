@@ -179,6 +179,13 @@ jobs:
         run: |
           Write-Host "sccache cache-hit: ${{ steps.sccache-cache.outputs.cache-hit }}"
 
+      - name: Toolchain versions
+        shell: pwsh
+        run: |
+          buck2 --version
+          python --version
+          sccache --version
+
       - name: Canary (one _coff + _dll, fast-fail with short log)
         shell: pwsh
         run: |
