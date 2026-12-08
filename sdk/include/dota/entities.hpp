@@ -160,6 +160,8 @@ public:
 #endif
 
   constexpr Handle Id() const noexcept { return h_; }
+  // Hash32 — валюта low-слоя (первоклассный по поправке владельца
+  // 2026-12-06); scope нужен low::GetField/SetField 1:1, доменной логики тут нет.
   constexpr Hash32 ModuleScope() const noexcept { return mod_; }
   constexpr uint64_t HandleRaw() const noexcept { return h_.raw; }
   constexpr bool IsValid() const noexcept { return h_.IsValid(); }
