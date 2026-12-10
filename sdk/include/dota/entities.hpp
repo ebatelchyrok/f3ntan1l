@@ -160,9 +160,9 @@ public:
     return detail::g_Api->Schema_IsA(h_, mod_, class_hash);
   }
 
-  bool IsA(std::string_view schema_class) const noexcept {
-    return IsA(Hash(schema_class));
-  }
+  // Typed shorthand over the schema_class::k* constants (dota/types.hpp):
+  // `e.IsA<schema_class::kBaseNPC>()`. No strings in the public API.
+  template <Hash32 H> bool IsA() const noexcept { return IsA(H); }
 
   std::string_view ClassName() const noexcept {
     if (!detail::g_Api || !detail::g_Api->Schema_GetClassName)

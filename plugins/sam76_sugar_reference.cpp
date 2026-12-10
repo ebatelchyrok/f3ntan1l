@@ -176,7 +176,7 @@ class Sam76SugarReference {
       auto seen = awareness::LastSeen(e);
       if (!seen || !seen->is_valid)
         continue;
-      if (seen->TimeSinceSeen() > Duration{5.0f})
+      if (seen->TimeSinceSeen() > 5_s)
         continue;
       const Vector at{seen->pos.x, seen->pos.y, seen->pos.z};
       if (my_pos.Dist2D(at) < Sam76Tuning::kThreatRadius.units)
