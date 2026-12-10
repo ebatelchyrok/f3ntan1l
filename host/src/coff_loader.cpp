@@ -316,17 +316,23 @@ void *LookupSafeCoffExternal(const char *name) noexcept {
   return nullptr;
 }
 
+// Bounded: a hostile strtab must fail the audit, never over-read the buffer.
 std::string ReadSymbolName(const IMAGE_SYMBOL &sym, const char *string_table,
                            size_t str_tab_sz) {
   if (sym.N.Name.Short != 0) {
     char buf[9]{};
     std::memcpy(buf, sym.N.ShortName, 8);
-    return std::string(buf);
+    buf[8] = '\0';
+    return std::string(buf, strnlen(buf, 8));
   }
   uint32_t off = sym.N.Name.Long;
   if (!string_table || off >= str_tab_sz)
     return {};
-  return std::string(string_table + off);
+  const size_t max_len = str_tab_sz - off;
+  const size_t len = strnlen(string_table + off, max_len);
+  if (len == max_len)
+    return {}; // unterminated: corrupt strtab, not a name
+  return std::string(string_table + off, len);
 }
 
 size_t AlignUp(size_t v, size_t align) noexcept {
@@ -401,6 +407,14 @@ struct ParsedObj {
   size_t str_tab_sz = 0;
 };
 
+// Hostile .obj caps: bounding the audit loops and the image before touching
+// them. Real plugin objects are single TUs (dozens of sections, thousands of
+// symbols); anything past these is corruption or a fuzzing DoS.
+constexpr size_t kMaxObjSections = 4096;
+constexpr size_t kMaxObjSymbols = 131072;
+constexpr size_t kMaxObjFileBytes = 32u * 1024u * 1024u;
+constexpr size_t kMaxImageBytes = 64u * 1024u * 1024u;
+
 bool ParseObjBytes(const uint8_t *data, size_t size, ParsedObj &out,
                    std::string &err) {
   out = {};
@@ -413,14 +427,25 @@ bool ParseObjBytes(const uint8_t *data, size_t size, ParsedObj &out,
     err = "unsupported machine (need AMD64)";
     return false;
   }
+  if (hdr->NumberOfSections > kMaxObjSections) {
+    err = "section count beyond hostile-object cap";
+    return false;
+  }
+  if (hdr->NumberOfSymbols > kMaxObjSymbols) {
+    err = "symbol count beyond hostile-object cap";
+    return false;
+  }
   size_t sec_off = sizeof(IMAGE_FILE_HEADER) + hdr->SizeOfOptionalHeader;
-  if (sec_off + hdr->NumberOfSections * sizeof(IMAGE_SECTION_HEADER) > size) {
+  if (sec_off + static_cast<size_t>(hdr->NumberOfSections) *
+                    sizeof(IMAGE_SECTION_HEADER) >
+      size) {
     err = "truncated section table";
     return false;
   }
-  if (hdr->PointerToSymbolTable == 0 ||
-      hdr->PointerToSymbolTable + hdr->NumberOfSymbols * sizeof(IMAGE_SYMBOL) >
-          size) {
+  const uint64_t sym_end =
+      static_cast<uint64_t>(hdr->PointerToSymbolTable) +
+      static_cast<uint64_t>(hdr->NumberOfSymbols) * sizeof(IMAGE_SYMBOL);
+  if (hdr->PointerToSymbolTable == 0 || sym_end > size) {
     err = "truncated symbol table";
     return false;
   }
@@ -516,24 +541,40 @@ CoffLoader::AuditCode AuditParsed(const ParsedObj &obj, bool require_entry,
       if (out_xcu_slots)
         *out_xcu_slots += sec.SizeOfRawData / 8;
     }
+    // Raw-data bounds (uint64 arithmetic: DWORD+DWORD may wrap). BSS has no
+    // raw data; anything else must sit fully inside the file.
+    const uint64_t raw_end =
+        static_cast<uint64_t>(sec.PointerToRawData) + sec.SizeOfRawData;
+    if ((sec.Characteristics & IMAGE_SCN_CNT_UNINITIALIZED_DATA) == 0 &&
+        (sec.SizeOfRawData != 0 &&
+         (sec.PointerToRawData == 0 || raw_end > obj.size))) {
+      err = "section '" + sname + "' has raw data outside the file";
+      return AC::Truncated;
+    }
     if (sec.Characteristics & IMAGE_SCN_LNK_NRELOC_OVFL) {
       err = "section '" + sname +
             "' uses extended relocation counts (unsupported)";
       return AC::OverflowRelocs;
     }
+    const uint64_t rel_end =
+        static_cast<uint64_t>(sec.PointerToRelocations) +
+        static_cast<uint64_t>(sec.NumberOfRelocations) *
+            sizeof(IMAGE_RELOCATION);
     if (sec.NumberOfRelocations != 0 &&
-        sec.PointerToRelocations +
-                sec.NumberOfRelocations * sizeof(IMAGE_RELOCATION) >
-            obj.size) {
+        (sec.PointerToRelocations == 0 || rel_end > obj.size)) {
       err = "section '" + sname + "' has a truncated relocation table";
       return AC::Truncated;
     }
     for (uint16_t r = 0; r < sec.NumberOfRelocations; ++r) {
       const auto *rel = reinterpret_cast<const IMAGE_RELOCATION *>(
           obj.data + sec.PointerToRelocations + r * sizeof(IMAGE_RELOCATION));
+      uint32_t patch_size = 0;
       switch (rel->Type) {
       case IMAGE_REL_AMD64_ABSOLUTE:
+        break;
       case IMAGE_REL_AMD64_ADDR64:
+        patch_size = 8;
+        break;
       case IMAGE_REL_AMD64_ADDR32NB:
       case IMAGE_REL_AMD64_REL32:
       case IMAGE_REL_AMD64_REL32_1:
@@ -541,6 +582,7 @@ CoffLoader::AuditCode AuditParsed(const ParsedObj &obj, bool require_entry,
       case IMAGE_REL_AMD64_REL32_3:
       case IMAGE_REL_AMD64_REL32_4:
       case IMAGE_REL_AMD64_REL32_5:
+        patch_size = 4;
         break;
       default: {
         char buf[128]{};
@@ -552,6 +594,18 @@ CoffLoader::AuditCode AuditParsed(const ParsedObj &obj, bool require_entry,
         return AC::BadReloc;
       }
       }
+      if (rel->SymbolTableIndex >= obj.nsym) {
+        err = "section '" + sname +
+              "' has a relocation with an out-of-range symbol";
+        return AC::UnresolvedReloc;
+      }
+      if (patch_size != 0 &&
+          static_cast<uint64_t>(rel->VirtualAddress) + patch_size >
+              sec.SizeOfRawData) {
+        err = "section '" + sname + "' has a relocation patch outside the "
+                                    "section raw data";
+        return AC::Truncated;
+      }
     }
   }
 
@@ -560,7 +614,19 @@ CoffLoader::AuditCode AuditParsed(const ParsedObj &obj, bool require_entry,
     const auto &s = obj.syms[i];
     std::string sname = ReadSymbolName(s, obj.str_tab, obj.str_tab_sz);
     if (s.StorageClass == IMAGE_SYM_CLASS_EXTERNAL) {
+      if (sname.empty()) {
+        err = "corrupt symbol name (bad strtab offset or unterminated name)";
+        return AC::Truncated;
+      }
+      if (s.NumberOfAuxSymbols != 0) {
+        err = "external '" + sname + "' carries aux records (corrupt)";
+        return AC::Truncated;
+      }
       if (s.SectionNumber > 0) {
+        if (s.SectionNumber > obj.nsec) {
+          err = "symbol '" + sname + "' defined in a missing section";
+          return AC::Truncated;
+        }
         if (sname == "DotaPluginEntry")
           saw_entry = true;
       } else if (s.SectionNumber == IMAGE_SYM_UNDEFINED) {
@@ -942,7 +1008,7 @@ CoffLoader::AuditCode CoffLoader::AuditBuffer(const void *data, size_t size,
     return AuditCode::Truncated;
   }
   size_t xcu_slots = 0;
-  AuditCode code = AuditParsed(obj, false, local, &xcu_slots);
+  AuditCode code = AuditParsed(obj, true, local, &xcu_slots);
   if (err)
     *err = code == AuditCode::Ok ? std::string() : local;
   if (code != AuditCode::Ok)
@@ -1613,6 +1679,16 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
         FreeLibrary(hmod);
         return false;
       }
+    }
+    if (!cb.instance) {
+      FreeLibrary(hmod);
+      return false;
+    }
+    if (cb.api_version != dota::detail::kCurrentApiVersion) {
+      if (cb.OnUnload)
+        CallOnUnloadSEH(cb.OnUnload, cb.instance, nullptr);
+      FreeLibrary(hmod);
+      return false;
     }
     if (cb.OnLoad) {
       PluginDispatchGuard guard;

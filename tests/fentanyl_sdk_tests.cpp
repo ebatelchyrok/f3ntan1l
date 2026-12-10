@@ -10051,6 +10051,30 @@ bool RunSuite21b_AuditBuffer(const HostBindings &host) {
   const std::vector<uint8_t> tiny{0x4D, 0x5A, 0x00};
   CHECK(host.CoffAuditBuffer(tiny.data(), tiny.size(), err, sizeof(err)) ==
         coff21::kAuditTruncated);
+
+  // Hostile objects: reject without crashing (host AuditCode ids:
+  // UnresolvedReloc=8, MissingEntry=9).
+  auto no_entry = coff21::CraftObj({{".text", coff21::kCodeChars, {0xC3}}},
+                                   {}, {{"memcpy", 0, 0}});
+  CHECK(host.CoffAuditBuffer(no_entry.data(), no_entry.size(), err,
+                             sizeof(err)) == 9);
+  auto bad_sym = coff21::CraftObj(
+      {{".text", coff21::kCodeChars, {0xC3, 0xC3, 0xC3, 0xC3}}}, {{0, 0, 2, 4}},
+      {{"DotaPluginEntry", 0, 1}, {"memcpy", 0, 0}});
+  CHECK(host.CoffAuditBuffer(bad_sym.data(), bad_sym.size(), err,
+                             sizeof(err)) == 8);
+  auto bad_patch = coff21::CraftObj(
+      {{".text", coff21::kCodeChars, {0xC3, 0xC3}}}, {{0, 16, 1, 4}},
+      {{"DotaPluginEntry", 0, 1}, {"memcpy", 0, 0}});
+  CHECK(host.CoffAuditBuffer(bad_patch.data(), bad_patch.size(), err,
+                             sizeof(err)) == coff21::kAuditTruncated);
+  auto raw_oob = coff21::GoodObj();
+  raw_oob[36] = 0x00;
+  raw_oob[37] = 0x00;
+  raw_oob[38] = 0x10;
+  raw_oob[39] = 0x00; // SizeOfRawData of section 0 = 0x100000 (past EOF)
+  CHECK(host.CoffAuditBuffer(raw_oob.data(), raw_oob.size(), err,
+                             sizeof(err)) == coff21::kAuditTruncated);
   std::printf("[Suite 21b] PASSED\n");
   return true;
 }
