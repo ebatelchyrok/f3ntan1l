@@ -1,5 +1,6 @@
 #include "coff_env.hpp"
 #include "host_core.hpp"
+#include "pool_trace.hpp"
 
 #include <algorithm>
 #include <climits>
@@ -1764,6 +1765,10 @@ bool ModuleManager::UnloadCoffAt(size_t index) {
   quarantine_retry_ms_.erase(mod.env.module_id);
   ClearCoffOwnership(&mod.env);
   SweepQuotaForModule(&mod.env);
+  // SAM-119: нейтрализация зон до unmap — экспорт больше не читает память
+  // модуля (обе метки: зоны несут owner_token или module_id как fallback).
+  MarkZoneOwnerUnloaded(mod.env.owner_token.load(std::memory_order_relaxed));
+  MarkZoneOwnerUnloaded(mod.env.module_id);
   FreeMappedImage(mod.image);
   mod.env.api.reset();
   mod.loaded = false;
