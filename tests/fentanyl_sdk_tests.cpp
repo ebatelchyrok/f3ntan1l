@@ -3,6 +3,7 @@
 #include <dota/generated/game_event_fire.gen.hpp>
 #include <dota/generated/protobuf_messages.gen.hpp>
 #include <dota/net_messages.hpp>
+#include <dota/proto_wire.hpp>
 #include <fn/math.hpp>
 
 #include <Windows.h>
@@ -15630,6 +15631,166 @@ bool RunSuite86Sam86(const HostBindings &host) {
 } // namespace
 } // namespace
 
+// ==================== SUITE 94 (SAM-94): protobuf wire views + view taps ==
+// Typed zero-copy views over protobuf game messages (dota::proto, CRT-free,
+// no allocator) + wire-aware interceptors with RAII unsubscribe. Suite 35
+// covers struct-cast taps over raw words; this suite covers real wire bytes.
+bool RunSuite94Sam94(const HostBindings &host,
+                     const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 94] SAM-94 protobuf wire views + view interceptors...\n");
+  static_assert(std::is_trivially_copyable_v<proto::WireReader>);
+  static_assert(std::is_trivially_copyable_v<proto::WireWriter>);
+  static_assert(std::is_trivially_copyable_v<proto::ProtoView>);
+  static_assert(proto::TypedMsgView<gcmsg::CMsgGCMatchDetailsRequest>::kMsgId ==
+                7095u);
+
+  // 1. Varint boundaries round-trip through a caller-owned buffer only.
+  {
+    const uint64_t kCases[] = {0u,        1u,          127u,        128u,
+                               300u,      0xFFFFFFFFull,
+                               0xFFFFFFFFFFFFFFFFull};
+    for (size_t i = 0; i < sizeof(kCases) / sizeof(kCases[0]); ++i) {
+      const uint64_t want = kCases[i];
+      uint8_t buf[10]{};
+      proto::WireWriter w{buf, sizeof(buf)};
+      CHECK(w.WriteVarint(want));
+      CHECK(w.Ok());
+      proto::WireReader r{buf, w.Size()};
+      uint64_t got = 0;
+      CHECK(r.ReadVarint(got));
+      CHECK(r.Done());
+      CHECK(got == want);
+    }
+    // 2^64 - 1 takes exactly 10 bytes; overflow is sticky fail-closed.
+    {
+      uint8_t buf[10]{};
+      proto::WireWriter w{buf, sizeof(buf)};
+      CHECK(w.WriteVarint(0xFFFFFFFFFFFFFFFFull));
+      CHECK(w.Size() == 10);
+      uint8_t tiny[1]{};
+      proto::WireWriter o{tiny, sizeof(tiny)};
+      CHECK(!o.WriteVarint(300u));
+      CHECK(!o.Ok());
+    }
+  }
+
+  // 2. Synthetic message: field 1 is the real match_id number from the
+  // committed GameIR snapshot; fields 2/3/9 are test-local. Unknown field 9
+  // is skipped, the repeated field 1 keeps the last value (protobuf
+  // semantics), wire mismatches report not-found.
+  {
+    constexpr int kMatchId =
+        proto::CMsgGCMatchDetailsRequest_fields::match_id;
+    CHECK(kMatchId == 1);
+    uint8_t buf[64]{};
+    proto::WireWriter w{buf, sizeof(buf)};
+    CHECK(w.WriteTag(1, proto::WireType::Varint));
+    CHECK(w.WriteVarint(987654321012345ull));
+    CHECK(w.WriteTag(9, proto::WireType::Varint));
+    CHECK(w.WriteVarint(7u));
+    const char kName[] = "dota";
+    CHECK(w.WriteTag(2, proto::WireType::Len));
+    CHECK(w.WriteBytes(kName, 4));
+    CHECK(w.WriteTag(3, proto::WireType::Fixed32));
+    CHECK(w.WriteFixed32(0xAABBCCDDu));
+    CHECK(w.WriteTag(1, proto::WireType::Varint));
+    CHECK(w.WriteVarint(111u));
+    CHECK(w.Ok());
+    const proto::ProtoView v{buf, w.Size()};
+    CHECK(v.Valid());
+    uint64_t match = 0;
+    CHECK(v.FindVarint(1, match));
+    CHECK(match == 111u);
+    uint32_t match32 = 0;
+    CHECK(v.FindVarint32(1, match32));
+    CHECK(match32 == 111u);
+    const uint8_t *bytes = nullptr;
+    size_t nbytes = 0;
+    CHECK(v.FindBytes(2, bytes, nbytes));
+    CHECK(nbytes == 4);
+    CHECK(bytes != nullptr);
+    CHECK(bytes[0] == 'd');
+    CHECK(bytes[3] == 'a');
+    uint32_t fixed = 0;
+    CHECK(v.FindFixed32(3, fixed));
+    CHECK(fixed == 0xAABBCCDDu);
+    uint64_t absent = 0;
+    CHECK(!v.FindVarint(4, absent));
+    uint32_t mismatch = 0;
+    CHECK(!v.FindFixed32(1, mismatch));
+    uint64_t mismatch64 = 0;
+    CHECK(!v.FindFixed64(1, mismatch64));
+  }
+
+  // 3. Real wire bytes (spec encoding of match_id = 150 with an unknown
+  // field): 08 96 01 48 07 12 04 "dota". Truncations fail closed.
+  {
+    const uint8_t kReal[] = {0x08, 0x96, 0x01, 0x48, 0x07, 0x12,
+                             0x04, 0x64, 0x6F, 0x74, 0x61};
+    const proto::ProtoView v{kReal, sizeof(kReal)};
+    CHECK(v.Valid());
+    uint64_t match = 0;
+    CHECK(v.FindVarint(1, match));
+    CHECK(match == 150u);
+    const proto::ProtoView cut{kReal, sizeof(kReal) - 1};
+    CHECK(!cut.Valid());
+    CHECK(!cut.FindVarint(1, match));
+    const proto::ProtoView cutTag{kReal, 1};
+    CHECK(!cutTag.Valid());
+    CHECK(!cutTag.FindVarint(1, match));
+    const proto::ProtoView empty{nullptr, 0};
+    CHECK(empty.Valid());
+    CHECK(!empty.FindVarint(1, match));
+  }
+
+  // 4. Loopback through MockWorld: the view tap decodes wire bytes, Drop
+  // absorbs, Unintercept detaches, and the RAII guard unsubscribes on scope
+  // exit (AGENTS.md p.3).
+  {
+    using Msg = gcmsg::CMsgGCMatchDetailsRequest;
+    const uint32_t kId = proto::TypedMsgView<Msg>::kMsgId;
+    const uint8_t kReq[] = {0x08, 0x96, 0x01};
+    int seen = 0;
+    uint64_t match = 0;
+    bool absorb = false;
+    const uint64_t id = net::InterceptRecvView<Msg>(
+        [&](const proto::ProtoView &v) -> net::PacketAction {
+          uint64_t m = 0;
+          if (v.FindVarint(1, m)) {
+            ++seen;
+            match = m;
+          }
+          return absorb ? net::PacketAction::Drop : net::PacketAction::Pass;
+        });
+    CHECK(id != 0u);
+    api->Net_SpoofRecvPacket(kId, kReq, sizeof(kReq));
+    CHECK(seen == 1);
+    CHECK(match == 150u);
+    absorb = true;
+    api->Net_SpoofRecvPacket(kId, kReq, sizeof(kReq));
+    CHECK(seen == 2);
+    net::Unintercept(id);
+    api->Net_SpoofRecvPacket(kId, kReq, sizeof(kReq));
+    CHECK(seen == 2);
+    {
+      dota::ScopedNetRecvView<Msg> guard(
+          [&](const proto::ProtoView &) -> net::PacketAction {
+            ++seen;
+            return net::PacketAction::Pass;
+          });
+      CHECK(static_cast<bool>(guard));
+      api->Net_SpoofRecvPacket(kId, kReq, sizeof(kReq));
+      CHECK(seen == 3);
+    }
+    api->Net_SpoofRecvPacket(kId, kReq, sizeof(kReq));
+    CHECK(seen == 3);
+  }
+
+  (void)host;
+  std::printf("[Suite 94] PASSED\n");
+  return true;
+}
+
 int main(int argc, char **argv) {
   TestPaths paths{};
   if (!ParseArgs(argc, argv, paths)) {
@@ -15752,6 +15913,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite76Sam76(host, api);
   ok = ok && RunSuite82Sam82(api);
   ok = ok && RunSuite86Sam86(host);
+  ok = ok && RunSuite94Sam94(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);
