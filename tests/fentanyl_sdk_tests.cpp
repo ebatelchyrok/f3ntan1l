@@ -15774,16 +15774,15 @@ bool RunSuite113Sam113() {
   // Mutable iteration changes fields in declaration order.
   {
     Two t{1, 2.0f};
-    const char* names[2] = {};
+    std::string_view names[2] = {};
     size_t n = 0;
     fn::reflect::ForEachField(t, [&](std::string_view name, auto& field) {
-      names[n++] = name.data();
+      names[n++] = name;
       field += 10;
     });
     CHECK(n == 2u);
     CHECK(t.x == 11 && t.y == 12.0f);
-    CHECK(std::string_view(names[0]) == "x" &&
-          std::string_view(names[1]) == "y");
+    CHECK(names[0] == "x" && names[1] == "y");
   }
   // Const iteration only reads.
   {

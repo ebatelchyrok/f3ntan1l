@@ -87,7 +87,15 @@ struct ReflectMixed {
   int* ptr;                     // 9
 };
 
-// Negative shapes: base class, private member, union, 65 fields.
+// Negative shapes: base class, private member, union, 65 fields. Any USE of
+// these (FieldCount/Tie/FieldName/ForEachField) fails at the header's
+// static_assert hint ("must be an aggregate struct with public fields only:
+// no base classes, ...", see FieldCountOf/Tie/NameOf in
+// sdk/include/fn/reflect.hpp); the asserts below pin the concept side of the
+// same contract. A public base would otherwise count as one aggregate
+// element in both the probe and the bindings, so the concept additionally
+// rejects any type whose tied element is a base of T
+// (detail::HasBaseElement). Bitfields stay out of this file (see above).
 struct ReflectBase {
   int a;
 };

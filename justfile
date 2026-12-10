@@ -256,6 +256,8 @@ verify:
     python .agents/skills/fentanyl-sdk-engineering/scripts/verify_sdk_production.py
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just fn-budget-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just reflect-tie-check
     exit $LASTEXITCODE
 
 
@@ -1275,4 +1277,15 @@ gen-check:
         exit 1
     }
     Write-Host 'ok gen-check: hermetic families match the tree' -ForegroundColor Green
+    exit 0
+
+# SAM-113: freshness gate for the generated Tie block in sdk/include/fn/reflect.hpp.
+# Fails when the committed block drifts from tools/gen_reflect_tie.py output.
+# just reflect-tie-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+reflect-tie-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/gen_reflect_tie.py --check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host 'ok reflect-tie-check: generated Tie block matches gen_reflect_tie.py' -ForegroundColor Green
     exit 0
