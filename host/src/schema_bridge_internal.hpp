@@ -2033,8 +2033,8 @@ class HostJobSystem {
   // Маршрутизация узла — единый RouteNode ниже (SAM-121 + SAM-116): сплиты
   // Range с воркера — в свой дек (LIFO-локальность), внешние submit — всегда
   // в очередь полосы (там точный admission и DRR-справедливость); побудка —
-  // через AnnounceNode (безусловный bump announce_ + WakeSingleIfIdle /
-  // WakeAllParked без лока и без thundering herd, см. доказательство выше).
+  // через AnnounceNode (безусловный bump announce_ + WakeSingleIfIdle без
+  // лока и без thundering herd, см. доказательство выше).
   // Снапшот конфига R6 на один вызов (атомики читаются один раз, без локов).
   SchedParams LoadSchedParams() const noexcept {
     SchedParams p{};
@@ -2360,36 +2360,34 @@ class HostJobSystem {
   // и DRR-справедливость по owner; дек бы их обошёл). laneq_ безлимитен
   // (ограничивает резерв вызывающего): дек полон — узел падает в laneq_ и
   // всегда встаёт. Отказ — только через резерв вызывающего (Busy).
-  // Побудка — флаг под mtx_, notify ВНЕ лока:
-  // парковочный handshake (push виден через release ДО взятия mtx_, проверка
-  // предиката воркером — под тем же mtx_) исключает потерянные побудки.
-  // wake_all — каскад при fork (RunRange/ParallelFor): работа видна всем спящим.
-  bool RouteNode(JobNode *n, bool wake_all = false, bool allow_deque = true) {
+  // Побудка — WakeSingleIfIdle ВНЕ лока: push публикует узел через release
+  // ДО bump announce_ (см. доказательство у announce_), воркер перепроверяет
+  // очереди после чтения announce_ — потерянные побудки исключены.
+  // SAM-116: fork (сплиты RunRange) WakeAll не делает — тот же одиночный wake,
+  // что у submit; рампа идёт цепным пробуждением, а не штормом.
+  bool RouteNode(JobNode *n, bool allow_deque = true) {
     if (allow_deque && n &&
         ClampLane(n->lane.load(std::memory_order_relaxed)) == 1 &&
         tl_WorkerIndex >= 0 &&
         static_cast<size_t>(tl_WorkerIndex) < deques_.size()) {
       if (deques_[static_cast<size_t>(tl_WorkerIndex)]->PushBottom(n))
-        return AnnounceNode(n, wake_all);
+        return AnnounceNode(n);
     }
     if (n) {
       const uint8_t lane =
           ClampLane(n->lane.load(std::memory_order_relaxed));
       laneq_[lane].Push(n, owner_weights_, lane == 0);
     }
-    return AnnounceNode(n, wake_all);
+    return AnnounceNode(n);
   }
 
-  // Побудка + трейс постановки (общее плечо RouteNode для дека и laneq_).
-  // wake_all — каскад при fork (SAM-121): сплиты Range будят всех спящих;
-  // обычный submit — один WakeSingleIfIdle (SAM-116, без шторма).
-  bool AnnounceNode(JobNode *n, bool wake_all) {
+  // Побудка + трейс постановки (общее плечо RouteNode для дека и laneq_):
+  // один WakeSingleIfIdle на узел (SAM-116, без шторма) — и для submit,
+  // и для сплитов Range.
+  bool AnnounceNode(JobNode *n) {
     if (!n)
       return false;
-    if (wake_all)
-      WakeAllParked();
-    else
-      WakeSingleIfIdle();
+    WakeSingleIfIdle();
     // Трейс submit (lock-free, поведение пула не меняет).
     RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Submit),
                     n->owner_token, n->wait_id,
@@ -2493,7 +2491,7 @@ class HostJobSystem {
     }
     // Внешний submit — всегда в laneq_ (allow_deque=false): дек воркера —
     // только сплитам Range, иначе обходятся admission и DRR-справедливость.
-    if (!RouteNode(n, false, false)) {
+    if (!RouteNode(n, false)) {
       ReleaseQueueSlot(n);
       DetachCounted(n);
       return SubmitResult::kRefused;
@@ -2628,7 +2626,7 @@ class HostJobSystem {
         FreeNode(rest);
         break;
       }
-      if (!RouteNode(rest, true)) {
+      if (!RouteNode(rest)) {
         // Дек полон, laneq_ всегда принимает — ветвь недостижима; страховка:
         // остаток НЕ потерян — break оставляет hi нетронутым, родительский
         // цикл ниже исполняет весь [lo,hi) инлайн с полным CreditDone.
@@ -2756,17 +2754,28 @@ class HostJobSystem {
   }
 
   // Неразрушающая проверка «есть ли работа» для перепроверки перед сном и
-  // цепного пробуждения. Тот же порядок, что TryGrabWork; acquire-пары —
-  // публикациям push (см. доказательство у announce_).
+  // цепного пробуждения. Тот же порядок, что TryGrabWork (полосы, свой дек,
+  // чужие деки — крадомая работа тоже видна, иначе цепное пробуждение её
+  // пропустит); acquire-пары — публикациям push (см. доказательство у
+  // announce_). SizeApprox чужого дека — пара acquire-load, дёшево.
   bool HasQueuedWork(uint32_t self) const {
     if (!laneq_[0].Empty() || !laneq_[1].Empty() || !laneq_[2].Empty())
       return true;
-    return self < deques_.size() && deques_[self]->SizeApprox() > 0;
+    if (self < deques_.size() && deques_[self]->SizeApprox() > 0)
+      return true; // свой дек — быстрый путь без скана
+    for (size_t i = 0; i < deques_.size(); ++i) {
+      if (i != self && deques_[i]->SizeApprox() > 0)
+        return true;
+    }
+    return false;
   }
 
   // Адаптивный спин ищущего (§2.2): раунды кражи с экспоненциальной паузой,
   // затем SwitchToThread, затем парковка вызывающего. Возвращает узел или
-  // nullptr (работы нет либо stopping_). Суммарно ≤ kSpinBudgetNs.
+  // nullptr (работы нет либо stopping_). Паузы — в пределах kSpinBudgetNs;
+  // сам SwitchToThread под перегрузом может отдать квант длиннее бюджета,
+  // поэтому бюджет перепроверяется и сразу после него — лишних раундов
+  // поверх просрочки нет, следующий шаг уже парковка.
   JobNode *SpinSearch(uint32_t self, std::mt19937 &rng) {
     const uint64_t t0 = SteadyNs();
     uint32_t pause = 1;
@@ -2779,6 +2788,8 @@ class HostJobSystem {
         break;
       if (round >= kSearchYieldFromRound) {
         SwitchToThread(); // квант — чужому потоку, не ядру игры вхолостую
+        if (SteadyNs() - t0 >= kSpinBudgetNs)
+          break;
       } else {
         const uint32_t budget =
             pause < kMaxSearchPause ? pause : kMaxSearchPause;
@@ -2949,9 +2960,10 @@ public:
         }
       }
     }
-    // SAM-116: каскада notify_all при fork больше нет — каждый чанк уже
-    // разбудил по одному спящему через RouteNode→WakeSingleIfIdle, дальше
-    // рампа идёт цепным пробуждением воркеров (без шторма).
+    // SAM-116: fork не делает notify_all — каждый чанк выше прошёл через
+    // SubmitNode→RouteNode→WakeSingleIfIdle (wake максимум одному спящему
+    // и лишь при отсутствии ищущих), дальше рампа идёт цепным пробуждением
+    // воркеров (без шторма).
 
     // Помогающий вызывающий: исполняет чужую работу вместо ожидания, как в
     // rayon join. Регистрируемся в active, чтобы CancelByOwner видел и нас
