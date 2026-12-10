@@ -326,7 +326,9 @@ std::string ReadSymbolName(const IMAGE_SYMBOL &sym, const char *string_table,
     return std::string(buf, strnlen(buf, 8));
   }
   uint32_t off = sym.N.Name.Long;
-  if (!string_table || off >= str_tab_sz)
+  // First 4 strtab bytes are the size field, not name data: an offset there
+  // (or past the end) is corruption, never a name.
+  if (!string_table || off < 4 || off >= str_tab_sz)
     return {};
   const size_t max_len = str_tab_sz - off;
   const size_t len = strnlen(string_table + off, max_len);
@@ -521,8 +523,11 @@ CoffLoader::AuditCode AuditParsed(const ParsedObj &obj, bool require_entry,
       // ADDR64 slot for the Scheduler registry initializer, all zeros)
       // are tolerated with a diagnostic; anything else is rejected.
       bool nonzero = false;
-      if (sec.PointerToRawData != 0 &&
-          sec.PointerToRawData + sec.SizeOfRawData <= obj.size &&
+      // 64-bit end: DWORD+DWORD wraps before a 32-bit compare (hostile .obj
+      // reads out of bounds inside the audit itself).
+      const uint64_t xcu_end =
+          static_cast<uint64_t>(sec.PointerToRawData) + sec.SizeOfRawData;
+      if (sec.PointerToRawData != 0 && xcu_end <= obj.size &&
           (sec.Characteristics & IMAGE_SCN_CNT_UNINITIALIZED_DATA) == 0) {
         const uint8_t *raw = obj.data + sec.PointerToRawData;
         for (uint32_t k = 0; k < sec.SizeOfRawData; ++k) {
@@ -1054,9 +1059,11 @@ FileSnap SnapshotFile(const std::wstring &path) {
     snap.mtime =
         (static_cast<uint64_t>(wt.dwHighDateTime) << 32) | wt.dwLowDateTime;
     snap.size = static_cast<uint64_t>(fsz.QuadPart);
-    // Content hash: files are small (< a few MB); read fully.
+    // Content hash: files are small (< a few MB); read fully. Files past the
+    // hostile-object cap are never loaded, so skip hashing them as well.
     std::vector<uint8_t> bytes;
-    if (fsz.QuadPart > 0 && fsz.QuadPart < 256 * 1024 * 1024) {
+    if (fsz.QuadPart > 0 &&
+        fsz.QuadPart <= static_cast<LONGLONG>(kMaxObjFileBytes)) {
       bytes.resize(static_cast<size_t>(fsz.QuadPart));
       DWORD got = 0;
       if (ReadFile(h, bytes.data(), static_cast<DWORD>(bytes.size()), &got,
@@ -1119,6 +1126,16 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
   ro_size = AlignUp(ro_size, 16);
   rw_size = AlignUp(rw_size, 16);
 
+  // Image cap: a hostile .obj packs huge SizeOfRawData values; bounding the
+  // summed raw image (and the final committed allocation) keeps one file
+  // from exhausting host memory (kMaxImageBytes, see caps above).
+  const uint64_t raw_total = static_cast<uint64_t>(exec_size) +
+                             static_cast<uint64_t>(ro_size) +
+                             static_cast<uint64_t>(rw_size);
+  if (raw_total > kMaxImageBytes) {
+    err = "image exceeds hostile-object cap";
+    return false;
+  }
   size_t max_stubs = obj.nsym + 1;
   size_t exec_total = exec_size + max_stubs * sizeof(StubSlot);
   size_t ro_base = AlignUp(exec_total, kPage);
@@ -1126,6 +1143,10 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
   size_t alloc_size = AlignUp(rw_base + rw_size, kPage);
   if (alloc_size == 0) {
     err = "empty image";
+    return false;
+  }
+  if (alloc_size > kMaxImageBytes) {
+    err = "image exceeds hostile-object cap";
     return false;
   }
 
@@ -1560,7 +1581,8 @@ bool CoffLoader::Load(const std::wstring &path,
     return false;
   LARGE_INTEGER fsz{};
   if (!GetFileSizeEx(hfile, &fsz) ||
-      fsz.QuadPart < static_cast<LONGLONG>(sizeof(IMAGE_FILE_HEADER))) {
+      fsz.QuadPart < static_cast<LONGLONG>(sizeof(IMAGE_FILE_HEADER)) ||
+      fsz.QuadPart > static_cast<LONGLONG>(kMaxObjFileBytes)) {
     CloseHandle(hfile);
     return false;
   }
@@ -1609,7 +1631,8 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
       return false;
     LARGE_INTEGER fsz{};
     if (!GetFileSizeEx(hfile, &fsz) ||
-        fsz.QuadPart < static_cast<LONGLONG>(sizeof(IMAGE_FILE_HEADER))) {
+        fsz.QuadPart < static_cast<LONGLONG>(sizeof(IMAGE_FILE_HEADER)) ||
+        fsz.QuadPart > static_cast<LONGLONG>(kMaxObjFileBytes)) {
       CloseHandle(hfile);
       return false;
     }
@@ -1759,7 +1782,8 @@ bool ModuleManager::ReloadCoffAt(size_t index) {
     return false;
   LARGE_INTEGER fsz{};
   if (!GetFileSizeEx(hfile, &fsz) ||
-      fsz.QuadPart < static_cast<LONGLONG>(sizeof(IMAGE_FILE_HEADER))) {
+      fsz.QuadPart < static_cast<LONGLONG>(sizeof(IMAGE_FILE_HEADER)) ||
+      fsz.QuadPart > static_cast<LONGLONG>(kMaxObjFileBytes)) {
     CloseHandle(hfile);
     return false;
   }
