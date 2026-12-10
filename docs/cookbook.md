@@ -574,3 +574,42 @@ uint32_t r = rng.Range(1u, 101u); // полуинтервал [lo, hi): 1..100 �
 - Tick-модель: `script::Every`, `fn::Sleeper`, `Jobs_*` вместо колбэков.
 - Fail-closed: нет поля/энума в дампе — реген падает, а не читает 0.
 - События: 276 типизированных `GameEventId` + payload-вью вместо таблиц.
+
+## 18. Посчитать на воркере, применить на игровом потоке (Channel)
+
+```cpp
+#include <fn/sync_send.hpp>
+
+struct PushState {
+  fn::Channel<uint32_t, 8> decisions_; // член плагина: живёт дольше задач
+};
+
+// Воркер: тяжёлый скоринг без доступа к кастам.
+void ScoreThunk(void* ctx) noexcept {
+  auto* st = static_cast<PushState*>(ctx);
+  uint32_t best = 0;
+  float best_score = 0.0f;
+  for (uint32_t i = 0; i < 8; ++i) {
+    const float s = EvalLane(i); // только чтение мира
+    if (s > best_score) { best_score = s; best = i; }
+  }
+  while (!st->decisions_.TrySend(best)) {
+    _mm_pause(); // кольцо полно: тик ещё не забрал; решения устаревают —
+                 // для latest-wins дропайте (TrySend==false) вместо повтора
+  }
+}
+
+// Игровой поток: тик забирает готовое решение и кастует.
+dota::Task<void> ApplyDecisions(PushState& st) {
+  for (;;) {
+    const auto r = co_await st.decisions_.Recv(); // sender, не блокировка
+    if (r.IsErr()) co_return;                     // канал закрыт
+    CastPush(r.Value());                          // ордера — только здесь
+  }
+}
+```
+
+Правила: `TrySend` не ждёт (при переполнении — `false`, решение можно
+пересчитать в следующем вызове); `Recv` — sender на `GameTickScheduler`,
+игровой поток не блокируется; `Close()` в `OnUnload` будит ждущих
+`stopped`. Мьютекс здесь не нужен: очередь сама синхронизирует передачу.
