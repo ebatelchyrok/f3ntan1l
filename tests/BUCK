@@ -37,6 +37,18 @@ cxx_library(
     visibility = ["PUBLIC"],
 )
 
+# SAM-86: consumer-TU probe — dota/shapes.hpp and fn/persist.hpp must compile
+# standalone (not only via dota/omni.hpp). No main, never linked alone: every
+# check is a static_assert, so a violation fails the //tests/... build in CI.
+cxx_library(
+    name = "sam86_consumer",
+    srcs = ["sam86_consumer.cpp"],
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
 # Host-only hooking smoke tests (in-process only; nothing outside the test
 # process is touched). Must never be moved into a COFF/.obj target - every
 # hooking dependency uses CRT/STL/exceptions.
