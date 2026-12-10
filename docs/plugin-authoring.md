@@ -466,11 +466,11 @@ auto r = h.Join(50_ms);
 
 `.obj`/`.coff` — **без CRT/STL**:
 
-- Разрешено: `fn::Vec`, `SmallVec`, `StrBuf`, `FlatMap`, `RingBuffer`, `Option`, `Result`, `Variant`, `Defer`, `ArrayView`, `fn::par`, `dota::`/`sdk::` заголовки, `std::span/array/string_view` (header-only).
-- Запрещено: `std::vector/string/function/unordered_map`, `new/delete` без shim, исключения, RTTI, `dynamic_cast`, `typeid`, `thread_local`, `static` с нетривиальным конструктором, `__CxxFrameHandler4`.
+- Разрешено: `fn::Vec`, `SmallVec`, `StrBuf`, `FlatMap`, `RingBuffer`, `Option`, `Result`, `Variant`, `Defer`, `ArrayView`, `fn::par`, `dota::`/`sdk::` заголовки. Из `std` — только header-only без externals: `<type_traits> <utility> <limits> <cstddef> <cstdint> <span> <array> <string_view> <atomic> <optional> <tuple> <iterator> <ranges> <coroutine> <memory> <initializer_list> <cstring> <new>` (полный перечень того, что уже включают `fn/*.hpp`; всё остальное — через аудит externals, см. ниже).
+- Запрещено: `std::vector/string/function/unordered_map`, `new/delete` без shim, исключения, RTTI, `dynamic_cast`, `typeid`, `thread_local`, `static` с нетривиальным конструктором, `__CxxFrameHandler4`, `<cmath> <cstdio> <algorithm> <random> <iostream>` в COFF-коде (замены: `fn/math.hpp`, `StrBuf`, `fn/algo.hpp`, `fn/rand.hpp`).
 - Нет TLS: не используйте `thread_local`; SDK-хелперы, возвращающие `span`, используют caller-buffer варианты.
 - Плагин получает **свой** `CoreApiTable` с capability-маской и quota; `kCurrentApiVersion` проверяется.
-- `.CRT$XCU` не исполняется: никакой динамической инициализации.
+- `.CRT$XCU` не исполняется: никакой динамической инициализации. Глобалы — только `constexpr`/`constinit` без побочных эффектов (ненулевой `.CRT$XCU` аудит отклонит). Состояние тика — в членах объекта плагина, между перезагрузками — в `HotState<T>`/`Storage::Set/Get`.
 - Строки/имена — только `Hash32`/`FNV`, не держите `const char*` из чужих таблиц.
 
 Если COFF-модуль не загружается: проверьте `verify`/`CoffAuditBuffer`, whitelist внешних символов, TLS/exception-секции, quota.

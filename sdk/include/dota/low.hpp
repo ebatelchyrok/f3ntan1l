@@ -329,10 +329,10 @@ inline float NpcArmor(Handle h) noexcept {
              : 0.0f;
 }
 
-inline float HullRadius(Handle h) noexcept {
-  return (detail::g_Api && detail::g_Api->NPC_GetHullRadius)
-             ? detail::g_Api->NPC_GetHullRadius(h)
-             : 32.0f;
+inline fn::Option<float> HullRadius(Handle h) noexcept {
+  if (!detail::g_Api || !detail::g_Api->NPC_GetHullRadius)
+    return {};
+  return fn::Option<float>{detail::g_Api->NPC_GetHullRadius(h)};
 }
 
 inline Vec3 PredictPos(Handle h, float ahead_sec,
