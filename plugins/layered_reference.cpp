@@ -171,7 +171,7 @@ inline void Tick() {
     return;
   }
   const Vector p = target.Pos().ValueOr(Vector{});
-  me.MoveTo(p); // low-level: EmitTagged(MoveToPosition, ...) above
+  me.MoveTo(p, orders::OrderOpts{.prio = Enum::OrderPriority::Move}); // low-level: EmitTagged(MoveToPosition, ...) above
 }
 
 } // namespace ref_core
