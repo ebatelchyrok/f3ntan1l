@@ -1406,13 +1406,17 @@ void UninterceptNetForModule(
 // moved verbatim: schema_bridge.cpp:924-1405
 class HostJobSystem {
   // SAM-57: work-stealing пул (§6.1): 4–10 воркеров (игровой поток вне пула),
-  // у каждого Chase-Lev deque (owner LIFO / steal FIFO), глобальные очереди
-  // трёх полос, парковка на condvar без спина и thundering herd (notify_one
-  // при инъекции, notify_all при fork).
+  // у каждого Chase-Lev deque (owner LIFO / steal FIFO), очереди трёх полос —
+  // шардированный планировщик R6 поверх структур R2 (см. laneq_ и
+  // job_scheduler.hpp).
   // SAM-115: горячий путь без mtx_ и аллокаций (§2.1): per-thread slab-кэши
   // узлов, ожидание в узле (state+generation), покой — атомарные счётчики
   // in-flight. mtx_ остался только холодным путям (старт/стоп пула,
-  // scope/owner-реестры, парковочный handshake, снапшоты).
+  // scope/owner-реестры, снапшоты).
+  // SAM-116 (§2.2): парковка — WaitOnAddress на слове анонсов (futex-семантика
+  // без мьютекса), ищут не больше половины воркеров, короткий адаптивный спин,
+  // цепное пробуждение. condvar work_cv_ удалён; остались join_cv_ (Join2),
+  // cancel_cv_ (дренировщик) и done_cv батчей (shutdown/дрен scope/owner).
   // SAM-121: очереди полос — шардированный планировщик поверх структур R2:
   // Critical — глобальный EDF по deadline_tick (см. laneq_ и job_scheduler.hpp),
   // Default/Background — DRR между шардами owner; admission — точный, на
@@ -1422,6 +1426,20 @@ class HostJobSystem {
   static constexpr uint32_t kMinWorkers = 4;
   static constexpr uint32_t kMaxWorkers = 10;
   static constexpr int kStealTries = 4;
+  // Адаптивный спин поиска (§2.2): раунд = полный опрос (3 кольца + свой дек +
+  // до 4 краж, ~0.1–0.2 мкс) с экспоненциальной паузой YieldProcessor 1..64,
+  // с kSearchYieldFromRound — SwitchToThread вместо паузы. Суммарно несколько
+  // микросекунд: жёсткий потолок kSpinBudgetNs; точные цифры — [owner-check]
+  // бенчмарком SAM-111 wake_parked_pool на реальной машине.
+  static constexpr uint32_t kSearchSpinRounds = 16;
+  static constexpr uint32_t kSearchYieldFromRound = 10;
+  static constexpr uint32_t kMaxSearchPause = 64;
+  static constexpr uint64_t kSpinBudgetNs = 5000;
+  // Страховка живости сна: WaitOnAddress с таймаутом вместо INFINITE — предел
+  // теоретической потери пробуждения (см. доказательство у announce_). Цена —
+  // перепроверка очередей раз в 5 мс на спящего воркера (~десятки нс, ~0.002%
+  // CPU), тест простоя (§QA) проходит с запасом.
+  static constexpr uint32_t kParkRevalidateMs = 5;
   static constexpr uint64_t kScopeDrainTimeoutNs = 10'000'000'000ULL;
   // Таймаут owner-дренирования (§6.4 Р7): тот же бюджет, что у scope —
   // зависший owner без scope не блокирует reload/unload навсегда.
@@ -1448,10 +1466,47 @@ class HostJobSystem {
   enum class SubmitResult : uint8_t { kOk, kRefused, kVoided };
 
   mutable std::mutex mtx_;
-  std::condition_variable work_cv_;
   std::condition_variable cancel_cv_;
   std::vector<std::thread> workers_;
   std::vector<std::unique_ptr<ChaseLevDeque>> deques_;
+  // SAM-116 (§2.2): searching-парковка на futex-слове анонсов.
+  // searching_ — сколько воркеров сейчас ищут (спин); одновременно ищут не
+  // больше MaxSearchers() = ceil(N/2), остальные сразу паркуются.
+  // parked_ — сколько воркеров спит на announce_ (атомик вместо счёта под
+  // mtx_: submit-путь больше не берёт лок ради решения о побудке).
+  std::atomic<uint32_t> searching_{0};
+  std::atomic<uint32_t> parked_{0};
+  // Слово анонсов для WaitOnAddress/WakeByAddressSingle: bump на КАЖДУЮ
+  // публикацию (submit и цепное пробуждение) и на WakeAll (shutdown/дрени).
+  // Доказательство отсутствия потерянного пробуждения (порядок — ключевой).
+  // Submit: push узла (release-публикация laneq_/дека) → announce_.fetch_add
+  // (acq_rel) → чтение searching_/parked_ (acquire) → WakeByAddressSingle
+  // только если searching_==0 && parked_>0. Bump безусловен: он же страхует
+  // пропущенный wake (см. ниже) ценой одного fetch_add на submit.
+  // Воркер: searching_-- (release, конец спина) → parked_++ → cur =
+  // announce_.load(acquire) → перепроверка очередей (acquire-чтения laneq_ и
+  // деков) → WaitOnAddress(&announce_, cur); тот же цикл — при ревалидации.
+  // Почему потеря невозможна. Спящий воркер: ядро атомарно сверяет *announce
+  // с cur и лишь затем блокирует. Submit делает fetch_add СТРОГО до WakeSingle
+  // (program order), поэтому для спящего либо bump уже виден ядру (mismatch →
+  // WaitOnAddress возвращается сразу, воркер перепроверяет и видит узел), либо
+  // bump ещё не виден (воркер блокируется, но WakeSingle уже в пути и
+  // разбудит его — ядро сериализует Wait и Wake на одном адресе). Это
+  // futex-гарантия ядра, а не порядки хоста.
+  // Пропущенный wake (submit увидел searching_>0 и не разбудил): в этот момент
+  // живёт ищущий воркер — он переопрашивает очереди каждые ~сотни нс ещё ~5
+  // мкс (спин ≫ распространение store), т.е. узел подберёт он сам. Уход
+  // ищущего в сон идёт через тот же announce-протокол: он читает cur ПОСЛЕ
+  // decrement searching_, а submit bump'ает ДО чтения searching_; значит либо
+  // cur старше bump'а (mismatch-страховка выше), либо перепроверка воркера
+  // happens-before-после push submit'а (транзитивно через release/acquire-пару
+  // на announce_: bump(release) → cur-load(acquire) → recheck) и обязана
+  // увидеть узел по release/acquire-паре публикации на той же ячейке.
+  // Остаточный теоретический зазор (устаревшее чтение searching_ на ~нс +
+  // невидимость push/bump в том же окне при последнем submit) ограничен
+  // kParkRevalidateMs и снимается любым будущим submit'ом (каждый bump'ает
+  // и перепроверяет).
+  alignas(64) std::atomic<uint32_t> announce_{0};
   // SAM-121 (R6): планировщик полос поверх структур R2. Индекс = dota::Lane
   // (0=Critical, 1=Default, 2=Background). Каждая полоса — шарды по
   // owner_token с DRR-выборкой (см. job_scheduler.hpp); глобального мьютекса
@@ -1470,7 +1525,6 @@ class HostJobSystem {
   std::atomic<uint32_t> anon_queued_[3]{};  // admission для owner 0 (общий)
   std::atomic<uint32_t> last_sweep_tick_{0}; // тик-гейт свипа старения
   std::once_flag sched_env_once_;
-  uint32_t parked_ = 0; // под mtx_: сколько воркеров спит на work_cv_
   std::deque<MainTickJobItem> main_tick_queue_;
   struct ActiveSlot {
     std::atomic<uint32_t> busy{0}; // 0=свободен, 1=claim (заполнение), 2=жив
@@ -1931,6 +1985,56 @@ class HostJobSystem {
     n->scope_gen = 0;
   }
 
+  // Потолок ищущих (§2.2): одновременно ищут не больше половины воркеров
+  // (N=1 — один). Читается без mtx_ (worker_count_ — атомик).
+  uint32_t MaxSearchers() const noexcept {
+    const uint32_t n = worker_count_.load(std::memory_order_acquire);
+    if (n <= 1)
+      return 1;
+    return (n + 1) / 2; // == ceil(n/2): 4→2, 5→3, 8→4, 10→5
+  }
+
+  // Вход в searching: CAS пока не достигнут потолок. Ложный отказ невозможен:
+  // decrement только у владельца слота после спина.
+  bool TryEnterSearching() noexcept {
+    const uint32_t max = MaxSearchers();
+    uint32_t cur = searching_.load(std::memory_order_acquire);
+    while (cur < max) {
+      if (searching_.compare_exchange_weak(cur, cur + 1,
+                                           std::memory_order_acq_rel,
+                                           std::memory_order_acquire))
+        return true;
+    }
+    return false;
+  }
+
+  void LeaveSearching() noexcept {
+    searching_.fetch_sub(1, std::memory_order_release);
+  }
+
+  // Побудка одного спящего (§2.2): bump announce_ БЕЗУСЛОВНО (страховка
+  // пропущенного wake — см. доказательство у announce_), сам WakeSingle —
+  // только если нет ищущего (ищущий подберёт узел в спине) и есть спящие.
+  void WakeSingleIfIdle() noexcept {
+    announce_.fetch_add(1, std::memory_order_acq_rel);
+    if (searching_.load(std::memory_order_acquire) == 0 &&
+        parked_.load(std::memory_order_acquire) > 0) {
+      WakeByAddressSingle(&announce_);
+    }
+  }
+
+  // Побудка всех спящих: shutdown, CancelByOwner, ScopeExit. Редкие пути —
+  // безусловный bump + WakeAll, точность не нужна.
+  void WakeAllParked() noexcept {
+    announce_.fetch_add(1, std::memory_order_acq_rel);
+    WakeByAddressAll(&announce_);
+  }
+
+  // Маршрутизация узла — единый RouteNode ниже (SAM-121 + SAM-116): сплиты
+  // Range с воркера — в свой дек (LIFO-локальность), внешние submit — всегда
+  // в очередь полосы (там точный admission и DRR-справедливость); побудка —
+  // через AnnounceNode (безусловный bump announce_ + WakeSingleIfIdle без
+  // лока и без thundering herd, см. доказательство выше).
   // Снапшот конфига R6 на один вызов (атомики читаются один раз, без локов).
   SchedParams LoadSchedParams() const noexcept {
     SchedParams p{};
@@ -2256,42 +2360,34 @@ class HostJobSystem {
   // и DRR-справедливость по owner; дек бы их обошёл). laneq_ безлимитен
   // (ограничивает резерв вызывающего): дек полон — узел падает в laneq_ и
   // всегда встаёт. Отказ — только через резерв вызывающего (Busy).
-  // Побудка — флаг под mtx_, notify ВНЕ лока:
-  // парковочный handshake (push виден через release ДО взятия mtx_, проверка
-  // предиката воркером — под тем же mtx_) исключает потерянные побудки.
-  // wake_all — каскад при fork (RunRange/ParallelFor): работа видна всем спящим.
-  bool RouteNode(JobNode *n, bool wake_all = false, bool allow_deque = true) {
+  // Побудка — WakeSingleIfIdle ВНЕ лока: push публикует узел через release
+  // ДО bump announce_ (см. доказательство у announce_), воркер перепроверяет
+  // очереди после чтения announce_ — потерянные побудки исключены.
+  // SAM-116: fork (сплиты RunRange) WakeAll не делает — тот же одиночный wake,
+  // что у submit; рампа идёт цепным пробуждением, а не штормом.
+  bool RouteNode(JobNode *n, bool allow_deque = true) {
     if (allow_deque && n &&
         ClampLane(n->lane.load(std::memory_order_relaxed)) == 1 &&
         tl_WorkerIndex >= 0 &&
         static_cast<size_t>(tl_WorkerIndex) < deques_.size()) {
       if (deques_[static_cast<size_t>(tl_WorkerIndex)]->PushBottom(n))
-        return AnnounceNode(n, wake_all);
+        return AnnounceNode(n);
     }
     if (n) {
       const uint8_t lane =
           ClampLane(n->lane.load(std::memory_order_relaxed));
       laneq_[lane].Push(n, owner_weights_, lane == 0);
     }
-    return AnnounceNode(n, wake_all);
+    return AnnounceNode(n);
   }
 
-  // Побудка + трейс постановки (общее плечо RouteNode для дека и laneq_).
-  bool AnnounceNode(JobNode *n, bool wake_all) {
+  // Побудка + трейс постановки (общее плечо RouteNode для дека и laneq_):
+  // один WakeSingleIfIdle на узел (SAM-116, без шторма) — и для submit,
+  // и для сплитов Range.
+  bool AnnounceNode(JobNode *n) {
     if (!n)
       return false;
-    bool wake = false;
-    {
-      std::lock_guard<std::mutex> lock(mtx_);
-      wake = parked_ > 0;
-    }
-    // Work-announcement вне лока: без thundering herd, кроме каскада при fork.
-    if (wake) {
-      if (wake_all)
-        work_cv_.notify_all();
-      else
-        work_cv_.notify_one();
-    }
+    WakeSingleIfIdle();
     // Трейс submit (lock-free, поведение пула не меняет).
     RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Submit),
                     n->owner_token, n->wait_id,
@@ -2395,7 +2491,7 @@ class HostJobSystem {
     }
     // Внешний submit — всегда в laneq_ (allow_deque=false): дек воркера —
     // только сплитам Range, иначе обходятся admission и DRR-справедливость.
-    if (!RouteNode(n, false, false)) {
+    if (!RouteNode(n, false)) {
       ReleaseQueueSlot(n);
       DetachCounted(n);
       return SubmitResult::kRefused;
@@ -2530,7 +2626,7 @@ class HostJobSystem {
         FreeNode(rest);
         break;
       }
-      if (!RouteNode(rest, true)) {
+      if (!RouteNode(rest)) {
         // Дек полон, laneq_ всегда принимает — ветвь недостижима; страховка:
         // остаток НЕ потерян — break оставляет hi нетронутым, родительский
         // цикл ниже исполняет весь [lo,hi) инлайн с полным CreditDone.
@@ -2627,6 +2723,119 @@ class HostJobSystem {
     FreeNode(n);
   }
 
+  // Один полный опрос очередей без смены состояния: §6.7-М4 + R6 —
+  // состарившиеся/urgent и Critical глобально первые (даже перед собственным
+  // Default), затем свой дек (LIFO), кража (FIFO), остальные полосы.
+  // Переложенный по boost узел НЕ возвращается (снова подберётся опросом из
+  // laneq_); снятый из дека — уже без admission-резерва, как в PopLane.
+  // Возвращает узел или nullptr.
+  JobNode *TryGrabWork(uint32_t self, std::mt19937 &rng) {
+    for (;;) {
+      if (JobNode *n = PopTop())
+        return n;
+      if (self < deques_.size()) {
+        if (JobNode *n = deques_[self]->PopBottom()) {
+          if (RequeueBoosted(n))
+            continue; // поднят в laneq_ — опрос подберёт его оттуда
+          ReleaseQueueSlot(n);
+          return n;
+        }
+      }
+      if (JobNode *n = TrySteal(self, rng)) {
+        if (RequeueBoosted(n))
+          continue;
+        ReleaseQueueSlot(n);
+        return n;
+      }
+      if (JobNode *n = PopLane(1))
+        return n;
+      return PopLane(2);
+    }
+  }
+
+  // Неразрушающая проверка «есть ли работа» для перепроверки перед сном и
+  // цепного пробуждения. Тот же порядок, что TryGrabWork (полосы, свой дек,
+  // чужие деки — крадомая работа тоже видна, иначе цепное пробуждение её
+  // пропустит); acquire-пары — публикациям push (см. доказательство у
+  // announce_). SizeApprox чужого дека — пара acquire-load, дёшево.
+  bool HasQueuedWork(uint32_t self) const {
+    if (!laneq_[0].Empty() || !laneq_[1].Empty() || !laneq_[2].Empty())
+      return true;
+    if (self < deques_.size() && deques_[self]->SizeApprox() > 0)
+      return true; // свой дек — быстрый путь без скана
+    for (size_t i = 0; i < deques_.size(); ++i) {
+      if (i != self && deques_[i]->SizeApprox() > 0)
+        return true;
+    }
+    return false;
+  }
+
+  // Адаптивный спин ищущего (§2.2): раунды кражи с экспоненциальной паузой,
+  // затем SwitchToThread, затем парковка вызывающего. Возвращает узел или
+  // nullptr (работы нет либо stopping_). Паузы — в пределах kSpinBudgetNs;
+  // сам SwitchToThread под перегрузом может отдать квант длиннее бюджета,
+  // поэтому бюджет перепроверяется и сразу после него — лишних раундов
+  // поверх просрочки нет, следующий шаг уже парковка.
+  JobNode *SpinSearch(uint32_t self, std::mt19937 &rng) {
+    const uint64_t t0 = SteadyNs();
+    uint32_t pause = 1;
+    for (uint32_t round = 0; round < kSearchSpinRounds; ++round) {
+      if (stopping_.load(std::memory_order_acquire))
+        return nullptr;
+      if (JobNode *n = TryGrabWork(self, rng))
+        return n;
+      if (SteadyNs() - t0 >= kSpinBudgetNs)
+        break;
+      if (round >= kSearchYieldFromRound) {
+        SwitchToThread(); // квант — чужому потоку, не ядру игры вхолостую
+        if (SteadyNs() - t0 >= kSpinBudgetNs)
+          break;
+      } else {
+        const uint32_t budget =
+            pause < kMaxSearchPause ? pause : kMaxSearchPause;
+        for (uint32_t i = 0; i < budget; ++i)
+          YieldProcessor();
+        pause += pause; // экспонента, потолок — budget выше
+      }
+    }
+    return nullptr;
+  }
+
+  // Цепное пробуждение (§2.2): ищущий, нашедший работу и оставивший в очереди
+  // ещё, будит следующего — потоки поднимаются по одному на каждую порцию, а
+  // не штормом. Вызывать ДО RunNode (перекрывает латентность wake исполнением).
+  void ChainWakeIfMoreWork(uint32_t self) {
+    if (HasQueuedWork(self))
+      WakeSingleIfIdle(); // сам решает: wake лишь без ищущих при спящих
+  }
+
+  // Парковка на слове анонсов (§2.2): объявить сон (parked_++) → перепроверить
+  // очереди → спать на WaitOnAddress. Возвращает false только на stopping_.
+  bool ParkWorker(uint32_t self) {
+    parked_.fetch_add(1, std::memory_order_acq_rel);
+    // Холодный путь парковки (пул простаивает): запись трейса локов не берёт
+    // (кольцо зарегистрировано на входе воркера), поведение не меняем.
+    RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Park), 0, 0,
+                    static_cast<uint32_t>(self));
+    bool ok = true;
+    for (;;) {
+      uint32_t cur = announce_.load(std::memory_order_acquire);
+      if (stopping_.load(std::memory_order_acquire)) {
+        ok = false;
+        break;
+      }
+      if (HasQueuedWork(self))
+        break; // работа пришла между спином и сном — без сна
+      // Ядро блокирует лишь при *announce==cur (см. доказательство), иначе —
+      // немедленный возврат и перепроверка. Таймаут — страховка живости.
+      WaitOnAddress(&announce_, &cur, sizeof(cur), kParkRevalidateMs);
+    }
+    RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Wake), 0, 0,
+                    static_cast<uint32_t>(self));
+    parked_.fetch_sub(1, std::memory_order_acq_rel);
+    return ok;
+  }
+
   void WorkerLoop(uint32_t self) {
     // Кольцо трейса — на входе воркера: первая запись (2 МБ + регистрация
     // под RingsMutex) уходит с горячего пути, дальше Record локов не берёт.
@@ -2640,62 +2849,28 @@ class HostJobSystem {
     std::mt19937 rng(self * 2654435761u + 0x9E3779B9u);
 
     for (;;) {
-      // §6.7-М4: Critical глобально первый — даже перед собственным Default;
-      // исключение — состарившаяся (>K) голова нижней полосы: ограниченная
-      // инверсия (PopTop) даёт границу ≤ K+1 тиков при любом потоке Critical.
-      if (JobNode *n = PopTop()) {
+      // Быстрый путь без searching-слота: при загруженном пуле спин и счётчик
+      // вообще не трогаем. Порядок опроса — R6 (§6.7-М4 + EDF/старение/boost,
+      // см. TryGrabWork): состарившиеся/urgent и Critical глобально первые,
+      // затем свой дек, кража, остальные полосы.
+      if (JobNode *n = TryGrabWork(self, rng)) {
+        ChainWakeIfMoreWork(self);
         RunNode(n);
         continue;
       }
-      if (JobNode *n = deques_[self]->PopBottom()) { // owner LIFO
-        if (RequeueBoosted(n))
-          continue; // поднят в laneq_ — опрос подберёт его оттуда
-        ReleaseQueueSlot(n);
-        RunNode(n);
-        continue;
-      }
-      if (JobNode *n = TrySteal(self, rng)) { // воры FIFO
-        if (RequeueBoosted(n))
+      // Пусто: только половина воркеров крутится в спине, остальные паркуются
+      // на слове анонсов (SAM-116, без condvar и thundering herd).
+      if (TryEnterSearching()) {
+        JobNode *found = SpinSearch(self, rng);
+        LeaveSearching();
+        if (found) {
+          ChainWakeIfMoreWork(self);
+          RunNode(found);
           continue;
-        ReleaseQueueSlot(n);
-        RunNode(n);
-        continue;
+        }
       }
-      // Внешний мир, порядок полос (Critical уже опрошен выше).
-      if (JobNode *n = PopLane(1)) {
-        RunNode(n);
-        continue;
-      }
-      if (JobNode *n = PopLane(2)) {
-        RunNode(n);
-        continue;
-      }
-      // Парковка: финальный свип уже сделан выше (pop/steal/полосы), ждём
-      // work-announcement без спина. Предикат перепроверяет дек и полосы под
-      // mtx_; push публикует узел через release ДО взятия mtx_ на побудку,
-      // поэтому потерянных побудок нет (классический handshake, тот же mtx_).
-      {
-        std::unique_lock<std::mutex> lock(mtx_);
-        if (stopping_.load(std::memory_order_acquire))
-          break;
-        if (!laneq_[0].Empty() || !laneq_[1].Empty() ||
-            !laneq_[2].Empty() || deques_[self]->SizeApprox() > 0)
-          continue;
-        ++parked_;
-        // Холодный путь парковки (пул простаивает): сама запись локов не
-        // берёт (кольцо зарегистрировано на входе воркера), поведение не меняем.
-        RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Park), 0, 0,
-                        static_cast<uint32_t>(self));
-        work_cv_.wait(lock, [this, self]() {
-          return stopping_.load(std::memory_order_acquire) ||
-                 !laneq_[0].Empty() || !laneq_[1].Empty() ||
-                 !laneq_[2].Empty() || deques_[self]->SizeApprox() > 0;
-        });
-        if (!stopping_.load(std::memory_order_acquire))
-          RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Wake), 0, 0,
-                          static_cast<uint32_t>(self));
-        --parked_;
-      }
+      if (!ParkWorker(self))
+        break; // stopping_: выход, join в Shutdown
     }
 
     tl_WorkerScratchPtr = nullptr;
@@ -2785,15 +2960,10 @@ public:
         }
       }
     }
-    // Каскад при fork: работа сразу видна всем спящим. Флаг — под mtx_,
-    // сам notify — ВНЕ лока (требование SAM-115).
-    bool fork_wake = false;
-    {
-      std::lock_guard<std::mutex> lock(mtx_);
-      fork_wake = parked_ > 0;
-    }
-    if (fork_wake)
-      work_cv_.notify_all();
+    // SAM-116: fork не делает notify_all — каждый чанк выше прошёл через
+    // SubmitNode→RouteNode→WakeSingleIfIdle (wake максимум одному спящему
+    // и лишь при отсутствии ищущих), дальше рампа идёт цепным пробуждением
+    // воркеров (без шторма).
 
     // Помогающий вызывающий: исполняет чужую работу вместо ожидания, как в
     // rayon join. Регистрируемся в active, чтобы CancelByOwner видел и нас
@@ -3020,7 +3190,7 @@ public:
                   "workers=%zu parked=%u\n",
                   static_cast<unsigned long long>(owner_token),
                   static_cast<unsigned long long>(scope_id), workers_.size(),
-                  parked_);
+                  parked_.load(std::memory_order_relaxed));
     OutputDebugStringA(msg);
     size_t shown = 0;
     ActiveJobExec act{};
@@ -3139,7 +3309,6 @@ public:
     // Run-to-completion для активной работы; queued-работа сбрасывается с
     // точным учётом.
     const uint64_t t0 = SteadyNs();
-    bool wake = false;
     {
       std::lock_guard<std::mutex> lock(mtx_);
       auto it = owner_scopes_.find(owner_token);
@@ -3154,12 +3323,11 @@ public:
       if (os != owner_states_.end())
         os->second->cancelled.store(1, std::memory_order_release);
       struct_epoch_.fetch_add(1, std::memory_order_release); // сброс TLS-кэшей
-      wake = parked_ > 0;
     }
-    // notify ВНЕ лока (требование SAM-115): флаг поднят выше, воркеры увидят
-    // cancelled через указатели узлов без mtx_.
-    if (wake)
-      work_cv_.notify_all();
+    // Будим запаркованных на WaitOnAddress: флаг поднят выше, воркеры увидят
+    // cancelled через указатели узлов без mtx_. Wake ВНЕ лока (SAM-115).
+    if (parked_.load(std::memory_order_acquire) > 0)
+      WakeAllParked();
     // Дренирование с таймаутом (§6.4 Р7): зависший owner без scope больше
     // не блокирует reload/unload навсегда и молча.
     bool ok = DrainOwner(owner_token, 0, kOwnerDrainTimeoutNs, false);
@@ -3314,8 +3482,9 @@ public:
       self_module_ = nullptr;
     }
 
-    // notify ВНЕ лока (требование SAM-115): ждущие Join2 отпустит abandon ниже.
-    work_cv_.notify_all();
+    // wake ВНЕ лока (требование SAM-115): запаркованных на WaitOnAddress
+    // будит WakeAllParked, ждущих Join2 отпустит abandon ниже.
+    WakeAllParked();
     cancel_cv_.notify_all();
     join_cv_.notify_all();
 
@@ -3527,7 +3696,6 @@ public:
     if (scope_id == 0)
       return true;
     uint64_t owner = 0;
-    bool wake = false;
     {
       std::lock_guard<std::mutex> lock(mtx_);
       auto it = scopes_.find(scope_id);
@@ -3538,10 +3706,9 @@ public:
       // Queued-узлы scope сбрасываются при взятии (RunNode видит stop-флаг),
       // поэтому флаг ставим до дренирования. Epoch бамп — сброс TLS-кэшей.
       struct_epoch_.fetch_add(1, std::memory_order_release);
-      wake = parked_ > 0;
     }
-    if (wake)
-      work_cv_.notify_all(); // notify ВНЕ лока (требование SAM-115)
+    if (parked_.load(std::memory_order_acquire) > 0)
+      WakeAllParked(); // wake ВНЕ лока (требование SAM-115)
     // Дренирование с таймаутом (§6.4 Р7): ждём кооперативного завершения.
     // Карантин вместо освобождения: возврат при живых задачах — это UAF при
     // reload, поэтому неуспех не стирает scope, а запрещает unload.
