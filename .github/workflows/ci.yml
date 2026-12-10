@@ -43,7 +43,7 @@ env:
   SCCACHE_SHA256: 1a2b19e68170ce500784a9d252c2a63eeca37fe5649bccb6a6bc681072241a34
   # Должен помещаться в лимит кэша GitHub вместе с кэшем cargo.
   SCCACHE_CACHE_SIZE: 6G
-  JUST_VERSION: 1.36.0
+  JUST_VERSION: 1.58.0
   PYTHON_VERSION: '3.12'
 
 jobs:
