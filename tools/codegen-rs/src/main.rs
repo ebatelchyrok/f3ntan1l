@@ -21,6 +21,7 @@ use std::process::ExitCode;
 
 mod abilities;
 mod buffs;
+mod effects;
 mod classes;
 mod concommands;
 mod convars;
@@ -470,6 +471,8 @@ struct Args {
     convars: Option<String>,
     concommands: Option<String>,
     schema_views: Option<String>,
+    modifier_states: Option<String>,
+    ability_modifiers: Option<String>,
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -520,6 +523,8 @@ fn parse_args() -> Result<Args, String> {
     let mut schema_views: Option<String> = None;
     let mut convars: Option<String> = None;
     let mut concommands: Option<String> = None;
+    let mut modifier_states: Option<String> = None;
+    let mut ability_modifiers: Option<String> = None;
     let mut rest = std::env::args().skip(1);
     while let Some(arg) = rest.next() {
         match arg.as_str() {
@@ -570,6 +575,8 @@ fn parse_args() -> Result<Args, String> {
             "--schema-views" => schema_views = rest.next(),
             "--convars" => convars = rest.next(),
             "--concommands" => concommands = rest.next(),
+            "--modifier-states" => modifier_states = rest.next(),
+            "--ability-modifiers" => ability_modifiers = rest.next(),
             "--help" | "-h" => {
                 return Err("usage: codegen-rs --ir IR.json --out OUT [--emit EMIT] \
                     --ir-hash HASH --dota-build N \
@@ -648,6 +655,8 @@ fn parse_args() -> Result<Args, String> {
         convars,
         concommands,
         schema_views,
+        modifier_states,
+        ability_modifiers,
     })
 }
 
@@ -994,6 +1003,8 @@ fn emit_ability_ids(
         lua_anames: lua_names,
         lua_behaviors: HashMap::new(),
         class_tables: None,
+        ability_modifier_pins: None,
+        modifier_semantics: None,
     };
     let disc = abilities::discover_abilities(&inp)?;
     if loc.is_none() {
@@ -1216,6 +1227,8 @@ fn emit_heroes(
         lua_anames: lua_names,
         lua_behaviors: lua_beh,
         class_tables: Some(&tables),
+        ability_modifier_pins: None,
+        modifier_semantics: None,
     };
     let ab_disc = abilities::discover_abilities(&ab_inp)?;
     let mut lua_hnames: Vec<String> = specs.heroes.keys().cloned().collect();
@@ -1453,6 +1466,8 @@ fn emit_game_database(
         lua_anames: lua_names,
         lua_behaviors: lua_beh,
         class_tables: Some(&tables),
+        ability_modifier_pins: None,
+        modifier_semantics: None,
     };
     let ab_disc = abilities::discover_abilities(&ab_inp)?;
     let item_inp = items::ItemDiscoveryInputs {
@@ -1636,6 +1651,8 @@ fn emit_ability_stems(
         lua_anames: lua_names,
         lua_behaviors: lua_beh,
         class_tables: Some(&tables),
+        ability_modifier_pins: None,
+        modifier_semantics: None,
     };
     let disc = abilities::discover_abilities(&inp)?;
     // Same map the oracle feeds write_abilities_header (discovery-local),
@@ -1775,6 +1792,72 @@ fn load_kind_tables(path: &str) -> Result<kinds::KindTables, String> {
     serde_json::from_str(&text).map_err(|e| format!("cannot parse kind tables {path}: {e}"))
 }
 
+/// SAM-138/K4: `cue export -e modifierStates` (array of
+/// `{modifier, states, roles}`) as a modifier → semantics map.
+/// Fail-closed on unknown states/roles; duplicate rows merge.
+fn load_modifier_states(path: &str) -> Result<effects::ModifierSemanticsTable, String> {
+    #[derive(serde::Deserialize)]
+    struct Row {
+        modifier: String,
+        #[serde(default)]
+        states: Vec<String>,
+        #[serde(default)]
+        roles: Vec<String>,
+    }
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| format!("cannot read modifier states {path}: {e}"))?;
+    let rows: Vec<Row> =
+        serde_json::from_str(&text).map_err(|e| format!("cannot parse modifier states {path}: {e}"))?;
+    let mut out = effects::ModifierSemanticsTable::new();
+    for r in rows {
+        for s in &r.states {
+            if !effects::MODIFIER_STATES.contains(&s.as_str()) {
+                return Err(format!("modifier states {path}: unknown state {s}"));
+            }
+        }
+        for role in &r.roles {
+            if !["Shield", "HealthRestore", "ManaRestore"].contains(&role.as_str()) {
+                return Err(format!("modifier states {path}: unknown role {role}"));
+            }
+        }
+        let e = out.entry(r.modifier.clone()).or_default();
+        e.states.extend(r.states);
+        e.roles.extend(r.roles);
+    }
+    for e in out.values_mut() {
+        e.states.sort();
+        e.states.dedup();
+        e.roles.sort();
+        e.roles.dedup();
+    }
+    Ok(out)
+}
+
+/// SAM-138/K4: `cue export -e abilityModifiers` (array of
+/// `{ability, modifiers}`) as an ability → modifiers map.
+fn load_ability_pins(path: &str) -> Result<effects::AbilityModifierPins, String> {
+    #[derive(serde::Deserialize)]
+    struct Row {
+        ability: String,
+        #[serde(default)]
+        modifiers: Vec<String>,
+    }
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| format!("cannot read ability modifiers {path}: {e}"))?;
+    let rows: Vec<Row> =
+        serde_json::from_str(&text).map_err(|e| format!("cannot parse ability modifiers {path}: {e}"))?;
+    let mut out = effects::AbilityModifierPins::new();
+    for r in rows {
+        let e = out.entry(r.ability.clone()).or_insert_with(Vec::new);
+        e.extend(r.modifiers);
+    }
+    for v in out.values_mut() {
+        v.sort();
+        v.dedup();
+    }
+    Ok(out)
+}
+
 fn write_text_file(path: &str, text: &str) -> Result<(), String> {
     if let Some(parent) = std::path::PathBuf::from(path).parent() {
         if !parent.as_os_str().is_empty() {
@@ -1799,6 +1882,8 @@ fn emit_abilities(
     canonical_kinds: Option<String>,
     prev_kinds: Option<String>,
     class_tables: Option<String>,
+    modifier_states: Option<String>,
+    ability_modifiers: Option<String>,
     banner: &str,
 ) -> Result<usize, String> {
     #[derive(serde::Deserialize)]
@@ -1854,6 +1939,14 @@ fn emit_abilities(
         }
         None => HashMap::new(),
     };
+    let sem = match modifier_states {
+        Some(p) => load_modifier_states(&p)?,
+        None => effects::ModifierSemanticsTable::new(),
+    };
+    let pins_k4 = match ability_modifiers {
+        Some(p) => load_ability_pins(&p)?,
+        None => effects::AbilityModifierPins::new(),
+    };
     let inp = abilities::AbilityDiscoveryInputs {
         canonical: &canon,
         class_pins: &pins,
@@ -1864,6 +1957,8 @@ fn emit_abilities(
         lua_anames: lua_names,
         lua_behaviors: lua_beh,
         class_tables: Some(&tables),
+        ability_modifier_pins: Some(&pins_k4),
+        modifier_semantics: Some(&sem),
     };
     let disc = abilities::discover_abilities(&inp)?;
     let sp_map = sp_set.str_to_enum();
@@ -2336,6 +2431,8 @@ fn emit_report(
     wrapper_zip: Option<String>,
     vpk_dir: Option<String>,
     domain_ids: Option<String>,
+    modifier_states: Option<String>,
+    ability_modifiers: Option<String>,
 ) -> Result<(), String> {
     let pairs = match canonical {
         Some(p) => load_name_value(&p)?,
@@ -2373,11 +2470,13 @@ fn emit_report(
         .into_iter()
         .collect();
     let mut role_facts = Vec::new();
+    let mut wrapper_roles: HashMap<String, [bool; 5]> = HashMap::new();
     let wrapper_present = wrapper_zip.is_some();
     if let Some(zip) = wrapper_zip.clone() {
         for w in abilities::wrapper_abilities(&zip)? {
             let expected = ident::sanitize_ident(&ident::to_pascal(&w.raw));
             let in_api = ability_idents.contains(&expected);
+            wrapper_roles.insert(w.raw.clone(), w.roles);
             for (on, iface) in abilities::wrapper_role_facts(&w)
                 .iter()
                 .map(|f| f.value)
@@ -2393,6 +2492,73 @@ fn emit_report(
             }
         }
     }
+    // K4 verdicts: fact-derived roles (pins + naming convention, no KV here;
+    // Nuke is not fact-evaluated without VPK) versus the wrapper baseline.
+    // Fail-closed: every pinned/applied modifier must name a BuffId.
+    let sem = match modifier_states {
+        Some(p) => load_modifier_states(&p)?,
+        None => effects::ModifierSemanticsTable::new(),
+    };
+    let pins_k4 = match ability_modifiers {
+        Some(p) => load_ability_pins(&p)?,
+        None => effects::AbilityModifierPins::new(),
+    };
+    let buff_idents: HashSet<String> =
+        report::parse_enum_idents(&dom_text, "BuffId").into_iter().collect();
+    for m in sem.keys().chain(pins_k4.values().flatten()) {
+        let stem = m.strip_prefix("modifier_").unwrap_or(m);
+        let want = format!("Modifier_{}", ident::to_pascal(stem));
+        if !buff_idents.contains(&want) {
+            return Err(format!("codegen-report: K4 table names unknown modifier {m}"));
+        }
+    }
+    let mut known_snake: Vec<String> = buff_idents
+        .iter()
+        .filter_map(|b| b.strip_prefix("Modifier_").map(|s| ident::to_snake(s)))
+        .map(|s| format!("modifier_{s}"))
+        .chain(sem.keys().cloned())
+        .chain(pins_k4.values().flatten().cloned())
+        .collect();
+    known_snake.sort();
+    known_snake.dedup();
+    let known = effects::known_modifier_map(known_snake);
+    let mut roster: Vec<String> = wrapper_roles.keys().cloned().collect();
+    if let Some(p) = canonical_abilities.clone() {
+        roster.extend(load_names(&p)?);
+    }
+    roster.sort();
+    roster.dedup();
+    let mut fact_roles = Vec::new();
+    for raw in &roster {
+        let before = wrapper_roles.get(raw).copied().unwrap_or([false; 5]);
+        let links = effects::ability_modifier_links(raw, None, &pins_k4, &known);
+        let inf = effects::roles_from_effects(raw, &links, &sem);
+        let expected = ident::sanitize_ident(&ident::to_pascal(raw));
+        let in_api = ability_idents.contains(&expected);
+        for (i, role) in ["Disable", "Shield", "HealthRestore", "ManaRestore"]
+            .iter()
+            .enumerate()
+        {
+            let f = &inf.roles[i + 1];
+            if f.source.is_trusted() && f.value != before[i + 1] {
+                fact_roles.push(report::FactRole {
+                    ability: raw.clone(),
+                    role: role.to_string(),
+                    before: before[i + 1],
+                    after: f.value,
+                    source: f.source.as_str().to_string(),
+                    states: if *role == "Disable" {
+                        inf.disables.join(",")
+                    } else {
+                        String::new()
+                    },
+                    in_public_api: in_api,
+                });
+            }
+        }
+    }
+    // Nuke is KV-only: without VPK there is nothing to verdict; the zip
+    // stays the fallback (removal needs a VPK-backed coverage proof).
     let mut data = report::ReportData {
         ir_hash: ir_hash.unwrap_or_else(|| "unknown".to_string()),
         dota_build: dota_build.unwrap_or_else(|| "unknown".to_string()),
@@ -2405,6 +2571,7 @@ fn emit_report(
         talents: Vec::new(),
         kinds: kind_facts,
         roles: role_facts,
+        fact_roles,
         extra: Vec::new(),
         unnamed: Vec::new(),
         collisions: Vec::new(),
@@ -2476,6 +2643,8 @@ fn run() -> Result<(), String> {
             args.wrapper_zip.clone(),
             args.vpk_dir.clone(),
             args.domain_ids.clone(),
+            args.modifier_states.clone(),
+            args.ability_modifiers.clone(),
         );
     }
     // Unified banner for every header emitter below (SAM-132/K0).
@@ -2766,6 +2935,8 @@ fn run() -> Result<(), String> {
             args.canonical_kinds.clone(),
             args.prev_kinds.clone(),
             args.class_tables.clone(),
+            args.modifier_states.clone(),
+            args.ability_modifiers.clone(),
             &banner,
         )?;
         println!("wrote {out_dir}/abilities.gen.hpp + shards ({count} classes)");
