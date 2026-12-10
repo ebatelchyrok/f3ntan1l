@@ -491,6 +491,11 @@ uint64_t Jobs_LaneSubmit(uint8_t lane, const dota::JobsTaskDesc *desc) {
   return host::g_JobSystem.LaneSubmit(lane, desc);
 }
 
+// SAM-121: причина последнего отказа Spawn/LaneSubmit на этом потоке
+// (None/Busy/Expired/NoPool/BadDesc). Хост хранит значение в своём TLS;
+// COFF-контракт (без TLS) держится: чтение своего thread_local здесь.
+uint8_t Jobs_LastRejectReason() { return host::tl_LastReject; }
+
 int32_t Render_LoadFont(std::string_view /*name*/, uint32_t /*flags*/,
                         int32_t /*weight*/) {
   return 1;

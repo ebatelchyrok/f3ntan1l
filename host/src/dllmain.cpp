@@ -126,6 +126,29 @@ FENTANYL_HOST_API bool FentanylJobsSetWorkerCountForTest(uint32_t n) {
   return host::g_JobSystem.SetWorkerCountForTest(n);
 }
 
+FENTANYL_HOST_API bool FentanylJobsSetScheduling(uint32_t aging_k,
+                                                 uint32_t quantum,
+                                                 uint32_t max_queued) {
+  return host::g_JobSystem.SetScheduling(aging_k, quantum, max_queued);
+}
+
+FENTANYL_HOST_API bool FentanylJobsSetOwnerWeight(uint64_t owner,
+                                                 uint32_t weight) {
+  return host::g_JobSystem.SetOwnerWeight(owner, weight);
+}
+
+FENTANYL_HOST_API uint64_t FentanylJobsOwnerCpuNsForTest(uint64_t owner) {
+  return host::g_JobSystem.OwnerCpuNs(owner);
+}
+
+FENTANYL_HOST_API uint64_t FentanylJobsOwnerExpiredForTest(uint64_t owner) {
+  return host::g_JobSystem.OwnerExpired(owner);
+}
+
+FENTANYL_HOST_API uint64_t FentanylJobsAgedPromotedForTest() {
+  return host::g_JobSystem.AgedPromoted();
+}
+
 FENTANYL_HOST_API void FentanylJobsRestartPool() {
   // Только quiescent-вызов (бенчи): стековые RangeBatch живых вызывающих
   // teardown-путь отпускает лишь после join воркеров, а при detach — вообще

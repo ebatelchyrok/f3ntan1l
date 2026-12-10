@@ -27,6 +27,7 @@ mod convars;
 mod discover;
 mod engine;
 mod gamedb;
+mod fact;
 mod gcmsgs;
 mod heroes;
 #[allow(dead_code)] // ident is wired up by the SpecialKey discovery pass
@@ -35,6 +36,7 @@ mod items;
 mod kinds;
 mod kv;
 mod orders;
+mod report;
 mod schema;
 mod specials;
 mod tail;
@@ -2282,10 +2284,199 @@ fn write_or_check(
     Ok(())
 }
 
+fn load_name_value(path: &str) -> Result<Vec<(String, String)>, String> {
+    #[derive(serde::Deserialize)]
+    struct NameValue {
+        #[serde(default)]
+        name: String,
+        #[serde(default)]
+        value: String,
+    }
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| format!("cannot read canonical {path}: {e}"))?;
+    let rows: Vec<NameValue> = serde_json::from_str(&text)
+        .map_err(|e| format!("cannot parse canonical {path}: {e}"))?;
+    Ok(rows.into_iter().map(|r| (r.name, r.value)).collect())
+}
+
+fn load_names(path: &str) -> Result<Vec<String>, String> {
+    Ok(load_name_value(path)?
+        .into_iter()
+        .map(|(n, _)| n)
+        .filter(|s| !s.is_empty())
+        .collect())
+}
+
+fn empty_kind_tables() -> kinds::KindTables {
+    kinds::KindTables {
+        pins: Vec::new(),
+        force_float: Vec::new(),
+        bool_prefixes: Vec::new(),
+        qualifiers: Vec::new(),
+        duration_nouns: Vec::new(),
+        duration_pairs: Vec::new(),
+        generic_excludes: Vec::new(),
+        distance_nouns: Vec::new(),
+    }
+}
+
+/// SAM-135/K1: deterministic `build/codegen-report.md`.
+#[allow(clippy::too_many_arguments)]
+fn emit_report(
+    out: &str,
+    ir_hash: Option<String>,
+    dota_build: Option<String>,
+    canonical: Option<String>,
+    canonical_kinds: Option<String>,
+    prev_kinds: Option<String>,
+    canonical_abilities: Option<String>,
+    canonical_heroes: Option<String>,
+    canonical_items: Option<String>,
+    canonical_buffs: Option<String>,
+    wrapper_zip: Option<String>,
+    vpk_dir: Option<String>,
+    domain_ids: Option<String>,
+) -> Result<(), String> {
+    let pairs = match canonical {
+        Some(p) => load_name_value(&p)?,
+        None => Vec::new(),
+    };
+    let tables = match canonical_kinds {
+        Some(p) => load_kind_tables(&p)?,
+        None => empty_kind_tables(),
+    };
+    let prev = kinds::load_prev_kinds(prev_kinds.as_deref());
+    let pins: HashMap<&str, &str> = tables
+        .pins
+        .iter()
+        .map(|p| (p.key.as_str(), p.rtype.as_str()))
+        .collect();
+    let found = discover_special_names(&pairs, wrapper_zip.as_deref(), vpk_dir.as_deref())?;
+    let mut kind_facts = Vec::new();
+    for (ident, raw) in found.entries() {
+        let f = kinds::infer_special_type_fact(raw, &pins, &prev, &tables);
+        let kind = kinds::member_for(&f.value)?.to_string();
+        kind_facts.push(report::KindFact {
+            ident: ident.clone(),
+            raw: raw.clone(),
+            kind,
+            source: f.source.as_str().to_string(),
+            detail: f.detail.clone(),
+        });
+    }
+    let dom_text = match domain_ids {
+        Some(p) => std::fs::read_to_string(&p)
+            .map_err(|e| format!("cannot read domain ids {p}: {e}"))?,
+        None => String::new(),
+    };
+    let ability_idents: HashSet<String> = report::parse_enum_idents(&dom_text, "AbilityId")
+        .into_iter()
+        .collect();
+    let mut role_facts = Vec::new();
+    let wrapper_present = wrapper_zip.is_some();
+    if let Some(zip) = wrapper_zip.clone() {
+        for w in abilities::wrapper_abilities(&zip)? {
+            let expected = ident::sanitize_ident(&ident::to_pascal(&w.raw));
+            let in_api = ability_idents.contains(&expected);
+            for (on, iface) in abilities::wrapper_role_facts(&w)
+                .iter()
+                .map(|f| f.value)
+                .zip(abilities::WRAPPER_ROLE_IFACES)
+            {
+                if on {
+                    role_facts.push(report::RoleFact {
+                        ability: w.raw.clone(),
+                        iface: iface.to_string(),
+                        in_public_api: in_api,
+                    });
+                }
+            }
+        }
+    }
+    let mut data = report::ReportData {
+        ir_hash: ir_hash.unwrap_or_else(|| "unknown".to_string()),
+        dota_build: dota_build.unwrap_or_else(|| "unknown".to_string()),
+        vpk_present: vpk_dir.is_some(),
+        wrapper_present,
+        abilities: canonical_abilities.map(|p| load_names(&p)).transpose()?.unwrap_or_default(),
+        heroes: canonical_heroes.map(|p| load_names(&p)).transpose()?.unwrap_or_default(),
+        items: canonical_items.map(|p| load_names(&p)).transpose()?.unwrap_or_default(),
+        buffs: canonical_buffs.map(|p| load_names(&p)).transpose()?.unwrap_or_default(),
+        talents: Vec::new(),
+        kinds: kind_facts,
+        roles: role_facts,
+        extra: Vec::new(),
+        unnamed: Vec::new(),
+        collisions: Vec::new(),
+        prev_text: None,
+    };
+    for v in [&mut data.abilities, &mut data.heroes, &mut data.items, &mut data.buffs] {
+        v.sort();
+    }
+    let specials = report::parse_enum_idents(&dom_text, "SpecialKey");
+    data.collisions = report::collision_tails(&specials);
+    data.talents = report::parse_enum_idents(&dom_text, "AbilityId")
+        .into_iter()
+        .filter(|i| {
+            let l = i.to_lowercase();
+            l.contains("specialbonus") || l.contains("talent")
+        })
+        .collect();
+    data.talents.sort();
+    data.unnamed = pairs
+        .iter()
+        .filter(|(n, _)| n.is_empty())
+        .map(|(_, v)| format!("special:{v}"))
+        .collect();
+    data.prev_text = std::fs::read_to_string(out).ok();
+    let text = report::render(&data);
+    if let Some(parent) = PathBuf::from(out).parent() {
+        if !parent.as_os_str().is_empty() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
+        }
+    }
+    std::fs::write(out, text.as_bytes()).map_err(|e| format!("cannot write {out}: {e}"))?;
+    let (mut h, mut t) = (0, 0);
+    for k in &data.kinds {
+        if k.source == "heuristic" {
+            h += 1;
+        }
+        if k.source == "thirdparty" {
+            t += 1;
+        }
+    }
+    println!(
+        "codegen-report: entities={} kinds={} heuristic={} thirdparty={} -> {out}",
+        data.abilities.len() + data.heroes.len() + data.items.len() + data.buffs.len(),
+        data.kinds.len(),
+        h,
+        t + data.roles.len(),
+    );
+    Ok(())
+}
+
 fn run() -> Result<(), String> {
     let args = parse_args()?;
     if args.emit == "vpk-file" || args.emit == "vpk-kv" {
         return run_vpk(&args);
+    }
+    if args.emit == "codegen-report" {
+        return emit_report(
+            &args.out,
+            args.ir_hash.clone(),
+            args.dota_build.clone(),
+            args.canonical.clone(),
+            args.canonical_kinds.clone(),
+            args.prev_kinds.clone(),
+            args.canonical_abilities.clone(),
+            args.canonical_heroes.clone(),
+            args.canonical_items.clone(),
+            args.canonical_buffs.clone(),
+            args.wrapper_zip.clone(),
+            args.vpk_dir.clone(),
+            args.domain_ids.clone(),
+        );
     }
     // Unified banner for every header emitter below (SAM-132/K0).
     let banner = args.banner()?;
