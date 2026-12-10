@@ -234,6 +234,19 @@ pub fn render(d: &ReportData) -> String {
     });
     let mut collisions = d.collisions.clone();
     collisions.sort();
+    // SAM-137/K3: sourced-type share (rules 1-4) vs rule-5 float fallback,
+    // plus the rule-4 nouns that lacked confirmation. `prev` snapshots carry
+    // no source, so the "before" share is a kind-based proxy (non-Float).
+    let prev_snap = d.prev_text.as_deref().and_then(parse_snapshot);
+    let sourced = kinds
+        .iter()
+        .filter(|k| !(k.source == "heuristic" && k.kind == "Float"))
+        .count();
+    let unconfirmed: Vec<String> = kinds
+        .iter()
+        .filter(|k| k.detail.contains("unconfirmed"))
+        .map(|k| format!("{} ({})", k.raw, k.detail))
+        .collect();
 
     let heuristic: Vec<&KindFact> = kinds.iter().filter(|k| k.source == "heuristic").collect();
     let untyped: Vec<String> = kinds
@@ -291,6 +304,33 @@ the public API without a CUE pin.\n\n",
     for (s, n) in &counts {
         out.push_str(&format!("| {s} | {n} |\n"));
     }
+    out.push_str("\n## Special-kind source share (SAM-137/K3)\n\n");
+    let total = kinds.len();
+    let share = if total == 0 {
+        0.0
+    } else {
+        100.0 * sourced as f64 / total as f64
+    };
+    out.push_str(&format!(
+        "Sourced types (rules 1-4, not rule-5 float-fallback): {sourced}/{total} ({share:.1}%).\n"
+    ));
+    match &prev_snap {
+        None => out.push_str("Before: no readable previous snapshot.\n"),
+        Some(prev) => {
+            let ptotal = prev.specials.len();
+            let pbefore = prev.specials.iter().filter(|(_, _, k)| k != "Float").count();
+            let pshare = if ptotal == 0 {
+                0.0
+            } else {
+                100.0 * pbefore as f64 / ptotal as f64
+            };
+            out.push_str(&format!(
+                "Before (kind-based proxy, snapshot has no source): {pbefore}/{ptotal} ({pshare:.1}%).\n"
+            ));
+        }
+    }
+    out.push_str(&format!("\nNouns without confirmation ({})\n\n", unconfirmed.len()));
+    push_list(&mut out, &unconfirmed);
     out.push_str("\n## Untrusted facts in public API\n\n");
     out.push_str(&format!("Heuristic special kinds ({}):\n\n", heuristic.len()));
     let hitems: Vec<String> = heuristic

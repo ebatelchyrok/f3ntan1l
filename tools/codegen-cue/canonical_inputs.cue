@@ -50,7 +50,6 @@ codegenInputs: [
     {flag: "--lua-items", note: "deleted lua probe output — unavailable, no new consumers", source: "legacy-lua"},
     {flag: "--loc", note: "committed loc_tokens (host/include/generated)", source: "repo"},
     {flag: "--prev-header", note: "committed header as baseline input", source: "repo"},
-    {flag: "--prev-kinds", note: "committed special_kinds.gen.hpp as baseline", source: "repo"},
     {flag: "--repo-root", note: "repo root for schema fallback resolution", source: "repo"},
     {flag: "--schema-enums", note: "committed schema_enums header as input", source: "repo"},
     {flag: "--wrapper-zip", note: "committed third_party/wrapper-master.zip", source: "repo"},

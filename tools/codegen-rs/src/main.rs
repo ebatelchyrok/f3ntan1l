@@ -452,7 +452,6 @@ struct Args {
     d2d_dir: Option<String>,
     lua_facets: Option<String>,
     canonical_kinds: Option<String>,
-    prev_kinds: Option<String>,
     class_tables: Option<String>,
     out_dir: Option<String>,
     lua_behaviors: Option<String>,
@@ -504,7 +503,6 @@ fn parse_args() -> Result<Args, String> {
     let mut d2d_dir: Option<String> = None;
     let mut lua_facets: Option<String> = None;
     let mut canonical_kinds: Option<String> = None;
-    let mut prev_kinds: Option<String> = None;
     let mut class_tables: Option<String> = None;
     let mut out_dir: Option<String> = None;
     let mut lua_behaviors: Option<String> = None;
@@ -556,7 +554,6 @@ fn parse_args() -> Result<Args, String> {
             "--d2d-dir" => d2d_dir = rest.next(),
             "--lua-facets" => lua_facets = rest.next(),
             "--canonical-kinds" => canonical_kinds = rest.next(),
-            "--prev-kinds" => prev_kinds = rest.next(),
             "--class-tables" => class_tables = rest.next(),
             "--out-dir" => out_dir = rest.next(),
             "--lua-behaviors" => lua_behaviors = rest.next(),
@@ -636,7 +633,6 @@ fn parse_args() -> Result<Args, String> {
         d2d_dir,
         lua_facets,
         canonical_kinds,
-        prev_kinds,
         class_tables,
         out_dir,
         lua_behaviors,
@@ -1135,7 +1131,6 @@ fn emit_heroes(
     lua_behaviors: Option<String>,
     lua_hero_specs: Option<String>,
     canonical_kinds: Option<String>,
-    prev_kinds: Option<String>,
     class_tables: Option<String>,
     ability_stems: Option<String>,
     banner: &str,
@@ -1215,7 +1210,7 @@ fn emit_heroes(
         .map_err(|e| format!("cannot read kind tables {kinds_path}: {e}"))?;
     let kind_tables: kinds::KindTables = serde_json::from_str(&kinds_text)
         .map_err(|e| format!("cannot parse kind tables {kinds_path}: {e}"))?;
-    let prev = kinds::load_prev_kinds(prev_kinds.as_deref());
+    let game = kinds::collect_game_facts(vpk_dir.as_deref())?;
     let roots = items::schema_roots(dump_dir.as_deref(), repo_root.as_deref().unwrap_or("."));
     let ab_inp = abilities::AbilityDiscoveryInputs {
         canonical: &canon,
@@ -1257,7 +1252,7 @@ fn emit_heroes(
         class_tables: Some(&tables),
     };
     let h_disc = heroes::discover_hero_classes(&h_inp)?;
-    let out = heroes::render_heroes(banner, &h_inp, &h_disc, &kind_tables, &prev);
+    let out = heroes::render_heroes(banner, &h_inp, &h_disc, &kind_tables, &game);
     for (rel, content) in &out.files {
         write_text_file(&format!("{out_dir}/{rel}"), content)?;
     }
@@ -1588,7 +1583,6 @@ fn emit_ability_stems(
     lua_abilities: Option<String>,
     lua_behaviors: Option<String>,
     canonical_kinds: Option<String>,
-    prev_kinds: Option<String>,
     class_tables: Option<String>,
 ) -> Result<HashMap<String, String>, String> {
     #[derive(serde::Deserialize)]
@@ -1639,7 +1633,7 @@ fn emit_ability_stems(
         .map_err(|e| format!("cannot read kind tables {kinds_path}: {e}"))?;
     let kind_tables: kinds::KindTables = serde_json::from_str(&kinds_text)
         .map_err(|e| format!("cannot parse kind tables {kinds_path}: {e}"))?;
-    let prev = kinds::load_prev_kinds(prev_kinds.as_deref());
+    let game = kinds::collect_game_facts(vpk_dir.as_deref())?;
     let roots = items::schema_roots(dump_dir.as_deref(), repo_root.as_deref().unwrap_or("."));
     let inp = abilities::AbilityDiscoveryInputs {
         canonical: &canon,
@@ -1667,7 +1661,7 @@ fn emit_ability_stems(
     // silently drops them from the generated surface (SAM-51).
     for (_k, meta) in disc.metas.iter().chain(disc.canon_metas.iter()) {
         let (gkey, body) =
-            abilities::render_ability_class(meta, &sp_map, &tables, &kind_tables, &prev);
+            abilities::render_ability_class(meta, &sp_map, &tables, &kind_tables, &game);
         match group_idx.get(&gkey).copied() {
             Some(i) => groups[i].1.push((meta.cpp_cls.clone(), body)),
             None => {
@@ -1752,7 +1746,6 @@ fn emit_special_kinds(
     wrapper_zip: Option<String>,
     vpk_dir: Option<String>,
     canonical_kinds: Option<String>,
-    prev_kinds: Option<String>,
     banner: &str,
 ) -> Result<(String, usize), String> {
     // Same discovery as --emit special-keys (the table keys on raw strings).
@@ -1776,8 +1769,8 @@ fn emit_special_kinds(
         .map_err(|e| format!("cannot read kind tables {kinds_path}: {e}"))?;
     let tables: kinds::KindTables = serde_json::from_str(&kinds_text)
         .map_err(|e| format!("cannot parse kind tables {kinds_path}: {e}"))?;
-    let prev = kinds::load_prev_kinds(prev_kinds.as_deref());
-    kinds::emit_kinds(banner, found.entries(), &tables, &prev)
+    let game = kinds::collect_game_facts(vpk_dir.as_deref())?;
+    kinds::emit_kinds(banner, found.entries(), &tables, &game)
 }
 
 fn load_class_tables(path: &str) -> Result<classes::ClassTables, String> {
@@ -1880,7 +1873,6 @@ fn emit_abilities(
     lua_abilities: Option<String>,
     lua_behaviors: Option<String>,
     canonical_kinds: Option<String>,
-    prev_kinds: Option<String>,
     class_tables: Option<String>,
     modifier_states: Option<String>,
     ability_modifiers: Option<String>,
@@ -1929,7 +1921,7 @@ fn emit_abilities(
         .map_err(|e| format!("cannot read kind tables {kinds_path}: {e}"))?;
     let kind_tables: kinds::KindTables = serde_json::from_str(&kinds_text)
         .map_err(|e| format!("cannot parse kind tables {kinds_path}: {e}"))?;
-    let prev = kinds::load_prev_kinds(prev_kinds.as_deref());
+    let game = kinds::collect_game_facts(vpk_dir.as_deref())?;
     let roots = items::schema_roots(dump_dir.as_deref(), repo_root.as_deref().unwrap_or("."));
     let lua_beh: HashMap<String, Vec<String>> = match lua_behaviors {
         Some(p) => {
@@ -1967,7 +1959,7 @@ fn emit_abilities(
     let mut group_idx: HashMap<String, usize> = HashMap::new();
     for (_k, meta) in disc.metas.iter().chain(disc.canon_metas.iter()) {
         let (gkey, body) =
-            abilities::render_ability_class(meta, &sp_map, &tables, &kind_tables, &prev);
+            abilities::render_ability_class(meta, &sp_map, &tables, &kind_tables, &game);
         match group_idx.get(&gkey).copied() {
             Some(i) => groups[i].1.push((meta.cpp_cls.clone(), body)),
             None => {
@@ -2046,7 +2038,6 @@ fn emit_items(
     lua_items: Option<String>,
     lua_behaviors: Option<String>,
     canonical_kinds: Option<String>,
-    prev_kinds: Option<String>,
     class_tables: Option<String>,
     banner: &str,
 ) -> Result<usize, String> {
@@ -2078,7 +2069,7 @@ fn emit_items(
         .map_err(|e| format!("cannot read kind tables {kinds_path}: {e}"))?;
     let kind_tables: kinds::KindTables = serde_json::from_str(&kinds_text)
         .map_err(|e| format!("cannot parse kind tables {kinds_path}: {e}"))?;
-    let prev = kinds::load_prev_kinds(prev_kinds.as_deref());
+    let game = kinds::collect_game_facts(vpk_dir.as_deref())?;
     let lua_beh: HashMap<String, Vec<String>> = match lua_behaviors {
         Some(p) => {
             let t = std::fs::read_to_string(&p)
@@ -2169,7 +2160,7 @@ fn emit_items(
             &sp_map,
             &tables,
             &kind_tables,
-            &prev,
+            &game,
         ));
     }
     lines.push("using ScytheOfVyse = Sheepstick;".to_string());
@@ -2213,7 +2204,7 @@ fn emit_items(
             &sp_map,
             &tables,
             &kind_tables,
-            &prev,
+            &game,
         ));
     }
     let entries = split_item_classes(&lines);
@@ -2412,6 +2403,7 @@ fn empty_kind_tables() -> kinds::KindTables {
         duration_pairs: Vec::new(),
         generic_excludes: Vec::new(),
         distance_nouns: Vec::new(),
+        speed_nouns: Vec::new(),
     }
 }
 
@@ -2423,7 +2415,6 @@ fn emit_report(
     dota_build: Option<String>,
     canonical: Option<String>,
     canonical_kinds: Option<String>,
-    prev_kinds: Option<String>,
     canonical_abilities: Option<String>,
     canonical_heroes: Option<String>,
     canonical_items: Option<String>,
@@ -2442,7 +2433,7 @@ fn emit_report(
         Some(p) => load_kind_tables(&p)?,
         None => empty_kind_tables(),
     };
-    let prev = kinds::load_prev_kinds(prev_kinds.as_deref());
+    let game = kinds::collect_game_facts(vpk_dir.as_deref())?;
     let pins: HashMap<&str, &str> = tables
         .pins
         .iter()
@@ -2451,7 +2442,7 @@ fn emit_report(
     let found = discover_special_names(&pairs, wrapper_zip.as_deref(), vpk_dir.as_deref())?;
     let mut kind_facts = Vec::new();
     for (ident, raw) in found.entries() {
-        let f = kinds::infer_special_type_fact(raw, &pins, &prev, &tables);
+        let f = kinds::infer_special_type_fact(raw, &pins, &game, &tables);
         let kind = kinds::member_for(&f.value)?.to_string();
         kind_facts.push(report::KindFact {
             ident: ident.clone(),
@@ -2635,7 +2626,6 @@ fn run() -> Result<(), String> {
             args.dota_build.clone(),
             args.canonical.clone(),
             args.canonical_kinds.clone(),
-            args.prev_kinds.clone(),
             args.canonical_abilities.clone(),
             args.canonical_heroes.clone(),
             args.canonical_items.clone(),
@@ -2726,7 +2716,6 @@ fn run() -> Result<(), String> {
             args.lua_behaviors.clone(),
             args.lua_hero_specs.clone(),
             args.canonical_kinds.clone(),
-            args.prev_kinds.clone(),
             args.class_tables.clone(),
             args.ability_stems.clone(),
             &banner,
@@ -2856,7 +2845,6 @@ fn run() -> Result<(), String> {
             args.lua_abilities.clone(),
             args.lua_behaviors.clone(),
             args.canonical_kinds.clone(),
-            args.prev_kinds.clone(),
             args.class_tables.clone(),
         )?;
         let mut keys: Vec<&String> = stems.keys().collect();
@@ -2899,7 +2887,6 @@ fn run() -> Result<(), String> {
             args.wrapper_zip.clone(),
             args.vpk_dir.clone(),
             args.canonical_kinds.clone(),
-            args.prev_kinds.clone(),
             &banner,
         )?;
         return write_or_check(&args.out, &text, count, args.strict, args.check);
@@ -2933,7 +2920,6 @@ fn run() -> Result<(), String> {
             args.lua_abilities.clone(),
             args.lua_behaviors.clone(),
             args.canonical_kinds.clone(),
-            args.prev_kinds.clone(),
             args.class_tables.clone(),
             args.modifier_states.clone(),
             args.ability_modifiers.clone(),
@@ -2958,7 +2944,6 @@ fn run() -> Result<(), String> {
             args.lua_items.clone(),
             args.lua_behaviors.clone(),
             args.canonical_kinds.clone(),
-            args.prev_kinds.clone(),
             args.class_tables.clone(),
             &banner,
         )?;

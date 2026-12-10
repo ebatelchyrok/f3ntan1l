@@ -983,7 +983,7 @@ pub fn render_ability_class(
     sp_str_to_enum: &HashMap<String, String>,
     tables: &crate::classes::ClassTables,
     kinds: &crate::kinds::KindTables,
-    prev_kinds: &HashMap<u32, String>,
+    game: &crate::kinds::GameFacts,
 ) -> (String, Vec<String>) {
     let mut used: HashSet<String> = HashSet::new();
     used.insert(meta.cpp_cls.clone());
@@ -1035,7 +1035,7 @@ pub fn render_ability_class(
         .iter()
         .map(|p| (p.key.as_str(), p.rtype.as_str()))
         .collect();
-    let infer = |sp: &str| crate::kinds::infer_special_type(sp, &pins, prev_kinds, kinds);
+    let infer = |sp: &str| crate::kinds::infer_special_type(sp, &pins, game, kinds);
     let reserved: HashSet<String> = tables.ability_base_reserved.iter().cloned().collect();
     lines.extend(crate::classes::emit_special_methods(
         &meta.specials,
