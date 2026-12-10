@@ -103,6 +103,40 @@ inline std::array<uint8_t, 3> WorkerLaneOrder(bool worker_fast,
   return {1, 2, 0};
 }
 
+// Раскладка воркеров по классам: пропорционально долям P/E-наборов с
+// равномерным перемежением (Брезенхем), а не модульное `i % N` от порядка
+// перечисления. На гибриде 8P+16E при n=8: 3 быстрых + 5 эффективных,
+// перемежающихся — E-группа не пуста; порядок перечисления наборов (P или E
+// первыми) на результат не влияет. Однородный/невалидный CPU — все быстрые.
+// Чистая функция для тестов на поддельной топологии.
+inline std::vector<char> AssignWorkerFastFlags(const CpuTopology &topo,
+                                               uint32_t n) {
+  std::vector<char> out(n, 1);
+  if (n <= 1 || !topo.Heterogeneous())
+    return out;
+  const size_t total = topo.cpus.size();
+  size_t fast_n = 0;
+  for (const auto &c : topo.cpus)
+    if (c.fast)
+      ++fast_n;
+  if (fast_n == 0 || fast_n >= total)
+    return out;
+  uint32_t n_fast = static_cast<uint32_t>(
+      (static_cast<uint64_t>(n) * fast_n + total / 2) / total);
+  if (n_fast == 0)
+    n_fast = 1;
+  if (n_fast >= n)
+    n_fast = n - 1;
+  for (uint32_t i = 0; i < n; ++i) {
+    const uint32_t a =
+        static_cast<uint32_t>((static_cast<uint64_t>(i) * n_fast) / n);
+    const uint32_t b =
+        static_cast<uint32_t>((static_cast<uint64_t>(i + 1) * n_fast) / n);
+    out[i] = (b > a) ? 1 : 0;
+  }
+  return out;
+}
+
 // EcoQoS: переключать только при смене Background-флага между соседними
 // задачами (0xFF = задач ещё не было: включать, только если первая —
 // Background). Чистая функция для тестов.
@@ -167,34 +201,94 @@ inline uint8_t L3OfCpu(const CpuTopology &topo, uint32_t cpu_key) noexcept {
   return 0;
 }
 
-// Ideal-процессор быстрого воркера: первый P-процессор вне ядра игрового
-// потока (game_known=false — ideal не ставится). ОС вольна перенести поток:
-// это пожелание, не привязка. Возвращает false, если ставить нечего
-// (однородный CPU, один P-процессор, неизвестно ядро игры).
+// L3-группа каждого воркера из его назначенных наборов (под mtx_ до старта,
+// далее read-only): k-й быстрый воркер — представительский P-набор
+// (k*F/n_fast), k-й эффективный — E-набор; однородный CPU — наборы по кругу
+// (i*m/n). Не снапшот миграции в момент старта: без привязки поток волен
+// мигрировать, зафиксированное «место приземления» случайно. Чистая функция.
+inline std::vector<uint8_t> AssignWorkerL3(const CpuTopology &topo,
+                                           const std::vector<char> &fast) {
+  std::vector<uint8_t> out(fast.size(), 0);
+  if (!topo.valid || topo.cpus.empty())
+    return out;
+  std::vector<size_t> fast_idx, eff_idx;
+  for (size_t k = 0; k < topo.cpus.size(); ++k)
+    (topo.cpus[k].fast ? fast_idx : eff_idx).push_back(k);
+  uint32_t n_fast = 0;
+  for (char f : fast)
+    if (f)
+      ++n_fast;
+  const uint32_t n_eff =
+      static_cast<uint32_t>(fast.size()) - n_fast;
+  uint32_t seen_fast = 0, seen_eff = 0;
+  for (size_t i = 0; i < fast.size(); ++i) {
+    const std::vector<size_t> *pool = fast[i] ? &fast_idx : &eff_idx;
+    uint32_t ordinal = 0, total = 1;
+    if (fast[i]) {
+      if (fast_idx.empty())
+        continue;
+      ordinal = seen_fast++;
+      total = (n_fast != 0) ? n_fast : 1;
+    } else {
+      if (eff_idx.empty()) {
+        // Класс E у воркера есть, а E-наборов нет (не бывает при флагах из
+        // AssignWorkerFastFlags): представительский набор из всех.
+        pool = &fast_idx;
+        ordinal = seen_eff++;
+        total = static_cast<uint32_t>(fast.size());
+      } else {
+        ordinal = seen_eff++;
+        total = (n_eff != 0) ? n_eff : 1;
+      }
+    }
+    if (pool->empty())
+      continue;
+    const size_t rep = (*pool)[(static_cast<size_t>(ordinal) * pool->size()) /
+                               total];
+    const auto &c = topo.cpus[rep];
+    out[i] = L3OfCpu(topo, (static_cast<uint32_t>(c.group) << 16) | c.number);
+  }
+  return out;
+}
+
+// Ideal-процессор быстрого воркера: fast_ordinal-й P-процессор вне ядра
+// игрового потока (game_known=false — ideal не ставится). Каждый быстрый
+// воркер получает свой ideal (по кругу среди P вне ядра игры), а не один
+// общий первый — пожелания ОС не концентрируются на одном ядре.
+// ОС вольна перенести поток: это пожелание, не привязка. Возвращает false,
+// если ставить нечего (однородный CPU, все P — ядро игры, неизвестно ядро).
+// Без аллокаций (noexcept-честно): два прохода без промежуточного вектора.
 struct IdealProc {
   bool found = false;
   uint16_t group = 0;
   uint8_t number = 0;
 };
-inline IdealProc ChooseIdealProcessor(bool worker_fast, bool game_known,
-                                      uint32_t game_cpu_key,
+inline IdealProc ChooseIdealProcessor(bool worker_fast, uint32_t fast_ordinal,
+                                      bool game_known, uint32_t game_cpu_key,
                                       const CpuTopology &topo) noexcept {
   IdealProc r;
   if (!topo.valid || !worker_fast || !game_known || !topo.Heterogeneous())
     return r;
   const uint16_t gg = static_cast<uint16_t>(game_cpu_key >> 16);
   const uint8_t gn = static_cast<uint8_t>(game_cpu_key & 0xFFFF);
+  size_t candidates = 0;
   for (const auto &c : topo.cpus) {
-    if (!c.fast)
-      continue;
-    if (c.group != gg || c.number != gn) {
-      r = {true, c.group, c.number};
-      return r;
+    if (c.fast && (c.group != gg || c.number != gn))
+      ++candidates;
+  }
+  if (candidates == 0)
+    return r; // все P — ядро игры: ideal в него же = привязка, запрещено
+  size_t want = fast_ordinal % candidates;
+  for (const auto &c : topo.cpus) {
+    if (c.fast && (c.group != gg || c.number != gn)) {
+      if (want == 0) {
+        r = {true, c.group, c.number};
+        return r;
+      }
+      --want;
     }
   }
-  // Все P-процессоры — ядро игры (один P): ideal в него же = привязка —
-  // запрещено, ideal не ставится.
-  return r;
+  return r; // недостижимо при candidates > 0
 }
 
 #if defined(_WIN32)
@@ -275,6 +369,7 @@ inline CpuTopology QuerySystemTopology() {
   auto get_ex = reinterpret_cast<GetLpiExFn>(
       GetProcAddress(kern, "GetLogicalProcessorInformationEx"));
   uint32_t l3_count = 0;
+  bool cache_ok = false;
   if (get_ex) {
     ULONG xlen = 0;
     // LOGICAL_PROCESSOR_RELATIONSHIP: Core=0, NumaNode=1, Cache=2.
@@ -282,6 +377,7 @@ inline CpuTopology QuerySystemTopology() {
     if (xlen > 0 && xlen <= (1u << 22)) {
       std::vector<uint8_t> xbuf(xlen);
       if (get_ex(2, xbuf.data(), &xlen)) {
+        cache_ok = true;
         size_t xo = 0;
         while (xo + 8 <= xbuf.size()) {
           uint32_t rel = 0, xsz = 0;
@@ -300,7 +396,6 @@ inline CpuTopology QuerySystemTopology() {
       }
     }
   }
-  (void)l3_count; // подтверждение наличия API; группы — по llc ниже
   // Нормализация llc -> 0..G-1.
   std::unordered_map<uint8_t, uint8_t> llc_map;
   for (const auto &r : raws) {
@@ -322,13 +417,23 @@ inline CpuTopology QuerySystemTopology() {
     else
       topo.eff_set_ids.push_back(c.set_id);
   }
+  // RelationCache подтверждает число L3-групп: одна (или ноль при успешном
+  // опросе — общий L3) — группы схлопываются, порядок кражи как без CCD.
+  // При недоступности API (cache_ok=false) доверяем per-cpu LLC-индексу.
+  if (cache_ok && l3_count <= 1) {
+    for (auto &c : topo.cpus)
+      c.l3 = 0;
+  }
   topo.valid = true;
   return topo;
 }
 
 // Применение к потоку-воркеру: имя, CPU sets своего класса (группой, не одним
-// ядром), ideal вне ядра игры. Всё best-effort: нет API — возврат без эффекта.
+// ядром), ideal вне ядра игры (свой для каждого быстрого воркера —
+// fast_ordinal, см. ChooseIdealProcessor). Всё best-effort: нет API — возврат
+// без эффекта.
 inline void ApplyWorkerTopology(uint32_t index, bool fast,
+                                uint32_t fast_ordinal,
                                 const CpuTopology &topo, bool game_known,
                                 uint32_t game_cpu_key) noexcept {
   HMODULE kern = GetModuleHandleW(L"kernel32.dll");
@@ -338,8 +443,13 @@ inline void ApplyWorkerTopology(uint32_t index, bool fast,
   using SetDescFn = HRESULT(WINAPI *)(HANDLE, PCWSTR);
   if (auto set_desc = reinterpret_cast<SetDescFn>(
           GetProcAddress(kern, "SetThreadDescription"))) {
-    const std::wstring name = WorkerThreadName(index, fast);
-    set_desc(th, name.c_str());
+    try {
+      const std::wstring name = WorkerThreadName(index, fast);
+      set_desc(th, name.c_str());
+    } catch (...) {
+      // OOM в имени — честный fallback вместо std::terminate (noexcept):
+      // поток работает без имени.
+    }
   }
   if (topo.valid && topo.Heterogeneous()) {
     const std::vector<uint32_t> &ids =
@@ -357,7 +467,7 @@ inline void ApplyWorkerTopology(uint32_t index, bool fast,
   // Быстрые воркеры не выбирают ядро игрового потока идеальным: пожелание ОС,
   // не привязка (перенести поток ОС всё равно вольна).
   const IdealProc ideal =
-      ChooseIdealProcessor(fast, game_known, game_cpu_key, topo);
+      ChooseIdealProcessor(fast, fast_ordinal, game_known, game_cpu_key, topo);
   if (ideal.found) {
     struct ProcNumber {
       uint16_t group;
@@ -430,8 +540,8 @@ inline CpuTopology QuerySystemTopology() { return CpuTopology{}; }
 
 inline void ApplyIdealProcessor(uint16_t, uint8_t) noexcept {}
 
-inline void ApplyWorkerTopology(uint32_t, bool, const CpuTopology &, bool,
-                                uint32_t) noexcept {}
+inline void ApplyWorkerTopology(uint32_t, bool, uint32_t, const CpuTopology &,
+                                bool, uint32_t) noexcept {}
 
 inline void ApplyEcoQoS(bool) noexcept {}
 

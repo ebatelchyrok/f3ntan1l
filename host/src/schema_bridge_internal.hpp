@@ -1527,18 +1527,20 @@ class HostJobSystem {
   std::atomic<uint32_t> last_sweep_tick_{0}; // тик-гейт свипа старения
   std::once_flag sched_env_once_;
   // SAM-120: топология CPU (P/E-группы, CCD/L3, EcoQoS, имена, ideal).
-  // cpu_topo_/worker_fast_/worker_l3_ пишутся под mtx_ на старте до создания
-  // потоков, далее read-only (join в Shutdown — happens-before рестарта).
+  // cpu_topo_/worker_fast_/worker_l3_/worker_fast_ord_ пишутся под mtx_ на
+  // старте до создания потоков, далее read-only (join в Shutdown —
+  // happens-before рестарта): воркеры чужие слоты читают без локов, гонки
+  // нет. worker_ideal_done_: каждый воркер пишет только свой слот (после
+  // game_cpu_ready_), читает только свой — гонки нет.
   std::atomic<bool> topology_aware_{true}; // pool.topology_aware (дефолт вкл.)
   std::atomic<bool> topo_explicit_{false}; // ручной SetTopologyAware > env
   CpuTopology cpu_topo_;
   std::vector<char> worker_fast_;    // индекс воркера -> P(1)/E(0)
-  std::vector<uint8_t> worker_l3_;   // L3-снапшот воркера на старте
+  std::vector<uint8_t> worker_l3_;   // L3 из назначенных наборов (не миграция)
+  std::vector<uint32_t> worker_fast_ord_; // порядковый № среди быстрых (ideal)
   std::vector<char> worker_ideal_done_; // отложенный ideal применён (свой слот)
   std::mutex game_cpu_mtx_;
   std::unordered_map<uint32_t, uint32_t> game_cpu_hist_; // cpu_key -> тики
-  uint32_t game_cpu_top_ = 0;
-  bool game_cpu_known_ = false;
   std::atomic<uint32_t> game_cpu_key_{0}; // снапшот для воркеров без лока
   std::atomic<bool> game_cpu_ready_{false};
   std::deque<MainTickJobItem> main_tick_queue_;
@@ -1679,7 +1681,10 @@ class HostJobSystem {
   }
 
   // Только под mtx_, до создания потоков: env (если не explicit), запрос
-  // топологии, раскладка воркеров по классам (воркер i — по набору i % N).
+  // топологии, раскладка воркеров (см. AssignWorkerFastFlags: пропорционально
+  // долям P/E с перемежением, не `i % N`) и L3 из назначенных наборов (см.
+  // AssignWorkerL3, не снапшот миграции). Далее всё read-only — воркеры
+  // чужие слоты читают без синхронизации, гонки нет.
   void ApplyTopologyLocked(uint32_t n) {
     if (!topo_explicit_.load(std::memory_order_relaxed))
       topology_aware_.store(ReadTopologyAwareEnv(), std::memory_order_relaxed);
@@ -1688,45 +1693,51 @@ class HostJobSystem {
                     : CpuTopology{};
     worker_fast_.assign(n, 1);
     worker_l3_.assign(n, 0);
+    worker_fast_ord_.assign(n, 0);
     worker_ideal_done_.assign(n, 0);
-    if (cpu_topo_.Heterogeneous()) {
-      const size_t m = cpu_topo_.cpus.size();
-      for (uint32_t i = 0; i < n; ++i)
-        worker_fast_[i] = cpu_topo_.cpus[i % m].fast ? 1 : 0;
+    if (cpu_topo_.valid) {
+      worker_fast_ = AssignWorkerFastFlags(cpu_topo_, n);
+      worker_l3_ = AssignWorkerL3(cpu_topo_, worker_fast_);
+      uint32_t fast_seen = 0;
+      for (uint32_t i = 0; i < n; ++i) {
+        if (worker_fast_[i])
+          worker_fast_ord_[i] = fast_seen++;
+      }
     }
   }
 
   // Статистика ядра игрового потока (холодный путь тика, под game_cpu_mtx_).
+  // Вершина — через MostFrequentCpu (тот же результат, что инкрементный
+  // счётчик, без рассинхрона с тестами модуля).
   void NoteGameThreadCpu() {
     const uint32_t key = CurrentCpuKey();
     std::lock_guard<std::mutex> lock(game_cpu_mtx_);
-    const uint32_t c = ++game_cpu_hist_[key];
-    const auto it = game_cpu_hist_.find(game_cpu_top_);
-    const uint32_t top_c =
-        (game_cpu_known_ && it != game_cpu_hist_.end()) ? it->second : 0;
-    if (!game_cpu_known_ || c > top_c) {
-      game_cpu_top_ = key;
-      game_cpu_known_ = true;
-      game_cpu_key_.store(key, std::memory_order_release);
-      game_cpu_ready_.store(true, std::memory_order_release);
-    }
+    ++game_cpu_hist_[key];
+    game_cpu_key_.store(MostFrequentCpu(game_cpu_hist_),
+                        std::memory_order_release);
+    game_cpu_ready_.store(true, std::memory_order_release);
   }
 
   // Отложенный ideal быстрого воркера: статистика игрового ядра обычно готова
   // позже старта воркеров; применяется один раз на холодном пути (парковка/
   // простой опроса), горячий путь — одна проверка флага своего слота.
+  // Каждому быстрому воркеру — свой ideal (порядковый № среди быстрых).
   void MaybeApplyIdealOnce(uint32_t self) {
+    if (!topology_aware_.load(std::memory_order_relaxed))
+      return; // флаг выкл — поведение как до задачи, без новых syscalls
     if (self >= worker_ideal_done_.size() || worker_ideal_done_[self] != 0)
       return;
-    // L3-снапшот снят один раз на старте воркера; здесь только отложенный
-    // ideal, когда статистика игрового ядра уже накопилась.
     if (!game_cpu_ready_.load(std::memory_order_acquire))
       return;
     worker_ideal_done_[self] = 1;
     if (!WorkerIsFast(self))
       return;
-    const IdealProc ideal = ChooseIdealProcessor(
-        true, true, game_cpu_key_.load(std::memory_order_acquire), cpu_topo_);
+    const uint32_t ord =
+        (self < worker_fast_ord_.size()) ? worker_fast_ord_[self] : 0;
+    const IdealProc ideal =
+        ChooseIdealProcessor(true, ord, true,
+                             game_cpu_key_.load(std::memory_order_acquire),
+                             cpu_topo_);
     if (ideal.found)
       ApplyIdealProcessor(ideal.group, ideal.number);
   }
@@ -1955,13 +1966,19 @@ class HostJobSystem {
     const uint8_t my_l3 =
         (self < worker_l3_.size()) ? worker_l3_[self] : 0;
     std::uniform_int_distribution<size_t> pick(0, n - 1);
-    for (int k = 0; k < kStealTries; ++k) {
+    // Пропуски (свой дек, чужая L3-группа в первой фазе) попытку не тратят:
+    // считается только реальный Steal(). Цикл ограничен, чтобы при
+    // перекошенных группах первая фаза не крутилась бесконечно.
+    int steals = 0;
+    const size_t spins = static_cast<size_t>(kStealTries) * (n + 1);
+    for (size_t s = 0; s < spins && steals < kStealTries; ++s) {
       const size_t victim = pick(rng);
       if (victim == self)
         continue;
       if (only_same_l3 && victim < worker_l3_.size() &&
           worker_l3_[victim] != my_l3)
         continue;
+      ++steals;
       if (JobNode *stolen = deques_[victim]->Steal()) {
         // Трейс steal (lock-free, поведение пула не меняет).
         RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Steal),
@@ -3016,12 +3033,16 @@ class HostJobSystem {
     std::mt19937 rng(self * 2654435761u + 0x9E3779B9u);
     // SAM-120: имя потока, CPU sets класса (P/E), ideal вне ядра игры
     // (ядро игры на старте обычно неизвестно — доберётся отложенно ниже).
-    {
-      std::lock_guard<std::mutex> lock(game_cpu_mtx_);
-      ApplyWorkerTopology(self, WorkerIsFast(self), cpu_topo_,
-                          game_cpu_known_, game_cpu_top_);
-      if (self < worker_l3_.size())
-        worker_l3_[self] = L3OfCpu(cpu_topo_, CurrentCpuKey());
+    // Только при включённом флаге: при выключенном поведение как до задачи
+    // (никаких новых syscalls, включая имя). Класс/L3 воркера уже назначены
+    // под mtx_ до старта (ApplyTopologyLocked) — здесь только применение к
+    // потоку, общей памяти не пишем, лок не нужен.
+    if (topology_aware_.load(std::memory_order_relaxed)) {
+      const uint32_t ord0 =
+          (self < worker_fast_ord_.size()) ? worker_fast_ord_[self] : 0;
+      ApplyWorkerTopology(self, WorkerIsFast(self), ord0, cpu_topo_,
+                          game_cpu_ready_.load(std::memory_order_acquire),
+                          game_cpu_key_.load(std::memory_order_acquire));
     }
 
     for (;;) {

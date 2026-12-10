@@ -17336,7 +17336,7 @@ bool RunSuite120Sam120() {
       std::wstring readback;
       std::thread th([&readback] {
         host::CpuTopology none; // невалидна: только имя, без sets/ideal
-        host::ApplyWorkerTopology(7, false, none, false, 0);
+        host::ApplyWorkerTopology(7, false, 0, none, false, 0);
         PWSTR buf = nullptr;
         if (SUCCEEDED(GetThreadDescription(GetCurrentThread(), &buf)) &&
             buf != nullptr) {
@@ -17359,17 +17359,21 @@ bool RunSuite120Sam120() {
     CHECK(host::MostFrequentCpu({}) == 0);
     const host::CpuTopology hybrid = FakeHybrid8P16E();
     const host::IdealProc ideal =
-        host::ChooseIdealProcessor(true, true, (0u << 16) | 0u, hybrid);
+        host::ChooseIdealProcessor(true, 0, true, (0u << 16) | 0u, hybrid);
     CHECK(ideal.found);
     CHECK(ideal.group == 0 && ideal.number == 1); // cpu 0 — ядро игры
+    const host::IdealProc ideal1 =
+        host::ChooseIdealProcessor(true, 1, true, (0u << 16) | 0u, hybrid);
+    CHECK(ideal1.found);
+    CHECK(ideal1.group == 0 && ideal1.number == 2); // свой ideal, не общий
     const host::IdealProc e =
-        host::ChooseIdealProcessor(false, true, (0u << 16) | 0u, hybrid);
+        host::ChooseIdealProcessor(false, 0, true, (0u << 16) | 0u, hybrid);
     CHECK(!e.found); // E-воркерам ideal не ставится
     const host::IdealProc unknown =
-        host::ChooseIdealProcessor(true, false, 0, hybrid);
+        host::ChooseIdealProcessor(true, 0, false, 0, hybrid);
     CHECK(!unknown.found);
     const host::IdealProc homo_ideal = host::ChooseIdealProcessor(
-        true, true, (0u << 16) | 0u, FakeHomogeneous8());
+        true, 0, true, (0u << 16) | 0u, FakeHomogeneous8());
     CHECK(!homo_ideal.found); // однородный: ideal не ставится
   }
 
@@ -17405,6 +17409,69 @@ bool RunSuite120Sam120() {
     CHECK(host::PoolTraceKindBase(packed) ==
           static_cast<uint32_t>(host::PoolTraceKind::Start));
     CHECK(host::PoolTraceKindLane(packed) == 0);
+  }
+
+  // 10. Раскладка воркеров: пропорционально долям P/E с перемежением, а не
+  // `i % N` (ловит дефект пустой E-группы при n <= 10 на 8P+16E).
+  {
+    const host::CpuTopology hybrid = FakeHybrid8P16E();
+    const std::vector<char> f8 = host::AssignWorkerFastFlags(hybrid, 8);
+    CHECK(f8.size() == 8);
+    uint32_t n_fast8 = 0;
+    for (char f : f8)
+      n_fast8 += (f != 0);
+    CHECK(n_fast8 == 3); // 8 * 8/24 округлённо: обе группы непусты
+    bool alternates = false; // перемежение: не все быстрые в префиксе
+    for (size_t i = 1; i < f8.size(); ++i)
+      if (f8[i] != f8[i - 1])
+        alternates = true;
+    CHECK(alternates);
+    // Обратный порядок перечисления (E первыми) — тот же результат.
+    host::CpuTopology rev;
+    for (int i = 23; i >= 0; --i)
+      rev.cpus.push_back(hybrid.cpus[static_cast<size_t>(i)]);
+    rev.fast_set_ids = hybrid.fast_set_ids;
+    rev.eff_set_ids = hybrid.eff_set_ids;
+    rev.valid = true;
+    CHECK(rev.Heterogeneous());
+    CHECK(host::AssignWorkerFastFlags(rev, 8) == f8);
+    // Однородный и невалидный CPU — все быстрые.
+    const std::vector<char> fh =
+        host::AssignWorkerFastFlags(FakeHomogeneous8(), 8);
+    CHECK(fh.size() == 8);
+    for (char f : fh)
+      CHECK(f != 0);
+    const host::CpuTopology invalid;
+    const std::vector<char> fi = host::AssignWorkerFastFlags(invalid, 8);
+    CHECK(fi.size() == 8);
+    for (char f : fi)
+      CHECK(f != 0);
+  }
+
+  // 11. L3 воркера — из назначенных наборов, не снапшот миграции.
+  {
+    // Два CCD по 8 ядер: 8 воркеров делятся 4/4 по L3-группам.
+    const host::CpuTopology ccd = FakeTwoCcd();
+    const std::vector<char> all_fast(8, 1);
+    const std::vector<uint8_t> l3 = host::AssignWorkerL3(ccd, all_fast);
+    CHECK(l3.size() == 8);
+    uint32_t g0 = 0;
+    for (uint8_t g : l3)
+      g0 += (g == 0);
+    CHECK(g0 == 4);
+    // Гибрид (плоский L3 в подделке): размер совпадает, группы валидны.
+    const host::CpuTopology hybrid = FakeHybrid8P16E();
+    const std::vector<char> ff = host::AssignWorkerFastFlags(hybrid, 8);
+    const std::vector<uint8_t> l3h = host::AssignWorkerL3(hybrid, ff);
+    CHECK(l3h.size() == 8);
+    for (uint8_t g : l3h)
+      CHECK(g == 0);
+    // Невалидная топология — нули, размер совпадает.
+    const host::CpuTopology invalid;
+    const std::vector<uint8_t> l3i = host::AssignWorkerL3(invalid, all_fast);
+    CHECK(l3i.size() == 8);
+    for (uint8_t g : l3i)
+      CHECK(g == 0);
   }
 
   std::printf("[Suite 120] PASSED\\n");
