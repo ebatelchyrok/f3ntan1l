@@ -905,12 +905,6 @@ bool ModuleManager::LoadPluginManual(const std::wstring &path) {
     ManualMapUnload(mod);
     return false;
   }
-  if (!cb.instance) {
-    // Same policy as the COFF/DLL paths: never call OnLoad/OnUnload with a
-    // null instance and never run mismatched ABI callbacks.
-    ManualMapUnload(mod);
-    return false;
-  }
   if (cb.api_version != dota::detail::kCurrentApiVersion ||
       cb.api_pin != dota::detail::kApiPin) {
     if (cb.OnUnload)

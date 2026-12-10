@@ -762,20 +762,15 @@ dota::Enum::Flow EventBus::Publish(dota::TopicId topic, const void *payload,
         CoffEnvForAddress(reinterpret_cast<const void *>(s.cb)));
     dota::Enum::Flow flow = dota::Enum::Flow::Continue;
     DWORD exc_code = 0;
-    LARGE_INTEGER t0{}, t1{};
-    QueryPerformanceCounter(&t0);
-    const bool invoked = InvokeSubscriberSEH(s.cb, s.ctx, payload,
-                                             payload_size, &flow, &exc_code);
-    QueryPerformanceCounter(&t1);
-    if (!invoked) {
-      char msg[192]{};
+    if (!InvokeSubscriberSEH(s.cb, s.ctx, payload, payload_size, &flow,
+                             &exc_code)) {
+      char msg[160]{};
       std::snprintf(msg, sizeof(msg),
                     "[Fentanyl] SEH exception 0x%08lX in EventBus subscriber "
-                    "(topic=0x%llX); unsubscribing the crashing callback\n",
+                    "(topic=0x%llX)\n",
                     static_cast<unsigned long>(exc_code),
                     static_cast<unsigned long long>(topic));
       OutputDebugStringA(msg);
-      Unsubscribe(s.id); // disable the crashing plugin callback
       std::lock_guard<std::mutex> ilock(g_Ind.mtx);
       dota::FlightRecordEntry rec{};
       rec.tick = g_Runtime.tick_count;
@@ -785,39 +780,6 @@ dota::Enum::Flow EventBus::Publish(dota::TopicId topic, const void *payload,
           static_cast<uint32_t>(topic ^ static_cast<uint64_t>(exc_code));
       RecordInternalLocked(rec);
       continue;
-    }
-    {
-      // Callback time limit: preemption is impossible in-process, so an
-      // overrun is diagnosed (log + flight recorder), not aborted.
-      uint32_t budget_us = 0;
-      uint64_t freq = 0;
-      {
-        std::lock_guard<std::mutex> ilock(g_Ind.mtx);
-        budget_us = g_Ind.watchdog_budget_us;
-        freq = g_Ind.qpc_freq;
-      }
-      if (budget_us != 0 && freq != 0) {
-        const uint64_t elapsed_us =
-            static_cast<uint64_t>(t1.QuadPart - t0.QuadPart) * 1000000ULL /
-            freq;
-        if (elapsed_us > budget_us) {
-          char msg[192]{};
-          std::snprintf(msg, sizeof(msg),
-                        "[Fentanyl] EventBus subscriber overran watchdog "
-                        "budget (%llu us > %u us, topic=0x%llX)\n",
-                        static_cast<unsigned long long>(elapsed_us), budget_us,
-                        static_cast<unsigned long long>(topic));
-          OutputDebugStringA(msg);
-          std::lock_guard<std::mutex> ilock(g_Ind.mtx);
-          dota::FlightRecordEntry rec{};
-          rec.tick = g_Runtime.tick_count;
-          rec.game_time = g_Runtime.game_time;
-          rec.category = 3; // Anomaly
-          rec.tag_hash = static_cast<uint32_t>(
-              topic ^ (elapsed_us & 0xFFFFFFFFULL));
-          RecordInternalLocked(rec);
-        }
-      }
     }
     if (flow == dota::Enum::Flow::Consume) {
       return dota::Enum::Flow::Consume;
