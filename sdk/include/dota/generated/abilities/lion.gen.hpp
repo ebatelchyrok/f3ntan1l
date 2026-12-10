@@ -47,7 +47,7 @@ class LionImpale : public CTargetedPointOrUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LionImpale;
     static constexpr bool kIsNuke = true;
-    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsDisable = true;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;
@@ -134,7 +134,7 @@ class LionVoodoo : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LionVoodoo;
     static constexpr bool kIsNuke = false;
-    static constexpr bool kIsDisable = false;
+    static constexpr bool kIsDisable = true;
     static constexpr bool kIsShield = false;
     static constexpr bool kIsHealthRestore = false;
     static constexpr bool kIsManaRestore = false;

@@ -55,7 +55,7 @@ enum class PoolTraceKind : uint32_t {
   Start = 1,  // начало исполнения; worker_or_cpu = номер процессора (топология)
   End = 2,    // конец исполнения
   Steal = 3,  // узел украден вором (TrySteal/HelpOnce)
-  Park = 4,   // воркер запарковался на condvar
+  Park = 4,   // воркер запарковался на WaitOnAddress
   Wake = 5,   // воркер проснулся
   TickBegin = 6,
   TickEnd = 7,

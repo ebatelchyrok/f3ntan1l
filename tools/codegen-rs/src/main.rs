@@ -21,6 +21,7 @@ use std::process::ExitCode;
 
 mod abilities;
 mod buffs;
+mod effects;
 mod classes;
 mod concommands;
 mod convars;
@@ -451,7 +452,6 @@ struct Args {
     d2d_dir: Option<String>,
     lua_facets: Option<String>,
     canonical_kinds: Option<String>,
-    prev_kinds: Option<String>,
     class_tables: Option<String>,
     out_dir: Option<String>,
     lua_behaviors: Option<String>,
@@ -470,6 +470,8 @@ struct Args {
     convars: Option<String>,
     concommands: Option<String>,
     schema_views: Option<String>,
+    modifier_states: Option<String>,
+    ability_modifiers: Option<String>,
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -501,7 +503,6 @@ fn parse_args() -> Result<Args, String> {
     let mut d2d_dir: Option<String> = None;
     let mut lua_facets: Option<String> = None;
     let mut canonical_kinds: Option<String> = None;
-    let mut prev_kinds: Option<String> = None;
     let mut class_tables: Option<String> = None;
     let mut out_dir: Option<String> = None;
     let mut lua_behaviors: Option<String> = None;
@@ -520,6 +521,8 @@ fn parse_args() -> Result<Args, String> {
     let mut schema_views: Option<String> = None;
     let mut convars: Option<String> = None;
     let mut concommands: Option<String> = None;
+    let mut modifier_states: Option<String> = None;
+    let mut ability_modifiers: Option<String> = None;
     let mut rest = std::env::args().skip(1);
     while let Some(arg) = rest.next() {
         match arg.as_str() {
@@ -551,7 +554,6 @@ fn parse_args() -> Result<Args, String> {
             "--d2d-dir" => d2d_dir = rest.next(),
             "--lua-facets" => lua_facets = rest.next(),
             "--canonical-kinds" => canonical_kinds = rest.next(),
-            "--prev-kinds" => prev_kinds = rest.next(),
             "--class-tables" => class_tables = rest.next(),
             "--out-dir" => out_dir = rest.next(),
             "--lua-behaviors" => lua_behaviors = rest.next(),
@@ -570,6 +572,8 @@ fn parse_args() -> Result<Args, String> {
             "--schema-views" => schema_views = rest.next(),
             "--convars" => convars = rest.next(),
             "--concommands" => concommands = rest.next(),
+            "--modifier-states" => modifier_states = rest.next(),
+            "--ability-modifiers" => ability_modifiers = rest.next(),
             "--help" | "-h" => {
                 return Err("usage: codegen-rs --ir IR.json --out OUT [--emit EMIT] \
                     --ir-hash HASH --dota-build N \
@@ -629,7 +633,6 @@ fn parse_args() -> Result<Args, String> {
         d2d_dir,
         lua_facets,
         canonical_kinds,
-        prev_kinds,
         class_tables,
         out_dir,
         lua_behaviors,
@@ -648,6 +651,8 @@ fn parse_args() -> Result<Args, String> {
         convars,
         concommands,
         schema_views,
+        modifier_states,
+        ability_modifiers,
     })
 }
 
@@ -994,6 +999,8 @@ fn emit_ability_ids(
         lua_anames: lua_names,
         lua_behaviors: HashMap::new(),
         class_tables: None,
+        ability_modifier_pins: None,
+        modifier_semantics: None,
     };
     let disc = abilities::discover_abilities(&inp)?;
     if loc.is_none() {
@@ -1124,7 +1131,6 @@ fn emit_heroes(
     lua_behaviors: Option<String>,
     lua_hero_specs: Option<String>,
     canonical_kinds: Option<String>,
-    prev_kinds: Option<String>,
     class_tables: Option<String>,
     ability_stems: Option<String>,
     banner: &str,
@@ -1204,7 +1210,7 @@ fn emit_heroes(
         .map_err(|e| format!("cannot read kind tables {kinds_path}: {e}"))?;
     let kind_tables: kinds::KindTables = serde_json::from_str(&kinds_text)
         .map_err(|e| format!("cannot parse kind tables {kinds_path}: {e}"))?;
-    let prev = kinds::load_prev_kinds(prev_kinds.as_deref());
+    let game = kinds::collect_game_facts(vpk_dir.as_deref())?;
     let roots = items::schema_roots(dump_dir.as_deref(), repo_root.as_deref().unwrap_or("."));
     let ab_inp = abilities::AbilityDiscoveryInputs {
         canonical: &canon,
@@ -1216,6 +1222,8 @@ fn emit_heroes(
         lua_anames: lua_names,
         lua_behaviors: lua_beh,
         class_tables: Some(&tables),
+        ability_modifier_pins: None,
+        modifier_semantics: None,
     };
     let ab_disc = abilities::discover_abilities(&ab_inp)?;
     let mut lua_hnames: Vec<String> = specs.heroes.keys().cloned().collect();
@@ -1244,7 +1252,7 @@ fn emit_heroes(
         class_tables: Some(&tables),
     };
     let h_disc = heroes::discover_hero_classes(&h_inp)?;
-    let out = heroes::render_heroes(banner, &h_inp, &h_disc, &kind_tables, &prev);
+    let out = heroes::render_heroes(banner, &h_inp, &h_disc, &kind_tables, &game);
     for (rel, content) in &out.files {
         write_text_file(&format!("{out_dir}/{rel}"), content)?;
     }
@@ -1453,6 +1461,8 @@ fn emit_game_database(
         lua_anames: lua_names,
         lua_behaviors: lua_beh,
         class_tables: Some(&tables),
+        ability_modifier_pins: None,
+        modifier_semantics: None,
     };
     let ab_disc = abilities::discover_abilities(&ab_inp)?;
     let item_inp = items::ItemDiscoveryInputs {
@@ -1573,7 +1583,6 @@ fn emit_ability_stems(
     lua_abilities: Option<String>,
     lua_behaviors: Option<String>,
     canonical_kinds: Option<String>,
-    prev_kinds: Option<String>,
     class_tables: Option<String>,
 ) -> Result<HashMap<String, String>, String> {
     #[derive(serde::Deserialize)]
@@ -1624,7 +1633,7 @@ fn emit_ability_stems(
         .map_err(|e| format!("cannot read kind tables {kinds_path}: {e}"))?;
     let kind_tables: kinds::KindTables = serde_json::from_str(&kinds_text)
         .map_err(|e| format!("cannot parse kind tables {kinds_path}: {e}"))?;
-    let prev = kinds::load_prev_kinds(prev_kinds.as_deref());
+    let game = kinds::collect_game_facts(vpk_dir.as_deref())?;
     let roots = items::schema_roots(dump_dir.as_deref(), repo_root.as_deref().unwrap_or("."));
     let inp = abilities::AbilityDiscoveryInputs {
         canonical: &canon,
@@ -1636,6 +1645,8 @@ fn emit_ability_stems(
         lua_anames: lua_names,
         lua_behaviors: lua_beh,
         class_tables: Some(&tables),
+        ability_modifier_pins: None,
+        modifier_semantics: None,
     };
     let disc = abilities::discover_abilities(&inp)?;
     // Same map the oracle feeds write_abilities_header (discovery-local),
@@ -1650,7 +1661,7 @@ fn emit_ability_stems(
     // silently drops them from the generated surface (SAM-51).
     for (_k, meta) in disc.metas.iter().chain(disc.canon_metas.iter()) {
         let (gkey, body) =
-            abilities::render_ability_class(meta, &sp_map, &tables, &kind_tables, &prev);
+            abilities::render_ability_class(meta, &sp_map, &tables, &kind_tables, &game);
         match group_idx.get(&gkey).copied() {
             Some(i) => groups[i].1.push((meta.cpp_cls.clone(), body)),
             None => {
@@ -1735,7 +1746,6 @@ fn emit_special_kinds(
     wrapper_zip: Option<String>,
     vpk_dir: Option<String>,
     canonical_kinds: Option<String>,
-    prev_kinds: Option<String>,
     banner: &str,
 ) -> Result<(String, usize), String> {
     // Same discovery as --emit special-keys (the table keys on raw strings).
@@ -1759,8 +1769,8 @@ fn emit_special_kinds(
         .map_err(|e| format!("cannot read kind tables {kinds_path}: {e}"))?;
     let tables: kinds::KindTables = serde_json::from_str(&kinds_text)
         .map_err(|e| format!("cannot parse kind tables {kinds_path}: {e}"))?;
-    let prev = kinds::load_prev_kinds(prev_kinds.as_deref());
-    kinds::emit_kinds(banner, found.entries(), &tables, &prev)
+    let game = kinds::collect_game_facts(vpk_dir.as_deref())?;
+    kinds::emit_kinds(banner, found.entries(), &tables, &game)
 }
 
 fn load_class_tables(path: &str) -> Result<classes::ClassTables, String> {
@@ -1773,6 +1783,72 @@ fn load_kind_tables(path: &str) -> Result<kinds::KindTables, String> {
     let text = std::fs::read_to_string(path)
         .map_err(|e| format!("cannot read kind tables {path}: {e}"))?;
     serde_json::from_str(&text).map_err(|e| format!("cannot parse kind tables {path}: {e}"))
+}
+
+/// SAM-138/K4: `cue export -e modifierStates` (array of
+/// `{modifier, states, roles}`) as a modifier → semantics map.
+/// Fail-closed on unknown states/roles; duplicate rows merge.
+fn load_modifier_states(path: &str) -> Result<effects::ModifierSemanticsTable, String> {
+    #[derive(serde::Deserialize)]
+    struct Row {
+        modifier: String,
+        #[serde(default)]
+        states: Vec<String>,
+        #[serde(default)]
+        roles: Vec<String>,
+    }
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| format!("cannot read modifier states {path}: {e}"))?;
+    let rows: Vec<Row> =
+        serde_json::from_str(&text).map_err(|e| format!("cannot parse modifier states {path}: {e}"))?;
+    let mut out = effects::ModifierSemanticsTable::new();
+    for r in rows {
+        for s in &r.states {
+            if !effects::MODIFIER_STATES.contains(&s.as_str()) {
+                return Err(format!("modifier states {path}: unknown state {s}"));
+            }
+        }
+        for role in &r.roles {
+            if !["Shield", "HealthRestore", "ManaRestore"].contains(&role.as_str()) {
+                return Err(format!("modifier states {path}: unknown role {role}"));
+            }
+        }
+        let e = out.entry(r.modifier.clone()).or_default();
+        e.states.extend(r.states);
+        e.roles.extend(r.roles);
+    }
+    for e in out.values_mut() {
+        e.states.sort();
+        e.states.dedup();
+        e.roles.sort();
+        e.roles.dedup();
+    }
+    Ok(out)
+}
+
+/// SAM-138/K4: `cue export -e abilityModifiers` (array of
+/// `{ability, modifiers}`) as an ability → modifiers map.
+fn load_ability_pins(path: &str) -> Result<effects::AbilityModifierPins, String> {
+    #[derive(serde::Deserialize)]
+    struct Row {
+        ability: String,
+        #[serde(default)]
+        modifiers: Vec<String>,
+    }
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| format!("cannot read ability modifiers {path}: {e}"))?;
+    let rows: Vec<Row> =
+        serde_json::from_str(&text).map_err(|e| format!("cannot parse ability modifiers {path}: {e}"))?;
+    let mut out = effects::AbilityModifierPins::new();
+    for r in rows {
+        let e = out.entry(r.ability.clone()).or_insert_with(Vec::new);
+        e.extend(r.modifiers);
+    }
+    for v in out.values_mut() {
+        v.sort();
+        v.dedup();
+    }
+    Ok(out)
 }
 
 fn write_text_file(path: &str, text: &str) -> Result<(), String> {
@@ -1797,8 +1873,9 @@ fn emit_abilities(
     lua_abilities: Option<String>,
     lua_behaviors: Option<String>,
     canonical_kinds: Option<String>,
-    prev_kinds: Option<String>,
     class_tables: Option<String>,
+    modifier_states: Option<String>,
+    ability_modifiers: Option<String>,
     banner: &str,
 ) -> Result<usize, String> {
     #[derive(serde::Deserialize)]
@@ -1844,7 +1921,7 @@ fn emit_abilities(
         .map_err(|e| format!("cannot read kind tables {kinds_path}: {e}"))?;
     let kind_tables: kinds::KindTables = serde_json::from_str(&kinds_text)
         .map_err(|e| format!("cannot parse kind tables {kinds_path}: {e}"))?;
-    let prev = kinds::load_prev_kinds(prev_kinds.as_deref());
+    let game = kinds::collect_game_facts(vpk_dir.as_deref())?;
     let roots = items::schema_roots(dump_dir.as_deref(), repo_root.as_deref().unwrap_or("."));
     let lua_beh: HashMap<String, Vec<String>> = match lua_behaviors {
         Some(p) => {
@@ -1853,6 +1930,14 @@ fn emit_abilities(
             serde_json::from_str(&t).map_err(|e| format!("cannot parse lua behaviors {p}: {e}"))?
         }
         None => HashMap::new(),
+    };
+    let sem = match modifier_states {
+        Some(p) => load_modifier_states(&p)?,
+        None => effects::ModifierSemanticsTable::new(),
+    };
+    let pins_k4 = match ability_modifiers {
+        Some(p) => load_ability_pins(&p)?,
+        None => effects::AbilityModifierPins::new(),
     };
     let inp = abilities::AbilityDiscoveryInputs {
         canonical: &canon,
@@ -1864,6 +1949,8 @@ fn emit_abilities(
         lua_anames: lua_names,
         lua_behaviors: lua_beh,
         class_tables: Some(&tables),
+        ability_modifier_pins: Some(&pins_k4),
+        modifier_semantics: Some(&sem),
     };
     let disc = abilities::discover_abilities(&inp)?;
     let sp_map = sp_set.str_to_enum();
@@ -1872,7 +1959,7 @@ fn emit_abilities(
     let mut group_idx: HashMap<String, usize> = HashMap::new();
     for (_k, meta) in disc.metas.iter().chain(disc.canon_metas.iter()) {
         let (gkey, body) =
-            abilities::render_ability_class(meta, &sp_map, &tables, &kind_tables, &prev);
+            abilities::render_ability_class(meta, &sp_map, &tables, &kind_tables, &game);
         match group_idx.get(&gkey).copied() {
             Some(i) => groups[i].1.push((meta.cpp_cls.clone(), body)),
             None => {
@@ -1951,7 +2038,6 @@ fn emit_items(
     lua_items: Option<String>,
     lua_behaviors: Option<String>,
     canonical_kinds: Option<String>,
-    prev_kinds: Option<String>,
     class_tables: Option<String>,
     banner: &str,
 ) -> Result<usize, String> {
@@ -1983,7 +2069,7 @@ fn emit_items(
         .map_err(|e| format!("cannot read kind tables {kinds_path}: {e}"))?;
     let kind_tables: kinds::KindTables = serde_json::from_str(&kinds_text)
         .map_err(|e| format!("cannot parse kind tables {kinds_path}: {e}"))?;
-    let prev = kinds::load_prev_kinds(prev_kinds.as_deref());
+    let game = kinds::collect_game_facts(vpk_dir.as_deref())?;
     let lua_beh: HashMap<String, Vec<String>> = match lua_behaviors {
         Some(p) => {
             let t = std::fs::read_to_string(&p)
@@ -2074,7 +2160,7 @@ fn emit_items(
             &sp_map,
             &tables,
             &kind_tables,
-            &prev,
+            &game,
         ));
     }
     lines.push("using ScytheOfVyse = Sheepstick;".to_string());
@@ -2118,7 +2204,7 @@ fn emit_items(
             &sp_map,
             &tables,
             &kind_tables,
-            &prev,
+            &game,
         ));
     }
     let entries = split_item_classes(&lines);
@@ -2317,6 +2403,7 @@ fn empty_kind_tables() -> kinds::KindTables {
         duration_pairs: Vec::new(),
         generic_excludes: Vec::new(),
         distance_nouns: Vec::new(),
+        speed_nouns: Vec::new(),
     }
 }
 
@@ -2328,7 +2415,6 @@ fn emit_report(
     dota_build: Option<String>,
     canonical: Option<String>,
     canonical_kinds: Option<String>,
-    prev_kinds: Option<String>,
     canonical_abilities: Option<String>,
     canonical_heroes: Option<String>,
     canonical_items: Option<String>,
@@ -2336,6 +2422,8 @@ fn emit_report(
     wrapper_zip: Option<String>,
     vpk_dir: Option<String>,
     domain_ids: Option<String>,
+    modifier_states: Option<String>,
+    ability_modifiers: Option<String>,
 ) -> Result<(), String> {
     let pairs = match canonical {
         Some(p) => load_name_value(&p)?,
@@ -2345,7 +2433,7 @@ fn emit_report(
         Some(p) => load_kind_tables(&p)?,
         None => empty_kind_tables(),
     };
-    let prev = kinds::load_prev_kinds(prev_kinds.as_deref());
+    let game = kinds::collect_game_facts(vpk_dir.as_deref())?;
     let pins: HashMap<&str, &str> = tables
         .pins
         .iter()
@@ -2354,7 +2442,7 @@ fn emit_report(
     let found = discover_special_names(&pairs, wrapper_zip.as_deref(), vpk_dir.as_deref())?;
     let mut kind_facts = Vec::new();
     for (ident, raw) in found.entries() {
-        let f = kinds::infer_special_type_fact(raw, &pins, &prev, &tables);
+        let f = kinds::infer_special_type_fact(raw, &pins, &game, &tables);
         let kind = kinds::member_for(&f.value)?.to_string();
         kind_facts.push(report::KindFact {
             ident: ident.clone(),
@@ -2373,11 +2461,13 @@ fn emit_report(
         .into_iter()
         .collect();
     let mut role_facts = Vec::new();
+    let mut wrapper_roles: HashMap<String, [bool; 5]> = HashMap::new();
     let wrapper_present = wrapper_zip.is_some();
     if let Some(zip) = wrapper_zip.clone() {
         for w in abilities::wrapper_abilities(&zip)? {
             let expected = ident::sanitize_ident(&ident::to_pascal(&w.raw));
             let in_api = ability_idents.contains(&expected);
+            wrapper_roles.insert(w.raw.clone(), w.roles);
             for (on, iface) in abilities::wrapper_role_facts(&w)
                 .iter()
                 .map(|f| f.value)
@@ -2393,6 +2483,73 @@ fn emit_report(
             }
         }
     }
+    // K4 verdicts: fact-derived roles (pins + naming convention, no KV here;
+    // Nuke is not fact-evaluated without VPK) versus the wrapper baseline.
+    // Fail-closed: every pinned/applied modifier must name a BuffId.
+    let sem = match modifier_states {
+        Some(p) => load_modifier_states(&p)?,
+        None => effects::ModifierSemanticsTable::new(),
+    };
+    let pins_k4 = match ability_modifiers {
+        Some(p) => load_ability_pins(&p)?,
+        None => effects::AbilityModifierPins::new(),
+    };
+    let buff_idents: HashSet<String> =
+        report::parse_enum_idents(&dom_text, "BuffId").into_iter().collect();
+    for m in sem.keys().chain(pins_k4.values().flatten()) {
+        let stem = m.strip_prefix("modifier_").unwrap_or(m);
+        let want = format!("Modifier_{}", ident::to_pascal(stem));
+        if !buff_idents.contains(&want) {
+            return Err(format!("codegen-report: K4 table names unknown modifier {m}"));
+        }
+    }
+    let mut known_snake: Vec<String> = buff_idents
+        .iter()
+        .filter_map(|b| b.strip_prefix("Modifier_").map(|s| ident::to_snake(s)))
+        .map(|s| format!("modifier_{s}"))
+        .chain(sem.keys().cloned())
+        .chain(pins_k4.values().flatten().cloned())
+        .collect();
+    known_snake.sort();
+    known_snake.dedup();
+    let known = effects::known_modifier_map(known_snake);
+    let mut roster: Vec<String> = wrapper_roles.keys().cloned().collect();
+    if let Some(p) = canonical_abilities.clone() {
+        roster.extend(load_names(&p)?);
+    }
+    roster.sort();
+    roster.dedup();
+    let mut fact_roles = Vec::new();
+    for raw in &roster {
+        let before = wrapper_roles.get(raw).copied().unwrap_or([false; 5]);
+        let links = effects::ability_modifier_links(raw, None, &pins_k4, &known);
+        let inf = effects::roles_from_effects(raw, &links, &sem);
+        let expected = ident::sanitize_ident(&ident::to_pascal(raw));
+        let in_api = ability_idents.contains(&expected);
+        for (i, role) in ["Disable", "Shield", "HealthRestore", "ManaRestore"]
+            .iter()
+            .enumerate()
+        {
+            let f = &inf.roles[i + 1];
+            if f.source.is_trusted() && f.value != before[i + 1] {
+                fact_roles.push(report::FactRole {
+                    ability: raw.clone(),
+                    role: role.to_string(),
+                    before: before[i + 1],
+                    after: f.value,
+                    source: f.source.as_str().to_string(),
+                    states: if *role == "Disable" {
+                        inf.disables.join(",")
+                    } else {
+                        String::new()
+                    },
+                    in_public_api: in_api,
+                });
+            }
+        }
+    }
+    // Nuke is KV-only: without VPK there is nothing to verdict; the zip
+    // stays the fallback (removal needs a VPK-backed coverage proof).
     let mut data = report::ReportData {
         ir_hash: ir_hash.unwrap_or_else(|| "unknown".to_string()),
         dota_build: dota_build.unwrap_or_else(|| "unknown".to_string()),
@@ -2405,6 +2562,7 @@ fn emit_report(
         talents: Vec::new(),
         kinds: kind_facts,
         roles: role_facts,
+        fact_roles,
         extra: Vec::new(),
         unnamed: Vec::new(),
         collisions: Vec::new(),
@@ -2468,7 +2626,6 @@ fn run() -> Result<(), String> {
             args.dota_build.clone(),
             args.canonical.clone(),
             args.canonical_kinds.clone(),
-            args.prev_kinds.clone(),
             args.canonical_abilities.clone(),
             args.canonical_heroes.clone(),
             args.canonical_items.clone(),
@@ -2476,6 +2633,8 @@ fn run() -> Result<(), String> {
             args.wrapper_zip.clone(),
             args.vpk_dir.clone(),
             args.domain_ids.clone(),
+            args.modifier_states.clone(),
+            args.ability_modifiers.clone(),
         );
     }
     // Unified banner for every header emitter below (SAM-132/K0).
@@ -2557,7 +2716,6 @@ fn run() -> Result<(), String> {
             args.lua_behaviors.clone(),
             args.lua_hero_specs.clone(),
             args.canonical_kinds.clone(),
-            args.prev_kinds.clone(),
             args.class_tables.clone(),
             args.ability_stems.clone(),
             &banner,
@@ -2687,7 +2845,6 @@ fn run() -> Result<(), String> {
             args.lua_abilities.clone(),
             args.lua_behaviors.clone(),
             args.canonical_kinds.clone(),
-            args.prev_kinds.clone(),
             args.class_tables.clone(),
         )?;
         let mut keys: Vec<&String> = stems.keys().collect();
@@ -2730,7 +2887,6 @@ fn run() -> Result<(), String> {
             args.wrapper_zip.clone(),
             args.vpk_dir.clone(),
             args.canonical_kinds.clone(),
-            args.prev_kinds.clone(),
             &banner,
         )?;
         return write_or_check(&args.out, &text, count, args.strict, args.check);
@@ -2764,8 +2920,9 @@ fn run() -> Result<(), String> {
             args.lua_abilities.clone(),
             args.lua_behaviors.clone(),
             args.canonical_kinds.clone(),
-            args.prev_kinds.clone(),
             args.class_tables.clone(),
+            args.modifier_states.clone(),
+            args.ability_modifiers.clone(),
             &banner,
         )?;
         println!("wrote {out_dir}/abilities.gen.hpp + shards ({count} classes)");
@@ -2787,7 +2944,6 @@ fn run() -> Result<(), String> {
             args.lua_items.clone(),
             args.lua_behaviors.clone(),
             args.canonical_kinds.clone(),
-            args.prev_kinds.clone(),
             args.class_tables.clone(),
             &banner,
         )?;

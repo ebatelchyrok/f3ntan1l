@@ -825,7 +825,7 @@
    * — одна точка входа плагина, пофункционная фильтрация kCapJobs уже есть, \
    * версия одна (kCurrentApiVersion). Только append: порядок и состав выше   \
    * не менять, новые вербы — в конец Jobs-группы. */                         \
-  // SAM-119: Trace_ZoneBegin/End — в конце Jobs-группы (append-only). \
+  /* SAM-119: Trace_ZoneBegin/End — в конце Jobs-группы (append-only). */      \
   X(void, Jobs_PoolInfo, (dota::JobsPoolInfo * out))                          \
   X(uint64_t, Jobs_Spawn, (const dota::JobsTaskDesc *desc))                   \
   X(void, Jobs_Join2, (uint64_t a, uint64_t b))                                \
@@ -841,7 +841,12 @@
   X(void, Jobs_ParallelForEx,                                                 \
     (uint32_t count, void (*fn)(void *ctx, uint32_t idx), void *ctx,           \
      uint32_t min_batch))                                                     \
-  X(uint8_t, Jobs_LastRejectReason, ()) \
+  X(uint8_t, Jobs_LastRejectReason, ())                                          \
   X(void, Trace_ZoneBegin,                                                    \
     (const char *name, const char *file, uint32_t line))                       \
   X(void, Trace_ZoneEnd, ())                                                   \
+                                                                               \
+  /* SAM-129 hot reload: host-arena copy of the plugin instance, surviving   \
+   * unload; the new version restores fields whose name and type match. */    \
+  X(void, Reload_StashState, (const void *data, size_t size))                  \
+  X(size_t, Reload_TakeState, (void *out, size_t cap))

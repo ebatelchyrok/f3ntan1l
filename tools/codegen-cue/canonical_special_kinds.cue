@@ -13,6 +13,7 @@ specialKindTables: {
 	durationPairs:   specialDurationPairs
 	genericExcludes: specialGenericExcludes
 	distanceNouns:   specialDistanceNouns
+	speedNouns:      specialSpeedNouns
 }
 
 specialTypePins: [...#SpecialTypePin] & [
@@ -101,17 +102,18 @@ specialTypePins: [...#SpecialTypePin] & [
     {key: "max_level", rtype: "float"},
     {key: "max_stacks", rtype: "float"},
     {key: "model_scale", rtype: "float"},
-    {key: "move_speed", rtype: "float"},
     {key: "movement_slow", rtype: "float"},
-    {key: "movement_speed", rtype: "float"},
-    {key: "movespeed", rtype: "float"},
     {key: "movespeed_slow", rtype: "float"},
     {key: "neutral_cast_attempt_cooldown", rtype: "Duration"},
     {key: "neutral_chance_to_cast", rtype: "float"},
     {key: "outpost_radius", rtype: "Distance"},
     {key: "paint_duration", rtype: "Duration"},
-    {key: "projectile_speed", rtype: "Distance"},
     {key: "push_length", rtype: "Distance"},
+    // SAM-137/K3: velocity pins (`speed`, `move_speed`, `movement_speed`,
+    // `movespeed`, `projectile_speed`) deleted: rule 2–4 now derives Int /
+    // Speed / Percent from the VPK oracle, and the old frozen types hid that.
+    // Kept velocity-looking float pins are deliberate overrides: slows and
+    // attack-rate specials are multipliers/rates, not units/s velocities.
     {key: "radius", rtype: "Distance"},
     {key: "radius_explosion", rtype: "Distance"},
     {key: "range", rtype: "Distance"},
@@ -124,7 +126,6 @@ specialTypePins: [...#SpecialTypePin] & [
     {key: "slow_pct", rtype: "Percent"},
     {key: "slow_resistance", rtype: "float"},
     {key: "spark_damage", rtype: "Damage"},
-    {key: "speed", rtype: "float"},
     {key: "spell_amp", rtype: "float"},
     {key: "spell_lifesteal", rtype: "float"},
     {key: "splash_radius", rtype: "Distance"},
@@ -291,4 +292,13 @@ specialDistanceNouns: [...string] & [
     "radius",
     "range",
     "width",
+]
+
+// SAM-137/K3 velocity nouns: `speed`/`movespeed` with KV confirmation render
+// as the `Speed` unit (units/s). Attack-rate (`attack_speed`) and slow
+// (`*_slow`) specials keep their float pins above: they are rates and
+// multipliers, not velocities.
+specialSpeedNouns: [...string] & [
+    "movespeed",
+    "speed",
 ]

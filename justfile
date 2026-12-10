@@ -94,6 +94,39 @@ build-plugins:
 build-tests:
     @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck build -j 8 //tests/... --show-output
 
+# SAM-129: hot reload одного плагина. Сборка одного .obj с кэшем sccache +
+# копия на watch-путь (файл, который хост загрузил: его опрашивает
+# PollHotReload каждый тик) + явная команда хосту FentanylReloadPlugin(path);
+# цель — правка → новое поведение < 1 с, конфиг и состояние на месте —
+# проверяется владельцем в живой игре, см. [owner-check] в SAM-129).
+# Пример: just reload sam68_stacker C:/fentanyl/live/sam68_stacker.obj
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+reload name dest="":
+    . ./tools/dev.ps1
+    $ErrorActionPreference = 'Stop'
+    if (-not (Test-Path "plugins/{{name}}.cpp")) { Write-Error "нет plugins/{{name}}.cpp"; exit 1 }
+    Start-SccacheServer
+    $buck = Find-Buck2
+    if (-not $buck) { Write-Error "buck2 не найден"; exit 1 }
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $lines = & $buck build -j 8 "//plugins:{{name}}_obj" --show-output
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $obj = $null
+    foreach ($line in $lines) {
+        if ($line -match '^(root//\S+|//\S+)\s+(.+)$') { $obj = $Matches[2].Trim('"') }
+    }
+    if (-not $obj) { Write-Error "buck не отдал путь //plugins:{{name}}_obj"; exit 1 }
+    $obj = (Resolve-Path $obj).Path
+    if ("{{dest}}" -ne "") {
+        Copy-Item $obj "{{dest}}" -Force
+        Write-Output "reload {{name}}: copied -> {{dest}} (PollHotReload подхватит на следующем тике; сразу: FentanylReloadPlugin('{{dest}}'))"
+    } else {
+        Write-Output "reload {{name}}: built $obj (без dest: скопируйте на watch-путь плагина — файл, загруженный хостом)"
+    }
+    $sw.Stop()
+    $sec = [math]::Round($sw.Elapsed.TotalSeconds, 2)
+    Write-Output "reload {{name}}: done ${sec} s (цель < 1 с — живая проверка за владельцем)"
+
 # Host-only hooking smoke tests (in-process only, no game, no RVA).
 # Duties split: safetyhook owns inline + mid-function hooks, PolyHook owns
 # VMT + IAT hooks; hardhooks_smoke_test proves McDota's HardHooks pattern
@@ -331,7 +364,7 @@ cue-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $tmp = Join-Path $env:TEMP 'cue-check'
     New-Item -ItemType Directory -Force $tmp | Out-Null
-    foreach ($e in @('canonicalSpecialKeys','canonicalItems','canonicalAbilities','canonicalAbilityClasses','canonicalHeroes','canonicalBuffs','specialKindTables','classTables','schemaTables','gameTables','unitTables','canonicalOrders','canonicalConvars','canonicalConCommands','routing','manifests','gameIR')) {
+    foreach ($e in @('canonicalSpecialKeys','canonicalItems','canonicalAbilities','canonicalAbilityClasses','canonicalHeroes','canonicalBuffs','specialKindTables','classTables','schemaTables','gameTables','unitTables','canonicalOrders','canonicalConvars','canonicalConCommands','routing','manifests','gameIR','modifierStates','abilityModifiers')) {
         cue export ./tools/codegen-cue -e $e --out json -f -o (Join-Path $tmp ($e + '.json'))
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
@@ -802,7 +835,7 @@ special-kinds-check:
     . ./tools/codegen-gen.ps1
     $bannerArgs = Get-CodegenBannerArgs
     $prev = 'sdk/include/dota/generated/special_kinds.gen.hpp'
-    & $exe @bannerArgs --emit special-kinds --canonical $canonJson --wrapper-zip 'third_party/wrapper-master.zip' --vpk-dir $vpk --canonical-kinds $kindsJson --prev-kinds $prev --out $prev --check --strict
+    & $exe @bannerArgs --emit special-kinds --canonical $canonJson --wrapper-zip 'third_party/wrapper-master.zip' --vpk-dir $vpk --canonical-kinds $kindsJson --out $prev --check --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host 'ok special kinds match committed header' -ForegroundColor Green
     exit 0
@@ -929,7 +962,7 @@ schema-views-check:
 # (`foo_percent_2` classifies as float, the gate demanded Percent: false
 # red). This version does not guess names at all: it runs the generator
 # itself (codegen-rs --emit special-kinds) on the hermetic corpus (canonical
-# + wrapper-if-present + pins + the committed prev table, no live VPK) and
+# + wrapper-if-present + pins (hermetic: empty game-facts oracle) and
 # requires every emitted row to exist byte-equal in the committed header.
 # Equivalent to the generator by construction. Also prints the kind
 # distribution (untagged Float share = R8 acceptance input, measured here in
@@ -956,7 +989,7 @@ special-kinds-percent-check:
     $bannerArgs = Get-CodegenBannerArgs
     $prev = 'sdk/include/dota/generated/special_kinds.gen.hpp'
     $rsOut = Join-Path $tmp 'rs_special_kinds.gen.hpp'
-    $emitArgs = @('--emit', 'special-kinds', '--canonical', $canonJson, '--canonical-kinds', $kindsJson, '--prev-kinds', $prev, '--out', $rsOut, '--strict')
+    $emitArgs = @('--emit', 'special-kinds', '--canonical', $canonJson, '--canonical-kinds', $kindsJson,  '--out', $rsOut, '--strict')
     if (Test-Path 'third_party/wrapper-master.zip') { $emitArgs += @('--wrapper-zip', 'third_party/wrapper-master.zip') }
     & $exe @bannerArgs @emitArgs
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

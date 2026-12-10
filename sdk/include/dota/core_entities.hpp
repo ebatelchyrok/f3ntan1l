@@ -317,6 +317,8 @@ public:
                               : 0.0f;
     if constexpr (std::is_same_v<T, Distance>)
       return Distance{raw};
+    else if constexpr (std::is_same_v<T, Speed>)
+      return Speed{raw};
     else if constexpr (std::is_same_v<T, Duration>)
       return Duration{raw};
     else if constexpr (std::is_same_v<T, Damage>)
@@ -327,6 +329,10 @@ public:
       return Health{static_cast<int32_t>(raw)};
     else if constexpr (std::is_same_v<T, Percent>)
       return Percent{raw};
+    else if constexpr (std::is_same_v<T, bool>)
+      return raw != 0.0f;
+    else if constexpr (std::is_same_v<T, int32_t>)
+      return static_cast<int32_t>(raw);
     else
       return static_cast<T>(raw);
   }

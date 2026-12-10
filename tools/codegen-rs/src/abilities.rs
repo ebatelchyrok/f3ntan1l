@@ -6,7 +6,7 @@
 //! Only the section bytes are ported: `};`, blank, `enum AbilityId`,
 //! `///` doc lines, `Ident = 0xHASHu,` rows, `};`. Talents carry no docs.
 
-use crate::{discover, ident, items, kv, vpk};
+use crate::{discover, effects, ident, items, kv, vpk};
 use std::collections::{HashMap, HashSet};
 
 #[derive(Debug, serde::Deserialize)]
@@ -34,6 +34,11 @@ pub struct AbilityDiscoveryInputs<'a> {
     pub lua_anames: Vec<String>,
     pub lua_behaviors: HashMap<String, Vec<String>>,
     pub class_tables: Option<&'a crate::classes::ClassTables>,
+    /// K4 curated inputs (`cue export -e abilityModifiers` /
+    /// `-e modifierStates`); `None` = facts unavailable, roles fall back
+    /// to the wrapper ThirdParty source.
+    pub ability_modifier_pins: Option<&'a effects::AbilityModifierPins>,
+    pub modifier_semantics: Option<&'a effects::ModifierSemanticsTable>,
 }
 
 /// Full `AbilityMeta` state for the class headers (roles, behaviors,
@@ -52,6 +57,9 @@ pub struct AbilityMeta {
     /// `behaviors`; headers render from `behaviors`, the report from this).
     pub behavior_facts: HashMap<String, crate::fact::Fact<String>>,
     pub base_cls: String,
+    /// Winning per-role provenance (SAM-138/K4): the trusted fact that set
+    /// the role, or the wrapper ThirdParty fallback. `None` = role false.
+    pub role_facts: [Option<crate::fact::Fact<bool>>; 5],
 }
 
 impl AbilityMeta {
@@ -87,6 +95,8 @@ pub struct AbilityState {
     pub canon_meta: HashMap<String, AbilityMeta>,
     pub canon_order: Vec<String>,
     pub specials: discover::SpecialSet,
+    /// VPK ability blocks for the K4 facts pass (Nuke + KV links).
+    pub kv_abs: Option<kv::OrderedMap>,
 }
 
 impl AbilityState {}
@@ -101,6 +111,7 @@ impl AbilityState {
             canon_meta: HashMap::new(),
             canon_order: Vec::new(),
             specials: discover::SpecialSet::new(),
+            kv_abs: None,
         };
         for (name, raw) in special_keys {
             st.specials.insert_canonical(name, raw);
@@ -476,6 +487,41 @@ pub struct AbilityDiscovery {
     pub special_str_to_enum: HashMap<String, String>,
 }
 
+/// K4 facts pass for one ability meta: KV Nuke plus link/state-derived
+/// roles. Trusted facts set roles; surviving wrapper trues keep their
+/// ThirdParty provenance (fallback until the owner sanctions removal).
+fn apply_fact_roles(
+    meta: &mut AbilityMeta,
+    kv_abs: Option<&kv::OrderedMap>,
+    pins: &effects::AbilityModifierPins,
+    sem: &effects::ModifierSemanticsTable,
+    known: &HashMap<String, String>,
+) {
+    let block = kv_abs.and_then(|abs| match abs.get(&meta.raw_name) {
+        Some(kv::Kv::Table(b)) => Some(b),
+        _ => None,
+    });
+    let links = effects::ability_modifier_links(&meta.raw_name, block, pins, known);
+    let mut inf = effects::roles_from_effects(&meta.raw_name, &links, sem);
+    if let Some(b) = block {
+        inf.roles[0] = effects::nuke_from_kv(&meta.raw_name, b);
+    }
+    for (i, f) in inf.roles.iter().enumerate() {
+        if f.value && f.source.is_trusted() {
+            meta.roles[i] = true;
+            meta.role_facts[i] = Some(f.clone());
+        }
+    }
+    for (i, on) in meta.roles.iter().enumerate() {
+        if *on && meta.role_facts[i].is_none() {
+            meta.role_facts[i] = Some(crate::fact::Fact::third_party(
+                true,
+                format!("wrapper:{}.{}", meta.raw_name, WRAPPER_ROLE_IFACES[i]),
+            ));
+        }
+    }
+}
+
 fn vpk_beh(block: &kv::OrderedMap) -> HashSet<String> {
     match block.get("AbilityBehavior") {
         Some(kv::Kv::Str(s)) => split_beh(s),
@@ -629,6 +675,7 @@ pub fn discover_abilities(inp: &AbilityDiscoveryInputs) -> Result<AbilityDiscove
     let mut talent_facts: Vec<crate::fact::Fact<String>> = Vec::new();
     if let Some(dir) = inp.vpk_dir {
         let abs = vpk_abs_map(dir)?;
+        st.kv_abs = Some(abs.clone());
         let mut names: Vec<String> = abs
             .iter()
             .filter_map(|(k, _)| {
@@ -845,6 +892,36 @@ pub fn discover_abilities(inp: &AbilityDiscoveryInputs) -> Result<AbilityDiscove
         }
     }
 
+    // 5. K4 fact roles: KV damage/type (Nuke), ability->modifier links +
+    // curated states/roles (Disable/Shield/Restore). Trusted facts set
+    // roles; wrapper trues survive as ThirdParty fallback, so role coverage
+    // never drops (the zip stays until the owner sanctions removal).
+    {
+        let pins = inp.ability_modifier_pins.cloned().unwrap_or_default();
+        let sem = inp.modifier_semantics.cloned().unwrap_or_default();
+        let mut known_names: Vec<String> = pins
+            .values()
+            .flatten()
+            .cloned()
+            .chain(sem.keys().cloned())
+            .collect();
+        for raw in items::schema_stems(
+            &inp.schema_roots,
+            &[("CDOTA_Modifier_", "CDOTA_Modifier_")],
+        ) {
+            known_names.push(format!("modifier_{}", ident::to_snake(&raw)));
+        }
+        known_names.sort();
+        known_names.dedup();
+        let known = effects::known_modifier_map(known_names);
+        for meta in st.ability_map.values_mut() {
+            apply_fact_roles(meta, st.kv_abs.as_ref(), &pins, &sem, &known);
+        }
+        for meta in st.canon_meta.values_mut() {
+            apply_fact_roles(meta, st.kv_abs.as_ref(), &pins, &sem, &known);
+        }
+    }
+
     // Base classes resolve after all behavior flags are merged (map and
     // canonical metas alike; TinkerKeenTeleport is pinned explicitly).
     for meta in st.ability_map.values_mut() {
@@ -906,7 +983,7 @@ pub fn render_ability_class(
     sp_str_to_enum: &HashMap<String, String>,
     tables: &crate::classes::ClassTables,
     kinds: &crate::kinds::KindTables,
-    prev_kinds: &HashMap<u32, String>,
+    game: &crate::kinds::GameFacts,
 ) -> (String, Vec<String>) {
     let mut used: HashSet<String> = HashSet::new();
     used.insert(meta.cpp_cls.clone());
@@ -958,7 +1035,7 @@ pub fn render_ability_class(
         .iter()
         .map(|p| (p.key.as_str(), p.rtype.as_str()))
         .collect();
-    let infer = |sp: &str| crate::kinds::infer_special_type(sp, &pins, prev_kinds, kinds);
+    let infer = |sp: &str| crate::kinds::infer_special_type(sp, &pins, game, kinds);
     let reserved: HashSet<String> = tables.ability_base_reserved.iter().cloned().collect();
     lines.extend(crate::classes::emit_special_methods(
         &meta.specials,

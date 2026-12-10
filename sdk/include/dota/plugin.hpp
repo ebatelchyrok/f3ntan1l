@@ -34,6 +34,7 @@
 // в CI). Think стреляет только при маяке Think (гейт, как у Orders);
 // Spawn(task) — корутина §3.1 с шагом на игровом тике.
 
+#include "dota/config.hpp"
 #include "dota/menu_and_callbacks.hpp"
 #include "dota/phase.hpp"
 #include "dota/query.hpp"
@@ -601,12 +602,19 @@ bool RegisterPlugin(const detail::CoreApiTable *api, PluginCallbacks *out_cb,
                 "  void OnEvent(const events::GameEventView&)\n"
                 "  void OnEvent(const GameEventExAbi&)\n"
                 "  ... or the matching *Abi passthrough above");
+  static_assert(!requires(T *t) { t->cfg; } || config::HasCfg<T>,
+                "dota::Plugin: T::cfg must be a reflectable aggregate of "
+                "config field types (Toggle, Slider<Unit>, Key, "
+                "Choice<Enum>, PriorityList<Id> or nested aggregates, no "
+                "bases/bitfields/references — see fn/reflect.hpp)");
   return detail::RegisterPluginImpl<T>(
-      api, out_cb, desc.name, desc.priority, [](T *inst, int32_t prio) {
+      api, out_cb, desc.name, desc.priority, [&](T *inst, int32_t prio) {
         // Классические On* — тем же AutoWire: старые плагины и смешанная
         // форма (Think + OnEntityHurt) работают без правок.
         detail::AutoWireCallbacks(inst, prio);
         detail_plugin::WireNewCallbacks(inst, prio);
+        // SAM-129: меню из cfg + restore (stash свежее — иначе persist).
+        config::WirePluginConfig(*inst, desc.name);
       });
 }
 
