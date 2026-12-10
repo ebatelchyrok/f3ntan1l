@@ -16123,7 +16123,7 @@ bool RunSuitePoolTraceRing() {
                    i, 3);
     CHECK(ring->Head() == n);
     CHECK(ring->At(n - 1).job_id == n - 1);
-    CHECK(ring->At(n - 1).kind ==
+    CHECK(host::PoolTraceKindBase(ring->At(n - 1).kind) ==
           static_cast<uint32_t>(host::PoolTraceKind::Start));
     CHECK(ring->At(n - host::PoolTraceRing::kCapacity).job_id ==
           n - host::PoolTraceRing::kCapacity);
@@ -16159,7 +16159,8 @@ bool RunSuitePoolTraceRing() {
     std::vector<char> seen(kTotal, 0);
     for (uint64_t i = 0; i < kTotal; ++i) {
       const host::PoolTraceEvent &e = ring->At(i);
-      CHECK(e.kind == static_cast<uint32_t>(host::PoolTraceKind::Submit));
+      CHECK(host::PoolTraceKindBase(e.kind) ==
+            static_cast<uint32_t>(host::PoolTraceKind::Submit));
       CHECK(e.job_id < kTotal);
       if (e.job_id >= kTotal || seen[e.job_id] != 0) {
         CHECK(false);
@@ -17067,7 +17068,8 @@ bool RunSuite121_R6(const HostBindings &host,
           const host::PoolTraceEvent &e = r->At(s);
           if (e.owner_token != kOwner)
             continue;
-          if (e.kind == static_cast<uint32_t>(host::PoolTraceKind::Start)) {
+          if (host::PoolTraceKindBase(e.kind) ==
+              static_cast<uint32_t>(host::PoolTraceKind::Start)) {
             bool found = false;
             for (auto &p : starts) {
               if (p.first == e.job_id) {
@@ -17078,7 +17080,8 @@ bool RunSuite121_R6(const HostBindings &host,
             }
             if (!found)
               starts.emplace_back(e.job_id, e.tsc);
-          } else if (e.kind == static_cast<uint32_t>(host::PoolTraceKind::End)) {
+          } else if (host::PoolTraceKindBase(e.kind) ==
+                     static_cast<uint32_t>(host::PoolTraceKind::End)) {
             for (size_t i = 0; i < starts.size(); ++i) {
               if (starts[i].first == e.job_id) {
                 if (e.tsc >= starts[i].second)

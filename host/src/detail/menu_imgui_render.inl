@@ -1012,6 +1012,11 @@ void RenderPerfPage() {
   // SAM-119: запись трейса пула для ui.perfetto.dev. Кольца пишутся всегда
   // (когда трейс включён), кнопка фиксирует 10-секундное окно [t0, now] и
   // выгружает его через ExportPoolTraceChromeJson. Только кнопка и путь.
+  // SAM-119: задачи подписываются именем модуля (owner_token → имя), а не
+  // owner#hex: резолвер берёт имя из ModuleManager, экспорт копирует сразу.
+  auto trace_owner_name = [](uint64_t owner) -> const char * {
+    return GetModuleManager().ModuleNameForOwner(owner);
+  };
   ImGui::Separator();
   ImGui::TextUnformatted("Pool trace (Perfetto)");
   static char trace_path[260] = "pool_trace.json";
@@ -1040,7 +1045,7 @@ void RenderPerfPage() {
     } else if (elapsed >= 10.0) {
       trace_rec = false;
       const long long n = ExportPoolTraceChromeJson(
-          trace_path, nullptr, trace_t0, PoolTraceRing::ReadTsc());
+          trace_path, +trace_owner_name, trace_t0, PoolTraceRing::ReadTsc());
       if (n < 0) {
         std::snprintf(trace_status, sizeof(trace_status),
                       "Export failed: '%s'.", trace_path);

@@ -89,6 +89,19 @@ inline uint32_t PoolTraceKindLane(uint32_t kind) noexcept {
 // MarkZoneOwnerUnloaded, и экспорт указатели модуля больше не читает.
 inline constexpr char kUnloadedZoneName[] = "<unloaded module>";
 
+// Предел копии строки зоны в снапшоте экспорта: указатель пришёл из модуля,
+// NUL-терминатор за образом не гарантирован — читаем не дальше капа.
+inline constexpr size_t kZoneStrCap = 1024;
+
+inline size_t PoolTraceBoundedLen(const char *s, size_t cap) noexcept {
+  if (!s)
+    return 0;
+  size_t n = 0;
+  while (n < cap && s[n] != '\0')
+    ++n;
+  return n;
+}
+
 // Payload зоны: та же ёмкость, что у кольца; индекс — seq & kMask.
 // Пишется продюсером ДО события ZoneBegin (событие — флаг валидности),
 // читается только в покое или best-effort; родство проверяется по kind.
@@ -129,6 +142,9 @@ public:
   static constexpr size_t kCapacity = 65536; // степень двойки: индекс & маска
   static constexpr uint64_t kMask = kCapacity - 1;
 
+  // kind — уже упакованный (см. PackPoolTraceKind): обёртки RecordPoolTrace*
+  // пакуют полосу сами, напрямую сюда передают базовый вид — он читается как
+  // lane 0. Читатели всегда маскируют вид через PoolTraceKindBase().
   void Record(uint32_t kind, uint64_t owner, uint64_t job,
               uint32_t worker_or_cpu) noexcept {
     const uint64_t i = head_.fetch_add(1, std::memory_order_relaxed);
@@ -408,11 +424,15 @@ inline double PoolTraceTscToNs(uint64_t tsc) noexcept {
 // Аргументы вычисляются вызывающим ДО вызова, поэтому сюда нельзя передавать
 // дорогие выражения (GetCurrentProcessorNumberEx и т.п.): при выключенном
 // трейсе их цена всё равно оплатится. Для таких событий — спец-обёртки ниже.
+// Полоса clamp-ится к 0..2 (мусор — в Default, как ClampLane пула), чтобы
+// чужие биты не уехали в старшие биты kind.
 inline void RecordPoolTrace(uint32_t kind, uint64_t owner_token,
                             uint64_t job_id, uint32_t worker_or_cpu,
                             uint32_t lane = kPoolTraceNoLane) noexcept {
   if (!PoolTraceEnabled())
     return;
+  if (lane != kPoolTraceNoLane && lane > 2)
+    lane = 1;
   ThisThreadPoolTraceRing().Record(PackPoolTraceKind(kind, lane), owner_token,
                                    job_id, worker_or_cpu);
 }
@@ -423,6 +443,8 @@ inline void RecordPoolTraceStart(uint64_t owner_token, uint64_t job_id,
                                  uint32_t lane = kPoolTraceNoLane) noexcept {
   if (!PoolTraceEnabled())
     return;
+  if (lane != kPoolTraceNoLane && lane > 2)
+    lane = 1;
   ThisThreadPoolTraceRing().Record(
       PackPoolTraceKind(static_cast<uint32_t>(PoolTraceKind::Start), lane),
       owner_token, job_id, PoolTraceCurrentCpu());
@@ -433,6 +455,8 @@ inline void RecordPoolTraceEnd(uint64_t owner_token, uint64_t job_id,
                                uint32_t lane = kPoolTraceNoLane) noexcept {
   if (!PoolTraceEnabled())
     return;
+  if (lane != kPoolTraceNoLane && lane > 2)
+    lane = 1;
   ThisThreadPoolTraceRing().Record(
       PackPoolTraceKind(static_cast<uint32_t>(PoolTraceKind::End), lane),
       owner_token, job_id, PoolTraceCurrentCpu());
@@ -527,8 +551,12 @@ inline long long ExportPoolTraceChromeJson(
           const PoolTraceZonePayload &z = r->ZoneAt(s);
           if (z.owner == e.owner_token) {
             // Нуллы — только у гонки живого читателя; экспорт их переживает.
-            sn.zname = z.name ? z.name : "";
-            sn.zfile = z.file ? z.file : "";
+            // Копия ограниченная: строка модуля может быть без NUL — дальше
+            // капа не читаем.
+            if (z.name)
+              sn.zname.assign(z.name, PoolTraceBoundedLen(z.name, kZoneStrCap));
+            if (z.file)
+              sn.zfile.assign(z.file, PoolTraceBoundedLen(z.file, kZoneStrCap));
             sn.zline = z.line;
           }
         }
@@ -706,6 +734,14 @@ inline long long ExportPoolTraceChromeJson(
              "{\"name\":\"tick " + tick + "\",\"cat\":\"tick\"," +
                  "\"ph\":\"X\",\"ts\":" + num(open.first) +
                  ",\"dur\":" + num(dur(open.first, ts)) +
+                 ",\"pid\":1,\"tid\":" + std::to_string(s.tid) + "}");
+        ++count;
+      } else {
+        // Сирота TickEnd без пары — instant, как сироты ZoneEnd/task End:
+        // окно могло отрезать TickBegin, факт тика терять нельзя.
+        emit(ts, s.tid,
+             "{\"name\":\"tick-end(orphan)\",\"cat\":\"tick\"," +
+                 std::string("\"ph\":\"i\",\"s\":\"t\",\"ts\":") + num(ts) +
                  ",\"pid\":1,\"tid\":" + std::to_string(s.tid) + "}");
         ++count;
       }

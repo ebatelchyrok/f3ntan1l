@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -2009,6 +2010,30 @@ bool ModuleManager::ModuleStats(const std::wstring &path,
     return true;
   }
   return false;
+}
+
+const char *ModuleManager::ModuleNameForOwner(uint64_t owner) noexcept {
+  if (owner == 0)
+    return nullptr;
+  thread_local std::string buf;
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  for (auto &m : coff_modules_) {
+    if (!m->loaded)
+      continue;
+    if (owner != m->env.module_id &&
+        owner != m->env.owner_token.load(std::memory_order_relaxed))
+      continue;
+    const std::wstring &p = m->env.path;
+    const size_t slash = p.find_last_of(L"/\\");
+    const std::wstring base =
+        slash == std::wstring::npos ? p : p.substr(slash + 1);
+    buf.clear();
+    buf.reserve(base.size());
+    for (wchar_t c : base)
+      buf.push_back(c < 128 ? static_cast<char>(c) : '?');
+    return buf.empty() ? nullptr : buf.c_str();
+  }
+  return nullptr;
 }
 
 bool ModuleManager::SetModuleQuota(const std::wstring &path, size_t max_bytes) {

@@ -1857,7 +1857,7 @@ class HostJobSystem {
       if (JobNode *stolen = deques_[victim]->Steal()) {
         // Трейс steal (lock-free, поведение пула не меняет).
         RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Steal),
-                        stolen->owner_token, stolen->wait_id,
+                        stolen->owner_token, TraceJobKey(stolen),
                         static_cast<uint32_t>(self),
                         stolen->lane.load(std::memory_order_relaxed));
         return stolen;
@@ -2057,6 +2057,16 @@ class HostJobSystem {
   //   inflight>0 запрещает recycle; сверка gen — пояс безопасности).
   static uint8_t ClampLane(uint8_t lane) noexcept {
     return lane > 2 ? 1 : lane;
+  }
+
+  // SAM-119: ключ задачи для стыковки Submit/Steal со Start/End в экспорте.
+  // У Range-узлов wait_id общий 0 — ключом служит адрес узла (уникален, пока
+  // узел жив; FreeNode — после End). У Single — wait_id (handle задачи).
+  static uint64_t TraceJobKey(const JobNode *n) noexcept {
+    if (!n)
+      return 0;
+    return (n->kind == JobNode::Kind::Range) ? reinterpret_cast<uint64_t>(n)
+                                             : n->wait_id;
   }
 
   std::atomic<uint32_t> *QueueCounter(JobNode *n, uint8_t lane) noexcept {
@@ -2389,9 +2399,9 @@ class HostJobSystem {
     if (!n)
       return false;
     WakeSingleIfIdle();
-    // Трейс submit (lock-free, поведение пула не меняет).
+    // Трейс submit (lock-free, поведение пула не меняет; ключ — как в Start).
     RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Submit),
-                    n->owner_token, n->wait_id,
+                    n->owner_token, TraceJobKey(n),
                     static_cast<uint32_t>(tl_WorkerIndex),
                     n->lane.load(std::memory_order_relaxed));
     return true;
@@ -3807,7 +3817,7 @@ public:
         if (JobNode *n = deques_[pick(rng)]->Steal()) {
           // Трейс steal помогающего вызывающего (поведение пула не меняет).
           RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Steal),
-                          n->owner_token, n->wait_id,
+                          n->owner_token, TraceJobKey(n),
                           static_cast<uint32_t>(tl_WorkerIndex));
           if (RequeueBoosted(n))
             return nullptr;
