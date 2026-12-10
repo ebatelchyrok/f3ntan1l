@@ -12,6 +12,7 @@
 #include <dota/core_entities.hpp>
 #include <dota/core_objects.hpp>
 #include <dota/pipe.hpp>
+#include <dota/plugin.hpp>
 #include <dota/pred.hpp>
 #include <dota/units.hpp>
 #include <fn/match.hpp>
@@ -340,5 +341,46 @@ constexpr float SugarCombined(const SugarTuning &c) noexcept {
   return r.units + m.seconds + (e ? 0.0f : 1.0f);
 }
 static_assert(SugarCombined(kSugarTuning) == 501.5f);
+
+// SAM-126: Tick<TickPhase> — возможности по фазе, проверка компилятором.
+// Orders() существует только у фазы Orders; Spawn — везде, кроме Draw.
+static_assert(Tick<TickPhase::Orders>::kIsOrders);
+static_assert(!Tick<TickPhase::Think>::kIsOrders);
+static_assert(!Tick<TickPhase::Draw>::kIsOrders);
+static_assert(requires(Tick<TickPhase::Orders> t) { t.Orders(); });
+static_assert(!requires(Tick<TickPhase::Think> t) { t.Orders(); });
+static_assert(!requires(Tick<TickPhase::Draw> t) { t.Orders(); });
+static_assert(requires(Tick<TickPhase::Think> t) {
+  t.Spawn([]() noexcept {});
+});
+static_assert(!requires(Tick<TickPhase::Draw> t) {
+  t.Spawn([]() noexcept {});
+});
+
+// Обнаружение колбэков: верные сигнатуры находятся, опечатки — нет
+// (опечатка с узнаваемым именем падает в RegisterPlugin на static_assert
+// с ожидаемой сигнатурой, а не игнорируется молча).
+struct ProbeGood {
+  void Think(Tick<TickPhase::Think>, WorldView &) {}
+  void Orders(Tick<TickPhase::Orders>) {}
+  void Draw(Tick<TickPhase::Draw>, WorldView &) {}
+  void OnEvent(const EntityHurtEvent &) {}
+  bool OnLoad() { return true; }
+  void OnUnload() {}
+};
+static_assert(HasThink<ProbeGood> && ThinkWithWorld<ProbeGood>);
+static_assert(HasOrders<ProbeGood> && OrdersBare<ProbeGood>);
+static_assert(HasDraw<ProbeGood> && DrawWithWorld<ProbeGood>);
+static_assert(HasOnEvent<ProbeGood, EntityHurtEvent>);
+static_assert(!HasOnEvent<ProbeGood, EntityKilledEvent>);
+struct ProbeTypo {
+  void Think(float) {}
+  void Draw(Tick<TickPhase::Think>, WorldView &) {}
+};
+static_assert(kHasThinkName<ProbeTypo>);
+static_assert(!HasThink<ProbeTypo>);
+static_assert(kHasDrawName<ProbeTypo>);
+static_assert(!HasDraw<ProbeTypo>);
+static_assert(!kHasOrdersName<ProbeTypo>);
 
 } // namespace
