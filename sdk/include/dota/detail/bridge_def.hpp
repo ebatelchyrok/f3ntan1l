@@ -815,14 +815,16 @@
     (dota::Hash32 path_hash, dota::Enum::ParticleAttachment attach,            \
      dota::Handle ent))                                                       \
                                                                               \
-  /* Jobs ABI v2 (SAM-57, §6.1/§6.7-М4): 5 существующих + 8 новых групп        \
-   * (13 логических вербов, 16 указателей; пары через слэш — одна группа) +   \
-   * Jobs_ParallelForEx (итого 14/17; round-1: min_batch-подсказка п.5 поверх  \
-   * того же быстрого пути; старый Jobs_ParallelFor — min_batch=0). Решение   \
-   * открытого вопроса Р5: рост CoreApiTable append-only, отдельного          \
-   * JobsApiTable* нет — одна точка входа плагина, пофункционная фильтрация  \
-   * kCapJobs уже есть, версия одна (kCurrentApiVersion). Только append:      \
-   * порядок и состав выше не менять, новые вербы — в конец Jobs-группы. */   \
+  /* Jobs ABI v2 (SAM-57, §6.1/§6.7-М4; R6 добавляет LastRejectReason):      \
+   * 5 существующих + 8 новых групп (13 логических вербов, 16 указателей;     \
+   * пары через слэш — одна группа) + Jobs_ParallelForEx (14/17; round-1:    \
+   * min_batch-подсказка п.5 поверх того же быстрого пути; старый             \
+   * Jobs_ParallelFor — min_batch=0) + Jobs_LastRejectReason (15/18; SAM-121:  \
+   * причина отказа Spawn/LaneSubmit на поток вызывающего). Решение открытого \
+   * вопроса Р5: рост CoreApiTable append-only, отдельного JobsApiTable* нет  \
+   * — одна точка входа плагина, пофункционная фильтрация kCapJobs уже есть, \
+   * версия одна (kCurrentApiVersion). Только append: порядок и состав выше   \
+   * не менять, новые вербы — в конец Jobs-группы. */                         \
   X(void, Jobs_PoolInfo, (dota::JobsPoolInfo * out))                          \
   X(uint64_t, Jobs_Spawn, (const dota::JobsTaskDesc *desc))                   \
   X(void, Jobs_Join2, (uint64_t a, uint64_t b))                                \
@@ -837,4 +839,5 @@
     (uint8_t lane, const dota::JobsTaskDesc *desc))                            \
   X(void, Jobs_ParallelForEx,                                                 \
     (uint32_t count, void (*fn)(void *ctx, uint32_t idx), void *ctx,           \
-     uint32_t min_batch))
+     uint32_t min_batch))                                                     \
+  X(uint8_t, Jobs_LastRejectReason, ())
