@@ -98,6 +98,26 @@ impl<T> Fact<T> {
         Self::new(value, FactSource::ThirdParty, detail)
     }
 
+    /// Localisation-token fact (display names, `%`-markers).
+    pub fn loc(value: T, detail: impl Into<String>) -> Self {
+        Self::new(value, FactSource::Loc, detail)
+    }
+
+    /// Schema-dump fact (classes, fields, enums).
+    pub fn schema(value: T, detail: impl Into<String>) -> Self {
+        Self::new(value, FactSource::Schema, detail)
+    }
+
+    /// Protobuf-message fact.
+    pub fn proto(value: T, detail: impl Into<String>) -> Self {
+        Self::new(value, FactSource::Proto, detail)
+    }
+
+    /// Game-events-file fact (`*.gameevents`).
+    pub fn game_events(value: T, detail: impl Into<String>) -> Self {
+        Self::new(value, FactSource::GameEvents, detail)
+    }
+
     pub fn map<U>(self, f: impl FnOnce(T) -> U) -> Fact<U> {
         Fact {
             value: f(self.value),

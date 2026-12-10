@@ -2405,6 +2405,7 @@ fn emit_report(
         talents: Vec::new(),
         kinds: kind_facts,
         roles: role_facts,
+        extra: Vec::new(),
         unnamed: Vec::new(),
         collisions: Vec::new(),
         prev_text: None,

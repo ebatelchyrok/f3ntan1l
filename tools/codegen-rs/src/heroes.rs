@@ -149,6 +149,9 @@ pub struct HeroClassDiscovery {
     pub hero_raw: HashMap<String, crate::kv::OrderedMap>,
     pub unit_raw: HashMap<String, crate::kv::OrderedMap>,
     pub hero_abilities: HashMap<String, Vec<crate::abilities::AbilityMeta>>,
+    /// Hero↔ability link provenance (SAM-135/K1): grouping comes from
+    /// wrapper folders, so every link is a `ThirdParty` fact.
+    pub ability_link_facts: Vec<crate::fact::Fact<String>>,
 }
 
 fn lua_spec_str(spec: &HashMap<String, serde_json::Value>, key: &str) -> Option<String> {
@@ -285,6 +288,11 @@ pub fn discover_hero_classes(inp: &HeroClassInputs) -> Result<HeroClassDiscovery
                         .entry(meta.hero_folder.to_lowercase())
                         .or_default()
                         .push((*meta).clone());
+                    disc.ability_link_facts.push(crate::abilities::link_fact(
+                        &meta.raw_name,
+                        &format!("wrapper:folder:{}", meta.hero_folder),
+                        false,
+                    ));
                 }
             }
         }

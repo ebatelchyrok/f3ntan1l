@@ -37,6 +37,20 @@ pub struct Snapshot {
     pub specials: Vec<(String, String, String)>,
 }
 
+/// One extra provenance fact that is not a special kind or a wrapper
+/// role: wrapper behavior tokens (`area: "behavior"`, ThirdParty) and the
+/// AbilityId-substring talents (`area: "talent"`, Heuristic). Sorted by
+/// (area, key, value) at render, so the report stays deterministic.
+#[derive(Debug, Clone)]
+pub struct ExtraFact {
+    pub area: String,
+    pub key: String,
+    pub value: String,
+    pub source: String,
+    pub detail: String,
+    pub in_public_api: bool,
+}
+
 /// Full report input, prepared by the CLI wrapper (file loading stays
 /// there; this module is pure rendering + snapshot parsing).
 #[derive(Debug, Clone)]
@@ -52,6 +66,7 @@ pub struct ReportData {
     pub talents: Vec<String>,
     pub kinds: Vec<KindFact>,
     pub roles: Vec<RoleFact>,
+    pub extra: Vec<ExtraFact>,
     pub unnamed: Vec<String>,
     pub collisions: Vec<(String, String)>,
     pub prev_text: Option<String>,
@@ -194,6 +209,13 @@ pub fn render(d: &ReportData) -> String {
     kinds.sort_by(|a, b| a.raw.cmp(&b.raw));
     let mut roles = d.roles.clone();
     roles.sort_by(|a, b| a.ability.cmp(&b.ability).then(a.iface.cmp(&b.iface)));
+    let mut extra = d.extra.clone();
+    extra.sort_by(|a, b| {
+        a.area
+            .cmp(&b.area)
+            .then(a.key.cmp(&b.key))
+            .then(a.value.cmp(&b.value))
+    });
     let mut collisions = d.collisions.clone();
     collisions.sort();
 
@@ -237,7 +259,17 @@ the public API without a CUE pin.\n\n",
         kinds.len(),
     ));
     out.push_str("Facts by source:\n\n| source | facts |\n|---|---|\n");
-    for (s, n) in counts_by_source(&kinds, &roles) {
+    let mut counts = counts_by_source(&kinds, &roles);
+    {
+        let mut m: HashMap<String, usize> =
+            counts.into_iter().collect();
+        for e in &extra {
+            *m.entry(e.source.clone()).or_insert(0) += 1;
+        }
+        counts = m.into_iter().collect();
+        counts.sort();
+    }
+    for (s, n) in &counts {
         out.push_str(&format!("| {s} | {n} |\n"));
     }
     out.push_str("\n## Untrusted facts in public API\n\n");
@@ -410,6 +442,7 @@ mod tests {
                 iface: "INuke".to_string(),
                 in_public_api: true,
             }],
+            extra: vec![],
             unnamed: vec![],
             collisions: vec![("Movespeed_2".to_string(), "movespeed2".to_string())],
             prev_text: None,
