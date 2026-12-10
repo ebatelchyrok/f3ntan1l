@@ -70,6 +70,9 @@ namespace host_impl {
 
 
 void *Mem_Alloc(size_t size, size_t align) {
+  // SAM-118: plugin-driven heap; counted when a tick is armed (QA/overlay).
+  if (host::g_Ind.tick_alloc_armed.load(std::memory_order_relaxed))
+    host::g_Ind.tick_alloc_count.fetch_add(1, std::memory_order_relaxed);
   return _aligned_malloc(size ? size : 1,
                          align > sizeof(void *) ? align : sizeof(void *));
 }

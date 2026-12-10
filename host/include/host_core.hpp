@@ -544,6 +544,9 @@ FENTANYL_HOST_API bool FentanylCoffSetModuleQuota(const wchar_t *path,
                                                   size_t max_bytes);
 FENTANYL_HOST_API void FentanylShutdownHost();
 FENTANYL_HOST_API void FentanylTick(uint32_t tick_count, float dt);
+// SAM-118: host-only QA inspection, no CoreApiTable change, no version bump.
+FENTANYL_HOST_API uint64_t FentanylTickAllocCountForTest();
+FENTANYL_HOST_API size_t FentanylQuotaPeakForTest();
 FENTANYL_HOST_API void FentanylDraw();
 FENTANYL_HOST_API uint64_t FentanylGetRenderCallCount();
 FENTANYL_HOST_API void FentanylResetRenderTelemetry();

@@ -92,11 +92,25 @@ FENTANYL_HOST_API void FentanylShutdownHost() {
 }
 
 FENTANYL_HOST_API void FentanylTick(uint32_t tick_count, float dt) {
+  host::FrameTickArm();
   host::GetSchemaBridge().BeginTick(tick_count, dt);
   host::GetModuleManager().PollHotReload();
   host::builtin::TickAll(tick_count, dt);
   host::GetEventBus().Publish(dota::Hash64Str("OnUpdate"), &dt, sizeof(dt));
   host::GetEventBus().Publish(dota::Hash64Str("OnFrame"), nullptr, 0);
+  host::FrameTickDisarm();
+}
+
+// SAM-118: QA/overlay inspection without touching the plugin ABI
+// (CoreApiTable frozen): heap traffic committed during the last tick via
+// controlled allocators, and the high-water mark of the quota aggregate.
+FENTANYL_HOST_API uint64_t FentanylTickAllocCountForTest() {
+  return host::g_Ind.tick_alloc_last.load(std::memory_order_relaxed);
+}
+
+FENTANYL_HOST_API size_t FentanylQuotaPeakForTest() {
+  std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+  return host::g_Ind.quota_peak_bytes;
 }
 
 FENTANYL_HOST_API void FentanylDraw() {

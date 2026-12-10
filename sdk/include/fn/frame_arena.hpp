@@ -31,7 +31,7 @@ public:
   constexpr FrameSpan() noexcept = default;
   constexpr FrameSpan(T *ptr, size_t n, uint32_t tick) noexcept
       : ptr_((ptr != nullptr && n != 0) ? ptr : nullptr),
-        n_((ptr != nullptr && n != 0) ? ptr : 0), tick_(tick) {}
+        n_((ptr != nullptr && n != 0) ? n : 0), tick_(tick) {}
 
   constexpr T *data() const noexcept { return ptr_; }
   constexpr size_t size() const noexcept { return n_; }

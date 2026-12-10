@@ -115,17 +115,36 @@ void *Arena_Alloc(size_t bytes, size_t align) {
     return ptr;
   }
   std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
-  uint8_t *base = host::g_Ind.arena_buf.data();
+  const uint32_t ac = host::g_Ind.arena_active;
+  uint8_t *base = (ac == 0 ? host::g_Ind.arena_half_a
+                           : host::g_Ind.arena_half_b)
+                      .data();
   if (!base)
     return nullptr;
-  size_t cur = host::g_Ind.arena_offset;
+  size_t cur = host::g_Ind.arena_half_offset[ac];
   size_t aligned = (cur + a - 1) & ~(a - 1);
   if (aligned < cur || bytes > host::IndustrialState::kArenaCap ||
       aligned > host::IndustrialState::kArenaCap - bytes) {
     return nullptr;
   }
+  // SAM-118: arena draws on the quota. Only newly committed bytes are
+  // charged (bump reuse within the half is free); the recycled half is
+  // credited back on flip/reset. A caller module's own limit bounds its
+  // footprint (module size knob rides on LoadPluginEx/CoffSetModuleQuota).
+  const size_t delta = aligned + bytes - cur;
+  if (host::CoffEnvironment *env = host::ResolveCallerCoffEnv()) {
+    const size_t eused = env->quota_used.load(std::memory_order_relaxed);
+    const size_t elim = env->quota_limit.load(std::memory_order_relaxed);
+    if (eused + delta > elim)
+      return nullptr;
+  }
+  if (host::g_Ind.quota_used_bytes + delta > host::g_Ind.quota_limit_bytes)
+    return nullptr;
+  host::g_Ind.quota_used_bytes += delta;
+  if (host::g_Ind.quota_used_bytes > host::g_Ind.quota_peak_bytes)
+    host::g_Ind.quota_peak_bytes = host::g_Ind.quota_used_bytes;
   void *ptr = base + aligned;
-  host::g_Ind.arena_offset = aligned + bytes;
+  host::g_Ind.arena_half_offset[ac] = aligned + bytes;
   return ptr;
 }
 
@@ -135,7 +154,13 @@ void Arena_Reset() {
     return;
   }
   std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
-  host::g_Ind.arena_offset = 0;
+  const uint32_t ac = host::g_Ind.arena_active;
+  const size_t committed = host::g_Ind.arena_half_offset[ac];
+  host::g_Ind.quota_used_bytes =
+      host::g_Ind.quota_used_bytes >= committed
+          ? host::g_Ind.quota_used_bytes - committed
+          : 0;
+  host::g_Ind.arena_half_offset[ac] = 0;
 }
 
 size_t Arena_GetUsedBytes() {
@@ -143,7 +168,7 @@ size_t Arena_GetUsedBytes() {
     return host::tl_WorkerOffset;
   }
   std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
-  return host::g_Ind.arena_offset;
+  return host::g_Ind.arena_half_offset[host::g_Ind.arena_active];
 }
 
 size_t Arena_SaveWatermark() {
@@ -151,7 +176,9 @@ size_t Arena_SaveWatermark() {
     return host::tl_WorkerOffset;
   }
   std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
-  return host::g_Ind.arena_offset;
+  const uint32_t ac = host::g_Ind.arena_active;
+  const size_t wm = host::g_Ind.arena_half_offset[ac];
+  return ac == 0 ? wm : wm | host::IndustrialState::kArenaHalfTag;
 }
 
 void Arena_RestoreWatermark(size_t watermark) {
@@ -176,21 +203,34 @@ void Arena_RestoreWatermark(size_t watermark) {
     std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
     host::RecordInternalLocked(rec);
   };
+  // Worker scratch has no halves; a main-thread tag, if ever passed here,
+  // is stripped so the numeric check below keeps its old meaning.
+  const size_t raw_wm = watermark & ~host::IndustrialState::kArenaHalfTag;
   if (host::tl_InWorkerThread) {
-    if (watermark <= host::tl_WorkerOffset &&
-        watermark <= host::kWorkerScratchCap) {
-      host::tl_WorkerOffset = watermark;
+    if (raw_wm <= host::tl_WorkerOffset &&
+        raw_wm <= host::kWorkerScratchCap) {
+      host::tl_WorkerOffset = raw_wm;
     } else {
-      note_bad_watermark(watermark, host::tl_WorkerOffset);
+      note_bad_watermark(raw_wm, host::tl_WorkerOffset);
     }
     return;
   }
   std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
-  if (watermark <= host::g_Ind.arena_offset &&
-      watermark <= host::IndustrialState::kArenaCap) {
-    host::g_Ind.arena_offset = watermark;
+  const uint32_t ac = host::g_Ind.arena_active;
+  const size_t cur = host::g_Ind.arena_half_offset[ac];
+  const uint32_t want_half =
+      (watermark & host::IndustrialState::kArenaHalfTag) != 0 ? 1u : 0u;
+  if (want_half == ac && raw_wm <= cur &&
+      raw_wm <= host::IndustrialState::kArenaCap) {
+    // Watermarks only shrink the half; freed bytes leave the quota charge.
+    const size_t freed = cur - raw_wm;
+    host::g_Ind.quota_used_bytes =
+        host::g_Ind.quota_used_bytes >= freed
+            ? host::g_Ind.quota_used_bytes - freed
+            : 0;
+    host::g_Ind.arena_half_offset[ac] = raw_wm;
   } else {
-    note_bad_watermark(watermark, host::g_Ind.arena_offset);
+    note_bad_watermark(raw_wm, cur);
   }
 }
 
@@ -523,6 +563,8 @@ void *HotState_GetOrCreate(dota::Hash64 key_hash, size_t size, size_t align,
   void *ptr = _aligned_malloc(size, alloc_align);
   if (!ptr)
     return nullptr;
+  if (host::g_Ind.tick_alloc_armed.load(std::memory_order_relaxed))
+    host::g_Ind.tick_alloc_count.fetch_add(1, std::memory_order_relaxed);
   std::memset(ptr, 0, size);
   host::g_HotState[key_hash] = {size, eff_align, type_tag, ptr};
   if (out_existed)
