@@ -2036,6 +2036,26 @@ const char *ModuleManager::ModuleNameForOwner(uint64_t owner) noexcept {
   return nullptr;
 }
 
+bool ModuleManager::QuotaForOwner(uint64_t owner, size_t *out_used,
+                                 size_t *out_limit) noexcept {
+  if (owner == 0)
+    return false;
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  for (auto &m : coff_modules_) {
+    if (!m->loaded)
+      continue;
+    if (owner != m->env.module_id &&
+        owner != m->env.owner_token.load(std::memory_order_relaxed))
+      continue;
+    if (out_used)
+      *out_used = m->env.quota_used.load(std::memory_order_relaxed);
+    if (out_limit)
+      *out_limit = m->env.quota_limit.load(std::memory_order_relaxed);
+    return true;
+  }
+  return false;
+}
+
 bool ModuleManager::SetModuleQuota(const std::wstring &path, size_t max_bytes) {
   std::lock_guard<std::recursive_mutex> lock(mtx_);
   std::wstring canon = CanonicalPath(path);
