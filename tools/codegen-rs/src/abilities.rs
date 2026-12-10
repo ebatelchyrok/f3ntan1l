@@ -977,6 +977,86 @@ pub fn ability_group_key(meta: &AbilityMeta) -> String {
     }
 }
 
+/// Per-ability `kData` tables (SAM-140/K5): constexpr per-level values plus
+/// talent/scepter/shard delta runs for the SDK `Special<T>` offline view.
+/// Only specials with an `AbilityValues` row render; the live
+/// (talent/scepter/shard-applied) value stays with the host verb. Facet
+/// variants are IR/report facts only — the chosen facet is hero state, not
+/// a single run. Member names derive from the SpecialKey enum ident
+/// (`Damage` -> `kDamageData`); first wins on collision.
+pub fn render_kdata_tables(
+    sp_str_to_enum: &HashMap<String, String>,
+    specials: &[String],
+    upgrades: &HashMap<String, crate::upgrades::SpecialUpgrade>,
+) -> Vec<String> {
+    use crate::specials::cpp_f32_literal;
+    let run = |vals: &[f64]| {
+        vals.iter()
+            .map(|v| cpp_f32_literal(*v))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let mut used: HashSet<String> = HashSet::new();
+    let mut lines: Vec<String> = Vec::new();
+    for raw in specials {
+        let up = match upgrades.get(raw) {
+            Some(u) if !u.base.is_empty() => u,
+            _ => continue,
+        };
+        let stem = match sp_str_to_enum.get(raw) {
+            Some(s) => s.clone(),
+            None => continue,
+        };
+        if !used.insert(stem.clone()) {
+            continue;
+        }
+        let mut comment = format!("{raw}: {}", run(&up.base).replace(", ", "/"));
+        if let Some(t) = &up.talent_name {
+            comment += &format!(" · talent {t} ({})", up.talent_op);
+        }
+        if !up.scepter.is_empty() {
+            comment += " · scepter";
+        }
+        if !up.shard.is_empty() {
+            comment += " · shard";
+        }
+        if up.requires_scepter {
+            comment += " · requires-scepter";
+        }
+        if up.requires_shard {
+            comment += " · requires-shard";
+        }
+        lines.push(format!("    // kData {comment}"));
+        let mut spans = Vec::new();
+        for (suffix, vals) in [
+            ("Levels", up.base.as_slice()),
+            ("Talent", up.talent.as_slice()),
+            ("Scepter", up.scepter.as_slice()),
+            ("Shard", up.shard.as_slice()),
+        ] {
+            if vals.is_empty() {
+                spans.push("{nullptr, 0}".to_string());
+                continue;
+            }
+            let arr = format!("k{stem}{suffix}");
+            lines.push(format!("    static constexpr float {arr}[] = {{{}}};", run(vals)));
+            spans.push(format!("{{ {arr}, {} }}", vals.len()));
+        }
+        let key_hash = crate::fnv1a_32(raw);
+        let talent_hash = up
+            .talent_name
+            .as_ref()
+            .map(|t| crate::fnv1a_32(t))
+            .unwrap_or(0);
+        lines.push(format!(
+            "    static constexpr ::dota::SpecialData k{stem}Data = \
+             {{0x{key_hash:08X}u, 0x{talent_hash:08X}u, {}}} ;",
+            spans.join(", "),
+        ));
+    }
+    lines
+}
+
 /// One ability class body (without the shard wrapper).
 pub fn render_ability_class(
     meta: &AbilityMeta,
@@ -984,6 +1064,7 @@ pub fn render_ability_class(
     tables: &crate::classes::ClassTables,
     kinds: &crate::kinds::KindTables,
     game: &crate::kinds::GameFacts,
+    upgrades: &HashMap<String, crate::upgrades::SpecialUpgrade>,
 ) -> (String, Vec<String>) {
     let mut used: HashSet<String> = HashSet::new();
     used.insert(meta.cpp_cls.clone());
@@ -1047,6 +1128,7 @@ pub fn render_ability_class(
         &tables.uniform_aliases,
         "    ",
     ));
+    lines.extend(render_kdata_tables(sp_str_to_enum, &meta.specials, upgrades));
     lines.push("};".to_string());
     (ability_group_key(meta), lines)
 }
@@ -1202,6 +1284,55 @@ mod tests {
             meta.behavior_facts["DOTA_ABILITY_BEHAVIOR_POINT"].source,
             crate::fact::FactSource::Kv
         );
+    }
+
+    #[test]
+    fn kdata_renders_finger_damage_with_talent_and_scepter() {
+        // SAM-140/K5: per-ability kData for the Special<T> offline view.
+        // Same numbers as the checked-in ability_specials.gen.hpp rows for
+        // lion_finger_of_death (damage 570/685/800 +100 scepter).
+        let sp_map: HashMap<String, String> = HashMap::from([
+            ("damage".to_string(), "Damage".to_string()),
+            (
+                "damage_per_kill".to_string(),
+                "DamagePerKill".to_string(),
+            ),
+        ]);
+        let mut ups: HashMap<String, crate::upgrades::SpecialUpgrade> = HashMap::new();
+        ups.insert(
+            "damage".to_string(),
+            crate::upgrades::SpecialUpgrade {
+                base: vec![570.0, 685.0, 800.0],
+                scepter: vec![100.0],
+                ..Default::default()
+            },
+        );
+        ups.insert(
+            "damage_per_kill".to_string(),
+            crate::upgrades::SpecialUpgrade {
+                base: vec![20.0],
+                talent_name: Some("special_bonus_unique_lion_8".to_string()),
+                talent: vec![20.0],
+                talent_op: '+',
+                ..Default::default()
+            },
+        );
+        let lines = render_kdata_tables(
+            &sp_map,
+            &["damage".to_string(), "damage_per_kill".to_string()],
+            &ups,
+        );
+        let text = lines.join("\n");
+        assert!(text.contains(
+            "static constexpr float kDamageLevels[] = {570.0f, 685.0f, 800.0f};"
+        ));
+        assert!(text.contains("static constexpr float kDamageScepter[] = {100.0f};"));
+        assert!(text.contains("::dota::SpecialData kDamageData"));
+        assert!(text.contains("talent special_bonus_unique_lion_8 (+)"));
+        assert!(text.contains("static constexpr float kDamagePerKillTalent[] = {20.0f};"));
+        // Unknown specials and empty bases render nothing.
+        let empty = render_kdata_tables(&sp_map, &["unknown_key".to_string()], &ups);
+        assert!(empty.is_empty());
     }
 
     #[test]

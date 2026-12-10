@@ -11118,6 +11118,125 @@ bool RunSuite33(const HostBindings &host,
 }
 
 // ---------------------------------------------------------------------------
+// Suite SAM-140: Special<T> over constexpr kData (MockWorld).
+//
+// kData fixtures below mirror the checked-in ability_specials.gen.hpp rows
+// (VPK AbilityValues): dragon_slave cooldown 11/10/9/8 with the learned
+// special_bonus_unique_lina_1 delta (-3), laguna supercharge 0 base with a
+// +5 shard delta. Offline algebra (AtLevel/Base/Scepter/Shard/WithTalent)
+// is checked against the fixtures; the live conversion is cross-checked
+// against ReadSpecial (host table path), never against itself.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+constexpr float kSam140CdLevels[] = {11.0f, 10.0f, 9.0f, 8.0f};
+constexpr float kSam140CdTalent[] = {-3.0f};
+// Hashes come from the generated enums (raw KV key spellings, e.g.
+// lowercase "supercharge_duration"), never from re-typed literals.
+constexpr dota::SpecialData kSam140CdData = {
+    static_cast<dota::Hash32>(dota::SpecialKey::AbilityCooldown),
+    static_cast<dota::Hash32>(dota::AbilityId::SpecialBonusUniqueLina1),
+    {kSam140CdLevels, 4}, {kSam140CdTalent, 1}, {nullptr, 0}, {nullptr, 0}};
+constexpr float kSam140ScBase[] = {0.0f};
+constexpr float kSam140ScShard[] = {5.0f};
+constexpr dota::SpecialData kSam140ScData = {
+    static_cast<dota::Hash32>(dota::SpecialKey::SuperchargeDuration), 0u,
+    {kSam140ScBase, 1}, {nullptr, 0}, {nullptr, 0}, {kSam140ScShard, 1}};
+
+} // namespace
+
+bool RunSuiteSam140(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-140] Special<T> over kData...\n");
+  CHECK(sizeof(dota::Special<float>) <= 16);
+  host.MockReset();
+  host.MockSetTime(300.0f, 270.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo lina_info{};
+  lina_info.kind = EntityKind::Hero;
+  lina_info.team = Enum::TeamNum::Radiant;
+  lina_info.is_alive = true;
+  lina_info.is_dormant = false;
+  lina_info.pos = {0.0f, 0.0f, 128.0f};
+  lina_info.hp = 1000.0f;
+  lina_info.max_hp = 1000.0f;
+  lina_info.mana = 700.0f;
+  lina_info.max_mana = 700.0f;
+  lina_info.level = 25;
+  const uint64_t lina_raw = host.MockSpawnUnit(&lina_info, "npc_dota_hero_lina",
+                                               "C_DOTA_BaseNPC_Hero", true);
+
+  ActionInfo slave_info{};
+  slave_info.slot = 0;
+  slave_info.level = 3;
+  slave_info.is_learned = true;
+  slave_info.is_ready = true;
+  slave_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  const uint64_t slave_raw =
+      host.MockAddAction(lina_raw, &slave_info, "lina_dragon_slave", 0, 0);
+
+  ActionInfo laguna_info{};
+  laguna_info.slot = 3;
+  laguna_info.level = 1;
+  laguna_info.is_learned = true;
+  laguna_info.is_ready = true;
+  laguna_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  const uint64_t laguna_raw =
+      host.MockAddAction(lina_raw, &laguna_info, "lina_laguna_blade", 0, 0);
+
+  host.Tick(1, 0.033f);
+
+  CAbility slave(Handle{slave_raw});
+  dota::Special<Duration> cd(Handle{slave_raw}, &kSam140CdData);
+  dota::Special<float> sc(Handle{laguna_raw}, &kSam140ScData);
+
+  // Table sampling: level 3 of 11/10/9/8, out-of-range clamps to the run.
+  CHECK(cd.AtLevel(1) == Duration{11.0f});
+  CHECK(cd.AtLevel(3) == Duration{9.0f});
+  CHECK(cd.AtLevel(99) == Duration{8.0f});
+  CHECK(cd.Base() == Duration{9.0f});
+  // No scepter/shard upgrade in the data: empty options.
+  CHECK(!cd.Scepter().HasValue());
+  CHECK(!cd.Shard().HasValue());
+  // Talent not learned yet: hypothetical bonus applies offline only.
+  CHECK(cd.WithTalent() == Duration{6.0f});
+  // Live conversion matches the host table path (no talent).
+  CHECK(static_cast<Duration>(cd) == slave.Special(SpecialKey::AbilityCooldown));
+  CHECK(static_cast<Duration>(cd) == Duration{9.0f});
+
+  // Learned talent: live value drops by the recorded delta, table views
+  // stay put, WithTalent matches the live value.
+  ActionInfo talent_info{};
+  talent_info.slot = 11;
+  talent_info.level = 1;
+  talent_info.is_learned = true;
+  talent_info.is_ready = true;
+  host.MockAddAction(lina_raw, &talent_info, "special_bonus_unique_lina_1", 0, 0);
+  host.Tick(1, 0.033f);
+  CHECK(static_cast<Duration>(cd) == Duration{6.0f});
+  CHECK(static_cast<Duration>(cd) == cd.WithTalent());
+  CHECK(cd.Base() == Duration{9.0f});
+  CHECK(cd.AtLevel(3) == Duration{9.0f});
+
+  // Shard delta without a Shard on the hero: offline view sees it, live
+  // value does not until the hero picks the Shard up.
+  CHECK(sc.AtLevel(1) == 0.0f);
+  CHECK(!sc.Scepter().HasValue());
+  CHECK(sc.Shard().HasValue());
+  CHECK(*sc.Shard() == 5.0f);
+  CHECK(static_cast<float>(sc) == 0.0f);
+  SetSchema(host, lina_raw, "m_bHasShard", true);
+  host.Tick(1, 0.033f);
+  CHECK(static_cast<float>(sc) == 5.0f);
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite SAM-140] PASSED\n");
+  return true;
+}
+
+// ---------------------------------------------------------------------------
 // Suite 34: engine interface resolver.
 //
 // Headless: no engine module is loaded in the test process, so the suite
@@ -16843,6 +16962,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite31(host, api);
   ok = ok && RunSuite32(host, api);
   ok = ok && RunSuite33(host, api);
+  ok = ok && RunSuiteSam140(host, api);
   ok = ok && RunSuite34(host);
   ok = ok && RunSuite35(host, api);
   ok = ok && RunSuite36(host, api);
