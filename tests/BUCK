@@ -37,6 +37,19 @@ cxx_binary(
     visibility = ["PUBLIC"],
 )
 
+# SAM-115: стресс-тесты lock-free горячего пути (100 прогонов подряд, ASan).
+# Запуск: just stress-pool. Плагинный ABI не затрагивает (только чтение
+# CoreApiTable + тестовый FentanylJobsSetWorkerCountForTest).
+cxx_binary(
+    name = "pool_stress",
+    srcs = ["pool_stress.cpp"],
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    linker_flags = DOTA_DLL_LINKER_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
 # SAM-90: compile-only probes for the strict type system (ST-01..12).
 # No main, never run: every check is a static_assert, so a violation fails
 # the //tests/... build in CI. Uses the same !requires idiom for negative
