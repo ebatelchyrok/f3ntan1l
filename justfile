@@ -131,6 +131,32 @@ bench-pool *args="":
     Write-Host "ok bench-pool: JSON валиден" -ForegroundColor Green
     exit 0
 
+# SAM-115: стресс-тесты lock-free горячего пути (100 прогонов подряд, ASan).
+# Дымовой: just stress-pool --rounds 5.
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+stress-pool *args="":
+    . ./tools/dev.ps1
+    $ErrorActionPreference = 'Stop'
+    Start-SccacheServer
+    $buck = Find-Buck2
+    if (-not $buck) { Write-Error "buck2 не найден"; exit 1 }
+    $lines = & $buck build -j 8 //host:fentanyl_host //tests:pool_stress --show-output
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $paths = @{}
+    foreach ($line in $lines) {
+        if ($line -match '^(root//\S+|//\S+)\s+(.+)$') {
+            $paths[$Matches[1] -replace '^root', ''] = $Matches[2].Trim('"')
+        }
+    }
+    function Output([string]$target) {
+        if (-not $paths.ContainsKey($target)) { throw "Buck не отдал путь для $target" }
+        return (Resolve-Path $paths[$target]).Path
+    }
+    & (Output '//tests:pool_stress') --host-dll (Output '//host:fentanyl_host') {{args}}
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host "ok stress-pool" -ForegroundColor Green
+    exit 0
+
 hooks-smoke:
     @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck run //tests:safetyhook_smoke_test
     @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck run //tests:polyhook_smoke_test
