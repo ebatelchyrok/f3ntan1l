@@ -1,8 +1,8 @@
 #pragma once
 
-// Monadic + co_await extensions over fn/option.hpp (SAM-103 diet: untiered,
-// like fn/variant.hpp — include explicitly; fn/option.hpp stays the T0 base).
-// Including this header changes nothing for TUs that use only the base API.
+// Monadic + co_await extensions over fn/option.hpp (SAM-103 split).
+// Included automatically at the bottom of fn/option.hpp, so the full Option
+// API needs no extra include; including this header directly also works.
 
 #include "fn/option.hpp"
 

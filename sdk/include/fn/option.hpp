@@ -68,8 +68,8 @@ class Option {
 public:
     using value_type = T;
 
-    // Coroutine machinery (promise, carrier, awaiters) lives in
-    // fn/option_ops.hpp; here only the declarations a TU needs to name Option.
+    // Coroutine machinery (promise, carrier, awaiters) is defined in
+    // fn/option_ops.hpp (included at the bottom of this header).
     struct promise_type;
     struct CoroCarrier;
     struct ConstAwaiter;
@@ -176,8 +176,7 @@ public:
         return has_ && (*Ptr() == v);
     }
 
-    // Monadic combinators (defined in fn/option_ops.hpp; declared here so the
-    // base header names the full API without pulling the bodies).
+    // Monadic combinators (defined in fn/option_ops.hpp, included below).
     template <typename Pred>
     Option Filter(Pred&& pred) const&;
     template <typename Pred>
@@ -415,3 +414,7 @@ constexpr auto Zip(Opts&&... opts) noexcept(
 }
 
 } // namespace fn
+
+// Monadic/co_await bodies live in fn/option_ops.hpp (SAM-103 split); pulled
+// here so every TU with fn/option.hpp keeps the full API with no extra include.
+#include "fn/option_ops.hpp"
