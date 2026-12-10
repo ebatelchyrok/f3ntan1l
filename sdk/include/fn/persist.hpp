@@ -16,6 +16,8 @@
 
 #include "fn/hash.hpp"
 
+#include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
@@ -133,11 +135,28 @@ public:
                   "fn::Store values must be trivially copyable");
     static_assert(sizeof(T) <= MaxRecord,
                   "fn::Store value exceeds MaxRecord — bump the Store");
-    if (!Put(key, version, &value, sizeof(T)))
-      return false;
     Entry *slot = Find(key);
-    if (slot != nullptr)
-      slot->tag = TypeTag<T>(); // stamp the value type over the raw record
+    if (slot == nullptr) {
+      for (size_t i = 0; i < Capacity; ++i) {
+        if (!slots_[i].used) {
+          slot = &slots_[i];
+          slot->used = true;
+          ++count_;
+          break;
+        }
+      }
+      if (slot == nullptr)
+        return false; // full: old records kept
+    }
+    slot->key = key;
+    slot->version = version;
+    slot->size = static_cast<uint32_t>(sizeof(T));
+    slot->tag = TypeTag<T>(); // same-size type change still misses in Get
+    // Object bytes through bit_cast, not void*: the array copy is the
+    // constexpr-safe half of what the raw Put does with a manual loop.
+    const auto bytes = std::bit_cast<std::array<uint8_t, sizeof(T)>>(value);
+    for (size_t i = 0; i < sizeof(T); ++i)
+      slot->data[i] = bytes[i];
     return true;
   }
 
@@ -150,7 +169,13 @@ public:
     const Entry *slot = Find(key);
     if (slot == nullptr || slot->tag != TypeTag<T>())
       return false; // unknown key, or type changed at the same version+size
-    return Get(key, version, &out, sizeof(T));
+    if (slot->version != version || slot->size != sizeof(T))
+      return false; // version bump: clean miss, out untouched
+    auto bytes = std::array<uint8_t, sizeof(T)>{};
+    for (size_t i = 0; i < sizeof(T); ++i)
+      bytes[i] = slot->data[i];
+    out = std::bit_cast<T>(bytes);
+    return true;
   }
 
   // Miss-tolerant read: record on version/size mismatch, fallback otherwise.

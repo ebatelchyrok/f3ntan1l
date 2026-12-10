@@ -134,7 +134,7 @@ constexpr bool Intersects(const Line &a, const Line &b) noexcept {
   const auto cross = [](Vec2 u, Vec2 v) noexcept {
     return u.x * v.y - u.y * v.x;
   };
-  const Vec2 r{b.x - b.a.x, b.y - b.a.y};
+  const Vec2 r{b.b.x - b.a.x, b.b.y - b.a.y};
   const Vec2 s{a.b.x - a.a.x, a.b.y - a.a.y};
   const float denom = cross(r, s);
   if (denom == 0.0f)
