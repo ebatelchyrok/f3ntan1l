@@ -1110,6 +1110,20 @@ void RenderPerfPage() {
   }
   if (trace_status[0] != '\0')
     ImGui::TextWrapped("%s", trace_status);
+  // SAM-117: замерочный отчёт о потоках процесса (Source 2, §2.4): перечисление
+  // потоков, имена, модуль стартового адреса, CPU-циклы с привязкой к тикам.
+  // Сессия 10 с идёт в фоне (UI не блокируется), таблица — в лог хоста.
+  ImGui::Separator();
+  ImGui::TextUnformatted("Thread profile (Source 2)");
+  static char thread_status[256]{};
+  if (ImGui::Button("Record thread profile 10s")) {
+    g_JobSystem.StartThreadProfile();
+    std::snprintf(thread_status, sizeof(thread_status),
+                  "Profiling 10s in background; table goes to host log "
+                  "(OutputDebugString).");
+  }
+  if (thread_status[0] != '\0')
+    ImGui::TextWrapped("%s", thread_status);
 }
 
 void RenderAboutPage() {

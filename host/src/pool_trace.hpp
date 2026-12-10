@@ -63,6 +63,9 @@ enum class PoolTraceKind : uint32_t {
   // SAM-119: зоны fn::Zone (вербы Trace_ZoneBegin/End). Append-only.
   ZoneBegin = 9,
   ZoneEnd = 10,
+  // SAM-117: решение governor (Decide раз в 16 тиков). job_id = средний тик
+  // окна (нс), worker_or_cpu = (from << 16) | to (активных воркеров было/стало).
+  Governor = 11,
 };
 
 // SAM-119: полоса задачи в старших битах kind (событие остаётся 32 байта,
@@ -937,6 +940,8 @@ inline long long ExportPoolTraceChromeJson(
         nm = "wake";
       else if (s.base == static_cast<uint32_t>(PoolTraceKind::Order))
         nm = "order";
+      else if (s.base == static_cast<uint32_t>(PoolTraceKind::Governor))
+        nm = "governor";
       emit(ts, s.tid,
            std::string("{\"name\":\"") + nm + "\",\"cat\":\"pool\"," +
                "\"ph\":\"i\",\"s\":\"t\",\"ts\":" + num(ts) + ",\"pid\":1," +
