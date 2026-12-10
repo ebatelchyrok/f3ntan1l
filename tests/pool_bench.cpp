@@ -383,8 +383,12 @@ int main(int argc, char **argv) {
     par_cases.push_back(pc);
   }
 
-  // --- Цена записи события (цель ≤ 20 нс вкл / ~0 выкл), на своём кольце ---
-  // Тот же header-only код, что вшит в хост; измеряем усреднённо за 1M записей.
+  // --- Цена события Start (цель ≤ 20 нс вкл / ~0 выкл) полным путём ---
+  // Полный путь события Start: проверка флага + номер процессора + запись.
+  // Тот же header-only код, что вшит в хост, но скомпилирован в бенч-бинарь:
+  // у host DLL своя inline-копия состояния (переключается через
+  // FENTANYL_POOL_TRACE / host-side SetPoolTraceEnabled), поэтому здесь
+  // меряется цена кода события, а не флага конкретной DLL. Усреднение за 1M.
   double trace_on_ns = 0.0, trace_off_ns = 0.0;
   {
     constexpr uint64_t kTraceN = 1000000;
@@ -392,7 +396,7 @@ int main(int argc, char **argv) {
     host::SetPoolTraceEnabled(true);
     uint64_t t0 = Tick();
     for (uint64_t i = 0; i < kTraceN; ++i)
-      ring.Record(0, 0xBE11C, i, 1);
+      host::RecordPoolTraceStart(0xBE11C, i);
     trace_on_ns = TicksToNs(Tick() - t0) / static_cast<double>(kTraceN);
     if (ring.Head() < kTraceN)
       Fail("trace ring lost events");

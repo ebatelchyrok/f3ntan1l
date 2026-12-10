@@ -13,6 +13,7 @@
 #error "pool_trace.hpp is host-only (DOTA_HOST_BUILD)."
 #endif
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -69,8 +70,12 @@ static_assert(sizeof(PoolTraceEvent) == 32,
               "PoolTraceEvent must stay 32 bytes");
 
 // Lock-free кольцо фиксированного размера на поток (по умолчанию 64K событий).
-// Пишет только поток-владелец (relaxed head + обычная запись в слот);
-// читатель после join потоков видит всё без гонок (join синхронизируется).
+// Штатно пишет только поток-владелец (relaxed head + обычная запись в слот).
+// Допустима запись из нескольких потоков: слоты раздаются через fetch_add,
+// каждый слот пишет ровно один писатель. Контракт читателя: точное чтение —
+// только в покое (после join писателей, join синхронизируется); живой читатель
+// во время записи — best-effort и может увидеть слот до конца записи (номер
+// резервируется через fetch_add раньше, чем пишется содержимое).
 class PoolTraceRing {
 public:
   static constexpr size_t kCapacity = 65536; // степень двойки: индекс & маска
@@ -127,6 +132,11 @@ inline constexpr bool kPoolTraceDefaultEnabled = true;
 
 struct PoolTraceState {
   std::atomic<bool> enabled{kPoolTraceDefaultEnabled};
+  // Программный вызов SetPoolTraceEnabled побеждает переменную окружения:
+  // после него RefreshPoolTraceEnvConfig окружение больше не применяет.
+  std::atomic<bool> explicit_set{false};
+  // Калибровка выполнена (успешно или нет): дальше только дешёвая проверка.
+  std::atomic<bool> calib_done{false};
   std::atomic<uint64_t> tsc_hz{0}; // калибровка; 0 = ещё не калибровали
   std::atomic<uint64_t> anchor_tsc{0};
   std::atomic<double> ns_per_tick{0.0};
@@ -138,26 +148,50 @@ inline PoolTraceState &PoolTraceGlobal() {
   return s;
 }
 
+// Хранилища реестра — намеренно без разрушения (leak): деструкторы
+// thread_local регистраторов при выходе потоков обращаются к ним, порядок
+// разрушения thread_local и function-local static иначе не определён.
 inline std::mutex &PoolTraceRingsMutex() {
-  static std::mutex m;
-  return m;
+  static std::mutex *m = new std::mutex();
+  return *m;
 }
 
 inline std::vector<PoolTraceRing *> &PoolTraceRings() {
-  static std::vector<PoolTraceRing *> v;
-  return v;
+  static auto *v = new std::vector<PoolTraceRing *>();
+  return *v;
 }
 
+// Реестр колец — указатели только на живые thread_local кольца: регистрация
+// в конструкторе, снятие с регистрации в деструкторе (выход потока),
+// поэтому читатель дампа/Perfetto не увидит висячий указатель.
+class PoolTraceRingRegistrar {
+public:
+  PoolTraceRingRegistrar() = default;
+  explicit PoolTraceRingRegistrar(PoolTraceRing *ring) : ring_(ring) {
+    std::lock_guard<std::mutex> lock(PoolTraceRingsMutex());
+    PoolTraceRings().push_back(ring);
+  }
+  ~PoolTraceRingRegistrar() {
+    if (!ring_)
+      return;
+    std::lock_guard<std::mutex> lock(PoolTraceRingsMutex());
+    auto &v = PoolTraceRings();
+    v.erase(std::remove(v.begin(), v.end(), ring_), v.end());
+  }
+  PoolTraceRingRegistrar(const PoolTraceRingRegistrar &) = delete;
+  PoolTraceRingRegistrar &operator=(const PoolTraceRingRegistrar &) = delete;
+
+private:
+  PoolTraceRing *ring_ = nullptr;
+};
+
 // Кольцо текущего потока (создаётся при первом обращении, регистрируется
-// один раз под мьютексом — горячий путь мьютекс не трогает).
+// один раз под мьютексом; дальше горячий путь мьютекс не трогает).
+// Порядок thread_local: кольцо раньше регистратора, поэтому unregister
+// в деструкторе идёт до разрушения самого кольца.
 inline PoolTraceRing &ThisThreadPoolTraceRing() {
   thread_local PoolTraceRing ring;
-  thread_local bool registered = ([&ring] {
-    std::lock_guard<std::mutex> lock(PoolTraceRingsMutex());
-    PoolTraceRings().push_back(&ring);
-    return true;
-  })();
-  (void)registered;
+  thread_local PoolTraceRingRegistrar registrar(&ring);
   return ring;
 }
 
@@ -167,7 +201,9 @@ inline bool PoolTraceEnabled() noexcept {
 }
 
 inline void SetPoolTraceEnabled(bool on) noexcept {
-  PoolTraceGlobal().enabled.store(on, std::memory_order_relaxed);
+  auto &st = PoolTraceGlobal();
+  st.explicit_set.store(true, std::memory_order_relaxed);
+  st.enabled.store(on, std::memory_order_relaxed);
 }
 
 inline uint32_t PoolTraceCurrentCpu() noexcept {
@@ -182,9 +218,29 @@ inline uint32_t PoolTraceCurrentCpu() noexcept {
 #endif
 }
 
+// Флаг конфига хоста: FENTANYL_POOL_TRACE=0 гасит трейс, =1 включает
+// (для прогона сьютов с выключенным трейсом: FENTANYL_POOL_TRACE=0 just test).
+// Вызывать на холодном пути (старт пула), не на горячем: внутри getenv.
+// Программный SetPoolTraceEnabled, вызванный хотя бы раз, побеждает.
+inline void RefreshPoolTraceEnvConfig() noexcept {
+  auto &st = PoolTraceGlobal();
+  if (st.explicit_set.load(std::memory_order_relaxed))
+    return;
+  if (const char *env = std::getenv("FENTANYL_POOL_TRACE")) {
+    if (env[0] == '0' && env[1] == '\0')
+      st.enabled.store(false, std::memory_order_relaxed);
+    else if (env[0] == '1' && env[1] == '\0')
+      st.enabled.store(true, std::memory_order_relaxed);
+  }
+}
+
 // Калибровка tsc → нс один раз (против QPC на Windows, против steady_clock
-// elsewhere). Вызывает старт пула; повторные вызовы — no-op (call_once).
+// elsewhere). Вызывается ДО взятия mtx_ пула: внутри ~50 мс сна, под локом
+// пула её держать нельзя. Окружение перечитывается при каждом вызове, пока
+// нет программного override, — вызывать на тёплом/холодном пути (старт пула,
+// scope, tick), НЕ на пути каждой задачи (там внутри getenv).
 inline void CalibratePoolTsc() {
+  RefreshPoolTraceEnvConfig();
   std::call_once(PoolTraceGlobal().calib_once, [] {
 #if defined(_WIN32)
     LARGE_INTEGER freq{}, q0{}, q1{};
@@ -224,14 +280,17 @@ inline void CalibratePoolTsc() {
       st.ns_per_tick.store(1e9 / static_cast<double>(hz),
                            std::memory_order_relaxed);
     }
-    // Флаг конфига хоста: FENTANYL_POOL_TRACE=0 гасит трейс (для прогона
-    // сьютов с выключенным трейсом: FENTANYL_POOL_TRACE=0 just test).
-    // Программный SetPoolTraceEnabled, вызванный позже, побеждает.
-    if (const char *env = std::getenv("FENTANYL_POOL_TRACE")) {
-      if (env[0] == '0' && env[1] == '\0')
-        st.enabled.store(false, std::memory_order_relaxed);
-    }
+    st.calib_done.store(true, std::memory_order_relaxed);
   });
+}
+
+// Путь каждой задачи (Submit): одна relaxed-проверка, когда калибровка уже
+// выполнена; полная калибровка + перечитывание окружения — только до неё.
+inline void EnsurePoolTraceCalibrated() {
+  auto &st = PoolTraceGlobal();
+  if (st.calib_done.load(std::memory_order_relaxed))
+    return;
+  CalibratePoolTsc();
 }
 
 // Нс на тик после калибровки (0, если её ещё не было); для перевода дельт.
@@ -250,12 +309,26 @@ inline double PoolTraceTscToNs(uint64_t tsc) noexcept {
 }
 
 // Горячий путь: при выключенном флаге — только проверка выше, без записи.
+// Аргументы вычисляются вызывающим ДО вызова, поэтому сюда нельзя передавать
+// дорогие выражения (GetCurrentProcessorNumberEx и т.п.): при выключенном
+// трейсе их цена всё равно оплатится. Для таких событий — спец-обёртки ниже.
 inline void RecordPoolTrace(uint32_t kind, uint64_t owner_token,
                             uint64_t job_id,
                             uint32_t worker_or_cpu) noexcept {
   if (!PoolTraceEnabled())
     return;
   ThisThreadPoolTraceRing().Record(kind, owner_token, job_id, worker_or_cpu);
+}
+
+// Событие Start: номер процессора запрашивается только при включённом трейсе.
+// При выключенном — одна проверка флага, без GetCurrentProcessorNumberEx.
+inline void RecordPoolTraceStart(uint64_t owner_token,
+                                 uint64_t job_id) noexcept {
+  if (!PoolTraceEnabled())
+    return;
+  ThisThreadPoolTraceRing().Record(
+      static_cast<uint32_t>(PoolTraceKind::Start), owner_token, job_id,
+      PoolTraceCurrentCpu());
 }
 
 } // namespace host

@@ -1277,10 +1277,11 @@ class HostJobSystem {
     return true;
   }
 
+  // Только под mtx_: НЕ вызывает CalibratePoolTsc (внутри ~50 мс сна —
+  // держать её под локом пула нельзя). Каждый вызывающий обязан вызвать
+  // CalibratePoolTsc() / EnsurePoolTraceCalibrated() ДО взятия mtx_.
+  // Поведение пула не меняется.
   void EnsureStartedLocked() {
-    // Калибровка tsc→нс один раз при старте пула (call_once внутри; ~50 мс
-    // только на первом старте, дальше no-op). Поведение пула не меняет.
-    CalibratePoolTsc();
     if (!main_tid_set_) {
       main_tid_ = std::this_thread::get_id();
       main_tid_set_ = true;
@@ -1621,9 +1622,9 @@ class HostJobSystem {
     exec.wait_id = n->wait_id; // точный ключ снятия (Range: 0 → кортеж)
     PushActiveExec(exec);
 
-    // Трейс start: номер процессора (нужен задаче топологии), поведение не меняем.
-    RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Start),
-                    n->owner_token, n->wait_id, PoolTraceCurrentCpu());
+    // Трейс start: номер процессора (нужен задаче топологии), CPU
+    // запрашивается только при включённом трейсе. Поведение не меняем.
+    RecordPoolTraceStart(n->owner_token, n->wait_id);
     JobNode *prev_node = tl_CurrentNode;
     const uint64_t prev_owner = tl_CurrentOwner;
     tl_CurrentNode = n;
@@ -1653,6 +1654,10 @@ class HostJobSystem {
   }
 
   void WorkerLoop(uint32_t self) {
+    // Кольцо трейса — на входе воркера: первая запись (2 МБ + регистрация
+    // под RingsMutex) уходит с горячего пути, дальше Record локов не берёт.
+    if (PoolTraceEnabled())
+      (void)ThisThreadPoolTraceRing();
     auto scratch = std::make_unique<WorkerScratchBlock>();
     tl_WorkerScratchPtr = scratch->data.data();
     tl_WorkerOffset = 0;
@@ -1689,6 +1694,8 @@ class HostJobSystem {
             !injector_[2].empty() || deques_[self]->SizeApprox() > 0)
           continue;
         ++parked_;
+        // Холодный путь парковки (пул простаивает): сама запись локов не
+        // берёт (кольцо зарегистрировано на входе воркера), поведение не меняем.
         RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Park), 0, 0,
                         static_cast<uint32_t>(self));
         work_cv_.wait(lock, [this, self]() {
@@ -1741,6 +1748,8 @@ public:
     // plugin ParallelFor calls from inside a job are attributable.
     // Direct calls from unowned threads stay 0 (unattributed).
     batch.owner_token = tl_CurrentOwner;
+    // Калибровка tsc→нс — до лока (внутри ~50 мс сна на первом старте).
+    CalibratePoolTsc();
     {
       std::lock_guard<std::mutex> lock(mtx_);
       EnsureStartedLocked();
@@ -1824,6 +1833,8 @@ public:
     // holding mtx_ would serialize the pool and risk lock-order inversion
     // with jobs that re-enter the job system.
     bool pool_empty = false;
+    // Путь каждой задачи: только дешёвая проверка (калибровка уже была).
+    EnsurePoolTraceCalibrated();
     {
       std::lock_guard<std::mutex> lock(mtx_);
       if (stopping_.load(std::memory_order_acquire))
@@ -2350,6 +2361,8 @@ public:
     if (!out)
       return;
     dota::JobsPoolInfo info{};
+    // Калибровка tsc→нс — до лока (внутри ~50 мс сна на первом старте).
+    CalibratePoolTsc();
     {
       std::lock_guard<std::mutex> lock(mtx_);
       EnsureStartedLocked();
@@ -2425,6 +2438,8 @@ public:
     if (owner_token == 0 ||
         g_InDllDetach.load(std::memory_order_acquire))
       return 0;
+    // Калибровка tsc→нс — до лока (внутри ~50 мс сна на первом старте).
+    CalibratePoolTsc();
     std::lock_guard<std::mutex> lock(mtx_);
     if (stopping_.load(std::memory_order_acquire))
       return 0;
@@ -2541,6 +2556,8 @@ public:
       return 0;
     if (g_InDllDetach.load(std::memory_order_acquire))
       return 0;
+    // Путь каждой задачи: только дешёвая проверка (калибровка уже была).
+    EnsurePoolTraceCalibrated();
     {
       std::lock_guard<std::mutex> lock(mtx_);
       if (stopping_.load(std::memory_order_acquire))
