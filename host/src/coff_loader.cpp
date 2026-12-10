@@ -918,6 +918,7 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
     api->Jobs_SnapshotAcquire = nullptr;
     api->Jobs_SnapshotRelease = nullptr;
     api->Jobs_LaneSubmit = nullptr;
+    api->Jobs_LastRejectReason = nullptr;
     api->Planner_SubmitIntent = nullptr;
     api->Planner_IsScopePreempted = nullptr;
     api->Planner_ReleaseScope = nullptr;

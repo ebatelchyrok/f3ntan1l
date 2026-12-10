@@ -12,6 +12,7 @@
 
 #include "dota/jobs_abi.hpp"
 #include "host_core.hpp"
+#include "job_scheduler.hpp"
 #include "pool_trace.hpp"
 #include <algorithm>
 #include <array>
@@ -562,6 +563,12 @@ struct alignas(64) JobNode {
   uint64_t wait_id = 0;  // handle задачи (индекс+generation), Range — 0 (учёт по батчу)
   uint32_t deadline_tick = 0; // 0 = без дедлайна (тики хоста)
   uint8_t lane = 1;           // dota::Lane как uint8_t (0=Critical…)
+  // SAM-121 (R6): ключи планировщика. enqueue_tick/seq ставятся в SubmitNode
+  // (единая точка перед постановкой); интрузивные связи — пока узел в laneq_.
+  uint32_t enqueue_tick = 0;
+  uint64_t enqueue_seq = 0;
+  JobNode *sched_next = nullptr;
+  JobNode *sched_prev = nullptr;
   // Kind::Range: полуинтервал [range_lo, range_hi), батч для учёта.
   void (*range_fn)(void *ctx, uint32_t idx) = nullptr;
   void *range_ctx = nullptr;
@@ -598,6 +605,10 @@ struct alignas(64) JobNode {
     wait_id = 0;
     deadline_tick = 0;
     lane = 1;
+    enqueue_tick = 0;
+    enqueue_seq = 0;
+    sched_next = nullptr;
+    sched_prev = nullptr;
     range_fn = nullptr;
     range_ctx = nullptr;
     range_lo = 0;
@@ -632,6 +643,11 @@ struct alignas(64) JobNode {
 struct OwnerState {
   std::atomic<uint32_t> inflight{0};
   std::atomic<uint32_t> cancelled{0}; // 1 = CancelByOwner запрошен (сброс при взятии)
+  // SAM-121 (R6): учёт CPU (нс, rdtsc-дельты через калибровку трейса) и
+  // просрочек take-time для оверлея (R10) и governor (R5). Сброс — вместе с
+  // inflight/cancelled при создании эры (см. ResolveAccountingLocked).
+  std::atomic<uint64_t> cpu_ns{0};
+  std::atomic<uint64_t> expired{0};
   // Поколение эры владения объектом: бамп при каждом возврате в pool (под
   // mtx_, release). Узел запоминает gen на Attach; Detach декрементирует
   // только при совпадении — поздний Detach после recycle/Shutdown-reset
@@ -1121,6 +1137,9 @@ extern thread_local NodeCache *tl_NodeCache;
 extern thread_local SubmitCacheEntry tl_SubmitCache;
 extern thread_local uint16_t tl_ActiveSlotStack[16];
 extern thread_local uint8_t tl_ActiveSlotDepth;
+// SAM-121 (R6): причина последнего отказа Spawn/LaneSubmit — на поток
+// вызывающего. Хост хранит в своём TLS, плагин свой TLS не использует.
+extern thread_local uint8_t tl_LastReject;
 extern HostJobSystem g_JobSystem;
 extern std::mutex g_DynSchemaMtx;
 extern std::unordered_map<const void *, DynamicClassMeta> g_DynClassCache;
@@ -1364,13 +1383,15 @@ void UninterceptNetForModule(
 // moved verbatim: schema_bridge.cpp:924-1405
 class HostJobSystem {
   // SAM-57: work-stealing пул (§6.1): 4–10 воркеров (игровой поток вне пула),
-  // у каждого Chase-Lev deque (owner LIFO / steal FIFO), глобальный MPMC
-  // injector с тремя полосами, парковка на condvar без спина и thundering
-  // herd (notify_one при инъекции, notify_all при fork).
+  // у каждого Chase-Lev deque (owner LIFO / steal FIFO), глобальные очереди
+  // трёх полос, парковка на condvar без спина и thundering herd (notify_one
+  // при инъекции, notify_all при fork).
   // SAM-115: горячий путь без mtx_ и аллокаций (§2.1): per-thread slab-кэши
-  // узлов, ожидание в узле (state+generation), injector — кольца Вьюкова,
-  // покой — атомарные счётчики in-flight. mtx_ остался только холодным путям
-  // (старт/стоп пула, scope/owner-реестры, парковочный handshake, снапшоты).
+  // узлов, ожидание в узле (state+generation), покой — атомарные счётчики
+  // in-flight. mtx_ остался только холодным путям (старт/стоп пула,
+  // scope/owner-реестры, парковочный handshake, снапшоты).
+  // SAM-121: очереди полос — шардированный планировщик (EDF/старение/DRR,
+  // см. laneq_ и job_scheduler.hpp) поверх тех же структур R2.
   static constexpr uint32_t kMinWorkers = 4;
   static constexpr uint32_t kMaxWorkers = 10;
   static constexpr int kStealTries = 4;
@@ -1379,8 +1400,9 @@ class HostJobSystem {
   // зависший owner без scope не блокирует reload/unload навсегда.
   static constexpr uint64_t kOwnerDrainTimeoutNs = 10'000'000'000ULL;
   static constexpr uint64_t kDrainDiagThresholdNs = 500'000'000ULL;
-  // Ёмкость lock-free injector на полосу — константа конфига хоста (§2.1).
-  // Степень двойки (требование кольца Вьюкова). Переполнение — kInvalidJob.
+  // SAM-115: ёмкость lock-free injector на полосу (§2.1). SAM-121: кольца
+  // заменены шардами планировщика; константа оставлена как дефолт лимита
+  // admission (sched_max_queued_) — тот же порядок величины.
   static constexpr size_t kInjectorCap = 4096;
   // Slab-реестр узлов: 64 узла на slab, до 1024 slab (65536 узлов).
   static constexpr uint32_t kNodeSlabSize = 64;
@@ -1403,8 +1425,20 @@ class HostJobSystem {
   std::condition_variable cancel_cv_;
   std::vector<std::thread> workers_;
   std::vector<std::unique_ptr<ChaseLevDeque>> deques_;
-  // Lock-free MPMC injector: индекс = dota::Lane (0=Critical, 1=Default, 2=Background).
-  std::array<VyukovMpmcRing<kInjectorCap>, 3> injector_;
+  // SAM-121 (R6): планировщик полос поверх структур R2. Индекс = dota::Lane
+  // (0=Critical, 1=Default, 2=Background). Каждая полоса — шарды по
+  // owner_token с DRR-выборкой (см. job_scheduler.hpp); глобального мьютекса
+  // на горячем пути нет (только per-slot spinlocks + атомики).
+  std::array<LaneQueue<JobNode>, 3> laneq_;
+  // Конфиг хоста R6 (атомики — чтение на горячем пути без локов; запись —
+  // холодный путь/тест-хуки; env-значения применяются один раз при старте).
+  std::atomic<uint32_t> sched_aging_k_{8};      // K тиков Background -> Default
+  std::atomic<uint32_t> sched_quantum_{1};      // DRR-квант (задач за визит)
+  std::atomic<uint32_t> sched_max_queued_{4096}; // admission на owner-хэш/полосу
+  OwnerWeightTable owner_weights_;               // вес задаёт владелец хоста
+  std::atomic<uint64_t> sched_seq_{1};           // FIFO tie-break EDF (уникален)
+  std::atomic<uint64_t> aged_promoted_{0};      // диагностика старений
+  std::once_flag sched_env_once_;
   uint32_t parked_ = 0; // под mtx_: сколько воркеров спит на work_cv_
   std::deque<MainTickJobItem> main_tick_queue_;
   struct ActiveSlot {
@@ -1527,6 +1561,7 @@ class HostJobSystem {
   // CalibratePoolTsc() / EnsurePoolTraceCalibrated() ДО взятия mtx_.
   // Поведение пула не меняется.
   void EnsureStartedLocked() {
+    ApplySchedEnvOnce(); // SAM-121: env-конфиг планировщика, один раз
     if (!main_tid_set_) {
       main_tid_ = std::this_thread::get_id();
       main_tid_set_ = true;
@@ -1719,9 +1754,9 @@ class HostJobSystem {
   // атомики OwnerState::cancelled и JobScope::stop_requested (читаются в RunNode
   // без mtx_ по указателям из узла). Карты cancelled_owners_/exiting_scopes_
   // больше не нужны и удалены вместе с методами.
-  // SAM-115: InjectorPopLocked/InjectorPop/InjectorPopCritical удалены —
-  // кольца Вьюкова опрашиваются напрямую (WorkerLoop/HelpOnce), порядок полос
-  // Critical > Default > Background сохранён порядком обхода.
+  // SAM-115: InjectorPopLocked/InjectorPop/InjectorPopCritical удалены.
+  // SAM-121: полосы опрашиваются через PopLane (WorkerLoop/HelpOnce), порядок
+  // полос Critical > Default > Background сохранён порядком обхода.
 
   // Random victim, до kStealTries попыток (steal FIFO — крадётся самая
   // крупная/старая задача). Возвращает nullptr при пустом пуле.
@@ -1784,6 +1819,8 @@ class HostJobSystem {
         // и уникален (бамп — только на возврате в pool).
         op->inflight.store(0, std::memory_order_relaxed);
         op->cancelled.store(0, std::memory_order_relaxed);
+        op->cpu_ns.store(0, std::memory_order_relaxed); // SAM-121: та же эра
+        op->expired.store(0, std::memory_order_relaxed);
         owner_states_[owner] = op;
       } else {
         op = it->second;
@@ -1861,10 +1898,98 @@ class HostJobSystem {
     n->scope_gen = 0;
   }
 
+  // Снапшот конфига R6 на один вызов (атомики читаются один раз, без локов).
+  SchedParams LoadSchedParams() const noexcept {
+    SchedParams p{};
+    p.aging_k = sched_aging_k_.load(std::memory_order_relaxed);
+    p.quantum = sched_quantum_.load(std::memory_order_relaxed);
+    p.max_queued = sched_max_queued_.load(std::memory_order_relaxed);
+    return p;
+  }
+
+  // Выборка из полосы R6: DRR по owner (внутри Critical — EDF-порядок голов),
+  // протухшие дропаются со счётчиком owner, состарившиеся Background
+  // перекладываются в Default (лимит их не касается — узел уже посчитан).
+  // Возвращает только исполнимую задачу (или nullptr).
+  JobNode *PopLane(uint8_t lane) {
+    const bool edf = (lane == 0);
+    const bool age = (lane == 2);
+    const SchedParams p = LoadSchedParams();
+    for (;;) {
+      JobNode *n = nullptr;
+      const auto r = laneq_[lane].Pop(pool_tick_.load(std::memory_order_acquire),
+                                      p, owner_weights_, edf, age, n);
+      if (r == LaneQueue<JobNode>::PopOutcome::kTask)
+        return n;
+      if (r == LaneQueue<JobNode>::PopOutcome::kEmpty)
+        return nullptr;
+      if (r == LaneQueue<JobNode>::PopOutcome::kExpired) {
+        DropExpired(n);
+        continue;
+      }
+      // kAged: только Background (age=true). Подъём в Default мимо admission.
+      n->lane = 1;
+      laneq_[1].Push(n, p, owner_weights_, false, true);
+      aged_promoted_.fetch_add(1, std::memory_order_relaxed);
+    }
+  }
+
+  // Сброс протухшей задачи: выполнение пропускается, handle — cancelled,
+  // счётчик просрочек на owner (R6). Вызывать только для узлов из очереди.
+  void DropExpired(JobNode *n) {
+    if (!n)
+      return;
+    if (n->owner_ptr)
+      n->owner_ptr->expired.fetch_add(1, std::memory_order_relaxed);
+    DropNode(n);
+  }
+
+  // Учёт CPU по owner: rdtsc-дельта границ задачи в нс калибровкой трейса
+  // (SAM-111). Вызывать до Detach/Complete, пока owner_ptr жив.
+  static void AddCpuNs(JobNode *n, uint64_t tsc_delta) noexcept {
+    if (!n || !n->owner_ptr || tsc_delta == 0)
+      return;
+    const double ns_per = PoolTraceNsPerTick();
+    if (ns_per <= 0.0)
+      return;
+    n->owner_ptr->cpu_ns.fetch_add(
+        static_cast<uint64_t>(static_cast<double>(tsc_delta) * ns_per),
+        std::memory_order_relaxed);
+  }
+
+  // Наследование приоритета при join (R6): задача полосы L ждёт задачу,
+  // стоящую в очереди с полосой ниже L — та поднимается до L (перенос узла).
+  // Уже взятые воркером не трогаются (их ускоряет помогающий join).
+  // Вызывать только из задачи пула (tl_CurrentNode != nullptr).
+  void MaybeBoost(uint64_t h) {
+    JobNode *self = tl_CurrentNode;
+    if (!self || h == 0)
+      return;
+    const uint8_t want = self->lane;
+    JobNode *target = DecodeHandle(h);
+    if (!target)
+      return;
+    const uint32_t hg = static_cast<uint32_t>(h >> 32);
+    if (target->generation.load(std::memory_order_relaxed) != hg)
+      return; // stale handle
+    const uint8_t from = target->lane;
+    if (from <= want || from > 2)
+      return; // уже не ниже, либо битая полоса
+    if (target->state.load(std::memory_order_acquire) != JobNode::kQueued)
+      return; // исполняется/завершена — поможет helping
+    if (laneq_[from].Remove(target, h)) {
+      target->lane = want;
+      laneq_[want].Push(target, LoadSchedParams(), owner_weights_, want == 0,
+                        true);
+    }
+  }
+
   // Маршрутизация узла без mtx_: Default с воркера — в свой дек
-  // (LIFO-локальность), Critical/Background и всё извне пула — в кольцо полосы.
-  // Переполнение везде (дек полон + кольцо полно) — false: admission-контроль
-  // выше вернёт kInvalidJob. Побудка — флаг под mtx_, notify ВНЕ лока:
+  // (LIFO-локальность), Critical/Background и всё извне пула — в очередь
+  // полосы (DRR-шарды R6).
+  // Переполнение везде (дек полон + лимит admission) — false: вызывающий
+  // вернёт kInvalidJob с причиной Busy. Побудка — флаг под mtx_, notify ВНЕ
+  // лока:
   // парковочный handshake (push виден через release ДО взятия mtx_, проверка
   // предиката воркером — под тем же mtx_) исключает потерянные побудки.
   // wake_all — каскад при fork (RunRange/ParallelFor): работа видна всем спящим.
@@ -1874,8 +1999,11 @@ class HostJobSystem {
         static_cast<size_t>(tl_WorkerIndex) < deques_.size()) {
       queued = deques_[static_cast<size_t>(tl_WorkerIndex)]->PushBottom(n);
     }
-    if (!queued)
-      queued = injector_[n->lane > 2 ? 1 : n->lane].Push(n);
+    if (!queued) {
+      const uint8_t lane = n->lane > 2 ? 1 : n->lane;
+      queued = laneq_[lane].Push(n, LoadSchedParams(), owner_weights_,
+                                lane == 0, false);
+    }
     if (!queued)
       return false;
     bool wake = false;
@@ -1929,11 +2057,13 @@ class HostJobSystem {
         AbandonQueuedNode(x);
       }
     }
-    for (auto &ring : injector_) {
-      while (JobNode *x = ring.Pop()) {
+    for (auto &lane : laneq_) {
+      JobNode *x = nullptr;
+      while (lane.DrainOne(x)) {
         if (x == mine)
           found = true;
         AbandonQueuedNode(x);
+        x = nullptr;
       }
     }
     return found;
@@ -1950,6 +2080,11 @@ class HostJobSystem {
   // закрывающий гонку «push после Pop-дрейна Shutdown»: без него handle выдан,
   // воркеров нет, Join2 висел бы вечно).
   SubmitResult SubmitNode(JobNode *n) {
+    // SAM-121: ключи планировщика (EDF tie-break + старение). Единая точка
+    // для внешних submit (SubmitDesc, ParallelFor-чанки, EnqueueAsync);
+    // сплиты RunRange ставят сами (мимо SubmitNode).
+    n->enqueue_tick = pool_tick_.load(std::memory_order_relaxed);
+    n->enqueue_seq = sched_seq_.fetch_add(1, std::memory_order_relaxed);
     SubmitCacheEntry &c = tl_SubmitCache;
     const uint64_t entry_epoch = struct_epoch_.load(std::memory_order_acquire);
     if (c.owner != n->owner_token || c.epoch != entry_epoch || c.epoch == 0) {
@@ -1979,7 +2114,7 @@ class HostJobSystem {
     }
     // Быстрый путь — только при живом пуле: после завершённого Shutdown
     // (stopping_=false, started_=false, worker_count_=0) handle выдавать
-    // нельзя — узел остался бы в кольце без воркеров и Join2 висел бы вечно.
+    // нельзя — узел остался бы в очереди без воркеров и Join2 висел бы вечно.
     // Симметрично условию assist ниже (stopping_ || !started_).
     if (!stopping_.load(std::memory_order_acquire) &&
         started_.load(std::memory_order_acquire))
@@ -1990,16 +2125,14 @@ class HostJobSystem {
       if (stopping_.load(std::memory_order_acquire) ||
           !started_.load(std::memory_order_acquire)) {
         bool found = AssistShutdownDrainLocked(n);
-        // Кольцо Вьюкова: Pop останавливается на незавершённой публикации
-        // (чужой резерв tail выигран, seq-store ещё не виден) — наш уже
-        // опубликованный узел может прятаться за чужим резервом, и однократный
-        // дрейн его не снимет (state остался бы queued → ложный kOk с сиротой
-        // в кольце без воркеров). Издатель публикует без локов (Push lock-free;
-        // mtx_ в RouteNode берётся только после публикации), поэтому повторный
-        // дрейн с паузой сходится: чужой узел либо публикуется и снимается
-        // нами, либо забирается соперником (run/drop/abandon — state уходит из
-        // queued). Вечного ожидания нет: окно резерв→публикация — несколько
-        // store без блокировок (тот же приём, что спин Push на seq ячейки).
+        // LaneQueue::DrainOne идёт через try_lock и пропускает слот, занятый
+        // конкурентным Push (публикация связи — под замком слота): наш уже
+        // связанный узел может прятаться за чужим замком, и однократный дрейн
+        // его не снимет (state остался бы queued → ложный kOk с сиротой в
+        // очереди без воркеров). Замок слота держится только на время связки
+        // (~десятки нс), поэтому повторный дрейн с паузой сходится: узел либо
+        // виден и снимается нами, либо забирается соперником (run/drop/abandon
+        // — state уходит из queued). Вечного ожидания нет.
         while (!found) {
           if (n->state.load(std::memory_order_acquire) != JobNode::kQueued)
             break; // running/done — исполняется, cancelled — снят соперником
@@ -2057,13 +2190,15 @@ class HostJobSystem {
   }
 
   // Исполнение диапазона с adaptive splitting: большой интервал делится
-  // пополам (остаток — в свой дек / injector), выполняется своя половина.
+  // пополам (остаток — в свой дек / очередь полосы), выполняется своя половина.
   void RunRange(JobNode *n) {
     RangeBatch *batch = n->batch;
     if (!batch) {
       CompleteSingle(n);
       return;
     }
+    // SAM-121: границы среза для учёта CPU (до CreditDone/Detach ниже).
+    const uint64_t range_t0 = PoolTraceRing::ReadTsc();
     uint32_t lo = n->range_lo;
     uint32_t hi = n->range_hi;
     uint32_t split_min = batch->grain * 4u + 1u;
@@ -2085,6 +2220,9 @@ class HostJobSystem {
       rest->lane = n->lane;
       rest->deadline_tick = n->deadline_tick;
       rest->enqueue_ns = n->enqueue_ns;
+      // SAM-121: сплит идёт мимо SubmitNode — ключи планировщика ставим сами.
+      rest->enqueue_tick = pool_tick_.load(std::memory_order_relaxed);
+      rest->enqueue_seq = sched_seq_.fetch_add(1, std::memory_order_relaxed);
       // Остаток наследует учёт делимого интервала напрямую (без mtx_ и epoch:
       // родитель посчитан ⇒ scope/owner-объекты живы, recycle исключён,
       // эра та же — копируем gen для Detach-сверки).
@@ -2098,7 +2236,7 @@ class HostJobSystem {
       if (rest->scope_ptr)
         rest->scope_ptr->active.fetch_add(1, std::memory_order_acq_rel);
       if (!RouteNode(rest, true)) {
-        // Кольца полны (admission): остаток НЕ потерян — break оставляет hi
+        // Лимит admission: остаток НЕ потерян — break оставляет hi
         // нетронутым, и родительский цикл ниже исполняет весь [lo,hi) инлайн
         // с полным CreditDone. Detach/Free лишь откатывают учёт rest-узла.
         DetachCounted(rest);
@@ -2111,6 +2249,7 @@ class HostJobSystem {
       InvokeJobParItemSEH(n->range_fn, n->range_ctx, i);
       tl_WorkerOffset = 0;
     }
+    AddCpuNs(n, PoolTraceRing::ReadTsc() - range_t0);
     batch->CreditDone(hi - lo);
     DetachCounted(n);
     n->state.store(JobNode::kDone, std::memory_order_release);
@@ -2126,6 +2265,7 @@ class HostJobSystem {
     // stop_requested до дренирования): задача с поднятым флагом до старта не
     // исполняется — сбрасывается с точным учётом.
     bool hard_cancelled = false;
+    bool expired = false;
     if (n->owner_ptr &&
         n->owner_ptr->cancelled.load(std::memory_order_acquire) != 0)
       hard_cancelled = true;
@@ -2133,14 +2273,19 @@ class HostJobSystem {
              n->scope_ptr->stop_requested.load(std::memory_order_acquire) != 0)
       hard_cancelled = true;
     // Кооперативные границы (зеркало Jobs_YieldNow): stop уже поднят или
-    // дедлайн прошёл до старта — не исполняем.
+    // дедлайн прошёл до старта — не исполняем. Протухание между PopLane и
+    // стартом считает просрочки (R6), остальные сбросы — молча, как раньше.
     else if (n->stop_flag && *n->stop_flag != 0)
       hard_cancelled = true;
     else if (n->deadline_tick != 0 &&
              pool_tick_.load(std::memory_order_acquire) > n->deadline_tick)
-      hard_cancelled = true;
+      expired = true;
     if (hard_cancelled) {
       DropNode(n);
+      return;
+    }
+    if (expired) {
+      DropExpired(n);
       return;
     }
     ActiveJobExec exec{};
@@ -2162,6 +2307,9 @@ class HostJobSystem {
     tl_CurrentNode = n;
     tl_CurrentOwner = n->owner_token;
     tl_WorkerOffset = 0;
+    // SAM-121: границы задачи для учёта CPU по owner (rdtsc; перевод в нс
+    // калибровкой SAM-111 в AddCpuNs). До Detach/Complete, пока owner_ptr жив.
+    const uint64_t cpu_t0 = PoolTraceRing::ReadTsc();
     if (n->kind == JobNode::Kind::Single) {
       if (n->fn) {
         void *arg = (n->inline_size != 0) ? static_cast<void *>(n->inline_state)
@@ -2169,6 +2317,7 @@ class HostJobSystem {
         InvokeJobVoidSEH(n->fn, arg);
       }
       tl_WorkerOffset = 0;
+      AddCpuNs(n, PoolTraceRing::ReadTsc() - cpu_t0);
       CompleteSingle(n);
     } else {
       RunRange(n);
@@ -2196,7 +2345,7 @@ class HostJobSystem {
 
     for (;;) {
       // §6.7-М4: Critical глобально первый — даже перед собственным Default.
-      if (JobNode *n = injector_[0].Pop()) {
+      if (JobNode *n = PopLane(0)) {
         RunNode(n);
         continue;
       }
@@ -2209,15 +2358,15 @@ class HostJobSystem {
         continue;
       }
       // Внешний мир, порядок полос (Critical уже опрошен выше).
-      if (JobNode *n = injector_[1].Pop()) {
+      if (JobNode *n = PopLane(1)) {
         RunNode(n);
         continue;
       }
-      if (JobNode *n = injector_[2].Pop()) {
+      if (JobNode *n = PopLane(2)) {
         RunNode(n);
         continue;
       }
-      // Парковка: финальный свип уже сделан выше (pop/steal/injector), ждём
+      // Парковка: финальный свип уже сделан выше (pop/steal/полосы), ждём
       // work-announcement без спина. Предикат перепроверяет дек и кольца под
       // mtx_; push публикует узел через release ДО взятия mtx_ на побудку,
       // поэтому потерянных побудок нет (классический handshake, тот же mtx_).
@@ -2225,8 +2374,8 @@ class HostJobSystem {
         std::unique_lock<std::mutex> lock(mtx_);
         if (stopping_.load(std::memory_order_acquire))
           break;
-        if (!injector_[0].Empty() || !injector_[1].Empty() ||
-            !injector_[2].Empty() || deques_[self]->SizeApprox() > 0)
+        if (!laneq_[0].Empty() || !laneq_[1].Empty() ||
+            !laneq_[2].Empty() || deques_[self]->SizeApprox() > 0)
           continue;
         ++parked_;
         // Холодный путь парковки (пул простаивает): сама запись локов не
@@ -2235,8 +2384,8 @@ class HostJobSystem {
                         static_cast<uint32_t>(self));
         work_cv_.wait(lock, [this, self]() {
           return stopping_.load(std::memory_order_acquire) ||
-                 !injector_[0].Empty() || !injector_[1].Empty() ||
-                 !injector_[2].Empty() || deques_[self]->SizeApprox() > 0;
+                 !laneq_[0].Empty() || !laneq_[1].Empty() ||
+                 !laneq_[2].Empty() || deques_[self]->SizeApprox() > 0;
         });
         if (!stopping_.load(std::memory_order_acquire))
           RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Wake), 0, 0,
@@ -2296,7 +2445,7 @@ public:
       }
       live_batches_.insert(&batch);
     }
-    // Начальная нарезка крупными чанками в injector (Default); воры и
+    // Начальная нарезка крупными чанками в очередь Default; воры и
     // помогающий вызывающий делят их пополам при краже/взятии.
     const uint32_t chunk = batch.grain * 4u + 1u;
     for (uint32_t lo = 0; lo < count; lo += chunk) {
@@ -2321,7 +2470,7 @@ public:
       n->enqueue_ns = SteadyNs();
       const SubmitResult sr = SubmitNode(n);
       if (sr != SubmitResult::kOk) {
-        // Останов или кольца полны (admission): чанк — инлайн, как остаток выше.
+        // Останов или лимит admission: чанк — инлайн, как остаток выше.
         // kVoided: assist уже снял узел из очередей и провёл учёт
         // (Credit/Detach/Abandon) — инлайн БЕЗ повторного Credit/Free.
         for (uint32_t i = lo; i < (std::min)(count, lo + chunk); ++i)
@@ -2437,11 +2586,12 @@ public:
     main_tick_queue_.push_back(item);
   }
 
-  // SAM-115: EvictIfLocked/EvictScopeLocked удалены. Кольца Вьюкова не
-  // поддерживают выборочное выселение по предикату; queued-узлы отменяемого
-  // owner/scope сбрасываются лениво при взятии (cancelled/stop-флаги в RunNode,
-  // как раньше сбрасывались узлы в деках). Жадное выселение осталось только
-  // для main-tick очереди (её задачи — не узлы и не посчитаны).
+  // SAM-115: EvictIfLocked/EvictScopeLocked удалены. Планировщик R6 тоже не
+  // поддерживает выборочное выселение по предикату (интрузивные списки без
+  // скана); queued-узлы отменяемого owner/scope сбрасываются лениво при взятии
+  // (cancelled/stop-флаги в RunNode, как раньше сбрасывались узлы в деках).
+  // Жадное выселение осталось только для main-tick очереди (её задачи — не
+  // узлы и не посчитаны).
   size_t EvictOwnedLocked(uint64_t owner_token) {
     auto mt_new_end =
         std::remove_if(main_tick_queue_.begin(), main_tick_queue_.end(),
@@ -2600,12 +2750,12 @@ public:
       char line[160]{};
       std::snprintf(line, sizeof(line),
                     "[Fentanyl]   inflight owner=0x%llX:%u scope=0x%llX:%u "
-                    "rings=%lld/%lld/%lld\n",
+                    "lanes=%lld/%lld/%lld\n",
                     static_cast<unsigned long long>(owner_token), owner_inf,
                     static_cast<unsigned long long>(scope_id), scope_act,
-                    static_cast<long long>(injector_[0].SizeApprox()),
-                    static_cast<long long>(injector_[1].SizeApprox()),
-                    static_cast<long long>(injector_[2].SizeApprox()));
+                    static_cast<long long>(laneq_[0].SizeApprox()),
+                    static_cast<long long>(laneq_[1].SizeApprox()),
+                    static_cast<long long>(laneq_[2].SizeApprox()));
       OutputDebugStringA(line);
     }
     for (const auto &dq : deques_) {
@@ -2884,9 +3034,12 @@ public:
             AbandonQueuedNode(n);
         }
         deques_.clear();
-        for (auto &ring : injector_) {
-          while (JobNode *n = ring.Pop())
-            AbandonQueuedNode(n);
+        for (auto &lane : laneq_) {
+          JobNode *dn = nullptr;
+          while (lane.DrainOne(dn)) {
+            AbandonQueuedNode(dn);
+            dn = nullptr;
+          }
         }
         // Живые вызывающие ParallelFor ждут на done_cv своих стековых батчей:
         // все индексы либо исполнены, либо донесены выше — отпускаем явно.
@@ -2952,8 +3105,8 @@ public:
       EnsureStartedLocked();
       info.worker_count = worker_count_.load(std::memory_order_relaxed);
       info.queued_total = 0;
-      for (const auto &ring : injector_)
-        info.queued_total += static_cast<uint32_t>(ring.SizeApprox());
+      for (const auto &lane : laneq_)
+        info.queued_total += static_cast<uint32_t>(lane.SizeApprox());
       for (const auto &dq : deques_) {
         const int64_t approx = dq->SizeApprox();
         if (approx > 0)
@@ -3133,7 +3286,7 @@ public:
   // помогающий вызывающий ParallelFor). Critical первый глобально (§6.7-М4),
   // затем свой дек/steal, затем остальные полосы (Critical уже опрошен выше).
   JobNode *HelpOnce() {
-    if (JobNode *n = injector_[0].Pop())
+    if (JobNode *n = PopLane(0))
       return n;
     if (tl_WorkerIndex >= 0 &&
         static_cast<size_t>(tl_WorkerIndex) < deques_.size()) {
@@ -3144,9 +3297,9 @@ public:
       if (JobNode *n =
               TrySteal(static_cast<uint32_t>(tl_WorkerIndex), rng))
         return n;
-      if (JobNode *n = injector_[1].Pop())
+      if (JobNode *n = PopLane(1))
         return n;
-      return injector_[2].Pop();
+      return PopLane(2);
     }
     if (!deques_.empty()) {
       std::mt19937 rng(static_cast<uint32_t>(
@@ -3164,39 +3317,64 @@ public:
         }
       }
     }
-    if (JobNode *n = injector_[1].Pop())
+    if (JobNode *n = PopLane(1))
       return n;
-    return injector_[2].Pop();
+    return PopLane(2);
   }
 
   // Горячий путь Spawn: без mtx_ и аллокаций на обычном пути (TLS-кэш узлов,
-  // lock-free учёт и кольца). Холодные ветви — старт пула (mtx_), stopping_,
-  // пустой реестр/полные кольца (admission → kInvalidJob).
-  uint64_t SubmitDesc(const dota::JobsTaskDesc *desc, uint8_t lane) {
-    if (!desc || !desc->fn || lane > 2 || desc->state_size > 64)
+  // lock-free учёт и шарды планировщика). Холодные ветви — старт пула (mtx_),
+  // stopping_, пустой реестр/лимит admission (→ kInvalidJob + причина).
+  // reject — код SchedReject для TLS вызывающего (nullptr — не отчитываться,
+  // внутренние submit ParallelFor/сплитов).
+  uint64_t SubmitDesc(const dota::JobsTaskDesc *desc, uint8_t lane,
+                      uint8_t *reject = nullptr) {
+    auto set_reject = [&](uint8_t r) noexcept {
+      if (reject)
+        *reject = r;
+    };
+    if (!desc || !desc->fn || lane > 2 || desc->state_size > 64) {
+      set_reject(SchedReject::kBadDesc);
       return 0;
-    if (g_InDllDetach.load(std::memory_order_acquire))
+    }
+    if (g_InDllDetach.load(std::memory_order_acquire)) {
+      set_reject(SchedReject::kNoPool);
       return 0;
+    }
     // Путь каждой задачи: только дешёвая проверка (калибровка уже была).
     EnsurePoolTraceCalibrated();
-    if (stopping_.load(std::memory_order_acquire))
+    if (stopping_.load(std::memory_order_acquire)) {
+      set_reject(SchedReject::kNoPool);
       return 0;
+    }
     if (!started_.load(std::memory_order_acquire)) {
       // Старт — холодный путь под mtx_ (калибровка tsc ~50 мс — до лока).
       CalibratePoolTsc();
       std::lock_guard<std::mutex> lock(mtx_);
-      if (stopping_.load(std::memory_order_acquire))
+      if (stopping_.load(std::memory_order_acquire)) {
+        set_reject(SchedReject::kNoPool);
         return 0;
+      }
       EnsureStartedLocked();
     }
     if (worker_count_.load(std::memory_order_acquire) == 0) {
       // Пул недоступен: честный отказ (0 = не запущено), не тихий дроп
       // с handle, за которым ничего нет.
+      set_reject(SchedReject::kNoPool);
+      return 0;
+    }
+    // Уже протухший дедлайн — отказ сразу (не занимаем очередь задачей,
+    // которая будет сброшена при взятии).
+    if (desc->deadline_tick != 0 &&
+        pool_tick_.load(std::memory_order_acquire) > desc->deadline_tick) {
+      set_reject(SchedReject::kExpired);
       return 0;
     }
     JobNode *n = AllocNode();
-    if (!n)
+    if (!n) {
+      set_reject(SchedReject::kNoPool);
       return 0;
+    }
     n->ResetPayload();
     n->fn = desc->fn;
     if (desc->state_size != 0) {
@@ -3218,13 +3396,19 @@ public:
     const uint64_t id = n->wait_id;
     const SubmitResult sr = SubmitNode(n);
     if (sr != SubmitResult::kOk) {
-      // Останов или кольца полны (admission): handle недействителен.
-      // kRefused — узел наш, назад в кэш; kVoided — assist уже учёл и убрал
-      // узел (Abandon), handle не выдаём.
-      if (sr == SubmitResult::kRefused)
+      // kRefused — admission (лимит) или транзиентная epoch-гонка: узел наш,
+      // назад в кэш; вызывающий может повторить — причина Busy. kVoided —
+      // assist уже учёл и убрал узел (Abandon) в окне Shutdown: handle не
+      // выдаём, причина NoPool.
+      if (sr == SubmitResult::kRefused) {
         FreeNode(n);
+        set_reject(SchedReject::kBusy);
+      } else {
+        set_reject(SchedReject::kNoPool);
+      }
       return 0;
     }
+    set_reject(SchedReject::kNone);
     // Трейс submit (lock-free, поведение пула не меняет).
     RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Submit),
                     desc->owner_token, id,
@@ -3234,17 +3418,88 @@ public:
 
   // Невалидная полоса — честный отказ (0), как LaneSubmit: тихого маппинга
   // в Default нет, SubmitDesc отклоняет lane>2.
+  // SAM-121: исход — в TLS вызывающего (потоковый LastRejectReason).
   uint64_t Spawn(const dota::JobsTaskDesc *desc) {
-    if (!desc || desc->lane > 2)
+    if (!desc || desc->lane > 2) {
+      tl_LastReject = SchedReject::kBadDesc;
       return 0;
-    return SubmitDesc(desc, desc->lane);
+    }
+    uint8_t r = SchedReject::kNone;
+    const uint64_t h = SubmitDesc(desc, desc->lane, &r);
+    tl_LastReject = (h != 0) ? SchedReject::kNone : r;
+    return h;
   }
 
   // Полоса — явный параметр (побеждает desc->lane); Spawn читает desc->lane.
   uint64_t LaneSubmit(uint8_t lane, const dota::JobsTaskDesc *desc) {
-    if (lane > 2)
+    if (lane > 2) {
+      tl_LastReject = SchedReject::kBadDesc;
       return 0;
-    return SubmitDesc(desc, lane);
+    }
+    uint8_t r = SchedReject::kNone;
+    const uint64_t h = SubmitDesc(desc, lane, &r);
+    tl_LastReject = (h != 0) ? SchedReject::kNone : r;
+    return h;
+  }
+
+  // SAM-121: конфиг планировщика хоста (холодный путь; env — один раз при
+  // первом старте пула, дальше только явные вызовы).
+  void ApplySchedEnvOnce() {
+    std::call_once(sched_env_once_, [this] {
+      if (const char *v = std::getenv("FENTANYL_JOBS_AGING_TICKS")) {
+        if (const unsigned long k = std::strtoul(v, nullptr, 10);
+            k <= 1000000u)
+          sched_aging_k_.store(static_cast<uint32_t>(k),
+                               std::memory_order_relaxed);
+      }
+      if (const char *v = std::getenv("FENTANYL_JOBS_DRR_QUANTUM")) {
+        if (const unsigned long q = std::strtoul(v, nullptr, 10);
+            q >= 1u && q <= 1024u)
+          sched_quantum_.store(static_cast<uint32_t>(q),
+                               std::memory_order_relaxed);
+      }
+      if (const char *v = std::getenv("FENTANYL_JOBS_MAX_QUEUED")) {
+        if (const unsigned long m = std::strtoul(v, nullptr, 10);
+            m >= 1u && m <= 1000000u)
+          sched_max_queued_.store(static_cast<uint32_t>(m),
+                                  std::memory_order_relaxed);
+      }
+    });
+  }
+
+  bool SetScheduling(uint32_t aging_k, uint32_t quantum, uint32_t max_queued) {
+    sched_aging_k_.store(aging_k, std::memory_order_relaxed);
+    sched_quantum_.store(quantum >= 1u ? quantum : 1u,
+                         std::memory_order_relaxed);
+    sched_max_queued_.store(max_queued >= 1u ? max_queued : 1u,
+                            std::memory_order_relaxed);
+    return true;
+  }
+
+  bool SetOwnerWeight(uint64_t owner, uint32_t weight) {
+    owner_weights_.Set(owner, weight);
+    return true;
+  }
+
+  // Счётчики R6 для оверлея (R10) и governor (R5); 0 — owner неизвестен.
+  uint64_t OwnerCpuNs(uint64_t owner) const {
+    std::lock_guard<std::mutex> lock(mtx_);
+    auto it = owner_states_.find(owner);
+    return (it != owner_states_.end())
+               ? it->second->cpu_ns.load(std::memory_order_relaxed)
+               : 0;
+  }
+
+  uint64_t OwnerExpired(uint64_t owner) const {
+    std::lock_guard<std::mutex> lock(mtx_);
+    auto it = owner_states_.find(owner);
+    return (it != owner_states_.end())
+               ? it->second->expired.load(std::memory_order_relaxed)
+               : 0;
+  }
+
+  uint64_t AgedPromoted() const noexcept {
+    return aged_promoted_.load(std::memory_order_relaxed);
   }
 
   // Терминальность handle: stale generation (узел переиспользован или слот не
@@ -3330,6 +3585,11 @@ public:
   }
 
   void Join2(uint64_t a, uint64_t b) {
+    // SAM-121: наследование приоритета — до ожидания: задача полосы L,
+    // ждущая queued-задачу ниже L, поднимает её до L (только из задачи пула).
+    MaybeBoost(a);
+    if (b != 0 && b != a)
+      MaybeBoost(b);
     if (a != 0)
       WaitHandle(a);
     if (b != 0 && b != a)
@@ -3645,6 +3905,7 @@ uint64_t Jobs_TickRemainingNs();
 uint64_t Jobs_SnapshotAcquire(uint32_t tick);
 void Jobs_SnapshotRelease(uint64_t snap_handle);
 uint64_t Jobs_LaneSubmit(uint8_t lane, const dota::JobsTaskDesc *desc);
+uint8_t Jobs_LastRejectReason(); // SAM-121 (реализация — schema_bridge_abi_services.cpp)
 int32_t Render_LoadFont(std::string_view /*name*/, uint32_t /*flags*/,
                         int32_t /*weight*/);                  // L7578
 dota::Vec2 Render_ScreenSize();                               // L7583

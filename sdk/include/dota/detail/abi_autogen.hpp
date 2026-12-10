@@ -10,7 +10,8 @@ namespace dota::detail {
 // таблицы только с инкрементом версии).
 // Round-1: +Jobs_ParallelForEx (min_batch-подсказка п.5) → 0x0013.
 // SAM-87: +pin/pin-count (ABI-отпечаток из DOTA_SDK_API_TABLE) → 0x0014.
-inline constexpr uint32_t kCurrentApiVersion = 0x0014'0000u;
+// SAM-121: +Jobs_LastRejectReason (причина отказа Spawn/LaneSubmit) → 0x0015.
+inline constexpr uint32_t kCurrentApiVersion = 0x0015'0000u;
 
 // SAM-87: compile-time ABI-отпечаток: FNV-1a по строкам "ret|name|args"
 // каждого X-записа в порядке таблицы. Покрывает имена, сигнатуры и порядок;
@@ -30,16 +31,16 @@ inline constexpr uint32_t kApiPin =
     ApiPinCombine(kApiPinSeeds, sizeof(kApiPinSeeds) / sizeof(kApiPinSeeds[0]));
 inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
     sizeof(kApiPinSeeds) / sizeof(kApiPinSeeds[0]));
-// SAM-87: hex-пин закреплён литералом (== recomputed 0xC80096D8 при 533
-// записях); static_assert сравнивает с литералом и ловит дрейф таблицы.
-// При изменении таблицы обновить ОБА литерала, kPinnedApiPin и версию
-// (AGENTS.md п.4); `just verify` печатает пересчитанный pin.
-inline constexpr uint32_t kPinnedApiPin = 0xC80096D8u;
-inline constexpr uint32_t kPinnedApiCount = 533u;
-static_assert(kApiPin == 0xC80096D8u,
+// SAM-87: hex-пин закреплён литералом (== recomputed 0xBB1668AF при 534
+// записях, SAM-121); static_assert сравнивает с литералом и ловит дрейф
+// таблицы. При изменении таблицы обновить ОБА литерала, kPinnedApiPin и
+// версию (AGENTS.md п.4); `just verify` печатает пересчитанный pin.
+inline constexpr uint32_t kPinnedApiPin = 0xBB1668AFu;
+inline constexpr uint32_t kPinnedApiCount = 534u;
+static_assert(kApiPin == 0xBB1668AFu,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
-static_assert(kApiCount == 533u,
+static_assert(kApiCount == 534u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiCount and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 
