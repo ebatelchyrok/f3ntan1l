@@ -142,8 +142,6 @@ struct Mana {
     constexpr auto operator<=>(const Mana&) const = default;
     friend constexpr bool operator==(Mana a, float b) noexcept { return a.value == b; }
     friend constexpr auto operator<=>(Mana a, float b) noexcept { return a.value <=> b; }
-    friend constexpr Mana operator+(Mana a, float b) noexcept { return Mana{a.value + b}; }
-    friend constexpr Mana operator-(Mana a, float b) noexcept { return Mana{a.value - b}; }
 };
 
 struct Health {
