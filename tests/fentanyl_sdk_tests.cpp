@@ -13228,6 +13228,131 @@ bool RunSuite43Sam126(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE SAM-129 (Config→меню/persist, hot reload) ===
+enum class Sam129Mode : int32_t { Off = 0, Soft = 1, Hard = 2 };
+static constexpr std::string_view kSam129ModeLabels[] = {"Off", "Soft",
+                                                         "Hard"};
+
+struct Sam129CfgV1 {
+  config::Toggle enabled{true};
+  config::Slider<Distance> radius{900_u, 300_u, 1500_u};
+  config::Key key{static_cast<int32_t>(Enum::KeyCode::Space)};
+  config::Choice<Sam129Mode> mode{Sam129Mode::Soft, kSam129ModeLabels};
+  config::PriorityList<AbilityId> order{AbilityId::LionImpale,
+                                        AbilityId::LionVoodoo};
+  const char *radius_label = "Radius";
+  int loops = 3;
+  float factor = 1.5f;
+};
+struct Sam129PlugV1 {
+  Sam129CfgV1 cfg{};
+  int hits = 0;
+  float acc = 0.0f;
+};
+
+// v2: radius сменил тип (Slider->Toggle), order/factor удалены (factor был
+// float — имя переиспользовано под int), extra/fresh — новые поля.
+struct Sam129CfgV2 {
+  config::Toggle enabled{true};
+  config::Toggle radius{false};
+  config::Key key{static_cast<int32_t>(Enum::KeyCode::Space)};
+  config::Choice<Sam129Mode> mode{Sam129Mode::Off, kSam129ModeLabels};
+  const char *radius_label = "Radius";
+  int loops = 0;
+  int factor = 0;
+  config::Slider<float> extra{1.0f, 0.0f, 2.0f};
+};
+struct Sam129PlugV2 {
+  Sam129CfgV2 cfg{};
+  int hits = 0;
+  float acc = 0.0f;
+  int fresh = 42;
+};
+
+static bool g_sam129_task_ran = false;
+
+bool RunSuiteSam129(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-129] Config menu/persist + hot reload...\n");
+  host.MockReset();
+  (void)PopAllOrders(host);
+
+  // 1. Дерево виджетов из Config всех типов + подписи.
+  dota::Plugin<Sam129PlugV1> desc1{.name = "SAM-129 cfg", .lane_weight = 1};
+  dota::PluginCallbacks cb1{};
+  CHECK(desc1.Register(api, &cb1));
+  CHECK(cb1.instance != nullptr);
+  CHECK(cb1.OnLoad(cb1.instance));
+  auto *p1 = static_cast<Sam129PlugV1 *>(cb1.instance);
+  CHECK(p1->cfg.enabled.widget_ != 0);
+  CHECK(p1->cfg.radius.widget_ != 0);
+  CHECK(p1->cfg.key.widget_ != 0);
+  CHECK(p1->cfg.mode.widget_ != 0);
+  CHECK(p1->cfg.order.widget_ != 0);
+  CHECK(api->Menu_GetBool(p1->cfg.enabled.widget_) == true);
+  CHECK(api->Menu_GetFloat(p1->cfg.radius.widget_) == 900.0f);
+  CHECK(api->Menu_GetInt(p1->cfg.mode.widget_) == 1); // Soft
+  Hash32 got_order[8]{};
+  CHECK(api->Menu_GetPriorityOrder(p1->cfg.order.widget_, got_order, 8) == 2);
+  CHECK(got_order[0] == static_cast<Hash32>(AbilityId::LionImpale));
+  CHECK(got_order[1] == static_cast<Hash32>(AbilityId::LionVoodoo));
+  CHECK(config::FieldLabel(p1->cfg, "radius") == "Radius");
+  CHECK(config::FieldLabel(p1->cfg, "enabled") == "enabled");
+
+  // 2. Persist: изменить -> сохранить -> сбросить -> загрузить.
+  p1->cfg.enabled.Set(false);
+  p1->cfg.radius.Set(Distance{1200.0f});
+  p1->cfg.mode.Set(Sam129Mode::Hard);
+  p1->hits = 7;
+  CHECK(config::SavePersisted(p1->cfg, "SAM-129 cfg"));
+  Sam129CfgV1 fresh_cfg{};
+  CHECK(config::LoadPersisted(fresh_cfg, "SAM-129 cfg"));
+  CHECK(fresh_cfg.enabled.Get() == false);
+  CHECK(fresh_cfg.radius.Get().units == 1200.0f);
+  CHECK(fresh_cfg.mode.Get() == Sam129Mode::Hard);
+  CHECK(fresh_cfg.loops == 3);
+
+  // 3. Hot reload v1 -> v2: совпавшие имя+тип перенесены, новое по
+  // умолчанию, удалённое/со сменой типа — в лог без ошибки.
+  // OnUnload кладёт stash в арену хоста и сохраняет persist.
+  cb1.OnUnload(cb1.instance);
+  dota::Plugin<Sam129PlugV2> desc2{.name = "SAM-129 cfg", .lane_weight = 1};
+  dota::PluginCallbacks cb2{};
+  CHECK(desc2.Register(api, &cb2));
+  CHECK(cb2.OnLoad(cb2.instance));
+  auto *p2 = static_cast<Sam129PlugV2 *>(cb2.instance);
+  CHECK(p2->hits == 7);                    // состояние пережило reload
+  CHECK(p2->cfg.enabled.Get() == false);   // Toggle совпал
+  CHECK(p2->cfg.mode.Get() == Sam129Mode::Hard);
+  CHECK(p2->cfg.loops == 3);
+  CHECK(p2->cfg.radius.Get() == false);    // тип сменён: default, не мусор
+  CHECK(p2->cfg.factor == 0);              // float->int: default
+  CHECK(p2->cfg.extra.Get() == 1.0f);      // новое поле: default
+  CHECK(p2->fresh == 42);
+  cb2.OnUnload(cb2.instance);
+
+  // 4. Задачи в полёте отменены: ни одна не исполнилась после выгрузки.
+  dota::Plugin<Sam129PlugV1> desc3{.name = "SAM-129 tasks", .lane_weight = 1};
+  dota::PluginCallbacks cb3{};
+  CHECK(desc3.Register(api, &cb3));
+  CHECK(cb3.OnLoad(cb3.instance));
+  const size_t quota_before = api->Crt_GetQuotaUsedBytes();
+  g_sam129_task_ran = false;
+  dota::Tick<dota::TickPhase::Think> think_tick{};
+  think_tick.Spawn([]() noexcept { g_sam129_task_ran = true; });
+  think_tick.Spawn(dota::Task<void>::Completed());
+  CHECK(api->Crt_GetQuotaUsedBytes() > quota_before);
+  cb3.OnUnload(cb3.instance);
+  for (uint32_t t = 2; t < 7; ++t)
+    host.Tick(t, 0.033f);
+  CHECK(!g_sam129_task_ran);
+  CHECK(api->Crt_GetQuotaUsedBytes() == quota_before);
+
+  host.MockReset();
+  std::printf("[Suite SAM-129] PASSED\n");
+  return true;
+}
+
 // ==================== SUITE 40 (SAM-62 verb coverage) ====================
 // Runs as RunSuite40Sam62: dev already defines RunSuite40 (SAM-65 reference
 // practices) with the same signature. Both run from main().
@@ -16732,6 +16857,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite40Sam62(host, api);
   ok = ok && RunSuite42(host, api);
   ok = ok && RunSuite43Sam126(host, api);
+  ok = ok && RunSuiteSam129(host, api);
   ok = ok && RunSuite40Sam63(host, api);
   // RunSuite40Sam65 — переименованный RunSuite40 из dev (тот же сьют
   // «SAM-65 reference practices», тело на той же позиции в файле; старое имя

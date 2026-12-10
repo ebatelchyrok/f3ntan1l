@@ -840,4 +840,9 @@
   X(void, Jobs_ParallelForEx,                                                 \
     (uint32_t count, void (*fn)(void *ctx, uint32_t idx), void *ctx,           \
      uint32_t min_batch))                                                     \
-  X(uint8_t, Jobs_LastRejectReason, ())
+  X(uint8_t, Jobs_LastRejectReason, ())                                           \
+                                                                               \
+  /* SAM-129 hot reload: host-arena copy of the plugin instance, surviving   \
+   * unload; the new version restores fields whose name and type match. */    \
+  X(void, Reload_StashState, (const void *data, size_t size))                  \
+  X(size_t, Reload_TakeState, (void *out, size_t cap))

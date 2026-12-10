@@ -541,6 +541,45 @@ void HotState_Remove(dota::Hash64 key_hash) {
   }
 }
 
+// SAM-129: reload stash — host-owned bytes surviving plugin unload. The old
+// version copies its serialized instance here (no unloaded memory is ever
+// read back: Stash copies in, Take copies out), the new version takes them
+// destructively right after load. Capped: an oversized instance is truncated,
+// the codec header still parses and matching fields restore.
+namespace {
+std::mutex g_ReloadStashMtx;
+std::vector<uint8_t> g_ReloadStash;
+} // namespace
+
+void Reload_StashState(const void *data, size_t size) {
+  constexpr size_t kCap = 65536;
+  std::lock_guard<std::mutex> lock(g_ReloadStashMtx);
+  g_ReloadStash.clear();
+  if (!data || size == 0)
+    return;
+  const size_t n = (std::min)(size, kCap);
+  const auto *bytes = static_cast<const uint8_t *>(data);
+  g_ReloadStash.assign(bytes, bytes + n);
+}
+
+size_t Reload_TakeState(void *out, size_t cap) {
+  std::lock_guard<std::mutex> lock(g_ReloadStashMtx);
+  const size_t n = g_ReloadStash.size();
+  // Size-проба (out == nullptr) непирующая: вызывающий сначала узнаёт need,
+  // потом забирает данные одним чтением; чужой stash возвращается через
+  // Reload_StashState и ждёт своего плагина.
+  if (!out || !cap)
+    return n;
+  const size_t m = (std::min)(n, cap);
+  if (m) {
+    std::memcpy(out, g_ReloadStash.data(), m);
+    g_ReloadStash.erase(g_ReloadStash.begin(),
+                        g_ReloadStash.begin() +
+                            static_cast<ptrdiff_t>(m));
+  }
+  return n;
+}
+
 // ==================== Hash-gated engine bridge (fail-closed) ====================
 // Declared in host/include/engine_bridge.hpp, bound via DOTA_SDK_API_TABLE.
 // No new strings, RVAs, or vtable slots: every gate resolves through a live
