@@ -10100,6 +10100,76 @@ bool RunSuite21b_AuditBuffer(const HostBindings &host) {
   const std::vector<uint8_t> tiny{0x4D, 0x5A, 0x00};
   CHECK(host.CoffAuditBuffer(tiny.data(), tiny.size(), err, sizeof(err)) ==
         coff21::kAuditTruncated);
+
+  // Hostile objects: reject without crashing (host AuditCode ids:
+  // UnresolvedReloc=8, MissingEntry=9).
+  auto no_entry = coff21::CraftObj({{".text", coff21::kCodeChars, {0xC3}}},
+                                   {}, {{"memcpy", 0, 0}});
+  CHECK(host.CoffAuditBuffer(no_entry.data(), no_entry.size(), err,
+                             sizeof(err)) == 9);
+  auto bad_sym = coff21::CraftObj(
+      {{".text", coff21::kCodeChars, {0xC3, 0xC3, 0xC3, 0xC3}}}, {{0, 0, 2, 4}},
+      {{"DotaPluginEntry", 0, 1}, {"memcpy", 0, 0}});
+  CHECK(host.CoffAuditBuffer(bad_sym.data(), bad_sym.size(), err,
+                             sizeof(err)) == 8);
+  auto bad_patch = coff21::CraftObj(
+      {{".text", coff21::kCodeChars, {0xC3, 0xC3}}}, {{0, 16, 1, 4}},
+      {{"DotaPluginEntry", 0, 1}, {"memcpy", 0, 0}});
+  CHECK(host.CoffAuditBuffer(bad_patch.data(), bad_patch.size(), err,
+                             sizeof(err)) == coff21::kAuditTruncated);
+  auto raw_oob = coff21::GoodObj();
+  raw_oob[36] = 0x00;
+  raw_oob[37] = 0x00;
+  raw_oob[38] = 0x10;
+  raw_oob[39] = 0x00; // SizeOfRawData of section 0 = 0x100000 (past EOF)
+  CHECK(host.CoffAuditBuffer(raw_oob.data(), raw_oob.size(), err,
+                             sizeof(err)) == coff21::kAuditTruncated);
+
+  // strtab offset OOB: long external name with its offset patched past EOF.
+  auto read_u32le = [](const std::vector<uint8_t> &v, size_t at) {
+    return static_cast<uint32_t>(v[at]) |
+           (static_cast<uint32_t>(v[at + 1]) << 8) |
+           (static_cast<uint32_t>(v[at + 2]) << 16) |
+           (static_cast<uint32_t>(v[at + 3]) << 24);
+  };
+  auto str_oob = coff21::CraftObj(
+      {{".text", coff21::kCodeChars, {0xC3}}}, {},
+      {{"DotaPluginEntry", 0, 1}, {"VeryLongExternalNameForStrtab", 0, 0}});
+  const uint32_t oob_sym = read_u32le(str_oob, 8) + 18; // 2nd symbol
+  str_oob[oob_sym + 4] = 0xFF;
+  str_oob[oob_sym + 5] = 0xFF;
+  str_oob[oob_sym + 6] = 0xFF;
+  str_oob[oob_sym + 7] = 0x0F; // name offset = 0x0FFFFFFF (past strtab)
+  CHECK(host.CoffAuditBuffer(str_oob.data(), str_oob.size(), err,
+                             sizeof(err)) == coff21::kAuditTruncated);
+
+  // strtab offset into the size field (< 4): corruption, never a name.
+  auto str_low = coff21::CraftObj(
+      {{".text", coff21::kCodeChars, {0xC3}}}, {},
+      {{"DotaPluginEntry", 0, 1}, {"VeryLongExternalNameForStrtab", 0, 0}});
+  const uint32_t low_sym = read_u32le(str_low, 8) + 18;
+  str_low[low_sym + 4] = 0x02;
+  str_low[low_sym + 5] = 0x00;
+  str_low[low_sym + 6] = 0x00;
+  str_low[low_sym + 7] = 0x00; // name offset = 2 (inside strtab size)
+  CHECK(host.CoffAuditBuffer(str_low.data(), str_low.size(), err,
+                             sizeof(err)) == coff21::kAuditTruncated);
+
+  // Unterminated strtab: drop the trailing NUL and shrink the size field.
+  auto str_unterm = coff21::CraftObj(
+      {{".text", coff21::kCodeChars, {0xC3}}}, {},
+      {{"DotaPluginEntry", 0, 1}, {"VeryLongExternalNameForStrtab", 0, 0}});
+  const uint32_t u_sym_ptr = read_u32le(str_unterm, 8);
+  const uint32_t u_nsym = read_u32le(str_unterm, 12);
+  const size_t u_str_off = u_sym_ptr + static_cast<size_t>(u_nsym) * 18;
+  const uint32_t u_sz = read_u32le(str_unterm, u_str_off);
+  str_unterm[u_str_off] = static_cast<uint8_t>((u_sz - 1) & 0xFF);
+  str_unterm[u_str_off + 1] = static_cast<uint8_t>(((u_sz - 1) >> 8) & 0xFF);
+  str_unterm[u_str_off + 2] = static_cast<uint8_t>(((u_sz - 1) >> 16) & 0xFF);
+  str_unterm[u_str_off + 3] = static_cast<uint8_t>(((u_sz - 1) >> 24) & 0xFF);
+  str_unterm.pop_back(); // remove the final NUL: name runs to the end
+  CHECK(host.CoffAuditBuffer(str_unterm.data(), str_unterm.size(), err,
+                             sizeof(err)) == coff21::kAuditTruncated);
   std::printf("[Suite 21b] PASSED\n");
   return true;
 }
