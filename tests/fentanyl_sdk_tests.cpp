@@ -10016,13 +10016,23 @@ bool RunSuite21a_ExternTable(const HostBindings &host) {
         cat == static_cast<uint32_t>(Cat::Memory));
   CHECK(host.CoffCheckExternal("memmove", &cat) &&
         cat == static_cast<uint32_t>(Cat::Memory));
+  CHECK(host.CoffCheckExternal("memset", &cat) &&
+        cat == static_cast<uint32_t>(Cat::Memory));
+  CHECK(host.CoffCheckExternal("memcmp", &cat) &&
+        cat == static_cast<uint32_t>(Cat::Memory));
   CHECK(host.CoffCheckExternal("strlen", &cat) &&
         cat == static_cast<uint32_t>(Cat::String));
   CHECK(host.CoffCheckExternal("strcmp", &cat) &&
         cat == static_cast<uint32_t>(Cat::String));
+  CHECK(host.CoffCheckExternal("strnlen", &cat) &&
+        cat == static_cast<uint32_t>(Cat::String));
+  CHECK(host.CoffCheckExternal("strncmp", &cat) &&
+        cat == static_cast<uint32_t>(Cat::String));
   CHECK(host.CoffCheckExternal("hypotf", &cat) &&
         cat == static_cast<uint32_t>(Cat::Math));
   CHECK(host.CoffCheckExternal("sqrtf", &cat) &&
+        cat == static_cast<uint32_t>(Cat::Math));
+  CHECK(host.CoffCheckExternal("atan2f", &cat) &&
         cat == static_cast<uint32_t>(Cat::Math));
   CHECK(host.CoffCheckExternal("snprintf", &cat) &&
         cat == static_cast<uint32_t>(Cat::Format));
@@ -10089,6 +10099,15 @@ bool RunSuite21b_AuditBuffer(const HostBindings &host) {
                        {}, {{"DotaPluginEntry", 0, 1}, {"memcpy", 0, 0}});
   CHECK(host.CoffAuditBuffer(xcu.data(), xcu.size(), err, sizeof(err)) ==
         coff21::kAuditXcu);
+
+  // Zero-filled .CRT$XCU (no dynamic initializers, e.g. a Scheduler-registry
+  // style all-zero slot) is tolerated with a diagnostic, never executed.
+  auto xcu_zero =
+      coff21::CraftObj({{".text", coff21::kCodeChars, {0xC3}},
+                        {".CRT$XCU", 0x40401040, {0, 0, 0, 0, 0, 0, 0, 0}}},
+                       {}, {{"DotaPluginEntry", 0, 1}, {"memcpy", 0, 0}});
+  CHECK(host.CoffAuditBuffer(xcu_zero.data(), xcu_zero.size(), err,
+                             sizeof(err)) == coff21::kAuditOk);
 
   // Reloc type 2 (ADDR32) is not handled by the loader -> deny.
   auto bad_reloc = coff21::CraftObj(
@@ -13799,6 +13818,8 @@ bool RunSuite42(const HostBindings &host,
   std::printf("[Suite 42] SAM-61 fn:: time + math...\n");
   (void)host;
   (void)api;
+  const fn::CrtApi* saved = fn::CrtApiTable();
+  CHECK(saved != nullptr);
   // Deadline: pure budget math (no host clock needed).
   {
     constexpr fn::Deadline d = fn::Deadline::At(10.0);
@@ -13821,8 +13842,6 @@ bool RunSuite42(const HostBindings &host,
   // After()/NowSeconds()/math on a dead clock abort by design (FN_ASSERT) and
   // stay uncovered — probing them would kill the runner, not test it.
   {
-    const fn::CrtApi* saved = fn::CrtApiTable();
-    CHECK(saved != nullptr);
     fn::InitCrt(nullptr);
     const bool unbound_seen = !fn::HasClock();
     fn::InitCrt(saved);
@@ -13843,6 +13862,108 @@ bool RunSuite42(const HostBindings &host,
     const bool none_seen = !fn::HasClock();
     fn::InitCrt(saved);
     CHECK(none_seen);
+    CHECK(fn::HasClock());
+  }
+  // fn::Log: levels 0..3 over the CrtApi Log verb (StrBuf formats, the host
+  // Log_Write sinks via BoundLogEmit). Unbound table or null verb: no-op,
+  // never aborts. The table is restored BEFORE every CHECK (see above).
+  {
+    static fn::CrtApi log_fake{};
+    log_fake = *saved;
+    struct Capture {
+      uint8_t level = 0xFF;
+      char text[32]{};
+      size_t len = 0;
+      int calls = 0;
+    };
+    static Capture cap{};
+    log_fake.Log = [](uint8_t level, const char* msg, size_t len) noexcept {
+      cap.calls++;
+      cap.level = level;
+      const size_t n = len < sizeof(cap.text) - 1 ? len : sizeof(cap.text) - 1;
+      if (msg && n > 0) std::memcpy(cap.text, msg, n);
+      cap.text[n] = '\0';
+      cap.len = n;
+    };
+    fn::InitCrt(&log_fake);
+    cap = Capture{};
+    fn::StrBuf<64> buf;
+    buf.Append("tick=").AppendUInt(42);
+    fn::Log(fn::LogLevel::Info, buf);
+    const int one_call = cap.calls;
+    const uint8_t info_level = cap.level;
+    char info_text[32]{};
+    std::memcpy(info_text, cap.text, sizeof(info_text));
+    fn::Log(fn::LogLevel::Debug, "");
+    const int two_calls = cap.calls;
+    const size_t empty_len = cap.len;
+    fn::Log(fn::LogLevel::Warn, "w");
+    log_fake.Log = nullptr;
+    fn::Log(fn::LogLevel::Error, "dropped");
+    const int still_three = cap.calls;
+    fn::InitCrt(nullptr);
+    fn::Log(fn::LogLevel::Error, "dropped");
+    const int still_three_unbound = cap.calls;
+    fn::InitCrt(saved);
+    dota::detail::BoundLogEmit(1, nullptr, 0); // real thunk, null-safe no-op
+    CHECK(one_call == 1);
+    CHECK(info_level == 1);
+    CHECK(std::strcmp(info_text, "tick=42") == 0);
+    CHECK(two_calls == 2);
+    CHECK(empty_len == 0);
+    CHECK(still_three == 3);
+    CHECK(still_three_unbound == 3);
+    CHECK(fn::HasClock());
+  }
+  // fn::Crash / FN_ASSERT: report (msg, file, line) to CrtApi::Panic,
+  // never through exceptions (the verb type is noexcept, like Log).
+  // The aborting bodies (FN_ASSERT-false, Crash) would hang the runner by
+  // design, so they stay unexecuted here — like the dead-clock probes above.
+  // What IS executed: the noexcept contract (static), the true-condition
+  // silent path, and the (msg, file, line) forwarding through
+  // detail::PanicReport, the single report step both abort paths share.
+  {
+    static_assert(noexcept(fn::detail::PanicReport("m", "f", 1)));
+    static_assert(noexcept(fn::Crash("m", "f", 1)));
+    struct Capture {
+      const char* msg = nullptr;
+      const char* file = nullptr;
+      int32_t line = 0;
+      int calls = 0;
+    };
+    static Capture cap{};
+    static fn::CrtApi crash_fake{};
+    crash_fake = *saved;
+    crash_fake.Panic = [](const char* m, const char* f, int32_t l) noexcept {
+      cap.msg = m;
+      cap.file = f;
+      cap.line = l;
+      cap.calls++;
+    };
+    // The stub must satisfy the noexcept verb type (a throwing stub would
+    // not compile against it, and would std::terminate via PanicAbort).
+    void (*panic_verb)(const char*, const char*, int32_t) noexcept =
+        crash_fake.Panic;
+    (void)panic_verb;
+    fn::InitCrt(&crash_fake);
+    cap = Capture{};
+    FN_ASSERT(1 == 1, "silent");
+    const int silent_calls = cap.calls;
+    fn::detail::PanicReport("boom-crash", __FILE__, 1234);
+    const int one_call = cap.calls;
+    const char* seen_msg = cap.msg;
+    const char* seen_file = cap.file;
+    const int32_t seen_line = cap.line;
+    fn::InitCrt(nullptr);
+    fn::detail::PanicReport("dropped", "f", 1); // unbound table: no-op
+    const int still_one = cap.calls;
+    fn::InitCrt(saved);
+    CHECK(silent_calls == 0);
+    CHECK(one_call == 1);
+    CHECK(seen_msg && std::strcmp(seen_msg, "boom-crash") == 0);
+    CHECK(seen_file && std::strstr(seen_file, "fentanyl_sdk_tests") != nullptr);
+    CHECK(seen_line == 1234);
+    CHECK(still_one == 1);
     CHECK(fn::HasClock());
   }
   // Deadline against the host wall clock (bound via InitControlledRuntimes).
