@@ -89,11 +89,8 @@ public:
 
   // Raw put: replaces the record under key, or claims a free slot.
   // False when size exceeds MaxRecord or the store is full (old record kept).
-  // Runtime only: byte reinterpretation through void* is not permitted in
-  // constant evaluation (same rule as fn::HashBytes) — constexpr callers
-  // use the typed Put<T> below, which copies through bit_cast arrays.
-  bool Put(uint32_t key, uint32_t version, const void *data,
-           size_t size) noexcept {
+  constexpr bool Put(uint32_t key, uint32_t version, const void *data,
+                     size_t size) noexcept {
     if (size > MaxRecord || (data == nullptr && size > 0))
       return false;
     Entry *slot = Find(key);
@@ -120,9 +117,8 @@ public:
   }
 
   // Raw get: true only on key + version + size match; out untouched else.
-  // Runtime only, same void* rule as the raw Put above.
-  bool Get(uint32_t key, uint32_t version, void *out,
-           size_t size) const noexcept {
+  constexpr bool Get(uint32_t key, uint32_t version, void *out,
+                     size_t size) const noexcept {
     const Entry *slot = Find(key);
     if (slot == nullptr || slot->version != version || slot->size != size ||
         (out == nullptr && size > 0))

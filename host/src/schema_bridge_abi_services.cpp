@@ -67,6 +67,19 @@
 namespace host_impl {
 namespace {
 
+// SEH-only inner helper (no destructible locals: no guard, no lock, no
+// std:: types — MSVC C2712 forbids __try next to objects that need
+// unwinding under /EHsc). The guard and the disable-on-crash lock stay in
+// FireMenuCallback below, mirroring CallEntryInner/InvokeSubscriberSEH.
+bool InvokeMenuCallbackInner(void (*cb)(void *), void *ctx) noexcept {
+  __try {
+    cb(ctx);
+    return true;
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    return false;
+  }
+}
+
 // Fire one menu callback with both host-hardening guards: unload liveness
 // (mirrors the EventBus::Publish liveness guard) plus SEH crash containment.
 // The unload sweep can miss untracked callbacks (DLL / test-harness paths),
@@ -84,21 +97,19 @@ void FireMenuCallback(uint64_t widget_id, void (*cb)(void *), void *ctx) {
     return;
   host::PluginDispatchGuard guard(
       host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-  __try {
-    cb(ctx);
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    char msg[160]{};
-    std::snprintf(msg, sizeof(msg),
-                  "[Fentanyl] SEH exception in menu callback (widget=%llu); "
-                  "disabling the crashing callback\n",
-                  static_cast<unsigned long long>(widget_id));
-    OutputDebugStringA(msg);
-    std::lock_guard<std::mutex> lock(host::g_MenuMtx);
-    auto it = host::g_MenuWidgets.find(widget_id);
-    if (it != host::g_MenuWidgets.end() && it->second.cb == cb) {
-      it->second.cb = nullptr;
-      it->second.cb_ctx = nullptr;
-    }
+  if (InvokeMenuCallbackInner(cb, ctx))
+    return;
+  char msg[160]{};
+  std::snprintf(msg, sizeof(msg),
+                "[Fentanyl] SEH exception in menu callback (widget=%llu); "
+                "disabling the crashing callback\n",
+                static_cast<unsigned long long>(widget_id));
+  OutputDebugStringA(msg);
+  std::lock_guard<std::mutex> lock(host::g_MenuMtx);
+  auto it = host::g_MenuWidgets.find(widget_id);
+  if (it != host::g_MenuWidgets.end() && it->second.cb == cb) {
+    it->second.cb = nullptr;
+    it->second.cb_ctx = nullptr;
   }
 }
 

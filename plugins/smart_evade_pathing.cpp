@@ -24,7 +24,9 @@ public:
         CHero me = World::LocalHero();
         if (proj.source && me && proj.source.IsSameTeam(me)) return;
 
-        Distance hull_pad = me ? me.HullRadius() : EvadeVisualStyle::kFallbackPadding;
+        Distance hull_pad = me ? me.HullRadius().ValueOr(
+                                          EvadeVisualStyle::kFallbackPadding)
+                                  : EvadeVisualStyle::kFallbackPadding;
         Vector end_pos = proj.origin.Extend2D(proj.origin + proj.velocity, proj.max_dist);
         float fly_time = proj.max_dist / (std::max)(1.0f, proj.max_speed);
 

@@ -25,7 +25,7 @@ follow-up, требующий прогона сборки.
 
 | Заголовок | Понятие | Аллокации |
 |---|---|---|
-| `fn/crt.hpp` | `CrtApi` (Quota/Scratch/Time/Format/Math/Panic), `FN_ASSERT`, `InitCrt` (таблица — atomic: ребинд из тестов при живых воркерах без гонки) | нет |
+| `fn/crt.hpp` | `CrtApi` (Quota/Scratch/Time/Format/Math/Panic/Log), `FN_ASSERT`, `fn::Crash`, `fn::Log`/`LogLevel` (уровни 0..3 как `Log_Write`; форматирование — в `StrBuf`, шип — в хост; без таблицы — silent no-op), `InitCrt` (таблица — atomic: ребинд из тестов при живых воркерах без гонки) | нет |
 | `fn/mem.hpp` | `QuotaPolicy`, `ScratchPolicy`, coro-frame alloc | точка входа политик |
 | `fn/option.hpp` | `Option<T>` + `Map/Filter/AndThen/OrElse/Tap`, `Tuple` (для exec), `Ok/Err`, `co_await` | нет |
 | `fn/result.hpp` | `Result<T,E>` + `Map/MapErr/AndThen/OrElse/Tap/TapErr`, `co_await` | нет |
@@ -107,7 +107,7 @@ follow-up, требующий прогона сборки.
 | Адаптеры span (`enumerate/zip/chain/windows/chunks`) | Ни один сценарий эталонов/гл. 6–8 не требует ленивых view: цикл по span + `par::` покрывают; удобство без сценария — не критерий |
 | Ease-кривые/интерполяции | Сценария нет (humanizer — в L3/сахар SMT-других задач); `Clamp/Lerp` в `algo.hpp` покрывают гейны/бленды |
 | Распределения сверх `Range/Shuffle/NextFloat` (Bernoulli/normal/exp) | Компонуются в одну строку на месте; сценария под именованный примитив нет |
-| Лог-обёртка | В `CrtApi` нет `Log`-верба — sink отсутствует, обёртке не на чем стоять |
+| Отдельный лог-транспорт сверх `CrtApi::Log` | `fn::Log` уже шипит в `Log_Write` через `BoundLogEmit`; второй транспорт — дублирование без сценария |
 | Профилировочные счётчики тика | Та же причина: считать некуда отдавать без транспорта хоста |
 | Широкое форматирование/парсинг (`printf/scanf/iostream`-уровень) | Вне whitelist CRT; покрыто `StrBuf::Format` + `FormatFloat` |
 | `<cmath>/<cstdio>/<algorithm>` в COFF напрямую | Ловится аудитом `.obj` (externals вне whitelist); замены: `fn/math.hpp`, `StrBuf`, `fn/algo.hpp` |
