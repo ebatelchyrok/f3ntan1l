@@ -16526,6 +16526,54 @@ bool RunSuite119Sam119(const HostBindings &host,
     host::SetPoolTraceEnabled(was);
   }
 
+  // 2b. Два Start с одним job на двух потоках (срезы одного Range-узла
+  // делят адрес узла): оба Start открыты одновременно — экспорт даёт ровно
+  // 2 task-X без сирот (ключ по одному job затирал бы первый срез).
+  {
+    const bool was = host::PoolTraceEnabled();
+    host::SetPoolTraceEnabled(true);
+    host::EnsurePoolTraceCalibrated();
+    constexpr uint64_t kOwner = 0xD0B119ULL;
+    constexpr uint64_t kJob = 0x119D9EULL;
+    const uint64_t t0 = host::PoolTraceRing::ReadTsc();
+    std::atomic<int> started{0};
+    std::atomic<int> release{0};
+    std::vector<std::thread> th;
+    for (int w = 0; w < 2; ++w) {
+      th.emplace_back([&started, &release] {
+        host::RecordPoolTraceStart(kOwner, kJob, 1);
+        started.fetch_add(1, std::memory_order_release);
+        while (release.load(std::memory_order_acquire) == 0)
+          std::this_thread::yield();
+        host::RecordPoolTraceEnd(kOwner, kJob, 1);
+      });
+    }
+    while (started.load(std::memory_order_acquire) < 2)
+      std::this_thread::yield();
+    release.store(1, std::memory_order_release);
+    for (auto &t : th)
+      t.join();
+    const uint64_t t1 = host::PoolTraceRing::ReadTsc();
+    const auto path =
+        std::filesystem::temp_directory_path() / "sam119_dupjob.json";
+    const long long n =
+        host::ExportPoolTraceChromeJson(path.string().c_str(), nullptr, t0, t1);
+    CHECK(n > 0);
+    const std::string json = ReadFile(path);
+    std::error_code ec;
+    std::filesystem::remove(path, ec);
+    std::vector<ParsedEv> evts;
+    CHECK(ParseTraceEvents(json, evts));
+    int dup_x = 0;
+    for (const auto &e : evts) {
+      if (e.ph == "X" && e.name == "task owner#d0b119")
+        ++dup_x;
+    }
+    CHECK(dup_x == 2);
+    CHECK(json.find("task-end(orphan)") == std::string::npos);
+    host::SetPoolTraceEnabled(was);
+  }
+
   // 3. Выгрузка модуля: экспорт после MarkZoneOwnerUnloaded не читает память
   // модуля (строки задублированы в кучу и освобождены — под ASan такое чтение
   // уронило бы тест; локальный прогон без ASan — [owner-check] на CI).
