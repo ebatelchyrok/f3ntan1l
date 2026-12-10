@@ -283,6 +283,9 @@ namespace literals {
 
 consteval Distance operator""_u(long double v) noexcept { return Distance{static_cast<float>(v)}; }
 consteval Distance operator""_u(unsigned long long v) noexcept { return Distance{static_cast<float>(v)}; }
+// Longhand alias for the task text (`500_units`); same unit, no new semantics.
+consteval Distance operator""_units(long double v) noexcept { return Distance{static_cast<float>(v)}; }
+consteval Distance operator""_units(unsigned long long v) noexcept { return Distance{static_cast<float>(v)}; }
 
 consteval Duration operator""_s(long double v) noexcept { return Duration{static_cast<float>(v)}; }
 consteval Duration operator""_s(unsigned long long v) noexcept { return Duration{static_cast<float>(v)}; }
