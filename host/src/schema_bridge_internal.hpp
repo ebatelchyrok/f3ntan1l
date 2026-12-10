@@ -4526,6 +4526,8 @@ bool Awareness_IsConfirmedRealHero(dota::Handle hero);       // L9032
 void *HotState_GetOrCreate(dota::Hash64 key_hash, size_t size, size_t align,
                            uint32_t type_tag, bool *out_existed); // L9047
 void HotState_Remove(dota::Hash64 key_hash);                      // L9082
+void Reload_StashState(const void *data, size_t size);            // SAM-129
+size_t Reload_TakeState(void *out, size_t cap);                   // SAM-129
 float World_GroundZ(dota::Vec3 pos);                              // L9095
 bool World_HasLineOfSight(dota::Vec3 from, dota::Vec3 to);        // L9099
 bool GameRules_IsPaused();                                        // L9103

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dota/async.hpp"
+#include "dota/config.hpp"
 #include "dota/detail/runtime_bind.hpp"
 #include "dota/events.hpp"
 #include "dota/monitors.hpp"
@@ -1879,10 +1880,17 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
         return true;
       }
     };
-    out_cb->OnUnload = [](void *p) {
+    out_cb->OnUnload = [name](void *p) {
       auto *obj = static_cast<ScriptClass *>(p);
       if constexpr (requires(ScriptClass *s) { s->OnUnload(); })
         obj->OnUnload();
+      // SAM-129: состояние в арену хоста ДО отмены задач и delete — новая
+      // версия восстановит совпавшие по имени+типу поля; висящие Spawn уже
+      // покрыты CancelByOwner + sweep ниже (корутины не переживают reload).
+      if constexpr (::fn::Reflectable<ScriptClass>) {
+        ::dota::config::StashInstance(*obj, name ? name : "");
+        ::dota::config::SaveIfCfg(*obj, name ? name : "");
+      }
       if (g_Api && g_Api->Jobs_CancelByOwner && g_PluginOwnerToken) {
         g_Api->Jobs_CancelByOwner(g_PluginOwnerToken);
       }

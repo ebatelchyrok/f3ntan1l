@@ -94,6 +94,26 @@ build-plugins:
 build-tests:
     @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck build -j 8 //tests/... --show-output
 
+# SAM-129: hot reload одного плагина. Сборка одного .obj с кэшем sccache +
+# перезагрузка в живой игре (хост с включённым hot reload подхватывает файл
+# сам; цель — правка → новое поведение < 1 с, конфиг и состояние на месте —
+# проверяется владельцем в живой игре, см. [owner-check] в SAM-129).
+# Пример: just reload sam68_stacker
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+reload name:
+    . ./tools/dev.ps1
+    $ErrorActionPreference = 'Stop'
+    if (-not (Test-Path "plugins/{{name}}.cpp")) { Write-Error "нет plugins/{{name}}.cpp"; exit 1 }
+    Start-SccacheServer
+    $buck = Find-Buck2
+    if (-not $buck) { Write-Error "buck2 не найден"; exit 1 }
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    & $buck build -j 8 "//plugins:{{name}}_obj" --show-output
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $sw.Stop()
+    $sec = [math]::Round($sw.Elapsed.TotalSeconds, 2)
+    Write-Output "reload {{name}}: build ${sec} s (цель < 1 с — живая проверка за владельцем)"
+
 # Host-only hooking smoke tests (in-process only, no game, no RVA).
 # Duties split: safetyhook owns inline + mid-function hooks, PolyHook owns
 # VMT + IAT hooks; hardhooks_smoke_test proves McDota's HardHooks pattern
