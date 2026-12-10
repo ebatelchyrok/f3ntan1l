@@ -64,10 +64,24 @@ def dota_plugin(name: str, src = None, deps: list[str] = []):
     Build one plugin source in both supported modes:
       :<name>_dll -> DirectBackend shared library + PDB
       :<name>_coff -> CRT-free COFF library for hot reload
-      :<name>_obj -> the exact .obj selected from _coff[objects]
+      :<name>_obj -> the .obj of _coff (each _coff lib compiles exactly
+        one source, so the `objects` sub-target is that one .obj)
+
+    Invariant: _coff libs MUST stay single-source (enforced by the fail()
+    on `src` below and by the one-.obj-per-*_obj gate in
+    tools/ci/obj_audit.py). A per-file key like `[objects][foo.cpp.obj]`
+    would be needed for multi-source libs, but the prelude keys that dict
+    by full artifact short_path, not by bare filename, so a hardcoded
+    per-file key never resolves.
     """
 
     actual_src = src if src else name + ".cpp"
+
+    # Invariant gate: :<name>_coff builds from exactly one source, so
+    # :<name>_obj (alias on :<name>_coff[objects]) is always that one .obj;
+    # the COFF audit (tools/ci/obj_audit.py) relies on it.
+    if type(actual_src) != "string" or not actual_src.endswith(".cpp"):
+        fail("dota_plugin: src must be a single .cpp file, got: " + str(actual_src))
 
     native.cxx_library(
         name = name + "_dll",
@@ -92,7 +106,7 @@ def dota_plugin(name: str, src = None, deps: list[str] = []):
 
     native.alias(
         name = name + "_obj",
-        actual = ":" + name + "_coff[objects][" + actual_src + ".obj]",
+        actual = ":" + name + "_coff[objects]",
         visibility = ["PUBLIC"],
     )
 

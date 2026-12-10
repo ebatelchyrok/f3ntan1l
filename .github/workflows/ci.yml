@@ -1,0 +1,225 @@
+# Minimal merge-gate on PRs to dev/master (SAM-102).
+#
+# Contour: job build-test = just verify (hygiene + scratch + full Buck2 //...
+# build + every COFF .obj audit + headless SDK tests, one repo-oracle call)
+# -> SDK consumer TU (umbrella headers as a third-party TU) ->
+# just hooks-smoke (not covered by verify). Job obj-audit = COFF .obj
+# externals vs whitelist as a SEPARATE check, so a whitelist violation and
+# a build/test break show as different red checks on the PR.
+# Third-party actions pinned by LITERAL commit SHA in uses: (tag beside);
+# env in uses: FORBIDDEN (context unavailable -> Invalid workflow file).
+# Toolchain pins: BUCK2/SHA, SCCACHE/SHA, JUST, PYTHON. MSVC comes from the
+# windows-2022 image; the Toolchain versions step prints cl.exe on every run.
+
+name: ci
+
+on:
+  pull_request:
+    branches: [dev, master]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BUCK2_VERSION: 2026-09-15
+  BUCK2_SHA256: 1f0619b285ee3cbdc562a38b70f2636f73e8233b2f5156aef93e9e8a00079e2c
+  JUST_VERSION: 1.36.0
+  PYTHON_VERSION: '3.12'
+  SCCACHE_VERSION: 0.21.0
+  SCCACHE_SHA256: 1a2b19e68170ce500784a9d252c2a63eeca37fe5649bccb6a6bc681072241a34
+  SCCACHE_CACHE_SIZE: 25G
+  # Pins of third-party actions — literal commit SHA in uses: below
+  # (tag in comment for readability). SHAs verified via GitHub API 2026-12-06.
+
+jobs:
+  build-test:
+    name: build + full test suites
+    runs-on: windows-2022
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup just (pinned)
+        uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
+        with:
+          just-version: ${{ env.JUST_VERSION }}
+
+      - name: Setup Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install Buck2 (pinned + checksummed)
+        uses: ./.github/actions/setup-buck2
+        with:
+          version: ${{ env.BUCK2_VERSION }}
+          expected-sha256: ${{ env.BUCK2_SHA256 }}
+
+      - name: Install sccache (pinned + checksummed)
+        uses: ./.github/actions/setup-sccache
+        with:
+          version: ${{ env.SCCACHE_VERSION }}
+          expected-sha256: ${{ env.SCCACHE_SHA256 }}
+
+      - name: Restore sccache cache
+        id: sccache-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}\sccache
+          key: sccache-${{ runner.os }}-buck-${{ env.BUCK2_VERSION }}-${{ hashFiles('.buckconfig', 'bzl/**', 'toolchains/**', 'justfile', '.github/workflows/ci.yml') }}
+          restore-keys: |
+            sccache-${{ runner.os }}-buck-${{ env.BUCK2_VERSION }}-
+            sccache-${{ runner.os }}-
+
+      - name: Cache state (cold vs warm)
+        shell: pwsh
+        run: |
+          Write-Host "sccache cache-hit: ${{ steps.sccache-cache.outputs.cache-hit }}"
+
+      - name: Setup MSVC env
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
+
+      - name: Toolchain versions
+        shell: pwsh
+        run: |
+          just --version
+          buck2 --version
+          python --version
+          sccache --version
+          $banner = & cl.exe 2>&1 | Out-String
+          Write-Host $banner
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Start sccache server (avoid first-action spawn race)
+        shell: pwsh
+        run: |
+          . ./tools/dev.ps1
+          Start-SccacheServer
+
+      # Repo oracle: hygiene + scratch + full //... build (-j 4: -j 8 OOMs the
+      # runner on cold parallel links) + every COFF .obj audit + headless
+      # SDK tests. One oracle call, so the contour builds once.
+      - name: verify (hygiene + build + COFF audit + tests)
+        shell: pwsh
+        run: |
+          just verify
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: SDK consumer TU (headers as third-party TU)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          . ./tools/dev.ps1
+          $buck = Find-Buck2
+          if (-not $buck) { Write-Error 'buck2 not found'; exit 1 }
+          & $buck build //tests:sdk_consumer --show-output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Hooking smoke tests
+        shell: pwsh
+        run: |
+          just hooks-smoke
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: sccache stats (cold vs warm evidence)
+        shell: pwsh
+        run: |
+          sccache --show-stats
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  obj-audit:
+    name: COFF .obj externals audit
+    runs-on: windows-2022
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install Buck2 (pinned + checksummed)
+        uses: ./.github/actions/setup-buck2
+        with:
+          version: ${{ env.BUCK2_VERSION }}
+          expected-sha256: ${{ env.BUCK2_SHA256 }}
+
+      - name: Install sccache (pinned + checksummed)
+        uses: ./.github/actions/setup-sccache
+        with:
+          version: ${{ env.SCCACHE_VERSION }}
+          expected-sha256: ${{ env.SCCACHE_SHA256 }}
+
+      # Own key: both jobs run in parallel and save at the end — a shared
+      # key raced on save (last wins, extra billed upload traffic).
+      # restore-keys still picks up the warm build-test cache as fallback.
+      - name: Restore sccache cache
+        id: sccache-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}\sccache
+          key: sccache-${{ runner.os }}-buck-objaudit-${{ env.BUCK2_VERSION }}-${{ hashFiles('.buckconfig', 'bzl/**', 'toolchains/**', 'justfile', '.github/workflows/ci.yml') }}
+          restore-keys: |
+            sccache-${{ runner.os }}-buck-${{ env.BUCK2_VERSION }}-
+            sccache-${{ runner.os }}-
+
+      - name: Cache state (cold vs warm)
+        shell: pwsh
+        run: |
+          Write-Host "sccache cache-hit: ${{ steps.sccache-cache.outputs.cache-hit }}"
+
+      - name: Toolchain versions
+        shell: pwsh
+        run: |
+          buck2 --version
+          python --version
+          sccache --version
+
+      - name: Canary (one _coff + _dll, fast-fail with short log)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          . ./tools/dev.ps1
+          $buck = Find-Buck2
+          if (-not $buck) { Write-Error 'buck2 not found'; exit 1 }
+          # Same toolchain/flags/deps, short log: the first error fits in the
+          # tail. A subset of the full build below, so nothing is weakened.
+          Start-SccacheServer
+          & $buck build -j 4 //plugins:safe_auto_farmer_coff //plugins:safe_auto_farmer_dll //tests:test_omni_plugin_coff --show-output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build COFF targets (--show-output)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          . ./tools/dev.ps1
+          $buck = Find-Buck2
+          if (-not $buck) { Write-Error 'buck2 not found'; exit 1 }
+          # Pre-start the server: racing cl.exe wrappers can lose the first
+          # connections (WSAECONNRESET). -j 4: -j 8 hits runner memory on
+          # cold parallel links (see Start-SccacheServer in tools/dev.ps1).
+          Start-SccacheServer
+          $lines = @(& $buck build -j 4 //tests:test_omni_plugin_coff //plugins/... --show-output)
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $lines | Set-Content -Path show.txt -Encoding utf8
+
+      - name: Audit .obj externals vs whitelist
+        shell: pwsh
+        run: |
+          python tools/ci/obj_audit.py --show-output show.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: sccache stats (cold vs warm evidence)
+        shell: pwsh
+        run: |
+          sccache --show-stats
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

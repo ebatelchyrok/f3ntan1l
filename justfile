@@ -15,6 +15,7 @@
 
 set shell := ["pwsh", "-NoLogo", "-NoProfile", "-Command"]
 set windows-shell := ["pwsh", "-NoLogo", "-NoProfile", "-Command"]
+set unstable
 
 alias b := build
 alias t := test
