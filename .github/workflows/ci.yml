@@ -1,0 +1,227 @@
+# CI/CD Fentanyl.
+#
+# PR в dev/master — merge-гейт:
+#   changes     (ubuntu, секунды)  что поменялось; только docs/*.md -> тяжёлое пропускается
+#   checks      (ubuntu, ~2 мин)   codegen-rs fmt+test, текстовые гейты сгенерированных заголовков
+#   build-test  (windows, MSVC)    ОДНА сборка дерева buck2, на её выходах — всё остальное:
+#                                  just verify (гигиена, ABI-пин, бюджет fn, //..., аудит COFF .obj, тесты SDK)
+#                                  -> just test (тесты SDK со всеми эталонными плагинами)
+#                                  -> just hooks-smoke -> just stress-pool (дымовой) -> just gen-check
+# push в dev/master — тот же контур + артефакт dist (host DLL, плагины DLL/.obj, заголовки SDK).
+# тег v*            — тот же контур + GitHub Release с dist.
+#
+# Почему так: сборка только под Windows/MSVC, поэтому дорогое — один Windows-джоб
+# с одним buck-демоном и одним buck-out (в прошлой попытке два джоба собирали дерево
+# дважды с холодного кэша). Всё, что не требует MSVC, идёт параллельно на Linux и
+# падает за пару минут. Кэш sccache пишется только с push в dev/master, PR его только
+# читают: так ветки не вытесняют друг друга из лимита кэша GitHub (10 ГБ на репозиторий).
+#
+# Сторонние actions запинены по SHA (тег в комментарии).
+
+name: ci
+
+on:
+  pull_request:
+    branches: [dev, master]
+  push:
+    branches: [dev, master]
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # PR: новый пуш отменяет старый прогон. dev/master/теги доигрывают до конца.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  BUCK2_VERSION: 2026-09-15
+  BUCK2_SHA256: 1f0619b285ee3cbdc562a38b70f2636f73e8233b2f5156aef93e9e8a00079e2c
+  SCCACHE_VERSION: 0.21.0
+  SCCACHE_SHA256: 1a2b19e68170ce500784a9d252c2a63eeca37fe5649bccb6a6bc681072241a34
+  # Должен помещаться в лимит кэша GitHub вместе с кэшем cargo.
+  SCCACHE_CACHE_SIZE: 6G
+  JUST_VERSION: 1.58.0
+  PYTHON_VERSION: '3.12'
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        shell: bash
+        run: |
+          # Не PR (push, тег, ручной запуск) — всегда полный прогон.
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          base="${{ github.event.pull_request.base.sha }}"
+          files=$(git diff --name-only "$base"...HEAD)
+          echo "$files"
+          # Код — всё, кроме документации.
+          if echo "$files" | grep -qvE '^(docs/|references/)|\.md$'; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+            echo "Только документация: сборка и тесты пропущены."
+          fi
+
+  checks:
+    name: codegen + header gates (linux)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
+        with:
+          just-version: ${{ env.JUST_VERSION }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: tools/codegen-rs
+          save-if: ${{ github.event_name == 'push' }}
+      # cargo fmt --check + cargo test (offline, вендоренные крейты).
+      - name: codegen-rs tests
+        run: just codegen-rs-test
+      - name: generated headers carry machine-output marker, no IR names hardcoded
+        if: ${{ !cancelled() }}
+        run: just no-handwritten-check
+      - name: frozen game-event headers agree
+        if: ${{ !cancelled() }}
+        run: just frozen-headers-check
+
+  build-test:
+    name: build + tests (windows, msvc)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      # Как у разработчиков: LF в рабочем дереве. С CRLF ломаются контрольные суммы
+      # вендоренных крейтов codegen-rs и байтовые пины fn-budget-check.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # verify сверяет ABI-пин с базовой веткой — нужна история.
+          fetch-depth: 0
+
+      - uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
+        with:
+          just-version: ${{ env.JUST_VERSION }}
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - uses: ./.github/actions/setup-buck2
+        with:
+          version: ${{ env.BUCK2_VERSION }}
+          expected-sha256: ${{ env.BUCK2_SHA256 }}
+
+      - uses: ./.github/actions/setup-sccache
+        with:
+          version: ${{ env.SCCACHE_VERSION }}
+          expected-sha256: ${{ env.SCCACHE_SHA256 }}
+
+      - name: Restore sccache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}\sccache
+          key: sccache-${{ env.BUCK2_VERSION }}-${{ github.sha }}
+          restore-keys: sccache-${{ env.BUCK2_VERSION }}-
+
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
+
+      - name: Toolchain
+        shell: pwsh
+        run: |
+          . ./tools/dev.ps1
+          Start-SccacheServer
+          buck2 --version; sccache --version; python --version
+          (& cl.exe 2>&1 | Select-Object -First 1)
+
+      # Гигиена SDK, ABI-пин, полная сборка //..., аудит всех COFF .obj, тесты SDK,
+      # бюджет fn::, свежесть reflect Tie. Здесь собирается всё дерево.
+      - name: just verify
+        run: just verify
+
+      # Дальше — инкрементальные вызовы того же buck-демона: пересборки нет.
+      - name: SDK tests with reference plugins
+        run: just test
+
+      - name: Hooking smoke tests
+        run: just hooks-smoke
+
+      - name: Job pool stress (smoke)
+        run: just stress-pool --rounds 5
+
+      - name: Generated headers match the generator
+        run: just gen-check
+
+      - name: Package dist
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $targets = '//host:fentanyl_host', '//plugins:all_plugins_dll', '//plugins:all_plugins_coff'
+          $lines = buck2 build -j 4 @targets --show-full-output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force dist/host, dist/plugins, dist/sdk | Out-Null
+          foreach ($l in $lines) {
+            if ($l -notmatch '^\S+\s+(.+)$') { continue }
+            $p = $Matches[1].Trim('"')
+            $dst = if ($l -match '//host:') { 'dist/host' } else { 'dist/plugins' }
+            if (Test-Path $p -PathType Container) {
+              Get-ChildItem $p -Recurse -File -Include *.dll,*.obj,*.pdb | Copy-Item -Destination $dst
+            } elseif (Test-Path $p) { Copy-Item $p $dst }
+          }
+          Copy-Item sdk/include dist/sdk/include -Recurse
+          Get-ChildItem dist -Recurse -File | Measure-Object Length -Sum | ForEach-Object { "dist: $($_.Count) files, $([int]($_.Sum/1MB)) MB" }
+
+      - name: Upload dist
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fentanyl-${{ github.ref_name }}-${{ github.sha }}
+          path: dist
+          retention-days: 14
+
+      - name: sccache stats
+        if: ${{ !cancelled() }}
+        run: sccache --show-stats
+
+      - name: Save sccache
+        if: github.event_name == 'push' && success()
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}\sccache
+          key: sccache-${{ env.BUCK2_VERSION }}-${{ github.sha }}
+
+  release:
+    name: release
+    needs: build-test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: fentanyl-${{ github.ref_name }}-${{ github.sha }}
+          path: dist
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist && zip -qr "../fentanyl-${GITHUB_REF_NAME}.zip" . && cd ..
+          gh release create "$GITHUB_REF_NAME" "fentanyl-${GITHUB_REF_NAME}.zip" \
+            --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
