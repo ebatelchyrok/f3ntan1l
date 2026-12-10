@@ -351,6 +351,9 @@
      int64_t fallback))                                                        \
   X(uint64_t, Profiler_BeginZone, (std::string_view zone_name))                \
   X(void, Profiler_EndZone, (uint64_t zone_token))                             \
+  X(void, Trace_ZoneBegin,                                                    \
+    (const char *name, const char *file, uint32_t line))                       \
+  X(void, Trace_ZoneEnd, ())                                                   \
   X(bool, DevTools_IsInspectorOpen, ())                                        \
   X(void, DevTools_SetInspectorOpen, (bool open))                              \
                                                                                \

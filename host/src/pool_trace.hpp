@@ -18,9 +18,16 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <functional>
 #include <mutex>
+#include <string>
 #include <thread>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
 #include <vector>
 #if defined(__linux__)
 #include <sched.h>
@@ -53,7 +60,27 @@ enum class PoolTraceKind : uint32_t {
   TickBegin = 6,
   TickEnd = 7,
   Order = 8, // Order_Submit (связь пула с игровым тиком)
+  // SAM-119: зоны fn::Zone (вербы Trace_ZoneBegin/End). Append-only.
+  ZoneBegin = 9,
+  ZoneEnd = 10,
 };
+
+// SAM-119: полоса задачи в старших битах kind (событие остаётся 32 байта,
+// числа видов стабильны: младшие биты — PoolTraceKind как раньше).
+// lane: 0..2 — полоса (Critical/Default/Background), 3 — событие без задачи.
+inline constexpr uint32_t kPoolTraceLaneShift = 30;
+inline constexpr uint32_t kPoolTraceLaneMask = 0x3u;
+inline constexpr uint32_t kPoolTraceKindMask = 0x3FFFFFFFu;
+
+inline uint32_t PackPoolTraceKind(uint32_t base_kind, uint32_t lane) noexcept {
+  return base_kind | ((lane & kPoolTraceLaneMask) << kPoolTraceLaneShift);
+}
+inline uint32_t PoolTraceKindBase(uint32_t kind) noexcept {
+  return kind & kPoolTraceKindMask;
+}
+inline uint32_t PoolTraceKindLane(uint32_t kind) noexcept {
+  return (kind >> kPoolTraceLaneShift) & kPoolTraceLaneMask;
+}
 
 // Событие ровно 32 байта: один rdtsc и запись без локов (цель ≤ 20 нс).
 struct PoolTraceEvent {
