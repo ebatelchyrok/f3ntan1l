@@ -36,15 +36,7 @@ concept IsScheduler = requires(Sched& s, void (*fn)(void*) noexcept, void* ctx) 
     s.Enqueue(fn, ctx);
 };
 
-// Order-emission capability (task §5): a scheduler that may emit orders names
-// `kCanEmitOrders == true` (GameTick, dota::PhaseScheduler<Orders>);
-// Draw/Think/pool/snapshot schedulers name false. SAM-58 scope is this
-// vocabulary plus the static verification below; runtime enforcement stays
-// in dota::PhaseGate (Dispatch/SubmitPhased/FlushPhased admit Orders only).
-// The requires-constrained phased emission verbs are SAM-60 scope (explicit
-// §5 transfer): every such verb takes its delivery scheduler through
-// RequireCanEmitOrders, so a Draw-phase chain fails to compile instead of
-// emitting in the wrong phase.
+// Order-emission capability (task §5): kCanEmitOrders names emitters (full notes: docs/fn_runtime.md §7).
 template <typename Sched>
 concept CanEmitOrders = IsScheduler<Sched> && Sched::kCanEmitOrders;
 
@@ -64,10 +56,7 @@ static_assert(!CanEmitOrders<LaneScheduler<Lane::Default>>,
 static_assert(!CanEmitOrders<SnapshotScheduler>,
               "snapshot readers must not emit orders");
 
-// Typed sender (task §1: sender<T, E>): every exec sender declares its wire
-// error type via `error_type`. Factories, adapters, type-erasure and
-// terminals are generic over E, so domain errors (CastError/OrderError/...)
-// travel natively (see the §1 note below).
+// Typed sender (task §1): every sender declares its wire error via `error_type` (notes: docs/fn_runtime.md §7).
 template <typename T>
 concept IsTypedSender = IsSender<T> && requires { typename T::error_type; };
 
@@ -87,13 +76,7 @@ struct WireErrorOrExec<S, std::void_t<typename S::error_type>> {
 // with the pipe machinery below. Negative when the clock is unavailable.
 inline double ExecNowSec() noexcept;
 
-// Event backpressure policy (design M5). Consumed by EventBuffer; the drain
-// recipe for the event-subscription chain (.on().buffer().subscribe) is
-// documented on EventBuffer (§17).
-// Draw-phase senders must not emit orders — statically via
-// detail::CanEmitOrders (requires-constrained SAM-60 verbs, explicit §5
-// transfer) and at runtime via dota::PhaseGate (SAM-60); kCanEmitOrders
-// names the capability next to the gate.
+// Event backpressure policy (design M5); Draw-phase order rules (notes: docs/fn_runtime.md §7).
 enum class Overflow : uint8_t {
     DropOldest = 0,  // keep newest N, drop the head
     DropNewest = 1,  // keep first N, drop arrivals while full
@@ -109,10 +92,7 @@ concept IsWireError = std::is_enum_v<E> && requires {
     { E::Failed } -> std::convertible_to<E>;
 };
 
-// Control-code mapping ExecError -> wire E. Identity for ExecError; on a
-// domain wire Cancelled stays Cancelled and every other control code degrades
-// to the domain Failed (see the §1 note above for why nothing else can occur
-// there natively).
+// Control-code mapping ExecError -> wire E (notes: docs/fn_runtime.md §7).
 template <typename E>
 constexpr E ToWireError(ExecError e) noexcept {
     if constexpr (std::is_same_v<E, ExecError>) {
@@ -136,12 +116,7 @@ inline constexpr ExecError ToExecError(const E&) noexcept {
     return ExecError::Failed;
 }
 
-// Author-error mapping into the wire E (§1): a Result<U, E2> produced by
-// author code inside Then/Upon* maps exactly when E2 is the wire E, and
-// degrades through the ExecError control mapping otherwise (cross-domain
-// author codes land on the wire Failed — the documented lossy boundary,
-// the same collapse ToExecError always performed). Native wire errors
-// always take the same-type path, so they never collapse.
+// Author-error mapping into the wire E (§1; lossy cross-domain boundary — notes: docs/fn_runtime.md §7).
 template <typename E, typename E2>
 constexpr E MapAuthorError(const E2& e) noexcept {
     if constexpr (std::is_same_v<std::remove_cvref_t<E2>, E>) {
@@ -151,10 +126,7 @@ constexpr E MapAuthorError(const E2& e) noexcept {
     }
 }
 
-// Mapping contract, machine-checked (§1): ExecError is the identity wire;
-// a domain wire keeps Cancelled/None and degrades every other control code
-// to the domain Failed (those codes can only originate inside
-// ExecError-channel machinery, never on a native domain wire).
+// Wire mapping contract, machine-checked (§1; notes: docs/fn_runtime.md §7).
 static_assert(IsWireError<ExecError> && IsWireError<CastError> &&
               IsWireError<OrderError>);
 static_assert(ToWireError<ExecError>(ExecError::WrongThread) ==
@@ -166,12 +138,7 @@ static_assert(ToWireError<OrderError>(ExecError::DeadlineExceeded) ==
               OrderError::Failed);
 static_assert(ToWireError<OrderError>(ExecError::None) == OrderError::None);
 
-// Per-module game-thread quantum (design 6.6). Owned explicitly by the module
-// (member/HotState slot) — no hidden global state. The plugin tick driver
-// stamps NextTick() once per Tick; scheduler dispatch consults it and
-// re-enqueues over-budget continuations for the next tick instead of blowing
-// the budget. Default: 2 ms/tick. Low-level equivalent: compare ExecNowSec()
-// against your own stamp before emitting.
+// Per-module game-thread quantum, 2 ms/tick default (design 6.6; notes: docs/fn_runtime.md §7).
 struct TickQuantum {
     int64_t  budget_ns     = 2000000;
     double   tick_start_sec = -1.0;
@@ -189,18 +156,7 @@ struct TickQuantum {
     }
 };
 
-// Default stop-source (SAM-58 §3): chains without an explicit WithStop still
-// observe this process-wide source, so unload/reload cancels them. The plugin
-// init path calls ResetDefaultStop(); the unload path calls
-// RequestDefaultStop() (and the host cancels by owner via
-// Jobs_CancelByOwner, which covers already-enqueued jobs). WithStop overrides
-// the default for a subtree. One instance program-wide (inline function
-// local); header-only, no TLS, no heap — COFF-safe.
-// Known gap (§3): schedulers check stop before task start, but there is no
-// per-task Jobs_YieldNow stop/deadline poll yet — that verb arrives with
-// Jobs ABI v2 ([2/8]). Until then long tasks poll Env::stop (or the default
-// token) at their own safe points; non-polling tasks still cancel honestly
-// at the next adapter boundary via the Redirect* guards.
+// Default stop-source (SAM-58 §3); known gap: no per-task yield poll yet (notes: docs/fn_runtime.md §7).
 inline std::atomic<bool>& DefaultStopFlag() noexcept {
     static std::atomic<bool> flag{false};
     return flag;
@@ -218,10 +174,7 @@ inline ::fn::StopToken DefaultStopToken() noexcept {
     return ::fn::StopToken{&DefaultStopFlag()};
 }
 
-// Receiver environment: flows terminal -> sender at connect time (P2300 env).
-// Every intermediate receiver forwards its downstream env; With* adaptors
-// override one field. Empty env (no explicit stop, no deadline, no quantum,
-// owner 0) still observes the default stop-source above.
+// Receiver environment: terminal -> sender at connect time (notes: docs/fn_runtime.md §7).
 struct Env {
     ::fn::StopToken stop{};
     double          deadline_sec = -1.0;  // <0: none; ExecNowSec() clock
@@ -268,15 +221,7 @@ inline bool TickOverBudget(const Env& e) noexcept {
     return e.quantum->OverBudget(ExecNowSec());
 }
 
-// Channel-entry guards (cooperative, honest cancellation): a task that never
-// polls the token still has its result redirected to set_stopped at the next
-// adapter boundary. Stop wins over error; deadline only redirects the value
-// channel (an upstream error is more specific than our expiry). Every adapter
-// State (and RetryOp, which is its own state) declares `error_type` — the
-// wire E the adapter speaks (§1) — so the locally produced DeadlineExceeded
-// maps onto the downstream wire instead of leaking an ExecError literal into
-// a domain channel.
-// Low-level equivalent: if (env.stop.stop_requested()) downstream.SetStopped().
+// Channel-entry guards: stop wins over error at adapter boundaries (notes: docs/fn_runtime.md §7).
 template <typename StateT>
 inline bool RedirectValueEntry(StateT* state) noexcept {
     if (IsStopRequested(state->env)) {
@@ -305,9 +250,7 @@ concept HasEnqueueOwned = requires(void (*fn)(void*) noexcept, void* ctx, uint64
     Sched::EnqueueOwned(fn, ctx, owner);
 };
 
-// Scheduler dispatch with the owner token from Env (start_detached(s, owner)
-// sets it; 0 falls back to the module token). Low-level equivalent:
-// g_Api->Jobs_EnqueueAsync/MainTick(fn, ctx, owner).
+// Scheduler dispatch with the owner token from Env (notes: docs/fn_runtime.md §7).
 template <typename Sched>
 inline bool TickDeliveryAvailable() noexcept {
     if constexpr (!Sched::kIsMainTick) return true;
@@ -320,11 +263,7 @@ inline bool OnMainThread() noexcept {
     return !api || !api->Jobs_IsMainThread || api->Jobs_IsMainThread();
 }
 
-// Affinity guard (§5): a main-tick scheduler with no host tick verb,
-// running off the main thread, cannot honor tick affinity — report
-// set_error(WrongThread) instead of silently running inline. The host-side
-// enqueue check lands with Jobs ABI v2 ([2/8]); this branch catches the
-// fallback path. Pool/Any schedulers never violate (return false).
+// Affinity guard (§5): WrongThread instead of silently running inline (notes: docs/fn_runtime.md §7).
 template <typename Sched>
 inline bool TickAffinityViolated() noexcept {
     if constexpr (!Sched::kIsMainTick) return false;
@@ -1212,13 +1151,7 @@ constexpr auto operator|(Sender&& s, Closure&& c) noexcept {
     return std::forward<Closure>(c)(std::forward<Sender>(s));
 }
 
-// N-ary WhenAll folds the tested 2-ary sender left, flattening one level
-// per step: WhenAll(a, b, c) = Then(WhenAll(WhenAll(a, b), c), FlattenLeft).
-// Only the left-nested shape Tuple<Tuple<As...>, B> needs flattening; void
-// absorption never wraps, so every other shape (void, scalars, flat tuples
-// after a void arm) passes through untouched. Spread via the Tuple's own
-// ToStdTuple — no per-arity overload ladder.
-// Low-level equivalent: 2-ary join, then re-pack one nesting level.
+// N-ary WhenAll: left fold of the 2-ary sender with flattening (notes: docs/fn_runtime.md §7).
 template <typename T>
 struct FlattenLeft1 {
     using type = T;
@@ -1284,10 +1217,7 @@ struct WhenAllFlattenLeft {
     }
 };
 
-// Seconds since host boot via the controlled CRT clock (Clock_GetRealTime).
-// Negative when the clock is unavailable: callers fall back to an
-// unbounded spin on exotic hosts instead of inventing a time source
-// (COFF .obj modules may not import QPC/GetTickCount).
+// Seconds since host boot via the CRT clock; negative when unavailable (notes: docs/fn_runtime.md §7).
 inline double ExecNowSec() noexcept {
     const ::fn::CrtApi* crt = ::fn::detail::LoadCrt();
     if (crt && crt->NanoTime) {
@@ -1406,11 +1336,7 @@ inline auto SyncWaitTimeout(Sender&& s, dota::Duration timeout,
         detail::ToWireError<ErrT>(ExecError::Failed));
 }
 
-// Legacy entry point, kept for compatibility: bounded at 30 s so a wedged
-// pipeline surfaces Err(Timeout) instead of hanging the caller forever.
-// Prefer SyncWaitTimeout with an explicit budget. Without a host clock
-// (ExecNowSec() < 0) the budget cannot be measured and the wait is
-// unbounded — same fallback as SyncWaitTimeout documents.
+// Legacy entry point, 30 s bound; unbounded without a host clock (notes: docs/fn_runtime.md §7).
 template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 inline auto SyncWait(Sender&& s) noexcept
@@ -1661,10 +1587,7 @@ struct ReadEnvSender : SenderTag {
     }
 };
 
-// ==================== 10. UponError / UponStopped ====================
-// upon_error(f): error channel -> f(e) -> value (or Result, unwrapped like
-// Then). Value/stopped pass through untouched.
-// Low-level equivalent: if upstream errored, call f and SetValue its result.
+// 10. UponError / UponStopped: error channel -> f(e) -> value (notes: docs/fn_runtime.md §7).
 template <typename Fn, typename Rcvr, typename ErrT>
 struct UponErrorState {
     using error_type = ErrT;  // §1: the child wire E this adapter propagates
