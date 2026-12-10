@@ -364,7 +364,7 @@ cue-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $tmp = Join-Path $env:TEMP 'cue-check'
     New-Item -ItemType Directory -Force $tmp | Out-Null
-    foreach ($e in @('canonicalSpecialKeys','canonicalItems','canonicalAbilities','canonicalAbilityClasses','canonicalHeroes','canonicalBuffs','specialKindTables','classTables','schemaTables','gameTables','unitTables','canonicalOrders','canonicalConvars','canonicalConCommands','routing','manifests','gameIR','modifierStates','abilityModifiers')) {
+    foreach ($e in @('canonicalSpecialKeys','canonicalItems','canonicalAbilities','canonicalAbilityClasses','canonicalHeroes','canonicalBuffs','specialKindTables','classTables','schemaTables','gameTables','unitTables','canonicalOrders','canonicalConvars','canonicalConCommands','routing','manifests','gameIR','modifierStates','abilityModifiers','canonicalBuffFacts')) {
         cue export ./tools/codegen-cue -e $e --out json -f -o (Join-Path $tmp ($e + '.json'))
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }

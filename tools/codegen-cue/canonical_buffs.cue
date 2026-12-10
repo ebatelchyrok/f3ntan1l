@@ -8,6 +8,8 @@ canonicalBuffs: [...#CuratedBuff] & [
     {cls: "FountainAura", enumIdent: "Modifier_FountainAuraBuff", name: "modifier_fountain_aura_buff"},
     {cls: "BottleRegen", enumIdent: "Modifier_BottleRegeneration", name: "modifier_bottle_regeneration"},
     {cls: "SheepstickHex", enumIdent: "Modifier_SheepstickDebuff", name: "modifier_sheepstick_debuff"},
+    // SAM-141/K7: curated pin (plugin uses buffs::LionVoodoo; schema only yields Modifier_LionVoodoo).
+    {cls: "LionVoodoo", enumIdent: "Modifier_LionVoodoo", name: "modifier_lion_voodoo"},
     {cls: "EulsCyclone", enumIdent: "Modifier_EulCyclone", name: "modifier_eul_cyclone"},
     {cls: "BlackKingBarImmune", enumIdent: "Modifier_BlackKingBarImmune", name: "modifier_black_king_bar_immune"},
     {cls: "LinkensSphere", enumIdent: "Modifier_ItemSphereTarget", name: "modifier_item_sphere_target"},
