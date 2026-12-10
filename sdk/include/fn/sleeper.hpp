@@ -7,7 +7,7 @@
 
 namespace fn {
 
-// ==================== 8. GAME TIMERS (SLEEPER & NX_ONCE_EVERY) ====================
+// ==================== 8. GAME TIMERS (SLEEPER & INTERVAL) ====================
 class Sleeper {
     float wake_time_ = 0.0f;
 
@@ -61,16 +61,5 @@ public:
     bool Ready() const noexcept { return sleeper_.Ready(); }
     void Reset() noexcept { sleeper_.Reset(); }
 };
-
-#define FN_CAT_INNER(a, b) a##b
-#define FN_CAT(a, b) FN_CAT_INNER(a, b)
-
-#define FN_ONCE_EVERY(interval_sec) \
-    for (static ::fn::Sleeper FN_CAT(_fn_once_timer_, __LINE__){}; \
-         FN_CAT(_fn_once_timer_, __LINE__).TryAcquire(interval_sec); )
-
-#ifndef NX_ONCE_EVERY
-#define NX_ONCE_EVERY(interval_sec) FN_ONCE_EVERY(interval_sec)
-#endif
 
 } // namespace fn

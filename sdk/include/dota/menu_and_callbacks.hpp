@@ -997,6 +997,9 @@ struct FoWCampActivityAbi {
 
 struct PluginCallbacks {
   uint32_t api_version = detail::kCurrentApiVersion;
+  // SAM-87: 0 по умолчанию — плагин обязан записать pin явно
+  // (RegisterPluginImpl); host отклоняет незаполненный pin.
+  uint32_t api_pin = 0;
   const char *name = nullptr;
   void *instance = nullptr;
   bool (*OnLoad)(void *instance) = nullptr;
@@ -1789,7 +1792,7 @@ template <typename ScriptClass, typename WireFn>
 bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
                         const char *name, int32_t priority,
                         WireFn &&wire_fn) noexcept {
-  if (!api || api->version != kCurrentApiVersion)
+  if (!api || api->version != kCurrentApiVersion || api->pin != kApiPin)
     return false;
   InitCompatHost(api);
   InitControlledRuntimes(api);
@@ -1797,6 +1800,7 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
   wire_fn(inst, priority);
   if (out_cb) {
     out_cb->api_version = kCurrentApiVersion;
+    out_cb->api_pin = kApiPin;
     out_cb->name = name;
     out_cb->instance = inst;
     out_cb->OnLoad = [](void *p) -> bool {

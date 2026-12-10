@@ -1,22 +1,11 @@
 # sdk/BUCK
 
 cxx_library(
-    name = "nx_stl",
-    exported_headers = {
-        "fn/core_stl.hpp": "include/fn/core_stl.hpp",
-        "nx/core_stl.hpp": "include/nx/core_stl.hpp",
-    },
-    header_namespace = "",
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
     name = "fentanyl_stl",
     exported_headers = {
         "sdk/foundation.hpp": "include/sdk/foundation.hpp",
     },
     header_namespace = "",
-    exported_deps = [":nx_stl"],
     visibility = ["PUBLIC"],
 )
 

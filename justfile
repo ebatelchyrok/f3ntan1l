@@ -331,6 +331,8 @@ codegen-rs-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just gameir-check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just schema-views-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just verb-coverage-check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just gc-messages-check
@@ -526,14 +528,18 @@ vscript-coverage-check:
 # algorithms via fn/algo.hpp; the fn T2 dota/ edge stays abi_autogen.hpp
 # (Jobs ABI) + units.hpp (Duration timeouts), enforced by the T2 dota/ edge
 # check below (exact per-header allowlist, not just a prefix).
-# Pins: T0 92112 + time.hpp (1818B measured) + churn slack = 96256;
-# T1 unchanged (no T1 additions); all 296022 + time.hpp + math.hpp (1056B
-# measured) + churn slack = 300118. Design end-state targets are T0 <= 25KB,
-# T0+T1 <= 70KB, all <= 120KB (needs str slimming, variant relocation,
-# consumer migration — tracked in docs/fn_runtime.md §2/§6, not this task).
-# Conscious acceptance (owner review 2026-12-06, PR #13): ratchet pins stay
-# until that follow-up lands; design-target pins now would fail the gate
-# against measured facts (~94KB T0 / ~293KB all).
+# Pins (ratchet, re-pin from CI output if red): T0 92112 + time.hpp (1818B
+# measured) + atomic g_Crt (108B, SAM-61) = 94038 measured; + churn slack =
+# 96256. T1 unchanged (no T1 additions); all 296022 + time.hpp + math.hpp
+# (1056B measured) + 108B = 299004 measured; + churn slack = 300118. SAM-86
+# (review round 1): +11642 task growth (math.hpp rewrite + persist.hpp)
+# +1787 review fixes = +13429 -> 313547. Design
+# end-state targets are T0 <= 25KB, T0+T1 <= 70KB, all <= 120KB (needs str
+# slimming, variant relocation, consumer migration — tracked in
+# docs/fn_runtime.md §2/§6, not this task). Conscious acceptance (owner
+# reviews 2026-12-06/10, PR #13): ratchet pins stay until that follow-up
+# lands; design-target pins now would fail the gate against measured facts
+# (~94KB T0 / ~293KB all).
 # The check prints actuals: re-pin exact numbers from CI output if red.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
@@ -541,10 +547,10 @@ fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 96256
     $t1max = 108851
-    $allmax = 300118
+    $allmax = 313547
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch')
-    $t2 = @('exec','parallel','task','speculate','math')
+    $t2 = @('exec','parallel','task','speculate','math','persist')
     $tier = @{}
     foreach ($h in $t0) { $tier[$h] = 0 }
     foreach ($h in $t1) { $tier[$h] = 1 }
@@ -595,7 +601,7 @@ fn-budget-check:
     if ($umbrellaUsers.Count -ne 0) { Write-Error ("fn-budget-check FAIL: umbrella include banned, use granular fn/ headers: " + $umbrellaUsers[0].Path + ":" + $umbrellaUsers[0].LineNumber + " " + $umbrellaUsers[0].Line.Trim()); exit 1 }
     $omniUmbrella = Select-String -Path 'sdk/include/dota/omni.hpp' -Pattern '#include "(fn/core_stl|nx/core_stl|fn/ext)\.hpp"' | Select-Object -First 1
     if ($omniUmbrella) { Write-Error "fn-budget-check FAIL: dota/omni.hpp must use granular fn/ headers, not an umbrella ($($omniUmbrella.Line.Trim()))"; exit 1 }
-    $t2dota = @{ exec = @('dota/detail/abi_autogen.hpp', 'dota/units.hpp'); parallel = @('dota/detail/abi_autogen.hpp'); task = @('dota/detail/abi_autogen.hpp', 'dota/units.hpp'); speculate = @(); math = @() }
+    $t2dota = @{ exec = @('dota/detail/abi_autogen.hpp', 'dota/units.hpp'); parallel = @('dota/detail/abi_autogen.hpp'); task = @('dota/detail/abi_autogen.hpp', 'dota/units.hpp'); speculate = @(); math = @(); persist = @() }
     foreach ($h in $t2) {
         $got = @(Select-String -Path "sdk/include/fn/$h.hpp" -Pattern '#include "(dota/[^"]+)"' | ForEach-Object { $_.Matches.Groups[1].Value } | Select-Object -Unique | Sort-Object)
         $want = @($t2dota[$h] | Sort-Object)
@@ -808,6 +814,35 @@ gc-messages-check:
     Write-Host 'ok gc messages match committed header' -ForegroundColor Green
     exit 0
 
+# Schema views gate (SAM-93): Rust render must match the committed header.
+# The roster (tools/codegen-cue/canonical_schema_views.cue) pins view structs
+# (class + module + fields); C++ types come from classTables.schemaTypes.
+# Hermetic: only CUE exports + the committed header, no game data.
+# just schema-views-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+schema-views-check:
+    $ErrorActionPreference = 'Stop'
+    if (-not (Get-Command cue -ErrorAction SilentlyContinue)) { Write-Error "нет cue (go install cuelang.org/go/cmd/cue@latest)"; exit 1 }
+    just codegen-rs-build
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $tmp = Join-Path $env:TEMP 'schema-views-check'
+    New-Item -ItemType Directory -Force $tmp | Out-Null
+    $rosterJson = Join-Path $tmp 'schema_views.json'
+    cue export ./tools/codegen-cue -e schemaViews --out json -f -o $rosterJson
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $tablesJson = Join-Path $tmp 'class_tables.json'
+    cue export ./tools/codegen-cue -e classTables --out json -f -o $tablesJson
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $exe = 'tools/codegen-rs/target/debug/codegen-rs'
+    if ($IsWindows) { $exe += '.exe' }
+    $rsOut = Join-Path $tmp 'rs_schema_views.gen.hpp'
+    & $exe --emit schema-views --schema-views $rosterJson --class-tables $tablesJson --out $rsOut --strict
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/schema_views.gen.hpp')
+    if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'schema-views-check FAIL: Rust render differs from committed header'; exit 1 }
+    Write-Host 'ok schema views match committed header' -ForegroundColor Green
+    exit 0
+
 # Percent-parity gate, hermetic (SAM-62 P8/R1, round-2 review). The full
 # special-kinds regen needs the live VPK oracle (see special-kinds-check in
 # codegen-rs-check-full). The previous ident-regex version of this gate was
@@ -951,7 +986,7 @@ gameir-check:
     cue export ./tools/codegen-cue -e gameIR --out json -f -o $gir
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $ir = Get-Content $gir -Raw | ConvertFrom-Json -Depth 64 -AsHashtable
-    if ($ir['version'] -ne 1) { Write-Error ('gameir-check FAIL: gameIR version={0}, want 1' -f $ir['version']); exit 1 }
+    if ($ir['version'] -ne 2) { Write-Error ('gameir-check FAIL: gameIR version={0}, want 2' -f $ir['version']); exit 1 }
     foreach ($s in @('schema', 'kv', 'events', 'protobuf', 'patterns')) {
         if (-not $ir['sources'].ContainsKey($s)) { Write-Error ("gameir-check FAIL: gameIR.sources missing '{0}'" -f $s); exit 1 }
         foreach ($f in @('kind', 'origin', 'ref', 'note')) {
@@ -965,11 +1000,11 @@ gameir-check:
         return 1
     }
     $tables = $ir['tables']
-    foreach ($t in @('orders', 'convars', 'concommands', 'specialKeys', 'specialKindTables', 'routing', 'manifests')) {
+    foreach ($t in @('orders', 'convars', 'concommands', 'heroes', 'abilities', 'items', 'buffs', 'specialKeys', 'specialKindTables', 'routing', 'manifests')) {
         if (-not $tables.ContainsKey($t)) { Write-Error ("gameir-check FAIL: gameIR.tables missing '{0}'" -f $t); exit 1 }
         if ((Size $tables[$t]) -eq 0) { Write-Error ("gameir-check FAIL: gameIR.tables.{0} is empty" -f $t); exit 1 }
     }
-    Write-Host "ok gameIR v1: 5 sources pinned, 7 tables non-empty" -ForegroundColor Green
+    Write-Host "ok gameIR v2: 5 sources pinned, 11 tables non-empty" -ForegroundColor Green
     exit 0
 
 # No-handwritten-entities gate (SDK-DESIGN-RU §2.4): сгенерированные заголовки
