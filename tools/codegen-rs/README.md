@@ -63,7 +63,7 @@ Emitters (`--emit`, default `scan-families`):
 | `unit-ids` (+`--dump-dir/--repo-root`) | schema unit filenames only (no CUE/VPK/wrapper/lua/loc) | UnitClassId section of `domain_ids.gen.hpp` (`just unit-ids-check` diffs vs the real Python emitter) |
 | `abilities` (+`--out-dir` + full inputs incl. `--class-tables/--lua-behaviors`) | per-hero sharded C++ ability classes + umbrella | `abilities/*.gen.hpp` + `abilities.gen.hpp` (`just abilities-check` diffs trees vs the real Python emitter) |
 | `ability-specials` (+`--vpk-dir`) | VPK AbilityValues + talent/scepter/shard deltas + shared float pool | `ability_specials.gen.hpp` value table (`just ability-specials-check` diffs vs the real Python emitter) |
-| `special-kinds` (+`--canonical/--wrapper-zip/--vpk-dir/--canonical-kinds/--prev-kinds`) | SpecialKey discovery + CUE kind tables + prev header pins | `special_kinds.gen.hpp` value-type table (`just special-kinds-check` diffs vs the real Python emitter) |
+| `special-kinds` (+`--canonical/--wrapper-zip/--vpk-dir/--canonical-kinds`) | SpecialKey discovery + CUE kind tables + game facts | `special_kinds.gen.hpp` value-type table (`just special-kinds-check` diffs vs the real Python emitter) |
 | `tail-ids` (+`--vpk-dir/--dump-dir/--repo-root/--lua-facets`) | VPK facets + token tiers, dump damage flags, lua facets (TalentSlot/SingletonId static) | FacetId..EOF tail of `domain_ids.gen.hpp` (`just tail-ids-check` diffs vs the real Python emitter) |
 | `engine-ids` (+`--d2d-dir/--prev-header`) | dota2dumped hpp parse or verbatim prev-header rows | InterfaceId + EngineGlobalId + InButtonId block of `domain_ids.gen.hpp` (`just engine-ids-check` diffs vs the real Python emitter) |
 

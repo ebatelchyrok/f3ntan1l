@@ -41,6 +41,42 @@ struct Distance {
     friend constexpr auto operator<=>(Distance a, float b) noexcept { return a.units <=> b; }
 };
 
+// Declared before Speed: the Distance/Speed/Duration algebra below has
+// constexpr bodies, so it needs the complete type, not a forward declaration.
+struct Duration {
+    float seconds = 0.0f;
+
+    constexpr Duration() noexcept = default;
+    constexpr explicit Duration(float s) noexcept : seconds(s) {}
+    constexpr Duration(GameDur d) noexcept : seconds(d.seconds) {}
+    // Scalar-clock projection (SAM-62 §3.1): the only Seconds conversion.
+    constexpr explicit Duration(Seconds s) noexcept : seconds(s.value()) {}
+    constexpr Seconds ToSeconds() const noexcept { return Seconds{seconds}; }
+
+    constexpr Duration operator+(Duration o) const noexcept { return Duration{seconds + o.seconds}; }
+    constexpr Duration operator-(Duration o) const noexcept { return Duration{seconds - o.seconds}; }
+    constexpr Duration operator*(float k) const noexcept { return Duration{seconds * k}; }
+    constexpr Duration operator/(float k) const noexcept { return k != 0.0f ? Duration{seconds / k} : Duration{}; }
+    constexpr Duration& operator+=(Duration o) noexcept { seconds += o.seconds; return *this; }
+    constexpr Duration& operator-=(Duration o) noexcept { seconds -= o.seconds; return *this; }
+    constexpr Duration& operator*=(float k) noexcept { seconds *= k; return *this; }
+    constexpr Duration& operator/=(float k) noexcept { seconds = (k != 0.0f) ? (seconds / k) : 0.0f; return *this; }
+    constexpr operator GameDur() const noexcept { return GameDur{seconds}; }
+
+    constexpr bool IsPositive() const noexcept { return seconds > 0.0f; }
+    constexpr explicit operator bool() const noexcept { return IsPositive(); }
+    constexpr int32_t ToTicks(float tick_dt = 1.0f / 30.0f) const noexcept {
+        if (tick_dt <= 0.0f) return 0;
+        float t = seconds / tick_dt;
+        return static_cast<int32_t>(t >= 0.0f ? (t + 0.5f) : (t - 0.5f));
+    }
+
+    constexpr bool operator==(const Duration&) const = default;
+    constexpr auto operator<=>(const Duration&) const = default;
+    friend constexpr bool operator==(Duration a, float b) noexcept { return a.seconds == b; }
+    friend constexpr auto operator<=>(Duration a, float b) noexcept { return a.seconds <=> b; }
+};
+
 // Velocity in units/s (SAM-137/K3): the `speed`/`movespeed` special kind.
 // Lives next to Distance (not in types.hpp): the unit algebra below
 // (Distance/Speed, Speed*Duration) belongs to this header.
@@ -75,40 +111,6 @@ constexpr Distance operator*(Speed s, Duration d) noexcept {
     return Distance{s.ups * d.seconds};
 }
 constexpr Distance operator*(Duration d, Speed s) noexcept { return s * d; }
-
-struct Duration {
-    float seconds = 0.0f;
-
-    constexpr Duration() noexcept = default;
-    constexpr explicit Duration(float s) noexcept : seconds(s) {}
-    constexpr Duration(GameDur d) noexcept : seconds(d.seconds) {}
-    // Scalar-clock projection (SAM-62 §3.1): the only Seconds conversion.
-    constexpr explicit Duration(Seconds s) noexcept : seconds(s.value()) {}
-    constexpr Seconds ToSeconds() const noexcept { return Seconds{seconds}; }
-
-    constexpr Duration operator+(Duration o) const noexcept { return Duration{seconds + o.seconds}; }
-    constexpr Duration operator-(Duration o) const noexcept { return Duration{seconds - o.seconds}; }
-    constexpr Duration operator*(float k) const noexcept { return Duration{seconds * k}; }
-    constexpr Duration operator/(float k) const noexcept { return k != 0.0f ? Duration{seconds / k} : Duration{}; }
-    constexpr Duration& operator+=(Duration o) noexcept { seconds += o.seconds; return *this; }
-    constexpr Duration& operator-=(Duration o) noexcept { seconds -= o.seconds; return *this; }
-    constexpr Duration& operator*=(float k) noexcept { seconds *= k; return *this; }
-    constexpr Duration& operator/=(float k) noexcept { seconds = (k != 0.0f) ? (seconds / k) : 0.0f; return *this; }
-    constexpr operator GameDur() const noexcept { return GameDur{seconds}; }
-
-    constexpr bool IsPositive() const noexcept { return seconds > 0.0f; }
-    constexpr explicit operator bool() const noexcept { return IsPositive(); }
-    constexpr int32_t ToTicks(float tick_dt = 1.0f / 30.0f) const noexcept {
-        if (tick_dt <= 0.0f) return 0;
-        float t = seconds / tick_dt;
-        return static_cast<int32_t>(t >= 0.0f ? (t + 0.5f) : (t - 0.5f));
-    }
-
-    constexpr bool operator==(const Duration&) const = default;
-    constexpr auto operator<=>(const Duration&) const = default;
-    friend constexpr bool operator==(Duration a, float b) noexcept { return a.seconds == b; }
-    friend constexpr auto operator<=>(Duration a, float b) noexcept { return a.seconds <=> b; }
-};
 
 struct AngleDeg {
     float degrees = 0.0f;
