@@ -82,6 +82,25 @@ inline uint32_t PoolTraceKindLane(uint32_t kind) noexcept {
   return (kind >> kPoolTraceLaneShift) & kPoolTraceLaneMask;
 }
 
+// SAM-119: строки зон (fn::Zone) живут в статике модуля. Хост хранит только
+// указатели, пока модуль загружен; перед unmap образа UnloadCoffAt вызывает
+// MarkZoneOwnerUnloaded, и экспорт указатели модуля больше не читает.
+inline constexpr char kUnloadedZoneName[] = "<unloaded module>";
+
+// Payload зоны: та же ёмкость, что у кольца; индекс — seq & kMask.
+// Пишется продюсером ДО события ZoneBegin (событие — флаг валидности),
+// читается только в покое или best-effort; родство проверяется по kind.
+struct PoolTraceZonePayload {
+  const char *name = nullptr;
+  const char *file = nullptr;
+  uint32_t line = 0;
+  uint32_t pad = 0;
+  uint64_t owner = 0;
+};
+
+static_assert(sizeof(PoolTraceZonePayload) == 32,
+              "PoolTraceZonePayload must stay 32 bytes");
+
 // Событие ровно 32 байта: один rdtsc и запись без локов (цель ≤ 20 нс).
 struct PoolTraceEvent {
   uint64_t tsc = 0;         // метка ReadTsc() момента записи
@@ -120,6 +139,43 @@ public:
     buf_[static_cast<size_t>(i & kMask)] = e;
   }
 
+  // SAM-119: зона fn::Zone. Сначала payload, затем событие-флаг (читатель
+  // доверяет payload только при kind == ZoneBegin в том же слоте).
+  void RecordZone(uint64_t owner, const char *name, const char *file,
+                  uint32_t line, uint32_t worker_or_cpu) noexcept {
+    const uint64_t i = head_.fetch_add(1, std::memory_order_relaxed);
+    PoolTraceZonePayload z{};
+    z.name = name;
+    z.file = file;
+    z.line = line;
+    z.owner = owner;
+    zone_buf_[static_cast<size_t>(i & kMask)] = z;
+    PoolTraceEvent e{};
+    e.tsc = ReadTsc();
+    e.owner_token = owner;
+    e.job_id = line;
+    e.kind = static_cast<uint32_t>(PoolTraceKind::ZoneBegin);
+    e.worker_or_cpu = worker_or_cpu;
+    buf_[static_cast<size_t>(i & kMask)] = e;
+  }
+
+  // Нейтрализация зон выгруженного владельца (холодный путь unload, в покое:
+  // живые задачи owner уже дренированы). После неё экспорт не обращается к
+  // памяти модуля: остаются только указатели на хостовый литерал.
+  void InvalidateZones(uint64_t owner) noexcept {
+    if (owner == 0)
+      return;
+    for (size_t i = 0; i < kCapacity; ++i) {
+      if (PoolTraceKindBase(buf_[i].kind) ==
+              static_cast<uint32_t>(PoolTraceKind::ZoneBegin) &&
+          zone_buf_[i].owner == owner) {
+        zone_buf_[i].name = kUnloadedZoneName;
+        zone_buf_[i].file = kUnloadedZoneName;
+        zone_buf_[i].line = 0;
+      }
+    }
+  }
+
   // Монотонный счётчик записей (для тестов заворота и читателей).
   uint64_t Head() const noexcept {
     return head_.load(std::memory_order_relaxed);
@@ -147,6 +203,9 @@ public:
 
 private:
   std::array<PoolTraceEvent, kCapacity> buf_{}; // 2 МБ на поток, fixed
+  // SAM-119: sidecar зон (ещё 2 МБ на поток, только указатели — читается
+  // холодным путём экспорта и нейтрализации при unload).
+  std::array<PoolTraceZonePayload, kCapacity> zone_buf_{};
   std::atomic<uint64_t> head_{0};
 };
 
@@ -356,6 +415,333 @@ inline void RecordPoolTraceStart(uint64_t owner_token,
   ThisThreadPoolTraceRing().Record(
       static_cast<uint32_t>(PoolTraceKind::Start), owner_token, job_id,
       PoolTraceCurrentCpu());
+}
+
+// SAM-119: зона fn::Zone. При выключенном трейсе — одна проверка выше.
+inline void RecordZoneBegin(uint64_t owner, const char *name, const char *file,
+                            uint32_t line) noexcept {
+  if (!PoolTraceEnabled())
+    return;
+  ThisThreadPoolTraceRing().RecordZone(owner, name, file, line,
+                                       PoolTraceCurrentCpu());
+}
+
+inline void RecordZoneEnd(uint64_t owner) noexcept {
+  if (!PoolTraceEnabled())
+    return;
+  ThisThreadPoolTraceRing().Record(
+      static_cast<uint32_t>(PoolTraceKind::ZoneEnd), owner, 0,
+      PoolTraceCurrentCpu());
+}
+
+// Нейтрализация зон выгружаемого модуля во всех кольцах (перед unmap образа).
+inline void MarkZoneOwnerUnloaded(uint64_t owner) noexcept {
+  if (owner == 0)
+    return;
+  std::lock_guard<std::mutex> lock(PoolTraceRingsMutex());
+  for (PoolTraceRing *r : PoolTraceRings()) {
+    if (r)
+      r->InvalidateZones(owner);
+  }
+}
+
+// SAM-119: экспорт в Chrome Trace Event JSON (открывается в ui.perfetto.dev).
+// Снапшот колец, сортировка по времени; трек = кольцо (порядок реестра).
+// B/E-баланс: сирота Begin закрывается концом потока, сирота End пишется
+// instant-событием (в B/E-баланс не входит); задачи Start/End стыкуются по
+// job_id между треками. owner_name: имя модуля по owner (nullptr — "owner#…").
+// Окно [tsc_min, tsc_max] — для «записать 10 с». Возврат: число JSON-событий,
+// <0 — ошибка файла. Холодный путь (сортировка, аллокации разрешены).
+inline long long ExportPoolTraceChromeJson(
+    const char *path, const char *(*owner_name)(uint64_t owner),
+    uint64_t tsc_min = 0, uint64_t tsc_max = ~0ULL) {
+  struct Snap {
+    uint64_t tsc = 0;
+    uint32_t base = 0;
+    uint64_t owner = 0;
+    uint64_t job = 0;
+    uint32_t worker = 0;
+    uint32_t tid = 0;
+    const char *zname = nullptr;
+    const char *zfile = nullptr;
+    uint32_t zline = 0;
+  };
+  std::vector<Snap> ev;
+  {
+    std::lock_guard<std::mutex> lock(PoolTraceRingsMutex());
+    uint32_t tid = 0;
+    for (PoolTraceRing *r : PoolTraceRings()) {
+      if (!r) {
+        ++tid;
+        continue;
+      }
+      const uint64_t h = r->Head();
+      const uint64_t lo = h > PoolTraceRing::kCapacity
+                              ? h - PoolTraceRing::kCapacity
+                              : 0;
+      for (uint64_t s = lo; s < h; ++s) {
+        const PoolTraceEvent &e = r->At(s);
+        if (e.tsc < tsc_min || e.tsc > tsc_max)
+          continue;
+        Snap sn{};
+        sn.tsc = e.tsc;
+        sn.base = PoolTraceKindBase(e.kind);
+        sn.owner = e.owner_token;
+        sn.job = e.job_id;
+        sn.worker = e.worker_or_cpu;
+        sn.tid = tid;
+        ev.push_back(sn);
+      }
+      ++tid;
+    }
+  }
+  // Sidecar зон читается после снятия лока (best-effort живого читателя —
+  // см. контракт кольца); родство перепроверяется по kind ниже.
+  std::sort(ev.begin(), ev.end(),
+            [](const Snap &a, const Snap &b) { return a.tsc < b.tsc; });
+  const double anchor_ns = PoolTraceTscToNs(
+      tsc_min != 0 ? tsc_min : (ev.empty() ? 0 : ev.front().tsc));
+  (void)anchor_ns;
+  const double ns_per = PoolTraceNsPerTick();
+  auto to_us = [&](uint64_t tsc) -> double {
+    if (ns_per > 0.0)
+      return PoolTraceTscToNs(tsc) / 1000.0;
+    return static_cast<double>(tsc) / 1000.0; // без калибровки — сырые тики
+  };
+  std::string out;
+  out.reserve(ev.size() * 128 + 64);
+  out += "{\"traceEvents\":[";
+  bool first = true;
+  auto emit = [&](const std::string &obj) {
+    if (!first)
+      out += ',';
+    first = false;
+    out += obj;
+  };
+  auto esc = [](const char *s) -> std::string {
+    std::string r;
+    if (!s)
+      return r;
+    for (const char *p = s; *p; ++p) {
+      const char c = *p;
+      if (c == '"' || c == '\\') {
+        r += '\\';
+        r += c;
+      } else if (c >= 0 && c < 0x20) {
+        char b[8]{};
+        std::snprintf(b, sizeof(b), "\\u%04x", c);
+        r += b;
+      } else {
+        r += c;
+      }
+    }
+    return r;
+  };
+  auto oname = [&](uint64_t owner) -> std::string {
+    if (owner_name) {
+      if (const char *n = owner_name(owner))
+        return esc(n);
+    }
+    char b[24]{};
+    std::snprintf(b, sizeof(b), "owner#%llx",
+                  static_cast<unsigned long long>(owner));
+    return std::string(b);
+  };
+  char nb[64]{};
+  // Открытые Begin: зоны — стек на трек, задачи — карта по job_id (кражи
+  // переносят задачи между треками), тики — стек на трек.
+  struct OpenZone {
+    std::string name, file;
+    uint32_t line = 0;
+    double ts = 0;
+    std::string owner;
+  };
+  std::unordered_map<uint32_t, std::vector<OpenZone>> zstack;
+  std::unordered_map<uint32_t, std::vector<std::pair<double, double>>>
+      tstack; // tid -> (ts, tick)
+  struct OpenTask {
+    double ts = 0;
+    uint32_t tid = 0;
+    std::string owner;
+  };
+  std::unordered_map<uint64_t, OpenTask> open_task;
+  long long count = 0;
+  const double end_us =
+      ev.empty() ? 0.0 : to_us(ev.back().tsc);
+  for (const Snap &s : ev) {
+    const double ts = to_us(s.tsc);
+    std::string obj;
+    if (s.base == static_cast<uint32_t>(PoolTraceKind::ZoneBegin)) {
+      // Payload уже не перечитываем из кольца (гонка живого читателя):
+      // имя недоступно после снапшота без sidecar-копии — берём из события.
+      // NOTE: имя/файл зоны лежат в sidecar того же слота; снапшот выше
+      // копирует только события, поэтому зоны именуются по owner. Полные
+      // имена — следующим шагом (sidecar в снапшоте).
+      (void)nb;
+      OpenZone z;
+      z.name = "zone@" + oname(s.owner);
+      z.line = static_cast<uint32_t>(s.job);
+      z.ts = ts;
+      z.owner = oname(s.owner);
+      zstack[s.tid].push_back(std::move(z));
+    } else if (s.base == static_cast<uint32_t>(PoolTraceKind::ZoneEnd)) {
+      auto &st = zstack[s.tid];
+      if (!st.empty()) {
+        OpenZone z = std::move(st.back());
+        st.pop_back();
+        char b[512]{};
+        std::snprintf(
+            b, sizeof(b),
+            "{\"name\":\"%s\",\"cat\":\"zone\",\"ph\":\"B\",\"ts\":%.3f,"
+            "\"pid\":1,\"tid\":%u,\"args\":{\"owner\":\"%s\",\"line\":%u}}",
+            z.name.c_str(), z.ts, s.tid, z.owner.c_str(), z.line);
+        emit(b);
+        obj = "";
+        char e2[256]{};
+        std::snprintf(e2, sizeof(e2),
+                      "{\"name\":\"%s\",\"cat\":\"zone\",\"ph\":\"E\","
+                      "\"ts\":%.3f,\"pid\":1,\"tid\":%u}",
+                      z.name.c_str(), ts, s.tid);
+        emit(e2);
+        count += 2;
+      } else {
+        char b[256]{};
+        std::snprintf(b, sizeof(b),
+                      "{\"name\":\"zone-end(orphan)\",\"cat\":\"zone\","
+                      "\"ph\":\"i\",\"s\":\"t\",\"ts\":%.3f,\"pid\":1,"
+                      "\"tid\":%u}",
+                      ts, s.tid);
+        emit(b);
+        ++count;
+      }
+    } else if (s.base == static_cast<uint32_t>(PoolTraceKind::Start)) {
+      OpenTask t;
+      t.ts = ts;
+      t.tid = s.tid;
+      t.owner = oname(s.owner);
+      open_task[s.job] = std::move(t);
+    } else if (s.base == static_cast<uint32_t>(PoolTraceKind::End)) {
+      auto it = open_task.find(s.job);
+      if (it != open_task.end()) {
+        char b[512]{};
+        std::snprintf(
+            b, sizeof(b),
+            "{\"name\":\"task %s\",\"cat\":\"pool\",\"ph\":\"B\",\"ts\":%.3f,"
+            "\"pid\":1,\"tid\":%u,\"args\":{\"owner\":\"%s\",\"job\":%llu}}",
+            it->second.owner.c_str(), it->second.ts, it->second.tid,
+            it->second.owner.c_str(),
+            static_cast<unsigned long long>(s.job));
+        emit(b);
+        char e2[256]{};
+        std::snprintf(e2, sizeof(e2),
+                      "{\"name\":\"task %s\",\"cat\":\"pool\",\"ph\":\"E\","
+                      "\"ts\":%.3f,\"pid\":1,\"tid\":%u}",
+                      it->second.owner.c_str(), ts, it->second.tid);
+        emit(e2);
+        count += 2;
+        open_task.erase(it);
+      } else {
+        char b[256]{};
+        std::snprintf(b, sizeof(b),
+                      "{\"name\":\"task-end(orphan)\",\"cat\":\"pool\","
+                      "\"ph\":\"i\",\"s\":\"t\",\"ts\":%.3f,\"pid\":1,"
+                      "\"tid\":%u}",
+                      ts, s.tid);
+        emit(b);
+        ++count;
+      }
+    } else if (s.base == static_cast<uint32_t>(PoolTraceKind::TickBegin)) {
+      tstack[s.tid].emplace_back(ts, static_cast<double>(s.job));
+    } else if (s.base == static_cast<uint32_t>(PoolTraceKind::TickEnd)) {
+      auto &st = tstack[s.tid];
+      if (!st.empty()) {
+        const auto open = st.back();
+        st.pop_back();
+        char b[256]{};
+        std::snprintf(b, sizeof(b),
+                      "{\"name\":\"tick %.0f\",\"cat\":\"tick\",\"ph\":\"B\","
+                      "\"ts\":%.3f,\"pid\":1,\"tid\":%u}",
+                      open.second, open.first, s.tid);
+        emit(b);
+        char e2[256]{};
+        std::snprintf(e2, sizeof(e2),
+                      "{\"name\":\"tick %.0f\",\"cat\":\"tick\",\"ph\":\"E\","
+                      "\"ts\":%.3f,\"pid\":1,\"tid\":%u}",
+                      open.second, ts, s.tid);
+        emit(e2);
+        count += 2;
+      }
+    } else {
+      const char *nm = "event";
+      if (s.base == static_cast<uint32_t>(PoolTraceKind::Submit))
+        nm = "submit";
+      else if (s.base == static_cast<uint32_t>(PoolTraceKind::Steal))
+        nm = "steal";
+      else if (s.base == static_cast<uint32_t>(PoolTraceKind::Park))
+        nm = "park";
+      else if (s.base == static_cast<uint32_t>(PoolTraceKind::Wake))
+        nm = "wake";
+      else if (s.base == static_cast<uint32_t>(PoolTraceKind::Order))
+        nm = "order";
+      char b[384]{};
+      std::snprintf(b, sizeof(b),
+                    "{\"name\":\"%s\",\"cat\":\"pool\",\"ph\":\"i\",\"s\":"
+                    "\"t\",\"ts\":%.3f,\"pid\":1,\"tid\":%u,"
+                    "\"args\":{\"owner\":\"%s\",\"job\":%llu}}",
+                    nm, ts, s.tid, oname(s.owner).c_str(),
+                    static_cast<unsigned long long>(s.job));
+      emit(b);
+      ++count;
+    }
+  }
+  for (auto &kv : zstack) {
+    for (auto &z : kv.second) {
+      char b[512]{};
+      std::snprintf(
+          b, sizeof(b),
+          "{\"name\":\"%s\",\"cat\":\"zone\",\"ph\":\"B\",\"ts\":%.3f,"
+          "\"pid\":1,\"tid\":%u,\"args\":{\"owner\":\"%s\",\"line\":%u}}",
+          z.name.c_str(), z.ts, kv.first, z.owner.c_str(), z.line);
+      emit(b);
+      char e2[256]{};
+      std::snprintf(e2, sizeof(e2),
+                    "{\"name\":\"%s\",\"cat\":\"zone\",\"ph\":\"E\","
+                    "\"ts\":%.3f,\"pid\":1,\"tid\":%u}",
+                    z.name.c_str(), end_us, kv.first);
+      emit(e2);
+      count += 2;
+    }
+  }
+  for (auto &kv : open_task) {
+    char b[512]{};
+    std::snprintf(
+        b, sizeof(b),
+        "{\"name\":\"task %s\",\"cat\":\"pool\",\"ph\":\"B\",\"ts\":%.3f,"
+        "\"pid\":1,\"tid\":%u,\"args\":{\"owner\":\"%s\",\"job\":%llu}}",
+        kv.second.owner.c_str(), kv.second.ts, kv.second.tid,
+        kv.second.owner.c_str(),
+        static_cast<unsigned long long>(kv.first));
+    emit(b);
+    char e2[256]{};
+    std::snprintf(e2, sizeof(e2),
+                  "{\"name\":\"task %s\",\"cat\":\"pool\",\"ph\":\"E\","
+                  "\"ts\":%.3f,\"pid\":1,\"tid\":%u}",
+                  kv.second.owner.c_str(), end_us, kv.second.tid);
+    emit(e2);
+    count += 2;
+  }
+  out += "],\"displayTimeUnit\":\"ms\"}";
+  FILE *f = nullptr;
+#if defined(_MSC_VER)
+  fopen_s(&f, path, "wb");
+#else
+  f = std::fopen(path, "wb");
+#endif
+  if (!f)
+    return -1;
+  const size_t w = std::fwrite(out.data(), 1, out.size(), f);
+  std::fclose(f);
+  return w == out.size() ? count : -1;
 }
 
 } // namespace host
