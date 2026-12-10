@@ -34,8 +34,11 @@ inline constexpr uint32_t kApiPin =
 inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
     sizeof(kApiPinSeeds) / sizeof(kApiPinSeeds[0]));
 // SAM-87: hex-пин закреплён литералом (== recomputed 0xC80096D8 при 533
-// записях, 0x93E510B1 при 535 после SAM-119, 0xBB1668AF при 534 после
-// SAM-121, 0x87A23694 при 536 после merge SAM-119 + SAM-121);
+// записях, 0x93E510B1 при 535 после SAM-119 (вербы в середине таблицы),
+// 0xBB1668AF при 534 после SAM-121, 0x87A23694 при 536 после merge SAM-119 +
+// SAM-121 (тот же средний порядок); round-2: вербы перенесены в конец
+// Jobs-группы (append-only, требование R10) — пересчёт verify для текущего
+// порядка даёт 0x2DC326E8 при тех же 536 записях (см. ниже);
 // static_assert сравнивает с литералом и ловит дрейф таблицы. При изменении
 // таблицы обновить ОБА литерала, kPinnedApiPin и версию (AGENTS.md п.4);
 // `just verify` печатает пересчитанный pin.

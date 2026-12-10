@@ -1505,9 +1505,9 @@ void Log_Write(uint8_t /*level*/, std::string_view msg) {
   s.push_back('\n');
   OutputDebugStringA(s.c_str());
 }
-} // namespace host_impl
-
-// SAM-119 (R10, round-1): zaglushki zon fn::Zone - tolko dlia sviaznosti
-// tablitsy; prodjusery/reestr/eksport - sleduiushchim shagom.
+// SAM-119 (R10, round-2): kHostTable связывает через &host_impl::name, поэтому
+// Trace_ZoneBegin/End обязаны быть определены в host_impl, а не в глобальном
+// неймспейсе. Полные продюсеры (запись зон в кольцо) — следующим шагом.
 void Trace_ZoneBegin(const char *, const char *, uint32_t) {}
 void Trace_ZoneEnd() {}
+} // namespace host_impl
