@@ -29,29 +29,27 @@ public:
     CHero me = World::LocalHero();
     if (!me || !me.IsAlive())
       return;
-    heroes::Lion lion = me.As<heroes::Lion>().ValueOr(heroes::Lion{});
-    if (!lion)
-      return;
+    if (auto lion = me.As<heroes::Lion>()) {
+      auto enemies =
+          World::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions();
+      auto target = enemies.ClosestTo(me);
+      if (!target.HasValue())
+        return;
 
-    auto enemies =
-        World::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions();
-    auto target = enemies.ClosestTo(me);
-    if (!target.HasValue())
-      return;
-
-    // Пул в порядке приоритета автора: Voodoo -> Impale -> Finger.
-    CAbility pool[3] = {
-        lion.Voodoo().RawAbility(),
-        lion.Impale().RawAbility(),
-        lion.FingerOfDeath().RawAbility(),
-    };
-    // Start — один раз на цель: каждый тик перепланировал бы комбо и вечно
-    // стрелял первым шагом, не доходя до Finger.
-    if (!seq_.Active() || cur_target_ != target->Id()) {
-      seq_.Start(lion, *target, std::span<const CAbility>(pool, 3));
-      cur_target_ = target->Id();
+      // Пул в порядке приоритета автора: Voodoo -> Impale -> Finger.
+      CAbility pool[3] = {
+          lion->Voodoo().RawAbility(),
+          lion->Impale().RawAbility(),
+          lion->FingerOfDeath().RawAbility(),
+      };
+      // Start — один раз на цель: каждый тик перепланировал бы комбо и вечно
+      // стрелял первым шагом, не доходя до Finger.
+      if (!seq_.Active() || cur_target_ != target->Id()) {
+        seq_.Start(*lion, *target, std::span<const CAbility>(pool, 3));
+        cur_target_ = target->Id();
+      }
+      seq_.Tick(*lion); // один шаг в тик: re-validate + re-aim + cast point
     }
-    seq_.Tick(lion); // один шаг в тик: re-validate + re-aim + cast point
   }
 };
 
@@ -70,6 +68,12 @@ DOTA_SCRIPT(Sam63LionCombo)
    `ComboCast` (Linken — через `combat::TryPopLinkens`).
 4. Low-эквивалент шага: `OrderEvent` + `low::EmitOrder` (см. комментарий в
    `plugins/sam63_lion_combo.cpp`); core здесь — обозримая обёртка над ним.
+
+### QoL-стиль: литералы, `As<T>`, natvis
+
+- Единицы — только литералами (`1200_u`, `0.5_s`, `80_ms`, `40_pct`, `200_hp`): конструкторы `Distance{...}`/`Duration{...}` в плагинах не пишите.
+- Геройская форма — `if (auto lion = me.As<heroes::Lion>())`: `As<T>` возвращает `fn::Option<T>`, `ValueOr` с пустым героем — прошлый стиль.
+- Отладчик: `sdk/fentanyl.natvis` показывает единицы (`150 u`, `1.5 s`), ID-enum'ы по имени, `fn::Option`/`Result`/`Vec`/`StrBuf` — содержимым. Подключите файл рядом с PDB/vcxproj; регенерация — `just gen`, проверка — `just gen-check`.
 
 Остальные эталоны — в `plugins/`: `sam63_farm_assist.cpp` (б, last-hit),
 `sam63_map_aware.cpp` (в, backpressure-подписки), `sam63_threat_par.cpp`

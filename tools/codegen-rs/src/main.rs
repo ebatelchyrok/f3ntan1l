@@ -36,6 +36,7 @@ mod ident;
 mod items;
 mod kinds;
 mod kv;
+mod natvis;
 mod orders;
 mod report;
 mod schema;
@@ -585,7 +586,8 @@ fn parse_args() -> Result<Args, String> {
                     vpk-file|vpk-kv (needs --vpk-dir DIR --vpk-path P) or \
                     special-keys (needs --canonical JSON --wrapper-zip ZIP [--vpk-dir DIR]) or \
                     item-ids (needs --canonical-items JSON [--wrapper-zip ZIP] [--vpk-dir DIR] \
-                    [--dump-dir DIR] [--repo-root DIR] [--lua-items JSON] [--loc HPP])"
+                    [--dump-dir DIR] [--repo-root DIR] [--lua-items JSON] [--loc HPP]) or \
+                    natvis (needs --domain-ids HPP)"
                     .to_string())
             }
             other => return Err(format!("unknown argument: {other}")),
@@ -2946,6 +2948,16 @@ fn run() -> Result<(), String> {
     }
     if args.emit == "ability-specials" {
         let (text, count) = specials::emit_specials(args.vpk_dir.as_deref(), &banner)?;
+        return write_or_check(&args.out, &text, count, args.strict, args.check);
+    }
+    if args.emit == "natvis" {
+        let ids_path = args
+            .domain_ids
+            .clone()
+            .ok_or("--emit natvis needs --domain-ids HPP")?;
+        let ids_text = std::fs::read_to_string(&ids_path)
+            .map_err(|e| format!("cannot read domain ids {ids_path}: {e}"))?;
+        let (text, count) = natvis::render_natvis(&ids_text)?;
         return write_or_check(&args.out, &text, count, args.strict, args.check);
     }
     if args.emit == "schema-views" {

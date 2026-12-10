@@ -33,42 +33,41 @@ struct Sam126LionCombo {
     CHero me = w.LocalHero();
     if (!me || !me.IsAlive())
       return;
-    auto lion = me.As<heroes::Lion>();
-    if (!lion)
-      return;
+    if (auto lion = me.As<heroes::Lion>()) {
 
-    CAbility finger = me.Ability(AbilityId::LionFingerOfDeath);
-    if (!finger)
-      return;
-    const Distance range = finger.Range() + 150_u;
-    for (CHero foe : w.Heroes()
-                         .EnemiesOf(me)
-                         .Alive()
-                         .NotDormant()
-                         .ExcludeIllusions()
-                         .InRadiusOf(me, range)) {
-      if (foe.IsMagicImmune() || foe.IsLinkensProtected())
-        continue;
-      const float need = foe.EffectiveHP(Enum::DamageType::Magical);
-      const float have = finger.Special(SpecialKey::Damage);
-      if (have < need)
-        continue;
-      if (!finger.JudgeOn(me, foe).Ok())
-        continue;
-      // Тот же OrderEvent, что собрал бы CAbility::SubmitAbilityOrder
-      // (CastTarget, issuer/target/ability/queue/show_effects/execute_fast),
-      // но через фазовый гейт: вне Orders — в pending_, не на верб.
-      OrderEvent ev{};
-      ev.order = OrderType::CastTarget;
-      ev.issuer = me.Id();
-      ev.ability = finger.Id();
-      ev.target_unit = foe.Id();
-      ev.queue = false;
-      ev.show_effects = true;
-      ev.execute_fast = false;
-      ev.is_from_script = true;
-      PhaseGate::SubmitPhased(ev, pending_);
-      return;
+      CAbility finger = me.Ability(AbilityId::LionFingerOfDeath);
+      if (!finger)
+        return;
+      const Distance range = finger.Range() + 150_u;
+      for (CHero foe : w.Heroes()
+                           .EnemiesOf(me)
+                           .Alive()
+                           .NotDormant()
+                           .ExcludeIllusions()
+                           .InRadiusOf(me, range)) {
+        if (foe.IsMagicImmune() || foe.IsLinkensProtected())
+          continue;
+        const float need = foe.EffectiveHP(Enum::DamageType::Magical);
+        const float have = finger.Special(SpecialKey::Damage);
+        if (have < need)
+          continue;
+        if (!finger.JudgeOn(me, foe).Ok())
+          continue;
+        // Тот же OrderEvent, что собрал бы CAbility::SubmitAbilityOrder
+        // (CastTarget, issuer/target/ability/queue/show_effects/execute_fast),
+        // но через фазовый гейт: вне Orders — в pending_, не на верб.
+        OrderEvent ev{};
+        ev.order = OrderType::CastTarget;
+        ev.issuer = me.Id();
+        ev.ability = finger.Id();
+        ev.target_unit = foe.Id();
+        ev.queue = false;
+        ev.show_effects = true;
+        ev.execute_fast = false;
+        ev.is_from_script = true;
+        PhaseGate::SubmitPhased(ev, pending_);
+        return;
+      }
     }
   }
 
