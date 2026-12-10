@@ -29,11 +29,18 @@ struct CrtApi {
 
 namespace detail {
     // Atomic: suite 42 rebinds the table while host pool workers may read it.
+    // Single acquire-load per call (std::atomic has no operator->); static
+    // storage on the writer side must outlive any in-flight read.
     inline std::atomic<const CrtApi*> g_Crt{nullptr};
 
+    inline const CrtApi* LoadCrt() noexcept {
+        return g_Crt.load(std::memory_order_acquire);
+    }
+
     [[noreturn]] inline void PanicAbort(const char* msg, const char* file, int32_t line) noexcept {
-        if (g_Crt && g_Crt->Panic) {
-            g_Crt->Panic(msg, file, line);
+        const CrtApi* crt = LoadCrt();
+        if (crt && crt->Panic) {
+            crt->Panic(msg, file, line);
         }
         for (;;) {}
     }
@@ -59,11 +66,11 @@ namespace detail {
 } // namespace detail
 
 inline void InitCrt(const CrtApi* crt) noexcept {
-    detail::g_Crt = crt;
+    detail::g_Crt.store(crt, std::memory_order_release);
 }
 
 // Public low-level CrtApi access (owner amendment 2026-12-06).
-inline const CrtApi* CrtApiTable() noexcept { return detail::g_Crt; }
+inline const CrtApi* CrtApiTable() noexcept { return detail::LoadCrt(); }
 
 #define FN_ASSERT(cond, msg) \
     do { \

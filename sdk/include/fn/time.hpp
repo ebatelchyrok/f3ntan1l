@@ -23,17 +23,19 @@ namespace fn {
 // (BoundNanoTime() returns -1.0 when Clock_GetRealTime is absent, which is
 // "no clock", never the epoch).
 inline bool HasClock() noexcept {
-  if (!detail::g_Crt || !detail::g_Crt->NanoTime)
+  const CrtApi* crt = detail::LoadCrt();
+  if (!crt || !crt->NanoTime)
     return false;
-  return detail::g_Crt->NanoTime() >= 0.0;
+  return crt->NanoTime() >= 0.0;
 }
 
 // Host wall-clock seconds. Aborts when the table, the NanoTime verb, or the
 // host clock behind it is absent (missing clock != epoch).
 inline double NowSeconds() noexcept {
-  FN_ASSERT(detail::g_Crt && detail::g_Crt->NanoTime,
+  const CrtApi* crt = detail::LoadCrt();
+  FN_ASSERT(crt && crt->NanoTime,
             "fn::CrtApi::NanoTime not initialized");
-  const double now = detail::g_Crt->NanoTime();
+  const double now = crt->NanoTime();
   FN_ASSERT(now >= 0.0, "fn::CrtApi::NanoTime unavailable");
   return now;
 }

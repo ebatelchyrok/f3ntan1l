@@ -146,8 +146,9 @@ public:
 
     template <typename... Args>
     StrBuf& Format(const char* fmt, Args... args) noexcept {
-        if (detail::g_Crt && detail::g_Crt->FormatStr && len_ + 1 < InlineCap) {
-            int32_t wrote = detail::g_Crt->FormatStr(buf_ + len_, InlineCap - len_, fmt, args...);
+        const CrtApi* crt = detail::LoadCrt();
+        if (crt && crt->FormatStr && len_ + 1 < InlineCap) {
+            int32_t wrote = crt->FormatStr(buf_ + len_, InlineCap - len_, fmt, args...);
             if (wrote > 0) {
                 len_ += static_cast<size_t>(wrote);
                 if (len_ >= InlineCap) len_ = InlineCap - 1;
