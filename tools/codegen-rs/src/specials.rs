@@ -74,7 +74,7 @@ fn is_num(s: &str) -> bool {
 /// Mirror of `_ABILITY_VALUE_DELTA_RE`:
 /// `^([+-=xX*]?)([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)(%)?$`.
 /// Returns (op, value, percent).
-fn parse_delta(tok: &str) -> Option<(char, f64, bool)> {
+pub(crate) fn parse_delta(tok: &str) -> Option<(char, f64, bool)> {
     let b = tok.as_bytes();
     let mut i = 0usize;
     let mut op = '\0';
@@ -100,7 +100,7 @@ fn parse_delta(tok: &str) -> Option<(char, f64, bool)> {
 
 /// Mirror of `_ability_value_base`: per-level run, None when any token is
 /// not a plain number. `=0` (literal default) strips one leading `=`.
-fn parse_base(raw: &str) -> Option<Vec<f64>> {
+pub(crate) fn parse_base(raw: &str) -> Option<Vec<f64>> {
     let mut out = Vec::new();
     for tok in value_tokens(raw) {
         let core = tok.strip_prefix('=').unwrap_or(&tok);
@@ -116,7 +116,7 @@ fn parse_base(raw: &str) -> Option<Vec<f64>> {
 /// `x`/`=`/bare forms resolve at generation time; `%` is relative to the
 /// same level (last level repeated past the end); None = not statically
 /// evaluable.
-fn parse_deltas(raw: &str, base: &[f64]) -> Option<Vec<f64>> {
+pub(crate) fn parse_deltas(raw: &str, base: &[f64]) -> Option<Vec<f64>> {
     let mut out = Vec::new();
     for (i, tok) in value_tokens(raw).iter().enumerate() {
         let (mut op, val, pct) = parse_delta(tok)?;
@@ -147,7 +147,7 @@ fn parse_deltas(raw: &str, base: &[f64]) -> Option<Vec<f64>> {
 /// Mirror of `_cpp_f32_literal`: Python `repr` with an `f` suffix.
 /// Rust `{:?}` matches CPython shortest-round-trip output except exponent
 /// punctuation (`1e16` vs `1e+16`, `1e-5` vs `1e-05`), normalized here.
-fn cpp_f32_literal(v: f64) -> String {
+pub(crate) fn cpp_f32_literal(v: f64) -> String {
     let mut text = format!("{v:?}");
     if let Some(e) = text.find('e') {
         let (mant, exp) = text.split_at(e);
@@ -182,7 +182,7 @@ struct WorkRow {
 /// Collect (av_name, AbilityValues-table) pairs from VPK items + abilities.
 /// Insertion order (items first) mirrors the Python reference; the final
 /// row sort makes it irrelevant, but duplicate names overwrite in place.
-fn collect_ability_values(vpk_dir: &str) -> Result<kv::OrderedMap, String> {
+pub(crate) fn collect_ability_values(vpk_dir: &str) -> Result<kv::OrderedMap, String> {
     let vpk = vpk::VpkDir::open(std::path::Path::new(vpk_dir))?;
     let mut items = kv::OrderedMap::new();
     if let Ok(t) = vpk.read_text("scripts/npc/items.txt") {
