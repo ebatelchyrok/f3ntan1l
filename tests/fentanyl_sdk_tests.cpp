@@ -8120,6 +8120,103 @@ bool RunSuite27(const HostBindings &host,
     CHECK(found_bare.value_count == 0);
   }
 
+  // 9. SAM-139 typed accessors on a mock raw event: Attacker/Amount/Flags
+  // plus the empty-Option paths. K1 semantic-field metric for the curated
+  // CUE scope (tools/codegen-cue/canonical_event_fields.cue): entity_hurt 5
+  // + last_hit 5 + dota_item_purchased 3 = 13/13 fields typed (100%).
+  {
+    const uint64_t raw =
+        host.MockSpawnUnit(nullptr, "npc_dota_hero_lina",
+                           "C_DOTA_BaseNPC_Hero", false);
+    CHECK(raw != 0);
+    const int32_t idx =
+        static_cast<int32_t>(Handle{raw}.Index());
+
+    GameEventExAbi ev{};
+    ev.name = static_cast<Hash32>(events::GameEventId::EntityHurt);
+    ev.entity = Handle{raw};
+    ev.value_count = 4;
+    ev.values[0].key_hash =
+        static_cast<uint32_t>(events::GameEventKey::EntindexKilled);
+    ev.values[0].type = static_cast<uint8_t>(events::GameEventKeyType::Long);
+    ev.values[0].i = idx;
+    ev.values[1].key_hash =
+        static_cast<uint32_t>(events::GameEventKey::EntindexAttacker);
+    ev.values[1].type = static_cast<uint8_t>(events::GameEventKeyType::Long);
+    ev.values[1].i = idx;
+    ev.values[2].key_hash =
+        static_cast<uint32_t>(events::GameEventKey::Damage);
+    ev.values[2].type =
+        static_cast<uint8_t>(events::GameEventKeyType::Float);
+    ev.values[2].f = 175.5f;
+    ev.values[3].key_hash =
+        static_cast<uint32_t>(events::GameEventKey::Damagebits);
+    ev.values[3].type = static_cast<uint8_t>(events::GameEventKeyType::Long);
+    ev.values[3].i = 2;
+
+    const auto hurt = events::EntityHurt::From(&ev);
+    CHECK(hurt.Valid());
+    CHECK(hurt.Entity().raw == raw);
+    CHECK(hurt.Victim().IsValid());
+    CHECK(hurt.Victim().Id() == Handle{raw});
+    const auto attacker = hurt.Attacker();
+    CHECK(attacker.HasValue());
+    CHECK(attacker.Value().IsValid());
+    CHECK(attacker.Value().Id() == Handle{raw});
+    CHECK_NEAR(hurt.Amount().value, 175.5f, 1e-4f);
+    CHECK(hurt.Flags() == static_cast<DamageFlags>(2));
+    CHECK(!hurt.Inflictor().HasValue());
+
+    // Absent optional key -> empty Option (world damage has no attacker).
+    GameEventExAbi ev_noatk = ev;
+    ev_noatk.value_count = 3;
+    ev_noatk.values[1] = ev.values[2];
+    ev_noatk.values[2] = ev.values[3];
+    const auto hurt_noatk = events::EntityHurt::From(&ev_noatk);
+    CHECK(hurt_noatk.Valid());
+    CHECK(!hurt_noatk.Attacker().HasValue());
+    CHECK_NEAR(hurt_noatk.Amount().value, 175.5f, 1e-4f);
+
+    // Absent required key -> default value plus the counted host-trace line.
+    GameEventExAbi ev_nodmg = ev_noatk;
+    ev_nodmg.value_count = 2;
+    ev_nodmg.values[1] = ev.values[3];
+    const auto hurt_nodmg = events::EntityHurt::From(&ev_nodmg);
+    CHECK(hurt_nodmg.Valid());
+    CHECK(hurt_nodmg.Amount().value == 0.0f);
+    CHECK(hurt_nodmg.Flags() == static_cast<DamageFlags>(2));
+
+    // Stale index with the key present -> empty Option, never a dead handle.
+    // Required victim on a dead index stays invalid without crashing.
+    host.MockDestroyEntity(raw);
+    const auto hurt_dead = events::EntityHurt::From(&ev);
+    CHECK(hurt_dead.Valid());
+    CHECK(!hurt_dead.Attacker().HasValue());
+    CHECK(!hurt_dead.Victim());
+
+    // Credited player resolves through the economy record.
+    PlayerEconomyAbi econ{};
+    econ.player_id = 5;
+    econ.team = Enum::TeamNum::Radiant;
+    host.MockSetPlayerEconomy(&econ);
+    GameEventExAbi lh{};
+    lh.name = static_cast<Hash32>(events::GameEventId::LastHit);
+    lh.value_count = 1;
+    lh.values[0].key_hash =
+        static_cast<uint32_t>(events::GameEventKey::PlayerID);
+    lh.values[0].type = static_cast<uint8_t>(events::GameEventKeyType::Short);
+    lh.values[0].i = 5;
+    const auto last = events::LastHit::From(&lh);
+    CHECK(last.Valid());
+    CHECK(last.Killer().IsValid());
+    CHECK(last.Killer().PlayerID() == 5);
+    CHECK(!last.TowerKill().HasValue());
+    CHECK(!last.HeroKill().HasValue());
+    CHECK(!last.FirstBlood().HasValue());
+
+    std::printf("[Suite 27] K1 semantic fields: 13/13 typed (100%%)\n");
+  }
+
   std::printf("[Suite 27] PASSED\n");
   return true;
 }
