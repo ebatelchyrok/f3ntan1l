@@ -75,7 +75,8 @@ bool InvokeMenuCallbackInner(void (*cb)(void *), void *ctx) noexcept {
   __try {
     cb(ctx);
     return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
+  } __except (host::RecordSehFault(GetExceptionCode(),
+                                   GetExceptionInformation())) {
     return false;
   }
 }
@@ -95,16 +96,35 @@ void FireMenuCallback(uint64_t widget_id, void (*cb)(void *), void *ctx) {
   if (!host::GetModuleManager().IsLiveCodeAddress(
           reinterpret_cast<const void *>(cb)))
     return;
-  host::PluginDispatchGuard guard(
-      host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
+  host::CoffEnvironment *fault_env =
+      host::CoffEnvForAddress(reinterpret_cast<const void *>(cb));
+  host::PluginDispatchGuard guard(fault_env);
   if (InvokeMenuCallbackInner(cb, ctx))
     return;
+  // SAM-125: полный Faulted вместо точечного detach.
+  uint32_t code = 0;
+  const void *fault_addr = nullptr;
+  host::TakeLastSehFault(&code, &fault_addr);
+  if (fault_env &&
+      host::HostOnPluginFault(fault_env, code, fault_addr)) {
+    char msg[192]{};
+    std::snprintf(msg, sizeof(msg),
+                  "[Fentanyl] SEH exception 0x%08lX in menu callback "
+                  "(widget=%llu); plugin stopped with error\n",
+                  static_cast<unsigned long>(code),
+                  static_cast<unsigned long long>(widget_id));
+    OutputDebugStringA(msg);
+    return;
+  }
   char msg[160]{};
   std::snprintf(msg, sizeof(msg),
                 "[Fentanyl] SEH exception in menu callback (widget=%llu); "
                 "disabling the crashing callback\n",
                 static_cast<unsigned long long>(widget_id));
   OutputDebugStringA(msg);
+  if (!fault_env)
+    host::GetModuleManager().MarkDllFaulted(
+        reinterpret_cast<const void *>(cb), code);
   std::lock_guard<std::mutex> lock(host::g_MenuMtx);
   auto it = host::g_MenuWidgets.find(widget_id);
   if (it != host::g_MenuWidgets.end() && it->second.cb == cb) {

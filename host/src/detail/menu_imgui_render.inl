@@ -678,6 +678,37 @@ void RenderStatusPage(const MenuFrameSnapshot &snap) {
   ImGui::Text("Render calls: %llu",
               static_cast<unsigned long long>(GetRenderCallCount()));
   ImGui::Text("Plugins loaded: %zu", GetModuleManager().PluginCount());
+  // SAM-125: статусы плагинов + перезагрузка упавшего из меню.
+  {
+    std::vector<PluginStatusInfo> plugins;
+    GetModuleManager().PluginStatuses(plugins);
+    for (const PluginStatusInfo &p : plugins) {
+      std::string stem;
+      stem.reserve(p.path.size());
+      const size_t slash = p.path.find_last_of(L"/\\");
+      for (size_t i = (slash == std::wstring::npos) ? 0 : slash + 1;
+           i < p.path.size(); ++i) {
+        const wchar_t c = p.path[i];
+        stem.push_back(c < 128 ? static_cast<char>(c) : '?');
+      }
+      if (p.faulted) {
+        ImGui::TextColored(ImVec4(1.0f, 0.3f, 0.3f, 1.0f),
+                           "FAULTED %s (0x%08X, tick %u)", stem.c_str(),
+                           static_cast<unsigned>(p.fault_code),
+                           static_cast<unsigned>(p.fault_tick));
+        if (!p.report_path.empty()) {
+          ImGui::SameLine();
+          ImGui::TextDisabled("%s", p.report_path.c_str());
+        }
+        ImGui::SameLine();
+        const std::string btn = "Reload##" + stem;
+        if (ImGui::Button(btn.c_str()))
+          GetModuleManager().ReloadPlugin(p.path);
+      } else if (p.loaded) {
+        ImGui::TextDisabled("ok %s", stem.c_str());
+      }
+    }
+  }
 }
 
 void RenderPluginsPage(const MenuTree &tree,
