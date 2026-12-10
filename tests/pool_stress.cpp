@@ -15,6 +15,7 @@
 #define NOMINMAX
 #endif
 #include <Windows.h>
+#include <tlhelp32.h> // перепись потоков для idle-замера по GetThreadTimes
 #endif
 #ifndef _WIN32
 #error "pool_stress is Windows-only: it drives fentanyl_host.dll."
@@ -39,6 +40,7 @@ namespace {
 
 const dota::detail::CoreApiTable *g_api = nullptr;
 bool (*g_set_workers_for_test)(uint32_t) = nullptr;
+void (*g_restart_pool)() = nullptr;
 int g_rounds = 100;
 
 [[noreturn]] void Fail(const char *msg) {
@@ -275,6 +277,125 @@ void ScenarioStaleHandle() {
   std::printf("[pool_stress]   ok\n");
 }
 
+// 6. Потерянные пробуждения (SAM-116): 10^4 всплесков submit 1–8 задач со
+// случайными паузами; каждый Join2 — с общего потока (блокирующий путь, без
+// helping), поэтому потерянный wake = вечный сон задачи. Весь сценарий — под
+// watchdog: вместо зависания CI — FAIL с таймаутом.
+void ScenarioLostWakeupBurstsBody() {
+  std::printf("[pool_stress] lost_wakeup_bursts: 10000 bursts\n");
+  uint32_t rng = 0x116E55AAu;
+  auto next = [&]() noexcept {
+    rng = rng * 1664525u + 1013904223u;
+    return rng;
+  };
+  std::atomic<uint64_t> done{0};
+  CountCtx ctx{&done};
+  uint64_t total = 0;
+  for (int i = 0; i < 10000; ++i) {
+    const int burst = 1 + static_cast<int>(next() % 8u);
+    uint64_t hs[8] = {};
+    for (int k = 0; k < burst; ++k) {
+      // owner чередуем: учёт scope/owner-пути тоже под гонкой submit/парковка.
+      dota::JobsTaskDesc d = Task(&CountThunk, &ctx, 0x511601ULL + (i & 1u));
+      hs[static_cast<size_t>(k)] = g_api->Jobs_Spawn(&d);
+      Check(hs[static_cast<size_t>(k)] != 0,
+            "lost_wakeup_bursts: spawn refused");
+    }
+    total += static_cast<uint64_t>(burst);
+    if ((next() % 97u) == 0)
+      Sleep(1); // случайная пауза между всплесками
+    for (int k = 0; k < burst; ++k)
+      g_api->Jobs_Join2(hs[static_cast<size_t>(k)], 0);
+  }
+  Check(done.load(std::memory_order_relaxed) == total,
+        "lost_wakeup_bursts: lost tasks");
+  std::printf("[pool_stress]   ok tasks=%llu\n", (unsigned long long)total);
+}
+
+void ScenarioLostWakeupBursts() {
+  auto fut = std::async(std::launch::async, &ScenarioLostWakeupBurstsBody);
+  Check(fut.wait_for(std::chrono::seconds(120)) == std::future_status::ready,
+        "lost_wakeup_bursts: timeout — lost wakeup?");
+  fut.get(); // проброс Fail из тела (exit обычно уже случился внутри Check)
+}
+
+// 7. Простой (SAM-116): 5 секунд без работы — суммарное CPU-время воркеров по
+// GetThreadTimes ≤ 1% от wall time. Спин дольше нескольких микросекунд или сон
+// без WaitOnAddress здесь сыплется (главный поток тоже в сумме, но он спит).
+void ScenarioIdleCpu() {
+  std::printf("[pool_stress] idle_cpu: 5s parked\n");
+  Sleep(500); // дать воркерам запарковаться на WaitOnAddress
+  auto all_threads_cpu_100ns = []() -> uint64_t {
+    uint64_t sum = 0;
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    if (snap == INVALID_HANDLE_VALUE)
+      return 0;
+    const DWORD pid = GetCurrentProcessId();
+    THREADENTRY32 te{};
+    te.dwSize = sizeof(te);
+    for (BOOL ok = Thread32First(snap, &te); ok; ok = Thread32Next(snap, &te)) {
+      if (te.th32OwnerProcessID != pid)
+        continue;
+      HANDLE th = OpenThread(THREAD_QUERY_INFORMATION, FALSE, te.th32ThreadID);
+      if (!th)
+        continue; // поток умер между snapshot и open — пропускаем
+      FILETIME c, e, k, u;
+      if (GetThreadTimes(th, &c, &e, &k, &u)) {
+        sum += ((static_cast<uint64_t>(k.dwHighDateTime) << 32) |
+                k.dwLowDateTime) +
+               ((static_cast<uint64_t>(u.dwHighDateTime) << 32) |
+                u.dwLowDateTime);
+      }
+      CloseHandle(th);
+    }
+    CloseHandle(snap);
+    return sum;
+  };
+  const uint64_t c0 = all_threads_cpu_100ns();
+  const uint64_t t0 = NowMs();
+  Sleep(5000);
+  const uint64_t cpu100ns = all_threads_cpu_100ns() - c0;
+  const uint64_t wall_ms = NowMs() - t0;
+  std::printf("[pool_stress]   cpu=%.1fms wall=%llums\n",
+              static_cast<double>(cpu100ns) / 10000.0,
+              (unsigned long long)wall_ms);
+  // 100нс-единицы: 1% от wall = wall_ms * 100.
+  Check(cpu100ns <= wall_ms * 100u, "idle_cpu: parked pool burns CPU");
+  std::printf("[pool_stress]   ok\n");
+}
+
+// 8. Shutdown-сторм (SAM-116): 100 прогонов RestartPool — чётные на полностью
+// запаркованном пуле, нечётные посреди нагрузки (running — до конца, queued —
+// abandon с терминальным state; Join2 после рестарта возвращается сразу).
+void ScenarioShutdownStorm() {
+  std::printf("[pool_stress] shutdown_storm: 100 rounds\n");
+  for (int r = 0; r < 100; ++r) {
+    if ((r & 1) == 0) {
+      Sleep(50); // все воркеры — на WaitOnAddress
+      const uint64_t t0 = NowMs();
+      g_restart_pool();
+      Check(NowMs() - t0 < 10000, "shutdown_storm: parked shutdown stuck");
+    } else {
+      std::vector<uint64_t> hs;
+      hs.reserve(64);
+      for (int i = 0; i < 64; ++i) {
+        dota::JobsTaskDesc d = Task(&Sleep5ms, nullptr, 0x511603ULL);
+        const uint64_t h = g_api->Jobs_Spawn(&d);
+        Check(h != 0, "shutdown_storm: spawn failed");
+        hs.push_back(h);
+      }
+      const uint64_t t0 = NowMs();
+      g_restart_pool();
+      Check(NowMs() - t0 < 30000, "shutdown_storm: loaded shutdown stuck");
+      for (uint64_t h : hs)
+        g_api->Jobs_Join2(h, 0); // abandon — терминален, возврата ждём нет
+    }
+    if (!g_set_workers_for_test(8))
+      Fail("shutdown_storm: SetWorkerCountForTest(8) rejected after restart");
+  }
+  std::printf("[pool_stress]   ok\n");
+}
+
 // 5. Переполнение injector: воркеры на гейте, кольцо Default забито под cap —
 // дальше Spawn обязан вернуть kInvalidJob без блокировки.
 void ScenarioInjectorOverflow() {
@@ -349,6 +470,8 @@ int main(int argc, char **argv) {
   dota::detail::InitControlledRuntimes(g_api);
   g_set_workers_for_test = reinterpret_cast<bool (*)(uint32_t)>(
       Bind(mod, "FentanylJobsSetWorkerCountForTest"));
+  g_restart_pool =
+      reinterpret_cast<void (*)()>(Bind(mod, "FentanylJobsRestartPool"));
 
   if (!g_set_workers_for_test(8))
     Fail("SetWorkerCountForTest(8) rejected (pool already started?)");
@@ -358,6 +481,9 @@ int main(int argc, char **argv) {
   ScenarioScopeExitFullQueue();
   ScenarioStaleHandle();
   ScenarioInjectorOverflow();
+  ScenarioLostWakeupBursts();
+  ScenarioIdleCpu();
+  ScenarioShutdownStorm();
 
   std::printf("[pool_stress] ALL STRESS PASSED rounds=%d\n", g_rounds);
   FreeLibrary(mod);
