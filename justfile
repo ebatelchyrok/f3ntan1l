@@ -331,6 +331,8 @@ codegen-rs-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just gameir-check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just schema-views-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just verb-coverage-check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just gc-messages-check
@@ -808,6 +810,35 @@ gc-messages-check:
     Write-Host 'ok gc messages match committed header' -ForegroundColor Green
     exit 0
 
+# Schema views gate (SAM-93): Rust render must match the committed header.
+# The roster (tools/codegen-cue/canonical_schema_views.cue) pins view structs
+# (class + module + fields); C++ types come from classTables.schemaTypes.
+# Hermetic: only CUE exports + the committed header, no game data.
+# just schema-views-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+schema-views-check:
+    $ErrorActionPreference = 'Stop'
+    if (-not (Get-Command cue -ErrorAction SilentlyContinue)) { Write-Error "нет cue (go install cuelang.org/go/cmd/cue@latest)"; exit 1 }
+    just codegen-rs-build
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $tmp = Join-Path $env:TEMP 'schema-views-check'
+    New-Item -ItemType Directory -Force $tmp | Out-Null
+    $rosterJson = Join-Path $tmp 'schema_views.json'
+    cue export ./tools/codegen-cue -e schemaViews --out json -f -o $rosterJson
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $tablesJson = Join-Path $tmp 'class_tables.json'
+    cue export ./tools/codegen-cue -e classTables --out json -f -o $tablesJson
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $exe = 'tools/codegen-rs/target/debug/codegen-rs'
+    if ($IsWindows) { $exe += '.exe' }
+    $rsOut = Join-Path $tmp 'rs_schema_views.gen.hpp'
+    & $exe --emit schema-views --schema-views $rosterJson --class-tables $tablesJson --out $rsOut --strict
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/schema_views.gen.hpp')
+    if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'schema-views-check FAIL: Rust render differs from committed header'; exit 1 }
+    Write-Host 'ok schema views match committed header' -ForegroundColor Green
+    exit 0
+
 # Percent-parity gate, hermetic (SAM-62 P8/R1, round-2 review). The full
 # special-kinds regen needs the live VPK oracle (see special-kinds-check in
 # codegen-rs-check-full). The previous ident-regex version of this gate was
@@ -951,7 +982,7 @@ gameir-check:
     cue export ./tools/codegen-cue -e gameIR --out json -f -o $gir
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $ir = Get-Content $gir -Raw | ConvertFrom-Json -Depth 64 -AsHashtable
-    if ($ir['version'] -ne 1) { Write-Error ('gameir-check FAIL: gameIR version={0}, want 1' -f $ir['version']); exit 1 }
+    if ($ir['version'] -ne 2) { Write-Error ('gameir-check FAIL: gameIR version={0}, want 2' -f $ir['version']); exit 1 }
     foreach ($s in @('schema', 'kv', 'events', 'protobuf', 'patterns')) {
         if (-not $ir['sources'].ContainsKey($s)) { Write-Error ("gameir-check FAIL: gameIR.sources missing '{0}'" -f $s); exit 1 }
         foreach ($f in @('kind', 'origin', 'ref', 'note')) {
@@ -965,11 +996,11 @@ gameir-check:
         return 1
     }
     $tables = $ir['tables']
-    foreach ($t in @('orders', 'convars', 'concommands', 'specialKeys', 'specialKindTables', 'routing', 'manifests')) {
+    foreach ($t in @('orders', 'convars', 'concommands', 'heroes', 'abilities', 'items', 'buffs', 'specialKeys', 'specialKindTables', 'routing', 'manifests')) {
         if (-not $tables.ContainsKey($t)) { Write-Error ("gameir-check FAIL: gameIR.tables missing '{0}'" -f $t); exit 1 }
         if ((Size $tables[$t]) -eq 0) { Write-Error ("gameir-check FAIL: gameIR.tables.{0} is empty" -f $t); exit 1 }
     }
-    Write-Host "ok gameIR v1: 5 sources pinned, 7 tables non-empty" -ForegroundColor Green
+    Write-Host "ok gameIR v2: 5 sources pinned, 11 tables non-empty" -ForegroundColor Green
     exit 0
 
 # No-handwritten-entities gate (SDK-DESIGN-RU §2.4): сгенерированные заголовки

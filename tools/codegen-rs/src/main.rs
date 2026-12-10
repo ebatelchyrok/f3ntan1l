@@ -37,6 +37,7 @@ mod schema;
 mod specials;
 mod tail;
 mod units;
+mod views;
 mod vpk;
 
 #[derive(Debug, Deserialize)]
@@ -447,6 +448,7 @@ struct Args {
     schema_enums: Option<String>,
     convars: Option<String>,
     concommands: Option<String>,
+    schema_views: Option<String>,
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -492,6 +494,7 @@ fn parse_args() -> Result<Args, String> {
     let mut unit_tables: Option<String> = None;
     let mut orders: Option<String> = None;
     let mut schema_enums: Option<String> = None;
+    let mut schema_views: Option<String> = None;
     let mut convars: Option<String> = None;
     let mut concommands: Option<String> = None;
     let mut rest = std::env::args().skip(1);
@@ -539,6 +542,7 @@ fn parse_args() -> Result<Args, String> {
             "--unit-tables" => unit_tables = rest.next(),
             "--orders" => orders = rest.next(),
             "--schema-enums" => schema_enums = rest.next(),
+            "--schema-views" => schema_views = rest.next(),
             "--convars" => convars = rest.next(),
             "--concommands" => concommands = rest.next(),
             "--help" | "-h" => {
@@ -613,6 +617,7 @@ fn parse_args() -> Result<Args, String> {
         schema_enums,
         convars,
         concommands,
+        schema_views,
     })
 }
 
@@ -2478,6 +2483,13 @@ fn run() -> Result<(), String> {
     }
     if args.emit == "ability-specials" {
         let (text, count) = specials::emit_specials(args.vpk_dir.as_deref())?;
+        return write_or_check(&args.out, &text, count, args.strict, args.check);
+    }
+    if args.emit == "schema-views" {
+        let (text, count) = views::emit_schema_views(
+            args.schema_views.clone(),
+            args.class_tables.clone(),
+        )?;
         return write_or_check(&args.out, &text, count, args.strict, args.check);
     }
     if args.emit == "abilities" {
