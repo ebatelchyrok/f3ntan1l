@@ -42,6 +42,7 @@ mod schema;
 mod specials;
 mod tail;
 mod units;
+mod upgrades;
 mod views;
 mod vpk;
 
@@ -1659,9 +1660,17 @@ fn emit_ability_stems(
     // canon_metas render exactly like discovered metas: pinned canonical
     // abilities (class pins) get the same facades, otherwise the pin set
     // silently drops them from the generated surface (SAM-51).
+    // Stems ignore kData (no VPK oracle here by design).
+    let no_upgrades: HashMap<String, upgrades::SpecialUpgrade> = HashMap::new();
     for (_k, meta) in disc.metas.iter().chain(disc.canon_metas.iter()) {
-        let (gkey, body) =
-            abilities::render_ability_class(meta, &sp_map, &tables, &kind_tables, &game);
+        let (gkey, body) = abilities::render_ability_class(
+            meta,
+            &sp_map,
+            &tables,
+            &kind_tables,
+            &game,
+            &no_upgrades,
+        );
         match group_idx.get(&gkey).copied() {
             Some(i) => groups[i].1.push((meta.cpp_cls.clone(), body)),
             None => {
@@ -1954,12 +1963,21 @@ fn emit_abilities(
     };
     let disc = abilities::discover_abilities(&inp)?;
     let sp_map = sp_set.str_to_enum();
+    // K5 kData (SAM-140): per-ability upgrade rows from the VPK oracle;
+    // empty without it, so hermetic runs render no kData lines.
+    let mut upgrade_by_ability: HashMap<String, HashMap<String, upgrades::SpecialUpgrade>> =
+        HashMap::new();
+    for (ab, key, up) in upgrades::load_upgrades(vpk_dir.as_deref())? {
+        upgrade_by_ability.entry(ab).or_default().insert(key, up);
+    }
+    let no_upgrades: HashMap<String, upgrades::SpecialUpgrade> = HashMap::new();
     // Group classes (encounter order = sorted k_low), then shard.
     let mut groups: Vec<(String, Vec<(String, Vec<String>)>)> = Vec::new();
     let mut group_idx: HashMap<String, usize> = HashMap::new();
     for (_k, meta) in disc.metas.iter().chain(disc.canon_metas.iter()) {
+        let ups = upgrade_by_ability.get(&meta.raw_name).unwrap_or(&no_upgrades);
         let (gkey, body) =
-            abilities::render_ability_class(meta, &sp_map, &tables, &kind_tables, &game);
+            abilities::render_ability_class(meta, &sp_map, &tables, &kind_tables, &game, ups);
         match group_idx.get(&gkey).copied() {
             Some(i) => groups[i].1.push((meta.cpp_cls.clone(), body)),
             None => {
@@ -2563,6 +2581,7 @@ fn emit_report(
         kinds: kind_facts,
         roles: role_facts,
         fact_roles,
+        upgrades: Vec::new(),
         extra: Vec::new(),
         unnamed: Vec::new(),
         collisions: Vec::new(),
@@ -2586,6 +2605,40 @@ fn emit_report(
         .filter(|(n, _)| n.is_empty())
         .map(|(_, v)| format!("special:{v}"))
         .collect();
+    // K5 upgrade facts (SAM-140): talent/scepter/shard/facet deltas and
+    // Requires* gates, every fact sourced. Empty without a VPK oracle.
+    for (ability, key, up) in upgrades::load_upgrades(vpk_dir.as_deref())? {
+        let src = up.source().as_str().to_string();
+        let mut push = |kind: &str, detail: String| {
+            data.upgrades.push(report::UpgradeEntry {
+                ability: ability.clone(),
+                key: key.clone(),
+                kind: kind.to_string(),
+                detail,
+                source: src.clone(),
+            });
+        };
+        if let Some(name) = &up.talent_name {
+            push("talent", format!("{name} ({})", up.talent_op));
+        } else if let Some(link) = &up.linked_bonus {
+            push("talent", format!("{link} (linked, no value run)"));
+        }
+        if !up.scepter.is_empty() {
+            push("scepter", "delta run".to_string());
+        }
+        if !up.shard.is_empty() {
+            push("shard", "delta run".to_string());
+        }
+        for f in &up.facets {
+            push("facet", format!("{} ({})", f.name, f.op));
+        }
+        if up.requires_scepter {
+            push("requires", "RequiresScepter".to_string());
+        }
+        if up.requires_shard {
+            push("requires", "RequiresShard".to_string());
+        }
+    }
     data.prev_text = std::fs::read_to_string(out).ok();
     let text = report::render(&data);
     if let Some(parent) = PathBuf::from(out).parent() {

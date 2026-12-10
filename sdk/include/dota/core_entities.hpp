@@ -3,6 +3,7 @@
 #include "dota/entities.hpp"
 #include "dota/generated/domain_ids.gen.hpp"
 #include "dota/generated/special_kinds.gen.hpp"
+#include "dota/special.hpp"
 #include "dota/units.hpp"
 
 #include <array>
@@ -312,29 +313,13 @@ public:
 
   template <typename T>
   T ReadSpecial(SpecialKey key, int32_t lvl = -1) const noexcept {
+    // SAM-84: спешлы сущностей — только из игрового потока.
+    ::dota::jobs::ll::assert_main_thread("entity special read off the game thread");
     float raw = detail::g_Api ? detail::g_Api->Data_EvalAbilitySpecial(
                                     h_, static_cast<Hash32>(key), lvl)
                               : 0.0f;
-    if constexpr (std::is_same_v<T, Distance>)
-      return Distance{raw};
-    else if constexpr (std::is_same_v<T, Speed>)
-      return Speed{raw};
-    else if constexpr (std::is_same_v<T, Duration>)
-      return Duration{raw};
-    else if constexpr (std::is_same_v<T, Damage>)
-      return Damage{raw};
-    else if constexpr (std::is_same_v<T, Mana>)
-      return Mana{raw};
-    else if constexpr (std::is_same_v<T, Health>)
-      return Health{static_cast<int32_t>(raw)};
-    else if constexpr (std::is_same_v<T, Percent>)
-      return Percent{raw};
-    else if constexpr (std::is_same_v<T, bool>)
-      return raw != 0.0f;
-    else if constexpr (std::is_same_v<T, int32_t>)
-      return static_cast<int32_t>(raw);
-    else
-      return static_cast<T>(raw);
+    // Same conversion as Special<T> table sampling (dota/special.hpp).
+    return detail::SpecialFromFloat<T>(raw);
   }
 };
 

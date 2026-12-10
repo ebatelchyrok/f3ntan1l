@@ -1,28 +1,6 @@
 #pragma once
 
-// fn/temporal.hpp — темпоральные примитивы состояния (SAM-75, часть B).
-//
-// Убирают ручные флаги/таймеры и дребезг порогов из скриптов. Все объекты —
-// маленькие POD, тривиально копируемые, HotState-совместимые: состояние —
-// только явным объектом-членом скрипта, никаких static внутри хелперов,
-// никаких колбэков — только опрос (Update) из тика скрипта.
-//
-// Часы — те же, что у fn::Sleeper (игровое время хоста через
-// fn::detail::LoadCrt()->GameTime; 0 при несвязанном CRT). script::Every и
-// fn::Sleeper не дублируются и не ломаются: это уровень-состояния поверх
-// тех же часов, не ещё один таймер.
-//
-// Low-level эквивалент Edge::Rising:
-//
-//   // bool prev_ — член скрипта; now — GameRules::GetGameTime()
-//   bool Rising(bool v) noexcept {
-//     const bool edge = v && !prev_;  // первый вызов при v=true: prev_=false
-//     prev_ = v;                     // => edge=true; семантику первого вызова
-//     return edge;                   // см. ниже: фронта от начального true НЕТ,
-//   }                                // объект стартует снятым (armed=false).
-//
-// Вне скоупа (зафиксировано для PR): Debounce и Changed<T> — в тот же заголовок
-// без раздувания не легли; фронт bool покрывает Edge, удержание — Latch.
+// Temporal state primitives (SAM-75; notes: docs/fn_runtime.md §7).
 
 #include "dota/units.hpp"
 #include "fn/crt.hpp"

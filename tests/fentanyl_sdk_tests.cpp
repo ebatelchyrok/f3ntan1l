@@ -7,6 +7,8 @@
 #include <dota/proto_wire.hpp>
 #include <fn/math.hpp>
 #include <fn/reflect.hpp>
+#include <fn/sync.hpp>
+#include <fn/views.hpp>
 
 #include <Windows.h>
 #include <algorithm>
@@ -1039,6 +1041,213 @@ bool RunSuite1(const dota::detail::CoreApiTable *api) {
 
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   std::printf("[Suite 1] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE 83: SAM-83 micro-STL additions ====================
+// One check per new type: Span/Array, Slab, RingBuffer (non-trivial),
+// FlatSet, InlineFunction, views (filter/map/take/zip), Sort/NthElement,
+// Fmt/AppendFmt. Inline storage only: quota must stay 0.
+namespace {
+
+struct Suite83Tracked {
+  static inline int alive = 0;
+  int v = 0;
+  Suite83Tracked(int x) noexcept : v(x) { ++alive; }
+  Suite83Tracked(const Suite83Tracked &o) noexcept : v(o.v) { ++alive; }
+  Suite83Tracked &operator=(const Suite83Tracked &o) noexcept {
+    v = o.v;
+    return *this;
+  }
+  ~Suite83Tracked() noexcept { --alive; }
+};
+
+struct Suite83Point {
+  int x = 0;
+  int y = 0;
+};
+
+template <size_t C>
+void FnFormat(fn::StrBuf<C> &sb, const Suite83Point &p) {
+  fn::AppendFmt(sb, "({}, {})", p.x, p.y);
+}
+
+enum class Suite83Color : uint8_t { Red = 2 };
+
+} // namespace
+
+bool RunSuite83(const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 83] SAM-83 micro-STL additions...\n");
+
+  // Span: mutable view over borrowed storage
+  {
+    int arr[4] = {1, 2, 3, 4};
+    fn::Span<int> s(arr);
+    CHECK(s.size() == 4u && s[0] == 1 && s.back() == 4);
+    s[1] = 20;
+    CHECK(arr[1] == 20);
+    CHECK(s.subspan(2, 10).size() == 2u && s.subspan(9, 2).empty());
+    CHECK(s.first(2).size() == 2u);
+    std::span<int> stds = s;
+    CHECK(stds.size() == 4u);
+    fn::Span<int> empty;
+    CHECK(empty.empty() && !empty);
+  }
+
+  // Array: fixed owning storage, Vec-compatible spans
+  {
+    fn::Array<int, 3> a;
+    a.Fill(5);
+    CHECK(a.size() == 3u && a[0] == 5 && a.back() == 5);
+    a[1] = 7;
+    int sum = 0;
+    for (int v : a.AsSpan())
+      sum += v;
+    CHECK(sum == 17);
+    fn::Array<int, 3> b;
+    b.Fill(5);
+    b[1] = 7;
+    CHECK(a == b);
+  }
+
+  // Slab: fixed pool, slot reuse, dtors on Free/Clear
+  {
+    fn::Slab<Suite83Tracked, 4> pool;
+    CHECK(pool.Empty() && !pool.Full());
+    Suite83Tracked *p0 = pool.Emplace(1);
+    Suite83Tracked *p1 = pool.Emplace(2);
+    CHECK(p0 != nullptr && p1 != nullptr && pool.Size() == 2u);
+    CHECK(Suite83Tracked::alive == 2);
+    pool.Free(p0);
+    CHECK(Suite83Tracked::alive == 1 && pool.Size() == 1u);
+    CHECK(pool.Emplace(3) != nullptr);
+    CHECK(pool.Emplace(4) != nullptr && pool.Emplace(5) != nullptr);
+    CHECK(pool.Full() && pool.Emplace(6) == nullptr);
+    pool.Clear();
+    CHECK(pool.Empty() && Suite83Tracked::alive == 0);
+  }
+
+  // RingBuffer with non-trivial T: Emplace, overwrite destroys oldest, CopyTo
+  {
+    fn::RingBuffer<Suite83Tracked, 3> rb;
+    rb.Emplace(1);
+    rb.Emplace(2);
+    rb.Emplace(3);
+    CHECK(rb.Size() == 3u && rb.Full() && Suite83Tracked::alive == 3);
+    CHECK(rb.Oldest().v == 1 && rb.Latest().v == 3);
+    rb.Emplace(4);
+    CHECK(Suite83Tracked::alive == 3);
+    CHECK(rb.Oldest().v == 2 && rb.Latest().v == 4);
+    Suite83Tracked out[3] = {0, 0, 0};
+    const size_t n = rb.CopyTo(std::span<Suite83Tracked>(out, 3));
+    CHECK(n == 3u && out[0].v == 2 && out[1].v == 3 && out[2].v == 4);
+    rb.Clear();
+    CHECK(rb.Empty() && Suite83Tracked::alive == 3);
+  }
+  CHECK(Suite83Tracked::alive == 0);
+  {
+    fn::RingBuffer<int, 2> ri;
+    int x = 10;
+    ri.Push(x);
+    ri.Push(20);
+    CHECK(ri.Size() == 2u && ri.Oldest() == 10 && ri.Latest() == 20);
+  }
+
+  // FlatSet: insert/contains/remove, no duplicates
+  {
+    fn::FlatSet<int, 8> s;
+    CHECK(s.Insert(1) && s.Insert(2));
+    CHECK(!s.Insert(1));
+    CHECK(s.Contains(2) && !s.Contains(3));
+    CHECK(s.Size() == 2u);
+    CHECK(s.Remove(1) && !s.Contains(1));
+  }
+
+  // InlineFunction / Fn: no heap, empty check, wider buffer variant
+  {
+    fn::InlineFunction<int(int)> f = [](int x) { return x * 2; };
+    CHECK(f && f(21) == 42);
+    fn::Fn<void()> empty;
+    CHECK(!empty);
+    int acc = 0;
+    fn::InplaceFn<void(int), 64, 16> g = [&acc](int x) { acc += x; };
+    g(5);
+    CHECK(acc == 5);
+  }
+
+  // views: filter / map / take / zip over a span
+  {
+    int arr[6] = {1, 2, 3, 4, 5, 6};
+    std::span<int> sp(arr);
+    int sum = 0, cnt = 0;
+    for (int v : fn::views::Filter(sp, [](int v) { return v % 2 == 0; })) {
+      sum += v;
+      ++cnt;
+    }
+    CHECK(cnt == 3 && sum == 12);
+    for (int v : fn::views::Filter(sp, [](int) { return false; })) {
+      (void)v;
+      CHECK(false);
+    }
+    int mapped = 0;
+    for (int v : fn::views::Map(sp, [](int v) { return v * 10; }))
+      mapped += v;
+    CHECK(mapped == 210);
+    size_t taken = 0;
+    for (int v : fn::views::Take(sp, 2)) {
+      (void)v;
+      ++taken;
+    }
+    CHECK(taken == 2u);
+    int arr2[6] = {10, 20, 30, 40, 50, 60};
+    int zsum = 0;
+    size_t zcnt = 0;
+    for (auto [a, b] : fn::views::Zip(sp, std::span<int>(arr2))) {
+      zsum += a + b;
+      ++zcnt;
+    }
+    CHECK(zcnt == 6u && zsum == 231);
+  }
+
+  // Sort / NthElement over spans
+  {
+    int arr[7] = {5, 1, 4, 2, 7, 0, 3};
+    fn::Sort(std::span<int>(arr));
+    for (int i = 0; i < 6; ++i)
+      CHECK(arr[i] <= arr[i + 1]);
+    CHECK(arr[0] == 0 && arr[6] == 7);
+    int b[7] = {5, 1, 4, 2, 7, 0, 3};
+    fn::NthElement(std::span<int>(b), 3);
+    CHECK(b[3] == 3);
+    for (int i = 0; i < 3; ++i)
+      CHECK(b[i] <= b[3]);
+    for (int i = 4; i < 7; ++i)
+      CHECK(b[i] >= b[3]);
+  }
+
+  // Fmt / AppendFmt: checked placeholders, ADL, precision, truncation
+  {
+    auto sb = fn::Fmt<64>("{}+{}={}", 1, 2, 3);
+    CHECK(sb.View() == "1+2=3");
+    auto sf = fn::Fmt<64>("pi={:.1} b={}", 3.14159f, true);
+    CHECK(sf.View() == "pi=3.1 b=true");
+    auto se = fn::Fmt<64>("{{}} {}", "x");
+    CHECK(se.View() == "{} x");
+    auto sa = fn::Fmt<64>("p={}", Suite83Point{3, 4});
+    CHECK(sa.View() == "p=(3, 4)");
+    auto sc = fn::Fmt<64>("c={}", Suite83Color::Red);
+    CHECK(sc.View() == "c=2");
+    fn::StrBuf<8> tiny;
+    fn::AppendFmt(tiny, "hello {}", "world");
+    CHECK(tiny.Truncated());
+    CHECK(tiny.View() == "hello w");
+    fn::StrBuf<32> ok;
+    fn::AppendFmt(ok, "a={}", 42);
+    CHECK(!ok.Truncated() && ok.View() == "a=42");
+  }
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 83] PASSED\n");
   return true;
 }
 
@@ -11121,6 +11330,125 @@ bool RunSuite33(const HostBindings &host,
 }
 
 // ---------------------------------------------------------------------------
+// Suite SAM-140: Special<T> over constexpr kData (MockWorld).
+//
+// kData fixtures below mirror the checked-in ability_specials.gen.hpp rows
+// (VPK AbilityValues): dragon_slave cooldown 11/10/9/8 with the learned
+// special_bonus_unique_lina_1 delta (-3), laguna supercharge 0 base with a
+// +5 shard delta. Offline algebra (AtLevel/Base/Scepter/Shard/WithTalent)
+// is checked against the fixtures; the live conversion is cross-checked
+// against ReadSpecial (host table path), never against itself.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+constexpr float kSam140CdLevels[] = {11.0f, 10.0f, 9.0f, 8.0f};
+constexpr float kSam140CdTalent[] = {-3.0f};
+// Hashes come from the generated enums (raw KV key spellings, e.g.
+// lowercase "supercharge_duration"), never from re-typed literals.
+constexpr dota::SpecialData kSam140CdData = {
+    static_cast<dota::Hash32>(dota::SpecialKey::AbilityCooldown),
+    static_cast<dota::Hash32>(dota::AbilityId::SpecialBonusUniqueLina1),
+    {kSam140CdLevels, 4}, {kSam140CdTalent, 1}, {nullptr, 0}, {nullptr, 0}};
+constexpr float kSam140ScBase[] = {0.0f};
+constexpr float kSam140ScShard[] = {5.0f};
+constexpr dota::SpecialData kSam140ScData = {
+    static_cast<dota::Hash32>(dota::SpecialKey::SuperchargeDuration), 0u,
+    {kSam140ScBase, 1}, {nullptr, 0}, {nullptr, 0}, {kSam140ScShard, 1}};
+
+} // namespace
+
+bool RunSuiteSam140(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-140] Special<T> over kData...\n");
+  CHECK(sizeof(dota::Special<float>) <= 16);
+  host.MockReset();
+  host.MockSetTime(300.0f, 270.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo lina_info{};
+  lina_info.kind = EntityKind::Hero;
+  lina_info.team = Enum::TeamNum::Radiant;
+  lina_info.is_alive = true;
+  lina_info.is_dormant = false;
+  lina_info.pos = {0.0f, 0.0f, 128.0f};
+  lina_info.hp = 1000.0f;
+  lina_info.max_hp = 1000.0f;
+  lina_info.mana = 700.0f;
+  lina_info.max_mana = 700.0f;
+  lina_info.level = 25;
+  const uint64_t lina_raw = host.MockSpawnUnit(&lina_info, "npc_dota_hero_lina",
+                                               "C_DOTA_BaseNPC_Hero", true);
+
+  ActionInfo slave_info{};
+  slave_info.slot = 0;
+  slave_info.level = 3;
+  slave_info.is_learned = true;
+  slave_info.is_ready = true;
+  slave_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  const uint64_t slave_raw =
+      host.MockAddAction(lina_raw, &slave_info, "lina_dragon_slave", 0, 0);
+
+  ActionInfo laguna_info{};
+  laguna_info.slot = 3;
+  laguna_info.level = 1;
+  laguna_info.is_learned = true;
+  laguna_info.is_ready = true;
+  laguna_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  const uint64_t laguna_raw =
+      host.MockAddAction(lina_raw, &laguna_info, "lina_laguna_blade", 0, 0);
+
+  host.Tick(1, 0.033f);
+
+  CAbility slave(Handle{slave_raw});
+  dota::Special<Duration> cd(Handle{slave_raw}, &kSam140CdData);
+  dota::Special<float> sc(Handle{laguna_raw}, &kSam140ScData);
+
+  // Table sampling: level 3 of 11/10/9/8, out-of-range clamps to the run.
+  CHECK(cd.AtLevel(1) == Duration{11.0f});
+  CHECK(cd.AtLevel(3) == Duration{9.0f});
+  CHECK(cd.AtLevel(99) == Duration{8.0f});
+  CHECK(cd.Base() == Duration{9.0f});
+  // No scepter/shard upgrade in the data: empty options.
+  CHECK(!cd.Scepter().HasValue());
+  CHECK(!cd.Shard().HasValue());
+  // Talent not learned yet: hypothetical bonus applies offline only.
+  CHECK(cd.WithTalent() == Duration{6.0f});
+  // Live conversion matches the host table path (no talent).
+  CHECK(static_cast<Duration>(cd) == slave.Special(SpecialKey::AbilityCooldown));
+  CHECK(static_cast<Duration>(cd) == Duration{9.0f});
+
+  // Learned talent: live value drops by the recorded delta, table views
+  // stay put, WithTalent matches the live value.
+  ActionInfo talent_info{};
+  talent_info.slot = 11;
+  talent_info.level = 1;
+  talent_info.is_learned = true;
+  talent_info.is_ready = true;
+  host.MockAddAction(lina_raw, &talent_info, "special_bonus_unique_lina_1", 0, 0);
+  host.Tick(1, 0.033f);
+  CHECK(static_cast<Duration>(cd) == Duration{6.0f});
+  CHECK(static_cast<Duration>(cd) == cd.WithTalent());
+  CHECK(cd.Base() == Duration{9.0f});
+  CHECK(cd.AtLevel(3) == Duration{9.0f});
+
+  // Shard delta without a Shard on the hero: offline view sees it, live
+  // value does not until the hero picks the Shard up.
+  CHECK(sc.AtLevel(1) == 0.0f);
+  CHECK(!sc.Scepter().HasValue());
+  CHECK(sc.Shard().HasValue());
+  CHECK(*sc.Shard() == 5.0f);
+  CHECK(static_cast<float>(sc) == 0.0f);
+  SetSchema(host, lina_raw, "m_bHasShard", true);
+  host.Tick(1, 0.033f);
+  CHECK(static_cast<float>(sc) == 5.0f);
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite SAM-140] PASSED\n");
+  return true;
+}
+
+// ---------------------------------------------------------------------------
 // Suite 34: engine interface resolver.
 //
 // Headless: no engine module is loaded in the test process, so the suite
@@ -16700,6 +17028,141 @@ bool WaitDone(const std::atomic<int> &f, int want, uint64_t timeout_ms) {
 
 } // namespace suite121
 
+namespace suite84 {
+struct CountCtx {
+  fn::SpinLock* lock = nullptr;
+  int* total = nullptr;  // plain int: со сломанным локом счёт теряется
+};
+void CountThunk(void* ctx, uint32_t idx) noexcept {
+  auto* c = static_cast<CountCtx*>(ctx);
+  (void)idx;
+  c->lock->lock();
+  ++(*c->total);
+  c->lock->unlock();
+}
+struct TryCtx {
+  fn::SpinLock* lock = nullptr;
+  std::atomic<int>* wins = nullptr;
+};
+void TryThunk(void* ctx, uint32_t idx) noexcept {
+  auto* c = static_cast<TryCtx*>(ctx);
+  (void)idx;
+  if (c->lock->try_lock()) {
+    c->wins->fetch_add(1, std::memory_order_relaxed);
+    c->lock->unlock();
+  }
+}
+struct ProbeCtx {
+  const dota::detail::CoreApiTable* api = nullptr;
+  std::atomic<int>* out = nullptr;
+};
+void ProbeThunk(void* ctx) noexcept {
+  auto* c = static_cast<ProbeCtx*>(ctx);
+  const bool main = c->api && c->api->Jobs_IsMainThread &&
+                    c->api->Jobs_IsMainThread();
+  c->out->store(main ? 1 : 0, std::memory_order_release);
+}
+struct OnceCtx {
+  fn::Once* once = nullptr;
+  std::atomic<int>* runs = nullptr;
+};
+void OnceThunk(void* ctx, uint32_t idx) noexcept {
+  auto* c = static_cast<OnceCtx*>(ctx);
+  (void)idx;
+  if (c->once->CallOnce([&]() noexcept {
+        c->runs->fetch_add(1, std::memory_order_relaxed);
+      })) {
+  }
+}
+} // namespace suite84
+
+bool RunSuite84Sam84(const HostBindings& host,
+                     const dota::detail::CoreApiTable* api) {
+  std::printf("[Suite 84] SAM-84 sync primitives, main-thread guard, "
+              "pool->tick handoff...\\n");
+  CHECK(api->Jobs_ParallelFor != nullptr);
+  CHECK(api->Jobs_IsMainThread != nullptr);
+  // 1. SpinLock: взаимоисключение под Jobs_ParallelFor (plain int под локом:
+  // со сломанным/no-op локом счёт теряется; atomic здесь прошёл бы и без лока).
+  {
+    fn::SpinLock lock;
+    CHECK(lock.try_lock());
+    lock.unlock();
+    CHECK(lock.try_lock());
+    lock.unlock();
+    int total = 0;
+    suite84::CountCtx ctx{&lock, &total};
+    api->Jobs_ParallelFor(256, &suite84::CountThunk, &ctx);
+    CHECK(total == 256);
+    // 1b. try_lock под контендой: пока держим лок, ни один воркер не проходит.
+    lock.lock();
+    std::atomic<int> wins{0};
+    suite84::TryCtx tctx{&lock, &wins};
+    api->Jobs_ParallelFor(64, &suite84::TryThunk, &tctx);
+    CHECK(wins.load(std::memory_order_acquire) == 0);
+    lock.unlock();
+    CHECK(lock.try_lock());
+    lock.unlock();
+  }
+  // 2. Once: ровно один запуск под ParallelFor, остальные ждут готовности.
+  {
+    fn::Once once;
+    CHECK(!once.IsDone());
+    std::atomic<int> runs{0};
+    suite84::OnceCtx ctx{&once, &runs};
+    api->Jobs_ParallelFor(64, &suite84::OnceThunk, &ctx);
+    CHECK(runs.load(std::memory_order_acquire) == 1);
+    CHECK(once.IsDone());
+  }
+  // 3. Game-thread guard: на игровом потоке — true и no-op диагностика.
+  CHECK(dota::jobs::ll::is_main_thread());
+  CHECK(dota::jobs::is_main_thread());
+  dota::jobs::ll::assert_main_thread("suite84 game-thread probe");
+  dota::jobs::assert_main_thread("suite84 game-thread probe");
+  // 3b. Ветка false: на воркере пула is_main_thread() == false. Сам
+  // assert_main_thread там не зовём — это FN_ASSERT (аборт), проверяется
+  // только предикат, который его сторожит.
+  {
+    CHECK(api->Jobs_EnqueueAsync != nullptr);
+    std::atomic<int> worker_says_main{-1};
+    suite84::ProbeCtx pctx{api, &worker_says_main};
+    api->Jobs_EnqueueAsync(&suite84::ProbeThunk, &pctx, 0x84AAULL);
+    const uint64_t t0 = GetTickCount64();
+    while (worker_says_main.load(std::memory_order_acquire) == -1 &&
+           GetTickCount64() - t0 < 10000)
+      Sleep(1);
+    CHECK(worker_says_main.load(std::memory_order_acquire) == 0);
+  }
+  // 4. Пул -> игровой поток: работа на WorkerPool, завершение на GameTick,
+  // проверяется pump'ом host.Tick (тот же приём, что в Suite 22).
+  {
+    std::atomic<int> saw_main{-1};
+    fn::exec::AsyncSlot<int> slot;
+    auto sender =
+        fn::exec::Just(21) |
+        fn::exec::ContinuesOn(fn::exec::WorkerPool()) |
+        fn::exec::Then([](int v) noexcept { return v * 2; }) |
+        fn::exec::ContinuesOn(fn::exec::GameTick()) |
+        fn::exec::Then([&saw_main, api](int v) noexcept {
+          saw_main.store(api && api->Jobs_IsMainThread &&
+                                 api->Jobs_IsMainThread()
+                             ? 1
+                             : 0,
+                         std::memory_order_release);
+          return v + 1;
+        });
+    CHECK(slot.Start(std::move(sender)));
+    for (int i = 0; i < 10000 && slot.IsPending(); ++i)
+      host.Tick(200u + static_cast<uint32_t>(i), 0.033f);
+    CHECK(slot.IsReady());
+    auto res = slot.TakeResult();
+    CHECK(res.HasValue() && res->IsOk() && res->Value() == 43);
+    CHECK(saw_main.load(std::memory_order_acquire) == 1);
+  }
+  std::printf("[Suite 84] PASSED\\n");
+  return true;
+}
+
 bool RunSuite121_R6(const HostBindings &host,
                     const dota::detail::CoreApiTable *api) {
   using namespace suite121;
@@ -17195,6 +17658,7 @@ int main(int argc, char **argv) {
 
   bool ok = true;
   ok = ok && RunSuite1(api);
+  ok = ok && RunSuite83(api);
   ok = ok && RunSuite2(host, api);
   ok = ok && RunTestOmniLifecycle(host, api, paths.test_dll,
                                   "Suite 3 / Direct DLL", false);
@@ -17263,6 +17727,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite31(host, api);
   ok = ok && RunSuite32(host, api);
   ok = ok && RunSuite33(host, api);
+  ok = ok && RunSuiteSam140(host, api);
   ok = ok && RunSuite34(host);
   ok = ok && RunSuite35(host, api);
   ok = ok && RunSuite36(host, api);
@@ -17294,6 +17759,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite94Sam94(host, api);
   ok = ok && RunSuite113Sam113();
   ok = ok && RunSuite121_R6(host, api);
+  ok = ok && RunSuite84Sam84(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

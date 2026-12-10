@@ -52,6 +52,20 @@ pub struct Snapshot {
     pub specials: Vec<(String, String, String)>,
 }
 
+/// One upgrade fact: a talent/scepter/shard/facet delta or a
+/// `Requires*` gate on one `(ability, special)` pair (SAM-140/K5).
+/// Sorted by (ability, key, kind) at render.
+#[derive(Debug, Clone)]
+pub struct UpgradeEntry {
+    pub ability: String,
+    pub key: String,
+    /// `talent`, `scepter`, `shard`, `facet` or `requires`.
+    pub kind: String,
+    /// Talent/facet name, delta op, or gate detail.
+    pub detail: String,
+    pub source: String,
+}
+
 /// One extra provenance fact that is not a special kind or a wrapper
 /// role: wrapper behavior tokens (`area: "behavior"`, ThirdParty) and the
 /// AbilityId-substring talents (`area: "talent"`, Heuristic). Sorted by
@@ -82,6 +96,7 @@ pub struct ReportData {
     pub kinds: Vec<KindFact>,
     pub roles: Vec<RoleFact>,
     pub fact_roles: Vec<FactRole>,
+    pub upgrades: Vec<UpgradeEntry>,
     pub extra: Vec<ExtraFact>,
     pub unnamed: Vec<String>,
     pub collisions: Vec<(String, String)>,
@@ -298,6 +313,9 @@ the public API without a CUE pin.\n\n",
         for f in &d.fact_roles {
             *m.entry(f.source.clone()).or_insert(0) += 1;
         }
+        for u in &d.upgrades {
+            *m.entry(u.source.clone()).or_insert(0) += 1;
+        }
         counts = m.into_iter().collect();
         counts.sort();
     }
@@ -399,6 +417,36 @@ the public API without a CUE pin.\n\n",
         })
         .collect();
     push_list(&mut out, &vitems);
+    out.push_str("\n## Special upgrades (K5)\n\n");
+    let mut upgrades = d.upgrades.clone();
+    upgrades.sort_by(|a, b| {
+        a.ability
+            .cmp(&b.ability)
+            .then(a.key.cmp(&b.key))
+            .then(a.kind.cmp(&b.kind))
+    });
+    let upgraded: std::collections::HashSet<(&str, &str)> = upgrades
+        .iter()
+        .map(|u| (u.ability.as_str(), u.key.as_str()))
+        .collect();
+    for kind in ["talent", "scepter", "shard", "facet", "requires"] {
+        let n = upgrades.iter().filter(|u| u.kind == kind).count();
+        out.push_str(&format!("{kind}-gated specials: {n}.\n"));
+    }
+    out.push_str(&format!(
+        "Specials with any upgrade: {}.\n\n",
+        upgraded.len()
+    ));
+    let uitems: Vec<String> = upgrades
+        .iter()
+        .map(|u| {
+            format!(
+                "{}.{}.{}: {} ({})",
+                u.ability, u.key, u.kind, u.detail, u.source
+            )
+        })
+        .collect();
+    push_list(&mut out, &uitems);
     out.push_str("\n## Keys without type or name\n\n");
     out.push_str(&format!("Specials without sourced type ({}):\n\n", untyped.len()));
     push_list(&mut out, &untyped);
@@ -566,6 +614,13 @@ mod tests {
                 in_public_api: true,
             }],
             extra: vec![],
+            upgrades: vec![UpgradeEntry {
+                ability: "lion_finger_of_death".to_string(),
+                key: "damage_per_kill".to_string(),
+                kind: "talent".to_string(),
+                detail: "special_bonus_unique_lion_8 (+)".to_string(),
+                source: "kv".to_string(),
+            }],
             unnamed: vec![],
             collisions: vec![("Movespeed_2".to_string(), "movespeed2".to_string())],
             prev_text: None,
@@ -580,6 +635,20 @@ mod tests {
         assert!(md.contains("mystery_xyz (float-fallback)"));
         assert!(md.contains("Movespeed_2 (movespeed2)"));
         assert!(md.contains("Baseline: no readable previous snapshot."));
+    }
+
+    #[test]
+    fn report_lists_upgrade_facts_with_kv_source() {
+        // K5: talent/scepter/shard/facet coverage plus one entry per
+        // upgraded special, every fact sourced.
+        let md = render(&data());
+        assert!(md.contains("## Special upgrades (K5)"));
+        assert!(md.contains("talent-gated specials: 1."));
+        assert!(md.contains("Specials with any upgrade: 1."));
+        assert!(md.contains(
+            "lion_finger_of_death.damage_per_kill.talent: \
+             special_bonus_unique_lion_8 (+) (kv)"
+        ));
     }
 
     #[test]

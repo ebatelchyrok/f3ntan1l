@@ -97,6 +97,7 @@
 #include "fn/reflect.hpp"
 #include "fn/time.hpp"
 #include "fn/temporal.hpp"
+#include "fn/views.hpp"
 #include "sdk/foundation.hpp"
 
 // NOTE: the backward-compat alias `namespace nx = ::fn` (AGENTS.md) lives in
