@@ -99,7 +99,9 @@ public:
     const uint32_t tick = (api->GameRules_GetTick != nullptr)
                               ? api->GameRules_GetTick()
                               : 0;
-    if (count == 0)
+    if (count == 0 || sizeof(T) == 0)
+      // No storage needed: no host call, no quota charge. Valued empty
+      // span, same convention as the zero-count case.
       return Option<FrameSpan<T>>{FrameSpan<T>{nullptr, 0, tick}};
     if (sizeof(T) != 0 && count > SIZE_MAX / sizeof(T))
       return Option<FrameSpan<T>>{};

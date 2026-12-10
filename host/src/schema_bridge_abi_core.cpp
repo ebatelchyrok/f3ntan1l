@@ -152,8 +152,29 @@ void *Arena_Alloc(size_t bytes, size_t align) {
       env->quota_used.fetch_sub(delta, std::memory_order_relaxed);
     return nullptr;
   }
-  if (env)
-    host::g_Ind.arena_half_env[ac][env] += delta;
+  if (env) {
+    // Heap-free footprint record (fixed inline table, linear scan): the
+    // tick path must not allocate. Table-full is pathological; roll the
+    // module charge back and keep the bytes global-only (still capped).
+    auto &uses = host::g_Ind.arena_half_env[ac];
+    size_t &n = host::g_Ind.arena_half_env_n[ac];
+    bool recorded = false;
+    for (size_t i = 0; i < n; ++i) {
+      if (uses[i].env == env) {
+        uses[i].bytes += delta;
+        recorded = true;
+        break;
+      }
+    }
+    if (!recorded && n < host::IndustrialState::kArenaEnvSlots) {
+      uses[n].env = env;
+      uses[n].bytes = delta;
+      ++n;
+      recorded = true;
+    }
+    if (!recorded)
+      env->quota_used.fetch_sub(delta, std::memory_order_relaxed);
+  }
   host::g_Ind.quota_used_bytes += delta;
   if (host::g_Ind.quota_used_bytes > host::g_Ind.quota_peak_bytes)
     host::g_Ind.quota_peak_bytes = host::g_Ind.quota_used_bytes;
@@ -174,9 +195,10 @@ void Arena_Reset() {
       host::g_Ind.quota_used_bytes >= committed
           ? host::g_Ind.quota_used_bytes - committed
           : 0;
-  for (const auto &[held_env, held] : host::g_Ind.arena_half_env[ac])
-    host::CreditArenaEnvLocked(held_env, held);
-  host::g_Ind.arena_half_env[ac].clear();
+  for (size_t i = 0; i < host::g_Ind.arena_half_env_n[ac]; ++i)
+    host::CreditArenaEnvLocked(host::g_Ind.arena_half_env[ac][i].env,
+                               host::g_Ind.arena_half_env[ac][i].bytes);
+  host::g_Ind.arena_half_env_n[ac] = 0;
   host::g_Ind.arena_half_offset[ac] = 0;
 }
 
@@ -250,13 +272,20 @@ void Arena_RestoreWatermark(size_t watermark) {
             ? host::g_Ind.quota_used_bytes - freed
             : 0;
     if (host::CoffEnvironment *caller = host::ResolveCallerCoffEnv()) {
-      auto it = host::g_Ind.arena_half_env[ac].find(caller);
-      if (it != host::g_Ind.arena_half_env[ac].end() && it->second > 0) {
-        const size_t credit = freed < it->second ? freed : it->second;
+      auto &uses = host::g_Ind.arena_half_env[ac];
+      size_t &n = host::g_Ind.arena_half_env_n[ac];
+      for (size_t i = 0; i < n; ++i) {
+        if (uses[i].env != caller)
+          continue;
+        const size_t credit =
+            freed < uses[i].bytes ? freed : uses[i].bytes;
         host::CreditArenaEnvLocked(caller, credit);
-        it->second -= credit;
-        if (it->second == 0)
-          host::g_Ind.arena_half_env[ac].erase(it);
+        uses[i].bytes -= credit;
+        if (uses[i].bytes == 0) {
+          uses[i] = uses[n - 1]; // swap-remove; re-add is allocation-free
+          --n;
+        }
+        break;
       }
     }
     host::g_Ind.arena_half_offset[ac] = raw_wm;

@@ -971,9 +971,10 @@ void FrameTickArm() noexcept {
   g_Ind.quota_used_bytes = g_Ind.quota_used_bytes >= freed
                                ? g_Ind.quota_used_bytes - freed
                                : 0;
-  for (const auto &[held_env, held] : g_Ind.arena_half_env[incoming])
-    CreditArenaEnvLocked(held_env, held);
-  g_Ind.arena_half_env[incoming].clear();
+  for (size_t i = 0; i < g_Ind.arena_half_env_n[incoming]; ++i)
+    CreditArenaEnvLocked(g_Ind.arena_half_env[incoming][i].env,
+                         g_Ind.arena_half_env[incoming][i].bytes);
+  g_Ind.arena_half_env_n[incoming] = 0;
   g_Ind.arena_half_offset[incoming] = 0;
   g_Ind.arena_active = incoming;
   g_Ind.tick_alloc_count.store(0, std::memory_order_relaxed);
@@ -1057,8 +1058,18 @@ void SweepQuotaForModule(CoffEnvironment *env) noexcept {
     // SAM-118: drop the module's arena footprint records (its quota_used is
     // zeroed below; live arena bytes stay in the global aggregate until the
     // next flip recycles the half — host-held, unattributed).
-    g_Ind.arena_half_env[0].erase(env);
-    g_Ind.arena_half_env[1].erase(env);
+    for (uint32_t h = 0; h < 2; ++h) {
+      auto &uses = g_Ind.arena_half_env[h];
+      size_t &n = g_Ind.arena_half_env_n[h];
+      for (size_t i = 0; i < n;) {
+        if (uses[i].env == env) {
+          uses[i] = uses[n - 1];
+          --n;
+        } else {
+          ++i;
+        }
+      }
+    }
     env->quota_used.store(0, std::memory_order_relaxed);
   }
   for (void *p : dead)
