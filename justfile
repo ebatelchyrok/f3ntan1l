@@ -95,12 +95,13 @@ build-tests:
     @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck build -j 8 //tests/... --show-output
 
 # SAM-129: hot reload одного плагина. Сборка одного .obj с кэшем sccache +
-# перезагрузка в живой игре (хост с включённым hot reload подхватывает файл
-# сам; цель — правка → новое поведение < 1 с, конфиг и состояние на месте —
+# копия на watch-путь (файл, который хост загрузил: его опрашивает
+# PollHotReload каждый тик) + явная команда хосту FentanylReloadPlugin(path);
+# цель — правка → новое поведение < 1 с, конфиг и состояние на месте —
 # проверяется владельцем в живой игре, см. [owner-check] в SAM-129).
-# Пример: just reload sam68_stacker
+# Пример: just reload sam68_stacker C:/fentanyl/live/sam68_stacker.obj
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
-reload name:
+reload name dest="":
     . ./tools/dev.ps1
     $ErrorActionPreference = 'Stop'
     if (-not (Test-Path "plugins/{{name}}.cpp")) { Write-Error "нет plugins/{{name}}.cpp"; exit 1 }
@@ -108,11 +109,23 @@ reload name:
     $buck = Find-Buck2
     if (-not $buck) { Write-Error "buck2 не найден"; exit 1 }
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
-    & $buck build -j 8 "//plugins:{{name}}_obj" --show-output
+    $lines = & $buck build -j 8 "//plugins:{{name}}_obj" --show-output
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $obj = $null
+    foreach ($line in $lines) {
+        if ($line -match '^(root//\S+|//\S+)\s+(.+)$') { $obj = $Matches[2].Trim('"') }
+    }
+    if (-not $obj) { Write-Error "buck не отдал путь //plugins:{{name}}_obj"; exit 1 }
+    $obj = (Resolve-Path $obj).Path
+    if ("{{dest}}" -ne "") {
+        Copy-Item $obj "{{dest}}" -Force
+        Write-Output "reload {{name}}: copied -> {{dest}} (PollHotReload подхватит на следующем тике; сразу: FentanylReloadPlugin('{{dest}}'))"
+    } else {
+        Write-Output "reload {{name}}: built $obj (без dest: скопируйте на watch-путь плагина — файл, загруженный хостом)"
+    }
     $sw.Stop()
     $sec = [math]::Round($sw.Elapsed.TotalSeconds, 2)
-    Write-Output "reload {{name}}: build ${sec} s (цель < 1 с — живая проверка за владельцем)"
+    Write-Output "reload {{name}}: done ${sec} s (цель < 1 с — живая проверка за владельцем)"
 
 # Host-only hooking smoke tests (in-process only, no game, no RVA).
 # Duties split: safetyhook owns inline + mid-function hooks, PolyHook owns

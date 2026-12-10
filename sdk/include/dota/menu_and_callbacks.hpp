@@ -1887,7 +1887,10 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
       // SAM-129: состояние в арену хоста ДО отмены задач и delete — новая
       // версия восстановит совпавшие по имени+типу поля; висящие Spawn уже
       // покрыты CancelByOwner + sweep ниже (корутины не переживают reload).
-      if constexpr (::fn::Reflectable<ScriptClass>) {
+      // Только когда новая версия это прочитает (WirePluginConfig): иначе
+      // low-level плагины без cfg засоряют одиночный stash чужими данными.
+      if constexpr (::fn::Reflectable<ScriptClass> &&
+                    ::dota::config::HasCfg<ScriptClass>) {
         ::dota::config::StashInstance(*obj, name ? name : "");
         ::dota::config::SaveIfCfg(*obj, name ? name : "");
       }

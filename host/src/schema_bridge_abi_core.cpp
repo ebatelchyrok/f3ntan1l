@@ -565,11 +565,18 @@ void Reload_StashState(const void *data, size_t size) {
 size_t Reload_TakeState(void *out, size_t cap) {
   std::lock_guard<std::mutex> lock(g_ReloadStashMtx);
   const size_t n = g_ReloadStash.size();
-  if (out && cap && n) {
-    const size_t m = (std::min)(n, cap);
+  // Size-проба (out == nullptr) непирующая: вызывающий сначала узнаёт need,
+  // потом забирает данные одним чтением; чужой stash возвращается через
+  // Reload_StashState и ждёт своего плагина.
+  if (!out || !cap)
+    return n;
+  const size_t m = (std::min)(n, cap);
+  if (m) {
     std::memcpy(out, g_ReloadStash.data(), m);
+    g_ReloadStash.erase(g_ReloadStash.begin(),
+                        g_ReloadStash.begin() +
+                            static_cast<ptrdiff_t>(m));
   }
-  g_ReloadStash.clear();
   return n;
 }
 

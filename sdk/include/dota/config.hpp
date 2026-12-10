@@ -36,6 +36,7 @@
 #include "fn/reflect.hpp"
 #include "fn/stop_token.hpp"
 
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -179,7 +180,12 @@ template <typename E> struct Choice {
   E Get() const noexcept {
     if (widget_ && detail::g_Api && detail::g_Api->Menu_GetInt) {
       const int32_t i = detail::g_Api->Menu_GetInt(widget_);
-      return static_cast<E>(i < 0 ? 0 : i);
+      if (i < 0)
+        return static_cast<E>(0);
+      // Список могли усечь в новой версии: clamp по labels, как обещано.
+      if (!labels.empty() && i >= static_cast<int32_t>(labels.size()))
+        return static_cast<E>(labels.size() - 1);
+      return static_cast<E>(i);
     }
     return value;
   }
@@ -274,12 +280,26 @@ concept HasCfg =
     requires(T &t) { t.cfg; } &&
     ::fn::Reflectable<std::remove_cvref_t<decltype(T::cfg)>>;
 
-// Ручка сущности (Handle и обёртки с приведением): перенос только с
-// перепроверкой валидности живым миром.
+// Ручка сущности (Handle, обёртки с приведением и CEntity/CHero с Id()):
+// перенос только с перепроверкой валидности живым миром.
+template <typename T>
+concept HasEntityId = requires(const std::remove_cvref_t<T> &t) {
+  { t.Id() } -> std::convertible_to<Handle>;
+};
 template <typename T>
 concept IsEntityHandle =
     !std::is_pointer_v<std::remove_cvref_t<T>> &&
-    std::is_convertible_v<const std::remove_cvref_t<T> &, Handle>;
+    (std::is_convertible_v<const std::remove_cvref_t<T> &, Handle> ||
+     (HasEntityId<T> &&
+      std::constructible_from<std::remove_cvref_t<T>, Handle>));
+
+// Единый путь поле -> Handle: приведением, иначе через Id().
+template <typename F> Handle ToHandle(const F &f) noexcept {
+  if constexpr (std::is_convertible_v<const F &, Handle>)
+    return static_cast<Handle>(f);
+  else
+    return f.Id();
+}
 
 // ---- Лог без CRT: префикс + имя + суффикс в счётный буфер ----
 
@@ -440,7 +460,7 @@ void StashFields(const T &obj, Writer &w, char *path, size_t prefix,
     } else if constexpr (std::is_same_v<F, ::fn::StopToken>) {
       EmitLog(1, origin, full, ": stop-token re-armed fresh, not carried");
     } else if constexpr (IsEntityHandle<F>) {
-      const Handle h = static_cast<Handle>(field);
+      const Handle h = ToHandle(field);
       StashOne(w, full, ::fn::TypeTag<Handle>(), &h, sizeof(h));
     } else if constexpr (std::is_arithmetic_v<F> || std::is_enum_v<F>) {
       StashOne(w, full, ::fn::TypeTag<F>(), &field, sizeof(field));
@@ -799,13 +819,18 @@ void BuildFields(Cfg &cfg, uint64_t tab, uint64_t group) noexcept {
       return;
     if constexpr (IsConfigField<F>) {
       BuildField(group, FieldLabel(cfg, fname), field);
+    } else if constexpr (std::is_arithmetic_v<F> || std::is_enum_v<F> ||
+                         IsEntityHandle<F> || std::is_pointer_v<F> ||
+                         std::is_same_v<F, ::fn::StopToken>) {
+      // Поле без виджета (скаляр состояния, ручка, указатель): в меню ему
+      // показывать нечего, перенос/сохранение несёт блоб (StashFields).
     } else if constexpr (::fn::Reflectable<F>) {
       if (!detail::g_Api || !detail::g_Api->Menu_CreateGroup)
         return;
       const uint64_t sub =
           detail::g_Api->Menu_CreateGroup(tab, FieldLabel(cfg, fname));
       if (sub)
-        BuildFields(field, tab, sub);
+        BuildFields(field, sub, sub); // глубже — под свою подгруппу, не на таб
     } else {
       static_assert(!sizeof(F *),
                     "dota::config: unsupported Config field type — use "
