@@ -2637,6 +2637,54 @@ bool RunSuite18(const HostBindings &host, const dota::detail::CoreApiTable *api,
   return true;
 }
 
+// ==================== SUITE 80 (SAM-80 unload x1000) ====================
+// 1000x загрузка/выгрузка без утечек подписок: квота в ноль каждую
+// итерацию, canary-подписка теста после выгрузки получает ровно +1
+// доставку (утекших подписок плагина нет — иначе либо дубль, либо
+// падение в освобождённую память), финальная загрузка функциональна.
+namespace sam80_checks {
+std::atomic<int> g_Canary{0};
+dota::Enum::Flow CanaryThunk(void *ctx, const void *, size_t) noexcept {
+  static_cast<std::atomic<int> *>(ctx)->fetch_add(1,
+                                                  std::memory_order_relaxed);
+  return dota::Enum::Flow::Continue;
+}
+} // namespace sam80_checks
+
+bool RunSuite80(const HostBindings &host, const dota::detail::CoreApiTable *api,
+                const std::filesystem::path &plugin_path) {
+  std::printf("[Suite 80] 1000x load/unload, no subscription leaks...\n");
+  CHECK(host.LoadPluginManual != nullptr);
+  host.MockReset();
+  sam80_checks::g_Canary.store(0, std::memory_order_relaxed);
+  const uint64_t canary =
+      api->Hook_Subscribe(dota::Topic::OnFrame, &sam80_checks::CanaryThunk,
+                          &sam80_checks::g_Canary, 0);
+  CHECK(canary != 0);
+  constexpr int kRounds = 1000;
+  for (int i = 0; i < kRounds; ++i) {
+    CHECK(host.LoadPluginManual(plugin_path.c_str()));
+    host.Tick(10, 0.033f);
+    host.UnloadAll();
+    CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+    const int before = sam80_checks::g_Canary.load(std::memory_order_relaxed);
+    api->Hook_Publish(dota::Topic::OnFrame, nullptr, 0);
+    CHECK(sam80_checks::g_Canary.load(std::memory_order_relaxed) ==
+          before + 1);
+  }
+  api->Hook_Unsubscribe(canary);
+  // Final: plugin still fully functional after the loop.
+  PopulateOmniMockWorld(host, 200.0f);
+  (void)PopAllOrders(host);
+  CHECK(host.LoadPluginManual(plugin_path.c_str()));
+  host.Tick(11, 0.033f);
+  CHECK(!PopAllOrders(host).empty());
+  host.UnloadAll();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 80] PASSED (1000x load/unload, quota=0, canary exact)\n");
+  return true;
+}
+
 // ==================== SUITE 5: Rust & Zig Ergonomics ====================
 
 fn::Option<int32_t> Suite5ZipOptionCoro(fn::Option<int32_t> o1,
@@ -15305,6 +15353,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite17(host, api);
   ok = ok && RunSuite27(host, api);
   ok = ok && RunSuite18(host, api, paths.test_dll);
+  ok = ok && RunSuite80(host, api, paths.test_dll);
   ok = ok && RunSuite19(host, api);
   ok = ok && RunSuite20(host, api);
   ok = ok && RunSuite22(host, api);
