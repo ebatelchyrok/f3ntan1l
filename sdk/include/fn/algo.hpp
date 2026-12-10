@@ -343,6 +343,73 @@ constexpr void StableSort(std::span<T> s, Cmp cmp = Cmp{}) noexcept(
   MergeSort(s, cmp);
 }
 
+// Default sort: stable, allocation-free. Same engine as StableSort,
+// short name for the common case.
+template <typename T, typename Cmp = Less>
+constexpr void Sort(std::span<T> s, Cmp cmp = Cmp{}) noexcept(
+    std::is_nothrow_invocable_v<Cmp, const T &, const T &> &&
+    std::is_nothrow_move_constructible_v<T> &&
+    noexcept(detail_algo::ShiftMove(s[0], s[0]))) {
+  StableSort(s, cmp);
+}
+
+namespace detail_algo {
+
+// Lomuto partition of [lo, hi) around the median of lo/mid/hi-1.
+// Returns the pivot's final index. Move-only, no allocation.
+template <typename T, typename Cmp>
+constexpr size_t Lomuto(std::span<T> s, size_t lo, size_t hi,
+                        Cmp &&cmp) noexcept(
+    std::is_nothrow_invocable_v<Cmp, const T &, const T &> &&
+    std::is_nothrow_move_constructible_v<T> &&
+    std::is_nothrow_move_assignable_v<T>) {
+  const size_t mid = lo + (hi - lo) / 2;
+  if (cmp(s[mid], s[lo]))
+    Swap(s[lo], s[mid]);
+  if (cmp(s[hi - 1], s[lo]))
+    Swap(s[lo], s[hi - 1]);
+  if (cmp(s[hi - 1], s[mid]))
+    Swap(s[mid], s[hi - 1]);
+  Swap(s[mid], s[hi - 1]);
+  size_t store = lo;
+  for (size_t i = lo; i < hi - 1; ++i) {
+    if (cmp(s[i], s[hi - 1])) {
+      if (store != i)
+        Swap(s[store], s[i]);
+      ++store;
+    }
+  }
+  if (store != hi - 1)
+    Swap(s[store], s[hi - 1]);
+  return store;
+}
+
+} // namespace detail_algo
+
+// Quickselect: after the call s[n] holds the element that a full sort would
+// place there, [0, n) <= s[n] <= (n, size). Average O(n), worst O(n^2) on
+// adversarial input (median-of-three keeps sorted input linear). No-op when
+// the span is empty or n is out of range.
+template <typename T, typename Cmp = Less>
+constexpr void NthElement(std::span<T> s, size_t n, Cmp cmp = Cmp{}) noexcept(
+    std::is_nothrow_invocable_v<Cmp, const T &, const T &> &&
+    std::is_nothrow_move_constructible_v<T> &&
+    std::is_nothrow_move_assignable_v<T>) {
+  if (s.size() < 2 || n >= s.size())
+    return;
+  size_t lo = 0;
+  size_t hi = s.size();
+  while (hi - lo > 1) {
+    const size_t p = detail_algo::Lomuto(s, lo, hi, cmp);
+    if (p == n)
+      return;
+    if (n < p)
+      hi = p;
+    else
+      lo = p + 1;
+  }
+}
+
 // Compacts consecutive duplicates in place, returns the surviving length.
 // The caller shrinks its own view: s = s.subspan(0, Unique(s)).
 template <typename T, typename Eq>
@@ -623,6 +690,34 @@ static_assert(::fn::detail_smoke::AlgoUniqueSmoke(), "fn::Unique smoke");
 
 namespace fn::detail_smoke {
 
+constexpr bool AlgoSortNthSmoke() {
+  int a[9] = {5, 2, 8, 2, 9, 1, 5, 0, 3};
+  ::fn::Sort(std::span<int>(a));
+  for (int i = 1; i < 9; ++i) {
+    if (a[i - 1] > a[i])
+      return false;
+  }
+  int b[9] = {5, 2, 8, 2, 9, 1, 5, 0, 3};
+  ::fn::NthElement(std::span<int>(b), 4);
+  if (b[4] != 3)
+    return false;
+  for (int i = 0; i < 4; ++i) {
+    if (b[i] > b[4])
+      return false;
+  }
+  for (int i = 5; i < 9; ++i) {
+    if (b[i] < b[4])
+      return false;
+  }
+  ::fn::NthElement(std::span<int>(b), 0);
+  if (b[0] != 0)
+    return false;
+  ::fn::NthElement(std::span<int>(b), 8);
+  if (b[8] != 9)
+    return false;
+  return true;
+}
+
 constexpr bool AlgoSearchSmoke() {
   int a[7] = {1, 2, 2, 4, 5, 5, 9};
   const std::span<const int> s(a);
@@ -664,6 +759,7 @@ constexpr bool AlgoPartitionHeapSmoke() {
 
 } // namespace fn::detail_smoke
 
+static_assert(::fn::detail_smoke::AlgoSortNthSmoke(), "fn sort/nth smoke");
 static_assert(::fn::detail_smoke::AlgoSearchSmoke(), "fn search smoke");
 static_assert(::fn::detail_smoke::AlgoPartitionHeapSmoke(),
               "fn partition/heap smoke");

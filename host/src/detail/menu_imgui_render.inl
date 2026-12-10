@@ -1009,6 +1009,55 @@ void RenderPerfPage() {
                 static_cast<int>(dd->DisplaySize.x),
                 static_cast<int>(dd->DisplaySize.y));
   }
+  // SAM-119: запись трейса пула для ui.perfetto.dev. Кольца пишутся всегда
+  // (когда трейс включён), кнопка фиксирует 10-секундное окно [t0, now] и
+  // выгружает его через ExportPoolTraceChromeJson. Только кнопка и путь.
+  // SAM-119: задачи подписываются именем модуля (owner_token → имя), а не
+  // owner#hex: резолвер берёт имя из ModuleManager, экспорт копирует сразу.
+  auto trace_owner_name = [](uint64_t owner) -> const char * {
+    return GetModuleManager().ModuleNameForOwner(owner);
+  };
+  ImGui::Separator();
+  ImGui::TextUnformatted("Pool trace (Perfetto)");
+  static char trace_path[260] = "pool_trace.json";
+  static char trace_status[256]{};
+  static bool trace_rec = false;
+  static uint64_t trace_t0 = 0;
+  static double trace_wall_t0 = 0.0;
+  ImGui::InputText("Trace file", trace_path, sizeof(trace_path));
+  if (!trace_rec) {
+    if (ImGui::Button("Record trace 10s")) {
+      EnsurePoolTraceCalibrated();
+      if (!PoolTraceEnabled())
+        SetPoolTraceEnabled(true);
+      trace_t0 = PoolTraceRing::ReadTsc();
+      trace_wall_t0 = ImGui::GetTime();
+      trace_rec = true;
+      trace_status[0] = '\0';
+    }
+  } else {
+    const double elapsed = ImGui::GetTime() - trace_wall_t0;
+    ImGui::Text("Recording... %.1f s / 10 s", elapsed);
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel")) {
+      trace_rec = false;
+      std::snprintf(trace_status, sizeof(trace_status), "Cancelled.");
+    } else if (elapsed >= 10.0) {
+      trace_rec = false;
+      const long long n = ExportPoolTraceChromeJson(
+          trace_path, +trace_owner_name, trace_t0, PoolTraceRing::ReadTsc());
+      if (n < 0) {
+        std::snprintf(trace_status, sizeof(trace_status),
+                      "Export failed: '%s'.", trace_path);
+      } else {
+        std::snprintf(trace_status, sizeof(trace_status),
+                      "Wrote %lld events to '%s' (open in ui.perfetto.dev).", n,
+                      trace_path);
+      }
+    }
+  }
+  if (trace_status[0] != '\0')
+    ImGui::TextWrapped("%s", trace_status);
 }
 
 void RenderAboutPage() {

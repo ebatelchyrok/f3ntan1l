@@ -394,6 +394,11 @@ public:
   // to no loaded COFF image.
   CoffEnvironment *FindEnvByAddress(const void *addr) noexcept;
   CoffEnvironment *FindEnvByPath(const std::wstring &path) noexcept;
+  // SAM-119: owner_token/module_id → имя файла модуля для подписи экспорта
+  // Perfetto. Указатель на внутренний буфер (экспорт копирует сразу) или
+  // nullptr, когда owner неизвестен. Сверяет и owner_token плагина, и
+  // module_id (зоны вне задач падают на module_id).
+  const char *ModuleNameForOwner(uint64_t owner) noexcept;
   const void *ModuleApiProc(const std::wstring &path,
                             const char *proc_name) noexcept;
   bool ModuleStats(const std::wstring &path, uint64_t *out_generation,

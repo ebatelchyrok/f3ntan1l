@@ -64,4 +64,128 @@ static_assert(std::is_trivially_copyable_v<ArrayView<int>>,
 static_assert(sizeof(ArrayView<int>) == sizeof(void *) + sizeof(size_t),
               "fn::ArrayView must stay a ptr+size pair");
 
+// Mutable non-owning view over a contiguous array (ptr + size).
+// Same lifetime rules as ArrayView, but allows in-place mutation
+// (sort, fill, transform targets). Trivially copyable, noexcept.
+template <typename T> class Span {
+  T *ptr_ = nullptr;
+  size_t n_ = 0;
+
+public:
+  constexpr Span() noexcept = default;
+  constexpr Span(T *ptr, size_t n) noexcept
+      : ptr_((ptr != nullptr && n != 0) ? ptr : nullptr),
+        n_((ptr != nullptr && n != 0) ? n : 0) {}
+  template <size_t N> constexpr Span(T (&arr)[N]) noexcept : ptr_(arr), n_(N) {}
+  constexpr Span(std::span<T> s) noexcept
+      : ptr_(s.empty() ? nullptr : s.data()), n_(s.size()) {}
+
+  constexpr T *data() const noexcept { return ptr_; }
+  constexpr size_t size() const noexcept { return n_; }
+  constexpr bool empty() const noexcept { return n_ == 0; }
+  constexpr explicit operator bool() const noexcept { return n_ != 0; }
+
+  constexpr T &operator[](size_t i) const noexcept { return ptr_[i]; }
+  constexpr T &front() const noexcept { return ptr_[0]; }
+  constexpr T &back() const noexcept { return ptr_[n_ - 1]; }
+
+  constexpr T *begin() const noexcept { return ptr_; }
+  constexpr T *end() const noexcept {
+    return ptr_ != nullptr ? ptr_ + n_ : nullptr;
+  }
+
+  constexpr std::span<T> span() const noexcept {
+    return ptr_ != nullptr ? std::span<T>(ptr_, n_) : std::span<T>{};
+  }
+  constexpr operator std::span<T>() const noexcept { return span(); }
+
+  constexpr Span first(size_t m) const noexcept {
+    return Span(ptr_, m < n_ ? m : n_);
+  }
+  constexpr Span subspan(size_t off, size_t m) const noexcept {
+    if (off >= n_)
+      return Span();
+    const size_t rest = n_ - off;
+    return Span(ptr_ + off, m < rest ? m : rest);
+  }
+
+  constexpr operator ArrayView<const T>() const noexcept {
+    return ArrayView<const T>(ptr_, n_);
+  }
+
+  constexpr bool operator==(const Span &) const noexcept = default;
+};
+
+static_assert(std::is_trivially_copyable_v<Span<int>>,
+              "fn::Span must stay trivially copyable");
+static_assert(sizeof(Span<int>) == sizeof(void *) + sizeof(size_t),
+              "fn::Span must stay a ptr+size pair");
+
+// Fixed-size owning array (std::array replacement): inline storage, no heap,
+// no exceptions. Bounds are the caller's responsibility, like ArrayView.
+template <typename T, size_t N> class Array {
+  static_assert(N > 0, "fn::Array size must be > 0");
+
+  T items_[N]{};
+
+public:
+  constexpr Array() noexcept = default;
+
+  constexpr T *data() noexcept { return items_; }
+  constexpr const T *data() const noexcept { return items_; }
+  static constexpr size_t size() noexcept { return N; }
+  static constexpr bool empty() noexcept { return false; }
+
+  constexpr T &operator[](size_t i) noexcept { return items_[i]; }
+  constexpr const T &operator[](size_t i) const noexcept { return items_[i]; }
+  constexpr T &front() noexcept { return items_[0]; }
+  constexpr const T &front() const noexcept { return items_[0]; }
+  constexpr T &back() noexcept { return items_[N - 1]; }
+  constexpr const T &back() const noexcept { return items_[N - 1]; }
+
+  constexpr T *begin() noexcept { return items_; }
+  constexpr T *end() noexcept { return items_ + N; }
+  constexpr const T *begin() const noexcept { return items_; }
+  constexpr const T *end() const noexcept { return items_ + N; }
+
+  constexpr operator std::span<T>() noexcept { return {items_, N}; }
+  constexpr operator std::span<const T>() const noexcept { return {items_, N}; }
+  constexpr std::span<const T> AsSpan() const noexcept { return {items_, N}; }
+  constexpr std::span<T> AsMutSpan() noexcept { return {items_, N}; }
+
+  constexpr void Fill(const T &v) noexcept(
+      std::is_nothrow_copy_assignable_v<T>) {
+    for (size_t i = 0; i < N; ++i)
+      items_[i] = v;
+  }
+
+  constexpr bool operator==(const Array &) const noexcept = default;
+};
+
 } // namespace fn
+
+namespace fn::detail_smoke {
+
+constexpr bool ArraySmoke() {
+  ::fn::Array<int, 4> a;
+  a.Fill(7);
+  if (a[0] != 7 || a.back() != 7 || a.size() != 4)
+    return false;
+  a[2] = 3;
+  if (a[2] != 3)
+    return false;
+  ::fn::Span<int> s(a.AsMutSpan());
+  s[0] = 1;
+  if (a.front() != 1 || s.size() != 4)
+    return false;
+  if (s.subspan(1, 2).size() != 2 || s.subspan(9, 2).size() != 0)
+    return false;
+  ::fn::ArrayView<const int> v = s;
+  if (v.size() != 4 || v[0] != 1)
+    return false;
+  return true;
+}
+
+} // namespace fn::detail_smoke
+
+static_assert(::fn::detail_smoke::ArraySmoke(), "fn::Array/Span smoke");

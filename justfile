@@ -740,8 +740,9 @@ fn-budget-preprocess:
         if ($LASTEXITCODE -ne 0) { Write-Error 'fn-budget-preprocess FAIL: clang -E failed'; exit 1 }
     } elseif ($cl) {
         $out = Join-Path $dir 'fn_t0_tu.i'
+        $inc = (Resolve-Path 'sdk/include').Path
         Push-Location $dir
-        & $cl.Source /P /std:clatest /I sdk\include (Split-Path $tu -Leaf) | Out-Null
+        & $cl.Source /P /std:clatest /I $inc (Split-Path $tu -Leaf) | Out-Null
         Pop-Location
         if ($LASTEXITCODE -ne 0) { Write-Error 'fn-budget-preprocess FAIL: cl /P failed'; exit 1 }
     } else {

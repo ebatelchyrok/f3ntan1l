@@ -1857,8 +1857,9 @@ class HostJobSystem {
       if (JobNode *stolen = deques_[victim]->Steal()) {
         // Трейс steal (lock-free, поведение пула не меняет).
         RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Steal),
-                        stolen->owner_token, stolen->wait_id,
-                        static_cast<uint32_t>(self));
+                        stolen->owner_token, TraceJobKey(stolen),
+                        static_cast<uint32_t>(self),
+                        stolen->lane.load(std::memory_order_relaxed));
         return stolen;
       }
     }
@@ -2056,6 +2057,16 @@ class HostJobSystem {
   //   inflight>0 запрещает recycle; сверка gen — пояс безопасности).
   static uint8_t ClampLane(uint8_t lane) noexcept {
     return lane > 2 ? 1 : lane;
+  }
+
+  // SAM-119: ключ задачи для стыковки Submit/Steal со Start/End в экспорте.
+  // У Range-узлов wait_id общий 0 — ключом служит адрес узла (уникален, пока
+  // узел жив; FreeNode — после End). У Single — wait_id (handle задачи).
+  static uint64_t TraceJobKey(const JobNode *n) noexcept {
+    if (!n)
+      return 0;
+    return (n->kind == JobNode::Kind::Range) ? reinterpret_cast<uint64_t>(n)
+                                             : n->wait_id;
   }
 
   std::atomic<uint32_t> *QueueCounter(JobNode *n, uint8_t lane) noexcept {
@@ -2388,10 +2399,11 @@ class HostJobSystem {
     if (!n)
       return false;
     WakeSingleIfIdle();
-    // Трейс submit (lock-free, поведение пула не меняет).
+    // Трейс submit (lock-free, поведение пула не меняет; ключ — как в Start).
     RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Submit),
-                    n->owner_token, n->wait_id,
-                    static_cast<uint32_t>(tl_WorkerIndex));
+                    n->owner_token, TraceJobKey(n),
+                    static_cast<uint32_t>(tl_WorkerIndex),
+                    n->lane.load(std::memory_order_relaxed));
     return true;
   }
 
@@ -2693,7 +2705,14 @@ class HostJobSystem {
 
     // Трейс start: номер процессора (нужен задаче топологии), CPU
     // запрашивается только при включённом трейсе. Поведение не меняем.
-    RecordPoolTraceStart(n->owner_token, n->wait_id);
+    // SAM-119: у Range-узлов wait_id общий 0 — параллельные срезы перезаписали
+    // бы друг друга при стыковке Start/End по job_id в экспорте, поэтому ключом
+    // служит адрес узла (уникален, пока узел жив; FreeNode — после End).
+    const uint64_t trace_job = (n->kind == JobNode::Kind::Range)
+                                   ? reinterpret_cast<uint64_t>(n)
+                                   : n->wait_id;
+    RecordPoolTraceStart(n->owner_token, trace_job,
+                             n->lane.load(std::memory_order_relaxed));
     JobNode *prev_node = tl_CurrentNode;
     const uint64_t prev_owner = tl_CurrentOwner;
     tl_CurrentNode = n;
@@ -2714,9 +2733,9 @@ class HostJobSystem {
     } else {
       RunRange(n);
     }
-    // Трейс end (lock-free, поведение пула не меняет).
-    RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::End), n->owner_token,
-                    n->wait_id, static_cast<uint32_t>(tl_WorkerIndex));
+    // Трейс end (lock-free, поведение пула не меняет; тот же ключ, что в Start).
+    RecordPoolTraceEnd(n->owner_token, trace_job,
+                       n->lane.load(std::memory_order_relaxed));
     tl_CurrentNode = prev_node;
     tl_CurrentOwner = prev_owner;
     ReleaseActiveSlot(slot);
@@ -3798,7 +3817,7 @@ public:
         if (JobNode *n = deques_[pick(rng)]->Steal()) {
           // Трейс steal помогающего вызывающего (поведение пула не меняет).
           RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Steal),
-                          n->owner_token, n->wait_id,
+                          n->owner_token, TraceJobKey(n),
                           static_cast<uint32_t>(tl_WorkerIndex));
           if (RequeueBoosted(n))
             return nullptr;
@@ -4745,6 +4764,9 @@ uint64_t Profiler_BeginZone(
     std::string_view zone_name); // host/src/detail/omni_pillars.inl:632
 void Profiler_EndZone(
     uint64_t zone_token);        // host/src/detail/omni_pillars.inl:642
+void Trace_ZoneBegin(const char *name, const char *file,
+                     uint32_t line); // SAM-119: fn::Zone
+void Trace_ZoneEnd(); // SAM-119: fn::Zone
 bool DevTools_IsInspectorOpen(); // host/src/detail/omni_pillars.inl:648
 void DevTools_SetInspectorOpen(
     bool open); // host/src/detail/omni_pillars.inl:653

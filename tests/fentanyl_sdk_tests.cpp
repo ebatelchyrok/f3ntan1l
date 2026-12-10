@@ -7,6 +7,7 @@
 #include <dota/proto_wire.hpp>
 #include <fn/math.hpp>
 #include <fn/reflect.hpp>
+#include <fn/views.hpp>
 
 #include <Windows.h>
 #include <algorithm>
@@ -19,12 +20,15 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <span>
 #include <string>
 #include <thread>
 #include <type_traits>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 // SAM-63 suite 40 исполняет код эталонов, а не его копию: классы плагинов
@@ -1036,6 +1040,213 @@ bool RunSuite1(const dota::detail::CoreApiTable *api) {
 
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   std::printf("[Suite 1] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE 83: SAM-83 micro-STL additions ====================
+// One check per new type: Span/Array, Slab, RingBuffer (non-trivial),
+// FlatSet, InlineFunction, views (filter/map/take/zip), Sort/NthElement,
+// Fmt/AppendFmt. Inline storage only: quota must stay 0.
+namespace {
+
+struct Suite83Tracked {
+  static inline int alive = 0;
+  int v = 0;
+  Suite83Tracked(int x) noexcept : v(x) { ++alive; }
+  Suite83Tracked(const Suite83Tracked &o) noexcept : v(o.v) { ++alive; }
+  Suite83Tracked &operator=(const Suite83Tracked &o) noexcept {
+    v = o.v;
+    return *this;
+  }
+  ~Suite83Tracked() noexcept { --alive; }
+};
+
+struct Suite83Point {
+  int x = 0;
+  int y = 0;
+};
+
+template <size_t C>
+void FnFormat(fn::StrBuf<C> &sb, const Suite83Point &p) {
+  fn::AppendFmt(sb, "({}, {})", p.x, p.y);
+}
+
+enum class Suite83Color : uint8_t { Red = 2 };
+
+} // namespace
+
+bool RunSuite83(const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 83] SAM-83 micro-STL additions...\n");
+
+  // Span: mutable view over borrowed storage
+  {
+    int arr[4] = {1, 2, 3, 4};
+    fn::Span<int> s(arr);
+    CHECK(s.size() == 4u && s[0] == 1 && s.back() == 4);
+    s[1] = 20;
+    CHECK(arr[1] == 20);
+    CHECK(s.subspan(2, 10).size() == 2u && s.subspan(9, 2).empty());
+    CHECK(s.first(2).size() == 2u);
+    std::span<int> stds = s;
+    CHECK(stds.size() == 4u);
+    fn::Span<int> empty;
+    CHECK(empty.empty() && !empty);
+  }
+
+  // Array: fixed owning storage, Vec-compatible spans
+  {
+    fn::Array<int, 3> a;
+    a.Fill(5);
+    CHECK(a.size() == 3u && a[0] == 5 && a.back() == 5);
+    a[1] = 7;
+    int sum = 0;
+    for (int v : a.AsSpan())
+      sum += v;
+    CHECK(sum == 17);
+    fn::Array<int, 3> b;
+    b.Fill(5);
+    b[1] = 7;
+    CHECK(a == b);
+  }
+
+  // Slab: fixed pool, slot reuse, dtors on Free/Clear
+  {
+    fn::Slab<Suite83Tracked, 4> pool;
+    CHECK(pool.Empty() && !pool.Full());
+    Suite83Tracked *p0 = pool.Emplace(1);
+    Suite83Tracked *p1 = pool.Emplace(2);
+    CHECK(p0 != nullptr && p1 != nullptr && pool.Size() == 2u);
+    CHECK(Suite83Tracked::alive == 2);
+    pool.Free(p0);
+    CHECK(Suite83Tracked::alive == 1 && pool.Size() == 1u);
+    CHECK(pool.Emplace(3) != nullptr);
+    CHECK(pool.Emplace(4) != nullptr && pool.Emplace(5) != nullptr);
+    CHECK(pool.Full() && pool.Emplace(6) == nullptr);
+    pool.Clear();
+    CHECK(pool.Empty() && Suite83Tracked::alive == 0);
+  }
+
+  // RingBuffer with non-trivial T: Emplace, overwrite destroys oldest, CopyTo
+  {
+    fn::RingBuffer<Suite83Tracked, 3> rb;
+    rb.Emplace(1);
+    rb.Emplace(2);
+    rb.Emplace(3);
+    CHECK(rb.Size() == 3u && rb.Full() && Suite83Tracked::alive == 3);
+    CHECK(rb.Oldest().v == 1 && rb.Latest().v == 3);
+    rb.Emplace(4);
+    CHECK(Suite83Tracked::alive == 3);
+    CHECK(rb.Oldest().v == 2 && rb.Latest().v == 4);
+    Suite83Tracked out[3] = {0, 0, 0};
+    const size_t n = rb.CopyTo(std::span<Suite83Tracked>(out, 3));
+    CHECK(n == 3u && out[0].v == 2 && out[1].v == 3 && out[2].v == 4);
+    rb.Clear();
+    CHECK(rb.Empty() && Suite83Tracked::alive == 3);
+  }
+  CHECK(Suite83Tracked::alive == 0);
+  {
+    fn::RingBuffer<int, 2> ri;
+    int x = 10;
+    ri.Push(x);
+    ri.Push(20);
+    CHECK(ri.Size() == 2u && ri.Oldest() == 10 && ri.Latest() == 20);
+  }
+
+  // FlatSet: insert/contains/remove, no duplicates
+  {
+    fn::FlatSet<int, 8> s;
+    CHECK(s.Insert(1) && s.Insert(2));
+    CHECK(!s.Insert(1));
+    CHECK(s.Contains(2) && !s.Contains(3));
+    CHECK(s.Size() == 2u);
+    CHECK(s.Remove(1) && !s.Contains(1));
+  }
+
+  // InlineFunction / Fn: no heap, empty check, wider buffer variant
+  {
+    fn::InlineFunction<int(int)> f = [](int x) { return x * 2; };
+    CHECK(f && f(21) == 42);
+    fn::Fn<void()> empty;
+    CHECK(!empty);
+    int acc = 0;
+    fn::InplaceFn<void(int), 64, 16> g = [&acc](int x) { acc += x; };
+    g(5);
+    CHECK(acc == 5);
+  }
+
+  // views: filter / map / take / zip over a span
+  {
+    int arr[6] = {1, 2, 3, 4, 5, 6};
+    std::span<int> sp(arr);
+    int sum = 0, cnt = 0;
+    for (int v : fn::views::Filter(sp, [](int v) { return v % 2 == 0; })) {
+      sum += v;
+      ++cnt;
+    }
+    CHECK(cnt == 3 && sum == 12);
+    for (int v : fn::views::Filter(sp, [](int) { return false; })) {
+      (void)v;
+      CHECK(false);
+    }
+    int mapped = 0;
+    for (int v : fn::views::Map(sp, [](int v) { return v * 10; }))
+      mapped += v;
+    CHECK(mapped == 210);
+    size_t taken = 0;
+    for (int v : fn::views::Take(sp, 2)) {
+      (void)v;
+      ++taken;
+    }
+    CHECK(taken == 2u);
+    int arr2[6] = {10, 20, 30, 40, 50, 60};
+    int zsum = 0;
+    size_t zcnt = 0;
+    for (auto [a, b] : fn::views::Zip(sp, std::span<int>(arr2))) {
+      zsum += a + b;
+      ++zcnt;
+    }
+    CHECK(zcnt == 6u && zsum == 231);
+  }
+
+  // Sort / NthElement over spans
+  {
+    int arr[7] = {5, 1, 4, 2, 7, 0, 3};
+    fn::Sort(std::span<int>(arr));
+    for (int i = 0; i < 6; ++i)
+      CHECK(arr[i] <= arr[i + 1]);
+    CHECK(arr[0] == 0 && arr[6] == 7);
+    int b[7] = {5, 1, 4, 2, 7, 0, 3};
+    fn::NthElement(std::span<int>(b), 3);
+    CHECK(b[3] == 3);
+    for (int i = 0; i < 3; ++i)
+      CHECK(b[i] <= b[3]);
+    for (int i = 4; i < 7; ++i)
+      CHECK(b[i] >= b[3]);
+  }
+
+  // Fmt / AppendFmt: checked placeholders, ADL, precision, truncation
+  {
+    auto sb = fn::Fmt<64>("{}+{}={}", 1, 2, 3);
+    CHECK(sb.View() == "1+2=3");
+    auto sf = fn::Fmt<64>("pi={:.1} b={}", 3.14159f, true);
+    CHECK(sf.View() == "pi=3.1 b=true");
+    auto se = fn::Fmt<64>("{{}} {}", "x");
+    CHECK(se.View() == "{} x");
+    auto sa = fn::Fmt<64>("p={}", Suite83Point{3, 4});
+    CHECK(sa.View() == "p=(3, 4)");
+    auto sc = fn::Fmt<64>("c={}", Suite83Color::Red);
+    CHECK(sc.View() == "c=2");
+    fn::StrBuf<8> tiny;
+    fn::AppendFmt(tiny, "hello {}", "world");
+    CHECK(tiny.Truncated());
+    CHECK(tiny.View() == "hello w");
+    fn::StrBuf<32> ok;
+    fn::AppendFmt(ok, "a={}", 42);
+    CHECK(!ok.Truncated() && ok.View() == "a=42");
+  }
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 83] PASSED\n");
   return true;
 }
 
@@ -16239,7 +16450,7 @@ bool RunSuitePoolTraceRing() {
                    i, 3);
     CHECK(ring->Head() == n);
     CHECK(ring->At(n - 1).job_id == n - 1);
-    CHECK(ring->At(n - 1).kind ==
+    CHECK(host::PoolTraceKindBase(ring->At(n - 1).kind) ==
           static_cast<uint32_t>(host::PoolTraceKind::Start));
     CHECK(ring->At(n - host::PoolTraceRing::kCapacity).job_id ==
           n - host::PoolTraceRing::kCapacity);
@@ -16275,7 +16486,8 @@ bool RunSuitePoolTraceRing() {
     std::vector<char> seen(kTotal, 0);
     for (uint64_t i = 0; i < kTotal; ++i) {
       const host::PoolTraceEvent &e = ring->At(i);
-      CHECK(e.kind == static_cast<uint32_t>(host::PoolTraceKind::Submit));
+      CHECK(host::PoolTraceKindBase(e.kind) ==
+            static_cast<uint32_t>(host::PoolTraceKind::Submit));
       CHECK(e.job_id < kTotal);
       if (e.job_id >= kTotal || seen[e.job_id] != 0) {
         CHECK(false);
@@ -16322,6 +16534,372 @@ bool RunSuitePoolTraceRing() {
   }
 
   std::printf("[Suite PoolTrace] PASSED\\n");
+  return true;
+}
+
+// SAM-119: зоны fn::Zone + экспорт Chrome Trace JSON (ui.perfetto.dev).
+namespace suite119 {
+
+struct ZoneLog {
+  static inline int begins = 0;
+  static inline int ends = 0;
+  static inline std::string last_name;
+  static inline std::string last_file;
+  static inline uint32_t last_line = 0;
+  static void Reset() {
+    begins = 0;
+    ends = 0;
+    last_name.clear();
+    last_file.clear();
+    last_line = 0;
+  }
+};
+
+void FakeZoneBegin(const char *name, const char *file, uint32_t line) noexcept {
+  ++ZoneLog::begins;
+  ZoneLog::last_name = name ? name : "";
+  ZoneLog::last_file = file ? file : "";
+  ZoneLog::last_line = line;
+}
+
+void FakeZoneEnd() noexcept { ++ZoneLog::ends; }
+
+std::string ReadFile(const std::filesystem::path &p) {
+  std::ifstream f(p, std::ios::binary);
+  if (!f)
+    return {};
+  return std::string((std::istreambuf_iterator<char>(f)),
+                     std::istreambuf_iterator<char>());
+}
+
+struct ParsedEv {
+  double ts = 0;
+  uint32_t tid = 0;
+  std::string ph;
+  std::string name;
+  double dur = 0;
+  bool has_dur = false;
+};
+
+// Наш экспорт — плоские объекты (вложен только args), имён с кавычками тесты
+// не пишут: достаточно скобочного скана с учётом строк и простых чисел
+// (неотрицательных, без экспоненты — num() печатает "%.3f").
+bool ParseTraceEvents(const std::string &json, std::vector<ParsedEv> &out) {
+  const char *arr = std::strstr(json.c_str(), "\"traceEvents\":[");
+  if (!arr)
+    return false;
+  const char *p = std::strchr(arr, '[');
+  if (!p)
+    return false;
+  ++p;
+  auto parse_num = [](const std::string &obj, const char *key, double &v) {
+    const std::string k = std::string("\"") + key + "\":";
+    const size_t at = obj.find(k);
+    if (at == std::string::npos)
+      return false;
+    double r = 0;
+    bool any = false;
+    bool frac = false;
+    double div = 1;
+    for (size_t i = at + k.size(); i < obj.size(); ++i) {
+      const char c = obj[i];
+      if (c >= '0' && c <= '9') {
+        any = true;
+        if (!frac) {
+          r = r * 10 + (c - '0');
+        } else {
+          div *= 10;
+          r += (c - '0') / div;
+        }
+      } else if (c == '.' && !frac) {
+        frac = true;
+      } else {
+        break;
+      }
+    }
+    if (!any)
+      return false;
+    v = r;
+    return true;
+  };
+  auto parse_str = [](const std::string &obj, const char *key,
+                      std::string &v) {
+    const std::string k = std::string("\"") + key + "\":\"";
+    const size_t at = obj.find(k);
+    if (at == std::string::npos)
+      return false;
+    std::string r;
+    for (size_t i = at + k.size(); i < obj.size(); ++i) {
+      const char c = obj[i];
+      if (c == '\\' && i + 1 < obj.size()) {
+        r += obj[i + 1];
+        ++i;
+        continue;
+      }
+      if (c == '"')
+        break;
+      r += c;
+    }
+    v = r;
+    return true;
+  };
+  while (*p != '\0' && *p != ']') {
+    while (*p == ',' || *p == ' ' || *p == '\n' || *p == '\t' || *p == '\r')
+      ++p;
+    if (*p == ']')
+      break;
+    if (*p != '{')
+      return false;
+    std::string obj;
+    int depth = 0;
+    bool in_str = false;
+    const char *q = p;
+    while (*q != '\0') {
+      const char c = *q;
+      obj += c;
+      if (in_str) {
+        if (c == '\\') {
+          if (q[1] != '\0') {
+            obj += q[1];
+            ++q;
+          }
+        } else if (c == '"') {
+          in_str = false;
+        }
+      } else if (c == '"') {
+        in_str = true;
+      } else if (c == '{') {
+        ++depth;
+      } else if (c == '}') {
+        if (--depth == 0) {
+          ++q;
+          break;
+        }
+      }
+      ++q;
+    }
+    if (depth != 0)
+      return false;
+    ParsedEv e;
+    if (!parse_str(obj, "ph", e.ph))
+      return false;
+    if (!parse_str(obj, "name", e.name))
+      return false;
+    double tid = 0;
+    if (!parse_num(obj, "tid", tid))
+      return false;
+    e.tid = static_cast<uint32_t>(tid);
+    double ts = 0;
+    if (parse_num(obj, "ts", ts))
+      e.ts = ts; // у метаданных ph:"M" ts нет — остаётся 0
+    double d = 0;
+    e.has_dur = parse_num(obj, "dur", d);
+    e.dur = d;
+    out.push_back(std::move(e));
+    p = q;
+  }
+  return true;
+}
+
+} // namespace suite119
+
+bool RunSuite119Sam119(const HostBindings &host,
+                       const dota::detail::CoreApiTable *api) {
+  using namespace suite119;
+  std::printf("[Suite 119] SAM-119 zones + Chrome JSON export...\\n");
+
+  // 0. Вербы зон в таблице API (инкремент версии — пином/каунтом выше).
+  CHECK(api->Trace_ZoneBegin != nullptr);
+  CHECK(api->Trace_ZoneEnd != nullptr);
+  api->Trace_ZoneBegin("sam119_smoke", "sam119.cpp", 119);
+  api->Trace_ZoneEnd();
+
+  // 1. fn::Zone: no-op без верба; проводка имени/файла/строки через таблицу.
+  static_assert(!std::is_copy_constructible_v<fn::Zone>);
+  static_assert(!std::is_copy_assignable_v<fn::Zone>);
+  static_assert(noexcept(fn::Zone("x")) && noexcept(fn::Zone().~Zone()));
+  {
+    const dota::detail::CoreApiTable *saved = dota::detail::g_Api;
+    dota::detail::g_Api = nullptr;
+    {
+      fn::Zone z;
+    }
+    {
+      fn::Zone z{"named_noop"};
+    }
+    dota::detail::CoreApiTable fake{};
+    fake.version = dota::detail::kCurrentApiVersion;
+    fake.Trace_ZoneBegin = &FakeZoneBegin;
+    fake.Trace_ZoneEnd = &FakeZoneEnd;
+    ZoneLog::Reset();
+    dota::detail::g_Api = &fake;
+    {
+      fn::Zone z;
+      CHECK(ZoneLog::begins == 1 && ZoneLog::ends == 0);
+      CHECK(!ZoneLog::last_name.empty()); // имя функции из source_location
+      CHECK(!ZoneLog::last_file.empty());
+      CHECK(ZoneLog::last_line != 0);
+    }
+    CHECK(ZoneLog::begins == 1 && ZoneLog::ends == 1);
+    {
+      fn::Zone z{"my_zone"};
+      CHECK(ZoneLog::last_name == "my_zone");
+    }
+    CHECK(ZoneLog::begins == 2 && ZoneLog::ends == 2);
+    dota::detail::g_Api = saved;
+  }
+
+  // 2. Экспорт: параллельные срезы (ключи как адреса узлов в RunNode),
+  // зоны, висячий TickBegin; окно по tsc отсекает чужие события.
+  {
+    const bool was = host::PoolTraceEnabled();
+    host::SetPoolTraceEnabled(true);
+    host::EnsurePoolTraceCalibrated();
+    const uint64_t t0 = host::PoolTraceRing::ReadTsc();
+    host::RecordZoneBegin(0x119, "sam119_zone", "sam119.cpp", 119);
+    constexpr int kWorkers = 4;
+    constexpr int kPer = 25;
+    std::atomic<int> go{0};
+    std::atomic<int> done{0};
+    std::atomic<int> release{0};
+    std::vector<std::thread> th;
+    for (int w = 0; w < kWorkers; ++w) {
+      th.emplace_back([w, &go, &done, &release] {
+        while (go.load(std::memory_order_acquire) == 0)
+          std::this_thread::yield();
+        for (int i = 0; i < kPer; ++i) {
+          // Ключ — как адрес Range-узла в RunNode: уникален на задачу, общий
+          // wait_id 0 параллельные срезы больше не делят.
+          const uint64_t key =
+              (static_cast<uint64_t>(w + 1) << 32) | static_cast<uint32_t>(i);
+          host::RecordPoolTraceStart(0x119 + static_cast<uint64_t>(w), key, 1);
+          host::RecordZoneBegin(0x119 + static_cast<uint64_t>(w), "slice",
+                                "sam119.cpp", 120);
+          host::RecordZoneEnd(0x119 + static_cast<uint64_t>(w));
+          host::RecordPoolTraceEnd(0x119 + static_cast<uint64_t>(w), key, 1);
+        }
+        done.fetch_add(1, std::memory_order_release);
+        while (release.load(std::memory_order_acquire) == 0)
+          std::this_thread::yield();
+      });
+    }
+    go.store(1, std::memory_order_release);
+    while (done.load(std::memory_order_acquire) < kWorkers)
+      std::this_thread::yield();
+    host::RecordZoneEnd(0x119);
+    // Висячий TickBegin без TickEnd (штатно: TickEnd пишется только для
+    // непустой очереди) — экспорт закрывает его сам.
+    host::RecordPoolTrace(static_cast<uint32_t>(host::PoolTraceKind::TickBegin),
+                          0, 777, 0);
+    const uint64_t t1 = host::PoolTraceRing::ReadTsc();
+    const auto path = std::filesystem::temp_directory_path() / "sam119_trace.json";
+    const long long n =
+        host::ExportPoolTraceChromeJson(path.string().c_str(), nullptr, t0, t1);
+    release.store(1, std::memory_order_release);
+    for (auto &t : th)
+      t.join();
+    CHECK(n > 0);
+    const std::string json = ReadFile(path);
+    std::error_code ec;
+    std::filesystem::remove(path, ec);
+    CHECK(!json.empty());
+    CHECK(json.rfind("{\"traceEvents\":[", 0) == 0);
+    CHECK(json.find("orphan") == std::string::npos);
+    CHECK(json.find("\"ph\":\"B\"") == std::string::npos);
+    CHECK(json.find("\"ph\":\"E\"") == std::string::npos);
+    std::vector<ParsedEv> evts;
+    CHECK(ParseTraceEvents(json, evts));
+    CHECK(!evts.empty());
+    bool saw_zone = false;
+    bool saw_tick = false;
+    int task_x = 0;
+    int slice_x = 0;
+    for (const auto &e : evts) {
+      if (e.ph == "X") {
+        CHECK(e.has_dur);
+        CHECK(e.dur >= 0.0);
+      }
+      if (e.name == "sam119_zone")
+        saw_zone = true;
+      if (e.name == "tick 777")
+        saw_tick = true;
+      if (e.ph == "X" && e.name.rfind("task ", 0) == 0)
+        ++task_x;
+      if (e.ph == "X" && e.name == "slice")
+        ++slice_x;
+    }
+    CHECK(saw_zone && saw_tick);
+    CHECK(task_x == kWorkers * kPer);
+    CHECK(slice_x == kWorkers * kPer);
+    // Порядок по времени на каждом треке.
+    std::unordered_map<uint32_t, double> last;
+    for (const auto &e : evts) {
+      const auto it = last.find(e.tid);
+      if (it != last.end())
+        CHECK(e.ts + 1e-9 >= it->second);
+      last[e.tid] = e.ts;
+    }
+    // thread_name на каждый встреченный tid.
+    std::unordered_set<uint32_t> tids;
+    std::unordered_set<uint32_t> named;
+    for (const auto &e : evts) {
+      tids.insert(e.tid);
+      if (e.ph == "M" && e.name == "thread_name")
+        named.insert(e.tid);
+    }
+    CHECK(!tids.empty());
+    for (uint32_t t : tids)
+      CHECK(named.count(t) != 0);
+    host::SetPoolTraceEnabled(was);
+  }
+
+  // 3. Выгрузка модуля: экспорт после MarkZoneOwnerUnloaded не читает память
+  // модуля (строки задублированы в кучу и освобождены — под ASan такое чтение
+  // уронило бы тест; локальный прогон без ASan — [owner-check] на CI).
+  {
+    const bool was = host::PoolTraceEnabled();
+    host::SetPoolTraceEnabled(true);
+    const uint64_t owner = 0xDEAD119ULL;
+    char *mod_name = new char[32];
+    char *mod_file = new char[32];
+    std::strcpy(mod_name, "mod_zone_secret");
+    std::strcpy(mod_file, "mod_secret.cpp");
+    const uint64_t t0 = host::PoolTraceRing::ReadTsc();
+    host::RecordZoneBegin(owner, mod_name, mod_file, 77);
+    host::RecordZoneEnd(owner);
+    host::MarkZoneOwnerUnloaded(owner);
+    delete[] mod_name; // дальше — только копия/нейтрализованный литерал
+    delete[] mod_file;
+    const uint64_t t1 = host::PoolTraceRing::ReadTsc();
+    const auto path =
+        std::filesystem::temp_directory_path() / "sam119_unload.json";
+    const long long n =
+        host::ExportPoolTraceChromeJson(path.string().c_str(), nullptr, t0, t1);
+    CHECK(n > 0);
+    const std::string json = ReadFile(path);
+    std::error_code ec;
+    std::filesystem::remove(path, ec);
+    CHECK(json.find("mod_zone_secret") == std::string::npos);
+    CHECK(json.find("mod_secret.cpp") == std::string::npos);
+    CHECK(json.find("<unloaded module>") != std::string::npos);
+    host::SetPoolTraceEnabled(was);
+  }
+
+  // 4. COFF-аудит: .obj в духе fn::Zone (точка входа, ноль внешних символов —
+  // вызовы идут через таблицу API, а не через импорт) проходит аудит.
+  {
+    char err[256]{};
+    const auto zone_like = coff21::CraftObj(
+        {{".text", coff21::kCodeChars, {0xC3}}}, {},
+        {{"DotaPluginEntry", 0, 1}});
+    CHECK(host.CoffAuditBuffer(zone_like.data(), zone_like.size(), err,
+                               sizeof(err)) == coff21::kAuditOk);
+    const auto with_safe = coff21::GoodObj(); // entry + memcpy из whitelist
+    CHECK(host.CoffAuditBuffer(with_safe.data(), with_safe.size(), err,
+                               sizeof(err)) == coff21::kAuditOk);
+  }
+
+  std::printf("[Suite 119] PASSED\\n");
   return true;
 }
 
@@ -16817,7 +17395,8 @@ bool RunSuite121_R6(const HostBindings &host,
           const host::PoolTraceEvent &e = r->At(s);
           if (e.owner_token != kOwner)
             continue;
-          if (e.kind == static_cast<uint32_t>(host::PoolTraceKind::Start)) {
+          if (host::PoolTraceKindBase(e.kind) ==
+              static_cast<uint32_t>(host::PoolTraceKind::Start)) {
             bool found = false;
             for (auto &p : starts) {
               if (p.first == e.job_id) {
@@ -16828,7 +17407,8 @@ bool RunSuite121_R6(const HostBindings &host,
             }
             if (!found)
               starts.emplace_back(e.job_id, e.tsc);
-          } else if (e.kind == static_cast<uint32_t>(host::PoolTraceKind::End)) {
+          } else if (host::PoolTraceKindBase(e.kind) ==
+                     static_cast<uint32_t>(host::PoolTraceKind::End)) {
             for (size_t i = 0; i < starts.size(); ++i) {
               if (starts[i].first == e.job_id) {
                 if (e.tsc >= starts[i].second)
@@ -16894,6 +17474,7 @@ int main(int argc, char **argv) {
 
   bool ok = true;
   ok = ok && RunSuite1(api);
+  ok = ok && RunSuite83(api);
   ok = ok && RunSuite2(host, api);
   ok = ok && RunTestOmniLifecycle(host, api, paths.test_dll,
                                   "Suite 3 / Direct DLL", false);
@@ -16986,6 +17567,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite40Sam65(host, api);
   ok = ok && RunSuite57_JobsV2(host, api, paths.test_obj);
   ok = ok && RunSuitePoolTraceRing();
+  ok = ok && RunSuite119Sam119(host, api);
   ok = ok && RunSuite75Sam75(host, api);
   ok = ok && RunSuite76Sam76(host, api);
   ok = ok && RunSuite82Sam82(api);
