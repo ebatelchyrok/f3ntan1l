@@ -77,3 +77,36 @@ that runs the same locked offline cargo build developers run
 derived from the script location). A prelude `rust_binary` is intentionally
 not used: the bundled prelude has no Rust toolchain rules, and the genrule
 keeps the hermetic build without one.
+
+## Pipeline (SAM-132/K0): inputs, regen, hermetic vs live
+
+`just gen` is the single entry point: hermetic families always, live families
+only when oracles exist (`FENTANYL_VPK_DIR` with pak01_dir.vpk,
+`FENTANYL_DUMP_DIR` with the schema dump); otherwise a loud skip.
+`just gen-check` regens hermetic families to a temp dir and diffs vs the tree
+(nonzero exit + file list). Wired into `just codegen-rs-check`; live parity
+stays with `special-kinds-check` / `ability-specials-check` / `protobuf-check`
+in `codegen-rs-check-full`. No CI workflow file exists in this repo, so
+CI wiring is a step for the ci-min task ([SAM-102](https://linear.app/samariums/issue/SAM-102/urgentci-min-minimalnyj-merge-gejt-na-pr-v-dev-odin-workflow-build)).
+
+| Emitter | Source | Output |
+|---|---|---|
+| `scan-families` | CUE `routing` | `entity_scan_families.gen.hpp` |
+| `script-config --script easy` | CUE `manifests` | `easy_config.gen.hpp` |
+| `convars` / `concommands` / `orders` | CUE rosters + committed `schema_enums_server` | `convars/concommands/orders(_issue).gen.hpp` |
+| `schema-views` | CUE `schemaViews` + `classTables` | `schema_views.gen.hpp` |
+| `gc-messages` | CUE `gcMessages` + committed snapshots | `protobuf_messages.gen.hpp` |
+| `special-kinds` / `ability-specials` | CUE + wrapper zip + VPK oracle | `special_kinds / ability_specials.gen.hpp` |
+| `protobuf` | live schema dump | `protobuf_fields.gen.hpp` |
+
+Not yet wired (no proven CLI / assembler in the tree): `abilities`,
+`heroes`, `items`, `schema` (full), `units`, `buffs`, `game-database`,
+`engine-interfaces`, `domain_ids` sections (no `write_domain_ids`
+assembler in codegen-rs). Every header starts with exactly one line:
+`// Сгенерировано: just gen (IR <hash>, Dota build <N>). Не править.`
+`IR` = sha256 (16 hex) of the normalized CUE snapshot
+(`tools/codegen-cue/*.cue`, sorted, CR stripped); `N` =
+`source2-dump/EXPECTED_REVISION`. Computed by `tools/codegen-gen.ps1`
+(`Get-CodegenBannerArgs`), passed as `--ir-hash`/`--dota-build`
+(fail-closed in `Args::banner()`). Regen: `just gen && git diff --exit-code`
+must be empty on a machine with the game data.

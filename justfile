@@ -328,7 +328,9 @@ codegen-rs-parity:
     Write-Host "==> rust render" -ForegroundColor Cyan
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
-    & $exe --ir $irJson --out $scanOut --strict
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
+    & $exe @bannerArgs --ir $irJson --out $scanOut --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $a = [IO.File]::ReadAllText($scanOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/entity_scan_families.gen.hpp')
     if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'parity FAIL: Rust render differs from committed header'; exit 1 }
@@ -369,6 +371,8 @@ codegen-rs-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just gc-messages-check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just gen-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host "ok codegen-rs-check (cue + build + tests + parity + percent-parity + gen-config + no-handwritten + frozen + gameir + verbs + gcmsg)" -ForegroundColor Green
     exit 0
 
@@ -404,7 +408,9 @@ gen-config name:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
-    & $exe --emit script-config --ir $irJson --script '{{name}}' --out 'sdk/include/dota/generated/{{name}}_config.gen.hpp' --strict
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
+    & $exe @bannerArgs --emit script-config --ir $irJson --script '{{name}}' --out 'sdk/include/dota/generated/{{name}}_config.gen.hpp' --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host "ok gen-config {{name}} installed" -ForegroundColor Green
     exit 0
@@ -425,7 +431,9 @@ gen-config-verify name="easy":
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
-    & $exe --emit script-config --ir $irJson --script '{{name}}' --out $rsOut --strict
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
+    & $exe @bannerArgs --emit script-config --ir $irJson --script '{{name}}' --out $rsOut --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/{{name}}_config.gen.hpp')
     if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'gen-config-verify FAIL: Rust render differs from committed header'; exit 1 }
@@ -661,9 +669,11 @@ orders-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     Write-Host "==> rust render" -ForegroundColor Cyan
     if (Test-Path $rsOut) { Remove-Item $rsOut -Recurse -Force }
-    & $exe --emit orders --out-dir $rsOut --orders $ordersJson --schema-enums 'sdk/include/dota/generated/schema_enums_server.gen.hpp' --strict
+    & $exe @bannerArgs --emit orders --out-dir $rsOut --orders $ordersJson --schema-enums 'sdk/include/dota/generated/schema_enums_server.gen.hpp' --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $cmDir = 'sdk/include/dota/generated'
     foreach ($f in @('orders.gen.hpp','orders_issue.gen.hpp')) {
@@ -692,8 +702,10 @@ convars-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     Write-Host "==> rust render" -ForegroundColor Cyan
-    & $exe --emit convars --convars $convarsJson --out $rsOut --strict
+    & $exe @bannerArgs --emit convars --convars $convarsJson --out $rsOut --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/convars.gen.hpp')
     if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'convars-check FAIL: Rust render differs from committed header'; exit 1 }
@@ -720,8 +732,10 @@ concommands-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     Write-Host "==> rust render" -ForegroundColor Cyan
-    & $exe --emit concommands --concommands $concommandsJson --out $rsOut --strict
+    & $exe @bannerArgs --emit concommands --concommands $concommandsJson --out $rsOut --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/concommands.gen.hpp')
     if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'concommands-check FAIL: Rust render differs from committed header'; exit 1 }
@@ -757,8 +771,10 @@ special-kinds-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     $prev = 'sdk/include/dota/generated/special_kinds.gen.hpp'
-    & $exe --emit special-kinds --canonical $canonJson --wrapper-zip 'third_party/wrapper-master.zip' --vpk-dir $vpk --canonical-kinds $kindsJson --prev-kinds $prev --out $prev --check --strict
+    & $exe @bannerArgs --emit special-kinds --canonical $canonJson --wrapper-zip 'third_party/wrapper-master.zip' --vpk-dir $vpk --canonical-kinds $kindsJson --prev-kinds $prev --out $prev --check --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host 'ok special kinds match committed header' -ForegroundColor Green
     exit 0
@@ -780,8 +796,10 @@ ability-specials-check:
     New-Item -ItemType Directory -Force $tmp | Out-Null
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     $rsOut = Join-Path $tmp 'rs_ability_specials.gen.hpp'
-    & $exe --emit ability-specials --vpk-dir $vpk --out $rsOut --strict
+    & $exe @bannerArgs --emit ability-specials --vpk-dir $vpk --out $rsOut --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/ability_specials.gen.hpp')
     if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'ability-specials-check FAIL: Rust render differs from committed header'; exit 1 }
@@ -805,8 +823,10 @@ protobuf-check:
     New-Item -ItemType Directory -Force $tmp | Out-Null
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     $rsOut = Join-Path $tmp 'rs_protobuf_fields.gen.hpp'
-    & $exe --emit protobuf --dump-dir $dump --out $rsOut --strict
+    & $exe @bannerArgs --emit protobuf --dump-dir $dump --out $rsOut --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/protobuf_fields.gen.hpp')
     if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'protobuf-check FAIL: Rust render differs from committed header'; exit 1 }
@@ -832,8 +852,10 @@ gc-messages-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     $rsOut = Join-Path $tmp 'rs_protobuf_messages.gen.hpp'
-    & $exe --emit gc-messages --gc-messages $rosterJson --protobuf-fields 'sdk/include/dota/generated/protobuf_fields.gen.hpp' --schema-enums 'sdk/include/dota/generated/schema_enums_server.gen.hpp' --out $rsOut --strict
+    & $exe @bannerArgs --emit gc-messages --gc-messages $rosterJson --protobuf-fields 'sdk/include/dota/generated/protobuf_fields.gen.hpp' --schema-enums 'sdk/include/dota/generated/schema_enums_server.gen.hpp' --out $rsOut --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/protobuf_messages.gen.hpp')
     if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'gc-messages-check FAIL: Rust render differs from committed header'; exit 1 }
@@ -861,8 +883,10 @@ schema-views-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     $rsOut = Join-Path $tmp 'rs_schema_views.gen.hpp'
-    & $exe --emit schema-views --schema-views $rosterJson --class-tables $tablesJson --out $rsOut --strict
+    & $exe @bannerArgs --emit schema-views --schema-views $rosterJson --class-tables $tablesJson --out $rsOut --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/schema_views.gen.hpp')
     if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'schema-views-check FAIL: Rust render differs from committed header'; exit 1 }
@@ -900,11 +924,13 @@ special-kinds-percent-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     $prev = 'sdk/include/dota/generated/special_kinds.gen.hpp'
     $rsOut = Join-Path $tmp 'rs_special_kinds.gen.hpp'
     $emitArgs = @('--emit', 'special-kinds', '--canonical', $canonJson, '--canonical-kinds', $kindsJson, '--prev-kinds', $prev, '--out', $rsOut, '--strict')
     if (Test-Path 'third_party/wrapper-master.zip') { $emitArgs += @('--wrapper-zip', 'third_party/wrapper-master.zip') }
-    & $exe @emitArgs
+    & $exe @bannerArgs @emitArgs
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     function Rows($file) {
         $rows = @{}
@@ -1197,4 +1223,56 @@ refgate-check:
     python tools/refgate/refgate.py --negatives
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host "ok refgate-check (gates green, negatives red)" -ForegroundColor Green
+    exit 0
+
+# ---- SAM-132/K0: unified generation pipeline ----
+# Full regen: hermetic families always, live families only with oracles
+# (FENTANYL_VPK_DIR / FENTANYL_DUMP_DIR), loud skip otherwise.
+# One banner for all headers is built in tools/codegen-gen.ps1
+# (IR hash of the committed CUE snapshot + build from EXPECTED_REVISION)
+# and passed as --ir-hash/--dota-build (codegen-rs requires them fail-closed).
+# just gen
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+gen:
+    $ErrorActionPreference = 'Stop'
+    just codegen-rs-build
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    . ./tools/codegen-gen.ps1
+    Invoke-CodegenHermeticGen -DestRoot 'sdk/include/dota/generated'
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Invoke-CodegenLiveGen -DestRoot 'sdk/include/dota/generated'
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host 'ok gen regenerated (live families need oracles)' -ForegroundColor Green
+    exit 0
+
+# Empty-diff gate: regen hermetic families to a temp dir and diff vs the tree;
+# diff -> nonzero exit + file list. A hand edit of any generated/*.hpp fails
+# and names the file. Runs on the committed IR snapshot (CUE export), no game
+# files; live parity stays with special-kinds/ability-specials/protobuf checks
+# (codegen-rs-check-full, where oracles exist). just gen-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+gen-check:
+    $ErrorActionPreference = 'Stop'
+    just codegen-rs-build
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    . ./tools/codegen-gen.ps1
+    $tmp = Join-Path $env:TEMP 'gen-check'
+    if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
+    $dst = Join-Path $tmp 'generated'
+    New-Item -ItemType Directory -Force $dst | Out-Null
+    Copy-Item 'sdk/include/dota/generated/schema_enums_server.gen.hpp' $dst
+    Copy-Item 'sdk/include/dota/generated/protobuf_fields.gen.hpp' $dst
+    Invoke-CodegenHermeticGen -DestRoot $dst
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $files = @('entity_scan_families.gen.hpp','easy_config.gen.hpp','convars.gen.hpp','concommands.gen.hpp','orders.gen.hpp','orders_issue.gen.hpp','schema_views.gen.hpp','protobuf_messages.gen.hpp')
+    $bad = @()
+    foreach ($f in $files) {
+        $a = [IO.File]::ReadAllText((Join-Path $dst $f)); $b = [IO.File]::ReadAllText((Join-Path 'sdk/include/dota/generated' $f))
+        if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { $bad += @($f) }
+    }
+    if ($bad.Count -gt 0) {
+        Write-Error ('gen-check FAIL: files differ from regen, run just gen and commit: ' + ($bad -join ', '))
+        exit 1
+    }
+    Write-Host 'ok gen-check: hermetic families match the tree' -ForegroundColor Green
     exit 0

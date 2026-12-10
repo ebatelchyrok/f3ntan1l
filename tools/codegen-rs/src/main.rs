@@ -1242,7 +1242,7 @@ fn emit_heroes(
         class_tables: Some(&tables),
     };
     let h_disc = heroes::discover_hero_classes(&h_inp)?;
-    let out = heroes::render_heroes(&h_inp, &h_disc, &kind_tables, &prev);
+    let out = heroes::render_heroes(banner, &h_inp, &h_disc, &kind_tables, &prev);
     for (rel, content) in &out.files {
         write_text_file(&format!("{out_dir}/{rel}"), content)?;
     }
@@ -1272,11 +1272,12 @@ fn emit_schema(
     let out_path = suggested_out.ok_or("--emit schema needs --suggested-out PATH")?;
     let win: HashSet<String> = ct.cpp_win_macros.iter().cloned().collect();
     let modules = schema::parse_all_schema_enums(&repo, &st, &win);
-    let enums_out = schema::render_schema_enums(&modules);
+    let enums_out = schema::render_schema_enums(banner, &modules);
     for (rel, content) in &enums_out.files {
         write_text_file(&format!("{out_dir}/{rel}"), content)?;
     }
     let fields_out = schema::render_schema_fields(
+        banner,
         dump_dir.as_deref(),
         &repo,
         &st,
@@ -1527,7 +1528,7 @@ fn emit_game_database(
         buff_enum_map: &buff_enum_map,
         tables: &gt,
     };
-    let text = gamedb::render_game_database(&g_inp, banner);
+    let text = gamedb::render_game_database(banner, &g_inp);
     write_text_file(out, &text)?;
     Ok(format!("game_database rendered ({} bytes)", text.len()))
 }
@@ -1555,7 +1556,7 @@ fn emit_engine_interfaces(d2d_dir: Option<String>, banner: &str) -> Result<Strin
 
 fn emit_protobuf(dump_dir: Option<String>, banner: &str) -> Result<String, String> {
     let dir = dump_dir.ok_or("--emit protobuf needs --dump-dir DIR")?;
-    schema::render_protobuf_fields(&dir, banner)
+    schema::render_protobuf_fields(banner, &dir)
         .ok_or_else(|| "no _protobuf input in dump; refusing to emit emptiness".to_string())
 }
 
@@ -1757,7 +1758,7 @@ fn emit_special_kinds(
     let tables: kinds::KindTables = serde_json::from_str(&kinds_text)
         .map_err(|e| format!("cannot parse kind tables {kinds_path}: {e}"))?;
     let prev = kinds::load_prev_kinds(prev_kinds.as_deref());
-    kinds::emit_kinds(found.entries(), &tables, &prev, banner)
+    kinds::emit_kinds(banner, found.entries(), &tables, &prev)
 }
 
 fn load_class_tables(path: &str) -> Result<classes::ClassTables, String> {
@@ -2405,7 +2406,7 @@ fn run() -> Result<(), String> {
             .ok_or("--emit orders needs --schema-enums HPP")?;
         let text = std::fs::read_to_string(&orders_json)
             .map_err(|e| format!("cannot read orders {orders_json}: {e}"))?;
-        let count = orders::render_orders(&out_dir, &text, &schema_enums, &banner)?;
+        let count = orders::render_orders(&banner, &out_dir, &text, &schema_enums)?;
         println!("wrote {out_dir}/orders*.gen.hpp ({count} orders)");
         return Ok(());
     }
@@ -2416,7 +2417,7 @@ fn run() -> Result<(), String> {
             .ok_or("--emit convars needs --convars JSON")?;
         let text = std::fs::read_to_string(&path)
             .map_err(|e| format!("cannot read convars {path}: {e}"))?;
-        let (out, count) = convars::render_convars(&text, &banner)?;
+        let (out, count) = convars::render_convars(&banner, &text)?;
         return write_or_check(&args.out, &out, count, args.strict, args.check);
     }
     if args.emit == "concommands" {
@@ -2426,7 +2427,7 @@ fn run() -> Result<(), String> {
             .ok_or("--emit concommands needs --concommands JSON")?;
         let text = std::fs::read_to_string(&path)
             .map_err(|e| format!("cannot read concommands {path}: {e}"))?;
-        let (out, count) = concommands::render_concommands(&text, &banner)?;
+        let (out, count) = concommands::render_concommands(&banner, &text)?;
         return write_or_check(&args.out, &out, count, args.strict, args.check);
     }
     if args.emit == "game-database" {
@@ -2476,10 +2477,10 @@ fn run() -> Result<(), String> {
     }
     if args.emit == "gc-messages" {
         let (text, count) = gcmsgs::emit_gc_messages(
+            &banner,
             args.gc_messages.clone(),
             args.protobuf_fields.clone(),
             args.schema_enums.clone(),
-            &banner,
         )?;
         return write_or_check(&args.out, &text, count, args.strict, args.check);
     }
@@ -2549,9 +2550,9 @@ fn run() -> Result<(), String> {
     }
     if args.emit == "schema-views" {
         let (text, count) = views::emit_schema_views(
+            &banner,
             args.schema_views.clone(),
             args.class_tables.clone(),
-            &banner,
         )?;
         return write_or_check(&args.out, &text, count, args.strict, args.check);
     }

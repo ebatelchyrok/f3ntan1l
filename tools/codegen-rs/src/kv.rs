@@ -1,5 +1,4 @@
-//! KeyValues text parser: exact port of
-//! `tools/gen/gen_domain_sdk.py::_parse_kv_text`.
+//! KeyValues text parser.
 //!
 //! Tokenizer: whitespace, `//` line comments, `{`/`}` structural tokens,
 //! `"..."` quoted strings with `\X` escapes (any char), and bare tokens

@@ -53,6 +53,8 @@ codegenInputs: [
     {flag: "--schema-enums", note: "committed schema_enums header as input", source: "repo"},
     {flag: "--wrapper-zip", note: "committed third_party/wrapper-master.zip", source: "repo"},
     {flag: "--ability-stems", note: "stems file from a previous ability-stems emit", source: "pipeline"},
+    {flag: "--ir-hash", note: "sha256 of the normalized IR snapshot (computed by just gen)", source: "pipeline"},
+    {flag: "--dota-build", note: "Dota build under generation (source2-dump/EXPECTED_REVISION)", source: "pipeline"},
     {flag: "--emit", note: "family selector, no data", source: "cli"},
     {flag: "--out", note: "output file path, no data", source: "cli"},
     {flag: "--out-dir", note: "output dir path, no data", source: "cli"},

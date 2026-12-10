@@ -1,6 +1,5 @@
-//! SpecialKey discovery: exact port of the special-name pipeline in
-//! `tools/gen/gen_domain_sdk.py::discover_sources` (canonical table first,
-//! then wrapper-master.zip TS scraping, then VPK items + abilities).
+//! SpecialKey discovery: canonical table first,
+//! then wrapper-master.zip TS scraping, then VPK items + abilities.
 //!
 //! Only the *names* flow is ported: the emitted SpecialKey enum needs just
 //! (ident, raw) pairs in discovery order. Everything else the Python
