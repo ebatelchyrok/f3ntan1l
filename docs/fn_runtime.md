@@ -25,7 +25,7 @@ follow-up, требующий прогона сборки.
 
 | Заголовок | Понятие | Аллокации |
 |---|---|---|
-| `fn/crt.hpp` | `CrtApi` (Quota/Scratch/Time/Format/Math/Panic), `FN_ASSERT`, `InitCrt` | нет |
+| `fn/crt.hpp` | `CrtApi` (Quota/Scratch/Time/Format/Math/Panic), `FN_ASSERT`, `InitCrt` (таблица — atomic: ребинд из тестов при живых воркерах без гонки) | нет |
 | `fn/mem.hpp` | `QuotaPolicy`, `ScratchPolicy`, coro-frame alloc | точка входа политик |
 | `fn/option.hpp` | `Option<T>` + `Map/Filter/AndThen/OrElse/Tap`, `Tuple` (для exec), `Ok/Err`, `co_await` | нет |
 | `fn/result.hpp` | `Result<T,E>` + `Map/MapErr/AndThen/OrElse/Tap/TapErr`, `co_await` | нет |
@@ -169,11 +169,13 @@ if (auto camp = Camps::NearestUnclear(me.GetAbsOrigin());
 
 Статус числовых целей §5.3 в SAM-61: НЕ ВЫПОЛНЕНО — критерий этим раундом не
 закрыт (открыт, см. follow-up ниже). Дизайн-цели (§5.3): T0 ≤ 25 КБ,
-T0+T1 ≤ 70 КБ, весь `fn::` ≤ 120 КБ. Факт (антирост-пины
-`just fn-budget-check`, T0 ≤ 96256 Б ≈ 94 КБ, весь `fn/` ≤ 300118 Б ≈ 293 КБ;
+T0+T1 ≤ 70 КБ, весь `fn::` ≤ 120 КБ. Факт (точные пины
+`just fn-budget-check`, T0 ≤ 94038 Б ≈ 92 КБ, весь `fn/` ≤ 299004 Б ≈ 292 КБ;
 T0 раздут корутинной машинерией `Option`/`Result` под exec — shared cost
-с задачами гл. 6). Поднятие пинов (T0 92112→96256, all →300118) принято
-осознанно как антирост-мера — запрет дальнейшего роста, а не согласие
+с задачами гл. 6). Пины выставлены в измеренные значения без слака
+(T0 92112 + `time.hpp` 1818 + atomic `g_Crt` 108 = 94038;
+all 296022 + 1818 + `math.hpp` 1056 + 108 = 299004) по итогам ревью
+владельца 2026-12-10 — запрет дальнейшего роста, а не согласие
 с превышением дизайн-целей; сами цели не меняются (зафиксировано по итогам
 ревью владельца 2026-12-06 — REQUEST_CHANGES, PR #13). Миграция
 `dota/`-потребителей с зонтика выполнена в этом раунде (зонтики удалены,
@@ -182,5 +184,5 @@ T0 раздут корутинной машинерией `Option`/`Result` по
 Зелёный `just fn-budget-check` фиксирует отсутствие роста от измеренного
 факта и граф включений по тирам (включая транзитивное замыкание и
 `variant`-исключение, см. §2), а не соответствие дизайн-целям; до follow-up
-гейт держит антирост-пины (включая `time.hpp`/`math.hpp` SAM-61); `verify`
-плюс аудит `.obj` ловят externals вне whitelist.
+гейт держит точные пины (включая `time.hpp`/`math.hpp`/atomic `g_Crt`
+SAM-61); `verify` плюс аудит `.obj` ловят externals вне whitelist.

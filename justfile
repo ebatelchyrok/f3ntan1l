@@ -526,22 +526,23 @@ vscript-coverage-check:
 # algorithms via fn/algo.hpp; the fn T2 dota/ edge stays abi_autogen.hpp
 # (Jobs ABI) + units.hpp (Duration timeouts), enforced by the T2 dota/ edge
 # check below (exact per-header allowlist, not just a prefix).
-# Pins: T0 92112 + time.hpp (1818B measured) + churn slack = 96256;
+# Pins (exact measured, no slack, re-pin from CI output if red): T0 92112 +
+# time.hpp (1818B) + atomic g_Crt (108B, SAM-61) = 94038;
 # T1 unchanged (no T1 additions); all 296022 + time.hpp + math.hpp (1056B
-# measured) + churn slack = 300118. Design end-state targets are T0 <= 25KB,
+# measured) + 108B = 299004. Design end-state targets are T0 <= 25KB,
 # T0+T1 <= 70KB, all <= 120KB (needs str slimming, variant relocation,
 # consumer migration — tracked in docs/fn_runtime.md §2/§6, not this task).
-# Conscious acceptance (owner review 2026-12-06, PR #13): ratchet pins stay
-# until that follow-up lands; design-target pins now would fail the gate
-# against measured facts (~94KB T0 / ~293KB all).
+# Conscious acceptance (owner reviews 2026-12-06/10, PR #13): pins are exact
+# measured values (no slack) until that follow-up lands; design-target pins
+# now would fail the gate against measured facts (~92KB T0 / ~292KB all).
 # The check prints actuals: re-pin exact numbers from CI output if red.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
-    $t0max = 96256
+    $t0max = 94038
     $t1max = 108851
-    $allmax = 300118
+    $allmax = 299004
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch')
     $t2 = @('exec','parallel','task','speculate','math')

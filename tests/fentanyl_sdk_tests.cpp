@@ -13707,6 +13707,22 @@ bool RunSuite42(const HostBindings &host,
     CHECK(unbound_seen);
     CHECK(fn::HasClock());
   }
+  // Dead-clock sentinel: NanoTime answers -1.0 — exactly what
+  // dota::detail::BoundNanoTime returns when Clock_GetRealTime is absent.
+  // A present-but-dead clock is "no clock", never the epoch. The table is
+  // static: host pool workers may hold the pointer past the restore (g_Crt
+  // itself is atomic, so the swap is race-free, but the storage must
+  // outlive any in-flight read).
+  {
+    static fn::CrtApi no_clock{};
+    no_clock = *saved;
+    no_clock.NanoTime = [] { return -1.0; };
+    fn::InitCrt(&no_clock);
+    const bool none_seen = !fn::HasClock();
+    fn::InitCrt(saved);
+    CHECK(none_seen);
+    CHECK(fn::HasClock());
+  }
   // Deadline against the host wall clock (bound via InitControlledRuntimes).
   {
     fn::Deadline d = fn::Deadline::After(60.0);

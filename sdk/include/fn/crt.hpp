@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <cstddef>
 #include <optional>
@@ -27,7 +28,8 @@ struct CrtApi {
 };
 
 namespace detail {
-    inline const CrtApi* g_Crt = nullptr;
+    // Atomic: suite 42 rebinds the table while host pool workers may read it.
+    inline std::atomic<const CrtApi*> g_Crt{nullptr};
 
     [[noreturn]] inline void PanicAbort(const char* msg, const char* file, int32_t line) noexcept {
         if (g_Crt && g_Crt->Panic) {
