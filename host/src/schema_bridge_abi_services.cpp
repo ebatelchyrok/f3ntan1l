@@ -1506,3 +1506,8 @@ void Log_Write(uint8_t /*level*/, std::string_view msg) {
   OutputDebugStringA(s.c_str());
 }
 } // namespace host_impl
+
+// SAM-119 (R10, round-1): zaglushki zon fn::Zone - tolko dlia sviaznosti
+// tablitsy; prodjusery/reestr/eksport - sleduiushchim shagom.
+void Trace_ZoneBegin(const char *, const char *, uint32_t) {}
+void Trace_ZoneEnd() {}

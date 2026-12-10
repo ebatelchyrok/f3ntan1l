@@ -934,6 +934,8 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
   if ((caps & kCapDebug) == 0) {
     api->Profiler_BeginZone = nullptr;
     api->Profiler_EndZone = nullptr;
+    api->Trace_ZoneBegin = nullptr;
+    api->Trace_ZoneEnd = nullptr;
     api->DevTools_IsInspectorOpen = nullptr;
     api->DevTools_SetInspectorOpen = nullptr;
     api->Watchdog_SetBudgetUs = nullptr;

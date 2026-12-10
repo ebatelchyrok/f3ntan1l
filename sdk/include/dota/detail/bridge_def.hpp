@@ -351,9 +351,6 @@
      int64_t fallback))                                                        \
   X(uint64_t, Profiler_BeginZone, (std::string_view zone_name))                \
   X(void, Profiler_EndZone, (uint64_t zone_token))                             \
-  X(void, Trace_ZoneBegin,                                                    \
-    (const char *name, const char *file, uint32_t line))                       \
-  X(void, Trace_ZoneEnd, ())                                                   \
   X(bool, DevTools_IsInspectorOpen, ())                                        \
   X(void, DevTools_SetInspectorOpen, (bool open))                              \
                                                                                \
@@ -828,6 +825,7 @@
    * — одна точка входа плагина, пофункционная фильтрация kCapJobs уже есть, \
    * версия одна (kCurrentApiVersion). Только append: порядок и состав выше   \
    * не менять, новые вербы — в конец Jobs-группы. */                         \
+  // SAM-119: Trace_ZoneBegin/End — в конце Jobs-группы (append-only). \
   X(void, Jobs_PoolInfo, (dota::JobsPoolInfo * out))                          \
   X(uint64_t, Jobs_Spawn, (const dota::JobsTaskDesc *desc))                   \
   X(void, Jobs_Join2, (uint64_t a, uint64_t b))                                \
@@ -843,4 +841,7 @@
   X(void, Jobs_ParallelForEx,                                                 \
     (uint32_t count, void (*fn)(void *ctx, uint32_t idx), void *ctx,           \
      uint32_t min_batch))                                                     \
-  X(uint8_t, Jobs_LastRejectReason, ())
+  X(uint8_t, Jobs_LastRejectReason, ()) \
+  X(void, Trace_ZoneBegin,                                                    \
+    (const char *name, const char *file, uint32_t line))                       \
+  X(void, Trace_ZoneEnd, ())                                                   \

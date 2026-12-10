@@ -4575,6 +4575,9 @@ int64_t Schema_ReadNetTableInt(
 uint64_t Profiler_BeginZone(
     std::string_view zone_name); // host/src/detail/omni_pillars.inl:632
 void Profiler_EndZone(
+void Trace_ZoneBegin(const char *name, const char *file,
+                     uint32_t line); // SAM-119: fn::Zone
+void Trace_ZoneEnd(); // SAM-119: fn::Zone
     uint64_t zone_token);        // host/src/detail/omni_pillars.inl:642
 bool DevTools_IsInspectorOpen(); // host/src/detail/omni_pillars.inl:648
 void DevTools_SetInspectorOpen(

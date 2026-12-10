@@ -39,9 +39,9 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // static_assert сравнивает с литералом и ловит дрейф таблицы. При изменении
 // таблицы обновить ОБА литерала, kPinnedApiPin и версию (AGENTS.md п.4);
 // `just verify` печатает пересчитанный pin.
-inline constexpr uint32_t kPinnedApiPin = 0x87A23694u;
+inline constexpr uint32_t kPinnedApiPin = 0x2DC326E8u;
 inline constexpr uint32_t kPinnedApiCount = 536u;
-static_assert(kApiPin == 0x87A23694u,
+static_assert(kApiPin == 0x2DC326E8u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 static_assert(kApiCount == 536u,
