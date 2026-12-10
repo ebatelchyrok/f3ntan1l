@@ -2,8 +2,11 @@
 
 #include "dota/detail/abi_autogen.hpp"
 #include "dota/units.hpp"
-#include "fn/core_stl.hpp"
+#include "fn/crt.hpp"
+#include "fn/option.hpp"
 #include "fn/parallel.hpp"
+#include "fn/result.hpp"
+#include "fn/variant.hpp"
 
 #include <atomic>
 #include <cstddef>
@@ -63,9 +66,10 @@ enum class Lane : uint8_t { Critical = 0, Default = 1, Background = 2 };
 struct WorkerPoolScheduler {
     static constexpr bool kIsMainTick = false;
     static constexpr Affinity kAffinity = Affinity::Pool;
-    // Draw ban (task §5): no exec-internal order emission exists, so there is
-    // no static consumer here by design; runtime enforcement is dota::PhaseGate
-    // (SAM-60: Dispatch/SubmitPhased/FlushPhased admit Orders only).
+    // Draw ban (task §5): pool threads never emit orders. The capability
+    // vocabulary is detail::CanEmitOrders (statically verified next to the
+    // concept below); runtime enforcement is dota::PhaseGate (SAM-60:
+    // Dispatch/SubmitPhased/FlushPhased admit Orders only).
     static constexpr bool kCanEmitOrders = false;  // pool threads never emit
     static constexpr Lane kLane = Lane::Default;
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
@@ -90,9 +94,11 @@ constexpr WorkerPoolScheduler WorkerPool() noexcept { return {}; }
 struct GameTickScheduler {
     static constexpr bool kIsMainTick = true;
     static constexpr Affinity kAffinity = Affinity::MainTick;
-    // Draw ban (task §5): no exec-internal order emission exists, so there is
-    // no static consumer here by design; runtime enforcement is dota::PhaseGate
-    // (SAM-60: Dispatch/SubmitPhased/FlushPhased admit Orders only).
+    // Draw ban (task §5): main-tick continuations may emit orders (hence
+    // true). The capability vocabulary is detail::CanEmitOrders (statically
+    // verified next to the concept below); runtime enforcement is
+    // dota::PhaseGate (SAM-60: Dispatch/SubmitPhased/FlushPhased admit
+    // Orders only).
     static constexpr bool kCanEmitOrders = true;
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         EnqueueOwned(fn, ctx, ::dota::detail::g_PluginOwnerToken);
@@ -121,9 +127,10 @@ template <Lane L>
 struct LaneScheduler {
     static constexpr bool kIsMainTick = false;
     static constexpr Affinity kAffinity = Affinity::Pool;
-    // Draw ban (task §5): no exec-internal order emission exists, so there is
-    // no static consumer here by design; runtime enforcement is dota::PhaseGate
-    // (SAM-60: Dispatch/SubmitPhased/FlushPhased admit Orders only).
+    // Draw ban (task §5): pool lanes never emit orders. The capability
+    // vocabulary is detail::CanEmitOrders (statically verified next to the
+    // concept below); runtime enforcement is dota::PhaseGate (SAM-60:
+    // Dispatch/SubmitPhased/FlushPhased admit Orders only).
     static constexpr bool kCanEmitOrders = false;
     static constexpr Lane kLane = L;
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
@@ -155,9 +162,10 @@ constexpr LaneScheduler<L> LanePool() noexcept {
 struct SnapshotScheduler {
     static constexpr bool kIsMainTick = false;
     static constexpr Affinity kAffinity = Affinity::Any;
-    // Draw ban (task §5): no exec-internal order emission exists, so there is
-    // no static consumer here by design; runtime enforcement is dota::PhaseGate
-    // (SAM-60: Dispatch/SubmitPhased/FlushPhased admit Orders only).
+    // Draw ban (task §5): snapshot readers never emit orders. The capability
+    // vocabulary is detail::CanEmitOrders (statically verified next to the
+    // concept below); runtime enforcement is dota::PhaseGate (SAM-60:
+    // Dispatch/SubmitPhased/FlushPhased admit Orders only).
     static constexpr bool kCanEmitOrders = false;
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         EnqueueOwned(fn, ctx, ::dota::detail::g_PluginOwnerToken);
@@ -182,7 +190,9 @@ constexpr SnapshotScheduler Snapshot() noexcept { return {}; }
 // keep the phase beacon next to the order gate; they model IsScheduler
 // structurally (Enqueue + kIsMainTick). Phase<P> order emission comes from
 // there; PhaseScheduler carries kCanEmitOrders (= (P == Orders)) next to the
-// PhaseGate that enforces the Draw ban at runtime (SAM-60).
+// PhaseGate that enforces the Draw ban at runtime (SAM-60). The
+// requires-constrained phased emission verbs are SAM-60 scope (explicit §5
+// transfer — see detail::CanEmitOrders below).
 
 namespace detail {
 
@@ -200,10 +210,38 @@ concept IsScheduler = requires(Sched& s, void (*fn)(void*) noexcept, void* ctx) 
     s.Enqueue(fn, ctx);
 };
 
+// Order-emission capability (task §5): a scheduler that may emit orders names
+// `kCanEmitOrders == true` (GameTick, dota::PhaseScheduler<Orders>);
+// Draw/Think/pool/snapshot schedulers name false. SAM-58 scope is this
+// vocabulary plus the static verification below; runtime enforcement stays
+// in dota::PhaseGate (Dispatch/SubmitPhased/FlushPhased admit Orders only).
+// The requires-constrained phased emission verbs are SAM-60 scope (explicit
+// §5 transfer): every such verb takes its delivery scheduler through
+// RequireCanEmitOrders, so a Draw-phase chain fails to compile instead of
+// emitting in the wrong phase.
+template <typename Sched>
+concept CanEmitOrders = IsScheduler<Sched> && Sched::kCanEmitOrders;
+
+// Emission gate for §5: order-emission sites call this with their delivery
+// scheduler. First callers are the SAM-60 phased verbs.
+template <typename Sched>
+constexpr void RequireCanEmitOrders() noexcept requires CanEmitOrders<Sched> {}
+
+// Static half of the Draw ban, in non-test code: flipping any flag below
+// breaks the build.
+static_assert(CanEmitOrders<GameTickScheduler>,
+              "main-tick continuations may emit orders");
+static_assert(!CanEmitOrders<WorkerPoolScheduler>,
+              "pool threads must not emit orders");
+static_assert(!CanEmitOrders<LaneScheduler<Lane::Default>>,
+              "pool lanes must not emit orders");
+static_assert(!CanEmitOrders<SnapshotScheduler>,
+              "snapshot readers must not emit orders");
+
 // Typed sender (task §1: sender<T, E>): every exec sender declares its wire
-// error type via `error_type`. Built-in adapters speak the ExecError channel;
-// factories, type-erasure and terminals are generic over E, so domain errors
-// (CastError/OrderError/...) travel natively (see the §1 note below).
+// error type via `error_type`. Factories, adapters, type-erasure and
+// terminals are generic over E, so domain errors (CastError/OrderError/...)
+// travel natively (see the §1 note below).
 template <typename T>
 concept IsTypedSender = IsSender<T> && requires { typename T::error_type; };
 
@@ -223,11 +261,13 @@ struct WireErrorOrExec<S, std::void_t<typename S::error_type>> {
 // with the pipe machinery below. Negative when the clock is unavailable.
 inline double ExecNowSec() noexcept;
 
-// Event backpressure policy (design M5). Consumed by EventBuffer and, later,
-// by the event-subscription chain (.on().buffer().subscribe, outside exec).
-// Draw-phase senders must not emit orders — enforced at runtime by
-// dota::PhaseGate (SAM-60, explicit transfer); kCanEmitOrders names the
-// capability next to the gate, it is not itself the enforcement.
+// Event backpressure policy (design M5). Consumed by EventBuffer; the drain
+// recipe for the event-subscription chain (.on().buffer().subscribe) is
+// documented on EventBuffer (§17).
+// Draw-phase senders must not emit orders — statically via
+// detail::CanEmitOrders (requires-constrained SAM-60 verbs, explicit §5
+// transfer) and at runtime via dota::PhaseGate (SAM-60); kCanEmitOrders
+// names the capability next to the gate.
 enum class Overflow : uint8_t {
     DropOldest = 0,  // keep newest N, drop the head
     DropNewest = 1,  // keep first N, drop arrivals while full
@@ -242,20 +282,28 @@ enum class Overflow : uint8_t {
 //    E end to end (CastError::BadCast arrives as BadCast, never as Failed).
 //    Domain enums satisfy IsWireError (the None/Cancelled/Failed prefix feeds
 //    the stopped channel and the control-code mapping below).
-//  - Built-in adapters (Then/ContinuesOn/Upon*/Let*/When*/Split/...) still
-//    speak the ExecError channel: their `error_type` is ExecError and their
-//    receivers produce ExecError control codes. Feeding a domain-E sender
-//    into an adapter is a compile-time error by structure (no silent
-//    collapse). Per-sender E variance *inside* adapters — the E-combination
-//    rules for multi-arm when_all/when_any/let_error and the adapter-side E
-//    mapping — still needs an Owner decision plus a rework of every
-//    receiver, so it stays out of this step (same scope as round 1).
-//  - ToExecError survives only for the ExecError-channel adapter internals
-//    (Then/Upon* unwrapping author Result<U, E>); it is no longer on the
-//    factory/erasure/terminal path. ToWireError maps ExecError control codes
-//    onto a domain wire (Cancelled stays Cancelled, the rest degrade to the
-//    domain Failed — those codes can only originate inside ExecError-channel
-//    machinery, never on a native domain wire).
+//  - Adapters propagate the wire E: single-child adapters (Then/ContinuesOn/
+//    UponStopped/LetValue/LetStopped/StartsOn/With*/StoppedAs*/Bulk/Timeout/
+//    Retry/Split/...) declare `error_type` from the child wire
+//    (WireErrorOrExec<Child>) and their receivers take that E, so a domain-E
+//    sender flows through unchanged; locally produced control codes
+//    (DeadlineExceeded/WrongThread/Cancelled) map onto E via ToWireError.
+//    UponError consumes the child error with f and speaks the child wire E
+//    for its residual channel. Author Result<U, E2> errors inside Then/Upon*
+//    map via MapAuthorError (exact when E2 is the wire E, degraded to the
+//    wire Failed otherwise — the documented lossy boundary).
+//  - Multi-arm adapters require one common wire E: WhenAll/WhenAny arms and
+//    the let_value/let_stopped expansion sender must share the child wire E
+//    (static_assert at each sender); let_error consumes the child error with
+//    f, so its output wire is the recovery sender's E. A mismatch is a
+//    compile-time error by structure (scoped enums do not convert) —
+//    never a silent collapse.
+//  - ToExecError survives only inside MapAuthorError (Then/Upon* unwrapping
+//    author Result<U, E>); it is no longer on the factory/erasure/terminal
+//    path. ToWireError maps ExecError control codes onto a domain wire
+//    (Cancelled stays Cancelled, the rest degrade to the domain Failed —
+//    those codes can only originate inside adapter control paths, never on
+//    a native domain wire).
 //
 // Domain wire-error contract: a domain error enum shares the channel prefix
 // (None/Cancelled/Failed) so the stopped channel and the ExecError control
@@ -293,6 +341,36 @@ requires (!std::is_same_v<std::remove_cvref_t<E>, ExecError>)
 inline constexpr ExecError ToExecError(const E&) noexcept {
     return ExecError::Failed;
 }
+
+// Author-error mapping into the wire E (§1): a Result<U, E2> produced by
+// author code inside Then/Upon* maps exactly when E2 is the wire E, and
+// degrades through the ExecError control mapping otherwise (cross-domain
+// author codes land on the wire Failed — the documented lossy boundary,
+// the same collapse ToExecError always performed). Native wire errors
+// always take the same-type path, so they never collapse.
+template <typename E, typename E2>
+constexpr E MapAuthorError(const E2& e) noexcept {
+    if constexpr (std::is_same_v<std::remove_cvref_t<E2>, E>) {
+        return e;
+    } else {
+        return ToWireError<E>(ToExecError(e));
+    }
+}
+
+// Mapping contract, machine-checked (§1): ExecError is the identity wire;
+// a domain wire keeps Cancelled/None and degrades every other control code
+// to the domain Failed (those codes can only originate inside
+// ExecError-channel machinery, never on a native domain wire).
+static_assert(IsWireError<ExecError> && IsWireError<CastError> &&
+              IsWireError<OrderError>);
+static_assert(ToWireError<ExecError>(ExecError::WrongThread) ==
+              ExecError::WrongThread);
+static_assert(ToWireError<CastError>(ExecError::Cancelled) ==
+              CastError::Cancelled);
+static_assert(ToWireError<CastError>(ExecError::Timeout) == CastError::Failed);
+static_assert(ToWireError<OrderError>(ExecError::DeadlineExceeded) ==
+              OrderError::Failed);
+static_assert(ToWireError<OrderError>(ExecError::None) == OrderError::None);
 
 // Per-module game-thread quantum (design 6.6). Owned explicitly by the module
 // (member/HotState slot) — no hidden global state. The plugin tick driver
@@ -399,7 +477,11 @@ inline bool TickOverBudget(const Env& e) noexcept {
 // Channel-entry guards (cooperative, honest cancellation): a task that never
 // polls the token still has its result redirected to set_stopped at the next
 // adapter boundary. Stop wins over error; deadline only redirects the value
-// channel (an upstream error is more specific than our expiry).
+// channel (an upstream error is more specific than our expiry). Every adapter
+// State (and RetryOp, which is its own state) declares `error_type` — the
+// wire E the adapter speaks (§1) — so the locally produced DeadlineExceeded
+// maps onto the downstream wire instead of leaking an ExecError literal into
+// a domain channel.
 // Low-level equivalent: if (env.stop.stop_requested()) downstream.SetStopped().
 template <typename StateT>
 inline bool RedirectValueEntry(StateT* state) noexcept {
@@ -408,7 +490,8 @@ inline bool RedirectValueEntry(StateT* state) noexcept {
         return true;
     }
     if (IsExpired(state->env)) {
-        state->rcvr.SetError(ExecError::DeadlineExceeded);
+        state->rcvr.SetError(ToWireError<typename StateT::error_type>(
+            ExecError::DeadlineExceeded));
         return true;
     }
     return false;
@@ -533,8 +616,9 @@ struct ValueSlot<void> {};
 // ==================== Tuple Unpack & Result Trait Helpers ====================
 template <typename T>
 struct IsExecResult : std::false_type {};
-// Any ::fn::Result<U, E> unwraps: ExecError flows as-is, domain errors map
-// through ToExecError at the SetError site (see the Overflow comment above).
+// Any ::fn::Result<U, E> unwraps: the author error maps into the wire E
+// through MapAuthorError at the SetError site (exact when E is the wire E,
+// degraded to the wire Failed otherwise).
 template <typename U, typename E>
 struct IsExecResult<::fn::Result<U, E>> : std::true_type {};
 
@@ -786,15 +870,17 @@ struct ScheduleSender : SenderTag {
 };
 
 // ==================== 3. ContinuesOn Sender ====================
-template <typename Sched, typename ValT, typename Rcvr>
+template <typename Sched, typename ValT, typename Rcvr, typename ErrT>
 struct ContinuesOnState {
     enum class Outcome : uint8_t { None = 0, Value = 1, Error = 2, Stopped = 3 };
+
+    using error_type = ErrT;  // §1: the child wire E this adapter propagates
 
     Sched           sched;
     Rcvr            rcvr;
     Env             env{};
     ValueSlot<ValT> val{};
-    ExecError       err     = ExecError::None;
+    ErrT            err{};
     Outcome         outcome = Outcome::None;
 
     static void Dispatch(void* raw) noexcept {
@@ -803,7 +889,7 @@ struct ContinuesOnState {
         if (RedirectTerminalEntry(self)) return;
         if (self->outcome == Outcome::Value) {
             if (IsExpired(self->env)) {
-                self->rcvr.SetError(ExecError::DeadlineExceeded);
+                self->rcvr.SetError(ToWireError<ErrT>(ExecError::DeadlineExceeded));
             } else if constexpr (std::is_void_v<ValT>) {
                 self->rcvr.SetValue();
             } else {
@@ -818,7 +904,7 @@ struct ContinuesOnState {
 
     void ScheduleDispatch() noexcept {
         if (TickAffinityViolated<Sched>()) {
-            rcvr.SetError(ExecError::WrongThread);
+            rcvr.SetError(ToWireError<ErrT>(ExecError::WrongThread));
             return;
         }
         EnqueueVia(sched, &Dispatch, this, env);
@@ -839,7 +925,7 @@ struct ContinuesOnReceiver {
         state->ScheduleDispatch();
     }
 
-    void SetError(ExecError e) noexcept {
+    void SetError(typename StateT::error_type e) noexcept {
         if (RedirectTerminalEntry(state)) return;
         state->err     = e;
         state->outcome = StateT::Outcome::Error;
@@ -865,7 +951,7 @@ struct ContinuesOnReceiver<StateT, void> {
         state->ScheduleDispatch();
     }
 
-    void SetError(ExecError e) noexcept {
+    void SetError(typename StateT::error_type e) noexcept {
         if (RedirectTerminalEntry(state)) return;
         state->err     = e;
         state->outcome = StateT::Outcome::Error;
@@ -882,7 +968,8 @@ struct ContinuesOnReceiver<StateT, void> {
 template <typename Child, typename Sched, typename Rcvr>
 struct ContinuesOnOp {
     using ValT     = typename std::remove_cvref_t<Child>::value_type;
-    using StateT   = ContinuesOnState<Sched, ValT, Rcvr>;
+    using ErrT     = typename WireErrorOrExec<std::remove_cvref_t<Child>>::type;
+    using StateT   = ContinuesOnState<Sched, ValT, Rcvr, ErrT>;
     using RcvrT    = ContinuesOnReceiver<StateT, ValT>;
     using ChildOpT = decltype(std::declval<Child>().Connect(std::declval<RcvrT>()));
 
@@ -916,7 +1003,7 @@ struct ContinuesOnOp {
 template <typename Child, typename Sched>
 struct ContinuesOnSender : SenderTag {
     using value_type = typename Child::value_type;
-    using error_type = ExecError;
+    using error_type = typename WireErrorOrExec<Child>::type;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick ||
         std::remove_cvref_t<Sched>::kIsMainTick;
@@ -955,8 +1042,10 @@ struct ContinuesOnClosure : ClosureTag {
 };
 
 // ==================== 4. Then Sender ====================
-template <typename Fn, typename Rcvr>
+template <typename Fn, typename Rcvr, typename ErrT>
 struct ThenState {
+    using error_type = ErrT;  // §1: the child wire E this adapter propagates
+
     Fn   fn;
     Rcvr rcvr;
     Env  env{};
@@ -997,14 +1086,15 @@ struct ThenReceiver {
                     state->rcvr.SetValue(std::move(res.Value()));
                 }
             } else {
-                state->rcvr.SetError(ToExecError(res.Error()));
+                state->rcvr.SetError(
+                    MapAuthorError<typename StateT::error_type>(res.Error()));
             }
         } else {
             state->rcvr.SetValue(invoke_fn());
         }
     }
 
-    void SetError(ExecError e) noexcept {
+    void SetError(typename StateT::error_type e) noexcept {
         if (RedirectTerminalEntry(state)) return;
         state->rcvr.SetError(e);
     }
@@ -1038,14 +1128,15 @@ struct ThenReceiver<StateT, void> {
                     state->rcvr.SetValue(std::move(res.Value()));
                 }
             } else {
-                state->rcvr.SetError(ToExecError(res.Error()));
+                state->rcvr.SetError(
+                    MapAuthorError<typename StateT::error_type>(res.Error()));
             }
         } else {
             state->rcvr.SetValue(state->fn());
         }
     }
 
-    void SetError(ExecError e) noexcept {
+    void SetError(typename StateT::error_type e) noexcept {
         if (RedirectTerminalEntry(state)) return;
         state->rcvr.SetError(e);
     }
@@ -1059,7 +1150,8 @@ struct ThenReceiver<StateT, void> {
 template <typename Child, typename Fn, typename Rcvr>
 struct ThenOp {
     using ChildVal = typename std::remove_cvref_t<Child>::value_type;
-    using StateT   = ThenState<Fn, Rcvr>;
+    using ErrT     = typename WireErrorOrExec<std::remove_cvref_t<Child>>::type;
+    using StateT   = ThenState<Fn, Rcvr, ErrT>;
     using RcvrT    = ThenReceiver<StateT, ChildVal>;
     using ChildOpT = decltype(std::declval<Child>().Connect(std::declval<RcvrT>()));
 
@@ -1094,7 +1186,7 @@ template <typename Child, typename Fn>
 struct ThenSender : SenderTag {
     using raw_ret_t  = typename ThenInvokeTraits<Fn, typename Child::value_type>::raw_invoke_t;
     using value_type = typename UnwrapExecValue<raw_ret_t>::type;
-    using error_type = ExecError;
+    using error_type = typename WireErrorOrExec<Child>::type;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick;
     // Then runs arbitrary author code: never implicitly idempotent. Wrap with
@@ -1134,8 +1226,10 @@ struct ThenClosure : ClosureTag {
 };
 
 // ==================== 5. Bulk Sender ====================
-template <typename Fn, typename Rcvr>
+template <typename Fn, typename Rcvr, typename ErrT>
 struct BulkState {
+    using error_type = ErrT;  // §1: the child wire E this adapter propagates
+
     size_t count;
     size_t min_batch;
     Fn     fn;
@@ -1165,7 +1259,7 @@ struct BulkReceiver {
         state->rcvr.SetValue(std::move(val));
     }
 
-    void SetError(ExecError e) noexcept {
+    void SetError(typename StateT::error_type e) noexcept {
         if (RedirectTerminalEntry(state)) return;
         state->rcvr.SetError(e);
     }
@@ -1190,7 +1284,7 @@ struct BulkReceiver<StateT, void> {
         state->rcvr.SetValue();
     }
 
-    void SetError(ExecError e) noexcept {
+    void SetError(typename StateT::error_type e) noexcept {
         if (RedirectTerminalEntry(state)) return;
         state->rcvr.SetError(e);
     }
@@ -1204,7 +1298,8 @@ struct BulkReceiver<StateT, void> {
 template <typename Child, typename Fn, typename Rcvr>
 struct BulkOp {
     using ChildVal = typename std::remove_cvref_t<Child>::value_type;
-    using StateT   = BulkState<Fn, Rcvr>;
+    using ErrT     = typename WireErrorOrExec<std::remove_cvref_t<Child>>::type;
+    using StateT   = BulkState<Fn, Rcvr, ErrT>;
     using RcvrT    = BulkReceiver<StateT, ChildVal>;
     using ChildOpT = decltype(std::declval<Child>().Connect(std::declval<RcvrT>()));
 
@@ -1239,7 +1334,7 @@ struct BulkOp {
 template <typename Child, typename Fn>
 struct BulkSender : SenderTag {
     using value_type = typename Child::value_type;
-    using error_type = ExecError;
+    using error_type = typename WireErrorOrExec<Child>::type;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick;
     // Bulk runs author code per index: never implicitly idempotent.
@@ -1304,14 +1399,16 @@ inline constexpr size_t NonVoidArmCount =
                                                                    : 1u) +
      ... + 0u);
 
-template <typename R1, typename R2, typename Rcvr>
+template <typename R1, typename R2, typename Rcvr, typename ErrT>
 struct WhenAllState {
+    using error_type = ErrT;  // §1: the common arm wire E (asserted at Sender)
+
     Rcvr                  rcvr;
     Env                   env{};
     std::atomic<uint32_t> remaining{2};
     std::atomic<bool>     has_error{false};
     std::atomic<bool>     has_stopped{false};
-    ExecError             err = ExecError::None;
+    ErrT                  err{};
     ValueSlot<R1>         slot0{};
     ValueSlot<R2>         slot1{};
 
@@ -1351,7 +1448,8 @@ template <typename StateT>
 inline bool WhenAllNoteExpiry(StateT* state) noexcept {
     if (IsExpired(state->env)) {
         if (!state->has_error.exchange(true, std::memory_order_acq_rel)) {
-            state->err = ExecError::DeadlineExceeded;
+            state->err = ToWireError<typename StateT::error_type>(
+                ExecError::DeadlineExceeded);
         }
         return true;
     }
@@ -1373,7 +1471,7 @@ struct WhenAllReceiver {
         state->FinishOne();
     }
 
-    void SetError(ExecError e) noexcept {
+    void SetError(typename StateT::error_type e) noexcept {
         if (!WhenAllNoteStop(state)) {
             if (!state->has_error.exchange(true, std::memory_order_acq_rel)) {
                 state->err = e;
@@ -1403,7 +1501,7 @@ struct WhenAllReceiver<StateT, void, Idx> {
         state->FinishOne();
     }
 
-    void SetError(ExecError e) noexcept {
+    void SetError(typename StateT::error_type e) noexcept {
         if (!WhenAllNoteStop(state)) {
             if (!state->has_error.exchange(true, std::memory_order_acq_rel)) {
                 state->err = e;
@@ -1424,7 +1522,9 @@ template <typename S1, typename S2, typename Rcvr>
 struct WhenAllOp {
     using R1     = typename std::remove_cvref_t<S1>::value_type;
     using R2     = typename std::remove_cvref_t<S2>::value_type;
-    using StateT = WhenAllState<R1, R2, Rcvr>;
+    using ErrT   = typename WhenAllSender<std::remove_cvref_t<S1>,
+                                          std::remove_cvref_t<S2>>::error_type;
+    using StateT = WhenAllState<R1, R2, Rcvr, ErrT>;
     using Rcvr0  = WhenAllReceiver<StateT, R1, 0>;
     using Rcvr1  = WhenAllReceiver<StateT, R2, 1>;
     using Op1T   = decltype(std::declval<S1>().Connect(std::declval<Rcvr0>()));
@@ -1465,7 +1565,13 @@ struct WhenAllSender : SenderTag {
     using R1         = typename S1::value_type;
     using R2         = typename S2::value_type;
     using value_type = typename decltype(DeduceWhenAllValueType<R1, R2>())::type;
-    using error_type = ExecError;
+    // §1: joined arms share one wire E (a mismatch is a compile error —
+    // never a silent collapse); the N-ary factory folds this 2-ary sender.
+    static_assert(std::is_same_v<typename WireErrorOrExec<S1>::type,
+                                 typename WireErrorOrExec<S2>::type>,
+                  "fn::exec::when_all arms must share one wire error type "
+                  "(sender<T, E>): map arm errors to a common E first");
+    using error_type = typename WireErrorOrExec<S1>::type;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<S1>::kNeedsMainTick ||
         std::remove_cvref_t<S2>::kNeedsMainTick;
@@ -2196,8 +2302,10 @@ struct ReadEnvSender : SenderTag {
 // upon_error(f): error channel -> f(e) -> value (or Result, unwrapped like
 // Then). Value/stopped pass through untouched.
 // Low-level equivalent: if upstream errored, call f and SetValue its result.
-template <typename Fn, typename Rcvr>
+template <typename Fn, typename Rcvr, typename ErrT>
 struct UponErrorState {
+    using error_type = ErrT;  // §1: the child wire E this adapter propagates
+
     Fn   fn;
     Rcvr rcvr;
     Env  env{};
@@ -2219,11 +2327,11 @@ struct UponErrorReceiver {
         }
     }
 
-    void SetError(ExecError e) noexcept {
+    void SetError(typename StateT::error_type e) noexcept {
         if (RedirectTerminalEntry(state)) return;
         using FnT    = decltype(state->fn);
         using RawRet = typename ThenInvokeTraits<std::remove_reference_t<FnT>,
-                                                 ExecError>::raw_invoke_t;
+                                                 typename StateT::error_type>::raw_invoke_t;
         if constexpr (std::is_void_v<RawRet>) {
             static_assert(std::is_void_v<ChildVal>,
                           "fn::exec::upon_error returning void needs a void sender");
@@ -2238,7 +2346,8 @@ struct UponErrorReceiver {
                     state->rcvr.SetValue(std::move(res.Value()));
                 }
             } else {
-                state->rcvr.SetError(ToExecError(res.Error()));
+                state->rcvr.SetError(
+                    MapAuthorError<typename StateT::error_type>(res.Error()));
             }
         } else {
             state->rcvr.SetValue(state->fn(e));
@@ -2254,7 +2363,7 @@ struct UponErrorReceiver {
 template <typename Child, typename Fn>
 struct UponErrorSender : SenderTag {
     using value_type = typename Child::value_type;
-    using error_type = ExecError;
+    using error_type = typename WireErrorOrExec<Child>::type;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick;
     static constexpr bool kIsIdempotent = false;
@@ -2276,8 +2385,10 @@ struct UponErrorSender : SenderTag {
 
 // upon_stopped(f): stopped channel -> f() -> value (or Result, unwrapped).
 // Low-level equivalent: on SetStopped, call f and SetValue its result.
-template <typename Fn, typename Rcvr>
+template <typename Fn, typename Rcvr, typename ErrT>
 struct UponStoppedState {
+    using error_type = ErrT;  // §1: the child wire E this adapter propagates
+
     Fn   fn;
     Rcvr rcvr;
     Env  env{};
@@ -2299,7 +2410,7 @@ struct UponStoppedReceiver {
         }
     }
 
-    void SetError(ExecError e) noexcept {
+    void SetError(typename StateT::error_type e) noexcept {
         if (RedirectTerminalEntry(state)) return;
         state->rcvr.SetError(e);
     }
@@ -2323,7 +2434,8 @@ struct UponStoppedReceiver {
                     state->rcvr.SetValue(std::move(res.Value()));
                 }
             } else {
-                state->rcvr.SetError(ToExecError(res.Error()));
+                state->rcvr.SetError(
+                    MapAuthorError<typename StateT::error_type>(res.Error()));
             }
         } else {
             state->rcvr.SetValue(state->fn());
@@ -2334,7 +2446,7 @@ struct UponStoppedReceiver {
 template <typename Child, typename Fn>
 struct UponStoppedSender : SenderTag {
     using value_type = typename Child::value_type;
-    using error_type = ExecError;
+    using error_type = typename WireErrorOrExec<Child>::type;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick;
     static constexpr bool kIsIdempotent = false;
@@ -2357,7 +2469,8 @@ struct UponStoppedSender : SenderTag {
 template <typename Child, typename Fn, typename Rcvr>
 struct UponErrorOp {
     using ChildVal = typename std::remove_cvref_t<Child>::value_type;
-    using StateT   = UponErrorState<Fn, Rcvr>;
+    using ErrT     = typename WireErrorOrExec<std::remove_cvref_t<Child>>::type;
+    using StateT   = UponErrorState<Fn, Rcvr, ErrT>;
     using RcvrT    = UponErrorReceiver<StateT, ChildVal>;
     using ChildOpT = decltype(std::declval<Child>().Connect(std::declval<RcvrT>()));
 
@@ -2391,7 +2504,8 @@ struct UponErrorOp {
 template <typename Child, typename Fn, typename Rcvr>
 struct UponStoppedOp {
     using ChildVal = typename std::remove_cvref_t<Child>::value_type;
-    using StateT   = UponStoppedState<Fn, Rcvr>;
+    using ErrT     = typename WireErrorOrExec<std::remove_cvref_t<Child>>::type;
+    using StateT   = UponStoppedState<Fn, Rcvr, ErrT>;
     using RcvrT    = UponStoppedReceiver<StateT, ChildVal>;
     using ChildOpT = decltype(std::declval<Child>().Connect(std::declval<RcvrT>()));
 
@@ -2534,8 +2648,10 @@ struct LetNextSender<Fn, void> {
                   "fn::exec::let_* function must return a sender");
 };
 
-template <typename Fn, typename Rcvr, typename InnerOpT>
+template <typename Fn, typename Rcvr, typename InnerOpT, typename ErrT>
 struct LetState {
+    using error_type = ErrT;  // §1: the downstream wire E this subtree speaks
+
     Fn   fn;
     Rcvr rcvr;
     Env  env{};
@@ -2576,7 +2692,7 @@ struct LetValueReceiver {
         state->inner.Ptr()->Start();
     }
 
-    void SetError(ExecError e) noexcept {
+    void SetError(typename StateT::error_type e) noexcept {
         if (RedirectTerminalEntry(state)) return;
         state->rcvr.SetError(e);
     }
@@ -2592,7 +2708,13 @@ struct LetValueSender : SenderTag {
     using ChildVal    = typename Child::value_type;
     using NextSenderT = typename LetNextSender<Fn, ChildVal>::type;
     using value_type  = typename NextSenderT::value_type;
-    using error_type  = ExecError;
+    // §1: the value and recovery paths share the downstream receiver, so the
+    // expansion sender must speak the child wire E (never a silent collapse).
+    static_assert(std::is_same_v<typename WireErrorOrExec<NextSenderT>::type,
+                                 typename WireErrorOrExec<Child>::type>,
+                  "fn::exec::let_value expansion sender must share the child "
+                  "wire error type (sender<T, E>)");
+    using error_type  = typename WireErrorOrExec<Child>::type;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick ||
         std::remove_cvref_t<NextSenderT>::kNeedsMainTick;
@@ -2638,12 +2760,17 @@ struct LetErrorReceiver {
         state->rcvr.SetValue();
     }
 
-    void SetError(ExecError e) noexcept {
+    // §1: let_error consumes the child wire error with f, so the receiver
+    // accepts the child E (whatever it is) and the output wire is the
+    // recovery sender's E (see LetErrorSender).
+    template <typename E2>
+    void SetError(E2 e) noexcept {
         if (RedirectTerminalEntry(state)) return;
         using FnT         = decltype(state->fn);
-        using NextSenderT = typename LetNextSender<FnT, ExecError>::type;
-        static_assert(std::is_invocable_v<FnT&, ExecError>,
-                      "fn::exec::let_error function must accept ExecError");
+        using NextSenderT = typename LetNextSender<FnT, E2>::type;
+        static_assert(std::is_invocable_v<FnT&, E2>,
+                      "fn::exec::let_error function must accept the child "
+                      "wire error type (sender<T, E>)");
         NextSenderT next = state->fn(e);
         state->inner.Emplace(std::move(next).Connect(state->rcvr));
         state->inner.Ptr()->Start();
@@ -2677,7 +2804,7 @@ struct LetStoppedReceiver {
         state->rcvr.SetValue();
     }
 
-    void SetError(ExecError e) noexcept {
+    void SetError(typename StateT::error_type e) noexcept {
         if (RedirectTerminalEntry(state)) return;
         state->rcvr.SetError(e);
     }
@@ -2695,11 +2822,14 @@ struct LetStoppedReceiver {
 template <typename Child, typename Fn>
 struct LetErrorSender : SenderTag {
     using ChildVal    = typename Child::value_type;
-    using NextSenderT = typename LetNextSender<Fn, ExecError>::type;
+    // §1: f consumes the child wire error, so the recovery sender is deduced
+    // from it; the output wire is the recovery sender's E.
+    using ChildWireE  = typename WireErrorOrExec<Child>::type;
+    using NextSenderT = typename LetNextSender<Fn, ChildWireE>::type;
     static_assert(std::is_same_v<typename NextSenderT::value_type, ChildVal>,
                   "fn::exec::let_error recovery sender must deliver the same value_type");
     using value_type = ChildVal;
-    using error_type = ExecError;
+    using error_type = typename WireErrorOrExec<NextSenderT>::type;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick ||
         std::remove_cvref_t<NextSenderT>::kNeedsMainTick;
@@ -2711,7 +2841,8 @@ struct LetErrorSender : SenderTag {
     auto Connect(Rcvr rcvr) && noexcept {
         using InnerOpT = decltype(std::declval<NextSenderT>().Connect(
             std::declval<Rcvr>()));
-        using StateT   = LetState<Fn, Rcvr, InnerOpT>;
+        using StateT   = LetState<Fn, Rcvr, InnerOpT,
+                                  typename WireErrorOrExec<NextSenderT>::type>;
         using RcvrT    = LetErrorReceiver<StateT, ChildVal>;
         using ChildOpT = decltype(std::declval<Child&&>().Connect(
             std::declval<RcvrT>()));
@@ -2744,7 +2875,8 @@ struct LetErrorSender : SenderTag {
     auto Connect(Rcvr rcvr) const& noexcept {
         using InnerOpT = decltype(std::declval<NextSenderT>().Connect(
             std::declval<Rcvr>()));
-        using StateT   = LetState<Fn, Rcvr, InnerOpT>;
+        using StateT   = LetState<Fn, Rcvr, InnerOpT,
+                                  typename WireErrorOrExec<NextSenderT>::type>;
         using RcvrT    = LetErrorReceiver<StateT, ChildVal>;
         using ChildOpT = decltype(std::declval<const Child&>().Connect(
             std::declval<RcvrT>()));
@@ -2779,8 +2911,14 @@ struct LetStoppedSender : SenderTag {
     using NextSenderT = typename LetNextSender<Fn, void>::type;
     static_assert(std::is_same_v<typename NextSenderT::value_type, ChildVal>,
                   "fn::exec::let_stopped recovery sender must deliver the same value_type");
+    // §1: the stopped and error paths share the downstream receiver, so the
+    // expansion sender must speak the child wire E (never a silent collapse).
+    static_assert(std::is_same_v<typename WireErrorOrExec<NextSenderT>::type,
+                                 typename WireErrorOrExec<Child>::type>,
+                  "fn::exec::let_stopped expansion sender must share the child "
+                  "wire error type (sender<T, E>)");
     using value_type = ChildVal;
-    using error_type = ExecError;
+    using error_type = typename WireErrorOrExec<Child>::type;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick ||
         std::remove_cvref_t<NextSenderT>::kNeedsMainTick;
@@ -2792,7 +2930,8 @@ struct LetStoppedSender : SenderTag {
     auto Connect(Rcvr rcvr) && noexcept {
         using InnerOpT = decltype(std::declval<NextSenderT>().Connect(
             std::declval<Rcvr>()));
-        using StateT   = LetState<Fn, Rcvr, InnerOpT>;
+        using StateT   = LetState<Fn, Rcvr, InnerOpT,
+                                  typename WireErrorOrExec<Child>::type>;
         using RcvrT    = LetStoppedReceiver<StateT, ChildVal>;
         using ChildOpT = decltype(std::declval<Child&&>().Connect(
             std::declval<RcvrT>()));
@@ -2825,7 +2964,8 @@ struct LetStoppedSender : SenderTag {
     auto Connect(Rcvr rcvr) const& noexcept {
         using InnerOpT = decltype(std::declval<NextSenderT>().Connect(
             std::declval<Rcvr>()));
-        using StateT   = LetState<Fn, Rcvr, InnerOpT>;
+        using StateT   = LetState<Fn, Rcvr, InnerOpT,
+                                  typename WireErrorOrExec<Child>::type>;
         using RcvrT    = LetStoppedReceiver<StateT, ChildVal>;
         using ChildOpT = decltype(std::declval<const Child&>().Connect(
             std::declval<RcvrT>()));
@@ -2860,7 +3000,8 @@ struct LetValueOp {
     using NextSenderT = typename LetNextSender<Fn, ChildVal>::type;
     using InnerOpT    = decltype(std::declval<NextSenderT>().Connect(
         std::declval<Rcvr>()));
-    using StateT   = LetState<Fn, Rcvr, InnerOpT>;
+    using ErrT     = typename WireErrorOrExec<std::remove_cvref_t<Child>>::type;
+    using StateT   = LetState<Fn, Rcvr, InnerOpT, ErrT>;
     using RcvrT    = LetValueReceiver<StateT, ChildVal>;
     using ChildOpT = decltype(std::declval<Child>().Connect(std::declval<RcvrT>()));
 
@@ -2990,8 +3131,10 @@ namespace detail {
 // starts_on(sched): subscription (child Start) happens on sched. The delivery
 // stays wherever the child delivers — pair with continues_on to hop back.
 // Low-level equivalent: sched.Enqueue(run child.Start, ctx).
-template <typename Sched, typename Rcvr>
+template <typename Sched, typename Rcvr, typename ErrT>
 struct StartsOnState {
+    using error_type = ErrT;  // §1: the child wire E this adapter propagates
+
     Sched sched;
     Rcvr  rcvr;
     Env   env{};
@@ -3018,7 +3161,7 @@ struct StartsOnReceiver {
         state->rcvr.SetValue();
     }
 
-    void SetError(ExecError e) noexcept {
+    void SetError(typename StateT::error_type e) noexcept {
         if (RedirectTerminalEntry(state)) return;
         state->rcvr.SetError(e);
     }
@@ -3032,7 +3175,8 @@ struct StartsOnReceiver {
 template <typename Child, typename Sched, typename Rcvr>
 struct StartsOnOp {
     using ChildVal = typename std::remove_cvref_t<Child>::value_type;
-    using StateT   = StartsOnState<Sched, Rcvr>;
+    using ErrT     = typename WireErrorOrExec<std::remove_cvref_t<Child>>::type;
+    using StateT   = StartsOnState<Sched, Rcvr, ErrT>;
     using RcvrT    = StartsOnReceiver<StateT, ChildVal>;
     using ChildOpT = decltype(std::declval<Child>().Connect(std::declval<RcvrT>()));
 
@@ -3071,7 +3215,8 @@ struct StartsOnOp {
             return;
         }
         if (TickAffinityViolated<Sched>()) {
-            state.rcvr.SetError(ExecError::WrongThread);
+            state.rcvr.SetError(ToWireError<typename StateT::error_type>(
+                ExecError::WrongThread));
             return;
         }
         EnqueueVia(state.sched, &Dispatch, this, state.env);
@@ -3081,7 +3226,7 @@ struct StartsOnOp {
 template <typename Child, typename Sched>
 struct StartsOnSender : SenderTag {
     using value_type = typename Child::value_type;
-    using error_type = ExecError;
+    using error_type = typename WireErrorOrExec<Child>::type;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick ||
         std::remove_cvref_t<Sched>::kIsMainTick;
@@ -3136,8 +3281,10 @@ struct EnvPatch {
     bool         has_quantum      = false;
 };
 
-template <typename Rcvr>
+template <typename Rcvr, typename ErrT>
 struct WithEnvState {
+    using error_type = ErrT;  // §1: the child wire E this adapter propagates
+
     Env  env{};
     Rcvr rcvr;
 };
@@ -3163,7 +3310,7 @@ struct WithEnvReceiver {
         state->rcvr.SetValue();
     }
 
-    void SetError(ExecError e) noexcept {
+    void SetError(typename StateT::error_type e) noexcept {
         if (RedirectTerminalEntry(state)) return;
         state->rcvr.SetError(e);
     }
@@ -3177,7 +3324,8 @@ struct WithEnvReceiver {
 template <typename Child, typename Rcvr>
 struct WithEnvOp {
     using ChildVal = typename std::remove_cvref_t<Child>::value_type;
-    using StateT   = WithEnvState<Rcvr>;
+    using ErrT     = typename WireErrorOrExec<std::remove_cvref_t<Child>>::type;
+    using StateT   = WithEnvState<Rcvr, ErrT>;
     using RcvrT    = WithEnvReceiver<StateT, ChildVal>;
     using ChildOpT = decltype(std::declval<Child>().Connect(std::declval<RcvrT>()));
 
@@ -3221,7 +3369,7 @@ struct WithEnvOp {
 template <typename Child>
 struct WithEnvSender : SenderTag {
     using value_type = typename Child::value_type;
-    using error_type = ExecError;
+    using error_type = typename WireErrorOrExec<Child>::type;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick;
     static constexpr bool kIsIdempotent =
@@ -3285,7 +3433,7 @@ struct StoppedAsErrorReceiver {
         state->rcvr.SetValue();
     }
 
-    void SetError(ExecError e) noexcept {
+    void SetError(typename StateT::error_type e) noexcept {
         if (RedirectTerminalEntry(state)) return;
         state->rcvr.SetError(e);
     }
@@ -3295,14 +3443,16 @@ struct StoppedAsErrorReceiver {
             state->rcvr.SetStopped();
             return;
         }
-        state->rcvr.SetError(ExecError::Cancelled);
+        state->rcvr.SetError(ToWireError<typename StateT::error_type>(
+            ExecError::Cancelled));
     }
 };
 
 template <typename Child, typename Rcvr>
 struct StoppedAsErrorOp {
     using ChildVal = typename std::remove_cvref_t<Child>::value_type;
-    using StateT   = WithEnvState<Rcvr>;
+    using ErrT     = typename WireErrorOrExec<std::remove_cvref_t<Child>>::type;
+    using StateT   = WithEnvState<Rcvr, ErrT>;
     using RcvrT    = StoppedAsErrorReceiver<StateT, ChildVal>;
     using ChildOpT = decltype(std::declval<Child>().Connect(std::declval<RcvrT>()));
 
@@ -3336,7 +3486,7 @@ struct StoppedAsErrorOp {
 template <typename Child>
 struct StoppedAsErrorSender : SenderTag {
     using value_type = typename Child::value_type;
-    using error_type = ExecError;
+    using error_type = typename WireErrorOrExec<Child>::type;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick;
     static constexpr bool kIsIdempotent =
@@ -3379,7 +3529,7 @@ struct StoppedAsOptionalReceiver {
         state->rcvr.SetValue(true);
     }
 
-    void SetError(ExecError e) noexcept {
+    void SetError(typename StateT::error_type e) noexcept {
         if (RedirectTerminalEntry(state)) return;
         state->rcvr.SetError(e);
     }
@@ -3400,7 +3550,8 @@ struct StoppedAsOptionalReceiver {
 template <typename Child, typename Rcvr>
 struct StoppedAsOptionalOp {
     using ChildVal = typename std::remove_cvref_t<Child>::value_type;
-    using StateT   = WithEnvState<Rcvr>;
+    using ErrT     = typename WireErrorOrExec<std::remove_cvref_t<Child>>::type;
+    using StateT   = WithEnvState<Rcvr, ErrT>;
     using RcvrT    = StoppedAsOptionalReceiver<StateT, ChildVal>;
     using ChildOpT = decltype(std::declval<Child>().Connect(std::declval<RcvrT>()));
 
@@ -3436,7 +3587,7 @@ struct StoppedAsOptionalSender : SenderTag {
     using ChildVal = typename Child::value_type;
     using value_type =
         std::conditional_t<std::is_void_v<ChildVal>, bool, ::fn::Option<ChildVal>>;
-    using error_type = ExecError;
+    using error_type = typename WireErrorOrExec<Child>::type;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick;
     static constexpr bool kIsIdempotent =
@@ -3613,7 +3764,7 @@ struct TimeoutReceiver {
         state->rcvr.SetValue();
     }
 
-    void SetError(ExecError e) noexcept {
+    void SetError(typename StateT::error_type e) noexcept {
         if (RedirectTerminalEntry(state)) return;
         state->rcvr.SetError(e);
     }
@@ -3627,7 +3778,8 @@ struct TimeoutReceiver {
 template <typename Child, typename Rcvr>
 struct TimeoutOp {
     using ChildVal = typename std::remove_cvref_t<Child>::value_type;
-    using StateT   = WithEnvState<Rcvr>;
+    using ErrT     = typename WireErrorOrExec<std::remove_cvref_t<Child>>::type;
+    using StateT   = WithEnvState<Rcvr, ErrT>;
     using RcvrT    = TimeoutReceiver<StateT, ChildVal>;
     using ChildOpT = decltype(std::declval<Child>().Connect(std::declval<RcvrT>()));
 
@@ -3672,7 +3824,7 @@ struct TimeoutOp {
 template <typename Child>
 struct TimeoutSender : SenderTag {
     using value_type = typename Child::value_type;
-    using error_type = ExecError;
+    using error_type = typename WireErrorOrExec<Child>::type;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick;
     static constexpr bool kIsIdempotent =
@@ -3722,7 +3874,7 @@ struct RetryReceiver {
         op->rcvr.SetValue();
     }
 
-    void SetError(ExecError e) noexcept {
+    void SetError(typename OpT::error_type e) noexcept {
         OpT* const self = op;
         if (IsStopRequested(self->env)) {
             self->rcvr.SetStopped();
@@ -3753,6 +3905,8 @@ struct RetryReceiver {
 
 template <typename Child, typename Rcvr>
 struct RetryOp {
+    // §1: the retry loop replays the child, so the op speaks the child wire E.
+    using error_type = typename WireErrorOrExec<std::remove_cvref_t<Child>>::type;
     using RcvrT    = RetryReceiver<RetryOp>;
     using ChildOpT = decltype(std::declval<const Child&>().Connect(
         std::declval<RcvrT>()));
@@ -3791,7 +3945,7 @@ struct RetryOp {
             return;
         }
         if (IsExpired(env)) {
-            rcvr.SetError(ExecError::DeadlineExceeded);
+            rcvr.SetError(ToWireError<error_type>(ExecError::DeadlineExceeded));
             return;
         }
         cur      = 0;
@@ -3817,7 +3971,7 @@ struct RetryOp {
 template <typename Child>
 struct RetrySender : SenderTag {
     using value_type = typename Child::value_type;
-    using error_type = ExecError;
+    using error_type = typename WireErrorOrExec<Child>::type;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick;
     // Retrying an idempotent chain keeps it idempotent.
@@ -3852,7 +4006,7 @@ struct RetrySender : SenderTag {
 template <typename Child>
 struct AsIdempotentSender : SenderTag {
     using value_type = typename Child::value_type;
-    using error_type = ExecError;
+    using error_type = typename WireErrorOrExec<Child>::type;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick;
     static constexpr bool kIsIdempotent = true;
@@ -3955,16 +4109,17 @@ struct WhenAnyReceiver {
 
     const Env& GetEnv() const noexcept { return state->env; }
 
-    bool TryWinValue(ExecError* err_out) noexcept {
+    bool TryWinValue(typename StateT::error_type* err_out) noexcept {
         if (IsStopRequested(state->env)) return TryWinStopped();
         if (IsExpired(state->env)) {
-            *err_out = ExecError::DeadlineExceeded;
+            *err_out = ToWireError<typename StateT::error_type>(
+                ExecError::DeadlineExceeded);
             return TryWinError(*err_out);
         }
         return false;
     }
 
-    bool TryWinError(ExecError e) noexcept {
+    bool TryWinError(typename StateT::error_type e) noexcept {
         if (IsStopRequested(state->env)) return TryWinStopped();
         if (state->won.exchange(1u, std::memory_order_acq_rel) == 0u) {
             state->rcvr.SetError(e);
@@ -3983,15 +4138,15 @@ struct WhenAnyReceiver {
 
     template <typename U>
     void SetValue(U&& v) noexcept {
-        ExecError err = ExecError::None;
+        typename StateT::error_type err{};
         if (TryWinValue(&err)) return;
-        if (err != ExecError::None) return;  // expired: error already won
+        if (err != typename StateT::error_type{}) return;  // expired: won
         if (state->won.exchange(1u, std::memory_order_acq_rel) == 0u) {
             state->rcvr.SetValue(typename StateT::VariantT{std::forward<U>(v)});
         }
     }
 
-    void SetError(ExecError e) noexcept {
+    void SetError(typename StateT::error_type e) noexcept {
         (void)TryWinError(e);
     }
 
@@ -4039,8 +4194,10 @@ auto& WhenAnySenderAt(L& l) noexcept {
     }
 }
 
-template <typename Rcvr, typename... Vs>
+template <typename Rcvr, typename ErrT, typename... Vs>
 struct WhenAnyStateN {
+    using error_type = ErrT;  // §1: the common arm wire E (asserted at Sender)
+
     Rcvr                  rcvr;
     Env                   env{};
     std::atomic<uint32_t> won{0};
@@ -4052,8 +4209,10 @@ struct WhenAnyOpNImpl;
 
 template <typename Rcvr, size_t... Is, typename... Ss>
 struct WhenAnyOpNImpl<Rcvr, std::index_sequence<Is...>, Ss...> {
+    using ErrT = typename WhenAnySenderN<
+        std::remove_cvref_t<Ss>...>::error_type;
     using StateT =
-        WhenAnyStateN<Rcvr,
+        WhenAnyStateN<Rcvr, ErrT,
                       typename std::remove_cvref_t<Ss>::value_type...>;
     StateT state;
     WhenAnyOpList<decltype(std::declval<Ss>().Connect(
@@ -4088,10 +4247,27 @@ struct WhenAnyNonVoid {
     static constexpr bool value = (!std::is_void_v<Vs> && ...);
 };
 
+// §1: when_any arms share one wire E (a mismatch is a compile error —
+// never a silent collapse). Ref-tolerant: the borrow Connect passes
+// `const Ss&...`, which strip to the same wire E.
+template <typename... Ss>
+struct WhenAnyCommonE;
+template <typename S, typename... Rest>
+struct WhenAnyCommonE<S, Rest...> {
+    using E0 = typename WireErrorOrExec<std::remove_cvref_t<S>>::type;
+    static_assert((std::is_same_v<typename WireErrorOrExec<
+                                      std::remove_cvref_t<Rest>>::type,
+                                  E0> &&
+                   ...),
+                  "fn::exec::when_any arms must share one wire error type "
+                  "(sender<T, E>): map arm errors to a common E first");
+    using type = E0;
+};
+
 template <typename... Ss>
 struct WhenAnySenderN : SenderTag {
     using value_type = ::fn::Variant<typename Ss::value_type...>;
-    using error_type = ExecError;
+    using error_type = typename WhenAnyCommonE<Ss...>::type;
     static constexpr bool kNeedsMainTick =
         (std::remove_cvref_t<Ss>::kNeedsMainTick || ...);
     static constexpr bool kIsIdempotent =
@@ -4153,22 +4329,22 @@ namespace detail {
 // Non-void values only: void chains already have scope barriers; tag them
 // with Then first. Low-level equivalent: refcounted shared result +
 // per-consumer replay.
-template <typename T>
+template <typename T, typename E>
 struct SplitWaiterBase {
     std::atomic<uint32_t> refs{2};  // owner op + shared list (or deliver)
     bool                  live = true;  // under the shared spinlock
     void*                 ctx  = nullptr;
-    void (*complete)(void* ctx, bool has_value, const T* val, ExecError err,
+    void (*complete)(void* ctx, bool has_value, const T* val, E err,
                      bool stopped) noexcept = nullptr;
-    void (*destroy_typed)(SplitWaiterBase<T>*) noexcept = nullptr;
+    void (*destroy_typed)(SplitWaiterBase<T, E>*) noexcept = nullptr;
     size_t  bytes = 0;
     size_t  align = 0;
     uint8_t kind  = 0;
     Env     env{};
 };
 
-template <typename T>
-inline void ReleaseSplitWaiter(SplitWaiterBase<T>* w) noexcept {
+template <typename T, typename E>
+inline void ReleaseSplitWaiter(SplitWaiterBase<T, E>* w) noexcept {
     if (!w) return;
     if (w->refs.fetch_sub(1u, std::memory_order_acq_rel) == 1u) {
         const size_t  bytes = w->bytes;
@@ -4181,12 +4357,12 @@ inline void ReleaseSplitWaiter(SplitWaiterBase<T>* w) noexcept {
     }
 }
 
-template <typename T, typename Rcvr>
+template <typename T, typename E, typename Rcvr>
 struct SplitWaiterTyped {
-    SplitWaiterBase<T> base{};
-    Rcvr               rcvr;
+    SplitWaiterBase<T, E> base{};
+    Rcvr                  rcvr;
 
-    static void Complete(void* ctx, bool has_value, const T* val, ExecError err,
+    static void Complete(void* ctx, bool has_value, const T* val, E err,
                          bool stopped) noexcept {
         auto* self = static_cast<SplitWaiterTyped*>(ctx);
         if (IsStopRequested(self->base.env)) {
@@ -4194,19 +4370,19 @@ struct SplitWaiterTyped {
             return;
         }
         if (IsExpired(self->base.env)) {
-            self->rcvr.SetError(ExecError::DeadlineExceeded);
+            self->rcvr.SetError(ToWireError<E>(ExecError::DeadlineExceeded));
             return;
         }
         if (stopped) {
             self->rcvr.SetStopped();
-        } else if (err != ExecError::None) {
+        } else if (!has_value) {
             self->rcvr.SetError(err);
         } else {
             self->rcvr.SetValue(*val);
         }
     }
 
-    static void DestroyTyped(SplitWaiterBase<T>* b) noexcept {
+    static void DestroyTyped(SplitWaiterBase<T, E>* b) noexcept {
         static_cast<SplitWaiterTyped*>(b)->~SplitWaiterTyped();
     }
 };
@@ -4217,26 +4393,24 @@ struct SplitShared;
 template <typename Child>
 inline void ReleaseSplitShared(SplitShared<Child>* s) noexcept;
 
-template <typename Child>
+template <typename Child, typename ErrT>
 struct SplitFanOut {
+    using ValueT = typename std::remove_cvref_t<Child>::value_type;
     SplitShared<Child>* sh;
 
     const Env& GetEnv() const noexcept { return sh->env; }
 
     template <typename U>
     void SetValue(U&& v) noexcept {
-        sh->Complete(Result<typename SplitShared<Child>::ValueT, ExecError>::MakeOk(
-            std::forward<U>(v)));
+        sh->Complete(Result<ValueT, ErrT>::MakeOk(std::forward<U>(v)));
     }
 
     void SetValue() noexcept {
-        sh->Complete(
-            Result<typename SplitShared<Child>::ValueT, ExecError>::MakeOk());
+        sh->Complete(Result<ValueT, ErrT>::MakeOk());
     }
 
-    void SetError(ExecError e) noexcept {
-        sh->Complete(
-            Result<typename SplitShared<Child>::ValueT, ExecError>::MakeErr(e));
+    void SetError(ErrT e) noexcept {
+        sh->Complete(Result<ValueT, ErrT>::MakeErr(e));
     }
 
     void SetStopped() noexcept {
@@ -4247,6 +4421,9 @@ struct SplitFanOut {
 template <typename Child>
 struct SplitShared {
     using ValueT = typename std::remove_cvref_t<Child>::value_type;
+    // §1: split shares the child wire E with every waiter (sender<T, E>).
+    using ErrT = typename WireErrorOrExec<std::remove_cvref_t<Child>>::type;
+    using error_type = ErrT;
     static_assert(!std::is_void_v<ValueT>,
                   "fn::exec::split shares a value: void chains use scope "
                   "barriers; map to a tag with Then first");
@@ -4262,14 +4439,14 @@ struct SplitShared {
     // Exactly-once guard: a second upstream terminal (contract violation)
     // is ignored instead of racing the stored result.
     std::atomic<bool>     done{false};
-    Option<Result<ValueT, ExecError>> result{};
+    Option<Result<ValueT, ErrT>> result{};
     // Set only by CompleteStopped under the lock: stopped is its own
     // channel, never aliased to Err(Cancelled).
     bool stopped_result = false;
     Env env{};
     Child child;
     using OpT = decltype(std::declval<Child>().Connect(
-        std::declval<SplitFanOut<Child>>()));
+        std::declval<SplitFanOut<Child, ErrT>>()));
     OpT op;
 
     void*   raw_block   = nullptr;
@@ -4280,13 +4457,13 @@ struct SplitShared {
                        uint8_t kind) noexcept = nullptr;
 
     std::atomic_flag                     lock = ATOMIC_FLAG_INIT;
-    SplitWaiterBase<ValueT>*             waiters[kMaxWaiters]{};
+    SplitWaiterBase<ValueT, ErrT>*       waiters[kMaxWaiters]{};
     uint8_t                              count = 0;
 
     template <typename C>
     explicit SplitShared(C&& c, Env e) noexcept
         : env(e), child(std::forward<C>(c)),
-          op(std::move(child).Connect(SplitFanOut<Child>{this})) {}
+          op(std::move(child).Connect(SplitFanOut<Child, ErrT>{this})) {}
 
     SplitShared(const SplitShared&) = delete;
     SplitShared& operator=(const SplitShared&) = delete;
@@ -4310,7 +4487,7 @@ struct SplitShared {
     // Shared drain: collect the waiter batch under the lock, then deliver
     // without holding it. The outcome snapshot is captured under the lock
     // too, so Complete never reads the stored result after Unlock.
-    void DrainLocked(SplitWaiterBase<ValueT>** batch, uint8_t& n) noexcept {
+    void DrainLocked(SplitWaiterBase<ValueT, ErrT>** batch, uint8_t& n) noexcept {
         n = 0;
         for (uint8_t i = 0; i < count; ++i) {
             if (waiters[i] && waiters[i]->live) {
@@ -4325,20 +4502,30 @@ struct SplitShared {
         ready.store(true, std::memory_order_release);
     }
 
-    void Complete(Result<ValueT, ExecError> r) noexcept {
-        if (done.exchange(true, std::memory_order_acq_rel)) return;
-        SplitWaiterBase<ValueT>* batch[kMaxWaiters]{};
+    void Complete(Result<ValueT, ErrT> r) noexcept {
+        // Self-guard first: at entry the caller (SplitFanOut in the member
+        // child-op) guarantees liveness, so the delivery ref is acquired
+        // while the block is certainly alive. A concurrent last
+        // ReleaseSplitShared can then only drop to 1, never to 0, under us —
+        // no window between the exactly-once exchange and the guard. The
+        // exchange loser releases its guard and returns.
+        refs.fetch_add(1u, std::memory_order_relaxed);
+        if (done.exchange(true, std::memory_order_acq_rel)) {
+            ReleaseSplitShared(this);
+            return;
+        }
+        SplitWaiterBase<ValueT, ErrT>* batch[kMaxWaiters]{};
         uint8_t                  n = 0;
         bool                     has_value = false;
         const ValueT*            val       = nullptr;
-        ExecError                err       = ExecError::None;
+        ErrT                     err{};
         Lock();
         result         = std::move(r);
         stopped_result = false;
-        const Result<ValueT, ExecError>& res = result.Value();
+        const Result<ValueT, ErrT>& res = result.Value();
         has_value = res.IsOk();
         val       = has_value ? &res.Value() : nullptr;
-        err       = has_value ? ExecError::None : res.Error();
+        err       = has_value ? ErrT{} : res.Error();
         DrainLocked(batch, n);
         Unlock();
         // An upstream Err(Cancelled) stays on the error channel: stopped is
@@ -4347,28 +4534,37 @@ struct SplitShared {
             batch[i]->complete(batch[i]->ctx, has_value, val, err, false);
             ReleaseSplitWaiter(batch[i]);
         }
+        ReleaseSplitShared(this);
     }
 
     void CompleteStopped() noexcept {
-        if (done.exchange(true, std::memory_order_acq_rel)) return;
-        SplitWaiterBase<ValueT>* batch[kMaxWaiters]{};
+        // Self-guard first: same liveness argument as Complete above — the
+        // guard ref is acquired before the exactly-once exchange, closing
+        // the window where a concurrent last ReleaseSplitShared could drop
+        // the count to 0 under a running delivery.
+        refs.fetch_add(1u, std::memory_order_relaxed);
+        if (done.exchange(true, std::memory_order_acq_rel)) {
+            ReleaseSplitShared(this);
+            return;
+        }
+        SplitWaiterBase<ValueT, ErrT>* batch[kMaxWaiters]{};
         uint8_t                  n = 0;
         Lock();
         stopped_result = true;
         DrainLocked(batch, n);
         Unlock();
         for (uint8_t i = 0; i < n; ++i) {
-            batch[i]->complete(batch[i]->ctx, false, nullptr,
-                               ExecError::None, true);
+            batch[i]->complete(batch[i]->ctx, false, nullptr, ErrT{}, true);
             ReleaseSplitWaiter(batch[i]);
         }
+        ReleaseSplitShared(this);
     }
 
     enum class AttachResult : uint8_t { Full = 0, Attached = 1, Replay = 2 };
 
     // Full: report Overflow. Attached: completion will deliver. Replay: the
     // result completed concurrently — deliver inline from the caller.
-    AttachResult Attach(SplitWaiterBase<ValueT>* w) noexcept {
+    AttachResult Attach(SplitWaiterBase<ValueT, ErrT>* w) noexcept {
         Lock();
         if (ready.load(std::memory_order_acquire)) {
             Unlock();
@@ -4383,7 +4579,7 @@ struct SplitShared {
         return AttachResult::Attached;
     }
 
-    void Detach(SplitWaiterBase<ValueT>* w) noexcept {
+    void Detach(SplitWaiterBase<ValueT, ErrT>* w) noexcept {
         Lock();
         for (uint8_t i = 0; i < count; ++i) {
             if (waiters[i] == w) {
@@ -4419,11 +4615,12 @@ inline void ReleaseSplitShared(SplitShared<Child>* s) noexcept {
 template <typename Child, typename Rcvr>
 struct SplitWaiterOp {
     using ValueT = typename std::remove_cvref_t<Child>::value_type;
+    using ErrT   = typename SplitShared<Child>::ErrT;
 
-    SplitShared<Child>*        sh;
-    Rcvr                       rcvr;
-    Env                        env{};
-    SplitWaiterBase<ValueT>*   mine = nullptr;
+    SplitShared<Child>*            sh;
+    Rcvr                           rcvr;
+    Env                            env{};
+    SplitWaiterBase<ValueT, ErrT>* mine = nullptr;
 
     template <typename R>
     SplitWaiterOp(SplitShared<Child>* s, R&& r) noexcept
@@ -4452,7 +4649,7 @@ struct SplitWaiterOp {
             return;
         }
         if (IsExpired(env)) {
-            rcvr.SetError(ExecError::DeadlineExceeded);
+            rcvr.SetError(ToWireError<ErrT>(ExecError::DeadlineExceeded));
             return;
         }
         // Stopped is its own channel: only CompleteStopped sets it, so an
@@ -4471,7 +4668,7 @@ struct SplitWaiterOp {
 
     void Start() noexcept {
         if (!sh) {
-            rcvr.SetError(ExecError::Failed);
+            rcvr.SetError(ToWireError<ErrT>(ExecError::Failed));
             return;
         }
         if (IsStopRequested(env)) {
@@ -4479,18 +4676,18 @@ struct SplitWaiterOp {
             return;
         }
         if (IsExpired(env)) {
-            rcvr.SetError(ExecError::DeadlineExceeded);
+            rcvr.SetError(ToWireError<ErrT>(ExecError::DeadlineExceeded));
             return;
         }
         if (sh->ready.load(std::memory_order_acquire)) {
             Replay();
             return;
         }
-        using Typed = SplitWaiterTyped<ValueT, Rcvr>;
+        using Typed = SplitWaiterTyped<ValueT, ErrT, Rcvr>;
         uint8_t kind = 0;
         void*   raw  = ExecAlloc(sizeof(Typed), alignof(Typed), kind);
         if (!raw) {
-            rcvr.SetError(ExecError::Failed);
+            rcvr.SetError(ToWireError<ErrT>(ExecError::Failed));
             return;
         }
         auto* tw = ::new (raw) Typed{{}, rcvr};
@@ -4505,7 +4702,7 @@ struct SplitWaiterOp {
         if (ar == SplitShared<Child>::AttachResult::Full) {
             tw->~Typed();
             ExecFree(raw, sizeof(Typed), alignof(Typed), kind);
-            rcvr.SetError(ExecError::Overflow);
+            rcvr.SetError(ToWireError<ErrT>(ExecError::Overflow));
             return;
         }
         if (ar == SplitShared<Child>::AttachResult::Replay) {
@@ -4522,7 +4719,7 @@ struct SplitWaiterOp {
 template <typename Child>
 struct SplitSender : SenderTag {
     using value_type = typename Child::value_type;
-    using error_type = ExecError;
+    using error_type = typename SplitShared<Child>::ErrT;
     static constexpr bool kNeedsMainTick =
         std::remove_cvref_t<Child>::kNeedsMainTick;
     static constexpr bool kIsIdempotent =
@@ -5025,9 +5222,9 @@ class AnySender : detail::SenderTag {
                       "IsWireError (None/Cancelled/Failed enumerators)");
         static_assert(std::is_same_v<typename SenderT::error_type, E>,
                       "fn::exec::AnySender<T, E> erases a sender<T2, E> with the "
-                      "same wire error: domain errors cross natively, "
-                      "ExecError-channel adapters do not mix (see the §1 "
-                      "error-channel note)");
+                      "same wire error: adapters propagate E, so erase the "
+                      "sender as-is; a mismatch is a type error, never a "
+                      "silent collapse (see the §1 error-channel note)");
         using BoxT    = detail::AnyBox<T, E, SenderT>;
         uint8_t kind  = 0;
         void*   raw   = detail::ExecAlloc(sizeof(BoxT), alignof(BoxT), kind);
@@ -5098,6 +5295,52 @@ class AnySender : detail::SenderTag {
                                                std::move(rcvr), false);
     }
 };
+
+// §1 wire-E locks (SAM-58 contract, machine-checked): factories, adapters,
+// erasure and terminals preserve the domain wire end to end (sender<T, E>).
+// A domain-E sender flows through every adapter unchanged; the ExecError
+// channel is one wire E among others, kept for ExecError senders.
+static_assert(std::is_same_v<detail::JustErrorSender<CastError>::error_type, CastError>,
+              "domain factories keep the wire E (sender<T, E>)");
+static_assert(std::is_same_v<detail::WireErrorOrExec<detail::JustErrorSender<OrderError>>::type,
+                             OrderError>,
+              "typed senders keep E, untyped ones fall back to ExecError");
+static_assert(std::is_same_v<AnySender<int, CastError>::error_type, CastError>,
+              "erasure boundary preserves the wire E");
+static_assert(std::is_same_v<detail::ContinuesOnSender<detail::JustSender<int>,
+                                                       detail::WorkerPoolScheduler>::error_type,
+                             ExecError>,
+              "adapters keep the ExecError channel for ExecError senders");
+static_assert(std::is_same_v<detail::ContinuesOnSender<detail::JustErrorSender<CastError>,
+                                                       detail::WorkerPoolScheduler>::error_type,
+                             CastError>,
+              "adapters propagate a domain wire E (sender<T, E>)");
+static_assert(std::is_same_v<detail::ThenSender<detail::JustErrorSender<CastError>,
+                                                void (*)()>::error_type,
+                             CastError>,
+              "then propagates a domain wire E (sender<T, E>)");
+static_assert(std::is_same_v<detail::WhenAllSender<detail::JustErrorSender<CastError>,
+                                                   detail::JustErrorSender<CastError>>::error_type,
+                             CastError>,
+              "when_all propagates the common domain wire E (sender<T, E>)");
+static_assert(std::is_same_v<
+                  detail::WhenAnySenderN<detail::JustSender<int>,
+                                         detail::JustSender<int>>::error_type,
+                  ExecError>,
+              "when_any propagates the common wire E (sender<T, E>)");
+static_assert(std::is_same_v<
+                  detail::UponStoppedSender<detail::JustErrorSender<CastError>,
+                                            void (*)()>::error_type,
+                  CastError>,
+              "upon_stopped propagates a domain wire E (sender<T, E>)");
+// let_error consumes the child error: the output wire is the recovery
+// sender's E (here ExecError), even over a domain-E child.
+static_assert(std::is_same_v<
+                  detail::LetErrorSender<detail::JustErrorSender<CastError>,
+                                         detail::JustStoppedSender (*)(
+                                             CastError)>::error_type,
+                  ExecError>,
+              "let_error output wire is the recovery sender's E");
 
 // start_detached(sender, owner): fire-and-forget on a quota box. The result
 // is dropped; the block frees itself at completion. Owner token overrides

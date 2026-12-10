@@ -1,9 +1,14 @@
 #pragma once
 
+#include "dota/cast_types.hpp"
 #include "dota/entities.hpp"
-#include "fn/core_stl.hpp"
+#include "fn/exec.hpp"
+#include "fn/option.hpp"
+#include "fn/result.hpp"
+#include "fn/stop_token.hpp"
 
 #include <array>
+#include <atomic>
 #include <coroutine>
 #include <cstdint>
 #include <new>
@@ -113,7 +118,7 @@ inline void FreeCoroBytes(void* user_ptr) noexcept {
 #if !defined(DOTA_BUILD_COFF) && !defined(DOTA_TARGET_COFF)
     else if (kind == CoroMemKind::Global) {
         if (al > __STDCPP_DEFAULT_NEW_ALIGNMENT__) {
-            ::operator delete(raw, std::align_val_t{al}, std::nothrow);
+            ::operator delete(raw, std::align_val_t(al), std::nothrow);
         } else {
             ::operator delete(raw, std::nothrow);
         }
@@ -142,239 +147,565 @@ struct PromiseMemBase {
     }
 };
 
-enum class WaitKind : uint8_t {
-    Ready     = 0,
-    Ticks     = 1,
-    GameTime  = 2,
-    Predicate = 3,
-    Child     = 4,
+// ---- co_await over fn::exec senders (SAM-59) ----
+//
+// A Task coroutine may co_await any GameTick-affine exec sender
+// (kNeedsMainTick) or any inline-sync sender (Just and pure Then/WhenAll
+// compositions over Just, which complete inside Start() on the calling
+// thread; see IsInlineSyncSender). Pool-affine senders are rejected by the
+// static_assert in await_transform. The awaiter
+// moves the sender into a quota-allocated block that also owns the operation
+// state:
+//
+//   plain sender (value V)             -> await_resume gives Result<V, ExecError>
+//   domain sender (value Result<U, E>) -> await_resume gives Result<U, E> as-is
+//     (tick/cast/order senders below; they only ever SetValue, never the
+//     transport SetError — so no mapping of ExecError into domain errors)
+//
+// Stop/cancel never resumes and never invents a value: SetStopped, a requested
+// StopToken, or an owner abandon parks the frame until the owner destroys the
+// Task. Same drain rule as exec::AsyncSlot: after abandon, pump one game tick
+// so the queued dispatch can release the block (quota stays balanced).
+// Game-thread only: completions run on the GameTick pump; pool-affine senders
+// are rejected by a static_assert in await_transform (see below).
+
+struct TaskPromiseBase;
+
+struct AwaitHead {
+    std::coroutine_handle<> handle{};
+    fn::StopToken stop{};
+    // Atomics, mirroring exec::SlotShared: the owner side (Task::Step/Cancel
+    // on the game thread) races the completion side (GameTick dispatch; and
+    // any scheduler the sender is bound to) on refs/cancelled/ready.
+    std::atomic<uint32_t> refs{2}; // owner (promise) + in-flight op
+    std::atomic<bool> cancelled{false};
+    std::atomic<bool> suspended{false};
+    std::atomic<bool> ready{false};
+    void (*destroy)(AwaitHead*) noexcept = nullptr;
+};
+
+inline void ReleaseAwaitRef(AwaitHead* b) noexcept {
+    if (!b) return;
+    if (b->refs.fetch_sub(1u, std::memory_order_acq_rel) == 1u) {
+        auto d = b->destroy;
+        if (d) d(b);
+    }
+}
+
+template <typename R>
+struct AwaitBlock : AwaitHead {
+    fn::Option<R> result{};
+};
+
+// Shared tail: park without resuming (no fake value, no leak of the op ref).
+template <typename R>
+inline void AwaitPark(AwaitBlock<R>* b) noexcept {
+    if (!b) return;
+    b->cancelled.store(true, std::memory_order_release);
+    b->ready.store(false, std::memory_order_release);
+    ReleaseAwaitRef(b); // op ref; the owner ref is released by abandon/resume
+}
+
+// Shared tail: deliver a value unless stopped/cancelled (then park instead).
+template <typename R>
+inline void AwaitComplete(AwaitBlock<R>* b, R r) noexcept {
+    if (!b || b->cancelled.load(std::memory_order_acquire) ||
+        b->stop.stop_requested()) {
+        AwaitPark(b);
+        return;
+    }
+    b->result = fn::Option<R>(std::move(r));
+    b->ready.store(true, std::memory_order_release);
+    const bool go =
+        b->suspended.exchange(false, std::memory_order_acq_rel);
+    ReleaseAwaitRef(b); // op ref
+    if (go) b->handle.resume();
+}
+
+// Receiver for plain senders: value V travels as Result<V, ExecError>;
+// stopped parks the frame (owner destroys the Task).
+template <typename V>
+struct PlainAwaitReceiver {
+    using R = fn::Result<V, fn::exec::ExecError>;
+    AwaitBlock<R>* b = nullptr;
+
+    // Lets re-enqueueing senders (ticks/time/until) bail out early instead of
+    // burning ticks after the owner abandoned us. Foreign receivers (e.g. the
+    // exec AsyncSlot) simply lack this method and keep old behavior.
+    bool Abandoned() const noexcept {
+        return !b || b->cancelled.load(std::memory_order_acquire) ||
+               b->stop.stop_requested();
+    }
+
+    void SetValue() noexcept requires std::is_void_v<V> {
+        AwaitComplete(b, R::MakeOk());
+    }
+    template <typename U>
+    void SetValue(U&& v) noexcept requires (!std::is_void_v<V>) {
+        AwaitComplete(b, R::MakeOk(std::forward<U>(v)));
+    }
+    void SetError(fn::exec::ExecError e) noexcept {
+        AwaitComplete(b, R::MakeErr(e));
+    }
+    void SetStopped() noexcept { AwaitPark(b); }
+};
+
+// Receiver for domain senders (value already Result<U, E>): delivered as-is.
+// Transport SetError never fires for these senders by construction; if one
+// ever does (author-composed error link), park rather than invent a value.
+template <typename U, typename E>
+struct DomainAwaitReceiver {
+    using R = fn::Result<U, E>;
+    AwaitBlock<R>* b = nullptr;
+
+    bool Abandoned() const noexcept {
+        return !b || b->cancelled.load(std::memory_order_acquire) ||
+               b->stop.stop_requested();
+    }
+
+    void SetValue(R&& r) noexcept { AwaitComplete(b, std::move(r)); }
+    void SetValue(const R& r) noexcept requires std::is_copy_constructible_v<R> {
+        AwaitComplete(b, r);
+    }
+    void SetError(fn::exec::ExecError) noexcept { AwaitPark(b); }
+    void SetStopped() noexcept { AwaitPark(b); }
+};
+
+template <typename T>
+struct IsDomainValue : std::false_type {};
+template <typename U, typename E>
+struct IsDomainValue<fn::Result<U, E>> : std::true_type {};
+
+template <typename R>
+struct UnwrapDomain;
+template <typename U, typename E>
+struct UnwrapDomain<fn::Result<U, E>> {
+    using value = U;
+    using error = E;
+};
+
+// Inline-sync senders complete inside Start() on the calling (game) thread,
+// so awaiting them never hops threads and never resumes the frame elsewhere:
+// Just, and Then/WhenAll compositions that stay over Just. Every other
+// deferred sender (Schedule/ContinuesOn/Bulk, any pool hop) must be
+// GameTick-affine (kNeedsMainTick) to be awaited from a Task.
+template <typename S>
+struct IsInlineSyncSender : std::false_type {};
+template <typename T>
+struct IsInlineSyncSender<fn::exec::JustSender<T>> : std::true_type {};
+template <>
+struct IsInlineSyncSender<fn::exec::JustSender<void>> : std::true_type {};
+template <typename C, typename F>
+struct IsInlineSyncSender<fn::exec::ThenSender<C, F>>
+    : IsInlineSyncSender<std::remove_cvref_t<C>> {};
+template <typename S1, typename S2>
+struct IsInlineSyncSender<fn::exec::WhenAllSender<S1, S2>>
+    : std::bool_constant<IsInlineSyncSender<std::remove_cvref_t<S1>>::value &&
+                         IsInlineSyncSender<std::remove_cvref_t<S2>>::value> {};
+
+template <typename Sender, typename R, bool Domain>
+struct AwaitOpBlock;
+
+template <typename Sender, typename R>
+struct AwaitOpBlock<Sender, R, false> : AwaitBlock<R> {
+    using Rcvr = PlainAwaitReceiver<typename Sender::value_type>;
+    using OpT = decltype(std::declval<Sender&>().Connect(std::declval<Rcvr>()));
+
+    Sender sender;
+    fn::exec::detail::ValueSlot<OpT> op;
+
+    explicit AwaitOpBlock(Sender s) noexcept(
+        std::is_nothrow_move_constructible_v<Sender>)
+        : sender(std::move(s)) {}
+
+    static void Destroy(AwaitHead* h) noexcept {
+        auto* self = static_cast<AwaitOpBlock*>(h);
+        self->~AwaitOpBlock();
+        FreeCoroBytes(self);
+    }
+};
+
+template <typename Sender, typename R>
+struct AwaitOpBlock<Sender, R, true> : AwaitBlock<R> {
+    using Dom = UnwrapDomain<R>;
+    using Rcvr = DomainAwaitReceiver<typename Dom::value, typename Dom::error>;
+    using OpT = decltype(std::declval<Sender&>().Connect(std::declval<Rcvr>()));
+
+    Sender sender;
+    fn::exec::detail::ValueSlot<OpT> op;
+
+    explicit AwaitOpBlock(Sender s) noexcept(
+        std::is_nothrow_move_constructible_v<Sender>)
+        : sender(std::move(s)) {}
+
+    static void Destroy(AwaitHead* h) noexcept {
+        auto* self = static_cast<AwaitOpBlock*>(h);
+        self->~AwaitOpBlock();
+        FreeCoroBytes(self);
+    }
+};
+
+// Awaiter: owns the sender until suspension commits it into the heap block.
+template <typename Sender, typename R, bool Domain>
+struct SenderAwaiter {
+    using BlockT = AwaitOpBlock<Sender, R, Domain>;
+    using Rcvr = typename BlockT::Rcvr;
+
+    Sender sender;
+    fn::StopToken stop{};
+    AwaitHead** pending_slot = nullptr;
+    TaskPromiseBase* owner = nullptr;
+    AwaitBlock<R>* block = nullptr;
+    fn::Option<R> inline_result{};
+    bool suspended = false;
+
+    bool await_ready() const noexcept { return false; }
+
+    bool await_suspend(std::coroutine_handle<> h) noexcept {
+        static_assert(std::is_move_constructible_v<R>,
+                      "co_awaited sender value must be movable");
+        // Pre-stopped: park without starting anything; the owner destroys us.
+        // No block exists, so record the park on the promise itself: Step()
+        // must not resume into await_resume with an empty inline_result.
+        if (stop.stop_requested()) {
+            if (owner) owner->await_parked = true;
+            return true;
+        }
+        void* raw = AllocCoroBytes(sizeof(BlockT), alignof(BlockT));
+        if (!raw) {
+            // OOM with no domain value to invent: plain senders report
+            // Err(Failed) inline; domain senders park (owner destroys us).
+            if constexpr (!Domain) {
+                inline_result =
+                    fn::Option<R>(R::MakeErr(fn::exec::ExecError::Failed));
+                return false;
+            }
+            if (owner) owner->await_parked = true;
+            return true;
+        }
+        auto* b = ::new (raw) BlockT(std::move(sender));
+        b->handle = h;
+        b->stop = stop;
+        b->destroy = &BlockT::Destroy;
+        b->op.Emplace(std::move(b->sender).Connect(Rcvr{b}));
+        b->op.Ptr()->Start();
+        if (b->ready.load(std::memory_order_acquire)) {
+            inline_result = std::move(b->result);
+            b->result.Reset();
+            ReleaseAwaitRef(b); // owner ref (the op ref went out in Complete)
+            return false;
+        }
+        if (b->cancelled.load(std::memory_order_acquire) ||
+            stop.stop_requested()) {
+            // Start completed synchronously into a stop (SetStopped parks and
+            // already released the op ref): keep the block alive as parked so
+            // Step() sees pending and never resumes into await_resume. The
+            // owner ref goes out with AbandonPending on destroy.
+            b->suspended.store(true, std::memory_order_release);
+            if (pending_slot) *pending_slot = b;
+            block = b;
+            suspended = true;
+            return true;
+        }
+        b->suspended.store(true, std::memory_order_release);
+        if (pending_slot) *pending_slot = b;
+        block = b;
+        suspended = true;
+        return true;
+    }
+
+    R await_resume() noexcept {
+        // Parked frames (await_parked, or a parked block in pending) never
+        // resume: Step()/StepChildHandle return early and the owner destroys
+        // the frame. Reaching here always means a value is present.
+        if (suspended && block) {
+            R out = std::move(block->result.Value());
+            block->result.Reset();
+            if (pending_slot) *pending_slot = nullptr;
+            AwaitBlock<R>* b = block;
+            block = nullptr;
+            suspended = false;
+            ReleaseAwaitRef(b); // owner ref
+            return out;
+        }
+        R out = std::move(inline_result.Value());
+        inline_result.Reset();
+        return out;
+    }
 };
 
 struct TaskPromiseBase : PromiseMemBase {
-    alignas(16) std::array<uint8_t, 48> pred_buf{};
-    void*    pred_heap = nullptr;
-    bool (*pred_eval)(void*) = nullptr;
-    void (*pred_destroy)(void*) noexcept = nullptr;
-    uint32_t wait_ticks_remaining = 0;
-    float    wake_at_game_time = 0.0f;
-    WaitKind wait_kind = WaitKind::Ready;
-    bool     wait_succeeded = true;
-    uint8_t  reserved_pad_[14]{};
+    fn::StopToken stop{};
+    AwaitHead* pending = nullptr;
+    // Parked with no op block (pre-stopped await, OOM on a domain sender):
+    // no value will ever arrive; Step() must not resume, the owner destroys
+    // the frame. Game-thread only, like the rest of the promise state.
+    bool await_parked = false;
+    bool (*child_step)(void*) = nullptr;
+    void* child_ctx = nullptr;
 
-    ~TaskPromiseBase() noexcept {
-        ClearWait();
-    }
+    ~TaskPromiseBase() noexcept { AbandonPending(); }
 
-    void* PredPtr() noexcept {
-        return pred_heap ? pred_heap : static_cast<void*>(pred_buf.data());
-    }
-
-    void ClearWait() noexcept {
-        if (pred_destroy) {
-            pred_destroy(PredPtr());
+    void AbandonPending() noexcept {
+        if (pending) {
+            pending->cancelled.store(true, std::memory_order_release);
+            AwaitHead* b = pending;
+            pending = nullptr;
+            ReleaseAwaitRef(b); // owner ref; the queued dispatch frees the rest
         }
-        pred_heap = nullptr;
-        pred_eval = nullptr;
-        pred_destroy = nullptr;
-        wait_ticks_remaining = 0;
-        wake_at_game_time = 0.0f;
-        wait_kind = WaitKind::Ready;
+        child_step = nullptr;
+        child_ctx = nullptr;
     }
 
-    void SetWaitTicks(uint32_t ticks) noexcept {
-        ClearWait();
-        wait_succeeded = true;
-        if (ticks == 0) {
-            wait_kind = WaitKind::Ready;
-            return;
-        }
-        wait_ticks_remaining = ticks;
-        wait_kind = WaitKind::Ticks;
-    }
-
-    void SetWaitGameTime(float seconds) noexcept {
-        ClearWait();
-        wait_succeeded = true;
-        if (seconds <= 0.0f) {
-            wait_kind = WaitKind::Ready;
-            return;
-        }
-        wake_at_game_time = CurrentGameTime() + seconds;
-        wait_kind = WaitKind::GameTime;
-    }
-
-    template <typename Pred>
-    void SetWaitPredicate(Pred&& pred, float timeout_sec) noexcept {
-        ClearWait();
-        wait_succeeded = true;
-        if (timeout_sec <= 0.0f) {
-            wait_succeeded = false;
-            wait_kind = WaitKind::Ready;
-            return;
-        }
-        using D = std::decay_t<Pred>;
-        if constexpr (sizeof(D) <= sizeof(pred_buf) && alignof(D) <= 16) {
-            ::new (static_cast<void*>(pred_buf.data())) D(std::forward<Pred>(pred));
-            pred_destroy = [](void* p) noexcept { static_cast<D*>(p)->~D(); };
-        } else {
-            void* raw = AllocCoroBytes(sizeof(D), alignof(D));
-            if (!raw) {
-                wait_succeeded = false;
-                wait_kind = WaitKind::Ready;
-                return;
-            }
-            ::new (raw) D(std::forward<Pred>(pred));
-            pred_heap = raw;
-            pred_destroy = [](void* p) noexcept {
-                static_cast<D*>(p)->~D();
-                FreeCoroBytes(p);
-            };
-        }
-        pred_eval = [](void* p) -> bool { return (*static_cast<D*>(p))(); };
-        wake_at_game_time = CurrentGameTime() + timeout_sec;
-        wait_kind = WaitKind::Predicate;
-    }
-
-    void SetWaitChild(bool (*step_fn)(void*), void* child_ptr) noexcept {
-        ClearWait();
-        wait_succeeded = true;
-        pred_eval = step_fn;
-        pred_heap = child_ptr;
-        wait_kind = WaitKind::Child;
-    }
-
-    bool ShouldResumeNow() noexcept {
-        switch (wait_kind) {
-            case WaitKind::Ready:
-                return true;
-            case WaitKind::Ticks:
-                if (wait_ticks_remaining > 0) {
-                    --wait_ticks_remaining;
-                }
-                if (wait_ticks_remaining == 0) {
-                    wait_kind = WaitKind::Ready;
-                    return true;
-                }
-                return false;
-            case WaitKind::GameTime:
-                if (CurrentGameTime() >= wake_at_game_time) {
-                    wait_kind = WaitKind::Ready;
-                    return true;
-                }
-                return false;
-            case WaitKind::Predicate:
-                if (pred_eval && pred_eval(PredPtr())) {
-                    wait_succeeded = true;
-                    ClearWait();
-                    return true;
-                }
-                if (CurrentGameTime() >= wake_at_game_time) {
-                    wait_succeeded = false;
-                    ClearWait();
-                    return true;
-                }
-                return false;
-            case WaitKind::Child:
-                if (pred_eval && pred_eval(pred_heap)) {
-                    return false;
-                }
-                pred_eval = nullptr;
-                pred_heap = nullptr;
-                wait_kind = WaitKind::Ready;
-                return true;
-        }
-        return true;
+    void SetChild(bool (*step_fn)(void*), void* child_ptr) noexcept {
+        child_step = step_fn;
+        child_ctx = child_ptr;
     }
 
     std::suspend_always initial_suspend() noexcept { return {}; }
     std::suspend_always final_suspend() noexcept { return {}; }
-    void unhandled_exception() noexcept {}
+    void unhandled_exception() noexcept {
+        // Unreachable by construction: every promise/awaiter/op method is
+        // noexcept and nothing here throws (COFF: no exceptions). Kept because
+        // the compiler requires it; every new awaiter passes the .obj
+        // exception-externals audit.
+    }
+
+    template <typename S>
+        requires fn::exec::detail::IsSender<std::remove_cvref_t<S>>
+    auto await_transform(S s) noexcept {
+        using Ds = std::remove_cvref_t<S>;
+        // Affinity is enforced, not commented: a Task is stepped on the game
+        // thread and its completions resume the coroutine frame there, so
+        // only GameTick-affine senders and inline-sync senders (Just and pure
+        // Then/WhenAll compositions over Just, see IsInlineSyncSender) may be
+        // awaited. Pool-affine senders (ContinuesOn(WorkerPool()),
+        // bulk/parallel work) complete on a worker and must go through
+        // fn::Scope/JoinHandle instead.
+        static_assert(Ds::kNeedsMainTick ||
+                          IsInlineSyncSender<Ds>::value,
+                      "dota::Task may only co_await GameTick-affine senders "
+                      "(kNeedsMainTick) or inline-sync senders (Just and pure "
+                      "Then/WhenAll compositions over Just); offload pool "
+                      "work via fn::Scope");
+        using V = typename Ds::value_type;
+        if constexpr (IsDomainValue<V>::value) {
+            return SenderAwaiter<Ds, V, true>{std::move(s), stop, &pending,
+                                             this};
+        } else {
+            using R = fn::Result<V, fn::exec::ExecError>;
+            return SenderAwaiter<Ds, R, false>{std::move(s), stop, &pending,
+                                              this};
+        }
+    }
+
+    template <typename A>
+        requires (!fn::exec::detail::IsSender<std::remove_cvref_t<A>>)
+    decltype(auto) await_transform(A&& a) noexcept {
+        return std::forward<A>(a);
+    }
 };
 
 template <typename HandleT>
 inline bool StepChildHandle(void* p) noexcept {
     auto h = *static_cast<HandleT*>(p);
     if (!h || h.done()) return false;
-    if (!h.promise().ShouldResumeNow()) return true;
+    auto& pr = h.promise();
+    if (pr.stop.stop_requested()) {
+        h.destroy();
+        *static_cast<HandleT*>(p) = {};
+        return false;
+    }
+    if (pr.pending || pr.await_parked) return true;
+    if (pr.child_step) {
+        if (pr.child_step(pr.child_ctx)) return true;
+        pr.child_step = nullptr;
+        pr.child_ctx = nullptr;
+    }
     h.resume();
     return !h.done();
 }
 
 } // namespace detail_async
 
-struct WaitTicks {
+// ---- Wait senders (SAM-59): the old Tick/Time/Predicate await-machine as
+// plain exec senders over GameTickScheduler. Low-level equivalent of each op
+// is one GameTick dispatch, re-enqueued until the condition holds:
+//   Schedule(GameTick()) | Then(check-and-repeat)
+// co_await on any of them yields Result<..., ExecError> (stopped parks).
+
+struct WaitTicks : fn::exec::detail::SenderTag {
+    using value_type = void;
+    static constexpr bool kNeedsMainTick = true;
+
     uint32_t ticks = 1;
-    bool await_ready() const noexcept { return ticks == 0; }
-    template <typename Promise>
-    void await_suspend(std::coroutine_handle<Promise> h) const noexcept {
-        if constexpr (requires { h.promise().SetWaitTicks(ticks); }) {
-            h.promise().SetWaitTicks(ticks);
+
+    template <typename Rcvr>
+    struct Op {
+        uint32_t left = 0;
+        Rcvr rcvr;
+
+        void Start() noexcept {
+            if (left == 0) {
+                rcvr.SetValue();
+                return;
+            }
+            fn::exec::GameTick().Enqueue(&Dispatch, this);
         }
+
+        static void Dispatch(void* ctx) noexcept {
+            auto* self = static_cast<Op*>(ctx);
+            if constexpr (requires(const Rcvr& r) { r.Abandoned(); }) {
+                if (self->rcvr.Abandoned()) {
+                    self->rcvr.SetStopped();
+                    return;
+                }
+            }
+            if (self->left > 0 && --self->left == 0) {
+                self->rcvr.SetValue();
+                return;
+            }
+            fn::exec::GameTick().Enqueue(&Dispatch, self);
+        }
+    };
+
+    template <typename Rcvr>
+    Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
+        return Op<Rcvr>{ticks, std::move(rcvr)};
     }
-    void await_resume() const noexcept {}
+    template <typename Rcvr>
+    Op<Rcvr> Connect(Rcvr rcvr) const& noexcept {
+        return Op<Rcvr>{ticks, std::move(rcvr)};
+    }
 };
 
-struct WaitSeconds {
+struct WaitSeconds : fn::exec::detail::SenderTag {
+    using value_type = void;
+    static constexpr bool kNeedsMainTick = true;
+
     float seconds = 0.0f;
-    bool await_ready() const noexcept { return seconds <= 0.0f; }
-    template <typename Promise>
-    void await_suspend(std::coroutine_handle<Promise> h) const noexcept {
-        if constexpr (requires { h.promise().SetWaitGameTime(seconds); }) {
-            h.promise().SetWaitGameTime(seconds);
+
+    template <typename Rcvr>
+    struct Op {
+        float seconds = 0.0f;
+        float deadline = 0.0f;
+        Rcvr rcvr;
+
+        void Start() noexcept {
+            if (seconds <= 0.0f) {
+                rcvr.SetValue();
+                return;
+            }
+            deadline = detail_async::CurrentGameTime() + seconds;
+            fn::exec::GameTick().Enqueue(&Dispatch, this);
         }
+
+        static void Dispatch(void* ctx) noexcept {
+            auto* self = static_cast<Op*>(ctx);
+            if constexpr (requires(const Rcvr& r) { r.Abandoned(); }) {
+                if (self->rcvr.Abandoned()) {
+                    self->rcvr.SetStopped();
+                    return;
+                }
+            }
+            if (detail_async::CurrentGameTime() >= self->deadline) {
+                self->rcvr.SetValue();
+                return;
+            }
+            fn::exec::GameTick().Enqueue(&Dispatch, self);
+        }
+    };
+
+    template <typename Rcvr>
+    Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
+        return Op<Rcvr>{seconds, 0.0f, std::move(rcvr)};
     }
-    void await_resume() const noexcept {}
+    template <typename Rcvr>
+    Op<Rcvr> Connect(Rcvr rcvr) const& noexcept {
+        return Op<Rcvr>{seconds, 0.0f, std::move(rcvr)};
+    }
 };
 
-struct WaitDuration {
+struct WaitDuration : fn::exec::detail::SenderTag {
+    using value_type = void;
+    static constexpr bool kNeedsMainTick = true;
+
     Duration duration{};
-    bool await_ready() const noexcept { return duration.seconds <= 0.0f; }
-    template <typename Promise>
-    void await_suspend(std::coroutine_handle<Promise> h) const noexcept {
-        if constexpr (requires { h.promise().SetWaitGameTime(duration.seconds); }) {
-            h.promise().SetWaitGameTime(duration.seconds);
-        }
+
+    template <typename Rcvr>
+    auto Connect(Rcvr rcvr) && noexcept {
+        return WaitSeconds::Op<Rcvr>{duration.seconds, 0.0f, std::move(rcvr)};
     }
-    void await_resume() const noexcept {}
+    template <typename Rcvr>
+    auto Connect(Rcvr rcvr) const& noexcept {
+        return WaitSeconds::Op<Rcvr>{duration.seconds, 0.0f, std::move(rcvr)};
+    }
 };
 
 template <typename Pred>
-struct WaitUntil {
-    Pred        predicate;
-    float       timeout = 5.0f;
-    mutable bool succeeded_ = false;
-    const bool* result_ptr_ = nullptr;
+struct WaitUntil : fn::exec::detail::SenderTag {
+    using value_type = bool;
+    static constexpr bool kNeedsMainTick = true;
 
-    WaitUntil(Pred pred, float timeout_sec = 5.0f) noexcept(std::is_nothrow_move_constructible_v<Pred>)
+    Pred predicate;
+    float timeout = 5.0f;
+
+    WaitUntil(Pred pred, float timeout_sec = 5.0f) noexcept(
+        std::is_nothrow_move_constructible_v<Pred>)
         : predicate(std::move(pred)), timeout(timeout_sec) {}
-
-    WaitUntil(Pred pred, Duration timeout_dur) noexcept(std::is_nothrow_move_constructible_v<Pred>)
+    WaitUntil(Pred pred, Duration timeout_dur) noexcept(
+        std::is_nothrow_move_constructible_v<Pred>)
         : predicate(std::move(pred)), timeout(timeout_dur.seconds) {}
 
-    bool await_ready() const noexcept {
-        if (predicate()) {
-            succeeded_ = true;
-            return true;
-        }
-        if (timeout <= 0.0f) {
-            succeeded_ = false;
-            return true;
-        }
-        return false;
-    }
+    template <typename Rcvr>
+    struct Op {
+        Pred predicate;
+        float timeout = 5.0f;
+        float deadline = 0.0f;
+        Rcvr rcvr;
 
-    template <typename Promise>
-    void await_suspend(std::coroutine_handle<Promise> h) noexcept {
-        if constexpr (requires { h.promise().SetWaitPredicate(std::move(predicate), timeout); }) {
-            h.promise().SetWaitPredicate(std::move(predicate), timeout);
-            result_ptr_ = &h.promise().wait_succeeded;
-        } else {
-            succeeded_ = predicate();
+        void Start() noexcept {
+            if (predicate()) {
+                rcvr.SetValue(true);
+                return;
+            }
+            if (timeout <= 0.0f) {
+                rcvr.SetValue(false);
+                return;
+            }
+            deadline = detail_async::CurrentGameTime() + timeout;
+            fn::exec::GameTick().Enqueue(&Dispatch, this);
         }
-    }
 
-    bool await_resume() const noexcept {
-        return result_ptr_ ? *result_ptr_ : succeeded_;
+        static void Dispatch(void* ctx) noexcept {
+            auto* self = static_cast<Op*>(ctx);
+            if constexpr (requires(const Rcvr& r) { r.Abandoned(); }) {
+                if (self->rcvr.Abandoned()) {
+                    self->rcvr.SetStopped();
+                    return;
+                }
+            }
+            if (self->predicate()) {
+                self->rcvr.SetValue(true);
+                return;
+            }
+            if (detail_async::CurrentGameTime() >= self->deadline) {
+                self->rcvr.SetValue(false);
+                return;
+            }
+            fn::exec::GameTick().Enqueue(&Dispatch, self);
+        }
+    };
+
+    template <typename Rcvr>
+    Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
+        return Op<Rcvr>{std::move(predicate), timeout, 0.0f,
+                       std::move(rcvr)};
+    }
+    template <typename Rcvr>
+        requires std::is_copy_constructible_v<Pred>
+    Op<Rcvr> Connect(Rcvr rcvr) const& noexcept {
+        return Op<Rcvr>{predicate, timeout, 0.0f, std::move(rcvr)};
     }
 };
 
@@ -384,44 +715,80 @@ WaitUntil(Pred, float = 5.0f) -> WaitUntil<std::decay_t<Pred>>;
 template <typename Pred>
 WaitUntil(Pred, Duration) -> WaitUntil<std::decay_t<Pred>>;
 
-struct AwaitCast {
-    CAbility ability{};
-    Vector   target_pos{};
-    CNPC     target_unit{};
+// ---- Awaitable cast (SAM-59): emits the order on the next game tick and
+// completes with Result<bool, CastError>. Same verbs as the direct Cast*
+// calls (no transport change); the pre-check maps to CastError so the combo
+// coroutine branches linearly instead of nesting callbacks.
+struct CastSender : fn::exec::detail::SenderTag {
+    using value_type = fn::Result<bool, CastError>;
+    static constexpr bool kNeedsMainTick = true;
 
-    bool await_ready() const noexcept { return false; }
-    void await_suspend(std::coroutine_handle<>) const noexcept {
-        if (!ability) return;
-        if (target_unit) ability.CastTarget(target_unit);
-        else if (target_pos.length_2d_sqr() > 0.0f) ability.CastPosition(target_pos);
-        else ability.CastNoTarget();
+    CAbility ability{};
+    Vector pos{};
+    CNPC target{};
+    bool has_target = false;
+    bool has_pos = false;
+
+    template <typename Rcvr>
+    struct Op {
+        CAbility ability{};
+        Vector pos{};
+        CNPC target{};
+        bool has_target = false;
+        bool has_pos = false;
+        Rcvr rcvr;
+
+        void Start() noexcept {
+            fn::exec::GameTick().Enqueue(&Dispatch, this);
+        }
+
+        static void Dispatch(void* ctx) noexcept {
+            auto* self = static_cast<Op*>(ctx);
+            if constexpr (requires(const Rcvr& r) { r.Abandoned(); }) {
+                if (self->rcvr.Abandoned()) {
+                    self->rcvr.SetStopped();
+                    return;
+                }
+            }
+            using R = fn::Result<bool, CastError>;
+            if (!self->ability) {
+                self->rcvr.SetValue(R::MakeErr(CastError::NotReady));
+                return;
+            }
+            if (self->has_target &&
+                (!self->target || !self->target.IsAlive())) {
+                self->rcvr.SetValue(R::MakeErr(CastError::InvalidTarget));
+                return;
+            }
+            if (!self->ability.IsCastable()) {
+                self->rcvr.SetValue(R::MakeErr(CastError::NotReady));
+                return;
+            }
+            if (self->has_target) self->ability.CastTarget(self->target);
+            else if (self->has_pos) self->ability.CastPosition(self->pos);
+            else self->ability.CastNoTarget();
+            self->rcvr.SetValue(R::MakeOk(true));
+        }
+    };
+
+    template <typename Rcvr>
+    Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
+        return Op<Rcvr>{ability, pos,   target,
+                       has_target,     has_pos, std::move(rcvr)};
     }
-    bool await_resume() const noexcept { return static_cast<bool>(ability); }
+    template <typename Rcvr>
+    Op<Rcvr> Connect(Rcvr rcvr) const& noexcept {
+        return Op<Rcvr>{ability, pos,   target,
+                       has_target,     has_pos, std::move(rcvr)};
+    }
 };
 
-struct VerifiedCastAwaitable {
-    CAbility ability{};
-    Vector   pos{};
-    CNPC     target{};
-    bool     has_target = false;
-    bool     has_pos    = false;
-
-    bool await_ready() const noexcept { return false; }
-    void await_suspend(std::coroutine_handle<>) const noexcept {
-        if (!ability || !ability.IsCastable()) return;
-        if (has_target && target) ability.CastTarget(target);
-        else if (has_pos) ability.CastPosition(pos);
-        else ability.CastNoTarget();
-    }
-    bool await_resume() const noexcept { return static_cast<bool>(ability); }
-};
-
-inline VerifiedCastAwaitable CAbility::CastVerified(Vector pos) const noexcept {
-    return VerifiedCastAwaitable{*this, pos, {}, false, pos.length_2d_sqr() > 0.0f};
+inline CastSender CAbility::CastVerified(Vector pos) const noexcept {
+    return CastSender{*this, pos, {}, false, pos.length_2d_sqr() > 0.0f};
 }
 
-inline VerifiedCastAwaitable CAbility::CastVerified(const CNPC& target) const noexcept {
-    return VerifiedCastAwaitable{*this, {}, target, true, false};
+inline CastSender CAbility::CastVerified(const CNPC& target) const noexcept {
+    return CastSender{*this, {}, target, true, false};
 }
 
 template <typename T = void>
@@ -462,15 +829,33 @@ public:
     Task& operator=(const Task&) = delete;
     ~Task() { Cancel(); }
 
+    void SetStopToken(fn::StopToken t) noexcept {
+        if (coro_) coro_.promise().stop = t;
+    }
+
     bool Step() noexcept {
         if (!coro_ || coro_.done()) return false;
-        if (!coro_.promise().ShouldResumeNow()) return true;
+        auto& pr = coro_.promise();
+        if (pr.stop.stop_requested()) {
+            Cancel();
+            return false;
+        }
+        // Async op in flight, or parked with no block (pre-stopped/OOM):
+        // Tick resumes us, or the owner destroys us. Never resume here:
+        // await_resume would read an empty inline_result.
+        if (pr.pending || pr.await_parked) return true;
+        if (pr.child_step) {
+            if (pr.child_step(pr.child_ctx)) return true;
+            pr.child_step = nullptr;
+            pr.child_ctx = nullptr;
+        }
         coro_.resume();
         return !coro_.done();
     }
 
     void Cancel() noexcept {
         if (coro_) {
+            coro_.promise().AbandonPending();
             coro_.destroy();
             coro_ = {};
         }
@@ -511,8 +896,8 @@ public:
         }
         template <typename Promise>
         void await_suspend(std::coroutine_handle<Promise> h) noexcept {
-            if constexpr (requires { h.promise().SetWaitChild(&detail_async::StepChildHandle<HandleType>, &child_coro); }) {
-                h.promise().SetWaitChild(&detail_async::StepChildHandle<HandleType>, &child_coro);
+            if constexpr (requires { h.promise().SetChild(&detail_async::StepChildHandle<HandleType>, &child_coro); }) {
+                h.promise().SetChild(&detail_async::StepChildHandle<HandleType>, &child_coro);
             } else {
                 while (detail_async::StepChildHandle<HandleType>(&child_coro)) {}
             }
@@ -568,15 +953,33 @@ public:
     Task& operator=(const Task&) = delete;
     ~Task() { Cancel(); }
 
+    void SetStopToken(fn::StopToken t) noexcept {
+        if (coro_) coro_.promise().stop = t;
+    }
+
     bool Step() noexcept {
         if (!coro_ || coro_.done()) return false;
-        if (!coro_.promise().ShouldResumeNow()) return true;
+        auto& pr = coro_.promise();
+        if (pr.stop.stop_requested()) {
+            Cancel();
+            return false;
+        }
+        // Async op in flight, or parked with no block (pre-stopped/OOM):
+        // Tick resumes us, or the owner destroys us. Never resume here:
+        // await_resume would read an empty inline_result.
+        if (pr.pending || pr.await_parked) return true;
+        if (pr.child_step) {
+            if (pr.child_step(pr.child_ctx)) return true;
+            pr.child_step = nullptr;
+            pr.child_ctx = nullptr;
+        }
         coro_.resume();
         return !coro_.done();
     }
 
     void Cancel() noexcept {
         if (coro_) {
+            coro_.promise().AbandonPending();
             coro_.destroy();
             coro_ = {};
         }
@@ -608,8 +1011,8 @@ public:
         }
         template <typename Promise>
         void await_suspend(std::coroutine_handle<Promise> h) noexcept {
-            if constexpr (requires { h.promise().SetWaitChild(&detail_async::StepChildHandle<HandleType>, &child_coro); }) {
-                h.promise().SetWaitChild(&detail_async::StepChildHandle<HandleType>, &child_coro);
+            if constexpr (requires { h.promise().SetChild(&detail_async::StepChildHandle<HandleType>, &child_coro); }) {
+                h.promise().SetChild(&detail_async::StepChildHandle<HandleType>, &child_coro);
             } else {
                 while (detail_async::StepChildHandle<HandleType>(&child_coro)) {}
             }
@@ -633,8 +1036,7 @@ using ::dota::WaitTicks;
 using ::dota::WaitSeconds;
 using ::dota::WaitDuration;
 using ::dota::WaitUntil;
-using ::dota::AwaitCast;
-using ::dota::VerifiedCastAwaitable;
+using ::dota::CastSender;
 
 namespace detail_cast {
 

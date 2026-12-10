@@ -16,7 +16,7 @@
 
 #include "dota/detail/abi_autogen.hpp"
 #include "dota/types.hpp"
-#include "fn/core_stl.hpp"
+#include "fn/crt.hpp"
 
 #include <atomic>
 #include <cstddef>
@@ -167,9 +167,12 @@ template <TickPhase P>
 struct PhaseScheduler {
     static constexpr bool kIsMainTick = true;
     // Order-emission capability (task SAM-58 §5): only the Orders phase may
-    // emit. This constant names the capability next to the gate; enforcement
-    // itself is runtime in PhaseGate (Dispatch/SubmitPhased/FlushPhased admit
-    // Orders only, SAM-60) — there is no exec-internal static consumer.
+    // emit. This constant names the capability next to the gate; the
+    // requires-constrained phased emission verbs take their scheduler
+    // through fn::exec::detail::RequireCanEmitOrders (a Draw-phase chain
+    // fails to compile) — SAM-60 scope, explicit §5 transfer; runtime
+    // enforcement is in PhaseGate (Dispatch/SubmitPhased/FlushPhased admit
+    // Orders only).
     static constexpr bool kCanEmitOrders = (P == TickPhase::Orders);
     static constexpr uint8_t kMaxRetries = 8;
 
@@ -189,6 +192,18 @@ struct PhaseScheduler {
 
     constexpr bool operator==(const PhaseScheduler&) const noexcept = default;
 };
+
+// Draw ban (§5) as a type-level fact: only Orders carries the emission
+// capability; every other phase (Draw included) does not. The
+// requires-constrained phased emission verbs (SAM-60 scope, explicit §5
+// transfer) additionally take their scheduler through
+// fn::exec::detail::RequireCanEmitOrders.
+static_assert(PhaseScheduler<TickPhase::Orders>::kCanEmitOrders,
+              "only the Orders phase may emit orders");
+static_assert(!PhaseScheduler<TickPhase::Draw>::kCanEmitOrders,
+              "Draw-phase chains must not emit orders");
+static_assert(!PhaseScheduler<TickPhase::Think>::kCanEmitOrders,
+              "Think-phase chains must not emit orders");
 
 template <TickPhase P>
 constexpr PhaseScheduler<P> Phase() noexcept {

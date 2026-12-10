@@ -2,6 +2,7 @@
 
 #include "dota/scene_gfx_gui.hpp"
 #include "dota/spaces.hpp"
+#include "fn/exec.hpp"
 
 #include <array>
 #include <cstring>
@@ -227,5 +228,59 @@ public:
         surf_.ApplyGaussianBlur(radius);
     }
 };
+
+// Change notification (SAM-59, opt-in): the reactive layer itself stays
+// pull-based (Signal::Get/Computed::Get); this sender lets a Task coroutine
+// await the next recompute without callbacks. Resolves on the first game tick
+// where Version() differs from the snapshot taken here; re-enqueues on
+// GameTickScheduler otherwise (stopped parks, like all Task awaits).
+template <typename T>
+struct ChangedSender : fn::exec::detail::SenderTag {
+    using value_type = void;
+    static constexpr bool kNeedsMainTick = true;
+
+    const Signal<T>* sig = nullptr;
+    uint64_t seen = 0;
+
+    template <typename Rcvr>
+    struct Op {
+        const Signal<T>* sig = nullptr;
+        uint64_t seen = 0;
+        Rcvr rcvr;
+
+        void Start() noexcept {
+            fn::exec::GameTick().Enqueue(&Dispatch, this);
+        }
+
+        static void Dispatch(void* ctx) noexcept {
+            auto* self = static_cast<Op*>(ctx);
+            if constexpr (requires(const Rcvr& r) { r.Abandoned(); }) {
+                if (self->rcvr.Abandoned()) {
+                    self->rcvr.SetStopped();
+                    return;
+                }
+            }
+            if (!self->sig || self->sig->Version() != self->seen) {
+                self->rcvr.SetValue();
+                return;
+            }
+            fn::exec::GameTick().Enqueue(&Dispatch, self);
+        }
+    };
+
+    template <typename Rcvr>
+    Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
+        return Op<Rcvr>{sig, seen, std::move(rcvr)};
+    }
+    template <typename Rcvr>
+    Op<Rcvr> Connect(Rcvr rcvr) const& noexcept {
+        return Op<Rcvr>{sig, seen, std::move(rcvr)};
+    }
+};
+
+template <typename T>
+inline ChangedSender<T> WhenChanged(const Signal<T>& sig) noexcept {
+    return ChangedSender<T>{&sig, sig.Version()};
+}
 
 } // namespace dota::rx

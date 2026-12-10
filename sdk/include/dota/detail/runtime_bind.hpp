@@ -2,7 +2,7 @@
 
 #include "dota/detail/abi_autogen.hpp"
 #include "sdk/foundation.hpp"
-#include "fn/core_stl.hpp"
+#include "fn/crt.hpp"
 
 namespace dota::detail {
 
@@ -10,7 +10,21 @@ inline ::sdk::HostRuntimeTable g_BoundHostRt{};
 inline ::fn::CrtApi            g_BoundFnCrt{};
 
 inline double BoundNanoTime() noexcept {
-    return (g_Api && g_Api->Clock_GetRealTime) ? static_cast<double>(g_Api->Clock_GetRealTime()) : 0.0;
+    // Negative when the host clock is unavailable (mirrors
+    // exec::detail::ExecNowSec): callers must not mistake "no clock" for the
+    // epoch. Consumer audit (SAM-61, all direct NanoTime readers):
+    // fn/time.hpp HasClock() probes `>= 0.0`, NowSeconds() FN_ASSERTs on a
+    // negative reading (loud abort, never silent 0.0); fn/exec.hpp
+    // ExecNowSec() is the only other reader and passes -1.0 through — every
+    // one of its consumers holds it: SyncWaitTimeout/SyncWait,
+    // JoinHandle::Join, Scope::JoinAll guard `t0 >= 0.0` (unbounded spin
+    // without a clock); IsExpired maps now < 0 to "cannot know, never expire";
+    // TickQuantum::OverBudget maps either stamp < 0 to false; with_deadline /
+    // timeout seeds map now < 0 to deadline -1.0 (none). No other NanoTime
+    // consumers exist. Out of this contract: dota/spaces.hpp Clocks::Real()
+    // reads Clock_GetRealTime directly with its own 0.0f fallback and has no
+    // in-tree callers, so the -1.0 switch does not reach it.
+    return (g_Api && g_Api->Clock_GetRealTime) ? static_cast<double>(g_Api->Clock_GetRealTime()) : -1.0;
 }
 
 inline float BoundGameTime() noexcept {

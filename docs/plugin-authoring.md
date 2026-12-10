@@ -574,7 +574,80 @@ Hot reload: `FentanylSetHotReload(true)`, `FentanylPollHotReload()`, `FentanylRe
 | параллельно | `fn::par::par_for/par_reduce/par_find` |
 | hot reload | `fn::HotState<T>`, `FentanylSetHotReload` |
 
-## 16. Ограничения (важно)
+## 16. Opt-in сахар: pred / temporal / draft (SAM-75)
+
+Строго opt-in high-слой: каждая строка разложима до core/low эквивалента в
+той же строке логики; low/core не кастрируются. Состояние — только явными
+членами скрипта (HotState-compatible POD), без `static`, аллокаций,
+исключений и новых ABI-вербов. Эталон рядом: `plugins/sam75_sugar_reference.cpp`
+(сахар + core-версия той же логики).
+
+Условия и скоринг выражением (`dota/pred.hpp`, `using namespace dota::pred`):
+
+```cpp
+auto target = Enemies(me, 1200_u)
+    .Where(alive && visible && !magic_immune
+           && hp_pct < 40_pct && dist(me) < 900_u)
+    .MinBy(dist(me) / 1200_u + hp_pct);
+```
+
+`alive/visible/magic_immune/...` — чтение core-методов (`IsAlive`,
+`!IsDormant`, `IsMagicImmune`, ...); `hp_pct` — `Percent` через
+`Percent::FromRatio(HealthPct())`; сравнения только same-kind
+(`hp_pct < 900_u` не компилируется); скор — float, веса пишет автор, `threat`
+вне скоупа (per-unit threat-сервиса в SDK нет). Лямбды в `Where/BestBy`
+продолжают работать, то же выражение работает в `.par()`-цепочке.
+
+Темпоральное состояние (`fn/temporal.hpp`, часы — те же, что у `fn::Sleeper`):
+
+```cpp
+fn::Hysteresis retreat{35_pct, 55_pct}; // член скрипта, не temporary
+fn::Edge danger_edge;
+fn::Latch<CHero> lock{2.0_s};
+
+if (danger_edge.Rising(near > 0)) { /* фронт, первый вызов молчит */ }
+if (retreat.Update(hp_pct_of_me)) { /* отступление без флипа */ }
+auto held = lock.Hold(pick, alive && visible); // держать, пока живо и видно
+```
+
+Фабрики ордеров (`orders::draft::`, тот же `OrderBuilder` + `Submit`):
+
+```cpp
+co_await orders::draft::CastNoTarget(me, phase)
+    .Priority<Enum::OrderPriority::InstantPhase>()
+    .Tag<MyModule::Orbwalk>()
+    .Ttl(300_ms)
+    .SubmitAsync();
+orders::draft::Move(me, pos).Queue().Submit(); // sync-терминал
+```
+
+`Draft<Kind>` содержит только допустимые поля (`CastNoTarget(...).Target(x)`
+не компилируется); `Submit`/`SubmitAsync` — существующий транспорт
+`Orders_SubmitTagged`. Короткие имена `CastTarget/.../Stop` заняты
+сгенерированными хелперами, поэтому фабрики — в `orders::draft::`
+(прогон кодогена — отдельным шагом владельца).
+
+## 17. Opt-in сахар: выбор по скору / подтверждение / fog-итерация / меню (SAM-76)
+
+Тот же контракт, что у §16: opt-in high-слой, каждая строка разложима в
+core/low, состояние — только членами скрипта. Эталон рядом:
+`plugins/sam76_sugar_reference.cpp` (сахар + core-версия той же логики).
+
+| Сахар | Во что разворачивается | Когда НЕ использовать |
+|---|---|---|
+| `fn::MaxOf/MinOf(span, score)` (`fn/algo.hpp`) — argmax/argmin по скору, пустой спан → `nullptr`, NaN скипается, ничья → первый | ручной best-цикл (`starter_script.cpp:59-66`); индексные `MinElement/MaxElement` — только `operator<`, пустой спан у них даёт индекс 0 | скор уже считается `UnitStream::BestBy/MinBy` (не плодить дубль); нужен индекс, а не указатель — индексные версии выше |
+| `fn::Confirm` (`fn/temporal.hpp`) — `Arm(window)` + `Poll(verify)` → `Waiting/Ready/Expired`; `Poll` без `Arm` → `Expired` | ручные `{armed, due}`-поля + `now >= due` (`tinker_brain.cpp:248-275`) | async-контекст — там `co_await WaitUntil(pred, t)` (тот же смысл окна); нужен переход по условию, а не подтверждение, — `Edge/StableFor` |
+| `awareness::ForSeen(units, max_age, fn)` — fog-итерация, `!is_valid` и возраст старше окна скипаются внутри | ручной `LastSeen` + `is_valid` + `TimeSinceSeen` + окно (`sam68_tinker_farm.cpp:118-127`) | нужен early-out на первом совпадении — ручной цикл (full-scan по построению); политика тумана/весов — внутри `fn`, не в хелпере |
+| `dota::MenuSync` — `Follow(dep, master)` один раз + `Refresh()` из колбэка мастера; кап 8, переполнение и нулевые id → `false` | ручной `Disabled()`-fan-out в `SetCallback` (тот же shape, что `example_umbrella.cpp:44-59`) | мастер не bool (`Get()` обязан вернуть `bool`, иначе не скомпилируется); `Refresh()` каждый тик — вербы в хост, дешевле из события; начальное состояние — `SetCallback(..., true)` |
+
+Композиция с соседями: `MaxOf(creeps, pred::hp_pct)` — pred-проекции SAM-75
+работают скорами как есть, стримы подключаются через `AsSpan()`
+(стрим — в именованную переменную: возврат `MaxOf/MinOf` — указатель внутрь
+спана, `AsSpan()` временного стрима даёт висячий указатель);
+`Confirm` — опросный близнец `WaitUntil`-сендера (те же часы, то же окно);
+`ForSeen` принимает готовую query-цепочку (`EnemiesOf/Alive/...` снаружи).
+
+## 18. Ограничения (важно)
 
 - **Live DX11 Present/WndProc** и реальный ввод/device-loss не проверялись в CI (headless).
 - **Engine-backed ConVar** (`ICvar`) — нет паттернов/layout; read-only registry/override, live значения — fallback.

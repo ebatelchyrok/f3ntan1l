@@ -7,6 +7,7 @@
 #include "dota/net.hpp"
 #include "dota/prediction.hpp"
 #include "dota/services.hpp"
+#include "fn/strbuf.hpp"
 
 #include <initializer_list>
 #include <ranges>
@@ -188,6 +189,11 @@ inline size_t PackMenuHashes(std::span<const IdT> ids,
   return n;
 }
 
+// Meta-kind indices for Menu_SetWidgetMeta (mirror the bridge verb arity;
+// new code uses these names instead of bare 2/3).
+inline constexpr uint8_t kMenuMetaDisabled = 2;
+inline constexpr uint8_t kMenuMetaVisible = 3;
+
 template <typename Derived> class MenuWidgetCommon {
 protected:
   uint64_t widget_id_ = 0;
@@ -213,13 +219,13 @@ public:
 
   void Disabled(bool state) noexcept {
     if (g_Api && g_Api->Menu_SetWidgetMeta && widget_id_) {
-      g_Api->Menu_SetWidgetMeta(widget_id_, 2, {}, state);
+      g_Api->Menu_SetWidgetMeta(widget_id_, kMenuMetaDisabled, {}, state);
     }
   }
 
   void Visible(bool state) noexcept {
     if (g_Api && g_Api->Menu_SetWidgetMeta && widget_id_) {
-      g_Api->Menu_SetWidgetMeta(widget_id_, 3, {}, state);
+      g_Api->Menu_SetWidgetMeta(widget_id_, kMenuMetaVisible, {}, state);
     }
   }
 
@@ -515,6 +521,83 @@ public:
     this->SetCallback(std::forward<Fn>(cb), false);
     return *this;
   }
+};
+
+// ==================== DECLARATIVE WIDGET DEPENDENCIES (SAM-76, high sugar) ===
+//
+// Low-level equivalent — ручной fan-out в SetCallback мастера, как было в
+// plugins/example_umbrella.cpp до портирования на этот сахар:
+//
+//   master_.SetCallback([this] {
+//     const bool off = !master_;
+//     dep_a_.Disabled(off); dep_b_.Disabled(off); // + строка на каждый виджет
+//   }, true);
+//
+// Классы ошибок ручного варианта: (1) виджет, забытый в списке, молча живёт
+// своей жизнью при выключенном мастере; (2) порядок колбэков значим (второй
+// читает состояние, взведённое первым); (3) без force_call(true) начальное
+// состояние не применено. MenuSync держит ОДИН список пар {зависимый, мастер}
+// и применяет его одним Refresh(): новый виджет — одна строка Follow, забыть
+// негде, порядка нет. Транспорт — те же вербы Menu_GetBool/Menu_SetWidgetMeta,
+// что у Get()/Disabled() выше (нового ABI нет); состояние — только этот
+// объект-член скрипта (фиксированный массив на 8 правил, без колбэков,
+// аллокаций и скрытых подписок).
+//
+// Канонический вызов — из колбэка мастера (ноль цены в тике):
+//
+//   sync_.Follow(dep_a_, master_); sync_.Follow(dep_b_, master_);
+//   master_.SetCallback([this] { sync_.Refresh(); }, true);
+//
+// Refresh() идемпотентен, его можно звать и каждый тик, но это вербы в хост
+// на каждый кадр — событие дешевле. invert — для «активен, пока мастер
+// выключен». UI::Var<bool> участвует через Id() (см. UI ниже).
+class MenuSync {
+public:
+  struct Rule {
+    uint64_t target = 0;
+    uint64_t source = 0;
+    bool invert = false;
+  };
+  static constexpr size_t kMaxRules = 8;
+
+private:
+  Rule rules_[kMaxRules]{};
+  uint8_t count_ = 0;
+
+public:
+  constexpr MenuSync() noexcept = default;
+
+  // Источник — bool-виджет (CMenuSwitch / UI::Var<bool>: Get() возвращает
+  // bool, чтение идёт вербом Menu_GetBool); приёмник — любой виджет с Id().
+  // Fail closed: нулевые id и переполнение капа (возврат false) правило не
+  // создают. Не-bool источник не скомпилируется: Get() обязан вернуть bool.
+  template <typename DstW, typename SrcW>
+    requires(requires(const DstW &d, const SrcW &s) {
+      { d.Id() } -> std::convertible_to<uint64_t>;
+      { s.Id() } -> std::convertible_to<uint64_t>;
+      { s.Get() } -> std::same_as<bool>;
+    })
+  bool Follow(const DstW &dst, const SrcW &src, bool invert = false) noexcept {
+    if (count_ >= kMaxRules || dst.Id() == 0 || src.Id() == 0)
+      return false;
+    rules_[count_++] = Rule{dst.Id(), src.Id(), invert};
+    return true;
+  }
+
+  void Refresh() noexcept {
+    if (!detail::g_Api || !detail::g_Api->Menu_GetBool ||
+        !detail::g_Api->Menu_SetWidgetMeta)
+      return;
+    for (uint8_t i = 0; i < count_; ++i) {
+      const bool on = detail::g_Api->Menu_GetBool(rules_[i].source);
+      const bool off = rules_[i].invert ? on : !on;
+      detail::g_Api->Menu_SetWidgetMeta(rules_[i].target,
+                                       detail::kMenuMetaDisabled, {}, off);
+    }
+  }
+
+  uint8_t Size() const noexcept { return count_; }
+  bool Empty() const noexcept { return count_ == 0; }
 };
 
 class CMenuGroup {
@@ -817,6 +900,13 @@ public:
       return detail::g_Api->Menu_GetFloat(id_);
     else
       return def_;
+  }
+
+  // Id виджета для MenuSync::Follow (та же ленивая инициализация, что у
+  // Get(): первый вызов создаёт виджет). 0 — виджет не создан (нет хоста).
+  uint64_t Id() const noexcept {
+    EnsureInit();
+    return id_;
   }
 
   operator T() const noexcept { return Get(); }

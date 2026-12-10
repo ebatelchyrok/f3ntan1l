@@ -10,6 +10,7 @@
 #include "fn/hash.hpp"
 #include "fn/bits.hpp"
 #include "fn/stop_token.hpp"
+#include "fn/time.hpp"
 
 namespace fn {
 

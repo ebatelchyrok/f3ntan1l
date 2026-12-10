@@ -11,6 +11,7 @@
 
 #include "dota/entities.hpp"
 #include "dota/services.hpp"
+#include "fn/strbuf.hpp"
 
 #include <algorithm>
 #include <array>
