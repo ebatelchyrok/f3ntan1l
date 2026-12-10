@@ -25,6 +25,21 @@ pub struct RoleFact {
     pub in_public_api: bool,
 }
 
+/// One ability role evaluated from game facts (SAM-138/K4): the wrapper
+/// value (before) versus the fact-derived value with its source (after).
+/// `after` combines both: trusted facts add roles, wrapper trues survive
+/// as fallback, so coverage never drops while the zip stays.
+#[derive(Debug, Clone)]
+pub struct FactRole {
+    pub ability: String,
+    pub role: String,
+    pub before: bool,
+    pub after: bool,
+    pub source: String,
+    pub states: String,
+    pub in_public_api: bool,
+}
+
 /// Previous-run entity sets, parsed from the snapshot block.
 #[derive(Debug, Default, Clone)]
 pub struct Snapshot {
@@ -66,6 +81,7 @@ pub struct ReportData {
     pub talents: Vec<String>,
     pub kinds: Vec<KindFact>,
     pub roles: Vec<RoleFact>,
+    pub fact_roles: Vec<FactRole>,
     pub extra: Vec<ExtraFact>,
     pub unnamed: Vec<String>,
     pub collisions: Vec<(String, String)>,
@@ -266,6 +282,9 @@ the public API without a CUE pin.\n\n",
         for e in &extra {
             *m.entry(e.source.clone()).or_insert(0) += 1;
         }
+        for f in &d.fact_roles {
+            *m.entry(f.source.clone()).or_insert(0) += 1;
+        }
         counts = m.into_iter().collect();
         counts.sort();
     }
@@ -285,6 +304,61 @@ the public API without a CUE pin.\n\n",
         in_api_roles.len()
     ));
     push_list(&mut out, &in_api_roles);
+    out.push_str("\n## Ability roles from game facts (K4)\n\n");
+    out.push_str(
+        "Coverage before (wrapper-master.zip) -> after (trusted facts OR wrapper\nfallback). Nuke needs VPK KeyValues and is not fact-evaluated here.\n\n| role | before | after |\n|---|---|---|\n",
+    );
+    fn iface_role(iface: &str) -> Option<&str> {
+        match iface {
+            "INuke" => Some("Nuke"),
+            "IDisable" => Some("Disable"),
+            "IShield" => Some("Shield"),
+            "IHealthRestore" => Some("HealthRestore"),
+            "IManaRestore" => Some("ManaRestore"),
+            _ => None,
+        }
+    }
+    for role in ["Nuke", "Disable", "Shield", "HealthRestore", "ManaRestore"] {
+        let before = d
+            .roles
+            .iter()
+            .filter(|r| iface_role(&r.iface) == Some(role))
+            .count();
+        let delta: i64 = d
+            .fact_roles
+            .iter()
+            .filter(|f| f.role == role)
+            .map(|f| match (f.before, f.after) {
+                (false, true) => 1,
+                (true, false) => -1,
+                _ => 0,
+            })
+            .sum();
+        out.push_str(&format!("| {role} | {before} | {} |\n", before as i64 + delta));
+    }
+    let mut verdicts: Vec<&FactRole> = d.fact_roles.iter().collect();
+    verdicts.sort_by(|a, b| a.ability.cmp(&b.ability).then(a.role.cmp(&b.role)));
+    out.push_str("\nVerdicts (fact value differs from wrapper):\n\n");
+    let vitems: Vec<String> = verdicts
+        .iter()
+        .map(|f| {
+            let states = if f.states.is_empty() {
+                String::new()
+            } else {
+                format!(" [{}]", f.states)
+            };
+            format!(
+                "{}.{}: wrapper={} facts={} ({}){}",
+                f.ability,
+                f.role,
+                f.before,
+                f.after,
+                f.source,
+                states
+            )
+        })
+        .collect();
+    push_list(&mut out, &vitems);
     out.push_str("\n## Keys without type or name\n\n");
     out.push_str(&format!("Specials without sourced type ({}):\n\n", untyped.len()));
     push_list(&mut out, &untyped);
@@ -442,6 +516,15 @@ mod tests {
                 iface: "INuke".to_string(),
                 in_public_api: true,
             }],
+            fact_roles: vec![FactRole {
+                ability: "lion_voodoo".to_string(),
+                role: "Disable".to_string(),
+                before: false,
+                after: true,
+                source: "curated".to_string(),
+                states: "Hexed".to_string(),
+                in_public_api: true,
+            }],
             extra: vec![],
             unnamed: vec![],
             collisions: vec![("Movespeed_2".to_string(), "movespeed2".to_string())],
@@ -457,6 +540,16 @@ mod tests {
         assert!(md.contains("mystery_xyz (float-fallback)"));
         assert!(md.contains("Movespeed_2 (movespeed2)"));
         assert!(md.contains("Baseline: no readable previous snapshot."));
+    }
+
+    #[test]
+    fn report_lists_fact_role_verdicts_and_coverage() {
+        // K4: wrapper-vs-facts coverage rows and the voodoo Disable verdict.
+        let md = render(&data());
+        assert!(md.contains("## Ability roles from game facts (K4)"));
+        assert!(md.contains("| Disable | 0 | 1 |"));
+        assert!(md.contains("| Nuke | 1 | 1 |"));
+        assert!(md.contains("lion_voodoo.Disable: wrapper=false facts=true (curated) [Hexed]"));
     }
 
     #[test]

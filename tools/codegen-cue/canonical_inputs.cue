@@ -22,6 +22,8 @@ codegenInputs: [
     {flag: "--canonical-heroes", note: "canonicalHeroes export", source: "cue"},
     {flag: "--canonical-items", note: "canonicalItems export", source: "cue"},
     {flag: "--canonical-kinds", note: "specialKindTables export", source: "cue"},
+    {flag: "--modifier-states", note: "modifierStates export (K4 modifier semantics)", source: "cue"},
+    {flag: "--ability-modifiers", note: "abilityModifiers export (K4 ability pins)", source: "cue"},
     {flag: "--ability-classes", note: "canonicalAbilityClasses export (class pins)", source: "cue"},
     {flag: "--class-tables", note: "classTables export", source: "cue"},
     {flag: "--orders", note: "canonicalOrders export", source: "cue"},
