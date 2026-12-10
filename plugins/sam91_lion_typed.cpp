@@ -1,7 +1,7 @@
 // SAM-91: Lion через нативный типизированный API.
 //
 // Только типизированные ID и доменные типы: Ability(AbilityId),
-// HasBuff(BuffId)/BuffRemaining, Special<Key> с типом результата из IR,
+// Remaining<buffs::LionVoodoo>(), Special<Key> с типом результата из IR,
 // UnitStream-цепочка (враги/в радиусе/видимые), JudgeOn перед Cast.
 // Ноль строк-имён игры, ноль static_cast на ID, ноль ручных перечислений
 // сущностей. Цели plugins/BUCK подхватывают файл автоматически

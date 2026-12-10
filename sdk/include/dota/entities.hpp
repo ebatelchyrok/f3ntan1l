@@ -16,6 +16,8 @@
 #include "fn/result.hpp"
 #include "fn/vec.hpp"
 
+#include <type_traits>
+
 // Backward-compat alias (AGENTS.md): nx:: is fn:: under another name.
 // Defined here — the common root of all dota/ headers using nx:: — so the
 // alias is visible before every use, including direct includes that bypass
