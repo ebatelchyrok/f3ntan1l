@@ -123,3 +123,33 @@ function Invoke-CodegenLiveGen {
     else { Write-Host "ok codegen live families -> $DestRoot" -ForegroundColor Green
     }
 }
+
+# SAM-135/K1: deterministic build/codegen-report.md (gitignored build
+# artifact). Hermetic inputs + committed headers; VPK only when the oracle
+# exists. The Rust emitter prints the one-line summary with the path.
+function Invoke-CodegenReport {
+    param([string]$DestReport)
+    $ErrorActionPreference = 'Stop'
+    $exe = Get-CodegenExe
+    if (-not (Test-Path $exe)) { throw "codegen: no $exe (сначала just codegen-rs-build)" }
+    $bannerArgs = Get-CodegenBannerArgs
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) 'codegen-gen'
+    New-Item -ItemType Directory -Force $tmp | Out-Null
+    function CueExp($expr, $file) {
+        cue export ./tools/codegen-cue -e $expr --out json -f -o (Join-Path $tmp $file)
+        if ($LASTEXITCODE -ne 0) { throw "codegen: cue export -e $expr failed" }
+        return (Join-Path $tmp $file)
+    }
+    $canon = CueExp 'canonicalSpecialKeys' 'rep_special_keys.json'
+    $kinds = CueExp 'specialKindTables' 'rep_kind_tables.json'
+    $abs = CueExp 'canonicalAbilities' 'rep_abilities.json'
+    $heroes = CueExp 'canonicalHeroes' 'rep_heroes.json'
+    $items = CueExp 'canonicalItems' 'rep_items.json'
+    $buffs = CueExp 'canonicalBuffs' 'rep_buffs.json'
+    $emitArgs = @('--emit', 'codegen-report', '--canonical', $canon, '--canonical-kinds', $kinds, '--prev-kinds', 'sdk/include/dota/generated/special_kinds.gen.hpp', '--canonical-abilities', $abs, '--canonical-heroes', $heroes, '--canonical-items', $items, '--canonical-buffs', $buffs, '--domain-ids', 'sdk/include/dota/generated/domain_ids.gen.hpp', '--out', $DestReport)
+    if (Test-Path 'third_party/wrapper-master.zip') { $emitArgs += @('--wrapper-zip', 'third_party/wrapper-master.zip') }
+    if ($env:FENTANYL_VPK_DIR -and (Test-Path $env:FENTANYL_VPK_DIR)) { $emitArgs += @('--vpk-dir', $env:FENTANYL_VPK_DIR) }
+    & $exe @bannerArgs @emitArgs
+    if ($LASTEXITCODE -ne 0) { throw 'codegen: codegen-report failed' }
+    Write-Host "ok codegen report -> $DestReport" -ForegroundColor Green
+}

@@ -257,6 +257,44 @@ fn split_beh(s: &str) -> HashSet<String> {
         .collect()
 }
 
+/// Wrapper role interfaces in `roles` order (SAM-135/K1 provenance).
+pub const WRAPPER_ROLE_IFACES: [&str; 5] =
+    ["INuke", "IDisable", "IShield", "IHealthRestore", "IManaRestore"];
+
+/// Roles scraped from `wrapper-master.zip`: `ThirdParty` facts naming the
+/// interface that fired (K4 will replace them with KV-derived facts).
+pub fn wrapper_role_facts(w: &WrapperAbility) -> [crate::fact::Fact<bool>; 5] {
+    let mut i = 0;
+    [false, false, false, false, false].map(|_| {
+        let f = crate::fact::Fact::third_party(
+            w.roles[i],
+            format!("wrapper:{}.{}", w.raw, WRAPPER_ROLE_IFACES[i]),
+        );
+        i += 1;
+        f
+    })
+}
+
+/// One behavior token with provenance: KV `AbilityBehavior` is `Kv`,
+/// wrapper-TS tokens are `ThirdParty`.
+pub fn behavior_fact(token: &str, origin: &str) -> crate::fact::Fact<String> {
+    if origin == "kv" {
+        crate::fact::Fact::kv(token.to_string(), format!("AbilityBehavior:{token}"))
+    } else {
+        crate::fact::Fact::third_party(token.to_string(), format!("wrapper:{origin}"))
+    }
+}
+
+/// Hero↔ability link and talent↔special link with provenance: KV-backed
+/// links are `Kv`, anything else is `Heuristic` with a description.
+pub fn link_fact(target: &str, detail: &str, from_kv: bool) -> crate::fact::Fact<String> {
+    if from_kv {
+        crate::fact::Fact::kv(target.to_string(), detail.to_string())
+    } else {
+        crate::fact::Fact::heuristic(target.to_string(), detail.to_string())
+    }
+}
+
 pub struct WrapperAbility {
     pub raw: String,
     pub folder: String,
@@ -267,7 +305,7 @@ pub struct WrapperAbility {
 
 /// Mirror of the wrapper loop: raw name, hero folder, per-file specials,
 /// role flags and behavior tokens. `Abilities/Base/` skipped.
-fn wrapper_abilities(zip_path: &str) -> Result<Vec<WrapperAbility>, String> {
+pub(crate) fn wrapper_abilities(zip_path: &str) -> Result<Vec<WrapperAbility>, String> {
     let file = std::fs::File::open(zip_path)
         .map_err(|e| format!("cannot open wrapper zip {zip_path}: {e}"))?;
     let mut zip = zip::ZipArchive::new(file)
