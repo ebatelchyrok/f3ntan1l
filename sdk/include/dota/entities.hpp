@@ -1884,8 +1884,8 @@ public:
   template <Buff B> Duration Remaining() const noexcept {
     return GetBuff(B::kId).Remaining();
   }
-  template <Buff B> int32_t Stacks() const noexcept {
-    return GetBuff(B::kId).GetStackCount();
+  template <Buff B> ::dota::Stacks Stacks() const noexcept {
+    return GetBuff(B::kId).GetStacks();
   }
   // Unit states from the existing NPC_HasState verbs, not by enumerating
   // modifiers. Sleep/Fear/Taunt/Break have no ModifierState counterpart and
