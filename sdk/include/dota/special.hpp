@@ -17,6 +17,7 @@
 // the low-level `ReadSpecial<T>(key, lvl)` path only.
 
 #include "dota/detail/runtime_bind.hpp"
+#include "dota/jobs.hpp"
 #include "dota/types.hpp"
 #include "dota/units.hpp"
 #include "fn/option.hpp"
@@ -90,6 +91,8 @@ public:
         if (!data_ || !h_.IsValid() || !detail::g_Api ||
             !detail::g_Api->Data_EvalAbilitySpecial)
             return T{};
+        // SAM-84: спешлы сущностей — только из игрового потока.
+        ::dota::jobs::ll::assert_main_thread("entity special read off the game thread");
         return detail::SpecialFromFloat<T>(
             detail::g_Api->Data_EvalAbilitySpecial(h_, data_->key_hash, -1));
     }

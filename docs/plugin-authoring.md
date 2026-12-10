@@ -455,8 +455,9 @@ fn::par::par_for(enemies.Size(), [&](size_t i) {
 // Пул считает, игровой тик забирает: commit — только на main tick.
 auto h = fn::spawn([] { return EvalSnapshot(snap); }); // pool
 t.Spawn([h = std::move(h)]() mutable {                  // game thread
-  if (auto r = h.TryJoin())
-    ApplyOnTick(std::move(r->Value()));
+  if (auto r = h.TryJoin())   // Option<Result<T>>: пусто = ещё не готово
+    if (r->IsOk())            // Err = отменено/упало: коммитить нечего
+      ApplyOnTick(std::move(r->Value()));
 });
 // или senders-пайплайн: Just() | ContinuesOn(WorkerPool()) | Then(work)
 //   | ContinuesOn(GameTick()) | Then(done) — await из dota::Task.

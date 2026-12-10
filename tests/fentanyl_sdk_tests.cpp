@@ -16613,14 +16613,36 @@ bool WaitDone(const std::atomic<int> &f, int want, uint64_t timeout_ms) {
 namespace suite84 {
 struct CountCtx {
   fn::SpinLock* lock = nullptr;
-  std::atomic<int>* total = nullptr;
+  int* total = nullptr;  // plain int: со сломанным локом счёт теряется
 };
 void CountThunk(void* ctx, uint32_t idx) noexcept {
   auto* c = static_cast<CountCtx*>(ctx);
   (void)idx;
   c->lock->lock();
-  c->total->fetch_add(1, std::memory_order_relaxed);
+  ++(*c->total);
   c->lock->unlock();
+}
+struct TryCtx {
+  fn::SpinLock* lock = nullptr;
+  std::atomic<int>* wins = nullptr;
+};
+void TryThunk(void* ctx, uint32_t idx) noexcept {
+  auto* c = static_cast<TryCtx*>(ctx);
+  (void)idx;
+  if (c->lock->try_lock()) {
+    c->wins->fetch_add(1, std::memory_order_relaxed);
+    c->lock->unlock();
+  }
+}
+struct ProbeCtx {
+  const dota::detail::CoreApiTable* api = nullptr;
+  std::atomic<int>* out = nullptr;
+};
+void ProbeThunk(void* ctx) noexcept {
+  auto* c = static_cast<ProbeCtx*>(ctx);
+  const bool main = c->api && c->api->Jobs_IsMainThread &&
+                    c->api->Jobs_IsMainThread();
+  c->out->store(main ? 1 : 0, std::memory_order_release);
 }
 struct OnceCtx {
   fn::Once* once = nullptr;
@@ -16642,17 +16664,27 @@ bool RunSuite84Sam84(const HostBindings& host,
               "pool->tick handoff...\\n");
   CHECK(api->Jobs_ParallelFor != nullptr);
   CHECK(api->Jobs_IsMainThread != nullptr);
-  // 1. SpinLock: взаимоисключение под Jobs_ParallelFor.
+  // 1. SpinLock: взаимоисключение под Jobs_ParallelFor (plain int под локом:
+  // со сломанным/no-op локом счёт теряется; atomic здесь прошёл бы и без лока).
   {
     fn::SpinLock lock;
     CHECK(lock.try_lock());
     lock.unlock();
     CHECK(lock.try_lock());
     lock.unlock();
-    std::atomic<int> total{0};
+    int total = 0;
     suite84::CountCtx ctx{&lock, &total};
     api->Jobs_ParallelFor(256, &suite84::CountThunk, &ctx);
-    CHECK(total.load(std::memory_order_acquire) == 256);
+    CHECK(total == 256);
+    // 1b. try_lock под контендой: пока держим лок, ни один воркер не проходит.
+    lock.lock();
+    std::atomic<int> wins{0};
+    suite84::TryCtx tctx{&lock, &wins};
+    api->Jobs_ParallelFor(64, &suite84::TryThunk, &tctx);
+    CHECK(wins.load(std::memory_order_acquire) == 0);
+    lock.unlock();
+    CHECK(lock.try_lock());
+    lock.unlock();
   }
   // 2. Once: ровно один запуск под ParallelFor, остальные ждут готовности.
   {
@@ -16669,6 +16701,20 @@ bool RunSuite84Sam84(const HostBindings& host,
   CHECK(dota::jobs::is_main_thread());
   dota::jobs::ll::assert_main_thread("suite84 game-thread probe");
   dota::jobs::assert_main_thread("suite84 game-thread probe");
+  // 3b. Ветка false: на воркере пула is_main_thread() == false. Сам
+  // assert_main_thread там не зовём — это FN_ASSERT (аборт), проверяется
+  // только предикат, который его сторожит.
+  {
+    CHECK(api->Jobs_EnqueueAsync != nullptr);
+    std::atomic<int> worker_says_main{-1};
+    suite84::ProbeCtx pctx{api, &worker_says_main};
+    api->Jobs_EnqueueAsync(&suite84::ProbeThunk, &pctx, 0x84AAULL);
+    const uint64_t t0 = GetTickCount64();
+    while (worker_says_main.load(std::memory_order_acquire) == -1 &&
+           GetTickCount64() - t0 < 10000)
+      Sleep(1);
+    CHECK(worker_says_main.load(std::memory_order_acquire) == 0);
+  }
   // 4. Пул -> игровой поток: работа на WorkerPool, завершение на GameTick,
   // проверяется pump'ом host.Tick (тот же приём, что в Suite 22).
   {

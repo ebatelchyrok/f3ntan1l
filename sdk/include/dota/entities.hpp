@@ -1158,11 +1158,13 @@ public:
                                       const CNPC &target) const noexcept;
   fn::Result<bool, CastError> CanCast(const CNPC &target) const noexcept;
   float Special(SpecialKey key, int32_t lvl = -1) const noexcept {
-    return (h_.IsValid() && detail::g_Api &&
-            detail::g_Api->Data_EvalAbilitySpecial)
-               ? detail::g_Api->Data_EvalAbilitySpecial(
-                     h_, static_cast<Hash32>(key), lvl)
-               : 0.0f;
+    if (!h_.IsValid() || !detail::g_Api ||
+        !detail::g_Api->Data_EvalAbilitySpecial)
+      return 0.0f;
+    // SAM-84: спешлы сущностей — только из игрового потока.
+    ::dota::jobs::ll::assert_main_thread("entity special read off the game thread");
+    return detail::g_Api->Data_EvalAbilitySpecial(h_,
+                                                  static_cast<Hash32>(key), lvl);
   }
   // Typed special read: the C++ type comes from the IR kind table
   // (SpecialType<Key>), so a stale special fails at compile time.

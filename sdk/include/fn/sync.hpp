@@ -28,16 +28,23 @@ public:
 
     void lock() noexcept {
         // Быстрый путь — однократный захват; медленный — пауза, затем yield.
+        // YieldNow возвращает true, когда задаче пора сворачиваться (stop при
+        // OnUnload): помогать пулу дальше нельзя (чужой узел при дренировании
+        // трогать небезопасно), поэтому помощь отключается навсегда, спин —
+        // только на паузе. Семантика мьютекса сохраняется: выходим только с
+        // захваченным флагом; секции обязаны оставаться короткими.
         uint32_t spins = 0;
+        bool stop_seen = false;
         while (flag_.test_and_set(std::memory_order_acquire)) {
             if (spins < 256) {
                 _mm_pause();
                 ++spins;
-            } else if (::dota::detail::g_Api &&
+            } else if (!stop_seen && ::dota::detail::g_Api &&
                        ::dota::detail::g_Api->Jobs_YieldNow) {
                 // Хост-API вместо сна: воркер крадёт чужую работу, игровой
                 // поток просто крутит паузу (YieldNow там — no-op хоста).
-                ::dota::detail::g_Api->Jobs_YieldNow();
+                if (::dota::detail::g_Api->Jobs_YieldNow())
+                    stop_seen = true;
             } else {
                 _mm_pause();
             }
@@ -80,11 +87,18 @@ public:
             state_.store(2, std::memory_order_release);
             return true;
         }
+        // YieldNow возвращает true, когда задаче пора сворачиваться (stop при
+        // OnUnload): помощь пулу отключается (см. SpinLock::lock), ждём только
+        // на паузе. Ранний выход невозможен: Once обязан дождаться готовности.
+        bool stop_seen = false;
         while (state_.load(std::memory_order_acquire) != 2) {
-            if (::dota::detail::g_Api && ::dota::detail::g_Api->Jobs_YieldNow)
-                ::dota::detail::g_Api->Jobs_YieldNow();
-            else
+            if (!stop_seen && ::dota::detail::g_Api &&
+                ::dota::detail::g_Api->Jobs_YieldNow) {
+                if (::dota::detail::g_Api->Jobs_YieldNow())
+                    stop_seen = true;
+            } else {
                 _mm_pause();
+            }
         }
         return false;
     }
