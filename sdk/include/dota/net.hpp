@@ -2,6 +2,7 @@
 
 #include "dota/entities.hpp"
 #include "dota/async.hpp"
+#include "dota/proto_wire.hpp"
 
 namespace dota::net {
 
@@ -53,22 +54,67 @@ struct PacketInterceptHolder : NetInterceptNode {
     }
 };
 
+// Shared tail of interceptor registration: asks the host for an id and
+// links the node into the unload-swept list. Failure destroys the node.
+inline uint64_t LinkInterceptor(bool is_recv, uint32_t msg_id,
+        uint8_t (*thunk)(void* ctx, void* payload, size_t size),
+        NetInterceptNode* node, int32_t priority) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Net_InterceptPacket) {
+        if (node != nullptr && node->destroy_fn != nullptr) node->destroy_fn(node);
+        return 0ULL;
+    }
+    if (thunk == nullptr || node == nullptr) return 0ULL;
+    const uint64_t id = detail::g_Api->Net_InterceptPacket(
+        is_recv, msg_id, thunk, node, priority);
+    if (id == 0ULL) {
+        node->destroy_fn(node);
+        return 0ULL;
+    }
+    node->id = id;
+    node->next = g_NetInterceptors;
+    g_NetInterceptors = node;
+    return id;
+}
+
 template <typename ProtoMsg, typename HandlerFn>
 inline uint64_t RegisterInterceptor(bool is_recv, HandlerFn&& handler, int32_t priority) noexcept {
-    if (!detail::g_Api || !detail::g_Api->Net_InterceptPacket) return 0ULL;
     using DecayFn = std::decay_t<HandlerFn>;
     using Holder  = PacketInterceptHolder<ProtoMsg, DecayFn>;
     auto* h = new Holder(std::forward<HandlerFn>(handler));
-    const uint64_t id = detail::g_Api->Net_InterceptPacket(
-        is_recv, MsgIdOf<ProtoMsg>(), &Holder::Thunk, h, priority);
-    if (id == 0ULL) {
-        delete h;
-        return 0ULL;
+    return LinkInterceptor(is_recv, MsgIdOf<ProtoMsg>(), &Holder::Thunk, h, priority);
+}
+
+// Wire-aware holder: the handler takes a zero-copy ProtoView over the
+// packet bytes (never a struct cast), so real protobuf payloads decode.
+// Null/empty payloads report Pass without calling the handler (the mock GC
+// observe path fires recv interceptors with an empty payload).
+template <typename Msg, typename DecayFn>
+struct ViewInterceptHolder : NetInterceptNode {
+    DecayFn fn;
+
+    template <typename Fn>
+    explicit ViewInterceptHolder(Fn&& f) noexcept(std::is_nothrow_constructible_v<DecayFn, Fn&&>)
+        : NetInterceptNode{0ULL, nullptr, &Destroy}, fn(std::forward<Fn>(f)) {}
+
+    static uint8_t Thunk(void* ctx, void* payload, size_t size) {
+        if (ctx == nullptr || payload == nullptr || size == 0)
+            return static_cast<uint8_t>(PacketAction::Pass);
+        const proto::ProtoView view{payload, size};
+        return static_cast<uint8_t>(
+            static_cast<ViewInterceptHolder*>(ctx)->fn(view));
     }
-    h->id = id;
-    h->next = g_NetInterceptors;
-    g_NetInterceptors = h;
-    return id;
+
+    static void Destroy(NetInterceptNode* node) noexcept {
+        delete static_cast<ViewInterceptHolder*>(node);
+    }
+};
+
+template <typename Msg, typename HandlerFn>
+inline uint64_t RegisterViewInterceptor(bool is_recv, HandlerFn&& handler, int32_t priority) noexcept {
+    using DecayFn = std::decay_t<HandlerFn>;
+    using Holder  = ViewInterceptHolder<Msg, DecayFn>;
+    auto* h = new Holder(std::forward<HandlerFn>(handler));
+    return LinkInterceptor(is_recv, MsgIdOf<Msg>(), &Holder::Thunk, h, priority);
 }
 
 inline void CleanupPluginNetInterceptors() noexcept {
@@ -104,6 +150,19 @@ inline uint64_t InterceptSend(HandlerFn&& handler, int32_t priority = 100) noexc
 template <typename ProtoMsg, typename HandlerFn>
 inline uint64_t InterceptRecv(HandlerFn&& handler, int32_t priority = 100) noexcept {
     return detail_net::RegisterInterceptor<ProtoMsg>(true, std::forward<HandlerFn>(handler), priority);
+}
+
+// Wire-aware interceptors (SAM-94): the handler receives a zero-copy
+// proto::ProtoView over the packet bytes and returns Pass / Mutated / Drop.
+// The message type only pins the L0 route id; no struct cast happens.
+template <typename Msg, typename HandlerFn>
+inline uint64_t InterceptSendView(HandlerFn&& handler, int32_t priority = 100) noexcept {
+    return detail_net::RegisterViewInterceptor<Msg>(false, std::forward<HandlerFn>(handler), priority);
+}
+
+template <typename Msg, typename HandlerFn>
+inline uint64_t InterceptRecvView(HandlerFn&& handler, int32_t priority = 100) noexcept {
+    return detail_net::RegisterViewInterceptor<Msg>(true, std::forward<HandlerFn>(handler), priority);
 }
 
 inline void Unintercept(uint64_t id) noexcept {
