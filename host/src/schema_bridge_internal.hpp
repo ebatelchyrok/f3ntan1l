@@ -1945,10 +1945,10 @@ class HostJobSystem {
   // Cancel/Shutdown) между чтением кэша и inc делает inc транзиентным на живом
   // pooled-объекте (unmap нет до деструктора пула) — откатываем DetachCounted
   // и идём медленным путём. Ложный inc/dec самокорректируется, UAF невозможен.
-  // Проверка stopping_ — дважды: до RouteNode (быстрый отказ) и после (дешёвый
-  // acquire-load; в окне останова — assist под mtx_, закрывающий гонку
-  // «push после Pop-дрейна Shutdown»: без него handle выдан, воркеров нет,
-  // Join2 висел бы вечно).
+  // Проверка — дважды: stopping_ до RouteNode (быстрый отказ) и stopping_ +
+  // started_ после (дешёвые acquire-load; в окне останова — assist под mtx_,
+  // закрывающий гонку «push после Pop-дрейна Shutdown»: без него handle выдан,
+  // воркеров нет, Join2 висел бы вечно).
   SubmitResult SubmitNode(JobNode *n) {
     SubmitCacheEntry &c = tl_SubmitCache;
     const uint64_t entry_epoch = struct_epoch_.load(std::memory_order_acquire);
@@ -1977,17 +1977,38 @@ class HostJobSystem {
       DetachCounted(n);
       return SubmitResult::kRefused;
     }
-    if (!stopping_.load(std::memory_order_acquire))
+    // Быстрый путь — только при живом пуле: после завершённого Shutdown
+    // (stopping_=false, started_=false, worker_count_=0) handle выдавать
+    // нельзя — узел остался бы в кольце без воркеров и Join2 висел бы вечно.
+    // Симметрично условию assist ниже (stopping_ || !started_).
+    if (!stopping_.load(std::memory_order_acquire) &&
+        started_.load(std::memory_order_acquire))
       return SubmitResult::kOk;
     bool voided = false;
     {
       std::lock_guard<std::mutex> lock(mtx_);
       if (stopping_.load(std::memory_order_acquire) ||
           !started_.load(std::memory_order_acquire)) {
-        const bool found = AssistShutdownDrainLocked(n);
+        bool found = AssistShutdownDrainLocked(n);
+        // Кольцо Вьюкова: Pop останавливается на незавершённой публикации
+        // (чужой резерв tail выигран, seq-store ещё не виден) — наш уже
+        // опубликованный узел может прятаться за чужим резервом, и однократный
+        // дрейн его не снимет (state остался бы queued → ложный kOk с сиротой
+        // в кольце без воркеров). Издатель публикует без локов (Push lock-free;
+        // mtx_ в RouteNode берётся только после публикации), поэтому повторный
+        // дрейн с паузой сходится: чужой узел либо публикуется и снимается
+        // нами, либо забирается соперником (run/drop/abandon — state уходит из
+        // queued). Вечного ожидания нет: окно резерв→публикация — несколько
+        // store без блокировок (тот же приём, что спин Push на seq ячейки).
+        while (!found) {
+          if (n->state.load(std::memory_order_acquire) != JobNode::kQueued)
+            break; // running/done — исполняется, cancelled — снят соперником
+          YieldProcessor();
+          found = AssistShutdownDrainLocked(n);
+        }
         // Узел мог снять конкурент (Shutdown-дрейн/второй assist): тогда он уже
         // терминален (abandon), handle выдавать нельзя. Живой узел чужого pop'а
-        // — queued/running/done: его доставят (run/drop), handle валиден.
+        // — running/done: его доставят (run/drop), handle валиден.
         voided = found || (n->state.load(std::memory_order_acquire) ==
                            JobNode::kCancelled);
       }
@@ -3227,18 +3248,25 @@ public:
   }
 
   // Терминальность handle: stale generation (узел переиспользован или слот не
-  // выдавался) считается завершённым; иначе — терминальное state при том же
-  // generation (второй recheck закрывает окно recycle между чтениями: bump
-  // поколения при FreeNode идёт строго до ResetPayload/reuse).
+  // выдавался) считается завершённым. Два чтения generation вокруг чтения
+  // state: mismatch любого из них с hg означает, что наша инкарнация уже
+  // завершилась и узел освобождён/переиспользован (bump при FreeNode/Abandon
+  // строго предшествует ResetPayload/reuse), — handle терминален, даже если
+  // прочитанный state выглядит терминальным или живым. Совпадение обоих чтений
+  // доказывает, что прочитанный state принадлежит нашей инкарнации (других
+  // мутаций state/gen у неё нет: run/drop ставят терминальный state той же
+  // инкарнации и лишь затем идёт bump), — терминален iff state done/cancelled.
+  // Однократный recheck только в done-ветви неверен: recycle между чтениями
+  // даёт false для устаревшего handle, и stale-Join2 ждёт чужую инкарнацию.
   // Порядок: generation relaxed (толерантное сравнение, гонки нет — см.
   // WaitHandle), state acquire (пара к release-публикации завершения).
   bool IsHandleTerminal(JobNode *n, uint32_t hg) const noexcept {
-    if (n->generation.load(std::memory_order_relaxed) != hg)
-      return true;
+    const uint32_t g1 = n->generation.load(std::memory_order_relaxed);
     const uint32_t st = n->state.load(std::memory_order_acquire);
-    if (st == JobNode::kDone || st == JobNode::kCancelled)
-      return n->generation.load(std::memory_order_relaxed) == hg;
-    return false;
+    const uint32_t g2 = n->generation.load(std::memory_order_relaxed);
+    if (g1 != hg || g2 != hg)
+      return true;
+    return st == JobNode::kDone || st == JobNode::kCancelled;
   }
 
   // Декодер handle → узел без локов: slab-память живёт до деструктора пула
