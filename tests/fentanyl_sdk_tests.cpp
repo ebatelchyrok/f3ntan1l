@@ -7,6 +7,7 @@
 #include <dota/proto_wire.hpp>
 #include <fn/math.hpp>
 #include <fn/reflect.hpp>
+#include <fn/sync.hpp>
 #include <fn/views.hpp>
 
 #include <Windows.h>
@@ -16609,6 +16610,95 @@ bool WaitDone(const std::atomic<int> &f, int want, uint64_t timeout_ms) {
 
 } // namespace suite121
 
+namespace suite84 {
+struct CountCtx {
+  fn::SpinLock* lock = nullptr;
+  std::atomic<int>* total = nullptr;
+};
+void CountThunk(void* ctx, uint32_t idx) noexcept {
+  auto* c = static_cast<CountCtx*>(ctx);
+  (void)idx;
+  c->lock->lock();
+  c->total->fetch_add(1, std::memory_order_relaxed);
+  c->lock->unlock();
+}
+struct OnceCtx {
+  fn::Once* once = nullptr;
+  std::atomic<int>* runs = nullptr;
+};
+void OnceThunk(void* ctx, uint32_t idx) noexcept {
+  auto* c = static_cast<OnceCtx*>(ctx);
+  (void)idx;
+  if (c->once->CallOnce([&]() noexcept {
+        c->runs->fetch_add(1, std::memory_order_relaxed);
+      })) {
+  }
+}
+} // namespace suite84
+
+bool RunSuite84Sam84(const HostBindings& host,
+                     const dota::detail::CoreApiTable* api) {
+  std::printf("[Suite 84] SAM-84 sync primitives, main-thread guard, "
+              "pool->tick handoff...\\n");
+  CHECK(api->Jobs_ParallelFor != nullptr);
+  CHECK(api->Jobs_IsMainThread != nullptr);
+  // 1. SpinLock: взаимоисключение под Jobs_ParallelFor.
+  {
+    fn::SpinLock lock;
+    CHECK(lock.try_lock());
+    lock.unlock();
+    CHECK(lock.try_lock());
+    lock.unlock();
+    std::atomic<int> total{0};
+    suite84::CountCtx ctx{&lock, &total};
+    api->Jobs_ParallelFor(256, &suite84::CountThunk, &ctx);
+    CHECK(total.load(std::memory_order_acquire) == 256);
+  }
+  // 2. Once: ровно один запуск под ParallelFor, остальные ждут готовности.
+  {
+    fn::Once once;
+    CHECK(!once.IsDone());
+    std::atomic<int> runs{0};
+    suite84::OnceCtx ctx{&once, &runs};
+    api->Jobs_ParallelFor(64, &suite84::OnceThunk, &ctx);
+    CHECK(runs.load(std::memory_order_acquire) == 1);
+    CHECK(once.IsDone());
+  }
+  // 3. Game-thread guard: на игровом потоке — true и no-op диагностика.
+  CHECK(dota::jobs::ll::is_main_thread());
+  CHECK(dota::jobs::is_main_thread());
+  dota::jobs::ll::assert_main_thread("suite84 game-thread probe");
+  dota::jobs::assert_main_thread("suite84 game-thread probe");
+  // 4. Пул -> игровой поток: работа на WorkerPool, завершение на GameTick,
+  // проверяется pump'ом host.Tick (тот же приём, что в Suite 22).
+  {
+    std::atomic<int> saw_main{-1};
+    fn::exec::AsyncSlot<int> slot;
+    auto sender =
+        fn::exec::Just(21) |
+        fn::exec::ContinuesOn(fn::exec::WorkerPool()) |
+        fn::exec::Then([](int v) noexcept { return v * 2; }) |
+        fn::exec::ContinuesOn(fn::exec::GameTick()) |
+        fn::exec::Then([&saw_main, api](int v) noexcept {
+          saw_main.store(api && api->Jobs_IsMainThread &&
+                                 api->Jobs_IsMainThread()
+                             ? 1
+                             : 0,
+                         std::memory_order_release);
+          return v + 1;
+        });
+    CHECK(slot.Start(std::move(sender)));
+    for (int i = 0; i < 10000 && slot.IsPending(); ++i)
+      host.Tick(200u + static_cast<uint32_t>(i), 0.033f);
+    CHECK(slot.IsReady());
+    auto res = slot.TakeResult();
+    CHECK(res.HasValue() && res->IsOk() && res->Value() == 43);
+    CHECK(saw_main.load(std::memory_order_acquire) == 1);
+  }
+  std::printf("[Suite 84] PASSED\\n");
+  return true;
+}
+
 bool RunSuite121_R6(const HostBindings &host,
                     const dota::detail::CoreApiTable *api) {
   using namespace suite121;
@@ -17202,6 +17292,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite94Sam94(host, api);
   ok = ok && RunSuite113Sam113();
   ok = ok && RunSuite121_R6(host, api);
+  ok = ok && RunSuite84Sam84(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

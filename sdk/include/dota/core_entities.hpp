@@ -313,6 +313,8 @@ public:
 
   template <typename T>
   T ReadSpecial(SpecialKey key, int32_t lvl = -1) const noexcept {
+    // SAM-84: спешлы сущностей — только из игрового потока.
+    ::dota::jobs::ll::assert_main_thread("entity special read off the game thread");
     float raw = detail::g_Api ? detail::g_Api->Data_EvalAbilitySpecial(
                                     h_, static_cast<Hash32>(key), lvl)
                               : 0.0f;

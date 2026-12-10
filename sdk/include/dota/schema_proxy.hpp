@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dota/detail/abi_autogen.hpp"
+#include "dota/jobs.hpp"
 
 namespace dota::detail {
 
@@ -22,6 +23,9 @@ inline T ReadSchemaFieldByChain(Handle h, Hash32 mod_hash,
                                 std::span<const Hash32> path,
                                 T fallback = T{}, bool *ok = nullptr) noexcept {
     if (ok) *ok = false;
+    // SAM-84: сущности — только из игрового потока; с воркера читать колонки
+    // SnapshotView (там свой AssertSnapshotReadable). Без верба — no-op.
+    ::dota::jobs::ll::assert_main_thread("entity schema read off the game thread");
     if (!h.IsValid() || !g_Api || !g_Api->Schema_ReadField || path.empty()) return fallback;
     if constexpr (std::is_same_v<T, Handle>) {
         CHandle ch{};
@@ -63,6 +67,8 @@ template <typename T>
 inline bool WriteSchemaFieldByChain(Handle h, Hash32 mod_hash,
                                     std::span<const Hash32> path,
                                     const T &val) noexcept {
+    // SAM-84: запись полей сущностей — только из игрового потока.
+    ::dota::jobs::ll::assert_main_thread("entity schema write off the game thread");
     if (!h.IsValid() || !g_Api || !g_Api->Schema_WriteClientField || path.empty()) return false;
     if constexpr (std::is_same_v<T, Handle>) {
         const CHandle wire = CHandle::FromHandle(val);
