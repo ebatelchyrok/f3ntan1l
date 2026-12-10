@@ -14,6 +14,18 @@ dota_plugin(
     src = "test_omni_plugin.cpp",
 )
 
+# Consumer-TU gate (SAM-102): SDK umbrella headers compiled standalone, the
+# way a third-party TU includes them. Rides in //tests/... (just build).
+cxx_binary(
+    name = "sdk_consumer",
+    srcs = ["sdk_consumer.cpp"],
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    linker_flags = DOTA_DLL_LINKER_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
 cxx_binary(
     name = "fentanyl_sdk_tests",
     srcs = ["fentanyl_sdk_tests.cpp"],
