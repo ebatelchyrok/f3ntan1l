@@ -29,6 +29,7 @@
 #include "dota/map_data.hpp"
 #include "dota/par_query.hpp"
 #include "dota/phase.hpp"
+#include "dota/plugin.hpp"
 #if __has_include("dota/generated/loc_tokens.gen.hpp")
 #include "dota/generated/loc_tokens.gen.hpp"
 #endif

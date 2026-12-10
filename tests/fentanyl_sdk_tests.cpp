@@ -39,6 +39,7 @@
 #include "../plugins/sam63_farm_assist_low.cpp"
 #include "../plugins/sam63_map_aware_low.cpp"
 #include "../plugins/sam63_threat_par_low.cpp"
+#include "../plugins/sam126_lion_combo.cpp"
 #undef DOTA_SCRIPT
 
 // SAM-111: трейс-кольцо пула — header-only, зависит только от std/WinAPI.
@@ -13096,6 +13097,119 @@ bool RunSuite41(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE 43: SAM-126 Plugin<T> ====================
+// Новая форма плагина исполняется здесь напрямую: класс включён в TU,
+// проводка — через Plugin<Sam126LionCombo>::Register (та же, что порождает
+// DotaPluginEntry в plugins/sam126_lion_combo.cpp).
+bool RunSuite43Sam126(const HostBindings &host,
+                      const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 43] SAM-126 Plugin<T> (phased orders, RAII unload)...\n");
+  const auto saved_phase = dota::PhaseBeacon::Current();
+  host.MockReset();
+  host.MockSetTime(300.0f, 270.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo lion_info{};
+  lion_info.kind = EntityKind::Hero;
+  lion_info.team = Team::Radiant;
+  lion_info.is_alive = true;
+  lion_info.is_dormant = false;
+  lion_info.pos = {0.0f, 0.0f, 128.0f};
+  lion_info.hp = 850.0f;
+  lion_info.max_hp = 1000.0f;
+  lion_info.mana = 600.0f;
+  lion_info.max_mana = 700.0f;
+  lion_info.move_speed = 300.0f;
+  lion_info.attack_range = 670;
+  lion_info.level = 6;
+  const uint64_t lion_raw = host.MockSpawnUnit(&lion_info, "npc_dota_hero_lion",
+                                               "C_DOTA_BaseNPC_Hero", true);
+
+  ActionInfo finger_info{};
+  finger_info.slot = 3;
+  finger_info.level = 1;
+  finger_info.is_learned = true;
+  finger_info.is_ready = true;
+  finger_info.mana_cost = 200.0f;
+  finger_info.cast_range = 900.0f;
+  finger_info.cast_point = 0.3f;
+  finger_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  const uint64_t finger_raw =
+      host.MockAddAction(lion_raw, &finger_info, "lion_finger_of_death", 0, 0);
+  host.MockSetSpecialValue(finger_raw,
+                           static_cast<uint32_t>(SpecialKey::Damage), 600.0f);
+  host.MockSetActionCooldown(finger_raw, 0.0f, 0.0f);
+
+  HeroInfo axe_info{};
+  axe_info.kind = EntityKind::Hero;
+  axe_info.team = Team::Dire;
+  axe_info.is_alive = true;
+  axe_info.is_dormant = false;
+  axe_info.pos = {420.0f, 0.0f, 128.0f};
+  axe_info.hp = 400.0f;
+  axe_info.max_hp = 1000.0f;
+  axe_info.mana = 300.0f;
+  axe_info.max_mana = 300.0f;
+  axe_info.move_speed = 310.0f;
+  axe_info.attack_range = 150;
+  axe_info.level = 6;
+  const uint64_t axe_raw = host.MockSpawnUnit(&axe_info, "npc_dota_hero_axe",
+                                              "C_DOTA_BaseNPC_Hero", false);
+  host.Tick(1, 0.033f);
+  (void)PopAllOrders(host);
+
+  const size_t hooks_base = detail::g_PluginSubscriptions.hook_count;
+  dota::Plugin<Sam126LionCombo> desc{.name = "Lion combo", .lane_weight = 1};
+  dota::PluginCallbacks cb{};
+  CHECK(desc.Register(api, &cb));
+  CHECK(cb.instance != nullptr);
+  CHECK(cb.OnLoad(cb.instance));
+  auto *plug = static_cast<Sam126LionCombo *>(cb.instance);
+  CHECK(detail::g_PluginSubscriptions.hook_count > hooks_base);
+
+  // Фаза Think: решение принято и отложено, ордеров нет.
+  OrderEvent got[4]{};
+  dota::PhaseBeacon::SetCurrent(dota::TickPhase::Think);
+  api->Hook_Publish(Topic::OnUpdate, nullptr, 0);
+  CHECK(host.MockPopOrders(got, 4) == 0);
+  CHECK(plug->PendingSize() == 1);
+
+  // Фаза Orders: ровно один CastTarget по цели, маяк — Orders.
+  dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
+  api->Hook_Publish(Topic::OnUpdate, nullptr, 0);
+  CHECK(host.MockPopOrders(got, 4) == 1);
+  CHECK(got[0].order == Enum::UnitOrder::CastTarget);
+  CHECK(got[0].issuer == Handle{lion_raw});
+  CHECK(got[0].ability == Handle{finger_raw});
+  CHECK(got[0].target_unit == Handle{axe_raw});
+  CHECK(plug->PendingSize() == 0);
+
+  // Tick::Spawn: висящие продолжения (callable + корутина §3.1) не текут,
+  // если выгрузка застала их в очереди: Jobs_CancelByOwner дропает очередь
+  // без вызова Thunk, квоту и деструктор Fn возвращает sweep трекера.
+  const size_t quota_before_spawn = api->Crt_GetQuotaUsedBytes();
+  dota::Tick<dota::TickPhase::Think> think_tick{};
+  think_tick.Spawn([]() noexcept {});
+  think_tick.Spawn(dota::Task<void>::Completed());
+  CHECK(api->Crt_GetQuotaUsedBytes() > quota_before_spawn);
+
+  // Выгрузка: OnUnload + снятие всех подписок плагина. Дальнейшие
+  // публикации топиков — тишина (подписки мертвы, падений нет).
+  cb.OnUnload(cb.instance);
+  CHECK(detail::g_PluginSubscriptions.hook_count == hooks_base);
+  dota::PhaseBeacon::SetCurrent(dota::TickPhase::Think);
+  api->Hook_Publish(Topic::OnUpdate, nullptr, 0);
+  dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
+  api->Hook_Publish(Topic::OnUpdate, nullptr, 0);
+  CHECK(host.MockPopOrders(got, 4) == 0);
+
+  dota::PhaseBeacon::SetCurrent(saved_phase);
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  host.MockReset();
+  std::printf("[Suite 43] PASSED\n");
+  return true;
+}
+
 // ==================== SUITE 40 (SAM-62 verb coverage) ====================
 // Runs as RunSuite40Sam62: dev already defines RunSuite40 (SAM-65 reference
 // practices) with the same signature. Both run from main().
@@ -16012,6 +16126,7 @@ int main(int argc, char **argv) {
   // вызовы SAM-62 мигрированы под канон §4.2, обе сьюты зелёные рядом.
   ok = ok && RunSuite40Sam62(host, api);
   ok = ok && RunSuite42(host, api);
+  ok = ok && RunSuite43Sam126(host, api);
   ok = ok && RunSuite40Sam63(host, api);
   // RunSuite40Sam65 — переименованный RunSuite40 из dev (тот же сьют
   // «SAM-65 reference practices», тело на той же позиции в файле; старое имя
