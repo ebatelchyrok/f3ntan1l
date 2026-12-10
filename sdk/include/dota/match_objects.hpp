@@ -29,7 +29,6 @@
 #include "dota/player_economy.hpp"
 #include "dota/query.hpp"
 #include "fn/option.hpp"
-#include "fn/option_ops.hpp"
 #include "fn/span.hpp"
 #include "fn/vec.hpp"
 

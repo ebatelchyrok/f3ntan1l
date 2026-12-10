@@ -6,8 +6,8 @@
 #include "dota/detail/abi_autogen.hpp"
 #include "dota/units.hpp"
 #include "fn/crt.hpp"
-#include "fn/option.hpp"
-#include "fn/result.hpp"
+#include "fn/option_core.hpp"
+#include "fn/result_core.hpp"
 #include "fn/stop_token.hpp"
 
 #include <atomic>
@@ -1669,8 +1669,7 @@ struct UponErrorSender : SenderTag {
     }
 };
 
-// upon_stopped(f): stopped channel -> f() -> value (or Result, unwrapped).
-// Low-level equivalent: on SetStopped, call f and SetValue its result.
+// upon_stopped(f): stopped channel -> f() -> value (contract: docs/fn_runtime.md §7).
 template <typename Fn, typename Rcvr, typename ErrT>
 struct UponStoppedState {
     using error_type = ErrT;  // §1: the child wire E this adapter propagates
@@ -1905,11 +1904,7 @@ constexpr auto UponStopped(Sender&& s, Fn&& fn) noexcept {
 namespace detail {
 
 // ==================== 11. LetValue / LetError / LetStopped ====================
-// let_value(f): value channel -> f(v) -> new sender, connected downstream.
-// f takes the value (no tuple unpacking: multi-value chains pass the Tuple
-// itself — low-level equivalent: connect f(v) with the downstream receiver
-// and start it inline). Error/stopped pass through. Inner op-state lives in
-// an inline ValueSlot: no quota, no std::function.
+// let_value(f): value channel -> f(v) -> new sender (contract: docs/fn_runtime.md §7).
 template <typename Fn, typename ChildVal>
 struct LetNextSender {
     static_assert(std::is_invocable_v<Fn&, ChildVal&&> ||
@@ -2022,9 +2017,7 @@ struct LetValueSender : SenderTag {
     }
 };
 
-// let_error(f): error channel -> f(e) -> new sender. Value/stopped untouched.
-// The recovery sender must deliver the same value_type (it connects to the
-// same downstream receiver) — enforced below.
+// let_error(f): error channel -> f(e) -> new sender (contract: docs/fn_runtime.md §7).
 template <typename StateT, typename ChildVal>
 struct LetErrorReceiver {
     StateT* state;
@@ -2414,9 +2407,7 @@ constexpr auto LetStopped(Sender&& s, Fn&& fn) noexcept {
 namespace detail {
 
 // ==================== 12. StartsOn / Env injection / StoppedAs* ====================
-// starts_on(sched): subscription (child Start) happens on sched. The delivery
-// stays wherever the child delivers — pair with continues_on to hop back.
-// Low-level equivalent: sched.Enqueue(run child.Start, ctx).
+// starts_on(sched): subscription happens on sched (contract: docs/fn_runtime.md §7).
 template <typename Sched, typename Rcvr, typename ErrT>
 struct StartsOnState {
     using error_type = ErrT;  // §1: the child wire E this adapter propagates

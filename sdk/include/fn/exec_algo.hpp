@@ -182,9 +182,7 @@ consteval auto DeduceWhenAllValueType() noexcept {
     }
 }
 
-// Non-void arms of an N-ary WhenAll: each contributes exactly one Tuple
-// slot (void arms are absorbed by the 2-ary step). Tuple capacity (8,
-// shared with Just/Zip) is the only structural bound — no overload ladder.
+// N-ary WhenAll shape (contracts: docs/fn_runtime.md §7).
 template <typename... Ss>
 inline constexpr size_t NonVoidArmCount =
     ((std::is_void_v<typename std::remove_cvref_t<Ss>::value_type> ? 0u
@@ -423,8 +421,7 @@ constexpr auto WhenAll(S1&& s1, S2&& s2) noexcept {
 }
 
 namespace detail {
-// Raw left fold over the 2-ary sender, no flattening: the single Then in
-// the factory below peels the whole left nest via FlattenAll.
+// Raw left fold over the 2-ary sender (flattening: docs/fn_runtime.md §7).
 template <typename A, typename B>
 constexpr auto WhenAllRaw(A&& a, B&& b) noexcept {
     return WhenAll(std::forward<A>(a), std::forward<B>(b));
@@ -467,15 +464,7 @@ constexpr auto WithStop(Sender&& s, ::fn::StopToken tok) noexcept {
 namespace detail {
 
 // ==================== 13. Timeout / Retry / AsIdempotent ====================
-// timeout(sec): value arriving past the deadline becomes
-// set_error(DeadlineExceeded) instead; error/stopped pass through. Deadline
-// and tick budget are one mechanism: both compare against ExecNowSec().
-// This is a cooperative deadline checked at channel entry, not a preemptive
-// timer: a sender that never completes never times out (no watchdog thread —
-// hanging chains are a documented non-goal). The (sender, duration, sched)
-// overload applies the same deadline and hops delivery onto sched (deadline
-// + continues_on).
-// Low-level equivalent: with_deadline(sec) + map an expired value to error.
+// Timeout / retry / idempotence verbs (contracts: docs/fn_runtime.md §7).
 template <typename StateT, typename ChildVal>
 struct TimeoutReceiver {
     StateT* state;
@@ -581,15 +570,7 @@ struct RetryPolicy {
     uint8_t max_attempts = 3;  // total tries, clamped to >= 1 at Start
 };
 
-// retry(policy): re-subscribes to a copy of the child while attempts remain.
-// Child must be copy-connectable and kIsIdempotent. Two inline op slots
-// alternate; a synchronous failure chain never recurses: SetError inside
-// Start only records the retry and Start's loop re-subscribes after that
-// attempt's Start has returned, so no slot is destroyed underneath its own
-// (or its grandparent's) Start frame. Memory cost is 2x the child op, no
-// quota, no heap. Only the error channel retries; value/stopped deliver
-// immediately. Low-level equivalent: on SetError with attempts left, Connect
-// a fresh copy and Start it.
+// retry(policy): re-subscribes to a copy of the child (contract: docs/fn_runtime.md §7).
 template <typename OpT>
 struct RetryReceiver {
     OpT* op;
@@ -830,12 +811,7 @@ constexpr auto AsIdempotent(Sender&& s) noexcept {
 namespace detail {
 
 // ==================== 14. WhenAny (variadic, flat Variant) ====================
-// when_any: first completion on ANY channel wins (value/error/stopped);
-// losers are dropped. Value type is Variant<Vs...> — arms must be non-void
-// (map void arms with Then to a tag) and unambiguously convertible (tag arms
-// with Then when two arms share a type). Ties on one thread resolve to the
-// lowest arm index (Start order); across threads the race is honest.
-// Low-level equivalent: atomic won-flag + deliver-first.
+// when_any: first completion on ANY channel wins (contract: docs/fn_runtime.md §7).
 template <typename StateT, size_t Idx>
 struct WhenAnyReceiver {
     StateT* state;
@@ -1054,14 +1030,7 @@ constexpr auto WhenAny(S1&& s1, S2&& s2, Rest&&... rest) noexcept {
 namespace detail {
 
 // ==================== 15. Split (multicast) ====================
-// split(sender): one upstream execution, many downstream consumers. The
-// result is shared (copied per waiter — T must be copyable). Explicit quota
-// box: the shared control block plus one refcounted waiter state per
-// consumer. Bounded fan-out (8 waiters; the 9th Start sees
-// set_error(Overflow)). Waiters that arrive after completion replay inline.
-// Non-void values only: void chains already have scope barriers; tag them
-// with Then first. Low-level equivalent: refcounted shared result +
-// per-consumer replay.
+// split(sender): one upstream execution, many consumers (contract: docs/fn_runtime.md §7).
 template <typename T, typename E>
 struct SplitWaiterBase {
     std::atomic<uint32_t> refs{2};  // owner op + shared list (or deliver)

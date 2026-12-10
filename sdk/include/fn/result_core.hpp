@@ -332,8 +332,6 @@ public:
         return *this;
     }
 
-    struct promise_type;
-
     // Coroutine bodies live in fn/result_ops.hpp (auto-included by fn/result.hpp).
     struct promise_type;
     struct CoroCarrier;

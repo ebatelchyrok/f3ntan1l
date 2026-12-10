@@ -1,10 +1,10 @@
 #pragma once
 
-// Monadic + co_await extensions over fn/option.hpp (SAM-103 split).
+// Monadic + co_await extensions over fn/option_core.hpp (SAM-103 split).
 // Included automatically at the bottom of fn/option.hpp, so the full Option
 // API needs no extra include; including this header directly also works.
 
-#include "fn/option.hpp"
+#include "fn/option_core.hpp"
 
 namespace fn {
 

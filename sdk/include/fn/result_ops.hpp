@@ -1,10 +1,10 @@
 #pragma once
 
-// Monadic + co_await extensions over fn/result.hpp (SAM-103 split).
+// Monadic + co_await extensions over fn/result_core.hpp (SAM-103 split).
 // Include this header (or dota/omni.hpp) for Result coroutines and
 // Map/MapErr/AndThen/OrElse/Tap/TapErr; the base header stays lean.
 
-#include "fn/result.hpp"
+#include "fn/result_core.hpp"
 
 namespace fn {
 namespace detail {
