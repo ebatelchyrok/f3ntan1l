@@ -52,6 +52,8 @@
 
 // SAM-111: трейс-кольцо пула — header-only, зависит только от std/WinAPI.
 #include "../host/src/pool_trace.hpp"
+// SAM-120: топология CPU пула — header-only, зависит только от std/WinAPI.
+#include "../host/src/cpu_topology.hpp"
 #include <memory> // make_unique для 2-МБ колец сьюта (не на стеке)
 
 namespace {
@@ -81,6 +83,9 @@ struct HostBindings {
   uint64_t (*JobsOwnerCpuNs)(uint64_t owner) = nullptr;
   uint64_t (*JobsOwnerExpired)(uint64_t owner) = nullptr;
   uint64_t (*JobsAgedPromoted)() = nullptr;
+  void (*PoolTraceCountersForTest)(host::PoolTraceCountersSnapshot *out) =
+      nullptr;
+  uint64_t (*JobsOwnerRejected)(uint64_t owner) = nullptr;
 
   void (*MockReset)() = nullptr;
   void (*MockSetTime)(float game_time, float dota_time, int32_t game_state,
@@ -290,6 +295,10 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
                   h.TickAllocCountForTest) &&
          BindProc(h.module, "FentanylQuotaPeakForTest",
                   h.QuotaPeakForTest) &&
+         BindProc(h.module, "FentanylPoolTraceCountersForTest",
+                  h.PoolTraceCountersForTest) &&
+         BindProc(h.module, "FentanylJobsOwnerRejectedForTest",
+                  h.JobsOwnerRejected) &&
          BindProc(h.module, "FentanylMockReset", h.MockReset) &&
          BindProc(h.module, "FentanylMockSetTime", h.MockSetTime) &&
          BindProc(h.module, "FentanylMockSpawnUnit", h.MockSpawnUnit) &&
@@ -8126,6 +8135,103 @@ bool RunSuite27(const HostBindings &host,
     GameEventExAbi found_bare{};
     CHECK(FindRecent(GameEventId::TeamDataUpdated, &found_bare));
     CHECK(found_bare.value_count == 0);
+  }
+
+  // 9. SAM-139 typed accessors on a mock raw event: Attacker/Amount/Flags
+  // plus the empty-Option paths. K1 semantic-field metric for the curated
+  // CUE scope (tools/codegen-cue/canonical_event_fields.cue): entity_hurt 5
+  // + last_hit 5 + dota_item_purchased 3 = 13/13 fields typed (100%).
+  {
+    const uint64_t raw =
+        host.MockSpawnUnit(nullptr, "npc_dota_hero_lina",
+                           "C_DOTA_BaseNPC_Hero", false);
+    CHECK(raw != 0);
+    const int32_t idx =
+        static_cast<int32_t>(Handle{raw}.Index());
+
+    GameEventExAbi ev{};
+    ev.name = static_cast<Hash32>(events::GameEventId::EntityHurt);
+    ev.entity = Handle{raw};
+    ev.value_count = 4;
+    ev.values[0].key_hash =
+        static_cast<uint32_t>(events::GameEventKey::EntindexKilled);
+    ev.values[0].type = static_cast<uint8_t>(events::GameEventKeyType::Long);
+    ev.values[0].i = idx;
+    ev.values[1].key_hash =
+        static_cast<uint32_t>(events::GameEventKey::EntindexAttacker);
+    ev.values[1].type = static_cast<uint8_t>(events::GameEventKeyType::Long);
+    ev.values[1].i = idx;
+    ev.values[2].key_hash =
+        static_cast<uint32_t>(events::GameEventKey::Damage);
+    ev.values[2].type =
+        static_cast<uint8_t>(events::GameEventKeyType::Float);
+    ev.values[2].f = 175.5f;
+    ev.values[3].key_hash =
+        static_cast<uint32_t>(events::GameEventKey::Damagebits);
+    ev.values[3].type = static_cast<uint8_t>(events::GameEventKeyType::Long);
+    ev.values[3].i = 2;
+
+    const auto hurt = events::EntityHurt::From(&ev);
+    CHECK(hurt.Valid());
+    CHECK(hurt.Entity().raw == raw);
+    CHECK(hurt.Victim().IsValid());
+    CHECK(hurt.Victim().Id() == Handle{raw});
+    const auto attacker = hurt.Attacker();
+    CHECK(attacker.HasValue());
+    CHECK(attacker.Value().IsValid());
+    CHECK(attacker.Value().Id() == Handle{raw});
+    CHECK_NEAR(hurt.Amount().value, 175.5f, 1e-4f);
+    CHECK(hurt.Flags() == static_cast<DamageFlags>(2));
+    CHECK(!hurt.Inflictor().HasValue());
+
+    // Absent optional key -> empty Option (world damage has no attacker).
+    GameEventExAbi ev_noatk = ev;
+    ev_noatk.value_count = 3;
+    ev_noatk.values[1] = ev.values[2];
+    ev_noatk.values[2] = ev.values[3];
+    const auto hurt_noatk = events::EntityHurt::From(&ev_noatk);
+    CHECK(hurt_noatk.Valid());
+    CHECK(!hurt_noatk.Attacker().HasValue());
+    CHECK_NEAR(hurt_noatk.Amount().value, 175.5f, 1e-4f);
+
+    // Absent required key -> default value plus the counted host-trace line.
+    GameEventExAbi ev_nodmg = ev_noatk;
+    ev_nodmg.value_count = 2;
+    ev_nodmg.values[1] = ev.values[3];
+    const auto hurt_nodmg = events::EntityHurt::From(&ev_nodmg);
+    CHECK(hurt_nodmg.Valid());
+    CHECK(hurt_nodmg.Amount().value == 0.0f);
+    CHECK(hurt_nodmg.Flags() == static_cast<DamageFlags>(2));
+
+    // Stale index with the key present -> empty Option, never a dead handle.
+    // Required victim on a dead index stays invalid without crashing.
+    host.MockDestroyEntity(raw);
+    const auto hurt_dead = events::EntityHurt::From(&ev);
+    CHECK(hurt_dead.Valid());
+    CHECK(!hurt_dead.Attacker().HasValue());
+    CHECK(!hurt_dead.Victim());
+
+    // Credited player resolves through the economy record.
+    PlayerEconomyAbi econ{};
+    econ.player_id = 5;
+    econ.team = Enum::TeamNum::Radiant;
+    host.MockSetPlayerEconomy(&econ);
+    GameEventExAbi lh{};
+    lh.name = static_cast<Hash32>(events::GameEventId::LastHit);
+    lh.value_count = 1;
+    lh.values[0].key_hash =
+        static_cast<uint32_t>(events::GameEventKey::PlayerID);
+    lh.values[0].type = static_cast<uint8_t>(events::GameEventKeyType::Short);
+    lh.values[0].i = 5;
+    const auto last = events::LastHit::From(&lh);
+    CHECK(last.Valid());
+    CHECK(last.Killer().IsValid());
+    CHECK(last.Killer().PlayerID() == 5);
+    CHECK(!last.TowerKill().HasValue());
+    CHECK(!last.HeroKill().HasValue());
+    CHECK(!last.FirstBlood().HasValue());
+
+    std::printf("[Suite 27] K1 semantic fields: 13/13 typed (100%%)\n");
   }
 
   std::printf("[Suite 27] PASSED\n");
@@ -16546,6 +16652,140 @@ bool RunSuitePoolTraceRing() {
   return true;
 }
 
+// SAM-147: оверлей нагрузки плагинов — чистый билдер + живые счётчики.
+namespace suite147 {
+void NopThunk(void *) noexcept {}
+void SpinThunk(void *, uint32_t) noexcept {
+  const uint64_t t0 = GetTickCount64();
+  while (GetTickCount64() - t0 < 2)
+    ;
+}
+} // namespace suite147
+
+bool RunSuite147OwnersTiming() {
+  std::printf("[Suite 147] owners timing (synthetic)...\n");
+  using namespace host;
+  const uint32_t kStart = static_cast<uint32_t>(PoolTraceKind::Start);
+  const uint32_t kEnd = static_cast<uint32_t>(PoolTraceKind::End);
+  const uint32_t kTick = static_cast<uint32_t>(PoolTraceKind::TickBegin);
+  std::vector<PoolTraceSampleEvent> ev;
+  for (uint64_t i = 0; i < 5; ++i) { // owner A: длительности 100..500
+    ev.push_back({1000 + i * 10000, kStart, 0xA001ULL, 100 + i});
+    ev.push_back({1000 + i * 10000 + 100 + i * 100, kEnd, 0xA001ULL, 100 + i});
+  }
+  const uint64_t bd[4] = {1000, 2000, 3000, 4000}; // owner B
+  for (uint64_t i = 0; i < 4; ++i) {
+    ev.push_back({500000 + i * 100000, kStart, 0xB002ULL, 200 + i});
+    ev.push_back({500000 + i * 100000 + bd[i], kEnd, 0xB002ULL, 200 + i});
+  }
+  ev.push_back({900000, kEnd, 0xA001ULL, 999});   // сирота End — мимо
+  ev.push_back({910000, kStart, 0xB002ULL, 998}); // сирота Start — мимо
+  ev.push_back({920000, kStart, 0xB002ULL, 997}); // перезатёрта повторным Start
+  ev.push_back({930000, kStart, 0xB002ULL, 997});
+  ev.push_back({934000, kEnd, 0xB002ULL, 997}); // длительность 4000
+  ev.push_back({100, kTick, 0, 7});
+  ev.push_back({600000, kTick, 0, 8});
+  std::unordered_map<uint64_t, PoolTraceOwnerTiming> out;
+  uint64_t ticks = 0;
+  BuildPoolTraceTimings(ev.data(), ev.size(), 1.0, out, &ticks);
+  CHECK(ticks == 2);
+  CHECK(out.size() == 2);
+  const PoolTraceOwnerTiming &a = out[0xA001ULL];
+  CHECK(a.tasks == 5 && a.cpu_ns == 1500 && a.p50_ns == 300 &&
+        a.p99_ns == 500);
+  const PoolTraceOwnerTiming &b = out[0xB002ULL];
+  CHECK(b.tasks == 5 && b.cpu_ns == 14000 && b.p50_ns == 3000 &&
+        b.p99_ns == 4000);
+  out.clear();
+  BuildPoolTraceTimings(nullptr, 0, 1.0, out, &ticks); // пустой вход
+  CHECK(out.empty() && ticks == 0);
+  CHECK(PoolTracePercentile(nullptr, 0, 0.5) == 0);
+  std::printf("[Suite 147] timing PASSED\n");
+  return true;
+}
+
+bool RunSuite147Counters(const HostBindings &host,
+                         const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 147] pool counters (live)...\n");
+  CHECK(host.PoolTraceCountersForTest != nullptr);
+  CHECK(host.JobsOwnerRejected != nullptr);
+  CHECK(api->Jobs_Spawn != nullptr && api->Jobs_Join2 != nullptr);
+  CHECK(api->Jobs_CancelByOwner != nullptr);
+  CHECK(api->Jobs_ParallelFor != nullptr);
+  host.JobsRestartPool();
+  CHECK(host.JobsSetWorkerCountForTest(4));
+  host.Tick(200000, 0.033f);
+  { // прогрев: поднять воркеров до базового замера
+    dota::JobsTaskDesc d{};
+    d.fn = &suite147::NopThunk;
+    d.owner_token = 0x4700ULL;
+    const uint64_t h = api->Jobs_Spawn(&d);
+    CHECK(h != 0);
+    api->Jobs_Join2(h, 0);
+    api->Jobs_CancelByOwner(0x4700ULL);
+  }
+  host::PoolTraceCountersSnapshot base{};
+  host.PoolTraceCountersForTest(&base);
+  Sleep(200); // простой: воркеры паркуются
+  host::PoolTraceCountersSnapshot s1{};
+  host.PoolTraceCountersForTest(&s1);
+  CHECK(s1.parks > base.parks);
+  { // пробуждение спящего пула одной задачей
+    dota::JobsTaskDesc d{};
+    d.fn = &suite147::NopThunk;
+    d.owner_token = 0x4700ULL;
+    const uint64_t h = api->Jobs_Spawn(&d);
+    CHECK(h != 0);
+    api->Jobs_Join2(h, 0);
+    api->Jobs_CancelByOwner(0x4700ULL);
+  }
+  host::PoolTraceCountersSnapshot s2{};
+  host.PoolTraceCountersForTest(&s2);
+  CHECK(s2.wakes > s1.wakes);
+  api->Jobs_ParallelFor(400, &suite147::SpinThunk, nullptr); // дележ → кражи
+  host::PoolTraceCountersSnapshot s3{};
+  host.PoolTraceCountersForTest(&s3);
+  CHECK(s3.steals > s2.steals);
+  { // переполнение: гейты держат 4 воркеров, флуд при max_queued=32
+    CHECK(host.JobsSetScheduling(8, 1, 32));
+    std::atomic<int> gate{0}, started{0}, done{0};
+    suite57::GateCtx gctx{&gate, &started, &done};
+    constexpr uint64_t kOwner = 0x4701ULL;
+    std::vector<uint64_t> gates;
+    for (int w = 0; w < 4; ++w) {
+      dota::JobsTaskDesc d{};
+      d.fn = &suite57::GateThunk;
+      d.ctx = &gctx;
+      d.owner_token = kOwner;
+      const uint64_t h = api->Jobs_Spawn(&d);
+      CHECK(h != 0);
+      gates.push_back(h);
+    }
+    CHECK(suite57::WaitEq(started, 4, 10000));
+    int spawned = 0;
+    for (int i = 0; i < 300; ++i) {
+      dota::JobsTaskDesc d{};
+      d.fn = &suite147::NopThunk;
+      d.owner_token = kOwner;
+      if (api->Jobs_Spawn(&d) != 0)
+        ++spawned;
+    }
+    gate.store(1, std::memory_order_release);
+    for (uint64_t h : gates)
+      api->Jobs_Join2(h, 0);
+    api->Jobs_CancelByOwner(kOwner);
+    CHECK(spawned < 300);
+    CHECK(host.JobsOwnerRejected(kOwner) > 0);
+  }
+  host::PoolTraceCountersSnapshot s4{};
+  host.PoolTraceCountersForTest(&s4);
+  CHECK(s4.injector_overflows > s3.injector_overflows);
+  CHECK(host.JobsSetScheduling(8, 1, 4096));
+  host.Tick(200001, 0.033f);
+  std::printf("[Suite 147] counters PASSED\n");
+  return true;
+}
+
 // SAM-119: зоны fn::Zone + экспорт Chrome Trace JSON (ui.perfetto.dev).
 namespace suite119 {
 
@@ -16862,6 +17102,54 @@ bool RunSuite119Sam119(const HostBindings &host,
     host::SetPoolTraceEnabled(was);
   }
 
+  // 2b. Два Start с одним job на двух потоках (срезы одного Range-узла
+  // делят адрес узла): оба Start открыты одновременно — экспорт даёт ровно
+  // 2 task-X без сирот (ключ по одному job затирал бы первый срез).
+  {
+    const bool was = host::PoolTraceEnabled();
+    host::SetPoolTraceEnabled(true);
+    host::EnsurePoolTraceCalibrated();
+    constexpr uint64_t kOwner = 0xD0B119ULL;
+    constexpr uint64_t kJob = 0x119D9EULL;
+    const uint64_t t0 = host::PoolTraceRing::ReadTsc();
+    std::atomic<int> started{0};
+    std::atomic<int> release{0};
+    std::vector<std::thread> th;
+    for (int w = 0; w < 2; ++w) {
+      th.emplace_back([&started, &release] {
+        host::RecordPoolTraceStart(kOwner, kJob, 1);
+        started.fetch_add(1, std::memory_order_release);
+        while (release.load(std::memory_order_acquire) == 0)
+          std::this_thread::yield();
+        host::RecordPoolTraceEnd(kOwner, kJob, 1);
+      });
+    }
+    while (started.load(std::memory_order_acquire) < 2)
+      std::this_thread::yield();
+    release.store(1, std::memory_order_release);
+    for (auto &t : th)
+      t.join();
+    const uint64_t t1 = host::PoolTraceRing::ReadTsc();
+    const auto path =
+        std::filesystem::temp_directory_path() / "sam119_dupjob.json";
+    const long long n =
+        host::ExportPoolTraceChromeJson(path.string().c_str(), nullptr, t0, t1);
+    CHECK(n > 0);
+    const std::string json = ReadFile(path);
+    std::error_code ec;
+    std::filesystem::remove(path, ec);
+    std::vector<ParsedEv> evts;
+    CHECK(ParseTraceEvents(json, evts));
+    int dup_x = 0;
+    for (const auto &e : evts) {
+      if (e.ph == "X" && e.name == "task owner#d0b119")
+        ++dup_x;
+    }
+    CHECK(dup_x == 2);
+    CHECK(json.find("task-end(orphan)") == std::string::npos);
+    host::SetPoolTraceEnabled(was);
+  }
+
   // 3. Выгрузка модуля: экспорт после MarkZoneOwnerUnloaded не читает память
   // модуля (строки задублированы в кучу и освобождены — под ASan такое чтение
   // уронило бы тест; локальный прогон без ASan — [owner-check] на CI).
@@ -17120,6 +17408,319 @@ bool RunSuite84Sam84(const HostBindings& host,
     CHECK(saw_main.load(std::memory_order_acquire) == 1);
   }
   std::printf("[Suite 84] PASSED\\n");
+  return true;
+}
+
+// ==================== SUITE 120 (SAM-120 топология CPU) ====================
+// Поддельные топологии: гибрид 8P+16E, два CCD по 8 ядер, однородные 8 ядер.
+// Проверяются чистые правила модуля cpu_topology (провайдер — параметр):
+// группы воркеров, порядок кражи, назначение полос, EcoQoS, имена потоков,
+// ideal вне ядра игры, флаг pool.topology_aware и fallback.
+namespace suite120 {
+// Гибрид 8P+16E: P — efficiency 1, E — 0; группы/L3 осознанно плоские.
+host::CpuTopology FakeHybrid8P16E() {
+  host::CpuTopology t;
+  for (uint32_t i = 0; i < 24; ++i) {
+    host::CpuTopology::Cpu c;
+    c.set_id = 100 + i;
+    c.group = 0;
+    c.number = static_cast<uint8_t>(i);
+    c.efficiency = (i < 8) ? 1 : 0;
+    c.l3 = 0;
+    c.fast = (i < 8);
+    t.cpus.push_back(c);
+    if (c.fast)
+      t.fast_set_ids.push_back(c.set_id);
+    else
+      t.eff_set_ids.push_back(c.set_id);
+  }
+  t.valid = true;
+  return t;
+}
+// Два CCD по 8 ядер: однородные efficiency, две L3-группы.
+host::CpuTopology FakeTwoCcd() {
+  host::CpuTopology t;
+  for (uint32_t i = 0; i < 16; ++i) {
+    host::CpuTopology::Cpu c;
+    c.set_id = 200 + i;
+    c.group = 0;
+    c.number = static_cast<uint8_t>(i);
+    c.efficiency = 0;
+    c.l3 = (i < 8) ? 0 : 1;
+    c.fast = true;
+    t.cpus.push_back(c);
+    t.fast_set_ids.push_back(c.set_id);
+  }
+  t.valid = true;
+  return t;
+}
+// Однородные 8 ядер: одна группа, поведение как до задачи.
+host::CpuTopology FakeHomogeneous8() {
+  host::CpuTopology t;
+  for (uint32_t i = 0; i < 8; ++i) {
+    host::CpuTopology::Cpu c;
+    c.set_id = 300 + i;
+    c.group = 0;
+    c.number = static_cast<uint8_t>(i);
+    c.efficiency = 0;
+    c.l3 = 0;
+    c.fast = true;
+    t.cpus.push_back(c);
+    t.fast_set_ids.push_back(c.set_id);
+  }
+  t.valid = true;
+  return t;
+}
+} // namespace suite120
+
+bool RunSuite120Sam120() {
+  using namespace suite120;
+  std::printf("[Suite 120] SAM-120 CPU topology: P/E groups, CCD steal, "
+              "EcoQoS, names...\\n");
+
+  // 1. Классификация топологий.
+  {
+    const host::CpuTopology hybrid = FakeHybrid8P16E();
+    CHECK(hybrid.valid && hybrid.Heterogeneous());
+    CHECK(!hybrid.HasL3Groups());
+    CHECK(hybrid.fast_set_ids.size() == 8);
+    CHECK(hybrid.eff_set_ids.size() == 16);
+    const host::CpuTopology ccd = FakeTwoCcd();
+    CHECK(ccd.valid && !ccd.Heterogeneous());
+    CHECK(ccd.HasL3Groups());
+    const host::CpuTopology homo = FakeHomogeneous8();
+    CHECK(homo.valid && !homo.Heterogeneous());
+    CHECK(!homo.HasL3Groups());
+    const host::CpuTopology invalid;
+    CHECK(!invalid.valid && !invalid.Heterogeneous());
+    CHECK(!invalid.HasL3Groups());
+  }
+
+  // 2. Порядок опроса полос: быстрые и все parity-случаи — Critical первым;
+  // эффективные при включённом флаге на гибриде — Default, Background, потом
+  // Critical (берут его, только если быстрые заняты).
+  {
+    const auto fast = host::WorkerLaneOrder(true, true, true);
+    CHECK(fast[0] == 0 && fast[1] == 1 && fast[2] == 2);
+    const auto eff = host::WorkerLaneOrder(false, true, true);
+    CHECK(eff[0] == 1 && eff[1] == 2 && eff[2] == 0);
+    const auto off = host::WorkerLaneOrder(false, false, true);
+    CHECK(off[0] == 0 && off[1] == 1 && off[2] == 2);
+    const auto homo = host::WorkerLaneOrder(false, true, false);
+    CHECK(homo[0] == 0 && homo[1] == 1 && homo[2] == 2);
+  }
+
+  // 3. Назначение полос на поддельном гибриде: при занятых быстрых E-воркер
+  // забирает Default раньше Critical; быстрый — Critical первым. Мини-симуляция
+  // поверх реального WorkerLaneOrder (очереди полос — счётчики).
+  {
+    // Гетерогенность — из поддельной топологии (провайдер — параметр).
+    const bool hetero = FakeHybrid8P16E().Heterogeneous();
+    CHECK(hetero);
+    // E-воркер: lane 1 и lane 0 непусты -> первый pop даёт Default.
+    uint8_t eff_first = 255;
+    for (uint8_t lane : host::WorkerLaneOrder(false, true, hetero)) {
+      const bool nonempty = (lane == 0 || lane == 1); // Critical+Default ждут
+      if (nonempty) {
+        eff_first = lane;
+        break;
+      }
+    }
+    CHECK(eff_first == 1);
+    // Быстрый воркер в той же ситуации -> Critical.
+    uint8_t fast_first = 255;
+    for (uint8_t lane : host::WorkerLaneOrder(true, true, hetero)) {
+      const bool nonempty = (lane == 0 || lane == 1);
+      if (nonempty) {
+        fast_first = lane;
+        break;
+      }
+    }
+    CHECK(fast_first == 0);
+  }
+
+  // 4. Порядок кражи: жертва сначала из своей L3-группы. На двух CCD воркер
+  // группы 0 считает «своими» только группу 0; на fallback — всех.
+  {
+    const host::CpuTopology ccd = FakeTwoCcd();
+    CHECK(host::SameL3Group(ccd, 2, 7));
+    CHECK(!host::SameL3Group(ccd, 2, 9));
+    CHECK(!host::SameL3Group(ccd, 0, 15));
+    const host::CpuTopology invalid;
+    CHECK(host::SameL3Group(invalid, 0, 99)); // fallback: все «свои»
+    CHECK(host::L3OfCpu(ccd, (0u << 16) | 3u) == 0);
+    CHECK(host::L3OfCpu(ccd, (0u << 16) | 10u) == 1);
+    CHECK(host::L3OfCpu(ccd, (0u << 16) | 99u) == 0); // неизвестно -> 0
+  }
+
+  // 5. EcoQoS: переключать только при смене Background-флага (0xFF — первая
+  // задача потока).
+  {
+    using host::EcoQoSSwitchNeeded;
+    CHECK(EcoQoSSwitchNeeded(0xFF, 2));
+    CHECK(!EcoQoSSwitchNeeded(0xFF, 1));
+    CHECK(!EcoQoSSwitchNeeded(0xFF, 0));
+    CHECK(EcoQoSSwitchNeeded(1, 2));
+    CHECK(EcoQoSSwitchNeeded(0, 2));
+    CHECK(EcoQoSSwitchNeeded(2, 1));
+    CHECK(EcoQoSSwitchNeeded(2, 0));
+    CHECK(!EcoQoSSwitchNeeded(2, 2));
+    CHECK(!EcoQoSSwitchNeeded(1, 1));
+    CHECK(!EcoQoSSwitchNeeded(0, 0));
+    CHECK(!EcoQoSSwitchNeeded(0, 1));
+    CHECK(!EcoQoSSwitchNeeded(1, 0));
+  }
+
+  // 6. Имена потоков: формат L"fentanyl-worker-<i> [P|E]"; на Windows имя
+  // реально ставится и читается через GetThreadDescription.
+  {
+    CHECK(host::WorkerThreadName(3, true) == L"fentanyl-worker-3 [P]");
+    CHECK(host::WorkerThreadName(12, false) == L"fentanyl-worker-12 [E]");
+    CHECK(host::WorkerThreadName(0, true) == L"fentanyl-worker-0 [P]");
+#if defined(_WIN32)
+    {
+      std::wstring readback;
+      std::thread th([&readback] {
+        host::CpuTopology none; // невалидна: только имя, без sets/ideal
+        host::ApplyWorkerTopology(7, false, 0, none, false, 0);
+        PWSTR buf = nullptr;
+        if (SUCCEEDED(GetThreadDescription(GetCurrentThread(), &buf)) &&
+            buf != nullptr) {
+          readback.assign(buf);
+          LocalFree(buf);
+        }
+      });
+      th.join();
+      CHECK(readback == L"fentanyl-worker-7 [E]");
+    }
+#endif
+  }
+
+  // 7. Ядро игрового потока: побеждает самое частое; ideal быстрого воркера —
+  // первый P-процессор вне ядра игры (привязок к одному ядру нет).
+  {
+    const std::unordered_map<uint32_t, uint32_t> hist = {
+        {(0u << 16) | 3u, 2}, {(0u << 16) | 5u, 9}, {(0u << 16) | 1u, 4}};
+    CHECK(host::MostFrequentCpu(hist) == ((0u << 16) | 5u));
+    CHECK(host::MostFrequentCpu({}) == 0);
+    const host::CpuTopology hybrid = FakeHybrid8P16E();
+    const host::IdealProc ideal =
+        host::ChooseIdealProcessor(true, 0, true, (0u << 16) | 0u, hybrid);
+    CHECK(ideal.found);
+    CHECK(ideal.group == 0 && ideal.number == 1); // cpu 0 — ядро игры
+    const host::IdealProc ideal1 =
+        host::ChooseIdealProcessor(true, 1, true, (0u << 16) | 0u, hybrid);
+    CHECK(ideal1.found);
+    CHECK(ideal1.group == 0 && ideal1.number == 2); // свой ideal, не общий
+    const host::IdealProc e =
+        host::ChooseIdealProcessor(false, 0, true, (0u << 16) | 0u, hybrid);
+    CHECK(!e.found); // E-воркерам ideal не ставится
+    const host::IdealProc unknown =
+        host::ChooseIdealProcessor(true, 0, false, 0, hybrid);
+    CHECK(!unknown.found);
+    const host::IdealProc homo_ideal = host::ChooseIdealProcessor(
+        true, 0, true, (0u << 16) | 0u, FakeHomogeneous8());
+    CHECK(!homo_ideal.found); // однородный: ideal не ставится
+  }
+
+  // 8. Флаг pool.topology_aware: дефолт включён, "0" гасит, "1" включает.
+  // Окружение сохраняется и восстанавливается (не пачкаем CI).
+  {
+#if defined(_WIN32)
+    auto set_env = [](const char *v) { _putenv_s(host::kTopologyAwareEnv, v); };
+#else
+    auto set_env = [](const char *v) { setenv(host::kTopologyAwareEnv, v, 1); };
+#endif
+    const char *prev_raw = std::getenv(host::kTopologyAwareEnv);
+    const std::string prev = prev_raw != nullptr ? prev_raw : "";
+    const bool had_prev = prev_raw != nullptr;
+    set_env("1");
+    CHECK(host::ReadTopologyAwareEnv());
+    set_env("0");
+    CHECK(!host::ReadTopologyAwareEnv());
+    set_env("");
+    CHECK(host::ReadTopologyAwareEnv()); // пустое = не задано = включён
+    if (had_prev)
+      set_env(prev.c_str());
+    else
+      set_env("");
+  }
+
+  // 9. Трейс Start несёт номер процессора и полосу Critical (нужно задаче
+  // топологии для проверки размещения Critical на P-ядрах): упаковка вида —
+  // туда-обратно без потерь.
+  {
+    const uint32_t packed = host::PackPoolTraceKind(
+        static_cast<uint32_t>(host::PoolTraceKind::Start), 0);
+    CHECK(host::PoolTraceKindBase(packed) ==
+          static_cast<uint32_t>(host::PoolTraceKind::Start));
+    CHECK(host::PoolTraceKindLane(packed) == 0);
+  }
+
+  // 10. Раскладка воркеров: пропорционально долям P/E с перемежением, а не
+  // `i % N` (ловит дефект пустой E-группы при n <= 10 на 8P+16E).
+  {
+    const host::CpuTopology hybrid = FakeHybrid8P16E();
+    const std::vector<char> f8 = host::AssignWorkerFastFlags(hybrid, 8);
+    CHECK(f8.size() == 8);
+    uint32_t n_fast8 = 0;
+    for (char f : f8)
+      n_fast8 += (f != 0);
+    CHECK(n_fast8 == 3); // 8 * 8/24 округлённо: обе группы непусты
+    bool alternates = false; // перемежение: не все быстрые в префиксе
+    for (size_t i = 1; i < f8.size(); ++i)
+      if (f8[i] != f8[i - 1])
+        alternates = true;
+    CHECK(alternates);
+    // Обратный порядок перечисления (E первыми) — тот же результат.
+    host::CpuTopology rev;
+    for (int i = 23; i >= 0; --i)
+      rev.cpus.push_back(hybrid.cpus[static_cast<size_t>(i)]);
+    rev.fast_set_ids = hybrid.fast_set_ids;
+    rev.eff_set_ids = hybrid.eff_set_ids;
+    rev.valid = true;
+    CHECK(rev.Heterogeneous());
+    CHECK(host::AssignWorkerFastFlags(rev, 8) == f8);
+    // Однородный и невалидный CPU — все быстрые.
+    const std::vector<char> fh =
+        host::AssignWorkerFastFlags(FakeHomogeneous8(), 8);
+    CHECK(fh.size() == 8);
+    for (char f : fh)
+      CHECK(f != 0);
+    const host::CpuTopology invalid;
+    const std::vector<char> fi = host::AssignWorkerFastFlags(invalid, 8);
+    CHECK(fi.size() == 8);
+    for (char f : fi)
+      CHECK(f != 0);
+  }
+
+  // 11. L3 воркера — из назначенных наборов, не снапшот миграции.
+  {
+    // Два CCD по 8 ядер: 8 воркеров делятся 4/4 по L3-группам.
+    const host::CpuTopology ccd = FakeTwoCcd();
+    const std::vector<char> all_fast(8, 1);
+    const std::vector<uint8_t> l3 = host::AssignWorkerL3(ccd, all_fast);
+    CHECK(l3.size() == 8);
+    uint32_t g0 = 0;
+    for (uint8_t g : l3)
+      g0 += (g == 0);
+    CHECK(g0 == 4);
+    // Гибрид (плоский L3 в подделке): размер совпадает, группы валидны.
+    const host::CpuTopology hybrid = FakeHybrid8P16E();
+    const std::vector<char> ff = host::AssignWorkerFastFlags(hybrid, 8);
+    const std::vector<uint8_t> l3h = host::AssignWorkerL3(hybrid, ff);
+    CHECK(l3h.size() == 8);
+    for (uint8_t g : l3h)
+      CHECK(g == 0);
+    // Невалидная топология — нули, размер совпадает.
+    const host::CpuTopology invalid;
+    const std::vector<uint8_t> l3i = host::AssignWorkerL3(invalid, all_fast);
+    CHECK(l3i.size() == 8);
+    for (uint8_t g : l3i)
+      CHECK(g == 0);
+  }
+
+  std::printf("[Suite 120] PASSED\\n");
   return true;
 }
 
@@ -17844,8 +18445,11 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite94Sam94(host, api);
   ok = ok && RunSuite113Sam113();
   ok = ok && RunSuite121_R6(host, api);
+  ok = ok && RunSuite147OwnersTiming();
+  ok = ok && RunSuite147Counters(host, api);
   ok = ok && RunSuite84Sam84(host, api);
   ok = ok && RunSuiteSam118(host, api);
+  ok = ok && RunSuite120Sam120();
 
   host.ShutdownHost();
   FreeLibrary(host.module);

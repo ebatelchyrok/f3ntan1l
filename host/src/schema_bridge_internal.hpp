@@ -10,6 +10,7 @@
 #error "schema_bridge_internal.hpp is host-only (DOTA_HOST_BUILD)."
 #endif
 
+#include "cpu_topology.hpp"
 #include "dota/jobs_abi.hpp"
 #include "host_core.hpp"
 #include "job_scheduler.hpp"
@@ -688,6 +689,9 @@ struct OwnerState {
   // Инвариант: queued>0 ⇒ inflight>0 (каждый резерв покрыт Attach), поэтому
   // recycle (только при quiet, inflight==0) застаёт нули.
   std::atomic<uint32_t> queued[3]{0, 0, 0};
+  // SAM-147: отказы admission на (owner, полоса) — инкремент в ReserveQueueSlot
+  // на холодном пути отказа; сброс — при создании эры, как queued выше.
+  std::atomic<uint32_t> rejected[3]{0, 0, 0};
   // Поколение эры владения объектом: бамп при каждом возврате в pool (под
   // mtx_, release). Узел запоминает gen на Attach; Detach декрементирует
   // только при совпадении — поздний Detach после recycle/Shutdown-reset
@@ -1542,8 +1546,28 @@ class HostJobSystem {
   std::atomic<uint64_t> sched_seq_{1};      // FIFO tie-break EDF (уникален)
   std::atomic<uint64_t> aged_promoted_{0};  // диагностика старений
   std::atomic<uint32_t> anon_queued_[3]{};  // admission для owner 0 (общий)
+  std::atomic<uint32_t> anon_rejected_[3]{}; // SAM-147: отказы owner 0
+  // SAM-147: счётчики пула для оверлея Perf (холодное чтение) и тестов.
+  PoolTraceCounters pool_counters_;
   std::atomic<uint32_t> last_sweep_tick_{0}; // тик-гейт свипа старения
   std::once_flag sched_env_once_;
+  // SAM-120: топология CPU (P/E-группы, CCD/L3, EcoQoS, имена, ideal).
+  // cpu_topo_/worker_fast_/worker_l3_/worker_fast_ord_ пишутся под mtx_ на
+  // старте до создания потоков, далее read-only (join в Shutdown —
+  // happens-before рестарта): воркеры чужие слоты читают без локов, гонки
+  // нет. worker_ideal_done_: каждый воркер пишет только свой слот (после
+  // game_cpu_ready_), читает только свой — гонки нет.
+  std::atomic<bool> topology_aware_{true}; // pool.topology_aware (дефолт вкл.)
+  std::atomic<bool> topo_explicit_{false}; // ручной SetTopologyAware > env
+  CpuTopology cpu_topo_;
+  std::vector<char> worker_fast_;    // индекс воркера -> P(1)/E(0)
+  std::vector<uint8_t> worker_l3_;   // L3 из назначенных наборов (не миграция)
+  std::vector<uint32_t> worker_fast_ord_; // порядковый № среди быстрых (ideal)
+  std::vector<char> worker_ideal_done_; // отложенный ideal применён (свой слот)
+  std::mutex game_cpu_mtx_;
+  std::unordered_map<uint32_t, uint32_t> game_cpu_hist_; // cpu_key -> тики
+  std::atomic<uint32_t> game_cpu_key_{0}; // снапшот для воркеров без лока
+  std::atomic<bool> game_cpu_ready_{false};
   std::deque<MainTickJobItem> main_tick_queue_;
   struct ActiveSlot {
     std::atomic<uint32_t> busy{0}; // 0=свободен, 1=claim (заполнение), 2=жив
@@ -1660,6 +1684,89 @@ class HostJobSystem {
     return true;
   }
 
+  // SAM-120: флаг pool.topology_aware (холодный путь/тесты). Ручная установка
+  // побеждает env (как explicit_set у трейса); env перечитывается на каждом
+  // старте, пока нет ручной установки — тесты переключают через env+рестарт.
+  bool SetTopologyAware(bool on) {
+    topo_explicit_.store(true, std::memory_order_relaxed);
+    topology_aware_.store(on, std::memory_order_relaxed);
+    return true;
+  }
+
+  bool WorkerIsFast(uint32_t self) const noexcept {
+    if (!topology_aware_.load(std::memory_order_relaxed) ||
+        !cpu_topo_.Heterogeneous())
+      return true; // однородный CPU или флаг выкл — поведение как до задачи
+    return self < worker_fast_.size() ? worker_fast_[self] != 0 : true;
+  }
+
+  bool TopologyStealActive() const noexcept {
+    return topology_aware_.load(std::memory_order_relaxed) &&
+           cpu_topo_.HasL3Groups() && worker_l3_.size() == deques_.size();
+  }
+
+  // Только под mtx_, до создания потоков: env (если не explicit), запрос
+  // топологии, раскладка воркеров (см. AssignWorkerFastFlags: пропорционально
+  // долям P/E с перемежением, не `i % N`) и L3 из назначенных наборов (см.
+  // AssignWorkerL3, не снапшот миграции). Далее всё read-only — воркеры
+  // чужие слоты читают без синхронизации, гонки нет.
+  void ApplyTopologyLocked(uint32_t n) {
+    if (!topo_explicit_.load(std::memory_order_relaxed))
+      topology_aware_.store(ReadTopologyAwareEnv(), std::memory_order_relaxed);
+    cpu_topo_ = topology_aware_.load(std::memory_order_relaxed)
+                    ? QuerySystemTopology()
+                    : CpuTopology{};
+    worker_fast_.assign(n, 1);
+    worker_l3_.assign(n, 0);
+    worker_fast_ord_.assign(n, 0);
+    worker_ideal_done_.assign(n, 0);
+    if (cpu_topo_.valid) {
+      worker_fast_ = AssignWorkerFastFlags(cpu_topo_, n);
+      worker_l3_ = AssignWorkerL3(cpu_topo_, worker_fast_);
+      uint32_t fast_seen = 0;
+      for (uint32_t i = 0; i < n; ++i) {
+        if (worker_fast_[i])
+          worker_fast_ord_[i] = fast_seen++;
+      }
+    }
+  }
+
+  // Статистика ядра игрового потока (холодный путь тика, под game_cpu_mtx_).
+  // Вершина — через MostFrequentCpu (тот же результат, что инкрементный
+  // счётчик, без рассинхрона с тестами модуля).
+  void NoteGameThreadCpu() {
+    const uint32_t key = CurrentCpuKey();
+    std::lock_guard<std::mutex> lock(game_cpu_mtx_);
+    ++game_cpu_hist_[key];
+    game_cpu_key_.store(MostFrequentCpu(game_cpu_hist_),
+                        std::memory_order_release);
+    game_cpu_ready_.store(true, std::memory_order_release);
+  }
+
+  // Отложенный ideal быстрого воркера: статистика игрового ядра обычно готова
+  // позже старта воркеров; применяется один раз на холодном пути (парковка/
+  // простой опроса), горячий путь — одна проверка флага своего слота.
+  // Каждому быстрому воркеру — свой ideal (порядковый № среди быстрых).
+  void MaybeApplyIdealOnce(uint32_t self) {
+    if (!topology_aware_.load(std::memory_order_relaxed))
+      return; // флаг выкл — поведение как до задачи, без новых syscalls
+    if (self >= worker_ideal_done_.size() || worker_ideal_done_[self] != 0)
+      return;
+    if (!game_cpu_ready_.load(std::memory_order_acquire))
+      return;
+    worker_ideal_done_[self] = 1;
+    if (!WorkerIsFast(self))
+      return;
+    const uint32_t ord =
+        (self < worker_fast_ord_.size()) ? worker_fast_ord_[self] : 0;
+    const IdealProc ideal =
+        ChooseIdealProcessor(true, ord, true,
+                             game_cpu_key_.load(std::memory_order_acquire),
+                             cpu_topo_);
+    if (ideal.found)
+      ApplyIdealProcessor(ideal.group, ideal.number);
+  }
+
   // Только под mtx_: НЕ вызывает CalibratePoolTsc (внутри ~50 мс сна —
   // держать её под локом пула нельзя). Каждый вызывающий обязан вызвать
   // CalibratePoolTsc() / EnsurePoolTraceCalibrated() ДО взятия mtx_.
@@ -1681,6 +1788,7 @@ class HostJobSystem {
       self_module_ = mod;
     }
     const uint32_t n = TargetWorkerCountLocked();
+    ApplyTopologyLocked(n); // SAM-120: топология до создания потоков
     started_.store(true, std::memory_order_release);
     worker_count_.store(static_cast<uint32_t>(n), std::memory_order_release);
     workers_.reserve(n);
@@ -1863,22 +1971,46 @@ class HostJobSystem {
   // полос Critical > Default > Background сохранён порядком обхода.
 
   // Random victim, до kStealTries попыток (steal FIFO — крадётся самая
-  // крупная/старая задача). Возвращает nullptr при пустом пуле.
+  // крупная/старая задача). SAM-120: при активных L3-группах сначала жертвы
+  // из своей группы (межчиплетная кража дороже), затем из чужих; фильтр лишь
+  // пропускает чужих в первой фазе — корректность кражи от него не зависит.
+  // Возвращает nullptr при пустом пуле.
   JobNode *TrySteal(uint32_t self, std::mt19937 &rng) {
+    if (TopologyStealActive()) {
+      if (JobNode *n = TryStealFiltered(self, rng, true))
+        return n;
+    }
+    return TryStealFiltered(self, rng, false);
+  }
+
+  JobNode *TryStealFiltered(uint32_t self, std::mt19937 &rng,
+                            bool only_same_l3) {
     const size_t n = deques_.size();
     if (n <= 1)
       return nullptr;
+    const uint8_t my_l3 =
+        (self < worker_l3_.size()) ? worker_l3_[self] : 0;
     std::uniform_int_distribution<size_t> pick(0, n - 1);
-    for (int k = 0; k < kStealTries; ++k) {
+    // Пропуски (свой дек, чужая L3-группа в первой фазе) попытку не тратят:
+    // считается только реальный Steal(). Цикл ограничен, чтобы при
+    // перекошенных группах первая фаза не крутилась бесконечно.
+    int steals = 0;
+    const size_t spins = static_cast<size_t>(kStealTries) * (n + 1);
+    for (size_t s = 0; s < spins && steals < kStealTries; ++s) {
       const size_t victim = pick(rng);
       if (victim == self)
         continue;
+      if (only_same_l3 && victim < worker_l3_.size() &&
+          worker_l3_[victim] != my_l3)
+        continue;
+      ++steals;
       if (JobNode *stolen = deques_[victim]->Steal()) {
         // Трейс steal (lock-free, поведение пула не меняет).
         RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Steal),
                         stolen->owner_token, TraceJobKey(stolen),
                         static_cast<uint32_t>(self),
                         stolen->lane.load(std::memory_order_relaxed));
+        pool_counters_.RecordSteal(); // SAM-147: счётчик краж
         return stolen;
       }
     }
@@ -1928,6 +2060,8 @@ class HostJobSystem {
         op->expired.store(0, std::memory_order_relaxed);
         for (auto &q : op->queued)
           q.store(0, std::memory_order_relaxed); // admission: та же эра
+        for (auto &r : op->rejected)
+          r.store(0, std::memory_order_relaxed); // SAM-147: та же эра
         owner_states_[owner] = op;
       } else {
         op = it->second;
@@ -2102,11 +2236,21 @@ class HostJobSystem {
 
   bool ReserveQueueSlot(JobNode *n, uint8_t lane, uint32_t max) noexcept {
     std::atomic<uint32_t> *c = QueueCounter(n, lane);
-    if (!c)
+    if (!c) {
+      pool_counters_.RecordInjectorOverflow(); // резерв не взят — отказ
       return false;
+    }
     const uint32_t prev = c->fetch_add(1, std::memory_order_relaxed);
     if (prev + 1 > max) {
       c->fetch_sub(1, std::memory_order_relaxed); // сверх лимита — Busy
+      // SAM-147: отказ admission — в хост-счётчик и на (owner, полоса).
+      pool_counters_.RecordInjectorOverflow();
+      const uint8_t l = ClampLane(lane);
+      if (n && n->owner_ptr &&
+          n->owner_ptr->gen.load(std::memory_order_acquire) == n->owner_gen)
+        n->owner_ptr->rejected[l].fetch_add(1, std::memory_order_relaxed);
+      else
+        anon_rejected_[l].fetch_add(1, std::memory_order_relaxed);
       return false;
     }
     n->adm_lane = ClampLane(lane);
@@ -2239,14 +2383,18 @@ class HostJobSystem {
   // обслуживается раньше Critical. Свежие задачи строже: Critical первый
   // (§6.7-М4); ограниченная инверсия только для выждавших >K — отсюда
   // граница «Background завершается за ≤ K+1 тиков» при любом потоке Critical.
-  JobNode *PopTop() {
+  // SAM-120: порядок полос зависит от класса воркера (см. WorkerLaneOrder).
+  // Быстрые — как раньше (Critical первым); эффективные — состарившиеся
+  // нижние, затем Default, Background, и только потом Critical (быстрые
+  // заняты — очередь Critical не разобрали).
+  JobNode *PopTopImpl(bool fast) {
     const uint32_t now = pool_tick_.load(std::memory_order_acquire);
     MaybeSweepAged(now); // состарившиеся — в голову Default до urgent-проверки
     const uint32_t k = sched_aging_k_.load(std::memory_order_relaxed);
     if (k != 0) {
       // До двух попыток: взятый срочный кандидат мог оказаться протухшим
       // (сбрасывается тут же, опрос повторяется), вторая попытка — обычный
-      // порядок через PopLane(0) ниже.
+      // порядок полос ниже.
       for (int attempt = 0; attempt < 2; ++attempt) {
         JobNode *aged = TakeUrgentLower(now, k);
         if (!aged)
@@ -2259,12 +2407,18 @@ class HostJobSystem {
         return aged;
       }
     }
+    if (fast)
+      return PopLane(0);
+    if (JobNode *n = PopLane(1))
+      return n;
+    if (JobNode *n = PopLane(2))
+      return n;
     return PopLane(0);
   }
 
   // Срочный кандидат нижних полос: первая состарившаяся (>K) голова Default,
   // иначе — Background. Узел уже снят с очереди и без резерва (как в PopLane).
-  // Протухшесть проверяет вызывающий (PopTop): peek не классифицирует.
+  // Протухшесть проверяет вызывающий (PopTopImpl): peek не классифицирует.
   JobNode *TakeUrgentLower(uint32_t now, uint32_t k) {
     size_t slot = 0;
     if (!laneq_[1].Empty()) {
@@ -2722,6 +2876,21 @@ class HostJobSystem {
     exec.wait_id = n->wait_id; // handle (Range: 0 → кортеж, как раньше)
     const uint16_t slot = ClaimActiveSlot(exec);
 
+    // SAM-120: EcoQoS на время Background-задачи, обратно — на
+    // Default/Critical; только при смене флага между соседними задачами
+    // (флаг pool.topology_aware, на однородном CPU тоже работает).
+    // Игровой поток (helping в ParallelFor) не трогаем: душить QoS можно
+    // только воркеры пула.
+    {
+      const uint8_t lane = n->lane.load(std::memory_order_relaxed);
+      thread_local uint8_t tl_prev_lane = 0xFF;
+      if (tl_InWorkerThread &&
+          topology_aware_.load(std::memory_order_relaxed) &&
+          EcoQoSSwitchNeeded(tl_prev_lane, lane))
+        ApplyEcoQoS(lane == kTopoLaneBackground);
+      tl_prev_lane = lane;
+    }
+
     // Трейс start: номер процессора (нужен задаче топологии), CPU
     // запрашивается только при включённом трейсе. Поведение не меняем.
     // SAM-119: у Range-узлов wait_id общий 0 — параллельные срезы перезаписали
@@ -2767,9 +2936,26 @@ class HostJobSystem {
   // Переложенный по boost узел НЕ возвращается (снова подберётся опросом из
   // laneq_); снятый из дека — уже без admission-резерва, как в PopLane.
   // Возвращает узел или nullptr.
+  // Хвост опроса: нижние полосы порядком WorkerLaneOrder без Critical
+  // (Critical уже разобран PopTopImpl выше). Для быстрых и при выключенном
+  // флаге/однородном CPU — ровно старый порядок (Default, Background).
+  JobNode *PopLowerFor(bool fast) {
+    const auto order = WorkerLaneOrder(
+        fast, topology_aware_.load(std::memory_order_relaxed),
+        cpu_topo_.Heterogeneous());
+    for (uint8_t lane : order) {
+      if (lane == 0)
+        continue;
+      if (JobNode *n = PopLane(lane))
+        return n;
+    }
+    return nullptr;
+  }
+
   JobNode *TryGrabWork(uint32_t self, std::mt19937 &rng) {
+    const bool fast = WorkerIsFast(self);
     for (;;) {
-      if (JobNode *n = PopTop())
+      if (JobNode *n = PopTopImpl(fast))
         return n;
       if (self < deques_.size()) {
         if (JobNode *n = deques_[self]->PopBottom()) {
@@ -2785,9 +2971,7 @@ class HostJobSystem {
         ReleaseQueueSlot(n);
         return n;
       }
-      if (JobNode *n = PopLane(1))
-        return n;
-      return PopLane(2);
+      return PopLowerFor(fast);
     }
   }
 
@@ -2851,6 +3035,7 @@ class HostJobSystem {
   // очереди → спать на WaitOnAddress. Возвращает false только на stopping_.
   bool ParkWorker(uint32_t self) {
     parked_.fetch_add(1, std::memory_order_acq_rel);
+    pool_counters_.RecordPark(); // SAM-147: счётчик парковок
     // Холодный путь парковки (пул простаивает): запись трейса локов не берёт
     // (кольцо зарегистрировано на входе воркера), поведение не меняем.
     RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Park), 0, 0,
@@ -2870,6 +3055,7 @@ class HostJobSystem {
     }
     RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Wake), 0, 0,
                     static_cast<uint32_t>(self));
+    pool_counters_.RecordWake(); // SAM-147: счётчик пробуждений
     parked_.fetch_sub(1, std::memory_order_acq_rel);
     return ok;
   }
@@ -2885,12 +3071,27 @@ class HostJobSystem {
     tl_InWorkerThread = true;
     tl_WorkerIndex = static_cast<int>(self);
     std::mt19937 rng(self * 2654435761u + 0x9E3779B9u);
+    // SAM-120: имя потока, CPU sets класса (P/E), ideal вне ядра игры
+    // (ядро игры на старте обычно неизвестно — доберётся отложенно ниже).
+    // Только при включённом флаге: при выключенном поведение как до задачи
+    // (никаких новых syscalls, включая имя). Класс/L3 воркера уже назначены
+    // под mtx_ до старта (ApplyTopologyLocked) — здесь только применение к
+    // потоку, общей памяти не пишем, лок не нужен.
+    if (topology_aware_.load(std::memory_order_relaxed)) {
+      const uint32_t ord0 =
+          (self < worker_fast_ord_.size()) ? worker_fast_ord_[self] : 0;
+      ApplyWorkerTopology(self, WorkerIsFast(self), ord0, cpu_topo_,
+                          game_cpu_ready_.load(std::memory_order_acquire),
+                          game_cpu_key_.load(std::memory_order_acquire));
+    }
 
     for (;;) {
       // Быстрый путь без searching-слота: при загруженном пуле спин и счётчик
       // вообще не трогаем. Порядок опроса — R6 (§6.7-М4 + EDF/старение/boost,
       // см. TryGrabWork): состарившиеся/urgent и Critical глобально первые,
-      // затем свой дек, кража, остальные полосы.
+      // затем свой дек, кража, остальные полосы. E-воркеры — своим порядком
+      // (см. PopTopImpl/PopLowerFor).
+      MaybeApplyIdealOnce(self); // SAM-120: холодный путь, обычно один флаг
       if (JobNode *n = TryGrabWork(self, rng)) {
         ChainWakeIfMoreWork(self);
         RunNode(n);
@@ -3646,6 +3847,7 @@ public:
 
   void BeginTick(uint32_t tick, float frame_dt) {
     pool_tick_.store(tick, std::memory_order_release);
+    NoteGameThreadCpu(); // SAM-120: статистика ядра игрового потока
     tick_start_ns_.store(SteadyNs(), std::memory_order_release);
     uint64_t budget = 33333333ULL;
     if (frame_dt > 0.0f && frame_dt < 1.0f)
@@ -3805,7 +4007,9 @@ public:
   JobNode *HelpOnce() {
     if (tl_WorkerIndex >= 0 &&
         static_cast<size_t>(tl_WorkerIndex) < deques_.size()) {
-      if (JobNode *n = PopTop())
+      const bool fast =
+          WorkerIsFast(static_cast<uint32_t>(tl_WorkerIndex));
+      if (JobNode *n = PopTopImpl(fast))
         return n;
       if (JobNode *n = deques_[static_cast<size_t>(tl_WorkerIndex)]->PopBottom()) {
         if (RequeueBoosted(n))
@@ -3822,9 +4026,7 @@ public:
         ReleaseQueueSlot(n);
         return n;
       }
-      if (JobNode *n = PopLane(1))
-        return n;
-      return PopLane(2);
+      return PopLowerFor(fast);
     }
     if (!deques_.empty()) {
       std::mt19937 rng(static_cast<uint32_t>(
@@ -4028,6 +4230,137 @@ public:
 
   uint64_t AgedPromoted() const noexcept {
     return aged_promoted_.load(std::memory_order_relaxed);
+  }
+
+  // SAM-147: отказы admission owner суммарно по полосам; 0 — owner неизвестен.
+  uint64_t OwnerRejected(uint64_t owner) const {
+    std::lock_guard<std::mutex> lock(mtx_);
+    auto it = owner_states_.find(owner);
+    if (it == owner_states_.end())
+      return 0;
+    uint64_t r = 0;
+    for (auto &x : it->second->rejected)
+      r += x.load(std::memory_order_relaxed);
+    return r;
+  }
+
+  // SAM-147: хост-счётчики пула (холодное чтение для оверлея и тестов).
+  PoolTraceCountersSnapshot PoolCountersSnapshot() const noexcept {
+    return pool_counters_.Snapshot();
+  }
+
+  // SAM-147: снапшот страницы Perf. Только холодный путь (оверлей при
+  // открытой странице, тесты): скан колец трейса + копия живого учёта.
+  // Без вложенных локов: учёт копируется под mtx_, квоты модулей
+  // запрашиваются уже без него (обратный порядок — у unload-пути
+  // ModuleManager→пул, deadlock иначе).
+  PoolTraceOwnersSnapshot SnapshotPoolTraceOwners() {
+    PoolTraceOwnersSnapshot snap{};
+    snap.counters = pool_counters_.Snapshot();
+    snap.pool_tick = pool_tick_.load(std::memory_order_acquire);
+    snap.tick_budget_ns = tick_budget_ns_.load(std::memory_order_acquire);
+    {
+      std::lock_guard<std::mutex> lock(g_Ind.mtx);
+      snap.arena_used = g_Ind.arena_offset;
+      snap.arena_cap = IndustrialState::kArenaCap;
+    }
+    // Окно таймингов из колец трейса (best-effort, как экспорт Perfetto).
+    std::vector<PoolTraceSampleEvent> samples;
+    {
+      std::lock_guard<std::mutex> lock(PoolTraceRingsMutex());
+      for (PoolTraceRing *r : PoolTraceRings()) {
+        if (!r)
+          continue;
+        const uint64_t h = r->Head();
+        const uint64_t lo =
+            h > PoolTraceRing::kCapacity ? h - PoolTraceRing::kCapacity : 0;
+        for (uint64_t s = lo; s < h; ++s) {
+          const PoolTraceEvent &e = r->At(s);
+          const uint32_t base = PoolTraceKindBase(e.kind);
+          if (base != static_cast<uint32_t>(PoolTraceKind::Start) &&
+              base != static_cast<uint32_t>(PoolTraceKind::End) &&
+              base != static_cast<uint32_t>(PoolTraceKind::TickBegin))
+            continue;
+          samples.push_back(
+              PoolTraceSampleEvent{e.tsc, base, e.owner_token, e.job_id});
+        }
+      }
+    }
+    std::unordered_map<uint64_t, PoolTraceOwnerTiming> timings;
+    uint64_t ticks = 0;
+    BuildPoolTraceTimings(samples.data(), samples.size(),
+                          PoolTraceNsPerTick(), timings, &ticks);
+    struct Live {
+      uint32_t q[3] = {0, 0, 0};
+      uint64_t rej = 0;
+      uint64_t def = 0;
+    };
+    std::unordered_map<uint64_t, Live> live;
+    {
+      std::lock_guard<std::mutex> lock(mtx_);
+      for (auto &kv : owner_states_) {
+        Live l{};
+        for (int i = 0; i < 3; ++i) {
+          l.q[i] = kv.second->queued[i].load(std::memory_order_relaxed);
+          l.rej += kv.second->rejected[i].load(std::memory_order_relaxed);
+        }
+        live[kv.first] = l;
+      }
+      // Pending main-tick continuations — пойдут в следующий тик.
+      for (const auto &j : main_tick_queue_)
+        live[j.owner_token].def++;
+    }
+    // Квоты — без mtx_ пула (см. порядок локов выше).
+    std::unordered_map<uint64_t, std::pair<size_t, size_t>> quotas;
+    for (auto &kv : live) {
+      size_t used = 0, limit = 0;
+      if (GetModuleManager().QuotaForOwner(kv.first, &used, &limit))
+        quotas[kv.first] = {used, limit};
+    }
+    const uint64_t budget = snap.tick_budget_ns;
+    auto emit = [&](uint64_t owner, const PoolTraceOwnerTiming *t,
+                    const Live *l) {
+      PoolTraceOwnerRow row{};
+      row.owner = owner;
+      if (t) {
+        row.tasks = t->tasks;
+        // Окно без TickBegin (< 1 тика, трейс только включили): весь CPU окна.
+        row.cpu_per_tick_ns =
+            ticks != 0 ? static_cast<double>(t->cpu_ns) /
+                             static_cast<double>(ticks)
+                       : static_cast<double>(t->cpu_ns);
+        row.p50_ns = t->p50_ns;
+        row.p99_ns = t->p99_ns;
+      }
+      if (l) {
+        for (int i = 0; i < 3; ++i)
+          row.queued[i] = l->q[i];
+        row.admission_rejects = l->rej;
+        row.deferred = l->def;
+      }
+      auto qit = quotas.find(owner);
+      if (qit != quotas.end()) {
+        row.quota_used = static_cast<uint64_t>(qit->second.first);
+        row.quota_limit = static_cast<uint64_t>(qit->second.second);
+      }
+      row.over_budget = (budget != 0 && row.cpu_per_tick_ns >
+                                             static_cast<double>(budget));
+      snap.rows.push_back(row);
+    };
+    for (auto &kv : live) {
+      auto tit = timings.find(kv.first);
+      emit(kv.first, tit != timings.end() ? &tit->second : nullptr, &kv.second);
+    }
+    for (auto &kv : timings) {
+      if (live.find(kv.first) != live.end())
+        continue;
+      emit(kv.first, &kv.second, nullptr);
+    }
+    std::sort(snap.rows.begin(), snap.rows.end(),
+              [](const PoolTraceOwnerRow &a, const PoolTraceOwnerRow &b) {
+                return a.cpu_per_tick_ns > b.cpu_per_tick_ns;
+              });
+    return snap;
   }
 
   // Терминальность handle: stale generation (узел переиспользован или слот не

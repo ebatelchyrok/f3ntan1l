@@ -450,7 +450,7 @@ inline void RecordPoolTraceStart(uint64_t owner_token, uint64_t job_id,
       owner_token, job_id, PoolTraceCurrentCpu());
 }
 
-// Событие End с полосой задачи (стыковка со Start — по job_id в экспорте).
+// Событие End с полосой задачи (стыковка со Start — по (job, tid) в экспорте).
 inline void RecordPoolTraceEnd(uint64_t owner_token, uint64_t job_id,
                                uint32_t lane = kPoolTraceNoLane) noexcept {
   if (!PoolTraceEnabled())
@@ -491,14 +491,177 @@ inline void MarkZoneOwnerUnloaded(uint64_t owner) noexcept {
   }
 }
 
+// SAM-147: счётчики пула для оверлея Perf и тестов. Горячий путь — дешёвые
+// relaxed-инкременты в точках, где трейс уже пишется (поведение пула не
+// меняется); чтение — только холодным путём (оверлей при открытой странице,
+// тесты). Нулевая стоимость снапшота, когда окно закрыто: сам Snapshot
+// вызывается только из RenderPerfPage.
+struct PoolTraceCountersSnapshot {
+  uint64_t steals = 0;             // успешные кражи (TrySteal вернул узел)
+  uint64_t parks = 0;              // входы в ParkWorker (сон на announce_)
+  uint64_t wakes = 0;              // выходы из ParkWorker (возврат WaitOnAddress)
+  uint64_t injector_overflows = 0; // отказы admission (резерв очереди не взят:
+                                   // дек полон / лимит max_queued, см. SAM-121)
+};
+
+struct PoolTraceCounters {
+  std::atomic<uint64_t> steals{0};
+  std::atomic<uint64_t> parks{0};
+  std::atomic<uint64_t> wakes{0};
+  std::atomic<uint64_t> injector_overflows{0};
+
+  void RecordSteal() noexcept {
+    steals.fetch_add(1, std::memory_order_relaxed);
+  }
+  void RecordPark() noexcept {
+    parks.fetch_add(1, std::memory_order_relaxed);
+  }
+  void RecordWake() noexcept { wakes.fetch_add(1, std::memory_order_relaxed); }
+  void RecordInjectorOverflow() noexcept {
+    injector_overflows.fetch_add(1, std::memory_order_relaxed);
+  }
+  PoolTraceCountersSnapshot Snapshot() const noexcept {
+    PoolTraceCountersSnapshot s{};
+    s.steals = steals.load(std::memory_order_relaxed);
+    s.parks = parks.load(std::memory_order_relaxed);
+    s.wakes = wakes.load(std::memory_order_relaxed);
+    s.injector_overflows = injector_overflows.load(std::memory_order_relaxed);
+    return s;
+  }
+};
+
+// SAM-147: сырое событие для чистого билдера таймингов (ниже). Прод-вызов
+// заполняет из скана колец, тесты — синтетикой с точными tsc.
+struct PoolTraceSampleEvent {
+  uint64_t tsc = 0;
+  uint32_t base = 0; // PoolTraceKind без полосы (см. PoolTraceKindBase)
+  uint64_t owner = 0;
+  uint64_t job = 0; // ключ стыковки Start/End (wait_id или адрес Range-узла)
+};
+
+// SAM-147: тайминги одного owner за окно: задачи, суммарный CPU, p50/p99
+// длительностей задач.
+struct PoolTraceOwnerTiming {
+  uint64_t tasks = 0;
+  uint64_t cpu_ns = 0;
+  uint64_t p50_ns = 0;
+  uint64_t p99_ns = 0;
+};
+
+// Nearest-rank процентиль по отсортированному массиву (пустой — 0).
+inline uint64_t PoolTracePercentile(const uint64_t *sorted, size_t n,
+                                    double q) noexcept {
+  if (!sorted || n == 0)
+    return 0;
+  if (q < 0.0)
+    q = 0.0;
+  if (q > 1.0)
+    q = 1.0;
+  size_t rank = static_cast<size_t>(q * static_cast<double>(n) + 0.999999);
+  if (rank < 1)
+    rank = 1;
+  if (rank > n)
+    rank = n;
+  return sorted[rank - 1];
+}
+
+// Чистый билдер таймингов по owner: пары Start/End стыкуются по (owner, job)
+// (сирота End отбрасывается, повторный Start перезатирает сироту Begin),
+// TickBegin считает тики окна. Детерминирован: тесты кормят синтетикой.
+inline void BuildPoolTraceTimings(const PoolTraceSampleEvent *ev, size_t n,
+                                  double ns_per_tick,
+                                  std::unordered_map<uint64_t, PoolTraceOwnerTiming> &out,
+                                  uint64_t *out_ticks) {
+  out.clear();
+  if (out_ticks)
+    *out_ticks = 0;
+  if (!ev || n == 0 || ns_per_tick <= 0.0)
+    return;
+  struct Key {
+    uint64_t owner = 0;
+    uint64_t job = 0;
+    bool operator==(const Key &o) const noexcept {
+      return owner == o.owner && job == o.job;
+    }
+  };
+  struct KeyHash {
+    size_t operator()(const Key &k) const noexcept {
+      return static_cast<size_t>(k.job ^ (k.owner * 0x9E3779B97F4A7C15ULL));
+    }
+  };
+  std::unordered_map<Key, uint64_t, KeyHash> open;
+  std::unordered_map<uint64_t, std::vector<uint64_t>> durs;
+  uint64_t ticks = 0;
+  for (size_t i = 0; i < n; ++i) {
+    if (ev[i].base == static_cast<uint32_t>(PoolTraceKind::Start)) {
+      open[{ev[i].owner, ev[i].job}] = ev[i].tsc;
+    } else if (ev[i].base == static_cast<uint32_t>(PoolTraceKind::End)) {
+      auto it = open.find({ev[i].owner, ev[i].job});
+      if (it == open.end())
+        continue; // сирота End — отбросить
+      const uint64_t t0 = it->second;
+      open.erase(it);
+      if (ev[i].tsc < t0)
+        continue;
+      const uint64_t dur_ns = static_cast<uint64_t>(
+          static_cast<double>(ev[i].tsc - t0) * ns_per_tick);
+      durs[ev[i].owner].push_back(dur_ns);
+    } else if (ev[i].base == static_cast<uint32_t>(PoolTraceKind::TickBegin)) {
+      ++ticks;
+    }
+  }
+  if (out_ticks)
+    *out_ticks = ticks;
+  for (auto &kv : durs) {
+    auto &vec = kv.second;
+    std::sort(vec.begin(), vec.end());
+    PoolTraceOwnerTiming t{};
+    t.tasks = vec.size();
+    uint64_t sum = 0;
+    for (uint64_t d : vec)
+      sum += d;
+    t.cpu_ns = sum;
+    t.p50_ns = PoolTracePercentile(vec.data(), vec.size(), 0.5);
+    t.p99_ns = PoolTracePercentile(vec.data(), vec.size(), 0.99);
+    out[kv.first] = t;
+  }
+}
+
+// SAM-147: строка таблицы оверлея по одному owner (плагину). Тайминги — из
+// BuildPoolTraceTimings по окну трейса, остальное — живой учёт хоста.
+struct PoolTraceOwnerRow {
+  uint64_t owner = 0;
+  uint64_t tasks = 0;          // задач в окне трейса
+  double cpu_per_tick_ns = 0;  // cpu_ns окна / тики окна
+  uint64_t p50_ns = 0;
+  uint64_t p99_ns = 0;
+  uint32_t queued[3] = {0, 0, 0}; // задачи в очереди по полосам (живой счёт)
+  uint64_t admission_rejects = 0; // отказы admission суммарно по полосам
+  uint64_t deferred = 0; // pending main-tick continuations (пойдут в след. тик)
+  uint64_t quota_used = 0;   // байты квоты модуля (0 — owner без модуля)
+  uint64_t quota_limit = 0;
+  bool over_budget = false; // cpu_per_tick_ns > tick_budget_ns
+};
+
+// SAM-147: снапшот страницы Perf. Собирается только при открытой странице
+// (RenderPerfPage, кэш 500мс) — при закрытой стоимость нулевая.
+struct PoolTraceOwnersSnapshot {
+  std::vector<PoolTraceOwnerRow> rows; // по cpu_per_tick desc
+  PoolTraceCountersSnapshot counters;
+  uint64_t pool_tick = 0;
+  uint64_t tick_budget_ns = 0;
+  uint64_t arena_used = 0; // глобальная арена хоста (общая для всех строк)
+  uint64_t arena_cap = 0;
+};
+
 // SAM-119: экспорт в Chrome Trace Event JSON (открывается в ui.perfetto.dev).
-// Счётчики и оверлей по плагинам — скоуп SAM-147, здесь их нет.
 // Снапшот колец и sidecar зон, сортировка по времени; трек = кольцо (порядок
 // реестра). Длительности — X-событиями (ts начала + dur): файл идёт по
 // времени, вложенность и кражи между треками порядок не ломают. Сирота Begin
 // закрывается последним событием своего трека, сирота End пишется
-// instant-событием; задачи Start/End стыкуются по job_id между треками
-// (у Range-узлов job_id — адрес узла, см. RunNode: wait_id у них общий 0).
+// instant-событием; задачи Start/End стыкуются по (job, tid)
+// (у Range-узлов job_id — адрес узла, см. RunNode: wait_id у них общий 0;
+// один узел срезами идёт сразу на нескольких треках — один job недостаточен).
 // Имена треков — метаданными thread_name (ph:"M"): трек с тиками — "game",
 // остальные — "worker-N". owner_name: имя модуля по owner (nullptr —
 // "owner#…"). Окно [tsc_min, tsc_max] — для «записать 10 с». Возврат: число
@@ -627,8 +790,10 @@ inline long long ExportPoolTraceChromeJson(
   auto emit = [&](double ts, uint32_t tid, std::string obj) {
     outs.push_back(OutEv{ts, tid, std::move(obj)});
   };
-  // Открытые Begin: зоны — стек на трек, задачи — карта по job_id (кражи
-  // переносят задачи между треками), тики — стек на трек.
+  // Открытые Begin: зоны — стек на трек, задачи — карта по (job, tid)
+  // (срезы одного Range-узла делят job, но идут на разных треках; Start/End
+  // среза пишет один поток, поэтому End ищется по своему tid), тики — стек
+  // на трек.
   struct OpenZone {
     std::string name, file;
     uint32_t line = 0;
@@ -644,7 +809,22 @@ inline long long ExportPoolTraceChromeJson(
     uint32_t lane = kPoolTraceNoLane;
     std::string owner;
   };
-  std::unordered_map<uint64_t, OpenTask> open_task;
+  // Ключ — (job, tid): один job параллельными срезами исполняется сразу на
+  // нескольких треках, ключ только по job затирал бы срезы друг другом.
+  struct OpenTaskKey {
+    uint64_t job = 0;
+    uint32_t tid = 0;
+    bool operator==(const OpenTaskKey &o) const noexcept {
+      return job == o.job && tid == o.tid;
+    }
+  };
+  struct OpenTaskKeyHash {
+    size_t operator()(const OpenTaskKey &k) const noexcept {
+      return static_cast<size_t>(k.job ^
+                                 (static_cast<uint64_t>(k.tid) << 1));
+    }
+  };
+  std::unordered_map<OpenTaskKey, OpenTask, OpenTaskKeyHash> open_task;
   long long count = 0;
   // Конец окна по каждому треку (ev отсортировано по tsc, to_us монотонно —
   // последнее присваивание и есть максимум): сироты Begin закрываются
@@ -700,9 +880,9 @@ inline long long ExportPoolTraceChromeJson(
       t.tid = s.tid;
       t.lane = s.lane;
       t.owner = oname(s.owner);
-      open_task[s.job] = std::move(t);
+      open_task[{s.job, s.tid}] = std::move(t);
     } else if (s.base == static_cast<uint32_t>(PoolTraceKind::End)) {
-      auto it = open_task.find(s.job);
+      auto it = open_task.find({s.job, s.tid});
       if (it != open_task.end()) {
         OpenTask t = std::move(it->second);
         open_task.erase(it);
@@ -789,7 +969,7 @@ inline long long ExportPoolTraceChromeJson(
              ",\"dur\":" + num(dur(kv.second.ts, te)) +
              ",\"pid\":1,\"tid\":" + std::to_string(kv.second.tid) +
              ",\"args\":{\"owner\":\"" + kv.second.owner +
-             "\",\"job\":" + std::to_string(kv.first) +
+             "\",\"job\":" + std::to_string(kv.first.job) +
              lane_arg(kv.second.lane) + "}}");
     ++count;
   }

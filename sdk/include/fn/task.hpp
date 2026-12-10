@@ -1,40 +1,6 @@
 #pragma once
 
-// Structured concurrency over the existing Jobs_* ABI: this Scope IS the
-// §3 async_scope, spelled with the primitives this tree actually has.
-//
-// - async_scope + Jobs_ScopeEnter/Exit: no such verbs exist in the ABI
-//   (see fn::par::Scope below), so scope entry IS AsyncSlot ownership —
-//   Entry/Block owns one AsyncSlot<T> per spawned sender (the scope body),
-//   and the plugin owner token captured by the exec schedulers is the
-//   owner linkage in place of an enter/exit call.
-// - start_detached(just_from(fn) | continues_on(WorkerPool())): that exact
-//   pipeline IS fn::spawn below (Just() | ContinuesOn(WorkerPool()) |
-//   Then(fn)) with AsyncSlot::Start as the detached start; Scope::Spawn
-//   is the same detached start for caller-built senders, gated by the
-//   scope StopSource (Spawn-after-stop returns false, nothing starts).
-// - sync_wait(when_all(...)): JoinAll()/PollReady() IS that barrier over
-//   the live slots (WhenAll/SyncWaitTimeout cover the fixed-arity and
-//   single-sender cases; the scope barrier generalizes it to N entries).
-// Cancellation mirrors async_scope: one shared StopSource whose Token()
-// jobs poll at safe points; CancelAll() requests stop and cancels every
-// in-flight slot, mirroring stop on scope exit.
-//
-// JoinHandle<T> owns one AsyncSlot<T>: spawn it with any sender, then
-// join() (bounded blocking) or try_join() (non-blocking). Scope owns up to
-// 16 type-erased handles: spawn barriers with JoinAll(), cancel everything
-// with CancelAll(), and release without blocking in the destructor.
-//
-// Rules inherited from the ABI layer:
-// - Join()/JoinAll() must not run on the main thread (they spin; the game
-//   thread must keep pumping Tick). Violations trip FN_ASSERT.
-// - GameTick senders are allowed (drained by host.Tick) but Join() on them
-//   only makes sense off the main thread with a Tick pump running.
-// - Cancel() is run-to-completion for already-running jobs: the job body
-//   finishes, its result is dropped. Destroying a Scope with running jobs
-//   is safe (AsyncSlot refcounting) and never blocks.
-// - No new ABI, no TLS, no std::thread/mutex in these headers: allocation
-//   goes through fn::exec quota helpers, waiting through _mm_pause.
+// Structured concurrency over the Jobs ABI (design notes: docs/fn_runtime.md §7).
 
 #include "dota/detail/abi_autogen.hpp"
 #include "dota/units.hpp"
