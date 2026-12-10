@@ -630,13 +630,21 @@ vscript-coverage-check:
 # (Jobs ABI) + units.hpp (Duration timeouts), enforced by the T2 dota/ edge
 # check below (exact per-header allowlist, not just a prefix).
 # Pins (ratchet, EXACT measured, no slack — re-pin from CI output if red):
-# T0 = 98802, T1 = 157898, all = 579692 (measured on the merged tree:
+# T0 = 68763, T1 = 170914, all = 604242 (measured on the merged tree:
 # umbrella deletion + atomic LoadCrt (SAM-61) plus CrtApi Log/Crash verbs
 # and the PanicReport seam (SAM-85), CRT-free math.hpp and persist.hpp
-# (SAM-86); exec.hpp alone is ~218KB). Design end-state
+# (SAM-86), reflect.hpp (SAM-113, counted in T1/all); SAM-119 observability
+# merge (+25067 to all vs the pre-merge pins) re-pinned to fact; exec split
+# into exec_core/exec_sched/exec_algo with a thin
+# exec.hpp, Option/Result split into *_core.hpp (lean) + *_ops.hpp (monadic
+# and co_await, auto-included by the full headers). T0 is the LEAN path:
+# the sum counts option_core/result_core instead of the full headers, per
+# the owner decision on SAM-103 (full-API cost stays under the `all` pin).
+# Design end-state
 # targets T0 <= 25KB, T0+T1 <= 70KB, all <= 120KB are NOT met and stay
-# tracked as follow-up in docs/fn_runtime.md §2/§6 (needs owner decision:
-# exec relocation and Option/Result slimming exceed this task). Conscious
+# tracked as follow-up in docs/fn_runtime.md §2/§6 (SAM-103 did the exec
+# split and Option/Result slimming; remaining: str/Variant/temporal move
+# and the exec-in-fn/ decision). Conscious
 # acceptance (owner reviews 2026-12-06/10, PR #13): exact ratchet pins forbid
 # further growth; design-target pins now would fail against measured facts.
 # The check prints actuals: re-pin exact numbers from CI output if red.
@@ -644,18 +652,20 @@ vscript-coverage-check:
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
-    $t0max = 106638
+    $t0max = 68763
     $t1max = 170914
-    $allmax = 611836
-    $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time')
+    $allmax = 604242
+    $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops')
+    $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect')
-    $t2 = @('exec','parallel','task','speculate','math','persist')
+    $t2 = @('exec','parallel','task','speculate','math','persist','exec_core','exec_sched','exec_algo')
     $tier = @{}
     foreach ($h in $t0) { $tier[$h] = 0 }
     foreach ($h in $t1) { $tier[$h] = 1 }
     foreach ($h in $t2) { $tier[$h] = 2 }
     $tier['crt'] = -1; $tier['mem'] = -1
     $s0 = 0; $s1 = 0
+    foreach ($h in $t0lean) { $s0 += (Get-Item "sdk/include/fn/$h.hpp").Length }
     $deps = @{}
     foreach ($h in ($t0 + $t1 + $t2)) {
         $deps[$h] = @(Select-String -Path "sdk/include/fn/$h.hpp" -Pattern '#include "fn/([a-z_]+)\.hpp"' | ForEach-Object { $_.Matches.Groups[1].Value } | Select-Object -Unique)
@@ -664,7 +674,7 @@ fn-budget-check:
         $f = "sdk/include/fn/$h.hpp"
         if (-not (Test-Path $f)) { Write-Error "fn-budget-check FAIL: missing sdk/include/fn/$h.hpp"; exit 1 }
         $s = (Get-Item $f).Length
-        if ($tier[$h] -le 0) { $s0 += $s } elseif ($tier[$h] -eq 1) { $s1 += $s }
+        if ($tier[$h] -eq 1) { $s1 += $s } # T0 sums $t0lean only (lean path, see above)
         $umbrella = Select-String -Path $f -Pattern '#include "fn/(core_stl|ext)\.hpp"' | Select-Object -First 1
         if ($umbrella) { Write-Error "fn-budget-check FAIL: tiered $h.hpp must not include an umbrella ($($umbrella.Line.Trim()))"; exit 1 }
         $sysBad = Select-String -Path $f -Pattern '#include <(cmath|cstdio|algorithm|random|iostream)>' | Select-Object -First 1
@@ -696,7 +706,7 @@ fn-budget-check:
     if ($umbrellaUsers.Count -ne 0) { Write-Error ("fn-budget-check FAIL: umbrella include banned, use granular fn/ headers: " + $umbrellaUsers[0].Path + ":" + $umbrellaUsers[0].LineNumber + " " + $umbrellaUsers[0].Line.Trim()); exit 1 }
     $omniUmbrella = Select-String -Path 'sdk/include/dota/omni.hpp' -Pattern '#include "(fn/core_stl|nx/core_stl|fn/ext)\.hpp"' | Select-Object -First 1
     if ($omniUmbrella) { Write-Error "fn-budget-check FAIL: dota/omni.hpp must use granular fn/ headers, not an umbrella ($($omniUmbrella.Line.Trim()))"; exit 1 }
-    $t2dota = @{ exec = @('dota/detail/abi_autogen.hpp', 'dota/units.hpp'); parallel = @('dota/detail/abi_autogen.hpp'); task = @('dota/detail/abi_autogen.hpp', 'dota/units.hpp'); speculate = @(); math = @(); persist = @() }
+    $t2dota = @{ exec = @(); parallel = @('dota/detail/abi_autogen.hpp'); task = @('dota/detail/abi_autogen.hpp', 'dota/units.hpp'); speculate = @(); math = @(); persist = @(); exec_core = @('dota/detail/abi_autogen.hpp', 'dota/units.hpp'); exec_sched = @('dota/detail/abi_autogen.hpp'); exec_algo = @() }
     foreach ($h in $t2) {
         $got = @(Select-String -Path "sdk/include/fn/$h.hpp" -Pattern '#include "(dota/[^"]+)"' | ForEach-Object { $_.Matches.Groups[1].Value } | Select-Object -Unique | Sort-Object)
         $want = @($t2dota[$h] | Sort-Object)
@@ -708,6 +718,44 @@ fn-budget-check:
     if ($s1 -gt $t1max) { Write-Error 'fn-budget-check FAIL: T1 source total grew'; exit 1 }
     if ($all -gt $allmax) { Write-Error 'fn-budget-check FAIL: fn/ source total grew'; exit 1 }
     Write-Host "ok fn budgets hold (all tiers, include graph acyclic by tier)" -ForegroundColor Green
+    exit 0
+
+# Second metric (SAM-103 task p.1, owner item 6): preprocessed bytes of one TU
+# that includes ONLY the lean T0 headers ($t0lean above). Recipe: clang -E
+# where available, else cl /P; comments are stripped by the tool itself
+# (no -C/-CC, no /C), blank lines excluded from the count. Target T0 <= 25 KB
+# (25600 B) is an [owner-check] number, not a blocker: the recipe always
+# reports and exits 0; CI pins it once the toolchain lands there.
+# just fn-budget-preprocess
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+fn-budget-preprocess:
+    $ErrorActionPreference = 'Stop'
+    $lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
+    $dir = Join-Path ([IO.Path]::GetTempPath()) 'fn_t0_tu'
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $tu = Join-Path $dir 'fn_t0_tu.cpp'
+    (($lean | ForEach-Object { '#include "fn/' + $_ + '.hpp"' }) -join "`r`n") | Set-Content -Path $tu -Encoding ascii
+    $clang = Get-Command 'clang++' -ErrorAction SilentlyContinue
+    $cl = Get-Command 'cl' -ErrorAction SilentlyContinue
+    if ($clang) {
+        $out = Join-Path $dir 'fn_t0_tu.ii'
+        & $clang.Source -E -std=c++20 -I sdk/include $tu -o $out
+        if ($LASTEXITCODE -ne 0) { Write-Error 'fn-budget-preprocess FAIL: clang -E failed'; exit 1 }
+    } elseif ($cl) {
+        $out = Join-Path $dir 'fn_t0_tu.i'
+        $inc = (Resolve-Path 'sdk/include').Path
+        Push-Location $dir
+        & $cl.Source /P /std:clatest /I $inc (Split-Path $tu -Leaf) | Out-Null
+        Pop-Location
+        if ($LASTEXITCODE -ne 0) { Write-Error 'fn-budget-preprocess FAIL: cl /P failed'; exit 1 }
+    } else {
+        Write-Host 'fn-budget-preprocess SKIP: no clang++/cl on PATH [owner-check]'
+        exit 0
+    }
+    $n = ((Get-Content $out | Where-Object { $_.Trim() -ne '' }) -join "`n").Length
+    $target = 25600
+    $tag = if ($n -le $target) { 'PASS' } else { 'OVER [owner-check]' }
+    Write-Host ("preprocessed T0: {0} B (target <= {1} B) {2}" -f $n, $target, $tag)
     exit 0
 
 
