@@ -96,11 +96,11 @@ class Sam75SugarReference {
 
     // 1. Тот же отбор ручной лямбдой (core-методы напрямую).
     auto cands = ::dota::Entities::Heroes().EnemiesOf(me).InRadiusOf(
-        me, Distance{1200.0f});
+        me, 1200_u);
     cands.Where([&](const CHero &u) noexcept {
       return u.IsAlive() && !u.IsDormant() && !u.IsMagicImmune() &&
-             Percent::FromRatio(u.HealthPct()) < Percent{40.0f} &&
-             u.DistanceTo(me) < Distance{900.0f};
+             Percent::FromRatio(u.HealthPct()) < 40_pct &&
+             u.DistanceTo(me) < 900_u;
     });
     const CHero target = cands.MinBy([&](const CHero &u) noexcept {
       return u.DistanceTo(me).units / 1200.0f +

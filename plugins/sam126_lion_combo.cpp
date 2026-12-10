@@ -19,6 +19,7 @@
 #include <dota/omni.hpp>
 
 using namespace dota;
+using namespace dota::literals;
 
 struct Sam126LionCombo {
   // Один незавершённый ордер: не копим очередь поверх недовыданного.
@@ -32,14 +33,14 @@ struct Sam126LionCombo {
     CHero me = w.LocalHero();
     if (!me || !me.IsAlive())
       return;
-    heroes::Lion lion = me.As<heroes::Lion>().ValueOr(heroes::Lion{});
+    auto lion = me.As<heroes::Lion>();
     if (!lion)
       return;
 
     CAbility finger = me.Ability(AbilityId::LionFingerOfDeath);
     if (!finger)
       return;
-    const Distance range = finger.Range() + Distance{150.0f};
+    const Distance range = finger.Range() + 150_u;
     for (CHero foe : w.Heroes()
                          .EnemiesOf(me)
                          .Alive()

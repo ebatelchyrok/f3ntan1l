@@ -127,7 +127,7 @@ constexpr Hash64 Hash64Str(std::string_view s) noexcept {
 }
 
 // Canonical schema class-name hashes (SAM-89): the single place holding these
-// literals. Call sites use the constants, never IsA("...").
+// literals. Call sites use the constants via IsA(Hash32), never raw names.
 namespace schema_class {
 inline constexpr Hash32 kBaseEntity = Hash("C_BaseEntity");
 inline constexpr Hash32 kBaseNPC = Hash("C_DOTA_BaseNPC");
