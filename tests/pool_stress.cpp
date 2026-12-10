@@ -219,6 +219,12 @@ void ScenarioScopeExitFullQueue() {
       Check(!hs.empty(), "scope_exit_full_queue: nothing queued");
       Check(!g_api->Jobs_ScopeExit(scope),
             "scope_exit_full_queue: expected quarantine");
+      if (r == 0) {
+        // Двойной карантин (раунд 1, находка round-1/minor): повторный Exit при
+        // живом гейте тоже обязан вернуть false, а не повиснуть/упасть/true.
+        Check(!g_api->Jobs_ScopeExit(scope),
+              "scope_exit_full_queue: second quarantine exit must fail");
+      }
       gate.store(1, std::memory_order_release);
       g_api->Jobs_Join2(hg, 0);
       for (uint64_t h : hs)

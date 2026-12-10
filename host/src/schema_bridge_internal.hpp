@@ -573,8 +573,13 @@ struct alignas(64) JobNode {
   // Учёт in-flight без карт и локов: сырые указатели, захваченные под mtx_ на
   // submit; время жизни — пока узел посчитан (active/inflight > 0 запрещает
   // recycle объекта), сами объекты не unmap до деструктора пула (pool-reuse).
+  // owner_gen/scope_gen — эра объекта на момент Attach: Detach декрементирует
+  // только при совпадении gen (иначе объект уже recycled/reset — сброс покрыл
+  // наш inc, dec пропускается вместо underflow).
   JobScope *scope_ptr = nullptr;
   OwnerState *owner_ptr = nullptr;
+  uint64_t owner_gen = 0;
+  uint64_t scope_gen = 0;
   NodeCache *home = nullptr; // slab-владелец для remote free (mimalloc-style)
 
   // Сброс полезной нагрузки для reuse. Вызывается только владельцем свободного
@@ -602,6 +607,8 @@ struct alignas(64) JobNode {
     next_free = nullptr;
     scope_ptr = nullptr;
     owner_ptr = nullptr;
+    owner_gen = 0;
+    scope_gen = 0;
     state.store(kQueued, std::memory_order_relaxed);
   }
 
@@ -625,6 +632,13 @@ struct alignas(64) JobNode {
 struct OwnerState {
   std::atomic<uint32_t> inflight{0};
   std::atomic<uint32_t> cancelled{0}; // 1 = CancelByOwner запрошен (сброс при взятии)
+  // Поколение эры владения объектом: бамп при каждом возврате в pool (под
+  // mtx_, release). Узел запоминает gen на Attach; Detach декрементирует
+  // только при совпадении — поздний Detach после recycle/Shutdown-reset
+  // пропускается вместо underflow до UINT32_MAX (сброс уже снял его inc).
+  // Порядок: gen-store(release) при возврате happens-before gen-load(acquire)
+  // в Detach; сам счётчик живёт своей acq_rel-парой inc/dec.
+  std::atomic<uint64_t> gen{1};
 };
 
 // Per-thread slab-кэш узлов (mimalloc-style). local — LIFO-стек владельца
@@ -742,17 +756,20 @@ template <size_t kCap> struct VyukovMpmcRing {
     return n;
   }
 
+  // Парковочный handshake читает хвост/голову здесь: acquire-пара к
+  // release-публикации push (резерв tail + seq-store узла), иначе на ARM сон
+  // мог бы пропустить уже опубликованную работу (на x86 стабилизируется TSO).
   bool Empty() const noexcept {
     const int64_t d =
-        static_cast<int64_t>(tail_.load(std::memory_order_relaxed) -
-                             head_.load(std::memory_order_relaxed));
+        static_cast<int64_t>(tail_.load(std::memory_order_acquire) -
+                             head_.load(std::memory_order_acquire));
     return d <= 0;
   }
 
   int64_t SizeApprox() const noexcept {
     const int64_t d =
-        static_cast<int64_t>(tail_.load(std::memory_order_relaxed) -
-                             head_.load(std::memory_order_relaxed));
+        static_cast<int64_t>(tail_.load(std::memory_order_acquire) -
+                             head_.load(std::memory_order_acquire));
     return d > 0 ? d : 0;
   }
 
@@ -847,9 +864,10 @@ public:
     return n;
   }
   // Диагностический gauge (может врать под гонкой; точен в покое).
+  // Тот же парковочный предикат, что кольца выше: acquire, а не relaxed.
   int64_t SizeApprox() const {
-    const int64_t d = bottom_.load(std::memory_order_relaxed) -
-                      top_.load(std::memory_order_relaxed);
+    const int64_t d = bottom_.load(std::memory_order_acquire) -
+                      top_.load(std::memory_order_acquire);
     return d > 0 ? d : 0;
   }
   // SAM-115: сканы CountOwned/CountScope удалены — покой дренировщика
@@ -868,6 +886,9 @@ struct JobScope {
   uint64_t owner_token = 0;
   std::atomic<uint32_t> stop_requested{0};
   std::atomic<uint32_t> active{0};
+  // Поколение эры — как OwnerState::gen: бамп при возврате в scope_pool_.
+  // Detach сверяет scope_gen узла и декрементирует только свою эру.
+  std::atomic<uint64_t> gen{1};
 };
 
 struct SnapEntry {
@@ -1369,6 +1390,14 @@ class HostJobSystem {
   static constexpr size_t kMaxActiveSlots = 256;
   static constexpr uint16_t kNoSlot = 0xFFFF;
 
+  // Исход SubmitNode: kOk — handle валиден (узел посчитан и поставлен);
+  // kRefused — узел НЕ поставлен и НЕ посчитан (вызывающий владеет узлом:
+  // FreeNode/инлайн); kVoided — узел УЖЕ поставлен, но Shutdown-окно закрылось:
+  // assist под mtx_ снял его из очередей и учёл (Credit/Detach/Abandon),
+  // вызывающий узлом НЕ владеет и handle не выдаёт (инлайн без повторного
+  // учёта для Range, инлайн для Single, отказ для Spawn).
+  enum class SubmitResult : uint8_t { kOk, kRefused, kVoided };
+
   mutable std::mutex mtx_;
   std::condition_variable work_cv_;
   std::condition_variable cancel_cv_;
@@ -1637,11 +1666,17 @@ class HostJobSystem {
   // Слот запоминается в LIFO-стеке потока (глубина 16); переполнение стека или
   // таблицы — kNoSlot: задача исполняется без слота (диагностика слепа,
   // покой — по счётчикам + таймаут; безопасное направление).
+  // Перебор ограничен kClaimProbes от hint: в hot path RunNode не крутим до
+  // 256 тяжёлых CAS (бюджет §2.1); занято одновременно — порядка числа потоков,
+  // hint обычно попадает с первой попытки. kNoSlot при переполнении — только
+  // деградация видимости (покой посчитанных узлов — по счётчикам in-flight);
+  // [owner-check] прямой бенчмарк claim по воркеру — в PR по SAM-111.
+  static constexpr size_t kClaimProbes = 64;
   uint16_t ClaimActiveSlot(const ActiveJobExec &e) noexcept {
     const uint32_t hint = (tl_WorkerIndex >= 0)
                               ? static_cast<uint32_t>(tl_WorkerIndex)
                               : (static_cast<uint32_t>(SteadyNs()) & 255u);
-    for (size_t k = 0; k < kMaxActiveSlots; ++k) {
+    for (size_t k = 0; k < kClaimProbes; ++k) {
       const size_t i = (hint + k) & (kMaxActiveSlots - 1);
       uint32_t expect = 0;
       if (!active_slots_[i].busy.compare_exchange_strong(
@@ -1712,24 +1747,41 @@ class HostJobSystem {
 
   // Холодный путь приписывания учёта (под mtx_): резолвит вершину scope-стека
   // владельца и OwnerState (get-or-create из pool/store), заполняет TLS-кэш.
-  // Возвращает false только при stopping_ (вызывающий откатывает submit).
-  bool ResolveAccountingLocked(JobNode *n) {
+  // entry_epoch — epoch на входе в SubmitNode: если за время submit случилось
+  // структурное изменение (epoch сменился) И нужный объект пришлось создавать
+  // (map miss — старое снесли Cancel/ScopeExit/Shutdown), значит этот submit
+  // начался ДО завершения чужого дрена: принимать его — значит посчитать узел
+  // на свежесозданном объекте уже после quiet и исполнить после unload.
+  // Отказ (false) — безопасное направление: вызывающий выполнит инлайн или
+  // вернёт admission-отказ, дренировщик своего quiet не теряет. Чистое создание
+  // (без структурной гонки: entry_epoch актуален) принимается всегда.
+  bool ResolveAccountingLocked(JobNode *n, uint64_t entry_epoch) {
     std::lock_guard<std::mutex> lock(mtx_);
     if (stopping_.load(std::memory_order_acquire))
       return false;
     SubmitCacheEntry &c = tl_SubmitCache;
     const uint64_t owner = n->owner_token;
+    // had_scope: кэш ждал scope (тот же owner) — его отсутствие это retire,
+    // а не «ещё не создан».
+    const bool had_scope =
+        (c.owner == owner && c.scope != nullptr && c.epoch != 0);
+    bool owner_missed = false;
+    bool scope_missed = false;
     OwnerState *op = nullptr;
+    OwnerState *op_pooled = nullptr;
     if (owner != 0) {
       auto it = owner_states_.find(owner);
       if (it == owner_states_.end()) {
+        owner_missed = true;
         if (!owner_pool_.empty()) {
-          op = owner_pool_.back();
-          owner_pool_.pop_back();
+          op_pooled = owner_pool_.back();
+          op = op_pooled;
         } else {
           owner_store_.emplace_back(new OwnerState());
           op = owner_store_.back().get();
         }
+        // Эра acquire: счётчики нули (инвариант pooled-объекта), gen унаследован
+        // и уникален (бамп — только на возврате в pool).
         op->inflight.store(0, std::memory_order_relaxed);
         op->cancelled.store(0, std::memory_order_relaxed);
         owner_states_[owner] = op;
@@ -1737,6 +1789,7 @@ class HostJobSystem {
         op = it->second;
       }
     }
+    // Scope создаёт только ScopeEnter: отсутствие ожидаемого scope — retire.
     JobScope *sp = nullptr;
     if (owner != 0) {
       auto it = owner_scopes_.find(owner);
@@ -1744,10 +1797,24 @@ class HostJobSystem {
         auto s = scopes_.find(it->second.back());
         if (s != scopes_.end())
           sp = s->second;
+        else
+          scope_missed = true;
+      } else if (had_scope) {
+        scope_missed = true;
       }
     }
+    const uint64_t cur = struct_epoch_.load(std::memory_order_relaxed);
+    if (entry_epoch != cur && (owner_missed || scope_missed)) {
+      // Устаревший submit (начался до чужого retire): откатываем захват.
+      if (owner_missed) {
+        owner_states_.erase(owner);
+        if (op_pooled)
+          owner_pool_.push_back(op_pooled);
+      }
+      return false;
+    }
     c.owner = owner;
-    c.epoch = struct_epoch_.load(std::memory_order_relaxed);
+    c.epoch = cur;
     c.scope = sp;
     c.ostate = op;
     return true;
@@ -1755,26 +1822,43 @@ class HostJobSystem {
 
   // Inc счётчиков по TLS-кэшу (быстрый путь): указатели уже проверены epoch
   // вызывающим. Порядок: inc, затем recheck epoch в SubmitNode — транзиентный
-  // inc на переиспользованный pooled-объект откатывается (см. ниже).
+  // inc на переиспользованный pooled-объект откатывается (см. ниже). Эра (gen)
+  // запоминается вместе с указателем: Detach правит только свою эру.
   void AttachCounted(JobNode *n) noexcept {
     SubmitCacheEntry &c = tl_SubmitCache;
     n->owner_ptr = c.ostate;
     n->scope_ptr = c.scope;
     n->scope_id = c.scope ? c.scope->id : 0;
-    if (c.ostate)
+    n->owner_gen = 0;
+    n->scope_gen = 0;
+    if (c.ostate) {
+      // Acquire к release-бампу gen при возврате объекта в pool: видим эру,
+      // в которую засчитываемся.
+      n->owner_gen = c.ostate->gen.load(std::memory_order_acquire);
       c.ostate->inflight.fetch_add(1, std::memory_order_acq_rel);
-    if (c.scope)
+    }
+    if (c.scope) {
+      n->scope_gen = c.scope->gen.load(std::memory_order_acquire);
       c.scope->active.fetch_add(1, std::memory_order_acq_rel);
+    }
   }
 
+  // Dec только своей эры: объект могли вернуть в pool и переиспользовать
+  // (recycle бампает gen и сбрасывает счётчик — наш inc уже покрыт сбросом).
+  // Без сверки поздний Detach уводил бы чужой счётчик в UINT32_MAX и прятал
+  // ещё не поставленный узел от дренировщика. Указатели зануляются всегда.
   void DetachCounted(JobNode *n) noexcept {
-    if (n->owner_ptr)
+    if (n->owner_ptr &&
+        n->owner_ptr->gen.load(std::memory_order_acquire) == n->owner_gen)
       n->owner_ptr->inflight.fetch_sub(1, std::memory_order_acq_rel);
-    if (n->scope_ptr)
+    if (n->scope_ptr &&
+        n->scope_ptr->gen.load(std::memory_order_acquire) == n->scope_gen)
       n->scope_ptr->active.fetch_sub(1, std::memory_order_acq_rel);
     n->owner_ptr = nullptr;
     n->scope_ptr = nullptr;
     n->scope_id = 0;
+    n->owner_gen = 0;
+    n->scope_gen = 0;
   }
 
   // Маршрутизация узла без mtx_: Default с воркера — в свой дек
@@ -1813,43 +1897,113 @@ class HostJobSystem {
     return true;
   }
 
+  // Учёт снятого из очереди узла в shutdown-окне (assist/Shutdown): Dec своей
+  // эры, Credit среза Range-батчу, затем Abandon (терминальное состояние +
+  // bump поколения + spill). Вызывается только под mtx_ (холодный путь);
+  // порядок локов mtx_ → node_mtx_ (Abandon) — как в Shutdown.
+  void AbandonQueuedNode(JobNode *x) {
+    if (!x)
+      return;
+    if (x->kind == JobNode::Kind::Range && x->batch) {
+      const uint32_t len =
+          x->range_hi > x->range_lo ? x->range_hi - x->range_lo : 0;
+      x->batch->CreditDone(len);
+    }
+    DetachCounted(x);
+    AbandonNode(x);
+  }
+
+  // Холодное закрытие гонки «push после Pop-дрейна Shutdown» (только под mtx_,
+  // только в окне stopping_): снимает ВСЕ очереди (кольца — Pop, деки — Steal:
+  // PopBottom чужих деков здесь нельзя — владельцы-воркеры ещё живы до join,
+  // Steal кросс-поточен по построению) и уводит снятое в Abandon. Наш узел либо
+  // найден (снят и учтён нами → kVoided), либо его уже забрал воркер/Shutdown —
+  // все pop-пути резолвят узел терминально (run/drop/abandon), handle валиден.
+  // Возвращает true, если наш узел снят нами.
+  bool AssistShutdownDrainLocked(JobNode *mine) {
+    bool found = false;
+    for (auto &dq : deques_) {
+      while (JobNode *x = dq->Steal()) {
+        if (x == mine)
+          found = true;
+        AbandonQueuedNode(x);
+      }
+    }
+    for (auto &ring : injector_) {
+      while (JobNode *x = ring.Pop()) {
+        if (x == mine)
+          found = true;
+        AbandonQueuedNode(x);
+      }
+    }
+    return found;
+  }
+
   // Приписывание scope/owner + постановка. Быстрый путь — без mtx_: TLS-кэш,
   // валидированный struct_epoch_. Протокол epoch (порядок — ключевой):
   // inc счётчиков, затем recheck epoch; структурное изменение (Enter/Exit/
   // Cancel/Shutdown) между чтением кэша и inc делает inc транзиентным на живом
   // pooled-объекте (unmap нет до деструктора пула) — откатываем DetachCounted
   // и идём медленным путём. Ложный inc/dec самокорректируется, UAF невозможен.
-  bool SubmitNode(JobNode *n) {
+  // Проверка stopping_ — дважды: до RouteNode (быстрый отказ) и после (дешёвый
+  // acquire-load; в окне останова — assist под mtx_, закрывающий гонку
+  // «push после Pop-дрейна Shutdown»: без него handle выдан, воркеров нет,
+  // Join2 висел бы вечно).
+  SubmitResult SubmitNode(JobNode *n) {
     SubmitCacheEntry &c = tl_SubmitCache;
-    if (c.owner != n->owner_token ||
-        c.epoch != struct_epoch_.load(std::memory_order_acquire) ||
-        c.epoch == 0) {
-      if (!ResolveAccountingLocked(n))
-        return false;
+    const uint64_t entry_epoch = struct_epoch_.load(std::memory_order_acquire);
+    if (c.owner != n->owner_token || c.epoch != entry_epoch || c.epoch == 0) {
+      if (!ResolveAccountingLocked(n, entry_epoch))
+        return SubmitResult::kRefused;
     }
     AttachCounted(n);
     if (c.epoch != struct_epoch_.load(std::memory_order_acquire)) {
       DetachCounted(n);
-      if (!ResolveAccountingLocked(n))
-        return false;
+      if (!ResolveAccountingLocked(n, entry_epoch))
+        return SubmitResult::kRefused;
       AttachCounted(n);
+      // Повторный recheck: эра могла смениться уже после slow-resolve.
+      // Отказ — безопасное направление (инлайн/ admission), повтора нет.
+      if (c.epoch != struct_epoch_.load(std::memory_order_acquire)) {
+        DetachCounted(n);
+        return SubmitResult::kRefused;
+      }
     }
     if (stopping_.load(std::memory_order_acquire)) {
       DetachCounted(n);
-      return false;
+      return SubmitResult::kRefused;
     }
     if (!RouteNode(n)) {
       DetachCounted(n);
-      return false;
+      return SubmitResult::kRefused;
     }
-    return true;
+    if (!stopping_.load(std::memory_order_acquire))
+      return SubmitResult::kOk;
+    bool voided = false;
+    {
+      std::lock_guard<std::mutex> lock(mtx_);
+      if (stopping_.load(std::memory_order_acquire) ||
+          !started_.load(std::memory_order_acquire)) {
+        const bool found = AssistShutdownDrainLocked(n);
+        // Узел мог снять конкурент (Shutdown-дрейн/второй assist): тогда он уже
+        // терминален (abandon), handle выдавать нельзя. Живой узел чужого pop'а
+        // — queued/running/done: его доставят (run/drop), handle валиден.
+        voided = found || (n->state.load(std::memory_order_acquire) ==
+                           JobNode::kCancelled);
+      }
+    }
+    if (voided)
+      WakeWaiters(); // наш узел снят и учтён: дренировщики пересчитают quiet
+    return voided ? SubmitResult::kVoided : SubmitResult::kOk;
   }
 
   // Побудка ждущих Join2 и дренировщика после завершения/отмены узла.
   // Вызывается БЕЗ каких-либо локов (горячий путь): notify только при
   // ненулевых счётчиках ждущих (acquire), иначе — ничего (completion остаётся
-  // дешёвым). Порядок: dec/state-store(release) ДО проверки счётчиков, у ждущих
-  // — inc счётчика ДО проверки предиката: потерянных побудок нет.
+  // дешёвым). Симметричный протокол против lost-wakeup на слабых порядках:
+  // dec/state-store(release) ДО проверки счётчиков (acquire) у сигналящего;
+  // inc счётчика (acq_rel) ДО проверки предиката у ждущего — обе стороны
+  // acq_rel/acquire, на x86 стабилизируется TSO и так.
   void WakeWaiters() noexcept {
     if (join_waiters_.load(std::memory_order_acquire) != 0)
       join_cv_.notify_all();
@@ -1911,16 +2065,21 @@ class HostJobSystem {
       rest->deadline_tick = n->deadline_tick;
       rest->enqueue_ns = n->enqueue_ns;
       // Остаток наследует учёт делимого интервала напрямую (без mtx_ и epoch:
-      // родитель посчитан ⇒ scope/owner-объекты живы, recycle исключён).
+      // родитель посчитан ⇒ scope/owner-объекты живы, recycle исключён,
+      // эра та же — копируем gen для Detach-сверки).
       rest->owner_ptr = n->owner_ptr;
       rest->scope_ptr = n->scope_ptr;
       rest->scope_id = n->scope_id;
+      rest->owner_gen = n->owner_gen;
+      rest->scope_gen = n->scope_gen;
       if (rest->owner_ptr)
         rest->owner_ptr->inflight.fetch_add(1, std::memory_order_acq_rel);
       if (rest->scope_ptr)
         rest->scope_ptr->active.fetch_add(1, std::memory_order_acq_rel);
       if (!RouteNode(rest, true)) {
-        // Кольца полны (admission): остаток исполняем инлайн, как родитель.
+        // Кольца полны (admission): остаток НЕ потерян — break оставляет hi
+        // нетронутым, и родительский цикл ниже исполняет весь [lo,hi) инлайн
+        // с полным CreditDone. Detach/Free лишь откатывают учёт rest-узла.
         DetachCounted(rest);
         FreeNode(rest);
         break;
@@ -2139,12 +2298,17 @@ public:
       n->owner_token = batch.owner_token;
       n->lane = 1;
       n->enqueue_ns = SteadyNs();
-      if (!SubmitNode(n)) {
+      const SubmitResult sr = SubmitNode(n);
+      if (sr != SubmitResult::kOk) {
         // Останов или кольца полны (admission): чанк — инлайн, как остаток выше.
+        // kVoided: assist уже снял узел из очередей и провёл учёт
+        // (Credit/Detach/Abandon) — инлайн БЕЗ повторного Credit/Free.
         for (uint32_t i = lo; i < (std::min)(count, lo + chunk); ++i)
           InvokeJobParItemSEH(fn, ctx, i);
-        batch.CreditDone((std::min)(count, lo + chunk) - lo);
-        FreeNode(n);
+        if (sr == SubmitResult::kRefused) {
+          batch.CreditDone((std::min)(count, lo + chunk) - lo);
+          FreeNode(n);
+        }
       }
     }
     // Каскад при fork: работа сразу видна всем спящим. Флаг — под mtx_,
@@ -2221,9 +2385,13 @@ public:
                     << 32) |
                    n->slab_index;
       n->enqueue_ns = SteadyNs();
-      if (SubmitNode(n))
+      const SubmitResult sr = SubmitNode(n);
+      if (sr == SubmitResult::kOk)
         return;
-      FreeNode(n);
+      // kVoided: assist снял узел из очередей и учёл (Detach/Abandon) — работа
+      // потеряна из очередей, исполняем инлайн БЕЗ FreeNode (узел уже в spill).
+      if (sr == SubmitResult::kRefused)
+        FreeNode(n);
     }
     // Пул недоступен/остановлен/admission: инлайн, как раньше.
     JobNode *prev_node = tl_CurrentNode;
@@ -2450,7 +2618,7 @@ public:
     const auto self_tid = std::this_thread::get_id();
     const uint64_t t0 = SteadyNs();
     uint32_t quiet_passes = 0;
-    drain_waiters_.fetch_add(1, std::memory_order_relaxed);
+    drain_waiters_.fetch_add(1, std::memory_order_acq_rel);
     for (;;) {
       {
         std::unique_lock<std::mutex> lock(mtx_);
@@ -2462,14 +2630,14 @@ public:
             owner_quiet && ScopeQuietLocked(scope_id, self_tid);
         if (done) {
           if (++quiet_passes >= 2) {
-            drain_waiters_.fetch_sub(1, std::memory_order_relaxed);
+            drain_waiters_.fetch_sub(1, std::memory_order_acq_rel);
             return true;
           }
         } else {
           quiet_passes = 0;
         }
         if (timeout_ns != 0 && SteadyNs() - t0 > timeout_ns) {
-          drain_waiters_.fetch_sub(1, std::memory_order_relaxed);
+          drain_waiters_.fetch_sub(1, std::memory_order_acq_rel);
           return false;
         }
         cancel_cv_.wait_for(lock, std::chrono::milliseconds(5), [&]() {
@@ -2478,7 +2646,7 @@ public:
                  (q && ScopeQuietLocked(scope_id, self_tid));
         });
         if (g_HostProcessTerminating.load(std::memory_order_acquire)) {
-          drain_waiters_.fetch_sub(1, std::memory_order_relaxed);
+          drain_waiters_.fetch_sub(1, std::memory_order_acq_rel);
           return true;
         }
       }
@@ -2519,46 +2687,64 @@ public:
       work_cv_.notify_all();
     // Дренирование с таймаутом (§6.4 Р7): зависший owner без scope больше
     // не блокирует reload/unload навсегда и молча.
-    const bool ok = DrainOwner(owner_token, 0, kOwnerDrainTimeoutNs, false);
+    bool ok = DrainOwner(owner_token, 0, kOwnerDrainTimeoutNs, false);
     if (g_HostProcessTerminating.load(std::memory_order_acquire))
       return true;
+    // Quiet обязан подтверждаться и ПОСЛЕ дрена, под mtx_: submit, начавшийся
+    // до финального quiet-прохода DrainOwner и прошедший slow-resolve уже
+    // после него, Attach'ится мимо проверки — зачистка обязана его увидеть,
+    // иначе узел посчитается на объекте, который мы тут же вернём в pool, и
+    // исполнится после unload. Короткие повторы вместо сразу-карантина:
+    // гонщик быстро сбрасывается (cancelled уже поднят) или доходит сам.
+    bool cleaned = false;
+    const auto self_tid = std::this_thread::get_id();
+    for (int retry = 0; ok && retry < 4 && !cleaned; ++retry) {
+      {
+        std::lock_guard<std::mutex> lock(mtx_);
+        if (OwnerQuietLocked(owner_token, self_tid)) {
+          // Успех: зачистка учёта. Объекты — в pool (память не unmap, см.
+          // SubmitNode): quiet доказан, живых указателей нет. Epoch бамп —
+          // инвалидация TLS-кэшей после erase. Gen бамп закрывает эру: поздний
+          // Detach чужой эры пропустится вместо underflow.
+          auto os = owner_scopes_.find(owner_token);
+          if (os != owner_scopes_.end()) {
+            for (uint64_t scope : os->second) {
+              auto s = scopes_.find(scope);
+              if (s != scopes_.end()) {
+                s->second->gen.fetch_add(1, std::memory_order_release);
+                scope_pool_.push_back(s->second);
+                scopes_.erase(s);
+              }
+            }
+            owner_scopes_.erase(os);
+          }
+          auto ost = owner_states_.find(owner_token);
+          if (ost != owner_states_.end()) {
+            ost->second->inflight.store(0, std::memory_order_relaxed);
+            ost->second->cancelled.store(0, std::memory_order_relaxed);
+            ost->second->gen.fetch_add(1, std::memory_order_release);
+            owner_pool_.push_back(ost->second);
+            owner_states_.erase(ost);
+          }
+          struct_epoch_.fetch_add(1, std::memory_order_release);
+          if (SteadyNs() - t0 > kDrainDiagThresholdNs)
+            LogInflightLocked(owner_token, 0);
+          cleaned = true;
+        }
+      }
+      if (!cleaned)
+        ok = DrainOwner(owner_token, 0, 50'000'000ULL, false);
+    }
     bool wake_drain = false;
     {
       std::lock_guard<std::mutex> lock(mtx_);
-      if (!ok) {
+      if (!cleaned)
         LogInflightLocked(owner_token, 0);
-        wake_drain = drain_waiters_.load(std::memory_order_relaxed) != 0;
-      } else {
-        // Успех: зачистка учёта. Объекты — в pool (память не unmap, см.
-        // SubmitNode): quiet доказан, живых указателей нет. Epoch бамп —
-        // инвалидация TLS-кэшей после erase.
-        auto os = owner_scopes_.find(owner_token);
-        if (os != owner_scopes_.end()) {
-          for (uint64_t scope : os->second) {
-            auto s = scopes_.find(scope);
-            if (s != scopes_.end()) {
-              scope_pool_.push_back(s->second);
-              scopes_.erase(s);
-            }
-          }
-          owner_scopes_.erase(os);
-        }
-        auto ost = owner_states_.find(owner_token);
-        if (ost != owner_states_.end()) {
-          ost->second->inflight.store(0, std::memory_order_relaxed);
-          ost->second->cancelled.store(0, std::memory_order_relaxed);
-          owner_pool_.push_back(ost->second);
-          owner_states_.erase(ost);
-        }
-        struct_epoch_.fetch_add(1, std::memory_order_release);
-        if (SteadyNs() - t0 > kDrainDiagThresholdNs)
-          LogInflightLocked(owner_token, 0);
-        wake_drain = drain_waiters_.load(std::memory_order_relaxed) != 0;
-      }
+      wake_drain = drain_waiters_.load(std::memory_order_relaxed) != 0;
     }
     if (wake_drain)
       cancel_cv_.notify_all(); // вне лока: будим параллельные дренировщики
-    if (!ok)
+    if (!cleaned)
       return false; // карантин: флаги/скоупы живы, unload запрещён
     return true;
   }
@@ -2668,27 +2854,18 @@ public:
       // следующем EnsureStartedLocked: join гарантирует, что воркеры их больше
       // не читают (detach-путь ниже деки сохраняет).
       {
+        // Воркеры уже join'нуты выше: PopBottom деков безопасен (владельцы мертвы),
+        // assist сюда не конкурирует (он работает только в окне stopping_, а мы
+        // его сейчас завершаем). Учёт — через общий AbandonQueuedNode.
         std::lock_guard<std::mutex> lock(mtx_);
         for (auto &dq : deques_) {
-          while (JobNode *n = dq->PopBottom()) {
-            if (n->kind == JobNode::Kind::Range && n->batch) {
-              const uint32_t len =
-                  n->range_hi > n->range_lo ? n->range_hi - n->range_lo : 0;
-              n->batch->CreditDone(len);
-            }
-            AbandonNode(n);
-          }
+          while (JobNode *n = dq->PopBottom())
+            AbandonQueuedNode(n);
         }
         deques_.clear();
         for (auto &ring : injector_) {
-          while (JobNode *n = ring.Pop()) {
-            if (n->kind == JobNode::Kind::Range && n->batch) {
-              const uint32_t len =
-                  n->range_hi > n->range_lo ? n->range_hi - n->range_lo : 0;
-              n->batch->CreditDone(len);
-            }
-            AbandonNode(n);
-          }
+          while (JobNode *n = ring.Pop())
+            AbandonQueuedNode(n);
         }
         // Живые вызывающие ParallelFor ждут на done_cv своих стековых батчей:
         // все индексы либо исполнены, либо донесены выше — отпускаем явно.
@@ -2702,12 +2879,17 @@ public:
         }
         live_batches_.clear();
         main_tick_queue_.clear();
-        for (auto &kv : scopes_)
+        // Gen бамп при каждом возврате в pool (см. OwnerState::gen): поздний
+        // Detach чужой эры пропустится вместо underflow.
+        for (auto &kv : scopes_) {
+          kv.second->gen.fetch_add(1, std::memory_order_release);
           scope_pool_.push_back(kv.second);
+        }
         scopes_.clear();
         for (auto &kv : owner_states_) {
           kv.second->inflight.store(0, std::memory_order_relaxed);
           kv.second->cancelled.store(0, std::memory_order_relaxed);
+          kv.second->gen.fetch_add(1, std::memory_order_release);
           owner_pool_.push_back(kv.second);
         }
         owner_states_.clear();
@@ -2879,39 +3061,47 @@ public:
     // Дренирование с таймаутом (§6.4 Р7): ждём кооперативного завершения.
     // Карантин вместо освобождения: возврат при живых задачах — это UAF при
     // reload, поэтому неуспех не стирает scope, а запрещает unload.
-    const bool ok = DrainOwner(owner, scope_id, kScopeDrainTimeoutNs, true);
-    if (!ok) {
-      bool wake_drain = false;
+    // Quiet подтверждаем и ПОСЛЕ дрена, под mtx_ (та же гонка Attach-мимо-
+    // проверки, что в CancelByOwner): зачистка scope только при повторном
+    // quiet, иначе узел посчитается на возвращённом в pool объекте.
+    bool ok = DrainOwner(owner, scope_id, kScopeDrainTimeoutNs, true);
+    bool cleaned = false;
+    const auto self_tid = std::this_thread::get_id();
+    for (int retry = 0; ok && retry < 4 && !cleaned; ++retry) {
       {
         std::lock_guard<std::mutex> lock(mtx_);
-        LogInflightLocked(owner, scope_id);
-        wake_drain = drain_waiters_.load(std::memory_order_relaxed) != 0;
+        auto it = scopes_.find(scope_id);
+        if (it != scopes_.end() && ScopeQuietLocked(scope_id, self_tid)) {
+          // Gen бамп закрывает эру: поздний Detach чужой эры пропустится.
+          it->second->gen.fetch_add(1, std::memory_order_release);
+          scope_pool_.push_back(it->second); // quiet доказан — живых ссылок нет
+          scopes_.erase(it);
+          auto os = owner_scopes_.find(owner);
+          if (os != owner_scopes_.end()) {
+            auto &stack = os->second;
+            stack.erase(std::remove(stack.begin(), stack.end(), scope_id),
+                        stack.end());
+            if (stack.empty())
+              owner_scopes_.erase(os);
+          }
+          struct_epoch_.fetch_add(1, std::memory_order_release);
+          cleaned = true;
+        }
       }
-      if (wake_drain)
-        cancel_cv_.notify_all(); // вне лока
-      return false; // карантин: stop-флаг остаётся, unload добьёт CancelByOwner
+      if (!cleaned)
+        ok = DrainOwner(owner, scope_id, 50'000'000ULL, true);
     }
     bool wake_drain = false;
     {
       std::lock_guard<std::mutex> lock(mtx_);
-      auto it = scopes_.find(scope_id);
-      if (it != scopes_.end()) {
-        scope_pool_.push_back(it->second); // quiet доказан — живых ссылок нет
-        scopes_.erase(it);
-      }
-      auto os = owner_scopes_.find(owner);
-      if (os != owner_scopes_.end()) {
-        auto &stack = os->second;
-        stack.erase(std::remove(stack.begin(), stack.end(), scope_id),
-                    stack.end());
-        if (stack.empty())
-          owner_scopes_.erase(os);
-      }
-      struct_epoch_.fetch_add(1, std::memory_order_release);
+      if (!cleaned)
+        LogInflightLocked(owner, scope_id);
       wake_drain = drain_waiters_.load(std::memory_order_relaxed) != 0;
     }
     if (wake_drain)
       cancel_cv_.notify_all(); // вне лока
+    if (!cleaned)
+      return false; // карантин: stop-флаг остаётся, unload добьёт CancelByOwner
     return true;
   }
 
@@ -3005,9 +3195,13 @@ public:
                   << 32) |
                  n->slab_index;
     const uint64_t id = n->wait_id;
-    if (!SubmitNode(n)) {
-      // Останов или кольца полны (admission): handle недействителен, узел назад.
-      FreeNode(n);
+    const SubmitResult sr = SubmitNode(n);
+    if (sr != SubmitResult::kOk) {
+      // Останов или кольца полны (admission): handle недействителен.
+      // kRefused — узел наш, назад в кэш; kVoided — assist уже учёл и убрал
+      // узел (Abandon), handle не выдаём.
+      if (sr == SubmitResult::kRefused)
+        FreeNode(n);
       return 0;
     }
     // Трейс submit (lock-free, поведение пула не меняет).
@@ -3067,8 +3261,8 @@ public:
   // пока handle не терминален; не-воркер ждёт блокирующе на join_cv_ по
   // предикату узла. 0 = пустой handle (no-op). Завершённый handle — только
   // атомарные загрузки, без локов и ожиданий. Протокол против потерянных
-  // побудок: join_waiters_++ ДО проверки предиката; completion делает
-  // state-store(release) ДО проверки счётчика.
+  // побудок: join_waiters_++ (acq_rel) ДО проверки предиката; completion
+  // делает state-store(release) ДО проверки счётчика (acquire).
   void WaitHandle(uint64_t h) {
     JobNode *node = DecodeHandle(h);
     if (!node)
@@ -3087,7 +3281,7 @@ public:
         // Работы нет — короткий сон на join_cv_ (completion будит только при
         // join_waiters_ > 0; чужие completion дают ложные пробудки — предикат
         // перепроверяется, корректность не зависит от точности wakeup).
-        join_waiters_.fetch_add(1, std::memory_order_relaxed);
+        join_waiters_.fetch_add(1, std::memory_order_acq_rel);
         {
           std::unique_lock<std::mutex> lock(join_mtx_);
           if (!IsHandleTerminal(node, hg))
@@ -3095,15 +3289,15 @@ public:
               return IsHandleTerminal(node, hg);
             });
         }
-        join_waiters_.fetch_sub(1, std::memory_order_relaxed);
+        join_waiters_.fetch_sub(1, std::memory_order_acq_rel);
       }
     } else {
-      join_waiters_.fetch_add(1, std::memory_order_relaxed);
+      join_waiters_.fetch_add(1, std::memory_order_acq_rel);
       {
         std::unique_lock<std::mutex> lock(join_mtx_);
         join_cv_.wait(lock, [&]() { return IsHandleTerminal(node, hg); });
       }
-      join_waiters_.fetch_sub(1, std::memory_order_relaxed);
+      join_waiters_.fetch_sub(1, std::memory_order_acq_rel);
     }
   }
 
