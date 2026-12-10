@@ -1,5 +1,7 @@
 #include <dota/dota.hpp>
 #include <dota/jobs.hpp>
+#include <dota/shapes.hpp>
+#include <fn/persist.hpp>
 
 #include <atomic>
 
@@ -98,6 +100,7 @@ class TestOmniPlugin {
     uint32_t             ticks_executed_     = 0;
     uint64_t             net_intercept_id_   = 0;
     float                last_pred_hp_       = 0.0f;
+    fn::Store<8, 32>     sam86_state_{};
     bool                 last_los_           = false;
     bool                 last_tower_aggro_   = false;
     bool                 last_can_purchase_  = false;
@@ -212,6 +215,23 @@ public:
             scratch_scores.Push(20.0f);
             scratch_scores.SortBy([](float x) noexcept { return x; });
             (void)scratch_scores.SumBy([](float x) noexcept { return x; });
+        }
+
+        // SAM-86 COFF probe: CRT-free fn::math + dota::math shapes +
+        // fn::persist over live (runtime) positions, folded into
+        // HotState-visible stats so the .obj keeps them — Suite 4a audits
+        // their externals (must stay within the safe-external whitelist).
+        {
+            const Vec2 p2 = me.Pos().ValueOr(Vector{}).To2D();
+            const bool inside =
+                dota::math::Contains(dota::math::Circle{p2, 600.0f}, p2);
+            const float yaw = fn::Sin(fn::Atan2(p2.y, p2.x));
+            const uint32_t key = fn::PersistKey("sam86.probe");
+            (void)sam86_state_.Put(key, 1u, yaw);
+            float back = 0.0f;
+            (void)sam86_state_.Get(key, 1u, back);
+            if (inside && back == yaw)
+                ++reload_stats_->last_nearby;
         }
 
         // COFF scratch-safety probe: caller-provided buffers only, no

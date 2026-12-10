@@ -64,7 +64,7 @@ follow-up, требующий прогона сборки.
 | `fn/parallel.hpp` | `par::` bulk/for/map-reduce/`BestBy`/`par_find`/`par_minmax` поверх Jobs ABI |
 | `fn/task.hpp` | `JoinHandle`, `Scope`, `spawn` (structured concurrency) |
 | `fn/speculate.hpp` | `speculate(policy, variants...)` — детерминированный выбор первого (SAM-60) |
-| `fn/math.hpp` | `Sqrt/Sin/Cos/Atan2` 1:1 над CrtApi + `Hypot` (overflow-safe, собран над `Sqrt` без нового Crt-верба; без `<cmath>` в COFF; требуют `InitCrt`, иначе `FN_ASSERT`) |
+| `fn/math.hpp` | CRT-free `Sqrt/Sin/Cos/Atan2/Hypot` (constexpr-полиномы, без CrtApi-вербов и без `<cmath>` в COFF; `InitCrt` не нужен) + `WrapPi/AngleLerp`; `Clamp/Lerp/Min/Max` — то же определение из `fn/algo.hpp` (реэкспорт через include, без дублирования); точность задокументирована в шапке, эталон — Suite 86 |
 
 ## 2. Отклонения (в рантайме, против буквы §5.3 — осознанно)
 
