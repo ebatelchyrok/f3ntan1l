@@ -1752,7 +1752,7 @@ bool InvokeSubscriberSEH(dota::EventCallback cb, void *ctx, const void *payload,
   __try {
     *out = cb(ctx, payload, sz);
     return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
+  } __except (RecordSehFault(GetExceptionCode(), GetExceptionInformation())) {
     *out = dota::Enum::Flow::Continue;
     if (out_exc)
       *out_exc = GetExceptionCode();
