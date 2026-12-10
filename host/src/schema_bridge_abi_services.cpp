@@ -65,6 +65,26 @@
 
 // Split from schema_bridge.cpp (feat/host-split): byte-verbatim move, zero behavior change. // -> schema_bridge_abi_services.cpp
 namespace host_impl {
+namespace {
+
+// Fire one menu callback only when its code is still mapped (mirrors the
+// EventBus::Publish liveness guard). The unload sweep can miss untracked
+// callbacks (DLL / test-harness paths), and calling one would jump into a
+// freed image. Stale callbacks are dropped: their widget was already erased
+// or detached by the owning module's cleanup.
+void FireMenuCallback(void (*cb)(void *), void *ctx) {
+  if (!cb)
+    return;
+  if (!host::GetModuleManager().IsLiveCodeAddress(
+          reinterpret_cast<const void *>(cb)))
+    return;
+  host::PluginDispatchGuard guard(
+      host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
+  cb(ctx);
+}
+
+} // namespace
+
 // ==================== Modifier_* Implementations ====================
 
 std::string_view Modifier_GetName(dota::Handle mod) {
@@ -969,11 +989,7 @@ void Menu_SetMultiSelectMask(uint64_t widget_id, uint64_t mask) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  if (cb) {
-    host::PluginDispatchGuard guard(
-        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-    cb(ctx);
-  }
+  FireMenuCallback(cb, ctx);
 }
 
 uint64_t Menu_CreatePriorityList(uint64_t group_id, std::string_view name,
@@ -1033,11 +1049,7 @@ void Menu_SetPriorityOrder(uint64_t widget_id,
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  if (cb) {
-    host::PluginDispatchGuard guard(
-        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-    cb(ctx);
-  }
+  FireMenuCallback(cb, ctx);
 }
 
 uint64_t Menu_CreateButton(uint64_t group_id, std::string_view name) {
@@ -1251,11 +1263,8 @@ bool Config_LoadProfile(std::string_view profile_name) {
       }
     }
   }
-  for (auto &[cb, ctx] : pending_cbs) {
-    host::PluginDispatchGuard guard(
-        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-    cb(ctx);
-  }
+  for (auto &[cb, ctx] : pending_cbs)
+    FireMenuCallback(cb, ctx);
   return true;
 }
 
@@ -1278,11 +1287,7 @@ void Menu_SetBool(uint64_t widget_id, bool v) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  if (cb) {
-    host::PluginDispatchGuard guard(
-        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-    cb(ctx);
-  }
+  FireMenuCallback(cb, ctx);
 }
 
 int32_t Menu_GetInt(uint64_t widget_id) {
@@ -1308,11 +1313,7 @@ void Menu_SetInt(uint64_t widget_id, int32_t v) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  if (cb) {
-    host::PluginDispatchGuard guard(
-        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-    cb(ctx);
-  }
+  FireMenuCallback(cb, ctx);
 }
 
 float Menu_GetFloat(uint64_t widget_id) {
@@ -1334,11 +1335,7 @@ void Menu_SetFloat(uint64_t widget_id, float v) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  if (cb) {
-    host::PluginDispatchGuard guard(
-        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-    cb(ctx);
-  }
+  FireMenuCallback(cb, ctx);
 }
 
 dota::Color Menu_GetColor(uint64_t widget_id) {
@@ -1359,11 +1356,7 @@ void Menu_SetColor(uint64_t widget_id, dota::Color v) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  if (cb) {
-    host::PluginDispatchGuard guard(
-        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-    cb(ctx);
-  }
+  FireMenuCallback(cb, ctx);
 }
 
 void Menu_SetWidgetMeta(uint64_t widget_or_tab_id, uint8_t meta_kind,
@@ -1392,11 +1385,8 @@ void Menu_SetWidgetCallback(uint64_t widget_id, void (*cb)(void *), void *ctx,
     it->second.cb = cb;
     it->second.cb_ctx = ctx;
   }
-  if (force_call && cb) {
-    host::PluginDispatchGuard guard(
-        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-    cb(ctx);
-  }
+  if (force_call)
+    FireMenuCallback(cb, ctx);
 }
 
 uint64_t Hook_Subscribe(dota::TopicId topic,
