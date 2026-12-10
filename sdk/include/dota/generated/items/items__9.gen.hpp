@@ -2,305 +2,396 @@
 
 // shard of the items.gen.hpp umbrella
 
-#include "dota/ability_base.hpp"
+#include "dota/core_entities.hpp"
 #include "dota/async.hpp"
 
 namespace dota::items {
 
-    /// TombstoneMutation — `item_tombstone_mutation`.
-    /// Target: CPassiveItem
 class TombstoneMutation : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::TombstoneMutation;
-    static constexpr AbilityTraits kTraits{};
-    static constexpr DisableSet kDisables{};
-    static constexpr fn::Span<const BuffId> kApplies{};
-    using Base = CPassiveItem;
-    using Base::Base;
+    using CPassiveItem::CPassiveItem;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-    /// WardMaker — `item_ward_maker`.
-    /// Target: CPassiveItem
 class WardMaker : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::WardMaker;
-    static constexpr AbilityTraits kTraits{};
-    static constexpr DisableSet kDisables{};
-    static constexpr fn::Span<const BuffId> kApplies{};
-    using Base = CPassiveItem;
-    using Base::Base;
+    using CPassiveItem::CPassiveItem;
     float LastThinkTime() const noexcept { return ReadField<float>(schema::FieldId::m_flLastThinkTime); } // m_flLastThinkTime
     float TimeAccumulator() const noexcept { return ReadField<float>(schema::FieldId::m_flTimeAccumulator); } // m_flTimeAccumulator
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-    /// EnhancementCurious — `item_enhancement_curious`.
-    /// Target: CPassiveItem
 class EnhancementCurious : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::EnhancementCurious;
-    static constexpr AbilityTraits kTraits{};
-    static constexpr DisableSet kDisables{};
-    static constexpr fn::Span<const BuffId> kApplies{};
-    using Base = CPassiveItem;
-    using Base::Base;
-    /// item_potency: 30.0
-    Special<float> ItemPotency() const noexcept { return Special<float>{h_, &kItemPotencyData}; }
-    // kData item_potency: 30.0f
-    static constexpr float kItemPotencyLevels[] = {30.0f};
-    static constexpr ::dota::SpecialData kItemPotencyData = \
-             {0x926F3C65u, 0x00000000u, { kItemPotencyLevels, 1 }, {nullptr, 0}, {nullptr, 0}, {nullptr, 0}} ;
+    using CPassiveItem::CPassiveItem;
+    float ItemPotency(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ItemPotency, lvl); }
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-    /// RecipeAssault — `item_recipe_assault`.
-    /// Target: CPassiveItem
 class RecipeAssault : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::RecipeAssault;
-    static constexpr AbilityTraits kTraits{};
-    static constexpr DisableSet kDisables{};
-    static constexpr fn::Span<const BuffId> kApplies{};
-    using Base = CPassiveItem;
-    using Base::Base;
+    using CPassiveItem::CPassiveItem;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-    /// RecipeBasher — `item_recipe_basher`.
-    /// Target: CPassiveItem
 class RecipeBasher : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::RecipeBasher;
-    static constexpr AbilityTraits kTraits{};
-    static constexpr DisableSet kDisables{};
-    static constexpr fn::Span<const BuffId> kApplies{};
-    using Base = CPassiveItem;
-    using Base::Base;
+    using CPassiveItem::CPassiveItem;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-    /// RecipeBfury — `item_recipe_bfury`.
-    /// Target: CPassiveItem
 class RecipeBfury : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::RecipeBfury;
-    static constexpr AbilityTraits kTraits{};
-    static constexpr DisableSet kDisables{};
-    static constexpr fn::Span<const BuffId> kApplies{};
-    using Base = CPassiveItem;
-    using Base::Base;
+    using CPassiveItem::CPassiveItem;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-    /// RecipeDagon2_2 — `recipe_dagon2_2`.
-    /// Target: CPassiveItem
 class RecipeDagon2_2 : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::RecipeDagon2_2;
-    static constexpr AbilityTraits kTraits{};
-    static constexpr DisableSet kDisables{};
-    static constexpr fn::Span<const BuffId> kApplies{};
-    using Base = CPassiveItem;
-    using Base::Base;
+    using CPassiveItem::CPassiveItem;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-    /// RecipeDagon3_2 — `recipe_dagon3_2`.
-    /// Target: CPassiveItem
 class RecipeDagon3_2 : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::RecipeDagon3_2;
-    static constexpr AbilityTraits kTraits{};
-    static constexpr DisableSet kDisables{};
-    static constexpr fn::Span<const BuffId> kApplies{};
-    using Base = CPassiveItem;
-    using Base::Base;
+    using CPassiveItem::CPassiveItem;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-    /// RecipeDagon4_2 — `recipe_dagon4_2`.
-    /// Target: CPassiveItem
 class RecipeDagon4_2 : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::RecipeDagon4_2;
-    static constexpr AbilityTraits kTraits{};
-    static constexpr DisableSet kDisables{};
-    static constexpr fn::Span<const BuffId> kApplies{};
-    using Base = CPassiveItem;
-    using Base::Base;
+    using CPassiveItem::CPassiveItem;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-    /// RecipeDagon5_2 — `recipe_dagon5_2`.
-    /// Target: CPassiveItem
 class RecipeDagon5_2 : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::RecipeDagon5_2;
-    static constexpr AbilityTraits kTraits{};
-    static constexpr DisableSet kDisables{};
-    static constexpr fn::Span<const BuffId> kApplies{};
-    using Base = CPassiveItem;
-    using Base::Base;
+    using CPassiveItem::CPassiveItem;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-    /// RecipeGreaterCrit — `item_recipe_greater_crit`.
-    /// Target: CPassiveItem
 class RecipeGreaterCrit : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::RecipeGreaterCrit;
-    static constexpr AbilityTraits kTraits{};
-    static constexpr DisableSet kDisables{};
-    static constexpr fn::Span<const BuffId> kApplies{};
-    using Base = CPassiveItem;
-    using Base::Base;
+    using CPassiveItem::CPassiveItem;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-    /// RecipeInvisSword — `item_recipe_invis_sword`.
-    /// Target: CPassiveItem
 class RecipeInvisSword : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::RecipeInvisSword;
-    static constexpr AbilityTraits kTraits{};
-    static constexpr DisableSet kDisables{};
-    static constexpr fn::Span<const BuffId> kApplies{};
-    using Base = CPassiveItem;
-    using Base::Base;
+    using CPassiveItem::CPassiveItem;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-    /// RecipeLesserCrit — `item_recipe_lesser_crit`.
-    /// Target: CPassiveItem
 class RecipeLesserCrit : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::RecipeLesserCrit;
-    static constexpr AbilityTraits kTraits{};
-    static constexpr DisableSet kDisables{};
-    static constexpr fn::Span<const BuffId> kApplies{};
-    using Base = CPassiveItem;
-    using Base::Base;
+    using CPassiveItem::CPassiveItem;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-    /// RecipeManta — `item_recipe_manta`.
-    /// Target: CPassiveItem
 class RecipeManta : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::RecipeManta;
-    static constexpr AbilityTraits kTraits{};
-    static constexpr DisableSet kDisables{};
-    static constexpr fn::Span<const BuffId> kApplies{};
-    using Base = CPassiveItem;
-    using Base::Base;
+    using CPassiveItem::CPassiveItem;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-    /// RecipeMedallionOfCourage — `item_recipe_medallion_of_courage`.
-    /// Target: CPassiveItem
 class RecipeMedallionOfCourage : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::RecipeMedallionOfCourage;
-    static constexpr AbilityTraits kTraits{};
-    static constexpr DisableSet kDisables{};
-    static constexpr fn::Span<const BuffId> kApplies{};
-    using Base = CPassiveItem;
-    using Base::Base;
+    using CPassiveItem::CPassiveItem;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-    /// RecipeMoonShard_2 — `recipe_moon_shard_2`.
-    /// Target: CPassiveItem
 class RecipeMoonShard_2 : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::RecipeMoonShard_2;
-    static constexpr AbilityTraits kTraits{};
-    static constexpr DisableSet kDisables{};
-    static constexpr fn::Span<const BuffId> kApplies{};
-    using Base = CPassiveItem;
-    using Base::Base;
+    using CPassiveItem::CPassiveItem;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-    /// RecipeOrchid — `item_recipe_orchid`.
-    /// Target: CPassiveItem
 class RecipeOrchid : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::RecipeOrchid;
-    static constexpr AbilityTraits kTraits{};
-    static constexpr DisableSet kDisables{};
-    static constexpr fn::Span<const BuffId> kApplies{};
-    using Base = CPassiveItem;
-    using Base::Base;
+    using CPassiveItem::CPassiveItem;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-    /// RecipePers — `item_recipe_pers`.
-    /// Target: CPassiveItem
 class RecipePers : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::RecipePers;
-    static constexpr AbilityTraits kTraits{};
-    static constexpr DisableSet kDisables{};
-    static constexpr fn::Span<const BuffId> kApplies{};
-    using Base = CPassiveItem;
-    using Base::Base;
+    using CPassiveItem::CPassiveItem;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-    /// RecipeRapier — `item_recipe_rapier`.
-    /// Target: CPassiveItem
 class RecipeRapier : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::RecipeRapier;
-    static constexpr AbilityTraits kTraits{};
-    static constexpr DisableSet kDisables{};
-    static constexpr fn::Span<const BuffId> kApplies{};
-    using Base = CPassiveItem;
-    using Base::Base;
+    using CPassiveItem::CPassiveItem;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-    /// RecipeRefresher — `item_recipe_refresher`.
-    /// Target: CPassiveItem
 class RecipeRefresher : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::RecipeRefresher;
-    static constexpr AbilityTraits kTraits{};
-    static constexpr DisableSet kDisables{};
-    static constexpr fn::Span<const BuffId> kApplies{};
-    using Base = CPassiveItem;
-    using Base::Base;
+    using CPassiveItem::CPassiveItem;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-    /// RecipeRevenantsBrooch — `item_recipe_revenants_brooch`.
-    /// Target: CPassiveItem
 class RecipeRevenantsBrooch : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::RecipeRevenantsBrooch;
-    static constexpr AbilityTraits kTraits{};
-    static constexpr DisableSet kDisables{};
-    static constexpr fn::Span<const BuffId> kApplies{};
-    using Base = CPassiveItem;
-    using Base::Base;
+    using CPassiveItem::CPassiveItem;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-    /// RecipeSheepstick_2 — `recipe_sheepstick_2`.
-    /// Target: CPassiveItem
 class RecipeSheepstick_2 : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::RecipeSheepstick_2;
-    static constexpr AbilityTraits kTraits{};
-    static constexpr DisableSet kDisables{};
-    static constexpr fn::Span<const BuffId> kApplies{};
-    using Base = CPassiveItem;
-    using Base::Base;
+    using CPassiveItem::CPassiveItem;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-    /// RecipeTravelBoots — `item_recipe_travel_boots`.
-    /// Target: CPassiveItem
 class RecipeTravelBoots : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::RecipeTravelBoots;
-    static constexpr AbilityTraits kTraits{};
-    static constexpr DisableSet kDisables{};
-    static constexpr fn::Span<const BuffId> kApplies{};
-    using Base = CPassiveItem;
-    using Base::Base;
+    using CPassiveItem::CPassiveItem;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-    /// RecipeTravelBoots2 — `recipe_travel_boots2`.
-    /// Target: CPassiveItem
 class RecipeTravelBoots2 : public CPassiveItem {
 public:
     static constexpr ItemId kId = ItemId::RecipeTravelBoots2;
-    static constexpr AbilityTraits kTraits{};
-    static constexpr DisableSet kDisables{};
-    static constexpr fn::Span<const BuffId> kApplies{};
-    using Base = CPassiveItem;
-    using Base::Base;
+    using CPassiveItem::CPassiveItem;
+    float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
+    float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
+    Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
+    Duration EffectDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    Duration StunDuration(int32_t = -1) const noexcept { return Duration{0.0f}; }
+    float SlowPct(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusMoveSpeed(int32_t = -1) const noexcept { return 0.0f; }
+    float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
+    float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
+    int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
 

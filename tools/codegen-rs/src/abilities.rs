@@ -41,6 +41,17 @@ pub struct AbilityDiscoveryInputs<'a> {
     pub modifier_semantics: Option<&'a effects::ModifierSemanticsTable>,
 }
 
+/// One CUE `semanticMethods` row (SAM-143/K6): a curated semantic accessor
+/// for one ability (`StunDuration()` from the `duration` special).
+/// Full render in `render_ability_class` follows in the next pass.
+#[derive(Debug, Clone, serde::Deserialize)]
+pub struct SemanticPin {
+    pub ability: String,
+    pub method: String,
+    pub special: String,
+    pub note: String,
+}
+
 /// Full `AbilityMeta` state for the class headers (roles, behaviors,
 /// fields, specials, folder, resolved enum).
 #[derive(Debug, Clone, Default)]

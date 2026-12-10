@@ -30,7 +30,8 @@ canonicalSpecialKeys: [...#CuratedSpecial] & [
     {name: "MagneticAttackSpeed", value: "attack_speed_bonus"},
     {name: "PushLength", value: "push_length"},
     {name: "DamageAbsorb", value: "damage_absorb"},
-    {name: "ShieldDuration", value: "buff_duration"},
+    // SAM-143/K6: faithful name for the generic buff length; ShieldDuration goes to the shield_duration raw.
+    {name: "BuffDuration", value: "buff_duration"},
     {name: "AbilityCooldown", value: "AbilityCooldown"},
     {name: "BonusDamage", value: "bonus_damage"},
     {name: "BonusArmor", value: "bonus_armor"},
