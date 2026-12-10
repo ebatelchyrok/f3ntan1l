@@ -1,10 +1,9 @@
 //! Shared class-header machinery: schema field parsing, method naming,
 //! special accessors + uniform aliases, base classification, sharding.
 //!
-//! Exact port of the corresponding `gen_domain_sdk.py` helpers. Curated
+//! Curated helpers for the class-header pipeline. Curated
 //! tables (type maps, prefixes, reserved sets, uniform alias specs) come
-//! from the CUE `classTables` export; the matching heuristics stay inline
-//! like in the Python reference.
+//! from the CUE `classTables` export; the matching heuristics stay inline.
 
 use crate::ident;
 use std::collections::{HashMap, HashSet};

@@ -1,6 +1,6 @@
 package codegen
 
-// Unit tables (transcribed 1:1 from tools/gen/gen_domain_sdk.py).
+// Unit tables (transcribed 1:1 from the legacy Python generator).
 
 unitTables: {
     buildingKeys: [...string] & [

@@ -1,7 +1,7 @@
 package codegen
 
 // Curated buff roster (transcribed 1:1 from
-// tools/gen/gen_domain_sdk.py: CANONICAL_BUFFS). Order matters:
+// the legacy Python generator: CANONICAL_BUFFS). Order matters:
 // the generator emits them first, in this order.
 
 canonicalBuffs: [...#CuratedBuff] & [

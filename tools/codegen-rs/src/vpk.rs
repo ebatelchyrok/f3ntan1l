@@ -1,5 +1,4 @@
-//! Valve Pak (VPK) directory reader: exact port of
-//! `tools/gen/gen_domain_sdk.py::parse_vpk_npc_scripts` tree walk.
+//! Valve Pak (VPK) directory reader: NPC script tree walk.
 //!
 //! Reads `pak01_dir.vpk` (the directory file; small) and fetches file
 //! payloads on demand, following multi-archive indirection and inline

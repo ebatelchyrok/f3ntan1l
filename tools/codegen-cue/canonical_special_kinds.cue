@@ -1,6 +1,6 @@
 package codegen
 
-// SpecialKey value-type tables (transcribed 1:1 from tools/gen/gen_domain_sdk.py).
+// SpecialKey value-type tables (transcribed 1:1 from the legacy Python generator).
 // Order: pins keep source order; sets are sorted (Python sets are unordered).
 
 // Single export unit for the Rust port (one --canonical-kinds JSON).
