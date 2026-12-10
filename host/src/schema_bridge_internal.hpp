@@ -2337,7 +2337,7 @@ class HostJobSystem {
                     static_cast<uint32_t>(self));
     bool ok = true;
     for (;;) {
-      const uint32_t cur = announce_.load(std::memory_order_acquire);
+      uint32_t cur = announce_.load(std::memory_order_acquire);
       if (stopping_.load(std::memory_order_acquire)) {
         ok = false;
         break;
