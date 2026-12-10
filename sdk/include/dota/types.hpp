@@ -1125,6 +1125,15 @@ enum class SaveKind : uint32_t {
   Phase = 1u << 16
 };
 
+// Planner/order channel mask bits (Planner_SubmitIntent channel_mask,
+// FlightRecordEntry.channel_mask). Typed so call sites name channels
+// instead of hardcoding bit numbers.
+enum class ResourceChannel : uint8_t {
+  None = 0,
+  Movement = 1u << 0,
+  InstantAction = 1u << 3,
+};
+
 template <typename E>
 concept BitmaskEnum =
     std::is_enum_v<E> &&
@@ -1132,7 +1141,8 @@ concept BitmaskEnum =
      std::is_same_v<E, FontCreate> || std::is_same_v<E, UnitRole> ||
      std::is_same_v<E, InButton> || std::is_same_v<E, TargetType> ||
      std::is_same_v<E, TargetFlags> || std::is_same_v<E, UnitTypeFlags> ||
-     std::is_same_v<E, DrawFlags> || std::is_same_v<E, SaveKind>);
+     std::is_same_v<E, DrawFlags> || std::is_same_v<E, SaveKind> ||
+     std::is_same_v<E, ResourceChannel>);
 
 template <BitmaskEnum E> constexpr E operator|(E a, E b) noexcept {
   using U = std::underlying_type_t<E>;

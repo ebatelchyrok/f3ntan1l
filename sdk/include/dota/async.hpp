@@ -394,18 +394,10 @@ struct SenderAwaiter {
             ReleaseAwaitRef(b); // owner ref (the op ref went out in Complete)
             return false;
         }
-        if (b->cancelled.load(std::memory_order_acquire) ||
-            stop.stop_requested()) {
-            // Start completed synchronously into a stop (SetStopped parks and
-            // already released the op ref): keep the block alive as parked so
-            // Step() sees pending and never resumes into await_resume. The
-            // owner ref goes out with AbandonPending on destroy.
-            b->suspended.store(true, std::memory_order_release);
-            if (pending_slot) *pending_slot = b;
-            block = b;
-            suspended = true;
-            return true;
-        }
+        // Synchronous stop during Start (SetStopped parked, op ref already
+        // released) and the normal pending path share one tail: the block
+        // stays alive as pending so Step() never resumes into await_resume;
+        // the owner ref goes out with AbandonPending on destroy.
         b->suspended.store(true, std::memory_order_release);
         if (pending_slot) *pending_slot = b;
         block = b;
@@ -783,7 +775,10 @@ struct CastSender : fn::exec::detail::SenderTag {
 };
 
 inline CastSender CAbility::CastVerified(Vector pos) const noexcept {
-    return CastSender{*this, pos, {}, false, pos.length_2d_sqr() > 0.0f};
+    // Explicit position overload: always a position cast, even at (0,0)
+    // (map center is a valid target). NoTarget goes through CastNoTarget()
+    // or an OrderBuilder, never through this overload.
+    return CastSender{*this, pos, {}, false, true};
 }
 
 inline CastSender CAbility::CastVerified(const CNPC& target) const noexcept {

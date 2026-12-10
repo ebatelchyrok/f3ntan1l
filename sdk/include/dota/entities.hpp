@@ -1298,7 +1298,9 @@ public:
                        static_cast<int32_t>(prio));
   }
 
-  inline CastSender CastVerified(Vector pos = {}) const noexcept;
+  // Explicit position: always a position cast (even at (0,0)); NoTarget goes
+  // through the direct CastNoTarget() verb or an OrderBuilder, never here.
+  inline CastSender CastVerified(Vector pos) const noexcept;
   inline CastSender CastVerified(const CNPC &target) const noexcept;
   inline CDrunkenBrawler AsDrunkenBrawler() const noexcept;
 };
