@@ -467,135 +467,19 @@ inline void MarkZoneOwnerUnloaded(uint64_t owner) noexcept {
   }
 }
 
-// SAM-119: счётчики для оверлея и тестов. Подсчёт сканированием колец
-// (best-effort живого читателя, холодный путь): горячий путь записи счётчиков
-// не несёт — цена осталась одной relaxed-проверкой флага.
-struct PoolTraceCounters {
-  uint64_t submits = 0;
-  uint64_t starts = 0;
-  uint64_t ends = 0;
-  uint64_t steals = 0;
-  uint64_t parks = 0;
-  uint64_t wakes = 0;
-  uint64_t tick_begins = 0;
-  uint64_t tick_ends = 0;
-  uint64_t orders = 0;
-  uint64_t zone_begins = 0;
-  uint64_t zone_ends = 0;
-  uint64_t retained = 0; // событий в кольцах (после заворота)
-  uint64_t dropped = 0;  // перезаписано заворотом (переполнение)
-};
-
-inline PoolTraceCounters PoolTraceCountersSnapshot() noexcept {
-  PoolTraceCounters c{};
-  std::lock_guard<std::mutex> lock(PoolTraceRingsMutex());
-  for (PoolTraceRing *r : PoolTraceRings()) {
-    if (!r)
-      continue;
-    const uint64_t h = r->Head();
-    const uint64_t lo = h > PoolTraceRing::kCapacity
-                            ? h - PoolTraceRing::kCapacity
-                            : 0;
-    c.dropped += (h > PoolTraceRing::kCapacity)
-                     ? h - PoolTraceRing::kCapacity
-                     : 0;
-    for (uint64_t s = lo; s < h; ++s) {
-      ++c.retained;
-      switch (PoolTraceKindBase(r->At(s).kind)) {
-      case static_cast<uint32_t>(PoolTraceKind::Submit):
-        ++c.submits;
-        break;
-      case static_cast<uint32_t>(PoolTraceKind::Start):
-        ++c.starts;
-        break;
-      case static_cast<uint32_t>(PoolTraceKind::End):
-        ++c.ends;
-        break;
-      case static_cast<uint32_t>(PoolTraceKind::Steal):
-        ++c.steals;
-        break;
-      case static_cast<uint32_t>(PoolTraceKind::Park):
-        ++c.parks;
-        break;
-      case static_cast<uint32_t>(PoolTraceKind::Wake):
-        ++c.wakes;
-        break;
-      case static_cast<uint32_t>(PoolTraceKind::TickBegin):
-        ++c.tick_begins;
-        break;
-      case static_cast<uint32_t>(PoolTraceKind::TickEnd):
-        ++c.tick_ends;
-        break;
-      case static_cast<uint32_t>(PoolTraceKind::Order):
-        ++c.orders;
-        break;
-      case static_cast<uint32_t>(PoolTraceKind::ZoneBegin):
-        ++c.zone_begins;
-        break;
-      case static_cast<uint32_t>(PoolTraceKind::ZoneEnd):
-        ++c.zone_ends;
-        break;
-      default:
-        break;
-      }
-    }
-  }
-  return c;
-}
-
-// Строка оверлея/теста: нагрузка одного owner (задачи и зоны).
-struct PoolTraceOwnerRow {
-  uint64_t owner = 0;
-  uint64_t tasks = 0; // Start-события
-  uint64_t zones = 0; // ZoneBegin-события
-};
-
-inline std::vector<PoolTraceOwnerRow> PoolTraceOwnersSnapshot() {
-  std::unordered_map<uint64_t, PoolTraceOwnerRow> by_owner;
-  {
-    std::lock_guard<std::mutex> lock(PoolTraceRingsMutex());
-    for (PoolTraceRing *r : PoolTraceRings()) {
-      if (!r)
-        continue;
-      const uint64_t h = r->Head();
-      const uint64_t lo = h > PoolTraceRing::kCapacity
-                              ? h - PoolTraceRing::kCapacity
-                              : 0;
-      for (uint64_t s = lo; s < h; ++s) {
-        const PoolTraceEvent &e = r->At(s);
-        const uint32_t base = PoolTraceKindBase(e.kind);
-        if (base != static_cast<uint32_t>(PoolTraceKind::Start) &&
-            base != static_cast<uint32_t>(PoolTraceKind::ZoneBegin))
-          continue;
-        PoolTraceOwnerRow &row = by_owner[e.owner_token];
-        row.owner = e.owner_token;
-        if (base == static_cast<uint32_t>(PoolTraceKind::Start))
-          ++row.tasks;
-        else
-          ++row.zones;
-      }
-    }
-  }
-  std::vector<PoolTraceOwnerRow> out;
-  out.reserve(by_owner.size());
-  for (auto &kv : by_owner)
-    out.push_back(kv.second);
-  std::sort(out.begin(), out.end(), [](const PoolTraceOwnerRow &a,
-                                       const PoolTraceOwnerRow &b) {
-    return a.tasks + a.zones > b.tasks + b.zones;
-  });
-  return out;
-}
-
 // SAM-119: экспорт в Chrome Trace Event JSON (открывается в ui.perfetto.dev).
+// Счётчики и оверлей по плагинам — скоуп SAM-147, здесь их нет.
 // Снапшот колец и sidecar зон, сортировка по времени; трек = кольцо (порядок
 // реестра). Длительности — X-событиями (ts начала + dur): файл идёт по
 // времени, вложенность и кражи между треками порядок не ломают. Сирота Begin
-// закрывается концом потока, сирота End пишется instant-событием; задачи
-// Start/End стыкуются по job_id между треками. owner_name: имя модуля по
-// owner (nullptr — "owner#…"). Окно [tsc_min, tsc_max] — для «записать 10 с».
-// Возврат: число JSON-событий, <0 — ошибка файла. Холодный путь (сортировка,
-// аллокации разрешены).
+// закрывается последним событием своего трека, сирота End пишется
+// instant-событием; задачи Start/End стыкуются по job_id между треками
+// (у Range-узлов job_id — адрес узла, см. RunNode: wait_id у них общий 0).
+// Имена треков — метаданными thread_name (ph:"M"): трек с тиками — "game",
+// остальные — "worker-N". owner_name: имя модуля по owner (nullptr —
+// "owner#…"). Окно [tsc_min, tsc_max] — для «записать 10 с». Возврат: число
+// JSON-событий, <0 — ошибка файла. Холодный путь (сортировка, аллокации
+// разрешены).
 inline long long ExportPoolTraceChromeJson(
     const char *path, const char *(*owner_name)(uint64_t owner),
     uint64_t tsc_min = 0, uint64_t tsc_max = ~0ULL) {
@@ -734,7 +618,16 @@ inline long long ExportPoolTraceChromeJson(
   };
   std::unordered_map<uint64_t, OpenTask> open_task;
   long long count = 0;
-  const double end_us = ev.empty() ? 0.0 : to_us(ev.back().tsc);
+  // Конец окна по каждому треку (ev отсортировано по tsc, to_us монотонно —
+  // последнее присваивание и есть максимум): сироты Begin закрываются
+  // последним событием СВОЕГО трека, а не глобальным концом файла.
+  std::unordered_map<uint32_t, double> tid_end;
+  for (const Snap &s : ev)
+    tid_end[s.tid] = to_us(s.tsc);
+  auto track_end = [&](uint32_t tid) -> double {
+    auto it = tid_end.find(tid);
+    return it != tid_end.end() ? it->second : 0.0;
+  };
   // Длительности — X-событиями: ts начала + dur. Вложенность и кражи между
   // треками порядок файла не ломают, B/E-баланс не нужен.
   auto dur = [&](double t0, double t1) -> double {
@@ -837,12 +730,15 @@ inline long long ExportPoolTraceChromeJson(
       ++count;
     }
   }
-  // Сироты Begin закрываются концом потока (X с dur до конца окна).
+  // Сироты Begin закрываются последним событием своего трека (X с dur до
+  // него). Тики без пары — тем же путём: TickEnd пишется только для непустой
+  // очереди, висячий TickBegin — штатная ситуация, а не потеря.
   for (auto &kv : zstack) {
+    const double te = track_end(kv.first);
     for (auto &z : kv.second) {
       emit(z.ts, kv.first,
            "{\"name\":\"" + z.name + "\",\"cat\":\"zone\",\"ph\":\"X\"," +
-               "\"ts\":" + num(z.ts) + ",\"dur\":" + num(dur(z.ts, end_us)) +
+               "\"ts\":" + num(z.ts) + ",\"dur\":" + num(dur(z.ts, te)) +
                ",\"pid\":1,\"tid\":" + std::to_string(kv.first) +
                ",\"args\":{\"owner\":\"" + z.owner + "\",\"file\":\"" +
                z.file + "\",\"line\":" + std::to_string(z.line) + "}}");
@@ -850,15 +746,53 @@ inline long long ExportPoolTraceChromeJson(
     }
   }
   for (auto &kv : open_task) {
+    const double te = track_end(kv.second.tid);
     emit(kv.second.ts, kv.second.tid,
          "{\"name\":\"task " + kv.second.owner + "\",\"cat\":\"pool\"," +
              "\"ph\":\"X\",\"ts\":" + num(kv.second.ts) +
-             ",\"dur\":" + num(dur(kv.second.ts, end_us)) +
+             ",\"dur\":" + num(dur(kv.second.ts, te)) +
              ",\"pid\":1,\"tid\":" + std::to_string(kv.second.tid) +
              ",\"args\":{\"owner\":\"" + kv.second.owner +
              "\",\"job\":" + std::to_string(kv.first) +
              lane_arg(kv.second.lane) + "}}");
     ++count;
+  }
+  for (auto &kv : tstack) {
+    const double te = track_end(kv.first);
+    for (auto &open : kv.second) {
+      const std::string tick = std::to_string(static_cast<long long>(open.second));
+      emit(open.first, kv.first,
+           "{\"name\":\"tick " + tick + "\",\"cat\":\"tick\"," +
+               "\"ph\":\"X\",\"ts\":" + num(open.first) +
+               ",\"dur\":" + num(dur(open.first, te)) +
+               ",\"pid\":1,\"tid\":" + std::to_string(kv.first) + "}");
+      ++count;
+    }
+  }
+  // Имена треков для Perfetto: трек с тиками — игровой поток, остальные —
+  // воркеры (нумерация детерминирована сортировкой tid). Метаданные ph:"M"
+  // с ts=0 встают первыми на каждом треке после финальной сортировки.
+  {
+    std::unordered_set<uint32_t> tick_tids;
+    for (const Snap &s : ev) {
+      if (s.base == static_cast<uint32_t>(PoolTraceKind::TickBegin) ||
+          s.base == static_cast<uint32_t>(PoolTraceKind::TickEnd))
+        tick_tids.insert(s.tid);
+    }
+    std::vector<uint32_t> tids;
+    tids.reserve(tid_end.size());
+    for (const auto &kv : tid_end)
+      tids.push_back(kv.first);
+    std::sort(tids.begin(), tids.end());
+    uint32_t worker_no = 0;
+    for (uint32_t tid : tids) {
+      const std::string tname =
+          tick_tids.count(tid) != 0 ? "game" : "worker-" + std::to_string(worker_no++);
+      emit(0.0, tid,
+           "{\"name\":\"thread_name\",\"ph\":\"M\",\"pid\":1,\"tid\":" +
+               std::to_string(tid) + ",\"args\":{\"name\":\"" + tname + "\"}}");
+      ++count;
+    }
   }
   // Файл — строго по (ts, tid): порядок на каждом треке монотонный.
   std::sort(outs.begin(), outs.end(), [](const OutEv &a, const OutEv &b) {

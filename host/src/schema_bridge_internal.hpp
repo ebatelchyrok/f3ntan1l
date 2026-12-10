@@ -2695,7 +2695,13 @@ class HostJobSystem {
 
     // Трейс start: номер процессора (нужен задаче топологии), CPU
     // запрашивается только при включённом трейсе. Поведение не меняем.
-    RecordPoolTraceStart(n->owner_token, n->wait_id,
+    // SAM-119: у Range-узлов wait_id общий 0 — параллельные срезы перезаписали
+    // бы друг друга при стыковке Start/End по job_id в экспорте, поэтому ключом
+    // служит адрес узла (уникален, пока узел жив; FreeNode — после End).
+    const uint64_t trace_job = (n->kind == JobNode::Kind::Range)
+                                   ? reinterpret_cast<uint64_t>(n)
+                                   : n->wait_id;
+    RecordPoolTraceStart(n->owner_token, trace_job,
                              n->lane.load(std::memory_order_relaxed));
     JobNode *prev_node = tl_CurrentNode;
     const uint64_t prev_owner = tl_CurrentOwner;
@@ -2717,8 +2723,8 @@ class HostJobSystem {
     } else {
       RunRange(n);
     }
-    // Трейс end (lock-free, поведение пула не меняет).
-    RecordPoolTraceEnd(n->owner_token, n->wait_id,
+    // Трейс end (lock-free, поведение пула не меняет; тот же ключ, что в Start).
+    RecordPoolTraceEnd(n->owner_token, trace_job,
                        n->lane.load(std::memory_order_relaxed));
     tl_CurrentNode = prev_node;
     tl_CurrentOwner = prev_owner;

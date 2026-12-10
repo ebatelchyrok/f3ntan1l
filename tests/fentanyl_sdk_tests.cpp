@@ -19,12 +19,15 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <span>
 #include <string>
 #include <thread>
 #include <type_traits>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 // SAM-63 suite 40 исполняет код эталонов, а не его копию: классы плагинов
@@ -16206,6 +16209,372 @@ bool RunSuitePoolTraceRing() {
   return true;
 }
 
+// SAM-119: зоны fn::Zone + экспорт Chrome Trace JSON (ui.perfetto.dev).
+namespace suite119 {
+
+struct ZoneLog {
+  static inline int begins = 0;
+  static inline int ends = 0;
+  static inline std::string last_name;
+  static inline std::string last_file;
+  static inline uint32_t last_line = 0;
+  static void Reset() {
+    begins = 0;
+    ends = 0;
+    last_name.clear();
+    last_file.clear();
+    last_line = 0;
+  }
+};
+
+void FakeZoneBegin(const char *name, const char *file, uint32_t line) noexcept {
+  ++ZoneLog::begins;
+  ZoneLog::last_name = name ? name : "";
+  ZoneLog::last_file = file ? file : "";
+  ZoneLog::last_line = line;
+}
+
+void FakeZoneEnd() noexcept { ++ZoneLog::ends; }
+
+std::string ReadFile(const std::filesystem::path &p) {
+  std::ifstream f(p, std::ios::binary);
+  if (!f)
+    return {};
+  return std::string((std::istreambuf_iterator<char>(f)),
+                     std::istreambuf_iterator<char>());
+}
+
+struct ParsedEv {
+  double ts = 0;
+  uint32_t tid = 0;
+  std::string ph;
+  std::string name;
+  double dur = 0;
+  bool has_dur = false;
+};
+
+// Наш экспорт — плоские объекты (вложен только args), имён с кавычками тесты
+// не пишут: достаточно скобочного скана с учётом строк и простых чисел
+// (неотрицательных, без экспоненты — num() печатает "%.3f").
+bool ParseTraceEvents(const std::string &json, std::vector<ParsedEv> &out) {
+  const char *arr = std::strstr(json.c_str(), "\"traceEvents\":[");
+  if (!arr)
+    return false;
+  const char *p = std::strchr(arr, '[');
+  if (!p)
+    return false;
+  ++p;
+  auto parse_num = [](const std::string &obj, const char *key, double &v) {
+    const std::string k = std::string("\"") + key + "\":";
+    const size_t at = obj.find(k);
+    if (at == std::string::npos)
+      return false;
+    double r = 0;
+    bool any = false;
+    bool frac = false;
+    double div = 1;
+    for (size_t i = at + k.size(); i < obj.size(); ++i) {
+      const char c = obj[i];
+      if (c >= '0' && c <= '9') {
+        any = true;
+        if (!frac) {
+          r = r * 10 + (c - '0');
+        } else {
+          div *= 10;
+          r += (c - '0') / div;
+        }
+      } else if (c == '.' && !frac) {
+        frac = true;
+      } else {
+        break;
+      }
+    }
+    if (!any)
+      return false;
+    v = r;
+    return true;
+  };
+  auto parse_str = [](const std::string &obj, const char *key,
+                      std::string &v) {
+    const std::string k = std::string("\"") + key + "\":\"";
+    const size_t at = obj.find(k);
+    if (at == std::string::npos)
+      return false;
+    std::string r;
+    for (size_t i = at + k.size(); i < obj.size(); ++i) {
+      const char c = obj[i];
+      if (c == '\\' && i + 1 < obj.size()) {
+        r += obj[i + 1];
+        ++i;
+        continue;
+      }
+      if (c == '"')
+        break;
+      r += c;
+    }
+    v = r;
+    return true;
+  };
+  while (*p != '\0' && *p != ']') {
+    while (*p == ',' || *p == ' ' || *p == '\n' || *p == '\t' || *p == '\r')
+      ++p;
+    if (*p == ']')
+      break;
+    if (*p != '{')
+      return false;
+    std::string obj;
+    int depth = 0;
+    bool in_str = false;
+    const char *q = p;
+    while (*q != '\0') {
+      const char c = *q;
+      obj += c;
+      if (in_str) {
+        if (c == '\\') {
+          if (q[1] != '\0') {
+            obj += q[1];
+            ++q;
+          }
+        } else if (c == '"') {
+          in_str = false;
+        }
+      } else if (c == '"') {
+        in_str = true;
+      } else if (c == '{') {
+        ++depth;
+      } else if (c == '}') {
+        if (--depth == 0) {
+          ++q;
+          break;
+        }
+      }
+      ++q;
+    }
+    if (depth != 0)
+      return false;
+    ParsedEv e;
+    if (!parse_str(obj, "ph", e.ph))
+      return false;
+    if (!parse_str(obj, "name", e.name))
+      return false;
+    double tid = 0;
+    if (!parse_num(obj, "tid", tid))
+      return false;
+    e.tid = static_cast<uint32_t>(tid);
+    double ts = 0;
+    if (parse_num(obj, "ts", ts))
+      e.ts = ts; // у метаданных ph:"M" ts нет — остаётся 0
+    double d = 0;
+    e.has_dur = parse_num(obj, "dur", d);
+    e.dur = d;
+    out.push_back(std::move(e));
+    p = q;
+  }
+  return true;
+}
+
+} // namespace suite119
+
+bool RunSuite119Sam119(const HostBindings &host,
+                       const dota::detail::CoreApiTable *api) {
+  using namespace suite119;
+  std::printf("[Suite 119] SAM-119 zones + Chrome JSON export...\\n");
+
+  // 0. Вербы зон в таблице API (инкремент версии — пином/каунтом выше).
+  CHECK(api->Trace_ZoneBegin != nullptr);
+  CHECK(api->Trace_ZoneEnd != nullptr);
+  api->Trace_ZoneBegin("sam119_smoke", "sam119.cpp", 119);
+  api->Trace_ZoneEnd();
+
+  // 1. fn::Zone: no-op без верба; проводка имени/файла/строки через таблицу.
+  static_assert(!std::is_copy_constructible_v<fn::Zone>);
+  static_assert(!std::is_copy_assignable_v<fn::Zone>);
+  static_assert(noexcept(fn::Zone("x")) && noexcept(fn::Zone().~Zone()));
+  {
+    const dota::detail::CoreApiTable *saved = dota::detail::g_Api;
+    dota::detail::g_Api = nullptr;
+    {
+      fn::Zone z;
+    }
+    {
+      fn::Zone z{"named_noop"};
+    }
+    dota::detail::CoreApiTable fake{};
+    fake.version = dota::detail::kCurrentApiVersion;
+    fake.Trace_ZoneBegin = &FakeZoneBegin;
+    fake.Trace_ZoneEnd = &FakeZoneEnd;
+    ZoneLog::Reset();
+    dota::detail::g_Api = &fake;
+    {
+      fn::Zone z;
+      CHECK(ZoneLog::begins == 1 && ZoneLog::ends == 0);
+      CHECK(!ZoneLog::last_name.empty()); // имя функции из source_location
+      CHECK(!ZoneLog::last_file.empty());
+      CHECK(ZoneLog::last_line != 0);
+    }
+    CHECK(ZoneLog::begins == 1 && ZoneLog::ends == 1);
+    {
+      fn::Zone z{"my_zone"};
+      CHECK(ZoneLog::last_name == "my_zone");
+    }
+    CHECK(ZoneLog::begins == 2 && ZoneLog::ends == 2);
+    dota::detail::g_Api = saved;
+  }
+
+  // 2. Экспорт: параллельные срезы (ключи как адреса узлов в RunNode),
+  // зоны, висячий TickBegin; окно по tsc отсекает чужие события.
+  {
+    const bool was = host::PoolTraceEnabled();
+    host::SetPoolTraceEnabled(true);
+    host::EnsurePoolTraceCalibrated();
+    const uint64_t t0 = host::PoolTraceRing::ReadTsc();
+    host::RecordZoneBegin(0x119, "sam119_zone", "sam119.cpp", 119);
+    constexpr int kWorkers = 4;
+    constexpr int kPer = 25;
+    std::atomic<int> go{0};
+    std::atomic<int> done{0};
+    std::atomic<int> release{0};
+    std::vector<std::thread> th;
+    for (int w = 0; w < kWorkers; ++w) {
+      th.emplace_back([w, &go, &done, &release] {
+        while (go.load(std::memory_order_acquire) == 0)
+          std::this_thread::yield();
+        for (int i = 0; i < kPer; ++i) {
+          // Ключ — как адрес Range-узла в RunNode: уникален на задачу, общий
+          // wait_id 0 параллельные срезы больше не делят.
+          const uint64_t key =
+              (static_cast<uint64_t>(w + 1) << 32) | static_cast<uint32_t>(i);
+          host::RecordPoolTraceStart(0x119 + static_cast<uint64_t>(w), key, 1);
+          host::RecordZoneBegin(0x119 + static_cast<uint64_t>(w), "slice",
+                                "sam119.cpp", 120);
+          host::RecordZoneEnd(0x119 + static_cast<uint64_t>(w));
+          host::RecordPoolTraceEnd(0x119 + static_cast<uint64_t>(w), key, 1);
+        }
+        done.fetch_add(1, std::memory_order_release);
+        while (release.load(std::memory_order_acquire) == 0)
+          std::this_thread::yield();
+      });
+    }
+    go.store(1, std::memory_order_release);
+    while (done.load(std::memory_order_acquire) < kWorkers)
+      std::this_thread::yield();
+    host::RecordZoneEnd(0x119);
+    // Висячий TickBegin без TickEnd (штатно: TickEnd пишется только для
+    // непустой очереди) — экспорт закрывает его сам.
+    host::RecordPoolTrace(static_cast<uint32_t>(host::PoolTraceKind::TickBegin),
+                          0, 777, 0);
+    const uint64_t t1 = host::PoolTraceRing::ReadTsc();
+    const auto path = std::filesystem::temp_directory_path() / "sam119_trace.json";
+    const long long n =
+        host::ExportPoolTraceChromeJson(path.string().c_str(), nullptr, t0, t1);
+    release.store(1, std::memory_order_release);
+    for (auto &t : th)
+      t.join();
+    CHECK(n > 0);
+    const std::string json = ReadFile(path);
+    std::error_code ec;
+    std::filesystem::remove(path, ec);
+    CHECK(!json.empty());
+    CHECK(json.rfind("{\"traceEvents\":[", 0) == 0);
+    CHECK(json.find("orphan") == std::string::npos);
+    CHECK(json.find("\"ph\":\"B\"") == std::string::npos);
+    CHECK(json.find("\"ph\":\"E\"") == std::string::npos);
+    std::vector<ParsedEv> evts;
+    CHECK(ParseTraceEvents(json, evts));
+    CHECK(!evts.empty());
+    bool saw_zone = false;
+    bool saw_tick = false;
+    int task_x = 0;
+    int slice_x = 0;
+    for (const auto &e : evts) {
+      if (e.ph == "X") {
+        CHECK(e.has_dur);
+        CHECK(e.dur >= 0.0);
+      }
+      if (e.name == "sam119_zone")
+        saw_zone = true;
+      if (e.name == "tick 777")
+        saw_tick = true;
+      if (e.ph == "X" && e.name.rfind("task ", 0) == 0)
+        ++task_x;
+      if (e.ph == "X" && e.name == "slice")
+        ++slice_x;
+    }
+    CHECK(saw_zone && saw_tick);
+    CHECK(task_x == kWorkers * kPer);
+    CHECK(slice_x == kWorkers * kPer);
+    // Порядок по времени на каждом треке.
+    std::unordered_map<uint32_t, double> last;
+    for (const auto &e : evts) {
+      const auto it = last.find(e.tid);
+      if (it != last.end())
+        CHECK(e.ts + 1e-9 >= it->second);
+      last[e.tid] = e.ts;
+    }
+    // thread_name на каждый встреченный tid.
+    std::unordered_set<uint32_t> tids;
+    std::unordered_set<uint32_t> named;
+    for (const auto &e : evts) {
+      tids.insert(e.tid);
+      if (e.ph == "M" && e.name == "thread_name")
+        named.insert(e.tid);
+    }
+    CHECK(!tids.empty());
+    for (uint32_t t : tids)
+      CHECK(named.count(t) != 0);
+    host::SetPoolTraceEnabled(was);
+  }
+
+  // 3. Выгрузка модуля: экспорт после MarkZoneOwnerUnloaded не читает память
+  // модуля (строки задублированы в кучу и освобождены — под ASan такое чтение
+  // уронило бы тест; локальный прогон без ASan — [owner-check] на CI).
+  {
+    const bool was = host::PoolTraceEnabled();
+    host::SetPoolTraceEnabled(true);
+    const uint64_t owner = 0xDEAD119ULL;
+    char *mod_name = new char[32];
+    char *mod_file = new char[32];
+    std::strcpy(mod_name, "mod_zone_secret");
+    std::strcpy(mod_file, "mod_secret.cpp");
+    const uint64_t t0 = host::PoolTraceRing::ReadTsc();
+    host::RecordZoneBegin(owner, mod_name, mod_file, 77);
+    host::RecordZoneEnd(owner);
+    host::MarkZoneOwnerUnloaded(owner);
+    delete[] mod_name; // дальше — только копия/нейтрализованный литерал
+    delete[] mod_file;
+    const uint64_t t1 = host::PoolTraceRing::ReadTsc();
+    const auto path =
+        std::filesystem::temp_directory_path() / "sam119_unload.json";
+    const long long n =
+        host::ExportPoolTraceChromeJson(path.string().c_str(), nullptr, t0, t1);
+    CHECK(n > 0);
+    const std::string json = ReadFile(path);
+    std::error_code ec;
+    std::filesystem::remove(path, ec);
+    CHECK(json.find("mod_zone_secret") == std::string::npos);
+    CHECK(json.find("mod_secret.cpp") == std::string::npos);
+    CHECK(json.find("<unloaded module>") != std::string::npos);
+    host::SetPoolTraceEnabled(was);
+  }
+
+  // 4. COFF-аудит: .obj в духе fn::Zone (точка входа, ноль внешних символов —
+  // вызовы идут через таблицу API, а не через импорт) проходит аудит.
+  {
+    char err[256]{};
+    const auto zone_like = coff21::CraftObj(
+        {{".text", coff21::kCodeChars, {0xC3}}}, {},
+        {{"DotaPluginEntry", 0, 1}});
+    CHECK(host.CoffAuditBuffer(zone_like.data(), zone_like.size(), err,
+                               sizeof(err)) == coff21::kAuditOk);
+    const auto with_safe = coff21::GoodObj(); // entry + memcpy из whitelist
+    CHECK(host.CoffAuditBuffer(with_safe.data(), with_safe.size(), err,
+                               sizeof(err)) == coff21::kAuditOk);
+  }
+
+  std::printf("[Suite 119] PASSED\\n");
+  return true;
+}
+
 // SAM-121 (R6): детерминированные тесты приёмки планировщика. Часы и тики
 // поддельные (host.Tick задаёт pool_tick_ абсолютно), воркер один
 // (JobsSetWorkerCountForTest(1)), очереди фиксируются гейтом (Critical-задача
@@ -16866,6 +17235,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite40Sam65(host, api);
   ok = ok && RunSuite57_JobsV2(host, api, paths.test_obj);
   ok = ok && RunSuitePoolTraceRing();
+  ok = ok && RunSuite119Sam119(host, api);
   ok = ok && RunSuite75Sam75(host, api);
   ok = ok && RunSuite76Sam76(host, api);
   ok = ok && RunSuite82Sam82(api);

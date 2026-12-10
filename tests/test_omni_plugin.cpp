@@ -194,6 +194,11 @@ public:
     void OnUpdate() {
         if (!enabled_.Get()) return;
 
+        // SAM-119 COFF probe: зона без макросов (имя/файл/строка — встроенные
+        // функции компилятора через source_location, новых external не тянет).
+        // Suite 4a аудитит этот .obj: externals обязаны остаться в whitelist.
+        fn::Zone update_zone;
+
         CHero me = World::LocalHero();
         if (!me || !me.IsAlive()) return;
         ++ticks_executed_;
