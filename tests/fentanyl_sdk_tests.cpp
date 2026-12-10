@@ -18204,6 +18204,132 @@ bool RunSuite121_R6(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE 134: SAM-134 OrderOpts forms ====================
+// QA: `MoveTo(pos, {.queue = true})` emits the same TaggedOrderAbi as the old
+// positional tail with queue=true; no-opts overloads keep the IR defaults
+// (OrbwalkMove for move, StandardCast for the rest, 50 ms dedup, no queue).
+namespace suite134 {
+static TaggedOrderAbi g_last{};
+static bool FakeSubmitTagged(const TaggedOrderAbi &ord) {
+  g_last = ord;
+  return true;
+}
+static bool SameAbi(const TaggedOrderAbi &a, const TaggedOrderAbi &b) {
+  return a.order.order == b.order.order && a.order.issuer == b.order.issuer &&
+         a.order.target_unit == b.order.target_unit &&
+         a.order.target_pos == b.order.target_pos &&
+         a.order.ability == b.order.ability && a.order.queue == b.order.queue &&
+         a.order.is_from_script == b.order.is_from_script &&
+         a.order.vector_direction == b.order.vector_direction &&
+         a.order.int_param == b.order.int_param &&
+         a.order.show_effects == b.order.show_effects &&
+         a.tag_hash == b.tag_hash && a.priority == b.priority &&
+         a.ttl_ms == b.ttl_ms &&
+         a.dedup_window_sec == b.dedup_window_sec &&
+         a.force_minimap == b.force_minimap;
+}
+static void CheckDefaults(Enum::OrderPriority want) {
+  CHECK(suite134::g_last.priority ==
+        static_cast<int32_t>(want));
+  CHECK(suite134::g_last.dedup_window_sec ==
+        Duration{0.05f}.ToSeconds().value());
+  CHECK(!suite134::g_last.order.queue);
+}
+} // namespace suite134
+
+bool RunSuite134Sam134(const HostBindings &host,
+                       const dota::detail::CoreApiTable *api) {
+  using namespace dota;
+  (void)api;
+  std::printf("[Suite 134] SAM-134 OrderOpts forms...\n");
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+  CEntity issuer(Handle{s.hero});
+  CEntity foe(Handle{s.enemy_hero});
+  CAbility laguna(Handle{s.laguna});
+  CHECK(static_cast<bool>(issuer));
+  CHECK(static_cast<bool>(foe));
+  CHECK(laguna.IsValid());
+  const Vector pos{100.0f, 200.0f, 128.0f};
+
+  const dota::detail::CoreApiTable *saved = dota::detail::g_Api;
+  dota::detail::CoreApiTable fake{};
+  fake.version = dota::detail::kCurrentApiVersion;
+  fake.Orders_SubmitTagged = &suite134::FakeSubmitTagged;
+  dota::detail::g_Api = &fake;
+
+  // 1. New form with {.queue = true} keeps the IR default prio (OrbwalkMove).
+  CHECK(orders::MoveToPosition(issuer, pos, orders::OrderOpts{.queue = true}));
+  const TaggedOrderAbi via_opts = suite134::g_last;
+  CHECK(via_opts.priority ==
+        static_cast<int32_t>(Enum::OrderPriority::OrbwalkMove));
+  CHECK(via_opts.order.queue);
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4996)
+#elif defined(__clang__) || defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
+  // 2. Old full positional tail emits the same bytes (deprecated, compiles).
+  CHECK(orders::MoveToPosition(issuer, pos, 0,
+                               Enum::OrderPriority::OrbwalkMove, 0.05f, true));
+  CHECK(suite134::SameAbi(via_opts, suite134::g_last));
+  // 3. Old partial tail (tag only) still compiles and keeps IR defaults.
+  CHECK(orders::AttackTarget(issuer, foe, 7));
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#elif defined(__clang__) || defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
+  CHECK(suite134::g_last.priority ==
+        static_cast<int32_t>(Enum::OrderPriority::StandardCast));
+  CHECK(suite134::g_last.tag_hash == 7u);
+
+  // 4. No-opts overloads: IR prio + 50 ms dedup + no queue, every arg shape.
+  CHECK(orders::MoveToPosition(issuer, pos));
+  suite134::CheckDefaults(Enum::OrderPriority::OrbwalkMove);
+  CHECK(orders::MoveToTarget(issuer, foe));
+  suite134::CheckDefaults(Enum::OrderPriority::StandardCast);
+  CHECK(orders::AttackTarget(issuer, foe));
+  suite134::CheckDefaults(Enum::OrderPriority::StandardCast);
+  CHECK(orders::Stop(issuer));
+  suite134::CheckDefaults(Enum::OrderPriority::StandardCast);
+  CHECK(orders::HoldPosition(issuer));
+  suite134::CheckDefaults(Enum::OrderPriority::StandardCast);
+  CHECK(orders::Continue(issuer));
+  suite134::CheckDefaults(Enum::OrderPriority::StandardCast);
+  CHECK(orders::VectorTargetCanceled(issuer));
+  suite134::CheckDefaults(Enum::OrderPriority::StandardCast);
+  CHECK(orders::Patrol(issuer, pos));
+  suite134::CheckDefaults(Enum::OrderPriority::StandardCast);
+  CHECK(orders::MoveToDirection(issuer, pos, pos));
+  suite134::CheckDefaults(Enum::OrderPriority::StandardCast);
+  CHECK(orders::PurchaseItem(issuer, 11));
+  suite134::CheckDefaults(Enum::OrderPriority::StandardCast);
+  CHECK(orders::TakeItemFromNeutralItemStash(issuer, 2));
+  suite134::CheckDefaults(Enum::OrderPriority::StandardCast);
+  CHECK(orders::InteractWithTarget(issuer, foe));
+  suite134::CheckDefaults(Enum::OrderPriority::StandardCast);
+  CHECK(orders::CastPosition(issuer, laguna, pos));
+  suite134::CheckDefaults(Enum::OrderPriority::StandardCast);
+
+  // 5. Unit methods ride the same transport with the same bytes.
+  CNPC npc(Handle{s.hero});
+  CNPC foe_npc(Handle{s.enemy_hero});
+  CHECK(orders::AttackTarget(issuer, foe_npc,
+                             orders::OrderOpts{.queue = true}));
+  const TaggedOrderAbi free_attack = suite134::g_last;
+  npc.AttackTarget(foe_npc, orders::OrderOpts{.queue = true});
+  CHECK(suite134::SameAbi(free_attack, suite134::g_last));
+  npc.MoveTo(pos, orders::OrderOpts{.prio = Enum::OrderPriority::Move});
+  CHECK(suite134::g_last.priority ==
+        static_cast<int32_t>(Enum::OrderPriority::Move));
+
+  dota::detail::g_Api = saved;
+  std::printf("[Suite 134] PASSED\n");
+  return true;
+}
+
 bool RunSuite117Sam117(const HostBindings &host,
                        const dota::detail::CoreApiTable *api) {
   std::printf("[Suite 117] SAM-117 governor + frame windows...\n");
@@ -18751,6 +18877,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite147Counters(host, api);
   ok = ok && RunSuite84Sam84(host, api);
   ok = ok && RunSuiteSam118(host, api);
+  ok = ok && RunSuite134Sam134(host, api);
   ok = ok && RunSuite120Sam120();
 
   host.ShutdownHost();

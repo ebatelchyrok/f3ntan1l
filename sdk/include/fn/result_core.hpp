@@ -9,6 +9,7 @@
 #include <coroutine>
 #include <new>
 #include <optional>
+#include <source_location>
 #include <string_view>
 #include <tuple>
 #include <type_traits>
@@ -45,6 +46,11 @@ class Result {
 
     alignas(kAlign) uint8_t storage_[kSize]{};
     bool ok_ = false;
+#if !defined(NDEBUG)
+    // SAM-125: место создания ошибки (только dev; в release члена нет и
+    // размер не меняется). Валидно только при !ok_; Ok-путь его не трогает.
+    std::source_location err_loc_{};
+#endif
 
     T*       ValPtr() noexcept { return reinterpret_cast<T*>(storage_); }
     const T* ValPtr() const noexcept { return reinterpret_cast<const T*>(storage_); }
@@ -72,15 +78,31 @@ public:
     static Result Ok(T val) noexcept(std::is_nothrow_move_constructible_v<T>) {
         return Result(OkTag{}, std::move(val));
     }
-    static Result Err(E err) noexcept(std::is_nothrow_move_constructible_v<E>) {
+#if !defined(NDEBUG)
+    static Result Err(E err, std::source_location loc = std::source_location::current()) noexcept(std::is_nothrow_move_constructible_v<E>) {
+        Result r(ErrTag{}, std::move(err));
+        r.err_loc_ = loc;
+        return r;
+    }
+#else
+    static Result Err(E err, std::source_location = std::source_location::current()) noexcept(std::is_nothrow_move_constructible_v<E>) {
         return Result(ErrTag{}, std::move(err));
     }
+#endif
     static Result MakeOk(T val) noexcept(std::is_nothrow_move_constructible_v<T>) {
         return Result(OkTag{}, std::move(val));
     }
-    static Result MakeErr(E err) noexcept(std::is_nothrow_move_constructible_v<E>) {
+#if !defined(NDEBUG)
+    static Result MakeErr(E err, std::source_location loc = std::source_location::current()) noexcept(std::is_nothrow_move_constructible_v<E>) {
+        Result r(ErrTag{}, std::move(err));
+        r.err_loc_ = loc;
+        return r;
+    }
+#else
+    static Result MakeErr(E err, std::source_location = std::source_location::current()) noexcept(std::is_nothrow_move_constructible_v<E>) {
         return Result(ErrTag{}, std::move(err));
     }
+#endif
 
     template <typename U>
     requires std::is_constructible_v<T, U&&>
@@ -95,12 +117,20 @@ public:
     template <typename G>
     requires std::is_constructible_v<E, G&&>
     Result(ErrValue<G>&& err) noexcept(std::is_nothrow_constructible_v<E, G&&>)
-        : ok_(false) { ::new (storage_) E(std::move(err.error)); }
+        : ok_(false) { ::new (storage_) E(std::move(err.error));
+#if !defined(NDEBUG)
+        err_loc_ = err.loc;
+#endif
+    }
 
     template <typename G>
     requires std::is_constructible_v<E, const G&>
     Result(const ErrValue<G>& err) noexcept(std::is_nothrow_constructible_v<E, const G&>)
-        : ok_(false) { ::new (storage_) E(err.error); }
+        : ok_(false) { ::new (storage_) E(err.error);
+#if !defined(NDEBUG)
+        err_loc_ = err.loc;
+#endif
+    }
 
     ~Result() requires (std::is_trivially_destructible_v<T> && std::is_trivially_destructible_v<E>) = default;
     ~Result() noexcept { DestroyActive(); }
@@ -110,6 +140,9 @@ public:
         : ok_(o.ok_) {
         if (ok_) ::new (storage_) T(*o.ValPtr());
         else ::new (storage_) E(*o.ErrPtr());
+#if !defined(NDEBUG)
+        err_loc_ = o.err_loc_;
+#endif
     }
 
     Result(Result&& o) noexcept(
@@ -118,6 +151,9 @@ public:
         : ok_(o.ok_) {
         if (ok_) ::new (storage_) T(std::move(*o.ValPtr()));
         else ::new (storage_) E(std::move(*o.ErrPtr()));
+#if !defined(NDEBUG)
+        err_loc_ = o.err_loc_;
+#endif
     }
 
     Result& operator=(const Result& o)
@@ -127,6 +163,9 @@ public:
             ok_ = o.ok_;
             if (ok_) ::new (storage_) T(*o.ValPtr());
             else ::new (storage_) E(*o.ErrPtr());
+#if !defined(NDEBUG)
+            err_loc_ = o.err_loc_;
+#endif
         }
         return *this;
     }
@@ -139,6 +178,9 @@ public:
             ok_ = o.ok_;
             if (ok_) ::new (storage_) T(std::move(*o.ValPtr()));
             else ::new (storage_) E(std::move(*o.ErrPtr()));
+#if !defined(NDEBUG)
+            err_loc_ = o.err_loc_;
+#endif
         }
         return *this;
     }
@@ -165,6 +207,15 @@ public:
     const T& Value() const noexcept { FN_ASSERT(ok_, "Unwrapping Result::Err"); return *ValPtr(); }
     E&       Error() noexcept { FN_ASSERT(!ok_, "Reading Error from Result::Ok"); return *ErrPtr(); }
     const E& Error() const noexcept { FN_ASSERT(!ok_, "Reading Error from Result::Ok"); return *ErrPtr(); }
+    // SAM-125: место создания ошибки (фабрики Err/MakeErr, fn::Err).
+    // Dev: файл/строка вызова; release: пустой source_location, размер тот же.
+    std::source_location where() const noexcept {
+#if !defined(NDEBUG)
+        return err_loc_;
+#else
+        return {};
+#endif
+    }
 
     T&       operator*() & noexcept { return Value(); }
     const T& operator*() const& noexcept { return Value(); }
@@ -256,6 +307,9 @@ template <typename E>
 class Result<void, E> {
     alignas(E) uint8_t storage_[sizeof(E)]{};
     bool ok_ = false;
+#if !defined(NDEBUG)
+    std::source_location err_loc_{};
+#endif
 
     E*       ErrPtr() noexcept { return reinterpret_cast<E*>(storage_); }
     const E* ErrPtr() const noexcept { return reinterpret_cast<const E*>(storage_); }
@@ -277,25 +331,49 @@ public:
     using error_type = E;
 
     static constexpr Result Ok() noexcept { return Result(OkTag{}); }
-    static Result Err(E err) noexcept(std::is_nothrow_move_constructible_v<E>) {
+#if !defined(NDEBUG)
+    static Result Err(E err, std::source_location loc = std::source_location::current()) noexcept(std::is_nothrow_move_constructible_v<E>) {
+        Result r(ErrTag{}, std::move(err));
+        r.err_loc_ = loc;
+        return r;
+    }
+#else
+    static Result Err(E err, std::source_location = std::source_location::current()) noexcept(std::is_nothrow_move_constructible_v<E>) {
         return Result(ErrTag{}, std::move(err));
     }
+#endif
     static constexpr Result MakeOk() noexcept { return Result(OkTag{}); }
-    static Result MakeErr(E err) noexcept(std::is_nothrow_move_constructible_v<E>) {
+#if !defined(NDEBUG)
+    static Result MakeErr(E err, std::source_location loc = std::source_location::current()) noexcept(std::is_nothrow_move_constructible_v<E>) {
+        Result r(ErrTag{}, std::move(err));
+        r.err_loc_ = loc;
+        return r;
+    }
+#else
+    static Result MakeErr(E err, std::source_location = std::source_location::current()) noexcept(std::is_nothrow_move_constructible_v<E>) {
         return Result(ErrTag{}, std::move(err));
     }
+#endif
 
     constexpr Result(OkValue<void>) noexcept : ok_(true) {}
 
     template <typename G>
     requires std::is_constructible_v<E, G&&>
     Result(ErrValue<G>&& err) noexcept(std::is_nothrow_constructible_v<E, G&&>)
-        : ok_(false) { ::new (storage_) E(std::move(err.error)); }
+        : ok_(false) { ::new (storage_) E(std::move(err.error));
+#if !defined(NDEBUG)
+        err_loc_ = err.loc;
+#endif
+    }
 
     template <typename G>
     requires std::is_constructible_v<E, const G&>
     Result(const ErrValue<G>& err) noexcept(std::is_nothrow_constructible_v<E, const G&>)
-        : ok_(false) { ::new (storage_) E(err.error); }
+        : ok_(false) { ::new (storage_) E(err.error);
+#if !defined(NDEBUG)
+        err_loc_ = err.loc;
+#endif
+    }
 
     ~Result() requires std::is_trivially_destructible_v<E> = default;
     ~Result() noexcept { DestroyActive(); }
@@ -304,12 +382,18 @@ public:
         requires std::is_copy_constructible_v<E>
         : ok_(o.ok_) {
         if (!ok_) ::new (storage_) E(*o.ErrPtr());
+#if !defined(NDEBUG)
+        err_loc_ = o.err_loc_;
+#endif
     }
 
     Result(Result&& o) noexcept(std::is_nothrow_move_constructible_v<E>)
         requires std::is_move_constructible_v<E>
         : ok_(o.ok_) {
         if (!ok_) ::new (storage_) E(std::move(*o.ErrPtr()));
+#if !defined(NDEBUG)
+        err_loc_ = o.err_loc_;
+#endif
     }
 
     Result& operator=(const Result& o)
@@ -318,6 +402,9 @@ public:
             DestroyActive();
             ok_ = o.ok_;
             if (!ok_) ::new (storage_) E(*o.ErrPtr());
+#if !defined(NDEBUG)
+            err_loc_ = o.err_loc_;
+#endif
         }
         return *this;
     }
@@ -328,8 +415,19 @@ public:
             DestroyActive();
             ok_ = o.ok_;
             if (!ok_) ::new (storage_) E(std::move(*o.ErrPtr()));
+#if !defined(NDEBUG)
+            err_loc_ = o.err_loc_;
+#endif
         }
         return *this;
+    }
+
+    std::source_location where() const noexcept {
+#if !defined(NDEBUG)
+        return err_loc_;
+#else
+        return {};
+#endif
     }
 
     // Coroutine bodies live in fn/result_ops.hpp (auto-included by fn/result.hpp).

@@ -189,6 +189,68 @@ uint64_t GetRenderCallCount() noexcept;
 void ResetRenderTelemetry() noexcept;
 uint64_t GetMainTickJobDrainCount() noexcept;
 
+// --- SAM-125: Faulted pipeline (host-DLL only; never exposed to COFF) ---
+// Адрес исключения из EXCEPTION_POINTERS (только чтение; для __except-фильтров
+// и обработчиков, где GetExceptionInformation() валиден).
+inline const void *SehFaultAddress(EXCEPTION_POINTERS *p) noexcept {
+  return (p && p->ExceptionRecord)
+             ? p->ExceptionRecord->ExceptionAddress
+             : nullptr;
+}
+// Последний SEH-крэш текущего потока: Inner-обёртки пишут в фильтре,
+// граница вызова забирает Take'ом и зовёт HostOnPluginFault. Без мьютексов.
+void SetLastSehFault(uint32_t code, const void *addr) noexcept;
+bool TakeLastSehFault(uint32_t *out_code, const void **out_addr) noexcept;
+// Последний FN_ASSERT текущего потока: Crt_Panic кладёт (reason/file/line —
+// строковые литералы, живут вечно), HostOnPluginFault забирает в отчёт.
+void SetLastPanic(const char *msg, const char *file, int32_t line) noexcept;
+bool TakeLastPanic(const char **out_msg, const char **out_file,
+                   int32_t *out_line) noexcept;
+// Центральная точка: COFF env (или nullptr) + код/адрес крэша. При env != null
+// и загруженном модуле — полный Faulted: отписка тиков/событий, сброс меню и
+// net-перехватов, CancelByOwner, тост оверлея, отчёт на фоновом потоке.
+// Возвращает false, когда модуль не найден (legacy per-callback containment
+// уже применён вызывающей границей). Не бросает; остальные плагины не трогает.
+bool HostOnPluginFault(const CoffEnvironment *env, uint32_t code,
+                       const void *fault_addr) noexcept;
+// PDB рядом с .obj: тот же каталог и stem, расширение .pdb (конвенция сборки
+// BUCK, закрывает §8 вопрос 4 — ручных настроек нет).
+std::wstring PdbPathForObj(const std::wstring &obj_path);
+// Отцепить net-перехваты модуля (объявлено здесь для Faulted-пути, реализация
+// рядом с остальной очисткой владения).
+void UninterceptNetForModule(const std::vector<uint64_t> &ids) noexcept;
+// Монотонный тик для штампа крэша (чтение без лока, как в Publish).
+uint32_t CurrentTickCount() noexcept;
+// Запись фильтра __except: фиксирует код/адрес/стек, возвращает
+// EXCEPTION_EXECUTE_HANDLER. Один вызов в фильтре каждой Inner-обёртки.
+uint32_t RecordSehFault(uint32_t code, EXCEPTION_POINTERS *p) noexcept;
+// Забрать стек крэша текущего потока (адреса-возврата, новые сверху).
+size_t TakeLastSehStack(void **out, size_t cap) noexcept;
+// Снимок для фонового писателя отчёта: только копии, указатели в плагин
+// не утекают (имя/пути — std::string/wstring, стек — массив адресов).
+struct CrashReportSnapshot {
+  std::wstring plugin_path;
+  std::wstring pdb_path;
+  std::string plugin_name;
+  uint64_t module_id = 0;
+  uint64_t generation = 0;
+  uint32_t api_version = 0;
+  uint32_t api_pin = 0;
+  uint32_t code = 0;
+  uint32_t tick = 0;
+  const void *fault_addr = nullptr;
+  const void *image_base = nullptr;
+  size_t image_size = 0;
+  uint64_t owner_token = 0;
+  std::vector<void *> stack;
+  bool has_panic = false;
+  std::string panic_msg;
+  std::string panic_file;
+  int32_t panic_line = 0;
+};
+// Поставить отчёт в очередь фонового потока (копия snap уезжает в поток).
+void RequestCrashReport(CrashReportSnapshot snap);
+
 // --- Dear ImGui runtime (host-DLL only; never exposed to COFF plugins) ---
 // RenderMenuImGui draws the retained Menu_* tree with ImGui. Safe to call
 // only between ImGui::NewFrame() and ImGui::Render().
@@ -337,6 +399,24 @@ struct CoffModule {
   // спавнит задачу owner'а или гонка спавна) — повторный UnloadCoffAt обязан
   // пропустить уже вызванный OnUnload и только добрить дренирование.
   bool on_unload_called = false;
+  // SAM-125: «остановлен с ошибкой». SEH на границе вызова плагина переводит
+  // модуль сюда: тики/события отписаны, задачи отменены, образ НЕ выгружен
+  // (нужен для символизации и reload). Остальные плагины работают дальше.
+  bool faulted = false;
+  uint32_t fault_code = 0; // GetExceptionCode() первого крэша
+  uint32_t fault_tick = 0; // g_Runtime.tick_count на момент крэша
+  std::string fault_report; // UTF-8 путь к файлу отчёта (пусто — отчёта нет)
+};
+
+// SAM-125: снимок статуса плагина для меню (Status page). POD-копия, меню
+// не трогает живые записи под мьютексом во время отрисовки.
+struct PluginStatusInfo {
+  std::wstring path; // канонический путь модуля
+  bool loaded = false;
+  bool faulted = false;
+  uint32_t fault_code = 0;
+  uint32_t fault_tick = 0;
+  std::string report_path; // UTF-8, пусто — отчёта нет
 };
 
 class ModuleManager {
@@ -345,6 +425,10 @@ class ModuleManager {
     dota::PluginCallbacks callbacks{};
     std::wstring original_path;
     std::wstring shadow_path;
+    // SAM-125: per-callback containment для DLL (полный Faulted — только COFF,
+    // см. HostOnPluginFault): фиксируем первый крэш для статуса в меню.
+    bool faulted = false;
+    uint32_t fault_code = 0;
   };
 
   std::recursive_mutex mtx_;
@@ -414,6 +498,19 @@ public:
   // (shared by path-hash dedup). Used to avoid erasing shared widgets.
   bool IsMenuWidgetTrackedElsewhere(uint64_t self_module_id,
                                     uint64_t widget_id) noexcept;
+  // SAM-125: снимок статусов всех модулей (COFF + DLL) для меню.
+  void PluginStatuses(std::vector<PluginStatusInfo> &out);
+  // SAM-125: перевести COFF-модуль env в Faulted (первый крэш побеждает).
+  // True + заполненный snap — модуль найден и только что остановлен (зовущий
+  // пишет отчёт); false — чужой env или уже Faulted (containment уже был).
+  // Не бросает, образ не трогает: нужен для символизации и reload.
+  bool MarkFaultedByEnv(const CoffEnvironment *env, uint32_t code,
+                        const void *fault_addr,
+                        CrashReportSnapshot *out_snap);
+  // SAM-125: путь готового отчёта (пишет фоновый поток после записи файла).
+  void SetFaultReport(uint64_t module_id, const std::string &path);
+  // SAM-125: отметить DLL-крэш (per-callback containment) для статуса в меню.
+  void MarkDllFaulted(const void *cb_addr, uint32_t code) noexcept;
 
 private:
   void UnloadManualLocked();

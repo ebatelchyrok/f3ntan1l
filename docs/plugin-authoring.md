@@ -661,6 +661,24 @@ orders::draft::Move(me, pos).Queue().Submit(); // sync-терминал
 сгенерированными хелперами, поэтому фабрики — в `orders::draft::`
 (прогон кодогена — отдельным шагом владельца).
 
+### Выдача ордеров: `OrderOpts` и методы юнита (SAM-134)
+
+Канонический путь — именованные опции поверх транспорта `Orders_SubmitTagged`:
+
+```cpp
+orders::MoveToPosition(me, pos, orders::OrderOpts{.queue = true});
+me.AttackTarget(creep, orders::OrderOpts{.prio = Enum::OrderPriority::ComboCast});
+me.Hold(orders::OrderOpts{});
+```
+
+Дефолты без `OrderOpts` — из IR: `OrbwalkMove` у перемещения, `StandardCast`
+у остальных, dedup 50 мс, без очереди; `{.queue = true}` их сохраняет.
+Старые позиционные хвосты и `orders::MoveTo` — `[[deprecated]]`, но собираются
+(частичный хвост `X(issuer, args, tag)` тоже). Безабилочные ордера — методы
+`CNPC` (`MoveTo`, `AttackTarget`, `Hold`, `Stop(OrderOpts)` и другие);
+голые `Stop()`/`Taunt()`/`Continue()` — легаси-форма на `Order_Submit`.
+Ордера со способностью — только free-хелперы с `CAbility` (касты — в SAM-6).
+
 ## 17. Opt-in сахар: выбор по скору / подтверждение / fog-итерация / меню (SAM-76)
 
 Тот же контракт, что у §16: opt-in high-слой, каждая строка разложима в

@@ -8,6 +8,7 @@
 #include <coroutine>
 #include <new>
 #include <optional>
+#include <source_location>
 #include <string_view>
 #include <tuple>
 #include <type_traits>
@@ -42,6 +43,10 @@ struct OkValue<void> {};
 template <typename E>
 struct ErrValue {
     E error;
+#if !defined(NDEBUG)
+    // SAM-125: место создания (только dev; в release поля нет).
+    std::source_location loc{};
+#endif
 };
 
 template <typename T>
@@ -55,9 +60,15 @@ constexpr OkValue<void> Ok() noexcept {
 }
 
 template <typename E>
-constexpr ErrValue<std::decay_t<E>> Err(E&& err) noexcept(
+constexpr ErrValue<std::decay_t<E>> Err(E&& err,
+    std::source_location loc = std::source_location::current()) noexcept(
     std::is_nothrow_constructible_v<std::decay_t<E>, E&&>) {
+#if !defined(NDEBUG)
+    return ErrValue<std::decay_t<E>>{std::forward<E>(err), loc};
+#else
+    (void)loc;
     return ErrValue<std::decay_t<E>>{std::forward<E>(err)};
+#endif
 }
 
 template <typename T>

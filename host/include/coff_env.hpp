@@ -85,6 +85,7 @@ struct CoffEnvironment {
     file_size = o.file_size;
     file_hash = o.file_hash;
     watched = o.watched;
+    pdb_path = std::move(o.pdb_path);
     return *this;
   }
 
@@ -110,6 +111,9 @@ struct CoffEnvironment {
   uint64_t file_size = 0;
   uint64_t file_hash = 0;
   bool watched = false;
+  // SAM-125: PDB рядом с .obj (тот же stem, расширение .pdb) — хост ищет его
+  // без ручных настроек. Заполняется при загрузке, переживает reload.
+  std::wstring pdb_path;
 };
 
 // Number of plugin-code dispatches currently on this thread's stack.
