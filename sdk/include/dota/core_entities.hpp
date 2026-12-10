@@ -303,6 +303,13 @@ public:
     return ReadSchemaField<T>(static_cast<Hash32>(id), fallback);
   }
 
+  // Typed special read: the C++ type comes from the IR kind table
+  // (SpecialType<Key>), same conversion as ReadSpecial<T> below.
+  template <SpecialKey Key>
+  typename SpecialType<Key>::Type Special(int32_t lvl = -1) const noexcept {
+    return ReadSpecial<typename SpecialType<Key>::Type>(Key, lvl);
+  }
+
   template <typename T>
   T ReadSpecial(SpecialKey key, int32_t lvl = -1) const noexcept {
     float raw = detail::g_Api ? detail::g_Api->Data_EvalAbilitySpecial(

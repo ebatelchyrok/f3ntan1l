@@ -260,6 +260,25 @@ struct Gold {
     friend constexpr auto operator<=>(Gold a, int32_t b) noexcept { return a.amount <=> b; }
 };
 
+// Modifier stack count: integral strong type (SAM-91), same shape as Health.
+struct Stacks {
+    int32_t count = 0;
+
+    constexpr Stacks() noexcept = default;
+    constexpr explicit Stacks(int32_t c) noexcept : count(c) {}
+
+    constexpr Stacks operator+(Stacks o) const noexcept { return Stacks{count + o.count}; }
+    constexpr Stacks operator-(Stacks o) const noexcept { return Stacks{count - o.count}; }
+
+    constexpr bool IsPositive() const noexcept { return count > 0; }
+    constexpr explicit operator bool() const noexcept { return IsPositive(); }
+
+    constexpr bool operator==(const Stacks&) const = default;
+    constexpr auto operator<=>(const Stacks&) const = default;
+    friend constexpr bool operator==(Stacks a, int32_t b) noexcept { return a.count == b; }
+    friend constexpr auto operator<=>(Stacks a, int32_t b) noexcept { return a.count <=> b; }
+};
+
 namespace literals {
 
 consteval Distance operator""_u(long double v) noexcept { return Distance{static_cast<float>(v)}; }

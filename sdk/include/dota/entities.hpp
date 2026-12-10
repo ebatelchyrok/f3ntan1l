@@ -8,6 +8,7 @@
 #include "dota/generated/schema_fields.gen.hpp"
 #include "dota/generated/schema_strings.gen.hpp"
 #include "dota/generated/script_surface.gen.hpp"
+#include "dota/generated/special_kinds.gen.hpp"
 #include "dota/schema_proxy.hpp"
 #include "dota/units.hpp"
 #include "fn/option.hpp"
@@ -795,6 +796,7 @@ public:
   int32_t GetStackCount() const noexcept {
     return detail::g_Api ? detail::g_Api->Modifier_GetStackCount(h_) : 0;
   }
+  Stacks GetStacks() const noexcept { return Stacks{GetStackCount()}; }
   bool IsDebuff() const noexcept {
     return detail::g_Api ? detail::g_Api->Modifier_IsDebuff(h_) : false;
   }
@@ -1161,6 +1163,29 @@ public:
                ? detail::g_Api->Data_EvalAbilitySpecial(
                      h_, static_cast<Hash32>(key), lvl)
                : 0.0f;
+  }
+  // Typed special read: the C++ type comes from the IR kind table
+  // (SpecialType<Key>), so a stale special fails at compile time.
+  template <SpecialKey Key>
+  typename SpecialType<Key>::Type Special(int32_t lvl = -1) const noexcept {
+    float raw = Special(Key, lvl);
+    using T = typename SpecialType<Key>::Type;
+    if constexpr (std::is_same_v<T, Distance>)
+      return Distance{raw};
+    else if constexpr (std::is_same_v<T, Duration>)
+      return Duration{raw};
+    else if constexpr (std::is_same_v<T, Damage>)
+      return Damage{raw};
+    else if constexpr (std::is_same_v<T, Mana>)
+      return Mana{raw};
+    else if constexpr (std::is_same_v<T, Health>)
+      return Health{static_cast<int32_t>(raw)};
+    else if constexpr (std::is_same_v<T, Percent>)
+      return Percent{raw};
+    else if constexpr (std::is_same_v<T, bool>)
+      return raw != 0.0f;
+    else
+      return static_cast<T>(raw);
   }
   // No string-key lookup exists: the public API is SpecialKey-typed only
   // (SAM-62, SAM-89).
@@ -1789,6 +1814,27 @@ public:
     return detail::g_Api
                ? CModifier(detail::g_Api->NPC_GetModifierById(h_, buff_id_hash))
                : CModifier{};
+  }
+
+  // Typed ID overloads (SAM-91): strong IDs need no static_cast at the
+  // call site. Same verbs as the Hash32 versions above, no new ABI.
+  CAbility Ability(AbilityId id) const noexcept {
+    return GetAbilityById(static_cast<Hash32>(id));
+  }
+  CItem Item(ItemId id, bool include_backpack = false) const noexcept {
+    return GetItemById(static_cast<Hash32>(id), !include_backpack);
+  }
+  bool HasBuff(BuffId id) const noexcept {
+    return HasModifierById(static_cast<Hash32>(id));
+  }
+  CModifier GetBuff(BuffId id) const noexcept {
+    return GetModifierById(static_cast<Hash32>(id));
+  }
+  Duration BuffRemaining(BuffId id) const noexcept {
+    return GetBuff(id).Remaining();
+  }
+  Stacks BuffStacks(BuffId id) const noexcept {
+    return GetBuff(id).GetStacks();
   }
 
   template <typename BuffT> bool HasBuff() const noexcept {

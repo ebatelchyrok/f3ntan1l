@@ -118,6 +118,44 @@ static_assert(!requires(Distance a, Duration b) { a == b; });
 static_assert(!requires(Health a, Gold b) { a == b; });
 static_assert(!requires(EngineTime a, GameTime b) { a == b; });
 
+// SAM-91: typed native API surface — SpecialKey result type comes from the
+// IR kind table, BuffId/AbilityId/ItemId resolve without static_cast,
+// modifier stacks are a strict type.
+static_assert(std::is_same_v<SpecialType<SpecialKey::Damage>, Damage>);
+static_assert(std::is_same_v<SpecialType<SpecialKey::Radius>, Distance>);
+static_assert(std::is_same_v<SpecialType<SpecialKey::Duration>, Duration>);
+static_assert(requires(CAbility a) {
+  requires std::is_same_v<decltype(a.Special<SpecialKey::Damage>()),
+                                      Damage>;
+  requires std::is_same_v<decltype(a.Special<SpecialKey::Radius>()),
+                                      Distance>;
+  requires std::is_same_v<decltype(a.Special<SpecialKey::Duration>()),
+                                      Duration>;
+});
+static_assert(requires(CNPC u, AbilityId ab, ItemId it, BuffId b) {
+  requires std::is_same_v<decltype(u.Ability(ab)), CAbility>;
+  requires std::is_same_v<decltype(u.Item(it)), CItem>;
+  requires std::is_same_v<decltype(u.HasBuff(b)), bool>;
+  requires std::is_same_v<decltype(u.GetBuff(b)), CModifier>;
+  requires std::is_same_v<decltype(u.BuffRemaining(b)), Duration>;
+  requires std::is_same_v<decltype(u.BuffStacks(b)), Stacks>;
+});
+static_assert(sizeof(Stacks) == sizeof(int32_t));
+static_assert(std::is_trivially_copyable_v<Stacks>);
+static_assert(!std::is_convertible_v<int32_t, Stacks>);
+static_assert(!std::is_convertible_v<Stacks, int32_t>);
+static_assert(requires(Stacks a, Stacks b) {
+  a + b;
+  a == b;
+  a == 3;
+  a <=> b;
+});
+static_assert(!requires(Stacks a, Health b) { a == b; });
+static_assert(requires(CModifier m) {
+  requires std::is_same_v<decltype(m.GetStacks()), Stacks>;
+  requires std::is_same_v<decltype(m.Remaining()), Duration>;
+});
+
 // ST-09 strong IDs: no implicit conversion either way, none across IDs.
 static_assert(!std::is_convertible_v<uint32_t, ItemId>);
 static_assert(!std::is_convertible_v<ItemId, uint32_t>);
