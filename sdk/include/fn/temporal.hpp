@@ -8,7 +8,7 @@
 // никаких колбэков — только опрос (Update) из тика скрипта.
 //
 // Часы — те же, что у fn::Sleeper (игровое время хоста через
-// fn::detail::g_Crt->GameTime; 0 при несвязанном CRT). script::Every и
+// fn::detail::LoadCrt()->GameTime; 0 при несвязанном CRT). script::Every и
 // fn::Sleeper не дублируются и не ломаются: это уровень-состояния поверх
 // тех же часов, не ещё один таймер.
 //
@@ -34,9 +34,8 @@ namespace fn {
 namespace temporal_detail {
 
 inline float Now() noexcept {
-  return (detail::g_Crt && detail::g_Crt->GameTime)
-             ? detail::g_Crt->GameTime()
-             : 0.0f;
+  const CrtApi* crt = detail::LoadCrt();
+  return (crt && crt->GameTime) ? crt->GameTime() : 0.0f;
 }
 
 } // namespace temporal_detail

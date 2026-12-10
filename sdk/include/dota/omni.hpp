@@ -74,12 +74,12 @@
 #include "fn/task.hpp"
 // Granular fn/ surface (SAM-61): the exact former core_stl.hpp umbrella
 // content, listed explicitly — no umbrella edge (umbrellas removed in
-// round 1: fn/core_stl.hpp, nx/core_stl.hpp and fn/ext.hpp are tombstones).
+// round 1 and deleted in the SAM-61 follow-up: fn/core_stl.hpp,
+// nx/core_stl.hpp and fn/ext.hpp no longer exist).
 // dota/omni.hpp stays a dota-level convenience aggregate, enforced by
 // fn-budget-check (umbrella-include ban plus tier closure).
-// fn/temporal.hpp merged from origin/dev (SAM-75); nx/core_stl.hpp edge from
-// dev not restored — it is a SAM-61 round-1 tombstone (#error), its content
-// is already covered by the granular list above.
+// fn/temporal.hpp merged from origin/dev (SAM-75); no nx/core_stl.hpp edge —
+// its content is already covered by the granular list above.
 #include "fn/fn.hpp"
 #include "fn/vec.hpp"
 #include "fn/flat_map.hpp"

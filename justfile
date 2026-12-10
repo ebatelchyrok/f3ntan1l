@@ -514,40 +514,38 @@ vscript-coverage-check:
 # same or a lower tier (foundation crt/mem always allowed), proven over the
 # TRANSITIVE closure: including a header must not pull more than its tier,
 # directly or indirectly. SAM-61 removed all exemptions: no tiered header
-# includes an umbrella; ext.hpp is deleted. $all intentionally pins the TOTAL
-# fn/ source size (every fn/*.hpp: tiered plus the tombstones and
-# untiered variant.hpp) as an anti-growth
+# includes an umbrella. $all intentionally pins the TOTAL
+# fn/ source size (every fn/*.hpp: tiered plus untiered variant.hpp and
+# temporal.hpp, T2 exec family included) as an anti-growth
 # pin, not a tier budget — "variant вне тирового учёта" (docs/fn_runtime.md
 # §2) covers the T0/T1 sums (tiered-only); the transitive tier-closure check
 # exempts the untiered variant edge (sole tiered includer: fn/exec.hpp).
 # Umbrella edges are banned repo-wide: no sdk header may include
-# fn/core_stl.hpp or nx/core_stl.hpp (both are tombstones, like ext.hpp);
+# fn/core_stl.hpp, nx/core_stl.hpp or fn/ext.hpp (deleted in SAM-61);
 # dota/omni.hpp lists the full granular surface explicitly.
 # Direct <cmath>/<cstdio>/<algorithm>/<random>/<iostream> in fn/ headers is
 # banned (round 2): scalar math via fn/math.hpp, strings via fn/strbuf.hpp,
 # algorithms via fn/algo.hpp; the fn T2 dota/ edge stays abi_autogen.hpp
 # (Jobs ABI) + units.hpp (Duration timeouts), enforced by the T2 dota/ edge
 # check below (exact per-header allowlist, not just a prefix).
-# Pins (ratchet, re-pin from CI output if red): T0 92112 + time.hpp (1818B
-# measured) + atomic g_Crt (108B, SAM-61) = 94038 measured; + churn slack =
-# 96256. T1 unchanged (no T1 additions); all 296022 + time.hpp + math.hpp
-# (1056B measured) + 108B = 299004 measured; + churn slack = 300118. SAM-86
-# (review round 1): +11642 task growth (math.hpp rewrite + persist.hpp)
-# +1787 review fixes = +13429 -> 313547. Design
-# end-state targets are T0 <= 25KB, T0+T1 <= 70KB, all <= 120KB (needs str
-# slimming, variant relocation, consumer migration — tracked in
-# docs/fn_runtime.md §2/§6, not this task). Conscious acceptance (owner
-# reviews 2026-12-06/10, PR #13): ratchet pins stay until that follow-up
-# lands; design-target pins now would fail the gate against measured facts
-# (~94KB T0 / ~293KB all).
+# Pins (ratchet, EXACT measured, no slack — re-pin from CI output if red):
+# T0 = 98802, T1 = 115023, all = 536817 (measured on the merged tree:
+# umbrella deletion + atomic LoadCrt (SAM-61) plus CrtApi Log/Crash verbs
+# and the PanicReport seam (SAM-85), CRT-free math.hpp and persist.hpp
+# (SAM-86); exec.hpp alone is ~218KB). Design end-state
+# targets T0 <= 25KB, T0+T1 <= 70KB, all <= 120KB are NOT met and stay
+# tracked as follow-up in docs/fn_runtime.md §2/§6 (needs owner decision:
+# exec relocation and Option/Result slimming exceed this task). Conscious
+# acceptance (owner reviews 2026-12-06/10, PR #13): exact ratchet pins forbid
+# further growth; design-target pins now would fail against measured facts.
 # The check prints actuals: re-pin exact numbers from CI output if red.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
-    $t0max = 96256
-    $t1max = 108851
-    $allmax = 313547
+    $t0max = 98802
+    $t1max = 115023
+    $allmax = 536817
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch')
     $t2 = @('exec','parallel','task','speculate','math','persist')
@@ -584,18 +582,14 @@ fn-budget-check:
         }
         $seen.Remove($h)
         foreach ($d in $seen.Keys) {
-            if ($d -eq 'core_stl' -or $d -eq 'ext' -or $d -eq 'variant') { continue }
+            if ($d -eq 'variant') { continue }
             if (-not $tier.ContainsKey($d)) { Write-Error "fn-budget-check FAIL: $h.hpp pulls untiered fn/$d.hpp transitively"; exit 1 }
             if ($tier[$d] -gt $tier[$h]) { Write-Error "fn-budget-check FAIL: tier $($tier[$h]) file $h.hpp pulls higher-tier fn/$d.hpp transitively"; exit 1 }
         }
     }
-    $tombstoned = @('sdk/include/fn/core_stl.hpp', 'sdk/include/nx/core_stl.hpp', 'sdk/include/fn/ext.hpp')
-    foreach ($t in $tombstoned) {
-        if (-not (Test-Path $t)) { Write-Error "fn-budget-check FAIL: missing tombstone $t"; exit 1 }
-        $tombErr = Select-String -Path $t -Pattern '#error' | Select-Object -First 1
-        if (-not $tombErr) { Write-Error "fn-budget-check FAIL: $t must stay a tombstone (#error, no re-exports)"; exit 1 }
-        $tombInc = Select-String -Path $t -Pattern '#include "fn/[a-z_]+\.hpp"' | Select-Object -First 1
-        if ($tombInc) { Write-Error "fn-budget-check FAIL: tombstone $t must not include fn/ headers ($($tombInc.Line.Trim()))"; exit 1 }
+    $deletedUmbrellas = @('sdk/include/fn/core_stl.hpp', 'sdk/include/nx/core_stl.hpp', 'sdk/include/fn/ext.hpp')
+    foreach ($t in $deletedUmbrellas) {
+        if (Test-Path $t) { Write-Error "fn-budget-check FAIL: deleted umbrella $t resurrected"; exit 1 }
     }
     $umbrellaUsers = @(Get-ChildItem sdk/include -Filter *.hpp -Recurse | Select-String -Pattern '#include\s+"(fn|nx)/core_stl\.hpp"')
     if ($umbrellaUsers.Count -ne 0) { Write-Error ("fn-budget-check FAIL: umbrella include banned, use granular fn/ headers: " + $umbrellaUsers[0].Path + ":" + $umbrellaUsers[0].LineNumber + " " + $umbrellaUsers[0].Line.Trim()); exit 1 }

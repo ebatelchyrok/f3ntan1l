@@ -13,22 +13,25 @@ namespace fn {
 // ==================== 2. CONTROLLED MEMORY POLICIES ====================
 struct QuotaPolicy {
     static void* Alloc(size_t bytes, size_t align) {
-        FN_ASSERT(detail::g_Crt && detail::g_Crt->QuotaAlloc, "fn::CrtApi::QuotaAlloc not initialized");
-        void* p = detail::g_Crt->QuotaAlloc(bytes, align);
+        const CrtApi* crt = detail::LoadCrt();
+        FN_ASSERT(crt && crt->QuotaAlloc, "fn::CrtApi::QuotaAlloc not initialized");
+        void* p = crt->QuotaAlloc(bytes, align);
         FN_ASSERT(p != nullptr, "Plugin heap quota exceeded");
         return p;
     }
     static void Free(void* p, size_t bytes, size_t align) noexcept {
-        if (p && detail::g_Crt && detail::g_Crt->QuotaFree) {
-            detail::g_Crt->QuotaFree(p, bytes, align);
+        const CrtApi* crt = detail::LoadCrt();
+        if (p && crt && crt->QuotaFree) {
+            crt->QuotaFree(p, bytes, align);
         }
     }
 };
 
 struct ScratchPolicy {
     static void* Alloc(size_t bytes, size_t align) {
-        FN_ASSERT(detail::g_Crt && detail::g_Crt->ScratchAlloc, "fn::CrtApi::ScratchAlloc not initialized");
-        void* p = detail::g_Crt->ScratchAlloc(bytes, align);
+        const CrtApi* crt = detail::LoadCrt();
+        FN_ASSERT(crt && crt->ScratchAlloc, "fn::CrtApi::ScratchAlloc not initialized");
+        void* p = crt->ScratchAlloc(bytes, align);
         FN_ASSERT(p != nullptr, "Per-tick scratch arena exhausted");
         return p;
     }
@@ -37,15 +40,18 @@ struct ScratchPolicy {
 
 namespace detail {
     inline void* QuotaAllocThunk(void*, size_t sz, size_t al) noexcept {
-        return (g_Crt && g_Crt->QuotaAlloc) ? g_Crt->QuotaAlloc(sz, al) : nullptr;
+        const CrtApi* crt = LoadCrt();
+        return (crt && crt->QuotaAlloc) ? crt->QuotaAlloc(sz, al) : nullptr;
     }
     inline void QuotaFreeThunk(void*, void* p, size_t sz, size_t al) noexcept {
-        if (p && g_Crt && g_Crt->QuotaFree) {
-            g_Crt->QuotaFree(p, sz, al);
+        const CrtApi* crt = LoadCrt();
+        if (p && crt && crt->QuotaFree) {
+            crt->QuotaFree(p, sz, al);
         }
     }
     inline void* ScratchAllocThunk(void*, size_t sz, size_t al) noexcept {
-        return (g_Crt && g_Crt->ScratchAlloc) ? g_Crt->ScratchAlloc(sz, al) : nullptr;
+        const CrtApi* crt = LoadCrt();
+        return (crt && crt->ScratchAlloc) ? crt->ScratchAlloc(sz, al) : nullptr;
     }
     inline void ScratchFreeThunk(void*, void*, size_t, size_t) noexcept {}
 
@@ -92,13 +98,14 @@ namespace detail {
             return user;
         };
 
-        if (g_Crt && g_Crt->ScratchAlloc) {
-            if (void* raw = g_Crt->ScratchAlloc(total, al)) {
+        const CrtApi* crt = LoadCrt();
+        if (crt && crt->ScratchAlloc) {
+            if (void* raw = crt->ScratchAlloc(total, al)) {
                 return finalize(raw, CoroAllocKind::Scratch, 0);
             }
         }
-        if (g_Crt && g_Crt->QuotaAlloc) {
-            if (void* raw = g_Crt->QuotaAlloc(total, al)) {
+        if (crt && crt->QuotaAlloc) {
+            if (void* raw = crt->QuotaAlloc(total, al)) {
                 return finalize(raw, CoroAllocKind::Quota, 0);
             }
         }
@@ -122,9 +129,10 @@ namespace detail {
         if (hdr->magic != kCoroHeaderMagic) return;
         hdr->magic = 0;
         if (hdr->kind == CoroAllocKind::Quota) {
-            if (g_Crt && g_Crt->QuotaFree) {
+            const CrtApi* crt = LoadCrt();
+            if (crt && crt->QuotaFree) {
                 void* raw = static_cast<uint8_t*>(user_ptr) - hdr->hdr_offset;
-                g_Crt->QuotaFree(raw, hdr->total_bytes, hdr->hdr_offset);
+                crt->QuotaFree(raw, hdr->total_bytes, hdr->hdr_offset);
             }
         } else if (hdr->kind == CoroAllocKind::Static) {
             if (hdr->slot_index < CoroFallbackPool::kSlots) {

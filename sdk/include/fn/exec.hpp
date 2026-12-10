@@ -1863,8 +1863,9 @@ struct WhenAllFlattenLeft {
 // unbounded spin on exotic hosts instead of inventing a time source
 // (COFF .obj modules may not import QPC/GetTickCount).
 inline double ExecNowSec() noexcept {
-    if (::fn::detail::g_Crt && ::fn::detail::g_Crt->NanoTime) {
-        return ::fn::detail::g_Crt->NanoTime();
+    const ::fn::CrtApi* crt = ::fn::detail::LoadCrt();
+    if (crt && crt->NanoTime) {
+        return crt->NanoTime();
     }
     return -1.0;
 }

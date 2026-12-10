@@ -37,13 +37,20 @@ struct CrtApi {
 
 namespace detail {
     // Atomic: suite 42 rebinds the table while host pool workers may read it.
+    // Single acquire-load per call (std::atomic has no operator->); static
+    // storage on the writer side must outlive any in-flight read.
     inline std::atomic<const CrtApi*> g_Crt{nullptr};
+
+    inline const CrtApi* LoadCrt() noexcept {
+        return g_Crt.load(std::memory_order_acquire);
+    }
 
     // Report step of the crash path, factored out so tests can observe the
     // (msg, file, line) forwarding without executing the abort that follows.
     inline void PanicReport(const char* msg, const char* file, int32_t line) noexcept {
-        if (g_Crt && g_Crt->Panic) {
-            g_Crt->Panic(msg, file, line);
+        const CrtApi* crt = LoadCrt();
+        if (crt && crt->Panic) {
+            crt->Panic(msg, file, line);
         }
     }
 
@@ -73,11 +80,11 @@ namespace detail {
 } // namespace detail
 
 inline void InitCrt(const CrtApi* crt) noexcept {
-    detail::g_Crt = crt;
+    detail::g_Crt.store(crt, std::memory_order_release);
 }
 
 // Public low-level CrtApi access (owner amendment 2026-12-06).
-inline const CrtApi* CrtApiTable() noexcept { return detail::g_Crt; }
+inline const CrtApi* CrtApiTable() noexcept { return detail::LoadCrt(); }
 
 #define FN_ASSERT(cond, msg) \
     do { \
@@ -98,8 +105,9 @@ enum class LogLevel : uint8_t { Debug = 0, Info = 1, Warn = 2, Error = 3 };
 // Silent no-op until InitCrt binds the Log verb; never aborts (use
 // FN_ASSERT/Crash for diagnostics that must stop the plugin).
 inline void Log(LogLevel level, std::string_view msg) noexcept {
-    if (detail::g_Crt && detail::g_Crt->Log) {
-        detail::g_Crt->Log(static_cast<uint8_t>(level), msg.data(), msg.size());
+    const CrtApi* crt = detail::LoadCrt();
+    if (crt && crt->Log) {
+        crt->Log(static_cast<uint8_t>(level), msg.data(), msg.size());
     }
 }
 

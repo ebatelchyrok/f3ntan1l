@@ -15,12 +15,14 @@ public:
     constexpr Sleeper() noexcept = default;
 
     bool Sleeping() const noexcept {
-        float now = (detail::g_Crt && detail::g_Crt->GameTime) ? detail::g_Crt->GameTime() : 0.0f;
+        const CrtApi* crt = detail::LoadCrt();
+        float now = (crt && crt->GameTime) ? crt->GameTime() : 0.0f;
         return now < wake_time_;
     }
     bool Ready() const noexcept { return !Sleeping(); }
     void Sleep(float seconds) noexcept {
-        float now = (detail::g_Crt && detail::g_Crt->GameTime) ? detail::g_Crt->GameTime() : 0.0f;
+        const CrtApi* crt = detail::LoadCrt();
+        float now = (crt && crt->GameTime) ? crt->GameTime() : 0.0f;
         wake_time_ = now + seconds;
     }
     template <typename DurT>
