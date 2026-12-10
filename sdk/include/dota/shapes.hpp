@@ -68,6 +68,25 @@ constexpr bool Contains(const Rect &r, Vec2 p) noexcept {
   return r.IsValid() && r.Contains(p);
 }
 
+namespace detail_shapes {
+// Angular-span test shared by Contains and the cone-circle arc check: true
+// when the offset (dx,dy) of squared length dist2 from the apex falls within
+// +/- half_angle (precomputed cos_half) of dir. No range check — callers pin
+// dist2 themselves (Contains measures the point, the arc check passes the
+// exact range squared so construction noise cannot fail the test).
+constexpr bool InSpan(Vec2 dir, float cos_half, float dx, float dy,
+                      float dist2) noexcept {
+  const float along = dx * dir.x + dy * dir.y;
+  if (along >= 0.0f)
+    // A wide cone (half-angle > 90 deg, cos < 0) covers the whole front
+    // half-plane: any forward point within range is inside.
+    return cos_half < 0.0f || along * along >= dist2 * cos_half * cos_half;
+  // Behind the apex: only a wide cone (half-angle > 90 deg, cos < 0) reaches
+  // here; squaring flips the comparison since both sides are negative.
+  return cos_half < 0.0f && along * along <= dist2 * cos_half * cos_half;
+}
+} // namespace detail_shapes
+
 constexpr bool Contains(const Cone &c, Vec2 p) noexcept {
   if (!(c.range > 0.0f) ||
       !(c.half_angle_rad > 0.0f && c.half_angle_rad < ::fn::kPi))
@@ -81,13 +100,8 @@ constexpr bool Contains(const Cone &c, Vec2 p) noexcept {
     return false;
   if (dist2 == 0.0f)
     return true; // the apex itself belongs to every non-degenerate cone
-  const float along = dx * c.dir.x + dy * c.dir.y;
-  const float cos_half = ::fn::Cos(c.half_angle_rad);
-  if (along >= 0.0f)
-    return along * along >= dist2 * cos_half * cos_half;
-  // Behind the apex: only a wide cone (half-angle > 90 deg, cos < 0) reaches
-  // here; squaring flips the comparison since both sides are negative.
-  return cos_half < 0.0f && along * along <= dist2 * cos_half * cos_half;
+  return detail_shapes::InSpan(c.dir, ::fn::Cos(c.half_angle_rad), dx, dy,
+                               dist2);
 }
 
 constexpr bool Contains(const Line &l, Vec2 p) noexcept {
@@ -180,10 +194,36 @@ constexpr bool Intersects(const Cone &c, const Circle &s) noexcept {
           Ray{c.origin, detail_shapes::Rotate(c.dir, cos_h, sin_h)}, s, t) &&
       t <= c.range)
     return true;
-  return RayHitsCircle(
-             Ray{c.origin, detail_shapes::Rotate(c.dir, cos_h, -sin_h)}, s,
-             t) &&
-         t <= c.range;
+  if (RayHitsCircle(
+          Ray{c.origin, detail_shapes::Rotate(c.dir, cos_h, -sin_h)}, s,
+          t) &&
+      t <= c.range)
+    return true;
+  // The closing arc (radius range around the apex) can cut the circle even
+  // when the center is outside the sector and both edges miss it — e.g. a
+  // disk sitting on the cone axis past the tip but overlapping the interior.
+  const float ox = s.center.x - c.origin.x;
+  const float oy = s.center.y - c.origin.y;
+  const float d = ::fn::Sqrt(ox * ox + oy * oy);
+  if (!(d > 0.0f) || !(d <= c.range + s.radius))
+    return false;
+  const float range2 = c.range * c.range;
+  const float a = (range2 - s.radius * s.radius + d * d) / (2.0f * d);
+  const float h2 = range2 - a * a;
+  if (!(h2 >= 0.0f))
+    return false; // disks nested without touching: covered above or disjoint
+  const float h = ::fn::Sqrt(h2);
+  const float ux = ox / d;
+  const float uy = oy / d;
+  // Chord endpoints relative to the apex. They sit exactly on the arc, so
+  // the span test runs against range2 itself: re-measuring the points would
+  // let 1-ulp construction noise fail the range check on a true crossing.
+  const float dx1 = a * ux - h * uy;
+  const float dy1 = a * uy + h * ux;
+  const float dx2 = a * ux + h * uy;
+  const float dy2 = a * uy - h * ux;
+  return detail_shapes::InSpan(c.dir, cos_h, dx1, dy1, range2) ||
+         detail_shapes::InSpan(c.dir, cos_h, dx2, dy2, range2);
 }
 
 // Index selection over a caller-owned item array: positions come from a
@@ -280,3 +320,11 @@ static_assert(!::dota::math::Intersects(
                                      0.0f},
                   ::dota::math::Circle{{0.0f, 0.0f}, 1.0f}),
               "degenerate cone never intersects, even at covered origin");
+static_assert(::dota::math::Intersects(
+                  ::dota::math::Cone{{0.0f, 0.0f}, {1.0f, 0.0f}, 0.5f, 10.0f},
+                  ::dota::math::Circle{{12.0f, 0.0f}, 3.0f}),
+              "disk past the tip overlapping the sector hits the arc");
+static_assert(!::dota::math::Intersects(
+                  ::dota::math::Cone{{0.0f, 0.0f}, {1.0f, 0.0f}, 0.5f, 10.0f},
+                  ::dota::math::Circle{{14.0f, 0.0f}, 3.0f}),
+              "disk past the tip clear of the sector misses");
