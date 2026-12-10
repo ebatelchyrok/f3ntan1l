@@ -11,11 +11,31 @@
 
 #include <dota/core_entities.hpp>
 #include <dota/core_objects.hpp>
+#include <dota/pipe.hpp>
+#include <dota/pred.hpp>
 #include <dota/units.hpp>
+#include <fn/match.hpp>
+#include <fn/variant.hpp>
+#include <fn/vec.hpp>
 
 #include <compare>
 #include <cstdint>
+#include <span>
+#include <string_view>
 #include <type_traits>
+#include <utility>
+
+// SAM-92: пользовательские макросы запрещены (AGENTS.md п.5) — в сахаре их
+// нет; этот guard ловит случайное введение FN_TRY/FN_LET/FN_DEFER.
+#ifdef FN_TRY
+#error "SAM-92: user macro FN_TRY is banned, use fn::Match instead"
+#endif
+#ifdef FN_LET
+#error "SAM-92: user macro FN_LET is banned, use fn::Match instead"
+#endif
+#ifdef FN_DEFER
+#error "SAM-92: user macro FN_DEFER is banned, use fn::Defer instead"
+#endif
 
 namespace {
 
@@ -226,5 +246,99 @@ static_assert(!std::is_polymorphic_v<CTargetedPointOrUnitItem>);
 static_assert(!std::is_polymorphic_v<CToggleItem>);
 static_assert(!std::is_polymorphic_v<CVectorTargetItem>);
 static_assert(!std::is_polymorphic_v<CPassiveItem>);
+
+// ST-13 sugar without macros (SAM-92): literals, `|` conditions, pipes,
+// fn::Match, designated-init configs, structured bindings. Всё — чистый
+// C++20, поведение — через static_assert, форма — через requires.
+
+// Литералы единиц: 500_units (longhand к _u) и 1.5_s.
+static_assert((500_units).units == 500.0f);
+static_assert(500_units == 500_u);
+static_assert(std::is_same_v<decltype(500_units), Distance>);
+static_assert((1.5_s).seconds == 1.5f);
+static_assert(std::is_same_v<decltype(1.5_s), Duration>);
+
+// `|` как композиция условий: тот же носитель, что `||`.
+static_assert(requires { pred::alive | pred::magic_immune; });
+static_assert(requires { pred::alive && pred::visible | pred::magic_immune; });
+static_assert(std::is_same_v<decltype(pred::alive | pred::magic_immune),
+                             decltype(pred::alive || pred::magic_immune)>);
+static_assert(!requires { pred::alive | 40; });
+
+// Pipe-цепочки: форма и типы терминалов.
+static_assert(requires(UnitStream<CNPC> s) {
+  s | pipes::where([](const CNPC &u) noexcept { return u.IsAlive(); });
+});
+static_assert(requires(UnitStream<CNPC> s, Vector p) {
+  (s | pipes::where([](const CNPC &u) noexcept { return u.IsAlive(); }) |
+   pipes::nearest(p));
+});
+static_assert(requires(UnitStream<CNPC> s) {
+  (s | pipes::where([](const CNPC &u) noexcept { return u.IsAlive(); }) |
+   pipes::first());
+});
+static_assert(std::is_same_v<
+              decltype(std::declval<const UnitStream<CNPC> &>() |
+                       pipes::nearest(Vector{})),
+              fn::Option<CNPC>>);
+// nearest возвращает одиночку: first() после него не применяется.
+static_assert(!requires(UnitStream<CNPC> s, Vector p) {
+  ((s | pipes::nearest(p)) | pipes::first());
+});
+static_assert(requires(fn::Vec<int> v) {
+  v | pipes::where([](int x) { return x > 0; });
+  v | pipes::first();
+});
+// nearest без Pos() у элемента не компилируется.
+static_assert(!requires(fn::Vec<int> v, Vector p) {
+  v | pipes::nearest(p);
+});
+static_assert(requires(std::span<const CNPC> sp) {
+  sp | pipes::where([](const CNPC &u) noexcept { return u.IsAlive(); });
+  sp | pipes::first();
+});
+
+// fn::Match по всем трём алгебраическим типам: форма и тип результата.
+static_assert(requires(const fn::Option<int> &o) {
+  fn::Match(o, [](int v) { return v + 1; }, [] { return 0; });
+});
+static_assert(std::is_same_v<
+              decltype(fn::Match(std::declval<const fn::Option<int> &>(),
+                                 [](int v) { return v; }, [] { return 0; })),
+              int>);
+// Void-ветви тоже допустимы (обе void).
+static_assert(requires(const fn::Option<int> &o, bool &saw) {
+  fn::Match(o, [&](int) { saw = true; }, [&] { saw = false; });
+});
+static_assert(requires(const fn::Result<int> &r) {
+  fn::Match(r, [](int v) { return v; },
+            [](const std::string_view &) { return -1; });
+});
+static_assert(requires(const fn::Result<void, std::string_view> &r) {
+  fn::Match(r, [] { return 0; }, [](const std::string_view &) { return -1; });
+});
+static_assert(requires(const fn::Variant<int, float> &v) {
+  fn::Match(v, [](int x) { return x; },
+            [](float x) { return static_cast<int>(x); });
+});
+
+// Designated-initializer конфиг: static constexpr агрегат на сильных типах.
+struct SugarTuning {
+  Distance radius{};
+  Duration memory{};
+  bool enabled = true;
+};
+static constexpr SugarTuning kSugarTuning{.radius = 500_units,
+                                          .memory = 1.5_s};
+static_assert(kSugarTuning.radius == Distance{500.0f});
+static_assert(kSugarTuning.memory == Duration{1.5f});
+static_assert(kSugarTuning.enabled);
+
+// Структурные привязки над тем же конфигом, поведение — compile-time.
+constexpr float SugarCombined(const SugarTuning &c) noexcept {
+  const auto &[r, m, e] = c;
+  return r.units + m.seconds + (e ? 0.0f : 1.0f);
+}
+static_assert(SugarCombined(kSugarTuning) == 501.5f);
 
 } // namespace
