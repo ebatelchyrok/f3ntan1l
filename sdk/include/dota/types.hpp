@@ -1987,7 +1987,8 @@ using Enum::DrawFlags;
 using Enum::DrunkenBrawlerState;
 using Enum::GameMode;
 using Enum::ImmunityType;
-using Enum::KeyEvent;
+// No `using Enum::KeyEvent;`: it collides with `struct KeyEvent` above
+// (C2874). The enum is used qualified; bare KeyEvent means the struct.
 using Enum::PanelId;
 using Enum::PingType;
 using Enum::PlayerOrderIssuer;

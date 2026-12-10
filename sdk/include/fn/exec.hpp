@@ -6,6 +6,7 @@
 #include "fn/option.hpp"
 #include "fn/parallel.hpp"
 #include "fn/result.hpp"
+#include "fn/stop_token.hpp"
 #include "fn/variant.hpp"
 
 #include <atomic>
@@ -1518,6 +1519,10 @@ struct WhenAllReceiver<StateT, void, Idx> {
     }
 };
 
+// Forward declaration: defined below, used by WhenAllOp above it.
+template <typename S1, typename S2>
+struct WhenAllSender;
+
 template <typename S1, typename S2, typename Rcvr>
 struct WhenAllOp {
     using R1     = typename std::remove_cvref_t<S1>::value_type;
@@ -2360,6 +2365,12 @@ struct UponErrorReceiver {
     }
 };
 
+// Forward declarations: defined below, used by the *Sender structs above.
+template <typename Child, typename Fn, typename Rcvr>
+struct UponErrorOp;
+template <typename Child, typename Fn, typename Rcvr>
+struct UponStoppedOp;
+
 template <typename Child, typename Fn>
 struct UponErrorSender : SenderTag {
     using value_type = typename Child::value_type;
@@ -2702,6 +2713,10 @@ struct LetValueReceiver {
         state->rcvr.SetStopped();
     }
 };
+
+// Forward declaration: defined below, used by LetValueSender above it.
+template <typename Child, typename Fn, typename Rcvr>
+struct LetValueOp;
 
 template <typename Child, typename Fn>
 struct LetValueSender : SenderTag {
@@ -4207,6 +4222,10 @@ struct WhenAnyStateN {
 template <typename Rcvr, typename Seq, typename... Ss>
 struct WhenAnyOpNImpl;
 
+// Forward declaration: defined below, used by WhenAnyOpNImpl above it.
+template <typename... Ss>
+struct WhenAnySenderN;
+
 template <typename Rcvr, size_t... Is, typename... Ss>
 struct WhenAnyOpNImpl<Rcvr, std::index_sequence<Is...>, Ss...> {
     using ErrT = typename WhenAnySenderN<
@@ -5342,6 +5361,54 @@ static_assert(std::is_same_v<
                   ExecError>,
               "let_error output wire is the recovery sender's E");
 
+// Terminal receiver for StartDetached: drops the result, then releases the
+// quota block. Carries Env (owner stamped by StartDetached) so schedulers
+// route via EnqueueVia; 0 falls back to the module token there. At namespace
+// scope (not inside StartDetached): member templates are ill-formed in
+// function-local classes (C2951).
+template <typename ValueT>
+struct StartDetachedDrop {
+    void* ctx = nullptr;
+    void (*release)(void* ctx) noexcept = nullptr;
+    detail::Env env{};
+    const detail::Env& GetEnv() const noexcept { return env; }
+    template <typename U>
+    requires (!std::is_void_v<ValueT>)
+    void SetValue(U&&) noexcept { release(ctx); }
+    void SetValue() noexcept requires std::is_void_v<ValueT> { release(ctx); }
+    template <typename Err>
+    void SetError(Err) noexcept { release(ctx); }
+    void SetStopped() noexcept { release(ctx); }
+};
+
+// Quota box for StartDetached: launcher + terminal signal refs, frees itself
+// at completion. Same namespace-scope reason as StartDetachedDrop above.
+template <typename SenderT>
+struct StartDetachedBlock {
+    using DropT = StartDetachedDrop<typename SenderT::value_type>;
+    using OpT   = decltype(std::declval<SenderT>().Connect(std::declval<DropT>()));
+    std::atomic<uint32_t> refs{2};  // launcher + terminal signal
+    size_t                bytes = 0;
+    size_t                align = 0;
+    uint8_t               kind  = 0;
+    OpT                   op;
+    template <typename S>
+    StartDetachedBlock(S&& src, void* self, detail::Env e, size_t b, size_t a,
+                       uint8_t k) noexcept
+        : bytes(b), align(a), kind(k),
+          op(std::forward<S>(src).Connect(DropT{self, &Release, e})) {}
+    static void Release(void* ctx) noexcept {
+        auto* blk = static_cast<StartDetachedBlock*>(ctx);
+        if (blk->refs.fetch_sub(1u, std::memory_order_acq_rel) == 1u) {
+            const size_t  bytes = blk->bytes;
+            const size_t  align = blk->align;
+            const uint8_t kind  = blk->kind;
+            blk->~StartDetachedBlock();
+            detail::ExecFree(blk, bytes, align, kind);
+        }
+    }
+};
+
 // start_detached(sender, owner): fire-and-forget on a quota box. The result
 // is dropped; the block frees itself at completion. Owner token overrides
 // Env (0 = module token). Low-level equivalent: quota box + upstream Start.
@@ -5349,46 +5416,7 @@ template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 bool StartDetached(Sender&& s, uint64_t owner = 0) noexcept {
     using SenderT = std::remove_cvref_t<Sender>;
-    using ValueT  = typename SenderT::value_type;
-    // Terminal receiver: drops the result, then releases the quota block.
-    // Carries Env (owner stamped by StartDetached) so schedulers route via
-    // EnqueueVia; 0 falls back to the module token there.
-    struct Drop {
-        void* ctx = nullptr;
-        void (*release)(void* ctx) noexcept = nullptr;
-        detail::Env env{};
-        const detail::Env& GetEnv() const noexcept { return env; }
-        template <typename U>
-        requires (!std::is_void_v<ValueT>)
-        void SetValue(U&&) noexcept { release(ctx); }
-        void SetValue() noexcept requires std::is_void_v<ValueT> { release(ctx); }
-        template <typename Err>
-        void SetError(Err) noexcept { release(ctx); }
-        void SetStopped() noexcept { release(ctx); }
-    };
-    using OpT = decltype(std::declval<SenderT>().Connect(std::declval<Drop>()));
-    struct Block {
-        std::atomic<uint32_t> refs{2};  // launcher + terminal signal
-        size_t                bytes = 0;
-        size_t                align = 0;
-        uint8_t               kind  = 0;
-        OpT                   op;
-        template <typename S>
-        Block(S&& src, void* self, detail::Env e, size_t b, size_t a,
-              uint8_t k) noexcept
-            : bytes(b), align(a), kind(k),
-              op(std::forward<S>(src).Connect(Drop{self, &Release, e})) {}
-        static void Release(void* ctx) noexcept {
-            auto* blk = static_cast<Block*>(ctx);
-            if (blk->refs.fetch_sub(1u, std::memory_order_acq_rel) == 1u) {
-                const size_t  bytes = blk->bytes;
-                const size_t  align = blk->align;
-                const uint8_t kind  = blk->kind;
-                blk->~Block();
-                detail::ExecFree(blk, bytes, align, kind);
-            }
-        }
-    };
+    using Block   = StartDetachedBlock<SenderT>;
     detail::Env env{};
     env.owner = owner;
     uint8_t kind = 0;

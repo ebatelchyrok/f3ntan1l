@@ -37,7 +37,25 @@ struct CrtApi {
 
 namespace detail {
     // Atomic: suite 42 rebinds the table while host pool workers may read it.
-    inline std::atomic<const CrtApi*> g_Crt{nullptr};
+    // std::atomic has no operator-> (C2819), so this slot keeps the existing
+    // `g_Crt && g_Crt->Verb` call sites compiling with acquire/release loads.
+    struct CrtSlot {
+        std::atomic<const CrtApi*> p{nullptr};
+
+        const CrtApi* load() const noexcept {
+            return p.load(std::memory_order_acquire);
+        }
+        void store(const CrtApi* v) noexcept {
+            p.store(v, std::memory_order_release);
+        }
+        CrtSlot& operator=(const CrtApi* v) noexcept {
+            store(v);
+            return *this;
+        }
+        operator const CrtApi*() const noexcept { return load(); }
+        const CrtApi* operator->() const noexcept { return load(); }
+    };
+    inline CrtSlot g_Crt{};
 
     // Report step of the crash path, factored out so tests can observe the
     // (msg, file, line) forwarding without executing the abort that follows.
