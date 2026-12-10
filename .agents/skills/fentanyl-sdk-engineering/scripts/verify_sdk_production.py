@@ -442,6 +442,63 @@ def _abi_combine_pin(entries: list[str]) -> int:
     return h
 
 
+_ABI_BASE_REFS: tuple[str, ...] = ("origin/master", "origin/dev", "master", "dev")
+
+
+def _abi_git_file(repo_root: Path, rev: str, rel: str) -> str | None:
+    try:
+        r = subprocess.run(
+            ["git", "show", f"{rev}:{rel}"],
+            cwd=repo_root,
+            capture_output=True,
+            timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if r.returncode != 0:
+        return None
+    return r.stdout.decode("utf-8", errors="replace")
+
+
+def _abi_base_table(repo_root: Path) -> tuple[list[str] | None, str | None]:
+    """(X-записи, литерал kCurrentApiVersion) из merge-base с базовой веткой.
+
+    (None, None), если базу определить нельзя (нет git/refs) — тогда
+    проверку бампа пропускаем, pin/count-литералы всё равно сверяются.
+    """
+    for ref in _ABI_BASE_REFS:
+        try:
+            b = subprocess.run(
+                ["git", "merge-base", "HEAD", ref],
+                cwd=repo_root,
+                capture_output=True,
+                timeout=30,
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if b.returncode != 0:
+            continue
+        rev = b.stdout.decode("utf-8", errors="replace").strip()
+        if not rev:
+            continue
+        bridge = _abi_git_file(
+            repo_root, rev, "sdk/include/dota/detail/bridge_def.hpp"
+        )
+        auto = _abi_git_file(
+            repo_root, rev, "sdk/include/dota/detail/abi_autogen.hpp"
+        )
+        if bridge is None or auto is None:
+            continue
+        m = re.search(r"kCurrentApiVersion\s*=\s*(0[xX][0-9A-Fa-f']+)", auto)
+        if not m:
+            continue
+        try:
+            return _abi_parse_entries(bridge), m.group(1)
+        except RuntimeError:
+            continue
+    return None, None
+
+
 def run_abi_pin_gate(repo_root: Path) -> tuple[list[str], dict[str, int]]:
     """SAM-87: таблица менялась — pin/count обязаны обновиться с версией."""
     errors: list[str] = []
@@ -471,12 +528,38 @@ def run_abi_pin_gate(repo_root: Path) -> tuple[list[str], dict[str, int]]:
     m_pin = re.search(
         r"kPinnedApiPin\s*=\s*(0[xX][0-9A-Fa-f]+)\s*u?", auto_text
     )
-    if m_pin and int(m_pin.group(1), 16) != pin:
+    if not m_pin:
+        errors.append(
+            "abi_autogen.hpp: missing kPinnedApiPin hex literal — set "
+            f"kPinnedApiPin = 0x{pin:08X}u and bump kCurrentApiVersion "
+            "(AGENTS.md p.4)"
+        )
+    elif int(m_pin.group(1), 16) != pin:
         errors.append(
             f"stale kPinnedApiPin {m_pin.group(1)} (recomputed "
             f"0x{pin:08X}) — refresh kPinnedApiPin and bump "
             "kCurrentApiVersion (AGENTS.md p.4)"
         )
+
+    m_ver = re.search(
+        r"kCurrentApiVersion\s*=\s*(0[xX][0-9A-Fa-f']+)", auto_text
+    )
+    if not m_ver:
+        errors.append("abi_autogen.hpp: missing kCurrentApiVersion literal")
+    else:
+        base_entries, base_ver = _abi_base_table(repo_root)
+        if base_entries is not None and base_ver is not None:
+            cur_ver = int(m_ver.group(1).replace("'", ""), 16)
+            if base_entries != entries and cur_ver == int(
+                base_ver.replace("'", ""), 16
+            ):
+                errors.append(
+                    "ABI table changed without kCurrentApiVersion bump "
+                    f"(table {len(base_entries)} -> {len(entries)} X entries, "
+                    "version still "
+                    f"{m_ver.group(1)}) — bump kCurrentApiVersion "
+                    "(AGENTS.md p.4)"
+                )
 
     m_struct = re.search(r"struct CoreApiTable \{(.*?)\};", auto_text, re.DOTALL)
     if not m_struct:
@@ -492,12 +575,11 @@ def run_abi_pin_gate(repo_root: Path) -> tuple[list[str], dict[str, int]]:
                 continue
             if "DOTA_SDK_API_TABLE" in code:
                 continue
-            if "(*" in code:
-                errors.append(
-                    "CoreApiTable has a hand-written member "
-                    f"({code.strip()}): extend ABI only via "
-                    "DOTA_SDK_API_TABLE X-Macro (AGENTS.md p.4)"
-                )
+            errors.append(
+                "CoreApiTable has a hand-written member "
+                f"({code.strip()}): extend ABI only via "
+                "DOTA_SDK_API_TABLE X-Macro (AGENTS.md p.4)"
+            )
     return errors, info
 
 

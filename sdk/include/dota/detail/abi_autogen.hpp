@@ -30,14 +30,16 @@ inline constexpr uint32_t kApiPin =
     ApiPinCombine(kApiPinSeeds, sizeof(kApiPinSeeds) / sizeof(kApiPinSeeds[0]));
 inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
     sizeof(kApiPinSeeds) / sizeof(kApiPinSeeds[0]));
-// shortcut: bootstrap-значение; первый прогон `just verify` напечатает pin-шестнадцатеричное,
-// заменить им kApiPin справа — после этого static_assert ловит дрейф таблицы.
-inline constexpr uint32_t kPinnedApiPin = kApiPin;
+// SAM-87: hex-пин закреплён литералом (== recomputed 0xC80096D8 при 533
+// записях); static_assert сравнивает с литералом и ловит дрейф таблицы.
+// При изменении таблицы обновить ОБА литерала, kPinnedApiPin и версию
+// (AGENTS.md п.4); `just verify` печатает пересчитанный pin.
+inline constexpr uint32_t kPinnedApiPin = 0xC80096D8u;
 inline constexpr uint32_t kPinnedApiCount = 533u;
-static_assert(kApiPin == kPinnedApiPin,
+static_assert(kApiPin == 0xC80096D8u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
-static_assert(kApiCount == kPinnedApiCount,
+static_assert(kApiCount == 533u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiCount and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 

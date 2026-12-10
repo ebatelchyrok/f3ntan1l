@@ -8256,6 +8256,7 @@ bool RunSuite24(const HostBindings &host,
         api->Ui_EndTooltip && api->Ui_SetTooltip &&
         api->Ui_InputTextMultiline && api->Ui_SeparatorText);
   CHECK(api->version == dota::detail::kCurrentApiVersion);
+  CHECK(api->pin == dota::detail::kApiPin);
   host.MockReset();
 
   // Pre-Init: safe no-ops, exports decline gracefully.
@@ -11595,6 +11596,7 @@ bool RunSuite36(const HostBindings &host,
   CHECK(api->World_GetCensus != nullptr);
   CHECK(api->World_GetClassCensus != nullptr);
   CHECK(api->version == dota::detail::kCurrentApiVersion);
+  CHECK(api->pin == dota::detail::kApiPin);
 
   host.MockReset();
 

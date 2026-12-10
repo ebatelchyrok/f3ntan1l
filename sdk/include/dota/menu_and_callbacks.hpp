@@ -997,7 +997,9 @@ struct FoWCampActivityAbi {
 
 struct PluginCallbacks {
   uint32_t api_version = detail::kCurrentApiVersion;
-  uint32_t api_pin = detail::kApiPin;
+  // SAM-87: 0 по умолчанию — плагин обязан записать pin явно
+  // (RegisterPluginImpl); host отклоняет незаполненный pin.
+  uint32_t api_pin = 0;
   const char *name = nullptr;
   void *instance = nullptr;
   bool (*OnLoad)(void *instance) = nullptr;
