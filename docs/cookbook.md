@@ -421,6 +421,8 @@ public:
 - `Leak()` — только если осознанно отдаёте id на host-sweep выгрузки.
 - Пакетные перехваты — `dota::ScopedNetTap<Msg>` / `ScopedNetRecv<Msg>`:
   тот же RAII поверх `Net_InterceptPacket` / `Net_UninterceptPacket`.
+- Коллбэки меню — `dota::ScopedMenuCallback`: деструктор гасит коллбэк
+  виджета и снимает трекинг, пустой хендл — no-op.
 
 ## 15. Ошибки без макросов: fn::Result / fn::Option
 

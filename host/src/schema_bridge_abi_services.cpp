@@ -65,6 +65,45 @@
 
 // Split from schema_bridge.cpp (feat/host-split): byte-verbatim move, zero behavior change. // -> schema_bridge_abi_services.cpp
 namespace host_impl {
+namespace {
+
+// Fire one menu callback with both host-hardening guards: unload liveness
+// (mirrors the EventBus::Publish liveness guard) plus SEH crash containment.
+// The unload sweep can miss untracked callbacks (DLL / test-harness paths),
+// and calling one would jump into a freed image, so unmapped code is
+// skipped; stale callbacks are dropped because their widget was already
+// erased or detached by the owning module's cleanup. Like EventBus
+// subscribers, a crashing plugin must not take the host down: on a crash the
+// offending widget's callback is cleared (disabled) so the fault does not
+// repeat on every update.
+void FireMenuCallback(uint64_t widget_id, void (*cb)(void *), void *ctx) {
+  if (!cb)
+    return;
+  if (!host::GetModuleManager().IsLiveCodeAddress(
+          reinterpret_cast<const void *>(cb)))
+    return;
+  host::PluginDispatchGuard guard(
+      host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
+  __try {
+    cb(ctx);
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    char msg[160]{};
+    std::snprintf(msg, sizeof(msg),
+                  "[Fentanyl] SEH exception in menu callback (widget=%llu); "
+                  "disabling the crashing callback\n",
+                  static_cast<unsigned long long>(widget_id));
+    OutputDebugStringA(msg);
+    std::lock_guard<std::mutex> lock(host::g_MenuMtx);
+    auto it = host::g_MenuWidgets.find(widget_id);
+    if (it != host::g_MenuWidgets.end() && it->second.cb == cb) {
+      it->second.cb = nullptr;
+      it->second.cb_ctx = nullptr;
+    }
+  }
+}
+
+} // namespace
+
 // ==================== Modifier_* Implementations ====================
 
 std::string_view Modifier_GetName(dota::Handle mod) {
@@ -951,34 +990,6 @@ uint64_t Menu_CreateMultiSelect(uint64_t group_id, std::string_view name,
   return id;
 }
 
-namespace {
-// Plugin menu callbacks run under SEH like EventBus subscribers: a crashing
-// plugin must not take the host down. On a crash the offending widget's
-// callback is cleared (disabled) so the fault does not repeat on every update.
-void InvokeMenuCbSEH(uint64_t widget_id, void (*cb)(void *), void *ctx) {
-  if (!cb)
-    return;
-  host::PluginDispatchGuard guard(
-      host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-  __try {
-    cb(ctx);
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    char msg[160]{};
-    std::snprintf(msg, sizeof(msg),
-                  "[Fentanyl] SEH exception in menu callback (widget=%llu); "
-                  "disabling the crashing callback\n",
-                  static_cast<unsigned long long>(widget_id));
-    OutputDebugStringA(msg);
-    std::lock_guard<std::mutex> lock(host::g_MenuMtx);
-    auto it = host::g_MenuWidgets.find(widget_id);
-    if (it != host::g_MenuWidgets.end() && it->second.cb == cb) {
-      it->second.cb = nullptr;
-      it->second.cb_ctx = nullptr;
-    }
-  }
-}
-} // namespace
-
 uint64_t Menu_GetMultiSelectMask(uint64_t widget_id) {
   std::lock_guard<std::mutex> lock(host::g_MenuMtx);
   auto it = host::g_MenuWidgets.find(widget_id);
@@ -997,7 +1008,7 @@ void Menu_SetMultiSelectMask(uint64_t widget_id, uint64_t mask) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  InvokeMenuCbSEH(widget_id, cb, ctx);
+  FireMenuCallback(widget_id, cb, ctx);
 }
 
 uint64_t Menu_CreatePriorityList(uint64_t group_id, std::string_view name,
@@ -1057,7 +1068,7 @@ void Menu_SetPriorityOrder(uint64_t widget_id,
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  InvokeMenuCbSEH(widget_id, cb, ctx);
+  FireMenuCallback(widget_id, cb, ctx);
 }
 
 uint64_t Menu_CreateButton(uint64_t group_id, std::string_view name) {
@@ -1277,7 +1288,7 @@ bool Config_LoadProfile(std::string_view profile_name) {
     }
   }
   for (const auto &p : pending_cbs)
-    InvokeMenuCbSEH(p.wid, p.cb, p.ctx);
+    FireMenuCallback(p.wid, p.cb, p.ctx);
   return true;
 }
 
@@ -1300,7 +1311,7 @@ void Menu_SetBool(uint64_t widget_id, bool v) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  InvokeMenuCbSEH(widget_id, cb, ctx);
+  FireMenuCallback(widget_id, cb, ctx);
 }
 
 int32_t Menu_GetInt(uint64_t widget_id) {
@@ -1326,7 +1337,7 @@ void Menu_SetInt(uint64_t widget_id, int32_t v) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  InvokeMenuCbSEH(widget_id, cb, ctx);
+  FireMenuCallback(widget_id, cb, ctx);
 }
 
 float Menu_GetFloat(uint64_t widget_id) {
@@ -1348,7 +1359,7 @@ void Menu_SetFloat(uint64_t widget_id, float v) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  InvokeMenuCbSEH(widget_id, cb, ctx);
+  FireMenuCallback(widget_id, cb, ctx);
 }
 
 dota::Color Menu_GetColor(uint64_t widget_id) {
@@ -1369,7 +1380,7 @@ void Menu_SetColor(uint64_t widget_id, dota::Color v) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  InvokeMenuCbSEH(widget_id, cb, ctx);
+  FireMenuCallback(widget_id, cb, ctx);
 }
 
 void Menu_SetWidgetMeta(uint64_t widget_or_tab_id, uint8_t meta_kind,
@@ -1399,7 +1410,7 @@ void Menu_SetWidgetCallback(uint64_t widget_id, void (*cb)(void *), void *ctx,
     it->second.cb_ctx = ctx;
   }
   if (force_call)
-    InvokeMenuCbSEH(widget_id, cb, ctx);
+    FireMenuCallback(widget_id, cb, ctx);
 }
 
 uint64_t Hook_Subscribe(dota::TopicId topic,

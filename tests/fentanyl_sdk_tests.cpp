@@ -2637,6 +2637,54 @@ bool RunSuite18(const HostBindings &host, const dota::detail::CoreApiTable *api,
   return true;
 }
 
+// ==================== SUITE 80 (SAM-80 unload x1000) ====================
+// 1000x загрузка/выгрузка без утечек подписок: квота в ноль каждую
+// итерацию, canary-подписка теста после выгрузки получает ровно +1
+// доставку (утекших подписок плагина нет — иначе либо дубль, либо
+// падение в освобождённую память), финальная загрузка функциональна.
+namespace sam80_checks {
+std::atomic<int> g_Canary{0};
+dota::Enum::Flow CanaryThunk(void *ctx, const void *, size_t) noexcept {
+  static_cast<std::atomic<int> *>(ctx)->fetch_add(1,
+                                                  std::memory_order_relaxed);
+  return dota::Enum::Flow::Continue;
+}
+} // namespace sam80_checks
+
+bool RunSuite80(const HostBindings &host, const dota::detail::CoreApiTable *api,
+                const std::filesystem::path &plugin_path) {
+  std::printf("[Suite 80] 1000x load/unload, no subscription leaks...\n");
+  CHECK(host.LoadPluginManual != nullptr);
+  host.MockReset();
+  sam80_checks::g_Canary.store(0, std::memory_order_relaxed);
+  const uint64_t canary =
+      api->Hook_Subscribe(dota::Topic::OnFrame, &sam80_checks::CanaryThunk,
+                          &sam80_checks::g_Canary, 0);
+  CHECK(canary != 0);
+  constexpr int kRounds = 1000;
+  for (int i = 0; i < kRounds; ++i) {
+    CHECK(host.LoadPluginManual(plugin_path.c_str()));
+    host.Tick(10, 0.033f);
+    host.UnloadAll();
+    CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+    const int before = sam80_checks::g_Canary.load(std::memory_order_relaxed);
+    api->Hook_Publish(dota::Topic::OnFrame, nullptr, 0);
+    CHECK(sam80_checks::g_Canary.load(std::memory_order_relaxed) ==
+          before + 1);
+  }
+  api->Hook_Unsubscribe(canary);
+  // Final: plugin still fully functional after the loop.
+  PopulateOmniMockWorld(host, 200.0f);
+  (void)PopAllOrders(host);
+  CHECK(host.LoadPluginManual(plugin_path.c_str()));
+  host.Tick(11, 0.033f);
+  CHECK(!PopAllOrders(host).empty());
+  host.UnloadAll();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 80] PASSED (1000x load/unload, quota=0, canary exact)\n");
+  return true;
+}
+
 // ==================== SUITE 5: Rust & Zig Ergonomics ====================
 
 fn::Option<int32_t> Suite5ZipOptionCoro(fn::Option<int32_t> o1,
@@ -15172,6 +15220,123 @@ bool RunSuite76Sam76(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE 82 (SAM-82): fn:: UB regressions ====================
+// Self-insert across realloc, size guards, FlatMap rehash/tombstones,
+// StrBuf/Str self-append + truncation, FNV-1a nocase. Host ASan/UBSan targets.
+
+bool RunSuite82Sam82(const dota::detail::CoreApiTable *api) {
+  (void)api;
+  std::printf("[Suite 82] fn:: UB regressions...\n");
+
+  struct Track {
+    std::string s;
+    int tag = 0;
+    Track() = default;
+    Track(std::string v, int t) : s(std::move(v)), tag(t) {}
+  };
+
+  // V1: self-push across inline->heap realloc (non-trivial T: UAF under ASan).
+  {
+    fn::Vec<Track, 2> v;
+    v.Push(Track{"a", 1});
+    v.Push(Track{"b", 2});
+    v.Push(v[0]);
+    v.Push(std::move(v[1]));
+    CHECK(v.Size() == 4);
+    CHECK(v[0].s == "a" && v[0].tag == 1);
+    CHECK(v[1].s == "b" && v[1].tag == 2);
+    CHECK(v[2].s == "a" && v[2].tag == 1);
+    CHECK(v[3].s == "b" && v[3].tag == 2);
+  }
+  // V1b: self-push of trivial T across several reallocs.
+  {
+    fn::Vec<uint32_t, 1> v;
+    for (uint32_t i = 0; i < 64; ++i) v.Push(i);
+    v.Push(v[0]);
+    v.Push(v[63]);
+    v.Push(v[65]);
+    CHECK(v.Size() == 67);
+    CHECK(v[64] == 0 && v[65] == 63 && v[66] == 63);
+  }
+  // V2: Reserve growth holds 100 elements from inline start.
+  {
+    fn::Vec<uint32_t, 4> v;
+    v.Reserve(100);
+    CHECK(v.Size() == 0);
+    for (uint32_t i = 0; i < 100; ++i) v.Push(i);
+    CHECK(v.Size() == 100 && v[99] == 99);
+  }
+  // F: FlatMap rehash + tombstone stress (1000 keys).
+  {
+    fn::FlatMap<uint32_t, uint32_t> m;
+    for (uint32_t i = 0; i < 1000; ++i) m.InsertOrAssign(i, i * 3u);
+    CHECK(m.Size() == 1000);
+    for (uint32_t i = 0; i < 1000; i += 2) CHECK(m.Remove(i));
+    CHECK(m.Size() == 500);
+    for (uint32_t i = 0; i < 1000; i += 2) m.InsertOrAssign(i, i * 5u);
+    CHECK(m.Size() == 1000);
+    for (uint32_t i = 0; i < 1000; ++i) {
+      const uint32_t *p = m.Find(i);
+      CHECK(p != nullptr);
+      CHECK(*p == (i % 2 == 0 ? i * 5u : i * 3u));
+    }
+    CHECK(m.Find(1001) == nullptr);
+    CHECK(!m.Remove(1001));
+  }
+  // F2: Reserve keeps entries; GetOr fallback path.
+  {
+    fn::FlatMap<uint64_t, uint64_t> m;
+    m.Reserve(256);
+    m.InsertOrAssign(7u, 70u);
+    CHECK(m.GetOr(7u, 0u) == 70u);
+    CHECK(m.GetOr(8u, 42u) == 42u);
+    CHECK(m.Contains(7u) && !m.Contains(8u));
+  }
+  // S1: StrBuf truncation keeps NUL + size bound.
+  {
+    fn::StrBuf<16> sb;
+    sb.Append("0123456789abcdef");
+    CHECK(sb.Size() == 15);
+    CHECK(sb.View() == "0123456789abcde");
+    CHECK(sb.CStr()[sb.Size()] == '\0');
+    sb.Append("XYZ");
+    CHECK(sb.Size() == 15);
+    CHECK(sb.View() == "0123456789abcde");
+  }
+  // S1b: StrBuf self-append (overlap).
+  {
+    fn::StrBuf<32> sb;
+    sb.Append("ab");
+    sb.Append(sb.View());
+    CHECK(sb.View() == "abab");
+    sb.Append(sb.View());
+    CHECK(sb.View() == "abababab");
+  }
+  // S1c: Str self-append (view dangles across Reserve).
+  {
+    fn::Str s;
+    s.Append("xy");
+    s.Append(s.View());
+    CHECK(s.View() == "xyxy");
+    CHECK(std::string(s.CStr()) == "xyxy");
+  }
+  // S3: INT64_MIN formats without signed overflow.
+  {
+    fn::StrBuf<32> sb;
+    sb.AppendInt(-9223372036854775807LL - 1);
+    CHECK(sb.View() == "-9223372036854775808");
+  }
+  // H: nocase runtime mirror of the compile-time asserts.
+  {
+    CHECK(fn::Fnv1a32Nocase("Lion") == fn::Fnv1a32("lion"));
+    CHECK(fn::Fnv1a64Nocase("OnUpdate") == fn::Fnv1a64("onupdate"));
+    CHECK(fn::Fnv1a32("a") != fn::Fnv1a32("b"));
+  }
+
+  std::printf("[Suite 82] PASSED\n");
+  return true;
+}
+
 } // namespace
 } // namespace
 
@@ -15258,6 +15423,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite17(host, api);
   ok = ok && RunSuite27(host, api);
   ok = ok && RunSuite18(host, api, paths.test_dll);
+  ok = ok && RunSuite80(host, api, paths.test_dll);
   ok = ok && RunSuite19(host, api);
   ok = ok && RunSuite20(host, api);
   ok = ok && RunSuite22(host, api);
@@ -15293,6 +15459,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite57_JobsV2(host, api, paths.test_obj);
   ok = ok && RunSuite75Sam75(host, api);
   ok = ok && RunSuite76Sam76(host, api);
+  ok = ok && RunSuite82Sam82(api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

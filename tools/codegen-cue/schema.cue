@@ -223,3 +223,30 @@ package codegen
 // All script manifests, keyed by script name (matches the generated
 // header name "<name>_config.gen.hpp").
 manifests: [string]: #ScriptManifest
+
+// Schema view roster (SAM-93): curated engine classes + hot fields for the
+// generated SchemaSystem_001 views. Field membership is verified against
+// third_party/internal-sdk/<module>/structs/<cls>.hpp; the generator
+// resolves (module, class, field) Hash32 -> offset at runtime through
+// Schema_ResolveOffsetByHash and caches it per view object — no hardcoded
+// offsets anywhere in the output.
+#SchemaViewField: {
+	// Schema field name, e.g. "m_flMana".
+	field: string & =~"^[A-Za-z][A-Za-z0-9_]*$"
+	// View accessor name, e.g. "Mana".
+	accessor: string & =~"^[A-Za-z][A-Za-z0-9_]*$"
+	// Schema type name, from-side of classTables.schemaTypes.
+	type: string & =~"^[A-Za-z][A-Za-z0-9_*]*$"
+}
+
+#SchemaView: {
+	// View struct name, e.g. "BaseNpcView".
+	view: string & =~"^[A-Za-z][A-Za-z0-9_]*$"
+	// Engine class name as spelled by the schema dump.
+	cls: string & =~"^C[A-Za-z0-9_]+$"
+	// Schema module the class lives in.
+	module: "client" | "server"
+	fields: [...#SchemaViewField]
+}
+
+schemaViews: [...#SchemaView]

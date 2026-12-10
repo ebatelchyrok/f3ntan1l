@@ -296,8 +296,15 @@ void DispatchMockNetInterceptors(bool is_recv, uint32_t msg_id, void* payload, s
         }
     }
     for (size_t i = 0; i < n; ++i) {
-        // SEH like EventBus subscribers: a crashing interceptor must not take
+        // Unload liveness (dev) + SEH crash containment (SAM-79): skip
+        // interceptors whose code is gone (unloaded plugin image; the unload
+        // sweep removes tracked ids, this covers the rest — mirrors the
+        // EventBus::Publish liveness guard), then run survivors under SEH
+        // like EventBus subscribers so a crashing interceptor cannot take
         // the host down. The crasher is unregistered so it fires only once.
+        if (!host::GetModuleManager().IsLiveCodeAddress(
+                reinterpret_cast<const void*>(buf[i].cb)))
+            continue;
         uint8_t action = 0;
         bool ok = false;
         __try {
