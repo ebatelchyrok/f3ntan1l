@@ -15105,8 +15105,9 @@ int main(int argc, char **argv) {
   }
 
   const dota::detail::CoreApiTable *api = host.GetApiTable();
-  if (!api || api->version != dota::detail::kCurrentApiVersion) {
-    std::fprintf(stderr, "[ERROR] Host CoreApiTable version mismatch.\n");
+  if (!api || api->version != dota::detail::kCurrentApiVersion ||
+      api->pin != dota::detail::kApiPin) {
+    std::fprintf(stderr, "[ERROR] Host CoreApiTable version/pin mismatch.\n");
     if (host.ShutdownHost)
       host.ShutdownHost();
     FreeLibrary(host.module);

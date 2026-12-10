@@ -365,6 +365,142 @@ def run_hygiene_checks(sdk_include_dir: Path) -> list[str]:
     return violations
 
 
+# SAM-87: ABI-отпечаток из DOTA_SDK_API_TABLE (зеркало constexpr-алгоритма
+# из sdk/include/dota/detail/abi_autogen.hpp: FNV-1a по "ret|name|args"
+# каждого X-записа в порядке таблицы; `\`-newline удаляется до схлопывания
+# пробелов — как фазы 2-4 препроцессора C++).
+ABI_FNV_OFFSET = 2166136261
+ABI_FNV_PRIME = 16777619
+
+_WS_RUN_RE: re.Pattern[str] = re.compile(r"\s+")
+
+
+def _abi_norm_ws(s: str) -> str:
+    return _WS_RUN_RE.sub(" ", s).strip()
+
+
+def _abi_fnv1a(data: bytes) -> int:
+    h = ABI_FNV_OFFSET
+    for b in data:
+        h ^= b
+        h = (h * ABI_FNV_PRIME) & 0xFFFFFFFF
+    return h
+
+
+def _abi_parse_entries(bridge_text: str) -> list[str]:
+    entries: list[str] = []
+    for m in re.finditer(r"(?m)^[ \t]*X\(", bridge_text):
+        i = m.end() - 1
+        depth = 0
+        j = i
+        while j < len(bridge_text):
+            ch = bridge_text[j]
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    break
+            j += 1
+        if depth != 0:
+            raise RuntimeError("unbalanced X(...) entry in bridge_def.hpp")
+        inner = bridge_text[i + 1 : j]
+        inner = inner.replace("\\\r\n", "").replace("\\\n", "")
+        parts: list[str] = []
+        paren = angle = 0
+        cur: list[str] = []
+        for ch in inner:
+            if ch == "(":
+                paren += 1
+            elif ch == ")":
+                paren -= 1
+            elif ch == "<":
+                angle += 1
+            elif ch == ">":
+                angle -= 1
+            if ch == "," and paren == 0 and angle == 0:
+                parts.append("".join(cur))
+                cur = []
+            else:
+                cur.append(ch)
+        parts.append("".join(cur))
+        if len(parts) != 3:
+            raise RuntimeError(
+                "X(...) entry is not a (ret, name, args) triple: "
+                + inner.strip()[:80]
+            )
+        ret, name, args = (_abi_norm_ws(p) for p in parts)
+        entries.append(f"{ret}|{name}|{args}")
+    return entries
+
+
+def _abi_combine_pin(entries: list[str]) -> int:
+    h = ABI_FNV_OFFSET
+    for e in entries:
+        h ^= _abi_fnv1a(e.encode("utf-8"))
+        h = (h * ABI_FNV_PRIME) & 0xFFFFFFFF
+    return h
+
+
+def run_abi_pin_gate(repo_root: Path) -> tuple[list[str], dict[str, int]]:
+    """SAM-87: таблица менялась — pin/count обязаны обновиться с версией."""
+    errors: list[str] = []
+    bridge = repo_root / "sdk" / "include" / "dota" / "detail" / "bridge_def.hpp"
+    auto = repo_root / "sdk" / "include" / "dota" / "detail" / "abi_autogen.hpp"
+    if not bridge.is_file():
+        return [f"missing ABI table: {bridge}"], {}
+    if not auto.is_file():
+        return [f"missing ABI autogen: {auto}"], {}
+    entries = _abi_parse_entries(
+        bridge.read_text(encoding="utf-8", errors="replace")
+    )
+    pin = _abi_combine_pin(entries)
+    info = {"entries": len(entries), "pin": pin}
+    auto_text = auto.read_text(encoding="utf-8", errors="replace")
+
+    m_count = re.search(r"kPinnedApiCount\s*=\s*(\d+)\s*u?", auto_text)
+    if not m_count:
+        errors.append("abi_autogen.hpp: missing kPinnedApiCount literal")
+    elif int(m_count.group(1)) != len(entries):
+        errors.append(
+            f"ABI table drift: {len(entries)} X entries, "
+            f"kPinnedApiCount={m_count.group(1)} — update kPinnedApiCount "
+            "and bump kCurrentApiVersion (AGENTS.md p.4)"
+        )
+
+    m_pin = re.search(
+        r"kPinnedApiPin\s*=\s*(0[xX][0-9A-Fa-f]+)\s*u?", auto_text
+    )
+    if m_pin and int(m_pin.group(1), 16) != pin:
+        errors.append(
+            f"stale kPinnedApiPin {m_pin.group(1)} (recomputed "
+            f"0x{pin:08X}) — refresh kPinnedApiPin and bump "
+            "kCurrentApiVersion (AGENTS.md p.4)"
+        )
+
+    m_struct = re.search(r"struct CoreApiTable \{(.*?)\};", auto_text, re.DOTALL)
+    if not m_struct:
+        errors.append("abi_autogen.hpp: cannot find struct CoreApiTable")
+    else:
+        for line in m_struct.group(1).splitlines():
+            code = line.split("//", 1)[0].strip()
+            if not code or code.startswith("#"):
+                continue
+            if code.startswith("uint32_t version") or code.startswith(
+                "uint32_t pin"
+            ):
+                continue
+            if "DOTA_SDK_API_TABLE" in code:
+                continue
+            if "(*" in code:
+                errors.append(
+                    "CoreApiTable has a hand-written member "
+                    f"({code.strip()}): extend ABI only via "
+                    "DOTA_SDK_API_TABLE X-Macro (AGENTS.md p.4)"
+                )
+    return errors, info
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Verify Fentanyl SDK codegen, Buck2 build, COFF .obj purity, tests, and header hygiene."
@@ -394,6 +530,18 @@ def main() -> int:
         f"[verify] SDK scratch-buffer check PASSED "
         f"({scratch_allowed} legacy/intentional uses documented in "
         f"sdk/include/dota/**, 0 new shared buffers)"
+    )
+
+    pin_errors, pin_info = run_abi_pin_gate(repo_root)
+    if pin_errors:
+        print("[verify] ABI pin check FAILED:", file=sys.stderr)
+        for v in pin_errors:
+            print(f"  - {v}", file=sys.stderr)
+        return 1
+    print(
+        f"[verify] ABI pin check PASSED "
+        f"(entries={pin_info.get('entries')} "
+        f"pin=0x{pin_info.get('pin', 0):08X})"
     )
 
     build_proc = run_step(
