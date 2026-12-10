@@ -5308,11 +5308,11 @@ static_assert(std::is_same_v<detail::WireErrorOrExec<detail::JustErrorSender<Ord
 static_assert(std::is_same_v<AnySender<int, CastError>::error_type, CastError>,
               "erasure boundary preserves the wire E");
 static_assert(std::is_same_v<detail::ContinuesOnSender<detail::JustSender<int>,
-                                                       detail::WorkerPoolScheduler>::error_type,
+                                                       WorkerPoolScheduler>::error_type,
                              ExecError>,
               "adapters keep the ExecError channel for ExecError senders");
 static_assert(std::is_same_v<detail::ContinuesOnSender<detail::JustErrorSender<CastError>,
-                                                       detail::WorkerPoolScheduler>::error_type,
+                                                       WorkerPoolScheduler>::error_type,
                              CastError>,
               "adapters propagate a domain wire E (sender<T, E>)");
 static_assert(std::is_same_v<detail::ThenSender<detail::JustErrorSender<CastError>,
