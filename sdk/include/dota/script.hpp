@@ -218,6 +218,7 @@
 //   bump.
 
 #include "dota/omni.hpp"
+#include "dota/zone.hpp"
 
 namespace dota::script {
 

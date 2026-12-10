@@ -1521,4 +1521,24 @@ void Log_Write(uint8_t /*level*/, std::string_view msg) {
   s.push_back('\n');
   OutputDebugStringA(s.c_str());
 }
+// SAM-119 (R10): зоны fn::Zone. Owner — исполняемый узел, иначе вызывающий
+// модуль (dispatch/caller env), иначе module_id; 0 — вне плагина.
+uint64_t ResolveZoneOwner() noexcept {
+  if (uint64_t o = host::tl_CurrentOwner)
+    return o;
+  const host::CoffEnvironment *env = host::CurrentDispatchEnv();
+  if (!env)
+    env = host::ResolveCallerCoffEnv();
+  if (env) {
+    if (uint64_t o = env->owner_token.load(std::memory_order_relaxed))
+      return o;
+    return env->module_id;
+  }
+  return 0;
+}
+void Trace_ZoneBegin(const char *name, const char *file, uint32_t line) {
+  host::RecordZoneBegin(ResolveZoneOwner(), name ? name : "",
+                        file ? file : "", line);
+}
+void Trace_ZoneEnd() { host::RecordZoneEnd(ResolveZoneOwner()); }
 } // namespace host_impl
