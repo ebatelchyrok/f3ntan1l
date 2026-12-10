@@ -37,6 +37,13 @@ fn set_of(items: &[String]) -> HashSet<&str> {
     items.iter().map(|s| s.as_str()).collect()
 }
 
+/// First token in source order matching `is_match`. Token order (never
+/// `HashSet` iteration order): the reported `detail` must be identical on
+/// every run, or the codegen-report diff is noise (SAM-135/R1).
+fn first_token<'a>(toks: &'a [String], is_match: impl Fn(&str) -> bool) -> Option<&'a str> {
+    toks.iter().map(|s| s.as_str()).find(|t| is_match(t))
+}
+
 /// `re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", key)` then split on
 /// non-`[A-Za-z0-9]` runs, lowercased, empties dropped.
 fn tokenize(key: &str) -> Vec<String> {
@@ -60,19 +67,33 @@ fn tokenize(key: &str) -> Vec<String> {
 }
 
 /// Mirror of `infer_special_type`: pins, prev table, naming heuristic.
-/// Returns the rtype string (`float`/`bool`/`Duration`/…).
+/// Returns the rtype string (`float`/`bool`/`Duration`/…). Provenance lives
+/// in [`infer_special_type_fact`]; this wrapper keeps the byte-exact path.
 pub fn infer_special_type(
     key: &str,
     pins: &HashMap<&str, &str>,
     prev: &HashMap<u32, String>,
     t: &KindTables,
 ) -> String {
+    infer_special_type_fact(key, pins, prev, t).value
+}
+
+/// Same decision with provenance (SAM-135/K1). Exact-key pins are
+/// `Curated`; everything else is `Heuristic` with the rule that fired
+/// (the prev table has no independent source, so it is `Heuristic` too).
+pub fn infer_special_type_fact(
+    key: &str,
+    pins: &HashMap<&str, &str>,
+    prev: &HashMap<u32, String>,
+    t: &KindTables,
+) -> crate::fact::Fact<String> {
+    use crate::fact::Fact;
     if let Some(p) = pins.get(key) {
-        return p.to_string();
+        return Fact::curated(p.to_string(), format!("pin:{key}"));
     }
     let toks = tokenize(key);
     if toks.is_empty() {
-        return "float".to_string();
+        return Fact::heuristic("float".to_string(), "empty-name:float-fallback");
     }
     // SAM-62 P8/R1: an explicit `*_percent` / `*Pct` suffix wins over the
     // frozen prev table below. Pins above still win (curated overrides stay
@@ -81,11 +102,11 @@ pub fn infer_special_type(
     // keys on regen, so it covers the corpus, not just new keys.
     if let Some(last) = toks.last() {
         if matches!(last.as_str(), "percent" | "percentage" | "pct" | "perc") {
-            return "Percent".to_string();
+            return Fact::heuristic("Percent".to_string(), "percent-suffix");
         }
     }
     if let Some(p) = prev.get(&crate::fnv1a_32(key)) {
-        return p.clone();
+        return Fact::heuristic(p.clone(), "prev-table");
     }
     let tset: HashSet<&str> = toks.iter().map(|s| s.as_str()).collect();
     let force_float = set_of(&t.force_float);
@@ -94,11 +115,11 @@ pub fn infer_special_type(
     let duration_nouns = set_of(&t.duration_nouns);
     let generic_excludes = set_of(&t.generic_excludes);
     let distance_nouns = set_of(&t.distance_nouns);
-    if tset.iter().any(|x| force_float.contains(x)) {
-        return "float".to_string();
+    if let Some(hit) = first_token(&toks, |t| force_float.contains(t)) {
+        return Fact::heuristic("float".to_string(), format!("force-float-list:{hit}"));
     }
     if bool_prefixes.contains(toks[0].as_str()) {
-        return "bool".to_string();
+        return Fact::heuristic("bool".to_string(), format!("bool-prefix:{}", toks[0]));
     }
     let qual_tail: Vec<&str> = toks
         .iter()
@@ -120,54 +141,59 @@ pub fn infer_special_type(
         .any(|p| qpair.len() == 2 && p.first == qpair[0] && p.second == qpair[1]);
     if duration_nouns.contains(qlast) || in_pairs {
         if !tset.contains("regen") || qlast == "duration" {
-            return "Duration".to_string();
+            let rule = if in_pairs {
+                format!("duration-pair:{}+{}", qpair[0], qpair[1])
+            } else {
+                format!("duration-noun:{qlast}")
+            };
+            return Fact::heuristic("Duration".to_string(), rule);
         }
     }
     let no_duration = [
         "damage", "dmg", "radius", "aoe", "range", "distance", "width", "length", "mana",
         "manacost", "health", "hp", "heal", "regen",
     ];
-    if tset.iter().any(|x| duration_nouns.contains(x))
-        && !tset.iter().any(|x| no_duration.contains(x))
-    {
-        return "Duration".to_string();
+    if let Some(hit) = first_token(&toks, |t| duration_nouns.contains(t)) {
+        if !toks.iter().any(|t| no_duration.contains(&t.as_str())) {
+            return Fact::heuristic("Duration".to_string(), format!("duration-anywhere:{hit}"));
+        }
     }
-    if tset.iter().any(|x| generic_excludes.contains(x)) {
-        return "float".to_string();
+    if let Some(hit) = first_token(&toks, |t| generic_excludes.contains(t)) {
+        return Fact::heuristic("float".to_string(), format!("generic-exclude:{hit}"));
     }
     if distance_nouns.contains(qlast) || key.to_lowercase() == "area_of_effect" {
-        return "Distance".to_string();
+        return Fact::heuristic("Distance".to_string(), format!("distance-noun:{qlast}"));
     }
     let no_distance = [
         "damage", "dmg", "duration", "cooldown", "delay", "time", "interval", "mana", "manacost",
         "health", "hp", "heal", "regen",
     ];
-    if tset.iter().any(|x| distance_nouns.contains(x))
-        && !tset.iter().any(|x| no_distance.contains(x))
-    {
-        return "Distance".to_string();
+    if !toks.iter().any(|t| no_distance.contains(&t.as_str())) {
+        if let Some(hit) = first_token(&toks, |t| distance_nouns.contains(t)) {
+            return Fact::heuristic("Distance".to_string(), format!("distance-anywhere:{hit}"));
+        }
     }
     let no_damage_head = ["health", "hp", "heal", "mana", "manacost", "regen", "block"];
     if (qlast == "damage" || qlast == "dmg" || key.to_lowercase().contains("damage_absorb"))
-        && !tset.iter().any(|x| no_damage_head.contains(x))
+        && !toks.iter().any(|t| no_damage_head.contains(&t.as_str()))
     {
-        return "Damage".to_string();
+        return Fact::heuristic("Damage".to_string(), "damage-head".to_string());
     }
     let no_damage = [
         "duration", "cooldown", "delay", "time", "interval", "radius", "aoe", "range", "distance",
         "width", "length", "mana", "manacost", "health", "hp", "heal", "regen", "block",
     ];
     if (tset.contains("damage") || tset.contains("dmg"))
-        && !tset.iter().any(|x| no_damage.contains(x))
+        && !toks.iter().any(|t| no_damage.contains(&t.as_str()))
     {
-        return "Damage".to_string();
+        return Fact::heuristic("Damage".to_string(), "damage-anywhere".to_string());
     }
     let no_mana = [
         "damage", "dmg", "duration", "cooldown", "delay", "time", "interval", "radius", "aoe",
         "range", "distance", "width", "length", "health", "hp", "heal", "regen", "pool", "scepter",
     ];
     if (tset.contains("mana") || tset.contains("manacost"))
-        && !tset.iter().any(|x| no_mana.contains(x))
+        && !toks.iter().any(|t| no_mana.contains(&t.as_str()))
     {
         let mana_gain = [
             "restore",
@@ -181,8 +207,8 @@ pub fn infer_special_type(
             "bonus",
             "drain",
         ];
-        if tset.iter().any(|x| mana_gain.contains(x)) {
-            return "Mana".to_string();
+        if let Some(hit) = first_token(&toks, |t| mana_gain.contains(&t)) {
+            return Fact::heuristic("Mana".to_string(), format!("mana-gain:{hit}"));
         }
     }
     let no_health = [
@@ -190,7 +216,7 @@ pub fn infer_special_type(
         "range", "distance", "width", "length", "mana", "manacost", "regen", "pool",
     ];
     if (tset.contains("health") || tset.contains("hp") || tset.contains("heal"))
-        && !tset.iter().any(|x| no_health.contains(x))
+        && !toks.iter().any(|t| no_health.contains(&t.as_str()))
     {
         let health_gain = [
             "restore",
@@ -204,11 +230,11 @@ pub fn infer_special_type(
             "heal",
             "additive",
         ];
-        if tset.iter().any(|x| health_gain.contains(x)) {
-            return "Health".to_string();
+        if let Some(hit) = first_token(&toks, |t| health_gain.contains(&t)) {
+            return Fact::heuristic("Health".to_string(), format!("health-gain:{hit}"));
         }
     }
-    "float".to_string()
+    Fact::heuristic("float".to_string(), "float-fallback")
 }
 
 /// rtype -> enum member (Python `kind_member`); unknown rtypes fail closed.
@@ -571,6 +597,26 @@ mod tests {
     }
 
     #[test]
+    fn fact_source_pin_is_curated_word_rule_is_heuristic() {
+        // SAM-135/K1: a pin fact is Curated, a word-rule fact is Heuristic
+        // with the rule name, a KV-derived value would be Kv (see fact.rs).
+        let t = tables();
+        let pins: HashMap<&str, &str> = t
+            .pins
+            .iter()
+            .map(|p| (p.key.as_str(), p.rtype.as_str()))
+            .collect();
+        let f = infer_special_type_fact("blink_range", &pins, &HashMap::new(), &t);
+        assert_eq!(f.value, "Distance");
+        assert_eq!(f.source, crate::fact::FactSource::Curated);
+        assert_eq!(f.detail, "pin:blink_range");
+        let f = infer_special_type_fact("bonus_damage_percent", &pins, &HashMap::new(), &t);
+        assert_eq!(f.value, "Percent");
+        assert_eq!(f.source, crate::fact::FactSource::Heuristic);
+        assert_eq!(f.detail, "percent-suffix");
+    }
+
+    #[test]
     fn inference_prefers_pins_then_heuristics() {
         let t = tables();
         let pins: HashMap<&str, &str> = t
@@ -667,6 +713,42 @@ mod tests {
                 out.contains(&format!("{{0x{h:08X}u, SpecialValueKind::{member}}}")),
                 "key {raw} must render as {member}"
             );
+        }
+    }
+
+    #[test]
+    fn distance_anywhere_returns_heuristic_fact() {
+        // SAM-135/R1: the distance-anywhere branch once returned a bare
+        // `String` (would not compile); it is a Heuristic with the rule.
+        let t = tables();
+        let f = infer_special_type_fact("bonus_radius_value", &HashMap::new(), &HashMap::new(), &t);
+        assert_eq!(f.value, "Distance");
+        assert_eq!(f.source, crate::fact::FactSource::Heuristic);
+        assert_eq!(f.detail, "distance-anywhere:radius");
+    }
+
+    #[test]
+    fn heuristic_detail_is_deterministic_in_token_order() {
+        // Several force-float words in one key: the reported rule is the
+        // first token in source order, never HashSet iteration order.
+        let mut t = tables();
+        t.force_float = vec![
+            "bonus".to_string(),
+            "value".to_string(),
+            "amount".to_string(),
+        ];
+        let first =
+            infer_special_type_fact("bonus_value_amount", &HashMap::new(), &HashMap::new(), &t);
+        assert_eq!(first.value, "float");
+        assert_eq!(first.detail, "force-float-list:bonus");
+        for _ in 0..50 {
+            let again = infer_special_type_fact(
+                "bonus_value_amount",
+                &HashMap::new(),
+                &HashMap::new(),
+                &t,
+            );
+            assert_eq!(again.detail, first.detail);
         }
     }
 }

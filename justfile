@@ -1268,6 +1268,8 @@ gen:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Invoke-CodegenLiveGen -DestRoot 'sdk/include/dota/generated'
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Invoke-CodegenReport -DestReport 'build/codegen-report.md'
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host 'ok gen regenerated (live families need oracles)' -ForegroundColor Green
     exit 0
 
