@@ -2,7 +2,7 @@
 
 #include "dota/query.hpp"
 #include "dota/spaces.hpp"
-#include "fn/core_stl.hpp"
+#include "fn/vec.hpp"
 
 #include <new>
 #include <ranges>
@@ -88,12 +88,12 @@ inline SoAEntityView SoA() noexcept {
 inline nx::TempVec<CHero, 16> EnemyHeroes() noexcept {
     nx::TempVec<CHero, 16> out;
     CHero me = LocalHero();
-    auto my_team = me ? me.GetTeamNum() : Enum::TeamNum::None;
+    auto my_team = me ? me.Team() : Enum::TeamNum::None;
     const auto all = ::dota::Heroes::All();
     if (all.Empty()) return out;
 
     for (CHero h : all) {
-        auto t = h.GetTeamNum();
+        auto t = h.Team();
         if (t != Enum::TeamNum::None && t != my_team) {
             out.Push(h);
         }
@@ -114,7 +114,8 @@ inline constexpr auto RealHeroes = std::views::filter([](const auto& h) {
 inline auto Within(WorldPos center, float radius) {
     const float r2 = radius * radius;
     return std::views::filter([center, r2](const auto& u) {
-        WorldPos p = u.Pos();
+        const Vector uv = u.Pos().ValueOr(Vector{});
+        const WorldPos p{uv.x, uv.y, uv.z};
         float dx = p.x - center.x, dy = p.y - center.y;
         return (dx * dx + dy * dy) <= r2;
     });

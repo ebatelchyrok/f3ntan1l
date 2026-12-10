@@ -99,7 +99,7 @@ public:
   }
 
   [[nodiscard]] int32_t Charges(Enum::InventorySlot slot) const noexcept {
-    return InSlot(slot).GetCurrentCharges();
+    return InSlot(slot).Charges();
   }
   [[nodiscard]] int32_t
   SecondaryCharges(Enum::InventorySlot slot) const noexcept {
@@ -147,7 +147,7 @@ public:
         continue;
       if (!include_backpack && !items[i].InActiveSlot())
         continue;
-      total += items[i].GetCurrentCharges();
+      total += items[i].Charges();
     }
     return total;
   }
@@ -462,15 +462,11 @@ public:
     return out;
   }
 
-  [[nodiscard]] int32_t GetPlayerCount() const noexcept {
+  [[nodiscard]] int32_t NumPlayers() const noexcept {
     return Summary().total_players;
   }
-  [[nodiscard]] int32_t NumPlayers() const noexcept { return GetPlayerCount(); }
-  [[nodiscard]] int32_t GetTeamPlayerCount() const noexcept {
-    return Summary().team_players;
-  }
   [[nodiscard]] int32_t NumTeamPlayers() const noexcept {
-    return GetTeamPlayerCount();
+    return Summary().team_players;
   }
   [[nodiscard]] bool HaveAllPlayersJoined() const noexcept {
     const auto summary = Summary();
@@ -535,7 +531,7 @@ public:
     const size_t n = Couriers::AllInto(std::span<CCourier>(buf, 32));
     int32_t count = 0;
     for (size_t i = 0; i < n; ++i)
-      count += buf[i] && buf[i].GetTeamNum() == team ? 1 : 0;
+      count += buf[i] && buf[i].Team() == team ? 1 : 0;
     return count;
   }
 
@@ -547,7 +543,7 @@ public:
     const size_t n = Couriers::AllInto(std::span<CCourier>(buf, 32));
     int32_t seen = 0;
     for (size_t i = 0; i < n; ++i) {
-      if (!buf[i] || buf[i].GetTeamNum() != team)
+      if (!buf[i] || buf[i].Team() != team)
         continue;
       if (seen++ == nth)
         return buf[i];

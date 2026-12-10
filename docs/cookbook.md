@@ -19,7 +19,7 @@ public:
   }
 
   void OnUnload() {
-    scope_.CancelAll(); // TaskScope RAII + host-sweep подписок
+    combo_.Cancel(); // отмена корутины + host-sweep подписок
   }
 
   void OnUpdate() {
@@ -35,7 +35,8 @@ public:
 
 private:
   CMenuSwitch enabled_{};
-  async::TaskScope scope_{};
+  fn::StopSource stop_{};
+  Task<void> combo_{};
   void Tick(CHero me);
 };
 
@@ -328,14 +329,21 @@ bool OnLoad() {
 
 ```cpp
 class MyPlugin {
-  async::TaskScope scope_{};
+  fn::StopSource stop_{};
+  Task<void> combo_{};
   ScopedHook hurt_watch_{};
 
 public:
+  bool OnLoad() {
+    combo_.SetStopToken(stop_.token()); // Step() свернёт задачу в Cancel по stop
+    return true;
+  }
+
   void OnUnload() {
-    scope_.CancelAll(); // + Planner_ReleaseScope внутри
+    stop_.request_stop(); // кооперативный сигнал задачам, опрашивающим stop-токен
+    combo_.Cancel(); // бросок кадра + abandon pending-диспатча (см. Task::Step/Cancel)
     hurt_watch_.Release(); // RAII и так отпишет; явно для порядка
-    // Не трогать UI/orders из фоновых задач после CancelAll.
+    // Не трогать UI/orders из фоновых задач после request_stop.
   }
 };
 ```
@@ -413,6 +421,8 @@ public:
 - `Leak()` — только если осознанно отдаёте id на host-sweep выгрузки.
 - Пакетные перехваты — `dota::ScopedNetTap<Msg>` / `ScopedNetRecv<Msg>`:
   тот же RAII поверх `Net_InterceptPacket` / `Net_UninterceptPacket`.
+- Коллбэки меню — `dota::ScopedMenuCallback`: деструктор гасит коллбэк
+  виджета и снимает трекинг, пустой хендл — no-op.
 
 ## 15. Ошибки без макросов: fn::Result / fn::Option
 

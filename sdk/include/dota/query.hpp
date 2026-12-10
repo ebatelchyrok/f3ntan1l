@@ -57,25 +57,25 @@ public:
   bool Overflowed() const noexcept { return overflowed_; }
 
   UnitStream &EnemiesOf(CEntity me) noexcept {
-    auto my_team = me.GetTeamNum();
+    auto my_team = me.Team();
     if (my_team == Enum::TeamNum::None) {
       count_ = 0;
       return *this;
     }
     return Where([my_team](const TUnit &u) {
-      auto t = u.GetTeamNum();
+      auto t = u.Team();
       return t != my_team && t != Enum::TeamNum::None;
     });
   }
 
   UnitStream &AlliesOf(CEntity me) noexcept {
-    auto my_team = me.GetTeamNum();
+    auto my_team = me.Team();
     if (my_team == Enum::TeamNum::None) {
       count_ = 0;
       return *this;
     }
     return Where(
-        [my_team](const TUnit &u) { return u.GetTeamNum() == my_team; });
+        [my_team](const TUnit &u) { return u.Team() == my_team; });
   }
 
   inline UnitStream &Enemies() noexcept;
@@ -88,7 +88,7 @@ public:
     }
     float r2 = radius * radius;
     return Where([center, r2](const TUnit &u) {
-      return u.GetAbsOrigin().DistanceSqr2D(center) <= r2;
+      return u.Pos().ValueOr(Vector{}).DistanceSqr2D(center) <= r2;
     });
   }
 
@@ -101,7 +101,7 @@ public:
       count_ = 0;
       return *this;
     }
-    return InRadius(center_ent.GetAbsOrigin(), radius.units);
+    return InRadius(center_ent.Pos().ValueOr(Vector{}), radius.units);
   }
 
   UnitStream &ExcludeIllusions() noexcept {
@@ -173,7 +173,7 @@ public:
 
   UnitStream &BelowHealthPct(float pct_0_to_1) noexcept {
     return Where([pct_0_to_1](const TUnit &u) {
-      return u.GetMaxHealth() > 0 && u.HealthPct() < pct_0_to_1;
+      return u.MaxHealth().ValueOr(0) > 0 && u.HealthPct() < pct_0_to_1;
     });
   }
 
@@ -240,19 +240,19 @@ public:
 
   nx::Option<TUnit> ClosestTo(Vector pt) const noexcept {
     return MinOptionBy([pt](const TUnit &u) noexcept {
-      return u.GetAbsOrigin().DistanceSqr2D(pt);
+      return u.Pos().ValueOr(Vector{}).DistanceSqr2D(pt);
     });
   }
 
   nx::Option<TUnit> ClosestTo(CEntity ref) const noexcept {
     if (!ref)
       return {};
-    return ClosestTo(ref.GetAbsOrigin());
+    return ClosestTo(ref.Pos().ValueOr(Vector{}));
   }
 
   nx::Option<TUnit> LowestHP() const noexcept {
     return MinOptionBy([](const TUnit &u) noexcept {
-      return static_cast<float>(u.GetHealth());
+      return static_cast<float>(u.Health().ValueOr(0));
     });
   }
 
@@ -262,7 +262,7 @@ public:
       if constexpr (requires { u.EffectiveHP(dmg_type); }) {
         return u.EffectiveHP(dmg_type);
       } else {
-        return static_cast<float>(u.GetHealth());
+        return static_cast<float>(u.Health().ValueOr(0));
       }
     });
   }
@@ -344,11 +344,7 @@ template <typename T, size_t MaxCap = 128> class ObjectStream {
   bool overflowed_ = false;
 
   static Vector ExtractPos(const T &obj) noexcept {
-    if constexpr (requires { obj.Pos(); }) {
-      return Vector(obj.Pos());
-    } else {
-      return obj.GetAbsOrigin();
-    }
+    return obj.Pos().ValueOr(Vector{});
   }
 
   template <typename ScoreFn>
@@ -416,7 +412,7 @@ public:
       count_ = 0;
       return *this;
     }
-    return InRadius(center_ent.GetAbsOrigin(), radius.units);
+    return InRadius(center_ent.Pos().ValueOr(Vector{}), radius.units);
   }
 
   nx::Option<T> ClosestTo(Vector pt) const noexcept {
@@ -428,7 +424,7 @@ public:
   nx::Option<T> ClosestTo(CEntity ref) const noexcept {
     if (!ref)
       return {};
-    return ClosestTo(ref.GetAbsOrigin());
+    return ClosestTo(ref.Pos().ValueOr(Vector{}));
   }
 
   nx::Option<T> First() const noexcept {
@@ -944,12 +940,12 @@ inline bool IsGameInProgress() noexcept {
   return State() == Enum::GameState::GameInProgress;
 }
 
+// Канон §4.2: единственное имя — Mode(); GetGameMode удалён (раунд 1).
 inline Enum::GameMode Mode() noexcept {
   return (detail::g_Api && detail::g_Api->GameRules_GetGameMode)
              ? detail::g_Api->GameRules_GetGameMode()
              : Enum::GameMode::None;
 }
-inline Enum::GameMode GetGameMode() noexcept { return Mode(); }
 
 inline bool IsDaytime() noexcept {
   return (detail::g_Api && detail::g_Api->GameRules_IsDaytime)
@@ -1391,7 +1387,7 @@ inline UnitStream<CTormentor, 16> Tormentors() noexcept {
 
 inline Vector AlliedFountainPos(CEntity me) noexcept {
   // Canonical map geometry lives in dota::map (types.hpp): no local copies.
-  return (me.GetTeamNum() == Enum::TeamNum::Dire)
+  return (me.Team() == Enum::TeamNum::Dire)
              ? ::dota::map::kDireFountain
              : ::dota::map::kRadiantFountain;
 }
@@ -1403,11 +1399,11 @@ inline bool IsUnderEnemyTower(Vector pos, CEntity me,
               .EnemiesOf(me)
               .Alive()
               .Where([pos, safety_buffer](const CNPC &t) {
-                float tr = static_cast<float>(t.GetAttackRange());
+                float tr = t.AttackRange().units;
                 if (tr <= 0.0f)
                   tr = ::dota::map::kTowerAttackRange;
-                return t.GetAbsOrigin().IsInRange2D(pos,
-                                                    tr + safety_buffer.units);
+                return t.Pos().ValueOr(Vector{}).IsInRange2D(
+                    pos, tr + safety_buffer.units);
               })
               .Empty();
 }
@@ -1474,15 +1470,15 @@ inline bool IsPointVisible(Vector pos,
                            Enum::TeamNum team = Enum::TeamNum::None) noexcept {
   CHero local = LocalHero();
   if (team == Enum::TeamNum::None && local)
-    team = local.GetTeamNum();
+    team = local.Team();
   auto heroes = Heroes();
   heroes.Alive().NotDormant().Where([team](const CHero &hero) noexcept {
-    return team == Enum::TeamNum::None || hero.GetTeamNum() == team;
+    return team == Enum::TeamNum::None || hero.Team() == team;
   });
   for (const CHero &hero : heroes) {
     float range = static_cast<float>(VisionRangeOf(hero));
-    if (hero.GetAbsOrigin().IsInRange2D(pos, range) &&
-        HasLineOfSight(hero.GetAbsOrigin(), pos))
+    if (hero.Pos().ValueOr(Vector{}).IsInRange2D(pos, range) &&
+        HasLineOfSight(hero.Pos().ValueOr(Vector{}), pos))
       return true;
   }
   return false;
@@ -1608,5 +1604,18 @@ inline size_t EntitiesInto(Hash32 class_hash, std::span<Handle> out) noexcept {
 }
 
 } // namespace Census
+
+// Плоский фасад Player::GetSelectedUnitsStream — тело здесь: только тут
+// одновременно полны UnitStream (этот заголовок) и Players/CPlayer
+// (dota/player_economy.hpp). Объявление — в player_economy.hpp.
+inline UnitStream<CNPC, 64> Player::GetSelectedUnitsStream() noexcept {
+  UnitStream<CNPC, 64> s;
+  CNPC buf[64]{};
+  const size_t n = GetSelectedUnitsInto(std::span<CNPC>(buf, 64));
+  for (size_t i = 0; i < n; ++i)
+    if (!s.Push(buf[i]))
+      break;
+  return s;
+}
 
 } // namespace dota

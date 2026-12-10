@@ -3,7 +3,10 @@
 #include "dota/detail/spaces_types.hpp"
 #include "dota/types.hpp"
 
-#include <cmath>
+// NOTE: <cmath> здесь был избыточен (в заголовке нет ни одного std::-вызова;
+// Vec-математика с <cmath> живёт в dota/types.hpp, который включён выше).
+// fn:: T2-заголовки тянут Duration отсюда, не из <cmath>.
+
 #include <compare>
 #include <cstdint>
 
@@ -77,7 +80,6 @@ struct AngleDeg {
     constexpr AngleDeg() noexcept = default;
     constexpr explicit AngleDeg(float deg) noexcept : degrees(deg) {}
 
-    constexpr float ToRadians() const noexcept { return degrees * (3.1415926535f / 180.0f); }
     // Opaque-angle projections (SAM-62 §3.1): the only Radians conversions.
     constexpr explicit AngleDeg(Radians r) noexcept
         : degrees(r.value() * (180.0f / 3.1415926535f)) {}
@@ -140,8 +142,6 @@ struct Mana {
     constexpr auto operator<=>(const Mana&) const = default;
     friend constexpr bool operator==(Mana a, float b) noexcept { return a.value == b; }
     friend constexpr auto operator<=>(Mana a, float b) noexcept { return a.value <=> b; }
-    friend constexpr Mana operator+(Mana a, float b) noexcept { return Mana{a.value + b}; }
-    friend constexpr Mana operator-(Mana a, float b) noexcept { return Mana{a.value - b}; }
 };
 
 struct Health {

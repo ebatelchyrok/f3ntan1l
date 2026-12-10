@@ -65,6 +65,26 @@
 
 // Split from schema_bridge.cpp (feat/host-split): byte-verbatim move, zero behavior change. // -> schema_bridge_abi_services.cpp
 namespace host_impl {
+namespace {
+
+// Fire one menu callback only when its code is still mapped (mirrors the
+// EventBus::Publish liveness guard). The unload sweep can miss untracked
+// callbacks (DLL / test-harness paths), and calling one would jump into a
+// freed image. Stale callbacks are dropped: their widget was already erased
+// or detached by the owning module's cleanup.
+void FireMenuCallback(void (*cb)(void *), void *ctx) {
+  if (!cb)
+    return;
+  if (!host::GetModuleManager().IsLiveCodeAddress(
+          reinterpret_cast<const void *>(cb)))
+    return;
+  host::PluginDispatchGuard guard(
+      host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
+  cb(ctx);
+}
+
+} // namespace
+
 // ==================== Modifier_* Implementations ====================
 
 std::string_view Modifier_GetName(dota::Handle mod) {
@@ -333,6 +353,11 @@ void Jobs_ParallelFor(uint32_t count, void (*fn)(void *ctx, uint32_t idx),
   host::g_JobSystem.ParallelFor(count, fn, ctx);
 }
 
+void Jobs_ParallelForEx(uint32_t count, void (*fn)(void *ctx, uint32_t idx),
+                         void *ctx, uint32_t min_batch) {
+  host::g_JobSystem.ParallelFor(count, fn, ctx, min_batch);
+}
+
 void Jobs_EnqueueAsync(void (*fn)(void *ctx), void *ctx, uint64_t owner_token) {
   if (owner_token != 0) {
     if (auto *env = host::ResolveCallerCoffEnv())
@@ -354,7 +379,9 @@ void Jobs_CancelByOwner(uint64_t owner_token) {
   LARGE_INTEGER qpf{}, t0{};
   QueryPerformanceFrequency(&qpf);
   QueryPerformanceCounter(&t0);
-  host::g_JobSystem.CancelByOwner(owner_token);
+  // Верб намеренно void (ABI стабилен): карантин виден в диагностике ниже,
+  // unload-путь хоста опрашивает bool напрямую через CancelJobsByOwner.
+  const bool drained = host::g_JobSystem.CancelByOwner(owner_token);
   LARGE_INTEGER t1{};
   QueryPerformanceCounter(&t1);
   const uint64_t elapsed_us =
@@ -363,9 +390,11 @@ void Jobs_CancelByOwner(uint64_t owner_token) {
                          : 0ULL;
   char msg[192]{};
   std::snprintf(msg, sizeof(msg),
-                "[Fentanyl] CancelByOwner owner=0x%llX elapsed_us=%llu\n",
+                "[Fentanyl] CancelByOwner owner=0x%llX elapsed_us=%llu "
+                "quarantined=%d\n",
                 static_cast<unsigned long long>(owner_token),
-                static_cast<unsigned long long>(elapsed_us));
+                static_cast<unsigned long long>(elapsed_us),
+                drained ? 0 : 1);
   OutputDebugStringA(msg);
   dota::FlightRecordEntry rec{};
   rec.tick = host::g_Runtime.tick_count;
@@ -377,6 +406,56 @@ void Jobs_CancelByOwner(uint64_t owner_token) {
 }
 
 bool Jobs_IsMainThread() { return host::g_JobSystem.IsMainThread(); }
+
+// ---- SAM-57: Jobs ABI v2 (§6.1, §6.7-М4). Тонкие обёртки: COFF-контракт
+// (без исключений/RTTI/TLS) держится здесь, учёт и исполнение — в пуле хоста.
+void Jobs_PoolInfo(dota::JobsPoolInfo *out) {
+  host::g_JobSystem.PoolInfo(out);
+}
+
+uint64_t Jobs_Spawn(const dota::JobsTaskDesc *desc) {
+  if (desc && desc->owner_token != 0) {
+    if (auto *env = host::ResolveCallerCoffEnv())
+      env->owner_token.store(desc->owner_token, std::memory_order_relaxed);
+  }
+  return host::g_JobSystem.Spawn(desc);
+}
+
+void Jobs_Join2(uint64_t a, uint64_t b) {
+  host::g_JobSystem.Join2(a, b);
+}
+
+uint64_t Jobs_ScopeEnter(uint64_t owner_token) {
+  return host::g_JobSystem.ScopeEnter(owner_token);
+}
+
+bool Jobs_ScopeExit(uint64_t scope_id) {
+  return host::g_JobSystem.ScopeExit(scope_id);
+}
+
+bool Jobs_YieldNow() { return host::g_JobSystem.YieldNow(); }
+
+uint64_t Jobs_NowNs() { return host::g_JobSystem.NowNs(); }
+
+uint64_t Jobs_TickRemainingNs() {
+  return host::g_JobSystem.TickRemainingNs();
+}
+
+uint64_t Jobs_SnapshotAcquire(uint32_t tick) {
+  return host::g_JobSystem.SnapshotAcquire(tick);
+}
+
+void Jobs_SnapshotRelease(uint64_t snap_handle) {
+  host::g_JobSystem.SnapshotRelease(snap_handle);
+}
+
+uint64_t Jobs_LaneSubmit(uint8_t lane, const dota::JobsTaskDesc *desc) {
+  if (desc && desc->owner_token != 0) {
+    if (auto *env = host::ResolveCallerCoffEnv())
+      env->owner_token.store(desc->owner_token, std::memory_order_relaxed);
+  }
+  return host::g_JobSystem.LaneSubmit(lane, desc);
+}
 
 int32_t Render_LoadFont(std::string_view /*name*/, uint32_t /*flags*/,
                         int32_t /*weight*/) {
@@ -910,11 +989,7 @@ void Menu_SetMultiSelectMask(uint64_t widget_id, uint64_t mask) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  if (cb) {
-    host::PluginDispatchGuard guard(
-        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-    cb(ctx);
-  }
+  FireMenuCallback(cb, ctx);
 }
 
 uint64_t Menu_CreatePriorityList(uint64_t group_id, std::string_view name,
@@ -974,11 +1049,7 @@ void Menu_SetPriorityOrder(uint64_t widget_id,
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  if (cb) {
-    host::PluginDispatchGuard guard(
-        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-    cb(ctx);
-  }
+  FireMenuCallback(cb, ctx);
 }
 
 uint64_t Menu_CreateButton(uint64_t group_id, std::string_view name) {
@@ -1192,11 +1263,8 @@ bool Config_LoadProfile(std::string_view profile_name) {
       }
     }
   }
-  for (auto &[cb, ctx] : pending_cbs) {
-    host::PluginDispatchGuard guard(
-        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-    cb(ctx);
-  }
+  for (auto &[cb, ctx] : pending_cbs)
+    FireMenuCallback(cb, ctx);
   return true;
 }
 
@@ -1219,11 +1287,7 @@ void Menu_SetBool(uint64_t widget_id, bool v) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  if (cb) {
-    host::PluginDispatchGuard guard(
-        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-    cb(ctx);
-  }
+  FireMenuCallback(cb, ctx);
 }
 
 int32_t Menu_GetInt(uint64_t widget_id) {
@@ -1249,11 +1313,7 @@ void Menu_SetInt(uint64_t widget_id, int32_t v) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  if (cb) {
-    host::PluginDispatchGuard guard(
-        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-    cb(ctx);
-  }
+  FireMenuCallback(cb, ctx);
 }
 
 float Menu_GetFloat(uint64_t widget_id) {
@@ -1275,11 +1335,7 @@ void Menu_SetFloat(uint64_t widget_id, float v) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  if (cb) {
-    host::PluginDispatchGuard guard(
-        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-    cb(ctx);
-  }
+  FireMenuCallback(cb, ctx);
 }
 
 dota::Color Menu_GetColor(uint64_t widget_id) {
@@ -1300,11 +1356,7 @@ void Menu_SetColor(uint64_t widget_id, dota::Color v) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  if (cb) {
-    host::PluginDispatchGuard guard(
-        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-    cb(ctx);
-  }
+  FireMenuCallback(cb, ctx);
 }
 
 void Menu_SetWidgetMeta(uint64_t widget_or_tab_id, uint8_t meta_kind,
@@ -1333,11 +1385,8 @@ void Menu_SetWidgetCallback(uint64_t widget_id, void (*cb)(void *), void *ctx,
     it->second.cb = cb;
     it->second.cb_ctx = ctx;
   }
-  if (force_call && cb) {
-    host::PluginDispatchGuard guard(
-        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-    cb(ctx);
-  }
+  if (force_call)
+    FireMenuCallback(cb, ctx);
 }
 
 uint64_t Hook_Subscribe(dota::TopicId topic,

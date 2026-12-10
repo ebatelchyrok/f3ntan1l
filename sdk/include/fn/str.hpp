@@ -4,7 +4,7 @@
 // Header-only, no allocations, no CRT/STL strings, independent of
 // CrtApi::FormatStr. All views borrow the caller buffer.
 
-#include "fn/core_stl.hpp"
+#include "fn/result.hpp"
 
 #include <cstdint>
 #include <limits>

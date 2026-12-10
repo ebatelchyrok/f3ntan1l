@@ -6,10 +6,46 @@
 
 namespace dota::detail {
 
-inline constexpr uint32_t kCurrentApiVersion = 0x0010'0000u;
+// SAM-57: Jobs ABI v2 — новые вербы append-only (AGENTS.md §4: расширение
+// таблицы только с инкрементом версии).
+// Round-1: +Jobs_ParallelForEx (min_batch-подсказка п.5) → 0x0013.
+// SAM-87: +pin/pin-count (ABI-отпечаток из DOTA_SDK_API_TABLE) → 0x0014.
+inline constexpr uint32_t kCurrentApiVersion = 0x0014'0000u;
+
+// SAM-87: compile-time ABI-отпечаток: FNV-1a по строкам "ret|name|args"
+// каждого X-записа в порядке таблицы. Покрывает имена, сигнатуры и порядок;
+// любое расширение — только через X-Macro (AGENTS.md п.4).
+#define DOTA_API_PIN_ENTRY(ret, name, args) dota::Hash(#ret "|" #name "|" #args),
+inline constexpr uint32_t kApiPinSeeds[] = {DOTA_SDK_API_TABLE(DOTA_API_PIN_ENTRY)};
+#undef DOTA_API_PIN_ENTRY
+constexpr uint32_t ApiPinCombine(const uint32_t *seeds, size_t n) {
+  uint32_t h = 2166136261u;
+  for (size_t i = 0; i < n; ++i) {
+    h ^= seeds[i];
+    h *= 16777619u;
+  }
+  return h;
+}
+inline constexpr uint32_t kApiPin =
+    ApiPinCombine(kApiPinSeeds, sizeof(kApiPinSeeds) / sizeof(kApiPinSeeds[0]));
+inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
+    sizeof(kApiPinSeeds) / sizeof(kApiPinSeeds[0]));
+// SAM-87: hex-пин закреплён литералом (== recomputed 0xC80096D8 при 533
+// записях); static_assert сравнивает с литералом и ловит дрейф таблицы.
+// При изменении таблицы обновить ОБА литерала, kPinnedApiPin и версию
+// (AGENTS.md п.4); `just verify` печатает пересчитанный pin.
+inline constexpr uint32_t kPinnedApiPin = 0xC80096D8u;
+inline constexpr uint32_t kPinnedApiCount = 533u;
+static_assert(kApiPin == 0xC80096D8u,
+              "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
+              "kCurrentApiVersion (AGENTS.md p.4)");
+static_assert(kApiCount == 533u,
+              "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiCount and bump "
+              "kCurrentApiVersion (AGENTS.md p.4)");
 
 struct CoreApiTable {
   uint32_t version = kCurrentApiVersion;
+  uint32_t pin = kApiPin;
 #define DOTA_GEN_API_FIELD(ret, name, args) ret(*name) args = nullptr;
   DOTA_SDK_API_TABLE(DOTA_GEN_API_FIELD)
 #undef DOTA_GEN_API_FIELD

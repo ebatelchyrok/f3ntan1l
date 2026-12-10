@@ -17,7 +17,9 @@ G2 | sdk/include/dota/query.hpp | ^GetDOTATime$ | pregame/negative clock flags, 
 G2 | sdk/include/dota/entities.hpp | ^(GetHeroesInRadiusInto|GetHeroesInRadiusStream|GetHeroesInRadius|SubmitAbilityOrder|SubmitUnitOrder|CastNoTarget|CastPosition|CastTarget)$ | pinned cast/query tails; OrderBuilder/Submit is the struct path for new emits (П7-П10)
 G2 | sdk/include/dota/scene_gfx_gui.hpp | ^SetFogClip$ | render debug flags, not domain options
 G2 | sdk/include/dota/orders.hpp | ^SubmitGated$ | explicit gate values by design (dependency-free header); struct migration is an S2 follow-up (П9)
-G2 | sdk/include/dota/umbrella_parity.hpp | ^IssueTagged$ | L0 verb, dependency-free; core path is OrderBuilder/Submit (П10)
+# G2/G8a: umbrella_parity.hpp — include-only шим (SAM-63 §4.3), тел и
+# вызовов нет; stale-записи удалены в раунде 1 (гейт G12 держит ноль
+# инклюдов машиной, см. tools/check/parity_coverage.md).
 G2 | sdk/include/dota/dx.hpp | ^TryWard$ | sentry/queue probe flags on the opt-in dx layer
 G2 | sdk/include/dota/reliability.hpp | ^RecordDecision$ | decision-trace writer (tag/actor/pos/channel/prio); host-owned sink (П31/Д4)
 
@@ -55,7 +57,28 @@ G8a | sdk/include/dota/entities.hpp |  | L0 direct path, documented in orders.hp
 G8a | sdk/include/dota/core_entities.hpp |  | L0 direct path (SubmitOrder/Cast*)
 G8a | sdk/include/dota/world_objects.hpp |  | L0 direct path (PickUp/Warp/MoveTo)
 G8a | sdk/include/dota/player_economy.hpp |  | L0 direct path (Buyback/courier verbs)
-G8a | sdk/include/dota/umbrella_parity.hpp |  | L0 parity path (SubmitTagged/IssueTagged)
+# (G8a-запись по umbrella_parity.hpp удалена здесь же — см. выше.)
 G8a | sdk/include/dota/context.hpp |  | L0 direct path
 G8a | sdk/include/dota/phase.hpp |  | PhaseGate deferral redispatch (checked at dispatch)
 G8a | sdk/include/dota/detail/bridge_def.hpp |  | ABI table declaration, not a call site
+
+# G11: Abi-typed callback wiring (SAM-63 §4.1). Domain branches are
+# canonical; these requires() lines are legacy passthrough for old plugins.
+# New Abi-typed callback wiring must FAIL this gate (no new entry).
+G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnGameSound$ | legacy Abi passthrough, domain not yet modeled (§4.1 remainder)
+G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnEntityHurt$ | legacy Abi passthrough; domain branch (EntityHurtEvent) is canonical
+G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnEntityKilled$ | legacy Abi passthrough; domain branch (EntityKilledEvent) is canonical
+G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnUnitAnimation$ | legacy Abi passthrough, domain not yet modeled (§4.1 remainder)
+G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnUnitAnimationEnd$ | legacy Abi passthrough, domain not yet modeled (§4.1 remainder)
+G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnParticleUpdate$ | legacy Abi passthrough, domain not yet modeled (§4.1 remainder)
+G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnParticleDestroy$ | legacy Abi passthrough, domain not yet modeled (§4.1 remainder)
+G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnGameEvent$ | legacy Abi transport; canonical path is OnGameEventEx(events::GameEventView)
+G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnGameEventEx$ | legacy Abi passthrough; domain branch (events::GameEventView) is canonical
+G11 | sdk/include/dota/menu_and_callbacks.hpp | ^OnKeyEvent$ | legacy Abi passthrough; domain branch (KeyEvent) is canonical
+# G11 author-doc register: remaining Abi surface in script.hpp docs (§4.1).
+G11 | sdk/include/dota/script.hpp | ^OnParticleUpdate$ | author-doc register of remaining Abi surface (§4.1 remainder)
+G11 | sdk/include/dota/script.hpp | ^OnParticleDestroy$ | author-doc register of remaining Abi surface (§4.1 remainder)
+G11 | sdk/include/dota/script.hpp | ^OnUnitAnimation$ | author-doc register of remaining Abi surface (§4.1 remainder)
+G11 | sdk/include/dota/script.hpp | ^OnUnitAnimationEnd$ | author-doc register of remaining Abi surface (§4.1 remainder)
+G11 | sdk/include/dota/script.hpp | ^OnGameSound$ | author-doc register of remaining Abi surface (§4.1 remainder)
+G11 | sdk/include/dota/script.hpp | ^OnGameEvent$ | author-doc legacy marker; canonical is OnGameEventEx(events::GameEventView)

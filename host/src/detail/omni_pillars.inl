@@ -296,6 +296,12 @@ void DispatchMockNetInterceptors(bool is_recv, uint32_t msg_id, void* payload, s
         }
     }
     for (size_t i = 0; i < n; ++i) {
+        // Skip interceptors whose code is gone (unloaded plugin image):
+        // the unload sweep removes tracked ids, this covers the rest.
+        // Mirrors the EventBus::Publish liveness guard.
+        if (!host::GetModuleManager().IsLiveCodeAddress(
+                reinterpret_cast<const void*>(buf[i].cb)))
+            continue;
         if (buf[i].cb(buf[i].ctx, payload, size) == 2u) return; // Drop: absorbed
     }
 }

@@ -17,7 +17,7 @@ inline Enum::TeamNum ResolveTeam(Enum::TeamNum team) noexcept {
   if (team != Enum::TeamNum::None)
     return team;
   if (Handle lh = ResolveLocalHeroHandle(); lh.IsValid()) {
-    Enum::TeamNum t = CEntity(lh).GetTeamNum();
+    Enum::TeamNum t = CEntity(lh).Team();
     if (t != Enum::TeamNum::None)
       return t;
   }
@@ -325,7 +325,7 @@ public:
         return buf[i];
       }
       if (!team_fallback.IsValid() && !owner_h.IsValid() && sole_ctrl < 0 &&
-          econ_.team != Enum::TeamNum::None && c.GetTeamNum() == econ_.team) {
+          econ_.team != Enum::TeamNum::None && c.Team() == econ_.team) {
         team_fallback = buf[i];
       }
     }
@@ -677,7 +677,7 @@ inline CPlayer Local() noexcept {
   fallback.player_id = id;
   fallback.hero = lh;
   if (lh.IsValid())
-    fallback.team = CEntity(lh).GetTeamNum();
+    fallback.team = CEntity(lh).Team();
   return CPlayer(fallback);
 }
 
@@ -789,6 +789,39 @@ inline std::span<const CPlayer> Enemies() noexcept {
 }
 
 } // namespace Players
+
+// Канонический дом плоского фасада Player (SAM-63 §4.3): перенесено из
+// umbrella_parity.hpp. Тонкие обёртки поверх CPlayer/Players, без нового ABI.
+namespace Player {
+inline CPlayer Local() noexcept { return Players::Local(); }
+inline CPlayer ById(int32_t id) noexcept { return Players::ById(id); }
+inline PlayerNeutralInfoAbi GetNeutralInfo(const CPlayer &p) noexcept {
+  return p.NeutralInfo();
+}
+// COFF-safe core: writes into caller-provided storage, returns count.
+inline size_t GetSelectedUnitsInto(std::span<CNPC> out) noexcept {
+  return Players::Local().SelectedUnitsInto(out);
+}
+// Value variant: fully caller-owned, no aliasing across calls.
+// Определение — в dota/query.hpp (там полны UnitStream и CPlayer).
+inline UnitStream<CNPC, 64> GetSelectedUnitsStream() noexcept;
+[[deprecated("Use Player::GetSelectedUnitsInto(out) or "
+             "Player::GetSelectedUnitsStream(): shared static buffer is racy "
+             "under fn::par")]]
+inline std::span<const CNPC> GetSelectedUnits() noexcept {
+  return Players::Local().SelectedUnits();
+}
+inline void AddSelectedUnit(const CNPC &unit) noexcept {
+  Players::Local().AddSelectedUnit(unit);
+}
+inline void ClearSelectedUnits() noexcept {
+  Players::Local().ClearSelectedUnits();
+}
+inline CNPC GetQueryUnit() noexcept { return Players::Local().QueryUnit(); }
+inline void SetQueryUnit(const CNPC &unit) noexcept {
+  Players::Local().SetQueryUnit(unit);
+}
+} // namespace Player
 
 namespace Shop {
 
@@ -970,7 +1003,7 @@ inline size_t AlliedInto(std::span<CCourier> out) noexcept {
   const size_t n = AllInto(std::span<CCourier>(buf, 32));
   size_t out_n = 0;
   for (size_t i = 0; i < n && out_n < out.size(); ++i) {
-    if (buf[i] && buf[i].GetTeamNum() == my_team) {
+    if (buf[i] && buf[i].Team() == my_team) {
       out[out_n++] = buf[i];
     }
   }
@@ -1020,10 +1053,10 @@ inline CCourier Local() noexcept {
       if (buf[i] && buf[i].GetOwner().Id() == lh)
         return buf[i];
     }
-    Enum::TeamNum my_team = CEntity(lh).GetTeamNum();
+    Enum::TeamNum my_team = CEntity(lh).Team();
     if (my_team != Enum::TeamNum::None) {
       for (size_t i = 0; i < n; ++i) {
-        if (buf[i] && buf[i].GetTeamNum() == my_team)
+        if (buf[i] && buf[i].Team() == my_team)
           return buf[i];
       }
     }

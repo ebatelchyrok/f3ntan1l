@@ -1,7 +1,8 @@
 #pragma once
 
 #include "dota/entities.hpp"
-#include "fn/core_stl.hpp"
+#include "dota/query.hpp"
+#include "fn/option.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -67,6 +68,39 @@ inline bool IsSuspectedIllusion(CEntity hero) noexcept {
         return true;
     }
     return !IsConfirmedRealHero(hero);
+}
+
+// ---- High sugar (SAM-76): fog-aware iteration with validity+age gate ----
+//
+// Low-level equivalent — ручной LastSeen-цикл, как в
+// plugins/sam68_tinker_farm.cpp:118-127, plugins/safe_auto_farmer.cpp:176-205
+// или plugins/sam68_ward_tri.cpp:42-56:
+//
+//   for (CHero e : World::Heroes().EnemiesOf(me).Alive()) {
+//     auto seen = awareness::LastSeen(e);
+//     if (!seen || !seen->is_valid) continue;
+//     if (seen->TimeSinceSeen() > 15.0_s) continue;
+//     ... seen->pos, seen->MaxPossibleRadius() ...
+//   }
+//
+// Sugar убирает 4 строки гейта на цикл и чинит их классы ошибок: пропущенная
+// проверка is_valid (протухший стор читается как живой), пропущенный возраст
+// (минутной давности позиция — как текущая). Политики остаются у автора:
+// is_in_fow-фильтр, радиусы и веса — внутри fn, видны LastSeenInfo целиком.
+// Опрос — чтение; подписок, кэшей и скрытого состояния нет. Компонуется с
+// query-цепочками: стрим собирается обычным Where/EnemiesOf/Alive снаружи.
+template <typename T, size_t Cap, typename Fn>
+  requires(std::is_convertible_v<const T &, CEntity> &&
+           std::is_invocable_v<Fn, const T &, const LastSeenInfo &>)
+inline void ForSeen(const UnitStream<T, Cap> &units, Duration max_age,
+                    Fn &&fn) noexcept(std::is_nothrow_invocable_v<
+                                       Fn, const T &, const LastSeenInfo &>) {
+    for (const T &u : units) {
+        auto seen = LastSeen(u);
+        if (!seen || !seen->is_valid) continue;
+        if (seen->TimeSinceSeen() > max_age) continue;
+        fn(u, *seen);
+    }
 }
 
 } // namespace dota::awareness

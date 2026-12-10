@@ -48,25 +48,43 @@ class IndustrialShowcase {
     }};
     rx::BakedCanvas canvas_{rx::BakedCanvas::Create("industrial_hud_badge", ShowcaseConfig::kCanvasSize)};
 
-    async::TaskScope      scope_{};
+    fn::StopSource      stop_{};
+    Task<void>          orbwalk_{};
     GuardTelemetryService telemetry_{};
     GameTime              last_decision_gt_{0.0f};
     EngineTime            last_heartbeat_et_{0.0f};
     Render::FontHandle    font_ = Render::LoadSystemFont(
         Enum::FontFamily::MuseoSansEx, Enum::FontCreate::AntiAlias, Enum::FontWeight::Medium);
 
-    async::CancelToken token_ = scope_.Token();
-
-    Task<void> RunOrbwalkMicro(CHero me, CHero target) {
-        while (token_ && me.IsAlive() && target.IsAlive()) {
+    // SAM-59: the orbwalk action queue is expressed in the single
+    // concurrency model — core order builders emitted as senders and awaited
+    // in this same linear coroutine (SubmitAsync completes on the next game
+    // tick with Result<OrderReceipt, OrderError> as its value). No second
+    // model, no scope-0 Planner bypass. L0 equivalent of each emission:
+    //   orders::Submit(builder)  // Orders_SubmitTagged on the GameTick
+    // Core Submit validates against the generated descriptor table
+    // (MoveToPosition needs Pos, CastNoTarget needs Ability) instead of
+    // claiming Planner channels, so reload cancels via stop_ + orbwalk_
+    // destruction — no scope preemption involved.
+    Task<void> RunOrbwalkMicro(CHero me, CHero target, fn::StopToken stop) {
+        while (!stop.stop_requested() && me.IsAlive() && target.IsAlive()) {
             if (auto phase = me.Item<items::PhaseBoots>(); phase && phase->CanTrigger()) {
-                async::ActionPlanner::CastInstant(me, *phase, Enum::OrderPriority::InstantPhase, scope_);
+                orders::OrderBuilder trigger{};
+                trigger.order = Enum::UnitOrder::CastNoTarget;
+                trigger.issuer = me;
+                trigger.ability = phase->RawAbility();
+                trigger.priority = Enum::OrderPriority::InstantPhase;
+                (void)co_await orders::SubmitAsync(trigger);
             }
-            WorldPos move_goal = target.GetAbsOrigin();
-            async::ActionPlanner::MoveTo(me, move_goal, Enum::OrderPriority::OrbwalkMove, scope_);
+            WorldPos move_goal = target.Pos().ValueOr(Vector{});
+            orders::OrderBuilder step{};
+            step.order = Enum::UnitOrder::MoveToPosition;
+            step.issuer = me;
+            step.pos = move_goal;
+            step.priority = Enum::OrderPriority::OrbwalkMove;
+            (void)co_await orders::SubmitAsync(step);
             FlightRecorder::RecordDecision(
-                "orbwalk_step", me, move_goal,
-                static_cast<uint8_t>(async::ResourceChannel::Movement | async::ResourceChannel::InstantAction),
+                "orbwalk_step", me, move_goal, static_cast<uint8_t>(1 | 8),
                 static_cast<uint16_t>(Enum::OrderPriority::OrbwalkMove));
             co_await WaitTicks{1};
         }
@@ -80,9 +98,14 @@ public:
         return true;
     }
 
+    void OnUnload() {
+        stop_.request_stop(); // кооперативный сигнал orbwalk-циклу на stop-токен
+        orbwalk_.Cancel(); // бросок кадра + abandon pending-диспатча (см. Task::Step/Cancel)
+    }
+
     void OnUpdate() {
         DOTA_ZONE_SCOPED();
-        scope_.Tick();
+        if (orbwalk_.IsRunning()) orbwalk_.Step();
 
         GameTime now_g = Clocks::Game();
         EngineTime now_e = Clocks::Engine();
@@ -92,11 +115,11 @@ public:
 
         CHero me = World::LocalHero();
         if (!me || !me.IsAlive()) {
-            scope_.CancelAll();
+            orbwalk_.Cancel();
             return;
         }
 
-        WorldPos my_pos = me.GetAbsOrigin();
+        WorldPos my_pos = me.Pos().ValueOr(Vector{});
         auto scratch = FrameArena::AllocSpan<WorldPos>(ShowcaseConfig::kMaxScratchTargets);
         size_t count = 0;
 
@@ -106,13 +129,14 @@ public:
                                | query::RealHeroes
                                | query::Within(my_pos, ShowcaseConfig::kEnemyScanRadius.units)) {
             if (count < scratch.size()) {
-                scratch[count++] = enemy.GetAbsOrigin();
+                scratch[count++] = enemy.Pos().ValueOr(Vector{});
             }
-            if (scope_.ActiveCount() == 0) {
-                scope_.SpawnGuarded(
-                    [me, enemy]() noexcept { return me.IsAlive() && enemy.IsAlive(); },
-                    RunOrbwalkMicro(me, enemy),
-                    Enum::OrderPriority::OrbwalkMove);
+            if (!orbwalk_.IsRunning()) {
+                if (!me.IsAlive() || !enemy.IsAlive()) continue;
+                stop_.reset();
+                orbwalk_ = RunOrbwalkMicro(me, enemy, stop_.token());
+                orbwalk_.SetStopToken(stop_.token());
+                orbwalk_.Step();
             }
         }
 
@@ -131,7 +155,7 @@ public:
     void OnDraw() {
         DOTA_ZONE_SCOPED();
         for (CHero enemy : World::EnemyHeroes() | query::Alive | query::RealHeroes) {
-            WorldPos wp = enemy.GetAbsOrigin();
+            WorldPos wp = enemy.Pos().ValueOr(Vector{});
             if (auto sp = Project::ToScreen(wp)) {
                 ui::LayoutBox slot = ui::ResolveAnchor(ui::HudAnchor::TopBarHeroSlot, enemy.PlayerID());
                 ui::LayoutBox padded = slot.Pad(ShowcaseConfig::kSlotPadding);
@@ -143,7 +167,7 @@ public:
                                        Vec2{right_box.max.x, right_box.max.y + ShowcaseConfig::kBadgeHeight},
                                        c, ShowcaseConfig::kBadgeRounding);
                     char buf[24]{};
-                    std::snprintf(buf, sizeof(buf), "HP %d", enemy.Health());
+                    std::snprintf(buf, sizeof(buf), "HP %d", enemy.Health().ValueOr(0));
                     Render::Text(font_, ShowcaseConfig::kFontSize, buf,
                                  Vec2{sp->x, sp->y - ShowcaseConfig::kHpLabelOffsetY}, Color::White());
                 });

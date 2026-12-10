@@ -25,6 +25,7 @@ mod convars;
 mod discover;
 mod engine;
 mod gamedb;
+mod gcmsgs;
 mod heroes;
 #[allow(dead_code)] // ident is wired up by the SpecialKey discovery pass
 mod ident;
@@ -36,6 +37,7 @@ mod schema;
 mod specials;
 mod tail;
 mod units;
+mod views;
 mod vpk;
 
 #[derive(Debug, Deserialize)]
@@ -438,12 +440,15 @@ struct Args {
     suggested_out: Option<String>,
     lua_gamedb: Option<String>,
     game_tables: Option<String>,
+    gc_messages: Option<String>,
+    protobuf_fields: Option<String>,
     domain_ids: Option<String>,
     unit_tables: Option<String>,
     orders: Option<String>,
     schema_enums: Option<String>,
     convars: Option<String>,
     concommands: Option<String>,
+    schema_views: Option<String>,
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -483,10 +488,13 @@ fn parse_args() -> Result<Args, String> {
     let mut suggested_out: Option<String> = None;
     let mut lua_gamedb: Option<String> = None;
     let mut game_tables: Option<String> = None;
+    let mut gc_messages: Option<String> = None;
+    let mut protobuf_fields: Option<String> = None;
     let mut domain_ids: Option<String> = None;
     let mut unit_tables: Option<String> = None;
     let mut orders: Option<String> = None;
     let mut schema_enums: Option<String> = None;
+    let mut schema_views: Option<String> = None;
     let mut convars: Option<String> = None;
     let mut concommands: Option<String> = None;
     let mut rest = std::env::args().skip(1);
@@ -528,10 +536,13 @@ fn parse_args() -> Result<Args, String> {
             "--suggested-out" => suggested_out = rest.next(),
             "--lua-gamedb" => lua_gamedb = rest.next(),
             "--game-tables" => game_tables = rest.next(),
+            "--gc-messages" => gc_messages = rest.next(),
+            "--protobuf-fields" => protobuf_fields = rest.next(),
             "--domain-ids" => domain_ids = rest.next(),
             "--unit-tables" => unit_tables = rest.next(),
             "--orders" => orders = rest.next(),
             "--schema-enums" => schema_enums = rest.next(),
+            "--schema-views" => schema_views = rest.next(),
             "--convars" => convars = rest.next(),
             "--concommands" => concommands = rest.next(),
             "--help" | "-h" => {
@@ -598,12 +609,15 @@ fn parse_args() -> Result<Args, String> {
         suggested_out,
         lua_gamedb,
         game_tables,
+        gc_messages,
+        protobuf_fields,
         domain_ids,
         unit_tables,
         orders,
         schema_enums,
         convars,
         concommands,
+        schema_views,
     })
 }
 
@@ -2400,6 +2414,14 @@ fn run() -> Result<(), String> {
         write_or_check(&args.out, &text, text.len(), args.strict, args.check)?;
         return Ok(());
     }
+    if args.emit == "gc-messages" {
+        let (text, count) = gcmsgs::emit_gc_messages(
+            args.gc_messages.clone(),
+            args.protobuf_fields.clone(),
+            args.schema_enums.clone(),
+        )?;
+        return write_or_check(&args.out, &text, count, args.strict, args.check);
+    }
     if args.emit == "ability-stems" {
         let stems = emit_ability_stems(
             args.canonical.clone(),
@@ -2461,6 +2483,13 @@ fn run() -> Result<(), String> {
     }
     if args.emit == "ability-specials" {
         let (text, count) = specials::emit_specials(args.vpk_dir.as_deref())?;
+        return write_or_check(&args.out, &text, count, args.strict, args.check);
+    }
+    if args.emit == "schema-views" {
+        let (text, count) = views::emit_schema_views(
+            args.schema_views.clone(),
+            args.class_tables.clone(),
+        )?;
         return write_or_check(&args.out, &text, count, args.strict, args.check);
     }
     if args.emit == "abilities" {

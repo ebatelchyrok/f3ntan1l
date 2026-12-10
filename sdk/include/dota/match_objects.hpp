@@ -28,7 +28,9 @@
 #include "dota/monitors.hpp"
 #include "dota/player_economy.hpp"
 #include "dota/query.hpp"
+#include "fn/option.hpp"
 #include "fn/span.hpp"
+#include "fn/vec.hpp"
 
 namespace dota::human {
 
@@ -56,7 +58,7 @@ public:
 
   // Bind an explicit C_DOTATeam entity for exact scoreboard reads.
   static Team FromHandle(dota::Handle team_entity) noexcept {
-    const Enum::TeamNum t = dota::CEntity(team_entity).GetTeamNum();
+    const Enum::TeamNum t = dota::CEntity(team_entity).Team();
     return Team(t, team_entity);
   }
 

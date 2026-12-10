@@ -2,7 +2,7 @@
 
 #include "dota/async.hpp"
 #include "dota/entities.hpp"
-#include "fn/core_stl.hpp"
+#include "fn/option.hpp"
 
 #include <cmath>
 #include <cstdint>
@@ -47,11 +47,14 @@ inline float ScoreCandidate(
             const float interval = self.BaseAttackTime().seconds / safe_aspd;
             float per_hit = self.EstimatedAttackDamageTo(enemy, false).value;
             if (per_hit < 1.0f) per_hit = 1.0f;
-            const float hp_pool = static_cast<float>(enemy.GetHealth()) +
-                                  enemy.GetBarrier(Enum::DamageType::Physical);
+            const float hp_pool =
+                static_cast<float>(enemy.Health().ValueOr(0)) +
+                enemy.GetBarrier(Enum::DamageType::Physical);
             const float dist_beyond_range =
-                self.Pos().Dist2D(enemy.Pos()) - static_cast<float>(self.GetAttackRange());
-            const float ms = self.GetMoveSpeed();
+                self.Pos().ValueOr(Vector{}).Dist2D(
+                    enemy.Pos().ValueOr(Vector{})) -
+                self.AttackRange().units;
+            const float ms = self.MoveSpeed();
             const float approach =
                 dist_beyond_range > 0.0f
                     ? (dist_beyond_range / (ms > 100.0f ? ms : 300.0f))
@@ -66,10 +69,12 @@ inline float ScoreCandidate(
         }
 
         case TargetPriority::ClosestToHero:
-            return self.Pos().DistanceSqr2D(enemy.Pos());
+            return self.Pos().ValueOr(Vector{}).DistanceSqr2D(
+                enemy.Pos().ValueOr(Vector{}));
 
         case TargetPriority::ClosestToCursor:
-            return cursor_pos.DistanceSqr2D(enemy.Pos());
+            return cursor_pos.DistanceSqr2D(
+                enemy.Pos().ValueOr(Vector{}));
     }
     return enemy.EffectiveHP(Enum::DamageType::Physical);
 }
@@ -85,7 +90,7 @@ inline fn::Option<CHero> SelectTarget(
     const auto enemies = self.GetHeroesInRadius(range, Enum::TeamType::Enemy, true, true);
     if (enemies.empty()) return {};
 
-    Vec3 cursor_pos = self.Pos();
+    Vec3 cursor_pos = self.Pos().ValueOr(Vector{});
     if (prio == TargetPriority::ClosestToCursor && detail::g_Api && detail::g_Api->Input_GetCursorWorldPos) {
         cursor_pos = detail::g_Api->Input_GetCursorWorldPos();
     }
@@ -153,7 +158,8 @@ public:
         if (hero.CanAttack() && !target.IsAttackImmune() &&
             now >= last_attack_order_time_ + interval - latency &&
             hero.IsInAttackRange(target)) {
-            const float turn = hero.TurnTime(target.Pos()).seconds;
+            const float turn =
+                hero.TurnTime(target.Pos().ValueOr(Vector{})).seconds;
             hero.AttackTarget(target, Enum::OrderPriority::OrbwalkMove);
             last_attack_order_time_ = now;
             attack_windup_until_ = now + swing_time + turn + latency;
@@ -161,7 +167,8 @@ public:
         }
 
         if (!hero.IsInAttackRange(target) && now >= last_move_order_time_ + kMoveOrderThrottleSec) {
-            hero.MoveTo(target.Pos(), Enum::OrderPriority::OrbwalkMove);
+            hero.MoveTo(target.Pos().ValueOr(Vector{}),
+                          Enum::OrderPriority::OrbwalkMove);
             last_move_order_time_ = now;
             return Action::Approach;
         }

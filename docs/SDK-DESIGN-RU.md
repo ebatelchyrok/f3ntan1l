@@ -281,7 +281,7 @@ Boolean-trap хвосты Umbrella/Melonity (`queue, push, execute_fast, identif
 - Воры выбирают жертву случайно (random victim, до K попыток), затем паркуются на condvar с work-announcement — без спин-ожидания в простое и без thundering herd (пробуждение по одному при инъекции, каскадно при fork).
 - Задача — type-erased узел фиксированного размера (указатель на функцию, inline-буфер под состояние до 64 байт, owner-токен, приоритет, stop-токен, дедлайн). Задачи сверх inline-буфера аллоцируются из пула узлов хоста, не из квоты плагина, и не пересекают границу COFF как C++-объекты — только как opaque handle. Это снимает проблему «шаблонная задача не влезает в ABI»: через Jobs ABI ходят только ручки узлов и thunk'и модуля, состояние остаётся в памяти модуля и описывается парой `fn_ptr + ctx`.
 
-**Расширение Jobs ABI.** Нынешних 5 verb'ов недостаточно: `Jobs_ParallelFor` как единственный параллельный примитив заставляет SDK угадывать гранулярность и не даёт ни fork-join, ни приоритетов, ни дедлайнов. Добавляются verb'ы (итого Jobs-группа: 5 существующих + 8 новых, capability `kCapJobs` как сейчас):
+**Расширение Jobs ABI.** Нынешних 5 verb'ов недостаточно: `Jobs_ParallelFor` как единственный параллельный примитив заставляет SDK угадывать гранулярность и не даёт ни fork-join, ни приоритетов, ни дедлайнов. Добавляются verb'ы (итого Jobs-группа: 5 существующих + 8 новых + `Jobs_ParallelForEx` с `min_batch`-подсказкой п.5, capability `kCapJobs` как сейчас):
 
 | Verb | Назначение |
 |---|---|
@@ -293,6 +293,7 @@ Boolean-trap хвосты Umbrella/Melonity (`queue, push, execute_fast, identif
 | `Jobs_NowNs() / Jobs_TickRemainingNs()` | монотонное время пула и остаток бюджета текущего тика (для deadline-aware, §6.6) |
 | `Jobs_SnapshotAcquire(tick) -> SnapHandle / Jobs_SnapshotRelease` | замороженный снапшот мира тика для параллельных чтений (§6.7, механизм М2) |
 | `Jobs_LaneSubmit(lane, task_desc)` | задача в приоритетную полосу (§6.7, механизм М4) |
+| `Jobs_ParallelForEx(count, fn, ctx, min_batch)` | тот же быстрый путь, что `Jobs_ParallelFor`, но вор не делит интервал мельче `min_batch`; 0 = эвристика хоста |
 
 `Jobs_ParallelFor` остаётся как быстрый путь для равномерных циклов (хост внутри режет на батчи и раскладывает по декам), но перестаёт быть единственным.
 
@@ -338,7 +339,7 @@ sync_wait(s) -> Result<T, E>, sync_wait_timeout(...), start_detached(s, owner)
 | Нынешний мир | Судьба |
 |---|---|
 | `fn::exec` (senders) | **База.** Всё остальное — синтаксис над ним. |
-| `fn::Scope/JoinHandle` (task.hpp) | Переписывается как тонкая обёртка: `Scope` = `async_scope` поверх exec + `Jobs_ScopeEnter`; `spawn(fn)` = `start_detached(just_from(fn) \| continues_on(WorkerPool()))` в scope; `JoinAll()` = `sync_wait(when_all(...))`. Публичный синтаксис `task.hpp` сохраняется, реализация — сендеры. |
+| `fn::Scope/JoinHandle` (task.hpp) | Переписывается как тонкая обёртка: `Scope` = `async_scope` поверх exec + `Jobs_ScopeEnter`; `spawn(fn)` = `start_detached(just_from(fn) \| continues_on(WorkerPool()))` в scope; `JoinAll()` = `sync_wait(when_all(...))`. Публичный синтаксис `task.hpp` сохраняется, реализация — сендеры. Пока хост не отдаёт `Jobs_ScopeEnter`, привязка — owner-токен + `StopSource` scope: spawn после stop отклоняется, `JoinAll()` — барьер опроса. |
 | `dota::TaskScope/ActionPlanner` | **Вливается и удаляется как отдельная сущность.** `CancelToken` заменяется `StopToken`; `ActionPlanner` (очередь действий на тики) выражается сендером на `PhaseScheduler<Orders>` с `let_value`-цепочками. Дублирующей семантики не остаётся. |
 | Корутины `dota::Task` | **Синтаксис над сендерами.** `Task<T>` получает `await_transform`: `co_await sender` работает для любого сендера exec; awaiter'ы `WaitTicks/WaitSeconds/WaitUntil` переписываются как сендеры `schedule(GameTick()) \| then(...)` — корутина перестаёт быть отдельной машиной со своим promise-аллокатором (нынешний `kAsyncCoroMagic`-promise на quota-аллокаторе сохраняется как реализация, но семантика — exec). `co_await ability.CastVerified(...)` — awaitable = сендер с каналом `CastError`. |
 | `dota::rx` (Signal/Computed) | Остаётся отдельным реактивным слоем данных (не конкурентность), но его уведомления о пересчёте доставляются сендерами на `GameTickScheduler`, а не собственными колбэками. |

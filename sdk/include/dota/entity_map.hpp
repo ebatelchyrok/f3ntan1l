@@ -1,7 +1,9 @@
 #pragma once
 
 #include "dota/entities.hpp"
-#include "fn/core_stl.hpp"
+#include "fn/crt.hpp"
+#include "fn/mem.hpp"
+#include "fn/option.hpp"
 
 #include <cstddef>
 #include <cstdint>
