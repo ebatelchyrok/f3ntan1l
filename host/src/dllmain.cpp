@@ -176,6 +176,27 @@ FENTANYL_HOST_API uint64_t FentanylJobsOwnerRejectedForTest(uint64_t owner) {
   return host::g_JobSystem.OwnerRejected(owner);
 }
 
+// SAM-117: тест-хуки governor кадра (как остальные *ForTest выше: хостовые
+// экспорты для сьютов, НЕ вербы DOTA_SDK_API_TABLE — ABI плагинов не меняется).
+FENTANYL_HOST_API bool FentanylJobsSetGovernorForTest(bool enabled,
+                                                      bool frame_windows) {
+  return host::g_JobSystem.SetGovernor(enabled, frame_windows);
+}
+
+FENTANYL_HOST_API bool FentanylJobsSetGovernorWindowNsForTest(uint64_t ns) {
+  return host::g_JobSystem.SetGovernorWindowNs(ns);
+}
+
+FENTANYL_HOST_API uint32_t FentanylJobsGovernorActiveForTest() {
+  return host::g_JobSystem.GovernorActiveWorkers();
+}
+
+FENTANYL_HOST_API void FentanylJobsGovernorInjectTickForTest(uint64_t tick_ns,
+                                                             uint64_t cont_ns,
+                                                             uint64_t busy_ns) {
+  host::g_JobSystem.GovernorInjectTickForTest(tick_ns, cont_ns, busy_ns);
+}
+
 FENTANYL_HOST_API void FentanylJobsRestartPool() {
   // Только quiescent-вызов (бенчи): стековые RangeBatch живых вызывающих
   // teardown-путь отпускает лишь после join воркеров, а при detach — вообще

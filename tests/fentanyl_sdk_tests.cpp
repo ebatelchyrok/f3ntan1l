@@ -52,6 +52,8 @@
 
 // SAM-111: трейс-кольцо пула — header-only, зависит только от std/WinAPI.
 #include "../host/src/pool_trace.hpp"
+// SAM-117: governor кадра — чистая функция, header-only без WinAPI.
+#include "../host/src/pool_governor.hpp"
 // SAM-120: топология CPU пула — header-only, зависит только от std/WinAPI.
 #include "../host/src/cpu_topology.hpp"
 #include <memory> // make_unique для 2-МБ колец сьюта (не на стеке)
@@ -86,6 +88,11 @@ struct HostBindings {
   void (*PoolTraceCountersForTest)(host::PoolTraceCountersSnapshot *out) =
       nullptr;
   uint64_t (*JobsOwnerRejected)(uint64_t owner) = nullptr;
+  bool (*JobsSetGovernor)(bool enabled, bool frame_windows) = nullptr;
+  bool (*JobsSetGovernorWindowNs)(uint64_t ns) = nullptr;
+  uint32_t (*JobsGovernorActive)() = nullptr;
+  void (*JobsGovernorInjectTick)(uint64_t tick_ns, uint64_t cont_ns,
+                                 uint64_t busy_ns) = nullptr;
 
   void (*MockReset)() = nullptr;
   void (*MockSetTime)(float game_time, float dota_time, int32_t game_state,
@@ -299,6 +306,14 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
                   h.PoolTraceCountersForTest) &&
          BindProc(h.module, "FentanylJobsOwnerRejectedForTest",
                   h.JobsOwnerRejected) &&
+         BindProc(h.module, "FentanylJobsSetGovernorForTest",
+                  h.JobsSetGovernor) &&
+         BindProc(h.module, "FentanylJobsSetGovernorWindowNsForTest",
+                  h.JobsSetGovernorWindowNs) &&
+         BindProc(h.module, "FentanylJobsGovernorActiveForTest",
+                  h.JobsGovernorActive) &&
+         BindProc(h.module, "FentanylJobsGovernorInjectTickForTest",
+                  h.JobsGovernorInjectTick) &&
          BindProc(h.module, "FentanylMockReset", h.MockReset) &&
          BindProc(h.module, "FentanylMockSetTime", h.MockSetTime) &&
          BindProc(h.module, "FentanylMockSpawnUnit", h.MockSpawnUnit) &&
@@ -18189,6 +18204,292 @@ bool RunSuite121_R6(const HostBindings &host,
   return true;
 }
 
+bool RunSuite117Sam117(const HostBindings &host,
+                       const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 117] SAM-117 governor + frame windows...\n");
+  CHECK(api->Jobs_Spawn != nullptr);
+  CHECK(api->Jobs_Join2 != nullptr);
+  CHECK(host.JobsSetGovernor != nullptr);
+  CHECK(host.JobsSetGovernorWindowNs != nullptr);
+  CHECK(host.JobsGovernorActive != nullptr);
+  CHECK(host.JobsGovernorInjectTick != nullptr);
+
+  // 1. Decide как чистая функция: стабильность/рост/снижение/гистерезис.
+  // Бюджет в тестах — 8 мс (host.Tick ниже идёт с dt=0.008).
+  {
+    using host::FrameWindowOpen;
+    using host::GovernorConfig;
+    using host::GovernorDecide;
+    using host::GovernorWindow;
+    GovernorConfig c{};
+    c.tick_budget_ns = 8000000ULL;
+    auto W = [](uint64_t tick_each, uint64_t cont_each, uint64_t busy_sum) {
+      GovernorWindow w{};
+      w.tick_ns_sum = tick_each * 16;
+      w.cont_ns_sum = cont_each * 16;
+      w.busy_ns_sum = busy_sum;
+      w.ticks = 16;
+      return w;
+    };
+    // Стабильная нагрузка в мёртвой зоне (81% бюджета): колебаний нет.
+    {
+      uint32_t a = 4;
+      for (int i = 0; i < 5; ++i)
+        a = GovernorDecide(W(6500000, 100000, 80000000), c, a, 8);
+      CHECK(a == 4);
+    }
+    // Рост времени тика → снижение на 1.
+    CHECK(GovernorDecide(W(20000000, 1000000, 80000000), c, 4, 8) == 3);
+    // Запас + пул занят → рост на 1.
+    CHECK(GovernorDecide(W(5000000, 100000, 16ULL * 15000000ULL), c, 4, 8) ==
+          5);
+    // Запас, но пул простаивает → hold (лишние воркеры не нужны).
+    CHECK(GovernorDecide(W(5000000, 100000, 1000000), c, 4, 8) == 4);
+    // Середина мёртвой зоны → hold.
+    CHECK(GovernorDecide(W(6000000, 100000, 80000000), c, 4, 8) == 4);
+    // Пол: ниже 1 не опускаем; потолок — N. Critical governor не трогает по
+    // построению (Decide возвращает только число, очередь не меняется).
+    CHECK(GovernorDecide(W(20000000, 1000000, 80000000), c, 1, 8) == 1);
+    CHECK(GovernorDecide(W(5000000, 100000, 16ULL * 15000000ULL), c, 8, 8) ==
+          8);
+    // Доля continuations высока → снижение даже при быстром тике.
+    CHECK(GovernorDecide(W(5000000, 2000000, 80000000), c, 4, 8) == 3);
+    // Пустое окно → hold.
+    CHECK(GovernorDecide(GovernorWindow{}, c, 4, 8) == 4);
+    // Гистерезис: снижение на давлении, затем среднее — без отскока вверх,
+    // и только запас с загрузкой возвращает обратно.
+    {
+      uint32_t a = GovernorDecide(W(8000000, 1000000, 80000000), c, 4, 8);
+      CHECK(a == 3); // 100% бюджета — давление
+      a = GovernorDecide(W(6500000, 1000000, 80000000), c, a, 8);
+      CHECK(a == 3); // 81% — мёртвая зона, дребезга нет
+      a = GovernorDecide(W(5000000, 100000, 16ULL * 15000000ULL), c, a, 8);
+      CHECK(a == 4); // 62% + загрузка — возврат
+    }
+    // Окно кадра: предикат границ.
+    CHECK(!FrameWindowOpen(10, 10));
+    CHECK(FrameWindowOpen(9, 10));
+    CHECK(!FrameWindowOpen(11, 10));
+  }
+
+  // 2. Флаги выключены (дефолт после рестарта): поведение пула идентично
+  // прежнему — все полосы исполняются, join/drain работают, active == N.
+  {
+    host.JobsRestartPool();
+    CHECK(host.JobsSetWorkerCountForTest(4));
+    CHECK(host.JobsSetGovernor(false, false));
+    host.MockReset();
+    host.Tick(400000, 0.008f);
+    std::atomic<int> done{0};
+    suite121::SeqCtx ctx[6];
+    std::atomic<int> mine[6];
+    for (int i = 0; i < 6; ++i) {
+      mine[i].store(-1);
+      ctx[i].global = &done;
+      ctx[i].mine = &mine[i];
+      ctx[i].done = nullptr;
+    }
+    uint64_t h[6]{};
+    for (int i = 0; i < 6; ++i) {
+      dota::JobsTaskDesc d{};
+      d.fn = &suite121::SeqThunk;
+      d.ctx = &ctx[i];
+      d.owner_token = 0xE700ULL;
+      d.lane = static_cast<uint8_t>(i % 3); // все полосы, включая Background
+      h[i] = api->Jobs_Spawn(&d);
+      CHECK(h[i] != 0);
+    }
+    for (int i = 0; i < 6; ++i)
+      api->Jobs_Join2(h[i], 0);
+    CHECK(done.load() == 6);
+    CHECK(host.JobsGovernorActive() == 4);
+    api->Jobs_CancelByOwner(0xE700ULL);
+  }
+
+  // 3. Governor включён (MockWorld-тик + синтетика окна): меняет число
+  // активных, задачи не теряются, drain работает.
+  {
+    host.JobsRestartPool();
+    CHECK(host.JobsSetWorkerCountForTest(4));
+    host.MockReset();
+    host.Tick(410000, 0.008f); // бюджет 8 мс; сэмплов нет (флаг ещё выкл)
+    dota::JobsTaskDesc dn{};
+    dn.fn = &suite121::NoopThunk;
+    dn.owner_token = 0xE710ULL;
+    const uint64_t nh = api->Jobs_Spawn(&dn); // старт пула
+    CHECK(nh != 0);
+    api->Jobs_Join2(nh, 0);
+    CHECK(host.JobsSetGovernor(true, false));
+    CHECK(host.JobsGovernorActive() == 4);
+    // Давление (тик 20 мс при бюджете 8 мс): 4→3→2→1, ниже 1 — никогда.
+    for (int i = 0; i < 16; ++i)
+      host.JobsGovernorInjectTick(20000000, 1000000, 80000000);
+    CHECK(host.JobsGovernorActive() == 3);
+    for (int i = 0; i < 16; ++i)
+      host.JobsGovernorInjectTick(20000000, 1000000, 80000000);
+    CHECK(host.JobsGovernorActive() == 2);
+    for (int i = 0; i < 16; ++i)
+      host.JobsGovernorInjectTick(20000000, 1000000, 80000000);
+    CHECK(host.JobsGovernorActive() == 1);
+    for (int i = 0; i < 16; ++i)
+      host.JobsGovernorInjectTick(20000000, 1000000, 80000000);
+    CHECK(host.JobsGovernorActive() == 1);
+    // При 1 активном все полосы исполняются (Critical первым делом).
+    {
+      std::atomic<int> done{0};
+      suite121::SeqCtx ctx[3];
+      std::atomic<int> mine[3];
+      for (int i = 0; i < 3; ++i) {
+        mine[i].store(-1);
+        ctx[i].global = &done;
+        ctx[i].mine = &mine[i];
+        ctx[i].done = nullptr;
+      }
+      uint64_t h[3]{};
+      for (int i = 0; i < 3; ++i) {
+        dota::JobsTaskDesc d{};
+        d.fn = &suite121::SeqThunk;
+        d.ctx = &ctx[i];
+        d.owner_token = 0xE711ULL;
+        d.lane = static_cast<uint8_t>(i);
+        h[i] = api->Jobs_Spawn(&d);
+        CHECK(h[i] != 0);
+      }
+      for (int i = 0; i < 3; ++i)
+        api->Jobs_Join2(h[i], 0);
+      CHECK(done.load() == 3);
+      api->Jobs_CancelByOwner(0xE711ULL);
+    }
+    // Запас с загрузкой: 1→2→3→4.
+    for (int w = 0; w < 3; ++w) {
+      for (int i = 0; i < 16; ++i)
+        host.JobsGovernorInjectTick(5000000, 100000, 16ULL * 15000000ULL);
+      CHECK(host.JobsGovernorActive() == static_cast<uint32_t>(2 + w));
+    }
+    // Drain: отмена queued-задачи + join возвращается (ничего не потеряно).
+    {
+      std::atomic<int> gate{0}, started{0}, gdone{0};
+      suite57::GateCtx gctx{&gate, &started, &gdone};
+      dota::JobsTaskDesc dg{};
+      dg.fn = &suite57::GateThunk;
+      dg.ctx = &gctx;
+      dg.owner_token = 0xE712ULL;
+      dg.lane = 0;
+      const uint64_t gh = api->Jobs_Spawn(&dg);
+      CHECK(gh != 0);
+      CHECK(suite121::WaitDone(started, 1, 10000));
+      std::atomic<int> bg{0};
+      suite121::FlagCtx bctx{&bg};
+      dota::JobsTaskDesc db{};
+      db.fn = &suite121::FlagThunk;
+      db.ctx = &bctx;
+      db.owner_token = 0xE713ULL;
+      db.lane = 2;
+      const uint64_t bh = api->Jobs_Spawn(&db);
+      CHECK(bh != 0);
+      api->Jobs_CancelByOwner(0xE713ULL);
+      gate.store(1, std::memory_order_release);
+      api->Jobs_Join2(gh, 0);
+      api->Jobs_Join2(bh, 0); // отменённая в очереди: возвращается, не висит
+      api->Jobs_CancelByOwner(0xE712ULL);
+    }
+    CHECK(host.JobsSetGovernor(false, false));
+    CHECK(host.JobsGovernorActive() == 4);
+    api->Jobs_CancelByOwner(0xE710ULL);
+  }
+
+  // 4. Окна кадра: закрытое окно держит Background, Critical идёт; drain
+  // мимо очередей (отмена+join) работает; открытое окно выпускает.
+  {
+    host.JobsRestartPool();
+    CHECK(host.JobsSetWorkerCountForTest(4));
+    host.MockReset();
+    dota::JobsTaskDesc dn{};
+    dn.fn = &suite121::NoopThunk;
+    dn.owner_token = 0xE720ULL;
+    CHECK(api->Jobs_Spawn(&dn) != 0);
+    api->Jobs_Join2(api->Jobs_Spawn(&dn), 0);
+    CHECK(host.JobsSetGovernor(false, true)); // только окна, governor выкл
+    CHECK(host.JobsSetGovernorWindowNs(0));  // окно нулевое — всегда закрыто
+    host.Tick(500000, 0.008f);
+    // Critical при закрытом окне исполняется.
+    {
+      std::atomic<int> c{0};
+      suite121::FlagCtx cctx{&c};
+      dota::JobsTaskDesc d{};
+      d.fn = &suite121::FlagThunk;
+      d.ctx = &cctx;
+      d.owner_token = 0xE721ULL;
+      d.lane = 0;
+      const uint64_t h = api->Jobs_Spawn(&d);
+      CHECK(h != 0);
+      api->Jobs_Join2(h, 0);
+      CHECK(c.load() == 1);
+      api->Jobs_CancelByOwner(0xE721ULL);
+    }
+    // Background при закрытом окне не выпускается (в очереди, не отказ).
+    std::atomic<int> b{0};
+    suite121::FlagCtx bctx{&b};
+    dota::JobsTaskDesc db{};
+    db.fn = &suite121::FlagThunk;
+    db.ctx = &bctx;
+    db.owner_token = 0xE722ULL;
+    db.lane = 2;
+    const uint64_t bh = api->Jobs_Spawn(&db);
+    CHECK(bh != 0);
+    Sleep(200);
+    CHECK(b.load() == 0);
+    // Открываем окно: длинное + тик → Background завершается.
+    CHECK(host.JobsSetGovernorWindowNs(3600000000ULL));
+    host.Tick(500001, 0.008f);
+    api->Jobs_Join2(bh, 0);
+    CHECK(b.load() == 1);
+    CHECK(host.JobsSetGovernor(false, false));
+    api->Jobs_CancelByOwner(0xE720ULL);
+    api->Jobs_CancelByOwner(0xE722ULL);
+  }
+
+  // 5. Решение governor пишется в трейс (новый вид Governor).
+  {
+    const bool was = host::PoolTraceEnabled();
+    host::SetPoolTraceEnabled(true);
+    host::EnsurePoolTraceCalibrated();
+    host.JobsRestartPool();
+    CHECK(host.JobsSetWorkerCountForTest(4));
+    dota::JobsTaskDesc dn{};
+    dn.fn = &suite121::NoopThunk;
+    dn.owner_token = 0xE730ULL;
+    CHECK(api->Jobs_Spawn(&dn) != 0);
+    api->Jobs_Join2(api->Jobs_Spawn(&dn), 0);
+    CHECK(host.JobsSetGovernor(true, false));
+    const uint64_t t0 = host::PoolTraceRing::ReadTsc();
+    for (int i = 0; i < 16; ++i)
+      host.JobsGovernorInjectTick(20000000, 1000000, 80000000);
+    CHECK(host.JobsGovernorActive() == 3);
+    const uint64_t t1 = host::PoolTraceRing::ReadTsc();
+    const auto path =
+        std::filesystem::temp_directory_path() / "sam117_governor.json";
+    const long long n =
+        host::ExportPoolTraceChromeJson(path.string().c_str(), nullptr, t0, t1);
+    CHECK(n > 0);
+    const std::string json = ReadFile(path);
+    std::error_code ec;
+    std::filesystem::remove(path, ec);
+    CHECK(json.find("\"name\":\"governor\"") != std::string::npos);
+    CHECK(host.JobsSetGovernor(false, false));
+    api->Jobs_CancelByOwner(0xE730ULL);
+    host::SetPoolTraceEnabled(was);
+  }
+
+  CHECK(host.JobsSetGovernor(false, false));
+  CHECK(host.JobsSetScheduling(8, 1, 4096));
+  host.JobsRestartPool();
+  CHECK(host.JobsSetWorkerCountForTest(4));
+  host.MockReset();
+  std::printf("[Suite 117] PASSED\\n");
+  return true;
+}
+
 // SAM-118: per-tick frame memory — FrameSpan, double-buffered arena,
 // quota peak, per-tick allocation counter.
 bool RunSuiteSam118(const HostBindings &host,
@@ -18445,6 +18746,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite94Sam94(host, api);
   ok = ok && RunSuite113Sam113();
   ok = ok && RunSuite121_R6(host, api);
+  ok = ok && RunSuite117Sam117(host, api);
   ok = ok && RunSuite147OwnersTiming();
   ok = ok && RunSuite147Counters(host, api);
   ok = ok && RunSuite84Sam84(host, api);
