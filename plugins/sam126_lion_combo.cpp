@@ -11,7 +11,7 @@
 //   SubmitPhased — PhaseBeacon==Orders ? Order_Submit : pending.Push
 //   Orders     — подписка Topic::OnUpdate с гейтом маяка Orders +
 //                FlushPhased (Order_Submit по очереди)
-// Точка входа — инстанцирование Plugin::Register (не макрос DOTA_SCRIPT);
+// Точка входа — инстанцирование dota::PluginEntry (не макрос DOTA_SCRIPT);
 // ручной DotaPluginEntry остаётся первоклассным (см. plugin-authoring.md).
 //
 // Цели плагинов/BUCK подхватывают файл автоматически (Direct + COFF).
@@ -86,5 +86,5 @@ inline constexpr auto kSam126Lion = Plugin<Sam126LionCombo>{
 
 DOTA_EXPORT_ATTR bool DotaPluginEntry(const dota::detail::CoreApiTable *api,
                                       dota::PluginCallbacks *out_cb) {
-  return kSam126Lion.Register(api, out_cb);
+  return dota::PluginEntry(api, out_cb, kSam126Lion);
 }

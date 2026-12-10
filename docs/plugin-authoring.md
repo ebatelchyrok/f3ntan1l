@@ -696,7 +696,7 @@ inline constexpr auto kPlugin = Plugin<LionCombo>{
 };
 DOTA_EXPORT_ATTR bool DotaPluginEntry(const dota::detail::CoreApiTable* api,
                                       dota::PluginCallbacks* out_cb) {
-  return kPlugin.Register(api, out_cb);
+  return PluginEntry(api, out_cb, kPlugin); // инстанцирование, не макрос
 }
 ```
 
@@ -707,23 +707,25 @@ DOTA_EXPORT_ATTR bool DotaPluginEntry(const dota::detail::CoreApiTable* api,
 
 | Форма | Low-level эквивалент |
 |---|---|
-| `Think` | подписка `Topic::OnUpdate` (тело — решение, без эмита) |
+| `Think` | та же подписка, но вызов только пока `PhaseBeacon` — `Think` |
 | `Orders` | та же подписка, но вызов только пока `PhaseBeacon` — `Orders` |
 | `Draw` | подписка `Topic::OnDraw` (ордеров у тика нет — не скомпилируется) |
-| `OnEvent(const E&)` | подписка топика события с тем же декодом payload, что `AutoWire` |
-| `Tick<Orders>::Orders().Submit(ev)` | прямой `Order_Submit` (маяк уже `Orders`) |
-| `Tick::Spawn(fn)` | `Jobs_EnqueueMainTick` с owner-токеном; висящие отменяются при выгрузке |
+| `OnEvent(const E&)` | подписка топика события с тем же декодом payload, что `AutoWire`; каталог — все одноаргументные события (`EntityHurt`, `Overhead`, `GameEventView`, ...), чужой `E` — `static_assert` с подсказкой |
+| `Tick<Orders>::Orders().Submit(ev)` | прямой `Order_Submit` (маяк уже `Orders`); вне фазы — дроп с диагностикой |
+| `Tick::Spawn(fn)` | `Jobs_EnqueueMainTick` с owner-токеном + трекер; висящие освобождаются sweep'ом при выгрузке |
+| `Tick::Spawn(task)` | корутина `dota::Task<void>` (§3.1): кадр в квоте, шаг на игровом тике, отмена при выгрузке |
 | подписки | `SubscribeTrackedHook` + учёт + `Jobs_CancelByOwner`; `OnUnload`-путь `RegisterPluginImpl` снимает всё гарантированно |
 
-Опечатка в узнаваемом имени (`Think`/`Draw`/`Orders` с чужой сигнатурой) —
-`static_assert` с ожидаемой сигнатурой, а не тихое игнорирование.
-Классические `On*` вяжет тот же `AutoWire`: старые плагины и смешанная
-форма (`Think` + `OnEntityHurt`) работают без правок.
+Опечатка в узнаваемом имени (`Think`/`Draw`/`Orders` с чужой сигнатурой,
+одиночный `OnEvent` с типом вне каталога) — `static_assert` с ожидаемой
+сигнатурой, а не тихое игнорирование. Классические `On*` вяжет тот же
+`AutoWire`: старые плагины и смешанная форма (`Think` + `OnEntityHurt`)
+работают без правок.
 
 Спуск на low-level: напишите `DotaPluginEntry` руками через
 `AutoWireCallbacks` + `SubscribeTrackedHook` (см. `menu_and_callbacks.hpp`) —
 путь первоклассный и остаётся рабочим. `DOTA_SCRIPT` для новой формы не
-нужен (точку входа порождает инстанцирование `Plugin::Register`, не макрос).
+нужен (точку входа порождает инстанцирование `PluginEntry<T>`, не макрос).
 
 Ограничение: отдельного топика фаз у хоста пока нет, поэтому `Orders`
 срабатывает на `OnUpdate` с гейтом по маяку; хост должен выставлять маяк и

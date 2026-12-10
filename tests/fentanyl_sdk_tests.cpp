@@ -13184,6 +13184,15 @@ bool RunSuite43Sam126(const HostBindings &host,
   CHECK(got[0].target_unit == Handle{axe_raw});
   CHECK(plug->PendingSize() == 0);
 
+  // Tick::Spawn: висящие продолжения (callable + корутина §3.1) не текут,
+  // если выгрузка застала их в очереди: Jobs_CancelByOwner дропает очередь
+  // без вызова Thunk, квоту и деструктор Fn возвращает sweep трекера.
+  const size_t quota_before_spawn = api->Crt_GetQuotaUsedBytes();
+  dota::Tick<dota::TickPhase::Think> think_tick{};
+  think_tick.Spawn([]() noexcept {});
+  think_tick.Spawn(dota::Task<void>::Completed());
+  CHECK(api->Crt_GetQuotaUsedBytes() > quota_before_spawn);
+
   // Выгрузка: OnUnload + снятие всех подписок плагина. Дальнейшие
   // публикации топиков — тишина (подписки мертвы, падений нет).
   cb.OnUnload(cb.instance);

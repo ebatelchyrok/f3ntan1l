@@ -356,6 +356,17 @@ static_assert(requires(Tick<TickPhase::Think> t) {
 static_assert(!requires(Tick<TickPhase::Draw> t) {
   t.Spawn([]() noexcept {});
 });
+// Spawn(task): корутина §3.1 — t.Spawn(Combo(me, target)) идёт перегрузкой
+// под Task<void> (шаблонный Spawn(Fn&&) её не забирает); у Draw её нет.
+static_assert(requires(Tick<TickPhase::Think> t, Task<void> c) {
+  t.Spawn(std::move(c));
+});
+static_assert(requires(Tick<TickPhase::Orders> t, Task<void> c) {
+  t.Spawn(std::move(c));
+});
+static_assert(!requires(Tick<TickPhase::Draw> t, Task<void> c) {
+  t.Spawn(std::move(c));
+});
 
 // Обнаружение колбэков: верные сигнатуры находятся, опечатки — нет
 // (опечатка с узнаваемым именем падает в RegisterPlugin на static_assert
@@ -382,5 +393,28 @@ static_assert(!HasThink<ProbeTypo>);
 static_assert(kHasDrawName<ProbeTypo>);
 static_assert(!HasDraw<ProbeTypo>);
 static_assert(!kHasOrdersName<ProbeTypo>);
+// SAM-126: те же условия, что стоят в static_assert'ах RegisterPlugin, —
+// опечатка с узнаваемым именем отклоняется с подсказкой ожидаемой
+// сигнатуры, а не игнорируется молча (§3.3, практика SAM-76: срабатывание
+// гарда доказывается static_assert, сам RegisterPlugin с опечаткой не
+// инстанцируется — он бы не собрался по дизайну).
+static_assert(kHasThinkName<ProbeTypo> && !HasThink<ProbeTypo>);
+static_assert(kHasDrawName<ProbeTypo> && !HasDraw<ProbeTypo>);
+static_assert(!kHasOrdersName<ProbeTypo> && !HasOrders<ProbeTypo>);
+// OnEvent с типом вне каталога — та же диагностика (список поддержанных E
+// в сообщении static_assert RegisterPlugin).
+struct ProbeBadEvent {
+  void OnEvent(const CEntity &) {}
+};
+static_assert(kHasOnEventName<ProbeBadEvent>);
+static_assert(!HasAnyOnEvent<ProbeBadEvent>);
+// Позитивная ветка того же условия: E из каталога wire'ится, игнора нет.
+struct ProbeOverhead {
+  void OnEvent(const OverheadEvent &) {}
+};
+static_assert(kHasOnEventName<ProbeOverhead>);
+static_assert(HasAnyOnEvent<ProbeOverhead>);
+static_assert(HasOnEvent<ProbeOverhead, OverheadEvent>);
+static_assert(!HasOnEvent<ProbeOverhead, EntityHurtEvent>);
 
 } // namespace
