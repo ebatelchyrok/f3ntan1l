@@ -17432,7 +17432,8 @@ bool RunSuite84Sam84(const HostBindings& host,
 // YieldNow-счётчик доказывает помощь пулу); детерминированный yield через
 // handshake; Channel SPSC — порядок, MPSC — без потерь/дублей (доставка на
 // пул и на игровой тик), переполнение, Close->stopped+drain; Event/Latch —
-// все ждущие ровно один раз; AtomicCell<16> — без разрывов.
+// все ждущие ровно один раз (счётчик терминалов 4b/5b); AtomicCell<16> —
+// без разрывов (два писателя); Once — ровно один исполнитель + TryCallOnce.
 namespace suite122 {
 struct EightCtx {
   fn::Mutex* m = nullptr;
@@ -17568,11 +17569,36 @@ bool PumpUntil(const HostBindings& host, Ready ready, uint32_t base_tick) {
   }
   return ready();
 }
+// Считающий receiver без GetEnv (пустой env: ни stop, ни deadline) —
+// ловит двойной терминал waiter'а, который AsyncSlot/TakeResult не покажет
+// (второй SetValue там молча перезаписал бы результат).
+struct CountVoid {
+  uint32_t values = 0;
+  uint32_t stops = 0;
+  uint32_t errors = 0;
+  void SetValue() noexcept { ++values; }
+  void SetStopped() noexcept { ++stops; }
+  void SetError(fn::exec::ExecError) noexcept { ++errors; }
+};
+struct OnceCtx {
+  fn::Once* once = nullptr;
+  std::atomic<uint32_t>* ran = nullptr;
+  std::atomic<uint32_t>* trues = nullptr;
+};
+void OnceThunk(void* ctx) noexcept {
+  auto* c = static_cast<OnceCtx*>(ctx);
+  auto body = [c]() noexcept {
+    c->ran->fetch_add(1, std::memory_order_relaxed);
+  };
+  if (c->once->CallOnce(body)) {
+    c->trues->fetch_add(1, std::memory_order_relaxed);
+  }
+}
 } // namespace suite122
 
 bool RunSuite122Sam122(const HostBindings& host,
                        const dota::detail::CoreApiTable* api) {
-  std::printf("[Suite 122] SAM-122 pool-aware sync: Mutex/Channel/Event/Latch/AtomicCell...\\n");
+  std::printf("[Suite 122] SAM-122 pool-aware sync: Mutex/Channel/Event/Latch/AtomicCell/Once...\\n");
   CHECK(api->Jobs_ParallelFor != nullptr);
   CHECK(api->Jobs_Spawn != nullptr);
   CHECK(api->Jobs_Join2 != nullptr);
@@ -17624,7 +17650,8 @@ bool RunSuite122Sam122(const HostBindings& host,
     CHECK(m.YieldCount() > 0);
   }
   // 2. Channel SPSC: порядок сохраняется (воркер считает, тик забирает).
-  for (int run = 0; run < 5; ++run) {
+  // 100 прогонов по QA-приёмке.
+  for (int run = 0; run < 100; ++run) {
     fn::Channel<uint32_t, 8> ch;
     constexpr uint32_t kN = 8;
     suite122::ProdCtx pctx{&ch, kN};
@@ -17704,7 +17731,8 @@ bool RunSuite122Sam122(const HostBindings& host,
   }
   // 3. Channel MPSC: 256 сообщений с пула продюсеров (ParallelFor),
   // доставка на пул — без потерь и дублей (порядок не проверяется).
-  for (int run = 0; run < 50; ++run) {
+  // 100 прогонов по QA-приёмке.
+  for (int run = 0; run < 100; ++run) {
     fn::Channel<uint32_t, 16, fn::ChannelKind::Mpsc> ch;
     constexpr uint32_t kTotal = 256;
     uint32_t got[kTotal]{};
@@ -17731,7 +17759,8 @@ bool RunSuite122Sam122(const HostBindings& host,
     }
   }
   // 4. Event: все ждущие продолжаются ровно один раз; опоздавший — inline.
-  for (int run = 0; run < 20; ++run) {
+  // 100 прогонов по QA-приёмке; счётчик терминалов ловит двойной вызов.
+  for (int run = 0; run < 100; ++run) {
     fn::Event ev;
     CHECK(!ev.IsSet());
     fn::exec::AsyncSlot<void> slots[4];
@@ -17754,8 +17783,38 @@ bool RunSuite122Sam122(const HostBindings& host,
     auto late_res = late.TakeResult();
     CHECK(late_res.HasValue() && late_res->IsOk());
   }
+  // 4b. Event: ровно один терминал на waiter (считающий receiver).
+  {
+    fn::Event ev;
+    auto op0 = ev.Wait().Connect(suite122::CountVoid{});
+    auto op1 = ev.Wait().Connect(suite122::CountVoid{});
+    auto op2 = ev.Wait().Connect(suite122::CountVoid{});
+    auto op3 = ev.Wait().Connect(suite122::CountVoid{});
+    op0.Start();
+    op1.Start();
+    op2.Start();
+    op3.Start();
+    ev.Fire();
+    ev.Fire(); // повторный Fire — no-op, второго терминала нет
+    bool all_once = false;
+    for (int t = 0; t < 10000 && !all_once; ++t) {
+      host.Tick(2000u + static_cast<uint32_t>(t), 0.033f);
+      all_once = op0.rcvr_.values == 1 && op1.rcvr_.values == 1 &&
+                 op2.rcvr_.values == 1 && op3.rcvr_.values == 1;
+    }
+    CHECK(all_once);
+    CHECK(op0.rcvr_.stops == 0 && op0.rcvr_.errors == 0);
+    CHECK(op1.rcvr_.stops == 0 && op1.rcvr_.errors == 0);
+    CHECK(op2.rcvr_.stops == 0 && op2.rcvr_.errors == 0);
+    CHECK(op3.rcvr_.stops == 0 && op3.rcvr_.errors == 0);
+    auto late = ev.Wait().Connect(suite122::CountVoid{});
+    late.Start(); // опоздавший — inline, без тика
+    CHECK(late.rcvr_.values == 1);
+    CHECK(late.rcvr_.stops == 0 && late.rcvr_.errors == 0);
+  }
   // 5. Latch(3): три CountDown с воркеров будят ждущего ровно один раз.
-  for (int run = 0; run < 20; ++run) {
+  // 100 прогонов по QA-приёмке.
+  for (int run = 0; run < 100; ++run) {
     fn::Latch latch{3};
     CHECK(latch.Count() == 3);
     fn::exec::AsyncSlot<void> slot;
@@ -17778,26 +17837,49 @@ bool RunSuite122Sam122(const HostBindings& host,
     auto res = slot.TakeResult();
     CHECK(res.HasValue() && res->IsOk());
   }
+  // 5b. Latch: ровно один терминал на waiter (считающий receiver).
+  {
+    fn::Latch latch{2};
+    auto op = latch.Wait().Connect(suite122::CountVoid{});
+    op.Start();
+    latch.CountDown();
+    latch.CountDown();
+    latch.CountDown(); // лишний — no-op, второго терминала нет
+    bool once = false;
+    for (int t = 0; t < 10000 && !once; ++t) {
+      host.Tick(3000u + static_cast<uint32_t>(t), 0.033f);
+      once = op.rcvr_.values == 1;
+    }
+    CHECK(once);
+    CHECK(op.rcvr_.stops == 0 && op.rcvr_.errors == 0);
+  }
   // 6. AtomicCell<16 байт>: конкурентные Store/Load без разрывов, 100 прогонов.
+  // Два писателя (разрыв от гонки писателей тоже ловится: инвариант lo==hi
+  // держится только для целых кадров).
   for (int run = 0; run < 100; ++run) {
     fn::AtomicCell<suite122::Pair16> cell;
     cell.Store(suite122::Pair16{0, 0});
     std::atomic<uint32_t> writers_done{0};
     suite122::CellCtx cctx{&cell, &writers_done};
-    dota::JobsTaskDesc d{};
-    d.fn = &suite122::CellWriterThunk;
-    d.ctx = &cctx;
-    d.owner_token = 0x1224ULL;
-    const uint64_t h = api->Jobs_Spawn(&d);
-    CHECK(h != 0);
+    dota::JobsTaskDesc d1{};
+    d1.fn = &suite122::CellWriterThunk;
+    d1.ctx = &cctx;
+    d1.owner_token = 0x1224ULL;
+    dota::JobsTaskDesc d2{};
+    d2.fn = &suite122::CellWriterThunk;
+    d2.ctx = &cctx;
+    d2.owner_token = 0x1224ULL;
+    const uint64_t h1 = api->Jobs_Spawn(&d1);
+    const uint64_t h2 = api->Jobs_Spawn(&d2);
+    CHECK(h1 != 0 && h2 != 0);
     for (int i = 0; i < 5000; ++i) {
       const suite122::Pair16 p = cell.Load();
       CHECK(p.lo == p.hi);
     }
-    api->Jobs_Join2(h, 0);
-    CHECK(writers_done.load(std::memory_order_acquire) == 1);
+    api->Jobs_Join2(h1, h2);
+    CHECK(writers_done.load(std::memory_order_acquire) == 2);
     const suite122::Pair16 fin = cell.Load();
-    CHECK(fin.lo == 5000 && fin.hi == 5000);
+    CHECK(fin.lo == fin.hi);
   }
   // 6b. Узкий путь и CAS: smoke поверх AtomicCell<uint64_t>.
   {
@@ -17812,6 +17894,48 @@ bool RunSuite122Sam122(const HostBindings& host,
     CHECK(!cell.CompareExchange(exp, 4));
     CHECK(exp == 3);
     CHECK(cell.Load() == 3);
+    // Широкий CAS: конкурентные пары не рвутся, контракт expected — текущий.
+    fn::AtomicCell<suite122::Pair16> wide{suite122::Pair16{7, 7}};
+    suite122::Pair16 wexp{7, 7};
+    CHECK(wide.CompareExchange(wexp, suite122::Pair16{8, 8}));
+    CHECK(wide.Load().lo == 8 && wide.Load().hi == 8);
+    wexp = suite122::Pair16{0, 0};
+    CHECK(!wide.CompareExchange(wexp, suite122::Pair16{9, 9}));
+    CHECK(wexp.lo == 8 && wexp.hi == 8);
+  }
+  // 7. Once: ровно один исполнитель из 8 воркеров, 100 прогонов;
+  // TryCallOnce не ждёт и не повторяет готовое.
+  for (int run = 0; run < 100; ++run) {
+    fn::Once once;
+    CHECK(!once.IsDone());
+    std::atomic<uint32_t> ran{0};
+    std::atomic<uint32_t> trues{0};
+    suite122::OnceCtx octx{&once, &ran, &trues};
+    dota::JobsTaskDesc ds[8]{};
+    uint64_t hs[8]{};
+    for (int k = 0; k < 8; ++k) {
+      ds[k].fn = &suite122::OnceThunk;
+      ds[k].ctx = &octx;
+      ds[k].owner_token = 0x1225ULL;
+      hs[k] = api->Jobs_Spawn(&ds[k]);
+      CHECK(hs[k] != 0);
+    }
+    api->Jobs_Join2(hs[0], hs[1]);
+    api->Jobs_Join2(hs[2], hs[3]);
+    api->Jobs_Join2(hs[4], hs[5]);
+    api->Jobs_Join2(hs[6], hs[7]);
+    CHECK(ran.load(std::memory_order_acquire) == 1);
+    CHECK(trues.load(std::memory_order_acquire) == 1);
+    CHECK(once.IsDone());
+  }
+  {
+    fn::Once once;
+    int n = 0;
+    CHECK(once.TryCallOnce([&]() noexcept { ++n; }));
+    CHECK(n == 1);
+    CHECK(!once.TryCallOnce([&]() noexcept { ++n; }));
+    CHECK(n == 1);
+    CHECK(once.IsDone());
   }
   std::printf("[Suite 122] PASSED\\n");
   return true;

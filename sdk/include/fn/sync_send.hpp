@@ -39,6 +39,8 @@ public:
 // (тот же край, что у ContinuesOnState::Dispatch).
 struct WaiterLink {
     WaiterLink* next = nullptr;
+    WaiterLink* prev = nullptr; // двусвязность — Unlink за O(1), без
+                                // линейного прохода под чужим guard'ом
     bool        linked = false; // только под guard владельца очереди
     void*       owner = nullptr; // op*; ставит Start перед Link
     void (*dispatch)(void*) noexcept = nullptr; // терминал op; ставит Start
@@ -55,6 +57,7 @@ struct WaitQueue {
 
     void Link(WaiterLink* w) noexcept {
         w->next   = nullptr;
+        w->prev   = tail_;
         w->linked = true;
         if (tail_) {
             tail_->next = w;
@@ -65,33 +68,35 @@ struct WaitQueue {
     }
 
     void Unlink(WaiterLink* w) noexcept {
-        WaiterLink* prev = nullptr;
-        for (WaiterLink* cur = head_; cur; cur = cur->next) {
-            if (cur == w) {
-                if (prev) {
-                    prev->next = cur->next;
-                } else {
-                    head_ = cur->next;
-                }
-                if (tail_ == cur) {
-                    tail_ = prev;
-                }
-                cur->next   = nullptr;
-                cur->linked = false;
-                return;
-            }
-            prev = cur;
+        if (!w->linked) {
+            return;
         }
+        if (w->prev) {
+            w->prev->next = w->next;
+        } else {
+            head_ = w->next;
+        }
+        if (w->next) {
+            w->next->prev = w->prev;
+        } else {
+            tail_ = w->prev;
+        }
+        w->next   = nullptr;
+        w->prev   = nullptr;
+        w->linked = false;
     }
 
     WaiterLink* PopOne() noexcept {
         WaiterLink* w = head_;
         if (w) {
             head_ = w->next;
-            if (!head_) {
+            if (head_) {
+                head_->prev = nullptr;
+            } else {
                 tail_ = nullptr;
             }
             w->next   = nullptr;
+            w->prev   = nullptr;
             w->linked = false;
         }
         return w;
@@ -101,6 +106,7 @@ struct WaitQueue {
         WaiterLink* h = head_;
         for (WaiterLink* c = h; c; c = c->next) {
             c->linked = false;
+            c->prev   = nullptr;
         }
         head_ = tail_ = nullptr;
         return h;
@@ -133,7 +139,7 @@ class Channel {
     static_assert(N > 0, "fn::Channel capacity must be at least 1");
     static_assert(std::is_nothrow_move_constructible_v<T> ||
                       std::is_nothrow_copy_constructible_v<T>,
-                  "fn::Channel moves (or nothrow-copies) payloads into waiter slots: "
+                  "fn::Channel moves (or nothrow-copies) payloads into waiter/ring slots: "
                   "COFF has no exceptions");
     static_assert(Kind == ChannelKind::Spsc || Kind == ChannelKind::Mpsc,
                   "fn::Channel kind is Spsc or Mpsc");
@@ -185,8 +191,9 @@ public:
                 self->rcvr_.SetStopped();
                 return;
             }
-            // Take отдаёт владение, остаток moved-from умирает со слотом.
-            self->rcvr_.SetValue(self->node_.payload.Take());
+            // TakeFrom отдаёт владение (nothrow по трейтам T, см. PlaceInto),
+            // остаток moved-from умирает со слотом.
+            self->rcvr_.SetValue(Channel::TakeFrom(self->node_.payload));
         }
 
         static void EnqueueLink(sync_detail::WaiterLink* w) noexcept {
@@ -207,8 +214,10 @@ public:
             ch_->guard_.Enter();
             // Инвариант producer'а: ждущие есть только при пустом кольце,
             // поэтому наличие данных исключает очередь — забираем inline.
+            // Перекладка — гарантированно nothrow (см. PlaceInto), секция
+            // guard'а остаётся короткой независимо от тяжести T.
             if (ch_->count_ > 0) {
-                T v = ch_->slots_[ch_->head_].Take();
+                T v = Channel::TakeFrom(ch_->slots_[ch_->head_]);
                 // Возвращаем слот в «пусто»: has=false, moved-from уничтожен.
                 ch_->slots_[ch_->head_].Reset();
                 ch_->head_ = (ch_->head_ + 1) % N;
@@ -256,12 +265,18 @@ public:
 
     // Никогда не ждёт: false — кольцо полно или канал закрыт (fail-closed).
     // Всё общее состояние — под guard (acquire/release на нём).
+    // requires фиксируют nothrow-гарантию каждой перегрузки: конструктор
+    // пользователя отрабатывает в стековый temp вне guard'а (см. PushImpl),
+    // под guard'ом — только nothrow-перекладка через PlaceInto.
     bool TrySend(const T& v) noexcept
-        requires std::is_copy_constructible_v<T> {
+        requires std::is_nothrow_copy_constructible_v<T> {
         return PushImpl(v);
     }
 
-    bool TrySend(T&& v) noexcept { return PushImpl(std::move(v)); }
+    bool TrySend(T&& v) noexcept
+        requires std::is_nothrow_move_constructible_v<T> {
+        return PushImpl(std::move(v));
+    }
 
     // Sender приёма на планировщике получателя (по умолчанию — игровой поток).
     // co_await — в dota::Task; композиция — через exec-адаптеры и AsyncSlot.
@@ -301,8 +316,36 @@ public:
     }
 
 private:
+    // Перекладка stack-temp в занятый слот (только под guard): выбор —
+    // по трейтам T, обе ветви nothrow (гарантия — в requires на TrySend).
+    // Произвольный ctor пользователя сюда не попадает никогда.
+    static void PlaceInto(exec::detail::ValueSlot<T>& dst,
+                          exec::detail::ValueSlot<T>& src) noexcept {
+        if constexpr (std::is_nothrow_move_constructible_v<T>) {
+            dst.Emplace(std::move(*src.Ptr()));
+        } else {
+            dst.Emplace(static_cast<const T&>(*src.Ptr()));
+        }
+    }
+
+    // Обратная перекладка из слота (под guard — в Start, вне guard —
+    // в Dispatch): та же nothrow-гарантия, что у PlaceInto.
+    static T TakeFrom(exec::detail::ValueSlot<T>& src) noexcept {
+        if constexpr (std::is_nothrow_move_constructible_v<T>) {
+            return src.Take();
+        } else {
+            return static_cast<const T&>(*src.Ptr());
+        }
+    }
+
     template <typename U>
     bool PushImpl(U&& u) noexcept {
+        // Пользовательский ctor (копия/перемещение из аргумента) работает
+        // в стековый temp ВНЕ guard'а; под guard'ом — только nothrow-
+        // перекладка через PlaceInto. Критическая секция — десятки
+        // инструкций независимо от тяжести T.
+        exec::detail::ValueSlot<T> tmp;
+        tmp.Emplace(std::forward<U>(u));
         sync_detail::WaiterLink* ready = nullptr;
         guard_.Enter();
         if (closed_) {
@@ -311,11 +354,11 @@ private:
         }
         // Ждущие есть только при пустом кольце: прямая передача в голову очереди.
         if (sync_detail::WaiterLink* w = waiters_.PopOne()) {
-            static_cast<WaiterNode*>(w)->payload.Emplace(std::forward<U>(u));
+            PlaceInto(static_cast<WaiterNode*>(w)->payload, tmp);
             ready = w;
             guard_.Exit();
         } else if (count_ < N) {
-            slots_[(head_ + count_) % N].Emplace(std::forward<U>(u));
+            PlaceInto(slots_[(head_ + count_) % N], tmp);
             ++count_;
             guard_.Exit();
         } else {

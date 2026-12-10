@@ -489,7 +489,8 @@ COFF — проба в `test_omni_plugin.cpp` (аудит Suite 4a, externals н
 | `Channel::Recv` / `RecvSender` | Как sender на планировщике получателя (по умолчанию `GameTickScheduler`): игровой поток не блокируется, продолжение — следующим тиком | Прямая передача ждущему без кольца; иначе 1 слот кольца |
 | `Event::Wait`, `Latch::Wait` | Как sender (там же) | `Fire`/`CountDown` — один steal списка; ждущие — ровно по одному терминалу |
 | `AtomicCell::Load/Store/CAS` | Не ждёт (lock-free CAS-цикл) | ≤8 байт — 1 атомик; 9–16 — `cmpxchg16b`-цикл (seq_cst по построению) |
-| `Once::CallOnce` | Ждёт готовности (pause/yield backoff), однократно | 1 CAS гонки + флаг |
+| `Once::CallOnce` | Ждёт готовности (pause/yield backoff), однократно; только воркер пула | 1 CAS гонки + флаг |
+| `Once::TryCallOnce` | Не ждёт никогда (`false` — чужой init в гонке или уже готово) | 1 CAS |
 
 Порядок памяти прокомментирован в заголовках (`fn/sync.hpp`,
 `fn/sync_send.hpp`): захват — acquire, публикация — release, счётчик
@@ -501,11 +502,23 @@ producer→dispatch переносит хост-очередь планиров�
 `Close` — `false` (fail-closed); `Close` будит ждущих `stopped`, буфер
 дренируется обычным `Recv`; `Latch(0)` отпущен сразу; `AtomicCell`
 3/5/6/7 байт отклоняются static_assert (не нативно-атомарны — дополнить
-до 4/8 или до 9+).
+до 4/8 или до 9+). `ChannelKind` (`Spsc`/`Mpsc`) — контракт вызывающего
+для аудита, а не ветвление реализации: очередь одна под guard'ом, топология
+типом не навязывается. `TrySend` требует nothrow-копию/перемещение
+(по перегрузкам): пользовательский ctor работает вне guard'а, под ним —
+только nothrow-перекладка.
+Совместимость: `fn::Mutex` SAM-84 был алиасом `SpinLock`
+(`lock()/try_lock()/unlock()`); теперь это отдельный класс
+(`Lock(WorkerTag)/TryLock()/Unlock()`), миграция — замена типа на
+`fn::SpinLock` либо вызовов на новый API. `Mutex::Lock` перепроверяет
+поток через `Jobs_IsMainThread` (громкий `FN_ASSERT`, не снимается
+в релизе): пронесённый на игровой поток тег вешает не кадр, а аборт.
 
 Эталоны: рантайм — Suite 122 (Mutex 8 воркеров × 100 прогонов + handshake
-на детерминированный yield; Channel SPSC порядок / MPSC без потерь и
-дублей / переполнение / `Close`→`stopped`+drain; Event/Latch — все ждущие
-ровно один раз; `AtomicCell<16>` — 100 прогонов без разрывов), негативы —
+на детерминированный yield; Channel SPSC порядок × 100 / MPSC без потерь
+и дублей × 100 / переполнение / `Close`→`stopped`+drain; Event/Latch —
+все ждущие ровно один раз × 100 (счётчик терминалов на waiter);
+`AtomicCell<16>` — 100 прогонов без разрывов (два писателя);
+`Once` — ровно один исполнитель × 100), негативы —
 `tests/static_typing.cpp` (`Lock()` без тега не компилируется), COFF —
 проба в `test_omni_plugin.cpp` (аудит Suite 4a).

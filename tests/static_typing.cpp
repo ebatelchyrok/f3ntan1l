@@ -426,6 +426,8 @@ static_assert(requires(fn::Mutex& m, fn::WorkerTag t) { m.Lock(t); });
 static_assert(!requires(fn::Mutex& m) { m.Lock(); });
 static_assert(requires(fn::Mutex& m) { m.TryLock(); });
 static_assert(requires(fn::Mutex& m) { m.Unlock(); });
+static_assert(requires(fn::Once& o) { o.TryCallOnce([]() noexcept {}); });
+static_assert(requires(fn::Once& o) { o.IsDone(); });
 static_assert(requires(fn::Channel<uint32_t, 8>& ch) { ch.TrySend(1u); });
 static_assert(requires(fn::Channel<uint32_t, 8>& ch) { ch.Recv(); });
 static_assert(requires(fn::Channel<uint32_t, 8>& ch) { ch.RecvSender(); });

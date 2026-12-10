@@ -113,6 +113,12 @@ inline WorkerTag OnWorker() noexcept {
 // сигнатуры. Порядок памяти: захват — acquire (видны записи прошлой
 // критической секции), освобождение — release; счётчик yield — relaxed
 // (только наблюдаемость для тестов, в синхронизацию не входит).
+// Совместимость (SAM-84 → SAM-122): раньше `fn::Mutex` был алиасом SpinLock
+// со строчными `lock()/try_lock()/unlock()`; теперь это отдельный класс с
+// `Lock(WorkerTag)/TryLock()/Unlock()`. Старое написание чинится заменой
+// типа на `fn::SpinLock` (сохранён без изменений) либо вызовов — на новый
+// API; блокирующий `lock()` без тега на игровом потоке запрещён дизайном
+// (§2.8: ждать там нечему — только `TryLock`).
 class Mutex {
     std::atomic_flag flag_ = ATOMIC_FLAG_INIT;
     // Сколько раз ожидание доходило до Jobs_YieldNow (релаксированный:
@@ -128,6 +134,16 @@ public:
     Mutex& operator=(const Mutex&) = delete;
 
     void Lock(WorkerTag) noexcept {
+        // Тег можно пронести на игровой поток (он копируемый — захват
+        // задачей), поэтому поток перепроверяется здесь, а не только в
+        // OnWorker: на игровом потоке — громкий FN_ASSERT вместо
+        // повесившей кадр блокировки. FN_ASSERT не снимается в релизе.
+        const auto* api = ::dota::detail::g_Api;
+        if (api && api->Jobs_IsMainThread) {
+            FN_ASSERT(!api->Jobs_IsMainThread(),
+                      "fn::Mutex::Lock is worker-only; on the game thread "
+                      "only TryLock() exists (blocking wait is not a signature there)");
+        }
         uint32_t spins = 0;
         bool stop_seen = false;
         while (flag_.test_and_set(std::memory_order_acquire)) {
@@ -150,6 +166,10 @@ public:
     // Подсказка вместо сигнатуры: блокирующего Lock() без тега воркера не
     // существует — на игровом потоке ждать нельзя. Нужен короткий спин под
     // локом из задачи пула: Lock(fn::OnWorker()). Только проба: TryLock().
+    // Намеренно `= delete`, а не шаблон со static_assert: только deleted
+    // ломает `requires(m.Lock())`, на котором стоит негативный compile-тест
+    // QA (tests/static_typing.cpp); текст подсказки MSVC на deleted не
+    // переносит, поэтому она живёт здесь, в шапке доки и в fn_runtime.md.
     void Lock() = delete;
 
     bool TryLock() noexcept {
@@ -206,10 +226,11 @@ public:
             return storage_.load(std::memory_order_acquire);
         } else {
 #ifdef _MSC_VER
-            // Загрузка через CAS с тем же значением: текущий кадр
-            // возвращается в comparand при первой же неудаче.
+            // Загрузка через CAS тем же значением: comparand стартует с
+            // нулей, актуальный кадр возвращается в него при первой же
+            // неудаче. Общее хранилище plain-циклом не читаем — рядом с
+            // CAS-записями это был бы формальный data race.
             int64_t cur[2] = {0, 0};
-            detail::SyncBytesCopy(cur, storage_.bytes, sizeof(cur));
             while (_InterlockedCompareExchange128(WideDst(), cur[1], cur[0], cur) == 0) {
             }
             T out{};
@@ -219,9 +240,11 @@ public:
             // GNU: seq_cst CAS-цикл тем же значением (нужен cmpxchg16b, на
             // x86-64 хосте есть всегда; COFF идёт через MSVC-ветвь выше).
             __int128* dst = WideDst128();
-            __int128 exp = *dst;
-            while (!__atomic_compare_exchange_n(dst, &exp, exp, false, __ATOMIC_SEQ_CST,
+            __int128 exp = 0;
+            __int128 want = 0;
+            while (!__atomic_compare_exchange_n(dst, &exp, want, false, __ATOMIC_SEQ_CST,
                                                 __ATOMIC_SEQ_CST)) {
+                want = exp;
             }
             T out{};
             detail::SyncBytesCopy(&out, &exp, sizeof(T));
@@ -237,15 +260,16 @@ public:
 #ifdef _MSC_VER
             int64_t want[2] = {0, 0};
             detail::SyncBytesCopy(want, &v, sizeof(T));
+            // comparand — с нулей (см. Load выше): plain-чтения общего
+            // хранилища здесь тоже нет.
             int64_t cur[2] = {0, 0};
-            detail::SyncBytesCopy(cur, storage_.bytes, sizeof(cur));
             while (_InterlockedCompareExchange128(WideDst(), want[1], want[0], cur) == 0) {
             }
 #else
             __int128 want = 0;
             detail::SyncBytesCopy(&want, &v, sizeof(T));
             __int128* dst = WideDst128();
-            __int128 exp = *dst;
+            __int128 exp = 0;
             while (!__atomic_compare_exchange_n(dst, &exp, want, false, __ATOMIC_SEQ_CST,
                                                 __ATOMIC_SEQ_CST)) {
             }
@@ -295,6 +319,9 @@ private:
 // Однократная инициализация без CRT: первый вызвавший выполняет fn,
 // остальные ждут готовности (тот же pause/yield backoff, что у SpinLock).
 // fn обязан быть nothrow: исключение в COFF — __CxxFrameHandler4.
+// Порядок памяти: гонка за старт — CAS acq_rel (победитель видит всё, что
+// было до; проигравшие синхронизируются с флагом), публикация готовности —
+// store release, чтение флага — load acquire (видны записи init-функции).
 class Once {
     // 0 = не начато, 1 = выполняется, 2 = готово.
     std::atomic<uint8_t> state_{0};
@@ -304,6 +331,10 @@ public:
     Once(const Once&) = delete;
     Once& operator=(const Once&) = delete;
 
+    // Блокирующий вариант — только для воркера пула: при гонке ждёт
+    // готовности чужого init (pause/yield backoff). На игровом потоке в
+    // гонке вешает кадр — там только TryCallOnce ниже (или вызов, когда
+    // IsDone() уже true: быстрый путь не ждёт нигде).
     // true = fn выполнен этим вызовом; false = уже было готово (или другой
     // поток выполняет прямо сейчас — тогда ждём и возвращаем false).
     template <typename Fn>
@@ -329,6 +360,25 @@ public:
             } else {
                 _mm_pause();
             }
+        }
+        return false;
+    }
+
+    // Неблокирующий вариант для игрового потока: никогда не ждёт.
+    // true = fn выполнен этим вызовом; false = не выполнен здесь (уже было
+    // готово — см. IsDone() — либо другой поток выполняет прямо сейчас,
+    // тогда повторите позже или дождитесь готовности на воркере через
+    // CallOnce).
+    template <typename Fn>
+    bool TryCallOnce(Fn&& fn) noexcept {
+        static_assert(std::is_nothrow_invocable_v<Fn&>,
+                      "fn::Once requires a nothrow callable (no exceptions in COFF)");
+        uint8_t expect = 0;
+        if (state_.compare_exchange_strong(expect, 1,
+                                           std::memory_order_acq_rel)) {
+            fn();
+            state_.store(2, std::memory_order_release);
+            return true;
         }
         return false;
     }
