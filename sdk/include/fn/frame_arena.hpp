@@ -7,7 +7,9 @@
 // through tick N+1 (host keeps two halves; rollback happens in BeginTick).
 // Overflow returns an empty Option, never a crash.
 // Lifetime guard: FrameSpan<T> is marked fn::is_frame_bound so the
-// Plugin<T> task can reject it inside persistent plugin state.
+// Plugin<T> task can reject it inside persistent plugin state. Raw
+// pointers from data() and user wrappers holding a span are NOT detected
+// by the trait; that check belongs to the Plugin<T> task.
 
 #include "dota/detail/abi_autogen.hpp"
 #include "fn/crt.hpp"
@@ -29,7 +31,7 @@ public:
   constexpr FrameSpan() noexcept = default;
   constexpr FrameSpan(T *ptr, size_t n, uint32_t tick) noexcept
       : ptr_((ptr != nullptr && n != 0) ? ptr : nullptr),
-        n_((ptr != nullptr && n != 0) ? n : 0), tick_(tick) {}
+        n_((ptr != nullptr && n != 0) ? ptr : 0), tick_(tick) {}
 
   constexpr T *data() const noexcept { return ptr_; }
   constexpr size_t size() const noexcept { return n_; }
@@ -37,9 +39,18 @@ public:
   constexpr bool empty() const noexcept { return n_ == 0; }
   constexpr explicit operator bool() const noexcept { return n_ != 0; }
 
-  constexpr T &operator[](size_t i) const noexcept { return ptr_[i]; }
-  constexpr T &front() const noexcept { return ptr_[0]; }
-  constexpr T &back() const noexcept { return ptr_[n_ - 1]; }
+  constexpr T &operator[](size_t i) const noexcept {
+    FN_ASSERT(i < n_, "fn::FrameSpan index out of bounds");
+    return ptr_[i];
+  }
+  constexpr T &front() const noexcept {
+    FN_ASSERT(n_ != 0, "fn::FrameSpan::front on empty span");
+    return ptr_[0];
+  }
+  constexpr T &back() const noexcept {
+    FN_ASSERT(n_ != 0, "fn::FrameSpan::back on empty span");
+    return ptr_[n_ - 1];
+  }
 
   constexpr T *begin() const noexcept { return ptr_; }
   constexpr T *end() const noexcept {
@@ -67,21 +78,27 @@ class FrameArena {
 public:
   // Bump-allocate count default-constructed T on the current tick half.
   // Empty Option when the host arena is missing or the half is full.
-  // T must not need destruction: the arena never runs destructors.
+  // T must be nothrow default-constructible and never need destruction:
+  // the arena runs no destructors, and Alloc itself is noexcept, so a
+  // throwing constructor would terminate instead of reporting.
   template <typename T>
   static Option<FrameSpan<T>> Alloc(size_t count) noexcept {
     static_assert(!std::is_void_v<T>,
                   "fn::FrameArena::Alloc requires an object type");
-    static_assert(std::is_default_constructible_v<T>,
-                  "fn::FrameArena::Alloc requires a default-constructible type");
+    static_assert(std::is_nothrow_default_constructible_v<T>,
+                  "fn::FrameArena::Alloc requires a nothrow "
+                  "default-constructible type");
     static_assert(std::is_trivially_destructible_v<T>,
                   "fn::FrameArena never runs destructors; T must be "
                   "trivially destructible");
     const ::dota::detail::CoreApiTable *api = ::dota::detail::g_Api;
     if (api == nullptr || api->Arena_Alloc == nullptr)
       return Option<FrameSpan<T>>{};
+    const uint32_t tick = (api->GameRules_GetTick != nullptr)
+                              ? api->GameRules_GetTick()
+                              : 0;
     if (count == 0)
-      return Option<FrameSpan<T>>{FrameSpan<T>{nullptr, 0, Tick()}};
+      return Option<FrameSpan<T>>{FrameSpan<T>{nullptr, 0, tick}};
     if (sizeof(T) != 0 && count > SIZE_MAX / sizeof(T))
       return Option<FrameSpan<T>>{};
     void *raw = api->Arena_Alloc(count * sizeof(T), alignof(T));
@@ -90,7 +107,7 @@ public:
     T *ptr = static_cast<T *>(raw);
     for (size_t i = 0; i < count; ++i)
       ::new (ptr + i) T{};
-    return Option<FrameSpan<T>>{FrameSpan<T>{ptr, count, Tick()}};
+    return Option<FrameSpan<T>>{FrameSpan<T>{ptr, count, tick}};
   }
 
   static uint32_t Tick() noexcept {
