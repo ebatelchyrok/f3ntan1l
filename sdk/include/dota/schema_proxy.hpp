@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dota/detail/abi_autogen.hpp"
+#include "dota/jobs.hpp"
 
 namespace dota::detail {
 
@@ -23,6 +24,10 @@ inline T ReadSchemaFieldByChain(Handle h, Hash32 mod_hash,
                                 T fallback = T{}, bool *ok = nullptr) noexcept {
     if (ok) *ok = false;
     if (!h.IsValid() || !g_Api || !g_Api->Schema_ReadField || path.empty()) return fallback;
+    // SAM-84: сущности — только из игрового потока; с воркера читать колонки
+    // SnapshotView (там свой AssertSnapshotReadable). Без верба — no-op.
+    // Проверка после IsValid: невалидный handle сущностью не владеет.
+    ::dota::jobs::ll::assert_main_thread("entity schema read off the game thread");
     if constexpr (std::is_same_v<T, Handle>) {
         CHandle ch{};
         if (g_Api->Schema_ReadField(h, mod_hash, path, &ch, sizeof(ch))) {
@@ -64,6 +69,9 @@ inline bool WriteSchemaFieldByChain(Handle h, Hash32 mod_hash,
                                     std::span<const Hash32> path,
                                     const T &val) noexcept {
     if (!h.IsValid() || !g_Api || !g_Api->Schema_WriteClientField || path.empty()) return false;
+    // SAM-84: запись полей сущностей — только из игрового потока.
+    // Проверка после IsValid: невалидный handle сущностью не владеет.
+    ::dota::jobs::ll::assert_main_thread("entity schema write off the game thread");
     if constexpr (std::is_same_v<T, Handle>) {
         const CHandle wire = CHandle::FromHandle(val);
         return g_Api->Schema_WriteClientField(h, mod_hash, path, &wire, sizeof(wire));
