@@ -678,6 +678,37 @@ void RenderStatusPage(const MenuFrameSnapshot &snap) {
   ImGui::Text("Render calls: %llu",
               static_cast<unsigned long long>(GetRenderCallCount()));
   ImGui::Text("Plugins loaded: %zu", GetModuleManager().PluginCount());
+  // SAM-125: статусы плагинов + перезагрузка упавшего из меню.
+  {
+    std::vector<PluginStatusInfo> plugins;
+    GetModuleManager().PluginStatuses(plugins);
+    for (const PluginStatusInfo &p : plugins) {
+      std::string stem;
+      stem.reserve(p.path.size());
+      const size_t slash = p.path.find_last_of(L"/\\");
+      for (size_t i = (slash == std::wstring::npos) ? 0 : slash + 1;
+           i < p.path.size(); ++i) {
+        const wchar_t c = p.path[i];
+        stem.push_back(c < 128 ? static_cast<char>(c) : '?');
+      }
+      if (p.faulted) {
+        ImGui::TextColored(ImVec4(1.0f, 0.3f, 0.3f, 1.0f),
+                           "FAULTED %s (0x%08X, tick %u)", stem.c_str(),
+                           static_cast<unsigned>(p.fault_code),
+                           static_cast<unsigned>(p.fault_tick));
+        if (!p.report_path.empty()) {
+          ImGui::SameLine();
+          ImGui::TextDisabled("%s", p.report_path.c_str());
+        }
+        ImGui::SameLine();
+        const std::string btn = "Reload##" + stem;
+        if (ImGui::Button(btn.c_str()))
+          GetModuleManager().ReloadPlugin(p.path);
+      } else if (p.loaded) {
+        ImGui::TextDisabled("ok %s", stem.c_str());
+      }
+    }
+  }
 }
 
 void RenderPluginsPage(const MenuTree &tree,
@@ -1009,6 +1040,58 @@ void RenderPerfPage() {
                 static_cast<int>(dd->DisplaySize.x),
                 static_cast<int>(dd->DisplaySize.y));
   }
+  // SAM-147: нагрузка плагинов и счётчики пула. Снапшот собирается только
+  // здесь (страница открыта ⇒ при закрытой стоимость нулевая), кэш 500мс.
+  ImGui::Separator();
+  ImGui::TextUnformatted("Pool load (per plugin)");
+  static PoolTraceOwnersSnapshot perf_snap{};
+  static double perf_snap_at = -1.0;
+  {
+    const double now = ImGui::GetTime();
+    if (perf_snap_at < 0.0 || now - perf_snap_at > 0.5) {
+      perf_snap = g_JobSystem.SnapshotPoolTraceOwners();
+      perf_snap_at = now;
+    }
+  }
+  {
+    const PoolTraceCountersSnapshot &c = perf_snap.counters;
+    ImGui::Text("steals: %llu  parks: %llu  wakes: %llu  "
+                "injector overflows: %llu",
+                static_cast<unsigned long long>(c.steals),
+                static_cast<unsigned long long>(c.parks),
+                static_cast<unsigned long long>(c.wakes),
+                static_cast<unsigned long long>(c.injector_overflows));
+    ImGui::Text("arena: %llu / %llu bytes  tick: %u  budget: %.2f ms",
+                static_cast<unsigned long long>(perf_snap.arena_used),
+                static_cast<unsigned long long>(perf_snap.arena_cap),
+                perf_snap.pool_tick,
+                static_cast<double>(perf_snap.tick_budget_ns) / 1e6);
+  }
+  if (!PoolTraceEnabled())
+    ImGui::TextDisabled("(pool trace off — per-task timings unavailable)");
+  for (const PoolTraceOwnerRow &row : perf_snap.rows) {
+    const char *mod = GetModuleManager().ModuleNameForOwner(row.owner);
+    char name[64]{};
+    if (mod != nullptr)
+      std::snprintf(name, sizeof(name), "%s", mod);
+    else
+      std::snprintf(name, sizeof(name), "owner#%llx",
+                    static_cast<unsigned long long>(row.owner));
+    if (row.over_budget)
+      ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.3f, 0.3f, 1.0f));
+    ImGui::Text("%s  cpu/tick %.3fms  p50 %.3fms  p99 %.3fms  "
+                "q [%u %u %u]  rej %llu  def %llu  quota %llu/%llu",
+                name, row.cpu_per_tick_ns / 1e6,
+                static_cast<double>(row.p50_ns) / 1e6,
+                static_cast<double>(row.p99_ns) / 1e6, row.queued[0],
+                row.queued[1], row.queued[2],
+                static_cast<unsigned long long>(row.admission_rejects),
+                static_cast<unsigned long long>(row.deferred),
+                static_cast<unsigned long long>(row.quota_used),
+                static_cast<unsigned long long>(row.quota_limit));
+    if (row.over_budget)
+      ImGui::PopStyleColor();
+  }
   // SAM-119: запись трейса пула для ui.perfetto.dev. Кольца пишутся всегда
   // (когда трейс включён), кнопка фиксирует 10-секундное окно [t0, now] и
   // выгружает его через ExportPoolTraceChromeJson. Только кнопка и путь.
@@ -1058,6 +1141,20 @@ void RenderPerfPage() {
   }
   if (trace_status[0] != '\0')
     ImGui::TextWrapped("%s", trace_status);
+  // SAM-117: замерочный отчёт о потоках процесса (Source 2, §2.4): перечисление
+  // потоков, имена, модуль стартового адреса, CPU-циклы с привязкой к тикам.
+  // Сессия 10 с идёт в фоне (UI не блокируется), таблица — в лог хоста.
+  ImGui::Separator();
+  ImGui::TextUnformatted("Thread profile (Source 2)");
+  static char thread_status[256]{};
+  if (ImGui::Button("Record thread profile 10s")) {
+    g_JobSystem.StartThreadProfile();
+    std::snprintf(thread_status, sizeof(thread_status),
+                  "Profiling 10s in background; table goes to host log "
+                  "(OutputDebugString).");
+  }
+  if (thread_status[0] != '\0')
+    ImGui::TextWrapped("%s", thread_status);
 }
 
 void RenderAboutPage() {

@@ -419,6 +419,16 @@ float Crt_Sqrt(float x) { return x > 0.0f ? std::sqrt(x) : 0.0f; }
 float Crt_Atan2(float y, float x) { return std::atan2(y, x); }
 
 void Crt_Panic(const char *reason, const char *file, int32_t line) {
+  // SAM-125: FN_ASSERT в dev-сборке не роняет игру — граница SEH переведёт
+  // плагин в Faulted. Здесь: трейс (ниже), оверлей (тост) и данные для отчёта.
+  host::SetLastPanic(reason ? reason : "unknown", file ? file : "?", line);
+  {
+    char toast[192]{};
+    std::snprintf(toast, sizeof(toast), "FN_ASSERT: %s (%s:%d)",
+                  reason ? reason : "unknown", file ? file : "?",
+                  static_cast<int>(line));
+    host::ImGui_Notify(3, toast);
+  }
   char msg[512]{};
   std::snprintf(msg, sizeof(msg), "[Fentanyl PANIC] %s (%s:%d)\n",
                 reason ? reason : "unknown", file ? file : "?", line);

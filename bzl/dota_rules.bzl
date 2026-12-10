@@ -41,6 +41,9 @@ DOTA_COFF_COMPILER_FLAGS = DOTA_BASE_COMPILER_FLAGS + [
     "/GR-",
     "/Zl",
     "/Gy",
+    # SAM-125: PDB рядом с .obj (тот же stem, расширение .pdb): хост ищет его
+    # по конвенции PdbPathForObj без ручных настроек (§8 вопрос 4).
+    "/Zi",
 ]
 
 DOTA_DLL_LINKER_FLAGS = [

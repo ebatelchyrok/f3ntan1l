@@ -451,7 +451,7 @@ std::atomic<bool> g_HostProcessTerminating{false};
 void InvokeJobVoidInner(void (*fn)(void *), void *ctx) noexcept {
   __try {
     fn(ctx);
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
+  } __except (RecordSehFault(GetExceptionCode(), GetExceptionInformation())) {
   }
 }
 
@@ -459,20 +459,38 @@ void InvokeJobVoidSEH(void (*fn)(void *), void *ctx) noexcept {
   PluginDispatchGuard guard(
       CoffEnvForAddress(reinterpret_cast<const void *>(fn)));
   InvokeJobVoidInner(fn, ctx);
+  // SAM-125: крэш задачи пула не убивает воркер (SEH выше уже сработал);
+  // модуль уходит в Faulted, остальные задачи исполняются дальше.
+  uint32_t code = 0;
+  const void *fault_addr = nullptr;
+  if (TakeLastSehFault(&code, &fault_addr)) {
+    CoffEnvironment *fault_env =
+        CoffEnvForAddress(reinterpret_cast<const void *>(fn));
+    HostOnPluginFault(fault_env, code, fault_addr);
+  }
 }
 
 void InvokeJobParItemInner(void (*fn)(void *, uint32_t), void *,
                            uint32_t) noexcept;
 void InvokeJobParItemSEH(void (*fn)(void *, uint32_t), void *ctx,
                          uint32_t idx) noexcept {
+  PluginDispatchGuard guard(
+      CoffEnvForAddress(reinterpret_cast<const void *>(fn)));
   InvokeJobParItemInner(fn, ctx, idx);
+  uint32_t code = 0;
+  const void *fault_addr = nullptr;
+  if (TakeLastSehFault(&code, &fault_addr)) {
+    CoffEnvironment *fault_env =
+        CoffEnvForAddress(reinterpret_cast<const void *>(fn));
+    HostOnPluginFault(fault_env, code, fault_addr);
+  }
 }
 
 void InvokeJobParItemInner(void (*fn)(void *, uint32_t), void *ctx,
                            uint32_t idx) noexcept {
   __try {
     fn(ctx, idx);
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
+  } __except (RecordSehFault(GetExceptionCode(), GetExceptionInformation())) {
   }
 }
 
@@ -779,21 +797,43 @@ dota::Enum::Flow EventBus::Publish(dota::TopicId topic, const void *payload,
                                              payload_size, &flow, &exc_code);
     QueryPerformanceCounter(&t1);
     if (!invoked) {
+      // SAM-125: полный Faulted вместо точечного unsub. Первый крэш модуля
+      // отписывает все его тики/события, отменяет задачи и пишет отчёт.
+      uint32_t code = exc_code;
+      const void *fault_addr = nullptr;
+      TakeLastSehFault(&code, &fault_addr);
+      CoffEnvironment *fault_env =
+          CoffEnvForAddress(reinterpret_cast<const void *>(s.cb));
+      if (fault_env &&
+          HostOnPluginFault(fault_env, code, fault_addr)) {
+        char msg[192]{};
+        std::snprintf(
+            msg, sizeof(msg),
+            "[Fentanyl] SEH exception 0x%08lX in EventBus subscriber "
+            "(topic=0x%llX); plugin stopped with error, report queued\n",
+            static_cast<unsigned long>(code),
+            static_cast<unsigned long long>(topic));
+        OutputDebugStringA(msg);
+        continue;
+      }
       char msg[192]{};
       std::snprintf(msg, sizeof(msg),
                     "[Fentanyl] SEH exception 0x%08lX in EventBus subscriber "
                     "(topic=0x%llX); unsubscribing the crashing callback\n",
-                    static_cast<unsigned long>(exc_code),
+                    static_cast<unsigned long>(code),
                     static_cast<unsigned long long>(topic));
       OutputDebugStringA(msg);
       Unsubscribe(s.id); // disable the crashing plugin callback
+      if (!fault_env)
+        GetModuleManager().MarkDllFaulted(reinterpret_cast<const void *>(s.cb),
+                                          code);
       std::lock_guard<std::mutex> ilock(g_Ind.mtx);
       dota::FlightRecordEntry rec{};
       rec.tick = g_Runtime.tick_count;
       rec.game_time = g_Runtime.game_time;
       rec.category = 3; // Anomaly
       rec.tag_hash =
-          static_cast<uint32_t>(topic ^ static_cast<uint64_t>(exc_code));
+          static_cast<uint32_t>(topic ^ static_cast<uint64_t>(code));
       RecordInternalLocked(rec);
       continue;
     }

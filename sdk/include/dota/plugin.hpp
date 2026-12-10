@@ -307,6 +307,8 @@ constexpr bool HasAnyOnEvent =
     HasOnEvent<T, OverheadEvent> || HasOnEvent<T, TextInputEvent> ||
     HasOnEvent<T, SoundEventAbi> || HasOnEvent<T, GameEventAbi> ||
     HasOnEvent<T, events::GameEventView> ||
+    HasOnEvent<T, events::EntityHurt> || HasOnEvent<T, events::LastHit> ||
+    HasOnEvent<T, events::DotaItemPurchased> ||
     HasOnEvent<T, GameEventExAbi>;
 
 namespace detail_plugin {
@@ -440,6 +442,50 @@ template <typename T> void WireOnEvents(T *inst, int32_t prio) noexcept {
             const events::GameEventView v(
                 static_cast<const GameEventExAbi *>(payload));
             static_cast<T *>(p)->OnEvent(v);
+          }
+          return Enum::Flow::Continue;
+        },
+        inst, prio);
+  }
+  // SAM-139: thin typed events (RAII via SubscribeTrackedHook, same unload
+  // sweep as above; id-filtered so one subscriber never sees another event).
+  if constexpr (HasOnEvent<T, events::EntityHurt>) {
+    detail::SubscribeTrackedHook(
+        Topic::OnGameEventEx,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(GameEventExAbi)) {
+            const auto e = events::EntityHurt::From(
+                static_cast<const GameEventExAbi *>(payload));
+            if (e.Valid())
+              static_cast<T *>(p)->OnEvent(e);
+          }
+          return Enum::Flow::Continue;
+        },
+        inst, prio);
+  }
+  if constexpr (HasOnEvent<T, events::LastHit>) {
+    detail::SubscribeTrackedHook(
+        Topic::OnGameEventEx,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(GameEventExAbi)) {
+            const auto e = events::LastHit::From(
+                static_cast<const GameEventExAbi *>(payload));
+            if (e.Valid())
+              static_cast<T *>(p)->OnEvent(e);
+          }
+          return Enum::Flow::Continue;
+        },
+        inst, prio);
+  }
+  if constexpr (HasOnEvent<T, events::DotaItemPurchased>) {
+    detail::SubscribeTrackedHook(
+        Topic::OnGameEventEx,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(GameEventExAbi)) {
+            const auto e = events::DotaItemPurchased::From(
+                static_cast<const GameEventExAbi *>(payload));
+            if (e.Valid())
+              static_cast<T *>(p)->OnEvent(e);
           }
           return Enum::Flow::Continue;
         },

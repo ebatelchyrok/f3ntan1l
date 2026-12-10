@@ -86,7 +86,7 @@ bool CallEntryInner(EntryFn fn, const dota::detail::CoreApiTable *api,
   bool ok = false;
   __try {
     ok = fn(api, cb);
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
+  } __except (RecordSehFault(GetExceptionCode(), GetExceptionInformation())) {
     ok = false;
   }
   return ok;
@@ -96,14 +96,24 @@ bool CallEntrySEH(EntryFn fn, const dota::detail::CoreApiTable *api,
                   dota::PluginCallbacks *cb,
                   const CoffEnvironment *env) noexcept {
   PluginDispatchGuard guard(env);
-  return CallEntryInner(fn, api, cb);
+  const bool ok = CallEntryInner(fn, api, cb);
+  if (!ok) {
+    // Load-time: модуль ещё не активен, изолировать нечего — только гасим
+    // TLS, чтобы чужой крэш не подобрала следующая граница этого потока.
+    uint32_t code = 0;
+    const void *addr = nullptr;
+    void *stack[64]{};
+    TakeLastSehFault(&code, &addr);
+    TakeLastSehStack(stack, 64);
+  }
+  return ok;
 }
 
 bool CallOnLoadInner(OnLoadFn fn, void *instance) noexcept {
   bool ok = true;
   __try {
     ok = fn(instance);
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
+  } __except (RecordSehFault(GetExceptionCode(), GetExceptionInformation())) {
     ok = false;
   }
   return ok;
@@ -112,13 +122,21 @@ bool CallOnLoadInner(OnLoadFn fn, void *instance) noexcept {
 bool CallOnLoadSEH(OnLoadFn fn, void *instance,
                    const CoffEnvironment *env) noexcept {
   PluginDispatchGuard guard(env);
-  return CallOnLoadInner(fn, instance);
+  const bool ok = CallOnLoadInner(fn, instance);
+  if (!ok) {
+    uint32_t code = 0;
+    const void *addr = nullptr;
+    void *stack[64]{};
+    TakeLastSehFault(&code, &addr);
+    TakeLastSehStack(stack, 64);
+  }
+  return ok;
 }
 
 void CallOnUnloadInner(OnUnloadFn fn, void *instance) noexcept {
   __try {
     fn(instance);
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
+  } __except (RecordSehFault(GetExceptionCode(), GetExceptionInformation())) {
   }
 }
 
@@ -126,6 +144,11 @@ void CallOnUnloadSEH(OnUnloadFn fn, void *instance,
                      const CoffEnvironment *env) noexcept {
   PluginDispatchGuard guard(env);
   CallOnUnloadInner(fn, instance);
+  uint32_t code = 0; // unload-путь: только гасим TLS, как выше
+  const void *addr = nullptr;
+  void *stack[64]{};
+  TakeLastSehFault(&code, &addr);
+  TakeLastSehStack(stack, 64);
 }
 
 // --- Controlled external table ---
@@ -1656,6 +1679,7 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
     auto mod = std::make_unique<CoffModule>();
     mod->env.module_id = ModuleIdForPath(CanonicalPath(path));
     mod->env.path = CanonicalPath(path);
+    mod->env.pdb_path = PdbPathForObj(mod->env.path);
     mod->env.generation = 1;
     mod->env.capabilities = caps;
     mod->env.quota_limit.store(
@@ -1836,6 +1860,11 @@ bool ModuleManager::ReloadCoffAt(size_t index) {
   }
   slot.on_unload_called = false; // новое поколение — новый OnUnload
   slot.loaded = true;
+  // SAM-125: успешный reload гасит Faulted — плагин снова в работе.
+  slot.faulted = false;
+  slot.fault_code = 0;
+  slot.fault_tick = 0;
+  slot.fault_report.clear();
   return true;
 }
 
@@ -2012,6 +2041,129 @@ bool ModuleManager::ModuleStats(const std::wstring &path,
   return false;
 }
 
+// SAM-125: Faulted-статусы для меню + изоляция упавшего модуля.
+void ModuleManager::PluginStatuses(std::vector<PluginStatusInfo> &out) {
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  for (auto &m : coff_modules_) {
+    PluginStatusInfo s{};
+    s.path = m->env.path;
+    s.loaded = m->loaded;
+    s.faulted = m->faulted;
+    s.fault_code = m->fault_code;
+    s.fault_tick = m->fault_tick;
+    s.report_path = m->fault_report;
+    out.push_back(std::move(s));
+  }
+  for (auto &d : dll_modules_) {
+    PluginStatusInfo s{};
+    s.path = d.original_path;
+    s.loaded = true;
+    s.faulted = d.faulted;
+    s.fault_code = d.fault_code;
+    out.push_back(std::move(s));
+  }
+}
+
+// Первый крэш побеждает: находка + установка флага под замком, вся очистка
+// (event bus, меню, net, задачи) — после, уже без mtx_, своим порядком локов.
+// Образ не трогаем: он нужен символизатору и последующему ReloadPlugin.
+bool ModuleManager::MarkFaultedByEnv(const CoffEnvironment *env,
+                                    uint32_t code, const void *fault_addr,
+                                    CrashReportSnapshot *out_snap) {
+  if (!env || !out_snap)
+    return false;
+  void *image_base = nullptr;
+  size_t image_size = 0;
+  uint64_t module_id = 0;
+  uint64_t owner_token = 0;
+  std::vector<uint64_t> widgets;
+  std::vector<uint64_t> intercepts;
+  {
+    std::lock_guard<std::recursive_mutex> lock(mtx_);
+    CoffModule *found = nullptr;
+    for (auto &m : coff_modules_) {
+      if (&m->env == env) {
+        found = m.get();
+        break;
+      }
+    }
+    if (!found || !found->loaded || found->faulted)
+      return false;
+    found->faulted = true;
+    found->fault_code = code;
+    found->fault_tick = CurrentTickCount();
+    image_base = found->image.image_base;
+    image_size = found->image.image_size;
+    module_id = found->env.module_id;
+    owner_token = found->env.owner_token.load(std::memory_order_relaxed);
+    widgets = found->env.menu_widgets;
+    intercepts = found->env.net_intercepts;
+    CrashReportSnapshot snap{};
+    snap.plugin_path = found->env.path;
+    snap.pdb_path = found->env.pdb_path;
+    if (found->image.callbacks.name)
+      snap.plugin_name = found->image.callbacks.name;
+    snap.module_id = module_id;
+    snap.generation = found->env.generation;
+    snap.api_version = found->image.callbacks.api_version;
+    snap.api_pin = found->image.callbacks.api_pin;
+    snap.code = code;
+    snap.tick = found->fault_tick;
+    snap.fault_addr = fault_addr;
+    snap.image_base = image_base;
+    snap.image_size = image_size;
+    snap.owner_token = owner_token;
+    *out_snap = std::move(snap);
+  }
+  if (image_base && image_size)
+    GetEventBus().UnsubscribeInRange(reinterpret_cast<uintptr_t>(image_base),
+                                    reinterpret_cast<uintptr_t>(image_base) +
+                                        image_size);
+  if (module_id != 0) {
+    ClearMenuWidgetsForModule(module_id, widgets);
+    UninterceptNetForModule(intercepts);
+  }
+  CancelJobsByOwner(owner_token);
+  // Стек и FN_ASSERT забирает HostOnPluginFault (тот же поток) до/после нас.
+  return true;
+}
+
+void ModuleManager::SetFaultReport(uint64_t module_id,
+                                   const std::string &path) {
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  for (auto &m : coff_modules_) {
+    if (m->env.module_id == module_id) {
+      m->fault_report = path;
+      return;
+    }
+  }
+}
+
+void ModuleManager::MarkDllFaulted(const void *cb_addr,
+                                   uint32_t code) noexcept {
+  if (!cb_addr)
+    return;
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  for (auto &d : dll_modules_) {
+    if (d.faulted)
+      continue;
+    // HMODULE — база образа; точный размер без psapi неизвестен, поэтому
+    // сверяем окрестность: адрес в пределах первых 64 МБ от базы (модули в
+    // памяти далеко друг от друга), а точное равенство — ниже.
+    const uintptr_t base = reinterpret_cast<uintptr_t>(d.hmod);
+    const uintptr_t addr = reinterpret_cast<uintptr_t>(cb_addr);
+    const bool near_image = addr >= base && addr < base + 0x4000000ULL;
+    const bool known_cb =
+        cb_addr == reinterpret_cast<const void *>(d.callbacks.OnLoad) ||
+        cb_addr == reinterpret_cast<const void *>(d.callbacks.OnUnload);
+    if (near_image || known_cb) {
+      d.faulted = true;
+      d.fault_code = code;
+      return;
+    }
+  }
+}
+
 const char *ModuleManager::ModuleNameForOwner(uint64_t owner) noexcept {
   if (owner == 0)
     return nullptr;
@@ -2034,6 +2186,26 @@ const char *ModuleManager::ModuleNameForOwner(uint64_t owner) noexcept {
     return buf.empty() ? nullptr : buf.c_str();
   }
   return nullptr;
+}
+
+bool ModuleManager::QuotaForOwner(uint64_t owner, size_t *out_used,
+                                 size_t *out_limit) noexcept {
+  if (owner == 0)
+    return false;
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  for (auto &m : coff_modules_) {
+    if (!m->loaded)
+      continue;
+    if (owner != m->env.module_id &&
+        owner != m->env.owner_token.load(std::memory_order_relaxed))
+      continue;
+    if (out_used)
+      *out_used = m->env.quota_used.load(std::memory_order_relaxed);
+    if (out_limit)
+      *out_limit = m->env.quota_limit.load(std::memory_order_relaxed);
+    return true;
+  }
+  return false;
 }
 
 bool ModuleManager::SetModuleQuota(const std::wstring &path, size_t max_bytes) {

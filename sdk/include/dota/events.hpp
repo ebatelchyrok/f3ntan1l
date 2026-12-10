@@ -37,6 +37,7 @@
 
 #include "dota/entities.hpp"
 #include "dota/generated/game_event_payloads.gen.hpp"
+#include "dota/event_semantics.hpp"
 #include "dota/generated/game_events.gen.hpp"
 #include "fn/fn.hpp"
 
