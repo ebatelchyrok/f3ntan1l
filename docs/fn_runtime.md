@@ -26,7 +26,7 @@ follow-up, требующий прогона сборки.
 
 | Заголовок | Понятие | Аллокации |
 |---|---|---|
-| `fn/crt.hpp` | `CrtApi` (Quota/Scratch/Time/Format/Math/Panic), `FN_ASSERT`, `InitCrt` (таблица — atomic: ребинд из тестов при живых воркерах без гонки) | нет |
+| `fn/crt.hpp` | `CrtApi` (Quota/Scratch/Time/Format/Math/Panic/Log), `FN_ASSERT`, `fn::Crash`, `fn::Log`/`LogLevel` (уровни 0..3 как `Log_Write`; форматирование — в `StrBuf`, шип — в хост; без таблицы — silent no-op), `InitCrt` (таблица — atomic: ребинд из тестов при живых воркерах без гонки) | нет |
 | `fn/mem.hpp` | `QuotaPolicy`, `ScratchPolicy`, coro-frame alloc | точка входа политик |
 | `fn/option.hpp` | `Option<T>` + `Map/Filter/AndThen/OrElse/Tap`, `Tuple` (для exec), `Ok/Err`, `co_await` | нет |
 | `fn/result.hpp` | `Result<T,E>` + `Map/MapErr/AndThen/OrElse/Tap/TapErr`, `co_await` | нет |
@@ -54,8 +54,7 @@ follow-up, требующий прогона сборки.
 | `fn/rand.hpp` | `Pcg32`, `Range/Shuffle/NextFloat` | нет |
 | `fn/scratch.hpp` | `ScratchAllocSpan`, `ScratchVec` (арена тика, LIFO) | арена хоста |
 | `fn/scratch_kv.hpp` | `KvNode` (парсинг KV без аллокаций) | нет |
-| `fn/sleeper.hpp` | `Sleeper`/`Interval`, `FN_ONCE_EVERY` (game-time) | нет |
-| `fn/temporal.hpp` | `Edge`/`Hysteresis`/`Latch`/`StableFor`/`Confirm` (SAM-75, темпоральное состояние; см. отклонения ‡ — вне тирового учёта гейта) | нет |
+| `fn/sleeper.hpp` | `Sleeper`/`Interval` (game-time) | нет |
 | `fn/variant.hpp` | `Variant` + `Overload` (см. отклонения †; вне T1-суммы гейта до переноса в exec) | нет |
 
 ### T2 exec+math — асинхронность/математика; не аллоцирует на операцию
@@ -66,7 +65,7 @@ follow-up, требующий прогона сборки.
 | `fn/parallel.hpp` | `par::` bulk/for/map-reduce/`BestBy`/`par_find`/`par_minmax` поверх Jobs ABI |
 | `fn/task.hpp` | `JoinHandle`, `Scope`, `spawn` (structured concurrency) |
 | `fn/speculate.hpp` | `speculate(policy, variants...)` — детерминированный выбор первого (SAM-60) |
-| `fn/math.hpp` | `Sqrt/Sin/Cos/Atan2` 1:1 над CrtApi + `Hypot` (overflow-safe, собран над `Sqrt` без нового Crt-верба; без `<cmath>` в COFF; требуют `InitCrt`, иначе `FN_ASSERT`) |
+| `fn/math.hpp` | CRT-free `Sqrt/Sin/Cos/Atan2/Hypot` (constexpr-полиномы, без CrtApi-вербов и без `<cmath>` в COFF; `InitCrt` не нужен) + `WrapPi/AngleLerp`; `Clamp/Lerp/Min/Max` — то же определение из `fn/algo.hpp` (реэкспорт через include, без дублирования); точность задокументирована в шапке, эталон — Suite 86 |
 
 ## 2. Отклонения (в рантайме, против буквы §5.3 — осознанно)
 
@@ -113,7 +112,7 @@ follow-up, требующий прогона сборки.
 | Адаптеры span (`enumerate/zip/chain/windows/chunks`) | Ни один сценарий эталонов/гл. 6–8 не требует ленивых view: цикл по span + `par::` покрывают; удобство без сценария — не критерий |
 | Ease-кривые/интерполяции | Сценария нет (humanizer — в L3/сахар SMT-других задач); `Clamp/Lerp` в `algo.hpp` покрывают гейны/бленды |
 | Распределения сверх `Range/Shuffle/NextFloat` (Bernoulli/normal/exp) | Компонуются в одну строку на месте; сценария под именованный примитив нет |
-| Лог-обёртка | В `CrtApi` нет `Log`-верба — sink отсутствует, обёртке не на чем стоять |
+| Отдельный лог-транспорт сверх `CrtApi::Log` | `fn::Log` уже шипит в `Log_Write` через `BoundLogEmit`; второй транспорт — дублирование без сценария |
 | Профилировочные счётчики тика | Та же причина: считать некуда отдавать без транспорта хоста |
 | Широкое форматирование/парсинг (`printf/scanf/iostream`-уровень) | Вне whitelist CRT; покрыто `StrBuf::Format` + `FormatFloat` |
 | `<cmath>/<cstdio>/<algorithm>` в COFF напрямую | Ловится аудитом `.obj` (externals вне whitelist); замены: `fn/math.hpp`, `StrBuf`, `fn/algo.hpp` |
@@ -176,20 +175,21 @@ if (auto camp = Camps::NearestUnclear(me.GetAbsOrigin());
 Статус числовых целей §5.3 в SAM-61: НЕ ВЫПОЛНЕНО — критерий этим раундом не
 закрыт (открыт, см. follow-up ниже). Дизайн-цели (§5.3): T0 ≤ 25 КБ,
 T0+T1 ≤ 70 КБ, весь `fn::` ≤ 120 КБ. Факт (точные антирост-пины
-`just fn-budget-check`: T0 = 95829 Б ≈ 94 КБ, T1 = 112118 Б ≈ 110 КБ,
-весь `fn/` = 517565 Б ≈ 506 КБ — без слака, измерено 2026-12-10 после
-удаления зонтиков и атомарного `LoadCrt`; один `exec.hpp` — ~218 КБ,
-T0 раздут корутинной машинерией `Option`/`Result` под exec — shared cost
-с задачами гл. 6). Пины приняты осознанно как антирост-мера — запрет
-дальнейшего роста, а не согласие с превышением дизайн-целей; сами цели
-не меняются (зафиксировано по итогам ревью владельца 2026-12-06/10 —
-REQUEST_CHANGES, PR #13). Миграция `dota/`-потребителей с зонтика
-выполнена в этом раунде (зонтики удалены полностью, см. §2); для самих
-целей нужны вывод `str`-утилит и `Variant`/`temporal` (§2) плюс решение
-по `exec` (~218 КБ в `all`) — то есть не в одну задачу
-(follow-up: вывод `str`/`Variant`/`temporal`, судьба `exec` в `fn/`).
-Зелёный `just fn-budget-check` фиксирует отсутствие роста от измеренного
-факта и граф включений по тирам (включая транзитивное замыкание и
-`variant`-исключение, см. §2), а не соответствие дизайн-целям; до follow-up
-гейт держит точные антирост-пины; `verify` плюс аудит `.obj` ловят
-externals вне whitelist.
+`just fn-budget-check`: T0 = 98802 Б ≈ 97 КБ, T1 = 115023 Б ≈ 112 КБ,
+весь `fn/` = 536817 Б ≈ 524 КБ — без слака, измерено на merged-дереве:
+удаление зонтиков и атомарный `LoadCrt` (SAM-61) плюс `CrtApi`
+Log/Crash-вербы и `PanicReport`-шов (SAM-85), CRT-free `math.hpp` и
+`persist.hpp` (SAM-86); один `exec.hpp` — ~218 КБ, T0 раздут корутинной
+машинерией `Option`/`Result` под exec — shared cost с задачами гл. 6).
+Пины приняты осознанно как антирост-мера — запрет дальнейшего роста,
+а не согласие с превышением дизайн-целей; сами цели не меняются
+(зафиксировано по итогам ревью владельца 2026-12-06/10 — REQUEST_CHANGES,
+PR #13). Миграция `dota/`-потребителей с зонтика выполнена в этом раунде
+(зонтики удалены полностью, см. §2); для самих целей нужны вывод
+`str`-утилит и `Variant`/`temporal` (§2) плюс решение по `exec` (~218 КБ
+в `all`) — то есть не в одну задачу (follow-up: вывод `str`/`Variant`/
+`temporal`, судьба `exec` в `fn/`). Зелёный `just fn-budget-check`
+фиксирует отсутствие роста от измеренного факта и граф включений по тирам
+(включая транзитивное замыкание и `variant`-исключение, см. §2),
+а не соответствие дизайн-целям; до follow-up гейт держит точные
+антирост-пины; `verify` плюс аудит `.obj` ловят externals вне whitelist.

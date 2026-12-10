@@ -283,8 +283,35 @@ dota::Vec3 Spatial_FindSafestPointInDisc(dota::Vec3 center, float radius) {
 // dota::net::PacketAction::Drop == 2 (Pass == 0, Mutated == 1). Snapshot
 // under g_Omni.mtx, invoke with no locks held: callbacks may re-enter
 // Net_UninterceptPacket / NoteLiveDrop (both take g_Omni.mtx).
+// SEH-only inner helper (no destructible locals: no lock, no std:: types —
+// MSVC C2712 forbids __try next to objects that need unwinding under /EHsc).
+// Mirrors InvokeSubscriberSEH: true = ran (action in out_action),
+// false = crashed. The unregister lock stays in UnregisterNetInterceptorById.
+bool InvokeNetInterceptorInner(uint8_t (*cb)(void*, void*, size_t), void* ctx,
+                               void* payload, size_t size,
+                               uint8_t* out_action) noexcept {
+    __try {
+        *out_action = cb(ctx, payload, size);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        *out_action = 0;
+        return false;
+    }
+}
+
+// Lock-only cleanup (no __try): drop the crashing interceptor by id.
+void UnregisterNetInterceptorById(uint64_t id) {
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    auto& v = host::g_Omni.net_interceptors;
+    v.erase(std::remove_if(v.begin(), v.end(),
+                           [id](const host::PacketInterceptEntry& e) {
+                               return e.id == id;
+                           }),
+            v.end());
+}
+
 void DispatchMockNetInterceptors(bool is_recv, uint32_t msg_id, void* payload, size_t size) {
-    struct Snap { uint8_t (*cb)(void*, void*, size_t); void* ctx; };
+    struct Snap { uint64_t id; uint8_t (*cb)(void*, void*, size_t); void* ctx; };
     Snap buf[32]{};
     size_t n = 0;
     {
@@ -292,11 +319,27 @@ void DispatchMockNetInterceptors(bool is_recv, uint32_t msg_id, void* payload, s
         for (const auto& e : host::g_Omni.net_interceptors) {
             if (e.is_recv != is_recv || e.msg_id != msg_id || !e.cb) continue;
             if (n >= 32) break;
-            buf[n++] = {e.cb, e.ctx};
+            buf[n++] = {e.id, e.cb, e.ctx};
         }
     }
     for (size_t i = 0; i < n; ++i) {
-        if (buf[i].cb(buf[i].ctx, payload, size) == 2u) return; // Drop: absorbed
+        // Unload liveness (dev) + SEH crash containment (SAM-79): skip
+        // interceptors whose code is gone (unloaded plugin image; the unload
+        // sweep removes tracked ids, this covers the rest — mirrors the
+        // EventBus::Publish liveness guard), then run survivors under SEH
+        // like EventBus subscribers so a crashing interceptor cannot take
+        // the host down. The crasher is unregistered so it fires only once.
+        if (!host::GetModuleManager().IsLiveCodeAddress(
+                reinterpret_cast<const void*>(buf[i].cb)))
+            continue;
+        uint8_t action = 0;
+        if (!InvokeNetInterceptorInner(buf[i].cb, buf[i].ctx, payload, size, &action)) {
+            OutputDebugStringA("[Fentanyl] SEH exception in Net interceptor; "
+                               "unregistering the crashing interceptor\n");
+            UnregisterNetInterceptorById(buf[i].id);
+            continue;
+        }
+        if (action == 2u) return; // Drop: absorbed
     }
 }
 
@@ -467,6 +510,18 @@ void Gfx_InvalidateBakedSurface(uint64_t surf_id) {
     }
 }
 
+// SEH-only inner helper (no destructible locals — MSVC C2712 under /EHsc).
+// Mirrors InvokeSubscriberSEH: true = ran (result in out_keep), false = crashed.
+bool InvokeBakeInner(bool (*bake_cb)(void*), void* ctx, bool* out_keep) noexcept {
+    __try {
+        *out_keep = bake_cb(ctx);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        *out_keep = false;
+        return false;
+    }
+}
+
 void Gfx_RenderBakedSurface(uint64_t surf_id, dota::Vec2 /*pos*/, bool (*bake_cb)(void* ctx), void* ctx,
                             float /*opacity*/) {
     bool should_bake = false;
@@ -477,7 +532,15 @@ void Gfx_RenderBakedSurface(uint64_t surf_id, dota::Vec2 /*pos*/, bool (*bake_cb
         should_bake = it->second.dirty;
     }
     if (should_bake && bake_cb) {
-        bool keep_dirty = bake_cb(ctx);
+        // SEH: a crashing bake callback must not take the host down. On a
+        // crash the surface is marked clean so the crasher is not re-invoked
+        // on every frame.
+        bool keep_dirty = false;
+        if (!InvokeBakeInner(bake_cb, ctx, &keep_dirty)) {
+            OutputDebugStringA("[Fentanyl] SEH exception in bake callback; "
+                               "surface left clean\n");
+            keep_dirty = false;
+        }
         std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
         if (auto it = host::g_Omni.baked_surfaces.find(surf_id); it != host::g_Omni.baked_surfaces.end()) {
             it->second.dirty = keep_dirty;

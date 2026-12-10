@@ -84,6 +84,8 @@ static_assert(::fn::detail_fmt_smoke::Run(), "fn::FormatFloat smoke");
 // ==================== 7. STRING BUILDER & COMPACT SSO STRING ====================
 template <size_t InlineCap = 128>
 class StrBuf {
+    static_assert(InlineCap > 0, "fn::StrBuf requires InlineCap > 0 (empty buffer cannot hold the NUL)");
+
     char   buf_[InlineCap]{};
     size_t len_ = 0;
 
@@ -94,7 +96,7 @@ public:
         size_t avail = (InlineCap - 1) - len_;
         size_t copy_n = sv.size() < avail ? sv.size() : avail;
         if (copy_n > 0) {
-            std::memcpy(buf_ + len_, sv.data(), copy_n);
+            std::memmove(buf_ + len_, sv.data(), copy_n); // memmove: self-append overlaps
             len_ += copy_n;
             buf_[len_] = '\0';
         }
@@ -183,9 +185,27 @@ public:
     explicit Str(std::string_view sv) { Append(sv); }
 
     void Append(std::string_view sv) {
+        const size_t keep = chars_.Size() > 0 ? static_cast<size_t>(chars_.Size()) - 1u : 0u;
+        FN_ASSERT(keep + sv.size() + 1u <= static_cast<size_t>(UINT32_MAX), "fn::Str::Append size overflow");
+        // Self-append borrows our storage: stash offset/len, indices survive realloc.
+        size_t off = 0;
+        bool self = false;
+        if (!sv.empty() && chars_.Size() > 0) {
+            const uintptr_t base = reinterpret_cast<uintptr_t>(chars_.begin());
+            const uintptr_t addr = reinterpret_cast<uintptr_t>(sv.data());
+            if (addr >= base && addr < base + chars_.Size()) {
+                self = true;
+                off = static_cast<size_t>(addr - base);
+            }
+        }
+        const size_t len = sv.size();
         if (chars_.Size() > 0) chars_.Pop();
-        chars_.Reserve(chars_.Size() + static_cast<uint32_t>(sv.size()) + 1);
-        for (char c : sv) chars_.Push(c);
+        chars_.Reserve(static_cast<uint32_t>(keep + len + 1u));
+        if (self) {
+            for (size_t k = 0; k < len; ++k) chars_.Push(chars_.begin()[off + k]);
+        } else {
+            for (char c : sv) chars_.Push(c);
+        }
         chars_.Push('\0');
     }
 

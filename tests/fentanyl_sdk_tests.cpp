@@ -1570,7 +1570,9 @@ bool RunSuite2(const HostBindings &host,
     CHECK(me.GetBaseMaxHealth() == 1000_hp);
     CHECK_NEAR(me.GetBonusManaRegen(), 3.0f, 1e-6f);
     CHECK(me.GetCollisionPadding() == 4_u);
-    CHECK(me.GetPaddedCollisionRadius() == me.HullRadius() + 4_u);
+    CHECK(me.HullRadius().HasValue());
+    CHECK(me.GetPaddedCollisionRadius().ValueOr(Distance{}) ==
+          me.HullRadius().ValueOr(Distance{}) + 4_u);
     CHECK(me.GetCreationTime() == 12.5_s);
     CHECK(me.GetLastAttackTime() == 124.5_s);
     CHECK(me.GetLastDamageTime() == 120.25_s);
@@ -2634,6 +2636,54 @@ bool RunSuite18(const HostBindings &host, const dota::detail::CoreApiTable *api,
 
   std::printf("[Suite 18] PASSED (manual-map lifecycle + reload + negatives, "
               "quota=0 after unload)\n");
+  return true;
+}
+
+// ==================== SUITE 80 (SAM-80 unload x1000) ====================
+// 1000x загрузка/выгрузка без утечек подписок: квота в ноль каждую
+// итерацию, canary-подписка теста после выгрузки получает ровно +1
+// доставку (утекших подписок плагина нет — иначе либо дубль, либо
+// падение в освобождённую память), финальная загрузка функциональна.
+namespace sam80_checks {
+std::atomic<int> g_Canary{0};
+dota::Enum::Flow CanaryThunk(void *ctx, const void *, size_t) noexcept {
+  static_cast<std::atomic<int> *>(ctx)->fetch_add(1,
+                                                  std::memory_order_relaxed);
+  return dota::Enum::Flow::Continue;
+}
+} // namespace sam80_checks
+
+bool RunSuite80(const HostBindings &host, const dota::detail::CoreApiTable *api,
+                const std::filesystem::path &plugin_path) {
+  std::printf("[Suite 80] 1000x load/unload, no subscription leaks...\n");
+  CHECK(host.LoadPluginManual != nullptr);
+  host.MockReset();
+  sam80_checks::g_Canary.store(0, std::memory_order_relaxed);
+  const uint64_t canary =
+      api->Hook_Subscribe(dota::Topic::OnFrame, &sam80_checks::CanaryThunk,
+                          &sam80_checks::g_Canary, 0);
+  CHECK(canary != 0);
+  constexpr int kRounds = 1000;
+  for (int i = 0; i < kRounds; ++i) {
+    CHECK(host.LoadPluginManual(plugin_path.c_str()));
+    host.Tick(10, 0.033f);
+    host.UnloadAll();
+    CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+    const int before = sam80_checks::g_Canary.load(std::memory_order_relaxed);
+    api->Hook_Publish(dota::Topic::OnFrame, nullptr, 0);
+    CHECK(sam80_checks::g_Canary.load(std::memory_order_relaxed) ==
+          before + 1);
+  }
+  api->Hook_Unsubscribe(canary);
+  // Final: plugin still fully functional after the loop.
+  PopulateOmniMockWorld(host, 200.0f);
+  (void)PopAllOrders(host);
+  CHECK(host.LoadPluginManual(plugin_path.c_str()));
+  host.Tick(11, 0.033f);
+  CHECK(!PopAllOrders(host).empty());
+  host.UnloadAll();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 80] PASSED (1000x load/unload, quota=0, canary exact)\n");
   return true;
 }
 
@@ -8256,6 +8306,7 @@ bool RunSuite24(const HostBindings &host,
         api->Ui_EndTooltip && api->Ui_SetTooltip &&
         api->Ui_InputTextMultiline && api->Ui_SeparatorText);
   CHECK(api->version == dota::detail::kCurrentApiVersion);
+  CHECK(api->pin == dota::detail::kApiPin);
   host.MockReset();
 
   // Pre-Init: safe no-ops, exports decline gracefully.
@@ -9965,13 +10016,23 @@ bool RunSuite21a_ExternTable(const HostBindings &host) {
         cat == static_cast<uint32_t>(Cat::Memory));
   CHECK(host.CoffCheckExternal("memmove", &cat) &&
         cat == static_cast<uint32_t>(Cat::Memory));
+  CHECK(host.CoffCheckExternal("memset", &cat) &&
+        cat == static_cast<uint32_t>(Cat::Memory));
+  CHECK(host.CoffCheckExternal("memcmp", &cat) &&
+        cat == static_cast<uint32_t>(Cat::Memory));
   CHECK(host.CoffCheckExternal("strlen", &cat) &&
         cat == static_cast<uint32_t>(Cat::String));
   CHECK(host.CoffCheckExternal("strcmp", &cat) &&
         cat == static_cast<uint32_t>(Cat::String));
+  CHECK(host.CoffCheckExternal("strnlen", &cat) &&
+        cat == static_cast<uint32_t>(Cat::String));
+  CHECK(host.CoffCheckExternal("strncmp", &cat) &&
+        cat == static_cast<uint32_t>(Cat::String));
   CHECK(host.CoffCheckExternal("hypotf", &cat) &&
         cat == static_cast<uint32_t>(Cat::Math));
   CHECK(host.CoffCheckExternal("sqrtf", &cat) &&
+        cat == static_cast<uint32_t>(Cat::Math));
+  CHECK(host.CoffCheckExternal("atan2f", &cat) &&
         cat == static_cast<uint32_t>(Cat::Math));
   CHECK(host.CoffCheckExternal("snprintf", &cat) &&
         cat == static_cast<uint32_t>(Cat::Format));
@@ -10039,6 +10100,15 @@ bool RunSuite21b_AuditBuffer(const HostBindings &host) {
   CHECK(host.CoffAuditBuffer(xcu.data(), xcu.size(), err, sizeof(err)) ==
         coff21::kAuditXcu);
 
+  // Zero-filled .CRT$XCU (no dynamic initializers, e.g. a Scheduler-registry
+  // style all-zero slot) is tolerated with a diagnostic, never executed.
+  auto xcu_zero =
+      coff21::CraftObj({{".text", coff21::kCodeChars, {0xC3}},
+                        {".CRT$XCU", 0x40401040, {0, 0, 0, 0, 0, 0, 0, 0}}},
+                       {}, {{"DotaPluginEntry", 0, 1}, {"memcpy", 0, 0}});
+  CHECK(host.CoffAuditBuffer(xcu_zero.data(), xcu_zero.size(), err,
+                             sizeof(err)) == coff21::kAuditOk);
+
   // Reloc type 2 (ADDR32) is not handled by the loader -> deny.
   auto bad_reloc = coff21::CraftObj(
       {{".text", coff21::kCodeChars, {0xC3, 0xC3, 0xC3, 0xC3}}}, {{0, 0, 1, 2}},
@@ -10051,6 +10121,76 @@ bool RunSuite21b_AuditBuffer(const HostBindings &host) {
   const std::vector<uint8_t> tiny{0x4D, 0x5A, 0x00};
   CHECK(host.CoffAuditBuffer(tiny.data(), tiny.size(), err, sizeof(err)) ==
         coff21::kAuditTruncated);
+
+  // Hostile objects: reject without crashing (host AuditCode ids:
+  // UnresolvedReloc=8, MissingEntry=9).
+  auto no_entry = coff21::CraftObj({{".text", coff21::kCodeChars, {0xC3}}},
+                                   {}, {{"memcpy", 0, 0}});
+  CHECK(host.CoffAuditBuffer(no_entry.data(), no_entry.size(), err,
+                             sizeof(err)) == 9);
+  auto bad_sym = coff21::CraftObj(
+      {{".text", coff21::kCodeChars, {0xC3, 0xC3, 0xC3, 0xC3}}}, {{0, 0, 2, 4}},
+      {{"DotaPluginEntry", 0, 1}, {"memcpy", 0, 0}});
+  CHECK(host.CoffAuditBuffer(bad_sym.data(), bad_sym.size(), err,
+                             sizeof(err)) == 8);
+  auto bad_patch = coff21::CraftObj(
+      {{".text", coff21::kCodeChars, {0xC3, 0xC3}}}, {{0, 16, 1, 4}},
+      {{"DotaPluginEntry", 0, 1}, {"memcpy", 0, 0}});
+  CHECK(host.CoffAuditBuffer(bad_patch.data(), bad_patch.size(), err,
+                             sizeof(err)) == coff21::kAuditTruncated);
+  auto raw_oob = coff21::GoodObj();
+  raw_oob[36] = 0x00;
+  raw_oob[37] = 0x00;
+  raw_oob[38] = 0x10;
+  raw_oob[39] = 0x00; // SizeOfRawData of section 0 = 0x100000 (past EOF)
+  CHECK(host.CoffAuditBuffer(raw_oob.data(), raw_oob.size(), err,
+                             sizeof(err)) == coff21::kAuditTruncated);
+
+  // strtab offset OOB: long external name with its offset patched past EOF.
+  auto read_u32le = [](const std::vector<uint8_t> &v, size_t at) {
+    return static_cast<uint32_t>(v[at]) |
+           (static_cast<uint32_t>(v[at + 1]) << 8) |
+           (static_cast<uint32_t>(v[at + 2]) << 16) |
+           (static_cast<uint32_t>(v[at + 3]) << 24);
+  };
+  auto str_oob = coff21::CraftObj(
+      {{".text", coff21::kCodeChars, {0xC3}}}, {},
+      {{"DotaPluginEntry", 0, 1}, {"VeryLongExternalNameForStrtab", 0, 0}});
+  const uint32_t oob_sym = read_u32le(str_oob, 8) + 18; // 2nd symbol
+  str_oob[oob_sym + 4] = 0xFF;
+  str_oob[oob_sym + 5] = 0xFF;
+  str_oob[oob_sym + 6] = 0xFF;
+  str_oob[oob_sym + 7] = 0x0F; // name offset = 0x0FFFFFFF (past strtab)
+  CHECK(host.CoffAuditBuffer(str_oob.data(), str_oob.size(), err,
+                             sizeof(err)) == coff21::kAuditTruncated);
+
+  // strtab offset into the size field (< 4): corruption, never a name.
+  auto str_low = coff21::CraftObj(
+      {{".text", coff21::kCodeChars, {0xC3}}}, {},
+      {{"DotaPluginEntry", 0, 1}, {"VeryLongExternalNameForStrtab", 0, 0}});
+  const uint32_t low_sym = read_u32le(str_low, 8) + 18;
+  str_low[low_sym + 4] = 0x02;
+  str_low[low_sym + 5] = 0x00;
+  str_low[low_sym + 6] = 0x00;
+  str_low[low_sym + 7] = 0x00; // name offset = 2 (inside strtab size)
+  CHECK(host.CoffAuditBuffer(str_low.data(), str_low.size(), err,
+                             sizeof(err)) == coff21::kAuditTruncated);
+
+  // Unterminated strtab: drop the trailing NUL and shrink the size field.
+  auto str_unterm = coff21::CraftObj(
+      {{".text", coff21::kCodeChars, {0xC3}}}, {},
+      {{"DotaPluginEntry", 0, 1}, {"VeryLongExternalNameForStrtab", 0, 0}});
+  const uint32_t u_sym_ptr = read_u32le(str_unterm, 8);
+  const uint32_t u_nsym = read_u32le(str_unterm, 12);
+  const size_t u_str_off = u_sym_ptr + static_cast<size_t>(u_nsym) * 18;
+  const uint32_t u_sz = read_u32le(str_unterm, u_str_off);
+  str_unterm[u_str_off] = static_cast<uint8_t>((u_sz - 1) & 0xFF);
+  str_unterm[u_str_off + 1] = static_cast<uint8_t>(((u_sz - 1) >> 8) & 0xFF);
+  str_unterm[u_str_off + 2] = static_cast<uint8_t>(((u_sz - 1) >> 16) & 0xFF);
+  str_unterm[u_str_off + 3] = static_cast<uint8_t>(((u_sz - 1) >> 24) & 0xFF);
+  str_unterm.pop_back(); // remove the final NUL: name runs to the end
+  CHECK(host.CoffAuditBuffer(str_unterm.data(), str_unterm.size(), err,
+                             sizeof(err)) == coff21::kAuditTruncated);
   std::printf("[Suite 21b] PASSED\n");
   return true;
 }
@@ -11595,6 +11735,7 @@ bool RunSuite36(const HostBindings &host,
   CHECK(api->World_GetCensus != nullptr);
   CHECK(api->World_GetClassCensus != nullptr);
   CHECK(api->version == dota::detail::kCurrentApiVersion);
+  CHECK(api->pin == dota::detail::kApiPin);
 
   host.MockReset();
 
@@ -13677,6 +13818,8 @@ bool RunSuite42(const HostBindings &host,
   std::printf("[Suite 42] SAM-61 fn:: time + math...\n");
   (void)host;
   (void)api;
+  const fn::CrtApi* saved = fn::CrtApiTable();
+  CHECK(saved != nullptr);
   // Deadline: pure budget math (no host clock needed).
   {
     constexpr fn::Deadline d = fn::Deadline::At(10.0);
@@ -13699,8 +13842,6 @@ bool RunSuite42(const HostBindings &host,
   // After()/NowSeconds()/math on a dead clock abort by design (FN_ASSERT) and
   // stay uncovered — probing them would kill the runner, not test it.
   {
-    const fn::CrtApi* saved = fn::CrtApiTable();
-    CHECK(saved != nullptr);
     fn::InitCrt(nullptr);
     const bool unbound_seen = !fn::HasClock();
     fn::InitCrt(saved);
@@ -13721,6 +13862,108 @@ bool RunSuite42(const HostBindings &host,
     const bool none_seen = !fn::HasClock();
     fn::InitCrt(saved);
     CHECK(none_seen);
+    CHECK(fn::HasClock());
+  }
+  // fn::Log: levels 0..3 over the CrtApi Log verb (StrBuf formats, the host
+  // Log_Write sinks via BoundLogEmit). Unbound table or null verb: no-op,
+  // never aborts. The table is restored BEFORE every CHECK (see above).
+  {
+    static fn::CrtApi log_fake{};
+    log_fake = *saved;
+    struct Capture {
+      uint8_t level = 0xFF;
+      char text[32]{};
+      size_t len = 0;
+      int calls = 0;
+    };
+    static Capture cap{};
+    log_fake.Log = [](uint8_t level, const char* msg, size_t len) noexcept {
+      cap.calls++;
+      cap.level = level;
+      const size_t n = len < sizeof(cap.text) - 1 ? len : sizeof(cap.text) - 1;
+      if (msg && n > 0) std::memcpy(cap.text, msg, n);
+      cap.text[n] = '\0';
+      cap.len = n;
+    };
+    fn::InitCrt(&log_fake);
+    cap = Capture{};
+    fn::StrBuf<64> buf;
+    buf.Append("tick=").AppendUInt(42);
+    fn::Log(fn::LogLevel::Info, buf);
+    const int one_call = cap.calls;
+    const uint8_t info_level = cap.level;
+    char info_text[32]{};
+    std::memcpy(info_text, cap.text, sizeof(info_text));
+    fn::Log(fn::LogLevel::Debug, "");
+    const int two_calls = cap.calls;
+    const size_t empty_len = cap.len;
+    fn::Log(fn::LogLevel::Warn, "w");
+    log_fake.Log = nullptr;
+    fn::Log(fn::LogLevel::Error, "dropped");
+    const int still_three = cap.calls;
+    fn::InitCrt(nullptr);
+    fn::Log(fn::LogLevel::Error, "dropped");
+    const int still_three_unbound = cap.calls;
+    fn::InitCrt(saved);
+    dota::detail::BoundLogEmit(1, nullptr, 0); // real thunk, null-safe no-op
+    CHECK(one_call == 1);
+    CHECK(info_level == 1);
+    CHECK(std::strcmp(info_text, "tick=42") == 0);
+    CHECK(two_calls == 2);
+    CHECK(empty_len == 0);
+    CHECK(still_three == 3);
+    CHECK(still_three_unbound == 3);
+    CHECK(fn::HasClock());
+  }
+  // fn::Crash / FN_ASSERT: report (msg, file, line) to CrtApi::Panic,
+  // never through exceptions (the verb type is noexcept, like Log).
+  // The aborting bodies (FN_ASSERT-false, Crash) would hang the runner by
+  // design, so they stay unexecuted here — like the dead-clock probes above.
+  // What IS executed: the noexcept contract (static), the true-condition
+  // silent path, and the (msg, file, line) forwarding through
+  // detail::PanicReport, the single report step both abort paths share.
+  {
+    static_assert(noexcept(fn::detail::PanicReport("m", "f", 1)));
+    static_assert(noexcept(fn::Crash("m", "f", 1)));
+    struct Capture {
+      const char* msg = nullptr;
+      const char* file = nullptr;
+      int32_t line = 0;
+      int calls = 0;
+    };
+    static Capture cap{};
+    static fn::CrtApi crash_fake{};
+    crash_fake = *saved;
+    crash_fake.Panic = [](const char* m, const char* f, int32_t l) noexcept {
+      cap.msg = m;
+      cap.file = f;
+      cap.line = l;
+      cap.calls++;
+    };
+    // The stub must satisfy the noexcept verb type (a throwing stub would
+    // not compile against it, and would std::terminate via PanicAbort).
+    void (*panic_verb)(const char*, const char*, int32_t) noexcept =
+        crash_fake.Panic;
+    (void)panic_verb;
+    fn::InitCrt(&crash_fake);
+    cap = Capture{};
+    FN_ASSERT(1 == 1, "silent");
+    const int silent_calls = cap.calls;
+    fn::detail::PanicReport("boom-crash", __FILE__, 1234);
+    const int one_call = cap.calls;
+    const char* seen_msg = cap.msg;
+    const char* seen_file = cap.file;
+    const int32_t seen_line = cap.line;
+    fn::InitCrt(nullptr);
+    fn::detail::PanicReport("dropped", "f", 1); // unbound table: no-op
+    const int still_one = cap.calls;
+    fn::InitCrt(saved);
+    CHECK(silent_calls == 0);
+    CHECK(one_call == 1);
+    CHECK(seen_msg && std::strcmp(seen_msg, "boom-crash") == 0);
+    CHECK(seen_file && std::strstr(seen_file, "fentanyl_sdk_tests") != nullptr);
+    CHECK(seen_line == 1234);
+    CHECK(still_one == 1);
     CHECK(fn::HasClock());
   }
   // Deadline against the host wall clock (bound via InitControlledRuntimes).
@@ -15102,6 +15345,288 @@ bool RunSuite76Sam76(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE 82 (SAM-82): fn:: UB regressions ====================
+// Self-insert across realloc, size guards, FlatMap rehash/tombstones,
+// StrBuf/Str self-append + truncation, FNV-1a nocase. Host ASan/UBSan targets.
+
+bool RunSuite82Sam82(const dota::detail::CoreApiTable *api) {
+  (void)api;
+  std::printf("[Suite 82] fn:: UB regressions...\n");
+
+  struct Track {
+    std::string s;
+    int tag = 0;
+    Track() = default;
+    Track(std::string v, int t) : s(std::move(v)), tag(t) {}
+  };
+
+  // V1: self-push across inline->heap realloc (non-trivial T: UAF under ASan).
+  {
+    fn::Vec<Track, 2> v;
+    v.Push(Track{"a", 1});
+    v.Push(Track{"b", 2});
+    v.Push(v[0]);
+    v.Push(std::move(v[1]));
+    CHECK(v.Size() == 4);
+    CHECK(v[0].s == "a" && v[0].tag == 1);
+    CHECK(v[1].s == "b" && v[1].tag == 2);
+    CHECK(v[2].s == "a" && v[2].tag == 1);
+    CHECK(v[3].s == "b" && v[3].tag == 2);
+  }
+  // V1b: self-push of trivial T across several reallocs.
+  {
+    fn::Vec<uint32_t, 1> v;
+    for (uint32_t i = 0; i < 64; ++i) v.Push(i);
+    v.Push(v[0]);
+    v.Push(v[63]);
+    v.Push(v[65]);
+    CHECK(v.Size() == 67);
+    CHECK(v[64] == 0 && v[65] == 63 && v[66] == 63);
+  }
+  // V2: Reserve growth holds 100 elements from inline start.
+  {
+    fn::Vec<uint32_t, 4> v;
+    v.Reserve(100);
+    CHECK(v.Size() == 0);
+    for (uint32_t i = 0; i < 100; ++i) v.Push(i);
+    CHECK(v.Size() == 100 && v[99] == 99);
+  }
+  // F: FlatMap rehash + tombstone stress (1000 keys).
+  {
+    fn::FlatMap<uint32_t, uint32_t> m;
+    for (uint32_t i = 0; i < 1000; ++i) m.InsertOrAssign(i, i * 3u);
+    CHECK(m.Size() == 1000);
+    for (uint32_t i = 0; i < 1000; i += 2) CHECK(m.Remove(i));
+    CHECK(m.Size() == 500);
+    for (uint32_t i = 0; i < 1000; i += 2) m.InsertOrAssign(i, i * 5u);
+    CHECK(m.Size() == 1000);
+    for (uint32_t i = 0; i < 1000; ++i) {
+      const uint32_t *p = m.Find(i);
+      CHECK(p != nullptr);
+      CHECK(*p == (i % 2 == 0 ? i * 5u : i * 3u));
+    }
+    CHECK(m.Find(1001) == nullptr);
+    CHECK(!m.Remove(1001));
+  }
+  // F2: Reserve keeps entries; GetOr fallback path.
+  {
+    fn::FlatMap<uint64_t, uint64_t> m;
+    m.Reserve(256);
+    m.InsertOrAssign(7u, 70u);
+    CHECK(m.GetOr(7u, 0u) == 70u);
+    CHECK(m.GetOr(8u, 42u) == 42u);
+    CHECK(m.Contains(7u) && !m.Contains(8u));
+  }
+  // S1: StrBuf truncation keeps NUL + size bound.
+  {
+    fn::StrBuf<16> sb;
+    sb.Append("0123456789abcdef");
+    CHECK(sb.Size() == 15);
+    CHECK(sb.View() == "0123456789abcde");
+    CHECK(sb.CStr()[sb.Size()] == '\0');
+    sb.Append("XYZ");
+    CHECK(sb.Size() == 15);
+    CHECK(sb.View() == "0123456789abcde");
+  }
+  // S1b: StrBuf self-append (overlap).
+  {
+    fn::StrBuf<32> sb;
+    sb.Append("ab");
+    sb.Append(sb.View());
+    CHECK(sb.View() == "abab");
+    sb.Append(sb.View());
+    CHECK(sb.View() == "abababab");
+  }
+  // S1c: Str self-append (view dangles across Reserve).
+  {
+    fn::Str s;
+    s.Append("xy");
+    s.Append(s.View());
+    CHECK(s.View() == "xyxy");
+    CHECK(std::string(s.CStr()) == "xyxy");
+  }
+  // S3: INT64_MIN formats without signed overflow.
+  {
+    fn::StrBuf<32> sb;
+    sb.AppendInt(-9223372036854775807LL - 1);
+    CHECK(sb.View() == "-9223372036854775808");
+  }
+  // H: nocase runtime mirror of the compile-time asserts.
+  {
+    CHECK(fn::Fnv1a32Nocase("Lion") == fn::Fnv1a32("lion"));
+    CHECK(fn::Fnv1a64Nocase("OnUpdate") == fn::Fnv1a64("onupdate"));
+    CHECK(fn::Fnv1a32("a") != fn::Fnv1a32("b"));
+  }
+
+  std::printf("[Suite 82] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE 86 (SAM-86: CRT-free math, shapes, persist) =====
+// Reference comparisons with tolerances (host CRT as oracle) + COFF-surface
+// coverage: the .obj audit itself runs in Suites 4a/4b over test_omni, whose
+// OnUpdate now exercises the new headers with runtime inputs (the SAM-86
+// probe there); here we additionally assert the audit REJECTS the exact
+// failure modes the new headers must never produce (CRT-math import,
+// exception frame), so that coverage is not vacuous.
+bool RunSuite86Sam86(const HostBindings &host) {
+  std::printf("[Suite 86] SAM-86 CRT-free math/shapes/persist...\n");
+  // M: math vs std:: reference (tolerances match the header's precision note).
+  {
+    const float grid[] = {0.0f,      0.2617994f, 0.5235988f, 0.7853982f,
+                          1.0471976f, 1.5707963f, 2.0943951f, 3.1415927f,
+                          -0.7853982f, -3.1415927f, 6.2831853f, 100.0f,
+                          1000.0f,   -1000.0f,   12345.678f};
+    for (float x : grid) {
+      CHECK_NEAR(fn::Sin(x), std::sin(x), 1e-5f);
+      CHECK_NEAR(fn::Cos(x), std::cos(x), 1e-5f);
+    }
+    for (int i = 0; i <= 2000; ++i) {
+      const float x = -10.0f + 20.0f * static_cast<float>(i) / 2000.0f;
+      CHECK_NEAR(fn::Sin(x), std::sin(x), 1e-5f);
+      CHECK_NEAR(fn::Cos(x), std::cos(x), 1e-5f);
+    }
+    const float ab[] = {-2.0f, -1.0f, -0.5f, 0.0f, 0.5f, 1.0f, 2.0f};
+    for (float y : ab) {
+      for (float x : ab) {
+        if (x == 0.0f && y == 0.0f)
+          continue;
+        CHECK_NEAR(fn::Atan2(y, x), std::atan2(y, x), 1e-5f);
+      }
+    }
+    CHECK(fn::Atan2(0.0f, 0.0f) == 0.0f);
+    const float sq[] = {0.0f, 1e-30f, 1e-10f, 0.5f, 2.0f, 100.0f, 1e20f};
+    for (float x : sq) {
+      const double ref = std::sqrt(static_cast<double>(x));
+      CHECK_NEAR(fn::Sqrt(x), ref, 1e-6 * ref + 1e-30);
+    }
+    CHECK(!(fn::Sqrt(-1.0f) == fn::Sqrt(-1.0f))); // negative -> NaN, no trap
+    CHECK_NEAR(fn::Hypot(3.0f, 4.0f), 5.0, 1e-5);
+    CHECK_NEAR(fn::Hypot(3e19f, 4e19f), 5e19, 5e13);
+    CHECK_NEAR(fn::WrapPi(9.424778f), -3.1415927f, 1e-5f);
+    CHECK_NEAR(fn::AngleLerp(3.0f, -3.0f, 0.5f), 3.1415927f, 1e-5f);
+    CHECK(fn::Clamp(2.0f, 0.0f, 1.0f) == 1.0f);
+    CHECK(fn::Lerp(0.0f, 10.0f, 0.5f) == 5.0f);
+  }
+  // S: shapes vs brute force on a synthetic field.
+  {
+    using namespace dota::math;
+    const Circle c{{100.0f, -50.0f}, 200.0f};
+    const Cone cone{{0.0f, 0.0f}, {1.0f, 0.0f}, 0.5f, 500.0f};
+    const Line beam{{0.0f, 0.0f}, {400.0f, 0.0f}, 60.0f};
+    const Rect box{{10.0f, 10.0f}, {110.0f, 60.0f}};
+    CHECK(Contains(c, {100.0f, 150.0f})); // boundary: dist == radius
+    CHECK(!Contains(c, {100.0f, 151.0f}));
+    CHECK(!Contains(Circle{{0.0f, 0.0f}, 0.0f}, {0.0f, 0.0f})); // degenerate
+    CHECK(!Contains(Circle{{0.0f, 0.0f}, -5.0f}, {0.0f, 0.0f}));
+    CHECK(Contains(box, {10.0f, 10.0f})); // rect boundary inclusive
+    CHECK(!Contains(box, {111.0f, 10.0f}));
+    CHECK(Contains(cone, {400.0f, 0.0f}));
+    CHECK(!Contains(cone, {-10.0f, 0.0f})); // behind the apex
+    CHECK(!Contains(cone, {400.0f, 300.0f}));
+    CHECK(Contains(beam, {200.0f, 30.0f})); // edge: dist == half width
+    CHECK(!Contains(beam, {200.0f, 31.0f}));
+    CHECK(!Contains(Line{{0.0f, 0.0f}, {1.0f, 0.0f}, -1.0f}, {0.0f, 0.0f}));
+    CHECK(Intersects(Circle{{0.0f, 0.0f}, 1.0f}, Circle{{2.0f, 0.0f}, 1.0f}));
+    CHECK(!Intersects(Circle{{0.0f, 0.0f}, 1.0f}, Circle{{3.0f, 0.0f}, 1.0f}));
+    CHECK(Intersects(Circle{{200.0f, 0.0f}, 40.0f}, beam));
+    CHECK(!Intersects(Circle{{200.0f, 200.0f}, 40.0f}, beam));
+    CHECK(Intersects(Line{{0.0f, 0.0f}, {2.0f, 2.0f}, 0.0f},
+                     Line{{0.0f, 2.0f}, {2.0f, 0.0f}, 0.0f}));
+    CHECK(!Intersects(Line{{0.0f, 0.0f}, {1.0f, 0.0f}, 0.0f},
+                      Line{{0.0f, 1.0f}, {1.0f, 1.0f}, 0.0f}));
+    float t = -1.0f;
+    CHECK(RayHitsCircle(Ray{{0.0f, 0.0f}, {1.0f, 0.0f}},
+                        Circle{{10.0f, 0.0f}, 2.0f}, t));
+    CHECK_NEAR(t, 8.0, 1e-4f);
+    CHECK(!RayHitsCircle(Ray{{0.0f, 0.0f}, {0.0f, 1.0f}},
+                         Circle{{10.0f, 0.0f}, 2.0f}, t));
+    CHECK(Intersects(cone, Circle{{400.0f, 0.0f}, 10.0f}));
+    CHECK(!Intersects(cone, Circle{{400.0f, 300.0f}, 10.0f}));
+    // Selection: brute-force cross-check + truncation accounting.
+    {
+      Vec2 pts[64];
+      for (int i = 0; i < 64; ++i)
+        pts[i] = {-300.0f + 10.0f * static_cast<float>(i),
+                  -150.0f + 5.0f * static_cast<float>(i)};
+      auto pos = [](const Vec2 &v) noexcept { return v; };
+      uint32_t out[64]{};
+      const size_t n =
+          CollectInShape(std::span<const Vec2>(pts, 64), pos, c,
+                         std::span<uint32_t>(out, 64));
+      size_t expect = 0;
+      for (const Vec2 &p : pts)
+        expect += Contains(c, p) ? 1u : 0u;
+      CHECK(n == expect);
+      for (size_t i = 0; i < n; ++i)
+        CHECK(Contains(c, pts[out[i]]));
+      uint32_t tiny[2]{};
+      const size_t full = CollectInShape(std::span<const Vec2>(pts, 64), pos,
+                                         beam, std::span<uint32_t>(tiny, 2));
+      size_t bexp = 0;
+      for (const Vec2 &p : pts)
+        bexp += Contains(beam, p) ? 1u : 0u;
+      CHECK(full == bexp && full > 2u); // total reported despite truncation
+      const size_t nc =
+          CollectInShape(std::span<const Vec2>(pts, 64), pos, cone,
+                         std::span<uint32_t>(out, 64));
+      const size_t nr =
+          CollectInShape(std::span<const Vec2>(pts, 64), pos, box,
+                         std::span<uint32_t>(out, 64));
+      CHECK(nc > 0u && nr > 0u);
+    }
+  }
+  // P: persist — typed slots, FNV-1a keys, versioning.
+  {
+    CHECK(fn::PersistKey("sam86.a") == fn::Fnv1a32("sam86.a"));
+    CHECK(fn::PersistKey("sam86.a") != fn::PersistKey("sam86.b"));
+    fn::Store<4, 32> st;
+    struct Tuning {
+      float range = 0.0f;
+      int32_t mode = 0;
+    };
+    const uint32_t k = fn::PersistKey("sam86.tuning");
+    CHECK(st.Put(k, 1u, Tuning{600.0f, 2}));
+    CHECK(st.Size() == 1u);
+    Tuning got{};
+    CHECK(st.Get(k, 1u, got) && got.range == 600.0f && got.mode == 2);
+    Tuning probe{1.0f, 1};
+    CHECK(!st.Get(k, 2u, probe)); // version bump -> clean miss
+    CHECK(probe.range == 1.0f && probe.mode == 1); // out untouched
+    CHECK(st.LoadOr(k, 2u, Tuning{100.0f, 0}).range == 100.0f); // fallback
+    CHECK(st.Put(k, 2u, Tuning{700.0f, 3})); // same key, new schema
+    CHECK(st.Get(k, 2u, got) && got.range == 700.0f);
+    CHECK(!st.Get(k, 1u, got)); // old schema gone after overwrite
+    CHECK(st.Remove(k) && st.Size() == 0u);
+    CHECK(!st.Remove(k));
+    fn::Store<1, 8> tiny;
+    CHECK(tiny.Put(1u, 1u, 1.0f));
+    CHECK(!tiny.Put(2u, 1u, 2.0f)); // full -> false, old record kept
+    float v = 0.0f;
+    CHECK(tiny.Get(1u, 1u, v) && v == 1.0f);
+    tiny.Clear();
+    CHECK(tiny.Size() == 0u && !tiny.Get(1u, 1u, v));
+  }
+  // C: COFF audit still rejects the failure modes the new headers avoid.
+  // (Suites 4a/4b already audited the .obj that now instantiates them.)
+  {
+    char err[256]{};
+    auto crt_math =
+        coff21::CraftObj({{".text", coff21::kCodeChars, {0xC3}}}, {},
+                         {{"DotaPluginEntry", 0, 1}, {"sin", 0, 0}}});
+    CHECK(host.CoffAuditBuffer(crt_math.data(), crt_math.size(), err,
+                               sizeof(err)) == coff21::kAuditDenied);
+    auto eh_frame =
+        coff21::CraftObj({{".text", coff21::kCodeChars, {0xC3}}}, {},
+                         {{"DotaPluginEntry", 0, 1},
+                          {"__CxxFrameHandler4", 0, 0}});
+    CHECK(host.CoffAuditBuffer(eh_frame.data(), eh_frame.size(), err,
+                               sizeof(err)) == coff21::kAuditBanned);
+  }
+  std::printf("[Suite 86] PASSED\n");
+  return true;
+}
+
 } // namespace
 } // namespace
 
@@ -15121,8 +15646,9 @@ int main(int argc, char **argv) {
   }
 
   const dota::detail::CoreApiTable *api = host.GetApiTable();
-  if (!api || api->version != dota::detail::kCurrentApiVersion) {
-    std::fprintf(stderr, "[ERROR] Host CoreApiTable version mismatch.\n");
+  if (!api || api->version != dota::detail::kCurrentApiVersion ||
+      api->pin != dota::detail::kApiPin) {
+    std::fprintf(stderr, "[ERROR] Host CoreApiTable version/pin mismatch.\n");
     if (host.ShutdownHost)
       host.ShutdownHost();
     FreeLibrary(host.module);
@@ -15188,6 +15714,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite17(host, api);
   ok = ok && RunSuite27(host, api);
   ok = ok && RunSuite18(host, api, paths.test_dll);
+  ok = ok && RunSuite80(host, api, paths.test_dll);
   ok = ok && RunSuite19(host, api);
   ok = ok && RunSuite20(host, api);
   ok = ok && RunSuite22(host, api);
@@ -15223,6 +15750,8 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite57_JobsV2(host, api, paths.test_obj);
   ok = ok && RunSuite75Sam75(host, api);
   ok = ok && RunSuite76Sam76(host, api);
+  ok = ok && RunSuite82Sam82(api);
+  ok = ok && RunSuite86Sam86(host);
 
   host.ShutdownHost();
   FreeLibrary(host.module);
