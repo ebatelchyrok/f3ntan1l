@@ -2,6 +2,7 @@
 #include <dota/jobs.hpp>
 #include <dota/shapes.hpp>
 #include <fn/persist.hpp>
+#include <fn/reflect.hpp>
 
 #include <atomic>
 
@@ -30,6 +31,14 @@ struct OmniReloadStats {
     uint32_t reload_count = 0;
     uint32_t total_ticks  = 0;
     size_t   last_nearby  = 0;
+};
+
+// SAM-113 COFF probe: Config-like aggregate reflected at runtime; folded
+// into HotState-visible stats so the .obj keeps it — Suite 4a audits
+// externals (reflect is pure constexpr: no new externals allowed).
+struct Sam113ProbeTuning {
+    float range = 0.0f;
+    int32_t mode = 0;
 };
 
 // SAM-57 §11d: one-shot unload-quarantine gate. Layout — зеркало
@@ -231,6 +240,25 @@ public:
             float back = 0.0f;
             (void)sam86_state_.Get(key, 1u, back);
             if (inside && back == yaw)
+                ++reload_stats_->last_nearby;
+        }
+
+        // SAM-113 COFF probe: fn::reflect over live tuning values; the field
+        // count, first name and mutation fold into HotState-visible stats so
+        // the .obj keeps them — Suite 4a audits their externals (must stay
+        // in the whitelist: reflect emits no calls at all).
+        {
+            Sam113ProbeTuning rt{600.0f, 2};
+            size_t seen = 0;
+            bool first_is_range = false;
+            fn::reflect::ForEachField(rt, [&](std::string_view name, auto& field) {
+                if (seen == 0)
+                    first_is_range = (name == "range");
+                field += 1;
+                ++seen;
+            });
+            if (seen == fn::reflect::FieldCount<Sam113ProbeTuning> &&
+                first_is_range && rt.range == 601.0f && rt.mode == 3)
                 ++reload_stats_->last_nearby;
         }
 

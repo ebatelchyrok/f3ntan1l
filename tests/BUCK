@@ -62,6 +62,19 @@ cxx_library(
     visibility = ["PUBLIC"],
 )
 
+# SAM-113: compile-time probes for fn::reflect — field counts (0/1/2/63/64),
+# exact field names, mixed field types, constexpr ForEachField mutation and
+# !Reflectable negatives. No main, never linked alone: every check is a
+# static_assert, so a violation fails the //tests/... build in CI.
+cxx_library(
+    name = "reflect_probe",
+    srcs = ["reflect_probe.cpp"],
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
 # Host-only hooking smoke tests (in-process only; nothing outside the test
 # process is touched). Must never be moved into a COFF/.obj target - every
 # hooking dependency uses CRT/STL/exceptions.

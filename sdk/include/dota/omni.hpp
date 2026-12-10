@@ -94,6 +94,7 @@
 #include "fn/match.hpp"
 #include "fn/math.hpp"
 #include "fn/persist.hpp"
+#include "fn/reflect.hpp"
 #include "fn/time.hpp"
 #include "fn/temporal.hpp"
 #include "sdk/foundation.hpp"

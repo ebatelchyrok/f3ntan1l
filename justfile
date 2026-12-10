@@ -569,7 +569,7 @@ vscript-coverage-check:
 # (Jobs ABI) + units.hpp (Duration timeouts), enforced by the T2 dota/ edge
 # check below (exact per-header allowlist, not just a prefix).
 # Pins (ratchet, EXACT measured, no slack — re-pin from CI output if red):
-# T0 = 98802, T1 = 115023, all = 536817 (measured on the merged tree:
+# T0 = 98802, T1 = 157898, all = 579692 (measured on the merged tree:
 # umbrella deletion + atomic LoadCrt (SAM-61) plus CrtApi Log/Crash verbs
 # and the PanicReport seam (SAM-85), CRT-free math.hpp and persist.hpp
 # (SAM-86); exec.hpp alone is ~218KB). Design end-state
@@ -584,10 +584,10 @@ vscript-coverage-check:
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 98802
-    $t1max = 115023
-    $allmax = 536817
+    $t1max = 157898
+    $allmax = 579692
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time')
-    $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch')
+    $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect')
     $t2 = @('exec','parallel','task','speculate','math','persist')
     $tier = @{}
     foreach ($h in $t0) { $tier[$h] = 0 }
