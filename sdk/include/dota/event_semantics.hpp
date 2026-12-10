@@ -13,6 +13,8 @@
 // exist in DOTA_SDK_API_TABLE. Direct and COFF: inline only, no macros,
 // no strings but static log literals, no exceptions, no RTTI, no STL.
 // Event types are trivially copyable value types (one raw pointer).
+// Old raw form: compat::{EntityHurtView, LastHitView, DotaItemPurchasedView}
+// are [[deprecated]] aliases over payload::X::View for one release.
 
 #include "dota/entities.hpp"
 #include "dota/player_economy.hpp"
@@ -22,19 +24,25 @@
 #include "dota/generated/game_event_payloads.gen.hpp"
 #include "fn/option.hpp"
 
+#include <atomic>
 #include <cstdint>
+#include <string_view>
 #include <type_traits>
 
 namespace dota::events {
 
 namespace detail {
 
+// Engine entindex range: valid slots are [0, kMaxEntindex). Matches the
+// host Entity_FromIndex guard (host/src/schema_bridge_abi_entities.cpp).
+inline constexpr int32_t kMaxEntindex = 0x8000;
+
 // Entity index carried as Long slot -> CNPC (invalid handle when the host
 // knows nothing at that index; never null, never throws).
 inline CNPC NpcFromEntindex(int64_t entindex) noexcept {
   if (detail::g_Api == nullptr || detail::g_Api->Entity_FromIndex == nullptr)
     return {};
-  if (entindex < 0 || entindex >= 0x8000)
+  if (entindex < 0 || entindex >= kMaxEntindex)
     return {};
   return CNPC{
       detail::g_Api->Entity_FromIndex(static_cast<int32_t>(entindex))};
@@ -43,18 +51,20 @@ inline CNPC NpcFromEntindex(int64_t entindex) noexcept {
 inline CEntity EntityFromEntindex(int64_t entindex) noexcept {
   if (detail::g_Api == nullptr || detail::g_Api->Entity_FromIndex == nullptr)
     return {};
-  if (entindex < 0 || entindex >= 0x8000)
+  if (entindex < 0 || entindex >= kMaxEntindex)
     return {};
   return CEntity{
       detail::g_Api->Entity_FromIndex(static_cast<int32_t>(entindex))};
 }
 
 // Player id carried as Short/Player slot -> CPlayer (invalid when the host
-// has no economy record; never null, never throws).
+// has no economy record; never null, never throws). Valid slots are 0..63.
+inline constexpr int32_t kMaxPlayerSlot = 64;
+
 inline CPlayer PlayerFromId(int64_t player_id) noexcept {
   if (detail::g_Api == nullptr || detail::g_Api->Player_GetEconomy == nullptr)
     return {};
-  if (player_id < 0 || player_id > 64)
+  if (player_id < 0 || player_id >= kMaxPlayerSlot)
     return {};
   PlayerEconomyAbi econ{};
   if (!detail::g_Api->Player_GetEconomy(static_cast<int32_t>(player_id),
@@ -63,12 +73,17 @@ inline CPlayer PlayerFromId(int64_t player_id) noexcept {
   return CPlayer{econ};
 }
 
+// Absent key means absent entity; a stale index (host knows nothing there)
+// also yields an empty Option, never a handle that fails IsValid.
 inline fn::Option<CNPC> OptionalNpc(const GameEventExAbi *ev,
                                     game_events::GameEventKey key) noexcept {
   const auto slot = payload::detail::ReadInt(ev, key);
   if (!slot)
     return {};
-  return fn::Option<CNPC>{NpcFromEntindex(slot.Value())};
+  const CNPC npc = NpcFromEntindex(slot.Value());
+  if (!npc)
+    return {};
+  return fn::Option<CNPC>{npc};
 }
 
 inline fn::Option<CEntity> OptionalEntity(
@@ -76,17 +91,48 @@ inline fn::Option<CEntity> OptionalEntity(
   const auto slot = payload::detail::ReadInt(ev, key);
   if (!slot)
     return {};
-  return fn::Option<CEntity>{EntityFromEntindex(slot.Value())};
+  const CEntity ent = EntityFromEntindex(slot.Value());
+  if (!ent)
+    return {};
+  return fn::Option<CEntity>{ent};
 }
 
-// Required slot absent on the wire: default value plus one host-trace line
-// (Log_Write already exists; static literal, no game strings). The path is
+// Missing-required counter: the task requires a default value plus a counter
+// in the host trace when a required slot is absent. One shared relaxed
+// counter formatted into a stack buffer; no CRT, no exceptions, no new ABI
+// (Log_Write already exists; static literals, no game strings). The path is
 // unreachable for well-formed game events.
+inline void NoteMissingRequired(const char *kind) noexcept {
+  static std::atomic<uint64_t> s_missing{0};
+  const uint64_t n = s_missing.fetch_add(1, std::memory_order_relaxed) + 1;
+  char buf[96]{};
+  size_t len = 0;
+  auto put = [&](const char *s) noexcept {
+    for (; *s != '\0' && len + 1 < sizeof(buf); ++s)
+      buf[len++] = *s;
+  };
+  put("typed event is missing a required ");
+  put(kind);
+  put(" field #");
+  char digits[20]{};
+  size_t nd = 0;
+  uint64_t v = n;
+  do {
+    digits[nd++] = static_cast<char>('0' + (v % 10u));
+    v /= 10u;
+  } while (v != 0 && nd < sizeof(digits));
+  for (size_t i = nd; i > 0 && len + 1 < sizeof(buf); --i)
+    buf[len++] = digits[i - 1];
+  Log::Warn(std::string_view{buf, len});
+}
+
+// Required slot absent on the wire: default value plus the counted
+// host-trace line above.
 inline CNPC RequiredNpc(const GameEventExAbi *ev,
                         game_events::GameEventKey key) noexcept {
   const auto slot = payload::detail::ReadInt(ev, key);
   if (!slot) {
-    Log::Warn("typed event is missing a required entity field");
+    NoteMissingRequired("entity");
     return {};
   }
   return NpcFromEntindex(slot.Value());
@@ -96,7 +142,7 @@ inline CPlayer RequiredPlayer(const GameEventExAbi *ev,
                               game_events::GameEventKey key) noexcept {
   const auto slot = payload::detail::ReadInt(ev, key);
   if (!slot) {
-    Log::Warn("typed event is missing a required player field");
+    NoteMissingRequired("player");
     return {};
   }
   return PlayerFromId(slot.Value());
@@ -106,7 +152,7 @@ inline Damage RequiredDamage(const GameEventExAbi *ev,
                              game_events::GameEventKey key) noexcept {
   const auto slot = payload::detail::ReadFloat(ev, key);
   if (!slot) {
-    Log::Warn("typed event is missing a required damage field");
+    NoteMissingRequired("damage");
     return {};
   }
   return Damage{slot.Value()};
@@ -116,7 +162,7 @@ inline DamageFlags RequiredFlags(const GameEventExAbi *ev,
                                  game_events::GameEventKey key) noexcept {
   const auto slot = payload::detail::ReadInt(ev, key);
   if (!slot) {
-    Log::Warn("typed event is missing a required flags field");
+    NoteMissingRequired("flags");
     return DamageFlags::None;
   }
   return static_cast<DamageFlags>(static_cast<int32_t>(slot.Value()));
@@ -126,7 +172,7 @@ inline ItemId RequiredItem(const GameEventExAbi *ev,
                            game_events::GameEventKey key) noexcept {
   const auto slot = payload::detail::ReadString(ev, key);
   if (!slot) {
-    Log::Warn("typed event is missing a required item field");
+    NoteMissingRequired("item");
     return {};
   }
   return static_cast<ItemId>(slot.Value());
@@ -243,5 +289,19 @@ struct DotaItemPurchased
 };
 
 static_assert(std::is_trivially_copyable_v<DotaItemPurchased>);
+
+// One-release compat (SAM-139): the old raw form payload::X::View. The
+// generated header is frozen (tools/fenv-codegen removed; the codegen-rs
+// event emitter port is SAM-62 open work), so it cannot carry attributes —
+// the deprecation lives on these aliases, not on the structs. Prefer the
+// thin typed events above; the aliases go away with the emitter port.
+namespace compat {
+[[deprecated("Use dota::events::EntityHurt")]] using EntityHurtView =
+    payload::EntityHurt::View;
+[[deprecated("Use dota::events::LastHit")]] using LastHitView =
+    payload::LastHit::View;
+[[deprecated("Use dota::events::DotaItemPurchased")]] using DotaItemPurchasedView =
+    payload::DotaItemPurchased::View;
+}  // namespace compat
 
 }  // namespace dota::events

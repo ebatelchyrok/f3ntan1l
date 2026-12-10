@@ -51,7 +51,7 @@ eventFieldRules: [...#EventFieldRule] & [
 	{priority: 22, match: "exact", fragment: "playerid", as: "CPlayer", source: "Player_GetEconomy host verb, no new ABI"},
 	{priority: 23, match: "exact", fragment: "PlayerID", as: "CPlayer", source: "Player_GetEconomy host verb, no new ABI"},
 	{priority: 30, match: "exact", fragment: "damagebits", as: "DamageFlags", source: "generated schema enum (domain_ids.gen.hpp), static_cast from Long slot"},
-	{priority: 31, match: "prefix", fragment: "damage", as: "Damage", source: "Float slot (Long-carried damage normalizes via int value); unit dota::Damage"},
+	{priority: 31, match: "prefix", fragment: "damage", as: "Damage", source: "Float slot, unit dota::Damage; Short/int-carried damage is the shortDamage exception below"},
 	{priority: 40, match: "suffix", fragment: "_ability", as: "AbilityId", source: "FNV-1a name hash in String slot, static_cast (matches AbilityId values)"},
 	{priority: 41, match: "exact", fragment: "abilityname", as: "AbilityId", source: "FNV-1a name hash in String slot, static_cast"},
 	{priority: 42, match: "suffix", fragment: "_item", as: "ItemId", source: "FNV-1a name hash in String slot, static_cast"},
@@ -78,7 +78,7 @@ eventFields: {
 	entity_hurt: {
 		event: "entity_hurt"
 		fields: {
-			victim: {key:     "entindex_killed", name:   "Victim", as:      "CNPC", note: "always present: the hurt entity"}
+			victim: {key: "entindex_killed", name:    "Victim", as:    "CNPC", required: true, note: "always present: the hurt entity"}
 			amount: {key: "damage", name:          "Amount", as:           "Damage", required: true, note: "always present, Float slot"}
 			flags: {key:  "damagebits", name:     "Flags", as:             "DamageFlags", required: true, note: "always present, Long slot"}
 			attacker: {key: "entindex_attacker", name: "Attacker", as:     "fn::Option<CNPC>", required: false, note: "absent for world/periodic damage"}

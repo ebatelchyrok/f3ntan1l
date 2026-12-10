@@ -2931,11 +2931,7 @@ inline constexpr GameEventKey kPlayerID = GameEventKey::PlayerID;
 inline constexpr GameEventKey kItemcost = GameEventKey::Itemcost;
 inline constexpr GameEventKey kItemname = GameEventKey::Itemname;
 
-// SAM-139: thin typed form is dota::events::DotaItemPurchased
-// (event_semantics.hpp, CUE tools/codegen-cue/canonical_event_fields.cue).
-// Raw View stays for one release, then the codegen-rs event emitter
-// replaces it.
-[[deprecated("Use dota::events::DotaItemPurchased")]] struct View {
+struct View {
     const GameEventExAbi* raw_ = nullptr;
     constexpr View() noexcept = default;
     constexpr explicit View(const GameEventExAbi* raw) noexcept
@@ -5589,10 +5585,7 @@ inline constexpr GameEventKey kEntindexAttacker = GameEventKey::EntindexAttacker
 inline constexpr GameEventKey kEntindexInflictor = GameEventKey::EntindexInflictor;
 inline constexpr GameEventKey kEntindexKilled = GameEventKey::EntindexKilled;
 
-// SAM-139: thin typed form is dota::events::EntityHurt (event_semantics.hpp,
-// CUE tools/codegen-cue/canonical_event_fields.cue). Raw View stays for one
-// release, then the codegen-rs event emitter replaces it.
-[[deprecated("Use dota::events::EntityHurt")]] struct View {
+struct View {
     const GameEventExAbi* raw_ = nullptr;
     constexpr View() noexcept = default;
     constexpr explicit View(const GameEventExAbi* raw) noexcept
@@ -6490,10 +6483,7 @@ inline constexpr GameEventKey kHeroKill = GameEventKey::HeroKill;
 inline constexpr GameEventKey kPlayerID = GameEventKey::PlayerID;
 inline constexpr GameEventKey kTowerKill = GameEventKey::TowerKill;
 
-// SAM-139: thin typed form is dota::events::LastHit (event_semantics.hpp,
-// CUE tools/codegen-cue/canonical_event_fields.cue). Raw View stays for one
-// release, then the codegen-rs event emitter replaces it.
-[[deprecated("Use dota::events::LastHit")]] struct View {
+struct View {
     const GameEventExAbi* raw_ = nullptr;
     constexpr View() noexcept = default;
     constexpr explicit View(const GameEventExAbi* raw) noexcept
