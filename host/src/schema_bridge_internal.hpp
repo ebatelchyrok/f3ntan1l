@@ -1858,7 +1858,8 @@ class HostJobSystem {
         // Трейс steal (lock-free, поведение пула не меняет).
         RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Steal),
                         stolen->owner_token, stolen->wait_id,
-                        static_cast<uint32_t>(self));
+                        static_cast<uint32_t>(self),
+                        stolen->lane.load(std::memory_order_relaxed));
         return stolen;
       }
     }
@@ -2391,7 +2392,8 @@ class HostJobSystem {
     // Трейс submit (lock-free, поведение пула не меняет).
     RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Submit),
                     n->owner_token, n->wait_id,
-                    static_cast<uint32_t>(tl_WorkerIndex));
+                    static_cast<uint32_t>(tl_WorkerIndex),
+                    n->lane.load(std::memory_order_relaxed));
     return true;
   }
 
@@ -2693,7 +2695,8 @@ class HostJobSystem {
 
     // Трейс start: номер процессора (нужен задаче топологии), CPU
     // запрашивается только при включённом трейсе. Поведение не меняем.
-    RecordPoolTraceStart(n->owner_token, n->wait_id);
+    RecordPoolTraceStart(n->owner_token, n->wait_id,
+                             n->lane.load(std::memory_order_relaxed));
     JobNode *prev_node = tl_CurrentNode;
     const uint64_t prev_owner = tl_CurrentOwner;
     tl_CurrentNode = n;
@@ -2715,8 +2718,8 @@ class HostJobSystem {
       RunRange(n);
     }
     // Трейс end (lock-free, поведение пула не меняет).
-    RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::End), n->owner_token,
-                    n->wait_id, static_cast<uint32_t>(tl_WorkerIndex));
+    RecordPoolTraceEnd(n->owner_token, n->wait_id,
+                       n->lane.load(std::memory_order_relaxed));
     tl_CurrentNode = prev_node;
     tl_CurrentOwner = prev_owner;
     ReleaseActiveSlot(slot);
