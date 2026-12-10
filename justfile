@@ -99,6 +99,38 @@ build-tests:
 # VMT + IAT hooks; hardhooks_smoke_test proves McDota's HardHooks pattern
 # (libhat pattern -> address -> safetyhook install/toggle/RAII) on the
 # adopted stack. Runs all four smoke binaries; every one must print PASS.
+# SAM-111: бенчмарк-харнесс пула — таблица в консоль + bench/pool_baseline.json.
+# Полный прогон (~1-2 мин): just bench-pool; дымовой: just bench-pool --quick.
+# JSON проверяется парсингом обратно (невалидный файл = красный рецепт).
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+bench-pool *args="":
+    . ./tools/dev.ps1
+    $ErrorActionPreference = 'Stop'
+    Start-SccacheServer
+    $buck = Find-Buck2
+    if (-not $buck) { Write-Error "buck2 не найден"; exit 1 }
+    $lines = & $buck build -j 8 //host:fentanyl_host //tests:pool_bench --show-output
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $paths = @{}
+    foreach ($line in $lines) {
+        if ($line -match '^(root//\S+|//\S+)\s+(.+)$') {
+            $paths[$Matches[1] -replace '^root', ''] = $Matches[2].Trim('"')
+        }
+    }
+    function Output([string]$target) {
+        if (-not $paths.ContainsKey($target)) { throw "Buck не отдал путь для $target" }
+        return (Resolve-Path $paths[$target]).Path
+    }
+    $commit = (git rev-parse --short HEAD 2>$null)
+    if (-not $commit) { $commit = "unknown" }
+    & (Output '//tests:pool_bench') --host-dll (Output '//host:fentanyl_host') `
+        --out bench/pool_baseline.json --commit $commit {{args}}
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $json = Get-Content bench/pool_baseline.json -Raw | ConvertFrom-Json
+    if (-not $json.scenarios) { Write-Error "bench/pool_baseline.json без scenarios"; exit 1 }
+    Write-Host "ok bench-pool: JSON валиден" -ForegroundColor Green
+    exit 0
+
 hooks-smoke:
     @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck run //tests:safetyhook_smoke_test
     @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck run //tests:polyhook_smoke_test

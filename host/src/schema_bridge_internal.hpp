@@ -12,6 +12,7 @@
 
 #include "dota/jobs_abi.hpp"
 #include "host_core.hpp"
+#include "pool_trace.hpp"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -1277,6 +1278,9 @@ class HostJobSystem {
   }
 
   void EnsureStartedLocked() {
+    // Калибровка tsc→нс один раз при старте пула (call_once внутри; ~50 мс
+    // только на первом старте, дальше no-op). Поведение пула не меняет.
+    CalibratePoolTsc();
     if (!main_tid_set_) {
       main_tid_ = std::this_thread::get_id();
       main_tid_set_ = true;
@@ -1423,8 +1427,13 @@ class HostJobSystem {
       const size_t victim = pick(rng);
       if (victim == self)
         continue;
-      if (JobNode *stolen = deques_[victim]->Steal())
+      if (JobNode *stolen = deques_[victim]->Steal()) {
+        // Трейс steal (lock-free, поведение пула не меняет).
+        RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Steal),
+                        stolen->owner_token, stolen->wait_id,
+                        static_cast<uint32_t>(self));
         return stolen;
+      }
     }
     return nullptr;
   }
@@ -1470,6 +1479,10 @@ class HostJobSystem {
           work_cv_.notify_one();
       }
     }
+    // Трейс submit (lock-free, поведение пула не меняет).
+    RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Submit),
+                    n->owner_token, n->wait_id,
+                    static_cast<uint32_t>(tl_WorkerIndex));
   }
 
   // Scope приписывается по вершине стека владельца на момент submit'а.
@@ -1608,6 +1621,9 @@ class HostJobSystem {
     exec.wait_id = n->wait_id; // точный ключ снятия (Range: 0 → кортеж)
     PushActiveExec(exec);
 
+    // Трейс start: номер процессора (нужен задаче топологии), поведение не меняем.
+    RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Start),
+                    n->owner_token, n->wait_id, PoolTraceCurrentCpu());
     JobNode *prev_node = tl_CurrentNode;
     const uint64_t prev_owner = tl_CurrentOwner;
     tl_CurrentNode = n;
@@ -1627,6 +1643,9 @@ class HostJobSystem {
     } else {
       RunRange(n);
     }
+    // Трейс end (lock-free, поведение пула не меняет).
+    RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::End), n->owner_token,
+                    n->wait_id, static_cast<uint32_t>(tl_WorkerIndex));
     tl_CurrentNode = prev_node;
     tl_CurrentOwner = prev_owner;
     EraseActiveExec(exec);
@@ -1670,11 +1689,16 @@ class HostJobSystem {
             !injector_[2].empty() || deques_[self]->SizeApprox() > 0)
           continue;
         ++parked_;
+        RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Park), 0, 0,
+                        static_cast<uint32_t>(self));
         work_cv_.wait(lock, [this, self]() {
           return stopping_.load(std::memory_order_acquire) ||
                  !injector_[0].empty() || !injector_[1].empty() ||
                  !injector_[2].empty() || deques_[self]->SizeApprox() > 0;
         });
+        if (!stopping_.load(std::memory_order_acquire))
+          RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Wake), 0, 0,
+                          static_cast<uint32_t>(self));
         --parked_;
       }
     }
@@ -2206,6 +2230,9 @@ public:
       main_tick_drained_count_.fetch_add(1, std::memory_order_relaxed);
       EraseActiveExec(exec);
     }
+    // Трейс tick_end (только когда очередь была непуста; поведение не меняем).
+    RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::TickEnd), 0, limit_seq,
+                    static_cast<uint32_t>(tl_WorkerIndex));
   }
 
   void Shutdown(bool from_dll_detach, bool process_terminating) {
@@ -2352,6 +2379,9 @@ public:
     if (frame_dt > 0.0f && frame_dt < 1.0f)
       budget = static_cast<uint64_t>(static_cast<double>(frame_dt) * 1e9);
     tick_budget_ns_.store(budget, std::memory_order_release);
+    // Трейс tick_begin (поведение пула не меняет).
+    RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::TickBegin), 0, tick,
+                    static_cast<uint32_t>(tl_WorkerIndex));
   }
 
   uint64_t NowNs() noexcept { return SteadyNs(); }
@@ -2494,8 +2524,13 @@ public:
                         0xFFFFFFFFULL)));
       std::uniform_int_distribution<size_t> pick(0, deques_.size() - 1);
       for (int k = 0; k < kStealTries; ++k) {
-        if (JobNode *n = deques_[pick(rng)]->Steal())
+        if (JobNode *n = deques_[pick(rng)]->Steal()) {
+          // Трейс steal помогающего вызывающего (поведение пула не меняет).
+          RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Steal),
+                          n->owner_token, n->wait_id,
+                          static_cast<uint32_t>(tl_WorkerIndex));
           return n;
+        }
       }
     }
     return InjectorPop();
@@ -2579,6 +2614,10 @@ public:
       if (parked_ > 0)
         work_cv_.notify_one();
     }
+    // Трейс submit (lock-free, поведение пула не меняет).
+    RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Submit),
+                    desc->owner_token, id,
+                    static_cast<uint32_t>(tl_WorkerIndex));
     return id;
   }
 
