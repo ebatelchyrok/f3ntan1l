@@ -109,16 +109,6 @@ inline float MagicalDamageMultiplier(float resistance) noexcept {
   return mult < 0.05f ? 0.05f : mult;
 }
 
-// String-key special lookup (SAM-62: public CAbility API is SpecialKey-typed
-// only; the string form lives here for migration/debug code, never as a
-// method). Same verb, same fallback: unbound bridge or invalid handle = 0.
-inline float EvalSpecialByName(Handle h, std::string_view key,
-                               int32_t lvl = -1) noexcept {
-  return (h.IsValid() && g_Api && g_Api->Data_EvalAbilitySpecial)
-             ? g_Api->Data_EvalAbilitySpecial(h, Hash(key), lvl)
-             : 0.0f;
-}
-
 } // namespace detail
 
 class CNPC;
@@ -160,10 +150,14 @@ public:
     return h_ == o.h_;
   }
 
-  bool IsA(std::string_view schema_class) const noexcept {
+  bool IsA(Hash32 class_hash) const noexcept {
     if (!detail::g_Api || !detail::g_Api->Schema_IsA)
       return false;
-    return detail::g_Api->Schema_IsA(h_, mod_, Hash(schema_class));
+    return detail::g_Api->Schema_IsA(h_, mod_, class_hash);
+  }
+
+  bool IsA(std::string_view schema_class) const noexcept {
+    return IsA(Hash(schema_class));
   }
 
   std::string_view ClassName() const noexcept {
@@ -187,23 +181,6 @@ public:
   template <typename RawSchemaClass>
   RawSchemaClass *RawSchema() const noexcept {
     return Raw<RawSchemaClass>();
-  }
-
-  template <typename Ret, typename... Args>
-  Ret VCall(uint32_t vmt_idx, Args &&...args) const noexcept {
-    void *inst = Raw<void>();
-    if (!inst)
-      return Ret{};
-    auto vtable = *static_cast<void ***>(inst);
-    using Fn = Ret(__fastcall *)(void *, Args...);
-    return reinterpret_cast<Fn>(vtable[vmt_idx])(inst,
-                                                 std::forward<Args>(args)...);
-  }
-
-  template <typename Ret, typename... Args>
-  Ret CallVFunc(size_t vtable_index, Args... args) const noexcept {
-    return VCall<Ret>(static_cast<uint32_t>(vtable_index),
-                      std::forward<Args>(args)...);
   }
 #endif
 
@@ -1185,8 +1162,8 @@ public:
                      h_, static_cast<Hash32>(key), lvl)
                : 0.0f;
   }
-  // String-key lookup lives in detail::EvalSpecialByName (SAM-62: public
-  // API is SpecialKey-typed only).
+  // No string-key lookup exists: the public API is SpecialKey-typed only
+  // (SAM-62, SAM-89).
   const AbilityVData *VData() const noexcept {
     return detail::g_Api ? detail::g_Api->Data_FindAbilityVData(GetName())
                          : nullptr;
@@ -1768,9 +1745,13 @@ public:
     return detail::g_Api ? detail::g_Api->NPC_IsClone(h_) : false;
   }
 
-  Vector BonePos(std::string_view bone_or_attachment) const noexcept {
-    return detail::g_Api ? detail::g_Api->NPC_GetBonePos(h_, bone_or_attachment)
-                         : Pos().ValueOr(Vector{});
+  // Bone names have no typed-ID registry; the name stays a string, but a
+  // missing bridge yields empty, not a guessed position.
+  fn::Option<Vector> BonePos(std::string_view bone_or_attachment) const noexcept {
+    if (!detail::g_Api || !detail::g_Api->NPC_GetBonePos)
+      return {};
+    return fn::Option<Vector>{
+        detail::g_Api->NPC_GetBonePos(h_, bone_or_attachment)};
   }
 
   [[deprecated("Use typed ItemId/AbilityId/BuffId/SpecialKey or generated "
@@ -1978,14 +1959,18 @@ public:
   CAbility GetAbilityInSlot(Enum::AbilitySlot slot) const noexcept {
     return GetAbilityByIndex(static_cast<int32_t>(slot));
   }
-  float SpellAmplification() const noexcept {
-    return GetModifierProperty(Enum::ModifierFunction::SpellAmplifyPercentage) *
-           0.01f;
+  fn::Option<float> SpellAmplification() const noexcept {
+    if (!detail::g_Api || !detail::g_Api->NPC_GetModifierProperty)
+      return {};
+    return fn::Option<float>{
+        GetModifierProperty(Enum::ModifierFunction::SpellAmplifyPercentage) *
+        0.01f};
   }
-  Distance HullRadius() const noexcept {
-    return Distance{(detail::g_Api && detail::g_Api->NPC_GetHullRadius)
-                        ? detail::g_Api->NPC_GetHullRadius(h_)
-                        : 32.0f};
+  fn::Option<Distance> HullRadius() const noexcept {
+    if (!detail::g_Api || !detail::g_Api->NPC_GetHullRadius)
+      return {};
+    return fn::Option<Distance>{
+        Distance{detail::g_Api->NPC_GetHullRadius(h_)}};
   }
   Vec3 PredictPos(Duration ahead, bool clamp_path = false) const noexcept {
     return PredictPos(ahead.seconds, clamp_path);
@@ -2087,8 +2072,10 @@ public:
   Distance GetCollisionPadding() const noexcept {
     return Distance{Field<schema::FieldId::m_flCollisionPadding>()};
   }
-  Distance GetPaddedCollisionRadius() const noexcept {
-    return HullRadius() + GetCollisionPadding();
+  fn::Option<Distance> GetPaddedCollisionRadius() const noexcept {
+    if (auto hull = HullRadius())
+      return fn::Option<Distance>{*hull + GetCollisionPadding()};
+    return {};
   }
 
   Duration GetCreationTime() const noexcept {
@@ -2987,7 +2974,9 @@ public:
           cr = 600.0f;
         }
       }
-      const Distance eff_range = Distance{cr} + target.HullRadius();
+      // Unknown hull fails closed to cast range only, no fabricated padding.
+      const Distance eff_range =
+          Distance{cr} + target.HullRadius().ValueOr(Distance{});
       if (IsInRange(target, eff_range)) {
         return it;
       }
