@@ -17,9 +17,13 @@ struct BottleRegen : CModifier {
     float HealingDone() const noexcept { return ReadField<float>(schema::FieldId::m_fHealingDone); } // m_fHealingDone
     float UseSpeed() const noexcept { return ReadField<float>(schema::FieldId::m_fUseSpeed); } // m_fUseSpeed
 };
-struct SheepstickHex : CModifier {
-    using CModifier::CModifier;
+/// Hex (Scythe of Vyse) — `modifier_sheepstick_debuff`.
+struct SheepstickHex : BuffOf<SheepstickHex> {
     static constexpr BuffId kId = BuffId::Modifier_SheepstickDebuff;
+    static constexpr BuffKind kKind = BuffKind::Debuff;
+    static constexpr StateSet kStates = State::Hexed | State::Silenced | State::Disarmed;
+    static constexpr Dispel kDispel = Dispel::Strong;
+    static constexpr ItemId kSource = ItemId::Sheepstick;
 };
 struct EulsCyclone : CModifier {
     using CModifier::CModifier;
@@ -5197,7 +5201,14 @@ struct Modifier_LionManaDrainImmunity : CModifier { using CModifier::CModifier; 
 struct Modifier_LionToHellAndBack : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_LionToHellAndBack; };
 struct Modifier_LionToHellAndBackBuff : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_LionToHellAndBackBuff; };
 struct Modifier_LionToHellAndBackRespawnBuff : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_LionToHellAndBackRespawnBuff; };
-struct Modifier_LionVoodoo : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_LionVoodoo; };
+/// Hex (Voodoo) — `modifier_lion_voodoo`.
+struct LionVoodoo : BuffOf<LionVoodoo> {
+    static constexpr BuffId kId = BuffId::Modifier_LionVoodoo;
+    static constexpr BuffKind kKind = BuffKind::Debuff;
+    static constexpr StateSet kStates = StateSet{} | State::Hexed;
+    static constexpr Dispel kDispel = Dispel::Strong;
+    static constexpr AbilityId kSource = AbilityId::LionVoodoo;
+};
 struct Modifier_LoneDruidDruidFormTransform : CModifier { using CModifier::CModifier; static constexpr BuffId kId = BuffId::Modifier_LoneDruidDruidFormTransform; };
 struct Modifier_LoneDruidEntangleCounter : CModifier {
     using CModifier::CModifier;

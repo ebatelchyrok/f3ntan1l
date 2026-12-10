@@ -39,8 +39,7 @@ public:
         if (foe.IsMagicImmune() || foe.IsLinkensProtected())
           continue;
         // Уже под нашим Voodoo с запасом длительности — не трогаем.
-        if (foe.HasBuff(BuffId::Modifier_LionVoodoo) &&
-            foe.BuffRemaining(BuffId::Modifier_LionVoodoo) > 1_s)
+        if (foe.Remaining<buffs::LionVoodoo>() > 1_s)
           continue;
         // Честная what-if оценка: хватит ли урона без симуляции.
         if (finger_dmg < foe.EffectiveHP(Enum::DamageType::Magical))

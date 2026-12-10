@@ -22,4 +22,7 @@ canonicalBuffs: [...#CuratedBuff] & [
     {cls: "RuneDoubleDamage", enumIdent: "Modifier_RuneDoubleDamage", name: "modifier_rune_doubledamage"},
     {cls: "RuneHaste", enumIdent: "Modifier_RuneHaste", name: "modifier_rune_haste"},
     {cls: "RuneArcane", enumIdent: "Modifier_RuneArcane", name: "modifier_rune_arcane"},
+    // SAM-141/K7: curated pin (tribunal: эталонный плагин типизирован через
+    // buffs::LionVoodoo; схема даёт только Modifier_LionVoodoo в хвосте).
+    {cls: "LionVoodoo", enumIdent: "Modifier_LionVoodoo", name: "modifier_lion_voodoo"},
 ]

@@ -84,15 +84,15 @@ constexpr StateSet operator|(StateSet a, StateSet b) noexcept {
 }
 
 // A generated buff: a CModifier-derived value type with
-// `static constexpr BuffId kId`.
+// `static constexpr BuffId kId` (any form converting to BuffId).
 template <typename T>
-concept Buff = requires { { T::kId } -> std::same_as<const BuffId &>; };
+concept Buff = requires { { T::kId } -> std::convertible_to<BuffId>; };
 
-// A generated ability/item with `static constexpr fn::Span<const BuffId>
-// kApplies` (task K6): the buffs it applies. CNPC::Has<A> checks whether any
-// of them is present on the unit.
+// A generated ability/item with `static constexpr BuffId kApplies[]`
+// (task K6): the buffs it applies. CNPC::Has<A> checks whether any of them
+// is present on the unit. Excludes Buff (a type is never both).
 template <typename T>
-concept AbilityWithApplies = requires {
+concept AbilityWithApplies = (!Buff<T>) && requires {
   { T::kApplies } -> std::convertible_to<fn::Span<const BuffId>>;
 };
 
