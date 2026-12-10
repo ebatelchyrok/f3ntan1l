@@ -18659,7 +18659,7 @@ bool RunSuiteSam118(const HostBindings &host,
         std::numeric_limits<size_t>::max());
     CHECK(!huge.HasValue());
     auto zero = fn::FrameArena::Alloc<int>(0);
-    CHECK(!static_cast<bool>(zero) && zero->empty());
+    CHECK(zero.HasValue() && !static_cast<bool>(*zero) && zero->empty());
   }
 
   // 3. Double buffer: tick-N data readable in N+1, recycled in N+2.
