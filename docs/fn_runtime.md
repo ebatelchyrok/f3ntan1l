@@ -66,6 +66,7 @@ follow-up, требующий прогона сборки.
 | `fn/task.hpp` | `JoinHandle`, `Scope`, `spawn` (structured concurrency) |
 | `fn/speculate.hpp` | `speculate(policy, variants...)` — детерминированный выбор первого (SAM-60) |
 | `fn/math.hpp` | CRT-free `Sqrt/Sin/Cos/Atan2/Hypot` (constexpr-полиномы, без CrtApi-вербов и без `<cmath>` в COFF; `InitCrt` не нужен) + `WrapPi/AngleLerp`; `Clamp/Lerp/Min/Max` — то же определение из `fn/algo.hpp` (реэкспорт через include, без дублирования); точность задокументирована в шапке, эталон — Suite 86 |
+| `fn/reflect.hpp` | Отражение полей агрегатов без макросов (SAM-113): `Reflectable`, `FieldCount`, `FieldName`, `Tie`, `ForEachField` (см. §7) | нет |
 
 ## 2. Отклонения (в рантайме, против буквы §5.3 — осознанно)
 
@@ -128,6 +129,7 @@ follow-up, требующий прогона сборки.
 | `Pcg32` | семейство PCG (O'Neill) | Только генератор + равномерные индексы/шаффл | Минимум под детерминированные роллы; без `<random>` (тянет CRT) |
 | Сендеры/адаптеры | P2300/`std::execution` | Подмножество без исключений/RTTI/TLS, `ExecError` вместо `exception_ptr` | Полный P2300 требует типовой инфраструктуры с аллокациями |
 | `StopToken` | P2300 `stop_token` | POD-указатель на `atomic<bool>` владельца | Токен копируется в джобы; владение — только у источника плагина |
+| Отражение полей агрегатов | Boost.PFR | Чистый C++20 без макросов: проба агрегатной инициализации + structured bindings + разбор `__FUNCSIG__` (см. §7) | MSVC-first, тир T1, лимит 64 поля; потребители — Ф6 (Config, hot reload, инспекторы) |
 | `Defer` | Go `defer` | RAII-класс + CTAD, без макроса | Макросы пользователю запрещены (гигиена поверхности) |
 | `Sleeper`/`Deadline` | game-loop cooldowns / deadline-aware scheduling (§6.1, §6.6) | Game-time гейт + wall-дедлайн над `CrtApi` | Два часовых домена игры нельзя смешивать молча |
 | `ScratchVec`/арена | bump/frame-арены | LIFO + watermark хоста, graceful `Result` | Квота тика, свип при unload — owner-модель хоста |
@@ -193,3 +195,32 @@ PR #13). Миграция `dota/`-потребителей с зонтика в�
 (включая транзитивное замыкание и `variant`-исключение, см. §2),
 а не соответствие дизайн-целям; до follow-up гейт держит точные
 антирост-пины; `verify` плюс аудит `.obj` ловят externals вне whitelist.
+
+## 7. `fn::reflect` — поля агрегатов без макросов (SAM-113)
+
+Фундамент Ф6 (меню из `Config`, persist, hot reload, инспекторы — отдельные
+задачи). API: `fn::Reflectable` (концепт), `fn::reflect::FieldCount<T>`,
+`fn::reflect::FieldName<T, I>` (вид в сигнатуру компилятора, без аллокаций),
+`fn::reflect::Tie(obj)`, `fn::reflect::ForEachField(obj, f)` с
+`f(name, field&)`; константная и неконстантная версии. Всё считается на этапе
+компиляции, в рантайме — только обращения к полям.
+
+Механика (техника Boost.PFR на чистом C++20, MSVC-first): число полей —
+проба агрегатной инициализации типом, приводимым к любому
+(`T{{ProbeArg{}...}}` в `requires`), бинарный поиск до 64; доступ —
+`TieAsTuple<N>::Get` через structured bindings, специализации 0..64
+сгенерированы `tools/gen_reflect_tie.py` и закоммичены (макросы запрещены);
+имена — разбор `__FUNCSIG__`/`__PRETTY_FUNCTION__` шаблонной функции,
+параметризованной указателем на поле внешнего статического экземпляра.
+
+Лимиты: агрегат без баз и битовых полей, без reference-членов,
+default-конструируемый, ≤ 64 полей; поле должно однозначно строиться из
+одного пробного аргумента (скаляры, enum, указатели, вложенные агрегаты,
+`std::array`/C-массивы, юниты `Distance`/`Duration`, `fn::StrBuf`;
+`fn::Option`, `std::optional`, `fn::Vec` — не поддерживаются). Нарушение —
+`static_assert` с текстом, что исправить. Битовые поля языком необнаружимы:
+их использование ломает сборку внутри `TieAsTuple::Get` без custom-подсказки.
+
+Эталоны: compile-пробы — `tests/reflect_probe.cpp` (0/1/2/63/64 поля, имена,
+constexpr-мутация, негативы; цель `reflect_probe`), рантайм — Suite 113,
+COFF — проба в `test_omni_plugin.cpp` (аудит Suite 4a, externals нет).

@@ -5,6 +5,7 @@
 #include <dota/net_messages.hpp>
 #include <dota/proto_wire.hpp>
 #include <fn/math.hpp>
+#include <fn/reflect.hpp>
 
 #include <Windows.h>
 #include <algorithm>
@@ -15750,6 +15751,54 @@ bool RunSuite86Sam86(const HostBindings &host) {
 } // namespace
 } // namespace
 
+// ==================== SUITE 113 (SAM-113): fn::reflect runtime ============
+// Counts, names and iteration order at runtime (compile-time halves live in
+// tests/reflect_probe.cpp): 0/1/2-field structs, exact names, non-const
+// ForEachField mutation in declaration order, const ForEachField read.
+bool RunSuite113Sam113() {
+  std::printf("[Suite 113] SAM-113 fn::reflect: counts, names, mutation...\n");
+  struct Empty {};
+  struct One {
+    int only;
+  };
+  struct Two {
+    int x;
+    float y;
+  };
+  CHECK(fn::reflect::FieldCount<Empty> == 0u);
+  CHECK(fn::reflect::FieldCount<One> == 1u);
+  CHECK(fn::reflect::FieldCount<Two> == 2u);
+  CHECK(fn::reflect::FieldName<One, 0> == "only");
+  CHECK(fn::reflect::FieldName<Two, 0> == "x");
+  CHECK(fn::reflect::FieldName<Two, 1> == "y");
+  // Mutable iteration changes fields in declaration order.
+  {
+    Two t{1, 2.0f};
+    std::string_view names[2] = {};
+    size_t n = 0;
+    fn::reflect::ForEachField(t, [&](std::string_view name, auto& field) {
+      names[n++] = name;
+      field += 10;
+    });
+    CHECK(n == 2u);
+    CHECK(t.x == 11 && t.y == 12.0f);
+    CHECK(names[0] == "x" && names[1] == "y");
+  }
+  // Const iteration only reads.
+  {
+    const Two t{3, 4.0f};
+    float sum = 0.0f;
+    size_t n = 0;
+    fn::reflect::ForEachField(t, [&](std::string_view, const auto& field) {
+      sum += static_cast<float>(field);
+      ++n;
+    });
+    CHECK(n == 2u && sum == 7.0f);
+  }
+  std::printf("[Suite 113] PASSED\n");
+  return true;
+}
+
 // ==================== SUITE 94 (SAM-94): protobuf wire views + view taps ==
 // Typed zero-copy views over protobuf game messages (dota::proto, CRT-free,
 // no allocator) + wire-aware interceptors with RAII unsubscribe. Suite 35
@@ -16140,6 +16189,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite82Sam82(api);
   ok = ok && RunSuite86Sam86(host);
   ok = ok && RunSuite94Sam94(host, api);
+  ok = ok && RunSuite113Sam113();
 
   host.ShutdownHost();
   FreeLibrary(host.module);
