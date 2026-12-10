@@ -450,7 +450,7 @@ inline void RecordPoolTraceStart(uint64_t owner_token, uint64_t job_id,
       owner_token, job_id, PoolTraceCurrentCpu());
 }
 
-// Событие End с полосой задачи (стыковка со Start — по job_id в экспорте).
+// Событие End с полосой задачи (стыковка со Start — по (job, tid) в экспорте).
 inline void RecordPoolTraceEnd(uint64_t owner_token, uint64_t job_id,
                                uint32_t lane = kPoolTraceNoLane) noexcept {
   if (!PoolTraceEnabled())
@@ -497,8 +497,9 @@ inline void MarkZoneOwnerUnloaded(uint64_t owner) noexcept {
 // реестра). Длительности — X-событиями (ts начала + dur): файл идёт по
 // времени, вложенность и кражи между треками порядок не ломают. Сирота Begin
 // закрывается последним событием своего трека, сирота End пишется
-// instant-событием; задачи Start/End стыкуются по job_id между треками
-// (у Range-узлов job_id — адрес узла, см. RunNode: wait_id у них общий 0).
+// instant-событием; задачи Start/End стыкуются по (job, tid)
+// (у Range-узлов job_id — адрес узла, см. RunNode: wait_id у них общий 0;
+// один узел срезами идёт сразу на нескольких треках — один job недостаточен).
 // Имена треков — метаданными thread_name (ph:"M"): трек с тиками — "game",
 // остальные — "worker-N". owner_name: имя модуля по owner (nullptr —
 // "owner#…"). Окно [tsc_min, tsc_max] — для «записать 10 с». Возврат: число
@@ -627,8 +628,10 @@ inline long long ExportPoolTraceChromeJson(
   auto emit = [&](double ts, uint32_t tid, std::string obj) {
     outs.push_back(OutEv{ts, tid, std::move(obj)});
   };
-  // Открытые Begin: зоны — стек на трек, задачи — карта по job_id (кражи
-  // переносят задачи между треками), тики — стек на трек.
+  // Открытые Begin: зоны — стек на трек, задачи — карта по (job, tid)
+  // (срезы одного Range-узла делят job, но идут на разных треках; Start/End
+  // среза пишет один поток, поэтому End ищется по своему tid), тики — стек
+  // на трек.
   struct OpenZone {
     std::string name, file;
     uint32_t line = 0;
@@ -644,7 +647,22 @@ inline long long ExportPoolTraceChromeJson(
     uint32_t lane = kPoolTraceNoLane;
     std::string owner;
   };
-  std::unordered_map<uint64_t, OpenTask> open_task;
+  // Ключ — (job, tid): один job параллельными срезами исполняется сразу на
+  // нескольких треках, ключ только по job затирал бы срезы друг другом.
+  struct OpenTaskKey {
+    uint64_t job = 0;
+    uint32_t tid = 0;
+    bool operator==(const OpenTaskKey &o) const noexcept {
+      return job == o.job && tid == o.tid;
+    }
+  };
+  struct OpenTaskKeyHash {
+    size_t operator()(const OpenTaskKey &k) const noexcept {
+      return static_cast<size_t>(k.job ^
+                                 (static_cast<uint64_t>(k.tid) << 1));
+    }
+  };
+  std::unordered_map<OpenTaskKey, OpenTask, OpenTaskKeyHash> open_task;
   long long count = 0;
   // Конец окна по каждому треку (ev отсортировано по tsc, to_us монотонно —
   // последнее присваивание и есть максимум): сироты Begin закрываются
@@ -700,9 +718,9 @@ inline long long ExportPoolTraceChromeJson(
       t.tid = s.tid;
       t.lane = s.lane;
       t.owner = oname(s.owner);
-      open_task[s.job] = std::move(t);
+      open_task[{s.job, s.tid}] = std::move(t);
     } else if (s.base == static_cast<uint32_t>(PoolTraceKind::End)) {
-      auto it = open_task.find(s.job);
+      auto it = open_task.find({s.job, s.tid});
       if (it != open_task.end()) {
         OpenTask t = std::move(it->second);
         open_task.erase(it);
@@ -789,7 +807,7 @@ inline long long ExportPoolTraceChromeJson(
              ",\"dur\":" + num(dur(kv.second.ts, te)) +
              ",\"pid\":1,\"tid\":" + std::to_string(kv.second.tid) +
              ",\"args\":{\"owner\":\"" + kv.second.owner +
-             "\",\"job\":" + std::to_string(kv.first) +
+             "\",\"job\":" + std::to_string(kv.first.job) +
              lane_arg(kv.second.lane) + "}}");
     ++count;
   }
