@@ -15,7 +15,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
-#include <type_traits>
 
 namespace dota::math {
 
@@ -73,16 +72,22 @@ constexpr bool Contains(const Cone &c, Vec2 p) noexcept {
   if (!(c.range > 0.0f) ||
       !(c.half_angle_rad > 0.0f && c.half_angle_rad < ::fn::kPi))
     return false;
+  if (!(c.dir.x * c.dir.x + c.dir.y * c.dir.y > 0.0f))
+    return false; // zero dir: degenerate, contains nothing
   const float dx = p.x - c.origin.x;
   const float dy = p.y - c.origin.y;
   const float dist2 = dx * dx + dy * dy;
   if (!(dist2 <= c.range * c.range))
     return false;
+  if (dist2 == 0.0f)
+    return true; // the apex itself belongs to every non-degenerate cone
   const float along = dx * c.dir.x + dy * c.dir.y;
-  if (!(along > 0.0f))
-    return false; // behind the apex, or zero dir
   const float cos_half = ::fn::Cos(c.half_angle_rad);
-  return along * along >= dist2 * cos_half * cos_half;
+  if (along >= 0.0f)
+    return along * along >= dist2 * cos_half * cos_half;
+  // Behind the apex: only a wide cone (half-angle > 90 deg, cos < 0) reaches
+  // here; squaring flips the comparison since both sides are negative.
+  return cos_half < 0.0f && along * along <= dist2 * cos_half * cos_half;
 }
 
 constexpr bool Contains(const Line &l, Vec2 p) noexcept {
@@ -107,8 +112,11 @@ constexpr bool Intersects(const Circle &c, const Line &l) noexcept {
 }
 
 constexpr bool Intersects(const Line &a, const Line &b) noexcept {
-  // Segment-segment intersection of the centerlines (widths ignored: a beam
-  // overlap test is Contains(circle-approx) or CollectInShape per shape).
+  // Segment-segment intersection of the centerlines. Widths only matter for
+  // degeneracy here (a beam overlap test is Contains(circle-approx) or
+  // CollectInShape per shape): a negative (or NaN) width never intersects.
+  if (!(a.width >= 0.0f) || !(b.width >= 0.0f))
+    return false;
   const auto cross = [](Vec2 u, Vec2 v) noexcept {
     return u.x * v.y - u.y * v.x;
   };
@@ -157,6 +165,11 @@ constexpr Vec2 Rotate(Vec2 v, float cos_a, float sin_a) noexcept {
 } // namespace detail_shapes
 
 constexpr bool Intersects(const Cone &c, const Circle &s) noexcept {
+  if (!(c.range > 0.0f) ||
+      !(c.half_angle_rad > 0.0f && c.half_angle_rad < ::fn::kPi) ||
+      !(c.dir.x * c.dir.x + c.dir.y * c.dir.y > 0.0f) ||
+      !(s.radius > 0.0f))
+    return false; // degenerate cone or circle: never intersects
   if (Contains(c, s.center) || Contains(s, c.origin))
     return true;
   // Either cone edge is a ray from the apex: a hit means overlap.
@@ -178,64 +191,51 @@ constexpr bool Intersects(const Cone &c, const Circle &s) noexcept {
 // into out as indices. Returns the TOTAL match count (may exceed out.size();
 // the first out.size() indices are written, so count > out.size() means
 // truncation). Empty out just counts.
-template <typename T, typename PosOf>
-constexpr size_t
-CollectInShape(std::span<const T> items, PosOf &&pos_of, const Circle &c,
-               std::span<uint32_t> out) noexcept(noexcept(pos_of(items[0]))) {
+template <typename T, typename PosOf, typename Pred>
+constexpr size_t CollectIf(std::span<const T> items, PosOf &&pos_of,
+                           Pred &&pred, std::span<uint32_t> out) noexcept(
+                               noexcept(pred(pos_of(items[0])))) {
   size_t n = 0;
   for (size_t i = 0; i < items.size(); ++i) {
-    if (Contains(c, pos_of(items[i]))) {
+    if (pred(pos_of(items[i]))) {
       if (n < out.size())
         out[n] = static_cast<uint32_t>(i);
       ++n;
     }
   }
   return n;
+}
+
+template <typename T, typename PosOf>
+constexpr size_t
+CollectInShape(std::span<const T> items, PosOf &&pos_of, const Circle &c,
+               std::span<uint32_t> out) noexcept(noexcept(pos_of(items[0]))) {
+  return CollectIf(items, pos_of,
+                   [&](Vec2 p) noexcept { return Contains(c, p); }, out);
 }
 
 template <typename T, typename PosOf>
 constexpr size_t
 CollectInShape(std::span<const T> items, PosOf &&pos_of, const Cone &c,
                std::span<uint32_t> out) noexcept(noexcept(pos_of(items[0]))) {
-  size_t n = 0;
-  for (size_t i = 0; i < items.size(); ++i) {
-    if (Contains(c, pos_of(items[i]))) {
-      if (n < out.size())
-        out[n] = static_cast<uint32_t>(i);
-      ++n;
-    }
-  }
-  return n;
+  return CollectIf(items, pos_of,
+                   [&](Vec2 p) noexcept { return Contains(c, p); }, out);
 }
 
 template <typename T, typename PosOf>
 constexpr size_t
 CollectInShape(std::span<const T> items, PosOf &&pos_of, const Line &l,
                std::span<uint32_t> out) noexcept(noexcept(pos_of(items[0]))) {
-  size_t n = 0;
-  for (size_t i = 0; i < items.size(); ++i) {
-    if (Contains(l, pos_of(items[i]))) {
-      if (n < out.size())
-        out[n] = static_cast<uint32_t>(i);
-      ++n;
-    }
-  }
-  return n;
+  return CollectIf(items, pos_of,
+                   [&](Vec2 p) noexcept { return Contains(l, p); }, out);
 }
 
 template <typename T, typename PosOf>
 constexpr size_t
 CollectInShape(std::span<const T> items, PosOf &&pos_of, const Rect &r,
                std::span<uint32_t> out) noexcept(noexcept(pos_of(items[0]))) {
-  size_t n = 0;
-  for (size_t i = 0; i < items.size(); ++i) {
-    if (Contains(r, pos_of(items[i]))) {
-      if (n < out.size())
-        out[n] = static_cast<uint32_t>(i);
-      ++n;
-    }
-  }
-  return n;
+  return CollectIf(items, pos_of,
+                   [&](Vec2 p) noexcept { return Contains(r, p); }, out);
 }
 
 } // namespace dota::math
@@ -266,3 +266,17 @@ static_assert(!::dota::math::Contains(
 static_assert(::dota::math::Intersects(::dota::math::Circle{{0.0f, 0.0f}, 1.0f},
                                        ::dota::math::Circle{{1.5f, 0.0f}, 1.0f}),
               "overlapping circles intersect");
+static_assert(::dota::math::Contains(
+                  ::dota::math::Cone{{0.0f, 0.0f},
+                                     {1.0f, 0.0f},
+                                     ::fn::kHalfPi * 0.5f,
+                                     10.0f},
+                  ::dota::Vec2{0.0f, 0.0f}),
+              "apex belongs to a non-degenerate cone");
+static_assert(!::dota::math::Intersects(
+                  ::dota::math::Cone{{0.0f, 0.0f},
+                                     {1.0f, 0.0f},
+                                     ::fn::kHalfPi * 0.5f,
+                                     0.0f},
+                  ::dota::math::Circle{{0.0f, 0.0f}, 1.0f}),
+              "degenerate cone never intersects, even at covered origin");

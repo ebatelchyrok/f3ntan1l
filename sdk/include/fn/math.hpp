@@ -157,15 +157,23 @@ constexpr float Atan2(float y, float x) noexcept {
 
 // Overflow-safe hypotenuse composed over the local Sqrt (no CrtApi verb,
 // no <cmath> in COFF): scaled so x*x can never overflow — hypotf-equivalent
-// for finite inputs, unlike Sqrt(x*x + y*y).
+// (infinity dominates NaN, so Hypot(inf, NaN) is +inf), unlike Sqrt(x*x+y*y).
 constexpr float Hypot(float x, float y) noexcept {
+  if (!(x == x) || !(y == y)) {
+    // NaN must propagate instead of dissolving into max/min; check the bits
+    // directly because any comparison with NaN is false.
+    const uint32_t ux = std::bit_cast<uint32_t>(x);
+    const uint32_t uy = std::bit_cast<uint32_t>(y);
+    if ((ux & 0x7FFFFFFFu) == 0x7F800000u ||
+        (uy & 0x7FFFFFFFu) == 0x7F800000u)
+      return std::bit_cast<float>(0x7F800000u); // hypotf: inf beats NaN
+    return detail_math::QuietNaN();
+  }
   const float ax = x < 0.0f ? -x : x;
   const float ay = y < 0.0f ? -y : y;
   const float m = ax > ay ? ax : ay;
   if (m == 0.0f)
     return 0.0f;
-  if (!(m == m))
-    return m; // NaN propagates
   const float r = (ax < ay ? ax : ay) / m;
   return m * Sqrt(1.0f + r * r);
 }
@@ -203,6 +211,9 @@ static_assert(::fn::Sqrt(4.0f) == 2.0f, "fn::Sqrt four");
 static_assert(::fn::Sqrt(0.0f) == 0.0f, "fn::Sqrt zero");
 static_assert(::fn::Atan2(0.0f, 1.0f) == 0.0f, "fn::Atan2 zero");
 static_assert(::fn::Hypot(3.0f, 4.0f) == 5.0f, "fn::Hypot 3-4-5");
+static_assert(!(::fn::Hypot(::fn::detail_math::QuietNaN(), 1.0f) ==
+                ::fn::Hypot(::fn::detail_math::QuietNaN(), 1.0f)),
+              "fn::Hypot propagates NaN");
 static_assert(::fn::WrapPi(0.0f) == 0.0f, "fn::WrapPi zero");
 static_assert(::fn::Clamp(2.0f, 0.0f, 1.0f) == 1.0f, "fn::Clamp via algo");
 static_assert(::fn::Lerp(0.0f, 10.0f, 0.5f) == 5.0f, "fn::Lerp via algo");

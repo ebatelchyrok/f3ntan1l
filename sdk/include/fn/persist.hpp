@@ -6,11 +6,13 @@
 // dota::Config::Read/Write) keyed by the same PersistKey, so the on-disk
 // layout never depends on this header.
 //
-// Versioning rule: Get succeeds only when key, schema version, AND value
-// size all match the stored record. A version bump (or a type change) turns
-// old bytes into a clean miss — the caller falls back to defaults instead of
-// reinterpreting stale layouts. No migration framework: plugin state is
-// small, defaults + re-learn beats version adapters (YAGNI).
+// Versioning rule: Get succeeds only when key, schema version, value size,
+// AND value type (TypeTag, hashed from the substituted type) all match the
+// stored record. A version bump — or a type change at the same version, even
+// at the same size — turns old bytes into a clean miss: the caller falls back
+// to defaults instead of reinterpreting stale layouts. No migration
+// framework: plugin state is small, defaults + re-learn beats version
+// adapters (YAGNI).
 
 #include "fn/hash.hpp"
 
@@ -28,6 +30,19 @@ constexpr uint32_t PersistKey(std::string_view name) noexcept {
   return Fnv1a32(name);
 }
 
+// Compile-time identity of the stored VALUE type: FNV-1a over the compiler's
+// substituted signature, so same-size type changes hash differently. Only
+// compared within one binary (Store never touches disk), so spelling
+// differences across compilers do not matter.
+template <typename T> constexpr uint32_t TypeTag() noexcept {
+#if defined(_MSC_VER)
+  constexpr std::string_view sig = __FUNCSIG__;
+#else
+  constexpr std::string_view sig = __PRETTY_FUNCTION__;
+#endif
+  return Fnv1a32(sig);
+}
+
 template <size_t Capacity, size_t MaxRecord = 64>
 class Store {
   static_assert(Capacity > 0, "fn::Store needs at least one slot");
@@ -37,6 +52,7 @@ class Store {
     uint32_t key = 0;
     uint32_t version = 0;
     uint32_t size = 0;
+    uint32_t tag = 0; // TypeTag<T> of the stored value, 0 = untyped raw Put
     bool used = false;
     uint8_t data[MaxRecord] = {};
   };
@@ -53,11 +69,8 @@ class Store {
   }
 
   constexpr Entry *Find(uint32_t key) noexcept {
-    for (size_t i = 0; i < Capacity; ++i) {
-      if (slots_[i].used && slots_[i].key == key)
-        return &slots_[i];
-    }
-    return nullptr;
+    return const_cast<Entry *>(
+        static_cast<const Store *>(this)->Find(key));
   }
 
 public:
@@ -94,6 +107,7 @@ public:
     slot->key = key;
     slot->version = version;
     slot->size = static_cast<uint32_t>(size);
+    slot->tag = 0; // raw Put is untyped: typed Get treats it as a miss
     const auto *bytes = static_cast<const uint8_t *>(data);
     for (size_t i = 0; i < size; ++i)
       slot->data[i] = bytes[i]; // manual loop: no memcpy external in COFF
@@ -119,7 +133,12 @@ public:
                   "fn::Store values must be trivially copyable");
     static_assert(sizeof(T) <= MaxRecord,
                   "fn::Store value exceeds MaxRecord — bump the Store");
-    return Put(key, version, &value, sizeof(T));
+    if (!Put(key, version, &value, sizeof(T)))
+      return false;
+    Entry *slot = Find(key);
+    if (slot != nullptr)
+      slot->tag = TypeTag<T>(); // stamp the value type over the raw record
+    return true;
   }
 
   template <typename T>
@@ -128,6 +147,9 @@ public:
                   "fn::Store values must be trivially copyable");
     static_assert(sizeof(T) <= MaxRecord,
                   "fn::Store value exceeds MaxRecord — bump the Store");
+    const Entry *slot = Find(key);
+    if (slot == nullptr || slot->tag != TypeTag<T>())
+      return false; // unknown key, or type changed at the same version+size
     return Get(key, version, &out, sizeof(T));
   }
 
@@ -164,6 +186,9 @@ constexpr bool FnPersistRoundtrip() {
     return false;
   float v = 0.0f;
   if (!s.Get(k, 2u, v) || v != 0.5f)
+    return false;
+  int32_t w = 0; // same size (4B), different type: clean miss, out untouched
+  if (s.Get(k, 2u, w) || w != 0)
     return false;
   if (s.Get(k, 3u, v))
     return false; // version bump invalidates the old record
