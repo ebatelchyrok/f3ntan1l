@@ -149,6 +149,19 @@ FENTANYL_HOST_API uint64_t FentanylJobsAgedPromotedForTest() {
   return host::g_JobSystem.AgedPromoted();
 }
 
+// SAM-147: хост-счётчики пула для оверлея Perf и тестов (структура —
+// host/src/pool_trace.hpp, плагинный ABI не затрагивается).
+FENTANYL_HOST_API void FentanylPoolTraceCountersForTest(
+    host::PoolTraceCountersSnapshot *out) {
+  if (!out)
+    return;
+  *out = host::g_JobSystem.PoolCountersSnapshot();
+}
+
+FENTANYL_HOST_API uint64_t FentanylJobsOwnerRejectedForTest(uint64_t owner) {
+  return host::g_JobSystem.OwnerRejected(owner);
+}
+
 FENTANYL_HOST_API void FentanylJobsRestartPool() {
   // Только quiescent-вызов (бенчи): стековые RangeBatch живых вызывающих
   // teardown-путь отпускает лишь после join воркеров, а при detach — вообще

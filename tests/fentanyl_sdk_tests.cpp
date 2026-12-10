@@ -80,6 +80,9 @@ struct HostBindings {
   uint64_t (*JobsOwnerCpuNs)(uint64_t owner) = nullptr;
   uint64_t (*JobsOwnerExpired)(uint64_t owner) = nullptr;
   uint64_t (*JobsAgedPromoted)() = nullptr;
+  void (*PoolTraceCountersForTest)(host::PoolTraceCountersSnapshot *out) =
+      nullptr;
+  uint64_t (*JobsOwnerRejected)(uint64_t owner) = nullptr;
 
   void (*MockReset)() = nullptr;
   void (*MockSetTime)(float game_time, float dota_time, int32_t game_state,
@@ -282,6 +285,10 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
                   h.JobsOwnerExpired) &&
          BindProc(h.module, "FentanylJobsAgedPromotedForTest",
                   h.JobsAgedPromoted) &&
+         BindProc(h.module, "FentanylPoolTraceCountersForTest",
+                  h.PoolTraceCountersForTest) &&
+         BindProc(h.module, "FentanylJobsOwnerRejectedForTest",
+                  h.JobsOwnerRejected) &&
          BindProc(h.module, "FentanylMockReset", h.MockReset) &&
          BindProc(h.module, "FentanylMockSetTime", h.MockSetTime) &&
          BindProc(h.module, "FentanylMockSpawnUnit", h.MockSpawnUnit) &&
@@ -16635,6 +16642,140 @@ bool RunSuitePoolTraceRing() {
   return true;
 }
 
+// SAM-147: оверлей нагрузки плагинов — чистый билдер + живые счётчики.
+namespace suite147 {
+void NopThunk(void *) noexcept {}
+void SpinThunk(void *, uint32_t) noexcept {
+  const uint64_t t0 = GetTickCount64();
+  while (GetTickCount64() - t0 < 2)
+    ;
+}
+} // namespace suite147
+
+bool RunSuite147OwnersTiming() {
+  std::printf("[Suite 147] owners timing (synthetic)...\n");
+  using namespace host;
+  const uint32_t kStart = static_cast<uint32_t>(PoolTraceKind::Start);
+  const uint32_t kEnd = static_cast<uint32_t>(PoolTraceKind::End);
+  const uint32_t kTick = static_cast<uint32_t>(PoolTraceKind::TickBegin);
+  std::vector<PoolTraceSampleEvent> ev;
+  for (uint64_t i = 0; i < 5; ++i) { // owner A: длительности 100..500
+    ev.push_back({1000 + i * 10000, kStart, 0xA001ULL, 100 + i});
+    ev.push_back({1000 + i * 10000 + 100 + i * 100, kEnd, 0xA001ULL, 100 + i});
+  }
+  const uint64_t bd[4] = {1000, 2000, 3000, 4000}; // owner B
+  for (uint64_t i = 0; i < 4; ++i) {
+    ev.push_back({500000 + i * 100000, kStart, 0xB002ULL, 200 + i});
+    ev.push_back({500000 + i * 100000 + bd[i], kEnd, 0xB002ULL, 200 + i});
+  }
+  ev.push_back({900000, kEnd, 0xA001ULL, 999});   // сирота End — мимо
+  ev.push_back({910000, kStart, 0xB002ULL, 998}); // сирота Start — мимо
+  ev.push_back({920000, kStart, 0xB002ULL, 997}); // перезатёрта повторным Start
+  ev.push_back({930000, kStart, 0xB002ULL, 997});
+  ev.push_back({934000, kEnd, 0xB002ULL, 997}); // длительность 4000
+  ev.push_back({100, kTick, 0, 7});
+  ev.push_back({600000, kTick, 0, 8});
+  std::unordered_map<uint64_t, PoolTraceOwnerTiming> out;
+  uint64_t ticks = 0;
+  BuildPoolTraceTimings(ev.data(), ev.size(), 1.0, out, &ticks);
+  CHECK(ticks == 2);
+  CHECK(out.size() == 2);
+  const PoolTraceOwnerTiming &a = out[0xA001ULL];
+  CHECK(a.tasks == 5 && a.cpu_ns == 1500 && a.p50_ns == 300 &&
+        a.p99_ns == 500);
+  const PoolTraceOwnerTiming &b = out[0xB002ULL];
+  CHECK(b.tasks == 5 && b.cpu_ns == 14000 && b.p50_ns == 3000 &&
+        b.p99_ns == 4000);
+  out.clear();
+  BuildPoolTraceTimings(nullptr, 0, 1.0, out, &ticks); // пустой вход
+  CHECK(out.empty() && ticks == 0);
+  CHECK(PoolTracePercentile(nullptr, 0, 0.5) == 0);
+  std::printf("[Suite 147] timing PASSED\n");
+  return true;
+}
+
+bool RunSuite147Counters(const HostBindings &host,
+                         const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 147] pool counters (live)...\n");
+  CHECK(host.PoolTraceCountersForTest != nullptr);
+  CHECK(host.JobsOwnerRejected != nullptr);
+  CHECK(api->Jobs_Spawn != nullptr && api->Jobs_Join2 != nullptr);
+  CHECK(api->Jobs_CancelByOwner != nullptr);
+  CHECK(api->Jobs_ParallelFor != nullptr);
+  host.JobsRestartPool();
+  CHECK(host.JobsSetWorkerCountForTest(4));
+  host.Tick(200000, 0.033f);
+  { // прогрев: поднять воркеров до базового замера
+    dota::JobsTaskDesc d{};
+    d.fn = &suite147::NopThunk;
+    d.owner_token = 0x4700ULL;
+    const uint64_t h = api->Jobs_Spawn(&d);
+    CHECK(h != 0);
+    api->Jobs_Join2(h, 0);
+    api->Jobs_CancelByOwner(0x4700ULL);
+  }
+  host::PoolTraceCountersSnapshot base{};
+  host.PoolTraceCountersForTest(&base);
+  Sleep(200); // простой: воркеры паркуются
+  host::PoolTraceCountersSnapshot s1{};
+  host.PoolTraceCountersForTest(&s1);
+  CHECK(s1.parks > base.parks);
+  { // пробуждение спящего пула одной задачей
+    dota::JobsTaskDesc d{};
+    d.fn = &suite147::NopThunk;
+    d.owner_token = 0x4700ULL;
+    const uint64_t h = api->Jobs_Spawn(&d);
+    CHECK(h != 0);
+    api->Jobs_Join2(h, 0);
+    api->Jobs_CancelByOwner(0x4700ULL);
+  }
+  host::PoolTraceCountersSnapshot s2{};
+  host.PoolTraceCountersForTest(&s2);
+  CHECK(s2.wakes > s1.wakes);
+  api->Jobs_ParallelFor(400, &suite147::SpinThunk, nullptr); // дележ → кражи
+  host::PoolTraceCountersSnapshot s3{};
+  host.PoolTraceCountersForTest(&s3);
+  CHECK(s3.steals > s2.steals);
+  { // переполнение: гейты держат 4 воркеров, флуд при max_queued=32
+    CHECK(host.JobsSetScheduling(8, 1, 32));
+    std::atomic<int> gate{0}, started{0}, done{0};
+    suite57::GateCtx gctx{&gate, &started, &done};
+    constexpr uint64_t kOwner = 0x4701ULL;
+    std::vector<uint64_t> gates;
+    for (int w = 0; w < 4; ++w) {
+      dota::JobsTaskDesc d{};
+      d.fn = &suite57::GateThunk;
+      d.ctx = &gctx;
+      d.owner_token = kOwner;
+      const uint64_t h = api->Jobs_Spawn(&d);
+      CHECK(h != 0);
+      gates.push_back(h);
+    }
+    CHECK(suite57::WaitEq(started, 4, 10000));
+    int spawned = 0;
+    for (int i = 0; i < 300; ++i) {
+      dota::JobsTaskDesc d{};
+      d.fn = &suite147::NopThunk;
+      d.owner_token = kOwner;
+      if (api->Jobs_Spawn(&d) != 0)
+        ++spawned;
+    }
+    gate.store(1, std::memory_order_release);
+    for (uint64_t h : gates)
+      api->Jobs_Join2(h, 0);
+    api->Jobs_CancelByOwner(kOwner);
+    CHECK(spawned < 300);
+    CHECK(host.JobsOwnerRejected(kOwner) > 0);
+  }
+  host::PoolTraceCountersSnapshot s4{};
+  host.PoolTraceCountersForTest(&s4);
+  CHECK(s4.injector_overflows > s3.injector_overflows);
+  CHECK(host.JobsSetScheduling(8, 1, 4096));
+  host.Tick(200001, 0.033f);
+  std::printf("[Suite 147] counters PASSED\n");
+  return true;
+}
+
 // SAM-119: зоны fn::Zone + экспорт Chrome Trace JSON (ui.perfetto.dev).
 namespace suite119 {
 
@@ -17856,6 +17997,8 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite94Sam94(host, api);
   ok = ok && RunSuite113Sam113();
   ok = ok && RunSuite121_R6(host, api);
+  ok = ok && RunSuite147OwnersTiming();
+  ok = ok && RunSuite147Counters(host, api);
   ok = ok && RunSuite84Sam84(host, api);
 
   host.ShutdownHost();

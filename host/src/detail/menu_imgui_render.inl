@@ -1009,6 +1009,58 @@ void RenderPerfPage() {
                 static_cast<int>(dd->DisplaySize.x),
                 static_cast<int>(dd->DisplaySize.y));
   }
+  // SAM-147: нагрузка плагинов и счётчики пула. Снапшот собирается только
+  // здесь (страница открыта ⇒ при закрытой стоимость нулевая), кэш 500мс.
+  ImGui::Separator();
+  ImGui::TextUnformatted("Pool load (per plugin)");
+  static PoolTraceOwnersSnapshot perf_snap{};
+  static double perf_snap_at = -1.0;
+  {
+    const double now = ImGui::GetTime();
+    if (perf_snap_at < 0.0 || now - perf_snap_at > 0.5) {
+      perf_snap = g_JobSystem.SnapshotPoolTraceOwners();
+      perf_snap_at = now;
+    }
+  }
+  {
+    const PoolTraceCountersSnapshot &c = perf_snap.counters;
+    ImGui::Text("steals: %llu  parks: %llu  wakes: %llu  "
+                "injector overflows: %llu",
+                static_cast<unsigned long long>(c.steals),
+                static_cast<unsigned long long>(c.parks),
+                static_cast<unsigned long long>(c.wakes),
+                static_cast<unsigned long long>(c.injector_overflows));
+    ImGui::Text("arena: %llu / %llu bytes  tick: %u  budget: %.2f ms",
+                static_cast<unsigned long long>(perf_snap.arena_used),
+                static_cast<unsigned long long>(perf_snap.arena_cap),
+                perf_snap.pool_tick,
+                static_cast<double>(perf_snap.tick_budget_ns) / 1e6);
+  }
+  if (!PoolTraceEnabled())
+    ImGui::TextDisabled("(pool trace off — per-task timings unavailable)");
+  for (const PoolTraceOwnerRow &row : perf_snap.rows) {
+    const char *mod = GetModuleManager().ModuleNameForOwner(row.owner);
+    char name[64]{};
+    if (mod != nullptr)
+      std::snprintf(name, sizeof(name), "%s", mod);
+    else
+      std::snprintf(name, sizeof(name), "owner#%llx",
+                    static_cast<unsigned long long>(row.owner));
+    if (row.over_budget)
+      ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.3f, 0.3f, 1.0f));
+    ImGui::Text("%s  cpu/tick %.3fms  p50 %.3fms  p99 %.3fms  "
+                "q [%u %u %u]  rej %llu  def %llu  quota %llu/%llu",
+                name, row.cpu_per_tick_ns / 1e6,
+                static_cast<double>(row.p50_ns) / 1e6,
+                static_cast<double>(row.p99_ns) / 1e6, row.queued[0],
+                row.queued[1], row.queued[2],
+                static_cast<unsigned long long>(row.admission_rejects),
+                static_cast<unsigned long long>(row.deferred),
+                static_cast<unsigned long long>(row.quota_used),
+                static_cast<unsigned long long>(row.quota_limit));
+    if (row.over_budget)
+      ImGui::PopStyleColor();
+  }
   // SAM-119: запись трейса пула для ui.perfetto.dev. Кольца пишутся всегда
   // (когда трейс включён), кнопка фиксирует 10-секундное окно [t0, now] и
   // выгружает его через ExportPoolTraceChromeJson. Только кнопка и путь.

@@ -671,6 +671,9 @@ struct OwnerState {
   // Инвариант: queued>0 ⇒ inflight>0 (каждый резерв покрыт Attach), поэтому
   // recycle (только при quiet, inflight==0) застаёт нули.
   std::atomic<uint32_t> queued[3]{0, 0, 0};
+  // SAM-147: отказы admission на (owner, полоса) — инкремент в ReserveQueueSlot
+  // на холодном пути отказа; сброс — при создании эры, как queued выше.
+  std::atomic<uint32_t> rejected[3]{0, 0, 0};
   // Поколение эры владения объектом: бамп при каждом возврате в pool (под
   // mtx_, release). Узел запоминает gen на Attach; Detach декрементирует
   // только при совпадении — поздний Detach после recycle/Shutdown-reset
@@ -1523,6 +1526,9 @@ class HostJobSystem {
   std::atomic<uint64_t> sched_seq_{1};      // FIFO tie-break EDF (уникален)
   std::atomic<uint64_t> aged_promoted_{0};  // диагностика старений
   std::atomic<uint32_t> anon_queued_[3]{};  // admission для owner 0 (общий)
+  std::atomic<uint32_t> anon_rejected_[3]{}; // SAM-147: отказы owner 0
+  // SAM-147: счётчики пула для оверлея Perf (холодное чтение) и тестов.
+  PoolTraceCounters pool_counters_;
   std::atomic<uint32_t> last_sweep_tick_{0}; // тик-гейт свипа старения
   std::once_flag sched_env_once_;
   std::deque<MainTickJobItem> main_tick_queue_;
@@ -1860,6 +1866,7 @@ class HostJobSystem {
                         stolen->owner_token, TraceJobKey(stolen),
                         static_cast<uint32_t>(self),
                         stolen->lane.load(std::memory_order_relaxed));
+        pool_counters_.RecordSteal(); // SAM-147: счётчик краж
         return stolen;
       }
     }
@@ -1909,6 +1916,8 @@ class HostJobSystem {
         op->expired.store(0, std::memory_order_relaxed);
         for (auto &q : op->queued)
           q.store(0, std::memory_order_relaxed); // admission: та же эра
+        for (auto &r : op->rejected)
+          r.store(0, std::memory_order_relaxed); // SAM-147: та же эра
         owner_states_[owner] = op;
       } else {
         op = it->second;
@@ -2083,11 +2092,21 @@ class HostJobSystem {
 
   bool ReserveQueueSlot(JobNode *n, uint8_t lane, uint32_t max) noexcept {
     std::atomic<uint32_t> *c = QueueCounter(n, lane);
-    if (!c)
+    if (!c) {
+      pool_counters_.RecordInjectorOverflow(); // резерв не взят — отказ
       return false;
+    }
     const uint32_t prev = c->fetch_add(1, std::memory_order_relaxed);
     if (prev + 1 > max) {
       c->fetch_sub(1, std::memory_order_relaxed); // сверх лимита — Busy
+      // SAM-147: отказ admission — в хост-счётчик и на (owner, полоса).
+      pool_counters_.RecordInjectorOverflow();
+      const uint8_t l = ClampLane(lane);
+      if (n && n->owner_ptr &&
+          n->owner_ptr->gen.load(std::memory_order_acquire) == n->owner_gen)
+        n->owner_ptr->rejected[l].fetch_add(1, std::memory_order_relaxed);
+      else
+        anon_rejected_[l].fetch_add(1, std::memory_order_relaxed);
       return false;
     }
     n->adm_lane = ClampLane(lane);
@@ -2832,6 +2851,7 @@ class HostJobSystem {
   // очереди → спать на WaitOnAddress. Возвращает false только на stopping_.
   bool ParkWorker(uint32_t self) {
     parked_.fetch_add(1, std::memory_order_acq_rel);
+    pool_counters_.RecordPark(); // SAM-147: счётчик парковок
     // Холодный путь парковки (пул простаивает): запись трейса локов не берёт
     // (кольцо зарегистрировано на входе воркера), поведение не меняем.
     RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Park), 0, 0,
@@ -2851,6 +2871,7 @@ class HostJobSystem {
     }
     RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Wake), 0, 0,
                     static_cast<uint32_t>(self));
+    pool_counters_.RecordWake(); // SAM-147: счётчик пробуждений
     parked_.fetch_sub(1, std::memory_order_acq_rel);
     return ok;
   }
@@ -4009,6 +4030,137 @@ public:
 
   uint64_t AgedPromoted() const noexcept {
     return aged_promoted_.load(std::memory_order_relaxed);
+  }
+
+  // SAM-147: отказы admission owner суммарно по полосам; 0 — owner неизвестен.
+  uint64_t OwnerRejected(uint64_t owner) const {
+    std::lock_guard<std::mutex> lock(mtx_);
+    auto it = owner_states_.find(owner);
+    if (it == owner_states_.end())
+      return 0;
+    uint64_t r = 0;
+    for (auto &x : it->second->rejected)
+      r += x.load(std::memory_order_relaxed);
+    return r;
+  }
+
+  // SAM-147: хост-счётчики пула (холодное чтение для оверлея и тестов).
+  PoolTraceCountersSnapshot PoolCountersSnapshot() const noexcept {
+    return pool_counters_.Snapshot();
+  }
+
+  // SAM-147: снапшот страницы Perf. Только холодный путь (оверлей при
+  // открытой странице, тесты): скан колец трейса + копия живого учёта.
+  // Без вложенных локов: учёт копируется под mtx_, квоты модулей
+  // запрашиваются уже без него (обратный порядок — у unload-пути
+  // ModuleManager→пул, deadlock иначе).
+  PoolTraceOwnersSnapshot SnapshotPoolTraceOwners() {
+    PoolTraceOwnersSnapshot snap{};
+    snap.counters = pool_counters_.Snapshot();
+    snap.pool_tick = pool_tick_.load(std::memory_order_acquire);
+    snap.tick_budget_ns = tick_budget_ns_.load(std::memory_order_acquire);
+    {
+      std::lock_guard<std::mutex> lock(g_Ind.mtx);
+      snap.arena_used = g_Ind.arena_offset;
+      snap.arena_cap = IndustrialState::kArenaCap;
+    }
+    // Окно таймингов из колец трейса (best-effort, как экспорт Perfetto).
+    std::vector<PoolTraceSampleEvent> samples;
+    {
+      std::lock_guard<std::mutex> lock(PoolTraceRingsMutex());
+      for (PoolTraceRing *r : PoolTraceRings()) {
+        if (!r)
+          continue;
+        const uint64_t h = r->Head();
+        const uint64_t lo =
+            h > PoolTraceRing::kCapacity ? h - PoolTraceRing::kCapacity : 0;
+        for (uint64_t s = lo; s < h; ++s) {
+          const PoolTraceEvent &e = r->At(s);
+          const uint32_t base = PoolTraceKindBase(e.kind);
+          if (base != static_cast<uint32_t>(PoolTraceKind::Start) &&
+              base != static_cast<uint32_t>(PoolTraceKind::End) &&
+              base != static_cast<uint32_t>(PoolTraceKind::TickBegin))
+            continue;
+          samples.push_back(
+              PoolTraceSampleEvent{e.tsc, base, e.owner_token, e.job_id});
+        }
+      }
+    }
+    std::unordered_map<uint64_t, PoolTraceOwnerTiming> timings;
+    uint64_t ticks = 0;
+    BuildPoolTraceTimings(samples.data(), samples.size(),
+                          PoolTraceNsPerTick(), timings, &ticks);
+    struct Live {
+      uint32_t q[3] = {0, 0, 0};
+      uint64_t rej = 0;
+      uint64_t def = 0;
+    };
+    std::unordered_map<uint64_t, Live> live;
+    {
+      std::lock_guard<std::mutex> lock(mtx_);
+      for (auto &kv : owner_states_) {
+        Live l{};
+        for (int i = 0; i < 3; ++i) {
+          l.q[i] = kv.second->queued[i].load(std::memory_order_relaxed);
+          l.rej += kv.second->rejected[i].load(std::memory_order_relaxed);
+        }
+        live[kv.first] = l;
+      }
+      // Pending main-tick continuations — пойдут в следующий тик.
+      for (const auto &j : main_tick_queue_)
+        live[j.owner_token].def++;
+    }
+    // Квоты — без mtx_ пула (см. порядок локов выше).
+    std::unordered_map<uint64_t, std::pair<size_t, size_t>> quotas;
+    for (auto &kv : live) {
+      size_t used = 0, limit = 0;
+      if (GetModuleManager().QuotaForOwner(kv.first, &used, &limit))
+        quotas[kv.first] = {used, limit};
+    }
+    const uint64_t budget = snap.tick_budget_ns;
+    auto emit = [&](uint64_t owner, const PoolTraceOwnerTiming *t,
+                    const Live *l) {
+      PoolTraceOwnerRow row{};
+      row.owner = owner;
+      if (t) {
+        row.tasks = t->tasks;
+        // Окно без TickBegin (< 1 тика, трейс только включили): весь CPU окна.
+        row.cpu_per_tick_ns =
+            ticks != 0 ? static_cast<double>(t->cpu_ns) /
+                             static_cast<double>(ticks)
+                       : static_cast<double>(t->cpu_ns);
+        row.p50_ns = t->p50_ns;
+        row.p99_ns = t->p99_ns;
+      }
+      if (l) {
+        for (int i = 0; i < 3; ++i)
+          row.queued[i] = l->q[i];
+        row.admission_rejects = l->rej;
+        row.deferred = l->def;
+      }
+      auto qit = quotas.find(owner);
+      if (qit != quotas.end()) {
+        row.quota_used = static_cast<uint64_t>(qit->second.first);
+        row.quota_limit = static_cast<uint64_t>(qit->second.second);
+      }
+      row.over_budget = (budget != 0 && row.cpu_per_tick_ns >
+                                             static_cast<double>(budget));
+      snap.rows.push_back(row);
+    };
+    for (auto &kv : live) {
+      auto tit = timings.find(kv.first);
+      emit(kv.first, tit != timings.end() ? &tit->second : nullptr, &kv.second);
+    }
+    for (auto &kv : timings) {
+      if (live.find(kv.first) != live.end())
+        continue;
+      emit(kv.first, &kv.second, nullptr);
+    }
+    std::sort(snap.rows.begin(), snap.rows.end(),
+              [](const PoolTraceOwnerRow &a, const PoolTraceOwnerRow &b) {
+                return a.cpu_per_tick_ns > b.cpu_per_tick_ns;
+              });
+    return snap;
   }
 
   // Терминальность handle: stale generation (узел переиспользован или слот не

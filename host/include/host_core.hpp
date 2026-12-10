@@ -401,6 +401,10 @@ public:
   const char *ModuleNameForOwner(uint64_t owner) noexcept;
   const void *ModuleApiProc(const std::wstring &path,
                             const char *proc_name) noexcept;
+  // SAM-147: квота модуля по owner_token/module_id для таблицы Perf.
+  // False — модуль не найден (host/тестовый owner без квоты).
+  bool QuotaForOwner(uint64_t owner, size_t *out_used,
+                     size_t *out_limit) noexcept;
   bool ModuleStats(const std::wstring &path, uint64_t *out_generation,
                    uint64_t *out_module_id, size_t *out_widgets,
                    size_t *out_hooks, size_t *out_quota_used,
