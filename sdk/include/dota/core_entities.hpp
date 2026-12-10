@@ -569,6 +569,58 @@ public:
 
 #undef DOTA_ITEM_COMMON_METHODS
 
+// SAM-90 (ST-11/12): every Handle-only wrapper above stays an 8-byte
+// trivially copyable value type without vtable (CObject-derived facades
+// keep their 16-byte Handle + module scope and are asserted at their sites).
+static_assert(sizeof(CAbilityBase) == sizeof(Handle) &&
+              sizeof(CNoTargetAbility) == sizeof(Handle) &&
+              sizeof(CTargetedUnitAbility) == sizeof(Handle) &&
+              sizeof(CTargetedPointAbility) == sizeof(Handle) &&
+              sizeof(CTargetedPointOrUnitAbility) == sizeof(Handle) &&
+              sizeof(CToggleAbility) == sizeof(Handle) &&
+              sizeof(CVectorTargetAbility) == sizeof(Handle) &&
+              sizeof(CAutoCastAbility) == sizeof(Handle) &&
+              sizeof(CNoTargetItem) == sizeof(Handle) &&
+              sizeof(CTargetedUnitItem) == sizeof(Handle) &&
+              sizeof(CTargetedPointItem) == sizeof(Handle) &&
+              sizeof(CTargetedPointOrUnitItem) == sizeof(Handle) &&
+              sizeof(CToggleItem) == sizeof(Handle) &&
+              sizeof(CVectorTargetItem) == sizeof(Handle) &&
+              sizeof(CPassiveItem) == sizeof(Handle),
+              "Handle-only wrappers must stay 8 bytes");
+static_assert(std::is_trivially_copyable_v<CAbilityBase> &&
+              std::is_trivially_copyable_v<CNoTargetAbility> &&
+              std::is_trivially_copyable_v<CTargetedUnitAbility> &&
+              std::is_trivially_copyable_v<CTargetedPointAbility> &&
+              std::is_trivially_copyable_v<CTargetedPointOrUnitAbility> &&
+              std::is_trivially_copyable_v<CToggleAbility> &&
+              std::is_trivially_copyable_v<CVectorTargetAbility> &&
+              std::is_trivially_copyable_v<CAutoCastAbility> &&
+              std::is_trivially_copyable_v<CNoTargetItem> &&
+              std::is_trivially_copyable_v<CTargetedUnitItem> &&
+              std::is_trivially_copyable_v<CTargetedPointItem> &&
+              std::is_trivially_copyable_v<CTargetedPointOrUnitItem> &&
+              std::is_trivially_copyable_v<CToggleItem> &&
+              std::is_trivially_copyable_v<CVectorTargetItem> &&
+              std::is_trivially_copyable_v<CPassiveItem>,
+              "Handle-only wrappers must be trivially copyable (COFF-safe)");
+static_assert(!std::is_polymorphic_v<CAbilityBase> &&
+              !std::is_polymorphic_v<CNoTargetAbility> &&
+              !std::is_polymorphic_v<CTargetedUnitAbility> &&
+              !std::is_polymorphic_v<CTargetedPointAbility> &&
+              !std::is_polymorphic_v<CTargetedPointOrUnitAbility> &&
+              !std::is_polymorphic_v<CToggleAbility> &&
+              !std::is_polymorphic_v<CVectorTargetAbility> &&
+              !std::is_polymorphic_v<CAutoCastAbility> &&
+              !std::is_polymorphic_v<CNoTargetItem> &&
+              !std::is_polymorphic_v<CTargetedUnitItem> &&
+              !std::is_polymorphic_v<CTargetedPointItem> &&
+              !std::is_polymorphic_v<CTargetedPointOrUnitItem> &&
+              !std::is_polymorphic_v<CToggleItem> &&
+              !std::is_polymorphic_v<CVectorTargetItem> &&
+              !std::is_polymorphic_v<CPassiveItem>,
+              "Handle-only wrappers must have no vtable");
+
 // Канонический дом особых обёрток (SAM-63 §4.3): перенесено из
 // umbrella_parity.hpp. CBottle/CPowerTreads/CVambrace/CTierToken/
 // CDrunkenBrawler/CTower + As* + плоские фасады — только тонкие методы
