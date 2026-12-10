@@ -1167,5 +1167,8 @@ inline void TickAll() noexcept {
 } // namespace dota
 
 namespace fn {
-    using Task = ::dota::Task<void>;
+    template <typename T = void>
+    using Task = ::dota::Task<T>;
+    static_assert(std::is_same_v<Task<>, ::dota::Task<void>>);
+    static_assert(std::is_same_v<Task<int>, ::dota::Task<int>>);
 } // namespace fn

@@ -53,7 +53,7 @@ follow-up, требующий прогона сборки.
 | `fn/rand.hpp` | `Pcg32`, `Range/Shuffle/NextFloat` | нет |
 | `fn/scratch.hpp` | `ScratchAllocSpan`, `ScratchVec` (арена тика, LIFO) | арена хоста |
 | `fn/scratch_kv.hpp` | `KvNode` (парсинг KV без аллокаций) | нет |
-| `fn/sleeper.hpp` | `Sleeper`/`Interval`, `FN_ONCE_EVERY` (game-time) | нет |
+| `fn/sleeper.hpp` | `Sleeper`/`Interval` (game-time) | нет |
 | `fn/variant.hpp` | `Variant` + `Overload` (см. отклонения †; вне T1-суммы гейта до переноса в exec) | нет |
 
 ### T2 exec+math — асинхронность/математика; не аллоцирует на операцию
