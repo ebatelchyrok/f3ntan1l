@@ -139,31 +139,31 @@ fn unit_method_name(ident: &str, args: &[String]) -> Option<String> {
     Some(renamed.to_string())
 }
 
-fn unit_param(ident: &str, arg: &str) -> &'static str {
+fn unit_param(ident: &str, arg: &str) -> Result<&'static str, String> {
     match (ident, arg) {
-        ("PurchaseItem", "num") => "int32_t item_id",
-        ("TakeItemFromNeutralItemStash", "num") => "int32_t slot",
-        ("PickupItem", "target") => "CEntity item",
-        ("PickupRune", "target") => "CEntity rune",
-        (_, "target") => "const CNPC &target",
-        (_, "pos") => "Vector pos",
-        (_, "dir") => "Vector dir",
-        (_, "num") => "int32_t num",
-        _ => "int32_t unknown",
+        ("PurchaseItem", "num") => Ok("int32_t item_id"),
+        ("TakeItemFromNeutralItemStash", "num") => Ok("int32_t slot"),
+        ("PickupItem", "target") => Ok("CEntity item"),
+        ("PickupRune", "target") => Ok("CEntity rune"),
+        (_, "target") => Ok("const CNPC &target"),
+        (_, "pos") => Ok("Vector pos"),
+        (_, "dir") => Ok("Vector dir"),
+        (_, "num") => Ok("int32_t num"),
+        _ => Err(format!("unknown unit arg {arg} for order {ident}")),
     }
 }
 
-fn unit_fwd(ident: &str, arg: &str) -> &'static str {
+fn unit_fwd(ident: &str, arg: &str) -> Result<&'static str, String> {
     match (ident, arg) {
-        ("PurchaseItem", "num") => "item_id",
-        ("TakeItemFromNeutralItemStash", "num") => "slot",
-        ("PickupItem", "target") => "item",
-        ("PickupRune", "target") => "rune",
-        (_, "target") => "target",
-        (_, "pos") => "pos",
-        (_, "dir") => "dir",
-        (_, "num") => "num",
-        _ => "unknown",
+        ("PurchaseItem", "num") => Ok("item_id"),
+        ("TakeItemFromNeutralItemStash", "num") => Ok("slot"),
+        ("PickupItem", "target") => Ok("item"),
+        ("PickupRune", "target") => Ok("rune"),
+        (_, "target") => Ok("target"),
+        (_, "pos") => Ok("pos"),
+        (_, "dir") => Ok("dir"),
+        (_, "num") => Ok("num"),
+        _ => Err(format!("unknown unit arg {arg} for order {ident}")),
     }
 }
 
@@ -266,7 +266,12 @@ pub fn render_orders(
             opt_body.push(arg_field(a).to_string());
         }
         opt_body.push("req.tag_hash = opts.tag_hash;".to_string());
-        opt_body.push("req.priority = static_cast<int32_t>(opts.prio);".to_string());
+        opt_body.push(
+            format!(
+                "req.priority = static_cast<int32_t>(opts.prio.value_or(Enum::OrderPriority::{}));",
+                e.prio
+            ),
+        );
         opt_body.push("req.dedup_window_sec = opts.dedup.ToSeconds().value();".to_string());
         opt_body.push("req.order.queue = opts.queue;".to_string());
         opt_body.push("return SubmitTagged(req);".to_string());
@@ -293,15 +298,20 @@ pub fn render_orders(
             fwd.join(", "),
             e.prio
         ));
-        // Retired positional tail: same shape as before but without defaults
-        // (the new overload owns them), deprecated, delegating to OrderOpts.
+        // Retired positional tail: tag_hash stays required, the rest keeps the
+        // old defaults (prio from the IR, 0.05 s dedup, no queue), so partial
+        // tails like `X(issuer, args, tag)` keep compiling. A fully defaulted
+        // tail would steal the bare `X(issuer, args)` call from the no-opts
+        // overload above, so tag_hash must not default. Deprecated,
+        // delegating to OrderOpts.
         builders.push(format!(
-            "// {} ({}): {} (retired positional tail).\n[[deprecated(\"используйте OrderOpts\")]]\ninline bool {}({}, Hash32 tag_hash, Enum::OrderPriority prio, float dedup_window_sec, bool queue) noexcept {{\n  return {}({}, OrderOpts{{.queue = queue, .prio = prio, .tag_hash = tag_hash, .dedup = Duration{{dedup_window_sec}}}});\n}}",
+            "// {} ({}): {} (retired positional tail).\n[[deprecated(\"используйте OrderOpts\")]]\ninline bool {}({}, Hash32 tag_hash, Enum::OrderPriority prio = Enum::OrderPriority::{}, float dedup_window_sec = 0.05f, bool queue = false) noexcept {{\n  return {}({}, OrderOpts{{.queue = queue, .prio = prio, .tag_hash = tag_hash, .dedup = Duration{{dedup_window_sec}}}});\n}}",
             e.ident,
             e.schema,
             doc,
             e.ident,
             params.join(", "),
+            e.prio,
             e.ident,
             fwd.join(", ")
         ));
@@ -326,19 +336,24 @@ pub fn render_orders(
         }
         // CNPC unit method over the helper above (ability-less orders only).
         if let Some(mname) = unit_method_name(&e.ident, &e.args) {
-            let mut mparams: Vec<String> = e
-                .args
-                .iter()
-                .map(|a| unit_param(&e.ident, a).to_string())
-                .collect();
+            let mut mparams: Vec<String> = Vec::new();
+            for a in &e.args {
+                mparams.push(unit_param(&e.ident, a)?.to_string());
+            }
             let mut margs: Vec<String> = vec!["*this".to_string()];
-            margs.extend(
-                e.args
-                    .iter()
-                    .map(|a| unit_fwd(&e.ident, a).to_string()),
-            );
+            for a in &e.args {
+                margs.push(unit_fwd(&e.ident, a)?.to_string());
+            }
             let mut mdef = String::new();
-            if e.args.is_empty() {
+            // No bare `Stop()`/`Taunt()`/`Continue()`/`CancelVectorTarget()`:
+            // the legacy `M(bool queue = false)` overloads make a zero-arg
+            // form ambiguous at every bare call site, so those four keep
+            // only the OrderOpts form (bare calls stay on the legacy path).
+            let has_legacy_bare = matches!(
+                mname.as_str(),
+                "Stop" | "Taunt" | "Continue" | "CancelVectorTarget"
+            );
+            if e.args.is_empty() && !has_legacy_bare {
                 mdef.push_str(&format!(
                     "inline void CNPC::{mname}() const noexcept {{\n  orders::{ident}(*this);\n}}\n\n",
                     mname = mname,
@@ -403,6 +418,13 @@ mod tests {
         assert_eq!(arg_bit("ability").unwrap(), 8);
         assert_eq!(arg_bit("num").unwrap(), 16);
         assert!(arg_bit("wine").is_err());
+    }
+
+    #[test]
+    fn unit_param_rejects_unknown_args() {
+        assert_eq!(unit_param("MoveToPosition", "pos").unwrap(), "Vector pos");
+        assert!(unit_param("Stop", "wine").is_err());
+        assert!(unit_fwd("Stop", "wine").is_err());
     }
 
     #[test]

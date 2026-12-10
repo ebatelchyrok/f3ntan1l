@@ -32,13 +32,14 @@
 namespace dota::orders {
 
 // Named order options (SAM-134 §3.6): replaces the positional tail
-// (tag_hash, prio, dedup_window_sec, queue). Per-order defaults live in
-// the generated no-opts overloads (dota/generated/orders_issue.gen.hpp,
-// prio from canonical_orders.cue), never in this struct: `{.queue = true}`
-// keeps the struct defaults below.
+// (tag_hash, prio, dedup_window_sec, queue). An unset prio (nullopt, the
+// default) resolves to the per-order IR default from canonical_orders.cue
+// (OrbwalkMove for MoveToPosition, StandardCast for the rest) inside each
+// generated helper, so `{.queue = true}` keeps the old positional-tail
+// defaults instead of forcing StandardCast on every order.
 struct OrderOpts {
   bool queue = false;
-  Enum::OrderPriority prio = Enum::OrderPriority::StandardCast;
+  std::optional<Enum::OrderPriority> prio = std::nullopt;
   Hash32 tag_hash = 0;
   Duration dedup = Duration{0.05f}; // 50 ms
 };
@@ -348,7 +349,8 @@ IssueTagged(Enum::UnitOrder order, CEntity issuer, CEntity target = {},
 // dota/generated/orders_issue.gen.hpp from
 // tools/codegen-cue/canonical_orders.cue: `X(issuer, args, OrderOpts)` plus
 // a no-opts overload with the IR default priority, and the old positional
-// tails kept as deprecated delegating wrappers. The retired spelling MoveTo
+// tails kept as deprecated delegating wrappers (tag required, the rest
+// defaulted, so partial tails keep compiling). The retired spelling MoveTo
 // is deprecated the same way. CNPC unit methods (MoveTo, AttackTarget, Hold,
 // Stop and the other ability-less orders) are generated into the same file;
 // the (prio, queue) CNPC overloads above stay on the L0 Order_Submit path.

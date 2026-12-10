@@ -2835,12 +2835,12 @@ public:
   void AttackTarget(const CNPC &target, orders::OrderOpts opts) const noexcept;
   void MoveToDirection(Vector pos, Vector dir,
                        orders::OrderOpts opts) const noexcept;
-  void PatrolTo(Vector pos, orders::OrderOpts opts) const noexcept;
+  void Patrol(Vector pos, orders::OrderOpts opts) const noexcept;
   void VectorTargetPosition(Vector pos, Vector dir,
                             orders::OrderOpts opts) const noexcept;
   void PickUpItem(CEntity item, orders::OrderOpts opts) const noexcept;
   void PickUpRune(CEntity rune, orders::OrderOpts opts) const noexcept;
-  void InteractWithTarget(CEntity target,
+  void InteractWithTarget(const CNPC &target,
                           orders::OrderOpts opts) const noexcept;
   void PurchaseItem(int32_t item_id, orders::OrderOpts opts) const noexcept;
   void TakeItemFromNeutralItemStash(int32_t slot,

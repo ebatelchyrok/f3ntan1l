@@ -255,7 +255,7 @@ public:
             if (plan->wait.seconds > 0.0f) return;
             ledger_.Record(OrderLedger::kTagHit, OrderStage::Submitted,
                            OrderStatus::InFlight, Now());
-            me.AttackTarget(plan->creep, Enum::OrderPriority::ComboCast);
+            me.AttackTarget(plan->creep, orders::OrderOpts{.prio = Enum::OrderPriority::ComboCast});
         }
     }
 };
