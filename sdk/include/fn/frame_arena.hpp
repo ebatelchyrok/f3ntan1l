@@ -3,8 +3,10 @@
 // Per-tick double-buffered frame memory for COFF/.obj plugins (T1).
 // Thin facade over the host frame arena (same verbs as fn::ScratchVec:
 // Arena_Alloc / GameRules_GetTick / Arena_GetUsedBytes): bump allocation,
-// no free, no heap, no exceptions/RTTI/TLS. Tick-N data stays readable
-// through tick N+1 (host keeps two halves; rollback happens in BeginTick).
+// no free, no heap, no exceptions/RTTI/TLS. Tick-N data allocated on the
+// main thread stays readable through tick N+1 (host keeps two halves;
+// rollback happens on tick entry). Worker-task allocations instead use a
+// per-task scratch with no halves, so a span from a job dies with the job.
 // Overflow returns an empty Option, never a crash.
 // Lifetime guard: FrameSpan<T> is marked fn::is_frame_bound so the
 // Plugin<T> task can reject it inside persistent plugin state. Raw

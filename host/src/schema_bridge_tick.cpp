@@ -943,6 +943,24 @@ void *QuotaAllocForEnv(CoffEnvironment *env, size_t size,
   return ptr;
 }
 
+// SAM-118: saturating credit of a module's arena footprint (caller holds
+// g_Ind.mtx). CAS loop mirrors QuotaFreeForEnv so a concurrent heap-side
+// charge cannot slip under the subtraction.
+void CreditArenaEnvLocked(CoffEnvironment *env, size_t bytes) noexcept {
+  if (!env || bytes == 0)
+    return;
+  size_t prev = env->quota_used.load(std::memory_order_relaxed);
+  for (;;) {
+    const size_t credit = prev < bytes ? prev : bytes;
+    if (credit == 0)
+      return;
+    if (env->quota_used.compare_exchange_weak(prev, prev - credit,
+                                              std::memory_order_relaxed,
+                                              std::memory_order_relaxed))
+      return;
+  }
+}
+
 // SAM-118: flip the frame-arena halves (previous tick's data keeps its
 // grace until the next flip recycles it), then reset + arm the per-tick
 // allocation counter. Called at the top of FentanylTick, before BeginTick.
@@ -953,6 +971,9 @@ void FrameTickArm() noexcept {
   g_Ind.quota_used_bytes = g_Ind.quota_used_bytes >= freed
                                ? g_Ind.quota_used_bytes - freed
                                : 0;
+  for (const auto &[held_env, held] : g_Ind.arena_half_env[incoming])
+    CreditArenaEnvLocked(held_env, held);
+  g_Ind.arena_half_env[incoming].clear();
   g_Ind.arena_half_offset[incoming] = 0;
   g_Ind.arena_active = incoming;
   g_Ind.tick_alloc_count.store(0, std::memory_order_relaxed);
@@ -1033,6 +1054,11 @@ void SweepQuotaForModule(CoffEnvironment *env) noexcept {
         g_Ind.quota_alloc_sizes.erase(it);
       }
     }
+    // SAM-118: drop the module's arena footprint records (its quota_used is
+    // zeroed below; live arena bytes stay in the global aggregate until the
+    // next flip recycles the half — host-held, unattributed).
+    g_Ind.arena_half_env[0].erase(env);
+    g_Ind.arena_half_env[1].erase(env);
     env->quota_used.store(0, std::memory_order_relaxed);
   }
   for (void *p : dead)

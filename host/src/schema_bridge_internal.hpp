@@ -500,6 +500,11 @@ struct IndustrialState {
   // half 1, so a stale cross-tick restore is detected, not applied.
   static constexpr size_t kArenaHalfTag = size_t{1}
                                           << (sizeof(size_t) * 8 - 1);
+  // SAM-118: per-half arena footprint by owning module (null callers are
+  // host/test traffic and stay global-only). Lets the module quota bound
+  // the arena like it bounds the quota heap; credited on flip/reset and
+  // erased on sweep. Guarded by mtx like the offsets above.
+  std::unordered_map<CoffEnvironment *, size_t> arena_half_env[2];
 
   size_t quota_limit_bytes = 16 * 1024 * 1024;
   size_t quota_used_bytes = 0;
@@ -1416,6 +1421,10 @@ void QuotaFreeForEnv(CoffEnvironment *env_hint, void *ptr, size_t size,
                      size_t /*align*/) noexcept;         // L5559
 size_t QuotaAllocSize(const void *ptr) noexcept;         // L5593
 void SweepQuotaForModule(CoffEnvironment *env) noexcept; // L5603
+// SAM-118: saturating credit of a module's arena footprint. Caller holds
+// g_Ind.mtx (the maps above live under it); the atomic itself is exact
+// under contention via CAS, mirroring QuotaFreeForEnv.
+void CreditArenaEnvLocked(CoffEnvironment *env, size_t bytes) noexcept;
 void FrameTickArm() noexcept;   // SAM-118: flip arena halves, arm tick counter
 void FrameTickDisarm() noexcept;// SAM-118: freeze tick counter into last
 void CancelJobsByOwner(uint64_t owner_token) noexcept;   // L5629

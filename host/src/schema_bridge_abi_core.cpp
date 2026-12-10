@@ -130,16 +130,30 @@ void *Arena_Alloc(size_t bytes, size_t align) {
   // SAM-118: arena draws on the quota. Only newly committed bytes are
   // charged (bump reuse within the half is free); the recycled half is
   // credited back on flip/reset. A caller module's own limit bounds its
-  // footprint (module size knob rides on LoadPluginEx/CoffSetModuleQuota).
+  // footprint (module size knob rides on LoadPluginEx/CoffSetModuleQuota):
+  // reserve the module charge first (CAS, exact like QuotaAllocForEnv),
+  // roll it back if the global cap refuses.
   const size_t delta = aligned + bytes - cur;
-  if (host::CoffEnvironment *env = host::ResolveCallerCoffEnv()) {
-    const size_t eused = env->quota_used.load(std::memory_order_relaxed);
-    const size_t elim = env->quota_limit.load(std::memory_order_relaxed);
-    if (eused + delta > elim)
-      return nullptr;
+  host::CoffEnvironment *env = host::ResolveCallerCoffEnv();
+  if (env) {
+    size_t eused = env->quota_used.load(std::memory_order_relaxed);
+    for (;;) {
+      const size_t elim = env->quota_limit.load(std::memory_order_relaxed);
+      if (eused + delta > elim)
+        return nullptr;
+      if (env->quota_used.compare_exchange_weak(eused, eused + delta,
+                                                std::memory_order_relaxed,
+                                                std::memory_order_relaxed))
+        break;
+    }
   }
-  if (host::g_Ind.quota_used_bytes + delta > host::g_Ind.quota_limit_bytes)
+  if (host::g_Ind.quota_used_bytes + delta > host::g_Ind.quota_limit_bytes) {
+    if (env)
+      env->quota_used.fetch_sub(delta, std::memory_order_relaxed);
     return nullptr;
+  }
+  if (env)
+    host::g_Ind.arena_half_env[ac][env] += delta;
   host::g_Ind.quota_used_bytes += delta;
   if (host::g_Ind.quota_used_bytes > host::g_Ind.quota_peak_bytes)
     host::g_Ind.quota_peak_bytes = host::g_Ind.quota_used_bytes;
@@ -160,6 +174,9 @@ void Arena_Reset() {
       host::g_Ind.quota_used_bytes >= committed
           ? host::g_Ind.quota_used_bytes - committed
           : 0;
+  for (const auto &[held_env, held] : host::g_Ind.arena_half_env[ac])
+    host::CreditArenaEnvLocked(held_env, held);
+  host::g_Ind.arena_half_env[ac].clear();
   host::g_Ind.arena_half_offset[ac] = 0;
 }
 
@@ -185,8 +202,9 @@ void Arena_RestoreWatermark(size_t watermark) {
   // Debug check: an out-of-range watermark is a caller bug (stale save or
   // cross-thread/cross-arena restore: workers use a thread-local scratch
   // offset, the main thread the global arena). Log and ignore instead of
-  // corrupting the allocator.
-  auto note_bad_watermark = [](size_t wm, size_t cur) noexcept {
+  // corrupting the allocator. The helper requires g_Ind.mtx held by the
+  // caller (RecordInternalLocked is the locked form).
+  auto note_bad_watermark_locked = [](size_t wm, size_t cur) noexcept {
     char msg[160]{};
     std::snprintf(msg, sizeof(msg),
                   "[Fentanyl] Arena_RestoreWatermark bad wm=%llu cur=%llu "
@@ -200,7 +218,6 @@ void Arena_RestoreWatermark(size_t watermark) {
     rec.game_time = host::g_Runtime.game_time;
     rec.category = 3; // Anomaly
     rec.tag_hash = 0xBAD4A7E4u;
-    std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
     host::RecordInternalLocked(rec);
   };
   // Worker scratch has no halves; a main-thread tag, if ever passed here,
@@ -211,7 +228,8 @@ void Arena_RestoreWatermark(size_t watermark) {
         raw_wm <= host::kWorkerScratchCap) {
       host::tl_WorkerOffset = raw_wm;
     } else {
-      note_bad_watermark(raw_wm, host::tl_WorkerOffset);
+      std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+      note_bad_watermark_locked(raw_wm, host::tl_WorkerOffset);
     }
     return;
   }
@@ -222,15 +240,29 @@ void Arena_RestoreWatermark(size_t watermark) {
       (watermark & host::IndustrialState::kArenaHalfTag) != 0 ? 1u : 0u;
   if (want_half == ac && raw_wm <= cur &&
       raw_wm <= host::IndustrialState::kArenaCap) {
-    // Watermarks only shrink the half; freed bytes leave the quota charge.
+    // Watermarks only shrink the half; freed bytes leave the global quota
+    // charge. Per-module, credit the restoring caller up to its recorded
+    // footprint in this half (the freed tail is its own under LIFO use;
+    // anything else stays charged until flip/reset — safe direction).
     const size_t freed = cur - raw_wm;
     host::g_Ind.quota_used_bytes =
         host::g_Ind.quota_used_bytes >= freed
             ? host::g_Ind.quota_used_bytes - freed
             : 0;
+    if (host::CoffEnvironment *caller = host::ResolveCallerCoffEnv()) {
+      auto it = host::g_Ind.arena_half_env[ac].find(caller);
+      if (it != host::g_Ind.arena_half_env[ac].end() && it->second > 0) {
+        const size_t credit = freed < it->second ? freed : it->second;
+        host::CreditArenaEnvLocked(caller, credit);
+        it->second -= credit;
+        if (it->second == 0)
+          host::g_Ind.arena_half_env[ac].erase(it);
+      }
+    }
     host::g_Ind.arena_half_offset[ac] = raw_wm;
   } else {
-    note_bad_watermark(raw_wm, cur);
+    // g_Ind.mtx is held above: the _locked helper must not re-lock it.
+    note_bad_watermark_locked(raw_wm, cur);
   }
 }
 
