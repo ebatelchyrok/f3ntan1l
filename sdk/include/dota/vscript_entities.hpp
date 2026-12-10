@@ -347,11 +347,11 @@ inline float GetModelScale(const CEntity &entity) noexcept {
 }
 
 inline bool IsNPC(const CEntity &entity) noexcept {
-  return entity.IsA("C_DOTA_BaseNPC");
+  return entity.IsA(schema_class::kBaseNPC);
 }
 
 inline bool IsPlayer(const CEntity &entity) noexcept {
-  return entity.IsA("C_DOTAPlayerController");
+  return entity.IsA(schema_class::kPlayerController);
 }
 
 inline Vec3 TransformPointEntityToWorld(const CEntity &entity,

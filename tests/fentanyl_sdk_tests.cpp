@@ -1570,7 +1570,9 @@ bool RunSuite2(const HostBindings &host,
     CHECK(me.GetBaseMaxHealth() == 1000_hp);
     CHECK_NEAR(me.GetBonusManaRegen(), 3.0f, 1e-6f);
     CHECK(me.GetCollisionPadding() == 4_u);
-    CHECK(me.GetPaddedCollisionRadius() == me.HullRadius() + 4_u);
+    CHECK(me.HullRadius().HasValue());
+    CHECK(me.GetPaddedCollisionRadius().ValueOr(Distance{}) ==
+          me.HullRadius().ValueOr(Distance{}) + 4_u);
     CHECK(me.GetCreationTime() == 12.5_s);
     CHECK(me.GetLastAttackTime() == 124.5_s);
     CHECK(me.GetLastDamageTime() == 120.25_s);
