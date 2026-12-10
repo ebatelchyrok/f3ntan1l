@@ -645,10 +645,10 @@ vscript-coverage-check:
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 106638
-    $t1max = 170914
-    $allmax = 611836
+    $t1max = 176728
+    $allmax = 622987
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time')
-    $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect')
+    $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena')
     $t2 = @('exec','parallel','task','speculate','math','persist')
     $tier = @{}
     foreach ($h in $t0) { $tier[$h] = 0 }
