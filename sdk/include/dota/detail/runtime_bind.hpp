@@ -51,6 +51,11 @@ inline void* BoundScratchAlloc(size_t sz, size_t align) noexcept {
     return g_Api->Arena_Alloc ? g_Api->Arena_Alloc(sz, align) : BoundQuotaAlloc(sz, align);
 }
 
+inline void BoundLogEmit(uint8_t level, const char* msg, size_t len) noexcept {
+    if (!g_Api || !g_Api->Log_Write) return;
+    g_Api->Log_Write(level, (msg && len > 0) ? std::string_view(msg, len) : std::string_view{});
+}
+
 inline void InitControlledRuntimes(const CoreApiTable* api) noexcept {
     if (!api) return;
     g_Api = api;
@@ -78,6 +83,7 @@ inline void InitControlledRuntimes(const CoreApiTable* api) noexcept {
     g_BoundFnCrt.Sqrt         = api->Crt_Sqrt;
     g_BoundFnCrt.Atan2        = api->Crt_Atan2;
     g_BoundFnCrt.Panic        = api->Crt_Panic;
+    g_BoundFnCrt.Log          = &BoundLogEmit;
     ::fn::InitCrt(&g_BoundFnCrt);
 }
 
