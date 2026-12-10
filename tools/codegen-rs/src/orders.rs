@@ -120,6 +120,53 @@ fn is_cpp_ident(s: &str) -> bool {
     s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 
+/// CNPC unit-method name for an ability-less order (SAM-134). None (the
+/// no-op placeholder) and ability/item orders (CastOn/CastAt live in K6
+/// AbilityOf<>) stay free functions only.
+fn unit_method_name(ident: &str, args: &[String]) -> Option<String> {
+    if ident == "None" || args.iter().any(|a| a == "ability") {
+        return None;
+    }
+    let renamed = match ident {
+        "MoveToPosition" => "MoveTo",
+        "AttackMove" => "AttackMoveTo",
+        "HoldPosition" => "Hold",
+        "PickupItem" => "PickUpItem",
+        "PickupRune" => "PickUpRune",
+        "VectorTargetCanceled" => "CancelVectorTarget",
+        other => other,
+    };
+    Some(renamed.to_string())
+}
+
+fn unit_param(ident: &str, arg: &str) -> &'static str {
+    match (ident, arg) {
+        ("PurchaseItem", "num") => "int32_t item_id",
+        ("TakeItemFromNeutralItemStash", "num") => "int32_t slot",
+        ("PickupItem", "target") => "CEntity item",
+        ("PickupRune", "target") => "CEntity rune",
+        (_, "target") => "const CNPC &target",
+        (_, "pos") => "Vector pos",
+        (_, "dir") => "Vector dir",
+        (_, "num") => "int32_t num",
+        _ => "int32_t unknown",
+    }
+}
+
+fn unit_fwd(ident: &str, arg: &str) -> &'static str {
+    match (ident, arg) {
+        ("PurchaseItem", "num") => "item_id",
+        ("TakeItemFromNeutralItemStash", "num") => "slot",
+        ("PickupItem", "target") => "item",
+        ("PickupRune", "target") => "rune",
+        (_, "target") => "target",
+        (_, "pos") => "pos",
+        (_, "dir") => "dir",
+        (_, "num") => "num",
+        _ => "unknown",
+    }
+}
+
 pub fn render_orders(
     banner: &str,
     out_dir: &str,
@@ -157,6 +204,7 @@ pub fn render_orders(
     let mut enum_rows: Vec<String> = Vec::new();
     let mut desc_rows: Vec<String> = Vec::new();
     let mut builders: Vec<String> = Vec::new();
+    let mut units: Vec<String> = Vec::new();
     for e in &entries {
         let suffix = e
             .schema
@@ -187,63 +235,87 @@ pub fn render_orders(
 
         let mut params: Vec<String> = vec!["CEntity issuer".to_string()];
         params.extend(e.args.iter().map(|a| arg_param(a).to_string()));
-        params.push("Hash32 tag_hash = 0".to_string());
-        params.push(format!(
-            "Enum::OrderPriority prio = Enum::OrderPriority::{}",
-            e.prio
-        ));
-        params.push("float dedup_window_sec = 0.05f".to_string());
-        params.push("bool queue = false".to_string());
-        let mut body: Vec<String> = vec!["if (!issuer.IsValid()) return false;".to_string()];
+        let mut fwd: Vec<String> = vec!["issuer".to_string()];
+        fwd.extend(e.args.iter().map(|a| {
+            match a.as_str() {
+                "target" => "target",
+                "pos" => "pos",
+                "dir" => "dir",
+                "ability" => "ability",
+                "num" => "num",
+                _ => "unknown",
+            }
+            .to_string()
+        }));
+        // New canonical form: named options instead of the positional tail.
+        let mut opt_params = params.clone();
+        opt_params.push("OrderOpts opts".to_string());
+        let mut opt_body: Vec<String> =
+            vec!["if (!issuer.IsValid()) return false;".to_string()];
         for a in &e.args {
             let chk = arg_check(a);
             if !chk.is_empty() {
-                body.push(chk.to_string());
+                opt_body.push(chk.to_string());
             }
         }
-        body.push("TaggedOrderAbi req{};".to_string());
-        body.push(format!("req.order.order = Enum::UnitOrder::{};", e.ident));
-        body.push("req.order.issuer = issuer.Id();".to_string());
-        body.push("req.order.is_from_script = true;".to_string());
+        opt_body.push("TaggedOrderAbi req{};".to_string());
+        opt_body.push(format!("req.order.order = Enum::UnitOrder::{};", e.ident));
+        opt_body.push("req.order.issuer = issuer.Id();".to_string());
+        opt_body.push("req.order.is_from_script = true;".to_string());
         for a in &e.args {
-            body.push(arg_field(a).to_string());
+            opt_body.push(arg_field(a).to_string());
         }
-        body.push("req.tag_hash = tag_hash;".to_string());
-        body.push("req.priority = static_cast<int32_t>(prio);".to_string());
-        body.push("req.dedup_window_sec = dedup_window_sec;".to_string());
-        body.push("req.order.queue = queue;".to_string());
-        body.push("return SubmitTagged(req);".to_string());
+        opt_body.push("req.tag_hash = opts.tag_hash;".to_string());
+        opt_body.push("req.priority = static_cast<int32_t>(opts.prio);".to_string());
+        opt_body.push("req.dedup_window_sec = opts.dedup.ToSeconds().value();".to_string());
+        opt_body.push("req.order.queue = opts.queue;".to_string());
+        opt_body.push("return SubmitTagged(req);".to_string());
         builders.push(format!(
             "// {} ({}): {}\ninline bool {}({}) noexcept {{\n  {}\n}}",
             e.ident,
             e.schema,
             doc,
             e.ident,
+            opt_params.join(", "),
+            opt_body.join("\n  ")
+        ));
+        // No-opts overload: the IR default priority (canonical_orders.cue),
+        // so a bare call keeps the previous defaults. A separate overload
+        // (not a defaulted `opts = {}`) because the default is per-order and
+        // a defaulted third parameter would make bare calls ambiguous.
+        builders.push(format!(
+            "// {} with the IR default priority ({}).\ninline bool {}({}) noexcept {{\n  return {}({}, OrderOpts{{.prio = Enum::OrderPriority::{}}});\n}}",
+            e.ident,
+            e.prio,
+            e.ident,
             params.join(", "),
-            body.join("\n  ")
+            e.ident,
+            fwd.join(", "),
+            e.prio
+        ));
+        // Retired positional tail: same shape as before but without defaults
+        // (the new overload owns them), deprecated, delegating to OrderOpts.
+        builders.push(format!(
+            "// {} ({}): {} (retired positional tail).\n[[deprecated(\"используйте OrderOpts\")]]\ninline bool {}({}, Hash32 tag_hash, Enum::OrderPriority prio, float dedup_window_sec, bool queue) noexcept {{\n  return {}({}, OrderOpts{{.queue = queue, .prio = prio, .tag_hash = tag_hash, .dedup = Duration{{dedup_window_sec}}}});\n}}",
+            e.ident,
+            e.schema,
+            doc,
+            e.ident,
+            params.join(", "),
+            e.ident,
+            fwd.join(", ")
         ));
         if let Some(legacy) = &e.legacy {
             if !is_cpp_ident(legacy) {
                 return Err(format!("bad legacy ident: {legacy}"));
             }
-            let mut fwd: Vec<String> = vec!["issuer".to_string()];
-            fwd.extend(e.args.iter().map(|a| {
-                match a.as_str() {
-                    "target" => "target",
-                    "pos" => "pos",
-                    "dir" => "dir",
-                    "ability" => "ability",
-                    "num" => "num",
-                    _ => "unknown",
-                }
-                .to_string()
-            }));
             let mut lparams: Vec<String> = vec!["CEntity issuer".to_string()];
             lparams.extend(e.args.iter().map(|a| arg_param(a).to_string()));
             lparams.push("Hash32 tag_hash = 0".to_string());
             lparams.push("float dedup_window_sec = 0.05f".to_string());
             builders.push(format!(
-                "// Retired handwritten spelling of {} (identical defaults).\ninline bool {}({}) noexcept {{\n  return {}({}, tag_hash, Enum::OrderPriority::{},\n             dedup_window_sec, false);\n}}",
+                "// Retired handwritten spelling of {} (identical defaults).\n[[deprecated(\"используйте orders::{} с OrderOpts\")]]\ninline bool {}({}) noexcept {{\n  return {}({}, OrderOpts{{.prio = Enum::OrderPriority::{}, .tag_hash = tag_hash, .dedup = Duration{{dedup_window_sec}}}});\n}}",
+                e.ident,
                 e.ident,
                 legacy,
                 lparams.join(", "),
@@ -251,6 +323,42 @@ pub fn render_orders(
                 fwd.join(", "),
                 e.prio
             ));
+        }
+        // CNPC unit method over the helper above (ability-less orders only).
+        if let Some(mname) = unit_method_name(&e.ident, &e.args) {
+            let mut mparams: Vec<String> = e
+                .args
+                .iter()
+                .map(|a| unit_param(&e.ident, a).to_string())
+                .collect();
+            let mut margs: Vec<String> = vec!["*this".to_string()];
+            margs.extend(
+                e.args
+                    .iter()
+                    .map(|a| unit_fwd(&e.ident, a).to_string()),
+            );
+            let mut mdef = String::new();
+            if e.args.is_empty() {
+                mdef.push_str(&format!(
+                    "inline void CNPC::{mname}() const noexcept {{\n  orders::{ident}(*this);\n}}\n\n",
+                    mname = mname,
+                    ident = e.ident
+                ));
+            }
+            let sig = if mparams.is_empty() {
+                "orders::OrderOpts opts".to_string()
+            } else {
+                mparams.push("orders::OrderOpts opts".to_string());
+                mparams.join(", ")
+            };
+            mdef.push_str(&format!(
+                "inline void CNPC::{mname}({sig}) const noexcept {{\n  orders::{ident}({margs}, opts);\n}}",
+                mname = mname,
+                sig = sig,
+                ident = e.ident,
+                margs = margs.join(", ")
+            ));
+            units.push(mdef);
         }
     }
 
@@ -261,8 +369,9 @@ pub fn render_orders(
         desc_rows.join("\n")
     );
     let issue_hpp = format!(
-        "#pragma once\n\n{banner}\n\n#include \"dota/entities.hpp\"\n#include \"dota/generated/orders.gen.hpp\"\n#include \"dota/types.hpp\"\n\nnamespace dota::orders {{\n\n// Forward declaration: defined in dota/orders.hpp (canonical home since\n// SAM-63, sec. 4.3; umbrella_parity.hpp is only a compat shim). Declared\n// here so the generated helpers below do not depend on include order.\ninline bool SubmitTagged(const TaggedOrderAbi &ord) noexcept;\n\n{}\n\n}} // namespace dota::orders\n",
-        builders.join("\n\n")
+        "#pragma once\n\n{banner}\n\n#include \"dota/entities.hpp\"\n#include \"dota/generated/orders.gen.hpp\"\n#include \"dota/orders.hpp\"\n#include \"dota/types.hpp\"\n\nnamespace dota::orders {{\n\n// Forward declaration: defined in dota/orders.hpp (canonical home since\n// SAM-63, sec. 4.3; umbrella_parity.hpp is only a compat shim). Declared\n// here so the generated helpers below do not depend on include order.\ninline bool SubmitTagged(const TaggedOrderAbi &ord) noexcept;\n\n{}\n\n}} // namespace dota::orders\n\n// Unit methods (SAM-134): thin CNPC wrappers over the helpers above\n// (SubmitTagged transport), declared on CNPC in dota/entities.hpp.\n// Ability orders (CastOn/CastAt) stay free functions only (K6).\nnamespace dota {{\n\n{}\n\n}} // namespace dota\n",
+        builders.join("\n\n"),
+        units.join("\n\n")
     );
     let a = format!("{out_dir}/orders.gen.hpp");
     let b = format!("{out_dir}/orders_issue.gen.hpp");

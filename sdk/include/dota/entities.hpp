@@ -114,6 +114,9 @@ inline float MagicalDamageMultiplier(float resistance) noexcept {
 
 class CNPC;
 class CHero;
+namespace orders {
+struct OrderOpts;
+} // namespace orders
 class CAbility;
 class CItem;
 class CModifier;
@@ -2820,6 +2823,40 @@ public:
   void Stop(Enum::OrderPriority prio, bool queue = false) const noexcept {
     SubmitUnitOrder(OrderType::Stop, {}, {}, queue, false, prio);
   }
+
+  // SAM-134: OrderOpts forms over orders::* (Orders_SubmitTagged transport;
+  // definitions are generated in dota/generated/orders_issue.gen.hpp). No
+  // defaults here: OrderOpts is only forward-declared above, and per-order
+  // defaults live in the generated no-opts overloads. The (prio, queue)
+  // overloads above stay on the L0 Order_Submit path.
+  void MoveTo(Vector pos, orders::OrderOpts opts) const noexcept;
+  void MoveToTarget(const CNPC &target, orders::OrderOpts opts) const noexcept;
+  void AttackMoveTo(Vector pos, orders::OrderOpts opts) const noexcept;
+  void AttackTarget(const CNPC &target, orders::OrderOpts opts) const noexcept;
+  void MoveToDirection(Vector pos, Vector dir,
+                       orders::OrderOpts opts) const noexcept;
+  void PatrolTo(Vector pos, orders::OrderOpts opts) const noexcept;
+  void VectorTargetPosition(Vector pos, Vector dir,
+                            orders::OrderOpts opts) const noexcept;
+  void PickUpItem(CEntity item, orders::OrderOpts opts) const noexcept;
+  void PickUpRune(CEntity rune, orders::OrderOpts opts) const noexcept;
+  void InteractWithTarget(CEntity target,
+                          orders::OrderOpts opts) const noexcept;
+  void PurchaseItem(int32_t item_id, orders::OrderOpts opts) const noexcept;
+  void TakeItemFromNeutralItemStash(int32_t slot,
+                                    orders::OrderOpts opts) const noexcept;
+  void Hold() const noexcept;
+  void Hold(orders::OrderOpts opts) const noexcept;
+  void Stop(orders::OrderOpts opts) const noexcept;
+  void Taunt(orders::OrderOpts opts) const noexcept;
+  void Buyback() const noexcept;
+  void Buyback(orders::OrderOpts opts) const noexcept;
+  void Glyph() const noexcept;
+  void Glyph(orders::OrderOpts opts) const noexcept;
+  void Radar() const noexcept;
+  void Radar(orders::OrderOpts opts) const noexcept;
+  void Continue(orders::OrderOpts opts) const noexcept;
+  void CancelVectorTarget(orders::OrderOpts opts) const noexcept;
 
   Enum::UnitTypeFlags UnitTypeFlags() const noexcept {
     return (h_.IsValid() && detail::g_Api &&
