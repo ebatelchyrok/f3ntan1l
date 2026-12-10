@@ -57,7 +57,7 @@ fn render(banner: &str, roster: &[RosterEntry]) -> Result<String, String> {
          #include \"dota/generated/schema_enums_server.gen.hpp\"\n\
          #include \"dota/net_messages.hpp\"\n\
          \n\
-         namespace dota::gcmsg {\n",
+         namespace dota::gcmsg {{\n",
     );
     for e in &entries {
         out.push_str(&format!(

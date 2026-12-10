@@ -115,16 +115,16 @@ fn render(
          #include \"dota/detail/abi_autogen.hpp\"\n\
          #include \"dota/types.hpp\"\n\
          \n\
-         namespace dota::views {\n\
+         namespace dota::views {{\n\
          \n\
          // -2 = offset not resolved yet; -1 = host does not know (module, class, field).\n\
          inline constexpr int32_t kOffsetUnresolved = -2;\n\
          inline constexpr int32_t kOffsetUnknown = -1;\n\
          \n\
-         namespace detail {\n\
+         namespace detail {{\n\
          // Reads `n` bytes at (raw + off) into `out`. False on a dead handle, an\n\
          // unknown offset, or an absent backend — the caller keeps its fallback.\n\
-         inline bool ReadRawAt(Handle h, int32_t off, void *out, size_t n) noexcept {\n\
+         inline bool ReadRawAt(Handle h, int32_t off, void *out, size_t n) noexcept {{\n\
          \x20   if (!h.IsValid() || off < 0 || out == nullptr || n == 0) return false;\n\
          \x20   const auto *api = dota::detail::g_Api;\n\
          \x20   if (api == nullptr || api->Schema_ResolveRawPtr == nullptr) return false;\n\
@@ -132,8 +132,8 @@ fn render(
          \x20   if (raw == nullptr) return false;\n\
          \x20   std::memcpy(out, static_cast<const uint8_t *>(raw) + off, n);\n\
          \x20   return true;\n\
-         }\n\
-         } // namespace detail\n",
+         }}\n\
+         }} // namespace detail\n",
     );
     for v in &views {
         let mut fields: Vec<&SchemaViewFieldRaw> = v.fields.iter().collect();
@@ -161,7 +161,7 @@ fn render(
             let cxx = &types[&f.type_];
             out.push_str(&format!(
                 "\n\
-                 \x20   {cxx} {accessor}({cxx} fallback = {cxx}{{{}}}) const noexcept {{ // {cls}::{field}\n\
+                 \x20   {cxx} {accessor}({cxx} fallback = {cxx}{{}}) const noexcept {{ // {cls}::{field}\n\
                  \x20       int32_t off = off_{field}_;\n\
                  \x20       if (off == kOffsetUnresolved) {{\n\
                  \x20           const auto *api = dota::detail::g_Api;\n\

@@ -1,7 +1,7 @@
 package codegen
 
 // Schema pipeline tables (transcribed 1:1 from
-// tools/gen/gen_domain_sdk.py). Sets are sorted; ordered tuples keep
+// the legacy Python generator). Sets are sorted; ordered tuples keep
 // source order.
 
 schemaTables: {

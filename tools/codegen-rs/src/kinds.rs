@@ -316,7 +316,7 @@ pub fn load_prev_kinds(path: Option<&str>) -> HashMap<u32, String> {
 /// table, then the naming heuristic.
 fn header(banner: &str) -> String {
     format!(
-        "#pragma once\n\n{banner}\n// SpecialKey value-type table. Canonical pins first, then the `*_percent` / `*Pct`\n// heuristic (P8/R1: the suffix reclassifies stale prev rows on regen, so\n// the corpus is covered, not just new keys), then the previously generated\n// table, then the naming heuristic.\n\n#include \"dota/generated/domain_ids.gen.hpp\"\n#include \"dota/units.hpp\"\n#include <cstddef>\n#include <cstdint>\n\nnamespace dota {\n\nenum class SpecialValueKind : uint8_t {{"
+        "#pragma once\n\n{banner}\n// SpecialKey value-type table. Canonical pins first, then the `*_percent` / `*Pct`\n// heuristic (P8/R1: the suffix reclassifies stale prev rows on regen, so\n// the corpus is covered, not just new keys), then the previously generated\n// table, then the naming heuristic.\n\n#include \"dota/generated/domain_ids.gen.hpp\"\n#include \"dota/units.hpp\"\n#include <cstddef>\n#include <cstdint>\n\nnamespace dota {{\n\nenum class SpecialValueKind : uint8_t {{"
     )
 }
 
