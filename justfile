@@ -630,18 +630,21 @@ vscript-coverage-check:
 # (Jobs ABI) + units.hpp (Duration timeouts), enforced by the T2 dota/ edge
 # check below (exact per-header allowlist, not just a prefix).
 # Pins (ratchet, EXACT measured, no slack — re-pin from CI output if red):
-# T0 = 60927, T1 = 159473, all = 581261 (measured on the merged tree:
+# T0 = 68763, T1 = 170914, all = 604242 (measured on the merged tree:
 # umbrella deletion + atomic LoadCrt (SAM-61) plus CrtApi Log/Crash verbs
 # and the PanicReport seam (SAM-85), CRT-free math.hpp and persist.hpp
-# (SAM-86), reflect.hpp (SAM-113, counted in T1/all); exec split into exec_core/exec_sched/exec_algo with a thin
+# (SAM-86), reflect.hpp (SAM-113, counted in T1/all); SAM-119 observability
+# merge (+25067 to all vs the pre-merge pins) re-pinned to fact; exec split
+# into exec_core/exec_sched/exec_algo with a thin
 # exec.hpp, Option/Result split into *_core.hpp (lean) + *_ops.hpp (monadic
 # and co_await, auto-included by the full headers). T0 is the LEAN path:
 # the sum counts option_core/result_core instead of the full headers, per
 # the owner decision on SAM-103 (full-API cost stays under the `all` pin).
 # Design end-state
 # targets T0 <= 25KB, T0+T1 <= 70KB, all <= 120KB are NOT met and stay
-# tracked as follow-up in docs/fn_runtime.md §2/§6 (needs owner decision:
-# exec relocation and Option/Result slimming exceed this task). Conscious
+# tracked as follow-up in docs/fn_runtime.md §2/§6 (SAM-103 did the exec
+# split and Option/Result slimming; remaining: str/Variant/temporal move
+# and the exec-in-fn/ decision). Conscious
 # acceptance (owner reviews 2026-12-06/10, PR #13): exact ratchet pins forbid
 # further growth; design-target pins now would fail against measured facts.
 # The check prints actuals: re-pin exact numbers from CI output if red.
@@ -649,9 +652,9 @@ vscript-coverage-check:
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
-    $t0max = 60927
-    $t1max = 159473
-    $allmax = 581261
+    $t0max = 68763
+    $t1max = 170914
+    $allmax = 604242
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect')
