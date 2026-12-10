@@ -27,6 +27,8 @@
 #include "dota/units.hpp"
 #include "fn/crt.hpp"
 
+#include <type_traits>
+
 namespace fn {
 
 namespace temporal_detail {
@@ -177,6 +179,60 @@ struct StableFor {
   }
   void Reset() noexcept { running_ = false; }
   bool Running() const noexcept { return running_; }
+};
+
+// Polling-подтверждение с дедлайном (SAM-76, high sugar): опросный близнец
+// async-сендера dota::WaitUntil (тот же смысл окна, те же часы
+// temporal_detail::Now). Arm — в момент отправки ордера/старта канала;
+// Poll(verify) — раз в тик: Ready при первом истинном verify (окно снимается),
+// Expired при выходе за дедлайн без подтверждения, иначе Waiting.
+// Покрывает ручные pending-структуры вида {active, due} + Check*Canceled +
+// ExpireStale (см. plugins/tinker_brain.cpp: pending rearm/keen,
+// plugins/sam68_tinker_farm.cpp: ConfirmLedger/ExpireStale) и реестр П8.
+//
+// Low-level эквивалент (ручной due-слот — член скрипта; now — GameTime):
+//
+//   // float due_ = 0.0f; bool armed_ = false;
+//   Arm:                       armed_ = true; due_ = Now() + window.seconds;
+//   Poll:                      if (!armed_) return Expired;
+//                              if (verify()) { armed_ = false; return Ready; }
+//                              if (Now() >= due_) { armed_ = false; return Expired; }
+//                              return Waiting;
+//
+// Poll без Arm — Expired (fail closed: забытое взведение никогда не даёт
+// ложного Ready). Состояние — только этот объект-член скрипта (8 байт POD,
+// HotState-совместим); static/скрытых аллокаций нет.
+enum class ConfirmState : uint8_t { Waiting = 0, Ready = 1, Expired = 2 };
+
+class Confirm {
+  float due_ = 0.0f;
+  bool armed_ = false;
+
+public:
+  constexpr Confirm() noexcept = default;
+
+  void Arm(dota::Duration window) noexcept {
+    due_ = temporal_detail::Now() + window.seconds;
+    armed_ = true;
+  }
+  template <typename Pred>
+  ConfirmState Poll(Pred &&verify) noexcept(std::is_nothrow_invocable_v<Pred>) {
+    if (!armed_) {
+      return ConfirmState::Expired;
+    }
+    if (static_cast<bool>(verify())) {
+      armed_ = false;
+      return ConfirmState::Ready;
+    }
+    if (temporal_detail::Now() >= due_) {
+      armed_ = false;
+      return ConfirmState::Expired;
+    }
+    return ConfirmState::Waiting;
+  }
+  void Reset() noexcept { armed_ = false; }
+  bool Armed() const noexcept { return armed_; }
+  constexpr explicit operator bool() const noexcept { return armed_; }
 };
 
 } // namespace fn

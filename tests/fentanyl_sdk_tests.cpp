@@ -14841,6 +14841,267 @@ bool RunSuite75Sam75(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE 76 (SAM-76 sugar) ====================
+// fn::MaxOf/MinOf, fn::Confirm, awareness::ForSeen, dota::MenuSync.
+// Всё — MockWorld + compile-time asserts; часы — MockSetTime (тот же GameTime,
+// что у temporal_detail::Now и fn::Sleeper).
+namespace sam76_checks {
+using namespace dota::literals;
+
+constexpr float Sam76ScoreI(int v) noexcept {
+  return static_cast<float>(v);
+}
+
+// Позитивные: обязаны собираться (возврат — указатель на элемент).
+static_assert(noexcept(fn::MaxOf(std::declval<std::span<const int>>(),
+                                 Sam76ScoreI)));
+static_assert(
+    std::is_same_v<decltype(fn::MinOf(std::declval<std::span<const int>>(),
+                                      Sam76ScoreI)),
+                   const int *>);
+// Негативные: неверная арность visitor и не-bool источник — не компилируются.
+static_assert(!requires {
+  dota::awareness::ForSeen(
+      std::declval<const dota::UnitStream<dota::CHero, 64> &>(),
+      dota::Duration{1.0f}, [](const dota::CHero &) {});
+});
+static_assert(!requires {
+  std::declval<dota::MenuSync &>().Follow(
+      std::declval<const dota::CMenuSwitch &>(),
+      std::declval<const dota::CMenuSliderFloat &>());
+});
+// Состояние — маленькие тривиально копируемые POD, без аллокаций.
+static_assert(std::is_trivially_copyable_v<fn::Confirm>);
+static_assert(std::is_trivially_copyable_v<fn::ConfirmState>);
+static_assert(std::is_trivially_copyable_v<dota::MenuSync>);
+static_assert(sizeof(fn::Confirm) == 8);
+static_assert(dota::MenuSync::kMaxRules == 8);
+} // namespace sam76_checks
+
+bool RunSuite76Sam76(const HostBindings &host,
+                     const dota::detail::CoreApiTable *api) {
+  using namespace dota::literals;
+  std::printf("[Suite 76] SAM-76 sugar (maxof/confirm/forseen/menusync)...\n");
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+  (void)PopAllOrders(host);
+
+  CHero me(Handle{s.hero});
+  CHECK(static_cast<bool>(me));
+
+  // 1. MaxOf/MinOf: база, пустой спан, ничья, NaN, эквивалентность ручному
+  // best-циклу на тех же данных.
+  {
+    const float vals[] = {3.0f, 1.0f, 4.0f, 1.5f};
+    const auto id = [](float v) noexcept { return v; };
+    const float *mx =
+        fn::MaxOf(std::span<const float>(vals, 4), id);
+    CHECK(mx != nullptr && *mx == 4.0f);
+    const float *mn =
+        fn::MinOf(std::span<const float>(vals, 4), id);
+    CHECK(mn != nullptr && *mn == 1.0f);
+    // Пустой спан — fail closed (nullptr), а не индекс 0 под OOB.
+    CHECK(fn::MaxOf(std::span<const float>{}, id) == nullptr);
+    CHECK(fn::MinOf(std::span<const float>{}, id) == nullptr);
+    // Ничья — первый элемент (stable).
+    const float ties[] = {2.0f, 2.0f, 2.0f};
+    CHECK(fn::MaxOf(std::span<const float>(ties, 3), id) == &ties[0]);
+    CHECK(fn::MinOf(std::span<const float>(ties, 3), id) == &ties[0]);
+    // NaN никогда не побеждает; все-NaN — пусто.
+    const float nan_mix[] = {std::numeric_limits<float>::quiet_NaN(), 5.0f,
+                             6.0f};
+    const float *mxn =
+        fn::MaxOf(std::span<const float>(nan_mix, 3), id);
+    CHECK(mxn != nullptr && *mxn == 6.0f);
+    const float nan_all[] = {std::numeric_limits<float>::quiet_NaN()};
+    CHECK(fn::MaxOf(std::span<const float>(nan_all, 1), id) == nullptr);
+    // Тот же отбор ручным циклом — тот же элемент.
+    const float *manual = nullptr;
+    float best = 0.0f;
+    for (const float &v : vals) {
+      if (manual == nullptr || best < v) {
+        manual = &v;
+        best = v;
+      }
+    }
+    CHECK(manual == mx);
+  }
+
+  // 2. MaxOf/MinOf со скором-проекцией и pred-выражением (композиция SAM-75):
+  // мягкий враг — минимум hp_pct, полный — максимум.
+  {
+    HeroInfo low{};
+    low.kind = EntityKind::Hero;
+    low.team = Enum::TeamNum::Dire;
+    low.is_alive = true;
+    low.is_dormant = false;
+    low.pos = {900.0f, 0.0f, 128.0f};
+    low.hp = 100.0f;
+    low.max_hp = 1000.0f;
+    low.move_speed = 300.0f;
+    low.attack_range = 150.0f;
+    low.level = 6;
+    const uint64_t low_raw = host.MockSpawnUnit(
+        &low, "npc_dota_hero_lion", "C_DOTA_BaseNPC_Hero", false);
+    (void)low_raw;
+    auto foes = World::Heroes().EnemiesOf(me).Alive().NotDormant();
+    CHECK(foes.Size() >= 2);
+    const CHero *softest =
+        fn::MinOf(foes.AsSpan(), dota::pred::hp_pct);
+    CHECK(softest != nullptr);
+    const CHero *fullest =
+        fn::MaxOf(foes.AsSpan(), dota::pred::hp_pct);
+    CHECK(fullest != nullptr);
+    // Тот же минимум ручным циклом по сырому HealthPct (другой путь к тем
+    // же данным — не тавтология): указатели совпадают; разброс (раненый
+    // лев) гарантирует softest != fullest.
+    const CHero *manual_soft = nullptr;
+    float manual_ratio = 0.0f;
+    for (const CHero &e : foes) {
+      const float r = e.HealthPct();
+      if (manual_soft == nullptr || r < manual_ratio) {
+        manual_soft = &e;
+        manual_ratio = r;
+      }
+    }
+    CHECK(manual_soft != nullptr &&
+          softest->Id() == manual_soft->Id());
+    CHECK(fullest->Id() != softest->Id());
+  }
+
+  // 3. Confirm: окно, Ready/Expired/Waiting, fail-closed без Arm,
+  // эквивалентность ручному due-слоту.
+  {
+    host.MockSetTime(600.0f, 570.0f,
+                     static_cast<int32_t>(Enum::GameState::GameInProgress),
+                     true);
+    fn::Confirm c{};
+    CHECK(!c.Armed());
+    CHECK(c.Poll([] { return true; }) ==
+          fn::ConfirmState::Expired); // без Arm — Expired
+    CHECK(!c.Armed());
+    c.Arm(Duration{1.0f});
+    CHECK(c.Armed() && static_cast<bool>(c));
+    CHECK(c.Poll([] { return false; }) ==
+          fn::ConfirmState::Waiting);
+    CHECK(c.Armed());
+    CHECK(c.Poll([] { return true; }) ==
+          fn::ConfirmState::Ready);
+    CHECK(!c.Armed()); // окно снято подтверждением
+    // Ручной due-слот рядом: те же часы, то же окно — то же решение.
+    c.Arm(Duration{1.0f});
+    bool m_armed = true;
+    const float m_due = 601.0f;
+    host.MockSetTime(601.5f, 571.5f,
+                     static_cast<int32_t>(Enum::GameState::GameInProgress),
+                     true);
+    const bool m_verify = false;
+    if (m_verify)
+      m_armed = false;
+    const bool m_expired = m_armed && 601.5f >= m_due;
+    if (m_expired)
+      m_armed = false;
+    CHECK(c.Poll([] { return false; }) ==
+          fn::ConfirmState::Expired);
+    CHECK(!m_armed && !c.Armed());
+    c.Reset();
+    CHECK(!c.Armed());
+  }
+
+  // 4. ForSeen: видимый враг — визит; протухший след — пропуск;
+  // эквивалентность ручному LastSeen-циклу.
+  {
+    uint32_t visits = 0;
+    awareness::ForSeen(World::Heroes().EnemiesOf(me).Alive().NotDormant(),
+                       Duration{30.0f},
+                       [&](const CHero &,
+                           const awareness::LastSeenInfo &info) {
+                         CHECK(info.is_valid);
+                         ++visits;
+                       });
+    CHECK(visits >= 1);
+    // Ручной гейт рядом — то же множество.
+    uint32_t manual = 0;
+    for (CHero e : World::Heroes().EnemiesOf(me).Alive().NotDormant()) {
+      auto seen = awareness::LastSeen(e);
+      if (!seen || !seen->is_valid)
+        continue;
+      if (seen->TimeSinceSeen() > Duration{30.0f})
+        continue;
+      ++manual;
+    }
+    CHECK(manual == visits);
+    // Уводим след за окно: дормант + время вперёд — визитов нет.
+    HeroInfo dorm = {};
+    dorm.kind = EntityKind::Hero;
+    dorm.team = Enum::TeamNum::Dire;
+    dorm.is_alive = true;
+    dorm.is_dormant = true;
+    dorm.pos = {950.0f, 0.0f, 128.0f};
+    dorm.hp = 500.0f;
+    dorm.max_hp = 1000.0f;
+    dorm.move_speed = 300.0f;
+    dorm.attack_range = 150.0f;
+    dorm.level = 6;
+    const uint64_t axe_raw = host.MockSpawnUnit(
+        &dorm, "npc_dota_hero_axe", "C_DOTA_BaseNPC_Hero", false);
+    host.MockSetTime(640.0f, 610.0f,
+                     static_cast<int32_t>(Enum::GameState::GameInProgress),
+                     true);
+    // Без NotDormant-фильтра: живых видно (возраст ~0), дормантный топор
+    // за окном 2 с — его отсекает только возрастной гейт.
+    uint32_t fresh = 0;
+    bool axe_seen = false;
+    awareness::ForSeen(World::Heroes().EnemiesOf(me).Alive(), Duration{2.0f},
+                       [&](const CHero &u,
+                           const awareness::LastSeenInfo &) {
+                         ++fresh;
+                         if (u.Id() == Handle{axe_raw})
+                           axe_seen = true;
+                       });
+    CHECK(fresh >= 1);
+    CHECK(!axe_seen);
+  }
+
+  // 5. MenuSync: Follow/кап/fail-closed/Refresh-smoke на мок-вербах.
+  {
+    const uint64_t tab = api->Menu_CreateTab("S76", "Sugar", "Ref");
+    CHECK(tab != 0);
+    const uint64_t sub = api->Menu_CreateSubTab(tab, "Sub");
+    CHECK(sub != 0);
+    const uint64_t grp = api->Menu_CreateGroup(sub, "Controls");
+    CHECK(grp != 0);
+    bool bdef = true;
+    const uint64_t master_id =
+        api->Menu_CreateWidget(grp, 0, "Master", &bdef);
+    const uint64_t dep_id = api->Menu_CreateWidget(grp, 0, "Dep", &bdef);
+    CHECK(master_id != 0 && dep_id != 0);
+    CMenuSwitch master(master_id);
+    CMenuSwitch dep(dep_id);
+    CMenuSwitch dead{};
+    MenuSync sync{};
+    CHECK(sync.Empty());
+    CHECK(sync.Follow(dep, master));
+    CHECK(sync.Follow(dep, master, true));
+    CHECK(sync.Size() == 2);
+    CHECK(!sync.Follow(dead, master)); // нулевой приёмник
+    CHECK(!sync.Follow(dep, dead));    // нулевой источник
+    for (uint8_t i = sync.Size(); i < MenuSync::kMaxRules; ++i)
+      CHECK(sync.Follow(dep, master));
+    CHECK(!sync.Follow(dep, master)); // кап — fail closed
+    api->Menu_SetBool(master_id, false);
+    sync.Refresh(); // smoke: вербы мока, без падений
+    api->Menu_SetBool(master_id, true);
+    sync.Refresh();
+    // Ручной fan-out рядом — те же вербы, тот же порядок чтения.
+    const bool off = !master.Get();
+    dep.Disabled(off);
+  }
+
+  host.MockReset();
+  std::printf("[Suite 76] PASSED\n");
+  return true;
+}
+
 } // namespace
 } // namespace
 
@@ -14961,6 +15222,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite40Sam65(host, api);
   ok = ok && RunSuite57_JobsV2(host, api, paths.test_obj);
   ok = ok && RunSuite75Sam75(host, api);
+  ok = ok && RunSuite76Sam76(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

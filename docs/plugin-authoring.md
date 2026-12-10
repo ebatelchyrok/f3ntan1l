@@ -627,7 +627,27 @@ orders::draft::Move(me, pos).Queue().Submit(); // sync-терминал
 сгенерированными хелперами, поэтому фабрики — в `orders::draft::`
 (прогон кодогена — отдельным шагом владельца).
 
-## 17. Ограничения (важно)
+## 17. Opt-in сахар: выбор по скору / подтверждение / fog-итерация / меню (SAM-76)
+
+Тот же контракт, что у §16: opt-in high-слой, каждая строка разложима в
+core/low, состояние — только членами скрипта. Эталон рядом:
+`plugins/sam76_sugar_reference.cpp` (сахар + core-версия той же логики).
+
+| Сахар | Во что разворачивается | Когда НЕ использовать |
+|---|---|---|
+| `fn::MaxOf/MinOf(span, score)` (`fn/algo.hpp`) — argmax/argmin по скору, пустой спан → `nullptr`, NaN скипается, ничья → первый | ручной best-цикл (`starter_script.cpp:59-66`); индексные `MinElement/MaxElement` — только `operator<`, пустой спан у них даёт индекс 0 | скор уже считается `UnitStream::BestBy/MinBy` (не плодить дубль); нужен индекс, а не указатель — индексные версии выше |
+| `fn::Confirm` (`fn/temporal.hpp`) — `Arm(window)` + `Poll(verify)` → `Waiting/Ready/Expired`; `Poll` без `Arm` → `Expired` | ручные `{armed, due}`-поля + `now >= due` (`tinker_brain.cpp:248-275`) | async-контекст — там `co_await WaitUntil(pred, t)` (тот же смысл окна); нужен переход по условию, а не подтверждение, — `Edge/StableFor` |
+| `awareness::ForSeen(units, max_age, fn)` — fog-итерация, `!is_valid` и возраст старше окна скипаются внутри | ручной `LastSeen` + `is_valid` + `TimeSinceSeen` + окно (`sam68_tinker_farm.cpp:118-127`) | нужен early-out на первом совпадении — ручной цикл (full-scan по построению); политика тумана/весов — внутри `fn`, не в хелпере |
+| `dota::MenuSync` — `Follow(dep, master)` один раз + `Refresh()` из колбэка мастера; кап 8, переполнение и нулевые id → `false` | ручной `Disabled()`-fan-out в `SetCallback` (тот же shape, что `example_umbrella.cpp:44-59`) | мастер не bool (`Get()` обязан вернуть `bool`, иначе не скомпилируется); `Refresh()` каждый тик — вербы в хост, дешевле из события; начальное состояние — `SetCallback(..., true)` |
+
+Композиция с соседями: `MaxOf(creeps, pred::hp_pct)` — pred-проекции SAM-75
+работают скорами как есть, стримы подключаются через `AsSpan()`
+(стрим — в именованную переменную: возврат `MaxOf/MinOf` — указатель внутрь
+спана, `AsSpan()` временного стрима даёт висячий указатель);
+`Confirm` — опросный близнец `WaitUntil`-сендера (те же часы, то же окно);
+`ForSeen` принимает готовую query-цепочку (`EnemiesOf/Alive/...` снаружи).
+
+## 18. Ограничения (важно)
 
 - **Live DX11 Present/WndProc** и реальный ввод/device-loss не проверялись в CI (headless).
 - **Engine-backed ConVar** (`ICvar`) — нет паттернов/layout; read-only registry/override, live значения — fallback.
