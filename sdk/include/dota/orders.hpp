@@ -367,6 +367,30 @@ inline bool IsUnitClaimedByOther(CEntity unit, uint64_t owner_token) noexcept {
   return detail::g_Api->Orders_IsUnitClaimedByOther(unit.Id(), owner_token);
 }
 
+// Thin wrappers over the Planner_* arbitration verbs (no new ABI): intent
+// submit for one scoped order, plus scope preemption query and release.
+inline bool PlannerSubmitIntent(CEntity unit, uint8_t channel_mask,
+                               int32_t priority, uint64_t scope_id,
+                               const OrderEvent &order) noexcept {
+  if (!unit.IsValid() || !detail::g_Api ||
+      !detail::g_Api->Planner_SubmitIntent)
+    return false;
+  return detail::g_Api->Planner_SubmitIntent(unit.Id(), channel_mask, priority,
+                                            scope_id, order);
+}
+
+inline bool PlannerIsScopePreempted(uint64_t scope_id) noexcept {
+  if (scope_id == 0 || !detail::g_Api ||
+      !detail::g_Api->Planner_IsScopePreempted)
+    return false;
+  return detail::g_Api->Planner_IsScopePreempted(scope_id);
+}
+
+inline void PlannerReleaseScope(uint64_t scope_id) noexcept {
+  if (scope_id != 0 && detail::g_Api && detail::g_Api->Planner_ReleaseScope)
+    detail::g_Api->Planner_ReleaseScope(scope_id);
+}
+
 class UnitLeaseGuard {
   CEntity unit_{};
   uint64_t owner_token_ = 0;
