@@ -7,6 +7,7 @@
 #include <fn/math.hpp>
 
 #include <Windows.h>
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cctype>
@@ -39,6 +40,10 @@
 #include "../plugins/sam63_map_aware_low.cpp"
 #include "../plugins/sam63_threat_par_low.cpp"
 #undef DOTA_SCRIPT
+
+// SAM-111: трейс-кольцо пула — header-only, зависит только от std/WinAPI.
+#include "../host/src/pool_trace.hpp"
+#include <memory> // make_unique для 2-МБ колец сьюта (не на стеке)
 
 namespace {
 
@@ -15791,6 +15796,111 @@ bool RunSuite94Sam94(const HostBindings &host,
   return true;
 }
 
+// SAM-111: юнит-тест трейс-кольца пула (переполнение/заворот, параллельная
+// запись из 8 потоков в одно кольцо, флаг выключения, снятие с регистрации).
+// Штатно кольцо — single-producer на поток; конкурентная запись в одно кольцо
+// допустима (слоты раздаются через fetch_add), точное чтение — после join.
+bool RunSuitePoolTraceRing() {
+  std::printf("[Suite PoolTrace] host pool trace ring...\\n");
+  CHECK(sizeof(host::PoolTraceEvent) == 32);
+
+  // 1. Переполнение и заворот: пишем больше ёмкости, монотонные номера целы.
+  // Кольцо 2 МБ — только в куче, не на стеке.
+  {
+    auto ring = std::make_unique<host::PoolTraceRing>();
+    const uint64_t n =
+        host::PoolTraceRing::kCapacity + 1000u; // 64K + хвост
+    for (uint64_t i = 0; i < n; ++i)
+      ring->Record(static_cast<uint32_t>(host::PoolTraceKind::Start), 0xA11CE,
+                   i, 3);
+    CHECK(ring->Head() == n);
+    CHECK(ring->At(n - 1).job_id == n - 1);
+    CHECK(ring->At(n - 1).kind ==
+          static_cast<uint32_t>(host::PoolTraceKind::Start));
+    CHECK(ring->At(n - host::PoolTraceRing::kCapacity).job_id ==
+          n - host::PoolTraceRing::kCapacity);
+  }
+
+  // 2. Параллельная запись из 8 потоков в ОДНО общее кольцо: каждый пишет
+  // свой диапазон job_id; слоты не пересекаются (fetch_add), события целы.
+  // Читаем только после join (живой конкурентный читатель — best-effort).
+  // 8 × 8000 = 64000 < 64K: без заворота, виден каждый job_id ровно один раз.
+  // Кольцо 2 МБ — только в куче, не на стеке.
+  {
+    constexpr int kThreads = 8;
+    constexpr uint64_t kPerThread = 8000;
+    constexpr uint64_t kTotal = static_cast<uint64_t>(kThreads) * kPerThread;
+    auto ring = std::make_unique<host::PoolTraceRing>();
+    std::atomic<uint64_t> go{0};
+    std::vector<std::thread> th;
+    for (int t = 0; t < kThreads; ++t) {
+      th.emplace_back([t, &ring, &go] {
+        while (!go.load(std::memory_order_acquire))
+          std::this_thread::yield();
+        for (uint64_t i = 0; i < kPerThread; ++i)
+          ring->Record(static_cast<uint32_t>(host::PoolTraceKind::Submit),
+                       static_cast<uint64_t>(t),
+                       static_cast<uint64_t>(t) * kPerThread + i,
+                       static_cast<uint32_t>(t));
+      });
+    }
+    go.store(1, std::memory_order_release);
+    for (auto &t : th)
+      t.join();
+    CHECK(ring->Head() == kTotal);
+    std::vector<char> seen(kTotal, 0);
+    for (uint64_t i = 0; i < kTotal; ++i) {
+      const host::PoolTraceEvent &e = ring->At(i);
+      CHECK(e.kind == static_cast<uint32_t>(host::PoolTraceKind::Submit));
+      CHECK(e.job_id < kTotal);
+      if (e.job_id >= kTotal || seen[e.job_id] != 0) {
+        CHECK(false);
+      }
+      seen[e.job_id] = 1;
+      if (e.owner_token != e.job_id / kPerThread ||
+          e.worker_or_cpu !=
+              static_cast<uint32_t>(e.job_id / kPerThread)) {
+        CHECK(false);
+      }
+    }
+  }
+
+  // 3. Кольца разных потоков изолированы (ThisThread-кольцо своё у каждого),
+  // вышедший поток снимается с регистрации (без висячих указателей).
+  {
+    host::PoolTraceRing *r0 = &host::ThisThreadPoolTraceRing();
+    host::PoolTraceRing *r1 = nullptr;
+    std::thread th([&r1] { r1 = &host::ThisThreadPoolTraceRing(); });
+    th.join();
+    CHECK(r1 != nullptr && r1 != r0);
+    {
+      std::lock_guard<std::mutex> lock(host::PoolTraceRingsMutex());
+      const auto &v = host::PoolTraceRings();
+      CHECK(std::find(v.begin(), v.end(), r1) == v.end());
+      CHECK(std::find(v.begin(), v.end(), r0) != v.end());
+    }
+  }
+
+  // 4. Выключенный флаг — ни одной записи (одна проверка, без памяти).
+  {
+    const bool was = host::PoolTraceEnabled();
+    host::PoolTraceRing &ring = host::ThisThreadPoolTraceRing();
+    const uint64_t before = ring.Head();
+    host::SetPoolTraceEnabled(false);
+    host::RecordPoolTrace(static_cast<uint32_t>(host::PoolTraceKind::Submit),
+                          1, 2, 3);
+    CHECK(ring.Head() == before);
+    host::SetPoolTraceEnabled(true);
+    host::RecordPoolTrace(static_cast<uint32_t>(host::PoolTraceKind::Submit),
+                          1, 2, 3);
+    CHECK(ring.Head() == before + 1);
+    host::SetPoolTraceEnabled(was);
+  }
+
+  std::printf("[Suite PoolTrace] PASSED\\n");
+  return true;
+}
+
 int main(int argc, char **argv) {
   TestPaths paths{};
   if (!ParseArgs(argc, argv, paths)) {
@@ -15909,6 +16019,7 @@ int main(int argc, char **argv) {
   // иначе undefined reference).
   ok = ok && RunSuite40Sam65(host, api);
   ok = ok && RunSuite57_JobsV2(host, api, paths.test_obj);
+  ok = ok && RunSuitePoolTraceRing();
   ok = ok && RunSuite75Sam75(host, api);
   ok = ok && RunSuite76Sam76(host, api);
   ok = ok && RunSuite82Sam82(api);

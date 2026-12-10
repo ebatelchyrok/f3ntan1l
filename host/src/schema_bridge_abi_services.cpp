@@ -255,6 +255,10 @@ void Order_Submit(const dota::OrderEvent &order, int32_t /*priority*/,
                  static_cast<uint32_t>(dota::Hash("Order_Submit")), eff.issuer,
                  eff.target_pos);
   }
+  // Трейс order (lock-free, поведение не меняет: только запись события).
+  host::RecordPoolTrace(
+      static_cast<uint32_t>(host::PoolTraceKind::Order), eff.issuer.raw, 0,
+      static_cast<uint32_t>(host::tl_WorkerIndex));
 }
 
 void Order_SetHumanizerMode(dota::HumanizerMode mode) {
