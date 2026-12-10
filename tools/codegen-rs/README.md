@@ -110,3 +110,15 @@ assembler in codegen-rs). Every header starts with exactly one line:
 (`Get-CodegenBannerArgs`), passed as `--ir-hash`/`--dota-build`
 (fail-closed in `Args::banner()`). Regen: `just gen && git diff --exit-code`
 must be empty on a machine with the game data.
+
+## Codegen report (SAM-135/K1)
+
+`just gen` writes `build/codegen-report.md` (gitignored artifact, no CI
+workflow file exists in this repo). Contents: entity counts by kind, facts
+by source (`kv`, `loc`, `schema`, `proto`, `gameevents`, `curated`,
+`heuristic`, `thirdparty`), `heuristic`/`thirdparty` facts that reached the
+public API, keys without a sourced type or a name, `_2`-style collision
+tails and how they resolved, plus a diff vs the previous report snapshot
+(new/removed/renamed entities, changed kinds). The emitter is
+`codegen-rs --emit codegen-report`; every list is sorted, so the report
+diff reads clean. It prints a one-line summary with the report path.
