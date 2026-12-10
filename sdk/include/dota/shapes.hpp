@@ -1,0 +1,268 @@
+#pragma once
+
+// dota::math — geometry kit (SAM-86). Source: SDK-DESIGN-RU §7.1/7.2.
+// 2D shapes over dota::Vec2 with intersection predicates and index selection
+// over caller-owned position arrays (SoA-friendly: no allocations, matches go
+// into the caller's span; the host Spatial_* verbs stay the fast path for
+// live-world queries, this kit is for pure/constexpr geometry and tests).
+// All functions constexpr + noexcept, NaN-safe (a NaN point is outside every
+// shape). Degenerate shapes (radius/range <= 0, width < 0, zero cone dir)
+// contain nothing and never intersect — no Option, plain bool.
+
+#include "dota/types.hpp"
+#include "fn/math.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <type_traits>
+
+namespace dota::math {
+
+struct Circle {
+  Vec2 center{};
+  float radius = 0.0f; // > 0, else the circle is empty
+};
+
+struct Cone {
+  Vec2 origin{};
+  Vec2 dir{1.0f, 0.0f};     // must be normalized
+  float half_angle_rad = 0.0f; // (0, pi)
+  float range = 0.0f;          // > 0
+};
+
+// Segment-with-width (skillshot beam, §7.1 rules): centerline a->b,
+// full width across it. width < 0 is degenerate (empty).
+struct Line {
+  Vec2 a{};
+  Vec2 b{};
+  float width = 0.0f;
+};
+
+struct Ray {
+  Vec2 origin{};
+  Vec2 dir{1.0f, 0.0f}; // must be normalized
+};
+
+constexpr Vec2 ClosestPointOnSegment(Vec2 a, Vec2 b, Vec2 p) noexcept {
+  const float dx = b.x - a.x;
+  const float dy = b.y - a.y;
+  const float len2 = dx * dx + dy * dy;
+  if (!(len2 > 0.0f))
+    return a;
+  float t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2;
+  t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+  return {a.x + dx * t, a.y + dy * t};
+}
+
+constexpr float DistSqrToSegment(Vec2 a, Vec2 b, Vec2 p) noexcept {
+  return ClosestPointOnSegment(a, b, p).DistSqr(p);
+}
+
+constexpr bool Contains(const Circle &c, Vec2 p) noexcept {
+  if (!(c.radius > 0.0f))
+    return false;
+  return c.center.DistSqr(p) <= c.radius * c.radius;
+}
+
+constexpr bool Contains(const Rect &r, Vec2 p) noexcept {
+  return r.IsValid() && r.Contains(p);
+}
+
+constexpr bool Contains(const Cone &c, Vec2 p) noexcept {
+  if (!(c.range > 0.0f) ||
+      !(c.half_angle_rad > 0.0f && c.half_angle_rad < ::fn::kPi))
+    return false;
+  const float dx = p.x - c.origin.x;
+  const float dy = p.y - c.origin.y;
+  const float dist2 = dx * dx + dy * dy;
+  if (!(dist2 <= c.range * c.range))
+    return false;
+  const float along = dx * c.dir.x + dy * c.dir.y;
+  if (!(along > 0.0f))
+    return false; // behind the apex, or zero dir
+  const float cos_half = ::fn::Cos(c.half_angle_rad);
+  return along * along >= dist2 * cos_half * cos_half;
+}
+
+constexpr bool Contains(const Line &l, Vec2 p) noexcept {
+  if (!(l.width >= 0.0f))
+    return false;
+  const float half = l.width * 0.5f;
+  return DistSqrToSegment(l.a, l.b, p) <= half * half;
+}
+
+constexpr bool Intersects(const Circle &a, const Circle &b) noexcept {
+  if (!(a.radius > 0.0f) || !(b.radius > 0.0f))
+    return false;
+  const float rr = a.radius + b.radius;
+  return a.center.DistSqr(b.center) <= rr * rr;
+}
+
+constexpr bool Intersects(const Circle &c, const Line &l) noexcept {
+  if (!(c.radius > 0.0f) || !(l.width >= 0.0f))
+    return false;
+  const float half = l.width * 0.5f + c.radius;
+  return DistSqrToSegment(l.a, l.b, c.center) <= half * half;
+}
+
+constexpr bool Intersects(const Line &a, const Line &b) noexcept {
+  // Segment-segment intersection of the centerlines (widths ignored: a beam
+  // overlap test is Contains(circle-approx) or CollectInShape per shape).
+  const auto cross = [](Vec2 u, Vec2 v) noexcept {
+    return u.x * v.y - u.y * v.x;
+  };
+  const Vec2 r{b.x - b.a.x, b.y - b.a.y};
+  const Vec2 s{a.b.x - a.a.x, a.b.y - a.a.y};
+  const float denom = cross(r, s);
+  if (denom == 0.0f)
+    return false; // parallel (incl. collinear) — no single crossing
+  const Vec2 d{a.a.x - b.a.x, a.a.y - b.a.y};
+  const float t = cross(d, s) / denom;
+  const float u = cross(d, r) / denom;
+  return t >= 0.0f && t <= 1.0f && u >= 0.0f && u <= 1.0f;
+}
+
+// Ray vs circle: true + entry distance t along dir when the ray hits.
+// Zero dir never hits.
+constexpr bool RayHitsCircle(const Ray &r, const Circle &c,
+                             float &t_out) noexcept {
+  if (!(c.radius > 0.0f))
+    return false;
+  const float ox = r.origin.x - c.center.x;
+  const float oy = r.origin.y - c.center.y;
+  const float a = r.dir.x * r.dir.x + r.dir.y * r.dir.y;
+  if (!(a > 0.0f))
+    return false;
+  const float b = ox * r.dir.x + oy * r.dir.y;
+  const float c0 = ox * ox + oy * oy - c.radius * c.radius;
+  if (c0 <= 0.0f) {
+    t_out = 0.0f; // origin inside: entry is now
+    return true;
+  }
+  const float disc = b * b - a * c0;
+  if (!(disc >= 0.0f))
+    return false;
+  const float t = (-b - ::fn::Sqrt(disc)) / a;
+  if (!(t >= 0.0f))
+    return false;
+  t_out = t;
+  return true;
+}
+
+namespace detail_shapes {
+constexpr Vec2 Rotate(Vec2 v, float cos_a, float sin_a) noexcept {
+  return {v.x * cos_a - v.y * sin_a, v.x * sin_a + v.y * cos_a};
+}
+} // namespace detail_shapes
+
+constexpr bool Intersects(const Cone &c, const Circle &s) noexcept {
+  if (Contains(c, s.center) || Contains(s, c.origin))
+    return true;
+  // Either cone edge is a ray from the apex: a hit means overlap.
+  const float cos_h = ::fn::Cos(c.half_angle_rad);
+  const float sin_h = ::fn::Sin(c.half_angle_rad);
+  float t = 0.0f;
+  if (RayHitsCircle(
+          Ray{c.origin, detail_shapes::Rotate(c.dir, cos_h, sin_h)}, s, t) &&
+      t <= c.range)
+    return true;
+  return RayHitsCircle(
+             Ray{c.origin, detail_shapes::Rotate(c.dir, cos_h, -sin_h)}, s,
+             t) &&
+         t <= c.range;
+}
+
+// Index selection over a caller-owned item array: positions come from a
+// projection (SoA column, snapshot, query stream — anything), matches go
+// into out as indices. Returns the TOTAL match count (may exceed out.size();
+// the first out.size() indices are written, so count > out.size() means
+// truncation). Empty out just counts.
+template <typename T, typename PosOf>
+constexpr size_t
+CollectInShape(std::span<const T> items, PosOf &&pos_of, const Circle &c,
+               std::span<uint32_t> out) noexcept(noexcept(pos_of(items[0]))) {
+  size_t n = 0;
+  for (size_t i = 0; i < items.size(); ++i) {
+    if (Contains(c, pos_of(items[i]))) {
+      if (n < out.size())
+        out[n] = static_cast<uint32_t>(i);
+      ++n;
+    }
+  }
+  return n;
+}
+
+template <typename T, typename PosOf>
+constexpr size_t
+CollectInShape(std::span<const T> items, PosOf &&pos_of, const Cone &c,
+               std::span<uint32_t> out) noexcept(noexcept(pos_of(items[0]))) {
+  size_t n = 0;
+  for (size_t i = 0; i < items.size(); ++i) {
+    if (Contains(c, pos_of(items[i]))) {
+      if (n < out.size())
+        out[n] = static_cast<uint32_t>(i);
+      ++n;
+    }
+  }
+  return n;
+}
+
+template <typename T, typename PosOf>
+constexpr size_t
+CollectInShape(std::span<const T> items, PosOf &&pos_of, const Line &l,
+               std::span<uint32_t> out) noexcept(noexcept(pos_of(items[0]))) {
+  size_t n = 0;
+  for (size_t i = 0; i < items.size(); ++i) {
+    if (Contains(l, pos_of(items[i]))) {
+      if (n < out.size())
+        out[n] = static_cast<uint32_t>(i);
+      ++n;
+    }
+  }
+  return n;
+}
+
+template <typename T, typename PosOf>
+constexpr size_t
+CollectInShape(std::span<const T> items, PosOf &&pos_of, const Rect &r,
+               std::span<uint32_t> out) noexcept(noexcept(pos_of(items[0]))) {
+  size_t n = 0;
+  for (size_t i = 0; i < items.size(); ++i) {
+    if (Contains(r, pos_of(items[i]))) {
+      if (n < out.size())
+        out[n] = static_cast<uint32_t>(i);
+      ++n;
+    }
+  }
+  return n;
+}
+
+} // namespace dota::math
+
+// Compile-time proof the kit is host/CRT-free (constant evaluation cannot
+// touch CrtApi, <cmath>, or the live world).
+static_assert(::dota::math::Contains(::dota::math::Circle{{0.0f, 0.0f}, 1.0f},
+                                     ::dota::Vec2{0.5f, 0.0f}),
+              "circle contains inner point");
+static_assert(!::dota::math::Contains(
+                  ::dota::math::Circle{{0.0f, 0.0f}, 1.0f},
+                  ::dota::Vec2{2.0f, 0.0f}),
+              "circle rejects outer point");
+static_assert(::dota::math::Contains(
+                  ::dota::math::Cone{{0.0f, 0.0f},
+                                     {1.0f, 0.0f},
+                                     ::fn::kHalfPi * 0.5f,
+                                     10.0f},
+                  ::dota::Vec2{5.0f, 0.0f}),
+              "cone contains axial point");
+static_assert(!::dota::math::Contains(
+                  ::dota::math::Cone{{0.0f, 0.0f},
+                                     {1.0f, 0.0f},
+                                     ::fn::kHalfPi * 0.5f,
+                                     10.0f},
+                  ::dota::Vec2{0.0f, 5.0f}),
+              "cone rejects side point");
+static_assert(::dota::math::Intersects(::dota::math::Circle{{0.0f, 0.0f}, 1.0f},
+                                       ::dota::math::Circle{{1.5f, 0.0f}, 1.0f}),
+              "overlapping circles intersect");
