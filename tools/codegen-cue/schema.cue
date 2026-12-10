@@ -113,7 +113,7 @@ package codegen
 	name: string & =~"^modifier_[A-Za-z0-9_]*$"
 }
 
-#SpecialRType: "float" | "bool" | "Duration" | "Distance" | "Damage" | "Mana" | "Health"
+#SpecialRType: "float" | "bool" | "Duration" | "Distance" | "Damage" | "Mana" | "Health" | "Percent" | "Speed" | "int32_t"
 
 #SpecialTypePin: {
 	key: string & =~"^[A-Za-z][A-Za-z0-9_]*$"

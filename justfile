@@ -94,11 +94,102 @@ build-plugins:
 build-tests:
     @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck build -j 8 //tests/... --show-output
 
+# SAM-129: hot reload одного плагина. Сборка одного .obj с кэшем sccache +
+# копия на watch-путь (файл, который хост загрузил: его опрашивает
+# PollHotReload каждый тик) + явная команда хосту FentanylReloadPlugin(path);
+# цель — правка → новое поведение < 1 с, конфиг и состояние на месте —
+# проверяется владельцем в живой игре, см. [owner-check] в SAM-129).
+# Пример: just reload sam68_stacker C:/fentanyl/live/sam68_stacker.obj
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+reload name dest="":
+    . ./tools/dev.ps1
+    $ErrorActionPreference = 'Stop'
+    if (-not (Test-Path "plugins/{{name}}.cpp")) { Write-Error "нет plugins/{{name}}.cpp"; exit 1 }
+    Start-SccacheServer
+    $buck = Find-Buck2
+    if (-not $buck) { Write-Error "buck2 не найден"; exit 1 }
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $lines = & $buck build -j 8 "//plugins:{{name}}_obj" --show-output
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $obj = $null
+    foreach ($line in $lines) {
+        if ($line -match '^(root//\S+|//\S+)\s+(.+)$') { $obj = $Matches[2].Trim('"') }
+    }
+    if (-not $obj) { Write-Error "buck не отдал путь //plugins:{{name}}_obj"; exit 1 }
+    $obj = (Resolve-Path $obj).Path
+    if ("{{dest}}" -ne "") {
+        Copy-Item $obj "{{dest}}" -Force
+        Write-Output "reload {{name}}: copied -> {{dest}} (PollHotReload подхватит на следующем тике; сразу: FentanylReloadPlugin('{{dest}}'))"
+    } else {
+        Write-Output "reload {{name}}: built $obj (без dest: скопируйте на watch-путь плагина — файл, загруженный хостом)"
+    }
+    $sw.Stop()
+    $sec = [math]::Round($sw.Elapsed.TotalSeconds, 2)
+    Write-Output "reload {{name}}: done ${sec} s (цель < 1 с — живая проверка за владельцем)"
+
 # Host-only hooking smoke tests (in-process only, no game, no RVA).
 # Duties split: safetyhook owns inline + mid-function hooks, PolyHook owns
 # VMT + IAT hooks; hardhooks_smoke_test proves McDota's HardHooks pattern
 # (libhat pattern -> address -> safetyhook install/toggle/RAII) on the
 # adopted stack. Runs all four smoke binaries; every one must print PASS.
+# SAM-111: бенчмарк-харнесс пула — таблица в консоль + bench/pool_baseline.json.
+# Полный прогон (~1-2 мин): just bench-pool; дымовой: just bench-pool --quick.
+# JSON проверяется парсингом обратно (невалидный файл = красный рецепт).
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+bench-pool *args="":
+    . ./tools/dev.ps1
+    $ErrorActionPreference = 'Stop'
+    Start-SccacheServer
+    $buck = Find-Buck2
+    if (-not $buck) { Write-Error "buck2 не найден"; exit 1 }
+    $lines = & $buck build -j 8 //host:fentanyl_host //tests:pool_bench --show-output
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $paths = @{}
+    foreach ($line in $lines) {
+        if ($line -match '^(root//\S+|//\S+)\s+(.+)$') {
+            $paths[$Matches[1] -replace '^root', ''] = $Matches[2].Trim('"')
+        }
+    }
+    function Output([string]$target) {
+        if (-not $paths.ContainsKey($target)) { throw "Buck не отдал путь для $target" }
+        return (Resolve-Path $paths[$target]).Path
+    }
+    $commit = (git rev-parse --short HEAD 2>$null)
+    if (-not $commit) { $commit = "unknown" }
+    & (Output '//tests:pool_bench') --host-dll (Output '//host:fentanyl_host') `
+        --out bench/pool_baseline.json --commit $commit {{args}}
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $json = Get-Content bench/pool_baseline.json -Raw | ConvertFrom-Json
+    if (-not $json.scenarios) { Write-Error "bench/pool_baseline.json без scenarios"; exit 1 }
+    Write-Host "ok bench-pool: JSON валиден" -ForegroundColor Green
+    exit 0
+
+# SAM-115: стресс-тесты lock-free горячего пути (100 прогонов подряд, ASan).
+# Дымовой: just stress-pool --rounds 5.
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+stress-pool *args="":
+    . ./tools/dev.ps1
+    $ErrorActionPreference = 'Stop'
+    Start-SccacheServer
+    $buck = Find-Buck2
+    if (-not $buck) { Write-Error "buck2 не найден"; exit 1 }
+    $lines = & $buck build -j 8 //host:fentanyl_host //tests:pool_stress --show-output
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $paths = @{}
+    foreach ($line in $lines) {
+        if ($line -match '^(root//\S+|//\S+)\s+(.+)$') {
+            $paths[$Matches[1] -replace '^root', ''] = $Matches[2].Trim('"')
+        }
+    }
+    function Output([string]$target) {
+        if (-not $paths.ContainsKey($target)) { throw "Buck не отдал путь для $target" }
+        return (Resolve-Path $paths[$target]).Path
+    }
+    & (Output '//tests:pool_stress') --host-dll (Output '//host:fentanyl_host') {{args}}
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host "ok stress-pool" -ForegroundColor Green
+    exit 0
+
 hooks-smoke:
     @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck run //tests:safetyhook_smoke_test
     @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck run //tests:polyhook_smoke_test
@@ -224,6 +315,8 @@ verify:
     python .agents/skills/fentanyl-sdk-engineering/scripts/verify_sdk_production.py
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just fn-budget-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just reflect-tie-check
     exit $LASTEXITCODE
 
 
@@ -271,7 +364,7 @@ cue-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $tmp = Join-Path $env:TEMP 'cue-check'
     New-Item -ItemType Directory -Force $tmp | Out-Null
-    foreach ($e in @('canonicalSpecialKeys','canonicalItems','canonicalAbilities','canonicalAbilityClasses','canonicalHeroes','canonicalBuffs','specialKindTables','classTables','schemaTables','gameTables','unitTables','canonicalOrders','canonicalConvars','canonicalConCommands','routing','manifests','gameIR')) {
+    foreach ($e in @('canonicalSpecialKeys','canonicalItems','canonicalAbilities','canonicalAbilityClasses','canonicalHeroes','canonicalBuffs','specialKindTables','classTables','schemaTables','gameTables','unitTables','canonicalOrders','canonicalConvars','canonicalConCommands','routing','manifests','gameIR','modifierStates','abilityModifiers')) {
         cue export ./tools/codegen-cue -e $e --out json -f -o (Join-Path $tmp ($e + '.json'))
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
@@ -296,7 +389,9 @@ codegen-rs-parity:
     Write-Host "==> rust render" -ForegroundColor Cyan
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
-    & $exe --ir $irJson --out $scanOut --strict
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
+    & $exe @bannerArgs --ir $irJson --out $scanOut --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $a = [IO.File]::ReadAllText($scanOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/entity_scan_families.gen.hpp')
     if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'parity FAIL: Rust render differs from committed header'; exit 1 }
@@ -337,6 +432,8 @@ codegen-rs-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just gc-messages-check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just gen-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host "ok codegen-rs-check (cue + build + tests + parity + percent-parity + gen-config + no-handwritten + frozen + gameir + verbs + gcmsg)" -ForegroundColor Green
     exit 0
 
@@ -372,7 +469,9 @@ gen-config name:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
-    & $exe --emit script-config --ir $irJson --script '{{name}}' --out 'sdk/include/dota/generated/{{name}}_config.gen.hpp' --strict
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
+    & $exe @bannerArgs --emit script-config --ir $irJson --script '{{name}}' --out 'sdk/include/dota/generated/{{name}}_config.gen.hpp' --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host "ok gen-config {{name}} installed" -ForegroundColor Green
     exit 0
@@ -393,7 +492,9 @@ gen-config-verify name="easy":
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
-    & $exe --emit script-config --ir $irJson --script '{{name}}' --out $rsOut --strict
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
+    & $exe @bannerArgs --emit script-config --ir $irJson --script '{{name}}' --out $rsOut --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/{{name}}_config.gen.hpp')
     if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'gen-config-verify FAIL: Rust render differs from committed header'; exit 1 }
@@ -529,10 +630,10 @@ vscript-coverage-check:
 # (Jobs ABI) + units.hpp (Duration timeouts), enforced by the T2 dota/ edge
 # check below (exact per-header allowlist, not just a prefix).
 # Pins (ratchet, EXACT measured, no slack — re-pin from CI output if red):
-# T0 = 60927, T1 = 115023, all = 536811 (measured after the SAM-103 split:
+# T0 = 60927, T1 = 159473, all = 581261 (measured on the merged tree:
 # umbrella deletion + atomic LoadCrt (SAM-61) plus CrtApi Log/Crash verbs
 # and the PanicReport seam (SAM-85), CRT-free math.hpp and persist.hpp
-# (SAM-86); exec split into exec_core/exec_sched/exec_algo with a thin
+# (SAM-86), reflect.hpp (SAM-113, counted in T1/all); exec split into exec_core/exec_sched/exec_algo with a thin
 # exec.hpp, Option/Result split into *_core.hpp (lean) + *_ops.hpp (monadic
 # and co_await, auto-included by the full headers). T0 is the LEAN path:
 # the sum counts option_core/result_core instead of the full headers, per
@@ -549,11 +650,11 @@ vscript-coverage-check:
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 60927
-    $t1max = 115023
-    $allmax = 536811
+    $t1max = 159473
+    $allmax = 581261
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
-    $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch')
+    $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect')
     $t2 = @('exec','parallel','task','speculate','math','persist','exec_core','exec_sched','exec_algo')
     $tier = @{}
     foreach ($h in $t0) { $tier[$h] = 0 }
@@ -673,9 +774,11 @@ orders-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     Write-Host "==> rust render" -ForegroundColor Cyan
     if (Test-Path $rsOut) { Remove-Item $rsOut -Recurse -Force }
-    & $exe --emit orders --out-dir $rsOut --orders $ordersJson --schema-enums 'sdk/include/dota/generated/schema_enums_server.gen.hpp' --strict
+    & $exe @bannerArgs --emit orders --out-dir $rsOut --orders $ordersJson --schema-enums 'sdk/include/dota/generated/schema_enums_server.gen.hpp' --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $cmDir = 'sdk/include/dota/generated'
     foreach ($f in @('orders.gen.hpp','orders_issue.gen.hpp')) {
@@ -704,8 +807,10 @@ convars-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     Write-Host "==> rust render" -ForegroundColor Cyan
-    & $exe --emit convars --convars $convarsJson --out $rsOut --strict
+    & $exe @bannerArgs --emit convars --convars $convarsJson --out $rsOut --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/convars.gen.hpp')
     if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'convars-check FAIL: Rust render differs from committed header'; exit 1 }
@@ -732,8 +837,10 @@ concommands-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     Write-Host "==> rust render" -ForegroundColor Cyan
-    & $exe --emit concommands --concommands $concommandsJson --out $rsOut --strict
+    & $exe @bannerArgs --emit concommands --concommands $concommandsJson --out $rsOut --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/concommands.gen.hpp')
     if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'concommands-check FAIL: Rust render differs from committed header'; exit 1 }
@@ -769,8 +876,10 @@ special-kinds-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     $prev = 'sdk/include/dota/generated/special_kinds.gen.hpp'
-    & $exe --emit special-kinds --canonical $canonJson --wrapper-zip 'third_party/wrapper-master.zip' --vpk-dir $vpk --canonical-kinds $kindsJson --prev-kinds $prev --out $prev --check --strict
+    & $exe @bannerArgs --emit special-kinds --canonical $canonJson --wrapper-zip 'third_party/wrapper-master.zip' --vpk-dir $vpk --canonical-kinds $kindsJson --out $prev --check --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host 'ok special kinds match committed header' -ForegroundColor Green
     exit 0
@@ -792,8 +901,10 @@ ability-specials-check:
     New-Item -ItemType Directory -Force $tmp | Out-Null
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     $rsOut = Join-Path $tmp 'rs_ability_specials.gen.hpp'
-    & $exe --emit ability-specials --vpk-dir $vpk --out $rsOut --strict
+    & $exe @bannerArgs --emit ability-specials --vpk-dir $vpk --out $rsOut --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/ability_specials.gen.hpp')
     if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'ability-specials-check FAIL: Rust render differs from committed header'; exit 1 }
@@ -817,8 +928,10 @@ protobuf-check:
     New-Item -ItemType Directory -Force $tmp | Out-Null
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     $rsOut = Join-Path $tmp 'rs_protobuf_fields.gen.hpp'
-    & $exe --emit protobuf --dump-dir $dump --out $rsOut --strict
+    & $exe @bannerArgs --emit protobuf --dump-dir $dump --out $rsOut --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/protobuf_fields.gen.hpp')
     if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'protobuf-check FAIL: Rust render differs from committed header'; exit 1 }
@@ -844,8 +957,10 @@ gc-messages-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     $rsOut = Join-Path $tmp 'rs_protobuf_messages.gen.hpp'
-    & $exe --emit gc-messages --gc-messages $rosterJson --protobuf-fields 'sdk/include/dota/generated/protobuf_fields.gen.hpp' --schema-enums 'sdk/include/dota/generated/schema_enums_server.gen.hpp' --out $rsOut --strict
+    & $exe @bannerArgs --emit gc-messages --gc-messages $rosterJson --protobuf-fields 'sdk/include/dota/generated/protobuf_fields.gen.hpp' --schema-enums 'sdk/include/dota/generated/schema_enums_server.gen.hpp' --out $rsOut --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/protobuf_messages.gen.hpp')
     if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'gc-messages-check FAIL: Rust render differs from committed header'; exit 1 }
@@ -873,8 +988,10 @@ schema-views-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     $rsOut = Join-Path $tmp 'rs_schema_views.gen.hpp'
-    & $exe --emit schema-views --schema-views $rosterJson --class-tables $tablesJson --out $rsOut --strict
+    & $exe @bannerArgs --emit schema-views --schema-views $rosterJson --class-tables $tablesJson --out $rsOut --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/schema_views.gen.hpp')
     if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'schema-views-check FAIL: Rust render differs from committed header'; exit 1 }
@@ -889,7 +1006,7 @@ schema-views-check:
 # (`foo_percent_2` classifies as float, the gate demanded Percent: false
 # red). This version does not guess names at all: it runs the generator
 # itself (codegen-rs --emit special-kinds) on the hermetic corpus (canonical
-# + wrapper-if-present + pins + the committed prev table, no live VPK) and
+# + wrapper-if-present + pins (hermetic: empty game-facts oracle) and
 # requires every emitted row to exist byte-equal in the committed header.
 # Equivalent to the generator by construction. Also prints the kind
 # distribution (untagged Float share = R8 acceptance input, measured here in
@@ -912,11 +1029,13 @@ special-kinds-percent-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     $prev = 'sdk/include/dota/generated/special_kinds.gen.hpp'
     $rsOut = Join-Path $tmp 'rs_special_kinds.gen.hpp'
-    $emitArgs = @('--emit', 'special-kinds', '--canonical', $canonJson, '--canonical-kinds', $kindsJson, '--prev-kinds', $prev, '--out', $rsOut, '--strict')
+    $emitArgs = @('--emit', 'special-kinds', '--canonical', $canonJson, '--canonical-kinds', $kindsJson,  '--out', $rsOut, '--strict')
     if (Test-Path 'third_party/wrapper-master.zip') { $emitArgs += @('--wrapper-zip', 'third_party/wrapper-master.zip') }
-    & $exe @emitArgs
+    & $exe @bannerArgs @emitArgs
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     function Rows($file) {
         $rows = @{}
@@ -1063,7 +1182,7 @@ no-handwritten-check:
     # 1. Маркер: каждый .gen.hpp — машинный вывод.
     $gen = @(Get-ChildItem 'sdk/include/dota/generated' -Filter '*.gen.hpp' -Recurse)
     if ($gen.Count -eq 0) { Write-Error 'no-handwritten-check FAIL: no generated headers found'; exit 1 }
-    $unmarked = @($gen | Where-Object { -not (Select-String -Path $_.FullName -Pattern 'Auto-generated|Generated by|DO NOT EDIT' -Quiet) })
+    $unmarked = @($gen | Where-Object { -not (Select-String -Path $_.FullName -Pattern 'Auto-generated|Generated by|DO NOT EDIT|Сгенерировано' -Quiet) })
     if ($unmarked.Count -gt 0) { Write-Error ('no-handwritten-check FAIL: generated headers without machine-output marker: ' + (($unmarked | ForEach-Object { $_.Name }) -join ', ')); exit 1 }
     # 2. Составные IR-имена как строковые литералы вне generated/.
     $cueFiles = @('tools/codegen-cue/canonical_special_keys.cue', 'tools/codegen-cue/canonical_abilities.cue', 'tools/codegen-cue/canonical_heroes.cue', 'tools/codegen-cue/canonical_items.cue', 'tools/codegen-cue/canonical_buffs.cue')
@@ -1209,4 +1328,69 @@ refgate-check:
     python tools/refgate/refgate.py --negatives
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host "ok refgate-check (gates green, negatives red)" -ForegroundColor Green
+    exit 0
+
+# ---- SAM-132/K0: unified generation pipeline ----
+# Full regen: hermetic families always, live families only with oracles
+# (FENTANYL_VPK_DIR / FENTANYL_DUMP_DIR), loud skip otherwise.
+# One banner for all headers is built in tools/codegen-gen.ps1
+# (IR hash of the committed CUE snapshot + build from EXPECTED_REVISION)
+# and passed as --ir-hash/--dota-build (codegen-rs requires them fail-closed).
+# just gen
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+gen:
+    $ErrorActionPreference = 'Stop'
+    just codegen-rs-build
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    . ./tools/codegen-gen.ps1
+    Invoke-CodegenHermeticGen -DestRoot 'sdk/include/dota/generated'
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Invoke-CodegenLiveGen -DestRoot 'sdk/include/dota/generated'
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Invoke-CodegenReport -DestReport 'build/codegen-report.md'
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host 'ok gen regenerated (live families need oracles)' -ForegroundColor Green
+    exit 0
+
+# Empty-diff gate: regen hermetic families to a temp dir and diff vs the tree;
+# diff -> nonzero exit + file list. A hand edit of any generated/*.hpp fails
+# and names the file. Runs on the committed IR snapshot (CUE export), no game
+# files; live parity stays with special-kinds/ability-specials/protobuf checks
+# (codegen-rs-check-full, where oracles exist). just gen-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+gen-check:
+    $ErrorActionPreference = 'Stop'
+    just codegen-rs-build
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    . ./tools/codegen-gen.ps1
+    $tmp = Join-Path $env:TEMP 'gen-check'
+    if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
+    $dst = Join-Path $tmp 'generated'
+    New-Item -ItemType Directory -Force $dst | Out-Null
+    Copy-Item 'sdk/include/dota/generated/schema_enums_server.gen.hpp' $dst
+    Copy-Item 'sdk/include/dota/generated/protobuf_fields.gen.hpp' $dst
+    Invoke-CodegenHermeticGen -DestRoot $dst
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $files = @('entity_scan_families.gen.hpp','easy_config.gen.hpp','convars.gen.hpp','concommands.gen.hpp','orders.gen.hpp','orders_issue.gen.hpp','schema_views.gen.hpp','protobuf_messages.gen.hpp')
+    $bad = @()
+    foreach ($f in $files) {
+        $a = [IO.File]::ReadAllText((Join-Path $dst $f)); $b = [IO.File]::ReadAllText((Join-Path 'sdk/include/dota/generated' $f))
+        if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { $bad += @($f) }
+    }
+    if ($bad.Count -gt 0) {
+        Write-Error ('gen-check FAIL: files differ from regen, run just gen and commit: ' + ($bad -join ', '))
+        exit 1
+    }
+    Write-Host 'ok gen-check: hermetic families match the tree' -ForegroundColor Green
+    exit 0
+
+# SAM-113: freshness gate for the generated Tie block in sdk/include/fn/reflect.hpp.
+# Fails when the committed block drifts from tools/gen_reflect_tie.py output.
+# just reflect-tie-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+reflect-tie-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/gen_reflect_tie.py --check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host 'ok reflect-tie-check: generated Tie block matches gen_reflect_tie.py' -ForegroundColor Green
     exit 0

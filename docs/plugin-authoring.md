@@ -462,6 +462,20 @@ auto r = h.Join(50_ms);
 `fn::Result<T, E>`, `fn::Option<T>`; `SyncWaitTimeout(sender, Duration)`; `ExecError::Timeout`.
 Старый `SyncWait` ограничен и deprecated.
 
+### Отказ spawn/lane_submit: `RejectReason` (SAM-121)
+
+`Jobs_Spawn`/`Jobs_LaneSubmit` возвращают `kInvalidJob` (0) при отказе —
+причину отдаёт верб `Jobs_LastRejectReason() -> uint8_t` (`dota::RejectReason`:
+`None`/`Busy`/`Expired`/`NoPool`/`BadDesc`). Значение — на поток вызывающего
+(хост хранит его в своём TLS; `thread_local` в COFF запрещён, читать — только
+через верб). Слои как обычно: low-level — прямое чтение
+`CoreApiTable->Jobs_LastRejectReason` с проверкой на `nullptr` (без верба,
+старый хост — считать `None`, плагин работает без изменений);
+`dota::jobs::ll::last_reject_reason()`; core — `dota::jobs::last_reject_reason()`
+(та же развёртка, ноль скрытого состояния). `Busy` — превышен лимит задач в
+очереди на owner и полосу (конфиг хоста, вес плагина задаёт владелец хоста);
+`Expired` — дедлайн задачи уже прошёл (задача не ставилась и не исполнялась).
+
 ## 10. COFF: что можно и нельзя
 
 `.obj`/`.coff` — **без CRT/STL**:
@@ -662,3 +676,71 @@ core/low, состояние — только членами скрипта. Э�
 - **Manual-map implicit TLS** — индекс мигрируется на dispatch-границах; сторонние `thread_local` в плагинах — ограниченно.
 - Legacy `DOTA_SCRATCH_TLS` API и старый `SyncWait` — deprecated, могут быть удалены.
 - C1060 на холодной сборке обходится `-j 4` (уже дефолт в `just build`/`verify`).
+
+## 19. Плагин одной структурой: `Plugin<T>` (SAM-126)
+
+Форма §3.1 из `docs/sdk_v4_runtime_and_dx.md`: хост находит колбэки по
+сигнатурам через концепты, фаза тика и affinity выражены типом
+`Tick<TickPhase::X>`, подписки живут ровно столько, сколько экземпляр.
+Заголовок — `dota/plugin.hpp` (уже в `dota/omni.hpp`).
+
+```cpp
+#include <dota/omni.hpp>
+
+using namespace dota;
+
+struct LionCombo {
+  fn::Vec<OrderEvent, 4> pending_{}; // очередь фазового гейта, член плагина
+
+  void Think(Tick<TickPhase::Think>, WorldView& w) {
+    // ...решение...; ордеров у Think нет — только отложить:
+    PhaseGate::SubmitPhased(ev, pending_);
+  }
+  void Orders(Tick<TickPhase::Orders>, WorldView&) {
+    PhaseGate::FlushPhased(pending_); // уход — только при маяке Orders
+  }
+  void Draw(Tick<TickPhase::Draw>, WorldView&) { /* только отрисовка */ }
+  void OnEvent(const EntityHurtEvent& ev) { /* типизированное событие */ }
+  bool OnLoad() { return true; }
+  void OnUnload() { pending_.Clear(); }
+};
+
+inline constexpr auto kPlugin = Plugin<LionCombo>{
+    .name = "Lion combo", .lane_weight = 1,
+};
+DOTA_EXPORT_ATTR bool DotaPluginEntry(const dota::detail::CoreApiTable* api,
+                                      dota::PluginCallbacks* out_cb) {
+  return PluginEntry(api, out_cb, kPlugin); // инстанцирование, не макрос
+}
+```
+
+Всё опционально; у `Think`/`Draw`/`Orders` второй параметр (`WorldView&`)
+можно опустить. Живой пример — `plugins/sam126_lion_combo.cpp`.
+
+Во что разворачивается:
+
+| Форма | Low-level эквивалент |
+|---|---|
+| `Think` | та же подписка, но вызов только пока `PhaseBeacon` — `Think` |
+| `Orders` | та же подписка, но вызов только пока `PhaseBeacon` — `Orders` |
+| `Draw` | подписка `Topic::OnDraw` (ордеров у тика нет — не скомпилируется) |
+| `OnEvent(const E&)` | подписка топика события с тем же декодом payload, что `AutoWire`; каталог — все одноаргументные события (`EntityHurt`, `Overhead`, `GameEventView`, ...), чужой `E` — `static_assert` с подсказкой |
+| `Tick<Orders>::Orders().Submit(ev)` | прямой `Order_Submit` (маяк уже `Orders`); вне фазы — дроп с диагностикой |
+| `Tick::Spawn(fn)` | `Jobs_EnqueueMainTick` с owner-токеном + трекер; висящие освобождаются sweep'ом при выгрузке |
+| `Tick::Spawn(task)` | корутина `dota::Task<void>` (§3.1): кадр в квоте, шаг на игровом тике, отмена при выгрузке |
+| подписки | `SubscribeTrackedHook` + учёт + `Jobs_CancelByOwner`; `OnUnload`-путь `RegisterPluginImpl` снимает всё гарантированно |
+
+Опечатка в узнаваемом имени (`Think`/`Draw`/`Orders` с чужой сигнатурой,
+одиночный `OnEvent` с типом вне каталога) — `static_assert` с ожидаемой
+сигнатурой, а не тихое игнорирование. Классические `On*` вяжет тот же
+`AutoWire`: старые плагины и смешанная форма (`Think` + `OnEntityHurt`)
+работают без правок.
+
+Спуск на low-level: напишите `DotaPluginEntry` руками через
+`AutoWireCallbacks` + `SubscribeTrackedHook` (см. `menu_and_callbacks.hpp`) —
+путь первоклассный и остаётся рабочим. `DOTA_SCRIPT` для новой формы не
+нужен (точку входа порождает инстанцирование `PluginEntry<T>`, не макрос).
+
+Ограничение: отдельного топика фаз у хоста пока нет, поэтому `Orders`
+срабатывает на `OnUpdate` с гейтом по маяку; хост должен выставлять маяк и
+публиковать тик в фазе `Orders` (owner-check на живой игре).

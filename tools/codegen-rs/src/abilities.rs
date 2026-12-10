@@ -6,7 +6,7 @@
 //! Only the section bytes are ported: `};`, blank, `enum AbilityId`,
 //! `///` doc lines, `Ident = 0xHASHu,` rows, `};`. Talents carry no docs.
 
-use crate::{discover, ident, items, kv, vpk};
+use crate::{discover, effects, ident, items, kv, vpk};
 use std::collections::{HashMap, HashSet};
 
 #[derive(Debug, serde::Deserialize)]
@@ -34,6 +34,11 @@ pub struct AbilityDiscoveryInputs<'a> {
     pub lua_anames: Vec<String>,
     pub lua_behaviors: HashMap<String, Vec<String>>,
     pub class_tables: Option<&'a crate::classes::ClassTables>,
+    /// K4 curated inputs (`cue export -e abilityModifiers` /
+    /// `-e modifierStates`); `None` = facts unavailable, roles fall back
+    /// to the wrapper ThirdParty source.
+    pub ability_modifier_pins: Option<&'a effects::AbilityModifierPins>,
+    pub modifier_semantics: Option<&'a effects::ModifierSemanticsTable>,
 }
 
 /// Full `AbilityMeta` state for the class headers (roles, behaviors,
@@ -48,7 +53,13 @@ pub struct AbilityMeta {
     pub roles: [bool; 5],
     pub fields: Vec<crate::classes::SchemaFieldDef>,
     pub behaviors: HashSet<String>,
+    /// Provenance per behavior token (SAM-135/K1, first-wins, mirrors
+    /// `behaviors`; headers render from `behaviors`, the report from this).
+    pub behavior_facts: HashMap<String, crate::fact::Fact<String>>,
     pub base_cls: String,
+    /// Winning per-role provenance (SAM-138/K4): the trusted fact that set
+    /// the role, or the wrapper ThirdParty fallback. `None` = role false.
+    pub role_facts: [Option<crate::fact::Fact<bool>>; 5],
 }
 
 impl AbilityMeta {
@@ -58,6 +69,17 @@ impl AbilityMeta {
             if !self.specials.iter().any(|s| s == sp) {
                 self.specials.push(sp.clone());
             }
+        }
+    }
+
+    /// Merge behavior facts: token set feeds the headers, first-wins facts
+    /// feed the provenance report.
+    fn merge_behaviors(&mut self, facts: &[crate::fact::Fact<String>]) {
+        for f in facts {
+            self.behaviors.insert(f.value.clone());
+            self.behavior_facts
+                .entry(f.value.clone())
+                .or_insert_with(|| f.clone());
         }
     }
 }
@@ -73,6 +95,8 @@ pub struct AbilityState {
     pub canon_meta: HashMap<String, AbilityMeta>,
     pub canon_order: Vec<String>,
     pub specials: discover::SpecialSet,
+    /// VPK ability blocks for the K4 facts pass (Nuke + KV links).
+    pub kv_abs: Option<kv::OrderedMap>,
 }
 
 impl AbilityState {}
@@ -87,6 +111,7 @@ impl AbilityState {
             canon_meta: HashMap::new(),
             canon_order: Vec::new(),
             specials: discover::SpecialSet::new(),
+            kv_abs: None,
         };
         for (name, raw) in special_keys {
             st.specials.insert_canonical(name, raw);
@@ -120,7 +145,7 @@ impl AbilityState {
         sps: &[String],
         roles: [bool; 5],
         fields: Vec<crate::classes::SchemaFieldDef>,
-        beh: HashSet<String>,
+        beh: &[crate::fact::Fact<String>],
         class_map: &HashMap<&str, &str>,
         canonical: &[CanonicalAbility],
     ) -> Option<(String, String)> {
@@ -158,7 +183,7 @@ impl AbilityState {
                 meta.roles[i] = meta.roles[i] || roles[i];
             }
             crate::classes::merge_fields(&mut meta.fields, &fields);
-            meta.behaviors.extend(beh);
+            meta.merge_behaviors(beh);
             return None;
         }
         let appended = if !self.known_names.contains(raw)
@@ -192,7 +217,7 @@ impl AbilityState {
             entry.roles[i] = entry.roles[i] || roles[i];
         }
         crate::classes::merge_fields(&mut entry.fields, &fields);
-        entry.behaviors.extend(beh);
+        entry.merge_behaviors(beh);
         appended
     }
 }
@@ -257,6 +282,51 @@ fn split_beh(s: &str) -> HashSet<String> {
         .collect()
 }
 
+/// Wrapper role interfaces in `roles` order (SAM-135/K1 provenance).
+pub const WRAPPER_ROLE_IFACES: [&str; 5] =
+    ["INuke", "IDisable", "IShield", "IHealthRestore", "IManaRestore"];
+
+/// Roles scraped from `wrapper-master.zip`: `ThirdParty` facts naming the
+/// interface that fired (K4 will replace them with KV-derived facts).
+pub fn wrapper_role_facts(w: &WrapperAbility) -> [crate::fact::Fact<bool>; 5] {
+    let mut i = 0;
+    [false, false, false, false, false].map(|_| {
+        let f = crate::fact::Fact::third_party(
+            w.roles[i],
+            format!("wrapper:{}.{}", w.raw, WRAPPER_ROLE_IFACES[i]),
+        );
+        i += 1;
+        f
+    })
+}
+
+/// One behavior token with provenance (SAM-135/K1): KV `AbilityBehavior`
+/// is `Kv`, `wrapper:`-prefixed origins are `ThirdParty` (wrapper-master
+/// TS scraping, replaced by KV facts in K4), anything else (lua behavior
+/// flags) is `Heuristic` with a description.
+pub fn behavior_fact(token: &str, origin: &str) -> crate::fact::Fact<String> {
+    if origin == "kv" {
+        crate::fact::Fact::kv(token.to_string(), format!("AbilityBehavior:{token}"))
+    } else if origin.starts_with("wrapper:") {
+        crate::fact::Fact::third_party(token.to_string(), origin.to_string())
+    } else {
+        crate::fact::Fact::heuristic(token.to_string(), origin.to_string())
+    }
+}
+
+/// Hero↔ability link with provenance: KV-backed links are `Kv`,
+/// `wrapper:`-prefixed details are `ThirdParty` (hero folder grouping comes
+/// from wrapper paths), anything else is `Heuristic` with a description.
+pub fn link_fact(target: &str, detail: &str, from_kv: bool) -> crate::fact::Fact<String> {
+    if from_kv {
+        crate::fact::Fact::kv(target.to_string(), detail.to_string())
+    } else if detail.starts_with("wrapper:") {
+        crate::fact::Fact::third_party(target.to_string(), detail.to_string())
+    } else {
+        crate::fact::Fact::heuristic(target.to_string(), detail.to_string())
+    }
+}
+
 pub struct WrapperAbility {
     pub raw: String,
     pub folder: String,
@@ -267,7 +337,7 @@ pub struct WrapperAbility {
 
 /// Mirror of the wrapper loop: raw name, hero folder, per-file specials,
 /// role flags and behavior tokens. `Abilities/Base/` skipped.
-fn wrapper_abilities(zip_path: &str) -> Result<Vec<WrapperAbility>, String> {
+pub(crate) fn wrapper_abilities(zip_path: &str) -> Result<Vec<WrapperAbility>, String> {
     let file = std::fs::File::open(zip_path)
         .map_err(|e| format!("cannot open wrapper zip {zip_path}: {e}"))?;
     let mut zip = zip::ZipArchive::new(file)
@@ -408,10 +478,48 @@ fn vpk_ability_id_names(vpk_dir: &str) -> Vec<String> {
 pub struct AbilityDiscovery {
     pub extras: Vec<(String, String)>,
     pub talents: Vec<(String, String)>,
+    /// Provenance for `talents` (SAM-135/K1): VPK-discovered talents are
+    /// `Kv` facts keyed by the game file they came from.
+    pub talent_facts: Vec<crate::fact::Fact<String>>,
     pub metas: Vec<(String, AbilityMeta)>,
     pub order: Vec<String>,
     pub canon_metas: Vec<(String, AbilityMeta)>,
     pub special_str_to_enum: HashMap<String, String>,
+}
+
+/// K4 facts pass for one ability meta: KV Nuke plus link/state-derived
+/// roles. Trusted facts set roles; surviving wrapper trues keep their
+/// ThirdParty provenance (fallback until the owner sanctions removal).
+fn apply_fact_roles(
+    meta: &mut AbilityMeta,
+    kv_abs: Option<&kv::OrderedMap>,
+    pins: &effects::AbilityModifierPins,
+    sem: &effects::ModifierSemanticsTable,
+    known: &HashMap<String, String>,
+) {
+    let block = kv_abs.and_then(|abs| match abs.get(&meta.raw_name) {
+        Some(kv::Kv::Table(b)) => Some(b),
+        _ => None,
+    });
+    let links = effects::ability_modifier_links(&meta.raw_name, block, pins, known);
+    let mut inf = effects::roles_from_effects(&meta.raw_name, &links, sem);
+    if let Some(b) = block {
+        inf.roles[0] = effects::nuke_from_kv(&meta.raw_name, b);
+    }
+    for (i, f) in inf.roles.iter().enumerate() {
+        if f.value && f.source.is_trusted() {
+            meta.roles[i] = true;
+            meta.role_facts[i] = Some(f.clone());
+        }
+    }
+    for (i, on) in meta.roles.iter().enumerate() {
+        if *on && meta.role_facts[i].is_none() {
+            meta.role_facts[i] = Some(crate::fact::Fact::third_party(
+                true,
+                format!("wrapper:{}.{}", meta.raw_name, WRAPPER_ROLE_IFACES[i]),
+            ));
+        }
+    }
 }
 
 fn vpk_beh(block: &kv::OrderedMap) -> HashSet<String> {
@@ -430,10 +538,15 @@ pub fn discover_abilities(inp: &AbilityDiscoveryInputs) -> Result<AbilityDiscove
     let mut st = AbilityState::new(inp.canonical, inp.special_keys);
     let mut extras: Vec<(String, String)> = Vec::new();
 
-    // 1. wrapper-master.zip abilities.
+    // 1. wrapper-master.zip abilities (behaviors are ThirdParty facts).
     if let Some(z) = inp.wrapper_zip {
         for w in wrapper_abilities(z)? {
             let enum_ident = ident::sanitize_ident(&ident::to_pascal(&w.raw));
+            let beh: Vec<crate::fact::Fact<String>> = w
+                .beh
+                .iter()
+                .map(|t| behavior_fact(t, &format!("wrapper:{}", w.raw)))
+                .collect();
             if let Some(row) = st.ensure(
                 &w.raw,
                 &enum_ident,
@@ -441,7 +554,7 @@ pub fn discover_abilities(inp: &AbilityDiscoveryInputs) -> Result<AbilityDiscove
                 &w.specials,
                 w.roles,
                 Vec::new(),
-                w.beh,
+                &beh,
                 &class_map,
                 inp.canonical,
             ) {
@@ -490,7 +603,7 @@ pub fn discover_abilities(inp: &AbilityDiscoveryInputs) -> Result<AbilityDiscove
                 &[],
                 [false; 5],
                 fields,
-                HashSet::new(),
+                &[],
                 &class_map,
                 inp.canonical,
             ) {
@@ -559,8 +672,10 @@ pub fn discover_abilities(inp: &AbilityDiscoveryInputs) -> Result<AbilityDiscove
 
     // 3. VPK abilities + talents.
     let mut talents: Vec<(String, String)> = Vec::new();
+    let mut talent_facts: Vec<crate::fact::Fact<String>> = Vec::new();
     if let Some(dir) = inp.vpk_dir {
         let abs = vpk_abs_map(dir)?;
+        st.kv_abs = Some(abs.clone());
         let mut names: Vec<String> = abs
             .iter()
             .filter_map(|(k, _)| {
@@ -576,6 +691,10 @@ pub fn discover_abilities(inp: &AbilityDiscoveryInputs) -> Result<AbilityDiscove
             if aname.starts_with("special_bonus_") {
                 let ident = ident::sanitize_ident(&ident::to_pascal(&aname));
                 if !ident.is_empty() {
+                    talent_facts.push(crate::fact::Fact::kv(
+                        aname.clone(),
+                        format!("npc_abilities.txt:{aname}"),
+                    ));
                     talents.push((ident, aname));
                 }
                 continue;
@@ -589,7 +708,9 @@ pub fn discover_abilities(inp: &AbilityDiscoveryInputs) -> Result<AbilityDiscove
             for sp in &sps {
                 st.specials.register(sp);
             }
-            let beh = vpk_beh(&block);
+            // KV `AbilityBehavior` tokens are Kv facts.
+            let beh: Vec<crate::fact::Fact<String>> =
+                vpk_beh(&block).iter().map(|t| behavior_fact(t, "kv")).collect();
             let nk = items::norm_short(&aname);
             if let Some(loc) = ab_by_norm.get(&nk) {
                 // Meta hit: merge behaviors + new specials into the meta
@@ -598,14 +719,14 @@ pub fn discover_abilities(inp: &AbilityDiscoveryInputs) -> Result<AbilityDiscove
                     MetaLoc::Map(k) => {
                         let k = k.clone();
                         if let Some(meta) = st.ability_map.get_mut(&k) {
-                            meta.behaviors.extend(beh);
+                            meta.merge_behaviors(&beh);
                             meta.append_specials(&sps, &mut st.specials);
                         }
                     }
                     MetaLoc::Canon(c) => {
                         let c = c.clone();
                         if let Some(meta) = st.canon_meta.get_mut(&c) {
-                            meta.behaviors.extend(beh);
+                            meta.merge_behaviors(&beh);
                             meta.append_specials(&sps, &mut st.specials);
                         }
                     }
@@ -623,7 +744,7 @@ pub fn discover_abilities(inp: &AbilityDiscoveryInputs) -> Result<AbilityDiscove
                 &sps,
                 [false; 5],
                 Vec::new(),
-                beh.clone(),
+                &beh,
                 &class_map,
                 inp.canonical,
             ) {
@@ -663,6 +784,10 @@ pub fn discover_abilities(inp: &AbilityDiscoveryInputs) -> Result<AbilityDiscove
                 continue;
             }
             known_talent.insert(h);
+            talent_facts.push(crate::fact::Fact::kv(
+                ab_name.clone(),
+                format!("npc_ability_ids.txt:{ab_name}"),
+            ));
             talents.push((ident, ab_name));
         }
     }
@@ -722,10 +847,15 @@ pub fn discover_abilities(inp: &AbilityDiscoveryInputs) -> Result<AbilityDiscove
                 .filter_map(|b| beh_map.get(b.as_str()).map(|f| f.to_string()))
                 .collect();
             // Behavior backfill for known metas (flags replaced wholesale).
+            // Lua-mapped flags have no KV row: they are Heuristic facts.
             let k_low = aname.to_lowercase();
+            let lua_facts: Vec<crate::fact::Fact<String>> = flags
+                .iter()
+                .map(|t| behavior_fact(t, &format!("lua-behavior:{aname}")))
+                .collect();
             if let Some(meta) = st.ability_map.get_mut(&k_low) {
                 if meta.behaviors.is_empty() && !flags.is_empty() {
-                    meta.behaviors = flags.clone();
+                    meta.merge_behaviors(&lua_facts);
                     meta.base_cls =
                         crate::classes::classify_ability_base(&flags, false).to_string();
                 }
@@ -748,19 +878,47 @@ pub fn discover_abilities(inp: &AbilityDiscoveryInputs) -> Result<AbilityDiscove
                 let cpp =
                     items::unique_ident(&enum_ident, &mut used_cls, &format!("{enum_ident}_Cls"));
                 let base_cls = crate::classes::classify_ability_base(&flags, false).to_string();
+                let mut meta = AbilityMeta {
+                    cpp_cls: cpp,
+                    enum_ident,
+                    raw_name: aname,
+                    base_cls,
+                    ..Default::default()
+                };
+                meta.merge_behaviors(&lua_facts);
                 st.order.push(k_low.clone());
-                st.ability_map.insert(
-                    k_low,
-                    AbilityMeta {
-                        cpp_cls: cpp,
-                        enum_ident,
-                        raw_name: aname,
-                        behaviors: flags,
-                        base_cls,
-                        ..Default::default()
-                    },
-                );
+                st.ability_map.insert(k_low, meta);
             }
+        }
+    }
+
+    // 5. K4 fact roles: KV damage/type (Nuke), ability->modifier links +
+    // curated states/roles (Disable/Shield/Restore). Trusted facts set
+    // roles; wrapper trues survive as ThirdParty fallback, so role coverage
+    // never drops (the zip stays until the owner sanctions removal).
+    {
+        let pins = inp.ability_modifier_pins.cloned().unwrap_or_default();
+        let sem = inp.modifier_semantics.cloned().unwrap_or_default();
+        let mut known_names: Vec<String> = pins
+            .values()
+            .flatten()
+            .cloned()
+            .chain(sem.keys().cloned())
+            .collect();
+        for raw in items::schema_stems(
+            &inp.schema_roots,
+            &[("CDOTA_Modifier_", "CDOTA_Modifier_")],
+        ) {
+            known_names.push(format!("modifier_{}", ident::to_snake(&raw)));
+        }
+        known_names.sort();
+        known_names.dedup();
+        let known = effects::known_modifier_map(known_names);
+        for meta in st.ability_map.values_mut() {
+            apply_fact_roles(meta, st.kv_abs.as_ref(), &pins, &sem, &known);
+        }
+        for meta in st.canon_meta.values_mut() {
+            apply_fact_roles(meta, st.kv_abs.as_ref(), &pins, &sem, &known);
         }
     }
 
@@ -789,6 +947,7 @@ pub fn discover_abilities(inp: &AbilityDiscoveryInputs) -> Result<AbilityDiscove
     Ok(AbilityDiscovery {
         extras,
         talents,
+        talent_facts,
         metas,
         order: st.order.clone(),
         canon_metas,
@@ -818,13 +977,94 @@ pub fn ability_group_key(meta: &AbilityMeta) -> String {
     }
 }
 
+/// Per-ability `kData` tables (SAM-140/K5): constexpr per-level values plus
+/// talent/scepter/shard delta runs for the SDK `Special<T>` offline view.
+/// Only specials with an `AbilityValues` row render; the live
+/// (talent/scepter/shard-applied) value stays with the host verb. Facet
+/// variants are IR/report facts only — the chosen facet is hero state, not
+/// a single run. Member names derive from the SpecialKey enum ident
+/// (`Damage` -> `kDamageData`); first wins on collision.
+pub fn render_kdata_tables(
+    sp_str_to_enum: &HashMap<String, String>,
+    specials: &[String],
+    upgrades: &HashMap<String, crate::upgrades::SpecialUpgrade>,
+) -> Vec<String> {
+    use crate::specials::cpp_f32_literal;
+    let run = |vals: &[f64]| {
+        vals.iter()
+            .map(|v| cpp_f32_literal(*v))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let mut used: HashSet<String> = HashSet::new();
+    let mut lines: Vec<String> = Vec::new();
+    for raw in specials {
+        let up = match upgrades.get(raw) {
+            Some(u) if !u.base.is_empty() => u,
+            _ => continue,
+        };
+        let stem = match sp_str_to_enum.get(raw) {
+            Some(s) => s.clone(),
+            None => continue,
+        };
+        if !used.insert(stem.clone()) {
+            continue;
+        }
+        let mut comment = format!("{raw}: {}", run(&up.base).replace(", ", "/"));
+        if let Some(t) = &up.talent_name {
+            comment += &format!(" · talent {t} ({})", up.talent_op);
+        }
+        if !up.scepter.is_empty() {
+            comment += " · scepter";
+        }
+        if !up.shard.is_empty() {
+            comment += " · shard";
+        }
+        if up.requires_scepter {
+            comment += " · requires-scepter";
+        }
+        if up.requires_shard {
+            comment += " · requires-shard";
+        }
+        lines.push(format!("    // kData {comment}"));
+        let mut spans = Vec::new();
+        for (suffix, vals) in [
+            ("Levels", up.base.as_slice()),
+            ("Talent", up.talent.as_slice()),
+            ("Scepter", up.scepter.as_slice()),
+            ("Shard", up.shard.as_slice()),
+        ] {
+            if vals.is_empty() {
+                spans.push("{nullptr, 0}".to_string());
+                continue;
+            }
+            let arr = format!("k{stem}{suffix}");
+            lines.push(format!("    static constexpr float {arr}[] = {{{}}};", run(vals)));
+            spans.push(format!("{{ {arr}, {} }}", vals.len()));
+        }
+        let key_hash = crate::fnv1a_32(raw);
+        let talent_hash = up
+            .talent_name
+            .as_ref()
+            .map(|t| crate::fnv1a_32(t))
+            .unwrap_or(0);
+        lines.push(format!(
+            "    static constexpr ::dota::SpecialData k{stem}Data = \
+             {{0x{key_hash:08X}u, 0x{talent_hash:08X}u, {}}} ;",
+            spans.join(", "),
+        ));
+    }
+    lines
+}
+
 /// One ability class body (without the shard wrapper).
 pub fn render_ability_class(
     meta: &AbilityMeta,
     sp_str_to_enum: &HashMap<String, String>,
     tables: &crate::classes::ClassTables,
     kinds: &crate::kinds::KindTables,
-    prev_kinds: &HashMap<u32, String>,
+    game: &crate::kinds::GameFacts,
+    upgrades: &HashMap<String, crate::upgrades::SpecialUpgrade>,
 ) -> (String, Vec<String>) {
     let mut used: HashSet<String> = HashSet::new();
     used.insert(meta.cpp_cls.clone());
@@ -876,7 +1116,7 @@ pub fn render_ability_class(
         .iter()
         .map(|p| (p.key.as_str(), p.rtype.as_str()))
         .collect();
-    let infer = |sp: &str| crate::kinds::infer_special_type(sp, &pins, prev_kinds, kinds);
+    let infer = |sp: &str| crate::kinds::infer_special_type(sp, &pins, game, kinds);
     let reserved: HashSet<String> = tables.ability_base_reserved.iter().cloned().collect();
     lines.extend(crate::classes::emit_special_methods(
         &meta.specials,
@@ -888,6 +1128,7 @@ pub fn render_ability_class(
         &tables.uniform_aliases,
         "    ",
     ));
+    lines.extend(render_kdata_tables(sp_str_to_enum, &meta.specials, upgrades));
     lines.push("};".to_string());
     (ability_group_key(meta), lines)
 }
@@ -986,6 +1227,112 @@ mod tests {
             AbilityState::ab_enum("some_new_ability", "SomeNewAbility", &canon),
             "SomeNewAbility"
         );
+    }
+
+    #[test]
+    fn kv_behavior_tokens_are_kv_facts_through_pipeline() {
+        // SAM-135/K1 + R1: the KV pipeline path (parse -> vpk_beh ->
+        // behavior_fact) carries Kv, not a hand-built Fact.
+        let block = crate::kv::parse("\"lion_impale\" {\"AbilityBehavior\" \"DOTA_ABILITY_BEHAVIOR_POINT\"}");
+        let table = block.get_table("lion_impale").unwrap();
+        let beh = vpk_beh(table);
+        assert!(beh.contains("DOTA_ABILITY_BEHAVIOR_POINT"));
+        let facts: Vec<_> = beh.iter().map(|t| behavior_fact(t, "kv")).collect();
+        assert_eq!(facts.len(), 1);
+        assert_eq!(facts[0].source, crate::fact::FactSource::Kv);
+        assert!(facts[0].source.is_trusted());
+        assert!(facts[0].detail.contains("DOTA_ABILITY_BEHAVIOR_POINT"));
+    }
+
+    #[test]
+    fn behavior_fact_origins_map_to_sources() {
+        assert_eq!(
+            behavior_fact("DOTA_ABILITY_BEHAVIOR_POINT", "kv").source,
+            crate::fact::FactSource::Kv
+        );
+        let w = behavior_fact("DOTA_ABILITY_BEHAVIOR_POINT", "wrapper:lion_impale");
+        assert_eq!(w.source, crate::fact::FactSource::ThirdParty);
+        assert!(!w.source.is_trusted());
+        let l = behavior_fact("DOTA_ABILITY_BEHAVIOR_POINT", "lua-behavior:lion_impale");
+        assert_eq!(l.source, crate::fact::FactSource::Heuristic);
+        assert_eq!(l.detail, "lua-behavior:lion_impale");
+    }
+
+    #[test]
+    fn link_fact_sources_follow_origin() {
+        assert_eq!(
+            link_fact("lion_impale", "npc_heroes.txt:Ability1", true).source,
+            crate::fact::FactSource::Kv
+        );
+        let w = link_fact("lion_impale", "wrapper:folder:lion", false);
+        assert_eq!(w.source, crate::fact::FactSource::ThirdParty);
+        let h = link_fact("lion_impale", "talent-guess:lion_impale", false);
+        assert_eq!(h.source, crate::fact::FactSource::Heuristic);
+    }
+
+    #[test]
+    fn behavior_merge_keeps_first_wins_provenance() {
+        // KV (trusted) merged before wrapper (untrusted) keeps Kv.
+        let mut meta = AbilityMeta::default();
+        meta.merge_behaviors(&[behavior_fact("DOTA_ABILITY_BEHAVIOR_POINT", "kv")]);
+        meta.merge_behaviors(&[behavior_fact(
+            "DOTA_ABILITY_BEHAVIOR_POINT",
+            "wrapper:lion_impale",
+        )]);
+        assert!(meta.behaviors.contains("DOTA_ABILITY_BEHAVIOR_POINT"));
+        assert_eq!(
+            meta.behavior_facts["DOTA_ABILITY_BEHAVIOR_POINT"].source,
+            crate::fact::FactSource::Kv
+        );
+    }
+
+    #[test]
+    fn kdata_renders_finger_damage_with_talent_and_scepter() {
+        // SAM-140/K5: per-ability kData for the Special<T> offline view.
+        // Same numbers as the checked-in ability_specials.gen.hpp rows for
+        // lion_finger_of_death (damage 570/685/800 +100 scepter).
+        let sp_map: HashMap<String, String> = HashMap::from([
+            ("damage".to_string(), "Damage".to_string()),
+            (
+                "damage_per_kill".to_string(),
+                "DamagePerKill".to_string(),
+            ),
+        ]);
+        let mut ups: HashMap<String, crate::upgrades::SpecialUpgrade> = HashMap::new();
+        ups.insert(
+            "damage".to_string(),
+            crate::upgrades::SpecialUpgrade {
+                base: vec![570.0, 685.0, 800.0],
+                scepter: vec![100.0],
+                ..Default::default()
+            },
+        );
+        ups.insert(
+            "damage_per_kill".to_string(),
+            crate::upgrades::SpecialUpgrade {
+                base: vec![20.0],
+                talent_name: Some("special_bonus_unique_lion_8".to_string()),
+                talent: vec![20.0],
+                talent_op: '+',
+                ..Default::default()
+            },
+        );
+        let lines = render_kdata_tables(
+            &sp_map,
+            &["damage".to_string(), "damage_per_kill".to_string()],
+            &ups,
+        );
+        let text = lines.join("\n");
+        assert!(text.contains(
+            "static constexpr float kDamageLevels[] = {570.0f, 685.0f, 800.0f};"
+        ));
+        assert!(text.contains("static constexpr float kDamageScepter[] = {100.0f};"));
+        assert!(text.contains("::dota::SpecialData kDamageData"));
+        assert!(text.contains("talent special_bonus_unique_lion_8 (+)"));
+        assert!(text.contains("static constexpr float kDamagePerKillTalent[] = {20.0f};"));
+        // Unknown specials and empty bases render nothing.
+        let empty = render_kdata_tables(&sp_map, &["unknown_key".to_string()], &ups);
+        assert!(empty.is_empty());
     }
 
     #[test]

@@ -433,6 +433,17 @@ thread_local uint64_t tl_CurrentOwner = 0;
 // SAM-57: индекс воркера пула (-1 вне пула) и исполняемый узел (YieldNow).
 thread_local int tl_WorkerIndex = -1;
 thread_local JobNode *tl_CurrentNode = nullptr;
+// SAM-115: per-thread slab-кэш узлов (ленивый). Объект кэша и его содержимое
+// при выходе потока НЕ трогаются (guard нет — иначе teardown-order UAF при
+// выгрузке DLL): home-указатели in-flight узлов остаются валидны всегда,
+// узлы мёртвого потока просто не переиспользуются (bounded leak числом узлов
+// в кэше на момент выхода; воркеры/игровой поток живут весь процесс).
+thread_local NodeCache *tl_NodeCache = nullptr;
+thread_local SubmitCacheEntry tl_SubmitCache{};
+thread_local uint16_t tl_ActiveSlotStack[16]{};
+thread_local uint8_t tl_ActiveSlotDepth = 0;
+// SAM-121 (R6): причина последнего отказа Spawn/LaneSubmit на поток вызывающего.
+thread_local uint8_t tl_LastReject = 0;
 
 std::atomic<bool> g_InDllDetach{false};
 std::atomic<bool> g_HostProcessTerminating{false};

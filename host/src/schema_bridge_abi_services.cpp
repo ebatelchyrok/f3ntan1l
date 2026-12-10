@@ -255,6 +255,10 @@ void Order_Submit(const dota::OrderEvent &order, int32_t /*priority*/,
                  static_cast<uint32_t>(dota::Hash("Order_Submit")), eff.issuer,
                  eff.target_pos);
   }
+  // Трейс order (lock-free, поведение не меняет: только запись события).
+  host::RecordPoolTrace(
+      static_cast<uint32_t>(host::PoolTraceKind::Order), eff.issuer.raw, 0,
+      static_cast<uint32_t>(host::tl_WorkerIndex));
 }
 
 void Order_SetHumanizerMode(dota::HumanizerMode mode) {
@@ -486,6 +490,11 @@ uint64_t Jobs_LaneSubmit(uint8_t lane, const dota::JobsTaskDesc *desc) {
   }
   return host::g_JobSystem.LaneSubmit(lane, desc);
 }
+
+// SAM-121: причина последнего отказа Spawn/LaneSubmit на этом потоке
+// (None/Busy/Expired/NoPool/BadDesc). Хост хранит значение в своём TLS;
+// COFF-контракт (без TLS) держится: чтение своего thread_local здесь.
+uint8_t Jobs_LastRejectReason() { return host::tl_LastReject; }
 
 int32_t Render_LoadFont(std::string_view /*name*/, uint32_t /*flags*/,
                         int32_t /*weight*/) {
@@ -872,6 +881,32 @@ uint64_t Menu_CreateGroup(uint64_t tab_id, std::string_view group_name) {
   return id;
 }
 
+namespace {
+// SAM-129: применение init_data под kind виджета (создание и смена kind).
+void ApplyWidgetInit(host::MenuWidgetState &st, uint8_t kind,
+                     const void *init_data) {
+  if (!init_data)
+    return;
+  if (kind == 0)
+    st.bval = *static_cast<const bool *>(init_data);
+  else if (kind == 1)
+    st.ival = static_cast<const int32_t *>(init_data)[2];
+  else if (kind == 2)
+    st.fval = static_cast<const float *>(init_data)[2];
+  else if (kind == 3)
+    st.cval = *static_cast<const dota::Color *>(init_data);
+  else if (kind == 4) {
+    struct KbInit {
+      int32_t vk;
+      uint8_t mode;
+    };
+    const auto *kb = static_cast<const KbInit *>(init_data);
+    st.vk = kb->vk;
+    st.key_mode = kb->mode;
+  }
+}
+} // namespace
+
 uint64_t Menu_CreateWidget(uint64_t group_id, uint8_t kind,
                            std::string_view name, const void *init_data) {
   std::lock_guard<std::mutex> lock(host::g_MenuMtx);
@@ -879,6 +914,14 @@ uint64_t Menu_CreateWidget(uint64_t group_id, uint8_t kind,
   dota::Hash64 key = dota::Hash64Str(name) ^ (group_id * 1099511628211ULL);
   if (auto it = host::g_MenuPathIndex.find(key);
       it != host::g_MenuPathIndex.end()) {
+    // Повторная регистрация того же пути (reload): тот же kind — значение
+    // живёт, только перепривязка владельца; смена типа поля между версиями
+    // (Slider->Toggle) обязана сменить kind+init, иначе UI врёт.
+    if (auto wit = host::g_MenuWidgets.find(it->second);
+        wit != host::g_MenuWidgets.end() && wit->second.kind != kind) {
+      wit->second.kind = kind;
+      ApplyWidgetInit(wit->second, kind, init_data);
+    }
     if (coff_env)
       host::TrackMenuWidget(coff_env, it->second);
     return it->second;
@@ -891,25 +934,7 @@ uint64_t Menu_CreateWidget(uint64_t group_id, uint8_t kind,
   st.parent = group_id;
   st.path_hash = key;
   st.name = std::string(name);
-  if (init_data) {
-    if (kind == 0)
-      st.bval = *static_cast<const bool *>(init_data);
-    else if (kind == 1)
-      st.ival = static_cast<const int32_t *>(init_data)[2];
-    else if (kind == 2)
-      st.fval = static_cast<const float *>(init_data)[2];
-    else if (kind == 3)
-      st.cval = *static_cast<const dota::Color *>(init_data);
-    else if (kind == 4) {
-      struct KbInit {
-        int32_t vk;
-        uint8_t mode;
-      };
-      const auto *kb = static_cast<const KbInit *>(init_data);
-      st.vk = kb->vk;
-      st.key_mode = kb->mode;
-    }
-  }
+  ApplyWidgetInit(st, kind, init_data);
   host::g_MenuWidgets[id] = std::move(st);
   host::g_MenuPathIndex[key] = id;
   if (coff_env) {

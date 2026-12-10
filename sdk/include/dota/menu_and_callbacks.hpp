@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dota/async.hpp"
+#include "dota/config.hpp"
 #include "dota/detail/runtime_bind.hpp"
 #include "dota/events.hpp"
 #include "dota/monitors.hpp"
@@ -106,6 +107,74 @@ inline uint64_t SubscribeTrackedHook(TopicId topic, EventCallback cb, void *ctx,
   const uint64_t id = g_Api->Hook_Subscribe(topic, cb, ctx, priority);
   g_PluginSubscriptions.TrackHook(id);
   return id;
+}
+
+// Quota-owned main-tick continuations (Tick::Spawn in dota/plugin.hpp).
+// Jobs_CancelByOwner evicts queued main-tick items WITHOUT invoking them,
+// so an op dropped from the queue would leak its quota block and skip the
+// Fn destructor. Every Spawn op registers here under the plugin owner token;
+// Thunk unregisters on the normal run path, the OnUnload path sweeps the
+// rest (destroy Fn + Crt_QuotaFree). Game-thread only, like the queue itself.
+struct SpawnSlot {
+  uint64_t owner = 0;
+  void *op = nullptr;
+  void (*destroy_free)(void *) noexcept = nullptr;
+};
+
+struct SpawnRegistry {
+  static constexpr size_t kMax = 32;
+  SpawnSlot slots[kMax]{};
+  size_t count = 0;
+};
+
+inline SpawnRegistry g_SpawnRegistry{};
+
+inline bool TrackSpawn(uint64_t owner, void *op,
+                       void (*destroy_free)(void *) noexcept) noexcept {
+  if (owner == 0ULL || op == nullptr || destroy_free == nullptr)
+    return false;
+  for (auto &s : g_SpawnRegistry.slots) {
+    if (s.op == nullptr) {
+      s.owner = owner;
+      s.op = op;
+      s.destroy_free = destroy_free;
+      ++g_SpawnRegistry.count;
+      return true;
+    }
+  }
+  return false;
+}
+
+inline void UntrackSpawn(void *op) noexcept {
+  if (op == nullptr)
+    return;
+  for (auto &s : g_SpawnRegistry.slots) {
+    if (s.op == op) {
+      s = SpawnSlot{};
+      if (g_SpawnRegistry.count > 0)
+        --g_SpawnRegistry.count;
+      return;
+    }
+  }
+}
+
+// Runs after Jobs_CancelByOwner in the OnUnload path: everything still
+// registered was evicted from the main-tick queue without running, so
+// destroy the Fn and return the quota block here instead of leaking it.
+inline void CancelOwnedSpawns(uint64_t owner) noexcept {
+  if (owner == 0ULL)
+    return;
+  for (auto &s : g_SpawnRegistry.slots) {
+    if (s.op != nullptr && s.owner == owner) {
+      void *op = s.op;
+      auto destroy_free = s.destroy_free;
+      s = SpawnSlot{};
+      if (g_SpawnRegistry.count > 0)
+        --g_SpawnRegistry.count;
+      if (destroy_free != nullptr)
+        destroy_free(op);
+    }
+  }
 }
 
 inline void CleanupPluginHooks() noexcept {
@@ -1811,13 +1880,27 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
         return true;
       }
     };
-    out_cb->OnUnload = [](void *p) {
+    out_cb->OnUnload = [name](void *p) {
       auto *obj = static_cast<ScriptClass *>(p);
       if constexpr (requires(ScriptClass *s) { s->OnUnload(); })
         obj->OnUnload();
+      // SAM-129: состояние в арену хоста ДО отмены задач и delete — новая
+      // версия восстановит совпавшие по имени+типу поля; висящие Spawn уже
+      // покрыты CancelByOwner + sweep ниже (корутины не переживают reload).
+      // Только когда новая версия это прочитает (WirePluginConfig): иначе
+      // low-level плагины без cfg засоряют одиночный stash чужими данными.
+      if constexpr (::fn::Reflectable<ScriptClass> &&
+                    ::dota::config::HasCfg<ScriptClass>) {
+        ::dota::config::StashInstance(*obj, name ? name : "");
+        ::dota::config::SaveIfCfg(*obj, name ? name : "");
+      }
       if (g_Api && g_Api->Jobs_CancelByOwner && g_PluginOwnerToken) {
         g_Api->Jobs_CancelByOwner(g_PluginOwnerToken);
       }
+      // Main-tick Spawn continuations evicted above never ran: free their
+      // quota blocks + Fn destructors here, otherwise they leak (Thunk is
+      // the only other path that releases them).
+      CancelOwnedSpawns(g_PluginOwnerToken);
       delete obj;
       CleanupPluginHooks();
       CleanupMenuCallbacks();

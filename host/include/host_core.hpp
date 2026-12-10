@@ -552,6 +552,18 @@ FENTANYL_HOST_API uint64_t FentanylGetMainTickJobDrainCount();
 FENTANYL_HOST_API bool FentanylJobsSetWorkerCount(uint32_t n);
 FENTANYL_HOST_API bool FentanylJobsSetWorkerCountForTest(uint32_t n);
 FENTANYL_HOST_API void FentanylJobsRestartPool();
+// --- Jobs R6 scheduling config + counters (SAM-121, host-only) ---
+// Конфиг планировщика задаёт владелец хоста (веса — не из манифеста плагина,
+// решение SAM-104). Без CoreApiTable и без bump версии сверх верба
+// Jobs_LastRejectReason: прямые экспорты DLL для хоста/тестов, как выше.
+FENTANYL_HOST_API bool FentanylJobsSetScheduling(uint32_t aging_k,
+                                                 uint32_t quantum,
+                                                 uint32_t max_queued);
+FENTANYL_HOST_API bool FentanylJobsSetOwnerWeight(uint64_t owner,
+                                                 uint32_t weight);
+FENTANYL_HOST_API uint64_t FentanylJobsOwnerCpuNsForTest(uint64_t owner);
+FENTANYL_HOST_API uint64_t FentanylJobsOwnerExpiredForTest(uint64_t owner);
+FENTANYL_HOST_API uint64_t FentanylJobsAgedPromotedForTest();
 
 // --- Engine interface resolver (host-only, additive exports) ---
 // No CoreApiTable entry and no kCurrentApiVersion bump: resolution is host

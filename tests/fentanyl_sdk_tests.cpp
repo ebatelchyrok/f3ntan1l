@@ -1,11 +1,15 @@
 #include <dota/coff_caps.hpp>
 #include <dota/dota.hpp>
+#include <dota/jobs.hpp>
 #include <dota/generated/game_event_fire.gen.hpp>
 #include <dota/generated/protobuf_messages.gen.hpp>
 #include <dota/net_messages.hpp>
+#include <dota/proto_wire.hpp>
 #include <fn/math.hpp>
+#include <fn/reflect.hpp>
 
 #include <Windows.h>
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cctype>
@@ -37,7 +41,12 @@
 #include "../plugins/sam63_farm_assist_low.cpp"
 #include "../plugins/sam63_map_aware_low.cpp"
 #include "../plugins/sam63_threat_par_low.cpp"
+#include "../plugins/sam126_lion_combo.cpp"
 #undef DOTA_SCRIPT
+
+// SAM-111: трейс-кольцо пула — header-only, зависит только от std/WinAPI.
+#include "../host/src/pool_trace.hpp"
+#include <memory> // make_unique для 2-МБ колец сьюта (не на стеке)
 
 namespace {
 
@@ -60,6 +69,12 @@ struct HostBindings {
   bool (*JobsSetWorkerCount)(uint32_t n) = nullptr;
   bool (*JobsSetWorkerCountForTest)(uint32_t n) = nullptr;
   void (*JobsRestartPool)() = nullptr;
+  bool (*JobsSetScheduling)(uint32_t aging_k, uint32_t quantum,
+                            uint32_t max_queued) = nullptr;
+  bool (*JobsSetOwnerWeight)(uint64_t owner, uint32_t weight) = nullptr;
+  uint64_t (*JobsOwnerCpuNs)(uint64_t owner) = nullptr;
+  uint64_t (*JobsOwnerExpired)(uint64_t owner) = nullptr;
+  uint64_t (*JobsAgedPromoted)() = nullptr;
 
   void (*MockReset)() = nullptr;
   void (*MockSetTime)(float game_time, float dota_time, int32_t game_state,
@@ -252,6 +267,16 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
          BindProc(h.module, "FentanylJobsSetWorkerCountForTest",
                   h.JobsSetWorkerCountForTest) &&
          BindProc(h.module, "FentanylJobsRestartPool", h.JobsRestartPool) &&
+         BindProc(h.module, "FentanylJobsSetScheduling",
+                  h.JobsSetScheduling) &&
+         BindProc(h.module, "FentanylJobsSetOwnerWeight",
+                  h.JobsSetOwnerWeight) &&
+         BindProc(h.module, "FentanylJobsOwnerCpuNsForTest",
+                  h.JobsOwnerCpuNs) &&
+         BindProc(h.module, "FentanylJobsOwnerExpiredForTest",
+                  h.JobsOwnerExpired) &&
+         BindProc(h.module, "FentanylJobsAgedPromotedForTest",
+                  h.JobsAgedPromoted) &&
          BindProc(h.module, "FentanylMockReset", h.MockReset) &&
          BindProc(h.module, "FentanylMockSetTime", h.MockSetTime) &&
          BindProc(h.module, "FentanylMockSpawnUnit", h.MockSpawnUnit) &&
@@ -11093,6 +11118,125 @@ bool RunSuite33(const HostBindings &host,
 }
 
 // ---------------------------------------------------------------------------
+// Suite SAM-140: Special<T> over constexpr kData (MockWorld).
+//
+// kData fixtures below mirror the checked-in ability_specials.gen.hpp rows
+// (VPK AbilityValues): dragon_slave cooldown 11/10/9/8 with the learned
+// special_bonus_unique_lina_1 delta (-3), laguna supercharge 0 base with a
+// +5 shard delta. Offline algebra (AtLevel/Base/Scepter/Shard/WithTalent)
+// is checked against the fixtures; the live conversion is cross-checked
+// against ReadSpecial (host table path), never against itself.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+constexpr float kSam140CdLevels[] = {11.0f, 10.0f, 9.0f, 8.0f};
+constexpr float kSam140CdTalent[] = {-3.0f};
+// Hashes come from the generated enums (raw KV key spellings, e.g.
+// lowercase "supercharge_duration"), never from re-typed literals.
+constexpr dota::SpecialData kSam140CdData = {
+    static_cast<dota::Hash32>(dota::SpecialKey::AbilityCooldown),
+    static_cast<dota::Hash32>(dota::AbilityId::SpecialBonusUniqueLina1),
+    {kSam140CdLevels, 4}, {kSam140CdTalent, 1}, {nullptr, 0}, {nullptr, 0}};
+constexpr float kSam140ScBase[] = {0.0f};
+constexpr float kSam140ScShard[] = {5.0f};
+constexpr dota::SpecialData kSam140ScData = {
+    static_cast<dota::Hash32>(dota::SpecialKey::SuperchargeDuration), 0u,
+    {kSam140ScBase, 1}, {nullptr, 0}, {nullptr, 0}, {kSam140ScShard, 1}};
+
+} // namespace
+
+bool RunSuiteSam140(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-140] Special<T> over kData...\n");
+  CHECK(sizeof(dota::Special<float>) <= 16);
+  host.MockReset();
+  host.MockSetTime(300.0f, 270.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo lina_info{};
+  lina_info.kind = EntityKind::Hero;
+  lina_info.team = Enum::TeamNum::Radiant;
+  lina_info.is_alive = true;
+  lina_info.is_dormant = false;
+  lina_info.pos = {0.0f, 0.0f, 128.0f};
+  lina_info.hp = 1000.0f;
+  lina_info.max_hp = 1000.0f;
+  lina_info.mana = 700.0f;
+  lina_info.max_mana = 700.0f;
+  lina_info.level = 25;
+  const uint64_t lina_raw = host.MockSpawnUnit(&lina_info, "npc_dota_hero_lina",
+                                               "C_DOTA_BaseNPC_Hero", true);
+
+  ActionInfo slave_info{};
+  slave_info.slot = 0;
+  slave_info.level = 3;
+  slave_info.is_learned = true;
+  slave_info.is_ready = true;
+  slave_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  const uint64_t slave_raw =
+      host.MockAddAction(lina_raw, &slave_info, "lina_dragon_slave", 0, 0);
+
+  ActionInfo laguna_info{};
+  laguna_info.slot = 3;
+  laguna_info.level = 1;
+  laguna_info.is_learned = true;
+  laguna_info.is_ready = true;
+  laguna_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  const uint64_t laguna_raw =
+      host.MockAddAction(lina_raw, &laguna_info, "lina_laguna_blade", 0, 0);
+
+  host.Tick(1, 0.033f);
+
+  CAbility slave(Handle{slave_raw});
+  dota::Special<Duration> cd(Handle{slave_raw}, &kSam140CdData);
+  dota::Special<float> sc(Handle{laguna_raw}, &kSam140ScData);
+
+  // Table sampling: level 3 of 11/10/9/8, out-of-range clamps to the run.
+  CHECK(cd.AtLevel(1) == Duration{11.0f});
+  CHECK(cd.AtLevel(3) == Duration{9.0f});
+  CHECK(cd.AtLevel(99) == Duration{8.0f});
+  CHECK(cd.Base() == Duration{9.0f});
+  // No scepter/shard upgrade in the data: empty options.
+  CHECK(!cd.Scepter().HasValue());
+  CHECK(!cd.Shard().HasValue());
+  // Talent not learned yet: hypothetical bonus applies offline only.
+  CHECK(cd.WithTalent() == Duration{6.0f});
+  // Live conversion matches the host table path (no talent).
+  CHECK(static_cast<Duration>(cd) == slave.Special(SpecialKey::AbilityCooldown));
+  CHECK(static_cast<Duration>(cd) == Duration{9.0f});
+
+  // Learned talent: live value drops by the recorded delta, table views
+  // stay put, WithTalent matches the live value.
+  ActionInfo talent_info{};
+  talent_info.slot = 11;
+  talent_info.level = 1;
+  talent_info.is_learned = true;
+  talent_info.is_ready = true;
+  host.MockAddAction(lina_raw, &talent_info, "special_bonus_unique_lina_1", 0, 0);
+  host.Tick(1, 0.033f);
+  CHECK(static_cast<Duration>(cd) == Duration{6.0f});
+  CHECK(static_cast<Duration>(cd) == cd.WithTalent());
+  CHECK(cd.Base() == Duration{9.0f});
+  CHECK(cd.AtLevel(3) == Duration{9.0f});
+
+  // Shard delta without a Shard on the hero: offline view sees it, live
+  // value does not until the hero picks the Shard up.
+  CHECK(sc.AtLevel(1) == 0.0f);
+  CHECK(!sc.Scepter().HasValue());
+  CHECK(sc.Shard().HasValue());
+  CHECK(*sc.Shard() == 5.0f);
+  CHECK(static_cast<float>(sc) == 0.0f);
+  SetSchema(host, lina_raw, "m_bHasShard", true);
+  host.Tick(1, 0.033f);
+  CHECK(static_cast<float>(sc) == 5.0f);
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite SAM-140] PASSED\n");
+  return true;
+}
+
+// ---------------------------------------------------------------------------
 // Suite 34: engine interface resolver.
 //
 // Headless: no engine module is loaded in the test process, so the suite
@@ -13087,6 +13231,244 @@ bool RunSuite41(const HostBindings &host,
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   host.MockReset();
   std::printf("[Suite 41] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE 43: SAM-126 Plugin<T> ====================
+// Новая форма плагина исполняется здесь напрямую: класс включён в TU,
+// проводка — через Plugin<Sam126LionCombo>::Register (та же, что порождает
+// DotaPluginEntry в plugins/sam126_lion_combo.cpp).
+bool RunSuite43Sam126(const HostBindings &host,
+                      const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 43] SAM-126 Plugin<T> (phased orders, RAII unload)...\n");
+  const auto saved_phase = dota::PhaseBeacon::Current();
+  host.MockReset();
+  host.MockSetTime(300.0f, 270.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo lion_info{};
+  lion_info.kind = EntityKind::Hero;
+  lion_info.team = Team::Radiant;
+  lion_info.is_alive = true;
+  lion_info.is_dormant = false;
+  lion_info.pos = {0.0f, 0.0f, 128.0f};
+  lion_info.hp = 850.0f;
+  lion_info.max_hp = 1000.0f;
+  lion_info.mana = 600.0f;
+  lion_info.max_mana = 700.0f;
+  lion_info.move_speed = 300.0f;
+  lion_info.attack_range = 670;
+  lion_info.level = 6;
+  const uint64_t lion_raw = host.MockSpawnUnit(&lion_info, "npc_dota_hero_lion",
+                                               "C_DOTA_BaseNPC_Hero", true);
+
+  ActionInfo finger_info{};
+  finger_info.slot = 3;
+  finger_info.level = 1;
+  finger_info.is_learned = true;
+  finger_info.is_ready = true;
+  finger_info.mana_cost = 200.0f;
+  finger_info.cast_range = 900.0f;
+  finger_info.cast_point = 0.3f;
+  finger_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  const uint64_t finger_raw =
+      host.MockAddAction(lion_raw, &finger_info, "lion_finger_of_death", 0, 0);
+  host.MockSetSpecialValue(finger_raw,
+                           static_cast<uint32_t>(SpecialKey::Damage), 600.0f);
+  host.MockSetActionCooldown(finger_raw, 0.0f, 0.0f);
+
+  HeroInfo axe_info{};
+  axe_info.kind = EntityKind::Hero;
+  axe_info.team = Team::Dire;
+  axe_info.is_alive = true;
+  axe_info.is_dormant = false;
+  axe_info.pos = {420.0f, 0.0f, 128.0f};
+  axe_info.hp = 400.0f;
+  axe_info.max_hp = 1000.0f;
+  axe_info.mana = 300.0f;
+  axe_info.max_mana = 300.0f;
+  axe_info.move_speed = 310.0f;
+  axe_info.attack_range = 150;
+  axe_info.level = 6;
+  const uint64_t axe_raw = host.MockSpawnUnit(&axe_info, "npc_dota_hero_axe",
+                                              "C_DOTA_BaseNPC_Hero", false);
+  host.Tick(1, 0.033f);
+  (void)PopAllOrders(host);
+
+  const size_t hooks_base = detail::g_PluginSubscriptions.hook_count;
+  dota::Plugin<Sam126LionCombo> desc{.name = "Lion combo", .lane_weight = 1};
+  dota::PluginCallbacks cb{};
+  CHECK(desc.Register(api, &cb));
+  CHECK(cb.instance != nullptr);
+  CHECK(cb.OnLoad(cb.instance));
+  auto *plug = static_cast<Sam126LionCombo *>(cb.instance);
+  CHECK(detail::g_PluginSubscriptions.hook_count > hooks_base);
+
+  // Фаза Think: решение принято и отложено, ордеров нет.
+  OrderEvent got[4]{};
+  dota::PhaseBeacon::SetCurrent(dota::TickPhase::Think);
+  api->Hook_Publish(Topic::OnUpdate, nullptr, 0);
+  CHECK(host.MockPopOrders(got, 4) == 0);
+  CHECK(plug->PendingSize() == 1);
+
+  // Фаза Orders: ровно один CastTarget по цели, маяк — Orders.
+  dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
+  api->Hook_Publish(Topic::OnUpdate, nullptr, 0);
+  CHECK(host.MockPopOrders(got, 4) == 1);
+  CHECK(got[0].order == Enum::UnitOrder::CastTarget);
+  CHECK(got[0].issuer == Handle{lion_raw});
+  CHECK(got[0].ability == Handle{finger_raw});
+  CHECK(got[0].target_unit == Handle{axe_raw});
+  CHECK(plug->PendingSize() == 0);
+
+  // Tick::Spawn: висящие продолжения (callable + корутина §3.1) не текут,
+  // если выгрузка застала их в очереди: Jobs_CancelByOwner дропает очередь
+  // без вызова Thunk, квоту и деструктор Fn возвращает sweep трекера.
+  const size_t quota_before_spawn = api->Crt_GetQuotaUsedBytes();
+  dota::Tick<dota::TickPhase::Think> think_tick{};
+  think_tick.Spawn([]() noexcept {});
+  think_tick.Spawn(dota::Task<void>::Completed());
+  CHECK(api->Crt_GetQuotaUsedBytes() > quota_before_spawn);
+
+  // Выгрузка: OnUnload + снятие всех подписок плагина. Дальнейшие
+  // публикации топиков — тишина (подписки мертвы, падений нет).
+  cb.OnUnload(cb.instance);
+  CHECK(detail::g_PluginSubscriptions.hook_count == hooks_base);
+  dota::PhaseBeacon::SetCurrent(dota::TickPhase::Think);
+  api->Hook_Publish(Topic::OnUpdate, nullptr, 0);
+  dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
+  api->Hook_Publish(Topic::OnUpdate, nullptr, 0);
+  CHECK(host.MockPopOrders(got, 4) == 0);
+
+  dota::PhaseBeacon::SetCurrent(saved_phase);
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  host.MockReset();
+  std::printf("[Suite 43] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE SAM-129 (Config→меню/persist, hot reload) ===
+enum class Sam129Mode : int32_t { Off = 0, Soft = 1, Hard = 2 };
+static constexpr std::string_view kSam129ModeLabels[] = {"Off", "Soft",
+                                                         "Hard"};
+
+struct Sam129CfgV1 {
+  config::Toggle enabled{true};
+  config::Slider<Distance> radius{900_u, 300_u, 1500_u};
+  config::Key key{static_cast<int32_t>(Enum::KeyCode::Space)};
+  config::Choice<Sam129Mode> mode{Sam129Mode::Soft, kSam129ModeLabels};
+  config::PriorityList<AbilityId> order{AbilityId::LionImpale,
+                                        AbilityId::LionVoodoo};
+  const char *radius_label = "Radius";
+  int loops = 3;
+  float factor = 1.5f;
+};
+struct Sam129PlugV1 {
+  Sam129CfgV1 cfg{};
+  int hits = 0;
+  float acc = 0.0f;
+};
+
+// v2: radius сменил тип (Slider->Toggle), order/factor удалены (factor был
+// float — имя переиспользовано под int), extra/fresh — новые поля.
+struct Sam129CfgV2 {
+  config::Toggle enabled{true};
+  config::Toggle radius{false};
+  config::Key key{static_cast<int32_t>(Enum::KeyCode::Space)};
+  config::Choice<Sam129Mode> mode{Sam129Mode::Off, kSam129ModeLabels};
+  const char *radius_label = "Radius";
+  int loops = 0;
+  int factor = 0;
+  config::Slider<float> extra{1.0f, 0.0f, 2.0f};
+};
+struct Sam129PlugV2 {
+  Sam129CfgV2 cfg{};
+  int hits = 0;
+  float acc = 0.0f;
+  int fresh = 42;
+};
+
+static bool g_sam129_task_ran = false;
+
+bool RunSuiteSam129(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-129] Config menu/persist + hot reload...\n");
+  host.MockReset();
+  (void)PopAllOrders(host);
+
+  // 1. Дерево виджетов из Config всех типов + подписи.
+  dota::Plugin<Sam129PlugV1> desc1{.name = "SAM-129 cfg", .lane_weight = 1};
+  dota::PluginCallbacks cb1{};
+  CHECK(desc1.Register(api, &cb1));
+  CHECK(cb1.instance != nullptr);
+  CHECK(cb1.OnLoad(cb1.instance));
+  auto *p1 = static_cast<Sam129PlugV1 *>(cb1.instance);
+  CHECK(p1->cfg.enabled.widget_ != 0);
+  CHECK(p1->cfg.radius.widget_ != 0);
+  CHECK(p1->cfg.key.widget_ != 0);
+  CHECK(p1->cfg.mode.widget_ != 0);
+  CHECK(p1->cfg.order.widget_ != 0);
+  CHECK(api->Menu_GetBool(p1->cfg.enabled.widget_) == true);
+  CHECK(api->Menu_GetFloat(p1->cfg.radius.widget_) == 900.0f);
+  CHECK(api->Menu_GetInt(p1->cfg.mode.widget_) == 1); // Soft
+  Hash32 got_order[8]{};
+  CHECK(api->Menu_GetPriorityOrder(p1->cfg.order.widget_, got_order, 8) == 2);
+  CHECK(got_order[0] == static_cast<Hash32>(AbilityId::LionImpale));
+  CHECK(got_order[1] == static_cast<Hash32>(AbilityId::LionVoodoo));
+  CHECK(config::FieldLabel(p1->cfg, "radius") == "Radius");
+  CHECK(config::FieldLabel(p1->cfg, "enabled") == "enabled");
+
+  // 2. Persist: изменить -> сохранить -> сбросить -> загрузить.
+  p1->cfg.enabled.Set(false);
+  p1->cfg.radius.Set(Distance{1200.0f});
+  p1->cfg.mode.Set(Sam129Mode::Hard);
+  p1->hits = 7;
+  CHECK(config::SavePersisted(p1->cfg, "SAM-129 cfg"));
+  Sam129CfgV1 fresh_cfg{};
+  CHECK(config::LoadPersisted(fresh_cfg, "SAM-129 cfg"));
+  CHECK(fresh_cfg.enabled.Get() == false);
+  CHECK(fresh_cfg.radius.Get().units == 1200.0f);
+  CHECK(fresh_cfg.mode.Get() == Sam129Mode::Hard);
+  CHECK(fresh_cfg.loops == 3);
+
+  // 3. Hot reload v1 -> v2: совпавшие имя+тип перенесены, новое по
+  // умолчанию, удалённое/со сменой типа — в лог без ошибки.
+  // OnUnload кладёт stash в арену хоста и сохраняет persist.
+  cb1.OnUnload(cb1.instance);
+  dota::Plugin<Sam129PlugV2> desc2{.name = "SAM-129 cfg", .lane_weight = 1};
+  dota::PluginCallbacks cb2{};
+  CHECK(desc2.Register(api, &cb2));
+  CHECK(cb2.OnLoad(cb2.instance));
+  auto *p2 = static_cast<Sam129PlugV2 *>(cb2.instance);
+  CHECK(p2->hits == 7);                    // состояние пережило reload
+  CHECK(p2->cfg.enabled.Get() == false);   // Toggle совпал
+  CHECK(p2->cfg.mode.Get() == Sam129Mode::Hard);
+  CHECK(p2->cfg.loops == 3);
+  CHECK(p2->cfg.radius.Get() == false);    // тип сменён: default, не мусор
+  CHECK(p2->cfg.factor == 0);              // float->int: default
+  CHECK(p2->cfg.extra.Get() == 1.0f);      // новое поле: default
+  CHECK(p2->fresh == 42);
+  cb2.OnUnload(cb2.instance);
+
+  // 4. Задачи в полёте отменены: ни одна не исполнилась после выгрузки.
+  dota::Plugin<Sam129PlugV1> desc3{.name = "SAM-129 tasks", .lane_weight = 1};
+  dota::PluginCallbacks cb3{};
+  CHECK(desc3.Register(api, &cb3));
+  CHECK(cb3.OnLoad(cb3.instance));
+  const size_t quota_before = api->Crt_GetQuotaUsedBytes();
+  g_sam129_task_ran = false;
+  dota::Tick<dota::TickPhase::Think> think_tick{};
+  think_tick.Spawn([]() noexcept { g_sam129_task_ran = true; });
+  think_tick.Spawn(dota::Task<void>::Completed());
+  CHECK(api->Crt_GetQuotaUsedBytes() > quota_before);
+  cb3.OnUnload(cb3.instance);
+  for (uint32_t t = 2; t < 7; ++t)
+    host.Tick(t, 0.033f);
+  CHECK(!g_sam129_task_ran);
+  CHECK(api->Crt_GetQuotaUsedBytes() == quota_before);
+
+  host.MockReset();
+  std::printf("[Suite SAM-129] PASSED\n");
   return true;
 }
 
@@ -15630,6 +16012,858 @@ bool RunSuite86Sam86(const HostBindings &host) {
 } // namespace
 } // namespace
 
+// ==================== SUITE 113 (SAM-113): fn::reflect runtime ============
+// Counts, names and iteration order at runtime (compile-time halves live in
+// tests/reflect_probe.cpp): 0/1/2-field structs, exact names, non-const
+// ForEachField mutation in declaration order, const ForEachField read.
+bool RunSuite113Sam113() {
+  std::printf("[Suite 113] SAM-113 fn::reflect: counts, names, mutation...\n");
+  struct Empty {};
+  struct One {
+    int only;
+  };
+  struct Two {
+    int x;
+    float y;
+  };
+  CHECK(fn::reflect::FieldCount<Empty> == 0u);
+  CHECK(fn::reflect::FieldCount<One> == 1u);
+  CHECK(fn::reflect::FieldCount<Two> == 2u);
+  CHECK(fn::reflect::FieldName<One, 0> == "only");
+  CHECK(fn::reflect::FieldName<Two, 0> == "x");
+  CHECK(fn::reflect::FieldName<Two, 1> == "y");
+  // Mutable iteration changes fields in declaration order.
+  {
+    Two t{1, 2.0f};
+    std::string_view names[2] = {};
+    size_t n = 0;
+    fn::reflect::ForEachField(t, [&](std::string_view name, auto& field) {
+      names[n++] = name;
+      field += 10;
+    });
+    CHECK(n == 2u);
+    CHECK(t.x == 11 && t.y == 12.0f);
+    CHECK(names[0] == "x" && names[1] == "y");
+  }
+  // Const iteration only reads.
+  {
+    const Two t{3, 4.0f};
+    float sum = 0.0f;
+    size_t n = 0;
+    fn::reflect::ForEachField(t, [&](std::string_view, const auto& field) {
+      sum += static_cast<float>(field);
+      ++n;
+    });
+    CHECK(n == 2u && sum == 7.0f);
+  }
+  std::printf("[Suite 113] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE 94 (SAM-94): protobuf wire views + view taps ==
+// Typed zero-copy views over protobuf game messages (dota::proto, CRT-free,
+// no allocator) + wire-aware interceptors with RAII unsubscribe. Suite 35
+// covers struct-cast taps over raw words; this suite covers real wire bytes.
+bool RunSuite94Sam94(const HostBindings &host,
+                     const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 94] SAM-94 protobuf wire views + view interceptors...\n");
+  static_assert(std::is_trivially_copyable_v<proto::WireReader>);
+  static_assert(std::is_trivially_copyable_v<proto::WireWriter>);
+  static_assert(std::is_trivially_copyable_v<proto::ProtoView>);
+  static_assert(proto::TypedMsgView<gcmsg::CMsgGCMatchDetailsRequest>::kMsgId ==
+                7095u);
+
+  // 1. Varint boundaries round-trip through a caller-owned buffer only.
+  {
+    const uint64_t kCases[] = {0u,        1u,          127u,        128u,
+                               300u,      0xFFFFFFFFull,
+                               0xFFFFFFFFFFFFFFFFull};
+    for (size_t i = 0; i < sizeof(kCases) / sizeof(kCases[0]); ++i) {
+      const uint64_t want = kCases[i];
+      uint8_t buf[10]{};
+      proto::WireWriter w{buf, sizeof(buf)};
+      CHECK(w.WriteVarint(want));
+      CHECK(w.Ok());
+      proto::WireReader r{buf, w.Size()};
+      uint64_t got = 0;
+      CHECK(r.ReadVarint(got));
+      CHECK(r.Done());
+      CHECK(got == want);
+    }
+    // 2^64 - 1 takes exactly 10 bytes; overflow is sticky fail-closed.
+    {
+      uint8_t buf[10]{};
+      proto::WireWriter w{buf, sizeof(buf)};
+      CHECK(w.WriteVarint(0xFFFFFFFFFFFFFFFFull));
+      CHECK(w.Size() == 10);
+      uint8_t tiny[1]{};
+      proto::WireWriter o{tiny, sizeof(tiny)};
+      CHECK(!o.WriteVarint(300u));
+      CHECK(!o.Ok());
+    }
+  }
+
+  // 2. Synthetic message: field 1 is the real match_id number from the
+  // committed GameIR snapshot; fields 2/3/9 are test-local. Unknown field 9
+  // is skipped, the repeated field 1 keeps the last value (protobuf
+  // semantics), wire mismatches report not-found.
+  {
+    constexpr int kMatchId =
+        proto::CMsgGCMatchDetailsRequest_fields::match_id;
+    CHECK(kMatchId == 1);
+    uint8_t buf[64]{};
+    proto::WireWriter w{buf, sizeof(buf)};
+    CHECK(w.WriteTag(1, proto::WireType::Varint));
+    CHECK(w.WriteVarint(987654321012345ull));
+    CHECK(w.WriteTag(9, proto::WireType::Varint));
+    CHECK(w.WriteVarint(7u));
+    const char kName[] = "dota";
+    CHECK(w.WriteTag(2, proto::WireType::Len));
+    CHECK(w.WriteBytes(kName, 4));
+    CHECK(w.WriteTag(3, proto::WireType::Fixed32));
+    CHECK(w.WriteFixed32(0xAABBCCDDu));
+    CHECK(w.WriteTag(1, proto::WireType::Varint));
+    CHECK(w.WriteVarint(111u));
+    CHECK(w.Ok());
+    const proto::ProtoView v{buf, w.Size()};
+    CHECK(v.Valid());
+    uint64_t match = 0;
+    CHECK(v.FindVarint(1, match));
+    CHECK(match == 111u);
+    uint32_t match32 = 0;
+    CHECK(v.FindVarint32(1, match32));
+    CHECK(match32 == 111u);
+    const uint8_t *bytes = nullptr;
+    size_t nbytes = 0;
+    CHECK(v.FindBytes(2, bytes, nbytes));
+    CHECK(nbytes == 4);
+    CHECK(bytes != nullptr);
+    CHECK(bytes[0] == 'd');
+    CHECK(bytes[3] == 'a');
+    uint32_t fixed = 0;
+    CHECK(v.FindFixed32(3, fixed));
+    CHECK(fixed == 0xAABBCCDDu);
+    uint64_t absent = 0;
+    CHECK(!v.FindVarint(4, absent));
+    uint32_t mismatch = 0;
+    CHECK(!v.FindFixed32(1, mismatch));
+    uint64_t mismatch64 = 0;
+    CHECK(!v.FindFixed64(1, mismatch64));
+  }
+
+  // 3. Real wire bytes (spec encoding of match_id = 150 with an unknown
+  // field): 08 96 01 48 07 12 04 "dota". Truncations fail closed.
+  {
+    const uint8_t kReal[] = {0x08, 0x96, 0x01, 0x48, 0x07, 0x12,
+                             0x04, 0x64, 0x6F, 0x74, 0x61};
+    const proto::ProtoView v{kReal, sizeof(kReal)};
+    CHECK(v.Valid());
+    uint64_t match = 0;
+    CHECK(v.FindVarint(1, match));
+    CHECK(match == 150u);
+    const proto::ProtoView cut{kReal, sizeof(kReal) - 1};
+    CHECK(!cut.Valid());
+    CHECK(!cut.FindVarint(1, match));
+    const proto::ProtoView cutTag{kReal, 1};
+    CHECK(!cutTag.Valid());
+    CHECK(!cutTag.FindVarint(1, match));
+    const proto::ProtoView empty{nullptr, 0};
+    CHECK(empty.Valid());
+    CHECK(!empty.FindVarint(1, match));
+  }
+
+  // 4. Loopback through MockWorld: the view tap decodes wire bytes, Drop
+  // absorbs, Unintercept detaches, and the RAII guard unsubscribes on scope
+  // exit (AGENTS.md p.3).
+  {
+    using Msg = gcmsg::CMsgGCMatchDetailsRequest;
+    const uint32_t kId = proto::TypedMsgView<Msg>::kMsgId;
+    const uint8_t kReq[] = {0x08, 0x96, 0x01};
+    int seen = 0;
+    uint64_t match = 0;
+    bool absorb = false;
+    const uint64_t id = net::InterceptRecvView<Msg>(
+        [&](const proto::ProtoView &v) -> net::PacketAction {
+          uint64_t m = 0;
+          if (v.FindVarint(1, m)) {
+            ++seen;
+            match = m;
+          }
+          return absorb ? net::PacketAction::Drop : net::PacketAction::Pass;
+        });
+    CHECK(id != 0u);
+    api->Net_SpoofRecvPacket(kId, kReq, sizeof(kReq));
+    CHECK(seen == 1);
+    CHECK(match == 150u);
+    absorb = true;
+    api->Net_SpoofRecvPacket(kId, kReq, sizeof(kReq));
+    CHECK(seen == 2);
+    net::Unintercept(id);
+    api->Net_SpoofRecvPacket(kId, kReq, sizeof(kReq));
+    CHECK(seen == 2);
+    {
+      dota::ScopedNetRecvView<Msg> guard(
+          [&](const proto::ProtoView &) -> net::PacketAction {
+            ++seen;
+            return net::PacketAction::Pass;
+          });
+      CHECK(static_cast<bool>(guard));
+      api->Net_SpoofRecvPacket(kId, kReq, sizeof(kReq));
+      CHECK(seen == 3);
+    }
+    api->Net_SpoofRecvPacket(kId, kReq, sizeof(kReq));
+    CHECK(seen == 3);
+  }
+
+  (void)host;
+  std::printf("[Suite 94] PASSED\n");
+  return true;
+}
+
+// SAM-111: юнит-тест трейс-кольца пула (переполнение/заворот, параллельная
+// запись из 8 потоков в одно кольцо, флаг выключения, снятие с регистрации).
+// Штатно кольцо — single-producer на поток; конкурентная запись в одно кольцо
+// допустима (слоты раздаются через fetch_add), точное чтение — после join.
+bool RunSuitePoolTraceRing() {
+  std::printf("[Suite PoolTrace] host pool trace ring...\\n");
+  CHECK(sizeof(host::PoolTraceEvent) == 32);
+
+  // 1. Переполнение и заворот: пишем больше ёмкости, монотонные номера целы.
+  // Кольцо 2 МБ — только в куче, не на стеке.
+  {
+    auto ring = std::make_unique<host::PoolTraceRing>();
+    const uint64_t n =
+        host::PoolTraceRing::kCapacity + 1000u; // 64K + хвост
+    for (uint64_t i = 0; i < n; ++i)
+      ring->Record(static_cast<uint32_t>(host::PoolTraceKind::Start), 0xA11CE,
+                   i, 3);
+    CHECK(ring->Head() == n);
+    CHECK(ring->At(n - 1).job_id == n - 1);
+    CHECK(ring->At(n - 1).kind ==
+          static_cast<uint32_t>(host::PoolTraceKind::Start));
+    CHECK(ring->At(n - host::PoolTraceRing::kCapacity).job_id ==
+          n - host::PoolTraceRing::kCapacity);
+  }
+
+  // 2. Параллельная запись из 8 потоков в ОДНО общее кольцо: каждый пишет
+  // свой диапазон job_id; слоты не пересекаются (fetch_add), события целы.
+  // Читаем только после join (живой конкурентный читатель — best-effort).
+  // 8 × 8000 = 64000 < 64K: без заворота, виден каждый job_id ровно один раз.
+  // Кольцо 2 МБ — только в куче, не на стеке.
+  {
+    constexpr int kThreads = 8;
+    constexpr uint64_t kPerThread = 8000;
+    constexpr uint64_t kTotal = static_cast<uint64_t>(kThreads) * kPerThread;
+    auto ring = std::make_unique<host::PoolTraceRing>();
+    std::atomic<uint64_t> go{0};
+    std::vector<std::thread> th;
+    for (int t = 0; t < kThreads; ++t) {
+      th.emplace_back([t, &ring, &go] {
+        while (!go.load(std::memory_order_acquire))
+          std::this_thread::yield();
+        for (uint64_t i = 0; i < kPerThread; ++i)
+          ring->Record(static_cast<uint32_t>(host::PoolTraceKind::Submit),
+                       static_cast<uint64_t>(t),
+                       static_cast<uint64_t>(t) * kPerThread + i,
+                       static_cast<uint32_t>(t));
+      });
+    }
+    go.store(1, std::memory_order_release);
+    for (auto &t : th)
+      t.join();
+    CHECK(ring->Head() == kTotal);
+    std::vector<char> seen(kTotal, 0);
+    for (uint64_t i = 0; i < kTotal; ++i) {
+      const host::PoolTraceEvent &e = ring->At(i);
+      CHECK(e.kind == static_cast<uint32_t>(host::PoolTraceKind::Submit));
+      CHECK(e.job_id < kTotal);
+      if (e.job_id >= kTotal || seen[e.job_id] != 0) {
+        CHECK(false);
+      }
+      seen[e.job_id] = 1;
+      if (e.owner_token != e.job_id / kPerThread ||
+          e.worker_or_cpu !=
+              static_cast<uint32_t>(e.job_id / kPerThread)) {
+        CHECK(false);
+      }
+    }
+  }
+
+  // 3. Кольца разных потоков изолированы (ThisThread-кольцо своё у каждого),
+  // вышедший поток снимается с регистрации (без висячих указателей).
+  {
+    host::PoolTraceRing *r0 = &host::ThisThreadPoolTraceRing();
+    host::PoolTraceRing *r1 = nullptr;
+    std::thread th([&r1] { r1 = &host::ThisThreadPoolTraceRing(); });
+    th.join();
+    CHECK(r1 != nullptr && r1 != r0);
+    {
+      std::lock_guard<std::mutex> lock(host::PoolTraceRingsMutex());
+      const auto &v = host::PoolTraceRings();
+      CHECK(std::find(v.begin(), v.end(), r1) == v.end());
+      CHECK(std::find(v.begin(), v.end(), r0) != v.end());
+    }
+  }
+
+  // 4. Выключенный флаг — ни одной записи (одна проверка, без памяти).
+  {
+    const bool was = host::PoolTraceEnabled();
+    host::PoolTraceRing &ring = host::ThisThreadPoolTraceRing();
+    const uint64_t before = ring.Head();
+    host::SetPoolTraceEnabled(false);
+    host::RecordPoolTrace(static_cast<uint32_t>(host::PoolTraceKind::Submit),
+                          1, 2, 3);
+    CHECK(ring.Head() == before);
+    host::SetPoolTraceEnabled(true);
+    host::RecordPoolTrace(static_cast<uint32_t>(host::PoolTraceKind::Submit),
+                          1, 2, 3);
+    CHECK(ring.Head() == before + 1);
+    host::SetPoolTraceEnabled(was);
+  }
+
+  std::printf("[Suite PoolTrace] PASSED\\n");
+  return true;
+}
+
+// SAM-121 (R6): детерминированные тесты приёмки планировщика. Часы и тики
+// поддельные (host.Tick задаёт pool_tick_ абсолютно), воркер один
+// (JobsSetWorkerCountForTest(1)), очереди фиксируются гейтом (Critical-задача
+// на Sleep-гейте): порядок исполнения определяется только политикой
+// планировщика, а не гонкой потоков. Wall-clock используется только в
+// таймаутах ожидания (с запасом на CI-стенд).
+namespace suite121 {
+
+struct SeqCtx {
+  std::atomic<int> *global = nullptr; // глобальный порядок исполнения
+  std::atomic<int> *mine = nullptr;   // слот задачи (-1 = не исполнена)
+  std::atomic<int> *done = nullptr;   // счётчик owner (nullable)
+};
+
+void SeqThunk(void *ctx) noexcept {
+  auto *c = static_cast<SeqCtx *>(ctx);
+  c->mine->store(c->global->fetch_add(1, std::memory_order_acq_rel),
+                 std::memory_order_release);
+  if (c->done)
+    c->done->fetch_add(1, std::memory_order_acq_rel);
+}
+
+void NoopThunk(void * /*ctx*/) noexcept {}
+
+struct FlagCtx {
+  std::atomic<int> *flag = nullptr;
+};
+
+void FlagThunk(void *ctx) noexcept {
+  static_cast<FlagCtx *>(ctx)->flag->store(1, std::memory_order_release);
+}
+
+struct BusyCtx {
+  uint64_t ms = 0; // крутить не меньше ms (GetTickCount64 — грубо, но оба
+};                 // счётчика (CPU и трейс) меряют факт — сходимость не зависит
+
+void BusyThunk(void *ctx) noexcept {
+  const uint64_t want = static_cast<BusyCtx *>(ctx)->ms;
+  const uint64_t t0 = GetTickCount64();
+  volatile uint64_t sink = 0;
+  while (GetTickCount64() - t0 < want)
+    sink += GetTickCount64();
+  (void)sink;
+}
+
+struct BoostOuterCtx {
+  const dota::detail::CoreApiTable *api = nullptr;
+  dota::JobsTaskDesc *t_desc = nullptr; // Background-задача (живёт у вызывающего)
+  std::atomic<int> *global = nullptr;
+  std::atomic<int> *mark_start = nullptr;
+  std::atomic<int> *mark_end = nullptr;
+};
+
+void BoostOuterThunk(void *ctx) noexcept {
+  auto *c = static_cast<BoostOuterCtx *>(ctx);
+  c->mark_start->store(c->global->fetch_add(1, std::memory_order_acq_rel),
+                       std::memory_order_release);
+  const uint64_t h = c->api->Jobs_Spawn(c->t_desc);
+  if (h != 0)
+    c->api->Jobs_Join2(h, 0); // из задачи пула: MaybeBoost + helping
+  c->mark_end->store(c->global->fetch_add(1, std::memory_order_acq_rel),
+                     std::memory_order_release);
+}
+
+bool WaitDone(const std::atomic<int> &f, int want, uint64_t timeout_ms) {
+  const uint64_t t0 = GetTickCount64();
+  while (f.load(std::memory_order_acquire) != want) {
+    if (GetTickCount64() - t0 > timeout_ms)
+      return false;
+    Sleep(1);
+  }
+  return true;
+}
+
+} // namespace suite121
+
+bool RunSuite121_R6(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  using namespace suite121;
+  std::printf("[Suite 121] SAM-121 R6 scheduler: EDF/expired/aging/DRR/boost/"
+              "admission/CPU...\\n");
+  CHECK(api->Jobs_Spawn != nullptr);
+  CHECK(api->Jobs_Join2 != nullptr);
+  CHECK(api->Jobs_LaneSubmit != nullptr);
+  CHECK(api->Jobs_LastRejectReason != nullptr);
+  CHECK(host.JobsSetWorkerCountForTest != nullptr);
+  CHECK(host.JobsSetScheduling != nullptr);
+  CHECK(host.JobsSetOwnerWeight != nullptr);
+  CHECK(host.JobsOwnerCpuNs != nullptr);
+  CHECK(host.JobsOwnerExpired != nullptr);
+  CHECK(host.JobsAgedPromoted != nullptr);
+
+  host.JobsRestartPool();
+  CHECK(host.JobsSetWorkerCountForTest(1));
+
+  // 1. EDF: дедлайны 5,3,9 + без дедлайна (и чужие owner) — порядок 3,5,9,none.
+  {
+    CHECK(host.JobsSetScheduling(8, 1, 4096));
+    host.Tick(100000, 0.033f);
+    std::atomic<int> gate{0}, started{0}, gdone{0};
+    suite57::GateCtx gctx{&gate, &started, &gdone};
+    dota::JobsTaskDesc dg{};
+    dg.fn = &suite57::GateThunk;
+    dg.ctx = &gctx;
+    dg.owner_token = 0xE000ULL;
+    dg.lane = 0;
+    const uint64_t gh = api->Jobs_Spawn(&dg);
+    CHECK(gh != 0);
+    CHECK(WaitDone(started, 1, 10000)); // воркер висит на гейте
+    std::atomic<int> global{0}; // гейт порядок не пишет — нумерация с 0
+    std::atomic<int> s1{-1}, s2{-1}, s3{-1}, s4{-1}, s5{-1}, s6{-1};
+    std::atomic<int> done{0};
+    suite121::SeqCtx c1{&global, &s1, &done}, c2{&global, &s2, &done},
+        c3{&global, &s3, &done}, c4{&global, &s4, &done},
+        c5{&global, &s5, &done}, c6{&global, &s6, &done};
+    auto mk = [&](suite121::SeqCtx *c, uint64_t owner,
+                  uint32_t dl) -> uint64_t {
+      dota::JobsTaskDesc d{};
+      d.fn = &suite121::SeqThunk;
+      d.ctx = c;
+      d.owner_token = owner;
+      d.deadline_tick = dl;
+      d.lane = 0;
+      return api->Jobs_Spawn(&d);
+    };
+    const uint64_t h1 = mk(&c1, 0xE001ULL, 100005);
+    const uint64_t h2 = mk(&c2, 0xE001ULL, 100003);
+    const uint64_t h3 = mk(&c3, 0xE001ULL, 100009);
+    const uint64_t h4 = mk(&c4, 0xE001ULL, 0); // без дедлайна — последний
+    const uint64_t h5 = mk(&c5, 0xE002ULL, 100004); // чужой owner
+    const uint64_t h6 = mk(&c6, 0xE003ULL, 100002); // чужой owner, раньше всех
+    CHECK(h1 != 0 && h2 != 0 && h3 != 0 && h4 != 0 && h5 != 0 && h6 != 0);
+    gate.store(1, std::memory_order_release);
+    api->Jobs_Join2(gh, 0);
+    api->Jobs_Join2(h1, 0);
+    api->Jobs_Join2(h2, 0);
+    api->Jobs_Join2(h3, 0);
+    api->Jobs_Join2(h4, 0);
+    api->Jobs_Join2(h5, 0);
+    api->Jobs_Join2(h6, 0);
+    CHECK(done.load(std::memory_order_acquire) == 6);
+    // Глобальный EDF поверх owner: 100002, 100003, 100004, 100005, 100009, none.
+    CHECK(s6.load(std::memory_order_acquire) == 0);
+    CHECK(s2.load(std::memory_order_acquire) == 1);
+    CHECK(s5.load(std::memory_order_acquire) == 2);
+    CHECK(s1.load(std::memory_order_acquire) == 3);
+    CHECK(s3.load(std::memory_order_acquire) == 4);
+    CHECK(s4.load(std::memory_order_acquire) == 5);
+    api->Jobs_CancelByOwner(0xE000ULL);
+    api->Jobs_CancelByOwner(0xE001ULL);
+    api->Jobs_CancelByOwner(0xE002ULL);
+    api->Jobs_CancelByOwner(0xE003ULL);
+  }
+
+  // 2. Просрочка: задача с прошедшим дедлайном не вызывает fn, handle —
+  // cancelled (join возвращается), счётчик просрочек owner растёт; submit с
+  // прошедшим дедлайном — отказ + Expired (и в SDK-обёртках).
+  {
+    CHECK(host.JobsSetScheduling(8, 1, 4096));
+    host.Tick(200000, 0.033f);
+    std::atomic<int> gate{0}, started{0}, gdone{0};
+    suite57::GateCtx gctx{&gate, &started, &gdone};
+    dota::JobsTaskDesc dg{};
+    dg.fn = &suite57::GateThunk;
+    dg.ctx = &gctx;
+    dg.owner_token = 0xE100ULL;
+    dg.lane = 0;
+    const uint64_t gh = api->Jobs_Spawn(&dg);
+    CHECK(gh != 0);
+    CHECK(WaitDone(started, 1, 10000));
+    std::atomic<int> ran{0};
+    suite121::FlagCtx fctx{&ran};
+    dota::JobsTaskDesc d{};
+    d.fn = &suite121::FlagThunk;
+    d.ctx = &fctx;
+    d.owner_token = 0xE101ULL;
+    d.deadline_tick = 200001;
+    d.lane = 1;
+    const uint64_t h = api->Jobs_Spawn(&d);
+    CHECK(h != 0);
+    host.Tick(200005, 0.033f); // дедлайн прошёл, пока задача в очереди
+    gate.store(1, std::memory_order_release);
+    api->Jobs_Join2(gh, 0);
+    api->Jobs_Join2(h, 0); // cancelled-handle: возвращается, не висит
+    CHECK(ran.load(std::memory_order_acquire) == 0); // fn не вызван
+    CHECK(host.JobsOwnerExpired(0xE101ULL) >= 1);
+    // Submit с уже прошедшим дедлайном — честный отказ без очереди.
+    dota::JobsTaskDesc d2{};
+    d2.fn = &suite121::FlagThunk;
+    d2.ctx = &fctx;
+    d2.owner_token = 0xE101ULL;
+    d2.deadline_tick = 199999;
+    d2.lane = 1;
+    CHECK(api->Jobs_Spawn(&d2) == 0);
+    CHECK(api->Jobs_LastRejectReason() ==
+          static_cast<uint8_t>(dota::RejectReason::Expired));
+    CHECK(dota::jobs::ll::last_reject_reason() == dota::RejectReason::Expired);
+    CHECK(dota::jobs::last_reject_reason() == dota::RejectReason::Expired);
+    api->Jobs_CancelByOwner(0xE100ULL);
+    api->Jobs_CancelByOwner(0xE101ULL);
+  }
+
+  // 3. Старение: постоянный поток Critical — Background завершается за ≤ K+1
+  // тиков (K=3), промоция считается в AgedPromoted. Детерминизм — через гейт:
+  // задача стареет в очереди при заблокированном воркере, затем идёт под
+  // потоком Critical (фоновая нить непрерывно подсыпает Critical-задачи).
+  {
+    CHECK(host.JobsSetScheduling(3, 1, 100000));
+    host.Tick(300000, 0.033f);
+    const uint64_t aged0 = host.JobsAgedPromoted();
+    std::atomic<int> gate{0}, started{0}, gdone{0};
+    suite57::GateCtx gctx{&gate, &started, &gdone};
+    dota::JobsTaskDesc dg{};
+    dg.fn = &suite57::GateThunk;
+    dg.ctx = &gctx;
+    dg.owner_token = 0xE200ULL;
+    dg.lane = 0;
+    const uint64_t gh = api->Jobs_Spawn(&dg);
+    CHECK(gh != 0);
+    CHECK(WaitDone(started, 1, 10000)); // воркер заблокирован
+    std::atomic<int> bg_done{0};
+    suite121::FlagCtx bctx{&bg_done};
+    dota::JobsTaskDesc dbg{};
+    dbg.fn = &suite121::FlagThunk;
+    dbg.ctx = &bctx;
+    dbg.owner_token = 0xE201ULL;
+    dbg.lane = 2;
+    const uint64_t bh = api->Jobs_Spawn(&dbg);
+    CHECK(bh != 0);
+    host.Tick(300004, 0.033f); // задача состарилась (>K), воркер всё ещё на гейте
+    std::atomic<int> flood_stop{0};
+    std::thread flood([&] {
+      dota::JobsTaskDesc df{};
+      df.fn = &suite121::NoopThunk;
+      df.owner_token = 0xE202ULL;
+      df.lane = 0;
+      while (flood_stop.load(std::memory_order_acquire) == 0) {
+        if (api->Jobs_Spawn(&df) == 0)
+          Sleep(0); // пул/лимит занят — уступить
+      }
+    });
+    gate.store(1, std::memory_order_release); // воркер — под поток Critical
+    // Больше тиков нет: завершение наблюдается на тике 300004 = T0+K+1.
+    CHECK(WaitDone(bg_done, 1, 30000)); // завершилась, а не голодала
+    flood_stop.store(1, std::memory_order_release);
+    flood.join();
+    api->Jobs_Join2(gh, 0);
+    api->Jobs_Join2(bh, 0);
+    CHECK(host.JobsAgedPromoted() > aged0); // свип поднял её в Default
+    api->Jobs_CancelByOwner(0xE200ULL);
+    api->Jobs_CancelByOwner(0xE201ULL);
+    api->Jobs_CancelByOwner(0xE202ULL);
+  }
+
+  // 4. DRR: owner A (10⁴ задач) не задерживает owner B (10 задач) — все B
+  // завершаются в первых десятках исполнений; вес задаётся хостом.
+  {
+    CHECK(host.JobsSetScheduling(8, 1, 200000));
+    CHECK(host.JobsSetOwnerWeight(0xE302ULL, 1));
+    host.Tick(400000, 0.033f);
+    std::atomic<int> gate{0}, started{0}, gdone{0};
+    suite57::GateCtx gctx{&gate, &started, &gdone};
+    dota::JobsTaskDesc dg{};
+    dg.fn = &suite57::GateThunk;
+    dg.ctx = &gctx;
+    dg.owner_token = 0xE300ULL;
+    dg.lane = 0;
+    const uint64_t gh = api->Jobs_Spawn(&dg);
+    CHECK(gh != 0);
+    CHECK(WaitDone(started, 1, 10000));
+    constexpr int kA = 10000, kB = 10;
+    std::atomic<int> global{0};
+    std::atomic<int> done_a{0}, done_b{0};
+    std::vector<std::atomic<int>> seq_a(kA), seq_b(kB);
+    for (auto &s : seq_a)
+      s.store(-1, std::memory_order_relaxed);
+    for (auto &s : seq_b)
+      s.store(-1, std::memory_order_relaxed);
+    std::vector<suite121::SeqCtx> ctx_a(kA), ctx_b(kB);
+    for (int i = 0; i < kA; ++i)
+      ctx_a[i] = suite121::SeqCtx{&global, &seq_a[i], &done_a};
+    for (int i = 0; i < kB; ++i)
+      ctx_b[i] = suite121::SeqCtx{&global, &seq_b[i], &done_b};
+    std::vector<uint64_t> ha;
+    ha.reserve(kA);
+    for (int i = 0; i < kA; ++i) {
+      dota::JobsTaskDesc d{};
+      d.fn = &suite121::SeqThunk;
+      d.ctx = &ctx_a[i];
+      d.owner_token = 0xE301ULL;
+      d.lane = 1;
+      const uint64_t h = api->Jobs_Spawn(&d);
+      CHECK(h != 0);
+      ha.push_back(h);
+    }
+    std::vector<uint64_t> hb;
+    hb.reserve(kB);
+    for (int i = 0; i < kB; ++i) {
+      dota::JobsTaskDesc d{};
+      d.fn = &suite121::SeqThunk;
+      d.ctx = &ctx_b[i];
+      d.owner_token = 0xE302ULL;
+      d.lane = 1;
+      const uint64_t h = api->Jobs_Spawn(&d);
+      CHECK(h != 0);
+      hb.push_back(h);
+    }
+    gate.store(1, std::memory_order_release);
+    api->Jobs_Join2(gh, 0);
+    for (uint64_t h : hb)
+      api->Jobs_Join2(h, 0);
+    for (uint64_t h : ha)
+      api->Jobs_Join2(h, 0);
+    CHECK(done_a.load(std::memory_order_acquire) == kA);
+    CHECK(done_b.load(std::memory_order_acquire) == kB);
+    int max_b = 0;
+    for (int i = 0; i < kB; ++i) {
+      const int s = seq_b[i].load(std::memory_order_acquire);
+      CHECK(s >= 0);
+      if (s > max_b)
+        max_b = s;
+    }
+    // Чередование 1:1 (квант 1, равные веса): все B — в первых ~20; запас ×2.
+    CHECK(max_b <= 40);
+    api->Jobs_CancelByOwner(0xE300ULL);
+    api->Jobs_CancelByOwner(0xE301ULL);
+    api->Jobs_CancelByOwner(0xE302ULL);
+  }
+
+  // 5. Наследование: Critical-задача ждёт Background-задачу в очереди — та
+  // исполняется раньше прочих Background (подъём до Critical).
+  {
+    CHECK(host.JobsSetScheduling(8, 1, 4096));
+    host.Tick(500000, 0.033f);
+    std::atomic<int> gate{0}, started{0}, gdone{0};
+    suite57::GateCtx gctx{&gate, &started, &gdone};
+    dota::JobsTaskDesc dg{};
+    dg.fn = &suite57::GateThunk;
+    dg.ctx = &gctx;
+    dg.owner_token = 0xE400ULL;
+    dg.lane = 0;
+    const uint64_t gh = api->Jobs_Spawn(&dg);
+    CHECK(gh != 0);
+    CHECK(WaitDone(started, 1, 10000));
+    std::atomic<int> global{0};
+    std::atomic<int> sb1{-1}, sb2{-1}, sb3{-1}, st{-1}, sc0{-1}, sc1{-1};
+    suite121::SeqCtx cb1{&global, &sb1, nullptr},
+        cb2{&global, &sb2, nullptr}, cb3{&global, &sb3, nullptr},
+        ct{&global, &st, nullptr};
+    auto mkbg = [&](suite121::SeqCtx *c) -> uint64_t {
+      dota::JobsTaskDesc d{};
+      d.fn = &suite121::SeqThunk;
+      d.ctx = c;
+      d.owner_token = 0xE401ULL;
+      d.lane = 2;
+      return api->Jobs_Spawn(&d);
+    };
+    const uint64_t h1 = mkbg(&cb1);
+    const uint64_t h2 = mkbg(&cb2);
+    const uint64_t h3 = mkbg(&cb3);
+    CHECK(h1 != 0 && h2 != 0 && h3 != 0);
+    dota::JobsTaskDesc dt{};
+    dt.fn = &suite121::SeqThunk;
+    dt.ctx = &ct;
+    dt.owner_token = 0xE401ULL;
+    dt.lane = 2; // ждущая — ниже Critical
+    suite121::BoostOuterCtx boctx{api, &dt, &global, &sc0, &sc1};
+    dota::JobsTaskDesc dc{};
+    dc.fn = &suite121::BoostOuterThunk;
+    dc.ctx = &boctx;
+    dc.owner_token = 0xE402ULL;
+    dc.lane = 0;
+    const uint64_t hc = api->Jobs_Spawn(&dc);
+    CHECK(hc != 0);
+    gate.store(1, std::memory_order_release);
+    api->Jobs_Join2(gh, 0);
+    api->Jobs_Join2(hc, 0); // внутри — Join2(T) с наследованием
+    api->Jobs_Join2(h1, 0);
+    api->Jobs_Join2(h2, 0);
+    api->Jobs_Join2(h3, 0);
+    const int t = st.load(std::memory_order_acquire);
+    const int b1 = sb1.load(std::memory_order_acquire);
+    const int c0 = sc0.load(std::memory_order_acquire);
+    const int c1 = sc1.load(std::memory_order_acquire);
+    CHECK(t >= 0 && b1 >= 0 && c0 >= 0 && c1 >= 0);
+    CHECK(c0 < t && t < c1); // T — внутри Join2 вызывающего
+    CHECK(t < b1);           // поднятая — раньше очереди Background
+    api->Jobs_CancelByOwner(0xE400ULL);
+    api->Jobs_CancelByOwner(0xE401ULL);
+    api->Jobs_CancelByOwner(0xE402ULL);
+  }
+
+  // 6. Admission: лимит на (owner, полоса) — сверх него kInvalidJob + Busy;
+  // чужие owner и 70+ owner без коллизий проходят; после разгрузки — снова OK.
+  {
+    CHECK(host.JobsSetScheduling(8, 1, 4));
+    host.Tick(600000, 0.033f);
+    std::atomic<int> gate{0}, started{0}, gdone{0};
+    suite57::GateCtx gctx{&gate, &started, &gdone};
+    dota::JobsTaskDesc dg{};
+    dg.fn = &suite57::GateThunk;
+    dg.ctx = &gctx;
+    dg.owner_token = 0xE500ULL;
+    dg.lane = 0;
+    const uint64_t gh = api->Jobs_Spawn(&dg);
+    CHECK(gh != 0);
+    CHECK(WaitDone(started, 1, 10000));
+    auto mkdef = [&](uint64_t owner) -> uint64_t {
+      dota::JobsTaskDesc d{};
+      d.fn = &suite121::NoopThunk;
+      d.owner_token = owner;
+      d.lane = 1;
+      return api->Jobs_Spawn(&d);
+    };
+    uint64_t hm[4];
+    for (int i = 0; i < 4; ++i) {
+      hm[i] = mkdef(0xE501ULL);
+      CHECK(hm[i] != 0);
+    }
+    CHECK(mkdef(0xE501ULL) == 0); // 5-я сверх лимита
+    CHECK(api->Jobs_LastRejectReason() ==
+          static_cast<uint8_t>(dota::RejectReason::Busy));
+    CHECK(dota::jobs::ll::last_reject_reason() == dota::RejectReason::Busy);
+    CHECK(dota::jobs::last_reject_reason() == dota::RejectReason::Busy);
+    // 70 разных owner — каждый в своём лимите: коллизий хэширования нет.
+    std::vector<uint64_t> ho;
+    for (uint64_t i = 0; i < 70; ++i) {
+      const uint64_t h = mkdef(0xF000ULL + i);
+      CHECK(h != 0);
+      ho.push_back(h);
+    }
+    CHECK(mkdef(0xE501ULL) == 0); // лимит owner'а держится
+    CHECK(api->Jobs_LastRejectReason() ==
+          static_cast<uint8_t>(dota::RejectReason::Busy));
+    gate.store(1, std::memory_order_release);
+    api->Jobs_Join2(gh, 0);
+    for (int i = 0; i < 4; ++i)
+      api->Jobs_Join2(hm[i], 0);
+    for (uint64_t h : ho)
+      api->Jobs_Join2(h, 0);
+    const uint64_t hr = mkdef(0xE501ULL); // после разгрузки — снова OK
+    CHECK(hr != 0);
+    CHECK(api->Jobs_LastRejectReason() ==
+          static_cast<uint8_t>(dota::RejectReason::None));
+    api->Jobs_Join2(hr, 0);
+    api->Jobs_CancelByOwner(0xE500ULL);
+    api->Jobs_CancelByOwner(0xE501ULL);
+    for (uint64_t i = 0; i < 70; ++i)
+      api->Jobs_CancelByOwner(0xF000ULL + i);
+  }
+
+  // 7. CPU: сумма по owner сходится с суммой длительностей задач в трейсе ±5%.
+  {
+    CHECK(host.JobsSetScheduling(8, 1, 4096));
+    host.Tick(700000, 0.033f);
+    host::SetPoolTraceEnabled(true);
+    CHECK(host::PoolTraceNsPerTick() > 0.0);
+    constexpr uint64_t kOwner = 0xE601ULL;
+    constexpr int kN = 16;
+    suite121::BusyCtx bctx{6}; // ~6мс спина каждая
+    std::vector<uint64_t> hs;
+    hs.reserve(kN);
+    for (int i = 0; i < kN; ++i) {
+      dota::JobsTaskDesc d{};
+      d.fn = &suite121::BusyThunk;
+      d.ctx = &bctx;
+      d.owner_token = kOwner;
+      d.lane = 1;
+      const uint64_t h = api->Jobs_Spawn(&d);
+      CHECK(h != 0);
+      hs.push_back(h);
+    }
+    for (uint64_t h : hs)
+      api->Jobs_Join2(h, 0);
+    const uint64_t cpu_ns = host.JobsOwnerCpuNs(kOwner);
+    CHECK(cpu_ns > 0);
+    // Сумма Start→End по owner из всех колец трейса (пары по job_id в кольце).
+    const double ns_per = host::PoolTraceNsPerTick();
+    uint64_t trace_tsc = 0;
+    {
+      std::lock_guard<std::mutex> lock(host::PoolTraceRingsMutex());
+      for (const host::PoolTraceRing *r : host::PoolTraceRings()) {
+        if (!r)
+          continue;
+        const uint64_t head = r->Head();
+        const uint64_t from = head > 65536 ? head - 65536 : 0;
+        // Открытые Start по job_id (in-flight в кольце мало — линейный поиск).
+        std::vector<std::pair<uint64_t, uint64_t>> starts;
+        for (uint64_t s = from; s < head; ++s) {
+          const host::PoolTraceEvent &e = r->At(s);
+          if (e.owner_token != kOwner)
+            continue;
+          if (e.kind == static_cast<uint32_t>(host::PoolTraceKind::Start)) {
+            bool found = false;
+            for (auto &p : starts) {
+              if (p.first == e.job_id) {
+                p.second = e.tsc;
+                found = true;
+                break;
+              }
+            }
+            if (!found)
+              starts.emplace_back(e.job_id, e.tsc);
+          } else if (e.kind == static_cast<uint32_t>(host::PoolTraceKind::End)) {
+            for (size_t i = 0; i < starts.size(); ++i) {
+              if (starts[i].first == e.job_id) {
+                if (e.tsc >= starts[i].second)
+                  trace_tsc += e.tsc - starts[i].second;
+                starts[i] = starts.back();
+                starts.pop_back();
+                break;
+              }
+            }
+          }
+        }
+      }
+    }
+    CHECK(trace_tsc > 0);
+    const auto trace_ns = static_cast<uint64_t>(
+        static_cast<double>(trace_tsc) * ns_per);
+    CHECK(trace_ns > 0);
+    const double rel =
+        std::fabs(static_cast<double>(cpu_ns) - static_cast<double>(trace_ns)) /
+        static_cast<double>(trace_ns);
+    std::printf("[Suite 121] cpu: owner_ns=%llu trace_ns=%llu rel=%.4f\\n",
+                static_cast<unsigned long long>(cpu_ns),
+                static_cast<unsigned long long>(trace_ns), rel);
+    CHECK(rel <= 0.05);
+    api->Jobs_CancelByOwner(kOwner);
+  }
+
+  CHECK(host.JobsSetScheduling(8, 1, 4096));
+  host.JobsRestartPool();
+  CHECK(host.JobsSetWorkerCountForTest(4));
+  host.MockReset();
+  std::printf("[Suite 121] PASSED\\n");
+  return true;
+}
+
 int main(int argc, char **argv) {
   TestPaths paths{};
   if (!ParseArgs(argc, argv, paths)) {
@@ -15728,6 +16962,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite31(host, api);
   ok = ok && RunSuite32(host, api);
   ok = ok && RunSuite33(host, api);
+  ok = ok && RunSuiteSam140(host, api);
   ok = ok && RunSuite34(host);
   ok = ok && RunSuite35(host, api);
   ok = ok && RunSuite36(host, api);
@@ -15741,6 +16976,8 @@ int main(int argc, char **argv) {
   // вызовы SAM-62 мигрированы под канон §4.2, обе сьюты зелёные рядом.
   ok = ok && RunSuite40Sam62(host, api);
   ok = ok && RunSuite42(host, api);
+  ok = ok && RunSuite43Sam126(host, api);
+  ok = ok && RunSuiteSam129(host, api);
   ok = ok && RunSuite40Sam63(host, api);
   // RunSuite40Sam65 — переименованный RunSuite40 из dev (тот же сьют
   // «SAM-65 reference practices», тело на той же позиции в файле; старое имя
@@ -15748,10 +16985,14 @@ int main(int argc, char **argv) {
   // иначе undefined reference).
   ok = ok && RunSuite40Sam65(host, api);
   ok = ok && RunSuite57_JobsV2(host, api, paths.test_obj);
+  ok = ok && RunSuitePoolTraceRing();
   ok = ok && RunSuite75Sam75(host, api);
   ok = ok && RunSuite76Sam76(host, api);
   ok = ok && RunSuite82Sam82(api);
   ok = ok && RunSuite86Sam86(host);
+  ok = ok && RunSuite94Sam94(host, api);
+  ok = ok && RunSuite113Sam113();
+  ok = ok && RunSuite121_R6(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);

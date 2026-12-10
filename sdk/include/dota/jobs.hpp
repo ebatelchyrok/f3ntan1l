@@ -108,6 +108,17 @@ inline JobHandle lane_submit(Lane lane, const JobsTaskDesc& desc) noexcept {
     return detail::g_Api->Jobs_LaneSubmit(static_cast<uint8_t>(lane), &desc);
 }
 
+// Причина последнего отказа spawn/lane_submit на этом потоке
+// (None/Busy/Expired/NoPool/BadDesc). Без верба (старый хост) — None,
+// плагин работает без изменений. Low-level эквивалент: прямое чтение
+// CoreApiTable->Jobs_LastRejectReason с проверкой на nullptr.
+inline RejectReason last_reject_reason() noexcept {
+    if (!detail::g_Api || !detail::g_Api->Jobs_LastRejectReason)
+        return RejectReason::None;
+    return static_cast<RejectReason>(
+        detail::g_Api->Jobs_LastRejectReason());
+}
+
 } // namespace dota::jobs::ll
 
 namespace dota::jobs {
@@ -222,6 +233,12 @@ inline void snapshot_release(SnapHandle snap) noexcept {
 // Полоса — явный параметр (единственный источник правды), как ll.
 inline JobHandle lane_submit(Lane lane, const JobsTaskDesc& desc) noexcept {
     return ll::lane_submit(lane, desc);
+}
+
+// Core-обёртка над ll (критерий слоёв (б) поправки владельца): развёртка —
+// прямой вызов одноимённого ll-верба, ноль скрытого состояния.
+inline RejectReason last_reject_reason() noexcept {
+    return ll::last_reject_reason();
 }
 
 } // namespace dota::jobs

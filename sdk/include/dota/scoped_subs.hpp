@@ -206,8 +206,57 @@ private:
   uint64_t id_ = 0;
 };
 
+// Move-only owner of one Net_InterceptPacket id registered for wire bytes
+// (SAM-94): the handler takes a zero-copy proto::ProtoView and returns
+// Pass / Mutated / Drop. Same RAII contract as ScopedNetTap.
+template <typename Msg> class ScopedNetView {
+public:
+  ScopedNetView() noexcept = default;
+
+  template <typename HandlerFn>
+  explicit ScopedNetView(HandlerFn &&handler, bool recv = true,
+                         int32_t priority = 100) noexcept
+      : id_(net::detail_net::RegisterViewInterceptor<Msg>(
+            recv, static_cast<HandlerFn &&>(handler), priority)) {}
+
+  ScopedNetView(const ScopedNetView &) = delete;
+  ScopedNetView &operator=(const ScopedNetView &) = delete;
+
+  ScopedNetView(ScopedNetView &&other) noexcept : id_(other.id_) {
+    other.id_ = 0;
+  }
+
+  ScopedNetView &operator=(ScopedNetView &&other) noexcept {
+    if (this != &other) {
+      Release();
+      id_ = other.id_;
+      other.id_ = 0;
+    }
+    return *this;
+  }
+
+  ~ScopedNetView() noexcept { Release(); }
+
+  bool HasValue() const noexcept { return id_ != 0; }
+  explicit operator bool() const noexcept { return id_ != 0; }
+  uint64_t Id() const noexcept { return id_; }
+
+  void Release() noexcept {
+    if (id_ == 0)
+      return;
+    net::Unintercept(id_);
+    id_ = 0;
+  }
+
+private:
+  uint64_t id_ = 0;
+};
+
 // Typed alias kept for call sites that read better with direction in the name.
 template <typename ProtoMsg>
 using ScopedNetRecv = ScopedNetTap<ProtoMsg>;
+
+// Direction-named alias for the wire-byte interceptor above.
+template <typename Msg> using ScopedNetRecvView = ScopedNetView<Msg>;
 
 } // namespace dota

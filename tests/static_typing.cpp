@@ -12,6 +12,7 @@
 #include <dota/core_entities.hpp>
 #include <dota/core_objects.hpp>
 #include <dota/pipe.hpp>
+#include <dota/plugin.hpp>
 #include <dota/pred.hpp>
 #include <dota/units.hpp>
 #include <fn/match.hpp>
@@ -340,5 +341,80 @@ constexpr float SugarCombined(const SugarTuning &c) noexcept {
   return r.units + m.seconds + (e ? 0.0f : 1.0f);
 }
 static_assert(SugarCombined(kSugarTuning) == 501.5f);
+
+// SAM-126: Tick<TickPhase> — возможности по фазе, проверка компилятором.
+// Orders() существует только у фазы Orders; Spawn — везде, кроме Draw.
+static_assert(Tick<TickPhase::Orders>::kIsOrders);
+static_assert(!Tick<TickPhase::Think>::kIsOrders);
+static_assert(!Tick<TickPhase::Draw>::kIsOrders);
+static_assert(requires(Tick<TickPhase::Orders> t) { t.Orders(); });
+static_assert(!requires(Tick<TickPhase::Think> t) { t.Orders(); });
+static_assert(!requires(Tick<TickPhase::Draw> t) { t.Orders(); });
+static_assert(requires(Tick<TickPhase::Think> t) {
+  t.Spawn([]() noexcept {});
+});
+static_assert(!requires(Tick<TickPhase::Draw> t) {
+  t.Spawn([]() noexcept {});
+});
+// Spawn(task): корутина §3.1 — t.Spawn(Combo(me, target)) идёт перегрузкой
+// под Task<void> (шаблонный Spawn(Fn&&) её не забирает); у Draw её нет.
+static_assert(requires(Tick<TickPhase::Think> t, Task<void> c) {
+  t.Spawn(std::move(c));
+});
+static_assert(requires(Tick<TickPhase::Orders> t, Task<void> c) {
+  t.Spawn(std::move(c));
+});
+static_assert(!requires(Tick<TickPhase::Draw> t, Task<void> c) {
+  t.Spawn(std::move(c));
+});
+
+// Обнаружение колбэков: верные сигнатуры находятся, опечатки — нет
+// (опечатка с узнаваемым именем падает в RegisterPlugin на static_assert
+// с ожидаемой сигнатурой, а не игнорируется молча).
+struct ProbeGood {
+  void Think(Tick<TickPhase::Think>, WorldView &) {}
+  void Orders(Tick<TickPhase::Orders>) {}
+  void Draw(Tick<TickPhase::Draw>, WorldView &) {}
+  void OnEvent(const EntityHurtEvent &) {}
+  bool OnLoad() { return true; }
+  void OnUnload() {}
+};
+static_assert(HasThink<ProbeGood> && ThinkWithWorld<ProbeGood>);
+static_assert(HasOrders<ProbeGood> && OrdersBare<ProbeGood>);
+static_assert(HasDraw<ProbeGood> && DrawWithWorld<ProbeGood>);
+static_assert(HasOnEvent<ProbeGood, EntityHurtEvent>);
+static_assert(!HasOnEvent<ProbeGood, EntityKilledEvent>);
+struct ProbeTypo {
+  void Think(float) {}
+  void Draw(Tick<TickPhase::Think>, WorldView &) {}
+};
+static_assert(kHasThinkName<ProbeTypo>);
+static_assert(!HasThink<ProbeTypo>);
+static_assert(kHasDrawName<ProbeTypo>);
+static_assert(!HasDraw<ProbeTypo>);
+static_assert(!kHasOrdersName<ProbeTypo>);
+// SAM-126: те же условия, что стоят в static_assert'ах RegisterPlugin, —
+// опечатка с узнаваемым именем отклоняется с подсказкой ожидаемой
+// сигнатуры, а не игнорируется молча (§3.3, практика SAM-76: срабатывание
+// гарда доказывается static_assert, сам RegisterPlugin с опечаткой не
+// инстанцируется — он бы не собрался по дизайну).
+static_assert(kHasThinkName<ProbeTypo> && !HasThink<ProbeTypo>);
+static_assert(kHasDrawName<ProbeTypo> && !HasDraw<ProbeTypo>);
+static_assert(!kHasOrdersName<ProbeTypo> && !HasOrders<ProbeTypo>);
+// OnEvent с типом вне каталога — та же диагностика (список поддержанных E
+// в сообщении static_assert RegisterPlugin).
+struct ProbeBadEvent {
+  void OnEvent(const CEntity &) {}
+};
+static_assert(kHasOnEventName<ProbeBadEvent>);
+static_assert(!HasAnyOnEvent<ProbeBadEvent>);
+// Позитивная ветка того же условия: E из каталога wire'ится, игнора нет.
+struct ProbeOverhead {
+  void OnEvent(const OverheadEvent &) {}
+};
+static_assert(kHasOnEventName<ProbeOverhead>);
+static_assert(HasAnyOnEvent<ProbeOverhead>);
+static_assert(HasOnEvent<ProbeOverhead, OverheadEvent>);
+static_assert(!HasOnEvent<ProbeOverhead, EntityHurtEvent>);
 
 } // namespace

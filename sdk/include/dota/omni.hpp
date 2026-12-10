@@ -29,6 +29,7 @@
 #include "dota/map_data.hpp"
 #include "dota/par_query.hpp"
 #include "dota/phase.hpp"
+#include "dota/plugin.hpp"
 #if __has_include("dota/generated/loc_tokens.gen.hpp")
 #include "dota/generated/loc_tokens.gen.hpp"
 #endif
@@ -93,6 +94,7 @@
 #include "fn/match.hpp"
 #include "fn/math.hpp"
 #include "fn/persist.hpp"
+#include "fn/reflect.hpp"
 #include "fn/time.hpp"
 #include "fn/temporal.hpp"
 #include "sdk/foundation.hpp"

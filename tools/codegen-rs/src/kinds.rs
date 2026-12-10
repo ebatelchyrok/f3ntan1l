@@ -1,11 +1,24 @@
-//! SpecialKey value-type table: exact port of `write_special_kinds_header`
-//! + `infer_special_type` (pins, prev-header authority, naming heuristic).
+//! SpecialKey value-type table (SAM-137/K3): the first matching rule wins.
+//!
+//! 1. CUE override (Curated);
+//! 2. `var_type` from KV: `FIELD_INTEGER` -> `int32_t` (`bool` when every
+//!    level value is 0/1 and the name looks like a flag), any other declared
+//!    `var_type` -> `float` (Kv);
+//! 3. `%` marker in the special's localization tooltip -> `Percent` (Loc);
+//! 4. unit noun (`radius`/`range`/`distance` -> `Distance`,
+//!    `duration`/`interval`/`delay` -> `Duration`, `damage` -> `Damage`,
+//!    `speed`/`movespeed` -> `Speed`, `mana` -> `Mana`, `health`/`hp` ->
+//!    `Health`) only together with confirmation from rule 2 (Kv), else the
+//!    rule-2 type (or `float`) plus a report row;
+//! 5. `float`.
 //!
 //! Only the `special_kinds.gen.hpp` bytes are ported. The discovery input
 //! is the same SpecialKey list as `--emit special-keys` (canonical table,
 //! wrapper TS, live VPK).
 
 use std::collections::{HashMap, HashSet};
+
+use crate::{discover, kv, vpk};
 
 #[derive(Debug, serde::Deserialize)]
 pub struct TypePin {
@@ -31,10 +44,58 @@ pub struct KindTables {
     pub duration_pairs: Vec<DurationPair>,
     pub generic_excludes: Vec<String>,
     pub distance_nouns: Vec<String>,
+    #[serde(default)]
+    pub speed_nouns: Vec<String>,
+}
+
+/// One special's game-data evidence for the rule engine (SAM-137/K3).
+#[derive(Debug, Clone)]
+pub struct VarInfo {
+    /// Declared `var_type` (`FIELD_INTEGER`, `FIELD_FLOAT`, …), if any.
+    pub var_type: Option<String>,
+    /// Numeric per-level values seen in KV (`AbilityValues`, `AbilitySpecial`
+    /// or a top-level numeric run like `AbilityCooldown`).
+    pub numeric: bool,
+    /// Every numeric value seen was 0 or 1 (only meaningful with `numeric`).
+    /// Defaults to `true`: `record_var` ANDs each observed run, so a fresh
+    /// entry must not poison the flag (SAM-137 round-1 review).
+    pub all01: bool,
+}
+
+impl Default for VarInfo {
+    fn default() -> Self {
+        Self {
+            var_type: None,
+            numeric: false,
+            all01: true,
+        }
+    }
+}
+
+/// Game-data inputs to the rule engine, collected from the VPK oracle.
+#[derive(Debug, Clone, Default)]
+pub struct GameFacts {
+    /// Per-special KV evidence, keyed by raw special name.
+    pub vars: HashMap<String, VarInfo>,
+    /// Specials whose localization tooltip shows a `%` marker (`%key%%`).
+    pub pct: HashSet<String>,
+}
+
+impl GameFacts {
+    pub fn empty() -> Self {
+        Self::default()
+    }
 }
 
 fn set_of(items: &[String]) -> HashSet<&str> {
     items.iter().map(|s| s.as_str()).collect()
+}
+
+/// First token in source order matching `is_match`. Token order (never
+/// `HashSet` iteration order): the reported `detail` must be identical on
+/// every run, or the codegen-report diff is noise (SAM-135/R1).
+fn first_token<'a>(toks: &'a [String], is_match: impl Fn(&str) -> bool) -> Option<&'a str> {
+    toks.iter().map(|s| s.as_str()).find(|t| is_match(t))
 }
 
 /// `re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", key)` then split on
@@ -59,47 +120,286 @@ fn tokenize(key: &str) -> Vec<String> {
         .collect()
 }
 
-/// Mirror of `infer_special_type`: pins, prev table, naming heuristic.
-/// Returns the rtype string (`float`/`bool`/`Duration`/…).
+/// Type for one special from the rule engine: pins, game data, noun,
+/// float. Provenance lives in [`infer_special_type_fact`].
 pub fn infer_special_type(
     key: &str,
     pins: &HashMap<&str, &str>,
-    prev: &HashMap<u32, String>,
+    game: &GameFacts,
     t: &KindTables,
 ) -> String {
+    infer_special_type_fact(key, pins, game, t).value
+}
+
+/// Same decision with provenance (SAM-135/K1, rule order SAM-137/K3).
+/// Exact-key pins are `Curated`; `var_type` and confirmed nouns are `Kv`;
+/// tooltip `%` is `Loc`; the float fallback (and nouns without confirmation)
+/// are `Heuristic`.
+pub fn infer_special_type_fact(
+    key: &str,
+    pins: &HashMap<&str, &str>,
+    game: &GameFacts,
+    t: &KindTables,
+) -> crate::fact::Fact<String> {
+    use crate::fact::Fact;
+    // Rule 1: CUE override.
     if let Some(p) = pins.get(key) {
-        return p.to_string();
+        return Fact::curated(p.to_string(), format!("pin:{key}"));
     }
     let toks = tokenize(key);
     if toks.is_empty() {
-        return "float".to_string();
+        return Fact::heuristic("float".to_string(), "empty-name:float-fallback");
     }
-    // SAM-62 P8/R1: an explicit `*_percent` / `*Pct` suffix wins over the
-    // frozen prev table below. Pins above still win (curated overrides stay
-    // frozen), but a stale prev Float/Duration must not pin the existing
-    // corpus to the old kind forever: the heuristic reclassifies `*_percent`
-    // keys on regen, so it covers the corpus, not just new keys.
-    if let Some(last) = toks.last() {
-        if matches!(last.as_str(), "percent" | "percentage" | "pct" | "perc") {
-            return "Percent".to_string();
+    let var = game.vars.get(key);
+    // Rule 2: declared `var_type` from KV.
+    if let Some(v) = var {
+        if v.var_type.as_deref() == Some("FIELD_INTEGER") {
+            if v.numeric && v.all01 && flag_like(&toks, t) {
+                return Fact::kv("bool".to_string(), "var-type:field-integer-01");
+            }
+            return Fact::kv("int32_t".to_string(), "var-type:field-integer");
         }
     }
-    if let Some(p) = prev.get(&crate::fnv1a_32(key)) {
-        return p.clone();
+    // Rule 3: `%` marker in the localization tooltip.
+    if game.pct.contains(key) {
+        return Fact::loc("Percent".to_string(), "loc-tooltip-percent");
     }
+    // Rule 4: unit noun only with rule-2 confirmation (numeric KV values).
+    let confirmed = var.map(|v| v.numeric).unwrap_or(false);
+    if let Some((rtype, rule)) = noun_kind(key, &toks, t) {
+        if confirmed {
+            return Fact::kv(rtype, format!("{rule}+kv-confirmed"));
+        }
+        match var.and_then(|v| v.var_type.as_deref()) {
+            Some(vt) => {
+                return Fact::kv(
+                    "float".to_string(),
+                    format!("var-type:{}+{rule}-unconfirmed", vt.to_lowercase()),
+                )
+            }
+            None => {
+                return Fact::heuristic(
+                    "float".to_string(),
+                    format!("{rule}-unconfirmed:float-fallback"),
+                )
+            }
+        }
+    }
+    // Rule 2 (declared non-integer `var_type`) or rule 5.
+    if let Some(vt) = var.and_then(|v| v.var_type.as_deref()) {
+        return Fact::kv("float".to_string(), format!("var-type:{}", vt.to_lowercase()));
+    }
+    Fact::heuristic("float".to_string(), "float-fallback")
+}
+
+/// A `FIELD_INTEGER` 0/1 special is a flag unless its name carries a
+/// quantity noun (a count, a unit or a rate is `int32_t`, not `bool`).
+fn flag_like(toks: &[String], t: &KindTables) -> bool {
+    let mut quantity: HashSet<&str> = HashSet::new();
+    for n in &t.duration_nouns {
+        quantity.insert(n.as_str());
+    }
+    for n in &t.distance_nouns {
+        quantity.insert(n.as_str());
+    }
+    for n in &t.speed_nouns {
+        quantity.insert(n.as_str());
+    }
+    for p in &t.duration_pairs {
+        quantity.insert(p.first.as_str());
+        quantity.insert(p.second.as_str());
+    }
+    for n in [
+        "damage", "dmg", "mana", "manacost", "health", "hp", "heal", "count", "stack", "stacks",
+        "charge", "charges", "level", "levels",
+    ] {
+        quantity.insert(n);
+    }
+    !toks.iter().any(|x| quantity.contains(x.as_str()))
+}
+
+/// Numeric per-level run: every comma/space-separated token parses as a
+/// finite float. Returns `(numeric, all01)`, `None` when not a plain run.
+fn num_run(raw: &str) -> Option<(bool, bool)> {
+    let mut any = false;
+    let mut all01 = true;
+    for tok in raw.replace(',', " ").split_whitespace() {
+        let v: f64 = tok.parse().ok()?;
+        if !v.is_finite() {
+            return None;
+        }
+        any = true;
+        if v != 0.0 && v != 1.0 {
+            all01 = false;
+        }
+    }
+    any.then_some((true, all01))
+}
+
+fn record_var(
+    vars: &mut HashMap<String, VarInfo>,
+    key: &str,
+    var_type: Option<String>,
+    run: Option<(bool, bool)>,
+) {
+    let e = vars.entry(key.to_string()).or_default();
+    if e.var_type.is_none() {
+        e.var_type = var_type;
+    }
+    if let Some((numeric, all01)) = run {
+        e.numeric |= numeric;
+        e.all01 &= all01;
+    }
+}
+
+fn collect_block_vars(block: &kv::OrderedMap, vars: &mut HashMap<String, VarInfo>) {
+    // Top-level numeric runs (`AbilityCooldown`, `AbilityManaCost`, …).
+    for (k, v) in block.iter() {
+        if let kv::Kv::Str(s) = v {
+            if let Some(run) = num_run(s) {
+                record_var(vars, k, None, Some(run));
+            }
+        }
+    }
+    if let Some(kv::Kv::Table(av)) = block.get("AbilityValues") {
+        for (k, node) in av.iter() {
+            match node {
+                kv::Kv::Str(s) => {
+                    if let Some(run) = num_run(s) {
+                        record_var(vars, k, None, Some(run));
+                    }
+                }
+                kv::Kv::Table(m) => {
+                    if let Some(kv::Kv::Str(s)) = m.get("value") {
+                        if let Some(run) = num_run(s) {
+                            record_var(vars, k, None, Some(run));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if let Some(kv::Kv::Table(aspec)) = block.get("AbilitySpecial") {
+        for (_, sub) in aspec.iter() {
+            if let kv::Kv::Table(m) = sub {
+                let vt = match m.get("var_type") {
+                    Some(kv::Kv::Str(s)) => Some(s.clone()),
+                    _ => None,
+                };
+                for (k, v) in m.iter() {
+                    if discover::ABILITY_SPECIAL_META_KEYS.contains(&k.as_str()) {
+                        continue;
+                    }
+                    if let kv::Kv::Str(s) = v {
+                        if let Some(run) = num_run(s) {
+                            record_var(vars, k, vt.clone(), Some(run));
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Every `%name%%` placeholder in one localization string: shown with a
+/// literal `%` sign, i.e. the rule-3 evidence for `name`.
+fn scan_pct_placeholders(text: &str, out: &mut HashSet<String>) {
+    let b = text.as_bytes();
+    let mut i = 0usize;
+    while i < b.len() {
+        if b[i] == b'%' {
+            let mut j = i + 1;
+            while j < b.len() && (b[j].is_ascii_alphanumeric() || b[j] == b'_') {
+                j += 1;
+            }
+            if j > i + 1 && j + 1 < b.len() && b[j] == b'%' && b[j + 1] == b'%' {
+                if let Ok(name) = std::str::from_utf8(&b[i + 1..j]) {
+                    out.insert(name.to_string());
+                }
+            }
+        }
+        i += 1;
+    }
+}
+
+fn walk_loc_pct(node: &kv::Kv, out: &mut HashSet<String>) {
+    match node {
+        kv::Kv::Str(s) => scan_pct_placeholders(s, out),
+        kv::Kv::Table(m) => {
+            for (_, v) in m.iter() {
+                walk_loc_pct(v, out);
+            }
+        }
+    }
+}
+
+/// Rule-2/3 oracle scan over one VPK checkout: KV specials plus `%`
+/// placeholders in `resource/localization/*.txt`. `None` means hermetic
+/// mode (no oracle): every noun stays unconfirmed.
+pub fn collect_game_facts(vpk_dir: Option<&str>) -> Result<GameFacts, String> {
+    let mut out = GameFacts::empty();
+    let dir = match vpk_dir {
+        Some(d) => d,
+        None => return Ok(out),
+    };
+    let vpk = vpk::VpkDir::open(std::path::Path::new(dir))?;
+    let mut items = kv::OrderedMap::new();
+    if let Ok(t) = vpk.read_text("scripts/npc/items.txt") {
+        discover::collect_ability_blocks(&kv::parse(&t), &mut items);
+    }
+    let mut abs = kv::OrderedMap::new();
+    if let Ok(t) = vpk.read_text("scripts/npc/npc_abilities.txt") {
+        discover::collect_ability_blocks(&kv::parse(&t), &mut abs);
+    }
+    for rel in vpk.list("scripts/npc/heroes/") {
+        if let Ok(t) = vpk.read_text(&rel) {
+            discover::collect_ability_blocks(&kv::parse(&t), &mut abs);
+        }
+    }
+    if vpk.contains("scripts/npc/npc_heroes.txt") {
+        if let Ok(t) = vpk.read_text("scripts/npc/npc_heroes.txt") {
+            discover::collect_ability_blocks(&kv::parse(&t), &mut abs);
+        }
+    }
+    for (name, block) in items.iter().chain(abs.iter()) {
+        // Talents carry no specials (same skip as the name discovery).
+        if name.starts_with("special_bonus_") {
+            continue;
+        }
+        if let kv::Kv::Table(b) = block {
+            collect_block_vars(b, &mut out.vars);
+        }
+    }
+    let mut loc_files = 0;
+    for rel in vpk.list("resource/localization/") {
+        if !rel.ends_with(".txt") {
+            continue;
+        }
+        let text = match vpk.read_text(&rel) {
+            Ok(t) => t,
+            Err(_) => continue,
+        };
+        loc_files += 1;
+        let parsed = kv::parse(&text);
+        for (_, v) in parsed.iter() {
+            walk_loc_pct(v, &mut out.pct);
+        }
+    }
+    if loc_files == 0 {
+        eprintln!("WARN: no resource/localization/*.txt for %-evidence, rule 3 is inert");
+    }
+    Ok(out)
+}
+
+/// Unit-noun outcome for rule 4 (no source attached): the caller pairs it
+/// with rule-2 confirmation, else the key falls back to rule 2/`float`.
+/// Detail strings keep the historical rule names for report continuity.
+fn noun_kind(key: &str, toks: &[String], t: &KindTables) -> Option<(String, String)> {
     let tset: HashSet<&str> = toks.iter().map(|s| s.as_str()).collect();
-    let force_float = set_of(&t.force_float);
-    let bool_prefixes = set_of(&t.bool_prefixes);
     let qualifiers = set_of(&t.qualifiers);
     let duration_nouns = set_of(&t.duration_nouns);
-    let generic_excludes = set_of(&t.generic_excludes);
     let distance_nouns = set_of(&t.distance_nouns);
-    if tset.iter().any(|x| force_float.contains(x)) {
-        return "float".to_string();
-    }
-    if bool_prefixes.contains(toks[0].as_str()) {
-        return "bool".to_string();
-    }
+    let speed_nouns = set_of(&t.speed_nouns);
     let qual_tail: Vec<&str> = toks
         .iter()
         .map(|s| s.as_str())
@@ -120,54 +420,72 @@ pub fn infer_special_type(
         .any(|p| qpair.len() == 2 && p.first == qpair[0] && p.second == qpair[1]);
     if duration_nouns.contains(qlast) || in_pairs {
         if !tset.contains("regen") || qlast == "duration" {
-            return "Duration".to_string();
+            let rule = if in_pairs {
+                format!("duration-pair:{}+{}", qpair[0], qpair[1])
+            } else {
+                format!("duration-noun:{qlast}")
+            };
+            return Some(("Duration".to_string(), rule));
         }
     }
     let no_duration = [
         "damage", "dmg", "radius", "aoe", "range", "distance", "width", "length", "mana",
         "manacost", "health", "hp", "heal", "regen",
     ];
-    if tset.iter().any(|x| duration_nouns.contains(x))
-        && !tset.iter().any(|x| no_duration.contains(x))
-    {
-        return "Duration".to_string();
-    }
-    if tset.iter().any(|x| generic_excludes.contains(x)) {
-        return "float".to_string();
+    if let Some(hit) = first_token(&toks, |t| duration_nouns.contains(t)) {
+        if !toks.iter().any(|t| no_duration.contains(&t.as_str())) {
+            return Some(("Duration".to_string(), format!("duration-anywhere:{hit}")));
+        }
     }
     if distance_nouns.contains(qlast) || key.to_lowercase() == "area_of_effect" {
-        return "Distance".to_string();
+        return Some(("Distance".to_string(), format!("distance-noun:{qlast}")));
     }
     let no_distance = [
         "damage", "dmg", "duration", "cooldown", "delay", "time", "interval", "mana", "manacost",
         "health", "hp", "heal", "regen",
     ];
-    if tset.iter().any(|x| distance_nouns.contains(x))
-        && !tset.iter().any(|x| no_distance.contains(x))
-    {
-        return "Distance".to_string();
+    if !toks.iter().any(|t| no_distance.contains(&t.as_str())) {
+        if let Some(hit) = first_token(&toks, |t| distance_nouns.contains(t)) {
+            return Some(("Distance".to_string(), format!("distance-anywhere:{hit}")));
+        }
+    }
+    // SAM-137/K3: velocity noun. Fires only on the bare noun (head or alone
+    // among units); a `*_slow` or attack-rate name stays `float`/`int32_t`
+    // unless a CUE pin says otherwise.
+    if speed_nouns.contains(qlast) {
+        return Some(("Speed".to_string(), format!("speed-noun:{qlast}")));
+    }
+    let no_speed = [
+        "damage", "dmg", "duration", "cooldown", "delay", "time", "interval", "radius", "aoe",
+        "range", "distance", "width", "length", "mana", "manacost", "health", "hp", "heal",
+        "regen",
+    ];
+    if !toks.iter().any(|t| no_speed.contains(&t.as_str())) {
+        if let Some(hit) = first_token(&toks, |t| speed_nouns.contains(t)) {
+            return Some(("Speed".to_string(), format!("speed-anywhere:{hit}")));
+        }
     }
     let no_damage_head = ["health", "hp", "heal", "mana", "manacost", "regen", "block"];
     if (qlast == "damage" || qlast == "dmg" || key.to_lowercase().contains("damage_absorb"))
-        && !tset.iter().any(|x| no_damage_head.contains(x))
+        && !toks.iter().any(|t| no_damage_head.contains(&t.as_str()))
     {
-        return "Damage".to_string();
+        return Some(("Damage".to_string(), "damage-head".to_string()));
     }
     let no_damage = [
         "duration", "cooldown", "delay", "time", "interval", "radius", "aoe", "range", "distance",
         "width", "length", "mana", "manacost", "health", "hp", "heal", "regen", "block",
     ];
     if (tset.contains("damage") || tset.contains("dmg"))
-        && !tset.iter().any(|x| no_damage.contains(x))
+        && !toks.iter().any(|t| no_damage.contains(&t.as_str()))
     {
-        return "Damage".to_string();
+        return Some(("Damage".to_string(), "damage-anywhere".to_string()));
     }
     let no_mana = [
         "damage", "dmg", "duration", "cooldown", "delay", "time", "interval", "radius", "aoe",
         "range", "distance", "width", "length", "health", "hp", "heal", "regen", "pool", "scepter",
     ];
     if (tset.contains("mana") || tset.contains("manacost"))
-        && !tset.iter().any(|x| no_mana.contains(x))
+        && !toks.iter().any(|t| no_mana.contains(&t.as_str()))
     {
         let mana_gain = [
             "restore",
@@ -181,8 +499,8 @@ pub fn infer_special_type(
             "bonus",
             "drain",
         ];
-        if tset.iter().any(|x| mana_gain.contains(x)) {
-            return "Mana".to_string();
+        if let Some(hit) = first_token(&toks, |t| mana_gain.contains(&t)) {
+            return Some(("Mana".to_string(), format!("mana-gain:{hit}")));
         }
     }
     let no_health = [
@@ -190,7 +508,7 @@ pub fn infer_special_type(
         "range", "distance", "width", "length", "mana", "manacost", "regen", "pool",
     ];
     if (tset.contains("health") || tset.contains("hp") || tset.contains("heal"))
-        && !tset.iter().any(|x| no_health.contains(x))
+        && !toks.iter().any(|t| no_health.contains(&t.as_str()))
     {
         let health_gain = [
             "restore",
@@ -204,14 +522,14 @@ pub fn infer_special_type(
             "heal",
             "additive",
         ];
-        if tset.iter().any(|x| health_gain.contains(x)) {
-            return "Health".to_string();
+        if let Some(hit) = first_token(&toks, |t| health_gain.contains(&t)) {
+            return Some(("Health".to_string(), format!("health-gain:{hit}")));
         }
     }
-    "float".to_string()
+    None
 }
 
-/// rtype -> enum member (Python `kind_member`); unknown rtypes fail closed.
+/// rtype -> enum member; unknown rtypes fail closed.
 pub fn member_for(rtype: &str) -> Result<&'static str, String> {
     match rtype {
         "float" => Ok("Float"),
@@ -222,103 +540,33 @@ pub fn member_for(rtype: &str) -> Result<&'static str, String> {
         "Mana" => Ok("Mana"),
         "Health" => Ok("Health"),
         "Percent" => Ok("Percent"),
+        "Speed" => Ok("Speed"),
+        "int32_t" => Ok("Int"),
         other => Err(format!("unknown SpecialKey rtype: {other}")),
     }
 }
 
-/// member -> rtype (Python `_PREV_KIND_TO_RTYPE`); unknown members skipped.
-pub fn rtype_for_member(member: &str) -> Option<&'static str> {
-    match member {
-        "Float" => Some("float"),
-        "Bool" => Some("bool"),
-        "Duration" => Some("Duration"),
-        "Distance" => Some("Distance"),
-        "Damage" => Some("Damage"),
-        "Mana" => Some("Mana"),
-        "Health" => Some("Health"),
-        "Percent" => Some("Percent"),
-        _ => None,
-    }
+/// Header template: the unified `just gen` banner first, then the rule
+/// order (SAM-137/K3: CUE pin, KV `var_type`, loc `%`, confirmed noun,
+/// float). No frozen prev table: regen with the VPK oracle re-derives every
+/// row from game data.
+fn header(banner: &str) -> String {
+    format!(
+        "#pragma once\n\n{banner}\n// SpecialKey value-type table. First matching rule wins: CUE pin,\n// KV `var_type` (FIELD_INTEGER -> int32_t, 0/1 flag -> bool), loc `%`\n// (-> Percent), confirmed unit noun, else float.\n\n#include \"dota/generated/domain_ids.gen.hpp\"\n#include \"dota/units.hpp\"\n#include <cstddef>\n#include <cstdint>\n\nnamespace dota {{\n\nenum class SpecialValueKind : uint8_t {{"
+    )
 }
 
-/// Mirror of `load_prev_special_kinds`: hash -> rtype from the previous
-/// table's `{0xHASHu, SpecialValueKind::Member}` rows.
-pub fn load_prev_kinds(path: Option<&str>) -> HashMap<u32, String> {
-    let mut out = HashMap::new();
-    let p = match path {
-        Some(p) => p,
-        None => return out,
-    };
-    let bytes = match std::fs::read(p) {
-        Ok(b) => b,
-        Err(_) => return out,
-    };
-    let text = crate::vpk::decode_ignore(&bytes);
-    let b = text.as_bytes();
-    let mut i = 0usize;
-    while i + 3 < b.len() {
-        if b[i] == b'{' && b[i + 1] == b'0' && (b[i + 2] == b'x' || b[i + 2] == b'X') {
-            if let Some(rest) = text.get(i + 3..) {
-                let mut hex = String::new();
-                for c in rest.chars().take(8) {
-                    if !c.is_ascii_hexdigit() {
-                        break;
-                    }
-                    hex.push(c);
-                }
-                if hex.len() == 8 {
-                    let tail = &rest[8..];
-                    let mut k = 0usize;
-                    let tb = tail.as_bytes();
-                    while k < tb.len() && (tb[k] as char).is_whitespace() {
-                        k += 1;
-                    }
-                    if tail[k..].starts_with('u') {
-                        k += 1;
-                        while k < tb.len() && (tb[k] as char).is_whitespace() {
-                            k += 1;
-                        }
-                        if tail[k..].starts_with(',') {
-                            k += 1;
-                            while k < tb.len() && (tb[k] as char).is_whitespace() {
-                                k += 1;
-                            }
-                            let marker = "SpecialValueKind::";
-                            if tail[k..].starts_with(marker) {
-                                let mstart = k + marker.len();
-                                let mut m = mstart;
-                                while m < tb.len()
-                                    && ((tb[m] as char).is_ascii_alphanumeric() || tb[m] == b'_')
-                                {
-                                    m += 1;
-                                }
-                                let member = &tail[mstart..m];
-                                if let (Some(rtype), Ok(h)) =
-                                    (rtype_for_member(member), u32::from_str_radix(&hex, 16))
-                                {
-                                    out.entry(h).or_insert_with(|| rtype.to_string());
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        i += 1;
-    }
-    out
-}
+const HEADER_TAIL: &str = "\n    Float = 0,\n    Bool,\n    Duration,\n    Distance,\n    Damage,\n    Mana,\n    Health,\n    Percent,\n    // SAM-137/K3: appended last so existing enumerator values are stable.\n    Int,\n    Speed,\n};\n\nstruct SpecialKindEntry {\n    uint32_t hash;\n    SpecialValueKind kind;\n};\n\ninline constexpr SpecialKindEntry kSpecialKinds[] = {";
 
-const HEADER: &str = "#pragma once\n\n// Auto-generated by fenv-codegen --emit special-kinds (C++20, no Python).\n// Port of tools/gen_domain_sdk.py:write_special_kinds_header: SpecialKey\n// value-type table. Canonical pins first, then the `*_percent` / `*Pct`\n// heuristic (P8/R1: the suffix reclassifies stale prev rows on regen, so\n// the corpus is covered, not just new keys), then the previously generated\n// table, then the naming heuristic.\n\n#include \"dota/generated/domain_ids.gen.hpp\"\n#include \"dota/units.hpp\"\n#include <cstddef>\n#include <cstdint>\n\nnamespace dota {\n\nenum class SpecialValueKind : uint8_t {\n    Float = 0,\n    Bool,\n    Duration,\n    Distance,\n    Damage,\n    Mana,\n    Health,\n    // SAM-62 P8: `*_percent` / `*Pct` KV specials. Appended last so existing\n    // enumerator values are stable; emitted by this generator (Percent pins\n    // in specialKindTables win, then the `*_percent` / `*Pct` heuristic\n    // over the prev table, then the naming heuristic).\n    Percent,\n};\n\nstruct SpecialKindEntry {\n    uint32_t hash;\n    SpecialValueKind kind;\n};\n\ninline constexpr SpecialKindEntry kSpecialKinds[] = {";
+const TRAILER: &str = "};\n\nconstexpr SpecialValueKind FindSpecialKind(uint32_t h) noexcept {\n    size_t lo = 0;\n    size_t hi = sizeof(kSpecialKinds) / sizeof(kSpecialKinds[0]);\n    while (lo < hi) {\n        size_t mid = lo + ((hi - lo) >> 1);\n        uint32_t k = kSpecialKinds[mid].hash;\n        if (k < h) lo = mid + 1;\n        else if (k > h) hi = mid;\n        else return kSpecialKinds[mid].kind;\n    }\n    return SpecialValueKind::Float;\n}\n\ntemplate <SpecialValueKind K>\nstruct SpecialKindType {};\ntemplate <> struct SpecialKindType<SpecialValueKind::Float> { using Type = float; };\ntemplate <> struct SpecialKindType<SpecialValueKind::Bool> { using Type = bool; };\ntemplate <> struct SpecialKindType<SpecialValueKind::Duration> { using Type = Duration; };\ntemplate <> struct SpecialKindType<SpecialValueKind::Distance> { using Type = Distance; };\ntemplate <> struct SpecialKindType<SpecialValueKind::Damage> { using Type = Damage; };\ntemplate <> struct SpecialKindType<SpecialValueKind::Mana> { using Type = Mana; };\ntemplate <> struct SpecialKindType<SpecialValueKind::Health> { using Type = Health; };\ntemplate <> struct SpecialKindType<SpecialValueKind::Percent> { using Type = Percent; };\ntemplate <> struct SpecialKindType<SpecialValueKind::Int> { using Type = int32_t; };\ntemplate <> struct SpecialKindType<SpecialValueKind::Speed> { using Type = Speed; };\n\ntemplate <SpecialKey Key>\nusing SpecialType = typename SpecialKindType<FindSpecialKind(static_cast<uint32_t>(Key))>::Type;\n\n} // namespace dota\n";
 
-const TRAILER: &str = "};\n\nconstexpr SpecialValueKind FindSpecialKind(uint32_t h) noexcept {\n    size_t lo = 0;\n    size_t hi = sizeof(kSpecialKinds) / sizeof(kSpecialKinds[0]);\n    while (lo < hi) {\n        size_t mid = lo + ((hi - lo) >> 1);\n        uint32_t k = kSpecialKinds[mid].hash;\n        if (k < h) lo = mid + 1;\n        else if (k > h) hi = mid;\n        else return kSpecialKinds[mid].kind;\n    }\n    return SpecialValueKind::Float;\n}\n\ntemplate <SpecialValueKind K>\nstruct SpecialKindType {};\ntemplate <> struct SpecialKindType<SpecialValueKind::Float> { using Type = float; };\ntemplate <> struct SpecialKindType<SpecialValueKind::Bool> { using Type = bool; };\ntemplate <> struct SpecialKindType<SpecialValueKind::Duration> { using Type = Duration; };\ntemplate <> struct SpecialKindType<SpecialValueKind::Distance> { using Type = Distance; };\ntemplate <> struct SpecialKindType<SpecialValueKind::Damage> { using Type = Damage; };\ntemplate <> struct SpecialKindType<SpecialValueKind::Mana> { using Type = Mana; };\ntemplate <> struct SpecialKindType<SpecialValueKind::Health> { using Type = Health; };\ntemplate <> struct SpecialKindType<SpecialValueKind::Percent> { using Type = Percent; };\n\ntemplate <SpecialKey Key>\nusing SpecialType = typename SpecialKindType<FindSpecialKind(static_cast<uint32_t>(Key))>::Type;\n\n} // namespace dota\n";
-
-/// Byte-exact `special_kinds.gen.hpp`: header, sorted `(hash, kind)` rows,
+/// `special_kinds.gen.hpp`: header, sorted `(hash, kind)` rows,
 /// binary-search + trait tail.
 pub fn emit_kinds(
+    banner: &str,
     raws: &[(String, String)],
     tables: &KindTables,
-    prev: &HashMap<u32, String>,
+    game: &GameFacts,
 ) -> Result<(String, usize), String> {
     let pins: HashMap<&str, &str> = tables
         .pins
@@ -331,13 +579,14 @@ pub fn emit_kinds(
         if kind_rows.contains_key(&h) {
             continue;
         }
-        let rtype = infer_special_type(kstr, &pins, prev, tables);
+        let rtype = infer_special_type(kstr, &pins, game, tables);
         // Unknown rtypes fail closed like the Python KeyError would.
         kind_rows.insert(h, member_for(&rtype)?.to_string());
     }
     let mut hashes: Vec<u32> = kind_rows.keys().copied().collect();
     hashes.sort();
-    let mut out = String::from(HEADER);
+    let mut out = header(banner);
+    out.push_str(HEADER_TAIL);
     for h in &hashes {
         out.push_str(&format!(
             "\n    {{0x{h:08X}u, SpecialValueKind::{}}},",
@@ -352,6 +601,10 @@ pub fn emit_kinds(
 mod tests {
     use super::*;
 
+    // Fixed banner for emit_kinds tests (production callers thread the real
+    // `just gen` banner: `Args::banner()` from --ir-hash/--dota-build).
+    const TEST_BANNER: &str = "// Сгенерировано: just gen (IR TEST, Dota build 0). Не править.";
+
     fn tables() -> KindTables {
         KindTables {
             pins: vec![TypePin {
@@ -359,12 +612,40 @@ mod tests {
                 rtype: "Distance".to_string(),
             }],
             force_float: vec![],
-            bool_prefixes: vec!["has".to_string(), "is".to_string()],
-            qualifiers: vec!["scepter".to_string()],
+            bool_prefixes: vec![],
+            qualifiers: vec!["scepter".to_string(), "bonus".to_string()],
             duration_nouns: vec!["duration".to_string(), "cooldown".to_string()],
             duration_pairs: vec![],
-            generic_excludes: vec!["chance".to_string()],
-            distance_nouns: vec!["radius".to_string()],
+            generic_excludes: vec![],
+            distance_nouns: vec!["radius".to_string(), "range".to_string()],
+            speed_nouns: vec!["speed".to_string(), "movespeed".to_string()],
+        }
+    }
+
+    fn pins_of(t: &KindTables) -> HashMap<&str, &str> {
+        t.pins.iter().map(|p| (p.key.as_str(), p.rtype.as_str())).collect()
+    }
+
+    fn vars_of(pairs: &[(&str, Option<&str>, bool, bool)]) -> HashMap<String, VarInfo> {
+        pairs
+            .iter()
+            .map(|(k, vt, n, a)| {
+                (
+                    k.to_string(),
+                    VarInfo {
+                        var_type: vt.map(str::to_string),
+                        numeric: *n,
+                        all01: *a,
+                    },
+                )
+            })
+            .collect()
+    }
+
+    fn game_with(vars: HashMap<String, VarInfo>, pct: &[&str]) -> GameFacts {
+        GameFacts {
+            vars,
+            pct: pct.iter().map(|s| s.to_string()).collect(),
         }
     }
 
@@ -376,244 +657,251 @@ mod tests {
     }
 
     #[test]
-    fn percent_suffix_maps_new_keys_to_percent() {
+    fn pct_marker_maps_keys_to_percent() {
+        // Rule 3 (SAM-137/K3): only a tooltip `%` marker makes Percent; the
+        // bare `*_pct` suffix alone stays float (name-guessing is gone).
         let t = tables();
-        let pins: HashMap<&str, &str> = t
-            .pins
-            .iter()
-            .map(|p| (p.key.as_str(), p.rtype.as_str()))
-            .collect();
-        let prev = HashMap::new();
+        let pins = pins_of(&t);
+        let g = game_with(HashMap::new(), &["movespeed_bonus_when_empty_pct"]);
         assert_eq!(
-            infer_special_type("bonus_damage_percent", &pins, &prev, &t),
+            infer_special_type("movespeed_bonus_when_empty_pct", &pins, &g, &t),
             "Percent"
         );
-        assert_eq!(
-            infer_special_type("spell_amp_pct", &pins, &prev, &t),
-            "Percent"
-        );
-        assert_eq!(
-            infer_special_type("evasion_chance_percent", &pins, &prev, &t),
-            "Percent"
-        );
-        assert_eq!(
-            infer_special_type("crit_chance", &pins, &prev, &t),
-            "float"
-        );
-    }
-
-    #[test]
-    fn pins_still_beat_percent_suffix() {
-        let t = tables();
-        // An explicit pin wins (curated overrides stay frozen under regen).
-        let mut pins: HashMap<&str, &str> = HashMap::new();
-        pins.insert("custom_pct", "float");
-        assert_eq!(
-            infer_special_type("custom_pct", &pins, &HashMap::new(), &t),
-            "float"
-        );
-    }
-
-    #[test]
-    fn percent_suffix_upgrades_stale_prev_rows() {
-        // SAM-62 P8/R1: a stale prev-table row must not pin a `*_percent`
-        // key to its old kind. The heuristic covers the existing corpus,
-        // not just new keys.
-        let t = tables();
-        let mut prev = HashMap::new();
-        prev.insert(crate::fnv1a_32("legacy_percent"), "float".to_string());
-        assert_eq!(
-            infer_special_type("legacy_percent", &HashMap::new(), &prev, &t),
-            "Percent"
-        );
-        // A stale prev Duration for a `*_percent` key upgrades too.
-        let mut prev_dur = HashMap::new();
-        prev_dur.insert(
-            crate::fnv1a_32("cold_feet_stun_duration_pct"),
-            "Duration".to_string(),
-        );
+        let f = infer_special_type_fact("movespeed_bonus_when_empty_pct", &pins, &g, &t);
+        assert_eq!(f.source, crate::fact::FactSource::Loc);
         assert_eq!(
             infer_special_type(
-                "cold_feet_stun_duration_pct",
-                &HashMap::new(),
-                &prev_dur,
+                "movespeed_bonus_when_empty_pct",
+                &pins,
+                &GameFacts::empty(),
                 &t
             ),
-            "Percent"
+            "float"
         );
     }
 
     #[test]
-    fn prev_table_still_freezes_non_percent_rows() {
-        // Stability for the rest of the corpus: prev authority is unchanged
-        // for keys the Percent heuristic does not match.
+    fn pins_beat_game_data() {
+        // An explicit pin wins over every game-data rule.
         let t = tables();
-        let mut prev = HashMap::new();
-        prev.insert(crate::fnv1a_32("legacy_value"), "Duration".to_string());
-        assert_eq!(
-            infer_special_type("legacy_value", &HashMap::new(), &prev, &t),
-            "Duration"
+        let mut pins: HashMap<&str, &str> = HashMap::new();
+        pins.insert("custom_pct", "float");
+        let g = game_with(HashMap::new(), &["custom_pct"]);
+        let f = infer_special_type_fact("custom_pct", &pins, &g, &t);
+        assert_eq!(f.value, "float");
+        assert_eq!(f.source, crate::fact::FactSource::Curated);
+    }
+
+    #[test]
+    fn integer_01_flag_names_are_bool() {
+        // QA (SAM-137): `pierces_immunity` / `cone_shaped` with FIELD_INTEGER
+        // 0/1 values are flags, not floats.
+        let t = tables();
+        let pins = HashMap::new();
+        let g = game_with(
+            vars_of(&[
+                ("pierces_immunity", Some("FIELD_INTEGER"), true, true),
+                ("cone_shaped", Some("FIELD_INTEGER"), true, true),
+            ]),
+            &[],
         );
+        for key in ["pierces_immunity", "cone_shaped"] {
+            let f = infer_special_type_fact(key, &pins, &g, &t);
+            assert_eq!(f.value, "bool", "{key}");
+            assert_eq!(f.source, crate::fact::FactSource::Kv, "{key}");
+        }
     }
 
     #[test]
-    fn percent_member_round_trip() {
+    fn integer_nonflag_is_int32() {
+        // FIELD_INTEGER with non-0/1 values, or a quantity name, is int32_t.
+        let t = tables();
+        let pins = HashMap::new();
+        let g = game_with(
+            vars_of(&[
+                ("max_stacks", Some("FIELD_INTEGER"), true, false),
+                ("charge_count", Some("FIELD_INTEGER"), true, true),
+            ]),
+            &[],
+        );
+        for key in ["max_stacks", "charge_count"] {
+            let f = infer_special_type_fact(key, &pins, &g, &t);
+            assert_eq!(f.value, "int32_t", "{key}");
+            assert_eq!(f.source, crate::fact::FactSource::Kv, "{key}");
+        }
+    }
+
+    #[test]
+    fn member_round_trip_with_int_and_speed() {
         assert_eq!(member_for("Percent"), Ok("Percent"));
-        assert_eq!(rtype_for_member("Percent"), Some("Percent"));
-        assert_eq!(rtype_for_member(member_for("Percent").unwrap()), Some("Percent"));
+        assert_eq!(member_for("Speed"), Ok("Speed"));
+        assert_eq!(member_for("int32_t"), Ok("Int"));
+        assert!(member_for("bogus").is_err());
     }
 
     #[test]
-    fn cue_percent_pins_emit_percent_rows() {
-        // Mirrors the Percent pins in tools/codegen-cue/canonical_special_kinds.cue
-        // (SAM-62 P8: `damage_pct` / `slow_pct` are percentages, not floats).
-        // Guards the "Percent is dead" review finding: these rows must render
-        // as Percent through the full pins -> prev -> heuristic chain.
+    fn emit_kinds_renders_game_types() {
+        // End-to-end: pins plus game data (var_type, %, confirmed nouns)
+        // render Bool/Int/Percent/Speed/Distance rows through emit_kinds.
         let t = KindTables {
             pins: vec![
-                TypePin { key: "damage_pct".to_string(), rtype: "Percent".to_string() },
-                TypePin { key: "slow_pct".to_string(), rtype: "Percent".to_string() },
+                TypePin { key: "blink_range".to_string(), rtype: "Distance".to_string() },
             ],
             force_float: vec![],
             bool_prefixes: vec![],
-            qualifiers: vec![],
+            qualifiers: vec!["bonus".to_string()],
             duration_nouns: vec![],
             duration_pairs: vec![],
             generic_excludes: vec![],
-            distance_nouns: vec![],
+            distance_nouns: vec!["radius".to_string()],
+            speed_nouns: vec!["speed".to_string()],
         };
         let raws = vec![
+            ("BlinkRange".to_string(), "blink_range".to_string()),
+            ("PiercesImmunity".to_string(), "pierces_immunity".to_string()),
+            ("MaxStacks".to_string(), "max_stacks".to_string()),
             ("DamagePct".to_string(), "damage_pct".to_string()),
-            ("SlowPct".to_string(), "slow_pct".to_string()),
+            ("Speed".to_string(), "speed".to_string()),
+            ("Radius".to_string(), "radius".to_string()),
         ];
-        let (out, n) = emit_kinds(&raws, &t, &HashMap::new()).unwrap();
-        assert_eq!(n, 2);
-        for key in ["damage_pct", "slow_pct"] {
-            let h = crate::fnv1a_32(key);
-            assert!(
-                out.contains(&format!("{{0x{h:08X}u, SpecialValueKind::Percent}}")),
-                "key {key} must render as Percent"
-            );
-            assert!(
-                !out.contains(&format!("{{0x{h:08X}u, SpecialValueKind::Float}}")),
-                "key {key} must not render as Float"
-            );
-        }
-    }
-
-    #[test]
-    fn emit_upgrades_stale_prev_percent_rows() {
-        // End-to-end proof that regen reclassifies the corpus, not just new
-        // keys: prev rows frozen as Float/Duration for `*_percent` keys
-        // still render Percent through the full emit_kinds chain.
-        let t = KindTables {
-            pins: vec![],
-            force_float: vec![],
-            bool_prefixes: vec![],
-            qualifiers: vec![],
-            duration_nouns: vec![],
-            duration_pairs: vec![],
-            generic_excludes: vec![],
-            distance_nouns: vec![],
-        };
-        let raws = vec![
-            ("BonusDamagePct".to_string(), "bonus_damage_pct".to_string()),
-            ("MaxHealthPct".to_string(), "max_health_pct".to_string()),
-            (
-                "ColdFeetStunDurationPct".to_string(),
-                "cold_feet_stun_duration_pct".to_string(),
-            ),
-        ];
-        let mut prev = HashMap::new();
-        prev.insert(crate::fnv1a_32("bonus_damage_pct"), "float".to_string());
-        prev.insert(crate::fnv1a_32("max_health_pct"), "float".to_string());
-        prev.insert(
-            crate::fnv1a_32("cold_feet_stun_duration_pct"),
-            "Duration".to_string(),
+        let g = game_with(
+            vars_of(&[
+                ("pierces_immunity", Some("FIELD_INTEGER"), true, true),
+                ("max_stacks", Some("FIELD_INTEGER"), true, false),
+                ("speed", None, true, false),
+                ("radius", None, true, false),
+            ]),
+            &["damage_pct"],
         );
-        let (out, n) = emit_kinds(&raws, &t, &prev).unwrap();
-        assert_eq!(n, 3);
-        for key in [
-            "bonus_damage_pct",
-            "max_health_pct",
-            "cold_feet_stun_duration_pct",
+        let (out, n) = emit_kinds(TEST_BANNER, &raws, &t, &g).unwrap();
+        assert_eq!(n, raws.len());
+        for (raw, member) in [
+            ("blink_range", "Distance"),
+            ("pierces_immunity", "Bool"),
+            ("max_stacks", "Int"),
+            ("damage_pct", "Percent"),
+            ("speed", "Speed"),
+            ("radius", "Distance"),
         ] {
-            let h = crate::fnv1a_32(key);
+            let h = crate::fnv1a_32(raw);
             assert!(
-                out.contains(&format!("{{0x{h:08X}u, SpecialValueKind::Percent}}")),
-                "key {key} must render as Percent"
+                out.contains(&format!("{{0x{h:08X}u, SpecialValueKind::{member}}}")),
+                "key {raw} must render as {member}"
             );
         }
     }
 
     #[test]
-    fn header_and_trailer_carry_percent() {
-        assert!(HEADER.contains("Percent,"));
-        assert!(HEADER.contains("enum class SpecialValueKind"));
-        assert!(TRAILER.contains("SpecialKindType<SpecialValueKind::Percent>"));
+    fn unconfirmed_noun_falls_back_to_float() {
+        // QA (SAM-137): `radius` without var_type and without `%` is float,
+        // with the noun named in the detail for the codegen report.
+        let t = tables();
+        let pins = HashMap::new();
+        let f = infer_special_type_fact("radius", &pins, &GameFacts::empty(), &t);
+        assert_eq!(f.value, "float");
+        assert_eq!(f.source, crate::fact::FactSource::Heuristic);
+        assert!(f.detail.contains("distance-noun:radius"), "detail: {}", f.detail);
+        assert!(f.detail.contains("unconfirmed"), "detail: {}", f.detail);
     }
 
     #[test]
-    fn inference_prefers_pins_then_heuristics() {
+    fn header_and_trailer_carry_int_and_speed() {
+        assert!(header(TEST_BANNER).contains("enum class SpecialValueKind"));
+        assert!(HEADER_TAIL.contains("Int,"));
+        assert!(HEADER_TAIL.contains("Speed,"));
+        assert!(TRAILER.contains("SpecialKindType<SpecialValueKind::Int>"));
+        assert!(TRAILER.contains("SpecialKindType<SpecialValueKind::Speed>"));
+    }
+
+    #[test]
+    fn fact_source_pin_is_curated_kv_noun_is_kv() {
+        // SAM-137/K3: a pin fact is Curated; a confirmed noun is Kv.
         let t = tables();
-        let pins: HashMap<&str, &str> = t
-            .pins
-            .iter()
-            .map(|p| (p.key.as_str(), p.rtype.as_str()))
-            .collect();
-        let prev = HashMap::new();
+        let pins = pins_of(&t);
+        let f = infer_special_type_fact("blink_range", &pins, &GameFacts::empty(), &t);
+        assert_eq!(f.value, "Distance");
+        assert_eq!(f.source, crate::fact::FactSource::Curated);
+        assert_eq!(f.detail, "pin:blink_range");
+        let g = game_with(vars_of(&[("radius", None, true, false)]), &[]);
+        let f = infer_special_type_fact("radius", &pins_of(&t), &g, &t);
+        assert_eq!(f.value, "Distance");
+        assert_eq!(f.source, crate::fact::FactSource::Kv);
+    }
+
+    #[test]
+    fn inference_follows_rule_order() {
+        // SAM-137/K3 rule order: pin, var_type, loc %, confirmed noun, float.
+        let t = tables();
+        let pins = pins_of(&t);
+        let empty = GameFacts::empty();
+        assert_eq!(infer_special_type("blink_range", &pins, &empty, &t), "Distance");
+        let g_int = game_with(vars_of(&[("max_stacks", Some("FIELD_INTEGER"), true, false)]), &[]);
+        assert_eq!(infer_special_type("max_stacks", &pins, &g_int, &t), "int32_t");
+        let g_pct = game_with(HashMap::new(), &["movespeed_bonus_when_empty_pct"]);
         assert_eq!(
-            infer_special_type("blink_range", &pins, &prev, &t),
-            "Distance"
+            infer_special_type("movespeed_bonus_when_empty_pct", &pins, &g_pct, &t),
+            "Percent"
         );
-        assert_eq!(infer_special_type("has_scepter", &pins, &prev, &t), "bool");
-        assert_eq!(
-            infer_special_type("stun_cooldown", &pins, &prev, &t),
-            "Duration"
-        );
-        assert_eq!(
-            infer_special_type("blast_radius", &pins, &prev, &t),
-            "Distance"
-        );
-        assert_eq!(infer_special_type("crit_chance", &pins, &prev, &t), "float");
-        assert_eq!(infer_special_type("mystery_xyz", &pins, &prev, &t), "float");
+        let g_speed = game_with(vars_of(&[("speed", None, true, false)]), &[]);
+        assert_eq!(infer_special_type("speed", &pins, &g_speed, &t), "Speed");
+        assert_eq!(infer_special_type("crit_chance", &pins, &empty, &t), "float");
+        assert_eq!(infer_special_type("mystery_xyz", &pins, &empty, &t), "float");
+    }
+
+    #[test]
+    fn lion_impale_speed_is_speed() {
+        // QA (SAM-137): the `speed` special (lion_impale) with numeric KV
+        // values is a velocity, not a plain float.
+        let t = tables();
+        let g = game_with(vars_of(&[("speed", Some("FIELD_FLOAT"), true, false)]), &[]);
+        let f = infer_special_type_fact("speed", &pins_of(&t), &g, &t);
+        assert_eq!(f.value, "Speed");
+        assert_eq!(f.source, crate::fact::FactSource::Kv);
     }
 
     #[test]
     fn emit_kinds_golden_shape_sorted_and_deterministic() {
         // Byte-shape golden for the full emit_kinds chain (hermetic, no VPK):
         // rows sorted by hash (the FindSpecialKind binary-search contract),
-        // HEADER/TRAILER wiring, the Percent enumerator + trait emitted by
+        // header/TRAILER wiring, the Percent enumerator + trait emitted by
         // the generator template itself (never by hand-editing the .gen.hpp),
         // and byte-identical reruns (the pipeline renders twice).
         let t = KindTables {
             pins: vec![
-                TypePin { key: "damage_pct".to_string(), rtype: "Percent".to_string() },
+                TypePin { key: "movespeed_bonus_when_empty_pct".to_string(), rtype: "Percent".to_string() },
                 TypePin { key: "blink_range".to_string(), rtype: "Distance".to_string() },
             ],
             force_float: vec![],
-            bool_prefixes: vec!["has".to_string()],
-            qualifiers: vec![],
+            bool_prefixes: vec![],
+            qualifiers: vec!["bonus".to_string()],
             duration_nouns: vec!["cooldown".to_string()],
             duration_pairs: vec![],
             generic_excludes: vec![],
             distance_nouns: vec!["radius".to_string()],
+            speed_nouns: vec!["speed".to_string()],
         };
         let raws = vec![
-            ("DamagePct".to_string(), "damage_pct".to_string()),
-            ("SplashPct".to_string(), "splash_pct".to_string()),
+            ("MovespeedBonusWhenEmptyPct".to_string(), "movespeed_bonus_when_empty_pct".to_string()),
             ("BlinkRange".to_string(), "blink_range".to_string()),
             ("StunCooldown".to_string(), "stun_cooldown".to_string()),
-            ("HasScepter".to_string(), "has_scepter".to_string()),
+            ("PiercesImmunity".to_string(), "pierces_immunity".to_string()),
+            ("Speed".to_string(), "speed".to_string()),
         ];
-        let mut prev = HashMap::new();
-        prev.insert(crate::fnv1a_32("splash_pct"), "float".to_string());
-        let (out, n) = emit_kinds(&raws, &t, &prev).unwrap();
+        let g = game_with(
+            vars_of(&[
+                ("stun_cooldown", None, true, false),
+                ("pierces_immunity", Some("FIELD_INTEGER"), true, true),
+                ("speed", None, true, false),
+            ]),
+            &["movespeed_bonus_when_empty_pct"],
+        );
+        let (out, n) = emit_kinds(TEST_BANNER, &raws, &t, &g).unwrap();
         assert_eq!(n, raws.len());
-        let (out2, n2) = emit_kinds(&raws, &t, &prev).unwrap();
+        let (out2, n2) = emit_kinds(TEST_BANNER, &raws, &t, &g).unwrap();
         assert_eq!((out.clone(), n), (out2, n2));
         // Template wiring: enum member and trait come from HEADER/TRAILER.
-        assert!(out.starts_with(HEADER));
+        let head = header(TEST_BANNER);
+        assert!(out.starts_with(&head));
         assert!(out.ends_with(TRAILER));
         assert!(out.contains("    Percent,\n"));
         assert!(out.contains(
@@ -621,7 +909,7 @@ mod tests {
         ));
         // Row contract: `{0xHASHu, SpecialValueKind::Kind},` lines, strictly
         // ascending by hash between HEADER and TRAILER.
-        let body = &out[HEADER.len()..out.len() - TRAILER.len()];
+        let body = &out[head.len()..out.len() - TRAILER.len()];
         let mut hashes: Vec<u32> = Vec::new();
         for line in body.lines() {
             let line = line.trim();
@@ -635,20 +923,46 @@ mod tests {
         let mut sorted = hashes.clone();
         sorted.sort_unstable();
         assert_eq!(hashes, sorted, "rows must be sorted by hash");
-        // Kind mapping for this corpus: pin, suffix-beats-stale-prev, pin,
-        // duration noun, bool prefix.
+        // Kind mapping for this corpus: pin (%), pin, confirmed duration
+        // noun, 0/1 integer flag, confirmed speed noun.
         for (raw, member) in [
-            ("damage_pct", "Percent"),
-            ("splash_pct", "Percent"),
+            ("movespeed_bonus_when_empty_pct", "Percent"),
             ("blink_range", "Distance"),
             ("stun_cooldown", "Duration"),
-            ("has_scepter", "Bool"),
+            ("pierces_immunity", "Bool"),
+            ("speed", "Speed"),
         ] {
             let h = crate::fnv1a_32(raw);
             assert!(
                 out.contains(&format!("{{0x{h:08X}u, SpecialValueKind::{member}}}")),
                 "key {raw} must render as {member}"
             );
+        }
+    }
+
+    #[test]
+    fn confirmed_noun_returns_kv_fact() {
+        // SAM-137/K3: a unit noun with KV confirmation is Kv, not a guess.
+        let t = tables();
+        let g = game_with(vars_of(&[("bonus_radius_value", None, true, false)]), &[]);
+        let f = infer_special_type_fact("bonus_radius_value", &HashMap::new(), &g, &t);
+        assert_eq!(f.value, "Distance");
+        assert_eq!(f.source, crate::fact::FactSource::Kv);
+        assert_eq!(f.detail, "distance-anywhere:radius+kv-confirmed");
+    }
+
+    #[test]
+    fn noun_detail_is_deterministic_in_token_order() {
+        // Several distance nouns in one key: the reported rule is the first
+        // token in source order, never HashSet iteration order.
+        let t = tables();
+        let g = game_with(vars_of(&[("radius_range_value", None, true, false)]), &[]);
+        let first = infer_special_type_fact("radius_range_value", &HashMap::new(), &g, &t);
+        assert_eq!(first.value, "Distance");
+        assert_eq!(first.detail, "distance-anywhere:radius+kv-confirmed");
+        for _ in 0..50 {
+            let again = infer_special_type_fact("radius_range_value", &HashMap::new(), &g, &t);
+            assert_eq!(again.detail, first.detail);
         }
     }
 }

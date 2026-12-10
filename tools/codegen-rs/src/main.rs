@@ -6,10 +6,12 @@
 //! entries are sorted, the render runs twice and must be byte-identical,
 //! newlines are LF with exactly one trailing newline.
 //!
-//! Each header banner names the pipeline that produces it
-//! (`just gen-routing`, `just gen-config`), not the tool: Rust and Python
-//! renders of the same IR are byte-identical by design, which is what
-//! makes the Python fallback interchangeable.
+//! Each header carries the unified pipeline banner
+//! (`// Сгенерировано: just gen (IR <hash>, Dota build <N>). Не править.`):
+//! the hash is computed by `just gen` from the normalized IR snapshot,
+//! the build is the Dota build the inputs were taken from. The values
+//! arrive as `--ir-hash`/`--dota-build` (fail-closed: every header emitter
+//! requires both) and are threaded explicitly into each render function.
 
 use askama::Template;
 use serde::Deserialize;
@@ -19,12 +21,14 @@ use std::process::ExitCode;
 
 mod abilities;
 mod buffs;
+mod effects;
 mod classes;
 mod concommands;
 mod convars;
 mod discover;
 mod engine;
 mod gamedb;
+mod fact;
 mod gcmsgs;
 mod heroes;
 #[allow(dead_code)] // ident is wired up by the SpecialKey discovery pass
@@ -33,10 +37,12 @@ mod items;
 mod kinds;
 mod kv;
 mod orders;
+mod report;
 mod schema;
 mod specials;
 mod tail;
 mod units;
+mod upgrades;
 mod views;
 mod vpk;
 
@@ -110,6 +116,7 @@ struct PinEntry {
 #[derive(Template)]
 #[template(path = "scan_families.hpp", escape = "none")]
 struct ScanFamilies<'a> {
+    banner: &'a str,
     entries: &'a [Entry],
     pins: &'a [PinEntry],
     count: usize,
@@ -126,6 +133,7 @@ struct ScriptVarEntry {
 #[derive(Template)]
 #[template(path = "script_config.hpp", escape = "none")]
 struct ScriptConfig<'a> {
+    banner: &'a str,
     script_struct: String,
     vars: &'a [ScriptVarEntry],
 }
@@ -143,6 +151,13 @@ pub(crate) fn fnv1a_32(text: &str) -> u32 {
 
 fn hex8(hash: u32) -> String {
     format!("{hash:08X}")
+}
+
+/// Unified header banner (SAM-132/K0). Every generated header starts with
+/// exactly this line; the values come from `--ir-hash`/`--dota-build`,
+/// which `just gen` computes from the normalized IR snapshot + Dota build.
+pub(crate) fn banner(ir_hash: &str, dota_build: &str) -> String {
+    format!("// Сгенерировано: just gen (IR {ir_hash}, Dota build {dota_build}). Не править.")
 }
 
 fn load_ir(path: &str) -> Result<RoutingIr, String> {
@@ -355,8 +370,13 @@ fn build_script_config(
     Ok((struct_name_for(&manifest_name)?, vars))
 }
 
-fn render_script_config(script_struct: &str, vars: &[ScriptVarEntry]) -> Result<String, String> {
+fn render_script_config(
+    banner: &str,
+    script_struct: &str,
+    vars: &[ScriptVarEntry],
+) -> Result<String, String> {
     let template = ScriptConfig {
+        banner,
         script_struct: script_struct.to_string(),
         vars,
     };
@@ -380,8 +400,9 @@ fn render_template<T: Template>(template: T) -> Result<String, String> {
     Ok(text)
 }
 
-fn render(entries: &[Entry], pins: &[PinEntry]) -> Result<String, String> {
+fn render(entries: &[Entry], pins: &[PinEntry], banner: &str) -> Result<String, String> {
     render_template(ScanFamilies {
+        banner,
         entries,
         pins,
         count: entries.len(),
@@ -405,6 +426,8 @@ fn machine_dependent_lines(text: &str) -> Vec<String> {
 
 struct Args {
     ir: Option<String>,
+    ir_hash: Option<String>,
+    dota_build: Option<String>,
     out: String,
     check: bool,
     strict: bool,
@@ -430,7 +453,6 @@ struct Args {
     d2d_dir: Option<String>,
     lua_facets: Option<String>,
     canonical_kinds: Option<String>,
-    prev_kinds: Option<String>,
     class_tables: Option<String>,
     out_dir: Option<String>,
     lua_behaviors: Option<String>,
@@ -449,10 +471,14 @@ struct Args {
     convars: Option<String>,
     concommands: Option<String>,
     schema_views: Option<String>,
+    modifier_states: Option<String>,
+    ability_modifiers: Option<String>,
 }
 
 fn parse_args() -> Result<Args, String> {
     let mut ir = None;
+    let mut ir_hash = None;
+    let mut dota_build = None;
     let mut out = None;
     let mut check = false;
     let mut strict = false;
@@ -478,7 +504,6 @@ fn parse_args() -> Result<Args, String> {
     let mut d2d_dir: Option<String> = None;
     let mut lua_facets: Option<String> = None;
     let mut canonical_kinds: Option<String> = None;
-    let mut prev_kinds: Option<String> = None;
     let mut class_tables: Option<String> = None;
     let mut out_dir: Option<String> = None;
     let mut lua_behaviors: Option<String> = None;
@@ -497,10 +522,14 @@ fn parse_args() -> Result<Args, String> {
     let mut schema_views: Option<String> = None;
     let mut convars: Option<String> = None;
     let mut concommands: Option<String> = None;
+    let mut modifier_states: Option<String> = None;
+    let mut ability_modifiers: Option<String> = None;
     let mut rest = std::env::args().skip(1);
     while let Some(arg) = rest.next() {
         match arg.as_str() {
             "--ir" => ir = rest.next(),
+            "--ir-hash" => ir_hash = rest.next(),
+            "--dota-build" => dota_build = rest.next(),
             "--out" => out = rest.next(),
             "--check" => check = true,
             "--strict" => strict = true,
@@ -526,7 +555,6 @@ fn parse_args() -> Result<Args, String> {
             "--d2d-dir" => d2d_dir = rest.next(),
             "--lua-facets" => lua_facets = rest.next(),
             "--canonical-kinds" => canonical_kinds = rest.next(),
-            "--prev-kinds" => prev_kinds = rest.next(),
             "--class-tables" => class_tables = rest.next(),
             "--out-dir" => out_dir = rest.next(),
             "--lua-behaviors" => lua_behaviors = rest.next(),
@@ -545,9 +573,14 @@ fn parse_args() -> Result<Args, String> {
             "--schema-views" => schema_views = rest.next(),
             "--convars" => convars = rest.next(),
             "--concommands" => concommands = rest.next(),
+            "--modifier-states" => modifier_states = rest.next(),
+            "--ability-modifiers" => ability_modifiers = rest.next(),
             "--help" | "-h" => {
                 return Err("usage: codegen-rs --ir IR.json --out OUT [--emit EMIT] \
-                    EMIT is scan-families|script-config (needs --ir; \
+                    --ir-hash HASH --dota-build N \
+                    (every header emitter requires --ir-hash + --dota-build: \
+                    `just gen` computes them from the normalized IR snapshot \
+                    + Dota build; EMIT is scan-families|script-config (needs --ir; \
                     script-config also needs --script NAME) or \
                     vpk-file|vpk-kv (needs --vpk-dir DIR --vpk-path P) or \
                     special-keys (needs --canonical JSON --wrapper-zip ZIP [--vpk-dir DIR]) or \
@@ -574,6 +607,8 @@ fn parse_args() -> Result<Args, String> {
     };
     Ok(Args {
         ir,
+        ir_hash,
+        dota_build,
         out,
         check,
         strict,
@@ -599,7 +634,6 @@ fn parse_args() -> Result<Args, String> {
         d2d_dir,
         lua_facets,
         canonical_kinds,
-        prev_kinds,
         class_tables,
         out_dir,
         lua_behaviors,
@@ -618,7 +652,26 @@ fn parse_args() -> Result<Args, String> {
         convars,
         concommands,
         schema_views,
+        modifier_states,
+        ability_modifiers,
     })
+}
+
+impl Args {
+    /// Unified header banner (SAM-132/K0), fail-closed: header emitters
+    /// require both values; `just gen` supplies `--ir-hash` (sha256 of the
+    /// normalized IR snapshot) and `--dota-build` (the Dota build).
+    fn banner(&self) -> Result<String, String> {
+        let hash = self.ir_hash.clone().ok_or(
+            "--ir-hash HASH is required (just gen sets it from the normalized IR snapshot)"
+                .to_string(),
+        )?;
+        let build = self.dota_build.clone().ok_or(
+            "--dota-build N is required (just gen sets it from the Dota build under generation)"
+                .to_string(),
+        )?;
+        Ok(banner(&hash, &build))
+    }
 }
 
 fn json_escape_into(out: &mut String, text: &str) {
@@ -717,10 +770,10 @@ fn run_vpk(args: &Args) -> Result<(), String> {
     Ok(())
 }
 
-fn emit_scan_families(ir: RoutingIr) -> Result<(String, usize), String> {
+fn emit_scan_families(ir: RoutingIr, banner: &str) -> Result<(String, usize), String> {
     let (entries, pins) = build_entries(ir)?;
     let count = entries.len();
-    Ok((render(&entries, &pins)?, count))
+    Ok((render(&entries, &pins, banner)?, count))
 }
 
 fn load_manifests_ir(path: &str) -> Result<ManifestsIr, String> {
@@ -728,12 +781,16 @@ fn load_manifests_ir(path: &str) -> Result<ManifestsIr, String> {
     serde_json::from_str(&text).map_err(|e| format!("cannot parse IR {path}: {e}"))
 }
 
-fn emit_script_config(path: &str, script: Option<String>) -> Result<(String, usize), String> {
+fn emit_script_config(
+    path: &str,
+    script: Option<String>,
+    banner: &str,
+) -> Result<(String, usize), String> {
     let name = script.ok_or("--emit script-config requires --script NAME")?;
     let ir = load_manifests_ir(path)?;
     let (struct_name, vars) = build_script_config(ir, &name)?;
     let count = vars.len();
-    Ok((render_script_config(&struct_name, &vars)?, count))
+    Ok((render_script_config(banner, &struct_name, &vars)?, count))
 }
 
 /// Mirror of `_read_prev_special_members`: member names of the previously
@@ -863,6 +920,7 @@ fn emit_special_keys(
     canonical_path: Option<String>,
     wrapper_zip: Option<String>,
     prev_header: Option<String>,
+    banner: &str,
 ) -> Result<(String, usize), String> {
     let canon_path = canonical_path.ok_or("--emit special-keys needs --canonical JSON")?;
     let canon_text = std::fs::read_to_string(&canon_path)
@@ -883,16 +941,8 @@ fn emit_special_keys(
     // Byte-exact mirror of the SpecialKey section of write_domain_ids:
     // lines[0..=first "};"], joined with "\n", no trailing newline.
     let prev = read_prev_special_members(prev_header);
-    let mut out = String::from(
-        "#pragma once\n\
-         \n\
-         // Auto-generated by tools/gen/gen_domain_sdk.py \u{2014} 0 runtime strings in COFF modules!\n\
-         \n\
-         #include <cstdint>\n\
-         \n\
-         namespace dota {\n\
-         \n\
-         enum class SpecialKey : uint32_t {",
+    let mut out = format!(
+        "#pragma once\n\n{banner}\n// 0 runtime strings in COFF modules!\n\n#include <cstdint>\n\nnamespace dota {{\n\nenum class SpecialKey : uint32_t {{"
     );
     for (ident, raw) in found.entries() {
         let marker = match &prev {
@@ -950,6 +1000,8 @@ fn emit_ability_ids(
         lua_anames: lua_names,
         lua_behaviors: HashMap::new(),
         class_tables: None,
+        ability_modifier_pins: None,
+        modifier_semantics: None,
     };
     let disc = abilities::discover_abilities(&inp)?;
     if loc.is_none() {
@@ -1034,6 +1086,7 @@ fn emit_buffs(
     repo_root: Option<String>,
     lua_buffs: Option<String>,
     class_tables: Option<String>,
+    banner: &str,
 ) -> Result<usize, String> {
     let canon_path = canonical_buffs.ok_or("--emit buffs needs --canonical-buffs JSON")?;
     let canon_text = std::fs::read_to_string(&canon_path)
@@ -1059,7 +1112,7 @@ fn emit_buffs(
         class_tables: Some(&tables),
     };
     let disc = buffs::discover_buff_classes(&inp)?;
-    let lines = buffs::render_buffs_header(&canon, &disc, &tables);
+    let lines = buffs::render_buffs_header(banner, &canon, &disc, &tables);
     write_text_file(out, &lines.join("\n"))?;
     Ok(disc.structs.len())
 }
@@ -1079,9 +1132,9 @@ fn emit_heroes(
     lua_behaviors: Option<String>,
     lua_hero_specs: Option<String>,
     canonical_kinds: Option<String>,
-    prev_kinds: Option<String>,
     class_tables: Option<String>,
     ability_stems: Option<String>,
+    banner: &str,
 ) -> Result<(usize, usize, usize), String> {
     #[derive(serde::Deserialize)]
     struct CanonicalEntry {
@@ -1158,7 +1211,7 @@ fn emit_heroes(
         .map_err(|e| format!("cannot read kind tables {kinds_path}: {e}"))?;
     let kind_tables: kinds::KindTables = serde_json::from_str(&kinds_text)
         .map_err(|e| format!("cannot parse kind tables {kinds_path}: {e}"))?;
-    let prev = kinds::load_prev_kinds(prev_kinds.as_deref());
+    let game = kinds::collect_game_facts(vpk_dir.as_deref())?;
     let roots = items::schema_roots(dump_dir.as_deref(), repo_root.as_deref().unwrap_or("."));
     let ab_inp = abilities::AbilityDiscoveryInputs {
         canonical: &canon,
@@ -1170,6 +1223,8 @@ fn emit_heroes(
         lua_anames: lua_names,
         lua_behaviors: lua_beh,
         class_tables: Some(&tables),
+        ability_modifier_pins: None,
+        modifier_semantics: None,
     };
     let ab_disc = abilities::discover_abilities(&ab_inp)?;
     let mut lua_hnames: Vec<String> = specs.heroes.keys().cloned().collect();
@@ -1198,7 +1253,7 @@ fn emit_heroes(
         class_tables: Some(&tables),
     };
     let h_disc = heroes::discover_hero_classes(&h_inp)?;
-    let out = heroes::render_heroes(&h_inp, &h_disc, &kind_tables, &prev);
+    let out = heroes::render_heroes(banner, &h_inp, &h_disc, &kind_tables, &game);
     for (rel, content) in &out.files {
         write_text_file(&format!("{out_dir}/{rel}"), content)?;
     }
@@ -1218,6 +1273,7 @@ fn emit_schema(
     schema_tables: Option<String>,
     class_tables: Option<String>,
     suggested_out: Option<String>,
+    banner: &str,
 ) -> Result<usize, String> {
     let repo = repo_root.clone().unwrap_or_else(|| ".".to_string());
     let st_path = schema_tables.ok_or("--emit schema needs --schema-tables JSON")?;
@@ -1227,11 +1283,12 @@ fn emit_schema(
     let out_path = suggested_out.ok_or("--emit schema needs --suggested-out PATH")?;
     let win: HashSet<String> = ct.cpp_win_macros.iter().cloned().collect();
     let modules = schema::parse_all_schema_enums(&repo, &st, &win);
-    let enums_out = schema::render_schema_enums(&modules);
+    let enums_out = schema::render_schema_enums(banner, &modules);
     for (rel, content) in &enums_out.files {
         write_text_file(&format!("{out_dir}/{rel}"), content)?;
     }
     let fields_out = schema::render_schema_fields(
+        banner,
         dump_dir.as_deref(),
         &repo,
         &st,
@@ -1266,6 +1323,7 @@ fn emit_units(
     repo_root: Option<String>,
     class_tables: Option<String>,
     unit_tables: Option<String>,
+    banner: &str,
 ) -> Result<usize, String> {
     let tables_path = class_tables.ok_or("--emit units needs --class-tables JSON")?;
     let tables = load_class_tables(&tables_path)?;
@@ -1277,7 +1335,7 @@ fn emit_units(
     let mut reserved: HashSet<String> = tables.hero_base_reserved.iter().cloned().collect();
     reserved.insert("kClassId".to_string());
     let win: HashSet<String> = tables.cpp_win_macros.iter().cloned().collect();
-    let text = units::render_units_buildings(&metas, &reserved, &win, &tables.field_prefixes);
+    let text = units::render_units_buildings(banner, &metas, &reserved, &win, &tables.field_prefixes);
     write_text_file(out, &text)?;
     Ok(metas.len())
 }
@@ -1326,6 +1384,7 @@ fn emit_game_database(
     game_tables: Option<String>,
     domain_ids: Option<String>,
     class_tables: Option<String>,
+    banner: &str,
 ) -> Result<String, String> {
     #[derive(serde::Deserialize)]
     struct CanonicalEntry {
@@ -1403,6 +1462,8 @@ fn emit_game_database(
         lua_anames: lua_names,
         lua_behaviors: lua_beh,
         class_tables: Some(&tables),
+        ability_modifier_pins: None,
+        modifier_semantics: None,
     };
     let ab_disc = abilities::discover_abilities(&ab_inp)?;
     let item_inp = items::ItemDiscoveryInputs {
@@ -1480,12 +1541,12 @@ fn emit_game_database(
         buff_enum_map: &buff_enum_map,
         tables: &gt,
     };
-    let text = gamedb::render_game_database(&g_inp);
+    let text = gamedb::render_game_database(banner, &g_inp);
     write_text_file(out, &text)?;
     Ok(format!("game_database rendered ({} bytes)", text.len()))
 }
 
-fn emit_engine_interfaces(d2d_dir: Option<String>) -> Result<String, String> {
+fn emit_engine_interfaces(d2d_dir: Option<String>, banner: &str) -> Result<String, String> {
     let interfaces = read_d2d_file(d2d_dir.as_deref(), "interfaces.hpp")
         .map(|t| engine::parse_nested_symbols(&t, "interfaces"))
         .unwrap_or_default();
@@ -1499,15 +1560,16 @@ fn emit_engine_interfaces(d2d_dir: Option<String>) -> Result<String, String> {
         return Err("no dota2dumped input (interfaces/offsets/buttons all empty)".to_string());
     }
     Ok(engine::render_engine_interfaces(
+        banner,
         &interfaces,
         &offsets,
         &buttons,
     ))
 }
 
-fn emit_protobuf(dump_dir: Option<String>) -> Result<String, String> {
+fn emit_protobuf(dump_dir: Option<String>, banner: &str) -> Result<String, String> {
     let dir = dump_dir.ok_or("--emit protobuf needs --dump-dir DIR")?;
-    schema::render_protobuf_fields(&dir)
+    schema::render_protobuf_fields(banner, &dir)
         .ok_or_else(|| "no _protobuf input in dump; refusing to emit emptiness".to_string())
 }
 
@@ -1522,7 +1584,6 @@ fn emit_ability_stems(
     lua_abilities: Option<String>,
     lua_behaviors: Option<String>,
     canonical_kinds: Option<String>,
-    prev_kinds: Option<String>,
     class_tables: Option<String>,
 ) -> Result<HashMap<String, String>, String> {
     #[derive(serde::Deserialize)]
@@ -1573,7 +1634,7 @@ fn emit_ability_stems(
         .map_err(|e| format!("cannot read kind tables {kinds_path}: {e}"))?;
     let kind_tables: kinds::KindTables = serde_json::from_str(&kinds_text)
         .map_err(|e| format!("cannot parse kind tables {kinds_path}: {e}"))?;
-    let prev = kinds::load_prev_kinds(prev_kinds.as_deref());
+    let game = kinds::collect_game_facts(vpk_dir.as_deref())?;
     let roots = items::schema_roots(dump_dir.as_deref(), repo_root.as_deref().unwrap_or("."));
     let inp = abilities::AbilityDiscoveryInputs {
         canonical: &canon,
@@ -1585,6 +1646,8 @@ fn emit_ability_stems(
         lua_anames: lua_names,
         lua_behaviors: lua_beh,
         class_tables: Some(&tables),
+        ability_modifier_pins: None,
+        modifier_semantics: None,
     };
     let disc = abilities::discover_abilities(&inp)?;
     // Same map the oracle feeds write_abilities_header (discovery-local),
@@ -1597,9 +1660,17 @@ fn emit_ability_stems(
     // canon_metas render exactly like discovered metas: pinned canonical
     // abilities (class pins) get the same facades, otherwise the pin set
     // silently drops them from the generated surface (SAM-51).
+    // Stems ignore kData (no VPK oracle here by design).
+    let no_upgrades: HashMap<String, upgrades::SpecialUpgrade> = HashMap::new();
     for (_k, meta) in disc.metas.iter().chain(disc.canon_metas.iter()) {
-        let (gkey, body) =
-            abilities::render_ability_class(meta, &sp_map, &tables, &kind_tables, &prev);
+        let (gkey, body) = abilities::render_ability_class(
+            meta,
+            &sp_map,
+            &tables,
+            &kind_tables,
+            &game,
+            &no_upgrades,
+        );
         match group_idx.get(&gkey).copied() {
             Some(i) => groups[i].1.push((meta.cpp_cls.clone(), body)),
             None => {
@@ -1684,7 +1755,7 @@ fn emit_special_kinds(
     wrapper_zip: Option<String>,
     vpk_dir: Option<String>,
     canonical_kinds: Option<String>,
-    prev_kinds: Option<String>,
+    banner: &str,
 ) -> Result<(String, usize), String> {
     // Same discovery as --emit special-keys (the table keys on raw strings).
     let canon_path = canonical.ok_or("--emit special-kinds needs --canonical JSON")?;
@@ -1707,8 +1778,8 @@ fn emit_special_kinds(
         .map_err(|e| format!("cannot read kind tables {kinds_path}: {e}"))?;
     let tables: kinds::KindTables = serde_json::from_str(&kinds_text)
         .map_err(|e| format!("cannot parse kind tables {kinds_path}: {e}"))?;
-    let prev = kinds::load_prev_kinds(prev_kinds.as_deref());
-    kinds::emit_kinds(found.entries(), &tables, &prev)
+    let game = kinds::collect_game_facts(vpk_dir.as_deref())?;
+    kinds::emit_kinds(banner, found.entries(), &tables, &game)
 }
 
 fn load_class_tables(path: &str) -> Result<classes::ClassTables, String> {
@@ -1721,6 +1792,72 @@ fn load_kind_tables(path: &str) -> Result<kinds::KindTables, String> {
     let text = std::fs::read_to_string(path)
         .map_err(|e| format!("cannot read kind tables {path}: {e}"))?;
     serde_json::from_str(&text).map_err(|e| format!("cannot parse kind tables {path}: {e}"))
+}
+
+/// SAM-138/K4: `cue export -e modifierStates` (array of
+/// `{modifier, states, roles}`) as a modifier → semantics map.
+/// Fail-closed on unknown states/roles; duplicate rows merge.
+fn load_modifier_states(path: &str) -> Result<effects::ModifierSemanticsTable, String> {
+    #[derive(serde::Deserialize)]
+    struct Row {
+        modifier: String,
+        #[serde(default)]
+        states: Vec<String>,
+        #[serde(default)]
+        roles: Vec<String>,
+    }
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| format!("cannot read modifier states {path}: {e}"))?;
+    let rows: Vec<Row> =
+        serde_json::from_str(&text).map_err(|e| format!("cannot parse modifier states {path}: {e}"))?;
+    let mut out = effects::ModifierSemanticsTable::new();
+    for r in rows {
+        for s in &r.states {
+            if !effects::MODIFIER_STATES.contains(&s.as_str()) {
+                return Err(format!("modifier states {path}: unknown state {s}"));
+            }
+        }
+        for role in &r.roles {
+            if !["Shield", "HealthRestore", "ManaRestore"].contains(&role.as_str()) {
+                return Err(format!("modifier states {path}: unknown role {role}"));
+            }
+        }
+        let e = out.entry(r.modifier.clone()).or_default();
+        e.states.extend(r.states);
+        e.roles.extend(r.roles);
+    }
+    for e in out.values_mut() {
+        e.states.sort();
+        e.states.dedup();
+        e.roles.sort();
+        e.roles.dedup();
+    }
+    Ok(out)
+}
+
+/// SAM-138/K4: `cue export -e abilityModifiers` (array of
+/// `{ability, modifiers}`) as an ability → modifiers map.
+fn load_ability_pins(path: &str) -> Result<effects::AbilityModifierPins, String> {
+    #[derive(serde::Deserialize)]
+    struct Row {
+        ability: String,
+        #[serde(default)]
+        modifiers: Vec<String>,
+    }
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| format!("cannot read ability modifiers {path}: {e}"))?;
+    let rows: Vec<Row> =
+        serde_json::from_str(&text).map_err(|e| format!("cannot parse ability modifiers {path}: {e}"))?;
+    let mut out = effects::AbilityModifierPins::new();
+    for r in rows {
+        let e = out.entry(r.ability.clone()).or_insert_with(Vec::new);
+        e.extend(r.modifiers);
+    }
+    for v in out.values_mut() {
+        v.sort();
+        v.dedup();
+    }
+    Ok(out)
 }
 
 fn write_text_file(path: &str, text: &str) -> Result<(), String> {
@@ -1745,8 +1882,10 @@ fn emit_abilities(
     lua_abilities: Option<String>,
     lua_behaviors: Option<String>,
     canonical_kinds: Option<String>,
-    prev_kinds: Option<String>,
     class_tables: Option<String>,
+    modifier_states: Option<String>,
+    ability_modifiers: Option<String>,
+    banner: &str,
 ) -> Result<usize, String> {
     #[derive(serde::Deserialize)]
     struct CanonicalEntry {
@@ -1791,7 +1930,7 @@ fn emit_abilities(
         .map_err(|e| format!("cannot read kind tables {kinds_path}: {e}"))?;
     let kind_tables: kinds::KindTables = serde_json::from_str(&kinds_text)
         .map_err(|e| format!("cannot parse kind tables {kinds_path}: {e}"))?;
-    let prev = kinds::load_prev_kinds(prev_kinds.as_deref());
+    let game = kinds::collect_game_facts(vpk_dir.as_deref())?;
     let roots = items::schema_roots(dump_dir.as_deref(), repo_root.as_deref().unwrap_or("."));
     let lua_beh: HashMap<String, Vec<String>> = match lua_behaviors {
         Some(p) => {
@@ -1800,6 +1939,14 @@ fn emit_abilities(
             serde_json::from_str(&t).map_err(|e| format!("cannot parse lua behaviors {p}: {e}"))?
         }
         None => HashMap::new(),
+    };
+    let sem = match modifier_states {
+        Some(p) => load_modifier_states(&p)?,
+        None => effects::ModifierSemanticsTable::new(),
+    };
+    let pins_k4 = match ability_modifiers {
+        Some(p) => load_ability_pins(&p)?,
+        None => effects::AbilityModifierPins::new(),
     };
     let inp = abilities::AbilityDiscoveryInputs {
         canonical: &canon,
@@ -1811,15 +1958,26 @@ fn emit_abilities(
         lua_anames: lua_names,
         lua_behaviors: lua_beh,
         class_tables: Some(&tables),
+        ability_modifier_pins: Some(&pins_k4),
+        modifier_semantics: Some(&sem),
     };
     let disc = abilities::discover_abilities(&inp)?;
     let sp_map = sp_set.str_to_enum();
+    // K5 kData (SAM-140): per-ability upgrade rows from the VPK oracle;
+    // empty without it, so hermetic runs render no kData lines.
+    let mut upgrade_by_ability: HashMap<String, HashMap<String, upgrades::SpecialUpgrade>> =
+        HashMap::new();
+    for (ab, key, up) in upgrades::load_upgrades(vpk_dir.as_deref())? {
+        upgrade_by_ability.entry(ab).or_default().insert(key, up);
+    }
+    let no_upgrades: HashMap<String, upgrades::SpecialUpgrade> = HashMap::new();
     // Group classes (encounter order = sorted k_low), then shard.
     let mut groups: Vec<(String, Vec<(String, Vec<String>)>)> = Vec::new();
     let mut group_idx: HashMap<String, usize> = HashMap::new();
     for (_k, meta) in disc.metas.iter().chain(disc.canon_metas.iter()) {
+        let ups = upgrade_by_ability.get(&meta.raw_name).unwrap_or(&no_upgrades);
         let (gkey, body) =
-            abilities::render_ability_class(meta, &sp_map, &tables, &kind_tables, &prev);
+            abilities::render_ability_class(meta, &sp_map, &tables, &kind_tables, &game, ups);
         match group_idx.get(&gkey).copied() {
             Some(i) => groups[i].1.push((meta.cpp_cls.clone(), body)),
             None => {
@@ -1838,17 +1996,15 @@ fn emit_abilities(
             body.extend(class_lines.iter().cloned());
         }
         // NOTE: stem rides on the SAME line (adjacent literals concatenate).
-        let mut text = format!(
-            "#pragma once\n\n// Auto-generated by tools/gen/gen_domain_sdk.py \u{2014} ability group '{stem}' (per-hero split; umbrella: abilities.gen.hpp)\n\n"
-        );
+        let mut text = format!("#pragma once\n\n{banner}\n// ability group '{stem}' (per-hero split; umbrella: abilities.gen.hpp)\n\n");
         text.push_str("#include \"dota/core_entities.hpp\"\n\nnamespace dota::abilities {\n\n");
         text.push_str(&body.join("\n"));
         text.push_str("\n\n} // namespace dota::abilities\n");
         write_text_file(&format!("{out_dir}/abilities/{stem}.gen.hpp"), &text)?;
     }
     names.sort();
-    let mut umbrella = String::from(
-        "#pragma once\n\n// Auto-generated by tools/gen/gen_domain_sdk.py \u{2014} ALL abilities with behavioral bases, roles, schema fields & SpecialKeys\n//\n// Per-hero split: each class lives in abilities/<group>.gen.hpp; this\n// umbrella keeps the full surface for code that includes it directly.\n\n",
+    let mut umbrella = format!(
+        "#pragma once\n\n{banner}\n// ALL abilities with behavioral bases, roles, schema fields & SpecialKeys\n//\n// Per-hero split: each class lives in abilities/<group>.gen.hpp; this\n// umbrella keeps the full surface for code that includes it directly.\n\n"
     );
     for inc in classes::group_include_lines(&names, "abilities") {
         umbrella.push_str(&inc);
@@ -1900,8 +2056,8 @@ fn emit_items(
     lua_items: Option<String>,
     lua_behaviors: Option<String>,
     canonical_kinds: Option<String>,
-    prev_kinds: Option<String>,
     class_tables: Option<String>,
+    banner: &str,
 ) -> Result<usize, String> {
     let sp_canon_path = canonical.ok_or("--emit items needs --canonical JSON")?;
     let sp_canon_text = std::fs::read_to_string(&sp_canon_path)
@@ -1931,7 +2087,7 @@ fn emit_items(
         .map_err(|e| format!("cannot read kind tables {kinds_path}: {e}"))?;
     let kind_tables: kinds::KindTables = serde_json::from_str(&kinds_text)
         .map_err(|e| format!("cannot parse kind tables {kinds_path}: {e}"))?;
-    let prev = kinds::load_prev_kinds(prev_kinds.as_deref());
+    let game = kinds::collect_game_facts(vpk_dir.as_deref())?;
     let lua_beh: HashMap<String, Vec<String>> = match lua_behaviors {
         Some(p) => {
             let t = std::fs::read_to_string(&p)
@@ -1962,7 +2118,8 @@ fn emit_items(
     let mut lines: Vec<String> = vec![
         "#pragma once".to_string(),
         String::new(),
-        "// Auto-generated by tools/gen/gen_domain_sdk.py — all 741+ items with behavioral bases, schema + SpecialKey getters".to_string(),
+        banner.to_string(),
+        "// All items with behavioral bases, schema + SpecialKey getters.".to_string(),
         String::new(),
         "#include \"dota/core_entities.hpp\"".to_string(),
         "#include \"dota/async.hpp\"".to_string(),
@@ -2021,7 +2178,7 @@ fn emit_items(
             &sp_map,
             &tables,
             &kind_tables,
-            &prev,
+            &game,
         ));
     }
     lines.push("using ScytheOfVyse = Sheepstick;".to_string());
@@ -2065,7 +2222,7 @@ fn emit_items(
             &sp_map,
             &tables,
             &kind_tables,
-            &prev,
+            &game,
         ));
     }
     let entries = split_item_classes(&lines);
@@ -2079,6 +2236,7 @@ fn emit_items(
         let mut body: Vec<String> = vec![
             "#pragma once".to_string(),
             String::new(),
+            banner.to_string(),
             "// shard of the items.gen.hpp umbrella".to_string(),
             String::new(),
             "#include \"dota/core_entities.hpp\"".to_string(),
@@ -2099,6 +2257,7 @@ fn emit_items(
     let mut umbrella = vec![
         "#pragma once".to_string(),
         String::new(),
+        banner.to_string(),
         "// items umbrella; classes live in items/*.gen.hpp shards".to_string(),
         String::new(),
     ];
@@ -2229,17 +2388,317 @@ fn write_or_check(
     Ok(())
 }
 
+fn load_name_value(path: &str) -> Result<Vec<(String, String)>, String> {
+    #[derive(serde::Deserialize)]
+    struct NameValue {
+        #[serde(default)]
+        name: String,
+        #[serde(default)]
+        value: String,
+    }
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| format!("cannot read canonical {path}: {e}"))?;
+    let rows: Vec<NameValue> = serde_json::from_str(&text)
+        .map_err(|e| format!("cannot parse canonical {path}: {e}"))?;
+    Ok(rows.into_iter().map(|r| (r.name, r.value)).collect())
+}
+
+fn load_names(path: &str) -> Result<Vec<String>, String> {
+    Ok(load_name_value(path)?
+        .into_iter()
+        .map(|(n, _)| n)
+        .filter(|s| !s.is_empty())
+        .collect())
+}
+
+fn empty_kind_tables() -> kinds::KindTables {
+    kinds::KindTables {
+        pins: Vec::new(),
+        force_float: Vec::new(),
+        bool_prefixes: Vec::new(),
+        qualifiers: Vec::new(),
+        duration_nouns: Vec::new(),
+        duration_pairs: Vec::new(),
+        generic_excludes: Vec::new(),
+        distance_nouns: Vec::new(),
+        speed_nouns: Vec::new(),
+    }
+}
+
+/// SAM-135/K1: deterministic `build/codegen-report.md`.
+#[allow(clippy::too_many_arguments)]
+fn emit_report(
+    out: &str,
+    ir_hash: Option<String>,
+    dota_build: Option<String>,
+    canonical: Option<String>,
+    canonical_kinds: Option<String>,
+    canonical_abilities: Option<String>,
+    canonical_heroes: Option<String>,
+    canonical_items: Option<String>,
+    canonical_buffs: Option<String>,
+    wrapper_zip: Option<String>,
+    vpk_dir: Option<String>,
+    domain_ids: Option<String>,
+    modifier_states: Option<String>,
+    ability_modifiers: Option<String>,
+) -> Result<(), String> {
+    let pairs = match canonical {
+        Some(p) => load_name_value(&p)?,
+        None => Vec::new(),
+    };
+    let tables = match canonical_kinds {
+        Some(p) => load_kind_tables(&p)?,
+        None => empty_kind_tables(),
+    };
+    let game = kinds::collect_game_facts(vpk_dir.as_deref())?;
+    let pins: HashMap<&str, &str> = tables
+        .pins
+        .iter()
+        .map(|p| (p.key.as_str(), p.rtype.as_str()))
+        .collect();
+    let found = discover_special_names(&pairs, wrapper_zip.as_deref(), vpk_dir.as_deref())?;
+    let mut kind_facts = Vec::new();
+    for (ident, raw) in found.entries() {
+        let f = kinds::infer_special_type_fact(raw, &pins, &game, &tables);
+        let kind = kinds::member_for(&f.value)?.to_string();
+        kind_facts.push(report::KindFact {
+            ident: ident.clone(),
+            raw: raw.clone(),
+            kind,
+            source: f.source.as_str().to_string(),
+            detail: f.detail.clone(),
+        });
+    }
+    let dom_text = match domain_ids {
+        Some(p) => std::fs::read_to_string(&p)
+            .map_err(|e| format!("cannot read domain ids {p}: {e}"))?,
+        None => String::new(),
+    };
+    let ability_idents: HashSet<String> = report::parse_enum_idents(&dom_text, "AbilityId")
+        .into_iter()
+        .collect();
+    let mut role_facts = Vec::new();
+    let mut wrapper_roles: HashMap<String, [bool; 5]> = HashMap::new();
+    let wrapper_present = wrapper_zip.is_some();
+    if let Some(zip) = wrapper_zip.clone() {
+        for w in abilities::wrapper_abilities(&zip)? {
+            let expected = ident::sanitize_ident(&ident::to_pascal(&w.raw));
+            let in_api = ability_idents.contains(&expected);
+            wrapper_roles.insert(w.raw.clone(), w.roles);
+            for (on, iface) in abilities::wrapper_role_facts(&w)
+                .iter()
+                .map(|f| f.value)
+                .zip(abilities::WRAPPER_ROLE_IFACES)
+            {
+                if on {
+                    role_facts.push(report::RoleFact {
+                        ability: w.raw.clone(),
+                        iface: iface.to_string(),
+                        in_public_api: in_api,
+                    });
+                }
+            }
+        }
+    }
+    // K4 verdicts: fact-derived roles (pins + naming convention, no KV here;
+    // Nuke is not fact-evaluated without VPK) versus the wrapper baseline.
+    // Fail-closed: every pinned/applied modifier must name a BuffId.
+    let sem = match modifier_states {
+        Some(p) => load_modifier_states(&p)?,
+        None => effects::ModifierSemanticsTable::new(),
+    };
+    let pins_k4 = match ability_modifiers {
+        Some(p) => load_ability_pins(&p)?,
+        None => effects::AbilityModifierPins::new(),
+    };
+    let buff_idents: HashSet<String> =
+        report::parse_enum_idents(&dom_text, "BuffId").into_iter().collect();
+    for m in sem.keys().chain(pins_k4.values().flatten()) {
+        let stem = m.strip_prefix("modifier_").unwrap_or(m);
+        let want = format!("Modifier_{}", ident::to_pascal(stem));
+        if !buff_idents.contains(&want) {
+            return Err(format!("codegen-report: K4 table names unknown modifier {m}"));
+        }
+    }
+    let mut known_snake: Vec<String> = buff_idents
+        .iter()
+        .filter_map(|b| b.strip_prefix("Modifier_").map(|s| ident::to_snake(s)))
+        .map(|s| format!("modifier_{s}"))
+        .chain(sem.keys().cloned())
+        .chain(pins_k4.values().flatten().cloned())
+        .collect();
+    known_snake.sort();
+    known_snake.dedup();
+    let known = effects::known_modifier_map(known_snake);
+    let mut roster: Vec<String> = wrapper_roles.keys().cloned().collect();
+    if let Some(p) = canonical_abilities.clone() {
+        roster.extend(load_names(&p)?);
+    }
+    roster.sort();
+    roster.dedup();
+    let mut fact_roles = Vec::new();
+    for raw in &roster {
+        let before = wrapper_roles.get(raw).copied().unwrap_or([false; 5]);
+        let links = effects::ability_modifier_links(raw, None, &pins_k4, &known);
+        let inf = effects::roles_from_effects(raw, &links, &sem);
+        let expected = ident::sanitize_ident(&ident::to_pascal(raw));
+        let in_api = ability_idents.contains(&expected);
+        for (i, role) in ["Disable", "Shield", "HealthRestore", "ManaRestore"]
+            .iter()
+            .enumerate()
+        {
+            let f = &inf.roles[i + 1];
+            if f.source.is_trusted() && f.value != before[i + 1] {
+                fact_roles.push(report::FactRole {
+                    ability: raw.clone(),
+                    role: role.to_string(),
+                    before: before[i + 1],
+                    after: f.value,
+                    source: f.source.as_str().to_string(),
+                    states: if *role == "Disable" {
+                        inf.disables.join(",")
+                    } else {
+                        String::new()
+                    },
+                    in_public_api: in_api,
+                });
+            }
+        }
+    }
+    // Nuke is KV-only: without VPK there is nothing to verdict; the zip
+    // stays the fallback (removal needs a VPK-backed coverage proof).
+    let mut data = report::ReportData {
+        ir_hash: ir_hash.unwrap_or_else(|| "unknown".to_string()),
+        dota_build: dota_build.unwrap_or_else(|| "unknown".to_string()),
+        vpk_present: vpk_dir.is_some(),
+        wrapper_present,
+        abilities: canonical_abilities.map(|p| load_names(&p)).transpose()?.unwrap_or_default(),
+        heroes: canonical_heroes.map(|p| load_names(&p)).transpose()?.unwrap_or_default(),
+        items: canonical_items.map(|p| load_names(&p)).transpose()?.unwrap_or_default(),
+        buffs: canonical_buffs.map(|p| load_names(&p)).transpose()?.unwrap_or_default(),
+        talents: Vec::new(),
+        kinds: kind_facts,
+        roles: role_facts,
+        fact_roles,
+        upgrades: Vec::new(),
+        extra: Vec::new(),
+        unnamed: Vec::new(),
+        collisions: Vec::new(),
+        prev_text: None,
+    };
+    for v in [&mut data.abilities, &mut data.heroes, &mut data.items, &mut data.buffs] {
+        v.sort();
+    }
+    let specials = report::parse_enum_idents(&dom_text, "SpecialKey");
+    data.collisions = report::collision_tails(&specials);
+    data.talents = report::parse_enum_idents(&dom_text, "AbilityId")
+        .into_iter()
+        .filter(|i| {
+            let l = i.to_lowercase();
+            l.contains("specialbonus") || l.contains("talent")
+        })
+        .collect();
+    data.talents.sort();
+    data.unnamed = pairs
+        .iter()
+        .filter(|(n, _)| n.is_empty())
+        .map(|(_, v)| format!("special:{v}"))
+        .collect();
+    // K5 upgrade facts (SAM-140): talent/scepter/shard/facet deltas and
+    // Requires* gates, every fact sourced. Empty without a VPK oracle.
+    for (ability, key, up) in upgrades::load_upgrades(vpk_dir.as_deref())? {
+        let src = up.source().as_str().to_string();
+        let mut push = |kind: &str, detail: String| {
+            data.upgrades.push(report::UpgradeEntry {
+                ability: ability.clone(),
+                key: key.clone(),
+                kind: kind.to_string(),
+                detail,
+                source: src.clone(),
+            });
+        };
+        if let Some(name) = &up.talent_name {
+            push("talent", format!("{name} ({})", up.talent_op));
+        } else if let Some(link) = &up.linked_bonus {
+            push("talent", format!("{link} (linked, no value run)"));
+        }
+        if !up.scepter.is_empty() {
+            push("scepter", "delta run".to_string());
+        }
+        if !up.shard.is_empty() {
+            push("shard", "delta run".to_string());
+        }
+        for f in &up.facets {
+            push("facet", format!("{} ({})", f.name, f.op));
+        }
+        if up.requires_scepter {
+            push("requires", "RequiresScepter".to_string());
+        }
+        if up.requires_shard {
+            push("requires", "RequiresShard".to_string());
+        }
+    }
+    data.prev_text = std::fs::read_to_string(out).ok();
+    let text = report::render(&data);
+    if let Some(parent) = PathBuf::from(out).parent() {
+        if !parent.as_os_str().is_empty() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
+        }
+    }
+    std::fs::write(out, text.as_bytes()).map_err(|e| format!("cannot write {out}: {e}"))?;
+    let (mut h, mut t) = (0, 0);
+    for k in &data.kinds {
+        if k.source == "heuristic" {
+            h += 1;
+        }
+        if k.source == "thirdparty" {
+            t += 1;
+        }
+    }
+    println!(
+        "codegen-report: entities={} kinds={} heuristic={} thirdparty={} -> {out}",
+        data.abilities.len() + data.heroes.len() + data.items.len() + data.buffs.len(),
+        data.kinds.len(),
+        h,
+        t + data.roles.len(),
+    );
+    Ok(())
+}
+
 fn run() -> Result<(), String> {
     let args = parse_args()?;
     if args.emit == "vpk-file" || args.emit == "vpk-kv" {
         return run_vpk(&args);
     }
+    if args.emit == "codegen-report" {
+        return emit_report(
+            &args.out,
+            args.ir_hash.clone(),
+            args.dota_build.clone(),
+            args.canonical.clone(),
+            args.canonical_kinds.clone(),
+            args.canonical_abilities.clone(),
+            args.canonical_heroes.clone(),
+            args.canonical_items.clone(),
+            args.canonical_buffs.clone(),
+            args.wrapper_zip.clone(),
+            args.vpk_dir.clone(),
+            args.domain_ids.clone(),
+            args.modifier_states.clone(),
+            args.ability_modifiers.clone(),
+        );
+    }
+    // Unified banner for every header emitter below (SAM-132/K0).
+    let banner = args.banner()?;
     if args.emit == "special-keys" {
         let (text, count) = emit_special_keys(
             args.vpk_dir.clone(),
             args.canonical.clone(),
             args.wrapper_zip.clone(),
             args.prev_header.clone(),
+            &banner,
         )?;
         return write_or_check(&args.out, &text, count, args.strict, args.check);
     }
@@ -2286,6 +2745,7 @@ fn run() -> Result<(), String> {
             args.repo_root.clone(),
             args.lua_buffs.clone(),
             args.class_tables.clone(),
+            &banner,
         )?;
         println!("wrote {} ({count} structs)", args.out);
         return Ok(());
@@ -2309,9 +2769,9 @@ fn run() -> Result<(), String> {
             args.lua_behaviors.clone(),
             args.lua_hero_specs.clone(),
             args.canonical_kinds.clone(),
-            args.prev_kinds.clone(),
             args.class_tables.clone(),
             args.ability_stems.clone(),
+            &banner,
         )?;
         println!("wrote {out_dir}/heroes + umbrella ({links} links, {rich} rich, {thin} thin)");
         return Ok(());
@@ -2328,6 +2788,7 @@ fn run() -> Result<(), String> {
             args.schema_tables.clone(),
             args.class_tables.clone(),
             args.suggested_out.clone(),
+            &banner,
         )?;
         println!("wrote {out_dir}/schema*.gen.hpp ({count} files)");
         return Ok(());
@@ -2347,7 +2808,7 @@ fn run() -> Result<(), String> {
             .ok_or("--emit orders needs --schema-enums HPP")?;
         let text = std::fs::read_to_string(&orders_json)
             .map_err(|e| format!("cannot read orders {orders_json}: {e}"))?;
-        let count = orders::render_orders(&out_dir, &text, &schema_enums)?;
+        let count = orders::render_orders(&banner, &out_dir, &text, &schema_enums)?;
         println!("wrote {out_dir}/orders*.gen.hpp ({count} orders)");
         return Ok(());
     }
@@ -2358,7 +2819,7 @@ fn run() -> Result<(), String> {
             .ok_or("--emit convars needs --convars JSON")?;
         let text = std::fs::read_to_string(&path)
             .map_err(|e| format!("cannot read convars {path}: {e}"))?;
-        let (out, count) = convars::render_convars(&text)?;
+        let (out, count) = convars::render_convars(&banner, &text)?;
         return write_or_check(&args.out, &out, count, args.strict, args.check);
     }
     if args.emit == "concommands" {
@@ -2368,7 +2829,7 @@ fn run() -> Result<(), String> {
             .ok_or("--emit concommands needs --concommands JSON")?;
         let text = std::fs::read_to_string(&path)
             .map_err(|e| format!("cannot read concommands {path}: {e}"))?;
-        let (out, count) = concommands::render_concommands(&text)?;
+        let (out, count) = concommands::render_concommands(&banner, &text)?;
         return write_or_check(&args.out, &out, count, args.strict, args.check);
     }
     if args.emit == "game-database" {
@@ -2389,6 +2850,7 @@ fn run() -> Result<(), String> {
             args.game_tables.clone(),
             args.domain_ids.clone(),
             args.class_tables.clone(),
+            &banner,
         )?;
         println!("wrote {} ({summary})", args.out);
         return Ok(());
@@ -2400,22 +2862,24 @@ fn run() -> Result<(), String> {
             args.repo_root.clone(),
             args.class_tables.clone(),
             args.unit_tables.clone(),
+            &banner,
         )?;
         println!("wrote {} ({count} unit classes)", args.out);
         return Ok(());
     }
     if args.emit == "engine-interfaces" {
-        let text = emit_engine_interfaces(args.d2d_dir.clone())?;
+        let text = emit_engine_interfaces(args.d2d_dir.clone(), &banner)?;
         write_or_check(&args.out, &text, text.len(), args.strict, args.check)?;
         return Ok(());
     }
     if args.emit == "protobuf" {
-        let text = emit_protobuf(args.dump_dir.clone())?;
+        let text = emit_protobuf(args.dump_dir.clone(), &banner)?;
         write_or_check(&args.out, &text, text.len(), args.strict, args.check)?;
         return Ok(());
     }
     if args.emit == "gc-messages" {
         let (text, count) = gcmsgs::emit_gc_messages(
+            &banner,
             args.gc_messages.clone(),
             args.protobuf_fields.clone(),
             args.schema_enums.clone(),
@@ -2434,7 +2898,6 @@ fn run() -> Result<(), String> {
             args.lua_abilities.clone(),
             args.lua_behaviors.clone(),
             args.canonical_kinds.clone(),
-            args.prev_kinds.clone(),
             args.class_tables.clone(),
         )?;
         let mut keys: Vec<&String> = stems.keys().collect();
@@ -2477,16 +2940,17 @@ fn run() -> Result<(), String> {
             args.wrapper_zip.clone(),
             args.vpk_dir.clone(),
             args.canonical_kinds.clone(),
-            args.prev_kinds.clone(),
+            &banner,
         )?;
         return write_or_check(&args.out, &text, count, args.strict, args.check);
     }
     if args.emit == "ability-specials" {
-        let (text, count) = specials::emit_specials(args.vpk_dir.as_deref())?;
+        let (text, count) = specials::emit_specials(args.vpk_dir.as_deref(), &banner)?;
         return write_or_check(&args.out, &text, count, args.strict, args.check);
     }
     if args.emit == "schema-views" {
         let (text, count) = views::emit_schema_views(
+            &banner,
             args.schema_views.clone(),
             args.class_tables.clone(),
         )?;
@@ -2509,8 +2973,10 @@ fn run() -> Result<(), String> {
             args.lua_abilities.clone(),
             args.lua_behaviors.clone(),
             args.canonical_kinds.clone(),
-            args.prev_kinds.clone(),
             args.class_tables.clone(),
+            args.modifier_states.clone(),
+            args.ability_modifiers.clone(),
+            &banner,
         )?;
         println!("wrote {out_dir}/abilities.gen.hpp + shards ({count} classes)");
         return Ok(());
@@ -2531,8 +2997,8 @@ fn run() -> Result<(), String> {
             args.lua_items.clone(),
             args.lua_behaviors.clone(),
             args.canonical_kinds.clone(),
-            args.prev_kinds.clone(),
             args.class_tables.clone(),
+            &banner,
         )?;
         println!("wrote {out_dir}/items.gen.hpp + shards ({count} extras)");
         return Ok(());
@@ -2554,8 +3020,8 @@ fn run() -> Result<(), String> {
         .as_deref()
         .ok_or("--emit scan-families|script-config needs --ir IR")?;
     let (text, count) = match args.emit.as_str() {
-        "scan-families" => emit_scan_families(load_ir(ir_path)?)?,
-        "script-config" => emit_script_config(ir_path, args.script)?,
+        "scan-families" => emit_scan_families(load_ir(ir_path)?, &banner)?,
+        "script-config" => emit_script_config(ir_path, args.script, &banner)?,
         other => {
             return Err(format!(
                 "unknown --emit '{other}' (want scan-families|script-config)"
@@ -2639,6 +3105,10 @@ mod tests {
         assert_eq!(hero.hash_hex, "08E5954F");
     }
 
+    // Fixed banner for render tests (production callers thread the real
+    // `just gen` banner: `Args::banner()` from --ir-hash/--dota-build).
+    const TEST_BANNER: &str = "// Сгенерировано: just gen (IR TEST, Dota build 0). Не править.";
+
     #[test]
     fn render_is_deterministic_with_trailing_newline() {
         let entries = vec![Entry {
@@ -2647,7 +3117,7 @@ mod tests {
             class: "C_DOTA_BaseNPC_Hero".to_string(),
             hash_hex: hex8(HERO_HASH),
         }];
-        let text = render(&entries, &[]).unwrap();
+        let text = render(&entries, &[], TEST_BANNER).unwrap();
         assert!(text.ends_with('\n') && !text.ends_with("\n\n"));
         assert!(!text.contains('\r'));
         assert!(text.contains("kScanHero = 0x08E5954Fu;  // C_DOTA_BaseNPC_Hero"));
@@ -2718,7 +3188,7 @@ mod tests {
             (ult.cxx_ty.as_str(), ult.init.as_str()),
             ("dx::Key", "{\"easy/ult\", 0x58, UI::KeyMode::Hold}")
         );
-        let text = render_script_config(&name, &vars).unwrap();
+        let text = render_script_config(TEST_BANNER, &name, &vars).unwrap();
         assert!(text.contains("struct EasyConfig {"));
         assert!(text.contains("namespace dota::script::config"));
         assert!(text.contains("dx::Toggle enabled_{\"easy/enabled\", true};"));

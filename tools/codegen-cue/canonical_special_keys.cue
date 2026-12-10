@@ -1,7 +1,7 @@
 package codegen
 
 // Curated SpecialKey names (transcribed 1:1 from
-// tools/gen/gen_domain_sdk.py: CANONICAL_SPECIAL_KEYS). Order matters:
+// the legacy Python generator: CANONICAL_SPECIAL_KEYS). Order matters:
 // the generator emits them first, in this order.
 
 canonicalSpecialKeys: [...#CuratedSpecial] & [
