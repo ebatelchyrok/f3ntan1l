@@ -462,6 +462,20 @@ auto r = h.Join(50_ms);
 `fn::Result<T, E>`, `fn::Option<T>`; `SyncWaitTimeout(sender, Duration)`; `ExecError::Timeout`.
 Старый `SyncWait` ограничен и deprecated.
 
+### Отказ spawn/lane_submit: `RejectReason` (SAM-121)
+
+`Jobs_Spawn`/`Jobs_LaneSubmit` возвращают `kInvalidJob` (0) при отказе —
+причину отдаёт верб `Jobs_LastRejectReason() -> uint8_t` (`dota::RejectReason`:
+`None`/`Busy`/`Expired`/`NoPool`/`BadDesc`). Значение — на поток вызывающего
+(хост хранит его в своём TLS; `thread_local` в COFF запрещён, читать — только
+через верб). Слои как обычно: low-level — прямое чтение
+`CoreApiTable->Jobs_LastRejectReason` с проверкой на `nullptr` (без верба,
+старый хост — считать `None`, плагин работает без изменений);
+`dota::jobs::ll::last_reject_reason()`; core — `dota::jobs::last_reject_reason()`
+(та же развёртка, ноль скрытого состояния). `Busy` — превышен лимит задач в
+очереди на owner и полосу (конфиг хоста, вес плагина задаёт владелец хоста);
+`Expired` — дедлайн задачи уже прошёл (задача не ставилась и не исполнялась).
+
 ## 10. COFF: что можно и нельзя
 
 `.obj`/`.coff` — **без CRT/STL**:

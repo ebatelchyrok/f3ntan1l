@@ -135,6 +135,18 @@ follow-up, требующий прогона сборки.
 
 Заимствование ради моды без сценария — не включается (см. §3).
 
+## 7. Jobs: причина отказа spawn/lane_submit (SAM-121)
+
+Отказ `Jobs_Spawn`/`Jobs_LaneSubmit` (`kInvalidJob`) объясняется вербом
+`Jobs_LastRejectReason() -> uint8_t` (`dota::RejectReason`: `None`/`Busy`/
+`Expired`/`NoPool`/`BadDesc`, числовой контракт — `host::SchedReject`).
+Значение — на поток вызывающего; новый верб добавлен append-only через
+`DOTA_SDK_API_TABLE(X)` с инкрементом `kCurrentApiVersion`, reserved-поля
+`JobsPoolInfo` не переиспользованы. Слои (§5): low-level — сырое чтение
+`CoreApiTable->Jobs_LastRejectReason` с проверкой на `nullptr` (без верба —
+`None`); core — `dota::jobs::ll::last_reject_reason()` и
+`dota::jobs::last_reject_reason()` (прямая развёртка в ll, ноль состояния).
+
 ## 5. Слои: low-level ↔ core ↔ high-level (поправка владельца 2026-12-06)
 
 - **Low-level (первоклассный):** прямые вызовы `CrtApi` (`InitCrt` + таблица через `fn::CrtApiTable()`),
