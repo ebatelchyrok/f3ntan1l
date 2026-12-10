@@ -3,6 +3,9 @@
 #include "dota/detail/abi_autogen.hpp"
 #include "sdk/foundation.hpp"
 #include "fn/crt.hpp"
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
 
 namespace dota::detail {
 
@@ -56,6 +59,13 @@ inline void BoundLogEmit(uint8_t level, const char* msg, size_t len) noexcept {
     g_Api->Log_Write(level, (msg && len > 0) ? std::string_view(msg, len) : std::string_view{});
 }
 
+// Noexcept adapter: CoreApiTable::Crt_Panic is not noexcept-typed, but the
+// fn::CrtApi::Panic slot is (the crash path runs in noexcept context).
+inline void BoundPanic(const char* msg, const char* file, int32_t line) noexcept {
+    if (!g_Api || !g_Api->Crt_Panic) return;
+    g_Api->Crt_Panic(msg, file, line);
+}
+
 inline void InitControlledRuntimes(const CoreApiTable* api) noexcept {
     if (!api) return;
     g_Api = api;
@@ -82,7 +92,7 @@ inline void InitControlledRuntimes(const CoreApiTable* api) noexcept {
     g_BoundFnCrt.Cos          = api->Crt_Cos;
     g_BoundFnCrt.Sqrt         = api->Crt_Sqrt;
     g_BoundFnCrt.Atan2        = api->Crt_Atan2;
-    g_BoundFnCrt.Panic        = api->Crt_Panic;
+    g_BoundFnCrt.Panic        = &BoundPanic;
     g_BoundFnCrt.Log          = &BoundLogEmit;
     ::fn::InitCrt(&g_BoundFnCrt);
 }

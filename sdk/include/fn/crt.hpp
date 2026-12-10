@@ -25,7 +25,10 @@ struct CrtApi {
     float   (*Sqrt)(float x) = nullptr;
     float   (*Atan2)(float y, float x) = nullptr;
 
-    void    (*Panic)(const char* msg, const char* file, int32_t line) = nullptr;
+    // Noexcept: the crash-report path (PanicAbort/Crash/FN_ASSERT) runs in
+    // noexcept context, so a throwing Panic would std::terminate instead of
+    // reporting. The host verb never throws; it logs and never returns.
+    void    (*Panic)(const char* msg, const char* file, int32_t line) noexcept = nullptr;
 
     // Host log sink. Levels match Log_Write/dota::Log (0=Debug..3=Error);
     // without kCapDebug the host drops the message, like dota::Log.
@@ -36,10 +39,16 @@ namespace detail {
     // Atomic: suite 42 rebinds the table while host pool workers may read it.
     inline std::atomic<const CrtApi*> g_Crt{nullptr};
 
-    [[noreturn]] inline void PanicAbort(const char* msg, const char* file, int32_t line) noexcept {
+    // Report step of the crash path, factored out so tests can observe the
+    // (msg, file, line) forwarding without executing the abort that follows.
+    inline void PanicReport(const char* msg, const char* file, int32_t line) noexcept {
         if (g_Crt && g_Crt->Panic) {
             g_Crt->Panic(msg, file, line);
         }
+    }
+
+    [[noreturn]] inline void PanicAbort(const char* msg, const char* file, int32_t line) noexcept {
+        PanicReport(msg, file, line);
         for (;;) {}
     }
 

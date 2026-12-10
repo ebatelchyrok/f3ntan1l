@@ -13916,45 +13916,54 @@ bool RunSuite42(const HostBindings &host,
     CHECK(fn::HasClock());
   }
   // fn::Crash / FN_ASSERT: report (msg, file, line) to CrtApi::Panic,
-  // never through exceptions. A throwing Panic stub observes the report
-  // (the verb type is not noexcept, unlike Log).
+  // never through exceptions (the verb type is noexcept, like Log).
+  // The aborting bodies (FN_ASSERT-false, Crash) would hang the runner by
+  // design, so they stay unexecuted here — like the dead-clock probes above.
+  // What IS executed: the noexcept contract (static), the true-condition
+  // silent path, and the (msg, file, line) forwarding through
+  // detail::PanicReport, the single report step both abort paths share.
   {
-    struct Thrown {
+    static_assert(noexcept(fn::detail::PanicReport("m", "f", 1)));
+    static_assert(noexcept(fn::Crash("m", "f", 1)));
+    struct Capture {
       const char* msg = nullptr;
       const char* file = nullptr;
       int32_t line = 0;
+      int calls = 0;
     };
+    static Capture cap{};
     static fn::CrtApi crash_fake{};
     crash_fake = *saved;
-    crash_fake.Panic = [](const char* m, const char* f, int32_t l) {
-      throw Thrown{m, f, l};
+    crash_fake.Panic = [](const char* m, const char* f, int32_t l) noexcept {
+      cap.msg = m;
+      cap.file = f;
+      cap.line = l;
+      cap.calls++;
     };
+    // The stub must satisfy the noexcept verb type (a throwing stub would
+    // not compile against it, and would std::terminate via PanicAbort).
+    void (*panic_verb)(const char*, const char*, int32_t) noexcept =
+        crash_fake.Panic;
+    (void)panic_verb;
     fn::InitCrt(&crash_fake);
+    cap = Capture{};
     FN_ASSERT(1 == 1, "silent");
-    Thrown first{};
-    bool first_caught = false;
-    try {
-      FN_ASSERT(1 == 2, "boom-assert");
-    } catch (const Thrown& t) {
-      first_caught = true;
-      first = t;
-    }
-    Thrown second{};
-    bool second_caught = false;
-    try {
-      fn::Crash("boom-crash", __FILE__, 1234);
-    } catch (const Thrown& t) {
-      second_caught = true;
-      second = t;
-    }
+    const int silent_calls = cap.calls;
+    fn::detail::PanicReport("boom-crash", __FILE__, 1234);
+    const int one_call = cap.calls;
+    const char* seen_msg = cap.msg;
+    const char* seen_file = cap.file;
+    const int32_t seen_line = cap.line;
+    fn::InitCrt(nullptr);
+    fn::detail::PanicReport("dropped", "f", 1); // unbound table: no-op
+    const int still_one = cap.calls;
     fn::InitCrt(saved);
-    CHECK(first_caught);
-    CHECK(first.msg && std::strcmp(first.msg, "boom-assert") == 0);
-    CHECK(first.file && std::strstr(first.file, "fentanyl_sdk_tests") != nullptr);
-    CHECK(first.line > 0);
-    CHECK(second_caught);
-    CHECK(second.msg && std::strcmp(second.msg, "boom-crash") == 0);
-    CHECK(second.line == 1234);
+    CHECK(silent_calls == 0);
+    CHECK(one_call == 1);
+    CHECK(seen_msg && std::strcmp(seen_msg, "boom-crash") == 0);
+    CHECK(seen_file && std::strstr(seen_file, "fentanyl_sdk_tests") != nullptr);
+    CHECK(seen_line == 1234);
+    CHECK(still_one == 1);
     CHECK(fn::HasClock());
   }
   // Deadline against the host wall clock (bound via InitControlledRuntimes).
