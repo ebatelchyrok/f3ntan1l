@@ -91,6 +91,7 @@
 #include "fn/scratch_kv.hpp"
 #include "fn/variant.hpp"
 #include "fn/option_ops.hpp"
+#include "fn/result_ops.hpp"
 #include "fn/match.hpp"
 #include "fn/math.hpp"
 #include "fn/persist.hpp"
