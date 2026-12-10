@@ -490,12 +490,47 @@ struct IndustrialState {
   uint64_t start_qpc = 0;
   uint64_t qpc_freq = 1;
 
-  static constexpr size_t kArenaCap = 4 * 1024 * 1024;
-  AlignedArenaBuffer arena_buf{kArenaCap};
-  size_t arena_offset = 0;
+  static constexpr size_t kArenaCap = 4 * 1024 * 1024; // bytes per half
+  // SAM-118: double-buffered frame arena. Tick N allocates in the active
+  // half; the previous half stays readable through the end of tick N+1
+  // (grace, same rule as the snapshot) and is recycled on the next flip.
+  AlignedArenaBuffer arena_half_a{kArenaCap};
+  AlignedArenaBuffer arena_half_b{kArenaCap};
+  size_t arena_half_offset[2] = {0, 0};
+  uint32_t arena_active = 0; // index of the tick-current half
+  // Watermark half-tag: SaveWatermark returns offset | kArenaHalfTag for
+  // half 1, so a stale cross-tick restore is detected, not applied.
+  static constexpr size_t kArenaHalfTag = size_t{1}
+                                          << (sizeof(size_t) * 8 - 1);
+  // SAM-118: per-half arena footprint by owning module (null callers are
+  // host/test traffic and stay global-only). Lets the module quota bound
+  // the arena like it bounds the quota heap; credited on flip/reset and
+  // erased on sweep. Fixed inline table, NOT a node-based map: recording
+  // a footprint must never heap-allocate, otherwise the tick path would
+  // break the zero-heap-traffic goal (and that traffic would bypass
+  // tick_alloc_count). Linear scan under mtx; module count is tiny.
+  // Table-full (>kArenaEnvSlots distinct modules in one half-window) is
+  // pathological: the extra bytes stay global-only (the module charge is
+  // rolled back at the alloc site), still bounded by the global cap.
+  struct ArenaEnvUse {
+    CoffEnvironment *env = nullptr;
+    size_t bytes = 0;
+  };
+  static constexpr size_t kArenaEnvSlots = 32;
+  ArenaEnvUse arena_half_env[2][kArenaEnvSlots]{};
+  size_t arena_half_env_n[2] = {0, 0};
 
   size_t quota_limit_bytes = 16 * 1024 * 1024;
   size_t quota_used_bytes = 0;
+  size_t quota_peak_bytes = 0; // SAM-118: high-water mark of quota_used_bytes
+  // SAM-118: controlled-allocator traffic during the current/last tick
+  // (quota heap + Mem_Alloc + HotState creates; the bump arena, footprint
+  // bookkeeping included, never heap-allocates by construction). Reset by
+  // FrameTickArm, frozen by FrameTickDisarm; lock-free so worker threads
+  // report without the mutex.
+  std::atomic<uint64_t> tick_alloc_count{0};
+  std::atomic<uint64_t> tick_alloc_last{0};
+  std::atomic<bool> tick_alloc_armed{false};
   struct QuotaAllocRecord {
     size_t size = 0;
     CoffEnvironment *env = nullptr; // owning module, null = host/test caller
@@ -1401,6 +1436,12 @@ void QuotaFreeForEnv(CoffEnvironment *env_hint, void *ptr, size_t size,
                      size_t /*align*/) noexcept;         // L5559
 size_t QuotaAllocSize(const void *ptr) noexcept;         // L5593
 void SweepQuotaForModule(CoffEnvironment *env) noexcept; // L5603
+// SAM-118: saturating credit of a module's arena footprint. Caller holds
+// g_Ind.mtx (the maps above live under it); the atomic itself is exact
+// under contention via CAS, mirroring QuotaFreeForEnv.
+void CreditArenaEnvLocked(CoffEnvironment *env, size_t bytes) noexcept;
+void FrameTickArm() noexcept;   // SAM-118: flip arena halves, arm tick counter
+void FrameTickDisarm() noexcept;// SAM-118: freeze tick counter into last
 void CancelJobsByOwner(uint64_t owner_token) noexcept;   // L5629
 void ClearMenuWidgetsForModule(
     uint64_t module_id, const std::vector<uint64_t> &ids) noexcept; // L5636

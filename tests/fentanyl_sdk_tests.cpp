@@ -5,6 +5,7 @@
 #include <dota/generated/protobuf_messages.gen.hpp>
 #include <dota/net_messages.hpp>
 #include <dota/proto_wire.hpp>
+#include <fn/frame_arena.hpp>
 #include <fn/math.hpp>
 #include <fn/reflect.hpp>
 #include <fn/sync.hpp>
@@ -185,6 +186,9 @@ struct HostBindings {
                                        const char *const *versions,
                                        uint32_t count) = nullptr;
   void (*EngineInterfaceReset)() = nullptr;
+  // SAM-118: per-tick allocation counter + quota peak (host-only exports).
+  uint64_t (*TickAllocCountForTest)() = nullptr;
+  size_t (*QuotaPeakForTest)() = nullptr;
 };
 
 bool ContainsCi(std::string_view haystack, std::string_view needle) {
@@ -294,6 +298,10 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
                   h.JobsOwnerExpired) &&
          BindProc(h.module, "FentanylJobsAgedPromotedForTest",
                   h.JobsAgedPromoted) &&
+         BindProc(h.module, "FentanylTickAllocCountForTest",
+                  h.TickAllocCountForTest) &&
+         BindProc(h.module, "FentanylQuotaPeakForTest",
+                  h.QuotaPeakForTest) &&
          BindProc(h.module, "FentanylPoolTraceCountersForTest",
                   h.PoolTraceCountersForTest) &&
          BindProc(h.module, "FentanylJobsOwnerRejectedForTest",
@@ -18608,6 +18616,131 @@ bool RunSuite117Sam117(const HostBindings &host,
   return true;
 }
 
+// SAM-118: per-tick frame memory — FrameSpan, double-buffered arena,
+// quota peak, per-tick allocation counter.
+bool RunSuiteSam118(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 118] SAM-118 frame memory: spans, arena, quota peak...\n");
+
+  // 1. FrameSpan: empty default, sized view, frame-bound trait.
+  {
+    fn::FrameSpan<int> e;
+    CHECK(!static_cast<bool>(e) && e.empty() && e.size() == 0);
+    CHECK(e.data() == nullptr && e.begin() == nullptr && e.end() == nullptr);
+    CHECK(e.tick() == 0);
+    int buf[3]{1, 2, 3};
+    fn::FrameSpan<int> s(buf, 3, 41);
+    CHECK(static_cast<bool>(s) && s.size() == 3 && s.tick() == 41);
+    CHECK(s[0] == 1 && s.front() == 1 && s.back() == 3);
+    CHECK(s.begin() == buf && s.end() == buf + 3);
+    CHECK(s == fn::FrameSpan<int>(buf, 3, 41));
+    CHECK(!(s == fn::FrameSpan<int>(buf, 2, 41)));
+    static_assert(fn::is_frame_bound_v<fn::FrameSpan<int>>);
+    static_assert(!fn::is_frame_bound_v<int>);
+    CHECK(fn::is_frame_bound_v<fn::FrameSpan<float>>);
+    CHECK(!fn::is_frame_bound_v<float>);
+  }
+
+  // 2. Arena: alignment, overflow -> empty Option, zero -> empty span.
+  struct Align16 {
+    alignas(16) unsigned char x[16];
+  };
+  static_assert(std::is_nothrow_default_constructible_v<Align16>);
+  static_assert(std::is_trivially_destructible_v<Align16>);
+  host.Tick(100, 0.033f);
+  {
+    auto a = fn::FrameArena::Alloc<unsigned char>(1);
+    CHECK(a.HasValue() && a->size() == 1);
+    auto b = fn::FrameArena::Alloc<Align16>(1);
+    CHECK(b.HasValue() && b->size() == 1);
+    CHECK(reinterpret_cast<size_t>(b->data()) % 16 == 0);
+    CHECK(api->Arena_GetUsedBytes() >= 1 + sizeof(Align16));
+    auto huge = fn::FrameArena::Alloc<unsigned char>(
+        std::numeric_limits<size_t>::max());
+    CHECK(!huge.HasValue());
+    auto zero = fn::FrameArena::Alloc<int>(0);
+    CHECK(zero.HasValue() && !static_cast<bool>(*zero) && zero->empty());
+  }
+
+  // 3. Double buffer: tick-N data readable in N+1, recycled in N+2.
+  host.Tick(110, 0.033f);
+  CHECK(api->GameRules_GetTick() == 110);
+  int *p =
+      static_cast<int *>(api->Arena_Alloc(64 * sizeof(int), alignof(int)));
+  CHECK(p != nullptr);
+  for (int i = 0; i < 64; ++i)
+    p[i] = i * 3 + 1;
+  host.Tick(111, 0.033f);
+  for (int i = 0; i < 64; ++i)
+    CHECK(p[i] == i * 3 + 1);
+  int *q =
+      static_cast<int *>(api->Arena_Alloc(8 * sizeof(int), alignof(int)));
+  CHECK(q != nullptr && q != p);
+  for (int i = 0; i < 64; ++i)
+    CHECK(p[i] == i * 3 + 1);
+  host.Tick(112, 0.033f);
+  int *r =
+      static_cast<int *>(api->Arena_Alloc(64 * sizeof(int), alignof(int)));
+  CHECK(r != nullptr && r == p);
+
+  // 4. Watermark roundtrip within a tick; stale cross-tick restore ignored.
+  host.Tick(120, 0.033f);
+  CHECK(api->Arena_GetUsedBytes() == 0);
+  const size_t wm = api->Arena_SaveWatermark();
+  CHECK(api->Arena_Alloc(32, 1) != nullptr);
+  CHECK(api->Arena_GetUsedBytes() == 32);
+  api->Arena_RestoreWatermark(wm);
+  CHECK(api->Arena_GetUsedBytes() == 0);
+  const size_t stale = api->Arena_SaveWatermark();
+  host.Tick(121, 0.033f);
+  CHECK(api->Arena_Alloc(16, 1) != nullptr);
+  CHECK(api->Arena_GetUsedBytes() == 16);
+  api->Arena_RestoreWatermark(stale);
+  CHECK(api->Arena_GetUsedBytes() == 16);
+  api->Arena_Reset();
+  CHECK(api->Arena_GetUsedBytes() == 0);
+
+  // 5. Quota: arena charged by delta, tracked by peak, credited on recycle.
+  host.Tick(130, 0.033f);
+  const size_t q0 = api->Crt_GetQuotaUsedBytes();
+  CHECK(api->Arena_Alloc(100, 1) != nullptr);
+  CHECK(api->Crt_GetQuotaUsedBytes() == q0 + 100);
+  CHECK(host.QuotaPeakForTest() >= q0 + 100);
+  host.Tick(131, 0.033f);
+  CHECK(api->Crt_GetQuotaUsedBytes() == q0 + 100);
+  host.Tick(132, 0.033f);
+  CHECK(api->Crt_GetQuotaUsedBytes() == q0);
+
+  // 6. 100 warm ticks with query + snapshots: no controlled-heap traffic.
+  host.MockReset();
+  dota::HeroInfo hi{};
+  hi.kind = dota::EntityKind::Hero;
+  hi.team = dota::Enum::TeamNum::Radiant;
+  hi.is_alive = true;
+  hi.pos = {0.0f, 0.0f, 128.0f};
+  hi.hp = 850.0f;
+  const uint64_t h1 = host.MockSpawnUnit(&hi, "npc_dota_hero_lina",
+                                        "C_DOTA_BaseNPC_Hero", true);
+  CHECK(h1 != 0);
+  for (uint32_t t = 200; t < 300; ++t) {
+    host.Tick(t, 0.033f);
+    const auto heroes = api->Heroes_GetAll();
+    (void)heroes;
+    const dota::SoAEntityView view = api->World_GetSoAView();
+    (void)view;
+    const uint64_t s = api->Jobs_SnapshotAcquire(t);
+    CHECK(s != 0);
+    auto fr = fn::FrameArena::Alloc<int>(16);
+    CHECK(fr.HasValue() && fr->size() == 16);
+    api->Jobs_SnapshotRelease(s);
+    if (t >= 295)
+      CHECK(host.TickAllocCountForTest() == 0);
+  }
+  host.MockReset();
+  std::printf("[Suite 118] PASSED\n");
+  return true;
+}
+
 int main(int argc, char **argv) {
   TestPaths paths{};
   if (!ParseArgs(argc, argv, paths)) {
@@ -18743,6 +18876,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite147OwnersTiming();
   ok = ok && RunSuite147Counters(host, api);
   ok = ok && RunSuite84Sam84(host, api);
+  ok = ok && RunSuiteSam118(host, api);
   ok = ok && RunSuite134Sam134(host, api);
   ok = ok && RunSuite120Sam120();
 
