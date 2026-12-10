@@ -7,6 +7,7 @@
 #include <dota/proto_wire.hpp>
 #include <fn/math.hpp>
 #include <fn/reflect.hpp>
+#include <fn/views.hpp>
 
 #include <Windows.h>
 #include <algorithm>
@@ -1036,6 +1037,213 @@ bool RunSuite1(const dota::detail::CoreApiTable *api) {
 
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   std::printf("[Suite 1] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE 83: SAM-83 micro-STL additions ====================
+// One check per new type: Span/Array, Slab, RingBuffer (non-trivial),
+// FlatSet, InlineFunction, views (filter/map/take/zip), Sort/NthElement,
+// Fmt/AppendFmt. Inline storage only: quota must stay 0.
+namespace {
+
+struct Suite83Tracked {
+  static inline int alive = 0;
+  int v = 0;
+  Suite83Tracked(int x) noexcept : v(x) { ++alive; }
+  Suite83Tracked(const Suite83Tracked &o) noexcept : v(o.v) { ++alive; }
+  Suite83Tracked &operator=(const Suite83Tracked &o) noexcept {
+    v = o.v;
+    return *this;
+  }
+  ~Suite83Tracked() noexcept { --alive; }
+};
+
+struct Suite83Point {
+  int x = 0;
+  int y = 0;
+};
+
+template <size_t C>
+void FnFormat(fn::StrBuf<C> &sb, const Suite83Point &p) {
+  fn::AppendFmt(sb, "({}, {})", p.x, p.y);
+}
+
+enum class Suite83Color : uint8_t { Red = 2 };
+
+} // namespace
+
+bool RunSuite83(const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 83] SAM-83 micro-STL additions...\n");
+
+  // Span: mutable view over borrowed storage
+  {
+    int arr[4] = {1, 2, 3, 4};
+    fn::Span<int> s(arr);
+    CHECK(s.size() == 4u && s[0] == 1 && s.back() == 4);
+    s[1] = 20;
+    CHECK(arr[1] == 20);
+    CHECK(s.subspan(2, 10).size() == 2u && s.subspan(9, 2).empty());
+    CHECK(s.first(2).size() == 2u);
+    std::span<int> stds = s;
+    CHECK(stds.size() == 4u);
+    fn::Span<int> empty;
+    CHECK(empty.empty() && !empty);
+  }
+
+  // Array: fixed owning storage, Vec-compatible spans
+  {
+    fn::Array<int, 3> a;
+    a.Fill(5);
+    CHECK(a.size() == 3u && a[0] == 5 && a.back() == 5);
+    a[1] = 7;
+    int sum = 0;
+    for (int v : a.AsSpan())
+      sum += v;
+    CHECK(sum == 17);
+    fn::Array<int, 3> b;
+    b.Fill(5);
+    b[1] = 7;
+    CHECK(a == b);
+  }
+
+  // Slab: fixed pool, slot reuse, dtors on Free/Clear
+  {
+    fn::Slab<Suite83Tracked, 4> pool;
+    CHECK(pool.Empty() && !pool.Full());
+    Suite83Tracked *p0 = pool.Emplace(1);
+    Suite83Tracked *p1 = pool.Emplace(2);
+    CHECK(p0 != nullptr && p1 != nullptr && pool.Size() == 2u);
+    CHECK(Suite83Tracked::alive == 2);
+    pool.Free(p0);
+    CHECK(Suite83Tracked::alive == 1 && pool.Size() == 1u);
+    CHECK(pool.Emplace(3) != nullptr);
+    CHECK(pool.Emplace(4) != nullptr && pool.Emplace(5) != nullptr);
+    CHECK(pool.Full() && pool.Emplace(6) == nullptr);
+    pool.Clear();
+    CHECK(pool.Empty() && Suite83Tracked::alive == 0);
+  }
+
+  // RingBuffer with non-trivial T: Emplace, overwrite destroys oldest, CopyTo
+  {
+    fn::RingBuffer<Suite83Tracked, 3> rb;
+    rb.Emplace(1);
+    rb.Emplace(2);
+    rb.Emplace(3);
+    CHECK(rb.Size() == 3u && rb.Full() && Suite83Tracked::alive == 3);
+    CHECK(rb.Oldest().v == 1 && rb.Latest().v == 3);
+    rb.Emplace(4);
+    CHECK(Suite83Tracked::alive == 3);
+    CHECK(rb.Oldest().v == 2 && rb.Latest().v == 4);
+    Suite83Tracked out[3] = {0, 0, 0};
+    const size_t n = rb.CopyTo(std::span<Suite83Tracked>(out, 3));
+    CHECK(n == 3u && out[0].v == 2 && out[1].v == 3 && out[2].v == 4);
+    rb.Clear();
+    CHECK(rb.Empty() && Suite83Tracked::alive == 3);
+  }
+  CHECK(Suite83Tracked::alive == 0);
+  {
+    fn::RingBuffer<int, 2> ri;
+    int x = 10;
+    ri.Push(x);
+    ri.Push(20);
+    CHECK(ri.Size() == 2u && ri.Oldest() == 10 && ri.Latest() == 20);
+  }
+
+  // FlatSet: insert/contains/remove, no duplicates
+  {
+    fn::FlatSet<int, 8> s;
+    CHECK(s.Insert(1) && s.Insert(2));
+    CHECK(!s.Insert(1));
+    CHECK(s.Contains(2) && !s.Contains(3));
+    CHECK(s.Size() == 2u);
+    CHECK(s.Remove(1) && !s.Contains(1));
+  }
+
+  // InlineFunction / Fn: no heap, empty check, wider buffer variant
+  {
+    fn::InlineFunction<int(int)> f = [](int x) { return x * 2; };
+    CHECK(f && f(21) == 42);
+    fn::Fn<void()> empty;
+    CHECK(!empty);
+    int acc = 0;
+    fn::InplaceFn<void(int), 64, 16> g = [&acc](int x) { acc += x; };
+    g(5);
+    CHECK(acc == 5);
+  }
+
+  // views: filter / map / take / zip over a span
+  {
+    int arr[6] = {1, 2, 3, 4, 5, 6};
+    std::span<int> sp(arr);
+    int sum = 0, cnt = 0;
+    for (int v : fn::views::Filter(sp, [](int v) { return v % 2 == 0; })) {
+      sum += v;
+      ++cnt;
+    }
+    CHECK(cnt == 3 && sum == 12);
+    for (int v : fn::views::Filter(sp, [](int) { return false; })) {
+      (void)v;
+      CHECK(false);
+    }
+    int mapped = 0;
+    for (int v : fn::views::Map(sp, [](int v) { return v * 10; }))
+      mapped += v;
+    CHECK(mapped == 210);
+    size_t taken = 0;
+    for (int v : fn::views::Take(sp, 2)) {
+      (void)v;
+      ++taken;
+    }
+    CHECK(taken == 2u);
+    int arr2[6] = {10, 20, 30, 40, 50, 60};
+    int zsum = 0;
+    size_t zcnt = 0;
+    for (auto [a, b] : fn::views::Zip(sp, std::span<int>(arr2))) {
+      zsum += a + b;
+      ++zcnt;
+    }
+    CHECK(zcnt == 6u && zsum == 231);
+  }
+
+  // Sort / NthElement over spans
+  {
+    int arr[7] = {5, 1, 4, 2, 7, 0, 3};
+    fn::Sort(std::span<int>(arr));
+    for (int i = 0; i < 6; ++i)
+      CHECK(arr[i] <= arr[i + 1]);
+    CHECK(arr[0] == 0 && arr[6] == 7);
+    int b[7] = {5, 1, 4, 2, 7, 0, 3};
+    fn::NthElement(std::span<int>(b), 3);
+    CHECK(b[3] == 3);
+    for (int i = 0; i < 3; ++i)
+      CHECK(b[i] <= b[3]);
+    for (int i = 4; i < 7; ++i)
+      CHECK(b[i] >= b[3]);
+  }
+
+  // Fmt / AppendFmt: checked placeholders, ADL, precision, truncation
+  {
+    auto sb = fn::Fmt<64>("{}+{}={}", 1, 2, 3);
+    CHECK(sb.View() == "1+2=3");
+    auto sf = fn::Fmt<64>("pi={:.1} b={}", 3.14159f, true);
+    CHECK(sf.View() == "pi=3.1 b=true");
+    auto se = fn::Fmt<64>("{{}} {}", "x");
+    CHECK(se.View() == "{} x");
+    auto sa = fn::Fmt<64>("p={}", Suite83Point{3, 4});
+    CHECK(sa.View() == "p=(3, 4)");
+    auto sc = fn::Fmt<64>("c={}", Suite83Color::Red);
+    CHECK(sc.View() == "c=2");
+    fn::StrBuf<8> tiny;
+    fn::AppendFmt(tiny, "hello {}", "world");
+    CHECK(tiny.Truncated());
+    CHECK(tiny.View() == "hello w");
+    fn::StrBuf<32> ok;
+    fn::AppendFmt(ok, "a={}", 42);
+    CHECK(!ok.Truncated() && ok.View() == "a=42");
+  }
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 83] PASSED\n");
   return true;
 }
 
@@ -16894,6 +17102,7 @@ int main(int argc, char **argv) {
 
   bool ok = true;
   ok = ok && RunSuite1(api);
+  ok = ok && RunSuite83(api);
   ok = ok && RunSuite2(host, api);
   ok = ok && RunTestOmniLifecycle(host, api, paths.test_dll,
                                   "Suite 3 / Direct DLL", false);
