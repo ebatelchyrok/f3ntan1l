@@ -51,6 +51,8 @@
 
 // SAM-111: трейс-кольцо пула — header-only, зависит только от std/WinAPI.
 #include "../host/src/pool_trace.hpp"
+// SAM-120: топология CPU пула — header-only, зависит только от std/WinAPI.
+#include "../host/src/cpu_topology.hpp"
 #include <memory> // make_unique для 2-МБ колец сьюта (не на стеке)
 
 namespace {
@@ -17163,6 +17165,252 @@ bool RunSuite84Sam84(const HostBindings& host,
   return true;
 }
 
+// ==================== SUITE 120 (SAM-120 топология CPU) ====================
+// Поддельные топологии: гибрид 8P+16E, два CCD по 8 ядер, однородные 8 ядер.
+// Проверяются чистые правила модуля cpu_topology (провайдер — параметр):
+// группы воркеров, порядок кражи, назначение полос, EcoQoS, имена потоков,
+// ideal вне ядра игры, флаг pool.topology_aware и fallback.
+namespace suite120 {
+// Гибрид 8P+16E: P — efficiency 1, E — 0; группы/L3 осознанно плоские.
+host::CpuTopology FakeHybrid8P16E() {
+  host::CpuTopology t;
+  for (uint32_t i = 0; i < 24; ++i) {
+    host::CpuTopology::Cpu c;
+    c.set_id = 100 + i;
+    c.group = 0;
+    c.number = static_cast<uint8_t>(i);
+    c.efficiency = (i < 8) ? 1 : 0;
+    c.l3 = 0;
+    c.fast = (i < 8);
+    t.cpus.push_back(c);
+    if (c.fast)
+      t.fast_set_ids.push_back(c.set_id);
+    else
+      t.eff_set_ids.push_back(c.set_id);
+  }
+  t.valid = true;
+  return t;
+}
+// Два CCD по 8 ядер: однородные efficiency, две L3-группы.
+host::CpuTopology FakeTwoCcd() {
+  host::CpuTopology t;
+  for (uint32_t i = 0; i < 16; ++i) {
+    host::CpuTopology::Cpu c;
+    c.set_id = 200 + i;
+    c.group = 0;
+    c.number = static_cast<uint8_t>(i);
+    c.efficiency = 0;
+    c.l3 = (i < 8) ? 0 : 1;
+    c.fast = true;
+    t.cpus.push_back(c);
+    t.fast_set_ids.push_back(c.set_id);
+  }
+  t.valid = true;
+  return t;
+}
+// Однородные 8 ядер: одна группа, поведение как до задачи.
+host::CpuTopology FakeHomogeneous8() {
+  host::CpuTopology t;
+  for (uint32_t i = 0; i < 8; ++i) {
+    host::CpuTopology::Cpu c;
+    c.set_id = 300 + i;
+    c.group = 0;
+    c.number = static_cast<uint8_t>(i);
+    c.efficiency = 0;
+    c.l3 = 0;
+    c.fast = true;
+    t.cpus.push_back(c);
+    t.fast_set_ids.push_back(c.set_id);
+  }
+  t.valid = true;
+  return t;
+}
+} // namespace suite120
+
+bool RunSuite120Sam120() {
+  using namespace suite120;
+  std::printf("[Suite 120] SAM-120 CPU topology: P/E groups, CCD steal, "
+              "EcoQoS, names...\\n");
+
+  // 1. Классификация топологий.
+  {
+    const host::CpuTopology hybrid = FakeHybrid8P16E();
+    CHECK(hybrid.valid && hybrid.Heterogeneous());
+    CHECK(!hybrid.HasL3Groups());
+    CHECK(hybrid.fast_set_ids.size() == 8);
+    CHECK(hybrid.eff_set_ids.size() == 16);
+    const host::CpuTopology ccd = FakeTwoCcd();
+    CHECK(ccd.valid && !ccd.Heterogeneous());
+    CHECK(ccd.HasL3Groups());
+    const host::CpuTopology homo = FakeHomogeneous8();
+    CHECK(homo.valid && !homo.Heterogeneous());
+    CHECK(!homo.HasL3Groups());
+    const host::CpuTopology invalid;
+    CHECK(!invalid.valid && !invalid.Heterogeneous());
+    CHECK(!invalid.HasL3Groups());
+  }
+
+  // 2. Порядок опроса полос: быстрые и все parity-случаи — Critical первым;
+  // эффективные при включённом флаге на гибриде — Default, Background, потом
+  // Critical (берут его, только если быстрые заняты).
+  {
+    const auto fast = host::WorkerLaneOrder(true, true, true);
+    CHECK(fast[0] == 0 && fast[1] == 1 && fast[2] == 2);
+    const auto eff = host::WorkerLaneOrder(false, true, true);
+    CHECK(eff[0] == 1 && eff[1] == 2 && eff[2] == 0);
+    const auto off = host::WorkerLaneOrder(false, false, true);
+    CHECK(off[0] == 0 && off[1] == 1 && off[2] == 2);
+    const auto homo = host::WorkerLaneOrder(false, true, false);
+    CHECK(homo[0] == 0 && homo[1] == 1 && homo[2] == 2);
+  }
+
+  // 3. Назначение полос на поддельном гибриде: при занятых быстрых E-воркер
+  // забирает Default раньше Critical; быстрый — Critical первым. Мини-симуляция
+  // поверх реального WorkerLaneOrder (очереди полос — счётчики).
+  {
+    // Гетерогенность — из поддельной топологии (провайдер — параметр).
+    const bool hetero = FakeHybrid8P16E().Heterogeneous();
+    CHECK(hetero);
+    // E-воркер: lane 1 и lane 0 непусты -> первый pop даёт Default.
+    uint8_t eff_first = 255;
+    for (uint8_t lane : host::WorkerLaneOrder(false, true, hetero)) {
+      const bool nonempty = (lane == 0 || lane == 1); // Critical+Default ждут
+      if (nonempty) {
+        eff_first = lane;
+        break;
+      }
+    }
+    CHECK(eff_first == 1);
+    // Быстрый воркер в той же ситуации -> Critical.
+    uint8_t fast_first = 255;
+    for (uint8_t lane : host::WorkerLaneOrder(true, true, hetero)) {
+      const bool nonempty = (lane == 0 || lane == 1);
+      if (nonempty) {
+        fast_first = lane;
+        break;
+      }
+    }
+    CHECK(fast_first == 0);
+  }
+
+  // 4. Порядок кражи: жертва сначала из своей L3-группы. На двух CCD воркер
+  // группы 0 считает «своими» только группу 0; на fallback — всех.
+  {
+    const host::CpuTopology ccd = FakeTwoCcd();
+    CHECK(host::SameL3Group(ccd, 2, 7));
+    CHECK(!host::SameL3Group(ccd, 2, 9));
+    CHECK(!host::SameL3Group(ccd, 0, 15));
+    const host::CpuTopology invalid;
+    CHECK(host::SameL3Group(invalid, 0, 99)); // fallback: все «свои»
+    CHECK(host::L3OfCpu(ccd, (0u << 16) | 3u) == 0);
+    CHECK(host::L3OfCpu(ccd, (0u << 16) | 10u) == 1);
+    CHECK(host::L3OfCpu(ccd, (0u << 16) | 99u) == 0); // неизвестно -> 0
+  }
+
+  // 5. EcoQoS: переключать только при смене Background-флага (0xFF — первая
+  // задача потока).
+  {
+    using host::EcoQoSSwitchNeeded;
+    CHECK(EcoQoSSwitchNeeded(0xFF, 2));
+    CHECK(!EcoQoSSwitchNeeded(0xFF, 1));
+    CHECK(!EcoQoSSwitchNeeded(0xFF, 0));
+    CHECK(EcoQoSSwitchNeeded(1, 2));
+    CHECK(EcoQoSSwitchNeeded(0, 2));
+    CHECK(EcoQoSSwitchNeeded(2, 1));
+    CHECK(EcoQoSSwitchNeeded(2, 0));
+    CHECK(!EcoQoSSwitchNeeded(2, 2));
+    CHECK(!EcoQoSSwitchNeeded(1, 1));
+    CHECK(!EcoQoSSwitchNeeded(0, 0));
+    CHECK(!EcoQoSSwitchNeeded(0, 1));
+    CHECK(!EcoQoSSwitchNeeded(1, 0));
+  }
+
+  // 6. Имена потоков: формат L"fentanyl-worker-<i> [P|E]"; на Windows имя
+  // реально ставится и читается через GetThreadDescription.
+  {
+    CHECK(host::WorkerThreadName(3, true) == L"fentanyl-worker-3 [P]");
+    CHECK(host::WorkerThreadName(12, false) == L"fentanyl-worker-12 [E]");
+    CHECK(host::WorkerThreadName(0, true) == L"fentanyl-worker-0 [P]");
+#if defined(_WIN32)
+    {
+      std::wstring readback;
+      std::thread th([&readback] {
+        host::CpuTopology none; // невалидна: только имя, без sets/ideal
+        host::ApplyWorkerTopology(7, false, none, false, 0);
+        PWSTR buf = nullptr;
+        if (SUCCEEDED(GetThreadDescription(GetCurrentThread(), &buf)) &&
+            buf != nullptr) {
+          readback.assign(buf);
+          LocalFree(buf);
+        }
+      });
+      th.join();
+      CHECK(readback == L"fentanyl-worker-7 [E]");
+    }
+#endif
+  }
+
+  // 7. Ядро игрового потока: побеждает самое частое; ideal быстрого воркера —
+  // первый P-процессор вне ядра игры (привязок к одному ядру нет).
+  {
+    const std::unordered_map<uint32_t, uint32_t> hist = {
+        {(0u << 16) | 3u, 2}, {(0u << 16) | 5u, 9}, {(0u << 16) | 1u, 4}};
+    CHECK(host::MostFrequentCpu(hist) == ((0u << 16) | 5u));
+    CHECK(host::MostFrequentCpu({}) == 0);
+    const host::CpuTopology hybrid = FakeHybrid8P16E();
+    const host::IdealProc ideal =
+        host::ChooseIdealProcessor(true, true, (0u << 16) | 0u, hybrid);
+    CHECK(ideal.found);
+    CHECK(ideal.group == 0 && ideal.number == 1); // cpu 0 — ядро игры
+    const host::IdealProc e =
+        host::ChooseIdealProcessor(false, true, (0u << 16) | 0u, hybrid);
+    CHECK(!e.found); // E-воркерам ideal не ставится
+    const host::IdealProc unknown =
+        host::ChooseIdealProcessor(true, false, 0, hybrid);
+    CHECK(!unknown.found);
+    const host::IdealProc homo_ideal = host::ChooseIdealProcessor(
+        true, true, (0u << 16) | 0u, FakeHomogeneous8());
+    CHECK(!homo_ideal.found); // однородный: ideal не ставится
+  }
+
+  // 8. Флаг pool.topology_aware: дефолт включён, "0" гасит, "1" включает.
+  // Окружение сохраняется и восстанавливается (не пачкаем CI).
+  {
+#if defined(_WIN32)
+    auto set_env = [](const char *v) { _putenv_s(host::kTopologyAwareEnv, v); };
+#else
+    auto set_env = [](const char *v) { setenv(host::kTopologyAwareEnv, v, 1); };
+#endif
+    const char *prev_raw = std::getenv(host::kTopologyAwareEnv);
+    const std::string prev = prev_raw != nullptr ? prev_raw : "";
+    const bool had_prev = prev_raw != nullptr;
+    set_env("1");
+    CHECK(host::ReadTopologyAwareEnv());
+    set_env("0");
+    CHECK(!host::ReadTopologyAwareEnv());
+    set_env("");
+    CHECK(host::ReadTopologyAwareEnv()); // пустое = не задано = включён
+    if (had_prev)
+      set_env(prev.c_str());
+    else
+      set_env("");
+  }
+
+  // 9. Трейс Start несёт номер процессора и полосу Critical (нужно задаче
+  // топологии для проверки размещения Critical на P-ядрах): упаковка вида —
+  // туда-обратно без потерь.
+  {
+    const uint32_t packed = host::PackPoolTraceKind(
+        static_cast<uint32_t>(host::PoolTraceKind::Start), 0);
+    CHECK(host::PoolTraceKindBase(packed) ==
+          static_cast<uint32_t>(host::PoolTraceKind::Start));
+    CHECK(host::PoolTraceKindLane(packed) == 0);
+  }
+
+  std::printf("[Suite 120] PASSED\\n");
+  return true;
+}
+
 bool RunSuite121_R6(const HostBindings &host,
                     const dota::detail::CoreApiTable *api) {
   using namespace suite121;
@@ -17760,6 +18008,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite113Sam113();
   ok = ok && RunSuite121_R6(host, api);
   ok = ok && RunSuite84Sam84(host, api);
+  ok = ok && RunSuite120Sam120();
 
   host.ShutdownHost();
   FreeLibrary(host.module);
