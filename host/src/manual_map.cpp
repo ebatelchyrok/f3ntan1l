@@ -911,7 +911,8 @@ bool ModuleManager::LoadPluginManual(const std::wstring &path) {
     ManualMapUnload(mod);
     return false;
   }
-  if (cb.api_version != dota::detail::kCurrentApiVersion) {
+  if (cb.api_version != dota::detail::kCurrentApiVersion ||
+      cb.api_pin != dota::detail::kApiPin) {
     if (cb.OnUnload)
       CallOnUnloadSEH(cb.OnUnload, cb.instance);
     ManualMapUnload(mod);

@@ -1510,10 +1510,11 @@ bool LoadInto(const std::vector<uint8_t> &raw, CoffEnvironment &env,
     env.api.reset();
     return false;
   }
-  if (cb.api_version != dota::detail::kCurrentApiVersion) {
+  if (cb.api_version != dota::detail::kCurrentApiVersion ||
+      cb.api_pin != dota::detail::kApiPin) {
     if (cb.OnUnload)
       CallOnUnloadSEH(cb.OnUnload, cb.instance, &env);
-    err = "plugin ABI version mismatch";
+    err = "plugin ABI version/pin mismatch";
     SetLastErrorStr(err);
     FreeMappedImage(out);
     SweepQuotaForModule(&env);
@@ -1707,7 +1708,8 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
       FreeLibrary(hmod);
       return false;
     }
-    if (cb.api_version != dota::detail::kCurrentApiVersion) {
+    if (cb.api_version != dota::detail::kCurrentApiVersion ||
+        cb.api_pin != dota::detail::kApiPin) {
       if (cb.OnUnload)
         CallOnUnloadSEH(cb.OnUnload, cb.instance, nullptr);
       FreeLibrary(hmod);
