@@ -1727,18 +1727,6 @@ class HostJobSystem {
     worker_l3_.assign(n, 0);
     worker_fast_ord_.assign(n, 0);
     worker_ideal_done_.assign(n, 0);
-    // Порядок удержания: быстрые (по индексу), затем эффективные — снижение
-    // active сначала паркует E-воркеров (Background), быстрый индекс 0 —
-    // последний (Critical обслуживается быстрым до конца).
-    {
-      uint32_t pos = 0;
-      for (uint32_t i = 0; i < n; ++i)
-        if (worker_fast_[i])
-          worker_keep_pos_[i] = pos++;
-      for (uint32_t i = 0; i < n; ++i)
-        if (!worker_fast_[i])
-          worker_keep_pos_[i] = pos++;
-    }
     if (cpu_topo_.valid) {
       worker_fast_ = AssignWorkerFastFlags(cpu_topo_, n);
       worker_l3_ = AssignWorkerL3(cpu_topo_, worker_fast_);
@@ -1747,6 +1735,20 @@ class HostJobSystem {
         if (worker_fast_[i])
           worker_fast_ord_[i] = fast_seen++;
       }
+    }
+    // Порядок удержания: быстрые (по индексу), затем эффективные — снижение
+    // active сначала паркует E-воркеров (Background), быстрый индекс 0 —
+    // последний (Critical обслуживается быстрым до конца). Считается ПОСЛЕ
+    // AssignWorkerFastFlags: до него worker_fast_ весь 1 и позиция удержания
+    // вырождалась бы в индекс.
+    {
+      uint32_t pos = 0;
+      for (uint32_t i = 0; i < n; ++i)
+        if (worker_fast_[i])
+          worker_keep_pos_[i] = pos++;
+      for (uint32_t i = 0; i < n; ++i)
+        if (!worker_fast_[i])
+          worker_keep_pos_[i] = pos++;
     }
   }
 
@@ -2370,8 +2372,10 @@ class HostJobSystem {
   JobNode *PopLane(uint8_t lane) {
     MaybeSweepAged(pool_tick_.load(std::memory_order_acquire));
     // SAM-117: окно кадра (эксперимент): Background выпускается только в окне
-    // после тика. Свип выше уже поднял состарившиеся в Default, TakeUrgentLower
-    // тоже идёт мимо — голодания нет; дрейн очередей не касается (DrainOne).
+    // после тика. Исключение (защита от голодания, намеренно): состарившийся
+    // (>K) Background исполняется и вне окна — свип выше уже поднял такие в
+    // Default, TakeUrgentLower (PopTopImpl) тоже идёт мимо окна; дрейн
+    // очередей не касается (DrainOne).
     if (lane == 2 && governor_frame_windows_.load(std::memory_order_relaxed) &&
         !FrameWindowOpen(SteadyNs(),
                          frame_window_end_ns_.load(std::memory_order_relaxed)))
@@ -4297,6 +4301,12 @@ public:
   bool SetGovernor(bool enabled, bool frame_windows) {
     governor_enabled_.store(enabled, std::memory_order_relaxed);
     governor_frame_windows_.store(frame_windows, std::memory_order_relaxed);
+    // Сброс окна метрик: после выкл/вкл первое решение не должно использовать
+    // устаревшие сэмплы прошлого включения.
+    gov_tick_sum_.store(0, std::memory_order_relaxed);
+    gov_cont_sum_.store(0, std::memory_order_relaxed);
+    gov_busy_sum_.store(0, std::memory_order_relaxed);
+    gov_ticks_.store(0, std::memory_order_relaxed);
     const uint32_t n = worker_count_.load(std::memory_order_acquire);
     if (n != 0)
       governor_active_.store(n, std::memory_order_release);
@@ -4418,7 +4428,10 @@ public:
   }
 
   // Замерочный отчёт о потоках (кнопка меню, не блокирует UI: сессия 10 с в
-  // откреплённом потоке, таблица — в лог).
+  // откреплённом потоке, таблица — в лог). Внимание по времени жизни: сессия
+  // захватывает this (g_JobSystem, static) на ~10 с — выгрузка DLL/разрушение
+  // хоста в этом окне даст use-after-free; кнопка меню практически исключает
+  // это окно, но выгружать хост до конца сессии нельзя.
   void StartThreadProfile() {
     ThreadProfileCallbacks cb;
     cb.tick_now = [this]() {

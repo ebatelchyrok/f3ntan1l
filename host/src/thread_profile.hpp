@@ -97,8 +97,13 @@ inline void StartThreadProfileSession(ThreadProfileCallbacks cb) {
         // Имя (может отсутствовать — тогда tid).
         PWSTR descr = nullptr;
         if (SUCCEEDED(GetThreadDescription(h, &descr)) && descr != nullptr) {
-          WideCharToMultiByte(CP_UTF8, 0, descr, -1, e.name, sizeof(e.name),
-                              nullptr, nullptr);
+          // 0 = не влезло/ошибка: буфер может остаться частично заполненным —
+          // помечаем обрезку, конец строки принудительный (семантика безопасна).
+          if (WideCharToMultiByte(CP_UTF8, 0, descr, -1, e.name, sizeof(e.name),
+                                  nullptr, nullptr) == 0) {
+            std::snprintf(e.name, sizeof(e.name), "tid#%u?",
+                          static_cast<unsigned>(e.tid));
+          }
           e.name[sizeof(e.name) - 1] = '\0';
           LocalFree(descr); // как в существующем коде топологии (suite120)
         } else {
@@ -124,8 +129,12 @@ inline void StartThreadProfileSession(ThreadProfileCallbacks cb) {
               for (const wchar_t *p = path; *p; ++p)
                 if (*p == L'\\' || *p == L'/')
                   base = p + 1;
-              WideCharToMultiByte(CP_UTF8, 0, base, -1, e.module,
-                                  sizeof(e.module), nullptr, nullptr);
+              if (WideCharToMultiByte(CP_UTF8, 0, base, -1, e.module,
+                                      sizeof(e.module), nullptr,
+                                      nullptr) == 0) {
+                // Не влезло/ошибка — ниже подставится "<unknown>".
+                e.module[0] = '\0';
+              }
               e.module[sizeof(e.module) - 1] = '\0';
             }
           }
