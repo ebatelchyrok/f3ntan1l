@@ -42,6 +42,11 @@ struct JobsPoolInfo {
 
 inline constexpr uint32_t kNoWorker = 0xFFFFFFFFu;
 
+// SAM-121: причина последнего отказа Jobs_Spawn/Jobs_LaneSubmit на потоке
+// вызывающего (верб Jobs_LastRejectReason). Без верба (старый хост) SDK
+// возвращает None. Числовой контракт с host::SchedReject (job_scheduler.hpp).
+enum class RejectReason : uint8_t { None = 0, Busy = 1, Expired = 2, NoPool = 3, BadDesc = 4 };
+
 // Описание задачи для Jobs_Spawn / Jobs_LaneSubmit. Фиксированный размер:
 // состояние модуля — либо inline (state[0..state_size), копируется хостом в
 // узел и передаётся в fn), либо внешнее (ctx, памятью владеет модуль).

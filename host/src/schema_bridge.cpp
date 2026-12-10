@@ -442,6 +442,8 @@ thread_local NodeCache *tl_NodeCache = nullptr;
 thread_local SubmitCacheEntry tl_SubmitCache{};
 thread_local uint16_t tl_ActiveSlotStack[16]{};
 thread_local uint8_t tl_ActiveSlotDepth = 0;
+// SAM-121 (R6): причина последнего отказа Spawn/LaneSubmit на поток вызывающего.
+thread_local uint8_t tl_LastReject = 0;
 
 std::atomic<bool> g_InDllDetach{false};
 std::atomic<bool> g_HostProcessTerminating{false};

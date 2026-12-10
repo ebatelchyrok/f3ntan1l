@@ -11,7 +11,9 @@ namespace dota::detail {
 // Round-1: +Jobs_ParallelForEx (min_batch-подсказка п.5) → 0x0013.
 // SAM-87: +pin/pin-count (ABI-отпечаток из DOTA_SDK_API_TABLE) → 0x0014.
 // SAM-119: +Trace_ZoneBegin/Trace_ZoneEnd (зоны fn::Zone в трейс) → 0x0015.
-inline constexpr uint32_t kCurrentApiVersion = 0x0015'0000u;
+// SAM-121: +Jobs_LastRejectReason (причина отказа Spawn/LaneSubmit) → 0x0015.
+// Merge SAM-119 + SAM-121: обе группы append-only (533 + 2 + 1 = 536) → 0x0016.
+inline constexpr uint32_t kCurrentApiVersion = 0x0016'0000u;
 
 // SAM-87: compile-time ABI-отпечаток: FNV-1a по строкам "ret|name|args"
 // каждого X-записа в порядке таблицы. Покрывает имена, сигнатуры и порядок;
@@ -32,16 +34,17 @@ inline constexpr uint32_t kApiPin =
 inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
     sizeof(kApiPinSeeds) / sizeof(kApiPinSeeds[0]));
 // SAM-87: hex-пин закреплён литералом (== recomputed 0xC80096D8 при 533
-// записях, 0x93E510B1 при 535 после SAM-119); static_assert сравнивает с
-// литералом и ловит дрейф таблицы. При изменении таблицы обновить ОБА
-// литерала, kPinnedApiPin и версию (AGENTS.md п.4); `just verify` печатает
-// пересчитанный pin.
-inline constexpr uint32_t kPinnedApiPin = 0x93E510B1u;
-inline constexpr uint32_t kPinnedApiCount = 535u;
-static_assert(kApiPin == 0x93E510B1u,
+// записях, 0x93E510B1 при 535 после SAM-119, 0xBB1668AF при 534 после
+// SAM-121, 0x87A23694 при 536 после merge SAM-119 + SAM-121);
+// static_assert сравнивает с литералом и ловит дрейф таблицы. При изменении
+// таблицы обновить ОБА литерала, kPinnedApiPin и версию (AGENTS.md п.4);
+// `just verify` печатает пересчитанный pin.
+inline constexpr uint32_t kPinnedApiPin = 0x87A23694u;
+inline constexpr uint32_t kPinnedApiCount = 536u;
+static_assert(kApiPin == 0x87A23694u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
-static_assert(kApiCount == 535u,
+static_assert(kApiCount == 536u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiCount and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 
