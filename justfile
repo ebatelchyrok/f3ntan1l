@@ -802,7 +802,7 @@ special-kinds-check:
     . ./tools/codegen-gen.ps1
     $bannerArgs = Get-CodegenBannerArgs
     $prev = 'sdk/include/dota/generated/special_kinds.gen.hpp'
-    & $exe @bannerArgs --emit special-kinds --canonical $canonJson --wrapper-zip 'third_party/wrapper-master.zip' --vpk-dir $vpk --canonical-kinds $kindsJson --prev-kinds $prev --out $prev --check --strict
+    & $exe @bannerArgs --emit special-kinds --canonical $canonJson --wrapper-zip 'third_party/wrapper-master.zip' --vpk-dir $vpk --canonical-kinds $kindsJson --out $prev --check --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host 'ok special kinds match committed header' -ForegroundColor Green
     exit 0
@@ -929,7 +929,7 @@ schema-views-check:
 # (`foo_percent_2` classifies as float, the gate demanded Percent: false
 # red). This version does not guess names at all: it runs the generator
 # itself (codegen-rs --emit special-kinds) on the hermetic corpus (canonical
-# + wrapper-if-present + pins + the committed prev table, no live VPK) and
+# + wrapper-if-present + pins (hermetic: empty game-facts oracle) and
 # requires every emitted row to exist byte-equal in the committed header.
 # Equivalent to the generator by construction. Also prints the kind
 # distribution (untagged Float share = R8 acceptance input, measured here in
@@ -956,7 +956,7 @@ special-kinds-percent-check:
     $bannerArgs = Get-CodegenBannerArgs
     $prev = 'sdk/include/dota/generated/special_kinds.gen.hpp'
     $rsOut = Join-Path $tmp 'rs_special_kinds.gen.hpp'
-    $emitArgs = @('--emit', 'special-kinds', '--canonical', $canonJson, '--canonical-kinds', $kindsJson, '--prev-kinds', $prev, '--out', $rsOut, '--strict')
+    $emitArgs = @('--emit', 'special-kinds', '--canonical', $canonJson, '--canonical-kinds', $kindsJson,  '--out', $rsOut, '--strict')
     if (Test-Path 'third_party/wrapper-master.zip') { $emitArgs += @('--wrapper-zip', 'third_party/wrapper-master.zip') }
     & $exe @bannerArgs @emitArgs
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

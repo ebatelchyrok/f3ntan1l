@@ -107,7 +107,7 @@ function Invoke-CodegenLiveGen {
         cue export ./tools/codegen-cue -e specialKindTables --out json -f -o $kinds
         if ($LASTEXITCODE -ne 0) { throw 'codegen: cue export specialKindTables failed' }
         $prev = Join-Path $DestRoot 'special_kinds.gen.hpp'
-        $emitArgs = @('--emit', 'special-kinds', '--canonical', $canon, '--canonical-kinds', $kinds, '--prev-kinds', $prev, '--vpk-dir', $vpk, '--out', $prev, '--strict')
+        $emitArgs = @('--emit', 'special-kinds', '--canonical', $canon, '--canonical-kinds', $kinds,  '--vpk-dir', $vpk, '--out', $prev, '--strict')
         if (Test-Path 'third_party/wrapper-master.zip') { $emitArgs += @('--wrapper-zip', 'third_party/wrapper-master.zip') }
         & $exe @bannerArgs @emitArgs
         if ($LASTEXITCODE -ne 0) { throw 'codegen: special-kinds failed' }
@@ -148,7 +148,7 @@ function Invoke-CodegenReport {
     $buffs = CueExp 'canonicalBuffs' 'rep_buffs.json'
     $modstates = CueExp 'modifierStates' 'rep_modifier_states.json'
     $abmods = CueExp 'abilityModifiers' 'rep_ability_modifiers.json'
-    $emitArgs = @('--emit', 'codegen-report', '--canonical', $canon, '--canonical-kinds', $kinds, '--prev-kinds', 'sdk/include/dota/generated/special_kinds.gen.hpp', '--canonical-abilities', $abs, '--canonical-heroes', $heroes, '--canonical-items', $items, '--canonical-buffs', $buffs, '--modifier-states', $modstates, '--ability-modifiers', $abmods, '--domain-ids', 'sdk/include/dota/generated/domain_ids.gen.hpp', '--out', $DestReport)
+    $emitArgs = @('--emit', 'codegen-report', '--canonical', $canon, '--canonical-kinds', $kinds,  '--canonical-abilities', $abs, '--canonical-heroes', $heroes, '--canonical-items', $items, '--canonical-buffs', $buffs, '--modifier-states', $modstates, '--ability-modifiers', $abmods, '--domain-ids', 'sdk/include/dota/generated/domain_ids.gen.hpp', '--out', $DestReport)
     if (Test-Path 'third_party/wrapper-master.zip') { $emitArgs += @('--wrapper-zip', 'third_party/wrapper-master.zip') }
     if ($env:FENTANYL_VPK_DIR -and (Test-Path $env:FENTANYL_VPK_DIR)) { $emitArgs += @('--vpk-dir', $env:FENTANYL_VPK_DIR) }
     & $exe @bannerArgs @emitArgs

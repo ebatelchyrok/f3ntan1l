@@ -679,7 +679,7 @@ pub fn render_heroes(
     inp: &HeroClassInputs,
     disc: &HeroClassDiscovery,
     kinds: &crate::kinds::KindTables,
-    prev_kinds: &HashMap<u32, String>,
+    game: &crate::kinds::GameFacts,
 ) -> HeroEmitOut {
     let reserved: HashSet<String> = inp
         .class_tables
@@ -702,7 +702,7 @@ pub fn render_heroes(
         .iter()
         .map(|p| (p.key.as_str(), p.rtype.as_str()))
         .collect();
-    let infer = |sp: &str| crate::kinds::infer_special_type(sp, &pins, prev_kinds, kinds);
+    let infer = |sp: &str| crate::kinds::infer_special_type(sp, &pins, game, kinds);
     let sp_map = &inp.abilities.special_str_to_enum;
     let by_key: HashMap<&str, &crate::abilities::AbilityMeta> = inp
         .abilities
