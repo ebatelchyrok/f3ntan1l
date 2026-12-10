@@ -215,4 +215,178 @@ Option<T>&& Option<T>::Tap(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT
     return std::move(*this);
 }
 
+// Pure C++20 aggregate Tuple (1..8 elements) so structured bindings inside coroutines
+// stay member-wise and emit zero __CxxFrameHandler4 unwind tables in COFF .obj mode.
+template <typename... Ts>
+struct Tuple;
+
+template <typename... Ts>
+Tuple(Ts...) -> Tuple<Ts...>;
+
+template <typename T0>
+struct Tuple<T0> {
+    T0 _0;
+    constexpr bool operator==(const Tuple&) const = default;
+    constexpr std::tuple<T0> ToStdTuple() const& requires std::is_copy_constructible_v<T0> { return {_0}; }
+    constexpr std::tuple<T0> ToStdTuple() && { return {std::move(_0)}; }
+    constexpr operator std::tuple<T0>() const& requires std::is_copy_constructible_v<T0> { return ToStdTuple(); }
+    constexpr operator std::tuple<T0>() && { return std::move(*this).ToStdTuple(); }
+};
+
+template <typename T0, typename T1>
+struct Tuple<T0, T1> {
+    T0 _0; T1 _1;
+    constexpr bool operator==(const Tuple&) const = default;
+    constexpr std::tuple<T0, T1> ToStdTuple() const&
+        requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1>) { return {_0, _1}; }
+    constexpr std::tuple<T0, T1> ToStdTuple() && { return {std::move(_0), std::move(_1)}; }
+    constexpr operator std::tuple<T0, T1>() const&
+        requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1>) { return ToStdTuple(); }
+    constexpr operator std::tuple<T0, T1>() && { return std::move(*this).ToStdTuple(); }
+};
+
+template <typename T0, typename T1, typename T2>
+struct Tuple<T0, T1, T2> {
+    T0 _0; T1 _1; T2 _2;
+    constexpr bool operator==(const Tuple&) const = default;
+    constexpr std::tuple<T0, T1, T2> ToStdTuple() const&
+        requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> &&
+                  std::is_copy_constructible_v<T2>) { return {_0, _1, _2}; }
+    constexpr std::tuple<T0, T1, T2> ToStdTuple() && { return {std::move(_0), std::move(_1), std::move(_2)}; }
+    constexpr operator std::tuple<T0, T1, T2>() const&
+        requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> &&
+                  std::is_copy_constructible_v<T2>) { return ToStdTuple(); }
+    constexpr operator std::tuple<T0, T1, T2>() && { return std::move(*this).ToStdTuple(); }
+};
+
+template <typename T0, typename T1, typename T2, typename T3>
+struct Tuple<T0, T1, T2, T3> {
+    T0 _0; T1 _1; T2 _2; T3 _3;
+    constexpr bool operator==(const Tuple&) const = default;
+    constexpr std::tuple<T0, T1, T2, T3> ToStdTuple() const&
+        requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> &&
+                  std::is_copy_constructible_v<T2> && std::is_copy_constructible_v<T3>) {
+        return {_0, _1, _2, _3};
+    }
+    constexpr std::tuple<T0, T1, T2, T3> ToStdTuple() && {
+        return {std::move(_0), std::move(_1), std::move(_2), std::move(_3)};
+    }
+    constexpr operator std::tuple<T0, T1, T2, T3>() const&
+        requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> &&
+                  std::is_copy_constructible_v<T2> && std::is_copy_constructible_v<T3>) {
+        return ToStdTuple();
+    }
+    constexpr operator std::tuple<T0, T1, T2, T3>() && { return std::move(*this).ToStdTuple(); }
+};
+
+template <typename T0, typename T1, typename T2, typename T3, typename T4>
+struct Tuple<T0, T1, T2, T3, T4> {
+    T0 _0; T1 _1; T2 _2; T3 _3; T4 _4;
+    constexpr bool operator==(const Tuple&) const = default;
+    constexpr std::tuple<T0, T1, T2, T3, T4> ToStdTuple() const&
+        requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> &&
+                  std::is_copy_constructible_v<T2> && std::is_copy_constructible_v<T3> &&
+                  std::is_copy_constructible_v<T4>) {
+        return {_0, _1, _2, _3, _4};
+    }
+    constexpr std::tuple<T0, T1, T2, T3, T4> ToStdTuple() && {
+        return {std::move(_0), std::move(_1), std::move(_2), std::move(_3), std::move(_4)};
+    }
+    constexpr operator std::tuple<T0, T1, T2, T3, T4>() const&
+        requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> &&
+                  std::is_copy_constructible_v<T2> && std::is_copy_constructible_v<T3> &&
+                  std::is_copy_constructible_v<T4>) {
+        return ToStdTuple();
+    }
+    constexpr operator std::tuple<T0, T1, T2, T3, T4>() && { return std::move(*this).ToStdTuple(); }
+};
+
+template <typename T0, typename T1, typename T2, typename T3, typename T4, typename T5>
+struct Tuple<T0, T1, T2, T3, T4, T5> {
+    T0 _0; T1 _1; T2 _2; T3 _3; T4 _4; T5 _5;
+    constexpr bool operator==(const Tuple&) const = default;
+    constexpr std::tuple<T0, T1, T2, T3, T4, T5> ToStdTuple() const&
+        requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> &&
+                  std::is_copy_constructible_v<T2> && std::is_copy_constructible_v<T3> &&
+                  std::is_copy_constructible_v<T4> && std::is_copy_constructible_v<T5>) {
+        return {_0, _1, _2, _3, _4, _5};
+    }
+    constexpr std::tuple<T0, T1, T2, T3, T4, T5> ToStdTuple() && {
+        return {std::move(_0), std::move(_1), std::move(_2), std::move(_3), std::move(_4), std::move(_5)};
+    }
+    constexpr operator std::tuple<T0, T1, T2, T3, T4, T5>() const&
+        requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> &&
+                  std::is_copy_constructible_v<T2> && std::is_copy_constructible_v<T3> &&
+                  std::is_copy_constructible_v<T4> && std::is_copy_constructible_v<T5>) {
+        return ToStdTuple();
+    }
+    constexpr operator std::tuple<T0, T1, T2, T3, T4, T5>() && { return std::move(*this).ToStdTuple(); }
+};
+
+template <typename T0, typename T1, typename T2, typename T3, typename T4, typename T5, typename T6>
+struct Tuple<T0, T1, T2, T3, T4, T5, T6> {
+    T0 _0; T1 _1; T2 _2; T3 _3; T4 _4; T5 _5; T6 _6;
+    constexpr bool operator==(const Tuple&) const = default;
+    constexpr std::tuple<T0, T1, T2, T3, T4, T5, T6> ToStdTuple() const&
+        requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> &&
+                  std::is_copy_constructible_v<T2> && std::is_copy_constructible_v<T3> &&
+                  std::is_copy_constructible_v<T4> && std::is_copy_constructible_v<T5> &&
+                  std::is_copy_constructible_v<T6>) {
+        return {_0, _1, _2, _3, _4, _5, _6};
+    }
+    constexpr std::tuple<T0, T1, T2, T3, T4, T5, T6> ToStdTuple() && {
+        return {std::move(_0), std::move(_1), std::move(_2), std::move(_3), std::move(_4), std::move(_5),
+                std::move(_6)};
+    }
+    constexpr operator std::tuple<T0, T1, T2, T3, T4, T5, T6>() const&
+        requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> &&
+                  std::is_copy_constructible_v<T2> && std::is_copy_constructible_v<T3> &&
+                  std::is_copy_constructible_v<T4> && std::is_copy_constructible_v<T5> &&
+                  std::is_copy_constructible_v<T6>) {
+        return ToStdTuple();
+    }
+    constexpr operator std::tuple<T0, T1, T2, T3, T4, T5, T6>() && { return std::move(*this).ToStdTuple(); }
+};
+
+template <typename T0, typename T1, typename T2, typename T3, typename T4, typename T5, typename T6, typename T7>
+struct Tuple<T0, T1, T2, T3, T4, T5, T6, T7> {
+    T0 _0; T1 _1; T2 _2; T3 _3; T4 _4; T5 _5; T6 _6; T7 _7;
+    constexpr bool operator==(const Tuple&) const = default;
+    constexpr std::tuple<T0, T1, T2, T3, T4, T5, T6, T7> ToStdTuple() const&
+        requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> &&
+                  std::is_copy_constructible_v<T2> && std::is_copy_constructible_v<T3> &&
+                  std::is_copy_constructible_v<T4> && std::is_copy_constructible_v<T5> &&
+                  std::is_copy_constructible_v<T6> && std::is_copy_constructible_v<T7>) {
+        return {_0, _1, _2, _3, _4, _5, _6, _7};
+    }
+    constexpr std::tuple<T0, T1, T2, T3, T4, T5, T6, T7> ToStdTuple() && {
+        return {std::move(_0), std::move(_1), std::move(_2), std::move(_3), std::move(_4), std::move(_5),
+                std::move(_6), std::move(_7)};
+    }
+    constexpr operator std::tuple<T0, T1, T2, T3, T4, T5, T6, T7>() const&
+        requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> &&
+                  std::is_copy_constructible_v<T2> && std::is_copy_constructible_v<T3> &&
+                  std::is_copy_constructible_v<T4> && std::is_copy_constructible_v<T5> &&
+                  std::is_copy_constructible_v<T6> && std::is_copy_constructible_v<T7>) {
+        return ToStdTuple();
+    }
+    constexpr operator std::tuple<T0, T1, T2, T3, T4, T5, T6, T7>() && { return std::move(*this).ToStdTuple(); }
+};
+
+template <typename... Opts>
+requires (sizeof...(Opts) >= 1 && sizeof...(Opts) <= 8 &&
+          (detail::IsFnOption<std::remove_cvref_t<Opts>>::value && ...))
+constexpr auto Zip(Opts&&... opts) noexcept(
+    noexcept(Tuple<std::remove_cvref_t<typename std::remove_cvref_t<Opts>::value_type>...>{
+        detail::ForwardOptionVal(std::forward<Opts>(opts))...}) &&
+    std::is_nothrow_move_constructible_v<
+        Tuple<std::remove_cvref_t<typename std::remove_cvref_t<Opts>::value_type>...>>)
+    -> Option<Tuple<std::remove_cvref_t<typename std::remove_cvref_t<Opts>::value_type>...>> {
+    using TupleT = Tuple<std::remove_cvref_t<typename std::remove_cvref_t<Opts>::value_type>...>;
+    if ((opts.HasValue() && ...)) {
+        return Option<TupleT>(TupleT{detail::ForwardOptionVal(std::forward<Opts>(opts))...});
+    }
+    return {};
+}
+
 } // namespace fn

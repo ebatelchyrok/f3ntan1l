@@ -2,7 +2,6 @@
 
 // Schedulers for fn::exec (SAM-103 split of fn/exec.hpp; docs: docs/fn_runtime.md §7).
 #include "dota/detail/abi_autogen.hpp"
-#include "dota/units.hpp"
 
 #include <cstdint>
 

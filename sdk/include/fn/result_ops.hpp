@@ -634,4 +634,119 @@ typename Result<void, E>::OptionBridgeAwaiter Result<void, E>::operator co_await
     return OptionBridgeAwaiter{*this};
 }
 
+// Result<void,E> monadic bodies (SAM-103: declarations in fn/result_core.hpp).
+template <typename E>
+template <typename FnT>
+auto Result<void, E>::Map(FnT&& fn) const& {
+        using Ret = std::remove_cvref_t<std::invoke_result_t<FnT>>;
+        if constexpr (std::is_void_v<Ret>) {
+            if (ok_) { fn(); return Result<void, E>::MakeOk(); }
+            return Result<void, E>::MakeErr(*ErrPtr());
+        } else {
+            if (ok_) return Result<Ret, E>::MakeOk(fn());
+            return Result<Ret, E>::MakeErr(*ErrPtr());
+        }
+    }
+
+template <typename E>
+template <typename FnT>
+auto Result<void, E>::Map(FnT&& fn) && {
+        using Ret = std::remove_cvref_t<std::invoke_result_t<FnT>>;
+        if constexpr (std::is_void_v<Ret>) {
+            if (ok_) { fn(); return Result<void, E>::MakeOk(); }
+            return Result<void, E>::MakeErr(std::move(*ErrPtr()));
+        } else {
+            if (ok_) return Result<Ret, E>::MakeOk(fn());
+            return Result<Ret, E>::MakeErr(std::move(*ErrPtr()));
+        }
+    }
+
+template <typename E>
+template <typename FnT>
+auto Result<void, E>::MapErr(FnT&& fn) const& {
+        using E2 = std::remove_cvref_t<std::invoke_result_t<FnT, const E&>>;
+        if (ok_) return Result<void, E2>::MakeOk();
+        return Result<void, E2>::MakeErr(fn(*ErrPtr()));
+    }
+
+template <typename E>
+template <typename FnT>
+auto Result<void, E>::MapErr(FnT&& fn) && {
+        using E2 = std::remove_cvref_t<std::invoke_result_t<FnT, E&&>>;
+        if (ok_) return Result<void, E2>::MakeOk();
+        return Result<void, E2>::MakeErr(fn(std::move(*ErrPtr())));
+    }
+
+template <typename E>
+template <typename FnT>
+auto Result<void, E>::AndThen(FnT&& fn) const& {
+        using Ret = std::remove_cvref_t<std::invoke_result_t<FnT>>;
+        if (ok_) return fn();
+        return Ret::MakeErr(*ErrPtr());
+    }
+
+template <typename E>
+template <typename FnT>
+auto Result<void, E>::AndThen(FnT&& fn) && {
+        using Ret = std::remove_cvref_t<std::invoke_result_t<FnT>>;
+        if (ok_) return fn();
+        return Ret::MakeErr(std::move(*ErrPtr()));
+    }
+
+template <typename E>
+template <typename FnT>
+auto Result<void, E>::OrElse(FnT&& fn) const& {
+        if constexpr (std::is_invocable_v<FnT, const E&>) {
+            using Ret = std::remove_cvref_t<std::invoke_result_t<FnT, const E&>>;
+            if (ok_) return Ret::MakeOk();
+            return fn(*ErrPtr());
+        } else {
+            using Ret = std::remove_cvref_t<std::invoke_result_t<FnT>>;
+            if (ok_) return Ret::MakeOk();
+            return fn();
+        }
+    }
+
+template <typename E>
+template <typename FnT>
+auto Result<void, E>::OrElse(FnT&& fn) && {
+        if constexpr (std::is_invocable_v<FnT, E&&>) {
+            using Ret = std::remove_cvref_t<std::invoke_result_t<FnT, E&&>>;
+            if (ok_) return Ret::MakeOk();
+            return fn(std::move(*ErrPtr()));
+        } else {
+            using Ret = std::remove_cvref_t<std::invoke_result_t<FnT>>;
+            if (ok_) return Ret::MakeOk();
+            return fn();
+        }
+    }
+
+template <typename E>
+template <typename FnT>
+const Result& Result<void, E>::Tap(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT>) {
+        if (ok_) fn();
+        return *this;
+    }
+
+template <typename E>
+template <typename FnT>
+Result&& Result<void, E>::Tap(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT>) {
+        if (ok_) fn();
+        return std::move(*this);
+    }
+
+template <typename E>
+template <typename FnT>
+const Result& Result<void, E>::TapErr(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const E&>) {
+        if (!ok_) fn(*ErrPtr());
+        return *this;
+    }
+
+template <typename E>
+template <typename FnT>
+Result&& Result<void, E>::TapErr(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, E&>) {
+        if (!ok_) fn(*ErrPtr());
+        return std::move(*this);
+    }
+
 } // namespace fn

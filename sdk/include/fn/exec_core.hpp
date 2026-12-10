@@ -101,39 +101,7 @@ enum class Overflow : uint8_t {
     CoalesceByKey = 3,  // merge by entity key, keep latest per key
 };
 
-// Error channel (§1: sender<T, E>): every exec sender declares its wire
-// error type as `error_type` (see IsTypedSender).
-//  - Domain errors are first-class on the wire: JustError(E) builds a native
-//    sender<void, E>; AnySender<T, E>, AsyncSlot<T, E> and SyncWait* preserve
-//    E end to end (CastError::BadCast arrives as BadCast, never as Failed).
-//    Domain enums satisfy IsWireError (the None/Cancelled/Failed prefix feeds
-//    the stopped channel and the control-code mapping below).
-//  - Adapters propagate the wire E: single-child adapters (Then/ContinuesOn/
-//    UponStopped/LetValue/LetStopped/StartsOn/With*/StoppedAs*/Bulk/Timeout/
-//    Retry/Split/...) declare `error_type` from the child wire
-//    (WireErrorOrExec<Child>) and their receivers take that E, so a domain-E
-//    sender flows through unchanged; locally produced control codes
-//    (DeadlineExceeded/WrongThread/Cancelled) map onto E via ToWireError.
-//    UponError consumes the child error with f and speaks the child wire E
-//    for its residual channel. Author Result<U, E2> errors inside Then/Upon*
-//    map via MapAuthorError (exact when E2 is the wire E, degraded to the
-//    wire Failed otherwise — the documented lossy boundary).
-//  - Multi-arm adapters require one common wire E: WhenAll/WhenAny arms and
-//    the let_value/let_stopped expansion sender must share the child wire E
-//    (static_assert at each sender); let_error consumes the child error with
-//    f, so its output wire is the recovery sender's E. A mismatch is a
-//    compile-time error by structure (scoped enums do not convert) —
-//    never a silent collapse.
-//  - ToExecError survives only inside MapAuthorError (Then/Upon* unwrapping
-//    author Result<U, E>); it is no longer on the factory/erasure/terminal
-//    path. ToWireError maps ExecError control codes onto a domain wire
-//    (Cancelled stays Cancelled, the rest degrade to the domain Failed —
-//    those codes can only originate inside adapter control paths, never on
-//    a native domain wire).
-//
-// Domain wire-error contract: a domain error enum shares the channel prefix
-// (None/Cancelled/Failed) so the stopped channel and the ExecError control
-// mapping have a well-defined target on every wire E.
+// Wire error channel (§1; full contract: docs/fn_runtime.md §7).
 template <typename E>
 concept IsWireError = std::is_enum_v<E> && requires {
     { E::None } -> std::convertible_to<E>;
