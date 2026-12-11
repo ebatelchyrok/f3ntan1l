@@ -1172,9 +1172,9 @@ public:
   // Typed special read: the C++ type comes from the IR kind table
   // (SpecialType<Key>), so a stale special fails at compile time.
   template <SpecialKey Key>
-  typename SpecialType<Key>::Type Special(int32_t lvl = -1) const noexcept {
+  SpecialType<Key> Special(int32_t lvl = -1) const noexcept {
     float raw = Special(Key, lvl);
-    using T = typename SpecialType<Key>::Type;
+    using T = SpecialType<Key>;
     if constexpr (std::is_same_v<T, Distance>)
       return Distance{raw};
     else if constexpr (std::is_same_v<T, Duration>)
