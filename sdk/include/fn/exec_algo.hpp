@@ -17,6 +17,10 @@
 #include <utility>
 
 namespace fn::exec {
+// EventBuffer/KeyedEventBuffer below spell the backpressure policy as
+// fn::exec::Overflow (as do the SDK tests); the enum lives in detail
+// (exec_core.hpp), so surface the name here for this scope.
+using detail::Overflow;
 // Bulk/WhenAll senders live in detail like the rest of the machinery: the
 // factories below name them as detail::, and every unqualified helper here
 // (Env, WireErrorOrExec, SenderTag, ...) is a detail member (exec_core.hpp).
