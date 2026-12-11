@@ -310,10 +310,10 @@ pub fn roles_from_effects(
                 }
             }
         }
-        fn take(
-            slot: &mut Option<&Fact<String>>,
+        fn take<'a>(
+            slot: &mut Option<&'a Fact<String>>,
             sem: &ModifierSemantics,
-            link: &Fact<String>,
+            link: &'a Fact<String>,
             want: &str,
         ) {
             if sem.roles.iter().any(|r| r == want)

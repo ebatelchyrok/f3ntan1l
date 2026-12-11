@@ -21,6 +21,14 @@ namespace fn::exec {
 // factories below name them as detail::, and every unqualified helper here
 // (Env, WireErrorOrExec, SenderTag, ...) is a detail member (exec_core.hpp).
 namespace detail {
+// Forward: operation types name their senders before the senders are
+// defined. MSVC resolves the dependent alias at definition time, not at
+// instantiation (C2653 without a prior declaration); other toolchains
+// accept the use-before-definition, so this changes nothing for them.
+template <typename S1, typename S2>
+struct WhenAllSender;
+template <typename... Ss>
+struct WhenAnySenderN;
 // ==================== 5. Bulk Sender ====================
 template <typename Fn, typename Rcvr, typename ErrT>
 struct BulkState {
@@ -2016,11 +2024,11 @@ static_assert(std::is_same_v<detail::WireErrorOrExec<detail::JustErrorSender<Ord
 static_assert(std::is_same_v<AnySender<int, CastError>::error_type, CastError>,
               "erasure boundary preserves the wire E");
 static_assert(std::is_same_v<detail::ContinuesOnSender<detail::JustSender<int>,
-                                                       detail::WorkerPoolScheduler>::error_type,
+                                                       WorkerPoolScheduler>::error_type,
                              ExecError>,
               "adapters keep the ExecError channel for ExecError senders");
 static_assert(std::is_same_v<detail::ContinuesOnSender<detail::JustErrorSender<CastError>,
-                                                       detail::WorkerPoolScheduler>::error_type,
+                                                       WorkerPoolScheduler>::error_type,
                              CastError>,
               "adapters propagate a domain wire E (sender<T, E>)");
 static_assert(std::is_same_v<detail::ThenSender<detail::JustErrorSender<CastError>,
@@ -2050,6 +2058,25 @@ static_assert(std::is_same_v<
                   ExecError>,
               "let_error output wire is the recovery sender's E");
 
+// Terminal receiver for StartDetached: drops the result, then releases the
+// quota box. Namespace scope, not function-local: MSVC rejects member
+// templates in local classes (C2951); every other toolchain accepts both,
+// so this changes nothing for them.
+template <typename ValueT>
+struct StartDetachedDrop {
+    void* ctx = nullptr;
+    void (*release)(void* ctx) noexcept = nullptr;
+    detail::Env env{};
+    const detail::Env& GetEnv() const noexcept { return env; }
+    template <typename U>
+    requires (!std::is_void_v<ValueT>)
+    void SetValue(U&&) noexcept { release(ctx); }
+    void SetValue() noexcept requires std::is_void_v<ValueT> { release(ctx); }
+    template <typename Err>
+    void SetError(Err) noexcept { release(ctx); }
+    void SetStopped() noexcept { release(ctx); }
+};
+
 // start_detached(sender, owner): fire-and-forget on a quota box. The result
 // is dropped; the block frees itself at completion. Owner token overrides
 // Env (0 = module token). Low-level equivalent: quota box + upstream Start.
@@ -2058,22 +2085,9 @@ requires detail::IsSender<std::remove_cvref_t<Sender>>
 bool StartDetached(Sender&& s, uint64_t owner = 0) noexcept {
     using SenderT = std::remove_cvref_t<Sender>;
     using ValueT  = typename SenderT::value_type;
-    // Terminal receiver: drops the result, then releases the quota block.
     // Carries Env (owner stamped by StartDetached) so schedulers route via
     // EnqueueVia; 0 falls back to the module token there.
-    struct Drop {
-        void* ctx = nullptr;
-        void (*release)(void* ctx) noexcept = nullptr;
-        detail::Env env{};
-        const detail::Env& GetEnv() const noexcept { return env; }
-        template <typename U>
-        requires (!std::is_void_v<ValueT>)
-        void SetValue(U&&) noexcept { release(ctx); }
-        void SetValue() noexcept requires std::is_void_v<ValueT> { release(ctx); }
-        template <typename Err>
-        void SetError(Err) noexcept { release(ctx); }
-        void SetStopped() noexcept { release(ctx); }
-    };
+    using Drop = StartDetachedDrop<ValueT>;
     using OpT = decltype(std::declval<SenderT>().Connect(std::declval<Drop>()));
     struct Block {
         std::atomic<uint32_t> refs{2};  // launcher + terminal signal
