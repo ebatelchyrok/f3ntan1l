@@ -23,6 +23,9 @@
 #include "dota/entities.hpp"
 #include "dota/generated/schema_enums_server.gen.hpp"
 #include "dota/player_economy.hpp"
+// GameRules free functions (used by CGameRules below); entities.hpp
+// deliberately does not include it (dota <-> query cycle by design).
+#include "dota/query.hpp"
 
 namespace dota {
 
