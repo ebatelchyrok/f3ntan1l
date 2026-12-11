@@ -292,11 +292,11 @@ struct UnwrapDomain<fn::Result<U, E>> {
 template <typename S>
 struct IsInlineSyncSender : std::false_type {};
 template <typename T>
-struct IsInlineSyncSender<fn::exec::JustSender<T>> : std::true_type {};
+struct IsInlineSyncSender<fn::exec::detail::JustSender<T>> : std::true_type {};
 template <>
-struct IsInlineSyncSender<fn::exec::JustSender<void>> : std::true_type {};
+struct IsInlineSyncSender<fn::exec::detail::JustSender<void>> : std::true_type {};
 template <typename C, typename F>
-struct IsInlineSyncSender<fn::exec::ThenSender<C, F>>
+struct IsInlineSyncSender<fn::exec::detail::ThenSender<C, F>>
     : IsInlineSyncSender<std::remove_cvref_t<C>> {};
 template <typename S1, typename S2>
 struct IsInlineSyncSender<fn::exec::detail::WhenAllSender<S1, S2>>

@@ -18,6 +18,13 @@
 
 namespace fn::exec {
 namespace detail {
+// MSVC looks up dependent sender names at definition: forward-declare the
+// senders referenced by the Op types below (GCC/Clang accept the later
+// definition, MSVC C2653 does not).
+template <typename S1, typename S2>
+struct WhenAllSender;
+template <typename... Ss>
+struct WhenAnySenderN;
 // ==================== 5. Bulk Sender ====================
 template <typename Fn, typename Rcvr, typename ErrT>
 struct BulkState {
@@ -2046,6 +2053,26 @@ static_assert(std::is_same_v<
                   ExecError>,
               "let_error output wire is the recovery sender's E");
 
+// Terminal receiver for StartDetached: drops the result, then releases the
+// quota block. Namespace scope, not function-local: MSVC rejects member
+// templates in local classes (C2951). Carries Env (owner stamped by
+// StartDetached) so schedulers route via EnqueueVia; 0 falls back to the
+// module token there.
+template <typename ValueT>
+struct StartDetachedDrop {
+    void* ctx = nullptr;
+    void (*release)(void* ctx) noexcept = nullptr;
+    detail::Env env{};
+    const detail::Env& GetEnv() const noexcept { return env; }
+    template <typename U>
+    requires (!std::is_void_v<ValueT>)
+    void SetValue(U&&) noexcept { release(ctx); }
+    void SetValue() noexcept requires std::is_void_v<ValueT> { release(ctx); }
+    template <typename Err>
+    void SetError(Err) noexcept { release(ctx); }
+    void SetStopped() noexcept { release(ctx); }
+};
+
 // start_detached(sender, owner): fire-and-forget on a quota box. The result
 // is dropped; the block frees itself at completion. Owner token overrides
 // Env (0 = module token). Low-level equivalent: quota box + upstream Start.
@@ -2054,22 +2081,7 @@ requires detail::IsSender<std::remove_cvref_t<Sender>>
 bool StartDetached(Sender&& s, uint64_t owner = 0) noexcept {
     using SenderT = std::remove_cvref_t<Sender>;
     using ValueT  = typename SenderT::value_type;
-    // Terminal receiver: drops the result, then releases the quota block.
-    // Carries Env (owner stamped by StartDetached) so schedulers route via
-    // EnqueueVia; 0 falls back to the module token there.
-    struct Drop {
-        void* ctx = nullptr;
-        void (*release)(void* ctx) noexcept = nullptr;
-        detail::Env env{};
-        const detail::Env& GetEnv() const noexcept { return env; }
-        template <typename U>
-        requires (!std::is_void_v<ValueT>)
-        void SetValue(U&&) noexcept { release(ctx); }
-        void SetValue() noexcept requires std::is_void_v<ValueT> { release(ctx); }
-        template <typename Err>
-        void SetError(Err) noexcept { release(ctx); }
-        void SetStopped() noexcept { release(ctx); }
-    };
+    using Drop    = StartDetachedDrop<ValueT>;
     using OpT = decltype(std::declval<SenderT>().Connect(std::declval<Drop>()));
     struct Block {
         std::atomic<uint32_t> refs{2};  // launcher + terminal signal
@@ -2077,11 +2089,12 @@ bool StartDetached(Sender&& s, uint64_t owner = 0) noexcept {
         size_t                align = 0;
         uint8_t               kind  = 0;
         OpT                   op;
-        template <typename S>
-        Block(S&& src, void* self, detail::Env e, size_t b, size_t a,
+        // Non-template ctor (takes the deduced Sender): a member template in
+        // a local class is the same MSVC C2951 violation as Drop above.
+        Block(Sender&& src, void* self, detail::Env e, size_t b, size_t a,
               uint8_t k) noexcept
             : bytes(b), align(a), kind(k),
-              op(std::forward<S>(src).Connect(Drop{self, &Release, e})) {}
+              op(std::forward<Sender>(src).Connect(Drop{self, &Release, e})) {}
         static void Release(void* ctx) noexcept {
             auto* blk = static_cast<Block*>(ctx);
             if (blk->refs.fetch_sub(1u, std::memory_order_acq_rel) == 1u) {

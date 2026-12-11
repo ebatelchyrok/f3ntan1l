@@ -188,6 +188,9 @@ pub(crate) fn check_well_formed(xml: &str) -> Result<(), String> {
             return Err("natvis: unterminated tag".to_string());
         }
         let tag = &xml[j..k];
+        if tag.contains('<') {
+            return Err("natvis: raw '<' in tag (escape as &lt;)".to_string());
+        }
         let self_closing = tag.ends_with('/');
         let closing = tag.starts_with('/');
         let name = tag

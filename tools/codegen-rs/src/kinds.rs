@@ -950,7 +950,7 @@ mod tests {
         );
         // Row contract: `{0xHASHu, SpecialValueKind::Kind},` lines, strictly
         // ascending by hash between HEADER and TRAILER.
-        let body = &out[head.len()..out.len() - TRAILER.len()];
+        let body = &out[head.len() + HEADER_TAIL.len()..out.len() - TRAILER.len()];
         let mut hashes: Vec<u32> = Vec::new();
         for line in body.lines() {
             let line = line.trim();
