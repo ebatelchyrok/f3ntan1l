@@ -62,7 +62,7 @@ struct StaticGatePool {
         std::atomic<bool> used{false};
         alignas(alignof(void*)) uint8_t buf[sizeof(void*) * 4]{};
     };
-    static Slot (&Slots()) noexcept {
+    static Slot* Slots() noexcept {
         static Slot s[8]{};
         return s;
     }

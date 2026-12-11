@@ -228,7 +228,8 @@ mod tests {
     }
 
     fn ability_values() -> OrderedMap {
-        let ab = match finger_values().get("lion_finger_of_death") {
+        let fingers = finger_values();
+        let ab = match fingers.get("lion_finger_of_death") {
             Some(Kv::Table(t)) => t,
             _ => panic!("fixture ability missing"),
         };
@@ -294,7 +295,7 @@ mod tests {
             "\"a\" {\"AbilityValues\" {\"x\" {\"value\" \"1 2\" \"dynamic_value\" \"1\"}}}",
         );
         let av = match dyn_table.get("a") {
-            Some(Kv::Table(t)) => t,
+            Some(Kv::Table(t)) => t.get_table("AbilityValues").expect("fixture"),
             _ => panic!("fixture"),
         };
         assert!(parse_special_upgrade(av.get("x").unwrap()).is_none());
@@ -303,7 +304,7 @@ mod tests {
              \"special_bonus_unique_a_1\" \"+10\" \"special_bonus_unique_a_2\" \"+20\"}}}",
         );
         let av = match amb.get("a") {
-            Some(Kv::Table(t)) => t,
+            Some(Kv::Table(t)) => t.get_table("AbilityValues").expect("fixture"),
             _ => panic!("fixture"),
         };
         assert!(parse_special_upgrade(av.get("x").unwrap()).is_none());
