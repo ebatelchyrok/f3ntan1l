@@ -7,6 +7,7 @@
 // schema::UtlVectorHeader (data pointer + counts).
 
 #include "dota/field_traits.hpp"
+#include "dota/generated/schema_fields.gen.hpp"
 #include <cstdint>
 
 namespace dota::schema {

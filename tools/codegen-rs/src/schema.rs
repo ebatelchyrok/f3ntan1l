@@ -346,7 +346,10 @@ pub struct SchemaEnumsOut {
 }
 
 /// Byte-exact `schema_enums*.gen.hpp` + umbrella + suggested aliases.
-pub fn render_schema_enums(banner: &str, modules: &HashMap<String, Vec<SchemaEnum>>) -> SchemaEnumsOut {
+pub fn render_schema_enums(
+    banner: &str,
+    modules: &HashMap<String, Vec<SchemaEnum>>,
+) -> SchemaEnumsOut {
     let client: HashMap<&str, (&String, &Vec<(String, i64)>)> = modules
         .get("client")
         .map(|v| v.iter().map(|(n, u, m)| (n.as_str(), (u, m))).collect())
@@ -784,14 +787,13 @@ fn schema_field_module(roots: &[String], path: &str) -> String {
 
 /// SAM-136/K11: shard owning a dump field: its single schema module, or
 /// `shared` for multi-module and unattributed fields.
-fn schema_field_shard(
-    field_modules: &HashMap<String, HashSet<String>>,
-    fname: &str,
-) -> String {
+fn schema_field_shard(field_modules: &HashMap<String, HashSet<String>>, fname: &str) -> String {
     match field_modules.get(fname) {
-        Some(mods) if mods.len() == 1 => {
-            mods.iter().next().cloned().unwrap_or_else(|| "shared".to_string())
-        }
+        Some(mods) if mods.len() == 1 => mods
+            .iter()
+            .next()
+            .cloned()
+            .unwrap_or_else(|| "shared".to_string()),
         _ => "shared".to_string(),
     }
 }
@@ -1098,7 +1100,10 @@ pub fn render_schema_fields(
                                     comment = Some(txt[cend + 2..eol].trim().to_string());
                                 }
                                 let fname = args[0].trim().to_string();
-                                field_modules.entry(fname.clone()).or_default().insert(module.clone());
+                                field_modules
+                                    .entry(fname.clone())
+                                    .or_default()
+                                    .insert(module.clone());
                                 if let Some(shape) = comment
                                     .as_deref()
                                     .and_then(|c| crate::classes::comment_array_shape(Some(c)))
@@ -1160,7 +1165,10 @@ pub fn render_schema_fields(
                     continue;
                 }
                 let fname = args[0].trim().to_string();
-                field_modules.entry(fname.clone()).or_default().insert(module.clone());
+                field_modules
+                    .entry(fname.clone())
+                    .or_default()
+                    .insert(module.clone());
                 let raw_ty = args[1].trim().to_string();
                 while end < txt.len()
                     && (txt.as_bytes()[end] == b' ' || txt.as_bytes()[end] == b'\t')
@@ -1253,7 +1261,10 @@ pub fn render_schema_fields(
                     continue;
                 }
                 let fname = args[0].trim().to_string();
-                field_modules.entry(fname.clone()).or_default().insert(module.clone());
+                field_modules
+                    .entry(fname.clone())
+                    .or_default()
+                    .insert(module.clone());
                 let size: i64 = match args[1].trim().parse() {
                     Ok(v) => v,
                     Err(_) => continue,
@@ -1321,7 +1332,10 @@ pub fn render_schema_fields(
                 continue;
             }
             let fname = args[0].trim().to_string();
-            field_modules.entry(fname.clone()).or_default().insert(module.clone());
+            field_modules
+                .entry(fname.clone())
+                .or_default()
+                .insert(module.clone());
             let raw_elem = args[1].trim().to_string();
             let count: i64 = match args[2].trim().parse() {
                 Ok(v) => v,
@@ -1547,10 +1561,7 @@ pub fn render_schema_fields(
             "} // namespace dota::schema".to_string(),
             String::new(),
         ]);
-        files.push((
-            "schema_field_ids.gen.hpp".to_string(),
-            ids_lines.join("\n"),
-        ));
+        files.push(("schema_field_ids.gen.hpp".to_string(), ids_lines.join("\n")));
         // ident -> dump field name (schema_field_ident is identity except a
         // `_` suffix on Windows-macro collisions).
         let ident_to_fname: HashMap<String, String> = resolved
@@ -1566,8 +1577,7 @@ pub fn render_schema_fields(
         // Partition FieldTrait lines by shard, keeping dump order; collect
         // the per-shard enum-bound Raw forward declarations on the way.
         let mut shard_lines: HashMap<String, Vec<String>> = HashMap::new();
-        let mut shard_fwd: HashMap<String, HashMap<String, Vec<(String, String)>>> =
-            HashMap::new();
+        let mut shard_fwd: HashMap<String, HashMap<String, Vec<(String, String)>>> = HashMap::new();
         for (ident, hval, cpp_ty, _fname, fqn) in &resolved {
             let (raw_ty, is_enum) = match fqn {
                 Some(f) => (f.clone(), "true"),
@@ -1649,7 +1659,8 @@ pub fn render_schema_fields(
             banner.to_string(),
             "// Typed Source 2 schema field registry (umbrella).".to_string(),
             "// FieldId domain: schema_field_ids.gen.hpp; per-module FieldTrait".to_string(),
-            "// specializations: schema_fields_<module>.gen.hpp + schema_fields_shared.gen.hpp.".to_string(),
+            "// specializations: schema_fields_<module>.gen.hpp + schema_fields_shared.gen.hpp."
+                .to_string(),
             String::new(),
             "#include \"dota/field_traits.hpp\"".to_string(),
             "#include \"dota/types.hpp\"".to_string(),
@@ -1716,10 +1727,9 @@ pub fn render_schema_fields(
                 "#pragma once".to_string(),
                 String::new(),
                 banner.to_string(),
-                format!(
-                    "// Typed Source 2 schema field registry: {s} module shard."
-                ),
-                "// Umbrella: schema_fields.gen.hpp (FieldId domain: schema_field_ids.gen.hpp).".to_string(),
+                format!("// Typed Source 2 schema field registry: {s} module shard."),
+                "// Umbrella: schema_fields.gen.hpp (FieldId domain: schema_field_ids.gen.hpp)."
+                    .to_string(),
                 String::new(),
                 "#include \"dota/field_traits.hpp\"".to_string(),
                 "#include \"dota/generated/schema_field_ids.gen.hpp\"".to_string(),
@@ -2165,9 +2175,8 @@ fn render_script_surface(
     }
     let mut cover_list: Vec<String> = cover.into_iter().collect();
     cover_list.sort();
-    let narrow = !fallback_umbrella
-        && !cover_list.is_empty()
-        && cover_list.len() < emitted_shards.len();
+    let narrow =
+        !fallback_umbrella && !cover_list.is_empty() && cover_list.len() < emitted_shards.len();
     let mut lines = vec![
         "#pragma once".to_string(),
         String::new(),
@@ -2468,6 +2477,7 @@ fn render_schema_blobs(
         "// schema::UtlVectorHeader (data pointer + counts).".to_string(),
         String::new(),
         "#include \"dota/field_traits.hpp\"".to_string(),
+        "#include \"dota/generated/schema_fields.gen.hpp\"".to_string(),
         "#include <cstdint>".to_string(),
         String::new(),
         "namespace dota::schema {".to_string(),

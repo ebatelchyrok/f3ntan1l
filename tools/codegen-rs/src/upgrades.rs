@@ -159,9 +159,7 @@ pub fn parse_special_upgrade(node: &Kv) -> Option<SpecialUpgrade> {
             }
         }
     }
-    if up.base.is_empty()
-        && !up.has_upgrades()
-    {
+    if up.base.is_empty() && !up.has_upgrades() {
         return None;
     }
     Some(up)
@@ -195,7 +193,9 @@ pub fn collect_upgrades(values: &OrderedMap) -> Vec<(String, String, SpecialUpgr
 
 /// Convenience over [`collect_upgrades`]: empty when no VPK oracle is
 /// configured (loud skip belongs to the caller).
-pub fn load_upgrades(vpk_dir: Option<&str>) -> Result<Vec<(String, String, SpecialUpgrade)>, String> {
+pub fn load_upgrades(
+    vpk_dir: Option<&str>,
+) -> Result<Vec<(String, String, SpecialUpgrade)>, String> {
     match vpk_dir {
         None => Ok(Vec::new()),
         Some(dir) => {
@@ -259,7 +259,10 @@ mod tests {
     fn finger_talent_is_linked_to_damage_special() {
         let av = ability_values();
         let up = parse_special_upgrade(av.get("damage_per_kill").unwrap()).expect("per-kill row");
-        assert_eq!(up.talent_name.as_deref(), Some("special_bonus_unique_lion_8"));
+        assert_eq!(
+            up.talent_name.as_deref(),
+            Some("special_bonus_unique_lion_8")
+        );
         assert_eq!(up.talent, vec![20.0]);
         assert_eq!(up.talent_op, '+');
         assert_eq!(up.source(), FactSource::Kv);
@@ -278,8 +281,8 @@ mod tests {
     #[test]
     fn finger_facet_variant_is_a_fact_not_skipped() {
         let av = ability_values();
-        let up = parse_special_upgrade(av.get("punch_bonus_damage_base").unwrap())
-            .expect("facet row");
+        let up =
+            parse_special_upgrade(av.get("punch_bonus_damage_base").unwrap()).expect("facet row");
         assert_eq!(up.facets.len(), 1);
         assert_eq!(up.facets[0].name, "special_bonus_facet_lion_1");
         assert_eq!(up.facets[0].delta, vec![10.0]);
