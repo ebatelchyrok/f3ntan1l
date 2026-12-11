@@ -771,6 +771,33 @@ fn schema_struct_tier(path: &str, core_stems: &HashSet<String>) -> i32 {
     }
 }
 
+/// SAM-136/K11: schema module owning a dump header: first path component
+/// under the dump root (`<module>/structs/*.hpp` or the `client`/`server`
+/// root files). Unknown layouts land in the shared shard (never lost).
+fn schema_field_module(roots: &[String], path: &str) -> String {
+    let normalized = path.replace('\\', "/");
+    for root in roots {
+        let r = root.replace('\\', "/");
+        if let Some(rel) = normalized.strip_prefix(&format!("{r}/")) {
+            return rel.split('/').next().unwrap_or("shared").to_string();
+        }
+    }
+    "shared".to_string()
+}
+
+/// SAM-136/K11: shard owning a dump field: its single schema module, or
+/// `shared` for multi-module and unattributed fields.
+fn schema_field_shard(field_modules: &HashMap<String, HashSet<String>>, fname: &str) -> String {
+    match field_modules.get(fname) {
+        Some(mods) if mods.len() == 1 => mods
+            .iter()
+            .next()
+            .cloned()
+            .unwrap_or_else(|| "shared".to_string()),
+        _ => "shared".to_string(),
+    }
+}
+
 fn blob_kind(comment: &str, string_kinds: &HashMap<String, String>) -> String {
     // NOTE: membership in the kinds table, not its value: every string-ish
     // head maps to the coarse `String` blob kind (values are only used by
@@ -1012,9 +1039,15 @@ pub fn render_schema_fields(
         HashMap::new();
     let mut array_first_seen: HashMap<String, i64> = HashMap::new();
     let mut array_seq: i64 = 0;
+    // SAM-136/K11: schema module owning each dump field (dump dir name:
+    // `<module>/structs/*.hpp` or the `client`/`server` root files). Drives
+    // the per-module schema_fields shards; multi-module fields land in
+    // the shared shard.
+    let mut field_modules: HashMap<String, HashSet<String>> = HashMap::new();
 
     for (_, path) in &ordered {
         let tier = schema_struct_tier(path, &core_stems);
+        let module = schema_field_module(&roots, path);
         let bytes = match std::fs::read(path) {
             Ok(b) => b,
             Err(_) => continue,
@@ -1067,6 +1100,10 @@ pub fn render_schema_fields(
                                     comment = Some(txt[cend + 2..eol].trim().to_string());
                                 }
                                 let fname = args[0].trim().to_string();
+                                field_modules
+                                    .entry(fname.clone())
+                                    .or_default()
+                                    .insert(module.clone());
                                 if let Some(shape) = comment
                                     .as_deref()
                                     .and_then(|c| crate::classes::comment_array_shape(Some(c)))
@@ -1128,6 +1165,10 @@ pub fn render_schema_fields(
                     continue;
                 }
                 let fname = args[0].trim().to_string();
+                field_modules
+                    .entry(fname.clone())
+                    .or_default()
+                    .insert(module.clone());
                 let raw_ty = args[1].trim().to_string();
                 while end < txt.len()
                     && (txt.as_bytes()[end] == b' ' || txt.as_bytes()[end] == b'\t')
@@ -1220,6 +1261,10 @@ pub fn render_schema_fields(
                     continue;
                 }
                 let fname = args[0].trim().to_string();
+                field_modules
+                    .entry(fname.clone())
+                    .or_default()
+                    .insert(module.clone());
                 let size: i64 = match args[1].trim().parse() {
                     Ok(v) => v,
                     Err(_) => continue,
@@ -1287,6 +1332,10 @@ pub fn render_schema_fields(
                 continue;
             }
             let fname = args[0].trim().to_string();
+            field_modules
+                .entry(fname.clone())
+                .or_default()
+                .insert(module.clone());
             let raw_elem = args[1].trim().to_string();
             let count: i64 = match args[2].trim().parse() {
                 Ok(v) => v,
@@ -1476,16 +1525,24 @@ pub fn render_schema_fields(
     }
 
     let mut files: Vec<(String, String)> = Vec::new();
+    // SAM-136/K11: shards emitted by this run (sorted), shared with the
+    // narrow-include selection of the schema-layer consumers below.
+    let mut emitted_shards: Vec<String> = Vec::new();
 
-    // ---- schema_fields.gen.hpp ----
+    // ---- schema_fields.gen.hpp (+ per-module shards, SAM-136/K11) ----
+    // FieldId domain -> schema_field_ids.gen.hpp; FieldTrait/FieldAliasTrait
+    // specializations -> schema_fields_<module>.gen.hpp (single-module
+    // fields) + schema_fields_shared.gen.hpp (multi-module fields).
+    // schema_fields.gen.hpp stays the umbrella (ids + every shard + the
+    // opaque blob block), so existing includes compile unchanged.
     {
-        let mut lines = vec![
+        let mut ids_lines = vec![
             "#pragma once".to_string(),
             String::new(),
             banner.to_string(),
-            "// Typed Source 2 schema field registry.".to_string(),
-            "// FieldTrait primary lives in dota/field_traits.hpp; Raw/kIsEnum bind".to_string(),
-            "// enum-typed fields to dota::schema_enum::* (see field_traits.hpp).".to_string(),
+            "// Typed Source 2 schema field registry: FieldId domain.".to_string(),
+            "// Per-module FieldTrait specializations live in".to_string(),
+            "// schema_fields_<module>.gen.hpp (umbrella: schema_fields.gen.hpp).".to_string(),
             String::new(),
             "#include \"dota/field_traits.hpp\"".to_string(),
             "#include \"dota/types.hpp\"".to_string(),
@@ -1496,47 +1553,32 @@ pub fn render_schema_fields(
             "enum class FieldId : uint32_t {".to_string(),
         ];
         for (ident, hval, _, _, _) in &resolved {
-            lines.push(format!("    {ident} = 0x{hval:08X}u,"));
+            ids_lines.push(format!("    {ident} = 0x{hval:08X}u,"));
         }
-        lines.extend(["};".to_string(), String::new()]);
-        let mut fwd_by_mod: HashMap<String, Vec<(String, String)>> = HashMap::new();
-        for (_, _, _, _, fqn) in &resolved {
-            if let Some(f) = fqn {
-                let parts: Vec<&str> = f.split("::").collect();
-                if parts.len() >= 3 {
-                    let m = parts[2].to_string();
-                    let name = parts[parts.len() - 1].to_string();
-                    let width = enum_widths
-                        .get(f)
-                        .cloned()
-                        .unwrap_or_else(|| "uint32_t".to_string());
-                    let bucket = fwd_by_mod.entry(m).or_default();
-                    if !bucket.iter().any(|(n, w)| n == &name && w == &width) {
-                        bucket.push((name, width));
-                    }
-                }
+        ids_lines.extend([
+            "};".to_string(),
+            String::new(),
+            "} // namespace dota::schema".to_string(),
+            String::new(),
+        ]);
+        files.push(("schema_field_ids.gen.hpp".to_string(), ids_lines.join("\n")));
+        // ident -> dump field name (schema_field_ident is identity except a
+        // `_` suffix on Windows-macro collisions).
+        let ident_to_fname: HashMap<String, String> = resolved
+            .iter()
+            .map(|(i, _, _, f, _)| (i.clone(), f.clone()))
+            .collect();
+        let shard_of = |ident: &str| -> String {
+            match ident_to_fname.get(ident) {
+                Some(fname) => schema_field_shard(&field_modules, fname),
+                None => "shared".to_string(),
             }
-        }
-        if !fwd_by_mod.is_empty() {
-            lines.push("} // namespace dota::schema".to_string());
-            lines.push(String::new());
-            lines.push("// Enum-bound Raw types (forward-declared; see above).".to_string());
-            let mut mods: Vec<String> = fwd_by_mod.keys().cloned().collect();
-            mods.sort();
-            for m in mods {
-                lines.push(format!("namespace dota::schema_enum::{m} {{"));
-                let mut names = fwd_by_mod[&m].clone();
-                names.sort();
-                for (name, width) in &names {
-                    lines.push(format!("enum class {name} : {width};"));
-                }
-                lines.push(format!("}} // namespace dota::schema_enum::{m}"));
-            }
-            lines.push(String::new());
-            lines.push("namespace dota::schema {".to_string());
-            lines.push(String::new());
-        }
-        for (ident, hval, cpp_ty, _, fqn) in &resolved {
+        };
+        // Partition FieldTrait lines by shard, keeping dump order; collect
+        // the per-shard enum-bound Raw forward declarations on the way.
+        let mut shard_lines: HashMap<String, Vec<String>> = HashMap::new();
+        let mut shard_fwd: HashMap<String, HashMap<String, Vec<(String, String)>>> = HashMap::new();
+        for (ident, hval, cpp_ty, _fname, fqn) in &resolved {
             let (raw_ty, is_enum) = match fqn {
                 Some(f) => (f.clone(), "true"),
                 None => (cpp_ty.clone(), "false"),
@@ -1557,36 +1599,84 @@ pub fn render_schema_fields(
                 ),
                 _ => (String::new(), String::new()),
             };
-            lines.push(format!(
+            let line = format!(
                 "template <> struct FieldTrait<FieldId::{ident}> {{ using ValueType = {cpp_ty}; using Raw = {raw_ty}; static constexpr Hash32 kHash = 0x{hval:08X}u;{dump_field} static constexpr bool kKnown = true; static constexpr bool kIsEnum = {is_enum};{check} }};{note}"
-            ));
-        }
-        if !alias_bound.is_empty() {
-            lines.extend(
-                [
-                    "",
-                    "// Engine aliases that look like enums (`*_t`) but are scalar",
-                    "// typedefs: identity only, never a schema_enum cast. kAliasHash is",
-                    "// FNV-1a 32 of the dump spelling (e.g. GameTime_t).",
-                ]
-                .iter()
-                .map(|s| s.to_string()),
             );
+            let shard = shard_of(ident);
+            if let Some(f) = fqn {
+                let parts: Vec<&str> = f.split("::").collect();
+                if parts.len() >= 3 {
+                    let m = parts[2].to_string();
+                    let name = parts[parts.len() - 1].to_string();
+                    let width = enum_widths
+                        .get(f)
+                        .cloned()
+                        .unwrap_or_else(|| "uint32_t".to_string());
+                    let bucket = shard_fwd
+                        .entry(shard.clone())
+                        .or_default()
+                        .entry(m)
+                        .or_default();
+                    if !bucket.iter().any(|(n, w)| n == &name && w == &width) {
+                        bucket.push((name, width));
+                    }
+                }
+            }
+            shard_lines.entry(shard).or_default().push(line);
+        }
+        // Alias traits follow their field's shard (same order as before).
+        let mut alias_by_shard: HashMap<String, Vec<String>> = HashMap::new();
+        if !alias_bound.is_empty() {
+            let mut alias_head: HashSet<String> = HashSet::new();
             for (ident, ahash, aname) in &alias_bound {
-                lines.push(format!(
+                let shard = shard_of(ident);
+                let bucket = alias_by_shard.entry(shard.clone()).or_default();
+                if alias_head.insert(shard) {
+                    bucket.extend(
+                        [
+                            "",
+                            "// Engine aliases that look like enums (`*_t`) but are scalar",
+                            "// typedefs: identity only, never a schema_enum cast. kAliasHash is",
+                            "// FNV-1a 32 of the dump spelling (e.g. GameTime_t).",
+                        ]
+                        .iter()
+                        .map(|s| s.to_string()),
+                    );
+                }
+                bucket.push(format!(
                     "template <> struct FieldAliasTrait<FieldId::{ident}> {{ static constexpr Hash32 kAliasHash = 0x{ahash:08X}u; static constexpr bool kIsScalarAlias = true; }}; // {aname}"
                 ));
             }
         }
-        lines.extend([
-            "".to_string(),
-            "} // namespace dota::schema".to_string(),
-            "".to_string(),
-        ]);
+        // Umbrella body: ids + every non-empty shard (sorted) + the opaque
+        // blob block below.
+        let mut shard_names: Vec<String> = shard_lines.keys().cloned().collect();
+        shard_names.sort();
+        emitted_shards = shard_names.clone();
+        let mut lines = vec![
+            "#pragma once".to_string(),
+            String::new(),
+            banner.to_string(),
+            "// Typed Source 2 schema field registry (umbrella).".to_string(),
+            "// FieldId domain: schema_field_ids.gen.hpp; per-module FieldTrait".to_string(),
+            "// specializations: schema_fields_<module>.gen.hpp + schema_fields_shared.gen.hpp."
+                .to_string(),
+            String::new(),
+            "#include \"dota/field_traits.hpp\"".to_string(),
+            "#include \"dota/types.hpp\"".to_string(),
+            "#include <cstdint>".to_string(),
+            String::new(),
+            "#include \"dota/generated/schema_field_ids.gen.hpp\"".to_string(),
+        ];
+        for s in &shard_names {
+            lines.push(format!(
+                "#include \"dota/generated/schema_fields_{s}.gen.hpp\""
+            ));
+        }
         // Opaque fixed-size fields without a scalar FieldTrait: typed hash
         // constants for explicit overlay-struct reads. Names already covered
-        // by FieldId are skipped. This block comes AFTER the schema close,
-        // like the oracle.
+        // by FieldId are skipped. This block closes the umbrella, like the
+        // oracle.
         {
             let mut blob_entries: Vec<(String, u32, i64)> = Vec::new();
             let mut fnames: Vec<&String> = blob_sizes_by_name.keys().collect();
@@ -1631,6 +1721,51 @@ pub fn render_schema_fields(
             }
         }
         files.push(("schema_fields.gen.hpp".to_string(), lines.join("\n")));
+        // Per-module shard files (fwd subset + traits + aliases of one shard).
+        for s in &shard_names {
+            let mut slines = vec![
+                "#pragma once".to_string(),
+                String::new(),
+                banner.to_string(),
+                format!("// Typed Source 2 schema field registry: {s} module shard."),
+                "// Umbrella: schema_fields.gen.hpp (FieldId domain: schema_field_ids.gen.hpp)."
+                    .to_string(),
+                String::new(),
+                "#include \"dota/field_traits.hpp\"".to_string(),
+                "#include \"dota/generated/schema_field_ids.gen.hpp\"".to_string(),
+                "#include \"dota/types.hpp\"".to_string(),
+                "#include <cstdint>".to_string(),
+                String::new(),
+            ];
+            if let Some(fwd) = shard_fwd.get(s) {
+                let mut emods: Vec<&String> = fwd.keys().collect();
+                emods.sort();
+                for em in emods {
+                    slines.push(format!("namespace dota::schema_enum::{em} {{"));
+                    let mut names = fwd[em].clone();
+                    names.sort();
+                    for (name, width) in &names {
+                        slines.push(format!("enum class {name} : {width};"));
+                    }
+                    slines.push(format!("}} // namespace dota::schema_enum::{em}"));
+                }
+                slines.push(String::new());
+            }
+            slines.push("namespace dota::schema {".to_string());
+            slines.push(String::new());
+            if let Some(tls) = shard_lines.get(s) {
+                slines.extend(tls.clone());
+            }
+            if let Some(als) = alias_by_shard.get(s) {
+                slines.extend(als.clone());
+            }
+            slines.extend([
+                "".to_string(),
+                "} // namespace dota::schema".to_string(),
+                "".to_string(),
+            ]);
+            files.push((format!("schema_fields_{s}.gen.hpp"), slines.join("\n")));
+        }
     }
 
     // ---- script / blob surfaces + arrays / blobs / strings ----
@@ -1638,7 +1773,14 @@ pub fn render_schema_fields(
         resolved.iter().map(|(i, _, _, _, _)| i.clone()).collect();
     files.push((
         "script_surface.gen.hpp".to_string(),
-        render_script_surface(banner, repo_root, &class_prefixes, &resolved)?,
+        render_script_surface(
+            banner,
+            repo_root,
+            &class_prefixes,
+            &resolved,
+            &field_modules,
+            &emitted_shards,
+        )?,
     ));
     files.push((
         "blob_surface.gen.hpp".to_string(),
@@ -2008,8 +2150,33 @@ fn render_script_surface(
     repo_root: &str,
     field_prefixes: &[String],
     resolved: &[ResolvedField],
+    field_modules: &HashMap<String, HashSet<String>>,
+    emitted_shards: &[String],
 ) -> Result<String, String> {
     let entries = collect_script_surface_aliases(repo_root, resolved, field_prefixes)?;
+    // SAM-136/K11: include only the shards owning the aliased fields
+    // (FieldId domain + covering shards). Unknown or all-shard coverage
+    // falls back to the umbrella.
+    let ident_to_fname: HashMap<&str, &str> = resolved
+        .iter()
+        .map(|(i, _, _, f, _)| (i.as_str(), f.as_str()))
+        .collect();
+    let mut cover: HashSet<String> = HashSet::new();
+    let mut fallback_umbrella = false;
+    for (_alias, ident, _raw) in &entries {
+        match ident_to_fname.get(ident.as_str()) {
+            Some(fname) => {
+                cover.insert(schema_field_shard(field_modules, fname));
+            }
+            None => {
+                fallback_umbrella = true;
+            }
+        }
+    }
+    let mut cover_list: Vec<String> = cover.into_iter().collect();
+    cover_list.sort();
+    let narrow =
+        !fallback_umbrella && !cover_list.is_empty() && cover_list.len() < emitted_shards.len();
     let mut lines = vec![
         "#pragma once".to_string(),
         String::new(),
@@ -2022,13 +2189,28 @@ fn render_script_surface(
         "// dump that drops a referenced field fails regen instead of silently".to_string(),
         "// reading 0 at runtime.".to_string(),
         String::new(),
-        "#include \"dota/generated/schema_fields.gen.hpp\"".to_string(),
-        "#include \"dota/field_traits.hpp\"".to_string(),
-        "#include <optional>".to_string(),
-        String::new(),
-        "namespace dota::fields {".to_string(),
-        String::new(),
     ];
+    if narrow {
+        lines.push("#include \"dota/generated/schema_field_ids.gen.hpp\"".to_string());
+        for s in &cover_list {
+            lines.push(format!(
+                "#include \"dota/generated/schema_fields_{s}.gen.hpp\""
+            ));
+        }
+    } else {
+        lines.push("#include \"dota/generated/schema_fields.gen.hpp\"".to_string());
+    }
+    lines.extend(
+        [
+            "#include \"dota/field_traits.hpp\"",
+            "#include <optional>",
+            "",
+            "namespace dota::fields {",
+            "",
+        ]
+        .iter()
+        .map(|s| s.to_string()),
+    );
     for (alias, ident, _raw) in &entries {
         lines.push(format!(
             "inline constexpr schema::FieldId {alias} = schema::FieldId::{ident};"

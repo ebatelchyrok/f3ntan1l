@@ -8,7 +8,9 @@
 // dump that drops a referenced field fails regen instead of silently
 // reading 0 at runtime.
 
-#include "dota/generated/schema_fields.gen.hpp"
+#include "dota/generated/schema_field_ids.gen.hpp"
+#include "dota/generated/schema_fields_client.gen.hpp"
+#include "dota/generated/schema_fields_shared.gen.hpp"
 #include "dota/field_traits.hpp"
 #include <optional>
 
