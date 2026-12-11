@@ -34,7 +34,8 @@ void FormatTo(Sink &s, FmtString<std::type_identity_t<A>...> fmt,
   static_assert((Formattable<Sink, A> && ...),
                 "fn::Format: argument type is not formattable; use an "
                 "integer, float, bool, char, string, enum, or a dota unit — "
-                "or add an ADL overload void FnFormat(Sink&, const T&)");
+                "or add an ADL overload FnFormat(Sink&, const T&) or "
+                "FnFormat(Sink&, int, const T&)");
   AppendFmt(s, fmt, args...);
 }
 
@@ -62,6 +63,7 @@ constexpr bool FormatSmoke() {
   static_assert(detail_fmt::ValidSpecs("{:.2}"));
   static_assert(!detail_fmt::ValidSpecs("{"));
   static_assert(!detail_fmt::ValidSpecs("{.}"));
+  static_assert(!detail_fmt::ValidSpecs("{:}"));
   // Type gate: printable vs. not, without instantiating anything.
   static_assert(Formattable<StrBuf<32>, int>);
   static_assert(Formattable<StrBuf<32>, float>);

@@ -483,6 +483,11 @@ struct SubmitSender : fn::exec::detail::SenderTag {
   OrderBuilder builder{};
   uint32_t ttl_ms = detail::kDefaultOrderTtlMs;
 
+  // Explicit ctor: the SenderTag base voids aggregate init on MSVC.
+  SubmitSender(const OrderBuilder &b,
+               uint32_t ttl = detail::kDefaultOrderTtlMs) noexcept
+      : builder(b), ttl_ms(ttl) {}
+
   template <typename Rcvr> struct Op {
     OrderBuilder builder{};
     uint32_t ttl_ms = detail::kDefaultOrderTtlMs;

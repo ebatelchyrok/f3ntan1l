@@ -248,6 +248,9 @@ public:
         static constexpr bool kNeedsMainTick = Sched::kIsMainTick;
         Channel* ch_ = nullptr;
 
+        // Explicit ctor: the SenderTag base voids aggregate init on MSVC.
+        explicit RecvSenderT(Channel* ch) noexcept : ch_(ch) {}
+
         template <typename Rcvr>
         RecvOp<Sched, Rcvr> Connect(Rcvr rcvr) && noexcept {
             return RecvOp<Sched, Rcvr>{ch_, std::move(rcvr)};
@@ -454,6 +457,9 @@ public:
         static constexpr bool kNeedsMainTick = Sched::kIsMainTick;
         Event* ev_ = nullptr;
 
+        // Explicit ctor: the SenderTag base voids aggregate init on MSVC.
+        explicit WaitSenderT(Event* ev) noexcept : ev_(ev) {}
+
         template <typename Rcvr>
         WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) && noexcept {
             return WaitOp<Sched, Rcvr>{ev_, std::move(rcvr)};
@@ -577,6 +583,9 @@ public:
         using error_type = exec::ExecError;
         static constexpr bool kNeedsMainTick = Sched::kIsMainTick;
         Latch* latch_ = nullptr;
+
+        // Explicit ctor: the SenderTag base voids aggregate init on MSVC.
+        explicit WaitSenderT(Latch* latch) noexcept : latch_(latch) {}
 
         template <typename Rcvr>
         WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) && noexcept {

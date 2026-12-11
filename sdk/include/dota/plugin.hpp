@@ -62,6 +62,11 @@ namespace detail_plugin {
 template <typename T> struct IsTask : std::false_type {};
 template <typename T> struct IsTask<Task<T>> : std::true_type {};
 
+// Forward: Tick::Spawn зовёт их раньше определения; MSVC без двухфазного
+// поиска требует объявления здесь, остальным тулчейнам без разницы.
+template <typename Fn> void EnqueueOwned(Fn &&fn) noexcept;
+inline void EnqueueCoroOwned(Task<void> &&task) noexcept;
+
 } // namespace detail_plugin
 
 // Контекст фазы тика. Возможности — по фазе, проверяет компилятор:

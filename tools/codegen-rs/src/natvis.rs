@@ -158,8 +158,13 @@ pub(crate) fn check_well_formed(xml: &str) -> Result<(), String> {
     while let Some(rel) = xml[pos..].find('<') {
         let mut j = pos + rel + 1;
         let next = xml.as_bytes().get(j).copied().unwrap_or(0);
-        if !(next.is_ascii_alphabetic() || next == b'_' || next == b':' ||
-             next == b'/' || next == b'!' || next == b'?') {
+        if !(next.is_ascii_alphabetic()
+            || next == b'_'
+            || next == b':'
+            || next == b'/'
+            || next == b'!'
+            || next == b'?')
+        {
             return Err(format!("natvis: raw '<' at byte {}", pos + rel));
         }
         // Skip XML comments and processing instructions wholesale.

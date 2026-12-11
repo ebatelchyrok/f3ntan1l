@@ -108,7 +108,8 @@ constexpr size_t CountHoles(std::string_view f) noexcept {
   return n;
 }
 
-// Every lone '{' is closed; the spec is "" or ".<digits>" or "<digits>".
+// Every lone '{' is closed; the spec is "" or ".<digits>" or "<digits>",
+// with an optional ':' prefix ("{:.N}": precision form used by units).
 // Every lone '}' closes an escape. Anything else is malformed.
 constexpr bool ValidSpecs(std::string_view f) noexcept {
   size_t i = 0;
@@ -124,6 +125,8 @@ constexpr bool ValidSpecs(std::string_view f) noexcept {
       if (j >= f.size())
         return false;
       size_t k = i + 1;
+      if (k < j && f[k] == ':')
+        ++k; // "{:.N}" precision form
       if (k < j && f[k] == '.')
         ++k;
       if (k == j) {
@@ -275,8 +278,8 @@ public:
 // a mismatch is a compile error, not a truncated log line. '{}' prints
 // integers, bools ("true"/"false"), strings, floats (default prec=2) and
 // enums (as their underlying value); '{:.N}' sets float precision.
-// Custom types opt in via ADL: void FnFormat(Sink&, const T&) for a generic
-// sink, or the legacy StrBuf-only overload. Overflowing output sets
+// Custom types opt in via ADL: FnFormat(Sink&, int, const T&) (precision-aware)
+// or the legacy FnFormat(Sink&, const T&). Overflowing output sets
 // Truncated() instead of growing.
 
 // A text sink AppendFmt can write to (StrBuf and SmallString qualify).
@@ -328,12 +331,24 @@ void FormatValue(Sink &sb, int prec, const T &v) {
   FormatValue(sb, prec, static_cast<std::underlying_type_t<T>>(v));
 }
 
+// Custom types opt in via ADL: FnFormat(sink, prec, value) (units) or the
+// legacy FnFormat(sink, value); precision-aware wins when both exist.
+template <typename Sink, typename T>
+concept HasFnFormatPrec =
+    requires(Sink &b, int prec, const T &v) { FnFormat(b, prec, v); };
+template <typename Sink, typename T>
+concept HasFnFormatPlain =
+    requires(Sink &b, const T &v) { FnFormat(b, v); };
+
 template <typename Sink, typename T>
 requires(!std::is_arithmetic_v<T> && !std::is_enum_v<T> &&
          !std::is_convertible_v<T, std::string_view> &&
-         requires(Sink &b, const T &v) { FnFormat(b, v); })
-void FormatValue(Sink &sb, int, const T &v) {
-  FnFormat(sb, v);
+         (HasFnFormatPrec<Sink, T> || HasFnFormatPlain<Sink, T>))
+void FormatValue(Sink &sb, int prec, const T &v) {
+  if constexpr (HasFnFormatPrec<Sink, T>)
+    FnFormat(sb, prec, v);
+  else
+    FnFormat(sb, v);
 }
 
 template <typename Sink>
@@ -368,6 +383,8 @@ void AppendFmt(Sink &sb, FmtString<std::type_identity_t<A>...> fmt,
         ++j;
       int prec = -1;
       size_t k = i + 1;
+      if (k < j && f[k] == ':')
+        ++k; // "{:.N}" precision form
       if (k < j && f[k] == '.')
         ++k;
       if (k < j) {

@@ -235,16 +235,16 @@ inline fn::Option<ObjectiveTimer> NextObjective(CHero me) noexcept {
   }
   if (n > 0) {
     size_t bi = 0;
-    float bd = runes[0].Pos().ValueOr(Vector{}).Dist2D(here);
+    float bd = runes[0].Pos().Dist2D(here);
     for (size_t i = 1; i < n; ++i) {
-      const float d = runes[i].Pos().ValueOr(Vector{}).Dist2D(here);
+      const float d = runes[i].Pos().Dist2D(here);
       if (d < bd) {
         bd = d;
         bi = i;
       }
     }
     return ObjectiveTimer{runes[bi].Type(), Duration{0.0f},
-                          runes[bi].Pos().ValueOr(Vector{})};
+                          runes[bi].Pos()};
   }
 
   const Duration bounty = GameRules::NextBountyRuneIn();

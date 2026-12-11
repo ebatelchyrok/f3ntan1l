@@ -277,7 +277,7 @@ bool Rising(bool v) noexcept {
 ```
 
 Вне скоупа (зафиксировано для PR): Debounce и Changed<T> — в тот же заголовок
-без раздувания не легли; фронт bool покрывает Edge, удержание — Latch.
+без раздувания не легли; фронт bool покрывает Edge, удержание — HoldLatch.
 
 ### 7.3. Провод wire-ошибок §1 (бывшая дока `fn/exec_core.hpp`)
 

@@ -952,8 +952,7 @@ mod tests {
         // ascending by hash between HEADER and TRAILER. The enum members and
         // table opener live in HEADER_TAIL (also emitted by emit_kinds), and
         // emit_kinds puts one `\n` before TRAILER — skip both, rows only.
-        let body =
-            &out[head.len() + HEADER_TAIL.len()..out.len() - TRAILER.len()];
+        let body = &out[head.len() + HEADER_TAIL.len()..out.len() - TRAILER.len()];
         let mut hashes: Vec<u32> = Vec::new();
         for line in body.lines() {
             let line = line.trim();

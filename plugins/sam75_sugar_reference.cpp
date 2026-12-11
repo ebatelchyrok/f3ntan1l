@@ -22,7 +22,7 @@ enum class SugarModule : uint32_t { Orbwalk = 11 };
 class Sam75SugarReference {
   fn::Hysteresis<Percent> retreat_{35_pct, 55_pct};
   fn::Edge danger_{};
-  fn::Latch<CHero> lock_{2.0_s};
+  fn::HoldLatch<CHero> lock_{2.0_s};
   fn::StableFor channel_safe_{150_ms};
   Task<void> phase_cast_{};
 
