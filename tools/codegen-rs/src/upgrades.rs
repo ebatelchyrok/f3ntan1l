@@ -298,12 +298,20 @@ mod tests {
             Some(Kv::Table(t)) => t,
             _ => panic!("fixture"),
         };
+        let av = match av.get("AbilityValues") {
+            Some(Kv::Table(t)) => t,
+            _ => panic!("fixture"),
+        };
         assert!(parse_special_upgrade(av.get("x").unwrap()).is_none());
         let amb = kv::parse(
             "\"a\" {\"AbilityValues\" {\"x\" {\"value\" \"100\" \
              \"special_bonus_unique_a_1\" \"+10\" \"special_bonus_unique_a_2\" \"+20\"}}}",
         );
         let av = match amb.get("a") {
+            Some(Kv::Table(t)) => t,
+            _ => panic!("fixture"),
+        };
+        let av = match av.get("AbilityValues") {
             Some(Kv::Table(t)) => t,
             _ => panic!("fixture"),
         };

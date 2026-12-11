@@ -2095,11 +2095,14 @@ bool StartDetached(Sender&& s, uint64_t owner = 0) noexcept {
         size_t                align = 0;
         uint8_t               kind  = 0;
         OpT                   op;
-        template <typename S>
-        Block(S&& src, void* self, detail::Env e, size_t b, size_t a,
+        // Non-template ctor: Block lives in a function template but is
+        // itself a local class, and MSVC rejects member templates in
+        // local classes (C2951). Sender is the enclosing template's
+        // parameter, so no member template is needed.
+        Block(Sender&& src, void* self, detail::Env e, size_t b, size_t a,
               uint8_t k) noexcept
             : bytes(b), align(a), kind(k),
-              op(std::forward<S>(src).Connect(Drop{self, &Release, e})) {}
+              op(std::forward<Sender>(src).Connect(Drop{self, &Release, e})) {}
         static void Release(void* ctx) noexcept {
             auto* blk = static_cast<Block*>(ctx);
             if (blk->refs.fetch_sub(1u, std::memory_order_acq_rel) == 1u) {
