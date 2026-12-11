@@ -40,21 +40,21 @@ inline constexpr int32_t kMaxEntindex = 0x8000;
 // Entity index carried as Long slot -> CNPC (invalid handle when the host
 // knows nothing at that index; never null, never throws).
 inline CNPC NpcFromEntindex(int64_t entindex) noexcept {
-  if (detail::g_Api == nullptr || detail::g_Api->Entity_FromIndex == nullptr)
+  if (::dota::detail::g_Api == nullptr || ::dota::detail::g_Api->Entity_FromIndex == nullptr)
     return {};
   if (entindex < 0 || entindex >= kMaxEntindex)
     return {};
   return CNPC{
-      detail::g_Api->Entity_FromIndex(static_cast<int32_t>(entindex))};
+      ::dota::detail::g_Api->Entity_FromIndex(static_cast<int32_t>(entindex))};
 }
 
 inline CEntity EntityFromEntindex(int64_t entindex) noexcept {
-  if (detail::g_Api == nullptr || detail::g_Api->Entity_FromIndex == nullptr)
+  if (::dota::detail::g_Api == nullptr || ::dota::detail::g_Api->Entity_FromIndex == nullptr)
     return {};
   if (entindex < 0 || entindex >= kMaxEntindex)
     return {};
   return CEntity{
-      detail::g_Api->Entity_FromIndex(static_cast<int32_t>(entindex))};
+      ::dota::detail::g_Api->Entity_FromIndex(static_cast<int32_t>(entindex))};
 }
 
 // Player id carried as Short/Player slot -> CPlayer (invalid when the host
@@ -62,12 +62,12 @@ inline CEntity EntityFromEntindex(int64_t entindex) noexcept {
 inline constexpr int32_t kMaxPlayerSlot = 64;
 
 inline CPlayer PlayerFromId(int64_t player_id) noexcept {
-  if (detail::g_Api == nullptr || detail::g_Api->Player_GetEconomy == nullptr)
+  if (::dota::detail::g_Api == nullptr || ::dota::detail::g_Api->Player_GetEconomy == nullptr)
     return {};
   if (player_id < 0 || player_id >= kMaxPlayerSlot)
     return {};
   PlayerEconomyAbi econ{};
-  if (!detail::g_Api->Player_GetEconomy(static_cast<int32_t>(player_id),
+  if (!::dota::detail::g_Api->Player_GetEconomy(static_cast<int32_t>(player_id),
                                         &econ))
     return {};
   return CPlayer{econ};
