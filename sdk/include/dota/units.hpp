@@ -49,7 +49,10 @@ struct Duration {
 
     constexpr Duration() noexcept = default;
     constexpr explicit Duration(float s) noexcept : seconds(s) {}
-    constexpr Duration(GameDur d) noexcept : seconds(d.seconds) {}
+    // Explicit like every other clock conversion: an implicit path here
+    // would tie with copy/move inside fn::reflect's member probe
+    // (copy-list-initialization), making Duration members uncountable.
+    constexpr explicit Duration(GameDur d) noexcept : seconds(d.seconds) {}
     // Scalar-clock projection (SAM-62 §3.1): the only Seconds conversion.
     constexpr explicit Duration(Seconds s) noexcept : seconds(s.value()) {}
     constexpr Seconds ToSeconds() const noexcept { return Seconds{seconds}; }
