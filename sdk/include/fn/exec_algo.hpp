@@ -17,6 +17,18 @@
 #include <utility>
 
 namespace fn::exec {
+// Bulk/WhenAll senders live in detail like the rest of the machinery: the
+// factories below name them as detail::, and every unqualified helper here
+// (Env, WireErrorOrExec, SenderTag, ...) is a detail member (exec_core.hpp).
+namespace detail {
+// Forward: operation types name their senders before the senders are
+// defined. MSVC resolves the dependent alias at definition time, not at
+// instantiation (C2653 without a prior declaration); other toolchains
+// accept the use-before-definition, so this changes nothing for them.
+template <typename S1, typename S2>
+struct WhenAllSender;
+template <typename... Ss>
+struct WhenAnySenderN;
 // ==================== 5. Bulk Sender ====================
 template <typename Fn, typename Rcvr, typename ErrT>
 struct BulkState {
@@ -384,6 +396,8 @@ struct WhenAllSender : SenderTag {
     }
 };
 
+
+} // namespace detail
 
 // Bulk/WhenAll factories (moved from the shared factory block).
 template <typename Fn>
@@ -2010,11 +2024,11 @@ static_assert(std::is_same_v<detail::WireErrorOrExec<detail::JustErrorSender<Ord
 static_assert(std::is_same_v<AnySender<int, CastError>::error_type, CastError>,
               "erasure boundary preserves the wire E");
 static_assert(std::is_same_v<detail::ContinuesOnSender<detail::JustSender<int>,
-                                                       detail::WorkerPoolScheduler>::error_type,
+                                                       WorkerPoolScheduler>::error_type,
                              ExecError>,
               "adapters keep the ExecError channel for ExecError senders");
 static_assert(std::is_same_v<detail::ContinuesOnSender<detail::JustErrorSender<CastError>,
-                                                       detail::WorkerPoolScheduler>::error_type,
+                                                       WorkerPoolScheduler>::error_type,
                              CastError>,
               "adapters propagate a domain wire E (sender<T, E>)");
 static_assert(std::is_same_v<detail::ThenSender<detail::JustErrorSender<CastError>,
@@ -2044,6 +2058,25 @@ static_assert(std::is_same_v<
                   ExecError>,
               "let_error output wire is the recovery sender's E");
 
+// Terminal receiver for StartDetached: drops the result, then releases the
+// quota box. Namespace scope, not function-local: MSVC rejects member
+// templates in local classes (C2951); every other toolchain accepts both,
+// so this changes nothing for them.
+template <typename ValueT>
+struct StartDetachedDrop {
+    void* ctx = nullptr;
+    void (*release)(void* ctx) noexcept = nullptr;
+    detail::Env env{};
+    const detail::Env& GetEnv() const noexcept { return env; }
+    template <typename U>
+    requires (!std::is_void_v<ValueT>)
+    void SetValue(U&&) noexcept { release(ctx); }
+    void SetValue() noexcept requires std::is_void_v<ValueT> { release(ctx); }
+    template <typename Err>
+    void SetError(Err) noexcept { release(ctx); }
+    void SetStopped() noexcept { release(ctx); }
+};
+
 // start_detached(sender, owner): fire-and-forget on a quota box. The result
 // is dropped; the block frees itself at completion. Owner token overrides
 // Env (0 = module token). Low-level equivalent: quota box + upstream Start.
@@ -2052,22 +2085,9 @@ requires detail::IsSender<std::remove_cvref_t<Sender>>
 bool StartDetached(Sender&& s, uint64_t owner = 0) noexcept {
     using SenderT = std::remove_cvref_t<Sender>;
     using ValueT  = typename SenderT::value_type;
-    // Terminal receiver: drops the result, then releases the quota block.
     // Carries Env (owner stamped by StartDetached) so schedulers route via
     // EnqueueVia; 0 falls back to the module token there.
-    struct Drop {
-        void* ctx = nullptr;
-        void (*release)(void* ctx) noexcept = nullptr;
-        detail::Env env{};
-        const detail::Env& GetEnv() const noexcept { return env; }
-        template <typename U>
-        requires (!std::is_void_v<ValueT>)
-        void SetValue(U&&) noexcept { release(ctx); }
-        void SetValue() noexcept requires std::is_void_v<ValueT> { release(ctx); }
-        template <typename Err>
-        void SetError(Err) noexcept { release(ctx); }
-        void SetStopped() noexcept { release(ctx); }
-    };
+    using Drop = StartDetachedDrop<ValueT>;
     using OpT = decltype(std::declval<SenderT>().Connect(std::declval<Drop>()));
     struct Block {
         std::atomic<uint32_t> refs{2};  // launcher + terminal signal
@@ -2075,11 +2095,14 @@ bool StartDetached(Sender&& s, uint64_t owner = 0) noexcept {
         size_t                align = 0;
         uint8_t               kind  = 0;
         OpT                   op;
-        template <typename S>
-        Block(S&& src, void* self, detail::Env e, size_t b, size_t a,
+        // Non-template ctor: Block lives in a function template but is
+        // itself a local class, and MSVC rejects member templates in
+        // local classes (C2951). Sender is the enclosing template's
+        // parameter, so no member template is needed.
+        Block(Sender&& src, void* self, detail::Env e, size_t b, size_t a,
               uint8_t k) noexcept
             : bytes(b), align(a), kind(k),
-              op(std::forward<S>(src).Connect(Drop{self, &Release, e})) {}
+              op(std::forward<Sender>(src).Connect(Drop{self, &Release, e})) {}
         static void Release(void* ctx) noexcept {
             auto* blk = static_cast<Block*>(ctx);
             if (blk->refs.fetch_sub(1u, std::memory_order_acq_rel) == 1u) {
@@ -2158,7 +2181,7 @@ class EventBuffer {
     size_t                  bytes_   = 0;
     size_t                  align_   = 0;
     uint8_t                 kind_    = 0;
-    Overflow                pol_     = Overflow::DropOldest;
+    detail::Overflow                pol_     = detail::Overflow::DropOldest;
     ExecError               last_    = ExecError::None;
     mutable std::atomic_flag lock_   = ATOMIC_FLAG_INIT;
 
@@ -2188,7 +2211,7 @@ class EventBuffer {
   public:
     EventBuffer() noexcept = default;
 
-    explicit EventBuffer(size_t cap, Overflow pol = Overflow::DropOldest) noexcept
+    explicit EventBuffer(size_t cap, detail::Overflow pol = detail::Overflow::DropOldest) noexcept
         : pol_(pol) {
         Init(cap, pol);
     }
@@ -2230,7 +2253,7 @@ class EventBuffer {
         }
     }
 
-    bool Init(size_t cap, Overflow pol = Overflow::DropOldest) noexcept {
+    bool Init(size_t cap, detail::Overflow pol = detail::Overflow::DropOldest) noexcept {
         Lock();
         FreeLocked();
         pol_ = pol;
@@ -2276,17 +2299,17 @@ class EventBuffer {
             return true;
         }
         switch (pol_) {
-            case Overflow::DropNewest:
+            case detail::Overflow::DropNewest:
                 ++dropped_;
                 Unlock();
                 return true;
-            case Overflow::Fail:
+            case detail::Overflow::Fail:
                 ++dropped_;
                 last_ = ExecError::Overflow;
                 Unlock();
                 return false;
-            case Overflow::DropOldest:
-            case Overflow::CoalesceByKey:
+            case detail::Overflow::DropOldest:
+            case detail::Overflow::CoalesceByKey:
                 detail::EventDestroyAt(buf_, head_);
                 ::new (static_cast<void*>(&buf_[head_])) T(std::move(v));
                 head_ = (head_ + 1) % cap_;
@@ -2357,9 +2380,9 @@ class EventBuffer {
         Unlock();
         return e;
     }
-    Overflow Policy() const noexcept {
+    detail::Overflow Policy() const noexcept {
         Lock();
-        const Overflow p = pol_;
+        const detail::Overflow p = pol_;
         Unlock();
         return p;
     }
@@ -2404,7 +2427,7 @@ class KeyedEventBuffer {
     size_t                  bytes_   = 0;
     size_t                  align_   = 0;
     uint8_t                 kind_    = 0;
-    Overflow                pol_     = Overflow::DropOldest;
+    detail::Overflow                pol_     = detail::Overflow::DropOldest;
     ExecError               last_    = ExecError::None;
     KeyFn                   keyfn_{};
     mutable std::atomic_flag lock_   = ATOMIC_FLAG_INIT;
@@ -2428,7 +2451,7 @@ class KeyedEventBuffer {
     KeyedEventBuffer() noexcept = default;
 
     explicit KeyedEventBuffer(size_t cap, KeyFn kf,
-                              Overflow pol = Overflow::DropOldest) noexcept
+                              detail::Overflow pol = detail::Overflow::DropOldest) noexcept
         : keyfn_(kf) {
         Init(cap, pol);
     }
@@ -2447,7 +2470,7 @@ class KeyedEventBuffer {
         }
     }
 
-    bool Init(size_t cap, Overflow pol = Overflow::DropOldest) noexcept {
+    bool Init(size_t cap, detail::Overflow pol = detail::Overflow::DropOldest) noexcept {
         if (cap == 0 || buf_ != nullptr) return buf_ != nullptr && cap > 0;
         pol_ = pol;
         uint8_t kind = 0;
@@ -2492,17 +2515,17 @@ class KeyedEventBuffer {
             return true;
         }
         switch (pol_) {
-            case Overflow::DropNewest:
+            case detail::Overflow::DropNewest:
                 ++dropped_;
                 Unlock();
                 return true;
-            case Overflow::Fail:
+            case detail::Overflow::Fail:
                 ++dropped_;
                 last_ = ExecError::Overflow;
                 Unlock();
                 return false;
-            case Overflow::DropOldest:
-            case Overflow::CoalesceByKey:
+            case detail::Overflow::DropOldest:
+            case detail::Overflow::CoalesceByKey:
                 buf_[0].~Entry();
                 for (size_t i = 1; i < count_; ++i) {
                     buf_[i - 1] = std::move(buf_[i]);
@@ -2583,14 +2606,14 @@ class KeyedEventBuffer {
 
 template <typename T>
 inline EventBuffer<T> MakeEventBuffer(size_t cap,
-                                      Overflow pol = Overflow::DropOldest) noexcept {
+                                      detail::Overflow pol = detail::Overflow::DropOldest) noexcept {
     return EventBuffer<T>(cap, pol);
 }
 
 template <typename T, typename Key, typename KeyFn>
 inline KeyedEventBuffer<T, Key, KeyFn>
 MakeKeyedEventBuffer(size_t cap, KeyFn keyfn,
-                     Overflow pol = Overflow::DropOldest) noexcept {
+                     detail::Overflow pol = detail::Overflow::DropOldest) noexcept {
     return KeyedEventBuffer<T, Key, KeyFn>(cap, keyfn, pol);
 }
 
