@@ -1646,6 +1646,12 @@ struct UponErrorReceiver {
     }
 };
 
+// Op types are defined below their senders; MSVC needs the declaration first.
+template <typename Child, typename Fn, typename Rcvr>
+struct UponErrorOp;
+template <typename Child, typename Fn, typename Rcvr>
+struct UponStoppedOp;
+
 template <typename Child, typename Fn>
 struct UponErrorSender : SenderTag {
     using value_type = typename Child::value_type;

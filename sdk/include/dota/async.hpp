@@ -299,7 +299,7 @@ template <typename C, typename F>
 struct IsInlineSyncSender<fn::exec::ThenSender<C, F>>
     : IsInlineSyncSender<std::remove_cvref_t<C>> {};
 template <typename S1, typename S2>
-struct IsInlineSyncSender<fn::exec::WhenAllSender<S1, S2>>
+struct IsInlineSyncSender<fn::exec::detail::WhenAllSender<S1, S2>>
     : std::bool_constant<IsInlineSyncSender<std::remove_cvref_t<S1>>::value &&
                          IsInlineSyncSender<std::remove_cvref_t<S2>>::value> {};
 
