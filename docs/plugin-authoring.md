@@ -575,15 +575,51 @@ Hot reload: `FentanylSetHotReload(true)`, `FentanylPollHotReload()`, `FentanylRe
 - `python .agents/skills/fentanyl-sdk-engineering/scripts/verify_sdk_production.py`.
 - `just codegen-rs-check` (cue + rust render + parity, детерминизм кодогена).
 
-## 14. Анти-паттерны
+## 14. Анти-паттерны («как не надо» — запреты AGENTS.md)
 
-1. **Не** хардкодьте RVA/смещения/имена полей — только `schema::FieldId`, `Schema_ReadField`, `Hash`.
-2. **Не** тащите `std::`-контейнеры в COFF; используйте `fn::`.
-3. **Не** вызывайте `Order_Submit`/`Ui_*`/`Menu_*` из worker-потока.
-4. **Не** храните `std::span`/`const char*` после вызова query — используйте `Into`/value.
-5. **Не** джойните задачи на main thread; `Join` — только вне main.
-6. **Не** используйте `thread_local` в COFF/плагинах.
-7. **Не** полагайтесь на live DXGI/ConVar/`.vents_c` данные без проверки: часть помечена UNVERIFIED/BLOCKED.
+Нарушение любого пункта ломает COFF-аудит, `just verify` или refgate-гейты
+CI. В скобках — раздел AGENTS.md.
+
+1. **Не** хардкодьте RVA/смещения полей/индексы vtable (`0x...`, `+ 0x10`,
+   сырые сдвиги указателей) (§2). Адреса — только через PE-паттерны и
+   кэшируемый `SchemaSystem_001` (`Hash32 -> offset`).
+2. **Не** вводите магические числа механики и строковые доменные вызовы
+   (`GetItem("...")`, `GetAbility("...")`, `GetModifier("...")`,
+   `Special("...")`) (§2). Сущности — только compile-time FNV-1a enum-ID
+   (`ItemId`, `AbilityId`, `BuffId`, `HeroId`), числа — типизированные
+   литералы (`1200_u`, `0.5_s`) и `static constexpr` конфиги.
+3. **Не** тащите `std::`-контейнеры с дефолтным аллокатором
+   (`std::vector/string/unordered_map/function`), исключения
+   (`throw`/`try`/`catch`), RTTI (`dynamic_cast`/`typeid`) в `sdk/include`
+   и `plugins` (§3). Замены: `fn::Vec/SmallVec/StrBuf/FlatMap/RingBuffer/
+   Option/Result`, `fn::Defer`, `co_await`, `operator|`, `fn::Variant +
+   Match`. Новому коду — только `dota::`/`fn::`, `sdk::`/`nx::` — legacy.
+4. **Не** вводите синтаксические пользовательские макросы
+   (`FN_TRY`, `FN_LET`, `FN_DEFER`, скоуп-гарды) (§5). Разрешены только
+   ABI-реестр `DOTA_SDK_API_TABLE(X)`, экспортные/TLS атрибуты и
+   `FN_ASSERT`.
+5. **Не** вызывайте `Order_Submit`/`Ui_*`/`Menu_*`/`Render_*` из
+   worker-потока (§3 приказано выше: orders/UI только на main/render
+   thread); worker собирает данные, коммит — на main tick.
+6. **Не** храните `std::span`/`const char*` после вызова query — используйте
+   `Into`/value и caller-buffer варианты (общий `static`-буфер
+   перезатирается).
+7. **Не** джойните задачи на main thread; `Join` — только вне main
+   (иначе спин игрового потока, ловится `FN_ASSERT`).
+8. **Не** используйте `thread_local` в COFF/плагинах (нет TLS);
+   per-thread состояние — через вербы (`Jobs_LastRejectReason`) и env.
+9. **Не** заводите динамическую инициализацию (глобалы с нетривиальным
+   ctor, function-local `static` с сайд-эффектом): `.CRT$XCU` не исполняется,
+   состояние тика — в членах плагина, между reload — `HotState<T>`/Storage.
+10. **Не** нарушайте правило 8 байт: обёртки сущностей — тривиально
+    копируемые value-типы без vtable (§4); сильные единицы сравниваются
+    только однотипно (`Distance <=> Distance`), `operator==(T)` — `= default`
+    при наличии `friend operator==(T, float)`.
+11. **Не** расширяйте ABI в обход реестра: только append-only в конец
+    `DOTA_SDK_API_TABLE(X)` в `dota/detail/bridge_def.hpp` + инкремент
+    `kCurrentApiVersion` (§4).
+12. **Не** полагайтесь на live DXGI/ConVar/`.vents_c` данные без проверки:
+    часть помечена UNVERIFIED/BLOCKED (см. «Ограничения» ниже).
 
 ## 15. Шпаргалка
 
@@ -786,3 +822,44 @@ DOTA_EXPORT_ATTR bool DotaPluginEntry(const dota::detail::CoreApiTable* api,
 Ограничение: отдельного топика фаз у хоста пока нет, поэтому `Orders`
 срабатывает на `OnUpdate` с гейтом по маяку; хост должен выставлять маяк и
 публиковать тик в фазе `Orders` (owner-check на живой игре).
+
+## 17. Ключевые решения SDK (из дизайн-документов)
+
+Коммитимые доки решений: [sdk_native_api_design.md](sdk_native_api_design.md)
+(«нативно, а не скрипт») и [sdk_improvement_plan.md](sdk_improvement_plan.md)
+(P0-баги, гейты, дорожная карта). Ниже — то, что автор плагина обязан знать;
+детали и статусы — в самих документах.
+
+1. **Три слоя, low первоклассный** (design §1, поправка владельца):
+   `dota/low.hpp` — прямые типизированные вербы 1:1, ничего не прячет;
+   core — тонкие доменные типы (`CHero/CNPC/...`); high — opt-in сахар
+   (`combo/farm/map_aware/pred/temporal`). Каждая строка high разложима
+   в low в той же строке логики; сахар — никогда единственный путь.
+2. **Зеркало движка, а не строки**: schema-классы — 8-байтные value-view,
+   спешлы/ID — compile-time FNV-1a, события — 276 типизированных payload-view.
+   Ошибка «не та сущность / каст пассивки / спешла нет / поле чужого класса» —
+   ошибка компиляции (пробы — `tests/static_typing.cpp`, ST-12).
+3. **Единицы — сильные типы** (`Distance/Duration/Damage/Mana/Health/Gold/
+   AngleDeg/Speed`): только литералы (`1200_u`, `0.5_s`), арифметика
+   однотипна (`Distance/Duration -> Speed`), `.units/.seconds` в плагинах
+   запрещены refgate-правилом.
+4. **Ошибки без макросов**: `fn::Result<T,E>` + `fn::Option<T>`, ранний
+   возврат + `IsOk()/HasValue()`; `co_await` поверх них вместо `?`;
+   `FN_TRY/FN_DEFER` не существует и запрещены (§14 п.4).
+5. **Корутины только `dota::Task`** (design PX-02/PX-05): приказ уходит в
+   `Cast*` сразу, awaitable `[[nodiscard]]`; молчаливая потеря логики
+   (`co_await WaitTicks` внутри `fn::Result`) закрыта удалённым
+   `await_transform` + негативной фикстурой (план P0-11).
+6. **Fail-closed после патча**: нет поля/энума в дампе — реген падает, а не
+   читает 0; `.fnsch`-импорты и hash→name резолв хоста дают RED/GREEN отчёт
+   при загрузке вместо правдоподобных нулей (design §3.4, runbook
+   [post-patch-runbook.md](post-patch-runbook.md)).
+7. **fn:: — микро-STL без CRT** (состав и тиры — [fn_runtime.md](fn_runtime.md),
+   справочник — [fn_reference.md](fn_reference.md)): T0 без аллокаций вообще,
+   T1 аллоцирует только через политику в типе; чего НЕ добавлять (Swiss-мапа,
+   ranges-адаптеры, `Generator`, Arena, Span2D…) — design §6 «Чего НЕ
+   добавлять».
+8. **Дисциплина improvement-плана** (план §4 «Чего НЕ делать»): дубликаты
+   удалять до чинки, ABI только append-only + bump + `kApiPin`, `E{}`/0 как
+   «нет данных» запрещены (только `Option`/`ErrorTraits`), тихий sweep хоста —
+   не замена RAII плагина.

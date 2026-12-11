@@ -292,14 +292,14 @@ struct UnwrapDomain<fn::Result<U, E>> {
 template <typename S>
 struct IsInlineSyncSender : std::false_type {};
 template <typename T>
-struct IsInlineSyncSender<fn::exec::JustSender<T>> : std::true_type {};
+struct IsInlineSyncSender<fn::exec::detail::JustSender<T>> : std::true_type {};
 template <>
-struct IsInlineSyncSender<fn::exec::JustSender<void>> : std::true_type {};
+struct IsInlineSyncSender<fn::exec::detail::JustSender<void>> : std::true_type {};
 template <typename C, typename F>
-struct IsInlineSyncSender<fn::exec::ThenSender<C, F>>
+struct IsInlineSyncSender<fn::exec::detail::ThenSender<C, F>>
     : IsInlineSyncSender<std::remove_cvref_t<C>> {};
 template <typename S1, typename S2>
-struct IsInlineSyncSender<fn::exec::WhenAllSender<S1, S2>>
+struct IsInlineSyncSender<fn::exec::detail::WhenAllSender<S1, S2>>
     : std::bool_constant<IsInlineSyncSender<std::remove_cvref_t<S1>>::value &&
                          IsInlineSyncSender<std::remove_cvref_t<S2>>::value> {};
 
@@ -540,6 +540,10 @@ struct WaitTicks : fn::exec::detail::SenderTag {
 
     uint32_t ticks = 1;
 
+    // NOTE: explicit ctor (not aggregate init): the SenderTag base must not
+    // consume the first braced element (MSVC C2440).
+    constexpr WaitTicks(uint32_t t = 1) noexcept : ticks(t) {}
+
     template <typename Rcvr>
     struct Op {
         uint32_t left = 0;
@@ -584,6 +588,10 @@ struct WaitSeconds : fn::exec::detail::SenderTag {
     static constexpr bool kNeedsMainTick = true;
 
     float seconds = 0.0f;
+
+    // NOTE: explicit ctor (not aggregate init): the SenderTag base must not
+    // consume the first braced element (MSVC C2440).
+    constexpr WaitSeconds(float s = 0.0f) noexcept : seconds(s) {}
 
     template <typename Rcvr>
     struct Op {
@@ -728,6 +736,12 @@ struct CastSender : fn::exec::detail::SenderTag {
     CNPC target{};
     bool has_target = false;
     bool has_pos = false;
+
+    // NOTE: explicit ctor (not aggregate init): the SenderTag base must not
+    // consume the first braced element (MSVC C2440).
+    constexpr CastSender(CAbility a, Vector p, CNPC t, bool ht,
+                         bool hp) noexcept
+        : ability(a), pos(p), target(t), has_target(ht), has_pos(hp) {}
 
     template <typename Rcvr>
     struct Op {

@@ -88,6 +88,18 @@ cxx_library(
     visibility = ["PUBLIC"],
 )
 
+# SAM-101: doc-tests — cookbook recipes (§2, §19, §20, §21) and the constexpr
+# parts of docs/fn_reference.md as compilable code. No main, never linked
+# alone: drift between docs and headers fails the //tests/... build in CI.
+cxx_library(
+    name = "doc_cookbook",
+    srcs = ["doc_cookbook.cpp"],
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
 # Host-only hooking smoke tests (in-process only; nothing outside the test
 # process is touched). Must never be moved into a COFF/.obj target - every
 # hooking dependency uses CRT/STL/exceptions.

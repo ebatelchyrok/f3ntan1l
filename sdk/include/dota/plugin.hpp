@@ -62,6 +62,12 @@ namespace detail_plugin {
 template <typename T> struct IsTask : std::false_type {};
 template <typename T> struct IsTask<Task<T>> : std::true_type {};
 
+// Forward: defined after Tick (quota-owned Spawn continuations below).
+// Tick::Spawn names them via qualified-id; MSVC resolves it at the
+// definition point, so they must be declared before first use.
+template <typename Fn> void EnqueueOwned(Fn &&) noexcept;
+inline void EnqueueCoroOwned(Task<void> &&) noexcept;
+
 } // namespace detail_plugin
 
 // Контекст фазы тика. Возможности — по фазе, проверяет компилятор:
