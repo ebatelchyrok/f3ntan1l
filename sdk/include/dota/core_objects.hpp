@@ -23,6 +23,7 @@
 #include "dota/entities.hpp"
 #include "dota/generated/schema_enums_server.gen.hpp"
 #include "dota/player_economy.hpp"
+#include "dota/query.hpp"  // SAM-114 CI fix 3: ::dota::GameRules used below
 
 namespace dota {
 
