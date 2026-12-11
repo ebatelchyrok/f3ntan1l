@@ -228,7 +228,8 @@ mod tests {
     }
 
     fn ability_values() -> OrderedMap {
-        let ab = match finger_values().get("lion_finger_of_death") {
+        let finger = finger_values();
+        let ab = match finger.get("lion_finger_of_death") {
             Some(Kv::Table(t)) => t,
             _ => panic!("fixture ability missing"),
         };
