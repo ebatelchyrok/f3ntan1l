@@ -1183,8 +1183,8 @@ public:
       return Damage{raw};
     else if constexpr (std::is_same_v<T, Mana>)
       return Mana{raw};
-    else if constexpr (std::is_same_v<T, Health>)
-      return Health{static_cast<int32_t>(raw)};
+    else if constexpr (std::is_same_v<T, ::dota::Health>)
+      return ::dota::Health{static_cast<int32_t>(raw)};
     else if constexpr (std::is_same_v<T, Percent>)
       return Percent{raw};
     else if constexpr (std::is_same_v<T, bool>)
