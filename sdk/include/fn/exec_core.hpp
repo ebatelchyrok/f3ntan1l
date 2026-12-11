@@ -1646,6 +1646,15 @@ struct UponErrorReceiver {
     }
 };
 
+// Forward: operation types are defined after the senders that name them.
+// MSVC resolves the dependent return type at definition time, not at
+// instantiation (C7568 without a prior declaration); other toolchains
+// accept the use-before-definition, so this changes nothing for them.
+template <typename Child, typename Fn, typename Rcvr>
+struct UponErrorOp;
+template <typename Child, typename Fn, typename Rcvr>
+struct UponStoppedOp;
+
 template <typename Child, typename Fn>
 struct UponErrorSender : SenderTag {
     using value_type = typename Child::value_type;

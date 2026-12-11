@@ -99,19 +99,20 @@ template <typename T> struct Hysteresis {
   constexpr explicit operator bool() const noexcept { return active_; }
 };
 
-// Latch<T>: держит значение заданную Duration, пока выполняется условие
+// HoldLatch<T>: держит значение заданную Duration, пока выполняется условие
 // удержания (предикат из dota::pred или лямбда вида bool(const T&)).
 // По истечении окна или нарушении условия — перезахват из нового кандидата;
 // если и кандидат условию не удовлетворяет — сброс и возврат кандидата.
 // Явный Release() сбрасывает удержание. Возврат Hold — значение на этот тик.
-template <typename T> struct Latch {
+// Не fn::Latch: имя занято счётным барьером sync_send.hpp (один неймспейс —
+template <typename T> struct HoldLatch {
   T value_{};
   dota::Duration window_{};
   float hold_until_ = 0.0f;
   bool has_ = false;
 
-  constexpr Latch() noexcept = default;
-  constexpr explicit Latch(dota::Duration window) noexcept : window_(window) {}
+  constexpr HoldLatch() noexcept = default;
+  constexpr explicit HoldLatch(dota::Duration window) noexcept : window_(window) {}
 
   template <typename Pred> T Hold(const T &candidate, Pred &&pred) noexcept {
     const float now = temporal_detail::Now();

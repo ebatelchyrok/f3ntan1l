@@ -2,6 +2,7 @@
 
 #include "dota/detail/spaces_types.hpp"
 #include "dota/types.hpp"
+#include "fn/strbuf.hpp"
 
 // NOTE: <cmath> здесь был избыточен (в заголовке нет ни одного std::-вызова;
 // Vec-математика с <cmath> живёт в dota/types.hpp, который включён выше).
@@ -48,7 +49,10 @@ struct Duration {
 
     constexpr Duration() noexcept = default;
     constexpr explicit Duration(float s) noexcept : seconds(s) {}
-    constexpr Duration(GameDur d) noexcept : seconds(d.seconds) {}
+    // Explicit like every other clock conversion: an implicit path here
+    // would tie with copy/move inside fn::reflect's member probe
+    // (copy-list-initialization), making Duration members uncountable.
+    constexpr explicit Duration(GameDur d) noexcept : seconds(d.seconds) {}
     // Scalar-clock projection (SAM-62 §3.1): the only Seconds conversion.
     constexpr explicit Duration(Seconds s) noexcept : seconds(s.value()) {}
     constexpr Seconds ToSeconds() const noexcept { return Seconds{seconds}; }
@@ -363,5 +367,71 @@ static_assert((600_u / 300_ups) == 2_s);
 static_assert((300_ups * 2_s) == 600_u);
 static_assert((2_s * 300_ups) == 600_u);
 } // namespace k3_checks
+
+// Checked-format output for game units (SAM-128): ADL FnFormat overloads
+// with the same suffixes as the literals above, so fn::Format("{}",
+// 900_u) prints "900.0u". One generic overload per unit covers every
+// FmtSink (fn::StrBuf, fn::SmallString). '{:.N}' overrides the default
+// precision; integer units (Health/Gold/Stacks) ignore it.
+template <typename S>
+requires ::fn::FmtSink<S>
+void FnFormat(S &sb, int prec, const Distance &d) {
+  sb.AppendFloatFmt(d.units, prec < 0 ? 1 : prec);
+  sb.Append("u");
+}
+template <typename S>
+requires ::fn::FmtSink<S>
+void FnFormat(S &sb, int prec, const Duration &d) {
+  sb.AppendFloatFmt(d.seconds, prec < 0 ? 2 : prec);
+  sb.Append("s");
+}
+template <typename S>
+requires ::fn::FmtSink<S>
+void FnFormat(S &sb, int prec, const Speed &d) {
+  sb.AppendFloatFmt(d.ups, prec < 0 ? 0 : prec);
+  sb.Append("u/s");
+}
+template <typename S>
+requires ::fn::FmtSink<S>
+void FnFormat(S &sb, int prec, const AngleDeg &d) {
+  sb.AppendFloatFmt(d.degrees, prec < 0 ? 1 : prec);
+  sb.Append("deg");
+}
+template <typename S>
+requires ::fn::FmtSink<S>
+void FnFormat(S &sb, int prec, const Mana &d) {
+  sb.AppendFloatFmt(d.value, prec < 0 ? 0 : prec);
+  sb.Append("mp");
+}
+template <typename S>
+requires ::fn::FmtSink<S>
+void FnFormat(S &sb, int, const Health &d) {
+  sb.AppendInt(d.value);
+  sb.Append("hp");
+}
+template <typename S>
+requires ::fn::FmtSink<S>
+void FnFormat(S &sb, int prec, const Damage &d) {
+  sb.AppendFloatFmt(d.value, prec < 0 ? 0 : prec);
+  sb.Append("dmg");
+}
+template <typename S>
+requires ::fn::FmtSink<S>
+void FnFormat(S &sb, int prec, const Percent &d) {
+  sb.AppendFloatFmt(d.value, prec < 0 ? 1 : prec);
+  sb.Append("%");
+}
+template <typename S>
+requires ::fn::FmtSink<S>
+void FnFormat(S &sb, int, const Gold &d) {
+  sb.AppendInt(d.amount);
+  sb.Append("gold");
+}
+template <typename S>
+requires ::fn::FmtSink<S>
+void FnFormat(S &sb, int, const Stacks &d) {
+  sb.AppendInt(d.count);
+  sb.Append("x");
+}
 
 } // namespace dota

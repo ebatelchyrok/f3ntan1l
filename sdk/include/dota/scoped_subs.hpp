@@ -31,6 +31,7 @@
 //     // host additionally sweeps untracked hooks on unload.
 //   };
 
+#include "dota/detail/abi_autogen.hpp"
 #include "dota/menu_and_callbacks.hpp"
 
 namespace dota {
@@ -41,8 +42,8 @@ class ScopedHook {
 public:
   ScopedHook() noexcept = default;
 
-  ScopedHook(TopicId topic, detail::EventCallback cb, void *ctx = nullptr,
-             int32_t priority = 500) noexcept
+  ScopedHook(TopicId topic, ::dota::detail::EventCallback cb,
+             void *ctx = nullptr, int32_t priority = 500) noexcept
       : id_(detail::SubscribeTrackedHook(topic, cb, ctx, priority)) {}
 
   ScopedHook(const ScopedHook &) = delete;

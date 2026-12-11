@@ -5,8 +5,14 @@
 #include <dota/generated/protobuf_messages.gen.hpp>
 #include <dota/net_messages.hpp>
 #include <dota/proto_wire.hpp>
+#include <dota/units.hpp>
+#include <fn/format.hpp>
 #include <fn/frame_arena.hpp>
+#include <fn/lru_cache.hpp>
 #include <fn/math.hpp>
+#include <fn/rand.hpp>
+#include <fn/slot_map.hpp>
+#include <fn/small_string.hpp>
 #include <fn/reflect.hpp>
 #include <fn/sync.hpp>
 #include <fn/sync_send.hpp>
@@ -25,6 +31,7 @@
 #include <fstream>
 #include <iterator>
 #include <limits>
+#include <list>
 #include <optional>
 #include <span>
 #include <string>
@@ -15431,7 +15438,7 @@ static_assert(!requires {
 static_assert(std::is_trivially_copyable_v<fn::Hysteresis<Percent>>);
 static_assert(std::is_trivially_copyable_v<fn::Edge>);
 static_assert(std::is_trivially_copyable_v<fn::StableFor>);
-static_assert(std::is_trivially_copyable_v<fn::Latch<CHero>>);
+static_assert(std::is_trivially_copyable_v<fn::HoldLatch<CHero>>);
 static_assert(std::is_trivially_copyable_v<
               decltype(pred::dist(std::declval<CEntity>()))>);
 static_assert(sizeof(decltype(alive && visible)) <= 8);
@@ -15657,12 +15664,12 @@ bool RunSuite75Sam75(const HostBindings &host,
     CHECK(!upper.IsActive());
   }
 
-  // 8. Temporal: Latch держит окно, перезахват по истечении и по нарушению.
+  // 8. Temporal: HoldLatch держит окно, перезахват по истечении и по нарушению.
   {
     host.MockSetTime(400.0f, 370.0f,
                      static_cast<int32_t>(Enum::GameState::GameInProgress),
                      true);
-    fn::Latch<CHero> lock{2.0_s};
+    fn::HoldLatch<CHero> lock{2.0_s};
     const CHero ea(Handle{e2_raw});
     const CHero eb(Handle{s.enemy_hero});
     CHECK(lock.Hold(ea, alive && visible).Id() == ea.Id());
@@ -19256,6 +19263,368 @@ bool RunSuiteSam118(const HostBindings &host,
   return true;
 }
 
+namespace {
+
+struct Sam128TagA {};
+struct Sam128TagB {};
+struct Sam128NotFormattable {
+  int x = 0;
+};
+enum class Sam128Color : int { Red = 2 };
+
+struct Sam128Counted {
+  static inline int alive = 0;
+  int v = 0;
+  Sam128Counted(int x = 0) noexcept : v(x) { ++alive; }
+  Sam128Counted(const Sam128Counted &o) noexcept : v(o.v) { ++alive; }
+  Sam128Counted(Sam128Counted &&o) noexcept : v(o.v) { ++alive; }
+  ~Sam128Counted() noexcept { --alive; }
+  Sam128Counted &operator=(const Sam128Counted &) noexcept = default;
+  Sam128Counted &operator=(Sam128Counted &&) noexcept = default;
+};
+
+} // namespace
+
+bool RunSuite128Sam128() {
+  std::printf("[Suite 128] SAM-128 F1 containers: SlotMap/Handle, "
+              "SmallString, Format, LruCache...\n");
+
+  // ---- in-TU negatives: unprintable types and cross-tag handles ----
+  static_assert(!fn::Formattable<fn::StrBuf<32>, Sam128NotFormattable>);
+  static_assert(fn::Formattable<fn::StrBuf<32>, dota::Distance>);
+  static_assert(fn::Formattable<fn::StrBuf<32>, int>);
+  static_assert(fn::Formattable<fn::SmallString<32>, dota::Health>);
+  static_assert(!fn::Formattable<int, int>);
+  static_assert(!requires(fn::SlotMap<int, 4, Sam128TagA> &m,
+                          fn::Handle<Sam128TagB> h) {
+    m.Get(h);
+    m.Erase(h);
+  });
+
+  // ---- 1. SlotMap basics: insert/get/erase/stale/full/clear/tags ----
+  {
+    fn::SlotMap<int, 4, Sam128TagA> m;
+    CHECK(m.Empty() && m.Size() == 0 && m.Capacity() == 4 && !m.Full());
+    CHECK(!m.Contains(fn::Handle<Sam128TagA>{}));
+    CHECK(!m.Get(fn::Handle<Sam128TagA>{}).HasValue());
+    CHECK(!m.Erase(fn::Handle<Sam128TagA>{}));
+    auto h0 = m.Insert(10);
+    auto h1 = m.Insert(20);
+    auto h2 = m.Insert(30);
+    auto h3 = m.Insert(40);
+    CHECK(h0.HasValue() && h1.HasValue() && h2.HasValue() &&
+          h3.HasValue());
+    CHECK(m.Full() && m.Size() == 4);
+    CHECK(!m.Insert(50).HasValue()); // full: empty Option, no growth
+    CHECK(m.Get(*h0).HasValue() && *m.Get(*h0).Value() == 10);
+    CHECK(*m.Get(*h3).Value() == 40);
+    CHECK(m.Contains(*h2) && !m.Contains(fn::Handle<Sam128TagA>{}));
+    // Erase: handle goes stale, second erase is a no-op.
+    const auto dead = *h1;
+    CHECK(m.Erase(*h1));
+    CHECK(!m.Erase(*h1));
+    CHECK(!m.Get(*h1).HasValue() && !m.Contains(*h1));
+    CHECK(m.Size() == 3 && !m.Full());
+    // Reuse: the slot is recycled with a bumped generation; the erased
+    // handle stays stale.
+    auto h4 = m.Insert(50);
+    CHECK(h4.HasValue());
+    CHECK(h4.Value()->index == h1.Value()->index);
+    CHECK(h4.Value()->gen != h1.Value()->gen);
+    CHECK(!m.Get(dead).HasValue());
+    CHECK(*m.Get(*h4).Value() == 50);
+    // Iteration visits exactly the live values; Key() re-resolves.
+    {
+      int sum = 0;
+      size_t n = 0;
+      for (auto it = m.begin(); it != m.end(); ++it) {
+        sum += *it;
+        auto g = m.Get(it.Key());
+        CHECK(g.HasValue() && *g.Value() == *it);
+        ++n;
+      }
+      CHECK(n == m.Size() && sum == 10 + 30 + 40 + 50);
+    }
+    // Non-trivial values: destructors run on Erase/Clear.
+    {
+      fn::SlotMap<Sam128Counted, 4, Sam128TagA> cm;
+      const int base = Sam128Counted::alive;
+      auto c0 = cm.Insert(Sam128Counted{1});
+      auto c1 = cm.Insert(Sam128Counted{2});
+      CHECK(c0.HasValue() && c1.HasValue());
+      CHECK(Sam128Counted::alive == base + 2);
+      CHECK(cm.Erase(*c0));
+      CHECK(Sam128Counted::alive == base + 1);
+      cm.Clear();
+      CHECK(Sam128Counted::alive == base && cm.Empty());
+      CHECK(!cm.Get(*c1).HasValue()); // Clear invalidates every handle
+    }
+    m.Clear();
+    CHECK(m.Empty() && m.Size() == 0);
+    CHECK(!m.Get(*h0).HasValue() && !m.Get(*h4).HasValue());
+    // A reused-after-Clear slot still invalidates pre-Clear handles.
+    auto h5 = m.Insert(60);
+    CHECK(h5.HasValue() && *m.Get(*h5).Value() == 60);
+    CHECK(!m.Contains(*h0));
+  }
+
+  // ---- 2. SlotMap property test: random ops against a reference model ----
+  {
+    constexpr uint32_t N = 8;
+    fn::SlotMap<int, N, Sam128TagA> m;
+    struct Cell {
+      uint32_t gen = 0;
+      int val = 0;
+      bool live = false;
+    };
+    Cell model[N]{};
+    size_t model_live = 0;
+    std::vector<fn::Handle<Sam128TagA>> dead;
+    fn::Pcg32 rng(128u, 1u);
+    auto bump = [](uint32_t g) {
+      return ++g == 0 ? 1u : g;
+    };
+    for (int step = 0; step < 3000; ++step) {
+      const uint32_t op = rng.NextU32() % 3;
+      if (op == 0) { // insert
+        const int v = static_cast<int>(rng.NextU32() % 1000);
+        auto h = m.Insert(v);
+        if (model_live == N) {
+          CHECK(!h.HasValue());
+        } else {
+          CHECK(h.HasValue());
+          const uint32_t i = h.Value()->index;
+          CHECK(i < N && !model[i].live && model[i].gen == h.Value()->gen);
+          model[i].live = true;
+          model[i].val = v;
+          ++model_live;
+        }
+      } else if (op == 1) { // erase a random slot by its modeled handle
+        const uint32_t i = rng.NextU32() % N;
+        const fn::Handle<Sam128TagA> h{i, model[i].gen};
+        CHECK(m.Erase(h) == model[i].live);
+        if (model[i].live) {
+          model[i].live = false;
+          model[i].gen = bump(model[i].gen);
+          --model_live;
+          dead.push_back(h);
+        }
+      } else { // get a random slot by its modeled handle
+        const uint32_t i = rng.NextU32() % N;
+        const fn::Handle<Sam128TagA> h{i, model[i].gen};
+        auto g = m.Get(h);
+        CHECK(g.HasValue() == model[i].live);
+        if (model[i].live)
+          CHECK(*g.Value() == model[i].val);
+      }
+      CHECK(m.Size() == model_live);
+      for (auto d : dead)
+        CHECK(!m.Get(d).HasValue()); // erased handles never come back
+    }
+    // Final full comparison through iteration.
+    {
+      size_t n = 0;
+      for (auto it = m.begin(); it != m.end(); ++it) {
+        const uint32_t i = it.Key().index;
+        CHECK(i < N && model[i].live && model[i].val == *it);
+        CHECK(model[i].gen == it.Key().gen);
+        ++n;
+      }
+      CHECK(n == model_live);
+    }
+  }
+
+  // ---- 3. Format: checked placeholders into StrBuf and SmallString ----
+  {
+    auto s = fn::Format<64>("{}+{}={}", 1, 2, 3);
+    CHECK(s.View() == "1+2=3");
+    auto f = fn::Format<64>("pi={:.1} b={}", 3.14159f, true);
+    CHECK(f.View() == "pi=3.1 b=true");
+    auto e = fn::Format<32>("{{}} {}", "x");
+    CHECK(e.View() == "{} x");
+    auto c = fn::Format<32>("c={}", Sam128Color::Red);
+    CHECK(c.View() == "c=2");
+    // Units print with suffixes (same spellings as the _u/_s/_hp literals).
+    auto u = fn::Format<64>("d={} t={} hp={}", dota::Distance{900.0f},
+                            dota::Duration{1.5f}, dota::Health{850});
+    CHECK(u.View() == "d=900.0u t=1.50s hp=850hp");
+    auto w = fn::Format<96>("m={} dmg={} pct={} g={} sp={} a={} st={}",
+                            dota::Mana{250.0f}, dota::Damage{100.0f},
+                            dota::Percent{75.0f}, dota::Gold{500},
+                            dota::Speed{300.0f}, dota::AngleDeg{90.0f},
+                            dota::Stacks{3});
+    CHECK(w.View() ==
+          "m=250mp dmg=100dmg pct=75.0% g=500gold sp=300u/s a=90.0deg st=3x");
+    auto p = fn::Format<32>("d={:.2}", dota::Distance{12.345f});
+    CHECK(p.View() == "d=12.35u"); // '{:.N}' overrides the default precision
+    // SmallString sink: FormatTo appends with checking, overflow truncates.
+    fn::SmallString<32> ss;
+    fn::FormatTo(ss, "{} {}", 7, 8);
+    CHECK(ss.View() == "7 8");
+    ss.Format(" hp={}", dota::Health{100});
+    CHECK(ss.View() == "7 8 hp=100hp");
+    fn::SmallString<6> tiny;
+    tiny.Format("hello {}", "world");
+    CHECK(tiny.Truncated() && tiny.View() == "hello");
+    fn::StrBuf<8> so;
+    fn::FormatTo(so, "{}", "123456789");
+    CHECK(so.Truncated());
+  }
+
+  // ---- 4. SmallString: stack storage, truncation flag, no allocations ----
+  {
+    fn::SmallString<8> s;
+    CHECK(s.Empty() && s.Size() == 0 && s.MaxSize() == 7 && !s.Truncated());
+    s.Append("abcd");
+    CHECK(s.View() == "abcd" && !s.Truncated());
+    s.Append("efg"); // exact fit: 7 usable bytes, still no truncation
+    CHECK(s.View() == "abcdefg" && !s.Truncated());
+    s.Append("h");
+    CHECK(s.View() == "abcdefg" && s.Truncated());
+    CHECK(std::string_view(s.CStr()) == "abcdefg"); // stays NUL-terminated
+    s.Clear();
+    CHECK(s.Empty() && !s.Truncated() && s.View().empty());
+    s << "hp=" << 850 << " " << true << " " << 1.5f;
+    CHECK(s.View() == "hp=850 true 1.50");
+    fn::SmallString<8> t("hi");
+    CHECK(t == "hi" && t == std::string_view("hi"));
+    t.Append(t.View()); // self-append overlaps: memmove path
+    CHECK(t.View() == "hihi");
+    fn::SmallString<32> u;
+    u.AppendUInt(4294967295u);
+    u.Append(" ");
+    u.AppendInt(-1234567890123ll);
+    CHECK(u.View() == "4294967295 -1234567890123");
+  }
+
+  // ---- 5. LruCache basics: order, eviction, update, const Get ----
+  {
+    fn::LruCache<int, int, 3> c;
+    CHECK(c.Empty() && c.Size() == 0 && c.Capacity() == 3 && !c.Full());
+    CHECK(!c.Get(1).HasValue() && !c.Contains(1) && !c.Remove(1));
+    CHECK(!c.Newest().HasValue() && !c.Oldest().HasValue());
+    CHECK(!c.Put(1, 10) && !c.Put(2, 20) && !c.Put(3, 30));
+    CHECK(c.Full() && c.Size() == 3);
+    {
+      auto g = c.Get(1); // promotes 1 to most-recent
+      CHECK(g.HasValue() && *g.Value() == 10);
+    }
+    {
+      std::vector<int> keys;
+      for (auto it = c.begin(); it != c.end(); ++it)
+        keys.push_back(it.Key());
+      CHECK(keys == std::vector<int>({1, 3, 2})); // MRU -> LRU
+    }
+    CHECK(*c.Newest().Value() == 1 && *c.Oldest().Value() == 2);
+    CHECK(c.Put(4, 40)); // evicts LRU key 2
+    CHECK(!c.Contains(2) && c.Size() == 3);
+    CHECK(!c.Put(1, 11)); // update: no eviction
+    CHECK(*c.Get(1).Value() == 11);
+    {
+      std::vector<int> keys;
+      for (auto it = c.begin(); it != c.end(); ++it)
+        keys.push_back(it.Key());
+      CHECK(keys == std::vector<int>({1, 4, 3}));
+    }
+    CHECK(c.Remove(4) && !c.Remove(4));
+    CHECK(c.Size() == 2 && !c.Contains(4));
+    // Const access promotes too (mutable recency links).
+    const auto &cc = c;
+    CHECK(*cc.Get(3).Value() == 30);
+    {
+      std::vector<int> keys;
+      for (auto it = cc.begin(); it != cc.end(); ++it)
+        keys.push_back(it.Key());
+      CHECK(keys == std::vector<int>({3, 1}));
+    }
+    c.Clear();
+    CHECK(c.Empty() && !c.Newest().HasValue());
+    CHECK(!c.Put(9, 90) && *c.Get(9).Value() == 90);
+  }
+
+  // ---- 6. LruCache property test: random ops against a naive model ----
+  {
+    constexpr size_t N = 8;
+    fn::LruCache<int, int, N> c;
+    std::list<std::pair<int, int>> order; // front = most-recent
+    std::unordered_map<int, std::list<std::pair<int, int>>::iterator> pos;
+    fn::Pcg32 rng(129u, 2u);
+    auto promote = [&](int key) {
+      auto it = pos.find(key);
+      if (it != pos.end())
+        order.splice(order.begin(), order, it->second);
+    };
+    for (int step = 0; step < 3000; ++step) {
+      const uint32_t op = rng.NextU32() % 3;
+      const int key = static_cast<int>(rng.NextU32() % 16);
+      if (op == 0) { // put
+        const int val = static_cast<int>(rng.NextU32() % 1000);
+        const bool known = pos.find(key) != pos.end();
+        const bool full = order.size() == N;
+        CHECK(c.Put(key, val) == (!known && full));
+        if (known) {
+          pos[key]->second = val;
+          promote(key);
+        } else {
+          if (full) {
+            pos.erase(order.back().first);
+            order.pop_back();
+          }
+          order.emplace_front(key, val);
+          pos[key] = order.begin();
+        }
+      } else if (op == 1) { // get
+        const bool known = pos.find(key) != pos.end();
+        auto g = c.Get(key);
+        CHECK(g.HasValue() == known);
+        if (known) {
+          CHECK(*g.Value() == pos[key]->second);
+          promote(key);
+        }
+      } else { // remove
+        const bool known = pos.find(key) != pos.end();
+        CHECK(c.Remove(key) == known);
+        if (known) {
+          order.erase(pos[key]);
+          pos.erase(key);
+        }
+      }
+      CHECK(c.Size() == order.size());
+      CHECK(c.Size() == pos.size());
+      // Full order comparison, MRU -> LRU.
+      auto it = c.begin();
+      for (const auto &kv : order) {
+        CHECK(!(it == c.end()));
+        CHECK(it.Key() == kv.first && *it == kv.second);
+        CHECK(c.Contains(kv.first));
+        ++it;
+      }
+      CHECK(it == c.end());
+    }
+  }
+
+  // ---- 7. LruCache destroys evicted non-trivial values ----
+  {
+    Sam128Counted::alive = 0;
+    {
+      fn::LruCache<int, Sam128Counted, 2> c;
+      CHECK(!c.Put(1, Sam128Counted{1}));
+      CHECK(!c.Put(2, Sam128Counted{2}));
+      CHECK(Sam128Counted::alive == 2);
+      CHECK(c.Put(3, Sam128Counted{3})); // evicts key 1
+      CHECK(Sam128Counted::alive == 2);
+      CHECK(!c.Contains(1) && c.Contains(3));
+      CHECK(!c.Put(2, Sam128Counted{22})); // update of a known key: no eviction
+      CHECK(Sam128Counted::alive == 2);
+      CHECK(c.Get(2).Value()->v == 22);
+    }
+    CHECK(Sam128Counted::alive == 0); // Clear-on-destroy runs every dtor
+  }
+
+  std::printf("[Suite 128] PASSED\n");
+  return true;
+}
+
 int main(int argc, char **argv) {
   TestPaths paths{};
   if (!ParseArgs(argc, argv, paths)) {
@@ -19395,6 +19764,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam118(host, api);
   ok = ok && RunSuite134Sam134(host, api);
   ok = ok && RunSuite120Sam120();
+  ok = ok && RunSuite128Sam128();
 
   host.ShutdownHost();
   FreeLibrary(host.module);

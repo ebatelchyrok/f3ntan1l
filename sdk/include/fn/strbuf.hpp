@@ -108,7 +108,8 @@ constexpr size_t CountHoles(std::string_view f) noexcept {
   return n;
 }
 
-// Every lone '{' is closed; the spec is "" or ".<digits>" or "<digits>".
+// Every lone '{' is closed; the spec is "" or ".<digits>" or "<digits>",
+// with an optional ':' prefix ("{:.N}": precision form used by units).
 // Every lone '}' closes an escape. Anything else is malformed.
 constexpr bool ValidSpecs(std::string_view f) noexcept {
   size_t i = 0;
@@ -124,6 +125,8 @@ constexpr bool ValidSpecs(std::string_view f) noexcept {
       if (j >= f.size())
         return false;
       size_t k = i + 1;
+      if (k < j && f[k] == ':')
+        ++k; // "{:.N}" precision form
       if (k < j && f[k] == '.')
         ++k;
       if (k == j) {
@@ -275,65 +278,87 @@ public:
 // a mismatch is a compile error, not a truncated log line. '{}' prints
 // integers, bools ("true"/"false"), strings, floats (default prec=2) and
 // enums (as their underlying value); '{:.N}' sets float precision.
-// Custom types opt in via ADL: void FnFormat(StrBuf<N>&, const T&).
-// Overflowing output sets Truncated() instead of growing.
+// Custom types opt in via ADL: FnFormat(Sink&, int, const T&) (precision-aware)
+// or the legacy FnFormat(Sink&, const T&). Overflowing output sets
+// Truncated() instead of growing.
 
-template <size_t C> void FormatValue(StrBuf<C> &sb, int, bool v) {
+// A text sink AppendFmt can write to (StrBuf and SmallString qualify).
+template <typename S>
+concept FmtSink = requires(S &s, std::string_view sv) {
+  s.Append(sv);
+  s.AppendInt(int64_t{});
+  s.AppendUInt(uint64_t{});
+  s.AppendFloatFmt(float{}, 2);
+};
+
+template <typename Sink> void FormatValue(Sink &sb, int, bool v) {
   sb.Append(v ? "true" : "false");
 }
 
-template <size_t C> void FormatValue(StrBuf<C> &sb, int, char v) {
+template <typename Sink> void FormatValue(Sink &sb, int, char v) {
   char tmp[2] = {v, '\0'};
   sb.Append(std::string_view(tmp, 1));
 }
 
-template <size_t C, typename T>
+template <typename Sink, typename T>
 requires(std::is_integral_v<T> &&
          !std::is_same_v<std::remove_cv_t<T>, bool> &&
          !std::is_same_v<std::remove_cv_t<T>, char>)
-void FormatValue(StrBuf<C> &sb, int, const T &v) {
+void FormatValue(Sink &sb, int, const T &v) {
   if constexpr (std::is_signed_v<T>)
     sb.AppendInt(static_cast<int64_t>(v));
   else
     sb.AppendUInt(static_cast<uint64_t>(v));
 }
 
-template <size_t C, typename T>
+template <typename Sink, typename T>
 requires(std::is_floating_point_v<T>)
-void FormatValue(StrBuf<C> &sb, int prec, const T &v) {
+void FormatValue(Sink &sb, int prec, const T &v) {
   sb.AppendFloatFmt(static_cast<float>(v), prec < 0 ? 2 : prec);
 }
 
-template <size_t C> void FormatValue(StrBuf<C> &sb, int, std::string_view v) {
+template <typename Sink> void FormatValue(Sink &sb, int, std::string_view v) {
   sb.Append(v);
 }
 
-template <size_t C> void FormatValue(StrBuf<C> &sb, int, const char *v) {
+template <typename Sink> void FormatValue(Sink &sb, int, const char *v) {
   sb.Append(v != nullptr ? std::string_view(v) : std::string_view{});
 }
 
-template <size_t C, typename T>
+template <typename Sink, typename T>
 requires(std::is_enum_v<T>)
-void FormatValue(StrBuf<C> &sb, int prec, const T &v) {
+void FormatValue(Sink &sb, int prec, const T &v) {
   FormatValue(sb, prec, static_cast<std::underlying_type_t<T>>(v));
 }
 
-template <size_t C, typename T>
+// Custom types opt in via ADL: FnFormat(sink, prec, value) (units) or the
+// legacy FnFormat(sink, value); precision-aware wins when both exist.
+template <typename Sink, typename T>
+concept HasFnFormatPrec =
+    requires(Sink &b, int prec, const T &v) { FnFormat(b, prec, v); };
+template <typename Sink, typename T>
+concept HasFnFormatPlain =
+    requires(Sink &b, const T &v) { FnFormat(b, v); };
+
+template <typename Sink, typename T>
 requires(!std::is_arithmetic_v<T> && !std::is_enum_v<T> &&
          !std::is_convertible_v<T, std::string_view> &&
-         requires(StrBuf<C> &b, const T &v) { FnFormat(b, v); })
-void FormatValue(StrBuf<C> &sb, int, const T &v) {
-  FnFormat(sb, v);
+         (HasFnFormatPrec<Sink, T> || HasFnFormatPlain<Sink, T>))
+void FormatValue(Sink &sb, int prec, const T &v) {
+  if constexpr (HasFnFormatPrec<Sink, T>)
+    FnFormat(sb, prec, v);
+  else
+    FnFormat(sb, v);
 }
 
-template <size_t C>
-void EmitFmtAt(StrBuf<C> &, int, size_t) noexcept {
+template <typename Sink>
+void EmitFmtAt(Sink &, int, size_t) noexcept {
   // Unreachable: FmtString verified the placeholder count at compile time.
   FN_ASSERT(false, "fn::Fmt: argument index out of range");
 }
 
-template <size_t C, typename First, typename... Rest>
-void EmitFmtAt(StrBuf<C> &sb, int prec, size_t i, const First &f,
+template <typename Sink, typename First, typename... Rest>
+void EmitFmtAt(Sink &sb, int prec, size_t i, const First &f,
                const Rest &...r) {
   if (i == 0)
     FormatValue(sb, prec, f);
@@ -341,8 +366,8 @@ void EmitFmtAt(StrBuf<C> &sb, int prec, size_t i, const First &f,
     EmitFmtAt(sb, prec, i - 1, r...);
 }
 
-template <size_t C, typename... A>
-void AppendFmt(StrBuf<C> &sb, FmtString<std::type_identity_t<A>...> fmt,
+template <typename Sink, typename... A>
+void AppendFmt(Sink &sb, FmtString<std::type_identity_t<A>...> fmt,
                const A &...args) {
   const std::string_view f = fmt.s;
   size_t arg = 0;
@@ -358,6 +383,8 @@ void AppendFmt(StrBuf<C> &sb, FmtString<std::type_identity_t<A>...> fmt,
         ++j;
       int prec = -1;
       size_t k = i + 1;
+      if (k < j && f[k] == ':')
+        ++k; // "{:.N}" precision form
       if (k < j && f[k] == '.')
         ++k;
       if (k < j) {
