@@ -403,7 +403,7 @@ template <typename FnT>
 auto Result<T, E>::MapErr(FnT&& fn) && {
     using E2 = std::remove_cvref_t<std::invoke_result_t<FnT, E&&>>;
     if (ok_) return Result<T, E2>::MakeOk(std::move(*ValPtr()));
-    return Result<T, E2>::MakeErr(fn(std::move(*ErrPtr()));
+    return Result<T, E2>::MakeErr(fn(std::move(*ErrPtr())));
 }
 
 template <typename T, typename E>

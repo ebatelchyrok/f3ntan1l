@@ -104,14 +104,8 @@ pub fn name_convention_links(
         .collect();
     hits.sort();
     hits.dedup();
-    hits
-        .into_iter()
-        .map(|m| {
-            Fact::heuristic(
-                m.clone(),
-                format!("name-convention:{ability_raw}->{m}"),
-            )
-        })
+    hits.into_iter()
+        .map(|m| Fact::heuristic(m.clone(), format!("name-convention:{ability_raw}->{m}")))
         .collect()
 }
 
@@ -166,22 +160,22 @@ pub fn kv_modifier_links(
         }
     }
     mods.sort();
-    mods
-        .into_iter()
-        .map(|m| Fact::kv(m.clone(), format!("{ability_raw}:AbilityModifierSupportValue->{m}")))
+    mods.into_iter()
+        .map(|m| {
+            Fact::kv(
+                m.clone(),
+                format!("{ability_raw}:AbilityModifierSupportValue->{m}"),
+            )
+        })
         .collect()
 }
 
 /// Curated `abilityModifiers` pins. Curated facts.
-pub fn pinned_modifier_links(
-    ability_raw: &str,
-    pins: &AbilityModifierPins,
-) -> Vec<Fact<String>> {
+pub fn pinned_modifier_links(ability_raw: &str, pins: &AbilityModifierPins) -> Vec<Fact<String>> {
     let mut mods: Vec<String> = pins.get(ability_raw).cloned().unwrap_or_default();
     mods.sort();
     mods.dedup();
-    mods
-        .into_iter()
+    mods.into_iter()
         .map(|m| Fact::curated(m.clone(), format!("abilityModifiers:{ability_raw}->{m}")))
         .collect()
 }
@@ -198,7 +192,11 @@ pub fn ability_modifier_links(
     let mut seen: HashSet<String> = HashSet::new();
     for f in pinned_modifier_links(ability_raw, pins)
         .into_iter()
-        .chain(block.map(|b| kv_modifier_links(ability_raw, b, known)).unwrap_or_default())
+        .chain(
+            block
+                .map(|b| kv_modifier_links(ability_raw, b, known))
+                .unwrap_or_default(),
+        )
         .chain(name_convention_links(ability_raw, known))
     {
         if seen.insert(f.value.clone()) {
@@ -255,9 +253,7 @@ pub fn nuke_from_kv(ability_raw: &str, block: &OrderedMap) -> Fact<bool> {
             damage = spec.iter().any(|(_, sub)| match sub {
                 Kv::Table(t) => t
                     .iter()
-                    .filter(|(k, _)| {
-                        *k != "var_type" && k.to_lowercase().contains("damage")
-                    })
+                    .filter(|(k, _)| *k != "var_type" && k.to_lowercase().contains("damage"))
                     .any(|(_, v)| entry_damage(v)),
                 Kv::Str(s) => has_nonzero_number(s),
             });
@@ -305,7 +301,9 @@ pub fn roles_from_effects(
                 if !disables.contains(st) {
                     disables.push(st.clone());
                 }
-                if disable_src.map(|f: &Fact<String>| !f.source.is_trusted()).unwrap_or(true)
+                if disable_src
+                    .map(|f: &Fact<String>| !f.source.is_trusted())
+                    .unwrap_or(true)
                     && link.source.is_trusted()
                 {
                     disable_src = Some(link);
@@ -314,7 +312,9 @@ pub fn roles_from_effects(
         }
         let take = |slot: &mut Option<&Fact<String>>, want: &str| {
             if sem.roles.iter().any(|r| r == want)
-                && slot.map(|f: &Fact<String>| !f.source.is_trusted()).unwrap_or(true)
+                && slot
+                    .map(|f: &Fact<String>| !f.source.is_trusted())
+                    .unwrap_or(true)
                 && link.source.is_trusted()
             {
                 *slot = Some(link);
@@ -332,7 +332,9 @@ pub fn roles_from_effects(
                 link.source,
                 format!("{ability_raw}:{name} via {} ({})", link.value, link.detail),
             ),
-            None if value => Fact::heuristic(true, format!("{ability_raw}:{name} via untrusted link")),
+            None if value => {
+                Fact::heuristic(true, format!("{ability_raw}:{name} via untrusted link"))
+            }
             None => no_role(&format!("{ability_raw}:no {name} in effects")),
         }
     };
@@ -403,7 +405,9 @@ mod tests {
             let s = &rest[i + 1..];
             if let Some(end) = s.find('"') {
                 let lit = &s[..end];
-                if lit.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+                if lit
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
                     && !out.contains(&lit.to_string())
                 {
                     out.push(lit.to_string());
@@ -420,8 +424,9 @@ mod tests {
     #[test]
     fn cue_table_rows_reference_existing_modifiers() {
         let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
-        let cue = std::fs::read_to_string(format!("{root}/tools/codegen-cue/canonical_effects.cue"))
-            .expect("canonical_effects.cue must be readable");
+        let cue =
+            std::fs::read_to_string(format!("{root}/tools/codegen-cue/canonical_effects.cue"))
+                .expect("canonical_effects.cue must be readable");
         let lits = cue_modifier_literals(&cue);
         assert!(!lits.is_empty(), "CUE table must pin at least one modifier");
         let dom = std::fs::read_to_string(format!(
@@ -429,7 +434,9 @@ mod tests {
         ))
         .expect("domain_ids.gen.hpp must be readable");
         let buffs: std::collections::HashSet<String> =
-            crate::report::parse_enum_idents(&dom, "BuffId").into_iter().collect();
+            crate::report::parse_enum_idents(&dom, "BuffId")
+                .into_iter()
+                .collect();
         assert!(!buffs.is_empty(), "BuffId enum must parse");
         for m in &lits {
             let stem = m.strip_prefix("modifier_").unwrap_or(m);
@@ -444,10 +451,12 @@ mod tests {
     #[test]
     fn lion_voodoo_is_disable_hex() {
         // QA: LionVoodoo → Disable(Hex); link is a Curated pin.
-        let pins: AbilityModifierPins =
-            [("lion_voodoo".to_string(), vec!["modifier_lion_voodoo".to_string()])]
-                .into_iter()
-                .collect();
+        let pins: AbilityModifierPins = [(
+            "lion_voodoo".to_string(),
+            vec!["modifier_lion_voodoo".to_string()],
+        )]
+        .into_iter()
+        .collect();
         let sem = table(&[("modifier_lion_voodoo", &["Hexed"], &[])]);
         let links = ability_modifier_links("lion_voodoo", None, &pins, &known(&[]));
         assert_eq!(links.len(), 1);
@@ -472,10 +481,12 @@ mod tests {
         let nuke = nuke_from_kv("lion_impale", ab);
         assert!(nuke.value);
         assert_eq!(nuke.source, FactSource::Kv);
-        let pins: AbilityModifierPins =
-            [("lion_impale".to_string(), vec!["modifier_lion_impale".to_string()])]
-                .into_iter()
-                .collect();
+        let pins: AbilityModifierPins = [(
+            "lion_impale".to_string(),
+            vec!["modifier_lion_impale".to_string()],
+        )]
+        .into_iter()
+        .collect();
         let sem = table(&[("modifier_lion_impale", &["Stunned"], &[])]);
         let links = ability_modifier_links("lion_impale", Some(ab), &pins, &known(&[]));
         let inf = roles_from_effects("lion_impale", &links, &sem);
@@ -486,10 +497,12 @@ mod tests {
     #[test]
     fn lion_mana_drain_is_not_disable() {
         // QA: LionManaDrain → not Disable (drain has no CC state).
-        let pins: AbilityModifierPins =
-            [("lion_mana_drain".to_string(), vec!["modifier_lion_mana_drain".to_string()])]
-                .into_iter()
-                .collect();
+        let pins: AbilityModifierPins = [(
+            "lion_mana_drain".to_string(),
+            vec!["modifier_lion_mana_drain".to_string()],
+        )]
+        .into_iter()
+        .collect();
         let sem = table(&[("modifier_lion_mana_drain", &[], &[])]);
         let links = ability_modifier_links("lion_mana_drain", None, &pins, &known(&[]));
         let inf = roles_from_effects("lion_mana_drain", &links, &sem);
@@ -500,10 +513,12 @@ mod tests {
     #[test]
     fn sheepstick_is_disable_hex_silence_disarm() {
         // QA: Sheepstick → Disable(Hex, Silence, Disarm).
-        let pins: AbilityModifierPins =
-            [("item_sheepstick".to_string(), vec!["modifier_sheepstick_debuff".to_string()])]
-                .into_iter()
-                .collect();
+        let pins: AbilityModifierPins = [(
+            "item_sheepstick".to_string(),
+            vec!["modifier_sheepstick_debuff".to_string()],
+        )]
+        .into_iter()
+        .collect();
         let sem = table(&[(
             "modifier_sheepstick_debuff",
             &["Hexed", "Silenced", "Disarmed"],
@@ -568,9 +583,7 @@ mod tests {
     #[test]
     fn kv_modifier_support_value_is_kv_link() {
         // AbilityModifierSupportValue naming a known modifier is a Kv link.
-        let b = block(
-            "\"lion_voodoo\" {\"AbilityModifierSupportValue\" \"modifier_lion_voodoo\"}",
-        );
+        let b = block("\"lion_voodoo\" {\"AbilityModifierSupportValue\" \"modifier_lion_voodoo\"}");
         let ab = b.get_table("lion_voodoo").unwrap();
         let links = kv_modifier_links("lion_voodoo", ab, &known(&["modifier_lion_voodoo"]));
         assert_eq!(links.len(), 1);
