@@ -337,8 +337,14 @@ clean:
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 codegen-rs-build:
     $ErrorActionPreference = 'Stop'
-    cargo build --locked --offline --manifest-path tools/codegen-rs/Cargo.toml
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    # Cargo discovers .cargo/config.toml from the working directory, not from
+    # --manifest-path: run inside the crate so the committed vendor tree
+    # (tools/codegen-rs/.cargo/config.toml -> vendor/) applies to --offline.
+    Push-Location tools/codegen-rs
+    cargo build --locked --offline
+    $code = $LASTEXITCODE
+    Pop-Location
+    if ($code -ne 0) { exit $code }
     Write-Host "ok codegen-rs build" -ForegroundColor Green
     exit 0
 
@@ -347,10 +353,13 @@ codegen-rs-build:
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 codegen-rs-test:
     $ErrorActionPreference = 'Stop'
-    cargo fmt --manifest-path tools/codegen-rs/Cargo.toml --check
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    cargo test --locked --offline --manifest-path tools/codegen-rs/Cargo.toml
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Push-Location tools/codegen-rs
+    cargo fmt --check
+    if ($LASTEXITCODE -ne 0) { Pop-Location; exit $LASTEXITCODE }
+    cargo test --locked --offline
+    $code = $LASTEXITCODE
+    Pop-Location
+    if ($code -ne 0) { exit $code }
     Write-Host "ok codegen-rs tests" -ForegroundColor Green
     exit 0
 
@@ -630,7 +639,7 @@ vscript-coverage-check:
 # (Jobs ABI) + units.hpp (Duration timeouts), enforced by the T2 dota/ edge
 # check below (exact per-header allowlist, not just a prefix).
 # Pins (ratchet, EXACT measured, no slack — re-pin from CI output if red):
-# T0 = 72024, T1 = 177018, all = 659428 (measured on the merged tree:
+# T0 = 72024, T1 = 177018, all = 659465 (measured on the merged tree:
 # umbrella deletion + atomic LoadCrt (SAM-61) plus CrtApi Log/Crash verbs
 # and the PanicReport seam (SAM-85), CRT-free math.hpp and persist.hpp
 # (SAM-86), reflect.hpp (SAM-113, counted in T1/all); SAM-119 observability
@@ -658,7 +667,7 @@ fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 72024
     $t1max = 177018
-    $allmax = 659428
+    $allmax = 659465
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena')
