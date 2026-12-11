@@ -620,3 +620,130 @@ dota::Task<void> ApplyDecisions(PushState& st) {
 `GameTickScheduler`, игровой поток не блокируется; `Close()` в `OnUnload`
 будит ждущих `stopped`. Мьютекс здесь не нужен: очередь сама
 синхронизирует передачу.
+
+## 19. Прерывание каста / удержание ченнелинга
+
+```cpp
+// using namespace dota;
+
+void Tick(CHero me, CNPC target) {
+  auto ult = me.Ultimate();
+  if (!ult)
+    return;
+  switch (channel::GateChannel(me, ult)) {
+  case channel::ChannelVerdict::Free: {
+    // Ченнелинг не начат и зона безопасна — можно стартовать.
+    auto can = ult.CanCast(me, target); // fn::Result<bool, CastError>
+    if (can.IsOk() && can.Value())
+      ult.CastTarget(target, Enum::OrderPriority::ComboCast);
+    break;
+  }
+  case channel::ChannelVerdict::Cast:
+    // Активно ченнелим в безопасности — держим, ничего не трогаем.
+    break;
+  case channel::ChannelVerdict::Wait:
+    // Фаза каста в безопасности либо стартовать рано — ждём следующий тик.
+    break;
+  case channel::ChannelVerdict::Cancel:
+    // Стан/хекс/сало, враги вплотную на лоу-HP, смерть — рвём каст.
+    me.Stop(Enum::OrderPriority::ComboCast);
+    break;
+  }
+}
+```
+
+Контракт вердикта (`dota/channel_state.hpp`): `Free` — каста нет и
+безопасно; `Wait` — фаза каста в безопасности либо стартовать рано
+(держать, не отменять); `Cast` — ченнелим в безопасности (держать);
+`Cancel` — ченнелим/стартуем, но надо рвать (хард-контроль, небезопасная
+зона, `!me`/`!IsAlive`). Реакция-буфер `extra` по умолчанию `0.15_s`
+переходит в дистанцию через текущую скорость. Ноль ABI, ноль аллокаций.
+
+## 20. Поиск цели
+
+```cpp
+// using namespace dota;
+
+class Hunter {
+  targeting::TargetLock lock_{};
+
+public:
+  void Tick(CHero me) {
+    // Роль задаёт шкалу скоринга: Damage — добить, Disable — контроль,
+    // Save — пил союзника, SplitPush — пуш.
+    auto pick = targeting::BestTarget(me, targeting::HuntRole::Damage, lock_);
+    if (!pick.HasValue())
+      return;
+    CNPC target = pick->target; // CHero в CNPC неявно
+    if (!target || !target.IsAlive())
+      return;
+    (void)pick->switched; // true — лок сменился в этом тике
+    TryHex(me, target);
+  }
+};
+```
+
+`BestTarget` возвращает `fn::Option<targeting::TargetPick>` (`target`,
+`score`, `switched`); пусто — нет видимых живых врагов. Лок липкий:
+старая цель держится, пока новая не станет строго лучше на 20% вне
+окна 0.35 с — комбо не прыгает между целями каждый тик. `lock_` — член
+плагина (POD, HotState-compatible). Сброс при смене плана —
+`targeting::Reset(lock_)`. Отдельные кандидаты без лока —
+`targeting::ScoreCandidate(me, enemy, role, now)` + `StyleFor(role)`.
+
+## 21. Таймеры и корутины
+
+Три инструмента от простого к сложному, все без колбэков и потоков:
+
+```cpp
+// using namespace dota;
+
+// 1. Периодический гейт — член плагина, не временный объект.
+class Sentry {
+  script::Every scan_{0.25_s}; // период — Duration, часы — GameTime
+  fn::Sleeper gate_{};         // то же через fn:: без script.hpp
+
+public:
+  void Tick(CHero me) {
+    if (scan_.Due()) { /* ... */ }          // раз в 0.25 с
+    if (gate_.TryAcquire(0.5_s)) { /* ... */ } // кулдаун 0.5 с
+  }
+};
+
+// 2. Корутина: шаг в тик + ожидание условия с таймаутом.
+// co_await даёт Result: IsErr — отмена/остановка, Value — итог ожидания.
+Task<void> WatchStun(CNPC foe) {
+  if (auto w = co_await WaitTicks{2}; w.IsErr()) // пропустить 2 тика
+    co_return;
+  // Лямбда переоценивается каждый тик; таймаут явный: false вместо
+  // вечного висения.
+  auto stunned = co_await WaitUntil{[&] { return foe.IsStunned(); }, 0.5_s};
+  if (stunned.IsErr() || !stunned.Value())
+    co_return;
+  // ... добить, пока стан
+}
+
+// 3. Каст как awaitable: приказ уходит на следующем тике, co_await ждёт
+// фазу/КД и возвращает типизированную причину отказа.
+Task<void> HexCast(CHero me, CNPC foe) {
+  auto hex = me.Item<items::Sheepstick>();
+  if (!hex.HasValue())
+    co_return;
+  fn::Result<bool, CastError> r = co_await hex->RawAbility().CastVerified(foe);
+  if (r.IsErr()) { /* r.Error(): NotReady / InvalidTarget / ... */ }
+}
+```
+
+Правила:
+
+- Корутины — только `dota::Task`, никогда `fn::Option`/`Result` как
+  корутина (`await_transform` для чужих awaitable удалён — молчаливого
+  обрезания тела не будет, будет ошибка компиляции).
+- `WaitUntil`/`WaitTicks`/`CastOn`-awaitable — GameTick-аффинны
+  (`kNeedsMainTick`): живут и шагаются на игровом потоке, `Join` по ним
+  только вне main.
+- `OnUnload`: `stop_.request_stop()` + `task_.Cancel()` (см. §11).
+  `Join/JoinAll` на main thread запрещены (FN_ASSERT).
+- Воркер-пул (`fn::spawn`, `Jobs::ParallelFor`) читает мир/считает,
+  но не трогает orders/UI/menu/render — коммит только на main tick
+  (см. §9 и §18).
