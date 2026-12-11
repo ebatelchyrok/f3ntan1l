@@ -186,7 +186,7 @@ inline fn::Option<Vector> WardSpot(Vector zone, bool sentry) noexcept {
         if (local_team != Enum::TeamNum::None && w.Team() == local_team) {
           continue;
         }
-        score += cand.Dist2D(w.Pos().ValueOr(Vector{})) * 0.25f;
+        score += cand.Dist2D(w.Pos()) * 0.25f;
       }
     }
     if (!best.HasValue() || score > best_score) {

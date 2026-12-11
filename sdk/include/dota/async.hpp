@@ -540,6 +540,10 @@ struct WaitTicks : fn::exec::detail::SenderTag {
 
     uint32_t ticks = 1;
 
+    // Explicit ctor (not aggregate init): the SenderTag base disqualifies
+    // the struct as an aggregate on MSVC, like WaitUntil below.
+    WaitTicks(uint32_t t = 1) noexcept : ticks(t) {}
+
     template <typename Rcvr>
     struct Op {
         uint32_t left = 0;
@@ -584,6 +588,10 @@ struct WaitSeconds : fn::exec::detail::SenderTag {
     static constexpr bool kNeedsMainTick = true;
 
     float seconds = 0.0f;
+
+    // Explicit ctor (not aggregate init): the SenderTag base disqualifies
+    // the struct as an aggregate on MSVC, like WaitUntil below.
+    WaitSeconds(float s = 0.0f) noexcept : seconds(s) {}
 
     template <typename Rcvr>
     struct Op {
@@ -631,6 +639,10 @@ struct WaitDuration : fn::exec::detail::SenderTag {
     static constexpr bool kNeedsMainTick = true;
 
     Duration duration{};
+
+    // Explicit ctor (not aggregate init): the SenderTag base disqualifies
+    // the struct as an aggregate on MSVC, like WaitUntil below.
+    WaitDuration(Duration d) noexcept : duration(d) {}
 
     template <typename Rcvr>
     auto Connect(Rcvr rcvr) && noexcept {
@@ -728,6 +740,13 @@ struct CastSender : fn::exec::detail::SenderTag {
     CNPC target{};
     bool has_target = false;
     bool has_pos = false;
+
+    // Explicit ctor (not aggregate init): the SenderTag base disqualifies
+    // the struct as an aggregate on MSVC, like WaitUntil below.
+    CastSender(CAbility ability, Vector pos, CNPC target, bool has_target,
+               bool has_pos) noexcept
+        : ability(ability), pos(pos), target(target), has_target(has_target),
+          has_pos(has_pos) {}
 
     template <typename Rcvr>
     struct Op {
