@@ -1,0 +1,155 @@
+# API: `sdk/include/dota/play.hpp`
+
+## `dota::play::CastStep::DidIssue`
+
+```cpp
+constexpr bool DidIssue() const noexcept { return next != NextCast::Cannot; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::play::LaneOf`
+
+```cpp
+inline LaneId LaneOf(Vector pos) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::play::InCone`
+
+```cpp
+inline bool InCone(const CNPC &from, Vector point, AngleDeg half, Distance range) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::play::InConeOf`
+
+```cpp
+inline bool InConeOf(const CNPC &from, const CEntity &target, AngleDeg half, Distance range) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::play::Lead`
+
+```cpp
+inline Vector Lead(const CNPC &target, Duration travel) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::play::RankOf`
+
+```cpp
+inline DispelRank RankOf(const CAbility &spell) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::play::When`
+
+```cpp
+inline Arrival When(const CAbility &spell, const CNPC &caster, const CNPC &target) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::play::Fight`
+
+```cpp
+inline Engagement Fight(const CNPC &self, const CNPC &target) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::play::MatchesRole`
+
+```cpp
+inline bool MatchesRole(const CAbility &spell, SpellRole role) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::play::BestSpell`
+
+```cpp
+inline fn::Option<CAbility> BestSpell(const CNPC &caster, const CNPC &target, SpellRole role) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::play::Commit`
+
+```cpp
+inline CastStep Commit(const CAbility &spell, const CNPC &caster, const CNPC &target, Enum::OrderPriority prio = Enum::OrderPriority::ComboCast) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::play::RankOf`
+
+```cpp
+template <typename Spell> inline DispelRank RankOf(const Spell &spell) noexcept requires requires { spell.RawAbility(); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::play::When`
+
+```cpp
+template <typename Spell> inline Arrival When(const Spell &spell, const CNPC &caster, const CNPC &target) noexcept requires requires { spell.RawAbility(); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::play::Commit`
+
+```cpp
+template <typename Spell> inline CastStep Commit(const Spell &spell, const CNPC &caster, const CNPC &target, Enum::OrderPriority prio = Enum::OrderPriority::ComboCast) noexcept requires requires { spell.RawAbility(); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO

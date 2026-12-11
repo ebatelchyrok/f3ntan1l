@@ -1,0 +1,353 @@
+# API: `sdk/include/dota/orders.hpp`
+
+## `dota::orders::OrderTag::IsValid`
+
+```cpp
+constexpr bool IsValid() const noexcept { return seq != 0; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::NextOrderSeq`
+
+```cpp
+inline uint32_t NextOrderSeq() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::NextTag`
+
+```cpp
+inline OrderTag NextTag(uint32_t module = 0) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::TagHash`
+
+```cpp
+inline Hash32 TagHash(OrderTag tag) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::OrderBuilder::ToAbi`
+
+```cpp
+TaggedOrderAbi ToAbi(OrderTag tag, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::RequiredArgs`
+
+```cpp
+inline uint8_t RequiredArgs(Enum::UnitOrder order) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::FindDescriptor`
+
+```cpp
+inline const Enum::OrderDescriptor * FindDescriptor(Enum::UnitOrder order) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::ReviewOrder`
+
+```cpp
+inline OrderStageEvent ReviewOrder(const OrderBuilder &proposal, bool under_manual_override, bool claimed_by_other) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::ResolveStage`
+
+```cpp
+inline fn::Result<OrderReceipt, OrderError> ResolveStage(OrderStageEvent &ev) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::SubmitTagged`
+
+```cpp
+inline bool SubmitTagged(const TaggedOrderAbi &ord) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::ReleaseUnit`
+
+```cpp
+inline void ReleaseUnit(CEntity unit, uint64_t owner_token) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::IsUnitClaimedByOther`
+
+```cpp
+inline bool IsUnitClaimedByOther(CEntity unit, uint64_t owner_token) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::PlannerSubmitIntent`
+
+```cpp
+inline bool PlannerSubmitIntent(CEntity unit, uint8_t channel_mask, int32_t priority, uint64_t scope_id, const OrderEvent &order) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::PlannerIsScopePreempted`
+
+```cpp
+inline bool PlannerIsScopePreempted(uint64_t scope_id) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::PlannerReleaseScope`
+
+```cpp
+inline void PlannerReleaseScope(uint64_t scope_id) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::UnitLeaseGuard::unit_`
+
+```cpp
+UnitLeaseGuard(CEntity unit, uint64_t owner_token, int32_t priority, Duration duration = Duration{0.25f}) noexcept : unit_(unit), owner_token_(owner_token) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::UnitLeaseGuard::Acquired`
+
+```cpp
+bool Acquired() const noexcept { return acquired_; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::UnitLeaseGuard::Release`
+
+```cpp
+void Release() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::SubmitGated`
+
+```cpp
+inline fn::Result<OrderReceipt, OrderError> SubmitGated(const OrderBuilder &proposal, const OrderGatePolicy &policy, bool under_manual_override, bool claimed_by_other, int32_t budget_left) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::SubmitSender::Op::Start`
+
+```cpp
+void Start() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::SubmitSender::Op::Dispatch`
+
+```cpp
+static void Dispatch(void *ctx) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::SubmitSender::Connect`
+
+```cpp
+template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::SubmitSender::Connect`
+
+```cpp
+template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) const &noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::SubmitAsync`
+
+```cpp
+inline SubmitSender SubmitAsync(const OrderBuilder &b, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::draft_detail::ArgsOf`
+
+```cpp
+template <Enum::UnitOrder K> consteval uint8_t ArgsOf() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::draft_detail::Move`
+
+```cpp
+inline Draft<Enum::UnitOrder::MoveToPosition> Move(CEntity issuer, WorldPos pos) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::draft_detail::Attack`
+
+```cpp
+inline Draft<Enum::UnitOrder::AttackTarget> Attack(CEntity issuer, CEntity target) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::draft_detail::CastTarget`
+
+```cpp
+inline Draft<Enum::UnitOrder::CastTarget> CastTarget(CEntity issuer, CAbility ability, CEntity target) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::draft_detail::CastPosition`
+
+```cpp
+inline Draft<Enum::UnitOrder::CastPosition> CastPosition(CEntity issuer, CAbility ability, WorldPos pos) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::draft_detail::CastNoTarget`
+
+```cpp
+inline Draft<Enum::UnitOrder::CastNoTarget> CastNoTarget(CEntity issuer, CAbility ability) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::draft_detail::Hold`
+
+```cpp
+inline Draft<Enum::UnitOrder::HoldPosition> Hold(CEntity issuer) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::orders::draft_detail::Stop`
+
+```cpp
+inline Draft<Enum::UnitOrder::Stop> Stop(CEntity issuer) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
