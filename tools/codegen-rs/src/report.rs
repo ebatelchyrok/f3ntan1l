@@ -706,12 +706,19 @@ mod tests {
 
     #[test]
     fn enum_parse_and_collision_tails() {
-        let h = "enum class SpecialKey : uint32_t {\n    Radius = 0x1u,\n    Movespeed_2 = 0x2u,\n};\n";
+        let h =
+            "enum class SpecialKey : uint32_t {\n    Radius = 0x1u,\n    Movespeed_2 = 0x2u,\n};\n";
         let idents = parse_enum_idents(h, "SpecialKey");
-        assert_eq!(idents, vec!["Movespeed_2".to_string(), "Radius".to_string()]);
+        assert_eq!(
+            idents,
+            vec!["Movespeed_2".to_string(), "Radius".to_string()]
+        );
         assert!(parse_enum_idents(h, "AbilityId").is_empty());
         let tails = collision_tails(&idents);
-        assert_eq!(tails, vec![("Movespeed_2".to_string(), "Movespeed".to_string())]);
+        assert_eq!(
+            tails,
+            vec![("Movespeed_2".to_string(), "Movespeed".to_string())]
+        );
     }
 
     #[test]
