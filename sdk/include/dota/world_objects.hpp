@@ -467,7 +467,7 @@ public:
     ev.order = OrderType::MoveToTarget;
     ev.issuer = unit.Id();
     ev.target_unit = h_;
-    ev.target_pos = Pos();
+    ev.target_pos = Pos().ValueOr(Vector{});
     ev.queue = queue;
     detail::g_Api->Order_Submit(
         ev, static_cast<int32_t>(Enum::OrderPriority::StandardCast),

@@ -20,6 +20,8 @@
 #include <dota/pred.hpp>
 #include <dota/units.hpp>
 #include <fn/match.hpp>
+#include <fn/sync.hpp>
+#include <fn/sync_send.hpp>
 #include <fn/variant.hpp>
 #include <fn/vec.hpp>
 
@@ -437,5 +439,30 @@ static_assert(kHasOnEventName<ProbeOverhead>);
 static_assert(HasAnyOnEvent<ProbeOverhead>);
 static_assert(HasOnEvent<ProbeOverhead, OverheadEvent>);
 static_assert(!HasOnEvent<ProbeOverhead, EntityHurtEvent>);
+
+// SAM-122: блокирующий Lock только с тегом воркера; Lock() без тега не
+// компилируется (deleted-сигнатура с подсказкой), на игровом потоке — TryLock.
+// Sender'ы приёма — GameTick-affine (Task их await'ит), пул — только AsyncSlot.
+static_assert(requires(fn::Mutex& m, fn::WorkerTag t) { m.Lock(t); });
+static_assert(!requires(fn::Mutex& m) { m.Lock(); });
+static_assert(requires(fn::Mutex& m) { m.TryLock(); });
+static_assert(requires(fn::Mutex& m) { m.Unlock(); });
+static_assert(requires(fn::Once& o) { o.TryCallOnce([]() noexcept {}); });
+static_assert(requires(fn::Once& o) { o.IsDone(); });
+static_assert(requires(fn::Channel<uint32_t, 8>& ch) { ch.TrySend(1u); });
+static_assert(requires(fn::Channel<uint32_t, 8>& ch) { ch.Recv(); });
+static_assert(requires(fn::Channel<uint32_t, 8>& ch) { ch.RecvSender(); });
+static_assert(requires(fn::Channel<uint32_t, 8>& ch) { ch.Close(); });
+static_assert(requires(fn::Event& e) { e.Fire(); });
+static_assert(requires(fn::Event& e) { e.Wait(); });
+static_assert(requires(fn::Latch& l) { l.CountDown(); });
+static_assert(requires(fn::Latch& l) { l.Wait(); });
+static_assert(requires(fn::AtomicCell<uint64_t>& c) {
+  c.Store(uint64_t{1});
+  c.Load();
+});
+static_assert(requires(fn::AtomicCell<uint64_t>& c, uint64_t& e) {
+  c.CompareExchange(e, uint64_t{2});
+});
 
 } // namespace
