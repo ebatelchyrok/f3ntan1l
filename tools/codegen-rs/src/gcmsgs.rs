@@ -93,7 +93,10 @@ fn check_and_render(
     }
     for e in roster {
         if !fields_text.contains(&format!("namespace {}_fields {{", e.msg)) {
-            return Err(format!("roster msg '{}' has no {}_fields namespace", e.msg, e.msg));
+            return Err(format!(
+                "roster msg '{}' has no {}_fields namespace",
+                e.msg, e.msg
+            ));
         }
         if !enums_text.contains(&format!("enum class {}", e.id_enum)) {
             return Err(format!("roster id enum '{}' not found", e.id_enum));

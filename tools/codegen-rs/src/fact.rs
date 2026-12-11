@@ -47,10 +47,7 @@ impl FactSource {
     /// Heuristic and third-party facts are untrusted: they must not enter
     /// the public API without a CUE pin (codegen_v4.md §1 п.3).
     pub fn is_trusted(self) -> bool {
-        !matches!(
-            self,
-            FactSource::Heuristic | FactSource::ThirdParty
-        )
+        !matches!(self, FactSource::Heuristic | FactSource::ThirdParty)
     }
 }
 

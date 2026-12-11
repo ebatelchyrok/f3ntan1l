@@ -187,7 +187,10 @@ pub fn infer_special_type_fact(
     }
     // Rule 2 (declared non-integer `var_type`) or rule 5.
     if let Some(vt) = var.and_then(|v| v.var_type.as_deref()) {
-        return Fact::kv("float".to_string(), format!("var-type:{}", vt.to_lowercase()));
+        return Fact::kv(
+            "float".to_string(),
+            format!("var-type:{}", vt.to_lowercase()),
+        );
     }
     Fact::heuristic("float".to_string(), "float-fallback")
 }
@@ -287,7 +290,7 @@ fn collect_block_vars(block: &kv::OrderedMap, vars: &mut HashMap<String, VarInfo
                     _ => None,
                 };
                 for (k, v) in m.iter() {
-                    if discover::ABILITY_SPECIAL_META_KEYS.contains(&k.as_str()) {
+                    if discover::ABILITY_SPECIAL_META_KEYS.contains(&k) {
                         continue;
                     }
                     if let kv::Kv::Str(s) = v {
@@ -623,7 +626,10 @@ mod tests {
     }
 
     fn pins_of(t: &KindTables) -> HashMap<&str, &str> {
-        t.pins.iter().map(|p| (p.key.as_str(), p.rtype.as_str())).collect()
+        t.pins
+            .iter()
+            .map(|p| (p.key.as_str(), p.rtype.as_str()))
+            .collect()
     }
 
     fn vars_of(pairs: &[(&str, Option<&str>, bool, bool)]) -> HashMap<String, VarInfo> {
@@ -744,9 +750,10 @@ mod tests {
         // End-to-end: pins plus game data (var_type, %, confirmed nouns)
         // render Bool/Int/Percent/Speed/Distance rows through emit_kinds.
         let t = KindTables {
-            pins: vec![
-                TypePin { key: "blink_range".to_string(), rtype: "Distance".to_string() },
-            ],
+            pins: vec![TypePin {
+                key: "blink_range".to_string(),
+                rtype: "Distance".to_string(),
+            }],
             force_float: vec![],
             bool_prefixes: vec![],
             qualifiers: vec!["bonus".to_string()],
@@ -800,7 +807,11 @@ mod tests {
         let f = infer_special_type_fact("radius", &pins, &GameFacts::empty(), &t);
         assert_eq!(f.value, "float");
         assert_eq!(f.source, crate::fact::FactSource::Heuristic);
-        assert!(f.detail.contains("distance-noun:radius"), "detail: {}", f.detail);
+        assert!(
+            f.detail.contains("distance-noun:radius"),
+            "detail: {}",
+            f.detail
+        );
         assert!(f.detail.contains("unconfirmed"), "detail: {}", f.detail);
     }
 
@@ -834,9 +845,18 @@ mod tests {
         let t = tables();
         let pins = pins_of(&t);
         let empty = GameFacts::empty();
-        assert_eq!(infer_special_type("blink_range", &pins, &empty, &t), "Distance");
-        let g_int = game_with(vars_of(&[("max_stacks", Some("FIELD_INTEGER"), true, false)]), &[]);
-        assert_eq!(infer_special_type("max_stacks", &pins, &g_int, &t), "int32_t");
+        assert_eq!(
+            infer_special_type("blink_range", &pins, &empty, &t),
+            "Distance"
+        );
+        let g_int = game_with(
+            vars_of(&[("max_stacks", Some("FIELD_INTEGER"), true, false)]),
+            &[],
+        );
+        assert_eq!(
+            infer_special_type("max_stacks", &pins, &g_int, &t),
+            "int32_t"
+        );
         let g_pct = game_with(HashMap::new(), &["movespeed_bonus_when_empty_pct"]);
         assert_eq!(
             infer_special_type("movespeed_bonus_when_empty_pct", &pins, &g_pct, &t),
@@ -844,8 +864,14 @@ mod tests {
         );
         let g_speed = game_with(vars_of(&[("speed", None, true, false)]), &[]);
         assert_eq!(infer_special_type("speed", &pins, &g_speed, &t), "Speed");
-        assert_eq!(infer_special_type("crit_chance", &pins, &empty, &t), "float");
-        assert_eq!(infer_special_type("mystery_xyz", &pins, &empty, &t), "float");
+        assert_eq!(
+            infer_special_type("crit_chance", &pins, &empty, &t),
+            "float"
+        );
+        assert_eq!(
+            infer_special_type("mystery_xyz", &pins, &empty, &t),
+            "float"
+        );
     }
 
     #[test]
@@ -868,8 +894,14 @@ mod tests {
         // and byte-identical reruns (the pipeline renders twice).
         let t = KindTables {
             pins: vec![
-                TypePin { key: "movespeed_bonus_when_empty_pct".to_string(), rtype: "Percent".to_string() },
-                TypePin { key: "blink_range".to_string(), rtype: "Distance".to_string() },
+                TypePin {
+                    key: "movespeed_bonus_when_empty_pct".to_string(),
+                    rtype: "Percent".to_string(),
+                },
+                TypePin {
+                    key: "blink_range".to_string(),
+                    rtype: "Distance".to_string(),
+                },
             ],
             force_float: vec![],
             bool_prefixes: vec![],
@@ -904,9 +936,9 @@ mod tests {
         assert!(out.starts_with(&head));
         assert!(out.ends_with(TRAILER));
         assert!(out.contains("    Percent,\n"));
-        assert!(out.contains(
-            "SpecialKindType<SpecialValueKind::Percent> { using Type = Percent; }"
-        ));
+        assert!(
+            out.contains("SpecialKindType<SpecialValueKind::Percent> { using Type = Percent; }")
+        );
         // Row contract: `{0xHASHu, SpecialValueKind::Kind},` lines, strictly
         // ascending by hash between HEADER and TRAILER.
         let body = &out[head.len()..out.len() - TRAILER.len()];
@@ -916,7 +948,10 @@ mod tests {
             if line.is_empty() {
                 continue;
             }
-            assert!(line.starts_with("{0x") && line.ends_with("},"), "row shape: {line}");
+            assert!(
+                line.starts_with("{0x") && line.ends_with("},"),
+                "row shape: {line}"
+            );
             hashes.push(u32::from_str_radix(&line[3..11], 16).unwrap());
         }
         assert_eq!(hashes.len(), raws.len());

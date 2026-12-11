@@ -156,7 +156,7 @@
 //   Path       GridNav::IsTraversable(pos)  GridNav::BuildPath(a, b)
 //              dota::nav:: blockers and danger polygons
 //   Names      GameLocalizer::FindAbilityName(id)  FindItemName  FindNpcName
-//              loc::Name(loc::Kind::Name, Hash("item_blink")) (table-driven)
+//              loc::Name(loc::Kind::Name, Hash(item_name)) (table-driven)
 //   Particle   Particle::Create(...)  SetControlPoint  Destroy(index)
 //   Draw       Render::Image(kind, id, pos, size)  Dim  Triangle
 //              MiniMap::Line(a, b, color)

@@ -1498,6 +1498,30 @@ struct SoAEntityView {
   size_t count = 0;
 };
 
+// SAM-124: POD-описание fused цепочки фильтров над SoA-колонками снапшота.
+// Один проход: радиус (квадрат расстояния, без sqrt), команда, флаги
+// alive/dormant/illusion/clone/hero. visible и битсеты модификаторов в SoA
+// колонках отсутствуют — они остаются вторым Where-проходом по малому
+// кандидатному множеству (см. dota::simd::SnapshotFilterRows).
+struct FilterSpec {
+  static constexpr uint8_t kTeamAny = 0;
+  static constexpr uint8_t kTeamEqual = 1;
+  static constexpr uint8_t kTeamNotEqual = 2;
+
+  bool has_radius = false;
+  float center_x = 0.0f;
+  float center_y = 0.0f;
+  float radius = 0.0f;
+  uint8_t team_mode = kTeamAny;
+  uint8_t team = 0;
+  uint32_t required_flags = 0u;
+  uint32_t forbidden_flags = 0u;
+};
+
+static_assert(std::is_trivially_copyable_v<FilterSpec>,
+              "dota::FilterSpec must stay POD for the host verb");
+static_assert(sizeof(FilterSpec) <= 32, "dota::FilterSpec must stay tiny");
+
 struct FlightRecordEntry {
   uint32_t tick = 0;
   float game_time = 0.0f;
@@ -1987,7 +2011,6 @@ using Enum::DrawFlags;
 using Enum::DrunkenBrawlerState;
 using Enum::GameMode;
 using Enum::ImmunityType;
-using Enum::KeyEvent;
 using Enum::PanelId;
 using Enum::PingType;
 using Enum::PlayerOrderIssuer;

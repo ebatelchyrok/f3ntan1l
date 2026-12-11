@@ -149,11 +149,7 @@ pub fn parse_enum_idents(text: &str, enum_name: &str) -> Vec<String> {
         let line = line.trim();
         if let Some(eq) = line.find('=') {
             let ident = line[..eq].trim();
-            if !ident.is_empty()
-                && ident
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || c == '_')
-            {
+            if !ident.is_empty() && ident.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
                 out.push(ident.to_string());
             }
         }
@@ -218,7 +214,13 @@ pub fn parse_snapshot(text: &str) -> Option<Snapshot> {
             _ => return None,
         }
     }
-    for v in [&mut s.abilities, &mut s.heroes, &mut s.items, &mut s.buffs, &mut s.talents] {
+    for v in [
+        &mut s.abilities,
+        &mut s.heroes,
+        &mut s.items,
+        &mut s.buffs,
+        &mut s.talents,
+    ] {
         v.sort();
     }
     s.specials.sort_by(|a, b| a.1.cmp(&b.1));
@@ -305,8 +307,7 @@ the public API without a CUE pin.\n\n",
     out.push_str("Facts by source:\n\n| source | facts |\n|---|---|\n");
     let mut counts = counts_by_source(&kinds, &roles);
     {
-        let mut m: HashMap<String, usize> =
-            counts.into_iter().collect();
+        let mut m: HashMap<String, usize> = counts.into_iter().collect();
         for e in &extra {
             *m.entry(e.source.clone()).or_insert(0) += 1;
         }
@@ -336,7 +337,11 @@ the public API without a CUE pin.\n\n",
         None => out.push_str("Before: no readable previous snapshot.\n"),
         Some(prev) => {
             let ptotal = prev.specials.len();
-            let pbefore = prev.specials.iter().filter(|(_, _, k)| k != "Float").count();
+            let pbefore = prev
+                .specials
+                .iter()
+                .filter(|(_, _, k)| k != "Float")
+                .count();
             let pshare = if ptotal == 0 {
                 0.0
             } else {
@@ -392,7 +397,10 @@ the public API without a CUE pin.\n\n",
                 _ => 0,
             })
             .sum();
-        out.push_str(&format!("| {role} | {before} | {} |\n", before as i64 + delta));
+        out.push_str(&format!(
+            "| {role} | {before} | {} |\n",
+            before as i64 + delta
+        ));
     }
     let mut verdicts: Vec<&FactRole> = d.fact_roles.iter().collect();
     verdicts.sort_by(|a, b| a.ability.cmp(&b.ability).then(a.role.cmp(&b.role)));
@@ -407,12 +415,7 @@ the public API without a CUE pin.\n\n",
             };
             format!(
                 "{}.{}: wrapper={} facts={} ({}){}",
-                f.ability,
-                f.role,
-                f.before,
-                f.after,
-                f.source,
-                states
+                f.ability, f.role, f.before, f.after, f.source, states
             )
         })
         .collect();
@@ -448,18 +451,27 @@ the public API without a CUE pin.\n\n",
         .collect();
     push_list(&mut out, &uitems);
     out.push_str("\n## Keys without type or name\n\n");
-    out.push_str(&format!("Specials without sourced type ({}):\n\n", untyped.len()));
+    out.push_str(&format!(
+        "Specials without sourced type ({}):\n\n",
+        untyped.len()
+    ));
     push_list(&mut out, &untyped);
     out.push('\n');
     let mut unnamed = d.unnamed.clone();
     unnamed.sort();
-    out.push_str(&format!("Canonical entries without name ({}):\n\n", unnamed.len()));
+    out.push_str(&format!(
+        "Canonical entries without name ({}):\n\n",
+        unnamed.len()
+    ));
     push_list(&mut out, &unnamed);
     out.push_str("\n## Name collisions\n\n");
     out.push_str(
         "Resolution: first insertion wins, later raw strings get a numeric\nsuffix (`_2`, `_3`, …). Canonical pins are never suffixed.\n\nSuffixed idents:\n\n",
     );
-    let citems: Vec<String> = collisions.iter().map(|(i, r)| format!("{i} ({r})")).collect();
+    let citems: Vec<String> = collisions
+        .iter()
+        .map(|(i, r)| format!("{i} ({r})"))
+        .collect();
     push_list(&mut out, &citems);
     out.push_str("\n## Diff vs previous report\n\n");
     match d.prev_text.as_deref().and_then(parse_snapshot) {
@@ -486,7 +498,7 @@ the public API without a CUE pin.\n\n",
                     out.push_str(&format!("- removed {label}: {r}\n"));
                 }
             }
-            let mut old_k: HashMap<&str, &(String, String)> = HashMap::new();
+            let mut old_k: HashMap<&str, (&String, &String)> = HashMap::new();
             for (ident, raw, kind) in &prev.specials {
                 old_k.insert(raw.as_str(), (ident, kind));
             }
@@ -596,8 +608,20 @@ mod tests {
             talents: vec![],
             kinds: vec![
                 fact("Damage", "damage", "Damage", "heuristic", "damage-head"),
-                fact("BlinkRange", "blink_range", "Distance", "curated", "pin:blink_range"),
-                fact("MysteryXyz", "mystery_xyz", "Float", "heuristic", "float-fallback"),
+                fact(
+                    "BlinkRange",
+                    "blink_range",
+                    "Distance",
+                    "curated",
+                    "pin:blink_range",
+                ),
+                fact(
+                    "MysteryXyz",
+                    "mystery_xyz",
+                    "Float",
+                    "heuristic",
+                    "float-fallback",
+                ),
             ],
             roles: vec![RoleFact {
                 ability: "lion_impale".to_string(),
@@ -682,12 +706,19 @@ mod tests {
 
     #[test]
     fn enum_parse_and_collision_tails() {
-        let h = "enum class SpecialKey : uint32_t {\n    Radius = 0x1u,\n    Movespeed_2 = 0x2u,\n};\n";
+        let h =
+            "enum class SpecialKey : uint32_t {\n    Radius = 0x1u,\n    Movespeed_2 = 0x2u,\n};\n";
         let idents = parse_enum_idents(h, "SpecialKey");
-        assert_eq!(idents, vec!["Movespeed_2".to_string(), "Radius".to_string()]);
+        assert_eq!(
+            idents,
+            vec!["Movespeed_2".to_string(), "Radius".to_string()]
+        );
         assert!(parse_enum_idents(h, "AbilityId").is_empty());
         let tails = collision_tails(&idents);
-        assert_eq!(tails, vec![("Movespeed_2".to_string(), "Movespeed".to_string())]);
+        assert_eq!(
+            tails,
+            vec![("Movespeed_2".to_string(), "Movespeed".to_string())]
+        );
     }
 
     #[test]
