@@ -1,5 +1,6 @@
 #pragma once
 
+// Сгенерировано: just gen (IR e085a2ee66f97c49, Dota build 11300839). Не править.
 // shard of the items.gen.hpp umbrella
 
 #include "dota/core_entities.hpp"

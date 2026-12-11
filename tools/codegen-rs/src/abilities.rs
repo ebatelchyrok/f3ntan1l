@@ -1512,7 +1512,7 @@ pub fn emit_ability_ids(
 mod tests {
     use super::*;
 
-    #[path = "../../tests/golden/mod.rs"]
+    #[path = "../../../tests/golden/mod.rs"]
     mod golden;
 
     #[test]

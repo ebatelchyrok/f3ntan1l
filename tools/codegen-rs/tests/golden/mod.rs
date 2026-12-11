@@ -112,7 +112,14 @@ fn render(m: &AbilityMeta, upgrades: &HashMap<String, crate::upgrades::SpecialUp
     .iter()
     .map(|(k, v)| (k.to_string(), v.to_string()))
     .collect();
-    let (group, lines) = render_ability_class(m, &sp_map, &tables(), &kinds(), &crate::kinds::GameFacts::empty(), upgrades);
+    let (group, lines) = render_ability_class(
+        m,
+        &sp_map,
+        &tables(),
+        &kinds(),
+        &crate::kinds::GameFacts::empty(),
+        upgrades,
+    );
     assert_eq!(group, m.hero_folder);
     lines.join("\n")
 }
@@ -144,14 +151,30 @@ fn golden_lion_impale() {
         &["Stunned"],
         &["Modifier_LionImpale"],
     );
-    let text = render(&m, &ups(&[("duration", vec![1.2, 1.5, 1.8, 2.1]), ("damage", vec![80.0, 140.0, 200.0, 260.0])]));
-    assert!(text.contains("class LionImpale : public dota::AbilityOf<LionImpale, dota::Target::PointOrUnit> {"));
-    assert!(text.contains("using dota::AbilityOf<LionImpale, dota::Target::PointOrUnit>::AbilityOf;"));
-    assert!(text.contains("static constexpr AbilityTraits kTraits = AbilityTrait::Nuke | AbilityTrait::Disable;"));
+    let text = render(
+        &m,
+        &ups(&[
+            ("duration", vec![1.2, 1.5, 1.8, 2.1]),
+            ("damage", vec![80.0, 140.0, 200.0, 260.0]),
+        ]),
+    );
+    assert!(text.contains(
+        "class LionImpale : public dota::AbilityOf<LionImpale, dota::Target::PointOrUnit> {"
+    ));
+    assert!(text.contains(
+        "using dota::AbilityOf<LionImpale, dota::Target::PointOrUnit>::AbilityOf;"
+    ));
+    assert!(text.contains(
+        "static constexpr AbilityTraits kTraits = AbilityTrait::Nuke | AbilityTrait::Disable;"
+    ));
     assert!(text.contains("static constexpr DisableSet kDisables = Disable::Stun;"));
-    assert!(text.contains("static constexpr BuffId kAppliesData[] = {BuffId::Modifier_LionImpale};"));
+    assert!(text.contains(
+        "static constexpr BuffId kAppliesData[] = {BuffId::Modifier_LionImpale};"
+    ));
     assert!(text.contains("static constexpr fn::Span<const BuffId> kApplies{kAppliesData};"));
-    assert!(text.contains("[[deprecated(\"use kTraits (K6 roles bitset)\")] static constexpr bool kIsNuke = true;"));
+    assert!(text.contains(
+        "[[deprecated(\"use kTraits (K6 roles bitset)\")] static constexpr bool kIsNuke = true;"
+    ));
     assert!(text.contains("Special<dota::Duration> StunDuration() const noexcept"));
     assert!(text.contains("Special<dota::Damage> Damage() const noexcept"));
     assert!(text.contains("Special<dota::Distance> LengthBuffer() const noexcept"));
@@ -175,10 +198,14 @@ fn golden_lion_voodoo() {
         &["Modifier_LionVoodoo"],
     );
     let text = render(&m, &ups(&[("duration", vec![2.5, 3.0, 3.5, 4.0])]));
-    assert!(text.contains("class LionVoodoo : public dota::AbilityOf<LionVoodoo, dota::Target::Unit> {"));
+    assert!(text.contains(
+        "class LionVoodoo : public dota::AbilityOf<LionVoodoo, dota::Target::Unit> {"
+    ));
     assert!(text.contains("static constexpr AbilityTraits kTraits = AbilityTrait::Disable;"));
     assert!(text.contains("static constexpr DisableSet kDisables = Disable::Hex;"));
-    assert!(text.contains("static constexpr BuffId kAppliesData[] = {BuffId::Modifier_LionVoodoo};"));
+    assert!(text.contains(
+        "static constexpr BuffId kAppliesData[] = {BuffId::Modifier_LionVoodoo};"
+    ));
     assert!(text.contains("Special<dota::Duration> HexDuration() const noexcept"));
     assert!(!text.contains("StunDuration"));
     assert!(!text.contains("Value("));
@@ -200,10 +227,14 @@ fn golden_lion_mana_drain() {
         &["Modifier_LionManaDrain"],
     );
     let text = render(&m, &ups(&[("mana_per_second", vec![20.0, 40.0, 60.0, 80.0])]));
-    assert!(text.contains("class LionManaDrain : public dota::AbilityOf<LionManaDrain, dota::Target::Unit> {"));
+    assert!(text.contains(
+        "class LionManaDrain : public dota::AbilityOf<LionManaDrain, dota::Target::Unit> {"
+    ));
     assert!(text.contains("static constexpr AbilityTraits kTraits = AbilityTraits{};"));
     assert!(text.contains("static constexpr DisableSet kDisables = DisableSet{};"));
-    assert!(text.contains("static constexpr BuffId kAppliesData[] = {BuffId::Modifier_LionManaDrain};"));
+    assert!(text.contains(
+        "static constexpr BuffId kAppliesData[] = {BuffId::Modifier_LionManaDrain};"
+    ));
     assert!(text.contains("Special<dota::Mana> ManaPerSecond() const noexcept"));
     assert!(!text.contains("StunDuration"));
     assert!(!text.contains("Value("));
@@ -244,10 +275,14 @@ fn golden_lion_finger_of_death() {
         },
     );
     let text = render(&m, &upgrades);
-    assert!(text.contains("class LionFingerOfDeath : public dota::AbilityOf<LionFingerOfDeath, dota::Target::Unit> {"));
+    assert!(text.contains(
+        "class LionFingerOfDeath : public dota::AbilityOf<LionFingerOfDeath, dota::Target::Unit> {"
+    ));
     assert!(text.contains("static constexpr AbilityTraits kTraits = AbilityTrait::Nuke;"));
     assert!(text.contains("static constexpr DisableSet kDisables = DisableSet{};"));
-    assert!(text.contains("static constexpr BuffId kAppliesData[] = {BuffId::Modifier_LionFingerOfDeath};"));
+    assert!(text.contains(
+        "static constexpr BuffId kAppliesData[] = {BuffId::Modifier_LionFingerOfDeath};"
+    ));
     assert!(text.contains("Special<dota::Damage> Damage() const noexcept"));
     assert!(text.contains("Special<dota::Damage> DamagePerKill() const noexcept"));
     assert!(text.contains("static constexpr float kDamageLevels[] = {570.0f, 685.0f, 800.0f};"));
@@ -271,10 +306,16 @@ fn golden_invoker_sun_strike() {
         &["Modifier_SunStrike"],
     );
     let text = render(&m, &ups(&[("damage", vec![100.0, 150.0, 200.0, 250.0])]));
-    assert!(text.contains("class InvokerSunStrike : public dota::AbilityOf<InvokerSunStrike, dota::Target::Point> {"));
-    assert!(text.contains("using dota::AbilityOf<InvokerSunStrike, dota::Target::Point>::AbilityOf;"));
+    assert!(text.contains(
+        "class InvokerSunStrike : public dota::AbilityOf<InvokerSunStrike, dota::Target::Point> {"
+    ));
+    assert!(text.contains(
+        "using dota::AbilityOf<InvokerSunStrike, dota::Target::Point>::AbilityOf;"
+    ));
     assert!(text.contains("static constexpr AbilityTraits kTraits = AbilityTrait::Nuke;"));
-    assert!(text.contains("static constexpr BuffId kAppliesData[] = {BuffId::Modifier_SunStrike};"));
+    assert!(text.contains(
+        "static constexpr BuffId kAppliesData[] = {BuffId::Modifier_SunStrike};"
+    ));
     assert!(text.contains("Special<dota::Distance> AoERadius() const noexcept"));
     assert!(text.contains("Special<dota::Damage> Damage() const noexcept"));
     assert!(!text.contains("AreaOfEffect()"));
