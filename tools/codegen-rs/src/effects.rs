@@ -310,24 +310,33 @@ pub fn roles_from_effects(
                 }
             }
         }
-        fn take<'a>(
-            slot: &mut Option<&'a Fact<String>>,
-            sem: &ModifierSemantics,
-            link: &'a Fact<String>,
-            want: &str,
-        ) {
-            if sem.roles.iter().any(|r| r == want)
-                && slot
-                    .map(|f: &Fact<String>| !f.source.is_trusted())
-                    .unwrap_or(true)
-                && link.source.is_trusted()
-            {
-                *slot = Some(link);
-            }
+        // One inline block per role slot (same shape as `disable_src` above):
+        // direct assignment keeps the borrow in the covariant `Option`
+        // position, which the pinned CI toolchain accepts.
+        if sem.roles.iter().any(|r| r == "Shield")
+            && shield_src
+                .map(|f: &Fact<String>| !f.source.is_trusted())
+                .unwrap_or(true)
+            && link.source.is_trusted()
+        {
+            shield_src = Some(link);
         }
-        take(&mut shield_src, sem, link, "Shield");
-        take(&mut heal_src, sem, link, "HealthRestore");
-        take(&mut mana_src, sem, link, "ManaRestore");
+        if sem.roles.iter().any(|r| r == "HealthRestore")
+            && heal_src
+                .map(|f: &Fact<String>| !f.source.is_trusted())
+                .unwrap_or(true)
+            && link.source.is_trusted()
+        {
+            heal_src = Some(link);
+        }
+        if sem.roles.iter().any(|r| r == "ManaRestore")
+            && mana_src
+                .map(|f: &Fact<String>| !f.source.is_trusted())
+                .unwrap_or(true)
+            && link.source.is_trusted()
+        {
+            mana_src = Some(link);
+        }
     }
     disables.sort();
     let role = |slot: Option<&Fact<String>>, name: &str, value: bool| -> Fact<bool> {

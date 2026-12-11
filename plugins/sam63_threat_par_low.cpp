@@ -7,6 +7,7 @@
 // показывает, что тяжёлая математика разложима в low без потерь.
 
 #include <dota/low.hpp>
+#include <dota/menu_and_callbacks.hpp>
 #include <fn/parallel.hpp>
 
 using namespace dota;
