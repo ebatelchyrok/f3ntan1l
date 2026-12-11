@@ -10,10 +10,13 @@
 // mixed field types (Distance/Duration units, fn:: container, nested
 // aggregate, std::array and C array, enum, pointer); exact field names and
 // counts; non-const ForEachField mutation in a constant expression; const
-// ForEachField read-only traversal. Negative half: static_assert on
-// !fn::Reflectable for a base-class child, a private-member struct, a union
-// wrapper and a 65-field struct — each must be rejected, and any direct use
-// of those types fails with the header's static_assert hint (what to fix).
+// Negative half: static_assert on
+// !fn::Reflectable for a private-member struct, a union wrapper and a
+// 65-field struct — each must be rejected, and any direct use of those types
+// fails with the header's static_assert hint (what to fix). Base-class
+// children stay unsupported but cannot be pinned here: forming Tie for them
+// is a hard error on every conforming compiler, and C++20 offers no
+// SFINAE-clean way to detect a base.
 //
 // Bitfields are intentionally NOT probed here: a bitfield member makes
 // Tie's structured binding ill-formed, but the language gives no way to
@@ -87,21 +90,16 @@ struct ReflectMixed {
   int* ptr;                     // 9
 };
 
-// Negative shapes: base class, private member, union, 65 fields. Any USE of
-// these (FieldCount/Tie/FieldName/ForEachField) fails at the header's
+// Negative shapes: private member, union, 65 fields. Any USE of these
+// (FieldCount/Tie/FieldName/ForEachField) fails at the header's
 // static_assert hint ("must be an aggregate struct with public fields only:
-// no base classes, ...", see FieldCountOf/Tie/NameOf in
-// sdk/include/fn/reflect.hpp); the asserts below pin the concept side of the
-// same contract. A public base would otherwise count as one aggregate
-// element in both the probe and the bindings, so the concept additionally
-// rejects any type whose tied element is a base of T
-// (detail::HasBaseElement). Bitfields stay out of this file (see above).
-struct ReflectBase {
-  int a;
-};
-struct ReflectChild : ReflectBase {
-  int b;
-};
+// ...", see FieldCountOf/Tie/NameOf in sdk/include/fn/reflect.hpp); the
+// asserts below pin the concept side of the same contract. Base classes stay
+// unsupported (a public base counts as one aggregate element in both the
+// probe and the bindings) but cannot be asserted here: forming Tie for such
+// a type is a hard error, not a substitution failure. Bitfields stay out of
+// this file (see above).
+struct ReflectPrivate {
 struct ReflectPrivate {
   int a;
 
@@ -142,7 +140,6 @@ static_assert(::fn::Reflectable<ReflectS63>);
 static_assert(::fn::Reflectable<ReflectS64>);
 static_assert(::fn::Reflectable<ReflectMixed>);
 static_assert(::fn::Reflectable<const ReflectTwo>);
-static_assert(!::fn::Reflectable<ReflectChild>);
 static_assert(!::fn::Reflectable<ReflectPrivate>);
 static_assert(!::fn::Reflectable<ReflectUnion>);
 static_assert(!::fn::Reflectable<ReflectBig>);

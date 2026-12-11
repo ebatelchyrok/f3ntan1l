@@ -228,7 +228,8 @@ mod tests {
     }
 
     fn ability_values() -> OrderedMap {
-        let ab = match finger_values().get("lion_finger_of_death") {
+        let binding = finger_values();
+        let ab = match binding.get("lion_finger_of_death") {
             Some(Kv::Table(t)) => t,
             _ => panic!("fixture ability missing"),
         };
@@ -290,22 +291,26 @@ mod tests {
 
     #[test]
     fn dynamic_and_ambiguous_rows_are_skipped_like_specials() {
+        fn values_of(table: &OrderedMap) -> &OrderedMap {
+            let ability = match table.get("a") {
+                Some(Kv::Table(t)) => t,
+                _ => panic!("fixture"),
+            };
+            match ability.get("AbilityValues") {
+                Some(Kv::Table(t)) => t,
+                _ => panic!("fixture"),
+            }
+        }
         let dyn_table = kv::parse(
             "\"a\" {\"AbilityValues\" {\"x\" {\"value\" \"1 2\" \"dynamic_value\" \"1\"}}}",
         );
-        let av = match dyn_table.get("a") {
-            Some(Kv::Table(t)) => t,
-            _ => panic!("fixture"),
-        };
+        let av = values_of(&dyn_table);
         assert!(parse_special_upgrade(av.get("x").unwrap()).is_none());
         let amb = kv::parse(
             "\"a\" {\"AbilityValues\" {\"x\" {\"value\" \"100\" \
              \"special_bonus_unique_a_1\" \"+10\" \"special_bonus_unique_a_2\" \"+20\"}}}",
         );
-        let av = match amb.get("a") {
-            Some(Kv::Table(t)) => t,
-            _ => panic!("fixture"),
-        };
+        let av = values_of(&amb);
         assert!(parse_special_upgrade(av.get("x").unwrap()).is_none());
     }
 
