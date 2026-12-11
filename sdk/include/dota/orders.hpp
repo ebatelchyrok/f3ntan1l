@@ -483,6 +483,11 @@ struct SubmitSender : fn::exec::detail::SenderTag {
   OrderBuilder builder{};
   uint32_t ttl_ms = detail::kDefaultOrderTtlMs;
 
+  // NOTE: explicit ctor (not aggregate init): the SenderTag base must not
+  // consume the first braced element (MSVC C2440).
+  constexpr SubmitSender(const OrderBuilder &b, uint32_t ttl) noexcept
+      : builder(b), ttl_ms(ttl) {}
+
   template <typename Rcvr> struct Op {
     OrderBuilder builder{};
     uint32_t ttl_ms = detail::kDefaultOrderTtlMs;

@@ -540,6 +540,10 @@ struct WaitTicks : fn::exec::detail::SenderTag {
 
     uint32_t ticks = 1;
 
+    // NOTE: explicit ctor (not aggregate init): the SenderTag base must not
+    // consume the first braced element (MSVC C2440).
+    constexpr WaitTicks(uint32_t t = 1) noexcept : ticks(t) {}
+
     template <typename Rcvr>
     struct Op {
         uint32_t left = 0;
@@ -584,6 +588,10 @@ struct WaitSeconds : fn::exec::detail::SenderTag {
     static constexpr bool kNeedsMainTick = true;
 
     float seconds = 0.0f;
+
+    // NOTE: explicit ctor (not aggregate init): the SenderTag base must not
+    // consume the first braced element (MSVC C2440).
+    constexpr WaitSeconds(float s = 0.0f) noexcept : seconds(s) {}
 
     template <typename Rcvr>
     struct Op {
@@ -728,6 +736,12 @@ struct CastSender : fn::exec::detail::SenderTag {
     CNPC target{};
     bool has_target = false;
     bool has_pos = false;
+
+    // NOTE: explicit ctor (not aggregate init): the SenderTag base must not
+    // consume the first braced element (MSVC C2440).
+    constexpr CastSender(CAbility a, Vector p, CNPC t, bool ht,
+                         bool hp) noexcept
+        : ability(a), pos(p), target(t), has_target(ht), has_pos(hp) {}
 
     template <typename Rcvr>
     struct Op {
