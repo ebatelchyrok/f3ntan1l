@@ -17,6 +17,10 @@
 #include <utility>
 
 namespace fn::exec {
+// Bulk/WhenAll senders live in detail like the rest of the machinery: the
+// factories below name them as detail::, and every unqualified helper here
+// (Env, WireErrorOrExec, SenderTag, ...) is a detail member (exec_core.hpp).
+namespace detail {
 // ==================== 5. Bulk Sender ====================
 template <typename Fn, typename Rcvr, typename ErrT>
 struct BulkState {
@@ -384,6 +388,8 @@ struct WhenAllSender : SenderTag {
     }
 };
 
+
+} // namespace detail
 
 // Bulk/WhenAll factories (moved from the shared factory block).
 template <typename Fn>
