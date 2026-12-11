@@ -168,7 +168,9 @@ pub(crate) fn check_well_formed(xml: &str) -> Result<(), String> {
             pos = j + end + 2;
             continue;
         }
-        // Scan to the closing '>' outside quotes.
+        // Scan to the closing '>' outside quotes. A raw '<' inside an
+        // attribute value is malformed XML (must be `&lt;`): the emitter
+        // escapes every one, so this only fires on broken input.
         let mut quote: Option<u8> = None;
         let mut k = j;
         while k < bytes.len() {
@@ -176,6 +178,8 @@ pub(crate) fn check_well_formed(xml: &str) -> Result<(), String> {
             if let Some(q) = quote {
                 if b == q {
                     quote = None;
+                } else if b == b'<' {
+                    return Err(format!("natvis: raw '<' in attribute value (byte {k})"));
                 }
             } else if b == b'"' || b == b'\'' {
                 quote = Some(b);

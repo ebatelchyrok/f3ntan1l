@@ -2077,6 +2077,34 @@ struct StartDetachedDrop {
     void SetStopped() noexcept { release(ctx); }
 };
 
+// Quota box for StartDetached: namespace scope for the same MSVC reason as
+// StartDetachedDrop above (member templates are rejected in local classes,
+// C2951); every other toolchain accepts both, so this changes nothing for
+// them.
+template <typename OpT, typename Drop>
+struct StartDetachedBlock {
+    std::atomic<uint32_t> refs{2};  // launcher + terminal signal
+    size_t                bytes = 0;
+    size_t                align = 0;
+    uint8_t               kind  = 0;
+    OpT                   op;
+    template <typename S>
+    StartDetachedBlock(S&& src, void* self, detail::Env e, size_t b, size_t a,
+                       uint8_t k) noexcept
+        : bytes(b), align(a), kind(k),
+          op(std::forward<S>(src).Connect(Drop{self, &Release, e})) {}
+    static void Release(void* ctx) noexcept {
+        auto* blk = static_cast<StartDetachedBlock*>(ctx);
+        if (blk->refs.fetch_sub(1u, std::memory_order_acq_rel) == 1u) {
+            const size_t  bytes = blk->bytes;
+            const size_t  align = blk->align;
+            const uint8_t kind  = blk->kind;
+            blk->~StartDetachedBlock();
+            detail::ExecFree(blk, bytes, align, kind);
+        }
+    }
+};
+
 // start_detached(sender, owner): fire-and-forget on a quota box. The result
 // is dropped; the block frees itself at completion. Owner token overrides
 // Env (0 = module token). Low-level equivalent: quota box + upstream Start.
@@ -2089,28 +2117,7 @@ bool StartDetached(Sender&& s, uint64_t owner = 0) noexcept {
     // EnqueueVia; 0 falls back to the module token there.
     using Drop = StartDetachedDrop<ValueT>;
     using OpT = decltype(std::declval<SenderT>().Connect(std::declval<Drop>()));
-    struct Block {
-        std::atomic<uint32_t> refs{2};  // launcher + terminal signal
-        size_t                bytes = 0;
-        size_t                align = 0;
-        uint8_t               kind  = 0;
-        OpT                   op;
-        template <typename S>
-        Block(S&& src, void* self, detail::Env e, size_t b, size_t a,
-              uint8_t k) noexcept
-            : bytes(b), align(a), kind(k),
-              op(std::forward<S>(src).Connect(Drop{self, &Release, e})) {}
-        static void Release(void* ctx) noexcept {
-            auto* blk = static_cast<Block*>(ctx);
-            if (blk->refs.fetch_sub(1u, std::memory_order_acq_rel) == 1u) {
-                const size_t  bytes = blk->bytes;
-                const size_t  align = blk->align;
-                const uint8_t kind  = blk->kind;
-                blk->~Block();
-                detail::ExecFree(blk, bytes, align, kind);
-            }
-        }
-    };
+    using Block = StartDetachedBlock<OpT, Drop>;
     detail::Env env{};
     env.owner = owner;
     uint8_t kind = 0;
