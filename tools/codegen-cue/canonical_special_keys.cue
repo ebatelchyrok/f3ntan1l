@@ -30,8 +30,11 @@ canonicalSpecialKeys: [...#CuratedSpecial] & [
     {name: "MagneticAttackSpeed", value: "attack_speed_bonus"},
     {name: "PushLength", value: "push_length"},
     {name: "DamageAbsorb", value: "damage_absorb"},
-    // SAM-143/K6: faithful name for the generic buff length; ShieldDuration goes to the shield_duration raw.
+    // SAM-143/K6: faithful name for the generic buff length; the old
+    // ShieldDuration spelling stays one release as a deprecated alias so
+    // existing SpecialKey::ShieldDuration uses keep compiling.
     {name: "BuffDuration", value: "buff_duration"},
+    {name: "ShieldDuration", value: "buff_duration", deprecated: "Use BuffDuration"},
     {name: "AbilityCooldown", value: "AbilityCooldown"},
     {name: "BonusDamage", value: "bonus_damage"},
     {name: "BonusArmor", value: "bonus_armor"},

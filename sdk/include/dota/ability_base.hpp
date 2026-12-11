@@ -52,8 +52,9 @@ constexpr AbilityTraits operator&(AbilityTrait a, AbilityTrait b) noexcept {
     return AbilityTraits{a} & AbilityTraits{b};
 }
 
-// Disabling states an ability can apply (K6, from K4 modifier facts).
-enum class Disable : uint8_t {
+// Disabling states an ability can apply (K6, from K4 modifier facts: the
+// ten CC states of `DISABLE_STATES`, ten bits, so the storage is 16-bit).
+enum class Disable : uint16_t {
     None = 0,
     Stun = 1 << 0,
     Hex = 1 << 1,
@@ -63,6 +64,8 @@ enum class Disable : uint8_t {
     Disarm = 1 << 5,
     Sleep = 1 << 6,
     Fear = 1 << 7,
+    Taunt = 1 << 8,
+    Break = 1 << 9,
 };
 using DisableSet = fn::EnumFlags<Disable>;
 
@@ -92,6 +95,16 @@ template <typename Derived>
 struct AbilityOf<Derived, Target::Unit> : CTargetedUnitAbility {
     using CTargetedUnitAbility::CTargetedUnitAbility;
 
+    // Narrowed surface (K6): only CastOn targets a unit. Declaring CastOn
+    // hides the base CastOn spellings, but the name Cast is untouched, so
+    // the CAbilityBase Cast overloads would leak; they are closed here.
+    void Cast(bool = false) const noexcept = delete;
+    void Cast(Enum::OrderPriority, bool = false) const noexcept = delete;
+    void Cast(WorldPos, bool = false) const noexcept = delete;
+    void Cast(WorldPos, Enum::OrderPriority, bool = false) const noexcept = delete;
+    void Cast(const CNPC &, bool = false) const noexcept = delete;
+    void Cast(const CNPC &, Enum::OrderPriority, bool = false) const noexcept = delete;
+
     void CastOn(const CNPC &target, orders::OrderOpts opts = {}) const noexcept {
         SubmitOrder(OrderType::CastTarget, target.Id(),
                     Vec3{target.Pos().ValueOr(Vector{})},
@@ -103,6 +116,15 @@ struct AbilityOf<Derived, Target::Unit> : CTargetedUnitAbility {
 template <typename Derived>
 struct AbilityOf<Derived, Target::Point> : CTargetedPointAbility {
     using CTargetedPointAbility::CTargetedPointAbility;
+
+    // Narrowed surface (K6): only CastAt targets a point; the CAbilityBase
+    // Cast overloads sharing no name with CastAt would leak, closed here.
+    void Cast(bool = false) const noexcept = delete;
+    void Cast(Enum::OrderPriority, bool = false) const noexcept = delete;
+    void Cast(WorldPos, bool = false) const noexcept = delete;
+    void Cast(WorldPos, Enum::OrderPriority, bool = false) const noexcept = delete;
+    void Cast(const CNPC &, bool = false) const noexcept = delete;
+    void Cast(const CNPC &, Enum::OrderPriority, bool = false) const noexcept = delete;
 
     void CastAt(WorldPos pos, orders::OrderOpts opts = {}) const noexcept {
         SubmitOrder(OrderType::CastPosition, {}, Vec3{pos.x, pos.y, pos.z},
@@ -137,6 +159,15 @@ template <typename Derived>
 struct AbilityOf<Derived, Target::Toggle> : CToggleAbility {
     using CToggleAbility::CToggleAbility;
 
+    // Narrowed surface (K6): only Toggle; the CAbilityBase Cast
+    // overloads sharing no name with Toggle would leak, closed here.
+    void Cast(bool = false) const noexcept = delete;
+    void Cast(Enum::OrderPriority, bool = false) const noexcept = delete;
+    void Cast(WorldPos, bool = false) const noexcept = delete;
+    void Cast(WorldPos, Enum::OrderPriority, bool = false) const noexcept = delete;
+    void Cast(const CNPC &, bool = false) const noexcept = delete;
+    void Cast(const CNPC &, Enum::OrderPriority, bool = false) const noexcept = delete;
+
     void Toggle(orders::OrderOpts opts = {}) const noexcept {
         SubmitOrder(OrderType::CastToggle, {}, {},
                     opts.queue, static_cast<int32_t>(opts.prio.value_or(
@@ -147,6 +178,15 @@ struct AbilityOf<Derived, Target::Toggle> : CToggleAbility {
 template <typename Derived>
 struct AbilityOf<Derived, Target::Passive> : CAbilityBase {
     using CAbilityBase::CAbilityBase;
+
+    // Narrowed surface (K6): a passive never casts; every CAbilityBase
+    // Cast spelling is closed so a cast call fails at the call site.
+    void Cast(bool = false) const noexcept = delete;
+    void Cast(Enum::OrderPriority, bool = false) const noexcept = delete;
+    void Cast(WorldPos, bool = false) const noexcept = delete;
+    void Cast(WorldPos, Enum::OrderPriority, bool = false) const noexcept = delete;
+    void Cast(const CNPC &, bool = false) const noexcept = delete;
+    void Cast(const CNPC &, Enum::OrderPriority, bool = false) const noexcept = delete;
 };
 
 template <typename Derived>
@@ -193,6 +233,7 @@ template <typename A>
 concept HasAbilityData = requires {
     A::kTraits;
     A::kDisables;
+    A::kApplies;
 };
 
 template <typename A>
@@ -229,7 +270,8 @@ concept Disables =
       A::kDisables.Has(Disable::Hex) || A::kDisables.Has(Disable::Root) ||
       A::kDisables.Has(Disable::Silence) || A::kDisables.Has(Disable::Mute) ||
       A::kDisables.Has(Disable::Disarm) || A::kDisables.Has(Disable::Sleep) ||
-      A::kDisables.Has(Disable::Fear))) ||
+      A::kDisables.Has(Disable::Fear) || A::kDisables.Has(Disable::Taunt) ||
+      A::kDisables.Has(Disable::Break))) ||
     Stuns<A> || requires(const A &a) {
         { a.HexDuration() } -> std::convertible_to<Duration>;
     };

@@ -75,6 +75,8 @@ package codegen
 #CuratedSpecial: {
 	name: string & =~"^[A-Za-z][A-Za-z0-9_]{0,63}$"
 	value: string & =~"^[A-Za-z][A-Za-z0-9_]*$"
+	// SAM-143/K6: old spelling kept for one release (use = new name).
+	deprecated?: string
 }
 
 #CuratedItemSpecial: {

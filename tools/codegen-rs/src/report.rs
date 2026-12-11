@@ -100,6 +100,10 @@ pub struct ReportData {
     pub extra: Vec<ExtraFact>,
     pub unnamed: Vec<String>,
     pub collisions: Vec<(String, String)>,
+    /// SAM-143/K6 audit trail: how every raw string got its `SpecialKey`
+    /// enumerator (`cue-pin` = curated rename, `legacy-tail` = exact tie
+    /// still waiting for a `specialKeyRenames` pin).
+    pub special_resolutions: Vec<crate::discover::SpecialResolution>,
     pub prev_text: Option<String>,
 }
 
@@ -461,6 +465,21 @@ the public API without a CUE pin.\n\n",
     );
     let citems: Vec<String> = collisions.iter().map(|(i, r)| format!("{i} ({r})")).collect();
     push_list(&mut out, &citems);
+    out.push_str("\n## SpecialKey resolutions (K6)\n\n");
+    out.push_str(
+        "How each raw string got its enumerator: `canonical` (CUE pin, first wins), `bare`,\n`orthographic` (faithful spelling coexists case-sensitively), `cue-pin` (curated\nrename), `cue-pin-taken` (pin shadowed by an exact tie), `legacy-tail` (exact tie\nwith no pin: add a `specialKeyRenames` row). `legacy-tail` rows:\n\n",
+    );
+    let mut tails: Vec<&crate::discover::SpecialResolution> = d
+        .special_resolutions
+        .iter()
+        .filter(|r| r.via == "legacy-tail" || r.via == "cue-pin-taken")
+        .collect();
+    tails.sort_by(|a, b| a.raw.cmp(&b.raw));
+    let tail_items: Vec<String> = tails
+        .iter()
+        .map(|r| format!("{} -> {} ({})", r.raw, r.name, r.via))
+        .collect();
+    push_list(&mut out, &tail_items);
     out.push_str("\n## Diff vs previous report\n\n");
     match d.prev_text.as_deref().and_then(parse_snapshot) {
         None => out.push_str("Baseline: no readable previous snapshot.\n"),
@@ -623,6 +642,11 @@ mod tests {
             }],
             unnamed: vec![],
             collisions: vec![("Movespeed_2".to_string(), "movespeed2".to_string())],
+            special_resolutions: vec![crate::discover::SpecialResolution {
+                raw: "shield_duration".to_string(),
+                name: "ShieldDuration_2".to_string(),
+                via: "legacy-tail",
+            }],
             prev_text: None,
         }
     }
@@ -634,6 +658,7 @@ mod tests {
         assert!(md.contains("lion_impale.INuke"));
         assert!(md.contains("mystery_xyz (float-fallback)"));
         assert!(md.contains("Movespeed_2 (movespeed2)"));
+        assert!(md.contains("shield_duration -> ShieldDuration_2 (legacy-tail)"));
         assert!(md.contains("Baseline: no readable previous snapshot."));
     }
 

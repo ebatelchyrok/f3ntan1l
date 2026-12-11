@@ -34,7 +34,7 @@ pub fn is_special_key(s: &str) -> bool {
 
 /// One curated rename decision (SAM-143/K6): exact ties that no naming rule
 /// can resolve get their final enumerator from CUE, with a justification.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
 pub struct SpecialRename {
     pub raw: String,
     pub name: String,

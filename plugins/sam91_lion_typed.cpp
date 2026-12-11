@@ -21,13 +21,13 @@ public:
     if (!lion)
       return;
 
-    // Способность по AbilityId — без static_cast и без строк.
-    CAbility finger = me.Ability(AbilityId::LionFingerOfDeath);
+    // Эталон K6: типизированный класс героя и спешлы без строк и ID.
+    abilities::LionFingerOfDeath finger = lion.FingerOfDeath();
     if (!finger)
       return;
 
-    // Тип спешла из IR: Damage, не float.
-    Damage finger_dmg = finger.Special<SpecialKey::Damage>();
+    // Damage() спешла Impale: Special<Damage> с типом из IR, не float.
+    Damage finger_dmg = lion.Impale().Damage();
 
     const Distance range = finger.Range() + Distance{150.0f};
     for (CHero foe : World::Heroes()
@@ -49,7 +49,7 @@ public:
       // Мана/кулдаун/дальность/статус — до отправки ордера.
       if (!finger.JudgeOn(me, foe).Ok())
         continue;
-      finger.Cast(foe);
+      finger.CastOn(foe);
       return;
     }
   }
