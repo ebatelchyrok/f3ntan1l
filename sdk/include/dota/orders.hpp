@@ -480,6 +480,12 @@ struct SubmitSender : fn::exec::detail::SenderTag {
   using value_type = fn::Result<OrderReceipt, OrderError>;
   static constexpr bool kNeedsMainTick = true;
 
+  SubmitSender() noexcept = default;
+  // Явный конструктор: с базой SenderTag структура не агрегат, поэтому
+  // SubmitSender{b, ttl} списком не собирается (C2440 на MSVC).
+  SubmitSender(const OrderBuilder &b, uint32_t ttl) noexcept
+      : builder(b), ttl_ms(ttl) {}
+
   OrderBuilder builder{};
   uint32_t ttl_ms = detail::kDefaultOrderTtlMs;
 
