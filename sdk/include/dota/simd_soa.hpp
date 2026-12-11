@@ -1,7 +1,10 @@
 #pragma once
 
+#include "dota/detail/abi_autogen.hpp"
+#include "dota/snapshot.hpp"
 #include "dota/types.hpp"
 #include "dota/units.hpp"
+#include "fn/simd.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -24,37 +27,212 @@ constexpr bool ValidateRadiusAndCenter(WorldPos center, Distance radius) noexcep
     return (center.x == center.x) && (center.y == center.y) && (radius.units >= 0.0f);
 }
 
+constexpr bool ValidateSpec(const FilterSpec &spec) noexcept {
+    if (!spec.has_radius)
+        return true;
+    return (spec.center_x == spec.center_x) && (spec.center_y == spec.center_y) &&
+           (spec.radius == spec.radius) && (spec.radius >= 0.0f);
+}
+
+constexpr bool TeamMatchesRow(const uint8_t *teams, size_t i,
+                              const FilterSpec &spec) noexcept {
+    if (spec.team_mode == FilterSpec::kTeamAny)
+        return true;
+    if (teams == nullptr)
+        return false;
+    const uint8_t t = teams[i];
+    return spec.team_mode == FilterSpec::kTeamEqual ? (t == spec.team)
+                                                   : (t != spec.team);
+}
+
+constexpr bool FlagsMatchRow(const uint32_t *flags, size_t i,
+                             const FilterSpec &spec) noexcept {
+    if (spec.required_flags == 0u && spec.forbidden_flags == 0u)
+        return true;
+    if (flags == nullptr)
+        return true; // колонки нет: как legacy use_flags=false (не фильтруем)
+    return FlagsMatch(flags[i], spec.required_flags, spec.forbidden_flags);
+}
+
+constexpr bool RadiusMatchesRow(float x, float y,
+                                const FilterSpec &spec) noexcept {
+    if (!spec.has_radius)
+        return true;
+    const float dx = x - spec.center_x;
+    const float dy = y - spec.center_y;
+    return (dx * dx + dy * dy) <= (spec.radius * spec.radius);
+}
+
+inline bool SpecNeedsColumns(const SoAEntityView &view,
+                             const FilterSpec &spec) noexcept {
+    if (view.count == 0 || !view.positions || !ValidateSpec(spec))
+        return false;
+    if (spec.required_flags != 0u && !view.flags)
+        return false;
+    if (spec.team_mode != FilterSpec::kTeamAny && !view.teams)
+        return false;
+    return true;
+}
+
 inline int EvalMask4(
     const Vec3*     positions,
     const uint32_t* flags,
     size_t          idx,
-    __m128          cx,
-    __m128          cy,
-    __m128          r2_vec,
+    fn::f32x4       cx,
+    fn::f32x4       cy,
+    fn::f32x4       r2_vec,
     bool            use_flags,
     __m128i         req_vec,
     __m128i         forb_vec,
     __m128i         zero_vec,
-    __m128&         out_d2) noexcept {
+    fn::f32x4&      out_d2) noexcept {
     const Vec3*  p   = positions + idx;
-    const __m128 px  = _mm_set_ps(p[3].x, p[2].x, p[1].x, p[0].x);
-    const __m128 py  = _mm_set_ps(p[3].y, p[2].y, p[1].y, p[0].y);
-    const __m128 dx  = _mm_sub_ps(px, cx);
-    const __m128 dy  = _mm_sub_ps(py, cy);
-    out_d2           = _mm_add_ps(_mm_mul_ps(dx, dx), _mm_mul_ps(dy, dy));
-    __m128 cmp       = _mm_cmple_ps(out_d2, r2_vec);
+    const fn::f32x4 px = fn::f32x4::pack(p[0].x, p[1].x, p[2].x, p[3].x);
+    const fn::f32x4 py = fn::f32x4::pack(p[0].y, p[1].y, p[2].y, p[3].y);
+    const fn::f32x4 dx = px - cx;
+    const fn::f32x4 dy = py - cy;
+    out_d2             = dx * dx + dy * dy;
+    fn::f32x4 cmp      = out_d2.cmple(r2_vec);
 
     if (use_flags) {
         const __m128i fl   = _mm_loadu_si128(reinterpret_cast<const __m128i*>(flags + idx));
         const __m128i r_ok = _mm_cmpeq_epi32(_mm_and_si128(fl, req_vec), req_vec);
         const __m128i f_ok = _mm_cmpeq_epi32(_mm_and_si128(fl, forb_vec), zero_vec);
-        cmp                = _mm_and_ps(cmp, _mm_castsi128_ps(_mm_and_si128(r_ok, f_ok)));
+        cmp                = cmp & fn::f32x4::from_bits(_mm_and_si128(r_ok, f_ok));
     }
 
-    return _mm_movemask_ps(cmp);
+    return cmp.movemask();
 }
 
 } // namespace detail_simd
+
+// SAM-124: fused фильтр цепочки над SoA-колонками — скалярный эталон.
+// Бит-в-бит совпадает с FilterRows: тот же предикат, тот же порядок.
+inline size_t FilterRowsScalar(
+    const SoAEntityView& view,
+    const FilterSpec&    spec,
+    uint32_t*            out_rows,
+    size_t               cap) noexcept {
+    if (out_rows == nullptr || cap == 0 || !detail_simd::SpecNeedsColumns(view, spec))
+        return 0;
+    size_t written = 0;
+    for (size_t i = 0; i < view.count; ++i) {
+        if (spec.has_radius) {
+            const Vec3& p  = view.positions[i];
+            const float dx = p.x - spec.center_x;
+            const float dy = p.y - spec.center_y;
+            if ((dx * dx + dy * dy) > (spec.radius * spec.radius))
+                continue;
+        }
+        if (!detail_simd::TeamMatchesRow(view.teams, i, spec))
+            continue;
+        if (!detail_simd::FlagsMatchRow(view.flags, i, spec))
+            continue;
+        out_rows[written++] = static_cast<uint32_t>(i);
+        if (written >= cap)
+            break;
+    }
+    return written;
+}
+
+// SAM-124: fused фильтр цепочки над SoA-колонками — SSE2 через fn::f32x4.
+// Дистанция векторизована (mul+add, без FMA — бит-в-бит со скаляром),
+// команда/флаги — скалярно по битам маски. Порядок индексов возрастающий.
+inline size_t FilterRows(
+    const SoAEntityView& view,
+    const FilterSpec&    spec,
+    uint32_t*            out_rows,
+    size_t               cap) noexcept {
+    if (out_rows == nullptr || cap == 0 || !detail_simd::SpecNeedsColumns(view, spec))
+        return 0;
+    if (!spec.has_radius) {
+        // Без радиуса векторизовать нечего: тот же скалярный проход.
+        return FilterRowsScalar(view, spec, out_rows, cap);
+    }
+    const float   r2        = spec.radius * spec.radius;
+    const bool    use_flags = (view.flags != nullptr) &&
+                              (spec.required_flags != 0u || spec.forbidden_flags != 0u);
+    const fn::f32x4 cx      = fn::f32x4::splat(spec.center_x);
+    const fn::f32x4 cy      = fn::f32x4::splat(spec.center_y);
+    const fn::f32x4 r2_vec  = fn::f32x4::splat(r2);
+    const __m128i req_vec   = _mm_set1_epi32(static_cast<int>(spec.required_flags));
+    const __m128i forb_vec  = _mm_set1_epi32(static_cast<int>(spec.forbidden_flags));
+    const __m128i zero_vec  = _mm_setzero_si128();
+
+    size_t written = 0;
+    size_t i       = 0;
+    fn::f32x4 d2{};
+    for (; i + 4u <= view.count; i += 4u) {
+        const int mask = detail_simd::EvalMask4(
+            view.positions, view.flags, i, cx, cy, r2_vec, use_flags, req_vec, forb_vec, zero_vec, d2);
+        if (mask == 0)
+            continue;
+        for (size_t k = 0; k < 4u; ++k) {
+            if ((mask & (1 << k)) == 0)
+                continue;
+            if (!detail_simd::TeamMatchesRow(view.teams, i + k, spec))
+                continue;
+            if (!detail_simd::FlagsMatchRow(view.flags, i + k, spec))
+                continue;
+            out_rows[written++] = static_cast<uint32_t>(i + k);
+            if (written >= cap)
+                return written;
+        }
+    }
+
+    for (; i < view.count; ++i) {
+        const Vec3& p  = view.positions[i];
+        const float dx = p.x - spec.center_x;
+        const float dy = p.y - spec.center_y;
+        if ((dx * dx + dy * dy) > r2)
+            continue;
+        if (!detail_simd::TeamMatchesRow(view.teams, i, spec))
+            continue;
+        if (!detail_simd::FlagsMatchRow(view.flags, i, spec))
+            continue;
+        out_rows[written++] = static_cast<uint32_t>(i);
+        if (written >= cap)
+            break;
+    }
+    return written;
+}
+
+// SAM-124: единая точка fused фильтра — верб хоста (AVX2/SSE2 по cpuid),
+// иначе сетка (если построена и есть радиус), иначе SSE2. Результат —
+// индексы строк по возрастанию, бит-в-бит одинаково на всех путях.
+inline size_t SnapshotFilterRows(
+    const SoAEntityView& view,
+    const FilterSpec&    spec,
+    uint32_t*            out_rows,
+    size_t               cap,
+    const SpatialGrid*   grid = nullptr) noexcept {
+    if (out_rows == nullptr || cap == 0)
+        return 0;
+    const detail::CoreApiTable* api = detail::g_Api;
+    if (api != nullptr && api->version >= detail::kCurrentApiVersion &&
+        api->Snapshot_FilterUnits != nullptr)
+        return api->Snapshot_FilterUnits(&view, &spec, out_rows, cap);
+    if (grid != nullptr && grid->IsBuilt() && spec.has_radius &&
+        detail_simd::SpecNeedsColumns(view, spec)) {
+        size_t written = 0;
+        grid->ForEachRowInRadius(
+            Vec3{spec.center_x, spec.center_y, 0.0f}, spec.radius,
+            [&](uint32_t row) noexcept {
+                if (row >= view.count)
+                    return true;
+                if (written >= cap)
+                    return false;
+                if (!detail_simd::TeamMatchesRow(view.teams, row, spec))
+                    return true;
+                if (!detail_simd::FlagsMatchRow(view.flags, row, spec))
+                    return true;
+                out_rows[written++] = row;
+                return true;
+            });
+        return written;
+    }
+    return FilterRows(view, spec, out_rows, cap);
+}
 
 inline size_t CountInRadius2D(
     const SoAEntityView& view,
@@ -71,16 +249,16 @@ inline size_t CountInRadius2D(
 
     const float   r2        = radius.units * radius.units;
     const bool    use_flags = (view.flags != nullptr) && (required_flags != 0u || forbidden_flags != 0u);
-    const __m128  cx        = _mm_set1_ps(center.x);
-    const __m128  cy        = _mm_set1_ps(center.y);
-    const __m128  r2_vec    = _mm_set1_ps(r2);
+    const fn::f32x4 cx      = fn::f32x4::splat(center.x);
+    const fn::f32x4 cy      = fn::f32x4::splat(center.y);
+    const fn::f32x4 r2_vec  = fn::f32x4::splat(r2);
     const __m128i req_vec   = _mm_set1_epi32(static_cast<int>(required_flags));
     const __m128i forb_vec  = _mm_set1_epi32(static_cast<int>(forbidden_flags));
     const __m128i zero_vec  = _mm_setzero_si128();
 
     size_t total = 0;
     size_t i     = 0;
-    __m128 d2{};
+    fn::f32x4 d2{};
     for (; i + 4u <= view.count; i += 4u) {
         const int mask = detail_simd::EvalMask4(
             view.positions, view.flags, i, cx, cy, r2_vec, use_flags, req_vec, forb_vec, zero_vec, d2);
@@ -122,16 +300,16 @@ inline size_t CollectInRadius2D(
 
     const float   r2        = radius.units * radius.units;
     const bool    use_flags = (view.flags != nullptr) && (required_flags != 0u || forbidden_flags != 0u);
-    const __m128  cx        = _mm_set1_ps(center.x);
-    const __m128  cy        = _mm_set1_ps(center.y);
-    const __m128  r2_vec    = _mm_set1_ps(r2);
+    const fn::f32x4 cx      = fn::f32x4::splat(center.x);
+    const fn::f32x4 cy      = fn::f32x4::splat(center.y);
+    const fn::f32x4 r2_vec  = fn::f32x4::splat(r2);
     const __m128i req_vec   = _mm_set1_epi32(static_cast<int>(required_flags));
     const __m128i forb_vec  = _mm_set1_epi32(static_cast<int>(forbidden_flags));
     const __m128i zero_vec  = _mm_setzero_si128();
 
     size_t written = 0;
     size_t i       = 0;
-    __m128 d2{};
+    fn::f32x4 d2{};
     for (; i + 4u <= view.count; i += 4u) {
         const int mask = detail_simd::EvalMask4(
             view.positions, view.flags, i, cx, cy, r2_vec, use_flags, req_vec, forb_vec, zero_vec, d2);
@@ -183,9 +361,9 @@ inline Handle ClosestInRadius2D(
 
     const float   r2        = radius.units * radius.units;
     const bool    use_flags = (view.flags != nullptr) && (required_flags != 0u || forbidden_flags != 0u);
-    const __m128  cx        = _mm_set1_ps(center.x);
-    const __m128  cy        = _mm_set1_ps(center.y);
-    const __m128  r2_vec    = _mm_set1_ps(r2);
+    const fn::f32x4 cx      = fn::f32x4::splat(center.x);
+    const fn::f32x4 cy      = fn::f32x4::splat(center.y);
+    const fn::f32x4 r2_vec  = fn::f32x4::splat(r2);
     const __m128i req_vec   = _mm_set1_epi32(static_cast<int>(required_flags));
     const __m128i forb_vec  = _mm_set1_epi32(static_cast<int>(forbidden_flags));
     const __m128i zero_vec  = _mm_setzero_si128();
@@ -195,13 +373,13 @@ inline Handle ClosestInRadius2D(
     Handle best_h{};
 
     size_t i = 0;
-    __m128 d2{};
+    fn::f32x4 d2{};
     alignas(16) float d2_lanes[4]{};
     for (; i + 4u <= view.count; i += 4u) {
         const int mask = detail_simd::EvalMask4(
             view.positions, view.flags, i, cx, cy, r2_vec, use_flags, req_vec, forb_vec, zero_vec, d2);
         if (mask != 0) {
-            _mm_store_ps(d2_lanes, d2);
+            d2.store(d2_lanes);
             for (size_t k = 0; k < 4u; ++k) {
                 if ((mask & (1 << k)) != 0) {
                     const Handle h = view.handles[i + k];

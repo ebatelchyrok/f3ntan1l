@@ -211,17 +211,19 @@ inline bool IsWorkerThread() noexcept {
                : false;
 }
 
-// Пространственный индекс поверх снапшота (§7.4): ячейка 256, раскладка SoA
-// (индексы строк, не копии). Строится один проход O(n), живёт пока жив вид.
+// Пространственный индекс поверх снапшота (§7.4, SAM-124 §2.11): ячейка 512,
+// раскладка SoA (индексы строк, не копии). Строится один проход O(n) раз в
+// тик вместе со снапшотом, живёт пока жив вид; сетка общая на все плагины.
 // Хранилище — у вызывающего (caller-буферы, без скрытых аллокаций):
 // heads — ncells голов связных списков, next — по одному звену на строку.
 // Build — последовательный; BuildPar считает ячейки строк на пуле
 // (fn::par::ForIndex — та же точка Jobs_ParallelFor, что у par_query),
-// цепочки бит-в-бит равны последовательным. Запросы (InRadius/RowsInRadius)
-// идут поверх грида и возвращают строки по возрастанию индексов.
+// цепочки бит-в-бит равны последовательным. Запросы (InRadius/RowsInRadius/
+// ForEachRowInRadius) идут поверх грида и возвращают строки по возрастанию
+// индексов; fused фильтры — через dota::simd::SnapshotFilterRows.
 class SpatialGrid {
 public:
-    static constexpr float kCell = 256.0f;
+    static constexpr float kCell = 512.0f;
 
     constexpr SpatialGrid() noexcept = default;
 
@@ -420,13 +422,16 @@ public:
 
 private:
     static constexpr uint32_t kEmpty = 0xFFFFFFFFu;
-    // Курсор k-way merge: хватит на прямоугольник ~8x8 ячеек (2048x2048 при
-    // ячейке 256). Больший прямоугольник идёт восходящим brute-сканом.
+    // Курсор k-way merge: хватит на прямоугольник ~8x8 ячеек (4096x4096 при
+    // ячейке 512). Больший прямоугольник идёт восходящим brute-сканом.
     static constexpr size_t kMaxMergeCells = 64;
 
+public:
     // Обход matching-строк в порядке возрастания индексов. emit(row) — true
     // = продолжать, false = остановить и вернуть число вызовов. Вызов с
     // пустым/непостроенным гридом или отрицательным радиусом — no-op (0).
+    // Публичен для fused фильтров (dota::simd::SnapshotFilterRows): радиус
+    // идёт по сетке, команда/флаги — скалярно по кандидатам.
     template <typename EmitFn>
     size_t ForEachRowInRadius(Vec3 center, float radius, EmitFn&& emit) const noexcept {
         if (!built_ || radius < 0.0f)
@@ -503,6 +508,7 @@ private:
         return called;
     }
 
+private:
     uint32_t CellX(float x) const noexcept {
         const float f = (x - bounds_.min_x) / kCell;
         if (f <= 0.0f || bounds_.nx == 0)
