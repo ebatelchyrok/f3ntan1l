@@ -290,7 +290,7 @@ fn collect_block_vars(block: &kv::OrderedMap, vars: &mut HashMap<String, VarInfo
                     _ => None,
                 };
                 for (k, v) in m.iter() {
-                    if discover::ABILITY_SPECIAL_META_KEYS.contains(&k.as_str()) {
+                    if discover::ABILITY_SPECIAL_META_KEYS.contains(&k) {
                         continue;
                     }
                     if let kv::Kv::Str(s) = v {

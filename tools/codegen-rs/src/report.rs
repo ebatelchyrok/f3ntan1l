@@ -504,7 +504,7 @@ the public API without a CUE pin.\n\n",
                     out.push_str(&format!("- removed {label}: {r}\n"));
                 }
             }
-            let mut old_k: HashMap<&str, &(String, String)> = HashMap::new();
+            let mut old_k: HashMap<&str, (&String, &String)> = HashMap::new();
             for (ident, raw, kind) in &prev.specials {
                 old_k.insert(raw.as_str(), (ident, kind));
             }
@@ -516,10 +516,10 @@ the public API without a CUE pin.\n\n",
                 match old_k.get(k.raw.as_str()) {
                     None => added.push(k.raw.clone()),
                     Some((oi, ok)) => {
-                        if *ok != &k.kind {
+                        if **ok != k.kind {
                             changed.push(format!("{}: {ok} -> {}", k.raw, k.kind));
                         }
-                        if *oi != &k.ident {
+                        if **oi != k.ident {
                             renamed.push(format!("{}: {oi} -> {}", k.raw, k.ident));
                         }
                     }
