@@ -1431,8 +1431,8 @@ public:
   Gold Cost() const noexcept { return ItemCost(); }
   // Localized display name via the generated loc token table, falling back
   // to Localizer_FindItemName and finally the internal name
-  // (e.g. "item_blink"). None when the handle is invalid or neither source
-  // has a name.
+  // (e.g. an item internal name). None when the handle is invalid or
+  // neither source has a name.
   fn::Option<std::string_view> Name() const noexcept {
     if (!h_.IsValid())
       return {};
