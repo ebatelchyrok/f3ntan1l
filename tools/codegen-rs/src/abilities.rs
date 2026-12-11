@@ -390,8 +390,13 @@ fn split_beh(s: &str) -> HashSet<String> {
 }
 
 /// Wrapper role interfaces in `roles` order (SAM-135/K1 provenance).
-pub const WRAPPER_ROLE_IFACES: [&str; 5] =
-    ["INuke", "IDisable", "IShield", "IHealthRestore", "IManaRestore"];
+pub const WRAPPER_ROLE_IFACES: [&str; 5] = [
+    "INuke",
+    "IDisable",
+    "IShield",
+    "IHealthRestore",
+    "IManaRestore",
+];
 
 /// Roles scraped from `wrapper-master.zip`: `ThirdParty` facts naming the
 /// interface that fired (K4 will replace them with KV-derived facts).
@@ -673,7 +678,10 @@ pub fn ability_doc_lines(
         }
         Some(toks.join("/"))
     };
-    let mut facts: Vec<String> = vec![format!("game: {raw}"), format!("target: {}", target.doc_word())];
+    let mut facts: Vec<String> = vec![
+        format!("game: {raw}"),
+        format!("target: {}", target.doc_word()),
+    ];
     if let Some(b) = block {
         let dtype = b.get_str("AbilityUnitDamageType").unwrap_or_default();
         let dtype = dtype.strip_prefix("DAMAGE_TYPE_").unwrap_or(dtype);
@@ -918,8 +926,10 @@ pub fn discover_abilities(inp: &AbilityDiscoveryInputs) -> Result<AbilityDiscove
                 st.specials.register(sp);
             }
             // KV `AbilityBehavior` tokens are Kv facts.
-            let beh: Vec<crate::fact::Fact<String>> =
-                vpk_beh(&block).iter().map(|t| behavior_fact(t, "kv")).collect();
+            let beh: Vec<crate::fact::Fact<String>> = vpk_beh(&block)
+                .iter()
+                .map(|t| behavior_fact(t, "kv"))
+                .collect();
             let nk = items::norm_short(&aname);
             if let Some(loc) = ab_by_norm.get(&nk) {
                 // Meta hit: merge behaviors + new specials into the meta
@@ -1114,10 +1124,8 @@ pub fn discover_abilities(inp: &AbilityDiscoveryInputs) -> Result<AbilityDiscove
             .cloned()
             .chain(sem.keys().cloned())
             .collect();
-        for raw in items::schema_stems(
-            &inp.schema_roots,
-            &[("CDOTA_Modifier_", "CDOTA_Modifier_")],
-        ) {
+        for raw in items::schema_stems(&inp.schema_roots, &[("CDOTA_Modifier_", "CDOTA_Modifier_")])
+        {
             known_names.push(format!("modifier_{}", ident::to_snake(&raw)));
         }
         known_names.sort();
@@ -1270,7 +1278,10 @@ pub fn render_kdata_tables(
                 continue;
             }
             let arr = format!("k{stem}{suffix}");
-            lines.push(format!("    static constexpr float {arr}[] = {{{}}};", run(vals)));
+            lines.push(format!(
+                "    static constexpr float {arr}[] = {{{}}};",
+                run(vals)
+            ));
             spans.push(format!("{{ {arr}, {} }}", vals.len()));
         }
         let key_hash = crate::fnv1a_32(raw);
@@ -1323,8 +1334,10 @@ pub fn render_ability_class(
     let mut used: HashSet<String> = HashSet::new();
     used.insert(meta.cpp_cls.clone());
     // Autocast/vector keep their direct bases (no Target spelling for them).
-    let legacy =
-        matches!(meta.base_cls.as_str(), "CAutoCastAbility" | "CVectorTargetAbility");
+    let legacy = matches!(
+        meta.base_cls.as_str(),
+        "CAutoCastAbility" | "CVectorTargetAbility"
+    );
     let (base_decl, ctor_name): (String, &str) = if legacy {
         let b = if meta.base_cls.is_empty() {
             "CAbilityBase"
@@ -1350,8 +1363,14 @@ pub fn render_ability_class(
             "    static constexpr AbilityId kId = AbilityId::{};",
             meta.enum_ident
         ),
-        format!("    static constexpr AbilityTraits kTraits = {};", traits_expr(meta)),
-        format!("    static constexpr DisableSet kDisables = {};", disables_expr(meta)),
+        format!(
+            "    static constexpr AbilityTraits kTraits = {};",
+            traits_expr(meta)
+        ),
+        format!(
+            "    static constexpr DisableSet kDisables = {};",
+            disables_expr(meta)
+        ),
     ]);
     if meta.applies.is_empty() {
         lines.push("    static constexpr fn::Span<const BuffId> kApplies{};".to_string());
@@ -1365,11 +1384,19 @@ pub fn render_ability_class(
             "    static constexpr BuffId kAppliesData[] = {{{}}};",
             ids.join(", ")
         ));
-        lines.push("    static constexpr fn::Span<const BuffId> kApplies{kAppliesData};".to_string());
+        lines.push(
+            "    static constexpr fn::Span<const BuffId> kApplies{kAppliesData};".to_string(),
+        );
     }
-    for (i, name) in ["kIsNuke", "kIsDisable", "kIsShield", "kIsHealthRestore", "kIsManaRestore"]
-        .iter()
-        .enumerate()
+    for (i, name) in [
+        "kIsNuke",
+        "kIsDisable",
+        "kIsShield",
+        "kIsHealthRestore",
+        "kIsManaRestore",
+    ]
+    .iter()
+    .enumerate()
     {
         lines.push(format!(
             "    [[deprecated(\"use kTraits (K6 roles bitset)\")]] static constexpr bool {name} = {};",
@@ -1414,7 +1441,11 @@ pub fn render_ability_class(
         &doc_lines,
         "    ",
     ));
-    lines.extend(render_kdata_tables(sp_str_to_enum, &meta.specials, upgrades));
+    lines.extend(render_kdata_tables(
+        sp_str_to_enum,
+        &meta.specials,
+        upgrades,
+    ));
     lines.push("};".to_string());
     (ability_group_key(meta), lines)
 }
@@ -1548,7 +1579,9 @@ mod tests {
     fn kv_behavior_tokens_are_kv_facts_through_pipeline() {
         // SAM-135/K1 + R1: the KV pipeline path (parse -> vpk_beh ->
         // behavior_fact) carries Kv, not a hand-built Fact.
-        let block = crate::kv::parse("\"lion_impale\" {\"AbilityBehavior\" \"DOTA_ABILITY_BEHAVIOR_POINT\"}");
+        let block = crate::kv::parse(
+            "\"lion_impale\" {\"AbilityBehavior\" \"DOTA_ABILITY_BEHAVIOR_POINT\"}",
+        );
         let table = block.get_table("lion_impale").unwrap();
         let beh = vpk_beh(table);
         assert!(beh.contains("DOTA_ABILITY_BEHAVIOR_POINT"));
@@ -1608,10 +1641,7 @@ mod tests {
         // lion_finger_of_death (damage 570/685/800 +100 scepter).
         let sp_map: HashMap<String, String> = HashMap::from([
             ("damage".to_string(), "Damage".to_string()),
-            (
-                "damage_per_kill".to_string(),
-                "DamagePerKill".to_string(),
-            ),
+            ("damage_per_kill".to_string(), "DamagePerKill".to_string()),
         ]);
         let mut ups: HashMap<String, crate::upgrades::SpecialUpgrade> = HashMap::new();
         ups.insert(
@@ -1638,9 +1668,7 @@ mod tests {
             &ups,
         );
         let text = lines.join("\n");
-        assert!(text.contains(
-            "static constexpr float kDamageLevels[] = {570.0f, 685.0f, 800.0f};"
-        ));
+        assert!(text.contains("static constexpr float kDamageLevels[] = {570.0f, 685.0f, 800.0f};"));
         assert!(text.contains("static constexpr float kDamageScepter[] = {100.0f};"));
         assert!(text.contains("::dota::SpecialData kDamageData"));
         assert!(text.contains("talent special_bonus_unique_lion_8 (+)"));
@@ -1650,13 +1678,12 @@ mod tests {
         // every accessor holds a SpecialData pointer.
         let unknown = render_kdata_tables(&sp_map, &["unknown_key".to_string()], &ups);
         assert!(unknown.is_empty());
-        let no_run = render_kdata_tables(
-            &sp_map,
-            &["damage_per_kill".to_string()],
-            &HashMap::new(),
-        );
+        let no_run =
+            render_kdata_tables(&sp_map, &["damage_per_kill".to_string()], &HashMap::new());
         let no_run_text = no_run.join("\n");
-        assert!(no_run_text.contains("// kData damage_per_kill: live host value (no per-level table)"));
+        assert!(
+            no_run_text.contains("// kData damage_per_kill: live host value (no per-level table)")
+        );
         assert!(no_run_text.contains("::dota::SpecialData kDamagePerKillData"));
         assert!(!no_run_text.contains("kDamagePerKillLevels"));
     }
@@ -1722,7 +1749,10 @@ mod tests {
 
     #[test]
     fn buff_enum_ident_prefixes_modifier() {
-        assert_eq!(buff_enum_ident("modifier_lion_impale"), "Modifier_LionImpale");
+        assert_eq!(
+            buff_enum_ident("modifier_lion_impale"),
+            "Modifier_LionImpale"
+        );
         assert_eq!(buff_enum_ident("modifier_sun_strike"), "Modifier_SunStrike");
     }
 

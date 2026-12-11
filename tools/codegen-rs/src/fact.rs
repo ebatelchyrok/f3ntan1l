@@ -47,10 +47,7 @@ impl FactSource {
     /// Heuristic and third-party facts are untrusted: they must not enter
     /// the public API without a CUE pin (codegen_v4.md §1 п.3).
     pub fn is_trusted(self) -> bool {
-        !matches!(
-            self,
-            FactSource::Heuristic | FactSource::ThirdParty
-        )
+        !matches!(self, FactSource::Heuristic | FactSource::ThirdParty)
     }
 }
 
@@ -134,9 +131,14 @@ mod tests {
     #[test]
     fn kv_fact_carries_kv_source_and_key() {
         // A fact parsed from game KV (e.g. AbilityBehavior) is Kv.
-        let block = crate::kv::parse("\"lion_impale\" {\"AbilityBehavior\" \"DOTA_ABILITY_BEHAVIOR_POINT\"}");
+        let block = crate::kv::parse(
+            "\"lion_impale\" {\"AbilityBehavior\" \"DOTA_ABILITY_BEHAVIOR_POINT\"}",
+        );
         let table = block.get_table("lion_impale").unwrap();
-        let beh = table.get_str("AbilityBehavior").unwrap_or_default().to_string();
+        let beh = table
+            .get_str("AbilityBehavior")
+            .unwrap_or_default()
+            .to_string();
         let fact = Fact::kv(beh.clone(), "npc_abilities.txt:lion_impale.AbilityBehavior");
         assert_eq!(fact.source, FactSource::Kv);
         assert_eq!(fact.value, "DOTA_ABILITY_BEHAVIOR_POINT");

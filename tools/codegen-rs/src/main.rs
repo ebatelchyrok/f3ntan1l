@@ -21,14 +21,14 @@ use std::process::ExitCode;
 
 mod abilities;
 mod buffs;
-mod effects;
 mod classes;
 mod concommands;
 mod convars;
 mod discover;
+mod effects;
 mod engine;
-mod gamedb;
 mod fact;
+mod gamedb;
 mod gcmsgs;
 mod heroes;
 #[allow(dead_code)] // ident is wired up by the SpecialKey discovery pass
@@ -864,9 +864,7 @@ fn load_opt_semantic_pins(path: Option<String>) -> Result<Vec<abilities::Semanti
     }
 }
 
-fn load_opt_special_renames(
-    path: Option<String>,
-) -> Result<Vec<discover::SpecialRename>, String> {
+fn load_opt_special_renames(path: Option<String>) -> Result<Vec<discover::SpecialRename>, String> {
     match path {
         Some(p) => load_special_renames(&p),
         None => Ok(Vec::new()),
@@ -986,8 +984,12 @@ fn emit_special_keys(
         .filter_map(|e| e.deprecated.as_deref().map(|d| (e.name.as_str(), d)))
         .collect();
     let renames = load_opt_special_renames(special_key_renames)?;
-    let found =
-        discover_special_names(&canon_pairs, wrapper_zip.as_deref(), vpk_dir.as_deref(), &renames)?;
+    let found = discover_special_names(
+        &canon_pairs,
+        wrapper_zip.as_deref(),
+        vpk_dir.as_deref(),
+        &renames,
+    )?;
 
     // Byte-exact mirror of the SpecialKey section of write_domain_ids:
     // lines[0..=first "};"], joined with "\n", no trailing newline.
@@ -1396,7 +1398,8 @@ fn emit_units(
     let mut reserved: HashSet<String> = tables.hero_base_reserved.iter().cloned().collect();
     reserved.insert("kClassId".to_string());
     let win: HashSet<String> = tables.cpp_win_macros.iter().cloned().collect();
-    let text = units::render_units_buildings(banner, &metas, &reserved, &win, &tables.field_prefixes);
+    let text =
+        units::render_units_buildings(banner, &metas, &reserved, &win, &tables.field_prefixes);
     write_text_file(out, &text)?;
     Ok(metas.len())
 }
@@ -1852,8 +1855,12 @@ fn emit_special_kinds(
         .map(|e| (e.name.clone(), e.value.clone()))
         .collect();
     let renames = load_opt_special_renames(special_key_renames)?;
-    let found =
-        discover_special_names(&canon_pairs, wrapper_zip.as_deref(), vpk_dir.as_deref(), &renames)?;
+    let found = discover_special_names(
+        &canon_pairs,
+        wrapper_zip.as_deref(),
+        vpk_dir.as_deref(),
+        &renames,
+    )?;
     let kinds_path = canonical_kinds.ok_or("--emit special-kinds needs --canonical-kinds JSON")?;
     let kinds_text = std::fs::read_to_string(&kinds_path)
         .map_err(|e| format!("cannot read kind tables {kinds_path}: {e}"))?;
@@ -1889,8 +1896,8 @@ fn load_modifier_states(path: &str) -> Result<effects::ModifierSemanticsTable, S
     }
     let text = std::fs::read_to_string(path)
         .map_err(|e| format!("cannot read modifier states {path}: {e}"))?;
-    let rows: Vec<Row> =
-        serde_json::from_str(&text).map_err(|e| format!("cannot parse modifier states {path}: {e}"))?;
+    let rows: Vec<Row> = serde_json::from_str(&text)
+        .map_err(|e| format!("cannot parse modifier states {path}: {e}"))?;
     let mut out = effects::ModifierSemanticsTable::new();
     for r in rows {
         for s in &r.states {
@@ -1927,8 +1934,8 @@ fn load_ability_pins(path: &str) -> Result<effects::AbilityModifierPins, String>
     }
     let text = std::fs::read_to_string(path)
         .map_err(|e| format!("cannot read ability modifiers {path}: {e}"))?;
-    let rows: Vec<Row> =
-        serde_json::from_str(&text).map_err(|e| format!("cannot parse ability modifiers {path}: {e}"))?;
+    let rows: Vec<Row> = serde_json::from_str(&text)
+        .map_err(|e| format!("cannot parse ability modifiers {path}: {e}"))?;
     let mut out = effects::AbilityModifierPins::new();
     for r in rows {
         let e = out.entry(r.ability.clone()).or_insert_with(Vec::new);
@@ -1995,8 +2002,12 @@ fn emit_abilities(
         eprintln!("WARN: no --loc localization table, doc comments skipped");
     }
     let loc_map = items::load_loc(loc.as_deref());
-    let sp_set =
-        discover_special_names(&sp_pairs, wrapper_zip.as_deref(), vpk_dir.as_deref(), &renames)?;
+    let sp_set = discover_special_names(
+        &sp_pairs,
+        wrapper_zip.as_deref(),
+        vpk_dir.as_deref(),
+        &renames,
+    )?;
     let canon_path =
         canonical_abilities.ok_or("--emit abilities needs --canonical-abilities JSON")?;
     let canon_text = std::fs::read_to_string(&canon_path)
@@ -2071,7 +2082,9 @@ fn emit_abilities(
     let mut groups: Vec<(String, Vec<(String, Vec<String>)>)> = Vec::new();
     let mut group_idx: HashMap<String, usize> = HashMap::new();
     for (_k, meta) in disc.metas.iter().chain(disc.canon_metas.iter()) {
-        let ups = upgrade_by_ability.get(&meta.raw_name).unwrap_or(&no_upgrades);
+        let ups = upgrade_by_ability
+            .get(&meta.raw_name)
+            .unwrap_or(&no_upgrades);
         let (gkey, body) =
             abilities::render_ability_class(meta, &sp_map, &tables, &kind_tables, &game, ups);
         match group_idx.get(&gkey).copied() {
@@ -2169,7 +2182,8 @@ fn emit_items(
         .iter()
         .map(|e| (e.name.clone(), e.value.clone()))
         .collect();
-    let sp_found = discover_special_names(&sp_pairs, wrapper_zip.as_deref(), vpk_dir.as_deref(), &[])?;
+    let sp_found =
+        discover_special_names(&sp_pairs, wrapper_zip.as_deref(), vpk_dir.as_deref(), &[])?;
     let sp_map = sp_found.str_to_enum();
     let canon_path = canonical_items.ok_or("--emit items needs --canonical-items JSON")?;
     let canon_text = std::fs::read_to_string(&canon_path)
@@ -2492,10 +2506,10 @@ fn load_name_value(path: &str) -> Result<Vec<(String, String)>, String> {
         #[serde(default)]
         value: String,
     }
-    let text = std::fs::read_to_string(path)
-        .map_err(|e| format!("cannot read canonical {path}: {e}"))?;
-    let rows: Vec<NameValue> = serde_json::from_str(&text)
-        .map_err(|e| format!("cannot parse canonical {path}: {e}"))?;
+    let text =
+        std::fs::read_to_string(path).map_err(|e| format!("cannot read canonical {path}: {e}"))?;
+    let rows: Vec<NameValue> =
+        serde_json::from_str(&text).map_err(|e| format!("cannot parse canonical {path}: {e}"))?;
     Ok(rows.into_iter().map(|r| (r.name, r.value)).collect())
 }
 
@@ -2573,8 +2587,9 @@ fn emit_report(
         });
     }
     let dom_text = match domain_ids {
-        Some(p) => std::fs::read_to_string(&p)
-            .map_err(|e| format!("cannot read domain ids {p}: {e}"))?,
+        Some(p) => {
+            std::fs::read_to_string(&p).map_err(|e| format!("cannot read domain ids {p}: {e}"))?
+        }
         None => String::new(),
     };
     let ability_idents: HashSet<String> = report::parse_enum_idents(&dom_text, "AbilityId")
@@ -2614,13 +2629,16 @@ fn emit_report(
         Some(p) => load_ability_pins(&p)?,
         None => effects::AbilityModifierPins::new(),
     };
-    let buff_idents: HashSet<String> =
-        report::parse_enum_idents(&dom_text, "BuffId").into_iter().collect();
+    let buff_idents: HashSet<String> = report::parse_enum_idents(&dom_text, "BuffId")
+        .into_iter()
+        .collect();
     for m in sem.keys().chain(pins_k4.values().flatten()) {
         let stem = m.strip_prefix("modifier_").unwrap_or(m);
         let want = format!("Modifier_{}", ident::to_pascal(stem));
         if !buff_idents.contains(&want) {
-            return Err(format!("codegen-report: K4 table names unknown modifier {m}"));
+            return Err(format!(
+                "codegen-report: K4 table names unknown modifier {m}"
+            ));
         }
     }
     let mut known_snake: Vec<String> = buff_idents
@@ -2675,10 +2693,22 @@ fn emit_report(
         dota_build: dota_build.unwrap_or_else(|| "unknown".to_string()),
         vpk_present: vpk_dir.is_some(),
         wrapper_present,
-        abilities: canonical_abilities.map(|p| load_names(&p)).transpose()?.unwrap_or_default(),
-        heroes: canonical_heroes.map(|p| load_names(&p)).transpose()?.unwrap_or_default(),
-        items: canonical_items.map(|p| load_names(&p)).transpose()?.unwrap_or_default(),
-        buffs: canonical_buffs.map(|p| load_names(&p)).transpose()?.unwrap_or_default(),
+        abilities: canonical_abilities
+            .map(|p| load_names(&p))
+            .transpose()?
+            .unwrap_or_default(),
+        heroes: canonical_heroes
+            .map(|p| load_names(&p))
+            .transpose()?
+            .unwrap_or_default(),
+        items: canonical_items
+            .map(|p| load_names(&p))
+            .transpose()?
+            .unwrap_or_default(),
+        buffs: canonical_buffs
+            .map(|p| load_names(&p))
+            .transpose()?
+            .unwrap_or_default(),
         talents: Vec::new(),
         kinds: kind_facts,
         roles: role_facts,
@@ -2690,7 +2720,12 @@ fn emit_report(
         special_resolutions,
         prev_text: None,
     };
-    for v in [&mut data.abilities, &mut data.heroes, &mut data.items, &mut data.buffs] {
+    for v in [
+        &mut data.abilities,
+        &mut data.heroes,
+        &mut data.items,
+        &mut data.buffs,
+    ] {
         v.sort();
     }
     let specials = report::parse_enum_idents(&dom_text, "SpecialKey");

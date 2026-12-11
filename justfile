@@ -337,8 +337,14 @@ clean:
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 codegen-rs-build:
     $ErrorActionPreference = 'Stop'
-    cargo build --locked --offline --manifest-path tools/codegen-rs/Cargo.toml
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    # Cargo discovers .cargo/config.toml from the working directory, not from
+    # --manifest-path: run inside the crate so the committed vendor tree
+    # (tools/codegen-rs/.cargo/config.toml -> vendor/) applies to --offline.
+    Push-Location tools/codegen-rs
+    cargo build --locked --offline
+    $code = $LASTEXITCODE
+    Pop-Location
+    if ($code -ne 0) { exit $code }
     Write-Host "ok codegen-rs build" -ForegroundColor Green
     exit 0
 
@@ -347,10 +353,13 @@ codegen-rs-build:
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 codegen-rs-test:
     $ErrorActionPreference = 'Stop'
-    cargo fmt --manifest-path tools/codegen-rs/Cargo.toml --check
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    cargo test --locked --offline --manifest-path tools/codegen-rs/Cargo.toml
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Push-Location tools/codegen-rs
+    cargo fmt --check
+    if ($LASTEXITCODE -ne 0) { Pop-Location; exit $LASTEXITCODE }
+    cargo test --locked --offline
+    $code = $LASTEXITCODE
+    Pop-Location
+    if ($code -ne 0) { exit $code }
     Write-Host "ok codegen-rs tests" -ForegroundColor Green
     exit 0
 

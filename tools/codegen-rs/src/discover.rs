@@ -288,11 +288,7 @@ mod tests {
         s.register("bonus_movespeed");
         assert!(s.entries().iter().any(|(n, _)| n == "Movespeed"));
         assert!(s.entries().iter().any(|(n, _)| n == "BonusMovespeed"));
-        let via: Vec<&str> = s
-            .resolutions()
-            .iter()
-            .map(|r| r.via)
-            .collect();
+        let via: Vec<&str> = s.resolutions().iter().map(|r| r.via).collect();
         assert!(via.contains(&"orthographic"));
         assert!(via.contains(&"bare"));
     }
@@ -321,16 +317,11 @@ mod tests {
         }]);
         p.insert_canonical("ShieldDuration", "buff_duration");
         p.register("shield_duration");
-        assert!(
-            p.entries()
-                .iter()
-                .any(|(n, r)| n == "ShieldBuffDuration" && r == "shield_duration")
-        );
-        assert!(
-            p.entries()
-                .iter()
-                .all(|(n, _)| !n.ends_with("_2"))
-        );
+        assert!(p
+            .entries()
+            .iter()
+            .any(|(n, r)| n == "ShieldBuffDuration" && r == "shield_duration"));
+        assert!(p.entries().iter().all(|(n, _)| !n.ends_with("_2")));
     }
 
     #[test]

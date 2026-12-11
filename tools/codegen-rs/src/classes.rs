@@ -470,7 +470,8 @@ pub fn match_semantic_pins(
                 .method
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || c == '_')
-            || p.method.starts_with(|c: char| c.is_ascii_digit() || c == '_')
+            || p.method
+                .starts_with(|c: char| c.is_ascii_digit() || c == '_')
             || ident::is_cpp_keyword_or_macro(&p.method)
         {
             return Err(format!(
