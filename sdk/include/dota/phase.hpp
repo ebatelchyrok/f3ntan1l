@@ -62,7 +62,11 @@ struct StaticGatePool {
         std::atomic<bool> used{false};
         alignas(alignof(void*)) uint8_t buf[sizeof(void*) * 4]{};
     };
-    static Slot (&Slots())[8] noexcept {
+    // Reference-to-array spelled through an alias: MSVC rejects the direct
+    // `Slot (&Slots())[8]` declarator on a member of a class template
+    // (C2143); the alias names the same type on every toolchain.
+    using Pool = Slot[8];
+    static Pool& Slots() noexcept {
         static Slot s[8]{};
         return s;
     }

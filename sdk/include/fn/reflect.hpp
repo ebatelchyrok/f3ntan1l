@@ -41,18 +41,21 @@ namespace reflect {
 namespace detail {
 
 // Probe argument. Converts to scalars and to class types that are not
-// constructible from float — but never to value types such as Distance or
-// Duration. A universal conversion would make U{arg} ambiguous whenever U
-// has both a value constructor and copy/move (the value constructor and the
-// copy/move constructor would tie); excluding float-constructible targets
-// leaves exactly one viable constructor: the float constructor for units,
-// copy/move for single-constructor types, the initializer-list constructor
-// for strings and vectors. Declared only, never defined: the probe runs in
-// unevaluated context, so no symbol is ever emitted to COFF.
+// implicitly convertible from float. Aggregate members initialize by
+// copy-list-initialization, where explicit constructors are invisible — so
+// for units with an explicit float constructor (Distance, Duration) the only
+// viable path is copy/move through this operator, while implicitly
+// float-convertible targets keep the float constructor as their single path.
+// A universal conversion would make U{arg} ambiguous whenever U has both a
+// value constructor and copy/move; the initializer-list constructor still
+// wins for strings and vectors. Duration(GameDur) stays explicit so the
+// GameDur path cannot compete with copy/move. Declared only, never defined:
+// the probe runs in unevaluated context, so no symbol is ever emitted
+// to COFF.
 struct ProbeArg {
     template <class T>
         requires (std::is_scalar_v<T> ||
-                  (std::is_class_v<T> && !std::is_constructible_v<T, float>))
+                  (std::is_class_v<T> && !std::is_convertible_v<float, T>))
     constexpr operator T() const noexcept;
 };
 
