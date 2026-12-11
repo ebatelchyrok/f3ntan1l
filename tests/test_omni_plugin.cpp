@@ -3,6 +3,8 @@
 #include <dota/shapes.hpp>
 #include <fn/persist.hpp>
 #include <fn/reflect.hpp>
+#include <fn/sync.hpp>
+#include <fn/sync_send.hpp>
 
 #include <atomic>
 
@@ -71,6 +73,32 @@ inline void QuarantineGateThunk(void* ctx) noexcept {
     std::atomic_ref<uint32_t>{ctl->done}.store(1, std::memory_order_release);
 }
 
+// SAM-122 COFF probe: ручные ресиверы для sender'ов ожидания — значение и
+// пустота складываются в probe-состояние, stopped/error только отмечают
+// завершение (поведение проверяет Suite 122, здесь — только externals).
+struct Sam122ValRcvr {
+  uint32_t* out;
+  bool* done;
+  void SetValue(uint32_t v) noexcept {
+    *out  = v;
+    *done = true;
+  }
+  void SetError(fn::exec::ExecError) noexcept { *done = true; }
+  void SetStopped() noexcept { *done = true; }
+};
+
+struct Sam122VoidRcvr {
+  bool* done;
+  void SetValue() noexcept { *done = true; }
+  void SetError(fn::exec::ExecError) noexcept { *done = true; }
+  void SetStopped() noexcept { *done = true; }
+};
+
+struct Sam122Pair {
+  uint64_t lo = 0;
+  uint64_t hi = 0;
+};
+
 using TargetAdvice = fn::Variant<CNPC, WorldPos, int32_t>;
 
 inline fn::Result<TargetAdvice, const char*> EvaluatePhase2Target(
@@ -110,6 +138,18 @@ class TestOmniPlugin {
     uint64_t             net_intercept_id_   = 0;
     float                last_pred_hp_       = 0.0f;
     fn::Store<8, 32>     sam86_state_{};
+    // SAM-122 COFF probe: все типы pool-aware синхронизации в .obj для
+    // аудита Suite 4a (externals обязаны остаться в whitelist). Состояние
+    // только своё, видимых эффектов на игру нет.
+    fn::Mutex sam122_mutex_;
+    fn::Channel<uint32_t, 4> sam122_chan_;
+    fn::Channel<uint32_t, 2> sam122_close_chan_;
+    fn::Event sam122_event_;
+    fn::Latch sam122_latch_{1};
+    fn::AtomicCell<uint64_t> sam122_cell64_;
+    fn::AtomicCell<Sam122Pair> sam122_cell128_;
+    fn::Once sam122_once_;
+    uint32_t sam122_hits_ = 0;
     bool                 last_los_           = false;
     bool                 last_tower_aggro_   = false;
     bool                 last_can_purchase_  = false;
@@ -265,6 +305,86 @@ public:
             if (seen == fn::reflect::FieldCount<Sam113ProbeTuning> &&
                 first_is_range && rt.range == 601.0f && rt.mode == 3)
                 ++reload_stats_->last_nearby;
+        }
+
+        // SAM-122 COFF probe: pool-aware sync — все типы в .obj для аудита
+        // Suite 4a. Lock едет только адресом: исполнение — задача пула
+        // (см. Suite 122), на игровом потоке блокирующего Lock нет.
+        {
+            if (sam122_mutex_.TryLock())
+                sam122_mutex_.Unlock();
+            auto lock_ptr =
+                static_cast<void (fn::Mutex::*)(fn::WorkerTag) noexcept>(&fn::Mutex::Lock);
+            (void)lock_ptr;
+            if (sam122_mutex_.YieldCount() > 0)
+                ++sam122_hits_;
+            (void)sam122_chan_.TrySend(ticks_executed_);
+            {
+                uint32_t got = 0;
+                bool done    = false;
+                Sam122ValRcvr rcvr{&got, &done};
+                auto op = sam122_chan_.Recv().Connect(rcvr);
+                op.Start();
+                if (done)
+                    sam122_hits_ += got & 1u;
+            }
+            if (!sam122_close_chan_.IsClosed()) {
+                (void)sam122_close_chan_.TrySend(7u);
+                sam122_close_chan_.Close();
+                uint32_t got = 0;
+                bool done    = false;
+                Sam122ValRcvr rcvr{&got, &done};
+                auto op = sam122_close_chan_.Recv().Connect(rcvr);
+                op.Start(); // drain: забирает 7 даже после Close
+                if (done && got == 7u)
+                    ++sam122_hits_;
+                bool done2 = false;
+                Sam122ValRcvr rcvr2{&got, &done2};
+                auto op2 = sam122_close_chan_.Recv().Connect(rcvr2);
+                op2.Start(); // пусто после Close: stopped
+                if (done2)
+                    ++sam122_hits_;
+            }
+            sam122_event_.Fire();
+            {
+                bool done = false;
+                Sam122VoidRcvr rcvr{&done};
+                auto op = sam122_event_.Wait().Connect(rcvr);
+                op.Start();
+                if (done)
+                    ++sam122_hits_;
+            }
+            if (sam122_event_.IsSet())
+                ++sam122_hits_;
+            sam122_latch_.CountDown();
+            {
+                bool done = false;
+                Sam122VoidRcvr rcvr{&done};
+                auto op = sam122_latch_.Wait().Connect(rcvr);
+                op.Start();
+                if (done)
+                    ++sam122_hits_;
+            }
+            if (sam122_latch_.Count() == 0)
+                ++sam122_hits_;
+            sam122_cell64_.Store(ticks_executed_);
+            const uint64_t seen64 = sam122_cell64_.Load();
+            uint64_t exp64        = seen64;
+            if (sam122_cell64_.CompareExchange(exp64, seen64 + 1u))
+                ++sam122_hits_;
+            const Sam122Pair probe128{ticks_executed_, ticks_executed_};
+            sam122_cell128_.Store(probe128);
+            const Sam122Pair back128 = sam122_cell128_.Load();
+            if (back128.lo == ticks_executed_ && back128.hi == ticks_executed_)
+                ++sam122_hits_;
+            Sam122Pair exp128{ticks_executed_, ticks_executed_};
+            const Sam122Pair des128{ticks_executed_ + 1u, ticks_executed_ + 1u};
+            if (sam122_cell128_.CompareExchange(exp128, des128))
+                ++sam122_hits_;
+            if (sam122_once_.CallOnce([]() noexcept {}))
+                ++sam122_hits_;
+            if (sam122_once_.IsDone())
+                ++sam122_hits_;
         }
 
         // COFF scratch-safety probe: caller-provided buffers only, no

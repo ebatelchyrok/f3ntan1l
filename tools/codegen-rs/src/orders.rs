@@ -250,8 +250,7 @@ pub fn render_orders(
         // New canonical form: named options instead of the positional tail.
         let mut opt_params = params.clone();
         opt_params.push("OrderOpts opts".to_string());
-        let mut opt_body: Vec<String> =
-            vec!["if (!issuer.IsValid()) return false;".to_string()];
+        let mut opt_body: Vec<String> = vec!["if (!issuer.IsValid()) return false;".to_string()];
         for a in &e.args {
             let chk = arg_check(a);
             if !chk.is_empty() {
@@ -266,12 +265,10 @@ pub fn render_orders(
             opt_body.push(arg_field(a).to_string());
         }
         opt_body.push("req.tag_hash = opts.tag_hash;".to_string());
-        opt_body.push(
-            format!(
-                "req.priority = static_cast<int32_t>(opts.prio.value_or(Enum::OrderPriority::{}));",
-                e.prio
-            ),
-        );
+        opt_body.push(format!(
+            "req.priority = static_cast<int32_t>(opts.prio.value_or(Enum::OrderPriority::{}));",
+            e.prio
+        ));
         opt_body.push("req.dedup_window_sec = opts.dedup.ToSeconds().value();".to_string());
         opt_body.push("req.order.queue = opts.queue;".to_string());
         opt_body.push("return SubmitTagged(req);".to_string());

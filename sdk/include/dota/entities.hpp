@@ -1183,8 +1183,8 @@ public:
       return Damage{raw};
     else if constexpr (std::is_same_v<T, Mana>)
       return Mana{raw};
-    else if constexpr (std::is_same_v<T, Health>)
-      return Health{static_cast<int32_t>(raw)};
+    else if constexpr (std::is_same_v<T, ::dota::Health>)
+      return ::dota::Health{static_cast<int32_t>(raw)};
     else if constexpr (std::is_same_v<T, Percent>)
       return Percent{raw};
     else if constexpr (std::is_same_v<T, bool>)
@@ -1431,8 +1431,8 @@ public:
   Gold Cost() const noexcept { return ItemCost(); }
   // Localized display name via the generated loc token table, falling back
   // to Localizer_FindItemName and finally the internal name
-  // (e.g. "item_blink"). None when the handle is invalid or neither source
-  // has a name.
+  // (e.g. the Blink internal name). None when the handle is invalid or
+  // neither source has a name.
   fn::Option<std::string_view> Name() const noexcept {
     if (!h_.IsValid())
       return {};
