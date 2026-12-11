@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dota/inspector_abi.hpp"
 #include "dota/jobs_abi.hpp"
 #include "dota/player_resource_abi.hpp"
 
@@ -849,4 +850,25 @@
   /* SAM-129 hot reload: host-arena copy of the plugin instance, surviving   \
    * unload; the new version restores fields whose name and type match. */    \
   X(void, Reload_StashState, (const void *data, size_t size))                  \
-  X(size_t, Reload_TakeState, (void *out, size_t cap))
+  X(size_t, Reload_TakeState, (void *out, size_t cap))                        \
+                                                                              \
+  /* SAM-127 in-game inspectors: entity schema fields + plugin Config/state  \
+   * fields. Entity reads reuse the existing SEH-guarded Schema_* paths;    \
+   * plugin writes land only on the game thread (the overlay queues edits   \
+   * and flushes them between ticks, the verb itself re-checks). */          \
+  X(size_t, Inspector_GetEntityFieldCount, (dota::Handle target))             \
+  X(bool, Inspector_GetEntityFieldAt,                                        \
+    (dota::Handle target, size_t index, dota::InspectorFieldInfo *out))       \
+  X(bool, Inspector_GetEntityClass,                                          \
+    (dota::Handle target, dota::InspectorClassInfo *out))                     \
+  X(void, Inspector_RegisterPlugin,                                          \
+    (std::string_view name, const void *instance))                            \
+  X(void, Inspector_UnregisterPlugin, (dota::Hash32 plugin_hash))             \
+  X(void, Inspector_RegisterPluginField,                                     \
+    (dota::Hash32 plugin_hash, const dota::InspectorFieldDesc *field))        \
+  X(bool, Inspector_ReadPluginField,                                        \
+    (dota::Hash32 plugin_hash, dota::Hash32 field_hash, void *out_bytes,      \
+     size_t size))                                                            \
+  X(bool, Inspector_WritePluginField,                                        \
+    (dota::Hash32 plugin_hash, dota::Hash32 field_hash, const void *src_bytes, \
+     size_t size))
