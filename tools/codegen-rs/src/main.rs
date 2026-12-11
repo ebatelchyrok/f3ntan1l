@@ -474,6 +474,8 @@ struct Args {
     schema_views: Option<String>,
     modifier_states: Option<String>,
     ability_modifiers: Option<String>,
+    semantic_methods: Option<String>,
+    special_key_renames: Option<String>,
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -525,6 +527,8 @@ fn parse_args() -> Result<Args, String> {
     let mut concommands: Option<String> = None;
     let mut modifier_states: Option<String> = None;
     let mut ability_modifiers: Option<String> = None;
+    let mut semantic_methods: Option<String> = None;
+    let mut special_key_renames: Option<String> = None;
     let mut rest = std::env::args().skip(1);
     while let Some(arg) = rest.next() {
         match arg.as_str() {
@@ -576,6 +580,8 @@ fn parse_args() -> Result<Args, String> {
             "--concommands" => concommands = rest.next(),
             "--modifier-states" => modifier_states = rest.next(),
             "--ability-modifiers" => ability_modifiers = rest.next(),
+            "--semantic-methods" => semantic_methods = rest.next(),
+            "--special-key-renames" => special_key_renames = rest.next(),
             "--help" | "-h" => {
                 return Err("usage: codegen-rs --ir IR.json --out OUT [--emit EMIT] \
                     --ir-hash HASH --dota-build N \
@@ -656,6 +662,8 @@ fn parse_args() -> Result<Args, String> {
         schema_views,
         modifier_states,
         ability_modifiers,
+        semantic_methods,
+        special_key_renames,
     })
 }
 
@@ -836,12 +844,41 @@ fn read_prev_special_members(
 /// then wrapper TS (items + abilities interleaved by namelist), then VPK
 /// items, then VPK abilities. The order decides `_2` suffixes and the
 /// global raw->enum map, so class emitters must reuse this exact pass.
+/// K6 curated inputs: CUE `semanticMethods` / `specialKeyRenames` exports.
+fn load_semantic_pins(path: &str) -> Result<Vec<abilities::SemanticPin>, String> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| format!("cannot read semantic methods {path}: {e}"))?;
+    serde_json::from_str(&text).map_err(|e| format!("cannot parse semantic methods {path}: {e}"))
+}
+
+fn load_special_renames(path: &str) -> Result<Vec<discover::SpecialRename>, String> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| format!("cannot read special key renames {path}: {e}"))?;
+    serde_json::from_str(&text).map_err(|e| format!("cannot parse special key renames {path}: {e}"))
+}
+
+fn load_opt_semantic_pins(path: Option<String>) -> Result<Vec<abilities::SemanticPin>, String> {
+    match path {
+        Some(p) => load_semantic_pins(&p),
+        None => Ok(Vec::new()),
+    }
+}
+
+fn load_opt_special_renames(path: Option<String>) -> Result<Vec<discover::SpecialRename>, String> {
+    match path {
+        Some(p) => load_special_renames(&p),
+        None => Ok(Vec::new()),
+    }
+}
+
 fn discover_special_names(
     canonical: &[(String, String)],
     wrapper_zip: Option<&str>,
     vpk_dir: Option<&str>,
+    renames: &[discover::SpecialRename],
 ) -> Result<discover::SpecialSet, String> {
     let mut found = discover::SpecialSet::new();
+    found.set_renames(renames);
     for (name, raw) in canonical {
         found.insert_canonical(name, raw);
     }
@@ -922,6 +959,7 @@ fn emit_special_keys(
     canonical_path: Option<String>,
     wrapper_zip: Option<String>,
     prev_header: Option<String>,
+    special_key_renames: Option<String>,
     banner: &str,
 ) -> Result<(String, usize), String> {
     let canon_path = canonical_path.ok_or("--emit special-keys needs --canonical JSON")?;
@@ -931,6 +969,8 @@ fn emit_special_keys(
     struct CanonicalEntry {
         name: String,
         value: String,
+        #[serde(default)]
+        deprecated: Option<String>,
     }
     let canon: Vec<CanonicalEntry> = serde_json::from_str(&canon_text)
         .map_err(|e| format!("cannot parse canonical {canon_path}: {e}"))?;
@@ -938,7 +978,18 @@ fn emit_special_keys(
         .iter()
         .map(|e| (e.name.clone(), e.value.clone()))
         .collect();
-    let found = discover_special_names(&canon_pairs, wrapper_zip.as_deref(), vpk_dir.as_deref())?;
+    // SAM-143/K6: old spellings stay one release as deprecated aliases.
+    let deprecated: HashMap<&str, &str> = canon
+        .iter()
+        .filter_map(|e| e.deprecated.as_deref().map(|d| (e.name.as_str(), d)))
+        .collect();
+    let renames = load_opt_special_renames(special_key_renames)?;
+    let found = discover_special_names(
+        &canon_pairs,
+        wrapper_zip.as_deref(),
+        vpk_dir.as_deref(),
+        &renames,
+    )?;
 
     // Byte-exact mirror of the SpecialKey section of write_domain_ids:
     // lines[0..=first "};"], joined with "\n", no trailing newline.
@@ -951,8 +1002,12 @@ fn emit_special_keys(
             Some(set) if !set.contains(ident) => " // NEW: needs canonical review",
             _ => "",
         };
+        let attr = match deprecated.get(ident.as_str()) {
+            Some(d) => format!("[[deprecated(\"{d}\")]] "),
+            None => String::new(),
+        };
         out.push_str(&format!(
-            "\n    {ident} = 0x{:08X}u,{marker}",
+            "\n    {attr}{ident} = 0x{:08X}u,{marker}",
             fnv1a_32(raw)
         ));
     }
@@ -1004,6 +1059,9 @@ fn emit_ability_ids(
         class_tables: None,
         ability_modifier_pins: None,
         modifier_semantics: None,
+        semantic_pins: &[],
+        special_renames: &[],
+        loc: None,
     };
     let disc = abilities::discover_abilities(&inp)?;
     if loc.is_none() {
@@ -1227,6 +1285,9 @@ fn emit_heroes(
         class_tables: Some(&tables),
         ability_modifier_pins: None,
         modifier_semantics: None,
+        semantic_pins: &[],
+        special_renames: &[],
+        loc: None,
     };
     let ab_disc = abilities::discover_abilities(&ab_inp)?;
     let mut lua_hnames: Vec<String> = specs.heroes.keys().cloned().collect();
@@ -1467,6 +1528,9 @@ fn emit_game_database(
         class_tables: Some(&tables),
         ability_modifier_pins: None,
         modifier_semantics: None,
+        semantic_pins: &[],
+        special_renames: &[],
+        loc: None,
     };
     let ab_disc = abilities::discover_abilities(&ab_inp)?;
     let item_inp = items::ItemDiscoveryInputs {
@@ -1588,6 +1652,9 @@ fn emit_ability_stems(
     lua_behaviors: Option<String>,
     canonical_kinds: Option<String>,
     class_tables: Option<String>,
+    semantic_methods: Option<String>,
+    special_key_renames: Option<String>,
+    loc: Option<String>,
 ) -> Result<HashMap<String, String>, String> {
     #[derive(serde::Deserialize)]
     struct CanonicalEntry {
@@ -1639,6 +1706,14 @@ fn emit_ability_stems(
         .map_err(|e| format!("cannot parse kind tables {kinds_path}: {e}"))?;
     let game = kinds::collect_game_facts(vpk_dir.as_deref())?;
     let roots = items::schema_roots(dump_dir.as_deref(), repo_root.as_deref().unwrap_or("."));
+    // SAM-143/K6: CUE pins and doc lines feed the same render the live
+    // header emitter uses, so stems match the shipped shards.
+    let sem_pins = load_opt_semantic_pins(semantic_methods)?;
+    let renames = load_opt_special_renames(special_key_renames)?;
+    if loc.is_none() {
+        eprintln!("WARN: no --loc localization table, doc comments skipped");
+    }
+    let loc_map = items::load_loc(loc.as_deref());
     let inp = abilities::AbilityDiscoveryInputs {
         canonical: &canon,
         class_pins: &pins,
@@ -1651,6 +1726,9 @@ fn emit_ability_stems(
         class_tables: Some(&tables),
         ability_modifier_pins: None,
         modifier_semantics: None,
+        semantic_pins: &sem_pins,
+        special_renames: &renames,
+        loc: Some(&loc_map),
     };
     let disc = abilities::discover_abilities(&inp)?;
     // Same map the oracle feeds write_abilities_header (discovery-local),
@@ -1758,6 +1836,7 @@ fn emit_special_kinds(
     wrapper_zip: Option<String>,
     vpk_dir: Option<String>,
     canonical_kinds: Option<String>,
+    special_key_renames: Option<String>,
     banner: &str,
 ) -> Result<(String, usize), String> {
     // Same discovery as --emit special-keys (the table keys on raw strings).
@@ -1775,7 +1854,13 @@ fn emit_special_kinds(
         .iter()
         .map(|e| (e.name.clone(), e.value.clone()))
         .collect();
-    let found = discover_special_names(&canon_pairs, wrapper_zip.as_deref(), vpk_dir.as_deref())?;
+    let renames = load_opt_special_renames(special_key_renames)?;
+    let found = discover_special_names(
+        &canon_pairs,
+        wrapper_zip.as_deref(),
+        vpk_dir.as_deref(),
+        &renames,
+    )?;
     let kinds_path = canonical_kinds.ok_or("--emit special-kinds needs --canonical-kinds JSON")?;
     let kinds_text = std::fs::read_to_string(&kinds_path)
         .map_err(|e| format!("cannot read kind tables {kinds_path}: {e}"))?;
@@ -1888,6 +1973,9 @@ fn emit_abilities(
     class_tables: Option<String>,
     modifier_states: Option<String>,
     ability_modifiers: Option<String>,
+    semantic_methods: Option<String>,
+    special_key_renames: Option<String>,
+    loc: Option<String>,
     banner: &str,
 ) -> Result<usize, String> {
     #[derive(serde::Deserialize)]
@@ -1906,7 +1994,20 @@ fn emit_abilities(
         .iter()
         .map(|e| (e.name.clone(), e.value.clone()))
         .collect();
-    let sp_set = discover_special_names(&sp_pairs, wrapper_zip.as_deref(), vpk_dir.as_deref())?;
+    // SAM-143/K6: curated pins rename exact SpecialKey ties and add
+    // semantic accessors; `--loc` feeds class + special doc lines.
+    let sem_pins = load_opt_semantic_pins(semantic_methods)?;
+    let renames = load_opt_special_renames(special_key_renames)?;
+    if loc.is_none() {
+        eprintln!("WARN: no --loc localization table, doc comments skipped");
+    }
+    let loc_map = items::load_loc(loc.as_deref());
+    let sp_set = discover_special_names(
+        &sp_pairs,
+        wrapper_zip.as_deref(),
+        vpk_dir.as_deref(),
+        &renames,
+    )?;
     let canon_path =
         canonical_abilities.ok_or("--emit abilities needs --canonical-abilities JSON")?;
     let canon_text = std::fs::read_to_string(&canon_path)
@@ -1963,6 +2064,9 @@ fn emit_abilities(
         class_tables: Some(&tables),
         ability_modifier_pins: Some(&pins_k4),
         modifier_semantics: Some(&sem),
+        semantic_pins: &sem_pins,
+        special_renames: &renames,
+        loc: Some(&loc_map),
     };
     let disc = abilities::discover_abilities(&inp)?;
     let sp_map = sp_set.str_to_enum();
@@ -2002,7 +2106,7 @@ fn emit_abilities(
         }
         // NOTE: stem rides on the SAME line (adjacent literals concatenate).
         let mut text = format!("#pragma once\n\n{banner}\n// ability group '{stem}' (per-hero split; umbrella: abilities.gen.hpp)\n\n");
-        text.push_str("#include \"dota/core_entities.hpp\"\n\nnamespace dota::abilities {\n\n");
+        text.push_str("#include \"dota/ability_base.hpp\"\n#include \"dota/core_entities.hpp\"\n\nnamespace dota::abilities {\n\n");
         text.push_str(&body.join("\n"));
         text.push_str("\n\n} // namespace dota::abilities\n");
         write_text_file(&format!("{out_dir}/abilities/{stem}.gen.hpp"), &text)?;
@@ -2078,7 +2182,8 @@ fn emit_items(
         .iter()
         .map(|e| (e.name.clone(), e.value.clone()))
         .collect();
-    let sp_found = discover_special_names(&sp_pairs, wrapper_zip.as_deref(), vpk_dir.as_deref())?;
+    let sp_found =
+        discover_special_names(&sp_pairs, wrapper_zip.as_deref(), vpk_dir.as_deref(), &[])?;
     let sp_map = sp_found.str_to_enum();
     let canon_path = canonical_items.ok_or("--emit items needs --canonical-items JSON")?;
     let canon_text = std::fs::read_to_string(&canon_path)
@@ -2447,6 +2552,7 @@ fn emit_report(
     domain_ids: Option<String>,
     modifier_states: Option<String>,
     ability_modifiers: Option<String>,
+    special_key_renames: Option<String>,
 ) -> Result<(), String> {
     let pairs = match canonical {
         Some(p) => load_name_value(&p)?,
@@ -2462,7 +2568,12 @@ fn emit_report(
         .iter()
         .map(|p| (p.key.as_str(), p.rtype.as_str()))
         .collect();
-    let found = discover_special_names(&pairs, wrapper_zip.as_deref(), vpk_dir.as_deref())?;
+    // SAM-143/K6: curated renames resolve exact ties; every decision and
+    // every still-open legacy tail lands in the report.
+    let renames = load_opt_special_renames(special_key_renames)?;
+    let found =
+        discover_special_names(&pairs, wrapper_zip.as_deref(), vpk_dir.as_deref(), &renames)?;
+    let special_resolutions = found.resolutions().to_vec();
     let mut kind_facts = Vec::new();
     for (ident, raw) in found.entries() {
         let f = kinds::infer_special_type_fact(raw, &pins, &game, &tables);
@@ -2606,6 +2717,7 @@ fn emit_report(
         extra: Vec::new(),
         unnamed: Vec::new(),
         collisions: Vec::new(),
+        special_resolutions,
         prev_text: None,
     };
     for v in [
@@ -2714,6 +2826,7 @@ fn run() -> Result<(), String> {
             args.domain_ids.clone(),
             args.modifier_states.clone(),
             args.ability_modifiers.clone(),
+            args.special_key_renames.clone(),
         );
     }
     // Unified banner for every header emitter below (SAM-132/K0).
@@ -2724,6 +2837,7 @@ fn run() -> Result<(), String> {
             args.canonical.clone(),
             args.wrapper_zip.clone(),
             args.prev_header.clone(),
+            args.special_key_renames.clone(),
             &banner,
         )?;
         return write_or_check(&args.out, &text, count, args.strict, args.check);
@@ -2925,6 +3039,9 @@ fn run() -> Result<(), String> {
             args.lua_behaviors.clone(),
             args.canonical_kinds.clone(),
             args.class_tables.clone(),
+            args.semantic_methods.clone(),
+            args.special_key_renames.clone(),
+            args.loc.clone(),
         )?;
         let mut keys: Vec<&String> = stems.keys().collect();
         keys.sort();
@@ -2966,6 +3083,7 @@ fn run() -> Result<(), String> {
             args.wrapper_zip.clone(),
             args.vpk_dir.clone(),
             args.canonical_kinds.clone(),
+            args.special_key_renames.clone(),
             &banner,
         )?;
         return write_or_check(&args.out, &text, count, args.strict, args.check);
@@ -3012,6 +3130,9 @@ fn run() -> Result<(), String> {
             args.class_tables.clone(),
             args.modifier_states.clone(),
             args.ability_modifiers.clone(),
+            args.semantic_methods.clone(),
+            args.special_key_renames.clone(),
+            args.loc.clone(),
             &banner,
         )?;
         println!("wrote {out_dir}/abilities.gen.hpp + shards ({count} classes)");

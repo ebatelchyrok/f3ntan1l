@@ -9,8 +9,12 @@
 // ST-01..07 unit scalars, ST-08 no cross-unit mixing, ST-09 strong IDs,
 // ST-10 SpecialKey, ST-11 8-byte wrappers, ST-12 trivially copyable + vtable.
 
+#include <dota/ability_base.hpp>
 #include <dota/core_entities.hpp>
 #include <dota/core_objects.hpp>
+#include <dota/generated/abilities/invoker.gen.hpp>
+#include <dota/generated/abilities/lion.gen.hpp>
+#include <dota/generated/abilities/zuus.gen.hpp>
 #include <dota/pipe.hpp>
 #include <dota/plugin.hpp>
 #include <dota/pred.hpp>
@@ -403,6 +407,23 @@ static_assert(!kHasOrdersName<ProbeTypo>);
 static_assert(kHasThinkName<ProbeTypo> && !HasThink<ProbeTypo>);
 static_assert(kHasDrawName<ProbeTypo> && !HasDraw<ProbeTypo>);
 static_assert(!kHasOrdersName<ProbeTypo> && !HasOrders<ProbeTypo>);
+// SAM-143/K6: новая форма способностей — AbilityOf<>, концепты вместо
+// заглушек: позитив на Stuns для LionImpale, негативы на StunDuration у
+// ManaDrain и CastOn у безцелевой. [owner-check]: зеленеет после
+// перегенерации заголовков способностей новым шаблоном.
+template <abilities::Stuns A>
+constexpr bool TakesStunner(const A &) noexcept { return true; }
+static_assert(TakesStunner(abilities::LionImpale{}));
+static_assert(abilities::HasAbilityData<abilities::LionImpale>);
+static_assert(!abilities::Stuns<abilities::LionManaDrain>);
+static_assert(!requires(abilities::LionManaDrain a) { a.StunDuration(); });
+static_assert(!requires(abilities::ZuusThundergodsWrath a, const CNPC &u) {
+  a.CastOn(u);
+});
+static_assert(requires(abilities::LionFingerOfDeath a, const CNPC &u) {
+  a.CastOn(u);
+});
+
 // OnEvent с типом вне каталога — та же диагностика (список поддержанных E
 // в сообщении static_assert RegisterPlugin).
 struct ProbeBadEvent {

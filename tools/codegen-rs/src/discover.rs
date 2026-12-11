@@ -32,16 +32,73 @@ pub fn is_special_key(s: &str) -> bool {
     s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
+/// One curated rename decision (SAM-143/K6): exact ties that no naming rule
+/// can resolve get their final enumerator from CUE, with a justification.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+pub struct SpecialRename {
+    pub raw: String,
+    pub name: String,
+    pub note: String,
+}
+
+/// How one raw string got its SpecialKey enumerator (SAM-143/K6 audit
+/// trail for codegen_v4.md §2.3: every collision and its resolution).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpecialResolution {
+    pub raw: String,
+    pub name: String,
+    /// `canonical` (CUE pin, first wins), `bare` (PascalCase, uncontested),
+    /// `orthographic` (faithful spelling coexists case-sensitively with a
+    /// variant like `move_speed`, e.g. `Movespeed` next to `MoveSpeed`),
+    /// `cue-pin` (curated rename), `cue-pin-taken` (pin shadowed by an
+    /// exact tie, legacy tail keeps the header complete) or `legacy-tail`
+    /// (exact tie with no pin: flagged by `collision_tails` in the report).
+    pub via: &'static str,
+}
+
 #[derive(Debug, Default)]
 pub struct SpecialSet {
     entries: Vec<(String, String)>,
     by_str: HashMap<String, String>,
     seen_names: HashSet<String>,
+    seen_exact: HashSet<String>,
+    renames: HashMap<String, String>,
+    resolutions: Vec<SpecialResolution>,
 }
 
 impl SpecialSet {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Curated renames (CUE `specialKeyRenames` export): exact ties resolve
+    /// through these, never through a numeric tail.
+    pub fn set_renames(&mut self, renames: &[SpecialRename]) {
+        for r in renames {
+            self.renames.insert(r.raw.clone(), r.name.clone());
+        }
+    }
+
+    fn take(&mut self, raw: &str, name: &str, via: &'static str) {
+        self.entries.push((name.to_string(), raw.to_string()));
+        self.by_str.insert(raw.to_string(), name.to_string());
+        self.seen_names.insert(name.to_lowercase());
+        self.seen_exact.insert(name.to_string());
+        self.resolutions.push(SpecialResolution {
+            raw: raw.to_string(),
+            name: name.to_string(),
+            via,
+        });
+    }
+
+    fn legacy_tail(&mut self, raw: &str, cand: &str, via: &'static str) {
+        let mut ident = cand.to_string();
+        let mut idx = 2u32;
+        while self.seen_exact.contains(&ident) {
+            ident = format!("{cand}_{idx}");
+            idx += 1;
+        }
+        self.take(raw, &ident, via);
     }
 
     /// One CANONICAL_SPECIAL_KEYS row, with the exact dedup rules:
@@ -53,35 +110,50 @@ impl SpecialSet {
                 self.entries.push((name.to_string(), raw.to_string()));
             }
             self.seen_names.insert(name.to_lowercase());
+            self.seen_exact.insert(name.to_string());
             return;
         }
         if self.seen_names.contains(&name.to_lowercase()) {
             return;
         }
-        self.seen_names.insert(name.to_lowercase());
-        self.entries.push((name.to_string(), raw.to_string()));
-        self.by_str.insert(raw.to_string(), name.to_string());
+        self.take(raw, name, "canonical");
     }
 
     /// Heuristic naming for discovered raw strings (mirrors
-    /// `register_special`).
+    /// `register_special`), SAM-143/K6 collision rule: the faithful
+    /// PascalCase spelling wins outright, even next to an orthographic
+    /// variant (`Movespeed` coexists with `MoveSpeed`: C++ idents are
+    /// case-sensitive, and each spelling greps back to its raw key).
+    /// Qualified names already carry their semantic/source suffix
+    /// (`MovespeedSlow`, `MovespeedScepter` never tie with bare `Movespeed`),
+    /// so only exact ties need help: a CUE pin first, otherwise a legacy
+    /// numeric tail that `collision_tails` flags in the report for a pin.
     pub fn register(&mut self, raw: &str) {
         if self.by_str.contains_key(raw) {
+            return;
+        }
+        if let Some(pinned) = self.renames.get(raw).cloned() {
+            if self.seen_exact.contains(&pinned) {
+                self.legacy_tail(raw, &pinned, "cue-pin-taken");
+            } else {
+                self.take(raw, &pinned, "cue-pin");
+            }
             return;
         }
         let mut cand = ident::sanitize_ident(&ident::to_pascal(raw));
         if cand.is_empty() {
             cand = "SpecialValue".to_string();
         }
-        let mut ident = cand.clone();
-        let mut idx = 2u32;
-        while self.seen_names.contains(&ident.to_lowercase()) {
-            ident = format!("{cand}_{idx}");
-            idx += 1;
+        if self.seen_exact.contains(&cand) {
+            self.legacy_tail(raw, &cand, "legacy-tail");
+            return;
         }
-        self.seen_names.insert(ident.to_lowercase());
-        self.entries.push((ident.clone(), raw.to_string()));
-        self.by_str.insert(raw.to_string(), ident);
+        let via = if self.seen_names.contains(&cand.to_lowercase()) {
+            "orthographic"
+        } else {
+            "bare"
+        };
+        self.take(raw, &cand, via);
     }
 
     pub fn entries(&self) -> &[(String, String)] {
@@ -90,6 +162,10 @@ impl SpecialSet {
 
     pub fn str_to_enum(&self) -> HashMap<String, String> {
         self.by_str.clone()
+    }
+
+    pub fn resolutions(&self) -> &[SpecialResolution] {
+        &self.resolutions
     }
 }
 
@@ -197,9 +273,55 @@ mod tests {
         s.register("blink_range");
         assert_eq!(s.entries().len(), 1);
         s.insert_canonical("BlinkRange", "other_range");
-        // name taken by another string -> _2 suffix (heuristic path only)
+        // exact-case name taken by another string -> skipped (canonical path)
         s.register("other_range_x");
         assert!(s.entries().iter().any(|(n, _)| n == "BlinkRange"));
+    }
+
+    #[test]
+    fn orthographic_variants_coexist_faithfully() {
+        // K6: `move_speed` and `movespeed` keep their own PascalCase
+        // spellings instead of a `_2` tail.
+        let mut s = SpecialSet::new();
+        s.insert_canonical("MoveSpeed", "move_speed");
+        s.register("movespeed");
+        s.register("bonus_movespeed");
+        assert!(s.entries().iter().any(|(n, _)| n == "Movespeed"));
+        assert!(s.entries().iter().any(|(n, _)| n == "BonusMovespeed"));
+        let via: Vec<&str> = s.resolutions().iter().map(|r| r.via).collect();
+        assert!(via.contains(&"orthographic"));
+        assert!(via.contains(&"bare"));
+    }
+
+    #[test]
+    fn exact_tie_needs_cue_pin() {
+        // K6: the losing raw of an exact tie keeps a legacy tail and is
+        // flagged for a CUE pin; a pin wins outright.
+        let mut s = SpecialSet::new();
+        s.insert_canonical("ShieldDuration", "buff_duration");
+        s.register("shield_duration");
+        let losing: Vec<(&String, &String)> = s
+            .entries()
+            .iter()
+            .map(|(n, r)| (n, r))
+            .filter(|(_, r)| r.as_str() == "shield_duration")
+            .collect();
+        assert_eq!(losing.len(), 1);
+        assert!(losing[0].0.ends_with("_2"));
+
+        let mut p = SpecialSet::new();
+        p.set_renames(&[SpecialRename {
+            raw: "shield_duration".to_string(),
+            name: "ShieldBuffDuration".to_string(),
+            note: "test".to_string(),
+        }]);
+        p.insert_canonical("ShieldDuration", "buff_duration");
+        p.register("shield_duration");
+        assert!(p
+            .entries()
+            .iter()
+            .any(|(n, r)| n == "ShieldBuffDuration" && r == "shield_duration"));
+        assert!(p.entries().iter().all(|(n, _)| !n.ends_with("_2")));
     }
 
     #[test]

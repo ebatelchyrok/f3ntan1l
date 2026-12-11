@@ -418,6 +418,169 @@ pub fn emit_uniform_data_aliases(
     lines
 }
 
+/// Domain value types (SAM-143/K6): a same-named special accessor hides the
+/// type inside the class scope, so the accessor keeps its faithful name
+/// while the return type is qualified
+/// (`Special<dota::Damage> Damage()`, never `DamageValue()`).
+pub const SPECIAL_DOMAIN_TYPES: &[&str] = &[
+    "Damage", "Duration", "Distance", "Speed", "Mana", "Health", "Percent", "AngleDeg", "QAngle",
+    "Vec2", "Vec3", "WorldPos",
+];
+
+/// `Special<T>` spelling for an inferred rtype: domain types qualify with
+/// `dota::`, primitives pass through.
+pub fn cpp_special_type(rtype: &str) -> String {
+    if SPECIAL_DOMAIN_TYPES.contains(&rtype) {
+        format!("dota::{rtype}")
+    } else {
+        rtype.to_string()
+    }
+}
+
+/// One CUE semantic pin matched to an ability (SAM-143/K6): the `special`
+/// raw key renders only as this method, never as a plain accessor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MatchedSemantic {
+    pub method: String,
+    pub special: String,
+}
+
+/// Match CUE semantic pins to one ability, fail-closed (SAM-143/K6): every
+/// pin must name this ability and one of its specials, each special feeds
+/// at most one method, and no pin may shadow a base member or another
+/// special's plain accessor.
+pub fn match_semantic_pins(
+    raw_name: &str,
+    specials: &[String],
+    pins: &[crate::abilities::SemanticPin],
+    method_reserved: &HashSet<String>,
+) -> Result<Vec<MatchedSemantic>, String> {
+    let mut out = Vec::new();
+    let mut consumed: HashSet<&str> = HashSet::new();
+    let mut methods: HashSet<&str> = HashSet::new();
+    for p in pins.iter().filter(|p| p.ability == raw_name) {
+        if !specials.iter().any(|s| s == &p.special) {
+            return Err(format!(
+                "semanticMethods: {}.{} names unknown special '{}'",
+                p.ability, p.method, p.special
+            ));
+        }
+        if p.method.is_empty()
+            || !p
+                .method
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_')
+            || p.method
+                .starts_with(|c: char| c.is_ascii_digit() || c == '_')
+            || ident::is_cpp_keyword_or_macro(&p.method)
+        {
+            return Err(format!(
+                "semanticMethods: {}.{} is not a usable method name",
+                p.ability, p.method
+            ));
+        }
+        if method_reserved.contains(&p.method) {
+            return Err(format!(
+                "semanticMethods: {}.{} hides a base member",
+                p.ability, p.method
+            ));
+        }
+        if !methods.insert(p.method.as_str()) {
+            return Err(format!(
+                "semanticMethods: {}.{} names two specials",
+                p.ability, p.method
+            ));
+        }
+        if !consumed.insert(p.special.as_str()) {
+            return Err(format!(
+                "semanticMethods: {} consumes '{}' twice",
+                p.ability, p.special
+            ));
+        }
+        for other in specials {
+            if other != &p.special && ident::to_pascal(other) == p.method {
+                return Err(format!(
+                    "semanticMethods: {}.{} shadows the '{}' accessor",
+                    p.ability, p.method, other
+                ));
+            }
+        }
+        out.push(MatchedSemantic {
+            method: p.method.clone(),
+            special: p.special.clone(),
+        });
+    }
+    Ok(out)
+}
+
+/// SAM-143/K6 ability accessors: one `Special<T>` per SpecialKey, semver
+/// semantic methods in place of their consumed specials, no `Value` tails
+/// (type conflicts qualify the return type instead), no `Special_*`
+/// aliases, no stub block — a missing meaning is a missing method.
+#[allow(clippy::too_many_arguments)]
+pub fn emit_ability_specials(
+    sp_keys: &[String],
+    sp_str_to_enum: &HashMap<String, String>,
+    used: &mut HashSet<String>,
+    base_reserved: &HashSet<String>,
+    infer: &dyn Fn(&str) -> String,
+    semantics: &[MatchedSemantic],
+    doc_lines: &HashMap<String, String>,
+    indent: &str,
+) -> Vec<String> {
+    let mut lines = Vec::new();
+    for sp in sp_keys {
+        let member = match sp_str_to_enum.get(sp) {
+            Some(m) => m.clone(),
+            None => continue,
+        };
+        let ctype = cpp_special_type(&infer(sp));
+        let data = format!("k{member}Data");
+        if let Some(sem) = semantics.iter().find(|s| s.special == *sp) {
+            if let Some(d) = doc_lines.get(sp) {
+                lines.push(format!("{indent}/// {d}"));
+            }
+            lines.push(format!(
+                "{indent}Special<{ctype}> {method}() const noexcept {{ return Special<{ctype}>{{h_, &{data}}}; }}",
+                method = sem.method,
+            ));
+            used.insert(sem.method.clone());
+            continue;
+        }
+        let mut name = ident::to_pascal(sp);
+        if name.is_empty() {
+            name = format!("Special_{}", ident::sanitize_ident(sp));
+        }
+        let type_like = SPECIAL_DOMAIN_TYPES.contains(&name.as_str());
+        if (!type_like && base_reserved.contains(&name))
+            || ident::is_cpp_keyword_or_macro(&name)
+            || used.contains(&name)
+            || name.starts_with(|c: char| c.is_ascii_digit())
+        {
+            // Hides a base member or ties in-class: legacy numeric tail.
+            // Never fires on real KV (per-ability raws are distinct); kept
+            // so the header stays complete come what may.
+            let base = name.clone();
+            let mut idx = 2u32;
+            while (!type_like && base_reserved.contains(&name))
+                || ident::is_cpp_keyword_or_macro(&name)
+                || used.contains(&name)
+            {
+                name = format!("{base}_{idx}");
+                idx += 1;
+            }
+        }
+        used.insert(name.clone());
+        if let Some(d) = doc_lines.get(sp) {
+            lines.push(format!("{indent}/// {d}"));
+        }
+        lines.push(format!(
+            "{indent}Special<{ctype}> {name}() const noexcept {{ return Special<{ctype}>{{h_, &{data}}}; }}"
+        ));
+    }
+    lines
+}
+
 /// Mirror of `emit_special_methods`: one typed accessor per SpecialKey plus
 /// deprecated `Special_*` aliases and the uniform alias surface.
 #[allow(clippy::too_many_arguments)]
