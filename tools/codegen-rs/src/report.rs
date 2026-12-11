@@ -505,7 +505,7 @@ the public API without a CUE pin.\n\n",
                     out.push_str(&format!("- removed {label}: {r}\n"));
                 }
             }
-            let mut old_k: HashMap<&str, &(String, String)> = HashMap::new();
+            let mut old_k: HashMap<&str, (&String, &String)> = HashMap::new();
             for (ident, raw, kind) in &prev.specials {
                 old_k.insert(raw.as_str(), (ident, kind));
             }

@@ -312,17 +312,22 @@ pub fn roles_from_effects(
                 }
             }
         }
-        let take = |slot: &mut Option<&Fact<String>>, want: &str| {
+        fn take(
+            slot: &mut Option<&Fact<String>>,
+            want: &str,
+            sem: &ModifierSemantics,
+            link: &Fact<String>,
+        ) {
             if sem.roles.iter().any(|r| r == want)
                 && slot.map(|f: &Fact<String>| !f.source.is_trusted()).unwrap_or(true)
                 && link.source.is_trusted()
             {
                 *slot = Some(link);
             }
-        };
-        take(&mut shield_src, "Shield");
-        take(&mut heal_src, "HealthRestore");
-        take(&mut mana_src, "ManaRestore");
+        }
+        take(&mut shield_src, "Shield", sem, link);
+        take(&mut heal_src, "HealthRestore", sem, link);
+        take(&mut mana_src, "ManaRestore", sem, link);
     }
     disables.sort();
     let role = |slot: Option<&Fact<String>>, name: &str, value: bool| -> Fact<bool> {

@@ -1987,7 +1987,6 @@ using Enum::DrawFlags;
 using Enum::DrunkenBrawlerState;
 using Enum::GameMode;
 using Enum::ImmunityType;
-using Enum::KeyEvent;
 using Enum::PanelId;
 using Enum::PingType;
 using Enum::PlayerOrderIssuer;
