@@ -1646,6 +1646,14 @@ struct UponErrorReceiver {
     }
 };
 
+// Forward declarations: the Connect() return types below name operation
+// templates defined later in this header; MSVC rejects the undeclared
+// names (C7568), GCC/Clang accept them. (SAM-114 CI fix, попытка 1.)
+template <typename Child, typename Fn, typename Rcvr>
+struct UponErrorOp;
+template <typename Child, typename Fn, typename Rcvr>
+struct UponStoppedOp;
+
 template <typename Child, typename Fn>
 struct UponErrorSender : SenderTag {
     using value_type = typename Child::value_type;

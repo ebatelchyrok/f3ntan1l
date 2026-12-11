@@ -17,6 +17,15 @@
 #include <utility>
 
 namespace fn::exec {
+// SAM-103 split left these detail names used bare below; MSVC rejects them
+// (C3646, first error in every TU), GCC/Clang would too. SAM-114 CI fix 3.
+using detail::Env;
+using detail::GetEnvOf;
+using detail::IsSender;
+using detail::RedirectTerminalEntry;
+using detail::RedirectValueEntry;
+using detail::WireErrorOrExec;
+using detail::WithEnvState;
 // ==================== 5. Bulk Sender ====================
 template <typename Fn, typename Rcvr, typename ErrT>
 struct BulkState {

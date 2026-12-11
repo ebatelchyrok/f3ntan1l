@@ -259,7 +259,7 @@ mod tests {
             id_enum: "E".to_string(),
             id_member: "k".to_string(),
         }];
-        assert!(render(&bad).is_err());
+        assert!(render(TEST_BANNER, &bad).is_err());
     }
 
     #[test]
