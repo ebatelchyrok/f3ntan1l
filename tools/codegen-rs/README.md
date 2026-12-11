@@ -66,6 +66,7 @@ Emitters (`--emit`, default `scan-families`):
 | `special-kinds` (+`--canonical/--wrapper-zip/--vpk-dir/--canonical-kinds`) | SpecialKey discovery + CUE kind tables + game facts | `special_kinds.gen.hpp` value-type table (`just special-kinds-check` diffs vs the real Python emitter) |
 | `tail-ids` (+`--vpk-dir/--dump-dir/--repo-root/--lua-facets`) | VPK facets + token tiers, dump damage flags, lua facets (TalentSlot/SingletonId static) | FacetId..EOF tail of `domain_ids.gen.hpp` (`just tail-ids-check` diffs vs the real Python emitter) |
 | `engine-ids` (+`--d2d-dir/--prev-header`) | dota2dumped hpp parse or verbatim prev-header rows | InterfaceId + EngineGlobalId + InButtonId block of `domain_ids.gen.hpp` (`just engine-ids-check` diffs vs the real Python emitter) |
+| `natvis` (+`--domain-ids`) | committed `domain_ids.gen.hpp` (fail-closed: every covered ID enum must be declared) | `sdk/fentanyl.natvis` (`just gen` renders, `just gen-check` diffs) |
 
 ## Buck
 

@@ -1345,6 +1345,7 @@ refgate-check:
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 gen:
     $ErrorActionPreference = 'Stop'
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
     just codegen-rs-build
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     . ./tools/codegen-gen.ps1
@@ -1352,9 +1353,13 @@ gen:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Invoke-CodegenLiveGen -DestRoot 'sdk/include/dota/generated'
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Invoke-CodegenNatvisGen -DestNatvis 'sdk/fentanyl.natvis'
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Invoke-CodegenReport -DestReport 'build/codegen-report.md'
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    Write-Host 'ok gen regenerated (live families need oracles)' -ForegroundColor Green
+    $sw.Stop()
+    $n = @(Get-ChildItem 'sdk/include/dota/generated' -Recurse -File).Count + 1  # + sdk/fentanyl.natvis
+    Write-Host ('ok gen: {0} files in {1:N1}s, report: build/codegen-report.md (live families need oracles)' -f $n, $sw.Elapsed.TotalSeconds) -ForegroundColor Green
     exit 0
 
 # Empty-diff gate: regen hermetic families to a temp dir and diff vs the tree;
@@ -1384,6 +1389,14 @@ gen-check:
     }
     if ($bad.Count -gt 0) {
         Write-Error ('gen-check FAIL: files differ from regen, run just gen and commit: ' + ($bad -join ', '))
+        exit 1
+    }
+    $natTmp = Join-Path $tmp 'fentanyl.natvis'
+    Invoke-CodegenNatvisGen -DestNatvis $natTmp
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $na = [IO.File]::ReadAllText($natTmp); $nb = [IO.File]::ReadAllText('sdk/fentanyl.natvis')
+    if (($na -replace "`r`n","`n") -ne ($nb -replace "`r`n","`n")) {
+        Write-Error 'gen-check FAIL: sdk/fentanyl.natvis differs from regen, run just gen and commit'
         exit 1
     }
     Write-Host 'ok gen-check: hermetic families match the tree' -ForegroundColor Green

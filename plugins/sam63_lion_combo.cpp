@@ -18,30 +18,28 @@ public:
     CHero me = World::LocalHero();
     if (!me || !me.IsAlive())
       return;
-    heroes::Lion lion = me.As<heroes::Lion>().ValueOr(heroes::Lion{});
-    if (!lion)
-      return;
+    if (auto lion = me.As<heroes::Lion>()) {
+      auto enemies =
+          World::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions();
+      auto target = enemies.ClosestTo(me);
+      if (!target.HasValue())
+        return;
 
-    auto enemies =
-        World::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions();
-    auto target = enemies.ClosestTo(me);
-    if (!target.HasValue())
-      return;
-
-    // Пул в порядке приоритета автора: Voodoo -> Impale -> Finger.
-    CAbility pool[3] = {
-        lion.Voodoo().RawAbility(),
-        lion.Impale().RawAbility(),
-        lion.FingerOfDeath().RawAbility(),
-    };
-    // Sequencer планирует один раз и шагает по тикам: Start каждый тик
-    // перепланировал бы комбо и вечно стрелял первым шагом до Finger.
-    if (!seq_.Active() || cur_target_ != target->Id()) {
-      seq_.Start(lion, *target,
-                 std::span<const CAbility>(pool, 3));
-      cur_target_ = target->Id();
+      // Пул в порядке приоритета автора: Voodoo -> Impale -> Finger.
+      CAbility pool[3] = {
+          lion->Voodoo().RawAbility(),
+          lion->Impale().RawAbility(),
+          lion->FingerOfDeath().RawAbility(),
+      };
+      // Sequencer планирует один раз и шагает по тикам: Start каждый тик
+      // перепланировал бы комбо и вечно стрелял первым шагом до Finger.
+      if (!seq_.Active() || cur_target_ != target->Id()) {
+        seq_.Start(*lion, *target,
+                   std::span<const CAbility>(pool, 3));
+        cur_target_ = target->Id();
+      }
+      seq_.Tick(*lion);
     }
-    seq_.Tick(lion);
   }
 };
 

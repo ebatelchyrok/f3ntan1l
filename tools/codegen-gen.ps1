@@ -87,6 +87,21 @@ function Invoke-CodegenHermeticGen {
     Write-Host "ok codegen hermetic families -> $DestRoot" -ForegroundColor Green
 }
 
+# SAM-145/K12a: Visual Studio debugger visualizer. Rendered from the fixed
+# template in codegen-rs (src/natvis.rs), fail-closed against the committed
+# ID enums in domain_ids.gen.hpp. DestNatvis is a fixed SDK-side path for
+# `just gen` and a temp file for `just gen-check` (same call, diffed).
+function Invoke-CodegenNatvisGen {
+    param([string]$DestNatvis)
+    $ErrorActionPreference = 'Stop'
+    $exe = Get-CodegenExe
+    if (-not (Test-Path $exe)) { throw "codegen: no $exe (сначала just codegen-rs-build)" }
+    $bannerArgs = Get-CodegenBannerArgs
+    & $exe @bannerArgs --emit natvis --domain-ids 'sdk/include/dota/generated/domain_ids.gen.hpp' --out $DestNatvis --strict
+    if ($LASTEXITCODE -ne 0) { throw 'codegen: natvis failed' }
+    Write-Host "ok codegen natvis -> $DestNatvis" -ForegroundColor Green
+}
+
 # Live-oracle families: VPK dump (FENTANYL_VPK_DIR) and schema dump
 # (FENTANYL_DUMP_DIR). Skipped loudly when the oracle is absent (CI has no
 # game files); `just gen-check` reports them as skipped, never as passed.

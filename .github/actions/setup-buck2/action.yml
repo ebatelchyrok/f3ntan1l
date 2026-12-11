@@ -1,0 +1,59 @@
+# Установка запиненного Buck2 (SAM-102). Единое место пина/URL/checksum:
+# смена версии — только через inputs (дрейф копий по workflow исключён).
+name: setup-buck2
+description: Install pinned Buck2 from meta/buck2 releases with SHA256 check
+inputs:
+  version:
+    description: 'Buck2 release tag, e.g. 2026-09-15'
+    required: true
+  expected-sha256:
+    description: 'SHA256 digest of the windows-msvc .zst asset (from release API)'
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Install Buck2 (pinned + checksummed)
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $version = '${{ inputs.version }}'
+        $expected = '${{ inputs.expected-sha256 }}'.ToLowerInvariant()
+        $asset = 'buck2-x86_64-pc-windows-msvc.exe.zst'
+        $url = "https://github.com/meta/buck2/releases/download/$version/$asset"
+        $dst = Join-Path $env:RUNNER_TEMP 'buck2.exe.zst'
+        $downloaded = $false
+        for ($i = 1; $i -le 3; $i++) {
+          try {
+            Invoke-WebRequest -Uri $url -OutFile $dst
+            $downloaded = $true
+          } catch {
+            Write-Host "buck2 download attempt $i failed: $($_.Exception.Message)"
+            $downloaded = $false
+          }
+          if ($downloaded) {
+            $actual = (Get-FileHash -Path $dst -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -eq $expected) { break }
+            Write-Host "buck2 checksum mismatch (attempt $i): expected $expected, got $actual; redownloading..."
+            $downloaded = $false
+            Remove-Item -LiteralPath $dst -Force -ErrorAction SilentlyContinue
+          }
+          if ($i -eq 3) { break }
+          Start-Sleep -Seconds (5 * $i)
+        }
+        if (-not $downloaded) { Write-Error "buck2 download failed after 3 attempts: $url"; exit 1 }
+        $sevenZipCmd = Get-Command 7z -ErrorAction SilentlyContinue
+        if ($sevenZipCmd) { $sevenZip = $sevenZipCmd.Source } else { $sevenZip = 'C:\Program Files\7-Zip\7z.exe' }
+        if (-not (Test-Path -LiteralPath $sevenZip)) {
+          Write-Error '7z not found (not on PATH, missing C:\Program Files\7-Zip\7z.exe); cannot unpack buck2 .zst'
+          exit 1
+        }
+        $bindir = Join-Path $env:RUNNER_TEMP 'buck2bin'
+        New-Item -ItemType Directory -Force $bindir | Out-Null
+        & $sevenZip x $dst "-o$bindir" -y | Out-Null
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        $exe = Get-ChildItem $bindir -Filter 'buck2*.exe' | Select-Object -First 1
+        if (-not $exe) { Write-Error 'buck2 asset did not expand to buck2*.exe'; exit 1 }
+        Move-Item -Path $exe.FullName -Destination (Join-Path $bindir 'buck2.exe') -Force
+        $bindir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+        & (Join-Path $bindir 'buck2.exe') --version
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
