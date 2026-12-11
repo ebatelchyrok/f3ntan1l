@@ -306,6 +306,20 @@ test:
     exit $LASTEXITCODE
 
 
+# SAM-114: негативные compile-тесты человеческих ошибок SDK.
+# Каждый tests/compile_fail/*.cpp обязан упасть с подсказкой [SAM114-Exx]
+# (tools/compile_fail.py сверяет подстроку); файл, который скомпилировался, —
+# провал, что проверяет и сам харнесс (--self-test). Входит в just verify.
+# just compile-fail
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+compile-fail:
+    $ErrorActionPreference = 'Stop'
+    python tools/compile_fail.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/compile_fail.py --self-test
+    exit $LASTEXITCODE
+
+
 # Полная проверка: гигиена SDK, сборка, COFF, тесты.
 # (Python-гейты бейзлайнов/раскладки удалены вместе с Python-слоем;
 # детерминизм кодогена покрывает just codegen-rs-check.)
@@ -317,6 +331,8 @@ verify:
     just fn-budget-check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just reflect-tie-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just compile-fail
     exit $LASTEXITCODE
 
 
