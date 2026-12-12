@@ -1442,7 +1442,7 @@ void SweepQuotaForModule(CoffEnvironment *env) noexcept; // L5603
 void CreditArenaEnvLocked(CoffEnvironment *env, size_t bytes) noexcept;
 void FrameTickArm() noexcept;   // SAM-118: flip arena halves, arm tick counter
 void FrameTickDisarm() noexcept;// SAM-118: freeze tick counter into last
-void CancelJobsByOwner(uint64_t owner_token) noexcept;   // L5629
+bool CancelJobsByOwner(uint64_t owner_token) noexcept;   // L5629
 void ClearMenuWidgetsForModule(
     uint64_t module_id, const std::vector<uint64_t> &ids) noexcept; // L5636
 void UninterceptNetForModule(
@@ -1705,6 +1705,7 @@ class HostJobSystem {
     return DefaultWorkerCount();
   }
 
+public:  // exported through FentanylJobsSetWorkerCount* (dllmain.cpp)
   // Хост-конфигурация N до старта (4–10; дефолт DefaultWorkerCount 4–10).
   // Вне диапазона — false без эффекта. N=1 — только бенч-базлайн §12 через
   // тестовый крюк SetWorkerCountForTest; продовый хост на N<4 не
@@ -1730,6 +1731,8 @@ class HostJobSystem {
     configured_workers_ = n;
     return true;
   }
+
+private:
 
   // SAM-120: флаг pool.topology_aware (холодный путь/тесты). Ручная установка
   // побеждает env (как explicit_set у трейса); env перечитывается на каждом
@@ -2115,6 +2118,7 @@ class HostJobSystem {
         owner_missed = true;
         if (!owner_pool_.empty()) {
           op_pooled = owner_pool_.back();
+          owner_pool_.pop_back(); // else the next new owner reuses (and zeroes) it too
           op = op_pooled;
         } else {
           owner_store_.emplace_back(new OwnerState());
@@ -2802,8 +2806,12 @@ class HostJobSystem {
   // inc счётчика (acq_rel) ДО проверки предиката у ждущего — обе стороны
   // acq_rel/acquire, на x86 стабилизируется TSO и так.
   void WakeWaiters() noexcept {
-    if (join_waiters_.load(std::memory_order_acquire) != 0)
+    if (join_waiters_.load(std::memory_order_acquire) != 0) {
+      // Empty lock: a waiter between its predicate check and wait() holds
+      // join_mtx_, so this orders the notify after it sleeps (lost wakeup).
+      { std::lock_guard<std::mutex> sync(join_mtx_); }
       join_cv_.notify_all();
+    }
     if (drain_waiters_.load(std::memory_order_acquire) != 0)
       cancel_cv_.notify_all();
   }
@@ -2844,7 +2852,9 @@ class HostJobSystem {
     const uint64_t range_t0 = PoolTraceRing::ReadTsc();
     uint32_t lo = n->range_lo;
     uint32_t hi = n->range_hi;
-    uint32_t split_min = batch->grain * 4u + 1u;
+    // Split down to grain: ParallelFor seeds chunks of grain*4+1, so a
+    // grain*4+1 threshold never split them and left nothing to steal.
+    uint32_t split_min = batch->grain > 0 ? batch->grain : 1u;
     if (batch->min_batch > split_min)
       split_min = batch->min_batch;
     while (hi - lo > split_min) {
@@ -4452,7 +4462,7 @@ public:
                     static_cast<uint32_t>(self));
     bool ok = true;
     for (;;) {
-      const uint32_t cur = announce_.load(std::memory_order_acquire);
+      uint32_t cur = announce_.load(std::memory_order_acquire);
       if (stopping_.load(std::memory_order_acquire)) {
         ok = false;
         break;
@@ -4535,7 +4545,7 @@ public:
     snap.tick_budget_ns = tick_budget_ns_.load(std::memory_order_acquire);
     {
       std::lock_guard<std::mutex> lock(g_Ind.mtx);
-      snap.arena_used = g_Ind.arena_offset;
+      snap.arena_used = g_Ind.arena_half_offset[g_Ind.arena_active];
       snap.arena_cap = IndustrialState::kArenaCap;
     }
     // Окно таймингов из колец трейса (best-effort, как экспорт Perfetto).
@@ -4668,11 +4678,15 @@ public:
     const uint32_t idx = static_cast<uint32_t>(h);
     if (idx == 0 || idx >= next_node_index_.load(std::memory_order_acquire))
       return nullptr;
+    // Indices start at 1 (0 = kInvalidJob): slab k holds [1+64k, 64+64k],
+    // matching AllocNodeSlow (slab_no = base / 64 with base = 1 + 64k).
+    const uint32_t pos = idx - 1;
     JobNode *base =
-        node_slabs_[idx / kNodeSlabSize].load(std::memory_order_acquire);
+        node_slabs_[pos / kNodeSlabSize].load(std::memory_order_acquire);
     if (!base)
       return nullptr;
-    return base + (idx % kNodeSlabSize);
+    JobNode *n = base + (pos % kNodeSlabSize);
+    return n->slab_index == idx ? n : nullptr; // layout guard
   }
 
   // Rayon join: ожидающий воркер сам ворует и исполняет чужую работу (helping),

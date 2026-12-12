@@ -168,15 +168,15 @@ static_assert(::fn::reflect::FieldName<ReflectMixed, 7> == "tag");
 static_assert(::fn::reflect::FieldName<ReflectMixed, 8> == "mode");
 static_assert(::fn::reflect::FieldName<ReflectMixed, 9> == "ptr");
 
-// --- Tie: declaration order and reference types ----------------------------
+// --- Tie: declaration order; elements are references to the fields ---------
 static_assert(std::is_same_v<
               std::tuple_element_t<0, decltype(::fn::reflect::Tie(
                                              std::declval<ReflectTwo&>()))>,
-              int>);
+              int&>);
 static_assert(std::is_same_v<
               std::tuple_element_t<1, decltype(::fn::reflect::Tie(
                                              std::declval<ReflectTwo&>()))>,
-              float>);
+              float&>);
 static_assert(std::tuple_size_v<decltype(::fn::reflect::Tie(
     std::declval<ReflectS64&>()))> == 64u);
 
