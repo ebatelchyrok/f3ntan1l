@@ -427,7 +427,11 @@ static_assert(!HasOnEvent<ProbeOverhead, EntityHurtEvent>);
 // компилируется (deleted-сигнатура с подсказкой), на игровом потоке — TryLock.
 // Sender'ы приёма — GameTick-affine (Task их await'ит), пул — только AsyncSlot.
 static_assert(requires(fn::Mutex& m, fn::WorkerTag t) { m.Lock(t); });
-static_assert(!requires(fn::Mutex& m) { m.Lock(); });
+// Via a concept: MSVC hard-errors (C2280) on a deleted call in a
+// non-template requires-expression instead of yielding false.
+template <typename M>
+concept LocksWithoutTag = requires(M& m) { m.Lock(); };
+static_assert(!LocksWithoutTag<fn::Mutex>);
 static_assert(requires(fn::Mutex& m) { m.TryLock(); });
 static_assert(requires(fn::Mutex& m) { m.Unlock(); });
 static_assert(requires(fn::Once& o) { o.TryCallOnce([]() noexcept {}); });
@@ -438,8 +442,8 @@ static_assert(requires(fn::Channel<uint32_t, 8>& ch) { ch.RecvSender(); });
 static_assert(requires(fn::Channel<uint32_t, 8>& ch) { ch.Close(); });
 static_assert(requires(fn::Event& e) { e.Fire(); });
 static_assert(requires(fn::Event& e) { e.Wait(); });
-static_assert(requires(fn::Latch& l) { l.CountDown(); });
-static_assert(requires(fn::Latch& l) { l.Wait(); });
+static_assert(requires(fn::CountdownLatch& l) { l.CountDown(); });
+static_assert(requires(fn::CountdownLatch& l) { l.Wait(); });
 static_assert(requires(fn::AtomicCell<uint64_t>& c) {
   c.Store(uint64_t{1});
   c.Load();

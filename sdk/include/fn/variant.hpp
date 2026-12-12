@@ -305,8 +305,6 @@ public:
         return Variant(InPlaceTag<T>{}, std::forward<Args>(args)...);
     }
 
-    // By alternative index: the only way to pick an arm when Ts repeat
-    // (Variant<int, int>).
     template <size_t I, typename... Args>
     requires (I < sizeof...(Ts))
     static Variant MakeAt(Args&&... args) noexcept {

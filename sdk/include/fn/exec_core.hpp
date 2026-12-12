@@ -339,8 +339,6 @@ struct ValueSlot {
         has = true;
     }
 
-    // Builds T from make()'s prvalue in place: works for non-movable
-    // operation states (Connect results), which Emplace cannot forward.
     template <typename Make>
     void EmplaceFrom(Make&& make) noexcept {
         Reset();
@@ -1167,8 +1165,6 @@ struct FlattenLeft1 {
     using type = T;
 };
 
-// Peel the first element: Tuple<Tuple<As...>, Bs...> -> Tuple<As..., Bs...>.
-// After one peel the tuple has 3+ elements, so Bs must be a pack.
 template <typename... As, typename... Bs>
 struct FlattenLeft1<Tuple<Tuple<As...>, Bs...>> {
     static_assert(sizeof...(As) + sizeof...(Bs) <= 8,
@@ -1662,7 +1658,6 @@ struct UponErrorReceiver {
     }
 };
 
-// Defined below the senders; declared here so Connect() can name them.
 template <typename Child, typename Fn, typename Rcvr>
 struct UponErrorOp;
 template <typename Child, typename Fn, typename Rcvr>
@@ -2631,8 +2626,7 @@ struct WithEnvOp {
         if (p.has_deadline) e.deadline_sec = p.deadline_sec;
         if (p.has_rel_deadline) {
             const double now = ExecNowSec();
-            // Clamp at 0: a past deadline early in the clock (now < |rel|)
-            // must read as expired, not as "no deadline" (< 0).
+            // Past deadline = expired, not "none".
             const double abs = now + p.deadline_sec;
             e.deadline_sec = now >= 0.0 ? (abs > 0.0 ? abs : 0.0) : -1.0;
         }

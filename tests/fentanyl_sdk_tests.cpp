@@ -17589,7 +17589,7 @@ void CellWriterThunk(void* ctx) noexcept {
   for (uint32_t i = 1; i <= 5000; ++i) {
     c->cell->Store(Pair16{i, i});
   }
-  c->done->store(1, std::memory_order_release);
+  c->done->fetch_add(1, std::memory_order_release);
 }
 struct MpCtx {
   fn::Channel<uint32_t, 16, fn::ChannelKind::Mpsc>* ch = nullptr;
@@ -17674,7 +17674,7 @@ void OnceThunk(void* ctx) noexcept {
 
 bool RunSuite122Sam122(const HostBindings& host,
                        const dota::detail::CoreApiTable* api) {
-  std::printf("[Suite 122] SAM-122 pool-aware sync: Mutex/Channel/Event/Latch/AtomicCell/Once...\\n");
+  std::printf("[Suite 122] SAM-122 pool-aware sync: Mutex/Channel/Event/CountdownLatch/AtomicCell/Once...\\n");
   CHECK(api->Jobs_ParallelFor != nullptr);
   CHECK(api->Jobs_Spawn != nullptr);
   CHECK(api->Jobs_Join2 != nullptr);
@@ -17701,8 +17701,9 @@ bool RunSuite122Sam122(const HostBindings& host,
       api->Jobs_Join2(hs[6], hs[7]);
       CHECK(total == 4096);
     }
-    // Воркеры не простаивали в спине: хотя бы один проход дошёл до YieldNow.
-    CHECK(m.YieldCount() > 0);
+    // No YieldCount check here: a one-increment critical section is released
+    // within kPauseSpins on most machines, so it is timing-dependent. The
+    // deterministic yield proof is section 1b below.
   }
   // 1b. Детерминированный yield: держатель держит лок, официант обязан
   // дойти до Jobs_YieldNow (5 handshake на свежих мьютексах).
@@ -17888,16 +17889,16 @@ bool RunSuite122Sam122(const HostBindings& host,
     CHECK(late.rcvr_.values == 1);
     CHECK(late.rcvr_.stops == 0 && late.rcvr_.errors == 0);
   }
-  // 5. Latch(3): три CountDown с воркеров будят ждущего ровно один раз.
+  // 5. CountdownLatch(3): три CountDown с воркеров будят ждущего ровно один раз.
   // 100 прогонов по QA-приёмке.
   for (int run = 0; run < 100; ++run) {
-    fn::Latch latch{3};
+    fn::CountdownLatch latch{3};
     CHECK(latch.Count() == 3);
     fn::exec::AsyncSlot<void> slot;
     CHECK(slot.Start(latch.Wait()));
     CHECK(slot.IsPending());
     struct LatchCtx {
-      fn::Latch* latch = nullptr;
+      fn::CountdownLatch* latch = nullptr;
     } lctx{&latch};
     auto down = +[](void* ctx, uint32_t) noexcept {
       static_cast<LatchCtx*>(ctx)->latch->CountDown();
@@ -17913,9 +17914,9 @@ bool RunSuite122Sam122(const HostBindings& host,
     auto res = slot.TakeResult();
     CHECK(res.HasValue() && res->IsOk());
   }
-  // 5b. Latch: ровно один терминал на waiter (считающий receiver).
+  // 5b. CountdownLatch: ровно один терминал на waiter (считающий receiver).
   {
-    fn::Latch latch{2};
+    fn::CountdownLatch latch{2};
     auto op = latch.Wait().Connect(suite122::CountVoid{});
     op.Start();
     latch.CountDown();

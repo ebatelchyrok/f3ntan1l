@@ -941,8 +941,7 @@ struct WhenAnyOpNImpl<Rcvr, std::index_sequence<Is...>, Ss...> {
     // own ctor, so filling it in the body would arrive too late (round-2).
     static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
 
-    // Tag, not `const Env&`: an Env prvalue would bind As&& better and the
-    // delegation would recurse into itself (MSVC C1202).
+    // Tag: `const Env&` recursed (MSVC C1202).
     struct Seeded {};
 
     template <typename R, typename... As>
@@ -1099,7 +1098,6 @@ struct SplitWaiterTyped {
     }
 
     static void DestroyTyped(SplitWaiterBase<T, E>* b) noexcept {
-        // `base` is the first member (offset 0), not a base class.
         reinterpret_cast<SplitWaiterTyped*>(b)->~SplitWaiterTyped();
     }
 };
@@ -1995,8 +1993,7 @@ class AnySender : detail::SenderTag {
     auto Connect(Rcvr rcvr) && noexcept {
         // Transfer box ownership into the op: after Connect the sender is
         // empty and the op is self-contained (no borrow of sender storage).
-        // Clear first and return a prvalue: the op is non-movable, so a
-        // named local would need a move constructor (MSVC C2280).
+        // Prvalue: op is non-movable (C2280).
         auto* box = box_;
         auto* vt  = vt_;
         box_ = nullptr;
@@ -2063,11 +2060,6 @@ static_assert(std::is_same_v<
               "let_error output wire is the recovery sender's E");
 
 namespace detail {
-// start_detached terminal receiver and quota block (namespace scope: local
-// classes may not have member templates).
-// Terminal receiver: drops the result, then releases the quota block.
-// Carries Env (owner stamped by StartDetached) so schedulers route via
-// EnqueueVia; 0 falls back to the module token there.
 template <typename ValueT>
 struct DetachedDrop {
     void* ctx = nullptr;

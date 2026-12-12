@@ -108,8 +108,6 @@ constexpr size_t CountHoles(std::string_view f) noexcept {
   return n;
 }
 
-// Every lone '{' is closed; the spec is "" or ".<digits>" or "<digits>",
-// optionally after a ":" ("{:.2}", as in std::format).
 // Every lone '}' closes an escape. Anything else is malformed.
 constexpr bool ValidSpecs(std::string_view f) noexcept {
   size_t i = 0;

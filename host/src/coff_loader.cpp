@@ -39,19 +39,19 @@ int __cdecl AtexitStub(void (*)(void)) { return 0; }
 
 void *__cdecl CoffMalloc(size_t size) noexcept {
   return QuotaAllocForEnv(ResolveCallerCoffEnv(), size,
-                          alignof(std::max_align_t));
+                          __STDCPP_DEFAULT_NEW_ALIGNMENT__);
 }
 void *__cdecl CoffCalloc(size_t count, size_t size) noexcept {
   if (count != 0 && size > (SIZE_MAX / count))
     return nullptr;
   void *p = QuotaAllocForEnv(ResolveCallerCoffEnv(), count * size,
-                             alignof(std::max_align_t));
+                             __STDCPP_DEFAULT_NEW_ALIGNMENT__);
   if (p)
     std::memset(p, 0, count * size);
   return p;
 }
 void __cdecl CoffFree(void *ptr) noexcept {
-  QuotaFreeForEnv(ResolveCallerCoffEnv(), ptr, 0, alignof(std::max_align_t));
+  QuotaFreeForEnv(ResolveCallerCoffEnv(), ptr, 0, __STDCPP_DEFAULT_NEW_ALIGNMENT__);
 }
 void *__cdecl CoffRealloc(void *ptr, size_t size) noexcept {
   if (!ptr)
@@ -62,11 +62,11 @@ void *__cdecl CoffRealloc(void *ptr, size_t size) noexcept {
   }
   size_t old_sz = QuotaAllocSize(ptr);
   void *fresh =
-      QuotaAllocForEnv(ResolveCallerCoffEnv(), size, alignof(std::max_align_t));
+      QuotaAllocForEnv(ResolveCallerCoffEnv(), size, __STDCPP_DEFAULT_NEW_ALIGNMENT__);
   if (!fresh)
     return nullptr;
   std::memcpy(fresh, ptr, old_sz < size ? old_sz : size);
-  QuotaFreeForEnv(ResolveCallerCoffEnv(), ptr, 0, alignof(std::max_align_t));
+  QuotaFreeForEnv(ResolveCallerCoffEnv(), ptr, 0, __STDCPP_DEFAULT_NEW_ALIGNMENT__);
   return fresh;
 }
 
