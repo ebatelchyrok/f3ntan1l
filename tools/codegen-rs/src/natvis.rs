@@ -179,6 +179,9 @@ pub(crate) fn check_well_formed(xml: &str) -> Result<(), String> {
         while k < bytes.len() {
             let b = bytes[k];
             if let Some(q) = quote {
+                if b == b'<' {
+                    return Err(format!("natvis: raw '<' in attribute value at byte {k}"));
+                }
                 if b == q {
                     quote = None;
                 }

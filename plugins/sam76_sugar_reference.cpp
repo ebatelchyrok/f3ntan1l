@@ -54,10 +54,10 @@ class Sam76SugarReference {
                     .NotDormant()
                     .ExcludeIllusions()
                     .InRadiusOf(me, Sam76Tuning::kFoeRadius);
-    const CHero near = foes.MinBy([&](const CHero &e) noexcept {
+    const CHero nearby = foes.MinBy([&](const CHero &e) noexcept {
       return my_pos.Dist2D(e.Pos().ValueOr(Vector{}));
     });
-    (void)near;
+    (void)nearby;
   }
 
   void ThreatTickCore(CHero me) {
@@ -68,16 +68,16 @@ class Sam76SugarReference {
                     .NotDormant()
                     .ExcludeIllusions()
                     .InRadiusOf(me, Sam76Tuning::kFoeRadius);
-    const CHero *near = nullptr;
+    const CHero *nearby = nullptr;
     float best = 0.0f;
     for (const CHero &e : foes) {
       const float d = my_pos.Dist2D(e.Pos().ValueOr(Vector{}));
-      if (near == nullptr || d < best) {
-        near = &e;
+      if (nearby == nullptr || d < best) {
+        nearby = &e;
         best = d;
       }
     }
-    (void)near;
+    (void)nearby;
     (void)best;
   }
 
@@ -149,7 +149,7 @@ class Sam76SugarReference {
           if (my_pos.Dist2D(at) < Sam76Tuning::kThreatRadius.units)
             threat = true;
         });
-    blink_ = dx::Item(me, ItemId::BlinkDagger, true);
+    blink_ = dx::Item(me, ItemId::Blink, true);
     if (dep_cast_ && threat && blink_ && blink_.IsReady()) {
       const Vector safe = World::AlliedFountainPos(me);
       blink_.CastPosition(safe, Enum::OrderPriority::EscapeMove);
@@ -182,7 +182,7 @@ class Sam76SugarReference {
       if (my_pos.Dist2D(at) < Sam76Tuning::kThreatRadius.units)
         threat = true;
     }
-    blink_ = dx::Item(me, ItemId::BlinkDagger, true);
+    blink_ = dx::Item(me, ItemId::Blink, true);
     const float now = GameRules::GetGameTime();
     if (dep_cast_ && threat && blink_ && blink_.IsReady()) {
       const Vector safe = World::AlliedFountainPos(me);

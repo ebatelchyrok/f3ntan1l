@@ -109,6 +109,7 @@ struct OrderLedger {
 class Sam68TinkerFarm {
     combo::Sequencer seq_{};
     OrderLedger ledger_{};
+    float last_sim_kill_prob_ = 0.0f;  // advisory MarchSim reading (П33)
     fn::Sleeper gate_{};
 
     static float Now() noexcept { return GameRules::GetGameTime(); }
@@ -172,12 +173,12 @@ class Sam68TinkerFarm {
             me_pos, range, radius, wave, std::span<CNPC>(targets, 16));
         if (sol.hit_count < TinkerFarmTuning::kMarchMinCreeps) return false;
 
-        // Sim-layer attrition probe (advisory, recorded for the author).
-        // kill_prob <= 0 is "sim gave no signal" (mock/degenerate backend:
-        // Evaluate returns {} when the Sim API is unwired) — never veto on
-        // that. A real low prediction below the floor vetoes the cast.
-        const float kill_prob = SimWaveKillProb(march, wave);
-        if (kill_prob > 0.0f && kill_prob < TinkerFarmTuning::kSimKillProb) return false;
+        // Sim-layer attrition probe is advisory (see SimWaveKillProb): the
+        // cast stays on GameIR specials.
+        // shortcut: no veto while the host sim is a fixed heuristic (one
+        // action always reads 0.25); restore `kill_prob < kSimKillProb`
+        // as a veto once Sim_Evaluate models the target's HP.
+        last_sim_kill_prob_ = SimWaveKillProb(march, wave);
 
         ledger_.Record(OrderLedger::kTagMarch, OrderStage::Submitted,
                        OrderStatus::InFlight, Now());

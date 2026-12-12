@@ -12,6 +12,7 @@
 #include "dota/generated/schema_fields.gen.hpp"
 #include <dota/entities.hpp> // только detail::PhysicalDamageMultiplier (G10math)
 #include <dota/low.hpp>
+#include <dota/menu_and_callbacks.hpp>  // DOTA_SCRIPT entry point
 
 using namespace dota;
 

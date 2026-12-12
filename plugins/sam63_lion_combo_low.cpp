@@ -31,6 +31,7 @@
 #include "dota/generated/domain_ids.gen.hpp"
 #include "dota/generated/game_database.gen.hpp"
 #include <dota/low.hpp>
+#include <dota/menu_and_callbacks.hpp>  // DOTA_SCRIPT entry point
 
 using namespace dota;
 

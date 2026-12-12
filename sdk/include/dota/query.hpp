@@ -10,6 +10,21 @@
 
 namespace dota {
 
+namespace detail_query {
+// Score as float: plain numbers cast, strong units (Percent, Distance...)
+// expose their single float field.
+template <typename S> constexpr float ScoreOf(const S &s) noexcept {
+  if constexpr (requires { static_cast<float>(s); })
+    return static_cast<float>(s);
+  else if constexpr (requires { s.value; })
+    return static_cast<float>(s.value);
+  else if constexpr (requires { s.units; })
+    return s.units;
+  else
+    return s.seconds;
+}
+} // namespace detail_query
+
 // Data-parallel цепочки (определены в dota/par_query.hpp). Нулевой предикат
 // и шаблон запроса — только имена: этот заголовок их не материализует.
 template <typename T> struct IdentityPred;
@@ -25,9 +40,9 @@ template <typename TUnit = CNPC, size_t MaxCap = 64> class UnitStream {
     if (count_ == 0)
       return {};
     size_t best_i = 0;
-    float best_s = static_cast<float>(score_fn(items_[0]));
+    float best_s = detail_query::ScoreOf(score_fn(items_[0]));
     for (size_t i = 1; i < count_; ++i) {
-      float s = static_cast<float>(score_fn(items_[i]));
+      float s = detail_query::ScoreOf(score_fn(items_[i]));
       if (s < best_s) {
         best_s = s;
         best_i = i;
@@ -287,9 +302,9 @@ public:
     if (count_ == 0)
       return std::nullopt;
     size_t best_i = 0;
-    float best_s = static_cast<float>(score_fn(items_[0]));
+    float best_s = detail_query::ScoreOf(score_fn(items_[0]));
     for (size_t i = 1; i < count_; ++i) {
-      float s = static_cast<float>(score_fn(items_[i]));
+      float s = detail_query::ScoreOf(score_fn(items_[i]));
       if (s > best_s) {
         best_s = s;
         best_i = i;
@@ -344,7 +359,11 @@ template <typename T, size_t MaxCap = 128> class ObjectStream {
   bool overflowed_ = false;
 
   static Vector ExtractPos(const T &obj) noexcept {
-    return obj.Pos().ValueOr(Vector{});
+    // Units return fn::Option<Vector>; world objects return a plain Vector.
+    if constexpr (requires { obj.Pos().ValueOr(Vector{}); })
+      return obj.Pos().ValueOr(Vector{});
+    else
+      return obj.Pos();
   }
 
   template <typename ScoreFn>
@@ -352,9 +371,9 @@ template <typename T, size_t MaxCap = 128> class ObjectStream {
     if (count_ == 0)
       return {};
     size_t best_i = 0;
-    float best_s = static_cast<float>(score_fn(items_[0]));
+    float best_s = detail_query::ScoreOf(score_fn(items_[0]));
     for (size_t i = 1; i < count_; ++i) {
-      float s = static_cast<float>(score_fn(items_[i]));
+      float s = detail_query::ScoreOf(score_fn(items_[i]));
       if (s < best_s) {
         best_s = s;
         best_i = i;

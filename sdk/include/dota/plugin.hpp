@@ -62,6 +62,10 @@ namespace detail_plugin {
 template <typename T> struct IsTask : std::false_type {};
 template <typename T> struct IsTask<Task<T>> : std::true_type {};
 
+// Defined below; declared here so Phase<P>::Spawn can name them.
+template <typename Fn> void EnqueueOwned(Fn &&fn) noexcept;
+inline void EnqueueCoroOwned(Task<void> &&task) noexcept;
+
 } // namespace detail_plugin
 
 // Контекст фазы тика. Возможности — по фазе, проверяет компилятор:

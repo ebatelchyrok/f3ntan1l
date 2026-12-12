@@ -403,7 +403,7 @@ template <typename FnT>
 auto Result<T, E>::MapErr(FnT&& fn) && {
     using E2 = std::remove_cvref_t<std::invoke_result_t<FnT, E&&>>;
     if (ok_) return Result<T, E2>::MakeOk(std::move(*ValPtr()));
-    return Result<T, E2>::MakeErr(fn(std::move(*ErrPtr()));
+    return Result<T, E2>::MakeErr(fn(std::move(*ErrPtr())));
 }
 
 template <typename T, typename E>
@@ -723,28 +723,28 @@ auto Result<void, E>::OrElse(FnT&& fn) && {
 
 template <typename E>
 template <typename FnT>
-const Result& Result<void, E>::Tap(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT>) {
+const Result<void, E>& Result<void, E>::Tap(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT>) {
         if (ok_) fn();
         return *this;
     }
 
 template <typename E>
 template <typename FnT>
-Result&& Result<void, E>::Tap(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT>) {
+Result<void, E>&& Result<void, E>::Tap(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT>) {
         if (ok_) fn();
         return std::move(*this);
     }
 
 template <typename E>
 template <typename FnT>
-const Result& Result<void, E>::TapErr(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const E&>) {
+const Result<void, E>& Result<void, E>::TapErr(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const E&>) {
         if (!ok_) fn(*ErrPtr());
         return *this;
     }
 
 template <typename E>
 template <typename FnT>
-Result&& Result<void, E>::TapErr(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, E&>) {
+Result<void, E>&& Result<void, E>::TapErr(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, E&>) {
         if (!ok_) fn(*ErrPtr());
         return std::move(*this);
     }

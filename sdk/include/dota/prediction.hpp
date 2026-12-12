@@ -2,6 +2,7 @@
 
 #include "dota/entities.hpp"
 #include "dota/monitors.hpp"
+#include "dota/query.hpp"  // UnitStream (UnitsTargetingStream)
 
 #include <array>
 #include <cmath>

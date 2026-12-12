@@ -342,6 +342,7 @@ struct Record {
 struct Writer {
   uint8_t *out = nullptr; // nullptr = сухой прогон (только счёт)
   size_t n = 0;
+  uint32_t records = 0;
 
   void Put(const void *p, size_t len) noexcept {
     if (out && p && len)
@@ -356,8 +357,11 @@ struct Writer {
                           static_cast<uint8_t>(v >> 24)};
     Put(b, 4);
   }
+  // Заголовок, который ждёт ParseBlob; count берётся из сухого прогона.
+  void PutHeader(uint32_t count) noexcept;
   void PutRecord(std::string_view name, uint32_t tag, const void *data,
                  size_t size) noexcept {
+    ++records;
     Put32(static_cast<uint32_t>(name.size()));
     Put(name.data(), name.size());
     Put32(tag);
@@ -365,6 +369,12 @@ struct Writer {
     Put(data, size);
   }
 };
+
+inline void Writer::PutHeader(uint32_t count) noexcept {
+  Put32(kBlobMagic);
+  Put32(kBlobVersion);
+  Put32(count);
+}
 
 inline bool Read32(const uint8_t *&p, const uint8_t *end,
                    uint32_t &v) noexcept {
@@ -454,7 +464,7 @@ void StashFields(const T &obj, Writer &w, char *path, size_t prefix,
     const std::string_view full(path, len);
     if constexpr (IsConfigField<F>) {
       const auto snap = SnapshotOf(field);
-      StashOne(w, full, ::fn::TypeTag<decltype(snap)>(), &snap, sizeof(snap));
+      StashOne(w, full, ::fn::TypeTag<SnapshotT<F>>(), &snap, sizeof(snap));
     } else if constexpr (std::is_pointer_v<F>) {
       EmitLog(1, origin, full, ": pointer not carried across reload");
     } else if constexpr (std::is_same_v<F, ::fn::StopToken>) {
@@ -615,12 +625,14 @@ bool StashInstance(const T &obj, std::string_view plugin) noexcept {
     return false;
   char path[128]{};
   Writer dry{};
+  dry.PutHeader(0);
   dry.PutRecord(kPluginRecordName, Hash(plugin), nullptr, 0);
   StashFields(obj, dry, path, 0, nullptr); // сухой прогон: тихо
   Writer w{};
   w.out = static_cast<uint8_t *>(detail::g_Api->Mem_Alloc(dry.n, 1));
   if (!w.out)
     return false;
+  w.PutHeader(dry.records);
   w.PutRecord(kPluginRecordName, Hash(plugin), nullptr, 0);
   StashFields(obj, w, path, 0, "stash");
   detail::g_Api->Reload_StashState(w.out, w.n);
@@ -672,11 +684,13 @@ template <typename Cfg> bool SavePersisted(const Cfg &cfg, std::string_view plug
     return false;
   char path[128]{};
   Writer dry{};
+  dry.PutHeader(0);
   StashFields(cfg, dry, path, 0, nullptr); // сухой прогон: тихо
   uint8_t *buf = static_cast<uint8_t *>(detail::g_Api->Mem_Alloc(dry.n, 1));
   if (!buf)
     return false;
   Writer w{buf, 0};
+  w.PutHeader(dry.records);
   StashFields(cfg, w, path, 0, "cfg");
   const bool ok =
       detail::g_Api->Storage_Set(BlobKey(plugin), buf, w.n);

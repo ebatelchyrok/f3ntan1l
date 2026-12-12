@@ -23,6 +23,8 @@ IMAGE_FILE_MACHINE_AMD64 = 0x8664
 IMAGE_SYM_UNDEFINED = 0
 IMAGE_SYM_CLASS_EXTERNAL = 2
 IMAGE_SCN_LNK_NRELOC_OVFL = 0x01000000
+IMAGE_SCN_LNK_REMOVE = 0x00000800
+IMAGE_SCN_MEM_DISCARDABLE = 0x02000000
 VALID_AMD64_RELOCS = {0, 1, 3, 4, 5, 6, 7, 8, 9}
 
 REQUIRED_TARGETS: tuple[tuple[str, str], ...] = (
@@ -321,6 +323,10 @@ def audit_coff_obj(obj_path: Path, safe_externals: set[str]) -> list[str]:
             struct.unpack_from("<8sIIIIIIHHI", hdr, 0)
         )
         if nrel == 0 or ptr_rel == 0:
+            continue
+        # Discardable sections (.debug$S/T, .drectve) are never mapped or
+        # relocated by CoffLoader (IsNotLoaded): SECREL/SECTION there are fine.
+        if sec_chars & (IMAGE_SCN_LNK_REMOVE | IMAGE_SCN_MEM_DISCARDABLE):
             continue
         rel_count = nrel
         rel_start = 0

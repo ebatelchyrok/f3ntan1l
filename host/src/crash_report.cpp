@@ -317,7 +317,7 @@ void WriteCrashReportFile(CrashReportSnapshot snap) {
 
   CollectOwnerTrace(snap.owner_token, body);
 
-  const std::wstring dir = StorageRootDir();
+  const std::wstring dir = host_impl::StorageRootDir();
   std::error_code ec;
   std::filesystem::create_directories(dir, ec);
   char name[160]{};

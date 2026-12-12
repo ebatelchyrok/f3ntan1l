@@ -459,7 +459,7 @@ inline void ApplyWorkerTopology(uint32_t index, bool fast,
       using SetSetsFn = BOOL(WINAPI *)(HANDLE, ULONG *, ULONG);
       if (auto set_sets = reinterpret_cast<SetSetsFn>(
               GetProcAddress(kern, "SetThreadSelectedCpuSets"))) {
-        set_sets(th, const_cast<ULONG *>(ids.data()),
+        set_sets(th, reinterpret_cast<ULONG *>(const_cast<uint32_t *>(ids.data())),
                  static_cast<ULONG>(ids.size()));
       }
     }

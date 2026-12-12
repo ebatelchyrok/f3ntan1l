@@ -43,8 +43,12 @@ namespace {
 using namespace dota;
 using namespace dota::literals;
 
+// Dependent alias: makes requires-expressions below templated, so an
+// invalid requirement yields false instead of an ill-formed program.
+template <class T, class> using DepT = T;
+
 // ST-01 Distance: same-type arithmetic/comparison only, explicit from float.
-static_assert(requires(Distance a, Distance b) {
+static_assert([]<class Z>() { return requires(DepT<Distance, Z> a, DepT<Distance, Z> b) {
   a + b;
   a - b;
   a * 2.0f;
@@ -52,12 +56,12 @@ static_assert(requires(Distance a, Distance b) {
   a == 900.0f;
   a <=> b;
   a < 900_u;
-});
+}; }.template operator()<void>());
 static_assert(std::is_constructible_v<Distance, float>);
 static_assert(!std::is_convertible_v<float, Distance>);
 
 // ST-02 Duration: same, plus the only clock projections stay explicit.
-static_assert(requires(Duration a, Duration b) {
+static_assert([]<class Z>() { return requires(DepT<Duration, Z> a, DepT<Duration, Z> b) {
   a + b;
   a - b;
   a * 2.0f;
@@ -65,13 +69,13 @@ static_assert(requires(Duration a, Duration b) {
   a == 1.9f;
   a <=> b;
   a < 1.9_s;
-});
+}; }.template operator()<void>());
 static_assert(std::is_constructible_v<Duration, Seconds>);
 static_assert(!std::is_convertible_v<Seconds, Duration>);
-static_assert(requires(Duration a) { a.ToSeconds(); });
+static_assert([]<class Z>() { return requires(DepT<Duration, Z> a) { a.ToSeconds(); }; }.template operator()<void>());
 
 // ST-03 Damage.
-static_assert(requires(Damage a, Damage b) {
+static_assert([]<class Z>() { return requires(DepT<Damage, Z> a, DepT<Damage, Z> b) {
   a + b;
   a - b;
   a * 2.0f;
@@ -79,32 +83,32 @@ static_assert(requires(Damage a, Damage b) {
   a == 180.0f;
   a <=> b;
   a < 180_dmg;
-});
+}; }.template operator()<void>());
 
 // ST-04 Mana: comparisons against float are fine, arithmetic is not.
-static_assert(requires(Mana a, Mana b) {
+static_assert([]<class Z>() { return requires(DepT<Mana, Z> a, DepT<Mana, Z> b) {
   a + b;
   a - b;
   a * 2.0f;
   a == b;
   a == 75.0f;
   a < 75_mp;
-});
-static_assert(!requires(Mana a) { a + 1.0f; });
-static_assert(!requires(Mana a) { 1.0f + a; });
+}; }.template operator()<void>());
+static_assert(![]<class Z>() { return requires(DepT<Mana, Z> a) { a + 1.0f; }; }.template operator()<void>());
+static_assert(![]<class Z>() { return requires(DepT<Mana, Z> a) { 1.0f + a; }; }.template operator()<void>());
 
 // ST-05 Health is integral: no float arithmetic at all.
-static_assert(requires(Health a, Health b) {
+static_assert([]<class Z>() { return requires(DepT<Health, Z> a, DepT<Health, Z> b) {
   a + b;
   a - b;
   a == b;
   a == 150;
   a < 150_hp;
-});
-static_assert(!requires(Health a) { a + 1.0f; });
+}; }.template operator()<void>());
+static_assert(![]<class Z>() { return requires(DepT<Health, Z> a) { a + 1.0f; }; }.template operator()<void>());
 
 // ST-06 AngleDeg, explicit Radians projection only.
-static_assert(requires(AngleDeg a, AngleDeg b) {
+static_assert([]<class Z>() { return requires(DepT<AngleDeg, Z> a, DepT<AngleDeg, Z> b) {
   a + b;
   a - b;
   -a;
@@ -112,32 +116,32 @@ static_assert(requires(AngleDeg a, AngleDeg b) {
   a == b;
   a == 90.0f;
   a < 90_deg;
-});
+}; }.template operator()<void>());
 static_assert(std::is_constructible_v<AngleDeg, Radians>);
 static_assert(!std::is_convertible_v<Radians, AngleDeg>);
-static_assert(requires(AngleDeg a) { a.AsRadians(); });
+static_assert([]<class Z>() { return requires(DepT<AngleDeg, Z> a) { a.AsRadians(); }; }.template operator()<void>());
 
 // ST-07 Gold is integral, like Health.
-static_assert(requires(Gold a, Gold b) {
+static_assert([]<class Z>() { return requires(DepT<Gold, Z> a, DepT<Gold, Z> b) {
   a + b;
   a - b;
   a == b;
   a == 750;
   a < 750_gold;
-});
-static_assert(!requires(Gold a) { a + 1.0f; });
+}; }.template operator()<void>());
+static_assert(![]<class Z>() { return requires(DepT<Gold, Z> a) { a + 1.0f; }; }.template operator()<void>());
 
 // ST-08 no cross-unit mixing in either direction.
-static_assert(!requires(Distance a, Duration b) { a + b; });
-static_assert(!requires(Duration a, Distance b) { a + b; });
-static_assert(!requires(Damage a, Mana b) { a + b; });
-static_assert(!requires(Health a, Gold b) { a + b; });
-static_assert(!requires(AngleDeg a, Distance b) { a + b; });
-static_assert(!requires(Distance a, float b) { a + b; });
-static_assert(!requires(float a, Distance b) { a + b; });
-static_assert(!requires(Distance a, Duration b) { a == b; });
-static_assert(!requires(Health a, Gold b) { a == b; });
-static_assert(!requires(EngineTime a, GameTime b) { a == b; });
+static_assert(![]<class Z>() { return requires(DepT<Distance, Z> a, DepT<Duration, Z> b) { a + b; }; }.template operator()<void>());
+static_assert(![]<class Z>() { return requires(DepT<Duration, Z> a, DepT<Distance, Z> b) { a + b; }; }.template operator()<void>());
+static_assert(![]<class Z>() { return requires(DepT<Damage, Z> a, DepT<Mana, Z> b) { a + b; }; }.template operator()<void>());
+static_assert(![]<class Z>() { return requires(DepT<Health, Z> a, DepT<Gold, Z> b) { a + b; }; }.template operator()<void>());
+static_assert(![]<class Z>() { return requires(DepT<AngleDeg, Z> a, DepT<Distance, Z> b) { a + b; }; }.template operator()<void>());
+static_assert(![]<class Z>() { return requires(DepT<Distance, Z> a, DepT<float, Z> b) { a + b; }; }.template operator()<void>());
+static_assert(![]<class Z>() { return requires(DepT<float, Z> a, DepT<Distance, Z> b) { a + b; }; }.template operator()<void>());
+static_assert(![]<class Z>() { return requires(DepT<Distance, Z> a, DepT<Duration, Z> b) { a == b; }; }.template operator()<void>());
+static_assert(![]<class Z>() { return requires(DepT<Health, Z> a, DepT<Gold, Z> b) { a == b; }; }.template operator()<void>());
+static_assert(![]<class Z>() { return requires(DepT<EngineTime, Z> a, DepT<GameTime, Z> b) { a == b; }; }.template operator()<void>());
 
 // SAM-91: typed native API surface — SpecialKey result type comes from the
 // IR kind table, BuffId/AbilityId/ItemId resolve without static_cast,
@@ -145,37 +149,37 @@ static_assert(!requires(EngineTime a, GameTime b) { a == b; });
 static_assert(std::is_same_v<SpecialType<SpecialKey::Damage>, Damage>);
 static_assert(std::is_same_v<SpecialType<SpecialKey::Radius>, Distance>);
 static_assert(std::is_same_v<SpecialType<SpecialKey::Duration>, Duration>);
-static_assert(requires(CAbility a) {
+static_assert([]<class Z>() { return requires(DepT<CAbility, Z> a) {
   requires std::is_same_v<decltype(a.Special<SpecialKey::Damage>()),
                                       Damage>;
   requires std::is_same_v<decltype(a.Special<SpecialKey::Radius>()),
                                       Distance>;
   requires std::is_same_v<decltype(a.Special<SpecialKey::Duration>()),
                                       Duration>;
-});
-static_assert(requires(CNPC u, AbilityId ab, ItemId it, BuffId b) {
+}; }.template operator()<void>());
+static_assert([]<class Z>() { return requires(DepT<CNPC, Z> u, DepT<AbilityId, Z> ab, DepT<ItemId, Z> it, DepT<BuffId, Z> b) {
   requires std::is_same_v<decltype(u.Ability(ab)), CAbility>;
   requires std::is_same_v<decltype(u.Item(it)), CItem>;
   requires std::is_same_v<decltype(u.HasBuff(b)), bool>;
   requires std::is_same_v<decltype(u.GetBuff(b)), CModifier>;
   requires std::is_same_v<decltype(u.BuffRemaining(b)), Duration>;
   requires std::is_same_v<decltype(u.BuffStacks(b)), Stacks>;
-});
+}; }.template operator()<void>());
 static_assert(sizeof(Stacks) == sizeof(int32_t));
 static_assert(std::is_trivially_copyable_v<Stacks>);
 static_assert(!std::is_convertible_v<int32_t, Stacks>);
 static_assert(!std::is_convertible_v<Stacks, int32_t>);
-static_assert(requires(Stacks a, Stacks b) {
+static_assert([]<class Z>() { return requires(DepT<Stacks, Z> a, DepT<Stacks, Z> b) {
   a + b;
   a == b;
   a == 3;
   a <=> b;
-});
-static_assert(!requires(Stacks a, Health b) { a == b; });
-static_assert(requires(CModifier m) {
+}; }.template operator()<void>());
+static_assert(![]<class Z>() { return requires(DepT<Stacks, Z> a, DepT<Health, Z> b) { a == b; }; }.template operator()<void>());
+static_assert([]<class Z>() { return requires(DepT<CModifier, Z> m) {
   requires std::is_same_v<decltype(m.GetStacks()), Stacks>;
   requires std::is_same_v<decltype(m.Remaining()), Duration>;
-});
+}; }.template operator()<void>());
 
 // ST-09 strong IDs: no implicit conversion either way, none across IDs.
 static_assert(!std::is_convertible_v<uint32_t, ItemId>);
@@ -189,7 +193,7 @@ static_assert(!std::is_convertible_v<HeroId, uint32_t>);
 static_assert(!std::is_convertible_v<uint32_t, UnitClassId>);
 static_assert(!std::is_convertible_v<UnitClassId, uint32_t>);
 static_assert(!std::is_convertible_v<ItemId, AbilityId>);
-static_assert(!requires(ItemId a, AbilityId b) { a == b; });
+static_assert(![]<class Z>() { return requires(DepT<ItemId, Z> a, DepT<AbilityId, Z> b) { a == b; }; }.template operator()<void>());
 static_assert(requires { static_cast<ItemId>(1u); });
 
 // ST-10 SpecialKey: same strictness, explicit cast from the hash only.
@@ -264,64 +268,64 @@ static_assert(requires { pred::alive | pred::magic_immune; });
 static_assert(requires { pred::alive && pred::visible | pred::magic_immune; });
 static_assert(std::is_same_v<decltype(pred::alive | pred::magic_immune),
                              decltype(pred::alive || pred::magic_immune)>);
-static_assert(!requires { pred::alive | 40; });
+static_assert(![]<class Z>() { return requires(DepT<int, Z> n) { pred::alive | n; }; }.template operator()<void>());
 
 // Pipe-цепочки: форма и типы терминалов.
-static_assert(requires(UnitStream<CNPC> s) {
+static_assert([]<class Z>() { return requires(DepT<UnitStream<CNPC>, Z> s) {
   s | pipes::where([](const CNPC &u) noexcept { return u.IsAlive(); });
-});
-static_assert(requires(UnitStream<CNPC> s, Vector p) {
+}; }.template operator()<void>());
+static_assert([]<class Z>() { return requires(DepT<UnitStream<CNPC>, Z> s, DepT<Vector, Z> p) {
   (s | pipes::where([](const CNPC &u) noexcept { return u.IsAlive(); }) |
    pipes::nearest(p));
-});
-static_assert(requires(UnitStream<CNPC> s) {
+}; }.template operator()<void>());
+static_assert([]<class Z>() { return requires(DepT<UnitStream<CNPC>, Z> s) {
   (s | pipes::where([](const CNPC &u) noexcept { return u.IsAlive(); }) |
    pipes::first());
-});
+}; }.template operator()<void>());
 static_assert(std::is_same_v<
               decltype(std::declval<const UnitStream<CNPC> &>() |
                        pipes::nearest(Vector{})),
               fn::Option<CNPC>>);
 // nearest возвращает одиночку: first() после него не применяется.
-static_assert(!requires(UnitStream<CNPC> s, Vector p) {
+static_assert(![]<class Z>() { return requires(DepT<UnitStream<CNPC>, Z> s, DepT<Vector, Z> p) {
   ((s | pipes::nearest(p)) | pipes::first());
-});
-static_assert(requires(fn::Vec<int> v) {
+}; }.template operator()<void>());
+static_assert([]<class Z>() { return requires(DepT<fn::Vec<int>, Z> v) {
   v | pipes::where([](int x) { return x > 0; });
   v | pipes::first();
-});
+}; }.template operator()<void>());
 // nearest без Pos() у элемента не компилируется.
-static_assert(!requires(fn::Vec<int> v, Vector p) {
+static_assert(![]<class Z>() { return requires(DepT<fn::Vec<int>, Z> v, DepT<Vector, Z> p) {
   v | pipes::nearest(p);
-});
-static_assert(requires(std::span<const CNPC> sp) {
+}; }.template operator()<void>());
+static_assert([]<class Z>() { return requires(DepT<std::span<const CNPC>, Z> sp) {
   sp | pipes::where([](const CNPC &u) noexcept { return u.IsAlive(); });
   sp | pipes::first();
-});
+}; }.template operator()<void>());
 
 // fn::Match по всем трём алгебраическим типам: форма и тип результата.
-static_assert(requires(const fn::Option<int> &o) {
+static_assert([]<class Z>() { return requires(DepT<const fn::Option<int>, Z> &o) {
   fn::Match(o, [](int v) { return v + 1; }, [] { return 0; });
-});
+}; }.template operator()<void>());
 static_assert(std::is_same_v<
               decltype(fn::Match(std::declval<const fn::Option<int> &>(),
                                  [](int v) { return v; }, [] { return 0; })),
               int>);
 // Void-ветви тоже допустимы (обе void).
-static_assert(requires(const fn::Option<int> &o, bool &saw) {
-  fn::Match(o, [&](int) { saw = true; }, [&] { saw = false; });
-});
-static_assert(requires(const fn::Result<int> &r) {
+static_assert([]<class Z>() { return requires(DepT<const fn::Option<int>, Z> &o) {
+  fn::Match(o, [](int) {}, [] {});
+}; }.template operator()<void>());
+static_assert([]<class Z>() { return requires(DepT<const fn::Result<int>, Z> &r) {
   fn::Match(r, [](int v) { return v; },
             [](const std::string_view &) { return -1; });
-});
-static_assert(requires(const fn::Result<void, std::string_view> &r) {
+}; }.template operator()<void>());
+static_assert([]<class Z>() { return requires(DepT<const fn::Result<void, std::string_view>, Z> &r) {
   fn::Match(r, [] { return 0; }, [](const std::string_view &) { return -1; });
-});
-static_assert(requires(const fn::Variant<int, float> &v) {
+}; }.template operator()<void>());
+static_assert([]<class Z>() { return requires(DepT<const fn::Variant<int, float>, Z> &v) {
   fn::Match(v, [](int x) { return x; },
             [](float x) { return static_cast<int>(x); });
-});
+}; }.template operator()<void>());
 
 // Designated-initializer конфиг: static constexpr агрегат на сильных типах.
 struct SugarTuning {
@@ -347,26 +351,26 @@ static_assert(SugarCombined(kSugarTuning) == 501.5f);
 static_assert(Tick<TickPhase::Orders>::kIsOrders);
 static_assert(!Tick<TickPhase::Think>::kIsOrders);
 static_assert(!Tick<TickPhase::Draw>::kIsOrders);
-static_assert(requires(Tick<TickPhase::Orders> t) { t.Orders(); });
-static_assert(!requires(Tick<TickPhase::Think> t) { t.Orders(); });
-static_assert(!requires(Tick<TickPhase::Draw> t) { t.Orders(); });
-static_assert(requires(Tick<TickPhase::Think> t) {
+static_assert([]<class Z>() { return requires(DepT<Tick<TickPhase::Orders>, Z> t) { t.Orders(); }; }.template operator()<void>());
+static_assert(![]<class Z>() { return requires(DepT<Tick<TickPhase::Think>, Z> t) { t.Orders(); }; }.template operator()<void>());
+static_assert(![]<class Z>() { return requires(DepT<Tick<TickPhase::Draw>, Z> t) { t.Orders(); }; }.template operator()<void>());
+static_assert([]<class Z>() { return requires(DepT<Tick<TickPhase::Think>, Z> t) {
   t.Spawn([]() noexcept {});
-});
-static_assert(!requires(Tick<TickPhase::Draw> t) {
+}; }.template operator()<void>());
+static_assert(![]<class Z>() { return requires(DepT<Tick<TickPhase::Draw>, Z> t) {
   t.Spawn([]() noexcept {});
-});
+}; }.template operator()<void>());
 // Spawn(task): корутина §3.1 — t.Spawn(Combo(me, target)) идёт перегрузкой
 // под Task<void> (шаблонный Spawn(Fn&&) её не забирает); у Draw её нет.
-static_assert(requires(Tick<TickPhase::Think> t, Task<void> c) {
+static_assert([]<class Z>() { return requires(DepT<Tick<TickPhase::Think>, Z> t, DepT<Task<void>, Z> c) {
   t.Spawn(std::move(c));
-});
-static_assert(requires(Tick<TickPhase::Orders> t, Task<void> c) {
+}; }.template operator()<void>());
+static_assert([]<class Z>() { return requires(DepT<Tick<TickPhase::Orders>, Z> t, DepT<Task<void>, Z> c) {
   t.Spawn(std::move(c));
-});
-static_assert(!requires(Tick<TickPhase::Draw> t, Task<void> c) {
+}; }.template operator()<void>());
+static_assert(![]<class Z>() { return requires(DepT<Tick<TickPhase::Draw>, Z> t, DepT<Task<void>, Z> c) {
   t.Spawn(std::move(c));
-});
+}; }.template operator()<void>());
 
 // Обнаружение колбэков: верные сигнатуры находятся, опечатки — нет
 // (опечатка с узнаваемым именем падает в RegisterPlugin на static_assert

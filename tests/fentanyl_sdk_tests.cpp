@@ -58,6 +58,11 @@
 #include "../host/src/cpu_topology.hpp"
 #include <memory> // make_unique для 2-МБ колец сьюта (не на стеке)
 
+// Dependent alias: a requires-expression outside a template is ill-formed
+// when a requirement is invalid ([expr.prim.req]); negative checks below
+// wrap theirs in a lambda template whose parameter types depend on Z.
+template <class T, class> using DepT = T;
+
 namespace {
 
 using namespace dota;
@@ -88,6 +93,10 @@ struct HostBindings {
   void (*PoolTraceCountersForTest)(host::PoolTraceCountersSnapshot *out) =
       nullptr;
   uint64_t (*JobsOwnerRejected)(uint64_t owner) = nullptr;
+  void (*PoolTraceSetEnabled)(bool on) = nullptr;
+  uint64_t (*PoolTraceOwnerNs)(uint64_t owner) = nullptr;
+  long long (*PoolTraceExportChromeJson)(const char *path, uint64_t tsc_min,
+                                         uint64_t tsc_max) = nullptr;
   bool (*JobsSetGovernor)(bool enabled, bool frame_windows) = nullptr;
   bool (*JobsSetGovernorWindowNs)(uint64_t ns) = nullptr;
   uint32_t (*JobsGovernorActive)() = nullptr;
@@ -306,6 +315,12 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
                   h.PoolTraceCountersForTest) &&
          BindProc(h.module, "FentanylJobsOwnerRejectedForTest",
                   h.JobsOwnerRejected) &&
+         BindProc(h.module, "FentanylPoolTraceSetEnabledForTest",
+                  h.PoolTraceSetEnabled) &&
+         BindProc(h.module, "FentanylPoolTraceOwnerNsForTest",
+                  h.PoolTraceOwnerNs) &&
+         BindProc(h.module, "FentanylPoolTraceExportChromeJsonForTest",
+                  h.PoolTraceExportChromeJson) &&
          BindProc(h.module, "FentanylJobsSetGovernorForTest",
                   h.JobsSetGovernor) &&
          BindProc(h.module, "FentanylJobsSetGovernorWindowNsForTest",
@@ -3222,14 +3237,17 @@ bool RunSuite5(const HostBindings &host,
     const size_t entry_used = dota::FrameArena::UsedBytes();
     {
       dota::ScratchScope outer;
-      CHECK(outer.IsActive() && outer.Mark() == entry_used);
+      // SAM-118: the watermark carries the active arena half in its top bit
+      // (kArenaHalfTag), so compare the offset part only.
+      constexpr size_t kOffsetMask = ~(size_t{1} << 63);
+      CHECK(outer.IsActive() && (outer.Mark() & kOffsetMask) == entry_used);
       uint64_t *p1 = outer.Alloc<uint64_t>(4);
       CHECK(p1 != nullptr);
       const size_t mid_used = dota::FrameArena::UsedBytes();
       CHECK(mid_used >= entry_used + 4 * sizeof(uint64_t));
       {
         dota::ScratchScope inner;
-        CHECK(inner.Mark() == mid_used);
+        CHECK((inner.Mark() & kOffsetMask) == mid_used);
         auto sp = inner.AllocSpan<Vec3>(10);
         CHECK(sp.size() == 10u);
         CHECK(dota::FrameArena::UsedBytes() >= mid_used + 10 * sizeof(Vec3));
@@ -3239,6 +3257,9 @@ bool RunSuite5(const HostBindings &host,
     CHECK(dota::FrameArena::UsedBytes() == entry_used);
   }
 
+  // SAM-118: coroutine frames live in the frame arena, which draws on the
+  // quota until the half is recycled; no tick here, so recycle it by hand.
+  api->Arena_Reset();
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   std::printf("[Suite 5] PASSED\n");
   return true;
@@ -3599,7 +3620,9 @@ bool RunSuite6b(const HostBindings &host,
                       return fn::exec::Just(-1);
                     }));
     CHECK(r_err.IsErr() && r_err.Error() == fn::exec::ExecError::Failed);
+    // The child's value type is the result type: give the void arm an int.
     auto r_stop = SyncOffMain(fn::exec::JustStopped() |
+                              fn::exec::Then([]() noexcept { return 0; }) |
                               fn::exec::LetStopped([]() noexcept {
                                 return fn::exec::Just(9);
                               }));
@@ -3773,6 +3796,25 @@ bool RunSuite6b(const HostBindings &host,
 
 // ==================== SUITE 6c: fn::exec coverage — variadic joins, full
 // adapter x channel matrix, scope cancel, tick budget ====================
+// Fake main-tick scheduler for Suite 6c (local classes cannot hold the
+// static kIsMainTick member the scheduler concept reads).
+struct Suite6cProbe {
+  int enqueues = 0;
+  void *last_ctx = nullptr;
+  void (*last_fn)(void *) noexcept = nullptr;
+};
+struct Suite6cFakeSched {
+  static constexpr bool kIsMainTick = true;
+  Suite6cProbe *probe = nullptr;
+  void Enqueue(void (*fn)(void *) noexcept, void *ctx) noexcept {
+    if (probe) {
+      ++probe->enqueues;
+      probe->last_fn  = fn;
+      probe->last_ctx = ctx;
+    }
+  }
+};
+
 bool RunSuite6c(const HostBindings &host,
                 const dota::detail::CoreApiTable *api) {
   std::printf("[Suite 6c] fn::exec: variadic joins, matrix, cancel, budget...\n");
@@ -3846,7 +3888,10 @@ bool RunSuite6c(const HostBindings &host,
     auto re = SyncOffMain(std::move(ae));
     CHECK(re.IsErr() && re.Error() == fn::exec::ExecError::Failed);
 
-    auto as = fn::exec::WhenAny(fn::exec::JustStopped(), fn::exec::Just(2));
+    // when_any needs non-void arms: map the stopped arm to a tag value.
+    auto as = fn::exec::WhenAny(
+        fn::exec::JustStopped() | fn::exec::Then([]() noexcept { return 0; }),
+        fn::exec::Just(2));
     auto rsv = SyncOffMain(std::move(as));
     CHECK(rsv.IsErr() && rsv.Error() == fn::exec::ExecError::Cancelled);
   }
@@ -4004,28 +4049,14 @@ bool RunSuite6c(const HostBindings &host,
     const double now = fn::exec::detail::ExecNowSec();
     if (now >= 0.0) {
       fn::exec::detail::TickQuantum q;
-      q.tick_start_sec = now - 10.0;  // deeply over the 2 ms budget
+      // Deeply over the 2 ms budget. The host clock starts at process start,
+      // and a negative start means "unset", so clamp at 0 (now is >> 2 ms).
+      q.tick_start_sec = now > 10.0 ? now - 10.0 : 0.0;
       q.tick           = 41;
       // Fake main-tick scheduler: records enqueues instead of touching the
       // host, so the deferral boundary is exact with no timing involved.
-      struct Probe {
-        int enqueues = 0;
-        void *last_ctx = nullptr;
-        void (*last_fn)(void *) noexcept = nullptr;
-      };
-      struct FakeSched {
-        static constexpr bool kIsMainTick = true;
-        Probe *probe = nullptr;
-        void Enqueue(void (*fn)(void *) noexcept, void *ctx) noexcept {
-          if (probe) {
-            ++probe->enqueues;
-            probe->last_fn  = fn;
-            probe->last_ctx = ctx;
-          }
-        }
-      };
-      Probe     probe;
-      FakeSched sched{&probe};
+      Suite6cProbe     probe;
+      Suite6cFakeSched sched{&probe};
       fn::exec::detail::Env env{};
       env.quantum = &q;
       fn::exec::AsyncSlot<int> slot;
@@ -4299,6 +4330,7 @@ bool RunSuite6d(const HostBindings& host,
 
     auto r_ue = DomainSyncOffMain(
         fn::exec::JustError(fn::exec::CastError::BadCast) |
+        fn::exec::Then([]() noexcept { return 0; }) |
         fn::exec::UponError([](fn::exec::CastError e) noexcept {
           return e == fn::exec::CastError::BadCast ? 42 : -1;
         }));
@@ -4306,6 +4338,7 @@ bool RunSuite6d(const HostBindings& host,
 
     auto r_le = DomainSyncOffMain(
         fn::exec::JustError(fn::exec::CastError::BadCast) |
+        fn::exec::Then([]() noexcept { return 0; }) |
         fn::exec::LetError([](fn::exec::CastError) noexcept {
           return fn::exec::Just(7);
         }));
@@ -4468,7 +4501,7 @@ dota::Task<void> WaitThreeTicksTask(bool *out_done) noexcept {
 
 dota::Task<void> WaitDurationTask(bool *out_step1,
                                   bool *out_step2) noexcept {
-  auto r1 = co_await dota::WaitSeconds{1.0f};
+  auto r1 = co_await dota::WaitSeconds{{}, 1.0f};
   if (r1.IsOk() && out_step1)
     *out_step1 = true;
   auto r2 = co_await dota::WaitDuration{0.5_s};
@@ -4802,6 +4835,7 @@ bool RunSuite7(const HostBindings &host, const dota::detail::CoreApiTable *api,
         orders::OrderBuilder b{};
         b.order = Enum::UnitOrder::MoveToPosition;
         b.issuer = CEntity(Handle{hero_raw});
+        b.pos = WorldPos{100.0f, 100.0f, 128.0f};  // MoveToPosition requires a pos
         bool submit_ran = false;
         auto pending_submit = PendingSubmitUnloadTask(b, &submit_ran);
         pending_submit.Step();
@@ -4837,6 +4871,7 @@ bool RunSuite7(const HostBindings &host, const dota::detail::CoreApiTable *api,
         orders::OrderBuilder b{};
         b.order = Enum::UnitOrder::MoveToPosition;
         b.issuer = CEntity(Handle{hero_raw});
+        b.pos = WorldPos{100.0f, 100.0f, 128.0f};  // MoveToPosition requires a pos
         fn::exec::AsyncSlot<fn::Result<orders::OrderReceipt, orders::OrderError>> slot;
         CHECK(slot.Start(orders::SubmitAsync(b)));
         CHECK(slot.IsPending());
@@ -5897,6 +5932,7 @@ bool RunSuite9(const HostBindings &host,
                        static_cast<int32_t>(Enum::GameState::GameInProgress),
                        true);
       push_task.Step();
+      host.Tick(900 + guard_steps, 0.03f);  // WaitUntil polls on GameTick
     }
     CHECK(push_task.IsDone() && push_task.Result().HasValue() &&
           *push_task.Result());
@@ -9088,7 +9124,8 @@ bool RunSuite22(const HostBindings &host,
   }
 
   // 4. enqueue-after-cancel: a follow-up job queued while CancelByOwner
-  // waits still runs to completion before cancel returns.
+  // waits is either dropped (SAM-57: queued work of a cancelled owner is
+  // discarded) or ran before cancel returned — never runs after it.
   {
     constexpr uint64_t kOwnerD = 0xD1E022ULL;
     std::atomic<int> gate{0};
@@ -9107,7 +9144,10 @@ bool RunSuite22(const HostBindings &host,
     gate.store(1, std::memory_order_release);
     CHECK(wait_int(cancel_done, 1, 30000));
     canceller.join();
-    CHECK(job2_count.load(std::memory_order_acquire) == 1);
+    const int job2_at_cancel = job2_count.load(std::memory_order_acquire);
+    CHECK(job2_at_cancel <= 1);
+    Sleep(50);
+    CHECK(job2_count.load(std::memory_order_acquire) == job2_at_cancel);
   }
 
   // 5. SyncWaitTimeout: a worker sender gated on a flag that never
@@ -12721,8 +12761,9 @@ bool RunSuite41(const HostBindings &host,
     std::array<uint32_t, kN> flags{};
     for (size_t i = 0; i < kN; ++i) {
       h[i] = Handle{static_cast<uint64_t>(i + 1)};
-      pos[i] = Vec3{static_cast<float>((i % 20) * 100 - 950),
-                    static_cast<float>((i / 20) * 100 - 450), 128.0f};
+      const int ix = static_cast<int>(i % 20), iy = static_cast<int>(i / 20);
+      pos[i] = Vec3{static_cast<float>(ix * 100 - 950),
+                    static_cast<float>(iy * 100 - 450), 128.0f};
       hp[i] = 500.0f;
       mana[i] = 200.0f;
       team[i] = static_cast<uint8_t>(i % 2);
@@ -12818,8 +12859,8 @@ bool RunSuite41(const HostBindings &host,
       std::vector<uint32_t> bflags(kBig, SoAEntityView::kFlagAlive);
       for (size_t i = 0; i < kBig; ++i) {
         bh[i] = Handle{static_cast<uint64_t>(i + 1)};
-        bpos[i] = Vec3{static_cast<float>((i % 100) * 40 - 2000),
-                       static_cast<float>((i / 100) * 40 - 600), 128.0f};
+        bpos[i] = Vec3{static_cast<float>(static_cast<int>(i % 100) * 40 - 2000),
+                       static_cast<float>(static_cast<int>(i / 100) * 40 - 600), 128.0f};
         bteam[i] = static_cast<uint8_t>(i % 2);
       }
       SoAEntityView bcols{};
@@ -12893,8 +12934,9 @@ bool RunSuite41(const HostBindings &host,
     std::array<uint32_t, kN> flags{};
     for (size_t i = 0; i < kN; ++i) {
       h[i] = Handle{static_cast<uint64_t>(i + 1)};
-      pos[i] = Vec3{static_cast<float>((i % 20) * 100 - 950),
-                    static_cast<float>((i / 20) * 100 - 450), 128.0f};
+      const int ix = static_cast<int>(i % 20), iy = static_cast<int>(i / 20);
+      pos[i] = Vec3{static_cast<float>(ix * 100 - 950),
+                    static_cast<float>(iy * 100 - 450), 128.0f};
       flags[i] = SoAEntityView::kFlagAlive;
     }
     SoAEntityView cols{};
@@ -13515,8 +13557,9 @@ bool RunSuite41(const HostBindings &host,
     std::array<uint32_t, kN> flags{};
     for (size_t i = 0; i < kN; ++i) {
       h[i] = Handle{static_cast<uint64_t>(i + 1)};
-      pos[i] = Vec3{static_cast<float>((i % 20) * 100 - 950),
-                    static_cast<float>((i / 20) * 100 - 450), 128.0f};
+      const int ix = static_cast<int>(i % 20), iy = static_cast<int>(i / 20);
+      pos[i] = Vec3{static_cast<float>(ix * 100 - 950),
+                    static_cast<float>(iy * 100 - 450), 128.0f};
       hp[i] = 500.0f + static_cast<float>(i);
       mana[i] = 200.0f;
       team[i] = static_cast<uint8_t>(i % 2);
@@ -13738,6 +13781,9 @@ bool RunSuiteSam129(const HostBindings &host,
   (void)PopAllOrders(host);
 
   // 1. Дерево виджетов из Config всех типов + подписи.
+  // Persist is on disk: drop blobs a previous run left behind.
+  api->Storage_Set(config::BlobKey("SAM-129 cfg"), nullptr, 0);
+  api->Storage_Set(config::BlobKey("SAM-129 tasks"), nullptr, 0);
   dota::Plugin<Sam129PlugV1> desc1{.name = "SAM-129 cfg", .lane_weight = 1};
   dota::PluginCallbacks cb1{};
   CHECK(desc1.Register(api, &cb1));
@@ -14329,9 +14375,9 @@ bool RunSuite40Sam63(const HostBindings &host,
     CHECK(got[0].target_unit == Handle{axe_raw});
 
     // Крип подтягивается в радиус добивания low-эталона (200u).
-    HeroInfo near = creep_info;
-    near.pos = {150.0f, 0.0f, 128.0f};
-    host.MockUpdateUnit(creep_raw, &near);
+    HeroInfo nearby = creep_info;
+    nearby.pos = {150.0f, 0.0f, 128.0f};
+    host.MockUpdateUnit(creep_raw, &nearby);
     Sam63FarmAssistLow low_farm;
     low_farm.OnUpdate(); // hp 40 <= 75, PredictHp > 0 — добиваем.
     CHECK(host.MockPopOrders(got, 4) == 1);
@@ -14389,6 +14435,7 @@ bool RunSuite40Sam65(const HostBindings &host,
 
   // P1: OrderTag + OrderDecision (Allow / Veto / Rewrite as values).
   {
+    using namespace dota::orders;
     OrderTag t0 = orders::NextTag(3);
     OrderTag t1 = orders::NextTag(3);
     CHECK(t0.IsValid() && t1.IsValid() && !(t0 == t1));
@@ -14469,11 +14516,11 @@ bool RunSuite40Sam65(const HostBindings &host,
     auto found = foes.EnemiesOf(me).Alive().ClosestTo(me.Pos().ValueOr(Vector{}));
     CHECK(found.HasValue() && found->Id() == enemy.Id());
 
-    UnitStream<CNPC, 64> near;
-    CHECK(near.Push(me));
-    CHECK(near.Push(enemy));
-    near.InRadiusOf(me, Distance{500.0f}); // hero at 0,0 — enemy at 420
-    CHECK(near.Size() == 2);
+    UnitStream<CNPC, 64> nearby;
+    CHECK(nearby.Push(me));
+    CHECK(nearby.Push(enemy));
+    nearby.InRadiusOf(me, Distance{500.0f}); // hero at 0,0 — enemy at 420
+    CHECK(nearby.Size() == 2);
     UnitStream<CNPC, 64> tight;
     CHECK(tight.Push(me));
     CHECK(tight.Push(enemy));
@@ -14764,6 +14811,13 @@ void YieldThunk(void *ctx) noexcept {
   g_yield_seen.store(stop ? 1 : 0, std::memory_order_release);
 }
 
+// Raises its own stop flag mid-run: a flag raised before start drops the task
+// (SAM-57), so YieldNow's "true" is only observable from inside the job.
+void YieldRaiseThunk(void *ctx) noexcept {
+  *static_cast<volatile uint32_t *>(ctx) = 1;
+  YieldThunk(nullptr);
+}
+
 struct SeqCtx {
   std::atomic<int> *seq = nullptr;
   int *out = nullptr;
@@ -14918,8 +14972,9 @@ bool RunSuite57_JobsV2(const HostBindings &host,
     api->Jobs_Join2(api->Jobs_Spawn(&d), 0);
     CHECK(WaitEq(g_yield_seen, 0, 10000));
 
-    volatile uint32_t stop = 1;
-    d.fn = &YieldThunk;
+    volatile uint32_t stop = 0;
+    d.fn = &YieldRaiseThunk;
+    d.ctx = const_cast<uint32_t *>(&stop);
     d.stop_flag = &stop;
     g_yield_seen.store(-2, std::memory_order_release);
     api->Jobs_Join2(api->Jobs_Spawn(&d), 0);
@@ -15418,14 +15473,18 @@ static_assert(requires {
       .Submit();
 });
 // Негативные: микс единиц и чужие поля — не компилируются.
-static_assert(!requires { hp_pct < 900_u; });
-static_assert(!requires { dist(std::declval<CNPC>()) < 40_pct; });
-static_assert(!requires { hp_pct < 40; });
-static_assert(!requires {
-  orders::draft::CastNoTarget(std::declval<CEntity>(),
-                              std::declval<CAbility>())
-      .Target(std::declval<CEntity>());
-});
+static_assert(![]<class Z>() { return requires(DepT<decltype(hp_pct), Z> h) {
+  h < 900_u;
+}; }.template operator()<void>());
+static_assert(![]<class Z>() { return requires(DepT<CNPC, Z> u) {
+  dist(u) < 40_pct;
+}; }.template operator()<void>());
+static_assert(![]<class Z>() { return requires(DepT<decltype(hp_pct), Z> h) {
+  h < 40;
+}; }.template operator()<void>());
+static_assert(![]<class Z>() { return requires(DepT<CEntity, Z> e, DepT<CAbility, Z> a) {
+  orders::draft::CastNoTarget(e, a).Target(e);
+}; }.template operator()<void>());
 // Состояние — маленькие тривиально копируемые POD, без аллокаций.
 static_assert(std::is_trivially_copyable_v<fn::Hysteresis<Percent>>);
 static_assert(std::is_trivially_copyable_v<fn::Edge>);
@@ -15533,7 +15592,7 @@ bool RunSuite75Sam75(const HostBindings &host,
   CHECK(!invulnerable(e2u) && !attack_immune(e2u) && !illusion(e2u));
   CHECK(!channeling(e2u));
   (void)visible_to_enemies(e2u); // отдельный IsVisibleToEnemies, без семантики
-  CHECK(hp_pct(e2u) == Percent{15.0f});
+  CHECK_NEAR(hp_pct(e2u).value, 15.0f, 1e-3f);  // 0.15f * 100 is not exactly 15
   CHECK(hp(e2u) == Health{150});
   CHECK(mp_pct(me) < Percent{90});
   CHECK_NEAR(mp_pct(me).value, 600.0f / 700.0f * 100.0f, 1e-3f);
@@ -15826,16 +15885,14 @@ static_assert(
                                       Sam76ScoreI)),
                    const int *>);
 // Негативные: неверная арность visitor и не-bool источник — не компилируются.
-static_assert(!requires {
-  dota::awareness::ForSeen(
-      std::declval<const dota::UnitStream<dota::CHero, 64> &>(),
-      dota::Duration{1.0f}, [](const dota::CHero &) {});
-});
-static_assert(!requires {
-  std::declval<dota::MenuSync &>().Follow(
-      std::declval<const dota::CMenuSwitch &>(),
-      std::declval<const dota::CMenuSliderFloat &>());
-});
+static_assert(![]<class Z>() { return requires(const DepT<dota::UnitStream<dota::CHero, 64>, Z> &s) {
+  dota::awareness::ForSeen(s, dota::Duration{1.0f},
+                           [](const dota::CHero &) {});
+}; }.template operator()<void>());
+static_assert(![]<class Z>() { return requires(DepT<dota::MenuSync, Z> &m, const DepT<dota::CMenuSwitch, Z> &sw,
+    const DepT<dota::CMenuSliderFloat, Z> &sl) {
+  m.Follow(sw, sl);
+}; }.template operator()<void>());
 // Состояние — маленькие тривиально копируемые POD, без аллокаций.
 static_assert(std::is_trivially_copyable_v<fn::Confirm>);
 static_assert(std::is_trivially_copyable_v<fn::ConfirmState>);
@@ -15976,6 +16033,7 @@ bool RunSuite76Sam76(const HostBindings &host,
   // 4. ForSeen: видимый враг — визит; протухший след — пропуск;
   // эквивалентность ручному LastSeen-циклу.
   {
+    host.Tick(7601, 0.033f);  // LastSeen is refreshed on the host tick
     uint32_t visits = 0;
     awareness::ForSeen(World::Heroes().EnemiesOf(me).Alive().NotDormant(),
                        Duration{30.0f},
@@ -16013,6 +16071,7 @@ bool RunSuite76Sam76(const HostBindings &host,
     host.MockSetTime(640.0f, 610.0f,
                      static_cast<int32_t>(Enum::GameState::GameInProgress),
                      true);
+    host.Tick(7602, 0.033f);
     // Без NotDormant-фильтра: живых видно (возраст ~0), дормантный топор
     // за окном 2 с — его отсекает только возрастной гейт.
     uint32_t fresh = 0;
@@ -16336,7 +16395,7 @@ bool RunSuite86Sam86(const HostBindings &host) {
     char err[256]{};
     auto crt_math =
         coff21::CraftObj({{".text", coff21::kCodeChars, {0xC3}}}, {},
-                         {{"DotaPluginEntry", 0, 1}, {"sin", 0, 0}}});
+                         {{"DotaPluginEntry", 0, 1}, {"sin", 0, 0}});
     CHECK(host.CoffAuditBuffer(crt_math.data(), crt_math.size(), err,
                                sizeof(err)) == coff21::kAuditDenied);
     auto eh_frame =
@@ -16353,6 +16412,10 @@ bool RunSuite86Sam86(const HostBindings &host) {
 } // namespace
 } // namespace
 
+// Suites below live at file scope; they use the same SDK namespaces.
+using namespace dota;
+using namespace dota::literals;
+
 // ==================== SUITE 113 (SAM-113): fn::reflect runtime ============
 // Counts, names and iteration order at runtime (compile-time halves live in
 // tests/reflect_probe.cpp): 0/1/2-field structs, exact names, non-const
@@ -16367,12 +16430,12 @@ bool RunSuite113Sam113() {
     int x;
     float y;
   };
-  CHECK(fn::reflect::FieldCount<Empty> == 0u);
-  CHECK(fn::reflect::FieldCount<One> == 1u);
-  CHECK(fn::reflect::FieldCount<Two> == 2u);
-  CHECK(fn::reflect::FieldName<One, 0> == "only");
-  CHECK(fn::reflect::FieldName<Two, 0> == "x");
-  CHECK(fn::reflect::FieldName<Two, 1> == "y");
+  CHECK((fn::reflect::FieldCount<Empty> == 0u));
+  CHECK((fn::reflect::FieldCount<One> == 1u));
+  CHECK((fn::reflect::FieldCount<Two> == 2u));
+  CHECK((fn::reflect::FieldName<One, 0> == "only"));
+  CHECK((fn::reflect::FieldName<Two, 0> == "x"));
+  CHECK((fn::reflect::FieldName<Two, 1> == "y"));
   // Mutable iteration changes fields in declaration order.
   {
     Two t{1, 2.0f};
@@ -16785,12 +16848,13 @@ bool RunSuite147Counters(const HostBindings &host,
       if (api->Jobs_Spawn(&d) != 0)
         ++spawned;
     }
+    // Read before cancel: a clean CancelByOwner retires the owner's counters.
+    CHECK(host.JobsOwnerRejected(kOwner) > 0);
     gate.store(1, std::memory_order_release);
     for (uint64_t h : gates)
       api->Jobs_Join2(h, 0);
     api->Jobs_CancelByOwner(kOwner);
     CHECK(spawned < 300);
-    CHECK(host.JobsOwnerRejected(kOwner) > 0);
   }
   host::PoolTraceCountersSnapshot s4{};
   host.PoolTraceCountersForTest(&s4);
@@ -16981,7 +17045,10 @@ bool RunSuite119Sam119(const HostBindings &host,
   // 1. fn::Zone: no-op без верба; проводка имени/файла/строки через таблицу.
   static_assert(!std::is_copy_constructible_v<fn::Zone>);
   static_assert(!std::is_copy_assignable_v<fn::Zone>);
-  static_assert(noexcept(fn::Zone("x")) && noexcept(fn::Zone().~Zone()));
+  // is_nothrow_destructible, not noexcept(Zone().~Zone()): the latter is an
+  // MSVC internal compiler error (C1001).
+  static_assert(noexcept(fn::Zone("x")) &&
+                std::is_nothrow_destructible_v<fn::Zone>);
   {
     const dota::detail::CoreApiTable *saved = dota::detail::g_Api;
     dota::detail::g_Api = nullptr;
@@ -17129,26 +17196,35 @@ bool RunSuite119Sam119(const HostBindings &host,
     const uint64_t t0 = host::PoolTraceRing::ReadTsc();
     std::atomic<int> started{0};
     std::atomic<int> release{0};
+    std::atomic<int> ended{0};
+    std::atomic<int> exit_ok{0};
     std::vector<std::thread> th;
     for (int w = 0; w < 2; ++w) {
-      th.emplace_back([&started, &release] {
+      th.emplace_back([&started, &release, &ended, &exit_ok] {
         host::RecordPoolTraceStart(kOwner, kJob, 1);
         started.fetch_add(1, std::memory_order_release);
         while (release.load(std::memory_order_acquire) == 0)
           std::this_thread::yield();
         host::RecordPoolTraceEnd(kOwner, kJob, 1);
+        ended.fetch_add(1, std::memory_order_release);
+        // A thread's ring unregisters at thread exit: stay alive for export.
+        while (exit_ok.load(std::memory_order_acquire) == 0)
+          std::this_thread::yield();
       });
     }
     while (started.load(std::memory_order_acquire) < 2)
       std::this_thread::yield();
     release.store(1, std::memory_order_release);
-    for (auto &t : th)
-      t.join();
+    while (ended.load(std::memory_order_acquire) < 2)
+      std::this_thread::yield();
     const uint64_t t1 = host::PoolTraceRing::ReadTsc();
     const auto path =
         std::filesystem::temp_directory_path() / "sam119_dupjob.json";
     const long long n =
         host::ExportPoolTraceChromeJson(path.string().c_str(), nullptr, t0, t1);
+    exit_ok.store(1, std::memory_order_release);
+    for (auto &t : th)
+      t.join();
     CHECK(n > 0);
     const std::string json = ReadFile(path);
     std::error_code ec;
@@ -18067,9 +18143,17 @@ bool RunSuite121_R6(const HostBindings &host,
     dg.ctx = &gctx;
     dg.owner_token = 0xE500ULL;
     dg.lane = 0;
-    const uint64_t gh = api->Jobs_Spawn(&dg);
-    CHECK(gh != 0);
-    CHECK(WaitDone(started, 1, 10000));
+    // Admission counts queued (not running) jobs: park a gate on every
+    // worker, otherwise free workers drain the queue and the limit races.
+    dota::JobsPoolInfo gpi{};
+    api->Jobs_PoolInfo(&gpi);
+    std::vector<uint64_t> ghs;
+    for (uint32_t w = 0; w < gpi.worker_count; ++w) {
+      const uint64_t g = api->Jobs_Spawn(&dg);
+      CHECK(g != 0);
+      ghs.push_back(g);
+      CHECK(WaitDone(started, static_cast<int>(w) + 1, 10000));
+    }
     auto mkdef = [&](uint64_t owner) -> uint64_t {
       dota::JobsTaskDesc d{};
       d.fn = &suite121::NoopThunk;
@@ -18098,7 +18182,8 @@ bool RunSuite121_R6(const HostBindings &host,
     CHECK(api->Jobs_LastRejectReason() ==
           static_cast<uint8_t>(dota::RejectReason::Busy));
     gate.store(1, std::memory_order_release);
-    api->Jobs_Join2(gh, 0);
+    for (uint64_t g : ghs)
+      api->Jobs_Join2(g, 0);
     for (int i = 0; i < 4; ++i)
       api->Jobs_Join2(hm[i], 0);
     for (uint64_t h : ho)
@@ -18118,8 +18203,7 @@ bool RunSuite121_R6(const HostBindings &host,
   {
     CHECK(host.JobsSetScheduling(8, 1, 4096));
     host.Tick(700000, 0.033f);
-    host::SetPoolTraceEnabled(true);
-    CHECK(host::PoolTraceNsPerTick() > 0.0);
+    host.PoolTraceSetEnabled(true);  // the host DLL's rings, not ours
     constexpr uint64_t kOwner = 0xE601ULL;
     constexpr int kN = 16;
     suite121::BusyCtx bctx{6}; // ~6мс спина каждая
@@ -18139,52 +18223,8 @@ bool RunSuite121_R6(const HostBindings &host,
       api->Jobs_Join2(h, 0);
     const uint64_t cpu_ns = host.JobsOwnerCpuNs(kOwner);
     CHECK(cpu_ns > 0);
-    // Сумма Start→End по owner из всех колец трейса (пары по job_id в кольце).
-    const double ns_per = host::PoolTraceNsPerTick();
-    uint64_t trace_tsc = 0;
-    {
-      std::lock_guard<std::mutex> lock(host::PoolTraceRingsMutex());
-      for (const host::PoolTraceRing *r : host::PoolTraceRings()) {
-        if (!r)
-          continue;
-        const uint64_t head = r->Head();
-        const uint64_t from = head > 65536 ? head - 65536 : 0;
-        // Открытые Start по job_id (in-flight в кольце мало — линейный поиск).
-        std::vector<std::pair<uint64_t, uint64_t>> starts;
-        for (uint64_t s = from; s < head; ++s) {
-          const host::PoolTraceEvent &e = r->At(s);
-          if (e.owner_token != kOwner)
-            continue;
-          if (host::PoolTraceKindBase(e.kind) ==
-              static_cast<uint32_t>(host::PoolTraceKind::Start)) {
-            bool found = false;
-            for (auto &p : starts) {
-              if (p.first == e.job_id) {
-                p.second = e.tsc;
-                found = true;
-                break;
-              }
-            }
-            if (!found)
-              starts.emplace_back(e.job_id, e.tsc);
-          } else if (host::PoolTraceKindBase(e.kind) ==
-                     static_cast<uint32_t>(host::PoolTraceKind::End)) {
-            for (size_t i = 0; i < starts.size(); ++i) {
-              if (starts[i].first == e.job_id) {
-                if (e.tsc >= starts[i].second)
-                  trace_tsc += e.tsc - starts[i].second;
-                starts[i] = starts.back();
-                starts.pop_back();
-                break;
-              }
-            }
-          }
-        }
-      }
-    }
-    CHECK(trace_tsc > 0);
-    const auto trace_ns = static_cast<uint64_t>(
-        static_cast<double>(trace_tsc) * ns_per);
+    // Сумма Start→End по owner из всех колец трейса хоста (пары по job_id).
+    const uint64_t trace_ns = host.PoolTraceOwnerNs(kOwner);
     CHECK(trace_ns > 0);
     const double rel =
         std::fabs(static_cast<double>(cpu_ns) - static_cast<double>(trace_ns)) /
@@ -18228,12 +18268,13 @@ static bool SameAbi(const TaggedOrderAbi &a, const TaggedOrderAbi &b) {
          a.dedup_window_sec == b.dedup_window_sec &&
          a.force_minimap == b.force_minimap;
 }
-static void CheckDefaults(Enum::OrderPriority want) {
+static bool CheckDefaults(Enum::OrderPriority want) {
   CHECK(suite134::g_last.priority ==
         static_cast<int32_t>(want));
   CHECK(suite134::g_last.dedup_window_sec ==
         Duration{0.05f}.ToSeconds().value());
   CHECK(!suite134::g_last.order.queue);
+  return true;
 }
 } // namespace suite134
 
@@ -18287,31 +18328,31 @@ bool RunSuite134Sam134(const HostBindings &host,
 
   // 4. No-opts overloads: IR prio + 50 ms dedup + no queue, every arg shape.
   CHECK(orders::MoveToPosition(issuer, pos));
-  suite134::CheckDefaults(Enum::OrderPriority::OrbwalkMove);
+  CHECK(suite134::CheckDefaults(Enum::OrderPriority::OrbwalkMove));
   CHECK(orders::MoveToTarget(issuer, foe));
-  suite134::CheckDefaults(Enum::OrderPriority::StandardCast);
+  CHECK(suite134::CheckDefaults(Enum::OrderPriority::StandardCast));
   CHECK(orders::AttackTarget(issuer, foe));
-  suite134::CheckDefaults(Enum::OrderPriority::StandardCast);
+  CHECK(suite134::CheckDefaults(Enum::OrderPriority::StandardCast));
   CHECK(orders::Stop(issuer));
-  suite134::CheckDefaults(Enum::OrderPriority::StandardCast);
+  CHECK(suite134::CheckDefaults(Enum::OrderPriority::StandardCast));
   CHECK(orders::HoldPosition(issuer));
-  suite134::CheckDefaults(Enum::OrderPriority::StandardCast);
+  CHECK(suite134::CheckDefaults(Enum::OrderPriority::StandardCast));
   CHECK(orders::Continue(issuer));
-  suite134::CheckDefaults(Enum::OrderPriority::StandardCast);
+  CHECK(suite134::CheckDefaults(Enum::OrderPriority::StandardCast));
   CHECK(orders::VectorTargetCanceled(issuer));
-  suite134::CheckDefaults(Enum::OrderPriority::StandardCast);
+  CHECK(suite134::CheckDefaults(Enum::OrderPriority::StandardCast));
   CHECK(orders::Patrol(issuer, pos));
-  suite134::CheckDefaults(Enum::OrderPriority::StandardCast);
+  CHECK(suite134::CheckDefaults(Enum::OrderPriority::StandardCast));
   CHECK(orders::MoveToDirection(issuer, pos, pos));
-  suite134::CheckDefaults(Enum::OrderPriority::StandardCast);
+  CHECK(suite134::CheckDefaults(Enum::OrderPriority::StandardCast));
   CHECK(orders::PurchaseItem(issuer, 11));
-  suite134::CheckDefaults(Enum::OrderPriority::StandardCast);
+  CHECK(suite134::CheckDefaults(Enum::OrderPriority::StandardCast));
   CHECK(orders::TakeItemFromNeutralItemStash(issuer, 2));
-  suite134::CheckDefaults(Enum::OrderPriority::StandardCast);
+  CHECK(suite134::CheckDefaults(Enum::OrderPriority::StandardCast));
   CHECK(orders::InteractWithTarget(issuer, foe));
-  suite134::CheckDefaults(Enum::OrderPriority::StandardCast);
+  CHECK(suite134::CheckDefaults(Enum::OrderPriority::StandardCast));
   CHECK(orders::CastPosition(issuer, laguna, pos));
-  suite134::CheckDefaults(Enum::OrderPriority::StandardCast);
+  CHECK(suite134::CheckDefaults(Enum::OrderPriority::StandardCast));
 
   // 5. Unit methods ride the same transport with the same bytes.
   CNPC npc(Handle{s.hero});
@@ -18576,10 +18617,9 @@ bool RunSuite117Sam117(const HostBindings &host,
   }
 
   // 5. Решение governor пишется в трейс (новый вид Governor).
+  // Governor пишет в кольца хоста (DLL) — включаем и экспортируем их же.
   {
-    const bool was = host::PoolTraceEnabled();
-    host::SetPoolTraceEnabled(true);
-    host::EnsurePoolTraceCalibrated();
+    host.PoolTraceSetEnabled(true);
     host.JobsRestartPool();
     CHECK(host.JobsSetWorkerCountForTest(4));
     dota::JobsTaskDesc dn{};
@@ -18596,15 +18636,15 @@ bool RunSuite117Sam117(const HostBindings &host,
     const auto path =
         std::filesystem::temp_directory_path() / "sam117_governor.json";
     const long long n =
-        host::ExportPoolTraceChromeJson(path.string().c_str(), nullptr, t0, t1);
+        host.PoolTraceExportChromeJson(path.string().c_str(), t0, t1);
     CHECK(n > 0);
-    const std::string json = ReadFile(path);
+    const std::string json = suite119::ReadFile(path);
     std::error_code ec;
     std::filesystem::remove(path, ec);
     CHECK(json.find("\"name\":\"governor\"") != std::string::npos);
     CHECK(host.JobsSetGovernor(false, false));
     api->Jobs_CancelByOwner(0xE730ULL);
-    host::SetPoolTraceEnabled(was);
+    host.PoolTraceSetEnabled(false);
   }
 
   CHECK(host.JobsSetGovernor(false, false));
@@ -18742,6 +18782,8 @@ bool RunSuiteSam118(const HostBindings &host,
 }
 
 int main(int argc, char **argv) {
+  // Unbuffered: a hang in CI must show the last suite that started.
+  std::setvbuf(stdout, nullptr, _IONBF, 0);
   TestPaths paths{};
   if (!ParseArgs(argc, argv, paths)) {
     std::fprintf(stderr, "[ERROR] Missing required paths. Pass --host-dll "
@@ -18780,27 +18822,27 @@ int main(int argc, char **argv) {
                                           "Suite 3b / Farmer DLL");
   }
   if (!paths.sam68_tinker_dll.empty()) {
-    ok = ok && RunSam68TinkerFarm(host, api, paths.sam68_tinker_dll,
+    ok = ok && RunSam68TinkerFarm(host, paths.sam68_tinker_dll,
                                   "Suite SAM-68a / Tinker farm DLL");
   }
   if (!paths.sam68_stacker_dll.empty()) {
-    ok = ok && RunSam68Stacker(host, api, paths.sam68_stacker_dll,
+    ok = ok && RunSam68Stacker(host, paths.sam68_stacker_dll,
                                "Suite SAM-68b / Stacker DLL");
   }
   if (!paths.sam68_ward_dll.empty()) {
-    ok = ok && RunSam68WardTri(host, api, paths.sam68_ward_dll,
+    ok = ok && RunSam68WardTri(host, paths.sam68_ward_dll,
                                "Suite SAM-68c / WardTri DLL");
   }
   if (!paths.sam68_tinker_obj.empty()) {
-    ok = ok && RunSam68TinkerFarm(host, api, paths.sam68_tinker_obj,
+    ok = ok && RunSam68TinkerFarm(host, paths.sam68_tinker_obj,
                                   "Suite SAM-68a / COFF OBJ Tinker farm");
   }
   if (!paths.sam68_stacker_obj.empty()) {
-    ok = ok && RunSam68Stacker(host, api, paths.sam68_stacker_obj,
+    ok = ok && RunSam68Stacker(host, paths.sam68_stacker_obj,
                                "Suite SAM-68b / COFF OBJ Stacker");
   }
   if (!paths.sam68_ward_obj.empty()) {
-    ok = ok && RunSam68WardTri(host, api, paths.sam68_ward_obj,
+    ok = ok && RunSam68WardTri(host, paths.sam68_ward_obj,
                                "Suite SAM-68c / COFF OBJ WardTri");
   }
   ok = ok && RunTestOmniLifecycle(host, api, paths.test_obj,

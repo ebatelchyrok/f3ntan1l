@@ -36,6 +36,8 @@ inline std::atomic<int>& ActiveSnapshots() noexcept {
 
 } // namespace detail_snapshot
 
+struct SnapshotView;
+
 namespace World {
 inline SnapshotView Snapshot() noexcept;
 } // namespace World

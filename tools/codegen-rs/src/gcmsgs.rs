@@ -65,7 +65,6 @@ fn render(banner: &str, roster: &[RosterEntry]) -> Result<String, String> {
              struct {msg} {{\n\
              \x20 static constexpr uint32_t kMsgId =\n\
              \x20     static_cast<uint32_t>(schema_enum::server::{id_enum}::{id_member});\n\
-             \x20 using Fields = proto::{msg}_fields;\n\
              \x20 template <size_t kReqSize, size_t kRespSize>\n\
              \x20 using Call = netmsg::GcMessage<kMsgId, kReqSize, kRespSize>;\n\
              \x20 // Low-level equivalent: netmsg::GcMessage<kMsgId, Req, Resp> by hand.\n\
@@ -182,7 +181,6 @@ mod tests {
              struct CMsgBar {\n\
              \x20 static constexpr uint32_t kMsgId =\n\
              \x20     static_cast<uint32_t>(schema_enum::server::EDOTAGCMsg::k_EMsgGCBar);\n\
-             \x20 using Fields = proto::CMsgBar_fields;\n\
              \x20 template <size_t kReqSize, size_t kRespSize>\n\
              \x20 using Call = netmsg::GcMessage<kMsgId, kReqSize, kRespSize>;\n\
              \x20 // Low-level equivalent: netmsg::GcMessage<kMsgId, Req, Resp> by hand.\n\
@@ -191,7 +189,6 @@ mod tests {
              struct CMsgFoo {\n\
              \x20 static constexpr uint32_t kMsgId =\n\
              \x20     static_cast<uint32_t>(schema_enum::server::EDOTAGCMsg::k_EMsgGCFoo);\n\
-             \x20 using Fields = proto::CMsgFoo_fields;\n\
              \x20 template <size_t kReqSize, size_t kRespSize>\n\
              \x20 using Call = netmsg::GcMessage<kMsgId, kReqSize, kRespSize>;\n\
              \x20 // Low-level equivalent: netmsg::GcMessage<kMsgId, Req, Resp> by hand.\n\
@@ -256,7 +253,7 @@ mod tests {
             id_enum: "E".to_string(),
             id_member: "k".to_string(),
         }];
-        assert!(render(&bad).is_err());
+        assert!(render(TEST_BANNER, &bad).is_err());
     }
 
     #[test]

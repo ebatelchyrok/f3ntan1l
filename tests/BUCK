@@ -17,7 +17,8 @@ dota_plugin(
 cxx_binary(
     name = "fentanyl_sdk_tests",
     srcs = ["fentanyl_sdk_tests.cpp"],
-    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    # One huge TU: past the default 2^16 COFF section limit (C1128).
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS + ["/bigobj"],
     preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
     linker_flags = DOTA_DLL_LINKER_FLAGS,
     deps = ["//sdk:fentanyl_sdk"],
@@ -57,6 +58,8 @@ cxx_binary(
 cxx_library(
     name = "static_typing",
     srcs = ["static_typing.cpp"],
+    # Compile-only probe: a shared link has no exports and no import lib.
+    preferred_linkage = "static",
     compiler_flags = DOTA_DLL_COMPILER_FLAGS,
     preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
     deps = ["//sdk:fentanyl_sdk"],
@@ -69,6 +72,8 @@ cxx_library(
 cxx_library(
     name = "sam86_consumer",
     srcs = ["sam86_consumer.cpp"],
+    # Compile-only probe: a shared link has no exports and no import lib.
+    preferred_linkage = "static",
     compiler_flags = DOTA_DLL_COMPILER_FLAGS,
     preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
     deps = ["//sdk:fentanyl_sdk"],
@@ -82,6 +87,8 @@ cxx_library(
 cxx_library(
     name = "reflect_probe",
     srcs = ["reflect_probe.cpp"],
+    # Compile-only probe: a shared link has no exports and no import lib.
+    preferred_linkage = "static",
     compiler_flags = DOTA_DLL_COMPILER_FLAGS,
     preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
     deps = ["//sdk:fentanyl_sdk"],

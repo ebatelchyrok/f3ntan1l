@@ -28,6 +28,7 @@ cxx_library(
         "d3d11.lib",
         "dxgi.lib",
         "d3dcompiler.lib",
+        "synchronization.lib",  # WaitOnAddress / WakeByAddress*
     ],
     deps = [
         "//sdk:fentanyl_sdk",
