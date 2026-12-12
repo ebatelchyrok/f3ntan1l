@@ -25,6 +25,11 @@ IMAGE_FILE_MACHINE_AMD64 = 0x8664
 IMAGE_SYM_UNDEFINED = 0
 IMAGE_SYM_CLASS_EXTERNAL = 2
 IMAGE_SCN_LNK_NRELOC_OVFL = 0x01000000
+# Mirror of IsNotLoaded() in host/src/coff_loader.cpp: debug records
+# (.debug$S/T from /Zi) and linker directives (.drectve) are never mapped
+# or relocated, so their SECREL/SECTION fixups are not audited either.
+IMAGE_SCN_LNK_REMOVE = 0x0800
+IMAGE_SCN_MEM_DISCARDABLE = 0x02000000
 VALID_AMD64_RELOCS = {0, 1, 3, 4, 5, 6, 7, 8, 9}
 
 REQUIRED_TARGETS: tuple[tuple[str, str], ...] = (
@@ -342,6 +347,9 @@ def audit_coff_obj(obj_path: Path, safe_externals: set[str]) -> list[str]:
             struct.unpack_from("<8sIIIIIIHHI", hdr, 0)
         )
         if nrel == 0 or ptr_rel == 0:
+            continue
+        if sec_chars & (IMAGE_SCN_LNK_REMOVE | IMAGE_SCN_MEM_DISCARDABLE):
+            # Same as IsNotLoaded() in the loader: never mapped/relocated.
             continue
         rel_count = nrel
         rel_start = 0
